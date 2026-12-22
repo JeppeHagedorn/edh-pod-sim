@@ -106,13 +106,17 @@ fn real_main() -> Result<(), String> {
     let t0 = std::time::Instant::now();
     let threads = std::thread::available_parallelism().map_or(4, |x| x.get());
     let k = decks.len();
+    // --slow MS: names the games that took longer
+    let slow = num("--slow", "-1")?;
     let mut res: Vec<(u64, Option<usize>, usize, u32, Stats, Vec<usize>)> = std::thread::scope(|s| {
         let hs: Vec<_> = (0..threads).map(|_| s.spawn(|| {
             let mut out = vec![];
             loop {
                 let i = next.fetch_add(1, Ordering::Relaxed);
                 if i >= n { return out }
+                let t = std::time::Instant::now();
                 let (g, rot) = start(seed + i, false);
+                if slow >= 0.0 && t.elapsed().as_millis() as f64 > slow as f64 { eprintln!("slow {} {} {} ms turn {}", args[1], seed + i, t.elapsed().as_millis(), g.turn) }
                 let w = (0..k).find(|&p| g.over && g.pl[p].alive);
                 out.push((seed + i, w.map(|p| rot[p]), w.unwrap_or(9), g.turn, g.stats.clone(), rot));
             }

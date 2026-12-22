@@ -27,6 +27,9 @@ const EPS: f32 = 0.05;
 
 /// More permanents than this in all and probes cut corners.
 const BIG: usize = 60;
+/// How many copies may be made within one copy: with dozens of triggers waiting, trials within trials would never end.
+const TRIAL_LIMIT: u32 = 60;
+thread_local! { static TRIALS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 fn life_value(l: i32) -> f32 {
     3.0 * (l.max(0) as f32).sqrt()
 }
@@ -35,6 +38,7 @@ impl Game {
     pub fn probe(&self) -> Game {
         let mut g = self.shallow();
         g.depth += 1;
+        TRIALS.with(|t| t.set(if self.depth == 0 { 0 } else { t.get() + 1 }));
         g.hidden = true;
         g.mc = None;
         g.rng.0 ^= 0xD1B54A32D192ED03;
@@ -417,7 +421,7 @@ impl Game {
     /// `used`: bits of modes that can't be chosen again.
     pub fn pick_mode(&self, of: &'static [Vec<Fx>], used: u32, c: &Ctx) -> Option<usize> {
         let free = |k: &usize| used >> k & 1 == 0;
-        if self.depth >= 3 { return (0..of.len()).find(free) }
+        if self.depth >= 3 || self.tired() { return (0..of.len()).find(free) }
         let w = self.weights(c.ctrl);
         let v = |k: usize| {
             let mut g = self.probe();
@@ -440,7 +444,7 @@ impl Game {
             kinds.push((self.creature_value(i), m.card));
         }
         kinds.sort_by(|a, b| b.0.total_cmp(&a.0));
-        if self.depth >= 2 { return kinds.first().filter(|k| self.def(k.1).t > 0).map(|k| k.1) }
+        if self.depth >= 2 || self.tired() { return kinds.first().filter(|k| self.def(k.1).t > 0).map(|k| k.1) }
         let w = self.weights(p);
         let base = self.score(p, &w);
         kinds.iter().take(6).filter(|k| self.def(k.1).t > 0).map(|&(_, c)| {
@@ -455,7 +459,7 @@ impl Game {
     /// Cast this for free, or keep it? (a sweeper can hurt)
     pub fn wants_free(&self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
-        if d.types & PERMANENT != 0 || self.depth >= 3 { return d.cost.x == 0 }
+        if d.types & PERMANENT != 0 || self.depth >= 3 || self.tired() { return d.cost.x == 0 }
         let w = self.weights(p);
         let mut g = self.probe();
         let mut c = g.ctx(p, g.card_view(card, p));
@@ -494,9 +498,10 @@ impl Game {
             .max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
     }
 
+    fn tired(&self) -> bool { self.depth > 0 && TRIALS.with(|t| t.get()) >= TRIAL_LIMIT }
     /// A choice made as something resolves: each option on a copy, the best position wins (ties: the first).
     pub fn try_each(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize)) -> usize {
-        if n < 2 || self.depth >= 3 || (self.depth > 0 && self.bf.len() > 90) { return 0 } // (a storm turn: no trials within trials)
+        if n < 2 || self.depth >= 3 || self.tired() || (self.depth > 0 && self.bf.len() > 90) { return 0 } // (a storm turn: no trials within trials)
         let w = self.weights(p);
         let mut best = (f32::MIN, 0);
         for k in 0..n {
@@ -544,7 +549,7 @@ impl Game {
     }
     /// How many copies of the spell just cast to pay for: against what else the mana could buy.
     pub fn pick_replicas(&self, p: u8, cost: &Cost, card: CardId, x: i32) -> i32 {
-        if self.depth >= 3 { return 0 }
+        if self.depth >= 3 || self.tired() { return 0 }
         let later = |c: CardId| {
             let d = self.def(c);
             if d.types & (LAND | INSTANT | SORCERY) != 0 || d.cost.x > 0 { 0.0 } else { 0.8 * d.mv as f32 }

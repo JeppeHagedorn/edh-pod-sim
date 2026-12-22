@@ -494,7 +494,7 @@ struct Paid {
 }
 /// Gives each demand (what may pay for it, below which level) its own unit of mana (what it can be, level).
 fn assign(units: &[(u8, u8)], demands: &[(u8, u8)]) -> Option<Vec<usize>> {
-    fn try_(d: usize, units: &[(u8, u8)], demands: &[(u8, u8)], owner: &mut [usize], seen: &mut u64) -> bool {
+    fn try_(d: usize, units: &[(u8, u8)], demands: &[(u8, u8)], owner: &mut [usize], seen: &mut u128) -> bool {
         for (u, &(m, l)) in units.iter().enumerate() {
             if m & demands[d].0 == 0 || l >= demands[d].1 || *seen >> u & 1 == 1 { continue }
             *seen |= 1 << u;
@@ -1182,8 +1182,8 @@ impl Game {
                 }
             }
             for _ in 0..cost.g { demands.push((63, 255)) }
-            units.truncate(64);
-            of.truncate(64);
+            units.truncate(128);
+            of.truncate(128);
             Some((assign(&units, &demands)?, units, of, demands))
         };
         // Phyrexian mana: with life only if the mana isn't there
@@ -1253,7 +1253,10 @@ impl Game {
         want[5] = 0.0;
         let worth = |s: &Source| (0..6).filter(|k| s.mask >> k & 1 == 1).map(|k| want[k]).sum::<f32>();
         // leave out what can be spared, the most useful first
+        let found = src.clone();
         src.sort_by(|a, b| (a.sac, a.keep, a.creature, a.life, !a.haste).cmp(&(b.sac, b.keep, b.creature, b.life, !b.haste)).then(worth(a).total_cmp(&worth(b))).then(b.n.cmp(&a.n)));
+        // (more mana than `assign` looks at)
+        if try_(&src, life).is_none() { src = found }
         let mut k = src.len();
         while k > 0 {
             k -= 1;

@@ -7,7 +7,7 @@ is free. Writes "mulligan" into data/decks/DECK.json for the decks named (defaul
 import argparse, itertools, json, os, random, subprocess
 import numpy as np
 a = argparse.ArgumentParser(); a.add_argument("decks", nargs="*"); a.add_argument("-n", type=int, default=20000); a.add_argument("--seed", type=int, default=5000001); a.add_argument("--dry", action="store_true"); a.add_argument("--save"); a.add_argument("--load")
-a = a.parse_args(); BIN = "target/release/podsim"
+a = a.parse_args(); BIN = "target/pgo/release/podsim" if os.path.exists("target/pgo/release/podsim") else "target/release/podsim"
 al = sorted(f[:-5] for f in os.listdir("data/decks") if f.endswith(".json")); want = a.decks or al
 if a.load: rows = open(a.load).read().split()
 else:
