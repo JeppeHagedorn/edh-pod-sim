@@ -280,17 +280,15 @@ impl Game {
             for a in go { let k = self.idx(a.1).unwrap(); self.bf[k].at = id }
         }
     }
-    /// Goaded creatures attack if able, and another player than the one who goaded them if able.
+    /// Goaded creatures attack if able, and somebody else than whoever goaded them if able.
     pub(crate) fn goaded_attacks(&self, a: &mut Vec<(u32, u8)>) {
-        let p = self.active;
-        for m in &self.bf {
-            let Some(by) = m.goad else { continue };
-            if !self.can_attack(m) { continue }
-            let others: Vec<u8> = self.opps(p).into_iter().filter(|&q| q != by).collect();
-            let q = a.iter().map(|x| x.1).find(|q| others.contains(q)).or_else(|| others.iter().copied().min_by_key(|&q| self.pl[q as usize].life)).unwrap_or(by);
-            match a.iter_mut().find(|x| x.0 == m.id) {
-                Some(x) => if x.1 == by { x.1 = q },
-                None => a.push((m.id, q)),
+        for m in self.bf.iter().filter(|m| m.goaded != 0 && self.can_attack(m)) {
+            let free: Vec<u8> = self.opps(self.active).into_iter().filter(|&q| m.goaded >> q & 1 == 0).collect();
+            let q = free.iter().copied().find(|&q| a.iter().any(|x| x.1 == q)).or_else(|| free.iter().copied().min_by_key(|&q| self.pl[q as usize].life));
+            match (a.iter_mut().find(|x| x.0 == m.id), q) {
+                (Some(x), Some(q)) => if m.goaded >> x.1 & 1 == 1 { x.1 = q },
+                (None, q) => if let Some(q) = q.or_else(|| self.opps(self.active).first().copied()) { a.push((m.id, q)) },
+                _ => {}
             }
         }
     }
@@ -458,10 +456,10 @@ impl Game {
                     .map(|i| (-self.bf[i].p, self.bf[i].id)).collect();
                 all.sort();
                 all.truncate(5);
-                let k = self.try_each(me, all.len(), |g, k| if let Some(i) = g.idx(all[k].1) { g.bf[i].goad = Some(me) });
+                let k = self.try_each(me, all.len(), |g, k| if let Some(i) = g.idx(all[k].1) { (g.bf[i].goad, g.bf[i].goaded) = (Some(me), g.bf[i].goaded | 1 << me) });
                 let Some(i) = all.get(k).and_then(|x| self.idx(x.1)) else { return };
                 say!(self, "    goads {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
-                if let Some(i) = self.targeted(i, me) { self.bf[i].goad = Some(me) }
+                if let Some(i) = self.targeted(i, me) { (self.bf[i].goad, self.bf[i].goaded) = (Some(me), self.bf[i].goaded | 1 << me) }
             }
             Fx::BasePt { pt } => {
                 // the creature that gains most, first among those that attack or still can
@@ -528,7 +526,7 @@ impl Game {
                     if let Some(&x) = seen.get(h) { g.pl[me as usize].hand.push(x); say!(g, "    finds {}", g.def(x).name) }
                     if let Some(&x) = seen.get(e) {
                         say!(g, "    exiles {} (playable)", g.def(x).name);
-                        g.pl[me as usize].exile.push(Playable { card: x, until: g.turn, burn: 0, free: false });
+                        g.pl[me as usize].exile.push(Playable { card: x, until: g.turn, burn: 0, free: false, owner: me, any: false, by: 0 });
                     }
                     if let Some(&x) = seen.get(b) { g.to_bottom(me, vec![x]) }
                 };

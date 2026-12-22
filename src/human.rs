@@ -169,7 +169,7 @@ impl Game {
                 let ab = &d.r.act[k as usize];
                 let mut how: Vec<String> = vec![];
                 if d.r.act.len() > 1 { how.push(format!("ability {}", k + 1)) }
-                if ab.cost.x > 0 { how.push(format!("X = {x}")) }
+                if ab.cost.x > 0 || ab.cost.ex || ab.charge_x { how.push(format!("X = {x}")) }
                 if ab.sac_f.is_some() && x > 0 { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }
                 if ab.station { how.push(format!("tapping {}", self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }
                 new("ability", Some(self.bf[i].card), id, self.act_cost(p, ab, self.view(i), if ab.cost.x > 0 { x } else { 0 }).mv(), how.join(", "))
@@ -183,6 +183,10 @@ impl Game {
                 let a = &self.def(c).r.act[k as usize];
                 let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else { "discard, from hand" };
                 new("ability", Some(c), 0, self.act_cost(p, a, self.card_view(c, p), 0).mv(), how.into())
+            }
+            Action::Equip(e, 0) => {
+                let i = self.idx(e).unwrap();
+                new("equip", Some(self.bf[i].card), 0, self.def(self.bf[i].card).r.equip.as_ref().map_or(0, |q| q.cost.mv()), "unattach".into())
             }
             Action::Equip(e, t) => {
                 let (i, j) = (self.idx(e).unwrap(), self.idx(t).unwrap());

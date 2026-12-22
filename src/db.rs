@@ -34,6 +34,8 @@ keywords! {
     // --- zaffai
     // --- borg
     // --- satya
+    // can't be blocked by coloured creatures, dealt damage by coloured sources, or targeted by opponents
+    PROTECTION "protection" 27,
     // --- gornog
     // --- hermes
     // --- end
@@ -59,6 +61,9 @@ pub struct Cost {
     pub x: u8,
     /// hybrid, Phyrexian and {C} symbols, all alike: what may pay for one (bits as in `Source`; 64: 2 life), how many
     pub h: (u8, u8),
+    /// energy ("{E}{E}", "{8E}"); `ex`: and X more ("{XE}")
+    pub e: u8,
+    pub ex: bool,
 }
 pub const COLORS: [char; 5] = ['W', 'U', 'B', 'R', 'G'];
 impl TryFrom<String> for Cost {
@@ -68,6 +73,10 @@ impl TryFrom<String> for Cost {
         for t in s.split(['{', '}']).filter(|t| !t.is_empty()) {
             if t == "X" {
                 r.x += 1
+            } else if t == "XE" {
+                r.ex = true
+            } else if let Some(n) = t.strip_suffix('E') {
+                r.e += if n.is_empty() { 1 } else { n.parse::<u8>().map_err(|_| format!("energy in {s}"))? }
             } else if let Some(i) = COLORS.iter().position(|c| t.len() == 1 && t.starts_with(*c)) {
                 r.c[i] += 1
             } else if let Ok(n) = t.parse::<u8>() {
@@ -126,6 +135,12 @@ pub struct F {
     pub has_x: bool,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
+impl F {
+    /// Whether a permanent matches doesn't depend on power, toughness or keywords, nor on which permanent asks (but for "other").
+    pub fn sums(&self) -> bool {
+        !self.this && !self.bearer && self.kw == 0 && self.not_kw == 0 && self.pow == (-99, 99) && self.tough == (-99, 99)
+    }
+}
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Filter(pub Vec<F>);
@@ -264,6 +279,9 @@ pub enum Num {
     /// opponents you attacked this turn
     OppsAttacked,
     // --- satya
+    /// your energy counters / the energy you paid or lost this turn
+    Energy,
+    EnergyPaid,
     // --- gornog
     // --- hermes
     // --- end
@@ -309,6 +327,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- borg
         "opps_attacked" => Num::OppsAttacked,
         // --- satya
+        "energy" => Num::Energy, "energy_paid" => Num::EnergyPaid,
         // --- gornog
         // --- hermes
         // --- end
@@ -374,6 +393,8 @@ pub enum Cond {
     /// one of your main phases
     MainPhase,
     // --- satya
+    /// the source was cast from its controller's hand
+    CastFromHand,
     // --- gornog
     // --- hermes
     // --- end
@@ -411,6 +432,7 @@ impl TryFrom<String> for Cond {
             // --- borg
             "main_phase" => Cond::MainPhase,
             // --- satya
+            "cast_from_hand" => Cond::CastFromHand,
             // --- gornog
             // --- hermes
             // --- end
@@ -575,7 +597,9 @@ pub enum Fx {
     ReturnLand,
     /// n token copies of a matching permanent (the pilot's choice; `it`: that one). `attacking`: tapped and attacking the
     /// player that the source attacks; `until`: what happens to them at the next end step
-    CopyToken { of: Sel, #[serde(default)] n: Num, #[serde(default)] haste: bool, #[serde(default)] attacking: bool, #[serde(default)] until: Option<How> },
+    CopyToken { of: Sel, #[serde(default)] n: Num, #[serde(default)] haste: bool, #[serde(default)] attacking: bool, #[serde(default)] until: Option<How>,
+                /// up to one; `until` doesn't happen if its controller pays energy equal to its mana value
+                #[serde(default)] ransom: bool },
     // --- sai
     /// a matching card from hand onto the battlefield
     PutFromHand { f: Filter },
@@ -611,7 +635,8 @@ pub enum Fx {
     /// rest goes to that creature's controller
     Bite { #[serde(default)] excess: bool },
     /// n damage divided among creatures you don't control
-    Divide { n: Num },
+    /// (`any`: among any targets)
+    Divide { n: Num, #[serde(default)] any: bool },
     /// Ezuri's Predation: a token for each creature opponents control, and each fights a different one
     Predation { name: String },
     /// double power and toughness until end of turn
@@ -709,6 +734,62 @@ pub enum Fx {
     /// a card from your graveyard on top of your library
     Recall { f: Filter },
     // --- satya
+    /// you get n energy counters
+    Energy { n: Num },
+    /// you may pay n energy (without `n`: any amount from 1 up, which becomes X); if you do, the rest
+    PayEnergy { #[serde(default)] n: Option<Num>, then: Vec<Fx> },
+    /// exile the source, then return it under its owner's control
+    Blink,
+    /// this Vehicle becomes a creature until end of turn
+    Animate,
+    Untap { to: Sel },
+    /// an n/n token
+    SizedToken { name: String, n: Num },
+    /// n +1/+1 counters on it, or n Servos
+    Fabricate { #[serde(default)] n: Num, #[serde(default)] to: Sel },
+    /// return a matching permanent of yours to hand (the pilot's choice)
+    BounceOwn { f: Filter },
+    /// look at the top n, cast one spell from among them free, the rest on the bottom
+    CastFromTop { n: i32 },
+    /// exile cards until a nonland card: it may be cast for energy equal to its mana value
+    CastForEnergy,
+    /// may pay `energy`: the source becomes a copy of a matching permanent for good, and keeps its own triggers
+    BecomeCopyOf { f: Filter, energy: i32 },
+    /// may choose a token of yours: your other tokens become copies of it
+    TokensBecome,
+    /// n mana in the colours that the hand needs most
+    AddAny { n: Num },
+    /// a target opponent ("that player") chooses what happens
+    OppChooses { of: Vec<Vec<Fx>> },
+    /// may pay energy equal to a matching permanent's mana value to gain control of it
+    Steal { f: Filter },
+    /// "it"'s controller gains control of the source, which untaps
+    GiveSelf,
+    /// choose one or more
+    ChooseAny { of: Vec<Vec<Fx>> },
+    /// may pay `energy`: an instant or sorcery card in your graveyard gains jump-start until end of turn
+    JumpStart { energy: i32 },
+    ExtraTurn,
+    /// goad a creature "that player" controls
+    GoadTheirs,
+    /// exile the top card of "that player"'s library; you may cast it this turn with mana of any colour
+    StealTop,
+    /// may pay energy equal to a matching card's mana value to return it from your graveyard to the battlefield
+    ReturnForEnergy { f: Filter },
+    /// may pay any amount of energy: your creatures with exactly that power are indestructible this turn; then the rest
+    Spare { then: Vec<Fx> },
+    /// shuffle hand and graveyard into the library, then draw n
+    ShuffleDraw { n: i32 },
+    /// return the source from the graveyard with haste; exiled at the end step or when it leaves
+    Unearth,
+    /// may copy the creature spell "it"; then an opponent copies it too
+    Demonstrate,
+    /// when the source leaves the battlefield, the controller of what was just exiled ("it") gets this token, sized by its mana value
+    OweToken { name: String },
+    /// exile the top card, playable until the source exiles another
+    ImpulseKeep,
+    /// every matching card with mana value X from your graveyard onto the battlefield
+    RegrowAll { f: Filter },
     // --- gornog
     // --- hermes
     // --- end
@@ -801,6 +882,14 @@ pub enum Ev {
     /// a matching creature ("it") becomes blocked, once for each blocker (`"to": "blocker"`)
     Blocked,
     // --- satya
+    /// a permanent goes to the graveyard from the battlefield, tokens too
+    Grave,
+    /// every player's upkeep
+    AnyUpkeep,
+    /// once per attacked player with an unblocked attacker (`that`: the attacked player; "it": the attacker)
+    Unblocked,
+    /// this creature dealt excess combat damage to a creature (`amount`)
+    Excess,
     // --- gornog
     // --- hermes
     // --- end
@@ -841,6 +930,8 @@ pub struct Act {
     /// pay 1 life for each colour of the commander
     pub life_colors: bool,
     pub charge: i32,
+    /// remove X charge counters
+    pub charge_x: bool,
     pub discard: i32,
     /// sacrifice n others matching / tap n untapped others matching (summoning-sick ones may)
     pub sac_f: Option<FNum>,
@@ -898,7 +989,10 @@ pub struct ManaAb {
     pub copy: Option<Filter>,
     /// n for each charge counter on it
     pub per_charge: bool,
-    // --- borg
+    /// energy it costs
+    pub energy: i32,
+    /// using it puts this many charge counters on the permanent
+    pub charge: i32,
     /// all of it in one colour
     pub same: bool,
 }
@@ -945,6 +1039,9 @@ pub struct Equip {
     /// enchanted creature loses its abilities
     #[serde(default)]
     pub blank: bool,
+    /// reconfigure (a creature while unattached); this is the cost with energy
+    #[serde(default)]
+    pub reconfigure: Option<Cost>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -1109,6 +1206,14 @@ pub struct Rules {
     /// `protect` saves only what matches, and the whole spell happens
     pub protect_f: Option<Filter>,
     // --- satya
+    /// you get twice as much energy / this much more
+    pub energy_double: bool,
+    pub energy_plus: i32,
+    /// your Treasures make two mana of one colour
+    pub treasure_two: bool,
+    /// `protect` covers all your creatures; `protect_more`: with a commander also this
+    pub protect_all: bool,
+    pub protect_more: Kw,
     // --- gornog
     // --- hermes
     // --- end
@@ -1343,7 +1448,7 @@ impl Db {
         for t in &r.trig {
             e += match t.on {
                 Ev::EnterSelf => 0.0,
-                Ev::DieSelf | Ev::Targeted | Ev::Block | Ev::GraveSelf => 0.7,
+                Ev::DieSelf | Ev::Targeted | Ev::Block | Ev::GraveSelf | Ev::Unblocked | Ev::Excess => 0.7,
                 Ev::Upkeep => 3.0,
                 Ev::AttackSelf | Ev::HitSelf => 1.5,
                 _ => 2.0,
@@ -1359,7 +1464,7 @@ impl Db {
         e += 1.5 * r.attack_tax as f32;
         let engine = r.value.unwrap_or(e);
         let hold = r.protect.0 != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
-        let plain = r.pt.is_none() && r.station.is_none() && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
+        let plain = r.pt.is_none() && r.station.is_none() && r.equip.as_ref().map_or(true, |e| e.reconfigure.is_none()) && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
         let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
         self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain,
@@ -1372,6 +1477,7 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::Regrow { .. } | Fx::CastFromGraveyard { .. } | Fx::ExileSelfRegrow { .. } | Fx::GraveyardToTop { .. } => true,
         Fx::If { then, other, .. } => returns(then) || returns(other),
         Fx::Choose { of, .. } => of.iter().any(returns),
+        Fx::ReturnForEnergy { .. } | Fx::RegrowAll { .. } => true,
         _ => false,
     })
 }
@@ -1382,6 +1488,9 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
             Fx::EachOpp { fx } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
+            Fx::SizedToken { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
+            Fx::OppChooses { of } | Fx::ChooseAny { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }

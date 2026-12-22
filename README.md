@@ -10,6 +10,7 @@ First goal: the five mono-coloured Foundations Commander precons against each ot
 | `sai` | Sai, Master Thopterist (Keen Engineering) | mapped |
 | `gisa` | Ghoulcaller Gisa (Wretched Ranks) | mapped |
 | `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | mapped |
+| `satya` | Satya, Aetherflux Genius (Creative Energy) | mapped |
 
 ## Web page
 https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
