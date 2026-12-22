@@ -19,3 +19,9 @@
   Propaganda 3 -> 7; Gisa +1.1, mostly her own value 5 -> 3 (so she is cast later). Tuned for the default pilot, against these five decks.
 - Mulligans: `tools/mulligans.py` writes each deck's table; run it again when a deck's list changes a lot or the pilot does. `--oldmull SEATS`
   plays by the old land count, for paired comparisons (each player's mulligans use their own random numbers).
+- Tuned values for the other three (12,000 fresh paired games each, 95%): Giada +1.27 +- 0.48, Ghalta +1.88 +- 0.50, Lathliss +3.23 +- 0.71.
+- Blocks count a creature's mana (`stake`): Ilysian Caryatid no longer trades with a 1/1. Neutral (36,000 paired Ghalta games: 557 won, 553
+  lost). Counting mana the same way when picking removal targets and sacrifices: -0.06 +- 0.15, dropped.
+- Sweepers remove everything at once (`leave_together`): each dying creature sees the others die.
+- Deck experiments: `--swap SEAT --cut 'A|B' --add 'C|D' --k N` replaces N library cards in the same shuffle; `"<Basic> (tapped)"` cards exist
+  only for this. `tools/deck_lab.py` runs the questions for each deck, `data/roles.json` says which card is what.

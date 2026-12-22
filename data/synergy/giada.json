@@ -1,0 +1,771 @@
+{
+ "themes": {
+  "angel": {
+   "name": "Angels on your side",
+   "why": "Giada, the lords, the Banners and every 'whenever an Angel enters' card count them."
+  },
+  "extra": {
+   "name": "Angels without casting them",
+   "why": "Tokens and returned creatures enter as Angels too: life, counters and triggers for no spell."
+  },
+  "wide": {
+   "name": "Many bodies",
+   "why": "Cheap Angels and tokens: more to pump, more to attack with, more to tap for Sephara."
+  },
+  "cleric": {
+   "name": "Human Clerics",
+   "why": "Righteous Valkyrie gains life for Clerics too, and Herald of War makes Humans cheaper."
+  },
+  "gain": {
+   "name": "Life gained again and again",
+   "why": "Each separate gain grows Exemplar of Light and gets one more from Angel of Vitality."
+  },
+  "total": {
+   "name": "A high life total",
+   "why": "Speaker of the Heavens and Righteous Valkyrie need seven life above the start; Angel of Vitality needs 25."
+  },
+  "counters": {
+   "name": "+1/+1 counters",
+   "why": "Giada hands them out; they draw a card, cut costs, proliferate and leave Clues behind."
+  },
+  "giada": {
+   "name": "Giada in play and attacking",
+   "why": "Field Marshal needs her there; Tome of Legends and Norn's Choirmaster trigger when she enters or attacks."
+  },
+  "vigil": {
+   "name": "Attack and stay untapped",
+   "why": "Vigilance for the team: attackers can still block, be tapped for Sephara and are safe from Sunblast Angel."
+  },
+  "guard": {
+   "name": "Guarding the crown",
+   "why": "Court of Grace makes a 4/4 Angel only while you are the monarch, so attackers must be kept out."
+  },
+  "solo": {
+   "name": "One strong attacker",
+   "why": "Merchant of Truth's Clues pump a creature that attacks alone; Angelic Destiny wants a carrier that survives."
+  },
+  "clue": {
+   "name": "Clues",
+   "why": "A card later, and until then exalted with Merchant of Truth."
+  },
+  "discount": {
+   "name": "Cheaper Angels",
+   "why": "Giada's mana and the discounts work for Angel spells, so they help the big Angels most."
+  },
+  "mana": {
+   "name": "Mana for anything",
+   "why": "Mana rocks and Temple pay for the expensive spells and the cards that draw for mana."
+  },
+  "plains": {
+   "name": "Plains",
+   "why": "Emeria Shepherd returns a card to the battlefield for a Plains; Endless Atlas needs three lands with the same name."
+  },
+  "yard": {
+   "name": "Cards in your graveyard",
+   "why": "Sweepers, surveil and cycling an Angel put them there; three cards bring them back."
+  },
+  "again": {
+   "name": "Good to bring back",
+   "why": "Strong enter triggers or expensive bodies, for a return without paying the cost."
+  },
+  "sweep": {
+   "name": "Board wipes",
+   "why": "Your cards that survive a wipe, or get something out of each creature that dies."
+  }
+ },
+ "cards": {
+  "Giada, Font of Hope": {
+   "feeds": [
+    "angel",
+    "counters",
+    "giada",
+    "discount"
+   ],
+   "needs": [
+    "angel",
+    "extra"
+   ]
+  },
+  "Always Watching": {
+   "feeds": [
+    "vigil",
+    "guard"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Angel of Finality": {
+   "feeds": [
+    "angel",
+    "again"
+   ]
+  },
+  "Angel of Vitality": {
+   "feeds": [
+    "angel",
+    "wide",
+    "gain",
+    "total"
+   ],
+   "needs": [
+    "gain",
+    "total"
+   ]
+  },
+  "Angel of the Ruins": {
+   "feeds": [
+    "angel",
+    "again",
+    "yard",
+    "plains"
+   ],
+   "needs": [
+    "discount",
+    "mana"
+   ]
+  },
+  "Angelic Destiny": {
+   "feeds": [
+    "angel"
+   ],
+   "needs": [
+    "solo"
+   ]
+  },
+  "Angelic Field Marshal": {
+   "feeds": [
+    "angel",
+    "vigil",
+    "guard"
+   ],
+   "needs": [
+    "giada",
+    "wide"
+   ]
+  },
+  "Angelic Sleuth": {
+   "feeds": [
+    "angel",
+    "wide",
+    "clue"
+   ],
+   "needs": [
+    "counters",
+    "sweep"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Archangel of Tithes": {
+   "feeds": [
+    "angel",
+    "guard"
+   ],
+   "needs": [
+    "vigil"
+   ]
+  },
+  "Austere Command": {
+   "feeds": [
+    "sweep",
+    "yard"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Bishop of Wings": {
+   "feeds": [
+    "gain",
+    "total",
+    "cleric",
+    "wide"
+   ],
+   "needs": [
+    "angel",
+    "extra",
+    "sweep"
+   ]
+  },
+  "Bonders' Enclave": {
+   "needs": [
+    "mana"
+   ]
+  },
+  "Cleansing Nova": {
+   "feeds": [
+    "sweep",
+    "yard"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Commander's Sphere": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Court of Grace": {
+   "feeds": [
+    "extra",
+    "angel",
+    "wide"
+   ],
+   "needs": [
+    "guard"
+   ]
+  },
+  "Cut a Deal": {},
+  "Day of Judgment": {
+   "feeds": [
+    "sweep",
+    "yard"
+   ]
+  },
+  "Dazzling Angel": {
+   "feeds": [
+    "angel",
+    "wide",
+    "gain",
+    "total"
+   ],
+   "needs": [
+    "wide",
+    "extra"
+   ]
+  },
+  "Defy Death": {
+   "feeds": [
+    "extra",
+    "counters"
+   ],
+   "needs": [
+    "yard",
+    "again"
+   ]
+  },
+  "Destroy Evil": {},
+  "Emeria Shepherd": {
+   "feeds": [
+    "angel",
+    "extra"
+   ],
+   "needs": [
+    "plains",
+    "yard",
+    "again",
+    "discount",
+    "mana"
+   ]
+  },
+  "Endless Atlas": {
+   "needs": [
+    "plains",
+    "mana"
+   ]
+  },
+  "Exemplar of Light": {
+   "feeds": [
+    "angel",
+    "counters"
+   ],
+   "needs": [
+    "gain",
+    "counters"
+   ]
+  },
+  "Exorcise": {},
+  "Fateful Absence": {},
+  "Firemane Commando": {
+   "feeds": [
+    "angel"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Grasp of Fate": {},
+  "Herald of Eternal Dawn": {
+   "feeds": [
+    "angel",
+    "again",
+    "solo"
+   ],
+   "needs": [
+    "discount",
+    "mana"
+   ]
+  },
+  "Herald of War": {
+   "feeds": [
+    "angel",
+    "discount",
+    "counters"
+   ],
+   "needs": [
+    "counters",
+    "cleric"
+   ]
+  },
+  "Heraldic Banner": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Inspiring Overseer": {
+   "feeds": [
+    "angel",
+    "wide",
+    "gain",
+    "again"
+   ]
+  },
+  "Invoke the Divine": {
+   "feeds": [
+    "total",
+    "gain"
+   ]
+  },
+  "Linvala, the Preserver": {
+   "feeds": [
+    "angel",
+    "extra",
+    "wide",
+    "total",
+    "again"
+   ],
+   "needs": [
+    "discount",
+    "mana"
+   ]
+  },
+  "Lyra Dawnbringer": {
+   "feeds": [
+    "angel",
+    "gain",
+    "total",
+    "solo",
+    "again"
+   ],
+   "needs": [
+    "angel",
+    "wide",
+    "vigil",
+    "discount"
+   ]
+  },
+  "Marble Diamond": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Merchant of Truth": {
+   "feeds": [
+    "angel",
+    "clue"
+   ],
+   "needs": [
+    "clue",
+    "solo",
+    "sweep"
+   ]
+  },
+  "Metallic Mimic": {
+   "feeds": [
+    "angel",
+    "counters",
+    "wide"
+   ],
+   "needs": [
+    "angel",
+    "extra"
+   ]
+  },
+  "Metropolis Reformer": {
+   "feeds": [
+    "angel",
+    "wide"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Norn's Choirmaster": {
+   "feeds": [
+    "angel",
+    "counters"
+   ],
+   "needs": [
+    "giada",
+    "counters",
+    "discount"
+   ]
+  },
+  "Patchwork Banner": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "angel",
+    "wide"
+   ]
+  },
+  "Plains": {
+   "feeds": [
+    "plains"
+   ]
+  },
+  "Radiant Fountain": {
+   "feeds": [
+    "gain",
+    "total"
+   ]
+  },
+  "Reya Dawnbringer": {
+   "feeds": [
+    "angel",
+    "extra"
+   ],
+   "needs": [
+    "yard",
+    "again",
+    "discount",
+    "mana",
+    "sweep"
+   ]
+  },
+  "Righteous Valkyrie": {
+   "feeds": [
+    "angel",
+    "gain",
+    "total",
+    "wide"
+   ],
+   "needs": [
+    "angel",
+    "extra",
+    "cleric",
+    "total",
+    "wide"
+   ]
+  },
+  "Search the Premises": {
+   "feeds": [
+    "clue"
+   ]
+  },
+  "Secluded Steppe": {},
+  "Secret Rendezvous": {},
+  "Segovian Angel": {
+   "feeds": [
+    "angel",
+    "wide"
+   ]
+  },
+  "Sephara, Sky's Blade": {
+   "feeds": [
+    "angel",
+    "gain",
+    "total",
+    "solo",
+    "again"
+   ],
+   "needs": [
+    "wide",
+    "vigil",
+    "sweep",
+    "discount"
+   ]
+  },
+  "Seraph Sanctuary": {
+   "feeds": [
+    "gain",
+    "total"
+   ],
+   "needs": [
+    "angel",
+    "extra"
+   ]
+  },
+  "Seraph of the Sword": {
+   "feeds": [
+    "angel",
+    "guard",
+    "solo"
+   ]
+  },
+  "Serra Avenger": {
+   "feeds": [
+    "angel",
+    "wide"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Speaker of the Heavens": {
+   "feeds": [
+    "extra",
+    "angel",
+    "wide",
+    "cleric"
+   ],
+   "needs": [
+    "total"
+   ]
+  },
+  "Starnheim Aspirant": {
+   "feeds": [
+    "discount",
+    "cleric"
+   ],
+   "needs": [
+    "angel"
+   ]
+  },
+  "Sunblast Angel": {
+   "feeds": [
+    "angel",
+    "again",
+    "sweep",
+    "yard"
+   ],
+   "needs": [
+    "vigil",
+    "discount",
+    "mana"
+   ]
+  },
+  "Swiftfoot Boots": {
+   "feeds": [
+    "giada"
+   ]
+  },
+  "Swords to Plowshares": {},
+  "Temple of the False God": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Thraben Watcher": {
+   "feeds": [
+    "angel",
+    "vigil",
+    "guard"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Tome of Legends": {
+   "needs": [
+    "giada"
+   ]
+  },
+  "Valorous Stance": {
+   "feeds": [
+    "giada"
+   ],
+   "needs": [
+    "sweep"
+   ]
+  },
+  "Vanguard Seraph": {
+   "feeds": [
+    "angel",
+    "yard"
+   ],
+   "needs": [
+    "gain"
+   ]
+  },
+  "Vanquisher's Banner": {
+   "needs": [
+    "angel",
+    "wide",
+    "mana"
+   ]
+  },
+  "War Room": {
+   "needs": [
+    "mana"
+   ]
+  },
+  "Wojek Investigator": {
+   "feeds": [
+    "angel",
+    "wide",
+    "clue"
+   ]
+  },
+  "Youthful Valkyrie": {
+   "feeds": [
+    "angel",
+    "counters",
+    "wide"
+   ],
+   "needs": [
+    "angel",
+    "extra"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Giada, Font of Hope",
+    "Youthful Valkyrie"
+   ],
+   "text": "Every Angel after them enters with a counter for each Angel you have, and puts one more on Youthful Valkyrie."
+  },
+  {
+   "cards": [
+    "Giada, Font of Hope",
+    "Exemplar of Light",
+    "Seraph Sanctuary"
+   ],
+   "text": "Giada's counters make Exemplar draw a card as it enters. Later each Angel gains life from Sanctuary: a counter, and a card once each turn."
+  },
+  {
+   "cards": [
+    "Giada, Font of Hope",
+    "Court of Grace"
+   ],
+   "text": "While you are the monarch, a 4/4 Angel comes every upkeep, with a counter for each Angel you already control."
+  },
+  {
+   "cards": [
+    "Giada, Font of Hope",
+    "Norn's Choirmaster",
+    "Herald of War"
+   ],
+   "text": "Herald enters with Giada's counters, so Angels cost less at once. When Giada attacks, proliferate adds a counter to every creature that has one."
+  },
+  {
+   "cards": [
+    "Bishop of Wings",
+    "Righteous Valkyrie"
+   ],
+   "text": "Each Angel gains 4 life plus its toughness. Seven above your starting life, the whole team gets +2/+2."
+  },
+  {
+   "cards": [
+    "Speaker of the Heavens",
+    "Bishop of Wings"
+   ],
+   "text": "Bishop's life brings Speaker to its threshold. Then Speaker makes a 4/4 Angel each turn, and each one gains 4 more life."
+  },
+  {
+   "cards": [
+    "Sephara, Sky's Blade",
+    "Day of Judgment"
+   ],
+   "text": "Your other flyers are indestructible and stay. Only Sephara and your creatures without flying die with the rest."
+  },
+  {
+   "cards": [
+    "Sephara, Sky's Blade",
+    "Always Watching"
+   ],
+   "text": "Attack first: with vigilance the flyers are still untapped, and four of them pay for Sephara with one white mana."
+  },
+  {
+   "cards": [
+    "Emeria Shepherd",
+    "Plains"
+   ],
+   "text": "Play Emeria before your land: each Plains returns a nonland permanent card from your graveyard straight to the battlefield."
+  },
+  {
+   "cards": [
+    "Angel of the Ruins",
+    "Defy Death"
+   ],
+   "text": "Cycle the Angel early for a Plains, then return it for five mana with two extra counters, exiling two artifacts or enchantments."
+  },
+  {
+   "cards": [
+    "Always Watching",
+    "Archangel of Tithes"
+   ],
+   "text": "With vigilance the Archangel attacks untapped: opponents pay to block now and to attack you later."
+  },
+  {
+   "cards": [
+    "Sunblast Angel",
+    "Always Watching"
+   ],
+   "text": "Attack with vigilance, then cast Sunblast: nontoken attackers stay untapped, and opposing creatures still tapped from their own attacks die."
+  },
+  {
+   "cards": [
+    "Merchant of Truth",
+    "Wojek Investigator"
+   ],
+   "text": "Investigator collects Clues while opponents hold more cards than you. Each Clue is +1/+1 for a creature that attacks alone."
+  },
+  {
+   "cards": [
+    "Vanquisher's Banner",
+    "Starnheim Aspirant"
+   ],
+   "text": "Name Angel: every Angel spell costs up to two less and draws a card."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Merchant of Truth",
+    "Firemane Commando"
+   ],
+   "text": "Merchant's Clues only help a creature that attacks alone; Firemane draws only when two or more attack."
+  },
+  {
+   "cards": [
+    "Court of Grace",
+    "Always Watching"
+   ],
+   "text": "Always Watching skips tokens, so Court's Angels and Spirits get neither the bonus nor vigilance."
+  },
+  {
+   "cards": [
+    "Giada, Font of Hope",
+    "Sunblast Angel"
+   ],
+   "text": "If Giada taps for mana to cast Sunblast Angel, she is a tapped creature and is destroyed too."
+  },
+  {
+   "cards": [
+    "Giada, Font of Hope",
+    "Serra Avenger"
+   ],
+   "text": "Serra Avenger can't be cast in your first three turns, so it can't be the early Angel that follows Giada."
+  },
+  {
+   "cards": [
+    "Linvala, the Preserver",
+    "Righteous Valkyrie"
+   ],
+   "text": "Linvala gains life only if an opponent has more than you, and makes an Angel only if one has more creatures. A winning board turns both off."
+  },
+  {
+   "cards": [
+    "Giada, Font of Hope",
+    "Day of Judgment"
+   ],
+   "text": "The wipe takes Giada and every counter she gave, and she costs two more from the command zone."
+  }
+ ]
+}

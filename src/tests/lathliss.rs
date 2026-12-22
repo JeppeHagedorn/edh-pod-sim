@@ -599,3 +599,25 @@ fn cleanup_happens_when_the_active_player_dies_in_the_end_step() {
     assert!(!t.0.pl[0].alive);
     assert_eq!((t.pt(d), t.0.bf[t.0.idx(d).unwrap()].dmg), ((6, 6), 0));
 }
+#[test]
+fn tokens_come_before_what_counts_them() {
+    // Lathliss's 5/5 is there when Dragonhawk counts: herself, Dragonhawk, the token
+    let mut t = T::of("lathliss");
+    t.put(0, "Lathliss, Dragon Queen", 1);
+    t.put(0, "Mountain", 5);
+    t.hand(0, "Dragonhawk, Fate's Tempest");
+    t.cast(1);
+    assert_eq!(t.0.pl[0].exile.len(), 3);
+}
+#[test]
+fn swapping_cards_keeps_the_rest_of_the_shuffle() {
+    let mut t = T::of("lathliss");
+    let (cut, add) = (t.c("Mountain"), t.c("Mountain (tapped)"));
+    let before = t.0.pl[0].library.clone();
+    t.0.swap_cards(0, &[cut], &[add], 5, 1);
+    let after = &t.0.pl[0].library;
+    let moved: Vec<_> = before.iter().zip(after).filter(|(a, b)| a != b).collect();
+    assert_eq!(moved.len(), 5);
+    assert!(moved.iter().all(|(a, b)| **a == cut && **b == add));
+    assert!(t.0.def(add).r.tapped && !t.0.def(cut).r.tapped);
+}

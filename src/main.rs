@@ -1,5 +1,6 @@
 //! podsim: four Commander decks, one table.
 //!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS] [--oldmull SEATS]
+//!       [--swap SEAT --cut 'CARD|CARD' --add 'CARD|CARD' --k N]   turns N random cards of the first kind into the second
 //!   podsim watch DECK,DECK,DECK,DECK [--seed S] [...]     one game, play by play
 //!   podsim hands DECK,DECK,DECK,DECK [-n GAMES]           opening hands kept whatever they are, and who won (for tools/mulligans.py)
 //!   podsim cards DECK[,DECK...]                          mapping report
@@ -53,6 +54,14 @@ fn real_main() -> Result<(), String> {
     let (seats, greedy, old) = (mask("--mc")?, mask("--greedy")?, mask("--oldmull")?);
     let hands = cmd == "hands";
     let mc = (seats != 0).then_some(Mc { seats, rollouts: num("--rollouts", "48")? as u32, top: 4, rounds: num("--rounds", "2")? as u32 });
+    let swap = match opt("--swap", "").as_str() {
+        "" => None,
+        s => {
+            let list = |k: &str| opt(k, "").split('|').map(|n| db.index.get(n).copied().ok_or(format!("{k}: no card {n:?} in these decks"))).collect::<Result<Vec<_>, String>>();
+            let seat: usize = s.parse().map_err(|_| "--swap: a seat, 1-4")?;
+            Some((seat - 1, list("--cut")?, list("--add")?, num("--k", "1")? as usize))
+        }
+    };
     let seed = num("--seed", "1")? as u64;
     // seats[k]: which entry of the list sits k-th; everyone gets every seat equally often
     let start = |seed: u64, log: bool| {
@@ -61,6 +70,7 @@ fn real_main() -> Result<(), String> {
         let order: Vec<usize> = rot.iter().map(|&k| decks[k]).collect();
         let mut g = Game::new(db, set, &order, seed);
         if log { g.log = Some(vec![]) }
+        if let Some((e, cut, add, k)) = &swap { g.swap_cards(rot.iter().position(|r| r == e).unwrap(), cut, add, *k, seed) }
         g.mc = mc.map(|m| Mc { seats: (0..n).fold(0, |a, s| a | ((m.seats >> rot[s] & 1) << s)), ..m });
         for s in 0..n {
             g.pl[s].greedy = greedy >> rot[s] & 1 == 1;

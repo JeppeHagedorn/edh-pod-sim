@@ -452,3 +452,27 @@ fn paradise_druid_and_brontodon_and_scrapshooter() {
 fn ghalta_games_are_sound() {
     conserved(["ghalta", "lathliss", "ghalta", "lathliss"], 0..30);
 }
+#[test]
+fn a_star_power_counts_in_hand_too() {
+    // Goreclaw: creature spells with power 4 or greater cost 2 less
+    let mut t = T::of("ghalta");
+    t.put(0, "Forest", 3);
+    let elder = t.c("Dungrove Elder");
+    let cost = |t: &T| t.0.spell_cost(0, elder, From::Hand(0), 1).mv();
+    t.put(0, "Goreclaw, Terror of Qal Sisma", 1);
+    assert_eq!(cost(&t), 3);
+    t.put(0, "Forest", 1);
+    assert_eq!(cost(&t), 1); // {2}{G}
+}
+#[test]
+fn a_mana_creature_does_not_trade_for_one_damage() {
+    let mut t = T::of("ghalta");
+    t.put(0, "Ilysian Caryatid", 1);
+    t.put(0, "Forest", 2);
+    let a = t.put(1, "Myr Retriever", 1);
+    t.0.turn = 10;
+    t.0.active = 1;
+    let mut b = vec![(a, 0u8, vec![])];
+    t.0.choose_blocks(0, &mut b);
+    assert!(b[0].2.is_empty());
+}

@@ -68,6 +68,19 @@ impl Game {
     fn mana_of(&self, d: &Card) -> i32 {
         d.r.mana.iter().filter(|a| !a.sac).map(|a| a.n - a.feed as i32).max().unwrap_or(0)
     }
+    /// What a permanent's mana is worth to its controller, as `own` counts it.
+    fn mana_value(&self, i: usize) -> f32 {
+        let n = self.mana_of(self.def(self.bf[i].card));
+        if n == 0 { return 0.0 }
+        let p = self.bf[i].ctrl;
+        let all: i32 = self.bf.iter().filter(|m| m.ctrl == p).map(|m| self.mana_of(self.def(m.card))).sum();
+        let v = |x: i32| (2.2 + 4.0 * (self.left() - 2.5).max(0.0)) * x.min(8) as f32 + 0.7 * (x - 8).max(0) as f32;
+        v(all) - v(all - n)
+    }
+    /// What losing a creature in combat costs.
+    fn stake(&self, i: usize) -> f32 {
+        self.creature_value(i) + self.mana_value(i)
+    }
     pub fn perm_value(&self, i: usize) -> f32 {
         let d = self.def(self.bf[i].card);
         let mana = if d.types & LAND != 0 { 2.0 } else { 1.6 } * self.mana_of(d) as f32;
@@ -724,13 +737,13 @@ impl Game {
             let ai = self.idx(blocks[k].0).unwrap();
             let a = &self.bf[ai];
             let saved = life_value(life - (incoming - hit(a)).min(life - 1).max(0)) - life_value((life - incoming).max(0));
-            let av = 0.8 * self.creature_value(ai);
+            let av = 0.8 * self.stake(ai);
             let mut best: Option<(f32, Vec<usize>)> = None;
             if a.kw & MENACE == 0 {
                 for &b in &free {
                     let m = &self.bf[b];
                     if !self.can_block(m, a.kw) { continue }
-                    let v = saved + if kills(m, a) { av } else { 0.0 } - if kills(a, m) { self.creature_value(b) + 0.3 } else { 0.0 };
+                    let v = saved + if kills(m, a) { av } else { 0.0 } - if kills(a, m) { self.stake(b) + 0.3 } else { 0.0 };
                     if v > 0.0 && best.as_ref().map_or(true, |x| v > x.0) { best = Some((v, vec![b])) }
                 }
             }
@@ -741,7 +754,7 @@ impl Game {
                         if !self.can_block(x, a.kw) || !self.can_block(y, a.kw) || a.kw & INDESTRUCTIBLE != 0 { continue }
                         let dead = x.p + y.p >= a.t - a.dmg || (x.kw | y.kw) & DEATHTOUCH != 0;
                         if !dead && a.kw & MENACE == 0 { continue }
-                        let (vx, vy) = (self.creature_value(b) + 0.3, self.creature_value(c) + 0.3);
+                        let (vx, vy) = (self.stake(b) + 0.3, self.stake(c) + 0.3);
                         let loss = if a.kw & DEATHTOUCH != 0 && a.p >= 2 || hit(a) >= x.t + y.t { vx + vy }
                             else if hit(a) >= x.t.min(y.t) { (if a.p >= x.t { vx } else { 0.0 }).max(if a.p >= y.t { vy } else { 0.0 }) } else { 0.0 };
                         let v = saved + if dead { av } else { 0.0 } - loss;
@@ -763,7 +776,7 @@ impl Game {
                 let need = if a.kw & MENACE != 0 { 2 } else { 1 };
                 if need == 2 && a.kw & ONE_BLOCKER != 0 { continue }
                 let mut can: Vec<usize> = free.iter().copied().filter(|&b| self.can_block(&self.bf[b], a.kw)).collect();
-                can.sort_by(|&x, &y| self.creature_value(x).total_cmp(&self.creature_value(y)));
+                can.sort_by(|&x, &y| self.stake(x).total_cmp(&self.stake(y)));
                 if can.len() < need { continue }
                 can.truncate(need);
                 incoming -= if a.kw & TRAMPLE != 0 { can.iter().map(|&b| self.bf[b].t).sum::<i32>().min(hit(a)) } else { hit(a) };

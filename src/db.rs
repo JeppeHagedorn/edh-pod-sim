@@ -985,6 +985,14 @@ impl Db {
                        r.unwrap_or_default(), false);
             }
         }
+        // each basic land once more, entering tapped (for experiments: `--swap`)
+        let mut basics: Vec<String> = db.index.keys().filter(|&n| oracle.get(n).is_some_and(|o| o.ty.starts_with("Basic Land"))).cloned().collect();
+        basics.sort();
+        for n in basics {
+            let mut r = db.cards[db.index[&n] as usize].r.clone();
+            r.tapped = true;
+            db.add(&format!("{n} (tapped)"), Cost::default(), &oracle[&n].ty, 0, 0, 0, 0, r, false);
+        }
         db.treasure = *db.index.get("Treasure").ok_or("no Treasure token")?;
         for c in &db.cards {
             let mut fxs: Vec<&Vec<Fx>> = vec![&c.r.spell];

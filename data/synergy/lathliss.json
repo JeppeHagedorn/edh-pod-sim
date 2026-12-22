@@ -1,0 +1,853 @@
+{
+ "themes": {
+  "card": {
+   "name": "Dragon cards",
+   "why": "Each nontoken Dragon that enters gives a 5/5 with Lathliss. Horn, Orb of Dragonkind, Haven and Minion look for Dragon cards; Whelp counts Dragon spells."
+  },
+  "enter": {
+   "name": "Dragons entering",
+   "why": "Tokens count too: Tempest, Scourge of Valkas, Hoard, Globe, Sarkhan, Spit Flame and Breaching Dragonstorm all react to them."
+  },
+  "count": {
+   "name": "Many Dragons in play",
+   "why": "For what grows with the number of Dragons or helps them all, and for the sweepers that spare them or count creatures."
+  },
+  "discount": {
+   "name": "Cheaper Dragons",
+   "why": "Cost reducers and mana that is only for Dragons."
+  },
+  "mana": {
+   "name": "Mana for anything",
+   "why": "Rocks, Treasures and Mana Geyser, for the expensive cards, X costs and activated abilities."
+  },
+  "land": {
+   "name": "Mountains and land count",
+   "why": "Anger needs a Mountain, Dragonmaster Outcast six lands, Temple of the False God five."
+  },
+  "haste": {
+   "name": "Haste",
+   "why": "A Dragon that can attack at once, for those that pay when they attack or give double strike for one turn."
+  },
+  "combat": {
+   "name": "Another combat phase",
+   "why": "Scourge of the Throne and Hellkite Charger give one; attack and combat damage triggers happen again."
+  },
+  "power": {
+   "name": "High power",
+   "why": "Extra power and big bodies, for cards that check a creature's power or deal damage equal to it."
+  },
+  "source": {
+   "name": "The creature deals the damage",
+   "why": "Damage from the creature itself, so Basilisk Collar adds deathtouch and lifelink to it, in or out of combat."
+  },
+  "discard": {
+   "name": "Discard outlets",
+   "why": "Anger works from the graveyard, Spit Flame comes back from it, and Haven returns a Dragon."
+  },
+  "dying": {
+   "name": "Creatures leaving or dying",
+   "why": "Sweepers and exiled tokens, for cards that pay when a creature goes or that work from the graveyard."
+  },
+  "free": {
+   "name": "Expensive, so good for free",
+   "why": "What you hope to get from Breaching Dragonstorm, Hit the Mother Lode or Spinerock Knoll."
+  },
+  "top": {
+   "name": "A new top card",
+   "why": "Takes the top card away, so Thundermane Dragon can cast the next one."
+  },
+  "burst": {
+   "name": "Seven damage to one opponent",
+   "why": "Spinerock Knoll plays its hidden card once an opponent was dealt that much in a turn."
+  },
+  "party": {
+   "name": "Two permanents in one turn",
+   "why": "Cards that bring a token along, for Goddric's celebration."
+  }
+ },
+ "cards": {
+  "Lathliss, Dragon Queen": {
+   "feeds": [
+    "enter",
+    "count",
+    "power",
+    "burst",
+    "party"
+   ],
+   "needs": [
+    "card",
+    "discount",
+    "mana",
+    "haste"
+   ]
+  },
+  "Abrade": {},
+  "Anger": {
+   "feeds": [
+    "haste"
+   ],
+   "needs": [
+    "discard",
+    "dying",
+    "land"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Atsushi, the Blazing Sky": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "mana",
+    "power"
+   ],
+   "needs": [
+    "dying",
+    "discount"
+   ]
+  },
+  "Basilisk Collar": {
+   "needs": [
+    "source"
+   ]
+  },
+  "Bitter Reunion": {
+   "feeds": [
+    "discard",
+    "haste"
+   ]
+  },
+  "Blasphemous Act": {
+   "feeds": [
+    "dying"
+   ],
+   "needs": [
+    "count"
+   ]
+  },
+  "Bonders' Enclave": {
+   "feeds": [
+    "top"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Breaching Dragonstorm": {
+   "needs": [
+    "enter",
+    "free",
+    "mana"
+   ]
+  },
+  "Breath Weapon": {
+   "needs": [
+    "count"
+   ]
+  },
+  "Carnelian Orb of Dragonkind": {
+   "feeds": [
+    "mana",
+    "haste"
+   ],
+   "needs": [
+    "card"
+   ]
+  },
+  "Chain Reaction": {
+   "feeds": [
+    "dying"
+   ],
+   "needs": [
+    "count"
+   ]
+  },
+  "Chandra's Ignition": {
+   "feeds": [
+    "dying",
+    "source",
+    "burst"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Chaos Warp": {},
+  "Commander's Sphere": {
+   "feeds": [
+    "mana",
+    "top"
+   ]
+  },
+  "Count on Luck": {
+   "feeds": [
+    "top"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Crucible of Fire": {
+   "feeds": [
+    "power",
+    "burst"
+   ],
+   "needs": [
+    "count"
+   ]
+  },
+  "Cursed Mirror": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "card"
+   ]
+  },
+  "Dragon Tempest": {
+   "feeds": [
+    "haste",
+    "burst"
+   ],
+   "needs": [
+    "enter",
+    "count"
+   ]
+  },
+  "Dragon's Hoard": {
+   "feeds": [
+    "mana",
+    "top"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Dragonhawk, Fate's Tempest": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "source",
+    "top"
+   ],
+   "needs": [
+    "power",
+    "haste",
+    "combat",
+    "mana",
+    "discount"
+   ]
+  },
+  "Dragonlord's Servant": {
+   "feeds": [
+    "discount"
+   ],
+   "needs": [
+    "card"
+   ]
+  },
+  "Dragonmaster Outcast": {
+   "feeds": [
+    "enter",
+    "count",
+    "power"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Dragonspeaker Shaman": {
+   "feeds": [
+    "discount"
+   ],
+   "needs": [
+    "card"
+   ]
+  },
+  "Dragonstorm Globe": {
+   "feeds": [
+    "mana",
+    "power"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Drakuseth, Maw of Flames": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "source",
+    "free",
+    "burst"
+   ],
+   "needs": [
+    "haste",
+    "combat",
+    "discount",
+    "mana"
+   ]
+  },
+  "Fire Diamond": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Firespitter Whelp": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "source"
+   ],
+   "needs": [
+    "card"
+   ]
+  },
+  "Forgotten Cave": {
+   "feeds": [
+    "top"
+   ]
+  },
+  "Goddric, Cloaked Reveler": {
+   "needs": [
+    "party",
+    "count"
+   ]
+  },
+  "Goldlust Triad": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "mana",
+    "dying"
+   ],
+   "needs": [
+    "haste",
+    "combat",
+    "discount"
+   ]
+  },
+  "Haven of the Spirit Dragon": {
+   "feeds": [
+    "discount"
+   ],
+   "needs": [
+    "card",
+    "discard",
+    "dying"
+   ]
+  },
+  "Hazoret's Monument": {
+   "feeds": [
+    "discount",
+    "discard",
+    "top"
+   ],
+   "needs": [
+    "card"
+   ]
+  },
+  "Hellkite Charger": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "combat"
+   ],
+   "needs": [
+    "mana",
+    "discount"
+   ]
+  },
+  "Herald's Horn": {
+   "feeds": [
+    "discount"
+   ],
+   "needs": [
+    "card"
+   ]
+  },
+  "Hit the Mother Lode": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "free",
+    "mana"
+   ]
+  },
+  "Leyline Tyrant": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "source"
+   ],
+   "needs": [
+    "mana",
+    "dying",
+    "discount"
+   ]
+  },
+  "Lightning Bolt": {},
+  "Magmaquake": {
+   "needs": [
+    "count",
+    "mana"
+   ]
+  },
+  "Mana Geyser": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Minion of the Mighty": {
+   "needs": [
+    "power",
+    "card",
+    "haste"
+   ]
+  },
+  "Mountain": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Nogi, Draco-Zealot": {
+   "feeds": [
+    "discount"
+   ],
+   "needs": [
+    "card",
+    "count"
+   ]
+  },
+  "Orb of Dragonkind": {
+   "feeds": [
+    "discount"
+   ],
+   "needs": [
+    "card"
+   ]
+  },
+  "Outpost Siege": {
+   "feeds": [
+    "top"
+   ],
+   "needs": [
+    "dying",
+    "mana"
+   ]
+  },
+  "Parapet Thrasher": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "source",
+    "top"
+   ],
+   "needs": [
+    "count",
+    "combat",
+    "discount"
+   ]
+  },
+  "Rapacious Dragon": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "mana",
+    "party"
+   ],
+   "needs": [
+    "discount"
+   ]
+  },
+  "Sarkhan, Dragon Ascendant": {
+   "feeds": [
+    "mana",
+    "party"
+   ],
+   "needs": [
+    "enter",
+    "card"
+   ]
+  },
+  "Scourge of Valkas": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "burst"
+   ],
+   "needs": [
+    "enter",
+    "count",
+    "discount"
+   ]
+  },
+  "Scourge of the Throne": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "combat"
+   ],
+   "needs": [
+    "haste",
+    "discount",
+    "mana"
+   ]
+  },
+  "Shivan Devastator": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power"
+   ],
+   "needs": [
+    "mana",
+    "discount"
+   ]
+  },
+  "Skyline Despot": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "free"
+   ],
+   "needs": [
+    "discount",
+    "mana"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Spinerock Knoll": {
+   "needs": [
+    "burst",
+    "free"
+   ]
+  },
+  "Spit Flame": {
+   "needs": [
+    "enter",
+    "discard"
+   ]
+  },
+  "Swiftfoot Boots": {
+   "feeds": [
+    "haste"
+   ]
+  },
+  "Taurean Mauler": {
+   "feeds": [
+    "card",
+    "enter",
+    "count"
+   ],
+   "needs": [
+    "discount"
+   ]
+  },
+  "Temple of the False God": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Terror of Mount Velus": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "source",
+    "free",
+    "burst"
+   ],
+   "needs": [
+    "haste",
+    "count",
+    "power",
+    "discount",
+    "mana"
+   ]
+  },
+  "The Elder Dragon War": {
+   "feeds": [
+    "discard",
+    "enter",
+    "count",
+    "power",
+    "dying"
+   ]
+  },
+  "Thrill of Possibility": {
+   "feeds": [
+    "discard",
+    "top"
+   ]
+  },
+  "Thunderbreak Regent": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "source"
+   ],
+   "needs": [
+    "count",
+    "discount"
+   ]
+  },
+  "Thundermane Dragon": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "haste"
+   ],
+   "needs": [
+    "top",
+    "card",
+    "discount"
+   ]
+  },
+  "Tyrant's Familiar": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "source",
+    "free",
+    "burst"
+   ],
+   "needs": [
+    "discount",
+    "mana",
+    "combat"
+   ]
+  },
+  "Unexpected Windfall": {
+   "feeds": [
+    "discard",
+    "mana",
+    "top",
+    "party"
+   ]
+  },
+  "Utvara Hellkite": {
+   "feeds": [
+    "card",
+    "enter",
+    "count",
+    "power",
+    "free"
+   ],
+   "needs": [
+    "haste",
+    "combat",
+    "count",
+    "discount",
+    "mana"
+   ]
+  },
+  "War Room": {
+   "feeds": [
+    "top"
+   ]
+  },
+  "Warstorm Surge": {
+   "feeds": [
+    "burst",
+    "free"
+   ],
+   "needs": [
+    "power",
+    "enter",
+    "mana"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Lathliss, Dragon Queen",
+    "Scourge of Valkas",
+    "Dragon Tempest"
+   ],
+   "text": "Each Dragon card enters together with a 5/5, and both are Dragons entering. Scourge and Tempest each deal damage equal to your Dragon count for both of them."
+  },
+  {
+   "cards": [
+    "Lathliss, Dragon Queen",
+    "Dragonhawk, Fate's Tempest"
+   ],
+   "text": "Let the 5/5 enter before Dragonhawk's trigger resolves: Lathliss, Dragonhawk and the token all have power 4 or more, so three cards are exiled to play."
+  },
+  {
+   "cards": [
+    "Lathliss, Dragon Queen",
+    "Cursed Mirror",
+    "Terror of Mount Velus"
+   ],
+   "text": "With Terror already out, a Mirror that copies it is a nontoken Dragon: Lathliss makes a 5/5, and your creatures get double strike again. The Mirror attacks too, since it has haste."
+  },
+  {
+   "cards": [
+    "Utvara Hellkite",
+    "Scourge of the Throne",
+    "Anger"
+   ],
+   "text": "Each attacking Dragon makes a 6/6. With Anger in the graveyard and a Mountain, those tokens join the extra combat and make more, if Scourge attacked the player with the most life."
+  },
+  {
+   "cards": [
+    "Anger",
+    "Bitter Reunion"
+   ],
+   "text": "Discard Anger to draw two cards. With a Mountain, your creatures have haste from then on, for as long as Anger stays in the graveyard."
+  },
+  {
+   "cards": [
+    "Minion of the Mighty",
+    "Lathliss, Dragon Queen"
+   ],
+   "text": "Attack with both: Lathliss alone is the 6 power Minion asks for. The Dragon card enters attacking, whatever it costs, and Lathliss adds a 5/5."
+  },
+  {
+   "cards": [
+    "Drakuseth, Maw of Flames",
+    "Basilisk Collar"
+   ],
+   "text": "Drakuseth deals the damage of its attack trigger, so with deathtouch it can destroy three creatures of any size. You gain life for all of it."
+  },
+  {
+   "cards": [
+    "Chandra's Ignition",
+    "Lathliss, Dragon Queen",
+    "Crucible of Fire"
+   ],
+   "text": "Lathliss deals 9 to each opponent and to every other creature. Your own other creatures take it too."
+  },
+  {
+   "cards": [
+    "Leyline Tyrant",
+    "Mana Geyser",
+    "Hellkite Charger"
+   ],
+   "text": "The red mana from Geyser doesn't go away between phases, so it can pay seven mana for Charger's extra combat when it attacks."
+  },
+  {
+   "cards": [
+    "Goldlust Triad",
+    "Parapet Thrasher"
+   ],
+   "text": "The myriad copies attack your other opponents. Each opponent that Dragons hit triggers Thrasher, with a different mode each time."
+  },
+  {
+   "cards": [
+    "Lathliss, Dragon Queen",
+    "Goddric, Cloaked Reveler"
+   ],
+   "text": "A Dragon card and its 5/5 are two permanents in one turn. Goddric becomes a flying 4/4 Dragon and gives all Dragons +1/+0 for a single red mana."
+  },
+  {
+   "cards": [
+    "Thundermane Dragon",
+    "Hazoret's Monument",
+    "Dragonspeaker Shaman"
+   ],
+   "text": "Dragons with power 4 or more from the top of the library cost up to three less and have haste. Each cast may also swap a card in hand for the next one, which shows a new top card."
+  },
+  {
+   "cards": [
+    "Warstorm Surge",
+    "Lathliss, Dragon Queen",
+    "Crucible of Fire"
+   ],
+   "text": "Each Dragon card deals its power in damage as it enters, and so does the 5/5 it brings. With Crucible the token deals 8."
+  },
+  {
+   "cards": [
+    "Breaching Dragonstorm",
+    "Lathliss, Dragon Queen"
+   ],
+   "text": "If the free spell is a Dragon, Lathliss makes a 5/5 and Dragonstorm goes back to your hand to be cast again."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Blasphemous Act",
+    "Lathliss, Dragon Queen"
+   ],
+   "text": "13 damage to each creature also kills Lathliss and her 5/5 tokens. The more Dragons you have, the cheaper it gets and the more it costs you."
+  },
+  {
+   "cards": [
+    "Minion of the Mighty",
+    "Drakuseth, Maw of Flames"
+   ],
+   "text": "A Dragon put onto the battlefield attacking never attacked as far as triggers go: no damage from Drakuseth, and no 6/6 from Utvara for it."
+  },
+  {
+   "cards": [
+    "Minion of the Mighty",
+    "Shivan Devastator"
+   ],
+   "text": "Without a cast X is 0, so Devastator enters as a 0/0 and dies, unless Crucible of Fire or Dragonstorm Globe is out."
+  },
+  {
+   "cards": [
+    "Breath Weapon",
+    "Dragonspeaker Shaman"
+   ],
+   "text": "Breath Weapon spares Dragons, not the helpers: Shaman is a 2/2 Human and dies."
+  },
+  {
+   "cards": [
+    "Lathliss, Dragon Queen",
+    "Utvara Hellkite"
+   ],
+   "text": "Lathliss only counts nontoken Dragons, so the 6/6 tokens from Utvara don't bring a 5/5 each."
+  },
+  {
+   "cards": [
+    "Swiftfoot Boots",
+    "Thunderbreak Regent"
+   ],
+   "text": "Opponents can't target the Dragon that wears the Boots, so Regent never punishes them for aiming at it."
+  }
+ ]
+}

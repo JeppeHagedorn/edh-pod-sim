@@ -386,3 +386,15 @@ fn small_cards() {
 fn giada_games_are_sound() {
     conserved(["giada", "lathliss", "giada", "lathliss"], 0..30);
 }
+#[test]
+fn a_sweeper_kills_all_at_once() {
+    // Bishop of Wings dies with the Angels and still makes a Spirit for each
+    let mut t = T::of("giada");
+    t.put(0, "Plains", 4);
+    t.put(0, "Bishop of Wings", 1);
+    t.put(0, "Angel of Finality", 2);
+    t.hand(0, "Day of Judgment");
+    t.cast(1);
+    assert_eq!(t.n(0, "Angel of Finality") + t.n(0, "Bishop of Wings"), 0);
+    assert_eq!(t.n(0, "Spirit 1/1"), 2);
+}

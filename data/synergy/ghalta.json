@@ -1,0 +1,822 @@
+{
+ "themes": {
+  "power": {
+   "name": "Total power on your board",
+   "why": "Every point of power takes one generic mana off Ghalta; Mosswort Bridge and Surrak, the Hunt Caller add it up too."
+  },
+  "four": {
+   "name": "A creature with power 4 or more",
+   "why": "Switches on Colossal Majesty, Bonders' Enclave, Rhonas and the better half of Caryatid and Whisperer."
+  },
+  "huge": {
+   "name": "One huge creature",
+   "why": "Rishkar's Expertise, Overwhelming Stampede and the damage spells look only at the strongest body."
+  },
+  "enter": {
+   "name": "Big creatures entering",
+   "why": "Power 3 or greater draws a card from Elemental Bond and Garruk's Packleader; big toughness is life from Verdant Sun's Avatar."
+  },
+  "cheap": {
+   "name": "Cheap creature spells",
+   "why": "Several casts in one turn, for Beast Whisperer, Rhonas's Monument and Managorger Hydra."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Mana creatures, extra lands and discounts, for the top of the curve and the costly abilities."
+  },
+  "forest": {
+   "name": "Lands, above all Forests",
+   "why": "Dungrove Elder is as big as your Forests are many; Loot finds creatures up to your number of lands."
+  },
+  "through": {
+   "name": "Trample and hard to block",
+   "why": "Gets the damage of a big body past small blockers."
+  },
+  "haste": {
+   "name": "Haste",
+   "why": "For creatures that want to attack, or tap, the turn they arrive."
+  },
+  "flash": {
+   "name": "Green creatures at instant speed",
+   "why": "Yeva brings them in at the end of a turn, or as surprise blockers."
+  },
+  "dino": {
+   "name": "Dinosaurs",
+   "why": "Imperiosaur makes the others bigger, Altisaur draws when they hit, Hammerskull needs a second one to attack freely."
+  },
+  "counters": {
+   "name": "Counters on creatures",
+   "why": "With Rishkar, each creature that has a counter taps for one green mana."
+  },
+  "protect": {
+   "name": "Protecting a key creature",
+   "why": "Hexproof or indestructible for the creature that the plan rests on."
+  },
+  "wide": {
+   "name": "Many bodies",
+   "why": "Stampede makes each of them huge; Shamanic Revelation draws a card for each."
+  },
+  "yard": {
+   "name": "Creatures sent to graveyards",
+   "why": "Removal leaves creature cards for Scavenging Ooze to eat."
+  },
+  "boss": {
+   "name": "Ghalta as your commander",
+   "why": "Tangleweave Armor uses the commander's mana value; Witch's Clinic gives a commander lifelink."
+  },
+  "free": {
+   "name": "Worth casting for free",
+   "why": "Costs exactly five: Rishkar's Expertise casts it from your hand, Mosswort Bridge if it is hidden there."
+  }
+ },
+ "cards": {
+  "Ghalta, Primal Hunger": {
+   "feeds": [
+    "four",
+    "huge",
+    "enter",
+    "dino",
+    "boss",
+    "power"
+   ],
+   "needs": [
+    "power",
+    "haste",
+    "protect",
+    "flash",
+    "mana"
+   ]
+  },
+  "Arachnogenesis": {
+   "feeds": [
+    "wide"
+   ]
+  },
+  "Arasta of the Endless Web": {
+   "feeds": [
+    "wide",
+    "enter"
+   ]
+  },
+  "Beast Whisperer": {
+   "needs": [
+    "cheap",
+    "protect"
+   ]
+  },
+  "Beast Within": {
+   "feeds": [
+    "yard"
+   ]
+  },
+  "Birds of Paradise": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "wide"
+   ]
+  },
+  "Bite Down": {
+   "feeds": [
+    "yard"
+   ],
+   "needs": [
+    "huge"
+   ]
+  },
+  "Bonders' Enclave": {
+   "needs": [
+    "four"
+   ]
+  },
+  "Carnage Tyrant": {
+   "feeds": [
+    "four",
+    "huge",
+    "enter",
+    "dino",
+    "power"
+   ],
+   "needs": [
+    "mana",
+    "flash"
+   ]
+  },
+  "Challenger Troll": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "through",
+    "free"
+   ],
+   "needs": [
+    "four",
+    "mana"
+   ]
+  },
+  "Clifftop Lookout": {
+   "feeds": [
+    "mana",
+    "forest",
+    "cheap"
+   ]
+  },
+  "Collective Resistance": {
+   "feeds": [
+    "protect"
+   ]
+  },
+  "Colossal Majesty": {
+   "needs": [
+    "four"
+   ]
+  },
+  "Commander's Sphere": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Curious Altisaur": {
+   "feeds": [
+    "dino"
+   ],
+   "needs": [
+    "dino",
+    "through"
+   ]
+  },
+  "Dungrove Elder": {
+   "feeds": [
+    "four",
+    "huge",
+    "enter",
+    "power",
+    "cheap"
+   ],
+   "needs": [
+    "forest",
+    "through"
+   ]
+  },
+  "Elder Gargaroth": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "wide",
+    "free"
+   ],
+   "needs": [
+    "mana",
+    "haste",
+    "protect",
+    "flash"
+   ]
+  },
+  "Elemental Bond": {
+   "needs": [
+    "enter"
+   ]
+  },
+  "Elvish Mystic": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "wide"
+   ]
+  },
+  "Ezuri's Predation": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "wide",
+    "yard"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Forest": {
+   "feeds": [
+    "forest"
+   ]
+  },
+  "Fyndhorn Elves": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "wide"
+   ]
+  },
+  "Garruk's Packleader": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "free"
+   ],
+   "needs": [
+    "enter",
+    "mana"
+   ]
+  },
+  "Garruk's Uprising": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "four"
+   ]
+  },
+  "Gigantosaurus": {
+   "feeds": [
+    "four",
+    "huge",
+    "enter",
+    "dino",
+    "power",
+    "free"
+   ],
+   "needs": [
+    "mana",
+    "through",
+    "haste",
+    "protect",
+    "flash"
+   ]
+  },
+  "Goreclaw, Terror of Qal Sisma": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "mana",
+    "through"
+   ],
+   "needs": [
+    "four",
+    "haste"
+   ]
+  },
+  "Harmonize": {},
+  "Hulking Raptor": {
+   "feeds": [
+    "four",
+    "enter",
+    "dino",
+    "power",
+    "mana"
+   ]
+  },
+  "Ilysian Caryatid": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "wide"
+   ],
+   "needs": [
+    "four"
+   ]
+  },
+  "Kenrith's Transformation": {},
+  "Llanowar Elves": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "wide"
+   ]
+  },
+  "Llanowar Tribe": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "enter",
+    "power"
+   ],
+   "needs": [
+    "haste"
+   ]
+  },
+  "Loot, Exuberant Explorer": {
+   "feeds": [
+    "mana",
+    "forest",
+    "cheap"
+   ],
+   "needs": [
+    "forest",
+    "mana",
+    "haste"
+   ]
+  },
+  "Managorger Hydra": {
+   "feeds": [
+    "four",
+    "huge",
+    "power",
+    "counters",
+    "cheap"
+   ],
+   "needs": [
+    "cheap"
+   ]
+  },
+  "Monstrous Onslaught": {
+   "feeds": [
+    "yard",
+    "free"
+   ],
+   "needs": [
+    "huge",
+    "mana"
+   ]
+  },
+  "Mosswort Bridge": {
+   "needs": [
+    "power",
+    "free"
+   ]
+  },
+  "Overwhelming Stampede": {
+   "feeds": [
+    "through",
+    "power",
+    "free"
+   ],
+   "needs": [
+    "huge",
+    "wide",
+    "mana"
+   ]
+  },
+  "Paradise Druid": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "wide"
+   ]
+  },
+  "Pugnacious Hammerskull": {
+   "feeds": [
+    "four",
+    "enter",
+    "dino",
+    "power",
+    "cheap"
+   ],
+   "needs": [
+    "dino",
+    "through"
+   ]
+  },
+  "Ram Through": {
+   "feeds": [
+    "yard"
+   ],
+   "needs": [
+    "huge",
+    "through"
+   ]
+  },
+  "Regal Imperiosaur": {
+   "feeds": [
+    "four",
+    "enter",
+    "dino",
+    "power",
+    "cheap"
+   ],
+   "needs": [
+    "dino"
+   ]
+  },
+  "Rhonas the Indomitable": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "cheap",
+    "through"
+   ],
+   "needs": [
+    "four",
+    "through"
+   ]
+  },
+  "Rhonas's Monument": {
+   "feeds": [
+    "mana",
+    "through"
+   ],
+   "needs": [
+    "cheap"
+   ]
+  },
+  "Ripjaw Raptor": {
+   "feeds": [
+    "four",
+    "enter",
+    "dino",
+    "power"
+   ]
+  },
+  "Rishkar's Expertise": {
+   "needs": [
+    "huge",
+    "free",
+    "mana"
+   ]
+  },
+  "Rishkar, Peema Renegade": {
+   "feeds": [
+    "mana",
+    "counters",
+    "cheap"
+   ],
+   "needs": [
+    "counters"
+   ]
+  },
+  "Rogue's Passage": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "huge",
+    "mana"
+   ]
+  },
+  "Scavenger Grounds": {},
+  "Scavenging Ooze": {
+   "feeds": [
+    "counters",
+    "cheap"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Scrapshooter": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "cheap"
+   ],
+   "needs": [
+    "flash"
+   ]
+  },
+  "Shamanic Revelation": {
+   "feeds": [
+    "free"
+   ],
+   "needs": [
+    "wide",
+    "four",
+    "mana"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Steel Leaf Champion": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "cheap"
+   ]
+  },
+  "Surrak and Goreclaw": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "through",
+    "haste",
+    "counters"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Surrak, the Hunt Caller": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "haste"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Swiftfoot Boots": {
+   "feeds": [
+    "haste",
+    "protect"
+   ]
+  },
+  "Tamiyo's Safekeeping": {
+   "feeds": [
+    "protect"
+   ]
+  },
+  "Tangleweave Armor": {
+   "feeds": [
+    "four",
+    "huge",
+    "power"
+   ],
+   "needs": [
+    "boss",
+    "through"
+   ]
+  },
+  "Terrian, World Tyrant": {
+   "feeds": [
+    "four",
+    "huge",
+    "enter",
+    "dino",
+    "power",
+    "free"
+   ],
+   "needs": [
+    "mana",
+    "through",
+    "haste",
+    "protect",
+    "flash"
+   ]
+  },
+  "Thickest in the Thicket": {
+   "feeds": [
+    "counters",
+    "power",
+    "free"
+   ],
+   "needs": [
+    "huge",
+    "mana"
+   ]
+  },
+  "Thrashing Brontodon": {
+   "feeds": [
+    "enter",
+    "dino",
+    "cheap",
+    "yard"
+   ]
+  },
+  "Tranquil Thicket": {},
+  "Unnatural Growth": {
+   "feeds": [
+    "power",
+    "huge",
+    "free"
+   ],
+   "needs": [
+    "huge",
+    "through",
+    "mana"
+   ]
+  },
+  "Verdant Sun's Avatar": {
+   "feeds": [
+    "four",
+    "enter",
+    "dino",
+    "power"
+   ],
+   "needs": [
+    "enter",
+    "mana"
+   ]
+  },
+  "War Room": {},
+  "Whiptongue Hydra": {
+   "feeds": [
+    "four",
+    "enter",
+    "counters",
+    "yard"
+   ],
+   "needs": [
+    "flash",
+    "mana"
+   ]
+  },
+  "Whisperer of the Wilds": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "wide"
+   ],
+   "needs": [
+    "four"
+   ]
+  },
+  "Witch's Clinic": {
+   "needs": [
+    "boss"
+   ]
+  },
+  "Yeva, Nature's Herald": {
+   "feeds": [
+    "four",
+    "enter",
+    "power",
+    "flash"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Ghalta, Primal Hunger",
+    "Gigantosaurus"
+   ],
+   "text": "Gigantosaurus alone has the 10 power that takes all generic mana off Ghalta: the first cast costs two green mana."
+  },
+  {
+   "cards": [
+    "Ghalta, Primal Hunger",
+    "Goreclaw, Terror of Qal Sisma",
+    "Rhonas's Monument"
+   ],
+   "text": "Goreclaw takes six off Ghalta, 4 for its power and 2 for its discount. The Monument takes one more."
+  },
+  {
+   "cards": [
+    "Ghalta, Primal Hunger",
+    "Tangleweave Armor"
+   ],
+   "text": "The Armor gives +12/+12 with Ghalta as commander, so the Germ it comes with is a 12/12. That is enough power to cast Ghalta for two green mana."
+  },
+  {
+   "cards": [
+    "Ghalta, Primal Hunger",
+    "Rishkar's Expertise"
+   ],
+   "text": "Draw twelve cards, then cast something with mana value 5 or less from your hand for free."
+  },
+  {
+   "cards": [
+    "Ghalta, Primal Hunger",
+    "Surrak, the Hunt Caller"
+   ],
+   "text": "Ghalta alone is more than the 8 power Surrak asks for, so a freshly cast Ghalta gets haste and attacks at once."
+  },
+  {
+   "cards": [
+    "Elemental Bond",
+    "Garruk's Packleader",
+    "Garruk's Uprising"
+   ],
+   "text": "With all three out, each creature with power 4 or greater that enters draws three cards."
+  },
+  {
+   "cards": [
+    "Ezuri's Predation",
+    "Elemental Bond",
+    "Garruk's Uprising"
+   ],
+   "text": "Each 4/4 token fights an opposing creature, and draws two cards as it enters."
+  },
+  {
+   "cards": [
+    "Overwhelming Stampede",
+    "Unnatural Growth"
+   ],
+   "text": "Cast Stampede before combat: each creature gets the power of your strongest on top of its own. Then Unnatural Growth doubles the total."
+  },
+  {
+   "cards": [
+    "Unnatural Growth",
+    "Rishkar's Expertise"
+   ],
+   "text": "The doubling lasts until end of turn. Cast Expertise after combat and it counts the doubled power."
+  },
+  {
+   "cards": [
+    "Rhonas the Indomitable",
+    "Garruk's Uprising",
+    "Ram Through"
+   ],
+   "text": "Uprising gives Rhonas trample. With deathtouch, 1 damage is enough for the creature and the other 4 go to its controller."
+  },
+  {
+   "cards": [
+    "Surrak and Goreclaw",
+    "Rishkar, Peema Renegade"
+   ],
+   "text": "Each nontoken creature that enters after them gets a counter and haste, so it can tap for one green mana right away."
+  },
+  {
+   "cards": [
+    "Curious Altisaur",
+    "Garruk's Uprising",
+    "Carnage Tyrant"
+   ],
+   "text": "Each Dinosaur that deals combat damage to a player draws a card, and trample gets them past blockers."
+  },
+  {
+   "cards": [
+    "Monstrous Onslaught",
+    "Ripjaw Raptor"
+   ],
+   "text": "Give 1 of the damage to your own Raptor: it survives and draws a card. The rest is for their creatures."
+  },
+  {
+   "cards": [
+    "Yeva, Nature's Herald",
+    "Gigantosaurus"
+   ],
+   "text": "Cast it at the end of the turn before yours: a 10/10 that can attack on your turn without haste."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Scavenging Ooze",
+    "Scavenger Grounds"
+   ],
+   "text": "The Grounds exile every graveyard, and leave the Ooze nothing to eat."
+  },
+  {
+   "cards": [
+    "Whiptongue Hydra",
+    "Birds of Paradise"
+   ],
+   "text": "The Hydra destroys all creatures with flying, your own Birds too."
+  },
+  {
+   "cards": [
+    "Arachnogenesis",
+    "Elder Gargaroth"
+   ],
+   "text": "It prevents the combat damage of all creatures but Spiders, so your big blockers kill nothing that turn."
+  },
+  {
+   "cards": [
+    "Gigantosaurus",
+    "Goreclaw, Terror of Qal Sisma",
+    "Sol Ring"
+   ],
+   "text": "It costs five green mana and nothing else: Goreclaw's discount and the colorless mana of Sol Ring don't help."
+  },
+  {
+   "cards": [
+    "Dungrove Elder",
+    "War Room"
+   ],
+   "text": "Only Forests make the Elder bigger. War Room, Rogue's Passage and the other utility lands don't count."
+  }
+ ]
+}
