@@ -139,7 +139,7 @@ impl Game {
         if s > 0.0 { for x in &mut w { *x /= s } }
         w
     }
-    fn can_block(&self, b: &Perm, a_kw: u32) -> bool {
+    pub fn can_block(&self, b: &Perm, a_kw: u32) -> bool {
         b.types & CREATURE != 0 && !b.tapped && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2)
     }
@@ -335,7 +335,7 @@ impl Game {
 
     // ---- main phase
     /// Lands: a tapped one unless an untapped one casts something now; coloured ones until there are three.
-    fn pick_land(&self, p: u8) -> Option<From> {
+    pub fn pick_land(&self, p: u8) -> Option<From> {
         let q = &self.pl[p as usize];
         if q.land_drops <= 0 { return None }
         let mut opts: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
@@ -362,7 +362,7 @@ impl Game {
         };
         opts.into_iter().max_by(|a, b| v(&a.0, a.1).total_cmp(&v(&b.0, b.1))).map(|o| o.0)
     }
-    fn actions(&self, p: u8, instant: bool) -> Vec<Action> {
+    pub fn actions(&self, p: u8, instant: bool) -> Vec<Action> {
         let q = &self.pl[p as usize];
         let mut out: Vec<Action> = vec![];
         let mut seen: Vec<CardId> = vec![];
@@ -451,7 +451,7 @@ impl Game {
     }
     /// Every action with its gain over passing, best first. The gain includes what the mana left over can still buy:
     /// one card at a time, the biggest would always go first and strand the rest.
-    fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
+    pub fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
         let w = self.weights(p);
         let base = self.score(p, &w);
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
@@ -535,6 +535,7 @@ impl Game {
     }
     pub fn main_phase(&mut self) {
         let p = self.active;
+        if self.is_human(p) { return self.human_main(p) }
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
             if let Some(f) = self.pick_land(p) {
@@ -638,7 +639,8 @@ impl Game {
         out
     }
     pub fn choose_attacks(&mut self) -> Vec<(u32, u8)> {
-        let mut a = self.choose_attacks_freely();
+        let mut a = if self.is_human(self.active) { self.human_attacks() } else { self.choose_attacks_freely() };
+        if self.over { return vec![] }
         let q = a.first().map(|x| x.1).or_else(|| self.opps(self.active).into_iter().min_by_key(|&q| self.pl[q as usize].life));
         if let Some(q) = q {
             for m in &self.bf {

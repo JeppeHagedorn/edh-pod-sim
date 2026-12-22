@@ -240,10 +240,13 @@ pub struct Game {
     copy_choice: Option<CardId>,
     /// attackers are declared, blockers aren't
     pub declaring: bool,
+    /// the web page: the table as it was at each line of the log
+    pub snaps: Option<Vec<crate::human::Snap>>,
+    pub human: Option<Box<crate::human::Human>>,
 }
 
 #[macro_export]
-macro_rules! say { ($g:expr, $($a:tt)*) => { if $g.log.is_some() { let s = format!($($a)*); $g.log.as_mut().unwrap().push(s); } } }
+macro_rules! say { ($g:expr, $($a:tt)*) => { if $g.log.is_some() { let s = format!($($a)*); $g.put_line(s); } } }
 
 pub fn matches(f: &Filter, v: &View, me: u8, me_id: u32, tribe: u128) -> bool {
     f.0.is_empty() || f.0.iter().any(|f| {
@@ -304,16 +307,20 @@ impl Game {
         }).collect();
         Game {
             db, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
-            next_id: 1, depth: 0, hidden: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, declaring: false,
+            next_id: 1, depth: 0, hidden: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, declaring: false, snaps: None, human: None,
         }
     }
     /// A copy without the log.
+    pub fn put_line(&mut self, s: String) {
+        if self.snaps.is_some() { let x = self.snap(); self.snaps.as_mut().unwrap().push(x) }
+        if let Some(l) = &mut self.log { l.push(s) }
+    }
     pub fn shallow(&self) -> Game {
         Game {
             db: self.db, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, stats: self.stats.clone(), mc: self.mc,
-            over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, declaring: self.declaring,
+            over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, declaring: self.declaring, snaps: None, human: None,
         }
     }
     pub fn def(&self, c: CardId) -> &'static Card {
@@ -2322,7 +2329,7 @@ impl Game {
         if self.log.is_some() {
             let lives: Vec<String> = self.pl.iter().map(|q| if q.alive { q.life.to_string() } else { "-".into() }).collect();
             let s = format!("== turn {} (round {}) {} | life {}", self.turn, (self.turn - 1) / self.pl.len() as u32 + 1, self.name(p), lives.join("/"));
-            self.log.as_mut().unwrap().push(s);
+            self.put_line(s);
         }
         self.emit(Ev::Upkeep, v, p);
         self.settle();
@@ -2331,7 +2338,7 @@ impl Game {
         if self.log.is_some() {
             let hand: Vec<&str> = self.pl[p as usize].hand.iter().map(|&c| self.def(c).name.as_str()).collect();
             let s = format!("  hand: {}", hand.join(", "));
-            self.log.as_mut().unwrap().push(s);
+            self.put_line(s);
         }
         self.settle();
         // Sagas after the draw step
@@ -2511,7 +2518,8 @@ impl Game {
         if !self.over && self.pl[p as usize].alive {
             let mut blocks: Vec<(u32, u8, Vec<u32>)> =
                 self.bf.iter().filter_map(|m| m.attacking.filter(|&q| self.pl[q as usize].alive).map(|q| (m.id, q, vec![]))).collect();
-            for q in self.opps(p) { self.choose_blocks(q, &mut blocks) }
+            for q in self.opps(p) { if self.is_human(q) { self.human_blocks(q, &mut blocks) } else { self.choose_blocks(q, &mut blocks) } }
+            if self.over { return }
             let tax: i32 = self.bf.iter().filter(|m| m.attacking.is_some() && !m.blank).map(|m| self.def(m.card).r.block_tax).sum();
             if tax > 0 {
                 let k = Cost { c: [0; 5], g: tax as u8, x: 0 };

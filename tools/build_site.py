@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""Builds the web page into site/: the engine as WebAssembly, the card data and web/.
+python3 tools/build_site.py && python3 -m http.server -d site
+"""
+import json, pathlib, shutil, subprocess
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+subprocess.run(["cargo", "build", "--release", "--lib", "--target", "wasm32-unknown-unknown", "--config", "profile.release.debug=0"], cwd=ROOT, check=True)
+out = ROOT / "site"
+shutil.rmtree(out, ignore_errors=True)
+shutil.copytree(ROOT / "web", out)
+shutil.copy(ROOT / "target/wasm32-unknown-unknown/release/podsim.wasm", out / "engine.wasm")
+data = lambda d: [[p.stem, p.read_text()] for p in sorted((ROOT / "data" / d).glob("*.json"))]
+images = json.loads((ROOT / "data/images.json").read_text())
+missing = {n for _, t in data("decks") for n in [*json.loads(t)["cards"], json.loads(t)["commander"]]} - set(images)
+if missing: raise SystemExit(f"no image for {sorted(missing)}: run tools/images.py")
+(out / "site.json").write_text(json.dumps(dict(oracle=(ROOT / "data/oracle.json").read_text(), maps=data("cards"), decks=data("decks"), images=images)))
+print({p.name: f"{p.stat().st_size // 1024} KB" for p in out.iterdir()})

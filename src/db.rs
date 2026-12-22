@@ -910,22 +910,26 @@ impl Card {
 impl Db {
     pub fn load(root: &str, slugs: &[String]) -> Result<Db, String> {
         let read = |p: String| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"));
-        let oracle: HashMap<String, Oracle> =
-            serde_json::from_str(&read(format!("{root}/data/oracle.json"))?).map_err(|e| e.to_string())?;
         // common.json and one file per deck
-        let mut map = Mapping { tokens: BTreeMap::new(), cards: BTreeMap::new() };
         let dir = std::fs::read_dir(format!("{root}/data/cards")).map_err(|e| format!("data/cards: {e}"))?;
         let mut paths: Vec<String> = dir.filter_map(|e| Some(e.ok()?.path().to_str()?.to_string())).filter(|p| p.ends_with(".json")).collect();
         paths.sort();
-        for p in paths {
-            let m: Mapping = serde_json::from_str(&read(p.clone())?).map_err(|e| format!("{p}: {e}"))?;
+        let maps = paths.into_iter().map(|p| Ok((p.clone(), read(p)?))).collect::<Result<Vec<_>, String>>()?;
+        let decks = slugs.iter().map(|s| Ok((s.clone(), read(format!("{root}/data/decks/{s}.json"))?))).collect::<Result<Vec<_>, String>>()?;
+        Db::build(&read(format!("{root}/data/oracle.json"))?, &maps, &decks)
+    }
+    /// From the contents of the files: (name, JSON) for the mappings and the decks.
+    pub fn build(oracle: &str, maps: &[(String, String)], decks: &[(String, String)]) -> Result<Db, String> {
+        let oracle: HashMap<String, Oracle> = serde_json::from_str(oracle).map_err(|e| e.to_string())?;
+        let mut map = Mapping { tokens: BTreeMap::new(), cards: BTreeMap::new() };
+        for (p, text) in maps {
+            let m: Mapping = serde_json::from_str(text).map_err(|e| format!("{p}: {e}"))?;
             for (n, t) in m.tokens { if map.tokens.insert(n.clone(), t).is_some() { return Err(format!("{p}: token {n} is defined twice")) } }
             for (n, t) in m.cards { if map.cards.insert(n.clone(), t).is_some() { return Err(format!("{p}: {n} is mapped twice")) } }
         }
         let mut files = vec![];
-        for s in slugs {
-            let d: DeckFile = serde_json::from_str(&read(format!("{root}/data/decks/{s}.json"))?)
-                .map_err(|e| format!("{s}: {e}"))?;
+        for (s, text) in decks {
+            let d: DeckFile = serde_json::from_str(text).map_err(|e| format!("{s}: {e}"))?;
             files.push((s.clone(), d));
         }
         // parse every rule first: filters intern the subtypes that matter

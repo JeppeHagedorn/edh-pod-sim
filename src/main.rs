@@ -2,14 +2,9 @@
 //!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS]
 //!   podsim watch DECK,DECK,DECK,DECK [--seed S] [...]     one game, play by play
 //!   podsim cards DECK[,DECK...]                          mapping report
-mod db;
-mod game;
-mod pilot;
-#[cfg(test)]
-mod tests;
-use db::*;
-use game::*;
-use pilot::Mc;
+use podsim::db::*;
+use podsim::game::*;
+use podsim::pilot::Mc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 fn main() {
@@ -20,6 +15,11 @@ fn main() {
 }
 
 fn real_main() -> Result<(), String> {
+    if std::env::args().nth(1).as_deref() == Some("json") {
+        // one request per line, as the web page sends them (for tests)
+        for l in std::io::stdin().lines() { println!("{}", podsim::web::handle(&l.map_err(|e| e.to_string())?)) }
+        return Ok(());
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (Some(cmd), Some(list)) = (args.first(), args.get(1)) else {
         return Err("usage: podsim run|watch|cards DECK,DECK,DECK,DECK [options] (see src/main.rs)".into());

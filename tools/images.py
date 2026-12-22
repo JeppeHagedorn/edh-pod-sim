@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Scryfall image ids (and artists) for every mapped card and token -> data/images.json. Run after adding a deck.
+Only missing names are looked up. The Foundations Commander printing is preferred, then Scryfall's default.
+"""
+import json, pathlib, time, urllib.parse, urllib.request
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+path = ROOT / "data/images.json"
+out = json.loads(path.read_text()) if path.exists() else {}
+H = {"User-Agent": "podsim/0.1", "Accept": "application/json", "Content-Type": "application/json"}
+
+def call(url, body=None):
+    time.sleep(0.12)
+    try:
+        return json.load(urllib.request.urlopen(urllib.request.Request(url, data=body and json.dumps(body).encode(), headers=H), timeout=60))
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return {"data": []}
+        raise
+
+names, tokens = set(), {}
+for f in (ROOT / "data/decks").glob("*.json"):
+    d = json.loads(f.read_text()); names |= set(d["cards"]) | {d["commander"]}
+for f in (ROOT / "data/cards").glob("*.json"): tokens.update(json.loads(f.read_text()).get("tokens", {}))
+for extra in ({"set": "fdc"}, {}):
+    todo = sorted(n for n in names if n not in out)
+    for i in range(0, len(todo), 75):
+        r = call("https://api.scryfall.com/cards/collection", {"identifiers": [{"name": n, **extra} for n in todo[i:i + 75]]})
+        for c in r["data"]:
+            n = c["name"] if c["name"] in names else c["name"].split(" // ")[0]
+            out[n] = [c["id"], c.get("artist", "")]
+for n, t in tokens.items():
+    if n in out: continue
+    kind = [w for w in t["type"].split("— ")[-1].split()] if "—" in t["type"] else [n.split()[0]]
+    q = "is:token -is:digital " + " ".join(f"t:{k}" for k in kind)
+    pt = f' pow={t["pt"][0]} tou={t["pt"][1]}' if "pt" in t else ""
+    col = " c=" + (t.get("colors") or "c").lower() if "Creature" in t["type"] else ""
+    for query in (q + pt + col, q + pt, q + col, q):
+        r = call("https://api.scryfall.com/cards/search?" + urllib.parse.urlencode({"q": query, "order": "released"}))
+        if r["data"]:
+            out[n] = [r["data"][0]["id"], r["data"][0].get("artist", "")]
+            print(f"token {n}: {r['data'][0]['name']} ({query})"); break
+path.write_text(json.dumps(dict(sorted(out.items())), indent=0, ensure_ascii=False) + "\n")
+print(len(out), "images; missing:", sorted((names | set(tokens)) - set(out)))

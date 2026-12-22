@@ -7,3 +7,6 @@
 - Copies made to try something (`probe`, `determinized`) must set `hidden`: they draw random cards, never the real ones.
 - Pilot changes: measure one new seat against three old (`--greedy` is the pattern) on thousands of games.
 - `--focus 0` (no targeting of the leader) gives the first seat 37% in the mirror; 1.5 and 4 give 26-27%.
+- Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
+  the list of moves and stops at the first open decision). After adding a deck run `tools/images.py`; then
+  `tools/build_site.py` and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).

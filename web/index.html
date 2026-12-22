@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pod Sim</title>
+<meta name="description" content="Four Commander precons at one table. Watch the engine play them, take a seat yourself, or run thousands of games for the odds.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cards.scryfall.io">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a href="#" id="home">Pod Sim</a>
+  <nav aria-label="Sections">
+    <button data-tab="table" id="tab-table">Table</button>
+    <button data-tab="odds" id="tab-odds">Odds</button>
+    <button data-tab="decks" id="tab-decks">Decks</button>
+  </nav>
+  <span id="purse" title="Back the winner of a game before it starts: 100 points a game, paid out at the simulated odds"></span>
+</header>
+
+<main id="lobby" class="view">
+  <div class="intro"><h1>Four precons, one table</h1>
+  <p>Back a deck and watch the game play out, or take the seat and play it yourself.</p></div>
+  <div id="seats"></div>
+  <div class="row">
+    <button id="deal" class="main">Just watch</button>
+    <button id="shuffle">Random pod</button>
+    <label>Game number <input id="seed" inputmode="numeric" size="8"></label>
+    <span id="oddsnote" class="dim"></span>
+  </div>
+</main>
+
+<main id="table" class="view" hidden>
+  <div id="felt"><div id="mats"></div><svg id="arrows" aria-hidden="true"></svg><div id="end" hidden></div></div>
+  <aside><ol id="log" aria-label="What happened"></ol></aside>
+  <div class="away"><button id="share2">Copy link</button><button id="leave2">Leave table</button></div>
+  <div id="dock"></div>
+  <div id="bar">
+    <div class="keys">
+      <button id="prevturn" aria-label="Previous turn" title="Previous turn (Shift+←)">⏮</button>
+      <button id="prev" aria-label="Step back" title="Step back (←)">◀</button>
+      <button id="play" class="main" title="Play or pause (space)">Play</button>
+      <button id="next" aria-label="Step forward" title="Step forward (→)">▶</button>
+      <button id="nextturn" aria-label="Next turn" title="Next turn (Shift+→)">⏭</button>
+      <label class="speed">Speed <input type="range" id="speed" min="0" max="4" step="1"></label>
+    </div>
+    <svg id="lives" role="slider" tabindex="0" aria-label="Life totals through the game; click to jump"></svg>
+    <div class="keys"><button id="share">Copy link</button><button id="leave">Leave table</button></div>
+  </div>
+</main>
+
+<main id="odds" class="view" hidden>
+  <div class="intro"><h1 id="oddstitle">Who wins this pod?</h1>
+  <p>The engine plays the pod over and over in your browser. Every deck starts equally often.</p></div>
+  <div class="row"><div id="oddspod" class="mini"></div>
+    <label>Games <select id="games"><option>500</option><option selected>2000</option><option>10000</option></select></label>
+    <button id="run" class="main">Run</button><button id="every">Run every pod</button></div>
+  <div id="oddsout"></div>
+</main>
+
+<main id="decks" class="view" hidden>
+  <div id="deckpick" class="mini"></div>
+  <div id="decklist"></div>
+</main>
+
+<footer>
+  <p>Pod Sim is unofficial Fan Content permitted under the Fan Content Policy. Not approved or endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card images from <a href="https://scryfall.com">Scryfall</a>; artists are named on each full card.</p>
+  <p><a href="https://github.com/JeppeHagedorn/edh-pod-sim">Source and how the engine works</a></p>
+</footer>
+<dialog id="dlg"></dialog>
+<img id="zoom" alt="" hidden>
+<div id="toast" role="status"></div>
+<script src="app.js" type="module"></script>
+</body>
+</html>

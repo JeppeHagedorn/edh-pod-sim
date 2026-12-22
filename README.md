@@ -11,6 +11,16 @@ First goal: the five mono-coloured Foundations Commander precons against each ot
 | `gisa` | Ghoulcaller Gisa (Wretched Ranks) | mapped |
 | `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | mapped |
 
+## Web page
+https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
+winner, take a seat yourself, simulate a pod, browse the decks. Every push publishes it (`.github/workflows/pages.yml`).
+```
+python3 tools/build_site.py && python3 -m http.server -d site    # local copy (needs the wasm32-unknown-unknown target)
+node tools/check_site.mjs                                         # the built engine against the command line
+```
+In your seat you decide main phases, attacks and blocks; instants at other times, targets and tricks are the pilot's.
+The page uses the quick pilot, not Monte Carlo.
+
 ## Use
 ```
 cargo build --release
@@ -44,8 +54,7 @@ vocabulary is the enums in `src/db.rs`.
 
 ## What the engine leaves out
 - No real stack: a spell can be countered once, then resolves; triggers resolve in order. Targets are picked on
-  resolution, so nothing is saved in response.
-- Instants are cast in your own main phases or at the end of other players' turns, not during combat.
+  resolution. Protective instants can answer targeting, sweepers and combat.
 - No politics or deals; mulligans follow a simple land count.
 
 ## Pilot strength (Lathliss mirror, seat 1 against three default pilots; 25% is even)
