@@ -101,6 +101,10 @@ fn conserved(slugs: [&str; 4], seeds: std::ops::Range<u64>) {
 fn lathliss_mirror_is_sound() {
     conserved(["lathliss"; 4], 0..60);
 }
+#[test]
+fn mixed_pod_is_sound() {
+    conserved(["sai", "gisa", "ghalta", "lathliss"], 100..140);
+}
 
 mod lathliss;
 mod giada;

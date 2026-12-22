@@ -2213,9 +2213,12 @@ impl Game {
             let v = self.card_view(self.deck(p).commander, p);
             self.emit(Ev::End, v, p);
             self.settle();
-            if self.over || !self.pl[p as usize].alive { return self.pass_turn() }
-            if self.monarch == Some(p) { self.draw(p, 1) }
+            if self.monarch == Some(p) && self.pl[p as usize].alive { self.draw(p, 1) }
             self.settle();
+        }
+        // still the end step: damage and boosts from this turn count
+        self.end_step_instants();
+        if self.pl[p as usize].alive && !self.over {
             let free = self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.no_max_hand);
             while !free && self.pl[p as usize].hand.len() > 7 { self.discard_worst(p); }
         }
@@ -2241,7 +2244,6 @@ impl Game {
             if let Some(o) = m.orig.take() { m.card = o }
         }
         self.settle();
-        self.end_step_instants();
         self.pass_turn()
     }
     fn pass_turn(&mut self) {

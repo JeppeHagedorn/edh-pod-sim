@@ -575,3 +575,27 @@ fn anger_is_the_first_discard() {
     for n in ["Thunderbreak Regent", "Anger", "Lightning Bolt"] { t.hand(0, n) }
     assert_eq!(t.0.worst_card(0), Some(1));
 }
+/// Instants at the end of a turn come before damage wears off, and boosts given then end with the turn.
+#[test]
+fn end_step_burn_adds_to_the_turns_damage() {
+    let mut t = T::new();
+    let d = t.put(0, "Utvara Hellkite", 1); // 6/6
+    let i = t.0.idx(d).unwrap();
+    t.0.bf[i].dmg = 3;
+    t.put(1, "Mountain", 1);
+    t.hand(1, "Lightning Bolt");
+    t.0.end_turn();
+    assert_eq!(t.n(0, "Utvara Hellkite"), 0);
+}
+#[test]
+fn cleanup_happens_when_the_active_player_dies_in_the_end_step() {
+    let mut t = T::new();
+    let d = t.put(1, "Utvara Hellkite", 1);
+    let i = t.0.idx(d).unwrap();
+    (t.0.bf[i].dmg, t.0.bf[i].tp) = (3, 2);
+    t.0.monarch = Some(0);
+    t.0.pl[0].library.clear();
+    t.0.end_turn();
+    assert!(!t.0.pl[0].alive);
+    assert_eq!((t.pt(d), t.0.bf[t.0.idx(d).unwrap()].dmg), ((6, 6), 0));
+}
