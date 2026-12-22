@@ -66,7 +66,7 @@ impl Game {
         (1.0 - 0.8f32.powf(r)) / 0.2
     }
     fn mana_of(&self, d: &Card) -> i32 {
-        d.r.mana.iter().filter(|a| !a.sac).map(|a| a.n - a.feed as i32).max().unwrap_or(0)
+        d.r.mana.iter().filter(|a| !a.sac).map(|a| a.n - (a.feed || a.filter.is_some()) as i32).max().unwrap_or(0)
     }
     /// What a permanent's mana is worth to its controller, as `own` counts it.
     fn mana_value(&self, i: usize) -> f32 {
@@ -76,6 +76,30 @@ impl Game {
         let all: i32 = self.bf.iter().filter(|m| m.ctrl == p).map(|m| self.mana_of(self.def(m.card))).sum();
         let v = |x: i32| (2.2 + 4.0 * (self.left() - 2.5).max(0.0)) * x.min(8) as f32 + 0.7 * (x - 8).max(0) as f32;
         v(all) - v(all - n)
+    }
+    /// The colours a mana ability gives p.
+    pub fn makes(&self, p: u8, a: &ManaAb) -> u8 {
+        match a.c.as_str() { "any" => self.deck(p).colors, "opp" => self.deck(p).colors, c => mask_of(c) }
+    }
+    /// How much p's hand and commander gain from one more source of these colours.
+    pub fn color_gain(&self, p: u8, mask: u8) -> f32 {
+        let q = &self.pl[p as usize];
+        let mut have = [0i32; 5];
+        let mut mana = 1;
+        for m in self.bf.iter().filter(|m| m.ctrl == p) {
+            let d = self.def(m.card);
+            mana += self.mana_of(d);
+            let k = d.r.mana.iter().filter(|a| a.only.is_none() && !a.sac).fold(0, |k, a| k | self.makes(p, a));
+            for c in 0..5 { have[c] += (k >> c & 1) as i32 }
+        }
+        let mut v = 0.0;
+        for c in 0..5 { if mask & self.deck(p).colors & 1 << c != 0 { v += 0.2 / (1 + have[c]) as f32 } }
+        for &h in q.hand.iter().chain(q.cmd_zone.then_some(&self.deck(p).commander)) {
+            let d = self.def(h);
+            let lack = (0..5).filter(|&c| mask >> c & 1 == 1 && d.cost.c[c] as i32 > have[c]).count() as f32;
+            v += lack / (1 + (d.mv - mana).abs()) as f32;
+        }
+        v
     }
     /// What losing a creature in combat costs.
     fn stake(&self, i: usize) -> f32 {
@@ -366,16 +390,18 @@ impl Game {
         let mut spells: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).filter(|(_, c)| self.def(*c).types & LAND == 0).collect();
         if q.cmd_zone { spells.push((From::Cmd, self.deck(p).commander)) }
         let need = spells.iter().any(|&(f, c)| self.spell_cost(p, c, f, self.def(c).plain_x()).mv() == mana + 1);
-        let id = self.deck(p).colors;
+        let many = self.deck(p).colors.count_ones() > 1;
         let colored = self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.mana.iter().any(|a| a.c != "C")).count();
         let lands = self.lands(p);
-        let _ = id;
         let v = |f: &From, c: CardId| -> f32 {
             let d = self.def(c);
             let col = d.r.mana.iter().any(|a| a.c != "C" && a.only.is_none());
             let mut v = 0.0;
             if d.r.tapped { v += if need { -3.0 } else { 3.0 } }
-            if col { v += if colored < 3 { 5.0 } else { 0.0 } } else { v += 1.0 }
+            if many {
+                let mask = d.r.mana.iter().filter(|a| a.only.is_none()).fold(0, |k, a| k | self.makes(p, a));
+                v += 4.0 * self.color_gain(p, mask).min(2.0);
+            } else if col { v += if colored < 3 { 5.0 } else { 0.0 } } else { v += 1.0 }
             if self.mana_of(d) > 1 { v += if lands >= 4 { 4.0 } else { -8.0 } }
             if matches!(f, From::Exile(_)) { v += 10.0 }
             v

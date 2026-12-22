@@ -25,3 +25,7 @@
 - Sweepers remove everything at once (`leave_together`): each dying creature sees the others die.
 - Deck experiments: `--swap SEAT --cut 'A|B' --add 'C|D' --k N` replaces N library cards in the same shuffle; `"<Basic> (tapped)"` cards exist
   only for this. `tools/deck_lab.py` runs the questions for each deck, `data/roles.json` says which card is what.
+- Several colours: `plan_colors` (exact: matching of mana to symbols, Signets and filter lands included; leaves the colours the hand needs).
+  Decks of one colour still use `plan_from`, so their games don't change. `color_gain` says how much a hand gains from a land; land drops, searches
+  and landcycling use it. `src/tests/colors.rs`. Lands shared by several decks are in `data/cards/common.json` (made from the oracle text).
+- `Fx::CopyToken` / `copy_token`: token copies of permanents (`Perm.copy`; `until`: what happens at the next end step).

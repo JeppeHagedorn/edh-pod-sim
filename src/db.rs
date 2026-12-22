@@ -10,6 +10,7 @@ pub const ARTIFACT: u8 = 4;
 pub const ENCHANTMENT: u8 = 8;
 pub const INSTANT: u8 = 16;
 pub const SORCERY: u8 = 32;
+pub const BASIC: u8 = 128;
 pub const PERMANENT: u8 = LAND | CREATURE | ARTIFACT | ENCHANTMENT;
 
 macro_rules! keywords { ($($n:ident $s:literal $i:expr),* $(,)?) => {
@@ -29,6 +30,9 @@ keywords! {
     // --- ghalta
     // can't be blocked by power 2 or less / by more than one creature; deals no combat damage
     EVADE_SMALL "evade_small" 28, ONE_BLOCKER "one_blocker" 29, DEALS_NONE "deals_no_combat_damage" 30,
+    // --- zaffai
+    // --- borg
+    // --- satya
     // --- end
 }
 
@@ -50,6 +54,8 @@ pub struct Cost {
     pub c: [u8; 5], // W U B R G
     pub g: u8,
     pub x: u8,
+    /// hybrid, Phyrexian and {C} symbols, all alike: what may pay for one (bits as in `Source`; 64: 2 life), how many
+    pub h: (u8, u8),
 }
 pub const COLORS: [char; 5] = ['W', 'U', 'B', 'R', 'G'];
 impl TryFrom<String> for Cost {
@@ -61,8 +67,13 @@ impl TryFrom<String> for Cost {
                 r.x += 1
             } else if let Some(i) = COLORS.iter().position(|c| t.len() == 1 && t.starts_with(*c)) {
                 r.c[i] += 1
+            } else if let Ok(n) = t.parse::<u8>() {
+                r.g += n
             } else {
-                r.g += t.parse::<u8>().map_err(|_| format!("mana symbol {t} in {s}"))?
+                let bit = |w: &str| Some(match w { "C" => 32, "P" => 64, _ => 1 << COLORS.iter().position(|c| w.len() == 1 && w.starts_with(*c))? });
+                let m = t.split('/').map(bit).try_fold(0u8, |a, b| b.map(|b| a | b)).ok_or(format!("mana symbol {t} in {s}"))?;
+                if r.h.1 > 0 && r.h.0 != m { return Err(format!("two kinds of hybrid mana in {s}")) }
+                r.h = (m, r.h.1 + 1);
             }
         }
         Ok(r)
@@ -70,7 +81,7 @@ impl TryFrom<String> for Cost {
 }
 impl Cost {
     pub fn mv(&self) -> i32 {
-        self.g as i32 + self.c.iter().map(|&x| x as i32).sum::<i32>()
+        self.g as i32 + self.c.iter().map(|&x| x as i32).sum::<i32>() + self.h.1 as i32
     }
 }
 
@@ -121,7 +132,7 @@ impl TryFrom<String> for Filter {
 fn type_bit(s: &str) -> Option<u8> {
     Some(match s {
         "land" => LAND, "creature" => CREATURE, "artifact" => ARTIFACT, "enchantment" => ENCHANTMENT,
-        "instant" => INSTANT, "sorcery" => SORCERY, _ => return None,
+        "instant" => INSTANT, "sorcery" => SORCERY, "basic" => BASIC, _ => return None,
     })
 }
 fn color_bit(s: &str) -> Option<u8> {
@@ -224,6 +235,9 @@ pub enum Num {
     /// how many permanents this effect has removed so far
     Removed,
     CommanderMv,
+    // --- zaffai
+    // --- borg
+    // --- satya
     // --- end
 }
 impl Default for Num {
@@ -257,6 +271,9 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "devotion_black" => Num::DevotionBlack, "nonbasic_discount" => Num::NonbasicDiscount,
         // --- ghalta
         "attacking_you" => Num::AttackingYou, "removed" => Num::Removed, "commander_mv" => Num::CommanderMv,
+        // --- zaffai
+        // --- borg
+        // --- satya
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -282,6 +299,8 @@ pub enum Cond {
     Commander,
     Celebration,
     Behold(Filter),
+    /// a matching card in your hand
+    InHand(Filter),
     MostLife,
     FirstAttack,
     OppDamaged(i32),
@@ -311,6 +330,9 @@ pub enum Cond {
     /// you control the creature with the greatest power (or tied)
     GreatestPower,
     CreatureInGy,
+    // --- zaffai
+    // --- borg
+    // --- satya
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -323,6 +345,7 @@ impl TryFrom<String> for Cond {
         if let Some(r) = s.strip_prefix("not ") { return Ok(Cond::Not(Box::new(r.to_string().try_into()?))) }
         if let Some(r) = s.strip_prefix("it_is ") { return Ok(Cond::ItIs(r.to_string().try_into()?)) }
         let int = |x: &str| x.trim().parse::<i32>().map_err(|_| format!("number in '{s}'"));
+        if let Some(r) = s.strip_prefix("in_hand ") { return Ok(Cond::InHand(r.to_string().try_into()?)) }
         if let Some(r) = s.strip_prefix("behold ") { return Ok(Cond::Behold(r.to_string().try_into()?)) }
         if let Some(r) = s.strip_prefix("opp_damaged ") { return Ok(Cond::OppDamaged(int(r)?)) }
         if let Some((l, r)) = s.split_once(" >= ") { return Ok(Cond::Ge(parse_num(l)?, int(r)?)) }
@@ -340,6 +363,9 @@ impl TryFrom<String> for Cond {
             "src_untapped" => Cond::SrcUntapped,
             // --- ghalta
             "greatest_power" => Cond::GreatestPower, "creature_in_gy" => Cond::CreatureInGy,
+            // --- zaffai
+            // --- borg
+            // --- satya
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -486,6 +512,15 @@ pub enum Fx {
     /// Misleading Signpost: an attacker attacks another player instead
     Redirect,
     Surveil { n: i32 },
+    // --- colours
+    Scry { n: i32 },
+    /// up to n matching cards from the library: onto the battlefield (`tapped`) or to hand; `alike`: they share a basic land type
+    Search { f: Filter, #[serde(default)] n: Num, #[serde(default)] to: To, #[serde(default)] tapped: bool, #[serde(default)] alike: bool },
+    /// return a land you control to its owner's hand
+    ReturnLand,
+    /// n token copies of a matching permanent (the pilot's choice; `it`: that one). `attacking`: tapped and attacking the
+    /// player that the source attacks; `until`: what happens to them at the next end step
+    CopyToken { of: Sel, #[serde(default)] n: Num, #[serde(default)] haste: bool, #[serde(default)] attacking: bool, #[serde(default)] until: Option<How> },
     // --- sai
     /// a matching card from hand onto the battlefield
     PutFromHand { f: Filter },
@@ -543,6 +578,9 @@ pub enum Fx {
     ExileAllGraveyards,
     /// living weapon: make the token, attach this
     Stun,
+    // --- zaffai
+    // --- borg
+    // --- satya
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -601,6 +639,9 @@ pub enum Ev {
     Combat,
     /// at the beginning of your first main phase
     Main,
+    // --- zaffai
+    // --- borg
+    // --- satya
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -659,7 +700,7 @@ pub struct Act {
 #[serde(deny_unknown_fields, default)]
 pub struct ManaAb {
     pub n: i32,
-    /// "R", "C" or "any"
+    /// "R", "C", a choice ("UR"), "any" (the commander's colours) or "opp" (what opponents' lands make)
     pub c: String,
     pub only: Option<Filter>,
     #[serde(rename = "if")]
@@ -671,6 +712,12 @@ pub struct ManaAb {
     pub abil: bool,
     /// a matching spell paid with this enters with haste
     pub haste: Option<Filter>,
+    /// one mana of each colour in `c`
+    pub each: bool,
+    /// costs this one mana, paid from elsewhere (Signets "{1}", filter lands "{W/U}"); see `feed` for mana that is only for something
+    pub filter: Option<Cost>,
+    /// life lost when it is used
+    pub life: i32,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -813,6 +860,9 @@ pub struct Rules {
     pub extra_lands: i32,
     /// what it does pays off in this turn's attack: the pilot judges it together with the attack
     pub overrun: bool,
+    // --- zaffai
+    // --- borg
+    // --- satya
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -980,7 +1030,7 @@ impl Db {
                     let c = o.text.split("Add {").nth(1).and_then(|x| x.chars().next()).ok_or("basic land")?;
                     r = Some(Rules { mana: vec![ManaAb { n: 1, c: c.to_string(), ..Default::default() }], ..Default::default() });
                 }
-                let colors = (0..5).filter(|&i| cost.c[i] > 0).fold(0, |a, i| a | 1 << i);
+                let colors = (0..5).filter(|&i| cost.c[i] > 0 || cost.h.0 >> i & 1 == 1).fold(0, |a, i| a | 1 << i);
                 db.add(name, cost, &o.ty, pt(&o.power), pt(&o.toughness), colors, text_keywords(&o.text),
                        r.unwrap_or_default(), false);
             }

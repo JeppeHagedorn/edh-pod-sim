@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 fn db() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
-    D.get_or_init(|| Db::load(".", &["ghalta", "giada", "gisa", "lathliss", "sai"].map(String::from)).unwrap())
+    D.get_or_init(|| Db::load(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya"].map(String::from)).unwrap())
 }
 fn set() -> &'static Settings {
     static S: OnceLock<Settings> = OnceLock::new();
@@ -114,3 +114,7 @@ mod sai;
 mod gisa;
 mod ghalta;
 mod hands;
+mod colors;
+mod zaffai;
+mod borg;
+mod satya;
