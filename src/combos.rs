@@ -75,6 +75,17 @@ impl Game {
         if has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| n.cards.contains(c)) { see(&mut best, 1.0, None) }
         best
     }
+    /// How much nearer to a combo this card would bring the player, in hand.
+    pub fn combo_gain(&self, p: u8, card: CardId) -> f32 {
+        let c: Vec<usize> = self.deck(p).combos.iter().copied().filter(|&k| self.db.combos[k].need.iter().any(|n| n.cards.contains(&card))).collect();
+        if c.is_empty() { return 0.0 }
+        let value = |extra: bool| c.iter().map(|&k| {
+            let c = &self.db.combos[k];
+            let have: f32 = c.need.iter().map(|n| { let v = self.piece(p, n).0; if extra && n.cards.contains(&card) { v.max(0.75) } else { v } }).sum::<f32>() / c.need.len() as f32;
+            c.worth * have * have * have
+        }).fold(0.0, f32::max);
+        value(true) - value(false)
+    }
     pub fn combo_ready(&self, p: u8, k: usize) -> bool {
         let c = &self.db.combos[k];
         if !c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) { return false }

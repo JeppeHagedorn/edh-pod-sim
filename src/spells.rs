@@ -92,6 +92,7 @@ impl Game {
         c.x = x;
         self.run(&d.r.spell, &mut c);
         self.run_modes(card, &mut c);
+        let d_back = d.r.shuffled_back;
         let o = &mut self.pl[owner as usize];
         match (after, d.r.exile_after) {
             (After::Nowhere, _) => {}
@@ -100,6 +101,7 @@ impl Game {
                 say!(self, "    {} is exiled with {n} time counters", d.name);
             }
             (After::Exile, _) | (_, Some(_)) => o.gone.push(card),
+            (After::Graveyard, None) if d_back => { o.library.push(card); self.shuffle_library(owner) }
             (After::Graveyard, None) => o.gy.push(card),
         }
     }

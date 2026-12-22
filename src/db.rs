@@ -80,6 +80,9 @@ impl TryFrom<String> for Cost {
         for t in s.split(['{', '}']).filter(|t| !t.is_empty()) {
             if t == "X" {
                 r.x += 1
+            } else if t == "S" {
+                // snow mana: any one mana (the only deck with it plays snow basics)
+                r.g += 1
             } else if t == "XE" {
                 r.ex = true
             } else if let Some(n) = t.strip_suffix('E') {
@@ -142,6 +145,8 @@ pub struct F {
     /// cast from hand / {X} in its mana cost
     pub from_hand: bool,
     pub has_x: bool,
+    /// "mv<=x": the X of the spell that searches (Search and Tutor only)
+    pub mv_x: bool,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -157,6 +162,13 @@ impl TryFrom<String> for Filter {
     type Error = String;
     fn try_from(s: String) -> Result<Filter, String> {
         s.split('|').map(parse_f).collect::<Result<_, _>>().map(Filter)
+    }
+}
+impl Filter {
+    /// With the X of "mv<=x" filled in.
+    pub fn at(&self, x: i32) -> std::borrow::Cow<'_, Filter> {
+        if !self.0.iter().any(|f| f.mv_x) { return std::borrow::Cow::Borrowed(self) }
+        std::borrow::Cow::Owned(Filter(self.0.iter().map(|f| if f.mv_x { F { mv: (f.mv.0, f.mv.1.min(x)), mv_x: false, ..f.clone() } } else { f.clone() }).collect()))
     }
 }
 fn type_bit(s: &str) -> Option<u8> {
@@ -197,6 +209,7 @@ fn parse_f(s: &str) -> Result<F, String> {
             "this" => f.this = true,
             "from_hand" => f.from_hand = true,
             "has_x" => f.has_x = true,
+            "mv<=x" => f.mv_x = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -1115,8 +1128,10 @@ pub struct ManaAb {
     pub per_charge: bool,
     /// energy it costs
     pub energy: i32,
-    /// using it puts this many charge counters on the permanent
+    /// using it puts this many charge counters on the permanent; negative: takes them off, and the last one sacrifices it (depletion)
     pub charge: i32,
+    /// also taps an untapped creature (Springleaf Drum)
+    pub taps_creature: bool,
     /// all of it in one colour
     pub same: bool,
 }
@@ -1376,6 +1391,8 @@ pub struct Rules {
     pub back: Option<String>,
     /// enters tapped unless this much life is paid
     pub pay_untapped: i32,
+    /// shuffled into its owner's library as it resolves
+    pub shuffled_back: bool,
     /// the pilot keeps it for combat, after blocks
     pub trick: bool,
     /// creatures can attack its controller's opponents as though they had haste

@@ -18,3 +18,12 @@ opt-level = 3
 lto = true
 codegen-units = 1
 debug = 1
+
+# fast to build, for tests while writing cards: cargo test --profile quick
+[profile.quick]
+inherits = "release"
+opt-level = 1
+lto = false
+codegen-units = 16
+incremental = true
+debug = 0

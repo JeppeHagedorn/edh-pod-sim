@@ -992,6 +992,7 @@ impl Game {
         let lends: Vec<(u32, &Lend)> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.mana_lend.as_ref().map(|l| (m.id, l)))
             .filter(|(_, l)| spell.map_or(false, |v| self.fits(&l.only, v, p, 0))).collect();
         let convoke = spell.map_or(false, |v| v.id == 0 && self.def(v.card).r.convoke);
+        let mut drums = usize::MAX;
         for (i, m) in self.bf.iter().enumerate() {
             if m.ctrl != p || m.tapped || m.id == skip { continue }
             let d = self.def(m.card);
@@ -1022,7 +1023,12 @@ impl Game {
             let mut gate = None;
             let (mut energy, mut same) = (None, false);
             for a in d.r.mana.iter().filter(|_| !m.blank) {
-                if a.feed { continue }
+                if a.feed || a.charge < 0 && m.charge <= 0 { continue }
+                if a.taps_creature {
+                    if drums == usize::MAX { drums = self.drummers(p).len() }
+                    if drums == 0 { continue }
+                    drums -= 1;
+                }
                 if let Some(f) = &a.only {
                     // a view with an id is a permanent whose ability is paid for
                     if !spell.map_or(false, |v| (v.id == 0 || a.abil) && self.fits(f, v, p, 0)) { continue }
@@ -1290,6 +1296,12 @@ impl Game {
         }
         Some(Paid { haste: src.iter().any(|s| s.haste), used: src.iter().map(|s| s.i).collect(), pool: left, life: hurt, energy: src.iter().map(|s| s.spent).sum() })
     }
+    /// Untapped creatures that make no mana themselves, the ones best tapped for Springleaf Drum first: in one's own turn those that can't attack.
+    fn drummers(&self, p: u8) -> Vec<usize> {
+        let mut l: Vec<usize> = (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl == p && !m.tapped && m.types & CREATURE != 0 && (m.sick && m.kw & HASTE == 0 || self.def(m.card).r.mana.is_empty()) }).collect();
+        l.sort_by_key(|&i| { let m = &self.bf[i]; (!(m.sick && m.kw & HASTE == 0), m.p + m.t, m.id) });
+        l
+    }
     /// The colours that lands of p's opponents could make.
     fn opp_colors(&self, p: u8) -> u8 {
         self.bf.iter().filter(|m| m.ctrl != p && m.types & LAND != 0).flat_map(|m| self.def(m.card).r.mana.iter().map(move |a| (m, a)))
@@ -1320,12 +1332,14 @@ impl Game {
         self.pl[p as usize].life -= life;
         self.pl[p as usize].energy -= cost.e as i32 + energy;
         self.pl[p as usize].energy_paid += cost.e as i32 + energy;
-        let mut gone = vec![];
+        let (mut gone, mut drums) = (vec![], 0);
         for i in used {
             self.bf[i].tapped = true;
             self.bf[i].charge += self.def(self.bf[i].card).r.mana.iter().map(|a| a.charge).sum::<i32>();
-            if self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac) { gone.push(self.bf[i].id) }
+            if self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac || a.charge < 0 && self.bf[i].charge <= 0) { gone.push(self.bf[i].id) }
+            if self.def(self.bf[i].card).r.mana.iter().any(|a| a.taps_creature) { drums += 1 }
         }
+        for _ in 0..drums { if let Some(&i) = self.drummers(p).first() { self.bf[i].tapped = true } }
         for &id in &gone {
             let v = self.view(self.idx(id).unwrap());
             self.emit(Ev::Grave, v, p);
@@ -1759,7 +1773,7 @@ impl Game {
             let d = self.def(card);
             let mask = d.r.mana.iter().fold(0, |a, m| a | mask_of(&m.c));
             if kind != 0 && mask & kind == 0 { continue }
-            all.push((if d.types & LAND != 0 { self.color_gain(p, mask) } else { d.mv as f32 }, k));
+            all.push((if d.types & LAND != 0 { self.color_gain(p, mask) } else { d.mv as f32 + 3.0 * self.combo_gain(p, card) }, k));
         }
         all.into_iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map(|x| x.1)
     }
@@ -2658,6 +2672,7 @@ impl Game {
             }
             Fx::Search { f, n, to, tapped, alike } => {
                 let n = self.num(n, c);
+                let f = &*f.at(c.x);
                 let mut kind = 0;
                 for k in 0..n {
                     let Some(i) = self.search_choice(me, f, kind) else { break };

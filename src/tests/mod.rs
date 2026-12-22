@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 fn db() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
-    D.get_or_init(|| Db::load(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes"].map(String::from)).unwrap())
+    D.get_or_init(|| Db::load(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki"].map(String::from)).unwrap())
 }
 fn set() -> &'static Settings {
     static S: OnceLock<Settings> = OnceLock::new();
@@ -108,6 +108,7 @@ fn mixed_pod_is_sound() {
 }
 
 mod combos;
+mod shared;
 mod choices;
 mod lathliss;
 mod giada;
