@@ -154,7 +154,7 @@ impl Game {
             Action::Cast(f, x) => {
                 let c = self.from_card(p, f).unwrap();
                 let d = self.def(c);
-                let mut how = if d.cost.x > 0 { format!("X = {x}") }
+                let mut how = if d.cost.x > 0 || d.r.life_x { format!("X = {x}") }
                     else if d.r.kicker.is_some() || d.r.alt.is_some() { ["", "with the extra cost"][(x != 0) as usize].into() }
                     else if d.r.modes > 1 { format!("mode {x}") }
                     else if d.r.chapters.len() > 1 { format!("from chapter {x}") } else { String::new() };
@@ -171,6 +171,7 @@ impl Game {
                 if d.r.act.len() > 1 { how.push(format!("ability {}", k + 1)) }
                 if ab.cost.x > 0 { how.push(format!("X = {x}")) }
                 if ab.sac_f.is_some() && x > 0 { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }
+                if ab.station { how.push(format!("tapping {}", self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }
                 new("ability", Some(self.bf[i].card), id, self.act_cost(p, ab, self.view(i), if ab.cost.x > 0 { x } else { 0 }).mv(), how.join(", "))
             }
             Action::GyAbility(g, _) => {
@@ -213,8 +214,8 @@ impl Game {
     }
     pub fn human_blocks(&mut self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)]) {
         let can = |g: &Game, a: u32| -> Vec<u32> {
-            let kw = g.idx(a).map_or(0, |i| g.bf[i].kw);
-            g.bf.iter().filter(|b| b.ctrl == q && g.can_block(b, kw)).map(|b| b.id).collect()
+            let Some(a) = g.idx(a).map(|i| &g.bf[i]) else { return vec![] };
+            g.bf.iter().filter(|b| b.ctrl == q && g.may_block(b, a)).map(|b| b.id).collect()
         };
         let attackers: Vec<(u32, Vec<u32>)> = blocks.iter().filter(|b| b.1 == q).map(|b| (b.0, can(self, b.0))).collect();
         if attackers.iter().all(|a| a.1.is_empty()) { return }

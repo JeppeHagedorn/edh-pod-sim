@@ -68,6 +68,7 @@ impl Game {
     pub(super) fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
         say!(self, "    casts {} free", self.def(card).name);
         let v = self.spell_view(card, p, 0, from_hand);
+        self.use_discounts(p, &v);
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x: 0, mv: v.mv, target: None });
         self.on_cast(v, p, 0);

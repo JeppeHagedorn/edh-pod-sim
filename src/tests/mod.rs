@@ -83,7 +83,7 @@ fn conserved(slugs: [&str; 4], seeds: std::ops::Range<u64>) {
                 for p in 0..4u8 {
                     let q = &g.pl[p as usize];
                     if !q.alive { continue }
-                    let bf = g.bf.iter().filter(|m| m.owner == p && !g.def(m.orig.unwrap_or(m.card)).token && !m.myriad).count();
+                    let bf = g.bf.iter().filter(|m| m.owner == p && !g.def(m.orig.unwrap_or(m.card)).token && !m.myriad && !m.copy).count();
                     let hid = g.bf.iter().filter(|m| m.owner == p && m.hidden.is_some()).count();
                     let known = bf + hid + q.hand.len() + q.library.len() + q.gy.len() + q.exile.len() + q.cmd_zone as usize;
                     trail.push((known, q.life));
