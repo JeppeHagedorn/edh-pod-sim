@@ -61,6 +61,7 @@ pub struct Perm {
     pub tbase: Option<[i32; 2]>,
     pub tsub: u128,
     // derived (refresh)
+    base: [i32; 2],
     pub p: i32,
     pub t: i32,
     pub kw: u32,
@@ -496,8 +497,15 @@ impl Game {
         matches(f, v, me, me_id, self.deck(me).tribe)
             && (!f.0.iter().any(|x| x.bearer) || self.idx(me_id).map_or(false, |i| self.bf[i].attached == v.id))
     }
+    /// `fits` for the permanent at i; most are ruled out without making a view.
+    pub fn fits_at(&self, f: &Filter, i: usize, me: u8, me_id: u32) -> bool {
+        let m = &self.bf[i];
+        if !f.0.is_empty() && !f.0.iter().any(|f| f.types & m.types == f.types && f.not_types & m.types == 0 && (f.sub == 0 || f.sub & m.subs != 0)
+            && match f.who { Who::Any => true, Who::You => m.ctrl == me, Who::Opp => m.ctrl != me }) { return false }
+        self.fits(f, &self.view(i), me, me_id)
+    }
     pub fn count(&self, f: &Filter, me: u8, me_id: u32) -> i32 {
-        (0..self.bf.len()).filter(|&i| self.fits(f, &self.view(i), me, me_id)).count() as i32
+        (0..self.bf.len()).filter(|&i| self.fits_at(f, i, me, me_id)).count() as i32
     }
 
     // ---- numbers and conditions
@@ -506,7 +514,7 @@ impl Game {
             Num::Lit(k) => *k,
             Num::X => c.x,
             Num::Count(f) => self.count(f, c.ctrl, c.src.id)
-                - c.used.iter().filter(|&&u| self.idx(u).map_or(false, |i| c.src.id != u && c.x == 0 && c.counting && self.fits(f, &self.view(i), c.ctrl, c.src.id))).count() as i32,
+                - c.used.iter().filter(|&&u| self.idx(u).map_or(false, |i| c.src.id != u && c.x == 0 && c.counting && self.fits_at(f, i, c.ctrl, c.src.id))).count() as i32,
             Num::GyCount(f) => self.pl[c.ctrl as usize].gy.iter().filter(|&&k| self.fits(f, &self.plain_view(k, c.ctrl), c.ctrl, 0)).count() as i32,
             Num::MaxPower => self.bf.iter().filter(|m| m.ctrl == c.ctrl && m.types & CREATURE != 0).map(|m| m.p).max().unwrap_or(0).max(0),
             Num::ItPower => self.idx(c.it.id).map_or(c.it.p, |i| self.bf[i].p).max(0),
@@ -519,7 +527,7 @@ impl Game {
             Num::Half(k) => self.num(k, c) / 2,
             Num::Times(k, n) => k * self.num(n, c),
             Num::Plus(a, b) => self.num(a, c) + self.num(b, c),
-            Num::PowerSum(f) => (0..self.bf.len()).filter(|&i| self.fits(f, &self.view(i), c.ctrl, c.src.id)).map(|i| self.bf[i].p.max(0)).sum(),
+            Num::PowerSum(f) => (0..self.bf.len()).filter(|&i| self.fits_at(f, i, c.ctrl, c.src.id)).map(|i| self.bf[i].p.max(0)).sum(),
             Num::Amount => c.n,
             Num::ItCounters => self.idx(c.it.id).map_or(c.it.counters, |i| self.bf[i].counters),
             Num::SrcCounters => self.idx(c.src.id).map_or(c.src.counters, |i| self.bf[i].counters),
@@ -645,11 +653,24 @@ impl Game {
             }
         }
         let mut statics: Vec<(u8, u32, &'static Static, i32, i32)> = vec![];
-        let mut bases: Vec<[i32; 2]> = Vec::with_capacity(n);
         for i in 0..n {
-            let (card, ctrl, id) = (self.bf[i].card, self.bf[i].ctrl, self.bf[i].id);
-            let d = self.def(card);
+            let m = &mut self.bf[i];
+            let (card, ctrl, id) = (m.card, m.ctrl, m.id);
+            let d = &self.db.cards[card as usize];
+            // the quick way for most permanents; tests compare it with the long way below, so extend both
+            let quick = d.plain && m.imprint.is_none() && !worn.iter().any(|w| w.1 == i);
+            if quick {
+                let base = m.tbase.unwrap_or([d.p, d.t]);
+                m.base = base;
+                (m.p, m.t) = (base[0] + m.counters + m.tp + m.tset[0], base[1] + m.counters + m.tt + m.tset[1]);
+                m.kw = d.kw | m.tkw;
+                m.subs = d.subs | m.tsub;
+                m.types = d.types | if m.crewed { CREATURE } else { 0 };
+                m.blank = false;
+                if !cfg!(test) { continue }
+            }
             let m = &self.bf[i];
+            let was = (m.base, m.p, m.t, m.kw, m.subs, m.types, m.blank);
             let (mut base, mut subs, mut kw) = ([d.p, d.t], d.subs | m.tsub, d.kw);
             let (mut p, mut t) = (m.counters + m.tp + m.tset[0], m.counters + m.tt + m.tset[1]);
             if d.r.is_tribe { subs |= self.deck(ctrl).tribe }
@@ -671,9 +692,11 @@ impl Game {
             if !blank {
                 for s in &d.r.stat {
                     if s.zone != Zone::Battlefield { continue }
-                    let c = self.ctx(ctrl, self.view(i));
-                    if !s.cond.as_ref().map_or(true, |k| self.cond(k, &c)) { continue }
-                    let (sp, st) = (self.num(&s.p, &c), self.num(&s.t, &c));
+                    let (sp, st) = if let (None, Num::Lit(a), Num::Lit(b)) = (&s.cond, &s.p, &s.t) { (*a, *b) } else {
+                        let c = self.ctx(ctrl, self.view(i));
+                        if !s.cond.as_ref().map_or(true, |k| self.cond(k, &c)) { continue }
+                        (self.num(&s.p, &c), self.num(&s.t, &c))
+                    };
                     if s.f.is_some() {
                         statics.push((ctrl, id, s, sp, st));
                     } else {
@@ -686,22 +709,24 @@ impl Game {
                 }
             }
             if let Some(b) = tbase { base = b }
-            bases.push(base);
             let m = &mut self.bf[i];
+            m.base = base;
             m.p = base[0] + p;
             m.t = base[1] + t;
             m.kw = kw | tkw;
             m.subs = subs;
             m.types = types;
             m.blank = blank;
+            assert!(!quick || was == (m.base, m.p, m.t, m.kw, m.subs, m.types, m.blank), "{}: quick and long refresh differ", d.name);
         }
         for q in 0..self.pl.len() {
             if !self.pl[q].gy_cards || !self.pl[q].alive { continue }
             for k in 0..self.pl[q].gy.len() {
                 let c = self.pl[q].gy[k];
                 for s in &self.def(c).r.stat {
+                    if s.zone != Zone::Graveyard { continue }
                     let x = self.ctx(q as u8, self.card_view(c, q as u8));
-                    if s.zone == Zone::Graveyard && s.cond.as_ref().map_or(true, |k| self.cond(k, &x)) {
+                    if s.cond.as_ref().map_or(true, |k| self.cond(k, &x)) {
                         statics.push((q as u8, 0, s, self.num(&s.p, &x), self.num(&s.t, &x)));
                     }
                 }
@@ -710,14 +735,15 @@ impl Game {
         // new base P/T and types first, then bonuses
         statics.sort_by_key(|s| s.2.base.is_none() && s.2.sub.is_empty());
         for (ctrl, id, s, p, t) in statics {
+            let kw_only = s.kw.0 != 0 && p == 0 && t == 0 && s.base.is_none();
             for i in 0..n {
                 // keywords (hexproof) also go to what isn't a creature
-                let kw_only = s.kw.0 != 0 && p == 0 && t == 0 && s.base.is_none();
-                if (self.bf[i].types & CREATURE != 0 || kw_only) && self.fits(s.f.as_ref().unwrap(), &self.view(i), ctrl, id) {
+                if (self.bf[i].types & CREATURE != 0 || kw_only) && self.fits_at(s.f.as_ref().unwrap(), i, ctrl, id) {
                     if let Some(b) = s.base {
-                        self.bf[i].p += b[0] - bases[i][0];
-                        self.bf[i].t += b[1] - bases[i][1];
-                        bases[i] = b;
+                        let m = &mut self.bf[i];
+                        m.p += b[0] - m.base[0];
+                        m.t += b[1] - m.base[1];
+                        m.base = b;
                     }
                     let m = &mut self.bf[i];
                     m.p += p;
@@ -772,7 +798,7 @@ impl Game {
                 out.push(Source { i, mask: 32, n: 1, sac: false, creature: m.types & CREATURE != 0, haste: false, keep: false, each: false, filter: None, gate: None, life: 0 });
                 continue;
             }
-            let grant = grants.iter().find(|(id, g)| self.fits(&g.0, &self.view(i), p, *id)).map(|(_, g)| g.1);
+            let grant = grants.iter().find(|(id, g)| self.fits_at(&g.0, i, p, *id)).map(|(_, g)| g.1);
             if grant.is_none() && (d.r.mana.is_empty() || m.blank) { continue }
             let creature = m.types & CREATURE != 0;
             if creature && m.sick && m.kw & HASTE == 0 { continue }
@@ -1168,7 +1194,7 @@ impl Game {
         let mut m = Perm {
             id, card, owner, ctrl, tapped: tapped || def.r.tapped, sick: true, counters: 0, charge: 0, dmg: 0,
             deathtouched: false, attached: 0, attacking, attacked: false, myriad, copy: as_copy.is_some(), until: as_copy.flatten(), hidden: None, orig: None, tp: 0,
-            tt: 0, tkw: if haste { HASTE } else { 0 }, tbase: None, tsub: 0, p: 0, t: 0, kw: 0, subs: 0, types: def.types, blank: false, x, used: 0, crewed: false, exiled: vec![],
+            tt: 0, tkw: if haste { HASTE } else { 0 }, tbase: None, tsub: 0, base: [0, 0], p: 0, t: 0, kw: 0, subs: 0, types: def.types, blank: false, x, used: 0, crewed: false, exiled: vec![],
             // --- giada
             // --- sai
             imprint: None, hit: 0,
@@ -1579,7 +1605,7 @@ impl Game {
 
     // ---- effects
     fn each(&self, f: &Filter, c: &Ctx) -> Vec<u32> {
-        (0..self.bf.len()).filter(|&i| self.fits(f, &self.view(i), c.ctrl, c.src.id)).map(|i| self.bf[i].id).collect()
+        (0..self.bf.len()).filter(|&i| self.fits_at(f, i, c.ctrl, c.src.id)).map(|i| self.bf[i].id).collect()
     }
     fn players(&self, s: &Sel, c: &Ctx) -> Vec<u8> {
         match s {
@@ -2038,7 +2064,7 @@ impl Game {
                 let n = self.num(n, c);
                 c.n = 0;
                 for q in self.players(who, c) {
-                    let mut own: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.fits(f, &self.view(i), c.ctrl, c.src.id))
+                    let mut own: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.fits_at(f, i, c.ctrl, c.src.id))
                         .map(|i| (self.perm_value(i), self.bf[i].id)).collect();
                     own.sort_by(|a, b| a.0.total_cmp(&b.0));
                     for (_, id) in own.into_iter().take(n.max(0) as usize) {
@@ -2148,7 +2174,7 @@ impl Game {
                     Sel::It => vec![c.it.id],
                     Sel::Each(f) => self.each(f, c),
                     Sel::Target(f) => {
-                        let mut all: Vec<(CardId, u32)> = (0..self.bf.len()).filter(|&i| self.fits(f, &self.view(i), me, c.src.id) && (self.bf[i].ctrl == me || self.targetable(i, me)))
+                        let mut all: Vec<(CardId, u32)> = (0..self.bf.len()).filter(|&i| self.fits_at(f, i, me, c.src.id) && (self.bf[i].ctrl == me || self.targetable(i, me)))
                             .map(|i| (self.bf[i].card, self.bf[i].id)).collect();
                         all.dedup_by_key(|x| x.0);
                         all.sort_by(|a, b| { let v = |x: u32| self.idx(x).map_or(0.0, |i| self.perm_value(i)); v(b.1).total_cmp(&v(a.1)) });
@@ -2426,7 +2452,7 @@ impl Game {
                 let (p, t) = (self.num(p, c), self.num(t, c));
                 let best = (0..self.bf.len()).filter(|&i| {
                     let m = &self.bf[i];
-                    m.ctrl == me && m.types & CREATURE != 0 && self.fits(f, &self.view(i), me, c.src.id)
+                    m.ctrl == me && m.types & CREATURE != 0 && self.fits_at(f, i, me, c.src.id)
                 }).max_by_key(|&i| {
                     let m = &self.bf[i];
                     let can = if kw.0 & HASTE != 0 { m.sick && !m.tapped && m.kw & (HASTE | CANT_ATTACK) == 0 }
@@ -2529,7 +2555,7 @@ impl Game {
             Sel::Src => vec![c.src.id],
             Sel::It => vec![c.it.id],
             Sel::Each(f) => self.each(f, c),
-            Sel::Target(f) => (0..self.bf.len()).filter(|&i| self.fits(f, &self.view(i), c.ctrl, c.src.id))
+            Sel::Target(f) => (0..self.bf.len()).filter(|&i| self.fits_at(f, i, c.ctrl, c.src.id))
                 .max_by(|&a, &b| self.creature_value(a).total_cmp(&self.creature_value(b))).map(|i| self.bf[i].id).into_iter().collect(),
             _ => vec![],
         }
@@ -2629,14 +2655,14 @@ impl Game {
     }
     /// What may be sacrificed for a cost, least valuable first (never the source itself: that is `sac`).
     pub fn fodder(&self, p: u8, f: &FNum, id: u32) -> Vec<u32> {
-        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].id != id && self.fits(&f.f, &self.view(i), p, id))
+        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].id != id && self.fits_at(&f.f, i, p, id))
             .map(|i| (self.perm_value(i), self.bf[i].id)).collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.into_iter().map(|x| x.1).collect()
     }
     /// What may be tapped for a cost, least useful first: summoning sick, then without mana, then weak.
     fn tappers(&self, p: u8, f: &FNum, id: u32) -> Vec<u32> {
-        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && !self.bf[i].tapped && self.fits(&f.f, &self.view(i), p, id))
+        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && !self.bf[i].tapped && self.fits_at(&f.f, i, p, id))
             .map(|i| {
                 let m = &self.bf[i];
                 let busy = !self.def(m.card).r.mana.is_empty() as u8 as f32 * 20.0 + if m.sick || m.types & CREATURE == 0 { 0.0 } else { 5.0 };

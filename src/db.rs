@@ -1031,6 +1031,8 @@ pub struct Card {
     pub hold: bool,
     /// a creature that copies a spell as it enters: only cast in response to one
     pub copier: bool,
+    /// nothing on the card changes its own or others' characteristics (`refresh` can be quick)
+    pub plain: bool,
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -1244,9 +1246,10 @@ impl Db {
         e += 1.5 * r.attack_tax as f32;
         let engine = r.value.unwrap_or(e);
         let hold = r.protect.0 != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
+        let plain = r.pt.is_none() && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
         let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier,
+        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain,
                                legendary: left.contains("Legendary"), token, r });
     }
 }
