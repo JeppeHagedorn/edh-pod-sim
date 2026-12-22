@@ -102,6 +102,8 @@ pub struct Player {
     pub entered: i32,
     pub gy_cards: bool,
     pub out_turn: u32,
+    /// the pilot looks at one card at a time (for comparison)
+    pub greedy: bool,
 }
 
 #[derive(Clone)]
@@ -233,7 +235,7 @@ impl Game {
             Player {
                 deck: d as u8, alive: true, life: 40, hand: vec![], library, gy: vec![], exile: vec![], pool: [0; 6],
                 land_drops: 0, cmd_zone: true, tax: 0, cmd_dmg: [0; 4], dmg_turn: 0, entered: 0,
-                gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0,
+                gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0, greedy: false,
             }
         }).collect();
         Game {

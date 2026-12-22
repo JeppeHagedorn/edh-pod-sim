@@ -47,3 +47,16 @@ vocabulary is the enums in `src/db.rs`.
   resolution, so nothing is saved in response.
 - Instants are cast in your own main phases or at the end of other players' turns, not during combat.
 - No politics or deals; mulligans follow a simple land count.
+
+## Pilot strength (Lathliss mirror, seat 1 against three default pilots; 25% is even)
+| seat 1 | win % |
+|---|---|
+| default pilot, against three `--greedy` ones (old: one card at a time) | 26.8 ± 1.1 |
+| Monte Carlo (32 rollouts, 2 rounds) | 54.2 ± 6.3 |
+| ... main-phase plays only | 52.5 ± 6.3 |
+| ... attacks only | 40.4 ± 6.2 |
+| ... hidden cards reshuffled before each search (a check that it doesn't peek) | 55.0 ± 5.6 |
+
+Against the older greedy pilot, looking 4 rounds ahead (61.0 ± 4.8) was no better than 2 (62.0 ± 4.8).
+The default pilot is about 900 games/s on 4 cores, one Monte Carlo seat about 4. The default is therefore well short
+of good play: compare decks with Monte Carlo in every seat, or the result measures which deck forgives bad piloting.

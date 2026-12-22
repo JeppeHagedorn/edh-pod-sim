@@ -1,5 +1,5 @@
 //! podsim: four Commander decks, one table.
-//!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F]
+//!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS]
 //!   podsim watch DECK,DECK,DECK,DECK [--seed S] [...]     one game, play by play
 //!   podsim cards DECK[,DECK...]                          mapping report
 mod db;
@@ -37,9 +37,12 @@ fn real_main() -> Result<(), String> {
     if !(2..=4).contains(&names.len()) { return Err("2 to 4 decks".into()) }
     let decks: Vec<usize> = names.iter().map(|n| slugs.iter().position(|s| s == n).unwrap()).collect();
     let set: &'static Settings = Box::leak(Box::new(Settings { focus: num("--focus", "1.5")? as f32, max_turns: 200 }));
-    let seats = opt("--mc", "").split(',').filter(|s| !s.is_empty())
-        .map(|s| s.parse::<u8>().ok().filter(|n| (1..=4).contains(n)).ok_or("--mc: seats 1-4, e.g. 1,3".to_string()))
-        .collect::<Result<Vec<u8>, _>>()?.iter().fold(0, |a, s| a | 1 << (s - 1));
+    let mask = |k: &str| -> Result<u8, String> {
+        Ok(opt(k, "").split(',').filter(|s| !s.is_empty())
+            .map(|s| s.parse::<u8>().ok().filter(|n| (1..=4).contains(n)).ok_or(format!("{k}: seats 1-4, e.g. 1,3")))
+            .collect::<Result<Vec<u8>, _>>()?.iter().fold(0, |a, s| a | 1 << (s - 1)))
+    };
+    let (seats, greedy) = (mask("--mc")?, mask("--greedy")?);
     let mc = (seats != 0).then_some(Mc { seats, rollouts: num("--rollouts", "48")? as u32, top: 4, rounds: num("--rounds", "2")? as u32 });
     let seed = num("--seed", "1")? as u64;
     // seats[k]: which entry of the list sits k-th; everyone gets every seat equally often
@@ -50,6 +53,7 @@ fn real_main() -> Result<(), String> {
         let mut g = Game::new(db, set, &order, seed);
         if log { g.log = Some(vec![]) }
         g.mc = mc.map(|m| Mc { seats: (0..n).fold(0, |a, s| a | ((m.seats >> rot[s] & 1) << s)), ..m });
+        for s in 0..n { g.pl[s].greedy = greedy >> rot[s] & 1 == 1 }
         g.mulligans();
         g.play();
         (g, rot)

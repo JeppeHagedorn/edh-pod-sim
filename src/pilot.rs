@@ -324,17 +324,58 @@ impl Game {
         }
         out
     }
-    /// Every action with its gain over passing, best first.
+    /// Every action with its gain over passing, best first. The gain includes what the mana left over can still buy:
+    /// one card at a time, the biggest would always go first and strand the rest.
     fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
         let w = self.weights(p);
         let base = self.score(p, &w);
-        let mut v: Vec<(f32, Action)> = acts.into_iter().map(|a| {
+        let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
             let mut g = self.probe();
             g.act(p, a);
-            (g.score(p, &w) - base, a)
+            (g.score(p, &w) - base, a, g)
         }).collect();
+        let mut v: Vec<(f32, Action)> = if self.pl[p as usize].greedy || self.active != p {
+            tried.iter().map(|t| (t.0, t.1)).collect()
+        } else {
+            // what each card in hand gains now; for those not castable yet, a typical gain for the cost
+            let mut worth: Vec<(CardId, f32)> = vec![];
+            for (gain, a, _) in &tried {
+                if let Action::Cast(f, _) = a {
+                    let c = self.from_card(p, *f).unwrap();
+                    match worth.iter_mut().find(|x| x.0 == c) { Some(x) => x.1 = x.1.max(*gain), None => worth.push((c, *gain)) }
+                }
+            }
+            let later = |c: CardId| {
+                let d = self.def(c);
+                if d.types & (LAND | INSTANT | SORCERY) != 0 || d.cost.x > 0 { 0.0 } else { 0.8 * d.mv as f32 }
+            };
+            let value = |c: CardId| worth.iter().find(|x| x.0 == c).map_or_else(|| later(c), |x| x.1);
+            let now = self.still_buys(p, &value);
+            tried.iter().map(|(gain, a, g)| {
+                let rest = if g.over || !g.pl[p as usize].alive { 0.0 } else { g.still_buys(p, &value) };
+                // a play that is no good by itself (a ritual) must buy more than passing on it would
+                (if *gain > EPS { gain + rest } else { (gain + rest - now).min(gain + rest) }, *a)
+            }).collect()
+        };
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v
+    }
+    /// The most value that the mana still available pays for, among the cards in hand and the commander.
+    fn still_buys(&self, p: u8, value: &dyn Fn(CardId) -> f32) -> f32 {
+        let mana = self.mana_available(p).min(24) as usize;
+        if mana == 0 { return 0.0 }
+        let q = &self.pl[p as usize];
+        let mut best = [0.0f32; 25];
+        let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
+        if q.cmd_zone { from.push((From::Cmd, self.deck(p).commander)) }
+        from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
+        for (f, c) in from {
+            let v = value(c);
+            if v <= EPS { continue }
+            let k = self.spell_cost(p, c, f, 1).mv() as usize;
+            for m in (k..=mana).rev() { best[m] = best[m].max(best[m - k] + v) }
+        }
+        0.9 * best[mana]
     }
     pub fn main_phase(&mut self) {
         let p = self.active;
