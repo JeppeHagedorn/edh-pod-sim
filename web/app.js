@@ -20,13 +20,13 @@ class Engine {
   ask(req) { return this.send({ req }); }
 }
 /** Plays n games spread over the workers; `tick(games so far)` as they come in. `alive()` false stops it. */
-async function simulate(decks, from, n, tick, alive = () => true) {
-  const all = [], size = Math.max(10, Math.min(100, Math.ceil(n / 40)));
+async function simulate(decks, from, n, tick, alive = () => true, mc = null) {
+  const all = [], size = mc ? 1 : Math.max(10, Math.min(100, Math.ceil(n / 40)));
   let k = 0;
   await Promise.all(pool.map(async (e) => {
     while (k < n && alive()) {
       const a = k; k += size;
-      const r = await e.ask({ sim: { decks, seed: from + a, n: Math.min(size, n - a) } });
+      const r = await e.ask({ sim: { decks, seed: from + a, n: Math.min(size, n - a), mc } });
       all.push(...r.games);
       if (alive()) tick(all);
     }
@@ -106,21 +106,39 @@ $("#deal").onclick = () => deal({});
 
 // ---- a game at the table
 const SPEED = [2.4, 1.5, 1, .5, .2];
-async function deal({ back = null, seat = null, at = 0 }) {
+async function deal({ back = null, seat = null, at = 0, mc = $("#pilot").value ? mcFor(() => true) : null }) {
   stop();
-  G = { pod: [...pod], seed, seat, back, moves: [], log: [], snaps: [], i: 0, ask: null, winner: null, odds: odds ? [...odds] : null };
+  G = { pod: [...pod], seed, seat, back, mc, tape: [], think: 1, moves: [], log: [], snaps: [], i: 0, ask: null, winner: null, odds: odds ? [...odds] : null };
   try { await fetchGame(); } catch (e) { return toast(e.message); }
-  location.hash = `pod=${G.pod}&seed=${seed}${seat === null ? "" : `&seat=${seat}`}`;
+  location.hash = `pod=${G.pod}&seed=${seed}${seat === null ? "" : `&seat=${seat}`}${mc ? `&mc=${mc.decks.map(Number).join("")}${mc.rollouts === 12 ? "&r=12" : ""}` : ""}`;
   show("table");
   G.i = Math.min(at, G.log.length); G.logged = 0; $("#log").innerHTML = "";
   render(); play();
+  thinkOn();
+}
+/** Monte Carlo for some of the four decks. */
+const mcFor = (f, rollouts = 24) => ({ decks: [0, 1, 2, 3].map(f), rollouts });
+/** Monte Carlo runs ahead of the playback, about half a second of thinking at a time. */
+async function thinkOn() {
+  const g = G; if (g.pumping) return; g.pumping = true;
+  try {
+    while (G === g && g.thinking) {
+      const t = performance.now(), n = g.moves.length;
+      await fetchGame(g.log.length);
+      if (G !== g) return;
+      const ms = performance.now() - t; g.think = Math.max(1, Math.min(40, Math.round(g.think * (ms > 900 ? .5 : ms < 350 ? 2 : 1))));
+      if (g.moves.length !== n) continue;
+      if (g.waiting) play(); else if (!$("#table").hidden) render();
+    }
+  } catch (e) { toast(e.message); } finally { g.pumping = false; }
 }
 async function fetchGame(from = 0) {
-  const r = await pool[0].ask({ game: { decks: G.pod, seed: G.seed, seat: G.seat, moves: G.moves, from } });
+  const g = G, r = await pool[0].ask({ game: { decks: G.pod, seed: G.seed, seat: G.seat, moves: g.moves, from, mc: g.mc, tape: g.tape, think: g.think } });
+  if (G !== g) return;
   if (!from) { G.snaps = [r.first]; G.log = []; }
   G.log.length = r.from; G.snaps.length = r.from + 1;
   G.log.push(...r.log); G.snaps.push(...r.snaps);
-  Object.assign(G, { seats: r.seats, names: r.names, me: r.human, ask: r.ask, winner: r.winner, done: !r.ask });
+  Object.assign(G, { seats: r.seats, names: r.names, me: r.human, ask: r.ask?.ask === "think" ? null : r.ask, thinking: r.ask?.ask === "think", tape: r.tape || [], winner: r.winner, done: !r.ask });
   G.slug = r.seats.map((k) => G.pod[k]);
   G.label = G.slug.map((s, p) => short(s) + (G.slug.filter((x) => x === s).length > 1 ? ` ${p + 1}` : ""));
   // the names worth linking in the log, longest first
@@ -140,19 +158,22 @@ function line(s) {
     out += m[1] ? who(m[1] - 1) : `<span class="c" data-card="${esc(m[2])}">${esc(m[2])}</span>`;
   }
   out = (out + esc(s.slice(last))).trim();
+  const mc = s.match(/^\s*\[(MC .+)\]$/);
+  if (mc) return { cls: "sub", html: out.trim().replace(/^\[MC (.+)\]$/, "Monte Carlo $1"), wait: 700 };
   const act = /^\s*(cast|attack|activate|equip|cycle|land:)/.test(s);
   return { cls: pad >= 4 ? "sub" : act ? "big" : "", html: out[0].toUpperCase() + out.slice(1), wait: /^\s*cast/.test(s) ? 1000 : act ? 650 : 480 };
 }
 
 let timer = null, playing = false;
-function stop() { playing = false; clearTimeout(timer); $("#play").textContent = "Play"; }
+function stop() { playing = false; if (G) G.waiting = false; clearTimeout(timer); $("#play").textContent = "Play"; }
 function play() {
-  if (G.i >= G.log.length) { render(); return; }
-  playing = true; $("#play").textContent = "Pause";
+  const wait = () => { G.waiting = true; playing = true; $("#play").textContent = "Pause"; render(); };
+  if (G.i >= G.log.length) { if (G.thinking) wait(); else { G.waiting = false; stop(); render(); } return; }
+  playing = true; G.waiting = false; $("#play").textContent = "Pause";
   const tick = () => {
     if (!playing) return;
     step(1);
-    if (G.i >= G.log.length) return stop();
+    if (G.i >= G.log.length) { if (G.thinking) return wait(); return stop(); }
     timer = setTimeout(tick, (line(G.log[G.i - 1])?.wait ?? 0) * SPEED[$("#speed").value]);
   };
   clearTimeout(timer); timer = setTimeout(tick, 250);
@@ -269,7 +290,7 @@ function drawDock(s, end) {
   if (G.me == null || !end || !G.ask) {
     const h = s.pl[p].hand;
     el.onclick = null;
-    const html = `<div class="ask" style="flex:0 0 auto;min-width:0"><h3>${G.me == null ? `${esc(G.label[p])}'s hand` : "Your hand"}</h3>${G.me != null && !end ? `<button id="skip">Skip to my move</button>` : ""}</div><div class="hand">${h.map((c) => `<img src="${img(cname(c), "small")}" alt="${esc(cname(c))}" data-card="${esc(cname(c))}">`).join("")}</div>`;
+    const html = `<div class="ask" style="flex:0 0 auto;min-width:0"><h3>${G.me == null ? `${esc(G.label[p])}'s hand` : "Your hand"}</h3>${G.me != null && !end ? `<button id="skip">Skip to my move</button>` : ""}${end && G.thinking ? `<p class="dim">Thinking…</p>` : ""}</div><div class="hand">${h.map((c) => `<img src="${img(cname(c), "small")}" alt="${esc(cname(c))}" data-card="${esc(cname(c))}">`).join("")}</div>`;
     if (el.html !== html) { el.innerHTML = html; el.html = html; }
     return;
   }
@@ -283,12 +304,13 @@ async function move(m) {
   if (G.busy) return; G.busy = true;
   const from = G.log.length;
   G.moves.push(m);
-  try { await fetchGame(from); G.peek = false; play(); } catch (e) { G.moves.pop(); toast(e.message); } finally { G.busy = false; }
+  try { await fetchGame(from); G.peek = false; play(); thinkOn(); } catch (e) { G.moves.pop(); toast(e.message); } finally { G.busy = false; }
 }
 async function undo() {
   if (G.busy || !G.moves.length) return; G.busy = true;
   G.moves.pop();
-  try { await fetchGame(); G.logged = 0; $("#log").innerHTML = ""; G.prev = null; go(G.log.length); } catch (e) { toast(e.message); } finally { G.busy = false; }
+  G.tape = G.tape.filter((t) => t[0] <= G.moves.length);
+  try { await fetchGame(); G.logged = 0; $("#log").innerHTML = ""; G.prev = null; go(G.log.length); thinkOn(); } catch (e) { toast(e.message); } finally { G.busy = false; }
 }
 function askMain(el, s) {
   const a = G.ask, ch = a.choices.map((c, i) => ({ ...c, i })), hand = s.pl[G.me].hand;
@@ -393,13 +415,35 @@ addEventListener("keydown", (e) => {
 addEventListener("resize", () => { if (G && !$("#table").hidden) { drawArrows(); drawLives(); } });
 
 // ---- odds
-let run = 0;
+let run = 0, simMc = null;
 function drawPods() {
+  const was = $("#simpilot").value;
+  $("#simpilot").innerHTML = `<option value="">Quick</option><option value="all">Monte Carlo, all four</option>${pod.map((s, i) => `<option value="${i}">Monte Carlo, only ${esc(short(s))}</option>`).join("")}`;
+  $("#simpilot").value = was; if ($("#simpilot").selectedIndex < 0) $("#simpilot").value = "";
   $("#oddspod").innerHTML = pod.map((s, i) => `<button data-i="${i}" style="${col(s)}">${face(s)}${esc(short(s))}</button>`).join("");
 }
 $("#oddspod").onclick = (e) => { const b = e.target.closest("button"); if (b) pickDeck((s) => { pod[+b.dataset.i] = s; podChanged(); runPod(); }); };
+/** Monte Carlo is some hundred times slower: fewer games and playouts. */
+function simPilot() { const v = $("#simpilot").value; return v === "" ? null : mcFor((i) => v === "all" || i === +v, 12); }
+function gameCounts() {
+  const l = $("#simpilot").value === "" ? [500, 2000, 10000] : [40, 100, 400];
+  $("#games").innerHTML = l.map((x, i) => `<option value="${x}"${i === ($("#simpilot").value === "" ? 1 : 0) ? " selected" : ""}>${x.toLocaleString("en")}</option>`).join("");
+}
+$("#simpilot").onchange = gameCounts;
+/** Says how long is left; `done()` when the run is over. */
+function watchRun(total) {
+  const t = performance.now(), el = $("#simnote");
+  $("#run").disabled = $("#every").disabled = true; $("#halt").hidden = false;
+  el.hidden = false; el.textContent = "Playing the first games…";
+  return {
+    at: (n) => { const s = (performance.now() - t) / n * (total - n) / 1000; el.hidden = n >= total; el.textContent = `${n} of ${total.toLocaleString("en")} games, about ${s > 90 ? `${Math.round(s / 60)} minutes` : `${Math.ceil(s)} seconds`} left`; },
+    done: () => { $("#run").disabled = $("#every").disabled = false; $("#halt").hidden = true; el.hidden = true; },
+  };
+}
+$("#halt").onclick = () => { run++; halted?.(); };
+let halted = null;
 async function runPod() {
-  const me = ++run, p = [...pod], n = +$("#games").value, from = 1 + Math.floor(Math.random() * 1e6);
+  const me = ++run, mc = simPilot(), p = [...pod], n = +$("#games").value, from = 1 + Math.floor(Math.random() * 1e6);
   const lab = p.map((s, i) => short(s) + (p.filter((x) => x === s).length > 1 ? ` ${i + 1}` : ""));
   const draw = (g) => {
     const N = g.length, rows = p.map((s, i) => { const w = share(g, i); return { s, i, w, e: 1.96 * Math.sqrt(w * (1 - w) / N) }; }).sort((a, b) => b.w - a.w);
@@ -416,24 +460,24 @@ async function runPod() {
       <p>Last round of the game. The player going first won ${Math.round(100 * first)}%.</p>
       <h2>Watch one of these</h2><div class="row">${link(quick, `Quickest: round ${quick?.[2]}`)}${link(long, `Longest: round ${long?.[2]}`)}${link(upset, `${esc(lab[dog.i])} wins`)}</div></div>`;
   };
-  $("#run").disabled = $("#every").disabled = true;
-  try { let t = 0; const g = await simulate(p, from, n, (x) => { if (performance.now() - t > 120) { t = performance.now(); draw(x); } }, () => me === run); if (me === run) draw(g); } catch (e) { toast(e.message); }
-  if (me === run) $("#run").disabled = $("#every").disabled = false;
+  const w = watchRun(n); simMc = mc; halted = w.done;
+  try { let t = 0; const g = await simulate(p, from, n, (x) => { if (performance.now() - t > 120) { t = performance.now(); draw(x); w.at(x.length); } }, () => me === run, mc); if (me === run) draw(g); } catch (e) { toast(e.message); }
+  if (me === run) w.done();
 }
 $("#run").onclick = runPod;
-$("#oddsout").onclick = (e) => { const s = e.target.dataset.seed; if (s) { seed = +s; odds = null; deal({}); } };
+$("#oddsout").onclick = (e) => { const s = e.target.dataset.seed; if (s) { seed = +s; odds = null; deal({ mc: simMc && { ...simMc } }); } };
 $("#every").onclick = async () => {
-  const me = ++run, all = Object.keys(D), n = +$("#games").value, combos = [];
+  const me = ++run, all = Object.keys(D), n = +$("#games").value, combos = [], mc = $("#simpilot").value === "" ? null : mcFor(() => true, 12);
   for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) for (let c = b + 1; c < all.length; c++) for (let d = c + 1; d < all.length; d++) combos.push([all[a], all[b], all[c], all[d]]);
-  const res = new Map(); $("#run").disabled = $("#every").disabled = true;
+  const res = new Map(), w = watchRun(n * 5); halted = w.done; let past = 0;
   const draw = () => {
     const mean = (s) => { const v = [...res].filter(([k]) => k.split(",").includes(s)).map(([, r]) => r[s]); return v.reduce((a, b) => a + b, 0) / (v.length || 1); };
     const list = [...all].sort((a, b) => mean(b) - mean(a));
     $("#oddstitle").textContent = `${short(list[0])} is the strongest across every pod`;
-    $("#oddsout").innerHTML = `<div class="wide scroll"><table><thead><tr><th>Win % in the pod without…</th>${list.map((s) => `<th>${esc(short(s))}</th>`).join("")}<th>Average</th></tr></thead><tbody>${list.map((s) => `<tr><td><span class="p" style="${col(s)}">${esc(short(s))}</span></td>${list.map((o) => { const k = combos.find((c) => !c.includes(o))?.join(), r = o !== s && res.get(k); return `<td>${o === s ? "" : r ? (100 * r[s]).toFixed(1) : "…"}</td>`; }).join("")}<td class="avg">${(100 * mean(s)).toFixed(1)}</td></tr>`).join("")}</tbody></table></div><p class="wide dim">${n.toLocaleString("en")} games per pod; an even share is 25%. Both this and the table use the engine's quick pilot, which plays straightforward decks better than intricate ones.</p>`;
+    $("#oddsout").innerHTML = `<div class="wide scroll"><table><thead><tr><th>Win % in the pod without…</th>${list.map((s) => `<th>${esc(short(s))}</th>`).join("")}<th>Average</th></tr></thead><tbody>${list.map((s) => `<tr><td><span class="p" style="${col(s)}">${esc(short(s))}</span></td>${list.map((o) => { const k = combos.find((c) => !c.includes(o))?.join(), r = o !== s && res.get(k); return `<td>${o === s ? "" : r ? (100 * r[s]).toFixed(1) : "…"}</td>`; }).join("")}<td class="avg">${(100 * mean(s)).toFixed(1)}</td></tr>`).join("")}</tbody></table></div><p class="wide dim">${n.toLocaleString("en")} games per pod; an even share is 25%. ${mc ? "All four seats play with Monte Carlo." : "With the quick pilot in every seat."}</p>`;
   };
-  try { for (const c of combos) { const g = await simulate(c, 1, n, () => {}, () => me === run); if (me !== run) return; res.set(c.join(), Object.fromEntries(c.map((s, i) => [s, share(g, i)]))); draw(); } } catch (e) { toast(e.message); }
-  $("#run").disabled = $("#every").disabled = false;
+  try { for (const c of combos) { const g = await simulate(c, 1, n, (x) => w.at(past + x.length), () => me === run, mc); past += n; if (me !== run) return; res.set(c.join(), Object.fromEntries(c.map((s, i) => [s, share(g, i)]))); draw(); } } catch (e) { toast(e.message); }
+  if (me === run) w.done();
 };
 
 // ---- decks
@@ -447,6 +491,71 @@ function drawDeck(s) {
 }
 $("#deckpick").onclick = (e) => { const b = e.target.closest("button"); if (b) drawDeck(b.dataset.s); };
 
+// ---- synergies
+let S = null;
+function drawWeb(slug) {
+  const { themes, cards: tag, lines, clashes } = site.synergy[slug], T = Object.keys(themes), C = Object.keys(tag);
+  S = { slug, themes, tag, lines, clashes };
+  $("#synergy").style.cssText = col(slug);
+  $("#synpick").innerHTML = Object.keys(site.synergy).map((k) => `<button data-s="${k}" aria-pressed="${k === slug}" style="${col(k)}">${face(k)}${esc(short(k))}</button>`).join("");
+  const all = (c) => [...(tag[c].feeds || []), ...(tag[c].needs || [])];
+  // themes on an inner ring, cards on the outer one, each near what it is tied to
+  let at = new Map(T.map((t, i) => [t, i / T.length * 2 * Math.PI])), pos;
+  const mean = (l) => Math.atan2(l.reduce((a, x) => a + Math.sin(x), 0), l.reduce((a, x) => a + Math.cos(x), 0));
+  const even = (l, f) => new Map(l.map((x) => [x, f(x)]).sort((a, b) => a[1] - b[1]).map(([x], i) => [x, (i / l.length) * 2 * Math.PI - Math.PI]));
+  for (let k = 0; k < 30; k++) { pos = even(C, (c) => all(c).length ? mean(all(c).map((t) => at.get(t))) : 3.14); at = even(T, (t) => mean(C.filter((c) => all(c).includes(t)).map((c) => pos.get(c)))); }
+  const xy = (a, r) => [500 + r * Math.cos(a), 500 + r * Math.sin(a)], tp = new Map(T.map((t, i) => [t, xy(at.get(t), [...at.keys()].indexOf(t) % 2 ? 175 : 310)])), cp = new Map(C.map((c) => [c, xy(pos.get(c), 460)]));
+  // the labels push each other apart
+  const wide = (t) => themes[t].name.length * 9.6 + 22;
+  for (let k = 0; k < 400; k++) for (const [i, s] of T.entries()) for (const t of T.slice(i + 1)) {
+    const a = tp.get(s), b = tp.get(t), dx = (wide(s) + wide(t)) / 2 + 12 - Math.abs(a[0] - b[0]), dy = 50 - Math.abs(a[1] - b[1]);
+    if (dx <= 0 || dy <= 0) continue;
+    const q = dx < dy ? 0 : 1, m = Math.min(dx, dy) / 2 * (a[q] < b[q] ? -1 : 1); a[q] += m; b[q] -= m;
+    for (const [z, w] of [[a, wide(s)], [b, wide(t)]]) { const y = z[1] = Math.max(130, Math.min(870, z[1])), h = Math.sqrt(415 ** 2 - (y - 500) ** 2) - w / 2; z[0] = Math.max(500 - h, Math.min(500 + h, z[0])); }
+  }
+  const edge = (c, t, k) => { const [x, y] = cp.get(c), [u, v] = tp.get(t); return `<path class="${k}" data-c="${esc(c)}" data-t="${t}" d="M${x} ${y}Q${(x + u) / 2 * .85 + 75} ${(y + v) / 2 * .85 + 75} ${u} ${v}"/>`; };
+  $("#web").innerHTML = `<defs><clipPath id="round"><circle r="19"/></clipPath></defs>` +
+    C.flatMap((c) => [...(tag[c].feeds || []).map((t) => edge(c, t, "feeds")), ...(tag[c].needs || []).map((t) => edge(c, t, "needs"))]).join("") +
+    T.map((t) => { const [x, y] = tp.get(t), w = themes[t].name.length * 9.6 + 22; return `<g class="theme" tabindex="0" role="button" data-t="${t}" aria-label="${esc(themes[t].name)}" transform="translate(${x} ${y})"><rect x="${-w / 2}" y="-19" width="${w}" height="38" rx="8"/><text y="6">${esc(themes[t].name)}</text></g>`; }).join("") +
+    C.map((c) => { const [x, y] = cp.get(c); return `<g class="card" tabindex="0" role="button" data-c="${esc(c)}" data-card="${esc(c)}" aria-label="${esc(c)}" transform="translate(${x} ${y})"><circle r="21"/><image href="${img(c, "art_crop")}" x="-27" y="-20" width="54" height="40" preserveAspectRatio="xMidYMid slice" clip-path="url(#round)"/><text x="${x > 850 ? 850 - x : x < 150 ? 150 - x : 0}" y="${y > 500 ? -28 : 42}">${esc(c)}</text></g>`; }).join("");
+  pick({});
+}
+const chips = (l) => `<div class="chips">${l.map((c) => `<button data-c="${esc(c)}" data-card="${esc(c)}">${esc(c)}</button>`).join("")}</div>`;
+const combo = (l, k, i) => `<button class="combo" data-l="${k}${i}"><span>${l.cards.map((c) => `<i style="${art(c)}"></i>`).join("")}</span><div><b>${l.cards.map((c) => esc(c.split(/, | of the /)[0])).join(" + ")}</b><br>${esc(l.text)}</div></button>`;
+/** Shows a card {c}, a theme {t}, a line {l} or everything. */
+function pick({ c, t, l }) {
+  const { tag, themes, lines, clashes } = S, C = Object.keys(tag), has = (x, k, q) => (tag[x][k] || []).includes(q);
+  const onC = new Set(), onT = new Set(), name = new Set(), side = $("#synside"), all = `<button data-all>All synergies</button>`;
+  let edge = () => false;
+  if (c) {
+    const f = tag[c].feeds || [], n = tag[c].needs || [];
+    const row = (q, k, head) => { const l = C.filter((x) => x !== c && has(x, k, q)); l.forEach((x) => onC.add(x)); return l.length ? `<section><h3>${head} ${esc(themes[q].name.toLowerCase())}</h3>${chips(l)}</section>` : ""; };
+    [...f, ...n].forEach((q) => onT.add(q)); onC.add(c); name.add(c);
+    edge = (e) => e.c === c || (f.includes(e.t) && has(e.c, "needs", e.t) && e.k === "needs") || (n.includes(e.t) && has(e.c, "feeds", e.t) && e.k === "feeds");
+    const rel = (L, k) => L.map((x, i) => x.cards.includes(c) ? combo(x, k, i) : "").join("");
+    const lin = rel(lines, "l"), cla = rel(clashes, "x");
+    const rows = [...n.map((q) => row(q, "feeds", "Helped by:")), ...f.map((q) => row(q, "needs", "Helps those that want:"))].join("");
+    side.innerHTML = `<div class="top"><img src="${img(c)}" alt="${esc(c)}"><div><h2>${esc(c)}</h2><p>${onC.size - 1 ? `Works with ${onC.size - 1} of the deck's cards.` : "Works on its own; nothing in the deck builds on it."}</p>${all}</div></div>${lin ? `<section><h3>Together</h3>${lin}</section>` : ""}${cla ? `<section><h3>In each other's way</h3>${cla}</section>` : ""}${rows}`;
+  } else if (t) {
+    const f = C.filter((x) => has(x, "feeds", t)), n = C.filter((x) => has(x, "needs", t));
+    onT.add(t); [...f, ...n].forEach((x) => onC.add(x)); edge = (e) => e.t === t;
+    side.innerHTML = `<h2>${esc(themes[t].name)}</h2><p>${esc(themes[t].why)}</p><section><h3>${f.length} bring it</h3>${chips(f)}</section><section><h3>${n.length} want it</h3>${chips(n)}</section><div>${all}</div>`;
+  } else {
+    if (l) { const x = (l[0] === "l" ? lines : clashes)[+l.slice(1)]; x.cards.forEach((y) => { onC.add(y); name.add(y); [...(tag[y].feeds || []), ...(tag[y].needs || [])].forEach((q) => { if (x.cards.filter((z) => has(z, "feeds", q) || has(z, "needs", q)).length > 1) onT.add(q); }); }); edge = (e) => onC.has(e.c) && onT.has(e.t); }
+    if (!l) side.innerHTML = `<h2>What works together in ${esc(D[S.slug].name)}</h2><p>Cards sit around the edge, what ties them together in the middle. A coloured line: the card wants it. A pale line: the card brings it. Pick a card or a theme.</p>
+      <section><h3>Lines to look for</h3>${lines.map((x, i) => combo(x, "l", i)).join("")}</section><section><h3>In each other's way</h3>${clashes.map((x, i) => combo(x, "x", i)).join("")}</section>`;
+  }
+  $("#web").classList.toggle("picked", !!(c || t || l));
+  $$("#web .card").filter((e) => name.has(e.dataset.c)).forEach((e) => { const f = document.activeElement === e; $("#web").append(e); if (f) e.focus({ preventScroll: true }); });
+  $$("#web .card").forEach((e) => { e.classList.toggle("on", onC.has(e.dataset.c)); e.classList.toggle("name", name.has(e.dataset.c)); e.classList.toggle("sel", e.dataset.c === c); });
+  $$("#web .theme").forEach((e) => { e.classList.toggle("on", onT.has(e.dataset.t)); e.classList.toggle("sel", e.dataset.t === t); });
+  $$("#web path").forEach((e) => e.classList.toggle("on", edge({ c: e.dataset.c, t: e.dataset.t, k: e.classList[0] })));
+}
+$("#synpick").onclick = (e) => { const b = e.target.closest("button"); if (b) drawWeb(b.dataset.s); };
+$("#web").onclick = (e) => { const g = e.target.closest("g"); pick(g ? { ...g.dataset } : {}); };
+$("#web").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#web").onclick(e); } };
+$("#synside").onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.all != null ? {} : { ...b.dataset }); };
+
 // ---- sections
 function show(v) {
   for (const m of $$(".view")) m.hidden = m.id !== v;
@@ -459,6 +568,7 @@ $("nav").onclick = (e) => {
   const t = e.target.dataset.tab; if (!t) return;
   if (t === "table") { show(G ? "table" : "lobby"); if (G) render(); }
   if (t === "odds") { show("odds"); if (!$("#oddsout").innerHTML) runPod(); }
+  if (t === "synergy") { show("synergy"); if (!S) drawWeb(pod.find((s) => site.synergy[s]) || Object.keys(site.synergy)[0]); }
   if (t === "decks") { show("decks"); if (!$("#decklist").innerHTML) drawDeck(pod[0]); }
 };
 
@@ -480,7 +590,10 @@ try {
   pool = Array.from({ length: Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)) }, () => new Engine(boot));
   cards = (await pool[0].ready).cards;
   show("lobby"); lobbyOdds();
-  if (want) { const k = parseInt(h.get("seat")); deal({ seat: k >= 0 && k < 4 ? k : null }); }
+  $("#pilot").value = store.get("pilot", ""); $("#pilot").onchange = (e) => store.set("pilot", e.target.value);
+  gameCounts();
+  const m = h.get("mc"), r12 = h.get("r");
+  if (want) { const k = parseInt(h.get("seat")); deal({ seat: k >= 0 && k < 4 ? k : null, mc: /^[01]{4}$/.test(m) && m !== "0000" ? mcFor((i) => m[i] === "1", r12 === "12" ? 12 : 24) : null }); }
 } catch (e) {
   $("#oddsnote").textContent = `The engine didn't load: ${e.message}`;
 }

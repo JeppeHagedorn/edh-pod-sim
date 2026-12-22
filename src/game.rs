@@ -243,6 +243,9 @@ pub struct Game {
     /// the web page: the table as it was at each line of the log
     pub snaps: Option<Vec<crate::human::Snap>>,
     pub human: Option<Box<crate::human::Human>>,
+    pub tape: Option<Box<crate::human::Tape>>,
+    /// a Monte Carlo playout: the quicker attack search
+    pub playout: bool,
 }
 
 #[macro_export]
@@ -307,7 +310,7 @@ impl Game {
         }).collect();
         Game {
             db, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
-            next_id: 1, depth: 0, hidden: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, declaring: false, snaps: None, human: None,
+            next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, declaring: false, snaps: None, human: None,
         }
     }
     /// A copy without the log.
@@ -320,7 +323,7 @@ impl Game {
             db: self.db, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, stats: self.stats.clone(), mc: self.mc,
-            over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, declaring: self.declaring, snaps: None, human: None,
+            tape: None, playout: self.playout, over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, declaring: self.declaring, snaps: None, human: None,
         }
     }
     pub fn def(&self, c: CardId) -> &'static Card {
@@ -1235,6 +1238,47 @@ impl Game {
             self.refresh();
         }
     }
+    /// q's permanents `doomed` are about to go (`kill`): sacrifice them to something first, or use what they can still
+    /// do, if that leaves q better off. Real games and playouts only, like `respond_protect`.
+    fn respond_sac(&mut self, q: u8, doomed: &[u32], kill: &dyn Fn(&mut Game)) {
+        if self.depth > 0 || !self.pl[q as usize].alive { return }
+        for _ in 0..8 {
+            let mut acts: Vec<Action> = vec![];
+            for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
+                for (k, a) in self.def(m.card).r.act.iter().enumerate() {
+                    if a.sorcery || a.combat || a.cost.x > 0 { continue }
+                    let own = doomed.contains(&m.id);
+                    let mut xs = vec![];
+                    if let Some(f) = &a.sac_f {
+                        let v = self.fodder(q, f, m.id);
+                        if matches!(f.n, Num::Lit(1)) {
+                            xs.extend(v.iter().filter(|x| own || doomed.contains(x)).take(4).map(|&x| x as i32));
+                            // the best of the doomed too
+                            if let Some(&x) = v.iter().rev().find(|x| doomed.contains(x)) { if !xs.contains(&(x as i32)) { xs.push(x as i32) } }
+                        } else if own { xs.push(0) }
+                    } else if own && (a.tap || a.sac) { xs.push(0) }
+                    for x in xs {
+                        let act = Action::Ability(m.id, k as u8, x);
+                        if self.legal(q, act) { acts.push(act) }
+                    }
+                }
+            }
+            if acts.is_empty() { return }
+            let w = self.weights(q);
+            let after = |a: Action| {
+                let mut g = self.probe();
+                g.act(q, a);
+                kill(&mut g);
+                g.settle();
+                g.score(q, &w)
+            };
+            let base = after(Action::Pass);
+            let best = acts.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+            if best.0 <= base + 0.3 { return }
+            say!(self, "  {} responds:", self.name(q));
+            self.act(q, best.1);
+        }
+    }
     /// Protective instants in q's hand it can cast, the cheapest first.
     pub fn protectors(&self, q: u8) -> Vec<usize> {
         let h = &self.pl[q as usize].hand;
@@ -1299,7 +1343,9 @@ impl Game {
                             say!(self, "    {n} damage to {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                             c.used.push(self.bf[i].id);
                             c.it = self.view(i);
-                            if let Some(i) = self.targeted(i, me) { self.dmg_perm(i, n, &from) }
+                            let (id, q) = (self.bf[i].id, self.bf[i].ctrl);
+                            if q != me && self.bf[i].dmg + n >= self.bf[i].t { self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.leave(i, How::Destroy) }) }
+                            if let Some(i) = self.idx(id).and_then(|i| self.targeted(i, me)) { self.dmg_perm(i, n, &from) }
                         }
                         None => {}
                     },
@@ -1319,11 +1365,28 @@ impl Game {
                         if let Some(i) = best { self.respond_protect(self.bf[i].id) }
                     }
                 }
+                if let (Sel::Each(f), 0) = (to, self.depth) {
+                    for q in 0..self.pl.len() as u8 {
+                        let mine: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).map_or(false, |i| self.bf[i].ctrl == q)).collect();
+                        if mine.is_empty() { continue }
+                        let (ctrl, src, that) = (c.ctrl, c.src, c.that);
+                        self.respond_sac(q, &mine, &|g| {
+                            let c = Ctx { ctrl, src, it: src, that, x: 0, n: 0, used: vec![], counting: false };
+                            for id in g.each(f, &c) {
+                                if let Some(i) = g.idx(id) { if !(*how == How::Destroy && g.bf[i].kw & INDESTRUCTIBLE != 0) { g.leave(i, *how) } }
+                            }
+                        });
+                    }
+                }
                 for id in ids {
                     let Some(mut i) = self.idx(id) else { continue };
                     c.it = self.view(i);
                     c.used.push(id);
                     if matches!(to, Sel::Target(_) | Sel::Defending(_)) {
+                        let q = self.bf[i].ctrl;
+                        if q != me { self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.leave(i, *how) }) }
+                        let Some(j) = self.idx(id) else { self.pl[me as usize].no_target = true; continue };
+                        i = j;
                         match self.targeted(i, me) { Some(k) => i = k, None => { self.pl[me as usize].no_target = true; continue } }
                     }
                     if *how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0 { continue }

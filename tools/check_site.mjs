@@ -31,5 +31,15 @@ for (let seed = 1; seed <= N; seed++) {
   wins += r.winner === r.human;
 }
 console.log(`${N} games from a human seat following the hints: ${JSON.stringify(asks)}, won ${wins}, slowest step ${slow} ms`);
+// Monte Carlo: thinking a few decisions at a time is the same game as in one go, and as on the command line
+{
+  const g = { decks: decks.slice(0, 4), seed: 3, seat: null, mc: { decks: [false, true, false, false], rollouts: 6 } }, t = Date.now();
+  let tape = [], log = [], r, n = 0;
+  do { r = call({ game: { ...g, tape, from: log.length, think: 3 } }); tape = r.tape; log.push(...r.log); n++; } while (r.ask);
+  const ms = Date.now() - t, all = call({ game: { ...g, think: 1e6 } });
+  const cli = execFileSync("target/release/podsim", ["watch", g.decks.join(), "--seed", 3, "--mc", "2", "--rollouts", "6"]).toString().trim().split("\n").slice(0, -1);
+  if (all.log.join() !== log.join()) throw new Error("Monte Carlo in steps gives another game");
+  console.log(`Monte Carlo: ${tape.length} decisions in ${n} steps, ${Math.round(ms / tape.length)} ms each; command line ${cli.join() === log.join() ? "the same" : "DIFFERENT"}`);
+}
 // floating point differs a little in WebAssembly: about one game in 2,000 takes another turn
 process.exit(bad > 5 ? 1 : 0);

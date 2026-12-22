@@ -1,0 +1,817 @@
+{
+ "themes": {
+  "zombie": {
+   "name": "Zombies",
+   "why": "Zombie bodies. The lords, Champion, Soulless One, Endless Ranks, Muse and Cryptbreaker all count them."
+  },
+  "horde": {
+   "name": "Many Zombies at once",
+   "why": "Cards that make several Zombies, for anything that pays per Zombie entering or per attacker."
+  },
+  "power": {
+   "name": "One big body",
+   "why": "Gisa turns a creature's power into that many Zombies."
+  },
+  "fodder": {
+   "name": "Good to sacrifice",
+   "why": "Leaves something behind when it dies, or comes back."
+  },
+  "deaths": {
+   "name": "Creatures dying",
+   "why": "What sacrifices and sweepers cause; the death triggers pay for it."
+  },
+  "yard": {
+   "name": "Creatures in your graveyard",
+   "why": "Mill, discards and deaths fill it; the recursion needs it."
+  },
+  "again": {
+   "name": "Return from the graveyard",
+   "why": "Gets a creature back, for another go at its enter trigger."
+  },
+  "enter": {
+   "name": "Strong when it enters",
+   "why": "Worth casting twice."
+  },
+  "oppyard": {
+   "name": "Creatures in their graveyards",
+   "why": "Removal fills them; Wight, Soulless One and Cemetery Reaper use them."
+  },
+  "cast": {
+   "name": "Cheap Zombie casts",
+   "why": "Casting Zombies again and again, for Colossus, Monument and Ayara."
+  },
+  "swamp": {
+   "name": "Swamps",
+   "why": "Scales with the Swamps you control."
+  },
+  "devotion": {
+   "name": "Black mana symbols",
+   "why": "Permanents with BB or BBB in the cost, for Gray Merchant."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Rocks and discounts for the top of the curve."
+  },
+  "life": {
+   "name": "Life gained",
+   "why": "Pays for the cards that cost life."
+  },
+  "evasion": {
+   "name": "Getting through",
+   "why": "Menace for the team."
+  }
+ },
+ "cards": {
+  "Ghoulcaller Gisa": {
+   "feeds": [
+    "horde",
+    "zombie",
+    "deaths",
+    "yard"
+   ],
+   "needs": [
+    "power",
+    "fodder"
+   ]
+  },
+  "Ambition's Cost": {
+   "needs": [
+    "life",
+    "mana"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Army of the Damned": {
+   "feeds": [
+    "horde",
+    "zombie"
+   ],
+   "needs": [
+    "mana",
+    "evasion"
+   ]
+  },
+  "Ayara, First of Locthwain": {
+   "feeds": [
+    "deaths",
+    "yard",
+    "life",
+    "devotion"
+   ],
+   "needs": [
+    "horde",
+    "fodder",
+    "cast",
+    "zombie"
+   ]
+  },
+  "Bad Moon": {
+   "feeds": [
+    "power"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Barren Moor": {},
+  "Bojuka Bog": {},
+  "Bontu's Monument": {
+   "feeds": [
+    "mana",
+    "life"
+   ],
+   "needs": [
+    "cast"
+   ]
+  },
+  "Carrion Feeder": {
+   "feeds": [
+    "deaths",
+    "yard",
+    "zombie",
+    "power"
+   ],
+   "needs": [
+    "fodder",
+    "horde"
+   ]
+  },
+  "Castle Locthwain": {
+   "needs": [
+    "swamp",
+    "life"
+   ]
+  },
+  "Cemetery Reaper": {
+   "feeds": [
+    "zombie"
+   ],
+   "needs": [
+    "zombie",
+    "horde",
+    "yard",
+    "oppyard"
+   ]
+  },
+  "Cemetery Recruitment": {
+   "feeds": [
+    "again"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "Champion of the Perished": {
+   "feeds": [
+    "zombie",
+    "power"
+   ],
+   "needs": [
+    "zombie",
+    "horde"
+   ]
+  },
+  "Charcoal Diamond": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Commander's Sphere": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Consumed by Greed": {
+   "feeds": [
+    "again",
+    "oppyard"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "Consuming Corruption": {
+   "feeds": [
+    "life",
+    "oppyard"
+   ],
+   "needs": [
+    "swamp"
+   ]
+  },
+  "Cryptbreaker": {
+   "feeds": [
+    "zombie",
+    "yard"
+   ],
+   "needs": [
+    "zombie",
+    "horde",
+    "life"
+   ]
+  },
+  "Death Baron": {
+   "feeds": [
+    "zombie"
+   ],
+   "needs": [
+    "zombie",
+    "horde"
+   ]
+  },
+  "Diregraf Colossus": {
+   "feeds": [
+    "zombie",
+    "power",
+    "horde"
+   ],
+   "needs": [
+    "yard",
+    "cast"
+   ]
+  },
+  "Endless Ranks of the Dead": {
+   "feeds": [
+    "horde",
+    "zombie"
+   ],
+   "needs": [
+    "zombie"
+   ]
+  },
+  "Eternal Taskmaster": {
+   "feeds": [
+    "zombie",
+    "again"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "Fleshbag Marauder": {
+   "feeds": [
+    "zombie",
+    "enter",
+    "oppyard",
+    "deaths"
+   ],
+   "needs": [
+    "fodder",
+    "again"
+   ]
+  },
+  "Geier Reach Sanitarium": {
+   "feeds": [
+    "yard"
+   ]
+  },
+  "Go for the Throat": {
+   "feeds": [
+    "oppyard"
+   ]
+  },
+  "God-Eternal Bontu": {
+   "feeds": [
+    "zombie",
+    "deaths",
+    "power",
+    "yard"
+   ],
+   "needs": [
+    "fodder",
+    "mana"
+   ]
+  },
+  "Grave Titan": {
+   "feeds": [
+    "horde",
+    "zombie",
+    "power",
+    "enter"
+   ],
+   "needs": [
+    "mana",
+    "again"
+   ]
+  },
+  "Graveborn Muse": {
+   "feeds": [
+    "zombie"
+   ],
+   "needs": [
+    "zombie",
+    "life"
+   ]
+  },
+  "Gravecrawler": {
+   "feeds": [
+    "zombie",
+    "fodder",
+    "cast"
+   ],
+   "needs": [
+    "zombie"
+   ]
+  },
+  "Gray Merchant of Asphodel": {
+   "feeds": [
+    "zombie",
+    "life",
+    "enter",
+    "devotion"
+   ],
+   "needs": [
+    "devotion",
+    "again",
+    "mana"
+   ]
+  },
+  "Headless Rider": {
+   "feeds": [
+    "zombie"
+   ],
+   "needs": [
+    "deaths"
+   ]
+  },
+  "Infernal Idol": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Josu Vess, Lich Knight": {
+   "feeds": [
+    "horde",
+    "zombie",
+    "power"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Kalitas, Traitor of Ghet": {
+   "feeds": [
+    "life",
+    "deaths",
+    "zombie",
+    "power",
+    "devotion"
+   ],
+   "needs": [
+    "fodder",
+    "oppyard"
+   ]
+  },
+  "Liliana's Mastery": {
+   "feeds": [
+    "horde",
+    "zombie",
+    "devotion"
+   ],
+   "needs": [
+    "zombie",
+    "horde"
+   ]
+  },
+  "Liliana's Reaver": {
+   "feeds": [
+    "zombie",
+    "power",
+    "devotion"
+   ],
+   "needs": [
+    "evasion"
+   ]
+  },
+  "Lord of the Accursed": {
+   "feeds": [
+    "zombie",
+    "evasion"
+   ],
+   "needs": [
+    "zombie",
+    "horde"
+   ]
+  },
+  "Lord of the Undead": {
+   "feeds": [
+    "zombie",
+    "again",
+    "devotion"
+   ],
+   "needs": [
+    "zombie",
+    "horde",
+    "yard",
+    "enter"
+   ]
+  },
+  "Marchesa's Decree": {},
+  "Memorial to Folly": {
+   "feeds": [
+    "again"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "Midnight Reaper": {
+   "feeds": [
+    "zombie"
+   ],
+   "needs": [
+    "deaths",
+    "life"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Mire Triton": {
+   "feeds": [
+    "zombie",
+    "yard",
+    "life",
+    "enter"
+   ],
+   "needs": [
+    "again"
+   ]
+  },
+  "Moan of the Unhallowed": {
+   "feeds": [
+    "horde",
+    "zombie",
+    "devotion"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Mutilate": {
+   "feeds": [
+    "oppyard",
+    "deaths",
+    "yard"
+   ],
+   "needs": [
+    "swamp"
+   ]
+  },
+  "Necrotic Hex": {
+   "feeds": [
+    "horde",
+    "zombie",
+    "deaths",
+    "oppyard",
+    "yard"
+   ],
+   "needs": [
+    "mana",
+    "fodder"
+   ]
+  },
+  "Night's Whisper": {
+   "needs": [
+    "life"
+   ]
+  },
+  "Noxious Ghoul": {
+   "feeds": [
+    "zombie",
+    "oppyard"
+   ],
+   "needs": [
+    "horde",
+    "zombie"
+   ]
+  },
+  "Open the Graves": {
+   "feeds": [
+    "zombie",
+    "devotion"
+   ],
+   "needs": [
+    "deaths"
+   ]
+  },
+  "Oversold Cemetery": {
+   "feeds": [
+    "again"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "Patchwork Banner": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "zombie",
+    "horde"
+   ]
+  },
+  "Phyrexian Arena": {
+   "feeds": [
+    "devotion"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Razorlash Transmogrant": {
+   "feeds": [
+    "zombie",
+    "fodder"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Sign in Blood": {
+   "needs": [
+    "life"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Soulless One": {
+   "feeds": [
+    "zombie",
+    "power"
+   ],
+   "needs": [
+    "zombie",
+    "horde",
+    "yard",
+    "oppyard"
+   ]
+  },
+  "Swamp": {
+   "feeds": [
+    "swamp"
+   ]
+  },
+  "Syphon Flesh": {
+   "feeds": [
+    "horde",
+    "zombie",
+    "oppyard"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Tendrils of Corruption": {
+   "feeds": [
+    "life",
+    "oppyard"
+   ],
+   "needs": [
+    "swamp"
+   ]
+  },
+  "Undead Augur": {
+   "feeds": [
+    "zombie",
+    "devotion"
+   ],
+   "needs": [
+    "deaths",
+    "life"
+   ]
+  },
+  "Undead Butler": {
+   "feeds": [
+    "zombie",
+    "yard",
+    "fodder",
+    "enter",
+    "again"
+   ],
+   "needs": [
+    "again",
+    "enter"
+   ]
+  },
+  "Undead Warchief": {
+   "feeds": [
+    "zombie",
+    "mana",
+    "power",
+    "devotion"
+   ],
+   "needs": [
+    "zombie",
+    "horde"
+   ]
+  },
+  "Vengeful Dead": {
+   "feeds": [
+    "zombie"
+   ],
+   "needs": [
+    "deaths",
+    "horde"
+   ]
+  },
+  "Wight of Precinct Six": {
+   "feeds": [
+    "zombie",
+    "power"
+   ],
+   "needs": [
+    "oppyard"
+   ]
+  },
+  "Witch's Cottage": {
+   "feeds": [
+    "swamp",
+    "again"
+   ],
+   "needs": [
+    "swamp",
+    "yard"
+   ]
+  },
+  "Withering Torment": {
+   "feeds": [
+    "oppyard"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Zul Ashur, Lich Lord": {
+   "feeds": [
+    "zombie",
+    "again"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Ghoulcaller Gisa",
+    "Undead Warchief",
+    "Grave Titan"
+   ],
+   "text": "Warchief adds 2 power to every Zombie, so Gisa turns any 4/3 token into four more. She turns Grave Titan into six."
+  },
+  {
+   "cards": [
+    "Ghoulcaller Gisa",
+    "Undead Butler"
+   ],
+   "text": "Mill three, sacrifice Butler, get a creature back and a Zombie for it."
+  },
+  {
+   "cards": [
+    "Ghoulcaller Gisa",
+    "Soulless One"
+   ],
+   "text": "Soulless One counts every Zombie in play and in all graveyards: one black mana turns it into that many more."
+  },
+  {
+   "cards": [
+    "Gravecrawler",
+    "Carrion Feeder",
+    "Diregraf Colossus"
+   ],
+   "text": "Each black mana recasts Gravecrawler: a Zombie token from Colossus, a counter on Feeder, a creature to sacrifice again."
+  },
+  {
+   "cards": [
+    "Gravecrawler",
+    "Ayara, First of Locthwain",
+    "Carrion Feeder"
+   ],
+   "text": "Each recast drains every opponent for 1; with Bontu's Monument for 2, and Vengeful Dead adds another."
+  },
+  {
+   "cards": [
+    "Vengeful Dead",
+    "Carrion Feeder",
+    "Army of the Damned"
+   ],
+   "text": "Thirteen Zombies and a free outlet drain each opponent for up to thirteen."
+  },
+  {
+   "cards": [
+    "Undead Augur",
+    "Carrion Feeder"
+   ],
+   "text": "Every Zombie, tokens included, becomes a card for 1 life."
+  },
+  {
+   "cards": [
+    "Gray Merchant of Asphodel",
+    "Lord of the Undead",
+    "Carrion Feeder"
+   ],
+   "text": "Drain, sacrifice Gray Merchant, buy it back, drain again."
+  },
+  {
+   "cards": [
+    "Fleshbag Marauder",
+    "Gravecrawler"
+   ],
+   "text": "Everyone sacrifices a creature, and yours comes back for one mana."
+  },
+  {
+   "cards": [
+    "Open the Graves",
+    "Headless Rider",
+    "Fleshbag Marauder"
+   ],
+   "text": "Your half of the sacrifice is replaced by a Zombie, or two."
+  },
+  {
+   "cards": [
+    "Noxious Ghoul",
+    "Ghoulcaller Gisa"
+   ],
+   "text": "Each Zombie that enters gives every non-Zombie -1/-1: four at once is a one-sided sweeper, though Gisa isn't a Zombie herself."
+  },
+  {
+   "cards": [
+    "Cryptbreaker",
+    "Army of the Damned"
+   ],
+   "text": "Three untapped Zombies draw a card, summoning sick or not."
+  },
+  {
+   "cards": [
+    "Graveborn Muse",
+    "Endless Ranks of the Dead"
+   ],
+   "text": "Cards for every Zombie each turn, and 1 life each: strong for a turn or two, then deadly."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Ghoulcaller Gisa",
+    "Undead Warchief"
+   ],
+   "text": "Gisa is a Human, so no Zombie lord makes her bigger, and Warchief doesn't make her cheaper."
+  },
+  {
+   "cards": [
+    "Bojuka Bog",
+    "Wight of Precinct Six"
+   ],
+   "text": "Exiling a graveyard shrinks Wight and Soulless One."
+  },
+  {
+   "cards": [
+    "Kalitas, Traitor of Ghet",
+    "Wight of Precinct Six"
+   ],
+   "text": "Kalitas exiles what would die, so their graveyards stay empty."
+  },
+  {
+   "cards": [
+    "Cemetery Reaper",
+    "Oversold Cemetery"
+   ],
+   "text": "Both want the same creature cards, unless Reaper eats an opponent's."
+  },
+  {
+   "cards": [
+    "Graveborn Muse",
+    "Army of the Damned"
+   ],
+   "text": "Fourteen Zombies cost Muse's controller 14 life and 14 cards at the next upkeep."
+  },
+  {
+   "cards": [
+    "Noxious Ghoul",
+    "Ayara, First of Locthwain"
+   ],
+   "text": "Ghoul also shrinks your own non-Zombies: Gisa, Ayara, Kalitas and Grave Titan."
+  }
+ ]
+}

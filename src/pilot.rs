@@ -60,6 +60,11 @@ impl Game {
         if self.phase == Phase::Main1 && m.ctrl == self.active && !m.tapped && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * m.tp as f32 * p / whole }
         v.max(0.1)
     }
+    /// Rounds that are left to profit, later ones counting less.
+    fn left(&self) -> f32 {
+        let r = (9.5 - self.turn as f32 / self.pl.len() as f32).max(1.5);
+        (1.0 - 0.8f32.powf(r)) / 0.2
+    }
     fn mana_of(&self, d: &Card) -> i32 {
         d.r.mana.iter().filter(|a| !a.sac).map(|a| a.n - a.feed as i32).max().unwrap_or(0)
     }
@@ -104,7 +109,9 @@ impl Game {
             v += 0.4 * m.charge.min(4) as f32 * (d.r.chapters.is_empty()) as u8 as f32;
             if m.hidden.is_some() { v += 1.5 }
         }
-        v += 2.2 * mana.min(8) as f32 + 0.7 * (mana - 8).max(0) as f32;
+        // mana early in the game pays every round
+        let early = 4.0 * (self.left() - 2.5).max(0.0);
+        v += (2.2 + early) * mana.min(8) as f32 + 0.7 * (mana - 8).max(0) as f32;
         let mut seen = lands;
         for (k, &c) in q.hand.iter().enumerate() {
             let w = self.hand_value(p, c, seen, mana);
@@ -553,7 +560,7 @@ impl Game {
                 Some(mc) => self.mc_main(p, &r, mc),
                 None => if r[0].0 > EPS { r[0].1 } else { Action::Pass },
             };
-            if a == Action::Pass { return }
+            if a == Action::Pass || self.over { return }
             if self.mc.is_none() && self.better_after_combat(p, a) { return }
             self.act(p, a);
         }
@@ -654,7 +661,7 @@ impl Game {
         let opts = self.attack_options();
         if opts.len() == 1 { return vec![] }
         let w = self.weights(p);
-        let mut r: Vec<(f32, Vec<(u32, u8)>)> = opts.into_iter().map(|o| {
+        let try_it = |o: Vec<(u32, u8)>| {
             let mut g = self.probe();
             g.phase = Phase::Combat;
             if !o.is_empty() {
@@ -668,7 +675,33 @@ impl Game {
                 }
             }
             (g.score(p, &w), o)
-        }).collect();
+        };
+        let mut r: Vec<(f32, Vec<(u32, u8)>)> = opts.into_iter().map(try_it).collect();
+        if self.depth == 0 && !self.playout {
+            // from the best of these, one group of equal creatures at a time: another player, or home
+            r.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let mut best = r[0].clone();
+            let mut mine: Vec<(u32, CardId, i32)> = self.bf.iter().filter(|m| self.can_attack(m)).map(|m| (m.id, m.card, m.p)).collect();
+            mine.sort_by_key(|m| (-m.2, m.1));
+            mine.truncate(16);
+            for _ in 0..2 {
+                let start = best.0;
+                for (k, &(id, card, pw)) in mine.iter().enumerate() {
+                    let at = best.1.iter().find(|x| x.0 == id).map(|x| x.1);
+                    // the same creature doing the same was just tried
+                    if k > 0 && mine[k - 1].1 == card && mine[k - 1].2 == pw && best.1.iter().find(|x| x.0 == mine[k - 1].0).map(|x| x.1) == at { continue }
+                    for q in self.opps(p).into_iter().map(Some).chain([None]) {
+                        if q == at { continue }
+                        let mut o: Vec<(u32, u8)> = best.1.iter().copied().filter(|x| x.0 != id).collect();
+                        if let Some(q) = q { o.push((id, q)) }
+                        let x = try_it(o);
+                        if x.0 > best.0 + 0.05 { best = x }
+                    }
+                }
+                if best.0 <= start { break }
+            }
+            if best.0 > r[0].0 { r.insert(0, best) }
+        }
         r.sort_by(|a, b| b.0.total_cmp(&a.0));
         if let Some(mc) = self.mc.filter(|m| m.seats >> p & 1 == 1) { return self.mc_attack(p, r, mc) }
         r.swap_remove(0).1
@@ -799,6 +832,7 @@ impl Game {
         let mut g = self.shallow();
         g.mc = None;
         g.hidden = true;
+        g.playout = true;
         g.rng = Rng(seed);
         for q in self.opps(p) {
             let q = &mut g.pl[q as usize];
@@ -833,6 +867,17 @@ impl Game {
     fn mc_best(&mut self, p: u8, n: usize, mc: Mc, start: impl Fn(&mut Game, usize)) -> usize {
         if n == 1 { return 0 }
         let seed = self.rng.next();
+        if let Some(t) = &mut self.tape {
+            if let Some(&(_, k)) = t.done.get(t.at) {
+                t.at += 1;
+                return (k as usize).min(n - 1);
+            }
+            if t.left == 0 {
+                self.halt(crate::human::Ask::Think);
+                return 0;
+            }
+            t.left -= 1;
+        }
         let mut sum = vec![0.0f64; n];
         let mut live = vec![true; n];
         for r in 0..mc.rollouts {
@@ -853,7 +898,13 @@ impl Game {
         }
         // ties go to the default pilot's order
         let b = (0..n).filter(|&k| live[k]).fold(None, |b: Option<usize>, k| match b { Some(j) if sum[j] >= sum[k] => Some(j), _ => Some(k) });
-        b.unwrap()
+        let b = b.unwrap();
+        let moves = self.human.as_ref().map_or(0, |h| h.next);
+        if let Some(t) = &mut self.tape {
+            t.done.push((moves, b as u8));
+            t.at += 1;
+        }
+        b
     }
     fn mc_main(&mut self, p: u8, r: &[(f32, Action)], mc: Mc) -> Action {
         let mut opts: Vec<Action> = r.iter().filter(|x| x.0 > -4.0).take(mc.top - 1).map(|x| x.1).collect();

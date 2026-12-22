@@ -13,13 +13,14 @@ First goal: the five mono-coloured Foundations Commander precons against each ot
 
 ## Web page
 https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
-winner, take a seat yourself, simulate a pod, browse the decks. Every push publishes it (`.github/workflows/pages.yml`).
+winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Every push publishes it (`.github/workflows/pages.yml`).
 ```
 python3 tools/build_site.py && python3 -m http.server -d site    # local copy (needs the wasm32-unknown-unknown target)
 node tools/check_site.mjs                                         # the built engine against the command line
 ```
 In your seat you decide main phases, attacks and blocks; instants at other times, targets and tricks are the pilot's.
-The page uses the quick pilot, not Monte Carlo.
+Pilots: quick, or Monte Carlo (24 playouts per option at the table; 12 in Odds, for every seat or for one deck). Monte
+Carlo thinks while the game is being shown. The suggestions in your own seat are always the quick pilot's.
 
 ## Use
 ```
@@ -52,6 +53,17 @@ Keyword lines ("Flying, haste") and basic lands are read from the oracle text. T
 Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised). The full
 vocabulary is the enums in `src/db.rs`.
 
+## Synergies
+`data/synergy/*.json` (Gisa and Sai so far) tags every card by hand from its oracle text: the themes it `feeds` and those it
+`needs`, plus lines worth looking for and cards that get in each other's way. The engine doesn't read these; they are for people and
+for checking the pilot.
+```
+python3 tools/synergy.py gisa     # every card tagged? themes and partners
+python3 tools/line_use.py gisa    # how often each line comes together, what the sacrifice outlets take (--mc: with Monte Carlo)
+python3 tools/card_use.py gisa    # per card: played, stuck in hand, win rate when drawn
+python3 tools/tune_values.py gisa # tries other values for the deck's engine cards (about 20 minutes)
+```
+
 ## What the engine leaves out
 - No real stack: a spell can be countered once, then resolves; triggers resolve in order. Targets are picked on
   resolution. Protective instants can answer targeting, sweepers and combat.
@@ -67,5 +79,27 @@ vocabulary is the enums in `src/db.rs`.
 | ... hidden cards reshuffled before each search (a check that it doesn't peek) | 55.0 ± 5.6 |
 
 Against the older greedy pilot, looking 4 rounds ahead (61.0 ± 4.8) was no better than 2 (62.0 ± 4.8).
-The default pilot is about 900 games/s on 4 cores, one Monte Carlo seat about 4. The default is therefore well short
-of good play: compare decks with Monte Carlo in every seat, or the result measures which deck forgives bad piloting.
+The default pilot plays about 350 games/s on 4 cores. It is well short of good play, and about equally so for each deck. One deck with Monte Carlo (12 rollouts,
+200 games) against three default pilots; 95% intervals:
+| deck (the other three from Giada, Lathliss, Ghalta, Gisa) | default | Monte Carlo | odds |
+|---|---|---|---|
+| Gisa | 6.9 ± 0.9 | 15.5 ± 5.0 | ×2.5 |
+| Sai | 13.1 ± 1.2 | 27.0 ± 6.2 | ×2.5 |
+| Giada (with Gisa) | 30.7 ± 1.7 | 48.5 ± 6.9 | ×2.1 |
+
+So compare decks with the same pilot in every seat, Monte Carlo when the difference matters.
+
+## Next: tuning a deck, not only measuring it
+Each is a question about a deck, answered by swapping cards and playing the same seeds (small differences need thousands of games):
+- **Number of lands**: try ±1 to ±4 lands against the deck's weakest spells; also count games stuck on mana and games flooded.
+- **Colour fixing against colourless mana**: matters most with several colours. Needs lands that make a choice of colours, payment that
+  picks the right source, and mulligans that look at colours. Report how often a spell in hand has the mana but not the colours.
+- **Tapped lands**: what one costs compared with a basic, by the turn it is played, and a pilot that plays it when the mana isn't needed.
+- **Mana rocks**: how many, and at which cost (one, two or three mana), against more lands.
+- **Removal and protection**: how many answers a deck wants, which threats go unanswered, how often protection saves something.
+- **One-time card draw** (draw two or three) and
+- **Repeatable effects** (a card or a Treasure every turn): worth per mana by the turn they are cast; the second kind needs time and
+  a board that protects it, so the pod's speed decides.
+
+The natural tool is one command: a deck and a category in, the best count and its interval out. Tags like those in `data/synergy`
+can name the categories.

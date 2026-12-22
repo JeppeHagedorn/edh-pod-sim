@@ -1,7 +1,10 @@
 //! Requests of the web page (site/app.js), JSON in and out:
 //!   {"init": {"oracle": text, "maps": [[name, text]], "decks": [[slug, text]]}}   once, first
-//!   {"sim": {"decks": [slug...], "seed": s, "n": games}}                          [seed, winner, rounds] per game
-//!   {"game": {"decks": [...], "seed": s, "seat": deck index or null, "moves": [...], "from": line}}
+//!   {"sim": {"decks": [slug...], "seed": s, "n": games, "mc": M}}                 [seed, winner, rounds] per game
+//!   {"game": {"decks": [...], "seed": s, "seat": deck index or null, "moves": [...], "from": line,
+//!            "mc": M, "tape": [...], "think": decisions}}
+//! M: {"decks": [bool per deck], "rollouts": r} or null: who plays with Monte Carlo. A game stops with "think" when it has
+//! made that many new decisions; the answer's tape goes into the next request.
 //! Decks take their seats as on the command line (rotated by the seed), so a seed is the same game everywhere.
 use crate::db::*;
 use crate::game::*;
@@ -14,11 +17,14 @@ static DB: OnceLock<Db> = OnceLock::new();
 static SET: Settings = Settings { focus: 1.5, max_turns: 200 };
 
 #[derive(Deserialize)]
+struct McReq { decks: Vec<bool>, rollouts: u32 }
+#[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Req {
     Init { oracle: String, maps: Vec<(String, String)>, decks: Vec<(String, String)> },
-    Sim { decks: Vec<String>, seed: u64, n: u64 },
-    Game { decks: Vec<String>, seed: u64, seat: Option<usize>, #[serde(default)] moves: Vec<Move>, #[serde(default)] from: usize },
+    Sim { decks: Vec<String>, seed: u64, n: u64, #[serde(default)] mc: Option<McReq> },
+    Game { decks: Vec<String>, seed: u64, seat: Option<usize>, #[serde(default)] moves: Vec<Move>, #[serde(default)] from: usize,
+           #[serde(default)] mc: Option<McReq>, #[serde(default)] tape: Vec<(usize, u8)>, #[serde(default)] think: u32 },
 }
 
 pub fn handle(s: &str) -> String {
@@ -33,6 +39,11 @@ fn table(slugs: &[String], seed: u64) -> Result<(Game, Vec<usize>), String> {
     let order: Vec<usize> = rot.iter().map(|&k| decks[k]).collect();
     Ok((Game::new(db, &SET, &order, seed), rot))
 }
+fn pilot(m: &Option<McReq>, rot: &[usize]) -> Option<crate::pilot::Mc> {
+    let m = m.as_ref()?;
+    let seats = rot.iter().enumerate().fold(0, |a, (s, &k)| a | (m.decks.get(k) == Some(&true)) as u8 * (1 << s));
+    (seats != 0).then_some(crate::pilot::Mc { seats, rollouts: m.rollouts.clamp(1, 400), top: 4, rounds: 2 })
+}
 fn answer(r: Req) -> Result<Value, String> {
     match r {
         Req::Init { oracle, maps, decks } => {
@@ -44,12 +55,13 @@ fn answer(r: Req) -> Result<Value, String> {
             let db = DB.get().unwrap();
             let kind = |c: &Card| if c.types & LAND != 0 { "land" } else if c.types & CREATURE != 0 { "creature" } else if c.types & ARTIFACT != 0 { "artifact" }
                 else if c.types & ENCHANTMENT != 0 { "enchantment" } else if c.types & INSTANT != 0 { "instant" } else { "sorcery" };
-            Ok(json!({ "cards": db.cards.iter().map(|c| json!([c.name, kind(c), c.mv, c.token as u8, c.r.note, c.r.play])).collect::<Vec<_>>() }))
+            Ok(json!({ "cards": db.cards.iter().map(|c| json!([c.name, kind(c), c.mv, c.token as u8, c.r.note, c.r.play, c.engine])).collect::<Vec<_>>() }))
         }
-        Req::Sim { decks, seed, n } => {
+        Req::Sim { decks, seed, n, mc } => {
             let mut out = vec![];
             for s in seed..seed + n {
                 let (mut g, rot) = table(&decks, s)?;
+                g.mc = pilot(&mc, &rot);
                 g.mulligans();
                 g.play();
                 let w = (0..rot.len()).find(|&p| g.over && g.pl[p].alive);
@@ -57,9 +69,14 @@ fn answer(r: Req) -> Result<Value, String> {
             }
             Ok(json!({ "games": out }))
         }
-        Req::Game { decks, seed, seat, moves, from } => {
+        Req::Game { decks, seed, seat, moves, from, mc, tape, think } => {
             let (mut g, rot) = table(&decks, seed)?;
             (g.log, g.snaps) = (Some(vec![]), Some(vec![]));
+            g.mc = pilot(&mc, &rot);
+            if g.mc.is_some() {
+                g.tape = Some(Box::new(Tape { done: tape, at: 0, left: think.max(1) }));
+                g.human = Some(Box::new(Human { seat: 255, moves: vec![], next: 0, ask: None, log: vec![], snaps: vec![] }));
+            }
             if let Some(s) = seat {
                 let p = rot.iter().position(|&k| k == s).ok_or("no such seat")?;
                 g.human = Some(Box::new(Human { seat: p as u8, moves, next: 0, ask: None, log: vec![], snaps: vec![] }));
@@ -77,7 +94,7 @@ fn answer(r: Req) -> Result<Value, String> {
             // the table after a line is how it was at the next one
             let from = from.min(log.len());
             Ok(json!({ "seats": rot, "names": (0..rot.len()).map(|p| g.name(p as u8)).collect::<Vec<_>>(), "human": seat.and_then(|s| rot.iter().position(|&k| k == s)),
-                       "from": from, "log": &log[from..], "snaps": &snaps[from + 1..], "first": if from == 0 { snaps.first() } else { None }, "ask": ask, "winner": win, "turn": g.turn }))
+                       "from": from, "log": &log[from..], "snaps": &snaps[from + 1..], "first": if from == 0 { snaps.first() } else { None }, "ask": ask, "tape": g.tape.as_ref().map(|t| &t.done), "winner": win, "turn": g.turn }))
         }
     }
 }

@@ -17,6 +17,7 @@
     <button data-tab="table" id="tab-table">Table</button>
     <button data-tab="odds" id="tab-odds">Odds</button>
     <button data-tab="decks" id="tab-decks">Decks</button>
+    <button data-tab="synergy" id="tab-synergy">Synergies</button>
   </nav>
   <span id="purse" title="Back the winner of a game before it starts: 100 points a game, paid out at the simulated odds"></span>
 </header>
@@ -29,6 +30,7 @@
     <button id="deal" class="main">Just watch</button>
     <button id="shuffle">Random pod</button>
     <label>Game number <input id="seed" inputmode="numeric" size="8"></label>
+    <label>Pilots <select id="pilot"><option value="">Quick</option><option value="mc">Monte Carlo</option></select></label>
     <span id="oddsnote" class="dim"></span>
   </div>
 </main>
@@ -57,13 +59,20 @@
   <p>The engine plays the pod over and over in your browser. Every deck starts equally often.</p></div>
   <div class="row"><div id="oddspod" class="mini"></div>
     <label>Games <select id="games"><option>500</option><option selected>2000</option><option>10000</option></select></label>
-    <button id="run" class="main">Run</button><button id="every">Run every pod</button></div>
+    <label>Pilot <select id="simpilot"></select></label>
+    <button id="run" class="main">Run</button><button id="every">Run every pod</button><button id="halt" hidden>Stop</button></div>
+  <p id="simnote" class="dim" hidden></p>
   <div id="oddsout"></div>
 </main>
 
 <main id="decks" class="view" hidden>
   <div id="deckpick" class="mini"></div>
   <div id="decklist"></div>
+</main>
+
+<main id="synergy" class="view" hidden>
+  <div id="synpick" class="mini"></div>
+  <div id="syn"><svg id="web" viewBox="0 0 1000 1000" role="group" aria-label="Web of synergies"></svg><div id="synside" aria-live="polite"></div></div>
 </main>
 
 <footer>

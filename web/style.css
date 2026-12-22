@@ -24,7 +24,7 @@ nav button{background:none;border:0;color:var(--dim);border-radius:0;border-bott
 nav button[aria-current]{color:var(--ink);border-color:var(--hot)}
 #purse{margin-left:auto;font-weight:700;font-variant-numeric:lining-nums tabular-nums}
 .view{flex:1;width:100%}
-#lobby,#odds,#decks{padding:clamp(18px,3vw,40px) max(16px,3vw);display:flex;flex-direction:column;gap:22px;max-width:1500px;margin-inline:auto}
+#lobby,#odds,#decks,#synergy{padding:clamp(18px,3vw,40px) max(16px,3vw);display:flex;flex-direction:column;gap:22px;max-width:1500px;margin-inline:auto}
 .intro{display:grid;gap:8px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 label{display:inline-flex;gap:8px;align-items:center}
@@ -43,6 +43,34 @@ footer p{max-width:110ch}
 .seat .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0}
 .seat .two button{background:#17100ce0;border-color:#0000;padding:0 6px}
 .seat .two button:hover{background:var(--c)}
+
+/* synergies */
+#syn{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:28px;align-items:start}
+#web{width:100%;max-height:calc(100dvh - 170px);touch-action:manipulation}
+#web path{fill:none;stroke:var(--dim);stroke-width:1.2;opacity:.16}
+#web path.needs{stroke:var(--c);opacity:.4}
+#web g{cursor:pointer}
+#web g:focus,#web g:focus-visible{outline:none}
+#web g:focus-visible circle,#web g:focus-visible rect{stroke:var(--hot);stroke-width:4}
+#web .card circle{stroke:var(--line);stroke-width:2}
+#web .theme rect{fill:#3a2b21;stroke:var(--c);stroke-width:2}
+#web text{fill:var(--ink);font:700 19px var(--ui);text-anchor:middle;pointer-events:none}
+#web .card text{font-size:20px;paint-order:stroke;stroke:var(--bg);stroke-width:6px;stroke-linejoin:round;display:none}
+#web.picked path{opacity:.04}
+#web.picked path.on{opacity:.95;stroke-width:2.4}
+#web.picked g:not(.on){opacity:.22}
+#web.picked .card.name text{display:block}
+#web .card.sel circle{stroke:var(--hot);stroke-width:5}
+#web .theme.sel rect{stroke:var(--hot);stroke-width:4}
+#synside{display:grid;gap:16px;align-content:start}
+#synside h2{font-size:31px}#synside h3{font-size:20px}
+#synside .top{display:flex;gap:16px}#synside .top img{width:150px;border-radius:7px;flex:none;align-self:start}
+#synside .top div{display:grid;gap:10px;align-content:start}
+#synside .chips{display:flex;flex-wrap:wrap;gap:6px}
+#synside .chips button{min-height:36px;padding:0 10px;font-size:15px}
+#synside section{display:grid;gap:8px}
+.combo{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;text-align:left;padding:8px 10px;width:100%;line-height:1.35;height:auto}
+.combo span{display:flex}.combo i{width:44px;height:44px;border-radius:50%;background-size:cover;background-position:center;border:2px solid var(--bg);margin-left:-14px}.combo i:first-child{margin-left:0}
 
 /* table */
 #table{display:grid;grid-template:minmax(0,1fr) auto auto/minmax(0,1fr) 330px;height:calc(100dvh - 62px);flex:none}
@@ -166,6 +194,9 @@ dialog .head{display:flex;justify-content:space-between;align-items:center;gap:1
 
 .away{display:none}
 @media(max-width:900px){
+  #syn{grid-template-columns:minmax(0,1fr);gap:14px}
+  #web .theme text{font-size:21px}
+  #synside .top img{width:112px}
   #table{display:flex;flex-direction:column;height:auto}
   #mats{height:auto;grid-template:none/1fr 1fr}
   .mat{min-height:220px;padding:7px}

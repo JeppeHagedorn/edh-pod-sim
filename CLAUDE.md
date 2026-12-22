@@ -10,3 +10,8 @@
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
   the list of moves and stops at the first open decision). After adding a deck run `tools/images.py`; then
   `tools/build_site.py` and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).
+- Monte Carlo on the page: `Tape` (`src/human.rs`) records each choice; the page sends it back with the next request, which allows
+  a few new decisions (`think`) and then stops. `check_site.mjs` checks that this gives the same game as one go.
+- Attack search: `choose_attacks_freely` also moves single attackers (`depth == 0`), not in Monte Carlo playouts (`playout`).
+- Tried and dropped: valuing engine cards by turns left times how much of the deck feeds them (-1.0 to -1.3 points), planning
+  chains of sacrifices (-0.03), holding mana for Mind's Eye (+0.07).

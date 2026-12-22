@@ -1,0 +1,938 @@
+{
+ "themes": {
+  "artifact": {
+   "name": "Artifacts on the battlefield",
+   "why": "Affinity, Broodstar, Juggernaut, Master of Etherium and the Equipment all count them."
+  },
+  "cast": {
+   "name": "Artifact spells",
+   "why": "Each cast is a Thopter from Sai, a card from Archmage, life from Monument."
+  },
+  "cheap": {
+   "name": "Cheap artifacts",
+   "why": "One to three mana: trigger Sai early and power affinity."
+  },
+  "tokens": {
+   "name": "Artifact creature tokens",
+   "why": "Thopters and Myr: count as artifacts, fly, crew and get tapped for costs."
+  },
+  "wide": {
+   "name": "A wide board",
+   "why": "Pays for each artifact creature."
+  },
+  "tapfor": {
+   "name": "Untapped artifacts",
+   "why": "Tapping spare artifacts pays for cards, evasion and improvise."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Rocks, Myr and discounts."
+  },
+  "top": {
+   "name": "Expensive cards",
+   "why": "What the mana is for."
+  },
+  "flash": {
+   "name": "Instant speed",
+   "why": "Lets you hold mana for a counterspell and still use it."
+  },
+  "draw": {
+   "name": "Your extra draws",
+   "why": "Second draws make Thopters; each draw drains with Psychosis Crawler."
+  },
+  "oppdraw": {
+   "name": "Opponents drawing",
+   "why": "Mind's Eye copies it; Scrawling Crawler punishes it."
+  },
+  "fodder": {
+   "name": "Good to sacrifice",
+   "why": "Artifacts that give a card back when they leave."
+  },
+  "outlet": {
+   "name": "Sacrifice or return outlets",
+   "why": "Turn an artifact into something else."
+  },
+  "enter": {
+   "name": "Strong when it enters",
+   "why": "Worth returning and playing again."
+  },
+  "yard": {
+   "name": "Artifacts from the graveyard",
+   "why": "Gets one back after a discard or a sacrifice."
+  },
+  "colorless": {
+   "name": "Colorless",
+   "why": "Forsaken Monument makes them bigger; All Is Dust spares them."
+  },
+  "body": {
+   "name": "A carrier or crew",
+   "why": "An evasive body for Equipment, or power to crew."
+  },
+  "shield": {
+   "name": "Staying alive",
+   "why": "Buys the turns that the engines need."
+  }
+ },
+ "cards": {
+  "Sai, Master Thopterist": {
+   "feeds": [
+    "tokens",
+    "artifact",
+    "outlet",
+    "wide",
+    "body"
+   ],
+   "needs": [
+    "cast",
+    "cheap",
+    "fodder"
+   ]
+  },
+  "Adaptive Omnitool": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap"
+   ],
+   "needs": [
+    "artifact",
+    "body"
+   ]
+  },
+  "Aether Spellbomb": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "fodder",
+    "shield",
+    "colorless"
+   ]
+  },
+  "Aetherize": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "All Is Dust": {
+   "feeds": [
+    "shield"
+   ],
+   "needs": [
+    "colorless",
+    "mana"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "tapfor",
+    "colorless"
+   ]
+  },
+  "Broodstar": {
+   "feeds": [
+    "body"
+   ],
+   "needs": [
+    "artifact",
+    "cheap",
+    "tokens"
+   ]
+  },
+  "Buried Ruin": {
+   "feeds": [
+    "yard"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Chief of the Foundry": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "colorless"
+   ],
+   "needs": [
+    "wide",
+    "tokens"
+   ]
+  },
+  "Counterspell": {
+   "feeds": [
+    "shield"
+   ],
+   "needs": [
+    "flash"
+   ]
+  },
+  "Cultivator's Caravan": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "colorless"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Darksteel Citadel": {
+   "feeds": [
+    "artifact",
+    "tapfor",
+    "colorless"
+   ]
+  },
+  "Darksteel Juggernaut": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "colorless"
+   ],
+   "needs": [
+    "artifact",
+    "tokens",
+    "cheap"
+   ]
+  },
+  "Duplicant": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "enter",
+    "top",
+    "colorless"
+   ],
+   "needs": [
+    "mana",
+    "outlet"
+   ]
+  },
+  "Etherium Sculptor": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana"
+   ],
+   "needs": [
+    "cast"
+   ]
+  },
+  "Fall from Favor": {
+   "feeds": [
+    "shield",
+    "draw"
+   ]
+  },
+  "Forsaken Monument": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "mana",
+    "top"
+   ],
+   "needs": [
+    "colorless",
+    "cast",
+    "tokens"
+   ]
+  },
+  "Foundry Inspector": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "colorless"
+   ],
+   "needs": [
+    "cast"
+   ]
+  },
+  "Foundry of the Consuls": {
+   "feeds": [
+    "tokens",
+    "artifact",
+    "wide"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Graaz, Unstoppable Juggernaut": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "top",
+    "colorless"
+   ],
+   "needs": [
+    "mana",
+    "wide",
+    "tokens",
+    "outlet"
+   ]
+  },
+  "Hedron Archive": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "mana",
+    "fodder",
+    "colorless",
+    "tapfor"
+   ]
+  },
+  "Ichor Wellspring": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "fodder",
+    "enter",
+    "draw",
+    "tapfor",
+    "colorless"
+   ],
+   "needs": [
+    "outlet",
+    "yard"
+   ]
+  },
+  "Island": {},
+  "Kappa Cannoneer": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "body"
+   ],
+   "needs": [
+    "artifact",
+    "tapfor",
+    "tokens",
+    "cast"
+   ]
+  },
+  "Launch Mishap": {
+   "feeds": [
+    "shield",
+    "tokens",
+    "artifact"
+   ],
+   "needs": [
+    "flash"
+   ]
+  },
+  "Lonely Sandbar": {},
+  "Master Transmuter": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "outlet",
+    "flash"
+   ],
+   "needs": [
+    "top",
+    "enter",
+    "cheap"
+   ]
+  },
+  "Master of Etherium": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap"
+   ],
+   "needs": [
+    "artifact",
+    "wide",
+    "tokens"
+   ]
+  },
+  "Mazemind Tome": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "draw",
+    "colorless"
+   ],
+   "needs": [
+    "shield",
+    "mana"
+   ]
+  },
+  "Memory Guardian": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "body"
+   ],
+   "needs": [
+    "artifact",
+    "cheap"
+   ]
+  },
+  "Meteor Golem": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "enter",
+    "top",
+    "colorless"
+   ],
+   "needs": [
+    "mana",
+    "outlet"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "fodder",
+    "tapfor",
+    "colorless"
+   ]
+  },
+  "Mind's Eye": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "draw",
+    "colorless"
+   ],
+   "needs": [
+    "oppdraw",
+    "mana",
+    "shield"
+   ]
+  },
+  "Misleading Signpost": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "shield",
+    "flash"
+   ]
+  },
+  "Myr Battlesphere": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "tokens",
+    "wide",
+    "enter",
+    "top",
+    "colorless",
+    "tapfor"
+   ],
+   "needs": [
+    "mana",
+    "outlet"
+   ]
+  },
+  "Myr Retriever": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "fodder",
+    "yard",
+    "colorless",
+    "body"
+   ],
+   "needs": [
+    "outlet"
+   ]
+  },
+  "Negate": {
+   "feeds": [
+    "shield"
+   ],
+   "needs": [
+    "flash"
+   ]
+  },
+  "Nettlecyst": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "body",
+    "colorless"
+   ],
+   "needs": [
+    "artifact",
+    "body"
+   ]
+  },
+  "Nevinyrral's Disk": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "shield",
+    "colorless"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Ornithopter of Paradise": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "body",
+    "colorless",
+    "tapfor"
+   ]
+  },
+  "Padeem, Consul of Innovation": {
+   "feeds": [
+    "shield",
+    "draw"
+   ],
+   "needs": [
+    "top",
+    "artifact",
+    "shield"
+   ]
+  },
+  "Palladium Myr": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "colorless"
+   ]
+  },
+  "Propaganda": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Psychosis Crawler": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "top",
+    "colorless"
+   ],
+   "needs": [
+    "draw"
+   ]
+  },
+  "Pull from Tomorrow": {
+   "feeds": [
+    "draw"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Remote Isle": {},
+  "Research Thief": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "body",
+    "draw",
+    "flash"
+   ],
+   "needs": [
+    "wide",
+    "tokens"
+   ]
+  },
+  "Scrawling Crawler": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "oppdraw",
+    "draw",
+    "colorless"
+   ],
+   "needs": [
+    "shield"
+   ]
+  },
+  "Shimmer Dragon": {
+   "feeds": [
+    "draw",
+    "body"
+   ],
+   "needs": [
+    "artifact",
+    "tapfor",
+    "tokens",
+    "mana"
+   ]
+  },
+  "Shimmer Myr": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "flash",
+    "colorless"
+   ],
+   "needs": [
+    "cast"
+   ]
+  },
+  "Silver Myr": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "colorless"
+   ]
+  },
+  "Skysovereign, Consul Flagship": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "top",
+    "colorless"
+   ],
+   "needs": [
+    "body",
+    "tokens"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "tapfor",
+    "colorless"
+   ]
+  },
+  "Soul-Guide Lantern": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "fodder",
+    "tapfor",
+    "colorless"
+   ]
+  },
+  "Spire Golem": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "body",
+    "colorless"
+   ]
+  },
+  "Steel Hellkite": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "top",
+    "body",
+    "colorless"
+   ],
+   "needs": [
+    "mana",
+    "outlet"
+   ]
+  },
+  "Steel Overseer": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "colorless"
+   ],
+   "needs": [
+    "wide",
+    "tokens",
+    "shield"
+   ]
+  },
+  "Tamiyo's Logbook": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "draw"
+   ],
+   "needs": [
+    "artifact",
+    "mana",
+    "shield"
+   ]
+  },
+  "Thirst for Knowledge": {
+   "feeds": [
+    "draw"
+   ],
+   "needs": [
+    "cast",
+    "yard"
+   ]
+  },
+  "Thopter Fabricator": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "tokens",
+    "body"
+   ],
+   "needs": [
+    "draw",
+    "body"
+   ]
+  },
+  "Thopter Spy Network": {
+   "feeds": [
+    "tokens",
+    "artifact",
+    "wide",
+    "draw"
+   ],
+   "needs": [
+    "wide",
+    "tokens",
+    "shield",
+    "artifact"
+   ]
+  },
+  "Thought Monitor": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "body",
+    "draw",
+    "enter"
+   ],
+   "needs": [
+    "artifact",
+    "cheap",
+    "outlet"
+   ]
+  },
+  "Thought Vessel": {
+   "feeds": [
+    "artifact",
+    "cast",
+    "cheap",
+    "mana",
+    "tapfor",
+    "colorless"
+   ],
+   "needs": [
+    "draw"
+   ]
+  },
+  "Thoughtcast": {
+   "feeds": [
+    "draw"
+   ],
+   "needs": [
+    "artifact",
+    "cheap"
+   ]
+  },
+  "Vedalken Archmage": {
+   "feeds": [
+    "draw"
+   ],
+   "needs": [
+    "cast",
+    "cheap",
+    "shield"
+   ]
+  },
+  "War Room": {
+   "feeds": [
+    "draw"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Whirler Rogue": {
+   "feeds": [
+    "tokens",
+    "artifact",
+    "wide"
+   ],
+   "needs": [
+    "tapfor",
+    "tokens",
+    "artifact"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Sai, Master Thopterist",
+    "Etherium Sculptor",
+    "Foundry Inspector"
+   ],
+   "text": "Each cheap artifact also makes a Thopter, and with two discounts most of them are free."
+  },
+  {
+   "cards": [
+    "Sai, Master Thopterist",
+    "Ichor Wellspring",
+    "Myr Retriever"
+   ],
+   "text": "Sacrifice both for a card: Wellspring draws another and Retriever returns it."
+  },
+  {
+   "cards": [
+    "Vedalken Archmage",
+    "Sai, Master Thopterist"
+   ],
+   "text": "Every artifact spell is a card and a flyer."
+  },
+  {
+   "cards": [
+    "Master Transmuter",
+    "Myr Battlesphere"
+   ],
+   "text": "For one blue mana, return a cheap artifact and put a seven-drop onto the battlefield."
+  },
+  {
+   "cards": [
+    "Master Transmuter",
+    "Thought Monitor"
+   ],
+   "text": "Return Thought Monitor, put it back: two cards every turn for one blue mana."
+  },
+  {
+   "cards": [
+    "Psychosis Crawler",
+    "Shimmer Dragon"
+   ],
+   "text": "Two spare artifacts are a card, and each card is 1 life from every opponent."
+  },
+  {
+   "cards": [
+    "Scrawling Crawler",
+    "Mind's Eye"
+   ],
+   "text": "Each opponent draws on your upkeep: they lose 1, and one mana each makes it your card too."
+  },
+  {
+   "cards": [
+    "Forsaken Monument",
+    "Hedron Archive",
+    "Sol Ring"
+   ],
+   "text": "Rocks that make two colorless make three, and the colorless creatures get +2/+2."
+  },
+  {
+   "cards": [
+    "Whirler Rogue",
+    "Darksteel Juggernaut"
+   ],
+   "text": "Tap two spare artifacts and an attacker as big as your board can't be blocked."
+  },
+  {
+   "cards": [
+    "Adaptive Omnitool",
+    "Spire Golem"
+   ],
+   "text": "A flyer that gets +1/+1 for every artifact and finds the next one."
+  },
+  {
+   "cards": [
+    "Nevinyrral's Disk",
+    "Darksteel Juggernaut",
+    "Darksteel Citadel"
+   ],
+   "text": "The Darksteel cards stay when everything else goes."
+  },
+  {
+   "cards": [
+    "All Is Dust",
+    "Forsaken Monument"
+   ],
+   "text": "Colorless artifacts survive while the others keep little but lands."
+  },
+  {
+   "cards": [
+    "Graaz, Unstoppable Juggernaut",
+    "Myr Battlesphere"
+   ],
+   "text": "Every token becomes a 5/3 that attacks."
+  },
+  {
+   "cards": [
+    "Thopter Fabricator",
+    "Thopter Spy Network"
+   ],
+   "text": "Spy Network's draw is often the second of the turn: another Thopter."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "All Is Dust",
+    "Sai, Master Thopterist"
+   ],
+   "text": "Your blue cards go too: Sai, Archmage, Master of Etherium, Sculptor."
+  },
+  {
+   "cards": [
+    "Nevinyrral's Disk",
+    "Hedron Archive"
+   ],
+   "text": "The Disk takes your own mana with it."
+  },
+  {
+   "cards": [
+    "Graaz, Unstoppable Juggernaut",
+    "Broodstar"
+   ],
+   "text": "Graaz sets other creatures' base size to 5/3, which can shrink Broodstar and Juggernaut."
+  },
+  {
+   "cards": [
+    "Graaz, Unstoppable Juggernaut",
+    "Steel Overseer"
+   ],
+   "text": "Everything has to attack, mana Myr and Overseer included."
+  },
+  {
+   "cards": [
+    "Mind's Eye",
+    "Counterspell"
+   ],
+   "text": "Both want the mana you leave untapped on other turns."
+  },
+  {
+   "cards": [
+    "Psychosis Crawler",
+    "Thoughtcast"
+   ],
+   "text": "Emptying the hand to build the board shrinks Psychosis Crawler."
+  }
+ ]
+}

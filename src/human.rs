@@ -36,6 +36,17 @@ pub enum Ask {
     Attack { can: Vec<u32>, opps: Vec<u8>, hint: Vec<(u32, u8)> },
     /// each attacker with the creatures that can block it
     Block { attackers: Vec<(u32, Vec<u32>)>, hint: Vec<(u32, u32)> },
+    /// nobody's decision: Monte Carlo has used up what this request may think; ask again with the tape so far
+    Think,
+}
+/// What Monte Carlo chose so far, so that a replay doesn't think again.
+#[derive(Clone, Default)]
+pub struct Tape {
+    /// (moves the person had made by then, choice)
+    pub done: Vec<(usize, u8)>,
+    pub at: usize,
+    /// new decisions allowed
+    pub left: u32,
 }
 #[derive(Clone)]
 pub struct Human {
@@ -89,7 +100,7 @@ impl Game {
         h.moves.get(h.next - 1).cloned()
     }
     /// Stops the game here: everything returns once it is over, and nothing more is logged.
-    fn halt(&mut self, ask: Ask) {
+    pub fn halt(&mut self, ask: Ask) {
         let s = self.snap();
         let (log, snaps) = (self.log.take().unwrap_or_default(), self.snaps.take().unwrap_or_default());
         let h = self.human.as_mut().unwrap();
@@ -186,7 +197,9 @@ impl Game {
             }
             Some(_) => vec![],
             None => {
-                let hint = self.probe().choose_attacks();
+                let mut g = self.probe();
+                g.depth = 0;
+                let hint = g.choose_attacks();
                 self.halt(Ask::Attack { can, opps, hint });
                 vec![]
             }
