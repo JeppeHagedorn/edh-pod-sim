@@ -170,6 +170,7 @@ impl Game {
         let q = &self.pl[p as usize];
         if !q.alive { return 0.0 }
         let mut v = life_value(q.life);
+        if !self.deck(p).combos.is_empty() { v += self.combo_value(p) }
         let (mut mana, mut lands) = (0, 0);
         let totem = self.totem();
         for i in 0..self.bf.len() {
@@ -768,6 +769,10 @@ impl Game {
                     if self.legal(p, a) { out.push(a) }
                 }
             }
+        }
+        for &k in &self.deck(p).combos {
+            let c = &self.db.combos[k];
+            if !c.triggered && (c.instant || !instant) && self.combo_ready(p, k) { out.push(Action::Combo(k)) }
         }
         for (i, &c) in q.hand.iter().enumerate() {
             for (k, a) in self.def(c).r.act.iter().enumerate() {
@@ -1425,6 +1430,7 @@ impl Game {
         let n = |id: u32| self.idx(id).map_or("?", |i| self.def(self.bf[i].card).name.as_str());
         match a {
             Action::Pass => "passing".into(),
+            Action::Combo(k) => self.db.combos[k].name.clone(),
             Action::Protect(h, id) => format!("{} on {}", self.def(self.pl[p as usize].hand[h]).name, n(id)),
             Action::Land(f) | Action::Cast(f, _) => self.from_card(p, f).map_or("?".into(), |c| self.def(c).name.clone()),
             Action::GyAbility(g, _) => format!("{} from the graveyard", self.def(self.pl[p as usize].gy[g]).name),

@@ -9,6 +9,9 @@ mod spells;
 pub use spells::*;
 #[path = "warriors.rs"]
 mod warriors;
+#[path = "combos.rs"]
+mod combos;
+pub use combos::*;
 #[path = "morph.rs"]
 mod morph;
 pub use morph::*;
@@ -306,6 +309,8 @@ pub enum Action {
     HandAbility(usize, u8),
     /// a protective instant from hand on a permanent
     Protect(usize, u32),
+    /// an index into the database's combos
+    Combo(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -386,6 +391,8 @@ pub struct Game {
     from_hand: bool,
     /// a copy's target is this one (`PLAYER` | seat for a player)
     pub force: Option<u32>,
+    /// the permanent that the next spell is aimed at
+    pub aim: Option<u32>,
     // --- borg
     /// the next permanent to enter is assimilated
     assimilating: bool,
@@ -546,7 +553,7 @@ impl Game {
             assimilating: false,
             db, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
-            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None,
+            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, aim: None,
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
             face_down: None, phased: vec![], returns: vec![], draws: vec![], countered_by: None, unblocked: vec![], ending: false,
@@ -573,7 +580,7 @@ impl Game {
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, stats: self.stats.clone(), mc: self.mc,
             tape: None, playout: self.playout, over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, token_copy: None, declaring: self.declaring, snaps: None, human: None,
-            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None,
+            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, aim: None,
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
             face_down: None, phased: self.phased.clone(), returns: self.returns.clone(), draws: self.draws.clone(), countered_by: None, unblocked: self.unblocked.clone(), ending: false,
@@ -2610,6 +2617,8 @@ impl Game {
                 self.run(if yes { then } else { other }, c);
             }
             // --- giada
+            Fx::Combo { name } => if let Some(k) = self.db.combos.iter().position(|x| x.name == *name) { if self.combo_ready(me, k) { self.start_combo(me, k) } },
+            Fx::WinGame => for q in self.opps(me) { self.pl[q as usize].life = self.pl[q as usize].life.min(0) },
             Fx::EachOpp { fx } => for q in self.opps(me) {
                 c.that = q;
                 self.run(fx, c);
@@ -3612,6 +3621,7 @@ impl Game {
     pub fn legal(&self, p: u8, a: Action) -> bool {
         match a {
             Action::Pass => true,
+            Action::Combo(k) => self.combo_ready(p, k),
             Action::Protect(h, id) => self.idx(id).is_some() && self.protectors(p).contains(&h),
             Action::Land(f) => self.pl[p as usize].land_drops > 0 && self.from_card(p, f).map_or(false, |c| self.def(c).types & LAND != 0 || self.def(c).back.is_some()),
             Action::Cast(f, x) => {
@@ -3753,6 +3763,7 @@ impl Game {
     pub fn act(&mut self, p: u8, a: Action) {
         match a {
             Action::Pass => {}
+            Action::Combo(k) => self.start_combo(p, k),
             Action::Protect(h, id) => self.protect(p, h, id),
             Action::Land(f) => {
                 self.pl[p as usize].land_drops -= 1;
@@ -3815,7 +3826,7 @@ impl Game {
                     self.pl[p as usize].gy.push(land);
                 }
                 let v = self.spell_view(card, p, if d.cost.x > 0 { x } else { 0 }, matches!(f, From::Hand(_)));
-                self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None });
+                self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: self.aim.take() });
                 if self.countered(p, card, x) {
                     let (by, exile) = self.countered_by.take().unwrap_or((p, false));
                     let steals = self.has(by, |r| r.steal_countered);

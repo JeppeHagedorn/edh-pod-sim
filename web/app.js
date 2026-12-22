@@ -7,12 +7,17 @@ const store = {
 };
 const COLOR = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
 let site, cards, pool = [], D = {};
+// Browsers keep the page for ten minutes: every file carries the build's version, and an old page loads the new one.
+const V = new URL(import.meta.url).search;
+fetch("version.txt", { cache: "no-store" }).then((r) => r.ok ? r.text() : "").then((v) => {
+  if (v && V && `?v=${v}` !== V && new URLSearchParams(location.search).get("v") !== v) location.replace(`?v=${v}${location.hash}`);
+}).catch(() => {});
 let pod = store.get("pod", null), seed = 1, G = null;
 
 // ---- engine
 class Engine {
   constructor(boot) {
-    this.w = new Worker("worker.js"); this.wait = new Map(); this.n = 0;
+    this.w = new Worker("worker.js" + V); this.wait = new Map(); this.n = 0;
     this.w.onmessage = ({ data }) => { const p = this.wait.get(data.id); this.wait.delete(data.id); data.err ? p[1](new Error(data.err)) : p[0](data.out); };
     this.ready = this.send({ boot });
   }
@@ -591,7 +596,7 @@ $("nav").onclick = (e) => {
 
 // ---- start
 try {
-  const [s, b] = await Promise.all([fetch("site.json").then((r) => r.json()), fetch("engine.wasm").then((r) => { if (!r.ok) throw new Error(`engine: ${r.status}`); return r.arrayBuffer(); })]);
+  const [s, b] = await Promise.all([fetch("site.json" + V).then((r) => r.json()), fetch("engine.wasm" + V).then((r) => { if (!r.ok) throw new Error(`engine: ${r.status}`); return r.arrayBuffer(); })]);
   site = s;
   for (const [slug, text] of s.decks) {
     const d = JSON.parse(text), cost = JSON.parse(s.oracle)[d.commander].cost;

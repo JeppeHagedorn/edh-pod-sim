@@ -107,6 +107,7 @@ fn mixed_pod_is_sound() {
     conserved(["giada", "sai", "gisa", "ghalta"], 200..230);
 }
 
+mod combos;
 mod choices;
 mod lathliss;
 mod giada;

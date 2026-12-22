@@ -1,4 +1,5 @@
 //! Card data: facts from data/oracle.json, behaviour from data/cards.json (see docs in README, "Mapping a card").
+use crate::game::Combo;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
@@ -614,6 +615,10 @@ pub enum Fx {
     // --- giada
     /// run for each opponent as "that player" (targets: "defending ...")
     EachOpp { fx: Vec<Fx> },
+    /// starts a combo if everything for it is there (else the source's controller goes on)
+    Combo { name: String },
+    /// the opponents lose
+    WinGame,
     Proliferate,
     /// Misleading Signpost: an attacker attacks another player instead
     Redirect,
@@ -1463,6 +1468,8 @@ struct TokenDef {
 struct Mapping {
     tokens: BTreeMap<String, TokenDef>,
     cards: BTreeMap<String, serde_json::Value>,
+    #[serde(default)]
+    combos: Vec<Combo>,
 }
 #[derive(Deserialize)]
 struct DeckFile {
@@ -1498,11 +1505,14 @@ pub struct Deck {
     pub cards: Vec<CardId>,
     /// how much it gets back from its graveyard: 0 (nothing) to 1 (a graveyard deck)
     pub recursion: f32,
+    /// combos it has all the pieces for
+    pub combos: Vec<usize>,
 }
 pub struct Db {
     pub cards: Vec<Card>,
     pub index: HashMap<String, CardId>,
     pub decks: Vec<Deck>,
+    pub combos: Vec<Combo>,
     pub treasure: CardId,
     /// the subtype Island
     pub island: u128,
@@ -1566,10 +1576,11 @@ impl Db {
     /// From the contents of the files: (name, JSON) for the mappings and the decks.
     pub fn build(oracle: &str, maps: &[(String, String)], decks: &[(String, String)]) -> Result<Db, String> {
         let oracle: HashMap<String, Oracle> = serde_json::from_str(oracle).map_err(|e| e.to_string())?;
-        let mut map = Mapping { tokens: BTreeMap::new(), cards: BTreeMap::new() };
+        let mut map = Mapping { tokens: BTreeMap::new(), cards: BTreeMap::new(), combos: vec![] };
         for (p, text) in maps {
             let m: Mapping = serde_json::from_str(text).map_err(|e| format!("{p}: {e}"))?;
             for (n, t) in m.tokens { if map.tokens.insert(n.clone(), t).is_some() { return Err(format!("{p}: token {n} is defined twice")) } }
+            map.combos.extend(m.combos);
             for (n, t) in m.cards { if map.cards.insert(n.clone(), t).is_some() { return Err(format!("{p}: {n} is mapped twice")) } }
         }
         let mut files = vec![];
@@ -1583,7 +1594,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -1647,7 +1658,18 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+        }
+        let known: Vec<String> = map.cards.keys().chain(map.tokens.keys()).cloned().collect();
+        for mut c in map.combos {
+            check_tokens(&db, &c.name, vec![&c.fx])?;
+            for n in c.need.iter().flat_map(|n| &n.names).chain(&c.spell) { if !known.contains(n) && !oracle.contains_key(n) { return Err(format!("combo {}: no card {n:?}", c.name)) } }
+            for n in &mut c.need { n.cards = n.names.iter().filter_map(|x| db.index.get(x).copied()).collect() }
+            let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().any(|x| d.commander == *x || d.cards.contains(x)));
+            let has: Vec<usize> = (0..db.decks.len()).filter(|&k| all(&db.decks[k])).collect();
+            if has.is_empty() { continue }
+            for k in has { db.decks[k].combos.push(db.combos.len()) }
+            db.combos.push(c);
         }
         Ok(db)
     }

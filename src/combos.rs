@@ -1,0 +1,143 @@
+//! Combos: lines of play that a search one step ahead never finds, or that repeat without end. They are data ("combos" in data/cards/*.json):
+//! what has to be where, what starting costs, and what comes of it. Any deck that has all the pieces has the combo. Opponents may break it with an
+//! instant in response. A child module of game.rs.
+use super::*;
+use crate::say;
+use serde::Deserialize;
+
+/// "Card / Another card @ zone, zone": one of these cards in one of these zones. Zones: battlefield (default), ready (untapped, able to use {T}
+/// abilities), untapped, hand, graveyard, command, top (of the library), library.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(try_from = "String")]
+pub struct Need {
+    pub names: Vec<String>,
+    pub cards: Vec<CardId>,
+    pub zones: Vec<Spot_>,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Spot_ { Field, Ready, Untapped, Hand, Grave, Command, Top, Library }
+impl TryFrom<String> for Need {
+    type Error = String;
+    fn try_from(s: String) -> Result<Need, String> {
+        let (n, z) = s.split_once(" @ ").unwrap_or((&s, "battlefield"));
+        let zones = z.split(',').map(|z| Ok(match z.trim() {
+            "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "untapped" => Spot_::Untapped, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
+            "command" => Spot_::Command, "top" => Spot_::Top, "library" => Spot_::Library, z => return Err(format!("no zone '{z}'")),
+        })).collect::<Result<_, String>>()?;
+        Ok(Need { names: n.split(" / ").map(|x| x.trim().to_string()).collect(), cards: vec![], zones })
+    }
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Combo {
+    pub name: String,
+    pub need: Vec<Need>,
+    #[serde(default)]
+    pub cost: Cost,
+    #[serde(rename = "if", default)]
+    pub cond: Option<Cond>,
+    /// can be started whenever the player may use instants; else in a main phase
+    #[serde(default)]
+    pub instant: bool,
+    /// not offered as a play: an effect starts it ({"do": "combo", "name": ...}), for combos that begin with a trigger
+    #[serde(default)]
+    pub triggered: bool,
+    /// the spell that starts it, which can be countered (and then the combo fails)
+    #[serde(default)]
+    pub spell: Option<String>,
+    #[serde(rename = "do")]
+    pub fx: Vec<Fx>,
+    /// what having all the pieces is worth to the pilot, who looks for them
+    #[serde(default = "eight")]
+    pub worth: f32,
+    /// where this is not the real sequence of plays
+    #[serde(default)]
+    pub note: String,
+}
+fn eight() -> f32 { 8.0 }
+
+impl Game {
+    /// Where a needed card is: how close (1: there), and its permanent.
+    fn piece(&self, p: u8, n: &Need) -> (f32, Option<u32>) {
+        let mut best = (0.0f32, None);
+        fn see(b: &mut (f32, Option<u32>), v: f32, id: Option<u32>) { if v > b.0 { *b = (v, id) } }
+        let has = |z: Spot_| n.zones.contains(&z);
+        let field = has(Spot_::Field) || has(Spot_::Ready) || has(Spot_::Untapped);
+        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank && n.cards.contains(&m.card)) {
+            let ready = !m.tapped && (m.types & CREATURE == 0 || !m.sick || m.kw & HASTE != 0);
+            see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
+        }
+        let q = &self.pl[p as usize];
+        if q.hand.iter().any(|c| n.cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if q.cmd_zone && n.cards.contains(&self.deck(p).commander) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if (has(Spot_::Grave) || best.0 == 0.0) && q.gy.iter().any(|c| n.cards.contains(c)) { see(&mut best, if has(Spot_::Grave) { 1.0 } else { 0.15 + 0.3 * self.deck(p).recursion }, None) }
+        if has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(|c| n.cards.contains(c)) { see(&mut best, 1.0, None) }
+        if has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| n.cards.contains(c)) { see(&mut best, 1.0, None) }
+        best
+    }
+    pub fn combo_ready(&self, p: u8, k: usize) -> bool {
+        let c = &self.db.combos[k];
+        if !c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) { return false }
+        let v = self.combo_source(p, k);
+        c.cond.as_ref().map_or(true, |f| self.cond(f, &self.ctx(p, v))) && self.can_pay(p, &c.cost, None, 0)
+    }
+    /// The first piece on the battlefield (else its card) stands for the combo.
+    fn combo_source(&self, p: u8, k: usize) -> View {
+        let c = &self.db.combos[k];
+        c.need.iter().find_map(|n| self.piece(p, n).1).and_then(|id| self.idx(id)).map_or_else(|| self.card_view(c.need[0].cards[0], p), |i| self.view(i))
+    }
+    /// Pays and does it, unless an opponent has the answer.
+    pub fn start_combo(&mut self, p: u8, k: usize) {
+        let c = &self.db.combos[k];
+        say!(self, "  combo: {}", c.name);
+        let v = self.combo_source(p, k);
+        self.pay(p, &c.cost, None, 0);
+        if let Some(s) = &c.spell {
+            let id = self.db.index[s];
+            if self.countered(p, id, 0) {
+                if let Some(h) = self.pl[p as usize].hand.iter().position(|&x| x == id) { self.pl[p as usize].hand.remove(h); self.pl[p as usize].gy.push(id) }
+                return
+            }
+        }
+        let ids: Vec<u32> = c.need.iter().filter_map(|n| self.piece(p, n).1).collect();
+        if self.breaks(p, &ids) { say!(self, "    the combo is broken"); return }
+        let mut x = self.ctx(p, v);
+        self.run(&c.fx, &mut x);
+        self.settle();
+    }
+    /// An opponent answers with an instant on one of these permanents.
+    fn breaks(&mut self, p: u8, ids: &[u32]) -> bool {
+        if self.depth > 0 { return false }
+        for q in self.opps(p) {
+            for h in 0..self.pl[q as usize].hand.len() {
+                let a = Action::Cast(From::Hand(h), 0);
+                let d = self.def(self.pl[q as usize].hand[h]);
+                if d.types & INSTANT == 0 || !self.legal(q, a) { continue }
+                for &id in ids {
+                    let Some(i) = self.idx(id) else { continue };
+                    if !self.targetable(i, q) { continue }
+                    let mut g = self.probe();
+                    g.aim = Some(id);
+                    g.act(q, a);
+                    if g.idx(id).map_or(false, |i| g.bf[i].ctrl == p && !g.bf[i].blank) { continue }
+                    say!(self, " {} in response:", self.name(q));
+                    self.aim = Some(id);
+                    self.act(q, a);
+                    self.aim = None;
+                    // it may have been countered, or the piece protected
+                    if self.idx(id).map_or(true, |i| self.bf[i].ctrl != p || self.bf[i].blank) { return true }
+                    break;
+                }
+            }
+        }
+        false
+    }
+    /// How near a player is to a combo, for the pilot: the last pieces count most.
+    pub fn combo_value(&self, p: u8) -> f32 {
+        self.deck(p).combos.iter().map(|&k| {
+            let c = &self.db.combos[k];
+            let have: f32 = c.need.iter().map(|n| self.piece(p, n).0).sum::<f32>() / c.need.len() as f32;
+            c.worth * have * have * have
+        }).fold(0.0, f32::max)
+    }
+}
