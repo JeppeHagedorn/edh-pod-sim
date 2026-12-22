@@ -381,7 +381,7 @@ impl Game {
 
     /// A choice made as something resolves: each option on a copy, the best position wins (ties: the first).
     pub fn try_each(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize)) -> usize {
-        if n < 2 || self.depth >= 3 { return 0 }
+        if n < 2 || self.depth >= 3 || (self.depth > 0 && self.bf.len() > 90) { return 0 } // (a storm turn: no trials within trials)
         let w = self.weights(p);
         let mut best = (f32::MIN, 0);
         for k in 0..n {

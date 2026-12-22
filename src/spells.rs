@@ -556,7 +556,7 @@ impl Game {
                         if let Some(i) = g.targeted(i, me) { g.dmg_perm(i, n, &src) }
                     }
                 };
-                let k = if self.depth >= 2 { 0 } else { self.try_each(me, all.len(), go) };
+                let k = if self.depth >= 2 || (self.depth > 0 && self.phase == Phase::Combat) { 0 } else { self.try_each(me, all.len(), go) };
                 go(self, k);
             }
             Fx::RemoveMany { how, f, n } => {
