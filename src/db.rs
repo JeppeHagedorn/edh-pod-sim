@@ -22,6 +22,12 @@ keywords! {
     MENACE "menace" 9, HEXPROOF "hexproof" 10, INDESTRUCTIBLE "indestructible" 11, CANT_BLOCK "cant_block" 12,
     UNBLOCKABLE "unblockable" 13, FLASH "flash" 14, MYRIAD "myriad" 15, DETHRONE "dethrone" 16,
     CHANGELING "changeling" 17, UNCOUNTERABLE "uncounterable" 18, CANT_ATTACK "cant_attack" 19,
+    NO_COMBAT_DAMAGE "no_combat_damage" 20, MUST_ATTACK "must_attack" 21,
+    // --- giada
+    // --- sai
+    // --- gisa
+    // --- ghalta
+    // --- end
 }
 
 /// Subtypes that some filter mentions get a bit (interned while the mapping is parsed).
@@ -91,6 +97,9 @@ pub struct F {
     pub counters: bool,
     pub colors: u8,
     pub colorless: bool,
+    pub colored: bool,
+    /// what the source is attached to
+    pub bearer: bool,
     pub pow: (i32, i32),
     pub tough: (i32, i32),
     pub mv: (i32, i32),
@@ -137,6 +146,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             "tribe" => f.tribe = true,
             "counters" => f.counters = true,
             "colorless" => f.colorless = true,
+            "colored" => f.colored = true,
+            "bearer" => f.bearer = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -174,6 +185,26 @@ pub enum Num {
     Hand,
     AttackPower,
     Half(Box<Num>),
+    Times(i32, Box<Num>),
+    Plus(Box<Num>, Box<Num>),
+    /// total power of the matching permanents
+    PowerSum(Filter),
+    /// the event's number: life gained, damage dealt
+    Amount,
+    ItCounters,
+    SrcCounters,
+    /// charge / page / gold counters on the source
+    Charge,
+    /// creatures attacking (you control)
+    Attackers,
+    /// cards the player drew this turn
+    Drawn,
+    Opps,
+    // --- giada
+    // --- sai
+    // --- gisa
+    // --- ghalta
+    // --- end
 }
 impl Default for Num {
     fn default() -> Self {
@@ -183,6 +214,11 @@ impl Default for Num {
 fn parse_num(s: &str) -> Result<Num, String> {
     let s = s.trim();
     if let Ok(n) = s.parse() { return Ok(Num::Lit(n)) }
+    if let Some((l, r)) = s.split_once(" + ") { return Ok(Num::Plus(Box::new(parse_num(l)?), Box::new(parse_num(r)?))) }
+    if let Some((l, r)) = s.split_once(" * ") {
+        return Ok(Num::Times(l.trim().parse().map_err(|_| format!("number in '{s}'"))?, Box::new(parse_num(r)?)));
+    }
+    if let Some(r) = s.strip_prefix("power#") { return Ok(Num::PowerSum(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("half ") { return Ok(Num::Half(Box::new(parse_num(r)?))) }
     if let Some(r) = s.strip_prefix("gy#") { return Ok(Num::GyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix('#') { return Ok(Num::Count(r.to_string().try_into()?)) }
@@ -190,6 +226,13 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "x" => Num::X, "maxpower" => Num::MaxPower, "it.power" => Num::ItPower, "it.toughness" => Num::ItTough,
         "src.power" => Num::SrcPower, "opp_tapped_lands" => Num::OppTappedLands, "life" => Num::Life,
         "hand" => Num::Hand, "attack_power" => Num::AttackPower,
+        "amount" => Num::Amount, "it.counters" => Num::ItCounters, "src.counters" => Num::SrcCounters,
+        "charge" => Num::Charge, "attackers" => Num::Attackers, "drawn" => Num::Drawn, "opps" => Num::Opps,
+        // --- giada
+        // --- sai
+        // --- gisa
+        // --- ghalta
+        // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
 }
@@ -217,10 +260,24 @@ pub enum Cond {
     MostLife,
     FirstAttack,
     OppDamaged(i32),
+    Not(Box<Cond>),
+    And(Box<Cond>, Box<Cond>),
+    /// the event's player is you ("attacks you", "you draw")
+    ThatIsYou,
+    YourTurn,
+    // --- giada
+    // --- sai
+    // --- gisa
+    // --- ghalta
+    // --- end
 }
 impl TryFrom<String> for Cond {
     type Error = String;
     fn try_from(s: String) -> Result<Cond, String> {
+        if let Some((l, r)) = s.split_once(" and ") {
+            return Ok(Cond::And(Box::new(l.to_string().try_into()?), Box::new(r.to_string().try_into()?)));
+        }
+        if let Some(r) = s.strip_prefix("not ") { return Ok(Cond::Not(Box::new(r.to_string().try_into()?))) }
         let int = |x: &str| x.trim().parse::<i32>().map_err(|_| format!("number in '{s}'"));
         if let Some(r) = s.strip_prefix("behold ") { return Ok(Cond::Behold(r.to_string().try_into()?)) }
         if let Some(r) = s.strip_prefix("opp_damaged ") { return Ok(Cond::OppDamaged(int(r)?)) }
@@ -229,6 +286,12 @@ impl TryFrom<String> for Cond {
         Ok(match s.as_str() {
             "monarch" => Cond::Monarch, "commander" => Cond::Commander, "celebration" => Cond::Celebration,
             "most_life" => Cond::MostLife, "first_attack" => Cond::FirstAttack,
+            "that_is_you" => Cond::ThatIsYou, "your_turn" => Cond::YourTurn,
+            // --- giada
+            // --- sai
+            // --- gisa
+            // --- ghalta
+            // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
     }
@@ -245,6 +308,10 @@ pub enum Sel {
     Players,
     You,
     ThatPlayer,
+    /// who controlled "it" (the last thing removed or targeted, or the event's permanent)
+    ItsController,
+    /// the opponent the pilot minds helping least
+    WeakOpp,
     Each(Filter),
     Target(Filter),
     /// a creature the attacked player controls
@@ -263,6 +330,7 @@ impl TryFrom<String> for Sel {
         Ok(match s.as_str() {
             "any_target" => Sel::AnyTarget, "self" => Sel::Src, "it" => Sel::It, "opps" => Sel::Opps,
             "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer,
+            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp,
             _ => Sel::Target(s.try_into()?),
         })
     }
@@ -287,6 +355,9 @@ pub enum How {
     Destroy,
     Exile,
     Bounce,
+    Sacrifice,
+    /// exiled until the source leaves the battlefield
+    ExileUntil,
     /// Chaos Warp: shuffled in, then the top card enters if it is a permanent
     Warp,
 }
@@ -307,7 +378,7 @@ pub enum Fx {
     Rummage { discard: i32, draw: i32 },
     /// discard any number, draw that many
     Wheel,
-    Token { name: String, #[serde(default)] n: Num, #[serde(default)] tapped: bool },
+    Token { name: String, #[serde(default)] n: Num, #[serde(default)] tapped: bool, #[serde(default = "you")] who: Sel },
     Counters { #[serde(default)] n: Num, #[serde(default)] to: Sel },
     /// a charge / gold / page counter on the source
     Charge { #[serde(default)] n: Num },
@@ -321,9 +392,9 @@ pub enum Fx {
     /// untap attackers, another combat after this one
     ExtraCombat,
     /// look at the top n, one matching card to hand
-    Dig { n: i32, f: Filter },
-    Regrow { f: Filter },
-    RegrowSelf,
+    Dig { n: i32, f: Filter, #[serde(default)] to: To },
+    Regrow { f: Filter, #[serde(default)] to: To, #[serde(default)] n: Num, #[serde(default)] counters: i32 },
+    RegrowSelf { #[serde(default)] to: To, #[serde(default)] counters: i32 },
     Monarch,
     /// exile until a nonland card: cast it free if its mana value <= max, else to hand; `discover`: only stop at
     /// mana value <= max, and make tapped Treasures for the difference
@@ -339,6 +410,28 @@ pub enum Fx {
     PayRedDamage,
     Choose { of: Vec<Vec<Fx>> },
     Counter { f: Filter },
+    LoseLife { n: Num, who: Sel },
+    Discard { #[serde(default)] n: Num, #[serde(default = "you")] who: Sel },
+    /// each of these players sacrifices n matching permanents of their choice
+    Sacrifice { #[serde(default)] n: Num, f: Filter, who: Sel },
+    Mill { n: Num, #[serde(default = "you")] who: Sel },
+    /// the graveyard whose loss hurts opponents most
+    ExileGraveyard,
+    Tap { to: Sel },
+    /// run only if the condition holds
+    If { c: Cond, then: Vec<Fx>, #[serde(default, rename = "else")] other: Vec<Fx> },
+    // --- giada
+    // --- sai
+    // --- gisa
+    // --- ghalta
+    // --- end
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum To {
+    #[default]
+    Hand,
+    Battlefield,
 }
 fn you() -> Sel {
     Sel::You
@@ -363,6 +456,27 @@ pub enum Ev {
     Cast,
     Upkeep,
     Targeted,
+    /// a permanent leaves the battlefield (dying included)
+    Leave,
+    /// a player gains life (`that`; Num "amount")
+    GainLife,
+    /// a player draws a card (`that`)
+    Draw,
+    /// a permanent is dealt damage (`amount`)
+    Damaged,
+    /// each matching creature that dealt combat damage to a player
+    Hit,
+    /// once per combat, for the attacking player (`that`; Num "attackers"); `f` is checked on one of the attackers
+    AttackGroup,
+    Block,
+    End,
+    /// +1/+1 counters are put on a permanent (`amount`)
+    CountersPut,
+    // --- giada
+    // --- sai
+    // --- gisa
+    // --- ghalta
+    // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -382,6 +496,9 @@ pub struct Trig {
     pub pay: Option<Cost>,
     #[serde(default)]
     pub zone: Zone,
+    /// only once each turn
+    #[serde(default)]
+    pub once: bool,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -393,6 +510,15 @@ pub struct Act {
     pub sac: bool,
     pub life: i32,
     pub charge: i32,
+    pub discard: i32,
+    /// sacrifice n others matching / tap n untapped others matching (summoning-sick ones may)
+    pub sac_f: Option<FNum>,
+    pub tap_f: Option<FNum>,
+    /// {X}: the pilot tries every X up to 8
+    pub less: Option<Num>,
+    pub zone: Zone,
+    pub sorcery: bool,
+    pub once: bool,
     #[serde(rename = "if")]
     pub cond: Option<Cond>,
     /// only worth using after blocks (firebreathing)
@@ -418,8 +544,10 @@ pub struct ManaAb {
 pub struct Static {
     /// None: the card itself
     pub f: Option<Filter>,
-    pub p: i32,
-    pub t: i32,
+    #[serde(default = "zero")]
+    pub p: Num,
+    #[serde(default = "zero")]
+    pub t: Num,
     pub kw: Kw,
     pub base: Option<[i32; 2]>,
     pub sub: String,
@@ -431,18 +559,29 @@ pub struct Static {
 #[serde(deny_unknown_fields)]
 pub struct FNum {
     pub f: Filter,
-    pub n: i32,
+    #[serde(default)]
+    pub n: Num,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Equip {
     pub cost: Cost,
-    #[serde(default)]
-    pub p: i32,
-    #[serde(default)]
-    pub t: i32,
+    #[serde(default = "zero")]
+    pub p: Num,
+    #[serde(default = "zero")]
+    pub t: Num,
     #[serde(default)]
     pub kw: Kw,
+    /// Aura: enters attached (no equip), goes to the graveyard with the creature. `on`: what it may enchant
+    #[serde(default)]
+    pub aura: Option<Filter>,
+    #[serde(default)]
+    pub sub: String,
+    #[serde(default)]
+    pub base: Option<[i32; 2]>,
+    /// enchanted creature loses its abilities
+    #[serde(default)]
+    pub blank: bool,
 }
 
 /// One entry of data/cards.json.
@@ -476,6 +615,30 @@ pub struct Rules {
     pub cast_top: Option<Filter>,
     pub keep_red: bool,
     pub copy_eot: bool,
+    /// power and toughness (*/*)
+    pub pt: Option<Num>,
+    /// Vehicle: crew N (an artifact, a creature while crewed)
+    pub crew: Option<i32>,
+    pub ward: Option<Cost>,
+    pub ward_life: i32,
+    /// creatures can't attack you unless their controller pays this for each
+    pub attack_tax: i32,
+    pub attack_tax_untapped: bool,
+    pub flashback: Option<Cost>,
+    /// castable from the graveyard for its cost
+    pub gy_cast: Option<Cond>,
+    /// optional extra cost; paid: X = 1 ("x >= 1" in conditions, on resolution and when it enters)
+    pub kicker: Option<Cost>,
+    /// instant that saves a permanent of yours: what it gives
+    pub protect: Kw,
+    /// matching spells you cast have flash
+    pub give_flash: Option<Filter>,
+    pub no_max_hand: bool,
+    // --- giada
+    // --- sai
+    // --- gisa
+    // --- ghalta
+    // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
 }
@@ -496,6 +659,8 @@ pub struct Card {
     pub trig_mask: u32,
     pub gy: bool,
     pub engine: f32,
+    /// kept for the right moment: counterspells and protective instants
+    pub hold: bool,
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -564,8 +729,16 @@ impl Db {
         let read = |p: String| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"));
         let oracle: HashMap<String, Oracle> =
             serde_json::from_str(&read(format!("{root}/data/oracle.json"))?).map_err(|e| e.to_string())?;
-        let map: Mapping =
-            serde_json::from_str(&read(format!("{root}/data/cards.json"))?).map_err(|e| format!("cards.json: {e}"))?;
+        // common.json and one file per deck
+        let mut map = Mapping { tokens: BTreeMap::new(), cards: BTreeMap::new() };
+        let dir = std::fs::read_dir(format!("{root}/data/cards")).map_err(|e| format!("data/cards: {e}"))?;
+        let mut paths: Vec<String> = dir.filter_map(|e| Some(e.ok()?.path().to_str()?.to_string())).filter(|p| p.ends_with(".json")).collect();
+        paths.sort();
+        for p in paths {
+            let m: Mapping = serde_json::from_str(&read(p.clone())?).map_err(|e| format!("{p}: {e}"))?;
+            for (n, t) in m.tokens { if map.tokens.insert(n.clone(), t).is_some() { return Err(format!("{p}: token {n} is defined twice")) } }
+            for (n, t) in m.cards { if map.cards.insert(n.clone(), t).is_some() { return Err(format!("{p}: {n} is mapped twice")) } }
+        }
         let mut files = vec![];
         for s in slugs {
             let d: DeckFile = serde_json::from_str(&read(format!("{root}/data/decks/{s}.json"))?)
@@ -636,26 +809,29 @@ impl Db {
         let kw = kw | r.kw.0;
         if kw & CHANGELING != 0 { subs = u128::MAX }
         let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1 << t.on as u32);
-        let gy = r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
+        let gy = r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
         let mut e = 0.0;
         for t in &r.trig {
             e += match t.on {
                 Ev::EnterSelf => 0.0,
-                Ev::DieSelf | Ev::Targeted => 0.7,
+                Ev::DieSelf | Ev::Targeted | Ev::Block => 0.7,
                 Ev::Upkeep => 3.0,
                 Ev::AttackSelf | Ev::HitSelf => 1.5,
                 _ => 2.0,
             }
         }
-        e += r.act.iter().filter(|a| !a.sac && !a.combat).count() as f32;
-        if let Some(l) = &r.less { e += 1.5 * l.n as f32 }
+        e += r.act.iter().filter(|a| !a.sac && !a.combat && a.zone == Zone::Battlefield).count() as f32;
+        if let Some(l) = &r.less { e += 1.5 * if let Num::Lit(n) = l.n { n as f32 } else { 1.0 } }
         if r.enter_with.is_some() || r.cast_top.is_some() { e += 1.5 }
         // an anthem pays for what isn't on the battlefield yet
         e += r.stat.iter().filter(|s| s.f.is_some() && s.zone == Zone::Battlefield).count() as f32 * 2.0;
-        if r.equip.is_some() { e += 1.0 }
+        if r.equip.as_ref().map_or(false, |q| q.aura.is_none()) { e += 1.0 }
+        if r.crew.is_some() { e += 0.45 * (p + t) as f32 }
+        e += 1.5 * r.attack_tax as f32;
         let engine = r.value.unwrap_or(e);
+        let hold = r.protect.0 != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine,
+        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold,
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -664,6 +840,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
         match fx {
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of } => check_tokens(db, card, of.iter().collect())?,
+            Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }
     }

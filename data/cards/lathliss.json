@@ -1,6 +1,5 @@
 {
 "tokens": {
-"Treasure": {"type": "Artifact — Treasure", "mana": [{"n": 1, "c": "any", "sac": true}]},
 "Dragon 5/5": {"type": "Creature — Dragon", "pt": [5, 5], "colors": "R", "kw": "flying"},
 "Dragon 4/4": {"type": "Creature — Dragon", "pt": [4, 4], "colors": "R", "kw": "flying"},
 "Dragon 6/6": {"type": "Creature — Dragon", "pt": [6, 6], "colors": "R", "kw": "flying"}
@@ -11,20 +10,17 @@
  "act": [{"cost": "{1}{R}", "combat": true, "do": [{"do": "pump", "p": 1, "to": "each Dragon creature you"}]}]},
 "Abrade": {"spell": [{"do": "choose", "of": [[{"do": "damage", "n": 3, "to": "creature opp"}], [{"do": "remove", "how": "destroy", "to": "artifact opp"}]]}]},
 "Anger": {"stat": [{"zone": "graveyard", "f": "creature you", "kw": "haste", "if": "#Mountain you >= 1"}]},
-"Arcane Signet": {"mana": [{"n": 1, "c": "any"}]},
 "Atsushi, the Blazing Sky": {"trig": [{"on": "die_self", "do": [{"do": "choose", "of": [[{"do": "token", "name": "Treasure", "n": 3}], [{"do": "impulse", "n": 2, "until": "next_turn"}]]}]}]},
 "Basilisk Collar": {"equip": {"cost": "{2}", "kw": "deathtouch lifelink"}},
 "Bitter Reunion": {"trig": [{"on": "enter_self", "do": [{"do": "rummage", "discard": 1, "draw": 2}]}],
  "act": [{"cost": "{1}", "sac": true, "do": [{"do": "pump", "kw": "haste", "to": "each creature you"}]}], "value": 1.0},
 "Blasphemous Act": {"less_self": "#creature", "spell": [{"do": "damage", "n": 13, "to": "each creature"}]},
-"Bonders' Enclave": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{3}", "tap": true, "if": "#creature you power>=4 >= 1", "do": [{"do": "draw"}]}]},
 "Breaching Dragonstorm": {"trig": [{"on": "enter_self", "do": [{"do": "free_cast", "max": 8}]}, {"on": "enter", "f": "Dragon you", "do": [{"do": "remove", "how": "bounce", "to": "self"}]}]},
 "Breath Weapon": {"spell": [{"do": "damage", "n": 2, "to": "each creature non-Dragon"}]},
 "Carnelian Orb of Dragonkind": {"mana": [{"n": 1, "c": "R", "haste": "Dragon creature"}]},
 "Chain Reaction": {"spell": [{"do": "damage", "n": "#creature", "to": "each creature"}]},
 "Chandra's Ignition": {"spell": [{"do": "ignite"}]},
 "Chaos Warp": {"spell": [{"do": "remove", "how": "warp", "to": "permanent opp nonland"}], "note": "only aimed at opponents' nonland permanents"},
-"Commander's Sphere": {"mana": [{"n": 1, "c": "any"}], "act": [{"sac": true, "do": [{"do": "draw"}]}]},
 "Count on Luck": {"trig": [{"on": "upkeep", "do": [{"do": "impulse", "until": "eot"}]}]},
 "Crucible of Fire": {"stat": [{"f": "Dragon creature you", "p": 3, "t": 3}]},
 "Cursed Mirror": {"mana": [{"n": 1, "c": "R"}], "copy_eot": true},
@@ -70,13 +66,10 @@
  "act": [{"cost": "{R}", "combat": true, "do": [{"do": "pump", "p": 1}]}]},
 "Shivan Devastator": {"counters": "x"},
 "Skyline Despot": {"trig": [{"on": "enter_self", "do": [{"do": "monarch"}]}, {"on": "upkeep", "if": "monarch", "do": [{"do": "token", "name": "Dragon 5/5"}]}]},
-"Sol Ring": {"mana": [{"n": 2, "c": "C"}]},
 "Spinerock Knoll": {"tapped": true, "mana": [{"n": 1, "c": "R"}], "trig": [{"on": "enter_self", "do": [{"do": "hideaway", "n": 4}]}],
  "act": [{"cost": "{R}", "tap": true, "if": "opp_damaged 7", "do": [{"do": "play_hidden"}]}]},
 "Spit Flame": {"spell": [{"do": "damage", "n": 4, "to": "creature opp"}], "trig": [{"on": "enter", "zone": "graveyard", "f": "Dragon you", "pay": "{R}", "do": [{"do": "regrow_self"}]}]},
-"Swiftfoot Boots": {"equip": {"cost": "{1}", "kw": "hexproof haste"}},
 "Taurean Mauler": {"trig": [{"on": "cast", "f": "opp", "do": [{"do": "counters"}]}]},
-"Temple of the False God": {"mana": [{"n": 2, "c": "C", "if": "#land you >= 5"}]},
 "Terror of Mount Velus": {"trig": [{"on": "enter_self", "do": [{"do": "pump", "kw": "double_strike", "to": "each creature you"}]}]},
 "The Elder Dragon War": {"chapters": [[{"do": "damage", "n": 2, "to": "each creature"}, {"do": "damage", "n": 2, "to": "opps"}], [{"do": "wheel"}], [{"do": "token", "name": "Dragon 4/4"}]],
  "value": 0, "note": "read ahead: the pilot picks the first chapter"},
@@ -86,7 +79,6 @@
 "Tyrant's Familiar": {"stat": [{"if": "commander", "p": 2, "t": 2}], "trig": [{"on": "attack_self", "if": "commander", "do": [{"do": "damage", "n": 7, "to": "defending creature"}]}]},
 "Unexpected Windfall": {"discard_cost": 1, "spell": [{"do": "draw", "n": 2}, {"do": "token", "name": "Treasure", "n": 2}]},
 "Utvara Hellkite": {"trig": [{"on": "attack", "f": "Dragon creature you", "do": [{"do": "token", "name": "Dragon 6/6"}]}], "value": 7},
-"War Room": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{3}", "tap": true, "life": 1, "do": [{"do": "draw"}]}], "note": "always 1 life: right for mono-coloured commanders"},
 "Warstorm Surge": {"trig": [{"on": "enter", "f": "creature you", "do": [{"do": "damage", "n": "it.power", "to": "any_target"}]}]}
 }
 }

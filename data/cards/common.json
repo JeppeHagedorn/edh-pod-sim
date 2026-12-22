@@ -1,0 +1,17 @@
+{
+"tokens": {
+"Treasure": {"type": "Artifact — Treasure", "mana": [{"n": 1, "c": "any", "sac": true}]},
+"Clue": {"type": "Artifact — Clue", "act": [{"cost": "{2}", "sac": true, "do": [{"do": "draw"}]}]}
+},
+"cards": {
+"Arcane Signet": {"mana": [{"n": 1, "c": "any"}]},
+"Bonders' Enclave": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{3}", "tap": true, "if": "#creature you power>=4 >= 1", "do": [{"do": "draw"}]}]},
+"Commander's Sphere": {"mana": [{"n": 1, "c": "any"}], "act": [{"sac": true, "do": [{"do": "draw"}]}]},
+"Sol Ring": {"mana": [{"n": 2, "c": "C"}]},
+"Swiftfoot Boots": {"equip": {"cost": "{1}", "kw": "hexproof haste"}},
+"Temple of the False God": {"mana": [{"n": 2, "c": "C", "if": "#land you >= 5"}]},
+"War Room": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{3}", "tap": true, "life": 1, "do": [{"do": "draw"}]}], "note": "always 1 life: right for mono-coloured commanders"},
+"Mind Stone": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{1}", "tap": true, "sac": true, "do": [{"do": "draw"}]}]},
+"Patchwork Banner": {"mana": [{"n": 1, "c": "any"}], "stat": [{"f": "tribe creature you", "p": 1, "t": 1}]}
+}
+}
