@@ -26,7 +26,7 @@
 "Angel of Invention": {"trig": [{"on": "enter_self", "do": [{"do": "fabricate", "n": 2}]}], "stat": [{"f": "creature you other", "p": 1, "t": 1}], "value": 4},
 "Aurora Shifter": {"trig": [{"on": "hit_self", "do": [{"do": "energy", "n": "amount"}]}, {"on": "combat", "if": "your_turn", "do": [{"do": "become_copy_of", "f": "creature you other", "energy": 2}]}], "value": 1.5},
 "Bespoke Battlewagon": {"crew": 4, "overrun": true, "act": [{"tap": true, "do": [{"do": "energy", "n": 2}]}, {"cost": "{2E}", "tap": true, "do": [{"do": "tap", "to": "creature opp untapped"}]},
- {"cost": "{3E}", "tap": true, "do": [{"do": "draw"}]}, {"cost": "{4E}", "do": [{"do": "animate"}]}], "value": 4},
+ {"cost": "{3E}", "tap": true, "do": [{"do": "draw"}]}, {"cost": "{4E}", "do": [{"do": "crew_self"}]}], "value": 4},
 "Bident of Thassa": {"trig": [{"on": "hit", "f": "creature you", "do": [{"do": "draw"}]}], "value": 4.5, "note": "the ability that makes opponents' creatures attack is left out"},
 "Blaster Hulk": {"less_self": "energy_paid", "trig": [{"on": "attack_self", "do": [{"do": "energy", "n": 2}, {"do": "pay_energy", "n": 8, "then": [{"do": "divide", "n": 8, "any": true}]}]}], "value": 2},
 "Brudiclad, Telchor Engineer": {"stat": [{"f": "creature token you", "kw": "haste"}], "trig": [{"on": "combat", "if": "your_turn", "do": [{"do": "token", "name": "Phyrexian Myr"}, {"do": "tokens_become"}]}], "value": 5},

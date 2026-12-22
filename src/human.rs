@@ -136,7 +136,7 @@ impl Game {
                     let best = match self.pick_land(p) {
                         Some(f) => Action::Land(f),
                         None => {
-                            let rest: Vec<Action> = acts.iter().copied().filter(|a| !matches!(a, Action::Pass | Action::Land(_))).collect();
+                            let rest: Vec<Action> = acts.iter().copied().filter(|a| !matches!(a, Action::Pass | Action::Land(_)) && !self.waits(p, *a)).collect();
                             self.ranked(p, rest).first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1)
                         }
                     };
@@ -156,11 +156,14 @@ impl Game {
                 let d = self.def(c);
                 let mut how = if d.cost.x > 0 || d.r.life_x { format!("X = {x}") }
                     else if d.r.kicker.is_some() || d.r.alt.is_some() { ["", "with the extra cost"][(x != 0) as usize].into() }
+                    else if let Some(k) = &d.r.other { if x == 1 { k.name.clone() } else { String::new() } }
+                    else if !d.r.spree.is_empty() { format!("modes {}", (0..d.r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| (k + 1).to_string()).collect::<Vec<_>>().join(" + ")) }
+                    else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.idx(x as u32).map_or("?", |i| &self.def(self.bf[i].card).name)) }
                     else if d.r.modes > 1 { format!("mode {x}") }
                     else if d.r.chapters.len() > 1 { format!("from chapter {x}") } else { String::new() };
                 let place = match f { From::Hand(_) => "", From::Cmd => "command zone", From::Exile(_) => "from exile", From::Top => "top of the library", From::Gy(_) => "from the graveyard" };
                 if !place.is_empty() { how = if how.is_empty() { place.into() } else { format!("{place}, {how}") } }
-                let k = if d.r.chapters.is_empty() { if d.r.kicker.is_some() || d.r.alt.is_some() || d.cost.x > 0 { x } else { 0 } } else { 0 };
+                let k = if d.r.chapters.is_empty() { if d.r.kicker.is_some() || d.r.alt.is_some() || d.cost.x > 0 || d.r.has_choice() { x } else { 0 } } else { 0 };
                 new("cast", Some(c), 0, self.spell_cost(p, c, f, k).mv(), how)
             }
             Action::Ability(id, k, x) => {
@@ -233,6 +236,7 @@ impl Game {
                     if kw & ONE_BLOCKER != 0 { b.2.truncate(1) }
                     if kw & MENACE != 0 && b.2.len() < 2 { b.2.clear() }
                 }
+                self.forced_blocks(q, blocks);
             }
             Some(_) => {}
             None => {
