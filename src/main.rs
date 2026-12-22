@@ -4,6 +4,8 @@
 //!   podsim watch DECK,DECK,DECK,DECK [--seed S] [...]     one game, play by play
 //!   podsim hands DECK,DECK,DECK,DECK [-n GAMES]           opening hands kept whatever they are, and who won (for tools/mulligans.py)
 //!   podsim cards DECK[,DECK...]                          mapping report
+#[global_allocator]
+static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 use podsim::db::*;
 use podsim::game::*;
 use podsim::pilot::Mc;

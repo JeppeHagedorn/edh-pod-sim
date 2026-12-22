@@ -57,6 +57,7 @@ pub struct Perm {
     pub tbase: Option<[i32; 2]>,
     pub tsub: u128,
     // derived (refresh)
+    base: [i32; 2],
     pub p: i32,
     pub t: i32,
     pub kw: u32,
@@ -584,14 +585,13 @@ impl Game {
             }
         }
         let mut statics: Vec<(u8, u32, &'static Static, i32, i32)> = vec![];
-        let mut bases: Vec<[i32; 2]> = Vec::with_capacity(n);
         for i in 0..n {
-            let (card, ctrl, id) = (self.bf[i].card, self.bf[i].ctrl, self.bf[i].id);
-            let d = self.def(card);
             let m = &mut self.bf[i];
+            let (card, ctrl, id) = (m.card, m.ctrl, m.id);
+            let d = &self.db.cards[card as usize];
             if d.plain && m.imprint.is_none() && !worn.iter().any(|w| w.1 == i) {
                 let base = m.tbase.unwrap_or([d.p, d.t]);
-                bases.push(base);
+                m.base = base;
                 (m.p, m.t) = (base[0] + m.counters + m.tp, base[1] + m.counters + m.tt);
                 m.kw = d.kw | m.tkw;
                 m.subs = d.subs | m.tsub;
@@ -621,9 +621,11 @@ impl Game {
             if !blank {
                 for s in &d.r.stat {
                     if s.zone != Zone::Battlefield { continue }
-                    let c = self.ctx(ctrl, self.view(i));
-                    if !s.cond.as_ref().map_or(true, |k| self.cond(k, &c)) { continue }
-                    let (sp, st) = (self.num(&s.p, &c), self.num(&s.t, &c));
+                    let (sp, st) = if let (None, Num::Lit(a), Num::Lit(b)) = (&s.cond, &s.p, &s.t) { (*a, *b) } else {
+                        let c = self.ctx(ctrl, self.view(i));
+                        if !s.cond.as_ref().map_or(true, |k| self.cond(k, &c)) { continue }
+                        (self.num(&s.p, &c), self.num(&s.t, &c))
+                    };
                     if s.f.is_some() {
                         statics.push((ctrl, id, s, sp, st));
                     } else {
@@ -636,8 +638,8 @@ impl Game {
                 }
             }
             if let Some(b) = tbase { base = b }
-            bases.push(base);
             let m = &mut self.bf[i];
+            m.base = base;
             m.p = base[0] + p;
             m.t = base[1] + t;
             m.kw = kw | tkw;
@@ -650,8 +652,9 @@ impl Game {
             for k in 0..self.pl[q].gy.len() {
                 let c = self.pl[q].gy[k];
                 for s in &self.def(c).r.stat {
+                    if s.zone != Zone::Graveyard { continue }
                     let x = self.ctx(q as u8, self.card_view(c, q as u8));
-                    if s.zone == Zone::Graveyard && s.cond.as_ref().map_or(true, |k| self.cond(k, &x)) {
+                    if s.cond.as_ref().map_or(true, |k| self.cond(k, &x)) {
                         statics.push((q as u8, 0, s, self.num(&s.p, &x), self.num(&s.t, &x)));
                     }
                 }
@@ -660,14 +663,15 @@ impl Game {
         // new base P/T and types first, then bonuses
         statics.sort_by_key(|s| s.2.base.is_none() && s.2.sub.is_empty());
         for (ctrl, id, s, p, t) in statics {
+            let kw_only = s.kw.0 != 0 && p == 0 && t == 0 && s.base.is_none();
             for i in 0..n {
                 // keywords (hexproof) also go to what isn't a creature
-                let kw_only = s.kw.0 != 0 && p == 0 && t == 0 && s.base.is_none();
                 if (self.bf[i].types & CREATURE != 0 || kw_only) && self.fits_at(s.f.as_ref().unwrap(), i, ctrl, id) {
                     if let Some(b) = s.base {
-                        self.bf[i].p += b[0] - bases[i][0];
-                        self.bf[i].t += b[1] - bases[i][1];
-                        bases[i] = b;
+                        let m = &mut self.bf[i];
+                        m.p += b[0] - m.base[0];
+                        m.t += b[1] - m.base[1];
+                        m.base = b;
                     }
                     let m = &mut self.bf[i];
                     m.p += p;
@@ -1086,7 +1090,7 @@ impl Game {
         let mut m = Perm {
             id, card, owner, ctrl, tapped: tapped || def.r.tapped, sick: true, counters: 0, charge: 0, dmg: 0,
             deathtouched: false, attached: 0, attacking, attacked: false, myriad, copy: as_copy.is_some(), until: as_copy.flatten(), hidden: None, orig: None, tp: 0,
-            tt: 0, tkw: if haste { HASTE } else { 0 }, tbase: None, tsub: 0, p: 0, t: 0, kw: 0, subs: 0, types: def.types, blank: false, x, used: 0, crewed: false, exiled: vec![],
+            tt: 0, tkw: if haste { HASTE } else { 0 }, tbase: None, tsub: 0, base: [0, 0], p: 0, t: 0, kw: 0, subs: 0, types: def.types, blank: false, x, used: 0, crewed: false, exiled: vec![],
             // --- giada
             // --- sai
             imprint: None, hit: 0,
