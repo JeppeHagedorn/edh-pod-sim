@@ -15,3 +15,5 @@
 - Attack search: `choose_attacks_freely` also moves single attackers (`depth == 0`), not in Monte Carlo playouts (`playout`).
 - Tried and dropped: valuing engine cards by turns left times how much of the deck feeds them (-1.0 to -1.3 points), planning
   chains of sacrifices (-0.03), holding mana for Mind's Eye (+0.07).
+- Card values (`value`) for Gisa and Sai were tuned with `tools/tune_values.py` (its ± is one standard error): Sai +4.75 points, mostly
+  Propaganda 3 -> 7; Gisa +1.1, mostly her own value 5 -> 3 (so she is cast later). Tuned for the default pilot, against these five decks.

@@ -4,7 +4,7 @@
 "Zombie Knight 2/2": {"type": "Creature — Zombie Knight", "pt": [2, 2], "colors": "B", "kw": "menace"}
 },
 "cards": {
-"Ghoulcaller Gisa": {"act": [{"cost": "{B}", "tap": true, "sac_f": {"f": "creature you other"}, "do": [{"do": "token", "name": "Zombie 2/2", "n": "it.power"}]}], "value": 5},
+"Ghoulcaller Gisa": {"act": [{"cost": "{B}", "tap": true, "sac_f": {"f": "creature you other"}, "do": [{"do": "token", "name": "Zombie 2/2", "n": "it.power"}]}], "value": 3.0},
 "Army of the Damned": {"spell": [{"do": "token", "name": "Zombie 2/2", "n": 13, "tapped": true}], "flashback": "{7}{B}{B}{B}"},
 "Ayara, First of Locthwain": {"trig": [{"on": "enter", "f": "black creature you", "do": [{"do": "lose_life", "n": 1, "who": "opps"}, {"do": "life", "n": 1}]}],
  "act": [{"tap": true, "sac_f": {"f": "black creature you other"}, "do": [{"do": "draw"}]}]},
@@ -20,7 +20,7 @@
 "God-Eternal Bontu": {"trig": [{"on": "enter_self", "do": [{"do": "sacrifice_any_draw"}]}], "library_third": true, "play": "always goes to the library when it dies or is exiled"},
 "Grave Titan": {"trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Zombie 2/2", "n": 2}]}, {"on": "attack_self", "do": [{"do": "token", "name": "Zombie 2/2", "n": 2}]}], "value": 4},
 "Graveborn Muse": {"trig": [{"on": "upkeep", "do": [{"do": "draw", "n": "#Zombie you"}, {"do": "lose_life", "n": "#Zombie you", "who": "you"}]}], "toll": "#Zombie you", "value": 5},
-"Gravecrawler": {"kw": "cant_block", "gy_cast": "#Zombie you >= 1"},
+"Gravecrawler": {"kw": "cant_block", "gy_cast": "#Zombie you >= 1", "value": -2.0},
 "Headless Rider": {"trig": [{"on": "die", "f": "Zombie you nontoken", "do": [{"do": "token", "name": "Zombie 2/2"}]}]},
 "Josu Vess, Lich Knight": {"kicker": "{5}{B}", "trig": [{"on": "enter_self", "if": "x >= 1", "do": [{"do": "token", "name": "Zombie Knight 2/2", "n": 8}]}]},
 "Kalitas, Traitor of Ghet": {"exile_dying": true, "act": [{"cost": "{2}{B}", "sac_f": {"f": "Vampire you other | Zombie you other"}, "do": [{"do": "counters", "n": 2}]}], "value": 4},
