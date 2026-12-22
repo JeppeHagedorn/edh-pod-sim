@@ -34,6 +34,8 @@ keywords! {
     // --- zaffai
     // --- borg
     // --- satya
+    // --- gornog
+    // --- hermes
     // --- end
 }
 
@@ -260,6 +262,8 @@ pub enum Num {
     When(i32, Box<Cond>),
     // --- borg
     // --- satya
+    // --- gornog
+    // --- hermes
     // --- end
 }
 impl Default for Num {
@@ -302,6 +306,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "opp_hand" => Num::OppHand, "it.mv" => Num::ItMv, "spells" => Num::Spells, "hidden_mv" => Num::HiddenMv, "target_mv" => Num::TargetMv,
         // --- borg
         // --- satya
+        // --- gornog
+        // --- hermes
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -363,6 +369,8 @@ pub enum Cond {
     FromHand,
     // --- borg
     // --- satya
+    // --- gornog
+    // --- hermes
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -397,6 +405,8 @@ impl TryFrom<String> for Cond {
             "from_hand" => Cond::FromHand,
             // --- borg
             // --- satya
+            // --- gornog
+            // --- hermes
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -666,6 +676,8 @@ pub enum Fx {
     EmblemGraveyard,
     // --- borg
     // --- satya
+    // --- gornog
+    // --- hermes
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -739,6 +751,8 @@ pub enum Ev {
     DealtSelf,
     // --- borg
     // --- satya
+    // --- gornog
+    // --- hermes
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -990,6 +1004,8 @@ pub struct Rules {
     pub later: Option<f32>,
     // --- borg
     // --- satya
+    // --- gornog
+    // --- hermes
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,

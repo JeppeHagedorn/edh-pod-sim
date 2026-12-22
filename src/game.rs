@@ -94,6 +94,8 @@ pub struct Perm {
     pub from_hand: bool,
     // --- borg
     // --- satya
+    // --- gornog
+    // --- hermes
     // --- end
 }
 
@@ -178,6 +180,8 @@ pub struct Player {
     pub emblem: bool,
     // --- borg
     // --- satya
+    // --- gornog
+    // --- hermes
     // --- end
 }
 
@@ -412,6 +416,8 @@ impl Game {
                 pool_spells: 0, pool_stays: 0, spells: 0, suspended: vec![], gone: vec![], surge: vec![], emblem: false,
                 // --- borg
                 // --- satya
+                // --- gornog
+                // --- hermes
                 // --- end
             }
         }).collect();
@@ -556,6 +562,8 @@ impl Game {
             Num::When(n, k) => if self.cond(k, c) { *n } else { 0 },
             // --- borg
             // --- satya
+            // --- gornog
+            // --- hermes
             // --- end
         }
     }
@@ -610,6 +618,8 @@ impl Game {
             Cond::FromHand => c.src.from_hand,
             // --- borg
             // --- satya
+            // --- gornog
+            // --- hermes
             // --- end
         }
     }
@@ -741,6 +751,8 @@ impl Game {
         for m in &mut self.bf { if m.goad.is_some() { m.kw |= UNBLOCKABLE } }
         // --- borg
         // --- satya
+        // --- gornog
+        // --- hermes
         // --- end
     }
 
@@ -1036,6 +1048,8 @@ impl Game {
         if d.r.delve { g -= g.clamp(0, (self.pl[p as usize].gy.len() as i32 - matches!(from, From::Gy(_)) as i32).max(0)) }
         // --- borg
         // --- satya
+        // --- gornog
+        // --- hermes
         // --- end
         cost.g = g.clamp(0, 200) as u8;
         cost.x = 0;
@@ -1121,6 +1135,8 @@ impl Game {
         // --- zaffai
         // --- borg
         // --- satya
+        // --- gornog
+        // --- hermes
         // --- end
         self.pl[p as usize].life += n;
         let v = self.card_view(self.deck(p).commander, p);
@@ -1163,6 +1179,8 @@ impl Game {
             at: 0, goad: None, tset: [0, 0], from_hand: std::mem::take(&mut self.from_hand),
             // --- borg
             // --- satya
+            // --- gornog
+            // --- hermes
             // --- end
         };
         if def.r.copy_eot {
@@ -1236,6 +1254,8 @@ impl Game {
         }
         // --- borg
         // --- satya
+        // --- gornog
+        // --- hermes
         // --- end
         self.refresh();
         let v = self.view(i);
@@ -1501,6 +1521,8 @@ impl Game {
                 // --- zaffai
                 // --- borg
                 // --- satya
+                // --- gornog
+                // --- hermes
                 // --- end
                 self.put(&m, How::Destroy);
             }
@@ -2493,6 +2515,8 @@ impl Game {
             | Fx::EmblemGraveyard => self.apply_spells(fx, c),
             // --- borg
             // --- satya
+            // --- gornog
+            // --- hermes
             // --- end
         }
     }
@@ -2889,6 +2913,8 @@ impl Game {
                 // --- zaffai
                 // --- borg
                 // --- satya
+                // --- gornog
+                // --- hermes
                 // --- end
             }
             m.attacked = false;
