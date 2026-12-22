@@ -156,11 +156,12 @@ impl Game {
                 let d = self.def(c);
                 let mut how = if d.cost.x > 0 { format!("X = {x}") }
                     else if d.r.kicker.is_some() || d.r.alt.is_some() { ["", "with the extra cost"][(x != 0) as usize].into() }
+                    else if d.r.multikicker.is_some() { format!("kicked {x} times") }
                     else if d.r.modes > 1 { format!("mode {x}") }
                     else if d.r.chapters.len() > 1 { format!("from chapter {x}") } else { String::new() };
                 let place = match f { From::Hand(_) => "", From::Cmd => "command zone", From::Exile(_) => "from exile", From::Top => "top of the library", From::Gy(_) => "from the graveyard" };
                 if !place.is_empty() { how = if how.is_empty() { place.into() } else { format!("{place}, {how}") } }
-                let k = if d.r.chapters.is_empty() { if d.r.kicker.is_some() || d.r.alt.is_some() || d.cost.x > 0 { x } else { 0 } } else { 0 };
+                let k = if d.r.chapters.is_empty() { if d.r.kicker.is_some() || d.r.alt.is_some() || d.r.multikicker.is_some() || d.cost.x > 0 { x } else { 0 } } else { 0 };
                 new("cast", Some(c), 0, self.spell_cost(p, c, f, k).mv(), how)
             }
             Action::Ability(id, k, x) => {
@@ -180,7 +181,7 @@ impl Game {
             Action::HandAbility(h, k) => {
                 let c = self.pl[p as usize].hand[h];
                 let a = &self.def(c).r.act[k as usize];
-                let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else { "discard, from hand" };
+                let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else if matches!(a.fx.first(), Some(Fx::PutSelf)) { "onto the battlefield, from hand" } else { "discard, from hand" };
                 new("ability", Some(c), 0, self.act_cost(p, a, self.card_view(c, p), 0).mv(), how.into())
             }
             Action::Equip(e, t) => {
@@ -226,7 +227,7 @@ impl Game {
                     for &(x, a) in &v { if a == b.0 && ok.contains(&x) && !used.contains(&x) { b.2.push(x); used.push(x) } }
                     let kw = self.idx(b.0).map_or(0, |i| self.bf[i].kw);
                     if kw & ONE_BLOCKER != 0 { b.2.truncate(1) }
-                    if kw & MENACE != 0 && b.2.len() < 2 { b.2.clear() }
+                    if (kw & MENACE != 0 && b.2.len() < 2) || (kw & THREE_BLOCKERS != 0 && b.2.len() < 3) { b.2.clear() }
                 }
             }
             Some(_) => {}

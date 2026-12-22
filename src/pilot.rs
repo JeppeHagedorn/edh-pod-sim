@@ -47,13 +47,13 @@ impl Game {
         let mut p = (m.p - m.tp - m.tset[0]).max(0) as f32;
         let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
-        if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
+        if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
         let mut v = p + 0.4 * (m.t - m.tt - m.tset[1]).max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
-        if k & HEXPROOF != 0 { v += 0.8 }
+        if k & (HEXPROOF | SHROUD) != 0 { v += 0.8 }
         if k & VIGILANCE != 0 { v += 0.05 * p }
         if k & CANT_BLOCK != 0 { v -= 0.5 }
         // it can attack this turn
@@ -67,15 +67,20 @@ impl Game {
         let r = (9.5 - self.turn as f32 / self.pl.len() as f32).max(1.5);
         (1.0 - 0.8f32.powf(r)) / 0.2
     }
+    /// The mana of the permanent at i: an Aura can have taken it, a multikicker gives more.
+    fn mana_at(&self, i: usize) -> i32 {
+        let (m, d) = (&self.bf[i], self.def(self.bf[i].card));
+        if m.moon { 1 } else if d.r.multikicker.is_some() { m.charge } else { self.mana_of(d) }
+    }
     fn mana_of(&self, d: &Card) -> i32 {
         d.r.mana.iter().filter(|a| !a.sac).map(|a| a.n - (a.feed || a.filter.is_some()) as i32).max().unwrap_or(0)
     }
     /// What a permanent's mana is worth to its controller, as `own` counts it.
     fn mana_value(&self, i: usize) -> f32 {
-        let n = self.mana_of(self.def(self.bf[i].card));
+        let n = self.mana_at(i);
         if n == 0 { return 0.0 }
         let p = self.bf[i].ctrl;
-        let all: i32 = self.bf.iter().filter(|m| m.ctrl == p).map(|m| self.mana_of(self.def(m.card))).sum();
+        let all: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p).map(|i| self.mana_at(i)).sum();
         let v = |x: i32| (2.2 + 4.0 * (self.left() - 2.5).max(0.0)) * x.min(8) as f32 + 0.7 * (x - 8).max(0) as f32;
         v(all) - v(all - n)
     }
@@ -109,7 +114,8 @@ impl Game {
     }
     pub fn perm_value(&self, i: usize) -> f32 {
         let d = self.def(self.bf[i].card);
-        let mana = if d.types & LAND != 0 { 2.0 } else { 1.6 } * self.mana_of(d) as f32;
+        let mana = if d.types & LAND != 0 { 2.0 } else { 1.6 } * self.mana_at(i) as f32;
+        if self.bf[i].moon { return mana }
         mana + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine + self.loyalty(i) }
     }
     fn loyalty(&self, i: usize) -> f32 {
@@ -140,15 +146,15 @@ impl Game {
             let m = &self.bf[i];
             if m.ctrl != p { continue }
             let d = self.def(m.card);
-            mana += self.mana_of(d);
+            mana += self.mana_at(i);
             if d.types & LAND != 0 { lands += 1 }
-            v += if m.types & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine + self.loyalty(i) };
+            v += if m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine + self.loyalty(i) };
             if let Some(n) = d.r.toll.as_ref().filter(|_| !m.blank) {
                 // life lost at the next upkeep; deadly is as good as lost
                 let k = self.num(n, &self.ctx(p, self.view(i)));
                 v -= life_value(q.life) - life_value(q.life - k) + if k >= q.life || k as usize >= q.library.len() { 30.0 } else { 0.0 };
             }
-            v += 0.4 * m.charge.min(4) as f32 * (d.r.chapters.is_empty() && m.types & PLANESWALKER == 0) as u8 as f32;
+            v += 0.4 * m.charge.min(4) as f32 * (d.r.chapters.is_empty() && m.types & PLANESWALKER == 0 && d.r.multikicker.is_none()) as u8 as f32;
             if m.hidden.is_some() { v += 1.5 }
         }
         // mana early in the game pays every round
@@ -180,6 +186,7 @@ impl Game {
             v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
         }
         if q.cmd_zone { v += 2.0 }
+        v += self.coming(p);
         if self.monarch == Some(p) { v += 4.0 }
         v
     }
@@ -194,6 +201,7 @@ impl Game {
     pub fn can_block(&self, b: &Perm, a_kw: u32) -> bool {
         b.types & CREATURE != 0 && !b.tapped && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2)
+            && !(a_kw & ISLANDWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.island != 0))
     }
     /// The damage opponents could do before p's next turn, against p's untapped creatures.
     fn danger(&self, p: u8) -> f32 {
@@ -260,6 +268,7 @@ impl Game {
         self.hand_value(p, c, lands + if d.types & LAND != 0 { 2 * held } else { 0 }, mana) + if d.types & LAND == 0 { 0.03 * d.mv.min(mana + 2) as f32 } else { 0.0 }
     }
     pub fn targetable(&self, i: usize, by: u8) -> bool {
+        if self.bf[i].kw & SHROUD != 0 { return false }
         self.bf[i].ctrl == by || self.bf[i].kw & HEXPROOF == 0
             && self.def(self.bf[i].card).r.ward.as_ref().map_or(true, |w| self.bf[i].blank || self.can_pay(by, w, None, 0))
     }
@@ -365,6 +374,11 @@ impl Game {
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
         let help = q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);
         let w = self.weights(p);
+        if q.moon {
+            // what it leaves is a land for {C}
+            return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id))
+                .map(|i| (i, (w[self.bf[i].ctrl as usize] + 0.15) * (self.perm_value(i) - 2.0))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        }
         // a new body instead of the old one (Kenrith's Transformation): theirs gets worse, or ours better
         let body = q.base.filter(|_| q.blank).map(|b| b[0] as f32 + 0.4 * b[1] as f32);
         if let Some(b) = body {
@@ -415,6 +429,8 @@ impl Game {
             let col = d.r.mana.iter().any(|a| a.c != "C" && a.only.is_none());
             let mut v = 0.0;
             if d.r.tapped { v += if need { -3.0 } else { 3.0 } }
+            // it does something if it enters untapped: later, when it can
+            if let (Some(k), true) = (&d.r.tapped_unless, d.r.land_later) { v += if self.cond(k, &self.ctx(p, self.card_view(c, p))) { 1.0 } else { -4.0 } }
             if many {
                 let mask = d.r.mana.iter().filter(|a| a.only.is_none()).fold(0, |k, a| k | self.makes(p, a));
                 v += 4.0 * self.color_gain(p, mask).min(2.0);
@@ -445,11 +461,14 @@ impl Game {
                 && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) || d.copier { continue }
             seen.push(c);
+            if !self.time_for(p, c, instant) { continue }
             let mut xs = vec![1];
             if d.cost.x > 0 {
                 let m = self.max_x(p, c, f);
                 if m < 1 { continue }
                 xs = if d.types & CREATURE != 0 { vec![m] } else { (1..=m.min(8)).collect() };
+            } else if d.r.multikicker.is_some() {
+                xs = (0..=self.max_x(p, c, f).min(4)).collect();
             } else if d.r.kicker.is_some() || d.r.alt.is_some() {
                 xs = vec![0, 1];
             } else if d.r.modes > 1 && self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() >= 4 {
@@ -510,6 +529,13 @@ impl Game {
                 for (_, t) in best.iter().take(3) {
                     let a = Action::Equip(m.id, *t);
                     if self.legal(p, a) { out.push(a) }
+                }
+                // Skullclamp: something it kills
+                if let Some(Num::Lit(k)) = self.def(m.card).r.equip.as_ref().map(|q| &q.t) {
+                    if let Some(t) = best.iter().rev().take(best.len().saturating_sub(3)).find(|x| *k < 0 && self.idx(x.1).is_some_and(|i| self.bf[i].t + k <= 0)) {
+                        let a = Action::Equip(m.id, t.1);
+                        if self.legal(p, a) { out.push(a) }
+                    }
                 }
             }
             for (i, &c) in q.hand.iter().enumerate() {
@@ -800,7 +826,7 @@ impl Game {
             let saved = life_value(life - (incoming - hurts(a)).min(life - 1).max(0)) - life_value((life - incoming).max(0));
             let av = 0.8 * self.stake(ai);
             let mut best: Option<(f32, Vec<usize>)> = None;
-            if a.kw & MENACE == 0 {
+            if a.kw & (MENACE | THREE_BLOCKERS) == 0 {
                 for &b in &free {
                     let m = &self.bf[b];
                     if !self.can_block(m, a.kw) { continue }
@@ -808,7 +834,7 @@ impl Game {
                     if v > 0.0 && best.as_ref().map_or(true, |x| v > x.0) { best = Some((v, vec![b])) }
                 }
             }
-            if best.as_ref().map_or(true, |x| x.0 < av) && free.len() <= 14 && a.kw & ONE_BLOCKER == 0 {
+            if best.as_ref().map_or(true, |x| x.0 < av) && free.len() <= 14 && a.kw & (ONE_BLOCKER | THREE_BLOCKERS) == 0 {
                 for (n, &b) in free.iter().enumerate() {
                     for &c in &free[n + 1..] {
                         let (x, y) = (&self.bf[b], &self.bf[c]);
@@ -834,8 +860,8 @@ impl Game {
             for &k in &order {
                 if incoming < life || !blocks[k].2.is_empty() { continue }
                 let a = &self.bf[self.idx(blocks[k].0).unwrap()];
-                let need = if a.kw & MENACE != 0 { 2 } else { 1 };
-                if need == 2 && a.kw & ONE_BLOCKER != 0 { continue }
+                let need = if a.kw & THREE_BLOCKERS != 0 { 3 } else if a.kw & MENACE != 0 { 2 } else { 1 };
+                if need >= 2 && a.kw & ONE_BLOCKER != 0 { continue }
                 let mut can: Vec<usize> = free.iter().copied().filter(|&b| self.can_block(&self.bf[b], a.kw)).collect();
                 can.sort_by(|&x, &y| self.stake(x).total_cmp(&self.stake(y)));
                 if can.len() < need { continue }
@@ -872,6 +898,9 @@ impl Game {
                         if a.combat && self.legal(q, a_) { v.push(a_) }
                     }
                 }
+            }
+            if q == p && blocks.is_some() {
+                v.extend((0..self.pl[q as usize].hand.len()).map(|k| Action::Cast(From::Hand(k), SNEAK)).filter(|&a| self.legal(q, a)));
             }
             if let Some(b) = blocks {
                 // a creature in the fight that is worth saving
