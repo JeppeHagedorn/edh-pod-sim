@@ -17,6 +17,8 @@ pub const PERMANENT: u8 = LAND | CREATURE | ARTIFACT | ENCHANTMENT | PLANESWALKE
 macro_rules! keywords { ($($n:ident $s:literal $i:expr),* $(,)?) => {
     $(pub const $n: u32 = 1 << $i;)*
     pub fn keyword(s: &str) -> Option<u32> { match s { $($s => Some($n),)* _ => None } }
+    // no two keywords with the same bit
+    const _: () = assert!((0u64 $(+ (1u64 << $i))*).count_ones() == 0 $(+ { let _ = $n; 1 })*);
 }}
 keywords! {
     FLYING "flying" 0, REACH "reach" 1, HASTE "haste" 2, VIGILANCE "vigilance" 3, TRAMPLE "trample" 4,
@@ -35,6 +37,8 @@ keywords! {
     // --- borg
     // --- satya
     // --- gornog
+    // "Cowards can't block it" / no spell or ability may target it / blocks each combat if able
+    SCARES "scares_cowards" 22, SHROUD "shroud" 23, MUST_BLOCK "must_block" 24,
     // --- hermes
     // --- end
 }
@@ -108,6 +112,8 @@ pub struct F {
     pub token: Option<bool>,
     pub tapped: Option<bool>,
     pub attacking: bool,
+    /// attacked this turn
+    pub attacked: bool,
     pub commander: bool,
     pub tribe: bool,
     pub counters: bool,
@@ -163,6 +169,7 @@ fn parse_f(s: &str) -> Result<F, String> {
             "tapped" => f.tapped = Some(true),
             "untapped" => f.tapped = Some(false),
             "attacking" => f.attacking = true,
+            "attacked" => f.attacked = true,
             "commander" => f.commander = true,
             "tribe" => f.tribe = true,
             "counters" => f.counters = true,
@@ -370,6 +377,12 @@ pub enum Cond {
     // --- borg
     // --- satya
     // --- gornog
+    /// a creature died this turn
+    CreatureDied,
+    YourMain,
+    YourCombat,
+    /// a matching creature of yours dealt combat damage to a player this turn
+    HitWith(Filter),
     // --- hermes
     // --- end
 }
@@ -381,6 +394,7 @@ impl TryFrom<String> for Cond {
         }
         if let Some((a, b)) = s.split_once(" and ") { return Ok(Cond::Both(Box::new([a.to_string().try_into()?, b.to_string().try_into()?]))) }
         if let Some(r) = s.strip_prefix("not ") { return Ok(Cond::Not(Box::new(r.to_string().try_into()?))) }
+        if let Some(r) = s.strip_prefix("hit_with ") { return Ok(Cond::HitWith(r.to_string().try_into()?)) }
         if let Some(r) = s.strip_prefix("it_is ") { return Ok(Cond::ItIs(r.to_string().try_into()?)) }
         let int = |x: &str| x.trim().parse::<i32>().map_err(|_| format!("number in '{s}'"));
         if let Some(r) = s.strip_prefix("in_hand ") { return Ok(Cond::InHand(r.to_string().try_into()?)) }
@@ -406,6 +420,7 @@ impl TryFrom<String> for Cond {
             // --- borg
             // --- satya
             // --- gornog
+            "creature_died" => Cond::CreatureDied, "your_main" => Cond::YourMain, "your_combat" => Cond::YourCombat,
             // --- hermes
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
@@ -677,6 +692,53 @@ pub enum Fx {
     // --- borg
     // --- satya
     // --- gornog
+    Untap { to: Sel },
+    /// the source won't untap during its controller's next untap step
+    Exert,
+    /// n additional combat phases after this phase, `main`: and then a main phase
+    MoreCombats { #[serde(default)] n: Num, #[serde(default)] main: bool },
+    /// creatures that attacked this turn untap at the beginning of each combat this turn
+    UntapEachCombat,
+    /// a creature has this creature type and no other, until end of turn or (`lasting`) for good. A target is what would
+    /// block best among the opponents' (`Defending`: the attacked player's), or for "you" the best attacker that isn't one yet
+    BecomeType { sub: String, to: Sel, #[serde(default)] lasting: bool },
+    /// matching creatures can't block this turn, whenever they come to match
+    NoBlock { f: Filter },
+    /// a target creature with power <= max can't block this turn
+    CantBlock { f: Filter, max: Num },
+    /// n tokens, tapped and attacking the event's player; `until`: what happens to them at the next end step
+    AttackingToken { name: String, #[serde(default)] n: Num, #[serde(default)] until: Option<How> },
+    /// a token copy of another attacking creature, attacking too; exiled at end of combat
+    CopyAttacker,
+    /// the source may become a copy of another creature of yours until end of turn; both get +2/+0 and haste and attack
+    Mime,
+    /// the source may tap a creature that stays home and get its power
+    Enlist,
+    /// "you may": tried both ways
+    May { fx: Vec<Fx> },
+    /// these players do it, not you
+    As { who: Sel, fx: Vec<Fx> },
+    /// happens unless "it"s controller pays
+    UnlessPays { cost: Cost, fx: Vec<Fx> },
+    GoadAll { f: Filter },
+    /// a keyword counter; `goad`: and those creatures are goaded
+    KeywordCounter { kw: Kw, to: Sel, #[serde(default)] goad: bool },
+    /// a creature's power is doubled until end of turn
+    DoublePower,
+    /// damage from your sources to opponents and what they control is n times as much this turn
+    DamageTimes { n: i32 },
+    /// combat damage of your creatures to one opponent makes tapped Treasures this turn
+    TreasureOnHit,
+    /// discard any number of cards, draw that many and get that much {R}, which stays until end of turn
+    DiscardForMana,
+    /// exile three cards from the top, again until the last one is a land; a token for each nonland card
+    Rally { name: String },
+    /// may attach the source (Equipment) to "it"
+    AttachToIt,
+    /// a new target for an opponent's spell with a single target that waits to resolve
+    Retarget,
+    /// a land becomes a creature until end of turn
+    Animate { pt: [i32; 2], sub: String, #[serde(default)] kw: Kw },
     // --- hermes
     // --- end
 }
@@ -752,6 +814,8 @@ pub enum Ev {
     // --- borg
     // --- satya
     // --- gornog
+    /// once per attacked player (`that`); `f` is checked on the creatures that attack them
+    AttackPlayer,
     // --- hermes
     // --- end
 }
@@ -892,6 +956,29 @@ pub struct Alt {
     pub tap: FNum,
 }
 
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Other {
+    /// what it is called
+    pub name: String,
+    pub cost: Cost,
+    #[serde(rename = "if")]
+    pub cond: Option<Cond>,
+    /// exile n matching cards from hand
+    pub exile: Option<FNum>,
+    /// sacrifice one of these
+    pub sac: Option<Filter>,
+    /// it has haste and returns to hand at the next end step
+    pub dash: bool,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mode {
+    pub cost: Cost,
+    #[serde(rename = "do")]
+    pub fx: Vec<Fx>,
+}
+
 /// One entry of data/cards.json.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -1005,6 +1092,30 @@ pub struct Rules {
     // --- borg
     // --- satya
     // --- gornog
+    /// another way to pay for it (chosen with X = 1, like a kicker): dash, overload, freerunning...
+    pub other: Option<Other>,
+    /// spree: each mode has its own cost; X = the chosen modes as bits
+    pub spree: Vec<Mode>,
+    /// additional cost: sacrifice one of these (the pilot chooses, X is its power on resolution)
+    pub sac_cost: Option<Filter>,
+    /// the land on the back of a modal double-faced card, defined among the tokens
+    pub back: Option<String>,
+    /// enters tapped unless this much life is paid
+    pub pay_untapped: i32,
+    /// the pilot keeps it for combat, after blocks
+    pub trick: bool,
+    /// creatures can attack its controller's opponents as though they had haste
+    pub rush: bool,
+    /// creatures you control deal double damage
+    pub double_damage: bool,
+    /// activated abilities of creatures can't be activated
+    pub totem: bool,
+    /// keeps its name as a copy (no legend rule with what it copies)
+    pub own_name: bool,
+    /// the pilot values each level counter up to this many
+    pub levels: i32,
+    /// colours that aren't in the mana cost (a colour indicator)
+    pub colors: String,
     // --- hermes
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
@@ -1029,10 +1140,14 @@ pub struct Card {
     pub engine: f32,
     /// kept for the right moment: counterspells and protective instants
     pub hold: bool,
-    /// a creature that copies a spell as it enters: only cast in response to one
+    /// copies or redirects a spell (a creature: as it enters): only cast in response to one
     pub copier: bool,
     /// nothing on the card changes its own or others' characteristics (`refresh` can be quick)
     pub plain: bool,
+    /// it adds a combat phase
+    pub extra: bool,
+    /// the land it can be played as instead
+    pub back: Option<CardId>,
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -1102,6 +1217,15 @@ pub struct Db {
     pub decks: Vec<Deck>,
     pub treasure: CardId,
     pub unmapped: Vec<String>,
+    /// Coward, as a bit
+    pub coward: u128,
+    /// subtypes of other cards than creatures: a new creature type leaves them
+    pub other_types: u128,
+    /// some card in these decks has the rule, so it is worth looking for
+    pub any_rush: bool,
+    pub any_double: bool,
+    pub any_totem: bool,
+    pub any_hits: bool,
 }
 
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
@@ -1117,10 +1241,22 @@ fn text_keywords(text: &str) -> u32 {
     out
 }
 
+impl Rules {
+    /// X is a way to pay for it or what is sacrificed for it
+    pub fn has_choice(&self) -> bool {
+        self.other.is_some() || self.sac_cost.is_some() || !self.spree.is_empty()
+    }
+}
+impl Act {
+    /// paying for it can't tap the source for mana
+    pub fn uses_source(&self) -> bool {
+        self.tap || self.sac || matches!(self.fx.first(), Some(Fx::Animate { .. }))
+    }
+}
 impl Card {
     /// X for casting it the plain way: 0 where 1 means kicked or the alternative cost
     pub fn plain_x(&self) -> i32 {
-        (self.r.kicker.is_none() && self.r.alt.is_none()) as i32
+        (self.r.kicker.is_none() && self.r.alt.is_none() && self.r.other.is_none()) as i32
     }
 }
 impl Db {
@@ -1154,7 +1290,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], treasure: 0, unmapped: vec![] };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], treasure: 0, unmapped: vec![], coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -1191,11 +1327,19 @@ impl Db {
             db.add(&format!("{n} (tapped)"), Cost::default(), &oracle[&n].ty, 0, 0, 0, 0, r, false);
         }
         db.treasure = *db.index.get("Treasure").ok_or("no Treasure token")?;
+        let backs: Vec<Option<CardId>> = db.cards.iter().map(|c| c.r.back.as_ref().map(|b| db.index.get(b).copied().ok_or(format!("{}: no back '{b}'", c.name))).transpose()).collect::<Result<_, _>>()?;
+        for (c, b) in db.cards.iter_mut().zip(backs) { c.back = b }
+        db.any_hits = db.cards.iter().any(|c| matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })));
+        (db.any_rush, db.any_double, db.any_totem) = (db.cards.iter().any(|c| c.r.rush), db.cards.iter().any(|c| c.r.double_damage), db.cards.iter().any(|c| c.r.totem));
+        for (i, w) in SUBS.lock().unwrap().iter().enumerate() {
+            if ["Equipment", "Vehicle", "Treasure", "Clue", "Food", "Aura", "Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&w.as_str()) { db.other_types |= 1 << i }
+        }
         for c in &db.cards {
             let mut fxs: Vec<&Vec<Fx>> = vec![&c.r.spell];
             fxs.extend(c.r.trig.iter().map(|t| &t.fx));
             fxs.extend(c.r.act.iter().map(|t| &t.fx));
             fxs.extend(c.r.chapters.iter());
+            fxs.extend(c.r.spree.iter().map(|m| &m.fx));
             check_tokens(&db, &c.name, fxs)?;
         }
         for (slug, d) in files {
@@ -1222,7 +1366,9 @@ impl Db {
         for w in right.split(' ') {
             if let Some(i) = known.iter().position(|x| x == w) { subs |= 1u128 << i }
         }
-        let kw = kw | r.kw.0;
+        // the keywords of a card with levels are those of its levels
+        let kw = if r.levels > 0 { 0 } else { kw } | r.kw.0;
+        let colors = colors | COLORS.iter().enumerate().filter(|(_, c)| r.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
         if kw & CHANGELING != 0 { subs = u128::MAX }
         let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1 << t.on as u32);
         let gy = r.retrace || r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
@@ -1245,11 +1391,13 @@ impl Db {
         if r.crew.is_some() { e += 0.45 * (p + t) as f32 }
         e += 1.5 * r.attack_tax as f32;
         let engine = r.value.unwrap_or(e);
-        let hold = r.protect.0 != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
+        let hold = r.protect.0 != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
         let plain = r.pt.is_none() && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
-        let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)));
+        let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)))
+            || r.spell.iter().chain(r.spree.iter().flat_map(|m| &m.fx)).any(|f| matches!(f, Fx::CopySpell { f: Some(_) } | Fx::Retarget));
+        let extra = adds_combat(&r.spell) || r.spree.iter().any(|m| adds_combat(&m.fx)) || r.trig.iter().any(|t| t.on == Ev::EnterSelf && adds_combat(&t.fx));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain,
+        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None,
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -1259,6 +1407,14 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::Regrow { .. } | Fx::CastFromGraveyard { .. } | Fx::ExileSelfRegrow { .. } | Fx::GraveyardToTop { .. } => true,
         Fx::If { then, other, .. } => returns(then) || returns(other),
         Fx::Choose { of, .. } => of.iter().any(returns),
+        Fx::May { fx } => returns(fx),
+        _ => false,
+    })
+}
+fn adds_combat(fx: &[Fx]) -> bool {
+    fx.iter().any(|f| match f {
+        Fx::MoreCombats { .. } => true,
+        Fx::If { then, other, .. } => adds_combat(then) || adds_combat(other),
         _ => false,
     })
 }
@@ -1268,7 +1424,8 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
-            Fx::EachOpp { fx } => check_tokens(db, card, vec![fx])?,
+            Fx::AttackingToken { name, .. } | Fx::Rally { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::EachOpp { fx } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }

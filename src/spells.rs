@@ -63,6 +63,7 @@ impl Game {
         let mut c = self.ctx(p, v);
         c.x = x;
         self.run(&self.def(card).r.spell, &mut c);
+        self.run_modes(card, &mut c);
     }
     /// Casts a card (already taken from its zone) without paying: X is 0.
     pub(super) fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
@@ -80,13 +81,16 @@ impl Game {
     pub(super) fn resolve_to(&mut self, p: u8, card: CardId, x: i32, haste: bool, owner: u8, after: After) {
         let d = self.def(card);
         if d.types & PERMANENT != 0 {
-            self.enter(card, owner, p, x, false, haste, None);
+            let dash = x == 1 && d.r.other.as_ref().is_some_and(|k| k.dash);
+            let id = self.enter(card, owner, p, x, false, haste || dash, None);
+            if let (true, Some(i)) = (dash, self.idx(id)) { self.bf[i].until = Some(How::Bounce) }
             return;
         }
         let from_hand = std::mem::take(&mut self.from_hand);
         let mut c = self.ctx(p, View { from_hand, ..self.card_view(card, p) });
         c.x = x;
         self.run(&d.r.spell, &mut c);
+        self.run_modes(card, &mut c);
         let o = &mut self.pl[owner as usize];
         match (after, d.r.exile_after) {
             (After::Nowhere, _) => {}
@@ -122,11 +126,17 @@ impl Game {
         let ok = |fx: &Fx| match fx {
             Fx::CopySpell { f: Some(f) } => self.waiting(f, q).is_some(),
             Fx::CopyForOthers => self.other_targets(q).is_some_and(|t| !t.1.is_empty()),
+            Fx::Retarget => self.stack.last().is_some_and(|s| s.ctrl != q) && self.other_targets(q).is_some_and(|t| !t.1.is_empty()),
             _ => false,
         };
         let h = &self.pl[q as usize].hand;
         let mut out: Vec<Action> = (0..h.len()).filter(|&k| self.def(h[k]).copier && self.def(h[k]).r.trig.iter().any(|t| t.fx.iter().any(ok)))
             .map(|k| Action::Cast(From::Hand(k), 1)).collect();
+        for k in (0..h.len()).filter(|&k| self.def(h[k]).copier && self.def(h[k]).types & SPELL != 0) {
+            let r = &self.def(h[k]).r;
+            if r.spell.iter().any(ok) { out.extend([0, 1].map(|x| Action::Cast(From::Hand(k), x))) }
+            for (j, m) in r.spree.iter().enumerate() { if m.fx.iter().any(ok) { out.push(Action::Cast(From::Hand(k), 1 << j)) } }
+        }
         for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
             for (k, a) in self.def(m.card).r.act.iter().enumerate() { if a.fx.iter().any(ok) { out.push(Action::Ability(m.id, k as u8, 0)) } }
         }
@@ -166,7 +176,7 @@ impl Game {
         }
     }
     /// Radiant Performer: what else the spell on top of the stack could target, if it has exactly one target.
-    fn other_targets(&self, me: u8) -> Option<(u32, Vec<u32>)> {
+    pub(super) fn other_targets(&self, me: u8) -> Option<(u32, Vec<u32>)> {
         let s = *self.stack.last()?;
         let mut one = None;
         for fx in &self.def(s.card).r.spell {
@@ -186,6 +196,7 @@ impl Game {
             Some(h) => self.pick_removal_target(to, h, &c).map(|i| self.bf[i].id),
             None => self.pick_damage_target(to, self.num(n?, &c), false, &c).map(|t| match t { Target::Player(q) => PLAYER | q as u32, Target::Perm(i) => self.bf[i].id }),
         }?;
+        let first = s.target.unwrap_or(first);
         // whose it is doesn't matter: the filters say "opp" where the pilot would never choose its own
         let all = match to {
             Sel::Target(f) => Filter(f.0.iter().map(|f| F { who: Who::Any, ..f.clone() }).collect()),
@@ -201,7 +212,7 @@ impl Game {
     /// May this card be cast for free to any effect?
     fn castable_free(&self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
-        d.types & LAND == 0 && d.cost.x == 0 && !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. }))
+        d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && d.r.spree.is_empty() && !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. }))
             && d.r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(card, p))))
             && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
     }
@@ -347,7 +358,10 @@ impl Game {
                 let Some((card, x)) = s else { return };
                 // "may": with few cards left, drawing twice can be deadly
                 let no = f.is_none() && self.pl[me as usize].library.len() < 15 && self.try_each(me, 2, |g, k| if k == 0 { g.copy_spell(me, card, x) }) == 1;
+                // a copy of a spell that copies or redirects is about the spell under it
+                let own = if f.is_some() && self.def(card).copier { self.stack.pop() } else { None };
                 if !no { self.copy_spell(me, card, x) }
+                self.stack.extend(own);
             }
             Fx::CopyForOthers => {
                 let (Some((first, all)), Some(s)) = (self.other_targets(me), self.stack.last().copied()) else { return };
@@ -457,10 +471,10 @@ impl Game {
                     .map(|i| (-self.bf[i].p, self.bf[i].id)).collect();
                 all.sort();
                 all.truncate(5);
-                let k = self.try_each(me, all.len(), |g, k| if let Some(i) = g.idx(all[k].1) { g.bf[i].goad = Some(me) });
+                let k = self.try_each(me, all.len(), |g, k| if let Some(i) = g.idx(all[k].1) { (g.bf[i].goad, g.bf[i].sly) = (Some(me), true) });
                 let Some(i) = all.get(k).and_then(|x| self.idx(x.1)) else { return };
                 say!(self, "    goads {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
-                if let Some(i) = self.targeted(i, me) { self.bf[i].goad = Some(me) }
+                if let Some(i) = self.targeted(i, me) { (self.bf[i].goad, self.bf[i].sly) = (Some(me), true) }
             }
             Fx::BasePt { pt } => {
                 // the creature that gains most, first among those that attack or still can
