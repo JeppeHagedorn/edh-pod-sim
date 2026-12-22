@@ -67,7 +67,19 @@ python3 tools/tune_values.py gisa # tries other values for the deck's engine car
 ## What the engine leaves out
 - No real stack: a spell can be countered once, then resolves; triggers resolve in order. Targets are picked on
   resolution. Protective instants can answer targeting, sweepers and combat.
-- No politics or deals; mulligans follow a simple land count.
+- No politics or deals.
+
+## Mulligans
+Each deck has a table (`"mulligan"` in its file) of what an opening hand is worth by lands, cheap spells and cheap mana sources. A hand
+is kept if it is worth at least as much as the next mulligan; the first one is free. The card put on the bottom is the one whose
+loss leaves the best hand. A deck without a table keeps 3-5 lands, or 2 with three cheap cards.
+```
+python3 tools/mulligans.py             # every deck (about 4 minutes; needs numpy); or name the new deck
+```
+Against the plain land count (one new seat, three old, fresh seeds, 72,000 paired games): +0.60 ± 0.27 points on average; Lathliss +1.2 ± 0.7,
+Sai +0.9 ± 0.6, Gisa +0.7 ± 0.5, Giada +0.2 ± 0.6, Ghalta +0.1 ± 0.8. An earlier 32,000 games gave +0.48 ± 0.40. Only 33-48% of first
+sevens are kept. The table is made for the default pilot, whose games last long: it likes expensive spells in the opening hand.
+
 
 ## Pilot strength (Lathliss mirror, seat 1 against three default pilots; 25% is even)
 | seat 1 | win % |

@@ -942,29 +942,66 @@ impl Game {
             Action::Cycle(h) => format!("cycling {}", self.def(self.pl[p as usize].hand[h]).name),
         }
     }
-
-    /// Opening hands: 2-5 lands (3-4 of five cards or fewer are fine too); the first mulligan is free.
+    /// Lands, cheap spells and cheap mana sources in a hand.
+    pub fn hand_kind(&self, hand: &[CardId]) -> (usize, usize, usize) {
+        hand.iter().fold((0, 0, 0), |(l, c, r), &x| {
+            let d = self.def(x);
+            if d.types & LAND != 0 { (l + 1, c, r) } else if d.mv > 3 { (l, c, r) } else if !d.r.mana.is_empty() { (l, c, r + 1) } else { (l, c + 1, r) }
+        })
+    }
+    /// The card to put on the bottom when keeping `size` cards.
+    fn bottom_card(&self, p: u8, size: usize) -> usize {
+        let h = &self.pl[p as usize].hand;
+        let hands = self.db.decks[self.pl[p as usize].deck as usize].hands.as_ref();
+        let lands = self.hand_kind(h).0;
+        let v = |k: usize| {
+            let d = self.def(h[k]);
+            let mv = 0.01 * d.mv as f32;
+            match hands {
+                Some(t) => {
+                    let mut r = h.clone();
+                    r.remove(k);
+                    t.of(size, self.hand_kind(&r)) + mv
+                }
+                None => if d.types & LAND == 0 { mv } else if lands > 3 { 1.0 } else { -1.0 },
+            }
+        };
+        (0..h.len()).max_by(|&a, &b| v(a).total_cmp(&v(b))).unwrap()
+    }
+    /// Opening hands. The first mulligan is free, each further one costs a card (it goes to the bottom).
     pub fn mulligans(&mut self) {
         for p in 0..self.pl.len() as u8 {
+            // each player's own random numbers, so that one mulligan doesn't change the other hands
+            let mut rng = Rng(self.rng.next());
+            let mull = self.pl[p as usize].mull;
             for k in 0..4 {
                 let q = &mut self.pl[p as usize];
                 q.library.append(&mut q.hand);
-                let mut lib = std::mem::take(&mut q.library);
-                self.rng.shuffle(&mut lib);
-                self.pl[p as usize].hand = lib.split_off(lib.len() - 7);
-                self.pl[p as usize].library = lib;
-                let hand = &self.pl[p as usize].hand;
-                let lands = hand.iter().filter(|&&c| self.def(c).types & LAND != 0).count();
-                let cheap = hand.iter().filter(|&&c| self.def(c).types & LAND == 0 && self.def(c).mv <= 3).count();
-                if k == 3 || (3..=5).contains(&lands) || (lands == 2 && cheap >= 3) {
-                    for _ in 1..k {
-                        let i = self.worst_card(p).unwrap();
-                        let c = self.pl[p as usize].hand.remove(i);
-                        self.pl[p as usize].library.insert(0, c);
+                rng.shuffle(&mut q.library);
+                q.hand = q.library.split_off(q.library.len() - 7);
+                let size = if let Mull::Force(n) = mull { n as usize } else { 7 - (k as usize).saturating_sub(1) };
+                let first = self.pl[p as usize].hand.clone();
+                let mut under = vec![];
+                while self.pl[p as usize].hand.len() > size {
+                    let i = if mull == Mull::Count { self.worst_card(p).unwrap() } else { self.bottom_card(p, size) };
+                    under.push(self.pl[p as usize].hand.remove(i));
+                }
+                let hands = self.db.decks[self.pl[p as usize].deck as usize].hands.as_ref();
+                let keep = k == 3 || match (mull, hands) {
+                    (Mull::Force(_), _) => true,
+                    (Mull::Table, Some(t)) => t.of(size, self.hand_kind(&self.pl[p as usize].hand)) >= t.next[k as usize],
+                    _ => {
+                        let (lands, cheap, ramp) = self.hand_kind(&first);
+                        (3..=5).contains(&lands) || (lands == 2 && cheap + ramp >= 3)
                     }
+                };
+                let q = &mut self.pl[p as usize];
+                if keep {
+                    for c in under { q.library.insert(0, c) }
                     if k > 0 { say!(self, "{} mulligans {k}x", self.name(p)) }
                     break;
                 }
+                q.hand.append(&mut under);
             }
         }
     }

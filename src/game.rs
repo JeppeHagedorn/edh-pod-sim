@@ -128,6 +128,7 @@ pub struct Player {
     pub out_turn: u32,
     /// the pilot looks at one card at a time (for comparison)
     pub greedy: bool,
+    pub mull: Mull,
     pub drawn: i32,
     /// the top card is known (a peek): copies draw it and not a random one
     pub known_top: bool,
@@ -206,6 +207,16 @@ pub struct Stats {
     pub cmd_cast: [u32; 4], // turn first cast
 }
 
+/// How a player decides on opening hands.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Mull {
+    /// the deck's calibrated table, or the land count if it has none
+    Table,
+    /// 3-5 lands, or 2 with three cheap spells
+    Count,
+    /// keep the first hand, at this many cards (for calibration)
+    Force(u8),
+}
 pub struct Settings {
     /// how much more a strong opponent's resources count than a weak one's (0: all alike)
     pub focus: f32,
@@ -298,7 +309,7 @@ impl Game {
             Player {
                 deck: d as u8, alive: true, life: 40, hand: vec![], library, gy: vec![], exile: vec![], pool: [0; 6],
                 land_drops: 0, cmd_zone: true, tax: 0, cmd_dmg: [0; 4], dmg_turn: 0, entered: 0,
-                gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0, greedy: false, drawn: 0, known_top: false,
+                gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0, greedy: false, mull: Mull::Table, drawn: 0, known_top: false,
                 // --- giada
                 no_target: false,
                 // --- sai

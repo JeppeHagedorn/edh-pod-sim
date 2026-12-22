@@ -1,6 +1,7 @@
 //! podsim: four Commander decks, one table.
-//!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS]
+//!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS] [--oldmull SEATS]
 //!   podsim watch DECK,DECK,DECK,DECK [--seed S] [...]     one game, play by play
+//!   podsim hands DECK,DECK,DECK,DECK [-n GAMES]           opening hands kept whatever they are, and who won (for tools/mulligans.py)
 //!   podsim cards DECK[,DECK...]                          mapping report
 use podsim::db::*;
 use podsim::game::*;
@@ -33,6 +34,13 @@ fn real_main() -> Result<(), String> {
     let root = opt("--root", ".");
     let db: &'static Db = Box::leak(Box::new(Db::load(&root, &slugs)?));
     if cmd == "cards" { return report(db) }
+    if cmd == "kinds" {
+        // each card of the deck as the mulligan rule sees it: land, cheap spell, cheap mana source, other
+        let g = Game::new(db, &Settings { focus: 1.5, max_turns: 200 }, &[0, 0], 1);
+        let s: String = db.decks[0].cards.iter().map(|&c| match g.hand_kind(&[c]) { (1, ..) => 'l', (_, 1, _) => 'c', (_, _, 1) => 'r', _ => '-' }).collect();
+        println!("{s:?}");
+        return Ok(());
+    }
     if !db.unmapped.is_empty() { return Err(format!("cards without a mapping:\n  {}", db.unmapped.join("\n  "))) }
     if !(2..=4).contains(&names.len()) { return Err("2 to 4 decks".into()) }
     let decks: Vec<usize> = names.iter().map(|n| slugs.iter().position(|s| s == n).unwrap()).collect();
@@ -42,7 +50,8 @@ fn real_main() -> Result<(), String> {
             .map(|s| s.parse::<u8>().ok().filter(|n| (1..=4).contains(n)).ok_or(format!("{k}: seats 1-4, e.g. 1,3")))
             .collect::<Result<Vec<u8>, _>>()?.iter().fold(0, |a, s| a | 1 << (s - 1)))
     };
-    let (seats, greedy) = (mask("--mc")?, mask("--greedy")?);
+    let (seats, greedy, old) = (mask("--mc")?, mask("--greedy")?, mask("--oldmull")?);
+    let hands = cmd == "hands";
     let mc = (seats != 0).then_some(Mc { seats, rollouts: num("--rollouts", "48")? as u32, top: 4, rounds: num("--rounds", "2")? as u32 });
     let seed = num("--seed", "1")? as u64;
     // seats[k]: which entry of the list sits k-th; everyone gets every seat equally often
@@ -53,9 +62,22 @@ fn real_main() -> Result<(), String> {
         let mut g = Game::new(db, set, &order, seed);
         if log { g.log = Some(vec![]) }
         g.mc = mc.map(|m| Mc { seats: (0..n).fold(0, |a, s| a | ((m.seats >> rot[s] & 1) << s)), ..m });
-        for s in 0..n { g.pl[s].greedy = greedy >> rot[s] & 1 == 1 }
+        for s in 0..n {
+            g.pl[s].greedy = greedy >> rot[s] & 1 == 1;
+            if hands || old >> rot[s] & 1 == 1 { g.pl[s].mull = Mull::Count }
+        }
+        // half of the players keep a random hand, the others play by the simple rule
+        let mut r = Rng(seed ^ 0x51ED_2701);
+        if hands {
+            for q in &mut g.pl {
+                let x = r.below(40);
+                if x < 20 { q.mull = Mull::Force(if x < 11 { 7 } else if x < 17 { 6 } else { 5 }) }
+            }
+        }
         g.mulligans();
+        let kept: Vec<_> = if hands { (0..n).filter(|&s| matches!(g.pl[s].mull, Mull::Force(_))).map(|s| (s, g.pl[s].hand.len(), g.hand_kind(&g.pl[s].hand))).collect() } else { vec![] };
         g.play();
+        for (s, size, (l, c, r)) in kept { println!("{},{s},{size},{l},{c},{r},{}", names[rot[s]], (g.over && g.pl[s].alive) as u8) }
         (g, rot)
     };
     if cmd == "watch" {
@@ -85,6 +107,7 @@ fn real_main() -> Result<(), String> {
         })).collect();
         hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
+    if hands { return Ok(()) }
     res.sort_by_key(|r| r.0);
     let secs = t0.elapsed().as_secs_f64();
     if let Some(path) = args.iter().position(|a| a == "--csv").and_then(|i| args.get(i + 1)) {

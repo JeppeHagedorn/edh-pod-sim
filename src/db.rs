@@ -870,8 +870,27 @@ struct DeckFile {
     #[serde(default)]
     tribe: String,
     cards: BTreeMap<String, u32>,
+    #[serde(default)]
+    mulligan: Option<Hands>,
+}
+/// What opening hands are worth to a deck (`tools/mulligans.py` calibrates it).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Hands {
+    /// win %, by cards kept (7, 6, 5), lands (0-7), cheap spells (0-5), cheap mana sources (0-2)
+    pub win: Vec<Vec<Vec<Vec<f32>>>>,
+    /// win % of taking the first, second and third mulligan
+    pub next: Vec<f32>,
+}
+impl Hands {
+    pub fn of(&self, size: usize, (l, c, r): (usize, usize, usize)) -> f32 {
+        self.win[7 - size.clamp(5, 7)][l.min(7)][c.min(5)][r.min(2)]
+    }
+    fn check(&self) -> bool {
+        self.next.len() == 3 && self.win.len() == 3 && self.win.iter().all(|a| a.len() == 8 && a.iter().all(|b| b.len() == 6 && b.iter().all(|c| c.len() == 3)))
+    }
 }
 pub struct Deck {
+    pub hands: Option<Hands>,
     pub slug: String,
     pub commander: CardId,
     pub tribe: u128,
@@ -930,6 +949,7 @@ impl Db {
         let mut files = vec![];
         for (s, text) in decks {
             let d: DeckFile = serde_json::from_str(text).map_err(|e| format!("{s}: {e}"))?;
+            if d.mulligan.as_ref().is_some_and(|h| !h.check()) { return Err(format!("{s}: the mulligan table has the wrong size")) }
             files.push((s.clone(), d));
         }
         // parse every rule first: filters intern the subtypes that matter
@@ -984,7 +1004,7 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { recursion: (back as f32 / 12.0).min(1.0), slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         Ok(db)
     }

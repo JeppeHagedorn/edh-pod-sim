@@ -17,3 +17,5 @@
   chains of sacrifices (-0.03), holding mana for Mind's Eye (+0.07).
 - Card values (`value`) for Gisa and Sai were tuned with `tools/tune_values.py` (its ± is one standard error): Sai +4.75 points, mostly
   Propaganda 3 -> 7; Gisa +1.1, mostly her own value 5 -> 3 (so she is cast later). Tuned for the default pilot, against these five decks.
+- Mulligans: `tools/mulligans.py` writes each deck's table; run it again when a deck's list changes a lot or the pilot does. `--oldmull SEATS`
+  plays by the old land count, for paired comparisons (each player's mulligans use their own random numbers).
