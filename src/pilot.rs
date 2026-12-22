@@ -76,7 +76,9 @@ impl Game {
         if d.types & LAND != 0 { return if lands < 5 { 2.0 } else if lands < 8 { 0.9 } else { 0.3 } }
         let late = (d.mv - mana - 2).max(0) as f32;
         let _ = p;
-        (2.0 - 0.2 * late).max(0.8)
+        // a cheap permanent is worth less in hand than on the battlefield, however small
+        let full = if d.types & PERMANENT != 0 { (1.1 + 0.3 * d.mv as f32).min(2.0) } else { 2.0 };
+        (full - 0.2 * late).max(0.8)
     }
     fn lands(&self, p: u8) -> i32 {
         self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).types & LAND != 0).count() as i32
@@ -94,6 +96,11 @@ impl Game {
             mana += self.mana_of(d);
             if d.types & LAND != 0 { lands += 1 }
             v += if m.types & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine };
+            if let Some(n) = d.r.toll.as_ref().filter(|_| !m.blank) {
+                // life lost at the next upkeep; deadly is as good as lost
+                let k = self.num(n, &self.ctx(p, self.view(i)));
+                v -= life_value(q.life) - life_value(q.life - k) + if k >= q.life || k as usize >= q.library.len() { 30.0 } else { 0.0 };
+            }
             v += 0.4 * m.charge.min(4) as f32 * (d.r.chapters.is_empty()) as u8 as f32;
             if m.hidden.is_some() { v += 1.5 }
         }
@@ -116,6 +123,10 @@ impl Game {
         v += 0.25 * q.pool.iter().sum::<i32>().min(12) as f32 * (self.active == p) as u8 as f32;
         // a counterspell or a protective instant with the mana for it
         if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= self.mana_available(p)) { v += 1.2 }
+        // cards that can still be used from the graveyard
+        if q.gy_cards {
+            v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
+        }
         if q.cmd_zone { v += 2.0 }
         if self.monarch == Some(p) { v += 4.0 }
         v

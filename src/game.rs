@@ -133,6 +133,8 @@ pub struct Player {
     // --- giada
     // --- sai
     // --- gisa
+    /// an effect allows casting any card from the graveyard right now
+    pub gy_open: bool,
     // --- ghalta
     // --- end
 }
@@ -287,6 +289,7 @@ impl Game {
                 // --- giada
                 // --- sai
                 // --- gisa
+                gy_open: false,
                 // --- ghalta
                 // --- end
             }
@@ -375,6 +378,14 @@ impl Game {
             // --- giada
             // --- sai
             // --- gisa
+            Num::AllGyCount(f) => (0..self.pl.len() as u8).map(|q| self.pl[q as usize].gy.iter().filter(|&&k| self.fits(f, &self.card_view(k, q), c.ctrl, 0)).count() as i32).sum(),
+            Num::OppGyCount(f) => self.opps(c.ctrl).iter().map(|&q| self.pl[q as usize].gy.iter().filter(|&&k| self.fits(f, &self.card_view(k, q), c.ctrl, 0)).count() as i32).sum(),
+            Num::DevotionBlack => self.bf.iter().filter(|m| m.ctrl == c.ctrl).map(|m| self.def(m.card).cost.c[2] as i32).sum(),
+            Num::NonbasicDiscount => {
+                let basic = |m: &Perm| matches!(self.def(m.card).name.as_str(), "Plains" | "Island" | "Swamp" | "Mountain" | "Forest");
+                let many = self.opps(c.ctrl).iter().any(|&q| self.bf.iter().filter(|m| m.ctrl == q && m.types & LAND != 0 && !basic(m)).count() >= 4);
+                if many { 4 } else { 0 }
+            }
             // --- ghalta
             Num::AttackingYou => self.bf.iter().filter(|m| m.attacking == Some(c.ctrl)).count() as i32,
             Num::Removed => c.used.iter().filter(|&&u| self.idx(u).is_none()).count() as i32,
@@ -412,6 +423,8 @@ impl Game {
             Cond::BeforeCombat => self.active == me && self.phase == Phase::Main1,
             Cond::HitSomeone => self.idx(c.src.id).map_or(false, |i| self.bf[i].hit != 0),
             // --- gisa
+            Cond::ItIs(f) => self.fits(f, &c.it, me, 0),
+            Cond::SrcUntapped => self.idx(c.src.id).map_or(false, |i| !self.bf[i].tapped),
             // --- ghalta
             Cond::GreatestPower => {
                 let top = |mine: bool| self.bf.iter().filter(|m| m.types & CREATURE != 0 && (m.ctrl == me) == mine).map(|m| m.p).max();
@@ -687,7 +700,7 @@ impl Game {
             From::Top => q.library.last().copied(),
             From::Gy(i) => q.gy.get(i).copied().filter(|&c| {
                 let d = self.def(c);
-                d.r.flashback.is_some() || d.r.gy_cast.as_ref().map_or(false, |k| self.cond(k, &self.ctx(p, self.card_view(c, p))))
+                q.gy_open || d.r.flashback.is_some() || d.r.gy_cast.as_ref().map_or(false, |k| self.cond(k, &self.ctx(p, self.card_view(c, p))))
             }),
         }
     }
@@ -880,6 +893,10 @@ impl Game {
         // --- giada
         // --- sai
         // --- gisa
+        if let Some(k) = &def.r.tapped_unless {
+            let v = self.view(i);
+            if !self.cond(k, &self.ctx(ctrl, v)) { self.bf[i].tapped = true }
+        }
         // --- ghalta
         if def.r.extra_lands > 0 && ctrl == self.active { self.pl[ctrl as usize].land_drops += def.r.extra_lands }
         // --- end
@@ -909,9 +926,21 @@ impl Game {
             if let Some(i) = self.idx(id) { self.leave(i, How::Destroy) }
         }
     }
+    /// Kalitas: who gets a Zombie when this creature would die.
+    fn exiled_instead(&self, v: &View) -> Option<u8> {
+        if v.types & CREATURE == 0 || v.token { return None }
+        self.bf.iter().find(|m| m.ctrl != v.ctrl && !m.blank && self.def(m.card).r.exile_dying).map(|m| m.ctrl)
+    }
     /// Takes a permanent off the battlefield; `Destroy` = to the graveyard (dies).
     fn leave(&mut self, i: usize, how: How) {
         let v = self.view(i);
+        if matches!(how, How::Destroy | How::Sacrifice) {
+            if let Some(p) = self.exiled_instead(&v) {
+                self.leave(i, How::Exile);
+                self.enter(self.db.index["Zombie 2/2"], p, p, 0, false, false, None);
+                return;
+            }
+        }
         if matches!(how, How::Destroy | How::Sacrifice) && v.types & CREATURE != 0 {
             self.emit(Ev::DieSelf, v, v.ctrl);
             self.emit(Ev::Die, v, v.ctrl);
@@ -933,6 +962,11 @@ impl Game {
         if self.def(card).token || m.myriad { return }
         if self.is_commander(m) {
             self.pl[o].cmd_zone = true;
+            return;
+        }
+        if self.def(card).r.library_third && how != How::Bounce && how != How::Warp {
+            let k = self.pl[o].library.len().saturating_sub(2);
+            self.pl[o].library.insert(k, card);
             return;
         }
         match how {
@@ -1034,12 +1068,18 @@ impl Game {
         let dying: Vec<u32> = self.bf.iter().filter(|m| m.types & CREATURE != 0
             && (m.t <= 0 || (m.kw & INDESTRUCTIBLE == 0 && (m.deathtouched || m.dmg >= m.t)))).map(|m| m.id).collect();
         if !dying.is_empty() {
+            let mut exiled: Vec<(u32, u8)> = vec![];
             for &id in &dying {
                 let i = self.idx(id).unwrap();
                 let v = self.view(i);
                 say!(self, "    {} ({}) dies", self.def(v.card).name, self.name(v.ctrl));
-                self.emit(Ev::DieSelf, v, v.ctrl);
-                self.emit(Ev::Die, v, v.ctrl);
+                match self.exiled_instead(&v) {
+                    Some(p) => exiled.push((id, p)),
+                    None => {
+                        self.emit(Ev::DieSelf, v, v.ctrl);
+                        self.emit(Ev::Die, v, v.ctrl);
+                    }
+                }
                 self.emit(Ev::Leave, v, v.ctrl);
                 self.emit(Ev::GraveSelf, v, v.ctrl);
             }
@@ -1049,6 +1089,11 @@ impl Game {
                 // --- giada
                 // --- sai
                 // --- gisa
+                if let Some(x) = exiled.iter().find(|x| x.0 == id) {
+                    self.put(&m, How::Exile);
+                    self.enter(self.db.index["Zombie 2/2"], x.1, x.1, 0, false, false, None);
+                    continue;
+                }
                 // --- ghalta
                 // --- end
                 self.put(&m, How::Destroy);
@@ -1446,6 +1491,7 @@ impl Game {
             }
             Fx::Sacrifice { n, f, who } => {
                 let n = self.num(n, c);
+                c.n = 0;
                 for q in self.players(who, c) {
                     let mut own: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.fits(f, &self.view(i), c.ctrl, c.src.id))
                         .map(|i| (self.perm_value(i), self.bf[i].id)).collect();
@@ -1454,6 +1500,7 @@ impl Game {
                         let Some(i) = self.idx(id) else { continue };
                         say!(self, "    {} sacrifices {}", self.name(q), self.def(self.bf[i].card).name);
                         self.leave(i, How::Sacrifice);
+                        c.n += 1; // Num "amount" afterwards
                     }
                 }
             }
@@ -1541,6 +1588,107 @@ impl Game {
             }
             Fx::ExileGraveyards => for q in self.opps(me) { self.pl[q as usize].gy.clear() },
             // --- gisa
+            Fx::ExileFromGraveyard { f } => {
+                // the best of an opponent's, else our worst
+                let mut all: Vec<(bool, i32, u8, usize)> = vec![];
+                for q in 0..self.pl.len() as u8 {
+                    for (k, &card) in self.pl[q as usize].gy.iter().enumerate() {
+                        let mv = self.def(card).mv;
+                        if self.fits(f, &self.card_view(card, q), me, 0) { all.push((q != me, if q != me { mv } else { -mv }, q, k)) }
+                    }
+                }
+                if let Some(&(_, _, q, k)) = all.iter().max() {
+                    let card = self.pl[q as usize].gy.remove(k);
+                    say!(self, "    exiles {} from {}'s graveyard", self.def(card).name, self.name(q));
+                }
+            }
+            Fx::SacrificeAnyDraw => {
+                // cheapest first; lands beyond the eighth mana are cheap
+                let lands = self.bf.iter().filter(|m| m.ctrl == me && m.types & LAND != 0).count();
+                let mut own: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].id != c.src.id)
+                    .map(|i| (if self.bf[i].types & LAND != 0 && lands > 8 { 0.7 } else { self.perm_value(i) }, self.bf[i].id)).collect();
+                own.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let ids: Vec<u32> = own.iter().take(6).map(|x| x.1).collect();
+                let go = |g: &mut Game, n: usize| {
+                    for &id in &ids[..n] {
+                        let Some(i) = g.idx(id) else { continue };
+                        say!(g, "    sacrifices {}", g.def(g.bf[i].card).name);
+                        g.leave(i, How::Sacrifice);
+                    }
+                    g.draw(me, n as i32);
+                };
+                let mut best = 0;
+                if self.depth < 2 {
+                    let w = self.weights(me);
+                    let mut top = f32::MIN;
+                    for n in 0..=ids.len() {
+                        let mut g = self.probe();
+                        go(&mut g, n);
+                        g.settle();
+                        let v = g.score(me, &w);
+                        if v > top + 0.05 { (top, best) = (v, n) }
+                    }
+                }
+                go(self, best);
+            }
+            Fx::SacrificeGreatest => {
+                let w = self.weights(me);
+                let best = self.opps(me).into_iter().filter_map(|q| {
+                    // its controller chooses among ties
+                    (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.bf[i].types & CREATURE != 0)
+                        .max_by(|&a, &b| self.bf[a].p.cmp(&self.bf[b].p).then(self.creature_value(b).total_cmp(&self.creature_value(a))))
+                        .map(|i| ((w[q as usize] + 0.15) * self.creature_value(i), i))
+                }).max_by(|a, b| a.0.total_cmp(&b.0));
+                if let Some((_, i)) = best {
+                    say!(self, "    {} sacrifices {}", self.name(self.bf[i].ctrl), self.def(self.bf[i].card).name);
+                    self.leave(i, How::Sacrifice);
+                }
+            }
+            Fx::Drain { n } => {
+                let n = self.num(n, c);
+                let o = self.opps(me);
+                say!(self, "    each opponent loses {n}");
+                for &q in &o { self.pl[q as usize].life -= n }
+                self.gain(me, n * o.len() as i32);
+            }
+            Fx::CastFromGraveyard { f } => {
+                self.pl[me as usize].gy_open = true;
+                let mut best: Option<(i32, Action)> = None;
+                for (k, &card) in self.pl[me as usize].gy.iter().enumerate() {
+                    if !self.fits(f, &self.card_view(card, me), me, 0) { continue }
+                    for x in [0, 1] {
+                        let d = self.def(card);
+                        let a = Action::Cast(From::Gy(k), x);
+                        if x == 1 && d.r.kicker.is_none() { continue }
+                        let v = d.mv + 6 * x;
+                        if self.legal(me, a) && best.as_ref().map_or(true, |b| v > b.0) { best = Some((v, a)) }
+                    }
+                }
+                if let Some((_, a)) = best { self.act(me, a) }
+                self.pl[me as usize].gy_open = false;
+            }
+            Fx::ExileSelfRegrow { f } => {
+                let gy = &self.pl[me as usize].gy;
+                let Some(k) = gy.iter().rposition(|&x| x == c.src.card) else { return };
+                let best = (0..gy.len()).filter(|&j| j != k && self.fits(f, &self.card_view(gy[j], me), me, 0)).max_by_key(|&j| self.def(gy[j]).mv);
+                if let Some(j) = best {
+                    let card = gy[j];
+                    say!(self, "    exiles itself to return {}", self.def(card).name);
+                    let gy = &mut self.pl[me as usize].gy;
+                    gy.remove(j.max(k));
+                    gy.remove(j.min(k));
+                    self.pl[me as usize].hand.push(card);
+                }
+            }
+            Fx::GraveyardToTop { f } => {
+                let gy = &self.pl[me as usize].gy;
+                let best = (0..gy.len()).filter(|&j| self.fits(f, &self.card_view(gy[j], me), me, 0)).max_by_key(|&j| self.def(gy[j]).mv);
+                if let Some(j) = best {
+                    let card = self.pl[me as usize].gy.remove(j);
+                    say!(self, "    puts {} on top of the library", self.def(card).name);
+                    self.pl[me as usize].library.push(card);
+                }
+            }
             // --- ghalta
             Fx::Bite { excess } => {
                 let w = self.weights(me);

@@ -208,6 +208,13 @@ pub enum Num {
     // --- giada
     // --- sai
     // --- gisa
+    /// cards in every graveyard / in opponents' graveyards
+    AllGyCount(Filter),
+    OppGyCount(Filter),
+    /// black mana symbols among your permanents
+    DevotionBlack,
+    /// Razorlash Transmogrant: 4 if an opponent controls four or more nonbasic lands
+    NonbasicDiscount,
     // --- ghalta
     AttackingYou,
     /// how many permanents this effect has removed so far
@@ -227,6 +234,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
     if let Some((l, r)) = s.split_once(" * ") {
         return Ok(Num::Times(l.trim().parse().map_err(|_| format!("number in '{s}'"))?, Box::new(parse_num(r)?)));
     }
+    if let Some(r) = s.strip_prefix("allgy#") { return Ok(Num::AllGyCount(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("oppgy#") { return Ok(Num::OppGyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("power#") { return Ok(Num::PowerSum(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("half ") { return Ok(Num::Half(Box::new(parse_num(r)?))) }
     if let Some(r) = s.strip_prefix("gy#") { return Ok(Num::GyCount(r.to_string().try_into()?)) }
@@ -240,6 +249,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- giada
         // --- sai
         // --- gisa
+        "devotion_black" => Num::DevotionBlack, "nonbasic_discount" => Num::NonbasicDiscount,
         // --- ghalta
         "attacking_you" => Num::AttackingYou, "removed" => Num::Removed, "commander_mv" => Num::CommanderMv,
         // --- end
@@ -284,6 +294,9 @@ pub enum Cond {
     /// the source dealt combat damage to a player this turn
     HitSomeone,
     // --- gisa
+    /// the card "it" (last returned, sacrificed...) matches
+    ItIs(Filter),
+    SrcUntapped,
     // --- ghalta
     /// you control the creature with the greatest power (or tied)
     GreatestPower,
@@ -297,6 +310,7 @@ impl TryFrom<String> for Cond {
             return Ok(Cond::And(Box::new(l.to_string().try_into()?), Box::new(r.to_string().try_into()?)));
         }
         if let Some(r) = s.strip_prefix("not ") { return Ok(Cond::Not(Box::new(r.to_string().try_into()?))) }
+        if let Some(r) = s.strip_prefix("it_is ") { return Ok(Cond::ItIs(r.to_string().try_into()?)) }
         let int = |x: &str| x.trim().parse::<i32>().map_err(|_| format!("number in '{s}'"));
         if let Some(r) = s.strip_prefix("behold ") { return Ok(Cond::Behold(r.to_string().try_into()?)) }
         if let Some(r) = s.strip_prefix("opp_damaged ") { return Ok(Cond::OppDamaged(int(r)?)) }
@@ -310,6 +324,7 @@ impl TryFrom<String> for Cond {
             // --- sai
             "greatest_mv" => Cond::GreatestMv, "before_combat" => Cond::BeforeCombat, "hit_someone" => Cond::HitSomeone,
             // --- gisa
+            "src_untapped" => Cond::SrcUntapped,
             // --- ghalta
             "greatest_power" => Cond::GreatestPower, "creature_in_gy" => Cond::CreatureInGy,
             // --- end
@@ -467,6 +482,19 @@ pub enum Fx {
     ExileGraveyardCard,
     ExileGraveyards,
     // --- gisa
+    /// one matching card, from an opponent's graveyard if possible
+    ExileFromGraveyard { f: Filter },
+    /// God-Eternal Bontu: sacrifice any number of other permanents, draw that many
+    SacrificeAnyDraw,
+    /// a target opponent sacrifices the creature with the greatest power
+    SacrificeGreatest,
+    /// each opponent loses n, you gain the total
+    Drain { n: Num },
+    /// the source may cast one matching card from your graveyard, for its cost
+    CastFromGraveyard { f: Filter },
+    /// exile the source from the graveyard to return another card
+    ExileSelfRegrow { f: Filter },
+    GraveyardToTop { f: Filter },
     // --- ghalta
     /// a creature of yours deals damage equal to its power to a creature you don't control; `excess`: with trample the
     /// rest goes to that creature's controller
@@ -727,6 +755,13 @@ pub struct Rules {
     /// Aura: the creature doesn't untap unless its controller is the monarch
     pub frozen: bool,
     // --- gisa
+    pub tapped_unless: Option<Cond>,
+    /// opponents' nontoken creatures that would die are exiled instead, and you get a Zombie
+    pub exile_dying: bool,
+    /// dies or is exiled: third from the top of the library
+    pub library_third: bool,
+    /// life lost at your next upkeep (the pilot takes it into account)
+    pub toll: Option<Num>,
     // --- ghalta
     /// matching creatures have "{T}: add one mana of this colour"
     pub mana_grant: Option<(Filter, char)>,
