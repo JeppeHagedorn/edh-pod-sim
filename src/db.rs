@@ -886,6 +886,8 @@ pub struct Card {
     pub engine: f32,
     /// kept for the right moment: counterspells and protective instants
     pub hold: bool,
+    /// nothing on the card changes its own or others' characteristics (`refresh` can be quick)
+    pub plain: bool,
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -1099,8 +1101,9 @@ impl Db {
         e += 1.5 * r.attack_tax as f32;
         let engine = r.value.unwrap_or(e);
         let hold = r.protect.0 != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
+        let plain = r.pt.is_none() && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold,
+        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, plain,
                                legendary: left.contains("Legendary"), token, r });
     }
 }

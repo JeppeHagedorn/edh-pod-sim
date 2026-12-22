@@ -257,8 +257,8 @@ impl Game {
             if m.ctrl == c.ctrl || m.types & CREATURE == 0 || c.used.contains(&m.id) || !self.targetable(i, c.ctrl) { continue }
             let ok = match to {
                 Sel::AnyTarget => true,
-                Sel::Target(f) => self.fits(f, &self.view(i), c.ctrl, c.src.id),
-                Sel::Defending(f) => m.ctrl == c.that && self.fits(f, &self.view(i), c.ctrl, c.src.id),
+                Sel::Target(f) => self.fits_at(f, i, c.ctrl, c.src.id),
+                Sel::Defending(f) => m.ctrl == c.that && self.fits_at(f, i, c.ctrl, c.src.id),
                 _ => false,
             };
             if !ok { continue }
@@ -280,7 +280,7 @@ impl Game {
     pub fn pick_removal_target(&self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
         let w = self.weights(c.ctrl);
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return None };
-        (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits(f, &self.view(i), c.ctrl, c.src.id)
+        (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id)
                 && (!matches!(to, Sel::Defending(_)) || self.bf[i].ctrl == c.that)
                 && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0))
             .filter(|&i| !c.used.contains(&self.bf[i].id))
