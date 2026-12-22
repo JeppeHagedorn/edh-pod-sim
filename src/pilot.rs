@@ -198,6 +198,7 @@ impl Game {
         }
         if matches!(to, Sel::AnyTarget) {
             for q in self.opps(c.ctrl) {
+                if self.has(q, |r| r.player_hexproof) { continue }
                 let l = self.pl[q as usize].life;
                 let v = if n >= l { w[q as usize] * self.own(q) } else { w[q as usize] * (life_value(l) - life_value(l - n)) };
                 offer(v + 0.01, Target::Player(q));
@@ -270,7 +271,7 @@ impl Game {
         let mana = self.mana_available(p);
         let mut spells: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).filter(|(_, c)| self.def(*c).types & LAND == 0).collect();
         if q.cmd_zone { spells.push((From::Cmd, self.deck(p).commander)) }
-        let need = spells.iter().any(|&(f, c)| self.spell_cost(p, c, f, self.def(c).r.kicker.is_none() as i32).mv() == mana + 1);
+        let need = spells.iter().any(|&(f, c)| self.spell_cost(p, c, f, self.def(c).plain_x()).mv() == mana + 1);
         let id = self.deck(p).colors;
         let colored = self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.mana.iter().any(|a| a.c != "C")).count();
         let lands = self.lands(p);
@@ -312,7 +313,7 @@ impl Game {
                 let m = self.max_x(p, c, f);
                 if m < 1 { continue }
                 xs = if d.types & CREATURE != 0 { vec![m] } else { (1..=m.min(8)).collect() };
-            } else if d.r.kicker.is_some() {
+            } else if d.r.kicker.is_some() || d.r.alt.is_some() {
                 xs = vec![0, 1];
             } else if d.r.chapters.len() > 1 {
                 xs = (1..=d.r.chapters.len() as i32).collect();
@@ -420,16 +421,31 @@ impl Game {
         for (f, c) in from {
             let v = value(c);
             if v <= EPS { continue }
-            let k = self.spell_cost(p, c, f, self.def(c).r.kicker.is_none() as i32).mv() as usize;
+            let k = self.spell_cost(p, c, f, self.def(c).plain_x()).mv() as usize;
             for m in (k..=mana).rev() { best[m] = best[m].max(best[m - k] + v) }
         }
         0.9 * best[mana]
+    }
+    /// Surveil: leave it on top?
+    pub fn wants_on_top(&self, p: u8, c: CardId) -> bool {
+        self.hand_value(p, c, self.lands(p), self.mana_available(p).max(self.lands(p))) >= 1.0
+    }
+    /// A landfall card that is worth casting before this turn's land.
+    fn before_land(&self, p: u8) -> Option<Action> {
+        let landfall = |c: CardId| self.def(c).r.trig.iter().any(|t| t.on == Ev::Enter && t.f.0.iter().any(|f| f.types & LAND != 0));
+        if !self.pl[p as usize].hand.iter().any(|&c| landfall(c)) { return None }
+        let acts = self.actions(p, false).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).map_or(false, landfall))).collect();
+        self.ranked(p, acts).first().filter(|r| r.0 > EPS).map(|r| r.1)
     }
     pub fn main_phase(&mut self) {
         let p = self.active;
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
             if let Some(f) = self.pick_land(p) {
+                if let Some(a) = self.before_land(p) {
+                    self.act(p, a);
+                    continue;
+                }
                 self.act(p, Action::Land(f));
                 continue;
             }

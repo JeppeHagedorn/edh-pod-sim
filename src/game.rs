@@ -121,6 +121,8 @@ pub struct Player {
     pub greedy: bool,
     pub drawn: i32,
     // --- giada
+    /// this player's spell lost its target: the rest of it does nothing
+    pub no_target: bool,
     // --- sai
     // --- gisa
     // --- ghalta
@@ -271,6 +273,7 @@ impl Game {
                 land_drops: 0, cmd_zone: true, tax: 0, cmd_dmg: [0; 4], dmg_turn: 0, entered: 0,
                 gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0, greedy: false, drawn: 0,
                 // --- giada
+                no_target: false,
                 // --- sai
                 // --- gisa
                 // --- ghalta
@@ -359,6 +362,11 @@ impl Game {
             Num::Drawn => self.pl[c.that as usize].drawn,
             Num::Opps => self.opps(c.ctrl).len() as i32,
             // --- giada
+            Num::OppsMoreCards => self.opps(c.ctrl).iter().filter(|&&q| self.pl[q as usize].hand.len() > self.pl[c.ctrl as usize].hand.len()).count() as i32,
+            Num::SameLands => {
+                let l: Vec<CardId> = self.bf.iter().filter(|m| m.ctrl == c.ctrl && m.types & LAND != 0).map(|m| m.card).collect();
+                l.iter().map(|x| l.iter().filter(|y| *y == x).count()).max().unwrap_or(0) as i32
+            }
             // --- sai
             // --- gisa
             // --- ghalta
@@ -383,6 +391,14 @@ impl Game {
             Cond::ThatIsYou => c.that == me,
             Cond::YourTurn => self.active == me,
             // --- giada
+            Cond::ItIs(f) => self.fits(f, &self.idx(c.it.id).map_or(c.it, |i| self.view(i)), me, c.src.id),
+            Cond::ItIsSelf => c.it.id == c.src.id,
+            Cond::OppMoreLife => self.opps(me).iter().any(|&q| self.pl[q as usize].life > self.pl[me as usize].life),
+            Cond::OppMoreCreatures => {
+                let n = |q: u8| self.bf.iter().filter(|m| m.ctrl == q && m.types & CREATURE != 0).count();
+                self.opps(me).iter().any(|&q| n(q) > n(me))
+            }
+            Cond::YouNotAttacked => !self.bf.iter().any(|m| m.attacking == Some(me)),
             // --- sai
             // --- gisa
             // --- ghalta
@@ -418,6 +434,7 @@ impl Game {
             let m = &self.bf[i];
             let (mut base, mut subs, mut kw) = ([d.p, d.t], d.subs | m.tsub, d.kw);
             let (mut p, mut t) = (m.counters + m.tp, m.counters + m.tt);
+            if d.r.is_tribe { subs |= self.deck(ctrl).tribe }
             let types = d.types | if m.crewed { CREATURE } else { 0 };
             let tkw = m.tkw;
             let tbase = m.tbase;
@@ -610,6 +627,7 @@ impl Game {
         let v = self.card_view(card, p);
         let mut cost = d.cost;
         if let (From::Gy(_), Some(k)) = (from, &d.r.flashback) { cost = *k }
+        if let (1, Some(k)) = (x, &d.r.alt) { cost = k.cost; }
         if let (1, Some(k)) = (x, &d.r.kicker) {
             for i in 0..5 { cost.c[i] += k.c[i] }
             cost.g += k.g;
@@ -665,6 +683,7 @@ impl Game {
                     let v = self.card_view(c, p);
                     self.emit(Ev::Draw, v, p);
                 }
+                None if self.has(p, |r| r.cant_lose) => return,
                 None => {
                     say!(self, "{} draws from an empty library", self.name(p));
                     self.pl[p as usize].life = -999;
@@ -673,11 +692,16 @@ impl Game {
             }
         }
     }
+    /// Does p control a permanent with this rule?
+    pub fn has(&self, p: u8, f: impl Fn(&Rules) -> bool) -> bool {
+        self.bf.iter().any(|m| m.ctrl == p && !m.blank && f(&self.def(m.card).r))
+    }
     pub fn gain(&mut self, p: u8, n: i32) {
         if n <= 0 || !self.pl[p as usize].alive { return }
         #[allow(unused_mut)]
         let mut n = n;
         // --- giada
+        n += self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| self.def(m.card).r.life_bonus).sum::<i32>();
         // --- sai
         // --- gisa
         // --- ghalta
@@ -775,6 +799,8 @@ impl Game {
         self.refresh();
         let v = self.view(i);
         self.emit(Ev::EnterSelf, v, ctrl);
+        // counters it enters with are put on it too
+        if v.counters > 0 { self.emit_n(Ev::CountersPut, v, ctrl, v.counters) }
         self.emit(Ev::Enter, v, ctrl);
         if !def.r.chapters.is_empty() { self.chapter(id) }
         id
@@ -910,9 +936,6 @@ impl Game {
                 self.leave(i, How::Destroy);
             }
         }
-        for i in (0..self.bf.len()).rev() {
-            if self.bf[i].attached == 0 && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_some()) { self.leave(i, How::Destroy) }
-        }
         let dying: Vec<u32> = self.bf.iter().filter(|m| m.types & CREATURE != 0
             && (m.t <= 0 || (m.kw & INDESTRUCTIBLE == 0 && (m.deathtouched || m.dmg >= m.t)))).map(|m| m.id).collect();
         if !dying.is_empty() {
@@ -936,7 +959,13 @@ impl Game {
             }
             self.refresh();
         }
+        // after the deaths: "when enchanted creature dies" finds its Aura in the graveyard
+        // (from the end: one leaving can bring others back, never remove an earlier one)
+        for i in (0..self.bf.len()).rev() {
+            if self.bf[i].attached == 0 && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_some()) { self.leave(i, How::Destroy) }
+        }
         for p in 0..self.pl.len() {
+            if self.pl[p].alive && self.has(p as u8, |r| r.cant_lose) { continue }
             if self.pl[p].alive && (self.pl[p].life <= 0 || self.pl[p].cmd_dmg.iter().any(|&d| d >= 21)) {
                 say!(self, "*** {} is out", self.name(p as u8));
                 self.pl[p].alive = false;
@@ -1037,6 +1066,7 @@ impl Game {
             if self.over { return }
             self.apply(fx, c);
             self.refresh();
+            if std::mem::take(&mut self.pl[c.ctrl as usize].no_target) { return }
         }
     }
     fn apply(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -1086,7 +1116,7 @@ impl Game {
                     c.it = self.view(i);
                     c.used.push(id);
                     if matches!(to, Sel::Target(_) | Sel::Defending(_)) {
-                        match self.targeted(i, me) { Some(k) => i = k, None => continue }
+                        match self.targeted(i, me) { Some(k) => i = k, None => { self.pl[me as usize].no_target = true; continue } }
                     }
                     if *how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0 { continue }
                     let (card, owner) = (self.bf[i].orig.unwrap_or(self.bf[i].card), self.bf[i].owner);
@@ -1129,7 +1159,10 @@ impl Game {
                 let card = self.db.index[name];
                 for q in self.players(who, c) {
                     if n > 0 { say!(self, "    {} makes {n} {name}", self.name(q)) }
-                    for _ in 0..n.min(200) { self.enter(card, q, q, 0, *tapped, false, None); }
+                    // 150 permanents are as good as more, and doubling every turn (Utvara Hellkite against a player who can't
+                    // lose) would never end
+                    let room = 150 - self.bf.iter().filter(|m| m.ctrl == q).count() as i32;
+                    for _ in 0..n.min(room) { self.enter(card, q, q, 0, *tapped, false, None); }
                 }
             }
             Fx::Counters { n, to } => {
@@ -1197,7 +1230,10 @@ impl Game {
                     if *to == To::Battlefield {
                         say!(self, "    returns {} to the battlefield", self.def(card).name);
                         let id = self.enter(card, me, me, 0, false, false, None);
-                        if let (true, Some(i)) = (*counters > 0, self.idx(id)) { self.add_counters(i, *counters) }
+                        if let Some(i) = self.idx(id) {
+                            c.it = self.view(i);
+                            if *counters > 0 { self.add_counters(i, *counters) }
+                        }
                     } else {
                         say!(self, "    returns {} to hand", self.def(card).name);
                         self.pl[me as usize].hand.push(card);
@@ -1328,6 +1364,21 @@ impl Game {
                 self.run(if yes { then } else { other }, c);
             }
             // --- giada
+            Fx::EachOpp { fx } => for q in self.opps(me) {
+                c.that = q;
+                self.run(fx, c);
+            },
+            Fx::Proliferate => for i in 0..self.bf.len() {
+                if self.bf[i].ctrl != me { continue }
+                if self.bf[i].counters > 0 { self.add_counters(i, 1) }
+                if self.bf[i].charge > 0 && self.def(self.bf[i].card).r.chapters.is_empty() { self.bf[i].charge += 1 }
+            },
+            Fx::Surveil { n } => for _ in 0..*n {
+                let Some(k) = self.pop_top(me) else { break };
+                if self.wants_on_top(me, k) { self.pl[me as usize].library.push(k); break }
+                say!(self, "    puts {} into the graveyard", self.def(k).name);
+                self.pl[me as usize].gy.push(k);
+            },
             // --- sai
             // --- gisa
             // --- ghalta
@@ -1369,7 +1420,14 @@ impl Game {
             Action::Cast(f, x) => {
                 let Some(card) = self.from_card(p, f) else { return false };
                 let d = self.def(card);
-                let x = if d.cost.x > 0 || d.r.kicker.is_some() { x } else { 0 };
+                let x = if d.cost.x > 0 || d.r.kicker.is_some() || d.r.alt.is_some() { x } else { 0 };
+                if let (1, Some(k)) = (x, &d.r.alt) {
+                    // the mana from something that isn't tapped for the other half
+                    let v = self.card_view(card, p);
+                    let n = self.num(&k.tap.n, &self.ctx(p, v)) as usize;
+                    if self.tappers(p, &k.tap, 0).len() < n || !self.sources(p, Some(&v), 0).iter().any(|s| !s.creature) { return false }
+                }
+                if d.r.from_round > 0 && (self.turn - 1) / self.pl.len() as u32 + 1 < d.r.from_round { return false }
                 if let Some(q) = d.r.equip.as_ref().filter(|q| q.aura.is_some()) {
                     if self.pick_aura_target(p, q, 0).is_none() { return false }
                 }
@@ -1470,11 +1528,18 @@ impl Game {
                 let card = self.from_card(p, f).unwrap();
                 let d = self.def(card);
                 let v = self.card_view(card, p);
-                let x = if d.cost.x > 0 || d.r.kicker.is_some() || !d.r.chapters.is_empty() { x } else { 0 };
+                let x = if d.cost.x > 0 || d.r.kicker.is_some() || d.r.alt.is_some() || !d.r.chapters.is_empty() { x } else { 0 };
                 let cost = self.spell_cost(p, card, f, if d.r.chapters.is_empty() { x } else { 0 });
                 self.fizzled = false;
                 let mut haste = self.pay(p, &cost, Some(&v), 0);
                 haste |= f == From::Top;
+                if let (1, Some(k)) = (x, &d.r.alt) {
+                    let n = self.num(&k.tap.n, &self.ctx(p, v)) as usize;
+                    for id in self.tappers(p, &k.tap, 0).into_iter().take(n) {
+                        let i = self.idx(id).unwrap();
+                        self.bf[i].tapped = true;
+                    }
+                }
                 self.take(p, f);
                 say!(self, "  cast {}{} for {}{}", d.name, if d.cost.x > 0 { format!(" (X={x})") } else { String::new() }, cost.mv(),
                      match f { From::Hand(_) => "", From::Cmd => " from the command zone", From::Exile(_) => " from exile", From::Top => " from the top of the library", From::Gy(_) => " from the graveyard" });
@@ -1538,7 +1603,19 @@ impl Game {
                 self.pay(p, self.def(card).r.cycle.as_ref().unwrap(), None, 0);
                 say!(self, "  cycle {}", self.def(card).name);
                 self.pl[p as usize].gy.push(card);
-                self.draw(p, 1);
+                match &self.def(card).r.cycle_to {
+                    None => self.draw(p, 1),
+                    Some(f) => {
+                        let l = &self.pl[p as usize].library;
+                        if let Some(k) = l.iter().position(|&c| self.fits(f, &self.card_view(c, p), p, 0)) {
+                            let c = self.pl[p as usize].library.remove(k);
+                            self.pl[p as usize].hand.push(c);
+                        }
+                        let mut l = std::mem::take(&mut self.pl[p as usize].library);
+                        self.rng.shuffle(&mut l);
+                        self.pl[p as usize].library = l;
+                    }
+                }
             }
         }
         self.settle();
@@ -1805,6 +1882,13 @@ impl Game {
             let mut blocks: Vec<(u32, u8, Vec<u32>)> =
                 self.bf.iter().filter_map(|m| m.attacking.filter(|&q| self.pl[q as usize].alive).map(|q| (m.id, q, vec![]))).collect();
             for q in self.opps(p) { self.choose_blocks(q, &mut blocks) }
+            let tax: i32 = self.bf.iter().filter(|m| m.attacking.is_some() && !m.blank).map(|m| self.def(m.card).r.block_tax).sum();
+            if tax > 0 {
+                let k = Cost { c: [0; 5], g: tax as u8, x: 0 };
+                for (_, q, b) in &mut blocks {
+                    b.retain(|&id| self.can_pay(*q, &k, None, id) && { self.pay(*q, &k, None, id); true });
+                }
+            }
             for (a, _, b) in &blocks {
                 for &k in b {
                     say!(self, "  {} blocks {}", self.def(self.bf[self.idx(k).unwrap()].card).name, self.def(self.bf[self.idx(*a).unwrap()].card).name);
