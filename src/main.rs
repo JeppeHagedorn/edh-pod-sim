@@ -127,8 +127,9 @@ fn report(db: &Db) -> Result<(), String> {
         let cards: Vec<&Card> = ids.iter().map(|&i| &db.cards[i as usize]).collect();
         let approx: Vec<_> = cards.iter().filter(|c| !c.r.note.is_empty() && !c.r.blank).collect();
         let blank: Vec<_> = cards.iter().filter(|c| c.r.blank).collect();
-        println!("{}: {} cards | {} exact, {} approximated, {} do nothing, {} not mapped", d.slug, cards.len(), cards.len() - approx.len() - blank.len() - un.len(), approx.len(), blank.len(), un.len());
+        println!("{}: {} cards | {} exact ({} with a fixed play), {} approximated, {} do nothing, {} not mapped", d.slug, cards.len(), cards.len() - approx.len() - blank.len() - un.len(), cards.iter().filter(|c| c.r.note.is_empty() && !c.r.play.is_empty()).count(), approx.len(), blank.len(), un.len());
         for c in approx { println!("  ~ {}: {}", c.name, c.r.note) }
+        for c in cards.iter().filter(|c| !c.r.play.is_empty()) { println!("  . {}: {}", c.name, c.r.play) }
         for c in blank { println!("  - {}: {}", c.name, c.r.note) }
         for c in un { println!("  ? {c}") }
     }

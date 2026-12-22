@@ -286,6 +286,7 @@ pub enum Cond {
     FirstAttack,
     OppDamaged(i32),
     Not(Box<Cond>),
+    Both(Box<[Cond; 2]>),
     And(Box<Cond>, Box<Cond>),
     /// the event's player is you ("attacks you", "you draw")
     ThatIsYou,
@@ -318,6 +319,7 @@ impl TryFrom<String> for Cond {
         if let Some((l, r)) = s.split_once(" and ") {
             return Ok(Cond::And(Box::new(l.to_string().try_into()?), Box::new(r.to_string().try_into()?)));
         }
+        if let Some((a, b)) = s.split_once(" and ") { return Ok(Cond::Both(Box::new([a.to_string().try_into()?, b.to_string().try_into()?]))) }
         if let Some(r) = s.strip_prefix("not ") { return Ok(Cond::Not(Box::new(r.to_string().try_into()?))) }
         if let Some(r) = s.strip_prefix("it_is ") { return Ok(Cond::ItIs(r.to_string().try_into()?)) }
         let int = |x: &str| x.trim().parse::<i32>().map_err(|_| format!("number in '{s}'"));
@@ -359,6 +361,8 @@ pub enum Sel {
     ItsController,
     /// the opponent the pilot minds helping least
     WeakOpp,
+    /// the opponent with the least life
+    LowOpp,
     /// each opponent but the event's player
     OtherOpps,
     Each(Filter),
@@ -379,7 +383,7 @@ impl TryFrom<String> for Sel {
         Ok(match s.as_str() {
             "any_target" => Sel::AnyTarget, "self" => Sel::Src, "it" => Sel::It, "opps" => Sel::Opps,
             "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer,
-            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "other_opps" => Sel::OtherOpps,
+            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps,
             _ => Sel::Target(s.try_into()?),
         })
     }
@@ -479,6 +483,8 @@ pub enum Fx {
     /// run for each opponent as "that player" (targets: "defending ...")
     EachOpp { fx: Vec<Fx> },
     Proliferate,
+    /// Misleading Signpost: an attacker attacks another player instead
+    Redirect,
     Surveil { n: i32 },
     // --- sai
     /// a matching card from hand onto the battlefield
@@ -628,6 +634,8 @@ pub struct Act {
     pub tap: bool,
     pub sac: bool,
     pub life: i32,
+    /// pay 1 life for each colour of the commander
+    pub life_colors: bool,
     pub charge: i32,
     pub discard: i32,
     /// sacrifice n others matching / tap n untapped others matching (summoning-sick ones may)
@@ -722,6 +730,8 @@ pub struct Alt {
 pub struct Rules {
     /// what differs from the real card; empty: exact as far as the engine's rules go
     pub note: String,
+    /// a play the pilot never considers, or a choice it always makes the same way (the card's rules are all there)
+    pub play: String,
     /// the card does nothing here
     pub blank: bool,
     pub kw: Kw,
@@ -867,6 +877,8 @@ pub struct Deck {
     pub tribe: u128,
     pub colors: u8,
     pub cards: Vec<CardId>,
+    /// how much it gets back from its graveyard: 0 (nothing) to 1 (a graveyard deck)
+    pub recursion: f32,
 }
 pub struct Db {
     pub cards: Vec<Card>,
@@ -964,7 +976,11 @@ impl Db {
             }
             let commander = db.index[&d.commander];
             let colors = db.cards[commander as usize].colors;
-            db.decks.push(Deck { slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            let back = cards.iter().filter(|&&c| {
+                let r = &db.cards[c as usize].r;
+                r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
+            }).count();
+            db.decks.push(Deck { recursion: (back as f32 / 12.0).min(1.0), slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         Ok(db)
     }
@@ -1005,6 +1021,15 @@ impl Db {
         self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold,
                                legendary: left.contains("Legendary"), token, r });
     }
+}
+/// Does it get other creature cards back from the graveyard?
+fn returns(fx: &Vec<Fx>) -> bool {
+    fx.iter().any(|f| match f {
+        Fx::Regrow { .. } | Fx::CastFromGraveyard { .. } | Fx::ExileSelfRegrow { .. } | Fx::GraveyardToTop { .. } => true,
+        Fx::If { then, other, .. } => returns(then) || returns(other),
+        Fx::Choose { of, .. } => of.iter().any(returns),
+        _ => false,
+    })
 }
 fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {

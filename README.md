@@ -25,7 +25,7 @@ Seats rotate with the seed, so every deck starts equally often. The same seed al
 
 ## How it works
 - `data/oracle.json`: card facts (cost, type, text), imported by `tools/import_deck.py SLUG MTGJSON_NAME`.
-- `data/cards/*.json` (common + one per deck): what each card does, as data. `note` says where that differs from the real card.
+- `data/cards/*.json` (common + one per deck): what each card does, as data. `note` says where that differs from the real card, `play` where the pilot has a fixed way of using it.
 - `src/db.rs` parses both (an unknown word is an error), `src/game.rs` has the rules, `src/pilot.rs` the decisions.
 - The default pilot has no deck-specific code: it tries each legal play on a copy of the game and keeps the best
   score (board, mana, cards, life, minus the opponents' and the damage it is exposed to). Copies draw random cards,

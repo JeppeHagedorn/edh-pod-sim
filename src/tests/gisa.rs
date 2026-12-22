@@ -357,7 +357,7 @@ fn graveyard_sizes() {
 #[test]
 fn conditional_tapped_lands() {
     let mut t = t();
-    gy(&mut t, 0, &["Grave Titan"]);
+    gy(&mut t, 0, &["Liliana's Reaver"]);
     t.hand(0, "Witch's Cottage");
     t.0.act(0, Action::Land(From::Hand(0)));
     assert!(t.0.bf[0].tapped && t.0.pl[0].gy.len() == 1);
@@ -366,7 +366,7 @@ fn conditional_tapped_lands() {
     t.hand(0, "Witch's Cottage");
     t.0.act(0, Action::Land(From::Hand(0)));
     assert!(!t.0.bf.last().unwrap().tapped);
-    assert_eq!(t.0.pl[0].library.last(), Some(&t.c("Grave Titan")));
+    assert_eq!(t.0.pl[0].library.last(), Some(&t.c("Liliana's Reaver")));
 }
 #[test]
 fn marchesas_decree_and_reaver() {

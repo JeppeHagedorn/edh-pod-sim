@@ -169,10 +169,19 @@ impl Game {
         let r = (0.4 * total / life).min(1.5);
         8.0 * r * r.sqrt() + if worst >= life { 8.0 } else { 0.0 }
     }
+    /// Creature cards that an opponent's deck may get back: the best four. A player's own don't count: that made Gisa
+    /// careless with its creatures (-0.4 points over 30,000 paired games).
+    pub fn graveyard(&self, p: u8) -> f32 {
+        let back = self.deck(p).recursion;
+        if back == 0.0 { return 0.0 }
+        let mut mv: Vec<i32> = self.pl[p as usize].gy.iter().filter(|&&c| self.def(c).types & CREATURE != 0).map(|&c| self.def(c).mv).collect();
+        mv.sort_by_key(|m| -m);
+        back * mv.iter().take(4).map(|&m| 0.25 + 0.1 * m as f32).sum::<f32>()
+    }
     pub fn score(&self, p: u8, w: &[f32; 4]) -> f32 {
         if !self.pl[p as usize].alive { return -1000.0 }
         if self.over { return 1000.0 }
-        let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * self.own(q)).sum();
+        let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q))).sum();
         self.own(p) - others - self.danger(p)
     }
 
@@ -295,11 +304,33 @@ impl Game {
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
         let help = q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);
         let w = self.weights(p);
+        // a new body instead of the old one (Kenrith's Transformation): theirs gets worse, or ours better
+        let body = q.base.filter(|_| q.blank).map(|b| b[0] as f32 + 0.4 * b[1] as f32);
+        if let Some(b) = body {
+            return (0..self.bf.len()).filter(|&i| self.bf[i].types & CREATURE != 0 && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id))
+                .map(|i| { let less = self.creature_value(i) - b; (i, if self.bf[i].ctrl == p { -less } else { (w[self.bf[i].ctrl as usize] + 0.15) * less }) })
+                .max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        }
         (0..self.bf.len()).filter(|&i| {
             let m = &self.bf[i];
             m.types & CREATURE != 0 && (m.ctrl == p) == help && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id)
         }).map(|i| (i, self.creature_value(i) * if help { 1.0 } else { w[self.bf[i].ctrl as usize] + 0.15 }))
             .max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+    }
+
+    /// A choice made as something resolves: each option on a copy, the best position wins (ties: the first).
+    pub fn try_each(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize)) -> usize {
+        if n < 2 || self.depth >= 3 { return 0 }
+        let w = self.weights(p);
+        let mut best = (f32::MIN, 0);
+        for k in 0..n {
+            let mut g = self.probe();
+            go(&mut g, k);
+            g.settle();
+            let v = g.score(p, &w);
+            if v > best.0 + 0.01 { best = (v, k) }
+        }
+        best.1
     }
 
     // ---- main phase
@@ -708,6 +739,18 @@ impl Game {
     }
     /// During combat, before blocks (None) or after: q may use instants, flash creatures and firebreathing. Each is
     /// judged by how the combat then ends.
+    /// The rest of this combat on a copy, with these blocks or (before blocks) the ones the defenders choose.
+    pub fn fight_on(&mut self, blocks: Option<&[(u32, u8, Vec<u32>)]>) {
+        let b = match blocks {
+            Some(b) => b.to_vec(),
+            None => {
+                let mut b: Vec<(u32, u8, Vec<u32>)> = self.bf.iter().filter_map(|m| m.attacking.filter(|&o| self.pl[o as usize].alive).map(|o| (m.id, o, vec![]))).collect();
+                for o in self.opps(self.active) { self.choose_blocks(o, &mut b) }
+                b
+            }
+        };
+        self.combat_damage(&b);
+    }
     pub fn combat_window(&mut self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>) {
         let p = self.active;
         for _ in 0..40 {
@@ -721,18 +764,23 @@ impl Game {
                     }
                 }
             }
+            if let Some(b) = blocks {
+                // a creature in the fight that is worth saving
+                let h = self.protectors(q);
+                if !h.is_empty() {
+                    let mut own: Vec<(f32, u32)> = self.bf.iter().enumerate().filter(|(_, m)| m.ctrl == q && b.iter().any(|x| x.2.contains(&m.id) || x.0 == m.id && !x.2.is_empty()))
+                        .map(|(i, m)| (-self.creature_value(i), m.id)).collect();
+                    own.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    for k in h { v.extend(own.iter().take(4).map(|o| Action::Protect(k, o.1))) }
+                }
+            }
             if v.is_empty() { return }
             let w = self.weights(q);
             let after = |a: Action| {
                 let mut g = self.probe();
                 g.act(q, a);
                 if g.over { return g.score(q, &w) }
-                let mut b: Vec<(u32, u8, Vec<u32>)> = match blocks {
-                    Some(b) => b.to_vec(),
-                    None => g.bf.iter().filter_map(|m| m.attacking.filter(|&o| g.pl[o as usize].alive).map(|o| (m.id, o, vec![]))).collect(),
-                };
-                if blocks.is_none() { for o in g.opps(p) { g.choose_blocks(o, &mut b) } }
-                g.combat_damage(&b);
+                g.fight_on(blocks);
                 g.score(q, &w)
             };
             let base = after(Action::Pass);
@@ -833,6 +881,7 @@ impl Game {
         let n = |id: u32| self.idx(id).map_or("?", |i| self.def(self.bf[i].card).name.as_str());
         match a {
             Action::Pass => "passing".into(),
+            Action::Protect(h, id) => format!("{} on {}", self.def(self.pl[p as usize].hand[h]).name, n(id)),
             Action::Land(f) | Action::Cast(f, _) => self.from_card(p, f).map_or("?".into(), |c| self.def(c).name.clone()),
             Action::GyAbility(g, _) => format!("{} from the graveyard", self.def(self.pl[p as usize].gy[g]).name),
             Action::Ability(id, _, _) => format!("{}'s ability", n(id)),
