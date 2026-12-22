@@ -27,6 +27,8 @@ keywords! {
     // --- sai
     // --- gisa
     // --- ghalta
+    // can't be blocked by power 2 or less / by more than one creature; deals no combat damage
+    EVADE_SMALL "evade_small" 28, ONE_BLOCKER "one_blocker" 29, DEALS_NONE "deals_no_combat_damage" 30,
     // --- end
 }
 
@@ -100,6 +102,8 @@ pub struct F {
     pub colored: bool,
     /// what the source is attached to
     pub bearer: bool,
+    /// the source itself
+    pub this: bool,
     pub pow: (i32, i32),
     pub tough: (i32, i32),
     pub mv: (i32, i32),
@@ -148,6 +152,7 @@ fn parse_f(s: &str) -> Result<F, String> {
             "colorless" => f.colorless = true,
             "colored" => f.colored = true,
             "bearer" => f.bearer = true,
+            "this" => f.this = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -204,6 +209,10 @@ pub enum Num {
     // --- sai
     // --- gisa
     // --- ghalta
+    AttackingYou,
+    /// how many permanents this effect has removed so far
+    Removed,
+    CommanderMv,
     // --- end
 }
 impl Default for Num {
@@ -232,6 +241,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- sai
         // --- gisa
         // --- ghalta
+        "attacking_you" => Num::AttackingYou, "removed" => Num::Removed, "commander_mv" => Num::CommanderMv,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -269,6 +279,9 @@ pub enum Cond {
     // --- sai
     // --- gisa
     // --- ghalta
+    /// you control the creature with the greatest power (or tied)
+    GreatestPower,
+    CreatureInGy,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -291,6 +304,7 @@ impl TryFrom<String> for Cond {
             // --- sai
             // --- gisa
             // --- ghalta
+            "greatest_power" => Cond::GreatestPower, "creature_in_gy" => Cond::CreatureInGy,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -424,6 +438,33 @@ pub enum Fx {
     // --- sai
     // --- gisa
     // --- ghalta
+    /// a creature of yours deals damage equal to its power to a creature you don't control; `excess`: with trample the
+    /// rest goes to that creature's controller
+    Bite { #[serde(default)] excess: bool },
+    /// n damage divided among creatures you don't control
+    Divide { n: Num },
+    /// Ezuri's Predation: a token for each creature opponents control, and each fights a different one
+    Predation { name: String },
+    /// double power and toughness until end of turn
+    Double { to: Sel },
+    /// one of your creatures that can attack this turn (with haste in `kw`: one that otherwise couldn't)
+    PumpAttacker { #[serde(default)] f: Filter, #[serde(default = "zero")] p: Num, #[serde(default = "zero")] t: Num, #[serde(default)] kw: Kw },
+    /// +1/+1 counters equal to its power on your strongest creature
+    GrowByPower,
+    /// a counter on each of up to n creatures of yours, those that gain a mana ability from it first
+    Spread { n: i32 },
+    /// cast a spell with mana value <= max from hand for free
+    FreeFromHand { max: i32 },
+    /// look at the top n, one matching card with mana value <= mv onto the battlefield
+    DigUpTo { n: i32, f: Filter, mv: Num },
+    /// reveal until a land: it enters tapped
+    FetchLand,
+    /// Scavenging Ooze: exile a creature card from a graveyard, a counter and 1 life
+    EatCreature,
+    ExileAllGraveyards,
+    /// living weapon: make the token, attach this
+    GermWeapon { name: String },
+    Stun,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -476,6 +517,10 @@ pub enum Ev {
     // --- sai
     // --- gisa
     // --- ghalta
+    /// at the beginning of every combat, whoever's turn it is
+    Combat,
+    /// at the beginning of your first main phase
+    Main,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -638,6 +683,11 @@ pub struct Rules {
     // --- sai
     // --- gisa
     // --- ghalta
+    /// matching creatures have "{T}: add one mana of this colour"
+    pub mana_grant: Option<(Filter, char)>,
+    pub extra_lands: i32,
+    /// what it does pays off in this turn's attack: the pilot judges it together with the attack
+    pub overrun: bool,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -839,6 +889,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
         match fx {
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::GermWeapon { name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}

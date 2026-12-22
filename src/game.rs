@@ -68,6 +68,7 @@ pub struct Perm {
     // --- sai
     // --- gisa
     // --- ghalta
+    pub stun: i32,
     // --- end
 }
 
@@ -235,6 +236,7 @@ pub fn matches(f: &Filter, v: &View, me: u8, me_id: u32, tribe: u128) -> bool {
             && f.not_kw & v.kw == 0
             && match f.who { Who::Any => true, Who::You => v.ctrl == me, Who::Opp => v.ctrl != me }
             && !(f.other && v.id == me_id)
+            && (!f.this || v.id == me_id)
             && f.token.map_or(true, |t| t == v.token)
             && f.tapped.map_or(true, |t| t == v.tapped)
             && (!f.attacking || v.attacking)
@@ -362,6 +364,9 @@ impl Game {
             // --- sai
             // --- gisa
             // --- ghalta
+            Num::AttackingYou => self.bf.iter().filter(|m| m.attacking == Some(c.ctrl)).count() as i32,
+            Num::Removed => c.used.iter().filter(|&&u| self.idx(u).is_none()).count() as i32,
+            Num::CommanderMv => self.def(self.deck(c.ctrl).commander).mv,
             // --- end
         }
     }
@@ -386,6 +391,11 @@ impl Game {
             // --- sai
             // --- gisa
             // --- ghalta
+            Cond::GreatestPower => {
+                let top = |mine: bool| self.bf.iter().filter(|m| m.types & CREATURE != 0 && (m.ctrl == me) == mine).map(|m| m.p).max();
+                top(true).map_or(false, |a| top(false).map_or(true, |b| a >= b))
+            }
+            Cond::CreatureInGy => self.pl.iter().any(|q| q.alive && q.gy.iter().any(|&k| self.def(k).types & CREATURE != 0)),
             // --- end
         }
     }
@@ -507,14 +517,17 @@ impl Game {
     fn sources(&self, p: u8, spell: Option<&View>, skip: u32) -> Vec<Source> {
         let mut out = vec![];
         let id_mask = self.deck(p).colors;
+        let grants: Vec<(u32, &(Filter, char))> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank)
+            .filter_map(|m| self.def(m.card).r.mana_grant.as_ref().map(|g| (m.id, g))).collect();
         for (i, m) in self.bf.iter().enumerate() {
             if m.ctrl != p || m.tapped || m.id == skip { continue }
             let d = self.def(m.card);
-            if d.r.mana.is_empty() || m.blank { continue }
+            let grant = grants.iter().find(|(id, g)| self.fits(&g.0, &self.view(i), p, *id)).map(|(_, g)| g.1);
+            if grant.is_none() && (d.r.mana.is_empty() || m.blank) { continue }
             let creature = m.types & CREATURE != 0;
             if creature && m.sick && m.kw & HASTE == 0 { continue }
             let (mut mask, mut n, mut sac, mut haste) = (0u8, 0, false, false);
-            for a in &d.r.mana {
+            for a in d.r.mana.iter().filter(|_| !m.blank) {
                 if let Some(f) = &a.only {
                     if !spell.map_or(false, |v| self.fits(f, v, p, 0)) { continue }
                 }
@@ -529,6 +542,10 @@ impl Game {
                 n = n.max(a.n);
                 sac = a.sac;
                 haste |= a.haste.as_ref().map_or(false, |f| spell.map_or(false, |v| self.fits(f, v, p, 0)));
+            }
+            if let (Some(g), true) = (grant, mask == 0) {
+                mask = 1 << COLORS.iter().position(|x| *x == g).unwrap();
+                n = 1;
             }
             if mask != 0 { out.push(Source { i, mask, n, sac, creature, haste }) }
         }
@@ -716,6 +733,7 @@ impl Game {
             // --- sai
             // --- gisa
             // --- ghalta
+            stun: 0,
             // --- end
         };
         if def.r.copy_eot {
@@ -771,6 +789,7 @@ impl Game {
         // --- sai
         // --- gisa
         // --- ghalta
+        if def.r.extra_lands > 0 && ctrl == self.active { self.pl[ctrl as usize].land_drops += def.r.extra_lands }
         // --- end
         self.refresh();
         let v = self.view(i);
@@ -839,7 +858,7 @@ impl Game {
         for i in 0..self.bf.len() {
             let (card, id, ctrl) = (self.bf[i].card, self.bf[i].id, self.bf[i].ctrl);
             let d = self.def(card);
-            if d.trig_mask & bit == 0 || (own && id != it.id) || (matches!(ev, Ev::Upkeep | Ev::End) && ctrl != that)
+            if d.trig_mask & bit == 0 || (own && id != it.id) || (matches!(ev, Ev::Upkeep | Ev::End | Ev::Main) && ctrl != that)
                 || self.bf[i].blank { continue }
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != ev || t.zone != Zone::Battlefield || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
@@ -1030,6 +1049,13 @@ impl Game {
         // --- sai
         // --- gisa
         // --- ghalta
+        // Tamiyo's Safekeeping: the rest of the spell
+        for fx in &self.def(card).r.spell {
+            if let Fx::Life { .. } = fx {
+                let mut c = self.ctx(q, v);
+                self.apply(fx, &mut c);
+            }
+        }
         // --- end
     }
     pub fn run(&mut self, fxs: &'static [Fx], c: &mut Ctx) {
@@ -1331,6 +1357,167 @@ impl Game {
             // --- sai
             // --- gisa
             // --- ghalta
+            Fx::Bite { excess } => {
+                let w = self.weights(me);
+                let mut best: Option<(f32, usize, usize)> = None;
+                for i in 0..self.bf.len() {
+                    let a = &self.bf[i];
+                    if a.ctrl != me || a.types & CREATURE == 0 || a.p <= 0 { continue }
+                    for j in 0..self.bf.len() {
+                        let b = &self.bf[j];
+                        if b.ctrl == me || b.types & CREATURE == 0 || !self.targetable(j, me) { continue }
+                        let need = if a.kw & DEATHTOUCH != 0 { 1 } else { b.t - b.dmg };
+                        let dies = b.kw & INDESTRUCTIBLE == 0 && a.p >= need;
+                        let mut v = if dies { (w[b.ctrl as usize] + 0.15) * self.perm_value(j) } else { 0.0 };
+                        if *excess && a.kw & TRAMPLE != 0 {
+                            let (l, over) = (self.pl[b.ctrl as usize].life, a.p - need);
+                            v += if over >= l { 50.0 } else { 0.05 * over.max(0) as f32 };
+                        }
+                        if best.map_or(true, |x| v > x.0) { best = Some((v, i, j)) }
+                    }
+                }
+                if let Some((_, i, j)) = best {
+                    let a = self.view(i);
+                    c.it = self.view(j);
+                    say!(self, "    {} deals {} to {} ({})", self.def(a.card).name, a.p, self.def(c.it.card).name, self.name(c.it.ctrl));
+                    if let Some(j) = self.targeted(j, me) {
+                        let need = if a.kw & DEATHTOUCH != 0 { 1 } else { (self.bf[j].t - self.bf[j].dmg).max(0) };
+                        let over = if *excess && a.kw & TRAMPLE != 0 { (a.p - need).max(0) } else { 0 };
+                        let q = self.bf[j].ctrl;
+                        self.dmg_perm(j, a.p - over, &a);
+                        self.dmg_player(q, over, &a, false);
+                    }
+                }
+            }
+            Fx::Divide { n } => {
+                let mut left = self.num(n, c);
+                let w = self.weights(me);
+                loop {
+                    // the most value per point of damage
+                    let best = (0..self.bf.len()).filter(|&i| {
+                        let m = &self.bf[i];
+                        m.ctrl != me && m.types & CREATURE != 0 && self.targetable(i, me) && m.kw & INDESTRUCTIBLE == 0
+                            && !c.used.contains(&m.id) && m.t - m.dmg <= left && m.t > m.dmg
+                    }).map(|i| (i, (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i) / (self.bf[i].t - self.bf[i].dmg) as f32))
+                        .max_by(|a, b| a.1.total_cmp(&b.1));
+                    let Some((i, _)) = best else { break };
+                    c.used.push(self.bf[i].id);
+                    let need = self.bf[i].t - self.bf[i].dmg;
+                    left -= need;
+                    if let Some(i) = self.targeted(i, me) {
+                        say!(self, "    {need} damage to {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+                        self.dmg_perm(i, need, &c.src);
+                    }
+                }
+            }
+            Fx::Predation { name } => {
+                let theirs: Vec<u32> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != me && self.bf[i].types & CREATURE != 0).map(|i| self.bf[i].id).collect();
+                say!(self, "    {} {name} tokens, each fighting a creature", theirs.len());
+                let mine: Vec<u32> = theirs.iter().map(|_| self.enter(self.db.index[name], me, me, 0, false, false, None)).collect();
+                self.refresh();
+                for (a, b) in mine.into_iter().zip(theirs) {
+                    let (Some(i), Some(j)) = (self.idx(a), self.idx(b)) else { continue };
+                    let (x, y) = (self.view(i), self.view(j));
+                    self.dmg_perm(j, x.p, &x);
+                    self.dmg_perm(i, y.p, &y);
+                }
+            }
+            Fx::Double { to } => for id in self.sel_perms(to, c) {
+                if let Some(i) = self.idx(id) {
+                    let m = &mut self.bf[i];
+                    m.tp += m.p;
+                    m.tt += m.t;
+                }
+            },
+            Fx::PumpAttacker { f, p, t, kw } => {
+                let (p, t) = (self.num(p, c), self.num(t, c));
+                let best = (0..self.bf.len()).filter(|&i| {
+                    let m = &self.bf[i];
+                    m.ctrl == me && m.types & CREATURE != 0 && self.fits(f, &self.view(i), me, c.src.id)
+                }).max_by_key(|&i| {
+                    let m = &self.bf[i];
+                    let can = if kw.0 & HASTE != 0 { m.sick && !m.tapped && m.kw & (HASTE | CANT_ATTACK) == 0 }
+                        else { m.attacking.is_some() || self.can_attack(m) };
+                    (can, kw.0 == 0 || m.kw & kw.0 != kw.0, m.p)
+                });
+                if let Some(i) = best {
+                    say!(self, "    on {}", self.def(self.bf[i].card).name);
+                    self.bf[i].tp += p;
+                    self.bf[i].tt += t;
+                    self.bf[i].tkw |= kw.0;
+                }
+            }
+            Fx::GrowByPower => {
+                let best = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0).max_by_key(|&i| self.bf[i].p);
+                if let Some(i) = best {
+                    let n = self.bf[i].p.max(0);
+                    say!(self, "    {n} counters on {}", self.def(self.bf[i].card).name);
+                    self.add_counters(i, n);
+                }
+            }
+            Fx::Spread { n } => {
+                let mut v: Vec<(bool, bool, i32, u32)> = self.bf.iter().filter(|m| m.ctrl == me && m.types & CREATURE != 0).map(|m| {
+                    let new = m.counters == 0 && self.def(m.card).r.mana.is_empty();
+                    (!(new && !m.tapped && (!m.sick || m.kw & HASTE != 0)), !new, -m.p, m.id)
+                }).collect();
+                v.sort();
+                for x in v.into_iter().take(*n as usize) {
+                    let i = self.idx(x.3).unwrap();
+                    say!(self, "    a counter on {}", self.def(self.bf[i].card).name);
+                    self.add_counters(i, 1);
+                }
+            }
+            Fx::FreeFromHand { max } => {
+                let mut h: Vec<usize> = (0..self.pl[me as usize].hand.len()).filter(|&k| {
+                    let d = self.def(self.pl[me as usize].hand[k]);
+                    let aura = d.r.equip.as_ref().filter(|q| q.aura.is_some());
+                    d.types & LAND == 0 && d.mv <= *max && !d.hold && d.cost.x == 0 && aura.map_or(true, |q| self.pick_aura_target(me, q, 0).is_some())
+                }).collect();
+                h.sort_by_key(|&k| -self.def(self.pl[me as usize].hand[k]).mv);
+                if let Some(k) = h.into_iter().find(|&k| self.wants_free(me, self.pl[me as usize].hand[k])) {
+                    let card = self.pl[me as usize].hand.remove(k);
+                    self.resolve_spell(me, card, 0, false);
+                }
+            }
+            Fx::DigUpTo { n, f, mv } => {
+                let mv = self.num(mv, c);
+                let mut seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(me)).collect();
+                let best = (0..seen.len()).filter(|&k| self.def(seen[k]).mv <= mv && self.fits(f, &self.card_view(seen[k], me), me, 0)).max_by_key(|&k| self.def(seen[k]).mv);
+                if let Some(k) = best {
+                    let card = seen.remove(k);
+                    say!(self, "    puts {} onto the battlefield", self.def(card).name);
+                    self.enter(card, me, me, 0, false, false, None);
+                }
+                self.to_bottom(me, seen);
+            }
+            Fx::FetchLand => {
+                let mut seen = vec![];
+                while let Some(card) = self.pop_top(me) {
+                    if self.def(card).types & LAND != 0 {
+                        say!(self, "    {} enters tapped", self.def(card).name);
+                        self.enter(card, me, me, 0, true, false, None);
+                        break;
+                    }
+                    seen.push(card);
+                }
+                self.to_bottom(me, seen);
+            }
+            Fx::EatCreature => {
+                let is = |g: &Game, q: u8| g.pl[q as usize].gy.iter().rposition(|&k| g.def(k).types & CREATURE != 0);
+                let q = self.opps(me).into_iter().filter(|&q| is(self, q).is_some()).max_by_key(|&q| self.pl[q as usize].gy.len()).or((is(self, me).is_some()).then_some(me));
+                if let Some(q) = q {
+                    let k = is(self, q).unwrap();
+                    self.pl[q as usize].gy.remove(k);
+                    if let Some(i) = self.idx(c.src.id) { self.add_counters(i, 1) }
+                    self.gain(me, 1);
+                }
+            }
+            Fx::ExileAllGraveyards => for q in &mut self.pl { q.gy.clear() },
+            Fx::GermWeapon { name } => {
+                let id = self.enter(self.db.index[name], me, me, 0, false, false, None);
+                if let Some(i) = self.idx(c.src.id) { self.bf[i].attached = id }
+            }
+            Fx::Stun => if let Some(i) = self.idx(c.src.id) { self.bf[i].stun += 1 },
             // --- end
         }
     }
@@ -1626,12 +1813,18 @@ impl Game {
         self.pl[p as usize].land_drops = 1;
         for m in &mut self.bf {
             if m.ctrl == p {
+                let was = m.tapped;
                 m.tapped = false;
                 m.sick = false;
                 // --- giada
                 // --- sai
                 // --- gisa
                 // --- ghalta
+                if m.stun > 0 && was {
+                    m.stun -= 1;
+                    m.tapped = true;
+                }
+                if !m.blank { self.pl[p as usize].land_drops += self.db.cards[m.card as usize].r.extra_lands }
                 // --- end
             }
             m.attacked = false;
@@ -1662,6 +1855,9 @@ impl Game {
                 self.settle();
             }
         }
+        if self.over || !self.pl[p as usize].alive { return }
+        self.emit(Ev::Main, v, p);
+        self.settle();
     }
     pub fn end_turn(&mut self) {
         let p = self.active;
@@ -1747,7 +1943,16 @@ impl Game {
         let mut next = first;
         let mut n = 0;
         loop {
-            let att = match next.take() { Some(a) => a, None => self.choose_attacks() };
+            let att = match next.take() {
+                Some(a) => a,
+                None => {
+                    let v = self.card_view(self.deck(self.active).commander, self.active);
+                    self.emit(Ev::Combat, v, self.active);
+                    self.settle();
+                    if self.over || !self.pl[self.active as usize].alive { break }
+                    self.choose_attacks()
+                }
+            };
             if !att.is_empty() { self.combat(&att) }
             if self.extra_combat == 0 || self.over || !self.pl[self.active as usize].alive || n > 20 { break }
             self.extra_combat -= 1;
@@ -1845,7 +2050,7 @@ impl Game {
                 let alive: Vec<usize> = b.iter().filter_map(|&k| self.idx(k)).collect();
                 if v.attacking && deals(&self.bf[i], &struck) {
                     now.push(v.id);
-                    let mut left = v.p.max(0);
+                    let mut left = if v.kw & DEALS_NONE != 0 { 0 } else { v.p.max(0) };
                     for (k, &j) in alive.iter().enumerate() {
                         let need = if v.kw & DEATHTOUCH != 0 { 1 } else { (self.bf[j].t - self.bf[j].dmg).max(0) };
                         let last = k + 1 == alive.len() && v.kw & TRAMPLE == 0;
@@ -1863,7 +2068,7 @@ impl Game {
                 for &j in &alive {
                     if deals(&self.bf[j], &struck) {
                         now.push(self.bf[j].id);
-                        to_perm.push((v.id, self.bf[j].p, self.view(j)));
+                        to_perm.push((v.id, if self.bf[j].kw & DEALS_NONE != 0 { 0 } else { self.bf[j].p }, self.view(j)));
                     }
                 }
             }

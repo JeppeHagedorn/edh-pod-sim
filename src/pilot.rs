@@ -43,19 +43,21 @@ impl Game {
     pub fn creature_value(&self, i: usize) -> f32 {
         let m = &self.bf[i];
         let k = m.kw;
-        let mut p = m.p.max(0) as f32;
+        // bonuses until end of turn are no lasting value
+        let mut p = (m.p - m.tp).max(0) as f32;
+        let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
         if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
-        let mut v = p + 0.4 * m.t.max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
+        let mut v = p + 0.4 * (m.t - m.tt).max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
         if k & HEXPROOF != 0 { v += 0.8 }
         if k & VIGILANCE != 0 { v += 0.05 * p }
         if k & CANT_BLOCK != 0 { v -= 0.5 }
         // it can attack this turn
-        if self.phase == Phase::Main1 && m.ctrl == self.active && !m.tapped && (!m.sick || k & HASTE != 0) { v += 0.3 * p }
+        if self.phase == Phase::Main1 && m.ctrl == self.active && !m.tapped && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * m.tp as f32 * p / whole }
         v.max(0.1)
     }
     fn mana_of(&self, d: &Card) -> i32 {
@@ -123,7 +125,7 @@ impl Game {
     }
     fn can_block(&self, b: &Perm, a_kw: u32) -> bool {
         b.types & CREATURE != 0 && !b.tapped && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0
-            && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0)
+            && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2)
     }
     /// The damage opponents could do before p's next turn, against p's untapped creatures.
     fn danger(&self, p: u8) -> f32 {
@@ -380,6 +382,12 @@ impl Game {
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
             let mut g = self.probe();
             g.act(p, a);
+            if self.pays_in_combat(p, a) {
+                // together with the attack, against attacking without it
+                let mut o = self.probe();
+                for g in [&mut g, &mut o] { g.attack_now() }
+                return (g.score(p, &w) - o.score(p, &w), a, g);
+            }
             (g.score(p, &w) - base, a, g)
         }).collect();
         let mut v: Vec<(f32, Action)> = if self.pl[p as usize].greedy || self.active != p {
@@ -407,6 +415,20 @@ impl Game {
         };
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v
+    }
+    fn pays_in_combat(&self, p: u8, a: Action) -> bool {
+        let card = match a {
+            Action::Cast(f, _) => self.from_card(p, f),
+            Action::Ability(id, _, _) => self.idx(id).map(|i| self.bf[i].card),
+            _ => None,
+        };
+        card.map_or(false, |c| self.def(c).r.overrun) && self.phase == Phase::Main1 && self.active == p
+    }
+    fn attack_now(&mut self) {
+        if self.over || !self.pl[self.active as usize].alive { return }
+        self.phase = Phase::Combat;
+        let a = self.choose_attacks();
+        if !a.is_empty() { self.combat(&a) }
     }
     /// The most value that the mana still available pays for, among the cards in hand and the commander.
     fn still_buys(&self, p: u8, value: &dyn Fn(CardId) -> f32) -> f32 {
@@ -567,7 +589,7 @@ impl Game {
                     if v > 0.0 && best.as_ref().map_or(true, |x| v > x.0) { best = Some((v, vec![b])) }
                 }
             }
-            if best.as_ref().map_or(true, |x| x.0 < av) && free.len() <= 14 {
+            if best.as_ref().map_or(true, |x| x.0 < av) && free.len() <= 14 && a.kw & ONE_BLOCKER == 0 {
                 for (n, &b) in free.iter().enumerate() {
                     for &c in &free[n + 1..] {
                         let (x, y) = (&self.bf[b], &self.bf[c]);
@@ -594,6 +616,7 @@ impl Game {
                 if incoming < life || !blocks[k].2.is_empty() { continue }
                 let a = &self.bf[self.idx(blocks[k].0).unwrap()];
                 let need = if a.kw & MENACE != 0 { 2 } else { 1 };
+                if need == 2 && a.kw & ONE_BLOCKER != 0 { continue }
                 let mut can: Vec<usize> = free.iter().copied().filter(|&b| self.can_block(&self.bf[b], a.kw)).collect();
                 can.sort_by(|&x, &y| self.creature_value(x).total_cmp(&self.creature_value(y)));
                 if can.len() < need { continue }
