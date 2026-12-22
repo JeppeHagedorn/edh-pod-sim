@@ -184,7 +184,7 @@ impl Game {
             Action::HandAbility(h, k) => {
                 let c = self.pl[p as usize].hand[h];
                 let a = &self.def(c).r.act[k as usize];
-                let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else { "discard, from hand" };
+                let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else if matches!(a.fx.first(), Some(Fx::PutSelf)) { "onto the battlefield, from hand" } else { "discard, from hand" };
                 new("ability", Some(c), 0, self.act_cost(p, a, self.card_view(c, p), 0).mv(), how.into())
             }
             Action::Equip(e, 0) => {
@@ -234,7 +234,7 @@ impl Game {
                     for &(x, a) in &v { if a == b.0 && ok.contains(&x) && !used.contains(&x) { b.2.push(x); used.push(x) } }
                     let kw = self.idx(b.0).map_or(0, |i| self.bf[i].kw);
                     if kw & ONE_BLOCKER != 0 { b.2.truncate(1) }
-                    if kw & MENACE != 0 && b.2.len() < 2 { b.2.clear() }
+                    if (kw & MENACE != 0 && b.2.len() < 2) || (kw & THREE_BLOCKERS != 0 && b.2.len() < 3) { b.2.clear() }
                 }
                 self.forced_blocks(q, blocks);
             }

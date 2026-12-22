@@ -1,0 +1,430 @@
+//! What a permanent or card turns into: revealing until a creature, face-down cards and other sides, phasing; also searching for what
+//! does most, soft counterspells, sneak. A child module of game.rs.
+use super::*;
+use crate::say;
+
+/// X that stands for a spell's sneak cost
+pub const SNEAK: i32 = 777;
+
+/// A permanent that is phased out, with what is attached to it.
+#[derive(Clone)]
+pub struct Phased {
+    pub ctrl: u8,
+    perms: Vec<Perm>,
+    /// what it was worth
+    pub value: f32,
+}
+
+impl Game {
+    pub(super) fn apply_morph(&mut self, fx: &'static Fx, c: &mut Ctx) {
+        let me = c.ctrl;
+        match fx {
+            Fx::Aim { f, own, may, fx } => {
+                let all = self.aims(f, *own, c);
+                if all.is_empty() {
+                    self.pl[me as usize].no_target = true;
+                    return;
+                }
+                let (src, that, x, n) = (c.src, c.that, c.x, c.n);
+                let go = |g: &mut Game, k: usize| if let Some(i) = all.get(k).and_then(|&id| g.idx(id)) {
+                    let mut c = Ctx { ctrl: me, src, it: g.view(i), that, x, n, used: vec![], counting: false };
+                    g.run(fx, &mut c);
+                };
+                let k = self.try_each(me, all.len() + *may as usize, go);
+                let Some(&id) = all.get(k) else { return };
+                let i = self.idx(id).unwrap();
+                say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+                let q = self.bf[i].ctrl;
+                if q != me {
+                    self.respond_sac(q, &[id], &|g| go(g, k));
+                    let Some(i) = self.idx(id).and_then(|i| self.targeted(i, me)) else {
+                        self.pl[me as usize].no_target = true;
+                        return;
+                    };
+                    c.it = self.view(i);
+                } else { c.it = self.view(i) }
+                c.used.push(id);
+                self.run(fx, c);
+            }
+            Fx::RevealUntil { who, alike, bottom } => {
+                let types = c.it.types & PERMANENT;
+                for q in self.players(who, c) {
+                    self.reveal_until(q, 1, *bottom, |d| d.types & PERMANENT != 0 && if *alike { d.types & types != 0 } else { d.types & CREATURE != 0 });
+                }
+            }
+            Fx::MassPolymorph { later } => {
+                let ids: Vec<u32> = self.bf.iter().filter(|m| m.ctrl == me && m.types & CREATURE != 0).map(|m| m.id).collect();
+                self.leave_together(&ids, How::Exile);
+                // a pilot's trial looks at once at what comes back
+                if *later && self.depth == 0 { self.returns.push((me, ids.len() as i32)) } else { self.reveal_until(me, ids.len(), false, |d| d.types & CREATURE != 0) }
+            }
+            Fx::Manifest { who } => for q in self.players(who, c) {
+                let Some(card) = self.pop_top(q) else { continue };
+                say!(self, "    {} manifests a card", self.name(q));
+                self.face_down = Some(card);
+                self.enter(self.db.index["Manifest 2/2"], q, q, 0, false, false, None);
+            },
+            Fx::TurnInto { name, to } => for id in self.sel_perms(to, c) {
+                let Some(i) = self.idx(id) else { continue };
+                let new = self.db.index[name];
+                say!(self, "    {} becomes {name}", self.def(self.bf[i].card).name);
+                let m = &mut self.bf[i];
+                m.orig = Some(m.orig.unwrap_or(m.card));
+                (m.card, m.turned, m.imprint, m.tbase, m.tset) = (new, true, None, None, [0, 0]);
+                // an Equipment that is a land now
+                if self.db.cards[new as usize].r.equip.is_none() { m.attached = 0 }
+            },
+            Fx::TurnUp => if let Some(i) = self.idx(c.src.id) {
+                if let Some(o) = self.bf[i].orig.take() {
+                    (self.bf[i].card, self.bf[i].turned) = (o, false);
+                    say!(self, "    {} is turned face up", self.def(o).name);
+                }
+            },
+            Fx::PhaseOut { to } => for id in self.sel_perms(to, c) {
+                let Some(i) = self.idx(id) else { continue };
+                let (ctrl, value) = (self.bf[i].ctrl, self.perm_value(i));
+                say!(self, "    {} phases out", self.def(self.bf[i].card).name);
+                let (mut perms, rest): (Vec<Perm>, Vec<Perm>) = std::mem::take(&mut self.bf).into_iter().partition(|m| m.id == id || m.attached == id);
+                self.bf = rest;
+                for m in &mut perms { m.attacking = None }
+                self.phased.push(Phased { ctrl, perms, value });
+            },
+            Fx::Uncommand => {
+                let mut all: Vec<u8> = self.bf.iter().filter(|m| self.is_commander(m)).map(|m| m.ctrl).collect();
+                all.sort_by_key(|&q| (q == me, q));
+                all.dedup();
+                let go = |g: &mut Game, k: usize| while let Some(i) = g.bf.iter().position(|m| m.ctrl == all[k] && g.is_commander(m)) {
+                    say!(g, "    {} returns to the command zone", g.def(g.bf[i].orig.unwrap_or(g.bf[i].card)).name);
+                    g.leave(i, How::Exile);
+                };
+                if all.is_empty() { return }
+                let k = self.try_each(me, all.len(), go);
+                if all[k] != me { go(self, k) }
+            }
+            Fx::Tutor { f, gy, to, may } => {
+                let q = &self.pl[me as usize];
+                let mut cards: Vec<CardId> = if *gy { q.gy.clone() } else { q.library.clone() };
+                cards.sort();
+                cards.dedup();
+                cards.retain(|&k| self.fits(f, &self.card_view(k, me), me, 0));
+                // giving up a draw for it: what the card would do now counts, except in a trial
+                let least = if self.depth > 0 || self.playout { 1.5 } else { 2.5 };
+                let best = if *may && cards.len() == 1 && least > 2.0 { Some((0, self.card_gain(me, cards[0]))) } else { self.pick_card(me, &cards) };
+                let best = best.filter(|b| !*may || b.1 >= least);
+                let card = best.map(|b| cards[b.0]);
+                if let Some(card) = card {
+                    let q = &mut self.pl[me as usize];
+                    let l = if *gy { &mut q.gy } else { &mut q.library };
+                    let k = l.iter().position(|&x| x == card).unwrap();
+                    l.remove(k);
+                    say!(self, "    {} {}", if *gy { "returns" } else { "finds" }, self.def(card).name);
+                }
+                if !*gy { self.shuffle_library(me) }
+                let Some(card) = card else { return };
+                let q = &mut self.pl[me as usize];
+                match to {
+                    Spot::Hand => q.hand.push(card),
+                    Spot::Top => {
+                        q.library.push(card);
+                        (q.known_top, q.plan) = (true, Some(card));
+                    }
+                    Spot::ThirdFromTop => {
+                        let k = q.library.len().saturating_sub(2);
+                        q.library.insert(k, card);
+                        q.plan = Some(card);
+                    }
+                }
+            }
+            Fx::UntapLands { n } => {
+                let mut all: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == me && m.tapped && m.types & LAND != 0)
+                    .map(|m| (-self.def(m.card).r.mana.iter().map(|a| 2 * a.n - (a.c == "C") as i32).max().unwrap_or(0), m.id)).collect();
+                all.sort();
+                for (_, id) in all.into_iter().take(*n as usize) { let i = self.idx(id).unwrap(); self.bf[i].tapped = false }
+            }
+            Fx::SacrificeUnless { cost, who } => for q in self.players(who, c) {
+                // pay, or one of the cheapest few
+                let mut own: Vec<(f32, CardId, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q).map(|i| (self.perm_value(i), self.bf[i].card, self.bf[i].id)).collect();
+                own.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
+                let mut seen: Vec<CardId> = vec![];
+                own.retain(|x| !seen.contains(&x.1) && { seen.push(x.1); seen.len() <= 4 });
+                let pays = self.can_pay(q, cost, None, 0) as usize;
+                let go = |g: &mut Game, k: usize| if k < pays {
+                    say!(g, "    {} pays {}", g.name(q), cost.mv());
+                    g.pay(q, cost, None, 0);
+                } else if let Some(i) = own.get(k - pays).and_then(|x| g.idx(x.2)) {
+                    say!(g, "    {} sacrifices {}", g.name(q), g.def(g.bf[i].card).name);
+                    g.leave(i, How::Sacrifice);
+                };
+                let k = self.try_each(q, own.len() + pays, go);
+                go(self, k);
+            },
+            Fx::BaseAll { f, n } => {
+                let n = self.num(n, c);
+                say!(self, "    base power and toughness {n}/{n}");
+                for id in self.each(f, c) {
+                    let i = self.idx(id).unwrap();
+                    let b = self.base_pt(i);
+                    self.bf[i].tset = [n - b[0], n - b[1]];
+                }
+            }
+            Fx::RemoveSmall { how, f, tough } => {
+                let n = self.num(tough, c);
+                let mut ids = self.each(f, c);
+                ids.retain(|&id| self.bf[self.idx(id).unwrap()].t <= n);
+                self.leave_together(&ids, *how);
+            }
+            Fx::DrawLater => self.draws.push(me),
+            Fx::PutSelf => { self.enter(c.src.card, me, me, 0, false, false, None); }
+            _ => unreachable!(),
+        }
+    }
+    /// The targets worth trying: the best of the opponents' and the cheapest of our own, the likelier side first.
+    fn aims(&self, f: &Filter, own: bool, c: &Ctx) -> Vec<u32> {
+        let w = self.weights(c.ctrl);
+        let (mut mine, mut theirs): (Vec<(f32, CardId, u32)>, Vec<(f32, CardId, u32)>) = (vec![], vec![]);
+        for i in 0..self.bf.len() {
+            if !self.fits_at(f, i, c.ctrl, c.src.id) || !self.targetable(i, c.ctrl) || c.used.contains(&self.bf[i].id) { continue }
+            let (m, v) = (&self.bf[i], self.perm_value(i));
+            if m.ctrl == c.ctrl { mine.push((v, m.card, m.id)) } else { theirs.push((-(w[m.ctrl as usize] + 0.15) * v, m.card, m.id)) }
+        }
+        let pick = |v: &mut Vec<(f32, CardId, u32)>, n: usize| -> Vec<u32> {
+            v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
+            let mut seen: Vec<CardId> = vec![];
+            v.retain(|x| !seen.contains(&x.1) && { seen.push(x.1); seen.len() <= n });
+            v.iter().map(|x| x.2).collect()
+        };
+        let (a, b) = (pick(&mut mine, if own { 3 } else { 1 }), pick(&mut theirs, 3));
+        if own { [a, b].concat() } else { [b, a].concat() }
+    }
+    /// p reveals cards until n of them are `ok`; those enter, the rest is shuffled in or goes to the bottom. A pilot's trial knows what
+    /// is in the library but not the order: it gets typical ones, neither the best nor the worst.
+    fn reveal_until(&mut self, p: u8, n: usize, bottom: bool, ok: impl Fn(&Card) -> bool) {
+        let mut found: Vec<CardId> = vec![];
+        let mut rest = vec![];
+        if self.depth > 0 {
+            let mut all: Vec<CardId> = self.pl[p as usize].library.iter().copied().filter(|&k| ok(self.def(k))).collect();
+            all.sort_by_key(|&k| (self.def(k).mv, k));
+            let n = n.min(all.len());
+            found.extend((0..n).map(|i| all[(2 * i + 1) * all.len() / (2 * n)]));
+            for k in &found {
+                let l = &mut self.pl[p as usize].library;
+                let i = l.iter().position(|x| x == k).unwrap();
+                l.remove(i);
+            }
+        } else {
+            while found.len() < n {
+                let Some(k) = self.pop_top(p) else { break };
+                if ok(self.def(k)) { found.push(k) } else { rest.push(k) }
+            }
+        }
+        if self.log.is_some() { say!(self, "    {} reveals {}", self.name(p), if found.is_empty() { "nothing that fits".into() } else { found.iter().map(|&k| self.def(k).name.as_str()).collect::<Vec<_>>().join(", ") }) }
+        for k in found { self.enter(k, p, p, 0, false, false, None); }
+        if bottom { self.to_bottom(p, rest) } else {
+            self.pl[p as usize].library.extend(rest);
+            self.shuffle_library(p);
+        }
+    }
+    /// Synthetic Destiny's second half.
+    pub(super) fn creatures_return(&mut self) {
+        for (p, n) in std::mem::take(&mut self.returns) {
+            if self.pl[p as usize].alive { self.reveal_until(p, n as usize, false, |d| d.types & CREATURE != 0) }
+        }
+    }
+    pub(super) fn phase_in(&mut self, p: u8) {
+        if self.phased.is_empty() { return }
+        let (now, later): (Vec<Phased>, Vec<Phased>) = std::mem::take(&mut self.phased).into_iter().partition(|x| x.ctrl == p);
+        self.phased = later;
+        for m in now.into_iter().flat_map(|x| x.perms) {
+            if self.pl[m.owner as usize].alive && self.pl[m.ctrl as usize].alive { self.bf.push(m) }
+        }
+        self.refresh();
+    }
+    pub(super) fn draw_later(&mut self) {
+        for p in std::mem::take(&mut self.draws) { if self.pl[p as usize].alive { self.draw(p, 1) } }
+        self.settle();
+    }
+    /// Sphinx of the Second Sun: untap, upkeep, draw.
+    pub(super) fn beginning_again(&mut self, p: u8) {
+        say!(self, "  an additional beginning phase");
+        self.phase_in(p);
+        for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.tapped) {
+            if m.stun > 0 { m.stun -= 1 } else { m.tapped = false }
+        }
+        let v = self.card_view(self.deck(p).commander, p);
+        self.emit(Ev::Upkeep, v, p);
+        self.settle();
+        self.tick_suspended();
+        self.draw_later();
+        if self.over || !self.pl[p as usize].alive { return }
+        self.draw(p, 1);
+        self.settle();
+    }
+    pub(super) fn reshuffle(&mut self) {
+        for p in 0..self.pl.len() {
+            if !self.pl[p].reshuffle { continue }
+            while let Some(k) = self.pl[p].gy.iter().position(|&k| self.def(k).r.reshuffle) {
+                let card = self.pl[p].gy.remove(k);
+                say!(self, "    {} is shuffled into the library", self.def(card).name);
+                self.pl[p].library.push(card);
+                self.shuffle_library(p as u8);
+            }
+        }
+    }
+    /// How many cards lie on top of the one p put there, if it is among the top three.
+    pub fn planned(&self, p: u8) -> Option<usize> {
+        let q = &self.pl[p as usize];
+        q.plan.and_then(|c| q.library.iter().rev().take(3).position(|&x| x == c))
+    }
+    pub(super) fn plan_gone(&mut self, p: u8, popped: Option<CardId>) {
+        if self.pl[p as usize].plan == popped { self.pl[p as usize].plan = None }
+    }
+    /// Cards and permanents on their way to p, for `own`.
+    pub fn upcoming(&self, p: u8) -> f32 {
+        let mut v = 0.0;
+        if self.pl[p as usize].plan.is_some() {
+            // the hand counts it once it is there; a drawn card replaces another one
+            if let Some(k) = self.planned(p) { v += 1.7 - 0.2 * k as f32 }
+        }
+        if !self.phased.is_empty() { v += self.phased.iter().filter(|x| x.ctrl == p).map(|x| 0.9 * x.value).sum::<f32>() }
+        if !self.draws.is_empty() { v += 1.9 * self.draws.iter().filter(|&&q| q == p).count() as f32 }
+        if !self.returns.is_empty() {
+            let left = self.pl[p as usize].library.iter().filter(|&&k| self.def(k).types & CREATURE != 0).count() as i32;
+            v += 9.0 * self.returns.iter().filter(|r| r.0 == p).map(|r| r.1).sum::<i32>().min(left) as f32;
+        }
+        v
+    }
+
+    // ---- counterspells
+    /// The counterspell q would use on this spell of p's: soft and narrow ones first. Soft ones only if p can't pay.
+    pub(super) fn counterspell(&self, q: u8, p: u8, v: &View) -> Option<usize> {
+        let h = &self.pl[q as usize].hand;
+        (0..h.len()).filter(|&k| self.def(h[k]).hold && self.legal(q, Action::Cast(From::Hand(k), 0))).filter_map(|k| {
+            let d = self.def(h[k]);
+            let (unless, answer) = d.r.spell.iter().find_map(|fx| match fx { Fx::Counter { f, unless, answer, .. } if self.fits(f, v, q, 0) => Some((unless, *answer)), _ => None })?;
+            if let Some(n) = unless {
+                // casting it can change the price (a Bird for a noncreature spell)
+                let mut g = self.probe();
+                g.on_cast(g.card_view(h[k], q), q, 0);
+                g.settle();
+                if self.can_pay(p, &g.tax(q, h[k], n), None, 0) { return None }
+            }
+            Some((if answer { d.mv } else { 99 }, k))
+        }).min().map(|x| x.1)
+    }
+    fn tax(&self, q: u8, card: CardId, n: &Num) -> Cost {
+        Cost { g: self.num(n, &self.ctx(q, self.card_view(card, q))).max(0) as u8, ..Cost::default() }
+    }
+    /// q's counterspell `k` resolved against a spell of p's: does p pay for it?
+    pub(super) fn pays_off(&mut self, q: u8, k: CardId, p: u8) -> bool {
+        for fx in &self.def(k).r.spell {
+            let Fx::Counter { unless, exile, paid, .. } = fx else { continue };
+            self.countered_by = Some((q, *exile));
+            let Some(n) = unless else { return false };
+            let cost = self.tax(q, k, n);
+            if !self.can_pay(p, &cost, None, 0) { return false }
+            say!(self, "    {} pays {}", self.name(p), cost.g);
+            self.pay(p, &cost, None, 0);
+            self.countered_by = None;
+            let mut c = self.ctx(q, self.card_view(k, q));
+            self.run(paid, &mut c);
+            self.settle();
+            return true;
+        }
+        false
+    }
+    /// The spell on top of the stack is a counterspell aimed at one of q's: is that worth saving?
+    pub(super) fn wants_back(&self, q: u8) -> bool {
+        let n = self.stack.len();
+        let Some(s) = n.checked_sub(2).map(|k| self.stack[k]).filter(|s| s.ctrl == q) else { return false };
+        let w = self.weights(q);
+        let mut g = self.probe();
+        g.stack.truncate(n - 2);
+        g.resolve_spell_inner(q, s.card, s.x, false);
+        g.settle();
+        g.score(q, &w) - self.score(q, &w) > 2.0
+    }
+    /// Guile: the countered spell is exiled, and `by` may cast it for free.
+    pub(super) fn steal_spell(&mut self, by: u8, card: CardId, owner: u8) {
+        if self.over { return }
+        if !self.pl[by as usize].alive || !self.cast_one(by, &mut vec![(card, owner)], 99, After::Graveyard) {
+            if self.deck(owner).commander == card { self.pl[owner as usize].cmd_zone = true } else { self.pl[owner as usize].gone.push(card) }
+        }
+        self.settle();
+    }
+
+    // ---- timing
+    /// The unblocked attacker that sneak returns: the cheapest.
+    pub(super) fn returnable(&self, p: u8) -> Option<usize> {
+        self.unblocked.iter().filter_map(|&id| self.idx(id)).filter(|&i| self.bf[i].ctrl == p && self.bf[i].attacking.is_some()).min_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b)))
+    }
+    pub(super) fn emit_attack_with(&mut self, att: &[(u32, u8)]) {
+        let p = self.active;
+        for i in 0..self.bf.len() {
+            let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
+            let d = self.def(self.bf[i].card);
+            if d.trig_mask & 1 << Ev::AttackWith as u32 == 0 || self.bf[i].blank { continue }
+            for (k, t) in d.r.trig.iter().enumerate() {
+                if t.on != Ev::AttackWith { continue }
+                if let Some(v) = att.iter().filter_map(|a| self.idx(a.0)).map(|j| self.view(j)).find(|v| self.fits(&t.f, v, ctrl, id)) {
+                    self.queue.push(Pending { src: self.view(i), ctrl, idx: k as u8, it: v, that: p, n: att.len() as i32, x: 0 });
+                }
+            }
+        }
+    }
+    /// The next player's last chance for instants whose effect comes at the end step.
+    pub(super) fn before_end_step(&mut self) {
+        if self.over { return }
+        let Some(&p) = self.opps(self.active).first() else { return };
+        if self.is_human(p) || !self.pl[p as usize].hand.iter().any(|&k| self.def(k).r.before_end) { return }
+        self.ending = true;
+        let r = self.ranked(p, self.actions(p, true).into_iter().filter(|a| matches!(a, Action::Cast(..))).collect());
+        self.ending = false;
+        if let Some(&(v, a)) = r.first() {
+            if v > 0.05 {
+                say!(self, " {} before the end step:", self.name(p));
+                self.act(p, a);
+            }
+        }
+    }
+    /// Is this the moment the pilot has in mind for the card? (A person decides alone.)
+    pub(crate) fn time_for(&self, p: u8, c: CardId, instant: bool) -> bool {
+        let r = &self.def(c).r;
+        if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
+        if self.is_human(p) { return true }
+        if let Some(k) = &r.wait { if !self.cond(k, &self.ctx(p, self.card_view(c, p))) { return false } }
+        true
+    }
+
+    // ---- searching
+    /// The card (index) that p would like most in hand, and how much. For real it is tried out: what casting it does with everything
+    /// untapped and one more land. Within a trial its general worth will do.
+    pub(super) fn pick_card(&self, p: u8, cards: &[CardId]) -> Option<(usize, f32)> {
+        let quick = self.depth > 0 || self.playout || cards.len() < 2;
+        cards.iter().enumerate().map(|(k, &c)| (k, if quick { self.want(p, c) } else { self.card_gain(p, c) })).fold(None, |b: Option<(usize, f32)>, x| match b { Some(y) if y.1 >= x.1 => Some(y), _ => Some(x) })
+    }
+    fn card_gain(&self, p: u8, c: CardId) -> f32 {
+        let d = self.def(c);
+        let q = &self.pl[p as usize];
+        let want = self.want(p, c);
+        if d.types & LAND != 0 {
+            let lands = self.bf.iter().filter(|m| m.ctrl == p && m.types & LAND != 0).count() + q.hand.iter().filter(|&&k| self.def(k).types & LAND != 0).count();
+            return want + if lands < 4 { 6.0 } else if lands < 6 { 2.0 } else { 0.0 };
+        }
+        if d.hold { return want + 0.5 }
+        let mut g = self.probe();
+        (g.active, g.phase) = (p, Phase::Main2);
+        for m in g.bf.iter_mut().filter(|m| m.ctrl == p) { (m.tapped, m.sick) = (false, false) }
+        g.pl[p as usize].pool[self.deck(p).colors.trailing_zeros().min(5) as usize] += 1;
+        g.pl[p as usize].hand.push(c);
+        let w = self.weights(p);
+        let base = g.score(p, &w);
+        let from = From::Hand(q.hand.len());
+        let top = if d.cost.x > 0 || d.r.multikicker.is_some() { g.max_x(p, c, from).min(4) } else { 1 };
+        let best = (0..=top).map(|x| Action::Cast(from, x)).filter(|&a| g.legal(p, a)).map(|a| {
+            let mut h = g.probe();
+            h.act(p, a);
+            h.score(p, &w) - base
+        }).fold(f32::MIN, f32::max);
+        if best == f32::MIN { 0.5 * want } else { want + best.max(-1.0) }
+    }
+}

@@ -42,6 +42,8 @@ keywords! {
     // "Cowards can't block it" / no spell or ability may target it / blocks each combat if able
     SCARES "scares_cowards" 22, SHROUD "shroud" 23, MUST_BLOCK "must_block" 24,
     // --- hermes
+    // can't be blocked while the defending player controls an Island / can't be targeted by anyone / needs three blockers
+    ISLANDWALK "islandwalk" 25, THREE_BLOCKERS "three_blockers" 26,
     // --- end
 }
 
@@ -204,7 +206,11 @@ fn parse_f(s: &str) -> Result<F, String> {
                 };
                 if let Some(r) = cmp("power") { f.pow = r?; continue }
                 if let Some(r) = cmp("toughness") { f.tough = r?; continue }
-                if let Some(r) = cmp("mv") { f.mv = r?; continue }
+                if let Some(r) = cmp("mv") {
+                    let r = r?;
+                    f.mv = (f.mv.0.max(r.0), f.mv.1.min(r.1));
+                    continue;
+                }
                 // subtypes are capitalised, so a misspelt word is an error and not a silent subtype
                 if let Some(x) = t.strip_prefix("non-") { f.not_sub |= sub_bit(x); continue }
                 if t.chars().next().unwrap().is_uppercase() { f.sub |= sub_bit(t); continue }
@@ -301,8 +307,9 @@ impl Default for Num {
 fn parse_num(s: &str) -> Result<Num, String> {
     let s = s.trim();
     if let Ok(n) = s.parse() { return Ok(Num::Lit(n)) }
-    if let Some((n, c)) = s.split_once(" if ") {
-        return Ok(Num::When(n.trim().parse().map_err(|_| format!("number in '{s}'"))?, Box::new(c.to_string().try_into()?)));
+    // "2 + 2 if ..." is a sum
+    if let Some((n, c)) = s.split_once(" if ").and_then(|(n, c)| Some((n.trim().parse().ok()?, c))) {
+        return Ok(Num::When(n, Box::new(c.to_string().try_into()?)));
     }
     if let Some((l, r)) = s.split_once(" + ") { return Ok(Num::Plus(Box::new(parse_num(l)?), Box::new(parse_num(r)?))) }
     if let Some((l, r)) = s.split_once(" * ") {
@@ -410,6 +417,8 @@ pub enum Cond {
     /// a matching creature of yours dealt combat damage to a player this turn
     HitWith(Filter),
     // --- hermes
+    /// you control as many creatures as there are creature cards in your library, or this many
+    EnoughCreatures(i32),
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -450,6 +459,7 @@ impl TryFrom<String> for Cond {
             // --- gornog
             "creature_died" => Cond::CreatureDied, "your_main" => Cond::YourMain, "your_combat" => Cond::YourCombat,
             // --- hermes
+            "enough_creatures" => Cond::EnoughCreatures(3),
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -528,6 +538,8 @@ pub enum How {
     Warp,
     /// on the top or the bottom of its owner's library, as they like
     TopOrBottom,
+    /// on the bottom of its owner's library
+    Bottom,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -584,7 +596,9 @@ pub enum Fx {
     PayRedDamage,
     /// `fresh`: a mode the source hasn't chosen yet this turn
     Choose { of: Vec<Vec<Fx>>, #[serde(default)] fresh: bool },
-    Counter { f: Filter },
+    /// `unless`: its controller pays this much (then `paid` happens); `exile`: the countered spell is exiled; `answer`: the pilot
+    /// also uses it against a counterspell aimed at its own spell
+    Counter { f: Filter, #[serde(default)] unless: Option<Num>, #[serde(default)] exile: bool, #[serde(default)] answer: bool, #[serde(default)] paid: Vec<Fx> },
     LoseLife { n: Num, who: Sel },
     Discard { #[serde(default)] n: Num, #[serde(default = "you")] who: Sel },
     /// each of these players sacrifices n matching permanents of their choice
@@ -617,7 +631,7 @@ pub enum Fx {
                 #[serde(default)] ransom: bool },
     // --- sai
     /// a matching card from hand onto the battlefield
-    PutFromHand { f: Filter },
+    PutFromHand { f: Filter, #[serde(default)] tapped: bool },
     /// the source has the P/T of the card just exiled ("it")
     Imprint,
     /// taps your untapped matching permanents; X becomes their number
@@ -710,7 +724,8 @@ pub enum Fx {
     /// look at the top n, put them back in any order, or shuffle
     Arrange { n: i32 },
     /// the best `take` of the top n to hand, the rest on the bottom
-    Take { n: i32, take: i32 },
+    /// `f`: only matching ones; `think`: what does most next turn, not only what is worth most
+    Take { n: i32, take: i32, #[serde(default)] f: Filter, #[serde(default)] think: bool },
     /// top three: one to hand, one on the bottom, one exiled and playable this turn
     SplitTop,
     /// discard a card, draw a card; a nonland card's mana value is dealt as damage
@@ -853,6 +868,36 @@ pub enum Fx {
     /// a land becomes a creature until end of turn
     Animate { pt: [i32; 2], sub: String, #[serde(default)] kw: Kw },
     // --- hermes
+    /// one matching target, each likely one tried: `fx` with it as "it". `own`: usually one of your own; `may`: or none
+    Aim { f: Filter, #[serde(default)] own: bool, #[serde(default)] may: bool, fx: Vec<Fx> },
+    /// this player reveals cards until a creature card (`alike`: a permanent card that shares a card type with "it"): it enters.
+    /// The others are shuffled in, or go to the `bottom`
+    RevealUntil { who: Sel, #[serde(default)] alike: bool, #[serde(default)] bottom: bool },
+    /// exile your creatures, then reveal until as many creature cards (`later`: at the next end step)
+    MassPolymorph { #[serde(default)] later: bool },
+    /// the top card of the library face down as a 2/2
+    Manifest { who: Sel },
+    /// the permanent is this instead: a face-down creature, or the other side of the card
+    TurnInto { name: String, #[serde(default)] to: Sel },
+    /// a manifested creature card is turned face up, for its mana cost
+    TurnUp,
+    PhaseOut { to: Sel },
+    /// a player's commanders go from the battlefield to the command zone
+    Uncommand,
+    /// search the library (`gy`: look in the graveyard) for the matching card that does most next turn; `may`: only if it is
+    /// better than an average draw
+    Tutor { f: Filter, #[serde(default)] gy: bool, #[serde(default)] to: Spot, #[serde(default)] may: bool },
+    UntapLands { n: i32 },
+    /// these players sacrifice a permanent of their choice unless they pay
+    SacrificeUnless { cost: Cost, who: Sel },
+    /// base power and toughness of all matching permanents until end of turn
+    BaseAll { f: Filter, n: Num },
+    /// remove each matching permanent with at most this toughness
+    RemoveSmall { how: How, f: Filter, tough: Num },
+    /// a card at the beginning of the next turn's upkeep
+    DrawLater,
+    /// (ability in hand) put this card onto the battlefield
+    PutSelf,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -884,6 +929,15 @@ pub enum Origin {
     Exiled,
     /// a target creature on the battlefield
     Battlefield,
+}
+/// Where a card that was searched for goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Spot {
+    #[default]
+    Hand,
+    Top,
+    ThirdFromTop,
 }
 fn you() -> Sel {
     Sel::You
@@ -955,6 +1009,8 @@ pub enum Ev {
     /// once per attacked player (`that`); `f` is checked on the creatures that attack them
     AttackPlayer,
     // --- hermes
+    /// you attack with at least one matching creature (once per combat)
+    AttackWith,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1105,6 +1161,9 @@ pub struct Equip {
     /// reconfigure (a creature while unattached); this is the cost with energy
     #[serde(default)]
     pub reconfigure: Option<Cost>,
+    /// Aura: the permanent is a colourless land with "{T}: Add {C}" and nothing else
+    #[serde(default)]
+    pub moon: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -1112,6 +1171,8 @@ pub struct Equip {
 pub struct Alt {
     pub cost: Cost,
     pub tap: FNum,
+    #[serde(rename = "if", default)]
+    pub cond: Option<Cond>,
 }
 
 /// Spacecraft: tap another creature to put charge counters equal to its power on this. Abilities that need counters
@@ -1325,6 +1386,25 @@ pub struct Rules {
     /// colours that aren't in the mana cost (a colour indicator)
     pub colors: String,
     // --- hermes
+    /// {X} is how often this extra cost was paid: that many charge counters
+    /// castable for this in the declare blockers step, returning an unblocked attacker to hand
+    pub sneak: Option<Cost>,
+    /// creatures can be tapped for its mana
+    pub convoke: bool,
+    /// the pilot waits until this holds
+    pub wait: Option<Cond>,
+    /// an instant that the pilot casts in the turn before its own, before the end step (or in its own main phase)
+    pub before_end: bool,
+    /// the pilot plays other lands first until this one enters untapped
+    pub land_later: bool,
+    /// another untap, upkeep and draw step after your second main phase
+    pub second_beginning: bool,
+    /// creatures without flying or islandwalk can't attack
+    pub grounded: bool,
+    /// a spell that you counter is exiled instead, and you may cast it for free
+    pub steal_countered: bool,
+    /// goes from the graveyard into the library
+    pub reshuffle: bool,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -1343,7 +1423,7 @@ pub struct Card {
     pub t: i32,
     pub kw: u32,
     pub r: Rules,
-    pub trig_mask: u32,
+    pub trig_mask: u64,
     pub gy: bool,
     pub engine: f32,
     /// kept for the right moment: counterspells and protective instants
@@ -1424,6 +1504,8 @@ pub struct Db {
     pub index: HashMap<String, CardId>,
     pub decks: Vec<Deck>,
     pub treasure: CardId,
+    /// the subtype Island
+    pub island: u128,
     pub unmapped: Vec<String>,
     // --- borg
     pub borg: u128,
@@ -1501,7 +1583,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], treasure: 0, unmapped: vec![], borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -1641,8 +1723,8 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
-            Fx::EachOpp { fx } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
-            Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::EachOpp { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
+            Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
             Fx::OppChooses { of } | Fx::ChooseAny { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,

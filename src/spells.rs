@@ -218,7 +218,7 @@ impl Game {
             && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
     }
     /// Casts one of these (card, owner) for free, or none; the one cast is taken out. False: none.
-    fn cast_one(&mut self, p: u8, cards: &mut Vec<(CardId, u8)>, max: i32, after: After) -> bool {
+    pub(super) fn cast_one(&mut self, p: u8, cards: &mut Vec<(CardId, u8)>, max: i32, after: After) -> bool {
         let mut all: Vec<usize> = (0..cards.len()).filter(|&k| self.def(cards[k].0).mv <= max && self.castable_free(p, cards[k].0)).collect();
         if all.is_empty() || self.over || !self.pl[p as usize].alive { return false }
         all.sort_by_key(|&k| -self.def(cards[k].0).mv);
@@ -241,10 +241,11 @@ impl Game {
             Pile::Bottom => self.to_bottom(p, cards),
         }
     }
-    fn shuffle_library(&mut self, p: u8) {
+    pub(super) fn shuffle_library(&mut self, p: u8) {
         let mut l = std::mem::take(&mut self.pl[p as usize].library);
         self.rng.shuffle(&mut l);
         self.pl[p as usize].library = l;
+        self.pl[p as usize].plan = None;
         self.pl[p as usize].known_top = false;
     }
     /// Cards delve exiles from the graveyard while casting this: what helps least there first.
@@ -340,7 +341,7 @@ impl Game {
         if stays { q.pool_stays += n }
     }
     /// Base power and toughness now, without what lasts until end of turn.
-    fn base_pt(&self, i: usize) -> [i32; 2] {
+    pub(super) fn base_pt(&self, i: usize) -> [i32; 2] {
         let d = self.def(self.bf[i].card);
         if let Some(([p, t], _)) = self.bf[i].imprint { return [p, t] }
         d.r.pt.as_ref().map_or([d.p, d.t], |k| { let k = self.num(k, &self.ctx(self.bf[i].ctrl, self.view(i))); [k, k] })
@@ -521,10 +522,15 @@ impl Game {
                 self.pl[me as usize].library.extend(seen);
                 if good { self.pl[me as usize].known_top = true } else { self.shuffle_library(me) }
             }
-            Fx::Take { n, take } => {
+            Fx::Take { n, take, f, think } => {
                 let mut seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(me)).collect();
                 for _ in 0..*take {
-                    let Some(k) = (0..seen.len()).max_by(|&a, &b| self.want(me, seen[a]).total_cmp(&self.want(me, seen[b]))) else { break };
+                    let k = if *think {
+                        let ok: Vec<usize> = (0..seen.len()).filter(|&k| self.fits(f, &self.card_view(seen[k], me), me, 0)).collect();
+                        let cards: Vec<CardId> = ok.iter().map(|&k| seen[k]).collect();
+                        self.pick_card(me, &cards).map(|b| ok[b.0])
+                    } else { (0..seen.len()).max_by(|&a, &b| self.want(me, seen[a]).total_cmp(&self.want(me, seen[b]))) };
+                    let Some(k) = k else { break };
                     let card = seen.remove(k);
                     say!(self, "    finds {}", self.def(card).name);
                     self.pl[me as usize].hand.push(card);
