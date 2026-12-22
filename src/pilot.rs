@@ -44,20 +44,22 @@ impl Game {
         let m = &self.bf[i];
         let k = m.kw;
         // bonuses until end of turn are no lasting value
-        let mut p = (m.p - m.tp).max(0) as f32;
+        let mut p = (m.p - m.tp - m.tset[0]).max(0) as f32;
         let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
         if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
-        let mut v = p + 0.4 * (m.t - m.tt).max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
+        let mut v = p + 0.4 * (m.t - m.tt - m.tset[1]).max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
         if k & HEXPROOF != 0 { v += 0.8 }
         if k & VIGILANCE != 0 { v += 0.05 * p }
         if k & CANT_BLOCK != 0 { v -= 0.5 }
         // it can attack this turn
-        if self.phase == Phase::Main1 && m.ctrl == self.active && !m.tapped && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * m.tp as f32 * p / whole }
+        if self.phase == Phase::Main1 && m.ctrl == self.active && !m.tapped && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
+        // goaded: it fights for whoever goaded it
+        if m.goad.is_some() { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
         v.max(0.1)
     }
     /// Rounds that are left to profit, later ones counting less.
@@ -108,7 +110,10 @@ impl Game {
     pub fn perm_value(&self, i: usize) -> f32 {
         let d = self.def(self.bf[i].card);
         let mana = if d.types & LAND != 0 { 2.0 } else { 1.6 } * self.mana_of(d) as f32;
-        mana + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine }
+        mana + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine + self.loyalty(i) }
+    }
+    fn loyalty(&self, i: usize) -> f32 {
+        if self.bf[i].types & PLANESWALKER != 0 { 0.4 * self.bf[i].charge as f32 } else { 0.0 }
     }
     /// What a card in hand is worth.
     fn hand_value(&self, p: u8, c: CardId, lands: i32, mana: i32) -> f32 {
@@ -119,7 +124,7 @@ impl Game {
         let late = (d.mv - mana - 2).max(0) as f32;
         let _ = p;
         // a cheap permanent is worth less in hand than on the battlefield, however small
-        let full = if d.types & PERMANENT != 0 { (1.1 + 0.3 * d.mv as f32).min(2.0) } else { 2.0 };
+        let full = if d.types & PERMANENT != 0 { (1.1 + 0.3 * d.mv as f32).min(2.0) } else { d.r.value.unwrap_or(2.0) };
         (full - 0.2 * late).max(0.8)
     }
     fn lands(&self, p: u8) -> i32 {
@@ -137,13 +142,13 @@ impl Game {
             let d = self.def(m.card);
             mana += self.mana_of(d);
             if d.types & LAND != 0 { lands += 1 }
-            v += if m.types & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine };
+            v += if m.types & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine + self.loyalty(i) };
             if let Some(n) = d.r.toll.as_ref().filter(|_| !m.blank) {
                 // life lost at the next upkeep; deadly is as good as lost
                 let k = self.num(n, &self.ctx(p, self.view(i)));
                 v -= life_value(q.life) - life_value(q.life - k) + if k >= q.life || k as usize >= q.library.len() { 30.0 } else { 0.0 };
             }
-            v += 0.4 * m.charge.min(4) as f32 * (d.r.chapters.is_empty()) as u8 as f32;
+            v += 0.4 * m.charge.min(4) as f32 * (d.r.chapters.is_empty() && m.types & PLANESWALKER == 0) as u8 as f32;
             if m.hidden.is_some() { v += 1.5 }
         }
         // mana early in the game pays every round
@@ -157,14 +162,17 @@ impl Game {
         }
         for e in &q.exile {
             let d = self.def(e.card);
-            let now = if d.types & LAND != 0 { q.land_drops > 0 } else { d.mv <= self.mana_available(p) };
-            if e.until > self.turn { v += 1.3 } else if now && self.active == p { v += 1.2 }
+            let now = if d.types & LAND != 0 { q.land_drops > 0 } else { !d.copier && d.mv <= self.mana_available(p) };
+            if e.free && d.types & LAND == 0 && self.active == p { v += 1.5 + 0.2 * d.mv as f32 } else if e.until > self.turn { v += 1.3 } else if now && self.active == p { v += 1.2 }
         }
         if q.gy_cards {
             for &c in &q.gy { if self.def(c).r.stat.iter().any(|s| s.zone == Zone::Graveyard) { v += 2.0 } else if self.def(c).gy { v += 0.8 } }
         }
         // mana that is still there may pay for something; floating mana is about to be lost
         v += 0.25 * q.pool.iter().sum::<i32>().min(12) as f32 * (self.active == p) as u8 as f32;
+        v += 0.25 * q.pool_spells.min(12) as f32 * (self.active == p) as u8 as f32;
+        for &(c, n) in &q.suspended { v += 2.0 + 0.3 * self.def(c).mv as f32 - 0.3 * n as f32 }
+        if q.emblem { v += 12.0 }
         // a counterspell or a protective instant with the mana for it
         if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= self.mana_available(p)) { v += 1.2 }
         // cards that can still be used from the graveyard
@@ -193,7 +201,7 @@ impl Game {
         let (mut total, mut worst) = (0.0f32, 0.0f32);
         for q in self.opps(p) {
             let mut att: Vec<(i32, u32)> = self.bf.iter()
-                .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0)
+                .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.goad != Some(p))
                 .map(|m| (m.p * if m.kw & DOUBLE != 0 { 2 } else { 1 }, m.kw)).collect();
             att.sort_by_key(|a| -a.0);
             let mut blk: Vec<&Perm> = self.bf.iter().filter(|m| m.ctrl == p && self.can_block(m, 0)).collect();
@@ -244,17 +252,25 @@ impl Game {
         let mana = self.mana_available(p).max(self.lands(p));
         self.hand_value(p, self.pl[p as usize].hand[k], self.lands(p), mana) < 1.4 * draw as f32
     }
+    /// How much p wants this card in hand now, the lands held counted.
+    pub fn want(&self, p: u8, c: CardId) -> f32 {
+        let held = self.pl[p as usize].hand.iter().filter(|&&c| self.def(c).types & LAND != 0).count() as i32;
+        let (lands, d) = (self.lands(p), self.def(c));
+        let mana = self.mana_available(p).max(lands);
+        self.hand_value(p, c, lands + if d.types & LAND != 0 { 2 * held } else { 0 }, mana) + if d.types & LAND == 0 { 0.03 * d.mv.min(mana + 2) as f32 } else { 0.0 }
+    }
     pub fn targetable(&self, i: usize, by: u8) -> bool {
         self.bf[i].ctrl == by || self.bf[i].kw & HEXPROOF == 0
             && self.def(self.bf[i].card).r.ward.as_ref().map_or(true, |w| self.bf[i].blank || self.can_pay(by, w, None, 0))
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
+        if let Some(t) = self.force { return if t & PLAYER != 0 { Some(Target::Player((t & !PLAYER) as u8)) } else { self.idx(t).map(Target::Perm) } }
         let w = self.weights(c.ctrl);
         let mut best: Option<(f32, Target)> = None;
         let mut offer = |v: f32, t: Target| if best.as_ref().map_or(true, |b| v > b.0) { best = Some((v, t)) };
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
-            if m.ctrl == c.ctrl || m.types & CREATURE == 0 || c.used.contains(&m.id) || !self.targetable(i, c.ctrl) { continue }
+            if m.ctrl == c.ctrl || m.types & (CREATURE | PLANESWALKER) == 0 || c.used.contains(&m.id) || !self.targetable(i, c.ctrl) { continue }
             let ok = match to {
                 Sel::AnyTarget => true,
                 Sel::Target(f) => self.fits(f, &self.view(i), c.ctrl, c.src.id),
@@ -262,7 +278,7 @@ impl Game {
                 _ => false,
             };
             if !ok { continue }
-            let dies = m.kw & INDESTRUCTIBLE == 0 && (dt || m.dmg + n >= m.t) && !m.deathtouched && m.dmg < m.t;
+            let dies = if m.types & CREATURE == 0 { n >= m.charge } else { m.kw & INDESTRUCTIBLE == 0 && (dt || m.dmg + n >= m.t) && !m.deathtouched && m.dmg < m.t };
             // the threat it is to us counts on top of what its owner loses
             offer(if dies { (w[m.ctrl as usize] + 0.15) * self.perm_value(i) } else { 0.0 }, Target::Perm(i));
         }
@@ -278,6 +294,7 @@ impl Game {
         best.map(|b| b.1)
     }
     pub fn pick_removal_target(&self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
+        if let Some(t) = self.force { return self.idx(t) }
         let w = self.weights(c.ctrl);
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return None };
         (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits(f, &self.view(i), c.ctrl, c.src.id)
@@ -426,7 +443,7 @@ impl Game {
             if d.types & LAND != 0 || seen.contains(&c) { continue }
             if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0
                 && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
-            if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) { continue }
+            if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) || d.copier { continue }
             seen.push(c);
             let mut xs = vec![1];
             if d.cost.x > 0 {
@@ -450,7 +467,7 @@ impl Game {
             if m.ctrl != p { continue }
             let d = self.def(m.card);
             for (k, a) in d.r.act.iter().enumerate() {
-                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), _ => true };
+                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. }) => false, _ => true };
                 if a.combat || !useful || (instant && a.sorcery) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=8).collect() }
@@ -479,6 +496,12 @@ impl Game {
                     let a = Action::GyAbility(i, k as u8);
                     if self.legal(p, a) { out.push(a) }
                 }
+            }
+        }
+        for (i, &c) in q.hand.iter().enumerate() {
+            for (k, a) in self.def(c).r.act.iter().enumerate() {
+                let h = Action::HandAbility(i, k as u8);
+                if a.zone == Zone::Hand && !(instant && a.sorcery) && self.legal(p, h) { out.push(h) }
             }
         }
         if !instant {
@@ -524,6 +547,8 @@ impl Game {
             }
             let later = |c: CardId| {
                 let d = self.def(c);
+                if let Some(v) = d.r.later { return v }
+                if d.copier { return 0.0 }
                 if d.types & (LAND | INSTANT | SORCERY) != 0 || d.cost.x > 0 { 0.0 } else { 0.8 * d.mv as f32 }
             };
             let value = |c: CardId| worth.iter().find(|x| x.0 == c).map_or_else(|| later(c), |x| x.1);
@@ -579,13 +604,20 @@ impl Game {
         let acts = self.actions(p, false).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).map_or(false, landfall))).collect();
         self.ranked(p, acts).first().filter(|r| r.0 > EPS).map(|r| r.1)
     }
+    /// A land that returns another one (Izzet Boilerworks): first use the mana of the one that goes.
+    fn before_bounce_land(&self, p: u8, f: From) -> Option<Action> {
+        let d = self.def(self.from_card(p, f)?);
+        if !d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::ReturnLand))) { return None }
+        if self.bf.iter().any(|m| m.ctrl == p && m.types & LAND != 0 && m.tapped) { return None }
+        self.ranked(p, self.actions(p, false)).first().filter(|r| r.0 > EPS).map(|r| r.1)
+    }
     pub fn main_phase(&mut self) {
         let p = self.active;
         if self.is_human(p) { return self.human_main(p) }
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
             if let Some(f) = self.pick_land(p) {
-                if let Some(a) = self.before_land(p) {
+                if let Some(a) = self.before_land(p).or_else(|| self.before_bounce_land(p, f)) {
                     self.act(p, a);
                     continue;
                 }
@@ -693,6 +725,7 @@ impl Game {
                 if m.kw & MUST_ATTACK != 0 && self.can_attack(m) && !a.iter().any(|x| x.0 == m.id) { a.push((m.id, q)) }
             }
         }
+        self.goaded_attacks(&mut a);
         a
     }
     fn choose_attacks_freely(&mut self) -> Vec<(u32, u8)> {
@@ -752,7 +785,9 @@ impl Game {
         let hit = |m: &Perm| m.p.max(0) * if m.kw & DOUBLE != 0 { 2 } else { 1 };
         let mut order: Vec<usize> = (0..blocks.len()).filter(|&k| blocks[k].1 == q).collect();
         order.sort_by_key(|&k| -hit(&self.bf[self.idx(blocks[k].0).unwrap()]));
-        let mut incoming: i32 = order.iter().map(|&k| hit(&self.bf[self.idx(blocks[k].0).unwrap()])).sum();
+        // what the player would lose to it
+        let hurts = |m: &Perm| if m.at != 0 { 0 } else { hit(m) };
+        let mut incoming: i32 = order.iter().map(|&k| hurts(&self.bf[self.idx(blocks[k].0).unwrap()])).sum();
         // does x (alone, fighting y) kill y?
         let kills = |x: &Perm, y: &Perm| {
             let first = |m: &Perm| m.kw & (FIRST | DOUBLE) != 0;
@@ -762,7 +797,7 @@ impl Game {
         for &k in &order {
             let ai = self.idx(blocks[k].0).unwrap();
             let a = &self.bf[ai];
-            let saved = life_value(life - (incoming - hit(a)).min(life - 1).max(0)) - life_value((life - incoming).max(0));
+            let saved = life_value(life - (incoming - hurts(a)).min(life - 1).max(0)) - life_value((life - incoming).max(0));
             let av = 0.8 * self.stake(ai);
             let mut best: Option<(f32, Vec<usize>)> = None;
             if a.kw & MENACE == 0 {
@@ -789,7 +824,7 @@ impl Game {
                 }
             }
             if let Some((_, b)) = best {
-                incoming -= hit(a);
+                incoming -= hurts(a);
                 free.retain(|x| !b.contains(x));
                 blocks[k].2 = b.iter().map(|&i| self.bf[i].id).collect();
             }
@@ -805,7 +840,7 @@ impl Game {
                 can.sort_by(|&x, &y| self.stake(x).total_cmp(&self.stake(y)));
                 if can.len() < need { continue }
                 can.truncate(need);
-                incoming -= if a.kw & TRAMPLE != 0 { can.iter().map(|&b| self.bf[b].t).sum::<i32>().min(hit(a)) } else { hit(a) };
+                incoming -= if a.kw & TRAMPLE != 0 { can.iter().map(|&b| self.bf[b].t).sum::<i32>().min(hurts(a)) } else { hurts(a) };
                 free.retain(|x| !can.contains(x));
                 blocks[k].2 = can.iter().map(|&i| self.bf[i].id).collect();
             }
@@ -977,6 +1012,7 @@ impl Game {
             Action::Land(f) | Action::Cast(f, _) => self.from_card(p, f).map_or("?".into(), |c| self.def(c).name.clone()),
             Action::GyAbility(g, _) => format!("{} from the graveyard", self.def(self.pl[p as usize].gy[g]).name),
             Action::Ability(id, _, _) => format!("{}'s ability", n(id)),
+            Action::HandAbility(h, _) => format!("{} from hand", self.def(self.pl[p as usize].hand[h]).name),
             Action::Equip(e, t) => format!("{} on {}", n(e), n(t)),
             Action::Cycle(h) => format!("cycling {}", self.def(self.pl[p as usize].hand[h]).name),
         }

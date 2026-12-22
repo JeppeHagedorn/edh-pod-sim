@@ -54,7 +54,7 @@ fn answer(r: Req) -> Result<Value, String> {
             }
             let db = DB.get().unwrap();
             let kind = |c: &Card| if c.types & LAND != 0 { "land" } else if c.types & CREATURE != 0 { "creature" } else if c.types & ARTIFACT != 0 { "artifact" }
-                else if c.types & ENCHANTMENT != 0 { "enchantment" } else if c.types & INSTANT != 0 { "instant" } else { "sorcery" };
+                else if c.types & ENCHANTMENT != 0 { "enchantment" } else if c.types & PLANESWALKER != 0 { "planeswalker" } else if c.types & INSTANT != 0 { "instant" } else { "sorcery" };
             Ok(json!({ "cards": db.cards.iter().map(|c| json!([c.name, kind(c), c.mv, c.token as u8, c.r.note, c.r.play, c.engine])).collect::<Vec<_>>() }))
         }
         Req::Sim { decks, seed, n, mc } => {

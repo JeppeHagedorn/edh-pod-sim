@@ -10,8 +10,9 @@ pub const ARTIFACT: u8 = 4;
 pub const ENCHANTMENT: u8 = 8;
 pub const INSTANT: u8 = 16;
 pub const SORCERY: u8 = 32;
+pub const PLANESWALKER: u8 = 64;
 pub const BASIC: u8 = 128;
-pub const PERMANENT: u8 = LAND | CREATURE | ARTIFACT | ENCHANTMENT;
+pub const PERMANENT: u8 = LAND | CREATURE | ARTIFACT | ENCHANTMENT | PLANESWALKER;
 
 macro_rules! keywords { ($($n:ident $s:literal $i:expr),* $(,)?) => {
     $(pub const $n: u32 = 1 << $i;)*
@@ -118,6 +119,9 @@ pub struct F {
     pub pow: (i32, i32),
     pub tough: (i32, i32),
     pub mv: (i32, i32),
+    /// cast from hand / {X} in its mana cost
+    pub from_hand: bool,
+    pub has_x: bool,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -132,7 +136,7 @@ impl TryFrom<String> for Filter {
 fn type_bit(s: &str) -> Option<u8> {
     Some(match s {
         "land" => LAND, "creature" => CREATURE, "artifact" => ARTIFACT, "enchantment" => ENCHANTMENT,
-        "instant" => INSTANT, "sorcery" => SORCERY, "basic" => BASIC, _ => return None,
+        "instant" => INSTANT, "sorcery" => SORCERY, "planeswalker" => PLANESWALKER, "basic" => BASIC, _ => return None,
     })
 }
 fn color_bit(s: &str) -> Option<u8> {
@@ -164,6 +168,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             "colored" => f.colored = true,
             "bearer" => f.bearer = true,
             "this" => f.this = true,
+            "from_hand" => f.from_hand = true,
+            "has_x" => f.has_x = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -236,6 +242,22 @@ pub enum Num {
     Removed,
     CommanderMv,
     // --- zaffai
+    /// cards in the fullest opponent's hand
+    OppHand,
+    /// mana value of "it" (X counted for a spell)
+    ItMv,
+    /// total mana value of the matching cards in your graveyard
+    GyMv(Filter),
+    /// matching cards you own in exile
+    Exiled(Filter),
+    /// instants and sorceries you cast this turn
+    Spells,
+    /// mana value of the card exiled with the source
+    HiddenMv,
+    /// mana value of the spell this one was cast in response to
+    TargetMv,
+    /// "8 if ...", else 0
+    When(i32, Box<Cond>),
     // --- borg
     // --- satya
     // --- end
@@ -248,10 +270,15 @@ impl Default for Num {
 fn parse_num(s: &str) -> Result<Num, String> {
     let s = s.trim();
     if let Ok(n) = s.parse() { return Ok(Num::Lit(n)) }
+    if let Some((n, c)) = s.split_once(" if ") {
+        return Ok(Num::When(n.trim().parse().map_err(|_| format!("number in '{s}'"))?, Box::new(c.to_string().try_into()?)));
+    }
     if let Some((l, r)) = s.split_once(" + ") { return Ok(Num::Plus(Box::new(parse_num(l)?), Box::new(parse_num(r)?))) }
     if let Some((l, r)) = s.split_once(" * ") {
         return Ok(Num::Times(l.trim().parse().map_err(|_| format!("number in '{s}'"))?, Box::new(parse_num(r)?)));
     }
+    if let Some(r) = s.strip_prefix("gymv#") { return Ok(Num::GyMv(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("exile#") { return Ok(Num::Exiled(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("allgy#") { return Ok(Num::AllGyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("oppgy#") { return Ok(Num::OppGyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("power#") { return Ok(Num::PowerSum(r.to_string().try_into()?)) }
@@ -272,6 +299,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- ghalta
         "attacking_you" => Num::AttackingYou, "removed" => Num::Removed, "commander_mv" => Num::CommanderMv,
         // --- zaffai
+        "opp_hand" => Num::OppHand, "it.mv" => Num::ItMv, "spells" => Num::Spells, "hidden_mv" => Num::HiddenMv, "target_mv" => Num::TargetMv,
         // --- borg
         // --- satya
         // --- end
@@ -331,6 +359,8 @@ pub enum Cond {
     GreatestPower,
     CreatureInGy,
     // --- zaffai
+    /// the spell was cast from hand (not a copy)
+    FromHand,
     // --- borg
     // --- satya
     // --- end
@@ -364,6 +394,7 @@ impl TryFrom<String> for Cond {
             // --- ghalta
             "greatest_power" => Cond::GreatestPower, "creature_in_gy" => Cond::CreatureInGy,
             // --- zaffai
+            "from_hand" => Cond::FromHand,
             // --- borg
             // --- satya
             // --- end
@@ -391,6 +422,7 @@ pub enum Sel {
     LowOpp,
     /// each opponent but the event's player
     OtherOpps,
+    RandomOpp,
     Each(Filter),
     Target(Filter),
     /// a creature the attacked player controls
@@ -409,7 +441,7 @@ impl TryFrom<String> for Sel {
         Ok(match s.as_str() {
             "any_target" => Sel::AnyTarget, "self" => Sel::Src, "it" => Sel::It, "opps" => Sel::Opps,
             "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer,
-            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps,
+            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps, "random_opp" => Sel::RandomOpp,
             _ => Sel::Target(s.try_into()?),
         })
     }
@@ -439,6 +471,8 @@ pub enum How {
     ExileUntil,
     /// Chaos Warp: shuffled in, then the top card enters if it is a permanent
     Warp,
+    /// on the top or the bottom of its owner's library, as they like
+    TopOrBottom,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -470,7 +504,8 @@ pub enum Fx {
     Become { pt: Option<[i32; 2]>, sub: String, #[serde(default)] kw: Kw },
     Life { n: Num, #[serde(default = "you")] who: Sel },
     /// exile the top n cards, playable `until`; `burn`: damage to each opponent per card left at the end step
-    Impulse { #[serde(default)] n: Num, until: Until, #[serde(default)] burn: i32 },
+    /// `free`: without paying; `spells`: lands aren't playable
+    Impulse { #[serde(default)] n: Num, until: Until, #[serde(default)] burn: i32, #[serde(default)] free: bool, #[serde(default)] spells: bool },
     /// untap attackers, another combat after this one
     ExtraCombat,
     /// look at the top n, one matching card to hand
@@ -481,7 +516,8 @@ pub enum Fx {
     /// exile until a nonland card: cast it free if its mana value <= max, else to hand; `discover`: only stop at
     /// mana value <= max, and make tapped Treasures for the difference
     FreeCast { max: i32, #[serde(default)] discover: bool },
-    AddMana { n: Num, c: char },
+    /// `c` '*': any one colour; `spells`: only for instants and sorceries; `stays`: (red) kept until end of turn
+    AddMana { n: Num, c: char, #[serde(default)] spells: bool, #[serde(default)] stays: bool },
     /// a creature card from hand onto the battlefield, tapped and attacking the same player
     CheatAttacking { f: Filter },
     Hideaway { n: i32 },
@@ -579,6 +615,55 @@ pub enum Fx {
     /// living weapon: make the token, attach this
     Stun,
     // --- zaffai
+    /// copy "it", the spell just cast; with `f`: a matching spell that is waiting to resolve (`Game::stack`)
+    CopySpell { f: Option<Filter> },
+    /// copy a spell with a single target for each other possible target
+    CopyForOthers,
+    /// the top n cards: cast one of those matching with mana value <= mv for free (`all`: any number); where the other
+    /// matching ones go (`keep`) and the rest
+    CastTop { n: Num, f: Filter, mv: Num, #[serde(default)] all: bool, keep: Pile, rest: Pile },
+    /// cards from the top of a library until one matches: it may be cast for free, else it goes to `keep`; the others to the bottom
+    CastUntil { f: Filter, who: Sel, #[serde(default)] shuffle: bool, keep: Pile },
+    /// exile the top card of each library, cast any of them for free
+    CastEachTop,
+    /// a matching card from each opponent's graveyard, cast for free and then exiled
+    CastFromGraves { f: Filter },
+    /// a player at random exiles a matching card from their graveyard; a copy may be cast for free
+    CastCopyRandom { f: Filter },
+    /// exile a matching card from your graveyard: your creatures get +X/+0 (its mana value), and those that deal combat
+    /// damage to a player this turn each cast a copy
+    Surge { f: Filter },
+    /// sacrifice the source to cast the card exiled with it for free
+    SacCastHidden,
+    /// cast a card with mana value <= mv from hand for free
+    CastFromHand { mv: Num },
+    /// (ability in hand) exile the card with n time counters
+    Suspend { n: i32 },
+    /// goad an opponent's creature; it can't be blocked. Until your next turn
+    Goad,
+    /// a creature has this base power and toughness until end of turn
+    BasePt { pt: [i32; 2] },
+    /// an opponent gains control of the source
+    GiveAway,
+    RegrowRandom { f: Filter },
+    /// put n cards from hand on top of the library
+    PutBack { n: i32 },
+    /// look at the top n, put them back in any order, or shuffle
+    Arrange { n: i32 },
+    /// the best `take` of the top n to hand, the rest on the bottom
+    Take { n: i32, take: i32 },
+    /// top three: one to hand, one on the bottom, one exiled and playable this turn
+    SplitTop,
+    /// discard a card, draw a card; a nonland card's mana value is dealt as damage
+    DiscardBolt { to: Sel },
+    /// exactly n permanents, yours only if there aren't enough others
+    RemoveMany { how: How, f: Filter, n: i32 },
+    /// an n/n token
+    TokenX { name: String, n: Num },
+    /// discard up to n cards, draw that many
+    Loot { n: i32 },
+    /// you may cast instants and sorceries from your graveyard, then exile them
+    EmblemGraveyard,
     // --- borg
     // --- satya
     // --- end
@@ -589,6 +674,14 @@ pub enum To {
     #[default]
     Hand,
     Battlefield,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pile {
+    Hand,
+    Graveyard,
+    Bottom,
+    Exile,
 }
 fn you() -> Sel {
     Sel::You
@@ -640,6 +733,10 @@ pub enum Ev {
     /// at the beginning of your first main phase
     Main,
     // --- zaffai
+    /// you cast or copy a spell: emitted for instants and sorceries only (`amount`: X)
+    Magecraft,
+    /// this creature dealt combat damage
+    DealtSelf,
     // --- borg
     // --- satya
     // --- end
@@ -650,6 +747,8 @@ pub enum Zone {
     #[default]
     Battlefield,
     Graveyard,
+    /// abilities only: discards the card (or suspends it)
+    Hand,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -693,6 +792,10 @@ pub struct Act {
     pub cond: Option<Cond>,
     /// only worth using after blocks (firebreathing)
     pub combat: bool,
+    /// returns itself to hand as a cost
+    pub bounce: bool,
+    /// a planeswalker's ability: loyalty counters added or (negative) removed
+    pub loyalty: Option<i32>,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -718,6 +821,10 @@ pub struct ManaAb {
     pub filter: Option<Cost>,
     /// life lost when it is used
     pub life: i32,
+    /// a matching spell paid with this is copied
+    pub copy: Option<Filter>,
+    /// as many as it has charge counters
+    pub per_charge: bool,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -861,6 +968,26 @@ pub struct Rules {
     /// what it does pays off in this turn's attack: the pilot judges it together with the attack
     pub overrun: bool,
     // --- zaffai
+    /// copies itself for each spell cast before it this turn
+    pub storm: bool,
+    /// copies itself, and an opponent gets a copy
+    pub demonstrate: bool,
+    /// cards exiled from your graveyard pay for generic mana
+    pub delve: bool,
+    /// castable from the graveyard by discarding a land card as well
+    pub retrace: bool,
+    /// exiled as it resolves, with this many time counters
+    pub exile_after: Option<i32>,
+    /// castable only if this holds (it needs a target)
+    pub needs: Option<Cond>,
+    /// your spells' triggers happen once more
+    pub echo: bool,
+    /// as it enters, a matching card from your graveyard is exiled with it
+    pub enter_exile: Option<Filter>,
+    /// planeswalker: the loyalty it enters with
+    pub loyalty: i32,
+    /// what casting this spell is worth to the pilot while there isn't the mana for it (rituals look at it)
+    pub later: Option<f32>,
     // --- borg
     // --- satya
     // --- end
@@ -886,6 +1013,8 @@ pub struct Card {
     pub engine: f32,
     /// kept for the right moment: counterspells and protective instants
     pub hold: bool,
+    /// a creature that copies a spell as it enters: only cast in response to one
+    pub copier: bool,
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -1078,7 +1207,7 @@ impl Db {
         let kw = kw | r.kw.0;
         if kw & CHANGELING != 0 { subs = u128::MAX }
         let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1 << t.on as u32);
-        let gy = r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
+        let gy = r.retrace || r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
         let mut e = 0.0;
         for t in &r.trig {
             e += match t.on {
@@ -1099,8 +1228,9 @@ impl Db {
         e += 1.5 * r.attack_tax as f32;
         let engine = r.value.unwrap_or(e);
         let hold = r.protect.0 != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
+        let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold,
+        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier,
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -1117,7 +1247,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
         match fx {
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
             Fx::EachOpp { fx } => check_tokens(db, card, vec![fx])?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,

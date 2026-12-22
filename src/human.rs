@@ -177,6 +177,12 @@ impl Game {
                 let c = self.pl[p as usize].gy[g];
                 new("ability", Some(c), 0, 0, "in the graveyard".into())
             }
+            Action::HandAbility(h, k) => {
+                let c = self.pl[p as usize].hand[h];
+                let a = &self.def(c).r.act[k as usize];
+                let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else { "discard, from hand" };
+                new("ability", Some(c), 0, self.act_cost(p, a, self.card_view(c, p), 0).mv(), how.into())
+            }
             Action::Equip(e, t) => {
                 let (i, j) = (self.idx(e).unwrap(), self.idx(t).unwrap());
                 new("equip", Some(self.bf[i].card), t, self.def(self.bf[i].card).r.equip.as_ref().map_or(0, |q| q.cost.mv()), format!("to {}", self.def(self.bf[j].card).name))
