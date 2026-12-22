@@ -267,6 +267,12 @@ pub enum Cond {
     YourTurn,
     // --- giada
     // --- sai
+    /// you control the artifact with the greatest mana value (or tied)
+    GreatestMv,
+    /// your first main phase
+    BeforeCombat,
+    /// the source dealt combat damage to a player this turn
+    HitSomeone,
     // --- gisa
     // --- ghalta
     // --- end
@@ -289,6 +295,7 @@ impl TryFrom<String> for Cond {
             "that_is_you" => Cond::ThatIsYou, "your_turn" => Cond::YourTurn,
             // --- giada
             // --- sai
+            "greatest_mv" => Cond::GreatestMv, "before_combat" => Cond::BeforeCombat, "hit_someone" => Cond::HitSomeone,
             // --- gisa
             // --- ghalta
             // --- end
@@ -422,6 +429,21 @@ pub enum Fx {
     If { c: Cond, then: Vec<Fx>, #[serde(default, rename = "else")] other: Vec<Fx> },
     // --- giada
     // --- sai
+    /// a matching card from hand onto the battlefield
+    PutFromHand { f: Filter },
+    /// the source has the P/T of the card just exiled ("it")
+    Imprint,
+    /// taps your untapped matching permanents; X becomes their number
+    TapAll { f: Filter },
+    /// makes this token and attaches the source to it
+    LivingWeapon { token: String },
+    /// destroys nonland permanents with mana value X of players this creature hit this turn
+    HellkiteBlast,
+    /// discards n cards, or one matching card
+    DiscardUnless { n: i32, f: Filter },
+    /// the best creature card (else any card) from an opponent's graveyard
+    ExileGraveyardCard,
+    ExileGraveyards,
     // --- gisa
     // --- ghalta
     // --- end
@@ -474,6 +496,8 @@ pub enum Ev {
     CountersPut,
     // --- giada
     // --- sai
+    /// this permanent went to the graveyard from the battlefield (die_self is for creatures)
+    GraveSelf,
     // --- gisa
     // --- ghalta
     // --- end
@@ -514,6 +538,8 @@ pub struct Act {
     /// sacrifice n others matching / tap n untapped others matching (summoning-sick ones may)
     pub sac_f: Option<FNum>,
     pub tap_f: Option<FNum>,
+    /// sac_f returns them to hand instead
+    pub sac_bounce: bool,
     /// {X}: the pilot tries every X up to 8
     pub less: Option<Num>,
     pub zone: Zone,
@@ -636,6 +662,12 @@ pub struct Rules {
     pub no_max_hand: bool,
     // --- giada
     // --- sai
+    /// artifacts without mana may be tapped for {1} each
+    pub improvise: bool,
+    /// permanents you tap for {C} add one more
+    pub extra_c: bool,
+    /// Aura: the creature doesn't untap unless its controller is the monarch
+    pub frozen: bool,
     // --- gisa
     // --- ghalta
     // --- end
@@ -814,7 +846,7 @@ impl Db {
         for t in &r.trig {
             e += match t.on {
                 Ev::EnterSelf => 0.0,
-                Ev::DieSelf | Ev::Targeted | Ev::Block => 0.7,
+                Ev::DieSelf | Ev::Targeted | Ev::Block | Ev::GraveSelf => 0.7,
                 Ev::Upkeep => 3.0,
                 Ev::AttackSelf | Ev::HitSelf => 1.5,
                 _ => 2.0,
@@ -838,6 +870,7 @@ impl Db {
 fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
         match fx {
+            Fx::LivingWeapon { token } if !db.index.contains_key(token) => return Err(format!("{card}: no token '{token}'")),
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
