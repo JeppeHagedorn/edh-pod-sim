@@ -302,12 +302,12 @@ fn tangleweave_is_a_twelve_twelve() {
     t.put(0, "Forest", 8);
     t.hand(0, "Tangleweave Armor");
     t.cast(0);
-    let g = t.0.bf.iter().find(|m| m.card == t.c("Tangleweave Germ")).unwrap();
+    let g = t.0.bf.iter().find(|m| m.card == t.c("Phyrexian Germ")).unwrap();
     assert_eq!((g.p, g.t), (12, 12));
     let e = t.put(0, "Llanowar Elves", 1);
     let a = t.0.bf.iter().find(|m| m.card == t.c("Tangleweave Armor")).unwrap().id;
     t.0.act(0, Action::Equip(a, e));
-    assert_eq!((t.pt(e), t.n(0, "Tangleweave Germ")), ((13, 13), 0));
+    assert_eq!((t.pt(e), t.n(0, "Phyrexian Germ")), ((13, 13), 0));
 }
 #[test]
 fn mosswort_plays_the_hidden_card() {

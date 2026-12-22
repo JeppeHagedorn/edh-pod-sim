@@ -1,6 +1,7 @@
 {
 "tokens": {
 "Treasure": {"type": "Artifact — Treasure", "mana": [{"n": 1, "c": "any", "sac": true}]},
+"Phyrexian Germ": {"type": "Creature — Phyrexian Germ", "pt": [0, 0], "colors": "B"},
 "Clue": {"type": "Artifact — Clue", "act": [{"cost": "{2}", "sac": true, "do": [{"do": "draw"}]}]}
 },
 "cards": {

@@ -2,8 +2,7 @@
 "tokens": {
 "Spider 1/2": {"type": "Creature — Spider", "pt": [1, 2], "colors": "G", "kw": "reach"},
 "Beast 3/3": {"type": "Creature — Beast", "pt": [3, 3], "colors": "G"},
-"Phyrexian Beast 4/4": {"type": "Creature — Phyrexian Beast", "pt": [4, 4], "colors": "G"},
-"Tangleweave Germ": {"type": "Creature — Phyrexian Germ", "pt": [0, 0], "colors": "B"}
+"Phyrexian Beast 4/4": {"type": "Creature — Phyrexian Beast", "pt": [4, 4], "colors": "G"}
 },
 "cards": {
 "Ghalta, Primal Hunger": {"less_self": "power#creature you"},
@@ -34,7 +33,7 @@
 "Steel Leaf Champion": {"kw": "evade_small"},
 "Surrak and Goreclaw": {"stat": [{"f": "creature you other", "kw": "trample"}], "trig": [{"on": "enter", "f": "creature you other nontoken", "do": [{"do": "counters", "to": "it"}, {"do": "pump", "kw": "haste", "to": "it"}]}]},
 "Surrak, the Hunt Caller": {"trig": [{"on": "combat", "if": "your_turn and power#creature you >= 8", "do": [{"do": "pump_attacker", "kw": "haste"}]}]},
-"Tangleweave Armor": {"trig": [{"on": "enter_self", "do": [{"do": "germ_weapon", "name": "Tangleweave Germ"}]}], "equip": {"cost": "{4}", "p": "commander_mv", "t": "commander_mv"}},
+"Tangleweave Armor": {"trig": [{"on": "enter_self", "do": [{"do": "living_weapon", "token": "Phyrexian Germ"}]}], "equip": {"cost": "{4}", "p": "commander_mv", "t": "commander_mv"}},
 "Thickest in the Thicket": {"trig": [{"on": "enter_self", "do": [{"do": "grow_by_power"}]}, {"on": "end", "if": "greatest_power", "do": [{"do": "draw", "n": 2}]}], "value": 5},
 "Unnatural Growth": {"trig": [{"on": "combat", "do": [{"do": "double", "to": "each creature you"}]}], "value": 7},
 "Verdant Sun's Avatar": {"trig": [{"on": "enter", "f": "creature you", "do": [{"do": "life", "n": "it.toughness"}]}]},

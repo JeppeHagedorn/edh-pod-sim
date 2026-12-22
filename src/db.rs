@@ -277,6 +277,12 @@ pub enum Cond {
     YourTurn,
     // --- giada
     // --- sai
+    /// you control the artifact with the greatest mana value (or tied)
+    GreatestMv,
+    /// your first main phase
+    BeforeCombat,
+    /// the source dealt combat damage to a player this turn
+    HitSomeone,
     // --- gisa
     // --- ghalta
     /// you control the creature with the greatest power (or tied)
@@ -302,6 +308,7 @@ impl TryFrom<String> for Cond {
             "that_is_you" => Cond::ThatIsYou, "your_turn" => Cond::YourTurn,
             // --- giada
             // --- sai
+            "greatest_mv" => Cond::GreatestMv, "before_combat" => Cond::BeforeCombat, "hit_someone" => Cond::HitSomeone,
             // --- gisa
             // --- ghalta
             "greatest_power" => Cond::GreatestPower, "creature_in_gy" => Cond::CreatureInGy,
@@ -444,6 +451,21 @@ pub enum Fx {
     PeekTop { f: Filter },
     // --- giada
     // --- sai
+    /// a matching card from hand onto the battlefield
+    PutFromHand { f: Filter },
+    /// the source has the P/T of the card just exiled ("it")
+    Imprint,
+    /// taps your untapped matching permanents; X becomes their number
+    TapAll { f: Filter },
+    /// makes this token and attaches the source to it
+    LivingWeapon { token: String },
+    /// destroys nonland permanents with mana value X of players this creature hit this turn
+    HellkiteBlast,
+    /// discards n cards, or one matching card
+    DiscardUnless { n: i32, f: Filter },
+    /// the best creature card (else any card) from an opponent's graveyard
+    ExileGraveyardCard,
+    ExileGraveyards,
     // --- gisa
     // --- ghalta
     /// a creature of yours deals damage equal to its power to a creature you don't control; `excess`: with trample the
@@ -471,7 +493,6 @@ pub enum Fx {
     EatCreature,
     ExileAllGraveyards,
     /// living weapon: make the token, attach this
-    GermWeapon { name: String },
     Stun,
     // --- end
 }
@@ -523,6 +544,8 @@ pub enum Ev {
     CountersPut,
     // --- giada
     // --- sai
+    /// this permanent went to the graveyard from the battlefield (die_self is for creatures)
+    GraveSelf,
     // --- gisa
     // --- ghalta
     /// at the beginning of every combat, whoever's turn it is
@@ -567,6 +590,8 @@ pub struct Act {
     /// sacrifice n others matching / tap n untapped others matching (summoning-sick ones may)
     pub sac_f: Option<FNum>,
     pub tap_f: Option<FNum>,
+    /// sac_f returns them to hand instead
+    pub sac_bounce: bool,
     /// {X}: the pilot tries every X up to 8
     pub less: Option<Num>,
     pub zone: Zone,
@@ -695,6 +720,12 @@ pub struct Rules {
     pub modes: i32,
     // --- giada
     // --- sai
+    /// artifacts without mana may be tapped for {1} each
+    pub improvise: bool,
+    /// permanents you tap for {C} add one more
+    pub extra_c: bool,
+    /// Aura: the creature doesn't untap unless its controller is the monarch
+    pub frozen: bool,
     // --- gisa
     // --- ghalta
     /// matching creatures have "{T}: add one mana of this colour"
@@ -878,7 +909,7 @@ impl Db {
         for t in &r.trig {
             e += match t.on {
                 Ev::EnterSelf => 0.0,
-                Ev::DieSelf | Ev::Targeted | Ev::Block => 0.7,
+                Ev::DieSelf | Ev::Targeted | Ev::Block | Ev::GraveSelf => 0.7,
                 Ev::Upkeep => 3.0,
                 Ev::AttackSelf | Ev::HitSelf => 1.5,
                 _ => 2.0,
@@ -902,8 +933,9 @@ impl Db {
 fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
         match fx {
+            Fx::LivingWeapon { token } if !db.index.contains_key(token) => return Err(format!("{card}: no token '{token}'")),
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::GermWeapon { name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
