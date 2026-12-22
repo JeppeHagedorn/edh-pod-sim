@@ -237,6 +237,10 @@ pub enum Num {
     CommanderMv,
     // --- zaffai
     // --- borg
+    /// mana value of "it"
+    ItMv,
+    /// opponents you attacked this turn
+    OppsAttacked,
     // --- satya
     // --- end
 }
@@ -273,6 +277,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "attacking_you" => Num::AttackingYou, "removed" => Num::Removed, "commander_mv" => Num::CommanderMv,
         // --- zaffai
         // --- borg
+        "it.mv" => Num::ItMv, "opps_attacked" => Num::OppsAttacked,
         // --- satya
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
@@ -332,6 +337,8 @@ pub enum Cond {
     CreatureInGy,
     // --- zaffai
     // --- borg
+    /// one of your main phases
+    MainPhase,
     // --- satya
     // --- end
 }
@@ -365,6 +372,7 @@ impl TryFrom<String> for Cond {
             "greatest_power" => Cond::GreatestPower, "creature_in_gy" => Cond::CreatureInGy,
             // --- zaffai
             // --- borg
+            "main_phase" => Cond::MainPhase,
             // --- satya
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
@@ -395,6 +403,8 @@ pub enum Sel {
     Target(Filter),
     /// a creature the attacked player controls
     Defending(Filter),
+    /// the blocking creature, in a "blocked" trigger
+    Blocker,
 }
 impl Default for Sel {
     fn default() -> Self {
@@ -409,7 +419,7 @@ impl TryFrom<String> for Sel {
         Ok(match s.as_str() {
             "any_target" => Sel::AnyTarget, "self" => Sel::Src, "it" => Sel::It, "opps" => Sel::Opps,
             "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer,
-            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps,
+            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps, "blocker" => Sel::Blocker,
             _ => Sel::Target(s.try_into()?),
         })
     }
@@ -464,8 +474,9 @@ pub enum Fx {
     Counters { #[serde(default)] n: Num, #[serde(default)] to: Sel },
     /// a charge / gold / page counter on the source
     Charge { #[serde(default)] n: Num },
+    /// `brief`: the pilot sees no lasting value in the keywords (hexproof and indestructible for a turn)
     Pump { #[serde(default = "zero")] p: Num, #[serde(default = "zero")] t: Num, #[serde(default)] kw: Kw,
-           #[serde(default)] to: Sel },
+           #[serde(default)] to: Sel, #[serde(default)] brief: bool },
     /// the source becomes this until end of turn (base P/T optional)
     Become { pt: Option<[i32; 2]>, sub: String, #[serde(default)] kw: Kw },
     Life { n: Num, #[serde(default = "you")] who: Sel },
@@ -580,6 +591,30 @@ pub enum Fx {
     Stun,
     // --- zaffai
     // --- borg
+    /// a creature (card) enters, or comes, under your control with a +1/+1 counter as a Borg artifact creature
+    Assimilate { from: Pile, #[serde(default)] f: Filter },
+    /// the creature assimilated by this Saga is exiled and returns under its owner's control
+    ReturnAssimilated,
+    /// exile a target opponent's graveyard; the source remembers the cards
+    ExileGraveyardWith,
+    /// mill n, up to `take` matching ones to hand
+    MillTake { n: i32, f: Filter, take: i32 },
+    /// discard a card; if it matches, run the rest
+    DiscardThen { f: Filter, then: Vec<Fx> },
+    /// charge counters on up to one target artifact
+    ChargeTarget { n: Num },
+    /// for a spell just cast ("it"): pay this any number of times, a token copy for each
+    Replicate { cost: Cost },
+    /// the next matching spell you cast this turn costs n less (counted when it is cast)
+    NextLess { f: Filter, n: Num },
+    /// until end of turn the source is a copy of one of your creatures, not legendary and also a Robot artifact
+    BecomeCopy,
+    /// protection from a colour of your choice until end of turn
+    Protection { to: Sel },
+    /// runs an effect; "amount" is then how many permanents matching `count` it took off the battlefield
+    Tally { fx: Vec<Fx>, count: Filter },
+    /// a card from your graveyard on top of your library
+    Recall { f: Filter },
     // --- satya
     // --- end
 }
@@ -588,6 +623,21 @@ pub enum Fx {
 pub enum To {
     #[default]
     Hand,
+    Battlefield,
+}
+/// Where an assimilated creature comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Pile {
+    /// the first creature card in a target opponent's library
+    Library,
+    /// each opponent reveals until a creature card, you take one of these
+    EachLibrary,
+    /// for each opponent, a creature card that went from the battlefield to their graveyard this turn
+    Fallen,
+    /// the cards exiled with the source
+    Exiled,
+    /// a target creature on the battlefield
     Battlefield,
 }
 fn you() -> Sel {
@@ -641,6 +691,8 @@ pub enum Ev {
     Main,
     // --- zaffai
     // --- borg
+    /// a matching creature ("it") becomes blocked, once for each blocker (`"to": "blocker"`)
+    Blocked,
     // --- satya
     // --- end
 }
@@ -693,6 +745,15 @@ pub struct Act {
     pub cond: Option<Cond>,
     /// only worth using after blocks (firebreathing)
     pub combat: bool,
+    // --- borg
+    /// tap another untapped creature you control (made from `Rules::station`)
+    pub station: bool,
+    /// remove a counter of any kind from it
+    pub any_counter: bool,
+    /// a creature's {T} ability that the pilot weighs against attacking with it
+    pub or_attack: bool,
+    /// its own mana can't pay for this: it wants to stay untapped
+    pub untapped: bool,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -718,6 +779,11 @@ pub struct ManaAb {
     pub filter: Option<Cost>,
     /// life lost when it is used
     pub life: i32,
+    // --- borg
+    /// n for each charge counter on it
+    pub per_charge: bool,
+    /// all of it in one colour
+    pub same: bool,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -769,6 +835,27 @@ pub struct Equip {
 pub struct Alt {
     pub cost: Cost,
     pub tap: FNum,
+}
+
+/// Spacecraft: tap another creature to put charge counters equal to its power on this. Abilities that need counters
+/// have the condition "charge >= n".
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Station {
+    /// the (last) threshold
+    pub n: i32,
+    /// it is no creature then
+    pub never_creature: bool,
+    /// the pilot's value of the abilities at the threshold, on top of its P/T
+    pub worth: f32,
+}
+/// Matching permanents have "{T}: Add one mana of this kind (C: colourless)", only for matching spells and abilities.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lend {
+    pub f: Filter,
+    pub c: char,
+    pub only: Filter,
 }
 
 /// One entry of data/cards.json.
@@ -862,6 +949,28 @@ pub struct Rules {
     pub overrun: bool,
     // --- zaffai
     // --- borg
+    pub station: Option<Station>,
+    /// charge counters this enters with
+    pub charges: Option<Num>,
+    /// charge counters put on your artifacts: that many more each time
+    pub extra_charge: i32,
+    /// {X} on top of the cost, a multiple of this generic mana; X = how often it was kicked
+    pub multikicker: Option<Cost>,
+    pub mana_lend: Option<Lend>,
+    /// matching permanents have this ward too
+    pub grant_ward: Option<(Filter, Cost)>,
+    /// matching permanents of yours untap in every other player's untap step
+    pub untap_others: Option<Filter>,
+    /// additional cost: X life
+    pub life_x: bool,
+    /// this much life instead of `discard_cost`
+    pub or_life: i32,
+    /// what "discard this card" does instead of drawing (cost: `cycle`; at instant speed)
+    pub cycle_do: Vec<Fx>,
+    /// a Saga without read ahead
+    pub in_order: bool,
+    /// `protect` saves only what matches, and the whole spell happens
+    pub protect_f: Option<Filter>,
     // --- satya
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
@@ -955,6 +1064,9 @@ pub struct Db {
     pub decks: Vec<Deck>,
     pub treasure: CardId,
     pub unmapped: Vec<String>,
+    // --- borg
+    pub borg: u128,
+    pub robot: u128,
 }
 
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
@@ -1007,7 +1119,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], treasure: 0, unmapped: vec![] };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], treasure: 0, unmapped: vec![], borg: sub_bit("Borg"), robot: sub_bit("Robot") };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -1049,6 +1161,7 @@ impl Db {
             fxs.extend(c.r.trig.iter().map(|t| &t.fx));
             fxs.extend(c.r.act.iter().map(|t| &t.fx));
             fxs.extend(c.r.chapters.iter());
+            fxs.push(&c.r.cycle_do);
             check_tokens(&db, &c.name, fxs)?;
         }
         for (slug, d) in files {
@@ -1068,6 +1181,10 @@ impl Db {
     }
     #[allow(clippy::too_many_arguments)]
     fn add(&mut self, name: &str, cost: Cost, ty: &str, p: i32, t: i32, colors: u8, kw: u32, r: Rules, token: bool) {
+        // --- borg
+        let (mut cost, mut r) = (cost, r);
+        if r.station.is_some() { r.act.push(Act { station: true, sorcery: true, fx: vec![Fx::Charge { n: Num::ItPower }], ..Act::default() }) }
+        if let Some(k) = &r.multikicker { cost.x += k.g }
         let (left, right) = ty.split_once(" — ").unwrap_or((ty, ""));
         let types = left.split(' ').filter_map(|w| type_bit(&w.to_lowercase())).fold(0, |a, b| a | b);
         let mut subs = 0;
@@ -1119,7 +1236,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
-            Fx::EachOpp { fx } => check_tokens(db, card, vec![fx])?,
+            Fx::EachOpp { fx } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }
