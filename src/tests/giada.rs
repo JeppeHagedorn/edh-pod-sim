@@ -3,7 +3,7 @@ use super::*;
 fn g() -> T {
     T::of("giada")
 }
-fn kw(t: &T, id: u32) -> u32 {
+fn kw(t: &T, id: u32) -> u64 {
     t.0.bf[t.0.idx(id).unwrap()].kw
 }
 fn counters(t: &T, id: u32) -> i32 {

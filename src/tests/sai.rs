@@ -5,7 +5,7 @@ fn t() -> T {
     t.0.pl[0].hand.clear();
     t
 }
-fn kw(t: &T, id: u32) -> u32 {
+fn kw(t: &T, id: u32) -> u64 {
     t.0.bf[t.0.idx(id).unwrap()].kw
 }
 fn act(t: &mut T, id: u32, k: u8, x: i32) {

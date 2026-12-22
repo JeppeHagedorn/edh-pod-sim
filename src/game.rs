@@ -65,14 +65,14 @@ pub struct Perm {
     // until end of turn
     pub tp: i32,
     pub tt: i32,
-    pub tkw: u32,
+    pub tkw: u64,
     pub tbase: Option<[i32; 2]>,
     pub tsub: u128,
     // derived (refresh)
     base: [i32; 2],
     pub p: i32,
     pub t: i32,
-    pub kw: u32,
+    pub kw: u64,
     pub subs: u128,
     pub types: u8,
     /// an Aura took its abilities
@@ -113,7 +113,7 @@ pub struct Perm {
     /// protection from these colours until end of turn
     pub tprot: u8,
     /// keywords until end of turn that the pilot doesn't count as value
-    pub tsafe: u32,
+    pub tsafe: u64,
     /// Shore Leave Planet as a copy (`orig`: the land)
     pub robot: bool,
     // --- satya
@@ -132,7 +132,7 @@ pub struct Perm {
     pub csub: Option<u128>,
     pub csub_after: Option<u128>,
     /// keywords from counters
-    pub ckw: u32,
+    pub ckw: u64,
     /// won't untap in its controller's next untap step
     pub exerted: bool,
     /// a creature blocks it
@@ -142,6 +142,13 @@ pub struct Perm {
     pub turned: bool,
     /// an Aura made it a colourless land
     pub moon: bool,
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
 }
 
@@ -153,7 +160,7 @@ pub struct View {
     pub ctrl: u8,
     pub types: u8,
     pub subs: u128,
-    pub kw: u32,
+    pub kw: u64,
     pub colors: u8,
     pub p: i32,
     pub t: i32,
@@ -258,6 +265,13 @@ pub struct Player {
     pub plan: Option<CardId>,
     /// the deck has a card that goes from the graveyard into the library
     pub reshuffle: bool,
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
 }
 
@@ -428,6 +442,13 @@ pub struct Game {
     unblocked: Vec<u32>,
     /// the end step is about to begin
     pub ending: bool,
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
 }
 
@@ -546,6 +567,13 @@ impl Game {
                 times: 1, loot: vec![], hits: vec![],
                 // --- hermes
                 plan: None, reshuffle: dk.cards.iter().any(|&c| db.cards[c as usize].r.reshuffle),
+                // --- wort
+                // --- sidisi
+                // --- brago
+                // --- hapatra
+                // --- alexios
+                // --- lightpaws
+                // --- shigeki
                 // --- end
             }
         }).collect();
@@ -710,6 +738,13 @@ impl Game {
             Num::EnergyPaid => self.pl[c.ctrl as usize].energy_paid,
             // --- gornog
             // --- hermes
+            // --- wort
+            // --- sidisi
+            // --- brago
+            // --- hapatra
+            // --- alexios
+            // --- lightpaws
+            // --- shigeki
             // --- end
         }
     }
@@ -777,6 +812,13 @@ impl Game {
                 let left = self.pl[me as usize].library.iter().filter(|&&k| self.def(k).types & CREATURE != 0).count() as i32;
                 left > 0 && have >= left.min(*n)
             }
+            // --- wort
+            // --- sidisi
+            // --- brago
+            // --- hapatra
+            // --- alexios
+            // --- lightpaws
+            // --- shigeki
             // --- end
         }
     }
@@ -975,6 +1017,13 @@ impl Game {
         // --- gornog
         // --- hermes
         if grounded { for m in &mut self.bf { if m.types & CREATURE != 0 && m.kw & (FLYING | ISLANDWALK) == 0 { m.kw |= CANT_ATTACK } } }
+        // --- wort
+        // --- sidisi
+        // --- brago
+        // --- hapatra
+        // --- alexios
+        // --- lightpaws
+        // --- shigeki
         // --- end
     }
 
@@ -1403,6 +1452,13 @@ impl Game {
             if x >> k & 1 == 1 { g += m.cost.g as i32; for i in 0..5 { cost.c[i] += m.cost.c[i] } }
         }
         // --- hermes
+        // --- wort
+        // --- sidisi
+        // --- brago
+        // --- hapatra
+        // --- alexios
+        // --- lightpaws
+        // --- shigeki
         // --- end
         cost.g = g.clamp(0, 200) as u8;
         cost.x = 0;
@@ -1492,6 +1548,13 @@ impl Game {
         // --- satya
         // --- gornog
         // --- hermes
+        // --- wort
+        // --- sidisi
+        // --- brago
+        // --- hapatra
+        // --- alexios
+        // --- lightpaws
+        // --- shigeki
         // --- end
         self.pl[p as usize].life += n;
         let v = self.card_view(self.deck(p).commander, p);
@@ -1533,6 +1596,13 @@ impl Game {
         let aura = d.r.equip.as_ref().filter(|q| q.aura.is_some());
         d.types & LAND == 0 && !d.r.spell.iter().any(|f| matches!(f, Fx::Counter { .. })) && aura.map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
     }
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
     pub fn add_counters(&mut self, i: usize, n: i32) {
         self.bf[i].counters += n;
@@ -1647,6 +1717,13 @@ impl Game {
             csub: None, csub_after: None, ckw: 0, exerted: false, blocked: false,
             // --- hermes
             turned: face_down.is_some(), moon: false,
+            // --- wort
+            // --- sidisi
+            // --- brago
+            // --- hapatra
+            // --- alexios
+            // --- lightpaws
+            // --- shigeki
             // --- end
         };
         if def.r.copy_eot {
@@ -1729,6 +1806,13 @@ impl Game {
         // --- gornog
         if def.r.pay_untapped > 0 && !self.bf[i].tapped { self.pay_or_tapped(i, def.r.pay_untapped) }
         // --- hermes
+        // --- wort
+        // --- sidisi
+        // --- brago
+        // --- hapatra
+        // --- alexios
+        // --- lightpaws
+        // --- shigeki
         // --- end
         self.refresh();
         let v = self.view(i);
@@ -1866,6 +1950,13 @@ impl Game {
             self.enter(token, q, q, 0, false, false, None);
         }
         let how = if m.unearthed { How::Exile } else { how };
+        // --- wort
+        // --- sidisi
+        // --- brago
+        // --- hapatra
+        // --- alexios
+        // --- lightpaws
+        // --- shigeki
         // --- end
         if self.def(card).token || m.myriad || m.copy { return }
         if self.is_commander(m) {
@@ -1941,6 +2032,13 @@ impl Game {
                 self.queue.push(Pending { src, ctrl, idx: k as u8, it, that, n, x: 0 });
             }
         }
+        // --- wort
+        // --- sidisi
+        // --- brago
+        // --- hapatra
+        // --- alexios
+        // --- lightpaws
+        // --- shigeki
         // --- end
         for q in 0..self.pl.len() {
             if !self.pl[q].gy_cards || !self.pl[q].alive { continue }
@@ -2036,6 +2134,13 @@ impl Game {
                 // --- satya
                 // --- gornog
                 // --- hermes
+                // --- wort
+                // --- sidisi
+                // --- brago
+                // --- hapatra
+                // --- alexios
+                // --- lightpaws
+                // --- shigeki
                 // --- end
                 self.put(&m, How::Destroy);
             }
@@ -3591,6 +3696,13 @@ impl Game {
             // --- hermes
             Fx::Aim { .. } | Fx::RevealUntil { .. } | Fx::MassPolymorph { .. } | Fx::Manifest { .. } | Fx::TurnInto { .. } | Fx::TurnUp | Fx::PhaseOut { .. } | Fx::Uncommand
             | Fx::Tutor { .. } | Fx::UntapLands { .. } | Fx::SacrificeUnless { .. } | Fx::BaseAll { .. } | Fx::RemoveSmall { .. } | Fx::DrawLater | Fx::PutSelf => self.apply_morph(fx, c),
+            // --- wort
+            // --- sidisi
+            // --- brago
+            // --- hapatra
+            // --- alexios
+            // --- lightpaws
+            // --- shigeki
             // --- end
         }
     }
@@ -4081,6 +4193,13 @@ impl Game {
                 // --- gornog
                 if std::mem::take(&mut m.exerted) && was { m.tapped = true }
                 // --- hermes
+                // --- wort
+                // --- sidisi
+                // --- brago
+                // --- hapatra
+                // --- alexios
+                // --- lightpaws
+                // --- shigeki
                 // --- end
             }
             m.attacked = false;
@@ -4394,7 +4513,7 @@ impl Game {
         self.settle();
     }
     pub fn combat_damage(&mut self, blocks: &[(u32, u8, Vec<u32>)]) {
-        let was_first = |k: u32| k & (FIRST | DOUBLE) != 0;
+        let was_first = |k: u64| k & (FIRST | DOUBLE) != 0;
         let any_first = blocks.iter().any(|(a, _, b)| b.iter().chain([a]).any(|&id| self.idx(id).map_or(false, |i| was_first(self.bf[i].kw))));
         let mut struck: Vec<u32> = vec![];
         for step in if any_first { 0..2 } else { 1..2 } {

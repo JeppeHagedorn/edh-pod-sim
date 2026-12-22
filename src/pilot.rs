@@ -236,6 +236,13 @@ impl Game {
         if self.monarch == Some(p) { v += 4.0 }
         // --- satya
         if q.energy > 0 || !self.extra_turns.is_empty() { v += self.energy_value(p) + 10.0 * self.extra_turns.iter().filter(|&&x| x == p).count() as f32 }
+        // --- wort
+        // --- sidisi
+        // --- brago
+        // --- hapatra
+        // --- alexios
+        // --- lightpaws
+        // --- shigeki
         // --- end
         v
     }
@@ -279,6 +286,13 @@ impl Game {
             }
         })
     }
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
     /// How much each opponent's position counts against p (sums to 1).
     pub fn weights(&self, p: u8) -> [f32; 4] {
@@ -288,7 +302,7 @@ impl Game {
         if s > 0.0 { for x in &mut w { *x /= s } }
         w
     }
-    pub fn can_block(&self, b: &Perm, a_kw: u32) -> bool {
+    pub fn can_block(&self, b: &Perm, a_kw: u64) -> bool {
         b.types & CREATURE != 0 && !b.tapped && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0 && !(a_kw & PROTECTION != 0 && self.def(b.card).colors != 0)
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2)
             && (a_kw & SCARES == 0 || b.subs & self.db.coward == 0)
@@ -313,7 +327,7 @@ impl Game {
         }
         for q in self.opps(p) {
             let strength = self.strength(q);
-            let mut att: Vec<(i32, u32)> = self.bf.iter()
+            let mut att: Vec<(i32, u64)> = self.bf.iter()
                 .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(m.goaded >> p & 1 == 1 && self.opps(q).len() > 1))
                 .map(|m| (m.p * strength * if m.kw & DOUBLE != 0 { 2 } else { 1 }, m.kw)).collect();
             att.sort_by_key(|a| -a.0);

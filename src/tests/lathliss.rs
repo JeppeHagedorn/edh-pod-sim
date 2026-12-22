@@ -288,7 +288,7 @@ fn monarch_draws_and_changes_hands() {
 }
 
 // ---- interactions that shortcuts used to break
-fn kw(t: &T, id: u32) -> u32 {
+fn kw(t: &T, id: u32) -> u64 {
     t.0.bf[t.0.idx(id).unwrap()].kw
 }
 fn find(t: &T, name: &str) -> u32 {

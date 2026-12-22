@@ -16,8 +16,8 @@ pub const BASIC: u8 = 128;
 pub const PERMANENT: u8 = LAND | CREATURE | ARTIFACT | ENCHANTMENT | PLANESWALKER;
 
 macro_rules! keywords { ($($n:ident $s:literal $i:expr),* $(,)?) => {
-    $(pub const $n: u32 = 1 << $i;)*
-    pub fn keyword(s: &str) -> Option<u32> { match s { $($s => Some($n),)* _ => None } }
+    $(pub const $n: u64 = 1 << $i;)*
+    pub fn keyword(s: &str) -> Option<u64> { match s { $($s => Some($n),)* _ => None } }
     // no two keywords with the same bit
     const _: () = assert!((0u64 $(+ (1u64 << $i))*).count_ones() == 0 $(+ { let _ = $n; 1 })*);
 }}
@@ -45,6 +45,13 @@ keywords! {
     // --- hermes
     // can't be blocked while the defending player controls an Island / can't be targeted by anyone / needs three blockers
     ISLANDWALK "islandwalk" 25, THREE_BLOCKERS "three_blockers" 26,
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
 }
 
@@ -120,8 +127,8 @@ pub struct F {
     pub not_types: u8,
     pub sub: u128,
     pub not_sub: u128,
-    pub kw: u32,
-    pub not_kw: u32,
+    pub kw: u64,
+    pub not_kw: u64,
     pub who: Who,
     pub other: bool,
     pub token: Option<bool>,
@@ -311,6 +318,13 @@ pub enum Num {
     EnergyPaid,
     // --- gornog
     // --- hermes
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
 }
 impl Default for Num {
@@ -358,6 +372,13 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "energy" => Num::Energy, "energy_paid" => Num::EnergyPaid,
         // --- gornog
         // --- hermes
+        // --- wort
+        // --- sidisi
+        // --- brago
+        // --- hapatra
+        // --- alexios
+        // --- lightpaws
+        // --- shigeki
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -433,6 +454,13 @@ pub enum Cond {
     // --- hermes
     /// you control as many creatures as there are creature cards in your library, or this many
     EnoughCreatures(i32),
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -474,6 +502,13 @@ impl TryFrom<String> for Cond {
             "creature_died" => Cond::CreatureDied, "your_main" => Cond::YourMain, "your_combat" => Cond::YourCombat,
             // --- hermes
             "enough_creatures" => Cond::EnoughCreatures(3),
+            // --- wort
+            // --- sidisi
+            // --- brago
+            // --- hapatra
+            // --- alexios
+            // --- lightpaws
+            // --- shigeki
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -527,7 +562,7 @@ impl TryFrom<String> for Sel {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Kw(pub u32);
+pub struct Kw(pub u64);
 impl<'de> Deserialize<'de> for Kw {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = String::deserialize(d)?;
@@ -916,6 +951,13 @@ pub enum Fx {
     DrawLater,
     /// (ability in hand) put this card onto the battlefield
     PutSelf,
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1029,6 +1071,13 @@ pub enum Ev {
     // --- hermes
     /// you attack with at least one matching creature (once per combat)
     AttackWith,
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1427,6 +1476,13 @@ pub struct Rules {
     pub steal_countered: bool,
     /// goes from the graveyard into the library
     pub reshuffle: bool,
+    // --- wort
+    // --- sidisi
+    // --- brago
+    // --- hapatra
+    // --- alexios
+    // --- lightpaws
+    // --- shigeki
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -1443,7 +1499,7 @@ pub struct Card {
     pub token: bool,
     pub p: i32,
     pub t: i32,
-    pub kw: u32,
+    pub kw: u64,
     pub r: Rules,
     pub trig_mask: u64,
     pub gy: bool,
@@ -1549,7 +1605,7 @@ pub struct Db {
 }
 
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
-fn text_keywords(text: &str) -> u32 {
+fn text_keywords(text: &str) -> u64 {
     let mut out = 0;
     for line in text.lines() {
         let line = line.split(" (").next().unwrap().trim();
@@ -1691,7 +1747,7 @@ impl Db {
         Ok(db)
     }
     #[allow(clippy::too_many_arguments)]
-    fn add(&mut self, name: &str, cost: Cost, ty: &str, p: i32, t: i32, colors: u8, kw: u32, r: Rules, token: bool) {
+    fn add(&mut self, name: &str, cost: Cost, ty: &str, p: i32, t: i32, colors: u8, kw: u64, r: Rules, token: bool) {
         // --- borg
         let (mut cost, mut r) = (cost, r);
         if r.station.is_some() { r.act.push(Act { station: true, sorcery: true, fx: vec![Fx::Charge { n: Num::ItPower }], ..Act::default() }) }
