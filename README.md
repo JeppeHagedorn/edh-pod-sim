@@ -1,7 +1,7 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-First goal: the five mono-coloured Foundations Commander precons against each other.
+The five mono-coloured Foundations Commander precons, three newer precons with several colours, and two home-made decks.
 
 | slug | commander | status |
 |---|---|---|
@@ -10,7 +10,11 @@ First goal: the five mono-coloured Foundations Commander precons against each ot
 | `sai` | Sai, Master Thopterist (Keen Engineering) | mapped |
 | `gisa` | Ghoulcaller Gisa (Wretched Ranks) | mapped |
 | `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | mapped |
-| `satya` | Satya, Aetherflux Genius (Creative Energy) | mapped |
+| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | mapped |
+| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | mapped |
+| `borg` | the Borg (We Are the Borg, precon) | mapped |
+| `gornog` | Gornog, the Red Reaper (Warriors) | mapped |
+| `hermes` | Hermes, Overseer of Elpis (Polymorph) | mapped |
 
 ## Web page
 https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a

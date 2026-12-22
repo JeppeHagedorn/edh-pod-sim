@@ -6,7 +6,7 @@ them out. A hand is kept if it is worth at least as much as the next mulligan, w
 is free. Writes "mulligan" into data/decks/DECK.json for the decks named (default: all). Needs numpy."""
 import argparse, itertools, json, os, random, subprocess
 import numpy as np
-a = argparse.ArgumentParser(); a.add_argument("decks", nargs="*"); a.add_argument("-n", type=int, default=20000); a.add_argument("--seed", type=int, default=5000001); a.add_argument("--dry", action="store_true"); a.add_argument("--save"); a.add_argument("--load")
+a = argparse.ArgumentParser(); a.add_argument("decks", nargs="*"); a.add_argument("-n", type=int, default=20000); a.add_argument("--seed", type=int, default=5000001); a.add_argument("--dry", action="store_true"); a.add_argument("--save"); a.add_argument("--load"); a.add_argument("--lam", type=float, help="how much hands a deck must show before its own table differs (default: what predicts held-out hands best)")
 a = a.parse_args(); BIN = "target/pgo/release/podsim" if os.path.exists("target/pgo/release/podsim") else "target/release/podsim"
 al = sorted(f[:-5] for f in os.listdir("data/decks") if f.endswith(".json")); want = a.decks or al
 if a.load: rows = open(a.load).read().split()
@@ -35,7 +35,7 @@ b0 = fit(Z[~test], won[~test], 0, pen); best = {}
 for lam in (3, 10, 30, 100, 300, 1000, 1e6):
     e = [loss(Z[q] @ b0 + X[q] @ fit(X[(deck == k) & ~test], won[(deck == k) & ~test], Z[(deck == k) & ~test] @ b0, np.full(X.shape[1], lam)), won[q]) for k in range(nd) for q in [(deck == k) & test]]
     best[lam] = np.mean(e)
-lam = min(best, key=best.get)
+lam = a.lam or min(best, key=best.get)
 print(f"{len(won)} hands; log loss on held-out hands: intercepts only {loss(np.log(np.array([won[deck==k].mean() for k in range(nd)])/(1-np.array([won[deck==k].mean() for k in range(nd)])))[deck[test]], won[test]):.5f}, " + ", ".join(f"{k:g}: {v:.5f}" for k, v in best.items()) + f" -> {lam:g}")
 b = fit(Z, won, 0, pen);
 grid = np.array([[7 - s, l, c, r] for s in range(3) for l in range(8) for c in range(6) for r in range(3)]).T

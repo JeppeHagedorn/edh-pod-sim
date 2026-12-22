@@ -3,17 +3,77 @@
 "6d7c1ad4-5bbf-4d84-8494-953e95ed2717",
 "Bartek Fedyczak"
 ],
+"Academy Ruins": [
+"a95b7645-154f-4904-bf71-db7eb24d4df2",
+"Zoltan Boros & Gabor Szikszai"
+],
 "Adaptive Omnitool": [
 "9e84f840-d7c6-4a82-8891-3d12281020ee",
 "Adrián Rodríguez Pérez"
+],
+"Adarkar Wastes": [
+"42e0aa15-639a-4e88-9bd8-ce5e7c7d7649",
+"Piotr Dura"
+],
+"Aether Barrier": [
+"36298f9f-12cc-43bd-adda-ccabd67a9568",
+"David Martin"
+],
+"Aether Gale": [
+"4e336e87-e5af-46a0-8caf-5d9ad8d671fd",
+"Jack Wang"
+],
+"Aether Hub": [
+"25ea04d8-5d85-49d3-8d8d-7fe123d0ed6c",
+"Sam Burley"
+],
+"Aether Refinery": [
+"94553de8-52e8-4209-919a-cdf9289af116",
+"Daniel Ljunggren"
 ],
 "Aether Spellbomb": [
 "05647867-77a0-4f1c-afb9-6054f1f65f5f",
 "Jim Nelson"
 ],
+"Aetherborn": [
+"f1101ead-ac4c-4975-afd1-e0f6f956251d",
+"Yeong-Hao Han"
+],
+"Aethergeode Miner": [
+"80bb3abd-ebaf-4dc2-97eb-ed4a2b005177",
+"Winona Nelson"
+],
 "Aetherize": [
 "55c94e96-6563-43d5-8787-17868846e010",
 "Alexandre Honoré"
+],
+"Aethersphere Harvester": [
+"4160bb5f-4b49-4535-94f5-776d7abd1d1a",
+"Christine Choi"
+],
+"Aetherspouts": [
+"b5cb6da6-d43b-4ad1-bb77-9eeb6d15240c",
+"Dan Murayama Scott"
+],
+"Aethersquall Ancient": [
+"55127a25-dc64-4f26-ae50-ed7247c22ae6",
+"Sam Burley"
+],
+"Aetherstorm Roc": [
+"79fb7541-7a27-40a5-aabd-fce26df03485",
+"Scott Murphy"
+],
+"Aethertide Whale": [
+"38722c25-13a7-47af-a4cd-90722f289499",
+"Steven Belledin"
+],
+"Aetherworks Marvel": [
+"884f6948-3e03-48c6-8be2-6f2539386c9d",
+"James Paick"
+],
+"Akroma's Will": [
+"608cdbdb-6f7e-438a-bab0-0e7782435f0f",
+"Antonio José Manzanedo"
 ],
 "All Is Dust": [
 "8764ca43-bbbb-43b5-895b-c7049cc76580",
@@ -27,6 +87,14 @@
 "2f7c9824-b7b0-47f9-ad3f-59037871b7ca",
 "Zezhou Chen"
 ],
+"Ambulatory Reactor": [
+"9a81140d-9279-4ca5-be68-ec990cf541a6",
+"David Auden Nash"
+],
+"Amped Raptor": [
+"1ac0e78b-0fdd-44f9-8b7b-c4f28a32782e",
+"Alex Konstad"
+],
 "Angel 3/3": [
 "481ff636-8343-4eb2-93cf-48b94c9ecfdb",
 "Tehani Farr"
@@ -38,6 +106,10 @@
 "Angel of Finality": [
 "ed1e014c-8cf9-4193-ac8e-86a7b2311f59",
 "Howard Lyon"
+],
+"Angel of Invention": [
+"98c42f02-6eda-4ef7-929f-b3a2ece9f650",
+"Volkan Baǵa"
 ],
 "Angel of Vitality": [
 "dbb38f33-9f51-48cb-9f69-9a62f2c4b907",
@@ -63,6 +135,14 @@
 "ed8d665e-9df6-4ae9-a567-977c687fa8e2",
 "Svetlin Velinov"
 ],
+"Anguished Unmaking": [
+"407183c6-c962-4f8c-867e-abc309b6c573",
+"Wesley Burt"
+],
+"Apex of Power": [
+"dc922e89-c816-476a-82c3-3c6b9fd196a9",
+"Svetlin Velinov"
+],
 "Arachnogenesis": [
 "0cc5faf4-c42b-4bbe-bd1f-92be522330b3",
 "Johannes Voss"
@@ -70,6 +150,10 @@
 "Arasta of the Endless Web": [
 "0bb78900-984b-4eb0-b0c1-29eb5cbd6939",
 "Sam Rowan"
+],
+"Arcane Sanctum": [
+"c75eeb97-3249-4762-84b0-387f27fb255f",
+"Anthony Francisco"
 ],
 "Arcane Signet": [
 "ee7710cf-e73d-479f-bc8d-0e78a0e324d9",
@@ -83,9 +167,25 @@
 "33c01126-1918-4c67-8ee8-14ffc1325b97",
 "Ryan Pancoast"
 ],
+"Assimilate the Wounded": [
+"16cb0526-7623-4d02-97d4-b87021d5efc4",
+"Bryan Sola"
+],
+"Assimilation Assessor": [
+"0d1f1428-a912-4c42-a0bc-4e4cb5bdd1b1",
+"Miklós Ligeti"
+],
+"Astral Cornucopia": [
+"15175742-11ae-4819-a5bd-412084b0b686",
+"Aleksi Briclot"
+],
 "Atsushi, the Blazing Sky": [
 "bedb57f3-bda8-4eba-ba4d-895e38f882f2",
 "Victor Adame Minguez"
+],
+"Aurora Shifter": [
+"d76fd397-64ea-4dca-b901-86ce101cb70e",
+"Justyna Dura"
 ],
 "Austere Command": [
 "a47d6756-400c-4d45-8708-8a8e95c926c8",
@@ -94,6 +194,10 @@
 "Ayara, First of Locthwain": [
 "58c50444-3660-4039-ae18-278b92d32132",
 "Ryan Pancoast"
+],
+"Azorius Chancery": [
+"50ef0ac3-e911-4d67-a751-8d86160ae843",
+"John Avon"
 ],
 "Bad Moon": [
 "65d2620a-92e8-4a05-be90-5bdcad70ae30",
@@ -107,6 +211,14 @@
 "cd35c8ca-a456-45b5-b018-98027a56c719",
 "Craig J Spearing"
 ],
+"Battle of Wolf 359": [
+"ffbf8948-e427-466d-8216-18025fb2bb6a",
+"Henry Peters"
+],
+"Battlefield Forge": [
+"ef7d3676-b1db-4329-9201-18f8a6c54ea6",
+"Thomas Stoop"
+],
 "Beast 3/3": [
 "215c8aec-f26f-4777-aa90-252e537f5df9",
 "Arthur Yuan"
@@ -118,6 +230,18 @@
 "Beast Within": [
 "cd6d61e9-239d-472b-a603-94290efbdad9",
 "Jesper Ejsing"
+],
+"Bespoke Battlewagon": [
+"3feccebc-c792-420d-b96c-51494b5c41db",
+"Zoltan Boros"
+],
+"Bident of Thassa": [
+"94751d5e-7693-44af-b1b5-e440677dc7a2",
+"Yeong-Hao Han"
+],
+"Bird 1/1": [
+"905bbfdf-17c4-4493-a842-3112947d8e13",
+"Leesha Hannigan"
 ],
 "Birds of Paradise": [
 "6672f025-525d-41ca-bd81-d4029e04f5f2",
@@ -135,13 +259,41 @@
 "5e5441ce-abc3-43f2-85ca-62bdf1076647",
 "Jake Murray"
 ],
+"Bitter Triumph": [
+"c5333556-eea2-41ae-833e-007b9d540700",
+"Donato Giancola"
+],
 "Blasphemous Act": [
 "40ca082c-22e2-4edd-b4c2-a07032d4e360",
 "Daarken"
 ],
+"Blaster Hulk": [
+"7853d27d-e860-42ba-b925-8b57dc451059",
+"Lie Setiawan"
+],
+"Blighted Cataract": [
+"a6d03a79-4219-492f-bf9a-0b810e97e5f5",
+"Vincent Proce"
+],
+"Bloodlust Inciter": [
+"3daa8b57-f669-4b5a-bb27-e84e8e31e307",
+"Anthony Palumbo"
+],
+"Bloodmark Mentor": [
+"734ad23e-7603-4625-b8e3-54466ad86736",
+"Dave Allsop"
+],
 "Bojuka Bog": [
 "3999a519-bfd5-43cf-b7b1-40ed5eb0a05a",
 "Howard Lyon"
+],
+"Boldwyr Intimidator": [
+"7b81ab8b-94dd-4745-85f4-eceb0ca05c34",
+"Esad Ribic"
+],
+"Bolt Bend": [
+"771b9f25-76f8-4da9-b3ab-ee51f4ad32d9",
+"Yuhong Ding"
 ],
 "Bonders' Enclave": [
 "7cfeb33d-65c7-4aa2-a1d8-964e6cd73b82",
@@ -151,6 +303,26 @@
 "b4d4daca-34ef-4a5a-97e6-21f7f6a2f481",
 "Jonas De Ro"
 ],
+"Borg": [
+"60c52ea5-28b9-413d-9be5-aaadfbd8022b",
+"Edouard"
+],
+"Borg Incursion": [
+"2b7eed2d-8baa-4be2-a392-e218baaedd50",
+"Pierre Loyvet"
+],
+"Borg Scout Sphere": [
+"0813b13e-06a3-403b-ac00-6d6edd74935d",
+"Lordigan"
+],
+"Brainstorm": [
+"ec7d6864-7b6b-4f74-8474-9b9ec96b1d33",
+"Daarken"
+],
+"Brass's Bounty": [
+"65fe7127-b0ec-400f-97f1-6e17ab8e319d",
+"Grzegorz Rutkowski"
+],
 "Breaching Dragonstorm": [
 "14f530e9-0eef-44df-9ef7-d9cf3536afd7",
 "Danny Schwartz"
@@ -159,13 +331,41 @@
 "41946916-52d3-4fdd-aebb-11fa013af58c",
 "Cliff Childs"
 ],
+"Brighthearth Banneret": [
+"cb44df5b-6c89-46ae-b068-5056b8c4c189",
+"Ralph Horsley"
+],
 "Broodstar": [
 "77c699c3-c534-4ffa-bcaf-63c221e49243",
 "Glen Angus"
 ],
+"Brudiclad, Telchor Engineer": [
+"d24bf1df-5087-4ad6-a1aa-4eda2340cd8b",
+"Daarken"
+],
+"Bulk Up": [
+"977dcc50-da10-4281-b522-9240c1204f5d",
+"Warren Mahy"
+],
 "Buried Ruin": [
 "1e57d7ee-78d8-4e02-b3a8-a4b16ec0cdaf",
 "Franz Vohwinkel"
+],
+"Burnished Hart": [
+"65ebbff0-fbe6-4310-a33f-e00bb2534979",
+"Yeong-Hao Han"
+],
+"Cacophony Scamp": [
+"3553dcef-7b99-49d5-b071-06b894696952",
+"Svetlin Velinov"
+],
+"Call the Skybreaker": [
+"e52586f2-dcf2-4605-b354-3ab441a43638",
+"Randy Gallegos"
+],
+"Candlekeep Inspiration": [
+"33464767-45f3-42b8-8d83-33b090eead93",
+"Leonardo Santanna"
 ],
 "Carnage Tyrant": [
 "fb56d3be-40e8-42fc-9d07-c3effe757052",
@@ -179,9 +379,21 @@
 "b6b2df2b-7436-4359-9246-2d5a471621fb",
 "Svetlin Velinov"
 ],
+"Castle Embereth": [
+"337f2d97-b317-4c10-b151-7acccf38fca8",
+"Jaime Jones"
+],
 "Castle Locthwain": [
 "61fdb579-86f3-4f8d-a0b1-fd545917105d",
 "Titus Lunter"
+],
+"Castle Vantress": [
+"dead85f7-865c-4f7d-ad6c-014d4e90f8be",
+"John Avon"
+],
+"Cayth, Famed Mechanist": [
+"5f8e6e5d-63d8-48c3-93a0-e7de1d75f5ca",
+"Eric Wilkerson"
 ],
 "Cemetery Reaper": [
 "c179dd0e-4904-457f-b11e-7d267d0bb9eb",
@@ -215,9 +427,21 @@
 "970593fe-747f-48d3-a964-e18a1fa2cf0f",
 "Lindsey Look"
 ],
+"Charmbreaker Devils": [
+"179eb5aa-3882-4dea-9ddf-beb09f4b7d97",
+"Johan Grenier"
+],
 "Chief of the Foundry": [
 "19bdccb3-d85a-4b9a-9d5e-6f8add7a3c77",
 "Daniel Ljunggren"
+],
+"Choked Estuary": [
+"0c37e84e-e7e0-4dfe-bf17-daeb2e434861",
+"Shahab Alizadeh"
+],
+"Class-4 Tactical Cube": [
+"363d63ce-a9a8-46bf-b5e4-837aa10efca8",
+"Jetfreak-7"
 ],
 "Cleansing Nova": [
 "7b46929d-f63c-4026-8223-e2a4a159e017",
@@ -231,6 +455,18 @@
 "306c8271-ddfc-45a4-bd23-bf31212f813d",
 "Joel Chaim Holtzman"
 ],
+"Co-Option Adjutant": [
+"cdb88301-f421-4411-be3a-bdfc83906c17",
+"Aaron J. Riley"
+],
+"Coalition Relic": [
+"ef44324a-32bd-47e9-8fd9-258ba668de53",
+"Donato Giancola"
+],
+"Collective Override": [
+"a16b9be3-5c17-4f63-9355-8fec2ce803e1",
+"Pierre Loyvet"
+],
 "Collective Resistance": [
 "1fa97b3c-7780-4f53-9b74-20e7f8e41602",
 "Raoul Vitale"
@@ -239,9 +475,41 @@
 "2f545da8-0f7d-40e3-ace1-3bb8522f5b29",
 "Randy Vargas"
 ],
+"Combat Celebrant": [
+"b943300e-e6af-4e7f-b936-62ef9c314916",
+"Chris Rallis"
+],
+"Combustible Gearhulk": [
+"c80e620e-bece-4c48-9dd6-7bcdacabf521",
+"Daarken"
+],
+"Command Subadjunct": [
+"853bf74d-0b61-43df-9018-0b40b624a9d1",
+"Alex Negrea"
+],
+"Command Tower": [
+"667b6c3b-75cc-4adf-b205-80925ca76d2a",
+"Ryan Yee"
+],
 "Commander's Sphere": [
 "a2f126c3-ef62-421b-8d3e-2ae2f2d4f000",
 "Ryan Alexander Lee"
+],
+"Confiscation Coup": [
+"6daf453f-54be-4346-831d-a0434aa086fe",
+"Joseph Meehan"
+],
+"Conquest Mission": [
+"f91755d7-6fb9-4caf-b4b4-f21ed5572d52",
+"Mark Spears"
+],
+"Construct 6/12": [
+"8c87f559-55e4-4cce-bff4-6a07565d7e5f",
+"Jung Park"
+],
+"Construct X/X": [
+"3877d2d1-61f2-4295-b0fc-827965eaaefc",
+"Matteo Bassini"
 ],
 "Consumed by Greed": [
 "dc334dac-bd40-44f2-8550-c80f73056ade",
@@ -250,6 +518,14 @@
 "Consuming Corruption": [
 "1d175191-6946-434d-90c8-73412472a543",
 "Andrew Theophilopoulos"
+],
+"Contaminated Landscape": [
+"f9274fad-3f30-454a-8d61-d487165090d7",
+"Donato Giancola"
+],
+"Conversion Apparatus": [
+"79193ac5-bb36-4055-bb94-d7bc0ed2760b",
+"Alayna Danner"
 ],
 "Count on Luck": [
 "6d277868-251b-413f-b731-12419ed7ce87",
@@ -262,6 +538,22 @@
 "Court of Grace": [
 "f0deb485-4895-4a3e-b1a7-e3c969593f97",
 "Denman Rooke"
+],
+"Coveted Jewel": [
+"06a7ad3b-87d4-47f0-9450-facac00dfe97",
+"Eric Wilkerson"
+],
+"Crackling Drake": [
+"73957e3b-504d-4ac7-a69c-0b81cb9af402",
+"Victor Adame Minguez"
+],
+"Crash Through": [
+"9eb16918-6363-4849-8d74-e26822a0ddf7",
+"Izzy"
+],
+"Creative Technique": [
+"c0b5ba5f-ac25-4134-91c1-9677ba86576c",
+"Gaboleps"
 ],
 "Crucible of Fire": [
 "2951ec1e-0e42-4442-9cdd-1d52ddf75f80",
@@ -283,9 +575,21 @@
 "e69eef8f-f3fe-49fd-a567-6425c8f30d4c",
 "David Gaillet"
 ],
+"Cursed Totem": [
+"5dde91a9-7d2d-4a7b-861a-3d1c16ec79d9",
+"Aaron Miller"
+],
 "Cut a Deal": [
 "6db24e22-d0b6-4f27-9fff-fce027fadf15",
 "Olena Richards"
+],
+"Cyber Conversion": [
+"e4ce5aa7-70cb-4ab2-9a25-4363aa2b370f",
+"Eddie Schillo"
+],
+"Cyberman 2/2": [
+"9bc273b8-05bb-4c8f-92b1-c178d4bbadb0",
+"John Avon"
 ],
 "Darksteel Citadel": [
 "b379ba64-adf5-4a64-9f28-ace36f1b887b",
@@ -295,6 +599,10 @@
 "79202c72-ffb3-4b00-811f-01814e117689",
 "Randis Albion"
 ],
+"Darksteel Plate": [
+"3f99fb1e-99a6-4c83-98eb-7bff23996a7f",
+"Daniel Ljunggren"
+],
 "Day of Judgment": [
 "3b3307b6-e597-4f2c-8ad8-f8602e0ac461",
 "Vincent Proce"
@@ -303,21 +611,101 @@
 "a1a8cc0d-c2ac-4dfe-a0a1-996bfadb7d54",
 "Daneen Wilkerson"
 ],
+"Dazzling Denial": [
+"8739f1ac-2e57-4b52-a7ff-cc8df5936aad",
+"Kisung Koh"
+],
+"Dazzling Sphinx": [
+"2ddac591-825b-4304-858c-9dc9b311805b",
+"Oriana Menendez"
+],
 "Death Baron": [
 "ddfc57da-6cfd-4b81-8fc0-51270edc0200",
 "Nils Hamm"
+],
+"Decoction Module": [
+"b08ae769-0070-47a6-aae0-1a3bcfd40d07",
+"Aaron Miller"
+],
+"Defabricate": [
+"7dd32168-0b9c-4633-adec-d41cf125cc35",
+"Uriah Voth"
 ],
 "Defy Death": [
 "46643da0-44a9-4df5-a7d0-076af2c7c132",
 "Karl Kopinski"
 ],
+"Deliver from Chaos": [
+"be626968-2f2d-4126-b686-f1567f1ca0dc",
+"Bastien L. Deharme"
+],
+"Demolition Field": [
+"0c7e51b6-4898-4632-b39c-3ce438caa882",
+"Kamila Szutenberg"
+],
+"Desert of the Fervent": [
+"af1a1c41-2cdf-4ba9-83ad-989eb8717641",
+"Titus Lunter"
+],
+"Desert of the Mindful": [
+"517f71a7-ec5b-46a6-b5ff-8c06abf0a630",
+"Christine Choi"
+],
 "Destroy Evil": [
 "c927db80-2711-4546-970e-7c2e89a0fb2f",
 "Anna Christenson"
 ],
+"Dig Through Time": [
+"020939d6-72f0-4aa0-9ac2-d16cc896cd7f",
+"Ryan Yee"
+],
+"Diluvian Primordial": [
+"eb14cd77-d37e-4849-816f-cd36e2a37765",
+"Stephan Martiniere"
+],
 "Diregraf Colossus": [
 "89a24a9c-ad0d-49df-b7d8-e898da567e51",
 "Vincent Proce"
+],
+"Disallow": [
+"25f05814-a5a5-460f-9d29-0ab03efecf4c",
+"Min Yum"
+],
+"Disdainful Stroke": [
+"588c6217-c460-417e-98bf-de5475780baf",
+"Eelis Kyttanen"
+],
+"Dispatch": [
+"99d30a21-b003-4a17-a4c5-97811f230896",
+"Aaron J. Riley"
+],
+"Dispel": [
+"bceab6b3-6b64-4964-a501-ce806a6c13ad",
+"Chase Stone"
+],
+"Disrupt Decorum": [
+"c5323fe7-d9df-4287-ae13-d9db35f7973b",
+"Sidharth Chaturvedi"
+],
+"Divergent Equation": [
+"26295e25-f1bf-4665-ba00-dad35c49bbc2",
+"Inkognit"
+],
+"Divert Disaster": [
+"c5f7d2fe-628b-4493-8281-0e5f91ce5d61",
+"David Álvarez"
+],
+"Donatello's Technique": [
+"e570082f-8129-44d2-b471-ec7f46a98dbd",
+"Andreas Zafiratos"
+],
+"Door of Destinies": [
+"1d0d80c7-87b5-47cc-b2fd-7defd281e1a2",
+"David Szabo"
+],
+"Dowsing Dagger": [
+"514d53be-6ade-4f73-a844-e9ae2dafd6ce",
+"Florian de Gesincourt"
 ],
 "Dragon 4/4": [
 "7fc0760c-495a-4737-8d9e-4110344af99e",
@@ -359,9 +747,21 @@
 "7f991430-73e2-4da9-b878-10d684dfeafd",
 "Adrián Rodríguez Pérez"
 ],
+"Drake 2/2": [
+"f4a73034-e20f-4e7e-ac15-3460b1e9c69b",
+"Bayard Wu"
+],
 "Drakuseth, Maw of Flames": [
 "7ab6f53d-a4de-4afa-8cc6-ca8b5438cff8",
 "Grzegorz Rutkowski"
+],
+"Drowned Catacomb": [
+"4acb0f92-74be-40e8-b70e-61c4aaaeb47b",
+"Jung Park"
+],
+"Dualcaster Mage": [
+"defcc4a3-40e0-4f5d-b23c-6cd6a614abc1",
+"Matt Stewart"
 ],
 "Dungrove Elder": [
 "528fc1b2-62c9-4d83-bb43-58a59713a62b",
@@ -371,17 +771,41 @@
 "74e04402-dbc3-4646-9857-fc42ecd8cc43",
 "Thomas M. Baxa"
 ],
+"Eclipsed Steppe": [
+"d890999a-dcc7-479e-b0f0-60388c737043",
+"Leon Tukker"
+],
 "Elder Gargaroth": [
 "be0d51ff-9a01-41bd-8e80-ee1e7117d695",
 "Nicholas Gregory"
+],
+"Elemental 4/4": [
+"8ba20bb4-a476-448d-bb39-23f8dd59e5a8",
+"Mila Pesic"
+],
+"Elemental 5/5": [
+"66029f69-2dc3-44e3-aa0d-4fe9a33b06f5",
+"Randy Gallegos"
 ],
 "Elemental Bond": [
 "4d14aac7-3551-4837-a00e-74cb71667bbe",
 "David Gaillet"
 ],
+"Elemental Masterpiece": [
+"4331a7a6-e98e-4517-b0f9-ace379426a94",
+"Marta Nael"
+],
+"Elementalist's Palette": [
+"f892e316-95c9-4e68-8eb0-96f71a862f2b",
+"Alessandra Pisano"
+],
 "Elvish Mystic": [
 "4b8a8685-6f30-4fa1-959a-75ffb8cd7fb0",
 "Wesley Burt"
+],
+"Emergency Regeneration": [
+"d46d512e-b4c1-42df-9945-c5ba4e2d339f",
+"Grant Griffin"
 ],
 "Emeria Shepherd": [
 "08ef3822-592f-456f-823d-a4d5cc85ddf9",
@@ -395,6 +819,22 @@
 "859a3a66-dae9-4a67-936d-2681397a6bc2",
 "Ryan Yee"
 ],
+"Epic Experiment": [
+"d3ad9626-3124-4ad6-9cac-49aa9c3ce88c",
+"Dan Murayama Scott"
+],
+"Era of Innovation": [
+"5dae3b1f-6a31-4a8a-9e44-063f8f670134",
+"Jason Rainville"
+],
+"Erratic Cyclops": [
+"48dae537-ff11-438f-8367-46121a88f60f",
+"Milivoj Ćeran"
+],
+"Etali, Primal Storm": [
+"b6af9894-95b5-4c8e-902f-a9ba70f02e4a",
+"Raymond Swanland"
+],
 "Eternal Taskmaster": [
 "ccb7deab-cec1-453a-8257-8204c883c9f6",
 "Chris Seaman"
@@ -402,6 +842,14 @@
 "Etherium Sculptor": [
 "438aca09-34c2-4dac-8008-1862109443b5",
 "Steven Belledin"
+],
+"Everflowing Chalice": [
+"e4ed0052-d6dd-4f69-8313-10863baefac9",
+"Steve Argyle"
+],
+"Evolving Wilds": [
+"c0318a48-30e4-4ef7-be3d-5e561c5ce428",
+"Rytis Sabaliauskas"
 ],
 "Exemplar of Light": [
 "4331836b-fa3c-4505-9361-a0b82aef63f5",
@@ -411,17 +859,61 @@
 "be5b4b1d-fd4e-4783-9393-85e08d9ae0df",
 "Dominik Mayer"
 ],
+"Exotic Orchard": [
+"cc14b1ee-5def-42df-8ef6-0d91dba39e3a",
+"Steven Belledin"
+],
+"Expressive Iteration": [
+"96f866ec-a163-4095-b088-d93fa0b6f6f7",
+"Rimas Valeikis"
+],
+"Extraction Integrant": [
+"cc2d2abf-6f6b-48ee-842c-dfeda8b44b6d",
+"Smirtouille"
+],
 "Ezuri's Predation": [
 "d43ef6eb-99ed-45a6-aee1-e87d3780d094",
 "Uriah Voth"
+],
+"Fabricate": [
+"44e49332-b1e1-4b88-b508-516b55c67a1d",
+"Glen Angus"
+],
+"Faithless Looting": [
+"fc019ffa-4461-4f3d-ab8d-e4d20e77ca0c",
+"Gabor Szikszai"
 ],
 "Fall from Favor": [
 "cd200502-84ad-40af-829d-ccb15859c226",
 "Caio Monteiro"
 ],
+"Farewell": [
+"114d2180-093b-4838-97ad-badbc8ee50b0",
+"Seb McKinnon"
+],
 "Fateful Absence": [
 "168a41be-fa21-4d09-baf8-af3afd516d9b",
 "Eric Deschamps"
+],
+"Fetid Pools": [
+"5fa4556f-2fdc-42e6-98cb-291cee2ca3ac",
+"Jonas De Ro"
+],
+"Fiery Encore": [
+"ae544d03-2d12-4994-b573-424c41ecc91d",
+"Justyna Dura"
+],
+"Fiery Fall": [
+"f95bc54f-7dde-4540-b5df-e84a85d3198c",
+"Daarken"
+],
+"Filigree Racer": [
+"a00c289a-646c-4b4c-b028-fa7783adc8f3",
+"Gaboleps"
+],
+"Filter Out": [
+"a81a9eb1-240b-40fd-9282-0f5abec63449",
+"Julia Metzger"
 ],
 "Fire Diamond": [
 "340770d5-20de-4bd4-85f1-ab7341f3f5a0",
@@ -435,9 +927,29 @@
 "09844edf-50b1-4244-886a-2be4b0520c23",
 "David Álvarez"
 ],
+"Fish 1/1": [
+"44057462-40b7-4709-afac-2ce03d53d525",
+"Rhonda Libbey"
+],
+"Flamerush Rider": [
+"0de4181f-652e-4eab-8de0-57a346c51994",
+"Min Yum"
+],
+"Flare of Duplication": [
+"497a10c6-131b-464e-95e4-e47708a24d48",
+"Olivier Bernard"
+],
 "Fleshbag Marauder": [
 "04848d8c-2294-4ca6-850c-1eadaa3ca93f",
 "Mark Zug"
+],
+"Fling": [
+"a8beb929-b502-4ed5-940a-d6de233c09a6",
+"Lucas Graciano"
+],
+"Flood of Recollection": [
+"c14a5b69-ce04-40fc-9933-20b16537de24",
+"Magali Villeneuve"
 ],
 "Forest": [
 "2e781bfd-f8cb-4d20-b977-4359f3a21311",
@@ -459,6 +971,38 @@
 "0087b1ea-beba-49e6-924c-b792c473a8ce",
 "Sam Burley"
 ],
+"Frantic Search": [
+"d8c5e52d-57ae-464b-8860-7dd39ebfef64",
+"Alejandro Pacheco"
+],
+"Frenzied Saddlebrute": [
+"d518fffb-542f-4752-be05-d0dbcf4dd6c2",
+"Wisnu Tan"
+],
+"Frog Lizard 3/3": [
+"42e98a20-325e-476f-8297-cbe8e09d85b2",
+"Jack Wang"
+],
+"Frontier Warmonger": [
+"824aa845-0523-4434-8992-bce42f5b2bcb",
+"Livia Prima"
+],
+"Frostboil Snarl": [
+"ae705a26-5371-4236-904c-fe3e58b4721d",
+"Fariba Khamseh"
+],
+"Full Throttle": [
+"d91f7cad-89e8-45cb-a78e-b35b0ee64783",
+"Benjamin Ee"
+],
+"Fury of the Horde": [
+"52dd1712-6937-4630-b44c-952699307da4",
+"Stephen Tappin"
+],
+"Furycalm Snarl": [
+"afc12892-4978-4442-ace5-c4dea5c0ee00",
+"Pablo Mendoza"
+],
 "Fyndhorn Elves": [
 "f9f617e9-4142-4c49-ad6e-aaaeee91d59c",
 "Igor Kieryluk"
@@ -479,6 +1023,10 @@
 "5d9951d1-3228-4d69-8e63-6e6f0a893a86",
 "Raph Lomotan"
 ],
+"Ghitu Encampment": [
+"896a02a6-5348-4f90-90b1-68aa61e84b73",
+"Rockey Chen"
+],
 "Ghoulcaller Gisa": [
 "909e62fa-4585-495e-812b-5df56af24610",
 "Miguel Mercado"
@@ -487,13 +1035,33 @@
 "4ebc7622-08a1-4f43-92dd-8675d395e8f6",
 "Johannes Voss"
 ],
+"Gift of Perfection": [
+"7589eda0-0a0b-4372-9cee-ea379d6a6f61",
+"Alexander Mokhov"
+],
 "Gigantosaurus": [
 "22c1d3c2-f038-4eab-8d6d-0e1001ee81cb",
 "Jonathan Kuo"
 ],
+"Glacial Fortress": [
+"3c726a60-8de7-4d5e-8ad5-8405e6ac36b5",
+"James Paick"
+],
+"Glimmer of Genius": [
+"19f1673d-c92c-43be-8648-af7fbc790421",
+"Tommy Arnold"
+],
 "Go for the Throat": [
 "239015f1-02ba-49d0-b11e-1d9729e9d57e",
 "David Rapoza"
+],
+"Goblin Cratermaker": [
+"e37ae38f-ef93-4861-9a3a-49378a4d50b4",
+"Victor Harmatiuk"
+],
+"Goblin Wardriver": [
+"6fb10750-4037-4630-82d3-bb068c335e48",
+"Chippy"
 ],
 "God-Eternal Bontu": [
 "0070d335-d42d-4ccc-b828-405b7dd00868",
@@ -503,21 +1071,49 @@
 "89950a60-8e6c-494e-93be-e0a44d81d598",
 "Jason A. Engle"
 ],
+"Gogo, Mysterious Mime": [
+"0db05dc8-03f8-4ab4-9ca3-2aaaa0099eb4",
+"Lee Woo-chul"
+],
 "Goldlust Triad": [
 "6b6e8aec-de61-4404-b4c8-d8eecc7d92b2",
 "Arif Wijaya"
+],
+"Goldspan Dragon": [
+"848c1951-90fa-4f01-9aed-76f1afcd9995",
+"Andrew Mar"
+],
+"Goma Fada Vanguard": [
+"25bdcb57-b067-4503-b824-d46c8fd47317",
+"Sean Sevestre"
+],
+"Gonti's Aether Heart": [
+"9e4fc5ed-e90d-4965-985a-ed126a713506",
+"Vincent Proce"
 ],
 "Goreclaw, Terror of Qal Sisma": [
 "c7091f2e-1a10-48f0-881a-405b43634556",
 "Svetlin Velinov"
 ],
+"Gornog, the Red Reaper": [
+"c80a88ae-f2f2-426a-88f3-76b5d598c25f",
+"Ishikawa Kenta"
+],
 "Graaz, Unstoppable Juggernaut": [
 "08947a4e-03cd-4e02-8eba-8f4087fad414",
 "Néstor Ossandón Leal"
 ],
+"Grand Melee": [
+"9a0d3142-4224-4b51-885d-33c8938418c1",
+"Trevor Hairsine"
+],
 "Grasp of Fate": [
 "808b7b00-7072-4587-8383-2bf64a9bb38b",
 "Lie Setiawan"
+],
+"Gratuitous Violence": [
+"e89024c5-eef5-468c-92b4-e53dd212909c",
+"Jesper Ejsing"
 ],
 "Grave Titan": [
 "5bde28a1-635f-48f8-bed8-444921d5912c",
@@ -534,6 +1130,26 @@
 "Gray Merchant of Asphodel": [
 "58251ceb-aadb-4e1f-b1f1-428e5f94e7bc",
 "Robbie Trevino"
+],
+"Great Train Heist": [
+"357dd9b2-5d2d-49f6-86f0-f5c4d63474dd",
+"Campbell White"
+],
+"Gremlin": [
+"d948b503-890a-49d5-a3cf-cb6e604851b8",
+"Joseph Weston"
+],
+"Grenzo, Havoc Raiser": [
+"aba981f9-ebc6-48ac-b768-557f632b82df",
+"Svetlin Velinov"
+],
+"Grim Reaper's Sprint": [
+"18e76286-9e06-42de-b322-eb8aa2cdca3a",
+"Anton Solovianchyk"
+],
+"Guile": [
+"b9021f91-0b92-44ff-9ccb-bcf1e81232c2",
+"Zoltan Boros & Gabor Szikszai"
 ],
 "Harmonize": [
 "36bd3fb1-deeb-422e-a29e-b50e7aa3c334",
@@ -575,41 +1191,141 @@
 "eb25d007-aeff-4282-9623-621302b99bfe",
 "Ravenna Tran"
 ],
+"Hermes, Overseer of Elpis": [
+"e04a05e5-7bff-46a4-aae1-6713977e6e30",
+"Darius Zablockis"
+],
 "Hit the Mother Lode": [
 "a636f0ea-d605-453c-8b10-c0ecfeffd573",
 "Diego Gisbert"
+],
+"Hive Mind Coprocessor": [
+"a4734c59-ff41-47ac-bbb4-c8c3bf052fe6",
+"Andrey Kuzinskiy"
+],
+"Horizon of Progress": [
+"5ae3a9c8-194e-421b-b77d-9c8784442651",
+"Julian Kok Joon Wen"
+],
+"Hourglass of the Lost": [
+"15a5bb8f-cfc5-4afa-870d-a7a7117929b2",
+"Lindsey Look"
+],
+"Hugh, First of Many": [
+"7430065e-eebe-42fa-a2c9-639e4bc1b48d",
+"Carlos Dattoli"
 ],
 "Hulking Raptor": [
 "10ddd8c1-6424-41cf-be1f-5fdc0b70a787",
 "Néstor Ossandón Leal"
 ],
+"Humble Defector": [
+"d17c10a1-12fe-4a58-81ed-03a8bdd06686",
+"Slawomir Maniak"
+],
 "Ichor Wellspring": [
 "c904cd73-b3bf-4fbd-a0a0-1b2aaaf880b0",
 "Steven Belledin"
+],
+"Illusion": [
+"f6469938-5af9-4f0a-9f2e-603c833e48ba",
+"Jason A. Engle"
 ],
 "Ilysian Caryatid": [
 "c9dfb2e5-3ffe-4559-bdcb-50b98d4f16c6",
 "Winona Nelson"
 ],
+"Imprisoned in the Moon": [
+"0d150547-09f5-45ce-a825-89944b066bd4",
+"Ryan Alexander Lee"
+],
+"Impulse": [
+"3ec50625-5e14-4fd0-9a96-86f195342695",
+"Sam Guay"
+],
+"Infantry Shield": [
+"37332798-462e-49d3-b197-72411ccf67e5",
+"Xabi Gaztelua"
+],
 "Infernal Idol": [
 "21a72531-329c-43fd-adc1-a671b3b1edc4",
 "Drew Tucker"
+],
+"Inferno Project": [
+"ca760378-fa30-47ac-b3e0-7dc2e72b3422",
+"Olivier Bernard"
+],
+"Inkwell Leviathan": [
+"9f7a6dfb-a8f8-4899-b2db-c48d542dfd55",
+"Anthony Francisco"
+],
+"Insight": [
+"b44a4bbf-2afd-48c5-b6b0-73c32bc3561b",
+"Ron Chironna"
 ],
 "Inspiring Overseer": [
 "d04d0a9b-a5a7-423a-bc27-8ea9b2cbff75",
 "Irina Nordsol"
 ],
+"Inspiring Refrain": [
+"a66076f9-c1b0-4718-8609-3e2efe6114ab",
+"Izzy"
+],
+"Into the Flood Maw": [
+"50b9575a-53d9-4df7-b86c-cda021107d3f",
+"Danny Schwartz"
+],
 "Invoke the Divine": [
 "2d9d2b52-8f33-4936-927a-4c71ddd8acb8",
 "Campbell White"
+],
+"Irrigated Farmland": [
+"996b4484-a701-409a-822c-aa19be89a2c6",
+"Milivoj Ćeran"
+],
+"Isengard Unleashed": [
+"55b5cfd6-1e20-4950-815f-f6666d6aef24",
+"Jason Rainville"
 ],
 "Island": [
 "1335d293-3dd2-4f13-bd2c-22181f4528ee",
 "Eren Arik"
 ],
+"Isolated Chapel": [
+"b3169b9a-f5e3-402e-883a-08274d0c7b12",
+"Richard Wright"
+],
+"Izzet Boilerworks": [
+"bfac9395-7ca5-48dd-ab83-7c26ada12f61",
+"John Avon"
+],
+"Izzet Generatorium": [
+"c6d9537d-c6b9-46ef-834b-87750d79f1ae",
+"Yeong-Hao Han"
+],
+"Izzet Signet": [
+"d5e141ad-5cb8-416b-9acf-bce1baeb6b6b",
+"Raoul Vitale"
+],
+"Jaya Ballard": [
+"85169934-1033-49d7-8d42-45e982077a23",
+"Magali Villeneuve"
+],
+"Join the Collective": [
+"382e4d2f-7cc9-4229-9147-2d3e4af9063f",
+"Lordigan"
+],
+"Jolted Awake": [
+"f773a79f-ad0f-45c9-bcf5-44ba5e992729",
+"Steven Russell Black"
+],
 "Josu Vess, Lich Knight": [
 "1f7bcaf9-4e36-4f23-b63f-f70fe5c9dd6f",
 "Tyler Jacobson"
+],
+"Jurati, Cordial Queen": [
+"8983cc30-d377-4c02-bc53-74e84b41513c",
+"Martina Fačková"
 ],
 "Kalitas, Traitor of Ghet": [
 "d188a93a-cd9b-4a0b-80fb-738907b228cf",
@@ -619,9 +1335,38 @@
 "d644be98-83df-4546-a448-247f40299993",
 "Jesper Ejsing"
 ],
+"Kargan Dragonlord": [
+"b669d2d9-649b-4941-9a76-9833bdf77ca4",
+"Jason Chan"
+],
+"Kargan Intimidator": [
+"abfedc47-6010-4c27-b9df-2df1689c3ccf",
+"Kieran Yanner"
+],
+"Kazuul's Cliffs": [
+"75240bbc-adc7-48ff-9523-c79776d710d3",
+"Karl Kopinski",
+"back"
+],
+"Kazuul's Fury": [
+"75240bbc-adc7-48ff-9523-c79776d710d3",
+"Karl Kopinski"
+],
+"Kazuul, Tyrant of the Cliffs": [
+"721df547-d777-4247-b130-a4e247445b04",
+"Paul Bonner"
+],
 "Kenrith's Transformation": [
 "f265caeb-d1d2-4d95-ba38-9425482746e7",
 "Kimonas Theodossiou"
+],
+"Korok, Liberated Rage": [
+"eb2c613d-2159-4c41-b6f7-0e102fc1a5c5",
+"Ariel Orea"
+],
+"Lander": [
+"b25a7de0-0d5d-4b7a-a1bf-7483fa51392a",
+"Titus Lunter"
 ],
 "Lathliss, Dragon Queen": [
 "8a17ec4e-b508-41af-803b-32acd863e598",
@@ -631,6 +1376,18 @@
 "803c058c-4ccc-40cd-a74d-1bda5a4c453b",
 "Kim Sokol"
 ],
+"Leadership Vacuum": [
+"4fa953a9-171c-4532-a352-40ce27eed3c4",
+"Johan Grenier"
+],
+"Legion Loyalty": [
+"11681eae-f5bd-4e78-a980-5ab58db0d9f3",
+"Michal Ivan"
+],
+"Letter of Acceptance": [
+"ae094ace-1760-4bdd-a513-04616fb0deeb",
+"Daniel Ljunggren"
+],
 "Leyline Tyrant": [
 "79fb848f-e21a-45f7-93d0-f9abdecf2498",
 "Chase Stone"
@@ -638,6 +1395,14 @@
 "Lightning Bolt": [
 "0852f9f3-d7ef-4d31-93e3-93bc7c5a4ec9",
 "Christopher Moeller"
+],
+"Lightning Greaves": [
+"08005be9-fbf4-43e6-a742-b1fb8196c4a5",
+"Adrián Rodríguez Pérez"
+],
+"Lightning Runner": [
+"e5d9c7eb-dca4-4471-a91f-a5aad3a69c2f",
+"Raymond Swanland"
 ],
 "Liliana's Mastery": [
 "8d107d3f-1f6f-41dc-999f-b18bb55bf892",
@@ -651,6 +1416,10 @@
 "3c31c48d-7833-4235-bc49-7e12a4ed607a",
 "Magali Villeneuve"
 ],
+"Living Lore": [
+"15b137fb-3f90-4a44-a225-cff5ca153190",
+"Jason Felix"
+],
 "Llanowar Elves": [
 "5368ce20-0970-4630-8c46-439db2231a39",
 "Eric Wilkerson"
@@ -659,9 +1428,29 @@
 "9a373b9d-1c4c-4335-b7f8-30c5d6fef559",
 "Scott Murphy"
 ],
+"Localized Destruction": [
+"dd64fe7f-2c06-42f8-96ac-47e4c38dc149",
+"Olivier Bernard"
+],
+"Locutus of Borg": [
+"1b2e5971-d31c-4f6d-9bee-4b13a402e798",
+"Anton Solovianchyk"
+],
+"Locutus, the One Who Speaks": [
+"296f1127-14a0-42c4-9e4a-c0d929720748",
+"Ariel Orea"
+],
+"Lofty Denial": [
+"64832674-beb1-446e-b2f7-8a5e271139a5",
+"Manuel Castañón"
+],
 "Lonely Sandbar": [
 "6c8281c0-161b-45c9-abe0-5527b644b7d0",
 "Heather Hudson"
+],
+"Long-Term Plans": [
+"7e0422d9-9694-45b6-9c2b-2ca31198cebf",
+"Ben Thompson"
 ],
 "Loot, Exuberant Explorer": [
 "b3efa417-b093-4924-9ff3-be9c43c963a1",
@@ -675,9 +1464,26 @@
 "09a16104-26d5-422e-b86d-6c008ac2c903",
 "Brom"
 ],
+"Lost Vale": [
+"514d53be-6ade-4f73-a844-e9ae2dafd6ce",
+"Florian de Gesincourt",
+"back"
+],
+"Lovisa Coldeyes": [
+"ad4d4662-2c9b-42fc-9c08-162c822f436c",
+"Anna Steinbauer"
+],
 "Lyra Dawnbringer": [
 "15e10422-44e9-421c-b9ec-4006245f71a2",
 "Chris Rahn"
+],
+"Lórien Revealed": [
+"209204c7-aae5-4768-91b8-89c8c4d4a97f",
+"Randy Gallegos"
+],
+"Mage-Ring Network": [
+"f060ea2b-717a-47ae-a4d6-b0594e838459",
+"Jung Park"
 ],
 "Magmaquake": [
 "4fff9f3f-9290-481b-96b3-cfd9abd2bbdd",
@@ -691,6 +1497,10 @@
 "50d4b86b-0868-4c25-a52d-8c1d40698682",
 "Lucas Graciano"
 ],
+"Manifest 2/2": [
+"0eb1e449-d7ce-4d87-a589-7ae5e3f0951d",
+"Diana Franco"
+],
 "Marble Diamond": [
 "103029b9-4b0e-47c7-a714-ff93fc2ba66b",
 "Lindsey Look"
@@ -698,6 +1508,10 @@
 "Marchesa's Decree": [
 "e94a5f83-24fe-4182-b70c-63303b4e3890",
 "Chris Rallis"
+],
+"Mass Polymorph": [
+"b29db023-28d0-411d-864a-8f1e22ae1f74",
+"Christopher Moeller"
 ],
 "Master Transmuter": [
 "300fe2eb-fcaf-4888-9e44-a1718ac16f6c",
@@ -707,13 +1521,25 @@
 "b5b7a5df-c926-45ea-af5a-008abc1f0f28",
 "Matt Cavotta"
 ],
+"Maturation Chamber": [
+"541f6458-1d63-49c7-91a5-b4b3dcf80da3",
+"Jonas De Ro"
+],
 "Mazemind Tome": [
 "fbae0603-fdc3-488a-8917-08edf0884e1d",
 "Randy Gallegos"
 ],
+"Meeting of Minds": [
+"508b8650-c283-4e54-abdc-32ec2fb1ee34",
+"Milivoj Ćeran"
+],
 "Memorial to Folly": [
 "3ce8bd32-5c35-4696-bdda-addc576925f6",
 "Sung Choi"
+],
+"Memorial to Genius": [
+"29c999f7-caed-4d24-9881-d5b07c5cd579",
+"James Paick"
 ],
 "Memory Guardian": [
 "ce1aa5e5-a3b7-4a9d-9afd-b7c52aa2364c",
@@ -727,6 +1553,10 @@
 "97021da6-7008-4271-a83b-459e5c9691fa",
 "Zack Stella"
 ],
+"Metallurgic Summonings": [
+"3a769d7e-c749-4845-ba87-808f0386df80",
+"Kieran Yanner"
+],
 "Meteor Golem": [
 "9e72f3f6-7420-4d5c-bddb-7ea972adce81",
 "Lake Hurwitz"
@@ -735,6 +1565,10 @@
 "2ea3aa21-0999-4178-928a-5216b66b1a24",
 "Ryan Pancoast"
 ],
+"Midnight Clock": [
+"0b3c33b7-5b15-4b61-bfd6-1ffa823eb28a",
+"Alexander Forssberg"
+],
 "Midnight Reaper": [
 "95bea61d-986c-4e01-a82d-25e47986375e",
 "Sidharth Chaturvedi"
@@ -742,6 +1576,10 @@
 "Mind Stone": [
 "62901ae9-98dd-466b-8358-f5abd765b3c0",
 "Adam Rex"
+],
+"Mind's Desire": [
+"17ef3058-46b8-4ec4-950f-c721919c4ac1",
+"Anthony Francisco"
 ],
 "Mind's Eye": [
 "b3390599-8fa6-4962-b762-f558a75945cc",
@@ -767,6 +1605,14 @@
 "99ae5d53-3485-4773-850f-61d30293280f",
 "Slawomir Maniak"
 ],
+"Moria Marauder": [
+"f33d5394-2248-4654-bec5-33b144752586",
+"Andrea Piparo"
+],
+"Morphic Pool": [
+"48e40927-dd87-42ed-b805-0ae8ba81f5fb",
+"Chris Ostrowski"
+],
 "Mosswort Bridge": [
 "94aff478-6040-4a13-be89-24e0edf1ffe5",
 "Jeremy Jarvis"
@@ -774,6 +1620,10 @@
 "Mountain": [
 "85177bd7-6c50-48da-b692-ae5fe7bd357c",
 "VEN"
+],
+"Muse Vortex": [
+"c11b6560-51e8-42d2-a51d-fca70a5807b5",
+"Kieran Yanner"
 ],
 "Mutilate": [
 "c2038b12-30b8-42ff-a15d-87cbbf72c939",
@@ -791,6 +1641,26 @@
 "9bc01feb-9e14-40f1-ba4b-87e109c672e7",
 "Trevor Hairsine"
 ],
+"Myriad Landscape": [
+"a0e2098f-1d94-491a-a7e9-a45a9f69e3a8",
+"Richard Wright"
+],
+"Mystic Gate": [
+"fa32d90e-1153-42ab-b8ff-0eb82698692c",
+"Fred Fields"
+],
+"Mystic Monastery": [
+"bc23343a-3a01-4975-8430-17bf15fa639d",
+"Arthur Yuan"
+],
+"Mystic Sanctuary": [
+"4cd86997-d7b9-4b5b-9488-11f5c679e4d3",
+"Randy Vargas"
+],
+"Naru Meha, Master Wizard": [
+"cf44910a-4e24-4e36-a58e-ae7f463db368",
+"Matt Stewart"
+],
 "Necrotic Hex": [
 "815334d8-8f4b-47dd-b24a-07ac297e14c8",
 "Nils Hamm"
@@ -799,6 +1669,10 @@
 "40b33b38-8591-4e0c-8f3a-0249da977821",
 "Magali Villeneuve"
 ],
+"Neheb, Dreadhorde Champion": [
+"a8cbc3ba-f552-43fd-a59b-f3d8e3edd12f",
+"Igor Kieryluk"
+],
 "Nettlecyst": [
 "91ef92af-de6b-4dc4-81ab-8e527cb96fdd",
 "Vincent Proce"
@@ -806,6 +1680,10 @@
 "Nevinyrral's Disk": [
 "a8d65c8e-984b-4cc2-8dc4-c8a7dd65be71",
 "Steve Argyle"
+],
+"Ni'Var Science Academy": [
+"a785dcd0-2df5-4d31-a01a-61fa7a1f1806",
+"Raphael Lacoste"
 ],
 "Night's Whisper": [
 "b7d4377e-d96f-475b-9512-0a1c4fbcd4e3",
@@ -823,9 +1701,37 @@
 "551de81f-35e9-4467-b575-ae5bf79d4e7c",
 "Luca Zontini"
 ],
+"Obsidian Battle-Axe": [
+"c7978371-9ea8-4264-9a2f-38226ea25018",
+"Jeff Easley"
+],
+"Octavia, Living Thesis": [
+"e9591647-bad3-4015-90d1-1646a9eb4d14",
+"Simon Dominic"
+],
+"Ogre 3/3": [
+"4959b8ed-391c-4b77-bbc1-e32c2b27aa22",
+"Paul Bonner"
+],
+"Ogre Battledriver": [
+"49998b89-61ae-4b10-903b-9eb24ce50d4b",
+"Greg Staples"
+],
+"One, Borg Evolved": [
+"85b7aef6-33fd-45ff-bbe7-1e943e43bb19",
+"Lixin Yin"
+],
 "Open the Graves": [
 "9a6bc939-3d31-4a78-9925-27435bec2a67",
 "Vincent Proce"
+],
+"Opt": [
+"bbc99a51-1501-4525-a3cc-f48249b64bed",
+"Craig J Spearing"
+],
+"Optimization Annex": [
+"68024cc0-7728-470f-86d3-3440724717f3",
+"Filipe Pagliuso"
 ],
 "Orb of Dragonkind": [
 "77cc81e4-c773-4809-87e4-239d18c220a7",
@@ -838,6 +1744,14 @@
 "Outpost Siege": [
 "fc21a97a-5ad6-42b5-8c98-f6e50dc9914c",
 "Daarken"
+],
+"Overclocked Electromancer": [
+"2670583a-bbd9-4e99-86d9-97e06227dc2a",
+"Brent Hollowell"
+],
+"Overpowering Attack": [
+"e4ad338e-88ee-4919-aec4-320071a7cfb5",
+"Kim Sokol"
 ],
 "Oversold Cemetery": [
 "21733d61-25c1-4844-9385-a2c01f82ea9f",
@@ -867,6 +1781,14 @@
 "205c527c-0055-4d2a-86b1-18d1c58a898d",
 "Sarah Finnigan"
 ],
+"Path of Ancestry": [
+"b1aaa7b0-1cac-4a92-b880-7ef1ac00618f",
+"Alayna Danner"
+],
+"Peer Through Depths": [
+"df0994df-730c-4947-8248-0aaf97998fa1",
+"Anthony S. Waters"
+],
 "Phyrexian Arena": [
 "e6db1ad2-ed85-4084-976e-da1933f4d008",
 "Svetlin Velinov"
@@ -879,13 +1801,53 @@
 "53c05e53-84c7-4796-ae02-d778faa5afa6",
 "Igor Kieryluk"
 ],
+"Phyrexian Myr": [
+"ca7e566f-5eb4-4f0f-bf87-5788c57ba1e4",
+"Samuel Perin"
+],
 "Plains": [
 "09ac862f-0a51-44dd-b86f-9412b8218b13",
 "Shahab Alizadeh"
 ],
+"Plant 0/2": [
+"642d1d93-22d0-43f9-8691-6790876185a0",
+"Florian de Gesincourt"
+],
+"Polymorph": [
+"83d274f4-452b-4ff2-b026-83667e9ba98f",
+"Robert Bliss"
+],
+"Ponder": [
+"dc69f960-68ba-4315-8146-6a7a82047503",
+"Dan Murayama Scott"
+],
+"Port Town": [
+"3f962cab-c058-41f5-b7e1-5b063f374eb0",
+"Arthur Yuan"
+],
+"Prairie Stream": [
+"a93c2e0b-3fca-476e-ae5b-a331ccacae19",
+"Adam Paquette"
+],
+"Prismari Campus": [
+"7c464dee-dd89-4955-ae40-8bb74e9ff42a",
+"Adam Paquette"
+],
+"Prismatic Lens": [
+"74e8d3a8-5937-4108-b2fe-23e049379345",
+"Alan Pollack"
+],
+"Professional Face-Breaker": [
+"42acbf52-b137-44f0-a815-2817fe8d2da2",
+"Dan Murayama Scott"
+],
 "Propaganda": [
 "efc52d02-7d22-4ff6-b104-a6fe704e8ef2",
 "Clint Cearley"
+],
+"Proteus Staff": [
+"e6fcedb4-4152-47c3-a97e-34f4483ff94d",
+"Trevor Hairsine"
 ],
 "Psychosis Crawler": [
 "450a680b-a2fb-495b-b22e-8c799a495fdf",
@@ -899,9 +1861,29 @@
 "99d9d3a9-442b-485c-88e7-91de7278bde9",
 "Sara Winters"
 ],
+"Pyromancer's Goggles": [
+"f340d8a4-196a-4433-807c-b7124e96e44f",
+"Kevin Sidharta"
+],
+"Pyrophobia": [
+"c21eb17f-0c2c-4f46-8538-ca93e32c43cf",
+"Izzy"
+],
+"Queen's Diamond": [
+"5f936935-4f47-4d33-871b-0159cb6fb4da",
+"Raymond Bonilla"
+],
 "Radiant Fountain": [
 "9ab17fb1-98ed-4c8e-985d-a453d236095d",
 "Adam Paquette"
+],
+"Radiant Performer": [
+"e8faedf4-1178-4f5d-8f46-7277dfe1ae2c",
+"Alessandra Pisano"
+],
+"Rally the Horde": [
+"b292a8d2-44b1-4c20-8035-0f5912cc09a4",
+"Paolo Parente"
 ],
 "Ram Through": [
 "33516226-4b97-4cd1-a47f-a9b40631daea",
@@ -911,21 +1893,69 @@
 "271b249a-2cca-4a52-bbff-0f44f0ab51f9",
 "Johan Grenier"
 ],
+"Rapid Hybridization": [
+"ccda5bda-5afd-4548-bd48-12c780bfa68b",
+"Jack Wang"
+],
+"Razorfield Ripper": [
+"2dc5aa4f-90c0-4a14-8a26-33780c7366c8",
+"Samuel Perin"
+],
 "Razorlash Transmogrant": [
 "a789aea2-bf82-430e-ab6d-8beac52964a8",
 "Kekai Kotaki"
+],
+"Reality Shift": [
+"920bb44e-aa7f-4ee9-ab19-30114f55ec9b",
+"Howard Lyon"
+],
+"Reclamation Specialist": [
+"7a7a48bb-5a47-4210-bb98-ef9208942303",
+"Sean Vo"
+],
+"Reconnaissance Partition": [
+"0d62b5d1-b22c-4919-8b3e-19aa3b42e521",
+"Camille Alquier"
 ],
 "Regal Imperiosaur": [
 "c14646ba-8ac8-4bca-a2b3-67fc1f338f25",
 "Stephanie Cheung"
 ],
+"Reinterpret": [
+"765e64ae-699c-46bd-a8cc-c8c1075d644f",
+"Olena Richards"
+],
+"Relentless Assault": [
+"97622209-9357-4347-8961-f77f8d2389d8",
+"Christopher Moeller"
+],
+"Reliquary Tower": [
+"e2a27742-08c1-4153-af7f-25a7a98f585e",
+"Jesper Ejsing"
+],
 "Remote Isle": [
 "444425b6-8529-430d-b74c-407ce462ad92",
 "Ciruelo"
 ],
+"Resculpt": [
+"5443f46d-03f9-468e-a78d-a059529b1151",
+"Torstein Nordstrand"
+],
 "Research Thief": [
 "f6287354-4503-43c6-bfc0-39efb6179428",
 "Cristi Balanescu"
+],
+"Return the Favor": [
+"a9cc02d1-799d-42aa-9bc2-4c05452b63b4",
+"Eli Minaya"
+],
+"Return to Dust": [
+"3c3745c2-5509-4d6b-8f49-5cb93374edea",
+"Anato Finnstark"
+],
+"Reweave": [
+"4ff68016-80b4-4801-b796-5c5fdbc8faa1",
+"Alex Horley-Orlandelli"
 ],
 "Reya Dawnbringer": [
 "8384c346-17f5-458f-bd56-6b0f04d6f375",
@@ -943,6 +1973,10 @@
 "c43a1592-2d28-4244-a579-4deab02e92b5",
 "Chris Rahn"
 ],
+"Rionya, Fire Dancer": [
+"086e68b5-0f89-46d0-9a04-7f8658a9ab53",
+"Heonhwa"
+],
 "Ripjaw Raptor": [
 "0b384383-c069-40ab-b078-04d00c103963",
 "Ryan Pancoast"
@@ -955,17 +1989,53 @@
 "f542fbf8-3700-4b86-83d8-d8bdf8f14285",
 "Todd Lockwood"
 ],
+"Roadside Blowout": [
+"d6153a76-56f7-46ee-bba5-b62c0143388a",
+"Michele Giorgi"
+],
+"Rograkh, Son of Rohgahh": [
+"a4fab67f-00c2-4125-9262-d21a29411797",
+"Chris Seaman"
+],
 "Rogue's Passage": [
 "2e38a5d6-9e99-4ace-ad2b-8dced251a0f2",
 "Christine Choi"
+],
+"Roil Cartographer": [
+"84317f9d-5a24-4f74-9c3e-0a8b5c15bb5f",
+"Miranda Meeks"
+],
+"Rootha, Mercurial Artist": [
+"289abc0f-2ab9-48a7-a19b-a3630b014637",
+"Chris Rahn"
+],
+"Rousing Refrain": [
+"2b3ec666-0e57-4c42-872c-51799e0b5c68",
+"Izzy"
 ],
 "Sai, Master Thopterist": [
 "5650587a-27a5-4d68-97e2-5745627bd094",
 "Bryan Sola"
 ],
+"Salvation Colossus": [
+"3842803c-2d51-4ee0-88c3-800e2948d32c",
+"José Parodi"
+],
+"Samut, Hazoret's Champion": [
+"ba920f23-f05c-410e-8516-c93abedf1d4d",
+"Grzegorz Rutkowski"
+],
+"Sapphire Charm": [
+"2944e5df-eef9-42be-a591-5ac15e306ad8",
+"Steve Luke"
+],
 "Sarkhan, Dragon Ascendant": [
 "af6826db-29c2-446d-8a76-1faf87535c25",
 "Billy Christian"
+],
+"Satya, Aetherflux Genius": [
+"3b964bbe-54cc-425c-9cc6-c877f82af7ba",
+"Aaron Miller"
 ],
 "Scavenger Grounds": [
 "3ebd02f0-d5f6-413b-bd20-7b070b10618a",
@@ -974,6 +2044,14 @@
 "Scavenging Ooze": [
 "7a4e636a-2926-4ee3-aae0-a5c784ce5edc",
 "Austin Hsu"
+],
+"Scour for Scrap": [
+"517d1b00-7ec4-489a-ac52-657da24a6379",
+"Filip Burburan"
+],
+"Scourge of Fleets": [
+"a79471f9-5cc0-48f5-9fa4-1f1374993825",
+"Steven Belledin"
 ],
 "Scourge of Valkas": [
 "1f8686d0-2a67-4db0-bf69-c706301fc2bc",
@@ -991,6 +2069,10 @@
 "09565ec6-dbb0-4ec8-bd75-781400f0dbe0",
 "Miro Petrov"
 ],
+"Scurry of Gremlins": [
+"470ce8e9-64b9-403c-bee0-66a4c47ca6d4",
+"Ben Wootten"
+],
 "Search the Premises": [
 "ec91933d-8da0-4044-87d3-52d509756e7d",
 "Matt Stewart"
@@ -1002,6 +2084,10 @@
 "Secret Rendezvous": [
 "c62d5dc4-f89c-43a9-924c-5d7361ddfacb",
 "Manuel Castañón"
+],
+"Seething Song": [
+"f493ce26-005c-4ddc-80f0-47bea4fd013a",
+"Martina Pilcerova"
 ],
 "Segovian Angel": [
 "675c227e-3da0-452c-aea2-5c9a7c55f5ca",
@@ -1023,6 +2109,18 @@
 "fd18cc57-9c28-4cd5-9ac0-389c4992eaff",
 "Scott M. Fischer"
 ],
+"Serum Visions": [
+"5b75eb6b-d76c-4b92-b042-13493f9ef164",
+"Ben Thompson"
+],
+"Servo": [
+"23165814-3eb8-4d94-b9c8-ecc798afe7a0",
+"Jung Park"
+],
+"Seven of Nine, Tertiary Adjunct": [
+"aa3e71b7-c8f1-4fc2-ab75-36f120763f4a",
+"Bastien L. Deharme"
+],
 "Shamanic Revelation": [
 "db3b5708-9f41-48f7-99b5-cb30b191ee71",
 "Cynthia Sheppard"
@@ -1035,9 +2133,21 @@
 "8eb0c2fc-c7e0-41f2-b532-e4cac30d2ac7",
 "Jana Schirmer & Johannes Voss"
 ],
+"Shineshadow Snarl": [
+"7a198106-4d31-4e10-884a-bdf2316f8088",
+"Sam Burley"
+],
 "Shivan Devastator": [
 "ad5b6445-98a5-4126-bc58-6ac8c2de1950",
 "Brent Hollowell"
+],
+"Shivan Reef": [
+"9fb3938c-9ecf-46cc-865a-0091455419f9",
+"Andrew Mar"
+],
+"Shore Leave Planet": [
+"54cbe3ca-9a18-4297-aff4-9d13670fefb0",
+"Arthur Haas"
 ],
 "Sign in Blood": [
 "0111bf5d-7132-4cf2-b27d-efba3ad9477a",
@@ -1047,6 +2157,26 @@
 "13d8a661-8e06-4625-8543-2c6ce7aaf03a",
 "Alan Pollack"
 ],
+"Silverquill Lecturer": [
+"8a256374-7a0d-4ae2-9c9b-fb962a6d9fc4",
+"Ryan Pancoast"
+],
+"Skullclamp": [
+"1d8b007b-3169-4ee3-80c7-781fc096fc7a",
+"Lordigan"
+],
+"Sky Diamond": [
+"d47abfb2-9bcf-485c-9bd4-2c09b714eb32",
+"Gaboleps"
+],
+"Skyclave Apparition": [
+"e671de25-c47c-48a1-919b-6aa30dab142f",
+"Donato Giancola"
+],
+"Skycloud Expanse": [
+"03f8c846-d80c-49a4-a562-e817cd0c6096",
+"Rob Alexander"
+],
 "Skyline Despot": [
 "5dde8c11-96fe-4cd0-b28f-f11ee16a9e5c",
 "Lucas Graciano"
@@ -1055,9 +2185,25 @@
 "0c254f4d-31ed-436a-92cb-85bb3709743e",
 "Jung Park"
 ],
+"Sly Instigator": [
+"c9ed183a-a78a-4934-9317-9f16b29e69a2",
+"Justine Cruz"
+],
 "Sol Ring": [
 "4f152dd9-2b35-45b2-90fe-8c71d0634226",
 "Mike Bierek"
+],
+"Solar Transformer": [
+"b87315b3-d3a3-4eef-8a20-90587b36f551",
+"Mike Bierek"
+],
+"Solemn Simulacrum": [
+"daafd816-f7c1-4630-9e5c-a1e5db570a35",
+"Flavio Greco Paglia"
+],
+"Solve the Equation": [
+"66c04ee2-c1e0-45fb-aaf5-1b4459df80fc",
+"Lie Setiawan"
 ],
 "Soul-Guide Lantern": [
 "b005223d-aa57-4238-8c25-290141851177",
@@ -1071,6 +2217,22 @@
 "2c4d0c8c-5bf7-494f-859b-334ff54b16eb",
 "Randy Vargas"
 ],
+"Spectacular Showdown": [
+"ffee18af-1160-46ad-9640-87eac49a5239",
+"Aniekan Udofia"
+],
+"Spell Pierce": [
+"8dd4374f-0301-4b2e-bc99-2cd19568cb3b",
+"Maxime Minard"
+],
+"Sphinx of the Revelation": [
+"cde649e6-1582-4f77-8cff-dcc477140d67",
+"Maxime Minard"
+],
+"Sphinx of the Second Sun": [
+"be2d74cd-76fb-4bca-99b5-07749aef4d06",
+"Antonio José Manzanedo"
+],
 "Spider 1/2": [
 "5547973c-b0df-4103-a657-ac20611bd600",
 "Daniel Ljunggren"
@@ -1083,6 +2245,10 @@
 "50ef252f-02c3-4b79-8e1b-d42db37e9fc4",
 "Daren Bader"
 ],
+"Spire of Industry": [
+"35e9ec06-a848-4230-84a2-19cb8034e0f0",
+"John Avon"
+],
 "Spirit 1/1": [
 "06a96ac2-94a4-4b1c-a3c5-add1a3112cb2",
 "Kim Sokol"
@@ -1090,6 +2256,10 @@
 "Spit Flame": [
 "73be85aa-caa9-4082-b919-6123cd8d1927",
 "Chris Rahn"
+],
+"Stadium Headliner": [
+"37d4ab2a-a06a-4768-b5e1-e1def957d7f4",
+"Ralph Horsley"
 ],
 "Starnheim Aspirant": [
 "5a99580f-bdf5-41fd-8281-c615c6568826",
@@ -1107,9 +2277,53 @@
 "d306b8c9-7a7f-4238-8496-6df10782afaa",
 "Chris Rahn"
 ],
+"Stone Idol Generator": [
+"38c3f277-7cb7-4722-8e04-db8e9eaeabda",
+"Julian Kok Joon Wen"
+],
+"Stonespeaker Crystal": [
+"8c99e6e1-3b88-4d2f-bc5d-70439585a063",
+"Robin Olausson"
+],
+"Storm-Kiln Artist": [
+"da7ae8e0-cb6b-4386-8a30-9527d1af9be5",
+"Manuel Castañón"
+],
+"Stormtide Leviathan": [
+"996bb4c0-dc72-4233-9f44-2e25aef71ad7",
+"Karl Kopinski"
+],
+"Stratagem Emulator": [
+"981128b4-acc5-408c-b21b-7133b6c60cc6",
+"Grant Griffin"
+],
+"Study Hall": [
+"93f812bc-7663-4504-b566-79e2c0a0f845",
+"Andreas Rocha"
+],
+"Sunbird's Invocation": [
+"75c1eb6a-2183-4f60-b075-f7289df35be7",
+"Christine Choi"
+],
 "Sunblast Angel": [
 "2b5e1bb7-14a3-4737-bdac-8da4c3746e7d",
 "Jason Chan"
+],
+"Sundering Eruption": [
+"50686ac7-346c-43d1-bdaa-28d46a12ad93",
+"Yohann Schepacz"
+],
+"Sunken Hollow": [
+"3a8eef9b-9b03-42cd-a27a-07021bf0b33f",
+"Pavel Kolomeyets"
+],
+"Supplementation Node": [
+"6bef9fb1-444a-42f4-940a-d49899c56c27",
+"Piotr Foksowicz"
+],
+"Surge to Victory": [
+"b5345934-60eb-417c-9716-477882c4796d",
+"Grzegorz Rutkowski"
 ],
 "Surrak and Goreclaw": [
 "22f0a911-5a48-4da4-bb02-950babaead2c",
@@ -1123,6 +2337,10 @@
 "b233b117-9369-45c1-80c5-cc857386b6be",
 "Maojin Lee"
 ],
+"Swarm Intelligence": [
+"2c573d12-4c69-4a54-b1b9-236c003ba98a",
+"Daniel Ljunggren"
+],
 "Swiftfoot Boots": [
 "c193aab3-e53a-40ff-bd30-892170a88ff9",
 "Svetlin Velinov"
@@ -1131,9 +2349,41 @@
 "36959f2b-75b5-4d68-b193-ada980822fd9",
 "Jesper Ejsing"
 ],
+"Synthetic Destiny": [
+"78ab1d69-da01-424b-9d09-ef985aef4cbd",
+"Dave Kendall"
+],
 "Syphon Flesh": [
 "e92628a2-9a26-4a44-bb2c-98418cb950b0",
 "Ironbrush"
+],
+"Talisman of Conviction": [
+"a365885c-f7d9-4ea1-9125-5265055e5570",
+"Uzuri"
+],
+"Talisman of Creativity": [
+"d4ba86c8-8052-4c9e-a0d0-ac6ad0b2679c",
+"Lindsey Look"
+],
+"Talisman of Dominance": [
+"78d5366f-eb6d-4ec1-880b-111872863766",
+"Mike Dringenberg"
+],
+"Talisman of Hierarchy": [
+"0c959368-2f58-48de-b7a5-2bab408652b5",
+"Lindsey Look"
+],
+"Talisman of Progress": [
+"454ed9c8-3ec1-4b65-bf3f-29a186742aed",
+"Mike Dringenberg"
+],
+"Talon Gates of Madara": [
+"3e2c6447-e599-4b89-8a34-e46aa306a3f7",
+"Jonathan Bartlett"
+],
+"Talrand, Sky Summoner": [
+"1be3ed47-072e-481a-b3d9-dc232ac4b24f",
+"Svetlin Velinov"
 ],
 "Tamiyo's Logbook": [
 "e5cef092-de95-4cc6-9426-908ca0b44c95",
@@ -1151,6 +2401,22 @@
 "fc5776ff-d602-450c-aa92-c880867c6aa9",
 "Dominick Domingo"
 ],
+"Tempered Steel": [
+"956cc7b5-b120-4a98-9509-03047d8acd4a",
+"Wayne Reynolds"
+],
+"Temple of Enlightenment": [
+"dd139d4d-3a40-4015-93de-c838c64156c6",
+"Piotr Dura"
+],
+"Temple of Epiphany": [
+"cc63cd97-de9e-4d31-babb-aaad1277169e",
+"Adam Paquette"
+],
+"Temple of Triumph": [
+"d0e763f7-25b8-444f-8722-614297d0663f",
+"Piotr Dura"
+],
 "Temple of the False God": [
 "6c68b939-8971-43ea-8ad6-8bca631e24dc",
 "Brian Snõddy"
@@ -1158,6 +2424,10 @@
 "Tendrils of Corruption": [
 "cf71a124-6112-4094-9541-dc0d384cc4de",
 "Mike Dringenberg"
+],
+"Terramorphic Expanse": [
+"a81f924b-0527-4311-8120-9bfff71524f6",
+"Arthur Yuan"
 ],
 "Terrian, World Tyrant": [
 "d2066390-7947-425c-ab6e-933b56f6a47a",
@@ -1167,13 +2437,37 @@
 "be3bcdcc-61b6-4f46-8154-f047e281e217",
 "Billy Christian"
 ],
+"Tezzeret's Gambit": [
+"29ad5bb3-927d-41d0-a000-3826ea117e52",
+"Bryan Sola"
+],
+"The Best of Both Worlds": [
+"3fb0d788-8e6a-4109-bd0a-d245866a6dcb",
+"Marko Manev"
+],
+"The Borg Queen": [
+"8ed939ba-bf8d-4a68-ae9f-f8ca4eb301ab",
+"Jodie Muir"
+],
 "The Elder Dragon War": [
 "670bfb28-1ac7-468d-ba38-728e3f688085",
 "Filip Burburan"
 ],
+"The Immortal Sun": [
+"88f68d45-a6cd-437d-a4b1-2787891f0128",
+"Kieran Yanner"
+],
+"The Regalia": [
+"dc420e79-c483-474f-97cd-e9c6a636c306",
+"Jonas De Ro"
+],
 "Thickest in the Thicket": [
 "2534da93-ef25-4020-bea5-d3f75bfc44f8",
 "Michele Giorgi"
+],
+"Think Twice": [
+"85835de4-66ea-4ba1-87ca-6bcec2a8660a",
+"Riccardo Federici"
 ],
 "Thirst for Knowledge": [
 "f784f025-2798-4112-9768-39c8e3572b25",
@@ -1223,21 +2517,57 @@
 "63752806-2186-46c5-9faa-f0835ab3b5d1",
 "Slawomir Maniak"
 ],
+"Tiamat's Fanatics": [
+"279c2ec3-abfc-4054-bdd9-3c8fa7d8b426",
+"David Auden Nash"
+],
+"Tidespout Tyrant": [
+"db68f47b-f49a-4978-acdd-453ecfb948da",
+"Dany Orizio"
+],
+"Tolaria West": [
+"b005eef6-75f3-454f-a42b-d851bc84ac4e",
+"Khang Le"
+],
 "Tome of Legends": [
 "14adbcbf-830e-4df6-b5d3-851e266e60ba",
 "Mila Pesic"
+],
+"Toxic Deluge": [
+"de5afccc-8d42-4bd6-b068-b9ea2361655e",
+"Anthony Devine"
 ],
 "Tranquil Thicket": [
 "212bd0a7-c61a-403d-b898-2042b84b9020",
 "Heather Hudson"
 ],
+"Transwarp Hub": [
+"60bcc801-7c0a-449f-a06d-d8b96c1cb42f",
+"David Frasheski"
+],
+"Traumatic Visions": [
+"0b062fbb-9eb2-4773-83aa-b2daca4fe80d",
+"Cyril Van Der Haegen"
+],
 "Treasure": [
 "b8e8c3b4-3b8d-48a4-b427-a2b8ac3e2f8b",
 "David Frasheski"
 ],
+"Treasure Cruise": [
+"42c45880-15c7-4259-8066-c04d031d8216",
+"Cynthia Sheppard"
+],
+"Type-03 Borg Vessel": [
+"c91ec9e3-abd5-4c23-b342-0c6a12cc970a",
+"Florent Lebrun"
+],
 "Tyrant's Familiar": [
 "6cb14a03-4e8f-4b7e-90d6-eb1a29eb7b46",
 "Todd Lockwood"
+],
+"Umbral Expanse": [
+"15848965-01a8-48bf-aa61-8a753339c761",
+"Florian Herold"
 ],
 "Undead Augur": [
 "63df1c6a-98b8-41c1-ac06-c816b50cb07c",
@@ -1251,6 +2581,10 @@
 "f9139c01-ab89-445f-b564-dce1abf2c79f",
 "Greg Hildebrandt"
 ],
+"Underground River": [
+"e8b05f37-815f-4854-bf82-ca544ca67532",
+"Volkan Baǵa"
+],
 "Unexpected Windfall": [
 "374e1c0d-1dcc-4214-828a-624ef1af826a",
 "Lorenzo Mastroianni"
@@ -1259,6 +2593,18 @@
 "48325111-3702-4521-b4c2-39177530e569",
 "Svetlin Velinov"
 ],
+"Unstable Amulet": [
+"9d9949f5-8d6c-4ea9-b203-99e8a57a6c60",
+"José Parodi"
+],
+"Unsummon": [
+"ddad9f16-52d5-49de-82b0-b1a5294a9c44",
+"Ioannis Fiore"
+],
+"Unwinding Clock": [
+"c3fd1a59-4ade-459f-90d2-1fc67d6d1384",
+"Mike Bierek"
+],
 "Utvara Hellkite": [
 "a299293c-cdf9-42fa-af9c-ac2e9966234a",
 "Mark Zug"
@@ -1266,6 +2612,10 @@
 "Valorous Stance": [
 "16a9ebf9-694e-484b-a1b0-adf5192ca7a7",
 "Anato Finnstark"
+],
+"Vandalblast": [
+"71067239-d46f-4201-a91c-6aa4c41fa8b1",
+"Javier Charro"
 ],
 "Vanguard Seraph": [
 "e545bc61-02f9-4f3f-b5ba-f9d32ea515d2",
@@ -1283,17 +2633,54 @@
 "81197564-19bb-423d-87d4-3d83deac85a2",
 "Alex Horley-Orlandelli"
 ],
+"Vengeful Firebrand": [
+"e5db7e33-188f-4d66-a58b-7b5c5760a773",
+"William O'Connor"
+],
 "Verdant Sun's Avatar": [
 "474aa068-bf84-46c6-a94c-9af1d69ad03a",
 "Izzy"
+],
+"Veyran, Voice of Duality": [
+"1cb06c70-7ff2-4c88-9931-1bfe8a3226d9",
+"Mathias Kollros"
+],
+"Volcanic Fissure": [
+"50686ac7-346c-43d1-bdaa-28d46a12ad93",
+"Yohann Schepacz",
+"back"
+],
+"Volcanic Vision": [
+"f973e1a6-c6f9-47f5-9bf0-b7fa06959bd4",
+"Liiga Smilshkalne"
+],
+"Võx, Child of the Collective": [
+"46f7a693-8b99-49e9-866e-01ddb5b54f3e",
+"Carissa Susilo"
 ],
 "War Room": [
 "b2593c45-585f-4eaf-bb08-e91a4fc2d425",
 "Milivoj Ćeran"
 ],
+"Warchief Giant": [
+"49b311c5-90f5-4d26-86ce-b9f645c137e4",
+"Slawomir Maniak"
+],
+"Warrior 1/1": [
+"7edc0515-a130-45a7-aa09-0e23bba41587",
+"Forrest Imel"
+],
 "Warstorm Surge": [
 "646219c6-b59b-4a91-a08e-09a4337e9981",
 "Raymond Swanland"
+],
+"Wash Out": [
+"dc468f97-08f7-4103-898f-b14fa61b99bc",
+"Steven Belledin"
+],
+"Wayfarer's Bauble": [
+"a0eac775-5652-406e-9a06-8d20d693098c",
+"Darrell Riche"
 ],
 "Whiptongue Hydra": [
 "43f7ccca-7810-42de-86e2-ef09eb4a54c8",
@@ -1303,6 +2690,10 @@
 "51505039-b6f6-4dd6-9a09-5494e030deff",
 "Winona Nelson"
 ],
+"Whirler Virtuoso": [
+"ae429806-28b5-4bee-b0e1-1bd876f282c2",
+"Lake Hurwitz"
+],
 "Whisperer of the Wilds": [
 "50d5f384-5a9e-4151-b3cf-2d68e6fa85f6",
 "David Gaillet"
@@ -1310,6 +2701,14 @@
 "Wight of Precinct Six": [
 "e9d9f150-dc54-4dcd-9bd8-809a0b87b266",
 "Ryan Barger"
+],
+"Wildfire Devils": [
+"f2181ef5-963a-4e3b-805d-b3a04f4bef5e",
+"Izzy"
+],
+"Winged Words": [
+"4b1ec48d-46d6-4921-9937-ae7ac7154adf",
+"Chris Seaman"
 ],
 "Witch's Clinic": [
 "60461a4f-a337-46b0-908f-fbd7479c235a",
@@ -1327,6 +2726,10 @@
 "59f11982-7822-4847-ab0f-de2022e750a7",
 "Ben Hill"
 ],
+"Yavimaya Steelcrusher": [
+"25175622-7b68-4916-adf2-3bf2d82e8356",
+"Gabor Szikszai"
+],
 "Yeva, Nature's Herald": [
 "15f742a6-7dbe-4d13-b25b-0b5a50f4550f",
 "Eric Deschamps"
@@ -1334,6 +2737,10 @@
 "Youthful Valkyrie": [
 "9577d16a-e6ed-4d98-b90f-2abfc9b9586a",
 "Anna Steinbauer"
+],
+"Zaffai, Thunder Conductor": [
+"ea1ab937-8647-4c83-99d5-6a40dffa4c9b",
+"Dmitry Burmak"
 ],
 "Zombie 2/2": [
 "5e16386a-d478-475b-8e9b-edef62cae02b",
@@ -1346,5 +2753,9 @@
 "Zul Ashur, Lich Lord": [
 "e92dcd69-8978-4afe-b83d-c9224dfb6a9e",
 "Raluca Marinescu"
+],
+"Zurgo Bellstriker": [
+"bbac6d75-59ab-4d7d-87ae-46875abf8cc7",
+"Jason Rainville"
 ]
 }

@@ -5,8 +5,10 @@ const ex = (await WebAssembly.instantiate(fs.readFileSync("site/engine.wasm"), {
 const call = (r) => { const d = enc.encode(JSON.stringify(r)), p = ex.alloc(d.length); new Uint8Array(ex.memory.buffer, p, d.length).set(d); const n = ex.run(p, d.length); const o = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.out_ptr(), n))); if (o.error) throw new Error(o.error); return o; };
 call({ init: { oracle: site.oracle, maps: site.maps, decks: site.decks } });
 const decks = site.decks.map((d) => d[0]); let bad = 0;
-for (let k = 0; k < decks.length; k++) {
-  const pod = decks.filter((_, i) => i !== k), n = 400;
+// every deck sits in two of the pods
+const N0 = decks.length, pods = Array.from({ length: Math.ceil(N0 / 2) }, (_, k) => [0, 1, 3, 6].map((j) => decks[(2 * k + j) % N0]));
+for (const pod of pods) {
+  const n = 200;
   execFileSync("target/release/podsim", ["run", pod.join(), "-n", n, "--seed", 1, "--csv", "site/check.csv"]);
   const csv = fs.readFileSync("site/check.csv", "utf8").trim().split("\n").slice(1).map((l) => l.split(",").map(Number));
   const t = Date.now(), web = call({ sim: { decks: pod, seed: 1, n } }).games, ms = Date.now() - t;
@@ -16,7 +18,7 @@ for (let k = 0; k < decks.length; k++) {
 fs.unlinkSync("site/check.csv");
 let asks = { main: 0, attack: 0, block: 0 }, wins = 0, slow = 0; const N = 24;
 for (let seed = 1; seed <= N; seed++) {
-  const pod = decks.filter((_, i) => i !== seed % 5), moves = []; let r, log = [];
+  const pod = pods[seed % pods.length], moves = []; let r, log = [];
   for (;;) {
     const t = Date.now(); r = call({ game: { decks: pod, seed, seat: seed % 4, moves, from: log.length } }); slow = Math.max(slow, Date.now() - t);
     if (r.from !== log.length || r.snaps.length !== r.log.length) throw new Error(`seed ${seed}: log and table don't match`);

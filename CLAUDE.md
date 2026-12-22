@@ -29,3 +29,13 @@
   Decks of one colour still use `plan_from`, so their games don't change. `color_gain` says how much a hand gains from a land; land drops, searches
   and landcycling use it. `src/tests/colors.rs`. Lands shared by several decks are in `data/cards/common.json` (made from the oracle text).
 - `Fx::CopyToken` / `copy_token`: token copies of permanents (`Perm.copy`; `until`: what happens at the next end step).
+- Speed: `Game::refresh` has a quick path for permanents whose own text changes nothing (`Card.plain`); the tests compare it with the long way, so
+  a new field that changes P/T, types or keywords must be in both (or switch `quick` off). Many copies of one lord are counted at once (`many`).
+  Trials within trials are bounded (`TRIAL_LIMIT`). `podsim run ... --slow 1000` names the games that took over a second: run it over all pods after
+  mapping a deck. `tools/pgo.sh` makes a build about 1.2-1.4 times as fast, for long measurements. A speed-up must not change any game (`--csv`, same seeds).
+- `score`: a win or a loss is worth 1e6, more than any board (at 1000 a pilot with 190 creatures would rather not attack).
+- Child modules of game.rs: `spells.rs` (casting from elsewhere, copies), `warriors.rs` (extra combats, cowards, dash, spree), `morph.rs` (reveal until,
+  manifest, phasing, face-down cards). `Fx` and `Ev` are shared: look for an existing one before adding (Goad / GoadTheirs, BecomeCopy / BecomeCopyOf).
+- A card may be mapped in one file only; lands and rocks that several decks play belong in `common.json`.
+- Mulligan tables need about 80,000 hands per deck: made from 25,000 (default fit) they cost Gornog 3.9 +- 1.5 points and Hermes 2.4 +- 1.7 (far too
+  many mulligans); with `--lam 300` they were no better than the plain rule. So the five newer decks have none. Check with `--oldmull 1`.

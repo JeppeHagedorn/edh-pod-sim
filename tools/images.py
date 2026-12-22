@@ -27,12 +27,24 @@ for extra in ({"set": "fdc"}, {}):
         for c in r["data"]:
             n = c["name"] if c["name"] in names else c["name"].split(" // ")[0]
             out[n] = [c["id"], c.get("artist", "")]
+def second():
+    """The other faces of double-faced cards."""
+    for i in range(0, len(names), 75):
+        r = call("https://api.scryfall.com/cards/collection", {"identifiers": [{"name": n} for n in sorted(names)[i:i + 75]]})
+        for c in r["data"]:
+            for k in c.get("card_faces", [])[1:]:
+                if "image_uris" in k: yield k["name"], [c["id"], k.get("artist", ""), "back"]
+if set(tokens) - set(out):
+    for n, v in second():
+        if n in tokens: out[n] = v
 for n, t in tokens.items():
     if n in out: continue
+    if n.startswith("Manifest"): t = {"type": "Card"}
     kind = [w for w in t["type"].split("— ")[-1].split()] if "—" in t["type"] else [n.split()[0]]
     q = "is:token -is:digital " + " ".join(f"t:{k}" for k in kind)
     pt = f' pow={t["pt"][0]} tou={t["pt"][1]}' if "pt" in t else ""
     col = " c=" + (t.get("colors") or "c").lower() if "Creature" in t["type"] else ""
+    if n.startswith("Manifest"): q = "is:token name:/^manifest$/"
     for query in (q + pt + col, q + pt, q + col, q):
         r = call("https://api.scryfall.com/cards/search?" + urllib.parse.urlencode({"q": query, "order": "released"}))
         if r["data"]:

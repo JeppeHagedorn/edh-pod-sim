@@ -38,12 +38,27 @@ const share = (games, i) => games.filter((g) => g[1] === i).length / (games.leng
 // ---- cards
 const img = (name, kind = "normal") => {
   const id = site.images[name]?.[0];
-  return id ? `https://cards.scryfall.io/${kind}/front/${id[0]}/${id[1]}/${id}.jpg` : "";
+  return id ? `https://cards.scryfall.io/${kind}/${site.images[name][2] || "front"}/${id[0]}/${id[1]}/${id}.jpg` : "";
 };
 const art = (name) => `background-image:url(${img(name, "art_crop")})`;
 const short = (slug) => D[slug].short;
 const face = (slug) => `<img src="${img(D[slug].commander, "art_crop")}" alt="">`;
-const col = (slug) => `--c:var(--${D[slug].color})`;
+/** Colours for the four decks of a pod: their own, and where two have the same, the free one that looks least like the rest. */
+let tint = {};
+const lab = (name) => {
+  const h = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim(), [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+  const [l, m, s] = [.4122 * r + .5363 * g + .0515 * b, .2119 * r + .6807 * g + .1074 * b, .0883 * r + .2817 * g + .63 * b].map(Math.cbrt);
+  return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s];
+};
+function paint(slugs) {
+  const used = [], far = (a) => Math.min(9, ...used.map((b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]))));
+  tint = {};
+  // decks of one colour choose first
+  for (const s of [...new Set(slugs)].sort((a, b) => D[a].colors.length - D[b].colors.length))
+    used.push(tint[s] = D[s].colors.find((x) => !used.includes(x)) || ["teal", "violet", "orange"].filter((x) => !used.includes(x)).sort((a, b) => far(b) - far(a))[0]);
+}
+const hue = (slug) => tint[slug] || D[slug].colors[0];
+const col = (slug) => `--c:var(--${hue(slug)})`;
 const cname = (i) => cards[i][0];
 
 const zoom = $("#zoom");
@@ -73,6 +88,7 @@ let toastT; const toast = (t) => { const e = $("#toast"); e.textContent = t; e.c
 let odds = null, lobbyRun = 0;
 const purse = () => { $("#purse").textContent = `${store.get("purse", 1000).toLocaleString("en")} points`; };
 function drawLobby() {
+  paint(pod);
   $("#seats").innerHTML = pod.map((s, i) => `<section class="seat" style="${col(s)};${art(D[s].commander)}">
     <button class="swap" data-swap="${i}">Change</button>
     <div><h2>${esc(D[s].commander)}</h2><span>${esc(D[s].name)}</span>
@@ -111,6 +127,7 @@ async function deal({ back = null, seat = null, at = 0, mc = $("#pilot").value ?
   G = { pod: [...pod], seed, seat, back, mc, tape: [], think: 1, moves: [], log: [], snaps: [], i: 0, ask: null, winner: null, odds: odds ? [...odds] : null };
   try { await fetchGame(); } catch (e) { return toast(e.message); }
   location.hash = `pod=${G.pod}&seed=${seed}${seat === null ? "" : `&seat=${seat}`}${mc ? `&mc=${mc.decks.map(Number).join("")}${mc.rollouts === 12 ? "&r=12" : ""}` : ""}`;
+  paint(G.pod);
   show("table");
   G.i = Math.min(at, G.log.length); G.logged = 0; $("#log").innerHTML = "";
   render(); play();
@@ -210,7 +227,7 @@ function mat(s, p) {
   const c = mine.filter((m) => m[10]), o = mine.filter((m) => !m[10] && !land(m)), l = mine.filter(land);
   const hide = G.me != null && p !== G.me && !G.done;
   return `<section class="mat${s.active === p ? " active" : ""}${q.alive ? "" : " dead"}${c.length + o.length > 12 ? " full" : ""}" style="${col(G.slug[p])}" data-p="${p}">
-    <div class="who">${face(G.slug[p])}<div><b>${esc(G.label[p])}</b><span>${!q.alive ? "out" : p === G.me ? "you" : s.monarch === p ? "monarch" : q.cmd ? "commander ready" : ""}</span></div>
+    <div class="who">${face(G.slug[p])}<div><b>${esc(G.label[p])}</b><span>${!q.alive ? "out" : p === G.me ? "you" : s.monarch === p ? "monarch" : q.cmd ? "commander ready" : ""}${q.energy && q.alive ? ` ⚡${q.energy}` : ""}</span></div>
     <div class="zones"><button data-zone="hand"${hide ? " disabled" : ""}>Hand ${q.hand.length}</button><button data-zone="gy">Grave ${q.gy.length}</button></div>
     <div class="life">${Math.max(q.life, -99)}${d ? `<i class="${d > 0 ? "up" : "down"}">${d > 0 ? "+" : "−"}${Math.abs(d)}</i>` : ""}</div></div>
     <div class="field">${c.length ? `<div class="line">${tiles(s, c)}</div>` : ""}${o.length ? `<div class="line">${tiles(s, o)}</div>` : ""}${l.length ? `<div class="line lands">${tiles(s, l)}</div>` : ""}</div></section>`;
@@ -263,7 +280,7 @@ function drawLives() {
   for (let p = 0; p < 4; p++) {
     let d = `M${x(0)} ${y(40)}`, last = 40;
     for (let i = 1; i <= G.i; i++) { const l = G.snaps[i].pl[p].alive ? G.snaps[i].pl[p].life : 0; if (l !== last || i === G.i) { d += `H${x(i)}V${y(l)}`; last = l; } }
-    out += `<path d="${d}" fill="none" style="stroke:var(--${D[G.slug[p]].color})" stroke-width="2"/>`;
+    out += `<path d="${d}" fill="none" style="stroke:var(--${hue(G.slug[p])})" stroke-width="2"/>`;
   }
   svg.innerHTML = out + `<line x1="${x(G.i)}" x2="${x(G.i)}" y1="0" y2="${h}" stroke="#ffd27a" stroke-width="2"/>`;
   svg.setAttribute("aria-valuenow", G.i); svg.setAttribute("aria-valuemax", n); svg.setAttribute("aria-valuemin", 0);
@@ -566,8 +583,8 @@ function show(v) {
 }
 $("nav").onclick = (e) => {
   const t = e.target.dataset.tab; if (!t) return;
-  if (t === "table") { show(G ? "table" : "lobby"); if (G) render(); }
-  if (t === "odds") { show("odds"); if (!$("#oddsout").innerHTML) runPod(); }
+  if (t === "table") { paint(G ? G.pod : pod); show(G ? "table" : "lobby"); if (G) render(); }
+  if (t === "odds") { paint(pod); show("odds"); if (!$("#oddsout").innerHTML) runPod(); }
   if (t === "synergy") { show("synergy"); if (!S) drawWeb(pod.find((s) => site.synergy[s]) || Object.keys(site.synergy)[0]); }
   if (t === "decks") { show("decks"); if (!$("#decklist").innerHTML) drawDeck(pod[0]); }
 };
@@ -578,7 +595,7 @@ try {
   site = s;
   for (const [slug, text] of s.decks) {
     const d = JSON.parse(text), cost = JSON.parse(s.oracle)[d.commander].cost;
-    D[slug] = { ...d, slug, short: d.commander.split(/, | of /)[0].replace(/^Ghoulcaller /, ""), color: COLOR[cost.match(/[WUBRG]/)?.[0]] || "white" };
+    D[slug] = { ...d, slug, short: d.commander.split(/, | of /)[0].replace(/^Ghoulcaller /, ""), colors: [...new Set(cost.match(/[WUBRG]/g) || ["W"])].map((c) => COLOR[c]) };
   }
   const h = new URLSearchParams(location.hash.slice(1)), want = h.get("pod")?.split(",");
   if (want?.length === 4 && want.every((x) => D[x])) pod = want;
