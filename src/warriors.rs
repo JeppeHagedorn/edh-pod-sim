@@ -205,8 +205,10 @@ impl Game {
                 if n <= 0 { return }
                 say!(self, "    {} makes {n} {name}, attacking", self.name(me));
                 let at = self.idx(c.it.id).map_or(0, |i| self.bf[i].at);
+                // (a trigger for the whole attack doesn't say whom: the player "it" attacks)
+                let whom = Some(c.that).filter(|&q| q != me).or_else(|| self.idx(c.it.id).and_then(|i| self.bf[i].attacking)).filter(|&q| q != me && self.pl[q as usize].alive);
                 for _ in 0..n {
-                    let id = self.enter(self.db.index[name], me, me, 0, true, false, Some(c.that).filter(|&q| q != me && self.pl[q as usize].alive));
+                    let id = self.enter(self.db.index[name], me, me, 0, true, false, whom);
                     if let Some(i) = self.idx(id) { (self.bf[i].until, self.bf[i].at) = (*until, at) }
                 }
             }

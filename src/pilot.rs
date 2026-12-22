@@ -56,7 +56,7 @@ impl Game {
         let mut p = (m.p - m.tp - m.tset[0]).max(0) as f32;
         let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
-        if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
+        if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | FEAR) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
         let mut v = p + 0.4 * (m.t - m.tt - m.tset[1]).max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
@@ -237,6 +237,7 @@ impl Game {
         // --- satya
         if q.energy > 0 || !self.extra_turns.is_empty() { v += self.energy_value(p) + 10.0 * self.extra_turns.iter().filter(|&&x| x == p).count() as f32 }
         // --- wort
+        v += self.wort_value(p);
         // --- sidisi
         // --- brago
         // --- hapatra
@@ -306,6 +307,7 @@ impl Game {
         b.types & CREATURE != 0 && !b.tapped && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0 && !(a_kw & PROTECTION != 0 && self.def(b.card).colors != 0)
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2)
             && (a_kw & SCARES == 0 || b.subs & self.db.coward == 0)
+            && (a_kw & FEAR == 0 || b.types & ARTIFACT != 0 || self.def(b.card).colors & 4 != 0)
             && (self.no_block.is_empty() || self.idx(b.id).map_or(true, |i| !self.no_block.iter().any(|f| self.fits_at(f, i, b.ctrl, 0))))
             && !(a_kw & ISLANDWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.island != 0))
     }
@@ -743,8 +745,12 @@ impl Game {
         for (i, m) in self.bf.iter().enumerate() {
             if m.ctrl != p { continue }
             let d = self.def(m.card);
-            for (k, a) in d.r.act.iter().enumerate() {
-                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. }) => false, _ => true };
+            // equal copies of a permanent with borrowed abilities: one of them will do
+            if d.r.top_acts && self.bf[..i].iter().any(|o| o.ctrl == p && o.card == m.card && self.fresh(o) == self.fresh(m)) { continue }
+            for (k, a) in self.acts(m).iter().enumerate() {
+                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. }) => false,
+                    // a token for one turn: rather at the last end step, so that it stays for this player's turn
+                    Some(Fx::Mirror) => !self.end_step || self.opps(self.active).first() == Some(&p), _ => true };
                 if a.combat || !useful || (instant && a.sorcery) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=8).collect() }
@@ -882,7 +888,7 @@ impl Game {
         // a creature that taps for its ability doesn't attack
         if let Action::Ability(id, k, _) = a {
             let m = &self.bf[self.idx(id).unwrap()];
-            if m.p > 0 && self.can_attack(m) && self.def(m.card).r.act.get(k as usize).map_or(false, |a| a.or_attack) { return true }
+            if m.p > 0 && self.can_attack(m) && self.acts(m).get(k as usize).map_or(false, |a| a.or_attack) { return true }
         }
         // an equipment that is a creature by itself: is it better on another one this turn?
         let good = |c: CardId| match a {
@@ -1068,7 +1074,7 @@ impl Game {
     pub fn end_step_instants(&mut self) {
         for p in self.opps(self.active) {
             for _ in 0..5 {
-                if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0) { break }
+                if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0 && !self.free_end_step(p)) { break }
                 let r = self.ranked(p, self.actions(p, true));
                 match r.first() {
                     Some(&(v, a)) if v > EPS => {
@@ -1203,7 +1209,8 @@ impl Game {
         // does x (alone, fighting y) kill y?
         let kills = |x: &Perm, y: &Perm| {
             let first = |m: &Perm| m.kw & (FIRST | DOUBLE) != 0;
-            let raw = |x: &Perm, y: &Perm| y.kw & INDESTRUCTIBLE == 0 && x.p > 0 && (x.kw & DEATHTOUCH != 0 || hit(x) >= y.t - y.dmg);
+            let calm = |m: &Perm| m.ctrl == q && self.def(m.card).r.safe_block;
+            let raw = |x: &Perm, y: &Perm| y.kw & INDESTRUCTIBLE == 0 && !calm(x) && !calm(y) && x.p > 0 && (x.kw & DEATHTOUCH != 0 || hit(x) >= y.t - y.dmg);
             raw(x, y) && !(first(y) && !first(x) && raw(y, x))
         };
         for &k in &order {
@@ -1292,7 +1299,7 @@ impl Game {
             let mut v = self.actions(q, true);
             if blocks.is_some() {
                 for m in self.bf.iter().filter(|m| m.ctrl == q) {
-                    for (k, a) in self.def(m.card).r.act.iter().enumerate() {
+                    for (k, a) in self.acts(m).iter().enumerate() {
                         let a_ = Action::Ability(m.id, k as u8, 0);
                         if a.combat && self.legal(q, a_) { v.push(a_) }
                     }
@@ -1338,7 +1345,7 @@ impl Game {
 
     // ---- Monte Carlo
     /// A copy for a playout: what p can't see is reshuffled.
-    fn determinized(&self, p: u8, seed: u64) -> Game {
+    pub fn determinized(&self, p: u8, seed: u64) -> Game {
         let mut g = self.shallow();
         g.mc = None;
         g.hidden = true;
@@ -1347,6 +1354,7 @@ impl Game {
         for q in self.opps(p) {
             let q = &mut g.pl[q as usize];
             q.known_top = false;
+            q.stacked.clear();
             let n = q.hand.len();
             q.library.append(&mut q.hand);
             for _ in 0..n {
@@ -1364,7 +1372,7 @@ impl Game {
         let f = |q: u8| (self.own(q) - self.danger(q)).max(1.0).powi(2);
         f(p) / (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).map(f).sum::<f32>()
     }
-    fn playout(mut self, p: u8, rounds: u32) -> f32 {
+    pub fn playout(mut self, p: u8, rounds: u32) -> f32 {
         let end = self.turn + rounds * self.pl.iter().filter(|q| q.alive).count() as u32;
         self.finish_turn();
         while !self.over && self.pl[p as usize].alive && self.turn < end {

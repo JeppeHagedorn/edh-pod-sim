@@ -170,9 +170,9 @@ impl Game {
             Action::Ability(id, k, x) => {
                 let i = self.idx(id).unwrap();
                 let d = self.def(self.bf[i].card);
-                let ab = &d.r.act[k as usize];
+                let ab = &self.acts(&self.bf[i])[k as usize];
                 let mut how: Vec<String> = vec![];
-                if d.r.act.len() > 1 { how.push(format!("ability {}", k + 1)) }
+                if d.r.act.len() > 1 || d.r.top_acts { how.push(format!("ability {}", k + 1)) }
                 if ab.cost.x > 0 || ab.cost.ex || ab.charge_x { how.push(format!("X = {x}")) }
                 if ab.sac_f.is_some() && x > 0 { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }
                 if ab.station { how.push(format!("tapping {}", self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }

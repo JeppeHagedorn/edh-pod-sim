@@ -249,6 +249,7 @@ impl Game {
         self.pl[p as usize].library = l;
         self.pl[p as usize].plan = None;
         self.pl[p as usize].known_top = false;
+        self.pl[p as usize].stacked.clear();
     }
     /// Cards delve exiles from the graveyard while casting this: what helps least there first.
     pub(super) fn delve_cards(&mut self, p: u8, card: CardId, from: From, x: i32) -> i32 {
