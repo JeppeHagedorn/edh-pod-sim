@@ -286,3 +286,292 @@ fn monarch_draws_and_changes_hands() {
     t.0.end_turn();
     assert_eq!(t.0.pl[0].hand.len(), 1);
 }
+
+// ---- interactions that shortcuts used to break
+fn kw(t: &T, id: u32) -> u32 {
+    t.0.bf[t.0.idx(id).unwrap()].kw
+}
+fn find(t: &T, name: &str) -> u32 {
+    t.0.bf.iter().rev().find(|m| m.card == t.c(name)).unwrap().id
+}
+#[test]
+fn orb_of_dragonkind_filters_colourless_and_pays_for_dragon_abilities() {
+    let mut t = T::new();
+    t.put(0, "Orb of Dragonkind", 1);
+    t.put(0, "Sol Ring", 1);
+    t.hand(0, "Nogi, Draco-Zealot"); // 1RR, not a Dragon
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    t.0.pl[0].hand.clear();
+    t.put(0, "Dragonlord's Servant", 1);
+    t.hand(0, "Leyline Tyrant"); // 1RR: {1} for the Orb's RR, 1 from the Ring
+    t.cast(0);
+    assert_eq!(t.untapped(0), 2); // the Servant and the Tyrant
+}
+#[test]
+fn orb_alone_makes_nothing_and_pumps_dragons() {
+    let mut t = T::new();
+    let l = t.put(0, "Lathliss, Dragon Queen", 1);
+    t.put(0, "Orb of Dragonkind", 1);
+    let a = Action::Ability(l, 0, 0);
+    assert!(!t.0.legal(0, a));
+    t.put(0, "Mountain", 1);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert_eq!(t.pt(l), (7, 6));
+    // not for other abilities
+    let mut t = T::new();
+    let r = t.put(0, "Bonders' Enclave", 1);
+    t.put(0, "Lathliss, Dragon Queen", 1);
+    t.put(0, "Orb of Dragonkind", 1);
+    t.put(0, "Mountain", 2);
+    assert!(!t.0.legal(0, Action::Ability(r, 0, 0)));
+}
+#[test]
+fn carnelian_orb_gives_the_commander_haste_and_is_saved_for_dragons() {
+    let mut t = T::new();
+    let o = t.put(0, "Carnelian Orb of Dragonkind", 1);
+    t.put(0, "Mountain", 5);
+    t.0.act(0, Action::Cast(From::Cmd, 0));
+    assert_ne!(kw(&t, find(&t, "Lathliss, Dragon Queen")) & HASTE, 0);
+    let mut t = T::new();
+    let o2 = t.put(0, "Carnelian Orb of Dragonkind", 1);
+    t.put(0, "Mountain", 1);
+    t.hand(0, "Lightning Bolt");
+    t.cast(0);
+    assert!(!t.0.bf[t.0.idx(o2).unwrap()].tapped);
+    let _ = o;
+}
+#[test]
+fn siege_on_dragons_pings_for_leaving_tokens() {
+    let mut t = T::new();
+    let s = t.put(0, "Outpost Siege", 1);
+    let i = t.0.idx(s).unwrap();
+    t.0.bf[i].x = 2;
+    let g = t.put(0, "Goldlust Triad", 1);
+    t.hit(&[(g, 1)]);
+    let lost: i32 = (1..4).map(|p| 40 - t.life(p)).sum();
+    assert_eq!(lost, 12 + 2); // two myriad copies exiled
+    t.0.active = 0;
+    t.0.begin_turn();
+    assert!(t.0.pl[0].exile.is_empty());
+}
+#[test]
+fn thrasher_modes_once_each_and_other_opponents_only() {
+    let mut t = T::new();
+    let d = t.put(0, "Parapet Thrasher", 1);
+    let u = t.put(0, "Leyline Tyrant", 1);
+    let v = t.put(0, "Skyline Despot", 1);
+    t.hit(&[(d, 1), (u, 2), (v, 3)]);
+    // no artifacts around: impulse once, 4 to the two others once; the third hit takes the artifact mode, for nothing
+    assert_eq!(t.0.pl[0].exile.len(), 1);
+    assert_eq!((1..4).map(|p| 40 - t.life(p)).sum::<i32>(), 4 + 4 + 5 + 8);
+}
+#[test]
+fn thrasher_destroys_the_damaged_players_artifact() {
+    let mut t = T::new();
+    let d = t.put(0, "Parapet Thrasher", 1);
+    t.put(1, "Fire Diamond", 1);
+    t.put(2, "Sol Ring", 1);
+    let i = t.0.idx(d).unwrap();
+    t.0.bf[i].used = 0b11 << 16;
+    t.hit(&[(d, 1)]);
+    assert_eq!((t.n(1, "Fire Diamond"), t.n(2, "Sol Ring")), (0, 1));
+}
+#[test]
+fn horn_leaves_other_cards_on_top() {
+    let mut t = T::new();
+    t.put(0, "Herald's Horn", 1);
+    let (m, r) = (t.c("Mountain"), t.c("Taurean Mauler"));
+    t.0.pl[0].library.push(m);
+    t.0.begin_turn();
+    assert_eq!(t.0.pl[0].hand, vec![m]);
+    t.0.pl[0].library.push(m);
+    t.0.pl[0].library.push(r); // every creature type
+    t.0.begin_turn();
+    assert_eq!(t.0.pl[0].hand, vec![m, r, m]);
+}
+#[test]
+fn copies_draw_a_known_top_card_but_not_the_next() {
+    let mut t = T::new();
+    let m = t.c("Anger");
+    t.0.pl[0].library.push(m);
+    t.0.pl[0].known_top = true;
+    let mut g = t.0.probe();
+    g.draw(0, 1);
+    assert_eq!(g.pl[0].hand, vec![m]);
+    assert!(!g.pl[0].known_top);
+}
+#[test]
+fn mirror_as_a_dragon_triggers_everything() {
+    let mut t = T::new();
+    t.put(0, "Lathliss, Dragon Queen", 1);
+    t.put(0, "Dragon Tempest", 1);
+    let k = t.c("Cursed Mirror");
+    // a copy of a token Dragon is not a token
+    let c = t.c("Dragon 6/6");
+    t.0.enter_copy(k, c, 0);
+    t.0.settle();
+    assert_eq!(t.n(0, "Dragon 5/5"), 1);
+    assert_eq!((1..4).map(|p| 40 - t.life(p)).sum::<i32>(), 3 + 3); // two enter, three Dragons by then
+}
+#[test]
+fn mirror_may_copy_an_opposing_legend_but_not_our_own() {
+    let mut t = T::new();
+    t.put(1, "Lathliss, Dragon Queen", 1);
+    t.put(0, "Mountain", 3);
+    t.hand(0, "Cursed Mirror");
+    t.cast(0);
+    assert_eq!(t.n(0, "Lathliss, Dragon Queen"), 1);
+    let mut t = T::new();
+    t.put(0, "Lathliss, Dragon Queen", 1);
+    t.put(0, "Mountain", 3);
+    t.hand(0, "Cursed Mirror");
+    t.cast(0);
+    assert_eq!((t.n(0, "Lathliss, Dragon Queen"), t.n(0, "Cursed Mirror")), (1, 1));
+}
+#[test]
+fn mirror_does_not_die_as_a_zero_zero() {
+    let mut t = T::new();
+    let d = t.put(1, "Shivan Devastator", 1);
+    let i = t.0.idx(d).unwrap();
+    t.0.bf[i].counters = 9;
+    t.0.refresh();
+    t.put(0, "Mountain", 3);
+    t.hand(0, "Cursed Mirror");
+    t.cast(0);
+    assert_eq!(t.n(0, "Cursed Mirror"), 1);
+}
+#[test]
+fn dragonhawk_on_an_opponents_turn_waits_for_our_end_step() {
+    let mut t = T::new();
+    t.0.active = 2;
+    let c = t.c("Dragonhawk, Fate's Tempest");
+    t.0.enter(c, 0, 0, 0, false, false, None);
+    t.0.settle();
+    assert_eq!(t.0.pl[0].exile.len(), 1);
+    t.0.end_turn(); // 2
+    t.0.begin_turn();
+    t.0.end_turn(); // 3
+    assert_eq!((t.life(1), t.0.pl[0].exile.len()), (40, 1));
+    t.0.begin_turn(); // ours
+    t.0.pl[0].hand.clear();
+    t.0.end_turn();
+    assert_eq!((t.life(1), t.life(2), t.life(3), t.0.pl[0].exile.len()), (38, 38, 38, 0));
+}
+#[test]
+fn mauler_is_a_dragon_everywhere() {
+    let mut t = T::new();
+    t.put(0, "Lathliss, Dragon Queen", 1);
+    t.put(0, "Crucible of Fire", 1);
+    t.put(0, "Dragonlord's Servant", 1);
+    t.put(0, "Mountain", 2);
+    t.hand(0, "Taurean Mauler");
+    t.cast(0);
+    assert_eq!(t.n(0, "Dragon 5/5"), 1);
+    assert_eq!(t.pt(find(&t, "Taurean Mauler")), (5, 5));
+}
+#[test]
+fn sarkhan_counts_as_a_dragon_after_his_trigger() {
+    let mut t = T::new();
+    let s = t.put(0, "Sarkhan, Dragon Ascendant", 1);
+    t.put(0, "Crucible of Fire", 1);
+    t.put(0, "Mountain", 4);
+    t.hand(0, "Thunderbreak Regent");
+    t.cast(0);
+    assert_eq!(t.pt(s), (6, 6));
+    assert_ne!(kw(&t, s) & FLYING, 0);
+    t.0.end_turn();
+    assert_eq!(t.pt(s), (3, 3));
+}
+#[test]
+fn goddric_entering_second_is_a_dragon_for_lathliss() {
+    let mut t = T::new();
+    t.put(0, "Lathliss, Dragon Queen", 1);
+    t.0.pl[0].entered = 1;
+    t.put(0, "Mountain", 3);
+    t.hand(0, "Goddric, Cloaked Reveler");
+    t.cast(0);
+    assert_eq!(t.n(0, "Dragon 5/5"), 1);
+}
+#[test]
+fn drakuseth_needs_different_targets() {
+    let mut t = T::new();
+    let d = t.put(0, "Drakuseth, Maw of Flames", 1);
+    t.hit(&[(d, 1)]);
+    let mut lost: Vec<i32> = (1..4).map(|p| 40 - t.life(p)).collect();
+    lost[0] -= 7;
+    lost.sort();
+    assert_eq!(lost, vec![3, 3, 4]);
+}
+#[test]
+fn minion_brings_a_dragon_and_attacks_with_the_team() {
+    let mut t = T::new();
+    let m = t.put(0, "Minion of the Mighty", 1);
+    let l = t.put(0, "Lathliss, Dragon Queen", 1);
+    t.hand(0, "Shivan Devastator");
+    t.hand(0, "Utvara Hellkite");
+    t.hit(&[(m, 1), (l, 1)]);
+    assert_eq!((t.n(0, "Utvara Hellkite"), t.n(0, "Dragon 5/5"), t.n(0, "Dragon 6/6")), (1, 1, 0));
+    assert_eq!(t.life(1), 40 - 12);
+}
+#[test]
+fn charger_keeps_the_mana_for_a_second_combat() {
+    let mut t = T::new();
+    t.put(0, "Hellkite Charger", 1);
+    t.put(0, "Leyline Tyrant", 2);
+    t.put(0, "Mountain", 7);
+    t.hand(0, "Dragonspeaker Shaman");
+    t.0.pl[0].cmd_zone = false;
+    for p in 1..4 { t.0.pl[p].life = 24 } // two combats kill, one doesn't
+    t.0.finish_turn();
+    assert_eq!((1..4).filter(|&p| !t.0.pl[p].alive).count(), 1);
+}
+#[test]
+fn mana_does_not_last_through_phases_without_the_tyrant() {
+    for (tyrant, left) in [(0, 0), (1, 3)] {
+        let mut t = T::new();
+        t.put(0, "Leyline Tyrant", tyrant);
+        t.0.pl[0].pool = [0, 0, 0, 3, 0, 2];
+        t.hit(&[]);
+        assert_eq!((t.0.pl[0].pool[3], t.0.pl[0].pool[5]), (left, 0));
+    }
+}
+#[test]
+fn hidden_lands_take_the_land_drop() {
+    let mut t = T::new();
+    let k = t.put(0, "Spinerock Knoll", 1);
+    t.put(0, "Mountain", 1);
+    let i = t.0.idx(k).unwrap();
+    t.0.bf[i].hidden = Some(t.c("Mountain"));
+    t.0.pl[2].dmg_turn = 7;
+    t.0.pl[0].land_drops = 0;
+    t.0.act(0, Action::Ability(k, 0, 0));
+    assert_eq!(t.n(0, "Mountain"), 1);
+}
+#[test]
+fn warstorm_surge_damage_comes_from_the_creature() {
+    let mut t = T::new();
+    t.put(0, "Warstorm Surge", 1);
+    let c = t.c("Leyline Tyrant");
+    let id = t.0.enter(c, 0, 0, 0, false, false, None);
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].tkw = LIFELINK;
+    t.0.settle();
+    assert_eq!(t.life(0), 44);
+}
+#[test]
+fn thundermane_casts_from_the_top_with_haste() {
+    let mut t = T::new();
+    t.put(0, "Thundermane Dragon", 1);
+    t.put(0, "Mountain", 4);
+    let c = t.c("Thunderbreak Regent");
+    t.0.pl[0].library.push(c);
+    t.0.act(0, Action::Cast(From::Top, 0));
+    assert_ne!(kw(&t, find(&t, "Thunderbreak Regent")) & HASTE, 0);
+}
+#[test]
+fn anger_is_the_first_discard() {
+    let mut t = T::new();
+    for n in ["Thunderbreak Regent", "Anger", "Lightning Bolt"] { t.hand(0, n) }
+    assert_eq!(t.0.worst_card(0), Some(1));
+}

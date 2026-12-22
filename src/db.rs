@@ -312,6 +312,8 @@ pub enum Sel {
     ItsController,
     /// the opponent the pilot minds helping least
     WeakOpp,
+    /// each opponent but the event's player
+    OtherOpps,
     Each(Filter),
     Target(Filter),
     /// a creature the attacked player controls
@@ -330,7 +332,7 @@ impl TryFrom<String> for Sel {
         Ok(match s.as_str() {
             "any_target" => Sel::AnyTarget, "self" => Sel::Src, "it" => Sel::It, "opps" => Sel::Opps,
             "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer,
-            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp,
+            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "other_opps" => Sel::OtherOpps,
             _ => Sel::Target(s.try_into()?),
         })
     }
@@ -366,12 +368,15 @@ pub enum How {
 pub enum Until {
     Eot,
     NextTurn,
+    /// your next end step (this turn's, on your turn)
+    MyEnd,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Fx {
-    Damage { n: Num, to: Sel },
+    /// `by_it`: "it" deals the damage (its deathtouch and lifelink count), not the ability's source
+    Damage { n: Num, to: Sel, #[serde(default)] by_it: bool },
     Remove { how: How, to: Sel },
     Draw { #[serde(default)] n: Num, #[serde(default = "you")] who: Sel },
     /// discard up to `discard`, then draw `draw` (only if a card was discarded)
@@ -408,7 +413,8 @@ pub enum Fx {
     Ignite,
     /// pay any amount of red, that much damage to any target
     PayRedDamage,
-    Choose { of: Vec<Vec<Fx>> },
+    /// `fresh`: a mode the source hasn't chosen yet this turn
+    Choose { of: Vec<Vec<Fx>>, #[serde(default)] fresh: bool },
     Counter { f: Filter },
     LoseLife { n: Num, who: Sel },
     Discard { #[serde(default)] n: Num, #[serde(default = "you")] who: Sel },
@@ -420,6 +426,8 @@ pub enum Fx {
     Tap { to: Sel },
     /// run only if the condition holds
     If { c: Cond, then: Vec<Fx>, #[serde(default, rename = "else")] other: Vec<Fx> },
+    /// look at the top card: to hand if it matches, else it stays there (known)
+    PeekTop { f: Filter },
     // --- giada
     // --- sai
     // --- gisa
@@ -536,6 +544,10 @@ pub struct ManaAb {
     #[serde(rename = "if")]
     pub cond: Option<Cond>,
     pub sac: bool,
+    /// costs {1}: must be paid from another source
+    pub feed: bool,
+    /// `only` also covers abilities of matching permanents
+    pub abil: bool,
     /// a matching spell paid with this enters with haste
     pub haste: Option<Filter>,
 }
@@ -634,6 +646,8 @@ pub struct Rules {
     /// matching spells you cast have flash
     pub give_flash: Option<Filter>,
     pub no_max_hand: bool,
+    /// a mode is chosen as it enters: X = 1.. in its conditions (0 = the first, when it wasn't cast)
+    pub modes: i32,
     // --- giada
     // --- sai
     // --- gisa
@@ -839,7 +853,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
         match fx {
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Choose { of } => check_tokens(db, card, of.iter().collect())?,
+            Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }

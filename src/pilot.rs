@@ -59,7 +59,7 @@ impl Game {
         v.max(0.1)
     }
     fn mana_of(&self, d: &Card) -> i32 {
-        d.r.mana.iter().filter(|a| !a.sac).map(|a| a.n).max().unwrap_or(0)
+        d.r.mana.iter().filter(|a| !a.sac).map(|a| a.n - a.feed as i32).max().unwrap_or(0)
     }
     pub fn perm_value(&self, i: usize) -> f32 {
         let d = self.def(self.bf[i].card);
@@ -69,6 +69,8 @@ impl Game {
     /// What a card in hand is worth.
     fn hand_value(&self, p: u8, c: CardId, lands: i32, mana: i32) -> f32 {
         let d = self.def(c);
+        // Anger: does its work from the graveyard
+        if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
         if d.types & LAND != 0 { return if lands < 5 { 2.0 } else if lands < 8 { 0.9 } else { 0.3 } }
         let late = (d.mv - mana - 2).max(0) as f32;
         let _ = p;
@@ -104,6 +106,9 @@ impl Game {
             let d = self.def(e.card);
             let now = if d.types & LAND != 0 { q.land_drops > 0 } else { d.mv <= self.mana_available(p) };
             if e.until > self.turn { v += 1.3 } else if now && self.active == p { v += 1.2 }
+        }
+        if q.gy_cards {
+            for &c in &q.gy { if self.def(c).r.stat.iter().any(|s| s.zone == Zone::Graveyard) { v += 2.0 } else if self.def(c).gy { v += 0.8 } }
         }
         // mana that is still there may pay for something; floating mana is about to be lost
         v += 0.25 * q.pool.iter().sum::<i32>().min(12) as f32 * (self.active == p) as u8 as f32;
@@ -177,9 +182,8 @@ impl Game {
         self.bf[i].ctrl == by || self.bf[i].kw & HEXPROOF == 0
             && self.def(self.bf[i].card).r.ward.as_ref().map_or(true, |w| self.bf[i].blank || self.can_pay(by, w, None, 0))
     }
-    pub fn pick_damage_target(&self, to: &Sel, n: i32, c: &Ctx) -> Option<Target> {
+    pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
         let w = self.weights(c.ctrl);
-        let dt = c.src.kw & DEATHTOUCH != 0;
         let mut best: Option<(f32, Target)> = None;
         let mut offer = |v: f32, t: Target| if best.as_ref().map_or(true, |b| v > b.0) { best = Some((v, t)) };
         for i in 0..self.bf.len() {
@@ -198,6 +202,7 @@ impl Game {
         }
         if matches!(to, Sel::AnyTarget) {
             for q in self.opps(c.ctrl) {
+                if c.used.contains(&(PLAYER | q as u32)) { continue }
                 let l = self.pl[q as usize].life;
                 let v = if n >= l { w[q as usize] * self.own(q) } else { w[q as usize] * (life_value(l) - life_value(l - n)) };
                 offer(v + 0.01, Target::Player(q));
@@ -215,8 +220,10 @@ impl Game {
             .map(|i| (i, (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i)))
             .max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
     }
-    pub fn pick_mode(&self, of: &'static [Vec<Fx>], c: &Ctx) -> usize {
-        if self.depth >= 3 { return 0 }
+    /// `used`: bits of modes that can't be chosen again.
+    pub fn pick_mode(&self, of: &'static [Vec<Fx>], used: u32, c: &Ctx) -> Option<usize> {
+        let free = |k: &usize| used >> k & 1 == 0;
+        if self.depth >= 3 { return (0..of.len()).find(free) }
         let w = self.weights(c.ctrl);
         let v = |k: usize| {
             let mut g = self.probe();
@@ -225,8 +232,31 @@ impl Game {
             g.settle();
             g.score(c.ctrl, &w)
         };
-        let s: Vec<f32> = (0..of.len()).map(v).collect();
-        (0..of.len()).fold(0, |b, k| if s[k] > s[b] { k } else { b })
+        let s: Vec<(usize, f32)> = (0..of.len()).filter(free).map(|k| (k, v(k))).collect();
+        s.into_iter().fold(None, |b: Option<(usize, f32)>, k| match b { Some(j) if j.1 >= k.1 => Some(j), _ => Some(k) }).map(|x| x.0)
+    }
+    /// Cursed Mirror: the creature whose copy does most this turn (what it leaves behind, plus an attack), if any.
+    /// Not our own legends: one of the two would go.
+    pub fn pick_copy(&self, p: u8, mirror: CardId) -> Option<CardId> {
+        let mut kinds: Vec<(f32, CardId)> = vec![];
+        for i in 0..self.bf.len() {
+            let (m, d) = (&self.bf[i], self.def(self.bf[i].card));
+            let ours = d.legendary && self.bf.iter().any(|o| o.ctrl == p && o.card == m.card);
+            if d.types & CREATURE == 0 || ours || kinds.iter().any(|k| k.1 == m.card) { continue }
+            kinds.push((self.creature_value(i), m.card));
+        }
+        kinds.sort_by(|a, b| b.0.total_cmp(&a.0));
+        if self.depth >= 2 { return kinds.first().filter(|k| self.def(k.1).t > 0).map(|k| k.1) }
+        let w = self.weights(p);
+        let base = self.score(p, &w);
+        kinds.iter().take(6).filter(|k| self.def(k.1).t > 0).map(|&(_, c)| {
+            let mut g = self.probe();
+            let id = g.enter_copy(mirror, c, p);
+            g.settle();
+            // it is a creature for this turn only
+            let body = g.idx(id).map_or(0.0, |i| 0.75 * g.creature_value(i));
+            (g.score(p, &w) - base - body, c)
+        }).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
     /// Cast this for free, or keep it? (a sweeper can hurt)
     pub fn wants_free(&self, p: u8, card: CardId) -> bool {
@@ -314,6 +344,8 @@ impl Game {
                 xs = if d.types & CREATURE != 0 { vec![m] } else { (1..=m.min(8)).collect() };
             } else if d.r.kicker.is_some() {
                 xs = vec![0, 1];
+            } else if d.r.modes > 1 && self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() >= 4 {
+                xs = (1..=d.r.modes).collect();
             } else if d.r.chapters.len() > 1 {
                 xs = (1..=d.r.chapters.len() as i32).collect();
             }
@@ -441,8 +473,28 @@ impl Game {
                 None => if r[0].0 > EPS { r[0].1 } else { Action::Pass },
             };
             if a == Action::Pass { return }
+            if self.mc.is_none() && self.better_after_combat(p, a) { return }
             self.act(p, a);
         }
+    }
+    /// An attacker has an ability to pay for as it attacks (Hellkite Charger) and this play would take the mana: is
+    /// attacking first worth more? The play can wait for the second main phase.
+    fn better_after_combat(&self, p: u8, a: Action) -> bool {
+        if self.phase != Phase::Main1 || self.depth > 0 { return false }
+        let pays = |g: &Game| g.bf.iter().filter(|m| g.can_attack(m) && !m.blank).any(|m| g.def(m.card).r.trig.iter()
+            .any(|t| t.on == Ev::AttackSelf && t.pay.as_ref().map_or(false, |k| g.can_pay(p, k, None, 0))));
+        if !pays(self) { return false }
+        let w = self.weights(p);
+        let mut now = self.probe();
+        now.act(p, a);
+        if now.over || pays(&now) { return false }
+        let mut first = self.probe();
+        for g in [&mut now, &mut first] {
+            g.phase = Phase::Combat;
+            g.combats(None);
+        }
+        // nothing else was cast in the second copy: only a clearly better combat counts
+        first.score(p, &w) > now.score(p, &w) + EPS
     }
     /// At the end of a turn, everyone but its player may use instants they have the mana for.
     pub fn end_step_instants(&mut self) {
@@ -477,7 +529,7 @@ impl Game {
         };
         for &q in &opps {
             let s: Vec<(u32, u8)> = mine.iter().filter(|&&i| safe(i, q)).map(|&i| (self.bf[i].id, q)).collect();
-            let a: Vec<(u32, u8)> = mine.iter().filter(|&&i| self.bf[i].p > 0).map(|&i| (self.bf[i].id, q)).collect();
+            let a: Vec<(u32, u8)> = mine.iter().filter(|&&i| self.bf[i].p > 0 || self.def(self.bf[i].card).trig_mask & 1 << Ev::AttackSelf as u32 != 0).map(|&i| (self.bf[i].id, q)).collect();
             // the vigilant and the strongest only: keeps the rest home
             let mut half = s.clone();
             half.sort_by_key(|(id, _)| -self.bf[self.idx(*id).unwrap()].p);
@@ -650,6 +702,7 @@ impl Game {
         g.rng = Rng(seed);
         for q in self.opps(p) {
             let q = &mut g.pl[q as usize];
+            q.known_top = false;
             let n = q.hand.len();
             q.library.append(&mut q.hand);
             for _ in 0..n {
