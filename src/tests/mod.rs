@@ -103,7 +103,8 @@ fn lathliss_mirror_is_sound() {
 }
 #[test]
 fn mixed_pod_is_sound() {
-    conserved(["sai", "gisa", "ghalta", "lathliss"], 100..140);
+    conserved(["sai", "gisa", "ghalta", "lathliss"], 100..130);
+    conserved(["giada", "sai", "gisa", "ghalta"], 200..230);
 }
 
 mod lathliss;

@@ -206,6 +206,10 @@ pub enum Num {
     Drawn,
     Opps,
     // --- giada
+    /// opponents with more cards in hand than you
+    OppsMoreCards,
+    /// the most lands you control with one name
+    SameLands,
     // --- sai
     // --- gisa
     /// cards in every graveyard / in opponents' graveyards
@@ -247,6 +251,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "amount" => Num::Amount, "it.counters" => Num::ItCounters, "src.counters" => Num::SrcCounters,
         "charge" => Num::Charge, "attackers" => Num::Attackers, "drawn" => Num::Drawn, "opps" => Num::Opps,
         // --- giada
+        "opps_more_cards" => Num::OppsMoreCards, "same_lands" => Num::SameLands,
         // --- sai
         // --- gisa
         "devotion_black" => Num::DevotionBlack, "nonbasic_discount" => Num::NonbasicDiscount,
@@ -286,6 +291,12 @@ pub enum Cond {
     ThatIsYou,
     YourTurn,
     // --- giada
+    ItIs(Filter),
+    ItIsSelf,
+    OppMoreLife,
+    OppMoreCreatures,
+    /// no attacking creature attacks you
+    YouNotAttacked,
     // --- sai
     /// you control the artifact with the greatest mana value (or tied)
     GreatestMv,
@@ -294,8 +305,6 @@ pub enum Cond {
     /// the source dealt combat damage to a player this turn
     HitSomeone,
     // --- gisa
-    /// the card "it" (last returned, sacrificed...) matches
-    ItIs(Filter),
     SrcUntapped,
     // --- ghalta
     /// you control the creature with the greatest power (or tied)
@@ -321,6 +330,8 @@ impl TryFrom<String> for Cond {
             "most_life" => Cond::MostLife, "first_attack" => Cond::FirstAttack,
             "that_is_you" => Cond::ThatIsYou, "your_turn" => Cond::YourTurn,
             // --- giada
+            "it_is_self" => Cond::ItIsSelf, "opp_more_life" => Cond::OppMoreLife,
+            "opp_more_creatures" => Cond::OppMoreCreatures, "you_not_attacked" => Cond::YouNotAttacked,
             // --- sai
             "greatest_mv" => Cond::GreatestMv, "before_combat" => Cond::BeforeCombat, "hit_someone" => Cond::HitSomeone,
             // --- gisa
@@ -465,6 +476,10 @@ pub enum Fx {
     /// look at the top card: to hand if it matches, else it stays there (known)
     PeekTop { f: Filter },
     // --- giada
+    /// run for each opponent as "that player" (targets: "defending ...")
+    EachOpp { fx: Vec<Fx> },
+    Proliferate,
+    Surveil { n: i32 },
     // --- sai
     /// a matching card from hand onto the battlefield
     PutFromHand { f: Filter },
@@ -694,6 +709,13 @@ pub struct Equip {
     pub blank: bool,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Alt {
+    pub cost: Cost,
+    pub tap: FNum,
+}
+
 /// One entry of data/cards.json.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -747,6 +769,19 @@ pub struct Rules {
     /// a mode is chosen as it enters: X = 1.. in its conditions (0 = the first, when it wasn't cast)
     pub modes: i32,
     // --- giada
+    /// cycling searches for a matching card instead of drawing
+    pub cycle_to: Option<Filter>,
+    /// while this attacks, creatures can't block unless their controller pays this for each
+    pub block_tax: i32,
+    pub cant_lose: bool,
+    pub player_hexproof: bool,
+    /// alternative cost: mana, and untapped permanents to tap (chosen with X = 1, like a kicker)
+    pub alt: Option<Alt>,
+    /// not castable before this round
+    pub from_round: u32,
+    /// is of the deck's chosen type
+    pub is_tribe: bool,
+    pub life_bonus: i32,
     // --- sai
     /// artifacts without mana may be tapped for {1} each
     pub improvise: bool,
@@ -854,6 +889,12 @@ fn text_keywords(text: &str) -> u32 {
     out
 }
 
+impl Card {
+    /// X for casting it the plain way: 0 where 1 means kicked or the alternative cost
+    pub fn plain_x(&self) -> i32 {
+        (self.r.kicker.is_none() && self.r.alt.is_none()) as i32
+    }
+}
 impl Db {
     pub fn load(root: &str, slugs: &[String]) -> Result<Db, String> {
         let read = |p: String| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"));
@@ -968,10 +1009,10 @@ impl Db {
 fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
         match fx {
-            Fx::LivingWeapon { token } if !db.index.contains_key(token) => return Err(format!("{card}: no token '{token}'")),
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
+            Fx::EachOpp { fx } => check_tokens(db, card, vec![fx])?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }

@@ -6,10 +6,10 @@ First goal: the five mono-coloured Foundations Commander precons against each ot
 | slug | commander | status |
 |---|---|---|
 | `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | mapped |
-| `giada` | Giada, Font of Hope (Calling All Angels) | list imported |
-| `sai` | Sai, Master Thopterist (Keen Engineering) | list imported |
-| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | list imported |
-| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | list imported |
+| `giada` | Giada, Font of Hope (Calling All Angels) | mapped |
+| `sai` | Sai, Master Thopterist (Keen Engineering) | mapped |
+| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | mapped |
+| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | mapped |
 
 ## Use
 ```
