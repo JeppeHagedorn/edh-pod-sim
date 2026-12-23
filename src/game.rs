@@ -155,6 +155,8 @@ pub struct Perm {
     /// more mana when it is tapped for mana (derived), its {T} abilities can be used at once (derived)
     pub plus: i32,
     pub swift: bool,
+    /// its controller has a Joraga Treespeaker
+    pub levels: bool,
     /// age counters
     pub age: i32,
     /// it lost its abilities and is a 4/4 Lizard
@@ -1787,7 +1789,7 @@ impl Game {
             // --- alexios
             // --- lightpaws
             // --- shigeki
-            plus: 0, swift: false, age: 0, lizard: false,
+            plus: 0, swift: false, levels: false, age: 0, lizard: false,
             // --- end
         };
         if def.r.copy_eot {

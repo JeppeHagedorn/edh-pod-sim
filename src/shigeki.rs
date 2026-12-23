@@ -839,12 +839,19 @@ impl Game {
 
     // ---- what lands and creatures make
     pub(super) fn refresh_shigeki(&mut self) {
-        let keepers = if self.db.any_land_mana { self.bf.iter().filter(|m| !m.blank && self.def(m.card).r.keeper).count() as i32 } else { 0 };
-        let auras: Vec<(u32, i32)> = if self.db.any_land_mana { self.bf.iter().filter(|m| !m.blank && m.attached != 0).map(|m| (m.attached, self.def(m.card).r.land_mana)).filter(|a| a.1 > 0).collect() } else { vec![] };
-        let swift: u8 = self.bf.iter().filter(|m| !m.blank && self.def(m.card).r.activation_haste).fold(0, |a, m| a | 1 << m.ctrl);
+        let (mut keepers, mut swift, mut levels) = (0, 0u8, 0u8);
+        let mut auras: Vec<(u32, i32)> = vec![];
+        for m in self.bf.iter().filter(|m| !m.blank) {
+            let r = &self.def(m.card).r;
+            keepers += r.keeper as i32;
+            swift |= (r.activation_haste as u8) << m.ctrl;
+            levels |= (r.level_grant.is_some() as u8) << m.ctrl;
+            if m.attached != 0 && r.land_mana > 0 { auras.push((m.attached, r.land_mana)) }
+        }
         let keepable = self.db.keepable;
         for m in &mut self.bf {
             m.swift = swift >> m.ctrl & 1 == 1 && m.types & CREATURE != 0;
+            m.levels = levels >> m.ctrl & 1 == 1;
             m.plus = if m.types & LAND == 0 { 0 } else { auras.iter().filter(|a| a.0 == m.id).map(|a| a.1).sum::<i32>() + if m.subs & keepable != 0 { keepers } else { 0 } };
         }
     }
@@ -855,6 +862,7 @@ impl Game {
     /// Joraga Treespeaker's last level gives other Elves its mana ability.
     pub(super) fn level_mana(&self, i: usize) -> i32 {
         let p = self.bf[i].ctrl;
+        if !self.bf[i].levels { return 0 }
         self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.level_grant.as_ref().filter(|g| m.charge >= g.1).map(|g| (m.id, g)))
             .filter(|(id, g)| self.fits_at(&g.0, i, p, *id)).map(|(_, g)| g.2).max().unwrap_or(0)
     }
