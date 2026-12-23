@@ -16,7 +16,7 @@ pub use combos::*;
 mod morph;
 pub use morph::*;
 #[path = "alexios.rs"]
-pub(crate) mod alexios;
+mod alexios;
 
 /// marks a player in `Ctx::used`
 pub const PLAYER: u32 = 1 << 31;
@@ -4531,6 +4531,8 @@ impl Game {
                 for (_, q, b) in &mut blocks {
                     b.retain(|&id| self.can_pay(*q, &k, None, id) && { self.pay(*q, &k, None, id); true });
                 }
+                // (one that was sacrificed for the mana doesn't block)
+                for x in &mut blocks { x.2.retain(|&id| self.idx(id).is_some()) }
             }
             for (a, _, b) in &blocks {
                 for &k in b {

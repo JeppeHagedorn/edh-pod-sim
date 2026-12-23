@@ -164,14 +164,14 @@ impl Game {
         v
     }
 
-    /// The pilot: Equipment with triggers on the creature that attacks in everybody's turn.
+    /// The pilot: Equipment with triggers on the creature that attacks in everybody's turn (measured: 4 against 0 is worth
+    /// about 3.5 points of win rate).
     pub(crate) fn worn_value(&self, p: u8) -> f32 {
         let mut v = 0.0;
         for m in self.bf.iter().filter(|m| m.ctrl == p && m.attached != 0 && !m.blank) {
             let Some(j) = self.idx(m.attached) else { continue };
             if !self.def(self.bf[j].card).roams || self.bf[j].blank { continue }
-            let n = self.def(m.card).r.trig.iter().filter(|t| matches!(t.on, Ev::Hit | Ev::Attack | Ev::DealtCombat)).count();
-            v += tune(0) * n.min(1) as f32 + tune(1);
+            if self.def(m.card).r.trig.iter().any(|t| matches!(t.on, Ev::Hit | Ev::Attack | Ev::DealtCombat)) { v += 4.0 }
         }
         v
     }
@@ -414,9 +414,4 @@ impl Game {
             _ => unreachable!(),
         }
     }
-}
-
-pub(crate) fn tune(k: usize) -> f32 {
-    static T: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
-    T.get_or_init(|| { let mut v: Vec<f32> = std::env::var("TUNE").unwrap_or_default().split(',').filter_map(|x| x.parse().ok()).collect(); v.resize(16, 0.0); v })[k]
 }

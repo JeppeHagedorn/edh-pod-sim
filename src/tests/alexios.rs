@@ -732,6 +732,15 @@ fn an_answer_to_the_kill() {
     t.0.act(0, Action::Combo(k));
     assert!(!t.0.over);
     assert_eq!((t.n(0, "Repercussion"), t.n(1, SERVO), t.life(1)), (0, 0, 40));
+    // creature removal is no answer to an enchantment
+    let mut t = a(4);
+    board(&mut t, 4);
+    t.hand(0, "Blasphemous Act");
+    t.hand(0, "Repercussion");
+    t.put(2, "Swamp", 2);
+    t.hand(2, "Go for the Throat");
+    t.0.act(0, Action::Combo(k));
+    assert!(t.0.over && t.0.pl[0].alive);
 }
 
 #[test]

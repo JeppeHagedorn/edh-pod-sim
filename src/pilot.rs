@@ -59,6 +59,7 @@ impl Game {
         if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
+        if self.db.any_combat_times && m.p > 0 { p *= 1.0 + 0.6 * (self.combat_times(m.id, Some(m.owner)).max(self.combat_times(m.id, Some((m.owner + 1) % 4))) - 1) as f32 }
         let mut v = p + 0.4 * (m.t - m.tt - m.tset[1]).max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
@@ -69,7 +70,6 @@ impl Game {
         if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || self.throttle && m.attacked) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
         // goaded: it fights for whoever goaded it
         if m.goaded | m.urged != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
-        if self.def(m.card).roams && !m.blank { v += crate::game::alexios::tune(2) * p }
         if self.db.any_stay && m.tapped && self.stays_down(i) { v *= 0.4 }
         v.max(0.1)
     }
@@ -331,7 +331,7 @@ impl Game {
         }
         for q in self.opps(p) {
             let strength = self.strength(q);
-            let mut att: Vec<(i32, u64)> = if self.db.any_limits && crate::game::alexios::tune(3) == 0.0 { self.threats(q, p) } else { self.bf.iter()
+            let mut att: Vec<(i32, u64)> = if self.db.any_limits { self.threats(q, p) } else { self.bf.iter()
                 .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(m.goaded >> p & 1 == 1 && self.opps(q).len() > 1))
                 .map(|m| (m.p * strength * if m.kw & DOUBLE != 0 { 2 } else { 1 }, m.kw)).collect() };
             att.sort_by_key(|a| -a.0);
@@ -427,7 +427,8 @@ impl Game {
         best.map(|b| b.1)
     }
     pub fn pick_removal_target(&self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
-        if let Some(t) = self.force { return self.idx(t) }
+        // (a given target has to be a legal one too)
+        if let Some(t) = self.force { return self.idx(t).filter(|&i| match to { Sel::Target(f) => self.fits_at(f, i, c.ctrl, c.src.id), _ => true }) }
         let w = self.weights(c.ctrl);
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return None };
         (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id)
