@@ -169,7 +169,7 @@ impl Game {
             let countered = self.countered(p, id, 0);
             self.in_combo = false;
             if countered {
-                if let Some(h) = self.pl[p as usize].hand.iter().position(|&x| x == id) { self.pl[p as usize].hand.remove(h); self.to_gy(p, id) }
+                if let Some(h) = self.pl[p as usize].hand.iter().position(|&x| x == id) { self.pl[p as usize].hand.remove(h); if !self.caught(id, p) { self.to_gy(p, id) } }
                 return
             }
         }

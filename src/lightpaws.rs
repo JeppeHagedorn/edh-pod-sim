@@ -189,7 +189,7 @@ impl Game {
     }
     /// Spells and abilities of opponents can't target this player.
     pub fn veiled(&self, q: u8) -> bool {
-        self.pl[q as usize].hexed || self.has(q, |r| r.player_hexproof)
+        self.pl[q as usize].hexed || self.pl[q as usize].aegis.is_some() || self.has(q, |r| r.player_hexproof)
     }
     pub(super) fn toxic(&self, v: &View) -> i32 {
         let own = |blank: bool| if blank { 0 } else { self.def(v.card).r.toxic };

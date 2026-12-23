@@ -131,7 +131,7 @@ impl Game {
     }
     /// The colours a mana ability gives p.
     pub fn makes(&self, p: u8, a: &ManaAb) -> u8 {
-        match a.c.as_str() { "any" => self.deck(p).colors, "opp" => self.deck(p).colors, c => mask_of(c) }
+        match a.c.as_str() { "any" => self.deck(p).colors, "opp" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c => mask_of(c) }
     }
     /// How much p's hand and commander gain from one more source of these colours.
     pub fn color_gain(&self, p: u8, mask: u8) -> f32 {
@@ -400,7 +400,7 @@ impl Game {
     }
     /// The damage opponents could do before p's next turn, against p's untapped creatures.
     pub(crate) fn danger(&self, p: u8) -> f32 {
-        if self.any.shigeki && self.shielded(p) { return 0.0 }
+        if self.shielded(p) { return 0.0 }
         let grass = self.any.shigeki && self.has(p, |r| r.no_attack.is_some());
         let life = self.pl[p as usize].life.max(1) as f32;
         let (mut total, mut worst) = (0.0f32, 0.0f32);
@@ -495,7 +495,8 @@ impl Game {
     /// The same for a source of these colours and types.
     pub fn targetable_as(&self, i: usize, by: u8, src: Option<(u8, u8)>) -> bool {
         self.bf[i].kw & SHROUD == 0 && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (HEXPROOF | PROTECTION) == 0
-            && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0)))
+            && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0))
+            && (!self.any.birds || self.aim_tax_ok(i, by)))
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
         if let (Some((p, q)), Sel::AnyTarget) = (self.volley_at, to) { if p == c.ctrl { return Some(Target::Player(q)) } }
@@ -1389,6 +1390,8 @@ impl Game {
             if let Some(o) = self.kills_all(&mine, &opps) { if !out.contains(&o) { out.push(o) } }
             let spread: Vec<(u32, u8)> = mine.iter().filter_map(|&i| opps.iter().find(|&&q| safe(i, q)).map(|&q| (self.bf[i].id, q))).collect();
             if !out.contains(&spread) { out.push(spread) }
+            // --- kastral
+            if self.any.birds { for o in self.spread_attacks(&mine, &opps, &safe) { if !out.contains(&o) { out.push(o) } } }
         }
         if self.any.limits { return self.all_settled(out) }
         out

@@ -10,7 +10,7 @@ pub const SNEAK: i32 = 777;
 #[derive(Clone)]
 pub struct Phased {
     pub ctrl: u8,
-    perms: Vec<Perm>,
+    pub(super) perms: Vec<Perm>,
     /// what it was worth
     pub value: f32,
 }
@@ -314,6 +314,8 @@ impl Game {
         let h = &self.pl[q as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).hold && self.legal(q, Action::Cast(From::Hand(k), 0))).filter_map(|k| {
             let d = self.def(h[k]);
+            if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((98, k)) }
+            if self.only_snatch { return None }
             let (unless, answer) = d.r.spell.iter().find_map(|fx| match fx { Fx::Counter { f, unless, answer, .. } if self.fits(f, v, q, 0) => Some((unless, *answer)), _ => None })?;
             if let Some(n) = unless {
                 // casting it can change the price (a Bird for a noncreature spell)
@@ -406,6 +408,7 @@ impl Game {
         if self.is_human(p) && !self.ending { return true }
         let r = &self.def(c).r;
         if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
+        if r.snatch.is_some() && !self.snatcher_time(p, instant) { return false }
         if let Some(k) = &r.wait { if !self.cond(k, &self.ctx(p, self.card_view(c, p))) { return false } }
         true
     }

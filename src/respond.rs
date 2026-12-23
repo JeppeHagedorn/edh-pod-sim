@@ -72,11 +72,11 @@ impl Game {
         let mut out: Vec<Action> = vec![];
         for (k, &c) in h.iter().enumerate() {
             let d = self.def(c);
-            if seen.contains(&c) || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) { continue }
+            if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
             seen.push(c);
             if self.legal(q, Action::Cast(From::Hand(k), 0)) { out.push(Action::Cast(From::Hand(k), 0)) }
         }
-        out.extend(self.counter_ability(q, v));
+        if !self.only_snatch { out.extend(self.counter_abilities(q, v)) }
         out
     }
     /// The person may counter p's spell. None: it goes on to the next player; else whether it is countered for good.
@@ -91,10 +91,16 @@ impl Game {
                     let k = g.pl[q as usize].hand[h];
                     if !(g.pl[p as usize].veiled && g.def(k).colors & 6 != 0) && wants(back(counter(k) == Some(true))) { return Action::Cast(From::Hand(h), 0) }
                 }
-                g.counter_ability(q, v).filter(|_| wants(back(true))).unwrap_or(Action::Pass)
+                g.counter_ability(q, p, v).filter(|_| wants(back(true))).unwrap_or(Action::Pass)
             })?;
             say!(self, "  {} responds:", self.name(q));
-            let Action::Cast(From::Hand(h), _) = a else { self.act(q, a); return Some(true) };
+            let Action::Cast(From::Hand(h), _) = a else {
+                let (price, by) = (self.price(a), self.source_card(a));
+                self.act(q, a);
+                if self.over { return None }
+                if self.buys_off(p, price, by) { continue }
+                return Some(true)
+            };
             let k = self.pl[q as usize].hand[h];
             self.act(q, a);
             if self.over { return None }
