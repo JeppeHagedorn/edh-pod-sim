@@ -158,7 +158,7 @@ impl Game {
         // Anger: does its work from the graveyard
         if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
         if d.back.is_some() && lands < 4 { return 2.0 }
-        if d.types & LAND != 0 { return if lands < 5 { 2.0 } else if lands < 8 { 0.9 } else { 0.3 } }
+        if d.types & LAND != 0 { return if lands < 5 { 2.0 } else if lands < 8 { 0.9 } else { 0.3 } + self.big_land(p, c) }
         let late = (d.mv - mana - 2).max(0) as f32;
         let _ = p;
         // a cheap permanent is worth less in hand than on the battlefield, however small

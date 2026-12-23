@@ -158,6 +158,10 @@ impl Game {
         let grows = d.r.mana.iter().any(|a| a.fee > 0 && !a.again) && !self.bf.iter().any(|m| m.ctrl == p && m.card == c);
         1.5 * more as f32 + if grows { 1.0 } else { 0.0 } + 0.3 * d.engine.min(3.0) - 0.1 * (d.r.tapped || copies) as u8 as f32
     }
+    /// In hand, a land that makes a lot of mana is worth more than another.
+    pub fn big_land(&self, p: u8, c: CardId) -> f32 {
+        if self.pl[p as usize].fees && self.def(c).r.mana.iter().any(|a| a.fee > 0 && !a.again) { 1.5 } else { 0.0 }
+    }
     /// The same for the land drop: which one first?
     pub fn land_order(&self, p: u8, c: CardId) -> f32 {
         let d = self.def(c);
@@ -218,7 +222,6 @@ impl Game {
     }
     /// The first main phase begins: copies of the spells with paradigm.
     pub(super) fn paradigms(&mut self, p: u8) {
-        if self.db.any_short { self.look_for_best(p) }
         for card in self.pl[p as usize].paradigm.clone() {
             if self.over || !self.pl[p as usize].alive { return }
             let go = |g: &mut Game, k: usize| if k == 0 {
@@ -229,21 +232,6 @@ impl Game {
             go(self, k);
             self.settle();
         }
-    }
-
-    /// What would the best card of the library do now? Known at the start of the turn, for "is this creature worth a tutor?"
-    fn look_for_best(&mut self, p: u8) {
-        let finds = |c: CardId| self.def(c).r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::Exploit { then, .. } if then.iter().any(|f| matches!(f, Fx::Tutor { .. })))));
-        if self.playout || self.depth > 0 || !finds(self.deck(p).commander) { return }
-        let c = self.deck(p).commander;
-        let near = |f: From| self.spell_cost(p, c, f, 0).mv() <= self.mana_available(p) + 1;
-        let q = &self.pl[p as usize];
-        if !(q.cmd_zone && near(From::Cmd) || q.hand.iter().position(|&h| h == c).is_some_and(|k| near(From::Hand(k)))) { return }
-        let mut l = q.library.clone();
-        l.sort();
-        l.dedup();
-        self.pl[p as usize].best_find = self.pick_card(p, &l).map_or(0.0, |b| b.1);
-        if std::env::var("SHOW").is_ok() { say!(self, "best find {:?}", self.pick_card(p, &l).map(|b| (self.def(l[b.0]).name.clone(), b.1))) }
     }
 
     // ---- libraries running out
@@ -277,8 +265,8 @@ impl Game {
         let own = self.decked_in(p, outlet);
         // (the last of them to go doesn't)
         let before = alive.iter().filter(|&&q| q != p).map(|&q| self.decked_in(q, self.outlet(q))).max().unwrap();
-        let near = |t: i32| (tune(3).powf(t as f32 / n) - tune(3).powf(13.0)).max(0.0);
-        if own > before { tune(1) * near(before) } else if own as f32 <= n { -97.0 } else { -tune(2) * near(own) }
+        let near = |t: i32| (0.7f32.powf(t as f32 / n) - 0.7f32.powf(13.0)).max(0.0);
+        if own > before { WINS * near(before) } else if own as f32 <= n { -DECKED } else { -LOSES * near(own) }
     }
     /// The last moment to get rid of what makes p draw too much.
     pub(super) fn before_upkeep(&mut self, p: u8) {
@@ -398,7 +386,7 @@ impl Game {
                     if there {
                         let mut c = Ctx { ctrl: me, src, it: v, that, x, n: 0, used: vec![], counting: false };
                         g.run(then, &mut c);
-                        if g.depth > 0 && then.iter().any(|f| matches!(f, Fx::Tutor { .. })) { g.pl[me as usize].sought += tune(0) + tune(4) * g.pl[me as usize].best_find }
+                        if g.depth > 0 && then.iter().any(|f| matches!(f, Fx::Tutor { .. })) { g.pl[me as usize].sought += FOUND }
                     }
                 };
                 let k = self.try_each(me, all.len(), go);
@@ -604,7 +592,10 @@ impl Game {
         !self.def(c).copier && !self.def(c).r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }))
     }
 }
-pub fn tune(k: usize) -> f32 {
-    static T: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
-    T.get_or_init(|| std::env::var("SID").unwrap_or("10,10,30,0.7,0,0".into()).split(',').map(|x| x.parse().unwrap()).collect())[k]
-}
+/// The race of the libraries, when its end is near: what being the last is worth, by how much (in %) losing it makes everything else
+/// worth less, and the same when the next draw is the last one.
+const WINS: f32 = 10.0;
+const LOSES: f32 = 30.0;
+const DECKED: f32 = 97.0;
+/// What the card that exploit finds is worth above an average one (0, 2.5, 6, 10 and 16 were tried).
+const FOUND: f32 = 10.0;
