@@ -75,6 +75,7 @@ impl Game {
             if seen.contains(&c) || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) { continue }
             seen.push(c);
             if self.legal(q, Action::Cast(From::Hand(k), 0)) { out.push(Action::Cast(From::Hand(k), 0)) }
+            if self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
         }
         out.extend(self.counter_ability(q, v));
         out
@@ -89,7 +90,7 @@ impl Game {
                 let wants = |b: bool| if b { g.wants_back(q) } else { g.wants_counter(q, p, card, x) };
                 if let Some(h) = g.counterspell(q, p, v) {
                     let k = g.pl[q as usize].hand[h];
-                    if !(g.pl[p as usize].veiled && g.def(k).colors & 6 != 0) && wants(back(counter(k) == Some(true))) { return Action::Cast(From::Hand(h), 0) }
+                    if !(g.pl[p as usize].veiled && g.def(k).colors & 6 != 0) && wants(back(counter(k) == Some(true))) { return Action::Cast(From::Hand(h), g.counter_way(q, h)) }
                 }
                 g.counter_ability(q, v).filter(|_| wants(back(true))).unwrap_or(Action::Pass)
             })?;
@@ -225,7 +226,7 @@ impl Game {
                 let i = self.idx(x).unwrap();
                 (own || self.doom == Some(How::Destroy)) && self.saves(h[k], i) && (r.veil.is_empty() || dark && !self.sweep && self.bf[i].types & CREATURE != 0)
                     && r.protect_f.as_ref().map_or(true, |f| self.fits(f, &self.view(i), q, 0))
-            }).take(if r.protect_all || !r.veil.is_empty() { 1 } else { 6 }) { out.push(Action::Protect(k, x)) }
+            }).take(if r.protect_all || r.protect_perms || !r.veil.is_empty() { 1 } else { 6 }) { out.push(Action::Protect(k, x)) }
         }
         // an Aura that finds the answer, or is it
         if self.any.voltron { for &x in ids { for k in self.finders(q, self.idx(x).unwrap()) { out.push(Action::Protect(k, x)) } } }

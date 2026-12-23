@@ -88,7 +88,7 @@ impl Game {
         if r.sac_x { return x >= 0 && self.creatures_of(p).len() >= x as usize }
         let (1, Some(k)) = (x, &r.other) else { return true };
         let v = self.card_view(card, p);
-        k.cond.as_ref().map_or(true, |c| self.cond(c, &self.ctx(p, v)))
+        k.cond.as_ref().map_or(true, |c| self.cond(c, &self.ctx(p, v))) && (k.life == 0 || self.pl[p as usize].life > k.life)
             && k.sac.as_ref().map_or(true, |f| !self.victims(p, f).is_empty())
             && k.exile.as_ref().map_or(true, |e| {
                 let have = self.pl[p as usize].hand.iter().enumerate().filter(|&(i, &h)| from != From::Hand(i) && self.fits(&e.f, &self.card_view(h, p), p, 0)).count();
@@ -138,6 +138,9 @@ impl Game {
                 self.pl[p as usize].gone.push(c);
             }
         }
+        // --- xyris
+        if k.life > 0 { self.pl[p as usize].life -= k.life }
+        if k.gift_life > 0 { self.gift_life(p, card, k.gift_life) }
         x
     }
     /// Spree: the chosen modes.

@@ -270,7 +270,10 @@ impl Game {
         self.tick_suspended();
         self.draw_later();
         if self.over || !self.pl[p as usize].alive { return }
+        self.step_draw = Some(p);
         self.draw(p, 1);
+        self.step_draw = None;
+        self.emit(Ev::DrawStep, v, p);
         self.settle();
     }
     pub(super) fn reshuffle(&mut self) {
@@ -312,7 +315,7 @@ impl Game {
     /// The counterspell q would use on this spell of p's: soft and narrow ones first. Soft ones only if p can't pay.
     pub(super) fn counterspell(&self, q: u8, p: u8, v: &View) -> Option<usize> {
         let h = &self.pl[q as usize].hand;
-        (0..h.len()).filter(|&k| self.def(h[k]).hold && self.legal(q, Action::Cast(From::Hand(k), 0))).filter_map(|k| {
+        (0..h.len()).filter(|&k| self.def(h[k]).hold && (self.legal(q, Action::Cast(From::Hand(k), 0)) || self.other_way(q, k))).filter_map(|k| {
             let d = self.def(h[k]);
             let (unless, answer) = d.r.spell.iter().find_map(|fx| match fx { Fx::Counter { f, unless, answer, .. } if self.fits(f, v, q, 0) => Some((unless, *answer)), _ => None })?;
             if let Some(n) = unless {

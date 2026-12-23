@@ -42,6 +42,7 @@
 "Village Rites": {"sac_cost": "creature", "spell": [{"do": "draw", "n": 2}]},
 "Deadly Dispute": {"sac_cost": "creature | artifact", "spell": [{"do": "draw", "n": 2}, {"do": "token", "name": "Treasure"}]},
 "Fell the Profane": {"back": "Fell Mire", "spell": [{"do": "remove", "how": "destroy", "to": "creature opp | planeswalker opp"}], "play": "never aimed at its own permanents"},
+"Reforge the Soul": {"other": {"name": "miracle", "cost": "{1}{R}", "if": "miracle"}, "trig": [{"on": "miracle", "do": [{"do": "miracle"}]}], "spell": [{"do": "wheel_all", "n": 7}], "value": 3},
 "Chord of Calling": {"convoke": true, "looped": {"role": "tutor"}, "spell": [{"do": "search", "f": "creature mv<=x", "to": "battlefield"}]},
 "Arcane Signet": {"mana": [{"n": 1, "c": "any"}]},
 "Bonders' Enclave": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{3}", "tap": true, "if": "#creature you power>=4 >= 1", "do": [{"do": "draw"}]}]},

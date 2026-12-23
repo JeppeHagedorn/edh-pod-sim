@@ -134,6 +134,8 @@ impl Game {
         }
         for card in ready {
             if self.over || !self.pl[p as usize].alive { return }
+            // --- xyris
+            if !self.wheel_wanted(p, card) { self.pl[p as usize].gone.push(card); continue }
             // a creature has haste (702.62a)
             self.cast_free(p, card, p, After::Graveyard, false, self.def(card).types & CREATURE != 0);
             self.settle();
@@ -588,7 +590,7 @@ impl Game {
                         let ok: Vec<usize> = (0..seen.len()).filter(|&k| g.fits(f, &g.card_view(seen[k], me), me, 0)).collect();
                         let cards: Vec<CardId> = ok.iter().map(|&k| seen[k]).collect();
                         g.pick_card(me, &cards).map(|b| ok[b.0])
-                    } else { (0..seen.len()).max_by(|&a, &b| g.want(me, seen[a]).total_cmp(&g.want(me, seen[b]))) };
+                    } else { (0..seen.len()).filter(|&k| g.fits(f, &g.card_view(seen[k], me), me, 0)).max_by(|&a, &b| g.want(me, seen[a]).total_cmp(&g.want(me, seen[b]))) };
                     let may = self.is_human(me) && self.optional(c, "put");
                     let k = self.choose_seen(me, "Put which of these cards into your hand?", Some(c.src.card), may, &seen, |g, k| g.fits(f, &g.card_view(k, me), me, 0), best);
                     let Some(k) = k else { break };

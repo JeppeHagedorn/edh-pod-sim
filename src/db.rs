@@ -66,6 +66,8 @@ keywords! {
     // --- loki
     // --- magar
     // --- xyris
+    // all creatures able to block it do so
+    LURE "lure" 59,
     // --- alena
     // --- kastral
     // --- end
@@ -375,6 +377,11 @@ pub enum Num {
     // --- loki
     // --- magar
     // --- xyris
+    /// red mana symbols among your permanents / the greatest power among matching creatures
+    DevotionRed,
+    MaxPowerOf(Filter),
+    /// other attacking creatures that share a creature type with "it"
+    AttackingKin,
     // --- alena
     // --- kastral
     // --- end
@@ -400,6 +407,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
     if let Some(r) = s.strip_prefix("allgy#") { return Ok(Num::AllGyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("oppgy#") { return Ok(Num::OppGyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("power#") { return Ok(Num::PowerSum(r.to_string().try_into()?)) }
+    // --- xyris
+    if let Some(r) = s.strip_prefix("maxpower#") { return Ok(Num::MaxPowerOf(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("half ") { return Ok(Num::Half(Box::new(parse_num(r)?))) }
     if let Some(r) = s.strip_prefix("hand#") { return Ok(Num::HandCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("gy#") { return Ok(Num::GyCount(r.to_string().try_into()?)) }
@@ -441,6 +450,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- loki
         // --- magar
         // --- xyris
+        "devotion_red" => Num::DevotionRed, "attacking_kin" => Num::AttackingKin,
         // --- alena
         // --- kastral
         // --- end
@@ -563,6 +573,13 @@ pub enum Cond {
     // --- loki
     // --- magar
     // --- xyris
+    /// a land entered under your control this turn
+    Landfall,
+    /// (for "draw" triggers) it was that player's n-th card this turn / not the first one of their own draw step
+    NthDraw(i32),
+    ExtraDraw,
+    /// the card is being cast for its miracle cost
+    Miracle,
     // --- alena
     // --- kastral
     // --- end
@@ -581,6 +598,8 @@ impl TryFrom<String> for Cond {
         let int = |x: &str| x.trim().parse::<i32>().map_err(|_| format!("number in '{s}'"));
         if let Some(r) = s.strip_prefix("in_hand ") { return Ok(Cond::InHand(r.to_string().try_into()?)) }
         if let Some(r) = s.strip_prefix("behold ") { return Ok(Cond::Behold(r.to_string().try_into()?)) }
+        // --- xyris
+        if let Some(r) = s.strip_prefix("nth_draw ") { return Ok(Cond::NthDraw(int(r)?)) }
         if let Some(r) = s.strip_prefix("opp_damaged ") { return Ok(Cond::OppDamaged(int(r)?)) }
         if let Some((l, r)) = s.split_once(" >= ") { return Ok(Cond::Ge(parse_num(l)?, int(r)?)) }
         if let Some((l, r)) = s.split_once(" <= ") { return Ok(Cond::Le(parse_num(l)?, int(r)?)) }
@@ -626,6 +645,7 @@ impl TryFrom<String> for Cond {
             // --- loki
             // --- magar
             // --- xyris
+            "landfall" => Cond::Landfall, "extra_draw" => Cond::ExtraDraw, "miracle" => Cond::Miracle,
             // --- alena
             // --- kastral
             // --- end
@@ -1306,6 +1326,24 @@ pub enum Fx {
     // --- loki
     // --- magar
     // --- xyris
+    /// each player discards their hand, then draws n cards (without n: the greatest number that a player discarded)
+    WheelAll { #[serde(default)] n: Option<Num> },
+    /// that player puts their hand on the bottom of their library and draws as many cards
+    HandUnder { #[serde(default = "that_player")] who: Sel },
+    /// (for a "miracle" trigger) the card just drawn may be cast for its `other` cost
+    Miracle,
+    /// a spell or ability for one target creature, "it": in a fight the one that it helps most. Zada copies it for every other one.
+    AimTrick { f: Filter, #[serde(default)] fx: Vec<Fx> },
+    /// tap a target permanent; it doesn't untap in its controller's next untap step
+    Freeze { f: Filter },
+    /// sacrifice this; if you do, each opponent of the event's player draws n cards
+    BreakStandstill { n: Num },
+    /// two target creatures you control that share a creature type can't be blocked this turn
+    TwoSlip,
+    /// this card returns from the graveyard and is an enchantment, not a creature
+    ReturnHusk,
+    /// tokens are sacrificed for this much {C} each, as many as a card in hand needs, and it is cast
+    Fuel { each: i32 },
     // --- alena
     // --- kastral
     // --- end
@@ -1455,6 +1493,10 @@ pub enum Ev {
     // --- loki
     // --- magar
     // --- xyris
+    /// every player's draw step, after the draw (`that`: whose)
+    DrawStep,
+    /// (not a trigger of a permanent) this card was the first one its owner drew this turn
+    Miracle,
     // --- alena
     // --- kastral
     // --- end
@@ -1739,6 +1781,10 @@ pub struct Other {
     pub dash: bool,
     /// from hand only; exiled at the next end step, castable from exile afterwards
     pub warp: bool,
+    // --- xyris
+    /// life to pay, and life that an opponent gains
+    pub life: i32,
+    pub gift_life: i32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2142,6 +2188,24 @@ pub struct Rules {
     // --- loki
     // --- magar
     // --- xyris
+    /// a split card: the cost of each half is in `spree` (both: fuse), the printed one counts for nothing
+    pub split: bool,
+    /// `adventure_half` is another mode of the card: it goes to the graveyard, not on an adventure
+    pub half_mode: bool,
+    /// what a protective instant does besides `protect`, to "it"
+    pub protect_do: Vec<Fx>,
+    /// `protect` is for all permanents of its controller
+    pub protect_perms: bool,
+    /// a spell of yours that targets only this is copied for each other creature of yours
+    pub copies_solo: bool,
+    /// triggers of your permanents for a card being drawn happen once more
+    pub draw_twice: bool,
+    /// for this a target of a spell or ability becomes this permanent
+    pub takes_aim: Option<Cost>,
+    /// for the pilot: it makes something of the cards that opponents draw
+    pub gorges: bool,
+    /// ... so many cards that each opponent draws in a round because of this (-1: as many as they have in hand)
+    pub feeds: i32,
     // --- alena
     // --- kastral
     // --- end
@@ -2332,6 +2396,14 @@ pub struct Any {
     pub short: bool,
     pub fee: bool,
     pub extra: bool,
+    // --- xyris
+    /// Zada / Krang / Spellskite / cards that everybody draws
+    pub solo: bool,
+    pub draw_twice: bool,
+    pub takes_aim: bool,
+    pub feast: bool,
+    /// something makes lands Forests
+    pub forests: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -2353,6 +2425,12 @@ impl std::ops::BitOrAssign for Any {
         self.short |= o.short;
         self.fee |= o.fee;
         self.extra |= o.extra;
+        // --- xyris
+        self.solo |= o.solo;
+        self.draw_twice |= o.draw_twice;
+        self.takes_aim |= o.takes_aim;
+        self.feast |= o.feast;
+        self.forests |= o.forests;
     }
 }
 impl Any {
@@ -2368,6 +2446,8 @@ impl Any {
             land_mana: c.r.keeper || c.r.land_mana > 0,
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
+            // --- xyris
+            solo: c.r.copies_solo, draw_twice: c.r.draw_twice, takes_aim: c.r.takes_aim.is_some(), feast: c.r.feeds != 0, forests: c.r.stat.iter().any(|s| s.sub == "Forest"),
         }
     }
 }
@@ -2641,7 +2721,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
-            Fx::EachOpp { fx } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
+            Fx::EachOpp { fx } | Fx::AimTrick { fx, .. } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
             Fx::SacSelfThen { then } | Fx::PayFor { then, .. } => check_tokens(db, card, vec![then])?,

@@ -1,0 +1,403 @@
+//! Cards for everybody: wheels, draw steps with more in them, whoever profits from what the others draw; instants for one creature, copied
+//! for every other one; split cards. A child module of game.rs.
+use super::*;
+use crate::human::{no_yes, yes_no};
+use crate::say;
+
+/// A target that is tried out: so many of the likeliest.
+const TRIED: usize = 3;
+
+impl Game {
+    // ---- drawing
+    /// The card was drawn as the first one this turn: it may be cast for its miracle cost. (`c`: from the top of p's library, now in hand.)
+    pub(super) fn wonder(&mut self, p: u8, c: CardId) {
+        let Some(k) = self.def(c).r.trig.iter().position(|t| t.on == Ev::Miracle) else { return };
+        let v = self.card_view(c, p);
+        self.queue.push(Pending { src: v, ctrl: p, idx: k as u8, it: v, that: p, n: 0, x: 0 });
+    }
+    /// The hand goes to the graveyard. How many cards it were.
+    fn discard_hand(&mut self, p: u8) -> i32 {
+        let n = self.pl[p as usize].hand.len();
+        if n > 0 { say!(self, "    {} discards {n}", self.name(p)) }
+        self.discard_these(p, (0..n).collect())
+    }
+    /// The players from the active one on, in turn order.
+    fn in_order(&self) -> Vec<u8> {
+        let mut v = self.opps(self.active);
+        if self.pl[self.active as usize].alive { v.insert(0, self.active) }
+        v
+    }
+
+    /// "You may cast it": a suspended wheel stays in exile if it would do more harm than good (it can empty the libraries).
+    pub(super) fn wheel_wanted(&mut self, p: u8, card: CardId) -> bool {
+        if !matches!(self.def(card).r.spell.first(), Some(Fx::WheelAll { .. })) { return true }
+        let title = self.titled(p, || format!("Cast {}?", self.def(card).name));
+        self.ask_each(p, &title, Some(card), 2, |_, k| yes_no(k), |g, k| if k == 0 { g.cast_free(p, card, p, After::Graveyard, false, false); g.settle() }) == 0
+    }
+
+    // ---- one creature, or all of them
+    /// Zada, or whatever else p has that copies a spell with one target for the rest.
+    pub(super) fn is_solo(&self, i: usize, p: u8) -> bool {
+        self.any.solo && self.bf[i].ctrl == p && !self.bf[i].blank && self.def(self.bf[i].card).r.copies_solo
+    }
+    /// The effects of this spell in this mode, if the one creature that they are for is all that it targets.
+    fn one_target(&self, card: CardId, x: i32) -> Option<(&'static Filter, &'static [Fx])> {
+        let r = &self.def(card).r;
+        let mut found = None;
+        let modes = r.spree.iter().enumerate().filter(|(k, _)| x >> k & 1 == 1).map(|(_, m)| &m.fx);
+        for fx in r.spell.iter().chain(modes.flatten()).chain(r.pick_one.get((x - 1).max(0) as usize).into_iter().flatten()) {
+            match fx {
+                Fx::AimTrick { f, fx } => if found.replace((f, &fx[..])).is_some() { return None },
+                Fx::Pump { to: Sel::Target(_), .. } | Fx::Counters { to: Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Fight { .. } | Fx::Aim { .. } => return None,
+                _ => {}
+            }
+        }
+        found
+    }
+    /// With Zada the target is chosen as the spell is cast: her trigger looks at it.
+    pub(super) fn solo_aim(&mut self, p: u8, card: CardId, x: i32) -> Option<u32> {
+        if !(0..self.bf.len()).any(|i| self.is_solo(i, p)) { return None }
+        let (f, fx) = self.one_target(card, x)?;
+        let v = self.card_view(card, p);
+        let mut c = self.ctx(p, v);
+        c.x = x;
+        self.pick_trick(f, fx, &c).map(|i| self.bf[i].id)
+    }
+    /// "Copy that spell for each other creature you control that the spell could target": the copies resolve first.
+    pub(super) fn solo_copies(&mut self, p: u8, card: CardId, x: i32) {
+        let Some(t) = self.stack.last().and_then(|s| s.target) else { return };
+        if self.over || !self.idx(t).is_some_and(|i| self.is_solo(i, p)) { return }
+        let Some((f, _)) = self.one_target(card, x) else { return };
+        let ids: Vec<u32> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].id != t && self.bf[i].types & CREATURE != 0 && self.targetable(i, p) && self.fits_at(f, i, p, 0)).map(|i| self.bf[i].id).collect();
+        if ids.is_empty() { return }
+        say!(self, "    {} triggers", self.def(self.bf[self.idx(t).unwrap()].card).name);
+        for id in ids {
+            if self.over { break }
+            self.force = Some(id);
+            self.aims_anew();
+            self.copy_spell(p, card, x);
+        }
+        self.force = None;
+        self.settle();
+    }
+    /// The same for an instant that was cast to save her.
+    pub(super) fn solo_protect(&mut self, p: u8, card: CardId, id: u32) {
+        let r = &self.def(card).r;
+        if r.protect_all || r.protect_perms || !self.idx(id).is_some_and(|i| self.is_solo(i, p)) { return }
+        let ids: Vec<u32> = self.bf.iter().filter(|m| m.ctrl == p && m.id != id && m.types & CREATURE != 0).map(|m| m.id).collect();
+        if !ids.is_empty() { say!(self, "    copied for {} more", ids.len()) }
+        for id in ids { self.protect_one(p, card, id) }
+    }
+    /// What a protective instant does to the permanent it saves, besides the keywords.
+    pub(super) fn protect_one(&mut self, p: u8, card: CardId, id: u32) {
+        let r = &self.def(card).r;
+        let Some(i) = self.idx(id) else { return };
+        self.bf[i].tkw |= r.protect.0;
+        if r.protect_counters > 0 { self.add_counters(i, r.protect_counters) }
+        if !r.protect_do.is_empty() { self.protect_extra(p, card, id) }
+    }
+    pub(super) fn protect_extra(&mut self, p: u8, card: CardId, id: u32) {
+        let Some(i) = self.idx(id) else { return };
+        let mut c = self.ctx(p, self.card_view(card, p));
+        c.it = self.view(i);
+        self.run(&self.def(card).r.protect_do, &mut c);
+    }
+
+    /// Who blocks whom right now (after blocks).
+    fn blocks_now(&self) -> Option<Vec<(u32, u8, Vec<u32>)>> {
+        if self.before_blocks || self.fights.is_empty() && !self.bf.iter().any(|m| m.attacking.is_some()) { return None }
+        Some(self.bf.iter().filter_map(|m| Some((m.id, m.attacking?, self.fights.iter().find(|f| f.0 == m.id).map_or(vec![], |f| f.1.clone())))).collect())
+    }
+    /// The creatures that such a spell is likely for, the likeliest first.
+    fn trick_targets(&self, f: &Filter, fx: &[Fx], c: &Ctx) -> Vec<usize> {
+        let me = c.ctrl;
+        let lure = fx.iter().any(|x| matches!(x, Fx::Pump { kw, .. } if kw.0 & LURE != 0));
+        let fight = self.bf.iter().any(|m| m.attacking.is_some());
+        let mine: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id)).collect();
+        let fights = |m: &Perm| m.attacking.is_some() || self.fights.iter().any(|x| x.1.contains(&m.id)) || !fight && self.attack_ahead() && self.can_attack(m);
+        let others = mine.iter().filter(|&&i| fights(&self.bf[i])).count();
+        let mut v: Vec<((i32, f32), usize)> = mine.into_iter().map(|i| {
+            let m = &self.bf[i];
+            let draws = self.def(m.card).r.trig.iter().any(|t| t.on == Ev::HitSelf && matches!(t.fx.first(), Some(Fx::Draw { .. }))) && !m.blank;
+            let rank = if lure {
+                // everything that can block goes to the least of the attackers
+                if !fights(m) { 9 } else if m.kw & (FLYING | UNBLOCKABLE) != 0 { 5 } else { 0 }
+            } else if self.is_solo(i, me) && others > fights(m) as usize { 0 } else if !fights(m) { 9 } else if m.attacking.is_some() && !m.blocked || m.kw & TRAMPLE != 0 { if draws { 1 } else { 2 } } else { 3 };
+            ((rank, if lure { self.creature_value(i) } else { -(m.p as f32) - 0.1 * self.creature_value(i) }), i)
+        }).collect();
+        v.sort_by(|a, b| a.0.0.cmp(&b.0.0).then(a.0.1.total_cmp(&b.0.1)).then(a.1.cmp(&b.1)));
+        // several of the same are one
+        let mut seen: Vec<(CardId, i32, i32, bool, bool)> = vec![];
+        v.retain(|x| { let m = &self.bf[x.1]; let k = (m.card, m.p, m.t, m.attacking.is_some(), m.blocked); !seen.contains(&k) && { seen.push(k); true } });
+        v.into_iter().map(|x| x.1).collect()
+    }
+    /// The pilot's target for an instant that helps one creature, or the person's.
+    fn pick_trick(&mut self, f: &'static Filter, fx: &'static [Fx], c: &Ctx) -> Option<usize> {
+        let me = c.ctrl;
+        if let Some(i) = self.force.and_then(|t| self.idx(t)) { return Some(i).filter(|&i| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id)) }
+        let title = self.titled(me, || self.target_words(fx, c));
+        let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
+        self.choose_perm(me, &title, Some(c.src.card), false, of, |g| {
+            let mut v = g.trick_targets(f, fx, c);
+            if v.len() < 2 || g.depth > 1 || g.bf.len() > 80 { return v.first().copied() }
+            v.truncate(TRIED);
+            let ids: Vec<u32> = v.iter().map(|&i| g.bf[i].id).collect();
+            let blocks = g.blocks_now();
+            let k = g.try_each(me, ids.len(), |h, k| {
+                let Some(i) = h.idx(ids[k]) else { return };
+                let mut all = vec![ids[k]];
+                if h.is_solo(i, me) { all.extend(h.bf.iter().filter(|m| m.ctrl == me && m.id != ids[k] && m.types & CREATURE != 0).map(|m| m.id)) }
+                for id in all {
+                    let Some(i) = h.idx(id) else { continue };
+                    let mut c = Game::again(c);
+                    c.it = h.view(i);
+                    h.run(fx, &mut c);
+                }
+                h.refresh();
+                if blocks.is_some() { h.fight_on(blocks.as_deref()) } else if h.bf.iter().any(|m| m.attacking.is_some()) { h.fight_on(None) } else if h.depth == 1 && h.attack_ahead() && h.active == me { h.attack_now() }
+            });
+            Some(v[k])
+        })
+    }
+
+    // ---- "all creatures able to block it do so"
+    /// Whoever can block such an attacker leaves whatever else it would have blocked.
+    pub(crate) fn lured_blocks(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)]) {
+        let lures: Vec<usize> = (0..blocks.len()).filter(|&k| blocks[k].1 == q && self.idx(blocks[k].0).is_some_and(|i| self.bf[i].kw & LURE != 0)).collect();
+        if lures.is_empty() || self.one_fighter() { return }
+        for b in self.bf.iter().filter(|m| m.ctrl == q && m.types & CREATURE != 0) {
+            if lures.iter().any(|&k| blocks[k].2.contains(&b.id)) { continue }
+            let to = lures.iter().copied().find(|&k| {
+                let a = &self.bf[self.idx(blocks[k].0).unwrap()];
+                self.may_block(b, a) && !(a.kw & ONE_BLOCKER != 0 && !blocks[k].2.is_empty())
+            });
+            let Some(to) = to else { continue };
+            for x in blocks.iter_mut() { x.2.retain(|&id| id != b.id) }
+            blocks[to].2.push(b.id);
+        }
+        // not enough of them
+        for &k in &lures {
+            let kw = self.bf[self.idx(blocks[k].0).unwrap()].kw;
+            let least = if kw & THREE_BLOCKERS != 0 { 3 } else if kw & MENACE != 0 { 2 } else { 1 };
+            if blocks[k].2.len() < least { blocks[k].2.clear() }
+        }
+        for b in blocks.iter_mut().filter(|b| b.1 == q) {
+            let kw = self.idx(b.0).map_or(0, |i| self.bf[i].kw);
+            if kw & MENACE != 0 && b.2.len() < 2 || kw & THREE_BLOCKERS != 0 && b.2.len() < 3 { b.2.clear() }
+        }
+    }
+
+    // ---- creature types
+    fn kin(&self, a: &Perm, b: &Perm) -> bool {
+        if a.kw & CHANGELING != 0 || b.kw & CHANGELING != 0 { return a.types & b.types & CREATURE != 0 }
+        if a.subs & b.subs & !self.db.other_types != 0 { return true }
+        let own = |m: &Perm| m.csub.is_none() && !m.lizard;
+        own(a) && own(b) && self.def(a.card).kinds.iter().any(|k| self.def(b.card).kinds.contains(k))
+    }
+    /// Other attacking creatures that share a creature type with this one.
+    pub(super) fn attacking_kin(&self, id: u32) -> i32 {
+        let Some(i) = self.idx(id) else { return 0 };
+        self.bf.iter().filter(|m| m.attacking.is_some() && m.id != id && m.types & CREATURE != 0 && self.kin(m, &self.bf[i])).count() as i32
+    }
+
+    // ---- answers
+    /// Forced to go for something else: q's Spellskite takes the place of permanent i as the target.
+    pub(super) fn lightning_rod(&mut self, i: usize, by: u8) -> Option<usize> {
+        let q = self.bf[i].ctrl;
+        let to = self.aimed?;
+        let (rod, cost) = (0..self.bf.len()).find_map(|k| {
+            let m = &self.bf[k];
+            let cost = self.def(m.card).r.takes_aim.as_ref()?;
+            let fits = match to { Sel::Target(f) => self.fits(f, &self.view(k), by, 0), Sel::AnyTarget => m.types & CREATURE != 0, _ => false };
+            (m.ctrl == q && k != i && !m.blank && fits && self.targetable(k, by) && self.can_pay(q, cost, None, 0) && !(m.types & CREATURE != 0 && self.totem()) && self.law & STONY == 0 && !self.rod()).then_some((k, cost))
+        })?;
+        let title = self.titled(q, || format!("Change the target from {} to {}?", self.def(self.bf[i].card).name, self.def(self.bf[rod].card).name));
+        if !self.choose_may(q, &title, Some(self.bf[rod].card), |g| g.perm_value(i) > g.perm_value(rod) + 1.5) { return None }
+        let id = self.bf[rod].id;
+        say!(self, "  {} makes {} the target", self.name(q), self.def(self.bf[rod].card).name);
+        self.pay(q, cost, None, id);
+        self.idx(id)
+    }
+
+    /// A counterspell that can only be paid for the other way (Force of Will).
+    pub(super) fn other_way(&self, q: u8, h: usize) -> bool {
+        self.def(self.pl[q as usize].hand[h]).r.other.is_some() && self.legal(q, Action::Cast(From::Hand(h), 1))
+    }
+    /// How the pilot pays for a counterspell: with mana if it can.
+    pub(super) fn counter_way(&self, q: u8, h: usize) -> i32 {
+        !self.legal(q, Action::Cast(From::Hand(h), 0)) as i32
+    }
+    /// An opponent of p's gains life for a cost: the weakest one, rather not one that is under attack.
+    pub(super) fn gift_life(&mut self, p: u8, card: CardId, n: i32) {
+        let of = self.opps(p);
+        let q = self.choose_player(p, "Which opponent gains the life?", Some(card), &of, |g| {
+            let w = g.weights(p);
+            of.iter().copied().min_by(|&a, &b| { let k = |q: u8| (g.bf.iter().any(|m| m.attacking == Some(q)), w[q as usize]); k(a).0.cmp(&k(b).0).then(k(a).1.total_cmp(&k(b).1)) })
+        });
+        if let Some(q) = q { say!(self, "    {} gains {n}", self.name(q)); self.gain(q, n) }
+    }
+
+    // ---- mana from tokens
+    /// The least of p's creatures that can be spared.
+    fn spare_creatures(&self, p: u8) -> Vec<u32> {
+        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0 && self.sacrificable(i) && self.def(self.bf[i].card).token).map(|i| (self.creature_value(i), self.bf[i].id)).filter(|x| x.0 < 4.0).collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        v.into_iter().take(16).map(|x| x.1).collect()
+    }
+    fn feed_altar(&mut self, p: u8, n: usize, ids: &[u32], each: i32) {
+        for &id in &ids[..n.min(ids.len())] {
+            let Some(i) = self.idx(id) else { continue };
+            say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
+            self.leave(i, How::Sacrifice);
+            self.pl[p as usize].pool[5] += each;
+        }
+        self.settle();
+    }
+    /// The spells that are too expensive now, but not with some tokens on the altar: how many it takes.
+    fn within_reach(&self, p: u8, ids: &[u32], each: i32) -> Vec<(Action, CardId, usize)> {
+        let q = &self.pl[p as usize];
+        let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(k, &c)| (From::Hand(k), c)).collect();
+        if q.cmd_zone { from.push((From::Cmd, self.deck(p).commander)) }
+        let mut out: Vec<(Action, CardId, usize)> = vec![];
+        for (f, c) in from {
+            let d = self.def(c);
+            if d.types & LAND != 0 || d.hold || d.r.trick || d.copier || d.cost.x > 0 || out.iter().any(|x| x.1 == c) { continue }
+            for x in if d.r.pick_one.is_empty() && d.r.spree.is_empty() { 0..1 } else { 1..4 } {
+                let a = Action::Cast(f, x);
+                if self.legal(p, a) { continue }
+                let n = (1..=ids.len()).find(|&n| { let mut g = self.probe(); g.pl[p as usize].pool[5] += each * n as i32; for id in &ids[..n] { if let Some(i) = g.idx(*id) { g.bf.remove(i); } } g.legal(p, a) });
+                if let Some(n) = n { out.push((a, c, n)) }
+            }
+        }
+        out
+    }
+
+    pub(super) fn apply_xyris(&mut self, fx: &'static Fx, c: &mut Ctx) {
+        let me = c.ctrl;
+        match fx {
+            Fx::WheelAll { n } => {
+                let all = self.in_order();
+                let gone: Vec<i32> = all.iter().map(|&q| self.discard_hand(q)).collect();
+                let n = n.as_ref().map_or(gone.into_iter().max().unwrap_or(0), |n| self.num(n, c));
+                for q in all { say!(self, "    {} draws {n}", self.name(q)); self.draw(q, n) }
+            }
+            Fx::HandUnder { who } => for q in self.players(who, c) {
+                let hand = std::mem::take(&mut self.pl[q as usize].hand);
+                let n = hand.len() as i32;
+                self.to_bottom(q, hand);
+                say!(self, "    {} draws {n} new cards", self.name(q));
+                self.draw(q, n);
+            },
+            Fx::Miracle => {
+                let card = c.src.card;
+                let at = |g: &Game| g.pl[me as usize].hand.iter().rposition(|&k| k == card);
+                let Some(h) = at(self) else { return };
+                let a = Action::Cast(From::Hand(h), 1);
+                self.wondrous = true;
+                if self.may_cast(me, card, None) && self.choice_ok(me, card, From::Hand(h), 1) && self.can_pay(me, &self.spell_cost(me, card, From::Hand(h), 1), Some(&self.card_view(card, me)), 0) {
+                    let title = self.titled(me, || format!("Cast {} for its miracle cost?", self.def(card).name));
+                    if self.ask_each(me, &title, Some(card), 2, |_, k| no_yes(k), |g, k| if k == 1 { g.act(me, a) }) == 1 { self.act(me, a) }
+                }
+                self.wondrous = false;
+            }
+            Fx::AimTrick { f, fx } => {
+                let Some(i) = self.pick_trick(f, fx, c) else { self.pl[me as usize].no_target = true; return };
+                say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+                let Some(i) = self.targeted(i, me) else { self.pl[me as usize].no_target = true; return };
+                c.it = self.view(i);
+                c.used.push(c.it.id);
+                self.run(fx, c);
+            }
+            Fx::Freeze { f } => {
+                let ahead = self.attack_ahead() && self.active == me;
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
+                let best = self.choose_perm(me, "Tap which #?", Some(c.src.card), false, of, |g| {
+                    let w = g.weights(me);
+                    of(g).into_iter().map(|i| {
+                        let m = &g.bf[i];
+                        let v = if m.types & CREATURE != 0 { g.creature_value(i) * if ahead && !m.tapped { 1.5 } else { 1.0 } } else { 0.0 } + 2.0 * g.mana_at(i) as f32;
+                        ((w[m.ctrl as usize] + 0.15) * v * if m.exerted && m.tapped { 0.0 } else if m.tapped { 0.6 } else { 1.0 }, i)
+                    }).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map(|x| x.1)
+                });
+                let Some(i) = best else { return };
+                say!(self, "    taps {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+                if let Some(i) = self.targeted(i, me) { (self.bf[i].tapped, self.bf[i].exerted) = (true, true) }
+            }
+            Fx::BreakStandstill { n } => {
+                let Some(i) = self.idx(c.src.id) else { return };
+                self.leave(i, How::Sacrifice);
+                let n = self.num(n, c);
+                for q in self.in_order() { if q != c.that { say!(self, "    {} draws {n}", self.name(q)); self.draw(q, n) } }
+            }
+            Fx::TwoSlip => {
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0 && g.targetable(i, me)).collect::<Vec<_>>();
+                let with = |g: &Game, a: u32| -> Vec<u32> { let i = g.idx(a).unwrap(); of(g).into_iter().filter(|&k| k != i && g.kin(&g.bf[i], &g.bf[k])).map(|k| g.bf[k].id).collect() };
+                let mut v: Vec<(bool, i32, u32)> = of(self).into_iter().map(|i| { let m = &self.bf[i]; (!(m.attacking.is_some() || self.can_attack(m)) || m.kw & UNBLOCKABLE != 0, -m.p, m.id) }).collect();
+                v.sort();
+                let first: Vec<u32> = v.iter().map(|x| x.2).filter(|&a| !with(self, a).is_empty()).collect();
+                // the strongest, each with the strongest of its kind
+                let few: Vec<(u32, u32)> = first.iter().take(TRIED).filter_map(|&a| { let k = with(self, a); Some((a, v.iter().map(|x| x.2).find(|b| k.contains(b))?)) }).collect();
+                let go = |g: &mut Game, x: (u32, u32)| {
+                    for id in [x.0, x.1] { if let Some(i) = g.idx(id) { g.bf[i].tkw |= UNBLOCKABLE } }
+                    g.refresh();
+                };
+                let pair = self.ask_pair(me, ["Which creature can't be blocked?", "And which other one that shares a type with it?"], Some(c.src.card), &few, first, with, |g, x| { go(g, x); if g.attack_ahead() && g.active == me && g.depth == 1 && !g.bf.iter().any(|m| m.attacking.is_some()) { g.attack_now() } });
+                let Some(x) = pair else { return };
+                say!(self, "    {} and {} can't be blocked", self.def(self.bf[self.idx(x.0).unwrap()].card).name, self.def(self.bf[self.idx(x.1).unwrap()].card).name);
+                go(self, x);
+            }
+            Fx::ReturnHusk => {
+                let card = c.src.card;
+                let Some(q) = std::iter::once(me).chain(0..self.pl.len() as u8).find(|&q| self.pl[q as usize].gy.contains(&card)) else { return };
+                let k = self.pl[q as usize].gy.iter().rposition(|&x| x == card).unwrap();
+                self.pl[q as usize].gy.remove(k);
+                say!(self, "    {} returns as an enchantment", self.def(card).name);
+                self.husk_now = true;
+                self.place = Some(Place::Graveyard);
+                self.enter(card, q, q, 0, false, false, None);
+                self.husk_now = false;
+            }
+            Fx::Fuel { each } => {
+                let ids = self.spare_creatures(me);
+                let all = self.within_reach(me, &ids, *each);
+                if all.is_empty() { return }
+                let go = |g: &mut Game, k: usize| if let Some(&(a, _, n)) = all.get(k) {
+                    g.feed_altar(me, n, &ids, *each);
+                    if !g.over && g.legal(me, a) { g.act(me, a) }
+                };
+                let k = self.ask_each(me, "Cast which card with mana from tokens?", Some(c.src.card), all.len(), |_, k| Pick::Card(all[k].1), go);
+                go(self, k);
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    // ---- the pilot
+    /// Cards that everybody draws are only worth something to a player who gains by what the others draw.
+    pub(crate) fn feast(&self, p: u8) -> f32 {
+        let eats = |c: CardId| self.def(c).r.gorges;
+        let q = &self.pl[p as usize];
+        let there = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && eats(m.card)).count() as f32;
+        let hope = if there > 0.0 { there } else if q.cmd_zone && eats(self.deck(p).commander) { 0.35 } else { 0.0 };
+        let opps = self.opps(p);
+        let mut v = 0.0;
+        if there == 0.0 && hope > 0.0 {
+            v += ab("XW", 0.0) * q.hand.iter().filter(|&&c| matches!(self.def(c).r.spell.first(), Some(Fx::WheelAll { .. }))).count() as f32;
+        }
+        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) {
+            let r = &self.def(m.card).r;
+            if r.feeds == 0 { continue }
+            let n = if r.feeds < 0 { opps.iter().map(|&q| self.pl[q as usize].hand.len()).sum::<usize>() as f32 } else { r.feeds as f32 * opps.len() as f32 };
+            v += ab("XF", 0.8) * hope * n * 0.6 * self.left().min(3.0);
+        }
+        v
+    }
+}
+fn ab(k: &str, d: f32) -> f32 {
+    use std::sync::OnceLock;
+    static A: OnceLock<(f32, f32)> = OnceLock::new();
+    let g = |k: &str, d: f32| std::env::var(k).ok().and_then(|x| x.parse().ok()).unwrap_or(d);
+    let a = A.get_or_init(|| (g("XW", 0.0), g("XF", 0.8)));
+    let _ = d;
+    if k == "XW" { a.0 } else { a.1 }
+}
