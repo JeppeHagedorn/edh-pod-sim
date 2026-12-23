@@ -5,6 +5,8 @@ use crate::say;
 
 /// Rounds of a loop that are played out: afterwards more of the same changes nothing that matters.
 const ROUNDS: usize = 90;
+/// Rounds at most, however much there is to return.
+const SWEEP: usize = 1000;
 /// Cards a loop leaves in the library.
 const KEEP: usize = 15;
 
@@ -520,8 +522,10 @@ impl Game {
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
         let (mut endless, mut before, mut stale, mut steady, mut spare) = (false, -1, 0, 0, 0);
-        let mut theirs = usize::MAX;
-        for round in 0..limit {
+        let (mut theirs, mut shrank) = (usize::MAX, 0);
+        for round in 0..SWEEP {
+            // (rounds that still take something from an opponent don't count)
+            if round - shrank >= limit { break }
             if self.over || !self.pl[p as usize].alive { break }
             let Some((copier, _)) = self.can_copy(p) else { break };
             if round == 0 && self.answered(p, copier) { if self.can_copy(p).is_none() { break } else { continue } }
@@ -574,6 +578,7 @@ impl Game {
                 // (an opponent's board that shrinks: go on until nothing is left)
                 let (had, now) = (theirs, self.opp_board(p));
                 theirs = now;
+                if now < had { shrank = round }
                 // with mana to spare every card counts: some can be cast at once
                 if now >= had && self.score(p, &w) < was + 0.25 && (spare == 0 || self.pl[p as usize].library.len() == left) { stale += 1 } else { stale = 0 }
                 if stale >= 4 { break }
@@ -588,8 +593,8 @@ impl Game {
         mine.append(&mut self.queue);
         self.queue = mine;
     }
-    /// Nonland permanents that an opponent loses by going back to hand, or for good (tokens).
-    fn opp_board(&self, p: u8) -> usize { self.bf.iter().filter(|m| m.ctrl != p && m.types & LAND == 0).count() }
+    /// Permanents that a loop can still take from opponents (Venser returns lands as well).
+    fn opp_board(&self, p: u8) -> usize { self.bf.iter().filter(|m| m.ctrl != p).count() }
     /// Within a loop without end one mode is as good as all of them: first everything goes back to its owner's hand.
     pub(crate) fn sweeps(&self, of: &[Vec<Fx>], c: &Ctx) -> Option<usize> {
         let p = self.no_end.filter(|&p| p == c.ctrl && !self.is_human(p))?;
