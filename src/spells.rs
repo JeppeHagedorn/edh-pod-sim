@@ -108,6 +108,10 @@ impl Game {
             return self.pl[p as usize].paradigm.push(card);
         }
         let o = &mut self.pl[owner as usize];
+        if d.r.rebound && from_hand && after == After::Graveyard {
+            o.suspended.push((card, 1));
+            return;
+        }
         match (after, d.r.exile_after) {
             (After::Nowhere, _) => {}
             (_, Some(n)) if n > 0 => {

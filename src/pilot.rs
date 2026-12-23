@@ -281,6 +281,7 @@ impl Game {
         v += q.sought;
         for &c in &q.paradigm { v += 0.7 * self.def(c).r.value.unwrap_or(2.0) * self.left() }
         // --- brago
+        v += self.flicker_worth(p);
         // --- hapatra
         if q.poison > 0 { v -= life_value(q.life) * (1.0 - (1.0 - 0.1 * q.poison.min(10) as f32).sqrt()) }
         v += self.minus_worth(p);
@@ -427,6 +428,7 @@ impl Game {
         let (lands, mana) = (self.lands(p), self.mana_available(p).max(self.lands(p)));
         let held = h.iter().filter(|&&c| self.def(c).types & LAND != 0).count() as i32;
         let v = |c: CardId| if self.def(c).types & LAND != 0 { self.hand_value(p, c, lands + held - 1, mana) } else { self.hand_value(p, c, lands, mana) + 0.01 * self.def(c).mv as f32 };
+        if !self.deck(p).combos.is_empty() { return (0..h.len()).map(|k| (k, v(h[k]) + self.combo_keep(p, h[k]))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0) }
         (0..h.len()).min_by(|&a, &b| v(h[a]).total_cmp(&v(h[b])))
     }
     /// Is discarding the worst card to draw `draw` good?
@@ -558,6 +560,10 @@ impl Game {
         if self.db.any_wear { return self.aura_target(p, q, id) }
         let help = q.mine || q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);
         let w = self.weights(p);
+        if q.doom {
+            return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id) && !self.is_doomed(i))
+                .map(|i| (i, (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        }
         if q.moon {
             // what it leaves is a land for {C}
             return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id))
@@ -772,7 +778,7 @@ impl Game {
         for (f, c) in from {
             let d = self.def(c);
             if d.types & LAND != 0 || seen.contains(&c) { continue }
-            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none()
+            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash
                 && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) { let _ = h; if self.legal(p, Action::Cast(f, HALF)) { out.push(Action::Cast(f, HALF)) } }
             if instant && d.half.is_some() && d.types & INSTANT == 0 { continue }
@@ -824,7 +830,7 @@ impl Game {
             if m.ctrl != p { continue }
             let d = self.def(m.card);
             for (k, a) in d.r.act.iter().enumerate() {
-                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. }) => false, _ => true };
+                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. } | Fx::CopyTrigger | Fx::Counter { .. }) => false, _ => true };
                 if a.combat || !useful || (instant && a.sorcery) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=8).collect() }
@@ -1134,7 +1140,7 @@ impl Game {
                 }
             }
             if a == Action::Pass || self.over { return }
-            if self.mc.is_none() && (self.better_after_combat(p, a) || self.better_kept(p, a)) { return }
+            if self.mc.is_none() && (self.better_after_combat(p, a) || self.better_kept(p, a) || self.better_copied(p, a)) { return }
             self.act(p, a);
         }
     }

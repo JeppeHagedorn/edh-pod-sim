@@ -48,6 +48,8 @@ keywords! {
     // --- wort
     // --- sidisi
     // --- brago
+    // protection from red
+    PRO_RED "protection_from_red" 38,
     // --- hapatra
     // damage to creatures as -1/-1 counters / (until end of turn, made by effects) combat damage to a player: its controller draws, or that player discards
     WITHER "wither" 41, HIT_DRAWS "hit_draws" 42, HIT_DISCARDS "hit_discards" 43,
@@ -341,6 +343,9 @@ pub enum Num {
     SameType,
     LegendCreatures,
     // --- brago
+    /// blue mana symbols among your permanents / legendary creatures you control
+    DevotionBlue,
+    LegendaryCreatures,
     // --- hapatra
     /// +1/+1 counters or -1/-1 counters on "it" as it last was (both kinds can lie on it until state-based actions)
     ItPlus,
@@ -408,6 +413,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- sidisi
         "same_type" => Num::SameType, "legend_creatures" => Num::LegendCreatures,
         // --- brago
+        "devotion_blue" => Num::DevotionBlue, "legendary_creatures" => Num::LegendaryCreatures,
         // --- hapatra
         "it.plus" => Num::ItPlus, "it.minus" => Num::ItMinus, "src.charge" => Num::SrcCharge,
         // --- alexios
@@ -497,6 +503,8 @@ pub enum Cond {
     ItIsTheirs,
     WasCast,
     // --- brago
+    /// "it" is a face-down creature
+    FaceDown,
     // --- hapatra
     /// Blowfly Infestation: there is another creature with toughness 1 that the trigger could target, which you can spare
     SpareTarget,
@@ -569,6 +577,7 @@ impl TryFrom<String> for Cond {
             // --- sidisi
             "it_damaged" => Cond::ItDamaged, "it_is_theirs" => Cond::ItIsTheirs, "was_cast" => Cond::WasCast,
             // --- brago
+            "face_down" => Cond::FaceDown,
             // --- hapatra
             "spare_target" => Cond::SpareTarget, "outgrows" => Cond::Outgrows,
             // --- alexios
@@ -662,6 +671,8 @@ pub enum How {
     TopOrBottom,
     /// on the bottom of its owner's library
     Bottom,
+    /// third from the top of its owner's library
+    Third,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1061,6 +1072,30 @@ pub enum Fx {
     /// the source becomes a copy of a land for good
     CopyLand,
     // --- brago
+    /// exile up to n matching permanents of yours (99: any number), then return them. `under_you`: under your control, else under their
+    /// owner's; `later`: at the beginning of the next end step; `exact`: n targets, no fewer
+    Flicker { f: Filter, #[serde(default = "one")] n: i32, #[serde(default)] may: bool, #[serde(default)] under_you: bool, #[serde(default)] later: bool, #[serde(default)] exact: bool },
+    /// (ability) copy a triggered ability of yours that waits to resolve, with new targets
+    CopyTrigger,
+    /// exile a target and everything with its name until the source leaves
+    ExileNamesakes { f: Filter },
+    /// until your next turn it can't attack or block and its activated abilities can't be activated
+    Detain { to: Sel },
+    /// until your next turn opponents' spells cost this much more
+    Levy { n: i32 },
+    /// you may cast spells this turn as though they had flash
+    FlashTurn,
+    /// at the beginning of your upkeep: an age counter, then pay {1} for each or sacrifice it
+    CumulativeUpkeep,
+    /// a matching card with mana value <= mv from hand onto the battlefield, or none
+    Deploy { f: Filter, mv: Num, #[serde(default)] tapped: bool },
+    /// look at the top n, exile the best one with the source, the rest on the bottom
+    HideBest { n: i32 },
+    ManifestDread { #[serde(default)] n: Num },
+    /// a stun counter on up to one target
+    StunTarget { f: Filter },
+    /// exile the source from the graveyard: for each opponent a token copy with haste, sacrificed at the next end step
+    Encore,
     // --- hapatra
     /// n -1/-1 counters on a target creature that the pilot picks (another one than those picked before by the same spell); `may`: or none
     Wane { #[serde(default)] n: Num, f: Filter, #[serde(default)] may: bool },
@@ -1235,6 +1270,9 @@ fn you() -> Sel {
 fn that_player() -> Sel {
     Sel::ThatPlayer
 }
+fn one() -> i32 {
+    1
+}
 fn zero() -> Num {
     Num::Lit(0)
 }
@@ -1307,6 +1345,10 @@ pub enum Ev {
     // --- wort
     // --- sidisi
     // --- brago
+    /// a creature is exiled from the battlefield
+    ExiledFromField,
+    /// one or more matching permanents left the battlefield without dying (once for all that go together)
+    LeftAlive,
     // --- hapatra
     /// -1/-1 counters are put on a creature (`that`: by whom, `amount`: how many), also as it enters
     MinusPut,
@@ -1555,6 +1597,9 @@ pub struct Equip {
     /// Aura without a bonus that the pilot wants on a creature of its own
     #[serde(default)]
     pub mine: bool,
+    /// Aura on any permanent, whose controller sacrifices it when the Aura leaves
+    #[serde(default)]
+    pub doom: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -1600,7 +1645,7 @@ pub struct Other {
     pub sac: Option<Filter>,
     /// it has haste and returns to hand at the next end step
     pub dash: bool,
-    /// it is exiled at the next end step, and castable from exile later
+    /// from hand only; exiled at the next end step, castable from exile afterwards
     pub warp: bool,
 }
 #[derive(Clone, Debug, Deserialize)]
@@ -1890,6 +1935,22 @@ pub struct Rules {
     /// it can leave players with a handful of cards: the pilot counts libraries (`Game::race`)
     pub short_library: bool,
     // --- brago
+    /// abilities of your permanents that trigger because a matching permanent enters do so once more
+    pub enter_double: Option<Filter>,
+    /// permanents entering don't cause abilities of opponents' permanents to trigger
+    pub enter_mute: bool,
+    /// opponents can cast spells only when they could cast a sorcery
+    pub sorcery_timing: bool,
+    /// it is a creature only while this holds
+    pub creature_if: Option<Cond>,
+    /// base power and toughness if it was cast for its other cost (prototype)
+    pub prototype: Option<[i32; 2]>,
+    /// may enter as a copy of a matching permanent, for good
+    pub clone: Option<Filter>,
+    /// cast from hand: exiled as it resolves, and cast once more at your next upkeep
+    pub rebound: bool,
+    /// the card exiled with it goes to its owner's hand when this leaves
+    pub hidden_to_hand: bool,
     // --- hapatra
     /// ward: get this many poison counters
     pub ward_poison: i32,
@@ -2310,7 +2371,7 @@ impl Db {
             check_tokens(&db, &c.name, vec![&c.fx])?;
             for n in c.need.iter().flat_map(|n| &n.names).chain(&c.spell) { if !known.contains(n) && !oracle.contains_key(n) { return Err(format!("combo {}: no card {n:?}", c.name)) } }
             for n in &mut c.need { n.cards = n.names.iter().filter_map(|x| db.index.get(x).copied()).collect() }
-            let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().any(|x| d.commander == *x || d.cards.contains(x)));
+            let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().filter(|x| d.commander == **x || d.cards.contains(x)).count() >= n.count);
             let has: Vec<usize> = (0..db.decks.len()).filter(|&k| all(&db.decks[k])).collect();
             if has.is_empty() { continue }
             for k in has { db.decks[k].combos.push(db.combos.len()) }

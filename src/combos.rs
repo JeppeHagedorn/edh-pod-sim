@@ -6,13 +6,15 @@ use crate::say;
 use serde::Deserialize;
 
 /// "Card / Another card @ zone, zone": one of these cards in one of these zones. Zones: battlefield (default), ready (untapped, able to use {T}
-/// abilities), untapped, hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it).
+/// abilities), untapped, hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it). "2x Card / ...": two different ones.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Need {
     pub names: Vec<String>,
     pub cards: Vec<CardId>,
     pub zones: Vec<Spot_>,
+    /// so many different cards of these
+    pub count: usize,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Spot_ { Field, Ready, Untapped, Hand, Grave, Command, Top, Library, Owned }
@@ -24,7 +26,8 @@ impl TryFrom<String> for Need {
             "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "untapped" => Spot_::Untapped, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
             "command" => Spot_::Command, "top" => Spot_::Top, "library" => Spot_::Library, "owned" => Spot_::Owned, z => return Err(format!("no zone '{z}'")),
         })).collect::<Result<_, String>>()?;
-        Ok(Need { names: n.split(" / ").map(|x| x.trim().to_string()).collect(), cards: vec![], zones })
+        let (n, count) = n.strip_prefix("2x ").map_or((n, 1), |r| (r, 2));
+        Ok(Need { count, names: n.split(" / ").map(|x| x.trim().to_string()).collect(), cards: vec![], zones })
     }
 }
 #[derive(Clone, Debug, Deserialize)]
@@ -61,7 +64,12 @@ fn eight() -> f32 { 8.0 }
 
 impl Game {
     /// Where a needed card is: how close (1: there), and its permanent.
-    fn piece(&self, p: u8, n: &Need) -> (f32, Option<u32>) {
+    pub(super) fn piece(&self, p: u8, n: &Need) -> (f32, Option<u32>) {
+        if n.count > 1 {
+            let mut v: Vec<(f32, Option<u32>)> = n.cards.iter().map(|&k| self.piece(p, &Need { names: vec![], cards: vec![k], zones: n.zones.clone(), count: 1 })).collect();
+            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            return (v.iter().take(n.count).map(|x| x.0).sum::<f32>() / n.count as f32, v[0].1);
+        }
         let mut best = (0.0f32, None);
         fn see(b: &mut (f32, Option<u32>), v: f32, id: Option<u32>) { if v > b.0 { *b = (v, id) } }
         let has = |z: Spot_| n.zones.contains(&z);
@@ -87,10 +95,25 @@ impl Game {
         if c.is_empty() { return 0.0 }
         let value = |extra: bool| c.iter().map(|&k| {
             let c = &self.db.combos[k];
-            let have: f32 = c.need.iter().map(|n| { let v = self.piece(p, n).0; if extra && n.cards.contains(&card) { v.max(0.75) } else { v } }).sum::<f32>() / c.need.len() as f32;
+            let have: f32 = c.need.iter().map(|n| { let v = self.piece(p, n).0; if extra && n.cards.contains(&card) { if n.count > 1 { v.max(0.75).min(v + 0.75 / n.count as f32) } else { v.max(0.75) } } else { v } }).sum::<f32>() / c.need.len() as f32;
             c.worth * have * have * have
         }).fold(0.0, f32::max);
         value(true) - value(false)
+    }
+    /// What losing this card from hand would cost, as a piece.
+    pub(crate) fn combo_keep(&self, p: u8, card: CardId) -> f32 {
+        let has = |n: &Need| n.cards.contains(&card);
+        let hand = &self.pl[p as usize].hand;
+        self.deck(p).combos.iter().map(|&k| &self.db.combos[k]).filter(|c| c.need.iter().any(has)).map(|c| {
+            let l = c.need.len() as f32;
+            let (mut with, mut without) = (0.0, 0.0);
+            for n in &c.need {
+                let v = self.piece(p, n).0;
+                with += v;
+                without += if has(n) && v <= 0.75 && hand.iter().filter(|x| n.cards.contains(x)).count() <= n.count { v - 0.75 / n.count as f32 } else { v }.max(0.0);
+            }
+            2.0 * c.worth * ((with / l).powi(3) - (without / l).powi(3))
+        }).fold(0.0, f32::max)
     }
     pub fn combo_ready(&self, p: u8, k: usize) -> bool {
         let c = &self.db.combos[k];
@@ -128,6 +151,8 @@ impl Game {
         if self.depth > 0 { return false }
         for q in self.opps(p) {
             for h in 0..self.pl[q as usize].hand.len() {
+                // (an answer that was countered has left the hand)
+                if h >= self.pl[q as usize].hand.len() { break }
                 let a = Action::Cast(From::Hand(h), 0);
                 // (shorter after an answer that didn't work)
                 let Some(&card) = self.pl[q as usize].hand.get(h) else { break };

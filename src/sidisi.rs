@@ -511,7 +511,8 @@ impl Game {
                     let mut order: Vec<usize> = (0..l.len()).collect();
                     order.sort_by_key(|&k| -self.def(l[k]).mv);
                     order.truncate(8);
-                    let k = self.try_each(me, order.len(), |g, k| back(g, order[k]));
+                    // (no trials within a trial: the first)
+                    let k = if self.depth > 0 { 0 } else { self.try_each(me, order.len(), |g, k| back(g, order[k])) };
                     order[k]
                 };
                 back(self, k);

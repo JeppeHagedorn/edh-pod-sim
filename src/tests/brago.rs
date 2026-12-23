@@ -1,0 +1,574 @@
+//! Brago's deck: flickering, copies of triggered abilities and the loops they make, more and fewer enter triggers, detain, warp, prototype.
+use super::*;
+
+const BRAGO: &str = "Brago, King Eternal";
+const RESONATOR: &str = "Strionic Resonator";
+const CAMERA: &str = "Peter Parker's Camera";
+const WALL: &str = "Wall of Omens";
+const GOBLIN: &str = "Goblin Wardriver";
+const DRAGON: &str = "Leyline Tyrant"; // {2}{R}{R} 4/4 flying
+
+/// Player 0 with Brago's deck and lands that Brago can't flicker.
+fn b(lands: usize) -> T {
+    let mut t = T::of("brago");
+    t.put(0, "Snow-Covered Island", lands / 2);
+    t.put(0, "Snow-Covered Plains", lands - lands / 2);
+    t
+}
+fn at<'a>(t: &'a T, id: u32) -> &'a Perm {
+    &t.0.bf[t.0.idx(id).unwrap()]
+}
+fn id_of(t: &T, name: &str) -> u32 {
+    t.0.bf.iter().find(|m| m.card == t.c(name)).unwrap_or_else(|| panic!("no {name}")).id
+}
+fn in_hand(t: &T, p: usize, name: &str) -> usize {
+    t.0.pl[p].hand.iter().filter(|&&c| c == t.c(name)).count()
+}
+fn in_grave(t: &T, p: usize, name: &str) -> usize {
+    t.0.pl[p].gy.iter().filter(|&&c| c == t.c(name)).count()
+}
+fn library(t: &mut T, p: u8, names: &[&str]) {
+    t.0.pl[p as usize].library = names.iter().rev().map(|n| t.c(n)).collect();
+}
+fn they_cast(t: &mut T, p: u8, name: &str) {
+    t.hand(p, name);
+    t.0.active = p;
+    let a = Action::Cast(From::Hand(t.0.pl[p as usize].hand.len() - 1), 0);
+    assert!(t.0.legal(p, a), "not castable");
+    t.0.act(p, a);
+}
+fn tap_all(t: &mut T, p: u8) {
+    for m in &mut t.0.bf { if m.ctrl == p && m.types & LAND != 0 { m.tapped = true } }
+}
+/// Brago connects with player 1
+fn connect(t: &mut T, brago: u32) {
+    t.hit(&[(brago, 1)]);
+}
+
+// ---- the commander
+#[test]
+fn brago_flickers_what_gains() {
+    let mut t = b(2);
+    let k = t.put(0, BRAGO, 1);
+    let wall = t.put(0, WALL, 1);
+    let sol = t.put(0, "Sol Ring", 1);
+    let i = t.0.idx(sol).unwrap();
+    t.0.bf[i].tapped = true;
+    connect(&mut t, k);
+    assert_eq!((t.0.pl[0].hand.len(), t.0.idx(wall), t.0.idx(sol)), (1, None, None));
+    assert!(!at(&t, id_of(&t, "Sol Ring")).tapped);
+    assert_eq!((t.n(0, WALL), t.n(0, BRAGO), t.life(1)), (1, 1, 38));
+}
+#[test]
+fn a_flickered_commander_returns_untapped() {
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    connect(&mut t, k);
+    assert!(!t.0.pl[0].cmd_zone);
+    assert!(!at(&t, id_of(&t, BRAGO)).tapped);
+}
+
+// ---- the combo
+#[test]
+fn resonator_and_sol_ring_draw_the_deck() {
+    for (copier, rounds) in [(RESONATOR, 20), (CAMERA, 20)] {
+        let mut t = b(2);
+        let k = t.put(0, BRAGO, 1);
+        t.put(0, copier, 1);
+        t.put(0, "Sol Ring", 1);
+        t.put(0, WALL, 1);
+        connect(&mut t, k);
+        assert!(t.0.pl[0].hand.len() > rounds, "{copier}: {}", t.0.pl[0].hand.len());
+        assert!(t.0.pl[0].library.len() >= 5, "some cards stay");
+        assert_eq!((t.n(0, copier), t.n(0, "Sol Ring")), (1, 1));
+        assert!(!t.0.over);
+    }
+}
+#[test]
+fn the_loop_needs_every_piece() {
+    // no copier, no mana, one mana: a card or two, no more
+    for set in [&["Sol Ring", WALL][..], &[RESONATOR, WALL], &[RESONATOR, "Arcane Signet", WALL], &[CAMERA, "Azorius Signet", WALL]] {
+        let mut t = b(0);
+        let k = t.put(0, BRAGO, 1);
+        for n in set { t.put(0, n, 1); }
+        connect(&mut t, k);
+        assert!(t.0.pl[0].hand.len() <= 2, "{set:?}: {}", t.0.pl[0].hand.len());
+    }
+}
+#[test]
+fn two_rocks_or_untapped_lands_pay_as_well() {
+    for (set, lands) in [(&[RESONATOR, "Arcane Signet", "Thought Vessel"][..], 0), (&[CAMERA, "Arcane Signet", "Azorius Signet"], 0), (&[RESONATOR, "Cloud of Faeries"], 2),
+                         (&[RESONATOR, "Peregrine Drake"], 5), (&[RESONATOR, "The Mightstone and Weakstone"], 0)] {
+        let mut t = b(lands);
+        let k = t.put(0, BRAGO, 1);
+        for n in set { t.put(0, n, 1); }
+        t.put(0, WALL, 1);
+        connect(&mut t, k);
+        assert!(t.0.pl[0].hand.len() > 20, "{set:?}: {}", t.0.pl[0].hand.len());
+    }
+}
+#[test]
+fn the_loop_is_answered() {
+    let mut t = b(2);
+    let k = t.put(0, BRAGO, 1);
+    let r = t.put(0, RESONATOR, 1);
+    t.put(0, "Sol Ring", 1);
+    t.put(0, WALL, 1);
+    t.put(1, "Mountain", 4);
+    t.hand(1, "Untimely Malfunction");
+    t.0.connects(k, 1);
+    assert_eq!((t.0.idx(r), in_grave(&t, 0, RESONATOR)), (None, 1));
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+}
+#[test]
+fn reality_acid_takes_every_permanent() {
+    let mut t = b(3);
+    let k = t.put(0, BRAGO, 1);
+    t.put(0, RESONATOR, 1);
+    t.put(0, "Sol Ring", 1);
+    for q in 1..4 { t.put(q, "Mountain", 4); t.put(q, GOBLIN, 1); }
+    t.hand(0, "Reality Acid");
+    t.cast(0);
+    assert_eq!(t.0.bf.iter().filter(|m| m.card == t.c("Reality Acid") && m.attached != 0).count(), 1);
+    connect(&mut t, k);
+    assert_eq!(t.0.bf.iter().filter(|m| m.ctrl != 0).count(), 0);
+}
+#[test]
+fn the_loop_gives_what_enters_gives() {
+    // Treasures; every nonland permanent into the libraries; Birds
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", "Sailor of Means"] { t.put(0, n, 1); }
+    connect(&mut t, k);
+    assert!(t.n(0, "Treasure") > 40);
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", "Riptide Gearhulk"] { t.put(0, n, 1); }
+    for q in 1..4 { t.put(q, GOBLIN, 3); t.put(q, "Mountain", 1); }
+    connect(&mut t, k);
+    assert_eq!((t.n(1, GOBLIN) + t.n(2, GOBLIN) + t.n(3, GOBLIN), t.n(1, "Mountain")), (0, 1));
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", "Tax Collector"] { t.put(0, n, 1); }
+    t.put(1, "Mountain", 7);
+    connect(&mut t, k);
+    assert!(t.0.pl[0].levy > 10, "{}", t.0.pl[0].levy);
+    // nobody casts anything until the next turn of player 0
+    t.hand(1, DRAGON);
+    t.0.active = 1;
+    t.0.phase = Phase::Main1;
+    assert!(!t.0.legal(1, Action::Cast(From::Hand(0), 0)));
+    t.0.active = 0;
+    t.0.begin_turn();
+    assert_eq!(t.0.pl[0].levy, 0);
+}
+#[test]
+fn the_pilot_keeps_the_mana_and_attacks() {
+    let mut t = b(4);
+    t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", WALL] { t.put(0, n, 1); }
+    t.hand(0, "Combat Thresher");
+    t.0.finish_turn();
+    assert!(t.0.pl[0].drawn > 25, "{}", t.0.pl[0].drawn);
+}
+
+#[test]
+fn the_loop_leaves_a_library() {
+    let mut t = b(6);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", "Arcane Signet", "Panharmonicon", "Elesh Norn, Mother of Machines", WALL, "Helpful Hunter", "Kindly Customer", "Spirited Companion", "Dour Port-Mage"] { t.put(0, n, 1); }
+    connect(&mut t, k);
+    assert!(t.0.pl[0].alive && t.0.pl[0].library.len() >= 2, "{}", t.0.pl[0].library.len());
+}
+#[test]
+fn borne_upon_a_wind_casts_the_hand_within_the_loop() {
+    // three mana from the rocks: one more than a copy costs
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", "Arcane Signet"] { t.put(0, n, 1); }
+    for n in ["Borne Upon a Wind", "Riptide Gearhulk", "Sailor of Means"] { t.hand(0, n); }
+    t.put(1, GOBLIN, 3);
+    connect(&mut t, k);
+    assert_eq!((t.n(0, "Riptide Gearhulk"), t.n(0, "Sailor of Means") > 0, t.n(1, GOBLIN)), (1, true, 0));
+}
+#[test]
+fn a_loop_without_payoff_ends() {
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [CAMERA, "Sol Ring"] { t.put(0, n, 1); }
+    connect(&mut t, k);
+    assert_eq!((t.0.pl[0].hand.len(), t.life(1), t.0.over), (0, 38, false));
+}
+#[test]
+fn a_missing_piece_is_worth_more() {
+    let mut t = b(3);
+    t.put(0, BRAGO, 1);
+    t.put(0, "Arcane Signet", 1);
+    let (vessel, copier, wall) = (t.c("Thought Vessel"), t.c(RESONATOR), t.c(WALL));
+    let alone = t.0.combo_gain(0, vessel);
+    assert!(t.0.combo_gain(0, copier) > 0.0 && alone > 0.0 && t.0.combo_gain(0, wall) == 0.0);
+    t.put(0, RESONATOR, 1);
+    // the second rock completes it
+    assert!(t.0.combo_gain(0, vessel) > alone);
+    // and isn't what is discarded
+    for n in [WALL, "Thought Vessel", WALL] { t.hand(0, n); }
+    let k = t.0.worst_card(0).unwrap();
+    assert_ne!(t.0.pl[0].hand[k], vessel);
+}
+
+// ---- copies of other triggers
+#[test]
+fn resonator_copies_an_enter_trigger() {
+    let mut t = b(6);
+    t.put(0, RESONATOR, 1);
+    library(&mut t, 0, &["Kindly Customer"; 30]);
+    t.hand(0, WALL);
+    t.0.act(0, Action::Cast(From::Hand(0), 0));
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+}
+
+// ---- more and fewer enter triggers
+#[test]
+fn panharmonicon_and_elesh_norn_double() {
+    let mut t = b(4);
+    t.put(0, "Panharmonicon", 1);
+    t.hand(0, WALL);
+    t.cast(0);
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+    let mut t = b(4);
+    t.put(0, "Panharmonicon", 1);
+    t.put(0, "Elesh Norn, Mother of Machines", 1);
+    t.hand(0, WALL);
+    t.cast(0);
+    assert_eq!(t.0.pl[0].hand.len(), 3);
+    // an enchantment is neither artifact nor creature
+    let mut t = b(4);
+    t.put(0, "Panharmonicon", 1);
+    t.hand(0, "Omen of the Sea");
+    t.cast(0);
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+}
+#[test]
+fn elesh_norn_silences_opponents() {
+    let mut t = b(0);
+    t.put(0, "Elesh Norn, Mother of Machines", 1);
+    t.put(1, "Mountain", 4);
+    let n = t.0.pl[1].hand.len();
+    they_cast(&mut t, 1, "Solemn Simulacrum");
+    assert_eq!((t.0.pl[1].hand.len(), t.n(1, "Mountain")), (n, 4));
+}
+
+// ---- Reality Acid
+#[test]
+fn reality_acid_vanishes() {
+    let mut t = b(3);
+    t.put(1, DRAGON, 1);
+    t.hand(0, "Reality Acid");
+    t.cast(0);
+    let a = id_of(&t, "Reality Acid");
+    assert_eq!((at(&t, a).charge, t.n(1, DRAGON)), (3, 1));
+    for _ in 0..3 { t.0.begin_turn(); t.0.active = 0; }
+    assert_eq!((t.n(1, DRAGON), t.n(0, "Reality Acid"), in_grave(&t, 1, DRAGON)), (0, 0, 1));
+}
+
+// ---- instants that flicker
+#[test]
+fn cloudshift_and_ephemerate() {
+    let mut t = b(3);
+    t.put(0, WALL, 1);
+    t.hand(0, "Cloudshift");
+    t.cast(0);
+    assert_eq!((t.0.pl[0].hand.len(), t.n(0, WALL)), (1, 1));
+    let mut t = b(3);
+    t.put(0, WALL, 1);
+    t.hand(0, "Ephemerate");
+    t.cast(0);
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    t.0.pl[0].hand.clear();
+    t.0.begin_turn();
+    // rebound, and the card for the turn
+    assert_eq!((t.0.pl[0].hand.len(), in_grave(&t, 0, "Ephemerate")), (2, 1));
+}
+#[test]
+fn ghostly_flicker_untaps_through_cloud_of_faeries() {
+    let mut t = b(4);
+    t.put(0, "Peregrine Drake", 1);
+    t.put(0, WALL, 1);
+    t.hand(0, "Ghostly Flicker");
+    t.hand(0, "Combat Thresher");
+    t.cast(0);
+    assert_eq!((t.0.pl[0].hand.len(), t.0.mana_available(0)), (2, 4));
+}
+#[test]
+fn a_flicker_saves_from_removal() {
+    let mut t = b(2);
+    t.put(0, "Glen Elendra Archmage", 1);
+    tap_all(&mut t, 0);
+    let i = t.0.bf.iter().position(|m| m.card == t.c("Snow-Covered Plains")).unwrap();
+    t.0.bf[i].tapped = false;
+    t.hand(0, "Ephemerate");
+    t.put(1, "Plains", 3);
+    they_cast(&mut t, 1, "Swords to Plowshares");
+    assert_eq!((t.n(0, "Glen Elendra Archmage"), t.0.pl[0].hand.len(), t.life(0)), (1, 0, 40));
+}
+#[test]
+fn eerie_interlude_dodges_a_sweeper() {
+    let mut t = b(3);
+    t.put(0, "Elesh Norn, Mother of Machines", 1);
+    t.put(0, WALL, 1);
+    t.hand(0, "Eerie Interlude");
+    t.put(1, DRAGON, 1);
+    t.put(1, "Plains", 6);
+    they_cast(&mut t, 1, "Day of Judgment");
+    assert_eq!((t.n(0, WALL), t.n(1, DRAGON), t.0.comeback.len()), (0, 0, 2));
+    t.0.end_turn();
+    assert_eq!((t.n(0, WALL), t.0.pl[0].hand.len()), (1, 2));
+}
+
+// ---- creatures
+#[test]
+fn glen_elendra_archmage_counters_twice() {
+    let mut t = b(2);
+    t.put(0, "Glen Elendra Archmage", 1);
+    t.put(1, "Plains", 5);
+    t.put(0, DRAGON, 3);
+    they_cast(&mut t, 1, "Cleansing Nova");
+    assert_eq!((t.n(0, DRAGON), t.n(0, "Glen Elendra Archmage")), (3, 1));
+    assert_eq!(at(&t, id_of(&t, "Glen Elendra Archmage")).counters, -1);
+    t.put(1, "Plains", 5);
+    for m in &mut t.0.bf { m.tapped = false }
+    they_cast(&mut t, 1, "Cleansing Nova");
+    assert_eq!((t.n(0, DRAGON), t.n(0, "Glen Elendra Archmage"), in_grave(&t, 0, "Glen Elendra Archmage")), (3, 0, 1));
+}
+#[test]
+fn soulherder_grows_and_flickers_at_the_end() {
+    let mut t = b(0);
+    let s = t.put(0, "Soulherder", 1);
+    t.put(0, WALL, 1);
+    t.0.end_turn();
+    assert_eq!((t.pt(s), t.0.pl[0].hand.len()), ((2, 2), 1));
+}
+#[test]
+fn thassa_is_a_creature_with_devotion() {
+    let mut t = b(0);
+    let s = t.put(0, "Thassa, Deep-Dwelling", 1);
+    t.put(0, WALL, 1);
+    assert_eq!(at(&t, s).types & CREATURE, 0);
+    t.0.end_turn();
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    t.put(0, "Counterspell", 0);
+    t.put(0, "Venser, Shaper Savant", 1);
+    t.put(0, "Peregrine Drake", 1);
+    assert_eq!(at(&t, s).types & CREATURE, 0);
+    t.put(0, "Dour Port-Mage", 1);
+    assert_ne!(at(&t, s).types & CREATURE, 0);
+    assert_eq!(t.pt(s), (6, 5));
+    let i = t.0.idx(id_of(&t, "Dour Port-Mage")).unwrap();
+    t.0.kill(i);
+    assert_eq!(at(&t, s).types & CREATURE, 0);
+}
+#[test]
+fn port_mage_draws_once_for_all_that_leave_alive() {
+    let mut t = b(0);
+    t.put(0, "Dour Port-Mage", 1);
+    t.put(0, "Glen Elendra Archmage", 1);
+    t.put(0, "Tax Collector", 1);
+    let k = t.put(0, BRAGO, 1);
+    connect(&mut t, k);
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    let i = t.0.idx(id_of(&t, "Tax Collector")).unwrap();
+    t.0.kill(i);
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+}
+#[test]
+fn watcher_gives_the_best_of_four() {
+    let mut t = b(2);
+    library(&mut t, 0, &["Snow-Covered Plains", "Panharmonicon", "Snow-Covered Plains", "Snow-Covered Plains", "Snow-Covered Island"]);
+    t.hand(0, "Watcher for Tomorrow");
+    t.cast(0);
+    let w = id_of(&t, "Watcher for Tomorrow");
+    assert!(at(&t, w).tapped);
+    assert_eq!((at(&t, w).hidden, t.0.pl[0].library.len()), (Some(t.c("Panharmonicon")), 4));
+    let i = t.0.idx(w).unwrap();
+    t.0.kill(i);
+    assert_eq!(in_hand(&t, 0, "Panharmonicon"), 1);
+}
+#[test]
+fn detained_until_the_next_turn() {
+    let mut t = b(5);
+    let d = t.put(1, DRAGON, 1);
+    t.put(1, "Sol Ring", 1);
+    let big = t.put(1, "The Mightstone and Weakstone", 1);
+    t.hand(0, "Lavinia of the Tenth");
+    t.cast(0);
+    t.0.refresh();
+    assert_ne!(at(&t, d).kw & CANT_ATTACK, 0);
+    assert_ne!(at(&t, d).kw & CANT_BLOCK, 0);
+    assert_eq!((at(&t, big).detained, t.0.mana_available(1)), (None, 0));
+    t.0.active = 0;
+    t.0.begin_turn();
+    t.0.refresh();
+    assert_eq!((at(&t, d).kw & CANT_ATTACK, at(&t, d).detained), (0, None));
+}
+#[test]
+fn detention_sphere_takes_namesakes_and_gives_them_back() {
+    let mut t = b(3);
+    t.put(1, DRAGON, 2);
+    t.put(2, DRAGON, 1);
+    t.hand(0, "Detention Sphere");
+    t.cast(0);
+    assert_eq!(t.n(1, DRAGON) + t.n(2, DRAGON), 0);
+    let i = t.0.idx(id_of(&t, "Detention Sphere")).unwrap();
+    t.0.kill(i);
+    assert_eq!((t.n(1, DRAGON), t.n(2, DRAGON)), (2, 1));
+}
+#[test]
+fn riptide_gearhulk_tucks_third_from_the_top() {
+    let mut t = b(5);
+    t.put(1, DRAGON, 1);
+    t.hand(0, "Riptide Gearhulk");
+    t.cast(0);
+    let l = &t.0.pl[1].library;
+    assert_eq!((t.n(1, DRAGON), l[l.len() - 3]), (0, t.c(DRAGON)));
+}
+#[test]
+fn glasspool_mimic_copies() {
+    let mut t = b(3);
+    t.put(0, WALL, 1);
+    t.hand(0, "Glasspool Mimic");
+    t.cast(0);
+    assert_eq!((t.n(0, WALL), t.0.pl[0].hand.len()), (2, 1));
+    // and flickered it is a Mimic again, that may copy anew
+    let m = t.0.bf.iter().find(|m| m.orig.is_some()).unwrap().id;
+    t.0.flicker(&[m], 0, false, false);
+    assert_eq!(t.n(0, WALL), 2);
+    assert_eq!(t.0.bf.iter().filter(|m| m.orig == Some(t.c("Glasspool Mimic"))).count(), 1);
+}
+
+// ---- other ways to cast
+#[test]
+fn prototype_is_small_until_it_is_flickered() {
+    let mut t = b(3);
+    t.hand(0, "Combat Thresher");
+    t.cast(1);
+    let c = id_of(&t, "Combat Thresher");
+    assert_eq!((t.pt(c), t.0.pl[0].hand.len()), ((1, 1), 1));
+    t.0.flicker(&[c], 0, false, false);
+    t.0.refresh();
+    assert_eq!(t.pt(id_of(&t, "Combat Thresher")), (3, 3));
+}
+#[test]
+fn warp_leaves_and_can_be_cast_again() {
+    let mut t = b(6);
+    t.hand(0, "Anticausal Vestige");
+    t.cast(1);
+    assert_eq!((t.n(0, "Anticausal Vestige"), t.0.mana_available(0)), (1, 2));
+    t.0.end_turn();
+    assert_eq!(t.n(0, "Anticausal Vestige"), 0);
+    assert_eq!(t.0.pl[0].exile.iter().filter(|e| e.card == t.c("Anticausal Vestige")).count(), 1);
+    t.0.active = 0;
+    t.0.begin_turn();
+    t.0.phase = Phase::Main1;
+    let k = t.0.pl[0].exile.iter().position(|e| e.card == t.c("Anticausal Vestige")).unwrap();
+    assert!(t.0.legal(0, Action::Cast(From::Exile(k), 0)) && !t.0.legal(0, Action::Cast(From::Exile(k), 1)));
+}
+
+// ---- spells
+#[test]
+fn swan_song_and_offer_pay_the_opponent() {
+    for (name, token, n) in [("Swan Song", "Swan Song Bird", 1), ("An Offer You Can't Refuse", "Treasure", 2)] {
+        let mut t = b(1);
+        t.put(0, "Snow-Covered Island", 1);
+        t.put(0, DRAGON, 3);
+        t.put(1, "Plains", 5);
+        t.hand(0, name);
+        they_cast(&mut t, 1, "Cleansing Nova");
+        assert_eq!((t.n(0, DRAGON), t.n(1, token), t.n(0, token)), (3, n, 0), "{name}");
+    }
+}
+#[test]
+fn muddle_transmutes_for_the_resonator() {
+    let mut t = b(0);
+    t.put(0, "Snow-Covered Island", 3);
+    library(&mut t, 0, &["Snow-Covered Plains", WALL, RESONATOR, "Snow-Covered Plains"]);
+    t.put(0, BRAGO, 1);
+    t.put(0, "Sol Ring", 1);
+    t.hand(0, "Muddle the Mixture");
+    let a = Action::Ability(0, 0, 0);
+    let a = t.0.actions(0, false).into_iter().find(|x| matches!(x, Action::Ability(..) | Action::HandAbility(..)) && *x != a).unwrap();
+    t.0.act(0, a);
+    assert_eq!((in_hand(&t, 0, RESONATOR), in_grave(&t, 0, "Muddle the Mixture")), (1, 1));
+}
+#[test]
+fn trinket_mage_finds_the_missing_piece() {
+    let mut t = b(3);
+    library(&mut t, 0, &["Snow-Covered Plains", "Arcum's Astrolabe", "Tormod's Crypt", "Sol Ring", "Snow-Covered Plains"]);
+    t.put(0, BRAGO, 1);
+    t.put(0, RESONATOR, 1);
+    t.hand(0, "Trinket Mage");
+    t.cast(0);
+    assert_eq!(in_hand(&t, 0, "Sol Ring"), 1);
+}
+#[test]
+fn teferi_allows_only_sorcery_timing() {
+    let mut t = b(0);
+    t.put(0, "Teferi, Time Raveler", 1);
+    t.put(0, DRAGON, 1);
+    t.put(1, "Plains", 4);
+    t.hand(1, "Swords to Plowshares");
+    assert!(!t.0.legal(1, Action::Cast(From::Hand(0), 0)));
+    t.0.active = 1;
+    assert!(t.0.legal(1, Action::Cast(From::Hand(0), 0)));
+}
+#[test]
+fn mystic_remora_grows_dearer() {
+    let mut t = b(1);
+    t.put(0, "Mystic Remora", 1);
+    t.put(1, "Mountain", 1);
+    let n = t.0.pl[0].hand.len();
+    they_cast(&mut t, 1, "Sol Ring");
+    assert_eq!(t.0.pl[0].hand.len(), n + 1);
+    t.0.active = 0;
+    t.0.begin_turn();
+    assert_eq!((t.n(0, "Mystic Remora"), at(&t, id_of(&t, "Mystic Remora")).charge), (1, 1));
+    t.0.begin_turn();
+    assert_eq!(t.n(0, "Mystic Remora"), 0);
+}
+#[test]
+fn face_down_creatures_draw() {
+    let mut t = b(5);
+    t.hand(0, "They Came from the Pipes");
+    t.cast(0);
+    assert_eq!((t.0.pl[0].hand.len(), t.n(0, "Manifest 2/2"), t.0.pl[0].gy.len()), (2, 2, 2));
+}
+#[test]
+fn angel_of_indemnity_raises_and_encores() {
+    let mut t = b(8);
+    let c = t.c(WALL);
+    t.0.pl[0].gy.push(c);
+    t.hand(0, "Angel of Indemnity");
+    t.cast(0);
+    assert_eq!((t.n(0, WALL), t.0.pl[0].hand.len()), (1, 1));
+    let i = t.0.idx(id_of(&t, "Angel of Indemnity")).unwrap();
+    t.0.kill(i);
+    for m in &mut t.0.bf { m.tapped = false }
+    let a = t.0.actions(0, false).into_iter().find(|&a| { let mut g = t.0.shallow(); g.act(0, a); g.bf.iter().filter(|m| m.card == t.c("Angel of Indemnity")).count() == 3 });
+    t.0.act(0, a.unwrap());
+    assert_eq!(t.n(0, "Angel of Indemnity"), 3);
+    t.0.end_turn();
+    assert_eq!(t.n(0, "Angel of Indemnity"), 0);
+}
+#[test]
+fn hengegate_pathway_has_two_sides() {
+    let mut t = b(0);
+    t.put(0, "Snow-Covered Plains", 2);
+    t.hand(0, "Hengegate Pathway");
+    t.hand(0, "Counterspell");
+    t.0.finish_turn();
+    assert_eq!(t.n(0, "Mistgate Pathway"), 1);
+}
+#[test]
+fn brago_pods_are_sound() {
+    conserved(["brago", "giada", "satya", "gornog"], 0..30);
+    conserved(["brago", "zaffai", "hermes", "brago"], 50..75);
+}

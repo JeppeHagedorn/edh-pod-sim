@@ -86,7 +86,6 @@ impl Game {
         if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0)) }
         if x == 0 && r.blight_cost > 0 && !self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0) { return false }
         if r.sac_x { return x >= 0 && self.creatures_of(p).len() >= x as usize }
-        if x == 1 && matches!(from, From::Exile(_)) && r.other.as_ref().is_some_and(|k| k.warp) { return false }
         let (1, Some(k)) = (x, &r.other) else { return true };
         let v = self.card_view(card, p);
         k.cond.as_ref().map_or(true, |c| self.cond(c, &self.ctx(p, v)))
