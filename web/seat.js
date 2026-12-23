@@ -198,7 +198,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       const many = !one(), n = U.on.length, words1 = A.options.every((o) => o.perm == null && o.player == null && o.card == null), list = [];
       let k = 0, plainly = "";
       A.options.forEach((o, i) => {
-        const c = `${U.on.includes(i) ? "on" : ""}`, d = `data-opt="${i}"`, no = many && U.on.includes(i) ? `${U.on.indexOf(i) + 1}. ` : "", t = o.text ? rules(plain(o.text)) : "";
+        const c = `${U.on.includes(i) ? "on" : ""}`, d = `data-opt="${i}"`, no = many && U.on.includes(i) ? `${U.on.indexOf(i) + 1}. ` : "", t = o.text ? rules(plain(o.card == null && o.player == null ? o.text[0].toUpperCase() + o.text.slice(1) : o.text)) : "";
         if (o.perm != null) { const m = perm(o.perm); list.push(thumb(cname(o.card), no + esc(named(o.perm)), [m && esc(whose(m[2])), m?.[3] ? "tapped" : "", t].filter(Boolean).join(", "), d, c)); }
         else if (o.player != null) list.push(`<button class="opt ${c}" ${d}><i style="${deckArt(o.player)}"></i><span>${no}${o.player === me ? "You" : esc(label(o.player))}<small>${S.pl[o.player].life} life${t ? `, ${t}` : ""}</small></span></button>`);
         else if (o.card == null) {
@@ -232,7 +232,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
         return `<div class="duel"><span class="opt" data-card="${esc(cname(m[1]))}"><i style="${art(cname(m[1]))}"></i><span>${esc(named(x))}<small>${esc(whose(m[2]))}</small></span></span>${can.length ? `<span class="by">${can.filter((b) => U.to.get(b) === x).map((b) => chip(b, true)).join("")}${[...free.values()].map((l) => chip(l[0], false, l.length)).join("")}</span>` : `<small>can't be blocked</small>`}</div>`;
       };
       return panel({ title: "You are attacked", sub: `${dmg} unblocked damage, you have ${life} life${dmg >= life ? ": <b>that kills you</b>" : ""}.${short.length ? ` ${esc(cname(perm(short[0][0])[1]))} needs two blockers.` : U.sel != null ? " Now click the other creature." : ""}`,
-        list: A.attackers.map(row).join(""), main: btn("main", U.to.size ? `Block with ${U.to.size}` : "No blocks", `main${!U.to.size && !A.hint.length ? " hinted" : ""}`, "Space"), more: U.to.size ? btn("clear", "Clear", "low", "Esc") : "", sug: !!A.hint.length });
+        list: [...A.attackers].sort((a, b) => !a[1].length - !b[1].length).map(row).join(""), main: btn("main", U.to.size ? `Block with ${U.to.size}` : "No blocks", `main${!U.to.size && !A.hint.length ? " hinted" : ""}`, "Space"), more: U.to.size ? btn("clear", "Clear", "low", "Esc") : "", sug: !!A.hint.length });
     },
   };
   const loose = () => A?.ask === "pick" ? A.options.map((o, i) => [o, i]).filter(([o]) => o.card != null && o.perm == null && (!o.hand || S.turn === 0)) : [];

@@ -164,7 +164,7 @@ $("#deal").onclick = () => deal({});
 // ---- a game at the table
 const SPEED = [2.4, 1.5, 1, .5, .2];
 async function deal({ back = null, seat = null, at = 0, mc = $("#pilot").value ? mcFor(() => true) : null }) {
-  stop(); lobbyRun++; // the engines are for the game now
+  stop(); lobbyRun++; run++; halted?.(); // the engines are for the game now
   G = { pod: [...pod], seed, seat, back, mc, tape: [], think: 1, moves: [], log: [], snaps: [], i: 0, ask: null, winner: null, odds: odds ? [...odds] : null };
   try { await fetchGame(); } catch (e) { return toast(e.message); }
   location.hash = `pod=${G.pod}&seed=${seed}${seat === null ? "" : `&seat=${seat}`}${mc ? `&mc=${mc.decks.map(Number).join("")}${mc.rollouts === 12 ? "&r=12" : ""}` : ""}`;

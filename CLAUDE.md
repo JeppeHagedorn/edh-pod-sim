@@ -15,6 +15,9 @@
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
   the list of moves and stops at the first open decision). After adding a deck run `tools/images.py`; then
   `tools/build_site.py` and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).
+- A person's questions on the page: `web/seat.js`. It says what is lit on the table (`light`), draws the panel (`views`), and turns clicks and keys into one move;
+  `app.js` draws the table and calls it in `render`. A new kind of question or choice needs an entry in `light` and `views`; a suggestion is `hint`.
+  `node tools/play_page.mjs [--phone] [--pod ..] [--seed ..] [--shots DIR]` plays a whole game in the browser by clicking the suggestions (needs Playwright).
 - Monte Carlo on the page: `Tape` (`src/human.rs`) records each choice; the page sends it back with the next request, which allows
   a few new decisions (`think`) and then stops. `check_site.mjs` checks that this gives the same game as one go.
 - Attack search: `choose_attacks_freely` also moves single attackers (`depth == 0`), not in Monte Carlo playouts (`playout`).

@@ -17,7 +17,7 @@ await page.goto(`http://localhost:${server.address().port}/#pod=${pod}&seed=${se
 const state = () => page.evaluate(() => ({ n: +(document.querySelector("#dock").dataset.n ?? 0), ask: document.querySelector("#dock").dataset.ask ?? null, title: document.querySelector("#dock h3")?.textContent, end: !document.querySelector("#end").hidden }));
 const waitFor = async (f) => { for (let t = Date.now(); Date.now() - t < 120000; await page.waitForTimeout(25)) { const s = await state(); if (s.end || s.ask && f(s)) return s; await page.evaluate(() => document.querySelector("#skip")?.click()); } throw new Error(`no question after two minutes: ${JSON.stringify(await state())}`); };
 const press = (sel) => page.locator(sel).first().click();
-let s = await waitFor(() => true), slow = 0; const max = +arg("moves", 2000), t0 = Date.now();
+let s = await waitFor(() => true), slow = 0, back = 0; const max = +arg("moves", 2000), t0 = Date.now();
 while (!s.end && s.n < max) {
   asked[s.ask] = (asked[s.ask] ?? 0) + 1;
   const w = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, low: [...document.querySelectorAll("#dock .panel button:not(.about)")].filter((b) => b.offsetHeight < 40).map((b) => b.textContent), none: !document.querySelector("#dock .main:not(:disabled), #dock .sug, #dock .hinted") }));
@@ -25,14 +25,15 @@ while (!s.end && s.n < max) {
   if (w.low.length) bad.push(`${s.ask} ${s.n}: low buttons ${w.low}`);
   if (w.none) bad.push(`${s.ask} ${s.n}: nothing to press`);
   if (shots && !shot.has(s.ask + s.title)) { shot.add(s.ask + s.title); fs.mkdirSync(shots, { recursive: true }); await page.waitForTimeout(900); await page.screenshot({ path: path.join(shots, `${String(s.n).padStart(3, "0")}-${s.ask}.png`) }); }
-  await page.waitForTimeout(Math.max(0, 310));
+  await page.waitForTimeout(310);
   const t = Date.now(), n = s.n;
   if (await page.locator("#dock .sug").count()) { await press("#dock .sug"); if (/attack|block/.test(s.ask)) await press("#dock .acts .main"); }
   else await press("#dock .hinted, #dock .main");
   let was = s; s = await waitFor((x) => x.n > n); slow = Math.max(slow, Date.now() - t);
-  if (!s.end && n % 25 === 10) { // there and back
+  if (!s.end && n >= back) { // there and back, now and then
+    back = n + 25;
     await page.waitForTimeout(310); await press('#dock [data-do="undo"]');
-    const u = await waitFor((x) => x.n === s.n - 1); if (u.ask !== was.ask || u.title !== was.title) bad.push(`undo at ${n}: ${JSON.stringify(u)} for ${JSON.stringify(was)}`);
+    const m = s.n - 1, u = await waitFor((x) => x.n === m); if (u.ask !== was.ask || u.title !== was.title) bad.push(`undo at ${n}: ${JSON.stringify(u)} for ${JSON.stringify(was)}`);
     s = u;
   }
 }
