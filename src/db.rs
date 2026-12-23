@@ -62,6 +62,12 @@ keywords! {
     // protection from creatures / shadow / assigns combat damage equal to its toughness / all damage it would deal is prevented
     PRO_CREATURES "protection_from_creatures" 49, SHADOW "shadow" 50, TOUGH_HITS "damage_by_toughness" 51, MUTE "damage_prevented" 52,
     // --- shigeki
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
 }
 
@@ -365,6 +371,12 @@ pub enum Num {
     HandCount(Filter),
     /// the most black permanents that one opponent controls
     BlackPerms,
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
 }
 impl Default for Num {
@@ -425,6 +437,12 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- lightpaws
         // --- shigeki
         "black_perms" => Num::BlackPerms,
+        // --- irenicus
+        // --- loki
+        // --- magar
+        // --- xyris
+        // --- alena
+        // --- kastral
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -541,6 +559,12 @@ pub enum Cond {
     Delirium,
     /// an opponent cast a blue or black spell this turn
     OppCastDark,
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -598,6 +622,12 @@ impl TryFrom<String> for Cond {
             // --- shigeki
             "delirium" => Cond::Delirium,
             "opp_cast_dark" => Cond::OppCastDark,
+            // --- irenicus
+            // --- loki
+            // --- magar
+            // --- xyris
+            // --- alena
+            // --- kastral
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1272,6 +1302,12 @@ pub enum Fx {
     VeilTurn,
     /// "it" loses all abilities and is a green Lizard creature 4/4 for good
     Lizard,
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1415,6 +1451,12 @@ pub enum Ev {
     DealtCombat,
     // --- lightpaws
     // --- shigeki
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -2096,6 +2138,12 @@ pub struct Rules {
     pub kick_if: Option<Cond>,
     /// what the card does in Shigeki's loop
     pub looped: Option<LoopPart>,
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,

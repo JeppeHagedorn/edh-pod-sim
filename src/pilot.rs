@@ -318,6 +318,12 @@ impl Game {
         if self.any.limits { v += self.worn_value(p) }
         // --- lightpaws
         // --- shigeki
+        // --- irenicus
+        // --- loki
+        // --- magar
+        // --- xyris
+        // --- alena
+        // --- kastral
         // --- end
         v
     }
@@ -368,6 +374,12 @@ impl Game {
     // --- alexios
     // --- lightpaws
     // --- shigeki
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
     /// How much each opponent's position counts against p (sums to 1).
     pub fn weights(&self, p: u8) -> [f32; 4] {

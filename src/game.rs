@@ -223,6 +223,12 @@ pub struct Perm {
     pub age: i32,
     /// it lost its abilities and is a 4/4 Lizard
     pub lizard: bool,
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
 }
 
@@ -390,6 +396,12 @@ pub struct Player {
     /// tries at the loop this turn; it has endless mana this turn
     pub loops: u8,
     pub endless: bool,
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
 }
 
@@ -647,6 +659,12 @@ pub struct Game {
     pub(crate) in_combo: bool,
     /// the spell being cast can't be countered
     sure: bool,
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
 }
 
@@ -782,6 +800,12 @@ impl Game {
                 cast_all: 0, cast_non: 0, law: 0, grace: None, hexed: false, no_dmg: 0,
                 // --- shigeki
                 owes: vec![], veil: false, cast_colors: 0, stays_down: false, loops: 0, endless: false,
+                // --- irenicus
+                // --- loki
+                // --- magar
+                // --- xyris
+                // --- alena
+                // --- kastral
                 // --- end
             }
         }).collect();
@@ -979,6 +1003,12 @@ impl Game {
             // --- shigeki
             Num::HandCount(f) => self.pl[c.ctrl as usize].hand.iter().filter(|&&k| self.fits(f, &self.plain_view(k, c.ctrl), c.ctrl, 0)).count() as i32,
             Num::BlackPerms => self.opps(c.ctrl).iter().map(|&q| (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.view(i).colors & 4 != 0).count() as i32).max().unwrap_or(0),
+            // --- irenicus
+            // --- loki
+            // --- magar
+            // --- xyris
+            // --- alena
+            // --- kastral
             // --- end
         }
     }
@@ -1078,6 +1108,12 @@ impl Game {
             // --- shigeki
             Cond::OppCastDark => self.opps(me).iter().any(|&q| self.pl[q as usize].cast_colors & 6 != 0),
             Cond::Delirium => self.pl[me as usize].gy.iter().fold(0u8, |a, &k| a | self.def(k).types & !BASIC).count_ones() >= 4,
+            // --- irenicus
+            // --- loki
+            // --- magar
+            // --- xyris
+            // --- alena
+            // --- kastral
             // --- end
         }
     }
@@ -1303,6 +1339,12 @@ impl Game {
         if self.any.law { self.find_laws() }
         // --- shigeki
         if self.any.land_mana || self.any.shigeki { self.refresh_shigeki() }
+        // --- irenicus
+        // --- loki
+        // --- magar
+        // --- xyris
+        // --- alena
+        // --- kastral
         // --- end
     }
 
@@ -1797,6 +1839,12 @@ impl Game {
         // --- alexios
         // --- lightpaws
         // --- shigeki
+        // --- irenicus
+        // --- loki
+        // --- magar
+        // --- xyris
+        // --- alena
+        // --- kastral
         // --- end
         cost.g = g.clamp(0, 200) as u8;
         cost.x = 0;
@@ -1894,6 +1942,12 @@ impl Game {
         // --- alexios
         // --- lightpaws
         // --- shigeki
+        // --- irenicus
+        // --- loki
+        // --- magar
+        // --- xyris
+        // --- alena
+        // --- kastral
         // --- end
         self.pl[p as usize].life += n;
         let v = self.card_view(self.deck(p).commander, p);
@@ -1943,6 +1997,12 @@ impl Game {
     pub fn sacrificable(&self, i: usize) -> bool { self.bf[i].blank || !self.def(self.bf[i].card).r.no_sacrifice }
     // --- lightpaws
     // --- shigeki
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
     pub fn add_counters(&mut self, i: usize, n: i32) {
         let m = &mut self.bf[i];
@@ -2080,6 +2140,12 @@ impl Game {
             chosen: 0, aprot: 0, blocking: false, gilded: false, tshun: 0, ttoxic: 0,
             // --- shigeki
             plus: 0, swift: false, levels: false, age: 0, lizard: false,
+            // --- irenicus
+            // --- loki
+            // --- magar
+            // --- xyris
+            // --- alena
+            // --- kastral
             // --- end
         };
         if def.r.copy_eot {
@@ -2191,6 +2257,12 @@ impl Game {
         if let (Some(q), true) = (&def.r.equip, self.bf[i].attached != 0) { if q.prot_choice { self.choose_guard(id) } }
         let i = self.idx(id).unwrap();
         // --- shigeki
+        // --- irenicus
+        // --- loki
+        // --- magar
+        // --- xyris
+        // --- alena
+        // --- kastral
         // --- end
         self.refresh();
         let v = self.view(i);
@@ -2366,6 +2438,12 @@ impl Game {
         // --- lightpaws
         let how = if self.law & NO_GRAVEYARD != 0 && matches!(how, How::Destroy | How::Sacrifice) { How::Exile } else { how };
         // --- shigeki
+        // --- irenicus
+        // --- loki
+        // --- magar
+        // --- xyris
+        // --- alena
+        // --- kastral
         // --- end
         if self.def(card).token || m.myriad || m.copy { return }
         if self.is_commander(m) && self.def(card).r.free_commander && matches!(how, How::Bounce) {
@@ -2463,6 +2541,12 @@ impl Game {
         // --- alexios
         // --- lightpaws
         // --- shigeki
+        // --- irenicus
+        // --- loki
+        // --- magar
+        // --- xyris
+        // --- alena
+        // --- kastral
         // --- end
         for q in 0..self.pl.len() {
             if !self.pl[q].gy_cards || !self.pl[q].alive { continue }
@@ -2602,6 +2686,12 @@ impl Game {
                 // --- alexios
                 // --- lightpaws
                 // --- shigeki
+                // --- irenicus
+                // --- loki
+                // --- magar
+                // --- xyris
+                // --- alena
+                // --- kastral
                 // --- end
                 self.put(&m, How::Destroy);
             }
@@ -4467,6 +4557,12 @@ impl Game {
             // --- shigeki
             Fx::Recover { .. } | Fx::UntapAll { .. } | Fx::AnimateLands | Fx::CollectEvidence { .. } | Fx::Spin { .. } | Fx::MillPick { .. } | Fx::WindingWay { .. } | Fx::Reunion
             | Fx::Uncage | Fx::FetchBest { .. } | Fx::ShuffleAway { .. } | Fx::Owe { .. } | Fx::Fog | Fx::VeilTurn | Fx::Lizard => self.apply_shigeki(fx, c),
+            // --- irenicus
+            // --- loki
+            // --- magar
+            // --- xyris
+            // --- alena
+            // --- kastral
             // --- end
         }
     }
@@ -5047,6 +5143,12 @@ impl Game {
                 if held.contains(&m.id) { m.tapped = true }
                 // --- lightpaws
                 // --- shigeki
+                // --- irenicus
+                // --- loki
+                // --- magar
+                // --- xyris
+                // --- alena
+                // --- kastral
                 // --- end
             }
             m.attacked = false;

@@ -158,6 +158,10 @@
 "Mystic Gate": {"mana": [{"n": 1, "c": "C"}, {"n": 2, "c": "WU", "filter": "{W/U}"}]},
 "Study Hall": {"mana": [{"n": 1, "c": "C"}, {"n": 1, "c": "any", "filter": "{1}"}], "note": "no scry when it pays for the commander"},
 "Spire of Industry": {"mana": [{"n": 1, "c": "C"}, {"n": 1, "c": "any", "life": 1, "if": "#artifact you >= 1"}]},
-"Demolition Field": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{2}", "tap": true, "sac": true, "do": [{"do": "remove", "how": "destroy", "to": "land nonbasic opp"}, {"do": "search", "f": "basic land", "to": "battlefield"}]}], "note": "its controller doesn't search for a basic land"}
+"Demolition Field": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{2}", "tap": true, "sac": true, "do": [{"do": "remove", "how": "destroy", "to": "land nonbasic opp"}, {"do": "search", "f": "basic land", "to": "battlefield"}]}], "note": "its controller doesn't search for a basic land"},
+"Augury Owl": {"trig": [{"on": "enter_self", "do": [{"do": "scry", "n": 3}]}]},
+"Gruul Turf": {"mana": [{"n": 2, "c": "RG", "each": true}], "tapped": true, "trig": [{"on": "enter_self", "do": [{"do": "return_land"}]}]},
+"Bender's Waterskin": {"mana": [{"n": 1, "c": "any"}], "untap_others": "this"},
+"Rootbound Crag": {"mana": [{"n": 1, "c": "RG"}], "tapped_unless": "#Mountain you | Forest you >= 1"}
 }
 }
