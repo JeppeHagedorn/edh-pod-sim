@@ -514,6 +514,37 @@ fn snoop_combos() {
     }
 }
 #[test]
+fn snoop_and_grenzo_dig_for_the_payoff() {
+    let name = "Conspicuous Snoop copies itself for mana, Grenzo digs for the payoff";
+    let make = |skip: usize| {
+        let mut t = w(1);
+        for (i, n) in [SNOOP, PROSPECTOR, "Grenzo, Dungeon Warden"].into_iter().enumerate() { if i != skip { t.put(0, n, 1); } }
+        library(&mut t, 0, &[if skip == 3 { "Swamp" } else { KIKI }, "Swamp", if skip == 4 { "Swamp" } else { "Sling-Gang Lieutenant" }, "Swamp"]);
+        t
+    };
+    let mut t = make(99);
+    let k = combo(&t, name);
+    for skip in 0..5 { assert!(!make(skip).0.combo_ready(0, k), "without piece {skip}") }
+    assert!(t.0.combo_ready(0, k));
+    t.0.main_phase();
+    assert!(t.0.over && t.0.pl[0].alive);
+    let mut t = make(99);
+    t.put(2, "Swamp", 2);
+    t.hand(2, "Go for the Throat");
+    t.0.act(0, Action::Combo(k));
+    assert!(!t.0.over);
+}
+#[test]
+fn spells_come_before_krenko() {
+    let mut t = w(2);
+    t.put(0, KRENKO, 1);
+    t.hand(0, PROSPECTOR);
+    t.hand(0, "Goblin Lackey");
+    t.0.pl[0].cmd_zone = false;
+    t.0.main_phase();
+    assert_eq!(t.n(0, GOBLIN), 3);
+}
+#[test]
 fn a_summoning_sick_snoop_waits() {
     let mut t = w(1);
     let s = t.put(0, SNOOP, 1);

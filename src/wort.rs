@@ -6,6 +6,8 @@ use crate::say;
 /// Playouts for each of the last few choices when a search decides the next turns.
 const PLAYOUTS: u64 = 9;
 const FINALISTS: usize = 6;
+/// No further playouts once the search has copied this many permanents (about 0.6 seconds).
+const SEARCH_LIMIT: u64 = 600_000;
 
 fn creatures() -> &'static Filter {
     static F: std::sync::OnceLock<Filter> = std::sync::OnceLock::new();
@@ -151,18 +153,18 @@ impl Game {
         v.truncate(FINALISTS);
         let seed = self.rng.next();
         for x in &mut v { x.0 = 0.0 }
-        // the better half goes on to the second round
-        for part in [0..all / 3, all / 3..all] {
+        // the better half goes on; each option meets the same hidden cards, and a search that has cost too much stops
+        let start = crate::pilot::COPIED.with(|t| t.get());
+        for r in 0..all {
+            if r == all / 3 { v.truncate(FINALISTS / 2) }
             for (sum, k) in &mut v {
-                for r in part.clone() {
-                    let mut g = self.determinized(p, seed.wrapping_add(r * 0x9E37));
-                    go(&mut g, *k);
-                    g.settle();
-                    *sum += g.playout(p, 2);
-                }
+                let mut g = self.determinized(p, seed.wrapping_add(r * 0x9E37));
+                go(&mut g, *k);
+                g.settle();
+                *sum += g.playout(p, 2);
             }
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
-            v.truncate(FINALISTS / 2);
+            if r + 1 == all / 3 || r + 1 == all { v.sort_by(|a, b| b.0.total_cmp(&a.0)) }
+            if crate::pilot::COPIED.with(|t| t.get()) - start > SEARCH_LIMIT { v.sort_by(|a, b| b.0.total_cmp(&a.0)); break }
         }
         v[0].1
     }
@@ -189,6 +191,24 @@ impl Game {
             g.act(p, h);
             let v = g.score(p, &w) + g.prospects(p);
             if v > best.0 { best = (v, Some(b)) }
+        }
+        best.1
+    }
+    /// Before an ability that costs no mana and counts permanents (Krenko): a spell that makes it bigger, if there is one.
+    pub fn cast_first(&self, p: u8, a: Action, all: &[(f32, Action)]) -> Option<Action> {
+        let Action::Ability(id, k, _) = a else { return None };
+        let act = self.acts(&self.bf[self.idx(id)?]).get(k as usize)?;
+        if act.cost.mv() > 0 || !matches!(act.fx.first(), Some(Fx::Token { n: Num::Count(_), .. })) { return None }
+        let w = self.weights(p);
+        let mut best = (0.3, None);
+        for &(_, b) in all.iter().filter(|x| x.0 > 0.0 && matches!(x.1, Action::Cast(..))).take(4) {
+            let both = |x: Action, y: Action| {
+                let mut g = self.probe();
+                g.act(p, x);
+                g.legal(p, y).then(|| { g.act(p, y); g.score(p, &w) })
+            };
+            let (Some(first), Some(last)) = (both(b, a), both(a, b)) else { continue };
+            if first - last > best.0 { best = (first - last, Some(b)) }
         }
         best.1
     }
