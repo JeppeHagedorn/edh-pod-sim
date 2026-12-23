@@ -492,7 +492,7 @@ impl Game {
         let targets: Vec<u32> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.targetable(i, p) && self.fits_at(f, i, p, q.src.id)).map(|i| self.bf[i].id).collect();
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
-        let (mut endless, mut before, mut stale) = (false, -1, 0);
+        let (mut endless, mut before, mut stale, mut steady, mut spare) = (false, -1, 0, 0, 0);
         for round in 0..limit {
             if self.over || !self.pl[p as usize].alive { break }
             let Some((copier, _)) = self.can_copy(p) else { break };
@@ -504,9 +504,14 @@ impl Game {
                 let v = [0, 1].map(|n| {
                     let mut g = self.probe();
                     if n == 1 {
-                        g.loop_round(p, &set, copier, under_you);
+                        let have = g.loop_round(p, &set, copier, under_you);
                         let next = g.can_copy(p).is_some();
-                        g.pl[p as usize].endless = next && g.wealth(p) >= self.wealth(p);
+                        // (lands may pay for the first round, and what that makes for all the others)
+                        g.pl[p as usize].endless = next && (have >= self.wealth(p) || {
+                            let mut h = g.probe();
+                            let set = h.can_copy(p).and_then(|(c, _)| Some((c, h.loop_set(p, f, q.src.id, c, targets.len(), under_you)?)));
+                            set.is_some_and(|(c, set)| h.loop_round(p, &set, c, under_you) >= have && h.can_copy(p).is_some())
+                        });
                     }
                     g.flick_only = Some(targets.clone());
                     let mut c = g.ctx(p, q.src);
@@ -521,8 +526,10 @@ impl Game {
             let was = if self.depth == 0 { let w = self.weights(p); self.score(p, &w) } else { 0.0 };
             let have = self.loop_round(p, &set, copier, under_you);
             if self.over { break }
-            // the same mana as a round before, and the copier is ready again: this never has to stop
-            if !endless && round > 0 && have >= before && self.trigger_copier(p).is_some() {
+            // as much mana as a round before, twice in a row (a manifested land that comes back face up pays only once), and the copier is ready
+            // again: this never has to stop. (With mana to spare the pilot has spent some, that proves nothing.)
+            if have >= before { steady += 1 } else if spare == 0 { (steady, endless) = (0, false) }
+            if !endless && round > 0 && (steady > 2 || self.depth > 0 && have >= before) && self.trigger_copier(p).is_some() {
                 endless = true;
                 if self.depth > 0 { self.pl[p as usize].endless = true; break }
                 let name = self.deck(p).combos.iter().map(|&k| &self.db.combos[k]).find(|k| k.triggered && k.need.iter().all(|n| self.piece(p, n).0 >= 1.0)).map_or("a flicker loop", |k| k.name.as_str());
@@ -530,7 +537,7 @@ impl Game {
             }
             before = have;
             if endless {
-                let spare = self.spare_mana(p, &set);
+                spare = self.spare_mana(p, &set);
                 if spare != 0 { self.loop_mana(p, spare); self.loop_casts(p) }
                 let w = self.weights(p);
                 // with mana to spare every card counts: some can be cast at once
@@ -644,7 +651,14 @@ impl Game {
         }
         // Signets
         for (id, n) in later {
-            if self.pl[p as usize].pool.iter().sum::<i32>() == 0 { continue }
+            if self.pl[p as usize].pool.iter().sum::<i32>() == 0 {
+                // the Treasure of the round before, if this round makes another
+                let again = set.iter().filter_map(|&x| self.idx(x)).any(|i| self.def(self.bf[i].card).r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::Token { .. }))));
+                let gem = self.bf.iter().position(|m| m.ctrl == p && !m.tapped && !m.blank && self.def(m.card).token && self.def(m.card).r.mana.iter().any(|a| a.sac && a.n == 1 && a.only.is_none()));
+                let (true, Some(j)) = (again, gem) else { continue };
+                self.leave(j, How::Sacrifice);
+                self.pl[p as usize].pool[5] += 1;
+            }
             let i = self.idx(id).unwrap();
             self.bf[i].tapped = true;
             let own = self.deck(p).colors;

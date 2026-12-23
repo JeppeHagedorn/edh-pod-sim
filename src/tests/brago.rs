@@ -108,6 +108,33 @@ fn two_rocks_or_untapped_lands_pay_as_well() {
     }
 }
 #[test]
+fn a_treasure_and_one_rock_pay_as_well() {
+    for (set, endless) in [(&["Thought Vessel", "Sailor of Means"][..], true), (&["Azorius Signet", "Sailor of Means"], true), (&["Sailor of Means"], false)] {
+        let mut t = b(2);
+        let k = t.put(0, BRAGO, 1);
+        for n in set { t.put(0, n, 1); }
+        t.put(0, RESONATOR, 1);
+        t.put(0, WALL, 1);
+        connect(&mut t, k);
+        assert_eq!(t.0.pl[0].hand.len() > 20, endless, "{set:?}: {}", t.0.pl[0].hand.len());
+    }
+}
+#[test]
+fn a_land_turned_up_pays_only_once() {
+    let mut t = b(2);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Arcane Signet", WALL] { t.put(0, n, 1); }
+    let s = t.put(0, "Soulherder", 1);
+    // a manifested Plains
+    let m = t.put(0, "Manifest 2/2", 1);
+    let c = t.c("Snow-Covered Plains");
+    let i = t.0.idx(m).unwrap();
+    (t.0.bf[i].orig, t.0.bf[i].turned) = (Some(c), true);
+    connect(&mut t, k);
+    assert!(t.0.pl[0].hand.len() < 8, "{}", t.0.pl[0].hand.len());
+    assert!(t.0.idx(s).map_or(true, |i| t.0.bf[i].counters < 20));
+}
+#[test]
 fn the_loop_is_answered() {
     let mut t = b(2);
     let k = t.put(0, BRAGO, 1);

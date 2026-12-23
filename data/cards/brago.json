@@ -68,6 +68,7 @@
 },
 "combos": [
 {"name": "Brago, a trigger copier and a source of two mana", "need": ["Brago, King Eternal", "Strionic Resonator / Peter Parker's Camera", "Sol Ring / The Mightstone and Weakstone / Cloud of Faeries / Peregrine Drake"], "note": "played as it happens, by the flicker trigger (flicker_loop); this entry is what the pilot looks for", "triggered": true, "do": [], "worth": 9},
-{"name": "Brago, a trigger copier and two mana rocks", "need": ["Brago, King Eternal", "Strionic Resonator / Peter Parker's Camera", "2x Arcane Signet / Azorius Signet / Talisman of Progress / Thought Vessel / Springleaf Drum / Sol Ring / The Mightstone and Weakstone"], "note": "as above", "triggered": true, "do": [], "worth": 9}
+{"name": "Brago, a trigger copier and two mana rocks", "need": ["Brago, King Eternal", "Strionic Resonator / Peter Parker's Camera", "2x Arcane Signet / Azorius Signet / Talisman of Progress / Thought Vessel / Springleaf Drum / Sol Ring / The Mightstone and Weakstone"], "note": "as above", "triggered": true, "do": [], "worth": 9},
+{"name": "Brago, a trigger copier, Sailor of Means and a mana rock", "need": ["Brago, King Eternal", "Strionic Resonator / Peter Parker's Camera", "Sailor of Means", "Arcane Signet / Azorius Signet / Talisman of Progress / Thought Vessel / Springleaf Drum"], "note": "as above; each round spends the Treasure of the round before", "triggered": true, "do": [], "worth": 9}
 ]
 }
