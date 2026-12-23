@@ -625,6 +625,11 @@ impl Game {
                 if draws && m.kw & CANT_ATTACK == 0 { v += if goaded { 1.3 } else { 0.7 } * self.left().min(3.2) }
                 if goaded && two { v += 0.75 * m.p.max(0) as f32 * if m.kw & (FLYING | UNBLOCKABLE | FEAR | TRAMPLE) != 0 { 1.3 } else { 1.0 } }
             } else if side == p && m.ctrl == p && self.def(m.card).r.harm.is_some() && !m.blank { spare = true }
+            // Assault Suit on what does harm at the end of its controller's turn: for each opponent once a round
+            if m.ctrl == p && m.p > 0 && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Remove { .. }))) && !m.blank
+                && self.bf.iter().any(|a| a.attached == m.id && a.ctrl == p && !a.blank && self.def(a.card).r.suit) {
+                v += 3.0 + 0.5 * self.opps(p).into_iter().map(|q| self.burden_to(i, q)).sum::<f32>();
+            }
             // the negative part that `creature_value` hides
             if side == p { v += self.below(i) }
         }
