@@ -1,0 +1,43 @@
+// node tools/play_page.mjs [--pod a,b,c,d] [--seed 1] [--seat 0] [--phone] [--moves 2000] [--shots DIR] [--dir site]
+// Plays a whole game on the built page by clicking what is suggested, and checks on the way that nothing is wider than the screen,
+// that the panel's buttons can be hit, and that undo leads back to the same question. Needs Playwright with Chromium.
+import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; }, has = (k) => process.argv.includes(`--${k}`);
+const dir = path.resolve(arg("dir", "site")), type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json" };
+const server = http.createServer((q, r) => { const f = path.join(dir, decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/\/$/, "/index.html")); if (!f.startsWith(dir) || !fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { "content-type": type[path.extname(f)] ?? "text/plain" }); fs.createReadStream(f).pipe(r); }).listen(0);
+await new Promise((ok) => server.on("listening", ok));
+const phone = has("phone"), browser = await chromium.launch(), page = await browser.newPage(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } });
+const bad = [], asked = {}, shots = arg("shots", null), shot = new Set(); page.on("pageerror", (e) => bad.push(`page error: ${e.message}`));
+// the suggestion doesn't need the pictures
+if (!shots) await page.route(/scryfall|fonts\.g/, (r) => r.abort());
+await page.addInitScript(() => localStorage.setItem("podsim.speed", "4"));
+const pod = arg("pod", "wort,giada,gisa,lathliss"), seed = arg("seed", "1");
+await page.goto(`http://localhost:${server.address().port}/#pod=${pod}&seed=${seed}&seat=${arg("seat", "0")}`);
+const state = () => page.evaluate(() => ({ n: +(document.querySelector("#dock").dataset.n ?? 0), ask: document.querySelector("#dock").dataset.ask ?? null, title: document.querySelector("#dock h3")?.textContent, end: !document.querySelector("#end").hidden }));
+const waitFor = async (f) => { for (let t = Date.now(); Date.now() - t < 120000; await page.waitForTimeout(25)) { const s = await state(); if (s.end || s.ask && f(s)) return s; await page.evaluate(() => document.querySelector("#skip")?.click()); } throw new Error(`no question after two minutes: ${JSON.stringify(await state())}`); };
+const press = (sel) => page.locator(sel).first().click();
+let s = await waitFor(() => true), slow = 0; const max = +arg("moves", 2000), t0 = Date.now();
+while (!s.end && s.n < max) {
+  asked[s.ask] = (asked[s.ask] ?? 0) + 1;
+  const w = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, low: [...document.querySelectorAll("#dock .panel button:not(.about)")].filter((b) => b.offsetHeight < 40).map((b) => b.textContent), none: !document.querySelector("#dock .main:not(:disabled), #dock .sug, #dock .hinted") }));
+  if (w.wide > 0) bad.push(`${s.ask} ${s.n}: ${w.wide} px too wide`);
+  if (w.low.length) bad.push(`${s.ask} ${s.n}: low buttons ${w.low}`);
+  if (w.none) bad.push(`${s.ask} ${s.n}: nothing to press`);
+  if (shots && !shot.has(s.ask + s.title)) { shot.add(s.ask + s.title); fs.mkdirSync(shots, { recursive: true }); await page.waitForTimeout(900); await page.screenshot({ path: path.join(shots, `${String(s.n).padStart(3, "0")}-${s.ask}.png`) }); }
+  await page.waitForTimeout(Math.max(0, 310));
+  const t = Date.now(), n = s.n;
+  if (await page.locator("#dock .sug").count()) { await press("#dock .sug"); if (/attack|block/.test(s.ask)) await press("#dock .acts .main"); }
+  else await press("#dock .hinted, #dock .main");
+  let was = s; s = await waitFor((x) => x.n > n); slow = Math.max(slow, Date.now() - t);
+  if (!s.end && n % 25 === 10) { // there and back
+    await page.waitForTimeout(310); await press('#dock [data-do="undo"]');
+    const u = await waitFor((x) => x.n === s.n - 1); if (u.ask !== was.ask || u.title !== was.title) bad.push(`undo at ${n}: ${JSON.stringify(u)} for ${JSON.stringify(was)}`);
+    s = u;
+  }
+}
+const end = s.end ? await page.locator("#end h2").textContent() : "stopped";
+if (shots) await page.screenshot({ path: path.join(shots, "end.png") });
+console.log(`${pod}, seed ${seed}: ${end} after ${s.n || Object.values(asked).reduce((a, b) => a + b, 0)} answers in ${Math.round((Date.now() - t0) / 1000)} s (slowest ${slow} ms): ${JSON.stringify(asked)}`);
+if (bad.length) console.log([...new Set(bad)].slice(0, 20).join("\n"));
+await browser.close(); server.close(); process.exit(bad.length ? 1 : 0);
