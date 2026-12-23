@@ -78,6 +78,7 @@ impl Game {
     /// How much nearer to a combo this card would bring the player, in hand.
     pub fn combo_gain(&self, p: u8, card: CardId) -> f32 {
         let c: Vec<usize> = self.deck(p).combos.iter().copied().filter(|&k| self.db.combos[k].need.iter().any(|n| n.cards.contains(&card))).collect();
+        if self.deck(p).looper { return self.loop_gain(p, card) }
         if c.is_empty() { return 0.0 }
         let value = |extra: bool| c.iter().map(|&k| {
             let c = &self.db.combos[k];
@@ -117,7 +118,7 @@ impl Game {
         self.settle();
     }
     /// An opponent answers with an instant on one of these permanents.
-    fn breaks(&mut self, p: u8, ids: &[u32]) -> bool {
+    pub(super) fn breaks(&mut self, p: u8, ids: &[u32]) -> bool {
         if self.depth > 0 { return false }
         for q in self.opps(p) {
             for h in 0..self.pl[q as usize].hand.len() {

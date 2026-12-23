@@ -401,7 +401,7 @@ impl Game {
     /// untapped and one more land. Within a trial its general worth will do.
     pub(super) fn pick_card(&self, p: u8, cards: &[CardId]) -> Option<(usize, f32)> {
         let quick = self.depth > 0 || self.playout || cards.len() < 2;
-        cards.iter().enumerate().map(|(k, &c)| (k, if quick { self.want(p, c) + self.combo_gain(p, c) } else { self.card_gain(p, c) })).fold(None, |b: Option<(usize, f32)>, x| match b { Some(y) if y.1 >= x.1 => Some(y), _ => Some(x) })
+        cards.iter().enumerate().map(|(k, &c)| (k, if quick { self.want(p, c) + self.combo_gain(p, c) } else { self.card_gain(p, c) + self.loop_gain(p, c) })).fold(None, |b: Option<(usize, f32)>, x| match b { Some(y) if y.1 >= x.1 => Some(y), _ => Some(x) })
     }
     fn card_gain(&self, p: u8, c: CardId) -> f32 {
         let d = self.def(c);

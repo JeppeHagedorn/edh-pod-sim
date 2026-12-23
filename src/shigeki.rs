@@ -1,0 +1,1128 @@
+//! Shigeki, Jukai Visionary: a deck that wins by an endless loop put together from many interchangeable cards, so it isn't in the combo data.
+//!
+//! The loop: Channel Shigeki ({X}{X}{G}{G}) and get X cards back, cast an untap effect that makes more mana than all of it costs, cast a
+//! regrowth on Shigeki, again. `solve` is an exact check of whether a loop can start now (after the arithmetic of the owner's own solver):
+//! what a round makes and costs, and the way there from this very position. `start_loop` then really plays the opening and two rounds,
+//! with everybody's answers, and only then calls the mana endless. What the deck does with it: `outlet`.
+//! Also here: the deck's other rules (mana of lands, activation haste, cumulative upkeep...). A child module of game.rs.
+use super::*;
+use crate::say;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+/// the id of a card in hand whose ability is being paid for
+const IN_HAND: u32 = u32::MAX;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum At { Hand, Grave, Field, Command, Away }
+
+/// A card of the loop: cost, and where it is.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+struct Piece { card: CardId, gen: i32, green: i32, at: At }
+impl Piece { fn cost(&self) -> i32 { self.gen + self.green } }
+
+/// Everything `solve` looks at.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct LoopState {
+    db: usize,
+    untap: Vec<Piece>,
+    regrow: Vec<Piece>,
+    keeper: Vec<Piece>,
+    equip: Vec<(Piece, i32)>,
+    /// the cheapest equip cost of haste Equipment on the battlefield
+    eq_field: Option<i32>,
+    /// creatures' abilities can be used at once
+    swift: bool,
+    /// a Llanowar Druid on the battlefield: is it still sick?
+    druid_sick: bool,
+    /// Shigeki: where, and does it need haste
+    at: At,
+    sick: bool,
+    /// the generic part of casting it from hand or the command zone, now
+    cmd_gen: i32,
+    /// what basics, all lands and Forests make: green, colourless; and how many of each make one more with a Keeper
+    prod: [[i32; 2]; 3],
+    grow: [i32; 3],
+    /// green, other, only for abilities of creatures
+    pool: [i32; 3],
+    /// the same after casting the Keeper in hand first
+    keeper_pool: Option<[i32; 3]>,
+    /// another green card: in hand, in the graveyard (Rofellos's Gift)
+    green_hand: bool,
+    green_grave: Option<CardId>,
+}
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Step {
+    /// tap everything for mana
+    Float,
+    /// from hand; what it returns
+    Cast(CardId, Vec<CardId>),
+    Commander,
+    /// the haste Equipment on this creature
+    Equip(CardId),
+    /// sacrifice Llanowar Druid
+    Crack,
+    /// Shigeki's first ability
+    Spin,
+    Channel(Vec<CardId>),
+    /// a round ends
+    Round,
+}
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Plan {
+    pub steps: Vec<Step>,
+    /// mana gained per round; 0: Peerless Recycling's gift draws an opponent out instead
+    pub net: i32,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum From_ { Hand, Grave }
+/// One way to do it, before it is checked against the mana.
+struct Cand { net: i32, keeper: Option<From_>, equip: Option<(From_, usize)>, set: Vec<usize>, r0: usize, twice: Option<usize>, extras: Vec<(usize, usize)> }
+
+thread_local! { static CACHE: RefCell<HashMap<LoopState, Option<Arc<Plan>>>> = RefCell::new(HashMap::new()); }
+
+const BASICS: usize = 0;
+const LANDS: usize = 1;
+const FORESTS: usize = 2;
+fn kind(l: &LoopPart) -> usize { match l.untap.as_str() { "basics" => BASICS, "lands" => LANDS, _ => FORESTS } }
+
+fn pay(pool: &mut [i32; 3], gen: i32, green: i32, ability: bool) -> Option<()> {
+    let own = if ability { pool[2] } else { 0 };
+    if pool[0] + own < green || pool[0] + pool[1] + own < gen + green { return None }
+    let a = own.min(green);
+    let b = (own - a).min(gen);
+    if ability { pool[2] -= a + b }
+    let c = pool[1].min(gen - b);
+    pool[1] -= c;
+    pool[0] -= green - a + gen - b - c;
+    Some(())
+}
+/// every nonempty set of up to n things
+fn sets(n: usize) -> impl Iterator<Item = Vec<usize>> { (1u32..1 << n.min(8)).map(move |m| (0..n).filter(|k| m >> k & 1 == 1).collect()) }
+
+impl Game {
+    fn loop_part(&self, c: CardId) -> Option<&'static LoopPart> { self.def(c).r.looped.as_ref() }
+    fn is_haste_equip(&self, c: CardId) -> bool { self.def(c).r.equip.as_ref().is_some_and(|q| q.aura.is_none() && q.kw.0 & HASTE != 0) }
+    /// Can this regrowth return that card?
+    fn regrows(&self, p: u8, r: CardId, c: CardId) -> bool {
+        let Some(l) = self.loop_part(r) else { return false };
+        let v = self.plain_view(c, p);
+        l.regrow.iter().chain(&l.modes).any(|f| self.fits(f, &v, p, 0))
+    }
+    fn piece_of(&self, p: u8, card: CardId, at: At) -> Piece {
+        let k = self.spell_cost(p, card, From::Hand(0), 0);
+        Piece { card, gen: k.g as i32, green: k.c[4] as i32, at }
+    }
+
+    /// The position as `solve` sees it. `more`: with this card in hand. `next`: as it will be next turn, everything untapped.
+    pub fn loop_state(&self, p: u8, more: Option<CardId>, next: bool) -> LoopState {
+        let q = &self.pl[p as usize];
+        let me = self.deck(p).commander;
+        let mut s = LoopState {
+            db: self.db as *const Db as usize, untap: vec![], regrow: vec![], keeper: vec![], equip: vec![], eq_field: None, swift: false, druid_sick: false, at: At::Away, sick: false,
+            cmd_gen: 0, prod: [[0; 2]; 3], grow: [0; 3], pool: [q.pool[4], q.pool.iter().sum::<i32>() - q.pool[4], 0], keeper_pool: None, green_hand: false, green_grave: None,
+        };
+        if q.cmd_zone { s.at = At::Command }
+        let mut greens = vec![];
+        for (at, zone) in [(At::Hand, &q.hand), (At::Grave, &q.gy)] {
+            for c in zone.iter().copied().chain(more.filter(|_| at == At::Hand)) {
+                if c == me { s.at = at; continue }
+                let d = self.def(c);
+                let mut part = false;
+                if let Some(l) = &d.r.looped {
+                    if !l.untap.is_empty() { s.untap.push(self.piece_of(p, c, at)); part = true }
+                    if l.regrow.is_some() || !l.modes.is_empty() { s.regrow.push(self.piece_of(p, c, at)); part = true }
+                }
+                if d.r.keeper { s.keeper.push(self.piece_of(p, c, at)) }
+                if self.is_haste_equip(c) { s.equip.push((self.piece_of(p, c, at), d.r.equip.as_ref().unwrap().cost.mv())) }
+                if d.colors & 16 != 0 {
+                    if at == At::Hand && !part { s.green_hand = true }
+                    if at == At::Grave && !part && !d.legendary { greens.push(c) }
+                }
+            }
+        }
+        s.green_grave = greens.into_iter().min();
+        let totem = self.totem();
+        for (i, m) in self.bf.iter().enumerate() {
+            if m.ctrl != p { continue }
+            let d = self.def(m.card);
+            if m.blank && m.types & LAND == 0 { continue }
+            if d.r.activation_haste { s.swift = true }
+            if d.r.equip.is_some() && self.is_haste_equip(m.card) { let k = d.r.equip.as_ref().unwrap().cost.mv(); s.eq_field = Some(s.eq_field.map_or(k, |e| e.min(k))) }
+            if m.types & LAND != 0 {
+                let n = self.mana_at(i);
+                if n == 0 { continue }
+                let c = (!m.blank && d.r.mana.iter().all(|a| a.c == "C")) as usize;
+                let grows = (m.subs & self.db.keepable != 0) as i32;
+                for (k, ok) in [(BASICS, m.types & BASIC != 0), (LANDS, true), (FORESTS, m.subs & self.db.forest != 0)] {
+                    if ok { s.prod[k][c] += n; s.grow[k] += grows }
+                }
+            }
+            let ready = |sick: bool| !sick || m.kw & HASTE != 0 || m.swift;
+            if m.card == me && !totem {
+                if next || !m.tapped { (s.at, s.sick) = (At::Field, !next && !ready(m.sick)) }
+            }
+            if d.r.looped.as_ref().is_some_and(|l| l.crack) && (next || !m.tapped) && !totem {
+                s.untap.push(self.piece_of(p, m.card, At::Field));
+                s.druid_sick = !next && !ready(m.sick);
+            }
+        }
+        if totem && !matches!(s.at, At::Hand | At::Grave) { s.at = At::Away }
+        if totem { s.untap.retain(|u| !self.loop_part(u.card).unwrap().crack) }
+        if s.at != At::Away { s.cmd_gen = self.spell_cost(p, me, if q.cmd_zone { From::Cmd } else { From::Hand(0) }, 0).g as i32 }
+        if next {
+            let extra = q.hand.iter().any(|&c| self.def(c).types & LAND != 0) as i32;
+            for k in 0..3 { s.prod[k][0] += extra; s.grow[k] += extra }
+            s.pool = [s.prod[LANDS][0], s.prod[LANDS][1], 0];
+            for (i, m) in self.bf.iter().enumerate() {
+                if m.ctrl == p && m.types & LAND == 0 && !totem {
+                    s.pool[0] += self.mana_at(i);
+                    if self.def(m.card).r.mana.iter().any(|a| a.abil_only) { s.pool[2] += 2 }
+                }
+            }
+        }
+        s
+    }
+    /// What there is to spend with everything tapped for mana.
+    fn floated(&self, p: u8) -> [i32; 3] {
+        let q = &self.pl[p as usize];
+        let mut pool = [q.pool[4], q.pool.iter().sum::<i32>() - q.pool[4], 0];
+        for s in self.sources(p, None, 0) { if s.filter.is_none() { pool[(s.mask & 16 == 0) as usize] += s.n } }
+        for m in self.bf.iter().filter(|m| m.ctrl == p && self.pays_abilities(m)) { let _ = m; pool[2] += 2 }
+        if let Some((_, _, n)) = self.elixir(p) { if pool[0] + pool[1] > 0 { if pool[1] > 0 { pool[1] -= 1 } else { pool[0] -= 1 } pool[0] += n } }
+        pool
+    }
+    /// Shang-Chi, able to make its mana
+    fn pays_abilities(&self, m: &Perm) -> bool {
+        !m.blank && !m.tapped && self.def(m.card).r.mana.iter().any(|a| a.abil_only) && !(m.types & CREATURE != 0 && (self.totem() || m.sick && m.kw & HASTE == 0 && !m.swift))
+    }
+    /// Thousand-Year Elixir, untapped, a creature that makes more than its {1}, and how much that is.
+    fn elixir(&self, p: u8) -> Option<(u32, u32, i32)> {
+        let e = self.bf.iter().find(|m| m.ctrl == p && !m.tapped && !m.blank && self.def(m.card).r.activation_haste && m.types & ARTIFACT != 0)?;
+        let usable = |i: usize| { let m = &self.bf[i]; m.ctrl == p && m.types & CREATURE != 0 && !self.totem() && m.kw & SHROUD == 0 };
+        (0..self.bf.len()).filter(|&i| usable(i)).map(|i| (self.mana_at(i), self.bf[i].id)).filter(|x| x.0 >= 2).max().map(|(n, id)| (e.id, id, n))
+    }
+    pub(super) fn float(&mut self, p: u8) {
+        let mut gone = vec![];
+        for s in self.sources(p, None, 0) {
+            if s.filter.is_some() { continue }
+            self.bf[s.i].tapped = true;
+            self.pl[p as usize].pool[if s.mask & 16 != 0 { 4 } else { 5 }] += s.n;
+            if s.sac { gone.push(self.bf[s.i].id) }
+        }
+        for id in gone { if let Some(i) = self.idx(id) { self.leave(i, How::Sacrifice) } }
+        if let Some((e, c, n)) = self.elixir(p) {
+            let one = Cost { g: 1, ..Cost::default() };
+            if self.pl[p as usize].pool.iter().sum::<i32>() > 0 && self.can_pay(p, &one, None, e) {
+                self.pay(p, &one, None, e);
+                let i = self.idx(e).unwrap();
+                self.bf[i].tapped = true;
+                self.pl[p as usize].pool[4] += n;
+                say!(self, "    {} untaps {}", self.def(self.bf[i].card).name, self.idx(c).map_or("", |i| &self.def(self.bf[i].card).name));
+            }
+        }
+        self.settle();
+    }
+    /// The most mana that a round of a loop with these cards could gain, wherever they are. `any`: what is missing is thought of as the
+    /// usual card, which halves what the answer is worth (second number).
+    fn best_net(&self, p: u8, s: &LoopState) -> (i32, f32) {
+        let me = self.deck(p).commander;
+        let k = !s.keeper.is_empty() as i32;
+        let make = |u: usize| s.prod[u][0] + s.prod[u][1] + k * s.grow[u];
+        let haste = if s.swift { Some(0) } else { s.eq_field.or(s.equip.iter().map(|e| e.1).min()) };
+        let mut f = 1.0;
+        let mut gain: Vec<(i32, Option<CardId>)> = s.untap.iter().filter_map(|u| {
+            let l = self.loop_part(u.card)?;
+            Some((make(kind(l)) - u.cost() - if l.crack { haste? } else { 0 }, Some(u.card)))
+        }).collect();
+        if gain.is_empty() { gain.push((make(BASICS) - 3, None)); f *= 0.4 }
+        let top = gain.iter().max().copied().unwrap();
+        let base = gain.iter().map(|g| (g.0 - 2).max(0)).sum::<i32>() + (top.0 - 2).min(0) - 2;
+        let more: Vec<i32> = s.regrow.iter().map(|r| gain.iter().filter(|g| g.1.map_or(true, |u| self.regrows(p, r.card, u))).map(|g| g.0 - r.cost() - 2).max().unwrap_or(0).max(0)).collect();
+        let sum: i32 = more.iter().sum();
+        let r0 = s.regrow.iter().enumerate().filter(|(_, r)| self.regrows(p, r.card, me)).map(|(i, r)| {
+            // two cards: the Druid comes back with Shigeki
+            let twice = if self.loop_part(r.card).unwrap().n < 2 { 0 } else { gain.iter().filter(|g| g.1.is_some_and(|u| self.loop_part(u).unwrap().crack && self.regrows(p, r.card, u))).map(|g| g.0.max(0)).max().unwrap_or(0) };
+            sum - more[i] - r.cost() - 2 + twice
+        }).max();
+        if r0.is_none() { f *= 0.5 }
+        (base + r0.unwrap_or(sum - 4), f)
+    }
+    /// How a loop can start from this position, or None.
+    pub fn solve(&self, p: u8, s: &LoopState) -> Option<Arc<Plan>> {
+        if s.untap.is_empty() || s.regrow.is_empty() || s.at == At::Away { return None }
+        if let Some(r) = CACHE.with(|c| c.borrow().get(s).cloned()) { return r }
+        let r = self.solve_anew(p, s).map(Arc::new);
+        CACHE.with(|c| {
+            let mut c = c.borrow_mut();
+            if c.len() > 50_000 { c.clear() }
+            c.insert(s.clone(), r.clone());
+        });
+        r
+    }
+    fn solve_anew(&self, p: u8, s: &LoopState) -> Option<Plan> {
+        let me = self.deck(p).commander;
+        let part = |c: CardId| self.loop_part(c).unwrap();
+        let best = |at: At| (0..s.equip.len()).filter(|&i| s.equip[i].0.at == at).min_by_key(|&i| s.equip[i].0.cost() + s.equip[i].1);
+        let mut keepers = vec![None];
+        for (at, f) in [(At::Hand, From_::Hand), (At::Grave, From_::Grave)] { if s.keeper.iter().any(|k| k.at == at) { keepers.push(Some(f)) } }
+        let mut equips = vec![None];
+        if s.eq_field.is_none() {
+            if let Some(e) = best(At::Hand) { equips.push(Some((From_::Hand, e))) }
+            if let Some(e) = best(At::Grave) { equips.push(Some((From_::Grave, e))) }
+        }
+        let mut cands: Vec<Cand> = vec![];
+        for &keeper in &keepers {
+            let k = keeper.is_some() as i32;
+            for &equip in &equips {
+                let eq = s.eq_field.or(equip.map(|e| s.equip[e.1].1));
+                let gain: Vec<Option<i32>> = s.untap.iter().map(|u| {
+                    let l = part(u.card);
+                    let cost = u.cost() + if l.crack { match eq { Some(e) if !s.swift => e, _ if s.swift => 0, _ => return None } } else { 0 };
+                    let n = s.prod[kind(l)].iter().sum::<i32>() + k * s.grow[kind(l)] - cost;
+                    (n > 0).then_some(n)
+                }).collect();
+                let able: Vec<usize> = (0..gain.len()).filter(|&i| gain[i].is_some()).collect();
+                for set in sets(able.len()) {
+                    let set: Vec<usize> = set.into_iter().map(|i| able[i]).collect();
+                    let base: i32 = set.iter().map(|&u| gain[u].unwrap() - 2).sum::<i32>() - 2;
+                    let mut extra: Vec<(usize, usize, i32)> = (0..s.regrow.len()).filter_map(|r| {
+                        let c = &s.regrow[r];
+                        let (v, u) = set.iter().filter(|&&u| self.regrows(p, c.card, s.untap[u].card)).map(|&u| (gain[u].unwrap() - c.cost() - 2, u)).max_by_key(|x| x.0)?;
+                        (v > 0).then_some((r, u, v))
+                    }).collect();
+                    extra.sort_by_key(|e| -e.2);
+                    for r0 in 0..s.regrow.len() {
+                        let c = &s.regrow[r0];
+                        if !self.regrows(p, c.card, me) { continue }
+                        let mut net = base - c.cost() - 2;
+                        let l = part(c.card);
+                        let twice = set.iter().copied().find(|&u| l.n >= 2 && part(s.untap[u].card).crack && self.regrows(p, c.card, s.untap[u].card));
+                        if let Some(u) = twice { net += gain[u].unwrap() }
+                        // the gift: a card drawn each round, for two targets each round
+                        let draws = l.gift && twice.is_some();
+                        let ext: Vec<_> = extra.iter().filter(|e| e.0 != r0).collect();
+                        for n in (0..=ext.len()).rev() {
+                            let net = net + ext[..n].iter().map(|e| e.2).sum::<i32>();
+                            if net > 0 || net == 0 && draws { cands.push(Cand { net, keeper, equip, set: set.clone(), r0, twice, extras: ext[..n].iter().map(|e| (e.0, e.1)).collect() }) }
+                        }
+                    }
+                }
+            }
+        }
+        cands.sort_by_key(|c| (-c.net, c.set.len() + c.extras.len() + c.keeper.is_some() as usize));
+        for c in &cands {
+            if let Some(r) = self.play_through(p, s, c, None) { return Some(r) }
+            if s.eq_field.is_none() && c.equip.is_none() { continue }
+            // first a Channel with Shigeki going to the command zone, and cast again with haste
+            let down: Vec<usize> = c.set.iter().copied().filter(|&u| s.untap[u].at == At::Grave).collect();
+            let mut all: Vec<Vec<usize>> = sets(down.len()).collect();
+            all.sort_by_key(|a| a.len());
+            for a in all {
+                let a: Vec<usize> = a.into_iter().map(|i| down[i]).collect();
+                for k in [false, true] {
+                    if k && c.keeper != Some(From_::Grave) { continue }
+                    if let Some(r) = self.play_through(p, s, c, Some((&a, k))) { return Some(r) }
+                }
+            }
+        }
+        None
+    }
+    /// Plays this loop from the position: the opening and two rounds. Some if the second one ends with more mana than the first.
+    fn play_through(&self, p: u8, s: &LoopState, c: &Cand, first: Option<(&[usize], bool)>) -> Option<Plan> {
+        let me = self.deck(p).commander;
+        let part = |c: CardId| self.loop_part(c).unwrap();
+        let mut steps = vec![];
+        let mut pool = s.pool;
+        let mut keepers = 0;
+        let mut haste = s.eq_field.is_some() || c.equip.is_some_and(|e| e.0 == From_::Hand);
+        let eq = if s.swift { 0 } else { s.eq_field.or(c.equip.map(|e| s.equip[e.1].1)).unwrap_or(0) };
+        let worn = |steps: &mut Vec<Step>, on: CardId| if !s.swift { steps.push(Step::Equip(on)) };
+        // where the cards of the loop are
+        let mut u_at: Vec<At> = s.untap.iter().map(|u| u.at).collect();
+        let mut r_at: Vec<At> = s.regrow.iter().map(|r| r.at).collect();
+        let make = |u: usize, keepers: i32| { let k = kind(part(s.untap[u].card)); [s.prod[k][0] + keepers * s.grow[k], s.prod[k][1]] };
+        let crack = |u: usize| part(s.untap[u].card).crack;
+        let untap = |u: usize, pool: &mut [i32; 3], keepers: i32, haste: bool, steps: &mut Vec<Step>| -> Option<()> {
+            let k = &s.untap[u];
+            if crack(u) && !haste && !s.swift { return None }
+            pay(pool, k.gen + if crack(u) { eq } else { 0 }, k.green, false)?;
+            let n = make(u, keepers);
+            pool[0] += n[0];
+            pool[1] += n[1];
+            steps.push(Step::Cast(k.card, vec![]));
+            if crack(u) { worn(steps, k.card); steps.push(Step::Crack) }
+            Some(())
+        };
+        if c.keeper == Some(From_::Hand) {
+            pool = s.keeper_pool?;
+            keepers = 1;
+            steps.push(Step::Cast(s.keeper.iter().find(|k| k.at == At::Hand)?.card, vec![]));
+        }
+        steps.push(Step::Float);
+        let field = (0..s.untap.len()).find(|&u| s.untap[u].at == At::Field);
+        let crack_field = |pool: &mut [i32; 3], u_at: &mut Vec<At>, steps: &mut Vec<Step>, u: usize| {
+            let n = make(u, keepers);
+            pool[0] += n[0];
+            pool[1] += n[1];
+            u_at[u] = At::Grave;
+            steps.push(Step::Crack);
+        };
+        if let (Some(u), false) = (field, s.druid_sick) { crack_field(&mut pool, &mut u_at, &mut steps, u) }
+        if let Some((From_::Hand, e)) = c.equip {
+            let e = &s.equip[e].0;
+            pay(&mut pool, e.gen, e.green, false)?;
+            steps.push(Step::Cast(e.card, vec![]));
+        }
+        if let (Some(u), true, true) = (field, s.druid_sick, haste) {
+            pay(&mut pool, eq, 0, false)?;
+            worn(&mut steps, s.untap[u].card);
+            crack_field(&mut pool, &mut u_at, &mut steps, u);
+        }
+        let recast = |pool: &mut [i32; 3], gen: i32, steps: &mut Vec<Step>| -> Option<()> {
+            pay(pool, gen, 1, false)?;
+            pay(pool, eq, 0, false)?;
+            pay(pool, 1, 1, true)?;
+            steps.push(Step::Commander);
+            worn(steps, me);
+            steps.push(Step::Spin);
+            Some(())
+        };
+        match s.at {
+            At::Hand => {}
+            At::Field => {
+                if s.sick {
+                    if !haste { return None }
+                    pay(&mut pool, eq, 0, false)?;
+                    worn(&mut steps, me);
+                }
+                pay(&mut pool, 1, 1, true)?;
+                steps.push(Step::Spin);
+            }
+            At::Command => {
+                if !haste && !s.swift { return None }
+                recast(&mut pool, s.cmd_gen, &mut steps)?;
+            }
+            At::Grave => {
+                let r = (0..s.regrow.len()).filter(|&r| r_at[r] == At::Hand && self.regrows(p, s.regrow[r].card, me) && (!part(s.regrow[r].card).reveal || s.green_hand || self.green_piece(s, r)))
+                    .min_by_key(|&r| s.regrow[r].cost())?;
+                pay(&mut pool, s.regrow[r].gen, s.regrow[r].green, false)?;
+                r_at[r] = At::Grave;
+                steps.push(Step::Cast(s.regrow[r].card, vec![me]));
+            }
+            At::Away => return None,
+        }
+        // what is in hand already is used once before the first Channel
+        let mut order = c.set.clone();
+        order.sort_by_key(|&u| s.untap[u].cost());
+        let can = |pool: &[i32; 3], gen: i32, green: i32| { let mut q = *pool; pay(&mut q, gen, green, false).is_some() };
+        let price = |u: usize| (s.untap[u].gen + if crack(u) { eq } else { 0 }, s.untap[u].green);
+        for &u in &order {
+            let (g, k) = price(u);
+            if u_at[u] == At::Hand && (!crack(u) || haste || s.swift) && can(&pool, g, k) {
+                untap(u, &mut pool, keepers, haste, &mut steps)?;
+                u_at[u] = At::Grave;
+            }
+        }
+        for u in 0..s.untap.len() {
+            if c.set.contains(&u) || u_at[u] != At::Hand || crack(u) && !haste && !s.swift { continue }
+            let (g, k) = price(u);
+            if make(u, keepers).iter().sum::<i32>() > g + k && can(&pool, g, k) {
+                untap(u, &mut pool, keepers, haste, &mut steps)?;
+                u_at[u] = At::Grave;
+            }
+        }
+        for &(r, u) in &c.extras {
+            if r_at[r] != At::Hand || u_at[u] != At::Grave || crack(u) && !haste && !s.swift || part(s.regrow[r].card).reveal { continue }
+            let (g, k) = price(u);
+            let q = &s.regrow[r];
+            if can(&pool, q.gen + g, q.green + k) {
+                pay(&mut pool, q.gen, q.green, false)?;
+                steps.push(Step::Cast(q.card, vec![s.untap[u].card]));
+                r_at[r] = At::Grave;
+                untap(u, &mut pool, keepers, haste, &mut steps)?;
+            }
+        }
+        let grave_keeper = s.keeper.iter().find(|k| k.at == At::Grave);
+        let (mut keeper_due, mut equip_due) = (c.keeper == Some(From_::Grave), c.equip.is_some_and(|e| e.0 == From_::Grave));
+        if let Some((a, with_keeper)) = first {
+            let mut cards: Vec<CardId> = a.iter().map(|&u| s.untap[u].card).collect();
+            let k = with_keeper;
+            if k { cards.push(grave_keeper?.card) }
+            if equip_due { cards.push(s.equip[c.equip?.1].0.card) }
+            pay(&mut pool, 2 * cards.len() as i32, 2, true)?;
+            steps.push(Step::Channel(cards));
+            if k {
+                let q = grave_keeper?;
+                pay(&mut pool, q.gen, q.green, false)?;
+                keepers += 1;
+                steps.push(Step::Cast(q.card, vec![]));
+                keeper_due = false;
+            }
+            if equip_due {
+                let q = &s.equip[c.equip?.1].0;
+                pay(&mut pool, q.gen, q.green, false)?;
+                steps.push(Step::Cast(q.card, vec![]));
+                (haste, equip_due) = (true, false);
+            }
+            if !haste && !s.swift { return None }
+            let mut a = a.to_vec();
+            a.sort_by_key(|&u| s.untap[u].cost());
+            for u in a { untap(u, &mut pool, keepers, haste, &mut steps)? }
+            recast(&mut pool, s.cmd_gen + if s.at == At::Command { 2 } else { self.pl[p as usize].tax }, &mut steps)?;
+        }
+        // Rofellos's Gift as the last card of a round needs a green card to show
+        let mut show = part(s.regrow[c.r0].card).reveal && !s.green_hand;
+        let mut total = [0; 2];
+        for round in 0..2 {
+            let mut cards: Vec<CardId> = vec![];
+            for &u in &c.set { if u_at[u] == At::Grave { cards.push(s.untap[u].card); u_at[u] = At::Hand } }
+            for r in c.extras.iter().map(|e| e.0).chain([c.r0]) { if r_at[r] == At::Grave { cards.push(s.regrow[r].card); r_at[r] = At::Hand } }
+            if round == 0 {
+                if keeper_due { cards.push(grave_keeper?.card) }
+                if equip_due { cards.push(s.equip[c.equip?.1].0.card) }
+                if show { cards.push(s.green_grave?); show = false }
+            }
+            pay(&mut pool, 2 * cards.len() as i32, 2, true)?;
+            steps.push(Step::Channel(cards));
+            if round == 0 && keeper_due {
+                let q = grave_keeper?;
+                pay(&mut pool, q.gen, q.green, false)?;
+                keepers += 1;
+                steps.push(Step::Cast(q.card, vec![]));
+            }
+            if round == 0 && equip_due {
+                let q = &s.equip[c.equip?.1].0;
+                pay(&mut pool, q.gen, q.green, false)?;
+                haste = true;
+                steps.push(Step::Cast(q.card, vec![]));
+            }
+            for &u in &c.set {
+                untap(u, &mut pool, keepers, haste, &mut steps)?;
+                u_at[u] = At::Grave;
+            }
+            for &(r, u) in &c.extras {
+                pay(&mut pool, s.regrow[r].gen, s.regrow[r].green, false)?;
+                r_at[r] = At::Grave;
+                steps.push(Step::Cast(s.regrow[r].card, vec![s.untap[u].card]));
+                untap(u, &mut pool, keepers, haste, &mut steps)?;
+            }
+            let r = &s.regrow[c.r0];
+            pay(&mut pool, r.gen, r.green, false)?;
+            r_at[c.r0] = At::Grave;
+            steps.push(Step::Cast(r.card, [me].into_iter().chain(c.twice.map(|u| s.untap[u].card)).collect()));
+            if let Some(u) = c.twice { untap(u, &mut pool, keepers, haste, &mut steps)? }
+            total[round] = pool[0] + pool[1];
+            steps.push(Step::Round);
+        }
+        let l = part(s.regrow[c.r0].card);
+        (total[1] > total[0] || total[1] == total[0] && l.gift && c.twice.is_some()).then_some(Plan { steps, net: total[1] - total[0] })
+    }
+    /// Is there a green card among the other pieces in hand?
+    fn green_piece(&self, s: &LoopState, r: usize) -> bool {
+        s.untap.iter().any(|u| u.at == At::Hand) || s.regrow.iter().enumerate().any(|(i, x)| i != r && x.at == At::Hand) || s.keeper.iter().any(|k| k.at == At::Hand)
+    }
+
+    // ---- the pilot's side
+    /// The loop that can start now. (Cheap when there is none in sight.)
+    pub fn loop_plan(&self, p: u8) -> Option<Arc<Plan>> {
+        let mut s = self.loop_state(p, None, false);
+        if self.best_net(p, &s).0 < 0 { return None }
+        s.pool = self.floated(p);
+        if let Some(k) = s.keeper.iter().find(|k| k.at == At::Hand) {
+            // the Forests that don't pay for it make twice as much
+            let h = self.pl[p as usize].hand.iter().position(|&c| c == k.card)?;
+            let a = Action::Cast(From::Hand(h), 0);
+            if self.legal(p, a) {
+                let mut g = self.probe();
+                (g.depth, g.in_loop) = (g.depth.max(3), true);
+                g.act(p, a);
+                s.keeper_pool = Some(g.floated(p));
+            }
+        }
+        self.solve(p, &s)
+    }
+    pub fn loop_ready(&self, p: u8) -> bool {
+        self.active == p && self.phase != Phase::Combat && !self.in_loop && self.deck(p).looper && self.pl[p as usize].alive && !self.pl[p as usize].endless && self.pl[p as usize].loops < 3 && self.loop_plan(p).is_some()
+    }
+    /// How near the loop is: 14 with cards for one that would gain mana, more if it can start next turn, much more if it can now.
+    fn loop_near(&self, p: u8, more: Option<CardId>) -> f32 {
+        let s = self.loop_state(p, more, false);
+        let (net, f) = self.best_net(p, &s);
+        let mut v = 14.0 * f * if net >= 1 { 1.0 + 0.02 * net.min(10) as f32 } else { 0.87f32.powi(1 - net) };
+        if s.at == At::Away { v *= 0.6 }
+        if net >= 0 && f == 1.0 && s.at != At::Away {
+            let mut s = self.loop_state(p, more, true);
+            if s.keeper.iter().any(|k| k.at == At::Hand) {
+                let mut q = s.pool;
+                if pay(&mut q, 3, 1, false).is_some() { q[0] += (s.grow[LANDS] - 4).max(0); s.keeper_pool = Some(q) }
+            }
+            if self.solve(p, &s).is_some() { v += 16.0 }
+        }
+        v
+    }
+    /// How much nearer to the loop this card in hand would bring its player.
+    pub(crate) fn loop_gain(&self, p: u8, card: CardId) -> f32 {
+        if !self.deck(p).looper { return 0.0 }
+        let d = self.def(card);
+        let mut v = if card == self.deck(p).commander { 6.0 } else { 0.0 };
+        if d.r.looped.as_ref().is_some_and(|l| !l.untap.is_empty() || l.regrow.is_some() || !l.modes.is_empty()) || d.r.keeper || self.is_haste_equip(card) {
+            v += (self.loop_near(p, Some(card)) - self.loop_near(p, None)).max(0.0);
+        }
+        v
+    }
+    pub(crate) fn shigeki_value(&self, p: u8) -> f32 {
+        let q = &self.pl[p as usize];
+        let mut v = -2.5 * q.owes.len() as f32;
+        if self.def(self.deck(p).commander).r.free_commander {
+            if q.endless { return v + 80.0 }
+            v += self.loop_near(p, None);
+            // the graveyard is a second hand, at {2} a card
+            v += 0.3 * q.gy.iter().filter(|&&c| self.def(c).types & LAND == 0).count().min(10) as f32;
+            if self.loop_ready(p) { v += 60.0 }
+        }
+        v
+    }
+
+    // ---- playing it
+    /// One step for real. False if it can't be done or was answered.
+    fn step(&mut self, p: u8, s: &Step) -> bool {
+        let find = |g: &Game, c: CardId| g.bf.iter().filter(|m| m.ctrl == p && m.card == c && !m.blank).map(|m| m.id).last();
+        let me = self.deck(p).commander;
+        match s {
+            Step::Float => self.float(p),
+            Step::Round => {}
+            Step::Cast(c, to) => {
+                let Some(h) = self.pl[p as usize].hand.iter().position(|x| x == c) else { return false };
+                let gift = to.len() > 1 && self.loop_part(*c).is_some_and(|l| l.gift);
+                let a = Action::Cast(From::Hand(h), gift as i32);
+                if !self.legal(p, a) || to.iter().any(|t| !self.pl[p as usize].gy.contains(t)) { return false }
+                self.chosen = to.clone();
+                self.act(p, a);
+                self.chosen.clear();
+                if self.fizzled || self.over { return false }
+                if self.def(*c).types & PERMANENT != 0 { return find(self, *c).is_some() }
+                return to.iter().all(|t| self.pl[p as usize].hand.contains(t));
+            }
+            Step::Commander => {
+                if !self.legal(p, Action::Cast(From::Cmd, 0)) { return false }
+                self.act(p, Action::Cast(From::Cmd, 0));
+                if self.fizzled || self.over { return false }
+                let Some(id) = find(self, me) else { return false };
+                return !self.breaks(p, &[id]);
+            }
+            Step::Equip(on) => {
+                let Some(t) = find(self, *on) else { return false };
+                let Some(e) = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.is_haste_equip(m.card)).min_by_key(|m| self.def(m.card).r.equip.as_ref().unwrap().cost.mv()).map(|m| (m.id, m.attached)) else { return false };
+                if e.1 != t {
+                    if !self.legal(p, Action::Equip(e.0, t)) { return false }
+                    self.act(p, Action::Equip(e.0, t));
+                }
+                return !self.breaks(p, &[t]);
+            }
+            Step::Crack | Step::Spin => {
+                let c = if *s == Step::Spin { Some(me) } else { self.bf.iter().find(|m| m.ctrl == p && self.loop_part(m.card).is_some_and(|l| l.crack)).map(|m| m.card) };
+                let Some(id) = c.and_then(|c| find(self, c)) else { return false };
+                if !self.legal(p, Action::Ability(id, 0, 0)) { return false }
+                self.act(p, Action::Ability(id, 0, 0));
+            }
+            Step::Channel(cards) => {
+                let Some(h) = self.pl[p as usize].hand.iter().position(|&c| c == me) else { return false };
+                let k = self.def(me).r.act.iter().position(|a| a.zone == Zone::Hand).unwrap() as u8;
+                let x = cards.len() as i32;
+                if cards.iter().any(|c| !self.pl[p as usize].gy.contains(c)) { return false }
+                let cost = self.act_cost(p, &self.def(me).r.act[k as usize], self.card_view(me, p), x);
+                if !self.can_pay(p, &cost, Some(&View { id: IN_HAND, ..self.card_view(me, p) }), 0) { return false }
+                self.chosen = cards.clone();
+                self.channel(p, h, k, x);
+                self.chosen.clear();
+            }
+        }
+        !self.over && self.pl[p as usize].alive
+    }
+    /// The loop: the way there and two rounds, really played. Then it is endless.
+    pub(super) fn start_loop(&mut self, p: u8) {
+        let Some(plan) = self.loop_plan(p) else { return };
+        self.pl[p as usize].loops += 1;
+        if self.depth > 0 {
+            // a trial: it will work
+            let me = self.deck(p).commander;
+            let q = &mut self.pl[p as usize];
+            q.gy.retain(|&c| c != me);
+            q.cmd_zone = false;
+            self.bf.retain(|m| m.card != me || m.ctrl != p);
+            if !self.pl[p as usize].hand.contains(&me) { self.pl[p as usize].hand.push(me) }
+            return self.endless(p, plan.net == 0);
+        }
+        say!(self, "  combo: Shigeki's loop, {} per round", if plan.net > 0 { format!("+{} mana", plan.net) } else { "a card for an opponent".into() });
+        self.in_loop = true;
+        let (mut ends, mut ok) = (vec![], true);
+        let last = plan.steps.iter().rposition(|s| matches!(s, Step::Channel(_))).unwrap();
+        for (k, s) in plan.steps.iter().enumerate() {
+            // Shigeki is discarded to come back, except in an opening that sends it to the command zone
+            self.pl[p as usize].stays_down = k == last || !matches!(plan.steps[k + 1..last.max(k + 1)].iter().find(|s| matches!(s, Step::Commander | Step::Channel(_))), Some(Step::Commander));
+            if !self.step(p, s) { ok = false; break }
+            if *s == Step::Round { ends.push(self.pl[p as usize].pool.iter().sum::<i32>()) }
+        }
+        self.in_loop = false;
+        if !ok || ends.len() < 2 || ends[1] < ends[0] || ends[1] == ends[0] && plan.net > 0 {
+            say!(self, "    the loop is broken");
+            // left in the graveyard only if it can come back at once
+            let me = self.deck(p).commander;
+            let back = self.pl[p as usize].gy.contains(&me) && self.can_regrow_commander(p);
+            self.pl[p as usize].stays_down = back;
+            self.settle();
+            return;
+        }
+        self.endless(p, plan.net == 0);
+    }
+    fn can_regrow_commander(&self, p: u8) -> bool {
+        let me = self.deck(p).commander;
+        let h = &self.pl[p as usize].hand;
+        (0..h.len()).any(|k| self.regrows(p, h[k], me) && self.can_pay(p, &self.spell_cost(p, h[k], From::Hand(k), 0), Some(&self.card_view(h[k], p)), 0)
+            && (!self.loop_part(h[k]).unwrap().reveal || h.iter().enumerate().any(|(i, &c)| i != k && self.def(c).colors & 16 != 0)))
+    }
+
+    /// What wins with these cards, all of which can be cast again every round. 3: each opponent draws their library (a gift each
+    /// round), 2: each opponent's library is milled. `free`: there is mana for more than the loop.
+    fn outlet(&self, p: u8, cards: &[CardId], free: bool) -> Option<(u8, CardId)> {
+        let role = |r: &str| cards.iter().copied().find(|&c| self.loop_part(c).is_some_and(|l| l.role == r));
+        let named = |n: &str| self.db.index.get(n).copied().filter(|c| cards.contains(c));
+        let stuff = |c: CardId| self.def(c).types & (ARTIFACT | ENCHANTMENT) != 0 && !self.def(c).legendary;
+        let stuffs = cards.iter().filter(|&&c| stuff(c)).count();
+        let haste = self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.activation_haste) || cards.iter().any(|&c| self.def(c).r.activation_haste || self.is_haste_equip(c));
+        let wear = role("wear");
+        let zap = role("recycle_with").or(wear).or(named("Beast Within"));
+        let peerless = cards.iter().copied().find(|&c| self.loop_part(c).is_some_and(|l| l.gift && l.regrow.is_some()));
+        if let Some(c) = peerless {
+            // it needs a second permanent card in the graveyard every round: one that sacrifices itself, or that a spell destroys
+            let again = role("recycle").is_some() || role("recycle_with").is_some() && stuffs >= 1 || cards.iter().any(|&c| self.loop_part(c).is_some_and(|l| l.crack)) && haste
+                || wear.is_some() && stuffs >= 1 || named("Beast Within").is_some() && cards.iter().any(|&c| self.def(c).types & (CREATURE | ARTIFACT | ENCHANTMENT) != 0 && !self.def(c).legendary);
+            if !free || again { return Some((3, c)) }
+        }
+        if !free { return None }
+        if let (Some(c), true) = (wear, stuffs >= 2) { return Some((3, c)) }
+        if let (Some(c), true) = (role("mill"), zap.is_some()) { return Some((2, c)) }
+        None
+    }
+    /// Can it go through the whole library with endless mana?
+    fn digs(&self, p: u8, cards: &[CardId]) -> bool {
+        let spins = !self.totem() && (self.bf.iter().any(|m| m.ctrl == p && !m.blank && (self.def(m.card).r.activation_haste || self.is_haste_equip(m.card))) || cards.iter().any(|&c| self.def(c).r.activation_haste || self.is_haste_equip(c)));
+        spins || cards.iter().any(|&c| self.loop_part(c).is_some_and(|l| l.role == "dig"))
+    }
+    /// The loop runs. Every round the Channel returns every nonlegendary card in the graveyard.
+    fn endless(&mut self, p: u8, draw_out: bool) {
+        let me = self.deck(p).commander;
+        let all = |g: &Game| -> Vec<CardId> {
+            let q = &g.pl[p as usize];
+            q.hand.iter().chain(&q.gy).copied().chain(g.bf.iter().filter(|m| m.owner == p && m.ctrl == p && !m.blank && !m.copy).map(|m| m.card)).filter(|&c| c != me).collect()
+        };
+        let mut cards = all(self);
+        let mut out = self.outlet(p, &cards, !draw_out);
+        if out.is_none() && !draw_out {
+            let creature = |g: &Game, c: CardId| g.def(c).types & CREATURE != 0;
+            let tutor = cards.iter().any(|&c| self.loop_part(c).is_some_and(|l| l.role == "tutor") || self.def(c).name == "Chord of Calling");
+            if tutor && !self.digs(p, &cards) {
+                // creatures to hand, one a round: what gets on from there?
+                let mut more = cards.clone();
+                more.extend(self.pl[p as usize].library.iter().copied().filter(|&c| creature(self, c)));
+                if self.outlet(p, &more, true).is_some() || self.digs(p, &more) {
+                    let q = &mut self.pl[p as usize];
+                    let (yes, no): (Vec<CardId>, Vec<CardId>) = q.library.iter().copied().partition(|&c| self.db.cards[c as usize].types & CREATURE != 0);
+                    q.library = no;
+                    q.hand.extend(yes);
+                    say!(self, "    every creature card from the library to hand");
+                    cards = all(self);
+                    out = self.outlet(p, &cards, true);
+                }
+            }
+            if out.is_none() && self.digs(p, &cards) {
+                let mut n = 0;
+                while out.is_none() {
+                    let Some(c) = self.pl[p as usize].library.pop() else { break };
+                    self.pl[p as usize].gy.push(c);
+                    cards.push(c);
+                    n += 1;
+                    out = self.outlet(p, &cards, true);
+                }
+                self.pl[p as usize].known_top = false;
+                say!(self, "    goes through {n} cards of the library");
+            }
+        }
+        let (kind, card) = out.unwrap_or((1, me));
+        if self.stats.looped[p as usize].1 < kind && self.depth == 0 { self.stats.looped[p as usize] = (self.turn, kind) }
+        // answers to the spell that wins: it comes back every round, so all of them are needed
+        if kind > 1 { for _ in 0..12 { if !self.countered(p, card, 0) { break } } }
+        let q = &mut self.pl[p as usize];
+        q.endless = true;
+        if !draw_out {
+            q.pool[4] += 200;
+            // the last Channel leaves only what is needed for it
+            let db = self.db;
+            let (up, down): (Vec<CardId>, Vec<CardId>) = q.gy.iter().partition(|&&c| !db.cards[c as usize].legendary);
+            q.gy = down;
+            q.hand.extend(up);
+        }
+        match kind {
+            3 => {
+                say!(self, "    {} with a gift, again and again: each opponent draws a whole library", self.def(card).name);
+                for o in self.opps(p) {
+                    let n = self.pl[o as usize].library.len() as i32 + 1;
+                    if self.depth == 0 { self.draw(o, n) } else if !self.has(o, |r| r.cant_lose) { self.pl[o as usize].life = -999 }
+                }
+            }
+            2 => {
+                say!(self, "    {} again and again: each opponent's library is milled away", self.def(card).name);
+                for o in self.opps(p) {
+                    let o = &mut self.pl[o as usize];
+                    o.gy.append(&mut o.library);
+                }
+            }
+            _ => say!(self, "    endless mana"),
+        }
+        self.settle();
+    }
+
+    // ---- Channel
+    pub fn can_channel(&self, p: u8, h: usize, k: u8, x: i32) -> bool {
+        let q = &self.pl[p as usize];
+        let Some(&c) = q.hand.get(h) else { return false };
+        let Some(a) = self.def(c).r.act.get(k as usize).filter(|a| a.zone == Zone::Hand && a.cost.x > 0) else { return false };
+        let v = View { id: IN_HAND, ..self.card_view(c, p) };
+        x >= 1 && q.gy.iter().filter(|&&c| !self.def(c).legendary).count() as i32 >= x && self.can_pay(p, &self.act_cost(p, a, v, x), Some(&v), 0)
+    }
+    pub(super) fn channel(&mut self, p: u8, h: usize, k: u8, x: i32) {
+        let card = self.pl[p as usize].hand[h];
+        let v = View { id: IN_HAND, ..self.card_view(card, p) };
+        let a = &self.def(card).r.act[k as usize];
+        self.pay(p, &self.act_cost(p, a, v, x), Some(&v), 0);
+        self.pl[p as usize].hand.remove(h);
+        say!(self, "  Channel {} (X={x})", self.def(card).name);
+        // it is discarded as a cost, the targets are chosen before: it can't be one (and is legendary)
+        let mut c = self.ctx(p, v);
+        c.x = x;
+        self.run(&a.fx, &mut c);
+        self.pl[p as usize].gy.push(card);
+        if !self.in_loop { self.pl[p as usize].stays_down = self.can_regrow_commander(p) }
+        self.settle();
+    }
+    /// A commander whose owner lets it go anywhere: from the graveyard or exile to the command zone, unless it is to come back.
+    pub(super) fn commander_up(&mut self) {
+        for p in 0..self.pl.len() {
+            let c = self.deck(p as u8).commander;
+            if !self.def(c).r.free_commander { continue }
+            let q = &mut self.pl[p];
+            if let Some(k) = q.gone.iter().position(|&x| x == c) { q.gone.remove(k); q.cmd_zone = true }
+            match q.gy.iter().position(|&x| x == c) {
+                Some(k) if !q.stays_down => { q.gy.remove(k); q.cmd_zone = true }
+                None => q.stays_down = false,
+                _ => {}
+            }
+        }
+    }
+
+    // ---- what lands and creatures make
+    pub(super) fn refresh_shigeki(&mut self) {
+        let keepers = if self.db.any_land_mana { self.bf.iter().filter(|m| !m.blank && self.def(m.card).r.keeper).count() as i32 } else { 0 };
+        let auras: Vec<(u32, i32)> = if self.db.any_land_mana { self.bf.iter().filter(|m| !m.blank && m.attached != 0).map(|m| (m.attached, self.def(m.card).r.land_mana)).filter(|a| a.1 > 0).collect() } else { vec![] };
+        let swift: u8 = self.bf.iter().filter(|m| !m.blank && self.def(m.card).r.activation_haste).fold(0, |a, m| a | 1 << m.ctrl);
+        let keepable = self.db.keepable;
+        for m in &mut self.bf {
+            m.swift = swift >> m.ctrl & 1 == 1 && m.types & CREATURE != 0;
+            m.plus = if m.types & LAND == 0 { 0 } else { auras.iter().filter(|a| a.0 == m.id).map(|a| a.1).sum::<i32>() + if m.subs & keepable != 0 { keepers } else { 0 } };
+        }
+    }
+    /// The most that one of p's Forests makes.
+    pub(super) fn best_forest(&self, p: u8) -> i32 {
+        self.bf.iter().filter(|m| m.ctrl == p && m.types & LAND != 0 && m.subs & self.db.forest != 0 && !m.moon).map(|m| 1 + m.plus).max().unwrap_or(0)
+    }
+    /// Joraga Treespeaker's last level gives other Elves its mana ability.
+    pub(super) fn level_mana(&self, i: usize) -> i32 {
+        let p = self.bf[i].ctrl;
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.level_grant.as_ref().filter(|g| m.charge >= g.1).map(|g| (m.id, g)))
+            .filter(|(id, g)| self.fits_at(&g.0, i, p, *id)).map(|(_, g)| g.2).max().unwrap_or(0)
+    }
+    /// The mana of the permanent at i, n by its own text.
+    pub(crate) fn mana_with(&self, i: usize, n: i32) -> i32 {
+        let m = &self.bf[i];
+        let r = &self.def(m.card).r;
+        let n = if m.blank && m.lizard { 0 } else if r.arbor { self.best_forest(m.ctrl) } else if r.level_grant.is_some() && m.charge < 1 { 0 } else { n };
+        n.max(self.level_mana(i)) + if n > 0 { m.plus } else { 0 }
+    }
+    /// The part of an ability's cost that mana for abilities of creatures pays, and who makes it. It goes first.
+    pub(super) fn creature_mana(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> Option<(Cost, Vec<usize>)> {
+        let v = spell.filter(|v| v.id != 0 && v.types & CREATURE != 0)?;
+        let (mut rest, mut used) = (*cost, vec![]);
+        for (i, m) in self.bf.iter().enumerate() {
+            if m.ctrl != p || m.id == skip || rest.mv() == 0 || !self.pays_abilities(m) { continue }
+            let a = self.def(m.card).r.mana.iter().find(|a| a.abil_only)?;
+            if a.only.as_ref().is_some_and(|f| !self.fits(f, v, p, 0)) { continue }
+            let mut n = a.n;
+            // one colour
+            if let Some(c) = (0..5).max_by_key(|&c| rest.c[c]) { let k = n.min(rest.c[c] as i32); rest.c[c] -= k as u8; n -= k }
+            rest.g -= n.min(rest.g as i32) as u8;
+            used.push(i);
+        }
+        (!used.is_empty()).then_some((rest, used))
+    }
+    /// An Aura that makes a land better: one of your own, the best to untap again. None: another kind of Aura.
+    pub(crate) fn pick_land_aura(&self, p: u8, q: &Equip, id: u32) -> Option<Option<usize>> {
+        let f = q.aura.as_ref()?;
+        if q.moon || !f.0.iter().all(|f| f.types & LAND != 0 || f.sub == self.db.forest) { return None }
+        Some((0..self.bf.len()).filter(|&i| {
+            let m = &self.bf[i];
+            m.ctrl == p && m.types & LAND != 0 && !m.moon && self.targetable(i, p) && self.def(m.card).r.mana.iter().any(|a| a.c == "G") && self.fits(f, &self.view(i), p, id)
+        }).max_by_key(|&i| { let m = &self.bf[i]; (m.subs & self.db.forest != 0, m.types & BASIC != 0, !m.tapped, m.plus, std::cmp::Reverse(m.id)) }))
+    }
+
+    /// A creature that would be sacrificed for the mana to equip it
+    pub(super) fn kept(&self, t: u32) -> u32 {
+        if self.db.any_shigeki && self.idx(t).is_some_and(|i| self.def(self.bf[i].card).r.mana.iter().any(|a| a.no_tap)) { t } else { 0 }
+    }
+
+    // ---- defence
+    pub(crate) fn shielded(&self, p: u8) -> bool { self.db.any_shigeki && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.shield) }
+    pub(crate) fn kept_off(&self, i: usize, q: u8) -> bool {
+        self.bf.iter().any(|m| m.ctrl == q && !m.blank && self.def(m.card).r.no_attack.as_ref().is_some_and(|f| self.fits_at(f, i, q, 0)))
+    }
+    /// Could the next attacks kill?
+    pub(crate) fn in_danger(&self, p: u8) -> bool { self.danger(p) >= 8.0 }
+    /// Veil of Summer, once a counterspell is aimed at one's own spell.
+    pub(super) fn veil_answers(&mut self, p: u8) -> bool {
+        if !self.db.any_shigeki { return false }
+        let Some(h) = self.pl[p as usize].hand.iter().position(|&c| self.def(c).r.veil) else { return false };
+        let a = Action::Cast(From::Hand(h), 0);
+        if !self.legal(p, a) { return false }
+        say!(self, "  {} responds:", self.name(p));
+        let keep = std::mem::take(&mut self.chosen);
+        self.act(p, a);
+        self.chosen = keep;
+        self.fizzled = false;
+        self.pl[p as usize].veil
+    }
+    pub(super) fn upkeep_costs(&mut self, p: u8) {
+        for k in std::mem::take(&mut self.pl[p as usize].owes) {
+            if self.can_pay(p, &k, None, 0) { self.pay(p, &k, None, 0); say!(self, "  pays {} it owes", k.mv()) }
+            else if !self.has(p, |r| r.cant_lose) {
+                say!(self, "  can't pay {} it owes", k.mv());
+                self.pl[p as usize].life = -999;
+                self.settle();
+                return;
+            }
+        }
+        let ids: Vec<u32> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && (self.def(m.card).r.cumulative.is_some() || self.def(m.card).r.cumulative_life > 0)).map(|m| m.id).collect();
+        for id in ids {
+            let Some(i) = self.idx(id) else { continue };
+            self.bf[i].age += 1;
+            let (r, age) = (&self.def(self.bf[i].card).r, self.bf[i].age);
+            let mut k = r.cumulative.unwrap_or_default();
+            k.g = (k.g as i32 * age) as u8;
+            let life = r.cumulative_life * age;
+            let mut g = self.probe();
+            g.bf[i].blank = true;
+            g.bf.remove(i);
+            // is it still needed?
+            let risk = g.danger(p) - self.danger(p);
+            let want = self.pl[p as usize].life > life && if life > 0 { risk >= 6.0 } else { age == 1 || risk > 1.2 * k.mv() as f32 };
+            if want && self.can_pay(p, &k, None, 0) {
+                self.pay(p, &k, None, 0);
+                self.pl[p as usize].life -= life;
+                say!(self, "  keeps {} for {}", self.def(self.bf[i].card).name, if life > 0 { format!("{life} life") } else { format!("{} mana", k.mv()) });
+            } else {
+                say!(self, "  gives up {}", self.def(self.bf[i].card).name);
+                self.leave(i, How::Sacrifice);
+            }
+        }
+        self.settle();
+    }
+
+    // ---- effects
+    fn quick_worth(&self, p: u8, c: CardId) -> f32 { self.want(p, c) + self.loop_gain(p, c) }
+    /// Different cards that match, the most promising first.
+    fn picks(&self, p: u8, zone: &[CardId], f: &Filter, n: usize) -> Vec<CardId> {
+        let mut v: Vec<CardId> = zone.to_vec();
+        v.sort();
+        v.dedup();
+        v.retain(|&c| self.fits(f, &self.card_view(c, p), p, 0));
+        let mut v: Vec<(f32, CardId)> = v.into_iter().map(|c| (self.quick_worth(p, c), c)).collect();
+        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.truncate(n);
+        v.into_iter().map(|x| x.1).collect()
+    }
+    fn from_grave(&mut self, p: u8, c: CardId) -> bool {
+        let q = &mut self.pl[p as usize];
+        let Some(k) = q.gy.iter().position(|&x| x == c) else { return false };
+        q.gy.remove(k);
+        q.hand.push(c);
+        say!(self, "    returns {}", self.def(c).name);
+        true
+    }
+    fn from_library(&mut self, p: u8, c: CardId) -> bool {
+        let q = &mut self.pl[p as usize];
+        let Some(k) = q.library.iter().position(|&x| x == c) else { return false };
+        q.library.remove(k);
+        say!(self, "    finds {}", self.def(c).name);
+        true
+    }
+    /// The top n cards, revealed.
+    fn reveal(&mut self, p: u8, n: i32) -> Vec<CardId> {
+        let v: Vec<CardId> = (0..n).map_while(|_| self.pop_top(p)).collect();
+        if self.log.is_some() { say!(self, "    reveals {}", v.iter().map(|&c| self.def(c).name.as_str()).collect::<Vec<_>>().join(", ")) }
+        v
+    }
+    pub(super) fn apply_shigeki(&mut self, fx: &'static Fx, c: &mut Ctx) {
+        let me = c.ctrl;
+        match fx {
+            Fx::Recover { f, n, modes } => {
+                let n = self.num(n, c);
+                let chosen = std::mem::take(&mut self.chosen);
+                if !chosen.is_empty() { for k in chosen { self.from_grave(me, k); } return }
+                if n > 2 || !modes.is_empty() || self.depth > 0 || self.playout {
+                    // one after the other, each the best that is left
+                    let mut left: Vec<&Filter> = modes.iter().collect();
+                    for _ in 0..n {
+                        let q = &self.pl[me as usize].gy;
+                        let best = if modes.is_empty() { self.picks(me, q, f, 1).first().copied() } else {
+                            let all: Vec<CardId> = left.iter().flat_map(|f| self.picks(me, q, f, 1)).collect();
+                            all.into_iter().max_by(|&a, &b| self.quick_worth(me, a).total_cmp(&self.quick_worth(me, b)))
+                        };
+                        let Some(k) = best else { break };
+                        if let Some(i) = left.iter().position(|f| self.fits(f, &self.card_view(k, me), me, 0)) { left.remove(i); }
+                        self.from_grave(me, k);
+                    }
+                    return;
+                }
+                for _ in 0..n {
+                    let v = self.picks(me, &self.pl[me as usize].gy, f, 5);
+                    if v.is_empty() { return }
+                    let k = self.try_each(me, v.len(), |g, k| { g.from_grave(me, v[k]); });
+                    self.from_grave(me, v[k]);
+                }
+            }
+            Fx::UntapAll { f } => {
+                if self.active == me && self.phase != Phase::Combat { self.float_lands(me, f, c) }
+                for i in 0..self.bf.len() { if self.fits_at(f, i, me, c.src.id) { self.bf[i].tapped = false } }
+            }
+            Fx::AnimateLands => for m in self.bf.iter_mut().filter(|m| m.ctrl == me && m.types & LAND != 0) {
+                m.crewed = true;
+                m.tbase = Some([2, 2]);
+            },
+            Fx::CollectEvidence { n } => {
+                let mut v: Vec<(f32, CardId)> = self.pl[me as usize].gy.iter().map(|&k| (self.quick_worth(me, k), k)).collect();
+                v.sort_by(|a, b| (a.0 / self.def(a.1).mv.max(1) as f32 + (self.def(a.1).mv == 0) as u8 as f32 * 99.0).total_cmp(&(b.0 / self.def(b.1).mv.max(1) as f32 + (self.def(b.1).mv == 0) as u8 as f32 * 99.0)));
+                let (mut sum, mut out) = (0, vec![]);
+                for x in v { if sum >= *n { break } sum += self.def(x.1).mv; out.push(x) }
+                // whatever wasn't needed after all stays, the most useful first
+                out.sort_by(|a, b| b.0.total_cmp(&a.0));
+                out.retain(|x| { let mv = self.def(x.1).mv; if sum - mv >= *n { sum -= mv; false } else { true } });
+                for (_, k) in out {
+                    let q = &mut self.pl[me as usize];
+                    let i = q.gy.iter().position(|&x| x == k).unwrap();
+                    q.gy.remove(i);
+                    q.gone.push(k);
+                    say!(self, "    exiles {}", self.def(k).name);
+                }
+            }
+            Fx::Spin { n } => {
+                let mut v = self.reveal(me, *n);
+                let land = v.iter().enumerate().filter(|(_, &k)| self.def(k).types & LAND != 0 && !(self.def(k).r.refuge && !self.in_danger(me)))
+                    .max_by_key(|(_, &k)| (self.def(k).r.refuge, self.def(k).r.mana.iter().any(|a| a.c == "G"), self.def(k).types & BASIC != 0)).map(|x| x.0);
+                let land = land.map(|i| v.remove(i));
+                self.pl[me as usize].gy.extend(v);
+                if let Some(k) = land { self.enter(k, me, me, 0, true, false, None); }
+            }
+            Fx::MillPick { n, f } => {
+                let v = self.reveal(me, *n);
+                self.pl[me as usize].gy.extend(&v);
+                let p = self.picks(me, &v, f, 4);
+                if p.is_empty() { return }
+                let k = self.try_each(me, p.len(), |g, k| { g.from_grave(me, p[k]); });
+                self.from_grave(me, p[k]);
+            }
+            Fx::WindingWay { n } => {
+                // chosen before the cards are seen: whatever there is more of among what the player lacks
+                let l = &self.pl[me as usize].library;
+                let part = |t: u8| {
+                    let w: f32 = l.iter().filter(|&&k| self.def(k).types & t != 0).map(|&k| self.quick_worth(me, k)).sum();
+                    w / l.len().max(1) as f32
+                };
+                let t = if part(CREATURE) > part(LAND) { CREATURE } else { LAND };
+                say!(self, "    chooses {}", if t == LAND { "land" } else { "creature" });
+                for k in self.reveal(me, *n) {
+                    let q = &mut self.pl[me as usize];
+                    if self.db.cards[k as usize].types & t != 0 { q.hand.push(k) } else { q.gy.push(k) }
+                }
+            }
+            Fx::Reunion => {
+                let q = &self.pl[me as usize];
+                let f = Filter::try_from(format!("creature mv<={}", c.x)).unwrap();
+                let v = self.picks(me, &q.library, &f, 8);
+                let subs: Vec<u128> = self.bf.iter().filter(|m| m.ctrl == me && m.types & CREATURE != 0).map(|m| m.subs).chain(q.hand.iter().map(|&k| self.def(k)).filter(|d| d.types & CREATURE != 0).map(|d| d.subs)).collect();
+                let kin = |k: CardId| (0..128).any(|b| self.def(k).subs >> b & 1 == 1 && subs.iter().filter(|s| *s >> b & 1 == 1).count() >= 2);
+                let v: Vec<(CardId, bool)> = v.into_iter().map(|k| (k, kin(k))).collect();
+                let go = |g: &mut Game, k: usize| {
+                    let (card, field) = v[k];
+                    g.from_library(me, card);
+                    if field { g.enter(card, me, me, 0, false, false, None); } else { g.pl[me as usize].hand.push(card) }
+                };
+                if !v.is_empty() {
+                    let k = self.try_each(me, v.len(), go);
+                    go(self, k);
+                }
+                self.shuffle_library(me);
+            }
+            Fx::Uncage => {
+                let f = Filter::try_from(format!("creature mv<={} mv>={}", c.x, c.x)).unwrap();
+                for _ in 0..c.x {
+                    let Some(&k) = self.picks(me, &self.pl[me as usize].library, &f, 1).first() else { break };
+                    self.from_library(me, k);
+                    self.pl[me as usize].hand.push(k);
+                }
+                self.shuffle_library(me);
+            }
+            Fx::FetchBest { f, to, tapped } => {
+                let v = self.picks(me, &self.pl[me as usize].library, f, 6);
+                // (a land that this may find goes onto the battlefield, anything else to hand)
+                let go = |g: &mut Game, k: usize| {
+                    g.from_library(me, v[k]);
+                    if *to == To::Battlefield || g.def(v[k]).types & LAND != 0 && *tapped { g.enter(v[k], me, me, 0, *tapped, false, None); } else { g.pl[me as usize].hand.push(v[k]) }
+                };
+                if !v.is_empty() {
+                    let k = self.try_each(me, v.len(), go);
+                    go(self, k);
+                }
+                self.shuffle_library(me);
+            }
+            Fx::ShuffleAway { f } => {
+                if let Some(i) = self.idx(c.src.id) { self.leave(i, How::Exile) }
+                if let Some(i) = self.pick_removal_target(&Sel::Target(f.clone()), How::Bottom, c) {
+                    let Some(i) = self.targeted(i, me) else { return };
+                    let o = self.bf[i].owner;
+                    say!(self, "    shuffles away {}", self.def(self.bf[i].card).name);
+                    self.leave(i, How::Bottom);
+                    self.shuffle_library(o);
+                }
+            }
+            Fx::Owe { cost } => self.pl[me as usize].owes.push(*cost),
+            Fx::Fog => { self.fog = true; say!(self, "    no combat damage this turn") }
+            Fx::VeilTurn => {
+                self.pl[me as usize].veil = true;
+                if self.cond(&Cond::OppCastDark, c) { self.draw(me, 1) }
+            }
+            Fx::Lizard => if let Some(i) = self.idx(c.it.id) {
+                say!(self, "    {} is a 4/4 Lizard", self.def(self.bf[i].card).name);
+                self.bf[i].lizard = true;
+            },
+            _ => unreachable!(),
+        }
+    }
+    /// Before an untap effect resolves: the matching lands are tapped for mana.
+    fn float_lands(&mut self, p: u8, f: &Filter, c: &Ctx) {
+        for s in self.sources(p, None, 0) {
+            if self.bf[s.i].types & LAND == 0 || s.filter.is_some() || s.life > 0 || !self.fits_at(f, s.i, p, c.src.id) { continue }
+            self.bf[s.i].tapped = true;
+            self.pl[p as usize].pool[if s.mask & 16 != 0 { 4 } else { 5 }] += s.n;
+        }
+    }
+}

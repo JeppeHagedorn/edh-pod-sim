@@ -198,6 +198,12 @@ impl Game {
             }
             Action::Cycle(h) => new("cycle", Some(self.pl[p as usize].hand[h]), 0, 0, String::new()),
             Action::Combo(k) => new("ability", Some(self.db.combos[k].need[0].cards[0]), 0, self.db.combos[k].cost.mv(), format!("combo: {}", self.db.combos[k].name)),
+            Action::Loop => new("ability", Some(self.deck(p).commander), 0, 0, "the endless loop".into()),
+            Action::HandAbilityX(h, k, x) => {
+                let c = self.pl[p as usize].hand[h];
+                let a = &self.def(c).r.act[k as usize];
+                new("ability", Some(c), 0, self.act_cost(p, a, self.card_view(c, p), x).mv(), format!("X = {x}, from hand"))
+            }
             _ => new("pass", None, 0, 0, String::new()),
         }
     }

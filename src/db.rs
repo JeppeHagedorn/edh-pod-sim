@@ -154,6 +154,7 @@ pub struct F {
     pub has_x: bool,
     /// "mv<=x": the X of the spell that searches (Search and Tutor only)
     pub mv_x: bool,
+    pub legendary: Option<bool>,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -217,6 +218,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             "from_hand" => f.from_hand = true,
             "has_x" => f.has_x = true,
             "mv<=x" => f.mv_x = true,
+            "legendary" => f.legendary = Some(true),
+            "nonlegendary" => f.legendary = Some(false),
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -325,6 +328,10 @@ pub enum Num {
     // --- alexios
     // --- lightpaws
     // --- shigeki
+    /// matching cards in your hand
+    HandCount(Filter),
+    /// the most black permanents that one opponent controls
+    BlackPerms,
     // --- end
 }
 impl Default for Num {
@@ -349,6 +356,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
     if let Some(r) = s.strip_prefix("oppgy#") { return Ok(Num::OppGyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("power#") { return Ok(Num::PowerSum(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("half ") { return Ok(Num::Half(Box::new(parse_num(r)?))) }
+    if let Some(r) = s.strip_prefix("hand#") { return Ok(Num::HandCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("gy#") { return Ok(Num::GyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix('#') { return Ok(Num::Count(r.to_string().try_into()?)) }
     Ok(match s {
@@ -379,6 +387,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- alexios
         // --- lightpaws
         // --- shigeki
+        "black_perms" => Num::BlackPerms,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -461,6 +470,10 @@ pub enum Cond {
     // --- alexios
     // --- lightpaws
     // --- shigeki
+    /// four or more card types among the cards in your graveyard
+    Delirium,
+    /// an opponent cast a blue or black spell this turn
+    OppCastDark,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -509,6 +522,8 @@ impl TryFrom<String> for Cond {
             // --- alexios
             // --- lightpaws
             // --- shigeki
+            "delirium" => Cond::Delirium,
+            "opp_cast_dark" => Cond::OppCastDark,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -958,6 +973,38 @@ pub enum Fx {
     // --- alexios
     // --- lightpaws
     // --- shigeki
+    /// up to n matching cards from the graveyard to hand, the pilot's choice; `modes`: each card by another one of these ("choose up to
+    /// two"). A loop says which (`Game::chosen`)
+    Recover { f: Filter, #[serde(default)] n: Num, #[serde(default)] modes: Vec<Filter> },
+    /// untap all matching permanents; in its own main phase the player taps the lands among them for mana first
+    UntapAll { f: Filter },
+    /// lands you control are 2/2 creatures until end of turn
+    AnimateLands,
+    /// exile cards with total mana value n from the graveyard, the least useful ones
+    CollectEvidence { n: i32 },
+    /// Shigeki: reveal the top n, a land may enter tapped, the others go to the graveyard
+    Spin { n: i32 },
+    /// the top n: one matching card may go to hand (each likely one tried), the others to the graveyard
+    MillPick { n: i32, f: Filter },
+    /// choose creature or land: all of them among the top n to hand, the others to the graveyard
+    WindingWay { n: i32 },
+    /// Celestial Reunion: a creature card with mana value <= X to hand; onto the battlefield if it shares a type with two other
+    /// creatures that you control or hold
+    Reunion,
+    /// up to X creature cards with different names and mana value X
+    Uncage,
+    /// one matching card from the library, each kind tried
+    FetchBest { f: Filter, #[serde(default)] to: To, #[serde(default)] tapped: bool },
+    /// a target creature is shuffled into its owner's library
+    ShuffleAway { f: Filter },
+    /// pay this at your next upkeep or lose the game
+    Owe { cost: Cost },
+    /// no combat damage this turn
+    Fog,
+    /// Veil of Summer: your spells can't be countered this turn; a card if an opponent cast a blue or black spell this turn
+    VeilTurn,
+    /// "it" loses all abilities and is a green Lizard creature 4/4 for good
+    Lizard,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1183,6 +1230,12 @@ pub struct ManaAb {
     pub taps_creature: bool,
     /// all of it in one colour
     pub same: bool,
+    /// only for abilities, never for spells (with `only`)
+    pub abil_only: bool,
+    /// a spell paid with it can't be countered
+    pub sure: bool,
+    /// it doesn't tap (Eldrazi Spawn: "Sacrifice this creature: Add {C}")
+    pub no_tap: bool,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -1233,6 +1286,8 @@ pub struct Equip {
     /// Aura: the permanent is a colourless land with "{T}: Add {C}" and nothing else
     #[serde(default)]
     pub moon: bool,
+    #[serde(default)]
+    pub ward: Option<Cost>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -1285,6 +1340,26 @@ pub struct Mode {
     pub cost: Cost,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
+}
+
+/// A card's part in Shigeki's loop (src/shigeki.rs).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct LoopPart {
+    /// it untaps "basics", "lands" or "forests" (`crack`: a creature that is tapped and sacrificed for it)
+    pub untap: String,
+    pub crack: bool,
+    /// it returns n matching cards from the graveyard to hand; `modes`: each by another one of these
+    pub regrow: Option<Filter>,
+    pub n: i32,
+    pub modes: Vec<Filter>,
+    /// an opponent draws a card when it returns two
+    pub gift: bool,
+    /// needs another green card in hand
+    pub reveal: bool,
+    /// with endless mana: "dig" (goes through the library), "tutor" (finds a creature), "recycle" (a permanent that sacrifices itself),
+    /// "mill" (mills a player and stays), "clue" (makes artifacts), "wear" (destroys two for a gift)
+    pub role: String,
 }
 
 /// One entry of data/cards.json.
@@ -1483,6 +1558,35 @@ pub struct Rules {
     // --- alexios
     // --- lightpaws
     // --- shigeki
+    /// its owner may let it go to any zone although it is a commander (it wants to be in hand or in the graveyard)
+    pub free_commander: bool,
+    /// "{T}: untap target Forest": as much mana as the best Forest makes
+    pub arbor: bool,
+    /// a Mountain, Forest or Plains tapped for mana gives its player one more
+    pub keeper: bool,
+    /// abilities of your creatures can be activated as though they had haste
+    pub activation_haste: bool,
+    /// with that many counters, matching permanents have "{T}: add that much" (levels): filter, counters, mana
+    pub level_grant: Option<(Filter, i32, i32)>,
+    /// players can cast spells only during their own turns
+    pub own_turn_spells: bool,
+    /// all damage to its controller is prevented
+    pub shield: bool,
+    /// a land that the pilot plays only in danger
+    pub refuge: bool,
+    /// matching creatures can't attack its controller
+    pub no_attack: Option<Filter>,
+    /// cumulative upkeep: mana or life
+    pub cumulative: Option<Cost>,
+    pub cumulative_life: i32,
+    /// cast in response to a counterspell
+    pub veil: bool,
+    /// Aura on a land: that much more mana from it
+    pub land_mana: i32,
+    /// the kicker (gift, entwine, collect evidence) may only be chosen if this holds
+    pub kick_if: Option<Cond>,
+    /// what the card does in Shigeki's loop
+    pub looped: Option<LoopPart>,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -1580,6 +1684,8 @@ pub struct Deck {
     pub recursion: f32,
     /// combos it has all the pieces for
     pub combos: Vec<usize>,
+    /// its commander is Shigeki: it looks for the loop (src/shigeki.rs)
+    pub looper: bool,
 }
 pub struct Db {
     pub cards: Vec<Card>,
@@ -1602,6 +1708,13 @@ pub struct Db {
     pub any_double: bool,
     pub any_totem: bool,
     pub any_hits: bool,
+    /// ... one of the rules that change what lands make, or whose creatures can use {T} abilities at once
+    pub any_land_mana: bool,
+    pub any_shigeki: bool,
+    /// the subtypes Lizard and Forest; Mountain, Forest or Plains
+    pub lizard: u128,
+    pub forest: u128,
+    pub keepable: u128,
 }
 
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
@@ -1667,7 +1780,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false, any_land_mana: false, any_shigeki: false, lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -1708,6 +1821,8 @@ impl Db {
         for (c, b) in db.cards.iter_mut().zip(backs) { c.back = b }
         db.any_hits = db.cards.iter().any(|c| matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })));
         (db.any_rush, db.any_double, db.any_totem) = (db.cards.iter().any(|c| c.r.rush), db.cards.iter().any(|c| c.r.double_damage), db.cards.iter().any(|c| c.r.totem));
+        db.any_land_mana = db.cards.iter().any(|c| c.r.keeper || c.r.land_mana > 0);
+        db.any_shigeki = db.cards.iter().any(|c| c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some());
         for (i, w) in SUBS.lock().unwrap().iter().enumerate() {
             if ["Equipment", "Vehicle", "Treasure", "Clue", "Food", "Aura", "Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&w.as_str()) { db.other_types |= 1 << i }
         }
@@ -1731,7 +1846,7 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let known: Vec<String> = map.cards.keys().chain(map.tokens.keys()).cloned().collect();
         for mut c in map.combos {
@@ -1784,7 +1899,7 @@ impl Db {
         if r.crew.is_some() { e += 0.45 * (p + t) as f32 }
         e += 1.5 * r.attack_tax as f32;
         let engine = r.value.unwrap_or(e);
-        let hold = r.protect.0 != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
+        let hold = r.protect.0 != 0 || r.veil || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
         let plain = r.pt.is_none() && r.station.is_none() && r.equip.as_ref().map_or(true, |e| e.reconfigure.is_none()) && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
         let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)))
             || r.spell.iter().chain(r.spree.iter().flat_map(|m| &m.fx)).any(|f| matches!(f, Fx::CopySpell { f: Some(_) } | Fx::Retarget));
@@ -1802,6 +1917,7 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::Choose { of, .. } => of.iter().any(returns),
         Fx::ReturnForEnergy { .. } | Fx::RegrowAll { .. } => true,
         Fx::May { fx } => returns(fx),
+        Fx::Recover { .. } => true,
         _ => false,
     })
 }
