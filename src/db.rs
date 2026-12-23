@@ -2637,7 +2637,8 @@ impl Db {
             }
             db.decks[k].any = any;
         }
-        for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1) { db.any |= Any::of(c) }
+        // (a spell among the tokens is the other half of some deck's card, which may not be loaded)
+        for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1 && x.0.types & PERMANENT != 0) { db.any |= Any::of(c) }
         let known: Vec<String> = map.cards.keys().chain(map.tokens.keys()).cloned().collect();
         for mut c in map.combos {
             check_tokens(&db, &c.name, vec![&c.fx])?;
