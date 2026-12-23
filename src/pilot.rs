@@ -242,7 +242,7 @@ impl Game {
             let w = self.hand_value(p, c, seen, mana);
             if self.def(c).types & LAND != 0 { seen += 1 }
             // (with Yawgmoth the hand can grow without end: what is discarded in any case is worth next to nothing)
-            v += if k < 7 { w } else if k > 8 && !self.deck(p).combos.is_empty() { 0.05 * w } else { 0.3 * w };
+            v += if k < 7 { w } else if k > 8 && !self.copying && !self.deck(p).combos.is_empty() { 0.05 * w } else { 0.3 * w };
         }
         for e in &q.exile {
             let d = self.def(e.card);
@@ -561,13 +561,13 @@ impl Game {
     /// Auras that help go on our best creature, the others on the best one of an opponent.
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
         if let Some(i) = self.pick_land_aura(p, q, id) { return i }
+        if q.doom {
+            return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id) && !self.is_doomed(i))
+                .map(|i| (i, (self.weights(p)[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        }
         if self.db.any_wear { return self.aura_target(p, q, id) }
         let help = q.mine || q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);
         let w = self.weights(p);
-        if q.doom {
-            return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id) && !self.is_doomed(i))
-                .map(|i| (i, (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
-        }
         if q.moon {
             // what it leaves is a land for {C}
             return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id))

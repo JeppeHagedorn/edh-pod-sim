@@ -350,7 +350,9 @@ fn lashknife_for_a_tapped_creature() {
     let mut t = new();
     let l = t.put(0, PAWS, 1);
     let m = t.put(0, "Mother of Runes", 1);
-    t.lib(0, &["Triclopean Sight", "Snow-Covered Plains"]);
+    let mut l0 = vec!["Snow-Covered Plains"; 20]; // (nobody takes the last cards of a library)
+    l0[0] = "Triclopean Sight";
+    t.lib(0, &l0);
     let p = t.put(0, "Snow-Covered Plains", 1);
     let i = t.0.idx(p).unwrap();
     t.hand(0, "Lashknife");

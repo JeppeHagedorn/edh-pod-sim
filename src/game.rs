@@ -589,7 +589,7 @@ pub struct Game {
     /// what the next flicker is for: only these permanents
     flick_only: Option<Vec<u32>>,
     /// copies of a trigger resolve: what triggers now isn't copied
-    copying: bool,
+    pub(crate) copying: bool,
     /// a sweeper is about to resolve: flickering is no answer
     sweeping: bool,
     // --- hapatra
