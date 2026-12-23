@@ -207,7 +207,8 @@ impl Game {
         for (k, &c) in q.hand.iter().enumerate() {
             let w = self.hand_value(p, c, seen, mana);
             if self.def(c).types & LAND != 0 { seen += 1 }
-            v += if k < 7 { w } else { 0.3 * w };
+            // (with Yawgmoth the hand can grow without end: what is discarded in any case is worth next to nothing)
+            v += if k < 7 { w } else if k > 8 && !self.deck(p).combos.is_empty() { 0.05 * w } else { 0.3 * w };
         }
         for e in &q.exile {
             let d = self.def(e.card);

@@ -95,7 +95,14 @@ impl Game {
     }
     /// The Treasure that is sacrificed for the spell (Deadly Dispute): it can't pay for it too. 0 otherwise.
     pub(super) fn offered(&self, card: CardId, x: i32) -> u32 {
-        if self.def(card).r.sac_cost.is_none() { return 0 }
+        if self.def(card).r.sac_cost.is_some() { self.spent_whole(x) } else { 0 }
+    }
+    /// What can't make mana for an ability: the Treasure sacrificed for it, or its source.
+    pub(super) fn spared(&self, id: u32, a: &Act, x: i32) -> u32 {
+        let y = if a.sac_f.is_some() && x > 0 { self.spent_whole(x) } else { 0 };
+        if y > 0 { y } else if a.uses_source() { id } else { 0 }
+    }
+    fn spent_whole(&self, x: i32) -> u32 {
         self.idx(x as u32).map_or(0, |i| if self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac) { x as u32 } else { 0 })
     }
     /// The part of the cost that isn't mana. Returns X for the resolution: a sacrificed creature becomes its power.

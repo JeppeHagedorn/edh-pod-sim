@@ -122,7 +122,9 @@ impl Game {
         for q in self.opps(p) {
             for h in 0..self.pl[q as usize].hand.len() {
                 let a = Action::Cast(From::Hand(h), 0);
-                let d = self.def(self.pl[q as usize].hand[h]);
+                // (shorter after an answer that didn't work)
+                let Some(&card) = self.pl[q as usize].hand.get(h) else { break };
+                let d = self.def(card);
                 if d.types & INSTANT == 0 || !self.legal(q, a) { continue }
                 for &id in ids {
                     let Some(i) = self.idx(id) else { continue };

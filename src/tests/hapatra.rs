@@ -665,6 +665,17 @@ fn a_treasure_is_not_sacrificed_twice() {
     assert_eq!(t.n(0, "Treasure"), 1); // the one it makes
 }
 #[test]
+fn a_treasure_does_not_feed_a_filter_for_nothing() {
+    // sacrificed for an ability without mana cost, with a filter land that only the Treasure could feed
+    let mut t = T::of("satya");
+    t.put(0, "Skycloud Expanse", 1);
+    let k = t.put(0, "Treasure", 1);
+    let f = t.put(0, "Professional Face-Breaker", 1);
+    activate(&mut t, f, 0, k);
+    assert_eq!((t.n(0, "Treasure"), t.0.pl[0].exile.len()), (0, 1));
+    assert!(!at(&t, t.0.bf[0].id).tapped);
+}
+#[test]
 fn hapatra_pods_are_sound() {
     conserved(["hapatra", "giada", "ghalta", "lathliss"], 0..30);
     conserved(["hapatra", "sai", "gisa", "hapatra"], 50..70);
