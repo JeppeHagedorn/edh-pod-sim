@@ -1390,8 +1390,6 @@ impl Game {
             if let Some(o) = self.kills_all(&mine, &opps) { if !out.contains(&o) { out.push(o) } }
             let spread: Vec<(u32, u8)> = mine.iter().filter_map(|&i| opps.iter().find(|&&q| safe(i, q)).map(|&q| (self.bf[i].id, q))).collect();
             if !out.contains(&spread) { out.push(spread) }
-            // --- kastral
-            if self.any.birds { for o in self.spread_attacks(&mine, &opps, &safe) { if !out.contains(&o) { out.push(o) } } }
         }
         if self.any.limits { return self.all_settled(out) }
         out

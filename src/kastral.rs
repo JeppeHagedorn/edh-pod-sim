@@ -248,36 +248,6 @@ impl Game {
             if self.idx(id).is_some() { blocks.push((id, q, vec![])) }
         }
     }
-    /// p has something that triggers for each player that matching creatures hit: attacks that reach two or three players, one sure
-    /// attacker for each but the main target.
-    pub(crate) fn spread_attacks(&self, mine: &[usize], opps: &[u8], safe: &dyn Fn(usize, u8) -> bool) -> Vec<Vec<(u32, u8)>> {
-        let p = self.active;
-        let Some((id, f)) = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).find_map(|m| self.def(m.card).r.trig.iter().find(|t| t.on == Ev::HitAny).map(|t| (m.id, &t.f))) else { return vec![] };
-        let sure = |i: usize, q: u8| { let a = &self.bf[i]; hits_for(a) > 0 && !self.bf.iter().any(|b| b.ctrl == q && self.may_block(b, a)) };
-        let mut birds: Vec<usize> = mine.iter().copied().filter(|&i| self.fits_at(f, i, p, id)).collect();
-        birds.sort_by_key(|&i| (self.bf[i].p, self.bf[i].id));
-        let mut out = vec![];
-        for &q in opps {
-            let others: Vec<u8> = opps.iter().copied().filter(|&o| o != q).collect();
-            for set in 1..1u32 << others.len() {
-                let mut o: Vec<(u32, u8)> = vec![];
-                let mut used = vec![];
-                for (k, &r) in others.iter().enumerate() {
-                    if set >> k & 1 == 0 { continue }
-                    let Some(&i) = birds.iter().find(|&&i| !used.contains(&i) && sure(i, r)) else { break };
-                    used.push(i);
-                    o.push((self.bf[i].id, r));
-                }
-                if used.len() < set.count_ones() as usize { continue }
-                let rest: Vec<(u32, u8)> = mine.iter().filter(|i| !used.contains(i) && safe(**i, q)).map(|&i| (self.bf[i].id, q)).collect();
-                if rest.is_empty() && others.len() > 1 && set.count_ones() < 2 { continue }
-                o.extend(rest);
-                o.sort();
-                if !out.contains(&o) { out.push(o) }
-            }
-        }
-        out
-    }
     /// Duelist's Heritage: which attacker (its place in `all`; past the end: none).
     fn duel_pick(&self, me: u8, all: &[u32]) -> usize {
         if self.depth > 0 {
