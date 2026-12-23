@@ -140,12 +140,13 @@ impl Game {
         if n < 2 { return 0 }
         let mut v: Vec<(f32, usize)> = (0..n).map(|k| (quick(self, k), k)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        if self.depth > 0 || self.playout || self.bf.len() > 80 { return v[0].1 } // (a huge board: playouts take seconds)
+        if self.depth > 0 || self.playout || self.bf.len() > 60 { return v[0].1 } // (a huge board: playouts take seconds)
+        let all = if self.bf.len() > 40 { PLAYOUTS / 3 } else { PLAYOUTS };
         v.truncate(FINALISTS);
         let seed = self.rng.next();
         for x in &mut v { x.0 = 0.0 }
         // the better half goes on to the second round
-        for part in [0..PLAYOUTS / 3, PLAYOUTS / 3..PLAYOUTS] {
+        for part in [0..all / 3, all / 3..all] {
             for (sum, k) in &mut v {
                 for r in part.clone() {
                     let mut g = self.determinized(p, seed.wrapping_add(r * 0x9E37));
