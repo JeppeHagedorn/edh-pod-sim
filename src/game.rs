@@ -442,6 +442,8 @@ pub enum Action {
     Combo(usize),
     /// an ability of a card in hand with this X
     HandAbilityX(usize, u8, i32),
+    /// A commander with a {T} ability that returns it to hand, with haste: cast (if it isn't there), equip if needed, use it.
+    Swift,
     /// Shigeki's loop, played out (src/shigeki.rs)
     Loop,
 }
@@ -4324,6 +4326,7 @@ impl Game {
             Action::Pass => true,
             Action::Combo(k) => self.combo_ready(p, k),
             Action::Loop => self.loop_ready(p),
+            Action::Swift => self.swift_steps(p).is_some(),
             Action::HandAbilityX(h, k, x) => self.can_channel(p, h, k, x),
             Action::Protect(h, id) => self.idx(id).is_some() && self.protectors(p).contains(&h),
             Action::Land(f) => self.pl[p as usize].land_drops > 0 && self.from_card(p, f).map_or(false, |c| self.def(c).types & LAND != 0 || self.def(c).back.is_some()),
@@ -4482,6 +4485,7 @@ impl Game {
             Action::Pass => {}
             Action::Combo(k) => self.start_combo(p, k),
             Action::Loop => self.start_loop(p),
+            Action::Swift => self.swift_spin(p),
             Action::HandAbilityX(h, k, x) => self.channel(p, h, k, x),
             Action::Protect(h, id) => self.protect(p, h, id),
             Action::Land(f) => {

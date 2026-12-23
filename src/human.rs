@@ -126,7 +126,7 @@ impl Game {
                     acts.push(Action::Land(f));
                 }
             }
-            acts.extend(self.actions(p, false));
+            acts.extend(self.actions(p, false).into_iter().filter(|&a| a != Action::Swift));
             match self.next_move() {
                 Some(Move::Act(k)) => match acts.get(k) {
                     None | Some(Action::Pass) => return,
@@ -202,6 +202,7 @@ impl Game {
             }
             Action::Cycle(h) => new("cycle", Some(self.pl[p as usize].hand[h]), 0, 0, String::new()),
             Action::Combo(k) => new("ability", Some(self.db.combos[k].need[0].cards[0]), 0, self.db.combos[k].cost.mv(), format!("combo: {}", self.db.combos[k].name)),
+            Action::Swift => new("ability", Some(self.deck(p).commander), 0, 0, String::new()),
             Action::Loop => new("ability", Some(self.deck(p).commander), 0, 0, "the endless loop".into()),
             Action::HandAbilityX(h, k, x) => {
                 let c = self.pl[p as usize].hand[h];
