@@ -709,7 +709,7 @@ fn a_hoard_of_treasures_is_spent() {
     assert_eq!(t.n(0, "Panharmonicon"), 1);
 }
 
-// ---- what a search is for
+// ---- what a search is for, what removal is for
 /// What Trinket Mage or Tribute Mage finds with these on the battlefield, in round 3.
 fn finds(mage: &str, lands: usize, there: &[&str]) -> String {
     let mut t = b(lands);
@@ -736,4 +736,22 @@ fn a_search_finds_the_piece_that_is_hard_to_come_by() {
     assert_eq!(finds("Trinket Mage", 3, &[BRAGO]), "Sol Ring");
     assert_eq!(finds("Trinket Mage", 5, &[BRAGO, RESONATOR]), "Sol Ring");
     assert_ne!(finds("Tribute Mage", 5, &[BRAGO, CAMERA]), RESONATOR);
+}
+#[test]
+fn removal_waits_for_more_than_a_mana_creature() {
+    let gain = |spell: &str, theirs: &str, turn: u32| {
+        let mut t = b(2);
+        t.0.turn = turn;
+        t.put(1, theirs, 1);
+        t.hand(0, spell);
+        t.0.ranked(0, vec![Action::Cast(From::Hand(0), 0)])[0].0
+    };
+    for spell in ["Path to Exile", "Swords to Plowshares"] {
+        for turn in [5, 25] {
+            for elf in ["Llanowar Elves", "Ilysian Caryatid"] { assert!(gain(spell, elf, turn) < 0.0, "{spell} {elf} {turn}") }
+        }
+        assert!(gain(spell, DRAGON, 25) > 0.0, "{spell}");
+        // a commander isn't ruled out, whatever it is
+        assert!(gain(spell, "Lathliss, Dragon Queen", 9) > -10.0);
+    }
 }

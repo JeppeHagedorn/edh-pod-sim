@@ -965,6 +965,18 @@ impl Game {
         }
         out
     }
+    /// Does this play spend a cheap removal spell on a creature that only makes mana? It is there for what wins the game: a commander, a piece of a
+    /// combo, a creature that is worth something without its mana. (Any small creature: Giada -0.4 +- 0.4 points; g: after the play.)
+    fn wastes_removal(&self, p: u8, a: Action, g: &Game) -> bool {
+        if self.depth > 0 || self.playout || g.over { return false }
+        let Action::Cast(f, _) = a else { return false };
+        let Some(d) = self.from_card(p, f).map(|c| self.def(c)) else { return false };
+        if d.types & (INSTANT | SORCERY) == 0 || d.mv > 3 || !matches!(d.r.spell.first(), Some(Fx::Remove { how: How::Destroy | How::Exile, to: Sel::Target(_) })) { return false }
+        (0..self.bf.len()).find(|&i| self.bf[i].ctrl != p && g.idx(self.bf[i].id).is_none()).is_some_and(|i| {
+            let m = &self.bf[i];
+            m.types & CREATURE != 0 && self.mana_at(i) > 0 && self.creature_value(i) < 4.0 && !self.is_commander(m) && !self.deck(m.ctrl).pieces.get(m.card as usize).is_some_and(|x| *x)
+        })
+    }
     /// Every action with its gain over passing, best first. The gain includes what the mana left over can still buy:
     /// one card at a time, the biggest would always go first and strand the rest.
     pub fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
@@ -991,6 +1003,7 @@ impl Game {
                 return (g.score(p, &w) - o.score(p, &w), a, g);
             }
             let v = g.score(p, &w);
+            let v = if self.wastes_removal(p, a, &g) { v.min(base) - 20.0 } else { v };
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
             (v - base - floats(&g), a, g)
         }).collect();
