@@ -308,6 +308,8 @@ impl Game {
     pub(crate) fn flicker_worth(&self, p: u8) -> f32 {
         let mut v = 0.6 * self.pl[p as usize].levy.min(16) as f32;
         if self.pl[p as usize].endless { v += 40.0 }
+        // a deck that draws without end could draw too much
+        if !self.deck(p).combos.is_empty() { let l = self.pl[p as usize].library.len() as i32; v -= (3 * (12 - l).max(0) + 12 * (3 - l).max(0)) as f32 }
         for a in self.bf.iter().filter(|a| a.attached != 0 && a.ctrl != p && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.doom)) {
             if let Some(i) = self.idx(a.attached).filter(|&i| self.bf[i].ctrl == p) { v -= 0.6 * self.perm_value(i) }
         }
@@ -546,7 +548,8 @@ impl Game {
             let m = &self.bf[i];
             if m.ctrl != p || !self.targetable(i, p) || !self.fits_at(f, i, p, src) { continue }
             let d = self.def(m.orig.unwrap_or(m.card));
-            if d.token || m.copy || m.myriad { continue }
+            // (what holds others' cards would only give them back and take them again)
+            if d.token || m.copy || m.myriad || !m.exiled.is_empty() { continue }
             let gain = self.flick_gain(i);
             // (Dour Port-Mage and what makes face-down creatures draw as well, but that is seen below)
             let mana = d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. })));
@@ -688,7 +691,7 @@ impl Game {
     fn loop_casts(&mut self, p: u8) {
         for _ in 0..12 {
             if self.over || !self.pl[p as usize].alive { return }
-            let acts: Vec<Action> = self.actions(p, true).into_iter().filter(|a| matches!(a, Action::Cast(..))).collect();
+            let acts: Vec<Action> = self.actions(p, true).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).is_some_and(|c| !self.def(c).r.spell.iter().any(|x| matches!(x, Fx::Flicker { later: true, .. }))))).collect();
             let r = self.ranked(p, acts);
             let all_flash = |a: &Action| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).is_some_and(|c| self.def(c).r.spell.iter().any(|x| matches!(x, Fx::FlashTurn))));
             // with mana to spare: first what lets everything else be cast
