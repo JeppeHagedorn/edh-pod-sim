@@ -11,6 +11,10 @@
   `ask_each` (a `try_each` with the options in words) / `choose_some` (several), with the pilot's choice as the hint closure (it only runs when it is needed; it must
   not change anything). They return the hint at once for everyone else and in copies. Lists cut short for speed (`truncate`) are cut for the pilot only
   (`if !self.is_human(p)`); a library is never shown in its order. After a question the game is `over` but the code runs on: a loop must end then too.
+  Windows at instant speed are in `src/respond.rs`: `human_counter`, `human_rescue` (one for everything that saves a permanent or still uses it; the pilot's rules for
+  that are spread over `respond_sac`, `save`, `respond_protect`, `step_aside`), `human_wipe` (call it before anything that takes many at once), `human_breaks`,
+  `human_tricks` (opens only if a play changes the fight, `stirs`), `human_end`. With a person at the table a spell's one target is chosen as it is cast (`declare`), so that
+  the question can name it. `cargo test --profile quick how_many_questions -- --ignored --nocapture`: questions a round.
   `src/tests/seat.rs` plays whole games by the hints and at random (`many_seats` for hundreds, all decks).
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
   the list of moves and stops at the first open decision). After adding a deck run `tools/images.py`; then

@@ -121,6 +121,8 @@ fn passing_for_longer() {
             for _ in 0..50 {
                 let g = table(&pod, 0, seat, moves.clone(), None);
                 match g.human.as_ref().unwrap().ask.clone().unwrap() {
+                    // (what aims at the person is still asked)
+                    a @ Ask::Act { when: When::Respond, .. } => moves.push(a.hint()),
                     Ask::Act { .. } | Ask::Attack { .. } => { assert!(g.active == seat && g.turn > turn); return }
                     a => moves.push(a.hint()),
                 }

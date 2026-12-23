@@ -5,7 +5,8 @@
 //!            "mc": M, "tape": [...], "think": decisions}}
 //! A game with a seat stops at each of its questions ("ask": act, pick, attack, block; `Ask` in human.rs) and goes on with one move
 //! more: {"act": k}, {"pick": [k...]} (or {"same": [k...]}: the answer to all such questions this turn), {"attack": [[creature, player]...]}, {"block": [[blocker, attacker]...]}: always {ask: hint}; or
-//! {"pass": "turn" | "mine"} in answer to act and attack (nothing more this turn, or until the person's next turn).
+//! {"pass": "turn" | "mine" | "all"} in answer to act and attack: nothing more this turn, or until the person's next turn, but for what
+//! aims at the person ("all": not even that; "turn" or "mine" in answer to such a question: no more of those this turn either).
 //! M: {"decks": [bool per deck], "rollouts": r} or null: who plays with Monte Carlo. A game stops with "think" when it has
 //! made that many new decisions; the answer's tape goes into the next request.
 //! Decks take their seats as on the command line (rotated by the seed), so a seed is the same game everywhere.

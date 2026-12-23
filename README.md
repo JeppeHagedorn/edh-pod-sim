@@ -31,7 +31,9 @@ python3 tools/build_site.py && python3 -m http.server -d site    # local copy (n
 node tools/check_site.mjs                                         # the built engine against the command line
 ```
 In your seat you decide the opening hand, main phases, attacks, blocks, discards, targets of removal and damage, modes and
-searches; what isn't asked yet (instants at other times, tricks, some choices of single cards) is the pilot's.
+searches, and everything at instant speed: counterspells, saving what is about to go, answers to a combo, fights before and
+after blocks, the end of the others' turns. It asks only when there is a play you can pay for. Passing for longer keeps quiet
+except for what aims at you. What isn't asked yet (some choices of single cards) is the pilot's.
 Pilots: quick, or Monte Carlo (24 playouts per option at the table; 12 in Odds, for every seat or for one deck). Monte
 Carlo thinks while the game is being shown. The suggestions in your own seat are always the quick pilot's.
 

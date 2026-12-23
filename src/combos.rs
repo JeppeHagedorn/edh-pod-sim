@@ -155,6 +155,7 @@ impl Game {
     pub(super) fn breaks(&mut self, p: u8, ids: &[u32], wants: &dyn Fn(&Game, u8) -> bool) -> bool {
         if self.depth > 0 { return false }
         for q in self.opps(p) {
+            if self.is_human(q) { if self.human_breaks(q, p, ids, wants) { return true } continue }
             for h in 0..self.pl[q as usize].hand.len() {
                 // (an answer that was countered has left the hand)
                 if h >= self.pl[q as usize].hand.len() { break }

@@ -1195,6 +1195,7 @@ impl Game {
     /// At the end of a turn, everyone but its player may use instants they have the mana for.
     pub fn end_step_instants(&mut self) {
         for p in self.opps(self.active) {
+            if self.is_human(p) { self.human_end(p); continue }
             for _ in 0..5 {
                 if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0 && !self.free_end_step(p)) { break }
                 let r = self.ranked(p, self.actions(p, true));
@@ -1428,54 +1429,66 @@ impl Game {
         self.combat_damage(&b);
     }
     pub fn combat_window(&mut self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>) {
+        if self.is_human(q) { return self.human_tricks(q, blocks) }
         let p = self.active;
         for _ in 0..40 {
             if self.depth > 0 || self.over || !self.pl[q as usize].alive || !self.bf.iter().any(|m| m.attacking.is_some()) { return }
-            let mut v = self.actions(q, true);
-            if blocks.is_some() {
-                for m in self.bf.iter().filter(|m| m.ctrl == q) {
-                    for (k, a) in self.acts(m).iter().enumerate() {
-                        let a_ = Action::Ability(m.id, k as u8, 0);
-                        if a.combat && self.legal(q, a_) { v.push(a_) }
-                    }
-                }
-            }
-            if q == p && blocks.is_some() {
-                v.extend((0..self.pl[q as usize].hand.len()).map(|k| Action::Cast(From::Hand(k), SNEAK)).filter(|&a| self.legal(q, a)));
-            }
-            if let Some(b) = blocks {
-                // a creature in the fight that is worth saving
-                let h = self.protectors(q);
-                if !h.is_empty() {
-                    let mut own: Vec<(f32, u32)> = self.bf.iter().enumerate().filter(|(_, m)| m.ctrl == q && b.iter().any(|x| x.2.contains(&m.id) || x.0 == m.id && !x.2.is_empty()))
-                        .map(|(i, m)| (-self.creature_value(i), m.id)).collect();
-                    own.sort_by(|a, b| a.0.total_cmp(&b.0));
-                    for k in h.into_iter().filter(|&k| self.def(self.pl[q as usize].hand[k]).r.protect_f.is_none() && self.def(self.pl[q as usize].hand[k]).r.veil.is_empty()) { v.extend(own.iter().take(4).map(|o| Action::Protect(k, o.1))) }
-                }
-            }
+            let mut v = self.tricks(q, blocks);
             // before blocks it is too early for tricks
             if blocks.is_none() { v.retain(|&a| !matches!(a, Action::Cast(f, x) if x == HALF || self.from_card(q, f).is_some_and(|c| self.def(c).r.trick))) }
-            if v.is_empty() { return }
-            let w = self.weights(q);
-            let extra = q == p && v.iter().any(|&a| self.adds_combat(q, a));
-            let after = |a: Action| {
-                let mut g = self.probe();
-                g.act(q, a);
-                if g.over { return g.score(q, &w) }
-                g.fight_on(blocks);
-                if extra && !g.over {
-                    g.end_combat();
-                    g.coming();
-                    return g.score(q, &w) + g.prospects(q);
-                }
-                g.score(q, &w)
-            };
-            let base = after(Action::Pass);
-            let best = v.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
-            if best.0 <= base + EPS { return }
+            let Some(a) = self.best_trick(q, blocks, v) else { return };
             if q != p { say!(self, " {} during combat:", self.name(q)) }
-            self.act(q, best.1);
+            self.act(q, a);
         }
+    }
+    /// Everything q can do at instant speed in this fight.
+    pub(crate) fn tricks(&self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>) -> Vec<Action> {
+        let p = self.active;
+        let mut v = self.actions(q, true);
+        if blocks.is_some() {
+            for m in self.bf.iter().filter(|m| m.ctrl == q) {
+                for (k, a) in self.acts(m).iter().enumerate() {
+                    let a_ = Action::Ability(m.id, k as u8, 0);
+                    if a.combat && self.legal(q, a_) { v.push(a_) }
+                }
+            }
+        }
+        if q == p && blocks.is_some() {
+            v.extend((0..self.pl[q as usize].hand.len()).map(|k| Action::Cast(From::Hand(k), SNEAK)).filter(|&a| self.legal(q, a)));
+        }
+        if let Some(b) = blocks {
+            // a creature in the fight that is worth saving
+            let h = self.protectors(q);
+            if !h.is_empty() {
+                let mut own: Vec<(f32, u32)> = self.bf.iter().enumerate().filter(|(_, m)| m.ctrl == q && b.iter().any(|x| x.2.contains(&m.id) || x.0 == m.id && !x.2.is_empty()))
+                    .map(|(i, m)| (-self.creature_value(i), m.id)).collect();
+                own.sort_by(|a, b| a.0.total_cmp(&b.0));
+                for k in h.into_iter().filter(|&k| self.def(self.pl[q as usize].hand[k]).r.protect_f.is_none() && self.def(self.pl[q as usize].hand[k]).r.veil.is_empty()) { v.extend(own.iter().take(4).map(|o| Action::Protect(k, o.1))) }
+            }
+        }
+        v
+    }
+    /// The one after which the fight goes best, if one is better than none.
+    pub(crate) fn best_trick(&self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>, v: Vec<Action>) -> Option<Action> {
+        if v.is_empty() { return None }
+        let p = self.active;
+        let w = self.weights(q);
+        let extra = q == p && v.iter().any(|&a| self.adds_combat(q, a));
+        let after = |a: Action| {
+            let mut g = self.probe();
+            g.act(q, a);
+            if g.over { return g.score(q, &w) }
+            g.fight_on(blocks);
+            if extra && !g.over {
+                g.end_combat();
+                g.coming();
+                return g.score(q, &w) + g.prospects(q);
+            }
+            g.score(q, &w)
+        };
+        let base = after(Action::Pass);
+        let best = v.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+        (best.0 > base + EPS).then_some(best.1)
     }
 
     // ---- Monte Carlo

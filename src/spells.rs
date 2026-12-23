@@ -144,7 +144,7 @@ impl Game {
         (v.types & SPELL != 0 && self.fits(f, &v, me, 0)).then_some(s)
     }
     /// What copies the spell on top of the stack: flash creatures in hand and abilities.
-    fn copiers(&self, q: u8) -> Vec<Action> {
+    pub(super) fn copiers(&self, q: u8) -> Vec<Action> {
         let ok = |fx: &Fx| match fx {
             Fx::CopySpell { f: Some(f) } => self.waiting(f, q).is_some(),
             Fx::CopyForOthers => self.other_targets(q).is_some_and(|t| !t.1.is_empty()),
@@ -174,28 +174,33 @@ impl Game {
         if self.depth > 0 { all.clear() }
         all.insert(0, top.ctrl);
         for q in all {
+            if self.is_human(q) { self.human_copies(q); continue }
             for _ in 0..4 {
                 if self.over || !self.pl[q as usize].alive { return }
                 let acts = self.copiers(q);
-                if acts.is_empty() { break }
-                let w = self.weights(q);
-                let after = |a: Action| {
-                    let mut g = self.probe();
-                    g.act(q, a);
-                    if g.over { return g.score(q, &w) }
-                    g.force = g.stack.pop().and_then(|s| s.target);
-                    g.resolve_spell_inner(top.ctrl, top.card, top.x, false);
-                    g.force = None;
-                    g.settle();
-                    g.score(q, &w)
-                };
-                let base = after(Action::Pass);
-                let best = acts.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
-                if best.0 <= base + 0.05 { break }
+                let Some(a) = self.best_copy(q, &top, acts) else { break };
                 say!(self, " {} in response:", self.name(q));
-                self.act(q, best.1);
+                self.act(q, a);
             }
         }
+    }
+    /// The way to copy the spell on top of the stack that gains q something, if one does.
+    pub(super) fn best_copy(&self, q: u8, top: &OnStack, acts: Vec<Action>) -> Option<Action> {
+        if acts.is_empty() { return None }
+        let w = self.weights(q);
+        let after = |a: Action| {
+            let mut g = self.probe();
+            g.act(q, a);
+            if g.over { return g.score(q, &w) }
+            g.force = g.stack.pop().and_then(|s| s.target);
+            g.resolve_spell_inner(top.ctrl, top.card, top.x, false);
+            g.force = None;
+            g.settle();
+            g.score(q, &w)
+        };
+        let base = after(Action::Pass);
+        let best = acts.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+        (best.0 > base + 0.05).then_some(best.1)
     }
     /// Radiant Performer: what else the spell on top of the stack could target, if it has exactly one target.
     pub(super) fn other_targets(&self, me: u8) -> Option<(u32, Vec<u32>)> {

@@ -93,6 +93,7 @@ impl Game {
     pub(super) fn veil_answers(&mut self, p: u8, by: CardId) -> bool {
         if self.depth > 0 || self.def(by).colors & 6 == 0 { return false }
         let Some(h) = self.protectors(p).into_iter().find(|&h| !self.def(self.pl[p as usize].hand[h]).r.veil.is_empty()) else { return false };
+        if self.is_human(p) && !self.human_shields(p, by, Action::Cast(From::Hand(h), 0)) { return false }
         self.protect(p, h, 0);
         self.pl[p as usize].veiled
     }
@@ -350,6 +351,7 @@ impl Game {
             Fx::DestroyMv { f, mv } => {
                 let mv = self.num(mv, c);
                 let ids: Vec<u32> = (0..self.bf.len()).filter(|&i| self.fits_at(f, i, me, c.src.id) && self.view(i).mv == mv && self.bf[i].kw & INDESTRUCTIBLE == 0).map(|i| self.bf[i].id).collect();
+                self.human_wipe(me, &ids, Some(How::Destroy), &|g| g.leave_together(&ids, How::Destroy));
                 self.leave_together(&ids, How::Destroy);
             }
             Fx::ReclaimLand => {
