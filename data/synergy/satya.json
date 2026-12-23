@@ -1,0 +1,938 @@
+{
+ "themes": {
+  "energy": {
+   "name": "Energy",
+   "why": "Makes energy, for the cards that want a lot of it at once: six, eight or as much as you have."
+  },
+  "more": {
+   "name": "Extra energy on top",
+   "why": "Doubles it, adds one or proliferates it. Best with cards that give energy again and again."
+  },
+  "spent": {
+   "name": "Energy paid in one turn",
+   "why": "Four paid lets Generatorium draw, and each one paid makes Blaster Hulk cost one less."
+  },
+  "enter": {
+   "name": "Strong when it enters",
+   "why": "Creatures and Vehicles worth copying, returning to hand or bringing back."
+  },
+  "bodies": {
+   "name": "Creatures entering",
+   "why": "Each one is energy with Decoction Module and Aetherstorm Roc. Tokens count too."
+  },
+  "tokens": {
+   "name": "Many creatures",
+   "why": "Servos, Thopters, Myr and other tokens, for what copies them, helps them all or pays for each attacker."
+  },
+  "artifact": {
+   "name": "Artifacts entering",
+   "why": "Two energy each with Gonti's Aether Heart, and with Era of Innovation for one mana. Servos, Thopters and Treasures count."
+  },
+  "grave": {
+   "name": "Your permanents going to the graveyard",
+   "why": "One energy each with Aetherworks Marvel. Tokens and used Treasures count."
+  },
+  "yard": {
+   "name": "Cards in your graveyard",
+   "why": "Discarded, milled or destroyed cards that something else brings back."
+  },
+  "combat": {
+   "name": "Attacking again",
+   "why": "An extra combat or an extra turn, for everything that pays when it attacks."
+  },
+  "hit": {
+   "name": "Getting through",
+   "why": "Flying, menace, trample or cards that take blockers away, for what pays when it deals combat damage to a player."
+  },
+  "shield": {
+   "name": "Safe from your own sweepers",
+   "why": "Makes your creatures indestructible, so that \"destroy all creatures\" only hits the others."
+  },
+  "life": {
+   "name": "Life gained",
+   "why": "Sphinx of the Revelation turns each life into an energy."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Rocks, lands and Treasures for the cards that cost five or more."
+  },
+  "counters": {
+   "name": "Counters to add to",
+   "why": "Hour, charge, time and +1/+1 counters: proliferate gives one more of each, energy included."
+  },
+  "land": {
+   "name": "Extra lands",
+   "why": "Puts lands onto the battlefield or picks one up to play again, for Roil Cartographer."
+  },
+  "elsewhere": {
+   "name": "Cast from somewhere else",
+   "why": "Spells from the library, exile, the graveyard or the command zone: each deals 1 to every opponent with Unstable Amulet."
+  }
+ },
+ "cards": {
+  "Satya, Aetherflux Genius": {
+   "feeds": [
+    "energy",
+    "enter",
+    "bodies",
+    "grave",
+    "hit",
+    "elsewhere"
+   ],
+   "needs": [
+    "enter",
+    "energy",
+    "more",
+    "combat"
+   ]
+  },
+  "Adarkar Wastes": {},
+  "Aether Hub": {
+   "feeds": [
+    "energy"
+   ]
+  },
+  "Aether Refinery": {
+   "feeds": [
+    "energy",
+    "more",
+    "spent",
+    "bodies",
+    "tokens",
+    "artifact"
+   ],
+   "needs": [
+    "energy",
+    "mana"
+   ]
+  },
+  "Aethergeode Miner": {
+   "feeds": [
+    "energy",
+    "bodies",
+    "spent"
+   ],
+   "needs": [
+    "combat",
+    "more"
+   ]
+  },
+  "Aethersphere Harvester": {
+   "feeds": [
+    "energy",
+    "enter",
+    "artifact",
+    "life",
+    "hit"
+   ]
+  },
+  "Aethersquall Ancient": {
+   "feeds": [
+    "energy",
+    "spent",
+    "hit"
+   ],
+   "needs": [
+    "energy",
+    "enter",
+    "mana"
+   ]
+  },
+  "Aetherstorm Roc": {
+   "feeds": [
+    "energy",
+    "hit",
+    "counters"
+   ],
+   "needs": [
+    "bodies",
+    "more",
+    "combat"
+   ]
+  },
+  "Aethertide Whale": {
+   "feeds": [
+    "energy",
+    "enter",
+    "hit",
+    "spent"
+   ],
+   "needs": [
+    "mana",
+    "more"
+   ]
+  },
+  "Aetherworks Marvel": {
+   "feeds": [
+    "energy",
+    "spent",
+    "artifact",
+    "elsewhere"
+   ],
+   "needs": [
+    "energy",
+    "grave"
+   ]
+  },
+  "Akroma's Will": {
+   "feeds": [
+    "shield",
+    "life",
+    "hit"
+   ],
+   "needs": [
+    "tokens"
+   ]
+  },
+  "Amped Raptor": {
+   "feeds": [
+    "energy",
+    "enter",
+    "elsewhere"
+   ],
+   "needs": [
+    "more"
+   ]
+  },
+  "Angel of Invention": {
+   "feeds": [
+    "enter",
+    "bodies",
+    "tokens",
+    "artifact",
+    "life",
+    "hit",
+    "counters"
+   ],
+   "needs": [
+    "mana",
+    "tokens"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Aurora Shifter": {
+   "feeds": [
+    "energy"
+   ],
+   "needs": [
+    "enter",
+    "hit",
+    "combat",
+    "energy"
+   ]
+  },
+  "Austere Command": {
+   "feeds": [
+    "grave",
+    "yard"
+   ],
+   "needs": [
+    "shield",
+    "mana"
+   ]
+  },
+  "Azorius Chancery": {
+   "feeds": [
+    "land",
+    "mana"
+   ]
+  },
+  "Battlefield Forge": {},
+  "Bespoke Battlewagon": {
+   "feeds": [
+    "energy",
+    "artifact",
+    "spent"
+   ],
+   "needs": [
+    "energy",
+    "more"
+   ]
+  },
+  "Bident of Thassa": {
+   "feeds": [
+    "artifact"
+   ],
+   "needs": [
+    "hit",
+    "tokens",
+    "combat"
+   ]
+  },
+  "Blaster Hulk": {
+   "feeds": [
+    "energy",
+    "artifact",
+    "spent"
+   ],
+   "needs": [
+    "spent",
+    "energy",
+    "combat"
+   ]
+  },
+  "Brudiclad, Telchor Engineer": {
+   "feeds": [
+    "tokens",
+    "bodies",
+    "artifact"
+   ],
+   "needs": [
+    "tokens",
+    "combat",
+    "mana"
+   ]
+  },
+  "Burnished Hart": {
+   "feeds": [
+    "land",
+    "artifact",
+    "grave",
+    "mana",
+    "enter",
+    "yard"
+   ]
+  },
+  "Castle Vantress": {},
+  "Cayth, Famed Mechanist": {
+   "feeds": [
+    "more",
+    "tokens",
+    "bodies",
+    "artifact",
+    "enter"
+   ],
+   "needs": [
+    "tokens",
+    "counters",
+    "enter"
+   ]
+  },
+  "Coalition Relic": {
+   "feeds": [
+    "mana",
+    "artifact",
+    "counters"
+   ]
+  },
+  "Combustible Gearhulk": {
+   "feeds": [
+    "enter",
+    "artifact",
+    "yard"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Command Tower": {},
+  "Confiscation Coup": {
+   "feeds": [
+    "energy",
+    "spent"
+   ],
+   "needs": [
+    "energy",
+    "mana",
+    "more"
+   ]
+  },
+  "Conversion Apparatus": {
+   "feeds": [
+    "energy",
+    "mana",
+    "artifact"
+   ],
+   "needs": [
+    "more"
+   ]
+  },
+  "Coveted Jewel": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Decoction Module": {
+   "feeds": [
+    "energy",
+    "artifact"
+   ],
+   "needs": [
+    "bodies",
+    "enter",
+    "more"
+   ]
+  },
+  "Demolition Field": {
+   "feeds": [
+    "land",
+    "grave"
+   ]
+  },
+  "Era of Innovation": {
+   "feeds": [
+    "energy",
+    "spent"
+   ],
+   "needs": [
+    "artifact",
+    "energy",
+    "more"
+   ]
+  },
+  "Farewell": {
+   "needs": [
+    "mana"
+   ]
+  },
+  "Filigree Racer": {
+   "feeds": [
+    "energy",
+    "enter",
+    "artifact",
+    "yard",
+    "elsewhere"
+   ],
+   "needs": [
+    "combat",
+    "more"
+   ]
+  },
+  "Frostboil Snarl": {},
+  "Furycalm Snarl": {},
+  "Glimmer of Genius": {
+   "feeds": [
+    "energy"
+   ],
+   "needs": [
+    "more"
+   ]
+  },
+  "Goldspan Dragon": {
+   "feeds": [
+    "mana",
+    "artifact",
+    "grave",
+    "hit"
+   ],
+   "needs": [
+    "combat"
+   ]
+  },
+  "Gonti's Aether Heart": {
+   "feeds": [
+    "energy",
+    "artifact",
+    "combat",
+    "spent"
+   ],
+   "needs": [
+    "artifact",
+    "energy",
+    "more",
+    "mana"
+   ]
+  },
+  "Grenzo, Havoc Raiser": {
+   "feeds": [
+    "elsewhere"
+   ],
+   "needs": [
+    "hit",
+    "tokens",
+    "combat"
+   ]
+  },
+  "Hourglass of the Lost": {
+   "feeds": [
+    "mana",
+    "artifact",
+    "counters"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Island": {},
+  "Izzet Boilerworks": {
+   "feeds": [
+    "land",
+    "mana"
+   ]
+  },
+  "Izzet Generatorium": {
+   "feeds": [
+    "more",
+    "artifact"
+   ],
+   "needs": [
+    "spent"
+   ]
+  },
+  "Jolted Awake": {
+   "feeds": [
+    "energy"
+   ],
+   "needs": [
+    "energy",
+    "yard",
+    "enter",
+    "more"
+   ]
+  },
+  "Legion Loyalty": {
+   "feeds": [
+    "bodies",
+    "tokens"
+   ],
+   "needs": [
+    "enter",
+    "mana",
+    "combat"
+   ]
+  },
+  "Lightning Runner": {
+   "feeds": [
+    "energy",
+    "combat",
+    "spent",
+    "enter"
+   ],
+   "needs": [
+    "energy",
+    "more"
+   ]
+  },
+  "Localized Destruction": {
+   "feeds": [
+    "energy",
+    "grave",
+    "yard"
+   ],
+   "needs": [
+    "shield",
+    "energy"
+   ]
+  },
+  "Midnight Clock": {
+   "feeds": [
+    "mana",
+    "artifact",
+    "counters"
+   ]
+  },
+  "Mountain": {},
+  "Myr Battlesphere": {
+   "feeds": [
+    "enter",
+    "tokens",
+    "bodies",
+    "artifact"
+   ],
+   "needs": [
+    "mana",
+    "combat"
+   ]
+  },
+  "Mystic Gate": {},
+  "Mystic Monastery": {},
+  "Overclocked Electromancer": {
+   "feeds": [
+    "energy",
+    "counters"
+   ],
+   "needs": [
+    "combat",
+    "energy"
+   ]
+  },
+  "Plains": {},
+  "Port Town": {},
+  "Prairie Stream": {},
+  "Professional Face-Breaker": {
+   "feeds": [
+    "mana",
+    "artifact",
+    "grave",
+    "elsewhere"
+   ],
+   "needs": [
+    "hit",
+    "combat"
+   ]
+  },
+  "Razorfield Ripper": {
+   "feeds": [
+    "energy",
+    "artifact"
+   ],
+   "needs": [
+    "energy",
+    "more",
+    "combat"
+   ]
+  },
+  "Roil Cartographer": {
+   "feeds": [
+    "energy",
+    "spent"
+   ],
+   "needs": [
+    "land",
+    "energy",
+    "more"
+   ]
+  },
+  "Salvation Colossus": {
+   "feeds": [
+    "shield",
+    "artifact",
+    "hit",
+    "spent"
+   ],
+   "needs": [
+    "yard",
+    "energy",
+    "mana",
+    "tokens"
+   ]
+  },
+  "Scurry of Gremlins": {
+   "feeds": [
+    "energy",
+    "tokens",
+    "bodies",
+    "spent"
+   ],
+   "needs": [
+    "tokens",
+    "more"
+   ]
+  },
+  "Shivan Reef": {},
+  "Silverquill Lecturer": {
+   "feeds": [
+    "bodies",
+    "tokens"
+   ],
+   "needs": [
+    "enter",
+    "mana"
+   ]
+  },
+  "Skyclave Apparition": {
+   "feeds": [
+    "enter",
+    "hit"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Solar Transformer": {
+   "feeds": [
+    "energy",
+    "mana",
+    "artifact"
+   ]
+  },
+  "Solemn Simulacrum": {
+   "feeds": [
+    "enter",
+    "land",
+    "artifact",
+    "grave"
+   ]
+  },
+  "Sphinx of the Revelation": {
+   "feeds": [
+    "energy",
+    "life",
+    "artifact",
+    "hit",
+    "spent"
+   ],
+   "needs": [
+    "life",
+    "energy",
+    "more",
+    "mana"
+   ]
+  },
+  "Stone Idol Generator": {
+   "feeds": [
+    "energy",
+    "tokens",
+    "bodies",
+    "artifact",
+    "spent"
+   ],
+   "needs": [
+    "tokens",
+    "combat",
+    "energy",
+    "more"
+   ]
+  },
+  "Swords to Plowshares": {
+   "feeds": [
+    "life",
+    "hit"
+   ]
+  },
+  "Talisman of Conviction": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Talisman of Creativity": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Talisman of Progress": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Temple of Enlightenment": {},
+  "Temple of Epiphany": {},
+  "Temple of Triumph": {},
+  "Tezzeret's Gambit": {
+   "feeds": [
+    "more"
+   ],
+   "needs": [
+    "counters"
+   ]
+  },
+  "Unstable Amulet": {
+   "feeds": [
+    "energy",
+    "artifact",
+    "elsewhere"
+   ],
+   "needs": [
+    "elsewhere"
+   ]
+  },
+  "Wayfarer's Bauble": {
+   "feeds": [
+    "land",
+    "artifact",
+    "grave",
+    "mana",
+    "yard"
+   ]
+  },
+  "Whirler Virtuoso": {
+   "feeds": [
+    "energy",
+    "enter",
+    "tokens",
+    "bodies",
+    "artifact",
+    "spent"
+   ],
+   "needs": [
+    "more"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Whirler Virtuoso",
+    "Gonti's Aether Heart",
+    "Decoction Module"
+   ],
+   "text": "A Thopter costs three energy. As it enters, the Heart gives two back and the Module one: make as many Thopters as you like. Aetherstorm Roc or Izzet Generatorium can stand in for the Module."
+  },
+  {
+   "cards": [
+    "Whirler Virtuoso",
+    "Gonti's Aether Heart",
+    "Aether Refinery"
+   ],
+   "text": "With gains doubled, each Thopter costs three energy and gives four back. That is any number of Thopters and any amount of energy, and eight of it buys the extra turn in which they attack."
+  },
+  {
+   "cards": [
+    "Aethergeode Miner",
+    "Cayth, Famed Mechanist",
+    "Decoction Module"
+   ],
+   "text": "Pay two energy to exile and return Miner. It enters with a Servo from Cayth, and the Module pays one for each of them: any number of Servos. Aetherstorm Roc or Gonti's Aether Heart works in place of the Module."
+  },
+  {
+   "cards": [
+    "Satya, Aetherflux Genius",
+    "Lightning Runner"
+   ],
+   "text": "With six energy saved, attack with both. Each combat adds another Runner that brings two more energy, so from then on every combat pays eight for the next one, as long as the attackers survive."
+  },
+  {
+   "cards": [
+    "Satya, Aetherflux Genius",
+    "Lightning Runner",
+    "Aether Refinery"
+   ],
+   "text": "With gains doubled, Satya and Runner make the eight energy in their first attack, starting from zero. Each new copy of Runner adds four more, so the combats don't have to end."
+  },
+  {
+   "cards": [
+    "Aurora Shifter",
+    "Lightning Runner"
+   ],
+   "text": "Pay two and Shifter becomes a second Runner, with haste. Starting with six energy, the two attacks give four and Shifter's double strike four more if it isn't blocked: eight each time, enough for the next combat."
+  },
+  {
+   "cards": [
+    "Satya, Aetherflux Genius",
+    "Aethertide Whale",
+    "Whirler Virtuoso"
+   ],
+   "text": "Copies that pay for themselves. Satya gives two energy and the copied Whale six, and keeping it costs six. A copied Virtuoso also leaves two over, and so do Amped Raptor and a crewed Filigree Racer."
+  },
+  {
+   "cards": [
+    "Satya, Aetherflux Genius",
+    "Cayth, Famed Mechanist"
+   ],
+   "text": "While Satya's copy is attacking, Cayth can populate it for two mana. The second copy has no end-of-turn price: let the first one go and keep the other for free."
+  },
+  {
+   "cards": [
+    "Satya, Aetherflux Genius",
+    "Solemn Simulacrum"
+   ],
+   "text": "Each attack fetches a land. Don't pay for the copy: when it is sacrificed you draw a card."
+  },
+  {
+   "cards": [
+    "Satya, Aetherflux Genius",
+    "Myr Battlesphere"
+   ],
+   "text": "Attack with both and let Satya's trigger resolve first. The copy's four Myr arrive in time for the original's attack trigger: with its own four that is eight to tap, for +8/+0 and 8 damage. They stay even if you let the copy go."
+  },
+  {
+   "cards": [
+    "Brudiclad, Telchor Engineer",
+    "Stone Idol Generator",
+    "Professional Face-Breaker"
+   ],
+   "text": "Choose the 6/12 Construct and every other token becomes one too, Treasures included. They have trample and, thanks to Brudiclad, haste."
+  },
+  {
+   "cards": [
+    "Aetherworks Marvel",
+    "Blaster Hulk"
+   ],
+   "text": "Marvel casts a spell for free for six energy. Those six also take six off Blaster Hulk, so the 8/8 with haste costs two red mana that turn."
+  },
+  {
+   "cards": [
+    "Razorfield Ripper",
+    "Overclocked Electromancer"
+   ],
+   "text": "Attach Ripper to Electromancer and attack with six energy left. Ripper makes it seven and gives +7/+7, then Electromancer doubles 9 power to 18."
+  },
+  {
+   "cards": [
+    "Razorfield Ripper",
+    "Aurora Shifter"
+   ],
+   "text": "With Ripper attached and ten energy, Shifter attacks for 12. If it connects you get 12 more, so your energy about doubles each turn."
+  },
+  {
+   "cards": [
+    "Sphinx of the Revelation",
+    "Akroma's Will"
+   ],
+   "text": "Cast it before you attack, with your commander out, and you get both modes. Sphinx and Satya alone hit for 14 with double strike, and lifelink turns that into 14 life and 14 energy. Vigilance keeps Sphinx untapped, so three more mana draws that many cards."
+  },
+  {
+   "cards": [
+    "Salvation Colossus",
+    "Localized Destruction"
+   ],
+   "text": "Attack first: Colossus makes your other creatures indestructible until the end of the turn. Then destroy all creatures, and nine energy saves Colossus itself."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Satya, Aetherflux Genius",
+    "Cayth, Famed Mechanist",
+    "Brudiclad, Telchor Engineer",
+    "Grenzo, Havoc Raiser"
+   ],
+   "text": "A copy of a legendary creature has the same name, so you must put one of the two into the graveyard at once. The same goes for Aurora Shifter copying Satya."
+  },
+  {
+   "cards": [
+    "Satya, Aetherflux Genius",
+    "Skyclave Apparition"
+   ],
+   "text": "The copied Apparition exiles something, but when the copy is sacrificed the owner gets a token as big as that card's mana value. Pay three energy to keep it."
+  },
+  {
+   "cards": [
+    "Razorfield Ripper",
+    "Lightning Runner"
+   ],
+   "text": "Ripper wants the energy in the bank, Runner wants to spend eight of it. Every payment makes Ripper smaller."
+  },
+  {
+   "cards": [
+    "Coveted Jewel",
+    "Satya, Aetherflux Genius"
+   ],
+   "text": "Satya wants to attack every turn, but one unblocked attacker takes the Jewel and three cards with it. Keep blockers at home."
+  },
+  {
+   "cards": [
+    "Midnight Clock",
+    "Salvation Colossus",
+    "Hourglass of the Lost"
+   ],
+   "text": "At twelve the Clock shuffles your graveyard away, along with Colossus and everything that Hourglass was going to return."
+  },
+  {
+   "cards": [
+    "Aethersquall Ancient",
+    "Whirler Virtuoso"
+   ],
+   "text": "For eight energy it returns all other creatures, yours too. Thopters and other tokens are gone for good."
+  },
+  {
+   "cards": [
+    "Silverquill Lecturer",
+    "Combustible Gearhulk"
+   ],
+   "text": "An opponent copies the creature as well. Their Gearhulk can draw them three cards or burn you."
+  },
+  {
+   "cards": [
+    "Farewell",
+    "Akroma's Will"
+   ],
+   "text": "Farewell exiles, so indestructible doesn't help. Choosing artifacts takes your own mana rocks and energy engines too."
+  }
+ ]
+}
