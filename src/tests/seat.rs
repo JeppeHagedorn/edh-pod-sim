@@ -149,11 +149,12 @@ fn many_seats() {
     let from: u64 = std::env::var("FROM").ok().and_then(|x| x.parse().ok()).unwrap_or(1000);
     for (auto, stops) in [(false, 3), (true, 2)] {
         let (mut n, mut won, mut turns, mut most) = (std::collections::BTreeMap::<String, usize>::new(), 0, 0, 0);
+        let mut bad = vec![];
         for seed in from..from + 340 {
             let (pod, seat) = pod(seed);
             let a = if auto { Auto::Random(Rng(seed)) } else { Auto::Hints };
             let t = std::time::Instant::now();
-            let g = table(&pod, seed, seat, vec![], Some(a.clone()));
+            let Ok(g) = std::panic::catch_unwind(|| table(&pod, seed, seat, vec![], Some(a.clone()))) else { bad.push(seed); continue };
             if t.elapsed().as_secs() > 1 { println!("seed {seed} {pod:?} seat {seat}: {:.1?}, {} turns", t.elapsed(), g.turn) }
             let asks = g.human.unwrap().auto.unwrap().1;
             most = most.max(asks.len());
@@ -162,8 +163,9 @@ fn many_seats() {
             }
             won += g.pl[seat as usize].alive as u32;
             turns += g.pl[seat as usize].out_turn.max(if g.pl[seat as usize].alive { g.turn } else { 0 });
-            plays(seed, a, stops);
+            if std::panic::catch_unwind(|| plays(seed, a, stops)).is_err() { bad.push(seed) }
         }
         println!("{} won {won} of 340, {:.1} rounds a game, at most {most} questions\n  {n:?}", if auto { "random" } else { "hints" }, turns as f32 / 1360.0);
+        assert!(bad.is_empty(), "{bad:?}");
     }
 }

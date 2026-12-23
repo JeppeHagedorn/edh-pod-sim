@@ -101,7 +101,7 @@ fn protection_from_a_colour() {
 }
 #[test]
 fn what_a_tutor_finds() {
-    let t = other("wort", "Search your library", &["Goblin Lackey"], |t| {
+    let t = other("wort", "from your library", &["Goblin Lackey"], |t| {
         library(t, &["Mountain", "Goblin Lackey", "Goblin Ringleader", "Goblin Chieftain", "Mountain"]);
         let c = t.c("Goblin Matron");
         t.0.enter(c, 0, 0, 1, false, false, None);

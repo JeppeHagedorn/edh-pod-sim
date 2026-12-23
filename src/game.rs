@@ -2491,7 +2491,7 @@ impl Game {
             self.aims_anew();
             if let Some(cost) = &t.pay {
                 if !self.can_pay(q.ctrl, cost, None, 0) { continue }
-                if self.is_human(q.ctrl) && !self.choose_may(q.ctrl, &format!("Pay {}?", cost_text(cost)), Some(q.src.card), |_| true) { continue }
+                if self.is_human(q.ctrl) && !self.choose_may(q.ctrl, &format!("Pay {} for: {}?", cost_text(cost), self.words(&t.fx)), Some(q.src.card), |_| true) { continue }
                 self.pay(q.ctrl, cost, None, 0);
             }
             say!(self, "    {} triggers", self.def(q.src.card).name);
@@ -4125,14 +4125,19 @@ impl Game {
                 let mask = self.deck(me).colors;
                 if n > 0 { say!(self, "    adds {n} mana of any colour") }
                 let own: Vec<usize> = (0..5).filter(|k| mask >> k & 1 == 1).collect();
-                let k = self.ask_by(me, "Add mana of which colour?", Some(c.src.card), if n > 0 { own.len() + (n > 1) as usize } else { 0 }, |_, k| Pick::Text(own.get(k).map_or("A mix, as the pilot sees fit", |&k| COLOUR_NAMES[k]).into()), |_| own.len());
+                let best = |g: &Game| {
+                    let q = &g.pl[me as usize];
+                    let need = |k: usize| -> i32 {
+                        q.hand.iter().chain(q.cmd_zone.then_some(&g.deck(me).commander)).map(|&h| (g.def(h).cost.c[k] as i32 - q.pool[k]).max(0)).sum::<i32>() * 10 - q.pool[k]
+                    };
+                    (0..5).filter(|k| mask >> k & 1 == 1).max_by_key(|&k| need(k)).unwrap_or(5)
+                };
+                let mix = own.len();
+                let show = |_: &Game, k: usize| Pick::Text(own.get(k).map_or("A mix, as the pilot sees fit", |&k| COLOUR_NAMES[k]).into());
+                let k = self.ask_by(me, "Add mana of which colour?", Some(c.src.card), if n > 0 { mix + (n > 1) as usize } else { 0 }, show, |g| if n > 1 { mix } else { own.iter().position(|&k| k == best(g)).unwrap_or(0) });
                 if let (true, Some(&k)) = (self.is_human(me), own.get(k)) { self.pl[me as usize].pool[k] += n; return }
                 for _ in 0..n {
-                    let q = &self.pl[me as usize];
-                    let need = |k: usize| -> i32 {
-                        q.hand.iter().chain(q.cmd_zone.then_some(&self.deck(me).commander)).map(|&h| (self.def(h).cost.c[k] as i32 - q.pool[k]).max(0)).sum::<i32>() * 10 - q.pool[k]
-                    };
-                    let k = (0..5).filter(|k| mask >> k & 1 == 1).max_by_key(|&k| need(k)).unwrap_or(5);
+                    let k = best(self);
                     self.pl[me as usize].pool[k] += 1;
                 }
             }

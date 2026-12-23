@@ -11,6 +11,9 @@
   `ask_each` (a `try_each` with the options in words) / `choose_some` (several), with the pilot's choice as the hint closure (it only runs when it is needed; it must
   not change anything). They return the hint at once for everyone else and in copies. Lists cut short for speed (`truncate`) are cut for the pilot only
   (`if !self.is_human(p)`); a library is never shown in its order. After a question the game is `over` but the code runs on: a loop must end then too.
+  `'#'` in a title becomes what the options are (creature, land, ...). More of them for one job each: `aim_perms`, `aim_removal`, `aim_damage`, `divide`, `sift`
+  (scry, surveil), `choose_back` / `choose_grave`, `search_pick`, `ask_pair`, `choose_number`, `may_discard`. A loop or combo that has been started asks nothing (`runs_itself`).
+  A new test of a choice goes into `src/tests/seat_choices.rs` (`other`: that question answered otherwise, all else by the hints).
   `src/tests/seat.rs` plays whole games by the hints and at random (`many_seats` for hundreds, all decks).
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
   the list of moves and stops at the first open decision). After adding a deck run `tools/images.py`; then

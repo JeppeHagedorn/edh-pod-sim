@@ -280,7 +280,14 @@ impl Game {
         let mut hint = Some(hint);
         let mut plan = None;
         let m = self.decide(|g| {
-            let h = hint.take().unwrap()(g);
+            let mut h = hint.take().unwrap()(g);
+            // always an answer that would be taken
+            let raw = h.clone();
+            let mut seen = vec![];
+            h.retain(|k| *k < n && !seen.contains(k) && { seen.push(*k); true });
+            h.truncate(max);
+            for k in 0..n { if h.len() < min && !h.contains(&k) { h.push(k) } }
+            if cfg!(test) && h != raw { println!("HINT {raw:?} of {n} ({min}-{max}): {title}") }
             plan = Some(h.clone());
             Ask::Pick { title: title.into(), card: about, options: options.clone(), min, max, hint: h }
         });
@@ -679,6 +686,20 @@ impl Game {
             Fx::Damage { n: k, .. } => format!("{} damage", n(k)),
             Fx::Token { name, .. } => format!("create {name}"),
             Fx::Remove { how, .. } => how_words(*how).to_lowercase(),
+            Fx::LoseLife { n: k, .. } => format!("lose {} life", n(k)),
+            Fx::Drain { n: k } => format!("each opponent loses {} life, you gain as much", n(k)),
+            Fx::Mill { n: k, .. } => format!("mill {}", n(k)),
+            Fx::TurnInto { name, .. } => format!("transform into {name}"),
+            Fx::TurnUp => "turn it face up".into(),
+            Fx::May { fx } | Fx::MayPay { fx, .. } => self.words(fx),
+            Fx::Tutor { .. } => "search for a card".into(),
+            Fx::Sacrifice { .. } => "sacrifice a permanent".into(),
+            Fx::Counters { .. } => "counters".into(),
+            Fx::Choose { .. } => "choose one".into(),
+            Fx::TakeLand => "take a land".into(),
+            Fx::MillToLand => "mill until a land".into(),
+            Fx::LookAndSteal { .. } => "look at the top cards and take one".into(),
+            Fx::StealCards { .. } => "take cards from the library".into(),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }
