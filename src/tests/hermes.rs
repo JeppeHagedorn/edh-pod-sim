@@ -768,3 +768,24 @@ fn searches_find_the_staff_and_scry_buries_giants() {
     t.put(0, "Island", 9);
     assert!(t.0.wants_on_top(0, t.c("Sphinx of the Second Sun")));
 }
+#[test]
+fn creatures_attack_before_they_are_exchanged() {
+    let mut t = T::of("hermes");
+    t.put(0, "Island", 8);
+    let a = t.put(0, "Goblin Wardriver", 4);
+    let _ = a;
+    t.hand(0, "Mass Polymorph");
+    t.0.finish_turn();
+    let hurt: i32 = (1..4).map(|q| 40 - t.life(q)).sum();
+    assert_eq!((t.n(0, "Goblin Wardriver"), hurt >= 8), (0, true), "{hurt}");
+}
+#[test]
+fn the_mana_for_a_spell_that_waits_is_kept_in_combat() {
+    let mut t = T::of("hermes");
+    t.put(0, "Island", 6);
+    t.put(0, "Goblin Wardriver", 4);
+    t.put(1, "Leyline Tyrant", 1);
+    for n in ["Mass Polymorph", "Into the Flood Maw"] { t.hand(0, n); }
+    t.0.finish_turn();
+    assert_eq!(t.n(0, "Goblin Wardriver"), 0);
+}

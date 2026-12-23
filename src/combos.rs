@@ -65,27 +65,40 @@ fn eight() -> f32 { 8.0 }
 impl Game {
     /// Where a needed card is: how close (1: there), and its permanent.
     pub(super) fn piece(&self, p: u8, n: &Need) -> (f32, Option<u32>) {
+        let there: Vec<&Perm> = self.bf.iter().filter(|m| n.cards.contains(&m.card)).collect();
+        self.piece_among(p, n, &there, false)
+    }
+    /// p's permanents that are pieces of p's combos.
+    pub(super) fn pieces_of(&self, p: u8) -> Vec<&Perm> {
+        let d = self.deck(p);
+        self.bf.iter().filter(|m| (m.ctrl == p || m.owner == p) && !m.blank && d.pieces.get(m.card as usize).is_some_and(|x| *x)).collect()
+    }
+    pub(super) fn piece_among(&self, p: u8, n: &Need, there: &[&Perm], seen: bool) -> (f32, Option<u32>) {
         if n.count > 1 {
-            let mut v: Vec<(f32, Option<u32>)> = n.cards.iter().map(|&k| self.piece(p, &Need { names: vec![], cards: vec![k], zones: n.zones.clone(), count: 1 })).collect();
+            let mut v: Vec<(f32, Option<u32>)> = n.cards.iter().map(|&k| self.piece_card(p, &[k], &n.zones, there, seen)).collect();
             v.sort_by(|a, b| b.0.total_cmp(&a.0));
             return (v.iter().take(n.count).map(|x| x.0).sum::<f32>() / n.count as f32, v[0].1);
         }
+        self.piece_card(p, &n.cards, &n.zones, there, seen)
+    }
+    /// `seen`: only what everybody can see, not p's hand and library.
+    fn piece_card(&self, p: u8, cards: &[CardId], zones: &[Spot_], there: &[&Perm], seen: bool) -> (f32, Option<u32>) {
         let mut best = (0.0f32, None);
         fn see(b: &mut (f32, Option<u32>), v: f32, id: Option<u32>) { if v > b.0 { *b = (v, id) } }
-        let has = |z: Spot_| n.zones.contains(&z);
+        let has = |z: Spot_| zones.contains(&z);
         let field = has(Spot_::Field) || has(Spot_::Ready) || has(Spot_::Untapped);
-        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank && n.cards.contains(&m.card)) {
+        for m in there.iter().filter(|m| m.ctrl == p && !m.blank && cards.contains(&m.card)) {
             let ready = !m.tapped && (m.types & CREATURE == 0 || !m.sick || m.kw & HASTE != 0);
             see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
         }
         let field = field || has(Spot_::Owned);
-        if has(Spot_::Owned) { if let Some(m) = self.bf.iter().find(|m| m.owner == p && !m.blank && n.cards.contains(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
+        if has(Spot_::Owned) { if let Some(m) = there.iter().find(|m| m.owner == p && !m.blank && cards.contains(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
         let q = &self.pl[p as usize];
-        if q.hand.iter().any(|c| n.cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
-        if q.cmd_zone && n.cards.contains(&self.deck(p).commander) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
-        if (has(Spot_::Grave) || best.0 == 0.0) && q.gy.iter().any(|c| n.cards.contains(c)) { see(&mut best, if has(Spot_::Grave) { 1.0 } else { 0.15 + 0.3 * self.deck(p).recursion }, None) }
-        if has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(|c| n.cards.contains(c)) { see(&mut best, 1.0, None) }
-        if has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| n.cards.contains(c)) { see(&mut best, 1.0, None) }
+        if !seen && q.hand.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if q.cmd_zone && cards.contains(&self.deck(p).commander) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if (has(Spot_::Grave) || best.0 == 0.0) && q.gy.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Grave) { 1.0 } else { 0.15 + 0.3 * self.deck(p).recursion }, None) }
+        if !seen && has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
+        if !seen && has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
         best
     }
     /// How much nearer to a combo this card would bring the player, in hand.
@@ -113,6 +126,25 @@ impl Game {
                 without += if has(n) && v <= 0.75 && hand.iter().filter(|x| n.cards.contains(x)).count() <= n.count { v - 0.75 / n.count as f32 } else { v }.max(0.0);
             }
             2.0 * c.worth * ((with / l).powi(3) - (without / l).powi(3))
+        }).fold(0.0, f32::max)
+    }
+    /// What losing this permanent would cost, as a piece on the battlefield: the combo waits until it, or another, is back.
+    /// (`seen`: as another player sees it.)
+    pub(crate) fn combo_stake(&self, p: u8, i: usize, seen: bool) -> f32 {
+        let m = &self.bf[i];
+        if m.blank { return 0.0 }
+        let left = if self.is_commander(m) { 0.75 } else { 0.15 };
+        if !self.deck(p).pieces.get(m.card as usize).is_some_and(|x| *x) { return 0.0 }
+        let there = self.pieces_of(p);
+        3.0 * self.deck(p).combos.iter().map(|&k| &self.db.combos[k]).filter(|c| c.need.iter().any(|n| n.cards.contains(&m.card))).map(|c| {
+            let l = c.need.len() as f32;
+            let (mut with, mut without) = (0.0, 0.0);
+            for n in &c.need {
+                let (v, id) = self.piece_among(p, n, &there, seen);
+                with += v;
+                without += if id == Some(m.id) { v.min(left) } else { v };
+            }
+            c.worth * ((with / l).powi(3) - (without / l).powi(3))
         }).fold(0.0, f32::max)
     }
     pub fn combo_ready(&self, p: u8, k: usize) -> bool {
@@ -154,6 +186,12 @@ impl Game {
     /// An opponent answers with an instant on one of these permanents.
     pub(super) fn breaks(&mut self, p: u8, ids: &[u32], wants: &dyn Fn(&Game, u8) -> bool) -> bool {
         if self.depth > 0 { return false }
+        let was = std::mem::replace(&mut self.breaking, true);
+        let broken = self.broken_by(p, ids, wants);
+        self.breaking = was;
+        broken
+    }
+    fn broken_by(&mut self, p: u8, ids: &[u32], wants: &dyn Fn(&Game, u8) -> bool) -> bool {
         for q in self.opps(p) {
             if self.is_human(q) { if self.human_breaks(q, p, ids, wants) { return true } continue }
             for h in 0..self.pl[q as usize].hand.len() {
@@ -188,10 +226,21 @@ impl Game {
     }
     /// How near a player is to a combo, for the pilot: the last pieces count most.
     pub fn combo_value(&self, p: u8) -> f32 {
-        self.deck(p).combos.iter().map(|&k| {
+        let there = self.pieces_of(p);
+        let mut best = 0.0f32;
+        'combos: for &k in &self.deck(p).combos {
             let c = &self.db.combos[k];
-            let have: f32 = c.need.iter().map(|n| self.piece(p, n).0).sum::<f32>() / c.need.len() as f32;
-            c.worth * have * have * have
-        }).fold(0.0, f32::max)
+            let l = c.need.len() as f32;
+            let mut sum = 0.0f32;
+            for (n, need) in c.need.iter().enumerate() {
+                sum += self.piece_among(p, need, &there, false).0;
+                // not worth more than the best so far, even if all the rest is there
+                let most = (sum + l - 1.0 - n as f32) / l;
+                if c.worth * most * most * most < best - 0.001 { continue 'combos }
+            }
+            let have = sum / l;
+            best = best.max(c.worth * have * have * have);
+        }
+        best
     }
 }

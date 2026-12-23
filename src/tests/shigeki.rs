@@ -194,15 +194,8 @@ fn channel_returns_x_nonlegendary_cards() {
     assert!(!t.0.can_channel(0, 0, 1, 3));
     channel(&mut t, 2);
     assert_eq!((in_hand(&t, "Regrowth"), in_hand(&t, "Revive"), t.untapped(0)), (1, 1, 0));
-    // no mana left to return it from the graveyard: Shigeki goes to the command zone
+    // outside the loop Shigeki goes to the command zone
     assert!(t.0.pl[0].cmd_zone && in_grave(&t, SHIGEKI) == 0);
-    let mut t = pos(6, &[], &["Regrowth"], "hand", &[]);
-    channel(&mut t, 1);
-    assert!(!t.0.pl[0].cmd_zone && in_grave(&t, SHIGEKI) == 1);
-    let a = t.0.actions(0, false);
-    assert!(a.iter().any(|a| matches!(a, Action::Cast(..))));
-    t.cast(0);
-    assert_eq!(in_hand(&t, SHIGEKI), 1);
     // dead: to the command zone as any commander
     let mut t = pos(0, &[], &[], "battlefield", &[]);
     t.0.leave(0, How::Destroy);
@@ -518,6 +511,57 @@ fn shigekis_games_are_sound() {
     conserved(["hermes", "shigeki", "gornog", "zaffai"], 20..32);
 }
 
+// ---- getting there
+#[test]
+fn haste_is_for_shigeki_again_and_again() {
+    // {2} for Shigeki, {0} to equip, {2} to use it, twice: rather than leaving it on the battlefield until next turn
+    let mut t = pos(8, &[], &[], "hand", &["Lightning Greaves"]);
+    library(&mut t, 0, &["Birds of Paradise"; 40]);
+    assert!(t.0.actions(0, false).contains(&Action::Swift));
+    t.0.phase = Phase::Main2;
+    t.0.main_phase();
+    assert!(in_grave(&t, "Birds of Paradise") >= 8, "{}", in_grave(&t, "Birds of Paradise"));
+    // no haste, or no mana for all of it: not on offer
+    assert!(!pos(8, &[], &[], "hand", &[]).0.actions(0, false).contains(&Action::Swift));
+    assert!(!pos(3, &[], &[], "hand", &["Lightning Greaves"]).0.actions(0, false).contains(&Action::Swift));
+    // Shang-Chi does it without equipment
+    assert!(pos(4, &[], &[], "hand", &["Shang-Chi, Master of Kung Fu"]).0.actions(0, false).contains(&Action::Swift));
+}
+#[test]
+fn a_channel_for_cards_sends_shigeki_to_the_command_zone() {
+    // Say Its Name could return Shigeki from the graveyard, but would rather take something else: left there it was never seen again
+    let mut t = pos(6, &["Say Its Name"], &["True Ancestry", "Shang-Chi, Master of Kung Fu"], "hand", &[]);
+    channel(&mut t, 1);
+    assert!(t.0.pl[0].cmd_zone);
+    assert_eq!(in_grave(&t, SHIGEKI), 0);
+}
+#[test]
+fn a_search_is_kept_for_the_piece_that_is_missing() {
+    // Chord of Calling for a one-mana Elf, with the Druid still to be found? Shigeki instead
+    let mut t = pos(3, &["Chord of Calling", "Revive"], &[], "command", &["Boreal Druid"]);
+    t.0.phase = Phase::Main2;
+    t.0.main_phase();
+    assert_eq!(in_hand(&t, "Chord of Calling"), 1);
+    assert_eq!(t.n(0, SHIGEKI), 1);
+}
+#[test]
+fn nobody_blocks_a_deathtouch_token_with_two_pieces() {
+    // a 1/1 with deathtouch kills one of two blockers: not worth it for a token and a point of life
+    let mut t = pos(6, &[], &[], "battlefield", &[KEEPER]);
+    let s = t.put(1, "Snake 1/1", 1);
+    t.0.active = 1;
+    let mut b = vec![(s, 0, vec![])];
+    t.0.choose_blocks(0, &mut b);
+    assert!(b[0].2.is_empty(), "{:?}", b[0].2);
+}
+#[test]
+fn pieces_stay_home_unless_they_kill() {
+    let mut t = pos(6, &[], &[], "battlefield", &[KEEPER, "Llanowar Elves"]);
+    assert_eq!(t.0.attack_options().len(), 1); // no attack at all
+    t.0.pl[2].life = 3;
+    assert!(t.0.attack_options().iter().any(|o| !o.is_empty() && o.iter().all(|x| x.1 == 2)));
+}
+
 // ---- measurements, run by hand: cargo test --profile quick shigeki_alone -- --ignored --nocapture
 /// Three opponents who never do anything: how soon does the loop run? (N games from seed SEED; WATCH: print that game.)
 #[test]
@@ -583,4 +627,47 @@ fn whatever_the_loop_casts_is_worth_a_counterspell() {
     assert!(!t.0.wants_counter(1, 0, c, 0));
     t.0.in_loop = true;
     assert!(t.0.wants_counter(1, 0, c, 0));
+}
+
+// ---- blocks only when the damage could kill
+/// Shigeki's side with these creatures at this life, attacked by the first opponent: who blocks each attacker.
+fn defends(life: i32, own: &[&str], att: &[&str], more: impl Fn(&mut T)) -> Vec<Vec<String>> {
+    let mut t = pos(6, &[], &[], "battlefield", own);
+    let mut b: Vec<(u32, u8, Vec<u32>)> = att.iter().map(|n| (t.put(1, n, 1), 0, vec![])).collect();
+    t.0.active = 1;
+    t.0.pl[0].life = life;
+    more(&mut t);
+    t.0.refresh();
+    t.0.choose_blocks(0, &mut b);
+    b.iter().map(|x| x.2.iter().map(|&id| t.0.def(t.0.bf[t.0.idx(id).unwrap()].card).name.clone()).collect()).collect()
+}
+const NONE: Vec<String> = vec![];
+#[test]
+fn no_block_while_the_damage_cannot_kill() {
+    // not even one that looks free, however much else is on the table
+    let b = defends(11, &[KEEPER, "Llanowar Elves"], &["Snake 1/1", "Wickerbough Elder"], |t| { t.put(2, "Dragon 5/5", 4); });
+    assert_eq!(b, [NONE, NONE]);
+}
+#[test]
+fn only_as_many_blocks_as_it_takes_and_the_least_useful_first() {
+    // (the Elder is a 3/3)
+    let own = [KEEPER, "Llanowar Elves", "Squirrel 1/1"];
+    let b = defends(4, &own, &["Snake 1/1", "Wickerbough Elder"], |_| ());
+    assert_eq!(b, [NONE, vec!["Squirrel 1/1".to_string()]]);
+    let b = defends(6, &own, &["Wickerbough Elder"; 3], |_| ());
+    assert_eq!(b.iter().map(|x| x.len()).sum::<usize>(), 2, "{b:?}");
+    assert!(!b.iter().flatten().any(|x| x == KEEPER), "{b:?}");
+}
+#[test]
+fn what_could_still_be_added_counts() {
+    // five damage, and one more for each red mana
+    let own = [KEEPER, "Squirrel 1/1", "Birds of Paradise"];
+    assert_eq!(defends(8, &own, &["Vengeful Firebrand"], |_| ()), [NONE]);
+    assert_eq!(defends(8, &own, &["Vengeful Firebrand"], |t| { t.put(1, "Mountain", 4); })[0], ["Squirrel 1/1"]);
+    // a card and a mana: a trick
+    assert_eq!(defends(6, &own, &["Wickerbough Elder"], |_| ()), [NONE]);
+    assert_eq!(defends(6, &own, &["Wickerbough Elder"], |t| { t.put(1, "Mountain", 1); t.hand(1, "Mountain"); })[0], ["Squirrel 1/1"]);
+    // the last of 21 points from a commander
+    assert_eq!(defends(40, &own, &["Lathliss, Dragon Queen"], |_| ()), [NONE]);
+    assert_eq!(defends(40, &own, &["Lathliss, Dragon Queen"], |t| t.0.pl[0].cmd_dmg[1] = 15)[0], ["Birds of Paradise"]);
 }

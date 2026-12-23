@@ -655,3 +655,92 @@ fn wort_pods_are_sound() {
     conserved(["wort", "giada", "ghalta", "lathliss"], 0..30);
     conserved(["wort", "sai", "gisa", "wort"], 50..70);
 }
+fn aimed(t: &mut T, life: [i32; 4]) {
+    for p in 0..4 { t.0.pl[p].life = life[p] }
+    t.0.phase = Phase::Main2;
+}
+#[test]
+fn every_goblin_is_thrown_at_once() {
+    // a Goblin for a point of damage is a bad trade, eight of them for the last three opponents are not
+    let mut t = w(3);
+    t.put(0, "Goblin Bombardment", 1);
+    t.put(0, "Pashalik Mons", 1);
+    for _ in 0..8 { t.put(0, GOBLIN, 1); }
+    aimed(&mut t, [20, 6, 6, 5]);
+    t.0.main_phase();
+    assert!(t.0.over && t.0.pl[0].alive, "{:?}", t.0.pl.iter().map(|q| q.life).collect::<Vec<_>>());
+}
+#[test]
+fn goblins_are_not_thrown_for_nothing() {
+    let mut t = w(3);
+    t.put(0, "Goblin Bombardment", 1);
+    for _ in 0..8 { t.put(0, GOBLIN, 1); }
+    aimed(&mut t, [20, 30, 30, 30]);
+    t.0.main_phase();
+    assert_eq!(t.n(0, GOBLIN), 8);
+}
+#[test]
+fn an_attacker_falls_to_the_last_goblins() {
+    // dead on the board, unless the attacker goes first
+    let mut t = w(3);
+    t.put(0, "Goblin Bombardment", 1);
+    for _ in 0..4 { t.put(0, GOBLIN, 1); }
+    let d: Vec<u32> = (0..3).map(|_| t.put(1, DRAGON, 1)).collect();
+    aimed(&mut t, [4, 4, 40, 40]);
+    t.0.active = 1;
+    t.0.phase = Phase::Combat;
+    let att: Vec<(u32, u8)> = d.iter().map(|&i| (i, 0)).collect();
+    t.hit(&att);
+    assert!(!t.0.pl[1].alive && t.0.pl[0].alive);
+}
+#[test]
+fn the_doomed_are_thrown_before_a_sweeper() {
+    // damage to each creature, -X/-X and a sacrifice of everything: twelve Goblins do a point each first
+    for (card, x) in [("Blasphemous Act", 0), ("Black Sun's Zenith", 3), ("Blasphemous Edict", 0)] {
+        let mut t = w(3);
+        t.put(0, "Goblin Bombardment", 1);
+        for _ in 0..12 { t.put(0, GOBLIN, 1); }
+        for p in 0..4 { t.0.pl[p].life = 20 }
+        let c = t.c(card);
+        t.put(1, "Swamp", 12);
+        t.put(1, "Mountain", 12);
+        t.0.active = 1;
+        t.0.pl[1].hand.push(c);
+        let k = t.0.pl[1].hand.len() - 1;
+        t.0.act(1, Action::Cast(From::Hand(k), x));
+        assert_eq!(t.n(0, GOBLIN), 0);
+        assert_eq!((1..4).map(|p| 20 - t.0.pl[p].life).sum::<i32>(), 12, "{card}");
+    }
+}
+#[test]
+fn haste_counts_with_what_it_lets_tap() {
+    // Krenko has just come down with three Goblins: haste for him is four more now, not next turn
+    for card in ["Goblin Warchief", "Goblin Chieftain"] {
+        let mut t = w(2);
+        for _ in 0..3 { t.put(0, GOBLIN, 1); }
+        let c = t.c(KRENKO);
+        t.0.enter(c, 0, 0, 0, false, false, None);
+        t.0.settle();
+        t.hand(0, "Goblin Matron");
+        library(&mut t, 0, &["Swamp", KIKI, "Swamp"]);
+        t.hand(0, card);
+        for p in 1..4 { t.put(p, "Swamp", 3); }
+        t.0.main_phase();
+        assert!(t.n(0, card) == 1 && t.n(0, GOBLIN) >= 8, "{card}");
+    }
+}
+#[test]
+fn nobody_dies_to_repercussion_with_an_outlet() {
+    // 13 damage to each creature is 13 to its controller: ten Goblins are sacrificed first
+    let mut t = w(3);
+    t.put(0, "Sling-Gang Lieutenant", 1);
+    for _ in 0..9 { t.put(0, GOBLIN, 1); }
+    t.put(1, "Repercussion", 1);
+    t.put(1, "Mountain", 9);
+    t.0.active = 1;
+    t.hand(1, "Blasphemous Act");
+    let k = t.0.pl[1].hand.len() - 1;
+    t.0.act(1, Action::Cast(From::Hand(k), 0));
+    t.0.settle();
+    assert_eq!((t.0.pl[0].alive, t.life(0)), (true, 50));
+}

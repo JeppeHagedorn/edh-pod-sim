@@ -385,3 +385,19 @@ fn marchesas_decree_and_reaver() {
 fn gisa_games_are_sound() {
     conserved(["gisa", "lathliss", "gisa", "lathliss"], 0..30);
 }
+#[test]
+fn two_cards_for_two_mana_nobody_else_wants() {
+    // a full hand of cards that cost too much: the draw may not hang on what the copy happens to find
+    let mut cast = 0;
+    for seed in 0..12 {
+        let mut t = t();
+        t.0.rng = Rng(seed);
+        t.0.pl[0].hand.clear();
+        t.put(0, "Swamp", 2);
+        for n in ["Diregraf Colossus", "Mutilate", "Headless Rider", "Night's Whisper", "Marchesa's Decree", "Death Baron", "God-Eternal Bontu"] { t.hand(0, n); }
+        t.0.phase = Phase::Main2;
+        t.0.main_phase();
+        cast += t.0.pl[0].hand.iter().all(|&c| t.0.def(c).name != "Night's Whisper") as u8;
+    }
+    assert!(cast >= 10, "{cast}"); // (6 when the cards drawn by the copy decided it)
+}

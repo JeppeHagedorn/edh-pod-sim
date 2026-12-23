@@ -514,13 +514,13 @@ fn scurry_oak_and_the_denizen() {
     t.put(0, "Scurry Oak", 1);
     t.hand(0, "Ivy Lane Denizen");
     t.cast(0);
-    assert!(t.n(0, "Squirrel 1/1") == 40 && !t.0.over);
+    assert!(t.n(0, "Squirrel 1/1") >= 123 && !t.0.over);
     // the other order
     let mut t = h(2);
     t.put(0, "Ivy Lane Denizen", 1);
     t.hand(0, "Scurry Oak");
     t.cast(0);
-    assert_eq!(t.n(0, "Squirrel 1/1"), 40);
+    assert!(t.n(0, "Squirrel 1/1") >= 123);
     // alone: one Squirrel for evolving
     let mut t = h(2);
     t.put(0, "Scurry Oak", 1);
@@ -647,7 +647,7 @@ fn the_pilot_finds_the_last_piece() {
     let chord = t.c("Chord of Calling");
     t.0.pl[0].library.retain(|&c| c != chord);
     t.0.main_phase();
-    assert_eq!(t.n(0, "Squirrel 1/1"), 40);
+    assert!(t.n(0, "Squirrel 1/1") >= 123);
 }
 #[test]
 fn a_treasure_is_not_sacrificed_twice() {
@@ -680,4 +680,208 @@ fn hapatra_pods_are_sound() {
     conserved(["hapatra", "giada", "ghalta", "lathliss"], 0..30);
     conserved(["hapatra", "sai", "gisa", "hapatra"], 50..70);
     conserved(["hapatra", "hermes", "borg", "gornog"], 80..95);
+}
+
+// ---- finishing the table
+#[test]
+fn a_chain_that_wins_spends_everything() {
+    let mut t = h(0);
+    t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 1);
+    t.put(0, "Zulaport Cutthroat", 1);
+    t.put(0, "Nest of Scarabs", 1);
+    t.put(0, "Evolution Sage", 1);
+    t.put(0, "Dragon 5/5", 1);
+    let k = combo(&t, CHAIN);
+    // nobody else has a creature: the counters go on her own, and those die for it in the end
+    for q in 1..4 { t.0.pl[q].life = 9 }
+    t.0.act(0, Action::Combo(k));
+    assert!(t.0.over && t.0.pl[0].alive);
+    // not enough for anybody: nothing is thrown away
+    let mut t = h(0);
+    t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 1);
+    t.put(0, "Zulaport Cutthroat", 1);
+    t.put(0, "Nest of Scarabs", 1);
+    t.put(0, "Dragon 5/5", 1);
+    t.0.act(0, Action::Combo(k));
+    assert!(!t.0.over && t.n(0, YAWG) == 1 && t.n(0, "Zulaport Cutthroat") == 1 && t.n(0, "Dragon 5/5") == 1);
+}
+#[test]
+fn the_tools_wait_for_the_turn_before_hers() {
+    let mut t = h(3);
+    let w = t.put(0, "Wickersmith's Tools", 1);
+    let i = t.0.idx(w).unwrap();
+    t.0.bf[i].charge = 12;
+    t.hand(0, "Glissa Sunslayer");
+    // 7 mana with the Tools, which cost {5} and tap: Glissa would take what they need
+    t.0.phase = Phase::Main1;
+    t.0.main_phase();
+    assert_eq!((t.n(0, "Scarecrow 2/2"), t.n(0, "Glissa Sunslayer"), t.n(0, "Wickersmith's Tools")), (0, 0, 1));
+    // not at the first opponent's end step, but at the last one's
+    t.0.end_step = true;
+    t.0.active = 1;
+    t.0.end_step_instants();
+    assert_eq!(t.n(0, "Scarecrow 2/2"), 0);
+    t.0.active = 3;
+    t.0.end_step_instants();
+    assert_eq!(t.n(0, "Scarecrow 2/2"), 12);
+}
+#[test]
+fn a_crowd_kills_everybody_at_once() {
+    let mut t = h(2);
+    t.put(0, "Scurry Oak", 1);
+    t.put(1, ELF, 3);
+    t.hand(0, "Ivy Lane Denizen");
+    t.cast(0);
+    assert!(t.n(0, "Squirrel 1/1") >= 123);
+    for m in &mut t.0.bf { m.sick = false }
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert!(t.0.over && t.0.pl[0].alive);
+    // two left, each with a creature that could block and kill
+    let mut t = h(0);
+    t.0.pl[3].alive = false;
+    t.put(1, "Dragon 5/5", 1);
+    t.put(2, "Dragon 5/5", 1);
+    t.0.pl[1].life = 10;
+    t.0.pl[2].life = 10;
+    t.put(0, "Scarecrow 2/2", 12);
+    for m in &mut t.0.bf { m.sick = false }
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert!(t.0.over && t.0.pl[0].alive);
+}
+#[test]
+fn nothing_else_takes_the_mana_of_the_tools() {
+    let mut t = h(3);
+    let w = t.put(0, "Wickersmith's Tools", 1);
+    let i = t.0.idx(w).unwrap();
+    t.0.bf[i].charge = 12;
+    commander(&mut t);
+    // {4}: put a counter more on the Dragon, a Snake for Hapatra
+    let c = t.put(0, "Contagion Clasp", 1);
+    let e = t.put(1, "Dragon 5/5", 1);
+    minus(&mut t, e, 1, 0);
+    t.0.end_step = true;
+    t.0.active = 1;
+    t.0.end_step_instants();
+    assert!(!at(&t, c).tapped && !at(&t, w).tapped);
+    t.0.active = 3;
+    t.0.end_step_instants();
+    assert!(t.n(0, "Scarecrow 2/2") >= 12);
+}
+
+// ---- the biggest threat
+/// Yawgmoth, Blood Artist, a token maker and three Snakes; the first opponent has the board, the second the least life.
+fn hunt(lives: [i32; 3]) -> (T, usize) {
+    let mut t = h(0);
+    t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 3);
+    t.put(0, "Blood Artist", 1);
+    t.put(1, "Dragon 5/5", 3);
+    t.put(2, ELF, 1);
+    for q in 0..3 { t.0.pl[q + 1].life = lives[q] }
+    // (nothing of theirs can kill her, and she has life to pay)
+    t.0.pl[0].life = 60;
+    let k = combo(&t, "Yawgmoth's chain with a crowd");
+    (t, k)
+}
+#[test]
+fn the_threat_is_what_everybody_sees() {
+    let (mut t, _) = hunt([40, 3, 40]);
+    assert_eq!(t.0.biggest_threat(0), Some(1));
+    // the cards in a hand don't count, only how many
+    let was = t.0.threat(0, 2);
+    t.hand(2, "Dragon 5/5");
+    let one = t.0.threat(0, 2);
+    t.0.pl[2].hand.clear();
+    t.hand(2, "Swamp");
+    assert!(one > was && t.0.threat(0, 2) == one);
+}
+#[test]
+fn a_chain_goes_for_the_biggest_threat() {
+    let (mut t, k) = hunt([3, 2, 40]);
+    t.0.act(0, Action::Combo(k));
+    assert!(!t.0.pl[1].alive && t.0.pl[2].alive, "lives {:?}", [t.life(1), t.life(2), t.life(3)]);
+}
+#[test]
+fn a_chain_waits_when_it_only_kills_a_lesser_player() {
+    let (mut t, k) = hunt([40, 2, 40]);
+    t.0.act(0, Action::Combo(k));
+    assert!(t.0.pl[2].alive);
+    // unless she is about to die herself
+    let (mut t, k) = hunt([40, 2, 40]);
+    t.0.pl[0].life = 6;
+    t.0.act(0, Action::Combo(k));
+    assert!(!t.0.pl[2].alive);
+}
+#[test]
+fn an_army_kills_two_of_three() {
+    let mut t = h(0);
+    let s = t.put(0, "Snake 1/1", 30);
+    for m in &mut t.0.bf { m.sick = false }
+    for (q, n) in [(1, 10), (2, 14), (3, 40)] { t.0.pl[q].life = n }
+    t.put(1, ELF, 1);
+    let a = t.0.choose_attacks();
+    assert!(t.0.idx(s).is_some());
+    t.hit(&a);
+    assert!(!t.0.pl[1].alive && !t.0.pl[2].alive && t.0.pl[3].alive, "{:?}", [t.life(1), t.life(2), t.life(3)]);
+}
+#[test]
+fn a_crowd_stands_in_front_of_a_trampler() {
+    let mut t = h(0);
+    let g = t.put(1, "Ghalta, Primal Hunger", 1);
+    t.put(0, "Snake 1/1", 8);
+    t.0.active = 1;
+    // 12 tramples: three of them leave 9 of 10
+    t.0.pl[0].life = 10;
+    let mut b = vec![(g, 0, vec![])];
+    t.0.choose_blocks(0, &mut b);
+    assert_eq!(b[0].2.len(), 3);
+    // eight aren't enough: the ones more would die for nothing
+    t.0.pl[0].life = 4;
+    let mut b = vec![(g, 0, vec![])];
+    t.0.choose_blocks(0, &mut b);
+    assert!(b[0].2.len() <= 1, "{}", b[0].2.len());
+}
+#[test]
+fn a_search_finds_the_drain_that_wins() {
+    let mut t = h(6);
+    t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 12);
+    // with the Bats each sacrifice costs her a life, with the Cutthroat it gives that back
+    t.0.pl[0].life = 5;
+    for q in 1..4 { t.0.pl[q].life = 10 }
+    t.0.pl[0].library = vec![t.c("Mirkwood Bats"), t.c("Zulaport Cutthroat"), t.c("Forest"), t.c("Forest")];
+    for _ in 0..30 { let f = t.c("Forest"); t.0.pl[0].library.insert(0, f) }
+    t.hand(0, "Chord of Calling");
+    t.cast(5);
+    t.0.settle();
+    assert_eq!(t.n(0, "Zulaport Cutthroat"), 1);
+}
+#[test]
+fn yawgmoth_puts_no_counter_on_himself() {
+    // (protection from Humans) not enough for four life each without it
+    let mut t = h(0);
+    let y = t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 1);
+    t.put(0, "Zulaport Cutthroat", 1);
+    t.put(0, "Nest of Scarabs", 1);
+    for q in 1..4 { t.0.pl[q].life = 4 }
+    t.0.act(0, Action::Combo(combo(&t, CHAIN)));
+    assert!(!t.0.over && at(&t, y).counters == 0);
+}
+#[test]
+fn a_blocker_does_not_know_the_attackers_hand() {
+    let blocks = |hand: [&str; 3]| {
+        let mut t = h(0);
+        let z = t.put(0, "Zulaport Cutthroat", 1);
+        t.put(1, ELF, 1);
+        for c in hand { t.hand(0, c) }
+        let mut b = vec![(z, 1, vec![])];
+        t.0.choose_blocks(1, &mut b);
+        b[0].2.len()
+    };
+    assert_eq!(blocks(["Swamp"; 3]), blocks(["Blowfly Infestation", "Ivy Lane Denizen", YAWG]));
 }

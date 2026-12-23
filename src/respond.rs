@@ -143,7 +143,7 @@ impl Game {
         let Some(by) = self.human.as_ref().map(|h| h.by) else { return };
         if kill.is_none() && self.human.as_mut().is_some_and(|h| std::mem::take(&mut h.heard) == ids) { return }
         // (a target given to the spell that is resolving isn't one for the answer)
-        let (force, doom, sweep, src_of, by_spell, by_colors) = (self.force.take(), self.doom, self.sweep, self.src_of, self.by_spell, self.by_colors);
+        let (force, doom, hurt, sweep, src_of, by_spell, by_colors) = (self.force.take(), self.doom, self.hurt, self.sweep, self.src_of, self.by_spell, self.by_colors);
         for _ in 0..20 {
             let left: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == q && !(doom == Some(How::Destroy) && self.bf[i].kw & INDESTRUCTIBLE != 0))).collect();
             if left.is_empty() || self.over { break }
@@ -158,10 +158,11 @@ impl Game {
             let sac = self.is_last_use(a);
             let before = self.stamp(q);
             self.rescue(q, a, &left);
-            (self.doom, self.sweep, self.src_of, self.by_spell, self.by_colors) = (doom, sweep, src_of, by_spell, by_colors);
+            (self.doom, self.hurt, self.sweep, self.src_of, self.by_spell, self.by_colors) = (doom, hurt, sweep, src_of, by_spell, by_colors);
             // saved (or some of them): enough. After a sacrifice there may be more to use
             let now: Vec<(bool, u64)> = left.iter().map(|&x| self.idx(x).map_or((false, 0), |i| (true, self.bf[i].kw))).collect();
-            if !sac && now != was || self.pl[q as usize].veiled || self.stamp(q) == before { break }
+            let safe = self.any.voltron && left.iter().all(|&x| self.idx(x).map_or(true, |i| self.is_safe(i)));
+            if !sac && now != was || safe || self.pl[q as usize].veiled || self.stamp(q) == before { break }
         }
         self.force = force;
         if kill.is_some() && !sweep { self.heed(ids) }
@@ -213,7 +214,7 @@ impl Game {
                     }
                 }
             }
-            if self.any.wear { out.extend(self.sheltered(*id).map(|x| x.0)) }
+            if self.any.wear { out.extend(self.sheltered(*id, true).map(|x| x.0)) }
         }
         // what protects: each card for everything if it covers everything, else for each of the best
         let dark = self.aiming || self.by_spell && self.by_colors & 6 != 0;
@@ -226,6 +227,8 @@ impl Game {
                     && r.protect_f.as_ref().map_or(true, |f| self.fits(f, &self.view(i), q, 0))
             }).take(if r.protect_all || !r.veil.is_empty() { 1 } else { 6 }) { out.push(Action::Protect(k, x)) }
         }
+        // an Aura that finds the answer, or is it
+        if self.any.voltron { for &x in ids { for k in self.finders(q, self.idx(x).unwrap()) { out.push(Action::Protect(k, x)) } } }
         // (two copies of a card are one choice)
         let first = |k: usize| h.iter().position(|&c| c == h[k]).unwrap();
         let mut seen: Vec<Action> = vec![];
@@ -243,6 +246,12 @@ impl Game {
         if let Some(a) = kill.filter(|_| !uses.is_empty()).and_then(|k| self.last_use(q, ids, k, uses)) { return a }
         let best = self.worth_most(ids)[0];
         let value = self.perm_value(self.idx(best).unwrap());
+        if self.any.voltron {
+            // Mother of Runes first, if nothing falls off
+            if let Some((a, _)) = self.sheltered(best, false).filter(|x| value >= 5.0 && acts.contains(&x.0)) { return a }
+            let can: Vec<usize> = self.finders(q, self.idx(best).unwrap()).into_iter().filter(|&k| acts.contains(&Action::Protect(k, best))).collect();
+            if let Some(k) = self.best_finder(q, best, &can) { return Action::Protect(k, best) }
+        }
         for &a in acts.iter().filter(|&&a| !self.is_last_use(a)) {
             let ok = match a {
                 Action::Protect(_, x) => x == best && value >= 5.0,
@@ -257,6 +266,12 @@ impl Game {
     }
     fn rescue(&mut self, q: u8, a: Action, ids: &[u32]) {
         let best = self.worth_most(ids)[0];
+        // (what an Aura then searches for, and the colour: the hints know what it is about)
+        self.peril = self.src_of.map(|s| (if let Action::Protect(_, x) = a { x } else { best }, s));
+        self.rescue_with(q, a, ids, best);
+        self.peril = None;
+    }
+    fn rescue_with(&mut self, q: u8, a: Action, ids: &[u32], best: u32) {
         match a {
             Action::Protect(..) => self.act(q, a),
             Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { self.aside(q, k, ids) } else { self.flick_out(q, k, best); },
@@ -273,7 +288,7 @@ impl Game {
                 let ab = self.idx(s).and_then(|i| self.act_at(i, k)).unwrap();
                 match ab.fx.first() {
                     Some(Fx::BounceOwn { .. } | Fx::Remove { how: How::Bounce, to: Sel::Target(_) }) if s != best && !self.is_last_use(a) => self.bounce_with(q, s, ab, best),
-                    Some(Fx::Shelter { .. }) => { self.shelter(best); }
+                    Some(Fx::Shelter { .. }) => { self.shelter(best, true); }
                     _ => {
                         say!(self, "  {} responds:", self.name(q));
                         self.dying = ids.to_vec();
@@ -424,7 +439,11 @@ impl Game {
                     _ => true,
                 };
                 if v.iter().any(opens) { v } else { vec![] }
-            }, |g, acts| g.ranked(p, g.brief(p, acts).into_iter().filter(|&a| !g.later_card(p, a)).collect()).first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1));
+            }, |g, acts| {
+                let mut r = g.ranked(p, g.brief(p, acts).into_iter().filter(|&a| !g.later_card(p, a) && g.patience(p, a).is_none()).collect());
+                if !last { g.save_for_end_step(p, &mut r, 0.05) }
+                r.first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1)
+            });
             let Some(a) = a else { return };
             say!(self, " {} at the end of the turn:", self.name(p));
             let before = self.stamp(p);

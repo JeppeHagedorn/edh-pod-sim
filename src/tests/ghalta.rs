@@ -476,3 +476,18 @@ fn a_mana_creature_does_not_trade_for_one_damage() {
     t.0.choose_blocks(0, &mut b);
     assert!(b[0].2.is_empty());
 }
+#[test]
+fn nobody_blocks_a_deathtouch_token_in_pairs() {
+    // the 1/1 kills whichever of the two its controller likes
+    let mut t = t();
+    let s = t.put(0, "Snake 1/1", 1);
+    t.put(1, "Dragon 5/5", 2);
+    let mut b = vec![(s, 1, vec![])];
+    t.0.choose_blocks(1, &mut b);
+    assert!(b[0].2.is_empty(), "{:?}", b[0].2);
+    // a token of no more value than the Snake may trade with it
+    t.put(1, "Goblin 1/1", 1);
+    let mut b = vec![(s, 1, vec![])];
+    t.0.choose_blocks(1, &mut b);
+    assert!(b[0].2.len() <= 1);
+}
