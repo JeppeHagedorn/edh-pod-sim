@@ -3957,7 +3957,7 @@ impl Game {
     }
     /// What may be sacrificed for a cost, least valuable first (never the source itself: that is `sac`).
     pub fn fodder(&self, p: u8, f: &FNum, id: u32) -> Vec<u32> {
-        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].id != id && self.fits_at(&f.f, i, p, id))
+        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].id != id && !self.bf[i].gilded && self.fits_at(&f.f, i, p, id))
             .map(|i| (self.perm_value(i), self.bf[i].id)).collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.into_iter().map(|x| x.1).collect()

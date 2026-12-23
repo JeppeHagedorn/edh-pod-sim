@@ -66,7 +66,6 @@ impl Game {
         if k & (HEXPROOF | SHROUD) != 0 { v += 0.8 }
         if k & VIGILANCE != 0 { v += 0.05 * p }
         if k & CANT_BLOCK != 0 { v -= 0.5 }
-        if self.db.any_voltron && self.def(m.card).r.voltron && !m.blank { v += Self::tune(8) }
         if k & PRO_CREATURES != 0 { v += 1.0 }
         if m.aprot != 0 { v += self.guard_value(i, p) }
         // it can attack this turn
@@ -232,7 +231,7 @@ impl Game {
         for &(c, n) in &q.suspended { v += 2.0 + 0.3 * self.def(c).mv as f32 - 0.3 * n as f32 }
         if q.emblem { v += 12.0 }
         // a counterspell or a protective instant with the mana for it
-        if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= self.mana_available(p)) { v += if self.db.any_voltron && self.def(self.deck(p).commander).r.voltron { Self::tune(7) } else { 1.2 } }
+        if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= self.mana_available(p)) { v += 1.2 }
         // cards that can still be used from the graveyard
         if q.gy_cards {
             v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
@@ -379,8 +378,7 @@ impl Game {
         if !self.pl[p as usize].alive { return -1e6 }
         if self.over { return 1e6 }
         let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q))).sum();
-        let calm = if self.db.any_voltron && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.voltron) { Self::tune(10) } else { 0.0 };
-        self.own(p) - calm - others - self.danger(p)
+        self.own(p) - others - self.danger(p)
     }
 
     // ---- small choices inside effects
@@ -880,7 +878,7 @@ impl Game {
                 let d = self.def(c);
                 if d.extra && self.phase == Phase::Main1 { return 0.0 }
                 if let Some(v) = d.r.later { return v }
-                if self.db.any_voltron && self.sought(p, c) == Some(true) { return self.aura_later(c) }
+                if self.awaited(p, c) { return self.aura_later(c) }
                 if d.copier { return 0.0 }
                 if d.types & (LAND | INSTANT | SORCERY) != 0 || d.cost.x > 0 { 0.0 } else { 0.8 * d.mv as f32 }
             };
@@ -889,11 +887,6 @@ impl Game {
             tried.iter().map(|(gain, a, g)| {
                 let rest = if g.over || !g.pl[p as usize].alive { 0.0 } else { g.still_buys(p, &value) };
                 // a play that is no good by itself (a ritual) must buy more than passing on it would
-                let gain = &(gain - match a {
-                    // --- lightpaws: an Aura cast before Light-Paws is there finds nothing
-                    Action::Cast(f, _) if self.db.any_voltron && self.sought(p, self.from_card(p, *f).unwrap()) == Some(false) => Self::tune(0),
-                    _ => 0.0,
-                });
                 (if *gain > EPS { gain + rest } else { (gain + rest - now).min(gain + rest) }, *a)
             }).collect()
         };
@@ -917,7 +910,7 @@ impl Game {
         // an equipment that is a creature by itself: is it better on another one this turn?
         let good = |c: CardId| match a {
             Action::Equip(..) => self.bf.len() <= BIG && self.def(c).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some()),
-            _ => self.def(c).r.overrun || Self::tune(9) > 0.0 && self.sought(p, c) == Some(true),
+            _ => self.def(c).r.overrun || self.awaited(p, c),
         };
         let dash = |c: CardId| matches!(a, Action::Cast(_, 1)) && self.def(c).r.other.as_ref().is_some_and(|k| k.dash);
         card.map_or(false, |c| good(c) || dash(c))
@@ -958,7 +951,7 @@ impl Game {
     /// What p's mana can still buy, roughly.
     pub fn prospects(&self, p: u8) -> f32 {
         self.still_buys(p, &|c| {
-            if self.db.any_voltron && self.sought(p, c) == Some(true) { return self.aura_later(c) }
+            if self.awaited(p, c) { return self.aura_later(c) }
             let d = self.def(c);
             if let Some(v) = d.r.later { return v }
             if d.copier || d.r.trick || d.types & LAND != 0 || d.cost.x > 0 { return 0.0 }
@@ -1556,14 +1549,9 @@ impl Game {
     }
 
     // --- lightpaws
-    pub fn tune(k: usize) -> f32 {
-        static V: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
-        V.get_or_init(|| { let mut v = vec![0.0, 1.0, 8.0, 3.0, 1.2, 0.0, 8.0, 1.2, 0.0, 0.0, 0.0]; if let Ok(s) = std::env::var("TUNE") { for x in s.split(',') { let (a, b) = x.split_once('=').unwrap(); v[a.parse::<usize>().unwrap()] = b.parse().unwrap(); } } v })[k]
-    }
-    /// Is there a Light-Paws of p's, and is this card an Aura for it to answer to?
-    fn sought(&self, p: u8, c: CardId) -> Option<bool> {
-        if !self.db.any_voltron || !self.def(self.deck(p).commander).r.voltron || !self.def(c).r.equip.as_ref().is_some_and(|q| q.aura.is_some()) { return None }
-        Some(self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.voltron))
+    /// An Aura that a Light-Paws of p's would answer to?
+    fn awaited(&self, p: u8, c: CardId) -> bool {
+        self.db.any_voltron && self.def(c).r.equip.as_ref().is_some_and(|q| q.aura.is_some()) && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.voltron)
     }
     /// Would returning this Aura to hand and casting it again find another one?
     fn search_again(&self, p: u8, card: CardId) -> bool {
@@ -1572,14 +1560,14 @@ impl Game {
         let again = self.spell_cost(p, card, From::Hand(0), 0).mv();
         self.mana_available(p) > again && !self.fetchable(p, i, self.def(card).mv).is_empty()
     }
-    /// What an Aura in hand is worth with Light-Paws there and the mana for it: it brings another one.
+    /// What an Aura in hand is worth with Light-Paws there and the mana for it: Flickering Ward is there to be cast again.
     fn aura_later(&self, c: CardId) -> f32 {
         let d = self.def(c);
-        0.8 * d.mv as f32 + if d.r.act.iter().any(|a| a.bounce) { Self::tune(3) } else { Self::tune(5) }
+        0.8 * d.mv as f32 + if d.r.act.iter().any(|a| a.bounce) { 3.0 } else { 0.0 }
     }
     /// What an Aura for one of p's own creatures looks at.
     pub fn aura_worth(&self, i: usize) -> f32 {
-        self.creature_value(i) + if self.def(self.bf[i].card).r.voltron && !self.bf[i].blank { Self::tune(6) } else { 0.0 }
+        self.creature_value(i) + if self.def(self.bf[i].card).r.voltron && !self.bf[i].blank { 8.0 } else { 0.0 }
     }
     /// `pick_aura_target` with everything an Aura can be.
     fn aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
@@ -1621,7 +1609,7 @@ impl Game {
     /// A player's life, less if a commander that kills by itself has already hit them.
     fn life_left(&self, p: u8) -> i32 {
         let q = &self.pl[p as usize];
-        (0..self.pl.len()).filter(|&o| self.pl[o].alive && o != p as usize && self.def(self.deck(o as u8).commander).r.voltron).fold(q.life, |l, o| l.min(21 + Self::tune(2) as i32 - q.cmd_dmg[o]))
+        (0..self.pl.len()).filter(|&o| self.pl[o].alive && o != p as usize && self.def(self.deck(o as u8).commander).r.voltron).fold(q.life, |l, o| l.min(29 - q.cmd_dmg[o]))
     }
     /// The damage n from creature m, or all of p's life if it is the last of 21 from a commander.
     fn fells(&self, p: u8, m: &Perm, n: i32) -> i32 {
@@ -1632,11 +1620,11 @@ impl Game {
     /// Mother of Runes and the like, ready to save something.
     fn shelters(&self, p: u8) -> f32 {
         let n = self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && !m.blank && self.def(m.card).r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Shelter { .. })))).count();
-        if n > 0 && self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() > n { Self::tune(4) * n as f32 } else { 0.0 }
+        if n > 0 && self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() > n { 1.2 * n as f32 } else { 0.0 }
     }
     /// `try_each`, and with an attack still to come each option is judged after it.
     pub(crate) fn try_strike(&self, p: u8, n: usize, go: &dyn Fn(&mut Game, usize)) -> usize {
-        let strike = Self::tune(1) > 0.0 && self.depth == 0 && self.active == p && self.attack_ahead() && self.phase != Phase::Combat;
+        let strike = self.depth == 0 && self.active == p && self.attack_ahead() && self.phase != Phase::Combat;
         self.try_each(p, n, |g, k| {
             go(g, k);
             g.settle();
