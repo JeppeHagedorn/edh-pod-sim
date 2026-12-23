@@ -1,7 +1,7 @@
 {
   "tokens": {
     "Wicked Role": {"type": "Enchantment — Aura Role", "colors": "B", "equip": {"cost": "", "aura": "creature you", "p": 1, "t": 1}, "trig": [{"on": "grave_self", "do": [{"do": "lose_life", "n": 1, "who": "opps"}]}]},
-    "Exude Toxin": {"type": "Sorcery — Omen", "cost": "{X}{B}{B}", "colors": "B", "omen_of": "Scavenger Regent", "spell": [{"do": "pump", "p": "-1 * x", "t": "-1 * x", "to": "each creature non-Dragon"}]}
+    "Exude Toxin": {"type": "Sorcery — Omen", "cost": "{X}{B}{B}", "colors": "B", "omen_of": "Scavenger Regent", "shuffled_back": true, "spell": [{"do": "pump", "p": "-1 * x", "t": "-1 * x", "to": "each creature non-Dragon"}]}
   },
   "cards": {
     "Sidisi, Undead Vizier": {"trig": [{"on": "enter_self", "do": [{"do": "exploit", "then": [{"do": "tutor", "f": "any"}]}]}], "value": 1.5},

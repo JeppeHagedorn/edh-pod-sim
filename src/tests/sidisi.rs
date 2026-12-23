@@ -64,13 +64,13 @@ fn alone(t: &mut T, p: usize) {
 fn sidisi_exploits_and_finds_a_card() {
     let mut t = s(5);
     let z = t.put(0, "Beamsaw Prospector", 1);
-    on_top(&mut t, 0, &[DEMON]);
+    on_top(&mut t, 0, &["Gray Merchant of Asphodel"]);
     let a = Action::Cast(From::Cmd, 0);
     assert!(t.0.legal(0, a));
     t.0.act(0, a);
     assert_eq!(t.n(0, SIDISI), 1);
     assert!(t.0.idx(z).is_none(), "the small one was exploited");
-    assert_eq!(in_hand(&t, 0, DEMON), 1);
+    assert_eq!(in_hand(&t, 0, "Gray Merchant of Asphodel"), 1);
     assert_eq!((t.0.pl[0].library.len(), t.n(0, "Lander")), (40, 1));
 }
 #[test]
@@ -269,6 +269,7 @@ fn excruciator_countered_exiles_nothing() {
     t.0.turn = 1;
     t.put(0, "Swamp", 6);
     t.put(1, "Island", 4);
+    t.put(0, "High Market", 1);
     t.hand(1, "Counterspell");
     let n = libs(&t);
     play(&mut t, DEMON, 0);

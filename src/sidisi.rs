@@ -261,7 +261,7 @@ impl Game {
         let own = self.decked_in(p, outlet);
         // (the last of them to go doesn't)
         let before = alive.iter().filter(|&&q| q != p).map(|&q| self.decked_in(q, self.outlet(q))).max().unwrap();
-        let near = |t: i32| (0.8f32.powf(t as f32 / n) - 0.8f32.powf(13.0)).max(0.0);
+        let near = |t: i32| (tune(3).powf(t as f32 / n) - tune(3).powf(13.0)).max(0.0);
         if own > before { tune(1) * near(before) } else if own as f32 <= n { -97.0 } else { -tune(2) * near(own) }
     }
     /// The last moment to get rid of what makes p draw too much.
@@ -590,5 +590,5 @@ impl Game {
 }
 pub fn tune(k: usize) -> f32 {
     static T: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
-    T.get_or_init(|| std::env::var("SID").unwrap_or("2.5,40,90".into()).split(',').map(|x| x.parse().unwrap()).collect())[k]
+    T.get_or_init(|| std::env::var("SID").unwrap_or("2.5,40,90,0.8".into()).split(',').map(|x| x.parse().unwrap()).collect())[k]
 }
