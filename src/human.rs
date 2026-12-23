@@ -149,6 +149,8 @@ pub struct Human {
     pub deaf: u32,
     /// the last play of this main phase made mana
     pub made: bool,
+    /// the Equipment moved in this main phase, once for every time
+    pub moved: Vec<u32>,
     /// whose effect is being carried out, permanents the person was just asked about, combos let go (turn, question)
     pub by: Option<(CardId, u8)>,
     pub heard: Vec<u32>,
@@ -165,7 +167,7 @@ pub enum Auto { Hints, Random(Rng),
     Holds }
 impl Human {
     pub fn new(seat: u8, moves: Vec<Move>) -> Human {
-        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, made: false, by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, auto: None }
+        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, made: false, moved: vec![], by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, auto: None }
     }
 }
 impl Auto {
@@ -943,6 +945,7 @@ impl Game {
     pub fn human_main(&mut self, p: u8) {
         let when = if self.phase == Phase::Main2 { When::Main2 } else { When::Main1 };
         self.made_mana(false);
+        if let Some(h) = &mut self.human { h.moved.clear() }
         while let Some(a) = self.human_act(p, when, "", None, |g| g.main_acts(p), |g, acts| {
             let best = match g.pick_land(p) {
                 Some(f) => Action::Land(f),
@@ -961,6 +964,7 @@ impl Game {
             acts.iter().copied().find(same).or_else(|| acts.iter().copied().find(first)).unwrap_or(Action::Pass)
         }) {
             let had: i32 = self.pl[p as usize].pool.iter().sum();
+            if let (Action::Equip(e, _), Some(h)) = (a, &mut self.human) { h.moved.push(e) }
             self.act(p, a);
             let made = matches!(a, Action::Ability(..)) && self.pl[p as usize].pool.iter().sum::<i32>() > had;
             self.made_mana(made);
@@ -973,6 +977,8 @@ impl Game {
         // (several steps in one for the pilot: a person takes them one by one)
         if self.legal(p, Action::Swift) && self.deck(p).looper { acts.push(Action::Swift) }
         self.keep_for_loop(p, &mut acts);
+        // (an Equipment that costs nothing to move could go to and fro for ever)
+        if let Some(h) = &self.human { acts.retain(|a| !matches!(a, Action::Equip(e, _) if h.moved.iter().filter(|x| *x == e).count() >= 3)) }
         if acts.is_empty() { return None }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }

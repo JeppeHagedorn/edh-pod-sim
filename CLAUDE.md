@@ -144,7 +144,7 @@
   - Measured together, all four seats changed, 17,000 fresh games: Light-Paws +4.4 +- 1.6, Shigeki +3.4 +- 1.6; Brago +2.3 +- 1.0 where neither of the two plays. The largest losses
     (Hapatra, Ghalta, Satya, Alexios, Sidisi: 1.2 to 1.6) are what the others gain. The rules for leftover mana switched off for Sidisi, Satya or Hapatra alone: +0.6 +- 0.9,
     +0.1 +- 0.8, -0.1 +- 0.5, so they stay on. Ghalta and Alexios pay for blocks that count tramplers and commander damage rightly. Pods with Light-Paws take some 15% more time.
-- Loki (`src/loki.rs`, behind `Any.aims`, `mock`, `vex`, `sly`; pods without him play the same games):
+- Loki (`src/loki.rs`, behind `Any.aims`, `mock`, `vex`, `guile`; pods without him play the same games):
   - Everywhere else a target is picked as the spell resolves. A player who controls something that looks at targets on the cast (`watches`: `Fx::Seize`, `Ev::Crime`)
     gets `Action::At(from, x, target)` instead of `Cast` for every spell with exactly one target (`lone_targets`; `aim_options`: the few a pilot tries). `Action::cast()` reads both.
     Ward is paid at the cast (`aim_paid`), a target that is gone lets the spell fizzle (`still_aimed`), `at_lone` puts the effect on it. New target effects that Loki's
@@ -153,3 +153,17 @@
     Conjurer's Closet). Costs take creatures on loan first (`loans_first`); one that can still attack, or gets through, isn't sacrificed yet; what the Closet keeps never is.
   - Measured on paired games: instants held for other players' turns unless a theft at home gains 3 / 1.5: -1.3 +- 1.1 / -0.4 +- 0.9 points of games won, so they are
     spent where they gain. Cantrips worth 1.6 or 3.2 in hand instead of 2.3: -1.3 +- 1.5, -1.2 +- 1.8.
+- Hidden decks: `"hidden": true` in a deck file (xyris: 12 cards short and padded with lands; alena, kastral: not mapped here) keeps the deck off the page and out of all tools that take
+  every deck (`tools/shown.py`); a deck named on the command line is taken all the same. To show one: take the line out, then images, synergy map, `DECKS` in `src/tests/seat.rs`, README.
+- xyris, loki, magar and irenicus were mapped side by side and merged. Where they touch (`src/tests/together.rs`):
+  - Every discard calls `discarded()` (Monument to Endurance), also those of the wheels (`discard_these`). Two kinds of wheel: `Fx::WheelAll` (everybody has to), `Fx::OfferWheel` (who wants to).
+  - `cast_free` pays additional costs (`pick_way`, `pay_way`) and gives up if it can't; it can be countered only at a table with a deck that notes names (`Any.notes`), so that older games stay the same.
+  - One cascade: `Card.r.cascades` and `Game::cascade` in `src/magar.rs`.
+  - Targets: a spell's lone target is chosen at the cast for whoever looks at it: `Action::At` / `aimed` (loki), `solo_aim` (Zada), `aim_sel` (Spellskite: what kind of target is asked for).
+    `targetable_by(.., spell)`: hexproof from abilities doesn't stop a spell whose target is chosen before `by_spell` is set.
+  - A creature that Jon gave away (`bound`) can't be sacrificed: ask `sacrificable`, in costs as well.
+  - Ev has room for 64 events (`trig_mask`), keywords 64 bits: free are 31, 34-37, 39, 40, 44, 45, 55, 56, 58, 60-63.
+- A rule on a card's second half (adventure, omen) that is kept among the tokens belongs to the deck of its card (`Db::build`), or it would switch rules on at every table.
+- The hints in a person's main phase have no limit on plays (the pilot stops after 80): what is free and can be done again must not be suggested for ever.
+  `Human.moved`: an Equipment is suggested at most three times a main phase (seed 3037 of `many_seats` with `DECK=magar` never ended: Lightning Greaves to and fro).
+- The players who lose are found before any of them leaves (`safe` in `state_based`), and nobody loses any more once one is left, unless Abyssal Persecutor is still there: then it is a draw.
