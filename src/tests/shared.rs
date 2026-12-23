@@ -79,3 +79,16 @@ fn malfunction_and_lands() {
     assert!(!enters("Blackcleave Cliffs"));
     assert!(!enters("Turbulent Crater"));
 }
+#[test]
+fn a_treasure_is_not_sacrificed_twice() {
+    // Deadly Dispute costs {1}{B} and an artifact: a Swamp and one Treasure are not enough, two are
+    let mut t = T::of("wort");
+    t.put(0, "Swamp", 1);
+    t.put(0, "Treasure", 1);
+    t.hand(0, "Deadly Dispute");
+    assert!(t.0.actions(0, false).iter().all(|a| !matches!(a, Action::Cast(..))));
+    t.put(0, "Treasure", 1);
+    let a = t.0.actions(0, false).into_iter().find(|a| matches!(a, Action::Cast(..))).unwrap();
+    t.0.act(0, a);
+    assert_eq!((t.n(0, "Treasure"), t.0.pl[0].hand.len()), (1, 2));
+}

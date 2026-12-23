@@ -407,6 +407,8 @@ pub struct Game {
     pub force: Option<u32>,
     /// the permanent that the next spell is aimed at
     pub aim: Option<u32>,
+    /// the permanent about to be sacrificed as a cost: it can't also be sacrificed for mana
+    keep: std::cell::Cell<u32>,
     // --- borg
     /// the next permanent to enter is assimilated
     assimilating: bool,
@@ -581,7 +583,7 @@ impl Game {
             assimilating: false,
             db, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
-            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, aim: None,
+            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
             face_down: None, phased: vec![], returns: vec![], draws: vec![], countered_by: None, unblocked: vec![], ending: false,
@@ -608,7 +610,7 @@ impl Game {
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, stats: self.stats.clone(), mc: self.mc,
             tape: None, playout: self.playout, over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, token_copy: None, declaring: self.declaring, snaps: None, human: None,
-            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, aim: None,
+            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
             face_down: None, phased: self.phased.clone(), returns: self.returns.clone(), draws: self.draws.clone(), countered_by: None, unblocked: self.unblocked.clone(), ending: false,
@@ -1130,6 +1132,7 @@ impl Game {
             if island && filter.is_none() && n <= 1 { (mask, n) = (mask | 2, 1) }
             if mask == 32 { n += extra_c }
             if sac && m.card == self.db.treasure && self.has(p, |r| r.treasure_two) { (n, same) = (2, true) }
+            if sac && m.id == self.keep.get() { continue }
             if mask != 0 { out.push(Source { i, mask, n, sac, creature, haste, keep: keep && !haste, each, filter, gate, life, energy, spent: 0, same }) }
         }
         out
@@ -1355,6 +1358,13 @@ impl Game {
     fn opp_colors(&self, p: u8) -> u8 {
         self.bf.iter().filter(|m| m.ctrl != p && m.types & LAND != 0).flat_map(|m| self.def(m.card).r.mana.iter().map(move |a| (m, a)))
             .fold(0, |k, (m, a)| k | match a.c.as_str() { "any" => self.deck(m.ctrl).colors, "opp" => 0, c => mask_of(c) & 31 })
+    }
+    /// Does something with this permanent kept from being sacrificed for mana.
+    fn keeping<T>(&self, id: i32, f: impl FnOnce() -> T) -> T {
+        let was = self.keep.replace(id.max(0) as u32);
+        let r = f();
+        self.keep.set(was);
+        r
     }
     pub fn can_pay(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
         self.plan(p, cost, spell, skip, false).is_some()
@@ -3773,7 +3783,7 @@ impl Game {
                 let jump = matches!(f, From::Gy(_)) && self.pl[p as usize].jump.contains(&card);
                 let hand = self.pl[p as usize].hand.len() as i32 - matches!(f, From::Hand(_)) as i32 - jump as i32;
                 d.types & LAND == 0 && (hand >= d.r.discard_cost || d.r.or_life > 0 && self.pl[p as usize].life > d.r.or_life)
-                    && self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), 0)
+                    && self.keeping(if d.r.sac_cost.is_some() { x } else { 0 }, || self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), 0))
             }
             Action::Ability(id, k, x) => {
                 let Some(i) = self.idx(id) else { return false };
@@ -3785,7 +3795,7 @@ impl Game {
                     && !(a.once && m.used >> (16 + k) & 1 == 1)
                     && a.loyalty.map_or(true, |n| m.charge + n >= 0 && m.used >> 16 == 0)
                     && self.can_use(p, a, self.view(i), x)
-                    && self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else { 0 })
+                    && self.keeping(if a.sac_f.is_some() { x } else { 0 }, || self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else { 0 }))
                     && (!a.untapped || !m.tapped)
             }
             Action::GyAbility(g, k) => self.pl[p as usize].gy.get(g).map_or(false, |&c| self.def(c).r.act.get(k as usize).map_or(false, |a| {
@@ -3911,7 +3921,9 @@ impl Game {
                 self.copies_paid = 0;
                 let (before, delved) = (self.casts, self.delve_cards(p, card, f, x));
                 let had = self.pl[p as usize].energy;
+                self.keep.set(if d.r.sac_cost.is_some() { x.max(0) as u32 } else { 0 });
                 let mut haste = self.pay(p, &cost, Some(&v), 0);
+                self.keep.set(0);
                 haste |= f == From::Top;
                 if let (1, Some(k)) = (x, &d.r.alt) {
                     let n = self.num(&k.tap.n, &self.ctx(p, v)) as usize;
@@ -3989,7 +4001,9 @@ impl Game {
                 let ab = &self.def(v.card).r.act[k as usize];
                 let cost = self.act_cost(p, ab, v, x);
                 let had = self.pl[p as usize].energy;
+                self.keep.set(if ab.sac_f.is_some() { x.max(0) as u32 } else { 0 });
                 self.pay(p, &cost, Some(&v), if ab.uses_source() { id } else { 0 });
+                self.keep.set(0);
                 say!(self, "  activate {}", self.def(v.card).name);
                 self.say_energy(p, had);
                 let i = self.idx(id).unwrap();
