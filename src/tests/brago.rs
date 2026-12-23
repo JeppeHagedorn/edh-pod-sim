@@ -708,3 +708,32 @@ fn a_hoard_of_treasures_is_spent() {
     t.0.main_phase();
     assert_eq!(t.n(0, "Panharmonicon"), 1);
 }
+
+// ---- what a search is for
+/// What Trinket Mage or Tribute Mage finds with these on the battlefield, in round 3.
+fn finds(mage: &str, lands: usize, there: &[&str]) -> String {
+    let mut t = b(lands);
+    t.0.turn = 9;
+    for n in there {
+        t.put(0, n, 1);
+        let c = t.c(n);
+        t.0.pl[0].library.retain(|&k| k != c);
+    }
+    t.hand(0, mage);
+    t.cast(0);
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    t.0.def(t.0.pl[0].hand[0]).name.clone()
+}
+#[test]
+fn a_search_finds_the_piece_that_is_hard_to_come_by() {
+    // the sources of mana are there: one of two cards that copy the trigger
+    assert_eq!(finds("Trinket Mage", 3, &["Arcane Signet", "Thought Vessel"]), CAMERA);
+    assert_eq!(finds("Trinket Mage", 3, &[BRAGO, "Arcane Signet", "Thought Vessel"]), CAMERA);
+    assert_eq!(finds("Trinket Mage", 5, &[BRAGO, "The Mightstone and Weakstone"]), CAMERA);
+    assert_eq!(finds("Tribute Mage", 5, &[BRAGO, "Sol Ring"]), RESONATOR);
+    // with nothing there yet, or with a copier, the mana comes first
+    assert_eq!(finds("Trinket Mage", 3, &[]), "Sol Ring");
+    assert_eq!(finds("Trinket Mage", 3, &[BRAGO]), "Sol Ring");
+    assert_eq!(finds("Trinket Mage", 5, &[BRAGO, RESONATOR]), "Sol Ring");
+    assert_ne!(finds("Tribute Mage", 5, &[BRAGO, CAMERA]), RESONATOR);
+}

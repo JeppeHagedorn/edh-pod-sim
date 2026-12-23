@@ -5,6 +5,8 @@ use crate::say;
 
 /// X that stands for a spell's sneak cost
 pub const SNEAK: i32 = 777;
+/// What a search gives for a combo that becomes certain (`rare_gain`), against what the card does by itself
+const RARE: f32 = 25.0;
 
 /// A permanent that is phased out, with what is attached to it.
 #[derive(Clone)]
@@ -415,7 +417,8 @@ impl Game {
     /// untapped and one more land. Within a trial its general worth will do.
     pub(super) fn pick_card(&self, p: u8, cards: &[CardId]) -> Option<(usize, f32)> {
         let quick = self.depth > 0 || self.playout || cards.len() < 2;
-        cards.iter().enumerate().map(|(k, &c)| (k, self.wished(p, c) + if quick { self.want(p, c) + self.combo_gain(p, c) } else { self.card_gain(p, c) + self.loop_gain(p, c) })).fold(None, |b: Option<(usize, f32)>, x| match b { Some(y) if y.1 >= x.1 => Some(y), _ => Some(x) })
+        let v = |c: CardId| self.wished(p, c) + if quick { self.want(p, c) + self.combo_gain(p, c) } else { self.card_gain(p, c) + self.loop_gain(p, c) + RARE * self.rare_gain(p, c) };
+        cards.iter().enumerate().map(|(k, &c)| (k, v(c))).fold(None, |b: Option<(usize, f32)>, x| match b { Some(y) if y.1 >= x.1 => Some(y), _ => Some(x) })
     }
     pub(super) fn card_gain(&self, p: u8, c: CardId) -> f32 {
         let d = self.def(c);
