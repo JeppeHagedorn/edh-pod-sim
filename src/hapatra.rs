@@ -579,6 +579,7 @@ impl Game {
     // ---- creatures that enter tapped (Wickersmith's Tools)
     /// An ability that makes tapped creatures and can be used at any time.
     pub(crate) fn sleeper(&self, a: Action) -> bool {
+        if self.any.notes && self.notes_later(a) { return true }
         let Action::Ability(id, k, _) = a else { return false };
         self.idx(id).and_then(|i| self.acts(&self.bf[i]).get(k as usize)).is_some_and(|a| !a.sorcery && matches!(a.fx.first(), Some(Fx::Token { tapped: true, .. })))
     }

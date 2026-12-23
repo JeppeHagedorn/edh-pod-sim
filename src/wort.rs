@@ -73,7 +73,7 @@ impl Game {
     // ---- regeneration, ward
     /// A regeneration shield is used up instead of i being destroyed.
     pub(super) fn regenerates(&mut self, i: usize) -> bool {
-        if self.bf[i].shield <= 0 { return false }
+        if self.bf[i].shield <= 0 || self.buries { return false }
         say!(self, "    {} regenerates", self.def(self.bf[i].card).name);
         let m = &mut self.bf[i];
         m.shield -= 1;
@@ -132,7 +132,7 @@ impl Game {
         v
     }
     /// One option of several that decide the next turns: a quick look at each, then the best few are played out against everybody.
-    fn far_choice(&mut self, p: u8, n: usize, quick: &dyn Fn(&Game, usize) -> f32, go: &dyn Fn(&mut Game, usize)) -> usize {
+    pub(super) fn far_choice(&mut self, p: u8, n: usize, quick: &dyn Fn(&Game, usize) -> f32, go: &dyn Fn(&mut Game, usize)) -> usize {
         if n < 2 { return 0 }
         let mut v: Vec<(f32, usize)> = (0..n).map(|k| (quick(self, k), k)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -371,7 +371,7 @@ impl Game {
         }
         res
     }
-    fn names(&self, cards: &[CardId]) -> String {
+    pub(super) fn names(&self, cards: &[CardId]) -> String {
         cards.iter().map(|&c| self.def(c).name.as_str()).collect::<Vec<_>>().join(", ")
     }
     /// One of each kind of p's matching permanents, the least valuable first.
@@ -385,7 +385,7 @@ impl Game {
         v.into_iter().map(|x| x.3).collect()
     }
     /// The library's different matching cards.
-    fn found(&self, p: u8, f: &Filter) -> Vec<CardId> {
+    pub(super) fn found(&self, p: u8, f: &Filter) -> Vec<CardId> {
         let mut v = self.pl[p as usize].library.clone();
         v.sort();
         v.dedup();
@@ -393,10 +393,10 @@ impl Game {
         v
     }
     /// `far_choice` for whoever decides. (The person's hint takes the quick look: playouts would use up the game's own random numbers.)
-    fn quickest(&self, n: usize, quick: &dyn Fn(&Game, usize) -> f32) -> usize {
+    pub(super) fn quickest(&self, n: usize, quick: &dyn Fn(&Game, usize) -> f32) -> usize {
         (0..n).map(|k| (quick(self, k), k)).fold((f32::MIN, 0), |b, x| if x.0 > b.0 { x } else { b }).1
     }
-    fn take_out(&mut self, p: u8, card: CardId) {
+    pub(super) fn take_out(&mut self, p: u8, card: CardId) {
         let l = &mut self.pl[p as usize].library;
         let k = l.iter().position(|&x| x == card).unwrap();
         l.remove(k);

@@ -11,7 +11,7 @@
 "Assimilation Assessor": {"trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard_with"}]}, {"on": "attack_self", "do": [{"do": "assimilate", "from": "exiled"}]}], "value": 0.0},
 "Astral Cornucopia": {"charges": "x", "mana": [{"n": 1, "c": "any", "per_charge": true, "same": true}], "value": 0.0},
 "Battle of Wolf 359": {"spell": [{"do": "pump", "p": "-1 * #artifact creature you", "t": "-1 * #artifact creature you", "to": "each creature nonartifact"}]},
-"Bitter Triumph": {"discard_cost": 1, "or_life": 3, "spell": [{"do": "remove", "how": "destroy", "to": "creature opp"}]},
+"Bitter Triumph": {"discard_cost": 1, "or_life": 3, "spell": [{"do": "remove", "how": "destroy", "to": "creature opp | planeswalker opp"}]},
 "Borg Incursion": {"spell": [{"do": "token", "name": "Borg", "n": 2}, {"do": "protection", "to": "each artifact creature you"}], "play": "not used in response to removal"},
 "Borg Scout Sphere": {"station": {"n": 6, "worth": 3.0}, "trig": [{"on": "enter_self", "do": [{"do": "draw"}]}], "stat": [{"f": "artifact creature you", "kw": "flying", "if": "charge >= 6"}], "value": 2.0},
 "Class-4 Tactical Cube": {"station": {"n": 7, "worth": 4.0}, "trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Borg", "n": 2}]}], "stat": [{"kw": "flying", "if": "charge >= 7"}, {"f": "artifact creature you", "p": 1, "t": 1, "if": "charge >= 7"}], "value": 1.5},

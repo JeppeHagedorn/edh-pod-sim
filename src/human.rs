@@ -235,7 +235,8 @@ impl Game {
             turn: self.turn, active: self.active, monarch: self.monarch,
             pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
-            bf: self.bf.iter().map(|m| (m.id, m.card, m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
+            // (a noted card is shown by its name: everybody knows it)
+            bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg)).collect(),
         }
     }
@@ -1088,7 +1089,7 @@ impl Game {
             Action::HandAbility(h, k) => {
                 let c = self.pl[p as usize].hand[h];
                 let a = &self.def(c).r.act[k as usize];
-                let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else if matches!(a.fx.first(), Some(Fx::PutSelf)) { "onto the battlefield, from hand" } else { "discard, from hand" };
+                let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else if matches!(a.fx.first(), Some(Fx::Plot)) { "plot, from hand" } else if matches!(a.fx.first(), Some(Fx::PutSelf)) { "onto the battlefield, from hand" } else { "discard, from hand" };
                 new("ability", Some(c), 0, self.act_cost(p, a, self.card_view(c, p), 0).mv(), how.into())
             }
             Action::Equip(e, 0) => {

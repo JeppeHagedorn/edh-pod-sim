@@ -65,7 +65,7 @@ impl Game {
         }
         let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
-        if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
+        if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR | SWAMPWALK) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
         if self.any.combat_times && m.p > 0 { p *= 1.0 + 0.6 * (self.combat_times(m.id, Some(m.owner)).max(self.combat_times(m.id, Some((m.owner + 1) % 4))) - 1) as f32 }
@@ -77,6 +77,7 @@ impl Game {
         if k & CANT_BLOCK != 0 { v -= 0.5 }
         if k & PRO_CREATURES != 0 { v += 1.0 }
         if m.aprot != 0 { v += self.guard_value(i, p) }
+        if m.noted.is_some() { v += self.noted_spell(m) }
         // it can attack this turn
         if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || self.throttle && m.attacked) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
         // goaded by somebody else: it fights for them
@@ -323,6 +324,7 @@ impl Game {
         // --- irenicus
         // --- loki
         // --- magar
+        if self.any.notes { v += self.noted_worth(p) }
         // --- xyris
         if self.any.feast { v += self.feast(p) }
         // (a wheel without a mana cost is there to be suspended)
@@ -402,6 +404,7 @@ impl Game {
             && (self.no_block.is_empty() || self.idx(b.id).map_or(true, |i| !self.no_block.iter().any(|f| self.fits_at(f, i, b.ctrl, 0))))
             && !(a_kw & NONBASICWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.types & BASIC == 0))
             && !(a_kw & ISLANDWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.island != 0))
+            && !(a_kw & SWAMPWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.swamp != 0))
     }
     /// The damage opponents could do before p's next turn, against p's untapped creatures.
     pub(crate) fn danger(&self, p: u8) -> f32 {
@@ -477,6 +480,8 @@ impl Game {
         // an Aura is two with a commander that searches for another one
         let two = |c: CardId| self.any.voltron && self.def(self.deck(p).commander).r.voltron && self.def(c).r.equip.as_ref().is_some_and(|q| q.aura.is_some());
         let v = |c: CardId| if self.def(c).types & LAND != 0 { self.hand_value(p, c, lands + held - 1, mana) } else { self.hand_value(p, c, lands, mana) + 0.01 * self.def(c).mv as f32 + two(c) as i32 as f32 };
+        // (what comes back from the graveyard as a creature is discarded sooner)
+        let v = |c: CardId| v(c) - if self.any.notes { self.better_dead(p, c) } else { 0.0 };
         if !self.deck(p).combos.is_empty() { return (0..h.len()).map(|k| (k, v(h[k]) + self.combo_keep(p, h[k]))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0) }
         (0..h.len()).min_by(|&a, &b| v(h[a]).total_cmp(&v(h[b])))
     }
@@ -499,7 +504,7 @@ impl Game {
     }
     /// The same for a source of these colours and types.
     pub fn targetable_as(&self, i: usize, by: u8, src: Option<(u8, u8)>) -> bool {
-        self.bf[i].kw & SHROUD == 0 && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.sly && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
+        self.bf[i].kw & SHROUD == 0 && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0)))
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
@@ -948,7 +953,7 @@ impl Game {
                 }
             }
         }
-        if self.any.sly { out.extend(self.hasten_options(p, full)) }
+        if self.any.guile { out.extend(self.hasten_options(p, full)) }
         for &k in &self.deck(p).combos {
             let c = &self.db.combos[k];
             if !c.triggered && (c.instant || !instant) && self.combo_ready(p, k) { out.push(Action::Combo(k)) }
@@ -1097,6 +1102,8 @@ impl Game {
             let m = &self.bf[self.idx(id).unwrap()];
             if m.p > 0 && self.can_attack(m) && self.acts(m).get(k as usize).map_or(false, |a| a.or_attack) { return true }
         }
+        // (magar.rs) a spell that is a creature, with haste for it or something to wear
+        if self.any.notes && self.notes_now(p, a) { return true }
         // an equipment that is a creature by itself: is it better on another one this turn?
         let good = |c: CardId| match a {
             Action::Equip(..) => self.bf.len() <= BIG && self.def(c).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some()),
@@ -1632,6 +1639,8 @@ impl Game {
             let through = |a: &Perm, t: i32| {
                 ease * (life_value(life - (incoming - hurts(a) + over(a, t)).min(life - 1).max(0)) - life_value((life - incoming).max(0)))
             };
+            // the spell that is cast if this one connects
+            let saved = saved + a.noted.map_or(0.0, |c| 0.5 * self.note_value(a.ctrl, c));
             let av = if easy { 0.3 } else { 1.0 } * 0.8 * stake(ai);
             let mut best: Option<(f32, Vec<usize>)> = None;
             if a.kw & (MENACE | THREE_BLOCKERS) == 0 {

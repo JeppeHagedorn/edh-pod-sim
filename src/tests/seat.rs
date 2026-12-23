@@ -2,7 +2,7 @@
 use super::*;
 use crate::human::*;
 
-const DECKS: [&str; 17] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki"];
+const DECKS: [&str; 19] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "loki", "magar"];
 
 fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
     let decks: Vec<usize> = pod.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect();
@@ -16,10 +16,11 @@ fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>
     g
 }
 fn pod(seed: u64) -> ([&'static str; 4], u8) {
-    let mut v = [0, 1, 3, 6].map(|j| DECKS[(seed as usize + j) % DECKS.len()]);
-    // (`SEAT=loki`: this deck in the seat)
-    if let Ok(d) = std::env::var("SEAT") { v[seed as usize % 4] = DECKS.into_iter().chain(["loki"]).find(|x| **x == *d).unwrap() }
-    (v, (seed % 4) as u8)
+    let (mut pod, seat) = ([0, 1, 3, 6].map(|j| DECKS[(seed as usize + j) % DECKS.len()]), (seed % 4) as u8);
+    if let Some(d) = std::env::var("DECK").ok().and_then(|d| DECKS.into_iter().find(|x| *x == d)) {
+        if let Some(k) = pod.iter().position(|x| *x == d) { pod.swap(k, seat as usize) } else { pod[seat as usize] = d }
+    }
+    (pod, seat)
 }
 /// The answers are legal by their form, the hint included.
 fn sound(a: &Ask) {
@@ -153,7 +154,7 @@ fn the_same_answer_for_all_of_them() {
     assert_eq!(g(&[Move::Same(vec![1])]), (vec![1, 1, 1], false));
 }
 /// `cargo test --profile quick many_seats -- --ignored --nocapture`: more of the same, and how many questions of each kind.
-/// (`FROM=5000 COUNT=100`: which seeds; `RANDOM=1`: only the random answers)
+/// (`FROM=5000 COUNT=100`: which seeds; `RANDOM=1`: only the random answers, `DECK=magar`: the deck in the seat)
 #[test]
 #[ignore]
 fn many_seats() {
