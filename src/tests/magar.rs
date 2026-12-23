@@ -582,3 +582,18 @@ fn games_are_sound() {
     conserved(["magar", "giada", "ghalta", "lathliss"], 0..25);
     conserved(["magar", "zaffai", "brago", "sai"], 40..55);
 }
+#[test]
+fn the_hint_does_not_carry_the_greaves_to_and_fro() {
+    // free to move, and a little better on either of them every time: the suggestions once never ended
+    let mut t = m();
+    let ids: Vec<u32> = ["Plague Wind", BEATING].map(|c| t.note(c)).to_vec();
+    t.put(0, "Lightning Greaves", 1);
+    let mut h = crate::human::Human::new(0, vec![]);
+    h.auto = Some((crate::human::Auto::Hints, vec![]));
+    t.0.human = Some(Box::new(h));
+    (t.0.log, t.0.snaps) = (Some(vec![]), Some(vec![]));
+    for i in ids { let i = t.0.idx(i).unwrap(); t.0.bf[i].sick = true }
+    t.0.main_phase();
+    let log = t.0.log.take().unwrap();
+    assert!(log.iter().filter(|l| l.contains("equip Lightning Greaves")).count() <= 3, "{log:?}");
+}
