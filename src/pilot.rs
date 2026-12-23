@@ -323,8 +323,8 @@ impl Game {
         // --- magar
         // --- xyris
         if self.any.feast { v += self.feast(p) }
-        // (a card without a mana cost is there to be suspended)
-        for &(c, _) in &q.suspended { if let (0, Some(w)) = (self.def(c).mv, self.def(c).r.value) { v += w } }
+        // (a wheel without a mana cost is there to be suspended)
+        for &(c, _) in &q.suspended { if let (0, Some(Fx::WheelAll { .. })) = (self.def(c).mv, self.def(c).r.spell.first()) { v += self.def(c).r.value.unwrap_or(2.0) } }
         // --- alena
         // --- kastral
         // --- end

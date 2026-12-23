@@ -118,7 +118,7 @@ impl Game {
         let others = mine.iter().filter(|&&i| fights(&self.bf[i])).count();
         let mut v: Vec<((i32, f32), usize)> = mine.into_iter().map(|i| {
             let m = &self.bf[i];
-            let draws = self.def(m.card).r.trig.iter().any(|t| t.on == Ev::HitSelf && matches!(t.fx.first(), Some(Fx::Draw { .. }))) && !m.blank;
+            let draws = self.draws_by_hitting(m) && !m.blank;
             let rank = if lure {
                 // everything that can block goes to the least of the attackers
                 if !fights(m) { 9 } else if m.kw & (FLYING | UNBLOCKABLE) != 0 { 5 } else { 0 }
@@ -381,23 +381,15 @@ impl Game {
         let hope = if there > 0.0 { there } else if q.cmd_zone && eats(self.deck(p).commander) { 0.35 } else { 0.0 };
         let opps = self.opps(p);
         let mut v = 0.0;
-        if there == 0.0 && hope > 0.0 {
-            v += ab("XW", 0.0) * q.hand.iter().filter(|&&c| matches!(self.def(c).r.spell.first(), Some(Fx::WheelAll { .. }))).count() as f32;
-        }
         for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) {
             let r = &self.def(m.card).r;
             if r.feeds == 0 { continue }
             let n = if r.feeds < 0 { opps.iter().map(|&q| self.pl[q as usize].hand.len()).sum::<usize>() as f32 } else { r.feeds as f32 * opps.len() as f32 };
-            v += ab("XF", 0.8) * hope * n * 0.6 * self.left().min(3.0);
+            v += 0.8 * hope * n * 0.6 * self.left().min(3.0);
         }
         v
     }
-}
-fn ab(k: &str, d: f32) -> f32 {
-    use std::sync::OnceLock;
-    static A: OnceLock<(f32, f32)> = OnceLock::new();
-    let g = |k: &str, d: f32| std::env::var(k).ok().and_then(|x| x.parse().ok()).unwrap_or(d);
-    let a = A.get_or_init(|| (g("XW", 0.0), g("XF", 0.8)));
-    let _ = d;
-    if k == "XW" { a.0 } else { a.1 }
+    fn draws_by_hitting(&self, m: &Perm) -> bool {
+        self.def(m.card).r.trig.iter().any(|t| t.on == Ev::HitSelf && matches!(t.fx.first(), Some(Fx::Draw { .. })))
+    }
 }

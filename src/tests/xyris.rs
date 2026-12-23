@@ -109,17 +109,25 @@ fn reforge_the_soul_and_its_miracle() {
 }
 #[test]
 fn wheel_of_fate_is_suspended() {
-    let mut t = x(&[("Mountain", 2)]);
-    assert!(!can(&mut t, "Wheel of Fate", 0));
-    t.hand(0, "Wheel of Fate");
-    let a = t.0.actions(0, false).into_iter().find(|a| !matches!(a, Action::Pass | Action::Land(_))).expect("suspend");
-    t.0.act(0, a);
-    assert!(t.0.pl[0].hand.is_empty());
-    for k in 1..=4 {
-        for q in 0..4 { t.0.pl[q].hand.clear() }
-        begin(&mut t, 0);
-        assert_eq!(t.0.pl[1].hand.len(), if k == 4 { 7 } else { 0 }, "upkeep {k}");
-    }
+    let go = |xyris: bool, books: usize| {
+        let mut t = x(&[("Mountain", 2)]);
+        assert!(!can(&mut t, "Wheel of Fate", 0));
+        t.hand(0, "Wheel of Fate");
+        let a = t.0.actions(0, false).into_iter().find(|a| !matches!(a, Action::Pass | Action::Land(_))).expect("suspend");
+        t.0.act(0, a);
+        assert!(t.0.pl[0].hand.is_empty());
+        if xyris { commander(&mut t); }
+        for k in 1..=4 {
+            for q in 0..4 { t.0.pl[q].hand.clear() }
+            if k == 4 { for q in 0..4 { t.0.pl[q].library.truncate(books) } }
+            begin(&mut t, 0);
+            if k < 4 { assert_eq!((t.0.pl[1].hand.len(), snakes(&t)), (0, 0), "upkeep {k}") }
+        }
+        assert!(t.0.pl[0].suspended.is_empty());
+        (t.0.pl[1].hand.len(), snakes(&t), t.0.over)
+    };
+    assert_eq!(go(true, 40), (7, 21, false));
+    assert_eq!(go(true, 5), (0, 0, false), "nobody has seven cards left: it stays in exile");
 }
 #[test]
 fn howling_mine_and_the_puzzle_box() {
