@@ -224,7 +224,7 @@ impl Game {
         let mut found = None;
         let q = &self.pl[p as usize];
         let mut seen: Vec<CardId> = vec![];
-        for f in (0..q.hand.len()).map(From::Hand).chain([From::Cmd]) {
+        for f in (0..q.hand.len()).map(From::Hand).chain([From::Cmd, From::Partner]) {
             let Some(c) = self.from_card(p, f) else { continue };
             let d = self.def(c);
             let a = Action::Cast(f, 0);
@@ -322,7 +322,7 @@ impl Game {
     /// The cards that p could cast right now, one of them.
     pub fn castable(&self, p: u8) -> Vec<CardId> {
         let q = &self.pl[p as usize];
-        let from = (0..q.hand.len()).map(From::Hand).chain([From::Cmd]).chain((0..q.exile.len()).map(From::Exile));
+        let from = (0..q.hand.len()).map(From::Hand).chain([From::Cmd, From::Partner]).chain((0..q.exile.len()).map(From::Exile));
         from.filter_map(|f| self.from_card(p, f).filter(|&c| self.def(c).types & LAND == 0 && self.can_pay(p, &self.spell_cost(p, c, f, self.def(c).plain_x()), Some(&self.card_view(c, p)), 0))).collect()
     }
     /// An attack that kills every opponent even if each of their creatures blocks one of the strongest it can block.
@@ -361,7 +361,7 @@ impl Game {
         v.into_iter().map(|x| x.3).collect()
     }
     /// The library's different matching cards.
-    fn found(&self, p: u8, f: &Filter) -> Vec<CardId> {
+    pub(super) fn found(&self, p: u8, f: &Filter) -> Vec<CardId> {
         let mut v = self.pl[p as usize].library.clone();
         v.sort();
         v.dedup();
@@ -372,7 +372,7 @@ impl Game {
     fn quickest(&self, n: usize, quick: &dyn Fn(&Game, usize) -> f32) -> usize {
         (0..n).map(|k| (quick(self, k), k)).fold((f32::MIN, 0), |b, x| if x.0 > b.0 { x } else { b }).1
     }
-    fn take_out(&mut self, p: u8, card: CardId) {
+    pub(super) fn take_out(&mut self, p: u8, card: CardId) {
         let l = &mut self.pl[p as usize].library;
         let k = l.iter().position(|&x| x == card).unwrap();
         l.remove(k);

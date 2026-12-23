@@ -94,7 +94,7 @@ impl Game {
         if has(Spot_::Owned) { if let Some(m) = there.iter().find(|m| m.owner == p && !m.blank && cards.contains(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
         let q = &self.pl[p as usize];
         if q.hand.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
-        if q.cmd_zone && cards.contains(&self.deck(p).commander) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if self.at_home(p).any(|x| cards.contains(&x.1)) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
         if (has(Spot_::Grave) || best.0 == 0.0) && q.gy.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Grave) { 1.0 } else { 0.15 + 0.3 * self.deck(p).recursion }, None) }
         if has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
         if has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| cards.contains(c)) { see(&mut best, 1.0, None) }

@@ -26,8 +26,9 @@ for c in d["commander"] + d["mainBoard"]:
 for c in d["mainBoard"]:
     if c.get("side", "a") == "a":
         cards[c["name"]] = cards.get(c["name"], 0) + c["count"]
-deck = dict(name=d["name"], commander=d["commander"][0]["name"], tribe=a.tribe, cards=dict(sorted(cards.items())))
-total = sum(cards.values()) + 1
+lead = [c["name"] for c in d["commander"] if c.get("side", "a") == "a"]
+deck = dict(name=d["name"], commander=lead[0], **({"partner": lead[1]} if lead[1:] else {}), tribe=a.tribe, cards=dict(sorted(cards.items())))
+total = sum(cards.values()) + len(lead)
 assert total == 100, f"{total} cards"
 (ROOT / f"data/decks/{a.slug}.json").write_text(json.dumps(deck, indent=1, ensure_ascii=False) + "\n")
 path.write_text(json.dumps(dict(sorted(oracle.items())), indent=1, ensure_ascii=False) + "\n")

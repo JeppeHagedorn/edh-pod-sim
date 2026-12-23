@@ -144,3 +144,11 @@
   - Measured together, all four seats changed, 17,000 fresh games: Light-Paws +4.4 +- 1.6, Shigeki +3.4 +- 1.6; Brago +2.3 +- 1.0 where neither of the two plays. The largest losses
     (Hapatra, Ghalta, Satya, Alexios, Sidisi: 1.2 to 1.6) are what the others gain. The rules for leftover mana switched off for Sidisi, Satya or Hapatra alone: +0.6 +- 0.9,
     +0.1 +- 0.8, -0.1 +- 0.5, so they stay on. Ghalta and Alexios pay for blocks that count tramplers and commander damage rightly. Pods with Light-Paws take some 15% more time.
+- Partners: an optional `partner` in the deck file is a second commander with its own cast count, tax and commander damage (`From::Partner`, `at_home`,
+  `Zone` checks through `deck.leads`). One commander: nothing changes. Name both wherever a tool reads `commander`.
+- Alena's deck (`src/alena.rs`, everything behind `any.alena`): cascade and discover (`turn_over`, `cast_inside`), lands that make more (`source_extras`),
+  extra combats in the main phase (Moraug: `wake_combat`), damage shields, Emissary of Grudges. `podsim run` prints how often each engine got going.
+  Six-drops before Alena: counting her as one mana instead of three +2.20 +- 1.25 points (two: +1.37 +- 0.79; nothing at all: +2.50 +- 1.33). Monstrous
+  Vortex 9 -> 15: +0.43 +- 0.53. Neutral, kept for how it looks: land drops by what they let it cast (+-0.8), not discarding lands that are still needed (+-0.3).
+  Tried and dropped: Chimil 7 -> 14 and Cosmic Cube 6 -> 11 (-0.33 +- 0.51); no mulligan table (see above: needs far more hands).
+  `DECK=alena` with `many_seats`: this deck in the person's seat.

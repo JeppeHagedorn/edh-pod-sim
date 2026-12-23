@@ -221,7 +221,7 @@ impl Game {
         if let Some(x) = mine.iter().max_by_key(|x| self.bf[self.idx(x.1).unwrap()].t) { if !out.contains(&x.1) { out.push(x.1) } }
         self.or_all(me, out, |i| ok(&i))
     }
-    fn fight(&mut self, a: u32, b: u32, p: i32, t: i32) {
+    pub(super) fn fight(&mut self, a: u32, b: u32, p: i32, t: i32) {
         if let Some(i) = self.idx(a) { self.bf[i].tp += p; self.bf[i].tt += t }
         self.refresh();
         let (Some(i), Some(j)) = (self.idx(a), self.idx(b)) else { return };

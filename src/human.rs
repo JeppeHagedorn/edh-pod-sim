@@ -211,6 +211,8 @@ pub struct PlayerSnap {
     pub lib: usize,
     pub gy: Vec<CardId>,
     pub cmd: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub partner: bool,
     pub energy: i32,
     pub exile: Vec<CardId>,
 }
@@ -227,7 +229,7 @@ impl Game {
     pub fn snap(&self) -> Snap {
         Snap {
             turn: self.turn, active: self.active, monarch: self.monarch,
-            pl: self.pl.iter().map(|q| PlayerSnap { life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, energy: q.energy,
+            pl: self.pl.iter().map(|q| PlayerSnap { life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
             bf: self.bf.iter().map(|m| (m.id, m.card, m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg)).collect(),
@@ -1037,7 +1039,7 @@ impl Game {
                     else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.which(x as u32)) }
                     else if d.r.modes > 1 { Some(bullets(&d.text)).filter(|b| b.len() == d.r.modes as usize).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).unwrap_or(format!("mode {x}")) }
                     else if d.r.chapters.len() > 1 { format!("from chapter {x}") } else { String::new() };
-                let place = match f { From::Hand(_) => "", From::Cmd => "command zone", From::Exile(_) => "from exile", From::Top => "top of the library", From::Gy(_) => "from the graveyard" };
+                let place = match f { From::Hand(_) => "", From::Cmd | From::Partner => "command zone", From::Exile(_) => "from exile", From::Top => "top of the library", From::Gy(_) => "from the graveyard" };
                 if !place.is_empty() { how = if how.is_empty() { place.into() } else { format!("{place}, {how}") } }
                 let k = if d.r.chapters.is_empty() { if d.r.kicker.is_some() || d.r.alt.is_some() || d.cost.x > 0 || d.r.has_choice() { x } else { 0 } } else { 0 };
                 Choice { to: if d.r.sac_cost.is_some() { x.max(0) as u32 } else { 0 }, ..new("cast", Some(c), 0, self.spell_cost(p, c, f, k).mv(), how) }

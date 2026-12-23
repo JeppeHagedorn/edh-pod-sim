@@ -5,7 +5,7 @@ tagged, and prints the themes and each card's number of partners."""
 import collections, json, sys
 def load(deck):
     d = json.load(open(f"data/decks/{deck}.json")); s = json.load(open(f"data/synergy/{deck}.json"))
-    names = {d["commander"], *d["cards"]}
+    names = {d["commander"], *([d["partner"]] if d.get("partner") else []), *d["cards"]}
     bad = [f"{c}: not in the deck" for c in s["cards"] if c not in names] + [f"{c}: no tags" for c in names if c not in s["cards"]]
     used = {t for c in s["cards"].values() for t in c.get("feeds", []) + c.get("needs", [])}
     bad += [f"{t}: no such theme" for t in used - set(s["themes"])] + [f"{t}: never used" for t in set(s["themes"]) - used]
