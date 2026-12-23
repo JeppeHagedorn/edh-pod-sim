@@ -596,6 +596,8 @@ pub struct Game {
     flick_only: Option<Vec<u32>>,
     /// copies of a trigger resolve: what triggers now isn't copied
     pub(crate) copying: bool,
+    /// a loop of p's that has no end is running: what it returns to hand, it returns from everybody
+    pub(crate) no_end: Option<u8>,
     /// a sweeper is about to resolve: flickering is no answer
     sweeping: bool,
     /// flickers that resolved within this trial
@@ -776,7 +778,7 @@ impl Game {
             }
         }).collect();
         Game {
-            fog: false, chosen: vec![], in_loop: false, crowd: 0, in_combo: false, sure: false,
+            fog: false, chosen: vec![], no_end: None, in_loop: false, crowd: 0, in_combo: false, sure: false,
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
@@ -808,7 +810,7 @@ impl Game {
     /// A copy without the log.
     pub fn shallow(&self) -> Game {
         Game {
-            fog: self.fog, chosen: vec![], in_loop: false, crowd: 0, in_combo: false, sure: false,
+            fog: self.fog, chosen: vec![], no_end: self.no_end, in_loop: false, crowd: 0, in_combo: false, sure: false,
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
@@ -3225,7 +3227,7 @@ impl Game {
             }
             Fx::Choose { of, fresh } => {
                 let used = if *fresh { self.idx(c.src.id).map_or(0, |i| self.bf[i].used >> 16) } else { 0 };
-                let Some(k) = (if self.in_loop { of.iter().position(|m| matches!(m.first(), Some(Fx::Recover { .. } | Fx::UntapAll { .. }))) } else { None }).or_else(|| self.choose_mode(me, c.src.card, of, used, |g| g.pick_mode(of, used, c))) else { return };
+                let Some(k) = (if self.in_loop { of.iter().position(|m| matches!(m.first(), Some(Fx::Recover { .. } | Fx::UntapAll { .. }))) } else { None }).or_else(|| self.sweeps(of, c)).or_else(|| self.choose_mode(me, c.src.card, of, used, |g| g.pick_mode(of, used, c))) else { return };
                 if let (true, Some(i)) = (*fresh, self.idx(c.src.id)) { self.bf[i].used |= 1 << (16 + k) }
                 self.run(&of[k], c);
             }

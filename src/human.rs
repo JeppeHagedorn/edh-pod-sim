@@ -147,6 +147,8 @@ pub struct Human {
     pub busy: bool,
     /// passed even on what aims at the person, for this turn
     pub deaf: u32,
+    /// the last play of this main phase made mana
+    pub made: bool,
     /// whose effect is being carried out, permanents the person was just asked about, combos let go (turn, question)
     pub by: Option<(CardId, u8)>,
     pub heard: Vec<u32>,
@@ -163,7 +165,7 @@ pub enum Auto { Hints, Random(Rng),
     Holds }
 impl Human {
     pub fn new(seat: u8, moves: Vec<Move>) -> Human {
-        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, auto: None }
+        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, made: false, by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, auto: None }
     }
 }
 impl Auto {
@@ -213,6 +215,10 @@ pub struct PlayerSnap {
     pub cmd: bool,
     pub energy: i32,
     pub exile: Vec<CardId>,
+    /// mana in the pool: white, blue, black, red, green, colourless
+    pub pool: [i32; 6],
+    /// the top card of the library, if everybody sees it, or its owner may look at it and is the one who watches
+    pub top: Option<CardId>,
 }
 #[derive(Clone, Serialize)]
 pub struct Snap {
@@ -227,11 +233,16 @@ impl Game {
     pub fn snap(&self) -> Snap {
         Snap {
             turn: self.turn, active: self.active, monarch: self.monarch,
-            pl: self.pl.iter().map(|q| PlayerSnap { life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, energy: q.energy,
+            pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
             bf: self.bf.iter().map(|m| (m.id, m.card, m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg)).collect(),
         }
+    }
+    fn top_seen(&self, p: u8) -> Option<CardId> {
+        let watches = self.human.as_ref().is_none_or(|h| h.seat == p);
+        let seen = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| &self.def(m.card).r).any(|r| r.cast_top.is_some() && (r.top_acts || watches));
+        if seen { self.pl[p as usize].library.last().copied() } else { None }
     }
     pub fn is_human(&self, p: u8) -> bool {
         self.depth == 0 && self.human.as_ref().map_or(false, |h| h.seat == p && !h.busy)
@@ -854,7 +865,9 @@ impl Game {
         if self.over || !self.pl[p as usize].alive || !self.is_human(p) { return None }
         let mut a = vec![Action::Pass];
         for x in acts(self) { if !a.iter().any(|&y| self.twins(p, x, y)) { a.push(x) } }
-        if a.len() == 1 { return None }
+        // (mana made by hand that nothing can use yet: the phase, and the mana with it, doesn't end unasked)
+        let floats = matches!(when, When::Main1 | When::Main2) && self.human.as_ref().is_some_and(|h| h.made) && self.pl[p as usize].pool.iter().sum::<i32>() > 0;
+        if a.len() == 1 && !floats { return None }
         let m = self.decide(|g| {
             let h = hint(g, &a);
             Ask::Act { when, title: title.into(), card: about, choices: a.iter().map(|&a| g.choice(p, a)).collect(), hint: a.iter().position(|x| *x == h || g.twins(p, *x, h)).unwrap_or(0) }
@@ -909,6 +922,7 @@ impl Game {
     }
     pub fn human_main(&mut self, p: u8) {
         let when = if self.phase == Phase::Main2 { When::Main2 } else { When::Main1 };
+        self.made_mana(false);
         while let Some(a) = self.human_act(p, when, "", None, |g| g.main_acts(p), |g, acts| {
             let best = match g.pick_land(p) {
                 Some(f) => Action::Land(f),
@@ -922,8 +936,15 @@ impl Game {
             };
             let same = |a: &Action| *a == best || matches!((a, best), (Action::Land(f), Action::Land(h)) if g.from_card(p, *f) == g.from_card(p, h));
             acts.iter().copied().find(same).unwrap_or(Action::Pass)
-        }) { self.act(p, a) }
+        }) {
+            let had: i32 = self.pl[p as usize].pool.iter().sum();
+            self.act(p, a);
+            let made = matches!(a, Action::Ability(..)) && self.pl[p as usize].pool.iter().sum::<i32>() > had;
+            self.made_mana(made);
+        }
     }
+    /// Has the person's last play made mana?
+    fn made_mana(&mut self, yes: bool) { if let Some(h) = &mut self.human { h.made = yes } }
     fn main_acts(&self, p: u8) -> Vec<Action> {
         let mut acts = vec![];
         if self.pl[p as usize].land_drops > 0 {

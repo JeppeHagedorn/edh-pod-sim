@@ -163,16 +163,31 @@ $("#deal").onclick = () => deal({});
 
 // ---- a game at the table
 const SPEED = [2.4, 1.5, 1, .5, .2];
-async function deal({ back = null, seat = null, at = 0, mc = $("#pilot").value ? mcFor(() => true) : null }) {
+async function deal({ back = null, seat = null, at = 0, saved = null, mc = $("#pilot").value ? mcFor(() => true) : null }) {
   stop(); lobbyRun++; run++; halted?.(); // the engines are for the game now
-  G = { pod: [...pod], seed, seat, back, mc, tape: [], think: 1, moves: [], log: [], snaps: [], i: 0, ask: null, winner: null, odds: odds ? [...odds] : null };
+  G = { pod: [...pod], seed, seat, back, mc, tape: saved?.t ?? [], think: 1, moves: saved?.m ?? [], log: [], snaps: [], i: 0, ask: null, winner: null, odds: odds ? [...odds] : null };
   try { await fetchGame(); } catch (e) { return toast(e.message); }
-  location.hash = `pod=${G.pod}&seed=${seed}${seat === null ? "" : `&seat=${seat}`}${mc ? `&mc=${mc.decks.map(Number).join("")}${mc.rollouts === 12 ? "&r=12" : ""}` : ""}`;
+  if (saved) at = Infinity;
+  G.link = `pod=${G.pod}&seed=${seed}${seat === null ? "" : `&seat=${seat}`}${mc ? `&mc=${mc.decks.map(Number).join("")}${mc.rollouts === 12 ? "&r=12" : ""}` : ""}`;
+  location.hash = G.link; remember();
   paint(G.pod);
   show("table");
   G.i = Math.min(at, G.log.length); G.logged = 0; $("#log").innerHTML = "";
   render(); play();
   thinkOn();
+}
+// ---- the link holds the game: a person's moves, what Monte Carlo chose (so that it needn't think again), and the page they belong to
+const through = async (s, b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
+const pack = async (x) => { let s = ""; for (const c of await through(new CompressionStream("deflate-raw"), JSON.stringify(x))) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const unpack = async (s) => JSON.parse(new TextDecoder().decode(await through(new DecompressionStream("deflate-raw"), Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)))));
+async function remember() {
+  const g = G, n = g?.moves.length;
+  if (!g?.link || g.seat == null || !n && !g.saved) return;
+  try {
+    const s = await pack({ v: V.slice(3), m: g.moves, t: g.tape });
+    if (G !== g || g.moves.length !== n) return;
+    g.saved = true; history.replaceState(null, "", `#${g.link}&moves=${s}`);
+  } catch { /* an old browser: the link opens the start of the game */ }
 }
 /** Monte Carlo for some of the four decks. */
 const mcFor = (f, rollouts = 24) => ({ decks: [0, 1, 2, 3].map(f), rollouts });
@@ -197,6 +212,7 @@ async function fetchGame(from = 0) {
   G.log.length = r.from; G.snaps.length = r.from;
   G.log.push(...r.log); G.snaps.push(r.first, ...r.snaps);
   Object.assign(G, { seats: r.seats, names: r.names, me: r.human, ask: r.ask?.ask === "think" ? null : r.ask, fights: r.fights ?? [], thinking: r.ask?.ask === "think", tape: r.tape || [], winner: r.winner, done: !r.ask });
+  if (!G.thinking) remember();
   G.slug = r.seats.map((k) => G.pod[k]);
   G.label = G.slug.map((s, p) => short(s) + (G.slug.filter((x) => x === s).length > 1 ? ` ${p + 1}` : ""));
   // the names worth linking in the log, longest first
@@ -267,13 +283,14 @@ function tiles(s, list, key) {
       <em>${says ? esc(says) : to ? `on ${esc(cname(to[1]))}` : esc(n)}</em>${m[10] ? `<u>${m[4]}/${m[5]}</u>` : ""}${mark ? `<s>${mark}</s>` : ""}</button>`;
   }).join("");
 }
+const pool6 = (l) => pips(l.map((n, k) => n > 0 ? n > 6 ? `${n} {${"WUBRGC"[k]}}` : `{${"WUBRGC"[k]}}`.repeat(n) : "").join(""));
 function mat(s, p) {
   const q = s.pl[p], was = G.prev?.pl[p].life ?? q.life, d = q.life - was, mine = s.bf.filter((m) => m[2] === p);
   const land = (m) => cards[m[1]][1] === "land" && !m[10];
   const c = mine.filter((m) => m[10]), o = mine.filter((m) => !m[10] && !land(m)), l = mine.filter(land);
   const hide = G.me != null && p !== G.me && !G.done;
   return `<section class="mat${s.active === p ? " active" : ""}${q.alive ? "" : " dead"} ${Seat.mat(p)}${c.length + o.length > 12 ? " full" : ""}" style="${col(G.slug[p])}" data-p="${p}">
-    <div class="who">${face(G.slug[p])}<div><b>${esc(G.label[p])}</b><span>${!q.alive ? "out" : p === G.me ? "you" : s.monarch === p ? "monarch" : q.cmd ? "commander ready" : ""}${q.energy && q.alive ? ` ⚡${q.energy}` : ""}</span></div>
+    <div class="who">${face(G.slug[p])}<div><b>${esc(G.label[p])}</b><span>${!q.alive ? "out" : p === G.me ? "you" : s.monarch === p ? "monarch" : q.cmd ? "commander ready" : ""}${q.energy && q.alive ? ` ⚡${q.energy}` : ""}${q.alive && q.pool.some((n) => n > 0) ? ` <em class="pool" title="Mana in the pool">${pool6(q.pool)}</em>` : ""}${q.top != null && q.alive ? ` <em class="top" data-card="${esc(cname(q.top))}">Top: ${esc(cname(q.top))}</em>` : ""}</span></div>
     <div class="zones"><button data-zone="hand"${hide ? " disabled" : ""}>Hand ${q.hand.length}</button><button data-zone="gy">Grave ${q.gy.length}</button></div>
     <div class="life">${Math.max(q.life, -99)}${d ? `<i class="${d > 0 ? "up" : "down"}">${d > 0 ? "+" : "−"}${Math.abs(d)}</i>` : ""}</div></div>
     <div class="field">${c.length ? `<div class="line">${tiles(s, c)}</div>` : ""}${o.length ? `<div class="line">${tiles(s, o)}</div>` : ""}${l.length ? `<div class="line lands">${tiles(s, l)}</div>` : ""}</div></section>`;
@@ -410,7 +427,7 @@ const leave = () => { stop(); history.replaceState(null, "", location.pathname);
 $("#leave").onclick = $("#leave2").onclick = leave;
 $("#share2").onclick = () => $("#share").click();
 $("#home").onclick = (e) => { e.preventDefault(); leave(); };
-$("#share").onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast("Link copied"); } catch { toast(location.href); } };
+$("#share").onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast("Link copied"); } catch { prompt("Copy this link:", location.href); } };
 $("#play").onclick = () => { if (playing) stop(); else { if (G.i >= G.log.length && G.done) { G.peek = false; G.i = 0; G.logged = 0; $("#log").innerHTML = ""; } play(); } };
 $("#prev").onclick = () => { stop(); step(-1); }; $("#next").onclick = () => { stop(); step(1); };
 $("#prevturn").onclick = () => turnStep(-1); $("#nextturn").onclick = () => turnStep(1);
@@ -622,7 +639,13 @@ try {
   $("#pilot").value = store.get("pilot", ""); $("#pilot").onchange = (e) => store.set("pilot", e.target.value);
   gameCounts();
   const m = h.get("mc"), r12 = h.get("r");
-  if (want) { const k = parseInt(h.get("seat")); deal({ seat: k >= 0 && k < 4 ? k : null, mc: /^[01]{4}$/.test(m) && m !== "0000" ? mcFor((i) => m[i] === "1", r12 === "12" ? 12 : 24) : null }); }
+  if (want) {
+    const k = parseInt(h.get("seat"));
+    let saved = null;
+    if (h.get("moves")) try { saved = await unpack(h.get("moves")); } catch { toast("The moves in this link can't be read: here is the start of the game"); }
+    if (saved && saved.v !== V.slice(3)) { saved.t = []; toast("This game was played on another version of the page: it may go differently from here"); }
+    deal({ saved, seat: k >= 0 && k < 4 ? k : null, mc: /^[01]{4}$/.test(m) && m !== "0000" ? mcFor((i) => m[i] === "1", r12 === "12" ? 12 : 24) : null });
+  }
 } catch (e) {
   $("#oddsnote").textContent = `The engine didn't load: ${e.message}`;
 }

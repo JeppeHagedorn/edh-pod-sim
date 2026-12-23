@@ -515,6 +515,7 @@ impl Game {
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
         let (mut endless, mut before, mut stale, mut steady, mut spare) = (false, -1, 0, 0, 0);
+        let mut theirs = usize::MAX;
         for round in 0..limit {
             if self.over || !self.pl[p as usize].alive { break }
             let Some((copier, _)) = self.can_copy(p) else { break };
@@ -556,24 +557,36 @@ impl Game {
                 if self.depth > 0 { self.pl[p as usize].spinning = true; break }
                 let name = self.deck(p).combos.iter().map(|&k| &self.db.combos[k]).find(|k| k.triggered && k.need.iter().all(|n| self.piece(p, n).0 >= 1.0)).map_or("a flicker loop", |k| k.name.as_str());
                 say!(self, "  combo: {name}");
+                self.no_end = Some(p);
             }
             before = have;
             if endless {
                 spare = self.spare_mana(p, &set);
                 if spare != 0 { self.loop_mana(p, spare); self.loop_casts(p) }
                 let w = self.weights(p);
+                // (an opponent's board that shrinks: go on until nothing is left)
+                let (had, now) = (theirs, self.opp_board(p));
+                theirs = now;
                 // with mana to spare every card counts: some can be cast at once
-                if self.score(p, &w) < was + 0.25 && (spare == 0 || self.pl[p as usize].library.len() == left) { stale += 1 } else { stale = 0 }
+                if now >= had && self.score(p, &w) < was + 0.25 && (spare == 0 || self.pl[p as usize].library.len() == left) { stale += 1 } else { stale = 0 }
                 if stale >= 4 { break }
             }
         }
         if endless && self.depth == 0 { self.loop_counters(p) }
         self.copying = false;
+        self.no_end = None;
         // whatever is left of the original's targets: those that haven't left
         self.flick_only = Some(targets.into_iter().filter(|&id| self.idx(id).is_some()).collect());
         let mut mine = std::mem::replace(&mut self.queue, rest);
         mine.append(&mut self.queue);
         self.queue = mine;
+    }
+    /// Nonland permanents that an opponent loses by going back to hand, or for good (tokens).
+    fn opp_board(&self, p: u8) -> usize { self.bf.iter().filter(|m| m.ctrl != p && m.types & LAND == 0).count() }
+    /// Within a loop without end one mode is as good as all of them: first everything goes back to its owner's hand.
+    pub(crate) fn sweeps(&self, of: &[Vec<Fx>], c: &Ctx) -> Option<usize> {
+        let p = self.no_end.filter(|&p| p == c.ctrl && !self.is_human(p))?;
+        of.iter().position(|m| matches!(m.first(), Some(Fx::Remove { how: How::Bounce, to: Sel::Target(f) }) if (0..self.bf.len()).any(|i| self.bf[i].ctrl != p && self.bf[i].types & LAND == 0 && self.targetable(i, p) && self.fits_at(f, i, p, c.src.id))))
     }
     /// What one round takes along: what copies the trigger, what makes mana, and what gains by it.
     /// None: it would draw too many cards.

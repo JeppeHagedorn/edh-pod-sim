@@ -190,6 +190,18 @@ fn the_loop_gives_what_enters_gives() {
     assert_eq!(t.0.pl[0].levy, 0);
 }
 #[test]
+fn the_loop_returns_every_board_and_then_makes_birds() {
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", "Aether Channeler"] { t.put(0, n, 1); }
+    for q in 1..4 { t.put(q, GOBLIN, 5); t.put(q, "Arcane Signet", 1); t.put(q, "Mountain", 2); }
+    connect(&mut t, k);
+    let left: Vec<&str> = t.0.bf.iter().filter(|m| m.ctrl != 0).map(|m| t.0.def(m.card).name.as_str()).collect();
+    assert_eq!(left, ["Mountain"; 6]);
+    assert!(t.n(0, "Channeler's Bird") > 40, "{}", t.n(0, "Channeler's Bird"));
+    assert_eq!(t.0.no_end, None);
+}
+#[test]
 fn the_pilot_keeps_the_mana_and_attacks() {
     let mut t = b(4);
     t.put(0, BRAGO, 1);
