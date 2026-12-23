@@ -536,7 +536,7 @@ impl Game {
                     self.src_of = was;
                 }
                 let answer = !good.is_empty();
-                if self.depth > 0 { all.truncate(5); good.truncate(5) } else if !self.is_human(me) { all.truncate(8); good.truncate(8) }
+                if self.depth > 0 { all.truncate(5); good.truncate(5) }
                 let id = c.src.id;
                 let go = |g: &mut Game, k: usize| if let Some(&card) = all.get(k) {
                     let l = &mut g.pl[me as usize].library;

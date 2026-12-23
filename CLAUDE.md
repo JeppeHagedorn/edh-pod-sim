@@ -57,7 +57,7 @@
 - Speed: `Game::refresh` has a quick path for permanents whose own text changes nothing (`Card.plain`); the tests compare it with the long way, so
   a new field that changes P/T, types or keywords must be in both (or switch `quick` off). Many copies of one lord are counted at once (`many`).
   Trials within trials are bounded (`TRIAL_LIMIT`). `podsim run ... --slow 1000` names the games that took over a second: run it over all pods after
-  mapping a deck. `tools/pgo.sh` makes a build about 1.2-1.4 times as fast, for long measurements. A speed-up must not change any game (`--csv`, same seeds).
+  mapping a deck. `tools/pgo.sh` makes a build about 1.2-1.4 times as fast, for long measurements. A speed-up must not change any game (`--csv`, same seeds; `--threads 1` when several runs share the machine).
 - `score`: a win or a loss is worth 1e6, more than any board (at 1000 a pilot with 190 creatures would rather not attack).
 - Child modules of game.rs: `spells.rs` (casting from elsewhere, copies), `warriors.rs` (extra combats, cowards, dash, spree), `morph.rs` (reveal until,
   manifest, phasing, face-down cards). `Fx` and `Ev` are shared: look for an existing one before adding (Goad / GoadTheirs, BecomeCopy / BecomeCopyOf).
@@ -141,6 +141,27 @@
   - Everybody plays better now, so a deck without a rule of its own loses a little: judge a deck in pods without Shigeki and Light-Paws, whose gains the others pay for.
   - Hapatra: her own changes +1.4 +- 0.8 with old opponents, but nothing left against the new ones (they no longer lose a creature to a double-blocked Snake, and spend their mana).
   - Speed: `combo_value` stops at a combo that can't beat the best so far, and looks only at permanents that are pieces (`Deck.pieces`).
-  - Measured together, all four seats changed, 17,000 fresh games: Light-Paws +4.4 +- 1.6, Shigeki +3.4 +- 1.6; Brago +2.3 +- 1.0 where neither of the two plays. The largest losses
+  - Measured together, all four seats changed, 17,000 fresh games: Light-Paws +4.4 +- 1.6, Shigeki +3.4 +- 1.6; Brago +2.3 +- 1.0 where neither of the two plays (on other seeds later only +0.9 +- 1.1: take about 1). The largest losses
     (Hapatra, Ghalta, Satya, Alexios, Sidisi: 1.2 to 1.6) are what the others gain. The rules for leftover mana switched off for Sidisi, Satya or Hapatra alone: +0.6 +- 0.9,
     +0.1 +- 0.8, -0.1 +- 0.5, so they stay on. Ghalta and Alexios pay for blocks that count tramplers and commander damage rightly. Pods with Light-Paws take some 15% more time.
+- The owner's three rules. A rule is a property of the deck or general, never a card name; it stays unless it clearly loses games.
+  - Light-Paws, "less worried when the pod's colours are covered": `covered` = how much of the removal the living opponents may have her protection stops, by the colours of their
+    commanders and of what they control (public only; white and black weigh most, green least; colourless counts, so colours alone never cover everything). `exposed` uses it, and
+    through it how long a flash Aura is held (`patience`); `aura_rank` values a protection Aura by what it adds to it. Sweepers and edicts are counted apart and don't change.
+    Measured (hold never / always / by uncovered colours, against today's): +0.9 +- 2.7 / -5.6 +- 2.4 / -0.6 +- 0.8 on 800 games; never -2.0 +- 1.8, by colours 0.0 +- 0.5 on 2,000
+    others. Half the patience: +0.6 +- 1.2 there, -0.3 +- 1.7 on the next block, so not taken. `strips`: a Ward isn't taken off without the mana to cast it again.
+    Tried for speed and dropped: only the best 8 Auras weighed in a real search (-0.9 +- 1.1 points for 1% less time).
+  - Hapatra, "go for it if it kills the biggest threat": `threat` (board, clock, combo pieces in public zones, hand size), `biggest_threat`. `plan_chain`: the whole table, else that
+    player; a lesser player alone only in `peril` (about to die, or a piece about to go). `hunt` aims the drains of a chain, `drain_target` the others (a player it kills first).
+    With and without the check of what is left against the other two (the score after it): the same win rate, +0.7 +- 1.0 each (1,500 games, 1 game apart); the check stays.
+    `last_uses`: a doomed piece starts a combo that is ready (not while one is being answered: `breaking`). `kills_some`: an army kills two of three, or the biggest threat alone.
+  - Shigeki, "only block when the damage could kill me": `spare_blockers` in the deck file, `last_resort_blocks`: nothing unless `worst_case` (double strike, pump abilities with the
+    open mana, a small trick, commander damage, poison) reaches the life total; then the least useful creatures first, only as many as needed. Only in the real game: when the
+    opponents' trials know it, they attack more, -2.5 +- 1.2 points. Without that -0.2 +- 0.8 (1,250 games) and +0.8 +- 0.7 (2,000 others). No rule at all: +0.3 +- 0.8.
+    Counting the attackers still to come this round as well: -0.3 +- 0.8. On other decks (1,250 games each): Brago +0.4 +- 1.3, Sidisi -0.3 +- 1.0, Hermes -0.2 +- 1.2,
+    Zaffai -0.6 +- 0.9, Wort -0.1 +- 0.8, Hapatra -2.6 +- 1.3: not set there.
+  - General: `pile_up` (more blockers in front of a trampler when that saves the player), `kills_some`, `wins_with` (a search onto the battlefield finds the piece that wins at once).
+    Together, 2,500 random pods: 3% of the games change, Hapatra +0.7 +- 0.7, Ghalta (tramplers) -1.7 +- 1.2, the others within their error.
+  - All of it against the pilot before, fresh seeds: Light-Paws +0.6 +- 0.6, Hapatra +0.7 +- 0.8, Shigeki -0.2 +- 0.6 (3,000 games each); 3,000 random pods: Ghalta -1.4 +- 1.4, no
+    other deck outside its error. Time about the same (Hapatra's pods up to 15% more).
+  - A choice about somebody else's creature uses `stake_to` (what everybody can see), never `stake`, which counts the owner's hand.
