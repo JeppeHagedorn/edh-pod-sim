@@ -378,7 +378,7 @@ impl Game {
     /// The person's instants in a fight: before and after blocks in their own, after blocks and from hand only in others'.
     pub fn human_tricks(&mut self, q: u8, blocks: Blocks) {
         let p = self.active;
-        let part = q == p || self.bf.iter().any(|m| m.attacking == Some(q));
+        let part = q == p || self.bf.iter().any(|m| m.attacking == Some(q)) || self.any.aims && self.seizes(q);
         if self.depth > 0 || !part && blocks.is_none() { return }
         let when = if blocks.is_some() { "after blocks" } else { "before blocks" };
         for _ in 0..40 {
@@ -419,9 +419,9 @@ impl Game {
             _ => false,
         }))
     }
-    fn from_hand_now(&self, a: Action) -> bool { matches!(a, Action::Cast(..) | Action::HandAbility(..) | Action::HandAbilityX(..)) }
+    fn from_hand_now(&self, a: Action) -> bool { matches!(a, Action::Cast(..) | Action::At(..) | Action::HandAbility(..) | Action::HandAbilityX(..)) }
     /// A card whose effect comes at the end step: the pilot has its own window for it.
-    fn later_card(&self, q: u8, a: Action) -> bool { matches!(a, Action::Cast(f, _) if self.from_card(q, f).is_some_and(|c| self.def(c).r.before_end)) }
+    fn later_card(&self, q: u8, a: Action) -> bool { a.cast().is_some_and(|(f, _)| self.from_card(q, f).is_some_and(|c| self.def(c).r.before_end)) }
 
     // ---- the end of a turn
     /// At the end of an opponent's turn: what is in hand, and before the person's own turn also what their permanents can do.

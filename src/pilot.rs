@@ -32,7 +32,7 @@ const TRIAL_LIMIT: u32 = 60;
 thread_local! { static TRIALS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 // permanents copied so far: how much work a search has been (not a clock, so that a seed always gives the same game)
 thread_local! { pub(crate) static COPIED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
-fn life_value(l: i32) -> f32 {
+pub(crate) fn life_value(l: i32) -> f32 {
     3.0 * (l.max(0) as f32).sqrt()
 }
 
@@ -172,7 +172,7 @@ impl Game {
         if self.bf[i].types & PLANESWALKER != 0 { 0.4 * self.bf[i].charge as f32 } else { 0.0 }
     }
     /// What a card in hand is worth.
-    fn hand_value(&self, p: u8, c: CardId, lands: i32, mana: i32) -> f32 {
+    pub(crate) fn hand_value(&self, p: u8, c: CardId, lands: i32, mana: i32) -> f32 {
         let d = self.def(c);
         // Anger: does its work from the graveyard
         if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
@@ -494,13 +494,14 @@ impl Game {
     }
     /// The same for a source of these colours and types.
     pub fn targetable_as(&self, i: usize, by: u8, src: Option<(u8, u8)>) -> bool {
-        self.bf[i].kw & SHROUD == 0 && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (HEXPROOF | PROTECTION) == 0
+        self.bf[i].kw & SHROUD == 0 && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.sly && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0)))
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
         if let (Some((p, q)), Sel::AnyTarget) = (self.volley_at, to) { if p == c.ctrl { return Some(Target::Player(q)) } }
         if let Some(t) = self.force { return if t & PLAYER != 0 { Some(Target::Player((t & !PLAYER) as u8)) } else { self.idx(t).map(Target::Perm) } }
         let w = self.weights(c.ctrl);
+        let n = if self.any.vex && n > 0 { n + self.vexed(c.ctrl) } else { n };
         let n = n * if self.any.double || self.pl[c.ctrl as usize].times > 1 { self.times(&c.src, u8::MAX) } else { 1 };
         let mut best: Option<(f32, Target)> = None;
         let mut offer = |v: f32, t: Target| if best.as_ref().map_or(true, |b| v > b.0) { best = Some((v, t)) };
@@ -521,7 +522,7 @@ impl Game {
         if matches!(to, Sel::AnyTarget) {
             for q in self.opps(c.ctrl) {
                 if c.used.contains(&(PLAYER | q as u32)) { continue }
-                if self.veiled(q) { continue }
+                if !self.open_to(q, c.ctrl) { continue }
                 let l = self.pl[q as usize].life;
                 let v = if n >= l { w[q as usize] * self.own(q) } else { w[q as usize] * (life_value(l) - life_value(l - n)) };
                 offer(v + 0.01, Target::Player(q));
@@ -824,6 +825,7 @@ impl Game {
         let kind = |id: u32| { let m = &self.bf[self.idx(id).unwrap()]; (m.card, m.p, if full { (m.t, m.tapped, m.sick && m.types & CREATURE != 0, m.counters, m.charge, m.dmg, self.bf.iter().any(|a| a.attached == id).then_some(id)) } else { Default::default() }) };
         let q = &self.pl[p as usize];
         let mut out: Vec<Action> = vec![];
+        let watch = self.any.aims && self.watches(p);
         let mut seen: Vec<CardId> = vec![];
         let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
         if q.cmd_zone { from.push((From::Cmd, self.deck(p).commander)) }
@@ -833,7 +835,7 @@ impl Game {
                 from.push((From::Top, top));
             }
         }
-        if q.gy_cards || !q.jump.is_empty() { from.extend((0..q.gy.len()).map(|i| (From::Gy(i), q.gy[i])).filter(|&(f, _)| self.from_card(p, f).is_some())) }
+        if q.gy_cards || !q.jump.is_empty() || !q.flashy.is_empty() { from.extend((0..q.gy.len()).map(|i| (From::Gy(i), q.gy[i])).filter(|&(f, _)| self.from_card(p, f).is_some())) }
         for (f, c) in from {
             let d = self.def(c);
             if d.types & LAND != 0 || seen.contains(&c) { continue }
@@ -882,7 +884,11 @@ impl Game {
             }
             for x in xs {
                 let a = Action::Cast(f, x);
-                if self.legal(p, a) { out.push(a) }
+                if !self.legal(p, a) { continue }
+                match if watch { self.aim_options(p, c, x, instant, full) } else { None } {
+                    Some(v) => out.extend(v.into_iter().map(|t| Action::At(f, x, t)).filter(|&a| self.legal(p, a))),
+                    None => out.push(a),
+                }
             }
             if d.omen.is_some() && !instant { out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
         }
@@ -937,6 +943,7 @@ impl Game {
                 }
             }
         }
+        if self.any.sly { out.extend(self.hasten_options(p, full)) }
         for &k in &self.deck(p).combos {
             let c = &self.db.combos[k];
             if !c.triggered && (c.instant || !instant) && self.combo_ready(p, k) { out.push(Action::Combo(k)) }
@@ -1000,9 +1007,10 @@ impl Game {
                 // together with the attack, against attacking without it
                 let mut o = self.probe();
                 for g in [&mut g, &mut o] { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } }
-                return (g.score(p, &w) - o.score(p, &w), a, g);
+                let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
+                return (v - o.score(p, &w), a, g);
             }
-            let v = g.score(p, &w);
+            let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
             (v - base - floats(&g), a, g)
         }).collect();
@@ -1012,8 +1020,8 @@ impl Game {
             // what each card in hand gains now; for those not castable yet, a typical gain for the cost
             let mut worth: Vec<(CardId, f32)> = vec![];
             for (gain, a, _) in &tried {
-                if let Action::Cast(f, _) = a {
-                    let c = self.from_card(p, *f).unwrap();
+                if let Some((f, _)) = a.cast() {
+                    let c = self.from_card(p, f).unwrap();
                     match worth.iter_mut().find(|x| x.0 == c) { Some(x) => x.1 = x.1.max(*gain), None => worth.push((c, *gain)) }
                 }
             }
@@ -1071,7 +1079,8 @@ impl Game {
     }
     fn pays_in_combat(&self, p: u8, a: Action) -> bool {
         let card = match a {
-            Action::Cast(f, _) => self.from_card(p, f),
+            Action::At(_, _, t) if self.is_loan_target(p, t) => return self.attack_ahead() && self.active == p,
+            Action::Cast(f, _) | Action::At(f, ..) => self.from_card(p, f),
             Action::Ability(id, _, _) => self.idx(id).map(|i| self.bf[i].card),
             Action::GyAbility(g, _) => self.pl[p as usize].gy.get(g).copied(),
             Action::Equip(e, _) => self.idx(e).map(|i| self.bf[i].card),
@@ -1104,9 +1113,11 @@ impl Game {
             let m = &self.bf[self.idx(id).unwrap()];
             if m.attached != 0 && self.def(m.card).r.act.get(k as usize).is_some_and(|a| a.bounce) && !self.search_again(p, m.card) { return true }
         }
-        matches!(a, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| {
+        if self.any.aims && self.loan_waits(p, a) { return true }
+        let taken = matches!(a, Action::At(_, _, t) if self.seizes(p) && self.is_loan_target(p, t));
+        a.cast().is_some_and(|(f, _)| self.from_card(p, f).is_some_and(|c| {
             let d = self.def(c);
-            (d.r.trick || matches!(a, Action::Cast(_, HALF))) && self.phase != Phase::Combat || d.extra && self.phase == Phase::Main1
+            (d.r.trick && !taken || matches!(a, Action::Cast(_, HALF))) && self.phase != Phase::Combat || d.extra && self.phase == Phase::Main1
         }))
     }
     /// On a copy: the additional combats that are still to come, up to the next main phase.
@@ -1241,7 +1252,9 @@ impl Game {
                 while r.first().is_some_and(|x| x.0 > EPS && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
                 if r.is_empty() { return }
             }
+            if self.any.aims { self.hold_thefts(p, &mut r) }
             self.save_for_end_step(p, &mut r, EPS);
+            if r.is_empty() { return }
             let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {
                 Some(mc) => self.mc_main(p, &r, mc),
                 None => if r[0].0 > EPS { r[0].1 } else { Action::Pass },
@@ -1297,7 +1310,7 @@ impl Game {
     /// This spell takes creatures of p's that could attack: would they do more by attacking first?
     pub(crate) fn attack_first(&self, p: u8, a: Action) -> bool {
         if self.phase != Phase::Main1 || self.depth > 0 { return false }
-        let Action::Cast(From::Hand(k), x) = a else { return false };
+        let Some((From::Hand(k), x)) = a.cast() else { return false };
         let card = self.pl[p as usize].hand[k];
         if self.def(card).types & (INSTANT | SORCERY) == 0 { return false }
         let ready: Vec<u32> = self.bf.iter().filter(|m| m.p > 0 && self.can_attack(m)).map(|m| m.id).collect();
@@ -1312,7 +1325,7 @@ impl Game {
         first.phase = Phase::Main2;
         if first.over || !first.pl[p as usize].alive { return first.over && first.pl[p as usize].alive && !now.over }
         let Some(k) = first.pl[p as usize].hand.iter().position(|&c| c == card) else { return false };
-        let a = Action::Cast(From::Hand(k), x);
+        let a = if let Action::At(_, _, t) = a { Action::At(From::Hand(k), x, t) } else { Action::Cast(From::Hand(k), x) };
         if !first.legal(p, a) { return false }
         first.act(p, a);
         first.score(p, &w) > now.score(p, &w) + EPS
@@ -1588,6 +1601,7 @@ impl Game {
             let mut v = self.tricks(q, blocks);
             // before blocks it is too early for tricks
             if blocks.is_none() { v.retain(|&a| !matches!(a, Action::Cast(f, x) if x == HALF || self.from_card(q, f).is_some_and(|c| self.def(c).r.trick))) }
+            if self.any.aims { v.retain(|&a| !self.too_early(q, a, blocks)) }
             if let Some(c) = self.awaits.filter(|c| q == p && self.pl[p as usize].hand.contains(c)) {
                 let pays = |g: &Game| { let k = g.spell_cost(p, c, From::Hand(0), 0); g.can_pay(p, &k, Some(&g.card_view(c, p)), 0) };
                 if pays(self) { v.retain(|&a| { let mut g = self.probe(); g.act(p, a); g.over || pays(&g) }) }
@@ -1652,6 +1666,7 @@ impl Game {
             g.act(q, a);
             if g.over { return g.score(q, &w) }
             g.fight_on(blocks);
+            if self.any.aims && !g.over { return self.with_loan(q, a, &g, g.score(q, &w), &w) }
             if extra && !g.over {
                 g.end_combat();
                 g.coming();
@@ -1790,6 +1805,8 @@ impl Game {
             Action::Swift => "the commander, with haste".into(),
             Action::HandAbilityX(h, _, x) => format!("{} from hand (X={x})", self.def(self.pl[p as usize].hand[h]).name),
             Action::Protect(h, id) => format!("{} on {}", self.def(self.pl[p as usize].hand[h]).name, n(id)),
+            Action::At(f, _, t) => format!("{} on {}", self.from_card(p, f).map_or("?", |c| self.def(c).name.as_str()), if t & PLAYER != 0 { "a player" } else { n(t) }),
+            Action::Hasten(_, id) => format!("{} for a time counter", n(id)),
             Action::Land(f) | Action::Cast(f, _) => self.from_card(p, f).map_or("?".into(), |c| self.def(c).name.clone()),
             Action::GyAbility(g, _) => format!("{} from the graveyard", self.def(self.pl[p as usize].gy[g]).name),
             Action::Ability(id, _, _) => format!("{}'s ability", n(id)),

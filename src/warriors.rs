@@ -74,6 +74,7 @@ impl Game {
     /// What p may sacrifice for a cost, least valuable first.
     pub fn victims(&self, p: u8, f: &Filter) -> Vec<u32> {
         let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.sacrificable(i) && self.fits_at(f, i, p, 0)).map(|i| (self.perm_value(i), self.bf[i].id)).collect();
+        if self.any.aims { self.loans_first(p, &mut v) }
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.into_iter().map(|x| x.1).collect()
     }
@@ -82,7 +83,7 @@ impl Game {
         if !r.spree.is_empty() && !(1..1 << r.spree.len()).contains(&x) { return false }
         if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
-        if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) }
+        if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) && (x < r.pick_one.len() as i32 || r.last_if.as_ref().is_none_or(|k| self.cond(k, &self.ctx(p, self.card_view(card, p))))) }
         if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0)) }
         if x == 0 && r.blight_cost > 0 && !self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0) { return false }
         if r.sac_x { return x >= 0 && self.creatures_of(p).len() >= x as usize }

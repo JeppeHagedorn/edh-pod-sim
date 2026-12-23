@@ -9,7 +9,7 @@ fn label(o: &crate::human::Opt) -> String {
 }
 /// Plays the position: the first question with `title` is answered with the option that says `want`, which is not the hint; all others
 /// as hinted. With no such question or option it fails with what was asked.
-fn other(deck: &str, title: &str, want: &[&str], play: impl Fn(&mut T)) -> T {
+pub(super) fn other(deck: &str, title: &str, want: &[&str], play: impl Fn(&mut T)) -> T {
     let (mut moves, mut found, mut seen): (Vec<Move>, bool, Vec<String>) = (vec![], false, vec![]);
     for _ in 0..60 {
         let mut t = T::of(deck);
