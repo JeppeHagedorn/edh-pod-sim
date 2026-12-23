@@ -16,7 +16,11 @@ impl Game {
                 let sets = self.flick_options(me, f, *n, *may, *exact, c.src.id);
                 if sets.is_empty() { self.pl[me as usize].no_target = true; return }
                 let go = |g: &mut Game, k: usize| { g.flicker(&sets[k], me, *under_you, *later); };
-                let k = if self.depth > 0 || self.active != me || self.ending { self.try_each(me, sets.len(), go) } else {
+                // (no trials within trials: these triggers come in dozens)
+                let k = if self.depth > 0 {
+                    let some = sets[0].iter().any(|&id| self.flick_gain(self.idx(id).unwrap()) > 0.0);
+                    if *may && !some { sets.len() - 1 } else { 0 }
+                } else if self.active != me || self.ending { self.try_each(me, sets.len(), go) } else {
                     // what the untapped mana still buys counts
                     let w = self.weights(me);
                     let v = |k: usize| { let mut g = self.probe(); go(&mut g, k); g.settle(); g.score(me, &w) + if g.over { 0.0 } else { g.prospects(me) } };
@@ -84,7 +88,7 @@ impl Game {
                     say!(g, "    returns {} to the battlefield", g.def(card).name);
                     g.enter(card, me, me, 0, false, false, None);
                 };
-                let k = self.try_each(me, all.len(), go);
+                let k = if self.depth > 0 { 0 } else { self.try_each(me, all.len(), go) };
                 go(self, k);
             }
             Fx::Deploy { f, mv, tapped } => {
@@ -101,7 +105,7 @@ impl Game {
                     say!(g, "    puts {} onto the battlefield", g.def(card).name);
                     g.enter(card, me, me, 0, *tapped, false, None);
                 };
-                let k = self.try_each(me, all.len() + 1, go);
+                let k = if self.depth > 0 { 0 } else { self.try_each(me, all.len() + 1, go) };
                 go(self, k);
             }
             Fx::HideBest { n } => {
@@ -741,10 +745,10 @@ impl Game {
         }
         kinds.sort_by(|a, b| b.0.total_cmp(&a.0));
         kinds.truncate(6);
-        let k = self.try_each(p, kinds.len(), |g, k| {
+        let k = if self.depth > 0 { 0 } else { self.try_each(p, kinds.len(), |g, k| {
             g.copy_choice = Some(kinds[k].1);
             g.enter(card, p, p, 0, false, false, None);
-        });
+        }) };
         kinds.get(k).map(|x| x.1)
     }
     /// A warped creature exiled at the end step can be cast from exile.
