@@ -55,7 +55,7 @@ impl Game {
     }
     /// The same for p's creatures against an opponent.
     pub fn strength(&self, p: u8) -> i32 {
-        self.pl[p as usize].times * if self.any.double { self.doubles(p) } else { 1 }
+        self.pl[p as usize].times * if self.any.double { self.doubles(p) } else { 1 } * self.opp_strength(p)
     }
     /// Creatures dealt combat damage to players.
     pub(super) fn count_hits(&mut self, hits: &[(View, u8)]) {

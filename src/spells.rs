@@ -40,6 +40,8 @@ impl Game {
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         self.pl[p as usize].cast_colors |= v.colors;
         self.emit_n(Ev::Cast, v, p, x);
+        self.pl[p as usize].cast_mv = self.pl[p as usize].cast_mv.max(v.mv);
+        if self.def(v.card).trig_mask & 1 << Ev::CastSelf as u32 != 0 { self.cast_self(v, p, x) }
         if v.types & SPELL != 0 {
             self.pl[p as usize].spells += 1;
             self.emit_n(Ev::Magecraft, v, p, x);
@@ -238,7 +240,7 @@ impl Game {
         Some((first, out))
     }
     /// May this card be cast for free to any effect?
-    fn castable_free(&self, p: u8, card: CardId) -> bool {
+    pub(super) fn castable_free(&self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
         d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && d.r.spree.is_empty() && !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. }))
             && d.r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(card, p))))

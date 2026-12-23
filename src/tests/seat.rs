@@ -2,7 +2,7 @@
 use super::*;
 use crate::human::*;
 
-const DECKS: [&str; 17] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki"];
+const DECKS: [&str; 18] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "alena"];
 
 fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
     let decks: Vec<usize> = pod.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect();

@@ -146,10 +146,13 @@ impl Game {
                 }
             }
             Fx::UntapLands { n } => {
+                let n = self.num(n, c).max(0) as usize;
                 let mut all: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == me && m.tapped && m.types & LAND != 0)
                     .map(|m| (-self.def(m.card).r.mana.iter().map(|a| 2 * a.n - (a.c == "C") as i32).max().unwrap_or(0), m.id)).collect();
                 all.sort();
-                for (_, id) in all.into_iter().take(*n as usize) { let i = self.idx(id).unwrap(); self.bf[i].tapped = false }
+                let ids: Vec<u32> = all.into_iter().map(|x| x.1).collect();
+                let ids = if ids.len() > n && self.is_human(me) { self.choose_perms(me, "Untap which lands?", Some(c.src.card), |_| ids.clone(), 0, n, |_| ids[..n].to_vec()) } else { ids };
+                for id in ids.into_iter().take(n) { let i = self.idx(id).unwrap(); self.bf[i].tapped = false }
             }
             Fx::SacrificeUnless { cost, who } => for q in self.players(who, c) {
                 // pay, or one of the cheapest few

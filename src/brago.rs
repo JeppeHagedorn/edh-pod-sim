@@ -294,7 +294,7 @@ impl Game {
             Fx::Token { n, .. } => 1.4 * self.num(n, &c) as f32,
             Fx::Tutor { gy: false, f, .. } => if self.pl[p as usize].library.iter().any(|&k| self.fits(f, &self.card_view(k, p), p, 0)) { 2.6 } else { 0.0 },
             Fx::Search { .. } => 2.0,
-            Fx::UntapLands { n } => 0.5 * self.bf.iter().filter(|m| m.ctrl == p && m.tapped && m.types & LAND != 0).count().min(*n as usize) as f32,
+            Fx::UntapLands { n } => 0.5 * self.bf.iter().filter(|m| m.ctrl == p && m.tapped && m.types & LAND != 0).count().min(if let Num::Lit(n) = n { *n as usize } else { 6 }) as f32,
             Fx::Remove { to: Sel::Target(f), .. } | Fx::ExileNamesakes { f } => best(f, None),
             Fx::Aim { f, fx, .. } if matches!(fx.first(), Some(Fx::Remove { .. })) => best(f, None),
             Fx::EachOpp { fx } => match fx.first() { Some(Fx::Remove { to: Sel::Defending(f), .. }) => self.opps(p).into_iter().map(|q| best(f, Some(q))).sum(), _ => 1.0 },
@@ -703,7 +703,7 @@ impl Game {
     fn untaps(&self, p: u8, set: &[u32]) -> usize {
         set.iter().filter_map(|&x| self.idx(x)).map(|i| {
             let card = self.bf[i].orig.unwrap_or(self.bf[i].card);
-            let n: i32 = self.def(card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).map(|x| if let Fx::UntapLands { n } = x { *n } else { 0 }).sum();
+            let n: i32 = self.def(card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).map(|x| if let Fx::UntapLands { n: Num::Lit(n) } = x { *n } else { 0 }).sum();
             if n == 0 { return 0 }
             (n * (1 + self.enter_rules(&self.view(i)).0[p as usize])) as usize
         }).sum()

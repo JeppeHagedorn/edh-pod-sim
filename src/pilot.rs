@@ -990,7 +990,7 @@ impl Game {
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
             let mut g = self.probe();
             g.act(p, a);
-            if self.active == p && self.adds_combat(p, a) {
+            if self.active == p && (self.adds_combat(p, a) || g.wakes() > self.wakes()) {
                 // with the combat it adds, against what was coming anyway
                 g.coming();
                 let mut o = self.probe();
@@ -1108,6 +1108,7 @@ impl Game {
         matches!(a, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| {
             let d = self.def(c);
             (d.r.trick || matches!(a, Action::Cast(_, HALF))) && self.phase != Phase::Combat || d.extra && self.phase == Phase::Main1
+                || self.any.alena && d.r.spell.iter().any(|f| matches!(f, Fx::Search { to: To::Battlefield, .. })) && self.lands_wait(p)
         }))
     }
     /// On a copy: the additional combats that are still to come, up to the next main phase.
@@ -1219,7 +1220,7 @@ impl Game {
         if self.is_human(p) { return self.human_main(p) }
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
-            if let Some(f) = self.pick_land(p) {
+            if let Some(f) = self.pick_land(p).filter(|_| !self.lands_wait(p)) {
                 if let Some(a) = self.before_land(p).or_else(|| self.before_bounce_land(p, f)) {
                     self.act(p, a);
                     continue;
@@ -1565,6 +1566,29 @@ impl Game {
                 (!full && self.can_block(m, a.kw)).then_some(((a.p >= m.t, a.kw & DEATHTOUCH != 0, m.p < a.t, -a.p), b))
             }).min_by_key(|x| x.0);
             if let Some((_, b)) = best { b.2.push(m.id) }
+        }
+        if self.any.alena { self.lured(q, blocks) }
+    }
+    /// Attackers that must be blocked if able: by the creature that is missed least, even one that would rather block another.
+    fn lured(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)]) {
+        for k in 0..blocks.len() {
+            let Some(ai) = self.idx(blocks[k].0) else { continue };
+            let a = &self.bf[ai];
+            if a.kw & LURES == 0 || blocks[k].1 != q || !blocks[k].2.is_empty() || self.one_fighter() && blocks.iter().any(|b| !b.2.is_empty()) { continue }
+            let need = if a.kw & THREE_BLOCKERS != 0 { 3 } else if a.kw & MENACE != 0 { 2 } else { 1 };
+            let busy = |id: u32| blocks.iter().any(|b| b.2.contains(&id));
+            let stuck = |id: u32| blocks.iter().any(|b| b.2.contains(&id) && self.idx(b.0).is_some_and(|i| self.bf[i].kw & LURES != 0));
+            let mut can: Vec<(bool, f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.may_block(&self.bf[i], a) && !stuck(self.bf[i].id)).map(|i| {
+                let m = &self.bf[i];
+                let dies = m.kw & INDESTRUCTIBLE == 0 && (a.p >= m.t - m.dmg || a.kw & DEATHTOUCH != 0);
+                (busy(m.id), if dies { self.creature_value(i) } else { 0.0 }, m.id)
+            }).collect();
+            if can.len() < need { continue }
+            can.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+            for x in can.into_iter().take(need) {
+                for b in blocks.iter_mut() { b.2.retain(|&id| id != x.2) }
+                blocks[k].2.push(x.2);
+            }
         }
     }
     /// During combat, before blocks (None) or after: q may use instants, flash creatures and firebreathing. Each is

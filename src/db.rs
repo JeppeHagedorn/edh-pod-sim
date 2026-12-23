@@ -67,6 +67,8 @@ keywords! {
     // --- magar
     // --- xyris
     // --- alena
+    // at least one creature must block it if able
+    LURES "must_be_blocked" 61,
     // --- kastral
     // --- end
 }
@@ -376,6 +378,18 @@ pub enum Num {
     // --- magar
     // --- xyris
     // --- alena
+    /// the greatest power among your creatures that entered this turn / among your attacking creatures
+    FreshPower,
+    AttackMax,
+    /// the most creatures that one opponent controls
+    OppCreatures,
+    /// cards in all players' hands
+    AllHands,
+    /// the greatest mana value among the spells you cast this turn / creatures that entered under your control this turn
+    CastMv,
+    Newcomers,
+    /// total toughness of the matching permanents
+    ToughSum(Filter),
     // --- kastral
     // --- end
 }
@@ -399,6 +413,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
     if let Some(r) = s.strip_prefix("exile#") { return Ok(Num::Exiled(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("allgy#") { return Ok(Num::AllGyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("oppgy#") { return Ok(Num::OppGyCount(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("toughness#") { return Ok(Num::ToughSum(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("power#") { return Ok(Num::PowerSum(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("half ") { return Ok(Num::Half(Box::new(parse_num(r)?))) }
     if let Some(r) = s.strip_prefix("hand#") { return Ok(Num::HandCount(r.to_string().try_into()?)) }
@@ -442,6 +457,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- magar
         // --- xyris
         // --- alena
+        "fresh_power" => Num::FreshPower, "attack_max" => Num::AttackMax, "opp_creatures" => Num::OppCreatures, "all_hands" => Num::AllHands,
+        "cast_mv" => Num::CastMv, "newcomers" => Num::Newcomers,
         // --- kastral
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
@@ -564,6 +581,14 @@ pub enum Cond {
     // --- magar
     // --- xyris
     // --- alena
+    /// the spell "it" has cascade
+    ItCascades,
+    /// "it" has greater power than each other creature
+    ItStrongest,
+    /// "it" wasn't put onto the battlefield by `Fx::Follow`
+    NotFollowed,
+    /// the spell waiting to resolve belongs to the opponent chosen for the source and targets you or a permanent of yours
+    FoeAims,
     // --- kastral
     // --- end
 }
@@ -627,6 +652,7 @@ impl TryFrom<String> for Cond {
             // --- magar
             // --- xyris
             // --- alena
+            "it_cascades" => Cond::ItCascades, "it_strongest" => Cond::ItStrongest, "not_followed" => Cond::NotFollowed, "foe_aims" => Cond::FoeAims,
             // --- kastral
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
@@ -1065,7 +1091,7 @@ pub enum Fx {
     /// search the library (`gy`: look in the graveyard) for the matching card that does most next turn; `may`: only if it is
     /// better than an average draw
     Tutor { f: Filter, #[serde(default)] gy: bool, #[serde(default)] to: Spot, #[serde(default)] may: bool },
-    UntapLands { n: i32 },
+    UntapLands { n: Num },
     /// these players sacrifice a permanent of their choice unless they pay
     SacrificeUnless { cost: Cost, who: Sel },
     /// base power and toughness of all matching permanents until end of turn
@@ -1307,6 +1333,43 @@ pub enum Fx {
     // --- magar
     // --- xyris
     // --- alena
+    /// exile cards from the top until a nonland card with a lesser mana value than "it"; it may be cast for free. The rest goes to the bottom
+    Cascade,
+    /// the same up to mana value n, and to hand if it isn't cast
+    Discover { n: Num },
+    /// look at the top n: one spell with mana value <= mv may be cast for free, the rest go to the bottom (as an attack is declared)
+    CubeCast { n: i32, mv: Num },
+    /// up to two matching cards from the library onto the battlefield, the best pair
+    FetchPair { f: Filter },
+    /// scry n, then the top card may be revealed: a creature card enters tapped and attacking, until your next turn with these keywords,
+    /// each if you control something that matches
+    AttackingTop { n: i32, grants: Vec<(Filter, Kw)> },
+    /// reveal until a creature card: it enters tapped and attacking, the rest go to the bottom
+    RevealAttacking,
+    /// "it" fights a target (`may`: or none)
+    FightIt { f: Filter, #[serde(default)] may: bool },
+    /// reveal the top n: a land enters tapped, the rest go to the graveyard
+    SpillLand { n: i32 },
+    /// an opponent of your choice may put n +1/+1 counters on the source; if not, the rest
+    Tribute { n: i32, fx: Vec<Fx> },
+    /// each of your creatures attacking a player gets +1/+0 for each creature that player controls
+    HordeBonus,
+    /// may put a permanent card with mana value up to that of "it" from hand onto the battlefield (which doesn't trigger this again)
+    Follow,
+    /// an additional combat phase after this phase; as it begins, all your creatures untap
+    WakeCombat,
+    /// "that player" exiles the top n cards; then any land cards they own in exile enter under your control
+    SowLands { n: i32 },
+    /// exile the top card; a permanent card may enter, and then again
+    SurgeOn,
+    /// may search for a creature card with the total power and toughness of "it" and put it onto the battlefield
+    PairUp,
+    /// a shield counter from the source onto a creature
+    MoveShield,
+    /// the opponent chosen for the source is known now, and it can't be used again
+    FoeKnown,
+    /// the source's card goes from the graveyard into the library
+    ShuffleSelf,
     // --- kastral
     // --- end
 }
@@ -1456,6 +1519,9 @@ pub enum Ev {
     // --- magar
     // --- xyris
     // --- alena
+    // (cast_self: when you cast this spell; mana_spent: the source's mana paid for a matching spell)
+    CastSelf,
+    ManaSpent,
     // --- kastral
     // --- end
 }
@@ -1529,6 +1595,9 @@ pub struct Act {
     pub exile_self: bool,
     /// -1/-1 counters removed from it
     pub minus: i32,
+    // --- alena
+    /// discard a matching card
+    pub pitch: Option<Filter>,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -2143,6 +2212,21 @@ pub struct Rules {
     // --- magar
     // --- xyris
     // --- alena
+    /// whenever you tap a land for mana, one more: 'G', or '*' for any colour
+    pub tap_bonus: Option<char>,
+    pub tap_bonus_if: Option<Cond>,
+    /// damage to its controller's opponents is doubled, whatever deals it
+    pub opp_double: bool,
+    /// shield counters it enters with
+    pub shields: i32,
+    /// your creatures get +1/+0 for each time they attacked this turn
+    pub strike_bonus: bool,
+    /// while it attacks, your creatures may assign their combat damage as though they weren't blocked
+    pub ram: bool,
+    /// damage to your other creatures becomes +1/+1 counters
+    pub vigor: bool,
+    /// an opponent is chosen in secret as it enters
+    pub foe: bool,
     // --- kastral
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
@@ -2343,6 +2427,9 @@ pub struct Any {
     pub short: bool,
     pub fee: bool,
     pub extra: bool,
+    // --- alena
+    /// one of the rules in src/alena.rs that others have to ask for
+    pub alena: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -2364,6 +2451,7 @@ impl std::ops::BitOrAssign for Any {
         self.short |= o.short;
         self.fee |= o.fee;
         self.extra |= o.extra;
+        self.alena |= o.alena;
     }
 }
 impl Any {
@@ -2379,6 +2467,8 @@ impl Any {
             land_mana: c.r.keeper || c.r.land_mana > 0,
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
+            alena: c.r.tap_bonus.is_some() || c.r.opp_double || c.r.shields > 0 || c.r.strike_bonus || c.r.ram || c.r.vigor || c.r.foe || c.kw & LURES != 0
+                || c.r.trig.iter().any(|t| t.on == Ev::ManaSpent || matches!(t.fx.first(), Some(Fx::AttackingTop { .. } | Fx::Follow | Fx::WakeCombat))),
         }
     }
 }
@@ -2576,7 +2666,7 @@ impl Db {
         let mut e = 0.0;
         for t in &r.trig {
             e += match t.on {
-                Ev::EnterSelf => 0.0,
+                Ev::EnterSelf | Ev::CastSelf => 0.0,
                 Ev::DieSelf | Ev::Targeted | Ev::Block | Ev::GraveSelf | Ev::Unblocked | Ev::Excess => 0.7,
                 Ev::Upkeep => 3.0,
                 Ev::AttackSelf | Ev::HitSelf => 1.5,
