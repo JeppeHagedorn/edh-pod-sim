@@ -41,6 +41,7 @@ impl Game {
     // ---- attacks and blocks
     /// (Its owner's planeswalkers it can attack.)
     pub fn may_attack(&self, m: &Perm, q: u8) -> bool {
+        if self.suited_against(m, q) { return false }
         m.kw & NOT_ITS_OWNER == 0 || q != m.owner || self.bf.iter().any(|w| w.ctrl == q && w.types & PLANESWALKER != 0)
     }
     /// Silent Arbiter.
@@ -59,7 +60,7 @@ impl Game {
             if Game::urgent(at(x.0).unwrap()) { return vec![x] }
             a.retain(|x| at(x.0).unwrap().kw & ALONE == 0);
         }
-        a
+        self.crowd_out(a)
     }
     /// The attack closest to this one that follows the rules: whatever has to attack does (if it can without paying), a goaded creature
     /// somebody else than who goaded it, and where not everything can attack, what fulfils the most of these requirements.
@@ -97,7 +98,7 @@ impl Game {
             return if score(x.0) > sum || score(x.0) == sum && asked { vec![x] } else { rest };
         }
         a.extend(more);
-        a
+        self.crowd_out(a)
     }
     /// Mana that each creature attacking q costs.
     pub(crate) fn attack_tax(&self, q: u8) -> i32 {
@@ -166,6 +167,8 @@ impl Game {
         }).map(|i| hit(&self.bf[i])).collect();
         if one { v.sort_by_key(|a| -a.0); v.truncate(1) }
         v.extend(lent.into_iter().filter(hurts).map(hit));
+        let n = self.crowd_limit(p);
+        if v.len() > n { v.sort_by_key(|a| -a.0); v.truncate(n) }
         v
     }
 

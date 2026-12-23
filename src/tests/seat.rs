@@ -2,9 +2,9 @@
 use super::*;
 use crate::human::*;
 
-const DECKS: [&str; 19] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "loki", "magar"];
+const DECKS: [&str; 20] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "loki", "magar", "irenicus"];
 
-fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
+pub(super) fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
     let decks: Vec<usize> = pod.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect();
     let mut g = Game::new(db(), set(), &decks, seed);
     (g.log, g.snaps) = (Some(vec![]), Some(vec![]));
@@ -23,7 +23,7 @@ fn pod(seed: u64) -> ([&'static str; 4], u8) {
     (pod, seat)
 }
 /// The answers are legal by their form, the hint included.
-fn sound(a: &Ask) {
+pub(super) fn sound(a: &Ask) {
     match a {
         Ask::Act { choices, hint, .. } => assert!(choices.len() > 1 && *hint < choices.len() && choices[0].kind == "pass" && choices[1..].iter().all(|c| c.kind != "pass" && c.card.is_some()), "{a:?}"),
         Ask::Pick { options, min, max, hint, title, .. } => {
@@ -93,7 +93,7 @@ fn mulligan_by_hand() {
     assert_eq!((&s.hand[..], s.lib), (&hand[1..6], 94));
 }
 /// Player 0 is a person who has made these moves.
-fn seated(t: &mut T, moves: &[Move]) {
+pub(super) fn seated(t: &mut T, moves: &[Move]) {
     (t.0.log, t.0.snaps) = (Some(vec![]), Some(vec![]));
     t.0.human = Some(Box::new(Human::new(0, moves.to_vec())));
 }

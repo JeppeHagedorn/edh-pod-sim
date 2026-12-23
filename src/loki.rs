@@ -83,7 +83,7 @@ impl Game {
         if x >= OMEN || x == HALF { return None }
         let d = self.def(card);
         let src = Some((d.colors, d.types));
-        let of = || (0..self.bf.len()).filter(|&i| self.targetable_as(i, p, src));
+        let of = || (0..self.bf.len()).filter(|&i| self.targetable_by(i, p, src, true));
         if let Some(q) = d.r.equip.as_ref().filter(|q| q.aura.is_some()) {
             return Some(of().filter(|&i| self.wearable(q, i, p)).map(|i| self.bf[i].id).collect());
         }
@@ -166,7 +166,7 @@ impl Game {
     /// Its target is still there and can still be targeted.
     pub(super) fn still_aimed(&mut self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
-        let ok = self.force.is_none_or(|t| if t & PLAYER != 0 { self.pl[(t & !PLAYER) as usize].alive } else { self.idx(t).is_some_and(|i| self.bf[i].ctrl == p || self.targetable_as(i, p, Some((d.colors, d.types)))) && self.idx(t).is_some_and(|i| self.bf[i].kw & SHROUD == 0) });
+        let ok = self.force.is_none_or(|t| if t & PLAYER != 0 { self.pl[(t & !PLAYER) as usize].alive } else { self.idx(t).is_some_and(|i| self.bf[i].ctrl == p || self.targetable_by(i, p, Some((d.colors, d.types)), true)) && self.idx(t).is_some_and(|i| self.bf[i].kw & SHROUD == 0) });
         if !ok { say!(self, "    {} has no target any more", d.name) }
         ok
     }

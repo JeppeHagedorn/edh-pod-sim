@@ -14,6 +14,7 @@ impl Game {
             return true;
         }
         self.phase = match self.back.take().unwrap_or(self.phase) { Phase::Main1 => Phase::Combat, Phase::Combat => Phase::Main2, Phase::Main2 => return false };
+        if self.phase == Phase::Main2 { self.sculpted(self.active) }
         true
     }
     /// Full Throttle, at the beginning of a combat.
