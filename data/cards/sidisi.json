@@ -26,7 +26,7 @@
     "Deserted Temple": {"mana": [{"n": 1, "c": "C"}, {"n": 0, "c": "B", "fee": 1, "again": true}], "value": 0.4, "play": "only untaps Cabal Coffers, Cabal Stronghold or a copy of one, as part of paying for something"},
     "Disentomb": {"needs": "gy#creature >= 1", "spell": [{"do": "raise", "f": "creature"}], "value": 1.6},
     "Doombot Harbinger": {"trig": [{"on": "enter_self", "do": [{"do": "may", "fx": [{"do": "mill", "n": 4}]}]}, {"on": "die_self", "do": [{"do": "exile_self_regrow", "f": "creature"}]}], "play": "its last ability returns the creature card with the greatest mana value"},
-    "Doomsday Excruciator": {"short_library": true, "trig": [{"on": "enter_self", "if": "was_cast", "do": [{"do": "keep_bottom", "n": 6}]}, {"on": "upkeep", "do": [{"do": "draw"}]}], "value": 2.0},
+    "Doomsday Excruciator": {"short_library": true, "trig": [{"on": "enter_self", "if": "was_cast", "do": [{"do": "keep_bottom", "n": 6}]}, {"on": "upkeep", "do": [{"do": "draw"}]}], "value": 22.0},
     "Expedition Map": {"act": [{"cost": "{2}", "tap": true, "sac": true, "do": [{"do": "tutor", "f": "land"}]}], "value": 1.5},
     "Exsanguinate": {"big_x": true, "spell": [{"do": "drain", "n": "x"}], "value": 2.5, "play": "X up to 8, all the mana, or an opponent's life"},
     "Faller's Faithful": {"trig": [{"on": "enter_self", "do": [{"do": "aim", "f": "creature other", "may": true, "fx": [{"do": "if", "c": "it_damaged", "then": [{"do": "remove", "how": "destroy", "to": "it"}], "else": [{"do": "remove", "how": "destroy", "to": "it"}, {"do": "draw", "n": 2, "who": "its_controller"}]}]}]}]},

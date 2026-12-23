@@ -598,5 +598,5 @@ impl Game {
 const WINS: f32 = 10.0;
 const LOSES: f32 = 30.0;
 const DECKED: f32 = 97.0;
-/// What the card that exploit finds is worth above an average one (0, 2.5, 6, 10 and 16 were tried).
-const FOUND: f32 = 10.0;
+/// What the card that exploit finds is worth above an average one (5, 7, 10 and 16 were tried).
+const FOUND: f32 = 7.0;
