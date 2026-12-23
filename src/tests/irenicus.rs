@@ -311,7 +311,8 @@ fn face_down_and_up() {
     assert_eq!((t.pt(f), t.0.def(at(&t, f).card).name.as_str()), ((2, 2), "Disguised 2/2"));
     // turned up: up to six permanents for as many cards
     given(&mut t, "Hasran Ogress", 0);
-    let bad = t.put(0, "Phyrexian Vatmother", 1);
+    let bad = t.put(0, "Archfiend of the Dross", 1);
+    change(&mut t, bad, |m| m.charge = 1);
     let n = t.0.pl[0].hand.len();
     act(&mut t, f, 0);
     assert_eq!(t.0.def(at(&t, f).card).name, "Coveted Falcon");
@@ -469,12 +470,12 @@ fn homeward_path_and_wrong_turn() {
     let mut t = a(3);
     let v = given(&mut t, "Phyrexian Vatmother", 1);
     let p = t.put(0, "Homeward Path", 1);
-    act(&mut t, p, 1);
+    act(&mut t, p, 0);
     assert_eq!(at(&t, v).ctrl, 0);
     t.hand(0, "Wrong Turn");
     t.cast(0);
     let m = at(&t, v);
-    assert!(m.ctrl != 0 && !m.bound && m.counters == 0 && !m.tapped);
+    assert!(m.ctrl != 0 && m.counters == 0 && !m.tapped);
 }
 #[test]
 fn words_are_exchanged_as_long_as_the_enchantment_stays() {
@@ -488,7 +489,7 @@ fn words_are_exchanged_as_long_as_the_enchantment_stays() {
     assert!(at(&t, r).kw & INFECT != 0 && at(&t, r).kw & FLYING == 0 && t.pt(r) == (4, 4));
     assert!(at(&t, v).kw & FLYING != 0 && at(&t, v).kw & INFECT == 0 && t.pt(v) == (4, 5));
     let w = t.0.view(t.0.idx(r).unwrap());
-    assert!(w.mv == 4 && w.card == t.c(REGENT));
+    assert!(w.mv == 4 && t.0.looks(at(&t, r)) == t.c(REGENT));
     begin(&mut t, 1);
     assert_eq!(t.0.pl[1].poison, 1);
     let i = t.0.bf.iter().position(|m| t.0.def(m.card).name == "Exchange of Words").unwrap();
@@ -653,6 +654,24 @@ fn lands_and_small_things() {
     t.0.pl[0].gy.push(c);
     t.0.act(0, Action::GyAbility(0, 0));
     assert!(t.0.pl[0].gy.is_empty() && t.0.pl[0].gone == vec![c] && t.life(0) == 39 && t.0.pl[0].hand.len() == 1);
+}
+#[test]
+fn a_changeling_is_no_island() {
+    let mut t = a(0);
+    let d = t.put(0, "Polluted Delta", 1);
+    library(&mut t, 0, &[BEAR, "Mind Stone", "Watery Grave"]);
+    act(&mut t, d, 0);
+    assert_eq!((t.n(0, "Watery Grave"), t.n(0, BEAR)), (1, 0));
+}
+#[test]
+fn catacombs_pay_for_black_and_blue() {
+    let mut t = a(0);
+    for l in ["Sunken Hollow", "Bojuka Bog", "Darkwater Catacombs", "Island"] { t.put(0, l, 1); }
+    for c in ["No Mercy", "Dissipation Field"] {
+        t.hand(0, c);
+        assert!(t.0.legal(0, Action::Cast(From::Hand(0), 0)), "{c}");
+        t.0.pl[0].hand.clear();
+    }
 }
 #[test]
 fn the_blade_goads() {

@@ -2600,6 +2600,9 @@ impl Db {
         for (i, w) in SUBS.lock().unwrap().iter().enumerate() {
             if ["Equipment", "Vehicle", "Treasure", "Clue", "Food", "Aura", "Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&w.as_str()) { db.other_types |= 1 << i }
         }
+        // (changelings are every creature type, not Islands)
+        let other = db.other_types;
+        for c in &mut db.cards { if c.kw & CHANGELING != 0 { c.subs &= !other } }
         for c in &db.cards {
             let mut fxs: Vec<&Vec<Fx>> = vec![&c.r.spell];
             fxs.extend(c.r.trig.iter().map(|t| &t.fx));

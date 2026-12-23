@@ -56,7 +56,7 @@ impl Game {
     /// What `creature_value` leaves out: how far below that it is, for its burden.
     pub(crate) fn below(&self, i: usize) -> f32 { (self.weighed(i, self.creature_worth(i)) - 0.1).min(0.0) }
     /// (without what it does to its controller)
-    fn creature_worth(&self, i: usize) -> f32 { self.creature_raw(i).max(0.1) }
+    pub(crate) fn creature_worth(&self, i: usize) -> f32 { self.creature_raw(i).max(0.1) }
     fn creature_raw(&self, i: usize) -> f32 {
         let m = &self.bf[i];
         let k = (m.kw | m.lost) & !m.tsafe;
@@ -229,6 +229,8 @@ impl Game {
         let q = &self.pl[p as usize];
         if !q.alive { return 0.0 }
         let mut v = life_value(if self.any.voltron { self.life_left(p) } else { q.life });
+        // no attack kills this player now: life counts half
+        if self.any.gifts && v < life_value(40) && self.unlosing(p) { v = 0.5 * (v + life_value(40)) }
         if self.any.wear { v += self.shelters(p) }
         if !self.deck(p).combos.is_empty() { v += self.combo_value(p) }
         if self.any.shigeki { v += self.shigeki_value(p) }
@@ -410,7 +412,7 @@ impl Game {
     }
     /// The damage opponents could do before p's next turn, against p's untapped creatures.
     pub(crate) fn danger(&self, p: u8) -> f32 {
-        if self.any.shigeki && self.shielded(p) { return 0.0 }
+        if self.any.shigeki && self.shielded(p) || self.any.gifts && self.unlosing(p) { return 0.0 }
         let grass = self.any.shigeki && self.has(p, |r| r.no_attack.is_some());
         let life = self.pl[p as usize].life.max(1) as f32;
         let (mut total, mut worst) = (0.0f32, 0.0f32);

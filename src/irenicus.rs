@@ -96,7 +96,7 @@ impl Game {
         self.refresh();
     }
     /// The card a permanent looks like: with another one's text box, still its own name, colours, mana value and types.
-    pub(super) fn looks(&self, m: &Perm) -> CardId { m.skin.as_ref().map_or(m.card, |s| s.card) }
+    pub(crate) fn looks(&self, m: &Perm) -> CardId { m.skin.as_ref().map_or(m.card, |s| s.card) }
 
     /// q gets permanent i for good.
     fn give(&mut self, i: usize, q: u8) {
@@ -159,9 +159,9 @@ impl Game {
         say!(self, "    {} returns", self.def(card).name);
         self.enter(card, owner, owner, 0, false, false, None);
     }
-    /// The mana spent on the spell that the top of the stack answers.
+    /// The mana spent on the spell on top of the stack (its answer resolves and is off the stack).
     fn answered_mana(&self) -> i32 {
-        let Some(s) = self.stack.len().checked_sub(2).map(|k| self.stack[k]) else { return 0 };
+        let Some(s) = self.stack.last() else { return 0 };
         self.spent.iter().rev().find(|x| x.0 == s.card && x.1 == s.ctrl).map_or(0, |x| x.2)
     }
 
@@ -418,12 +418,14 @@ impl Game {
                 go(self, k);
             }
             Fx::TaintedStrike => {
-                // attackers first, those that get through before the others
-                let mut few: Vec<(i32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me) && self.bf[i].attacking.is_some_and(|q| q != me))
+                // the pilot only kills with it: attackers that get through, with enough power for the tenth poison counter
+                let kills = |g: &Game, i: usize| { let m = &g.bf[i]; m.attacking.is_some_and(|q| q != me && (!m.blocked || m.kw & TRAMPLE != 0) && (m.p + 1) * if m.kw & DOUBLE != 0 { 2 } else { 1 } >= 10 - g.pl[q as usize].poison) };
+                let mut few: Vec<(i32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me) && kills(self, i))
                     .map(|i| { let m = &self.bf[i]; (-m.p - if m.blocked && m.kw & TRAMPLE == 0 { 0 } else { 50 }, m.id) }).collect();
                 few.sort();
                 few.truncate(4);
                 let mut few: Vec<u32> = few.into_iter().map(|x| x.1).collect();
+                if few.is_empty() && self.depth > 0 { self.pl[me as usize].no_target = true; return }
                 if few.is_empty() { few.extend(self.creatures_of(me).last()) }
                 let all = self.or_all(me, few, |i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me));
                 if all.is_empty() { self.pl[me as usize].no_target = true; return }
@@ -577,7 +579,7 @@ impl Game {
             match (t.on, t.fx.first()) {
                 // sacrifices all the others
                 (Ev::End | Ev::Upkeep, Some(Fx::Remove { how: How::Sacrifice, to: Sel::Each(_) })) =>
-                    v += (0..self.bf.len()).filter(|&k| k != i && self.bf[k].ctrl == p && self.bf[k].types & CREATURE != 0 && self.sacrificable(k)).map(|k| 1.1 * self.bf[k].p.max(0) as f32 + 0.4 * self.bf[k].t.max(0) as f32 + 0.8).sum::<f32>(),
+                    v += (0..self.bf.len()).filter(|&k| k != i && self.bf[k].ctrl == p && self.bf[k].types & CREATURE != 0 && self.sacrificable(k)).map(|k| self.creature_worth(k)).sum::<f32>(),
                 (_, Some(Fx::Charge { .. })) if t.fx.iter().any(|f| matches!(f, Fx::If { then, .. } if matches!(then.first(), Some(Fx::LoseGame)))) => if !self.unlosing(p) {
                     v += match m.charge { ..=1 => 45.0, 2 => 14.0, 3 => 6.0, _ => 3.0 };
                 },
@@ -594,8 +596,9 @@ impl Game {
         let mut v = v - self.burden(i);
         // somebody else's present: it fights for them, and doesn't stay to block
         if m.prodded.iter().any(|x| x.0 != p && x.1.is_none_or(|q| q == m.ctrl)) { v -= 0.45 * m.p.max(0) as f32 + if m.kw & FLYING == 0 { 0.35 * m.p.max(0) as f32 } else { 0.0 } }
-        // its owner can pass it on
-        if v < 0.0 && m.owner == p && m.ctrl == p && self.hands_out(p) { v *= 0.4 }
+        // its owner can pass it on (too late for a trigger of the same end step)
+        let ends = || self.def(m.card).r.trig.iter().any(|t| t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Remove { .. })));
+        if v < 0.0 && m.owner == p && m.ctrl == p && self.hands_out(p) && !ends() { v *= 0.4 }
         v
     }
     /// p's commander gives a creature away every turn.
@@ -615,7 +618,7 @@ impl Game {
             if m.owner == p && side != p {
                 let goaded = m.prodded.iter().any(|x| x.0 == p && x.1.is_none_or(|q| q == m.ctrl));
                 if draws && m.kw & CANT_ATTACK == 0 { v += if goaded { 1.3 } else { 0.7 } * self.left().min(3.2) }
-                if goaded && two { v += 0.4 * m.p.max(0) as f32 * if m.kw & (FLYING | UNBLOCKABLE | FEAR | TRAMPLE) != 0 { 1.3 } else { 1.0 } }
+                if goaded && two { v += 0.75 * m.p.max(0) as f32 * if m.kw & (FLYING | UNBLOCKABLE | FEAR | TRAMPLE) != 0 { 1.3 } else { 1.0 } }
             } else if side == p && m.ctrl == p && self.def(m.card).r.harm.is_some() && !m.blank { spare = Some(()) }
             // the negative part that `creature_value` hides
             if side == p { v += self.below(i) }
