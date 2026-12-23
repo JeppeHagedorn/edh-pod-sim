@@ -527,6 +527,8 @@ pub struct Game {
     from_hand: bool,
     /// a copy's target is this one (`PLAYER` | seat for a player)
     pub force: Option<u32>,
+    /// a volley: whatever the first player may aim at any player hits the second one
+    pub volley_at: Option<(u8, u8)>,
     /// the permanent that the next spell is aimed at
     pub aim: Option<u32>,
     /// the permanent about to be sacrificed as a cost: it can't also be sacrificed for mana
@@ -773,7 +775,7 @@ impl Game {
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
-            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, aim: None, keep: Default::default(),
+            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
             cast_now: false, sacked: None, land_choice: None, more_mana: false,
@@ -807,7 +809,7 @@ impl Game {
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, stats: self.stats.clone(), mc: self.mc,
             tape: None, playout: self.playout, over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, token_copy: None, declaring: self.declaring, snaps: None, human: None,
-            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, aim: None, keep: Default::default(),
+            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
             cast_now: false, sacked: self.sacked, land_choice: None, more_mana: self.more_mana,
@@ -2736,7 +2738,8 @@ impl Game {
     /// do, if that leaves q better off. Real games and playouts only, like `respond_protect`.
     fn respond_sac(&mut self, q: u8, doomed: &[u32], kill: &dyn Fn(&mut Game)) {
         if self.depth > 0 || !self.pl[q as usize].alive { return }
-        for _ in 0..8 {
+        for _ in 0..if self.playout { 8 } else { doomed.len().clamp(8, 60) } {
+            if self.over { return }
             let mut acts: Vec<Action> = vec![];
             for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
                 for (k, a) in self.acts(m).iter().enumerate() {
@@ -2773,12 +2776,66 @@ impl Game {
             };
             let base = after(Action::Pass);
             let best = acts.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
-            if best.0 <= base + 0.3 { return }
+            // what dies in any case costs nothing
+            let free = matches!(best.1, Action::Ability(id, k, x) if doomed.contains(&(x as u32)) && self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.cost.mv() == 0 && !a.sac && !a.tap));
+            if best.0 <= base + if free { 0.05 } else { 0.3 } { return }
             say!(self, "  {} responds:", self.name(q));
             self.dying = doomed.to_vec();
             self.act(q, best.1);
             self.dying.clear();
         }
+    }
+    /// Creatures are about to die to damage, to a smaller toughness or as sacrifices, many at once: what can their controllers still do with them?
+    fn sweep_answers(&mut self, fx: &'static Fx, c: &Ctx) {
+        let small = match fx { Fx::Pump { t, .. } => self.num(t, c), Fx::Counters { n, .. } => self.num(n, c), _ => -1 };
+        if small >= 0 || !self.bf.iter().any(|m| !m.blank && self.acts(m).iter().any(|a| a.sac_f.is_some() || a.sac)) { return }
+        let (ctrl, src, it, that, x, n) = (c.ctrl, c.src, c.it, c.that, c.x, c.n);
+        let used = c.used.clone();
+        let kill = |g: &mut Game| {
+            g.apply(fx, &mut Ctx { ctrl, src, it, that, x, n, used: used.clone(), counting: false });
+            g.refresh();
+        };
+        let mut g = self.probe();
+        kill(&mut g);
+        g.settle();
+        for q in 0..self.pl.len() as u8 {
+            let mine: Vec<u32> = self.bf.iter().filter(|m| m.ctrl == q && m.types & CREATURE != 0 && g.idx(m.id).is_none()).map(|m| m.id).collect();
+            if mine.is_empty() { continue }
+            // it kills q too (Repercussion): one creature less changes nothing, none at all may
+            if !g.pl[q as usize].alive {
+                let mut h = self.probe();
+                while h.throw(q, &mine) {}
+                kill(&mut h);
+                h.settle();
+                if h.pl[q as usize].alive {
+                    say!(self, "  {} responds:", self.name(q));
+                    while self.throw(q, &mine) {}
+                    continue;
+                }
+            }
+            self.respond_sac(q, &mine, &kill)
+        }
+    }
+    /// Sacrifices one of `doomed` to something that asks for nothing else, what other creatures are sacrificed to last.
+    fn throw(&mut self, q: u8, doomed: &[u32]) -> bool {
+        if self.over || !self.pl[q as usize].alive { return false }
+        let mut all: Vec<(bool, Action)> = vec![];
+        for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
+            for (k, a) in self.acts(m).iter().enumerate() {
+                if a.sorcery || a.combat || a.tap || a.cost.mv() > 0 || a.cost.x > 0 { continue }
+                let outlet = |x: u32| self.idx(x).is_some_and(|i| self.acts(&self.bf[i]).iter().any(|a| a.sac_f.is_some()));
+                match &a.sac_f {
+                    Some(f) => all.extend(self.fodder(q, f, m.id).into_iter().filter(|x| doomed.contains(x)).map(|x| (outlet(x), Action::Ability(m.id, k as u8, x as i32)))),
+                    None if a.sac && doomed.contains(&m.id) => all.push((true, Action::Ability(m.id, k as u8, 0))),
+                    None => {}
+                }
+            }
+        }
+        all.sort_by_key(|x| x.0);
+        let Some(a) = all.into_iter().map(|x| x.1).find(|&a| self.legal(q, a)) else { return false };
+        self.act(q, a);
+        self.settle();
+        true
     }
     /// Protective instants in q's hand it can cast, the cheapest first.
     pub fn protectors(&self, q: u8) -> Vec<usize> {
@@ -2835,6 +2892,7 @@ impl Game {
     }
     fn apply(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
+        if self.depth == 0 && matches!(fx, Fx::Damage { to: Sel::Each(_), .. } | Fx::Pump { to: Sel::Each(_), .. } | Fx::Counters { to: Sel::Each(_), .. } | Fx::Sacrifice { who: Sel::Players | Sel::Opps, .. }) { self.sweep_answers(fx, c) }
         self.by_spell = c.src.id == 0;
         self.by_colors = c.src.colors;
         match fx {

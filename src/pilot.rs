@@ -459,6 +459,7 @@ impl Game {
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0)))
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
+        if let (Some((p, q)), Sel::AnyTarget) = (self.volley_at, to) { if p == c.ctrl { return Some(Target::Player(q)) } }
         if let Some(t) = self.force { return if t & PLAYER != 0 { Some(Target::Player((t & !PLAYER) as u8)) } else { self.idx(t).map(Target::Perm) } }
         let w = self.weights(c.ctrl);
         let n = n * if self.any.double || self.pl[c.ctrl as usize].times > 1 { self.times(&c.src, u8::MAX) } else { 1 };
@@ -952,7 +953,9 @@ impl Game {
                 for g in [&mut g, &mut o] { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } }
                 return (g.score(p, &w) - o.score(p, &w), a, g);
             }
-            (g.score(p, &w) - base, a, g)
+            let v = g.score(p, &w);
+            if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base, a, h) }
+            (v - base, a, g)
         }).collect();
         let mut v: Vec<(f32, Action)> = if self.pl[p as usize].greedy || self.active != p {
             tried.iter().map(|t| (t.0, t.1)).collect()
@@ -988,6 +991,16 @@ impl Game {
         };
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v
+    }
+    /// After a play (g, worth v): an ability that it made usable at once (a creature with haste that taps, haste for those that are
+    /// there), if using it is better still.
+    fn sequel(&self, p: u8, g: &Game, v: f32, w: &[f32; 4]) -> Option<(f32, Game)> {
+        if self.depth > 0 || self.playout || self.active != p || g.over || !g.pl[p as usize].alive || g.bf.len() > BIG { return None }
+        let could = |id: u32| self.idx(id).is_some_and(|i| self.bf[i].ctrl == p && self.fresh(&self.bf[i]));
+        let ids: Vec<u32> = g.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0 && !m.blank && g.fresh(m) && g.acts(m).iter().any(|a| a.tap && a.sac_f.is_none()) && !could(m.id)).map(|m| m.id).collect();
+        if ids.is_empty() { return None }
+        let acts: Vec<Action> = g.actions(p, false).into_iter().filter(|a| matches!(a, Action::Ability(id, ..) if ids.contains(id))).take(8).collect();
+        acts.into_iter().map(|a| { let mut h = g.probe(); h.act(p, a); (h.score(p, w), h) }).filter(|x| x.0 > v + EPS).max_by(|a, b| a.0.total_cmp(&b.0))
     }
     fn pays_in_combat(&self, p: u8, a: Action) -> bool {
         let card = match a {
@@ -1163,6 +1176,17 @@ impl Game {
             if a == Action::Pass && !self.over {
                 if let Some(b) = self.station_first(p) {
                     for a in b { if self.legal(p, a) { self.act(p, a) } }
+                    continue;
+                }
+            }
+            if self.depth == 0 && !self.over && (a == Action::Pass || self.phase == Phase::Main2) && !self.outlets(p).0.is_empty() {
+                let mut g = self.probe();
+                if a != Action::Pass { g.act(p, a) }
+                let w = self.weights(p);
+                // before combat only what ends the game: the creatures can attack first
+                let last = self.phase == Phase::Main2 || !self.attack_ahead();
+                if let Some(at) = self.volley(p, g.score(p, &w), &|g| if last { g.score(p, &w) } else { -1e6 }) {
+                    self.fire(p, &at);
                     continue;
                 }
             }
@@ -1472,6 +1496,14 @@ impl Game {
             };
             let base = after(Action::Pass);
             let best = v.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+            if blocks.is_some() && base < -9e5 && best.0 < -9e5 {
+                // nothing left to lose
+                if let Some(at) = self.volley(q, base, &|g| { g.fight_on(blocks); g.score(q, &w) }) {
+                    say!(self, " {} during combat:", self.name(q));
+                    self.fire(q, &at);
+                    return;
+                }
+            }
             if best.0 <= base + EPS { return }
             if q != p { say!(self, " {} during combat:", self.name(q)) }
             self.act(q, best.1);
