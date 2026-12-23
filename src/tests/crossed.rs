@@ -19,10 +19,12 @@ fn count(t: &T, z: &[CardId], name: &str) -> usize { z.iter().filter(|&&c| c == 
 
 #[test]
 fn a_cascade_pays_additional_costs() {
-    let t = party(&["Forest", "Thrill of Possibility", "Swamp", "Swamp", "Swamp"], 6, |t| t.hand(0, "Mountain"));
+    // (a library that lasts: with three cards left the pilot rather doesn't draw)
+    let cards = [&["Forest", "Thrill of Possibility"][..], &["Swamp"; 20]].concat();
+    let t = party(&cards, 6, |t| t.hand(0, "Mountain"));
     assert_eq!((count(&t, &t.0.pl[0].gy, "Mountain"), count(&t, &t.0.pl[0].gy, "Thrill of Possibility"), t.0.pl[0].hand.len()), (1, 1, 2));
     // nothing to discard: it can't be cast and goes to the bottom
-    let t = party(&["Forest", "Thrill of Possibility", "Swamp", "Swamp", "Swamp"], 6, |_| ());
+    let t = party(&cards, 6, |_| ());
     assert_eq!((t.0.pl[0].gy.len(), t.0.pl[0].hand.len(), count(&t, &t.0.pl[0].library, "Thrill of Possibility")), (0, 0, 1));
 }
 #[test]
