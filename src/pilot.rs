@@ -379,7 +379,8 @@ impl Game {
         if !self.pl[p as usize].alive { return -1e6 }
         if self.over { return 1e6 }
         let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q))).sum();
-        self.own(p) - others - self.danger(p)
+        let calm = if self.db.any_voltron && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.voltron) { Self::tune(10) } else { 0.0 };
+        self.own(p) - calm - others - self.danger(p)
     }
 
     // ---- small choices inside effects
@@ -1557,7 +1558,7 @@ impl Game {
     // --- lightpaws
     pub fn tune(k: usize) -> f32 {
         static V: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
-        V.get_or_init(|| { let mut v = vec![0.0, 1.0, 8.0, 3.0, 1.2, 0.0, 8.0, 1.2, 0.0, 0.0]; if let Ok(s) = std::env::var("TUNE") { for x in s.split(',') { let (a, b) = x.split_once('=').unwrap(); v[a.parse::<usize>().unwrap()] = b.parse().unwrap(); } } v })[k]
+        V.get_or_init(|| { let mut v = vec![0.0, 1.0, 8.0, 3.0, 1.2, 0.0, 8.0, 1.2, 0.0, 0.0, 0.0]; if let Ok(s) = std::env::var("TUNE") { for x in s.split(',') { let (a, b) = x.split_once('=').unwrap(); v[a.parse::<usize>().unwrap()] = b.parse().unwrap(); } } v })[k]
     }
     /// Is there a Light-Paws of p's, and is this card an Aura for it to answer to?
     fn sought(&self, p: u8, c: CardId) -> Option<bool> {
