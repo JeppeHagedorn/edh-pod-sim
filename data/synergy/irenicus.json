@@ -1,0 +1,857 @@
+{
+ "themes": {
+  "burden": {
+   "name": "Better on the other side",
+   "why": "Cheap for their size, because they hurt whoever controls them."
+  },
+  "give": {
+   "name": "Ways to give it away",
+   "why": "Jon does it every turn; the others when it has to be now."
+  },
+  "sure": {
+   "name": "Attackers nobody blocks",
+   "why": "Goaded, they have to attack somebody else, and each attack draws you a card."
+  },
+  "cheap": {
+   "name": "Small first gifts",
+   "why": "On the battlefield by the turn Jon comes, and nothing is lost with them."
+  },
+  "fodder": {
+   "name": "Bodies to sacrifice",
+   "why": "For the burdens that you still control yourself."
+  },
+  "home": {
+   "name": "Taking them back",
+   "why": "Give, draw, take back, give again."
+  },
+  "wall": {
+   "name": "Not attacked",
+   "why": "What you gave away must go to the others; these discourage the rest."
+  },
+  "enter": {
+   "name": "Strong when it enters",
+   "why": "Worth a copy, a bounce or a second trigger."
+  },
+  "trigger": {
+   "name": "Triggers worth copying",
+   "why": "Your own upkeep troubles are not among them."
+  },
+  "counter": {
+   "name": "Counters",
+   "why": "Gifts get two; oil, poison and storage grow as well."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Jon a turn sooner, and something to give in the same turn."
+  },
+  "find": {
+   "name": "Finding the piece",
+   "why": "Searches for a card or a land."
+  },
+  "shield": {
+   "name": "Protecting Jon",
+   "why": "He is often removed in the turn he lands."
+  },
+  "clear": {
+   "name": "Fewer creatures on the table",
+   "why": "Their good ones gone, the gifts remain."
+  },
+  "grave": {
+   "name": "Creatures from the graveyard",
+   "why": "A gift that died can be given again."
+  },
+  "land": {
+   "name": "Islands, Swamps and basics",
+   "why": "What the other lands check for or search out."
+  }
+ },
+ "cards": {
+  "Jon Irenicus, Shattered One": {
+   "feeds": [
+    "give",
+    "trigger",
+    "counter"
+   ],
+   "needs": [
+    "burden",
+    "sure",
+    "cheap",
+    "home",
+    "wall",
+    "mana",
+    "shield",
+    "clear"
+   ]
+  },
+  "Abyssal Persecutor": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give",
+    "wall",
+    "find"
+   ]
+  },
+  "All Is Dust": {
+   "feeds": [
+    "clear"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Archfiend of the Dross": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give",
+    "clear"
+   ]
+  },
+  "Assault Suit": {
+   "feeds": [
+    "give",
+    "shield"
+   ],
+   "needs": [
+    "burden",
+    "mana"
+   ]
+  },
+  "Augury Owl": {
+   "feeds": [
+    "sure",
+    "cheap",
+    "fodder",
+    "enter"
+   ]
+  },
+  "Baleful Strix": {
+   "feeds": [
+    "sure",
+    "cheap",
+    "wall",
+    "enter",
+    "grave"
+   ]
+  },
+  "Bilbo, Luckwearer": {
+   "feeds": [
+    "give",
+    "sure",
+    "cheap",
+    "trigger"
+   ],
+   "needs": [
+    "burden",
+    "mana",
+    "find"
+   ]
+  },
+  "Bloodthirsty Blade": {
+   "feeds": [
+    "wall"
+   ],
+   "needs": [
+    "sure"
+   ]
+  },
+  "Bojuka Bog": {},
+  "Changeling Outcast": {
+   "feeds": [
+    "sure",
+    "cheap",
+    "fodder"
+   ],
+   "needs": [
+    "give",
+    "home"
+   ]
+  },
+  "Choked Estuary": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Clearwater Pathway": {},
+  "Command Tower": {},
+  "Coveted Falcon": {
+   "feeds": [
+    "give",
+    "home",
+    "trigger"
+   ],
+   "needs": [
+    "burden",
+    "find"
+   ]
+  },
+  "Crawlspace": {
+   "feeds": [
+    "wall"
+   ]
+  },
+  "Creeping Tar Pit": {},
+  "Dark Ritual": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Darkwater Catacombs": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Deep-Sea Kraken": {
+   "feeds": [
+    "sure"
+   ],
+   "needs": [
+    "give",
+    "home",
+    "mana"
+   ]
+  },
+  "Demon Wall": {
+   "feeds": [
+    "cheap",
+    "wall",
+    "counter"
+   ],
+   "needs": [
+    "counter",
+    "mana"
+   ]
+  },
+  "Desecration Elemental": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give",
+    "cheap",
+    "fodder"
+   ]
+  },
+  "Dimir Infiltrator": {
+   "feeds": [
+    "sure",
+    "cheap",
+    "find"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Dimir Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Diplomatic Immunity": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Dissipation Field": {
+   "feeds": [
+    "wall"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Dreadship Reef": {
+   "feeds": [
+    "counter",
+    "mana"
+   ]
+  },
+  "Drowned Catacomb": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Ebon Drake": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Ebonblade Reaper": {
+   "feeds": [
+    "burden",
+    "trigger"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Evil Eye of Orms-by-Gore": {
+   "feeds": [
+    "burden",
+    "sure"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Evil Eye of Urborg": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Exchange of Words": {
+   "feeds": [
+    "enter"
+   ],
+   "needs": [
+    "burden",
+    "find"
+   ]
+  },
+  "Exotic Orchard": {},
+  "Expedition Map": {
+   "feeds": [
+    "find"
+   ]
+  },
+  "Faerie Dreamthief": {
+   "feeds": [
+    "sure",
+    "cheap",
+    "fodder"
+   ]
+  },
+  "Faerie Seer": {
+   "feeds": [
+    "sure",
+    "cheap",
+    "fodder",
+    "enter"
+   ]
+  },
+  "Flesh Reaver": {
+   "feeds": [
+    "burden",
+    "cheap"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Halimar Depths": {},
+  "Hasran Ogress": {
+   "feeds": [
+    "burden",
+    "cheap"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Homeward Path": {
+   "feeds": [
+    "home"
+   ],
+   "needs": [
+    "burden",
+    "give",
+    "find"
+   ]
+  },
+  "Hostage Taker": {
+   "feeds": [
+    "enter",
+    "trigger",
+    "clear",
+    "grave"
+   ],
+   "needs": [
+    "home",
+    "shield"
+   ]
+  },
+  "Hypnotic Specter": {
+   "feeds": [
+    "trigger",
+    "grave"
+   ],
+   "needs": [
+    "wall"
+   ]
+  },
+  "Irenicus's Vile Duplication": {
+   "needs": [
+    "sure",
+    "enter"
+   ]
+  },
+  "Island": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Karn's Bastion": {
+   "needs": [
+    "counter"
+   ]
+  },
+  "Lightning Greaves": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Mana Sculpt": {
+   "feeds": [
+    "mana",
+    "shield"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Modify Memory": {
+   "feeds": [
+    "give"
+   ],
+   "needs": [
+    "burden",
+    "mana"
+   ]
+  },
+  "Night's Whisper": {},
+  "No Mercy": {
+   "feeds": [
+    "wall",
+    "clear"
+   ]
+  },
+  "Painwracker Oni": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give",
+    "cheap",
+    "fodder"
+   ]
+  },
+  "Phyrexian Negator": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give",
+    "fodder"
+   ]
+  },
+  "Phyrexian Reclamation": {
+   "needs": [
+    "enter",
+    "grave"
+   ]
+  },
+  "Phyrexian Soulgorger": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give",
+    "cheap",
+    "fodder"
+   ]
+  },
+  "Phyrexian Vatmother": {
+   "feeds": [
+    "burden",
+    "counter"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Plague Reaver": {
+   "feeds": [
+    "burden",
+    "grave"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Polluted Delta": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Port of Karfell": {
+   "needs": [
+    "mana",
+    "grave"
+   ]
+  },
+  "Propaganda": {
+   "feeds": [
+    "wall"
+   ]
+  },
+  "Reliquary Tower": {},
+  "Rogue's Passage": {
+   "needs": [
+    "mana"
+   ]
+  },
+  "Rotting Regisaur": {
+   "feeds": [
+    "burden",
+    "grave"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Rust Elemental": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Sapphire Leech": {
+   "feeds": [
+    "burden",
+    "cheap"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Sicarian Infiltrator": {
+   "feeds": [
+    "fodder",
+    "enter"
+   ]
+  },
+  "Sink into Stupor": {
+   "feeds": [
+    "shield",
+    "clear"
+   ]
+  },
+  "Slip Out the Back": {
+   "feeds": [
+    "counter",
+    "shield"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Soul Shatter": {
+   "feeds": [
+    "clear"
+   ]
+  },
+  "Sower of Discord": {
+   "feeds": [
+    "burden",
+    "trigger"
+   ],
+   "needs": [
+    "give",
+    "mana"
+   ]
+  },
+  "Splinter's Technique": {
+   "feeds": [
+    "find"
+   ],
+   "needs": [
+    "sure",
+    "enter"
+   ]
+  },
+  "Steel Golem": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give"
+   ]
+  },
+  "Strionic Resonator": {
+   "needs": [
+    "wall",
+    "enter",
+    "trigger",
+    "find"
+   ]
+  },
+  "Sunken Hollow": {
+   "feeds": [
+    "land"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Suspend": {
+   "feeds": [
+    "shield",
+    "clear"
+   ]
+  },
+  "Swamp": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Tainted Isle": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Tainted Strike": {
+   "feeds": [
+    "counter"
+   ],
+   "needs": [
+    "sure"
+   ]
+  },
+  "Temple of Deceit": {},
+  "Tragedy Feaster": {
+   "feeds": [
+    "burden"
+   ],
+   "needs": [
+    "give",
+    "fodder"
+   ]
+  },
+  "Urza's Cave": {
+   "feeds": [
+    "find"
+   ]
+  },
+  "Vashta Nerada": {
+   "feeds": [
+    "sure",
+    "counter"
+   ],
+   "needs": [
+    "clear"
+   ]
+  },
+  "Vislor Turlough": {
+   "feeds": [
+    "give",
+    "enter"
+   ],
+   "needs": [
+    "burden",
+    "home"
+   ]
+  },
+  "Volatile Stormdrake": {
+   "feeds": [
+    "give",
+    "enter",
+    "trigger",
+    "counter"
+   ],
+   "needs": [
+    "burden",
+    "home"
+   ]
+  },
+  "Watery Grave": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Wrong Turn": {
+   "feeds": [
+    "give"
+   ],
+   "needs": [
+    "burden"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Jon Irenicus, Shattered One",
+    "Changeling Outcast"
+   ],
+   "text": "The best small gift: it can't be blocked and can't block, so it hits somebody else every turn with +2/+2, and draws you a card each time."
+  },
+  {
+   "cards": [
+    "Jon Irenicus, Shattered One",
+    "Abyssal Persecutor"
+   ],
+   "text": "Whoever has the Persecutor can't win, and their opponents can't lose. Given away it is an 8/8 flyer that attacks the others; take it back or kill it only when you want somebody to be able to lose again."
+  },
+  {
+   "cards": [
+    "Jon Irenicus, Shattered One",
+    "Archfiend of the Dross"
+   ],
+   "text": "Four oil counters, then its controller loses the game. Give it on the turn you cast it: \"can't be sacrificed\" leaves them few ways to be rid of it."
+  },
+  {
+   "cards": [
+    "Exchange of Words",
+    "Archfiend of the Dross"
+   ],
+   "text": "The other creature gets the Archfiend's text but no oil counters. At its controller's next upkeep there are none left: that player loses."
+  },
+  {
+   "cards": [
+    "Assault Suit",
+    "Plague Reaver"
+   ],
+   "text": "Lent to a player for their turn, the Reaver sacrifices all their other creatures at their end step, and comes home."
+  },
+  {
+   "cards": [
+    "Jon Irenicus, Shattered One",
+    "Plague Reaver"
+   ],
+   "text": "Given for good, it clears that player's board every turn. If you can't give it, discard two cards and sacrifice it: it goes to an opponent by itself."
+  },
+  {
+   "cards": [
+    "Jon Irenicus, Shattered One",
+    "Strionic Resonator"
+   ],
+   "text": "Copy the end step trigger: two gifts to two players in one turn."
+  },
+  {
+   "cards": [
+    "Coveted Falcon",
+    "Jon Irenicus, Shattered One"
+   ],
+   "text": "Turned face up it gives an opponent any number of your worst permanents and draws a card for each; when it attacks it takes one of them back."
+  },
+  {
+   "cards": [
+    "Volatile Stormdrake",
+    "Homeward Path"
+   ],
+   "text": "Swap the Drake for a good creature, and pay for it with the energy if it costs four or less. The Path undoes both halves, so use it only when the Drake is worth more to you by then."
+  },
+  {
+   "cards": [
+    "Tainted Strike",
+    "Karn's Bastion",
+    "Phyrexian Vatmother"
+   ],
+   "text": "Infect from three sides. A creature with 9 power that nobody blocked needs one Tainted Strike; a few poison counters grow with the Bastion."
+  },
+  {
+   "cards": [
+    "Bloodthirsty Blade",
+    "Jon Irenicus, Shattered One"
+   ],
+   "text": "For {1} the Blade goes to an opponent's biggest creature: it has to attack somebody who isn't you."
+  },
+  {
+   "cards": [
+    "Splinter's Technique",
+    "Changeling Outcast",
+    "Baleful Strix"
+   ],
+   "text": "An unblocked attacker returned to hand makes the search cost two mana."
+  },
+  {
+   "cards": [
+    "Hostage Taker",
+    "Homeward Path"
+   ],
+   "text": "Take a creature, cast it: it is yours for good. Homeward Path would give it back, so don't tap it for that while you hold one."
+  },
+  {
+   "cards": [
+    "Irenicus's Vile Duplication",
+    "Jon Irenicus, Shattered One"
+   ],
+   "text": "The copy isn't legendary: two Jons are two gifts a turn. On a burden it makes a second one to give, with flying."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Steel Golem",
+    "Hostage Taker",
+    "Jon Irenicus, Shattered One"
+   ],
+   "text": "With the Golem on your side you can't cast creatures, Jon included. Give it away before you need one."
+  },
+  {
+   "cards": [
+    "Evil Eye of Orms-by-Gore",
+    "Evil Eye of Urborg",
+    "Bilbo, Luckwearer"
+   ],
+   "text": "Under your control none of your other creatures can attack, except the changeling, which is an Eye."
+  },
+  {
+   "cards": [
+    "Abyssal Persecutor",
+    "Archfiend of the Dross"
+   ],
+   "text": "With the Persecutor on your side nobody else can lose, not even to the Archfiend."
+  },
+  {
+   "cards": [
+    "Archfiend of the Dross",
+    "Karn's Bastion"
+   ],
+   "text": "Proliferate can add oil: good while it is yours, a present once it isn't."
+  },
+  {
+   "cards": [
+    "Lightning Greaves",
+    "Diplomatic Immunity",
+    "Jon Irenicus, Shattered One"
+   ],
+   "text": "What has shroud can't be the target of Jon's trigger: don't put them on the gift."
+  },
+  {
+   "cards": [
+    "All Is Dust",
+    "Jon Irenicus, Shattered One"
+   ],
+   "text": "It takes Jon and the gifts too. What can't be sacrificed stays."
+  },
+  {
+   "cards": [
+    "No Mercy",
+    "Dissipation Field",
+    "Flesh Reaver"
+   ],
+   "text": "They also look at damage from your own creatures: your Reaver would be destroyed or returned."
+  }
+ ]
+}

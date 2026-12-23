@@ -191,3 +191,69 @@ fn a_copy_spell_is_listed_once() {
     let Some(Ask::Act { choices, .. }) = asked(&t) else { panic!("{:?}", asked(&t)) };
     assert_eq!(choices.len(), 2, "{choices:?}");
 }
+#[test]
+fn mana_made_by_hand_is_not_lost_unasked() {
+    // Bolg's Company sacrifices Muxus for {B}{R}, and nothing in hand costs so little
+    let play = |hand: Option<&str>, moves: &[Move]| {
+        let mut t = T::of("wort");
+        for n in ["Bolg's Company", "Muxus, Goblin Grandee"] { t.put(0, n, 1); }
+        seat(&mut t, moves);
+        if let Some(n) = hand { let c = t.c(n); t.0.pl[0].hand.push(c) }
+        t.0.phase = Phase::Main1;
+        t.0.human_main(0);
+        t
+    };
+    let t = play(None, &[]);
+    let Some(Ask::Act { choices, .. }) = asked(&t) else { panic!("{:?}", asked(&t)) };
+    let k = choices.iter().position(|c| c.how.contains("Muxus")).unwrap();
+    let t = play(None, &[Move::Act(k)]);
+    let Some(Ask::Act { choices, .. }) = asked(&t) else { panic!("{:?}", asked(&t)) };
+    assert_eq!(choices.len(), 1);
+    let s = t.0.snap();
+    assert_eq!((s.pl[0].pool, s.pl[0].gy.clone()), ([0, 0, 1, 1, 0, 0], vec![t.c("Muxus, Goblin Grandee")]));
+    // and it pays for a card
+    let t = play(Some("Conspicuous Snoop"), &[Move::Act(k)]);
+    assert!(matches!(asked(&t), Some(Ask::Act { .. })));
+    // passing goes on
+    assert!(asked(&play(None, &[Move::Act(k), Move::Act(0)])).is_none());
+}
+#[test]
+fn a_revealed_top_card_is_on_the_table() {
+    let mut t = T::of("wort");
+    let c = t.c("Goblin Matron");
+    t.0.pl[0].library.push(c);
+    t.0.pl[1].library.push(c);
+    assert_eq!(t.0.snap().pl[0].top, None);
+    t.put(0, "Conspicuous Snoop", 1);
+    t.put(1, "Thundermane Dragon", 1);
+    // the Dragon's controller alone may look
+    seat(&mut t, &[]);
+    let s = t.0.snap();
+    assert_eq!((s.pl[0].top, s.pl[1].top), (Some(c), None));
+}
+#[test]
+fn snoop_casts_from_the_top_and_borrows_abilities() {
+    let play = |top: &str, lands: usize, moves: &[Move]| {
+        let mut t = T::of("wort");
+        for n in ["Conspicuous Snoop", "Goblin Matron"] { t.put(0, n, 1); }
+        t.put(0, "Mountain", lands);
+        let c = t.c(top);
+        t.0.pl[0].library.push(c);
+        seat(&mut t, moves);
+        t.0.phase = Phase::Main1;
+        t.0.human_main(0);
+        t
+    };
+    let find = |top: &str, lands: usize, word: &str| {
+        let t = play(top, lands, &[]);
+        let Some(Ask::Act { choices, .. }) = asked(&t) else { panic!("{top}: {:?}", asked(&t)) };
+        choices.iter().position(|c| c.how.contains(word)).unwrap_or_else(|| panic!("{top}: {choices:?}"))
+    };
+    let n = |t: &T, c: &str| t.0.bf.iter().filter(|m| t.0.def(m.card).name == c).count();
+    let k = find("Goblin Lackey", 1, "top of the library");
+    assert_eq!(n(&play("Goblin Lackey", 1, &[Move::Act(k)]), "Goblin Lackey"), 1);
+    // Kiki-Jiki's ability: a copy of the Matron
+    let k = find("Kiki-Jiki, Mirror Breaker", 1, "copy of target");
+    let t = play("Kiki-Jiki, Mirror Breaker", 1, &[Move::Act(k), Move::Pick(vec![0])]);
+    assert!(t.0.bf.iter().filter(|m| m.ctrl == 0).any(|m| m.copy), "{:?}", asked(&t));
+}

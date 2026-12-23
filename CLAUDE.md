@@ -152,3 +152,12 @@
   Vortex 9 -> 15: +0.43 +- 0.53. Neutral, kept for how it looks: land drops by what they let it cast (+-0.8), not discarding lands that are still needed (+-0.3).
   Tried and dropped: Chimil 7 -> 14 and Cosmic Cube 6 -> 11 (-0.33 +- 0.51); no mulligan table (see above: needs far more hands).
   `DECK=alena` with `many_seats`: this deck in the person's seat.
+- Loki (`src/loki.rs`, behind `Any.aims`, `mock`, `vex`, `sly`; pods without him play the same games):
+  - Everywhere else a target is picked as the spell resolves. A player who controls something that looks at targets on the cast (`watches`: `Fx::Seize`, `Ev::Crime`)
+    gets `Action::At(from, x, target)` instead of `Cast` for every spell with exactly one target (`lone_targets`; `aim_options`: the few a pilot tries). `Action::cast()` reads both.
+    Ward is paid at the cast (`aim_paid`), a target that is gone lets the spell fizzle (`still_aimed`), `at_lone` puts the effect on it. New target effects that Loki's
+    spells should know belong in `clause`.
+  - A theft is `claim(.., eot)`; `own` counts it for its owner, so what it is good for is looked for at once: attack, then the best use of it (`with_loan`: sacrifice, Bazaar Trader,
+    Conjurer's Closet). Costs take creatures on loan first (`loans_first`); one that can still attack, or gets through, isn't sacrificed yet; what the Closet keeps never is.
+  - Measured on paired games: instants held for other players' turns unless a theft at home gains 3 / 1.5: -1.3 +- 1.1 / -0.4 +- 0.9 points of games won, so they are
+    spent where they gain. Cantrips worth 1.6 or 3.2 in hand instead of 2.3: -1.3 +- 1.5, -1.2 +- 1.8.

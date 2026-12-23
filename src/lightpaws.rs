@@ -191,7 +191,7 @@ impl Game {
     pub fn veiled(&self, q: u8) -> bool {
         self.pl[q as usize].hexed || self.has(q, |r| r.player_hexproof)
     }
-    pub(super) fn toxic(&self, v: &View) -> i32 {
+    pub(crate) fn toxic(&self, v: &View) -> i32 {
         let own = |blank: bool| if blank { 0 } else { self.def(v.card).r.toxic };
         self.idx(v.id).map_or(own(false), |i| own(self.bf[i].blank) + self.bf[i].ttoxic)
     }
@@ -366,6 +366,17 @@ impl Game {
     pub(crate) fn seeker(&self, p: u8) -> Option<usize> {
         self.bf.iter().position(|m| m.ctrl == p && !m.blank && self.def(m.card).r.voltron)
     }
+    /// How much of the removal that p's living opponents may have protection from these colours stops, 0 to 1. It goes by what everybody can see: the
+    /// colours of their commanders and of what they control. White and black have the most of it, green the least.
+    pub(crate) fn covered(&self, p: u8, guards: u8) -> f32 {
+        const MUCH: [f32; 6] = [1.3, 0.8, 1.2, 1.0, 0.5, 1.0];
+        let weigh = |k: u8| (0..6).filter(|c| k >> c & 1 == 1).map(|c| MUCH[c]).sum::<f32>();
+        let opps = self.opps(p);
+        opps.iter().map(|&q| {
+            let k = seen_as(self.bf.iter().filter(|m| m.ctrl == q).fold(self.deck(q).colors, |k, m| k | self.def(m.card).colors));
+            weigh(k & guards) / weigh(k)
+        }).sum::<f32>() / opps.len().max(1) as f32
+    }
     /// How much of what could happen to creature i nothing covers yet, 0.85 at most. `held`: these cards in hand are ready to answer.
     /// Each further shield covers only what the others leave open, so that speed and protection balance.
     fn exposed(&self, p: u8, i: usize, held: usize) -> f32 {
@@ -378,8 +389,7 @@ impl Game {
         }
         if m.kw & (HEXPROOF | SHROUD) != 0 && !brief { (hit, out) = (0.0, 0.0) }
         if m.aprot != 0 {
-            let opps = self.opps(p);
-            let seen: f32 = opps.iter().map(|&q| { let k = seen_as(self.deck(q).colors); (k & m.aprot).count_ones() as f32 / k.count_ones() as f32 }).sum::<f32>() / opps.len().max(1) as f32;
+            let seen = self.covered(p, m.aprot);
             hit *= 1.0 - 0.9 * seen;
             out *= 1.0 - 0.9 * seen;
         }
@@ -393,6 +403,7 @@ impl Game {
         let hand = &self.pl[p as usize].hand;
         let not = but.and_then(|c| hand.iter().position(|&x| x == c));
         let mut ready: Vec<i32> = hand.iter().enumerate().filter(|x| Some(x.0) != not).map(|(_, &c)| (c, self.def(c)))
+            .filter(|(_, d)| self.can_pay(p, &d.cost, None, 0))
             .filter(|(c, d)| d.r.protect.0 != 0 || d.r.equip.as_ref().is_some_and(|e| e.aura.is_some()) && self.quick(p, *c)).map(|x| x.1.mv).collect();
         if ready.is_empty() { return 0 }
         let mut mana = self.mana_available(p) - not.map_or(0, |k| self.def(hand[k]).mv);
@@ -428,6 +439,16 @@ impl Game {
         if d.r.act.iter().any(|a| a.bounce) { return None }
         let n = self.shields(p, Some(c));
         Some(self.creature_value(i) * (self.exposed(p, i, n) - self.exposed(p, i, n + 1)))
+    }
+    /// Takes a protection off (Flickering Ward returns to hand) without the mana to cast it again now.
+    pub(crate) fn strips(&self, p: u8, a: Action) -> bool {
+        let Action::Ability(id, k, _) = a else { return false };
+        let Some(i) = self.idx(id).filter(|&i| self.bf[i].attached != 0 && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|e| e.prot_choice)) else { return false };
+        if !self.acts(&self.bf[i]).get(k as usize).is_some_and(|a| a.bounce) || self.last_end(p) { return false }
+        let card = self.bf[i].card;
+        let mut g = self.probe();
+        g.act(p, a);
+        !g.over && !g.pl[p as usize].hand.iter().position(|&c| c == card).is_some_and(|h| g.legal(p, Action::Cast(From::Hand(h), 0)))
     }
     /// Is this Aura better kept for now, with the mana for it?
     pub(crate) fn keep_for_later(&self, p: u8, gain: f32, a: Action) -> bool {
@@ -491,7 +512,10 @@ impl Game {
         if new & LIFELINK != 0 { v += 1.0 + 0.3 * hit }
         if new & (HEXPROOF | INDESTRUCTIBLE) != 0 { v += 2.0 }
         if q.umbra { v += 1.5 }
-        if q.guards & !m.aprot != 0 || q.prot_choice { v += 2.0 }
+        // the more of the table's colours it adds, the better; a colour of choice adds the best one
+        let now = self.covered(p, m.aprot);
+        let adds = if q.prot_choice { (1..5).map(|k| self.covered(p, m.aprot | 1 << k)).fold(0.0, f32::max) } else { self.covered(p, m.aprot | q.guards) } - now;
+        v += 5.0 * adds;
         v + 0.3 * self.def(card).engine
     }
     pub(super) fn apply_auras(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -512,7 +536,7 @@ impl Game {
                     self.src_of = was;
                 }
                 let answer = !good.is_empty();
-                if self.depth > 0 { all.truncate(5); good.truncate(5) }
+                if self.depth > 0 { all.truncate(5); good.truncate(5) } else if !self.is_human(me) { all.truncate(8); good.truncate(8) }
                 let id = c.src.id;
                 let go = |g: &mut Game, k: usize| if let Some(&card) = all.get(k) {
                     let l = &mut g.pl[me as usize].library;

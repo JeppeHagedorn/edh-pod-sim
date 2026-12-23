@@ -147,6 +147,8 @@ pub struct Human {
     pub busy: bool,
     /// passed even on what aims at the person, for this turn
     pub deaf: u32,
+    /// the last play of this main phase made mana
+    pub made: bool,
     /// whose effect is being carried out, permanents the person was just asked about, combos let go (turn, question)
     pub by: Option<(CardId, u8)>,
     pub heard: Vec<u32>,
@@ -163,7 +165,7 @@ pub enum Auto { Hints, Random(Rng),
     Holds }
 impl Human {
     pub fn new(seat: u8, moves: Vec<Move>) -> Human {
-        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, auto: None }
+        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, made: false, by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, auto: None }
     }
 }
 impl Auto {
@@ -215,6 +217,10 @@ pub struct PlayerSnap {
     pub partner: bool,
     pub energy: i32,
     pub exile: Vec<CardId>,
+    /// mana in the pool: white, blue, black, red, green, colourless
+    pub pool: [i32; 6],
+    /// the top card of the library, if everybody sees it, or its owner may look at it and is the one who watches
+    pub top: Option<CardId>,
 }
 #[derive(Clone, Serialize)]
 pub struct Snap {
@@ -229,11 +235,17 @@ impl Game {
     pub fn snap(&self) -> Snap {
         Snap {
             turn: self.turn, active: self.active, monarch: self.monarch,
-            pl: self.pl.iter().map(|q| PlayerSnap { life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
+            pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
-            bf: self.bf.iter().map(|m| (m.id, m.card, m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
+            // (a noted card is shown by its name: everybody knows it)
+            bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg)).collect(),
         }
+    }
+    fn top_seen(&self, p: u8) -> Option<CardId> {
+        let watches = self.human.as_ref().is_none_or(|h| h.seat == p);
+        let seen = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| &self.def(m.card).r).any(|r| r.cast_top.is_some() && (r.top_acts || watches));
+        if seen { self.pl[p as usize].library.last().copied() } else { None }
     }
     pub fn is_human(&self, p: u8) -> bool {
         self.depth == 0 && self.human.as_ref().map_or(false, |h| h.seat == p && !h.busy)
@@ -548,7 +560,7 @@ impl Game {
     }
     /// Players that p can target.
     pub fn open_players(&self, p: u8, me: bool) -> Vec<u8> {
-        self.opps(p).into_iter().filter(|&q| !self.veiled(q)).chain(me.then_some(p)).collect()
+        self.opps(p).into_iter().filter(|&q| self.open_to(q, p)).chain(me.then_some(p)).collect()
     }
     /// What the pilot discards when it may discard up to n cards and draws `draw` for each: their places.
     pub fn rummaged(&self, p: u8, n: usize, draw: i32) -> Vec<usize> {
@@ -785,6 +797,23 @@ impl Game {
             Fx::MillToLand => "mill until a land".into(),
             Fx::LookAndSteal { .. } => "look at the top cards and take one".into(),
             Fx::StealCards { .. } => "take cards from the library".into(),
+            Fx::LoseGame => "you lose the game".into(),
+            Fx::HalveLife { who } => format!("{} half the life, rounded up", does(who, "lose")),
+            Fx::Donate { .. } => "an opponent gains control of a creature".into(),
+            Fx::Trade { .. } => "exchange control of two permanents".into(),
+            Fx::SwapText => "exchange the text boxes of two creatures".into(),
+            Fx::Fasten { .. } => "attach it to a creature".into(),
+            Fx::GoHome => "each player gains control of all creatures they own".into(),
+            Fx::TakeBack => "gain control of a permanent you own".into(),
+            Fx::GiveMany => "an opponent gains control of your permanents, you draw a card for each".into(),
+            Fx::Unmask => "turn it face up".into(),
+            Fx::SuspendTarget { n } => format!("exile a creature with {n} time counters, it gains suspend"),
+            Fx::SlipOut => "+1/+1 counter on a creature, it phases out".into(),
+            Fx::TaintedStrike => "+1/+0 and infect to a creature".into(),
+            Fx::Hostage { .. } => "exile a permanent, you may cast it".into(),
+            Fx::Duplicate { .. } => "a flying copy of a creature".into(),
+            Fx::RaiseTapped { .. } => "return a card from your graveyard to the battlefield tapped".into(),
+            Fx::Rearrange { n } => format!("put the top {n} cards back in any order"),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }
@@ -806,7 +835,7 @@ impl Game {
         if self.over || n <= 0 || !self.is_human(c.ctrl) || self.force.is_some() { return self.pick_damage_target(to, n, dt, c) }
         let any = matches!(to, Sel::AnyTarget);
         let mut of: Vec<Target> = if !any { vec![] } else {
-            self.opps(c.ctrl).into_iter().filter(|&q| !self.veiled(q)).chain([c.ctrl]).filter(|&q| !c.used.contains(&(PLAYER | q as u32))).map(Target::Player).collect()
+            self.opps(c.ctrl).into_iter().filter(|&q| self.open_to(q, c.ctrl)).chain([c.ctrl]).filter(|&q| !c.used.contains(&(PLAYER | q as u32))).map(Target::Player).collect()
         };
         let ok = |g: &Game, i: usize| { let m = &g.bf[i]; m.types & (CREATURE | PLANESWALKER) != 0 && !c.used.contains(&m.id) && m.tprot & c.src.colors == 0 && (!matches!(to, Sel::Defending(_)) || m.ctrl == c.that) };
         of.extend(match to {
@@ -856,7 +885,9 @@ impl Game {
         if self.over || !self.pl[p as usize].alive || !self.is_human(p) { return None }
         let mut a = vec![Action::Pass];
         for x in acts(self) { if !a.iter().any(|&y| self.twins(p, x, y)) { a.push(x) } }
-        if a.len() == 1 { return None }
+        // (mana made by hand that nothing can use yet: the phase, and the mana with it, doesn't end unasked)
+        let floats = matches!(when, When::Main1 | When::Main2) && self.human.as_ref().is_some_and(|h| h.made) && self.pl[p as usize].pool.iter().sum::<i32>() > 0;
+        if a.len() == 1 && !floats { return None }
         let m = self.decide(|g| {
             let h = hint(g, &a);
             Ask::Act { when, title: title.into(), card: about, choices: a.iter().map(|&a| g.choice(p, a)).collect(), hint: a.iter().position(|x| *x == h || g.twins(p, *x, h)).unwrap_or(0) }
@@ -878,6 +909,8 @@ impl Game {
                 && (x == y || i == j && self.idx(i).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.sac_f.is_some() || a.station) && perm(x as u32, y as u32)),
             (Action::Equip(e, t), Action::Equip(d, s)) => e == d && t != 0 && s != 0 && perm(t, s) || t == s && perm(e, d),
             (Action::Protect(h, x), Action::Protect(k, y)) => hand(h, k) && perm(x, y),
+            (Action::At(f, x, t), Action::At(g, y, s)) => self.twins(p, Action::Cast(f, x), Action::Cast(g, y)) && (t == s || (t | s) & PLAYER == 0 && perm(t, s)),
+            (Action::Hasten(k, x), Action::Hasten(l, y)) => k == l && perm(x, y),
             (Action::Cycle(h), Action::Cycle(k)) => hand(h, k),
             (Action::Crew(x), Action::Crew(y)) => perm(x, y),
             _ => false,
@@ -911,6 +944,7 @@ impl Game {
     }
     pub fn human_main(&mut self, p: u8) {
         let when = if self.phase == Phase::Main2 { When::Main2 } else { When::Main1 };
+        self.made_mana(false);
         while let Some(a) = self.human_act(p, when, "", None, |g| g.main_acts(p), |g, acts| {
             let best = match g.pick_land(p) {
                 Some(f) => Action::Land(f),
@@ -925,10 +959,17 @@ impl Game {
             };
             let same = |a: &Action| *a == best || matches!((a, best), (Action::Land(f), Action::Land(h)) if g.from_card(p, *f) == g.from_card(p, h));
             // (the first step of `Action::Swift` is named without what the list says about the cast)
-            let first = |a: &Action| matches!((a, best), (Action::Cast(f, _), Action::Cast(h, _)) if *f == h);
+            let first = |a: &Action| matches!((a.cast(), best.cast()), (Some((f, _)), Some((h, _))) if f == h);
             acts.iter().copied().find(same).or_else(|| acts.iter().copied().find(first)).unwrap_or(Action::Pass)
-        }) { self.act(p, a) }
+        }) {
+            let had: i32 = self.pl[p as usize].pool.iter().sum();
+            self.act(p, a);
+            let made = matches!(a, Action::Ability(..)) && self.pl[p as usize].pool.iter().sum::<i32>() > had;
+            self.made_mana(made);
+        }
     }
+    /// Has the person's last play made mana?
+    fn made_mana(&mut self, yes: bool) { if let Some(h) = &mut self.human { h.made = yes } }
     /// The pilot's play in a main phase, of these: what it would keep for later isn't one.
     fn main_hint(&self, p: u8, mut acts: Vec<Action>) -> Option<Action> {
         // (several steps in one for the pilot: a person takes them one by one)
@@ -937,6 +978,7 @@ impl Game {
         if acts.is_empty() { return None }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
+        if self.any.aims { self.keep_loot(p, &mut r) }
         self.save_for_end_step(p, &mut r, 0.05);
         let a = r.first().filter(|r| r.0 > 0.05)?.1;
         if self.attack_first(p, a) { return None }
@@ -1034,6 +1076,7 @@ impl Game {
                         let l: Vec<&str> = d.text.lines().filter_map(|l| l.trim_start().strip_prefix("+ ")).collect();
                         (0..d.r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| l.get(k).filter(|_| l.len() == d.r.spree.len()).map_or(format!("mode {}", k + 1), |s| s.split_once("— ").map_or(*s, |t| t.1).to_string())).collect::<Vec<_>>().join(" + ")
                     }
+                    else if let Some(s) = d.r.mode_words.get((x - 1).max(0) as usize) { s.clone() }
                     else if !d.r.pick_one.is_empty() { Some(bullets(&d.text)).filter(|b| b.len() == d.r.pick_one.len()).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).filter(|_| x > 0).unwrap_or(format!("mode {x}")) }
                     else if d.r.sac_x { format!("sacrificing {x}") }
                     else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.which(x as u32)) }
@@ -1065,7 +1108,7 @@ impl Game {
             Action::HandAbility(h, k) => {
                 let c = self.pl[p as usize].hand[h];
                 let a = &self.def(c).r.act[k as usize];
-                let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else if matches!(a.fx.first(), Some(Fx::PutSelf)) { "onto the battlefield, from hand" } else { "discard, from hand" };
+                let how = if matches!(a.fx.first(), Some(Fx::Suspend { .. })) { "suspend, from hand" } else if matches!(a.fx.first(), Some(Fx::Plot)) { "plot, from hand" } else if matches!(a.fx.first(), Some(Fx::PutSelf)) { "onto the battlefield, from hand" } else { "discard, from hand" };
                 new("ability", Some(c), 0, self.act_cost(p, a, self.card_view(c, p), 0).mv(), how.into())
             }
             Action::Equip(e, 0) => {
@@ -1089,6 +1132,12 @@ impl Game {
                 let c = self.pl[p as usize].hand[h];
                 Choice { to: id, ..new("cast", Some(c), 0, self.spell_cost(p, c, From::Hand(h), 0).mv(), self.idx(id).map_or(String::new(), |i| format!("on {}", self.def(self.bf[i].card).name))) }
             }
+            Action::At(f, x, t) => {
+                let c = self.choice(p, Action::Cast(f, x));
+                let on = if t & PLAYER != 0 { let q = (t & !PLAYER) as u8; if q == p { "at yourself".into() } else { format!("at {}", self.name(q)) } } else { format!("on {}", self.which(t)) };
+                Choice { to: if t & PLAYER != 0 { c.to } else { t }, how: if c.how.is_empty() { on } else { format!("{}, {on}", c.how.trim_end_matches('.')) }, ..c }
+            }
+            Action::Hasten(k, id) => Choice { to: id, ..new("ability", Some(self.pl[p as usize].suspended[k].0), 0, 0, format!("sacrificing {} for a time counter", self.which(id))) },
             Action::Pass => new("pass", None, 0, 0, String::new()),
         }
     }

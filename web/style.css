@@ -95,6 +95,7 @@ body.playing footer{display:none}
 .who>img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:3px solid var(--c)}
 .who b{font:800 20px/1.05 var(--display);display:block}
 .who span{font-size:14px;color:var(--dim)}
+.who em{font-style:normal;white-space:nowrap}.who .top{color:var(--ink,inherit);cursor:help}
 .who .zones{display:flex;gap:4px;margin-left:auto}
 .zones button{min-height:36px;padding:0 8px;font-size:14px;background:#0004;border:0;white-space:nowrap}
 .life{position:relative;font:800 38px/1 var(--display);font-variant-numeric:lining-nums tabular-nums;min-width:52px;text-align:right}

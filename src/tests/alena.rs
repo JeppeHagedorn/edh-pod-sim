@@ -521,7 +521,7 @@ fn rhino_draws_after_a_big_spell() {
     t.0.pl[0].hand.clear();
     t.hit(&[(r, 1)]);
     assert_eq!(t.0.pl[0].hand.len(), 0);
-    t.0.pl[0].cast_mv = 4;
+    t.0.pl[0].cast_peak = 4;
     let i = t.0.idx(r).unwrap();
     t.0.bf[i].tapped = false;
     t.hit(&[(r, 1)]);

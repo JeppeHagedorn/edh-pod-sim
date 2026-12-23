@@ -2,9 +2,9 @@
 use super::*;
 use crate::human::*;
 
-const DECKS: [&str; 18] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "alena"];
+const DECKS: [&str; 22] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "loki", "magar", "irenicus", "alena", "xyris"];
 
-fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
+pub(super) fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
     let decks: Vec<usize> = pod.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect();
     let mut g = Game::new(db(), set(), &decks, seed);
     (g.log, g.snaps) = (Some(vec![]), Some(vec![]));
@@ -16,15 +16,14 @@ fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>
     g
 }
 fn pod(seed: u64) -> ([&'static str; 4], u8) {
-    let (mut pod, seat) = ([0, 1, 3, 6].map(|j| DECKS[(seed as usize + j) % DECKS.len()]), (seed % 4) as usize);
-    // DECK=alena: this deck in the person's seat (many_seats)
-    if let Some(d) = std::env::var("DECK").ok().and_then(|x| DECKS.into_iter().find(|d| *d == x)) {
-        match pod.iter().position(|x| *x == d) { Some(k) => pod.swap(k, seat), None => pod[seat] = d }
+    let (mut pod, seat) = ([0, 1, 3, 6].map(|j| DECKS[(seed as usize + j) % DECKS.len()]), (seed % 4) as u8);
+    if let Some(d) = std::env::var("DECK").ok().and_then(|d| DECKS.into_iter().find(|x| *x == d)) {
+        if let Some(k) = pod.iter().position(|x| *x == d) { pod.swap(k, seat as usize) } else { pod[seat as usize] = d }
     }
-    (pod, seat as u8)
+    (pod, seat)
 }
 /// The answers are legal by their form, the hint included.
-fn sound(a: &Ask) {
+pub(super) fn sound(a: &Ask) {
     match a {
         Ask::Act { choices, hint, .. } => assert!(choices.len() > 1 && *hint < choices.len() && choices[0].kind == "pass" && choices[1..].iter().all(|c| c.kind != "pass" && c.card.is_some()), "{a:?}"),
         Ask::Pick { options, min, max, hint, title, .. } => {
@@ -94,7 +93,7 @@ fn mulligan_by_hand() {
     assert_eq!((&s.hand[..], s.lib), (&hand[1..6], 94));
 }
 /// Player 0 is a person who has made these moves.
-fn seated(t: &mut T, moves: &[Move]) {
+pub(super) fn seated(t: &mut T, moves: &[Move]) {
     (t.0.log, t.0.snaps) = (Some(vec![]), Some(vec![]));
     t.0.human = Some(Box::new(Human::new(0, moves.to_vec())));
 }
@@ -155,7 +154,7 @@ fn the_same_answer_for_all_of_them() {
     assert_eq!(g(&[Move::Same(vec![1])]), (vec![1, 1, 1], false));
 }
 /// `cargo test --profile quick many_seats -- --ignored --nocapture`: more of the same, and how many questions of each kind.
-/// (`FROM=5000 COUNT=100`: which seeds; `RANDOM=1`: only the random answers; `DECK=alena`: with this deck in the seat)
+/// (`FROM=5000 COUNT=100`: which seeds; `RANDOM=1`: only the random answers, `DECK=magar`: the deck in the seat)
 #[test]
 #[ignore]
 fn many_seats() {

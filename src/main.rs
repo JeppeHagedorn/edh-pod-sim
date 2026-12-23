@@ -1,6 +1,7 @@
 //! podsim: four Commander decks, one table.
 //!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS] [--oldmull SEATS]
 //!       [--swap SEAT --cut 'CARD|CARD' --add 'CARD|CARD' --k N]   turns N random cards of the first kind into the second
+//!       [--threads T]   (default: every core)
 //!   podsim watch DECK,DECK,DECK,DECK [--seed S] [...]     one game, play by play
 //!   podsim hands DECK,DECK,DECK,DECK [-n GAMES]           opening hands kept whatever they are, and who won (for tools/mulligans.py)
 //!   podsim cards DECK[,DECK...]                          mapping report
@@ -104,7 +105,8 @@ fn real_main() -> Result<(), String> {
     let n = num("-n", "1000")? as u64;
     let next = AtomicU64::new(0);
     let t0 = std::time::Instant::now();
-    let threads = std::thread::available_parallelism().map_or(4, |x| x.get());
+    let threads = num("--threads", "0")? as usize;
+    let threads = if threads > 0 { threads } else { std::thread::available_parallelism().map_or(4, |x| x.get()) };
     let k = decks.len();
     // --slow MS: names the games that took longer
     let slow = num("--slow", "-1")?;

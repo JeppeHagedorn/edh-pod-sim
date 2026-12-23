@@ -4,9 +4,10 @@ Turns N random cards of one kind into random ones of another in the same place o
 in every pod with the other decks. `data/roles.json` says which cards are removal, draw and so on; "other" is the average of
 the rest of the deck's nonland cards. Results are added to the file (default data/lab.json) as they come; done ones are skipped."""
 import argparse, csv, itertools, json, os, subprocess, tempfile
+from shown import shown
 a = argparse.ArgumentParser(); a.add_argument("decks", nargs="*"); a.add_argument("-n", type=int, default=6000); a.add_argument("--seed", type=int, default=20000001); a.add_argument("--only", default=""); a.add_argument("--out", default="data/lab.json"); a.add_argument("--show", action="store_true"); a.add_argument("--bin", default="target/release/podsim"); a.add_argument("--root", default=".")
 a = a.parse_args()
-al = sorted(f[:-5] for f in os.listdir(f"{a.root}/data/decks") if f.endswith(".json")); want = a.decks or al
+al = shown(a.root, a.decks); want = a.decks or al
 roles = json.load(open(f"{a.root}/data/roles.json")); oracle = json.load(open(f"{a.root}/data/oracle.json"))
 res = json.load(open(a.out)) if os.path.exists(a.out) else {}
 def tests(deck):

@@ -66,22 +66,23 @@ impl Game {
     /// Where a needed card is: how close (1: there), and its permanent.
     pub(super) fn piece(&self, p: u8, n: &Need) -> (f32, Option<u32>) {
         let there: Vec<&Perm> = self.bf.iter().filter(|m| n.cards.contains(&m.card)).collect();
-        self.piece_among(p, n, &there)
+        self.piece_among(p, n, &there, false)
     }
     /// p's permanents that are pieces of p's combos.
-    fn pieces_of(&self, p: u8) -> Vec<&Perm> {
+    pub(super) fn pieces_of(&self, p: u8) -> Vec<&Perm> {
         let d = self.deck(p);
         self.bf.iter().filter(|m| (m.ctrl == p || m.owner == p) && !m.blank && d.pieces.get(m.card as usize).is_some_and(|x| *x)).collect()
     }
-    fn piece_among(&self, p: u8, n: &Need, there: &[&Perm]) -> (f32, Option<u32>) {
+    pub(super) fn piece_among(&self, p: u8, n: &Need, there: &[&Perm], seen: bool) -> (f32, Option<u32>) {
         if n.count > 1 {
-            let mut v: Vec<(f32, Option<u32>)> = n.cards.iter().map(|&k| self.piece_card(p, &[k], &n.zones, there)).collect();
+            let mut v: Vec<(f32, Option<u32>)> = n.cards.iter().map(|&k| self.piece_card(p, &[k], &n.zones, there, seen)).collect();
             v.sort_by(|a, b| b.0.total_cmp(&a.0));
             return (v.iter().take(n.count).map(|x| x.0).sum::<f32>() / n.count as f32, v[0].1);
         }
-        self.piece_card(p, &n.cards, &n.zones, there)
+        self.piece_card(p, &n.cards, &n.zones, there, seen)
     }
-    fn piece_card(&self, p: u8, cards: &[CardId], zones: &[Spot_], there: &[&Perm]) -> (f32, Option<u32>) {
+    /// `seen`: only what everybody can see, not p's hand and library.
+    fn piece_card(&self, p: u8, cards: &[CardId], zones: &[Spot_], there: &[&Perm], seen: bool) -> (f32, Option<u32>) {
         let mut best = (0.0f32, None);
         fn see(b: &mut (f32, Option<u32>), v: f32, id: Option<u32>) { if v > b.0 { *b = (v, id) } }
         let has = |z: Spot_| zones.contains(&z);
@@ -93,11 +94,11 @@ impl Game {
         let field = field || has(Spot_::Owned);
         if has(Spot_::Owned) { if let Some(m) = there.iter().find(|m| m.owner == p && !m.blank && cards.contains(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
         let q = &self.pl[p as usize];
-        if q.hand.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if !seen && q.hand.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
         if self.at_home(p).any(|x| cards.contains(&x.1)) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
         if (has(Spot_::Grave) || best.0 == 0.0) && q.gy.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Grave) { 1.0 } else { 0.15 + 0.3 * self.deck(p).recursion }, None) }
-        if has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
-        if has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
+        if !seen && has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
+        if !seen && has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
         best
     }
     /// How much nearer to a combo this card would bring the player, in hand.
@@ -128,7 +129,8 @@ impl Game {
         }).fold(0.0, f32::max)
     }
     /// What losing this permanent would cost, as a piece on the battlefield: the combo waits until it, or another, is back.
-    pub(crate) fn combo_stake(&self, p: u8, i: usize) -> f32 {
+    /// (`seen`: as another player sees it.)
+    pub(crate) fn combo_stake(&self, p: u8, i: usize, seen: bool) -> f32 {
         let m = &self.bf[i];
         if m.blank { return 0.0 }
         let left = if self.is_commander(m) { 0.75 } else { 0.15 };
@@ -138,7 +140,7 @@ impl Game {
             let l = c.need.len() as f32;
             let (mut with, mut without) = (0.0, 0.0);
             for n in &c.need {
-                let (v, id) = self.piece_among(p, n, &there);
+                let (v, id) = self.piece_among(p, n, &there, seen);
                 with += v;
                 without += if id == Some(m.id) { v.min(left) } else { v };
             }
@@ -184,6 +186,12 @@ impl Game {
     /// An opponent answers with an instant on one of these permanents.
     pub(super) fn breaks(&mut self, p: u8, ids: &[u32], wants: &dyn Fn(&Game, u8) -> bool) -> bool {
         if self.depth > 0 { return false }
+        let was = std::mem::replace(&mut self.breaking, true);
+        let broken = self.broken_by(p, ids, wants);
+        self.breaking = was;
+        broken
+    }
+    fn broken_by(&mut self, p: u8, ids: &[u32], wants: &dyn Fn(&Game, u8) -> bool) -> bool {
         for q in self.opps(p) {
             if self.is_human(q) { if self.human_breaks(q, p, ids, wants) { return true } continue }
             for h in 0..self.pl[q as usize].hand.len() {
@@ -225,7 +233,7 @@ impl Game {
             let l = c.need.len() as f32;
             let mut sum = 0.0f32;
             for (n, need) in c.need.iter().enumerate() {
-                sum += self.piece_among(p, need, &there).0;
+                sum += self.piece_among(p, need, &there, false).0;
                 // not worth more than the best so far, even if all the rest is there
                 let most = (sum + l - 1.0 - n as f32) / l;
                 if c.worth * most * most * most < best - 0.001 { continue 'combos }

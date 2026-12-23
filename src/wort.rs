@@ -73,7 +73,7 @@ impl Game {
     // ---- regeneration, ward
     /// A regeneration shield is used up instead of i being destroyed.
     pub(super) fn regenerates(&mut self, i: usize) -> bool {
-        if self.bf[i].shield <= 0 { return false }
+        if self.bf[i].shield <= 0 || self.buries { return false }
         say!(self, "    {} regenerates", self.def(self.bf[i].card).name);
         let m = &mut self.bf[i];
         m.shield -= 1;
@@ -132,7 +132,7 @@ impl Game {
         v
     }
     /// One option of several that decide the next turns: a quick look at each, then the best few are played out against everybody.
-    fn far_choice(&mut self, p: u8, n: usize, quick: &dyn Fn(&Game, usize) -> f32, go: &dyn Fn(&mut Game, usize)) -> usize {
+    pub(super) fn far_choice(&mut self, p: u8, n: usize, quick: &dyn Fn(&Game, usize) -> f32, go: &dyn Fn(&mut Game, usize)) -> usize {
         if n < 2 { return 0 }
         let mut v: Vec<(f32, usize)> = (0..n).map(|k| (quick(self, k), k)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -325,14 +325,15 @@ impl Game {
         let from = (0..q.hand.len()).map(From::Hand).chain([From::Cmd, From::Partner]).chain((0..q.exile.len()).map(From::Exile));
         from.filter_map(|f| self.from_card(p, f).filter(|&c| self.def(c).types & LAND == 0 && self.can_pay(p, &self.spell_cost(p, c, f, self.def(c).plain_x()), Some(&self.card_view(c, p)), 0))).collect()
     }
-    /// An attack that kills every opponent even if each of their creatures blocks one of the strongest it can block.
-    pub fn kills_all(&self, mine: &[usize], opps: &[u8]) -> Option<Vec<(u32, u8)>> {
+    /// An attack that kills these opponents, the first as surely as possible, even if each of their creatures blocks one of the strongest it can
+    /// block; and the attackers that it doesn't need. None: not all of them.
+    fn kills_each(&self, mine: &[usize], of: &[u8]) -> Option<(Vec<(u32, u8)>, Vec<usize>)> {
         let hit = |i: usize| hits_for(&self.bf[i]) * self.strength(self.bf[i].ctrl) * if self.bf[i].kw & DOUBLE != 0 { 2 } else { 1 };
         let mut left: Vec<usize> = mine.iter().copied().filter(|&i| hits_for(&self.bf[i]) > 0).collect();
-        if left.iter().map(|&i| hit(i)).sum::<i32>() < opps.iter().map(|&q| self.pl[q as usize].life).sum() { return None }
+        if left.iter().map(|&i| hit(i)).sum::<i32>() < of.iter().map(|&q| self.pl[q as usize].life).sum() { return None }
         left.sort_by_key(|&i| -hits_for(&self.bf[i]));
         let mut out = vec![];
-        for &q in opps {
+        for &q in of {
             let blk: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.can_block(&self.bf[i], 0)).collect();
             let (mut n, mut life) = (blk.len(), self.pl[q as usize].life);
             left.retain(|&i| {
@@ -343,11 +344,34 @@ impl Game {
             });
             if life > 0 { return None }
         }
+        Some((out, left))
+    }
+    /// The same for every opponent.
+    pub fn kills_all(&self, mine: &[usize], opps: &[u8]) -> Option<Vec<(u32, u8)>> {
+        let (mut out, left) = self.kills_each(mine, opps)?;
         // nobody is left to attack back: the rest makes sure
         for (k, &i) in left.iter().enumerate() { out.push((self.bf[i].id, opps[k % opps.len()])) }
         Some(out)
     }
-    fn names(&self, cards: &[CardId]) -> String {
+    /// Two of three opponents, or the biggest threat alone: as many as an army can kill for sure in one attack. What isn't needed stays home, or attacks
+    /// where nothing can happen to it (`safe`).
+    pub(crate) fn kills_some(&self, mine: &[usize], opps: &[u8], safe: &dyn Fn(usize, u8) -> bool) -> Vec<Vec<(u32, u8)>> {
+        let mut order: Vec<(f32, u8)> = opps.iter().map(|&q| (-self.threat(self.active, q), q)).collect();
+        order.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let o: Vec<u8> = order.into_iter().map(|x| x.1).collect();
+        let sets: Vec<Vec<u8>> = if o.len() > 2 { vec![vec![o[0], o[1]], vec![o[0], o[2]], vec![o[1], o[2]], vec![o[0]]] } else { vec![vec![o[0]]] };
+        let mut res = vec![];
+        for of in sets {
+            if of.len() == 1 && !res.is_empty() { break }
+            let Some((out, left)) = self.kills_each(mine, &of) else { continue };
+            // the rest makes sure, or goes for the others too
+            let with = |to: Vec<u8>| out.iter().copied().chain(left.iter().filter_map(|&i| to.iter().find(|&&q| safe(i, q)).map(|&q| (self.bf[i].id, q)))).collect::<Vec<_>>();
+            res.push(with(of.clone()));
+            res.push(with(o.iter().copied().filter(|q| !of.contains(q)).chain(of.iter().copied()).collect()));
+        }
+        res
+    }
+    pub(super) fn names(&self, cards: &[CardId]) -> String {
         cards.iter().map(|&c| self.def(c).name.as_str()).collect::<Vec<_>>().join(", ")
     }
     /// One of each kind of p's matching permanents, the least valuable first.
@@ -369,7 +393,7 @@ impl Game {
         v
     }
     /// `far_choice` for whoever decides. (The person's hint takes the quick look: playouts would use up the game's own random numbers.)
-    fn quickest(&self, n: usize, quick: &dyn Fn(&Game, usize) -> f32) -> usize {
+    pub(super) fn quickest(&self, n: usize, quick: &dyn Fn(&Game, usize) -> f32) -> usize {
         (0..n).map(|k| (quick(self, k), k)).fold((f32::MIN, 0), |b, x| if x.0 > b.0 { x } else { b }).1
     }
     pub(super) fn take_out(&mut self, p: u8, card: CardId) {

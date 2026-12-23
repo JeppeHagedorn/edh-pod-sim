@@ -6,7 +6,7 @@ use crate::human::When;
 use crate::say;
 
 /// Keywords that matter only while blockers are chosen.
-const EVASION: u64 = UNBLOCKABLE | FLYING | REACH | MENACE | EVADE_SMALL | ONE_BLOCKER | THREE_BLOCKERS | ISLANDWALK | NONBASICWALK | FEAR | SCARES | SHADOW | HASTE | VIGILANCE;
+const EVASION: u64 = UNBLOCKABLE | ONLY_WALLS | FLYING | REACH | MENACE | EVADE_SMALL | ONE_BLOCKER | THREE_BLOCKERS | ISLANDWALK | SWAMPWALK | NONBASICWALK | FEAR | SCARES | SHADOW | HASTE | VIGILANCE;
 
 /// A spell that is the same with x = 1 as with 0: no other cost, kicker or modes.
 fn plain(g: &Game, q: u8, f: From) -> bool {
@@ -75,6 +75,7 @@ impl Game {
             if seen.contains(&c) || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) { continue }
             seen.push(c);
             if self.legal(q, Action::Cast(From::Hand(k), 0)) { out.push(Action::Cast(From::Hand(k), 0)) }
+            if self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
         }
         out.extend(self.counter_ability(q, v));
         out
@@ -89,7 +90,7 @@ impl Game {
                 let wants = |b: bool| if b { g.wants_back(q) } else { g.wants_counter(q, p, card, x) };
                 if let Some(h) = g.counterspell(q, p, v) {
                     let k = g.pl[q as usize].hand[h];
-                    if !(g.pl[p as usize].veiled && g.def(k).colors & 6 != 0) && wants(back(counter(k) == Some(true))) { return Action::Cast(From::Hand(h), 0) }
+                    if !(g.pl[p as usize].veiled && g.def(k).colors & 6 != 0) && wants(back(counter(k) == Some(true))) { return Action::Cast(From::Hand(h), g.counter_way(q, h)) }
                 }
                 g.counter_ability(q, v).filter(|_| wants(back(true))).unwrap_or(Action::Pass)
             })?;
@@ -225,7 +226,7 @@ impl Game {
                 let i = self.idx(x).unwrap();
                 (own || self.doom == Some(How::Destroy)) && self.saves(h[k], i) && (r.veil.is_empty() || dark && !self.sweep && self.bf[i].types & CREATURE != 0)
                     && r.protect_f.as_ref().map_or(true, |f| self.fits(f, &self.view(i), q, 0))
-            }).take(if r.protect_all || !r.veil.is_empty() { 1 } else { 6 }) { out.push(Action::Protect(k, x)) }
+            }).take(if r.protect_all || r.protect_perms || !r.veil.is_empty() { 1 } else { 6 }) { out.push(Action::Protect(k, x)) }
         }
         // an Aura that finds the answer, or is it
         if self.any.voltron { for &x in ids { for k in self.finders(q, self.idx(x).unwrap()) { out.push(Action::Protect(k, x)) } } }
@@ -378,7 +379,7 @@ impl Game {
     /// The person's instants in a fight: before and after blocks in their own, after blocks and from hand only in others'.
     pub fn human_tricks(&mut self, q: u8, blocks: Blocks) {
         let p = self.active;
-        let part = q == p || self.bf.iter().any(|m| m.attacking == Some(q));
+        let part = q == p || self.bf.iter().any(|m| m.attacking == Some(q)) || self.any.aims && self.seizes(q);
         if self.depth > 0 || !part && blocks.is_none() { return }
         let when = if blocks.is_some() { "after blocks" } else { "before blocks" };
         for _ in 0..40 {
@@ -419,9 +420,9 @@ impl Game {
             _ => false,
         }))
     }
-    fn from_hand_now(&self, a: Action) -> bool { matches!(a, Action::Cast(..) | Action::HandAbility(..) | Action::HandAbilityX(..)) }
+    fn from_hand_now(&self, a: Action) -> bool { matches!(a, Action::Cast(..) | Action::At(..) | Action::HandAbility(..) | Action::HandAbilityX(..)) }
     /// A card whose effect comes at the end step: the pilot has its own window for it.
-    fn later_card(&self, q: u8, a: Action) -> bool { matches!(a, Action::Cast(f, _) if self.from_card(q, f).is_some_and(|c| self.def(c).r.before_end)) }
+    fn later_card(&self, q: u8, a: Action) -> bool { a.cast().is_some_and(|(f, _)| self.from_card(q, f).is_some_and(|c| self.def(c).r.before_end)) }
 
     // ---- the end of a turn
     /// At the end of an opponent's turn: what is in hand, and before the person's own turn also what their permanents can do.

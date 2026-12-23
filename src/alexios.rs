@@ -41,6 +41,7 @@ impl Game {
     // ---- attacks and blocks
     /// (Its owner's planeswalkers it can attack.)
     pub fn may_attack(&self, m: &Perm, q: u8) -> bool {
+        if self.suited_against(m, q) { return false }
         m.kw & NOT_ITS_OWNER == 0 || q != m.owner || self.bf.iter().any(|w| w.ctrl == q && w.types & PLANESWALKER != 0)
     }
     /// Silent Arbiter.
@@ -59,7 +60,7 @@ impl Game {
             if Game::urgent(at(x.0).unwrap()) { return vec![x] }
             a.retain(|x| at(x.0).unwrap().kw & ALONE == 0);
         }
-        a
+        self.crowd_out(a)
     }
     /// The attack closest to this one that follows the rules: whatever has to attack does (if it can without paying), a goaded creature
     /// somebody else than who goaded it, and where not everything can attack, what fulfils the most of these requirements.
@@ -97,7 +98,7 @@ impl Game {
             return if score(x.0) > sum || score(x.0) == sum && asked { vec![x] } else { rest };
         }
         a.extend(more);
-        a
+        self.crowd_out(a)
     }
     /// Mana that each creature attacking q costs.
     pub(crate) fn attack_tax(&self, q: u8) -> i32 {
@@ -166,6 +167,8 @@ impl Game {
         }).map(|i| hit(&self.bf[i])).collect();
         if one { v.sort_by_key(|a| -a.0); v.truncate(1) }
         v.extend(lent.into_iter().filter(hurts).map(hit));
+        let n = self.crowd_limit(p);
+        if v.len() > n { v.sort_by_key(|a| -a.0); v.truncate(n) }
         v
     }
 
@@ -234,7 +237,7 @@ impl Game {
     // ---- adventures
     pub(super) fn can_cast_half(&self, p: u8, f: From, card: CardId) -> bool {
         let (From::Hand(_), Some(h)) = (f, self.def(card).half) else { return false };
-        self.can_pay(p, &self.spell_cost(p, h, f, 0), Some(&self.card_view(h, p)), 0)
+        self.def(h).r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(h, p)))) && self.can_pay(p, &self.spell_cost(p, h, f, 0), Some(&self.card_view(h, p)), 0)
     }
     /// The card goes on an adventure: afterwards it waits in exile to be cast.
     pub(super) fn cast_half(&mut self, p: u8, f: From) {
@@ -265,6 +268,8 @@ impl Game {
         self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return }
         self.resolve_to(p, h, 0, false, p, After::Nowhere);
+        // --- xyris
+        if self.def(card).r.half_mode { self.to_gy(p, card); return self.settle() }
         self.pl[p as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: p, any: false, by: 0 });
         self.settle();
     }
@@ -373,6 +378,7 @@ impl Game {
                 let card = self.pl[me as usize].hand.remove(k);
                 say!(self, "    {} discards {} at random", self.name(me), self.def(card).name);
                 self.to_gy(me, card);
+                self.discarded(me, card);
             },
             Fx::BounceAfterCombat => if let Some(i) = self.idx(c.it.id) { self.bf[i].bounced = true },
             Fx::TripleHits => if let Some(i) = self.idx(c.it.id) { self.bf[i].triple.push(me) },
@@ -428,7 +434,8 @@ impl Game {
                 if self.over || self.in_play(me, id).is_some() { continue }
                 let Some(a) = self.link(me, id) else { return };
                 self.act(me, a);
-                if self.fizzled { return }
+                // (a permanent that was countered: the rest is a decision of its own)
+                if self.fizzled || self.def(id).types & (INSTANT | SORCERY) == 0 && self.in_play(me, id).is_none() { return }
             },
             _ => unreachable!(),
         }

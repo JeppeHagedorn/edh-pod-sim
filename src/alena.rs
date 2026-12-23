@@ -43,29 +43,33 @@ impl Game {
     /// its zone. False: the law doesn't let p cast it (the caller puts it somewhere).
     fn cast_inside(&mut self, p: u8, card: CardId, from: Place) -> bool {
         if self.law != 0 && !self.may_cast(p, card, Some(from)) { return false }
+        // (additional costs are paid all the same: x is the way to do it)
+        let Some(x) = self.pick_way(p, card) else { return false };
         say!(self, "    casts {} free", self.def(card).name);
+        let x = self.pay_way(p, card, x);
         let below = std::mem::take(&mut self.queue);
         let v = self.spell_view(card, p, 0, false);
         self.use_discounts(p, &v);
         let before = self.casts;
-        self.stack.push(OnStack { card, ctrl: p, x: 0, mv: v.mv, target: None });
+        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None });
         self.declare();
-        let countered = self.countered(p, card, 0);
+        let countered = self.countered(p, card, x);
         let by = self.countered_by.take();
+        let home = std::mem::take(&mut self.rebuffed);
         self.on_cast(v, p, 0);
         self.settle();
-        if !self.over && self.pl[p as usize].alive { self.on_cast_copies(p, card, 0, before, 0) }
+        if !self.over && self.pl[p as usize].alive { self.on_cast_copies(p, card, x, before, 0) }
         let top = self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return true }
         if countered {
             let (q, exile) = by.unwrap_or((p, false));
-            if self.has(q, |r| r.steal_countered) { self.steal_spell(q, card, p) } else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
+            if self.has(q, |r| r.steal_countered) { self.steal_spell(q, card, p) } else if home { self.pl[p as usize].hand.push(card) } else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
         } else {
             self.force = top.and_then(|s| s.target);
             let aura = self.force.is_some() && self.def(card).r.equip.as_ref().is_some_and(|q| q.aura.is_some());
             if aura { self.aura_to = self.force.take() }
             self.from_hand = false;
-            self.resolve_to(p, card, 0, false, p, After::Graveyard);
+            self.resolve_to(p, card, x, false, p, After::Graveyard);
             self.force = None;
             if aura { self.aura_to = None }
         }
@@ -106,7 +110,8 @@ impl Game {
             g.settle();
             if g.score(p, &w) <= self.score(p, &w) { return false }
         }
-        self.may_free(p, card)
+        // (what changes nothing by itself is still a spell cast)
+        if self.is_human(p) { self.may_free(p, card) } else { self.free_gain(p, card) >= 0.0 }
     }
     pub(crate) fn wakes(&self) -> i32 { self.wake }
     /// Moraug: each land in a main phase adds a combat that untaps the creatures. Before the attack that is worth nothing to those that

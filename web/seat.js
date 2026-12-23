@@ -223,7 +223,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
           list: o.filter((x) => !U.only || x.to === U.only).map((x) => `<button data-act="${x.i}" class="${xs ? "x " : ""}${o.length === 1 ? "main" : ""}${x.i === A.hint ? " hinted" : ""}">${rules(xs ? x.more : verb(x, true))}</button>`).join(""), main: btn("back", "Back", "", "Esc") });
       }
       const loose = [...g].filter(([k]) => k[0] === "x").map(([, [c]]) => `<button data-act="${c.i}" data-card="${esc(cname(c.card))}">${rules(c.how[0].toUpperCase() + c.how.slice(1))}</button>`).join("");
-      const lit = g.size ? "Lit cards can be used." : "", own = S.active === me, name = esc(label(S.active));
+      const floats = S.pl[me].pool.some((n) => n > 0) && /^main/.test(A.when), lit = floats ? `You have unspent mana${g.size ? "" : ", but nothing to spend it on"}. It is lost when you move on.` : g.size ? "Lit cards can be used." : "", own = S.active === me, name = esc(label(S.active));
       const [t, sub] = { main1: ["Your main phase", lit], main2: ["Your second main phase", lit], tricks: ["Combat", /before blocks/.test(A.title) ? "Before anyone blocks: any tricks?" : "Before damage: any tricks?"], end: [own ? "End of your turn" : `End of ${name}'s turn`, "Last chance before the next turn."], respond: ["Do you respond?", ""] }[A.when] ?? ["Your move", lit];
       return panel({ title: A.title ? say(A.title) : t, sub: A.title && A.when === "respond" ? "Respond, or let it happen?" : sub, list: loose, about: A.card,
         main: btn("main", passWord(), `main${hint().pass ? " hinted" : ""}`, "Space") });
@@ -288,6 +288,8 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     }).join("");
     out += extra.map(([k, o]) => pic(cname(o[0].card), `data-hand="${k}"`, U.sel === k ? "can on" : "can", o[0].zone)).join("");
     for (const cmd of deckArt.waiting(p, s.pl[p])) if (s.turn > 0 && !extra.some(([, o]) => cname(o[0].card) === cmd)) out += pic(cmd, `data-read="${esc(cmd)}"`, "", "Command zone");
+    const top = s.pl[p].top;
+    if (top != null && s.turn > 0 && !extra.some(([k]) => k === `z${top}`)) out += pic(cname(top), `data-read="${esc(cname(top))}"`, "", "Top of library");
     const part = A?.ask === "act" || A?.ask === "pick" && A.options.some((o) => o.hand);
     return `<div class="hand${part ? " live" : A ? " idle" : ""}" role="group" aria-label="${p === me && A ? "Your hand" : "Hand"}">${out}</div>`;
   }
