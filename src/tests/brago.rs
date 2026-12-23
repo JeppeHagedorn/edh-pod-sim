@@ -198,7 +198,8 @@ fn the_loop_returns_every_board_and_then_makes_birds() {
     connect(&mut t, k);
     let left: Vec<&str> = t.0.bf.iter().filter(|m| m.ctrl != 0).map(|m| t.0.def(m.card).name.as_str()).collect();
     assert_eq!(left, ["Mountain"; 6]);
-    assert!(t.n(0, "Channeler's Bird") > 40, "{}", t.n(0, "Channeler's Bird"));
+    // as many as without anything to return first
+    assert!(t.n(0, "Channeler's Bird") > 80, "{}", t.n(0, "Channeler's Bird"));
     assert_eq!(t.0.no_end, None);
 }
 #[test]

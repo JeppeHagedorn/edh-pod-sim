@@ -515,8 +515,10 @@ impl Game {
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
         let (mut endless, mut before, mut stale, mut steady, mut spare) = (false, -1, 0, 0, 0);
-        let mut theirs = usize::MAX;
-        for round in 0..limit {
+        let (mut theirs, mut swept) = (usize::MAX, 0);
+        for round in 0..limit + 2 * ROUNDS {
+            // (rounds that sent something back are not taken from those that make something)
+            if round >= limit + swept { break }
             if self.over || !self.pl[p as usize].alive { break }
             let Some((copier, _)) = self.can_copy(p) else { break };
             if round == 0 && self.answered(p, copier) { if self.can_copy(p).is_none() { break } else { continue } }
@@ -569,6 +571,7 @@ impl Game {
                 // (an opponent's board that shrinks: go on until nothing is left)
                 let (had, now) = (theirs, self.opp_board(p));
                 theirs = now;
+                if had != usize::MAX && now < had && self.depth == 0 && !self.playout { swept += 1 }
                 // with mana to spare every card counts: some can be cast at once
                 if now >= had && self.score(p, &w) < was + 0.25 && (spare == 0 || self.pl[p as usize].library.len() == left) { stale += 1 } else { stale = 0 }
                 if stale >= 4 { break }
