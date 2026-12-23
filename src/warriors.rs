@@ -71,7 +71,7 @@ impl Game {
     // ---- paying in another way
     /// What p may sacrifice for a cost, least valuable first.
     pub fn victims(&self, p: u8, f: &Filter) -> Vec<u32> {
-        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.fits_at(f, i, p, 0)).map(|i| (self.perm_value(i), self.bf[i].id)).collect();
+        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.sacrificable(i) && self.fits_at(f, i, p, 0)).map(|i| (self.perm_value(i), self.bf[i].id)).collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.into_iter().map(|x| x.1).collect()
     }
@@ -79,6 +79,8 @@ impl Game {
         let r = &self.def(card).r;
         if !r.spree.is_empty() && !(1..1 << r.spree.len()).contains(&x) { return false }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
+        if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) }
+        if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0)) }
         let (1, Some(k)) = (x, &r.other) else { return true };
         let v = self.card_view(card, p);
         k.cond.as_ref().map_or(true, |c| self.cond(c, &self.ctx(p, v)))
@@ -120,6 +122,7 @@ impl Game {
     /// Spree: the chosen modes.
     pub(super) fn run_modes(&mut self, card: CardId, c: &mut Ctx) {
         for (k, m) in self.def(card).r.spree.iter().enumerate() { if c.x >> k & 1 == 1 { self.run(&m.fx, c) } }
+        if let Some(m) = self.def(card).r.pick_one.get((c.x - 1).max(0) as usize) { self.run(m, c) }
     }
     /// A land that enters tapped unless its controller pays life: worth it if a spell in hand needs just this mana.
     pub(super) fn pay_or_tapped(&mut self, i: usize, life: i32) {
@@ -145,7 +148,7 @@ impl Game {
         v.into_iter().map(|x| x.2).collect()
     }
     /// Which of these targets makes the attack go best: the one being fought, or the one to come. In a pilot's trial the first.
-    fn best_for_attack(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize)) -> usize {
+    pub(super) fn best_for_attack(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize)) -> usize {
         if self.depth > 0 || n < 2 { return 0 }
         self.try_each(p, n, |g, k| {
             go(g, k);
