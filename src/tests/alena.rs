@@ -140,10 +140,10 @@ fn selvala_makes_mana_and_whoever_has_the_greatest_creature_draws() {
 #[test]
 fn cascade_casts_the_first_cheaper_spell() {
     let mut t = a(1, 6);
-    library(&mut t, 0, &["Forest", "Inferno Titan", "Garruk's Uprising", GIGA]);
+    library(&mut t, 0, &["Forest", "Inferno Titan", ELF, GIGA]);
     t.hand(0, PARTY);
     t.cast(0);
-    assert_eq!((t.n(0, PARTY), t.n(0, "Garruk's Uprising"), t.n(0, "Inferno Titan")), (1, 1, 0));
+    assert_eq!((t.n(0, PARTY), t.n(0, ELF), t.n(0, "Inferno Titan")), (1, 1, 0));
     // what was turned over is on the bottom, and nothing went to hand
     let l = &t.0.pl[0].library;
     assert_eq!(count(&t, l, "Forest") + count(&t, l, "Inferno Titan"), 2);
@@ -615,4 +615,18 @@ fn games_are_sound() {
     conserved(["alena", "sai", "gisa", "ghalta"], 0..15);
     conserved(["lathliss", "alena", "brago", "sidisi"], 20..35);
     conserved(["hermes", "wort", "alena", "alena"], 40..50);
+}
+#[test]
+fn lands_that_are_still_needed_are_not_discarded() {
+    let mut t = a(1, 4);
+    for c in ["Mountain", "Inferno Titan", GIGA, "Vigor", SHRIEKWOOD] { t.hand(0, c); }
+    assert_ne!(t.0.worst_card(0), Some(0));
+}
+#[test]
+fn a_land_that_lets_something_be_cast_comes_first() {
+    // Cinder Glade would enter tapped with one basic
+    let mut t = a(0, 1);
+    for c in ["Cinder Glade", "Mountain", "Copperline Gorge", ELF] { t.hand(0, c); }
+    t.0.pl[0].land_drops = 1;
+    assert!(matches!(t.0.pick_land(0), Some(From::Hand(2))));
 }

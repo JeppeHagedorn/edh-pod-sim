@@ -114,6 +114,13 @@ impl Game {
     pub(crate) fn mana_at(&self, i: usize) -> i32 {
         let m = &self.bf[i];
         if m.gilded || self.law & STONY != 0 && m.types & ARTIFACT != 0 { return 0 }
+        if self.any.alena && !m.blank {
+            let r = &self.def(m.card).r;
+            // what every land makes besides
+            if r.tap_bonus.is_some() && r.tap_bonus_if.as_ref().map_or(true, |k| self.cond(k, &self.ctx(m.ctrl, self.view(i)))) { return self.lands(m.ctrl) }
+            // Alena: not what she makes now. One mana, whatever comes later: the six-drops come before her (counted as three: -2.4 +- 1.3 points)
+            if r.mana.first().is_some_and(|a| matches!(a.count, Some(Num::FreshPower))) { return 1 }
+        }
         if let Some((a, k)) = self.def(m.card).r.mana.first().and_then(|a| Some((a, a.count.as_ref()?))) { return if m.blank { 0 } else { a.n * self.num(k, &self.ctx(m.ctrl, self.view(i))) } }
         if m.moon { return 1 }
         let n = self.perm_mana(m);
@@ -472,7 +479,9 @@ impl Game {
         let held = h.iter().filter(|&&c| self.def(c).types & LAND != 0).count() as i32;
         // an Aura is two with a commander that searches for another one
         let two = |c: CardId| self.any.voltron && self.def(self.deck(p).commander).r.voltron && self.def(c).r.equip.as_ref().is_some_and(|q| q.aura.is_some());
-        let v = |c: CardId| if self.def(c).types & LAND != 0 { self.hand_value(p, c, lands + held - 1, mana) } else { self.hand_value(p, c, lands, mana) + 0.01 * self.def(c).mv as f32 + two(c) as i32 as f32 };
+        // a land that isn't there yet for most of the spells held: worth more than any one of them
+        let short = if self.any.alena && 2 * h.iter().filter(|&&c| self.def(c).types & LAND == 0 && self.def(c).mv > mana + held - 1).count() > h.len() - held as usize { 1.5 } else { 0.0 };
+        let v = |c: CardId| if self.def(c).types & LAND != 0 { self.hand_value(p, c, lands + held - 1, mana) + short } else { self.hand_value(p, c, lands, mana) + 0.01 * self.def(c).mv as f32 + two(c) as i32 as f32 };
         if !self.deck(p).combos.is_empty() { return (0..h.len()).map(|k| (k, v(h[k]) + self.combo_keep(p, h[k]))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0) }
         (0..h.len()).min_by(|&a, &b| v(h[a]).total_cmp(&v(h[b])))
     }
@@ -803,6 +812,10 @@ impl Game {
             let col = d.r.mana.iter().any(|a| a.c != "C" && a.only.is_none());
             let mut v = 0.0;
             if d.r.tapped { v += if need { -3.0 } else { 3.0 } }
+            // one that would enter tapped now
+            if self.any.alena && !d.r.land_later && d.r.tapped_unless.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(p, self.card_view(c, p)))) { v += if need { -3.0 } else { 1.5 } }
+            // (whatever else it does: a turn without the spell costs more)
+            if self.any.alena && d.r.tapped && need { v -= 6.0 }
             // it does something if it enters untapped: later, when it can
             if let (Some(k), true) = (&d.r.tapped_unless, d.r.land_later) { v += if self.cond(k, &self.ctx(p, self.card_view(c, p))) { 1.0 } else { -4.0 } }
             if many {
@@ -816,6 +829,20 @@ impl Game {
             if self.deck(p).looper && d.types & BASIC != 0 { v += 6.0 }
             v
         };
+        if self.any.alena && self.depth == 0 && opts.len() > 1 {
+            // what it lets p cast this turn, colours and all: a mana of that is worth more than anything else about a land
+            let mut seen: Vec<(CardId, f32)> = vec![];
+            for &(f, c) in &opts {
+                if seen.iter().any(|x| x.0 == c) { continue }
+                let mut g = self.probe();
+                g.act(p, Action::Land(f));
+                g.settle();
+                let can = g.castable(p);
+                seen.push((c, 4.0 * g.still_buys(p, &|c| if can.contains(&c) { self.def(c).mv as f32 } else { 0.0 })));
+            }
+            let v = |f: &From, c: CardId| v(f, c) + seen.iter().find(|x| x.0 == c).map_or(0.0, |x| x.1);
+            return opts.into_iter().max_by(|a, b| v(&a.0, a.1).total_cmp(&v(&b.0, b.1))).map(|o| o.0);
+        }
         opts.into_iter().max_by(|a, b| v(&a.0, a.1).total_cmp(&v(&b.0, b.1))).map(|o| o.0)
     }
     pub fn actions(&self, p: u8, instant: bool) -> Vec<Action> { self.actions_of(p, instant, self.is_human(p)) }

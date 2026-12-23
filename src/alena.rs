@@ -86,13 +86,27 @@ impl Game {
         let Some(card) = found else { return self.to_bottom(p, rest) };
         say!(self, "    {} exiles {}{}", self.name(p), self.def(card).name, if rest.is_empty() { String::new() } else { format!(" after {} others", rest.len()) });
         // (the others are on the bottom before anything else happens: only what is cast could tell the difference)
-        let cast = self.castable_free(p, card) && self.may_free(p, card);
+        let cast = self.takes_free(p, card);
         self.to_bottom(p, rest);
         if cast && self.cast_inside(p, card, Place::Exile) { return }
         if hand {
             say!(self, "    {} to hand", self.def(card).name);
             self.pl[p as usize].hand.push(card);
         } else { self.to_bottom(p, vec![card]) }
+    }
+    /// Does p cast this for free? One that hurts whoever casts it (Ruric Thar) is judged by what the casting does as well.
+    fn takes_free(&mut self, p: u8, card: CardId) -> bool {
+        if !self.castable_free(p, card) { return false }
+        let hurts = self.depth == 0 && !self.is_human(p) && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Cast && t.fx.iter().any(|f| matches!(f, Fx::Damage { to: Sel::ThatPlayer, .. } | Fx::LoseLife { who: Sel::ThatPlayer, .. }))));
+        if hurts {
+            let w = self.weights(p);
+            let mut g = self.probe();
+            g.no_crowd();
+            g.cast_inside(p, card, Place::Exile);
+            g.settle();
+            if g.score(p, &w) <= self.score(p, &w) { return false }
+        }
+        self.may_free(p, card)
     }
     pub(crate) fn wakes(&self) -> i32 { self.wake }
     /// Moraug: each land in a main phase adds a combat that untaps the creatures. Before the attack that is worth nothing to those that
