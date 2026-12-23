@@ -9,6 +9,9 @@ mod spells;
 pub use spells::*;
 #[path = "warriors.rs"]
 mod warriors;
+#[path = "lightpaws.rs"]
+mod lightpaws;
+pub use lightpaws::hits_for;
 #[path = "combos.rs"]
 mod combos;
 pub use combos::*;
@@ -39,6 +42,9 @@ impl Rng {
     }
 }
 
+/// Where a card comes from that enters or is cast (Grafdigger's Cage and the like ask).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place { Library, Graveyard, Exile }
 #[derive(Clone)]
 pub struct Perm {
     pub id: u32,
@@ -148,6 +154,20 @@ pub struct Perm {
     // --- hapatra
     // --- alexios
     // --- lightpaws
+    /// it was cast; the turn it entered
+    pub was_cast: bool,
+    pub born: u32,
+    /// the colour (bit) chosen for its protection
+    pub chosen: u8,
+    /// derived: protection from these colours (32: colourless), given by Auras
+    pub aprot: u8,
+    /// it blocks
+    pub blocking: bool,
+    /// derived: an Aura made it a Treasure
+    pub gilded: bool,
+    /// until end of turn: hexproof from these colours and can't be blocked by them; toxic
+    pub tshun: u8,
+    pub ttoxic: i32,
     // --- shigeki
     // --- end
 }
@@ -271,6 +291,17 @@ pub struct Player {
     // --- hapatra
     // --- alexios
     // --- lightpaws
+    /// spells / noncreature spells cast this turn
+    pub cast_all: i32,
+    pub cast_non: i32,
+    pub poison: i32,
+    /// what this player may not do now (`Laws`), kept by `refresh`
+    pub law: u32,
+    /// this turn: the creature that takes the damage dealt to this player and their permanents
+    pub grace: Option<u32>,
+    /// this turn: hexproof; damage from these colours to their creatures is prevented
+    pub hexed: bool,
+    pub no_dmg: u8,
     // --- shigeki
     // --- end
 }
@@ -448,6 +479,19 @@ pub struct Game {
     // --- hapatra
     // --- alexios
     // --- lightpaws
+    /// the laws in force for everybody
+    pub law: u32,
+    /// where the next permanent comes from, if a card in play asks; and whether it was cast
+    pub place: Option<Place>,
+    casting: bool,
+    /// the next Aura enters attached to this, with protection from this colour
+    aura_to: Option<u32>,
+    aura_color: Option<u8>,
+    /// colours and types of the source of the effect that is happening
+    pub src_of: Option<(u8, u8)>,
+    /// how the creature about to be saved would go; `sweep`: to something that doesn't target it
+    doom: Option<How>,
+    sweep: bool,
     // --- shigeki
     // --- end
 }
@@ -573,6 +617,7 @@ impl Game {
                 // --- hapatra
                 // --- alexios
                 // --- lightpaws
+                cast_all: 0, cast_non: 0, poison: 0, law: 0, grace: None, hexed: false, no_dmg: 0,
                 // --- shigeki
                 // --- end
             }
@@ -585,6 +630,8 @@ impl Game {
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
             face_down: None, phased: vec![], returns: vec![], draws: vec![], countered_by: None, unblocked: vec![], ending: false,
+            // --- lightpaws
+            law: 0, place: None, casting: false, aura_to: None, aura_color: None, src_of: None, doom: None, sweep: false,
         }
     }
     /// Turns k random cards of p's library that are among `cut` into random ones of `add`, in place: the shuffle stays the same,
@@ -612,6 +659,8 @@ impl Game {
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
             face_down: None, phased: self.phased.clone(), returns: self.returns.clone(), draws: self.draws.clone(), countered_by: None, unblocked: self.unblocked.clone(), ending: false,
+            // --- lightpaws
+            law: self.law, place: None, casting: false, aura_to: self.aura_to, aura_color: self.aura_color, src_of: self.src_of, doom: self.doom, sweep: self.sweep,
         }
     }
     pub fn def(&self, c: CardId) -> &'static Card {
@@ -659,6 +708,8 @@ impl Game {
     pub fn fits(&self, f: &Filter, v: &View, me: u8, me_id: u32) -> bool {
         matches(f, v, me, me_id, self.deck(me).tribe)
             && (!f.0.iter().any(|x| x.bearer) || self.idx(me_id).map_or(false, |i| self.bf[i].attached == v.id))
+            && (!f.0.iter().any(|x| x.fighting) || self.idx(v.id).is_some_and(|i| self.bf[i].attacking.is_some() || self.bf[i].blocking))
+            && (!f.0.iter().any(|x| x.snow) || self.def(v.card).snow)
     }
     /// `fits` for the permanent at i; most are ruled out without making a view.
     pub fn fits_at(&self, f: &Filter, i: usize, me: u8, me_id: u32) -> bool {
@@ -710,7 +761,7 @@ impl Game {
             Num::OppGyCount(f) => self.opps(c.ctrl).iter().map(|&q| self.pl[q as usize].gy.iter().filter(|&&k| self.fits(f, &self.plain_view(k, q), c.ctrl, 0)).count() as i32).sum(),
             Num::DevotionBlack => self.bf.iter().filter(|m| m.ctrl == c.ctrl).map(|m| self.def(m.card).cost.c[2] as i32).sum(),
             Num::NonbasicDiscount => {
-                let basic = |m: &Perm| matches!(self.def(m.card).name.as_str(), "Plains" | "Island" | "Swamp" | "Mountain" | "Forest");
+                let basic = |m: &Perm| self.def(m.card).types & BASIC != 0;
                 let many = self.opps(c.ctrl).iter().any(|&q| self.bf.iter().filter(|m| m.ctrl == q && m.types & LAND != 0 && !basic(m)).count() >= 4);
                 if many { 4 } else { 0 }
             }
@@ -818,6 +869,13 @@ impl Game {
             // --- hapatra
             // --- alexios
             // --- lightpaws
+            Cond::ItWasCast => self.idx(c.it.id).map_or(true, |i| self.bf[i].was_cast),
+            Cond::WasCast => self.idx(c.src.id).map_or(true, |i| self.bf[i].was_cast),
+            Cond::AttacksAlone => self.bf.iter().filter(|m| m.attacking.is_some()).count() == 1,
+            Cond::OppMoreLands => {
+                let n = |q: u8| self.bf.iter().filter(|m| m.ctrl == q && m.types & LAND != 0).count();
+                self.opps(me).iter().any(|&q| n(q) > n(me))
+            }
             // --- shigeki
             // --- end
         }
@@ -855,11 +913,12 @@ impl Game {
         let n = self.bf.len();
         // what is attached to what
         let mut worn: Vec<(usize, usize, &'static Equip)> = vec![];
+        if self.db.any_wear { self.loosen() }
         for i in 0..n {
             if self.bf[i].attached == 0 { continue }
             let Some(e) = &self.def(self.bf[i].card).r.equip else { continue };
             match self.idx(self.bf[i].attached) {
-                Some(j) if (e.aura.is_some() || self.bf[j].ctrl == self.bf[i].ctrl) && (self.bf[j].types & CREATURE != 0 || e.moon) && self.bf[j].tprot & self.def(self.bf[i].card).colors == 0 => worn.push((i, j, e)),
+                Some(j) if (e.aura.is_some() || self.bf[j].ctrl == self.bf[i].ctrl) && (self.bf[j].types & CREATURE != 0 || e.moon || e.land || e.gild) && self.bf[j].tprot & self.def(self.bf[i].card).colors == 0 => worn.push((i, j, e)),
                 _ => self.bf[i].attached = 0,
             }
         }
@@ -869,6 +928,7 @@ impl Game {
             let m = &mut self.bf[i];
             let (card, ctrl, id) = (m.card, m.ctrl, m.id);
             let d = &self.db.cards[card as usize];
+            (m.aprot, m.gilded) = (0, false);
             // the quick way for most permanents; tests compare it with the long way below, so extend both
             let quick = d.plain && m.imprint.is_none() && !m.borg && !m.robot && m.csub.is_none() && m.ckw == 0 && !worn.iter().any(|w| w.1 == i);
             if quick {
@@ -903,6 +963,8 @@ impl Game {
                 if e.blank { (blank, kw, subs) = (true, 0, 0) }
                 if e.blank && !e.sub.is_empty() { types = CREATURE }
                 if !e.sub.is_empty() { subs |= sub_bit(&e.sub) }
+                if e.artifact { types |= ARTIFACT }
+                if e.gild { (blank, kw, subs, types) = (true, 0, sub_bit(&e.sub), ARTIFACT) }
                 if e.moon { (moon, blank, kw, subs, types) = (true, true, 0, 0, LAND) }
             }
             if !blank {
@@ -1023,6 +1085,8 @@ impl Game {
         // --- hapatra
         // --- alexios
         // --- lightpaws
+        if self.db.any_wear { self.worn_extras() }
+        if self.db.any_law { self.find_laws() }
         // --- shigeki
         // --- end
     }
@@ -1042,6 +1106,7 @@ impl Game {
             .filter(|(_, l)| spell.map_or(false, |v| self.fits(&l.only, v, p, 0))).collect();
         let convoke = spell.map_or(false, |v| v.id == 0 && self.def(v.card).r.convoke);
         let mut drums = usize::MAX;
+        let stony = self.law & STONY != 0;
         for (i, m) in self.bf.iter().enumerate() {
             if m.ctrl != p || m.tapped || m.id == skip { continue }
             let d = self.def(m.card);
@@ -1062,6 +1127,11 @@ impl Game {
                 // in someone else's turn creatures before lands, which may still pay for something
                 let own = self.active == p;
                 out.push(Source { i, mask: if k == 0 { 32 } else { k }, n: 1, sac: false, creature: own, haste: !own, keep: false, each: false, filter: None, gate: None, life: 0, energy: None, spent: 0, same: false });
+                continue;
+            }
+            if stony && m.types & ARTIFACT != 0 { continue }
+            if m.gilded {
+                out.push(Source { i, mask: id_mask, n: 1, sac: true, creature: false, haste: false, keep: false, each: false, filter: None, gate: None, life: 0, energy: None, spent: 0, same: false });
                 continue;
             }
             if grant.is_none() && lend.is_none() && !island && (d.r.mana.is_empty() || m.blank) { continue }
@@ -1095,6 +1165,8 @@ impl Game {
                     continue;
                 }
                 if a.per_charge && m.charge <= 0 { continue }
+                let an = a.count.as_ref().map_or(a.n, |k| a.n * self.num(k, &self.ctx(p, self.view(i))));
+                if an <= 0 { continue }
                 let was = mask;
                 mask |= match a.c.as_str() {
                     "any" => id_mask,
@@ -1113,7 +1185,7 @@ impl Game {
                     continue;
                 }
                 (each, filter, life) = (a.each, pay, life.max(a.life));
-                n = n.max(if a.per_charge { a.n * m.charge } else { a.n });
+                n = n.max(if a.per_charge { a.n * m.charge } else { an });
                 same |= a.same;
                 sac = a.sac;
                 haste |= a.haste.as_ref().map_or(false, |f| spell.map_or(false, |v| v.id == 0 && self.fits(f, v, p, 0)));
@@ -1146,7 +1218,7 @@ impl Game {
         // Orb of Dragonkind: {1} from elsewhere, then two mana for this only (so not for a cost of 1)
         if let (true, Some(v)) = (cost.mv() >= 2, spell) {
             let orb = self.bf.iter().position(|m| m.ctrl == p && !m.tapped && !m.blank && m.id != skip && self.def(m.card).r.mana.iter()
-                .any(|a| a.feed && (v.id == 0 || a.abil) && a.only.as_ref().map_or(true, |f| self.fits(f, v, p, 0))));
+                .any(|a| a.feed && self.law & STONY == 0 && (v.id == 0 || a.abil) && a.only.as_ref().map_or(true, |f| self.fits(f, v, p, 0))));
             if let Some(o) = orb {
                 let one = Cost { g: 1, ..Cost::default() };
                 if let Some(Paid { mut used, pool, .. }) = self.plan_from(self.sources(p, None, skip), pool, &one) {
@@ -1385,13 +1457,15 @@ impl Game {
         for i in used {
             self.bf[i].tapped = true;
             self.bf[i].charge += self.def(self.bf[i].card).r.mana.iter().map(|a| a.charge).sum::<i32>();
+            if self.bf[i].gilded { gone.push(self.bf[i].id); continue }
             if self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac || a.charge < 0 && self.bf[i].charge <= 0) { gone.push(self.bf[i].id) }
             if self.def(self.bf[i].card).r.mana.iter().any(|a| a.taps_creature) { drums += 1 }
         }
         for _ in 0..drums { if let Some(&i) = self.drummers(p).first() { self.bf[i].tapped = true } }
         for &id in &gone {
             let v = self.view(self.idx(id).unwrap());
-            self.emit(Ev::Grave, v, p);
+            if self.bf[self.idx(id).unwrap()].gilded { let i = self.idx(id).unwrap(); self.leave(i, How::Sacrifice); continue }
+            if self.law & NO_GRAVEYARD == 0 { self.emit(Ev::Grave, v, p) }
         }
         self.bf.retain(|m| !gone.contains(&m.id));
         haste
@@ -1674,7 +1748,8 @@ impl Game {
         let own = if self.bf[i].blank { None } else { self.def(self.bf[i].card).r.ward };
         let q = self.bf[i].ctrl;
         self.bf.iter().filter(|m| m.ctrl == q && !m.blank).filter_map(|m| self.def(m.card).r.grant_ward.as_ref().map(|g| (m.id, g)))
-            .filter(|(id, g)| self.fits(&g.0, &self.view(i), q, *id)).map(|(_, g)| g.1).fold(own, |a, b| Some(match a {
+            .filter(|(id, g)| self.fits(&g.0, &self.view(i), q, *id)).map(|(_, g)| g.1)
+            .chain(self.bf.iter().filter(|m| self.db.any_wear && m.attached == self.bf[i].id && !m.blank).filter_map(|m| self.def(m.card).r.equip.as_ref().and_then(|e| e.ward))).fold(own, |a, b| Some(match a {
                 Some(mut k) => { for c in 0..5 { k.c[c] += b.c[c] } k.g += b.g; k }
                 None => b,
             }))
@@ -1682,7 +1757,7 @@ impl Game {
     pub fn discard_worst(&mut self, p: u8) -> Option<CardId> {
         let i = self.worst_card(p)?;
         let c = self.pl[p as usize].hand.remove(i);
-        self.pl[p as usize].gy.push(c);
+        self.to_gy(p, c);
         say!(self, "    {} discards {}", self.name(p), self.def(c).name);
         Some(c)
     }
@@ -1697,6 +1772,9 @@ impl Game {
         let as_copy = self.token_copy.take();
         let borg = std::mem::take(&mut self.assimilating);
         let face_down = self.face_down.take();
+        let (place, cast) = (self.place.take(), std::mem::take(&mut self.casting));
+        if self.law & (CAGED | JAILED | PRIEST) != 0 && as_copy.is_none() && !myriad && self.barred(card, face_down, owner, place, cast) { self.from_hand = false; return id }
+        let tapped = tapped || self.law_taps(ctrl, def.types);
         let mut m = Perm {
             id, card, owner, ctrl, tapped: tapped || def.r.tapped, sick: true, counters: 0, charge: 0, dmg: 0,
             deathtouched: false, attached: 0, attacking, attacked: false, myriad, copy: as_copy.is_some(), until: as_copy.flatten(), hidden: None, orig: face_down, tp: 0,
@@ -1723,6 +1801,7 @@ impl Game {
             // --- hapatra
             // --- alexios
             // --- lightpaws
+            was_cast: cast, born: self.turn, chosen: 0, aprot: 0, blocking: false, gilded: false, tshun: 0, ttoxic: 0,
             // --- shigeki
             // --- end
         };
@@ -1765,7 +1844,7 @@ impl Game {
         if def.types & LAND == 0 { self.pl[ctrl as usize].entered += 1 }
         if !def.r.chapters.is_empty() { self.bf[i].charge = x.max(1) }
         if let Some(q) = def.r.equip.as_ref().filter(|q| q.aura.is_some()) {
-            match self.pick_aura_target(ctrl, q, id) {
+            match self.aura_to.take().map_or_else(|| self.pick_aura_target(ctrl, q, id), |t| self.idx(t).filter(|&j| self.wearable(q, j, ctrl))) {
                 Some(j) => {
                     say!(self, "    {} enchants {} ({})", def.name, self.def(self.bf[j].card).name, self.name(self.bf[j].ctrl));
                     self.bf[i].attached = self.bf[j].id;
@@ -1812,6 +1891,8 @@ impl Game {
         // --- hapatra
         // --- alexios
         // --- lightpaws
+        if let (Some(q), true) = (&def.r.equip, self.bf[i].attached != 0) { if q.prot_choice { self.choose_guard(id) } }
+        let i = self.idx(id).unwrap();
         // --- shigeki
         // --- end
         self.refresh();
@@ -1850,7 +1931,7 @@ impl Game {
         let l = &self.pl[p as usize].library;
         let mut seen: Vec<CardId> = vec![];
         let mut all: Vec<(f32, usize)> = vec![];
-        for (k, &card) in l.iter().enumerate() {
+        for (k, &card) in l.iter().enumerate().skip(self.search_from(p)) {
             if seen.contains(&card) { continue }
             seen.push(card);
             if !self.fits(f, &self.card_view(card, p), p, 0) { continue }
@@ -1884,6 +1965,7 @@ impl Game {
     pub fn leave(&mut self, i: usize, how: How) {
         let v = self.view(i);
         if matches!(how, How::Destroy | How::Sacrifice) {
+            if self.law & NO_GRAVEYARD != 0 { return self.leave(i, How::Exile) }
             if let Some(p) = self.exiled_instead(&v) {
                 self.leave(i, How::Exile);
                 self.enter(self.db.index["Zombie 2/2"], p, p, 0, false, false, None);
@@ -1908,14 +1990,15 @@ impl Game {
         let mut gone: Vec<(u32, Option<u8>)> = vec![];
         for &id in ids {
             let Some(i) = self.idx(id) else { continue };
-            if how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0 { continue }
+            if how == How::Destroy && (self.bf[i].kw & INDESTRUCTIBLE != 0 || self.db.any_wear && self.umbra_saves(i)) { continue }
+            let Some(i) = self.idx(id) else { continue };
             let v = self.view(i);
             say!(self, "    {:?} {} ({})", how, self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).name, self.name(self.bf[i].owner));
-            gone.push((id, if dies { self.exiled_instead(&v) } else { None }));
+            gone.push((id, if dies && self.law & NO_GRAVEYARD == 0 { self.exiled_instead(&v) } else { None }));
         }
         for &(id, instead) in &gone {
             let v = self.view(self.idx(id).unwrap());
-            let grave = dies && instead.is_none();
+            let grave = dies && instead.is_none() && self.law & NO_GRAVEYARD == 0;
             if grave && v.types & CREATURE != 0 {
                 self.emit(Ev::DieSelf, v, v.ctrl);
                 self.emit(Ev::Die, v, v.ctrl);
@@ -1927,7 +2010,7 @@ impl Game {
             }
         }
         for &(id, instead) in &gone {
-            let i = self.idx(id).unwrap();
+            let Some(i) = self.idx(id) else { continue };
             let m = self.bf.remove(i);
             self.put(&m, if instead.is_some() { How::Exile } else { how });
         }
@@ -1956,6 +2039,7 @@ impl Game {
         // --- hapatra
         // --- alexios
         // --- lightpaws
+        let how = if self.law & NO_GRAVEYARD != 0 && matches!(how, How::Destroy | How::Sacrifice) { How::Exile } else { how };
         // --- shigeki
         // --- end
         if self.def(card).token || m.myriad || m.copy { return }
@@ -1994,6 +2078,8 @@ impl Game {
     }
     pub fn emit_n(&mut self, ev: Ev, it: View, that: u8, n: i32) {
         if ev == Ev::Die { self.died = true }
+        // --- lightpaws
+        if self.law & QUIET != 0 && matches!(ev, Ev::Enter | Ev::EnterSelf) && it.types & (ARTIFACT | CREATURE) != 0 { return }
         let bit = 1u64 << ev as u32;
         let own = matches!(ev, Ev::EnterSelf | Ev::DieSelf | Ev::AttackSelf | Ev::HitSelf | Ev::GraveSelf | Ev::DealtSelf | Ev::Excess);
         // Veyran: what triggers for its controller's instants and sorceries does so once more
@@ -2098,6 +2184,7 @@ impl Game {
                 self.leave(if rank(&self.bf[j]) > rank(m) { j } else { i }, How::Destroy);
             }
         }
+        if self.db.any_wear { self.umbras() }
         let dying: Vec<u32> = self.bf.iter().filter(|m| m.types & CREATURE != 0
             && (m.t <= 0 || (m.kw & INDESTRUCTIBLE == 0 && (m.deathtouched || m.dmg >= m.t)))).map(|m| m.id).collect();
         if !dying.is_empty() {
@@ -2106,14 +2193,17 @@ impl Game {
                 let i = self.idx(id).unwrap();
                 let v = self.view(i);
                 say!(self, "    {} ({}) dies", self.def(v.card).name, self.name(v.ctrl));
-                match self.exiled_instead(&v) {
+                let rip = self.law & NO_GRAVEYARD != 0;
+                match self.exiled_instead(&v).filter(|_| !rip) {
                     Some(p) => exiled.push((id, p)),
+                    None if rip => {}
                     None => {
                         self.emit(Ev::DieSelf, v, v.ctrl);
                         self.emit(Ev::Die, v, v.ctrl);
                     }
                 }
                 self.emit(Ev::Leave, v, v.ctrl);
+                if rip { continue }
                 self.emit(Ev::GraveSelf, v, v.ctrl);
                 if !exiled.iter().any(|x| x.0 == id) { self.emit(Ev::Grave, v, v.ctrl) }
             }
@@ -2154,7 +2244,7 @@ impl Game {
         while let Some(i) = self.bf.iter().position(|m| m.types & PLANESWALKER != 0 && m.charge <= 0) { self.leave(i, How::Destroy) }
         for p in 0..self.pl.len() {
             if self.pl[p].alive && self.has(p as u8, |r| r.cant_lose) { continue }
-            if self.pl[p].alive && (self.pl[p].life <= 0 || self.pl[p].cmd_dmg.iter().any(|&d| d >= 21)) {
+            if self.pl[p].alive && (self.pl[p].life <= 0 || self.pl[p].poison >= 10 || self.pl[p].cmd_dmg.iter().any(|&d| d >= 21)) {
                 say!(self, "*** {} is out", self.name(p as u8));
                 self.pl[p].alive = false;
                 self.pl[p].out_turn = self.turn;
@@ -2168,7 +2258,9 @@ impl Game {
         if self.pl.iter().filter(|p| p.alive).count() <= 1 { self.over = true }
     }
     pub fn dmg_player(&mut self, q: u8, n: i32, src: &View, combat: bool) {
-        if n <= 0 || !self.pl[q as usize].alive { return }
+        if n <= 0 || !self.pl[q as usize].alive || src.kw & MUTE != 0 { return }
+        if self.db.any_wear { if let Some(i) = self.takes_for(q).and_then(|t| self.idx(t)) { return self.dmg_perm(i, n, src) } }
+        if self.db.any_toxic && combat { self.pl[q as usize].poison += self.toxic(src) }
         let n = n * self.times(src, q);
         self.pl[q as usize].life -= n;
         self.pl[q as usize].dmg_turn += n;
@@ -2179,6 +2271,10 @@ impl Game {
         if combat && self.monarch == Some(q) { self.set_monarch(src.ctrl) }
     }
     pub fn dmg_perm(&mut self, i: usize, n: i32, src: &View) {
+        if self.db.any_wear {
+            if let Some(j) = self.pl[self.bf[i].ctrl as usize].grace.filter(|&g| g != self.bf[i].id).and_then(|g| self.idx(g)) { return self.dmg_perm(j, n, src) }
+        }
+        if src.kw & MUTE != 0 || self.guarded(i, src.colors, src.types) || self.pl[self.bf[i].ctrl as usize].no_dmg & src.colors != 0 && self.bf[i].types & CREATURE != 0 { return }
         if n <= 0 || self.bf[i].tprot & src.colors != 0 || (self.bf[i].kw & PROTECTION != 0 && src.colors != 0) { return }
         let n = n * self.times(src, self.bf[i].ctrl);
         if self.bf[i].types & PLANESWALKER != 0 {
@@ -2232,7 +2328,7 @@ impl Game {
         }
         self.respond_protect(id);
         let i = self.idx(id)?;
-        (self.bf[i].kw & HEXPROOF == 0).then_some(i)
+        (self.bf[i].kw & HEXPROOF == 0 && self.src_of.map_or(true, |(k, t)| self.bf[i].tshun & k == 0 && !self.guarded(i, k, t))).then_some(i)
     }
     /// Its controller saves it with an instant, if there is one and it is worth it. Only in real games and playouts:
     /// a pilot trying a play doesn't know the others' hands.
@@ -2241,7 +2337,9 @@ impl Game {
         let q = self.bf[i].ctrl;
         if self.depth == 0 && self.escape(i) { return }
         if self.depth > 0 || self.perm_value(i) < 5.0 { return }
+        if self.db.any_wear && self.shelter(id) { return }
         let mut hold = self.protectors(q);
+        if self.db.any_wear { hold.retain(|&h| self.saves(self.pl[q as usize].hand[h], i)) }
         hold.retain(|&h| self.def(self.pl[q as usize].hand[h]).r.protect_f.as_ref().map_or(true, |f| self.fits(f, &self.view(i), q, 0)));
         if let Some(&h) = hold.first() { return self.protect(q, h, id) }
         // or back to hand with an ability (Aether Spellbomb)
@@ -2345,18 +2443,21 @@ impl Game {
         self.pay(q, &cost, Some(&v), 0);
         self.pl[q as usize].hand.remove(h);
         if self.countered(q, card, 0) {
-            if self.countered_by.take().is_some_and(|b| b.1) { self.pl[q as usize].gone.push(card) } else { self.pl[q as usize].gy.push(card) }
+            if self.countered_by.take().is_some_and(|b| b.1) { self.pl[q as usize].gone.push(card) } else { self.to_gy(q, card) }
             return;
         }
         self.on_cast(v, q, 0);
-        self.pl[q as usize].gy.push(card);
+        if self.def(card).types & PERMANENT != 0 { return self.protect_aura(q, card, id) }
+        self.to_gy(q, card);
         if let Some(i) = self.idx(id) { self.bf[i].tkw |= r.protect.0 }
         if r.protect_all {
             let kw = r.protect.0 | if self.cond(&Cond::Commander, &self.ctx(q, v)) { r.protect_more.0 } else { 0 };
             for m in self.bf.iter_mut().filter(|m| m.ctrl == q && m.types & CREATURE != 0) { m.tkw |= kw }
         }
+        if !r.tiers.is_empty() || !r.prevents.is_empty() { self.protect_more(q, card) }
         self.refresh();
         let mut c = self.ctx(q, v);
+        if let (Some(i), true) = (self.idx(id), r.protect_f.is_some()) { c.it = self.view(i) }
         if more || r.protect_f.is_some() { self.run(&r.spell, &mut c) } else {
             // Tamiyo's Safekeeping: the rest of the spell
             for fx in &r.spell { if let Fx::Life { .. } = fx { self.apply(fx, &mut c) } }
@@ -2365,7 +2466,9 @@ impl Game {
     pub fn run(&mut self, fxs: &'static [Fx], c: &mut Ctx) {
         for fx in fxs {
             if self.over { return }
+            let was = self.src_of.replace((c.src.colors, c.src.types));
             self.apply(fx, c);
+            self.src_of = was;
             self.refresh();
             if std::mem::take(&mut self.pl[c.ctrl as usize].no_target) { return }
         }
@@ -2404,7 +2507,7 @@ impl Game {
                             c.it = self.view(i);
                             let (id, q) = (self.bf[i].id, self.bf[i].ctrl);
                             if q != me && self.bf[i].types & CREATURE != 0 && self.bf[i].dmg + n >= self.bf[i].t { self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.leave(i, How::Destroy) }) }
-                            if let Some(i) = self.idx(id).and_then(|i| self.targeted(i, me)) { self.dmg_perm(i, n, &from) }
+                            if let Some(i) = self.idx(id).and_then(|i| { self.doom = Some(How::Destroy); let k = self.targeted(i, me); self.doom = None; k }) { self.dmg_perm(i, n, &from) }
                         }
                         None => {}
                     },
@@ -2421,7 +2524,7 @@ impl Game {
                 if matches!(to, Sel::Each(_)) && *how == How::Destroy && self.depth == 0 {
                     for q in 0..self.pl.len() as u8 {
                         let best = ids.iter().filter_map(|&x| self.idx(x)).filter(|&i| self.bf[i].ctrl == q).max_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b)));
-                        if let Some(i) = best { self.respond_protect(self.bf[i].id) }
+                        if let Some(i) = best { (self.doom, self.sweep) = (Some(*how), true); self.respond_protect(self.bf[i].id); (self.doom, self.sweep) = (None, false) }
                     }
                 }
                 if let (Sel::Each(f), 0) = (to, self.depth) {
@@ -2452,9 +2555,12 @@ impl Game {
                         if q != me { self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.leave(i, *how) }) }
                         let Some(j) = self.idx(id) else { self.pl[me as usize].no_target = true; continue };
                         i = j;
-                        match self.targeted(i, me) { Some(k) => i = k, None => { self.pl[me as usize].no_target = true; continue } }
+                        self.doom = Some(*how);
+                        let still = self.targeted(i, me);
+                        self.doom = None;
+                        match still { Some(k) => i = k, None => { self.pl[me as usize].no_target = true; continue } }
                     }
-                    if *how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0 { continue }
+                    if *how == How::Destroy && (self.bf[i].kw & INDESTRUCTIBLE != 0 || self.db.any_wear && self.umbra_saves(i)) { continue }
                     let (card, owner) = (self.bf[i].orig.unwrap_or(self.bf[i].card), self.bf[i].owner);
                     say!(self, "    {:?} {} ({})", how, self.def(card).name, self.name(owner));
                     if *how == How::ExileUntil {
@@ -2468,6 +2574,7 @@ impl Game {
                         if let Some(top) = self.pop_top(owner) {
                             if self.def(top).types & PERMANENT != 0 {
                                 say!(self, "    {} gets {}", self.name(owner), self.def(top).name);
+                                self.place = Some(Place::Library);
                                 self.enter(top, owner, owner, 0, false, false, None);
                             } else {
                                 self.pl[owner as usize].library.push(top);
@@ -2565,7 +2672,7 @@ impl Game {
                 if let Some(k) = best {
                     let card = seen.remove(k);
                     say!(self, "    finds {}", self.def(card).name);
-                    if *to == To::Battlefield { self.enter(card, me, me, 0, false, false, None); } else { self.pl[me as usize].hand.push(card) }
+                    if *to == To::Battlefield { self.place = Some(Place::Library); self.enter(card, me, me, 0, false, false, None); } else { self.pl[me as usize].hand.push(card) }
                 }
                 self.to_bottom(me, seen);
             }
@@ -2580,6 +2687,7 @@ impl Game {
                     c.it = self.card_view(card, me);
                     if *to == To::Battlefield {
                         say!(self, "    returns {} to the battlefield", self.def(card).name);
+                        self.place = Some(Place::Graveyard);
                         let id = self.enter(card, me, me, 0, false, false, None);
                         if let Some(i) = self.idx(id) {
                             c.it = self.view(i);
@@ -2594,6 +2702,7 @@ impl Game {
             Fx::RegrowSelf { to, counters } => if let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.card) {
                 self.pl[me as usize].gy.remove(k);
                 if *to == To::Battlefield {
+                    self.place = Some(Place::Graveyard);
                     let id = self.enter(c.src.card, me, me, 0, false, false, None);
                     if let (true, Some(i)) = (*counters > 0, self.idx(id)) { self.add_counters(i, *counters) }
                 } else {
@@ -2711,7 +2820,7 @@ impl Game {
                     for _ in 0..n {
                         if let Some(k) = self.pop_top(q) {
                             c.n += self.def(k).mv; // Num "amount" afterwards: their total mana value
-                            self.pl[q as usize].gy.push(k)
+                            self.to_gy(q, k)
                         }
                     }
                 }
@@ -2764,7 +2873,7 @@ impl Game {
                 let Some(k) = self.pop_top(me) else { break };
                 if self.wants_on_top(me, k) { self.pl[me as usize].library.push(k); break }
                 say!(self, "    puts {} into the graveyard", self.def(k).name);
-                self.pl[me as usize].gy.push(k);
+                self.to_gy(me, k);
             },
             // --- colours
             Fx::Scry { n } => {
@@ -2778,6 +2887,7 @@ impl Game {
             Fx::Search { f, n, to, tapped, alike } => {
                 let n = self.num(n, c);
                 let f = &*f.at(c.x);
+                self.before_search(me);
                 let mut kind = 0;
                 for k in 0..n {
                     let Some(i) = self.search_choice(me, f, kind) else { break };
@@ -2786,7 +2896,7 @@ impl Game {
                     say!(self, "    finds {}", self.def(card).name);
                     match to {
                         To::Hand => self.pl[me as usize].hand.push(card),
-                        To::Battlefield => { self.enter(card, me, me, 0, *tapped, false, None); }
+                        To::Battlefield => { self.place = Some(Place::Library); self.enter(card, me, me, 0, *tapped, false, None); }
                     }
                     let _ = k;
                 }
@@ -2888,7 +2998,7 @@ impl Game {
                 for id in ids {
                     let Some(i) = self.idx(id) else { continue };
                     say!(self, "    destroys {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
-                    self.leave(i, How::Destroy);
+                    if !(self.db.any_wear && self.umbra_saves(i)) { self.leave(i, How::Destroy) }
                 }
             }
             Fx::DiscardUnless { n, f } => {
@@ -2898,7 +3008,7 @@ impl Game {
                 let go = |g: &mut Game, k: usize| if let Some(&k) = all.get(k) {
                     let card = g.pl[me as usize].hand.remove(k);
                     say!(g, "    discards {}", g.def(card).name);
-                    g.pl[me as usize].gy.push(card);
+                    g.to_gy(me, card);
                 } else {
                     for _ in 0..*n { g.discard_worst(me); }
                 };
@@ -3058,7 +3168,7 @@ impl Game {
                 let mut left = self.num(n, c);
                 let w = self.weights(me);
                 // a player who dies from it first
-                let open = |g: &Game| g.opps(me).into_iter().filter(|&q| *any && !g.has(q, |r| r.player_hexproof)).collect::<Vec<u8>>();
+                let open = |g: &Game| g.opps(me).into_iter().filter(|&q| *any && !g.veiled(q)).collect::<Vec<u8>>();
                 if let Some(q) = open(self).into_iter().filter(|&q| self.pl[q as usize].life <= left).max_by(|&a, &b| w[a as usize].total_cmp(&w[b as usize])) {
                     let l = self.pl[q as usize].life;
                     say!(self, "    {l} damage to {}", self.name(q));
@@ -3163,6 +3273,7 @@ impl Game {
                 if let Some(k) = best {
                     let card = seen.remove(k);
                     say!(self, "    puts {} onto the battlefield", self.def(card).name);
+                    self.place = Some(Place::Library);
                     self.enter(card, me, me, 0, false, false, None);
                 }
                 self.to_bottom(me, seen);
@@ -3172,6 +3283,7 @@ impl Game {
                 while let Some(card) = self.pop_top(me) {
                     if self.def(card).types & LAND != 0 {
                         say!(self, "    {} enters tapped", self.def(card).name);
+                        self.place = Some(Place::Library);
                         self.enter(card, me, me, 0, true, false, None);
                         break;
                     }
@@ -3205,7 +3317,7 @@ impl Game {
                         let v: Vec<i32> = g.deck(q).cards.iter().map(|&k| g.def(k)).filter(|d| d.types & CREATURE != 0).map(|d| d.mv).collect();
                         v.iter().sum::<i32>() * 100 / v.len().max(1) as i32
                     };
-                    let q = self.opps(me).into_iter().filter(|&q| !self.has(q, |r| r.player_hexproof)).max_by_key(|&q| (!self.pl[q as usize].library.is_empty(), size(self, q)));
+                    let q = self.opps(me).into_iter().filter(|&q| !self.veiled(q)).max_by_key(|&q| (!self.pl[q as usize].library.is_empty(), size(self, q)));
                     if let Some(q) = q {
                         let (card, rest) = self.until_creature(q);
                         self.to_bottom(q, rest);
@@ -3292,7 +3404,7 @@ impl Game {
                     v.sort_by_key(|x| -x);
                     (v.iter().take(3).sum::<i32>(), g.pl[q as usize].gy.len())
                 };
-                let q = self.opps(me).into_iter().filter(|&q| !self.has(q, |r| r.player_hexproof)).max_by_key(|&q| worth(self, q));
+                let q = self.opps(me).into_iter().filter(|&q| !self.veiled(q)).max_by_key(|&q| worth(self, q));
                 if let (Some(q), Some(i)) = (q, self.idx(c.src.id)) {
                     say!(self, "    exiles {}'s graveyard", self.name(q));
                     let gy = std::mem::take(&mut self.pl[q as usize].gy);
@@ -3307,7 +3419,7 @@ impl Game {
                     say!(self, "    {} to hand", self.def(card).name);
                     self.pl[me as usize].hand.push(card);
                 }
-                self.pl[me as usize].gy.extend(seen);
+                for k in seen { self.to_gy(me, k) }
             }
             Fx::DiscardThen { f, then } => {
                 let all = self.discard_options(me, f);
@@ -3317,7 +3429,7 @@ impl Game {
                 let go = |g: &mut Game, k: usize| {
                     let card = g.pl[me as usize].hand.remove(all[k]);
                     say!(g, "    {} discards {}", g.name(me), g.def(card).name);
-                    g.pl[me as usize].gy.push(card);
+                    g.to_gy(me, card);
                     if g.fits(f, &g.card_view(card, me), me, 0) { g.run(then, &mut Ctx { that, ..g.ctx(me, src) }) }
                 };
                 let k = self.try_each(me, all.len(), go);
@@ -3619,6 +3731,7 @@ impl Game {
                     g.pl[me as usize].gy.remove(at);
                     g.spend_energy(me, g.def(card).mv);
                     say!(g, "    returns {} to the battlefield", g.def(card).name);
+                    g.place = Some(Place::Graveyard);
                     g.enter(card, me, me, 0, false, false, None);
                 };
                 let k = self.try_each(me, all.len() + 1, &go);
@@ -3652,6 +3765,7 @@ impl Game {
             }
             Fx::Unearth => if let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.card) {
                 self.pl[me as usize].gy.remove(k);
+                self.place = Some(Place::Graveyard);
                 let id = self.enter(c.src.card, me, me, 0, false, true, None);
                 if let Some(i) = self.idx(id) { (self.bf[i].until, self.bf[i].unearthed) = (Some(How::Exile), true) }
             },
@@ -3685,6 +3799,7 @@ impl Game {
                 self.pl[me as usize].gy = rest;
                 for card in back {
                     say!(self, "    returns {} to the battlefield", self.def(card).name);
+                    self.place = Some(Place::Graveyard);
                     self.enter(card, me, me, 0, false, false, None);
                 }
             }
@@ -3702,6 +3817,8 @@ impl Game {
             // --- hapatra
             // --- alexios
             // --- lightpaws
+            Fx::FetchAura | Fx::Extort { .. } | Fx::Shelter { .. } | Fx::TakesDamage | Fx::Withdraw | Fx::Replenish | Fx::CurioReturn
+            | Fx::SacSelfThen { .. } | Fx::PayFor { .. } | Fx::AttachIt | Fx::GyToBottom => self.apply_auras(fx, c),
             // --- shigeki
             // --- end
         }
@@ -3755,6 +3872,7 @@ impl Game {
                 let Some(card) = self.from_card(p, f) else { return false };
                 let d = self.def(card);
                 let x = if d.cost.x > 0 || d.r.kicker.is_some() || d.r.alt.is_some() || d.r.life_x || d.r.has_choice() || x == SNEAK { x } else { 0 };
+                if self.law != 0 && !self.may_cast(p, card, match f { From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), _ => None }) { return false }
                 if d.r.life_x && self.pl[p as usize].life <= x { return false }
                 if x == SNEAK && (d.r.sneak.is_none() || self.returnable(p).is_none()) { return false }
                 if d.r.has_choice() && !self.choice_ok(p, card, f, x) { return false }
@@ -3779,7 +3897,7 @@ impl Game {
                 let Some(i) = self.idx(id) else { return false };
                 let m = &self.bf[i];
                 let Some(a) = self.def(m.card).r.act.get(k as usize) else { return false };
-                if m.types & CREATURE != 0 && self.totem() { return false }
+                if m.types & CREATURE != 0 && self.totem() || self.law & STONY != 0 && m.types & ARTIFACT != 0 { return false }
                 let ready = !m.tapped && !(m.types & CREATURE != 0 && m.sick && m.kw & HASTE == 0);
                 m.ctrl == p && !m.blank && a.zone == Zone::Battlefield && (!a.tap || ready) && m.charge >= a.charge + if a.charge_x { x } else { 0 }
                     && !(a.once && m.used >> (16 + k) & 1 == 1)
@@ -3796,11 +3914,12 @@ impl Game {
                 let v = self.card_view(c, p);
                 a.zone == Zone::Hand && self.can_use(p, a, v, 0) && self.can_pay(p, &self.act_cost(p, a, v, 0), None, 0)
             })),
+            Action::Equip(e, _) if self.law & STONY != 0 && self.idx(e).is_some_and(|i| self.bf[i].types & ARTIFACT != 0) => false,
             Action::Equip(e, 0) => self.idx(e).map_or(false, |i| self.bf[i].ctrl == p && self.bf[i].attached != 0
                 && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some() && self.can_pay(p, &self.equip_cost(p, q), Some(&self.view(i)), 0))),
             Action::Equip(e, t) => {
                 let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) else { return false };
-                self.bf[i].ctrl == p && self.bf[j].ctrl == p && self.bf[i].attached != t && i != j && self.bf[j].kw & SHROUD == 0
+                self.bf[i].ctrl == p && self.bf[j].ctrl == p && self.bf[i].attached != t && i != j && self.bf[j].kw & SHROUD == 0 && !self.guarded(j, self.def(self.bf[i].card).colors, ARTIFACT)
                     && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && self.can_pay(p, &self.equip_cost(p, q), Some(&self.view(i)), 0))
             }
             Action::Cycle(h) => self.pl[p as usize].hand.get(h).map_or(false, |&c| {
@@ -3950,14 +4069,14 @@ impl Game {
                     let k = self.pl[p as usize].hand.iter().position(|&h| self.def(h).types & LAND != 0).unwrap();
                     let land = self.pl[p as usize].hand.remove(k);
                     say!(self, "    {} discards {}", self.name(p), self.def(land).name);
-                    self.pl[p as usize].gy.push(land);
+                    self.to_gy(p, land);
                 }
                 let v = self.spell_view(card, p, if d.cost.x > 0 { x } else { 0 }, matches!(f, From::Hand(_)));
                 self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: self.aim.take() });
                 if self.countered(p, card, x) {
                     let (by, exile) = self.countered_by.take().unwrap_or((p, false));
                     let steals = self.has(by, |r| r.steal_countered);
-                    if steals {} else if exile && f != From::Cmd { self.pl[owner as usize].gone.push(card) } else if f == From::Cmd { self.pl[p as usize].cmd_zone = true } else if !flash { self.pl[owner as usize].gy.push(card) } else { self.pl[owner as usize].gone.push(card) }
+                    if steals {} else if exile && f != From::Cmd { self.pl[owner as usize].gone.push(card) } else if f == From::Cmd { self.pl[p as usize].cmd_zone = true } else if !flash { self.to_gy(owner, card) } else { self.pl[owner as usize].gone.push(card) }
                     self.on_cast(v, p, x);
                     self.settle();
                     self.on_cast_copies(p, card, x, before, paid);
@@ -4035,7 +4154,7 @@ impl Game {
                     say!(self, "  put {} onto the battlefield", self.def(card).name);
                 } else {
                     say!(self, "  discard {} for its ability", self.def(card).name);
-                    self.pl[p as usize].gy.push(card);
+                    self.to_gy(p, card);
                 }
                 let mut c = self.ctx(p, v);
                 self.run(&ab.fx, &mut c);
@@ -4063,7 +4182,7 @@ impl Game {
                 let card = self.pl[p as usize].hand.remove(h);
                 self.pay(p, self.def(card).r.cycle.as_ref().unwrap(), None, 0);
                 say!(self, "  cycle {}", self.def(card).name);
-                self.pl[p as usize].gy.push(card);
+                self.to_gy(p, card);
                 let own = &self.def(card).r.cycle_do;
                 match &self.def(card).r.cycle_to {
                     _ if !own.is_empty() => {
@@ -4073,6 +4192,7 @@ impl Game {
                     }
                     None => self.draw(p, 1),
                     Some(f) => {
+                        self.before_search(p);
                         if let Some(k) = self.search_choice(p, f, 0) {
                             let c = self.pl[p as usize].library.remove(k);
                             self.pl[p as usize].hand.push(c);
@@ -4115,6 +4235,7 @@ impl Game {
     /// Crews Vehicles that hit harder than what has to be tapped for them.
     fn crew_vehicles(&mut self) {
         let p = self.active;
+        if self.law & STONY != 0 { return }
         for id in self.bf.iter().filter(|m| m.ctrl == p).map(|m| m.id).collect::<Vec<_>>() {
             let i = self.idx(id).unwrap();
             let m = &self.bf[i];
@@ -4153,6 +4274,7 @@ impl Game {
         for q in 0..self.pl.len() as u8 { if !self.pl[q as usize].alive { for m in &mut self.bf { m.goaded &= !(1 << q) } } }
         for q in &mut self.pl {
             q.spells = 0;
+            (q.cast_all, q.cast_non) = (0, 0);
             q.dmg_turn = 0;
             q.entered = 0;
             q.drawn = 0;
@@ -4292,6 +4414,7 @@ impl Game {
             let turn = self.turn;
             let q = &mut self.pl[i];
             (q.pool_spells, q.pool_stays) = (0, 0);
+            (q.grace, q.hexed, q.no_dmg) = (None, false, 0);
             q.surge.clear();
             q.jump.clear();
             let gone: Vec<(CardId, u8)> = q.exile.iter().filter(|e| e.until <= turn).map(|e| (e.card, e.owner)).collect();
@@ -4304,7 +4427,7 @@ impl Game {
             (m.tp, m.tt, m.tkw, m.tbase, m.tsub, m.crewed) = (0, 0, 0, None, 0, false);
             m.tset = [0, 0];
             if !m.stays && !m.turned { if let Some(o) = m.orig.filter(|&o| self.db.cards[o as usize].back != Some(m.card)) { (m.card, m.orig) = (o, None) } }
-            (m.tprot, m.tsafe, m.robot) = (0, 0, false);
+            (m.tprot, m.tsafe, m.robot, m.tshun, m.ttoxic) = (0, 0, false, 0, 0);
             m.csub = m.csub_after;
             // (a double-faced card stays the land it was played as)
         }
@@ -4497,6 +4620,7 @@ impl Game {
                 }
             }
             for (a, _, b) in &blocks { if let (false, Some(i)) = (b.is_empty(), self.idx(*a)) { self.bf[i].blocked = true } }
+            for (_, _, b) in &blocks { for &k in b { if let Some(i) = self.idx(k) { self.bf[i].blocking = true } } }
             self.settle();
             self.unblocked = blocks.iter().filter(|b| b.2.is_empty()).map(|b| b.0).collect();
             self.combat_window(p, Some(&blocks));
@@ -4504,12 +4628,13 @@ impl Game {
             for q in self.opps(p) { self.combat_window(q, Some(&blocks)) }
             if self.over { return }
             self.combat_damage(&blocks);
+            if self.has(p, |r| r.withdraws) { for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.attacking.is_some()) { m.tapped = false } }
         }
         self.end_combat();
     }
     pub fn end_combat(&mut self) {
         while let Some(i) = self.bf.iter().position(|m| m.myriad) { self.leave(i, How::Exile) }
-        for m in &mut self.bf { (m.attacking, m.at, m.blocked) = (None, 0, false) }
+        for m in &mut self.bf { (m.attacking, m.at, m.blocked, m.blocking) = (None, 0, false, false) }
         self.settle();
     }
     pub fn combat_damage(&mut self, blocks: &[(u32, u8, Vec<u32>)]) {
@@ -4531,7 +4656,7 @@ impl Game {
                 let alive: Vec<usize> = b.iter().filter_map(|&k| self.idx(k)).collect();
                 if v.attacking && deals(&self.bf[i], &struck) {
                     now.push(v.id);
-                    let mut left = if v.kw & DEALS_NONE != 0 { 0 } else { v.p.max(0) };
+                    let mut left = if v.kw & (DEALS_NONE | MUTE) != 0 { 0 } else { hits_for(&self.bf[i]).max(0) };
                     for (k, &j) in alive.iter().enumerate() {
                         let need = if v.kw & DEATHTOUCH != 0 { 1 } else { (self.bf[j].t - self.bf[j].dmg).max(0) };
                         let last = k + 1 == alive.len() && v.kw & TRAMPLE == 0;
@@ -4543,15 +4668,18 @@ impl Game {
                         if left > 0 && self.bf[i].at != 0 {
                             to_perm.push((self.bf[i].at, left, v));
                         } else if left > 0 {
+                            if let Some(t) = if self.db.any_wear { self.takes_for(*q) } else { None } { to_perm.push((t, left, v)); } else {
                             to_player.push((*q, left, v));
                             hits.push((v, *q));
+                            }
                         }
                     }
                 }
                 for &j in &alive {
+                    if self.bf[i].attacking.is_none() { break }
                     if deals(&self.bf[j], &struck) {
                         now.push(self.bf[j].id);
-                        to_perm.push((v.id, if self.bf[j].kw & DEALS_NONE != 0 { 0 } else { self.bf[j].p }, self.view(j)));
+                        to_perm.push((v.id, if self.bf[j].kw & (DEALS_NONE | MUTE) != 0 { 0 } else { hits_for(&self.bf[j]) }, self.view(j)));
                     }
                 }
             }

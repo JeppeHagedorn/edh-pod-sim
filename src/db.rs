@@ -51,6 +51,8 @@ keywords! {
     // --- hapatra
     // --- alexios
     // --- lightpaws
+    // protection from creatures / shadow / assigns combat damage equal to its toughness / all damage it would deal is prevented
+    PRO_CREATURES "protection_from_creatures" 49, SHADOW "shadow" 50, TOUGH_HITS "damage_by_toughness" 51, MUTE "damage_prevented" 52,
     // --- shigeki
     // --- end
 }
@@ -152,6 +154,9 @@ pub struct F {
     /// cast from hand / {X} in its mana cost
     pub from_hand: bool,
     pub has_x: bool,
+    pub snow: bool,
+    /// attacking or blocking
+    pub fighting: bool,
     /// "mv<=x": the X of the spell that searches (Search and Tutor only)
     pub mv_x: bool,
 }
@@ -216,6 +221,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             "this" => f.this = true,
             "from_hand" => f.from_hand = true,
             "has_x" => f.has_x = true,
+            "snow" => f.snow = true,
+            "fighting" => f.fighting = true,
             "mv<=x" => f.mv_x = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
@@ -460,6 +467,13 @@ pub enum Cond {
     // --- hapatra
     // --- alexios
     // --- lightpaws
+    /// "it" was cast / the source was cast (not put onto the battlefield)
+    ItWasCast,
+    WasCast,
+    /// one creature attacks
+    AttacksAlone,
+    /// an opponent controls more lands than you
+    OppMoreLands,
     // --- shigeki
     // --- end
 }
@@ -508,6 +522,7 @@ impl TryFrom<String> for Cond {
             // --- hapatra
             // --- alexios
             // --- lightpaws
+            "it_was_cast" => Cond::ItWasCast, "was_cast" => Cond::WasCast, "attacks_alone" => Cond::AttacksAlone, "opp_more_lands" => Cond::OppMoreLands,
             // --- shigeki
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
@@ -957,6 +972,29 @@ pub enum Fx {
     // --- hapatra
     // --- alexios
     // --- lightpaws
+    /// Light-Paws: an Aura from the library with mana value <= that of "it" and another name than each Aura you control, attached to the source
+    FetchAura,
+    /// may pay this: each opponent loses 1 life, you gain that much
+    Extort { cost: Cost },
+    /// a matching creature gets protection from a colour (`colorless`: or from colourless) until end of turn; `skitter`: instead
+    /// toxic 1, hexproof from the colour and unblockable by it. The pilot also uses it in response
+    Shelter { f: Filter, #[serde(default)] colorless: bool, #[serde(default)] skitter: bool },
+    /// damage to you and your permanents this turn is dealt to what the source is attached to
+    TakesDamage,
+    /// an attacking creature of yours leaves combat and untaps
+    Withdraw,
+    /// every enchantment card from your graveyard onto the battlefield; Auras with nothing to enchant stay
+    Replenish,
+    /// may return another permanent of yours that shares a permanent type with "it" to hand
+    CurioReturn,
+    /// may sacrifice the source; if you do, the rest
+    SacSelfThen { then: Vec<Fx> },
+    /// may pay this; if you do, the rest
+    PayFor { cost: Cost, then: Vec<Fx> },
+    /// "it" (an Equipment) is attached to a creature of yours
+    AttachIt,
+    /// a card from your graveyard on the bottom of your library
+    GyToBottom,
     // --- shigeki
     // --- end
 }
@@ -1183,6 +1221,9 @@ pub struct ManaAb {
     pub taps_creature: bool,
     /// all of it in one colour
     pub same: bool,
+    // --- lightpaws
+    /// that many times `n` (Serra's Sanctum)
+    pub count: Option<Num>,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -1233,6 +1274,53 @@ pub struct Equip {
     /// Aura: the permanent is a colourless land with "{T}: Add {C}" and nothing else
     #[serde(default)]
     pub moon: bool,
+    // --- lightpaws
+    /// protection from these colours ("BR"), or from one chosen as it enters
+    #[serde(default)]
+    pub prot: String,
+    #[serde(default)]
+    pub prot_choice: bool,
+    /// what this protection doesn't remove: "self", or "mine": your Auras and Equipment that were attached before it
+    #[serde(default)]
+    pub keeps: String,
+    #[serde(default)]
+    pub umbra: bool,
+    /// damage that would be dealt to you is dealt to the enchanted creature instead
+    #[serde(default)]
+    pub pariah: bool,
+    /// keywords in the turn it entered
+    #[serde(default)]
+    pub fresh_kw: Kw,
+    /// the permanent is a Treasure artifact and nothing else
+    #[serde(default)]
+    pub gild: bool,
+    /// (with `blank` and `sub`) it is an artifact creature
+    #[serde(default)]
+    pub artifact: bool,
+    /// it enchants a land
+    #[serde(default)]
+    pub land: bool,
+    /// what it enchants has ward
+    #[serde(default)]
+    pub ward: Option<Cost>,
+    /// only on a creature with another Aura
+    #[serde(default)]
+    pub needs_aura: bool,
+    #[serde(default)]
+    pub tough_if_vigilant: bool,
+    /// the pilot puts it on an opponent's creature
+    #[serde(default)]
+    pub harm: bool,
+    /// ... or on its own, where that isn't plain from P/T and keywords
+    #[serde(default)]
+    pub helps: bool,
+    /// the Aura's own colours, those of `prot` as bits, "enchant creature you control"
+    #[serde(skip)]
+    pub colors: u8,
+    #[serde(skip)]
+    pub guards: u8,
+    #[serde(skip)]
+    pub yours: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -1285,6 +1373,51 @@ pub struct Mode {
     pub cost: Cost,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Tier {
+    pub cost: Cost,
+    /// all your permanents, not one creature
+    pub all: bool,
+    pub life: i32,
+}
+/// Static restrictions, as bits. Those from OPP_TAPPED on concern only the opponents of the permanent's controller.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Laws(pub u32);
+/// one spell each turn for each player / one noncreature spell
+pub const ONE_SPELL: u32 = 1;
+pub const ONE_NONCREATURE: u32 = 2;
+/// creature cards in graveyards and libraries can't enter, no spells from graveyards and libraries
+pub const CAGED: u32 = 4;
+/// permanent cards in graveyards can't enter, no noncreature spells from graveyards and exile
+pub const JAILED: u32 = 8;
+/// what would go to a graveyard is exiled
+pub const NO_GRAVEYARD: u32 = 16;
+/// activated abilities of artifacts can't be activated, mana abilities neither
+pub const STONY: u32 = 32;
+/// a nontoken creature that would enter and wasn't cast is exiled
+pub const PRIEST: u32 = 64;
+/// artifacts and creatures entering don't cause abilities to trigger
+pub const QUIET: u32 = 128;
+/// artifacts and creatures enter tapped / nonbasic lands do / libraries are searched only four cards deep
+pub const OPP_TAPPED: u32 = 256;
+pub const OPP_LANDS_TAPPED: u32 = 512;
+pub const OPP_TOP_FOUR: u32 = 1024;
+impl<'de> Deserialize<'de> for Laws {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        let mut k = 0;
+        for w in s.split_whitespace() {
+            k |= match w {
+                "one_spell" => ONE_SPELL, "one_noncreature" => ONE_NONCREATURE, "caged" => CAGED, "jailed" => JAILED, "no_graveyard" => NO_GRAVEYARD,
+                "stony" => STONY, "priest" => PRIEST, "quiet" => QUIET, "opp_tapped" => OPP_TAPPED, "opp_lands_tapped" => OPP_LANDS_TAPPED,
+                "opp_top_four" => OPP_TOP_FOUR, _ => return Err(serde::de::Error::custom(format!("unknown law '{w}'"))),
+            }
+        }
+        Ok(Laws(k))
+    }
 }
 
 /// One entry of data/cards.json.
@@ -1482,6 +1615,19 @@ pub struct Rules {
     // --- hapatra
     // --- alexios
     // --- lightpaws
+    /// what nobody may do (or only opponents) while this is on the battlefield
+    pub laws: Laws,
+    /// a commander that kills by itself: the pilot's Auras go there, and its commander damage counts in everyone's judgement
+    pub voltron: bool,
+    pub toxic: i32,
+    /// has flash if this holds
+    pub flash_if: Option<Cond>,
+    /// tiered: one of these additional costs, with what comes on top of `protect` (the pilot takes the last it can pay for)
+    pub tiers: Vec<Tier>,
+    /// `protect` also gives the player hexproof and prevents damage from these colours to creatures this turn
+    pub prevents: String,
+    /// at the end of combat its controller's attackers untap (Reconnaissance after damage)
+    pub withdraws: bool,
     // --- shigeki
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
@@ -1514,6 +1660,7 @@ pub struct Card {
     pub extra: bool,
     /// the land it can be played as instead
     pub back: Option<CardId>,
+    pub snow: bool,
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -1602,8 +1749,16 @@ pub struct Db {
     pub any_double: bool,
     pub any_totem: bool,
     pub any_hits: bool,
+    // --- lightpaws
+    /// some card has `laws` / an Equipment or Aura with more than P/T and keywords (protection, umbra armor...) / a voltron commander / toxic
+    pub any_law: bool,
+    pub any_wear: bool,
+    pub any_voltron: bool,
+    pub any_toxic: bool,
 }
 
+/// "Basic Land", "Basic Snow Land"
+fn basic(ty: &str) -> bool { ty.starts_with("Basic ") && ty.split(' ').any(|w| w == "Land") }
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
 fn text_keywords(text: &str) -> u64 {
     let mut out = 0;
@@ -1667,7 +1822,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false, any_law: false, any_wear: false, any_voltron: false, any_toxic: false };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -1681,12 +1836,12 @@ impl Db {
                 let o = oracle.get(name).ok_or(format!("{name}: not in oracle.json"))?;
                 let cost: Cost = o.cost.clone().try_into()?;
                 let pt = |s: &Option<String>| s.as_deref().and_then(|x| x.parse().ok()).unwrap_or(0);
-                let vanilla = o.text.is_empty() || o.ty.starts_with("Basic Land");
+                let vanilla = o.text.is_empty() || basic(&o.ty);
                 let mut r = rules.get(name).cloned();
                 if r.is_none() && !vanilla {
                     db.unmapped.push(format!("{slug}: {name}"));
                 }
-                if o.ty.starts_with("Basic Land") {
+                if basic(&o.ty) {
                     let c = o.text.split("Add {").nth(1).and_then(|x| x.chars().next()).ok_or("basic land")?;
                     r = Some(Rules { mana: vec![ManaAb { n: 1, c: c.to_string(), ..Default::default() }], ..Default::default() });
                 }
@@ -1696,7 +1851,7 @@ impl Db {
             }
         }
         // each basic land once more, entering tapped (for experiments: `--swap`)
-        let mut basics: Vec<String> = db.index.keys().filter(|&n| oracle.get(n).is_some_and(|o| o.ty.starts_with("Basic Land"))).cloned().collect();
+        let mut basics: Vec<String> = db.index.keys().filter(|&n| oracle.get(n).is_some_and(|o| basic(&o.ty))).cloned().collect();
         basics.sort();
         for n in basics {
             let mut r = db.cards[db.index[&n] as usize].r.clone();
@@ -1708,6 +1863,12 @@ impl Db {
         for (c, b) in db.cards.iter_mut().zip(backs) { c.back = b }
         db.any_hits = db.cards.iter().any(|c| matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })));
         (db.any_rush, db.any_double, db.any_totem) = (db.cards.iter().any(|c| c.r.rush), db.cards.iter().any(|c| c.r.double_damage), db.cards.iter().any(|c| c.r.totem));
+        // --- lightpaws
+        let any = |f: &dyn Fn(&Card) -> bool| db.cards.iter().any(f);
+        let wear = |c: &Card| c.r.equip.as_ref().is_some_and(|e| e.guards != 0 || e.prot_choice || e.umbra || e.pariah || e.fresh_kw.0 != 0 || e.gild || e.artifact || e.land || e.ward.is_some() || e.needs_aura || e.tough_if_vigilant || e.yours)
+            || c.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::TakesDamage)));
+        let (law, wears, voltron, toxic) = (any(&|c| c.r.laws.0 != 0), any(&wear), any(&|c| c.r.voltron), any(&|c| c.r.toxic > 0));
+        (db.any_law, db.any_wear, db.any_voltron, db.any_toxic) = (law, wears, voltron, toxic);
         for (i, w) in SUBS.lock().unwrap().iter().enumerate() {
             if ["Equipment", "Vehicle", "Treasure", "Clue", "Food", "Aura", "Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&w.as_str()) { db.other_types |= 1 << i }
         }
@@ -1784,13 +1945,19 @@ impl Db {
         if r.crew.is_some() { e += 0.45 * (p + t) as f32 }
         e += 1.5 * r.attack_tax as f32;
         let engine = r.value.unwrap_or(e);
-        let hold = r.protect.0 != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
+        let hold = r.protect.0 != 0 && r.equip.is_none() || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
         let plain = r.pt.is_none() && r.station.is_none() && r.equip.as_ref().map_or(true, |e| e.reconfigure.is_none()) && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
         let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)))
             || r.spell.iter().chain(r.spree.iter().flat_map(|m| &m.fx)).any(|f| matches!(f, Fx::CopySpell { f: Some(_) } | Fx::Retarget));
         let extra = adds_combat(&r.spell) || r.spree.iter().any(|m| adds_combat(&m.fx)) || r.trig.iter().any(|t| t.on == Ev::EnterSelf && adds_combat(&t.fx));
+        // --- lightpaws
+        if let Some(e) = &mut r.equip {
+            e.colors = colors;
+            e.guards = COLORS.iter().enumerate().filter(|(_, c)| e.prot.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
+            e.yours = e.aura.as_ref().is_some_and(|f| f.0.iter().all(|f| f.who == Who::You));
+        }
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None,
+        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None, snow: left.contains("Snow"),
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -1821,6 +1988,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::EachOpp { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
+            Fx::SacSelfThen { then } | Fx::PayFor { then, .. } => check_tokens(db, card, vec![then])?,
             Fx::OppChooses { of } | Fx::ChooseAny { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}

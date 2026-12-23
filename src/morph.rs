@@ -62,6 +62,7 @@ impl Game {
                 let Some(card) = self.pop_top(q) else { continue };
                 say!(self, "    {} manifests a card", self.name(q));
                 self.face_down = Some(card);
+                self.place = Some(Place::Library);
                 self.enter(self.db.index["Manifest 2/2"], q, q, 0, false, false, None);
             },
             Fx::TurnInto { name, to } => for id in self.sel_perms(to, c) {
@@ -103,8 +104,10 @@ impl Game {
             }
             Fx::Tutor { f, gy, to, may } => {
                 let f = &*f.at(c.x);
+                if !*gy { self.before_search(me) }
+                let from = self.search_from(me);
                 let q = &self.pl[me as usize];
-                let mut cards: Vec<CardId> = if *gy { q.gy.clone() } else { q.library.clone() };
+                let mut cards: Vec<CardId> = if *gy { q.gy.clone() } else { q.library[from..].to_vec() };
                 cards.sort();
                 cards.dedup();
                 cards.retain(|&k| self.fits(f, &self.card_view(k, me), me, 0));
@@ -116,7 +119,7 @@ impl Game {
                 if let Some(card) = card {
                     let q = &mut self.pl[me as usize];
                     let l = if *gy { &mut q.gy } else { &mut q.library };
-                    let k = l.iter().position(|&x| x == card).unwrap();
+                    let k = l.iter().rposition(|&x| x == card).unwrap();
                     l.remove(k);
                     say!(self, "    {} {}", if *gy { "returns" } else { "finds" }, self.def(card).name);
                 }
@@ -219,7 +222,7 @@ impl Game {
             }
         }
         if self.log.is_some() { say!(self, "    {} reveals {}", self.name(p), if found.is_empty() { "nothing that fits".into() } else { found.iter().map(|&k| self.def(k).name.as_str()).collect::<Vec<_>>().join(", ") }) }
-        for k in found { self.enter(k, p, p, 0, false, false, None); }
+        for k in found { self.place = Some(Place::Library); self.enter(k, p, p, 0, false, false, None); }
         if bottom { self.to_bottom(p, rest) } else {
             self.pl[p as usize].library.extend(rest);
             self.shuffle_library(p);

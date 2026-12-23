@@ -47,6 +47,9 @@ pub struct Combo {
     pub spell: Option<String>,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
+    /// the laws in force (`Rules::laws`) under which it doesn't work, besides those against `spell`
+    #[serde(default)]
+    pub stopped_by: Laws,
     /// what having all the pieces is worth to the pilot, who looks for them
     #[serde(default = "eight")]
     pub worth: f32,
@@ -89,6 +92,7 @@ impl Game {
     pub fn combo_ready(&self, p: u8, k: usize) -> bool {
         let c = &self.db.combos[k];
         if !c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) { return false }
+        if self.law != 0 && self.law_stops(p, c) { return false }
         let v = self.combo_source(p, k);
         c.cond.as_ref().map_or(true, |f| self.cond(f, &self.ctx(p, v))) && self.can_pay(p, &c.cost, None, 0)
     }
@@ -106,7 +110,7 @@ impl Game {
         if let Some(s) = &c.spell {
             let id = self.db.index[s];
             if self.countered(p, id, 0) {
-                if let Some(h) = self.pl[p as usize].hand.iter().position(|&x| x == id) { self.pl[p as usize].hand.remove(h); self.pl[p as usize].gy.push(id) }
+                if let Some(h) = self.pl[p as usize].hand.iter().position(|&x| x == id) { self.pl[p as usize].hand.remove(h); self.to_gy(p, id) }
                 return
             }
         }
