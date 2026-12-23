@@ -1474,6 +1474,15 @@ struct Mapping {
 #[derive(Deserialize)]
 struct DeckFile {
     commander: String,
+    /// creature cards of this mana value or more are better in the library than in hand (Polymorph brings them)
+    #[serde(default)]
+    stash: i32,
+    /// mulligans an opening hand with more than this many of them (while the mulligan is free)
+    #[serde(default)]
+    stash_max: Option<usize>,
+    /// the card that searches look for first
+    #[serde(default)]
+    seek: Option<String>,
     #[serde(default)]
     tribe: String,
     cards: BTreeMap<String, u32>,
@@ -1507,6 +1516,9 @@ pub struct Deck {
     pub recursion: f32,
     /// combos it has all the pieces for
     pub combos: Vec<usize>,
+    pub stash: i32,
+    pub stash_max: usize,
+    pub seek: Option<CardId>,
 }
 pub struct Db {
     pub cards: Vec<Card>,
@@ -1658,7 +1670,7 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let known: Vec<String> = map.cards.keys().chain(map.tokens.keys()).cloned().collect();
         for mut c in map.combos {

@@ -39,3 +39,6 @@
 - A card may be mapped in one file only; lands and rocks that several decks play belong in `common.json`.
 - Mulligan tables need about 80,000 hands per deck: made from 25,000 (default fit) they cost Gornog 3.9 +- 1.5 points and Hermes 2.4 +- 1.7 (far too
   many mulligans); with `--lam 300` they were no better than the plain rule. So the five newer decks have none. Check with `--oldmull 1`.
+- Deck files may have `stash` (creatures of this mana value or more belong in the library: scry, discards, mulligan bottoms), `stash_max` (more of them in
+  an opening hand: the free mulligan) and `seek` (the card searches are for). Hermes: +0.94 +- 0.91 (8,000 paired games over 4 pods); the mulligan rule itself is neutral.
+- Tried and dropped: a bonus for keeping counterspell mana up in one's own turn (Hermes +0.49 +- 0.76, Sai +0.37 +- 0.57), other thresholds for countering (+0.15 +- 0.70).

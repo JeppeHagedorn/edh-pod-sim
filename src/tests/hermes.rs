@@ -747,3 +747,24 @@ fn hermes_pods_are_sound() {
     conserved(["hermes", "giada", "ghalta", "lathliss"], 0..40);
     conserved(["hermes", "sai", "gisa", "hermes"], 50..80);
 }
+
+#[test]
+fn searches_find_the_staff_and_scry_buries_giants() {
+    let mut t = T::of("hermes");
+    t.put(0, "Island", 3);
+    assert!(!t.0.wants_on_top(0, t.c("Inkwell Leviathan")) && t.0.wants_on_top(0, t.c("Polymorph")));
+    // (without the rock that would pay for it sooner)
+    let rock = t.c("Everflowing Chalice");
+    t.0.pl[0].library.retain(|&c| c != rock);
+    t.hand(0, "Fabricate");
+    t.cast(0);
+    let names: Vec<&str> = t.0.pl[0].hand.iter().map(|&c| t.0.def(c).name.as_str()).collect();
+    assert_eq!(names, ["Proteus Staff"]);
+    // cast when it can be
+    t.put(0, "Island", 3);
+    t.0.main_phase();
+    assert_eq!(t.n(0, "Proteus Staff"), 1);
+    // with enough mana a giant is a card like any other
+    t.put(0, "Island", 9);
+    assert!(t.0.wants_on_top(0, t.c("Sphinx of the Second Sun")));
+}

@@ -156,11 +156,30 @@ impl Game {
         if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
         if d.back.is_some() && lands < 4 { return 2.0 }
         if d.types & LAND != 0 { return if lands < 5 { 2.0 } else if lands < 8 { 0.9 } else { 0.3 } }
+        if mana + 1 < d.mv && self.stashed(p, c) { return 0.3 }
+        // waiting to be cast, worth more than another card but less than on the battlefield
+        if self.sought(p) == Some(c) { return 3.0 }
         let late = (d.mv - mana - 2).max(0) as f32;
-        let _ = p;
         // a cheap permanent is worth less in hand than on the battlefield, however small
         let full = if d.types & PERMANENT != 0 { (1.1 + 0.3 * d.mv as f32).min(2.0) } else { d.r.value.unwrap_or(2.0) };
         (full - 0.2 * late).max(0.8)
+    }
+    /// A big creature in a deck that brings them from its library: better there than in hand.
+    pub fn stashed(&self, p: u8, c: CardId) -> bool {
+        let (d, k) = (self.def(c), self.deck(p));
+        k.stash > 0 && d.types & CREATURE != 0 && d.mv >= k.stash && k.commander != c
+    }
+    /// The card this player's searches are for, until it is on the battlefield.
+    pub fn sought(&self, p: u8) -> Option<CardId> {
+        self.deck(p).seek.filter(|&k| !self.bf.iter().any(|m| m.ctrl == p && m.card == k))
+    }
+    /// What a search adds to a card's own value: the sought card, or else another search that finds it.
+    pub fn wished(&self, p: u8, c: CardId) -> f32 {
+        let Some(k) = self.sought(p).filter(|k| !self.pl[p as usize].hand.contains(k)) else { return 0.0 };
+        // not above everything: a rock that pays for it sooner may be better (always first: -0.4 +- 0.3 points for Hermes)
+        if c == k { return 8.0 }
+        let v = self.card_view(k, p);
+        if self.def(c).r.spell.iter().any(|f| matches!(f, Fx::Tutor { f, gy: false, .. } if self.fits(f, &v, p, 0))) { 3.0 } else { 0.0 }
     }
     fn lands(&self, p: u8) -> i32 {
         self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).types & LAND != 0).count() as i32
@@ -1456,6 +1475,7 @@ impl Game {
         let v = |k: usize| {
             let d = self.def(h[k]);
             let mv = 0.01 * d.mv as f32;
+            if self.stashed(p, h[k]) { return 5.0 + mv }
             match hands {
                 Some(t) => {
                     let mut r = h.clone();
@@ -1491,7 +1511,8 @@ impl Game {
                     (Mull::Table, Some(t)) => t.of(size, self.hand_kind(&self.pl[p as usize].hand)) >= t.next[k as usize],
                     _ => {
                         let (lands, cheap, ramp) = self.hand_kind(&first);
-                        (3..=5).contains(&lands) || (lands == 2 && cheap + ramp >= 3)
+                        let big = || first.iter().filter(|&&c| self.stashed(p, c)).count();
+                        ((3..=5).contains(&lands) || (lands == 2 && cheap + ramp >= 3)) && !(k == 0 && big() > self.deck(p).stash_max)
                     }
                 };
                 let q = &mut self.pl[p as usize];

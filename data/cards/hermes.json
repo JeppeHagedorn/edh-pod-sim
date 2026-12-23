@@ -49,7 +49,7 @@
 "Peer Through Depths": {"value": 1.3, "spell": [{"do": "take", "n": 5, "take": 1, "f": "instant | sorcery", "think": true}]},
 "Polymorph": {"needs": "#creature >= 1", "value": 1.5, "later": 8, "spell": [{"do": "aim", "f": "creature", "own": true, "fx": [{"do": "remove", "how": "destroy", "to": "it"}, {"do": "reveal_until", "who": "its_controller"}]}]},
 "Prismatic Lens": {"mana": [{"n": 1, "c": "C"}, {"n": 1, "c": "any", "filter": "{1}"}]},
-"Proteus Staff": {"act": [{"cost": "{2}{U}", "tap": true, "sorcery": true, "if": "#creature >= 1", "do": [{"do": "aim", "f": "creature", "own": true, "fx": [{"do": "remove", "how": "bottom", "to": "it"}, {"do": "reveal_until", "who": "its_controller", "bottom": true}]}]}], "value": 5},
+"Proteus Staff": {"act": [{"cost": "{2}{U}", "tap": true, "sorcery": true, "if": "#creature >= 1", "do": [{"do": "aim", "f": "creature", "own": true, "fx": [{"do": "remove", "how": "bottom", "to": "it"}, {"do": "reveal_until", "who": "its_controller", "bottom": true}]}]}], "value": 7},
 "Rapid Hybridization": {"needs": "#creature >= 1", "spell": [{"do": "aim", "f": "creature", "fx": [{"do": "remove", "how": "destroy", "to": "it"}, {"do": "token", "name": "Frog Lizard 3/3", "who": "its_controller"}]}]},
 "Reality Shift": {"needs": "#creature >= 1", "spell": [{"do": "aim", "f": "creature", "fx": [{"do": "remove", "how": "exile", "to": "it"}, {"do": "manifest", "who": "its_controller"}]}]},
 "Reweave": {"needs": "#permanent >= 1", "value": 1.5, "later": 7, "spell": [{"do": "aim", "f": "permanent", "own": true, "fx": [{"do": "remove", "how": "sacrifice", "to": "it"}, {"do": "reveal_until", "who": "its_controller", "alike": true}]}], "note": "can't be spliced onto Peer Through Depths"},
