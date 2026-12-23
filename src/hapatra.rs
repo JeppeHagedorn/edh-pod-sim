@@ -468,14 +468,14 @@ impl Game {
                 let w = self.weights(me);
                 let there = self.opps(me).len();
                 let mut best = (self.score(me, &w), 0, false);
-                // (everything only for somebody's death)
+                // (everything only for the win, or for a duel: with nothing left two opponents are too many)
                 for all_in in [false, true] {
                     if best.0 >= 1e6 { break }
                     let mut g = self.probe();
                     for k in 1..=CHAIN {
                         let on = g.chain_step(me, y, all_in);
                         let v = g.score(me, &w);
-                        if v > best.0 + 0.01 && (!all_in || g.over || g.opps(me).len() < there) { best = (v, k, all_in) }
+                        if v > best.0 + 0.01 && (!all_in || g.over || there > 1 && g.opps(me).len() == 1) { best = (v, k, all_in) }
                         if !on { break }
                     }
                 }
