@@ -229,7 +229,7 @@ impl Game {
     // ---- combat
     /// Senu: a legendary creature of p's attacks and isn't blocked, so the card comes back from exile, attacking.
     pub(super) fn outriders(&mut self, p: u8, blocks: &mut Vec<(u32, u8, Vec<u32>)>) {
-        while let Some(k) = self.pl[p as usize].gone.iter().position(|&c| self.def(c).r.outrider) {
+        while let Some(k) = self.pl[p as usize].gone.iter().position(|&c| self.def(c).r.outrider && !self.pl[p as usize].face_down.contains(&c)) {
             let open: Vec<u32> = blocks.iter().filter(|b| b.2.is_empty()).map(|b| b.0).collect();
             if !open.iter().any(|&id| self.idx(id).is_some_and(|i| self.bf[i].ctrl == p && self.def(self.bf[i].card).legendary)) { return }
             let card = self.pl[p as usize].gone[k];

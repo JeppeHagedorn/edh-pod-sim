@@ -2442,7 +2442,7 @@ impl Any {
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
             // --- kastral
-            birds: c.r.aim_tax.is_some() || c.r.far_tax > 0 || c.r.snatch.is_some() || c.r.moat || c.r.seal || c.r.outrider || c.r.trig.iter().any(|t| t.on == Ev::HitAny && matches!(t.fx.first(), Some(Fx::Choose { .. })))
+            birds: c.r.aim_tax.is_some() || c.r.far_tax > 0 || c.r.snatch.is_some() || c.r.moat || c.r.seal || c.r.outrider || c.r.trig.iter().any(|t| t.on == Ev::HitAny && matches!(t.fx.first(), Some(Fx::Choose { of, .. }) if of.iter().flatten().any(|f| matches!(f, Fx::Roost { .. }))))
                 || c.r.spell.iter().chain(c.r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Calm | Fx::Perch)),
         }
     }

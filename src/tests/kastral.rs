@@ -355,6 +355,16 @@ fn senu_comes_back_attacking() {
     }
 }
 #[test]
+fn senu_face_down_stays_away() {
+    let mut t = k(&[]);
+    let a = t.put(0, K, 1);
+    let c = t.c("Senu, Keen-Eyed Protector");
+    t.0.pl[0].gone.push(c);
+    t.0.pl[0].face_down.push(c);
+    t.hit(&[(a, 1)]);
+    assert_eq!(t.n(0, "Senu, Keen-Eyed Protector"), 0);
+}
+#[test]
 fn perch_protection() {
     for gift in [0, 1] {
         let mut t = k(&[("Plains", 6)]);

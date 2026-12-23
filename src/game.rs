@@ -412,6 +412,8 @@ pub struct Player {
     pub aegis: Option<i32>,
     /// all damage to this player is prevented this turn
     pub calm: bool,
+    /// of the cards in `gone` with `Rules::outrider`: those that are face down and so do nothing (Doomsday Excruciator)
+    pub face_down: Vec<CardId>,
     // --- end
 }
 
@@ -824,7 +826,7 @@ impl Game {
                 // --- xyris
                 // --- alena
                 // --- kastral
-                aegis: None, calm: false,
+                aegis: None, calm: false, face_down: vec![],
                 // --- end
             }
         }).collect();
