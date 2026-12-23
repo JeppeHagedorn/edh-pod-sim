@@ -232,17 +232,22 @@ impl Game {
         if mine { h.phase = Phase::Main2 }
         let best = h.actions_of(p, !mine, false).into_iter().filter(|&a| h.given_up(p, a) == Some(t) || h.hands_over(a)).take(8)
             .map(|a| { let mut k = h.probe(); k.act(p, a); k.settle(); k.score(p, w) }).fold(v, f32::max);
-        let closet = mine && !g.def(g.bf[i].card).token && g.has(p, |r| r.trig.iter().any(|t| t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Flicker { under_you: true, .. }))));
+        let closet = !g.def(g.bf[i].card).token && g.keeper(p);
         if closet { best.max(v + 0.9 * (1.0 + w[g.bf[i].owner as usize]) * g.creature_value(i)) } else { best }
     }
     fn hands_over(&self, a: Action) -> bool {
         matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::HandOver { .. }))))
     }
-    /// An instant that would take a creature in p's own turn for little: it waits for an attacker in somebody else's.
-    pub(crate) fn hold_thefts(&self, p: u8, r: &mut Vec<(f32, Action)>) {
-        let least: f32 = std::env::var("LOKI_HOLD").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
-        if least <= 0.0 || self.active != p || self.pl[p as usize].hand.len() > 6 { return }
-        r.retain(|&(v, a)| !matches!(a, Action::At(f, _, t) if v < least && self.is_loan_target(p, t) && self.from_card(p, f).is_some_and(|c| self.def(c).types & INSTANT != 0 || self.def(c).kw & FLASH != 0)));
+    /// The end of the turn brings back a creature under p's control (Conjurer's Closet): the best one on loan stays for good.
+    fn keeper(&self, p: u8) -> bool {
+        self.active == p && self.has(p, |r| r.trig.iter().any(|t| t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Flicker { under_you: true, .. }))))
+    }
+    /// ... so it isn't sacrificed.
+    pub(crate) fn keep_loot(&self, p: u8, r: &mut Vec<(f32, Action)>) {
+        if !self.keeper(p) { return }
+        let best = (0..self.bf.len()).filter(|&i| self.on_loan(i, p) && !self.def(self.bf[i].card).token).max_by(|&a, &b| self.creature_value(a).total_cmp(&self.creature_value(b))).map(|i| self.bf[i].id);
+        let Some(best) = best else { return };
+        r.retain(|x| self.given_up(p, x.1) != Some(best));
         if r.is_empty() { r.push((0.0, Action::Pass)) }
     }
     /// Before blocks one's own fighters aren't made bigger yet; and a creature on loan that gets through deals its damage before it is

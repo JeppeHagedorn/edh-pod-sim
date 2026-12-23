@@ -1252,7 +1252,7 @@ impl Game {
                 while r.first().is_some_and(|x| x.0 > EPS && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
                 if r.is_empty() { return }
             }
-            if self.any.aims { self.hold_thefts(p, &mut r) }
+            if self.any.aims { self.keep_loot(p, &mut r) }
             self.save_for_end_step(p, &mut r, EPS);
             if r.is_empty() { return }
             let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {

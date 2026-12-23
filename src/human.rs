@@ -937,7 +937,7 @@ impl Game {
         if acts.is_empty() { return None }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
-        if self.any.aims { self.hold_thefts(p, &mut r) }
+        if self.any.aims { self.keep_loot(p, &mut r) }
         self.save_for_end_step(p, &mut r, 0.05);
         let a = r.first().filter(|r| r.0 > 0.05)?.1;
         if self.attack_first(p, a) { return None }

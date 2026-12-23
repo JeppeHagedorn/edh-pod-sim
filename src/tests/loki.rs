@@ -168,6 +168,17 @@ fn conjurers_closet_keeps_the_loot() {
     }
 }
 #[test]
+fn what_the_closet_keeps_isnt_sacrificed() {
+    let (mut t, big) = table(1, "Ghalta, Primal Hunger");
+    t.put(0, "Conjurer's Closet", 1);
+    let c = t.c("Greater Gargadon");
+    t.0.pl[0].suspended.push((c, 9));
+    t.hand(0, "Expedite");
+    t.0.act(0, on(0, 0, big));
+    t.0.finish_turn();
+    assert_eq!(t.n(0, "Ghalta, Primal Hunger"), 1, "{:?}", t.0.log);
+}
+#[test]
 fn thud_throws_the_loot_at_somebody() {
     let (mut t, big) = table(2, "Ghalta, Primal Hunger");
     t.hand(0, "Expedite");
@@ -414,7 +425,7 @@ fn a_person_sees_every_target() {
 }
 #[test]
 fn a_person_gives_something_away() {
-    let t = other("loki", "Which", &["Mountain"], |t| {
+    let t = other("loki", "Which", &["Bazaar Trader"], |t| {
         t.put(0, "Mountain", 1);
         let k = t.put(0, "Bazaar Trader", 1);
         t.0.act(0, Action::Ability(k, 0, 0));
@@ -428,7 +439,7 @@ fn a_person_gives_something_away() {
 }
 #[test]
 fn a_person_keeps_the_hand() {
-    let t = other("loki", "Discard your hand and draw 7", &["no"], |t| {
+    let t = other("loki", "Discard your hand and draw 7", &["No"], |t| {
         t.put(0, "Mountain", 6);
         for p in 0..4 { t.0.pl[p].library = vec![t.c("Mountain"); 30]; t.0.pl[p].hand.clear(); }
         t.hand(0, "Raphael's Technique");
@@ -450,7 +461,7 @@ fn a_person_pays_less_for_electro() {
 }
 #[test]
 fn a_person_casts_it_free_or_not() {
-    let t = other("loki", "Cast it without paying", &["no"], |t| {
+    let t = other("loki", "Cast it without paying", &["No"], |t| {
         let c = t.c("Greater Gargadon");
         t.0.pl[0].suspended.push((c, 1));
         let id = t.put(0, "Mountain", 1);
