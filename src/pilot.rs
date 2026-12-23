@@ -372,6 +372,7 @@ impl Game {
         let (lands, mana) = (self.lands(p), self.mana_available(p).max(self.lands(p)));
         let held = h.iter().filter(|&&c| self.def(c).types & LAND != 0).count() as i32;
         let v = |c: CardId| if self.def(c).types & LAND != 0 { self.hand_value(p, c, lands + held - 1, mana) } else { self.hand_value(p, c, lands, mana) + 0.01 * self.def(c).mv as f32 };
+        if !self.deck(p).combos.is_empty() { return (0..h.len()).map(|k| (k, v(h[k]) + self.combo_keep(p, h[k]))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0) }
         (0..h.len()).min_by(|&a, &b| v(h[a]).total_cmp(&v(h[b])))
     }
     /// Is discarding the worst card to draw `draw` good?

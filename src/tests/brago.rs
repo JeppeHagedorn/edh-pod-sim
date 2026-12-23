@@ -172,12 +172,56 @@ fn the_pilot_keeps_the_mana_and_attacks() {
     assert!(t.0.pl[0].drawn > 25, "{}", t.0.pl[0].drawn);
 }
 
+#[test]
+fn the_loop_leaves_a_library() {
+    let mut t = b(6);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", "Arcane Signet", "Panharmonicon", "Elesh Norn, Mother of Machines", WALL, "Helpful Hunter", "Kindly Customer", "Spirited Companion", "Dour Port-Mage"] { t.put(0, n, 1); }
+    connect(&mut t, k);
+    assert!(t.0.pl[0].alive && t.0.pl[0].library.len() >= 2, "{}", t.0.pl[0].library.len());
+}
+#[test]
+fn borne_upon_a_wind_casts_the_hand_within_the_loop() {
+    // three mana from the rocks: one more than a copy costs
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", "Arcane Signet"] { t.put(0, n, 1); }
+    for n in ["Borne Upon a Wind", "Riptide Gearhulk", "Sailor of Means"] { t.hand(0, n); }
+    t.put(1, GOBLIN, 3);
+    connect(&mut t, k);
+    assert_eq!((t.n(0, "Riptide Gearhulk"), t.n(0, "Sailor of Means") > 0, t.n(1, GOBLIN)), (1, true, 0));
+}
+#[test]
+fn a_loop_without_payoff_ends() {
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [CAMERA, "Sol Ring"] { t.put(0, n, 1); }
+    connect(&mut t, k);
+    assert_eq!((t.0.pl[0].hand.len(), t.life(1), t.0.over), (0, 38, false));
+}
+#[test]
+fn a_missing_piece_is_worth_more() {
+    let mut t = b(3);
+    t.put(0, BRAGO, 1);
+    t.put(0, "Arcane Signet", 1);
+    let (vessel, copier, wall) = (t.c("Thought Vessel"), t.c(RESONATOR), t.c(WALL));
+    let alone = t.0.combo_gain(0, vessel);
+    assert!(t.0.combo_gain(0, copier) > 0.0 && alone > 0.0 && t.0.combo_gain(0, wall) == 0.0);
+    t.put(0, RESONATOR, 1);
+    // the second rock completes it
+    assert!(t.0.combo_gain(0, vessel) > alone);
+    // and isn't what is discarded
+    for n in [WALL, "Thought Vessel", WALL] { t.hand(0, n); }
+    let k = t.0.worst_card(0).unwrap();
+    assert_ne!(t.0.pl[0].hand[k], vessel);
+}
+
 // ---- copies of other triggers
 #[test]
 fn resonator_copies_an_enter_trigger() {
     let mut t = b(6);
     t.put(0, RESONATOR, 1);
-    library(&mut t, 0, &["Kindly Customer"; 9]);
+    library(&mut t, 0, &["Kindly Customer"; 30]);
     t.hand(0, WALL);
     t.0.act(0, Action::Cast(From::Hand(0), 0));
     assert_eq!(t.0.pl[0].hand.len(), 2);
@@ -327,17 +371,14 @@ fn thassa_is_a_creature_with_devotion() {
 fn port_mage_draws_once_for_all_that_leave_alive() {
     let mut t = b(0);
     t.put(0, "Dour Port-Mage", 1);
-    let a = t.put(0, "Tribute Mage", 1);
-    let c = t.put(0, "Trinket Mage", 1);
-    t.0.flicker(&[a, c], 0, false, false);
-    t.0.drop_triggers();
-    let mut t = b(3);
-    t.put(0, "Dour Port-Mage", 1);
-    let w = t.put(0, "Sailor of Means", 1);
-    t.0.pl[0].hand.clear();
-    let i = t.0.idx(w).unwrap();
+    t.put(0, "Glen Elendra Archmage", 1);
+    t.put(0, "Tax Collector", 1);
+    let k = t.put(0, BRAGO, 1);
+    connect(&mut t, k);
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    let i = t.0.idx(id_of(&t, "Tax Collector")).unwrap();
     t.0.kill(i);
-    assert_eq!(t.0.pl[0].hand.len(), 0);
+    assert_eq!(t.0.pl[0].hand.len(), 1);
 }
 #[test]
 fn watcher_gives_the_best_of_four() {

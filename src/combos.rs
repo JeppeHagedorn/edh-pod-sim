@@ -94,6 +94,21 @@ impl Game {
         }).fold(0.0, f32::max);
         value(true) - value(false)
     }
+    /// What losing this card from hand would cost, as a piece.
+    pub(crate) fn combo_keep(&self, p: u8, card: CardId) -> f32 {
+        let has = |n: &Need| n.cards.contains(&card);
+        let hand = &self.pl[p as usize].hand;
+        self.deck(p).combos.iter().map(|&k| &self.db.combos[k]).filter(|c| c.need.iter().any(has)).map(|c| {
+            let l = c.need.len() as f32;
+            let (mut with, mut without) = (0.0, 0.0);
+            for n in &c.need {
+                let v = self.piece(p, n).0;
+                with += v;
+                without += if has(n) && v <= 0.75 && hand.iter().filter(|x| n.cards.contains(x)).count() <= n.count { v - 0.75 / n.count as f32 } else { v }.max(0.0);
+            }
+            2.0 * c.worth * ((with / l).powi(3) - (without / l).powi(3))
+        }).fold(0.0, f32::max)
+    }
     pub fn combo_ready(&self, p: u8, k: usize) -> bool {
         let c = &self.db.combos[k];
         if !c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) { return false }
