@@ -427,8 +427,8 @@ impl Game {
         best.map(|b| b.1)
     }
     pub fn pick_removal_target(&self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
-        // (a given target has to be a legal one too)
-        if let Some(t) = self.force { return self.idx(t).filter(|&i| match to { Sel::Target(f) => self.fits_at(f, i, c.ctrl, c.src.id), _ => true }) }
+        // (a given target has to be of the right kind; whose it is, is the pilot's own rule: a spell can be turned on its caster)
+        if let Some(t) = self.force { return self.idx(t).filter(|&i| match to { Sel::Target(f) => (0..self.pl.len() as u8).any(|q| self.fits_at(f, i, q, c.src.id)), _ => true }) }
         let w = self.weights(c.ctrl);
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return None };
         (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id)
