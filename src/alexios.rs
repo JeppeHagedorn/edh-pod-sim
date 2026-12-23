@@ -234,7 +234,7 @@ impl Game {
     // ---- adventures
     pub(super) fn can_cast_half(&self, p: u8, f: From, card: CardId) -> bool {
         let (From::Hand(_), Some(h)) = (f, self.def(card).half) else { return false };
-        self.can_pay(p, &self.spell_cost(p, h, f, 0), Some(&self.card_view(h, p)), 0)
+        self.def(h).r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(h, p)))) && self.can_pay(p, &self.spell_cost(p, h, f, 0), Some(&self.card_view(h, p)), 0)
     }
     /// The card goes on an adventure: afterwards it waits in exile to be cast.
     pub(super) fn cast_half(&mut self, p: u8, f: From) {
@@ -265,6 +265,8 @@ impl Game {
         self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return }
         self.resolve_to(p, h, 0, false, p, After::Nowhere);
+        // --- xyris
+        if self.def(card).r.half_mode { self.to_gy(p, card); return self.settle() }
         self.pl[p as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: p, any: false, by: 0 });
         self.settle();
     }
@@ -425,7 +427,8 @@ impl Game {
                 if self.over || self.in_play(me, id).is_some() { continue }
                 let Some(a) = self.link(me, id) else { return };
                 self.act(me, a);
-                if self.fizzled { return }
+                // (a permanent that was countered: the rest is a decision of its own)
+                if self.fizzled || self.def(id).types & (INSTANT | SORCERY) == 0 && self.in_play(me, id).is_none() { return }
             },
             _ => unreachable!(),
         }

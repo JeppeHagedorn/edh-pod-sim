@@ -85,7 +85,7 @@ impl Game {
         v.max(0.1)
     }
     /// Rounds that are left to profit, later ones counting less.
-    fn left(&self) -> f32 {
+    pub(crate) fn left(&self) -> f32 {
         let r = (9.5 - self.turn as f32 / self.pl.len() as f32).max(1.5);
         (1.0 - 0.8f32.powf(r)) / 0.2
     }
@@ -320,6 +320,15 @@ impl Game {
         if self.any.limits { v += self.worn_value(p) }
         // --- lightpaws
         // --- shigeki
+        // --- irenicus
+        // --- loki
+        // --- magar
+        // --- xyris
+        if self.any.feast { v += self.feast(p) }
+        // (a wheel without a mana cost is there to be suspended)
+        for &(c, _) in &q.suspended { if let (0, Some(Fx::WheelAll { .. })) = (self.def(c).mv, self.def(c).r.spell.first()) { v += self.def(c).r.value.unwrap_or(2.0) } }
+        // --- alena
+        // --- kastral
         // --- end
         v
     }
@@ -370,6 +379,12 @@ impl Game {
     // --- alexios
     // --- lightpaws
     // --- shigeki
+    // --- irenicus
+    // --- loki
+    // --- magar
+    // --- xyris
+    // --- alena
+    // --- kastral
     // --- end
     /// How much each opponent's position counts against p (sums to 1).
     pub fn weights(&self, p: u8) -> [f32; 4] {
@@ -1096,7 +1111,7 @@ impl Game {
         }
         matches!(a, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| {
             let d = self.def(c);
-            (d.r.trick || matches!(a, Action::Cast(_, HALF))) && self.phase != Phase::Combat || d.extra && self.phase == Phase::Main1
+            (d.r.trick || matches!(a, Action::Cast(_, HALF)) && !d.r.half_mode) && self.phase != Phase::Combat || d.extra && self.phase == Phase::Main1
         }))
     }
     /// On a copy: the additional combats that are still to come, up to the next main phase.
@@ -1691,6 +1706,8 @@ impl Game {
             }).min_by_key(|x| x.0);
             if let Some((_, b)) = best { b.2.push(m.id) }
         }
+        // --- xyris
+        self.lured_blocks(q, blocks);
     }
     /// During combat, before blocks (None) or after: q may use instants, flash creatures and firebreathing. Each is
     /// judged by how the combat then ends.
