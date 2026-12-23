@@ -31,6 +31,8 @@ impl T {
     /// n permanents, no longer summoning sick, enter triggers dropped
     fn put(&mut self, p: u8, name: &str, n: usize) -> u32 {
         let c = self.c(name);
+        // (a card from another deck brings its rules along)
+        self.0.any |= crate::db::Any::of(&self.0.db.cards[c as usize]);
         let mut id = 0;
         for _ in 0..n {
             id = self.0.enter(c, p, p, 1, false, false, None);

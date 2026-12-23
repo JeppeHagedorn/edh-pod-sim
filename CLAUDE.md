@@ -53,8 +53,12 @@
   the search's distance to it. After a change: `tools/check_shigeki.py` (against gex-solver) and `cargo test --profile quick shigeki_alone -- --ignored --nocapture`
   (turn of the loop with nobody in the way). Everything is behind `db.any_shigeki` / `deck.looper`: other pods' games don't change.
 - Seven decks were mapped side by side and merged; where to look: `src/<deck>.rs`, `src/tests/<deck>.rs`, "<deck>" at the marker comments. What the merge taught:
-  - The tests load all decks at once, so a rule that is switched on by one card (`db.any_*`) is on in every test. The race of the libraries (`any_short`, Doomsday
-    Excruciator) makes the pilot careful at 14 cards or fewer: give a test a library of 20 or more unless that is what it tests.
+  - The race of the libraries (`any.short`, Doomsday Excruciator) makes the pilot careful at 14 cards or fewer: give a test of a pod with Sidisi a library of 20 or
+    more unless that is what it tests. `T::put` switches on what a card from another deck brings.
   - A card that goes to a graveyard: `to_gy` (Rest in Peace). One that enters from a library or graveyard: set `place` just before `enter` (Grafdigger's Cage).
   - What a cost sacrifices can't also make mana for it: `spared` / `alexios::spare` and `keeping`. An ability by number: `act_at` (copies, borrowed abilities).
   - Whoever holds a counterspell uses it on a spell that starts a combo (`in_combo`, `in_loop`; `wants_counter`).
+- A game must be the same whatever other decks are loaded (the page loads all, the command line four): rules that are switched on go by `Game::any` (the decks at the
+  table; `Any` in db.rs), never by `db.cards`; cards are numbered by name, since choices among equals go by the number. `the_same_game_whatever_else_is_loaded` and
+  `tools/check_site.mjs` check it. A new deck then leaves the others' games (and shared links) alone.
+- Monte Carlo reaches positions the default pilot never does: after a new deck, also play a few dozen `watch POD --mc 1,2,3,4 --rollouts 4` games for crashes.

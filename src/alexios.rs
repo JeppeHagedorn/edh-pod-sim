@@ -45,7 +45,7 @@ impl Game {
     }
     /// Silent Arbiter.
     pub fn one_fighter(&self) -> bool {
-        self.db.any_limits && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.one_fighter)
+        self.any.limits && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.one_fighter)
     }
     fn urgent(m: &Perm) -> bool { m.kw & MUST_ATTACK != 0 || m.goaded | m.urged != 0 }
     /// What of this attack the rules allow.
@@ -135,14 +135,14 @@ impl Game {
     }
     /// How many times its damage this creature deals in combat, to a player or (None) a permanent.
     pub fn combat_times(&self, id: u32, to: Option<u8>) -> i32 {
-        if !self.db.any_combat_times { return 1 }
+        if !self.any.combat_times { return 1 }
         let twice = self.bf.iter().filter(|a| a.attached == id && !a.blank && self.def(a.card).r.twice_combat).count().min(8) as u32;
         let three = to.and_then(|q| Some(self.bf[self.idx(id)?].triple.iter().filter(|&&j| j != q).count().min(8))).unwrap_or(0) as u32;
         2i32.pow(twice) * 3i32.pow(three)
     }
     /// Aether Membrane: what it blocks goes back to hand.
     pub(crate) fn sends_home(&self, m: &Perm) -> bool {
-        self.db.any_limits && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::BounceAfterCombat)))
+        self.any.limits && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::BounceAfterCombat)))
     }
     /// For the pilot: what q could attack p with in its next turn.
     pub(crate) fn threats(&self, q: u8, p: u8) -> Vec<(i32, u64)> {
@@ -157,7 +157,7 @@ impl Game {
         let mut v: Vec<(i32, u64)> = (0..self.bf.len()).filter(|&i| {
             let m = &self.bf[i];
             self.side(i) == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(self.def(m.card).roams && !m.blank)
-                && !((m.goaded | m.urged) >> p & 1 == 1 && self.opps(q).len() > 1) && !(self.db.any_stay && m.tapped && self.stays_down(i))
+                && !((m.goaded | m.urged) >> p & 1 == 1 && self.opps(q).len() > 1) && !(self.any.stay && m.tapped && self.stays_down(i))
         }).map(|i| hit(&self.bf[i])).collect();
         if one { v.sort_by_key(|a| -a.0); v.truncate(1) }
         v.extend(lent.into_iter().filter(hurts).map(hit));

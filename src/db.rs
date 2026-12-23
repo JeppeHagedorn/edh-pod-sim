@@ -2202,6 +2202,8 @@ impl Hands {
     }
 }
 pub struct Deck {
+    /// what its cards bring
+    pub any: Any,
     pub hands: Option<Hands>,
     pub slug: String,
     pub commander: CardId,
@@ -2234,34 +2236,78 @@ pub struct Db {
     pub coward: u128,
     /// subtypes of other cards than creatures: a new creature type leaves them
     pub other_types: u128,
-    /// some card in these decks has the rule, so it is worth looking for
-    pub any_rush: bool,
-    pub any_double: bool,
-    pub any_totem: bool,
-    pub any_hits: bool,
-    // --- lightpaws
-    /// some card has `laws` / an Equipment or Aura with more than P/T and keywords (protection, umbra armor...) / a voltron commander / toxic
-    pub any_law: bool,
-    pub any_wear: bool,
-    pub any_voltron: bool,
-    pub any_toxic: bool,
-    /// (alexios.rs) limits on attacks and blocks, a creature on loan; multiplied combat damage; creatures that stay tapped
-    pub any_limits: bool,
-    pub any_combat_times: bool,
-    pub any_stay: bool,
-    pub any_rod: bool,
-    pub any_lend: bool,
-    /// ... one of the rules that change what lands make, or whose creatures can use {T} abilities at once
-    pub any_land_mana: bool,
-    pub any_shigeki: bool,
+    /// what the cards that are in no deck (tokens, other faces) bring: see `Any`
+    pub any: Any,
     /// the subtypes Lizard and Forest; Mountain, Forest or Plains
     pub lizard: u128,
     pub forest: u128,
     pub keepable: u128,
+}
+/// Some card of the pod has the rule, so it is worth looking for. It goes by the decks at the table, not by all that are loaded: a game must be
+/// the same whatever other decks there are (`DeckInfo::any`, `Game::any`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Any {
+    pub rush: bool,
+    pub double: bool,
+    pub totem: bool,
+    pub hits: bool,
+    // --- lightpaws
+    /// some card has `laws` / an Equipment or Aura with more than P/T and keywords (protection, umbra armor...) / a voltron commander / toxic
+    pub law: bool,
+    pub wear: bool,
+    pub voltron: bool,
+    pub toxic: bool,
+    /// (alexios.rs) limits on attacks and blocks, a creature on loan; multiplied combat damage; creatures that stay tapped
+    pub limits: bool,
+    pub combat_times: bool,
+    pub stay: bool,
+    pub rod: bool,
+    pub lend: bool,
+    /// ... one of the rules that change what lands make, or whose creatures can use {T} abilities at once
+    pub land_mana: bool,
+    pub shigeki: bool,
     // --- sidisi
-    pub any_short: bool,
-    pub any_fee: bool,
-    pub any_extra: bool,
+    pub short: bool,
+    pub fee: bool,
+    pub extra: bool,
+}
+impl std::ops::BitOrAssign for Any {
+    fn bitor_assign(&mut self, o: Any) {
+        self.rush |= o.rush;
+        self.double |= o.double;
+        self.totem |= o.totem;
+        self.hits |= o.hits;
+        self.law |= o.law;
+        self.wear |= o.wear;
+        self.voltron |= o.voltron;
+        self.toxic |= o.toxic;
+        self.limits |= o.limits;
+        self.combat_times |= o.combat_times;
+        self.stay |= o.stay;
+        self.rod |= o.rod;
+        self.lend |= o.lend;
+        self.land_mana |= o.land_mana;
+        self.shigeki |= o.shigeki;
+        self.short |= o.short;
+        self.fee |= o.fee;
+        self.extra |= o.extra;
+    }
+}
+impl Any {
+    pub fn of(c: &Card) -> Any {
+        let wear = c.r.equip.as_ref().is_some_and(|e| e.guards != 0 || e.prot_choice || e.umbra || e.pariah || e.fresh_kw.0 != 0 || e.gild || e.artifact || e.land || e.ward.is_some() || e.needs_aura || e.tough_if_vigilant || e.yours)
+            || c.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::TakesDamage)));
+        Any {
+            rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })),
+            law: c.r.laws.0 != 0, wear, voltron: c.r.voltron, toxic: c.r.toxic > 0,
+            limits: c.roams || c.r.one_fighter || c.r.goads || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
+            combat_times: c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))),
+            stay: c.r.one_untap || c.r.heavy_stay.is_some(), rod: c.r.null_rod, lend: c.r.lend_any.is_some(),
+            land_mana: c.r.keeper || c.r.land_mana > 0,
+            shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
+            short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
+        }
+    }
 }
 
 /// "Basic Land", "Basic Snow Land"
@@ -2329,33 +2375,34 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false, any_law: false, any_wear: false, any_voltron: false, any_toxic: false, any_limits: false, any_combat_times: false, any_stay: false, any_rod: false, any_lend: false, any_land_mana: false, any_shigeki: false, lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains"), any_short: false, any_fee: false, any_extra: false };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
             db.add(n, t.cost, &t.ty, t.pt[0], t.pt[1], colors, 0, r, true);
         }
-        for (slug, d) in &files {
-            for name in d.cards.keys().chain([&d.commander]) {
-                if db.index.contains_key(name) {
-                    continue;
-                }
-                let o = oracle.get(name).ok_or(format!("{name}: not in oracle.json"))?;
-                let cost: Cost = o.cost.clone().try_into()?;
-                let pt = |s: &Option<String>| s.as_deref().and_then(|x| x.parse().ok()).unwrap_or(0);
-                let vanilla = o.text.is_empty() || basic(&o.ty);
-                let mut r = rules.get(name).cloned();
-                if r.is_none() && !vanilla {
-                    db.unmapped.push(format!("{slug}: {name}"));
-                }
-                if basic(&o.ty) {
-                    let c = o.text.split("Add {").nth(1).and_then(|x| x.chars().next()).ok_or("basic land")?;
-                    r = Some(Rules { mana: vec![ManaAb { n: 1, c: c.to_string(), ..Default::default() }], ..Default::default() });
-                }
-                let colors = (0..5).filter(|&i| cost.c[i] > 0 || cost.h.0 >> i & 1 == 1).fold(0, |a, i| a | 1 << i);
-                db.add(name, cost, &o.ty, pt(&o.power), pt(&o.toughness), colors, text_keywords(&o.text),
-                       r.unwrap_or_default(), false);
+        // By name: choices among equals go by the card's number, and a game must be the same whatever other decks are loaded, in whatever order.
+        let mut names: Vec<(&String, &String)> = files.iter().flat_map(|(slug, d)| d.cards.keys().chain([&d.commander]).map(move |n| (n, slug))).collect();
+        names.sort();
+        for (name, slug) in names {
+            if db.index.contains_key(name) {
+                continue;
             }
+            let o = oracle.get(name).ok_or(format!("{name}: not in oracle.json"))?;
+            let cost: Cost = o.cost.clone().try_into()?;
+            let pt = |s: &Option<String>| s.as_deref().and_then(|x| x.parse().ok()).unwrap_or(0);
+            let vanilla = o.text.is_empty() || basic(&o.ty);
+            let mut r = rules.get(name).cloned();
+            if r.is_none() && !vanilla {
+                db.unmapped.push(format!("{slug}: {name}"));
+            }
+            if basic(&o.ty) {
+                let c = o.text.split("Add {").nth(1).and_then(|x| x.chars().next()).ok_or("basic land")?;
+                r = Some(Rules { mana: vec![ManaAb { n: 1, c: c.to_string(), ..Default::default() }], ..Default::default() });
+            }
+            let colors = (0..5).filter(|&i| cost.c[i] > 0 || cost.h.0 >> i & 1 == 1).fold(0, |a, i| a | 1 << i);
+            db.add(name, cost, &o.ty, pt(&o.power), pt(&o.toughness), colors, text_keywords(&o.text),
+                   r.unwrap_or_default(), false);
         }
         // each basic land once more, entering tapped (for experiments: `--swap`)
         let mut basics: Vec<String> = db.index.keys().filter(|&n| oracle.get(n).is_some_and(|o| basic(&o.ty))).cloned().collect();
@@ -2374,18 +2421,6 @@ impl Db {
             let (a, b) = (find(&db.cards[k].r.omen)?, if slugs_have(&db, k) { find(&db.cards[k].r.omen_of)? } else { None });
             (db.cards[k].omen, db.cards[k].omen_of) = (a, b);
         }
-        db.any_short = db.cards.iter().any(|c| c.r.short_library);
-        db.any_fee = db.cards.iter().any(|c| c.r.mana.iter().any(|a| a.fee > 0));
-        db.any_extra = db.cards.iter().any(|c| c.r.tap_extra.is_some());
-        db.any_hits = db.cards.iter().any(|c| matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })));
-        (db.any_rod, db.any_lend) = (db.cards.iter().any(|c| c.r.null_rod), db.cards.iter().any(|c| c.r.lend_any.is_some()));
-        (db.any_rush, db.any_double, db.any_totem) = (db.cards.iter().any(|c| c.r.rush), db.cards.iter().any(|c| c.r.double_damage), db.cards.iter().any(|c| c.r.totem));
-        // --- lightpaws
-        let any = |f: &dyn Fn(&Card) -> bool| db.cards.iter().any(f);
-        let wear = |c: &Card| c.r.equip.as_ref().is_some_and(|e| e.guards != 0 || e.prot_choice || e.umbra || e.pariah || e.fresh_kw.0 != 0 || e.gild || e.artifact || e.land || e.ward.is_some() || e.needs_aura || e.tough_if_vigilant || e.yours)
-            || c.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::TakesDamage)));
-        let (law, wears, voltron, toxic) = (any(&|c| c.r.laws.0 != 0), any(&wear), any(&|c| c.r.voltron), any(&|c| c.r.toxic > 0));
-        (db.any_law, db.any_wear, db.any_voltron, db.any_toxic) = (law, wears, voltron, toxic);
         let halves: Vec<Option<(CardId, Cost)>> = db.cards.iter().map(|c| c.r.adventure_half.as_ref().map(|(b, k)| db.index.get(b).copied().map(|i| (i, *k)).ok_or(format!("{}: no half '{b}'", c.name))).transpose()).collect::<Result<_, _>>()?;
         for (k, h) in halves.into_iter().enumerate() {
             let Some((i, cost)) = h else { continue };
@@ -2393,11 +2428,6 @@ impl Db {
             let c = &mut db.cards[i as usize];
             (c.cost, c.mv, c.token) = (cost, cost.mv(), false);
         }
-        db.any_limits = db.cards.iter().any(|c| c.roams || c.r.one_fighter || c.r.goads || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0);
-        db.any_combat_times = db.cards.iter().any(|c| c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))));
-        db.any_stay = db.cards.iter().any(|c| c.r.one_untap || c.r.heavy_stay.is_some());
-        db.any_land_mana = db.cards.iter().any(|c| c.r.keeper || c.r.land_mana > 0);
-        db.any_shigeki = db.cards.iter().any(|c| c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some());
         for (i, w) in SUBS.lock().unwrap().iter().enumerate() {
             if ["Equipment", "Vehicle", "Treasure", "Clue", "Food", "Aura", "Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&w.as_str()) { db.other_types |= 1 << i }
         }
@@ -2422,8 +2452,15 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
+        let mut nowhere = vec![true; db.cards.len()];
+        for k in 0..db.decks.len() {
+            let mut any = Any::default();
+            for &c in db.decks[k].cards.iter().chain([&db.decks[k].commander]) { any |= Any::of(&db.cards[c as usize]); nowhere[c as usize] = false }
+            db.decks[k].any = any;
+        }
+        for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1) { db.any |= Any::of(c) }
         let known: Vec<String> = map.cards.keys().chain(map.tokens.keys()).cloned().collect();
         for mut c in map.combos {
             check_tokens(&db, &c.name, vec![&c.fx])?;

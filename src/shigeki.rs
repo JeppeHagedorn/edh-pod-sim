@@ -903,7 +903,7 @@ impl Game {
     }
 
     // ---- defence
-    pub(crate) fn shielded(&self, p: u8) -> bool { self.db.any_shigeki && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.shield) }
+    pub(crate) fn shielded(&self, p: u8) -> bool { self.any.shigeki && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.shield) }
     pub(crate) fn kept_off(&self, i: usize, q: u8) -> bool {
         self.bf.iter().any(|m| m.ctrl == q && !m.blank && self.def(m.card).r.no_attack.as_ref().is_some_and(|f| self.fits_at(f, i, q, 0)))
     }
@@ -911,7 +911,7 @@ impl Game {
     pub(crate) fn in_danger(&self, p: u8) -> bool { self.danger(p) >= 8.0 }
     /// Veil of Summer, once a counterspell is aimed at one's own spell.
     pub(super) fn summer_answers(&mut self, p: u8) -> bool {
-        if !self.db.any_shigeki { return false }
+        if !self.any.shigeki { return false }
         let Some(h) = self.pl[p as usize].hand.iter().position(|&c| self.def(c).r.summer) else { return false };
         let a = Action::Cast(From::Hand(h), 0);
         if !self.legal(p, a) { return false }

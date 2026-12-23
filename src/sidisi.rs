@@ -115,8 +115,8 @@ impl Game {
     }
     /// The mana of the permanent at i as the pilot counts it, `n` without the rules here.
     pub fn land_mana_at(&self, i: usize, n: i32) -> i32 {
-        let more = if self.db.any_extra && n > 0 { self.tap_extra(i) } else { 0 };
-        let fee = if self.db.any_fee { self.fee_of(i).map_or(0, |x| x.0 - x.1) } else { 0 };
+        let more = if self.any.extra && n > 0 { self.tap_extra(i) } else { 0 };
+        let fee = if self.any.fee { self.fee_of(i).map_or(0, |x| x.0 - x.1) } else { 0 };
         (n + more).max(fee)
     }
     /// All the mana p's lands make, with one more land (`tapped` lands count too).
@@ -266,7 +266,7 @@ impl Game {
     }
     /// The last moment to get rid of what makes p draw too much.
     pub(super) fn before_upkeep(&mut self, p: u8) {
-        if !self.db.any_short || self.depth > 0 || self.over || self.race_of(p, false) >= 0.0 { return }
+        if !self.any.short || self.depth > 0 || self.over || self.race_of(p, false) >= 0.0 { return }
         let draws = |m: &Perm| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Upkeep && matches!(t.fx.first(), Some(Fx::Draw { who: Sel::You, .. })));
         let Some(t) = self.bf.iter().find(|m| m.types & CREATURE != 0 && draws(m)).map(|m| m.id) else { return };
         let mut all: Vec<Action> = vec![];

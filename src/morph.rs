@@ -253,7 +253,7 @@ impl Game {
     pub(super) fn beginning_again(&mut self, p: u8) {
         say!(self, "  an additional beginning phase");
         self.phase_in(p);
-        let held = if self.db.any_stay { self.held_down(p) } else { vec![] };
+        let held = if self.any.stay { self.held_down(p) } else { vec![] };
         for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.tapped && !held.contains(&m.id)) {
             if m.stun > 0 { m.stun -= 1 } else { m.tapped = false }
         }

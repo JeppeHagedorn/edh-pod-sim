@@ -54,3 +54,24 @@ fn an_instant_breaks_a_combo() {
     t.0.act(0, Action::Combo(k));
     assert!(!t.0.over && t.0.pl[2].hand.is_empty() && !t.0.combo_ready(0, k));
 }
+
+#[test]
+fn decks_that_are_not_at_the_table_change_nothing() {
+    // what is switched on goes by the four decks: this database holds all of them
+    let of = |s: &str| db().decks.iter().find(|d| d.slug == s).unwrap().any;
+    assert!(of("sidisi").short && of("lightpaws").wear && of("shigeki").shigeki && of("alexios").limits);
+    let at = |s: &[&str]| { let ks: Vec<usize> = s.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect(); Game::new(db(), set(), &ks, 1).any };
+    let old = at(&["lathliss", "giada", "sai", "gisa"]);
+    assert!(!old.short && !old.shigeki && !old.voltron && !old.law);
+    assert!(at(&["lathliss", "sidisi", "sai", "gisa"]).short);
+}
+#[test]
+fn the_same_game_whatever_else_is_loaded() {
+    let pod = ["brago", "shigeki", "gisa", "borg"].map(String::from);
+    let few: &'static Db = Box::leak(Box::new(Db::load(".", &pod).unwrap()));
+    let all: Vec<usize> = pod.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect();
+    for seed in 1..9 {
+        let play = |db: &'static Db, decks: &[usize]| { let mut g = Game::new(db, set(), decks, seed); g.play(); (g.turn, g.pl.iter().map(|q| (q.alive, q.life, q.library.len())).collect::<Vec<_>>()) };
+        assert_eq!(play(few, &[0, 1, 2, 3]), play(db(), &all), "seed {seed}");
+    }
+}

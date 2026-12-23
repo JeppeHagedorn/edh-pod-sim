@@ -78,7 +78,7 @@ impl Game {
     // ---- protection, shut down artifacts, Autumn's Veil
     /// Activated abilities of artifacts don't work (Collector Ouphe).
     pub fn rod(&self) -> bool {
-        self.db.any_rod && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.null_rod)
+        self.any.rod && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.null_rod)
     }
     /// Has permanent i protection from this source?
     pub(super) fn safe_from(&self, i: usize, src: &View) -> bool {

@@ -22,14 +22,14 @@ impl Game {
     }
     /// Does this attack without being ready? `q`: against this player.
     pub(super) fn rushes(&self, m: &Perm, q: Option<u8>) -> bool {
-        self.db.any_rush && self.bf.iter().filter(|o| !o.blank && self.def(o.card).r.rush).any(|o| match q {
+        self.any.rush && self.bf.iter().filter(|o| !o.blank && self.def(o.card).r.rush).any(|o| match q {
             Some(q) => q != o.ctrl,
             None => o.ctrl == m.ctrl || self.opps(o.ctrl).iter().any(|&q| q != m.ctrl),
         })
     }
     /// Activated abilities of creatures don't work (Cursed Totem).
     pub fn totem(&self) -> bool {
-        self.db.any_totem && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.totem)
+        self.any.totem && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.totem)
     }
     /// A copy that keeps its own name.
     pub(super) fn renamed(&self, m: &Perm) -> bool {
@@ -46,7 +46,7 @@ impl Game {
     /// How often damage from this source counts against q and q's permanents.
     pub fn times(&self, src: &View, q: u8) -> i32 {
         let mut n = 1;
-        if self.db.any_double && src.types & CREATURE != 0 { n = self.doubles(src.ctrl) }
+        if self.any.double && src.types & CREATURE != 0 { n = self.doubles(src.ctrl) }
         if q != src.ctrl { n *= self.pl[src.ctrl as usize].times }
         n
     }
@@ -55,14 +55,14 @@ impl Game {
     }
     /// The same for p's creatures against an opponent.
     pub fn strength(&self, p: u8) -> i32 {
-        self.pl[p as usize].times * if self.db.any_double { self.doubles(p) } else { 1 }
+        self.pl[p as usize].times * if self.any.double { self.doubles(p) } else { 1 }
     }
     /// Creatures dealt combat damage to players.
     pub(super) fn count_hits(&mut self, hits: &[(View, u8)]) {
         for (v, q) in hits {
             if v.kw & HIT_DRAWS != 0 { self.draw(v.ctrl, 1) }
             if v.kw & HIT_DISCARDS != 0 { self.discard_worst(*q); }
-            if self.db.any_hits { self.pl[v.ctrl as usize].hits.push(*v) }
+            if self.any.hits { self.pl[v.ctrl as usize].hits.push(*v) }
             for _ in 0..self.pl[v.ctrl as usize].loot.iter().filter(|x| *x == q).count() {
                 say!(self, "    {} makes 1 Treasure", self.name(v.ctrl));
                 self.enter(self.db.treasure, v.ctrl, v.ctrl, 0, true, false, None);
@@ -100,7 +100,8 @@ impl Game {
         let r = &self.def(card).r;
         if r.or_discard && x == 0 { self.discard_worst(p); return 0 }
         if r.sac_cost.is_some() {
-            let i = self.idx(x as u32).unwrap();
+            // (a Treasure spent for the mana may set off its death: then that was the sacrifice)
+            let Some(i) = self.idx(x as u32) else { return 0 };
             let pw = if r.sac_mv { self.def(self.bf[i].card).mv } else { self.bf[i].p.max(0) };
             self.sacked = Some(self.bf[i].orig.unwrap_or(self.bf[i].card));
             say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);

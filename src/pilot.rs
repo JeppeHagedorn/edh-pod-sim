@@ -63,7 +63,7 @@ impl Game {
         if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
-        if self.db.any_combat_times && m.p > 0 { p *= 1.0 + 0.6 * (self.combat_times(m.id, Some(m.owner)).max(self.combat_times(m.id, Some((m.owner + 1) % 4))) - 1) as f32 }
+        if self.any.combat_times && m.p > 0 { p *= 1.0 + 0.6 * (self.combat_times(m.id, Some(m.owner)).max(self.combat_times(m.id, Some((m.owner + 1) % 4))) - 1) as f32 }
         let mut v = p + 0.4 * (m.t - m.tt - m.tset[1]).max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
@@ -76,7 +76,7 @@ impl Game {
         if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || self.throttle && m.attacked) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
         // goaded: it fights for whoever goaded it
         if m.goaded | m.urged != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
-        if self.db.any_stay && m.tapped && self.stays_down(i) { v *= 0.4 }
+        if self.any.stay && m.tapped && self.stays_down(i) { v *= 0.4 }
         v.max(0.1)
     }
     /// Rounds that are left to profit, later ones counting less.
@@ -112,8 +112,8 @@ impl Game {
         if let Some((a, k)) = self.def(m.card).r.mana.first().and_then(|a| Some((a, a.count.as_ref()?))) { return if m.blank { 0 } else { a.n * self.num(k, &self.ctx(m.ctrl, self.view(i))) } }
         if m.moon { return 1 }
         let n = self.perm_mana(m);
-        let n = if self.db.any_land_mana || self.db.any_shigeki { self.mana_with(i, n) } else { n };
-        if self.db.any_fee || self.db.any_extra { self.land_mana_at(i, n) } else { n }
+        let n = if self.any.land_mana || self.any.shigeki { self.mana_with(i, n) } else { n };
+        if self.any.fee || self.any.extra { self.land_mana_at(i, n) } else { n }
     }
     /// What a permanent's mana is worth to its controller, as `own` counts it.
     fn mana_value(&self, i: usize) -> f32 {
@@ -204,10 +204,10 @@ impl Game {
     pub fn own(&self, p: u8) -> f32 {
         let q = &self.pl[p as usize];
         if !q.alive { return 0.0 }
-        let mut v = life_value(if self.db.any_voltron { self.life_left(p) } else { q.life });
-        if self.db.any_wear { v += self.shelters(p) }
+        let mut v = life_value(if self.any.voltron { self.life_left(p) } else { q.life });
+        if self.any.wear { v += self.shelters(p) }
         if !self.deck(p).combos.is_empty() { v += self.combo_value(p) }
-        if self.db.any_shigeki { v += self.shigeki_value(p) }
+        if self.any.shigeki { v += self.shigeki_value(p) }
         let (mut mana, mut lands) = (0, 0);
         let (totem, rod) = (self.totem(), self.rod());
         for i in 0..self.bf.len() {
@@ -277,7 +277,7 @@ impl Game {
         // --- wort
         v += self.wort_value(p);
         // --- sidisi
-        if self.db.any_short {
+        if self.any.short {
             // losing the race makes everything else worth less
             let r = self.race(p);
             v += if r < 0.0 { r / 100.0 * v.max(0.0) } else { r };
@@ -290,7 +290,7 @@ impl Game {
         if q.poison > 0 { v -= life_value(q.life) * (1.0 - (1.0 - 0.1 * q.poison.min(10) as f32).sqrt()) }
         v += self.minus_worth(p);
         // --- alexios
-        if self.db.any_limits { v += self.worn_value(p) }
+        if self.any.limits { v += self.worn_value(p) }
         // --- lightpaws
         // --- shigeki
         // --- end
@@ -363,8 +363,8 @@ impl Game {
     }
     /// The damage opponents could do before p's next turn, against p's untapped creatures.
     pub(crate) fn danger(&self, p: u8) -> f32 {
-        if self.db.any_shigeki && self.shielded(p) { return 0.0 }
-        let grass = self.db.any_shigeki && self.has(p, |r| r.no_attack.is_some());
+        if self.any.shigeki && self.shielded(p) { return 0.0 }
+        let grass = self.any.shigeki && self.has(p, |r| r.no_attack.is_some());
         let life = self.pl[p as usize].life.max(1) as f32;
         let (mut total, mut worst) = (0.0f32, 0.0f32);
         // --- borg
@@ -381,10 +381,10 @@ impl Game {
         }
         for q in self.opps(p) {
             let strength = self.strength(q);
-            let mut att: Vec<(i32, u64)> = if self.db.any_limits { self.threats(q, p) } else { self.bf.iter()
+            let mut att: Vec<(i32, u64)> = if self.any.limits { self.threats(q, p) } else { self.bf.iter()
                 .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(grass && self.kept_off(self.idx(m.id).unwrap(), p)) && !(m.goaded >> p & 1 == 1 && self.opps(q).len() > 1))
                 .map(|m| (self.fells(p, m, hits_for(m) * strength * if m.kw & DOUBLE != 0 { 2 } else { 1 }), m.kw)).collect() };
-            if self.db.any_wear { for a in &mut att { if a.1 & MUTE != 0 { a.0 = 0 } } }
+            if self.any.wear { for a in &mut att { if a.1 & MUTE != 0 { a.0 = 0 } } }
             att.sort_by_key(|a| -a.0);
             let mut blk: Vec<&Perm> = self.bf.iter().filter(|m| m.ctrl == p && self.can_block(m, 0) && m.until.is_none() && !self.def(m.card).roams).collect();
             blk.extend(&again);
@@ -401,7 +401,7 @@ impl Game {
             total += d as f32;
             worst = worst.max(d as f32);
         }
-        if self.db.any_wear {
+        if self.any.wear {
             // Pariah: something else is hurt
             if let Some(i) = self.takes_for(p).and_then(|t| self.idx(t)) {
                 let m = &self.bf[i];
@@ -461,7 +461,7 @@ impl Game {
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
         if let Some(t) = self.force { return if t & PLAYER != 0 { Some(Target::Player((t & !PLAYER) as u8)) } else { self.idx(t).map(Target::Perm) } }
         let w = self.weights(c.ctrl);
-        let n = n * if self.db.any_double || self.pl[c.ctrl as usize].times > 1 { self.times(&c.src, u8::MAX) } else { 1 };
+        let n = n * if self.any.double || self.pl[c.ctrl as usize].times > 1 { self.times(&c.src, u8::MAX) } else { 1 };
         let mut best: Option<(f32, Target)> = None;
         let mut offer = |v: f32, t: Target| if best.as_ref().map_or(true, |b| v > b.0) { best = Some((v, t)) };
         for i in 0..self.bf.len() {
@@ -573,7 +573,7 @@ impl Game {
             return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id) && !self.is_doomed(i))
                 .map(|i| (i, (self.weights(p)[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
         }
-        if self.db.any_wear { return self.aura_target(p, q, id) }
+        if self.any.wear { return self.aura_target(p, q, id) }
         let help = q.mine || q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);
         let w = self.weights(p);
         if q.moon {
@@ -747,7 +747,7 @@ impl Game {
         // a spell with a land on its back only while lands are short and there is no other
         let real = opts.iter().any(|(_, c)| self.def(*c).types & LAND != 0);
         opts.retain(|(_, c)| self.def(*c).types & LAND != 0 || (!real && self.def(*c).back.is_some() && self.lands(p) < 5));
-        if self.db.any_shigeki && !self.in_danger(p) { opts.retain(|(_, c)| !self.def(*c).r.refuge) }
+        if self.any.shigeki && !self.in_danger(p) { opts.retain(|(_, c)| !self.def(*c).r.refuge) }
         if opts.is_empty() { return None }
         let mana = self.mana_available(p);
         let mut spells: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).filter(|(_, c)| self.def(*c).types & LAND == 0).collect();
@@ -1019,7 +1019,7 @@ impl Game {
     }
     /// The pilot doesn't cast this yet: tricks wait for combat, additional combats until the creatures have attacked.
     pub fn waits(&self, p: u8, a: Action) -> bool {
-        if let (true, Action::Ability(id, k, _)) = (self.db.any_voltron, a) {
+        if let (true, Action::Ability(id, k, _)) = (self.any.voltron, a) {
             let m = &self.bf[self.idx(id).unwrap()];
             if m.attached != 0 && self.def(m.card).r.act.get(k as usize).is_some_and(|a| a.bounce) && !self.search_again(p, m.card) { return true }
         }
@@ -1254,7 +1254,7 @@ impl Game {
             let spread: Vec<(u32, u8)> = mine.iter().filter_map(|&i| opps.iter().find(|&&q| safe(i, q)).map(|&q| (self.bf[i].id, q))).collect();
             if !out.contains(&spread) { out.push(spread) }
         }
-        if self.db.any_limits { return self.all_settled(out) }
+        if self.any.limits { return self.all_settled(out) }
         out
     }
     fn all_settled(&self, all: Vec<Vec<(u32, u8)>>) -> Vec<Vec<(u32, u8)>> {
@@ -1265,7 +1265,7 @@ impl Game {
     pub fn choose_attacks(&mut self) -> Vec<(u32, u8)> {
         let mut a = if self.is_human(self.active) { self.human_attacks() } else { self.choose_attacks_freely() };
         if self.over { return vec![] }
-        if self.db.any_limits { return self.settled(a) }
+        if self.any.limits { return self.settled(a) }
         let q = a.first().map(|x| x.1).or_else(|| self.opps(self.active).into_iter().min_by_key(|&q| self.pl[q as usize].life));
         if let Some(q) = q {
             for m in &self.bf {
@@ -1314,7 +1314,7 @@ impl Game {
                         if q == at { continue }
                         let mut o: Vec<(u32, u8)> = best.1.iter().copied().filter(|x| x.0 != id).collect();
                         if let Some(q) = q { o.push((id, q)) }
-                        if self.db.any_limits { o = self.settled(o); if o == best.1 { continue } }
+                        if self.any.limits { o = self.settled(o); if o == best.1 { continue } }
                         let x = try_it(o);
                         if x.0 > best.0 + 0.05 { best = x }
                     }
@@ -1571,8 +1571,8 @@ impl Game {
         opts[k]
     }
     fn mc_attack(&mut self, p: u8, mut r: Vec<(f32, Vec<(u32, u8)>)>, mc: Mc) -> Vec<(u32, u8)> {
-        let none = r.iter().position(|x| x.1.is_empty()).unwrap();
-        if none >= mc.top { r.swap(none, mc.top - 1) }
+        // (some creatures have to attack: then staying at home is no option)
+        if let Some(none) = r.iter().position(|x| x.1.is_empty()).filter(|&k| k >= mc.top) { r.swap(none, mc.top - 1) }
         r.truncate(mc.top);
         let o: Vec<Vec<(u32, u8)>> = r.iter().map(|x| x.1.clone()).collect();
         let k = self.mc_best(p, r.len(), mc, move |g, k| {
@@ -1668,7 +1668,7 @@ impl Game {
     // --- lightpaws
     /// An Aura that a Light-Paws of p's would answer to?
     fn awaited(&self, p: u8, c: CardId) -> bool {
-        self.db.any_voltron && self.def(c).r.equip.as_ref().is_some_and(|q| q.aura.is_some()) && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.voltron)
+        self.any.voltron && self.def(c).r.equip.as_ref().is_some_and(|q| q.aura.is_some()) && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.voltron)
     }
     /// Would returning this Aura to hand and casting it again find another one?
     fn search_again(&self, p: u8, card: CardId) -> bool {
@@ -1730,7 +1730,7 @@ impl Game {
     }
     /// The damage n from creature m, or all of p's life if it is the last of 21 from a commander.
     fn fells(&self, p: u8, m: &Perm, n: i32) -> i32 {
-        if !self.db.any_voltron || !self.def(m.card).r.voltron || !self.is_commander(m) { return n }
+        if !self.any.voltron || !self.def(m.card).r.voltron || !self.is_commander(m) { return n }
         let q = &self.pl[p as usize];
         if n >= 21 - q.cmd_dmg[m.owner as usize] { n.max(q.life) } else { n }
     }
