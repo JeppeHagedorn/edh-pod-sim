@@ -224,7 +224,7 @@ impl Game {
         let mut found = None;
         let q = &self.pl[p as usize];
         let mut seen: Vec<CardId> = vec![];
-        for f in (0..q.hand.len()).map(From::Hand).chain([From::Cmd]) {
+        for f in (0..q.hand.len()).map(From::Hand).chain([From::Cmd, From::Partner]) {
             let Some(c) = self.from_card(p, f) else { continue };
             let d = self.def(c);
             let a = Action::Cast(f, 0);
@@ -322,7 +322,7 @@ impl Game {
     /// The cards that p could cast right now, one of them.
     pub fn castable(&self, p: u8) -> Vec<CardId> {
         let q = &self.pl[p as usize];
-        let from = (0..q.hand.len()).map(From::Hand).chain([From::Cmd]).chain((0..q.exile.len()).map(From::Exile));
+        let from = (0..q.hand.len()).map(From::Hand).chain([From::Cmd, From::Partner]).chain((0..q.exile.len()).map(From::Exile));
         from.filter_map(|f| self.from_card(p, f).filter(|&c| self.def(c).types & LAND == 0 && self.can_pay(p, &self.spell_cost(p, c, f, self.def(c).plain_x()), Some(&self.card_view(c, p)), 0))).collect()
     }
     /// An attack that kills every opponent even if each of their creatures blocks one of the strongest it can block.

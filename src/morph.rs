@@ -361,7 +361,7 @@ impl Game {
     pub(super) fn steal_spell(&mut self, by: u8, card: CardId, owner: u8) {
         if self.over { return }
         if !self.pl[by as usize].alive || !self.cast_one(by, &mut vec![(card, owner)], 99, After::Graveyard) {
-            if self.deck(owner).commander == card { self.pl[owner as usize].cmd_zone = true } else { self.pl[owner as usize].gone.push(card) }
+            if self.deck(owner).leads(card) { self.go_home(owner, card) } else { self.pl[owner as usize].gone.push(card) }
         }
         self.settle();
     }

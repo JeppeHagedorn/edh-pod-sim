@@ -161,7 +161,7 @@ impl Game {
         }
         if self.law & PRIEST != 0 && creature && !cast {
             say!(self, "    {} is exiled instead", real.name);
-            if self.deck(owner).commander == card { self.pl[owner as usize].cmd_zone = true } else { self.pl[owner as usize].gone.push(card) }
+            if self.deck(owner).leads(card) { self.go_home(owner, card) } else { self.pl[owner as usize].gone.push(card) }
             return true;
         }
         false
@@ -457,7 +457,7 @@ impl Game {
         let com = self.is_commander(m);
         opps.iter().map(|&q| {
             let o = &self.pl[q as usize];
-            let need = if com { o.life.min(21 - o.cmd_dmg[m.owner as usize]) } else { o.life }.max(1);
+            let need = if com { o.life.min(21 - self.led_so_far(q, m)) } else { o.life }.max(1);
             let held = m.kw & TRAMPLE == 0 && self.bf.iter().any(|b| b.ctrl == q && b.types & CREATURE != 0 && self.may_block(b, m));
             (if held { 0.35 } else { 1.0 }) / ((need + d - 1) / d) as f32
         }).sum::<f32>() / opps.len().max(1) as f32

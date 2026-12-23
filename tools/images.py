@@ -18,7 +18,7 @@ def call(url, body=None):
 
 names, tokens = set(), {}
 for f in (ROOT / "data/decks").glob("*.json"):
-    d = json.loads(f.read_text()); names |= set(d["cards"]) | {d["commander"]}
+    d = json.loads(f.read_text()); names |= set(d["cards"]) | {d[k] for k in ("commander", "partner") if d.get(k)}
 for f in (ROOT / "data/cards").glob("*.json"): tokens.update(json.loads(f.read_text()).get("tokens", {}))
 for extra in ({"set": "fdc"}, {}):
     todo = sorted(n for n in names if n not in out)

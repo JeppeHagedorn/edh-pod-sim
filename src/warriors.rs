@@ -150,7 +150,7 @@ impl Game {
         let p = self.bf[i].ctrl;
         let q = &self.pl[p as usize];
         let mana = self.mana_available(p);
-        let need = self.active == p && q.life > 4 * life && q.hand.iter().enumerate().map(|(k, &c)| (From::Hand(k), c)).chain(q.cmd_zone.then_some((From::Cmd, self.deck(p).commander)))
+        let need = self.active == p && q.life > 4 * life && q.hand.iter().enumerate().map(|(k, &c)| (From::Hand(k), c)).chain(self.at_home(p))
             .any(|(f, c)| self.def(c).types & LAND == 0 && self.spell_cost(p, c, f, self.def(c).plain_x()).mv() == mana);
         let (card, enough) = (self.bf[i].card, self.pl[p as usize].life > life);
         let title = self.titled(p, || format!("Pay {life} life so that it enters untapped?"));

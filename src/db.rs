@@ -2230,6 +2230,9 @@ struct Mapping {
 #[derive(Deserialize)]
 struct DeckFile {
     commander: String,
+    /// a second commander (both have partner)
+    #[serde(default)]
+    partner: Option<String>,
     /// creature cards of this mana value or more are better in the library than in hand (Polymorph brings them)
     #[serde(default)]
     stash: i32,
@@ -2267,6 +2270,8 @@ pub struct Deck {
     pub hands: Option<Hands>,
     pub slug: String,
     pub commander: CardId,
+    /// the other commander of a deck with two
+    pub partner: Option<CardId>,
     pub tribe: u128,
     pub colors: u8,
     pub cards: Vec<CardId>,
@@ -2281,6 +2286,12 @@ pub struct Deck {
     pub seek: Option<CardId>,
     /// its commander is Shigeki: it looks for the loop (src/shigeki.rs)
     pub looper: bool,
+}
+impl Deck {
+    /// Is this card a commander of the deck?
+    pub fn leads(&self, c: CardId) -> bool { self.commander == c || self.partner == Some(c) }
+    /// Its commander, or both of them.
+    pub fn both(&self) -> impl Iterator<Item = CardId> { std::iter::once(self.commander).chain(self.partner) }
 }
 pub struct Db {
     pub cards: Vec<Card>,
@@ -2444,7 +2455,7 @@ impl Db {
             db.add(n, t.cost, &t.ty, t.pt[0], t.pt[1], colors, 0, r, true);
         }
         // By name: choices among equals go by the card's number, and a game must be the same whatever other decks are loaded, in whatever order.
-        let mut names: Vec<(&String, &String)> = files.iter().flat_map(|(slug, d)| d.cards.keys().chain([&d.commander]).map(move |n| (n, slug))).collect();
+        let mut names: Vec<(&String, &String)> = files.iter().flat_map(|(slug, d)| d.cards.keys().chain([&d.commander]).chain(&d.partner).map(move |n| (n, slug))).collect();
         names.sort();
         for (name, slug) in names {
             if db.index.contains_key(name) {
@@ -2510,17 +2521,18 @@ impl Db {
                 cards.extend(std::iter::repeat(db.index[n]).take(*k as usize));
             }
             let commander = db.index[&d.commander];
-            let colors = db.cards[commander as usize].colors;
+            let partner = d.partner.as_ref().map(|n| db.index[n]);
+            let colors = db.cards[commander as usize].colors | partner.map_or(0, |k| db.cards[k as usize].colors);
             let back = cards.iter().filter(|&&c| {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, looper: db.cards[commander as usize].r.free_commander, slug, commander, partner, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let mut nowhere = vec![true; db.cards.len()];
         for k in 0..db.decks.len() {
             let mut any = Any::default();
-            for &c in db.decks[k].cards.iter().chain([&db.decks[k].commander]) { any |= Any::of(&db.cards[c as usize]); nowhere[c as usize] = false }
+            for &c in db.decks[k].cards.iter().chain([&db.decks[k].commander]).chain(&db.decks[k].partner) { any |= Any::of(&db.cards[c as usize]); nowhere[c as usize] = false }
             db.decks[k].any = any;
         }
         for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1) { db.any |= Any::of(c) }
@@ -2529,7 +2541,7 @@ impl Db {
             check_tokens(&db, &c.name, vec![&c.fx])?;
             for n in c.need.iter().flat_map(|n| &n.names).chain(&c.spell) { if !known.contains(n) && !oracle.contains_key(n) { return Err(format!("combo {}: no card {n:?}", c.name)) } }
             for n in &mut c.need { n.cards = n.names.iter().filter_map(|x| db.index.get(x).copied()).collect() }
-            let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().filter(|x| d.commander == **x || d.cards.contains(x)).count() >= n.count);
+            let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().filter(|x| d.leads(**x) || d.cards.contains(x)).count() >= n.count);
             let has: Vec<usize> = (0..db.decks.len()).filter(|&k| all(&db.decks[k])).collect();
             if has.is_empty() { continue }
             for k in has {

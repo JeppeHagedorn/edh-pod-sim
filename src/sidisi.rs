@@ -453,12 +453,12 @@ impl Game {
                 let q = v.ctrl;
                 // the card, in its owner's graveyard; a commander of ours may stay there for this
                 let owner = std::iter::once(q).chain(0..self.pl.len() as u8).find(|&o| self.pl[o as usize].gy.contains(&v.card));
-                let cmd = owner.is_none() && v.commander && self.pl[me as usize].cmd_zone && self.deck(me).commander == v.card;
+                let cmd = owner.is_none() && v.commander && self.at_home(me).any(|x| x.1 == v.card);
                 if owner.is_none() && !cmd { return }
                 let owner = owner.unwrap_or(me);
                 let can = self.pl[q as usize].life > *life;
                 let back = |g: &mut Game| {
-                    if cmd { g.pl[me as usize].cmd_zone = false } else {
+                    if cmd { g.call_out(me, v.card); } else {
                         let gy = &mut g.pl[owner as usize].gy;
                         let Some(k) = gy.iter().rposition(|&x| x == v.card) else { return };
                         gy.remove(k);

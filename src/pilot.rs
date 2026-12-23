@@ -146,7 +146,7 @@ impl Game {
         }
         let mut v = 0.0;
         for c in 0..5 { if mask & self.deck(p).colors & 1 << c != 0 { v += 0.2 / (1 + have[c]) as f32 } }
-        for &h in q.hand.iter().chain(q.cmd_zone.then_some(&self.deck(p).commander)) {
+        for h in q.hand.iter().copied().chain(self.at_home(p).map(|x| x.1)) {
             let d = self.def(h);
             let lack = (0..5).filter(|&c| mask >> c & 1 == 1 && d.cost.c[c] as i32 > have[c]).count() as f32;
             v += lack / (1 + (d.mv - mana).abs()) as f32;
@@ -199,7 +199,7 @@ impl Game {
     /// A big creature in a deck that brings them from its library: better there than in hand.
     pub fn stashed(&self, p: u8, c: CardId) -> bool {
         let (d, k) = (self.def(c), self.deck(p));
-        k.stash > 0 && d.types & CREATURE != 0 && d.mv >= k.stash && k.commander != c
+        k.stash > 0 && d.types & CREATURE != 0 && d.mv >= k.stash && !k.leads(c)
     }
     /// The card this player's searches are for, until it is on the battlefield.
     pub fn sought(&self, p: u8) -> Option<CardId> {
@@ -292,6 +292,7 @@ impl Game {
             v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
         }
         if q.cmd_zone { v += 2.0 }
+        if q.partner_zone { v += 2.0 }
         // --- borg
         // a chosen card instead of a random one at the next draw
         if q.topped && q.known_top { if let Some(&c) = q.library.last() { v += (0.2 * self.def(c).mv as f32).min(1.2) } }
@@ -792,7 +793,7 @@ impl Game {
         if opts.is_empty() { return None }
         let mana = self.mana_available(p);
         let mut spells: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).filter(|(_, c)| self.def(*c).types & LAND == 0).collect();
-        if q.cmd_zone { spells.push((From::Cmd, self.deck(p).commander)) }
+        spells.extend(self.at_home(p));
         let need = spells.iter().any(|&(f, c)| self.spell_cost(p, c, f, self.def(c).plain_x()).mv() == mana + 1);
         let many = self.deck(p).colors.count_ones() > 1;
         let colored = self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.mana.iter().any(|a| a.c != "C")).count();
@@ -826,7 +827,7 @@ impl Game {
         let mut out: Vec<Action> = vec![];
         let mut seen: Vec<CardId> = vec![];
         let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
-        if q.cmd_zone { from.push((From::Cmd, self.deck(p).commander)) }
+        from.extend(self.at_home(p));
         from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         if let Some(&top) = q.library.last() {
             if self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |f| self.fits(f, &self.card_view(top, p), p, 0))) {
@@ -1183,7 +1184,7 @@ impl Game {
         let q = &self.pl[p as usize];
         let mut best = [0.0f32; 25];
         let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
-        if q.cmd_zone { from.push((From::Cmd, self.deck(p).commander)) }
+        from.extend(self.at_home(p));
         from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         for (f, c) in from {
             let v = value(c);
@@ -1943,7 +1944,7 @@ impl Game {
     pub(crate) fn fells(&self, p: u8, m: &Perm, n: i32) -> i32 {
         if !self.is_commander(m) { return n }
         let q = &self.pl[p as usize];
-        if n >= 21 - q.cmd_dmg[m.owner as usize] { n.max(q.life) } else { n }
+        if n >= 21 - self.led_so_far(p, m) { n.max(q.life) } else { n }
     }
     /// Mother of Runes and the like, ready to save something.
     fn shelters(&self, p: u8) -> f32 {

@@ -171,8 +171,8 @@ impl Game {
         self.leave_together(ids, How::Exile);
         // they are in exile, a commander in the command zone: take them back out
         back.retain(|&(card, owner, _)| {
+            if self.call_out(owner, card) { return true }
             let q = &mut self.pl[owner as usize];
-            if self.db.decks[q.deck as usize].commander == card && q.cmd_zone { q.cmd_zone = false; return true }
             q.gone.iter().rposition(|&k| k == card).map(|k| q.gone.remove(k)).is_some()
         });
         // together: what counts the others entering is there first, Auras last

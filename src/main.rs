@@ -170,7 +170,7 @@ fn real_main() -> Result<(), String> {
 
 fn report(db: &Db) -> Result<(), String> {
     for d in &db.decks {
-        let mut ids: Vec<CardId> = d.cards.iter().copied().chain([d.commander]).collect();
+        let mut ids: Vec<CardId> = d.cards.iter().copied().chain([d.commander]).chain(d.partner).collect();
         ids.sort();
         ids.dedup();
         let un: Vec<&str> = db.unmapped.iter().filter_map(|u| u.strip_prefix(&format!("{}: ", d.slug))).collect();

@@ -35,6 +35,8 @@ pub use shigeki::*;
 #[path = "sidisi.rs"]
 mod sidisi;
 pub use sidisi::*;
+#[path = "alena.rs"]
+mod alena;
 
 /// marks a player in `Ctx::used`
 pub const PLAYER: u32 = 1 << 31;
@@ -290,6 +292,10 @@ pub struct Player {
     pub cmd_zone: bool,
     pub tax: i32,
     pub cmd_dmg: [i32; 4],
+    /// the same for the second commander of a deck with two
+    pub partner_zone: bool,
+    pub partner_tax: i32,
+    pub partner_dmg: [i32; 4],
     pub dmg_turn: i32,
     pub entered: i32,
     pub gy_cards: bool,
@@ -433,6 +439,8 @@ pub struct Ctx {
 pub enum From {
     Hand(usize),
     Cmd,
+    /// the command zone, the second commander
+    Partner,
     Exile(usize),
     Top,
     Gy(usize),
@@ -479,6 +487,7 @@ pub struct Stats {
     pub cards_drawn: [i32; 4],
     pub dmg_dealt: [i32; 4],
     pub cmd_cast: [u32; 4], // turn first cast
+    pub partner_cast: [u32; 4],
     /// Shigeki's loop: the turn it first ran, and what came of it (1: mana, 2: the libraries milled, 3: everybody drawn out)
     pub looped: [(u32, u8); 4],
 }
@@ -769,7 +778,7 @@ impl Game {
             rng.shuffle(&mut library);
             Player {
                 deck: d as u8, alive: true, life: 40, hand: vec![], library, gy: vec![], exile: vec![], pool: [0; 6],
-                land_drops: 0, cmd_zone: true, tax: 0, cmd_dmg: [0; 4], dmg_turn: 0, entered: 0,
+                land_drops: 0, cmd_zone: true, tax: 0, cmd_dmg: [0; 4], partner_zone: dk.partner.is_some(), partner_tax: 0, partner_dmg: [0; 4], dmg_turn: 0, entered: 0,
                 gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0, greedy: false, mull: Mull::Table, drawn: 0, known_top: false,
                 // --- giada
                 no_target: false,
@@ -885,7 +894,7 @@ impl Game {
     fn plain_view(&self, c: CardId, p: u8) -> View {
         let d = self.def(c);
         View { id: 0, card: c, ctrl: p, types: d.types, subs: d.subs, kw: d.kw, colors: d.colors, p: d.p, t: d.t,
-               mv: d.mv, token: false, tapped: false, attacking: false, attacked: false, counters: 0, charge: 0, commander: self.deck(p).commander == c, from_hand: false, has_x: d.cost.x > 0, pairs: 0, legendary: d.legendary }
+               mv: d.mv, token: false, tapped: false, attacking: false, attacked: false, counters: 0, charge: 0, commander: self.deck(p).leads(c), from_hand: false, has_x: d.cost.x > 0, pairs: 0, legendary: d.legendary }
     }
     pub fn card_view(&self, c: CardId, p: u8) -> View {
         let mut v = self.plain_view(c, p);
@@ -897,7 +906,7 @@ impl Game {
         v
     }
     pub fn is_commander(&self, m: &Perm) -> bool {
-        !m.myriad && !m.copy && self.deck(m.owner).commander == m.orig.unwrap_or(m.card)
+        !m.myriad && !m.copy && self.deck(m.owner).leads(m.orig.unwrap_or(m.card))
     }
     pub fn idx(&self, id: u32) -> Option<usize> {
         self.bf.iter().position(|m| m.id == id)
@@ -965,7 +974,7 @@ impl Game {
             // --- ghalta
             Num::AttackingYou => self.bf.iter().filter(|m| m.attacking == Some(c.ctrl)).count() as i32,
             Num::Removed => c.used.iter().filter(|&&u| self.idx(u).is_none()).count() as i32,
-            Num::CommanderMv => self.def(self.deck(c.ctrl).commander).mv,
+            Num::CommanderMv => self.deck(c.ctrl).both().map(|k| self.def(k).mv).max().unwrap_or(0),
             // --- zaffai
             Num::ItMv => c.it.mv,
             Num::OppHand => self.opps(c.ctrl).iter().map(|&q| self.pl[q as usize].hand.len() as i32).max().unwrap_or(0),
@@ -998,7 +1007,7 @@ impl Game {
             Num::ItMinus => { let v = self.idx(c.it.id).map_or(c.it, |i| self.view(i)); (-v.counters).max(0) + v.pairs }
             Num::SrcCharge => c.src.charge,
             // --- alexios
-            Num::CommanderCasts => self.pl[c.ctrl as usize].tax / 2,
+            Num::CommanderCasts => { let q = &self.pl[c.ctrl as usize]; (q.tax + q.partner_tax) / 2 }
             // --- lightpaws
             // --- shigeki
             Num::HandCount(f) => self.pl[c.ctrl as usize].hand.iter().filter(|&&k| self.fits(f, &self.plain_view(k, c.ctrl), c.ctrl, 0)).count() as i32,
@@ -1094,7 +1103,7 @@ impl Game {
                 b.is_some_and(|i| a.p > self.bf[i].p || a.t > self.bf[i].t)
             }
             // --- alexios
-            Cond::CommanderWaits => self.pl[me as usize].cmd_zone,
+            Cond::CommanderWaits => self.pl[me as usize].cmd_zone || self.pl[me as usize].partner_zone,
             Cond::BlockedBySelf => c.n as u32 == c.src.id && c.src.id != 0,
             Cond::AimedAtMine(n) => self.aimed_at_mine(me, *n),
             Cond::CanChain(names) => self.can_chain(me, names),
@@ -1663,7 +1672,7 @@ impl Game {
         // what the rest of the hand wants of each colour, against what there is of it
         let mut want = [0.1f32; 6];
         let q = &self.pl[p as usize];
-        for &c in q.hand.iter().chain(q.cmd_zone.then_some(&self.deck(p).commander)) {
+        for c in q.hand.iter().copied().chain(self.at_home(p).map(|x| x.1)) {
             for k in 0..5 { want[k] += self.def(c).cost.c[k] as f32 }
         }
         for k in 0..5 { want[k] /= 1.0 + src.iter().filter(|s| s.mask >> k & 1 == 1).count() as f32 }
@@ -1780,6 +1789,7 @@ impl Game {
         match f {
             From::Hand(i) => q.hand.get(i).copied(),
             From::Cmd => q.cmd_zone.then(|| self.deck(p).commander),
+            From::Partner => self.deck(p).partner.filter(|_| q.partner_zone),
             From::Exile(i) => q.exile.get(i).filter(|e| e.until >= self.turn && self.can_play(p, e)).map(|e| e.card),
             From::Top => q.library.last().copied(),
             From::Gy(i) => q.gy.get(i).copied().filter(|&c| {
@@ -1803,6 +1813,7 @@ impl Game {
         }
         let mut g = cost.g as i32 + cost.x as i32 * x;
         if from == From::Cmd { g += self.pl[p as usize].tax }
+        if from == From::Partner { g += self.pl[p as usize].partner_tax }
         for m in &self.bf {
             if m.ctrl != p { continue }
             if let Some(l) = &self.def(m.card).r.less {
@@ -2452,7 +2463,7 @@ impl Game {
             return;
         }
         if self.is_commander(m) {
-            self.pl[o].cmd_zone = true;
+            self.go_home(o as u8, card);
             return;
         }
         if self.def(card).r.library_third && how != How::Bounce && how != How::Warp && how != How::Bottom {
@@ -2706,7 +2717,7 @@ impl Game {
         while let Some(i) = self.bf.iter().position(|m| m.types & PLANESWALKER != 0 && m.charge <= 0) { self.leave(i, How::Destroy) }
         for p in 0..self.pl.len() {
             if self.pl[p].alive && self.has(p as u8, |r| r.cant_lose) { continue }
-            if self.pl[p].alive && (self.pl[p].life <= 0 || self.pl[p].poison >= 10 || self.pl[p].cmd_dmg.iter().any(|&d| d >= 21)) {
+            if self.pl[p].alive && (self.pl[p].life <= 0 || self.pl[p].poison >= 10 || self.pl[p].cmd_dmg.iter().chain(&self.pl[p].partner_dmg).any(|&d| d >= 21)) {
                 say!(self, "*** {} is out", self.name(p as u8));
                 self.pl[p].alive = false;
                 self.pl[p].out_turn = self.turn;
@@ -2729,7 +2740,7 @@ impl Game {
         self.pl[q as usize].dmg_turn += n;
         self.stats.dmg_dealt[src.ctrl as usize] += n;
         // by its owner: it may be stolen
-        if combat && src.commander { let o = self.idx(src.id).map_or(src.ctrl, |i| self.bf[i].owner); self.pl[q as usize].cmd_dmg[o as usize] += n }
+        if combat && src.commander { let (o, k) = self.idx(src.id).map_or((src.ctrl, src.card), |i| (self.bf[i].owner, self.bf[i].orig.unwrap_or(self.bf[i].card))); *self.led_dmg(q, o, k) += n }
         if src.kw & LIFELINK != 0 { self.gain(src.ctrl, n) }
         if combat && self.monarch == Some(q) { self.set_monarch(src.ctrl) }
     }
@@ -4097,7 +4108,7 @@ impl Game {
                 say!(self, "    {} returns to {}", self.def(card).name, self.name(owner));
                 self.leave(i, How::Exile);
                 if token || !self.pl[owner as usize].alive { return }
-                if com { self.pl[owner as usize].cmd_zone = false }
+                if com { self.call_out(owner, card); }
                 self.enter(card, owner, owner, 0, false, false, None);
             },
             Fx::ExileGraveyardWith => {
@@ -4351,7 +4362,7 @@ impl Game {
                 let best = |g: &Game| {
                     let q = &g.pl[me as usize];
                     let need = |k: usize| -> i32 {
-                        q.hand.iter().chain(q.cmd_zone.then_some(&g.deck(me).commander)).map(|&h| (g.def(h).cost.c[k] as i32 - q.pool[k]).max(0)).sum::<i32>() * 10 - q.pool[k]
+                        q.hand.iter().copied().chain(g.at_home(me).map(|x| x.1)).map(|h| (g.def(h).cost.c[k] as i32 - q.pool[k]).max(0)).sum::<i32>() * 10 - q.pool[k]
                     };
                     (0..5).filter(|k| mask >> k & 1 == 1).max_by_key(|&k| need(k)).unwrap_or(5)
                 };
@@ -4605,6 +4616,13 @@ impl Game {
                 if self.stats.cmd_cast[p as usize] == 0 { self.stats.cmd_cast[p as usize] = t }
                 self.deck(p).commander
             }
+            From::Partner => {
+                q.partner_zone = false;
+                q.partner_tax += 2;
+                let t = self.turn;
+                if self.stats.partner_cast[p as usize] == 0 { self.stats.partner_cast[p as usize] = t }
+                self.deck(p).partner.unwrap()
+            }
         }
     }
     pub fn legal(&self, p: u8, a: Action) -> bool {
@@ -4826,7 +4844,7 @@ impl Game {
                 self.take(p, f);
                 self.use_discounts(p, &v);
                 say!(self, "  cast {}{} for {}{}", d.name, if d.cost.x > 0 || d.r.life_x { format!(" (X={x})") } else { String::new() }, cost.mv(),
-                     match f { From::Hand(_) => "", From::Cmd => " from the command zone", From::Exile(_) => " from exile", From::Top => " from the top of the library", From::Gy(_) => " from the graveyard" });
+                     match f { From::Hand(_) => "", From::Cmd | From::Partner => " from the command zone", From::Exile(_) => " from exile", From::Top => " from the top of the library", From::Gy(_) => " from the graveyard" });
                 self.say_energy(p, had);
                 if sneak {
                     let i = self.returnable(p).unwrap();
@@ -4858,7 +4876,7 @@ impl Game {
                 if self.countered(p, card, x) {
                     let (by, exile) = self.countered_by.take().unwrap_or((p, false));
                     let steals = self.has(by, |r| r.steal_countered);
-                    if steals {} else if exile && f != From::Cmd { self.pl[owner as usize].gone.push(card) } else if f == From::Cmd { self.pl[p as usize].cmd_zone = true } else if !flash { self.to_gy(owner, card) } else { self.pl[owner as usize].gone.push(card) }
+                    if steals {} else if matches!(f, From::Cmd | From::Partner) { self.go_home(p, card) } else if exile { self.pl[owner as usize].gone.push(card) } else if !flash { self.to_gy(owner, card) } else { self.pl[owner as usize].gone.push(card) }
                     self.on_cast(v, p, x);
                     self.settle();
                     self.on_cast_copies(p, card, x, before, paid);

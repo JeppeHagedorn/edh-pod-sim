@@ -357,9 +357,12 @@ impl Game {
                 if let Some(x) = all.get(k) { say!(self, "    attached to {}", self.def(self.bf[self.idx(x.1).unwrap()].card).name) }
                 go(self, k);
             }
-            Fx::CommanderToHand => if self.pl[me as usize].cmd_zone {
-                self.pl[me as usize].cmd_zone = false;
-                let card = self.deck(me).commander;
+            Fx::CommanderToHand => {
+                let of: Vec<CardId> = self.at_home(me).map(|x| x.1).collect();
+                let go = |g: &mut Game, k: usize| if g.call_out(me, of[k]) { g.pl[me as usize].hand.push(of[k]) };
+                if of.is_empty() { return }
+                let card = of[self.ask_each(me, "Put which commander into your hand?", Some(c.src.card), of.len(), |_, k| Pick::Card(of[k]), go)];
+                self.call_out(me, card);
                 say!(self, "    {} to hand", self.def(card).name);
                 self.pl[me as usize].hand.push(card);
             },

@@ -287,8 +287,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       return pic(cname(c), d, cls, tag);
     }).join("");
     out += extra.map(([k, o]) => pic(cname(o[0].card), `data-hand="${k}"`, U.sel === k ? "can on" : "can", o[0].zone)).join("");
-    const cmd = s.pl[p].cmd && deckArt.commander(p);
-    if (cmd && s.turn > 0 && !extra.some(([, o]) => cname(o[0].card) === cmd)) out += pic(cmd, `data-read="${esc(cmd)}"`, "", "Command zone");
+    for (const cmd of deckArt.waiting(p, s.pl[p])) if (s.turn > 0 && !extra.some(([, o]) => cname(o[0].card) === cmd)) out += pic(cmd, `data-read="${esc(cmd)}"`, "", "Command zone");
     const part = A?.ask === "act" || A?.ask === "pick" && A.options.some((o) => o.hand);
     return `<div class="hand${part ? " live" : A ? " idle" : ""}" role="group" aria-label="${p === me && A ? "Your hand" : "Hand"}">${out}</div>`;
   }
