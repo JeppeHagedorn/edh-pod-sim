@@ -370,6 +370,7 @@ impl Game {
                 let card = self.pl[me as usize].hand.remove(k);
                 say!(self, "    {} discards {} at random", self.name(me), self.def(card).name);
                 self.to_gy(me, card);
+                self.discarded(me, card);
             },
             Fx::BounceAfterCombat => if let Some(i) = self.idx(c.it.id) { self.bf[i].bounced = true },
             Fx::TripleHits => if let Some(i) = self.idx(c.it.id) { self.bf[i].triple.push(me) },

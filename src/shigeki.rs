@@ -903,6 +903,7 @@ impl Game {
         c.x = x;
         self.run(&a.fx, &mut c);
         self.to_gy(p, card);
+        self.discarded(p, card);
         // outside the loop it goes to the command zone. (Left in the graveyard for a regrowth it was often forgotten there: the regrowth
         // returned something else, and the deck did nothing for the rest of the game.)
         if !self.in_loop { self.pl[p as usize].stays_down = false }

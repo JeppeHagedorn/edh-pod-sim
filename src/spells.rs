@@ -37,6 +37,7 @@ impl Game {
     pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32) {
         self.casts += 1;
         self.pl[p as usize].cast_all += 1;
+        self.pl[p as usize].cast_mv += v.mv;
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         self.pl[p as usize].cast_colors |= v.colors;
         self.emit_n(Ev::Cast, v, p, x);
@@ -48,6 +49,7 @@ impl Game {
     /// Copies that come with casting it: storm, demonstrate, Pyromancer's Goggles. `before`: spells cast earlier this turn.
     pub(super) fn on_cast_copies(&mut self, p: u8, card: CardId, x: i32, before: i32, paid: i32) {
         let r = &self.def(card).r;
+        for _ in 0..r.cascades { self.cascade(p, self.def(card).mv) }
         let n = paid + if r.storm { before } else { 0 };
         if n == 0 && !r.demonstrate { return }
         for _ in 0..n { self.copy_spell(p, card, x) }
@@ -70,20 +72,25 @@ impl Game {
         self.run_modes(card, &mut c);
     }
     /// Casts a card (already taken from its zone) without paying: X is 0.
-    pub(super) fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
+    pub fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
         if self.law != 0 && !self.may_cast(p, card, place) { return self.not_cast(p, card, owner, after, place) }
+        // (additional costs are paid all the same: x is the way to do it)
+        let Some(x) = self.pick_way(p, card) else { return self.not_cast(p, card, owner, after, place) };
         say!(self, "    casts {} free", self.def(card).name);
+        let x = self.pay_way(p, card, x);
         let v = self.spell_view(card, p, 0, from_hand);
         self.use_discounts(p, &v);
         let before = self.casts;
-        self.stack.push(OnStack { card, ctrl: p, x: 0, mv: v.mv, target: None });
+        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None });
+        let countered = self.any.notes && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0);
-        self.on_cast_copies(p, card, 0, before, 0);
+        self.on_cast_copies(p, card, x, before, 0);
         self.stack.pop();
         if self.over { return }
+        if countered { return self.free_countered(p, card, owner, after) }
         self.from_hand = from_hand;
-        self.resolve_to(p, card, 0, haste, owner, after);
+        self.resolve_to(p, card, x, haste, owner, after);
     }
     pub(super) fn resolve_to(&mut self, p: u8, card: CardId, x: i32, haste: bool, owner: u8, after: After) {
         let d = self.def(card);
@@ -101,7 +108,9 @@ impl Game {
         let from_hand = std::mem::take(&mut self.from_hand);
         let mut c = self.ctx(p, View { from_hand, ..self.card_view(card, p) });
         c.x = x;
+        self.buries = d.r.buries;
         self.run(&d.r.spell, &mut c);
+        self.buries = false;
         self.run_modes(card, &mut c);
         let d_back = d.r.shuffled_back;
         if d.r.paradigm && after != After::Nowhere {
@@ -238,11 +247,12 @@ impl Game {
         Some((first, out))
     }
     /// May this card be cast for free to any effect?
-    fn castable_free(&self, p: u8, card: CardId) -> bool {
+    pub(super) fn castable_free(&self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
         d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && d.r.spree.is_empty() && !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. }))
             && d.r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(card, p))))
             && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
+            && !self.ways(p, card).is_empty()
     }
     /// Casts one of these (card, owner) for free, or none; the one cast is taken out. False: none.
     pub(super) fn cast_one(&mut self, p: u8, cards: &mut Vec<(CardId, u8)>, max: i32, after: After) -> bool {
@@ -630,6 +640,7 @@ impl Game {
                     if let Some(card) = card {
                         say!(g, "    {} discards {}", g.name(me), g.def(card).name);
                         g.to_gy(me, card);
+                        g.discarded(me, card);
                     }
                     g.draw(me, 1);
                     let n = card.map_or(0, |k| if g.def(k).types & LAND != 0 { 0 } else { g.def(k).mv });

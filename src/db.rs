@@ -65,6 +65,8 @@ keywords! {
     // --- irenicus
     // --- loki
     // --- magar
+    // can't be blocked while the defending player controls a Swamp
+    SWAMPWALK "swampwalk" 57,
     // --- xyris
     // --- alena
     // --- kastral
@@ -374,6 +376,10 @@ pub enum Num {
     // --- irenicus
     // --- loki
     // --- magar
+    /// creatures that died this turn
+    Deaths,
+    /// total mana value of the other spells you cast this turn
+    OthersMv,
     // --- xyris
     // --- alena
     // --- kastral
@@ -440,6 +446,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- irenicus
         // --- loki
         // --- magar
+        "deaths" => Num::Deaths, "others_mv" => Num::OthersMv,
         // --- xyris
         // --- alena
         // --- kastral
@@ -562,6 +569,8 @@ pub enum Cond {
     // --- irenicus
     // --- loki
     // --- magar
+    /// the card last discarded isn't a land
+    TossedNonland,
     // --- xyris
     // --- alena
     // --- kastral
@@ -625,6 +634,7 @@ impl TryFrom<String> for Cond {
             // --- irenicus
             // --- loki
             // --- magar
+            "tossed_nonland" => Cond::TossedNonland,
             // --- xyris
             // --- alena
             // --- kastral
@@ -1305,6 +1315,40 @@ pub enum Fx {
     // --- irenicus
     // --- loki
     // --- magar
+    /// an instant or sorcery card from your graveyard enters face down as a "Noted Spell": see src/magar.rs
+    NoteDown,
+    /// (trigger of a Noted Spell) you may cast a copy of the noted card without paying its mana cost
+    CastNoted,
+    /// "choose one" (kicked: both): your creatures gain double strike, or your creatures untap and another combat follows
+    Onslaught,
+    /// each player mills n, then a creature or planeswalker card from each graveyard enters under your control
+    HarvestGraves { mill: i32 },
+    /// all matching cards from all graveyards enter under your control
+    RaiseEverything { f: Filter },
+    /// each opponent chooses: exile until a nonland card that you may cast for free, or exile n cards and take their total mana value
+    FaceVillainy { n: i32 },
+    /// each opponent exiles until a nonland card; you may cast any of those for free
+    CastTheirTops,
+    /// you may discard a card or sacrifice a matching permanent; if you do, the rest
+    MayGive { sac: Filter, then: Vec<Fx> },
+    /// look at the top n, one to hand, the rest into the graveyard
+    LookKeep { n: i32 },
+    /// search for a matching card and put it into the graveyard
+    Bury { f: Filter },
+    /// search for two cards, one to hand and the other into the graveyard
+    PartCards,
+    /// each opponent sacrifices the creature with the greatest power it controls
+    SacrificeStrongest,
+    /// each opponent may discard a card, else it loses n life; so many times
+    DiscardOrBleed { n: i32, times: i32 },
+    /// each other player discards a card; you draw as many
+    SyphonHands,
+    /// untap a target creature; another combat follows this one
+    Rouse,
+    /// you gain control of a matching permanent that "that player" controls
+    SwipeFrom { f: Filter },
+    /// exactly two of these modes
+    ChooseTwo { of: Vec<Vec<Fx>> },
     // --- xyris
     // --- alena
     // --- kastral
@@ -1454,6 +1498,10 @@ pub enum Ev {
     // --- irenicus
     // --- loki
     // --- magar
+    /// a player discards a card (`that`)
+    Discards,
+    /// this permanent became untapped in its controller's untap step
+    Untaps,
     // --- xyris
     // --- alena
     // --- kastral
@@ -1692,6 +1740,10 @@ pub struct Equip {
     /// Aura on any permanent, whose controller sacrifices it when the Aura leaves
     #[serde(default)]
     pub doom: bool,
+    // --- magar
+    /// what it is attached to can't be blocked as long as its power is this or less
+    #[serde(default)]
+    pub sly: Option<i32>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -2141,6 +2193,12 @@ pub struct Rules {
     // --- irenicus
     // --- loki
     // --- magar
+    /// what it destroys can't be regenerated
+    pub buries: bool,
+    /// cascade, that many times
+    pub cascades: i32,
+    /// (a card that costs a lot) what casting it for free is worth to a pilot that can note its name
+    pub noted: Option<Num>,
     // --- xyris
     // --- alena
     // --- kastral
@@ -2288,8 +2346,9 @@ pub struct Db {
     pub decks: Vec<Deck>,
     pub combos: Vec<Combo>,
     pub treasure: CardId,
-    /// the subtype Island
+    /// the subtypes Island and Swamp
     pub island: u128,
+    pub swamp: u128,
     pub unmapped: Vec<String>,
     // --- borg
     pub borg: u128,
@@ -2325,6 +2384,9 @@ pub struct Any {
     pub stay: bool,
     pub rod: bool,
     pub lend: bool,
+    /// (magar.rs) instants and sorceries become creatures / an Equipment that only makes small creatures unblockable
+    pub notes: bool,
+    pub sly: bool,
     /// ... one of the rules that change what lands make, or whose creatures can use {T} abilities at once
     pub land_mana: bool,
     pub shigeki: bool,
@@ -2348,6 +2410,8 @@ impl std::ops::BitOrAssign for Any {
         self.stay |= o.stay;
         self.rod |= o.rod;
         self.lend |= o.lend;
+        self.notes |= o.notes;
+        self.sly |= o.sly;
         self.land_mana |= o.land_mana;
         self.shigeki |= o.shigeki;
         self.short |= o.short;
@@ -2364,7 +2428,7 @@ impl Any {
             law: c.r.laws.0 != 0, wear, voltron: c.r.voltron, toxic: c.r.toxic > 0,
             limits: c.roams || c.r.one_fighter || c.r.goads || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
             combat_times: c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))),
-            stay: c.r.one_untap || c.r.heavy_stay.is_some(), rod: c.r.null_rod, lend: c.r.lend_any.is_some(),
+            stay: c.r.one_untap || c.r.heavy_stay.is_some(), rod: c.r.null_rod, lend: c.r.lend_any.is_some(), notes: c.notes(), sly: c.r.equip.as_ref().is_some_and(|q| q.sly.is_some()),
             land_mana: c.r.keeper || c.r.land_mana > 0,
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
@@ -2400,6 +2464,8 @@ impl Act {
     }
 }
 impl Card {
+    /// It notes the name of a card in the graveyard (Magar).
+    pub fn notes(&self) -> bool { self.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::NoteDown))) }
     /// X for casting it the plain way: 0 where 1 means kicked or the alternative cost
     pub fn plain_x(&self) -> i32 {
         (self.r.kicker.is_none() && self.r.alt.is_none() && self.r.other.is_none()) as i32
@@ -2437,7 +2503,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -2630,7 +2696,7 @@ fn only_draws(fx: &[Fx]) -> bool {
 }
 fn adds_combat(fx: &[Fx]) -> bool {
     fx.iter().any(|f| match f {
-        Fx::MoreCombats { .. } => true,
+        Fx::MoreCombats { .. } | Fx::Onslaught => true,
         Fx::If { then, other, .. } => adds_combat(then) || adds_combat(other),
         _ => false,
     })
@@ -2649,7 +2715,8 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::Rebound { role: Some(name) } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => check_tokens(db, card, vec![fx])?,
-            Fx::OppChooses { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_tokens(db, card, of.iter().collect())?,
+            Fx::MayGive { then, .. } => check_tokens(db, card, vec![then])?,
+            Fx::OppChooses { of } | Fx::ChooseTwo { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }
