@@ -178,10 +178,10 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     const h = sug && hint(), over = h && !h.pass && !h.quiet;
     const own = S.active === me;
     const pass = A.ask === "act" && !U.sel || A.ask === "attack" ? (A.ask === "act" && A.when === "main2" ? "" : btn("turn", own ? "End turn" : "Pass this turn", "low", "E")) + btn("mine", own ? "To my next turn" : "Until my turn", "low", "", ' title="What aims at you still asks"')
-      + (A.when === "respond" ? btn("ever", "Until my turn, whatever happens", "low", "", ' title="Not asked about what aims at you either"') : "") : "";
+      + (A.when === "respond" ? btn("ever", "Until my turn, no matter what", "low", "", ' title="Not asked about what aims at you either"') : "") : "";
     return `<div class="panel">${about != null ? `<button class="about" data-read="${esc(cname(about))}" data-card="${esc(cname(about))}" aria-label="Read ${esc(cname(about))}"><img src="${img(cname(about), "small")}" alt="${esc(cname(about))}"></button>` : ""}
-      <div class="q"><div class="t"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div><div class="side">${pass}${btn("undo", "Undo", "low", "U", N ? "" : " disabled")}</div>${list ? `<div class="list">${list}</div>` : ""}
-      <div class="acts">${main}${over ? `<button data-do="sug" class="sug" title="What the pilot would do (H)"><span>Suggested: ${rules(h.text)}</span>${kbd("H")}</button>` : ""}${more}</div></div></div>`;
+      <div class="q"><div class="t"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div><div class="side">${about == null ? pass : ""}${btn("undo", "Undo", "low", "U", N ? "" : " disabled")}</div>${list ? `<div class="list">${list}</div>` : ""}
+      <div class="acts">${main}${over ? `<button data-do="sug" class="sug" title="What the pilot would do (H)"><span>Suggested: ${rules(h.text)}</span>${kbd("H")}</button>` : ""}${more}${about == null ? "" : pass}</div></div></div>`;
   }
   const views = {
     act() {

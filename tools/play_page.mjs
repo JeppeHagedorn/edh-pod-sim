@@ -23,6 +23,9 @@ let s = await waitFor(() => true), slow = 0, back = 0; const max = +arg("moves",
 while (!s.end && s.n < max) {
   asked[s.ask] = (asked[s.ask] ?? 0) + 1;
   const w = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, low: [...document.querySelectorAll("#dock .panel button:not(.about)")].filter((b) => b.offsetHeight < 40).map((b) => b.textContent), none: !document.querySelector("#dock .main:not(:disabled), #dock .sug, #dock .hinted") }));
+  const over = await page.evaluate(() => { const r = (e) => e?.getBoundingClientRect(), t = r(document.querySelector("#dock h3")), d = r(document.querySelector("#dock")), m = r(document.querySelector("#dock .acts")), s = r(document.querySelector("#dock .side"));
+    return !t ? "" : m.bottom > d.bottom + 1 ? "buttons cut off" : t.right > s.left + 1 && t.bottom > s.top + 1 && s.bottom > t.top + 1 ? "title under the buttons" : ""; });
+  if (over) bad.push(`${s.ask} ${s.n}: ${over}`);
   if (w.wide > 0) bad.push(`${s.ask} ${s.n}: ${w.wide} px too wide`);
   if (w.low.length) bad.push(`${s.ask} ${s.n}: low buttons ${w.low}`);
   if (w.none) bad.push(`${s.ask} ${s.n}: nothing to press`);
