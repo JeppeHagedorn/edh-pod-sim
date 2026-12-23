@@ -197,11 +197,18 @@ impl Game {
                 more.extend(&held);
                 for o in [less, more] { if !out.contains(&o) { out.push(o) } }
             }
+            // with few cards left
+            if self.pl[p as usize].library.len() < 2 * KEEP {
+                let dry: Vec<u32> = good.iter().copied().filter(|&x| !self.draws(self.idx(x).unwrap())).collect();
+                if !out.contains(&dry) { out.push(dry) }
+            }
             return out;
         }
         if n == 2 {
             if all.len() < 2 { return vec![] }
-            all.truncate(4);
+            let mut seen = vec![];
+            all.retain(|x| { let k = self.bf[self.idx(x.1).unwrap()].card; seen.iter().filter(|&&s| s == k).count() < 2 && { seen.push(k); true } });
+            all.truncate(5);
             let mut out = vec![];
             for i in 0..all.len() { for j in i + 1..all.len() { out.push(vec![all[i].1, all[j].1]) } }
             return out;
@@ -278,7 +285,7 @@ impl Game {
             Fx::Token { n, .. } => 1.4 * self.num(n, &c) as f32,
             Fx::Tutor { gy: false, f, .. } => if self.pl[p as usize].library.iter().any(|&k| self.fits(f, &self.card_view(k, p), p, 0)) { 2.6 } else { 0.0 },
             Fx::Search { .. } => 2.0,
-            Fx::UntapLands { n } => 0.35 * self.bf.iter().filter(|m| m.ctrl == p && m.tapped && m.types & LAND != 0).count().min(*n as usize) as f32,
+            Fx::UntapLands { n } => 0.5 * self.bf.iter().filter(|m| m.ctrl == p && m.tapped && m.types & LAND != 0).count().min(*n as usize) as f32,
             Fx::Remove { to: Sel::Target(f), .. } | Fx::ExileNamesakes { f } => best(f, None),
             Fx::Aim { f, fx, .. } if matches!(fx.first(), Some(Fx::Remove { .. })) => best(f, None),
             Fx::EachOpp { fx } => match fx.first() { Some(Fx::Remove { to: Sel::Defending(f), .. }) => self.opps(p).into_iter().map(|q| best(f, Some(q))).sum(), _ => 1.0 },
@@ -436,7 +443,7 @@ impl Game {
             g.settle();
             g.score(p, &w) + if g.active == p && !g.over { g.prospects(p) } else { 0.0 }
         });
-        if v[1] < v[0] + 0.3 { return }
+        if v[1] < v[0] + 0.1 { return }
         self.use_copier(p);
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
@@ -482,7 +489,7 @@ impl Game {
             if self.over || !self.pl[p as usize].alive { break }
             let Some((copier, _)) = self.can_copy(p) else { break };
             if round == 0 && self.answered(p, copier) { if self.can_copy(p).is_none() { break } else { continue } }
-            let set = self.loop_set(p, f, q.src.id, copier, targets.len(), endless);
+            let Some(set) = self.loop_set(p, f, q.src.id, copier, targets.len(), under_you) else { break };
             // is one more round worth its mana?
             if !endless && self.depth == 0 && !self.playout {
                 let w = self.weights(p);
@@ -502,6 +509,7 @@ impl Game {
                 });
                 if v[1] < v[0] + 0.3 { break }
             }
+            let left = self.pl[p as usize].library.len();
             let was = if self.depth == 0 { let w = self.weights(p); self.score(p, &w) } else { 0.0 };
             let have = self.loop_round(p, &set, copier, under_you);
             if self.over { break }
@@ -517,7 +525,8 @@ impl Game {
                 let spare = self.spare_mana(p, &set);
                 if spare != 0 { self.loop_mana(p, spare); self.loop_casts(p) }
                 let w = self.weights(p);
-                if self.score(p, &w) < was + 0.25 { stale += 1 } else { stale = 0 }
+                // with mana to spare every card counts: some can be cast at once
+                if self.score(p, &w) < was + 0.25 && (spare == 0 || self.pl[p as usize].library.len() == left) { stale += 1 } else { stale = 0 }
                 if stale >= 4 { break }
             }
         }
@@ -530,7 +539,8 @@ impl Game {
         self.queue = mine;
     }
     /// What one round takes along: what copies the trigger, what makes mana, and what gains by it.
-    fn loop_set(&self, p: u8, f: &Filter, src: u32, copier: u32, most: usize, endless: bool) -> Vec<u32> {
+    /// None: it would draw too many cards.
+    fn loop_set(&self, p: u8, f: &Filter, src: u32, copier: u32, most: usize, under_you: bool) -> Option<Vec<u32>> {
         let mut all: Vec<(f32, u32)> = vec![];
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
@@ -538,16 +548,35 @@ impl Game {
             let d = self.def(m.orig.unwrap_or(m.card));
             if d.token || m.copy || m.myriad { continue }
             let gain = self.flick_gain(i);
+            // (Dour Port-Mage and what makes face-down creatures draw as well, but that is seen below)
             let mana = d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. })));
             // a creature that grows with each round stays, and what counts double must be there anyway
             let stays = d.r.trig.iter().any(|t| t.on == Ev::ExiledFromField) || d.r.enter_double.is_some();
-            let v = if m.id == copier { 1000.0 } else if gain < -8.0 { continue } else if mana && self.pl[p as usize].library.len() > KEEP { 500.0 + gain } else if mana && !d.r.trig.iter().any(|t| t.fx.iter().any(|x| matches!(x, Fx::Draw { .. }))) { 500.0 } else if stays { continue } else { gain };
-            let _ = endless;
+            let v = if m.id == copier { 1000.0 } else if gain < -8.0 && !mana { continue } else if mana { 500.0 + gain } else if stays { continue } else { gain };
             if v > 0.0 { all.push((v, m.id)) }
         }
         all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         all.truncate(most);
-        all.into_iter().map(|x| x.1).collect()
+        let mut set: Vec<u32> = all.into_iter().map(|x| x.1).collect();
+        if self.depth > 0 { return Some(set) }
+        // not into an empty library: without what draws, then without the creatures that aren't needed
+        let safe = |set: &[u32]| {
+            let mut g = self.probe();
+            g.loop_round(p, set, copier, under_you);
+            let q = &g.pl[p as usize];
+            q.alive && (q.library.len() >= KEEP || q.library.len() == self.pl[p as usize].library.len())
+        };
+        if safe(&set) { return Some(set) }
+        set.retain(|&x| x == copier || !self.draws(self.idx(x).unwrap()));
+        if safe(&set) { return Some(set) }
+        set.retain(|&x| self.bf[self.idx(x).unwrap()].types & CREATURE == 0);
+        safe(&set).then_some(set)
+    }
+    /// Does it draw, whether its controller likes or not, as it is flickered?
+    fn draws(&self, i: usize) -> bool {
+        let m = &self.bf[i];
+        self.def(m.orig.unwrap_or(m.card)).r.trig.iter().any(|t| (t.on == Ev::EnterSelf || t.on == Ev::Leave && t.f.0.iter().any(|f| f.this))
+            && t.fx.iter().any(|x| matches!(x, Fx::Draw { .. } | Fx::ManifestDread { .. } | Fx::HideBest { .. })))
     }
     /// Mana in the pool, what the untapped sources make, Treasures included.
     fn wealth(&self, p: u8) -> i32 { self.mana_available(p) }
