@@ -52,6 +52,14 @@
   `endless` then looks for what wins: libraries drawn out (Peerless Recycling or Wear Down with a gift) or milled (Shriekhorn), else only mana. `loop_near` is
   the search's distance to it. After a change: `tools/check_shigeki.py` (against gex-solver) and `cargo test --profile quick shigeki_alone -- --ignored --nocapture`
   (turn of the loop with nobody in the way). Everything is behind `db.any_shigeki` / `deck.looper`: other pods' games don't change.
+- Getting to that loop (paired pods: Shigeki +5.92 +- 2.98 choosing, +4.53 +- 1.71 on 3,200 unseen games; the loop alone 0.3 turns sooner, 6.1 against
+  gex-solver's 6.10): `Action::Swift` (cast + equip + use the commander's {T} ability in one play), creatures of a `looper` count half their body, a search in
+  hand stands in for a missing piece (`wild` in `best_net`), digs are judged by the mean of 4 draws (`digs_deeper`) and by what they let it cast at once
+  (`found_buys`), a Channel outside the loop sends the commander to the command zone, pieces and mana creatures attack only when a player could die (`stays_home`).
+  Blocks: `easy` in `choose_blocks` (life for two rounds of every power on the table: life and trades count little, a trick is feared). By itself blocking less
+  or more was neutral (-0.6 +- 1.0): most of its blocks are free or save its life.
+  Tried and dropped: a mulligan table from 23,000 hands played alone (-0.026 +- 0.040 turns), Shigeki valued at 5.5 / 7 / 9 instead of 4 (+0.02 / +0.37 / +0.85
+  turns), other weights of the graveyard, the hand and mana (0 to +0.1 turns), 8 or 20 draws for a dig (as good as 4).
 - Seven decks were mapped side by side and merged; where to look: `src/<deck>.rs`, `src/tests/<deck>.rs`, "<deck>" at the marker comments. What the merge taught:
   - The race of the libraries (`any.short`, Doomsday Excruciator) makes the pilot careful at 14 cards or fewer: give a test of a pod with Sidisi a library of 20 or
     more unless that is what it tests. `T::put` switches on what a card from another deck brings.

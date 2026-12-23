@@ -194,15 +194,8 @@ fn channel_returns_x_nonlegendary_cards() {
     assert!(!t.0.can_channel(0, 0, 1, 3));
     channel(&mut t, 2);
     assert_eq!((in_hand(&t, "Regrowth"), in_hand(&t, "Revive"), t.untapped(0)), (1, 1, 0));
-    // no mana left to return it from the graveyard: Shigeki goes to the command zone
+    // outside the loop Shigeki goes to the command zone
     assert!(t.0.pl[0].cmd_zone && in_grave(&t, SHIGEKI) == 0);
-    let mut t = pos(6, &[], &["Regrowth"], "hand", &[]);
-    channel(&mut t, 1);
-    assert!(!t.0.pl[0].cmd_zone && in_grave(&t, SHIGEKI) == 1);
-    let a = t.0.actions(0, false);
-    assert!(a.iter().any(|a| matches!(a, Action::Cast(..))));
-    t.cast(0);
-    assert_eq!(in_hand(&t, SHIGEKI), 1);
     // dead: to the command zone as any commander
     let mut t = pos(0, &[], &[], "battlefield", &[]);
     t.0.leave(0, How::Destroy);
@@ -516,6 +509,57 @@ fn removal() {
 fn shigekis_games_are_sound() {
     conserved(["shigeki", "lathliss", "sai", "gisa"], 0..12);
     conserved(["hermes", "shigeki", "gornog", "zaffai"], 20..32);
+}
+
+// ---- getting there
+#[test]
+fn haste_is_for_shigeki_again_and_again() {
+    // {2} for Shigeki, {0} to equip, {2} to use it, twice: rather than leaving it on the battlefield until next turn
+    let mut t = pos(8, &[], &[], "hand", &["Lightning Greaves"]);
+    library(&mut t, 0, &["Birds of Paradise"; 40]);
+    assert!(t.0.actions(0, false).contains(&Action::Swift));
+    t.0.phase = Phase::Main2;
+    t.0.main_phase();
+    assert!(in_grave(&t, "Birds of Paradise") >= 8, "{}", in_grave(&t, "Birds of Paradise"));
+    // no haste, or no mana for all of it: not on offer
+    assert!(!pos(8, &[], &[], "hand", &[]).0.actions(0, false).contains(&Action::Swift));
+    assert!(!pos(3, &[], &[], "hand", &["Lightning Greaves"]).0.actions(0, false).contains(&Action::Swift));
+    // Shang-Chi does it without equipment
+    assert!(pos(4, &[], &[], "hand", &["Shang-Chi, Master of Kung Fu"]).0.actions(0, false).contains(&Action::Swift));
+}
+#[test]
+fn a_channel_for_cards_sends_shigeki_to_the_command_zone() {
+    // Say Its Name could return Shigeki from the graveyard, but would rather take something else: left there it was never seen again
+    let mut t = pos(6, &["Say Its Name"], &["True Ancestry", "Shang-Chi, Master of Kung Fu"], "hand", &[]);
+    channel(&mut t, 1);
+    assert!(t.0.pl[0].cmd_zone);
+    assert_eq!(in_grave(&t, SHIGEKI), 0);
+}
+#[test]
+fn a_search_is_kept_for_the_piece_that_is_missing() {
+    // Chord of Calling for a one-mana Elf, with the Druid still to be found? Shigeki instead
+    let mut t = pos(3, &["Chord of Calling", "Revive"], &[], "command", &["Boreal Druid"]);
+    t.0.phase = Phase::Main2;
+    t.0.main_phase();
+    assert_eq!(in_hand(&t, "Chord of Calling"), 1);
+    assert_eq!(t.n(0, SHIGEKI), 1);
+}
+#[test]
+fn nobody_blocks_a_deathtouch_token_with_two_pieces() {
+    // a 1/1 with deathtouch kills one of two blockers: not worth it for a token and a point of life
+    let mut t = pos(6, &[], &[], "battlefield", &[KEEPER]);
+    let s = t.put(1, "Snake 1/1", 1);
+    t.0.active = 1;
+    let mut b = vec![(s, 0, vec![])];
+    t.0.choose_blocks(0, &mut b);
+    assert!(b[0].2.is_empty(), "{:?}", b[0].2);
+}
+#[test]
+fn pieces_stay_home_unless_they_kill() {
+    let mut t = pos(6, &[], &[], "battlefield", &[KEEPER, "Llanowar Elves"]);
+    assert_eq!(t.0.attack_options().len(), 1); // no attack at all
+    t.0.pl[2].life = 3;
+    assert!(t.0.attack_options().iter().any(|o| !o.is_empty() && o.iter().all(|x| x.1 == 2)));
 }
 
 // ---- measurements, run by hand: cargo test --profile quick shigeki_alone -- --ignored --nocapture

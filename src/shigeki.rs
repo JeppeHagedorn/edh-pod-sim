@@ -228,8 +228,8 @@ impl Game {
         self.settle();
     }
     /// The most mana that a round of a loop with these cards could gain, wherever they are. `any`: what is missing is thought of as the
-    /// usual card, which halves what the answer is worth (second number).
-    fn best_net(&self, p: u8, s: &LoopState) -> (i32, f32) {
+    /// usual card, which halves what the answer is worth (second number); less so with a search for it at hand (`wild`, 0 to 1).
+    fn best_net(&self, p: u8, s: &LoopState, wild: f32) -> (i32, f32) {
         let me = self.deck(p).commander;
         let k = !s.keeper.is_empty() as i32;
         let make = |u: usize| s.prod[u][0] + s.prod[u][1] + k * s.grow[u];
@@ -243,10 +243,10 @@ impl Game {
         if gain.is_empty() {
             if let Some(u) = s.untap.iter().filter(|u| self.loop_part(u.card).is_some_and(|l| l.crack)).min_by_key(|u| u.cost()) {
                 gain.push((make(FORESTS) - u.cost() - 1, Some(u.card)));
-                f *= 0.65;
+                f *= 0.65 + 0.25 * wild;
             }
         }
-        if gain.is_empty() { gain.push((make(BASICS) - 3, None)); f *= 0.4 }
+        if gain.is_empty() { gain.push((make(BASICS) - 3, None)); f *= 0.4 + 0.25 * wild }
         let top = gain.iter().max().copied().unwrap();
         let base = gain.iter().map(|g| (g.0 - 2).max(0)).sum::<i32>() + (top.0 - 2).min(0) - 2;
         let more: Vec<i32> = s.regrow.iter().map(|r| gain.iter().filter(|g| g.1.map_or(true, |u| self.regrows(p, r.card, u))).map(|g| g.0 - r.cost() - 2).max().unwrap_or(0).max(0)).collect();
@@ -540,7 +540,7 @@ impl Game {
         // (Rest in Peace: nothing comes back)
         if self.law & NO_GRAVEYARD != 0 { return None }
         let mut s = self.loop_state(p, None, false);
-        if self.best_net(p, &s).0 < 0 { return None }
+        if self.best_net(p, &s, 0.0).0 < 0 { return None }
         s.pool = self.floated(p);
         if let Some(k) = s.keeper.iter().find(|k| k.at == At::Hand) {
             // the Forests that don't pay for it make twice as much
@@ -562,7 +562,10 @@ impl Game {
     fn loop_near(&self, p: u8, more: Option<CardId>) -> f32 {
         if self.law & NO_GRAVEYARD != 0 { return 0.0 }
         let s = self.loop_state(p, more, false);
-        let (net, f) = self.best_net(p, &s);
+        let q = &self.pl[p as usize];
+        let tutor = |c: &CardId| self.loop_part(*c).is_some_and(|l| l.role == "tutor");
+        let wild = if q.hand.iter().chain(&more).any(tutor) { 1.0 } else if q.gy.iter().any(tutor) { 0.5 } else { 0.0 };
+        let (net, f) = self.best_net(p, &s, wild);
         let mut v = 14.0 * f * if net >= 1 { 1.0 + 0.02 * net.min(10) as f32 } else { 0.87f32.powi(1 - net) };
         if s.at == At::Away { v *= 0.6 }
         if net >= 0 && f == 1.0 && s.at != At::Away {
@@ -579,7 +582,7 @@ impl Game {
     pub(crate) fn loop_gain(&self, p: u8, card: CardId) -> f32 {
         if !self.deck(p).looper { return 0.0 }
         let d = self.def(card);
-        let mut v = if card == self.deck(p).commander { 6.0 } else { 0.0 };
+        let mut v = if card == self.deck(p).commander { if self.pl[p as usize].stays_down { 14.0 } else { 6.0 } } else { 0.0 };
         if d.r.looped.as_ref().is_some_and(|l| !l.untap.is_empty() || l.regrow.is_some() || !l.modes.is_empty()) || d.r.keeper || self.is_haste_equip(card) || d.r.activation_haste {
             v += (self.loop_near(p, Some(card)) - self.loop_near(p, None)).max(0.0);
         }
@@ -592,7 +595,12 @@ impl Game {
         let mut v = -5.0 * q.owes.len() as f32;
         if self.def(self.deck(p).commander).r.free_commander {
             if q.endless { return v + 130.0 }
+            // its creatures are there for what they do: it doesn't win by attacking
+            for (i, m) in self.bf.iter().enumerate().filter(|(_, m)| m.ctrl == p && m.types & CREATURE != 0 && m.until.is_none()) {
+                v -= 0.5 * (self.creature_value(i) - if m.blank { 0.0 } else { self.def(m.card).engine }).max(0.0);
+            }
             v += self.loop_near(p, None);
+            v -= 0.5 * self.pl[p as usize].tax as f32;
             // the graveyard is a second hand, at {2} a card
             let mana: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p).map(|i| self.mana_at(i)).sum();
             v += 2.0 * (mana - 8).clamp(0, 8) as f32;
@@ -695,6 +703,67 @@ impl Game {
         }
         self.endless(p, plan.net == 0);
     }
+    /// Does this play reveal cards from the library?
+    pub(crate) fn digs_deeper(&self, p: u8, a: Action) -> bool {
+        match a {
+            Action::Swift => true,
+            Action::Cast(f, _) => self.from_card(p, f).is_some_and(|c| self.loop_part(c).is_some_and(|l| l.role == "dig")),
+            Action::Ability(id, k, _) => self.idx(id).is_some_and(|i| self.acts(&self.bf[i]).get(k as usize).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Spin { .. })))),
+            _ => false,
+        }
+    }
+    /// After a play that brought cards to hand (g): the most that casting one of them right away would add.
+    pub(crate) fn found_buys(&self, p: u8, g: &Game, w: &[f32; 4]) -> f32 {
+        let had = &self.pl[p as usize].hand;
+        let base = g.score(p, w);
+        let mut seen: Vec<CardId> = vec![];
+        let mut best = 0.0f32;
+        for (h, &c) in g.pl[p as usize].hand.iter().enumerate() {
+            if self.def(c).types & LAND != 0 || had.contains(&c) || seen.contains(&c) || c == self.deck(p).commander { continue }
+            seen.push(c);
+            let f = From::Hand(h);
+            let x = if self.def(c).cost.x > 0 { g.max_x(p, c, f).min(8) } else { 1 };
+            let a = Action::Cast(f, x);
+            let a = if g.legal(p, a) { a } else { Action::Cast(f, 0) };
+            if !g.legal(p, a) || g.waits(p, a) { continue }
+            let mut o = g.probe();
+            o.act(p, a);
+            best = best.max(o.score(p, w) - base);
+        }
+        0.9 * best
+    }
+    /// What it takes to use the commander's ability this turn although it has just been cast, or is not even there: None if it can't
+    /// be paid for, or if using it is an action of its own already.
+    pub(super) fn swift_steps(&self, p: u8) -> Option<Vec<Step>> {
+        let me = self.deck(p).commander;
+        let a = self.def(me).r.act.iter().find(|a| a.tap && a.bounce)?;
+        if self.phase == Phase::Combat || self.totem() { return None }
+        let at = self.bf.iter().position(|m| m.ctrl == p && m.card == me && !m.blank);
+        let mut v = vec![];
+        let mut cost = self.act_cost(p, a, at.map_or_else(|| self.card_view(me, p), |i| self.view(i)), 0);
+        if let Some(i) = at {
+            let m = &self.bf[i];
+            if m.tapped || !m.sick || m.kw & HASTE != 0 || m.swift { return None }
+        } else {
+            let hand = self.pl[p as usize].hand.iter().position(|&c| c == me);
+            let from = hand.map(From::Hand).or(self.pl[p as usize].cmd_zone.then_some(From::Cmd))?;
+            if !self.legal(p, Action::Cast(from, 0)) { return None }
+            let k = self.spell_cost(p, me, from, 0);
+            for c in 0..5 { cost.c[c] += k.c[c] }
+            cost.g += k.g;
+            v.push(if hand.is_some() { Step::Cast(me, vec![]) } else { Step::Commander });
+        }
+        if !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.activation_haste) {
+            let e = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.is_haste_equip(m.card)).map(|m| self.def(m.card).r.equip.as_ref().unwrap().cost.mv()).min()?;
+            cost.g += e as u8;
+            v.push(Step::Equip(me));
+        }
+        v.push(Step::Spin);
+        self.can_pay(p, &cost, None, 0).then_some(v)
+    }
+    pub(super) fn swift_spin(&mut self, p: u8) {
+        for s in self.swift_steps(p).unwrap_or_default() { if !self.step(p, &s) { break } }
+    }
     fn can_regrow_commander(&self, p: u8) -> bool {
         let me = self.deck(p).commander;
         let h = &self.pl[p as usize].hand;
@@ -740,7 +809,7 @@ impl Game {
         let mut out = self.outlet(p, &cards, !draw_out);
         if out.is_none() && !draw_out {
             let creature = |g: &Game, c: CardId| g.def(c).types & CREATURE != 0;
-            let tutor = cards.iter().any(|&c| self.loop_part(c).is_some_and(|l| l.role == "tutor") || self.def(c).name == "Chord of Calling");
+            let tutor = cards.iter().any(|&c| self.loop_part(c).is_some_and(|l| l.role == "tutor"));
             if tutor && !self.digs(p, &cards) {
                 // creatures to hand, one a round: what gets on from there?
                 let mut more = cards.clone();
@@ -822,7 +891,9 @@ impl Game {
         c.x = x;
         self.run(&a.fx, &mut c);
         self.to_gy(p, card);
-        if !self.in_loop { self.pl[p as usize].stays_down = self.can_regrow_commander(p) }
+        // outside the loop it goes to the command zone. (Left in the graveyard for a regrowth it was often forgotten there: the regrowth
+        // returned something else, and the deck did nothing for the rest of the game.)
+        if !self.in_loop { self.pl[p as usize].stays_down = false }
         self.settle();
     }
     /// A commander whose owner lets it go anywhere: from the graveyard or exile to the command zone, unless it is to come back.

@@ -897,6 +897,7 @@ impl Game {
             if !c.triggered && (c.instant || !instant) && self.combo_ready(p, k) { out.push(Action::Combo(k)) }
         }
         if !instant && self.deck(p).looper && self.loop_ready(p) { out.push(Action::Loop) }
+        if !instant && self.deck(p).looper && self.legal(p, Action::Swift) { out.push(Action::Swift) }
         for (i, &c) in q.hand.iter().enumerate() {
             for (k, a) in self.def(c).r.act.iter().enumerate() {
                 if a.zone == Zone::Hand && a.cost.x > 0 {
@@ -975,15 +976,29 @@ impl Game {
             };
             let value = |c: CardId| worth.iter().find(|x| x.0 == c).map_or_else(|| later(c), |x| x.1);
             let now = self.still_buys(p, &value);
-            tried.iter().map(|(gain, a, g)| {
+            let total = |gain: f32, g: &Game| {
                 let floats = |g: &Game| g.pl[p as usize].pool.iter().sum::<i32>();
-                let rest = if g.over || !g.pl[p as usize].alive { 0.0 } else if *gain <= EPS && floats(g) > floats(self) {
+                let rest = if g.over || !g.pl[p as usize].alive { 0.0 } else if gain <= EPS && floats(g) > floats(self) {
                     // a ritual: only for what its colours pay for
                     let can = g.castable(p);
                     g.still_buys(p, &|c| if can.contains(&c) { value(c) } else { 0.0 })
                 } else { g.still_buys(p, &value) };
+                let rest = if self.depth == 0 && !self.playout && self.deck(p).looper && !g.over { rest.max(self.found_buys(p, g, &w)) } else { rest };
                 // a play that is no good by itself (a ritual) must buy more than passing on it would
-                (if *gain > EPS { gain + rest } else { (gain + rest - now).min(gain + rest) }, *a)
+                if gain > EPS { gain + rest } else { (gain + rest - now).min(gain + rest) }
+            };
+            let one: Vec<f32> = tried.iter().map(|(gain, _, g)| total(*gain, g)).collect();
+            let choice = self.depth == 0 && !self.playout && self.deck(p).looper && one.iter().filter(|x| **x > EPS).count() > 1;
+            tried.iter().zip(&one).map(|((_, a, _), &one)| {
+                if !choice || !self.digs_deeper(p, *a) { return (one, *a) }
+                // what it turns up is chance: the mean of several draws
+                let more: f32 = (1..4u64).map(|k| {
+                    let mut g = self.probe();
+                    g.rng.0 ^= k.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                    g.act(p, *a);
+                    total(g.score(p, &w) - base, &g)
+                }).sum();
+                ((one + more) / 4.0, *a)
             }).collect()
         };
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -1210,9 +1225,15 @@ impl Game {
     }
 
     // ---- combat
+    /// The pieces of a deck that wins with its spells: a few points of damage aren't worth one of them, only a player is.
+    fn stays_home(&self, m: &Perm) -> bool {
+        if !self.deck(m.ctrl).looper || m.blank || self.def(m.card).engine <= 0.0 && self.perm_mana(m) <= 0 { return false }
+        let all: i32 = self.bf.iter().filter(|x| x.ctrl == m.ctrl && self.can_attack(x)).map(|x| x.p.max(0)).sum();
+        !self.opps(m.ctrl).iter().any(|&q| self.pl[q as usize].life <= all)
+    }
     pub(crate) fn attack_options(&self) -> Vec<Vec<(u32, u8)>> {
         let p = self.active;
-        let mine: Vec<usize> = (0..self.bf.len()).filter(|&i| self.can_attack(&self.bf[i])).collect();
+        let mine: Vec<usize> = (0..self.bf.len()).filter(|&i| self.can_attack(&self.bf[i]) && !self.stays_home(&self.bf[i])).collect();
         let mut out: Vec<Vec<(u32, u8)>> = vec![vec![]];
         if mine.is_empty() { return out }
         if self.one_fighter() { return self.all_settled(self.single_attacks()) }
@@ -1302,7 +1323,7 @@ impl Game {
             // from the best of these, one group of equal creatures at a time: another player, or home
             r.sort_by(|a, b| b.0.total_cmp(&a.0));
             let mut best = r[0].clone();
-            let mut mine: Vec<(u32, CardId, i32)> = self.bf.iter().filter(|m| self.can_attack(m)).map(|m| (m.id, m.card, m.p)).collect();
+            let mut mine: Vec<(u32, CardId, i32)> = self.bf.iter().filter(|m| self.can_attack(m) && !self.stays_home(m)).map(|m| (m.id, m.card, m.p)).collect();
             mine.sort_by_key(|m| (-m.2, m.1));
             mine.truncate(16);
             for _ in 0..2 {
@@ -1340,6 +1361,10 @@ impl Game {
         // what the player would lose to it
         let hurts = |m: &Perm| if m.at != 0 { 0 } else { self.fells(q, m, hit(m)) };
         let mut incoming: i32 = order.iter().map(|&k| hurts(&self.bf[self.idx(blocks[k].0).unwrap()])).sum();
+        // a deck that wins with its spells, and life to spare for two rounds of everything on the other side: its creatures are pieces
+        // of the plan, not worth a trick for a point or two of life
+        let easy = self.deck(q).looper && life - incoming >= 2 * self.bf.iter().filter(|m| m.ctrl != q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0).map(|m| m.p.max(0)).sum::<i32>();
+        let risk = if easy && !self.pl[self.active as usize].hand.is_empty() && self.mana_available(self.active) > 0 { 0.1 } else { 0.0 };
         // does x (alone, fighting y) kill y?
         let kills = |x: &Perm, y: &Perm| {
             let first = |m: &Perm| m.kw & (FIRST | DOUBLE) != 0;
@@ -1351,14 +1376,15 @@ impl Game {
             if one && blocks.iter().any(|b| !b.2.is_empty()) { break }
             let ai = self.idx(blocks[k].0).unwrap();
             let a = &self.bf[ai];
-            let saved = life_value(life - (incoming - hurts(a)).min(life - 1).max(0)) - life_value((life - incoming).max(0));
-            let av = 0.8 * self.stake(ai);
+            let mut saved = life_value(life - (incoming - hurts(a)).min(life - 1).max(0)) - life_value((life - incoming).max(0));
+            let mut av = 0.8 * self.stake(ai);
+            if easy { (saved, av) = (0.2 * saved, 0.3 * av) }
             let mut best: Option<(f32, Vec<usize>)> = None;
             if a.kw & (MENACE | THREE_BLOCKERS) == 0 {
                 for &b in &free {
                     let m = &self.bf[b];
                     if !self.may_block(m, a) { continue }
-                    let v = saved + if kills(m, a) { av } else if self.sends_home(m) { 0.5 * av } else { 0.0 } - if kills(a, m) { self.stake(b) + 0.3 } else { 0.0 };
+                    let v = saved + if kills(m, a) { av } else if self.sends_home(m) { 0.5 * av } else { 0.0 } - if kills(a, m) { self.stake(b) + 0.3 } else { risk * self.stake(b) };
                     if v > 0.0 && best.as_ref().map_or(true, |x| v > x.0) { best = Some((v, vec![b])) }
                 }
             }
@@ -1370,7 +1396,8 @@ impl Game {
                         let dead = x.p + y.p >= a.t - a.dmg || (x.kw | y.kw) & DEATHTOUCH != 0;
                         if !dead && a.kw & MENACE == 0 { continue }
                         let (vx, vy) = (self.stake(b) + 0.3, self.stake(c) + 0.3);
-                        let loss = if a.kw & DEATHTOUCH != 0 && a.p >= 2 || hit(a) >= x.t + y.t { vx + vy }
+                        // one power with deathtouch still kills one of them
+                        let loss = if a.kw & DEATHTOUCH != 0 && a.p == 1 { vx.max(vy) } else if a.kw & DEATHTOUCH != 0 && a.p >= 2 || hit(a) >= x.t + y.t { vx + vy }
                             else if hit(a) >= x.t.min(y.t) { (if a.p >= x.t { vx } else { 0.0 }).max(if a.p >= y.t { vy } else { 0.0 }) } else { 0.0 };
                         let v = saved + if dead { av } else { 0.0 } - loss;
                         if v > 0.0 && best.as_ref().map_or(true, |z| v > z.0) { best = Some((v, vec![b, c])) }
@@ -1589,6 +1616,7 @@ impl Game {
             Action::Pass => "passing".into(),
             Action::Combo(k) => self.db.combos[k].name.clone(),
             Action::Loop => "the loop".into(),
+            Action::Swift => "the commander, with haste".into(),
             Action::HandAbilityX(h, _, x) => format!("{} from hand (X={x})", self.def(self.pl[p as usize].hand[h]).name),
             Action::Protect(h, id) => format!("{} on {}", self.def(self.pl[p as usize].hand[h]).name, n(id)),
             Action::Land(f) | Action::Cast(f, _) => self.from_card(p, f).map_or("?".into(), |c| self.def(c).name.clone()),
