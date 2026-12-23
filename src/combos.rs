@@ -155,6 +155,7 @@ impl Game {
                 if h >= self.pl[q as usize].hand.len() { break }
                 let a = Action::Cast(From::Hand(h), 0);
                 // (shorter after an answer that didn't work)
+                // an answer that failed has left the hand
                 let Some(&card) = self.pl[q as usize].hand.get(h) else { break };
                 let d = self.def(card);
                 if d.types & INSTANT == 0 || !self.legal(q, a) { continue }
@@ -168,10 +169,11 @@ impl Game {
                     if g.idx(id).map_or(false, |i| g.bf[i].ctrl == p && !g.bf[i].blank) { continue }
                     say!(self, " {} in response:", self.name(q));
                     self.aim = Some(id);
+                    let tapped = self.bf[i].tapped;
                     self.act(q, a);
                     self.aim = None;
-                    // it may have been countered, or the piece protected
-                    if self.idx(id).map_or(true, |i| self.bf[i].ctrl != p || self.bf[i].blank) { return true }
+                    // it may have been countered, or the piece protected (regeneration taps it)
+                    if self.idx(id).map_or(true, |i| self.bf[i].ctrl != p || self.bf[i].blank || self.bf[i].tapped && !tapped) { return true }
                     break;
                 }
             }

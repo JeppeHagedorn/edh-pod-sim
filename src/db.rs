@@ -46,6 +46,8 @@ keywords! {
     // can't be blocked while the defending player controls an Island / can't be targeted by anyone / needs three blockers
     ISLANDWALK "islandwalk" 25, THREE_BLOCKERS "three_blockers" 26,
     // --- wort
+    // can't be blocked except by artifact and/or black creatures
+    FEAR "fear" 32,
     // --- sidisi
     // --- brago
     // protection from red
@@ -163,11 +165,11 @@ pub struct F {
     pub snow: bool,
     /// attacking or blocking
     pub fighting: bool,
+    pub legendary: Option<bool>,
     /// "mv<=x": the X of the spell that searches (Search and Tutor only)
     pub mv_x: bool,
-    /// with a -1/-1 counter on it / a legendary card
+    /// with a -1/-1 counter on it
     pub waned: bool,
-    pub legendary: Option<bool>,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -232,10 +234,10 @@ fn parse_f(s: &str) -> Result<F, String> {
             "has_x" => f.has_x = true,
             "snow" => f.snow = true,
             "fighting" => f.fighting = true,
-            "mv<=x" => f.mv_x = true,
-            "waned" => f.waned = true,
             "legendary" => f.legendary = Some(true),
             "nonlegendary" => f.legendary = Some(false),
+            "mv<=x" => f.mv_x = true,
+            "waned" => f.waned = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -497,6 +499,12 @@ pub enum Cond {
     /// you control as many creatures as there are creature cards in your library, or this many
     EnoughCreatures(i32),
     // --- wort
+    /// the source entered the battlefield this turn
+    JustEntered,
+    /// the end step of the turn before yours
+    LastEndStep,
+    /// the source blocks something
+    SrcBlocking,
     // --- sidisi
     /// it was dealt damage this turn / an opponent owns it / the source was cast
     ItDamaged,
@@ -574,6 +582,7 @@ impl TryFrom<String> for Cond {
             // --- hermes
             "enough_creatures" => Cond::EnoughCreatures(3),
             // --- wort
+            "just_entered" => Cond::JustEntered, "last_end_step" => Cond::LastEndStep, "src_blocking" => Cond::SrcBlocking,
             // --- sidisi
             "it_damaged" => Cond::ItDamaged, "it_is_theirs" => Cond::ItIsTheirs, "was_cast" => Cond::WasCast,
             // --- brago
@@ -1036,6 +1045,45 @@ pub enum Fx {
     /// (ability in hand) put this card onto the battlefield
     PutSelf,
     // --- wort
+    /// you may put a -1/-1 counter on a creature you control; if you do, the rest
+    Blight { then: Vec<Fx> },
+    /// the same, then a tapped and attacking token copy of that creature, sacrificed at the end step
+    BlightCopy,
+    /// search for up to `max` matching cards and put them on top in any order. `plans`: orders worth trying (each entry "Card / Card": the
+    /// first that is still there); without plans each single card. The pilot plays its next turns out with each
+    StackLibrary { f: Filter, #[serde(default)] max: Option<usize>, #[serde(default)] plans: Vec<Vec<String>>, #[serde(default)] then: Vec<String> },
+    /// search for a matching card, to hand, chosen in the same way
+    Seek { f: Filter },
+    /// reveal the top n: all matching cards to hand or onto the battlefield, the rest on the bottom
+    RevealTake { n: i32, f: Filter, #[serde(default)] to: To },
+    /// the bottom card of the library goes to the graveyard; a creature card with power up to the source's then enters
+    BottomDig,
+    /// the next time it would be destroyed this turn it is tapped, healed and leaves combat instead
+    Regenerate { f: Filter },
+    /// sacrifice the source unless you exile another matching permanent of yours until it leaves
+    Champion { f: Filter },
+    /// a hasty token copy of a nonlegendary creature you control, sacrificed at the next end step
+    Mirror,
+    /// as many of these copies of the source itself as beat every opponent's blockers, at most 120 (for a combo without end)
+    SwarmCopy,
+    /// search for a matching card and put it onto the battlefield
+    Fetch { f: Filter },
+    /// damage to a target player (or `loss` of life)
+    HitPlayer { n: Num, #[serde(default)] loss: bool },
+    /// damage to each opponent, again and again; `targeted`: not to one that can't be targeted
+    Endless { #[serde(default)] targeted: bool },
+    /// damage to a creature that the source blocks
+    DamageBlocked { n: Num },
+    /// a matching permanent in combat gains protection from this colour (a letter) until end of turn
+    ProtectionFrom { f: Filter, color: String },
+    /// you may pay the cost; if you do, the rest
+    MayPay { cost: Cost, fx: Vec<Fx> },
+    /// search for any card and put it into the graveyard; with the second mode of a spree spell: one that this returns
+    Entomb,
+    /// return up to n matching cards with total mana value up to `mv` from your graveyard to the battlefield
+    ReturnTotal { f: Filter, n: usize, mv: i32 },
+    /// look at the top card; if it shares a creature type with the source, you may reveal it and do the rest
+    Kinship { fx: Vec<Fx> },
     // --- sidisi
     /// you may sacrifice a creature (this one, too); if you do, `then` ("it" is what was sacrificed), which with `gone` happens even if the
     /// source has left before
@@ -1067,8 +1115,8 @@ pub enum Fx {
     MillToLand,
     /// exile the source; a target goes into its owner's library beneath the top d10 cards
     Rift { f: Filter },
-    /// may pay for it, if the mana has nothing better to do
-    MayPay { cost: Cost, fx: Vec<Fx> },
+    /// may pay for it, if the mana has nothing better to do (extort; `may_pay` tries both)
+    PaySpare { cost: Cost, fx: Vec<Fx> },
     /// the source becomes a copy of a land for good
     CopyLand,
     // --- brago
@@ -1100,7 +1148,7 @@ pub enum Fx {
     /// n -1/-1 counters on a target creature that the pilot picks (another one than those picked before by the same spell); `may`: or none
     Wane { #[serde(default)] n: Num, f: Filter, #[serde(default)] may: bool },
     /// blight n: that many -1/-1 counters on a creature you control
-    Blight { n: Num },
+    BlightN { n: Num },
     /// "it" returns from the graveyard to the battlefield, under its owner's control or (`mine`) yours
     ReturnDead { #[serde(default)] mine: bool, #[serde(default)] tapped: bool, #[serde(default)] counters: i32 },
     /// removes all -1/-1 counters from the source
@@ -1911,6 +1959,16 @@ pub struct Rules {
     /// goes from the graveyard into the library
     pub reshuffle: bool,
     // --- wort
+    /// it has the activated abilities of the top card of the library while that matches `cast_top` (whose spells gain no haste)
+    pub top_acts: bool,
+    /// your other matching permanents have ward with this much life
+    pub lend_ward_life: Option<FNum>,
+    /// your spells can't be countered
+    pub sure_spells: bool,
+    /// at each of your upkeeps a matching card comes back from the graveyard (what the pilot thinks one there is worth)
+    pub regrows: Option<Filter>,
+    /// combat damage to and by it is prevented when it blocks
+    pub safe_block: bool,
     // --- sidisi
     /// `sac_cost` or discard a card
     pub or_discard: bool,
@@ -2448,6 +2506,9 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::May { fx } => returns(fx),
         Fx::Recover { .. } => true,
         Fx::Raise { .. } => true,
+        // --- wort (a search in the graveyard for creatures of a type)
+        Fx::Tutor { f, gy: true, .. } => f.0.iter().any(|f| f.sub != 0),
+        Fx::ReturnTotal { .. } => true,
         _ => false,
     })
 }
@@ -2469,8 +2530,9 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
             Fx::SacSelfThen { then } | Fx::PayFor { then, .. } => check_tokens(db, card, vec![then])?,
             Fx::Swarm { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::MayPay { fx, .. } => check_tokens(db, card, vec![fx])?,
+            Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::Rebound { role: Some(name) } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => check_tokens(db, card, vec![fx])?,
             Fx::OppChooses { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}

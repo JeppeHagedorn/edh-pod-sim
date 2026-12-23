@@ -189,7 +189,7 @@ impl Game {
     pub fn act_at(&self, i: usize, k: u8) -> Option<&'static Act> {
         let m = &self.bf[i];
         if k >= STAGE { return m.orig.filter(|_| m.stage).and_then(|c| self.def(c).r.act.get((k - STAGE) as usize)) }
-        self.def(m.card).r.act.get(k as usize)
+        self.acts(m).get(k as usize)
     }
     /// A plotted card can't be cast in the same turn, and only when its player could cast a sorcery.
     pub(super) fn can_play(&self, p: u8, e: &Playable) -> bool {
@@ -476,7 +476,7 @@ impl Game {
             Fx::LookAndSteal { n } => {
                 let q = c.that;
                 let mut seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(q)).collect();
-                let good = |k: usize| if self.def(seen[k]).types & LAND != 0 || !self.castable(seen[k]) { -1.0 } else { self.want(me, seen[k]) + 0.1 * self.def(seen[k]).mv as f32 };
+                let good = |k: usize| if self.def(seen[k]).types & LAND != 0 || !self.ever_castable(seen[k]) { -1.0 } else { self.want(me, seen[k]) + 0.1 * self.def(seen[k]).mv as f32 };
                 if let Some(k) = (0..seen.len()).max_by(|&a, &b| good(a).total_cmp(&good(b))) {
                     let card = seen.remove(k);
                     say!(self, "    exiles {} of {}", self.def(card).name, self.name(q));
@@ -551,7 +551,7 @@ impl Game {
                     self.pl[o].known_top = known && k < had;
                 }
             }
-            Fx::MayPay { cost, fx } => {
+            Fx::PaySpare { cost, fx } => {
                 if !self.can_pay(me, cost, None, 0) { return }
                 let (src, it, that) = (c.src, c.it, c.that);
                 let go = |g: &mut Game| {
@@ -588,7 +588,7 @@ impl Game {
         }
     }
     /// Is this a card that can be cast as things are (no counterspell, no copy of nothing)?
-    fn castable(&self, c: CardId) -> bool {
+    fn ever_castable(&self, c: CardId) -> bool {
         !self.def(c).copier && !self.def(c).r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }))
     }
 }

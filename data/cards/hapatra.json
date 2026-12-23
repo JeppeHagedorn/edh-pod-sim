@@ -62,7 +62,7 @@
 "Profane Tutor": {"act": [{"zone": "hand", "sorcery": true, "cost": "{1}{B}", "do": [{"do": "suspend", "n": 2}]}], "needs": "#creature >= 999", "spell": [{"do": "tutor", "f": "any"}], "value": 1.2},
 "Revitalizing Repast": {"back": "Old-Growth Grove", "value": 1, "protect": "indestructible", "protect_counters": 1, "needs": "#creature you >= 1", "spell": [{"do": "aim", "f": "creature you", "own": true, "fx": [{"do": "counters", "to": "it"}, {"do": "pump", "kw": "indestructible", "to": "it", "brief": true}]}], "play": "played as a land when there is no other land in hand and fewer than five on the battlefield; only on its own creatures"},
 "Scurry Oak": {"trig": [{"on": "enter", "f": "creature you other", "if": "outgrows", "do": [{"do": "counters"}]}, {"on": "counters_put", "f": "this", "do": [{"do": "squirrel"}]}], "value": 2.5, "play": "makes no more Squirrels when there are forty"},
-"Sinister Gnarlbark": {"trig": [{"on": "end", "do": [{"do": "draw"}, {"do": "blight", "n": 1}]}], "value": 3.5},
+"Sinister Gnarlbark": {"trig": [{"on": "end", "do": [{"do": "draw"}, {"do": "blight_n", "n": 1}]}], "value": 3.5},
 "Smell Fear": {"needs": "#creature you >= 1", "spell": [{"do": "proliferate"}, {"do": "fight"}]},
 "Soul Snuffers": {"trig": [{"on": "enter_self", "do": [{"do": "counters", "n": -1, "to": "each creature"}]}]},
 "Splinter's Technique": {"value": 1.4, "sneak": "{1}{B}", "spell": [{"do": "tutor", "f": "any"}]},

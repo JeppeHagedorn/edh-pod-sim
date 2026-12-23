@@ -17,7 +17,7 @@
     "Brainstealer Dragon": {"library_drain": 1, "trig": [{"on": "end", "do": [{"do": "each_opp", "fx": [{"do": "steal_cards", "n": 1, "keep": true}]}]}, {"on": "enter", "f": "nonland you", "if": "it_is_theirs", "do": [{"do": "lose_life", "n": "it.mv", "who": "its_owner"}]}], "value": 5.0},
     "Cabal Coffers": {"mana": [{"n": 0, "c": "B", "per": "Swamp you", "fee": 2}], "value": 1.0},
     "Cabal Stronghold": {"mana": [{"n": 1, "c": "C"}, {"n": 0, "c": "B", "per": "basic Swamp you", "fee": 3}], "value": 0.8},
-    "Crypt Ghast": {"tap_extra": "Swamp you", "trig": [{"on": "cast", "f": "you", "do": [{"do": "may_pay", "cost": "{B}", "fx": [{"do": "drain", "n": 1}]}]}], "value": 1.5, "play": "extort is paid when no card in hand wants the mana"},
+    "Crypt Ghast": {"tap_extra": "Swamp you", "trig": [{"on": "cast", "f": "you", "do": [{"do": "pay_spare", "cost": "{B}", "fx": [{"do": "drain", "n": 1}]}]}], "value": 1.5, "play": "extort is paid when no card in hand wants the mana"},
     "Culling the Weak": {"sac_cost": "creature", "spell": [{"do": "add_mana", "n": 4, "c": "B"}]},
     "Cunning Rhetoric": {"trig": [{"on": "attack_player", "if": "that_is_you", "do": [{"do": "steal_cards", "n": 1, "keep": true, "who": "its_controller"}]}], "value": 2.5},
     "Damnable Pact": {"big_x": true, "spell": [{"do": "target_player", "fx": [{"do": "draw", "n": "x", "who": "that_player"}, {"do": "lose_life", "n": "x", "who": "that_player"}]}], "play": "X up to 8, all the mana, or what kills or decks an opponent"},

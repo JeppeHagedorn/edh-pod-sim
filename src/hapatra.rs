@@ -226,7 +226,7 @@ impl Game {
                 }
                 if let Some(i) = self.idx(id) { self.wane(i, n, me) }
             }
-            Fx::Blight { n } => { let n = self.num(n, c); self.blight(me, n) }
+            Fx::BlightN { n } => { let n = self.num(n, c); self.blight(me, n) }
             Fx::ReturnDead { mine, tapped, counters } => {
                 if c.it.token { return }
                 let Some(q) = (0..self.pl.len() as u8).map(|k| (c.it.ctrl + k) % self.pl.len() as u8).find(|&q| self.pl[q as usize].gy.contains(&c.it.card)) else { return };

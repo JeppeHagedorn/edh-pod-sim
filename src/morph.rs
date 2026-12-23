@@ -410,7 +410,7 @@ impl Game {
         let quick = self.depth > 0 || self.playout || cards.len() < 2;
         cards.iter().enumerate().map(|(k, &c)| (k, self.wished(p, c) + if quick { self.want(p, c) + self.combo_gain(p, c) } else { self.card_gain(p, c) + self.loop_gain(p, c) })).fold(None, |b: Option<(usize, f32)>, x| match b { Some(y) if y.1 >= x.1 => Some(y), _ => Some(x) })
     }
-    fn card_gain(&self, p: u8, c: CardId) -> f32 {
+    pub(super) fn card_gain(&self, p: u8, c: CardId) -> f32 {
         let d = self.def(c);
         let q = &self.pl[p as usize];
         let want = self.want(p, c);

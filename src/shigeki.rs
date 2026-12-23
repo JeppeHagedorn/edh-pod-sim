@@ -895,7 +895,7 @@ impl Game {
     /// An Aura that makes a land better: one of your own, the best to untap again. None: another kind of Aura.
     pub(crate) fn pick_land_aura(&self, p: u8, q: &Equip, id: u32) -> Option<Option<usize>> {
         let f = q.aura.as_ref()?;
-        if q.moon || !f.0.iter().all(|f| f.types & LAND != 0 || f.sub == self.db.forest) { return None }
+        if q.moon || q.land || !f.0.iter().all(|f| f.types & LAND != 0 || f.sub == self.db.forest) { return None }
         Some((0..self.bf.len()).filter(|&i| {
             let m = &self.bf[i];
             m.ctrl == p && m.types & LAND != 0 && !m.moon && self.targetable(i, p) && self.def(m.card).r.mana.iter().any(|a| a.c == "G") && self.fits(f, &self.view(i), p, id)
