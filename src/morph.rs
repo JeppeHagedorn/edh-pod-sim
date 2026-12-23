@@ -125,9 +125,11 @@ impl Game {
                 }
                 if !*gy { self.shuffle_library(me) }
                 let Some(card) = card else { return };
+                if matches!(to, Spot::Graveyard) { self.to_gy(me, card); return }
                 let q = &mut self.pl[me as usize];
                 match to {
                     Spot::Hand => q.hand.push(card),
+                    Spot::Graveyard => {}
                     Spot::Top => {
                         q.library.push(card);
                         (q.known_top, q.plan) = (true, Some(card));
@@ -429,7 +431,10 @@ impl Game {
         let best = (0..=top).map(|x| Action::Cast(from, x)).filter(|&a| g.legal(p, a)).map(|a| {
             let mut h = g.probe();
             h.act(p, a);
-            h.score(p, &w) - base
+            // the last piece of a combo is worth what the combo does
+            let done = self.deck(p).combos.iter().filter(|&&k| !self.db.combos[k].triggered && self.db.combos[k].need.iter().any(|n| n.cards.contains(&c)) && h.legal(p, Action::Combo(k)));
+            let most = done.map(|&k| { let mut x = h.probe(); x.act(p, Action::Combo(k)); x.score(p, &w) }).fold(f32::MIN, f32::max);
+            h.score(p, &w).max(most) - base
         }).fold(f32::MIN, f32::max);
         if best == f32::MIN { 0.5 * want } else { want + best.max(-1.0) }
     }

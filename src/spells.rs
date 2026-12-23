@@ -90,6 +90,8 @@ impl Game {
             self.casting = true;
             let id = self.enter(card, owner, p, x, false, haste || dash, None);
             if let (true, Some(i)) = (dash, self.idx(id)) { self.bf[i].until = Some(How::Bounce) }
+            let warp = x == 1 && d.r.other.as_ref().is_some_and(|k| k.warp);
+            if let (true, Some(i)) = (warp, self.idx(id)) { (self.bf[i].until, self.bf[i].warped) = (Some(How::Exile), 1) }
             return;
         }
         let from_hand = std::mem::take(&mut self.from_hand);

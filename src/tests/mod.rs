@@ -111,6 +111,7 @@ mod combos;
 mod shared;
 mod lightpaws;
 mod alexios;
+mod hapatra;
 mod choices;
 mod lathliss;
 mod giada;

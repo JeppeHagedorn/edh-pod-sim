@@ -60,6 +60,8 @@ impl Game {
     /// Creatures dealt combat damage to players.
     pub(super) fn count_hits(&mut self, hits: &[(View, u8)]) {
         for (v, q) in hits {
+            if v.kw & HIT_DRAWS != 0 { self.draw(v.ctrl, 1) }
+            if v.kw & HIT_DISCARDS != 0 { self.discard_worst(*q); }
             if self.db.any_hits { self.pl[v.ctrl as usize].hits.push(*v) }
             for _ in 0..self.pl[v.ctrl as usize].loot.iter().filter(|x| *x == q).count() {
                 say!(self, "    {} makes 1 Treasure", self.name(v.ctrl));
@@ -81,6 +83,9 @@ impl Game {
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
         if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) }
         if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0)) }
+        if x == 0 && r.blight_cost > 0 && !self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0) { return false }
+        if r.sac_x { return x >= 0 && self.creatures_of(p).len() >= x as usize }
+        if x == 1 && matches!(from, From::Exile(_)) && r.other.as_ref().is_some_and(|k| k.warp) { return false }
         let (1, Some(k)) = (x, &r.other) else { return true };
         let v = self.card_view(card, p);
         k.cond.as_ref().map_or(true, |c| self.cond(c, &self.ctx(p, v)))
@@ -101,6 +106,15 @@ impl Game {
             return pw;
         }
         if !r.spree.is_empty() { say!(self, "    modes {}", (0..r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| (k + 1).to_string()).collect::<Vec<_>>().join(", ")) }
+        if r.blight_cost > 0 && x == 0 { self.blight(p, r.blight_cost) }
+        if r.sac_x {
+            for id in self.creatures_of(p).into_iter().take(x as usize) {
+                let i = self.idx(id).unwrap();
+                say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
+                self.leave(i, How::Sacrifice);
+            }
+            return x;
+        }
         let (1, Some(k)) = (x, &r.other) else { return x };
         say!(self, "    {}", k.name);
         if let Some(f) = &k.sac {

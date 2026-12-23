@@ -201,12 +201,12 @@ impl Game {
         if self.db.any_wear { v += self.shelters(p) }
         if !self.deck(p).combos.is_empty() { v += self.combo_value(p) }
         let (mut mana, mut lands) = (0, 0);
-        let totem = self.totem();
+        let (totem, rod) = (self.totem(), self.rod());
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
             if self.side(i) != p { continue }
             let d = self.def(m.card);
-            if !(totem && m.types & CREATURE != 0) { mana += self.mana_at(i) }
+            if !(totem && m.types & CREATURE != 0) && !(rod && m.types & ARTIFACT != 0) { mana += self.mana_at(i) }
             // --- borg
             if m.robot { lands += 1; continue }
             if m.linked != 0 {
@@ -236,7 +236,8 @@ impl Game {
         for (k, &c) in q.hand.iter().enumerate() {
             let w = self.hand_value(p, c, seen, mana);
             if self.def(c).types & LAND != 0 { seen += 1 }
-            v += if k < 7 { w } else { 0.3 * w };
+            // (with Yawgmoth the hand can grow without end: what is discarded in any case is worth next to nothing)
+            v += if k < 7 { w } else if k > 8 && !self.deck(p).combos.is_empty() { 0.05 * w } else { 0.3 * w };
         }
         for e in &q.exile {
             let d = self.def(e.card);
@@ -269,6 +270,8 @@ impl Game {
         // --- sidisi
         // --- brago
         // --- hapatra
+        if q.poison > 0 { v -= life_value(q.life) * (1.0 - (1.0 - 0.1 * q.poison.min(10) as f32).sqrt()) }
+        v += self.minus_worth(p);
         // --- alexios
         if self.db.any_limits { v += self.worn_value(p) }
         // --- lightpaws
@@ -431,7 +434,7 @@ impl Game {
     }
     /// The same for a source of these colours and types.
     pub fn targetable_as(&self, i: usize, by: u8, src: Option<(u8, u8)>) -> bool {
-        self.bf[i].kw & SHROUD == 0 && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || self.bf[i].kw & (HEXPROOF | PROTECTION) == 0
+        self.bf[i].kw & SHROUD == 0 && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.bf[i].kw & (HEXPROOF | PROTECTION) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0)))
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
@@ -579,7 +582,7 @@ impl Game {
     /// Can b block a (evasion, and protection from b's colours)?
     pub fn may_block(&self, b: &Perm, a: &Perm) -> bool {
         let k = self.def(b.card).colors;
-        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0
+        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b)
     }
     /// Pay life instead of discarding?
     pub fn rather_life(&self, p: u8, n: i32) -> bool {
@@ -766,6 +769,10 @@ impl Game {
                 // only what kills something more
                 xs = self.bf.iter().filter(|m| m.types & CREATURE != 0).map(|m| m.t).filter(|&t| t > 0 && t < q.life).collect();
                 xs.sort();
+                xs.dedup();
+            } else if d.r.sac_x {
+                let n = self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() as i32;
+                xs = [0, 1, 2, 3, 4, 6, 9, 14, n].into_iter().filter(|&k| k <= n).collect();
                 xs.dedup();
             } else if d.r.kicker.is_some() || d.r.alt.is_some() || d.r.other.is_some() {
                 xs = vec![0, 1];
@@ -1377,7 +1384,7 @@ impl Game {
                     let mut own: Vec<(f32, u32)> = self.bf.iter().enumerate().filter(|(_, m)| m.ctrl == q && b.iter().any(|x| x.2.contains(&m.id) || x.0 == m.id && !x.2.is_empty()))
                         .map(|(i, m)| (-self.creature_value(i), m.id)).collect();
                     own.sort_by(|a, b| a.0.total_cmp(&b.0));
-                    for k in h.into_iter().filter(|&k| self.def(self.pl[q as usize].hand[k]).r.protect_f.is_none()) { v.extend(own.iter().take(4).map(|o| Action::Protect(k, o.1))) }
+                    for k in h.into_iter().filter(|&k| self.def(self.pl[q as usize].hand[k]).r.protect_f.is_none() && self.def(self.pl[q as usize].hand[k]).r.veil.is_empty()) { v.extend(own.iter().take(4).map(|o| Action::Protect(k, o.1))) }
                 }
             }
             // before blocks it is too early for tricks
