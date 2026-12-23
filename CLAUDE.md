@@ -65,3 +65,10 @@
 - No end in sight: `play` stops a game without a winner once more than 150 permanents have been on the battlefield for eight turns (Satya's copies against Pariah
   on one of his own indestructible creatures). A combo entry that makes tokens needs a limit on all creature tokens, not on that token's name: others may turn them
   into something else. Where a game hangs: `gdb -p PID -batch -ex bt` (the release build has line numbers).
+- Waste (a sweep of 960 games for unused mana, cards held for turns, idle abilities, missed kills, bad blocks): after combat (`spare` in
+  `own`) a card with nothing to wait for (`Card.simple`, `Card.draws`) is never worth more in hand than on the battlefield, and a heap of
+  Treasures is worth less than its number; a permanent that fetches lands by its own sacrifice (`Card.fetches`) counts for part of them;
+  a 1-power deathtouch attacker kills a double blocker too. All 17 decks, one new seat against three old, fresh seeds: +0.60 +- 0.45 points
+  (5,975 games). The same rules before combat too showed no gain (+0.2 +- 0.8, then -0.5 +- 0.8 on other seeds): they push cards in front of better plays.
+- Tried and dropped: fewer chump blocks while 10 life or more is left (-0.03 +- 0.38), a leader's bonus for low life totals of the others
+  (+0.07 +- 0.70), cards of a colour without a source worth less (-0.08 +- 0.22).

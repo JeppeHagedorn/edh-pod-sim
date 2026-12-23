@@ -180,6 +180,16 @@ impl Game {
         let full = if d.types & PERMANENT != 0 { (1.1 + 0.3 * d.mv as f32).min(2.0) } else { d.r.value.unwrap_or(2.0) * if self.deck(p).looper { 1.3 } else { 1.0 } };
         (full - 0.2 * late).max(0.8)
     }
+    /// The most a card is worth in hand once combat is over: what mana is left now is lost at the end of the turn.
+    fn no_reason_to_wait(&self, c: CardId, mana: i32) -> f32 {
+        let d = self.def(c);
+        // two cards for one, whatever the copy happens to draw
+        if d.draws { return 1.4 }
+        if !d.simple { return f32::MAX }
+        // never more than on the battlefield
+        let body = d.engine + if d.types & CREATURE != 0 { d.p as f32 + 0.4 * d.t as f32 } else { self.mana_of(d) as f32 * if mana < 8 { 2.2 } else { 0.7 } };
+        (body - 0.1).max(0.3)
+    }
     /// A big creature in a deck that brings them from its library: better there than in hand.
     pub fn stashed(&self, p: u8, c: CardId) -> bool {
         let (d, k) = (self.def(c), self.deck(p));
@@ -209,6 +219,8 @@ impl Game {
         if !self.deck(p).combos.is_empty() { v += self.combo_value(p) }
         if self.any.shigeki { v += self.shigeki_value(p) }
         let (mut mana, mut lands) = (0, 0);
+        // lands still to be fetched (Wayfarer's Bauble), Treasures and the like
+        let (mut fetch, mut loose) = (0, 0);
         let (totem, rod) = (self.totem(), self.rod());
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
@@ -227,8 +239,8 @@ impl Game {
                 mv.sort_by_key(|x| -x);
                 v += mv.iter().take(3).map(|&x| 0.5 + 0.15 * x as f32).sum::<f32>();
             }
-            if d.types & LAND != 0 { lands += 1 }
-            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { 1.0 } else { d.engine + self.loyalty(i) };
+            if d.types & LAND != 0 { lands += 1 } else { fetch += d.fetches as i32 }
+            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { if d.once { loose += 1; 0.0 } else { 1.0 } } else { d.engine + self.loyalty(i) };
             if let Some(n) = d.r.toll.as_ref().filter(|_| !m.blank) {
                 // life lost at the next upkeep; deadly is as good as lost
                 let k = self.num(n, &self.ctx(p, self.view(i)));
@@ -237,13 +249,20 @@ impl Game {
             v += 0.4 * m.charge.min(d.r.levels.max(4)) as f32 * (d.r.chapters.is_empty() && d.r.station.is_none() && m.types & PLANESWALKER == 0 && d.r.multikicker.is_none()) as u8 as f32;
             if m.hidden.is_some() { v += 1.5 }
         }
+        // after combat: whatever isn't used now waits a whole round
+        let spare = self.active == p && self.phase == Phase::Main2;
+        // (a heap of Treasures is there to be spent)
+        v += if spare { 0.8 * loose.min(2) as f32 + 0.35 * (loose - 2).max(0) as f32 } else { loose as f32 };
         // mana early in the game pays every round
         let early = 4.0 * (self.left() - 2.5).max(0.0);
-        v += (2.2 + early) * mana.min(8) as f32 + 0.7 * (mana - 8).max(0) as f32;
+        let worth = |n: i32| (2.2 + early) * n.min(8) as f32 + 0.7 * (n - 8).max(0) as f32;
+        v += worth(mana);
+        if fetch > 0 { v += 0.6 * (worth(mana + fetch) - worth(mana)) }
         let mut seen = lands;
         for (k, &c) in q.hand.iter().enumerate() {
-            let w = self.hand_value(p, c, seen, mana);
+            let mut w = self.hand_value(p, c, seen, mana);
             if self.def(c).types & LAND != 0 { seen += 1 }
+            if spare { w = w.min(self.no_reason_to_wait(c, mana)) }
             // (with Yawgmoth the hand can grow without end: what is discarded in any case is worth next to nothing)
             v += if k < 7 { w } else if k > 8 && !self.copying && !self.deck(p).combos.is_empty() { 0.05 * w } else { 0.3 * w };
         }
@@ -1371,6 +1390,7 @@ impl Game {
                         if !dead && a.kw & MENACE == 0 { continue }
                         let (vx, vy) = (self.stake(b) + 0.3, self.stake(c) + 0.3);
                         let loss = if a.kw & DEATHTOUCH != 0 && a.p >= 2 || hit(a) >= x.t + y.t { vx + vy }
+                            else if a.kw & DEATHTOUCH != 0 && a.p > 0 { vx.max(vy) }
                             else if hit(a) >= x.t.min(y.t) { (if a.p >= x.t { vx } else { 0.0 }).max(if a.p >= y.t { vy } else { 0.0 }) } else { 0.0 };
                         let v = saved + if dead { av } else { 0.0 } - loss;
                         if v > 0.0 && best.as_ref().map_or(true, |z| v > z.0) { best = Some((v, vec![b, c])) }

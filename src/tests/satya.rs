@@ -890,3 +890,17 @@ fn a_crowd_of_colossi_pumps_at_once() {
     assert!(ids.iter().all(|&i| pt(i) == (9 + 38, 9 + 38)), "{:?}", pt(ids[0]));
     assert_eq!(pt(small), (41, 41));
 }
+#[test]
+fn bauble_is_cast_with_the_first_mana_and_used_for_a_land() {
+    let mut t = t();
+    t.put(0, "Plains", 1);
+    t.hand(0, "Wayfarer's Bauble");
+    t.0.main_phase();
+    assert_eq!(t.n(0, "Wayfarer's Bauble"), 1);
+    t.put(0, "Plains", 2);
+    for m in &mut t.0.bf { m.tapped = false }
+    t.0.pl[0].cmd_zone = false;
+    let before = t.0.lands(0);
+    t.0.main_phase();
+    assert_eq!((t.n(0, "Wayfarer's Bauble"), t.0.lands(0)), (0, before + 1));
+}
