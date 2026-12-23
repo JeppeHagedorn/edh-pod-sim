@@ -3,7 +3,6 @@
 Only missing names are looked up. The Foundations Commander printing is preferred, then Scryfall's default.
 """
 import json, pathlib, time, urllib.parse, urllib.request
-from shown import shown
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 path = ROOT / "data/images.json"
 out = json.loads(path.read_text()) if path.exists() else {}
@@ -18,8 +17,8 @@ def call(url, body=None):
         raise
 
 names, tokens = set(), {}
-for s in shown(ROOT):
-    d = json.loads((ROOT / f"data/decks/{s}.json").read_text()); names |= set(d["cards"]) | {d[k] for k in ("commander", "partner") if d.get(k)}
+for f in (ROOT / "data/decks").glob("*.json"):  # (hidden decks as well: they are ready to be shown)
+    d = json.loads(f.read_text()); names |= set(d["cards"]) | {d[k] for k in ("commander", "partner") if d.get(k)}
 for f in (ROOT / "data/cards").glob("*.json"): tokens.update(json.loads(f.read_text()).get("tokens", {}))
 for extra in ({"set": "fdc"}, {}):
     todo = sorted(n for n in names if n not in out)

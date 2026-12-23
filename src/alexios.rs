@@ -257,7 +257,7 @@ impl Game {
         self.settle();
         if countered {
             let exile = self.countered_by.take().is_some_and(|b| b.1);
-            if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
+            if self.caught(card, p) {} else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
             self.stack.pop();
             self.fizzled = true;
             return;

@@ -533,6 +533,7 @@ impl Game {
     }
     /// Another spell, ability or trigger: it has targets of its own.
     pub fn aims_anew(&mut self) {
+        self.aim_covered = false;
         if self.depth == 0 { if let Some(h) = &mut self.human { h.aimed.clear() } }
     }
     /// The permanents an effect is about; the target of the person's own is asked for (`title`), once for all effects of a spell.
@@ -795,6 +796,12 @@ impl Game {
             Fx::Choose { .. } => "choose one".into(),
             Fx::TakeLand => "take a land".into(),
             Fx::MillToLand => "mill until a land".into(),
+            Fx::Roost { .. } => "put a creature card from your hand or graveyard onto the battlefield".into(),
+            Fx::RaiseLess { .. } => "return a creature card from your graveyard to the battlefield".into(),
+            Fx::HomeThen { .. } => "return it to hand".into(),
+            Fx::AsPlayer { .. } => "a player's creatures get a +1/+1 counter each".into(),
+            Fx::Hush => "prevent the damage of a source".into(),
+            Fx::TwoDraw => "two players draw a card".into(),
             Fx::LookAndSteal { .. } => "look at the top cards and take one".into(),
             Fx::StealCards { .. } => "take cards from the library".into(),
             Fx::LoseGame => "you lose the game".into(),
@@ -1071,6 +1078,10 @@ impl Game {
                 let mut how = if d.r.life_x { format!("X = {x}, pay {x} life") } else if d.cost.x > 0 { format!("X = {x}") }
                     else if d.r.kicker.is_some() || d.r.alt.is_some() { ["", "with the extra cost"][(x != 0) as usize].into() }
                     else if let Some(k) = &d.r.other { if x == 1 { k.name.clone() } else { String::new() } }
+                    else if d.r.escalate_tap {
+                        let b = bullets(&d.text);
+                        (0..d.r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| b.get(k).map_or(format!("mode {}", k + 1), |s| s.trim_end_matches('.').to_string())).collect::<Vec<_>>().join(" + ")
+                    }
                     else if !d.r.spree.is_empty() {
                         // "+ {1}{W} — Destroy ...": a mode's own line of the card
                         let l: Vec<&str> = d.text.lines().filter_map(|l| l.trim_start().strip_prefix("+ ")).collect();

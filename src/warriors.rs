@@ -82,6 +82,7 @@ impl Game {
     pub(super) fn choice_ok(&self, p: u8, card: CardId, from: From, x: i32) -> bool {
         let r = &self.def(card).r;
         if !r.spree.is_empty() && !(1..1 << r.spree.len()).contains(&x) { return false }
+        if r.escalate_tap && !self.escalates(p, card, x) { return false }
         if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
         if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) && (x < r.pick_one.len() as i32 || r.last_if.as_ref().is_none_or(|k| self.cond(k, &self.ctx(p, self.card_view(card, p))))) }
@@ -111,6 +112,7 @@ impl Game {
             return pw;
         }
         if !r.spree.is_empty() { say!(self, "    modes {}", (0..r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| (k + 1).to_string()).collect::<Vec<_>>().join(", ")) }
+        if r.escalate_tap && x.count_ones() > 1 { self.tap_for(p, &self.any_creature().clone(), x.count_ones() as usize - 1, card) }
         if r.blight_cost > 0 && x == 0 { self.blight(p, r.blight_cost) }
         if r.sac_x {
             let n = x as usize;

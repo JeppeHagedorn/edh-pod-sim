@@ -64,7 +64,9 @@ impl Game {
     pub(super) fn free_countered(&mut self, p: u8, card: CardId, owner: u8, after: After) {
         let (by, exile) = self.countered_by.take().unwrap_or((p, false));
         let home = std::mem::take(&mut self.rebuffed);
-        if after != After::Nowhere {
+        // (exiled from the stack: a copy is just gone)
+        if after == After::Nowhere { self.snatched = None }
+        if after != After::Nowhere && !self.caught(card, owner) {
             if self.has(by, |r| r.steal_countered) { self.steal_spell(by, card, owner) }
             else if home && after != After::Exile { self.pl[owner as usize].hand.push(card) }
             else if exile || after == After::Exile { self.pl[owner as usize].gone.push(card) } else { self.to_gy(owner, card) }

@@ -91,6 +91,11 @@
   - A card that goes to a graveyard: `to_gy` (Rest in Peace). One that enters from a library or graveyard: set `place` just before `enter` (Grafdigger's Cage).
   - What a cost sacrifices can't also make mana for it: `spared` / `alexios::spare` and `keeping`. An ability by number: `act_at` (copies, borrowed abilities).
   - Whoever holds a counterspell uses it on a spell that starts a combo (`in_combo`, `in_loop`; `wants_counter`).
+- Kastral (`src/kastral.rs`; what has to be looked for goes by `any.birds`): `snatch` + `Fx::Snatch` (Spell Queller, Aven Interrupter) sit where counterspells do and also stop a
+  spell that can't be countered (`only_snatch`); whatever handles a countered card asks `caught` first. `aim_tax` is paid in `targeted` (only a spell: `by_spell`), `far_tax` in
+  `spell_cost` and `cast_free`. `Player::aegis` (Perch Protection) holds the life total: `steady` puts it back before anybody is checked for 0.
+  - Measured, not kept: attacks made up to reach two or three players, one sure attacker each (0.0 +- 1.0, 1,499 paired pods: `choose_attacks_freely` finds them, 47% of the games
+    have a turn with two triggers), Queller and Interrupter as mere 2/3 and 2/2 fliers in the own main phase (-0.9 +- 1.1).
 - A game must be the same whatever other decks are loaded (the page loads all, the command line four): rules that are switched on go by `Game::any` (the decks at the
   table; `Any` in db.rs), never by `db.cards`; cards are numbered by name, since choices among equals go by the number. `the_same_game_whatever_else_is_loaded` and
   `tools/check_site.mjs` check it. A new deck then leaves the others' games (and shared links) alone.
@@ -152,7 +157,7 @@
   Vortex 9 -> 15: +0.43 +- 0.53. Neutral, kept for how it looks: land drops by what they let it cast (+-0.8), not discarding lands that are still needed (+-0.3).
   Tried and dropped: Chimil 7 -> 14 and Cosmic Cube 6 -> 11 (-0.33 +- 0.51); no mulligan table (see above: needs far more hands).
   `DECK=alena` with `many_seats`: this deck in the person's seat.
-- Loki (`src/loki.rs`, behind `Any.aims`, `mock`, `vex`, `sly`; pods without him play the same games):
+- Loki (`src/loki.rs`, behind `Any.aims`, `mock`, `vex`, `guile`; pods without him play the same games):
   - Everywhere else a target is picked as the spell resolves. A player who controls something that looks at targets on the cast (`watches`: `Fx::Seize`, `Ev::Crime`)
     gets `Action::At(from, x, target)` instead of `Cast` for every spell with exactly one target (`lone_targets`; `aim_options`: the few a pilot tries). `Action::cast()` reads both.
     Ward is paid at the cast (`aim_paid`), a target that is gone lets the spell fizzle (`still_aimed`), `at_lone` puts the effect on it. New target effects that Loki's
@@ -161,3 +166,11 @@
     Conjurer's Closet). Costs take creatures on loan first (`loans_first`); one that can still attack, or gets through, isn't sacrificed yet; what the Closet keeps never is.
   - Measured on paired games: instants held for other players' turns unless a theft at home gains 3 / 1.5: -1.3 +- 1.1 / -0.4 +- 0.9 points of games won, so they are
     spent where they gain. Cantrips worth 1.6 or 3.2 in hand instead of 2.3: -1.3 +- 1.5, -1.2 +- 1.8.
+- Alena and Kastral beside the other new decks (`src/tests/crossed.rs`):
+  - One cascade: `Fx::Cascade` as a `cast_self` trigger (twice for Call Forth the Tempest), `turn_over` / `cast_inside` in `src/alena.rs`. A pilot casts what it finds unless that hurts (`free_gain` >= 0).
+  - Two ways to cast for free: `cast_free` (its own turn on the stack) and `cast_inside` (while something else resolves). Both pay additional costs (`pick_way`, `pay_way`), Aven Interrupter's
+    price (`pay_far_tax`), and obey "can't cast creatures" (`golem`); a new restriction on casting belongs in both. Whatever handles a countered spell (`free_countered`, `cast_inside`, `act`) asks
+    `caught` (exiled from the stack), `steal_countered` and `rebuffed` in that order.
+  - A commander that leaves goes through `go_home` / `call_out` and is recognised by `deck.leads`, never by `deck.commander` alone; those in the command zone are `at_home`.
+  - Greatest and total mana value cast this turn are two fields: `cast_peak` (Rhino), `cast_mv` (Call Forth the Tempest). `Any.birds` needs `aim_tax_ok(.., spell)` wherever `targetable_by` is asked.
+- `tools/images.py` also looks up the cards of hidden decks, so that showing one is a matter of its `"hidden"` line (and README).

@@ -380,7 +380,12 @@ impl Game {
         let stopped = self.countered(q, card, 0);
         self.on_cast(v, q, 0);
         self.stack.pop();
-        if stopped { self.countered_by = None; return }
+        if stopped {
+            self.countered_by = None;
+            // (exiled from the stack, not put into the graveyard)
+            if self.caught(card, q) { let gy = &mut self.pl[q as usize].gy; if let Some(k) = gy.iter().rposition(|&x| x == card) { gy.remove(k); } }
+            return
+        }
         self.flicker(&mine, q, false, true);
         self.refresh();
     }
@@ -872,19 +877,24 @@ impl Game {
         let mask = |c: CardId| self.def(c).r.mana.iter().fold(0, |k, a| k | self.makes(p, a));
         self.color_gain(p, mask(back)) > self.color_gain(p, mask(front))
     }
-    pub(super) fn counter_ability(&self, q: u8, v: &View) -> Option<Action> {
-        self.bf.iter().filter(|m| m.ctrl == q && !m.blank).find_map(|m| {
+    pub(super) fn counter_abilities(&self, q: u8, v: &View) -> Vec<Action> {
+        self.bf.iter().filter(|m| m.ctrl == q && !m.blank).filter_map(|m| {
             let k = self.def(m.card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Counter { f, .. }) if self.fits(f, v, q, m.id)))?;
             Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(q, a))
-        })
+        }).collect()
+    }
+    /// The first one that p's spell can't be paid off against.
+    pub(super) fn counter_ability(&self, q: u8, p: u8, v: &View) -> Option<Action> {
+        self.counter_abilities(q, v).into_iter().find(|&a| self.price(a).is_none_or(|n| !self.can_pay(p, &Cost { g: n, ..Cost::default() }, None, 0)))
     }
     /// q counters p's spell with an ability of a permanent (Glen Elendra Archmage).
     pub(super) fn counter_by_ability(&mut self, q: u8, p: u8, card: CardId, x: i32, v: &View) -> bool {
-        let Some(a) = self.counter_ability(q, v) else { return false };
+        let Some(a) = self.counter_ability(q, p, v) else { return false };
         let back = v.types & INSTANT != 0 && self.def(card).r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
         if !(if back { self.wants_back(q) } else { self.wants_counter(q, p, card, x) }) { return false }
         say!(self, "  {} responds:", self.name(q));
+        let (price, by) = (self.price(a), self.source_card(a));
         self.act(q, a);
-        true
+        !self.buys_off(p, price, by)
     }
 }

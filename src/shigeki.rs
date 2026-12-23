@@ -987,7 +987,7 @@ impl Game {
     }
 
     // ---- defence
-    pub(crate) fn shielded(&self, p: u8) -> bool { self.any.shigeki && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.shield) }
+    pub(crate) fn shielded(&self, p: u8) -> bool { self.pl[p as usize].calm || self.pl[p as usize].aegis.is_some() || self.any.shigeki && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.shield) }
     pub(crate) fn kept_off(&self, i: usize, q: u8) -> bool {
         self.bf.iter().any(|m| m.ctrl == q && !m.blank && self.def(m.card).r.no_attack.as_ref().is_some_and(|f| self.fits_at(f, i, q, 0)))
     }

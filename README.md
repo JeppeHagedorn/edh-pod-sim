@@ -23,6 +23,7 @@ The five mono-coloured Foundations Commander precons, three newer precons with s
 | `lightpaws` | Light-Paws, Emperor's Voice (Auras) | mapped |
 | `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | mapped |
 | `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | mapped |
+| `kastral` | Kastral, the Windcrested (Birds) | mapped |
 | `loki` | Loki, God of Lies (spells that steal their target) | mapped |
 
 ## Web page

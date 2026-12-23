@@ -42,9 +42,10 @@ impl Game {
     /// p casts this card for free as part of what is resolving now: what waits on the stack goes on waiting below it. The card has left
     /// its zone. False: the law doesn't let p cast it (the caller puts it somewhere).
     fn cast_inside(&mut self, p: u8, card: CardId, from: Place) -> bool {
-        if self.law != 0 && !self.may_cast(p, card, Some(from)) { return false }
+        if self.law != 0 && !self.may_cast(p, card, Some(from)) || self.def(card).types & CREATURE != 0 && self.golem(p) { return false }
         // (additional costs are paid all the same: x is the way to do it)
         let Some(x) = self.pick_way(p, card) else { return false };
+        if self.any.birds && !self.pay_far_tax(p, Some(from)) { return false }
         say!(self, "    casts {} free", self.def(card).name);
         let x = self.pay_way(p, card, x);
         let below = std::mem::take(&mut self.queue);
@@ -63,7 +64,7 @@ impl Game {
         if self.over || !self.pl[p as usize].alive { return true }
         if countered {
             let (q, exile) = by.unwrap_or((p, false));
-            if self.has(q, |r| r.steal_countered) { self.steal_spell(q, card, p) } else if home { self.pl[p as usize].hand.push(card) } else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
+            if self.caught(card, p) {} else if self.has(q, |r| r.steal_countered) { self.steal_spell(q, card, p) } else if home { self.pl[p as usize].hand.push(card) } else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
         } else {
             self.force = top.and_then(|s| s.target);
             let aura = self.force.is_some() && self.def(card).r.equip.as_ref().is_some_and(|q| q.aura.is_some());

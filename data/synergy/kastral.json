@@ -1,0 +1,880 @@
+{
+ "themes": {
+  "bird": {
+   "name": "Birds",
+   "why": "Only Birds trigger Kastral, and many cards here count them."
+  },
+  "fly": {
+   "name": "Flyers",
+   "why": "Get past the ground creatures, and grow with everything that likes flying."
+  },
+  "grow": {
+   "name": "Bigger flyers",
+   "why": "The bodies are small. One or two of these make the attack deadly."
+  },
+  "hit": {
+   "name": "Something for a hit",
+   "why": "Pays for combat damage to a player: attack several players at once."
+  },
+  "many": {
+   "name": "Many at once",
+   "why": "Tokens and crowds: spread over the table, tapped for a cost, or each made bigger."
+  },
+  "yard": {
+   "name": "Birds to bring back",
+   "why": "A graveyard with creatures is a second hand for Kastral, the Savior and the Haunt."
+  },
+  "draw": {
+   "name": "Extra cards",
+   "why": "A second card in a turn, or simply more of them."
+  },
+  "legend": {
+   "name": "Legendary creatures",
+   "why": "For Senu and the Grey Havens."
+  },
+  "spell": {
+   "name": "Instants and sorceries",
+   "why": "What Solve the Equation finds, and what fills the graveyard for Dig."
+  },
+  "stop": {
+   "name": "Answers",
+   "why": "Counterspells and removal: one threat for each."
+  },
+  "clear": {
+   "name": "Empty the board",
+   "why": "Sweeps the ground; what you put back afterwards flies over nothing."
+  },
+  "shield": {
+   "name": "Protection",
+   "why": "Keeps Kastral and the flock alive, or you."
+  },
+  "mana": {
+   "name": "Mana",
+   "why": "Kastral costs five. A rock on turn two makes him a turn-four play."
+  },
+  "land": {
+   "name": "Lands",
+   "why": "The land drop and Plains to find."
+  }
+ },
+ "cards": {
+  "Kastral, the Windcrested": {
+   "feeds": [
+    "bird",
+    "fly",
+    "hit",
+    "legend"
+   ],
+   "needs": [
+    "bird",
+    "yard",
+    "fly",
+    "many",
+    "mana",
+    "shield",
+    "grow"
+   ]
+  },
+  "Adarkar Wastes": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Air Nomad Legacy": {
+   "feeds": [
+    "grow",
+    "draw"
+   ],
+   "needs": [
+    "fly",
+    "many"
+   ]
+  },
+  "Airborne Aid": {
+   "feeds": [
+    "draw",
+    "spell"
+   ],
+   "needs": [
+    "bird",
+    "many"
+   ]
+  },
+  "Akroma's Will": {
+   "feeds": [
+    "grow",
+    "shield",
+    "spell"
+   ],
+   "needs": [
+    "many",
+    "fly",
+    "hit"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Augury Owl": {
+   "feeds": [
+    "bird",
+    "fly",
+    "yard"
+   ]
+  },
+  "Aven Interrupter": {
+   "feeds": [
+    "bird",
+    "fly",
+    "stop",
+    "yard"
+   ]
+  },
+  "Azorius Chancery": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Azorius Guildgate": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Azorius Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Battle Screech": {
+   "feeds": [
+    "bird",
+    "fly",
+    "many",
+    "spell"
+   ],
+   "needs": [
+    "fly"
+   ]
+  },
+  "Bender's Waterskin": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Cartographer's Hawk": {
+   "feeds": [
+    "bird",
+    "fly",
+    "land",
+    "hit",
+    "yard"
+   ]
+  },
+  "Collective Effort": {
+   "feeds": [
+    "stop",
+    "grow",
+    "spell"
+   ],
+   "needs": [
+    "many"
+   ]
+  },
+  "Command Tower": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Condemn": {
+   "feeds": [
+    "stop",
+    "spell"
+   ]
+  },
+  "Counterspell": {
+   "feeds": [
+    "stop",
+    "shield",
+    "spell"
+   ]
+  },
+  "Curiosity Crafter": {
+   "feeds": [
+    "bird",
+    "fly",
+    "draw",
+    "hit"
+   ],
+   "needs": [
+    "many"
+   ]
+  },
+  "Darksteel Mutation": {
+   "feeds": [
+    "stop"
+   ]
+  },
+  "Deserted Beach": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Detention Sphere": {
+   "feeds": [
+    "stop"
+   ]
+  },
+  "Dig Through Time": {
+   "feeds": [
+    "draw",
+    "spell"
+   ],
+   "needs": [
+    "spell"
+   ]
+  },
+  "Duelist's Heritage": {
+   "feeds": [
+    "grow"
+   ],
+   "needs": [
+    "hit"
+   ]
+  },
+  "Emeria Angel": {
+   "feeds": [
+    "fly",
+    "many",
+    "bird"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Empyrean Eagle": {
+   "feeds": [
+    "bird",
+    "fly",
+    "grow",
+    "yard"
+   ],
+   "needs": [
+    "fly",
+    "many"
+   ]
+  },
+  "Esior, Wardwing Familiar": {
+   "feeds": [
+    "bird",
+    "fly",
+    "shield",
+    "legend",
+    "yard"
+   ]
+  },
+  "Exotic Orchard": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Faerie Mastermind": {
+   "feeds": [
+    "fly",
+    "draw"
+   ],
+   "needs": [
+    "draw"
+   ]
+  },
+  "Favorable Winds": {
+   "feeds": [
+    "grow"
+   ],
+   "needs": [
+    "fly",
+    "many"
+   ]
+  },
+  "Frantic Search": {
+   "feeds": [
+    "draw",
+    "yard",
+    "mana",
+    "spell"
+   ]
+  },
+  "Glacial Fortress": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Gleaming Splendor": {
+   "feeds": [
+    "mana",
+    "draw"
+   ],
+   "needs": [
+    "draw"
+   ]
+  },
+  "Gravitational Shift": {
+   "feeds": [
+    "grow",
+    "shield"
+   ],
+   "needs": [
+    "fly",
+    "many"
+   ]
+  },
+  "Gwaihir the Windlord": {
+   "feeds": [
+    "bird",
+    "fly",
+    "legend",
+    "yard"
+   ],
+   "needs": [
+    "draw",
+    "bird"
+   ]
+  },
+  "Hallowed Fountain": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Harrier Strix": {
+   "feeds": [
+    "bird",
+    "fly",
+    "draw",
+    "yard"
+   ]
+  },
+  "Island": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Jackdaw Savior": {
+   "feeds": [
+    "bird",
+    "fly",
+    "shield",
+    "yard"
+   ],
+   "needs": [
+    "fly",
+    "yard"
+   ]
+  },
+  "Jubilant Skybonder": {
+   "feeds": [
+    "fly",
+    "shield"
+   ],
+   "needs": [
+    "fly"
+   ]
+  },
+  "Judge's Familiar": {
+   "feeds": [
+    "bird",
+    "fly",
+    "stop",
+    "shield",
+    "yard"
+   ]
+  },
+  "Kangee, Sky Warden": {
+   "feeds": [
+    "bird",
+    "fly",
+    "grow",
+    "legend",
+    "yard"
+   ],
+   "needs": [
+    "fly",
+    "many"
+   ]
+  },
+  "Keeper of the Nine Gales": {
+   "feeds": [
+    "bird",
+    "fly",
+    "stop",
+    "yard"
+   ],
+   "needs": [
+    "bird",
+    "many"
+   ]
+  },
+  "Ledger Shredder": {
+   "feeds": [
+    "bird",
+    "fly",
+    "draw",
+    "yard"
+   ]
+  },
+  "Magus of the Moat": {
+   "feeds": [
+    "shield"
+   ],
+   "needs": [
+    "fly"
+   ]
+  },
+  "Mana Tithe": {
+   "feeds": [
+    "stop",
+    "spell"
+   ]
+  },
+  "Migratory Route": {
+   "feeds": [
+    "bird",
+    "fly",
+    "many",
+    "spell",
+    "land"
+   ]
+  },
+  "Military Intelligence": {
+   "feeds": [
+    "draw"
+   ],
+   "needs": [
+    "many"
+   ]
+  },
+  "Miscast": {
+   "feeds": [
+    "stop",
+    "shield",
+    "spell"
+   ]
+  },
+  "Moorland Haunt": {
+   "feeds": [
+    "land",
+    "fly"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Murmuration": {
+   "feeds": [
+    "grow",
+    "bird",
+    "fly",
+    "many"
+   ],
+   "needs": [
+    "bird",
+    "spell"
+   ]
+  },
+  "North Pole Gates": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Pariah": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Path to Exile": {
+   "feeds": [
+    "stop",
+    "spell"
+   ]
+  },
+  "Perch Protection": {
+   "feeds": [
+    "bird",
+    "fly",
+    "many",
+    "shield",
+    "spell"
+   ]
+  },
+  "Plains": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Port Town": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Prahv, Spires of Order": {
+   "feeds": [
+    "land",
+    "shield"
+   ]
+  },
+  "Prairie Stream": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Riot Control": {
+   "feeds": [
+    "shield",
+    "spell"
+   ]
+  },
+  "Scouting Hawk": {
+   "feeds": [
+    "bird",
+    "fly",
+    "land",
+    "yard"
+   ]
+  },
+  "Seal of the Guildpact": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Sejiri Refuge": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Senu, Keen-Eyed Protector": {
+   "feeds": [
+    "bird",
+    "fly",
+    "legend",
+    "yard"
+   ],
+   "needs": [
+    "legend"
+   ]
+  },
+  "Skycat Sovereign": {
+   "feeds": [
+    "fly",
+    "many",
+    "bird"
+   ],
+   "needs": [
+    "fly",
+    "mana",
+    "many"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Solve the Equation": {
+   "feeds": [
+    "spell"
+   ],
+   "needs": [
+    "spell"
+   ]
+  },
+  "Soul Snare": {
+   "feeds": [
+    "stop",
+    "shield"
+   ]
+  },
+  "Soulcatchers' Aerie": {
+   "feeds": [
+    "grow"
+   ],
+   "needs": [
+    "bird",
+    "many"
+   ]
+  },
+  "Spell Queller": {
+   "feeds": [
+    "fly",
+    "stop"
+   ]
+  },
+  "Strix Serenade": {
+   "feeds": [
+    "stop",
+    "spell"
+   ]
+  },
+  "Swords to Plowshares": {
+   "feeds": [
+    "stop",
+    "spell"
+   ]
+  },
+  "Talisman of Progress": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Temple of Enlightenment": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "The Grey Havens": {
+   "feeds": [
+    "land"
+   ],
+   "needs": [
+    "legend",
+    "yard"
+   ]
+  },
+  "Thrummingbird": {
+   "feeds": [
+    "bird",
+    "fly",
+    "hit",
+    "yard"
+   ],
+   "needs": [
+    "grow"
+   ]
+  },
+  "Tranquil Cove": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Warden of Evos Isle": {
+   "feeds": [
+    "bird",
+    "fly",
+    "mana",
+    "yard"
+   ],
+   "needs": [
+    "fly"
+   ]
+  },
+  "Watcher of the Spheres": {
+   "feeds": [
+    "bird",
+    "fly",
+    "mana",
+    "yard"
+   ],
+   "needs": [
+    "fly"
+   ]
+  },
+  "Winged Words": {
+   "feeds": [
+    "draw",
+    "spell"
+   ],
+   "needs": [
+    "fly"
+   ]
+  },
+  "Wingmate Roc": {
+   "feeds": [
+    "bird",
+    "fly",
+    "many",
+    "yard"
+   ],
+   "needs": [
+    "hit"
+   ]
+  },
+  "Winnowing": {
+   "feeds": [
+    "clear",
+    "spell"
+   ],
+   "needs": [
+    "bird",
+    "many"
+   ]
+  },
+  "Wrath of God": {
+   "feeds": [
+    "clear",
+    "yard",
+    "spell"
+   ],
+   "needs": [
+    "yard"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Kastral, the Windcrested",
+    "Wingmate Roc"
+   ],
+   "text": "The Roc comes in from the hand or graveyard off Kastral's trigger. You attacked this turn, so a second Roc comes with it."
+  },
+  {
+   "cards": [
+    "Kastral, the Windcrested",
+    "Battle Screech"
+   ],
+   "text": "Four Birds for four mana: three white creatures tapped pay for the flashback. Send them at several players; each one hit is another trigger."
+  },
+  {
+   "cards": [
+    "Kastral, the Windcrested",
+    "Wrath of God"
+   ],
+   "text": "Sweep the board and rebuild: the Birds that died come back one by one, off every hit."
+  },
+  {
+   "cards": [
+    "Kastral, the Windcrested",
+    "Winnowing"
+   ],
+   "text": "Choose Bird for yourself and the odd one out for the others. The flock stays and helps to pay for it."
+  },
+  {
+   "cards": [
+    "Senu, Keen-Eyed Protector",
+    "Kastral, the Windcrested"
+   ],
+   "text": "Exile Senu in response to anything. When Kastral attacks and isn't blocked, she comes back attacking, in time for the damage."
+  },
+  {
+   "cards": [
+    "Murmuration",
+    "Migratory Route"
+   ],
+   "text": "All Birds grow and stay home to block as well, and each spell cast leaves another Bird at the end of the turn."
+  },
+  {
+   "cards": [
+    "Gravitational Shift",
+    "Magus of the Moat"
+   ],
+   "text": "Your flyers hit for two more each, what walks hardly hits at all, or can't attack in the first place."
+  },
+  {
+   "cards": [
+    "Thrummingbird",
+    "Soulcatchers' Aerie",
+    "Kastral, the Windcrested"
+   ],
+   "text": "Kastral puts +1/+1 counters on the Birds; Thrummingbird adds another of each kind, on the Aerie as well."
+  },
+  {
+   "cards": [
+    "Curiosity Crafter",
+    "Battle Screech",
+    "Migratory Route"
+   ],
+   "text": "Each token that connects draws a card."
+  },
+  {
+   "cards": [
+    "Jackdaw Savior",
+    "Wingmate Roc",
+    "Spell Queller"
+   ],
+   "text": "When a flyer dies, any creature card with a lesser mana value comes back: the Queller for the Roc, a Bird of two mana for the Queller."
+  },
+  {
+   "cards": [
+    "Duelist's Heritage",
+    "Kastral, the Windcrested"
+   ],
+   "text": "Double strike on one Bird means two hits: Kastral triggers twice."
+  },
+  {
+   "cards": [
+    "Akroma's Will",
+    "Murmuration"
+   ],
+   "text": "With a commander out both halves count: the whole flock with double strike, and nothing can touch it."
+  },
+  {
+   "cards": [
+    "Keeper of the Nine Gales",
+    "Battle Screech"
+   ],
+   "text": "Tokens that can't attack yet still tap for the Keeper: a permanent back to its owner's hand each turn."
+  },
+  {
+   "cards": [
+    "Gwaihir the Windlord",
+    "Faerie Mastermind",
+    "Harrier Strix"
+   ],
+   "text": "A second card this turn makes Gwaihir cost four; then all Birds attack and still block."
+  },
+  {
+   "cards": [
+    "Gleaming Splendor",
+    "Faerie Mastermind"
+   ],
+   "text": "The Splendor gives two players a card each: an opponent's second one in a turn is a Treasure and a card for you."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Wrath of God",
+    "Murmuration"
+   ],
+   "text": "It takes your own flock too. Cast it when you are behind, or with Birds worth returning in the graveyard."
+  },
+  {
+   "cards": [
+    "Gravitational Shift",
+    "Magus of the Moat",
+    "Emeria Angel"
+   ],
+   "text": "The Shift also helps opponents who fly. Look at the table before you cast it."
+  },
+  {
+   "cards": [
+    "Kastral, the Windcrested",
+    "Spell Queller",
+    "Emeria Angel",
+    "Magus of the Moat"
+   ],
+   "text": "These are no Birds: Kastral doesn't trigger for them and can't put them in."
+  },
+  {
+   "cards": [
+    "Kastral, the Windcrested",
+    "Jackdaw Savior"
+   ],
+   "text": "A Bird that Kastral put in has a finality counter: it is exiled when it would die, so the Savior doesn't see it and neither of them gets it back."
+  },
+  {
+   "cards": [
+    "Dig Through Time",
+    "Moorland Haunt",
+    "Kastral, the Windcrested"
+   ],
+   "text": "They all eat the same graveyard. Leave the Birds that Kastral should return."
+  },
+  {
+   "cards": [
+    "Perch Protection",
+    "Kastral, the Windcrested"
+   ],
+   "text": "With the gift an opponent takes an extra turn, and your board is away until your own."
+  }
+ ]
+}

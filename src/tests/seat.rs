@@ -2,7 +2,7 @@
 use super::*;
 use crate::human::*;
 
-const DECKS: [&str; 22] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "loki", "magar", "irenicus", "alena", "xyris"];
+const DECKS: [&str; 23] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "loki", "magar", "irenicus", "alena", "xyris", "kastral"];
 
 pub(super) fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
     let decks: Vec<usize> = pod.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect();
@@ -45,6 +45,9 @@ pub(super) fn sound(a: &Ask) {
 /// log, and all of them give the same game.
 fn plays(seed: u64, auto: Auto, stops: usize) -> Game {
     let (pod, seat) = pod(seed);
+    plays_in(pod, seat, seed, auto, stops)
+}
+pub(super) fn plays_in(pod: [&str; 4], seat: u8, seed: u64, auto: Auto, stops: usize) -> Game {
     let mut g = table(&pod, seed, seat, vec![], Some(auto));
     let h = g.human.take().unwrap();
     let (asks, log) = (h.auto.unwrap().1, g.log.clone().unwrap());
