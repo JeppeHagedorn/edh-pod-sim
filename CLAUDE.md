@@ -164,3 +164,6 @@
   - A creature that Jon gave away (`bound`) can't be sacrificed: ask `sacrificable`, in costs as well.
   - Ev has room for 64 events (`trig_mask`), keywords 64 bits: free are 31, 34-37, 39, 40, 44, 45, 55, 56, 58, 60-63.
 - A rule on a card's second half (adventure, omen) that is kept among the tokens belongs to the deck of its card (`Db::build`), or it would switch rules on at every table.
+- The hints in a person's main phase have no limit on plays (the pilot stops after 80): what is free and can be done again must not be suggested for ever.
+  `Human.moved`: an Equipment is suggested at most three times a main phase (seed 3037 of `many_seats` with `DECK=magar` never ended: Lightning Greaves to and fro).
+- The players who lose are found before any of them leaves (`safe` in `state_based`), and nobody loses any more once one is left, unless Abyssal Persecutor is still there: then it is a draw.
