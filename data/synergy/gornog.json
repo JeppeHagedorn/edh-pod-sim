@@ -1,0 +1,877 @@
+{
+ "themes": {
+  "warrior": {
+   "name": "Warriors",
+   "why": "Warrior creatures and tokens. Gornog, Lovisa, Banneret, Battle-Axe and Vanguard only work for or with them."
+  },
+  "coward": {
+   "name": "Cowards",
+   "why": "Turns their creatures into Cowards: they can't block Warriors, and each one gives your attacking Warriors +1/+0 with Gornog."
+  },
+  "combat": {
+   "name": "Another combat",
+   "why": "More combat phases in one turn, for everything that pays each time it attacks or hits."
+  },
+  "power": {
+   "name": "High power",
+   "why": "Pumps and big bodies, for cards that check or use the power of one creature."
+  },
+  "wide": {
+   "name": "Many attackers",
+   "why": "Several bodies at once, for what gives every attacker a bonus."
+  },
+  "haste": {
+   "name": "Haste",
+   "why": "Lets a creature attack the turn it arrives, for the ones that have to attack to do something."
+  },
+  "enter": {
+   "name": "Creatures entering",
+   "why": "Tokens, dashed creatures and copies: Ogre Battledriver gives each +2/+0, Battle-Axe can jump onto each Warrior."
+  },
+  "hit": {
+   "name": "Getting through",
+   "why": "Evasion and cards that stop blocks, for what pays when combat damage reaches a player."
+  },
+  "fodder": {
+   "name": "Good to sacrifice",
+   "why": "Creatures that cost little, leave damage behind or would be gone at the end of the turn anyway."
+  },
+  "died": {
+   "name": "A creature died",
+   "why": "Makes Grim Reaper's Sprint cost three less, and a Warrior card in your graveyard gives Vengeful Firebrand haste."
+  },
+  "double": {
+   "name": "Damage or power multiplied",
+   "why": "Doubles or triples the damage or power, or gives double strike. Best with a creature that pays per hit or per point of power."
+  },
+  "spell": {
+   "name": "Spells worth copying",
+   "why": "Big instants and sorceries, for the cards that copy one."
+  },
+  "discard": {
+   "name": "Discards",
+   "why": "Puts cards into the graveyard that still do something from there."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Fast mana and discounts, for expensive spells and abilities that eat red mana."
+  },
+  "goblin": {
+   "name": "Goblins and Orcs",
+   "why": "Each one that hits a player is a card with Moria Marauder."
+  },
+  "force": {
+   "name": "Their creatures have to attack",
+   "why": "They attack each other, or run into Kazuul, and those that attacked are often still tapped on your turn."
+  },
+  "counters": {
+   "name": "Counters to add to",
+   "why": "Level, page and +1/+1 counters: Cacophony Scamp proliferates them."
+  }
+ },
+ "cards": {
+  "Gornog, the Red Reaper": {
+   "feeds": [
+    "warrior",
+    "coward",
+    "hit",
+    "power"
+   ],
+   "needs": [
+    "warrior",
+    "coward",
+    "combat",
+    "wide",
+    "double"
+   ]
+  },
+  "Blasphemous Act": {
+   "feeds": [
+    "died"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Bloodlust Inciter": {
+   "feeds": [
+    "warrior",
+    "haste"
+   ]
+  },
+  "Bloodmark Mentor": {
+   "feeds": [
+    "warrior",
+    "goblin"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Boldwyr Intimidator": {
+   "feeds": [
+    "warrior",
+    "coward",
+    "power",
+    "hit"
+   ],
+   "needs": [
+    "mana",
+    "haste",
+    "coward"
+   ]
+  },
+  "Bolt Bend": {
+   "feeds": [
+    "spell"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Bonders' Enclave": {
+   "needs": [
+    "power"
+   ]
+  },
+  "Brighthearth Banneret": {
+   "feeds": [
+    "warrior",
+    "mana",
+    "discard"
+   ],
+   "needs": [
+    "warrior"
+   ]
+  },
+  "Bulk Up": {
+   "feeds": [
+    "power",
+    "double",
+    "spell"
+   ],
+   "needs": [
+    "power",
+    "discard"
+   ]
+  },
+  "Cacophony Scamp": {
+   "feeds": [
+    "warrior",
+    "goblin",
+    "fodder"
+   ],
+   "needs": [
+    "hit",
+    "counters",
+    "power",
+    "double"
+   ]
+  },
+  "Castle Embereth": {
+   "needs": [
+    "wide",
+    "mana"
+   ]
+  },
+  "Chaos Warp": {},
+  "Combat Celebrant": {
+   "feeds": [
+    "warrior",
+    "combat",
+    "power"
+   ],
+   "needs": [
+    "haste"
+   ]
+  },
+  "Crash Through": {
+   "feeds": [
+    "hit"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Cursed Totem": {},
+  "Disrupt Decorum": {
+   "feeds": [
+    "force",
+    "spell"
+   ]
+  },
+  "Faithless Looting": {
+   "feeds": [
+    "discard"
+   ],
+   "needs": [
+    "discard"
+   ]
+  },
+  "Flamerush Rider": {
+   "feeds": [
+    "warrior",
+    "wide",
+    "enter",
+    "fodder"
+   ],
+   "needs": [
+    "combat",
+    "haste",
+    "power"
+   ]
+  },
+  "Flare of Duplication": {
+   "feeds": [
+    "died"
+   ],
+   "needs": [
+    "spell",
+    "fodder"
+   ]
+  },
+  "Fling": {
+   "feeds": [
+    "died"
+   ],
+   "needs": [
+    "power",
+    "fodder"
+   ]
+  },
+  "Forgotten Cave": {},
+  "Frenzied Saddlebrute": {
+   "feeds": [
+    "warrior",
+    "goblin",
+    "haste",
+    "power",
+    "force"
+   ]
+  },
+  "Frontier Warmonger": {
+   "feeds": [
+    "warrior",
+    "power",
+    "hit"
+   ],
+   "needs": [
+    "wide",
+    "force"
+   ]
+  },
+  "Full Throttle": {
+   "feeds": [
+    "combat",
+    "spell"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Fury of the Horde": {
+   "feeds": [
+    "combat",
+    "spell"
+   ]
+  },
+  "Ghitu Encampment": {
+   "feeds": [
+    "warrior"
+   ]
+  },
+  "Goblin Cratermaker": {
+   "feeds": [
+    "warrior",
+    "goblin",
+    "died"
+   ]
+  },
+  "Goblin Wardriver": {
+   "feeds": [
+    "warrior",
+    "goblin",
+    "power"
+   ],
+   "needs": [
+    "wide",
+    "combat",
+    "haste"
+   ]
+  },
+  "Gogo, Mysterious Mime": {
+   "feeds": [
+    "haste",
+    "power",
+    "coward",
+    "combat"
+   ],
+   "needs": [
+    "coward",
+    "combat"
+   ]
+  },
+  "Goma Fada Vanguard": {
+   "feeds": [
+    "warrior",
+    "hit"
+   ],
+   "needs": [
+    "warrior",
+    "combat",
+    "haste"
+   ]
+  },
+  "Grand Melee": {
+   "feeds": [
+    "force"
+   ]
+  },
+  "Gratuitous Violence": {
+   "feeds": [
+    "double"
+   ],
+   "needs": [
+    "power",
+    "wide",
+    "mana"
+   ]
+  },
+  "Great Train Heist": {
+   "feeds": [
+    "combat",
+    "mana",
+    "spell"
+   ],
+   "needs": [
+    "hit",
+    "mana",
+    "wide",
+    "combat"
+   ]
+  },
+  "Grim Reaper's Sprint": {
+   "feeds": [
+    "combat",
+    "haste"
+   ],
+   "needs": [
+    "died"
+   ]
+  },
+  "Infantry Shield": {
+   "feeds": [
+    "warrior",
+    "wide",
+    "enter",
+    "fodder",
+    "hit"
+   ],
+   "needs": [
+    "power",
+    "combat",
+    "double"
+   ]
+  },
+  "Isengard Unleashed": {
+   "feeds": [
+    "double",
+    "spell"
+   ],
+   "needs": [
+    "power",
+    "wide",
+    "mana",
+    "discard",
+    "combat"
+   ]
+  },
+  "Kargan Dragonlord": {
+   "feeds": [
+    "warrior",
+    "power",
+    "counters",
+    "hit"
+   ],
+   "needs": [
+    "mana",
+    "double"
+   ]
+  },
+  "Kargan Intimidator": {
+   "feeds": [
+    "warrior",
+    "coward",
+    "hit"
+   ],
+   "needs": [
+    "coward",
+    "mana"
+   ]
+  },
+  "Kazuul's Fury": {
+   "feeds": [
+    "died"
+   ],
+   "needs": [
+    "power",
+    "fodder"
+   ]
+  },
+  "Kazuul, Tyrant of the Cliffs": {
+   "feeds": [
+    "warrior",
+    "power"
+   ],
+   "needs": [
+    "force"
+   ]
+  },
+  "Lightning Greaves": {
+   "feeds": [
+    "haste"
+   ]
+  },
+  "Lovisa Coldeyes": {
+   "feeds": [
+    "haste",
+    "power"
+   ],
+   "needs": [
+    "warrior",
+    "wide"
+   ]
+  },
+  "Mana Geyser": {
+   "feeds": [
+    "mana",
+    "spell"
+   ]
+  },
+  "Moria Marauder": {
+   "feeds": [
+    "warrior",
+    "goblin"
+   ],
+   "needs": [
+    "goblin",
+    "hit",
+    "double",
+    "combat"
+   ]
+  },
+  "Mountain": {},
+  "Neheb, Dreadhorde Champion": {
+   "feeds": [
+    "warrior",
+    "power",
+    "mana",
+    "discard",
+    "hit"
+   ],
+   "needs": [
+    "hit",
+    "combat",
+    "haste",
+    "double"
+   ]
+  },
+  "Obsidian Battle-Axe": {
+   "feeds": [
+    "haste",
+    "power"
+   ],
+   "needs": [
+    "warrior",
+    "enter"
+   ]
+  },
+  "Ogre Battledriver": {
+   "feeds": [
+    "warrior",
+    "haste",
+    "power"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Overpowering Attack": {
+   "feeds": [
+    "combat",
+    "spell"
+   ],
+   "needs": [
+    "hit"
+   ]
+  },
+  "Path of Ancestry": {
+   "needs": [
+    "warrior"
+   ]
+  },
+  "Pyrophobia": {
+   "feeds": [
+    "hit"
+   ],
+   "needs": [
+    "coward"
+   ]
+  },
+  "Rally the Horde": {
+   "feeds": [
+    "warrior",
+    "wide",
+    "enter",
+    "fodder",
+    "spell"
+   ],
+   "needs": [
+    "haste",
+    "mana"
+   ]
+  },
+  "Relentless Assault": {
+   "feeds": [
+    "combat",
+    "spell"
+   ]
+  },
+  "Return the Favor": {
+   "needs": [
+    "spell"
+   ]
+  },
+  "Rograkh, Son of Rohgahh": {
+   "feeds": [
+    "warrior",
+    "fodder",
+    "hit"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Rogue's Passage": {
+   "feeds": [
+    "hit"
+   ],
+   "needs": [
+    "power",
+    "mana"
+   ]
+  },
+  "Samut, Hazoret's Champion": {
+   "feeds": [
+    "warrior",
+    "haste"
+   ]
+  },
+  "Scavenger Grounds": {},
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Spectacular Showdown": {
+   "feeds": [
+    "double",
+    "force",
+    "spell"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Spinerock Knoll": {
+   "needs": [
+    "hit",
+    "power",
+    "double"
+   ]
+  },
+  "Stadium Headliner": {
+   "feeds": [
+    "warrior",
+    "goblin",
+    "wide",
+    "enter",
+    "died",
+    "fodder"
+   ],
+   "needs": [
+    "combat",
+    "haste"
+   ]
+  },
+  "Sundering Eruption": {
+   "feeds": [
+    "hit"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Taurean Mauler": {
+   "feeds": [
+    "warrior",
+    "goblin",
+    "power",
+    "counters"
+   ]
+  },
+  "Thrill of Possibility": {
+   "feeds": [
+    "discard"
+   ]
+  },
+  "Tiamat's Fanatics": {
+   "feeds": [
+    "warrior",
+    "haste",
+    "wide",
+    "enter",
+    "power",
+    "fodder"
+   ],
+   "needs": [
+    "combat"
+   ]
+  },
+  "Tome of Legends": {
+   "feeds": [
+    "counters"
+   ],
+   "needs": [
+    "combat"
+   ]
+  },
+  "Vandalblast": {},
+  "Vengeful Firebrand": {
+   "feeds": [
+    "warrior",
+    "power"
+   ],
+   "needs": [
+    "died",
+    "discard",
+    "mana",
+    "double"
+   ]
+  },
+  "War Room": {},
+  "Warchief Giant": {
+   "feeds": [
+    "warrior",
+    "haste",
+    "wide",
+    "enter",
+    "power",
+    "fodder"
+   ],
+   "needs": [
+    "combat"
+   ]
+  },
+  "Yavimaya Steelcrusher": {
+   "feeds": [
+    "warrior",
+    "died"
+   ],
+   "needs": [
+    "haste",
+    "power"
+   ]
+  },
+  "Zurgo Bellstriker": {
+   "feeds": [
+    "warrior",
+    "goblin",
+    "enter"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Gornog, the Red Reaper",
+    "Gogo, Mysterious Mime"
+   ],
+   "text": "Gogo keeps its own name, so you can have two Gornogs. Attack three players with a Warrior each and you can make six Cowards, two per player. Both Gornogs count them all: +12/+0 for every attacking Warrior."
+  },
+  {
+   "cards": [
+    "Gogo, Mysterious Mime",
+    "Combat Celebrant"
+   ],
+   "text": "Gogo becomes a second Celebrant. Both attack; exert only Gogo first, which untaps Celebrant. Exert Celebrant in the second combat: three combats in one turn, for no extra mana."
+  },
+  {
+   "cards": [
+    "Gornog, the Red Reaper",
+    "Full Throttle"
+   ],
+   "text": "Three combats with everything untapped each time. Attack three players every time and, while they have creatures left to scare, you make three new Cowards per combat: Warriors get +3, then +6, then +9."
+  },
+  {
+   "cards": [
+    "Rograkh, Son of Rohgahh",
+    "Flare of Duplication",
+    "Full Throttle"
+   ],
+   "text": "Rograkh is free and red. Sacrifice him to Flare to copy Full Throttle without spending mana: five combats in one turn, and your attackers untap for each."
+  },
+  {
+   "cards": [
+    "Neheb, Dreadhorde Champion",
+    "Relentless Assault"
+   ],
+   "text": "Neheb hits: discard four cards, draw four and get four red mana that lasts the turn. That pays for Relentless Assault, and then Neheb hits again."
+  },
+  {
+   "cards": [
+    "Infantry Shield",
+    "Neheb, Dreadhorde Champion",
+    "Lovisa Coldeyes",
+    "Gornog, the Red Reaper"
+   ],
+   "text": "Let Gornog's trigger make a Coward first. Neheb then has 8 power and brings eight attacking Warriors with 4 power each: 40 damage in all, before blocks."
+  },
+  {
+   "cards": [
+    "Gornog, the Red Reaper",
+    "Boldwyr Intimidator"
+   ],
+   "text": "Once attackers are declared, each red mana makes another Coward. That is one blocker less and +1/+0 for every attacking Warrior, as long as they have creatures left to scare."
+  },
+  {
+   "cards": [
+    "Neheb, Dreadhorde Champion",
+    "Bulk Up",
+    "Fling"
+   ],
+   "text": "Double Neheb to 10 once blocks are done, let him hit, then Fling him for 10 more. That is 20 damage for four mana, and each Coward with Gornog out adds 4."
+  },
+  {
+   "cards": [
+    "Gornog, the Red Reaper",
+    "Cacophony Scamp"
+   ],
+   "text": "With three Cowards the 1/1 hits for 4. Sacrifice it and it deals 4 more to any target. It also proliferates: another level on Kargan Dragonlord, another page on Tome of Legends."
+  },
+  {
+   "cards": [
+    "Grim Reaper's Sprint",
+    "Goblin Cratermaker"
+   ],
+   "text": "After the first attack, sacrifice Cratermaker for one mana. A creature died, so Sprint costs two instead of five: everything untaps and attacks again."
+  },
+  {
+   "cards": [
+    "Gornog, the Red Reaper",
+    "Overpowering Attack"
+   ],
+   "text": "If Gornog dealt combat damage to a player this turn, the extra combat costs three mana instead of five."
+  },
+  {
+   "cards": [
+    "Brighthearth Banneret",
+    "Obsidian Battle-Axe",
+    "Vengeful Firebrand"
+   ],
+   "text": "Battle-Axe is a Warrior card too. Banneret makes it cost two, and from the graveyard it gives Vengeful Firebrand haste."
+  },
+  {
+   "cards": [
+    "Taurean Mauler",
+    "Moria Marauder",
+    "Lovisa Coldeyes"
+   ],
+   "text": "Mauler is every creature type. It is a Warrior for Gornog and Lovisa, and a Goblin and an Orc for Marauder, which gives you a card when Mauler hits."
+  },
+  {
+   "cards": [
+    "Isengard Unleashed",
+    "Gratuitous Violence"
+   ],
+   "text": "Triple and double together make six times the damage. One attacker with 5 power hits a player for 30."
+  },
+  {
+   "cards": [
+    "Disrupt Decorum",
+    "Gornog, the Red Reaper"
+   ],
+   "text": "Their creatures attack each other and stay tapped, so on your next turn there is hardly anything left to block. Tapped creatures can still become Cowards."
+  },
+  {
+   "cards": [
+    "Ogre Battledriver",
+    "Warchief Giant"
+   ],
+   "text": "Against three opponents Giant attacks one and a copy attacks each of the others. Battledriver gives both copies +2/+0: 5, 7 and 7 damage. If you cast Giant this turn, it gets the bonus too."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Cursed Totem",
+    "Boldwyr Intimidator",
+    "Kargan Dragonlord"
+   ],
+   "text": "Totem switches off your own creatures' abilities too: both Intimidators, Dragonlord's levels, Cratermaker, Headliner and Steelcrusher."
+  },
+  {
+   "cards": [
+    "Blasphemous Act",
+    "Gornog, the Red Reaper"
+   ],
+   "text": "It kills the Cowards along with everything else, so Gornog's bonus starts again from zero. Your own Warriors die too."
+  },
+  {
+   "cards": [
+    "Flare of Duplication",
+    "Relentless Assault"
+   ],
+   "text": "The spell and its copy both untap your attackers right away, before the first extra combat. In the second one they are still tapped. Full Throttle is the one to copy."
+  },
+  {
+   "cards": [
+    "Lightning Greaves",
+    "Infantry Shield",
+    "Bulk Up"
+   ],
+   "text": "A creature with Greaves can't be targeted by you either: no Shield, no Bulk Up, no Gogo copy until the Greaves move on."
+  },
+  {
+   "cards": [
+    "Gratuitous Violence",
+    "Fling",
+    "Kazuul's Fury"
+   ],
+   "text": "The spell deals this damage, not the creature, so Violence doesn't double it. Isengard Unleashed does triple it."
+  },
+  {
+   "cards": [
+    "Gornog, the Red Reaper",
+    "Warchief Giant",
+    "Tiamat's Fanatics"
+   ],
+   "text": "Myriad copies enter already attacking, so they don't make a Coward of anyone. They do get the bonus from Cowards that exist."
+  },
+  {
+   "cards": [
+    "Grand Melee",
+    "Moria Marauder"
+   ],
+   "text": "Your creatures must attack and block too. Small ones run into bigger blockers, and few are untapped to defend you."
+  },
+  {
+   "cards": [
+    "Disrupt Decorum",
+    "Spectacular Showdown",
+    "Kazuul, Tyrant of the Cliffs"
+   ],
+   "text": "Goaded creatures have to attack someone other than you if they can. That keeps you safe, but Kazuul only makes Ogres when you are the one attacked."
+  }
+ ]
+}

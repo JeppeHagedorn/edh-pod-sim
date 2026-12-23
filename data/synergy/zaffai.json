@@ -1,0 +1,890 @@
+{
+ "themes": {
+  "cheap": {
+   "name": "Cheap spells",
+   "why": "One to three mana: several casts in one turn, for Talrand, Storm-Kiln Artist, Rionya and the storm count."
+  },
+  "big": {
+   "name": "Spells with mana value 5 or more",
+   "why": "Zaffai makes a 4/4 for each; Metallurgic Summonings and Erratic Cyclops use the number itself."
+  },
+  "bargain": {
+   "name": "Big mana value, small price",
+   "why": "Blasphemous Act counts as 9 and Treasure Cruise as 8 whatever you paid. Sunbird's Invocation and Reinterpret look only at that number."
+  },
+  "copy": {
+   "name": "Copying spells",
+   "why": "Zaffai, Veyran, Storm-Kiln Artist and Octavia trigger for a copy just as for a cast."
+  },
+  "copied": {
+   "name": "Worth copying",
+   "why": "Spells that make mana, cards or creatures, so a second one is as good as the first."
+  },
+  "yard": {
+   "name": "Instants and sorceries in your graveyard",
+   "why": "Delve, Octavia, Living Lore, Inferno Project and all the recursion live off them."
+  },
+  "mana": {
+   "name": "Steady mana",
+   "why": "Rocks and extra lands, for a deck full of cards that cost five or more."
+  },
+  "burst": {
+   "name": "A lot of mana in one turn",
+   "why": "Rituals and Treasures, for the X spells and for casting many spells before a storm spell."
+  },
+  "top": {
+   "name": "Knowing the top of the library",
+   "why": "Scry and Brainstorm set up the cards that play from the top."
+  },
+  "free": {
+   "name": "Expensive, so good for free",
+   "why": "What you hope to hit with Mind's Desire, Creative Technique, Etali or Sunbird's Invocation."
+  },
+  "double": {
+   "name": "Creatures for Rionya",
+   "why": "Nonlegendary creatures with an enter trigger or an ability, worth several hasty copies."
+  },
+  "wide": {
+   "name": "Many creatures",
+   "why": "Each one takes a mana off Blasphemous Act and each hit is a free spell with Surge to Victory."
+  },
+  "artifact": {
+   "name": "Artifacts",
+   "why": "Storm-Kiln Artist grows with them; Metallurgic Summonings needs six to return the graveyard."
+  },
+  "single": {
+   "name": "Exactly one target",
+   "why": "A spell or ability that targets one creature or one player: Radiant Performer repeats it for all the others."
+  },
+  "wizard": {
+   "name": "Wizards",
+   "why": "Naru Meha gives your other Wizards +1/+1."
+  },
+  "land": {
+   "name": "Lands",
+   "why": "Brass's Bounty counts them, Temple of the False God needs five, and Call the Skybreaker discards one per cast."
+  },
+  "clear": {
+   "name": "Blockers out of the way",
+   "why": "Attackers that must hit a player to pay off need an open path."
+  }
+ },
+ "cards": {
+  "Zaffai, Thunder Conductor": {
+   "feeds": [
+    "top",
+    "wide"
+   ],
+   "needs": [
+    "big",
+    "copy",
+    "bargain"
+   ]
+  },
+  "Aether Gale": {
+   "feeds": [
+    "big",
+    "clear",
+    "free"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Aetherspouts": {
+   "feeds": [
+    "big"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Apex of Power": {
+   "feeds": [
+    "big",
+    "burst"
+   ],
+   "needs": [
+    "mana",
+    "burst",
+    "top",
+    "copy"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Blasphemous Act": {
+   "feeds": [
+    "big",
+    "bargain"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Blighted Cataract": {
+   "needs": [
+    "mana"
+   ]
+  },
+  "Brainstorm": {
+   "feeds": [
+    "cheap",
+    "top",
+    "yard"
+   ]
+  },
+  "Brass's Bounty": {
+   "feeds": [
+    "big",
+    "burst",
+    "artifact",
+    "copied",
+    "free"
+   ],
+   "needs": [
+    "land",
+    "mana"
+   ]
+  },
+  "Call the Skybreaker": {
+   "feeds": [
+    "big",
+    "wide",
+    "copied",
+    "free"
+   ],
+   "needs": [
+    "land",
+    "mana"
+   ]
+  },
+  "Charmbreaker Devils": {
+   "feeds": [
+    "free"
+   ],
+   "needs": [
+    "cheap",
+    "yard"
+   ]
+  },
+  "Command Tower": {},
+  "Crackling Drake": {
+   "feeds": [
+    "double"
+   ],
+   "needs": [
+    "yard",
+    "cheap"
+   ]
+  },
+  "Creative Technique": {
+   "feeds": [
+    "big",
+    "copy",
+    "copied"
+   ],
+   "needs": [
+    "free"
+   ]
+  },
+  "Dazzling Sphinx": {
+   "feeds": [
+    "free",
+    "double"
+   ],
+   "needs": [
+    "clear"
+   ]
+  },
+  "Desert of the Fervent": {},
+  "Desert of the Mindful": {},
+  "Dig Through Time": {
+   "feeds": [
+    "big",
+    "bargain",
+    "copied"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Diluvian Primordial": {
+   "feeds": [
+    "double",
+    "free"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Dualcaster Mage": {
+   "feeds": [
+    "copy",
+    "wizard"
+   ],
+   "needs": [
+    "copied"
+   ]
+  },
+  "Elemental Masterpiece": {
+   "feeds": [
+    "big",
+    "wide",
+    "copied",
+    "free",
+    "yard",
+    "artifact"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Elementalist's Palette": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Epic Experiment": {
+   "feeds": [
+    "yard",
+    "copied"
+   ],
+   "needs": [
+    "burst",
+    "top",
+    "free",
+    "mana"
+   ]
+  },
+  "Erratic Cyclops": {
+   "needs": [
+    "big",
+    "bargain",
+    "clear"
+   ]
+  },
+  "Etali, Primal Storm": {
+   "feeds": [
+    "free"
+   ],
+   "needs": [
+    "top",
+    "clear",
+    "free"
+   ]
+  },
+  "Exotic Orchard": {},
+  "Expressive Iteration": {
+   "feeds": [
+    "cheap"
+   ],
+   "needs": [
+    "top"
+   ]
+  },
+  "Faithless Looting": {
+   "feeds": [
+    "cheap",
+    "yard"
+   ]
+  },
+  "Fiery Encore": {
+   "feeds": [
+    "big",
+    "copy",
+    "yard",
+    "clear"
+   ],
+   "needs": [
+    "cheap",
+    "burst"
+   ]
+  },
+  "Fiery Fall": {
+   "feeds": [
+    "big",
+    "single",
+    "land",
+    "clear"
+   ]
+  },
+  "Forgotten Cave": {},
+  "Hedron Archive": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Humble Defector": {
+   "feeds": [
+    "double",
+    "single"
+   ]
+  },
+  "Inferno Project": {
+   "feeds": [
+    "double",
+    "free"
+   ],
+   "needs": [
+    "yard",
+    "clear"
+   ]
+  },
+  "Inspiring Refrain": {
+   "feeds": [
+    "big",
+    "bargain",
+    "copied"
+   ]
+  },
+  "Island": {},
+  "Izzet Boilerworks": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Izzet Signet": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Jaya Ballard": {
+   "feeds": [
+    "burst",
+    "yard"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Letter of Acceptance": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Living Lore": {
+   "feeds": [
+    "double"
+   ],
+   "needs": [
+    "yard",
+    "clear",
+    "big"
+   ]
+  },
+  "Lonely Sandbar": {},
+  "Mage-Ring Network": {
+   "feeds": [
+    "burst"
+   ]
+  },
+  "Mana Geyser": {
+   "feeds": [
+    "big",
+    "burst",
+    "copied"
+   ]
+  },
+  "Memorial to Genius": {
+   "needs": [
+    "mana"
+   ]
+  },
+  "Metallurgic Summonings": {
+   "feeds": [
+    "artifact",
+    "wide",
+    "free"
+   ],
+   "needs": [
+    "big",
+    "bargain",
+    "artifact",
+    "yard"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Mind's Desire": {
+   "feeds": [
+    "big",
+    "copy"
+   ],
+   "needs": [
+    "cheap",
+    "burst",
+    "free"
+   ]
+  },
+  "Mountain": {},
+  "Muse Vortex": {
+   "feeds": [
+    "copied"
+   ],
+   "needs": [
+    "burst",
+    "top",
+    "free",
+    "mana"
+   ]
+  },
+  "Myriad Landscape": {
+   "feeds": [
+    "mana",
+    "land"
+   ]
+  },
+  "Naru Meha, Master Wizard": {
+   "feeds": [
+    "copy"
+   ],
+   "needs": [
+    "copied",
+    "wizard"
+   ]
+  },
+  "Octavia, Living Thesis": {
+   "feeds": [
+    "bargain",
+    "single",
+    "free"
+   ],
+   "needs": [
+    "yard",
+    "copy",
+    "cheap",
+    "wide"
+   ]
+  },
+  "Ponder": {
+   "feeds": [
+    "cheap",
+    "top",
+    "yard"
+   ]
+  },
+  "Prismari Campus": {
+   "feeds": [
+    "top"
+   ]
+  },
+  "Pyromancer's Goggles": {
+   "feeds": [
+    "copy",
+    "mana",
+    "artifact"
+   ],
+   "needs": [
+    "copied"
+   ]
+  },
+  "Radiant Performer": {
+   "feeds": [
+    "copy",
+    "wizard"
+   ],
+   "needs": [
+    "single"
+   ]
+  },
+  "Reinterpret": {
+   "needs": [
+    "bargain",
+    "free"
+   ]
+  },
+  "Reliquary Tower": {},
+  "Resculpt": {
+   "feeds": [
+    "cheap",
+    "single",
+    "clear"
+   ],
+   "needs": [
+    "artifact"
+   ]
+  },
+  "Rionya, Fire Dancer": {
+   "feeds": [
+    "wide",
+    "wizard",
+    "single"
+   ],
+   "needs": [
+    "double",
+    "cheap"
+   ]
+  },
+  "Rootha, Mercurial Artist": {
+   "feeds": [
+    "copy"
+   ],
+   "needs": [
+    "copied",
+    "burst"
+   ]
+  },
+  "Rousing Refrain": {
+   "feeds": [
+    "big",
+    "bargain",
+    "burst",
+    "copied",
+    "single"
+   ]
+  },
+  "Scavenger Grounds": {},
+  "Seething Song": {
+   "feeds": [
+    "cheap",
+    "burst",
+    "copied"
+   ]
+  },
+  "Serum Visions": {
+   "feeds": [
+    "cheap",
+    "top",
+    "yard"
+   ]
+  },
+  "Shivan Reef": {},
+  "Sly Instigator": {
+   "feeds": [
+    "single",
+    "wizard",
+    "clear"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Storm-Kiln Artist": {
+   "feeds": [
+    "burst",
+    "artifact",
+    "double"
+   ],
+   "needs": [
+    "cheap",
+    "copy",
+    "artifact"
+   ]
+  },
+  "Study Hall": {},
+  "Sunbird's Invocation": {
+   "feeds": [
+    "free"
+   ],
+   "needs": [
+    "bargain",
+    "big",
+    "free",
+    "mana"
+   ]
+  },
+  "Surge to Victory": {
+   "feeds": [
+    "big"
+   ],
+   "needs": [
+    "yard",
+    "wide",
+    "clear",
+    "big"
+   ]
+  },
+  "Swarm Intelligence": {
+   "feeds": [
+    "copy",
+    "free"
+   ],
+   "needs": [
+    "copied",
+    "mana"
+   ]
+  },
+  "Talisman of Creativity": {
+   "feeds": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Talrand, Sky Summoner": {
+   "feeds": [
+    "wide",
+    "wizard"
+   ],
+   "needs": [
+    "cheap"
+   ]
+  },
+  "Temple of Epiphany": {
+   "feeds": [
+    "top"
+   ]
+  },
+  "Temple of the False God": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Traumatic Visions": {
+   "feeds": [
+    "big",
+    "land"
+   ]
+  },
+  "Treasure Cruise": {
+   "feeds": [
+    "big",
+    "bargain",
+    "copied"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Veyran, Voice of Duality": {
+   "feeds": [
+    "wizard"
+   ],
+   "needs": [
+    "cheap",
+    "copy"
+   ]
+  },
+  "Volcanic Vision": {
+   "feeds": [
+    "big",
+    "clear"
+   ],
+   "needs": [
+    "yard",
+    "mana",
+    "big"
+   ]
+  },
+  "Wildfire Devils": {
+   "feeds": [
+    "double"
+   ],
+   "needs": [
+    "yard"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Zaffai, Thunder Conductor",
+    "Veyran, Voice of Duality",
+    "Swarm Intelligence",
+    "Apex of Power"
+   ],
+   "text": "Veyran doubles the copying and also doubles Zaffai. One Apex becomes three, and Zaffai triggers six times: six 4/4s and 60 damage, 10 at a time to random opponents."
+  },
+  {
+   "cards": [
+    "Zaffai, Thunder Conductor",
+    "Mind's Desire",
+    "Storm-Kiln Artist"
+   ],
+   "text": "Each storm copy counts for both of them. Cast Mind's Desire as your fourth spell of the turn: four free cards, four 4/4s and four Treasures."
+  },
+  {
+   "cards": [
+    "Aether Gale",
+    "Dualcaster Mage",
+    "Storm-Kiln Artist",
+    "Veyran, Voice of Duality",
+    "Zaffai, Thunder Conductor"
+   ],
+   "text": "With Gale waiting to resolve, let Dualcaster's copy return Dualcaster itself, then cast it again. Each round costs three mana and gives two Treasures and two 4/4s, so every spare mana is another round."
+  },
+  {
+   "cards": [
+    "Octavia, Living Thesis",
+    "Reinterpret",
+    "Apex of Power"
+   ],
+   "text": "With eight spells in the graveyard Octavia costs two blue mana but has mana value 10. Counter her with Reinterpret and cast Apex free from your hand: six mana spent, ten mana back, and you may cast spells from your top seven cards."
+  },
+  {
+   "cards": [
+    "Radiant Performer",
+    "Rousing Refrain",
+    "Zaffai, Thunder Conductor"
+   ],
+   "text": "Suspend Refrain for two mana. When it is cast in your upkeep, flash in Performer for five more: you get red mana for the cards in every opponent's hand, and with three opponents three 4/4s. The mana lasts all turn."
+  },
+  {
+   "cards": [
+    "Radiant Performer",
+    "Sly Instigator"
+   ],
+   "text": "Goad one creature and copy that ability. Every creature your opponents have must attack someone other than you if it can, and none of them can be blocked."
+  },
+  {
+   "cards": [
+    "Radiant Performer",
+    "Fiery Fall",
+    "Zaffai, Thunder Conductor"
+   ],
+   "text": "Flash in Performer at once, eleven mana in all. Ten creatures in play, Performer included, means nine copies: 5 damage to each of the ten and ten new 4/4s that aren't hit. Zaffai is hit and dies."
+  },
+  {
+   "cards": [
+    "Rionya, Fire Dancer",
+    "Humble Defector"
+   ],
+   "text": "After two spells Rionya makes three hasty Defectors. Tap each to draw two cards: six in all. The opponents who get them lose them again at the end of the turn."
+  },
+  {
+   "cards": [
+    "Rionya, Fire Dancer",
+    "Radiant Performer",
+    "Crackling Drake"
+   ],
+   "text": "Flash in Performer while Rionya's combat trigger waits, and it is copied for each other creature you have. After one spell you get two hasty copies of every one of them except Rionya."
+  },
+  {
+   "cards": [
+    "Sunbird's Invocation",
+    "Octavia, Living Thesis",
+    "Treasure Cruise",
+    "Blasphemous Act"
+   ],
+   "text": "Invocation looks at mana value, not at what you paid. Octavia for two mana shows ten cards, Act for one shows nine, Cruise for one shows eight, and you cast one of them free."
+  },
+  {
+   "cards": [
+    "Treasure Cruise",
+    "Metallurgic Summonings",
+    "Zaffai, Thunder Conductor"
+   ],
+   "text": "Exile seven cards from your graveyard and pay one blue mana: three cards, an 8/8 Construct and a 4/4."
+  },
+  {
+   "cards": [
+    "Brass's Bounty",
+    "Metallurgic Summonings"
+   ],
+   "text": "On seven lands you get seven Treasures and a 7/7 artifact creature. That is more than the six artifacts you need, and five Treasures pay to take back every instant and sorcery in your graveyard."
+  },
+  {
+   "cards": [
+    "Elemental Masterpiece",
+    "Living Lore"
+   ],
+   "text": "Turn two: discard Masterpiece for a Treasure. Turn three: three lands and the Treasure cast Living Lore as a 7/7, and when it hits you may sacrifice it to cast Masterpiece free."
+  },
+  {
+   "cards": [
+    "Surge to Victory",
+    "Talrand, Sky Summoner",
+    "Elemental Masterpiece"
+   ],
+   "text": "Exile Masterpiece: your creatures get +7/+0 and each hit on a player casts it again. Three Drakes that connect deal 27 and leave six 4/4s and three more Drakes."
+  },
+  {
+   "cards": [
+    "Blasphemous Act",
+    "Volcanic Vision"
+   ],
+   "text": "Return Act with Vision: 9 damage to each creature your opponents control and none to yours, and the sweeper is back in your hand."
+  },
+  {
+   "cards": [
+    "Storm-Kiln Artist",
+    "Veyran, Voice of Duality",
+    "Ponder"
+   ],
+   "text": "With Veyran, each spell or copy makes two Treasures. A one-mana spell gives back one mana more than it cost, and Seething Song turns three mana into seven."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Blasphemous Act",
+    "Zaffai, Thunder Conductor",
+    "Metallurgic Summonings"
+   ],
+   "text": "The 4/4 and the 9/9 you get for casting Act arrive before it resolves. The 13 damage kills them, and Zaffai too."
+  },
+  {
+   "cards": [
+    "Apex of Power",
+    "Creative Technique",
+    "Living Lore"
+   ],
+   "text": "Apex adds ten mana only when cast from your hand. A copy, or a free cast from exile or the library, gives just the seven cards."
+  },
+  {
+   "cards": [
+    "Mind's Desire",
+    "Creative Technique",
+    "Ponder"
+   ],
+   "text": "Both spells shuffle first, so whatever Ponder, Brainstorm or Zaffai's scry put on top is gone."
+  },
+  {
+   "cards": [
+    "Talrand, Sky Summoner",
+    "Metallurgic Summonings",
+    "Naru Meha, Master Wizard"
+   ],
+   "text": "Talrand and Summonings want spells to be cast. Copies from Naru Meha, Swarm Intelligence or storm give them nothing."
+  },
+  {
+   "cards": [
+    "Rionya, Fire Dancer",
+    "Talrand, Sky Summoner",
+    "Etali, Primal Storm"
+   ],
+   "text": "Copies of a legend don't stay side by side: you keep only one, original or token. Aim Rionya at nonlegendary creatures."
+  },
+  {
+   "cards": [
+    "Rionya, Fire Dancer",
+    "Dualcaster Mage"
+   ],
+   "text": "Copies of Dualcaster made by Rionya enter when no spell is waiting, so they have nothing to copy."
+  },
+  {
+   "cards": [
+    "Treasure Cruise",
+    "Octavia, Living Thesis",
+    "Inferno Project"
+   ],
+   "text": "Delve exiles the cards that Octavia and Inferno Project count. Crackling Drake doesn't mind, since it counts your exiled spells too."
+  },
+  {
+   "cards": [
+    "Elementalist's Palette",
+    "Epic Experiment",
+    "Muse Vortex"
+   ],
+   "text": "Only these two spells have X in their cost. Until you have cast one, Palette costs three mana and gives one."
+  }
+ ]
+}

@@ -1,0 +1,868 @@
+{
+ "themes": {
+  "birds": {
+   "name": "Birds to spend",
+   "why": "Every noncreature spell leaves a 1/1 flyer. They attack, crew, pay for convoke, die to Skullclamp and turn into giants."
+  },
+  "cheap": {
+   "name": "Cheap spells",
+   "why": "Noncreature spells for one or two mana: a Bird each with Hermes, a permanent returned each with Tidespout Tyrant."
+  },
+  "swap": {
+   "name": "A small body becomes a giant",
+   "why": "The five Polymorph effects. The only creature cards in the library are seven giants, so they never find a small one."
+  },
+  "top": {
+   "name": "Choosing the top cards",
+   "why": "Looks at or sets the top of the library, so the next draw or Polymorph finds what you want."
+  },
+  "flyer": {
+   "name": "A flying creature",
+   "why": "Some cards are cheaper or stronger when you have a flyer, and others want one that connects."
+  },
+  "yard": {
+   "name": "Instants and sorceries in the graveyard",
+   "why": "Cheap card draw and search that fills the graveyard for what counts it, pays with it or brings a spell back."
+  },
+  "rebuy": {
+   "name": "A spell again",
+   "why": "Returns an instant or sorcery, for the ones worth casting twice."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Rocks, extra lands and Lost Vale, for the six-mana spells and the activated abilities."
+  },
+  "find": {
+   "name": "Artifacts worth finding",
+   "why": "What Fabricate and Scour for Scrap look for."
+  },
+  "island": {
+   "name": "Islands",
+   "why": "Scourge of Fleets counts them, Mystic Sanctuary needs three others, and Inkwell can't be blocked by a player who has one. Stormtide Leviathan makes every land one."
+  },
+  "counter": {
+   "name": "Counterspells",
+   "why": "With Guile out, the spell you counter is exiled and you may play it for free."
+  },
+  "untap": {
+   "name": "Untapping your lands",
+   "why": "Tap out in your own turn and still have mana for an instant."
+  },
+  "through": {
+   "name": "Getting a big attacker through",
+   "why": "Evasion for a creature that is large or was made large for a turn."
+  },
+  "time": {
+   "name": "Buying time",
+   "why": "Bounce and removal, for the cards that pay off over several turns."
+  },
+  "hand": {
+   "name": "Many cards in hand",
+   "why": "Draws of two or more cards, for what lifts the hand limit or uses extra lands."
+  },
+  "replay": {
+   "name": "Your own permanents back to hand",
+   "why": "Returning your own cards on purpose, for those that are free or good to play again."
+  }
+ },
+ "cards": {
+  "Hermes, Overseer of Elpis": {
+   "feeds": [
+    "birds",
+    "flyer",
+    "top"
+   ],
+   "needs": [
+    "cheap",
+    "time"
+   ]
+  },
+  "Aether Barrier": {
+   "feeds": [
+    "time"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana",
+    "cheap"
+   ],
+   "needs": [
+    "replay"
+   ]
+  },
+  "Bident of Thassa": {
+   "feeds": [
+    "find",
+    "hand"
+   ],
+   "needs": [
+    "birds",
+    "flyer",
+    "time"
+   ]
+  },
+  "Candlekeep Inspiration": {
+   "needs": [
+    "birds",
+    "yard",
+    "flyer",
+    "rebuy",
+    "mana"
+   ]
+  },
+  "Counterspell": {
+   "feeds": [
+    "counter",
+    "cheap"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Cyber Conversion": {
+   "feeds": [
+    "time",
+    "cheap"
+   ]
+  },
+  "Dazzling Denial": {
+   "feeds": [
+    "counter",
+    "cheap"
+   ],
+   "needs": [
+    "birds",
+    "untap"
+   ]
+  },
+  "Defabricate": {
+   "feeds": [
+    "counter",
+    "cheap"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Dig Through Time": {
+   "feeds": [
+    "hand"
+   ],
+   "needs": [
+    "yard",
+    "top",
+    "untap"
+   ]
+  },
+  "Disdainful Stroke": {
+   "feeds": [
+    "counter",
+    "cheap"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Dispel": {
+   "feeds": [
+    "counter",
+    "cheap"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Divergent Equation": {
+   "feeds": [
+    "rebuy",
+    "hand"
+   ],
+   "needs": [
+    "yard",
+    "mana"
+   ]
+  },
+  "Divert Disaster": {
+   "feeds": [
+    "counter",
+    "cheap"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Donatello's Technique": {
+   "feeds": [
+    "yard",
+    "hand",
+    "cheap"
+   ],
+   "needs": [
+    "birds",
+    "flyer"
+   ]
+  },
+  "Dowsing Dagger": {
+   "feeds": [
+    "mana",
+    "find",
+    "cheap"
+   ],
+   "needs": [
+    "birds",
+    "flyer",
+    "untap"
+   ]
+  },
+  "Everflowing Chalice": {
+   "feeds": [
+    "mana",
+    "cheap"
+   ],
+   "needs": [
+    "replay",
+    "mana"
+   ]
+  },
+  "Fabricate": {
+   "feeds": [
+    "yard"
+   ],
+   "needs": [
+    "find"
+   ]
+  },
+  "Filter Out": {
+   "feeds": [
+    "time",
+    "replay"
+   ]
+  },
+  "Flood of Recollection": {
+   "feeds": [
+    "rebuy",
+    "cheap"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Frantic Search": {
+   "feeds": [
+    "untap",
+    "yard"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Guile": {
+   "needs": [
+    "swap",
+    "counter"
+   ]
+  },
+  "Heraldic Banner": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "birds"
+   ]
+  },
+  "Horizon of Progress": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "hand"
+   ]
+  },
+  "Imprisoned in the Moon": {
+   "feeds": [
+    "time"
+   ]
+  },
+  "Impulse": {
+   "feeds": [
+    "yard",
+    "cheap"
+   ],
+   "needs": [
+    "top"
+   ]
+  },
+  "Inkwell Leviathan": {
+   "needs": [
+    "swap",
+    "island"
+   ]
+  },
+  "Insight": {
+   "feeds": [
+    "hand"
+   ],
+   "needs": [
+    "time"
+   ]
+  },
+  "Into the Flood Maw": {
+   "feeds": [
+    "time",
+    "cheap"
+   ]
+  },
+  "Island": {
+   "feeds": [
+    "island"
+   ]
+  },
+  "Leadership Vacuum": {
+   "feeds": [
+    "time",
+    "yard"
+   ]
+  },
+  "Lofty Denial": {
+   "feeds": [
+    "counter",
+    "cheap"
+   ],
+   "needs": [
+    "flyer",
+    "untap"
+   ]
+  },
+  "Lonely Sandbar": {},
+  "Long-Term Plans": {
+   "feeds": [
+    "top",
+    "yard"
+   ]
+  },
+  "Lórien Revealed": {
+   "feeds": [
+    "yard",
+    "hand",
+    "island"
+   ],
+   "needs": [
+    "rebuy",
+    "top"
+   ]
+  },
+  "Mass Polymorph": {
+   "feeds": [
+    "swap"
+   ],
+   "needs": [
+    "birds",
+    "mana",
+    "rebuy"
+   ]
+  },
+  "Meeting of Minds": {
+   "feeds": [
+    "yard",
+    "hand"
+   ],
+   "needs": [
+    "birds"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana",
+    "cheap"
+   ],
+   "needs": [
+    "replay"
+   ]
+  },
+  "Myriad Landscape": {
+   "feeds": [
+    "mana",
+    "island"
+   ]
+  },
+  "Mystic Sanctuary": {
+   "feeds": [
+    "rebuy",
+    "top",
+    "island"
+   ],
+   "needs": [
+    "island",
+    "yard",
+    "replay"
+   ]
+  },
+  "Ni'Var Science Academy": {
+   "feeds": [
+    "flyer",
+    "through",
+    "yard",
+    "top"
+   ],
+   "needs": [
+    "replay"
+   ]
+  },
+  "Octavia, Living Thesis": {
+   "needs": [
+    "swap",
+    "yard",
+    "cheap",
+    "through",
+    "birds"
+   ]
+  },
+  "Opt": {
+   "feeds": [
+    "yard",
+    "cheap",
+    "top"
+   ]
+  },
+  "Peer Through Depths": {
+   "feeds": [
+    "yard",
+    "cheap",
+    "top"
+   ]
+  },
+  "Polymorph": {
+   "feeds": [
+    "swap"
+   ],
+   "needs": [
+    "birds",
+    "top",
+    "rebuy"
+   ]
+  },
+  "Prismatic Lens": {
+   "feeds": [
+    "mana",
+    "cheap"
+   ],
+   "needs": [
+    "replay"
+   ]
+  },
+  "Proteus Staff": {
+   "feeds": [
+    "swap",
+    "find",
+    "top"
+   ],
+   "needs": [
+    "birds",
+    "mana",
+    "time"
+   ]
+  },
+  "Rapid Hybridization": {
+   "feeds": [
+    "time",
+    "cheap"
+   ]
+  },
+  "Reality Shift": {
+   "feeds": [
+    "time",
+    "cheap"
+   ],
+   "needs": [
+    "birds",
+    "top"
+   ]
+  },
+  "Reliquary Tower": {
+   "needs": [
+    "hand"
+   ]
+  },
+  "Reweave": {
+   "feeds": [
+    "swap"
+   ],
+   "needs": [
+    "birds",
+    "mana",
+    "untap",
+    "top",
+    "rebuy"
+   ]
+  },
+  "Roadside Blowout": {
+   "feeds": [
+    "time",
+    "yard"
+   ]
+  },
+  "Rogue's Passage": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Sapphire Charm": {
+   "feeds": [
+    "flyer",
+    "through",
+    "time",
+    "cheap",
+    "yard"
+   ]
+  },
+  "Scavenger Grounds": {
+   "feeds": [
+    "time"
+   ]
+  },
+  "Scour for Scrap": {
+   "feeds": [
+    "yard"
+   ],
+   "needs": [
+    "find"
+   ]
+  },
+  "Scourge of Fleets": {
+   "feeds": [
+    "time"
+   ],
+   "needs": [
+    "swap",
+    "island",
+    "through"
+   ]
+  },
+  "Skullclamp": {
+   "feeds": [
+    "find",
+    "cheap",
+    "hand"
+   ],
+   "needs": [
+    "birds"
+   ]
+  },
+  "Sky Diamond": {
+   "feeds": [
+    "mana",
+    "cheap"
+   ],
+   "needs": [
+    "replay"
+   ]
+  },
+  "Solve the Equation": {
+   "feeds": [
+    "yard"
+   ]
+  },
+  "Spell Pierce": {
+   "feeds": [
+    "counter",
+    "cheap"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Sphinx of the Second Sun": {
+   "feeds": [
+    "untap",
+    "flyer"
+   ],
+   "needs": [
+    "swap",
+    "top"
+   ]
+  },
+  "Stormtide Leviathan": {
+   "feeds": [
+    "island",
+    "time",
+    "through"
+   ],
+   "needs": [
+    "swap",
+    "flyer"
+   ]
+  },
+  "Synthetic Destiny": {
+   "feeds": [
+    "swap"
+   ],
+   "needs": [
+    "birds",
+    "mana",
+    "untap",
+    "rebuy"
+   ]
+  },
+  "Talon Gates of Madara": {
+   "needs": [
+    "replay"
+   ]
+  },
+  "The Regalia": {
+   "feeds": [
+    "mana",
+    "find"
+   ],
+   "needs": [
+    "birds"
+   ]
+  },
+  "Think Twice": {
+   "feeds": [
+    "yard",
+    "cheap"
+   ],
+   "needs": [
+    "top"
+   ]
+  },
+  "Thought Vessel": {
+   "feeds": [
+    "mana",
+    "cheap"
+   ],
+   "needs": [
+    "hand",
+    "replay"
+   ]
+  },
+  "Tidespout Tyrant": {
+   "feeds": [
+    "replay",
+    "flyer",
+    "time"
+   ],
+   "needs": [
+    "swap",
+    "cheap"
+   ]
+  },
+  "Tolaria West": {},
+  "Unsummon": {
+   "feeds": [
+    "time",
+    "cheap"
+   ]
+  },
+  "Wash Out": {
+   "feeds": [
+    "time"
+   ]
+  },
+  "Winged Words": {
+   "feeds": [
+    "yard",
+    "hand",
+    "cheap"
+   ],
+   "needs": [
+    "flyer"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Hermes, Overseer of Elpis",
+    "Polymorph",
+    "Tidespout Tyrant"
+   ],
+   "text": "Destroy a Bird and the first creature card from the library takes its place. All seven creature cards there cost 6 to 10 mana, so four mana always brings a giant while the library still has one."
+  },
+  {
+   "cards": [
+    "Proteus Staff",
+    "Fabricate",
+    "Scour for Scrap",
+    "Hermes, Overseer of Elpis"
+   ],
+   "text": "Usually search for the Staff: it turns another Bird into a giant every turn, for three mana each time. Scry giants to the bottom when Hermes's Birds attack: you don't draw them, and the Staff still finds them there."
+  },
+  {
+   "cards": [
+    "Hermes, Overseer of Elpis",
+    "Mass Polymorph",
+    "Stormtide Leviathan",
+    "Scourge of Fleets"
+   ],
+   "text": "Cast Mass Polymorph with Hermes and five Birds: the spell itself makes a sixth, so seven creatures are exiled for all seven giants, if you have drawn none. With Stormtide every land is an Island, so Scourge returns each enemy creature with toughness up to your land count."
+  },
+  {
+   "cards": [
+    "Synthetic Destiny",
+    "Hermes, Overseer of Elpis"
+   ],
+   "text": "Cast it in the turn before yours, best in answer to a board wipe. The giants arrive at that turn's end step and can attack as soon as you untap."
+  },
+  {
+   "cards": [
+    "Long-Term Plans",
+    "Hermes, Overseer of Elpis",
+    "Polymorph"
+   ],
+   "text": "Plans puts the giant of your choice third from the top. Attack with a Bird, scry the two cards above it to the bottom, and Polymorph after combat finds exactly that giant."
+  },
+  {
+   "cards": [
+    "Reweave",
+    "Peer Through Depths"
+   ],
+   "text": "Splice Reweave onto Peer Through Depths for six mana in total. A Bird becomes a giant at instant speed, you look for a spell too, and Reweave stays in your hand for next time."
+  },
+  {
+   "cards": [
+    "Proteus Staff",
+    "Scourge of Fleets"
+   ],
+   "text": "Once Scourge is the only creature card left, use the Staff on Scourge itself. It goes to the bottom, comes straight back and bounces their creatures again. You also put your whole library in any order, for three mana each turn."
+  },
+  {
+   "cards": [
+    "Sphinx of the Second Sun",
+    "Polymorph",
+    "Counterspell"
+   ],
+   "text": "Polymorph into the Sphinx before combat. After your second main phase it untaps your lands and draws a card, so you go into the opponents' turns with all your mana for counterspells."
+  },
+  {
+   "cards": [
+    "Skullclamp",
+    "Hermes, Overseer of Elpis"
+   ],
+   "text": "Clamp kills a 1/1 Bird as soon as it is attached. Every noncreature spell then carries two more cards for one mana."
+  },
+  {
+   "cards": [
+    "Skullclamp",
+    "Polymorph",
+    "Hermes, Overseer of Elpis"
+   ],
+   "text": "Put Skullclamp on Hermes and Polymorph Hermes. You draw two cards, get a giant, and Hermes returns to the command zone."
+  },
+  {
+   "cards": [
+    "Octavia, Living Thesis",
+    "Hermes, Overseer of Elpis",
+    "Opt"
+   ],
+   "text": "Each instant or sorcery makes one creature 8/8 for the turn. After blocks, a one-mana Opt turns an unblocked Bird into 8 damage in the air."
+  },
+  {
+   "cards": [
+    "Candlekeep Inspiration",
+    "Hermes, Overseer of Elpis",
+    "Dig Through Time"
+   ],
+   "text": "With ten instants and sorceries used up, five Birds hit for 50 in the air. Cards exiled by Dig still count, because Candlekeep looks at your exile as well."
+  },
+  {
+   "cards": [
+    "Tidespout Tyrant",
+    "Everflowing Chalice",
+    "Hermes, Overseer of Elpis"
+   ],
+   "text": "Any spell can return an empty Chalice to your hand. Cast it again for zero mana: one more permanent goes back to its owner's hand and one more Bird arrives."
+  },
+  {
+   "cards": [
+    "Guile",
+    "Counterspell",
+    "Hermes, Overseer of Elpis"
+   ],
+   "text": "The countered spell is exiled and you may play it at once for free. If it is noncreature, that makes two Birds: one for Counterspell, one for theirs."
+  },
+  {
+   "cards": [
+    "Lórien Revealed",
+    "Mystic Sanctuary",
+    "Tolaria West"
+   ],
+   "text": "Discard Lórien for one mana to find Sanctuary, which is an Island card. Play it with three other Islands and put Lórien back on top, to draw three cards with it later. Tolaria West also finds Sanctuary, for three mana."
+  },
+  {
+   "cards": [
+    "Dowsing Dagger",
+    "Hermes, Overseer of Elpis",
+    "Frantic Search"
+   ],
+   "text": "The two Plants can't block a Bird, so one hit turns the Dagger into a land for three mana. Frantic Search costs three and can untap that land and two others: two mana ahead."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Polymorph",
+    "Lórien Revealed",
+    "Guile",
+    "Frantic Search"
+   ],
+   "text": "Every giant you draw is one less to find with Polymorph, and most cost 7 to 10 mana from hand. Only Guile goes back by itself: discard it to Frantic Search and it is shuffled into the library."
+  },
+  {
+   "cards": [
+    "Dig Through Time",
+    "Octavia, Living Thesis"
+   ],
+   "text": "Dig exiles the instants and sorceries that make Octavia cost two mana. She needs eight in the graveyard and doesn't count exile."
+  },
+  {
+   "cards": [
+    "Stormtide Leviathan",
+    "Guile",
+    "Octavia, Living Thesis"
+   ],
+   "text": "Creatures without flying or islandwalk can't attack, and that includes Guile, Octavia, Scourge of Fleets and Hermes. Sapphire Charm can give one of them flying for a turn."
+  },
+  {
+   "cards": [
+    "Filter Out",
+    "Imprisoned in the Moon",
+    "Proteus Staff"
+   ],
+   "text": "Filter Out returns your own rocks and Staff, and frees the commander that Imprisoned in the Moon had locked away."
+  },
+  {
+   "cards": [
+    "The Regalia",
+    "Long-Term Plans"
+   ],
+   "text": "Regalia's attack can put the card you set up on the bottom while it looks for a land. Draw that card first."
+  },
+  {
+   "cards": [
+    "Horizon of Progress",
+    "Mystic Sanctuary"
+   ],
+   "text": "Horizon puts a land onto the battlefield tapped, so Sanctuary returns no spell that way."
+  },
+  {
+   "cards": [
+    "Inkwell Leviathan",
+    "Rogue's Passage",
+    "Proteus Staff"
+   ],
+   "text": "Shroud stops your own cards too: Rogue's Passage can't target it, and Proteus Staff can't trade it for another giant."
+  },
+  {
+   "cards": [
+    "Wash Out",
+    "Hermes, Overseer of Elpis"
+   ],
+   "text": "Naming blue sweeps away Hermes and every Bird. Name a color your opponents play."
+  }
+ ]
+}

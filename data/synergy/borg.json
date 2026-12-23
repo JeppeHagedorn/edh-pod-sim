@@ -1,0 +1,938 @@
+{
+ "themes": {
+  "wide": {
+   "name": "Many artifact creatures",
+   "why": "The Queen, Tempered Steel and most Borg give something to each artifact creature you control."
+  },
+  "strong": {
+   "name": "A stronger team",
+   "why": "Bonuses for all: they fill the Spacecraft faster and turn into more tokens from Stratagem Emulator."
+  },
+  "through": {
+   "name": "Getting past blockers",
+   "why": "Flying, menace or unblockable, for everything that pays when a creature hits a player."
+  },
+  "hit": {
+   "name": "Paid for combat damage",
+   "why": "Cards, tokens and counters each time a creature hits a player, so double strike pays twice."
+  },
+  "charge": {
+   "name": "Charge counters",
+   "why": "Optimization Annex adds one each time, Seven of Nine puts two; mana rocks, Spacecraft, Door and Chamber use them."
+  },
+  "cheap": {
+   "name": "Cheap artifacts",
+   "why": "Early casts for Maturation Chamber and Conquest Mission, and artifacts to count for Thoughtcast and Dispatch."
+  },
+  "borg": {
+   "name": "Borg creature spells",
+   "why": "Door of Destinies grows with each cast, Võx makes one a turn cheaper, and Path of Ancestry scries."
+  },
+  "double": {
+   "name": "Worth having twice",
+   "why": "Hugh copies artifact spells for three more mana, Jurati copies artifact tokens, and Shore Leave Planet copies a creature."
+  },
+  "untap": {
+   "name": "Untapped again",
+   "why": "Vigilance or Unwinding Clock: attack, then still tap for mana, a Spacecraft or an ability."
+  },
+  "mana": {
+   "name": "Mana and discounts",
+   "why": "Rocks, lands and cost reducers for the Queen, X costs and expensive abilities."
+  },
+  "fallen": {
+   "name": "Creatures in their graveyards",
+   "why": "Sweepers and removal put them there; Assimilate the Wounded and Assimilation Assessor bring them to you."
+  },
+  "guard": {
+   "name": "Looking after a key creature",
+   "why": "Haste, hexproof or indestructible for the creature your plan rests on."
+  },
+  "fodder": {
+   "name": "Good to sacrifice",
+   "why": "Tokens, borrowed creatures and those that leave something behind."
+  },
+  "yard": {
+   "name": "Artifacts in your graveyard",
+   "why": "Discards, mill and used-up artifacts, for Academy Ruins to put back on top."
+  },
+  "colorless": {
+   "name": "Colorless",
+   "why": "Forsaken Monument gives colorless creatures +2/+2, adds to colorless mana and gains life for colorless spells."
+  },
+  "life": {
+   "name": "Life to spare",
+   "why": "Lifelink makes up for the cards that cost life."
+  },
+  "basic": {
+   "name": "Basic lands",
+   "why": "Many of the two-color lands enter untapped only with basics in play or in hand."
+  }
+ },
+ "cards": {
+  "The Borg Queen": {
+   "feeds": [
+    "strong",
+    "borg",
+    "double",
+    "fodder",
+    "wide"
+   ],
+   "needs": [
+    "wide",
+    "mana",
+    "guard"
+   ]
+  },
+  "Academy Ruins": {
+   "needs": [
+    "yard"
+   ]
+  },
+  "Ambulatory Reactor": {
+   "feeds": [
+    "mana",
+    "borg"
+   ],
+   "needs": [
+    "wide",
+    "untap"
+   ]
+  },
+  "Anguished Unmaking": {
+   "needs": [
+    "life"
+   ]
+  },
+  "Arcane Sanctum": {},
+  "Arcane Signet": {
+   "feeds": [
+    "cheap",
+    "mana",
+    "colorless"
+   ]
+  },
+  "Assimilate the Wounded": {
+   "feeds": [
+    "wide"
+   ],
+   "needs": [
+    "fallen"
+   ]
+  },
+  "Assimilation Assessor": {
+   "feeds": [
+    "borg",
+    "wide",
+    "double"
+   ],
+   "needs": [
+    "fallen",
+    "guard"
+   ]
+  },
+  "Astral Cornucopia": {
+   "feeds": [
+    "mana",
+    "double",
+    "colorless"
+   ],
+   "needs": [
+    "charge",
+    "mana"
+   ]
+  },
+  "Battle of Wolf 359": {
+   "feeds": [
+    "fallen",
+    "through"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Bitter Triumph": {
+   "feeds": [
+    "fallen",
+    "yard"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Borg Incursion": {
+   "feeds": [
+    "wide",
+    "through",
+    "fodder"
+   ]
+  },
+  "Borg Scout Sphere": {
+   "feeds": [
+    "through",
+    "cheap",
+    "double"
+   ],
+   "needs": [
+    "strong",
+    "charge",
+    "wide",
+    "untap"
+   ]
+  },
+  "Choked Estuary": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Class-4 Tactical Cube": {
+   "feeds": [
+    "wide",
+    "strong",
+    "double",
+    "fodder",
+    "colorless"
+   ],
+   "needs": [
+    "strong",
+    "charge",
+    "untap"
+   ]
+  },
+  "Co-Option Adjutant": {
+   "feeds": [
+    "hit",
+    "borg"
+   ],
+   "needs": [
+    "through",
+    "wide"
+   ]
+  },
+  "Collective Override": {
+   "feeds": [
+    "wide"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Command Subadjunct": {
+   "feeds": [
+    "untap",
+    "borg",
+    "cheap"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Command Tower": {},
+  "Commander's Sphere": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "yard",
+    "colorless"
+   ]
+  },
+  "Conquest Mission": {
+   "feeds": [
+    "wide",
+    "fodder"
+   ],
+   "needs": [
+    "cheap"
+   ]
+  },
+  "Contaminated Landscape": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Darksteel Plate": {
+   "feeds": [
+    "guard",
+    "cheap",
+    "colorless"
+   ]
+  },
+  "Deliver from Chaos": {
+   "feeds": [
+    "wide"
+   ]
+  },
+  "Disallow": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Dispatch": {
+   "needs": [
+    "cheap"
+   ]
+  },
+  "Door of Destinies": {
+   "feeds": [
+    "strong",
+    "colorless"
+   ],
+   "needs": [
+    "borg",
+    "charge"
+   ]
+  },
+  "Drowned Catacomb": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Eclipsed Steppe": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Emergency Regeneration": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Everflowing Chalice": {
+   "feeds": [
+    "mana",
+    "cheap",
+    "double",
+    "colorless"
+   ],
+   "needs": [
+    "charge"
+   ]
+  },
+  "Evolving Wilds": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Exotic Orchard": {},
+  "Extraction Integrant": {
+   "feeds": [
+    "through",
+    "borg",
+    "cheap"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Fetid Pools": {},
+  "Forsaken Monument": {
+   "feeds": [
+    "strong",
+    "mana",
+    "life"
+   ],
+   "needs": [
+    "colorless"
+   ]
+  },
+  "Gift of Perfection": {
+   "feeds": [
+    "wide"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Glacial Fortress": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Hive Mind Coprocessor": {
+   "feeds": [
+    "hit",
+    "borg"
+   ],
+   "needs": [
+    "through",
+    "wide",
+    "life"
+   ]
+  },
+  "Hugh, First of Many": {
+   "feeds": [
+    "double",
+    "borg"
+   ],
+   "needs": [
+    "double",
+    "mana",
+    "cheap"
+   ]
+  },
+  "Irrigated Farmland": {},
+  "Island": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Isolated Chapel": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Join the Collective": {
+   "feeds": [
+    "wide"
+   ],
+   "needs": [
+    "guard",
+    "mana"
+   ]
+  },
+  "Jurati, Cordial Queen": {
+   "feeds": [
+    "hit",
+    "borg",
+    "wide"
+   ],
+   "needs": [
+    "through",
+    "double"
+   ]
+  },
+  "Korok, Liberated Rage": {
+   "feeds": [
+    "strong",
+    "borg"
+   ],
+   "needs": [
+    "wide",
+    "guard"
+   ]
+  },
+  "Locutus of Borg": {
+   "feeds": [
+    "hit",
+    "borg",
+    "wide",
+    "life",
+    "double"
+   ],
+   "needs": [
+    "through",
+    "wide",
+    "guard"
+   ]
+  },
+  "Locutus, the One Who Speaks": {
+   "feeds": [
+    "strong",
+    "borg",
+    "cheap",
+    "life"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Maturation Chamber": {
+   "feeds": [
+    "wide",
+    "fodder"
+   ],
+   "needs": [
+    "cheap",
+    "charge",
+    "mana"
+   ]
+  },
+  "Morphic Pool": {},
+  "One, Borg Evolved": {
+   "feeds": [
+    "through",
+    "untap",
+    "life",
+    "borg",
+    "double",
+    "guard"
+   ],
+   "needs": [
+    "wide",
+    "strong",
+    "hit",
+    "mana"
+   ]
+  },
+  "Optimization Annex": {
+   "feeds": [
+    "charge",
+    "borg",
+    "cheap"
+   ]
+  },
+  "Path of Ancestry": {
+   "needs": [
+    "borg"
+   ]
+  },
+  "Plains": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Port Town": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Prairie Stream": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Queen's Diamond": {
+   "feeds": [
+    "mana",
+    "colorless"
+   ],
+   "needs": [
+    "charge",
+    "strong",
+    "untap"
+   ]
+  },
+  "Reclamation Specialist": {
+   "feeds": [
+    "borg",
+    "yard"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Reconnaissance Partition": {
+   "feeds": [
+    "borg",
+    "basic",
+    "double",
+    "colorless"
+   ],
+   "needs": [
+    "charge",
+    "untap"
+   ]
+  },
+  "Return to Dust": {},
+  "Rogue's Passage": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "mana",
+    "hit"
+   ]
+  },
+  "Seven of Nine, Tertiary Adjunct": {
+   "feeds": [
+    "charge",
+    "borg",
+    "yard"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Shineshadow Snarl": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Shore Leave Planet": {
+   "needs": [
+    "double",
+    "mana"
+   ]
+  },
+  "Skullclamp": {
+   "feeds": [
+    "cheap",
+    "colorless"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Skycloud Expanse": {},
+  "Sol Ring": {
+   "feeds": [
+    "cheap",
+    "mana",
+    "double",
+    "colorless"
+   ]
+  },
+  "Spire of Industry": {
+   "needs": [
+    "cheap"
+   ]
+  },
+  "Stonespeaker Crystal": {
+   "feeds": [
+    "mana",
+    "yard",
+    "colorless"
+   ]
+  },
+  "Stratagem Emulator": {
+   "feeds": [
+    "fodder",
+    "borg",
+    "wide"
+   ],
+   "needs": [
+    "strong"
+   ]
+  },
+  "Sunken Hollow": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Supplementation Node": {
+   "feeds": [
+    "hit",
+    "borg",
+    "strong"
+   ],
+   "needs": [
+    "through",
+    "wide"
+   ]
+  },
+  "Swamp": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Swiftfoot Boots": {
+   "feeds": [
+    "guard",
+    "cheap",
+    "colorless"
+   ]
+  },
+  "Talisman of Dominance": {
+   "feeds": [
+    "cheap",
+    "mana",
+    "colorless"
+   ]
+  },
+  "Talisman of Hierarchy": {
+   "feeds": [
+    "cheap",
+    "mana",
+    "colorless"
+   ]
+  },
+  "Talisman of Progress": {
+   "feeds": [
+    "cheap",
+    "mana",
+    "colorless"
+   ]
+  },
+  "Tempered Steel": {
+   "feeds": [
+    "strong"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Terramorphic Expanse": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "The Best of Both Worlds": {
+   "feeds": [
+    "fodder",
+    "strong"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "The Immortal Sun": {
+   "feeds": [
+    "mana",
+    "strong",
+    "colorless"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Thirst for Knowledge": {
+   "feeds": [
+    "yard"
+   ]
+  },
+  "Thoughtcast": {
+   "needs": [
+    "cheap"
+   ]
+  },
+  "Toxic Deluge": {
+   "feeds": [
+    "fallen"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Transwarp Hub": {
+   "feeds": [
+    "through",
+    "cheap",
+    "yard",
+    "double"
+   ],
+   "needs": [
+    "strong",
+    "charge",
+    "hit"
+   ]
+  },
+  "Type-03 Borg Vessel": {
+   "feeds": [
+    "mana",
+    "wide"
+   ],
+   "needs": [
+    "strong",
+    "charge",
+    "untap",
+    "cheap"
+   ]
+  },
+  "Umbral Expanse": {},
+  "Underground River": {},
+  "Unwinding Clock": {
+   "feeds": [
+    "untap",
+    "colorless"
+   ]
+  },
+  "Võx, Child of the Collective": {
+   "feeds": [
+    "mana",
+    "borg",
+    "double"
+   ],
+   "needs": [
+    "borg"
+   ]
+  },
+  "Wayfarer's Bauble": {
+   "feeds": [
+    "cheap",
+    "basic",
+    "yard",
+    "mana",
+    "colorless"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Emergency Regeneration",
+    "Join the Collective"
+   ],
+   "text": "Make your artifacts indestructible, then destroy all creatures. Your Borg stay, theirs die, and each nonartifact creature destroyed gives you a 1/1 Borg. Nine mana in all."
+  },
+  {
+   "cards": [
+    "Battle of Wolf 359",
+    "Assimilate the Wounded"
+   ],
+   "text": "With six artifact creatures every other creature gets -6/-6. Then take the best creature that died from each opponent: up to three for eight mana."
+  },
+  {
+   "cards": [
+    "Hugh, First of Many",
+    "The Borg Queen",
+    "Võx, Child of the Collective"
+   ],
+   "text": "Pay three more for the Queen and her copy enters too. You keep only one Queen, but you take two creatures. With Võx and three opponents this costs seven mana instead of ten."
+  },
+  {
+   "cards": [
+    "Shore Leave Planet",
+    "The Borg Queen"
+   ],
+   "text": "For five mana the land becomes a second Queen until end of turn, and both may stay. Your artifact creatures get +4/+4 in all, and each Queen that attacks takes a creature."
+  },
+  {
+   "cards": [
+    "The Best of Both Worlds",
+    "Reclamation Specialist"
+   ],
+   "text": "The stolen creature goes back to its owner at the third chapter. Before that, sacrifice it for one mana and draw a card."
+  },
+  {
+   "cards": [
+    "One, Borg Evolved",
+    "Locutus of Borg",
+    "Co-Option Adjutant"
+   ],
+   "text": "Double strike means each creature hits twice. Five attackers that connect make ten Borg and draw ten cards."
+  },
+  {
+   "cards": [
+    "Hugh, First of Many",
+    "Class-4 Tactical Cube",
+    "Jurati, Cordial Queen"
+   ],
+   "text": "Cast the Cube with Hugh and the copy is an artifact token. Each time your team hits a player, Jurati makes another Cube, which brings two more Borg."
+  },
+  {
+   "cards": [
+    "Class-4 Tactical Cube",
+    "The Borg Queen",
+    "Optimization Annex"
+   ],
+   "text": "The Cube's own two Borg have power 3 each with the Queen, and Annex adds one counter per tap. That makes eight counters, so the four-mana Cube is a flying creature at once, ready to attack next turn."
+  },
+  {
+   "cards": [
+    "Unwinding Clock",
+    "Seven of Nine, Tertiary Adjunct",
+    "Everflowing Chalice",
+    "Optimization Annex"
+   ],
+   "text": "Clock untaps Seven in every opponent's turn, so with three opponents she works four times a round. Each nonland discard puts three counters on Chalice: up to twelve more mana."
+  },
+  {
+   "cards": [
+    "Ambulatory Reactor",
+    "Forsaken Monument",
+    "Command Subadjunct"
+   ],
+   "text": "Attack with vigilance, then tap each Borg for two colorless mana. Reactor's half is only for artifacts, but the extra one from Monument pays for anything."
+  },
+  {
+   "cards": [
+    "Stratagem Emulator",
+    "Tempered Steel",
+    "The Borg Queen",
+    "Reclamation Specialist"
+   ],
+   "text": "Emulator has power 6 with both bonuses. Sacrifice it for one mana: a card and six Borg, each a 5/5."
+  },
+  {
+   "cards": [
+    "The Borg Queen",
+    "Swiftfoot Boots",
+    "Transwarp Hub"
+   ],
+   "text": "With Boots the Queen attacks the turn she arrives and takes a second creature. Tap one 1/1 Borg, now with power 3, to switch on Hub, and she can't be blocked."
+  },
+  {
+   "cards": [
+    "Queen's Diamond",
+    "Reclamation Specialist",
+    "The Borg Queen"
+   ],
+   "text": "Sacrifice the Queen for one mana, draw a card and put her back in the command zone. A Diamond with seven counters and one mana of each of her other two colors pay nine: enough to cast her a second time and take another creature."
+  },
+  {
+   "cards": [
+    "Optimization Annex",
+    "Maturation Chamber",
+    "Door of Destinies"
+   ],
+   "text": "Annex makes every counter two. Five artifact spells put ten counters on Chamber, and four mana turn those into ten Borg. Door grows by +2/+2 for each Borg spell."
+  },
+  {
+   "cards": [
+    "Collective Override",
+    "The Borg Queen"
+   ],
+   "text": "Cast it when six creatures attack, whoever controls them. With the Queen in play you get both halves: six Borg and six cards for four mana."
+  },
+  {
+   "cards": [
+    "Skullclamp",
+    "Reclamation Specialist"
+   ],
+   "text": "Equip any Borg for one mana and sacrifice it for one more: three cards, even when your bonuses keep the creature from dying to Skullclamp."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Skullclamp",
+    "The Borg Queen",
+    "Tempered Steel"
+   ],
+   "text": "A plain 1/1 Borg dies to Skullclamp and draws two cards. With the Queen or Tempered Steel in play it survives."
+  },
+  {
+   "cards": [
+    "Hugh, First of Many",
+    "Conquest Mission",
+    "Maturation Chamber"
+   ],
+   "text": "Hugh's copies are tokens and are never cast. Mission counts only nontoken artifacts and Chamber only casts, so each sees just the original."
+  },
+  {
+   "cards": [
+    "Forsaken Monument",
+    "The Borg Queen"
+   ],
+   "text": "The Queen and most Borg cards are colored, so the +2/+2 goes to the Borg tokens and only a few others."
+  },
+  {
+   "cards": [
+    "Queen's Diamond",
+    "The Borg Queen"
+   ],
+   "text": "Diamond gives mana of one color at a time. The Queen costs white, blue and black, so two of those must come from elsewhere."
+  },
+  {
+   "cards": [
+    "Toxic Deluge",
+    "Emergency Regeneration",
+    "Darksteel Plate"
+   ],
+   "text": "Indestructible doesn't help against -X/-X. Deluge shrinks your Borg as much as theirs, unless your bonuses leave them bigger."
+  },
+  {
+   "cards": [
+    "Unwinding Clock",
+    "Maturation Chamber",
+    "Class-4 Tactical Cube"
+   ],
+   "text": "Clock untaps things in other players' turns, but Chamber and the Spacecraft can be used only in your own main phase."
+  },
+  {
+   "cards": [
+    "Ambulatory Reactor",
+    "Tempered Steel",
+    "Join the Collective"
+   ],
+   "text": "Reactor's mana works only for artifact spells and abilities. It can't pay for Tempered Steel, Join the Collective or your instants."
+  },
+  {
+   "cards": [
+    "Toxic Deluge",
+    "Stratagem Emulator"
+   ],
+   "text": "Deluge also lowers Emulator's power before it dies, so you get few tokens or none."
+  }
+ ]
+}

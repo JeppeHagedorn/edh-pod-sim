@@ -59,7 +59,7 @@ Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`;
 vocabulary is the enums in `src/db.rs`.
 
 ## Synergies
-`data/synergy/*.json` (Gisa and Sai so far) tags every card by hand from its oracle text: the themes it `feeds` and those it
+`data/synergy/*.json` tags every card by hand from its oracle text: the themes it `feeds` and those it
 `needs`, plus lines worth looking for and cards that get in each other's way. The engine doesn't read these; they are for people and
 for checking the pilot.
 ```
