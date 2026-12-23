@@ -4,12 +4,13 @@ together: games in which all the line's cards were on the battlefield (or in the
 rounds: how many of its own turns they stayed so; win: win rate of those games. Then what each sacrifice and return outlet took."""
 import argparse, collections, itertools, json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-sys.path.insert(0, os.path.dirname(__file__)); from synergy import load
+sys.path.insert(0, os.path.dirname(__file__)); from synergy import load; from shown import shown
 a = argparse.ArgumentParser(); a.add_argument("deck"); a.add_argument("-n", type=int, default=400); a.add_argument("--seed", type=int, default=1); a.add_argument("--mc", action="store_true"); a.add_argument("--jobs", type=int, default=os.cpu_count())
 a = a.parse_args(); d, syn = load(a.deck)
 read = lambda p: open(p).read(); ls = lambda k: sorted(f"data/{k}/{f}" for f in os.listdir(f"data/{k}") if f.endswith(".json")); stem = lambda f: os.path.basename(f)[:-5]
-init = {"init": {"oracle": read("data/oracle.json"), "maps": [[os.path.basename(f), read(f)] for f in ls("cards")], "decks": [[stem(f), read(f)] for f in ls("decks")]}}
-pods = [[a.deck, *o] for o in itertools.combinations([stem(f) for f in ls("decks") if stem(f) != a.deck], 3)]
+slugs = shown(also=[a.deck])
+init = {"init": {"oracle": read("data/oracle.json"), "maps": [[os.path.basename(f), read(f)] for f in ls("cards")], "decks": [[s, read(f"data/decks/{s}.json")] for s in slugs]}}
+pods = [[a.deck, *o] for o in itertools.combinations([s for s in slugs if s != a.deck], 3)]
 def job(j):
     pod, lo, n = j; p = subprocess.Popen(["target/release/podsim", "json"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     ask = lambda r: (p.stdin.write(json.dumps(r) + "\n"), p.stdin.flush(), json.loads(p.stdout.readline()))[2]

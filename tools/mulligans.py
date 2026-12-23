@@ -5,10 +5,11 @@ less) and cheap mana sources is fitted: one for all decks together, plus each de
 them out. A hand is kept if it is worth at least as much as the next mulligan, worked back from five cards. The first mulligan
 is free. Writes "mulligan" into data/decks/DECK.json for the decks named (default: all). Needs numpy."""
 import argparse, itertools, json, os, random, subprocess
+from shown import shown
 import numpy as np
 a = argparse.ArgumentParser(); a.add_argument("decks", nargs="*"); a.add_argument("-n", type=int, default=20000); a.add_argument("--seed", type=int, default=5000001); a.add_argument("--dry", action="store_true"); a.add_argument("--save"); a.add_argument("--load"); a.add_argument("--lam", type=float, help="how much hands a deck must show before its own table differs (default: what predicts held-out hands best)")
 a = a.parse_args(); BIN = "target/pgo/release/podsim" if os.path.exists("target/pgo/release/podsim") else "target/release/podsim"
-al = sorted(f[:-5] for f in os.listdir("data/decks") if f.endswith(".json")); want = a.decks or al
+al = shown(also=a.decks); want = a.decks or al
 if a.load: rows = open(a.load).read().split()
 else:
     rows = []

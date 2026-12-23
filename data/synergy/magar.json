@@ -1,0 +1,825 @@
+{
+ "themes": {
+  "big": {
+   "name": "Spells worth copying",
+   "why": "Seven mana and more, cast for free each time the creature connects."
+  },
+  "bin": {
+   "name": "Cards put in the graveyard",
+   "why": "Magar notes names from there. Discarding the expensive spell is the plan, not the price."
+  },
+  "past": {
+   "name": "Past the blockers",
+   "why": "The 3/3 has to deal its damage to a player."
+  },
+  "haste": {
+   "name": "Haste",
+   "why": "A noted spell attacks in the same turn, before anybody can answer it at leisure."
+  },
+  "combat": {
+   "name": "More combats",
+   "why": "Every combat is another free copy."
+  },
+  "toss": {
+   "name": "Discards",
+   "why": "For what pays per discarded card."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Magar costs three, each noted name three more."
+  },
+  "cast": {
+   "name": "Spells cast",
+   "why": "Magecraft and storm count them. A copy cast from a noted name counts too."
+  },
+  "dead": {
+   "name": "Creatures in graveyards",
+   "why": "Killed, discarded or milled, everybody's."
+  },
+  "clear": {
+   "name": "Clearing the way",
+   "why": "Blockers and answers removed for one attack."
+  },
+  "find": {
+   "name": "Finding the piece",
+   "why": "The right name matters more than any other card."
+  },
+  "shield": {
+   "name": "Keeping him alive",
+   "why": "Magar is removed often, and needs three mana each time he works."
+  },
+  "land": {
+   "name": "Swamps and Mountains",
+   "why": "Anger wants a Mountain, Filth a Swamp, several lands either."
+  }
+ },
+ "cards": {
+  "Magar of the Magic Strings": {
+   "needs": [
+    "big",
+    "bin",
+    "past",
+    "haste",
+    "combat",
+    "mana",
+    "clear",
+    "shield"
+   ]
+  },
+  "Abrade": {
+   "feeds": [
+    "cast",
+    "clear"
+   ]
+  },
+  "Access Tunnel": {
+   "feeds": [
+    "past"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Anger": {
+   "feeds": [
+    "haste",
+    "dead"
+   ],
+   "needs": [
+    "bin",
+    "find",
+    "land"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Bedevil": {
+   "feeds": [
+    "dead",
+    "clear"
+   ]
+  },
+  "Bedlam": {
+   "feeds": [
+    "past"
+   ]
+  },
+  "Big Score": {
+   "feeds": [
+    "bin",
+    "toss",
+    "mana"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Bitter Reunion": {
+   "feeds": [
+    "bin",
+    "haste",
+    "toss"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Bitter Triumph": {
+   "feeds": [
+    "bin",
+    "toss",
+    "dead",
+    "clear"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Blackcleave Cliffs": {},
+  "Blazemire Verge": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Blightstep Pathway": {},
+  "Blood for the Blood God!": {
+   "feeds": [
+    "big",
+    "toss"
+   ],
+   "needs": [
+    "mana",
+    "dead"
+   ]
+  },
+  "Bojuka Bog": {},
+  "Brass's Bounty": {
+   "feeds": [
+    "big",
+    "mana"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Breach the Multiverse": {
+   "feeds": [
+    "big",
+    "bin",
+    "dead"
+   ],
+   "needs": [
+    "mana",
+    "dead",
+    "find"
+   ]
+  },
+  "Call Forth the Tempest": {
+   "feeds": [
+    "big",
+    "cast",
+    "clear"
+   ],
+   "needs": [
+    "mana",
+    "cast"
+   ]
+  },
+  "Canyon Slough": {
+   "feeds": [
+    "toss",
+    "land"
+   ]
+  },
+  "Chaos Warp": {
+   "feeds": [
+    "clear"
+   ]
+  },
+  "Cliffhaven Kitesail": {
+   "feeds": [
+    "past"
+   ]
+  },
+  "Collector's Vault": {
+   "feeds": [
+    "bin",
+    "toss",
+    "mana"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Command Tower": {},
+  "Dark Fortress": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Demand Answers": {
+   "feeds": [
+    "bin",
+    "toss",
+    "cast"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Din of the Fireherd": {
+   "feeds": [
+    "big",
+    "clear"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Dragonskull Summit": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Elemental Eruption": {
+   "feeds": [
+    "big"
+   ],
+   "needs": [
+    "mana",
+    "cast"
+   ]
+  },
+  "Ensnared by the Mara": {
+   "feeds": [
+    "big"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Faithless Looting": {
+   "feeds": [
+    "bin",
+    "toss",
+    "cast"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Fear of Missing Out": {
+   "feeds": [
+    "bin",
+    "combat",
+    "toss"
+   ],
+   "needs": [
+    "big",
+    "past",
+    "clear"
+   ]
+  },
+  "Fell the Profane": {
+   "feeds": [
+    "dead",
+    "clear"
+   ]
+  },
+  "Fevered Suspicion": {
+   "feeds": [
+    "big",
+    "cast"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Filth": {
+   "feeds": [
+    "past",
+    "dead"
+   ],
+   "needs": [
+    "bin",
+    "land"
+   ]
+  },
+  "Final Parting": {
+   "feeds": [
+    "bin",
+    "find"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Foreboding Ruins": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Geier Reach Sanitarium": {
+   "feeds": [
+    "bin",
+    "toss"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Geothermal Bog": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Grab the Prize": {
+   "feeds": [
+    "bin",
+    "toss",
+    "cast"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Graven Cairns": {},
+  "Haunted Ridge": {},
+  "Highway Robbery": {
+   "feeds": [
+    "bin",
+    "toss",
+    "cast"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Hit the Mother Lode": {
+   "feeds": [
+    "big",
+    "mana"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "In Garruk's Wake": {
+   "feeds": [
+    "big",
+    "past",
+    "dead"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Key to the City": {
+   "feeds": [
+    "bin",
+    "past",
+    "toss"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Kill! Maim! Burn!": {
+   "feeds": [
+    "clear"
+   ]
+  },
+  "Kolaghan's Command": {
+   "feeds": [
+    "clear"
+   ],
+   "needs": [
+    "dead"
+   ]
+  },
+  "Lightning Greaves": {
+   "feeds": [
+    "haste",
+    "shield"
+   ]
+  },
+  "Mechanical Glider": {
+   "feeds": [
+    "past"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Monument to Endurance": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "toss"
+   ]
+  },
+  "Mountain": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Pirate's Pillage": {
+   "feeds": [
+    "bin",
+    "toss",
+    "mana"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Plague Wind": {
+   "feeds": [
+    "big",
+    "past",
+    "dead"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Professor Onyx": {
+   "feeds": [
+    "bin",
+    "clear",
+    "find"
+   ],
+   "needs": [
+    "mana",
+    "cast"
+   ]
+  },
+  "Rakdos Carnarium": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Rakdos Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Ransack the Lab": {
+   "feeds": [
+    "bin",
+    "cast",
+    "find"
+   ]
+  },
+  "Rise of the Dark Realms": {
+   "feeds": [
+    "big"
+   ],
+   "needs": [
+    "mana",
+    "dead",
+    "find"
+   ]
+  },
+  "Rogue's Passage": {
+   "feeds": [
+    "past"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Savage Beating": {
+   "feeds": [
+    "big",
+    "combat"
+   ],
+   "needs": [
+    "past",
+    "haste",
+    "find"
+   ]
+  },
+  "Sazacap's Brew": {
+   "feeds": [
+    "bin",
+    "toss",
+    "cast"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Seize the Spoils": {
+   "feeds": [
+    "bin",
+    "toss",
+    "mana"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Shadowblood Ridge": {},
+  "Skull Rend": {
+   "feeds": [
+    "dead"
+   ]
+  },
+  "Smoldering Marsh": {
+   "feeds": [
+    "land"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Steal the Show": {
+   "feeds": [
+    "bin",
+    "toss",
+    "clear"
+   ],
+   "needs": [
+    "big",
+    "bin"
+   ]
+  },
+  "Sulfurous Springs": {},
+  "Swamp": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Syphon Mind": {
+   "feeds": [
+    "dead"
+   ]
+  },
+  "Tainted Peak": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Talisman of Indulgence": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Terminate": {
+   "feeds": [
+    "cast",
+    "dead",
+    "clear"
+   ]
+  },
+  "Thieves' Tools": {
+   "feeds": [
+    "past",
+    "mana"
+   ]
+  },
+  "Thrill of Possibility": {
+   "feeds": [
+    "bin",
+    "toss",
+    "cast"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Unexpected Windfall": {
+   "feeds": [
+    "bin",
+    "toss",
+    "mana"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Unmarked Grave": {
+   "feeds": [
+    "bin",
+    "find"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Vile Entomber": {
+   "feeds": [
+    "bin",
+    "find"
+   ],
+   "needs": [
+    "big",
+    "haste"
+   ]
+  },
+  "Vision of Love": {
+   "feeds": [
+    "bin",
+    "toss",
+    "cast"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Volatile Fault": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Wake the Dragon": {
+   "feeds": [
+    "big"
+   ],
+   "needs": [
+    "past",
+    "combat",
+    "mana"
+   ]
+  },
+  "Whispersilk Cloak": {
+   "feeds": [
+    "past",
+    "shield"
+   ]
+  },
+  "Withering Torment": {
+   "feeds": [
+    "dead",
+    "clear"
+   ]
+  },
+  "Zephyr Boots": {
+   "feeds": [
+    "bin",
+    "past",
+    "toss"
+   ],
+   "needs": [
+    "big",
+    "combat"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Magar of the Magic Strings",
+    "Savage Beating",
+    "Whispersilk Cloak"
+   ],
+   "text": "The win: note Savage Beating and get it through. The copy is cast during combat, untaps everything and adds a combat, so the creature connects again and again. With {1}{R} more the copy is entwined and everything has double strike."
+  },
+  {
+   "cards": [
+    "Unmarked Grave",
+    "Magar of the Magic Strings",
+    "Savage Beating"
+   ],
+   "text": "Two mana put Savage Beating in the graveyard; with Magar out the name can be noted in the same or the next turn."
+  },
+  {
+   "cards": [
+    "Vile Entomber",
+    "Anger",
+    "Magar of the Magic Strings"
+   ],
+   "text": "With Anger in the graveyard and a Mountain the noted spell attacks at once, and so does everything else."
+  },
+  {
+   "cards": [
+    "Final Parting",
+    "Savage Beating",
+    "Whispersilk Cloak"
+   ],
+   "text": "One search for both halves: the spell to the graveyard, the way past the blockers to the hand."
+  },
+  {
+   "cards": [
+    "Magar of the Magic Strings",
+    "Rise of the Dark Realms",
+    "Plague Wind"
+   ],
+   "text": "First everything of theirs dies, then all of it comes back on your side. Each can be the copy of a 3/3 that connected."
+  },
+  {
+   "cards": [
+    "Magar of the Magic Strings",
+    "Breach the Multiverse",
+    "Thieves' Tools"
+   ],
+   "text": "The Tools get a creature with power 3 or less through, which is exactly what a noted card is. Breach then gives the best creature of every graveyard, and mills more names for Magar."
+  },
+  {
+   "cards": [
+    "Magar of the Magic Strings",
+    "Call Forth the Tempest",
+    "Key to the City"
+   ],
+   "text": "A cast copy has cascade twice. The Key discards the next big spell while it makes the creature unblockable."
+  },
+  {
+   "cards": [
+    "Monument to Endurance",
+    "Faithless Looting",
+    "Geier Reach Sanitarium"
+   ],
+   "text": "Three different rewards a turn: two discards from Looting, one more from the Sanitarium, in other players' turns as well."
+  },
+  {
+   "cards": [
+    "Professor Onyx",
+    "Magar of the Magic Strings",
+    "Fevered Suspicion"
+   ],
+   "text": "Making the copy and casting it both trigger her, and so does each spell that the Suspicion casts."
+  },
+  {
+   "cards": [
+    "Fear of Missing Out",
+    "Magar of the Magic Strings",
+    "Mechanical Glider"
+   ],
+   "text": "With four card types in the graveyard an attack by Fear of Missing Out untaps the noted creature and adds a combat."
+  },
+  {
+   "cards": [
+    "Blood for the Blood God!",
+    "In Garruk's Wake"
+   ],
+   "text": "Every creature that died this turn makes it one cheaper: after the Wake it costs next to nothing."
+  },
+  {
+   "cards": [
+    "Rakdos Carnarium",
+    "Faithless Looting",
+    "Fevered Suspicion"
+   ],
+   "text": "The quick start without a rock: a fat spell in the graveyard by the third turn, Magar on time."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Bojuka Bog",
+    "Rise of the Dark Realms",
+    "Breach the Multiverse"
+   ],
+   "text": "The Bog exiles the creatures that the big spells want. Keep it for a graveyard deck."
+  },
+  {
+   "cards": [
+    "Lightning Greaves",
+    "Whispersilk Cloak",
+    "Access Tunnel",
+    "Rogue's Passage"
+   ],
+   "text": "Shroud: neither the lands nor the Key can target the creature while it wears one of these."
+  },
+  {
+   "cards": [
+    "Chaos Warp",
+    "Magar of the Magic Strings"
+   ],
+   "text": "Don't use it on your own noted card: it is exiled, however it leaves."
+  },
+  {
+   "cards": [
+    "Blood for the Blood God!",
+    "Final Parting"
+   ],
+   "text": "It discards the hand: use what you searched for first."
+  },
+  {
+   "cards": [
+    "Bedlam",
+    "Vile Entomber"
+   ],
+   "text": "With Bedlam nobody blocks, you included: deathtouch on defence is worth nothing."
+  },
+  {
+   "cards": [
+    "Elemental Eruption",
+    "Magar of the Magic Strings"
+   ],
+   "text": "The free copy has storm, but only for the spells cast before it this turn. Alone it is one Dragon."
+  }
+ ]
+}

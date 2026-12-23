@@ -859,7 +859,7 @@ fn irenicus_games_are_sound() {
 /// The person's seat: the hints, then random answers.
 fn seats(from: u64, count: u64) {
     use crate::human::Auto;
-    let others: Vec<&str> = db().decks.iter().map(|d| d.slug.as_str()).filter(|s| *s != "irenicus").collect();
+    let others: Vec<&str> = db().decks.iter().map(|d| d.slug.as_str()).filter(|s| !["irenicus", "xyris"].contains(s)).collect();
     for seed in from..from + count {
         let o = |k: usize| others[(seed as usize * 5 + k * 3) % others.len()];
         let (mut pod, seat) = ([o(0), o(1), o(2), o(3)], (seed % 4) as u8);

@@ -3,8 +3,9 @@
 Each card's value is moved down and up on the same games (seeds from 100001); what looks better is tried again on other
 games (from 200001) and printed as kept if it still helps. Nothing is written to data/."""
 import argparse, csv, glob, itertools, json, os, shutil, subprocess, tempfile
+from shown import shown
 a = argparse.ArgumentParser(); a.add_argument("deck"); a.add_argument("-n", type=int, default=700); a.add_argument("--bin", default="target/release/podsim"); a = a.parse_args()
-al = sorted(os.path.basename(f)[:-5] for f in glob.glob("data/decks/*.json")); read = lambda p: open(p).read()
+al = shown(also=[a.deck]); read = lambda p: open(p).read()
 root = tempfile.mkdtemp(); shutil.copytree("data", root + "/data")
 own, common = f"{root}/data/cards/{a.deck}.json", f"{root}/data/cards/common.json"
 src = json.loads(read(own)); extra = json.loads(read(common))["cards"]

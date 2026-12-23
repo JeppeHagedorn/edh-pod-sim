@@ -1,0 +1,773 @@
+{
+ "themes": {
+  "aim": {
+   "name": "Spells with one creature target",
+   "why": "Each of them takes the creature for the turn while Loki is out. In your turn it untaps and has haste as well."
+  },
+  "loan": {
+   "name": "Creatures on loan",
+   "why": "Somebody else's creature is yours until end of turn: attack with it, then make sure it does not go home."
+  },
+  "altar": {
+   "name": "Ways to sacrifice it",
+   "why": "What has to be given back anyway can pay for something first. That is also removal."
+  },
+  "keep": {
+   "name": "Keeping it for good",
+   "why": "Turns a loan into a gift."
+  },
+  "again": {
+   "name": "Auras that come back",
+   "why": "They return to your hand by themselves or for one mana, so each is a theft every turn."
+  },
+  "cast": {
+   "name": "Cheap instants and sorceries",
+   "why": "For everything that pays per spell."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Rocks, rituals and Treasures: several thefts in one turn, or one in every turn."
+  },
+  "hand": {
+   "name": "A full hand",
+   "why": "The thefts are used up quickly; these refill it."
+  },
+  "empty": {
+   "name": "An empty hand",
+   "why": "Cheap spells leave little to discard to the big draws."
+  },
+  "yard": {
+   "name": "Spells in the graveyard",
+   "why": "Used once, and once more."
+  },
+  "open": {
+   "name": "Through hexproof",
+   "why": "Without these a hexproof commander can't be taken."
+  },
+  "through": {
+   "name": "Damage that gets through",
+   "why": "Trample, evasion, blockers out of the way."
+  },
+  "arti": {
+   "name": "Artifacts",
+   "why": "Targets for the Trader, fuel for the Gargadon, power for Storm-Kiln Artist."
+  },
+  "shield": {
+   "name": "Keeping Loki alive",
+   "why": "He is the plan. Equipment, ward and indestructible for him."
+  },
+  "land": {
+   "name": "Mountains",
+   "why": "What Oliphaunt finds and the Palace looks for."
+  }
+ },
+ "cards": {
+  "Loki, God of Lies": {
+   "feeds": [
+    "loan"
+   ],
+   "needs": [
+    "aim",
+    "altar",
+    "keep",
+    "again",
+    "mana",
+    "hand",
+    "open",
+    "through",
+    "shield"
+   ]
+  },
+  "Abrade": {
+   "feeds": [
+    "aim",
+    "cast"
+   ]
+  },
+  "Ancestors' Aid": {
+   "feeds": [
+    "aim",
+    "cast",
+    "mana"
+   ]
+  },
+  "Ancestral Anger": {
+   "feeds": [
+    "aim",
+    "cast",
+    "yard",
+    "through"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Arcane Lighthouse": {
+   "feeds": [
+    "open"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana",
+    "arti"
+   ]
+  },
+  "Artist's Talent": {
+   "feeds": [
+    "hand",
+    "yard"
+   ],
+   "needs": [
+    "cast"
+   ]
+  },
+  "Bazaar Trader": {
+   "feeds": [
+    "keep"
+   ],
+   "needs": [
+    "loan"
+   ]
+  },
+  "Bender's Waterskin": {
+   "feeds": [
+    "mana",
+    "arti"
+   ]
+  },
+  "Blazing Crescendo": {
+   "feeds": [
+    "aim",
+    "cast"
+   ]
+  },
+  "Buried Ruin": {
+   "needs": [
+    "arti"
+   ]
+  },
+  "Cast into the Fire": {
+   "feeds": [
+    "aim"
+   ]
+  },
+  "Chaos Warp": {
+   "feeds": [
+    "aim"
+   ]
+  },
+  "Conjurer's Closet": {
+   "feeds": [
+    "keep"
+   ],
+   "needs": [
+    "loan",
+    "mana"
+   ]
+  },
+  "Crack the Earth": {
+   "feeds": [
+    "altar"
+   ],
+   "needs": [
+    "loan"
+   ]
+  },
+  "Crimson Wisps": {
+   "feeds": [
+    "aim",
+    "cast",
+    "empty"
+   ]
+  },
+  "Crowd's Favor": {
+   "feeds": [
+    "aim",
+    "cast",
+    "empty"
+   ]
+  },
+  "Crown of Flames": {
+   "feeds": [
+    "aim",
+    "again"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Dark-Dweller Oracle": {
+   "feeds": [
+    "altar",
+    "hand"
+   ],
+   "needs": [
+    "loan"
+   ]
+  },
+  "Detection Tower": {
+   "feeds": [
+    "open"
+   ]
+  },
+  "Electro, Assaulting Battery": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "cast",
+    "mana",
+    "shield"
+   ]
+  },
+  "Expedite": {
+   "feeds": [
+    "aim",
+    "cast",
+    "empty"
+   ]
+  },
+  "Fiery Mantle": {
+   "feeds": [
+    "aim",
+    "again"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Fire Nation Palace": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Fists of Flame": {
+   "feeds": [
+    "aim",
+    "cast",
+    "through"
+   ],
+   "needs": [
+    "hand"
+   ]
+  },
+  "Forgotten Cave": {},
+  "Ghitu Firebreathing": {
+   "feeds": [
+    "aim",
+    "again"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Glaring Spotlight": {
+   "feeds": [
+    "open",
+    "through"
+   ]
+  },
+  "Greater Gargadon": {
+   "feeds": [
+    "altar"
+   ],
+   "needs": [
+    "loan",
+    "arti"
+   ]
+  },
+  "Grenzo, Havoc Raiser": {
+   "needs": [
+    "loan",
+    "through"
+   ]
+  },
+  "Gut Shot": {
+   "feeds": [
+    "aim",
+    "cast",
+    "empty"
+   ]
+  },
+  "High Market": {
+   "feeds": [
+    "altar"
+   ],
+   "needs": [
+    "loan"
+   ]
+  },
+  "Humble Defector": {
+   "feeds": [
+    "hand"
+   ],
+   "needs": [
+    "aim",
+    "keep"
+   ]
+  },
+  "Impolite Entrance": {
+   "feeds": [
+    "aim",
+    "cast",
+    "through"
+   ]
+  },
+  "Infernal Plunge": {
+   "feeds": [
+    "altar",
+    "mana",
+    "empty"
+   ],
+   "needs": [
+    "loan"
+   ]
+  },
+  "Jabs, Mistress of Mockery": {
+   "needs": [
+    "loan",
+    "shield"
+   ]
+  },
+  "Kazuul's Fury": {
+   "feeds": [
+    "aim",
+    "altar"
+   ],
+   "needs": [
+    "loan"
+   ]
+  },
+  "Leather Armor": {
+   "feeds": [
+    "arti",
+    "shield"
+   ]
+  },
+  "Lightning Greaves": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Loki's Scepter": {
+   "feeds": [
+    "loan",
+    "mana",
+    "arti"
+   ],
+   "needs": [
+    "altar",
+    "keep",
+    "open"
+   ]
+  },
+  "Magda, the Hoardmaster": {
+   "feeds": [
+    "mana",
+    "arti"
+   ],
+   "needs": [
+    "aim",
+    "again"
+   ]
+  },
+  "Mana Geyser": {
+   "feeds": [
+    "mana",
+    "empty",
+    "yard"
+   ]
+  },
+  "Manhole Cover": {
+   "feeds": [
+    "arti",
+    "shield"
+   ]
+  },
+  "Mark of Fury": {
+   "feeds": [
+    "aim",
+    "again"
+   ]
+  },
+  "Might of the Meek": {
+   "feeds": [
+    "aim",
+    "cast",
+    "through"
+   ]
+  },
+  "Mountain": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Oliphaunt": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "loan",
+    "land"
+   ]
+  },
+  "Pinnacle Monk": {
+   "needs": [
+    "cast",
+    "mana",
+    "yard"
+   ]
+  },
+  "Playful Shove": {
+   "feeds": [
+    "aim",
+    "cast"
+   ]
+  },
+  "Psychotic Fury": {
+   "feeds": [
+    "aim",
+    "cast"
+   ]
+  },
+  "Raphael's Technique": {
+   "feeds": [
+    "hand",
+    "yard"
+   ],
+   "needs": [
+    "mana",
+    "empty",
+    "through"
+   ]
+  },
+  "Reckless Ransacking": {
+   "feeds": [
+    "aim",
+    "cast",
+    "mana"
+   ]
+  },
+  "Reforge the Soul": {
+   "feeds": [
+    "hand",
+    "yard"
+   ],
+   "needs": [
+    "mana",
+    "empty"
+   ]
+  },
+  "Renegade Tactics": {
+   "feeds": [
+    "aim",
+    "cast",
+    "through"
+   ]
+  },
+  "Return the Favor": {},
+  "Scavenger Grounds": {},
+  "Siege Smash": {
+   "feeds": [
+    "aim",
+    "cast",
+    "through"
+   ]
+  },
+  "Skullclamp": {
+   "feeds": [
+    "hand"
+   ],
+   "needs": [
+    "loan",
+    "altar"
+   ]
+  },
+  "Sluggishness": {
+   "feeds": [
+    "aim",
+    "again",
+    "through"
+   ]
+  },
+  "Smoke Bomb": {
+   "feeds": [
+    "through",
+    "shield"
+   ]
+  },
+  "Snort": {
+   "feeds": [
+    "hand",
+    "yard"
+   ],
+   "needs": [
+    "mana",
+    "empty"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana",
+    "empty",
+    "arti"
+   ]
+  },
+  "Soul-Guide Lantern": {
+   "feeds": [
+    "arti"
+   ]
+  },
+  "Spawning Pit": {
+   "feeds": [
+    "altar",
+    "arti"
+   ],
+   "needs": [
+    "loan"
+   ]
+  },
+  "Spikefield Hazard": {
+   "feeds": [
+    "aim",
+    "cast"
+   ]
+  },
+  "Storm-Kiln Artist": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "aim",
+    "cast",
+    "arti"
+   ]
+  },
+  "Sudden Breakthrough": {
+   "feeds": [
+    "aim",
+    "cast",
+    "mana"
+   ]
+  },
+  "Swiftfoot Boots": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Tablet of Discovery": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "cast"
+   ]
+  },
+  "Thud": {
+   "feeds": [
+    "aim",
+    "altar",
+    "yard"
+   ],
+   "needs": [
+    "loan"
+   ]
+  },
+  "Tyrite Sanctum": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Uphill Battle": {
+   "feeds": [
+    "through"
+   ]
+  },
+  "Volatile Fault": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "War Room": {
+   "feeds": [
+    "hand"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Will of the Jeskai": {
+   "feeds": [
+    "hand"
+   ],
+   "needs": [
+    "cast",
+    "mana",
+    "empty",
+    "yard"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Loki, God of Lies",
+    "Expedite",
+    "Thud"
+   ],
+   "text": "The basic turn for two or three spells: Expedite takes the best creature, it attacks, and in the second main phase Thud throws it at a player or at the next creature."
+  },
+  {
+   "cards": [
+    "Loki, God of Lies",
+    "Crimson Wisps",
+    "Bazaar Trader"
+   ],
+   "text": "Take a creature, then the Trader lets a target player gain control of it: you. That has no end, so it doesn't go home at the end of the turn. The Trader needs to have been out since your last turn."
+  },
+  {
+   "cards": [
+    "Loki, God of Lies",
+    "Impolite Entrance",
+    "Conjurer's Closet"
+   ],
+   "text": "Whatever you have on loan at your end step is exiled and returns under your control for good. One stolen creature a turn, as long as it isn't a token."
+  },
+  {
+   "cards": [
+    "Loki, God of Lies",
+    "Crown of Flames",
+    "Mark of Fury"
+   ],
+   "text": "Crown costs {R} and returns for {R}: two mana for each creature, as often as you can pay. Mark of Fury is a theft for {R} every turn and comes back by itself."
+  },
+  {
+   "cards": [
+    "Loki, God of Lies",
+    "Ghitu Firebreathing"
+   ],
+   "text": "The one of these Auras with flash: in another player's turn it takes an attacker out of combat, and for {R} it is back in your hand."
+  },
+  {
+   "cards": [
+    "Loki, God of Lies",
+    "Humble Defector",
+    "Expedite"
+   ],
+   "text": "Tap the Defector for two cards: an opponent gets him. A spell takes him back untapped and with haste, and he draws two more. The last time he stays away unless the Trader or the Closet keeps him."
+  },
+  {
+   "cards": [
+    "Loki, God of Lies",
+    "Magda, the Hoardmaster",
+    "Ghitu Firebreathing"
+   ],
+   "text": "A spell on somebody else's creature is a crime: a Treasure, once in every turn, other players' turns included. Three Treasures are a 4/4 Dragon with flying and haste."
+  },
+  {
+   "cards": [
+    "Storm-Kiln Artist",
+    "Loki, God of Lies",
+    "Ancestral Anger",
+    "Gut Shot"
+   ],
+   "text": "With the Artist each instant and sorcery gives a Treasure back, so the one-mana spells cost nothing and the turn goes on until the hand is empty."
+  },
+  {
+   "cards": [
+    "Jabs, Mistress of Mockery",
+    "Loki, God of Lies",
+    "Impolite Entrance"
+   ],
+   "text": "A creature you control but don't own triggers once more with Jabs: steal the creature with the best attack or damage trigger and use it twice."
+  },
+  {
+   "cards": [
+    "Loki, God of Lies",
+    "Greater Gargadon"
+   ],
+   "text": "Suspended for {R}, the Gargadon sacrifices for no mana at instant speed. Nothing you have taken has to go back, and a 9/7 arrives sooner."
+  },
+  {
+   "cards": [
+    "Skullclamp",
+    "Loki, God of Lies",
+    "High Market"
+   ],
+   "text": "Clamp what you have taken and sacrifice it: two cards, and its owner has lost it."
+  },
+  {
+   "cards": [
+    "Loki, God of Lies",
+    "Psychotic Fury"
+   ],
+   "text": "Double strike on another player's commander: only multicoloured creatures, and commander damage counts for that commander."
+  },
+  {
+   "cards": [
+    "Fists of Flame",
+    "Reforge the Soul",
+    "Loki, God of Lies"
+   ],
+   "text": "Every card you drew this turn is +1/+0 with trample. After a fresh hand of seven that is a lethal attacker."
+  },
+  {
+   "cards": [
+    "Conjurer's Closet",
+    "Pinnacle Monk"
+   ],
+   "text": "With nothing worth keeping, the Closet returns the Monk instead: a spell from the graveyard every turn."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Lightning Greaves",
+    "Loki, God of Lies"
+   ],
+   "text": "Shroud stops your own spells too: move the Greaves off a creature before you aim at it. The Boots don't have that problem on your own creatures."
+  },
+  {
+   "cards": [
+    "Smoke Bomb",
+    "Loki, God of Lies"
+   ],
+   "text": "While Smoke Bomb is out all creatures have shroud: it saves Loki, and it stops every theft."
+  },
+  {
+   "cards": [
+    "Cast into the Fire",
+    "Loki, God of Lies"
+   ],
+   "text": "With two targets Loki does nothing. Aim it at one."
+  },
+  {
+   "cards": [
+    "Abrade",
+    "Gut Shot",
+    "Playful Shove",
+    "Loki, God of Lies"
+   ],
+   "text": "They take the creature first, then the damage lands. A small one dies before it can attack."
+  },
+  {
+   "cards": [
+    "Raphael's Technique",
+    "Snort",
+    "Reforge the Soul"
+   ],
+   "text": "The others get new cards as well. Best when their hands are full and yours is empty."
+  },
+  {
+   "cards": [
+    "Crack the Earth",
+    "Loki, God of Lies"
+   ],
+   "text": "You sacrifice too: a creature on loan is the one to give."
+  }
+ ]
+}

@@ -3,6 +3,7 @@
 Only missing names are looked up. The Foundations Commander printing is preferred, then Scryfall's default.
 """
 import json, pathlib, time, urllib.parse, urllib.request
+from shown import shown
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 path = ROOT / "data/images.json"
 out = json.loads(path.read_text()) if path.exists() else {}
@@ -17,8 +18,8 @@ def call(url, body=None):
         raise
 
 names, tokens = set(), {}
-for f in (ROOT / "data/decks").glob("*.json"):
-    d = json.loads(f.read_text()); names |= set(d["cards"]) | {d["commander"]}
+for s in shown(ROOT):
+    d = json.loads((ROOT / f"data/decks/{s}.json").read_text()); names |= set(d["cards"]) | {d["commander"]}
 for f in (ROOT / "data/cards").glob("*.json"): tokens.update(json.loads(f.read_text()).get("tokens", {}))
 for extra in ({"set": "fdc"}, {}):
     todo = sorted(n for n in names if n not in out)
@@ -37,14 +38,16 @@ def second():
 if set(tokens) - set(out):
     for n, v in second():
         if n in tokens: out[n] = v
+# face-down cards: by the name of the card that covers them
+DOWN = {"Manifest 2/2": "/^manifest$/", "Morphed 2/2": "/^morph$/", "Noted Spell": "/^morph$/", "Disguised 2/2": '"a mysterious creature"'}
 for n, t in tokens.items():
     if n in out: continue
-    if n.startswith("Manifest"): t = {"type": "Card"}
+    if n in DOWN: t = {"type": "Card"}
     kind = [w for w in t["type"].split("— ")[-1].split()] if "—" in t["type"] else [n.split()[0]]
     q = "is:token -is:digital " + " ".join(f"t:{k}" for k in kind)
     pt = f' pow={t["pt"][0]} tou={t["pt"][1]}' if "pt" in t else ""
     col = " c=" + (t.get("colors") or "c").lower() if "Creature" in t["type"] else ""
-    if n.startswith("Manifest"): q = "is:token name:/^manifest$/"
+    if n in DOWN: q = f"is:token name:{DOWN[n]}"
     for query in (q + pt + col, q + pt, q + col, q):
         r = call("https://api.scryfall.com/cards/search?" + urllib.parse.urlencode({"q": query, "order": "released"}))
         if r["data"]:
