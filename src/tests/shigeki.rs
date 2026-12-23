@@ -410,6 +410,25 @@ fn mills_that_keep_a_card() {
     t.cast(0);
     assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (3, 2));
 }
+#[test]
+fn a_spawn_cannot_pay_for_a_play_on_itself() {
+    let mut t = pos(0, &[], &[], "command", &["Eldrazi Spawn 0/1", "Skateboard"]);
+    let (spawn, board) = (t.0.bf.iter().find(|m| m.card == t.c("Eldrazi Spawn 0/1")).unwrap().id, t.0.bf.iter().find(|m| m.card == t.c("Skateboard")).unwrap().id);
+    assert!(!t.0.legal(0, Action::Equip(board, spawn)));
+    t.put(0, "Forest", 1);
+    t.0.act(0, Action::Equip(board, spawn));
+    assert_eq!((at(&t, board).attached, t.0.mana_available(0)), (spawn, 1));
+    // sacrificed to a spell
+    let mut t = T::of("gornog");
+    t.put(0, "Mountain", 1);
+    let spawn = t.put(0, "Eldrazi Spawn 0/1", 1);
+    let c = t.c("Fling");
+    t.0.pl[0].hand = vec![c];
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), spawn as i32)));
+    t.put(0, "Mountain", 1);
+    t.0.act(0, Action::Cast(From::Hand(0), spawn as i32));
+    assert_eq!((t.n(0, "Eldrazi Spawn 0/1"), t.untapped(0)), (0, 0));
+}
 
 // ---- against the others
 #[test]

@@ -3849,7 +3849,7 @@ impl Game {
                 let hand = self.pl[p as usize].hand.len() as i32 - matches!(f, From::Hand(_)) as i32 - jump as i32;
                 if self.db.any_shigeki && p != self.active && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.own_turn_spells) { return false }
                 d.types & LAND == 0 && (hand >= d.r.discard_cost || d.r.or_life > 0 && self.pl[p as usize].life > d.r.or_life)
-                    && self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), 0)
+                    && self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), if d.r.sac_cost.is_some() { self.kept(x as u32) } else { 0 })
             }
             Action::Ability(id, k, x) => {
                 let Some(i) = self.idx(id) else { return false };
@@ -3989,7 +3989,7 @@ impl Game {
                 self.copies_paid = 0;
                 let (before, delved) = (self.casts, self.delve_cards(p, card, f, x));
                 let had = self.pl[p as usize].energy;
-                let mut haste = self.pay(p, &cost, Some(&v), 0);
+                let mut haste = self.pay(p, &cost, Some(&v), if d.r.sac_cost.is_some() { self.kept(x as u32) } else { 0 });
                 haste |= f == From::Top;
                 if let (1, Some(k)) = (x, &d.r.alt) {
                     let n = self.num(&k.tap.n, &self.ctx(p, v)) as usize;
