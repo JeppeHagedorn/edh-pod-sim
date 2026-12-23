@@ -621,3 +621,28 @@ fn swapping_cards_keeps_the_rest_of_the_shuffle() {
     assert!(moved.iter().all(|(a, b)| **a == cut && **b == add));
     assert!(t.0.def(add).r.tapped && !t.0.def(cut).r.tapped);
 }
+#[test]
+fn mana_to_spare_is_spent_on_what_is_left() {
+    // nobody to wear the Boots, no Dragons for the Crucible: still better on the battlefield than in hand
+    for (n, k) in [("Swiftfoot Boots", 2), ("Crucible of Fire", 4)] {
+        let mut t = T::new();
+        t.0.pl[0].hand.clear();
+        t.put(0, "Mountain", k);
+        t.hand(0, n);
+        t.0.phase = Phase::Main2;
+        t.0.main_phase();
+        assert_eq!(t.n(0, n), 1, "{n}");
+    }
+}
+#[test]
+fn a_heap_of_treasures_is_spent() {
+    let mut t = T::new();
+    t.0.pl[0].hand.clear();
+    t.0.pl[0].cmd_zone = false;
+    t.put(0, "Mountain", 1);
+    t.put(0, "Treasure", 9);
+    t.hand(0, "Outpost Siege");
+    t.0.phase = Phase::Main2;
+    t.0.main_phase();
+    assert_eq!(t.n(0, "Outpost Siege"), 1);
+}

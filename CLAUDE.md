@@ -71,3 +71,10 @@
   in one attack (`enough`, up to 150 permanents). An ability that makes tapped creatures (`sleeper`: Wickersmith's Tools) waits for the end step
   before its player's turn, and `save_for_end_step` keeps the mana for it.
 - A paired measurement needs only the games that a change can touch: `watch` the old version once, look in the log for what matters, play those again.
+- Waste (a sweep of 960 games for unused mana, cards held for turns, idle abilities, missed kills, bad blocks): after combat (`spare` in
+  `own`) a card with nothing to wait for (`Card.simple`, `Card.draws`) is never worth more in hand than on the battlefield, and a heap of
+  Treasures is worth less than its number; a permanent that fetches lands by its own sacrifice (`Card.fetches`) counts for part of them;
+  a 1-power deathtouch attacker kills a double blocker too. All 17 decks, one new seat against three old, fresh seeds: +0.60 +- 0.45 points
+  (5,975 games). The same rules before combat too showed no gain (+0.2 +- 0.8, then -0.5 +- 0.8 on other seeds): they push cards in front of better plays.
+- Tried and dropped: fewer chump blocks while 10 life or more is left (-0.03 +- 0.38), a leader's bonus for low life totals of the others
+  (+0.07 +- 0.70), cards of a colour without a source worth less (-0.08 +- 0.22).
