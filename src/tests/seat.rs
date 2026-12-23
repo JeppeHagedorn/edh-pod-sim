@@ -145,13 +145,16 @@ fn the_same_answer_for_all_of_them() {
     assert_eq!(g(&[Move::Same(vec![1])]), (vec![1, 1, 1], false));
 }
 /// `cargo test --profile quick many_seats -- --ignored --nocapture`: more of the same, and how many questions of each kind.
+/// (`FROM=5000 COUNT=100`: which seeds; `RANDOM=1`: only the random answers)
 #[test]
 #[ignore]
 fn many_seats() {
-    let from: u64 = std::env::var("FROM").ok().and_then(|x| x.parse().ok()).unwrap_or(1000);
+    let env = |k: &str, n: u64| std::env::var(k).ok().and_then(|x| x.parse().ok()).unwrap_or(n);
+    let (from, count) = (env("FROM", 1000), env("COUNT", 340));
     for (auto, stops) in [(false, 3), (true, 2)] {
+        if !auto && env("RANDOM", 0) == 1 { continue }
         let (mut n, mut won, mut turns, mut most) = (std::collections::BTreeMap::<String, usize>::new(), 0, 0, 0);
-        for seed in from..from + 340 {
+        for seed in from..from + count {
             let (pod, seat) = pod(seed);
             let a = if auto { Auto::Random(Rng(seed)) } else { Auto::Hints };
             let t = std::time::Instant::now();
@@ -166,6 +169,6 @@ fn many_seats() {
             turns += g.pl[seat as usize].out_turn.max(if g.pl[seat as usize].alive { g.turn } else { 0 });
             plays(seed, a, stops);
         }
-        println!("{} won {won} of 340, {:.1} rounds a game, at most {most} questions\n  {n:?}", if auto { "random" } else { "hints" }, turns as f32 / 1360.0);
+        println!("{} won {won} of {count}, {:.1} rounds a game, at most {most} questions\n  {n:?}", if auto { "random" } else { "hints" }, turns as f32 / 4.0 / count as f32);
     }
 }
