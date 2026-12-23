@@ -2971,7 +2971,7 @@ impl Game {
     fn sweep_answers(&mut self, fx: &'static Fx, c: &Ctx) {
         let small = match fx { Fx::Pump { t, .. } => self.num(t, c), Fx::Counters { n, .. } => self.num(n, c), _ => -1 };
         if small >= 0 { return }
-        let outlets = self.bf.iter().any(|m| !m.blank && self.acts(m).iter().any(|a| a.sac_f.is_some() || a.sac));
+        let outlets = self.any.birds && (0..self.pl.len() as u8).any(|q| !self.perches(q).is_empty()) || self.bf.iter().any(|m| !m.blank && self.acts(m).iter().any(|a| a.sac_f.is_some() || a.sac));
         let (later, edict) = (matches!(fx, Fx::Damage { .. } | Fx::Pump { .. }), matches!(fx, Fx::Sacrifice { .. }));
         if !outlets && (later || !self.seated()) { return }
         let (ctrl, src, it, that, x, n) = (c.ctrl, c.src, c.it, c.that, c.x, c.n);
@@ -2994,6 +2994,10 @@ impl Game {
                 continue
             }
             if !outlets || mine.is_empty() { continue }
+            if self.any.birds && !self.pl[q as usize].aegis.is_some() && q != c.ctrl {
+                self.perch_answer(q, &kill);
+                if self.pl[q as usize].aegis.is_some() { continue }
+            }
             // it kills q too (Repercussion): one creature less changes nothing, none at all may
             if !g.pl[q as usize].alive {
                 let mut h = self.probe();
@@ -3152,6 +3156,12 @@ impl Game {
                     _ => self.aim_removal(to, *how, c).map(|i| self.bf[i].id).into_iter().collect(),
                 };
                 // a sweeper: everyone may save their best creature
+                if self.any.birds && self.depth == 0 && matches!(to, Sel::Each(_)) {
+                    for q in self.opps(me) {
+                        if !ids.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == q)) { continue }
+                        self.perch_answer(q, &|g| for &x in &ids { if let Some(i) = g.idx(x) { if !(*how == How::Destroy && g.bf[i].kw & INDESTRUCTIBLE != 0) { g.go(i, *how) } } });
+                    }
+                }
                 if matches!(to, Sel::Each(_)) && *how == How::Destroy && self.depth == 0 {
                     self.sweeping = true;
                     for q in 0..self.pl.len() as u8 {

@@ -289,7 +289,7 @@ impl Game {
         if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= self.mana_available(p)) { v += 1.2 }
         // cards that can still be used from the graveyard
         if q.gy_cards {
-            v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
+            v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
         }
         if q.cmd_zone { v += 2.0 }
         // --- borg

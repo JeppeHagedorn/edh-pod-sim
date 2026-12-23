@@ -203,6 +203,29 @@ impl Game {
         true
     }
 
+    /// Perch Protection with the gift in q's hand, if it can be cast.
+    pub(super) fn perches(&self, q: u8) -> Vec<Action> {
+        if !self.any.birds { return vec![] }
+        let h = &self.pl[q as usize].hand;
+        (0..h.len()).filter(|&k| self.def(h[k]).r.spell.iter().any(|x| matches!(x, Fx::Perch))).map(|k| Action::Cast(From::Hand(k), 1)).filter(|&a| self.legal(q, a)).collect()
+    }
+    /// Many of q's permanents are about to go: does everything phase out instead?
+    pub(super) fn perch_answer(&mut self, q: u8, kill: &dyn Fn(&mut Game)) {
+        if self.depth > 0 || self.over || self.is_human(q) { return }
+        let Some(&a) = self.perches(q).first() else { return };
+        let w = self.weights(q);
+        let after = |a: Option<Action>| {
+            let mut g = self.probe();
+            if let Some(a) = a { g.act(q, a) }
+            kill(&mut g);
+            g.settle();
+            g.score(q, &w)
+        };
+        if after(Some(a)) <= after(None) + 0.5 { return }
+        say!(self, "  {} responds:", self.name(q));
+        self.act(q, a);
+    }
+
     // ---- combat
     /// Senu: a legendary creature of p's attacks and isn't blocked, so the card comes back from exile, attacking.
     pub(super) fn outriders(&mut self, p: u8, blocks: &mut Vec<(u32, u8, Vec<u32>)>) {
@@ -432,11 +455,13 @@ impl Game {
             }
             Fx::Perch => {
                 if c.x < 1 { return }
-                let value = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me).map(|i| self.perm_value(i)).sum();
+                // worth nearly what it was: lands and all
+                let before = self.own(me);
                 let (mut perms, rest): (Vec<Perm>, Vec<Perm>) = std::mem::take(&mut self.bf).into_iter().partition(|m| m.ctrl == me);
                 self.bf = rest;
                 for m in &mut perms { (m.attacking, m.blocking) = (None, false) }
                 say!(self, "    all permanents of {} phase out; nothing touches {} until their next turn", self.name(me), self.name(me));
+                let value = (before - self.own(me)).max(0.0) * 1.08;
                 self.phased.push(Phased { ctrl: me, perms, value });
                 self.pl[me as usize].aegis = Some(self.pl[me as usize].life);
             }

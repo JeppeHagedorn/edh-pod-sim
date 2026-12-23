@@ -41,6 +41,9 @@ fn sound(a: &Ask) {
 /// log, and all of them give the same game.
 fn plays(seed: u64, auto: Auto, stops: usize) -> Game {
     let (pod, seat) = pod(seed);
+    plays_in(pod, seat, seed, auto, stops)
+}
+pub(super) fn plays_in(pod: [&str; 4], seat: u8, seed: u64, auto: Auto, stops: usize) -> Game {
     let mut g = table(&pod, seed, seat, vec![], Some(auto));
     let h = g.human.take().unwrap();
     let (asks, log) = (h.auto.unwrap().1, g.log.clone().unwrap());

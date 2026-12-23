@@ -22,6 +22,7 @@ The five mono-coloured Foundations Commander precons, three newer precons with s
 | `alexios` | Alexios, Deimos of Kosmos (goes round the table) | mapped |
 | `lightpaws` | Light-Paws, Emperor's Voice (Auras) | mapped |
 | `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | mapped |
+| `kastral` | Kastral, the Windcrested (Birds) | mapped |
 
 ## Web page
 https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a

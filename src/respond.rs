@@ -222,6 +222,7 @@ impl Game {
             }
             if self.any.wear { out.extend(self.sheltered(*id, true).map(|x| x.0)) }
         }
+        out.extend(self.perches(q));
         // what protects: each card for everything if it covers everything, else for each of the best
         let dark = self.aiming || self.by_spell && self.by_colors & 6 != 0;
         for k in self.protectors(q) {
@@ -250,6 +251,12 @@ impl Game {
     fn best_rescue(&self, q: u8, ids: &[u32], acts: &[Action], kill: Option<&dyn Fn(&mut Game)>) -> Action {
         let uses: Vec<Action> = acts.iter().copied().filter(|&a| self.is_last_use(a)).collect();
         if let Some(a) = kill.filter(|_| !uses.is_empty()).and_then(|k| self.last_use(q, ids, k, uses)) { return a }
+        // (Perch Protection: only against many)
+        if let (Some(k), Some(&a)) = (kill, acts.iter().find(|a| self.perches(q).contains(a))) {
+            let w = self.weights(q);
+            let after = |a: Option<Action>| { let mut g = self.probe(); if let Some(a) = a { g.act(q, a) } k(&mut g); g.settle(); g.score(q, &w) };
+            if after(Some(a)) > after(None) + 0.5 { return a }
+        }
         let best = self.worth_most(ids)[0];
         let value = self.perm_value(self.idx(best).unwrap());
         if self.any.voltron {
@@ -258,7 +265,7 @@ impl Game {
             let can: Vec<usize> = self.finders(q, self.idx(best).unwrap()).into_iter().filter(|&k| acts.contains(&Action::Protect(k, best))).collect();
             if let Some(k) = self.best_finder(q, best, &can) { return Action::Protect(k, best) }
         }
-        for &a in acts.iter().filter(|&&a| !self.is_last_use(a)) {
+        for &a in acts.iter().filter(|&&a| !self.is_last_use(a) && !(matches!(a, Action::Cast(..)) && self.perches(q).contains(&a))) {
             let ok = match a {
                 Action::Protect(_, x) => x == best && value >= 5.0,
                 Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { ids.iter().filter_map(|&x| self.idx(x)).map(|i| self.perm_value(i)).sum::<f32>() >= 6.0 } else { value >= 5.0 },
@@ -280,6 +287,7 @@ impl Game {
     fn rescue_with(&mut self, q: u8, a: Action, ids: &[u32], best: u32) {
         match a {
             Action::Protect(..) => self.act(q, a),
+            Action::Cast(From::Hand(k), 1) if self.def(self.pl[q as usize].hand[k]).r.spell.iter().any(|x| matches!(x, Fx::Perch)) => { say!(self, "  {} responds:", self.name(q)); self.act(q, a) }
             Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { self.aside(q, k, ids) } else { self.flick_out(q, k, best); },
             Action::Cast(..) => {
                 // the one that comes back

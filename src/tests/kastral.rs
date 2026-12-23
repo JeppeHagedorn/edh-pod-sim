@@ -1,4 +1,5 @@
 use super::*;
+use super::seat_choices::other;
 
 const K: &str = "Kastral, the Windcrested";
 const BIRD: &str = "Kastral Bird";
@@ -379,6 +380,25 @@ fn perch_protection() {
     }
 }
 #[test]
+fn perch_protection_answers_a_wipe() {
+    for lands in [6, 5] {
+        let mut t = k(&[("Plains", lands)]);
+        t.put(0, K, 1);
+        t.put(0, BIRD, 4);
+        t.put(0, "Emeria Angel", 2);
+        t.hand(0, "Perch Protection");
+        t.put(1, "Mountain", 9);
+        t.0.active = 1;
+        t.0.pl[1].hand.clear();
+        t.hand(1, "Blasphemous Act");
+        t.0.act(1, Action::Cast(From::Hand(0), 0));
+        t.0.settle();
+        t.0.active = 0;
+        t.0.begin_turn();
+        assert_eq!((t.n(0, BIRD), t.n(0, "Perched Bird")), if lands == 6 { (4, 4) } else { (0, 0) });
+    }
+}
+#[test]
 fn winnowing_keeps_a_type() {
     let mut t = k(&[("Plains", 6)]);
     t.put(0, BIRD, 3);
@@ -531,4 +551,84 @@ fn kastral_games_are_sound() {
     conserved(["kastral", "gisa", "sai", "hermes"], 0..12);
     conserved(["kastral", "satya", "borg", "zaffai"], 20..30);
     conserved(["kastral"; 4], 40..52);
+}
+
+// ---- a person in the seat decides otherwise
+#[test]
+fn a_person_chooses_for_kastral() {
+    let hit = |t: &mut T| {
+        let c = t.put(0, K, 1);
+        t.hand(0, "Wingmate Roc");
+        t.hand(0, "Harrier Strix");
+        grave(t, 0, &["Kangee, Sky Warden"]);
+        t.hit(&[(c, 1)]);
+    };
+    let t = other("kastral", "Choose one", &["Draw a card"], hit);
+    assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (3, 1));
+    let t = other("kastral", "finality", &["Harrier Strix"], hit);
+    assert_eq!((t.n(0, "Harrier Strix"), t.0.pl[0].hand.len()), (1, 1));
+}
+#[test]
+fn a_person_plays_the_other_choices() {
+    let t = other("kastral", "gains double strike", &["Wingmate Roc"], |t| {
+        t.put(0, "Duelist's Heritage", 1);
+        let (a, c) = (t.put(0, "Emeria Angel", 1), t.put(0, "Wingmate Roc", 1));
+        t.hit(&[(a, 1), (c, 1)]);
+    });
+    assert_eq!(t.life(1), 40 - 3 - 6 - 0);
+    let t = other("kastral", "two colours", &["Red", "Green"], |t| {
+        t.put(0, "Plains", 5);
+        t.hand(0, "Seal of the Guildpact");
+        t.cast(0);
+    });
+    assert_eq!(t.0.spell_cost(0, t.c(K), From::Hand(0), 0).mv(), 5);
+    let t = other("kastral", "Return which", &["Judge's Familiar"], |t| {
+        t.put(0, "Jackdaw Savior", 1);
+        let a = t.put(0, "Emeria Angel", 1);
+        grave(t, 0, &["Spell Queller", "Judge's Familiar"]);
+        let i = t.0.idx(a).unwrap();
+        t.0.leave(i, How::Destroy);
+        t.0.settle();
+    });
+    assert_eq!(t.n(0, "Judge's Familiar"), 1);
+    let t = other("kastral", "draw a card", &["P2 lathliss and P3"], |t| {
+        t.put(0, "Plains", 3);
+        let s = t.put(0, "Gleaming Splendor", 1);
+        t.0.act(0, Action::Ability(s, 0, 0));
+    });
+    assert_eq!(t.0.pl[0].hand.len(), 0);
+    let t = other("kastral", "which creature stays", &["Emeria Angel"], |t| {
+        t.put(0, "Plains", 6);
+        t.put(0, BIRD, 7);
+        t.put(0, "Emeria Angel", 1);
+        t.hand(0, "Winnowing");
+        t.cast(0);
+    });
+    assert_eq!((t.n(0, BIRD), t.n(0, "Emeria Angel")), (0, 1));
+    let t = other("kastral", "Who takes an extra turn", &["player 3"], |t| {
+        t.put(0, "Plains", 6);
+        t.put(1, DRAGON, 1);
+        t.hand(0, "Perch Protection");
+        t.cast(1);
+    });
+    assert_eq!(t.0.extra_turns, vec![3]);
+    let t = other("kastral", "Which player?", &["player 2"], |t| {
+        t.put(0, "Plains", 3);
+        let _ = (t.put(0, BIRD, 1), t.put(2, BIRD, 1));
+        t.hand(0, "Collective Effort");
+        t.cast(4);
+    });
+    assert_eq!(t.0.bf.iter().find(|m| m.counters == 1).unwrap().ctrl, 2);
+}
+#[test]
+fn a_person_with_this_deck() {
+    const ALL: [&str; 17] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki"];
+    let n: u64 = std::env::var("COUNT").ok().and_then(|x| x.parse().ok()).unwrap_or(3);
+    for seed in 300..300 + n {
+        let seat = (seed % 4) as u8;
+        let mut pod = [0, 2, 5, 9].map(|j| ALL[(seed as usize * 3 + j) % 17]);
+        pod[seat as usize] = "kastral";
+        super::seat::plays_in(pod, seat, seed, crate::human::Auto::Hints, 4);
+        super::seat::plays_in(pod, seat, seed + 1000, crate::human::Auto::Random(Rng(seed)), 4);
+    }
 }
