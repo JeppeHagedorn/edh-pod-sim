@@ -6,7 +6,7 @@ const store = {
   set: (k, v) => { try { localStorage.setItem("podsim." + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
 const COLOR = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
-let site, cards, pool = [], D = {};
+let site, cards, oracle = {}, pool = [], D = {}, Seat;
 // Browsers keep the page for ten minutes: every file carries the build's version, and an old page loads the new one.
 const V = new URL(import.meta.url).search;
 fetch("version.txt", { cache: "no-store" }).then((r) => r.ok ? r.text() : "").then((v) => {
@@ -26,7 +26,7 @@ class Engine {
 }
 /** Plays n games spread over the workers; `tick(games so far)` as they come in. `alive()` false stops it. */
 async function simulate(decks, from, n, tick, alive = () => true, mc = null) {
-  const all = [], size = mc ? 1 : Math.max(10, Math.min(100, Math.ceil(n / 40)));
+  const all = [], size = mc ? 1 : Math.max(5, Math.min(20, Math.ceil(n / 80)));
   let k = 0;
   await Promise.all(pool.map(async (e) => {
     while (k < n && alive()) {
@@ -87,32 +87,68 @@ function showCards(title, names) {
   dlg.innerHTML = head(title) + (names.length ? `<div class="cards">${names.map((n) => `<figure><img loading="lazy" src="${img(n)}" alt="${esc(n)}"></figure>`).join("")}</div>` : `<p class="dim">No cards here.</p>`);
   dlg.showModal();
 }
+/** One card, large, with its rules and what the engine does differently. */
+function read(name) {
+  const c = cards.find((c) => c[0] === name), o = oracle[name];
+  zoom.hidden = true;
+  dlg.innerHTML = head(name) + `<div class="read">${img(name) ? `<img src="${img(name)}" alt="">` : ""}<div>${o ? `<p><b>${esc(o.type)}</b> ${pips(esc(o.cost))}</p>${o.text.split("\n").map((l) => `<p>${pips(esc(l))}</p>`).join("")}` : ""}${c?.[4] ? `<p class="dim">Differs here: ${esc(c[4])}.</p>` : ""}</div></div>`;
+  dlg.open || dlg.showModal();
+}
+const pips = (h) => h.replace(/\{([^{}]{1,3})\}/g, (_, x) => `<i class="pip p${x.replace(/\W/g, "")}">${x === "T" ? "↷" : x}</i>`);
+// a long press reads a card
+{
+  let t = 0, held = false, x = 0, y = 0;
+  addEventListener("pointerdown", (e) => {
+    held = false; clearTimeout(t);
+    const c = e.pointerType === "touch" && !dlg.open && e.target.closest?.("[data-card]"); if (!c) return;
+    [x, y] = [e.clientX, e.clientY]; t = setTimeout(() => { held = true; read(c.dataset.card); }, 450);
+  }, true);
+  addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) clearTimeout(t); }, true);
+  for (const k of ["pointerup", "pointercancel", "scroll"]) addEventListener(k, () => clearTimeout(t), true);
+  addEventListener("click", (e) => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  addEventListener("contextmenu", (e) => { if (G && e.target.closest?.("[data-card]") && matchMedia("(pointer:coarse)").matches) e.preventDefault(); });
+}
 let toastT; const toast = (t) => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2200); };
 
 // ---- lobby
-let odds = null, lobbyRun = 0;
+let odds = null, lobbyRun = 0, oddsDone = false;
 const purse = () => { $("#purse").textContent = `${store.get("purse", 1000).toLocaleString("en")} points`; };
+let mine = store.get("mine", 0);
 function drawLobby() {
-  paint(pod);
-  $("#seats").innerHTML = pod.map((s, i) => `<section class="seat" style="${col(s)};${art(D[s].commander)}">
-    <button class="swap" data-swap="${i}">Change</button>
+  paint(pod); if (!(mine >= 0 && mine < 4)) mine = 0;
+  const all = Object.keys(D).sort((a, b) => short(a).localeCompare(short(b)));
+  $("#roster").innerHTML = all.map((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s))}</span></button>`).join("");
+  $("#sit").textContent = `Play as ${short(pod[mine])}`;
+  $("#seats").innerHTML = pod.map((s, i) => `<section class="seat${i === mine ? " mine" : ""}" style="${col(s)};${art(D[s].commander)}">
+    ${i === mine ? `<b class="you">Your deck</b>` : `<button class="swap" data-swap="${i}">Change</button>`}
     <div><h2>${esc(D[s].commander)}</h2><span>${esc(D[s].name)}</span>
     <span class="odds">${odds ? Math.round(100 * odds[i]) + "%" : "…"} <small>to win</small></span>
     <span class="two"><button data-back="${i}">Back it</button><button data-sit="${i}">Play it</button></span></div></section>`).join("");
   $("#seed").value = seed;
   purse();
 }
+$("#roster").onclick = (e) => {
+  const s = e.target.closest("button")?.dataset.s; if (!s) return;
+  // a deck that is at the table already keeps its place
+  if (pod.includes(s)) mine = pod.indexOf(s); else { pod[mine] = s; }
+  store.set("mine", mine); podChanged(); $(`#roster [data-s="${s}"]`).focus({ preventScroll: true });
+};
+$("#sit").onclick = () => deal({ seat: mine });
+$("#others").onclick = () => {
+  const l = Object.keys(D).filter((s) => s !== pod[mine]).map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]);
+  pod = pod.map((s, i) => i === mine ? s : l.pop()[1]); newSeed(); podChanged();
+};
 async function lobbyOdds() {
-  const me = ++lobbyRun; odds = null; drawLobby();
+  const me = ++lobbyRun; odds = null; oddsDone = false; drawLobby();
   const n = 400, on = () => me === lobbyRun;
   const show = (g) => { odds = pod.map((_, i) => share(g, i)); $$(".odds").forEach((e, i) => { e.firstChild.data = `${Math.round(100 * odds[i])}% `; }); $("#oddsnote").textContent = `Odds from ${g.length} quick games`; };
-  try { await simulate([...pod], 700000, n, show, on); } catch (e) { toast(e.message); }
+  try { await simulate([...pod], 700000, n, show, on); if (on()) oddsDone = true; } catch (e) { toast(e.message); }
 }
 $("#seats").addEventListener("click", (e) => {
   const d = e.target.dataset;
   if (d.swap) pickDeck((s) => { pod[+d.swap] = s; podChanged(); });
   if (d.back) deal({ back: +d.back });
-  if (d.sit) deal({ seat: +d.sit });
+  if (d.sit) { store.set("mine", mine = +d.sit); deal({ seat: mine }); }
 });
 function pickDeck(then) {
   dlg.innerHTML = head("Choose a deck") + `<div class="picks">${Object.keys(D).map((s) => `<button data-s="${s}" style="${art(D[s].commander)}">${esc(D[s].commander)}</button>`).join("")}</div>`;
@@ -128,7 +164,7 @@ $("#deal").onclick = () => deal({});
 // ---- a game at the table
 const SPEED = [2.4, 1.5, 1, .5, .2];
 async function deal({ back = null, seat = null, at = 0, mc = $("#pilot").value ? mcFor(() => true) : null }) {
-  stop();
+  stop(); lobbyRun++; run++; halted?.(); // the engines are for the game now
   G = { pod: [...pod], seed, seat, back, mc, tape: [], think: 1, moves: [], log: [], snaps: [], i: 0, ask: null, winner: null, odds: odds ? [...odds] : null };
   try { await fetchGame(); } catch (e) { return toast(e.message); }
   location.hash = `pod=${G.pod}&seed=${seed}${seat === null ? "" : `&seat=${seat}`}${mc ? `&mc=${mc.decks.map(Number).join("")}${mc.rollouts === 12 ? "&r=12" : ""}` : ""}`;
@@ -168,18 +204,23 @@ async function fetchGame(from = 0) {
   G.re = new RegExp(`P([1-4]) (?:${Object.keys(D).join("|")})|(${n.sort((a, b) => b.length - a.length).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
 }
 const who = (p) => `<span class="p" style="${col(G.slug[p])}">${esc(G.label[p])}</span>`;
+/** The engine's words with players and cards marked up. */
+function say(s) {
+  let out = "", last = 0;
+  for (const m of s.matchAll(G.re)) {
+    out += esc(s.slice(last, m.index)); last = m.index + m[0].length;
+    out += m[1] ? who(m[1] - 1) : `<span class="c" data-card="${esc(m[2])}">${esc(m[2])}</span>`;
+  }
+  return pips(out + esc(s.slice(last)));
+}
+const plain = (s) => s.replace(new RegExp(`P([1-4])(?: (?:${Object.keys(D).join("|")}))?(?![\\w/])`, "g"), (_, p) => G.label[p - 1]);
 function line(s) {
   const t = s.match(/^== turn (\d+) \(round (\d+)\) P(\d)/);
   if (t) return { cls: "turn", html: `Round ${t[2]}: ${who(t[3] - 1)}`, turn: true, wait: 700 };
   if (/^\s*hand:/.test(s)) return null;
   const pad = s.match(/^ */)[0].length;
   s = s.replace(/\*{3} ?/g, "");
-  let out = "", last = 0;
-  for (const m of s.matchAll(G.re)) {
-    out += esc(s.slice(last, m.index)); last = m.index + m[0].length;
-    out += m[1] ? who(m[1] - 1) : `<span class="c" data-card="${esc(m[2])}">${esc(m[2])}</span>`;
-  }
-  out = (out + esc(s.slice(last))).trim();
+  const out = say(s).trim();
   const mc = s.match(/^\s*\[(MC .+)\]$/);
   if (mc) return { cls: "sub", html: out.trim().replace(/^\[MC (.+)\]$/, "Monte Carlo $1"), wait: 700 };
   const act = /^\s*(cast|attack|activate|equip|cycle|land:)/.test(s);
@@ -196,7 +237,7 @@ function play() {
     if (!playing) return;
     step(1);
     if (G.i >= G.log.length) { if (G.thinking) return wait(); return stop(); }
-    timer = setTimeout(tick, (line(G.log[G.i - 1])?.wait ?? 0) * SPEED[$("#speed").value]);
+    timer = setTimeout(tick, (line(G.log[G.i - 1])?.wait ?? 0) * SPEED[$("#speed").value] * (G.me != null && G.snaps[G.i].active === G.me ? .4 : 1));
   };
   clearTimeout(timer); timer = setTimeout(tick, 250);
 }
@@ -216,14 +257,14 @@ function turnStep(d) {
 function tiles(s, list, key) {
   const old = new Set((G.prev || s).bf.map((m) => m[0])), group = new Map();
   for (const m of list) {
-    const k = m[6] >= 0 || m[7] ? m[0] : [m[1], m[3], m[4], m[5], m[8], m[9]].join();
+    const k = m[6] >= 0 || m[7] ? m[0] : [m[1], m[3], m[4], m[5], m[8], m[9], Seat.tile(m[0])].join();
     group.has(k) ? group.get(k).push(m) : group.set(k, [m]);
   }
   return [...group.values()].map((g) => {
-    const m = g[0], n = cname(m[1]), to = m[7] && s.bf.find((x) => x[0] === m[7]);
+    const m = g[0], n = cname(m[1]), [lit = "", says = ""] = Seat.tile(m[0]) ?? [], to = m[7] && s.bf.find((x) => x[0] === m[7]);
     const mark = g.length > 1 ? `×${g.length}` : m[9] ? `${m[9]}●` : m[8] ? `${m[8] > 0 ? "+" : ""}${m[8]}` : "";
-    return `<button class="perm${m[3] ? " tapped" : ""}${m[6] >= 0 ? " attack" : ""}${old.has(m[0]) ? "" : " new"}" data-card="${esc(n)}" data-id="${m[0]}"${m[6] >= 0 ? ` data-to="${m[6]}"` : ""} style="${art(n)}" aria-label="${esc(n)}${m[3] ? ", tapped" : ""}">
-      <em>${to ? `on ${esc(cname(to[1]))}` : esc(n)}</em>${m[10] ? `<u>${m[4]}/${m[5]}</u>` : ""}${mark ? `<s>${mark}</s>` : ""}</button>`;
+    return `<button class="perm${m[3] ? " tapped" : ""}${m[6] >= 0 ? " attack" : ""}${old.has(m[0]) ? "" : " new"}${lit && ` lit ${lit}`}" data-card="${esc(n)}" data-ids="${g.map((x) => x[0])}"${m[6] >= 0 ? ` data-to="${m[6]}"` : ""} style="${art(n)}" aria-label="${esc(n)}${m[3] ? ", tapped" : ""}${lit ? `, ${{ can: "can be used", target: "can be chosen", chosen: "chosen", foe: "attacks you" }[lit]}` : ""}">
+      <em>${says ? esc(says) : to ? `on ${esc(cname(to[1]))}` : esc(n)}</em>${m[10] ? `<u>${m[4]}/${m[5]}</u>` : ""}${mark ? `<s>${mark}</s>` : ""}</button>`;
   }).join("");
 }
 function mat(s, p) {
@@ -231,7 +272,7 @@ function mat(s, p) {
   const land = (m) => cards[m[1]][1] === "land" && !m[10];
   const c = mine.filter((m) => m[10]), o = mine.filter((m) => !m[10] && !land(m)), l = mine.filter(land);
   const hide = G.me != null && p !== G.me && !G.done;
-  return `<section class="mat${s.active === p ? " active" : ""}${q.alive ? "" : " dead"}${c.length + o.length > 12 ? " full" : ""}" style="${col(G.slug[p])}" data-p="${p}">
+  return `<section class="mat${s.active === p ? " active" : ""}${q.alive ? "" : " dead"} ${Seat.mat(p)}${c.length + o.length > 12 ? " full" : ""}" style="${col(G.slug[p])}" data-p="${p}">
     <div class="who">${face(G.slug[p])}<div><b>${esc(G.label[p])}</b><span>${!q.alive ? "out" : p === G.me ? "you" : s.monarch === p ? "monarch" : q.cmd ? "commander ready" : ""}${q.energy && q.alive ? ` ⚡${q.energy}` : ""}</span></div>
     <div class="zones"><button data-zone="hand"${hide ? " disabled" : ""}>Hand ${q.hand.length}</button><button data-zone="gy">Grave ${q.gy.length}</button></div>
     <div class="life">${Math.max(q.life, -99)}${d ? `<i class="${d > 0 ? "up" : "down"}">${d > 0 ? "+" : "−"}${Math.abs(d)}</i>` : ""}</div></div>
@@ -239,6 +280,8 @@ function mat(s, p) {
 }
 function render() {
   const s = G.snaps[G.i], end = G.i >= G.log.length;
+  if (G.me != null && end && G.ask) Seat.open(G.ask, s, G.me, G.moves.length); else Seat.close();
+  const at = document.activeElement?.closest?.("#mats .perm")?.dataset.ids.split(",")[0];
   // clockwise: top left, top right, bottom right, bottom left (you)
   const first = G.me == null ? 0 : (G.me + 1) % 4, order = [0, 1, 3, 2].map((k) => (first + k) % 4);
   // only what changed is redrawn, so a click during playback doesn't lose its target
@@ -252,6 +295,7 @@ function render() {
     el.innerHTML = h; el.html = h;
     $(".field", el).scrollTop = y;
   });
+  if (at && !document.activeElement?.closest("#mats")) $$("#mats .perm").find((t) => t.dataset.ids.split(",").includes(at))?.focus({ preventScroll: true });
   drawArrows(); drawLog(); drawLives(); drawDock(s, end);
   const over = end && G.done;
   $("#end").hidden = !over || G.peek;
@@ -261,10 +305,17 @@ function drawArrows() {
   const box = $("#felt").getBoundingClientRect();
   $("#arrows").innerHTML = $$("#mats [data-to]").map((a) => {
     const f = a.getBoundingClientRect(), t = $(`.mat[data-p="${a.dataset.to}"] .life`).getBoundingClientRect();
-    const [x, y, u, v] = [f.x + f.width / 2 - box.x, f.y + f.height / 2 - box.y, t.x - 4 - box.x, t.y + t.height / 2 - box.y];
-    const mx = (x + u) / 2 + (v - y) * .08, my = (y + v) / 2 - (u - x) * .06;
-    return `<path d="M${x} ${y}Q${mx} ${my} ${u} ${v}" fill="none" stroke="#ffd27a" stroke-width="3" stroke-linecap="round" opacity=".85"/><circle cx="${u}" cy="${v}" r="7" fill="#ffd27a"/>`;
+    return arrow(f, t, box);
+  }).join("") + Seat.links().map(([a, p, b]) => {
+    const f = tileOf(a), t = p == null ? tileOf(b) : $(`.mat[data-p="${p}"] .life`); if (!f || !t) return "";
+    return arrow(f.getBoundingClientRect(), t.getBoundingClientRect(), box, p == null ? "#8fe3a8" : "#ffd27a", p == null);
   }).join("");
+}
+const tileOf = (id) => $$("#mats .perm").find((t) => t.dataset.ids.split(",").includes(String(id)));
+function arrow(f, t, box, color = "#ffd27a", mid = false) {
+    const [x, y, u, v] = [f.x + f.width / 2 - box.x, f.y + f.height / 2 - box.y, (mid ? t.x + t.width / 2 : t.x - 4) - box.x, t.y + t.height / 2 - box.y];
+    const mx = (x + u) / 2 + (v - y) * .08, my = (y + v) / 2 - (u - x) * .06;
+    return `<path d="M${x} ${y}Q${mx} ${my} ${u} ${v}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" opacity=".85"/><circle cx="${u}" cy="${v}" r="7" fill="${color}"/>`;
 }
 function drawLog() {
   const el = $("#log");
@@ -295,38 +346,33 @@ function drawLives() {
   svg.onpointerdown = (e) => { svg.setPointerCapture(e.pointerId); to(e); };
   svg.onpointermove = (e) => { if (svg.hasPointerCapture(e.pointerId)) to(e); };
 }
-// "Go to combat" turns into "End turn" in the same place: a double tap must not press both
-$("#dock").addEventListener("click", (e) => { if (G?.ask && performance.now() - G.askedAt < 300) e.stopPropagation(); }, true);
 $("#mats").addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.target.closest("button")) stop(); });
 $("#mats").addEventListener("click", (e) => {
   const z = e.target.closest("[data-zone]"), c = e.target.closest(".perm");
   if (z) {
     const p = +z.closest(".mat").dataset.p, s = G.snaps[G.i];
     stop(); showCards(`${G.label[p]}'s ${z.dataset.zone === "hand" ? "hand" : "graveyard"}`, s.pl[p][z.dataset.zone].map(cname));
-  } else if (c) { stop(); showCards(c.dataset.card, [c.dataset.card]); }
+  } else if (c) { if (!Seat.clickPerm(c.dataset.ids.split(",").map(Number))) { stop(); read(c.dataset.card); } }
+  else { const m = e.target.closest(".mat"); if (m) Seat.clickPlayer(+m.dataset.p); }
 });
 
-// ---- your decisions
+// ---- your decisions (seat.js); without a question the panel shows a hand
 function drawDock(s, end) {
   const el = $("#dock"), p = G.me ?? s.active;
-  if (G.me == null || !end || !G.ask) {
-    const h = s.pl[p].hand;
-    el.onclick = null;
-    const html = `<div class="ask" style="flex:0 0 auto;min-width:0"><h3>${G.me == null ? `${esc(G.label[p])}'s hand` : "Your hand"}</h3>${G.me != null && !end ? `<button id="skip">Skip to my move</button>` : ""}${end && G.thinking ? `<p class="dim">Thinking…</p>` : ""}</div><div class="hand">${h.map((c) => `<img src="${img(cname(c), "small")}" alt="${esc(cname(c))}" data-card="${esc(cname(c))}">`).join("")}</div>`;
-    if (el.html !== html) { el.innerHTML = html; el.html = html; }
-    return;
-  }
-  el.html = "";
-  if (G.asked !== G.ask) { G.asked = G.ask; G.to = null; G.askedAt = performance.now(); }
-  ({ act: askMain, pick: askPick, attack: askAttack, block: askBlock })[G.ask.ask](el, s);
-  const u = $("#undo", el); if (u) { u.disabled = !G.moves.length; u.onclick = undo; }
+  if (Seat.asking) return Seat.draw();
+  el.classList.remove("busy");
+  const html = `${Seat.hand(s, p)}<div class="panel"><div class="q"><div class="t"><h3>${G.me == null ? `${esc(G.label[p])}'s hand` : end ? "Your hand" : s.active === p ? "Your turn" : `${esc(G.label[s.active])}'s turn`}</h3>${end && G.thinking ? "<p>Thinking…</p>" : ""}</div>
+    <div class="acts">${G.me != null && !end ? `<button id="skip" class="main">Skip to my move</button>` : ""}${G.me != null && G.moves.length ? `<button id="unmove" class="low">Undo</button>` : ""}</div></div></div>`;
+  if (el.html !== html) { el.innerHTML = html; el.html = html; }
 }
-$("#dock").addEventListener("click", (e) => { if (e.target.id === "skip") { stop(); go(G.log.length); } });
+/** Something was chosen or let go of: nothing on the table is new. */
+function redraw() { G.prev = G.snaps[G.i]; render(); }
+$("#dock").addEventListener("click", (e) => { if (e.target.id === "skip") { stop(); go(G.log.length); } else if (e.target.id === "unmove") { stop(); undo(); } });
 async function move(m) {
   if (G.busy) return; G.busy = true;
   const from = G.log.length;
   G.moves.push(m);
-  try { await fetchGame(from); G.peek = false; play(); thinkOn(); } catch (e) { G.moves.pop(); toast(e.message); } finally { G.busy = false; }
+  try { await fetchGame(from); G.peek = false; play(); thinkOn(); } catch (e) { G.moves.pop(); $("#dock").classList.remove("busy"); toast(e.message); } finally { G.busy = false; }
 }
 async function undo() {
   if (G.busy || !G.moves.length) return; G.busy = true;
@@ -334,90 +380,12 @@ async function undo() {
   G.tape = G.tape.filter((t) => t[0] <= G.moves.length);
   try { await fetchGame(); G.logged = 0; $("#log").innerHTML = ""; G.prev = null; go(G.log.length); thinkOn(); } catch (e) { toast(e.message); } finally { G.busy = false; }
 }
-function askMain(el, s) {
-  const a = G.ask, ch = a.choices.map((c, i) => ({ ...c, i })), hand = s.pl[G.me].hand;
-  const mine = (c) => (c.kind === "land" || c.kind === "cast" || c.kind === "cycle") && !/command zone|from exile|graveyard|top of/.test(c.how);
-  const label = (c) => c.kind === "pass" ? ({ main1: "Go to combat", main2: "End turn" }[a.when] ?? "Pass") : `${c.kind === "land" ? "Play " : c.kind === "cycle" ? "Cycle " : c.kind === "ability" ? "Use " : ""}${cname(c.card)}${c.how ? ` (${c.how})` : ""}${c.cost ? ` for ${c.cost}` : ""}`;
-  const btn = (c) => `<button data-i="${c.i}"${c.card != null ? ` data-card="${esc(cname(c.card))}"` : ""} class="${c.kind === "pass" ? "main" : ""}${c.i === a.hint ? " hinted" : ""}">${esc(label(c))}</button>`;
-  const rest = ch.filter((c) => c.kind !== "pass" && !mine(c));
-  el.innerHTML = `<div class="hand">${hand.map((c) => { const o = ch.filter((x) => x.card === c && mine(x)); return `<button data-hand="${c}" class="${o.length ? "can" : ""}" data-card="${esc(cname(c))}" aria-label="${esc(cname(c))}"><img src="${img(cname(c), "small")}" alt=""></button>`; }).join("")}</div>
-    <div class="ask"><h3>${{ main1: "Your main phase", main2: "After combat" }[a.when] ?? esc(a.title || "Do you respond?")}</h3><div class="row">${btn(ch[0])}${ch[a.hint].kind !== "pass" && mine(ch[a.hint]) ? btn(ch[a.hint]) : ""}<button id="undo">Undo</button></div>${rest.length ? `<div class="row">${rest.map(btn).join("")}</div>` : ""}</div>`;
-  el.onclick = (e) => {
-    const b = e.target.closest("button"); if (!b || !G.ask) return;
-    if (b.dataset.i) return move({ act: +b.dataset.i });
-    if (b.dataset.hand) {
-      const o = ch.filter((x) => x.card === +b.dataset.hand && mine(x));
-      if (o.length === 1) move({ act: o[0].i });
-      else if (o.length) {
-        dlg.innerHTML = head(cname(o[0].card)) + `<div class="opts">${o.map(btn).join("")}</div>`;
-        $(".opts", dlg).onclick = (x) => { const i = x.target.dataset.i; if (i) { dlg.close(); move({ act: +i }); } };
-        dlg.showModal();
-      }
-    }
-  };
-}
-/** One or more of anything: the hand stays in view, the options are buttons. */
-function askPick(el, s) {
-  const a = G.ask, on = G.to ??= new Set(), one = a.min === 1 && a.max === 1;
-  const label = (o) => [o.card != null ? cname(o.card) : o.player != null ? G.label[o.player] : "", o.perm != null ? `of ${G.label[s.bf.find((m) => m[0] === o.perm)?.[2]] ?? "?"}` : "", o.text].filter(Boolean).join(" ");
-  const draw = () => {
-    el.innerHTML = `<div class="hand">${s.pl[G.me].hand.map((c) => `<img src="${img(cname(c), "small")}" alt="${esc(cname(c))}" data-card="${esc(cname(c))}">`).join("")}</div>
-      <div class="ask"><h3>${esc(a.title)}${a.card != null ? ` (${esc(cname(a.card))})` : ""}</h3><div class="row">${a.options.map((o, i) => `<button data-i="${i}"${o.card != null ? ` data-card="${esc(cname(o.card))}"` : ""} class="${on.has(i) ? "main" : ""}${a.hint.includes(i) ? " hinted" : ""}">${esc(label(o))}</button>`).join("")}</div>
-      <div class="row">${one ? "" : `<button id="ok" class="main"${on.size < a.min || on.size > a.max ? " disabled" : ""}>Done</button>`}<button id="undo">Undo</button></div></div>`;
-    $("#undo", el).onclick = () => { G.to = null; undo(); };
-  };
-  draw();
-  el.onclick = (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    if (b.id === "ok" || one && b.dataset.i) { G.to = null; return move({ pick: one ? [+b.dataset.i] : [...on] }); }
-    if (!b.dataset.i) return;
-    const i = +b.dataset.i; if (!on.delete(i)) on.add(i);
-    draw();
-  };
-}
-function askAttack(el, s) {
-  const a = G.ask; const to = G.to ??= new Map();
-  const tile = (id) => tiles(s, s.bf.filter((m) => m[0] === id));
-  const draw = () => {
-    const x0 = $(".plan", el)?.scrollLeft || 0;
-    el.innerHTML = `<div class="ask" style="flex:0 0 auto"><h3>Who attacks whom?</h3><div class="row"><button class="main" id="ok">${to.size ? `Attack with ${to.size}` : "No attack"}</button><button id="plan">Pilot's plan</button><button id="undo">Undo</button></div>
-      <div class="row">${a.opps.map((q) => `<button data-all="${q}">All at ${esc(G.label[q])}</button>`).join("")}</div></div>
-      <div class="plan">${a.can.map((id) => `<div>${tile(id)}<div class="to">${a.opps.map((q) => `<button data-id="${id}" data-q="${q}" class="${to.get(id) === q ? "on" : ""}" style="${art(D[G.slug[q]].commander)}" aria-label="Attack ${esc(G.label[q])}" title="${esc(G.label[q])}"></button>`).join("")}</div></div>`).join("")}</div>`;
-    $(".plan", el).scrollLeft = x0;
-    $("#undo", el).onclick = () => { G.to = null; undo(); };
-  };
-  draw();
-  el.onclick = (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    if (b.id === "ok") { G.to = null; return move({ attack: [...to] }); }
-    if (b.id === "plan") { to.clear(); a.hint.forEach(([i, q]) => to.set(i, q)); }
-    else if (b.dataset.all) { const q = +b.dataset.all, all = a.can.every((i) => to.get(i) === q); a.can.forEach((i) => all ? to.delete(i) : to.set(i, q)); }
-    else if (b.dataset.q) { const i = +b.dataset.id, q = +b.dataset.q; to.get(i) === q ? to.delete(i) : to.set(i, q); }
-    else return;
-    draw();
-  };
-}
-function askBlock(el, s) {
-  const a = G.ask, by = G.to ??= new Map(), m = (id) => s.bf.find((x) => x[0] === id);
-  const nm = (id) => `${cname(m(id)[1])} ${m(id)[4]}/${m(id)[5]}`;
-  const draw = () => {
-    const x0 = $(".plan", el)?.scrollLeft || 0;
-    const through = a.attackers.filter(([x]) => ![...by.values()].includes(x)).reduce((n, [x]) => n + Math.max(m(x)[4], 0), 0);
-    el.innerHTML = `<div class="ask" style="flex:0 0 auto"><h3>You are attacked</h3><p>${through} unblocked damage${through >= s.pl[G.me].life ? ", which kills you" : ""}.</p><div class="row"><button class="main" id="ok">${by.size ? "Block" : "No blocks"}</button><button id="plan">Pilot's plan</button><button id="undo">Undo</button></div></div>
-      <div class="plan">${a.attackers.map(([x, can]) => `<div>${tiles(s, [m(x)])}<div class="to">${can.length ? can.map((b) => `<button class="wide${by.get(b) === x ? " on" : ""}" data-b="${b}" data-x="${x}" data-card="${esc(cname(m(b)[1]))}">${esc(nm(b))}</button>`).join("") : `<span class="dim">can't be blocked</span>`}</div></div>`).join("")}</div>`;
-    $(".plan", el).scrollLeft = x0;
-    $("#undo", el).onclick = () => { G.to = null; undo(); };
-  };
-  draw();
-  el.onclick = (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    if (b.id === "ok") { G.to = null; return move({ block: [...by] }); }
-    if (b.id === "plan") { by.clear(); a.hint.forEach(([i, x]) => by.set(i, x)); }
-    else if (b.dataset.b) { const i = +b.dataset.b, x = +b.dataset.x; by.get(i) === x ? by.delete(i) : by.set(i, x); }
-    else return;
-    draw();
-  };
-}
+Seat = (await import("./seat.js" + V)).makeSeat({
+  $, $$, esc, img, art, face, cname, say, plain, redraw, undo, read, send: move,
+  label: (p) => G.label[p],
+  deckArt: Object.assign((p) => art(D[G.slug[p]].commander), { commander: (p) => D[G.slug[p]].commander }),
+  rules: Object.assign((s) => pips(esc(s)), { text: (name) => oracle[name]?.text ?? "" }),
+});
 
 function drawEnd(s) {
   const w = G.winner, el = $("#end");
@@ -432,12 +400,13 @@ function drawEnd(s) {
     } else if (G.me != null) note = w === G.me ? "That's your win." : "Better luck next game.";
     el.style.cssText = `${col(slug)};--art:url(${img(D[slug].commander, "art_crop")})`;
     el.innerHTML = `${face(slug)}<h2>${G.me === w ? "You win" : `${esc(G.label[w])} wins`}</h2><p>Round ${Math.ceil(s.turn / 4)}, with ${s.pl[w].life} life left. ${note}</p>
-      <div class="row"><button id="again" class="main">New game</button><button id="look">See the final table</button></div>`;
+      <div class="row">${G.seat != null ? `<button id="more" class="main">Play again</button><button id="again">Other decks</button><button id="regret">Undo my last move</button>` : `<button id="again" class="main">New game</button>`}<button id="look">See the final table</button></div>`;
   }
   $("#again").onclick = () => { newSeed(); leave(); };
+  if ($("#more")) { $("#more").onclick = () => { newSeed(); deal({ seat: G.seat, mc: G.mc }); }; $("#regret").onclick = undo; }
   if ($("#look")) $("#look").onclick = () => { G.peek = true; el.hidden = true; };
 }
-const leave = () => { stop(); history.replaceState(null, "", location.pathname); G = null; show("lobby"); drawLobby(); };
+const leave = () => { stop(); history.replaceState(null, "", location.pathname); G = null; show("lobby"); oddsDone ? drawLobby() : lobbyOdds(); };
 $("#leave").onclick = $("#leave2").onclick = leave;
 $("#share2").onclick = () => $("#share").click();
 $("#home").onclick = (e) => { e.preventDefault(); leave(); };
@@ -448,6 +417,7 @@ $("#prevturn").onclick = () => turnStep(-1); $("#nextturn").onclick = () => turn
 $("#speed").value = store.get("speed", 2); $("#speed").oninput = (e) => store.set("speed", +e.target.value);
 addEventListener("keydown", (e) => {
   if (!G || $("#table").hidden || dlg.open || /INPUT|SELECT/.test(e.target.tagName)) return;
+  if (Seat.key(e)) return e.preventDefault();
   if (e.key === "ArrowRight") e.shiftKey ? turnStep(1) : $("#next").click();
   else if (e.key === "ArrowLeft") e.shiftKey ? turnStep(-1) : $("#prev").click();
   else if (e.key === " " && e.target.tagName !== "BUTTON") $("#play").click(); else return;
@@ -634,9 +604,9 @@ $("nav").onclick = (e) => {
 // ---- start
 try {
   const [s, b] = await Promise.all([fetch("site.json" + V).then((r) => r.json()), fetch("engine.wasm" + V).then((r) => { if (!r.ok) throw new Error(`engine: ${r.status}`); return r.arrayBuffer(); })]);
-  site = s;
+  site = s; oracle = JSON.parse(s.oracle);
   for (const [slug, text] of s.decks) {
-    const d = JSON.parse(text), cost = JSON.parse(s.oracle)[d.commander].cost;
+    const d = JSON.parse(text), cost = oracle[d.commander].cost;
     D[slug] = { ...d, slug, short: d.commander.split(/, | of /)[0].replace(/^Ghoulcaller /, ""), colors: [...new Set(cost.match(/[WUBRG]/g) || ["W"])].map((c) => COLOR[c]) };
   }
   const h = new URLSearchParams(location.hash.slice(1)), want = h.get("pod")?.split(",");
@@ -648,7 +618,7 @@ try {
   $("#seats").innerHTML = "";
   pool = Array.from({ length: Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)) }, () => new Engine(boot));
   cards = (await pool[0].ready).cards;
-  show("lobby"); lobbyOdds();
+  show("lobby"); want ? drawLobby() : lobbyOdds();
   $("#pilot").value = store.get("pilot", ""); $("#pilot").onchange = (e) => store.set("pilot", e.target.value);
   gameCounts();
   const m = h.get("mc"), r12 = h.get("r");

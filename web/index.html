@@ -24,10 +24,11 @@
 
 <main id="lobby" class="view">
   <div class="intro"><h1>Four decks, one table</h1>
-  <p>Back a deck and watch the game play out, or take the seat and play it yourself.</p></div>
+  <p>Play any of the decks yourself against three others, or back one and watch.</p></div>
+  <div id="roster" role="group" aria-label="Your deck"></div>
+  <div class="row"><button id="sit" class="main">Play</button><button id="others">Random opponents</button><button id="deal">Just watch</button></div>
   <div id="seats"></div>
   <div class="row">
-    <button id="deal" class="main">Just watch</button>
     <button id="shuffle">Random pod</button>
     <label>Game number <input id="seed" inputmode="numeric" size="8"></label>
     <label>Pilots <select id="pilot"><option value="">Quick</option><option value="mc">Monte Carlo</option></select></label>
@@ -36,7 +37,7 @@
 </main>
 
 <main id="table" class="view" hidden>
-  <div id="felt"><div id="mats"></div><svg id="arrows" aria-hidden="true"></svg><div id="end" hidden></div></div>
+  <div id="felt"><div id="mats"></div><svg id="arrows" aria-hidden="true"></svg><div id="end" hidden></div><div id="sheet" role="group" aria-label="Cards to choose from" hidden></div></div>
   <aside><ol id="log" aria-label="What happened"></ol></aside>
   <div class="away"><button id="share2">Copy link</button><button id="leave2">Leave table</button></div>
   <div id="dock"></div>
