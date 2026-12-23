@@ -77,8 +77,9 @@ impl Game {
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
         if self.law != 0 && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         // (additional costs are paid all the same: x is the way to do it)
+        // (Aven Interrupter's price first: what is left says which ways there are)
+        if self.any.birds && (self.ways(p, card).is_empty() || !self.pay_far_tax(p, place)) { return self.not_cast(p, card, owner, after, place) }
         let Some(x) = self.pick_way(p, card) else { return self.not_cast(p, card, owner, after, place) };
-        if self.any.birds && !self.pay_far_tax(p, place) { return self.not_cast(p, card, owner, after, place) }
         say!(self, "    casts {} free", self.def(card).name);
         let x = self.pay_way(p, card, x);
         let v = self.spell_view(card, p, 0, from_hand);

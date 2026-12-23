@@ -44,8 +44,8 @@ impl Game {
     fn cast_inside(&mut self, p: u8, card: CardId, from: Place) -> bool {
         if self.law != 0 && !self.may_cast(p, card, Some(from)) || self.def(card).types & CREATURE != 0 && self.golem(p) { return false }
         // (additional costs are paid all the same: x is the way to do it)
+        if self.any.birds && (self.ways(p, card).is_empty() || !self.pay_far_tax(p, Some(from))) { return false }
         let Some(x) = self.pick_way(p, card) else { return false };
-        if self.any.birds && !self.pay_far_tax(p, Some(from)) { return false }
         say!(self, "    casts {} free", self.def(card).name);
         let x = self.pay_way(p, card, x);
         let below = std::mem::take(&mut self.queue);

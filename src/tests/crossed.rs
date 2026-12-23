@@ -101,3 +101,21 @@ fn six_new_decks_are_sound() {
     conserved(["xyris", "alena", "irenicus", "kastral"], 720..726);
     conserved(["magar", "loki", "kastral", "xyris"], 730..736);
 }
+#[test]
+fn the_interrupters_price_comes_before_the_entwine() {
+    // a copy of Savage Beating with {1}{R} to spare: with an Interrupter opposite that mana is gone
+    let run = |lands: usize, tax: bool| {
+        let mut t = T::of("magar");
+        t.put(0, "Mountain", lands);
+        if tax { t.put(1, "Aven Interrupter", 1); }
+        let id = t.put(0, "Scourge of Valkas", 1);
+        t.0.phase = Phase::Combat;
+        let c = t.c("Savage Beating");
+        t.0.cast_free(0, c, 0, After::Nowhere, false, false);
+        (t.0.extra_combat, t.0.bf[t.0.idx(id).unwrap()].tkw & DOUBLE != 0, t.untapped(0) - 1)
+    };
+    assert_eq!(run(2, false), (1, true, 0));
+    assert_eq!(run(1, true), (0, false, 1));
+    assert_eq!(run(2, true), (1, false, 0));
+    assert_eq!(run(4, true), (1, true, 0));
+}
