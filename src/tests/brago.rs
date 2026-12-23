@@ -635,3 +635,75 @@ fn brago_pods_are_sound() {
     conserved(["brago", "giada", "satya", "gornog"], 0..30);
     conserved(["brago", "zaffai", "hermes", "brago"], 50..75);
 }
+
+// ---- the loop, played to its end
+#[test]
+fn a_loop_that_only_pays_for_itself_grows() {
+    // two mana from Sol Ring: nothing over. The lands pay for Borne Upon a Wind and one more rock, and then for everything
+    let mut t = b(4);
+    let k = t.put(0, BRAGO, 1);
+    // (a copy has as many targets as the original)
+    for n in [RESONATOR, "Sol Ring", "Lightning Greaves", "Panharmonicon"] { t.put(0, n, 1); }
+    for n in ["Borne Upon a Wind", "Arcane Signet", "Riptide Gearhulk"] { t.hand(0, n); }
+    t.put(1, GOBLIN, 3);
+    connect(&mut t, k);
+    assert_eq!((t.n(0, "Riptide Gearhulk"), t.n(1, GOBLIN)), (1, 0));
+    // without the lands it can't be done
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring"] { t.put(0, n, 1); }
+    for n in ["Borne Upon a Wind", "Arcane Signet", "Riptide Gearhulk"] { t.hand(0, n); }
+    connect(&mut t, k);
+    assert_eq!(t.n(0, "Riptide Gearhulk"), 0);
+}
+#[test]
+fn the_lands_are_kept_for_the_loop() {
+    let mut t = b(4);
+    t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring"] { t.put(0, n, 1); }
+    for n in ["Borne Upon a Wind", "Arcane Signet", "Riptide Gearhulk", "Panharmonicon"] { t.hand(0, n); }
+    t.0.finish_turn();
+    assert_eq!((t.n(0, "Riptide Gearhulk"), t.n(0, "Panharmonicon")), (1, 1));
+}
+#[test]
+fn a_flicker_after_the_loop_takes_everything_again() {
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring"] { t.put(0, n, 1); }
+    connect(&mut t, k);
+    let hand = t.0.pl[0].hand.len();
+    let r = t.0.idx(id_of(&t, RESONATOR)).unwrap();
+    t.0.leave(r, How::Exile);
+    t.put(0, WALL, 1);
+    let k = id_of(&t, BRAGO);
+    t.0.connects(k, 1);
+    assert_eq!(t.0.pl[0].hand.len(), hand + 1);
+}
+#[test]
+fn brago_does_not_trade_himself_with_the_loop_ready() {
+    let blocks = |ready: bool| {
+        let mut t = b(4);
+        let k = t.put(0, BRAGO, 1);
+        if ready { for n in [RESONATOR, "Sol Ring"] { t.put(0, n, 1); } }
+        // 4/4: it would kill Brago, who with the Drake would kill it
+        t.put(0, "Peregrine Drake", 1);
+        let a = t.put(1, "Lathliss, Dragon Queen", 1);
+        let i = t.0.idx(a).unwrap();
+        t.0.bf[i].lost = FLYING;
+        t.0.bf[i].dmg = 2;
+        t.0.refresh();
+        t.0.active = 1;
+        let mut v = vec![(a, 0, vec![])];
+        t.0.choose_blocks(0, &mut v);
+        v[0].2.contains(&k)
+    };
+    assert!(!blocks(true));
+}
+#[test]
+fn a_hoard_of_treasures_is_spent() {
+    let mut t = b(0);
+    t.put(0, "Treasure", 40);
+    t.hand(0, "Panharmonicon");
+    t.0.main_phase();
+    assert_eq!(t.n(0, "Panharmonicon"), 1);
+}

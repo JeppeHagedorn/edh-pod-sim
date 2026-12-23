@@ -581,3 +581,34 @@ fn gornog_pods_are_sound() {
     conserved(["gornog", "lathliss", "giada", "ghalta"], 500..530);
     conserved(["gornog", "zaffai", "sai", "gornog"], 600..620);
 }
+#[test]
+fn a_ritual_waits_for_something_to_pay_for() {
+    // Relentless Assault is only cast after the first attack: so is the Mana Geyser that pays for it
+    let mut t = new();
+    t.put(0, "Mountain", 5);
+    t.put(0, "Goblin Wardriver", 1);
+    for q in 1..4 { t.put(q, "Mountain", 4); }
+    for m in &mut t.0.bf { if m.ctrl != 0 { m.tapped = true } }
+    for n in ["Mana Geyser", "Relentless Assault"] { t.hand(0, n); }
+    t.0.phase = Phase::Main1;
+    t.0.main_phase();
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+    t.hit(&[]);
+    let mut t2 = new();
+    t2.put(0, "Mountain", 5);
+    t2.hand(0, "Mana Geyser");
+    for q in 1..4 { t2.put(q, "Mountain", 4); }
+    for m in &mut t2.0.bf { if m.ctrl != 0 { m.tapped = true } }
+    t2.0.finish_turn();
+    assert_eq!(t2.0.pl[0].hand.len(), 1);
+}
+#[test]
+fn double_strike_for_two_mana_is_cast() {
+    // it goads its own creature, which attacks anyway
+    let mut t = new();
+    t.put(0, "Mountain", 2);
+    let g = t.put(0, "Gornog, the Red Reaper", 1);
+    t.hand(0, "Spectacular Showdown");
+    t.0.finish_turn();
+    assert!(t.at(g).kw & DOUBLE != 0);
+}

@@ -930,12 +930,15 @@ impl Game {
                     // (the pilot's hint: of what it would try itself)
                     let few = g.actions_of(p, false, false);
                     let rest: Vec<Action> = acts.iter().copied().filter(|a| !matches!(a, Action::Pass | Action::Land(_)) && few.contains(a) && !g.waits(p, *a)).collect();
+                    let best = g.main_hint(p, rest);
                     // (Vehicles last, as pilots do)
-                    g.ranked(p, rest).first().filter(|r| r.0 > 0.05).map(|r| r.1).or_else(|| acts.iter().copied().find(|a| matches!(a, Action::Crew(id) if g.crew_plan(*id).is_some_and(|c| c.1)))).unwrap_or(Action::Pass)
+                    best.or_else(|| acts.iter().copied().find(|a| matches!(a, Action::Crew(id) if g.crew_plan(*id).is_some_and(|c| c.1)))).unwrap_or(Action::Pass)
                 }
             };
             let same = |a: &Action| *a == best || matches!((a, best), (Action::Land(f), Action::Land(h)) if g.from_card(p, *f) == g.from_card(p, h));
-            acts.iter().copied().find(same).unwrap_or(Action::Pass)
+            // (the first step of `Action::Swift` is named without what the list says about the cast)
+            let first = |a: &Action| matches!((a, best), (Action::Cast(f, _), Action::Cast(h, _)) if *f == h);
+            acts.iter().copied().find(same).or_else(|| acts.iter().copied().find(first)).unwrap_or(Action::Pass)
         }) {
             let had: i32 = self.pl[p as usize].pool.iter().sum();
             self.act(p, a);
@@ -945,6 +948,19 @@ impl Game {
     }
     /// Has the person's last play made mana?
     fn made_mana(&mut self, yes: bool) { if let Some(h) = &mut self.human { h.made = yes } }
+    /// The pilot's play in a main phase, of these: what it would keep for later isn't one.
+    fn main_hint(&self, p: u8, mut acts: Vec<Action>) -> Option<Action> {
+        // (several steps in one for the pilot: a person takes them one by one)
+        if self.legal(p, Action::Swift) && self.deck(p).looper { acts.push(Action::Swift) }
+        self.keep_for_loop(p, &mut acts);
+        if acts.is_empty() { return None }
+        let mut r = self.ranked(p, acts);
+        while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
+        self.save_for_end_step(p, &mut r, 0.05);
+        let a = r.first().filter(|r| r.0 > 0.05)?.1;
+        if self.attack_first(p, a) { return None }
+        if a == Action::Swift { self.swift_first(p) } else { Some(a) }
+    }
     fn main_acts(&self, p: u8) -> Vec<Action> {
         let mut acts = vec![];
         if self.pl[p as usize].land_drops > 0 {
@@ -960,7 +976,7 @@ impl Game {
                 acts.push(Action::Land(f));
             }
         }
-        acts.extend(self.actions(p, false));
+        acts.extend(self.actions(p, false).into_iter().filter(|&a| a != Action::Swift));
         if self.phase == Phase::Main1 { acts.extend(self.crews(p)) }
         acts
     }
@@ -1081,6 +1097,7 @@ impl Game {
             }
             Action::Cycle(h) => new("cycle", Some(self.pl[p as usize].hand[h]), 0, 0, String::new()),
             Action::Combo(k) => new("ability", Some(self.db.combos[k].need[0].cards[0]), 0, self.db.combos[k].cost.mv(), format!("combo: {}", self.db.combos[k].name)),
+            Action::Swift => new("ability", Some(self.deck(p).commander), 0, 0, "at once, with haste".into()),
             Action::Loop => new("ability", Some(self.deck(p).commander), 0, 0, "the endless loop".into()),
             Action::HandAbilityX(h, k, x) => {
                 let c = self.pl[p as usize].hand[h];

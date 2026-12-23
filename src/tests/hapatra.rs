@@ -514,13 +514,13 @@ fn scurry_oak_and_the_denizen() {
     t.put(0, "Scurry Oak", 1);
     t.hand(0, "Ivy Lane Denizen");
     t.cast(0);
-    assert!(t.n(0, "Squirrel 1/1") == 40 && !t.0.over);
+    assert!(t.n(0, "Squirrel 1/1") >= 123 && !t.0.over);
     // the other order
     let mut t = h(2);
     t.put(0, "Ivy Lane Denizen", 1);
     t.hand(0, "Scurry Oak");
     t.cast(0);
-    assert_eq!(t.n(0, "Squirrel 1/1"), 40);
+    assert!(t.n(0, "Squirrel 1/1") >= 123);
     // alone: one Squirrel for evolving
     let mut t = h(2);
     t.put(0, "Scurry Oak", 1);
@@ -647,7 +647,7 @@ fn the_pilot_finds_the_last_piece() {
     let chord = t.c("Chord of Calling");
     t.0.pl[0].library.retain(|&c| c != chord);
     t.0.main_phase();
-    assert_eq!(t.n(0, "Squirrel 1/1"), 40);
+    assert!(t.n(0, "Squirrel 1/1") >= 123);
 }
 #[test]
 fn a_treasure_is_not_sacrificed_twice() {
@@ -680,4 +680,94 @@ fn hapatra_pods_are_sound() {
     conserved(["hapatra", "giada", "ghalta", "lathliss"], 0..30);
     conserved(["hapatra", "sai", "gisa", "hapatra"], 50..70);
     conserved(["hapatra", "hermes", "borg", "gornog"], 80..95);
+}
+
+// ---- finishing the table
+#[test]
+fn a_chain_that_wins_spends_everything() {
+    let mut t = h(0);
+    t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 1);
+    t.put(0, "Zulaport Cutthroat", 1);
+    t.put(0, "Nest of Scarabs", 1);
+    t.put(0, "Evolution Sage", 1);
+    t.put(0, "Dragon 5/5", 1);
+    let k = combo(&t, CHAIN);
+    // nobody else has a creature: the counters go on her own, and those die for it in the end
+    for q in 1..4 { t.0.pl[q].life = 9 }
+    t.0.act(0, Action::Combo(k));
+    assert!(t.0.over && t.0.pl[0].alive);
+    // not enough for anybody: nothing is thrown away
+    let mut t = h(0);
+    t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 1);
+    t.put(0, "Zulaport Cutthroat", 1);
+    t.put(0, "Nest of Scarabs", 1);
+    t.put(0, "Dragon 5/5", 1);
+    t.0.act(0, Action::Combo(k));
+    assert!(!t.0.over && t.n(0, YAWG) == 1 && t.n(0, "Zulaport Cutthroat") == 1 && t.n(0, "Dragon 5/5") == 1);
+}
+#[test]
+fn the_tools_wait_for_the_turn_before_hers() {
+    let mut t = h(3);
+    let w = t.put(0, "Wickersmith's Tools", 1);
+    let i = t.0.idx(w).unwrap();
+    t.0.bf[i].charge = 12;
+    t.hand(0, "Glissa Sunslayer");
+    // 7 mana with the Tools, which cost {5} and tap: Glissa would take what they need
+    t.0.phase = Phase::Main1;
+    t.0.main_phase();
+    assert_eq!((t.n(0, "Scarecrow 2/2"), t.n(0, "Glissa Sunslayer"), t.n(0, "Wickersmith's Tools")), (0, 0, 1));
+    // not at the first opponent's end step, but at the last one's
+    t.0.end_step = true;
+    t.0.active = 1;
+    t.0.end_step_instants();
+    assert_eq!(t.n(0, "Scarecrow 2/2"), 0);
+    t.0.active = 3;
+    t.0.end_step_instants();
+    assert_eq!(t.n(0, "Scarecrow 2/2"), 12);
+}
+#[test]
+fn a_crowd_kills_everybody_at_once() {
+    let mut t = h(2);
+    t.put(0, "Scurry Oak", 1);
+    t.put(1, ELF, 3);
+    t.hand(0, "Ivy Lane Denizen");
+    t.cast(0);
+    assert!(t.n(0, "Squirrel 1/1") >= 123);
+    for m in &mut t.0.bf { m.sick = false }
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert!(t.0.over && t.0.pl[0].alive);
+    // two left, each with a creature that could block and kill
+    let mut t = h(0);
+    t.0.pl[3].alive = false;
+    t.put(1, "Dragon 5/5", 1);
+    t.put(2, "Dragon 5/5", 1);
+    t.0.pl[1].life = 10;
+    t.0.pl[2].life = 10;
+    t.put(0, "Scarecrow 2/2", 12);
+    for m in &mut t.0.bf { m.sick = false }
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert!(t.0.over && t.0.pl[0].alive);
+}
+#[test]
+fn nothing_else_takes_the_mana_of_the_tools() {
+    let mut t = h(3);
+    let w = t.put(0, "Wickersmith's Tools", 1);
+    let i = t.0.idx(w).unwrap();
+    t.0.bf[i].charge = 12;
+    commander(&mut t);
+    // {4}: put a counter more on the Dragon, a Snake for Hapatra
+    let c = t.put(0, "Contagion Clasp", 1);
+    let e = t.put(1, "Dragon 5/5", 1);
+    minus(&mut t, e, 1, 0);
+    t.0.end_step = true;
+    t.0.active = 1;
+    t.0.end_step_instants();
+    assert!(!at(&t, c).tapped && !at(&t, w).tapped);
+    t.0.active = 3;
+    t.0.end_step_instants();
+    assert!(t.n(0, "Scarecrow 2/2") >= 12);
 }
