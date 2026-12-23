@@ -125,8 +125,8 @@ aside{overflow:auto;min-height:0;background:#17100c;scrollbar-width:thin}
 .p{font-weight:700;color:var(--ink);white-space:nowrap}
 .p::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:4px}
 #dock{grid-column:1/-1;background:#17100c;padding:8px 14px;display:flex;gap:18px;align-items:stretch;height:clamp(192px,23.5dvh,240px)}
-/* with the third way to pass the buttons may need another row */
-#dock:has([data-do=ever]){height:auto;min-height:clamp(192px,23.5dvh,240px);max-height:290px}
+/* a third way to pass, or a long suggestion beside a sheet of cards, may need another row */
+#dock:has([data-do=ever],[data-do=table]){height:auto;min-height:clamp(192px,23.5dvh,240px);max-height:290px}
 #dock.busy .panel{opacity:.55;pointer-events:none}
 /* many cards overlap; the last one is whole */
 .hand{--w:113px;display:flex;gap:6px;flex:1 1 0;overflow-x:auto;padding:6px;align-items:center;scrollbar-width:thin}
