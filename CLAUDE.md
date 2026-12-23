@@ -166,6 +166,17 @@
     Conjurer's Closet). Costs take creatures on loan first (`loans_first`); one that can still attack, or gets through, isn't sacrificed yet; what the Closet keeps never is.
   - Measured on paired games: instants held for other players' turns unless a theft at home gains 3 / 1.5: -1.3 +- 1.1 / -0.4 +- 0.9 points of games won, so they are
     spent where they gain. Cantrips worth 1.6 or 3.2 in hand instead of 2.3: -1.3 +- 1.5, -1.2 +- 1.8.
+- Hidden decks: `"hidden": true` in a deck file (xyris: 12 cards short and padded with lands) keeps the deck off the page and out of all tools that take
+  every deck (`tools/shown.py`); a deck named on the command line is taken all the same. `tools/images.py`
+  looks up its cards all the same, and it has its synergy map and its place in `DECKS` (`src/tests/seat.rs`). To show it: take the line out, build the site, README.
+- xyris, loki, magar and irenicus were mapped side by side and merged. Where they touch (`src/tests/together.rs`):
+  - Every discard calls `discarded()` (Monument to Endurance), also those of the wheels (`discard_these`). Two kinds of wheel: `Fx::WheelAll` (everybody has to), `Fx::OfferWheel` (who wants to).
+  - `cast_free` pays additional costs (`pick_way`, `pay_way`) and gives up if it can't; it can be countered only at a table with a deck that notes names (`Any.notes`), so that older games stay the same.
+  - Targets: a spell's lone target is chosen at the cast for whoever looks at it: `Action::At` / `aimed` (loki), `solo_aim` (Zada), `aim_sel` (Spellskite: what kind of target is asked for).
+    `targetable_by(.., spell)`: hexproof from abilities doesn't stop a spell whose target is chosen before `by_spell` is set.
+  - A creature that Jon gave away (`bound`) can't be sacrificed: ask `sacrificable`, in costs as well.
+  - Ev has room for 64 events (`trig_mask`), keywords 64 bits: free are 31, 34-37, 39, 40, 44, 45, 55, 56, 58, 60, 62, 63.
+- A rule on a card's second half (adventure, omen) that is kept among the tokens belongs to the deck of its card (`Db::build`), or it would switch rules on at every table.
 - Alena and Kastral beside the other new decks (`src/tests/crossed.rs`):
   - One cascade: `Fx::Cascade` as a `cast_self` trigger (twice for Call Forth the Tempest), `turn_over` / `cast_inside` in `src/alena.rs`. A pilot casts what it finds unless that hurts (`free_gain` >= 0).
   - Two ways to cast for free: `cast_free` (its own turn on the stack) and `cast_inside` (while something else resolves). Both pay additional costs (`pick_way`, `pay_way`), Aven Interrupter's
@@ -173,4 +184,3 @@
     `caught` (exiled from the stack), `steal_countered` and `rebuffed` in that order.
   - A commander that leaves goes through `go_home` / `call_out` and is recognised by `deck.leads`, never by `deck.commander` alone; those in the command zone are `at_home`.
   - Greatest and total mana value cast this turn are two fields: `cast_peak` (Rhino), `cast_mv` (Call Forth the Tempest). `Any.birds` needs `aim_tax_ok(.., spell)` wherever `targetable_by` is asked.
-- `tools/images.py` also looks up the cards of hidden decks, so that showing one is a matter of its `"hidden"` line (and README).

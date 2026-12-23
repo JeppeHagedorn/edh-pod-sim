@@ -813,6 +813,29 @@ fn persecutor_kills_who_gets_it() {
     assert_eq!(dead, 1);
 }
 #[test]
+fn who_is_left_when_the_persecutor_leaves_has_won() {
+    // its controller dies, and the last opponent, long below 0, is alone in that moment: a win, not a draw. In any seat.
+    for (dies, wins) in [(0, 1), (1, 0), (2, 0), (0, 3)] {
+        let mut t = a(0);
+        t.put(dies, "Abyssal Persecutor", 1);
+        for q in 0..4 { if q != dies && q != wins { t.0.pl[q as usize].alive = false } }
+        t.0.pl[wins as usize].life = -5;
+        t.0.state_based();
+        assert!(t.0.pl[wins as usize].alive && !t.0.over);
+        t.0.pl[dies as usize].life = 0;
+        for _ in 0..3 { t.0.state_based() }
+        assert!(t.0.over && t.0.pl[wins as usize].alive && !t.0.pl[dies as usize].alive, "{dies} {wins}");
+    }
+    // two are left: both lose, and nobody wins
+    let mut t = a(0);
+    t.put(0, "Abyssal Persecutor", 1);
+    t.0.pl[3].alive = false;
+    for q in [1, 2] { t.0.pl[q].life = -2 }
+    t.0.pl[0].life = 0;
+    t.0.state_based();
+    assert!(t.0.over && t.0.pl.iter().all(|q| !q.alive));
+}
+#[test]
 fn tutors_look_for_the_missing_piece() {
     let d = db().decks.iter().find(|d| d.slug == "irenicus").unwrap();
     let names: Vec<&str> = d.combos.iter().map(|&k| db().combos[k].name.as_str()).collect();

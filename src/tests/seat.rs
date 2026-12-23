@@ -25,7 +25,8 @@ fn pod(seed: u64) -> ([&'static str; 4], u8) {
 /// The answers are legal by their form, the hint included.
 pub(super) fn sound(a: &Ask) {
     match a {
-        Ask::Act { choices, hint, .. } => assert!(choices.len() > 1 && *hint < choices.len() && choices[0].kind == "pass" && choices[1..].iter().all(|c| c.kind != "pass" && c.card.is_some()), "{a:?}"),
+        // (a main phase with floating mana made by hand doesn't end unasked, even when nothing can be played)
+        Ask::Act { choices, hint, when, .. } => assert!((choices.len() > 1 || matches!(when, When::Main1 | When::Main2)) && *hint < choices.len() && choices[0].kind == "pass" && choices[1..].iter().all(|c| c.kind != "pass" && c.card.is_some()), "{a:?}"),
         Ask::Pick { options, min, max, hint, title, .. } => {
             assert!(!title.is_empty() && min <= max && *max > 0 && *max <= options.len() && (options.len() > 1 || *min == 0), "{a:?}");
             assert!((*min..=*max).contains(&hint.len()) && hint.iter().enumerate().all(|(i, k)| *k < options.len() && !hint[..i].contains(k)), "{a:?}");
@@ -67,11 +68,12 @@ pub(super) fn plays_in(pod: [&str; 4], seat: u8, seed: u64, auto: Auto, stops: u
 #[test]
 fn following_the_hints() {
     let mut won = 0;
-    for seed in 0..17 {
+    // (every pod of the list once)
+    for seed in 0..DECKS.len() as u64 {
         let g = plays(seed, Auto::Hints, 6);
         won += g.pl[(seed % 4) as usize].alive as u32;
     }
-    assert!((1..=11).contains(&won), "{won} of 17 won");
+    assert!((1..=15).contains(&won), "{won} of {} won", DECKS.len());
 }
 #[test]
 fn any_legal_answer() {

@@ -2990,8 +2990,12 @@ impl Game {
         }
         while let Some(i) = self.bf.iter().position(|m| m.types & PLANESWALKER != 0 && m.charge <= 0) { self.leave(i, How::Destroy) }
         let mut freed = false;
+        // the last one left has won at once, unless something still says that nobody else can lose
+        if self.over && !(self.any.gifts && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.mercy)) { return }
+        // (all at the same time: who was kept from losing isn't lost because the one who kept them is)
+        let safe: Vec<bool> = (0..self.pl.len()).map(|p| self.pl[p].alive && (self.has(p as u8, |r| r.cant_lose) || self.unlosing(p as u8))).collect();
         for p in 0..self.pl.len() {
-            if self.pl[p].alive && (self.has(p as u8, |r| r.cant_lose) || self.unlosing(p as u8)) { self.pl[p].beaten = false; continue }
+            if safe[p] { self.pl[p].beaten = false; continue }
             if self.pl[p].alive && (self.pl[p].life <= 0 || self.pl[p].beaten || self.pl[p].poison >= 10 || self.pl[p].cmd_dmg.iter().chain(&self.pl[p].partner_dmg).any(|&d| d >= 21)) {
                 say!(self, "*** {} is out", self.name(p as u8));
                 self.pl[p].alive = false;

@@ -1,30 +1,35 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-The five mono-coloured Foundations Commander precons, three newer precons with several colours, and two home-made decks.
+Eight precons and fourteen decks built by hand (a fifteenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
 
-| slug | commander | status |
+| slug | commander | win % |
 |---|---|---|
-| `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | mapped |
-| `giada` | Giada, Font of Hope (Calling All Angels) | mapped |
-| `sai` | Sai, Master Thopterist (Keen Engineering) | mapped |
-| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | mapped |
-| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | mapped |
-| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | mapped |
-| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | mapped |
-| `borg` | the Borg (We Are the Borg, precon) | mapped |
-| `gornog` | Gornog, the Red Reaper (Warriors) | mapped |
-| `hermes` | Hermes, Overseer of Elpis (Polymorph) | mapped |
-| `wort` | Wort, Boggart Auntie (Goblins) | mapped |
-| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | mapped |
-| `brago` | Brago, King Eternal (flicker) | mapped |
-| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | mapped |
-| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | mapped |
-| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | mapped |
-| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | mapped |
+| `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | 29.2 ± 2.6 |
+| `giada` | Giada, Font of Hope (Calling All Angels) | 24.5 ± 2.7 |
+| `sai` | Sai, Master Thopterist (Keen Engineering) | 20.1 ± 2.5 |
+| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | 14.6 ± 2.2 |
+| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | 28.9 ± 2.5 |
+| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 18.6 ± 2.2 |
+| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 13.5 ± 1.9 |
+| `borg` | the Borg (We Are the Borg, precon) | 18.7 ± 2.3 |
+| `gornog` | Gornog, the Red Reaper (Warriors) | 33.8 ± 2.8 |
+| `hermes` | Hermes, Overseer of Elpis (Polymorph) | 23.6 ± 2.5 |
+| `wort` | Wort, Boggart Auntie (Goblins) | 19.0 ± 2.5 |
+| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | 21.1 ± 2.3 |
+| `brago` | Brago, King Eternal (flicker) | 43.7 ± 2.9 |
+| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | 32.6 ± 2.7 |
+| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | 45.5 ± 2.9 |
+| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | 44.0 ± 3.1 |
+| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | 35.1 ± 2.7 |
+| `loki` | Loki, God of Lies (spells that steal their target) | 8.6 ± 1.7 |
+| `magar` | Magar of the Magic Strings (spells that are creatures) | 17.5 ± 2.2 |
+| `irenicus` | Jon Irenicus, Shattered One (gives its creatures away) | 8.4 ± 1.6 |
 | `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | mapped |
 | `kastral` | Kastral, the Windcrested (Birds) | mapped |
-| `loki` | Loki, God of Lies (spells that steal their target) | mapped |
+
+Win rates: 5,600 games in 700 random pods of these 20 decks, seats rotated, default pilot (25% is even; about 1,100 games per deck, 95% intervals).
+Loki, Magar and Jon Irenicus are new here: the pilot probably plays them below their real strength.
 
 ## Web page
 https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
