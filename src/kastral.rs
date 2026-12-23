@@ -229,10 +229,11 @@ impl Game {
     // ---- combat
     /// Senu: a legendary creature of p's attacks and isn't blocked, so the card comes back from exile, attacking.
     pub(super) fn outriders(&mut self, p: u8, blocks: &mut Vec<(u32, u8, Vec<u32>)>) {
-        while let Some(k) = self.pl[p as usize].gone.iter().position(|&c| self.def(c).r.outrider && !self.pl[p as usize].face_down.contains(&c)) {
+        // (once each: what dies at once and is exiled again wasn't there when it triggered)
+        let there: Vec<CardId> = self.pl[p as usize].gone.iter().copied().filter(|&c| self.def(c).r.outrider && !self.pl[p as usize].face_down.contains(&c)).collect();
+        for card in there {
             let open: Vec<u32> = blocks.iter().filter(|b| b.2.is_empty()).map(|b| b.0).collect();
             if !open.iter().any(|&id| self.idx(id).is_some_and(|i| self.bf[i].ctrl == p && self.def(self.bf[i].card).legendary)) { return }
-            let card = self.pl[p as usize].gone[k];
             let opps = self.opps(p);
             // whom nothing else reaches, then who has least life
             let q = self.choose_player(p, "Which player does it attack?", Some(card), &opps, |g| {
@@ -240,6 +241,7 @@ impl Game {
                 opps.iter().copied().min_by_key(|&q| (hit(q), g.pl[q as usize].life))
             });
             let Some(q) = q else { return };
+            let Some(k) = self.pl[p as usize].gone.iter().position(|&c| c == card) else { continue };
             self.pl[p as usize].gone.remove(k);
             say!(self, "    {} returns from exile, attacking {}", self.def(card).name, self.name(q));
             let id = self.enter(card, p, p, 0, false, false, Some(q));

@@ -355,6 +355,18 @@ fn senu_comes_back_attacking() {
     }
 }
 #[test]
+fn senu_dies_at_once_and_stays_away() {
+    // (-1/-1 for its owner's creatures, and what dies is exiled)
+    let mut t = k(&[]);
+    let a = t.put(0, K, 1);
+    t.put(1, "Kalitas, Traitor of Ghet", 1);
+    t.put(0, "Heartless Summoning", 1);
+    let c = t.c("Senu, Keen-Eyed Protector");
+    t.0.pl[0].gone.push(c);
+    t.hit(&[(a, 1)]);
+    assert_eq!((t.n(0, "Senu, Keen-Eyed Protector"), t.0.pl[0].gone.len()), (0, 1));
+}
+#[test]
 fn senu_face_down_stays_away() {
     let mut t = k(&[]);
     let a = t.put(0, K, 1);
