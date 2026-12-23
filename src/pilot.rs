@@ -163,7 +163,7 @@ impl Game {
         let late = (d.mv - mana - 2).max(0) as f32;
         let _ = p;
         // a cheap permanent is worth less in hand than on the battlefield, however small
-        let full = if d.types & PERMANENT != 0 { (1.1 + 0.3 * d.mv as f32).min(2.0) } else { d.r.value.unwrap_or(2.0) };
+        let full = if d.types & PERMANENT != 0 { (1.1 + 0.3 * d.mv as f32).min(2.0) } else { d.r.value.unwrap_or(2.0) * if self.deck(p).looper { 1.3 } else { 1.0 } };
         (full - 0.2 * late).max(0.8)
     }
     pub(crate) fn lands(&self, p: u8) -> i32 {
@@ -693,6 +693,7 @@ impl Game {
             if self.mana_of(d) > 1 { v += if lands >= 4 { 4.0 } else { -8.0 } }
             if matches!(f, From::Exile(_)) { v += 10.0 }
             if d.r.refuge { v += 30.0 }
+            if self.deck(p).looper && d.types & BASIC != 0 { v += 6.0 }
             v
         };
         opts.into_iter().max_by(|a, b| v(&a.0, a.1).total_cmp(&v(&b.0, b.1))).map(|o| o.0)

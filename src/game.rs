@@ -3861,7 +3861,7 @@ impl Game {
                     && !(a.once && m.used >> (16 + k) & 1 == 1)
                     && a.loyalty.map_or(true, |n| m.charge + n >= 0 && m.used >> 16 == 0)
                     && self.can_use(p, a, self.view(i), x)
-                    && self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else { 0 })
+                    && self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else if a.sac_f.is_some() { self.kept(x as u32) } else { 0 })
                     && (!a.untapped || !m.tapped)
             }
             Action::GyAbility(g, k) => self.pl[p as usize].gy.get(g).map_or(false, |&c| self.def(c).r.act.get(k as usize).map_or(false, |a| {
@@ -3956,7 +3956,7 @@ impl Game {
             let mut ids = self.fodder(p, f, v.id);
             if x > 0 { ids = vec![x as u32] }
             for id in ids.into_iter().take(n) {
-                let i = self.idx(id).unwrap();
+                let Some(i) = self.idx(id) else { continue };
                 c.it = self.view(i);
                 say!(self, "    {} {}", if a.sac_bounce { "returns" } else { "sacrifices" }, self.def(self.bf[i].card).name);
                 self.leave(i, if a.sac_bounce { How::Bounce } else { How::Sacrifice });
@@ -4067,7 +4067,7 @@ impl Game {
                 let ab = &self.def(v.card).r.act[k as usize];
                 let cost = self.act_cost(p, ab, v, x);
                 let had = self.pl[p as usize].energy;
-                self.pay(p, &cost, Some(&v), if ab.uses_source() { id } else { 0 });
+                self.pay(p, &cost, Some(&v), if ab.uses_source() { id } else if ab.sac_f.is_some() { self.kept(x as u32) } else { 0 });
                 say!(self, "  activate {}", self.def(v.card).name);
                 self.say_energy(p, had);
                 let i = self.idx(id).unwrap();

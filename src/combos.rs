@@ -122,6 +122,8 @@ impl Game {
         if self.depth > 0 { return false }
         for q in self.opps(p) {
             for h in 0..self.pl[q as usize].hand.len() {
+                // (an answer that failed is no longer in the hand)
+                if h >= self.pl[q as usize].hand.len() { break }
                 let a = Action::Cast(From::Hand(h), 0);
                 let d = self.def(self.pl[q as usize].hand[h]);
                 if d.types & INSTANT == 0 || !self.legal(q, a) { continue }

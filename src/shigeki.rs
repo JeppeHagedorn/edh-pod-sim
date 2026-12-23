@@ -572,14 +572,19 @@ impl Game {
         }
         v
     }
+    /// What the search looks for besides cards and creatures. The weights were measured: turn of the loop with nobody in the way
+    /// (test shigeki_alone; 8.6 -> 6.8) and games won in four pods (a graveyard card at 0.5 instead of 1.2: 2 points fewer).
     pub(crate) fn shigeki_value(&self, p: u8) -> f32 {
         let q = &self.pl[p as usize];
-        let mut v = -2.5 * q.owes.len() as f32;
+        let mut v = -5.0 * q.owes.len() as f32;
         if self.def(self.deck(p).commander).r.free_commander {
-            if q.endless { return v + 80.0 }
+            if q.endless { return v + 130.0 }
             v += self.loop_near(p, None);
             // the graveyard is a second hand, at {2} a card
-            v += 0.3 * q.gy.iter().filter(|&&c| self.def(c).types & LAND == 0).count().min(10) as f32;
+            let mana: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p).map(|i| self.mana_at(i)).sum();
+            v += 2.0 * (mana - 8).clamp(0, 8) as f32;
+            v += 1.2 * q.gy.iter().filter(|&&c| self.def(c).types & LAND == 0).count().min(20) as f32;
+            if self.bf.iter().any(|m| m.ctrl == p && !m.blank && (self.is_haste_equip(m.card) || self.def(m.card).r.activation_haste)) { v += 3.0 }
             if self.loop_ready(p) { v += 60.0 }
         }
         v
@@ -739,12 +744,12 @@ impl Game {
             }
             if out.is_none() && self.digs(p, &cards) {
                 let mut n = 0;
-                while out.is_none() {
+                while out.is_none_or(|o| o.0 < 3) {
                     let Some(c) = self.pl[p as usize].library.pop() else { break };
                     self.pl[p as usize].gy.push(c);
                     cards.push(c);
                     n += 1;
-                    out = self.outlet(p, &cards, true);
+                    out = self.outlet(p, &cards, true).or(out);
                 }
                 self.pl[p as usize].known_top = false;
                 say!(self, "    goes through {n} cards of the library");
@@ -876,9 +881,9 @@ impl Game {
         }).max_by_key(|&i| { let m = &self.bf[i]; (m.subs & self.db.forest != 0, m.types & BASIC != 0, !m.tapped, m.plus, std::cmp::Reverse(m.id)) }))
     }
 
-    /// A creature that would be sacrificed for the mana to equip it
+    /// A permanent whose mana costs itself (Eldrazi Spawn, Treasure) and which the play needs for something else
     pub(super) fn kept(&self, t: u32) -> u32 {
-        if self.db.any_shigeki && self.idx(t).is_some_and(|i| self.def(self.bf[i].card).r.mana.iter().any(|a| a.no_tap)) { t } else { 0 }
+        if self.db.any_shigeki && self.idx(t).is_some_and(|i| self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac || a.no_tap)) { t } else { 0 }
     }
 
     // ---- defence
