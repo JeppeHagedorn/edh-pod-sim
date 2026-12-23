@@ -592,6 +592,8 @@ pub struct Game {
     pub(crate) copying: bool,
     /// a sweeper is about to resolve: flickering is no answer
     sweeping: bool,
+    /// flickers that resolved within this trial
+    flicks: u32,
     // --- hapatra
     /// colours of the spell or ability that resolves; it is choosing a target
     by_colors: u8,
@@ -776,7 +778,7 @@ impl Game {
             // --- lightpaws
             law: 0, place: None, casting: false, aura_to: None, aura_color: None, src_of: None, doom: None, sweep: false,
             by_colors: 0, aiming: false, wane_to: None, infested: 0, oak_steps: 0,
-            doomed: vec![], comeback: vec![], flick_only: None, copying: false, sweeping: false,
+            doomed: vec![], comeback: vec![], flick_only: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![],
         }
     }
@@ -810,7 +812,7 @@ impl Game {
             // --- lightpaws
             law: self.law, place: None, casting: false, aura_to: self.aura_to, aura_color: self.aura_color, src_of: self.src_of, doom: self.doom, sweep: self.sweep,
             by_colors: self.by_colors, aiming: false, wane_to: None, infested: self.infested, oak_steps: self.oak_steps,
-            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, copying: self.copying, sweeping: false,
+            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(),
         }
     }

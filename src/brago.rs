@@ -13,6 +13,8 @@ impl Game {
         let me = c.ctrl;
         match fx {
             Fx::Flicker { f, n, may, under_you, later, exact } => {
+                // (Dualcaster Mage copying a flicker of itself never ends: a trial needn't see all of it)
+                if self.depth > 0 { self.flicks += 1; if self.flicks > 12 { return } }
                 let sets = self.flick_options(me, f, *n, *may, *exact, c.src.id);
                 if sets.is_empty() { self.pl[me as usize].no_target = true; return }
                 let go = |g: &mut Game, k: usize| { g.flicker(&sets[k], me, *under_you, *later); };
@@ -264,7 +266,7 @@ impl Game {
         1.6 * self.mana_of(d) as f32 + d.engine + if d.types & CREATURE != 0 { 1.2 * d.p as f32 + 0.4 * d.t as f32 } else { 0.0 }
     }
     /// Roughly what these effects are worth to p now.
-    fn fx_worth(&self, p: u8, src: u32, fxs: &'static [Fx], w: &[f32; 4]) -> f32 {
+    pub(crate) fn fx_worth(&self, p: u8, src: u32, fxs: &'static [Fx], w: &[f32; 4]) -> f32 {
         let c = self.ctx(p, self.idx(src).map_or_else(|| self.card_view(self.deck(p).commander, p), |i| self.view(i)));
         let best = |f: &Filter, that: Option<u8>| (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && that.map_or(true, |q| self.bf[i].ctrl == q) && self.targetable(i, p) && self.fits_at(f, i, p, src))
             .map(|i| (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i)).fold(0.0, f32::max);
