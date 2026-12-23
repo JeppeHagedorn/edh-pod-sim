@@ -438,7 +438,8 @@ impl Game {
     /// `used`: bits of modes that can't be chosen again.
     pub fn pick_mode(&self, of: &'static [Vec<Fx>], used: u32, c: &Ctx) -> Option<usize> {
         let free = |k: &usize| used >> k & 1 == 0;
-        if self.depth >= 3 || self.tired() { return (0..of.len()).find(free) }
+        // (dozens of triggers waiting: no trials within trials)
+        if self.depth >= 3 || self.tired() || (self.depth > 0 && self.stack.len() > 25) { return (0..of.len()).find(free) }
         let w = self.weights(c.ctrl);
         let v = |k: usize| {
             let mut g = self.probe();
@@ -750,7 +751,9 @@ impl Game {
             for (k, a) in self.acts(m).iter().enumerate() {
                 let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. }) => false,
                     // a token for one turn: rather at the last end step, so that it stays for this player's turn
-                    Some(Fx::Mirror) => !self.end_step || self.opps(self.active).first() == Some(&p), _ => true };
+                    Some(Fx::Mirror) => !self.end_step || self.opps(self.active).first() == Some(&p),
+                    // a shield: for a fight, or in answer to removal
+                    Some(Fx::Regenerate { .. }) => !self.fights.is_empty(), _ => true };
                 if a.combat || !useful || (instant && a.sorcery) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=8).collect() }
@@ -868,7 +871,12 @@ impl Game {
             let value = |c: CardId| worth.iter().find(|x| x.0 == c).map_or_else(|| later(c), |x| x.1);
             let now = self.still_buys(p, &value);
             tried.iter().map(|(gain, a, g)| {
-                let rest = if g.over || !g.pl[p as usize].alive { 0.0 } else { g.still_buys(p, &value) };
+                let floats = |g: &Game| g.pl[p as usize].pool.iter().sum::<i32>();
+                let rest = if g.over || !g.pl[p as usize].alive { 0.0 } else if *gain <= EPS && floats(g) > floats(self) {
+                    // a ritual: only for what its colours pay for
+                    let can = g.castable(p);
+                    g.still_buys(p, &|c| if can.contains(&c) { value(c) } else { 0.0 })
+                } else { g.still_buys(p, &value) };
                 // a play that is no good by itself (a ritual) must buy more than passing on it would
                 (if *gain > EPS { gain + rest } else { (gain + rest - now).min(gain + rest) }, *a)
             }).collect()
@@ -1040,6 +1048,7 @@ impl Game {
                 Some(mc) => self.mc_main(p, &r, mc),
                 None => if r[0].0 > EPS { r[0].1 } else { Action::Pass },
             };
+            let a = self.burst(p, a).unwrap_or(a);
             if a == Action::Pass && !self.over {
                 if let Some(b) = self.station_first(p) {
                     for a in b { if self.legal(p, a) { self.act(p, a) } }

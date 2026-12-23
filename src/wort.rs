@@ -4,7 +4,7 @@ use super::*;
 use crate::say;
 
 /// Playouts for each of the last few choices when a search decides the next turns.
-const PLAYOUTS: u64 = 8;
+const PLAYOUTS: u64 = 9;
 const FINALISTS: usize = 6;
 
 fn creatures() -> &'static Filter {
@@ -140,21 +140,24 @@ impl Game {
         if n < 2 { return 0 }
         let mut v: Vec<(f32, usize)> = (0..n).map(|k| (quick(self, k), k)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        if self.depth > 0 || self.playout || std::env::var("AB").as_deref() == Ok("quick") { return v[0].1 }
+        if self.depth > 0 || self.playout || self.bf.len() > 80 { return v[0].1 } // (a huge board: playouts take seconds)
         v.truncate(FINALISTS);
         let seed = self.rng.next();
-        let mut best = (f32::MIN, v[0].1);
-        for &(_, k) in &v {
-            let mut sum = 0.0;
-            for r in 0..PLAYOUTS {
-                let mut g = self.determinized(p, seed.wrapping_add(r * 0x9E37));
-                go(&mut g, k);
-                g.settle();
-                sum += g.playout(p, 2);
+        for x in &mut v { x.0 = 0.0 }
+        // the better half goes on to the second round
+        for part in [0..PLAYOUTS / 3, PLAYOUTS / 3..PLAYOUTS] {
+            for (sum, k) in &mut v {
+                for r in part.clone() {
+                    let mut g = self.determinized(p, seed.wrapping_add(r * 0x9E37));
+                    go(&mut g, *k);
+                    g.settle();
+                    *sum += g.playout(p, 2);
+                }
             }
-            if sum > best.0 + 1e-4 { best = (sum, k) }
+            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.truncate(FINALISTS / 2);
         }
-        best.1
+        v[0].1
     }
     /// How good the position is with these cards on top.
     fn stacked_score(&self, p: u8, cards: &[CardId]) -> f32 {
@@ -181,6 +184,56 @@ impl Game {
             if v > best.0 { best = (v, Some(b)) }
         }
         best.1
+    }
+    /// Creatures sacrificed for the mana that a card still needs (Skirk Prospector): the first sacrifice, if that is
+    /// worth more than the play `best`.
+    pub fn burst(&self, p: u8, best: Action) -> Option<Action> {
+        if self.depth > 0 || self.playout || self.mc.is_some() { return None }
+        let ritual = |a: &Act| !a.tap && a.cost.mv() == 0 && matches!(a.fx.first(), Some(Fx::AddMana { .. }));
+        // (source, ability, itself): the others first, it last
+        let mut outs: Vec<(u32, u8, bool)> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank)
+            .flat_map(|m| self.acts(m).iter().enumerate().filter(|(_, a)| (a.sac || a.sac_f.is_some()) && ritual(a)).map(|(k, a)| (m.id, k as u8, a.sac)).collect::<Vec<_>>()).collect();
+        if outs.is_empty() { return None }
+        outs.sort_by_key(|o| o.2);
+        let next = |g: &Game| outs.iter().find_map(|&(id, k, own)| {
+            let a = g.acts(&g.bf[g.idx(id)?]).get(k as usize)?.clone();
+            let x = if own { 0 } else { *g.fodder(p, a.sac_f.as_ref()?, id).first()? as i32 };
+            let a = Action::Ability(id, k, x);
+            g.legal(p, a).then_some(a)
+        });
+        let first = next(self)?;
+        let w = self.weights(p);
+        let mut now = self.probe();
+        if best != Action::Pass { now.act(p, best) }
+        let mut top = now.score(p, &w) + now.prospects(p) + 0.5;
+        let mut found = None;
+        let q = &self.pl[p as usize];
+        let mut seen: Vec<CardId> = vec![];
+        for f in (0..q.hand.len()).map(From::Hand).chain([From::Cmd]) {
+            let Some(c) = self.from_card(p, f) else { continue };
+            let d = self.def(c);
+            let a = Action::Cast(f, 0);
+            if seen.contains(&c) || d.types & PERMANENT == 0 || d.types & LAND != 0 || d.cost.x > 0 || self.legal(p, a) { continue }
+            seen.push(c);
+            let mut g = self.probe();
+            for _ in 0..6 {
+                let Some(s) = next(&g) else { break };
+                g.act(p, s);
+                if g.over || !g.pl[p as usize].alive { break }
+                if !g.legal(p, a) { continue }
+                g.act(p, a);
+                let v = g.score(p, &w) + g.prospects(p);
+                if v > top { top = v; found = Some(first) }
+                break;
+            }
+        }
+        found
+    }
+    /// The cards that p could cast right now, one of them.
+    pub fn castable(&self, p: u8) -> Vec<CardId> {
+        let q = &self.pl[p as usize];
+        let from = (0..q.hand.len()).map(From::Hand).chain([From::Cmd]).chain((0..q.exile.len()).map(From::Exile));
+        from.filter_map(|f| self.from_card(p, f).filter(|&c| self.def(c).types & LAND == 0 && self.can_pay(p, &self.spell_cost(p, c, f, self.def(c).plain_x()), Some(&self.card_view(c, p)), 0))).collect()
     }
     /// Attackers enough to kill every opponent even if each blocker stops one of the strongest.
     pub fn kills_all(&self, mine: &[usize], opps: &[u8]) -> Option<Vec<(u32, u8)>> {

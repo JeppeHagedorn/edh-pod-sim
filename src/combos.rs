@@ -122,7 +122,9 @@ impl Game {
         for q in self.opps(p) {
             for h in 0..self.pl[q as usize].hand.len() {
                 let a = Action::Cast(From::Hand(h), 0);
-                let d = self.def(self.pl[q as usize].hand[h]);
+                // an answer that failed has left the hand
+                let Some(&card) = self.pl[q as usize].hand.get(h) else { break };
+                let d = self.def(card);
                 if d.types & INSTANT == 0 || !self.legal(q, a) { continue }
                 for &id in ids {
                     let Some(i) = self.idx(id) else { continue };
@@ -146,9 +148,7 @@ impl Game {
     }
     /// How near a player is to a combo, for the pilot: the last pieces count most.
     pub fn combo_value(&self, p: u8) -> f32 {
-        static M: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
-        let ab = *M.get_or_init(|| std::env::var("ABW").ok().and_then(|x| x.parse().ok()).unwrap_or(1.0));
-        ab * self.deck(p).combos.iter().map(|&k| {
+        self.deck(p).combos.iter().map(|&k| {
             let c = &self.db.combos[k];
             let have: f32 = c.need.iter().map(|n| self.piece(p, n).0).sum::<f32>() / c.need.len() as f32;
             c.worth * have * have * have

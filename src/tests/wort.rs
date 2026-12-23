@@ -593,6 +593,21 @@ fn recruiter_finds_the_winning_stack_for_muxus() {
     t.0.main_phase();
     assert!(t.0.over && t.0.pl[0].alive);
 }
+/// Two short of six mana: Skirk Prospector takes two Goblins for Muxus, and none if that isn't enough.
+#[test]
+fn goblins_are_sacrificed_for_the_mana_of_muxus() {
+    for lands in [2, 1] {
+        let mut t = w(lands);
+        t.put(0, PROSPECTOR, 1);
+        t.put(0, GOBLIN, 2);
+        t.0.pl[0].library = vec![t.c("Goblin Warchief"), t.c("Goblin Chieftain"), t.c("Krenko, Mob Boss"), t.c("Goblin Matron"), t.c("Pashalik Mons"), t.c("Sling-Gang Lieutenant"), t.c("Goblin Ringleader")];
+        t.hand(0, "Muxus, Goblin Grandee");
+        t.0.pl[0].cmd_zone = false;
+        t.0.main_phase();
+        assert_eq!(t.n(0, "Muxus, Goblin Grandee"), (lands == 2) as usize);
+        if lands == 1 { assert_eq!((t.n(0, GOBLIN), t.n(0, PROSPECTOR)), (2, 1)) }
+    }
+}
 #[test]
 fn wort_pods_are_sound() {
     conserved(["wort", "giada", "ghalta", "lathliss"], 0..30);
