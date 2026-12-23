@@ -65,3 +65,8 @@
 - No end in sight: `play` stops a game without a winner once more than 150 permanents have been on the battlefield for eight turns (Satya's copies against Pariah
   on one of his own indestructible creatures). A combo entry that makes tokens needs a limit on all creature tokens, not on that token's name: others may turn them
   into something else. Where a game hangs: `gdb -p PID -batch -ex bt` (the release build has line numbers).
+- Light-Paws (`src/lightpaws.rs`, everything behind `Game::any.voltron`: pods without her play the same games): `find_answer` casts a flash Aura in response so that
+  the search finds what stops the removal (`stops`: colour, `doom`, `hurt` damage, sweepers through `brace`); `peril` tells `FetchAura` what to look for. `patience`: a flash
+  Aura is only cast early if that gains more this turn than the shield it is in hand; otherwise it is kept with its mana and cast at the end of the turn before hers.
+  `guard_worth` (in `score`, her own only) weighs safety (`exposed`: each shield covers what the others leave open) and speed (`clock`: hits to 21 per opponent).
+  The same terms in `own` looked 3 points better for her, but only because opponents then judge by them too (their play changes, not hers): keep them out of `own`.

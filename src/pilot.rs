@@ -58,6 +58,11 @@ impl Game {
         // bonuses until end of turn are no lasting value
         let mut p = if k & TOUGH_HITS != 0 { (m.t - m.tt - m.tset[1]).max(0) as f32 } else { (m.p - m.tp - m.tset[0]).max(0) as f32 };
         if k & MUTE != 0 { p = 0.0 }
+        // a commander that kills by itself: 21 is enough
+        if self.any.voltron && self.def(m.card).r.voltron {
+            let cap = if k & DOUBLE != 0 { 11.0 } else { 21.0 };
+            if p > cap { p = cap + 0.2 * (p - cap) }
+        }
         let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
         if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
@@ -424,7 +429,7 @@ impl Game {
         if !self.pl[p as usize].alive { return -1e6 }
         if self.over { return 1e6 }
         let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q))).sum();
-        self.own(p) - others - self.danger(p)
+        self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } - others - self.danger(p)
     }
 
     // ---- small choices inside effects
@@ -432,7 +437,9 @@ impl Game {
         let h = &self.pl[p as usize].hand;
         let (lands, mana) = (self.lands(p), self.mana_available(p).max(self.lands(p)));
         let held = h.iter().filter(|&&c| self.def(c).types & LAND != 0).count() as i32;
-        let v = |c: CardId| if self.def(c).types & LAND != 0 { self.hand_value(p, c, lands + held - 1, mana) } else { self.hand_value(p, c, lands, mana) + 0.01 * self.def(c).mv as f32 };
+        // an Aura is two with a commander that searches for another one
+        let two = |c: CardId| self.any.voltron && self.def(self.deck(p).commander).r.voltron && self.def(c).r.equip.as_ref().is_some_and(|q| q.aura.is_some());
+        let v = |c: CardId| if self.def(c).types & LAND != 0 { self.hand_value(p, c, lands + held - 1, mana) } else { self.hand_value(p, c, lands, mana) + 0.01 * self.def(c).mv as f32 + two(c) as i32 as f32 };
         if !self.deck(p).combos.is_empty() { return (0..h.len()).map(|k| (k, v(h[k]) + self.combo_keep(p, h[k]))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0) }
         (0..h.len()).min_by(|&a, &b| v(h[a]).total_cmp(&v(h[b])))
     }
@@ -969,7 +976,7 @@ impl Game {
                 let d = self.def(c);
                 if d.extra && self.phase == Phase::Main1 { return 0.0 }
                 if let Some(v) = d.r.later { return v }
-                if self.awaited(p, c) { return self.aura_later(c) }
+                if self.awaited(p, c) { return self.aura_later(p, c) }
                 if d.copier { return 0.0 }
                 if d.types & (LAND | INSTANT | SORCERY) != 0 || d.cost.x > 0 { 0.0 } else { 0.8 * d.mv as f32 }
             };
@@ -1047,7 +1054,7 @@ impl Game {
     /// What p's mana can still buy, roughly.
     pub fn prospects(&self, p: u8) -> f32 {
         self.still_buys(p, &|c| {
-            if self.awaited(p, c) { return self.aura_later(c) }
+            if self.awaited(p, c) { return self.aura_later(p, c) }
             let d = self.def(c);
             if let Some(v) = d.r.later { return v }
             if d.copier || d.r.trick || d.types & LAND != 0 || d.cost.x > 0 { return 0.0 }
@@ -1154,7 +1161,11 @@ impl Game {
                 for a in b { if self.legal(p, a) { self.act(p, a) } }
                 continue;
             }
-            let r = self.ranked(p, acts);
+            let mut r = self.ranked(p, acts);
+            if self.any.voltron && !self.mc.is_some_and(|m| m.seats >> p & 1 == 1) {
+                while r.first().is_some_and(|x| x.0 > EPS && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
+                if r.is_empty() { return }
+            }
             let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {
                 Some(mc) => self.mc_main(p, &r, mc),
                 None => if r[0].0 > EPS { r[0].1 } else { Action::Pass },
@@ -1197,7 +1208,9 @@ impl Game {
         for p in self.opps(self.active) {
             for _ in 0..5 {
                 if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0 && !self.free_end_step(p)) { break }
-                let r = self.ranked(p, self.actions(p, true));
+                let mut acts = self.actions(p, true);
+                if self.any.voltron { acts.retain(|&a| self.patience(p, a).is_none()) }
+                let r = self.ranked(p, acts);
                 match r.first() {
                     Some(&(v, a)) if v > EPS => {
                         say!(self, " {} at the end of the turn:", self.name(p));
@@ -1471,7 +1484,17 @@ impl Game {
                 g.score(q, &w)
             };
             let base = after(Action::Pass);
-            let best = v.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+            // an Aura that can wait: only what casting it before the damage adds
+            let early = |a: Action| match self.patience(q, a) {
+                Some(least) => {
+                    let mut g = self.probe();
+                    g.fight_on(blocks);
+                    if !g.over && g.legal(q, a) { g.act(q, a) }
+                    after(a) - g.score(q, &w) - least + base
+                }
+                None => after(a),
+            };
+            let best = v.into_iter().map(|a| (early(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
             if best.0 <= base + EPS { return }
             if q != p { say!(self, " {} during combat:", self.name(q)) }
             self.act(q, best.1);
@@ -1679,9 +1702,10 @@ impl Game {
         self.mana_available(p) > again && !self.fetchable(p, i, self.def(card).mv).is_empty()
     }
     /// What an Aura in hand is worth with Light-Paws there and the mana for it: Flickering Ward is there to be cast again.
-    fn aura_later(&self, c: CardId) -> f32 {
+    /// (and gives back the protection that went with it).
+    fn aura_later(&self, p: u8, c: CardId) -> f32 {
         let d = self.def(c);
-        0.8 * d.mv as f32 + if d.r.act.iter().any(|a| a.bounce) { 3.0 } else { 0.0 }
+        0.8 * d.mv as f32 + if d.r.act.iter().any(|a| a.bounce) { 3.0 + self.seeker(p).map_or(0.0, |i| 0.25 * self.creature_value(i)) } else { 0.0 }
     }
     /// What an Aura for one of p's own creatures looks at.
     pub fn aura_worth(&self, i: usize) -> f32 {
@@ -1705,7 +1729,7 @@ impl Game {
             return best(all(&|i| self.bf[i].types & CREATURE != 0), &|i| { let less = self.creature_value(i) - b; if self.bf[i].ctrl == p { -less } else { theirs(i) * less } });
         }
         let help = !q.harm && (q.helps || q.mine || q.kw.0 != 0 || q.guards != 0 || q.prot_choice || !matches!((&q.p, &q.t), (Num::Lit(n), Num::Lit(k)) if *n <= 0 && *k <= 0));
-        best(all(&|i| self.bf[i].types & CREATURE != 0 && (self.side(i) == p) == help), &|i| if help { self.aura_worth(i) } else { theirs(i) * self.creature_value(i) })
+        best(all(&|i| self.bf[i].types & CREATURE != 0 && (self.side(i) == p) == help), &|i| if help { self.aura_worth(i) } else { theirs(i) * self.creature_value(i) + if self.bf[i].attacking == Some(p) { hits_for(&self.bf[i]).max(0) as f32 } else { 0.0 } })
     }
     /// Protection from colours for creature i with power p: which opponents' creatures can't block it and which decks lack removal for it.
     fn guard_value(&self, i: usize, p: f32) -> f32 {
