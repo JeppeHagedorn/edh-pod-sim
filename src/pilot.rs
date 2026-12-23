@@ -5,7 +5,7 @@ use crate::db::*;
 use crate::game::*;
 use crate::say;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Target {
     Player(u8),
     Perm(usize),
@@ -1518,7 +1518,7 @@ impl Game {
     }
     /// The option with the best mean outcome; every option meets the same hidden cards.
     fn mc_best(&mut self, p: u8, n: usize, mc: Mc, start: impl Fn(&mut Game, usize)) -> usize {
-        if n == 1 { return 0 }
+        if n == 1 || self.halted() { return 0 }
         let seed = self.rng.next();
         if let Some(t) = &mut self.tape {
             if let Some(&(_, k)) = t.done.get(t.at) {
@@ -1608,7 +1608,7 @@ impl Game {
         })
     }
     /// The card to put on the bottom when keeping `size` cards.
-    fn bottom_card(&self, p: u8, size: usize) -> usize {
+    pub(crate) fn bottom_card(&self, p: u8, size: usize) -> usize {
         let h = &self.pl[p as usize].hand;
         let hands = self.db.decks[self.pl[p as usize].deck as usize].hands.as_ref();
         let lands = self.hand_kind(h).0;
@@ -1627,12 +1627,35 @@ impl Game {
         };
         (0..h.len()).max_by(|&a, &b| v(a).total_cmp(&v(b))).unwrap()
     }
+    /// Takes the cards for the bottom out of a hand that is kept at this size.
+    pub(crate) fn put_under(&mut self, p: u8, size: usize) -> Vec<CardId> {
+        let mut under = vec![];
+        while self.pl[p as usize].hand.len() > size {
+            let i = if self.pl[p as usize].mull == Mull::Count { self.worst_card(p).unwrap() } else { self.bottom_card(p, size) };
+            under.push(self.pl[p as usize].hand.remove(i));
+        }
+        under
+    }
+    /// Is the hand good enough after k mulligans? `first`: its seven cards.
+    pub(crate) fn good_hand(&self, p: u8, k: usize, size: usize, first: &[CardId]) -> bool {
+        let q = &self.pl[p as usize];
+        k >= 3 || match (q.mull, self.db.decks[q.deck as usize].hands.as_ref()) {
+            (Mull::Force(_), _) => true,
+            (Mull::Table, Some(t)) => t.of(size, self.hand_kind(&q.hand)) >= t.next[k],
+            _ => {
+                let (lands, cheap, ramp) = self.hand_kind(first);
+                let big = || first.iter().filter(|&&c| self.stashed(p, c)).count();
+                ((3..=5).contains(&lands) || (lands == 2 && cheap + ramp >= 3)) && !(k == 0 && big() > self.deck(p).stash_max)
+            }
+        }
+    }
     /// Opening hands. The first mulligan is free, each further one costs a card (it goes to the bottom).
     pub fn mulligans(&mut self) {
         for p in 0..self.pl.len() as u8 {
             // each player's own random numbers, so that one mulligan doesn't change the other hands
             let mut rng = Rng(self.rng.next());
             let mull = self.pl[p as usize].mull;
+            if self.is_human(p) && !self.over { self.human_mulligan(p, &mut rng); continue }
             for k in 0..4 {
                 let q = &mut self.pl[p as usize];
                 q.library.append(&mut q.hand);
@@ -1640,21 +1663,8 @@ impl Game {
                 q.hand = q.library.split_off(q.library.len() - 7);
                 let size = if let Mull::Force(n) = mull { n as usize } else { 7 - (k as usize).saturating_sub(1) };
                 let first = self.pl[p as usize].hand.clone();
-                let mut under = vec![];
-                while self.pl[p as usize].hand.len() > size {
-                    let i = if mull == Mull::Count { self.worst_card(p).unwrap() } else { self.bottom_card(p, size) };
-                    under.push(self.pl[p as usize].hand.remove(i));
-                }
-                let hands = self.db.decks[self.pl[p as usize].deck as usize].hands.as_ref();
-                let keep = k == 3 || match (mull, hands) {
-                    (Mull::Force(_), _) => true,
-                    (Mull::Table, Some(t)) => t.of(size, self.hand_kind(&self.pl[p as usize].hand)) >= t.next[k as usize],
-                    _ => {
-                        let (lands, cheap, ramp) = self.hand_kind(&first);
-                        let big = || first.iter().filter(|&&c| self.stashed(p, c)).count();
-                        ((3..=5).contains(&lands) || (lands == 2 && cheap + ramp >= 3)) && !(k == 0 && big() > self.deck(p).stash_max)
-                    }
-                };
+                let mut under = self.put_under(p, size);
+                let keep = self.good_hand(p, k as usize, size, &first);
                 let q = &mut self.pl[p as usize];
                 if keep {
                     for c in under { q.library.insert(0, c) }

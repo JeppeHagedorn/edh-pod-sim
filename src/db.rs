@@ -2103,6 +2103,8 @@ pub struct Rules {
 
 pub struct Card {
     pub name: String,
+    /// the oracle text (what a person reads at a choice)
+    pub text: String,
     pub cost: Cost,
     pub mv: i32,
     pub types: u8,
@@ -2405,6 +2407,7 @@ impl Db {
             let colors = (0..5).filter(|&i| cost.c[i] > 0 || cost.h.0 >> i & 1 == 1).fold(0, |a, i| a | 1 << i);
             db.add(name, cost, &o.ty, pt(&o.power), pt(&o.toughness), colors, text_keywords(&o.text),
                    r.unwrap_or_default(), false);
+            if let Some(c) = db.cards.last_mut() { c.text = o.text.clone() }
         }
         // each basic land once more, entering tapped (for experiments: `--swap`)
         let mut basics: Vec<String> = db.index.keys().filter(|&n| oracle.get(n).is_some_and(|o| basic(&o.ty))).cloned().collect();
@@ -2527,7 +2530,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }

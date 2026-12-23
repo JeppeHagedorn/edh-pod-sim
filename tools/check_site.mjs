@@ -16,7 +16,7 @@ for (const pod of pods) {
   console.log(`${pod}: ${diff} of ${n} games differ, ${Math.round(n / ms * 1000)} games/s`);
 }
 fs.unlinkSync("site/check.csv");
-let asks = { main: 0, attack: 0, block: 0 }, wins = 0, slow = 0; const N = 24;
+let asks = {}, wins = 0, slow = 0; const N = 24;
 for (let seed = 1; seed <= N; seed++) {
   const pod = pods[seed % pods.length], moves = []; let r, log = [];
   for (;;) {
@@ -24,8 +24,10 @@ for (let seed = 1; seed <= N; seed++) {
     if (r.from !== log.length || r.snaps.length !== r.log.length) throw new Error(`seed ${seed}: log and table don't match`);
     log.push(...r.log);
     if (!r.ask) break;
-    asks[r.ask.ask]++; const h = r.ask.hint;
-    moves.push({ [{ main: "act" }[r.ask.ask] ?? r.ask.ask]: h });
+    const a = r.ask, kind = a.when ?? a.ask; asks[kind] = (asks[kind] || 0) + 1;
+    // every kind of question is answered by {its name: its hint}
+    if (a.hint == null || (a.ask === "act" ? !a.choices[a.hint] : a.ask === "pick" && !(a.hint.length >= a.min && a.hint.length <= a.max && a.hint.every((k) => a.options[k])))) throw new Error(`seed ${seed}: no hint in ${JSON.stringify(a)}`);
+    moves.push({ [a.ask]: a.hint });
     if (moves.length > 2000) throw new Error(`seed ${seed} never ends`);
   }
   const all = call({ game: { decks: pod, seed, seat: seed % 4, moves } });

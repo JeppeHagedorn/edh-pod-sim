@@ -7,6 +7,11 @@
 - Copies made to try something (`probe`, `determinized`) must set `hidden`: they draw random cards, never the real ones.
 - Pilot changes: measure one new seat against three old (`--greedy` is the pattern) on thousands of games.
 - `--focus 0` (no targeting of the leader) gives the first seat 37% in the mirror; 1.5 and 4 give 26-27%.
+- A person's choices (`src/human.rs`): in place of the pilot's own choice write `choose_card` / `choose_hand` / `choose_perm` / `choose_mode` / `choose_may` /
+  `ask_each` (a `try_each` with the options in words) / `choose_some` (several), with the pilot's choice as the hint closure (it only runs when it is needed; it must
+  not change anything). They return the hint at once for everyone else and in copies. Lists cut short for speed (`truncate`) are cut for the pilot only
+  (`if !self.is_human(p)`); a library is never shown in its order. After a question the game is `over` but the code runs on: a loop must end then too.
+  `src/tests/seat.rs` plays whole games by the hints and at random (`many_seats` for hundreds, all decks).
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
   the list of moves and stops at the first open decision). After adding a deck run `tools/images.py`; then
   `tools/build_site.py` and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).

@@ -30,7 +30,8 @@ winner, take a seat yourself, simulate a pod, browse the decks, explore what wor
 python3 tools/build_site.py && python3 -m http.server -d site    # local copy (needs the wasm32-unknown-unknown target)
 node tools/check_site.mjs                                         # the built engine against the command line
 ```
-In your seat you decide main phases, attacks and blocks; instants at other times, targets and tricks are the pilot's.
+In your seat you decide the opening hand, main phases, attacks, blocks, discards, targets of removal and damage, modes and
+searches; what isn't asked yet (instants at other times, tricks, some choices of single cards) is the pilot's.
 Pilots: quick, or Monte Carlo (24 playouts per option at the table; 12 in Odds, for every seat or for one deck). Monte
 Carlo thinks while the game is being shown. The suggestions in your own seat are always the quick pilot's.
 

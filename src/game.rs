@@ -3,6 +3,7 @@
 //! Simplifications (README, "What the engine leaves out"): no real stack (a spell resolves after each opponent had
 //! one chance to counter it; triggers resolve in order), targets are picked on resolution.
 use crate::db::*;
+use crate::human::Pick;
 
 #[path = "spells.rs"]
 mod spells;
@@ -2006,7 +2007,10 @@ impl Game {
             }))
     }
     pub fn discard_worst(&mut self, p: u8) -> Option<CardId> {
-        let i = self.worst_card(p)?;
+        let i = self.choose_hand(p, "Discard a card", None, false, |_, _| true, |g| g.worst_card(p))?;
+        self.discard_at(p, i)
+    }
+    pub(crate) fn discard_at(&mut self, p: u8, i: usize) -> Option<CardId> {
         let c = self.pl[p as usize].hand.remove(i);
         self.to_gy(p, c);
         say!(self, "    {} discards {}", self.name(p), self.def(c).name);
@@ -2856,7 +2860,7 @@ impl Game {
                         say!(self, "    {n} damage to {}", self.name(q));
                         self.dmg_player(q, n, &from, false)
                     }
-                    _ => match self.pick_damage_target(to, n, from.kw & DEATHTOUCH != 0, c) {
+                    _ => match self.aim_damage(to, n, from.kw & DEATHTOUCH != 0, c) {
                         Some(crate::pilot::Target::Player(q)) => {
                             say!(self, "    {n} damage to {}", self.name(q));
                             c.used.push(PLAYER | q as u32);
@@ -2879,7 +2883,7 @@ impl Game {
                     Sel::Src => vec![c.src.id],
                     Sel::It => vec![c.it.id],
                     Sel::Each(f) => self.each(f, c),
-                    _ => self.pick_removal_target(to, *how, c).map(|i| self.bf[i].id).into_iter().collect(),
+                    _ => self.aim_removal(to, *how, c).map(|i| self.bf[i].id).into_iter().collect(),
                 };
                 // a sweeper: everyone may save their best creature
                 if matches!(to, Sel::Each(_)) && *how == How::Destroy && self.depth == 0 {
@@ -3142,7 +3146,7 @@ impl Game {
                 while self.can_pay(me, &Cost { c: [0, 0, 0, n + 1, 0], g: 0, ..Cost::default() }, None, 0) && n < 60 { n += 1 }
                 if n > 0 && self.pick_damage_target(&Sel::AnyTarget, n as i32, false, c).is_some() {
                     self.pay(me, &Cost { c: [0, 0, 0, n, 0], g: 0, ..Cost::default() }, None, 0);
-                    match self.pick_damage_target(&Sel::AnyTarget, n as i32, false, c).unwrap() {
+                    match self.aim_damage(&Sel::AnyTarget, n as i32, false, c).unwrap() {
                         crate::pilot::Target::Player(q) => self.dmg_player(q, n as i32, &c.src, false),
                         crate::pilot::Target::Perm(i) => self.dmg_perm(i, n as i32, &c.src),
                     }
@@ -3150,7 +3154,7 @@ impl Game {
             }
             Fx::Choose { of, fresh } => {
                 let used = if *fresh { self.idx(c.src.id).map_or(0, |i| self.bf[i].used >> 16) } else { 0 };
-                let Some(k) = (if self.in_loop { of.iter().position(|m| matches!(m.first(), Some(Fx::Recover { .. } | Fx::UntapAll { .. }))) } else { None }).or_else(|| self.pick_mode(of, used, c)) else { return };
+                let Some(k) = (if self.in_loop { of.iter().position(|m| matches!(m.first(), Some(Fx::Recover { .. } | Fx::UntapAll { .. }))) } else { None }).or_else(|| self.choose_mode(me, c.src.card, of, used, |g| g.pick_mode(of, used, c))) else { return };
                 if let (true, Some(i)) = (*fresh, self.idx(c.src.id)) { self.bf[i].used |= 1 << (16 + k) }
                 self.run(&of[k], c);
             }
@@ -3162,7 +3166,7 @@ impl Game {
             }
             Fx::Discard { n, who } => {
                 let n = self.num(n, c);
-                for q in self.players(who, c) { for _ in 0..n { self.discard_worst(q); } }
+                for q in self.players(who, c) { self.discard(q, n.max(0) as usize) }
             }
             Fx::Sacrifice { n, f, who } => {
                 let n = self.num(n, c);
@@ -3806,7 +3810,7 @@ impl Game {
             Fx::ChargeTarget { n } => {
                 let n = self.num(n, c);
                 let all = self.charge_targets(me);
-                let k = self.try_each(me, all.len(), |g, k| if let Some(i) = g.idx(all[k]) { g.add_charge(i, n) });
+                let k = self.ask_each(me, "Put charge counters on", Some(c.src.card), all.len(), |_, k| Pick::Perm(all[k]), |g, k| if let Some(i) = g.idx(all[k]) { g.add_charge(i, n) });
                 if let Some(i) = all.get(k).and_then(|&id| self.idx(id)) {
                     self.add_charge(i, n);
                     say!(self, "    charges {} ({} counters)", self.def(self.bf[i].card).name, self.bf[i].charge);
@@ -3858,7 +3862,7 @@ impl Game {
                 let mut all: Vec<CardId> = gy.iter().copied().filter(|&k| self.fits(f, &self.card_view(k, me), me, 0)).collect();
                 all.sort_by_key(|&k| (-self.def(k).mv, k));
                 all.dedup();
-                all.truncate(6);
+                if !self.is_human(me) { all.truncate(6) }
                 let go = |g: &mut Game, k: usize| {
                     let q = &mut g.pl[me as usize];
                     let j = q.gy.iter().rposition(|&x| x == all[k]).unwrap();
@@ -3867,7 +3871,7 @@ impl Game {
                     (q.known_top, q.topped) = (true, true);
                 };
                 if !all.is_empty() {
-                    let k = self.try_each(me, all.len(), go);
+                    let k = self.ask_each(me, "Put on top of your library", Some(c.src.card), all.len(), |_, k| Pick::Card(all[k]), go);
                     say!(self, "    puts {} on top of the library", self.def(all[k]).name);
                     go(self, k);
                 }
@@ -4845,7 +4849,7 @@ impl Game {
         self.end_step = false;
         if self.pl[p as usize].alive && !self.over {
             let free = self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.no_max_hand);
-            while !free && self.pl[p as usize].hand.len() > 7 { self.discard_worst(p); }
+            if !free { self.discard(p, self.pl[p as usize].hand.len().saturating_sub(7)) }
         }
         // Leyline Tyrant: red mana stays, so everything left is tapped for it
         for i in 0..self.pl.len() {
@@ -4916,7 +4920,8 @@ impl Game {
             say!(g, "    Sacrifice {}", g.def(g.bf[i].card).name);
             g.leave(i, How::Sacrifice)
         };
-        let k = self.try_each(p, 2, &go);
+        let (card, title) = (self.bf[i].card, format!("Pay {mv} energy to keep it?"));
+        let k = self.ask_each(p, &title, Some(card), 2, |_, k| Pick::Text(["Pay", "Sacrifice it"][k].into()), &go);
         go(self, k);
         true
     }

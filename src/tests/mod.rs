@@ -110,6 +110,7 @@ fn mixed_pod_is_sound() {
 }
 
 mod combos;
+mod seat;
 mod shared;
 mod lightpaws;
 mod alexios;

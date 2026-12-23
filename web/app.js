@@ -317,8 +317,8 @@ function drawDock(s, end) {
     return;
   }
   el.html = "";
-  if (G.asked !== G.ask) { G.asked = G.ask; G.askedAt = performance.now(); }
-  ({ main: askMain, attack: askAttack, block: askBlock })[G.ask.ask](el, s);
+  if (G.asked !== G.ask) { G.asked = G.ask; G.to = null; G.askedAt = performance.now(); }
+  ({ act: askMain, pick: askPick, attack: askAttack, block: askBlock })[G.ask.ask](el, s);
   const u = $("#undo", el); if (u) { u.disabled = !G.moves.length; u.onclick = undo; }
 }
 $("#dock").addEventListener("click", (e) => { if (e.target.id === "skip") { stop(); go(G.log.length); } });
@@ -337,11 +337,11 @@ async function undo() {
 function askMain(el, s) {
   const a = G.ask, ch = a.choices.map((c, i) => ({ ...c, i })), hand = s.pl[G.me].hand;
   const mine = (c) => (c.kind === "land" || c.kind === "cast" || c.kind === "cycle") && !/command zone|from exile|graveyard|top of/.test(c.how);
-  const label = (c) => c.kind === "pass" ? (a.second ? "End turn" : "Go to combat") : `${c.kind === "land" ? "Play " : c.kind === "cycle" ? "Cycle " : c.kind === "ability" ? "Use " : ""}${cname(c.card)}${c.how ? ` (${c.how})` : ""}${c.cost ? ` for ${c.cost}` : ""}`;
+  const label = (c) => c.kind === "pass" ? ({ main1: "Go to combat", main2: "End turn" }[a.when] ?? "Pass") : `${c.kind === "land" ? "Play " : c.kind === "cycle" ? "Cycle " : c.kind === "ability" ? "Use " : ""}${cname(c.card)}${c.how ? ` (${c.how})` : ""}${c.cost ? ` for ${c.cost}` : ""}`;
   const btn = (c) => `<button data-i="${c.i}"${c.card != null ? ` data-card="${esc(cname(c.card))}"` : ""} class="${c.kind === "pass" ? "main" : ""}${c.i === a.hint ? " hinted" : ""}">${esc(label(c))}</button>`;
   const rest = ch.filter((c) => c.kind !== "pass" && !mine(c));
   el.innerHTML = `<div class="hand">${hand.map((c) => { const o = ch.filter((x) => x.card === c && mine(x)); return `<button data-hand="${c}" class="${o.length ? "can" : ""}" data-card="${esc(cname(c))}" aria-label="${esc(cname(c))}"><img src="${img(cname(c), "small")}" alt=""></button>`; }).join("")}</div>
-    <div class="ask"><h3>${a.second ? "After combat" : "Your main phase"}</h3><div class="row">${btn(ch[0])}${ch[a.hint].kind !== "pass" && mine(ch[a.hint]) ? btn(ch[a.hint]) : ""}<button id="undo">Undo</button></div>${rest.length ? `<div class="row">${rest.map(btn).join("")}</div>` : ""}</div>`;
+    <div class="ask"><h3>${{ main1: "Your main phase", main2: "After combat" }[a.when] ?? esc(a.title || "Do you respond?")}</h3><div class="row">${btn(ch[0])}${ch[a.hint].kind !== "pass" && mine(ch[a.hint]) ? btn(ch[a.hint]) : ""}<button id="undo">Undo</button></div>${rest.length ? `<div class="row">${rest.map(btn).join("")}</div>` : ""}</div>`;
   el.onclick = (e) => {
     const b = e.target.closest("button"); if (!b || !G.ask) return;
     if (b.dataset.i) return move({ act: +b.dataset.i });
@@ -354,6 +354,25 @@ function askMain(el, s) {
         dlg.showModal();
       }
     }
+  };
+}
+/** One or more of anything: the hand stays in view, the options are buttons. */
+function askPick(el, s) {
+  const a = G.ask, on = G.to ??= new Set(), one = a.min === 1 && a.max === 1;
+  const label = (o) => [o.card != null ? cname(o.card) : o.player != null ? G.label[o.player] : "", o.perm != null ? `of ${G.label[s.bf.find((m) => m[0] === o.perm)?.[2]] ?? "?"}` : "", o.text].filter(Boolean).join(" ");
+  const draw = () => {
+    el.innerHTML = `<div class="hand">${s.pl[G.me].hand.map((c) => `<img src="${img(cname(c), "small")}" alt="${esc(cname(c))}" data-card="${esc(cname(c))}">`).join("")}</div>
+      <div class="ask"><h3>${esc(a.title)}${a.card != null ? ` (${esc(cname(a.card))})` : ""}</h3><div class="row">${a.options.map((o, i) => `<button data-i="${i}"${o.card != null ? ` data-card="${esc(cname(o.card))}"` : ""} class="${on.has(i) ? "main" : ""}${a.hint.includes(i) ? " hinted" : ""}">${esc(label(o))}</button>`).join("")}</div>
+      <div class="row">${one ? "" : `<button id="ok" class="main"${on.size < a.min || on.size > a.max ? " disabled" : ""}>Done</button>`}<button id="undo">Undo</button></div></div>`;
+    $("#undo", el).onclick = () => { G.to = null; undo(); };
+  };
+  draw();
+  el.onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.id === "ok" || one && b.dataset.i) { G.to = null; return move({ pick: one ? [+b.dataset.i] : [...on] }); }
+    if (!b.dataset.i) return;
+    const i = +b.dataset.i; if (!on.delete(i)) on.add(i);
+    draw();
   };
 }
 function askAttack(el, s) {

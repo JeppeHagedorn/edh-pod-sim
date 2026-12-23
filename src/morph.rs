@@ -113,9 +113,12 @@ impl Game {
                 cards.retain(|&k| self.fits(f, &self.card_view(k, me), me, 0));
                 // giving up a draw for it: what the card would do now counts, except in a trial
                 let least = if self.depth > 0 || self.playout { 1.5 } else { 2.5 };
-                let best = if *may && cards.len() == 1 && least > 2.0 { Some((0, self.card_gain(me, cards[0]))) } else { self.pick_card(me, &cards) };
-                let best = best.filter(|b| !*may || b.1 >= least);
-                let card = best.map(|b| cards[b.0]);
+                let title = if *gy { "Return a card from your graveyard" } else { "Search for a card" };
+                let best = self.choose_card(me, title, Some(c.src.card), *may, &cards, |g| {
+                    let best = if *may && cards.len() == 1 && least > 2.0 { Some((0, g.card_gain(me, cards[0]))) } else { g.pick_card(me, &cards) };
+                    best.filter(|b| !*may || b.1 >= least).map(|b| b.0)
+                });
+                let card = best.map(|k| cards[k]);
                 if let Some(card) = card {
                     let q = &mut self.pl[me as usize];
                     let l = if *gy { &mut q.gy } else { &mut q.library };

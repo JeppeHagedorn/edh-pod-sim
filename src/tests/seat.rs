@@ -1,0 +1,169 @@
+//! A person's seat: questions, answers and replays.
+use super::*;
+use crate::human::*;
+
+const DECKS: [&str; 17] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki"];
+
+fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
+    let decks: Vec<usize> = pod.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect();
+    let mut g = Game::new(db(), set(), &decks, seed);
+    (g.log, g.snaps) = (Some(vec![]), Some(vec![]));
+    let mut h = Human::new(seat, moves);
+    h.auto = auto.map(|a| (a, vec![]));
+    g.human = Some(Box::new(h));
+    g.mulligans();
+    g.play();
+    g
+}
+fn pod(seed: u64) -> ([&'static str; 4], u8) {
+    ([0, 1, 3, 6].map(|j| DECKS[(seed as usize + j) % DECKS.len()]), (seed % 4) as u8)
+}
+/// The answers are legal by their form, the hint included.
+fn sound(a: &Ask) {
+    match a {
+        Ask::Act { choices, hint, .. } => assert!(choices.len() > 1 && *hint < choices.len() && choices[0].kind == "pass" && choices[1..].iter().all(|c| c.kind != "pass" && c.card.is_some()), "{a:?}"),
+        Ask::Pick { options, min, max, hint, title, .. } => {
+            assert!(!title.is_empty() && min <= max && *max > 0 && *max <= options.len() && options.len() > 1, "{a:?}");
+            assert!((*min..=*max).contains(&hint.len()) && hint.iter().enumerate().all(|(i, k)| *k < options.len() && !hint[..i].contains(k)), "{a:?}");
+            assert!(options.iter().all(|o| o.card.is_some() || o.player.is_some() || o.text.is_some()), "{a:?}");
+        }
+        Ask::Attack { can, opps, hint } => assert!(hint.iter().all(|h| can.contains(&h.0) && opps.contains(&h.1)), "{a:?}"),
+        Ask::Block { attackers, hint } => assert!(hint.iter().all(|h| attackers.iter().any(|a| a.0 == h.1 && a.1.contains(&h.0))), "{a:?}"),
+        Ask::Think => panic!("nobody thinks here"),
+    }
+}
+/// Plays to the end with these answers, then again from the moves: every prefix of them stops at the same question with the same
+/// log, and all of them give the same game.
+fn plays(seed: u64, auto: Auto, stops: usize) -> Game {
+    let (pod, seat) = pod(seed);
+    let mut g = table(&pod, seed, seat, vec![], Some(auto));
+    let h = g.human.take().unwrap();
+    let (asks, log) = (h.auto.unwrap().1, g.log.clone().unwrap());
+    assert_eq!(asks.len(), h.moves.len(), "seed {seed}");
+    asks.iter().for_each(sound);
+    let step = (asks.len() / stops.max(1)).max(1);
+    for k in (0..asks.len()).step_by(step) {
+        let r = table(&pod, seed, seat, h.moves[..k].to_vec(), None).human.unwrap();
+        assert_eq!(r.ask.as_ref(), Some(&asks[k]), "seed {seed}, question {k}");
+        assert_eq!(r.log[..], log[..r.log.len()], "seed {seed}, question {k}");
+        assert_eq!(r.snaps.len(), r.log.len() + 1);
+    }
+    let all = table(&pod, seed, seat, h.moves.clone(), None);
+    assert!(all.human.unwrap().ask.is_none() && all.log.unwrap() == log, "seed {seed}: another game");
+    g
+}
+#[test]
+fn following_the_hints() {
+    let mut won = 0;
+    for seed in 0..17 {
+        let g = plays(seed, Auto::Hints, 6);
+        won += g.pl[(seed % 4) as usize].alive as u32;
+    }
+    assert!((1..=11).contains(&won), "{won} of 17 won");
+}
+#[test]
+fn any_legal_answer() {
+    for seed in 100..134 { plays(seed, Auto::Random(Rng(seed)), 4); }
+}
+#[test]
+fn mulligan_by_hand() {
+    let (pod, seat) = pod(5);
+    let ask = |m: &[Move]| table(&pod, 5, seat, m.to_vec(), None);
+    let no = Move::Pick(vec![1]);
+    let g = ask(&[no.clone(), no.clone(), no.clone()]);
+    assert!(matches!(g.human.as_ref().unwrap().ask, Some(Ask::Pick { min: 1, max: 1, ref options, .. }) if options.len() == 2));
+    // the third one was the second that costs a card
+    let g = ask(&[no.clone(), no.clone(), no, Move::Pick(vec![0])]);
+    let h = g.human.as_ref().unwrap();
+    assert!(matches!(h.ask, Some(Ask::Pick { min: 2, max: 2, ref options, .. }) if options.len() == 7 && options.iter().all(|o| o.hand)));
+    let hand = h.snaps.last().unwrap().pl[seat as usize].hand.clone();
+    let mut m = h.moves.clone();
+    m.push(Move::Pick(vec![6, 0]));
+    let g = ask(&m);
+    let s = &g.human.as_ref().unwrap().snaps[0].pl[seat as usize];
+    assert_eq!((&s.hand[..], s.lib), (&hand[1..6], 94));
+}
+/// Player 0 is a person who has made these moves.
+fn seated(t: &mut T, moves: &[Move]) {
+    (t.0.log, t.0.snaps) = (Some(vec![]), Some(vec![]));
+    t.0.human = Some(Box::new(Human::new(0, moves.to_vec())));
+}
+#[test]
+fn a_target_is_asked_for() {
+    let play = |moves: &[Move]| {
+        let mut t = T::of("gisa");
+        t.put(1, "Scourge of Valkas", 1);
+        t.put(2, "Dragon Tempest", 1);
+        t.put(2, "Dragonlord's Servant", 1);
+        t.put(0, "Swamp", 6);
+        seated(&mut t, moves);
+        t.hand(0, "Go for the Throat");
+        t.cast(0);
+        t
+    };
+    let t = play(&[]);
+    let Some(Ask::Pick { title, options, hint, .. }) = t.0.human.as_ref().unwrap().ask.clone() else { panic!() };
+    assert_eq!((title.as_str(), options.len(), hint), ("Destroy", 2, vec![0]));
+    let t = play(&[Move::Pick(vec![1])]);
+    assert_eq!((t.n(1, "Scourge of Valkas"), t.n(2, "Dragonlord's Servant")), (1, 0));
+}
+#[test]
+fn passing_for_longer() {
+    // passed on turn 1 until the person's next turn: the next question is a block, a choice or a main phase of theirs
+    let (pod, seat) = pod(0);
+    let mut moves: Vec<Move> = vec![];
+    for _ in 0..200 {
+        let g = table(&pod, 0, seat, moves.clone(), None);
+        let Some(a) = g.human.as_ref().unwrap().ask.clone() else { panic!("over too soon") };
+        if let Ask::Act { .. } = a {
+            let turn = g.turn;
+            moves.push(Move::Pass(Pause::Mine));
+            for _ in 0..50 {
+                let g = table(&pod, 0, seat, moves.clone(), None);
+                match g.human.as_ref().unwrap().ask.clone().unwrap() {
+                    Ask::Act { .. } | Ask::Attack { .. } => { assert!(g.active == seat && g.turn > turn); return }
+                    a => moves.push(a.hint()),
+                }
+            }
+        }
+        moves.push(a.hint());
+    }
+}
+#[test]
+fn the_same_answer_for_all_of_them() {
+    let g = |m: &[Move]| {
+        let mut t = T::of("gisa");
+        t.put(1, "Dragon Tempest", 1);
+        seated(&mut t, m);
+        let o = [Pick::Text("a".into()), Pick::Text("b".into())];
+        let v: Vec<usize> = (0..3).map(|_| t.0.choose(0, "Which", None, &o, |_| 0)).collect();
+        (v, t.0.over)
+    };
+    assert_eq!(g(&[Move::Pick(vec![1])]), (vec![1, 0, 0], true));
+    assert_eq!(g(&[Move::Same(vec![1])]), (vec![1, 1, 1], false));
+}
+/// `cargo test --profile quick many_seats -- --ignored --nocapture`: more of the same, and how many questions of each kind.
+#[test]
+#[ignore]
+fn many_seats() {
+    let from: u64 = std::env::var("FROM").ok().and_then(|x| x.parse().ok()).unwrap_or(1000);
+    for (auto, stops) in [(false, 3), (true, 2)] {
+        let (mut n, mut won, mut turns, mut most) = (std::collections::BTreeMap::<String, usize>::new(), 0, 0, 0);
+        for seed in from..from + 340 {
+            let (pod, seat) = pod(seed);
+            let a = if auto { Auto::Random(Rng(seed)) } else { Auto::Hints };
+            let t = std::time::Instant::now();
+            let g = table(&pod, seed, seat, vec![], Some(a.clone()));
+            if t.elapsed().as_secs() > 1 { println!("seed {seed} {pod:?} seat {seat}: {:.1?}, {} turns", t.elapsed(), g.turn) }
+            let asks = g.human.unwrap().auto.unwrap().1;
+            most = most.max(asks.len());
+            for a in asks {
+                *n.entry(match a { Ask::Act { when, .. } => format!("{when:?}"), Ask::Attack { .. } => "Attack".into(), Ask::Block { .. } => "Block".into(), Ask::Pick { title, card, .. } => format!("pick: {title}{}", if title == "Choose one" { format!(" ({})", db().cards[card.unwrap() as usize].name) } else { String::new() }), _ => "?".into() }).or_default() += 1;
+            }
+            won += g.pl[seat as usize].alive as u32;
+            turns += g.pl[seat as usize].out_turn.max(if g.pl[seat as usize].alive { g.turn } else { 0 });
+            plays(seed, a, stops);
+        }
+        println!("{} won {won} of 340, {:.1} rounds a game, at most {most} questions\n  {n:?}", if auto { "random" } else { "hints" }, turns as f32 / 1360.0);
+    }
+}

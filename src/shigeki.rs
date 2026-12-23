@@ -1116,7 +1116,7 @@ impl Game {
             }
             Fx::ShuffleAway { f } => {
                 if let Some(i) = self.idx(c.src.id) { self.leave(i, How::Exile) }
-                if let Some(i) = self.pick_removal_target(&Sel::Target(f.clone()), How::Bottom, c) {
+                if let Some(i) = self.aim_removal(&Sel::Target(f.clone()), How::Bottom, c) {
                     let Some(i) = self.targeted(i, me) else { return };
                     let o = self.bf[i].owner;
                     say!(self, "    shuffles away {}", self.def(self.bf[i].card).name);

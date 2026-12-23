@@ -3,6 +3,9 @@
 //!   {"sim": {"decks": [slug...], "seed": s, "n": games, "mc": M}}                 [seed, winner, rounds] per game
 //!   {"game": {"decks": [...], "seed": s, "seat": deck index or null, "moves": [...], "from": line,
 //!            "mc": M, "tape": [...], "think": decisions}}
+//! A game with a seat stops at each of its questions ("ask": act, pick, attack, block; `Ask` in human.rs) and goes on with one move
+//! more: {"act": k}, {"pick": [k...]} (or {"same": [k...]}: the answer to all such questions this turn), {"attack": [[creature, player]...]}, {"block": [[blocker, attacker]...]}: always {ask: hint}; or
+//! {"pass": "turn" | "mine"} in answer to act and attack (nothing more this turn, or until the person's next turn).
 //! M: {"decks": [bool per deck], "rollouts": r} or null: who plays with Monte Carlo. A game stops with "think" when it has
 //! made that many new decisions; the answer's tape goes into the next request.
 //! Decks take their seats as on the command line (rotated by the seed), so a seed is the same game everywhere.
@@ -75,11 +78,11 @@ fn answer(r: Req) -> Result<Value, String> {
             g.mc = pilot(&mc, &rot);
             if g.mc.is_some() {
                 g.tape = Some(Box::new(Tape { done: tape, at: 0, left: think.max(1) }));
-                g.human = Some(Box::new(Human { seat: 255, moves: vec![], next: 0, ask: None, log: vec![], snaps: vec![] }));
+                g.human = Some(Box::new(Human::new(255, vec![])));
             }
             if let Some(s) = seat {
                 let p = rot.iter().position(|&k| k == s).ok_or("no such seat")?;
-                g.human = Some(Box::new(Human { seat: p as u8, moves, next: 0, ask: None, log: vec![], snaps: vec![] }));
+                g.human = Some(Box::new(Human::new(p as u8, moves)));
             }
             g.mulligans();
             g.play();
