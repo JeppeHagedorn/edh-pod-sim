@@ -239,6 +239,7 @@ impl Game {
         // --- wort
         // --- sidisi
         // --- brago
+        v += self.flicker_worth(p);
         // --- hapatra
         // --- alexios
         // --- lightpaws
@@ -494,6 +495,10 @@ impl Game {
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
         let help = q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);
         let w = self.weights(p);
+        if q.doom {
+            return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id) && !self.is_doomed(i))
+                .map(|i| (i, (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        }
         if q.moon {
             // what it leaves is a land for {C}
             return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id))
@@ -703,7 +708,7 @@ impl Game {
         for (f, c) in from {
             let d = self.def(c);
             if d.types & LAND != 0 || seen.contains(&c) { continue }
-            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0
+            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !q.flash
                 && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) || d.copier { continue }
             seen.push(c);
@@ -744,7 +749,7 @@ impl Game {
             if m.ctrl != p { continue }
             let d = self.def(m.card);
             for (k, a) in d.r.act.iter().enumerate() {
-                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. }) => false, _ => true };
+                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. } | Fx::CopyTrigger | Fx::Counter { .. }) => false, _ => true };
                 if a.combat || !useful || (instant && a.sorcery) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=8).collect() }
@@ -1041,7 +1046,7 @@ impl Game {
                 }
             }
             if a == Action::Pass || self.over { return }
-            if self.mc.is_none() && (self.better_after_combat(p, a) || self.better_kept(p, a)) { return }
+            if self.mc.is_none() && (self.better_after_combat(p, a) || self.better_kept(p, a) || self.better_copied(p, a)) { return }
             self.act(p, a);
         }
     }

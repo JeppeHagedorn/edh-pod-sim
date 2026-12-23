@@ -109,6 +109,7 @@ fn mixed_pod_is_sound() {
 
 mod combos;
 mod shared;
+mod brago;
 mod choices;
 mod lathliss;
 mod giada;

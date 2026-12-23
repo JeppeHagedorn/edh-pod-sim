@@ -85,6 +85,7 @@ impl Game {
             let dash = x == 1 && d.r.other.as_ref().is_some_and(|k| k.dash);
             let id = self.enter(card, owner, p, x, false, haste || dash, None);
             if let (true, Some(i)) = (dash, self.idx(id)) { self.bf[i].until = Some(How::Bounce) }
+            if x == 1 && d.r.other.as_ref().is_some_and(|k| k.warp) { if let Some(i) = self.idx(id) { (self.bf[i].until, self.bf[i].warped) = (Some(How::Exile), true) } }
             return;
         }
         let from_hand = std::mem::take(&mut self.from_hand);
@@ -94,6 +95,10 @@ impl Game {
         self.run_modes(card, &mut c);
         let d_back = d.r.shuffled_back;
         let o = &mut self.pl[owner as usize];
+        if d.r.rebound && from_hand && after == After::Graveyard {
+            o.suspended.push((card, 1));
+            return;
+        }
         match (after, d.r.exile_after) {
             (After::Nowhere, _) => {}
             (_, Some(n)) if n > 0 => {
