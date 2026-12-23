@@ -777,6 +777,78 @@ fn an_archfiend_at_one_counter_is_given_away() {
     assert!(!t.0.pl[q as usize].alive);
 }
 
+#[test]
+fn strionic_resonator_gives_two() {
+    let mut t = a(3);
+    commander(&mut t);
+    t.put(0, "Strionic Resonator", 1);
+    for c in ["Phyrexian Vatmother", "Desecration Elemental"] { t.put(0, c, 1); }
+    t.0.end_turn();
+    assert_eq!(t.0.bf.iter().filter(|m| m.owner == 0 && m.ctrl != 0).count(), 2);
+}
+#[test]
+fn the_pilot_strikes_only_to_kill() {
+    let kills = |power: i32| {
+        let mut t = a(1);
+        let r = t.put(0, REGENT, 1);
+        change(&mut t, r, |m| m.counters = power - 4);
+        t.hand(0, "Tainted Strike");
+        t.hit(&[(r, 1)]);
+        (t.0.pl[0].hand.is_empty(), t.0.pl[1].alive)
+    };
+    assert_eq!(kills(9), (true, false));
+    assert_eq!(kills(8), (false, true));
+}
+#[test]
+fn persecutor_kills_who_gets_it() {
+    // two opponents would be dead but for it: one of them gets it and loses, then its owner has it back. (With the third it would save both.)
+    let mut t = a(0);
+    commander(&mut t);
+    t.put(0, "Abyssal Persecutor", 1);
+    for q in [1, 2] { t.0.pl[q].life = -2 }
+    t.0.end_turn();
+    t.0.state_based();
+    assert!(t.0.pl[3].alive && t.0.bf.iter().all(|m| m.ctrl == 0));
+    let dead = (1..4).filter(|&q| !t.0.pl[q].alive).count();
+    assert_eq!(dead, 1);
+}
+#[test]
+fn tutors_look_for_the_missing_piece() {
+    let d = db().decks.iter().find(|d| d.slug == "irenicus").unwrap();
+    let names: Vec<&str> = d.combos.iter().map(|&k| db().combos[k].name.as_str()).collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+    let mut t = a(8);
+    t.put(0, "Plague Reaver", 1);
+    library(&mut t, 0, &["Mind Stone", "Assault Suit", "Island", "Bilbo, Luckwearer"]);
+    t.hand(0, "Splinter's Technique");
+    t.cast(0);
+    let hand: Vec<&str> = t.0.pl[0].hand.iter().map(|&c| t.0.def(c).name.as_str()).collect();
+    assert_eq!(hand, ["Assault Suit"]);
+}
+
+// ---- a person's choices
+#[test]
+fn a_person_chooses_what_and_to_whom() {
+    use crate::human::{Ask, Move};
+    let play = |m: &[Move]| {
+        let mut t = a(0);
+        commander(&mut t);
+        t.put(0, "Phyrexian Vatmother", 1);
+        t.put(0, BEAR, 1);
+        super::seat::seated(&mut t, m);
+        t.0.end_turn();
+        t
+    };
+    let ask = |t: &T| match t.0.human.as_ref().unwrap().ask.clone() { Some(Ask::Pick { title, options, min, .. }) => (title, options.len(), min), x => panic!("{x:?}") };
+    assert_eq!(ask(&play(&[])), ("Give away which creature?".into(), 4, 1));
+    assert_eq!(ask(&play(&[Move::Pick(vec![2])])), ("Which opponent gets it?".into(), 3, 1));
+    let t = play(&[Move::Pick(vec![2]), Move::Pick(vec![1])]);
+    assert_eq!((t.n(2, BEAR), t.n(0, "Phyrexian Vatmother")), (1, 1));
+    // or nothing
+    let t = play(&[Move::Pick(vec![3])]);
+    assert_eq!((t.n(0, BEAR), t.n(0, "Phyrexian Vatmother")), (1, 1));
+}
+
 // ---- whole games
 #[test]
 fn irenicus_games_are_sound() {

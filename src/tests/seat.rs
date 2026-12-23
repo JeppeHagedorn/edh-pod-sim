@@ -89,7 +89,7 @@ fn mulligan_by_hand() {
     assert_eq!((&s.hand[..], s.lib), (&hand[1..6], 94));
 }
 /// Player 0 is a person who has made these moves.
-fn seated(t: &mut T, moves: &[Move]) {
+pub(super) fn seated(t: &mut T, moves: &[Move]) {
     (t.0.log, t.0.snaps) = (Some(vec![]), Some(vec![]));
     t.0.human = Some(Box::new(Human::new(0, moves.to_vec())));
 }

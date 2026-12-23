@@ -56,8 +56,7 @@ impl Game {
     /// What `creature_value` leaves out: how far below that it is, for its burden.
     pub(crate) fn below(&self, i: usize) -> f32 { (self.weighed(i, self.creature_worth(i)) - 0.1).min(0.0) }
     /// (without what it does to its controller)
-    pub(crate) fn creature_worth(&self, i: usize) -> f32 { self.creature_raw(i).max(0.1) }
-    fn creature_raw(&self, i: usize) -> f32 {
+    pub(crate) fn creature_worth(&self, i: usize) -> f32 {
         let m = &self.bf[i];
         let k = (m.kw | m.lost) & !m.tsafe;
         // tokens that go at the end of turn, a land that is a creature this turn, a card that returns to hand
@@ -73,6 +72,7 @@ impl Game {
         }
         let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
+        if k & INFECT != 0 { p *= 1.3 }
         if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & (UNBLOCKABLE | ONLY_WALLS) != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
@@ -90,7 +90,7 @@ impl Game {
         // goaded by somebody else: it fights for them
         if (m.goaded | m.urged) & !(1 << m.ctrl) != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
         if self.any.stay && m.tapped && self.stays_down(i) { v *= 0.4 }
-        v
+        v.max(0.1)
     }
     /// Rounds that are left to profit, later ones counting less.
     pub(crate) fn left(&self) -> f32 {
@@ -296,7 +296,8 @@ impl Game {
         for &(c, n) in &q.suspended { v += 2.0 + 0.3 * self.def(c).mv as f32 - 0.3 * n as f32 }
         if q.emblem { v += 12.0 }
         // a counterspell or a protective instant with the mana for it
-        if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= self.mana_available(p)) { v += 1.2 }
+        // (with the colours too; a price of two of one colour is easily missed)
+        if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= self.mana_available(p) && (!self.any.gifts || self.can_pay(p, &self.def(c).cost, None, 0))) { v += 1.2 }
         // cards that can still be used from the graveyard
         if q.gy_cards {
             v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
@@ -1118,7 +1119,7 @@ impl Game {
         }
         matches!(a, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| {
             let d = self.def(c);
-            (d.r.trick || matches!(a, Action::Cast(_, HALF))) && self.phase != Phase::Combat || d.extra && self.phase == Phase::Main1
+            (d.r.trick || matches!(a, Action::Cast(_, HALF)) && d.half.is_some_and(|h| self.def(h).types & INSTANT != 0)) && self.phase != Phase::Combat || d.extra && self.phase == Phase::Main1
         }))
     }
     /// On a copy: the additional combats that are still to come, up to the next main phase.

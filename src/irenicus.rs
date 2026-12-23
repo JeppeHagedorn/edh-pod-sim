@@ -581,7 +581,7 @@ impl Game {
                 (Ev::End | Ev::Upkeep, Some(Fx::Remove { how: How::Sacrifice, to: Sel::Each(_) })) =>
                     v += (0..self.bf.len()).filter(|&k| k != i && self.bf[k].ctrl == p && self.bf[k].types & CREATURE != 0 && self.sacrificable(k)).map(|k| self.creature_worth(k)).sum::<f32>(),
                 (_, Some(Fx::Charge { .. })) if t.fx.iter().any(|f| matches!(f, Fx::If { then, .. } if matches!(then.first(), Some(Fx::LoseGame)))) => if !self.unlosing(p) {
-                    v += match m.charge { ..=1 => 45.0, 2 => 14.0, 3 => 6.0, _ => 3.0 };
+                    v += match m.charge { ..=1 => 45.0, _ if self.hands_out(p) => 18.0 / m.charge as f32 - 2.0, 2 => 20.0, 3 => 10.0, _ => 6.0 };
                 },
                 (Ev::AttackSelf, Some(Fx::HalveLife { .. })) => v += 0.35 * 3.0 * (q.life.max(0) as f32).sqrt(),
                 _ => {}
@@ -595,7 +595,7 @@ impl Game {
         let p = self.side(i);
         let mut v = v - self.burden(i);
         // somebody else's present: it fights for them, and doesn't stay to block
-        if m.prodded.iter().any(|x| x.0 != p && x.1.is_none_or(|q| q == m.ctrl)) { v -= 0.45 * m.p.max(0) as f32 + if m.kw & FLYING == 0 { 0.35 * m.p.max(0) as f32 } else { 0.0 } }
+        if m.prodded.iter().any(|x| x.0 != p && x.1.is_none_or(|q| q == m.ctrl)) { v -= m.p.max(0) as f32 * if m.kw & FLYING == 0 { 0.8 } else { 0.45 } }
         // its owner can pass it on (too late for a trigger of the same end step)
         let ends = || self.def(m.card).r.trig.iter().any(|t| t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Remove { .. })));
         if v < 0.0 && m.owner == p && m.ctrl == p && self.hands_out(p) && !ends() { v *= 0.4 }
@@ -608,9 +608,14 @@ impl Game {
     /// What p has of the creatures given away, and of cards on their way.
     pub(crate) fn gifts_value(&self, p: u8) -> f32 {
         let mut v = 0.5 * self.pl[p as usize].sculpt.min(8) as f32;
+        // a creature exiled for two turns is hardly gone
+        for &(c, n) in self.pl[p as usize].suspended.iter().filter(|s| s.1 <= 2) {
+            let d = self.def(c);
+            if d.types & CREATURE != 0 { v += (0.75 * (1.1 * d.p.max(0) as f32 + 0.4 * d.t.max(0) as f32 + 0.8 + d.engine) - (2.0 + 0.3 * d.mv as f32 - 0.3 * n as f32)).max(0.0) }
+        }
         let draws = self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.cond, Some(Cond::ItIsYours))));
         let two = self.opps(p).len() > 1;
-        let mut spare = None;
+        let mut spare = false;
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
             if m.types & CREATURE == 0 { continue }
@@ -619,11 +624,11 @@ impl Game {
                 let goaded = m.prodded.iter().any(|x| x.0 == p && x.1.is_none_or(|q| q == m.ctrl));
                 if draws && m.kw & CANT_ATTACK == 0 { v += if goaded { 1.3 } else { 0.7 } * self.left().min(3.2) }
                 if goaded && two { v += 0.75 * m.p.max(0) as f32 * if m.kw & (FLYING | UNBLOCKABLE | FEAR | TRAMPLE) != 0 { 1.3 } else { 1.0 } }
-            } else if side == p && m.ctrl == p && self.def(m.card).r.harm.is_some() && !m.blank { spare = Some(()) }
+            } else if side == p && m.ctrl == p && self.def(m.card).r.harm.is_some() && !m.blank { spare = true }
             // the negative part that `creature_value` hides
             if side == p { v += self.below(i) }
         }
-        if spare.is_some() && self.hands_out(p) { v += 2.0 }
+        if spare && self.hands_out(p) { v += 2.0 }
         v
     }
 }

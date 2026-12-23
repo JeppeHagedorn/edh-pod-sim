@@ -2629,7 +2629,12 @@ impl Db {
         let mut nowhere = vec![true; db.cards.len()];
         for k in 0..db.decks.len() {
             let mut any = Any::default();
-            for &c in db.decks[k].cards.iter().chain([&db.decks[k].commander]) { any |= Any::of(&db.cards[c as usize]); nowhere[c as usize] = false }
+            for &c in db.decks[k].cards.iter().chain([&db.decks[k].commander]) {
+                any |= Any::of(&db.cards[c as usize]);
+                nowhere[c as usize] = false;
+                // (an adventure is a card of this deck, not of every table)
+                if let Some(h) = db.cards[c as usize].half { any |= Any::of(&db.cards[h as usize]); nowhere[h as usize] = false }
+            }
             db.decks[k].any = any;
         }
         for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1) { db.any |= Any::of(c) }
