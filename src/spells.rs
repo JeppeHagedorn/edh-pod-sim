@@ -490,9 +490,10 @@ impl Game {
                 let Some(card) = self.idx(c.src.id).and_then(|i| self.bf[i].hidden) else { return };
                 if !self.castable_free(me, card) { return }
                 let go = |g: &mut Game, k: usize| if let (0, Some(i)) = (k, g.idx(c.src.id)) {
+                    let owner = g.bf[i].owner;
                     g.bf[i].hidden = None;
                     g.leave(i, How::Sacrifice);
-                    g.cast_free(me, card, me, After::Graveyard, false, false);
+                    g.cast_free(me, card, owner, After::Graveyard, false, false);
                 };
                 let title = self.titled(me, || format!("Sacrifice it to cast {}?", self.def(card).name));
                 let k = self.ask_each(me, &title, Some(c.src.card), 2, |_, k| yes_no(k), go);

@@ -144,3 +144,12 @@
   - Measured together, all four seats changed, 17,000 fresh games: Light-Paws +4.4 +- 1.6, Shigeki +3.4 +- 1.6; Brago +2.3 +- 1.0 where neither of the two plays. The largest losses
     (Hapatra, Ghalta, Satya, Alexios, Sidisi: 1.2 to 1.6) are what the others gain. The rules for leftover mana switched off for Sidisi, Satya or Hapatra alone: +0.6 +- 0.9,
     +0.1 +- 0.8, -0.1 +- 0.5, so they stay on. Ghalta and Alexios pay for blocks that count tramplers and commander damage rightly. Pods with Light-Paws take some 15% more time.
+- Loki (`src/loki.rs`, behind `Any.aims`, `mock`, `vex`, `sly`; pods without him play the same games):
+  - Everywhere else a target is picked as the spell resolves. A player who controls something that looks at targets on the cast (`watches`: `Fx::Seize`, `Ev::Crime`)
+    gets `Action::At(from, x, target)` instead of `Cast` for every spell with exactly one target (`lone_targets`; `aim_options`: the few a pilot tries). `Action::cast()` reads both.
+    Ward is paid at the cast (`aim_paid`), a target that is gone lets the spell fizzle (`still_aimed`), `at_lone` puts the effect on it. New target effects that Loki's
+    spells should know belong in `clause`.
+  - A theft is `claim(.., eot)`; `own` counts it for its owner, so what it is good for is looked for at once: attack, then the best use of it (`with_loan`: sacrifice, Bazaar Trader,
+    Conjurer's Closet). Costs take creatures on loan first (`loans_first`); one that can still attack, or gets through, isn't sacrificed yet; what the Closet keeps never is.
+  - Measured on paired games: instants held for other players' turns unless a theft at home gains 3 / 1.5: -1.3 +- 1.1 / -0.4 +- 0.9 points of games won, so they are
+    spent where they gain. Cantrips worth 1.6 or 3.2 in hand instead of 2.3: -1.3 +- 1.5, -1.2 +- 1.8.

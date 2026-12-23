@@ -180,6 +180,7 @@ pub struct F {
     pub mv_x: bool,
     /// with a -1/-1 counter on it
     pub waned: bool,
+    pub multi: bool,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -248,6 +249,7 @@ fn parse_f(s: &str) -> Result<F, String> {
             "nonlegendary" => f.legendary = Some(false),
             "mv<=x" => f.mv_x = true,
             "waned" => f.waned = true,
+            "multicolored" => f.multi = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -375,6 +377,8 @@ pub enum Num {
     BlackPerms,
     // --- irenicus
     // --- loki
+    /// cards with the source's name in your graveyard
+    Namesakes,
     // --- magar
     // --- xyris
     /// red mana symbols among your permanents / the greatest power among matching creatures
@@ -448,6 +452,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "black_perms" => Num::BlackPerms,
         // --- irenicus
         // --- loki
+        "namesakes" => Num::Namesakes,
         // --- magar
         // --- xyris
         "devotion_red" => Num::DevotionRed, "attacking_kin" => Num::AttackingKin,
@@ -571,6 +576,8 @@ pub enum Cond {
     OppCastDark,
     // --- irenicus
     // --- loki
+    /// the spell on top of the stack is yours and has a single target, a creature
+    LoneTarget,
     // --- magar
     // --- xyris
     /// a land entered under your control this turn
@@ -643,6 +650,7 @@ impl TryFrom<String> for Cond {
             "opp_cast_dark" => Cond::OppCastDark,
             // --- irenicus
             // --- loki
+            "lone_target" => Cond::LoneTarget,
             // --- magar
             // --- xyris
             "landfall" => Cond::Landfall, "extra_draw" => Cond::ExtraDraw, "miracle" => Cond::Miracle,
@@ -1324,6 +1332,32 @@ pub enum Fx {
     Lizard,
     // --- irenicus
     // --- loki
+    /// gain control of the only target of the spell just cast until end of turn; in your turn it untaps and gains haste
+    Seize,
+    /// a target player gains control of a matching permanent of yours for good (you too: then a creature on loan stays)
+    HandOver { f: Filter },
+    /// you may pay {X}; if you do, the source deals X damage to a target player
+    PayX,
+    /// each player may discard their hand and draw n; `burn`: damage to each opponent who discarded
+    OfferWheel { n: i32, #[serde(default)] burn: i32 },
+    /// this turn opponents and their creatures with hexproof can be targeted by you as though they had none
+    Pierce,
+    /// creatures your opponents control lose hexproof and shroud and can't have them until end of turn
+    Bare,
+    /// mill a card; you may play it this turn
+    MillPlay,
+    /// instants and sorceries in your graveyard have flashback for their mana cost until end of turn
+    FlashAll,
+    /// a creature of yours adds {R} n times whenever it attacks this turn
+    Firebend { n: i32 },
+    /// if "it", dealt damage by this, would die this turn, it is exiled instead
+    Singe,
+    /// a legendary creature becomes a God for good, with a +1/+1 counter
+    Deify,
+    /// an indestructible counter on a God
+    Immortal,
+    /// sacrifice the source; when you do, the rest
+    Expend { then: Vec<Fx> },
     // --- magar
     // --- xyris
     /// each player discards their hand, then draws n cards (without n: the greatest number that a player discarded)
@@ -1491,6 +1525,10 @@ pub enum Ev {
     // --- shigeki
     // --- irenicus
     // --- loki
+    /// a player (`that`) targets an opponent, something an opponent controls or a card in an opponent's graveyard
+    Crime,
+    /// at the beginning of every end step, whoever's turn it is
+    AnyEnd,
     // --- magar
     // --- xyris
     /// every player's draw step, after the draw (`that`: whose)
@@ -1734,6 +1772,9 @@ pub struct Equip {
     /// Aura on any permanent, whose controller sacrifices it when the Aura leaves
     #[serde(default)]
     pub doom: bool,
+    /// equip only once each turn
+    #[serde(default)]
+    pub once: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -2186,6 +2227,20 @@ pub struct Rules {
     pub looped: Option<LoopPart>,
     // --- irenicus
     // --- loki
+    /// opponents' creatures can be targeted by you as though they didn't have hexproof
+    pub pierce: bool,
+    /// triggered abilities of permanents you control but don't own trigger once more
+    pub mock: bool,
+    /// with that many charge counters: your sources deal that much more noncombat damage to opponents and what they control
+    pub vex: Option<(i32, i32)>,
+    /// creatures cast by opponents enter tapped
+    pub cast_tapped: bool,
+    /// while it is suspended: sacrifice one of these to remove a time counter
+    pub time_sac: Option<Filter>,
+    /// the last mode of `pick_one` can be chosen only if this holds
+    pub last_if: Option<Cond>,
+    /// what the modes of `pick_one` are called, where they aren't the lines of the card
+    pub mode_words: Vec<String>,
     // --- magar
     // --- xyris
     /// a split card: the cost of each half is in `spree` (both: fuse), the printed one counts for nothing
@@ -2409,6 +2464,12 @@ pub struct Any {
     pub feast: bool,
     /// something makes lands Forests
     pub forests: bool,
+    // --- loki
+    /// a spell's target matters as it is cast; `mock`, `vex`; one of the other rules of loki.rs
+    pub aims: bool,
+    pub mock: bool,
+    pub vex: bool,
+    pub sly: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -2436,6 +2497,10 @@ impl std::ops::BitOrAssign for Any {
         self.takes_aim |= o.takes_aim;
         self.feast |= o.feast;
         self.forests |= o.forests;
+        self.aims |= o.aims;
+        self.mock |= o.mock;
+        self.vex |= o.vex;
+        self.sly |= o.sly;
     }
 }
 impl Any {
@@ -2453,6 +2518,9 @@ impl Any {
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
             // --- xyris
             solo: c.r.copies_solo, draw_twice: c.r.draw_twice, takes_aim: c.r.takes_aim.is_some(), feast: c.r.feeds != 0, forests: c.r.stat.iter().any(|s| s.sub == "Forest"),
+            aims: c.r.trig.iter().any(|t| t.on == Ev::Crime || matches!(t.fx.first(), Some(Fx::Seize))),
+            mock: c.r.mock, vex: c.r.vex.is_some(),
+            sly: c.r.pierce || c.r.cast_tapped || c.r.time_sac.is_some() || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Pierce))),
         }
     }
 }
@@ -2729,7 +2797,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::EachOpp { fx } | Fx::AimTrick { fx, .. } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
-            Fx::SacSelfThen { then } | Fx::PayFor { then, .. } => check_tokens(db, card, vec![then])?,
+            Fx::SacSelfThen { then } | Fx::Expend { then } | Fx::PayFor { then, .. } => check_tokens(db, card, vec![then])?,
             Fx::Swarm { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::Rebound { role: Some(name) } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),

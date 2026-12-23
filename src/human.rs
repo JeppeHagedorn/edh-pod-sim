@@ -557,7 +557,7 @@ impl Game {
     }
     /// Players that p can target.
     pub fn open_players(&self, p: u8, me: bool) -> Vec<u8> {
-        self.opps(p).into_iter().filter(|&q| !self.veiled(q)).chain(me.then_some(p)).collect()
+        self.opps(p).into_iter().filter(|&q| self.open_to(q, p)).chain(me.then_some(p)).collect()
     }
     /// What the pilot discards when it may discard up to n cards and draws `draw` for each: their places.
     pub fn rummaged(&self, p: u8, n: usize, draw: i32) -> Vec<usize> {
@@ -815,7 +815,7 @@ impl Game {
         if self.over || n <= 0 || !self.is_human(c.ctrl) || self.force.is_some() { return self.pick_damage_target(to, n, dt, c) }
         let any = matches!(to, Sel::AnyTarget);
         let mut of: Vec<Target> = if !any { vec![] } else {
-            self.opps(c.ctrl).into_iter().filter(|&q| !self.veiled(q)).chain([c.ctrl]).filter(|&q| !c.used.contains(&(PLAYER | q as u32))).map(Target::Player).collect()
+            self.opps(c.ctrl).into_iter().filter(|&q| self.open_to(q, c.ctrl)).chain([c.ctrl]).filter(|&q| !c.used.contains(&(PLAYER | q as u32))).map(Target::Player).collect()
         };
         let ok = |g: &Game, i: usize| { let m = &g.bf[i]; m.types & (CREATURE | PLANESWALKER) != 0 && !c.used.contains(&m.id) && m.tprot & c.src.colors == 0 && (!matches!(to, Sel::Defending(_)) || m.ctrl == c.that) };
         of.extend(match to {
@@ -889,6 +889,8 @@ impl Game {
                 && (x == y || i == j && self.idx(i).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.sac_f.is_some() || a.station) && perm(x as u32, y as u32)),
             (Action::Equip(e, t), Action::Equip(d, s)) => e == d && t != 0 && s != 0 && perm(t, s) || t == s && perm(e, d),
             (Action::Protect(h, x), Action::Protect(k, y)) => hand(h, k) && perm(x, y),
+            (Action::At(f, x, t), Action::At(g, y, s)) => self.twins(p, Action::Cast(f, x), Action::Cast(g, y)) && (t == s || (t | s) & PLAYER == 0 && perm(t, s)),
+            (Action::Hasten(k, x), Action::Hasten(l, y)) => k == l && perm(x, y),
             (Action::Cycle(h), Action::Cycle(k)) => hand(h, k),
             (Action::Crew(x), Action::Crew(y)) => perm(x, y),
             _ => false,
@@ -937,7 +939,7 @@ impl Game {
             };
             let same = |a: &Action| *a == best || matches!((a, best), (Action::Land(f), Action::Land(h)) if g.from_card(p, *f) == g.from_card(p, h));
             // (the first step of `Action::Swift` is named without what the list says about the cast)
-            let first = |a: &Action| matches!((a, best), (Action::Cast(f, _), Action::Cast(h, _)) if *f == h);
+            let first = |a: &Action| matches!((a.cast(), best.cast()), (Some((f, _)), Some((h, _))) if f == h);
             acts.iter().copied().find(same).or_else(|| acts.iter().copied().find(first)).unwrap_or(Action::Pass)
         }) {
             let had: i32 = self.pl[p as usize].pool.iter().sum();
@@ -956,6 +958,7 @@ impl Game {
         if acts.is_empty() { return None }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
+        if self.any.aims { self.keep_loot(p, &mut r) }
         self.save_for_end_step(p, &mut r, 0.05);
         let a = r.first().filter(|r| r.0 > 0.05)?.1;
         if self.attack_first(p, a) { return None }
@@ -1053,6 +1056,7 @@ impl Game {
                         let l: Vec<&str> = d.text.lines().filter_map(|l| l.trim_start().strip_prefix("+ ")).collect();
                         (0..d.r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| l.get(k).filter(|_| l.len() == d.r.spree.len()).map_or(format!("mode {}", k + 1), |s| s.split_once("— ").map_or(*s, |t| t.1).to_string())).collect::<Vec<_>>().join(" + ")
                     }
+                    else if let Some(s) = d.r.mode_words.get((x - 1).max(0) as usize) { s.clone() }
                     else if !d.r.pick_one.is_empty() { Some(bullets(&d.text)).filter(|b| b.len() == d.r.pick_one.len()).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).filter(|_| x > 0).unwrap_or(format!("mode {x}")) }
                     else if d.r.sac_x { format!("sacrificing {x}") }
                     else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.which(x as u32)) }
@@ -1108,6 +1112,12 @@ impl Game {
                 let c = self.pl[p as usize].hand[h];
                 Choice { to: id, ..new("cast", Some(c), 0, self.spell_cost(p, c, From::Hand(h), 0).mv(), self.idx(id).map_or(String::new(), |i| format!("on {}", self.def(self.bf[i].card).name))) }
             }
+            Action::At(f, x, t) => {
+                let c = self.choice(p, Action::Cast(f, x));
+                let on = if t & PLAYER != 0 { let q = (t & !PLAYER) as u8; if q == p { "at yourself".into() } else { format!("at {}", self.name(q)) } } else { format!("on {}", self.which(t)) };
+                Choice { to: if t & PLAYER != 0 { c.to } else { t }, how: if c.how.is_empty() { on } else { format!("{}, {on}", c.how.trim_end_matches('.')) }, ..c }
+            }
+            Action::Hasten(k, id) => Choice { to: id, ..new("ability", Some(self.pl[p as usize].suspended[k].0), 0, 0, format!("sacrificing {} for a time counter", self.which(id))) },
             Action::Pass => new("pass", None, 0, 0, String::new()),
         }
     }

@@ -204,7 +204,7 @@ impl Game {
     /// Forced to go for something else: q's Spellskite takes the place of permanent i as the target.
     pub(super) fn lightning_rod(&mut self, i: usize, by: u8) -> Option<usize> {
         let q = self.bf[i].ctrl;
-        let to = self.aimed?;
+        let to = self.aim_sel?;
         let (rod, cost) = (0..self.bf.len()).find_map(|k| {
             let m = &self.bf[k];
             let cost = self.def(m.card).r.takes_aim.as_ref()?;

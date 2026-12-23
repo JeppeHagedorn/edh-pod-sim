@@ -405,6 +405,7 @@ impl Game {
                 let (src, it, x, n) = (c.src, c.it, c.x, c.n);
                 let go = |g: &mut Game, k: usize| if let Some(&q) = all.get(k) {
                     say!(g, "    target: {}", g.name(q));
+                    if q != me { g.crime(me) }
                     let mut c = Ctx { ctrl: me, src, it, that: q, x, n, used: vec![], counting: false };
                     g.run(fx, &mut c);
                 };

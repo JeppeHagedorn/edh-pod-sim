@@ -16,7 +16,10 @@ fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>
     g
 }
 fn pod(seed: u64) -> ([&'static str; 4], u8) {
-    ([0, 1, 3, 6].map(|j| DECKS[(seed as usize + j) % DECKS.len()]), (seed % 4) as u8)
+    let mut v = [0, 1, 3, 6].map(|j| DECKS[(seed as usize + j) % DECKS.len()]);
+    // (`SEAT=loki`: this deck in the seat)
+    if let Ok(d) = std::env::var("SEAT") { v[seed as usize % 4] = DECKS.into_iter().chain(["loki"]).find(|x| **x == *d).unwrap() }
+    (v, (seed % 4) as u8)
 }
 /// The answers are legal by their form, the hint included.
 fn sound(a: &Ask) {
