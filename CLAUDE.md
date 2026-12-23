@@ -44,3 +44,6 @@
   `if`, `spell` (can be countered), `do`, `worth`. Any deck with all the pieces gets it. The pilot is offered it as a play, values nearness (`combo_value`),
   and searches prefer missing pieces (`combo_gain`). An opponent's instant on a piece breaks it. `triggered` ones are started by `{"do": "combo", "name": ..}`.
   An infinite loop is a combo whose `do` is its result (`win_game`, `each_opp` damage, mana...); say in `note` what is skipped.
+- Deck files may have `stash` (creatures of this mana value or more belong in the library: scry, discards, mulligan bottoms), `stash_max` (more of them in
+  an opening hand: the free mulligan) and `seek` (the card searches are for). Hermes: +0.94 +- 0.91 (8,000 paired games over 4 pods); the mulligan rule itself is neutral.
+- Tried and dropped: a bonus for keeping counterspell mana up in one's own turn (Hermes +0.49 +- 0.76, Sai +0.37 +- 0.57), other thresholds for countering (+0.15 +- 0.70).
