@@ -6,7 +6,7 @@ use crate::human::When;
 use crate::say;
 
 /// Keywords that matter only while blockers are chosen.
-const EVASION: u64 = UNBLOCKABLE | FLYING | REACH | MENACE | EVADE_SMALL | ONE_BLOCKER | THREE_BLOCKERS | ISLANDWALK | NONBASICWALK | FEAR | SCARES | SHADOW | HASTE | VIGILANCE;
+const EVASION: u64 = UNBLOCKABLE | ONLY_WALLS | FLYING | REACH | MENACE | EVADE_SMALL | ONE_BLOCKER | THREE_BLOCKERS | ISLANDWALK | NONBASICWALK | FEAR | SCARES | SHADOW | HASTE | VIGILANCE;
 
 /// A spell that is the same with x = 1 as with 0: no other cost, kicker or modes.
 fn plain(g: &Game, q: u8, f: From) -> bool {

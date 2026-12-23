@@ -72,7 +72,7 @@ impl Game {
     /// Casts a card (already taken from its zone) without paying: X is 0.
     pub(super) fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
-        if self.law != 0 && !self.may_cast(p, card, place) { return self.not_cast(p, card, owner, after, place) }
+        if self.law != 0 && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         say!(self, "    casts {} free", self.def(card).name);
         let v = self.spell_view(card, p, 0, from_hand);
         self.use_discounts(p, &v);

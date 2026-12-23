@@ -333,12 +333,14 @@ impl Game {
         for fx in &self.def(k).r.spell {
             let Fx::Counter { unless, exile, paid, .. } = fx else { continue };
             self.countered_by = Some((q, *exile));
+            self.rebuffed = self.def(k).r.rebuffs;
             let Some(n) = unless else { return false };
             let cost = self.tax(q, k, n);
             if !self.can_pay(p, &cost, None, 0) || self.is_human(p) && !self.choose_may(p, &format!("Pay {} so that your spell isn't countered?", cost.g), Some(k), |_| true) { return false }
             say!(self, "    {} pays {}", self.name(p), cost.g);
             self.pay(p, &cost, None, 0);
             self.countered_by = None;
+            self.rebuffed = false;
             let mut c = self.ctx(q, self.card_view(k, q));
             self.run(paid, &mut c);
             self.settle();

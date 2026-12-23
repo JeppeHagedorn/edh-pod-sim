@@ -50,6 +50,14 @@ impl Game {
 
     // ---- evaluation
     pub fn creature_value(&self, i: usize) -> f32 {
+        let v = self.creature_worth(i);
+        if self.any.gifts { self.weighed(i, v).max(0.1) } else { v }
+    }
+    /// What `creature_value` leaves out: how far below that it is, for its burden.
+    pub(crate) fn below(&self, i: usize) -> f32 { (self.weighed(i, self.creature_worth(i)) - 0.1).min(0.0) }
+    /// (without what it does to its controller)
+    fn creature_worth(&self, i: usize) -> f32 { self.creature_raw(i).max(0.1) }
+    fn creature_raw(&self, i: usize) -> f32 {
         let m = &self.bf[i];
         let k = (m.kw | m.lost) & !m.tsafe;
         // tokens that go at the end of turn, a land that is a creature this turn, a card that returns to hand
@@ -65,7 +73,7 @@ impl Game {
         }
         let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
-        if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
+        if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & (UNBLOCKABLE | ONLY_WALLS) != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
         if self.any.combat_times && m.p > 0 { p *= 1.0 + 0.6 * (self.combat_times(m.id, Some(m.owner)).max(self.combat_times(m.id, Some((m.owner + 1) % 4))) - 1) as f32 }
@@ -82,10 +90,10 @@ impl Game {
         // goaded by somebody else: it fights for them
         if (m.goaded | m.urged) & !(1 << m.ctrl) != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
         if self.any.stay && m.tapped && self.stays_down(i) { v *= 0.4 }
-        v.max(0.1)
+        v
     }
     /// Rounds that are left to profit, later ones counting less.
-    fn left(&self) -> f32 {
+    pub(crate) fn left(&self) -> f32 {
         let r = (9.5 - self.turn as f32 / self.pl.len() as f32).max(1.5);
         (1.0 - 0.8f32.powf(r)) / 0.2
     }
@@ -319,6 +327,7 @@ impl Game {
         // --- lightpaws
         // --- shigeki
         // --- irenicus
+        if self.any.gifts { v += self.gifts_value(p) }
         // --- loki
         // --- magar
         // --- xyris
@@ -392,6 +401,7 @@ impl Game {
     pub fn can_block(&self, b: &Perm, a_kw: u64) -> bool {
         b.types & CREATURE != 0 && !b.tapped && a_kw & PRO_CREATURES == 0 && (a_kw ^ b.kw) & SHADOW == 0 && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0 && !(a_kw & PROTECTION != 0 && self.def(b.card).colors != 0)
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2)
+            && (a_kw & ONLY_WALLS == 0 || b.subs & self.db.wall != 0)
             && (a_kw & SCARES == 0 || b.subs & self.db.coward == 0)
             && (a_kw & FEAR == 0 || b.types & ARTIFACT != 0 || self.def(b.card).colors & 4 != 0)
             && (self.no_block.is_empty() || self.idx(b.id).map_or(true, |i| !self.no_block.iter().any(|f| self.fits_at(f, i, b.ctrl, 0))))
@@ -494,7 +504,7 @@ impl Game {
     }
     /// The same for a source of these colours and types.
     pub fn targetable_as(&self, i: usize, by: u8, src: Option<(u8, u8)>) -> bool {
-        self.bf[i].kw & SHROUD == 0 && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (HEXPROOF | PROTECTION) == 0
+        self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !self.by_spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (HEXPROOF | PROTECTION) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0)))
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
@@ -1941,6 +1951,8 @@ impl Game {
     }
     /// The damage n from creature m, or all of p's life if it is the last of 21 from a commander.
     pub(crate) fn fells(&self, p: u8, m: &Perm, n: i32) -> i32 {
+        // poison counters: ten are as good as the whole life
+        if m.kw & INFECT != 0 { let (q, k) = (&self.pl[p as usize], (10 - self.pl[p as usize].poison).max(1)); return if n >= k { n.max(q.life) } else { n * q.life.max(1) / k } }
         if !self.is_commander(m) { return n }
         let q = &self.pl[p as usize];
         if n >= 21 - q.cmd_dmg[m.owner as usize] { n.max(q.life) } else { n }

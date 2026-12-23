@@ -63,6 +63,8 @@ keywords! {
     PRO_CREATURES "protection_from_creatures" 49, SHADOW "shadow" 50, TOUGH_HITS "damage_by_toughness" 51, MUTE "damage_prevented" 52,
     // --- shigeki
     // --- irenicus
+    // damage as poison counters and -1/-1 counters / can't be blocked except by Walls / hexproof from activated and triggered abilities
+    INFECT "infect" 33, ONLY_WALLS "blocked_only_by_walls" 53, HEXPROOF_ABILITIES "hexproof_from_abilities" 54,
     // --- loki
     // --- magar
     // --- xyris
@@ -560,6 +562,12 @@ pub enum Cond {
     /// an opponent cast a blue or black spell this turn
     OppCastDark,
     // --- irenicus
+    /// "it" is a permanent you own
+    ItIsYours,
+    /// the source has a counter of any kind / can't be sacrificed / you gained life this turn
+    SrcMarked,
+    SrcBound,
+    GainedLife,
     // --- loki
     // --- magar
     // --- xyris
@@ -623,6 +631,7 @@ impl TryFrom<String> for Cond {
             "delirium" => Cond::Delirium,
             "opp_cast_dark" => Cond::OppCastDark,
             // --- irenicus
+            "it_is_yours" => Cond::ItIsYours, "src_marked" => Cond::SrcMarked, "src_bound" => Cond::SrcBound, "gained_life" => Cond::GainedLife,
             // --- loki
             // --- magar
             // --- xyris
@@ -1303,6 +1312,54 @@ pub enum Fx {
     /// "it" loses all abilities and is a green Lizard creature 4/4 for good
     Lizard,
     // --- irenicus
+    /// you lose the game
+    LoseGame,
+    /// these players lose half their life, rounded up
+    HalveLife { who: Sel },
+    /// target opponent gains control of a creature (or of the source: `itself`) for good, which gets counters and is tapped. `goad`: it is goaded for the
+    /// rest of the game (`itself`: for as long as they control it), `bind`: it can't be sacrificed
+    Donate { #[serde(default)] f: Filter, #[serde(default)] itself: bool, #[serde(default)] may: bool, #[serde(default)] counters: i32, #[serde(default)] tap: bool, #[serde(default)] goad: bool, #[serde(default)] bind: bool },
+    /// exchange control of two matching permanents (`itself`: of the source and one), `alike`: that share a card type. `then`: if it happened ("it": the
+    /// second one); `neither`: if you controlled none of them
+    Trade { f: Filter, #[serde(default)] itself: bool, #[serde(default)] alike: bool, #[serde(default)] then: Vec<Fx>, #[serde(default)] neither: Vec<Fx> },
+    /// sacrifice "it" unless you pay energy equal to its mana value
+    KeepForEnergy,
+    /// two target creatures exchange their text boxes while the source is on the battlefield
+    SwapText,
+    /// the source (an Equipment) becomes attached to a target
+    Fasten { f: Filter },
+    /// each player gains control of all creatures they own
+    GoHome,
+    /// gain control of a target permanent you own but don't control
+    TakeBack,
+    /// a target opponent gains control of any number of your permanents, you draw a card for each
+    GiveMany,
+    /// a face-down card is turned face up, for its morph cost (`Rules::morph`)
+    Unmask,
+    /// "that player" may have the creature that the source is attached to until end of turn, untapped
+    LendBearer,
+    /// the source, just sacrificed, returns under an opponent's control at the beginning of their next upkeep
+    MovesOn,
+    /// cumulative upkeep: sacrifice a creature
+    CumulativeSacrifice,
+    /// damage was dealt to one of the two chosen players: the other loses as much life
+    Discord,
+    /// look at the top n and put them back in any order
+    Rearrange { n: i32 },
+    /// a matching card from your graveyard onto the battlefield tapped
+    RaiseTapped { f: Filter },
+    /// a target creature is exiled with n time counters and suspend
+    SuspendTarget { n: i32 },
+    /// a +1/+1 counter on a target creature, and it phases out
+    SlipOut,
+    /// a target creature gets +1/+0 and infect until end of turn
+    TaintedStrike,
+    /// exile another target until the source leaves; you may cast it while it stays exiled, with mana of any type
+    Hostage { f: Filter },
+    /// a token copy of a creature of yours with this keyword, not legendary
+    Duplicate { f: Filter, kw: Kw },
+    /// {C} equal to the mana spent on the countered spell at your next main phase
+    Sculpt,
     // --- loki
     // --- magar
     // --- xyris
@@ -1452,6 +1509,10 @@ pub enum Ev {
     // --- lightpaws
     // --- shigeki
     // --- irenicus
+    /// a player ("that player") is dealt damage by a permanent or spell ("it", `amount`)
+    Hurt,
+    /// this permanent dealt damage to a creature (`amount`)
+    Stung,
     // --- loki
     // --- magar
     // --- xyris
@@ -1525,7 +1586,7 @@ pub struct Act {
     pub or_attack: bool,
     /// its own mana can't pay for this: it wants to stay untapped
     pub untapped: bool,
-    /// (ability in hand) the card is exiled, not discarded
+    /// (ability in hand or in the graveyard) the card is exiled as a cost
     pub exile_self: bool,
     /// -1/-1 counters removed from it
     pub minus: i32,
@@ -2139,6 +2200,29 @@ pub struct Rules {
     /// what the card does in Shigeki's loop
     pub looped: Option<LoopPart>,
     // --- irenicus
+    /// what controlling it costs, in the pilot's points (upkeep costs and the like; it is worth that much less, and more as a present)
+    pub harm: Option<Num>,
+    /// "you can't win the game and your opponents can't lose the game"
+    pub mercy: bool,
+    /// Equipment: the creature can't be sacrificed and can't attack this one's controller or their planeswalkers
+    pub suit: bool,
+    /// no more than this many creatures can attack its controller each combat
+    pub crawl: i32,
+    /// its controller can't cast creature spells
+    pub no_creatures: bool,
+    /// matching spells you cast cost one more mana of this colour
+    pub dearer: Option<(Filter, char)>,
+    /// a suspended card that loses a time counter whenever an opponent casts a spell
+    pub hastens: bool,
+    /// two players are chosen as it enters (`Fx::Discord`)
+    pub discord: bool,
+    /// castable face down (`other`, X = 1) as this token, which turns it up for this cost; what happens then
+    pub morph: Option<(String, Cost)>,
+    pub turned_up: Vec<Fx>,
+    /// its "end" triggers happen in every player's end step
+    pub each_end: bool,
+    /// the spell it counters returns to its owner's hand
+    pub rebuffs: bool,
     // --- loki
     // --- magar
     // --- xyris
@@ -2296,6 +2380,8 @@ pub struct Db {
     pub robot: u128,
     /// Coward, as a bit
     pub coward: u128,
+    /// the subtype Wall
+    pub wall: u128,
     /// subtypes of other cards than creatures: a new creature type leaves them
     pub other_types: u128,
     /// what the cards that are in no deck (tokens, other faces) bring: see `Any`
@@ -2332,6 +2418,9 @@ pub struct Any {
     pub short: bool,
     pub fee: bool,
     pub extra: bool,
+    // --- irenicus
+    /// creatures change hands for good, "can't lose", infect and the other rules of src/irenicus.rs
+    pub gifts: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -2353,6 +2442,8 @@ impl std::ops::BitOrAssign for Any {
         self.short |= o.short;
         self.fee |= o.fee;
         self.extra |= o.extra;
+        // --- irenicus
+        self.gifts |= o.gifts;
     }
 }
 impl Any {
@@ -2362,14 +2453,29 @@ impl Any {
         Any {
             rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })),
             law: c.r.laws.0 != 0, wear, voltron: c.r.voltron, toxic: c.r.toxic > 0,
-            limits: c.roams || c.r.one_fighter || c.r.goads || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
+            limits: c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
             combat_times: c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))),
             stay: c.r.one_untap || c.r.heavy_stay.is_some(), rod: c.r.null_rod, lend: c.r.lend_any.is_some(),
             land_mana: c.r.keeper || c.r.land_mana > 0,
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
+            // --- irenicus
+            gifts: gifts(c),
         }
     }
+}
+
+// --- irenicus
+/// Gives creatures away for good.
+fn gives(c: &Card) -> bool {
+    let has = |fx: &Vec<Fx>| fx.iter().any(|f| matches!(f, Fx::Donate { .. } | Fx::Trade { .. } | Fx::GiveMany | Fx::MovesOn));
+    has(&c.r.spell) || has(&c.r.turned_up) || c.r.trig.iter().any(|t| has(&t.fx)) || c.r.act.iter().any(|a| has(&a.fx))
+}
+fn gifts(c: &Card) -> bool {
+    let r = &c.r;
+    gives(c) || r.harm.is_some() || r.mercy || r.suit || r.no_creatures || r.dearer.is_some() || r.hastens || r.discord || r.morph.is_some() || c.kw & (INFECT | HEXPROOF_ABILITIES) != 0
+        || r.trig.iter().any(|t| matches!(t.on, Ev::Hurt | Ev::Stung) || t.fx.iter().any(|f| matches!(f, Fx::LoseGame | Fx::SwapText | Fx::Hostage { .. })))
+        || r.spell.iter().any(|f| matches!(f, Fx::Sculpt | Fx::Duplicate { .. } | Fx::TaintedStrike | Fx::SlipOut)) || r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::GoHome)))
 }
 
 /// "Basic Land", "Basic Snow Land"
@@ -2437,7 +2543,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -2616,7 +2722,7 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::ReturnForEnergy { .. } | Fx::RegrowAll { .. } | Fx::Reanimate => true,
         Fx::May { fx } => returns(fx),
         Fx::Recover { .. } => true,
-        Fx::Raise { .. } => true,
+        Fx::Raise { .. } | Fx::RaiseTapped { .. } => true,
         // --- wort (a search in the graveyard for creatures of a type)
         Fx::Tutor { f, gy: true, .. } => f.0.iter().any(|f| f.sub != 0),
         Fx::ReturnTotal { .. } => true,
@@ -2650,7 +2756,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::Rebound { role: Some(name) } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => check_tokens(db, card, vec![fx])?,
             Fx::OppChooses { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_tokens(db, card, of.iter().collect())?,
-            Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
+            Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }
     }

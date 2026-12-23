@@ -4,7 +4,7 @@ use crate::human::*;
 
 const DECKS: [&str; 17] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki"];
 
-fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
+pub(super) fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
     let decks: Vec<usize> = pod.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect();
     let mut g = Game::new(db(), set(), &decks, seed);
     (g.log, g.snaps) = (Some(vec![]), Some(vec![]));
@@ -19,7 +19,7 @@ fn pod(seed: u64) -> ([&'static str; 4], u8) {
     ([0, 1, 3, 6].map(|j| DECKS[(seed as usize + j) % DECKS.len()]), (seed % 4) as u8)
 }
 /// The answers are legal by their form, the hint included.
-fn sound(a: &Ask) {
+pub(super) fn sound(a: &Ask) {
     match a {
         Ask::Act { choices, hint, .. } => assert!(choices.len() > 1 && *hint < choices.len() && choices[0].kind == "pass" && choices[1..].iter().all(|c| c.kind != "pass" && c.card.is_some()), "{a:?}"),
         Ask::Pick { options, min, max, hint, title, .. } => {
