@@ -181,9 +181,9 @@
   `Human.moved`: an Equipment is suggested at most three times a main phase (seed 3037 of `many_seats` with `DECK=magar` never ended: Lightning Greaves to and fro).
 - The players who lose are found before any of them leaves (`safe` in `state_based`), and nobody loses any more once one is left, unless Abyssal Persecutor is still there: then it is a draw.
 - Alena and Kastral beside the other new decks (`src/tests/crossed.rs`):
-  - One cascade: `Fx::Cascade` as a `cast_self` trigger (twice for Call Forth the Tempest), `turn_over` / `cast_inside` in `src/alena.rs`. A pilot casts what it finds unless that hurts (`free_gain` >= 0).
+  - One cascade: `Fx::Cascade` as a `cast_self` trigger (twice for Call Forth the Tempest), `turn_over` / `cast_inside` in `src/alena.rs`. A pilot casts what it finds unless that hurts (`free_gain` >= 0, judged without what else is in the queue: a second cascade).
   - Two ways to cast for free: `cast_free` (its own turn on the stack) and `cast_inside` (while something else resolves). Both pay additional costs (`pick_way`, `pay_way`), Aven Interrupter's
-    price (`pay_far_tax`), and obey "can't cast creatures" (`golem`); a new restriction on casting belongs in both. Whatever handles a countered spell (`free_countered`, `cast_inside`, `act`) asks
+    price (`pay_far_tax`: before `pick_way`, since both may want the same mana), and obey "can't cast creatures" (`golem`); a new restriction on casting belongs in both. Whatever handles a countered spell (`free_countered`, `cast_inside`, `act`) asks
     `caught` (exiled from the stack), `steal_countered` and `rebuffed` in that order.
   - A commander that leaves goes through `go_home` / `call_out` and is recognised by `deck.leads`, never by `deck.commander` alone; those in the command zone are `at_home`.
   - Greatest and total mana value cast this turn are two fields: `cast_peak` (Rhino), `cast_mv` (Call Forth the Tempest). `Any.birds` needs `aim_tax_ok(.., spell)` wherever `targetable_by` is asked.
