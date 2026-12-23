@@ -100,7 +100,7 @@
   - `combo_stake`: a combo piece on the battlefield costs more to lose in combat. `flick_only` ends with the trigger it was for.
   - `attack_first`: a sorcery that takes away creatures ready to attack waits for the second main phase; `awaits` keeps its mana in combat.
   - Floating mana is worth what it buys (`ritual` in `ranked`). A chump block on a trampler saves only its toughness. `fells`: the last of 21 damage from any commander.
-  - Goaded by its own controller: no penalty (Spectacular Showdown). Treasures beyond eight count little.
+  - Goaded by its own controller: no penalty (Spectacular Showdown).
   - Dropped: casting cheap low-value permanents (Torpor Orb, Swiftfoot Boots) with spare mana: 0.0 to +0.3 points. Life counted towards 21 from Alexios (`life_left`,
     as for a voltron commander): Alexios -10 points, because everyone then saw 29 life at most.
 - Light-Paws (`src/lightpaws.rs`, everything behind `Game::any.voltron`: pods without her play the same games): `find_answer` casts a flash Aura in response so that
@@ -108,3 +108,14 @@
   Aura is only cast early if that gains more this turn than the shield it is in hand; otherwise it is kept with its mana and cast at the end of the turn before hers.
   `guard_worth` (in `score`, her own only) weighs safety (`exposed`: each shield covers what the others leave open) and speed (`clock`: hits to 21 per opponent).
   The same terms in `own` looked 3 points better for her, but only because opponents then judge by them too (their play changes, not hers): keep them out of `own`.
+- These rules were found by one search for waste per deck and then merged; where they meet:
+  - What is taken out of the ranking before a play is chosen, in this order: `keep_for_loop` (Brago), `keep_for_later` (Light-Paws), `save_for_end_step` (tapped tokens);
+    after it: `volley`, `better_after_combat` and its kin, `attack_first`. A new rule of this kind belongs in that list, not in the scores.
+  - `choose_blocks`: `easy` (a looper with life to spare) scales what `saved` and `through` (tramplers) give. A creature's `stake` is looked up once per call.
+  - Treasures: one point each up to eight before combat, much less after it (`spare`).
+  - Everybody plays better now, so a deck without a rule of its own loses a little: judge a deck in pods without Shigeki and Light-Paws, whose gains the others pay for.
+  - Hapatra: her own changes +1.4 +- 0.8 with old opponents, but nothing left against the new ones (they no longer lose a creature to a double-blocked Snake, and spend their mana).
+  - Speed: `combo_value` stops at a combo that can't beat the best so far, and looks only at permanents that are pieces (`Deck.pieces`).
+  - Measured together, all four seats changed, 17,000 fresh games: Light-Paws +4.4 +- 1.6, Shigeki +3.4 +- 1.6; Brago +2.3 +- 1.0 where neither of the two plays. The largest losses
+    (Hapatra, Ghalta, Satya, Alexios, Sidisi: 1.2 to 1.6) are what the others gain. The rules for leftover mana switched off for Sidisi, Satya or Hapatra alone: +0.6 +- 0.9,
+    +0.1 +- 0.8, -0.1 +- 0.5, so they stay on. Ghalta and Alexios pay for blocks that count tramplers and commander damage rightly. Pods with Light-Paws take some 15% more time.

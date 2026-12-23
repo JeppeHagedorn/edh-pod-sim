@@ -2224,6 +2224,8 @@ pub struct Deck {
     pub recursion: f32,
     /// combos it has all the pieces for
     pub combos: Vec<usize>,
+    /// by card: is it a piece of one of them?
+    pub pieces: Vec<bool>,
     pub stash: i32,
     pub stash_max: usize,
     pub seek: Option<CardId>,
@@ -2462,7 +2464,7 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let mut nowhere = vec![true; db.cards.len()];
         for k in 0..db.decks.len() {
@@ -2479,7 +2481,12 @@ impl Db {
             let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().filter(|x| d.commander == **x || d.cards.contains(x)).count() >= n.count);
             let has: Vec<usize> = (0..db.decks.len()).filter(|&k| all(&db.decks[k])).collect();
             if has.is_empty() { continue }
-            for k in has { db.decks[k].combos.push(db.combos.len()) }
+            for k in has {
+                let q = &mut db.decks[k];
+                q.combos.push(db.combos.len());
+                q.pieces.resize(db.cards.len(), false);
+                for &x in c.need.iter().flat_map(|n| &n.cards) { q.pieces[x as usize] = true }
+            }
             db.combos.push(c);
         }
         Ok(db)

@@ -1470,6 +1470,9 @@ impl Game {
             let raw = |x: &Perm, y: &Perm| y.kw & INDESTRUCTIBLE == 0 && !calm(x) && !calm(y) && x.p > 0 && (x.kw & DEATHTOUCH != 0 || hit(x) >= y.t - y.dmg);
             raw(x, y) && !(first(y) && !first(x) && raw(y, x))
         };
+        // (asked for again and again below)
+        let known: Vec<std::cell::Cell<f32>> = vec![std::cell::Cell::new(f32::NAN); self.bf.len()];
+        let stake = |i: usize| { if known[i].get().is_nan() { known[i].set(self.stake(i)) } known[i].get() };
         for &k in &order {
             if one && blocks.iter().any(|b| !b.2.is_empty()) { break }
             let ai = self.idx(blocks[k].0).unwrap();
@@ -1481,13 +1484,13 @@ impl Game {
             let through = |a: &Perm, t: i32| {
                 ease * (life_value(life - (incoming - hurts(a) + over(a, t)).min(life - 1).max(0)) - life_value((life - incoming).max(0)))
             };
-            let av = if easy { 0.3 } else { 1.0 } * 0.8 * self.stake(ai);
+            let av = if easy { 0.3 } else { 1.0 } * 0.8 * stake(ai);
             let mut best: Option<(f32, Vec<usize>)> = None;
             if a.kw & (MENACE | THREE_BLOCKERS) == 0 {
                 for &b in &free {
                     let m = &self.bf[b];
                     if !self.may_block(m, a) { continue }
-                    let v = if a.kw & TRAMPLE != 0 { through(a, m.t - m.dmg) } else { saved } + if kills(m, a) { av } else if self.sends_home(m) { 0.5 * av } else { 0.0 } - if kills(a, m) { self.stake(b) + 0.3 } else { risk * self.stake(b) };
+                    let v = if a.kw & TRAMPLE != 0 { through(a, m.t - m.dmg) } else { saved } + if kills(m, a) { av } else if self.sends_home(m) { 0.5 * av } else { 0.0 } - if kills(a, m) { stake(b) + 0.3 } else if risk > 0.0 { risk * stake(b) } else { 0.0 };
                     if v > 0.0 && best.as_ref().map_or(true, |x| v > x.0) { best = Some((v, vec![b])) }
                 }
             }
@@ -1498,7 +1501,7 @@ impl Game {
                         if !self.may_block(x, a) || !self.may_block(y, a) || a.kw & INDESTRUCTIBLE != 0 { continue }
                         let dead = x.p + y.p >= a.t - a.dmg || (x.kw | y.kw) & DEATHTOUCH != 0;
                         if !dead && a.kw & MENACE == 0 { continue }
-                        let (vx, vy) = (self.stake(b) + 0.3, self.stake(c) + 0.3);
+                        let (vx, vy) = (stake(b) + 0.3, stake(c) + 0.3);
                         let loss = if a.kw & DEATHTOUCH != 0 && a.p >= 2 || hit(a) >= x.t + y.t { vx + vy }
                             // one power with deathtouch still kills one of them
                             else if a.kw & DEATHTOUCH != 0 && a.p > 0 { vx.max(vy) }
@@ -1522,7 +1525,7 @@ impl Game {
                 let need = if a.kw & THREE_BLOCKERS != 0 { 3 } else if a.kw & MENACE != 0 { 2 } else { 1 };
                 if need >= 2 && (one || a.kw & ONE_BLOCKER != 0) { continue }
                 let mut can: Vec<usize> = free.iter().copied().filter(|&b| self.may_block(&self.bf[b], a)).collect();
-                can.sort_by(|&x, &y| self.stake(x).total_cmp(&self.stake(y)));
+                can.sort_by(|&x, &y| stake(x).total_cmp(&stake(y)));
                 if can.len() < need { continue }
                 can.truncate(need);
                 incoming -= if a.kw & TRAMPLE != 0 { can.iter().map(|&b| self.bf[b].t).sum::<i32>().min(hurts(a)) } else { hurts(a) };
