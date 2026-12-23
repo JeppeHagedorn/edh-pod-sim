@@ -7,7 +7,10 @@
 //! more: {"act": k}, {"pick": [k...]} (or {"same": [k...]}: the answer to all such questions this turn), {"attack": [[creature, player]...]}, {"block": [[blocker, attacker]...]}: always {ask: hint}; or
 //! {"pass": "turn" | "mine" | "all"} in answer to act and attack: nothing more this turn, or until the person's next turn, but for what
 //! aims at the person ("all": not even that; "turn" or "mine" in answer to such a question: no more of those this turn either).
-//! The answer to a game: the log and the table after each line (from line `from` on), "ask", and "fights": [attacker, [blockers]] at that moment.
+//! An attack goes for a player, or for a planeswalker: 256 + its id.
+//! The answer to a game: the log and the table after each line (from line `from` on), "first": the table at line `from` as it is now (an
+//! answer may change it without a line), "ask", and "fights": [attacker, [blockers]] at that moment.
+//! The engine keeps the game as it was before each turn and goes on from the last one that the moves still agree with; "fresh": it doesn't.
 //! M: {"decks": [bool per deck], "rollouts": r} or null: who plays with Monte Carlo. A game stops with "think" when it has
 //! made that many new decisions; the answer's tape goes into the next request.
 //! Decks take their seats as on the command line (rotated by the seed), so a seed is the same game everywhere.
@@ -16,6 +19,7 @@ use crate::game::*;
 use crate::human::*;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use std::sync::OnceLock;
 
 static DB: OnceLock<Db> = OnceLock::new();
@@ -29,8 +33,21 @@ enum Req {
     Init { oracle: String, maps: Vec<(String, String)>, decks: Vec<(String, String)> },
     Sim { decks: Vec<String>, seed: u64, n: u64, #[serde(default)] mc: Option<McReq> },
     Game { decks: Vec<String>, seed: u64, seat: Option<usize>, #[serde(default)] moves: Vec<Move>, #[serde(default)] from: usize,
-           #[serde(default)] mc: Option<McReq>, #[serde(default)] tape: Vec<(usize, u8)>, #[serde(default)] think: u32 },
+           #[serde(default)] mc: Option<McReq>, #[serde(default)] tape: Vec<(usize, u8)>, #[serde(default)] think: u32, #[serde(default)] fresh: bool },
 }
+
+/// The game last asked for, before each of its turns.
+struct Saved {
+    key: String,
+    moves: Vec<Move>,
+    tape: Vec<(usize, u8)>,
+    log: Vec<String>,
+    snaps: Vec<Snap>,
+    turns: Vec<Turn>,
+}
+/// How many moves, choices of Monte Carlo and lines of the log there were by then.
+struct Turn { moves: usize, tape: usize, lines: usize, game: Game }
+thread_local! { static SAVED: RefCell<Option<Saved>> = const { RefCell::new(None) } }
 
 pub fn handle(s: &str) -> String {
     serde_json::from_str::<Req>(s).map_err(|e| e.to_string()).and_then(answer).unwrap_or_else(|e| json!({ "error": e })).to_string()
@@ -74,20 +91,42 @@ fn answer(r: Req) -> Result<Value, String> {
             }
             Ok(json!({ "games": out }))
         }
-        Req::Game { decks, seed, seat, moves, from, mc, tape, think } => {
+        Req::Game { decks, seed, seat, moves, from, mc, tape, think, fresh } => {
+            let key = format!("{decks:?} {seed} {seat:?} {:?}", mc.as_ref().map(|m| (&m.decks, m.rollouts)));
+            let old = SAVED.take().filter(|s| !fresh && s.key == key);
             let (mut g, rot) = table(&decks, seed)?;
             (g.log, g.snaps) = (Some(vec![]), Some(vec![]));
             g.mc = pilot(&mc, &rot);
             if g.mc.is_some() {
-                g.tape = Some(Box::new(Tape { done: tape, at: 0, left: think.max(1) }));
+                g.tape = Some(Box::new(Tape { done: tape.clone(), at: 0, left: think.max(1) }));
                 g.human = Some(Box::new(Human::new(255, vec![])));
             }
             if let Some(s) = seat {
                 let p = rot.iter().position(|&k| k == s).ok_or("no such seat")?;
-                g.human = Some(Box::new(Human::new(p as u8, moves)));
+                g.human = Some(Box::new(Human::new(p as u8, moves.clone())));
             }
-            g.mulligans();
-            g.play();
+            let (mut turns, mut dealt): (Vec<Turn>, bool) = (vec![], false);
+            if let Some(mut s) = old {
+                let same = |t: &Turn| s.moves.get(..t.moves).is_some_and(|a| moves.get(..t.moves) == Some(a)) && s.tape.get(..t.tape).is_some_and(|a| tape.get(..t.tape) == Some(a));
+                s.turns.truncate(s.turns.iter().rposition(same).map_or(0, |k| k + 1));
+                turns = s.turns;
+                if let Some(t) = turns.pop() {
+                    dealt = true;
+                    let was = std::mem::replace(&mut g, t.game);
+                    s.log.truncate(t.lines);
+                    s.snaps.truncate(t.lines);
+                    (g.log, g.snaps) = (Some(s.log), Some(s.snaps));
+                    if let (Some(h), Some(w)) = (&mut g.human, was.human) { h.moves = w.moves }
+                    if let (Some(h), Some(w)) = (&mut g.tape, was.tape) { (h.done, h.left) = (w.done, w.left) }
+                }
+            }
+            let keep = seat.is_some() || g.mc.is_some();
+            if !dealt { g.mulligans() }
+            g.play_from(|g| if keep {
+                let (log, snaps) = (g.log.take(), g.snaps.take());
+                turns.push(Turn { moves: g.human.as_ref().map_or(0, |h| h.next), tape: g.tape.as_ref().map_or(0, |t| t.at), lines: log.as_ref().map_or(0, |l| l.len()), game: g.clone() });
+                (g.log, g.snaps) = (log, snaps);
+            });
             let ask = g.human.as_mut().and_then(|h| h.ask.take());
             let fights = g.human.as_mut().map(|h| std::mem::take(&mut h.fights));
             let win = if ask.is_some() { None } else { (0..rot.len()).find(|&p| g.over && g.pl[p].alive) };
@@ -99,8 +138,10 @@ fn answer(r: Req) -> Result<Value, String> {
             };
             // the table after a line is how it was at the next one
             let from = from.min(log.len());
-            Ok(json!({ "seats": rot, "names": (0..rot.len()).map(|p| g.name(p as u8)).collect::<Vec<_>>(), "human": seat.and_then(|s| rot.iter().position(|&k| k == s)),
-                       "from": from, "log": &log[from..], "snaps": &snaps[from + 1..], "first": if from == 0 { snaps.first() } else { None }, "ask": ask, "fights": fights, "tape": g.tape.as_ref().map(|t| &t.done), "winner": win, "turn": g.turn }))
+            let out = json!({ "seats": rot, "names": (0..rot.len()).map(|p| g.name(p as u8)).collect::<Vec<_>>(), "human": seat.and_then(|s| rot.iter().position(|&k| k == s)),
+                       "from": from, "log": &log[from..], "snaps": &snaps[from + 1..], "first": snaps[from], "ask": ask, "fights": fights, "tape": g.tape.as_ref().map(|t| &t.done), "winner": win, "turn": g.turn });
+            if keep { SAVED.set(Some(Saved { key, moves, tape: g.tape.take().map_or(vec![], |t| t.done), log, snaps, turns })) }
+            Ok(out)
         }
     }
 }

@@ -447,6 +447,8 @@ pub enum Action {
     HandAbilityX(usize, u8, i32),
     /// Shigeki's loop, played out (src/shigeki.rs)
     Loop,
+    /// a person crews this Vehicle (pilots do it as their combat begins)
+    Crew(u32),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -629,6 +631,8 @@ pub struct Game {
     /// what the next effect returns from the graveyard
     chosen: Vec<CardId>,
     pub(crate) in_loop: bool,
+    /// turns in a row that began with a crowd on the battlefield
+    crowd: u32,
     /// a combo is being started: whoever can counter it does
     pub(crate) in_combo: bool,
     /// the spell being cast can't be countered
@@ -772,7 +776,7 @@ impl Game {
             }
         }).collect();
         Game {
-            fog: false, chosen: vec![], in_loop: false, in_combo: false, sure: false,
+            fog: false, chosen: vec![], in_loop: false, crowd: 0, in_combo: false, sure: false,
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
@@ -804,7 +808,7 @@ impl Game {
     /// A copy without the log.
     pub fn shallow(&self) -> Game {
         Game {
-            fog: self.fog, chosen: vec![], in_loop: false, in_combo: false, sure: false,
+            fog: self.fog, chosen: vec![], in_loop: false, crowd: 0, in_combo: false, sure: false,
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
@@ -2493,7 +2497,7 @@ impl Game {
             self.aims_anew();
             if let Some(cost) = &t.pay {
                 if !self.can_pay(q.ctrl, cost, None, 0) { continue }
-                if self.is_human(q.ctrl) && !self.choose_may(q.ctrl, &format!("Pay {} for: {}?", cost_text(cost), self.words(&t.fx)), Some(q.src.card), |_| true) { continue }
+                if self.is_human(q.ctrl) && !self.choose_may(q.ctrl, &format!("Pay {} for: {}?", cost_text(cost), self.words_on(&t.fx, &q.src, &q.it)), Some(q.src.card), |_| true) { continue }
                 self.pay(q.ctrl, cost, None, 0);
             }
             say!(self, "    {} triggers", self.def(q.src.card).name);
@@ -3105,7 +3109,7 @@ impl Game {
                 self.to_bottom(me, seen);
             }
             Fx::Regrow { f, to, n, counters } => {
-                let may = self.is_human(me) && self.optional(c);
+                let may = self.is_human(me) && self.optional(c, "return");
                 for _ in 0..self.num(n, c) {
                     let gy = self.pl[me as usize].gy.clone();
                     // "other": not the source's own card, which may be there already
@@ -4426,6 +4430,7 @@ impl Game {
             Action::Pass => true,
             Action::Combo(k) => self.combo_ready(p, k),
             Action::Loop => self.loop_ready(p),
+            Action::Crew(id) => self.can_crew(p, id),
             Action::HandAbilityX(h, k, x) => self.can_channel(p, h, k, x),
             Action::Protect(h, id) => self.idx(id).is_some() && self.protectors(p).contains(&h),
             Action::Land(f) => self.pl[p as usize].land_drops > 0 && self.from_card(p, f).map_or(false, |c| self.def(c).types & LAND != 0 || self.def(c).back.is_some()),
@@ -4589,6 +4594,7 @@ impl Game {
             Action::Combo(k) => { let was = self.runs_itself(p, true); self.start_combo(p, k); self.runs_itself(p, was); }
             Action::Loop => { let was = self.runs_itself(p, true); self.start_loop(p); self.runs_itself(p, was); }
             Action::HandAbilityX(h, k, x) => self.channel(p, h, k, x),
+            Action::Crew(id) => self.human_crew(p, id),
             Action::Protect(h, id) => self.protect(p, h, id),
             Action::Land(f) => {
                 self.pl[p as usize].land_drops -= 1;
@@ -4849,25 +4855,12 @@ impl Game {
     /// Crews Vehicles that hit harder than what has to be tapped for them.
     fn crew_vehicles(&mut self) {
         let p = self.active;
-        if self.law & STONY != 0 { return }
+        // (a person does it in the first main phase)
+        if self.law & STONY != 0 || self.is_human(p) { return }
         for id in self.bf.iter().filter(|m| m.ctrl == p).map(|m| m.id).collect::<Vec<_>>() {
+            let Some(use_) = self.crew_plan(id).filter(|c| c.1).map(|c| c.0) else { continue };
             let i = self.idx(id).unwrap();
-            let m = &self.bf[i];
-            let Some(n) = self.def(m.card).r.crew else { continue };
-            if m.crewed || m.tapped || (m.sick && m.kw & HASTE == 0) || self.rod() { continue }
-            let mut crew: Vec<(i32, i32, u32)> = self.bf.iter().filter(|c| c.ctrl == p && c.id != id && !c.tapped && c.types & CREATURE != 0 && c.p > 0)
-                .map(|c| (if self.can_attack(c) { c.p } else { 0 }, c.p, c.id)).collect();
-            crew.sort();
-            let (mut got, mut lost, mut use_) = (0, 0, vec![]);
-            for (l, pw, c) in crew {
-                if got >= n { break }
-                got += pw;
-                lost += l;
-                use_.push(c);
-            }
-            let worth = m.p + if m.kw & FLYING != 0 { 2 } else { 0 };
-            if got < n || lost >= worth { continue }
-            say!(self, "  crew {}", self.def(m.card).name);
+            say!(self, "  crew {}", self.def(self.bf[i].card).name);
             for c in use_ {
                 let k = self.idx(c).unwrap();
                 self.bf[k].tapped = true;
@@ -4876,12 +4869,31 @@ impl Game {
         }
         self.refresh();
     }
+    /// The creatures that would crew it at the least cost to the attack, and whether it hits harder than they would.
+    pub(crate) fn crew_plan(&self, id: u32) -> Option<(Vec<u32>, bool)> {
+        let m = &self.bf[self.idx(id)?];
+        let (p, n) = (m.ctrl, self.def(m.card).r.crew?);
+        if m.crewed || m.tapped || self.rod() { return None }
+        let mut crew: Vec<(i32, i32, u32)> = self.bf.iter().filter(|c| c.ctrl == p && c.id != id && !c.tapped && c.types & CREATURE != 0 && c.p > 0)
+            .map(|c| (if self.can_attack(c) { c.p } else { 0 }, c.p, c.id)).collect();
+        crew.sort();
+        let (mut got, mut lost, mut use_) = (0, 0, vec![]);
+        for (l, pw, c) in crew {
+            if got >= n { break }
+            got += pw;
+            lost += l;
+            use_.push(c);
+        }
+        let worth = m.p + if m.kw & FLYING != 0 { 2 } else { 0 };
+        (got >= n).then_some((use_, lost < worth && !(m.sick && m.kw & HASTE == 0)))
+    }
 
     // ---- turns
     pub fn begin_turn(&mut self) {
         self.turn += 1;
         self.phase = Phase::Main1;
         let p = self.active;
+        self.no_longer_passes(p);
         self.casts = 0;
         self.phase_in(p);
         for m in &mut self.bf { if m.goad.is_some_and(|q| q == p || !self.pl[q as usize].alive) { m.goad = None } }
@@ -5114,23 +5126,27 @@ impl Game {
             self.passed = false;
             if !self.next_phase() { break }
         }
-        if self.phase == Phase::Combat && ok(self) {
+        // (a person has had their second main phase)
+        let person = self.is_human(p);
+        if self.phase == Phase::Combat && ok(self) && !person {
             self.combats(None);
             self.phase = Phase::Main2;
         }
         let again = if ok(self) { self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.second_beginning).count() } else { 0 };
-        if ok(self) && !self.passed { self.main_phase() }
+        if ok(self) && !self.passed && !person { self.main_phase() }
         for _ in 0..again { if ok(self) { self.beginning_again(p) } }
         self.passed = false;
         self.phase = Phase::Main2;
         self.end_turn();
     }
-    pub fn play(&mut self) {
+    pub fn play(&mut self) { self.play_from(|_| {}) }
+    /// `each`: sees the game before every turn (a clone of it goes on in the same way).
+    pub fn play_from(&mut self, mut each: impl FnMut(&mut Game)) {
         // (a loop that makes a crowd every turn against a lock that nobody breaks: a draw at any table)
-        let mut crowd = 0;
         while !self.over && self.turn < self.set.max_turns {
-            crowd = if self.bf.len() > 150 { crowd + 1 } else { 0 };
-            if crowd > 8 { say!(self, "!! no end in sight"); break }
+            each(self);
+            self.crowd = if self.bf.len() > 150 { self.crowd + 1 } else { 0 };
+            if self.crowd > 8 { say!(self, "!! no end in sight"); break }
             self.begin_turn();
             self.finish_turn();
         }
@@ -5186,11 +5202,14 @@ impl Game {
             if self.bf[i].sick && self.bf[i].kw & HASTE == 0 && !self.rushes(&self.bf[i], Some(q)) { continue }
             if self.any.shigeki && self.kept_off(i, q) { continue }
             // the attack tax is paid creature by creature; those that can't pay stay home
-            let tax: i32 = self.bf.iter().filter(|m| m.ctrl == q && !m.blank).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(_, r)| r.attack_tax).sum();
+            let tax = self.attack_tax(q);
             if tax > 0 {
                 let k = Cost { c: [0; 5], g: tax as u8, ..Cost::default() };
                 let own = self.bf[i].id;
-                if !self.can_pay(p, &k, None, own) { continue }
+                if !self.can_pay(p, &k, None, own) {
+                    if self.is_human(p) { say!(self, "  {} stays home: no {tax} mana to pay for the attack", self.def(self.bf[i].card).name) }
+                    continue;
+                }
                 self.pay(p, &k, None, own);
             }
             list.push((id, q));

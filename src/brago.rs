@@ -136,7 +136,7 @@ impl Game {
             },
             Fx::StunTarget { f } => {
                 let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
-                let may = self.is_human(me) && self.optional(c);
+                let may = self.is_human(me) && self.optional(c, "stun");
                 let best = self.choose_perm(me, "Put a stun counter on which #?", Some(c.src.card), may, of, |g| of(g).into_iter().filter(|&i| g.bf[i].ctrl != me).max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b))));
                 if let Some(i) = best.and_then(|i| self.targeted(i, me)) {
                     say!(self, "    a stun counter on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));

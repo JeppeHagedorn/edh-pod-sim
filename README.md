@@ -34,7 +34,9 @@ node tools/play_page.mjs --pod sai,wort,brago,giada --seed 5       # a whole gam
 In your seat you decide the opening hand, main phases, attacks, blocks, discards, targets of removal and damage, modes and
 searches, optional costs and nearly every other choice, and everything at instant speed: counterspells, saving what is about to
 go, answers to a combo, fights before and after blocks, the end of the others' turns. It asks only when there is a real choice and
-a play you can pay for. You can pass for the turn, until your next turn (what aims at you still asks), or whatever happens. The
+a play you can pay for. You can pass for the turn, until your next turn (what aims at you still asks), or whatever happens; your own
+turn always ends such a pass. Attacks go for players or planeswalkers, and the page keeps to what must, can't or has to pay to attack.
+You crew your Vehicles yourself: before your combat, or when you are attacked. Not possible: Venser returning a spell. The
 pilot taps your mana, orders triggers and runs a loop that you start.
 What can be chosen is lit on the table and in your hand; the suggestion is one click. Keys: Space the main button, H the suggestion, U undo,
 E end the turn, A all attack, 1-9 the options, Esc clear. A long press (or a click on a card that isn't lit) reads a card.

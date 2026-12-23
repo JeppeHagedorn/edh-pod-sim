@@ -10,7 +10,8 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
   const named = (id) => { const m = perm(id); return m ? cname(m[1]) + size(m) : "?"; };
   const whose = (p) => p === me ? "yours" : `${label(p)}'s`;
   const kbd = (k) => `<kbd>${k}</kbd>`;
-  const one = () => A.max === 1;
+  const one = () => A.max === 1 && !A.power;
+  const power = () => U.on.reduce((n, i) => n + (perm(A.options[i].perm)?.[4] ?? 0), 0), enough = () => !A.power || power() >= A.power;
 
   // ---- plays of one card or permanent belong together
   const ZONE = [[/^command zone(, )?/, "Command zone"], [/^from exile(, )?/, "Exile"], [/^from the graveyard(, )?|^in the graveyard$/, "Graveyard"], [/^top of the library(, )?/, "Library"]];
@@ -41,12 +42,33 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       past = past.filter((x) => x[0] < N);
       const k = ask.ask === "pick" ? JSON.stringify([snap.turn, ask.title, ask.card, ask.options]) : "";
       U.again = !!k && past.some((x) => x[1] === k); past.push([N, k]);
-      if (ask.ask === "attack") U.aim = ask.hint[0]?.[1] ?? ask.opps[0];
     }
-    A = ask; S = snap; me = seat; tiles = new Map(); mats = new Map();
+    const first = ask !== A;
+    A = ask; S = snap; me = seat;
+    if (first && A.ask === "attack") { U.aim = A.hint[0]?.[1] ?? A.opps[0]; U.to = forced(); }
+     tiles = new Map(); mats = new Map();
     light[A.ask]?.();
   }
   function close() { A = null; tiles = new Map(); mats = new Map(); sheet.hidden = true; sheet.html = ""; delete dock.dataset.ask; document.body.classList.remove("asking", "start"); }
+  // ---- an attack goes for a player, or for a planeswalker (256 + its id)
+  const PW = 256, at0 = (t) => t < PW ? label(t) : cname(perm(t - PW)[1]), goals = () => [...A.opps, ...A.walkers.map((w) => PW + w[0])];
+  const may = (i, t) => (A.only.find((o) => o[0] === i)?.[1] ?? goals()).includes(t);
+  /** What attacks in any case, where the suggestion has it. */
+  const forced = () => new Map(A.must.map((i) => [i, A.hint.find((h) => h[0] === i)?.[1] ?? goals().find((t) => may(i, t))]));
+  const whom = (t) => t < PW ? t : A.walkers.find((w) => PW + w[0] === t)[1];
+  /** Sends a creature there, or says why it can't. */
+  function send1(i, t) {
+    const n = named(i);
+    if (!may(i, t)) { const l = goals().filter((t) => may(i, t)); if (l.length > 1) return `${n} can't attack ${at0(t)}.`; t = l[0]; }
+    const tax = A.tax.find((x) => x[0] === whom(t));
+    if (tax && [...U.to].filter(([k, q]) => k !== i && whom(q) === whom(t)).length >= tax[2]) return `No mana for ${tax[2] ? "another" : "an"} attack on ${label(whom(t))}: ${tax[1]} each.`;
+    if (A.most === 1) U.to.clear();
+    if (A.alone.includes(i)) { if (A.must.length) return `${n} attacks only alone.`; U.to.clear(); }
+    for (const k of A.alone) if (k !== i) U.to.delete(k);
+    U.to.set(i, t);
+    return "";
+  }
+  const limits = () => [A.most === 1 && A.can.length > 1 ? "Only one creature can attack." : "", A.must.length ? `${[...new Set(A.must.map(named))].join(", ")} ${A.must.length > 1 ? "have" : "has"} to attack.` : ""].filter(Boolean).join(" ");
   const light = {
     act() {
       const g = groups(), o = g.get(U.sel);
@@ -62,7 +84,8 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       });
     },
     attack() {
-      for (const i of A.can) { const q = U.to.get(i); tiles.set(i, q == null ? ["can"] : ["chosen", `→ ${label(q)}`]); }
+      for (const i of A.can) { const q = U.to.get(i); tiles.set(i, q == null ? ["can"] : ["chosen", `→ ${at0(q)}`]); }
+      for (const [w] of A.walkers) tiles.set(w, [U.aim === PW + w ? "chosen" : "target"]);
       for (const q of A.opps) mats.set(q, q === U.aim ? "chosen" : "target");
     },
     block() {
@@ -77,15 +100,16 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       const c = A.choices[A.hint];
       if (!c || c.kind === "pass") return { pass: true, go: () => answer({ act: 0 }) };
       const [k, g] = [...groups()].find(([, g]) => g.some((x) => x.i === A.hint));
-      return { text: verb(g.find((x) => x.i === A.hint)), ids: k[0] === "b" ? [+k.slice(1), c.to] : [c.to], go: () => answer({ act: A.hint }) };
+      const x = g.find((x) => x.i === A.hint);
+      return { text: k[0] === "x" ? x.how.replace(/^combo: /, "") : verb(x), ids: k[0] === "b" ? [+k.slice(1), c.to] : [c.to], go: () => answer({ act: A.hint }) };
     }
     if (A.ask === "pick") {
       const l = A.hint.map((i) => words(A.options[i]));
       return { text: l.length ? l.join(", ") : "none", ids: A.hint.map((i) => A.options[i].perm), go: () => answer({ pick: A.hint }) };
     }
     if (A.ask === "attack") {
-      const n = A.opps.map((q) => [q, A.hint.filter((h) => h[1] === q).length]).filter((x) => x[1]);
-      return { text: n.length ? n.map(([q, k]) => `${k} at ${label(q)}`).join(", ") : "no attack", ids: A.hint.map((h) => h[0]), go: () => { U.to = new Map(A.hint); redraw(); } };
+      const n = goals().map((q) => [q, A.hint.filter((h) => h[1] === q).length]).filter((x) => x[1]);
+      return { text: n.length ? n.map(([q, k]) => `${k} at ${at0(q)}`).join(", ") : "no attack", ids: A.hint.map((h) => h[0]), go: () => { U.to = new Map(A.hint); redraw(); } };
     }
     return { text: A.hint.length ? `block with ${A.hint.length}` : "no blocks", ids: A.hint.map((h) => h[0]), go: () => { U.to = new Map(A.hint); U.sel = null; redraw(); } };
   }
@@ -119,14 +143,14 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       if (A.ask === "act") return U.sel ? null : answer({ act: 0 });
       if (A.ask === "attack") return answer({ attack: [...U.to] });
       if (A.ask === "block") return answer({ block: [...U.to] });
-      if (U.on.length >= A.min && U.on.length <= A.max && (!one() || U.on.length || !A.min)) answer({ pick: U.on });
+      if (U.on.length >= A.min && U.on.length <= A.max && enough() && (!one() || U.on.length || !A.min)) answer({ pick: U.on });
     },
     sug: () => hint().go(),
     turn: () => answer({ pass: "turn" }), mine: () => answer({ pass: "mine" }), ever: () => answer({ pass: "all" }),
     undo: () => { if (N) { dock.classList.add("busy"); undo(); } },
     back: () => { if (U.only) U.only = null; else U.sel = null; redraw(); },
-    clear: () => { U.on = []; U.to = new Map(); U.sel = U.only = null; redraw(); },
-    all: () => { U.to = new Map(A.can.map((i) => [i, U.aim])); redraw(); },
+    clear: () => { U.on = []; U.note = ""; U.to = A.ask === "attack" ? forced() : new Map(); U.sel = U.only = null; redraw(); },
+    all: () => { U.note = ""; for (const i of A.can) { if (A.alone.includes(i) && A.can.length > 1 || A.most === 1 && U.to.size) continue; if (may(i, U.aim)) U.note ||= send1(i, U.aim); } redraw(); },
     same: () => { U.same = !U.same; redraw(); },
     table: () => { U.away = !U.away; redraw(); },
   };
@@ -147,9 +171,14 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       choose(o(i), touch); return true;
     }
     if (A.ask === "attack") {
+      const w = A.walkers.find((w) => ids.includes(w[0]));
+      if (w) { U.aim = PW + w[0]; U.note = ""; redraw(); return true; }
       const i = next(ids, (i) => A.can.includes(i));
       if (i === undefined) return false;
-      U.to.get(i) === U.aim ? U.to.delete(i) : U.to.set(i, U.aim);
+      U.note = "";
+      if (U.to.get(i) !== U.aim && !(U.to.has(i) && !may(i, U.aim))) U.note = send1(i, U.aim);
+      else if (A.must.includes(i)) U.note = `${named(i)} has to attack.`;
+      else U.to.delete(i);
       redraw(); return true;
     }
     if (A.ask === "block") {
@@ -167,7 +196,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
   }
   function clickPlayer(p) {
     if (A?.ask === "pick") { const i = A.options.findIndex((o) => o.player === p); if (i >= 0) { choose(i); return true; } }
-    if (A?.ask === "attack" && A.opps.includes(p)) { U.aim = p; redraw(); return true; }
+    if (A?.ask === "attack" && A.opps.includes(p)) { U.aim = p; U.note = ""; redraw(); return true; }
     return false;
   }
 
@@ -177,19 +206,21 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
   function panel({ title, sub = "", list = "", main, more = "", about = null, sug = true }) {
     const h = sug && hint(), over = h && !h.pass && !h.quiet;
     const own = S.active === me;
-    const pass = A.ask === "act" && !U.sel || A.ask === "attack" ? (A.ask === "act" && A.when === "main2" ? "" : btn("turn", own ? "End turn" : "Pass this turn", "low", "E")) + btn("mine", own ? "To my next turn" : "Until my turn", "low", "", ' title="What aims at you still asks"')
-      + (A.when === "respond" ? btn("ever", "Until my turn, no matter what", "low", "", ' title="Not asked about what aims at you either"') : "") : "";
+    const pass = A.ask === "act" && !U.sel || A.ask === "attack" ? (A.ask === "act" && A.when === "main2" ? "" : btn("turn", own ? "End turn" : "Pass this turn", "low", "E")) + btn("mine", own ? "To my next turn" : "To my turn", "low", "", ' title="What aims at you still asks"')
+      + (A.when === "respond" ? btn("ever", "To my turn, no matter what", "low", "", ' title="Not asked about what aims at you either"') : "") : "";
     return `<div class="panel">${about != null ? `<button class="about" data-read="${esc(cname(about))}" data-card="${esc(cname(about))}" aria-label="Read ${esc(cname(about))}"><img src="${img(cname(about), "small")}" alt="${esc(cname(about))}"></button>` : ""}
       <div class="q"><div class="t"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div><div class="side">${about == null ? pass : ""}${btn("undo", "Undo", "low", "U", N ? "" : " disabled")}</div>${list ? `<div class="list">${list}</div>` : ""}
-      <div class="acts">${main}${over ? `<button data-do="sug" class="sug" title="What the pilot would do (H)"><span>Suggested: ${rules(h.text)}</span>${kbd("H")}</button>` : ""}${more}${about == null ? "" : pass}</div></div></div>`;
+      <div class="acts">${main}${over ? `<button data-do="sug" class="sug" title="${esc(h.text.replace(/\{(\w)\}/g, "$1"))} (what the pilot would do: H)"><span>Suggested: ${rules(h.text)}</span>${kbd("H")}</button>` : ""}${more}${about == null ? "" : pass}</div></div></div>`;
   }
   const views = {
     act() {
       const g = groups(), o = g.get(U.sel);
       if (o) {
+        // a row of Xs: the number is enough
+        const xs = o.length > 4 && o.every((x) => x.kind === o[0].kind && /^X = \d+(, pay \d+ life)?$/.test(x.more));
         const c = o[0], aim = o.some((x) => x.to) && !U.only;
         return panel({ title: esc(cname(c.card)), sub: aim ? "Click it on the table, or choose here." : "", about: c.card, sug: false,
-          list: o.filter((x) => !U.only || x.to === U.only).map((x) => `<button data-act="${x.i}" class="${o.length === 1 ? "main" : ""}${x.i === A.hint ? " hinted" : ""}">${rules(verb(x, true))}</button>`).join(""), main: btn("back", "Back", "", "Esc") });
+          list: o.filter((x) => !U.only || x.to === U.only).map((x) => `<button data-act="${x.i}" class="${xs ? "x " : ""}${o.length === 1 ? "main" : ""}${x.i === A.hint ? " hinted" : ""}">${rules(xs ? x.more : verb(x, true))}</button>`).join(""), main: btn("back", "Back", "", "Esc") });
       }
       const loose = [...g].filter(([k]) => k[0] === "x").map(([, [c]]) => `<button data-act="${c.i}" data-card="${esc(cname(c.card))}">${rules(c.how[0].toUpperCase() + c.how.slice(1))}</button>`).join("");
       const lit = g.size ? "Lit cards can be used." : "", own = S.active === me, name = esc(label(S.active));
@@ -212,19 +243,20 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       });
       const hand = S.turn > 0 && A.options.some((o) => o.hand), board = tiles.size || mats.size;
       const where = board ? "Click it on the table, or choose here." : loose().length ? "" : hand ? "Choose in your hand." : "";
-      const need = many ? A.min === A.max ? `${n} of ${A.min} chosen.` : `${n} chosen, ${A.min ? `${A.min} to ${A.max}` : `up to ${A.max}`}.` : "";
-      const main = many ? btn("main", n ? `Done (${n})` : A.min ? "Done" : "None", "main", "Space", n < A.min ? " disabled" : "") : n ? btn("main", `Choose ${esc(words(A.options[U.on[0]]))}`, "main", "Space") : A.min === 0 ? btn("main", "None", "", "Space") : "";
+      const pow = A.power ? ` Power ${power()} of ${A.power}.` : "";
+      const need = many ? A.power ? pow.trim() : A.min === A.max ? `${n} of ${A.min} chosen.` : `${n} chosen, ${A.min ? `${A.min} to ${A.max}` : `up to ${A.max}`}.` : "";
+      const main = many ? btn("main", n ? `Done (${n})` : A.min ? "Done" : "None", "main", "Space", n < A.min || !enough() ? " disabled" : "") : n ? btn("main", `Choose ${esc(words(A.options[U.on[0]]))}`, "main", "Space") : A.min === 0 ? btn("main", "None", "", "Space") : "";
       const more = plainly + (n || U.only ? btn("clear", "Clear", "low", "Esc") : "") + (S.turn > 0 && loose().length ? btn("table", U.away ? "Show the cards" : "See the table", "low") : "")
         + (U.again ? `<label class="same"><input type="checkbox" data-same ${U.same ? "checked" : ""}> Same answer all turn</label>` : "");
       return panel({ title: say(A.title), sub: [need, where].filter(Boolean).join(" "), list: list.join(""), main, more, about: A.card, sug: !words1 || many });
     },
     attack() {
-      const n = U.to.size, hit = (q) => A.can.filter((i) => U.to.get(i) === q).reduce((a, i) => a + Math.max(0, perm(i)[4]), 0), free = A.can.length - n;
-      const total = A.opps.filter(hit).map((q) => `${hit(q)} at ${esc(label(q))}`).join(", ");
-      return panel({ title: "Who attacks?", sub: n ? `Damage if nothing blocks: ${total || 0}.` : "Choose a player, then click your creatures.",
-        list: A.opps.map((q) => `<button class="opt ${q === U.aim ? "on" : ""}" data-aim="${q}" aria-pressed="${q === U.aim}"><i style="${deckArt(q)}"></i><span>${esc(label(q))}<small>${S.pl[q].life} life${hit(q) ? `, ${hit(q)} coming` : ""}</small></span></button>`).join(""),
+      const n = U.to.size, tax = (q) => A.tax.find((x) => x[0] === whom(q)), hit = (q) => A.can.filter((i) => U.to.get(i) === q).reduce((a, i) => a + Math.max(0, perm(i)[4]), 0), free = A.can.length - n;
+      const total = goals().filter(hit).map((q) => `${hit(q)} at ${esc(at0(q))}`).join(", ");
+      return panel({ title: "Who attacks?", sub: U.note ? `<b>${esc(U.note)}</b>` : [esc(limits()), n ? `Damage if nothing blocks: ${total || 0}.` : `Choose a player${A.walkers.length ? " or planeswalker" : ""}, then click your creatures.`].filter(Boolean).join(" "),
+        list: goals().map((q) => `<button class="opt ${q === U.aim ? "on" : ""}" data-aim="${q}" aria-pressed="${q === U.aim}"><i style="${q < PW ? deckArt(q) : art(at0(q))}"></i><span>${esc(at0(q))}<small>${q < PW ? `${S.pl[q].life} life` : `${esc(whose(whom(q)))}, loyalty ${perm(q - PW)[9]}`}${tax(q) ? `, ${tax(q)[1]} mana an attacker` : ""}${hit(q) ? `, ${hit(q)} coming` : ""}</small></span></button>`).join(""),
         main: btn("main", n ? `Attack with ${n}` : "No attack", `main${!n && !A.hint.length ? " hinted" : ""}`, "Space"),
-        more: (n && free === 0 && [...U.to.values()].every((q) => q === U.aim) ? "" : btn("all", `All at ${esc(label(U.aim))}`, "", "A")) + (n ? btn("clear", "Clear", "low", "Esc") : ""), sug: !!A.hint.length });
+        more: (n && free === 0 && [...U.to.values()].every((q) => q === U.aim) ? "" : btn("all", `All at ${esc(at0(U.aim))}`, "", "A")) + (n > A.must.length ? btn("clear", "Clear", "low", "Esc") : ""), sug: A.hint.length > A.must.length || A.hint.some(([i, q]) => U.to.get(i) !== q) });
     },
     block() {
       const un = A.attackers.filter(([x]) => ![...U.to.values()].includes(x)), dmg = un.reduce((n, [x]) => n + Math.max(perm(x)[4], 0), 0), life = S.pl[me].life;
@@ -280,7 +312,13 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     if (dock.html !== h) {
       const f = nav && dock.contains(document.activeElement) && JSON.stringify({ ...document.activeElement.dataset }), x = $(".hand", dock)?.scrollLeft ?? 0, y = $(".list", dock)?.scrollTop ?? 0, was = dock.n === N;
       dock.innerHTML = h; dock.html = h; dock.n = N;
-      $(".hand", dock).scrollLeft = x; if (was && $(".list", dock)) $(".list", dock).scrollTop = y;
+      const row = $(".hand", dock); row.scrollLeft = x;
+      // a card that can be used is never out of sight
+      const lit = was ? null : $(".can", row), r = lit && lit.getBoundingClientRect(), b = row.getBoundingClientRect();
+      if (r && ![...row.querySelectorAll(".can")].some((c) => { const q = c.getBoundingClientRect(); return q.left >= b.left && q.right <= b.right + q.width / 2; })) row.scrollLeft += r.left - b.left - 8;
+      if (!was || U.sel !== dock.sel) { const h = $(".list .hinted", dock), l = $(".list", dock); if (h) l.scrollTop = Math.max(0, h.offsetTop - l.offsetTop - l.clientHeight / 2); }
+      dock.sel = U.sel;
+      if (was && $(".list", dock)) $(".list", dock).scrollTop = y;
       if (f) ($$("button", dock).find((b) => !b.disabled && JSON.stringify({ ...b.dataset }) === f) ?? $("button.main", dock) ?? $(".acts button", dock))?.focus({ preventScroll: true });
     }
     drawSheet();
@@ -299,7 +337,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     else if (d.act) answer({ act: +d.act });
     else if (d.opt) choose(+d.opt, touch && (e.currentTarget === sheet || !!b.closest(".hand")));
     else if (d.hand) select(d.hand);
-    else if (d.aim) { U.aim = +d.aim; redraw(); }
+    else if (d.aim) { U.aim = +d.aim; U.note = ""; redraw(); }
     else if (d.b) { const i = +d.b, x = +d.x; U.to.get(i) === x ? U.to.delete(i) : U.to.set(i, x); U.sel = null; redraw(); }
   }
   dock.addEventListener("click", click); sheet.addEventListener("click", click);
@@ -331,6 +369,6 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     get asking() { return !!A; },
     tile: (id) => tiles.get(id), mat: (p) => mats.get(p) ?? "",
     /** Arrows for what is being decided: [creature, player or null, creature or null]. */
-    links: () => !A ? [] : A.ask === "act" || A.ask === "pick" ? fights().flatMap(([a, l]) => l.map((b) => [b, null, a])) : [...U.to ?? []].map(([a, b]) => A.ask === "attack" ? [a, b, null] : [a, null, b]),
+    links: () => !A ? [] : A.ask === "act" || A.ask === "pick" ? fights().flatMap(([a, l]) => l.map((b) => [b, null, a])) : [...U.to ?? []].map(([a, b]) => A.ask === "attack" ? b < PW ? [a, b, null] : [a, null, b - PW] : [a, null, b]),
   };
 }

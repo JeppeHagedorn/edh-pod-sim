@@ -525,7 +525,7 @@ impl Game {
                     g.pay(me, cost, None, 0);
                     g.run(fx, &mut Ctx { it, that, ..g.ctx(me, src) });
                 };
-                let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words(fx)));
+                let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words_on(fx, &src, &it)));
                 let k = self.ask_each(me, &title, Some(src.card), 2, |_, k| no_yes(k), go);
                 go(self, k);
             }

@@ -317,5 +317,5 @@ fn modes_without_a_line_of_their_own_say_what_they_do() {
     let of: Vec<Vec<Fx>> = serde_json::from_str(r#"[[{"do": "remove", "how": "destroy", "to": "artifact opp"}], [{"do": "remove", "how": "bounce", "to": "each white"}],
         [{"do": "cant_block", "f": "creature opp", "max": 2}], [{"do": "draw", "n": 2, "who": "low_opp"}], [{"do": "pump", "p": -1, "t": -1, "to": "each creature mv<=3"}]]"#).unwrap();
     let id = t.0.db.cards.iter().position(|c| c.name == "Mountain").unwrap();
-    assert_eq!(t.0.mode_names(id as CardId, &of), ["destroy target artifact", "return to hand: each white permanent", "creature can't block (up to 2)", "an opponent: draw 2", "-1/-1 to each creature of mana value 3 or less"]);
+    assert_eq!(t.0.mode_names(id as CardId, &of), ["destroy target artifact", "return to hand: each white permanent", "creature can't block (up to 2)", "an opponent draws 2 cards", "-1/-1 to each creature of mana value 3 or less"]);
 }

@@ -20,8 +20,13 @@
   the question can name it. `cargo test --profile quick how_many_questions -- --ignored --nocapture`: questions a round.
   `src/tests/seat.rs` plays whole games by the hints and at random (`many_seats` for hundreds, all decks).
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
-  the list of moves and stops at the first open decision). After adding a deck run `tools/images.py`; then
+  the list of moves and stops at the first open decision). `web.rs` keeps the game as it was before each turn (`SAVED`) and goes on from
+  the last one that the moves agree with; `check_site.mjs` compares that with a replay from the start (`fresh`). After adding a deck run `tools/images.py`; then
   `tools/build_site.py` and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).
+- What binds an attack (must, goaded, can't, limits, taxes) is in `Ask::Attack`, from `attack_targets` and `forced_ids`; the engine still puts
+  every answer through `settled` and says in the log what it changed. A planeswalker as a target is `WALKER` + its id. Vehicles: `Action::Crew`.
+- An ability's button says its line of the card (`act_line`; a test goes through every card). Removal mapped as `opp` for the pilot's sake is
+  widened for a person where the card allows its own (`allowed`); "may" / "up to" is read from the sentence with the verb (`optional`).
 - A person's questions on the page: `web/seat.js`. It says what is lit on the table (`light`), draws the panel (`views`), and turns clicks and keys into one move;
   `app.js` draws the table and calls it in `render`. A new kind of question or choice needs an entry in `light` and `views`; a suggestion is `hint`. A title and the texts of the options come from the engine and are shown as they are.
   A new choice, from end to end: `choose_*` in the engine where the pilot decides (with a test), nothing on the page as long as it is an act, pick, attack or block.

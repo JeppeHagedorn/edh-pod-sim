@@ -125,6 +125,8 @@ aside{overflow:auto;min-height:0;background:#17100c;scrollbar-width:thin}
 .p{font-weight:700;color:var(--ink);white-space:nowrap}
 .p::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:4px}
 #dock{grid-column:1/-1;background:#17100c;padding:8px 14px;display:flex;gap:18px;align-items:stretch;height:clamp(192px,23.5dvh,240px)}
+/* with the third way to pass the buttons may need another row */
+#dock:has([data-do=ever]){height:auto;min-height:clamp(192px,23.5dvh,240px);max-height:290px}
 #dock.busy .panel{opacity:.55;pointer-events:none}
 /* many cards overlap; the last one is whole */
 .hand{--w:113px;display:flex;gap:6px;flex:1 1 0;overflow-x:auto;padding:6px;align-items:center;scrollbar-width:thin}
@@ -153,12 +155,13 @@ aside{overflow:auto;min-height:0;background:#17100c;scrollbar-width:thin}
 .side button{min-height:40px;padding:0 9px;font-size:15px;white-space:nowrap}
 .list{grid-area:list;align-content:start;min-height:0;overflow-y:auto;display:flex;flex-wrap:wrap;gap:6px;padding:3px;margin:-3px;scrollbar-width:thin}
 .list button{min-height:40px;height:auto;text-align:left;line-height:1.25;padding:5px 11px;max-width:100%}
+.list .x{padding:5px 8px;font-size:15px}
 .acts{grid-area:acts;display:flex;flex-wrap:wrap;gap:6px}
 .acts button{min-height:40px;padding:0 11px;white-space:nowrap}
-.acts .main{min-width:130px}
+.acts .main{min-width:130px}.acts .low{padding:0 9px}
 .panel .low{background:none;color:var(--dim)}.panel .low:hover{color:var(--ink);background:#3a2b21}
-.sug{display:flex;align-items:center;max-width:250px;border-style:dashed;border-color:#8a6f56}
-.sug span{overflow:hidden;text-overflow:ellipsis}
+.sug{display:flex;align-items:center;max-width:400px;height:auto;min-height:40px;text-align:left;line-height:1.2;border-style:dashed;border-color:#8a6f56}
+.sug span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal}
 kbd{font:700 11px/1 var(--ui);opacity:.6;margin-left:7px;border:1px solid;border-radius:3px;padding:1px 4px}
 .same{font-size:15px;min-height:40px}.same input{min-height:0;width:20px;height:20px;accent-color:var(--hot)}
 .opt{display:inline-flex;align-items:center;gap:8px;text-align:left}
@@ -278,6 +281,7 @@ dialog .head{display:flex;justify-content:space-between;align-items:center;gap:1
   .mat{min-height:0}
   #mats>div.me{order:-1}
   #dock{position:sticky;bottom:92px;z-index:3;flex-direction:column;height:auto;gap:6px;padding:8px 10px;box-shadow:0 -8px 20px #0008}
+  #dock:has([data-do=ever]){min-height:0;max-height:none}
   /* with a question open the playback keys make room; a line of the log still leads back */
   .asking #dock{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom))}
   .asking #bar{display:none}
@@ -293,7 +297,7 @@ dialog .head{display:flex;justify-content:space-between;align-items:center;gap:1
   .list{max-height:26dvh}
   .acts .main{min-width:118px}
   .acts button{min-height:44px}
-  .sug{max-width:210px}
+  .sug{max-width:250px}
   .hand{flex:none;padding:4px;gap:5px}
   .hand{--w:75px}
   .hand button{flex-shrink:0}

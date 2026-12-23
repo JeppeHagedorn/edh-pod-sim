@@ -580,7 +580,7 @@ impl Game {
                 };
                 // in a trial it doesn't pay: that would be a trial for each spell in a trial
                 if self.depth > 0 { return }
-                let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words(fx)));
+                let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words_on(fx, &src, &it)));
                 if self.choose_may(me, &title, Some(src.card), |s| {
                     let w = s.weights(me);
                     let mut g = s.probe();

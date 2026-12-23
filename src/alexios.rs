@@ -65,13 +65,13 @@ impl Game {
     /// somebody else than who goaded it, and where not everything can attack, what fulfils the most of these requirements.
     pub(crate) fn settled(&self, mut a: Vec<(u32, u8)>) -> Vec<(u32, u8)> {
         let opps = self.opps(self.active);
-        a.retain(|&(id, q)| self.idx(id).is_some_and(|i| self.can_attack(&self.bf[i]) && self.may_attack(&self.bf[i], q)));
+        a.retain(|&(id, q)| self.idx(id).is_some_and(|i| self.can_attack(&self.bf[i]) && self.heads_for(&self.bf[i], q)));
         let first = a.first().map(|x| x.1);
         let mut need: Vec<(u32, u32)> = vec![];
         let mut more = vec![];
         for m in self.bf.iter().filter(|m| Game::urgent(m) && self.can_attack(m)) {
             let by = m.goaded | m.urged;
-            let all: Vec<u8> = opps.iter().copied().filter(|&q| self.may_attack(m, q) && !self.attack_cost(q)).collect();
+            let all: Vec<u8> = opps.iter().copied().filter(|&q| self.heads_for(m, q) && self.attack_tax(q) == 0).collect();
             if all.is_empty() { continue }
             let good: Vec<u8> = all.iter().copied().filter(|&q| by >> q & 1 == 0).collect();
             let n = (m.kw & MUST_ATTACK != 0) as u32 + by.count_ones() * if good.is_empty() { 1 } else { 2 };
@@ -99,8 +99,13 @@ impl Game {
         a.extend(more);
         a
     }
-    fn attack_cost(&self, q: u8) -> bool {
-        self.bf.iter().any(|m| m.ctrl == q && !m.blank && { let r = &self.def(m.card).r; r.attack_tax > 0 && !(r.attack_tax_untapped && m.tapped) })
+    /// Mana that each creature attacking q costs.
+    pub(crate) fn attack_tax(&self, q: u8) -> i32 {
+        self.bf.iter().filter(|m| m.ctrl == q && !m.blank).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(_, r)| r.attack_tax).sum()
+    }
+    /// Those that have to attack, whatever is chosen.
+    pub(crate) fn forced_ids(&self) -> Vec<u32> {
+        self.bf.iter().filter(|m| Game::urgent(m) && self.can_attack(m) && m.kw & ALONE == 0 && self.opps(self.active).iter().any(|&q| self.heads_for(m, q) && self.attack_tax(q) == 0)).map(|m| m.id).collect()
     }
     /// The ways to attack when only one creature may, each creature with each player.
     pub(crate) fn single_attacks(&self) -> Vec<Vec<(u32, u8)>> {

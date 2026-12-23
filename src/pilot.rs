@@ -781,7 +781,7 @@ impl Game {
     /// What p can do now. `full`: everything for a person, not only what is worth a pilot's trial.
     pub fn actions_of(&self, p: u8, instant: bool, full: bool) -> Vec<Action> {
         const MOST: i32 = 20;
-        let kind = |id: u32| { let m = &self.bf[self.idx(id).unwrap()]; (m.card, m.p, if full { (m.t, m.tapped, m.sick, m.counters, m.charge, m.dmg, self.bf.iter().any(|a| a.attached == id).then_some(id)) } else { Default::default() }) };
+        let kind = |id: u32| { let m = &self.bf[self.idx(id).unwrap()]; (m.card, m.p, if full { (m.t, m.tapped, m.sick && m.types & CREATURE != 0, m.counters, m.charge, m.dmg, self.bf.iter().any(|a| a.attached == id).then_some(id)) } else { Default::default() }) };
         let q = &self.pl[p as usize];
         let mut out: Vec<Action> = vec![];
         let mut seen: Vec<CardId> = vec![];
@@ -801,7 +801,7 @@ impl Game {
                 && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) { let _ = h; if self.legal(p, Action::Cast(f, HALF)) { out.push(Action::Cast(f, HALF)) } }
             if instant && d.half.is_some() && d.types & INSTANT == 0 { continue }
-            if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() || d.copier { continue }
+            if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() || d.copier && !(full && d.types & CREATURE != 0) { continue }
             seen.push(c);
             if !self.time_for(p, c, instant) { continue }
             let mut xs = vec![1];
@@ -813,7 +813,8 @@ impl Game {
             } else if d.r.life_x {
                 // only what kills something more
                 xs = self.bf.iter().filter(|m| m.types & CREATURE != 0).map(|m| m.t).filter(|&t| t > 0 && t < q.life).collect();
-                if full { xs = (1..q.life.min(MOST + 1)).collect() }
+                // (nothing lives through more than the greatest toughness)
+                if full { xs = (1..=xs.iter().copied().max().unwrap_or(0).min(MOST)).collect() }
                 xs.sort();
                 xs.dedup();
             } else if d.r.sac_x {
@@ -1271,6 +1272,7 @@ impl Game {
     pub fn choose_attacks(&mut self) -> Vec<(u32, u8)> {
         let mut a = if self.is_human(self.active) { self.human_attacks() } else { self.choose_attacks_freely() };
         if self.over { return vec![] }
+        if self.is_human(self.active) { return a }
         if self.any.limits { return self.settled(a) }
         let q = a.first().map(|x| x.1).or_else(|| self.opps(self.active).into_iter().min_by_key(|&q| self.pl[q as usize].life));
         if let Some(q) = q {
@@ -1606,6 +1608,7 @@ impl Game {
             Action::Pass => "passing".into(),
             Action::Combo(k) => self.db.combos[k].name.clone(),
             Action::Loop => "the loop".into(),
+            Action::Crew(id) => format!("crewing {}", n(id)),
             Action::HandAbilityX(h, _, x) => format!("{} from hand (X={x})", self.def(self.pl[p as usize].hand[h]).name),
             Action::Protect(h, id) => format!("{} on {}", self.def(self.pl[p as usize].hand[h]).name, n(id)),
             Action::Land(f) | Action::Cast(f, _) => self.from_card(p, f).map_or("?".into(), |c| self.def(c).name.clone()),

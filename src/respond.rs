@@ -5,6 +5,14 @@ use super::*;
 use crate::human::When;
 use crate::say;
 
+/// Keywords that matter only while blockers are chosen.
+const EVASION: u64 = UNBLOCKABLE | FLYING | REACH | MENACE | EVADE_SMALL | ONE_BLOCKER | THREE_BLOCKERS | ISLANDWALK | NONBASICWALK | FEAR | SCARES | SHADOW | HASTE | VIGILANCE;
+
+/// A spell that is the same with x = 1 as with 0: no other cost, kicker or modes.
+fn plain(g: &Game, q: u8, f: From) -> bool {
+    g.from_card(q, f).map(|c| g.def(c)).is_some_and(|d| d.types & (INSTANT | SORCERY) != 0 && d.r.other.is_none() && d.r.kicker.is_none() && d.r.spree.is_empty())
+}
+
 type Blocks<'a> = Option<&'a [(u32, u8, Vec<u32>)]>;
 
 impl Game {
@@ -107,7 +115,12 @@ impl Game {
         for _ in 0..10 {
             let Some(top) = self.stack.last().copied() else { return };
             let (title, direct) = self.told(q, top.ctrl, top.card, top.x);
-            let Some(a) = self.human_answer(q, &title, Some(top.card), direct, |g| g.copiers(q), |g, acts| g.best_copy(q, &top, acts[1..].to_vec()).unwrap_or(Action::Pass)) else { return };
+            let Some(a) = self.human_answer(q, &title, Some(top.card), direct, |g| {
+                let mut v = g.copiers(q);
+                // (the pilot tries a second cost, if there is one or not)
+                v.retain(|a| !matches!(*a, Action::Cast(f, 1) if plain(g, q, f)));
+                v
+            }, |g, acts| g.best_copy(q, &top, acts[1..].to_vec()).unwrap_or(Action::Pass)) else { return };
             if top.ctrl != q { say!(self, " {} in response:", self.name(q)) }
             self.act(q, a);
         }
@@ -143,15 +156,21 @@ impl Game {
             let Some(a) = self.human_answer(q, &title, by.map(|b| b.0), true, |g| g.rescues(q, &left), |g, acts| g.best_rescue(q, &left, &acts[1..], kill)) else { break };
             let was: Vec<(bool, u64)> = left.iter().map(|&x| self.idx(x).map_or((false, 0), |i| (true, self.bf[i].kw))).collect();
             let sac = self.is_last_use(a);
+            let before = self.stamp(q);
             self.rescue(q, a, &left);
             (self.doom, self.sweep, self.src_of, self.by_spell, self.by_colors) = (doom, sweep, src_of, by_spell, by_colors);
             // saved (or some of them): enough. After a sacrifice there may be more to use
             let now: Vec<(bool, u64)> = left.iter().map(|&x| self.idx(x).map_or((false, 0), |i| (true, self.bf[i].kw))).collect();
-            if !sac && now != was || self.pl[q as usize].veiled { break }
+            if !sac && now != was || self.pl[q as usize].veiled || self.stamp(q) == before { break }
         }
         self.force = force;
         if kill.is_some() && !sweep { self.heed(ids) }
         if let Some(h) = &mut self.human { h.by = by }
+    }
+    /// Has a play of q's done anything? If not, the same question isn't asked again.
+    fn stamp(&self, q: u8) -> (u32, usize, usize, usize, usize, i32, i32, [i32; 6]) {
+        let p = &self.pl[q as usize];
+        (self.next_id, self.bf.len(), self.bf.iter().filter(|m| m.tapped).count(), p.hand.len(), p.gy.len(), p.life, p.energy, p.pool)
     }
     /// One of the plays of `last_uses` (a sacrifice or an ability of what goes), not one that saves it as a whole.
     fn is_last_use(&self, a: Action) -> bool {
@@ -166,6 +185,8 @@ impl Game {
     fn flickers(&self, card: CardId) -> bool { self.def(card).r.spell.iter().any(|x| matches!(x, Fx::Flicker { .. })) }
     fn rescues(&self, q: u8, ids: &[u32]) -> Vec<Action> {
         let mut out = self.last_uses(q, ids);
+        // (protection from an ability is for what is aimed at: `sheltered`, below)
+        out.retain(|a| !matches!(a, Action::Ability(id, k, _) if self.idx(*id).and_then(|i| self.act_at(i, *k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Shelter { .. })))));
         let h = &self.pl[q as usize].hand;
         if self.doom == Some(How::Destroy) && ids.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0 && !self.def(self.bf[i].card).token && self.bf[i].kw & INDESTRUCTIBLE == 0)) {
             out.extend(self.rebounders(q).into_iter().map(|k| Action::Cast(From::Hand(k), 0)));
@@ -319,6 +340,10 @@ impl Game {
     /// Does this play change the fight? (Tried on a copy: other players' creatures, the person's own fighters, a new blocker.)
     fn stirs(&self, q: u8, a: Action, blocks: Blocks) -> bool {
         match a {
+            Action::Crew(id) => return self.idx(id).is_some_and(|i| {
+                let m = Perm { types: self.bf[i].types | CREATURE, crewed: true, ..self.bf[i].clone() };
+                self.bf.iter().any(|a| a.attacking == Some(q) && self.may_block(&m, a))
+            }),
             Action::Protect(..) | Action::Cast(_, SNEAK) => return true,
             Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.combat) => return true,
             _ => {}
@@ -332,7 +357,7 @@ impl Game {
             let n = g.idx(m.id).map(|i| &g.bf[i]);
             if m.ctrl != q { return n.map_or(true, |n| n.ctrl != m.ctrl || (n.p, n.t, n.dmg, n.kw) != (m.p, m.t, m.dmg, m.kw) || n.tapped != m.tapped) }
             // before blocks it is too early to make one's own bigger
-            fights(m) && match n { None => blocks.is_some(), Some(n) => n.kw & !m.kw != 0 || blocks.is_some() && (n.p, n.t) != (m.p, m.t) }
+            fights(m) && match n { None => blocks.is_some(), Some(n) => n.kw & !m.kw & if blocks.is_some() { !EVASION } else { !0 } != 0 || blocks.is_some() && (n.p, n.t) != (m.p, m.t) }
         }) || blocks.is_none() && self.bf.iter().any(|m| m.attacking == Some(q)) && g.bf.iter().any(|m| m.ctrl == q && m.types & CREATURE != 0 && !m.tapped && self.idx(m.id).is_none())
     }
     /// The person's instants in a fight: before and after blocks in their own, after blocks and from hand only in others'.
@@ -351,15 +376,33 @@ impl Game {
             };
             let a = self.human_act(q, When::Tricks, &title, None, |g| {
                 let mut v = vec![];
-                for a in g.tricks(q, blocks) { if !v.contains(&a) { v.push(a) } }
+                for a in g.tricks(q, blocks) { if !v.contains(&a) && !(blocks.is_some() && g.only_gives(a, EVASION)) { v.push(a) } }
+                if q != p && part && blocks.is_none() { v.extend(g.crews(q)) }
                 if v.iter().any(|&a| (part || g.from_hand_now(a)) && g.stirs(q, a, blocks)) { v } else { vec![] }
             }, |g, acts| g.best_trick(q, blocks, g.brief(q, acts).into_iter().filter(|&a| !g.later_card(q, a)
                 // (the pilot keeps these for after blocks)
                 && !(blocks.is_none() && matches!(a, Action::Cast(f, x) if x == HALF || g.from_card(q, f).is_some_and(|c| g.def(c).r.trick)))).collect()).unwrap_or(Action::Pass));
             let Some(a) = a else { return };
             if q != p { say!(self, " {} during combat:", self.name(q)) }
+            let before = self.stamp(q);
             self.act(q, a);
+            if self.stamp(q) == before { return }
         }
+    }
+    /// Nothing but these keywords until end of turn (`!0`: nor anything else that ends with the turn).
+    fn only_gives(&self, a: Action, kws: u64) -> bool {
+        let fx = match a {
+            Action::Ability(id, k, _) => self.idx(id).and_then(|i| self.act_at(i, k)).map(|a| &a.fx),
+            Action::Cast(From::Hand(h), _) => self.pl[self.human.as_ref().map_or(0, |h| h.seat) as usize].hand.get(h).map(|&c| self.def(c)).filter(|d| d.types & (INSTANT | SORCERY) != 0).map(|d| &d.r.spell),
+            _ => None,
+        };
+        let none = |n: &Num| matches!(n, Num::Lit(0));
+        let gone = |p: &Num, t: &Num, kw: &Kw| kws == !0 || none(p) && none(t) && kw.0 & !kws == 0;
+        fx.is_some_and(|l| !l.is_empty() && l.iter().all(|f| match f {
+            // (what shrinks may kill)
+            Fx::Pump { p, t: t @ Num::Lit(0..), kw, .. } | Fx::PumpAttacker { p, t: t @ Num::Lit(0..), kw, .. } => gone(p, t, kw),
+            _ => false,
+        }))
     }
     fn from_hand_now(&self, a: Action) -> bool { matches!(a, Action::Cast(..) | Action::HandAbility(..) | Action::HandAbilityX(..)) }
     /// A card whose effect comes at the end step: the pilot has its own window for it.
@@ -373,7 +416,8 @@ impl Game {
         let title = format!("The end of {}turn", self.whose(self.active));
         for _ in 0..20 {
             let a = self.human_act(p, When::End, &title, None, |g| {
-                let v = g.actions(p, true);
+                let mut v = g.actions(p, true);
+                v.retain(|&a| !g.only_gives(a, !0));
                 let opens = |a: &Action| match *a {
                     Action::Cast(f, _) => g.from_card(p, f).is_some_and(|c| g.def(c).r.protect.0 == 0),
                     Action::Ability(id, k, _) => last && g.idx(id).and_then(|i| g.act_at(i, k)).is_some_and(|a| a.sac_f.is_none()),
@@ -383,7 +427,9 @@ impl Game {
             }, |g, acts| g.ranked(p, g.brief(p, acts).into_iter().filter(|&a| !g.later_card(p, a)).collect()).first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1));
             let Some(a) = a else { return };
             say!(self, " {} at the end of the turn:", self.name(p));
+            let before = self.stamp(p);
             self.act(p, a);
+            if self.stamp(p) == before { return }
         }
     }
     /// Just before the end step of the turn before the person's: instants whose effect comes there.

@@ -27,13 +27,15 @@ pub enum Move {
     /// the answer to an "act" or "attack" question: nothing now, and nothing later until then
     #[serde(rename = "pass")]
     Pass(Pause),
-    /// (creature, player)
+    /// (creature, player, or `WALKER` + the id of a planeswalker)
     #[serde(rename = "attack")]
-    Attack(Vec<(u32, u8)>),
+    Attack(Vec<(u32, u32)>),
     /// (blocker, attacker)
     #[serde(rename = "block")]
     Block(Vec<(u32, u32)>),
 }
+/// Added to a planeswalker's id where a number below stands for a player.
+pub const WALKER: u32 = 256;
 /// How long "act" and "attack" questions stay away. Blocks and choices are still asked, and what aims at the person (`human_answer`)
 /// except with `All`; the answer `Turn` or `Mine` to such a question silences those too for the turn.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
@@ -102,9 +104,12 @@ pub enum Ask {
     /// one play, or none (always the first choice). `card`: what it is about (the spell to respond to)
     Act { when: When, title: String, card: Option<CardId>, choices: Vec<Choice>, hint: usize },
     /// `min` to `max` of the options. `card`: whose effect it is
-    Pick { title: String, card: Option<CardId>, options: Vec<Opt>, min: usize, max: usize, hint: Vec<usize> },
-    /// who can attack, and what the pilot would do
-    Attack { can: Vec<u32>, opps: Vec<u8>, hint: Vec<(u32, u8)> },
+    /// `power`: the creatures chosen need this much together (0: no matter)
+    Pick { title: String, card: Option<CardId>, options: Vec<Opt>, min: usize, max: usize, power: i32, hint: Vec<usize> },
+    /// who can attack, and what the pilot would do. `walkers`: opponents' planeswalkers (id, whose); `only`: creatures that can't go
+    /// for all of these, with those they can (as in `Move::Attack`); `must`: they attack in any case; `most`: how many can attack;
+    /// `alone`: only without others; `tax`: (player, mana for each attacker, how many can be paid for)
+    Attack { can: Vec<u32>, opps: Vec<u8>, walkers: Vec<(u32, u8)>, only: Vec<(u32, Vec<u32>)>, must: Vec<u32>, most: usize, alone: Vec<u32>, tax: Vec<(u8, i32, usize)>, hint: Vec<(u32, u32)> },
     /// each attacker with the creatures that can block it
     Block { attackers: Vec<(u32, Vec<u32>)>, hint: Vec<(u32, u32)> },
     /// nobody's decision: Monte Carlo has used up what this request may think; ask again with the tape so far
@@ -146,6 +151,9 @@ pub struct Human {
     pub by: Option<(CardId, u8)>,
     pub heard: Vec<u32>,
     pub let_go: Vec<(u32, String)>,
+    /// (attacker, planeswalker) for the attack being declared; the total power that the next choice needs
+    pub walkers: Vec<(u32, u32)>,
+    pub power: i32,
     /// tests: answers by itself, and keeps the questions
     pub auto: Option<(Auto, Vec<Ask>)>,
 }
@@ -155,7 +163,7 @@ pub enum Auto { Hints, Random(Rng),
     Holds }
 impl Human {
     pub fn new(seat: u8, moves: Vec<Move>) -> Human {
-        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, by: None, heard: vec![], let_go: vec![], auto: None }
+        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, auto: None }
     }
 }
 impl Auto {
@@ -170,7 +178,10 @@ impl Auto {
                 v.truncate(min + r.below(max - min + 1));
                 if r.below(8) == 0 { Move::Same(v) } else { Move::Pick(v) }
             }
-            Ask::Attack { can, opps, .. } => Move::Attack(can.iter().filter_map(|&c| { let k = r.below(opps.len() + 1); opps.get(k).map(|&q| (c, q)) }).collect()),
+            Ask::Attack { can, opps, walkers, .. } => {
+                let at: Vec<u32> = opps.iter().map(|&q| q as u32).chain(walkers.iter().map(|w| WALKER + w.0)).collect();
+                Move::Attack(can.iter().filter_map(|&c| { let k = r.below(at.len() + 1); at.get(k).map(|&q| (c, q)) }).collect())
+            }
             Ask::Block { attackers, .. } => Move::Block(attackers.iter().flat_map(|a| a.1.iter().map(move |&b| (b, a.0))).filter(|_| r.below(3) == 0).collect()),
             Ask::Think => Move::Act(0),
         }
@@ -272,7 +283,7 @@ impl Game {
             return match (a, b) { (Pick::With(a, s), Pick::With(b, t)) => s == t && self.alike(a, b), _ => a == b };
         };
         let (Some(i), Some(j)) = (self.idx(*a), self.idx(*b)) else { return a == b };
-        let k = |m: &Perm| (m.card, m.orig, (m.owner, m.ctrl, m.tapped, m.sick, m.blank, m.copy, m.until, m.attached), (m.p, m.t, m.kw, m.dmg, m.counters, m.charge, m.stun), (m.attacking, m.used, m.exiled.len(), m.kept.len()));
+        let k = |m: &Perm| (m.card, m.orig, (m.owner, m.ctrl, m.tapped, m.sick && m.types & CREATURE != 0, m.blank, m.copy, m.until, m.attached), (m.p, m.t, m.kw, m.dmg, m.counters, m.charge, m.stun), (m.attacking, m.used, m.exiled.len(), m.kept.len()));
         a == b || k(&self.bf[i]) == k(&self.bf[j]) && !self.bf.iter().any(|m| m.attached == *a || m.attached == *b)
     }
     /// `min` to `max` of these, by their places and in the order picked. Not asked when there is nothing to decide.
@@ -281,6 +292,7 @@ impl Game {
     pub fn choose_some(&mut self, p: u8, title: &str, about: Option<CardId>, of: &[Pick], min: usize, max: usize, hint: impl FnOnce(&Game) -> Vec<usize>) -> Vec<usize> {
         let (n, max) = (of.len(), max.min(of.len()));
         let min = min.min(max);
+        let power = self.human.as_mut().map_or(0, |h| std::mem::take(&mut h.power));
         if self.over || !self.is_human(p) || max == 0 || min == max && (min == n || of.iter().all(|x| self.alike(x, &of[0]))) { return hint(self) }
         let mut options: Vec<Opt> = of.iter().map(|x| self.tell(x)).collect();
         let (turn, title) = (self.turn, &title.replace('#', self.noun(of))[..]);
@@ -305,7 +317,7 @@ impl Game {
             for k in 0..n { if h.len() < min && !h.contains(&k) { h.push(k) } }
             if cfg!(test) && h != raw { println!("HINT {raw:?} of {n} ({min}-{max}): {title}") }
             plan = Some(h.clone());
-            Ask::Pick { title: title.into(), card: about, options: options.clone(), min, max, hint: h }
+            Ask::Pick { title: title.into(), card: about, options: options.clone(), min, max, power, hint: h }
         });
         let again = matches!(m, Some(Move::Same(_)));
         if rest { options.pop(); }
@@ -391,10 +403,32 @@ impl Game {
             if let Some(k) = self.choose_card(p, "Which of these goes on top?", about, false, &cards[n..], |_| Some(0)) { let c = cards.remove(n + k); cards.insert(n, c) }
         }
     }
-    /// Does the card itself say that this may be left out?
-    pub fn optional(&self, c: &Ctx) -> bool {
-        let t = &self.def(c.src.card).text;
-        t.contains("may") || t.contains("up to")
+    /// Does the card itself say that this may be left out? `verb`: what is done ("return"); only sentences with it count.
+    pub fn optional(&self, c: &Ctx, verb: &str) -> bool {
+        self.rules_text(c.src.card).split(['\n', '•']).flat_map(|l| l.split(". ")).any(|s| s.contains(verb) && (s.contains(" may ") || s.contains("up to")))
+    }
+    /// The text of this side of a card, in small letters and without the reminders in brackets.
+    fn rules_text(&self, c: CardId) -> String {
+        let mut deep = 0;
+        self.def(c).text.split(" // ").next().unwrap_or("").chars().filter(|&k| { if k == '(' { deep += 1 } let out = deep == 0; if k == ')' { deep -= 1 } out }).collect::<String>().to_lowercase()
+    }
+    /// What the card allows as a target, where the mapping has only opponents' permanents (all that a pilot would aim it at).
+    pub fn allowed<'a>(&self, f: &'a Filter, card: CardId) -> std::borrow::Cow<'a, Filter> {
+        use std::borrow::Cow::*;
+        if !f.0.iter().any(|f| f.who == Who::Opp) { return Borrowed(f) }
+        let t = self.rules_text(card);
+        if t.is_empty() || t.contains("opponent") || t.contains("don't control") { return Borrowed(f) }
+        let other = t.contains("other target");
+        Owned(Filter(f.0.iter().map(|f| if f.who == Who::Opp { F { who: Who::Any, other, ..f.clone() } } else { f.clone() }).collect()))
+    }
+    /// The permanents that fit, those of the person's own too if the card allows them (`allowed`) and there is anything else.
+    fn all_targets(&self, f: &Filter, c: &Ctx, ok: impl Fn(&Game, usize) -> bool) -> Vec<usize> {
+        let of = |f: &Filter| (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id) && ok(self, i)).collect::<Vec<_>>();
+        let few = of(f);
+        if few.is_empty() { return few }
+        let mut all = few;
+        if let std::borrow::Cow::Owned(f) = self.allowed(f, c.src.card) { for i in of(&f) { if !all.contains(&i) { all.push(i) } } }
+        all
     }
     /// What the pilot would do with n damage divided as p likes among creatures (and players, if `any`).
     fn division(&self, p: u8, n: i32, any: bool, c: &Ctx) -> Vec<(Target, i32)> {
@@ -495,7 +529,7 @@ impl Game {
         if let Some(i) = self.force.and_then(|t| self.idx(t)).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id)) { return vec![self.bf[i].id] }
         let key = format!("{to:?}");
         if let Some(x) = self.human.as_ref().and_then(|h| h.aimed.iter().find(|x| x.0 == c.src.card && x.1 == key)) { return vec![x.2] }
-        let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, c.ctrl) && g.fits_at(f, i, c.ctrl, c.src.id) && (matches!(to, Sel::Target(_)) || g.bf[i].ctrl == c.that)).collect();
+        let of = |g: &Game| g.all_targets(f, c, |g, i| matches!(to, Sel::Target(_)) || g.bf[i].ctrl == c.that);
         let Some(i) = self.choose_perm(c.ctrl, title, Some(c.src.card), false, of, |g| g.sel_perms(to, c).first().and_then(|&id| g.idx(id))) else { return vec![] };
         let id = self.bf[i].id;
         if let Some(h) = &mut self.human { h.aimed.push((c.src.card, key, id)) }
@@ -570,7 +604,12 @@ impl Game {
         }
     }
     /// Effects in a few words, for "may" and "unless".
-    pub fn words(&self, fx: &[Fx]) -> String { fx.iter().map(|f| self.fx_words(f)).collect::<Vec<_>>().join(", ") }
+    pub fn words(&self, fx: &[Fx]) -> String { self.raw_words(fx).replace(IT, "it") }
+    /// The same with the name of what "it" is, unless that is the source itself.
+    pub fn words_on(&self, fx: &[Fx], src: &View, it: &View) -> String {
+        if src.id == it.id { self.words(fx) } else { self.raw_words(fx).replace(IT, &self.def(it.card).name) }
+    }
+    fn raw_words(&self, fx: &[Fx]) -> String { fx.iter().map(|f| self.fx_words(f)).collect::<Vec<_>>().join(", ") }
     /// A double-faced land: is it played with its back up?
     pub fn back_up(&mut self, p: u8, front: CardId, back: CardId) -> bool {
         self.ask_by(p, "Play which side?", Some(front), 2, |_, k| Pick::Card([front, back][k]), |g| g.better_side(p, front, back) as usize) == 1
@@ -694,29 +733,46 @@ impl Game {
         let b = bullets(&self.def(about).text);
         if b.len() == of.len() { return b }
         let one = of.len() == 2 && of.iter().any(|o| o.is_empty());
-        of.iter().map(|o| if o.is_empty() { "Don't".into() } else if one { "Do it".into() } else { o.iter().map(|f| self.fx_words(f)).collect::<Vec<_>>().join(", ") }).collect()
+        of.iter().map(|o| if o.is_empty() { "Don't".into() } else if one { "Do it".into() } else { self.words(o) }).collect()
     }
     fn fx_words(&self, f: &Fx) -> String {
         let n = |n: &Num| if let Num::Lit(n) = n { n.to_string() } else { "some".into() };
-        let other = |s: &Sel| if matches!(s, Sel::LowOpp | Sel::WeakOpp) { "an opponent: " } else { "" };
+        // "draw 2", "each player draws 2"
+        let does = |s: &Sel, verb: &str| match s {
+            Sel::Players => "each player ", Sel::Opps => "each opponent ", Sel::OtherOpps => "each other opponent ", Sel::ThatPlayer => "that player ", Sel::ItsController => "its controller ", Sel::ItsOwner => "its owner ",
+            Sel::LowOpp | Sel::WeakOpp | Sel::RandomOpp => "an opponent ", _ => return verb.to_string(),
+        }.to_string() + verb + "s";
+        let cards = |n: String| if n == "1" { "a card".into() } else { n + " cards" };
+        let kws = |k: &Kw| { let k = k.0; [(FLYING, "flying"), (HASTE, "haste"), (TRAMPLE, "trample"), (DEATHTOUCH, "deathtouch"), (LIFELINK, "lifelink"), (FIRST, "first strike"), (DOUBLE, "double strike"), (MENACE, "menace"), (INDESTRUCTIBLE, "indestructible"), (HEXPROOF, "hexproof"), (VIGILANCE, "vigilance"), (UNBLOCKABLE, "can't be blocked")].iter().filter(|x| k & x.0 != 0).map(|x| x.1).collect::<Vec<_>>().join(", ") };
+        let plus = |n: &Num| if let Num::Lit(n) = n { format!("{n:+}") } else { "+X".into() };
+        let boost = |p: &Num, t: &Num, k: &Kw| { let k = kws(k); if !matches!((p, t), (Num::Lit(0), Num::Lit(0))) { format!("{}/{}{}{k}", plus(p), plus(t), if k.is_empty() { "" } else { " and " }) } else if k.is_empty() { "an ability".into() } else { k } };
         match f {
-            Fx::Draw { n: k, who } => format!("{}draw {}", other(who), n(k)),
-            Fx::Life { n: k, .. } => format!("{} life", n(k)),
+            Fx::Draw { n: k, who } => format!("{} {}", does(who, "draw"), cards(n(k))),
+            Fx::Discard { n: k, who } => format!("{} {}", does(who, "discard"), if matches!(k, Num::Lit(9..)) { if matches!(who, Sel::You) { "your hand".into() } else { "their hand".into() } } else { cards(n(k)) }),
+            Fx::Life { n: k, who } => format!("{} {} life", does(who, "gain"), n(k)),
+            Fx::AddMana { n: k, c, .. } => format!("add {} {}", n(k), ['W', 'U', 'B', 'R', 'G', 'C'].iter().position(|x| x == c).map_or("mana of any colour".into(), |k| COLOUR_NAMES[k].to_lowercase())),
+            Fx::Charge { n: Num::Lit(1) } => "put a counter on it".into(),
+            Fx::Charge { .. } => "change its counters".into(),
+            Fx::BecomeType { sub, to, .. } => format!("{} becomes a {sub}", sel_words(to)),
+            Fx::PumpAttacker { p, t, kw, .. } => format!("a creature: {}", boost(p, t, kw)),
+            Fx::HitPlayer { n: k, loss: true } => format!("a player loses {} life", n(k)),
+            Fx::HitPlayer { n: k, .. } => format!("{} damage to a player", n(k)),
+            Fx::Regenerate { .. } => "regenerate a creature".into(),
+            Fx::Regrow { .. } => "return a card from your graveyard".into(),
+            Fx::RegrowSelf { .. } => "return it from your graveyard".into(),
+            Fx::RegrowAll { .. } => "return all cards with that mana value from your graveyard to the battlefield".into(),
             Fx::Damage { n: k, .. } => format!("{} damage", n(k)),
             Fx::Token { name, .. } => format!("create {name}"),
             Fx::Remove { how, to } => format!("{}{} {}", how_words(*how), if matches!(how, How::Destroy | How::Exile | How::Sacrifice) { "" } else { ":" }, sel_words(to)).trim().to_lowercase(),
             Fx::CantBlock { f, max } => format!("{} can't block (up to {})", filter_words(f), n(max)),
             Fx::Wane { n: k, f, .. } => format!("{} -1/-1 on a {}", n(k), filter_words(f)),
-            Fx::Pump { p, t, to, .. } if !matches!((p, t), (Num::Lit(0), Num::Lit(0))) => {
-                let k = |n: &Num| if let Num::Lit(n) = n { format!("{n:+}") } else { "+X".into() };
-                format!("{}/{} to {}", k(p), k(t), sel_words(to))
-            }
-            Fx::LoseLife { n: k, who } => format!("{}lose {} life", other(who), n(k)),
+            Fx::Pump { p, t, kw, to, .. } => format!("{} to {}", boost(p, t, kw), sel_words(to)),
+            Fx::LoseLife { n: k, who } => format!("{} {} life", does(who, "lose"), n(k)),
             Fx::Drain { n: k } => format!("each opponent loses {} life, you gain as much", n(k)),
             Fx::Mill { n: k, .. } => format!("mill {}", n(k)),
             Fx::TurnInto { name, .. } => format!("transform into {name}"),
             Fx::TurnUp => "turn it face up".into(),
-            Fx::May { fx } | Fx::MayPay { fx, .. } => self.words(fx),
+            Fx::May { fx } | Fx::MayPay { fx, .. } => self.raw_words(fx),
             Fx::Tutor { to: Spot::Hand, .. } => "search for a card, into your hand".into(),
             Fx::Tutor { to: Spot::Graveyard, .. } => "search for a card, into the graveyard".into(),
             Fx::Tutor { .. } => "search for a card, onto the library".into(),
@@ -741,8 +797,7 @@ impl Game {
     /// What the rules allow as the target.
     fn removal_targets(&self, to: &Sel, c: &Ctx) -> Vec<usize> {
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return vec![] };
-        (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id) && (!matches!(to, Sel::Defending(_)) || self.bf[i].ctrl == c.that)
-            && !c.used.contains(&self.bf[i].id) && self.bf[i].tprot & c.src.colors == 0).collect()
+        self.all_targets(f, c, |g, i| (!matches!(to, Sel::Defending(_)) || g.bf[i].ctrl == c.that) && !c.used.contains(&g.bf[i].id) && g.bf[i].tprot & c.src.colors == 0)
     }
     /// The target of n damage.
     pub fn aim_damage(&mut self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
@@ -751,15 +806,12 @@ impl Game {
         let mut of: Vec<Target> = if !any { vec![] } else {
             self.opps(c.ctrl).into_iter().filter(|&q| !self.veiled(q)).chain([c.ctrl]).filter(|&q| !c.used.contains(&(PLAYER | q as u32))).map(Target::Player).collect()
         };
-        of.extend((0..self.bf.len()).filter(|&i| {
-            let m = &self.bf[i];
-            m.types & (CREATURE | PLANESWALKER) != 0 && !c.used.contains(&m.id) && self.targetable(i, c.ctrl) && m.tprot & c.src.colors == 0 && match to {
-                Sel::AnyTarget => true,
-                Sel::Target(f) => self.fits_at(f, i, c.ctrl, c.src.id),
-                Sel::Defending(f) => m.ctrl == c.that && self.fits_at(f, i, c.ctrl, c.src.id),
-                _ => false,
-            }
-        }).map(Target::Perm));
+        let ok = |g: &Game, i: usize| { let m = &g.bf[i]; m.types & (CREATURE | PLANESWALKER) != 0 && !c.used.contains(&m.id) && m.tprot & c.src.colors == 0 && (!matches!(to, Sel::Defending(_)) || m.ctrl == c.that) };
+        of.extend(match to {
+            Sel::AnyTarget => (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && ok(self, i)).collect(),
+            Sel::Target(f) | Sel::Defending(f) => self.all_targets(f, c, ok),
+            _ => vec![],
+        }.into_iter().map(Target::Perm));
         if of.is_empty() { return None }
         let o: Vec<Pick> = of.iter().map(|t| match t { Target::Player(q) => Pick::Player(*q), Target::Perm(i) => Pick::Perm(self.bf[*i].id) }).collect();
         let k = self.choose(c.ctrl, &format!("Deal {n} damage to which target?"), Some(c.src.card), &o, |g| g.pick_damage_target(to, n, dt, c).and_then(|t| of.iter().position(|x| *x == t)).unwrap_or(0));
@@ -801,17 +853,59 @@ impl Game {
     fn act_or_pass(&mut self, p: u8, when: When, title: &str, about: Option<CardId>, acts: impl FnOnce(&Game) -> Vec<Action>, hint: impl FnOnce(&Game, &[Action]) -> Action) -> Option<Action> {
         if self.over || !self.pl[p as usize].alive || !self.is_human(p) { return None }
         let mut a = vec![Action::Pass];
-        a.extend(acts(self));
+        for x in acts(self) { if !a.iter().any(|&y| self.twins(p, x, y)) { a.push(x) } }
         if a.len() == 1 { return None }
         let m = self.decide(|g| {
             let h = hint(g, &a);
-            Ask::Act { when, title: title.into(), card: about, choices: a.iter().map(|&a| g.choice(p, a)).collect(), hint: a.iter().position(|x| *x == h).unwrap_or(0) }
+            Ask::Act { when, title: title.into(), card: about, choices: a.iter().map(|&a| g.choice(p, a)).collect(), hint: a.iter().position(|x| *x == h || g.twins(p, *x, h)).unwrap_or(0) }
         });
         match m {
             Some(Move::Act(k)) => a.get(k).copied().filter(|a| *a != Action::Pass),
             Some(Move::Pass(u)) => { let t = self.turn; self.human.as_mut()?.skip = Some((u, t)); None }
             _ => None,
         }
+    }
+    /// Is it the same play, with another copy of the card or another one of several equal permanents?
+    fn twins(&self, p: u8, a: Action, b: Action) -> bool {
+        let perm = |x: u32, y: u32| x == y || x != 0 && y != 0 && self.alike(&Pick::Perm(x), &Pick::Perm(y));
+        let hand = |h: usize, k: usize| { let q = &self.pl[p as usize].hand; h == k || h < q.len() && k < q.len() && q[h] == q[k] };
+        a == b || match (a, b) {
+            (Action::Cast(f, x), Action::Cast(g, y)) => (f == g || matches!((f, g), (From::Hand(h), From::Hand(k)) if hand(h, k)))
+                && (x == y || x > 0 && y > 0 && self.from_card(p, f).is_some_and(|c| self.def(c).r.sac_cost.is_some()) && perm(x as u32, y as u32)),
+            (Action::Ability(i, k, x), Action::Ability(j, l, y)) => k == l && perm(i, j)
+                && (x == y || i == j && self.idx(i).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.sac_f.is_some() || a.station) && perm(x as u32, y as u32)),
+            (Action::Equip(e, t), Action::Equip(d, s)) => e == d && t != 0 && s != 0 && perm(t, s) || t == s && perm(e, d),
+            (Action::Protect(h, x), Action::Protect(k, y)) => hand(h, k) && perm(x, y),
+            (Action::Cycle(h), Action::Cycle(k)) => hand(h, k),
+            (Action::Crew(x), Action::Crew(y)) => perm(x, y),
+            _ => false,
+        }
+    }
+    /// The person's own turn begins: "until my turn" is over.
+    pub fn no_longer_passes(&mut self, p: u8) {
+        if self.is_human(p) { if let Some(h) = &mut self.human { h.skip = None } }
+    }
+    /// A Vehicle that p can crew now, and that could then attack or block.
+    pub fn can_crew(&self, p: u8, id: u32) -> bool {
+        let Some(i) = self.idx(id) else { return false };
+        let m = &self.bf[i];
+        m.ctrl == p && !m.blank && m.types & CREATURE == 0 && m.detained.is_none() && self.law & STONY == 0 && (self.active != p || !m.sick || m.kw & HASTE != 0) && self.crew_plan(id).is_some()
+    }
+    pub fn human_crew(&mut self, p: u8, id: u32) {
+        let (Some((mut use_, _)), Some(i)) = (self.crew_plan(id), self.idx(id)) else { return };
+        let (card, n) = (self.bf[i].card, self.def(self.bf[i].card).r.crew.unwrap_or(0));
+        let of: Vec<u32> = self.bf.iter().filter(|c| c.ctrl == p && c.id != id && !c.tapped && c.types & CREATURE != 0 && c.p > 0).map(|c| c.id).collect();
+        let title = self.titled(p, || format!("Tap creatures with total power {n} or more to crew {}", self.def(card).name));
+        if let Some(h) = self.human.as_mut().filter(|h| h.seat == p) { h.power = n }
+        let mut v = self.choose_perms(p, &title, Some(card), |_| of.clone(), 1, of.len(), |_| use_.clone());
+        if self.over { return }
+        // (not enough: the cheapest others as well)
+        let power = |g: &Game, v: &[u32]| v.iter().filter_map(|&x| g.idx(x)).map(|i| g.bf[i].p).sum::<i32>();
+        while power(self, &v) < n { match use_.iter().position(|x| !v.contains(x)) { Some(k) => v.push(use_.remove(k)), None => break } }
+        say!(self, "  crew {} with {}", self.def(card).name, v.iter().filter_map(|&x| self.idx(x)).map(|i| self.def(self.bf[i].card).name.as_str()).collect::<Vec<_>>().join(", "));
+        for x in v { if let Some(k) = self.idx(x) { self.bf[k].tapped = true } }
+        if let Some(i) = self.idx(id) { self.bf[i].crewed = true }
+        self.refresh();
     }
     pub fn human_main(&mut self, p: u8) {
         let when = if self.phase == Phase::Main2 { When::Main2 } else { When::Main1 };
@@ -822,7 +916,8 @@ impl Game {
                     // (the pilot's hint: of what it would try itself)
                     let few = g.actions_of(p, false, false);
                     let rest: Vec<Action> = acts.iter().copied().filter(|a| !matches!(a, Action::Pass | Action::Land(_)) && few.contains(a) && !g.waits(p, *a)).collect();
-                    g.ranked(p, rest).first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1)
+                    // (Vehicles last, as pilots do)
+                    g.ranked(p, rest).first().filter(|r| r.0 > 0.05).map(|r| r.1).or_else(|| acts.iter().copied().find(|a| matches!(a, Action::Crew(id) if g.crew_plan(*id).is_some_and(|c| c.1)))).unwrap_or(Action::Pass)
                 }
             };
             let same = |a: &Action| *a == best || matches!((a, best), (Action::Land(f), Action::Land(h)) if g.from_card(p, *f) == g.from_card(p, h));
@@ -845,11 +940,58 @@ impl Game {
             }
         }
         acts.extend(self.actions(p, false));
+        if self.phase == Phase::Main1 { acts.extend(self.crews(p)) }
         acts
+    }
+    pub fn crews(&self, p: u8) -> Vec<Action> { self.bf.iter().map(|m| Action::Crew(m.id)).filter(|&a| self.legal(p, a)).collect() }
+    /// Which one: "Forest, tapped, with Wild Growth".
+    fn which(&self, id: u32) -> String {
+        let Some(i) = self.idx(id) else { return "?".into() };
+        let on: Vec<&str> = self.bf.iter().filter(|m| m.attached == id).map(|m| self.def(m.card).name.as_str()).collect();
+        format!("{}{}{}", self.def(self.bf[i].card).name, if self.bf[i].tapped { ", tapped" } else { "" }, if on.is_empty() { String::new() } else { format!(", with {}", on.join(" and ")) })
+    }
+    /// What an ability does: its line on the card, or in the words of the mapping. "Sacrifice a Goblin" is two abilities there: another
+    /// one, or the source itself.
+    pub fn act_text(&self, i: usize, k: u8) -> Option<String> {
+        let m = &self.bf[i];
+        let d = self.def(m.card);
+        let (card, acts, k) = if k >= STAGE { let c = m.orig?; (c, &self.def(c).r.act[..], (k - STAGE) as usize) } else {
+            let a = self.acts(m);
+            (if d.r.top_acts && a.as_ptr() != d.r.act.as_ptr() { *self.pl[m.ctrl as usize].library.last()? } else { m.card }, a, k as usize)
+        };
+        Some(self.act_line(card, acts, k))
+    }
+    pub(crate) fn act_line(&self, card: CardId, acts: &[Act], k: usize) -> String {
+        let a = &acts[k];
+        let key = |a: &Act| format!("{:?} {:?}", a.cost, a.fx);
+        let mut kinds: Vec<String> = vec![];
+        for a in acts { let s = key(a); if !kinds.contains(&s) { kinds.push(s) } }
+        let at = kinds.iter().position(|s| *s == key(a)).unwrap();
+        let itself = a.sac && acts.iter().any(|b| b.sac_f.is_some() && key(b) == key(a));
+        let text = self.def(card).text.split(" // ").next().unwrap_or("");
+        let l: Vec<&str> = text.lines().filter(|l| l.contains(": ") && !l.starts_with('(')).collect();
+        let few = |f: &dyn Fn(&str) -> bool| l.iter().copied().filter(|l| f(l)).collect::<Vec<&str>>();
+        let sets = [few(&|l| !l.contains(": Add ")), few(&|l| !l.starts_with("{T}: Add ")), few(&|_| true)];
+        let modes = bullets(text);
+        let own = sets.iter().find(|s| s.len() == acts.len()).map(|s| s[k].to_string())
+            .or_else(|| sets.iter().find(|s| s.len() == kinds.len()).map(|s| s[at].to_string()))
+            .or_else(|| (sets[0].len() == 1 && modes.len() == acts.len()).then(|| modes[k].clone()))
+            .or_else(|| (sets[0].len() == 1 && modes.is_empty()).then(|| sets[0][0].to_string()));
+        match own {
+            Some(s) if itself => format!("{} (sacrificing itself)", s.trim_end_matches('.')),
+            Some(s) => s,
+            None => {
+                let mut pay = vec![];
+                if a.sac { pay.push("sacrifice it".to_string()) }
+                if a.life > 0 { pay.push(format!("pay {} life", a.life)) }
+                format!("{}{}{}", pay.join(", "), if pay.is_empty() { "" } else { ": " }, self.words(&a.fx))
+            }
+        }
     }
     fn choice(&self, p: u8, a: Action) -> Choice {
         let new = |kind, card, on, cost, how| Choice { kind, card, on, to: 0, cost, how };
         match a {
+            Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("crew {}", self.idx(id).and_then(|i| self.def(self.bf[i].card).r.crew).unwrap_or(0))),
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
             Action::Cast(f, x) if x >= OMEN => {
                 let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();
@@ -866,7 +1008,7 @@ impl Game {
             Action::Cast(f, x) => {
                 let c = self.from_card(p, f).unwrap();
                 let d = self.def(c);
-                let mut how = if d.cost.x > 0 || d.r.life_x { format!("X = {x}") }
+                let mut how = if d.r.life_x { format!("X = {x}, pay {x} life") } else if d.cost.x > 0 { format!("X = {x}") }
                     else if d.r.kicker.is_some() || d.r.alt.is_some() { ["", "with the extra cost"][(x != 0) as usize].into() }
                     else if let Some(k) = &d.r.other { if x == 1 { k.name.clone() } else { String::new() } }
                     else if !d.r.spree.is_empty() {
@@ -876,13 +1018,13 @@ impl Game {
                     }
                     else if !d.r.pick_one.is_empty() { Some(bullets(&d.text)).filter(|b| b.len() == d.r.pick_one.len()).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).filter(|_| x > 0).unwrap_or(format!("mode {x}")) }
                     else if d.r.sac_x { format!("sacrificing {x}") }
-                    else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.idx(x as u32).map_or("?", |i| &self.def(self.bf[i].card).name)) }
+                    else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.which(x as u32)) }
                     else if d.r.modes > 1 { Some(bullets(&d.text)).filter(|b| b.len() == d.r.modes as usize).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).unwrap_or(format!("mode {x}")) }
                     else if d.r.chapters.len() > 1 { format!("from chapter {x}") } else { String::new() };
                 let place = match f { From::Hand(_) => "", From::Cmd => "command zone", From::Exile(_) => "from exile", From::Top => "top of the library", From::Gy(_) => "from the graveyard" };
                 if !place.is_empty() { how = if how.is_empty() { place.into() } else { format!("{place}, {how}") } }
                 let k = if d.r.chapters.is_empty() { if d.r.kicker.is_some() || d.r.alt.is_some() || d.cost.x > 0 || d.r.has_choice() { x } else { 0 } } else { 0 };
-                new("cast", Some(c), 0, self.spell_cost(p, c, f, k).mv(), how)
+                Choice { to: if d.r.sac_cost.is_some() { x.max(0) as u32 } else { 0 }, ..new("cast", Some(c), 0, self.spell_cost(p, c, f, k).mv(), how) }
             }
             Action::Ability(id, k, x) => {
                 let i = self.idx(id).unwrap();
@@ -890,13 +1032,11 @@ impl Game {
                 let ab = self.act_at(i, k).unwrap();
                 let mut how: Vec<String> = vec![];
                 if d.r.act.len() > 1 || d.r.top_acts {
-                    // the ability's own line of the card, if that can be told
-                    let l: Vec<&str> = d.text.lines().filter(|l| l.contains(": ") && !l.starts_with('(') && !l.contains(": Add ")).collect();
-                    how.push(if l.len() == d.r.act.len() && (k as usize) < l.len() { l[k as usize].into() } else { format!("ability {}", k + 1) })
+                    how.push(self.act_text(i, k).unwrap_or_default());
                 }
                 if ab.cost.x > 0 || ab.cost.ex || ab.charge_x { how.push(format!("X = {x}")) }
-                if ab.sac_f.is_some() && x > 0 { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }
-                if ab.station { how.push(format!("tapping {}", self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }
+                if ab.sac_f.is_some() && x > 0 { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.which(x as u32))) }
+                if ab.station { how.push(format!("tapping {}", self.which(x as u32))) }
                 let to = if ab.sac_f.is_some() || ab.station { x.max(0) as u32 } else { 0 };
                 Choice { to, ..new("ability", Some(self.bf[i].card), id, self.act_cost(p, ab, self.view(i), if ab.cost.x > 0 { x } else { 0 }).mv(), how.join(", ")) }
             }
@@ -933,25 +1073,86 @@ impl Game {
             Action::Pass => new("pass", None, 0, 0, String::new()),
         }
     }
+    /// Can it go for player q? (That it may at all is `can_attack`.)
+    pub fn heads_for(&self, m: &Perm, q: u8) -> bool {
+        self.may_attack(m, q) && (!self.is_human(self.active) || self.gets_at(m, q))
+    }
+    fn gets_at(&self, m: &Perm, q: u8) -> bool {
+        (!m.sick || m.kw & HASTE != 0 || self.rushes(m, Some(q))) && !(self.any.shigeki && self.idx(m.id).is_some_and(|i| self.kept_off(i, q)))
+    }
+    /// What it can attack, as in `Move::Attack`.
+    fn attack_targets(&self, m: &Perm) -> Vec<u32> {
+        let by = m.goaded | m.urged;
+        let opps: Vec<u8> = self.opps(self.active).into_iter().filter(|&q| self.heads_for(m, q)).collect();
+        // goaded: somebody else than who goaded it, if it can without paying
+        let kind = by != 0 && opps.iter().any(|&q| by >> q & 1 == 0 && self.attack_tax(q) == 0);
+        let mut out = vec![];
+        for q in opps {
+            if kind && by >> q & 1 == 1 { continue }
+            if m.kw & NOT_ITS_OWNER == 0 || q != m.owner { out.push(q as u32) }
+            if by == 0 { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0).map(|w| WALKER + w.id)) }
+        }
+        out
+    }
     pub fn human_attacks(&mut self) -> Vec<(u32, u8)> {
         let p = self.active;
-        if self.over || self.skips(p) { return vec![] }
-        let can: Vec<u32> = self.bf.iter().filter(|m| self.can_attack(m)).map(|m| m.id).collect();
+        if let Some(h) = &mut self.human { h.walkers.clear() }
+        if self.over || self.skips(p) { return self.forced(vec![]) }
+        let mine: Vec<(u32, Vec<u32>)> = self.bf.iter().filter(|m| self.can_attack(m)).map(|m| (m.id, self.attack_targets(m))).filter(|x| !x.1.is_empty()).collect();
+        let can: Vec<u32> = mine.iter().map(|x| x.0).collect();
         let opps = self.opps(p);
         if can.is_empty() || opps.is_empty() { return vec![] }
-        match self.decide(|g| {
+        let m = self.decide(|g| {
             let mut x = g.probe();
             x.depth = 0;
-            Ask::Attack { can: can.clone(), opps: opps.clone(), hint: x.choose_attacks() }
-        }) {
-            Some(Move::Attack(v)) => {
-                let mut out: Vec<(u32, u8)> = vec![];
-                for (id, q) in v { if can.contains(&id) && opps.contains(&q) && !out.iter().any(|o| o.0 == id) { out.push((id, q)) } }
-                out
+            let a = x.choose_attacks();
+            let a = g.settled(a);
+            // which of them the pilot sends at a planeswalker
+            let mut x = g.probe();
+            for &(id, q) in &a { if let Some(i) = x.idx(id) { x.bf[i].attacking = Some(q) } }
+            x.aim_at_walkers();
+            let to = |id: u32, q: u8| x.idx(id).map(|i| x.bf[i].at).filter(|&w| w != 0).map_or(q as u32, |w| WALKER + w);
+            let hint = a.iter().map(|&(id, q)| (id, to(id, q))).map(|(id, t)| { let l = &mine.iter().find(|x| x.0 == id).unwrap().1; (id, if l.contains(&t) { t } else { l[0] }) }).collect();
+            let walkers: Vec<(u32, u8)> = g.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && opps.contains(&m.ctrl)).map(|m| (m.id, m.ctrl)).collect();
+            let all = opps.len() + walkers.len();
+            let one = g.one_fighter();
+            let free = g.forced_ids();
+            Ask::Attack {
+                only: mine.iter().filter(|x| x.1.len() < all).cloned().collect(),
+                must: if one { vec![] } else { free.into_iter().filter(|id| can.contains(id)).collect() },
+                most: if one { 1 } else { can.len() },
+                alone: can.iter().copied().filter(|&id| g.idx(id).is_some_and(|i| g.bf[i].kw & ALONE != 0)).collect(),
+                tax: opps.iter().map(|&q| (q, g.attack_tax(q))).filter(|x| x.1 > 0).map(|(q, n)| (q, n, (1..=can.len() as i32).take_while(|k| g.can_pay(p, &Cost { g: (k * n).min(200) as u8, ..Cost::default() }, None, 0)).count())).collect(),
+                can: can.clone(), opps: opps.clone(), walkers, hint,
             }
-            Some(Move::Pass(u)) => { let t = self.turn; if let Some(h) = &mut self.human { h.skip = Some((u, t)) } vec![] }
-            _ => vec![],
+        });
+        let mut out: Vec<(u32, u8)> = vec![];
+        match m {
+            Some(Move::Attack(v)) => for (id, t) in v {
+                let Some((_, ok)) = mine.iter().find(|x| x.0 == id && !out.iter().any(|o| o.0 == id)) else { continue };
+                let name = self.def(self.bf[self.idx(id).unwrap()].card).name.as_str();
+                if !ok.contains(&t) { say!(self, "  {name} can't attack there"); continue }
+                if t < WALKER { out.push((id, t as u8)); continue }
+                let Some(w) = self.idx(t - WALKER) else { continue };
+                out.push((id, self.bf[w].ctrl));
+                if let Some(h) = &mut self.human { h.walkers.push((id, t - WALKER)) }
+            },
+            Some(Move::Pass(u)) => { let t = self.turn; if let Some(h) = &mut self.human { h.skip = Some((u, t)) } }
+            _ => return vec![],
         }
+        if self.over { return vec![] }
+        self.forced(out)
+    }
+    /// The person's attack by the rules (`settled`), and what these change.
+    fn forced(&mut self, a: Vec<(u32, u8)>) -> Vec<(u32, u8)> {
+        if self.over { return vec![] }
+        let b = self.settled(a.clone());
+        for &(id, q) in &b {
+            let name = self.idx(id).map_or("?", |i| self.def(self.bf[i].card).name.as_str());
+            match a.iter().find(|x| x.0 == id) { None => say!(self, "  {name} has to attack"), Some(x) if x.1 != q => say!(self, "  {name} has to attack somebody else"), _ => {} }
+        }
+        for &(id, _) in &a { if !b.iter().any(|x| x.0 == id) { say!(self, "  {} can't attack with the others", self.idx(id).map_or("?", |i| self.def(self.bf[i].card).name.as_str())) } }
+        b
     }
     pub fn human_blocks(&mut self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)]) {
         let can = |g: &Game, a: u32| -> Vec<u32> {
@@ -1018,6 +1219,8 @@ impl Game {
         }
     }
 }
+/// Stands for what "it" is in `fx_words`.
+const IT: &str = "\u{1}";
 /// The bulleted lines of a card's text.
 fn bullets(text: &str) -> Vec<String> {
     text.lines().filter_map(|l| l.trim().strip_prefix('•')).map(|l| l.trim().to_string()).collect()
@@ -1027,7 +1230,8 @@ fn sel_words(s: &Sel) -> String {
     match s {
         Sel::Each(f) => format!("each {}", filter_words(f)),
         Sel::Target(f) | Sel::Defending(f) => format!("target {}", filter_words(f)),
-        Sel::Src | Sel::It => "it".into(),
+        Sel::Src => "it".into(),
+        Sel::It => IT.into(),
         _ => String::new(),
     }
 }

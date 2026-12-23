@@ -1004,7 +1004,7 @@ impl Game {
                 let chosen = std::mem::take(&mut self.chosen);
                 if !chosen.is_empty() { for k in chosen { self.from_grave(me, k); } return }
                 if self.is_human(me) {
-                    let least = if self.optional(c) { 0 } else { n.max(0) as usize };
+                    let least = if self.optional(c, "return") { 0 } else { n.max(0) as usize };
                     if modes.is_empty() && n > 2 {
                         let v = self.choose_back(me, "Return which cards to your hand?", Some(c.src.card), |g, k| g.fits(f, &g.card_view(k, me), me, 0), least, n as usize, |g| g.picks(me, &g.pl[me as usize].gy, f, n as usize));
                         for k in v { self.from_grave(me, k); }
@@ -1097,7 +1097,7 @@ impl Game {
                 let person = self.is_human(me);
                 let p = self.picks(me, &v, f, if person { usize::MAX } else { 4 });
                 if p.is_empty() { return }
-                let k = self.ask_each(me, "Put which of these cards into your hand?", Some(c.src.card), p.len() + (person && self.optional(c)) as usize, |_, k| or_none(p.get(k).map(|&k| Pick::Card(k))), |g, k| if let Some(&k) = p.get(k) { g.from_grave(me, k); });
+                let k = self.ask_each(me, "Put which of these cards into your hand?", Some(c.src.card), p.len() + (person && self.optional(c, " may ")) as usize, |_, k| or_none(p.get(k).map(|&k| Pick::Card(k))), |g, k| if let Some(&k) = p.get(k) { g.from_grave(me, k); });
                 if let Some(&k) = p.get(k) { self.from_grave(me, k); }
             }
             Fx::WindingWay { n } => {

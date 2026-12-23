@@ -193,9 +193,9 @@ async function thinkOn() {
 async function fetchGame(from = 0) {
   const g = G, r = await pool[0].ask({ game: { decks: G.pod, seed: G.seed, seat: G.seat, moves: g.moves, from, mc: g.mc, tape: g.tape, think: g.think } });
   if (G !== g) return;
-  if (!from) { G.snaps = [r.first]; G.log = []; }
-  G.log.length = r.from; G.snaps.length = r.from + 1;
-  G.log.push(...r.log); G.snaps.push(...r.snaps);
+  // (the table at the last line may have changed since: an answer doesn't always write one)
+  G.log.length = r.from; G.snaps.length = r.from;
+  G.log.push(...r.log); G.snaps.push(r.first, ...r.snaps);
   Object.assign(G, { seats: r.seats, names: r.names, me: r.human, ask: r.ask?.ask === "think" ? null : r.ask, fights: r.fights ?? [], thinking: r.ask?.ask === "think", tape: r.tape || [], winner: r.winner, done: !r.ask });
   G.slug = r.seats.map((k) => G.pod[k]);
   G.label = G.slug.map((s, p) => short(s) + (G.slug.filter((x) => x === s).length > 1 ? ` ${p + 1}` : ""));

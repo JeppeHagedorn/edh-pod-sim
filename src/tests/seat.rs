@@ -27,7 +27,12 @@ fn sound(a: &Ask) {
             assert!((*min..=*max).contains(&hint.len()) && hint.iter().enumerate().all(|(i, k)| *k < options.len() && !hint[..i].contains(k)), "{a:?}");
             assert!(options.iter().all(|o| o.card.is_some() || o.player.is_some() || o.text.is_some()), "{a:?}");
         }
-        Ask::Attack { can, opps, hint } => assert!(hint.iter().all(|h| can.contains(&h.0) && opps.contains(&h.1)), "{a:?}"),
+        Ask::Attack { can, opps, walkers, only, must, most, alone, tax, hint } => {
+            let ok = |&(id, t): &(u32, u32)| can.contains(&id) && (t < WALKER && opps.contains(&(t as u8)) || walkers.iter().any(|w| WALKER + w.0 == t)) && only.iter().all(|o| o.0 != id || o.1.contains(&t));
+            assert!(hint.iter().all(ok) && hint.len() <= *most && must.iter().all(|id| can.contains(id) && hint.iter().any(|h| h.0 == *id)), "{a:?}");
+            assert!((1..=can.len()).contains(most) && alone.iter().all(|id| can.contains(id) && (hint.len() == 1 || hint.iter().all(|h| h.0 != *id))), "{a:?}");
+            assert!(only.iter().all(|o| can.contains(&o.0) && !o.1.is_empty()) && tax.iter().all(|t| opps.contains(&t.0) && t.1 > 0), "{a:?}");
+        }
         Ask::Block { attackers, hint } => assert!(hint.iter().all(|h| attackers.iter().any(|a| a.0 == h.1 && a.1.contains(&h.0))), "{a:?}"),
         Ask::Think => panic!("nobody thinks here"),
     }

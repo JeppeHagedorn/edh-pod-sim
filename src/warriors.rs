@@ -21,7 +21,7 @@ impl Game {
         if self.throttle { for m in &mut self.bf { if m.attacked && m.types & CREATURE != 0 { m.tapped = false } } }
     }
     /// Does this attack without being ready? `q`: against this player.
-    pub(super) fn rushes(&self, m: &Perm, q: Option<u8>) -> bool {
+    pub(crate) fn rushes(&self, m: &Perm, q: Option<u8>) -> bool {
         self.any.rush && self.bf.iter().filter(|o| !o.blank && self.def(o.card).r.rush).any(|o| match q {
             Some(q) => q != o.ctrl,
             None => o.ctrl == m.ctrl || self.opps(o.ctrl).iter().any(|&q| q != m.ctrl),
@@ -304,7 +304,7 @@ impl Game {
             Fx::May { fx } => {
                 let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
                 let go = |g: &mut Game, k: usize| if k == 0 { g.run(fx, &mut Ctx { ctrl: me, src, it, that, x, n, used: vec![], counting: false }) };
-                let title = self.titled(me, || format!("You may: {}. Do it?", self.words(fx)));
+                let title = self.titled(me, || format!("You may: {}. Do it?", self.words_on(fx, &c.src, &c.it)));
                 let k = self.ask_each(me, &title, Some(src.card), 2, |_, k| yes_no(k), go);
                 go(self, k);
             }

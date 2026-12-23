@@ -3,6 +3,7 @@
 //! A spell being cast waits on `Game::stack` while its cast triggers and the responses to it happen. A copy resolves at once, with
 //! targets of its own.
 use super::*;
+use crate::human::how_words;
 use crate::pilot::Target;
 use crate::say;
 
@@ -294,7 +295,16 @@ impl Game {
         if n > 0 { say!(self, "    delve exiles {n} cards") }
     }
     /// Attackers whose player has a planeswalker may go for it instead, if that is worth more than the damage to the player.
-    pub(super) fn aim_at_walkers(&mut self) {
+    pub(crate) fn aim_at_walkers(&mut self) {
+        if self.is_human(self.active) {
+            for (a, w) in self.human.as_mut().map(|h| std::mem::take(&mut h.walkers)).unwrap_or_default() {
+                let (Some(i), Some(k)) = (self.idx(a), self.idx(w)) else { continue };
+                if self.bf[i].attacking != Some(self.bf[k].ctrl) { continue }
+                say!(self, "  {} attacked by {}", self.def(self.bf[k].card).name, self.def(self.bf[i].card).name);
+                self.bf[i].at = w;
+            }
+            return;
+        }
         if !self.bf.iter().any(|m| m.types & PLANESWALKER != 0) { return }
         let w = self.weights(self.active);
         let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && m.ctrl != self.active).map(|m| m.id).collect();
@@ -579,7 +589,7 @@ impl Game {
                         let cards: Vec<CardId> = ok.iter().map(|&k| seen[k]).collect();
                         g.pick_card(me, &cards).map(|b| ok[b.0])
                     } else { (0..seen.len()).max_by(|&a, &b| g.want(me, seen[a]).total_cmp(&g.want(me, seen[b]))) };
-                    let may = self.is_human(me) && self.optional(c);
+                    let may = self.is_human(me) && self.optional(c, "put");
                     let k = self.choose_seen(me, "Put which of these cards into your hand?", Some(c.src.card), may, &seen, |g, k| g.fits(f, &g.card_view(k, me), me, 0), best);
                     let Some(k) = k else { break };
                     let card = seen.remove(k);
@@ -634,16 +644,18 @@ impl Game {
                 go(self, k);
             }
             Fx::RemoveMany { how, f, n } => {
+                let f = if self.is_human(me) { self.allowed(f, c.src.card) } else { std::borrow::Cow::Borrowed(f) };
                 let w = self.weights(me);
-                let mut all: Vec<(bool, f32, u32)> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(f, &self.view(i), me, c.src.id)).map(|i| {
+                let mut all: Vec<(bool, f32, u32)> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(&f, &self.view(i), me, c.src.id)).map(|i| {
                     let (mine, v) = (self.bf[i].ctrl == me, self.perm_value(i));
                     (mine, if mine { v } else { -(w[self.bf[i].ctrl as usize] + 0.15) * v }, self.bf[i].id)
                 }).collect();
                 all.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
                 let mut ids = vec![];
                 let all: Vec<u32> = all.into_iter().map(|x| x.2).collect();
-                let title = self.titled(me, || format!("{}: which permanents? ({}{n})", crate::human::how_words(*how), if self.optional(c) { "up to " } else { "" }));
-                let least = if self.optional(c) { 0 } else { *n as usize };
+                let optional = self.is_human(me) && self.optional(c, how_words(*how).split(' ').next().unwrap_or("").to_lowercase().as_str());
+                let title = self.titled(me, || format!("{}: which permanents? ({}{n})", how_words(*how), if optional { "up to " } else { "" }));
+                let least = if optional { 0 } else { *n as usize };
                 for id in self.choose_perms(me, &title, Some(c.src.card), |_| all.clone(), least, *n as usize, |_| all.iter().copied().take(*n as usize).collect()) {
                     if let Some(i) = self.idx(id).and_then(|i| self.targeted(i, me)) { ids.push(self.bf[i].id) }
                 }

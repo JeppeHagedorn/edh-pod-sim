@@ -18,11 +18,18 @@ for (const pod of pods) {
 fs.unlinkSync("site/check.csv");
 let asks = {}, wins = 0, slow = 0; const N = 24;
 for (let seed = 1; seed <= N; seed++) {
-  const pod = pods[seed % pods.length], moves = []; let r, log = [];
+  const pod = pods[seed % pods.length], moves = []; let r, log = [], snaps = [];
   for (;;) {
     const t = Date.now(); r = call({ game: { decks: pod, seed, seat: seed % 4, moves, from: log.length } }); slow = Math.max(slow, Date.now() - t);
     if (r.from !== log.length || r.snaps.length !== r.log.length) throw new Error(`seed ${seed}: log and table don't match`);
-    log.push(...r.log);
+    log.push(...r.log); snaps.length = r.from; snaps.push(r.first, ...r.snaps);
+    // the first games: the table and the question are those of a game played from the start
+    if (seed <= 6 || !moves.length) {
+      const f = call({ game: { decks: pod, seed, seat: seed % 4, moves, fresh: true } });
+      if (JSON.stringify([f.first, ...f.snaps]) !== JSON.stringify(snaps) || JSON.stringify([f.ask, f.fights, f.winner]) !== JSON.stringify([r.ask, r.fights, r.winner]) || f.log.join("\n") !== log.join("\n")) throw new Error(`seed ${seed}, move ${moves.length}: the page's table is not the game's`);
+      // (that one is kept now: on from the last move, one less, as after an undo)
+      if (moves.length % 9 === 8) call({ game: { decks: pod, seed, seat: seed % 4, moves: moves.slice(0, -5) } });
+    }
     if (!r.ask) break;
     const a = r.ask, kind = a.when ?? a.ask; asks[kind] = (asks[kind] || 0) + 1;
     // every kind of question is answered by {its name: its hint}
@@ -30,7 +37,7 @@ for (let seed = 1; seed <= N; seed++) {
     moves.push({ [a.ask]: a.hint });
     if (moves.length > 2000) throw new Error(`seed ${seed} never ends`);
   }
-  const all = call({ game: { decks: pod, seed, seat: seed % 4, moves } });
+  const all = call({ game: { decks: pod, seed, seat: seed % 4, moves, fresh: true } });
   if (all.log.join("\n") !== log.join("\n")) throw new Error(`seed ${seed}: replaying gives another game`);
   wins += r.winner === r.human;
 }
@@ -40,7 +47,7 @@ console.log(`${N} games from a human seat following the hints: ${JSON.stringify(
   const g = { decks: decks.slice(0, 4), seed: 3, seat: null, mc: { decks: [false, true, false, false], rollouts: 6 } }, t = Date.now();
   let tape = [], log = [], r, n = 0;
   do { r = call({ game: { ...g, tape, from: log.length, think: 3 } }); tape = r.tape; log.push(...r.log); n++; } while (r.ask);
-  const ms = Date.now() - t, all = call({ game: { ...g, think: 1e6 } });
+  const ms = Date.now() - t, all = call({ game: { ...g, think: 1e6, fresh: true } });
   const cli = execFileSync("target/release/podsim", ["watch", g.decks.join(), "--seed", 3, "--mc", "2", "--rollouts", "6"]).toString().trim().split("\n").slice(0, -1);
   if (all.log.join() !== log.join()) throw new Error("Monte Carlo in steps gives another game");
   console.log(`Monte Carlo: ${tape.length} decisions in ${n} steps, ${Math.round(ms / tape.length)} ms each; command line ${cli.join() === log.join() ? "the same" : "DIFFERENT"}`);
