@@ -1,0 +1,847 @@
+{
+ "themes": {
+  "horde": {
+   "name": "Many Goblins at once",
+   "why": "Tokens and cards that put out several bodies, for everything that counts your Goblins or eats them."
+  },
+  "dying": {
+   "name": "Sacrificing Goblins",
+   "why": "Ways to sacrifice a Goblin whenever you like. The pingers get paid for each death, and Lightning Crafter's loop needs one."
+  },
+  "enter": {
+   "name": "Strong when it enters",
+   "why": "Worth copying, returning, or putting in with Muxus."
+  },
+  "haste": {
+   "name": "Haste",
+   "why": "A Goblin that can tap or attack at once. Krenko, Lightning Crafter and Conspicuous Snoop gain a whole turn."
+  },
+  "cheat": {
+   "name": "Worth putting in for free",
+   "why": "Expensive Goblins in hand, or cards that fill the hand with Goblins, for Lackey, Instigator and Goblin Wizard."
+  },
+  "top": {
+   "name": "Stacked library",
+   "why": "Goblins put on top on purpose, for the cards that look there."
+  },
+  "borrow": {
+   "name": "Abilities for Snoop",
+   "why": "Activated abilities that Conspicuous Snoop has while the card is on top of your library."
+  },
+  "find": {
+   "name": "Finding the piece",
+   "why": "Searches for one exact card: Kiki-Jiki, Snoop, Crafter, Muxus or Krenko."
+  },
+  "grave": {
+   "name": "Goblins put in the graveyard",
+   "why": "Searches, cycling, discards and mill that put cards there on purpose. Wort, Grub and Birth Rite get them back."
+  },
+  "through": {
+   "name": "A clear path",
+   "why": "Blockers removed or switched off, for the Goblins that pay when they connect or have to attack."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Rocks, rituals, discounts and Treasures for the expensive turns."
+  },
+  "small": {
+   "name": "Small bodies",
+   "why": "Toughness 1 dies to Skullclamp by itself; low power is what Grenzo can put onto the battlefield."
+  },
+  "shield": {
+   "name": "Protecting the key Goblin",
+   "why": "Ward, regeneration and redirection for the creature everything hangs on."
+  },
+  "land": {
+   "name": "Swamps, Mountains and basics",
+   "why": "What the other lands check for or search out."
+  }
+ },
+ "cards": {
+  "Wort, Boggart Auntie": {
+   "needs": [
+    "grave",
+    "enter",
+    "mana"
+   ]
+  },
+  "Abrade": {
+   "feeds": [
+    "through"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Auntie's Hovel": {},
+  "Black Market Connections": {
+   "feeds": [
+    "horde",
+    "mana"
+   ]
+  },
+  "Blackcleave Cliffs": {},
+  "Blood Crypt": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Bloodstained Mire": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Boggart Birth Rite": {
+   "needs": [
+    "grave"
+   ]
+  },
+  "Boggart Cursecrafter": {
+   "needs": [
+    "dying",
+    "horde"
+   ]
+  },
+  "Boggart Harbinger": {
+   "feeds": [
+    "top",
+    "find",
+    "enter",
+    "small"
+   ]
+  },
+  "Boggart Mischief": {
+   "feeds": [
+    "horde",
+    "small"
+   ],
+   "needs": [
+    "dying",
+    "horde"
+   ]
+  },
+  "Boggart Shenanigans": {
+   "needs": [
+    "dying",
+    "horde"
+   ]
+  },
+  "Boggart Trawler": {
+   "feeds": [
+    "enter",
+    "small"
+   ]
+  },
+  "Bojuka Bog": {},
+  "Bolg's Company": {
+   "feeds": [
+    "dying",
+    "mana",
+    "borrow"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Brightstone Ritual": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Cabal Slaver": {
+   "needs": [
+    "through",
+    "horde"
+   ]
+  },
+  "Chaos Warp": {
+   "feeds": [
+    "through"
+   ]
+  },
+  "Command Tower": {},
+  "Conspicuous Snoop": {
+   "feeds": [
+    "horde"
+   ],
+   "needs": [
+    "top",
+    "borrow",
+    "haste",
+    "find",
+    "shield",
+    "mana"
+   ]
+  },
+  "Crippling Fear": {
+   "feeds": [
+    "through"
+   ]
+  },
+  "Dark Fortress": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Dark Ritual": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Deadly Dispute": {
+   "feeds": [
+    "dying",
+    "mana"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Dragonskull Summit": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Entomb": {
+   "feeds": [
+    "grave",
+    "find"
+   ]
+  },
+  "Fell the Profane": {
+   "feeds": [
+    "through"
+   ]
+  },
+  "Fellwar Stone": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Foreboding Ruins": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Forgotten Cave": {},
+  "Frogtosser Banneret": {
+   "feeds": [
+    "mana",
+    "small"
+   ]
+  },
+  "Funeral Rites": {
+   "feeds": [
+    "grave"
+   ]
+  },
+  "Gempalm Incinerator": {
+   "feeds": [
+    "grave",
+    "through",
+    "small"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "General Kreat, the Boltbringer": {
+   "feeds": [
+    "horde"
+   ],
+   "needs": [
+    "horde",
+    "haste",
+    "through",
+    "shield"
+   ]
+  },
+  "Goblin Bombardment": {
+   "feeds": [
+    "dying"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Goblin Chieftain": {
+   "feeds": [
+    "haste"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Goblin Chirurgeon": {
+   "feeds": [
+    "dying",
+    "shield",
+    "borrow",
+    "small"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Goblin Grenade": {
+   "feeds": [
+    "dying"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Goblin Lackey": {
+   "feeds": [
+    "small"
+   ],
+   "needs": [
+    "cheat",
+    "haste",
+    "through"
+   ]
+  },
+  "Goblin Matron": {
+   "feeds": [
+    "find",
+    "enter",
+    "small",
+    "cheat"
+   ]
+  },
+  "Goblin Recruiter": {
+   "feeds": [
+    "top",
+    "find",
+    "enter",
+    "small"
+   ]
+  },
+  "Goblin Ringleader": {
+   "feeds": [
+    "enter",
+    "cheat"
+   ],
+   "needs": [
+    "top",
+    "mana"
+   ]
+  },
+  "Goblin Snowman": {
+   "feeds": [
+    "small"
+   ]
+  },
+  "Goblin War Strike": {
+   "needs": [
+    "horde"
+   ]
+  },
+  "Goblin Warchief": {
+   "feeds": [
+    "haste",
+    "mana"
+   ]
+  },
+  "Goblin Wizard": {
+   "feeds": [
+    "borrow",
+    "small"
+   ],
+   "needs": [
+    "cheat",
+    "haste",
+    "shield"
+   ]
+  },
+  "Gorbag of Minas Morgul": {
+   "feeds": [
+    "dying",
+    "mana"
+   ],
+   "needs": [
+    "through",
+    "horde"
+   ]
+  },
+  "Graven Cairns": {},
+  "Grenzo, Dungeon Warden": {
+   "feeds": [
+    "grave",
+    "borrow"
+   ],
+   "needs": [
+    "small",
+    "mana"
+   ]
+  },
+  "Grub, Storied Matriarch": {
+   "feeds": [
+    "enter",
+    "small"
+   ],
+   "needs": [
+    "grave",
+    "enter",
+    "through"
+   ]
+  },
+  "Hexing Squelcher": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Kiki-Jiki, Mirror Breaker": {
+   "feeds": [
+    "borrow",
+    "cheat",
+    "horde"
+   ],
+   "needs": [
+    "enter",
+    "dying",
+    "find",
+    "mana",
+    "shield"
+   ]
+  },
+  "Krenko, Mob Boss": {
+   "feeds": [
+    "horde",
+    "borrow",
+    "cheat",
+    "small"
+   ],
+   "needs": [
+    "horde",
+    "haste",
+    "find",
+    "shield"
+   ]
+  },
+  "Krenko, Tin Street Kingpin": {
+   "feeds": [
+    "horde",
+    "small"
+   ],
+   "needs": [
+    "haste",
+    "through"
+   ]
+  },
+  "Lightning Crafter": {
+   "feeds": [
+    "borrow",
+    "cheat"
+   ],
+   "needs": [
+    "haste",
+    "dying",
+    "enter",
+    "find",
+    "shield"
+   ]
+  },
+  "Lively Dirge": {
+   "feeds": [
+    "grave",
+    "find"
+   ],
+   "needs": [
+    "grave",
+    "enter",
+    "mana"
+   ]
+  },
+  "Luxury Suite": {},
+  "Mad Auntie": {
+   "feeds": [
+    "shield"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Mizzium Mortars": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Moggcatcher": {
+   "feeds": [
+    "find"
+   ],
+   "needs": [
+    "mana",
+    "shield"
+   ]
+  },
+  "Mountain": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Munitions Expert": {
+   "feeds": [
+    "enter",
+    "through",
+    "small"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Muxus, Goblin Grandee": {
+   "feeds": [
+    "horde",
+    "enter",
+    "cheat"
+   ],
+   "needs": [
+    "top",
+    "haste",
+    "mana",
+    "find",
+    "horde",
+    "enter"
+   ]
+  },
+  "Myriad Landscape": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Pashalik Mons": {
+   "feeds": [
+    "dying",
+    "horde",
+    "borrow",
+    "small"
+   ],
+   "needs": [
+    "dying",
+    "horde",
+    "mana"
+   ]
+  },
+  "Path of Ancestry": {},
+  "Rakdos Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Raucous Theater": {
+   "feeds": [
+    "land",
+    "grave"
+   ]
+  },
+  "Sensation Gorger": {
+   "feeds": [
+    "grave"
+   ],
+   "needs": [
+    "top"
+   ]
+  },
+  "Skirk Prospector": {
+   "feeds": [
+    "dying",
+    "mana",
+    "borrow",
+    "small"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Skullclamp": {
+   "needs": [
+    "small",
+    "dying",
+    "horde"
+   ]
+  },
+  "Sling-Gang Lieutenant": {
+   "feeds": [
+    "horde",
+    "enter",
+    "dying",
+    "borrow",
+    "small",
+    "cheat"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Smoldering Marsh": {
+   "feeds": [
+    "land"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Strip Mine": {},
+  "Sulfurous Springs": {},
+  "Swamp": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Tainted Peak": {
+   "needs": [
+    "land"
+   ]
+  },
+  "Talisman of Indulgence": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Turbulent Crater": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Untimely Malfunction": {
+   "feeds": [
+    "through",
+    "shield"
+   ]
+  },
+  "Vandalblast": {
+   "needs": [
+    "mana"
+   ]
+  },
+  "Village Rites": {
+   "feeds": [
+    "dying"
+   ],
+   "needs": [
+    "horde"
+   ]
+  },
+  "Warren Instigator": {
+   "feeds": [
+    "small"
+   ],
+   "needs": [
+    "cheat",
+    "haste",
+    "through"
+   ]
+  },
+  "Withering Torment": {
+   "feeds": [
+    "through"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Conspicuous Snoop",
+    "Goblin Recruiter",
+    "Kiki-Jiki, Mirror Breaker",
+    "Sling-Gang Lieutenant"
+   ],
+   "text": "With a Snoop that has been out since last turn, cast Recruiter and put Kiki-Jiki on top. Snoop copies itself, the hasty copy does the same, without end. The last one copies Recruiter instead and puts Sling-Gang Lieutenant on top: now every Snoop can sacrifice a Goblin to drain 1, and the table is dead for two mana."
+  },
+  {
+   "cards": [
+    "Conspicuous Snoop",
+    "Boggart Harbinger",
+    "Kiki-Jiki, Mirror Breaker",
+    "General Kreat, the Boltbringer"
+   ],
+   "text": "Harbinger also puts Kiki-Jiki on top for a Snoop that has been out since last turn. With Kreat out, every Snoop copy that enters deals 1 damage to each opponent, so nothing needs to be sacrificed."
+  },
+  {
+   "cards": [
+    "Kiki-Jiki, Mirror Breaker",
+    "Lightning Crafter",
+    "Skirk Prospector"
+   ],
+   "text": "Crafter exiles any other Goblin when he enters. Kiki-Jiki copies him, the copy exiles Kiki-Jiki, taps for 3 damage and is sacrificed: Kiki-Jiki comes back untapped with haste. That is endless damage, with Prospector, Bombardment, Sling-Gang or Chirurgeon as the way to sacrifice."
+  },
+  {
+   "cards": [
+    "Muxus, Goblin Grandee",
+    "Goblin Recruiter",
+    "Kiki-Jiki, Mirror Breaker",
+    "Lightning Crafter",
+    "Skirk Prospector"
+   ],
+   "text": "The shortest winning stack under Muxus is three cards: Kiki-Jiki, Crafter and Prospector. Crafter champions Muxus, then the endless loop starts at once, because Kiki-Jiki and his copies have haste. Three of the six slots are still free."
+  },
+  {
+   "cards": [
+    "Muxus, Goblin Grandee",
+    "General Kreat, the Boltbringer",
+    "Krenko, Mob Boss",
+    "Goblin Chieftain",
+    "Kiki-Jiki, Mirror Breaker",
+    "Sling-Gang Lieutenant",
+    "Pashalik Mons"
+   ],
+   "text": "Stack these six under Muxus: Kreat deals 7 as they and Sling-Gang's tokens enter, Kiki-Jiki copies Sling-Gang for 3 more, then a hasty Krenko taps for 12. That is 22 damage to each opponent before combat. All 24 Goblins but Krenko and Kiki-Jiki can still attack."
+  },
+  {
+   "cards": [
+    "Lively Dirge",
+    "Conspicuous Snoop",
+    "Goblin Recruiter",
+    "Kiki-Jiki, Mirror Breaker"
+   ],
+   "text": "With Snoop or Recruiter in the graveyard, five mana for both halves of Dirge finds the other one and returns both. Recruiter puts Kiki-Jiki on top. Start the Snoop loop in your next upkeep, when Snoop may tap and before you draw Kiki-Jiki."
+  },
+  {
+   "cards": [
+    "Goblin Lackey",
+    "Muxus, Goblin Grandee"
+   ],
+   "text": "Lackey on turn one can connect on turn two and put Muxus in for free: six cards deep, with every Goblin creature that costs 5 or less. Warren Instigator has double strike, so one that gets through puts in two."
+  },
+  {
+   "cards": [
+    "Moggcatcher",
+    "Muxus, Goblin Grandee"
+   ],
+   "text": "For three mana Moggcatcher takes Muxus out of the library and straight onto the battlefield. His search of the top six still happens, and it can be done at the end of an opponent's turn."
+  },
+  {
+   "cards": [
+    "Grub, Storied Matriarch",
+    "Muxus, Goblin Grandee"
+   ],
+   "text": "Flip Grub in your main phase, attack and put her -1/-1 counter on Muxus. You get a copy of Muxus, so six more cards are revealed. The legend rule takes one of the two, but the trigger still happens."
+  },
+  {
+   "cards": [
+    "Krenko, Mob Boss",
+    "Brightstone Ritual",
+    "Goblin War Strike"
+   ],
+   "text": "With 8 Goblins, Krenko taps for 8 more. Brightstone Ritual then makes 16 red mana for one, and War Strike deals 16 to one player for one more."
+  },
+  {
+   "cards": [
+    "Wort, Boggart Auntie",
+    "Boggart Birth Rite"
+   ],
+   "text": "Birth Rite is a Goblin card itself. Wort returns it each upkeep, and for one black mana it returns the Goblin you really want: two cards a turn."
+  },
+  {
+   "cards": [
+    "Wort, Boggart Auntie",
+    "Gempalm Incinerator"
+   ],
+   "text": "Cycle Incinerator every turn for two mana: a card, and damage to a creature equal to the number of Goblins in play. Wort brings it back each upkeep, and cycling is hard to counter."
+  },
+  {
+   "cards": [
+    "Wort, Boggart Auntie",
+    "Entomb"
+   ],
+   "text": "For one black mana Entomb finds any Goblin at the end of the turn before yours, and Wort puts it in your hand at your upkeep."
+  },
+  {
+   "cards": [
+    "Goblin Recruiter",
+    "Goblin Ringleader",
+    "Sensation Gorger"
+   ],
+   "text": "Recruiter picks your next cards. Ringleader takes the top four into your hand at once. Or leave the stack for Gorger: in your upkeep everyone discards their hand, and the four cards you draw are the four you chose."
+  },
+  {
+   "cards": [
+    "Skullclamp",
+    "Krenko, Mob Boss"
+   ],
+   "text": "A 1/1 token dies as soon as it wears Skullclamp. That makes every Goblin from Krenko two cards for one mana."
+  },
+  {
+   "cards": [
+    "Cabal Slaver",
+    "Gorbag of Minas Morgul"
+   ],
+   "text": "A Goblin that connects makes the player discard. Gorbag can then sacrifice it for a card or a Treasure, and Mons, Cursecrafter, Shenanigans and Mischief each see it die."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Kiki-Jiki, Mirror Breaker",
+    "Krenko, Mob Boss",
+    "Muxus, Goblin Grandee"
+   ],
+   "text": "Kiki-Jiki can't copy legendary creatures: no second Krenko, Muxus, Kreat, Mons or Grenzo. Grub can copy them."
+  },
+  {
+   "cards": [
+    "Conspicuous Snoop",
+    "Bloodstained Mire",
+    "Entomb",
+    "Black Market Connections"
+   ],
+   "text": "Snoop needs Kiki-Jiki to stay on top. Fetching or searching shuffles him away, and drawing a card moves him to your hand."
+  },
+  {
+   "cards": [
+    "Goblin Chieftain",
+    "Mad Auntie",
+    "Skullclamp"
+   ],
+   "text": "With +1/+1 from Chieftain or Auntie the tokens survive Skullclamp. You then need a way to sacrifice them to draw."
+  },
+  {
+   "cards": [
+    "Muxus, Goblin Grandee",
+    "Boggart Mischief",
+    "Boggart Shenanigans"
+   ],
+   "text": "Mischief, Shenanigans and Birth Rite are Goblin cards but not creatures, so Muxus puts them on the bottom. Leave them out of the stack."
+  },
+  {
+   "cards": [
+    "Cabal Slaver",
+    "Moggcatcher",
+    "Goblin Warchief",
+    "Crippling Fear"
+   ],
+   "text": "Slaver and Moggcatcher are Humans and Gorbag is an Orc. They get no haste, Muxus and Ringleader pass them by, and Crippling Fear on Goblins kills all three."
+  },
+  {
+   "cards": [
+    "Lightning Crafter",
+    "Muxus, Goblin Grandee"
+   ],
+   "text": "Crafter must exile another Goblin or Shaman or be sacrificed. If Muxus finds only Crafter and no other Goblin is out, one of the two has to go."
+  },
+  {
+   "cards": [
+    "Goblin Recruiter",
+    "Grenzo, Dungeon Warden"
+   ],
+   "text": "Grenzo works from the bottom of the library. The more Goblins Recruiter puts on top, the more often Grenzo finds a land or a spell there."
+  },
+  {
+   "cards": [
+    "Sensation Gorger",
+    "Goblin Lackey"
+   ],
+   "text": "Gorger throws away the hand that Lackey, Instigator and Wizard put Goblins in from. It also gives each opponent four fresh cards."
+  }
+ ]
+}

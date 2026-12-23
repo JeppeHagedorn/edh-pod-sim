@@ -1,0 +1,793 @@
+{
+ "themes": {
+  "attack": {
+   "name": "Attacks on every turn",
+   "why": "Alexios attacks for whoever has him. Your Equipment stays yours, so its attack triggers are yours on all of those turns."
+  },
+  "hit": {
+   "name": "Combat damage to a player",
+   "why": "Your Equipment and Auras pay you whenever Alexios connects, also when another player attacks with him."
+  },
+  "evasion": {
+   "name": "Getting past blockers",
+   "why": "Flying, menace or no blocks at all, for everything that wants to connect."
+  },
+  "double": {
+   "name": "Double strike and multipliers",
+   "why": "Two hits, or double or triple damage: 21 commander damage arrives in one attack, and hit triggers may happen twice."
+  },
+  "power": {
+   "name": "High power",
+   "why": "More to multiply. Some cards also check for a creature with power 4 or 7, or for 7 damage to an opponent."
+  },
+  "attach": {
+   "name": "Attaching without paying equip",
+   "why": "Hammer of Nazahn and Magnetic Theft skip the equip cost."
+  },
+  "must": {
+   "name": "He must attack, and untaps himself",
+   "why": "Alexios attacks if able and is untapped by his own upkeep trigger, so attack limits and untap locks hurt everyone else more."
+  },
+  "legend": {
+   "name": "Your commander",
+   "why": "Cards that look for a commander or a legendary creature, and another way to cast him."
+  },
+  "protect": {
+   "name": "Keeping Alexios alive",
+   "why": "The deck has one real attacker. Hexproof, ward, indestructible and counters keep him and what he wears together."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Rocks, rituals, Treasures and discounts, for equip costs and the expensive cards."
+  },
+  "haste": {
+   "name": "Haste",
+   "why": "An attack on the turn a creature is cast. Alexios only gets haste from himself at an upkeep."
+  },
+  "mountain": {
+   "name": "Mountains entering",
+   "why": "Valakut deals 3 damage for each one once you have five others."
+  },
+  "copy": {
+   "name": "Worth copying or casting again",
+   "why": "Instants and sorceries for Reverberate, Return the Favor and Pinnacle Monk."
+  },
+  "burn": {
+   "name": "Damage to creatures",
+   "why": "Repercussion deals it to the creature's controller as well."
+  },
+  "yard": {
+   "name": "Cards put into the graveyard",
+   "why": "Looting and discards, for cards that work from there or bring something back."
+  }
+ },
+ "cards": {
+  "Alexios, Deimos of Kosmos": {
+   "feeds": [
+    "attack",
+    "hit",
+    "power",
+    "must",
+    "legend",
+    "burn"
+   ],
+   "needs": [
+    "evasion",
+    "double",
+    "protect",
+    "mana",
+    "haste"
+   ]
+  },
+  "Aether Membrane": {},
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Arena of Glory": {
+   "feeds": [
+    "haste",
+    "mana"
+   ]
+  },
+  "Beamtown Beatstick": {
+   "feeds": [
+    "evasion",
+    "mana"
+   ],
+   "needs": [
+    "hit",
+    "double",
+    "attach"
+   ]
+  },
+  "Bedlam": {
+   "feeds": [
+    "evasion"
+   ],
+   "needs": [
+    "must"
+   ]
+  },
+  "Blasphemous Act": {
+   "feeds": [
+    "burn"
+   ],
+   "needs": [
+    "protect",
+    "mana"
+   ]
+  },
+  "Bonders' Enclave": {
+   "needs": [
+    "power",
+    "mana"
+   ]
+  },
+  "Brotherhood Regalia": {
+   "feeds": [
+    "evasion",
+    "protect"
+   ],
+   "needs": [
+    "legend"
+   ]
+  },
+  "Buried Ruin": {
+   "needs": [
+    "yard"
+   ]
+  },
+  "Chaos Warp": {
+   "feeds": [
+    "copy"
+   ]
+  },
+  "Cliffhaven Kitesail": {
+   "feeds": [
+    "evasion"
+   ]
+  },
+  "Command Beacon": {
+   "feeds": [
+    "legend"
+   ]
+  },
+  "Demand Answers": {
+   "feeds": [
+    "yard",
+    "copy"
+   ]
+  },
+  "Errantry": {
+   "feeds": [
+    "power"
+   ],
+   "needs": [
+    "must",
+    "double",
+    "protect",
+    "evasion"
+   ]
+  },
+  "Faithless Looting": {
+   "feeds": [
+    "yard",
+    "copy"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Forgotten Cave": {},
+  "Gamble": {
+   "feeds": [
+    "yard",
+    "copy"
+   ]
+  },
+  "Generator Servant": {
+   "feeds": [
+    "haste",
+    "mana"
+   ]
+  },
+  "Ghost Quarter": {
+   "feeds": [
+    "mountain"
+   ]
+  },
+  "Gilded Pinions": {
+   "feeds": [
+    "evasion",
+    "mana"
+   ],
+   "needs": [
+    "attach"
+   ]
+  },
+  "Hammer of Nazahn": {
+   "feeds": [
+    "attach",
+    "power",
+    "protect"
+   ],
+   "needs": [
+    "mana",
+    "attach",
+    "double"
+   ]
+  },
+  "Hard-Won Jitte": {
+   "feeds": [
+    "double"
+   ],
+   "needs": [
+    "power",
+    "attach"
+   ]
+  },
+  "Infiltration Lens": {
+   "needs": [
+    "attack"
+   ]
+  },
+  "Jeska, Thrice Reborn": {
+   "feeds": [
+    "double",
+    "burn"
+   ],
+   "needs": [
+    "legend",
+    "power",
+    "evasion"
+   ]
+  },
+  "Kediss, Emberclaw Familiar": {
+   "needs": [
+    "legend",
+    "hit",
+    "evasion",
+    "double",
+    "power"
+   ]
+  },
+  "Latulla's Orders": {
+   "needs": [
+    "hit",
+    "evasion",
+    "protect"
+   ]
+  },
+  "Lizard Blades": {
+   "feeds": [
+    "double"
+   ],
+   "needs": [
+    "power",
+    "attach"
+   ]
+  },
+  "Magnetic Theft": {
+   "feeds": [
+    "attach"
+   ]
+  },
+  "Mana Geyser": {
+   "feeds": [
+    "mana",
+    "copy"
+   ]
+  },
+  "Mask of Memory": {
+   "feeds": [
+    "yard"
+   ],
+   "needs": [
+    "hit",
+    "evasion",
+    "double"
+   ]
+  },
+  "Meekstone": {
+   "needs": [
+    "must"
+   ]
+  },
+  "Mountain": {
+   "feeds": [
+    "mountain"
+   ]
+  },
+  "Nevinyrral's Disk": {
+   "needs": [
+    "protect",
+    "mana"
+   ]
+  },
+  "Not of This World": {
+   "feeds": [
+    "protect"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Oliphaunt": {
+   "feeds": [
+    "power",
+    "mountain"
+   ],
+   "needs": [
+    "mana",
+    "haste"
+   ]
+  },
+  "Ornithopter of Paradise": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Pinnacle Monk": {
+   "needs": [
+    "copy",
+    "yard",
+    "mana"
+   ]
+  },
+  "Pip-Boy 3000": {
+   "feeds": [
+    "power",
+    "yard",
+    "mana"
+   ],
+   "needs": [
+    "attack",
+    "attach"
+   ]
+  },
+  "Pyroblast": {
+   "feeds": [
+    "protect"
+   ]
+  },
+  "Red Elemental Blast": {
+   "feeds": [
+    "protect"
+   ]
+  },
+  "Repercussion": {
+   "needs": [
+    "burn",
+    "power"
+   ]
+  },
+  "Return the Favor": {
+   "feeds": [
+    "protect"
+   ],
+   "needs": [
+    "copy",
+    "attack"
+   ]
+  },
+  "Reverberate": {
+   "needs": [
+    "copy"
+   ]
+  },
+  "Rogue's Gloves": {
+   "needs": [
+    "hit",
+    "evasion",
+    "double",
+    "attach"
+   ]
+  },
+  "Rogue's Passage": {
+   "feeds": [
+    "evasion"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Ruby Medallion": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Sandstone Needle": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Seething Song": {
+   "feeds": [
+    "mana",
+    "copy"
+   ]
+  },
+  "Shadowspear": {
+   "feeds": [
+    "power"
+   ],
+   "needs": [
+    "attach"
+   ]
+  },
+  "Siege Smash": {
+   "feeds": [
+    "power"
+   ]
+  },
+  "Silent Arbiter": {
+   "feeds": [
+    "evasion"
+   ],
+   "needs": [
+    "must",
+    "mana"
+   ]
+  },
+  "Simian Spirit Guide": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Smoke": {
+   "needs": [
+    "must"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Song-Mad Treachery": {
+   "feeds": [
+    "copy"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Spinerock Knoll": {
+   "needs": [
+    "power",
+    "double"
+   ]
+  },
+  "Sundering Eruption": {
+   "feeds": [
+    "evasion"
+   ]
+  },
+  "Sunset Strikemaster": {
+   "feeds": [
+    "mana",
+    "burn"
+   ]
+  },
+  "Swiftfoot Boots": {
+   "feeds": [
+    "protect",
+    "haste"
+   ]
+  },
+  "Sword of the Animist": {
+   "feeds": [
+    "mountain",
+    "mana"
+   ],
+   "needs": [
+    "attack",
+    "attach"
+   ]
+  },
+  "Temur Battle Rage": {
+   "feeds": [
+    "double",
+    "copy"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "The Reaver Cleaver": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "hit",
+    "double",
+    "power",
+    "mana",
+    "attach"
+   ]
+  },
+  "The Sound of Drums": {
+   "feeds": [
+    "double"
+   ],
+   "needs": [
+    "power",
+    "yard",
+    "protect"
+   ]
+  },
+  "The Spear of Leonidas": {
+   "feeds": [
+    "double",
+    "yard"
+   ],
+   "needs": [
+    "attack",
+    "power",
+    "attach"
+   ]
+  },
+  "Tome of Legends": {
+   "needs": [
+    "legend",
+    "attack"
+   ]
+  },
+  "Torpor Orb": {},
+  "Trailblazer's Boots": {
+   "feeds": [
+    "evasion"
+   ],
+   "needs": [
+    "attach"
+   ]
+  },
+  "Two-Handed Axe": {
+   "feeds": [
+    "double"
+   ],
+   "needs": [
+    "attack",
+    "power",
+    "attach"
+   ]
+  },
+  "Umezawa's Jitte": {
+   "feeds": [
+    "power"
+   ],
+   "needs": [
+    "hit",
+    "double",
+    "attach"
+   ]
+  },
+  "Untimely Malfunction": {
+   "feeds": [
+    "protect",
+    "evasion"
+   ]
+  },
+  "Valakut, the Molten Pinnacle": {
+   "feeds": [
+    "burn"
+   ],
+   "needs": [
+    "mountain"
+   ]
+  },
+  "Vandalblast": {
+   "needs": [
+    "mana"
+   ]
+  },
+  "War Room": {
+   "needs": [
+    "mana"
+   ]
+  },
+  "Wild Magic Surge": {
+   "feeds": [
+    "copy"
+   ]
+  },
+  "Zephyr Boots": {
+   "feeds": [
+    "evasion",
+    "yard"
+   ],
+   "needs": [
+    "hit",
+    "double",
+    "attach"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Alexios, Deimos of Kosmos",
+    "Jeska, Thrice Reborn",
+    "Two-Handed Axe",
+    "Kediss, Emberclaw Familiar"
+   ],
+   "text": "Alexios is an 8/8 on your first turn after casting him. Axe makes that 16, Jeska triples it to 48, and Kediss deals 48 to each other opponent. If the attack isn't blocked, that is the whole table."
+  },
+  {
+   "cards": [
+    "Alexios, Deimos of Kosmos",
+    "Jeska, Thrice Reborn"
+   ],
+   "text": "Jeska's tripling lasts until your next turn, also while others attack with him. An 8/8 deals 24 on your turn, then 27 on the next player's: enough commander damage to kill each time."
+  },
+  {
+   "cards": [
+    "Alexios, Deimos of Kosmos",
+    "Two-Handed Axe",
+    "Hard-Won Jitte"
+   ],
+   "text": "With 6 power, Axe makes 12 and double strike makes 24, past the 21 commander damage that kills. He has 6 power two upkeeps after you cast him, so an opponent may do it for you."
+  },
+  {
+   "cards": [
+    "Alexios, Deimos of Kosmos",
+    "Sword of the Animist",
+    "Valakut, the Molten Pinnacle"
+   ],
+   "text": "In a four-player game he attacks on all four turns, and each attack finds you a basic Mountain. With five other Mountains, each deals 3 damage: 12 a round."
+  },
+  {
+   "cards": [
+    "Alexios, Deimos of Kosmos",
+    "Umezawa's Jitte"
+   ],
+   "text": "The Jitte stays yours, so you get its two counters whoever attacks with him. Three opponents' turns leave six counters, up to +12/+12 for your own attack."
+  },
+  {
+   "cards": [
+    "Alexios, Deimos of Kosmos",
+    "Mask of Memory",
+    "Rogue's Gloves"
+   ],
+   "text": "These triggers are yours even when an opponent attacks another opponent. If he connects on all four turns, you draw twelve cards and discard four."
+  },
+  {
+   "cards": [
+    "Alexios, Deimos of Kosmos",
+    "Silent Arbiter",
+    "Beamtown Beatstick"
+   ],
+   "text": "Only one creature may attack, and Alexios has to, so opponents normally can't send anything at you. Only one creature may block, and menace needs two, so he can't be blocked."
+  },
+  {
+   "cards": [
+    "Alexios, Deimos of Kosmos",
+    "Errantry"
+   ],
+   "text": "He has to attack and may only attack alone. While an opponent has him, their other creatures normally stay home, and he can't attack you."
+  },
+  {
+   "cards": [
+    "Alexios, Deimos of Kosmos",
+    "Smoke",
+    "Meekstone"
+   ],
+   "text": "These locks only stop untapping in the untap step. Alexios untaps in every upkeep, while the big creatures of the others stay tapped."
+  },
+  {
+   "cards": [
+    "Hammer of Nazahn",
+    "The Reaver Cleaver",
+    "Lizard Blades"
+   ],
+   "text": "Hammer attaches itself as it enters, and then every Equipment that follows. That saves its own equip cost of four and three for Cleaver. Lizard Blades stops being a creature while attached."
+  },
+  {
+   "cards": [
+    "Hammer of Nazahn",
+    "Alexios, Deimos of Kosmos",
+    "Nevinyrral's Disk"
+   ],
+   "text": "Alexios is indestructible at the moment everything is destroyed, so he stays while Hammer and the rest go."
+  },
+  {
+   "cards": [
+    "Repercussion",
+    "Blasphemous Act"
+   ],
+   "text": "Each creature's controller takes 13 for it: a player with four creatures takes 52. You take 13 for Alexios too, if he is on the battlefield."
+  },
+  {
+   "cards": [
+    "Repercussion",
+    "Infiltration Lens",
+    "Alexios, Deimos of Kosmos"
+   ],
+   "text": "Damage dealt to a blocker also hits its controller, so blocking saves little. You may draw two cards for each creature that blocks him."
+  },
+  {
+   "cards": [
+    "Shadowspear",
+    "Swiftfoot Boots",
+    "Temur Battle Rage"
+   ],
+   "text": "While an opponent has Alexios in the Boots, you can't target him either. Pay one for Shadowspear: he loses hexproof this turn, and Battle Rage gives him double strike."
+  },
+  {
+   "cards": [
+    "Spinerock Knoll",
+    "Alexios, Deimos of Kosmos"
+   ],
+   "text": "Seven damage to any opponent opens the Knoll, no matter whose turn it is or who attacked. A hidden sorcery can even be cast on another player's turn this way."
+  },
+  {
+   "cards": [
+    "The Reaver Cleaver",
+    "Return the Favor"
+   ],
+   "text": "Eight damage on your turn is eight Treasures. Copy that trigger for three mana and get eight more."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "The Reaver Cleaver",
+    "Alexios, Deimos of Kosmos"
+   ],
+   "text": "Cleaver gives its ability to Alexios himself, so on an opponent's turn that opponent gets the Treasures. Move it to another creature after your combat."
+  },
+  {
+   "cards": [
+    "Shadowspear",
+    "Alexios, Deimos of Kosmos"
+   ],
+   "text": "Lifelink works for whoever controls Alexios. On the other turns your opponents gain the life."
+  },
+  {
+   "cards": [
+    "Not of This World",
+    "Alexios, Deimos of Kosmos"
+   ],
+   "text": "It only protects what you control. Once the next player has taken Alexios, it can't save him."
+  },
+  {
+   "cards": [
+    "Infiltration Lens",
+    "Bedlam",
+    "Brotherhood Regalia"
+   ],
+   "text": "Lens only pays when he is blocked, and these two make sure that he never is."
+  },
+  {
+   "cards": [
+    "Kediss, Emberclaw Familiar",
+    "Hard-Won Jitte"
+   ],
+   "text": "If the first hit already kills with 21 commander damage, the second has nobody left to hit. Kediss then spreads only the first one."
+  },
+  {
+   "cards": [
+    "Torpor Orb",
+    "Pinnacle Monk"
+   ],
+   "text": "Under the Orb, Monk returns nothing. Lizard Blades also no longer attaches itself with Hammer of Nazahn."
+  },
+  {
+   "cards": [
+    "Trailblazer's Boots",
+    "Ghost Quarter",
+    "Sundering Eruption"
+   ],
+   "text": "The Boots need a nonbasic land on the other side. Destroying the last one, for a basic, turns them off."
+  },
+  {
+   "cards": [
+    "Command Beacon",
+    "Jeska, Thrice Reborn"
+   ],
+   "text": "Jeska counts commanders cast from the command zone. Casting Alexios from your hand saves the tax but adds no loyalty."
+  }
+ ]
+}

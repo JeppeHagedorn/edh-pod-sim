@@ -1,0 +1,911 @@
+{
+ "themes": {
+  "blink": {
+   "name": "Exile and return a creature",
+   "why": "Blinking repeats a creature's enter trigger and gives you a fresh body."
+  },
+  "any": {
+   "name": "Blinks more than creatures",
+   "why": "Brago returns any of your nonland permanents. Few other cards here can blink artifacts, and only Brago does it for enchantments and Teferi."
+  },
+  "copy": {
+   "name": "Copies Brago's trigger",
+   "why": "Strionic Resonator or Peter Parker's Camera. The copy can blink the very artifact that made it."
+  },
+  "back": {
+   "name": "Mana that comes back",
+   "why": "Gives mana again after each blink. Two per round keep the copies going, three or more is infinite mana."
+  },
+  "twice": {
+   "name": "Triggers worth having twice",
+   "why": "For what doubles or copies a trigger: Panharmonicon, Elesh Norn, the two copy artifacts and, for creatures, Glasspool Mimic."
+  },
+  "through": {
+   "name": "Brago gets through",
+   "why": "He has to deal combat damage. Unblockable, haste, and removal for what could block a flyer."
+  },
+  "find": {
+   "name": "Artifact searchers",
+   "why": "Trinket Mage, Tribute Mage and Muddle the Mixture find the combo pieces and cheap mana."
+  },
+  "small": {
+   "name": "Small creatures",
+   "why": "Recruiter of the Guard finds those with toughness 2 or less, and Springleaf Drum needs any untapped creature."
+  },
+  "leave": {
+   "name": "Your creatures leave without dying",
+   "why": "Blinks and returns to hand, for cards that pay when a creature leaves."
+  },
+  "bounce": {
+   "name": "Return your own card to hand",
+   "why": "Picks up one of your permanents, for those that are good to cast again or pay when they leave."
+  },
+  "flash": {
+   "name": "At instant speed",
+   "why": "Lets you cast creatures, enchantments and artifacts in an opponent's turn or in the middle of combat."
+  },
+  "guard": {
+   "name": "Protection",
+   "why": "Counterspells and Teferi, for the pieces and engines that must stay alive for a turn."
+  },
+  "mana": {
+   "name": "Early mana",
+   "why": "Rocks and lands for the cards that cost four or more."
+  },
+  "yard": {
+   "name": "Permanents in your graveyard",
+   "why": "Things that end up there early, for Angel of Indemnity to bring back, or Academy Ruins if they are artifacts."
+  },
+  "hand": {
+   "name": "Many cards in hand",
+   "why": "Engines that draw cards again and again, for what lifts the hand limit."
+  },
+  "basic": {
+   "name": "Plains and Islands",
+   "why": "Basic and snow lands, for the lands that check for them. The snow basics also pay for Astrolabe."
+  }
+ },
+ "cards": {
+  "Brago, King Eternal": {
+   "feeds": [
+    "blink",
+    "any",
+    "leave"
+   ],
+   "needs": [
+    "copy",
+    "through",
+    "guard"
+   ]
+  },
+  "Academy Ruins": {
+   "needs": [
+    "yard"
+   ]
+  },
+  "Access Tunnel": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Adarkar Wastes": {},
+  "Aether Channeler": {
+   "feeds": [
+    "twice",
+    "bounce",
+    "small"
+   ],
+   "needs": [
+    "blink",
+    "flash"
+   ]
+  },
+  "An Offer You Can't Refuse": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Angel of Indemnity": {
+   "feeds": [
+    "twice"
+   ],
+   "needs": [
+    "blink",
+    "yard",
+    "mana"
+   ]
+  },
+  "Anticausal Vestige": {
+   "needs": [
+    "blink",
+    "bounce",
+    "mana"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "back",
+    "mana"
+   ],
+   "needs": [
+    "any",
+    "find"
+   ]
+  },
+  "Arcum's Astrolabe": {
+   "feeds": [
+    "twice"
+   ],
+   "needs": [
+    "any",
+    "find",
+    "basic",
+    "bounce"
+   ]
+  },
+  "Azorius Signet": {
+   "feeds": [
+    "back",
+    "mana"
+   ],
+   "needs": [
+    "any",
+    "find"
+   ]
+  },
+  "Borne Upon a Wind": {
+   "feeds": [
+    "flash"
+   ]
+  },
+  "Cloud of Faeries": {
+   "feeds": [
+    "back",
+    "twice",
+    "small"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Cloudshift": {
+   "feeds": [
+    "blink",
+    "leave"
+   ]
+  },
+  "Combat Thresher": {
+   "feeds": [
+    "twice"
+   ],
+   "needs": [
+    "blink",
+    "through"
+   ]
+  },
+  "Command Tower": {},
+  "Counterspell": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Cryogen Relic": {
+   "feeds": [
+    "twice",
+    "yard"
+   ],
+   "needs": [
+    "any",
+    "bounce",
+    "find"
+   ]
+  },
+  "Dawnbringer Cleric": {
+   "feeds": [
+    "twice"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Deserted Beach": {},
+  "Detention Sphere": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "bounce",
+    "flash",
+    "any"
+   ]
+  },
+  "Dour Port-Mage": {
+   "feeds": [
+    "bounce",
+    "leave",
+    "hand"
+   ],
+   "needs": [
+    "leave"
+   ]
+  },
+  "Dovin's Veto": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Eerie Interlude": {
+   "feeds": [
+    "blink",
+    "leave"
+   ]
+  },
+  "Eiganjo, Seat of the Empire": {
+   "feeds": [
+    "through"
+   ]
+  },
+  "Elesh Norn, Mother of Machines": {
+   "needs": [
+    "twice",
+    "guard",
+    "mana"
+   ]
+  },
+  "Emergence Zone": {
+   "feeds": [
+    "flash"
+   ]
+  },
+  "Ephemerate": {
+   "feeds": [
+    "blink",
+    "leave"
+   ]
+  },
+  "Ghostly Flicker": {
+   "feeds": [
+    "blink",
+    "leave"
+   ]
+  },
+  "Glacial Fortress": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Glasspool Mimic": {
+   "feeds": [
+    "small"
+   ],
+   "needs": [
+    "twice",
+    "blink"
+   ]
+  },
+  "Glen Elendra Archmage": {
+   "feeds": [
+    "guard",
+    "small"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Grasp of Fate": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "any",
+    "flash"
+   ]
+  },
+  "Hallowed Fountain": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Helpful Hunter": {
+   "feeds": [
+    "twice",
+    "small"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Hengegate Pathway": {},
+  "Irrigated Farmland": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Kindly Customer": {
+   "feeds": [
+    "twice",
+    "small"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Lavinia of the Tenth": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "blink",
+    "flash",
+    "mana"
+   ]
+  },
+  "Lightning Greaves": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "find"
+   ]
+  },
+  "Loran of the Third Path": {
+   "feeds": [
+    "twice",
+    "small"
+   ],
+   "needs": [
+    "blink",
+    "flash"
+   ]
+  },
+  "Muddle the Mixture": {
+   "feeds": [
+    "find",
+    "guard"
+   ]
+  },
+  "Mystic Gate": {},
+  "Mystic Remora": {
+   "feeds": [
+    "yard",
+    "hand"
+   ],
+   "needs": [
+    "any"
+   ]
+  },
+  "Nimbus Maze": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Omen of the Sea": {
+   "feeds": [
+    "yard"
+   ],
+   "needs": [
+    "any",
+    "bounce"
+   ]
+  },
+  "Panharmonicon": {
+   "needs": [
+    "twice",
+    "guard",
+    "mana"
+   ]
+  },
+  "Path to Exile": {
+   "feeds": [
+    "through"
+   ]
+  },
+  "Peregrine Drake": {
+   "feeds": [
+    "back",
+    "twice"
+   ],
+   "needs": [
+    "blink",
+    "mana"
+   ]
+  },
+  "Peter Parker's Camera": {
+   "feeds": [
+    "copy"
+   ],
+   "needs": [
+    "any",
+    "back",
+    "find",
+    "twice",
+    "guard"
+   ]
+  },
+  "Port Town": {
+   "needs": [
+    "basic"
+   ]
+  },
+  "Reality Acid": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "any",
+    "bounce",
+    "flash"
+   ]
+  },
+  "Recruiter of the Guard": {
+   "feeds": [
+    "twice"
+   ],
+   "needs": [
+    "small",
+    "blink"
+   ]
+  },
+  "Reliquary Tower": {
+   "needs": [
+    "hand"
+   ]
+  },
+  "Riptide Gearhulk": {
+   "feeds": [
+    "twice",
+    "through"
+   ],
+   "needs": [
+    "blink",
+    "flash",
+    "mana"
+   ]
+  },
+  "Rogue's Passage": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Sailor of Means": {
+   "feeds": [
+    "back",
+    "twice"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Sea of Clouds": {},
+  "Seachrome Coast": {},
+  "Skyclave Apparition": {
+   "feeds": [
+    "twice",
+    "through",
+    "small"
+   ],
+   "needs": [
+    "blink",
+    "flash"
+   ]
+  },
+  "Snow-Covered Island": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Snow-Covered Plains": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "back",
+    "mana"
+   ],
+   "needs": [
+    "any",
+    "find"
+   ]
+  },
+  "Solemn Simulacrum": {
+   "feeds": [
+    "twice",
+    "mana",
+    "small"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Soulherder": {
+   "feeds": [
+    "blink",
+    "leave",
+    "small"
+   ],
+   "needs": [
+    "leave"
+   ]
+  },
+  "Spirited Companion": {
+   "feeds": [
+    "twice",
+    "small"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Springleaf Drum": {
+   "feeds": [
+    "back",
+    "mana"
+   ],
+   "needs": [
+    "small",
+    "find",
+    "any"
+   ]
+  },
+  "Strionic Resonator": {
+   "feeds": [
+    "copy"
+   ],
+   "needs": [
+    "any",
+    "back",
+    "find",
+    "twice",
+    "guard"
+   ]
+  },
+  "Swan Song": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Swords to Plowshares": {
+   "feeds": [
+    "through"
+   ]
+  },
+  "Talisman of Progress": {
+   "feeds": [
+    "back",
+    "mana"
+   ],
+   "needs": [
+    "any",
+    "find"
+   ]
+  },
+  "Tax Collector": {
+   "feeds": [
+    "through",
+    "small"
+   ],
+   "needs": [
+    "blink",
+    "flash"
+   ]
+  },
+  "Teferi, Time Raveler": {
+   "feeds": [
+    "guard",
+    "bounce",
+    "through"
+   ],
+   "needs": [
+    "any"
+   ]
+  },
+  "Thassa, Deep-Dwelling": {
+   "feeds": [
+    "blink",
+    "leave",
+    "through"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "The Mightstone and Weakstone": {
+   "feeds": [
+    "back",
+    "twice"
+   ],
+   "needs": [
+    "any",
+    "mana"
+   ]
+  },
+  "They Came from the Pipes": {
+   "feeds": [
+    "yard",
+    "hand"
+   ],
+   "needs": [
+    "any",
+    "mana"
+   ]
+  },
+  "Thought Vessel": {
+   "feeds": [
+    "back",
+    "mana"
+   ],
+   "needs": [
+    "hand",
+    "any",
+    "find"
+   ]
+  },
+  "Tormod's Crypt": {
+   "feeds": [
+    "yard"
+   ],
+   "needs": [
+    "find"
+   ]
+  },
+  "Tribute Mage": {
+   "feeds": [
+    "find",
+    "small",
+    "twice"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Trinket Mage": {
+   "feeds": [
+    "find",
+    "small",
+    "twice"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Turbulent Shore": {
+   "feeds": [
+    "basic"
+   ]
+  },
+  "Venser, Shaper Savant": {
+   "feeds": [
+    "twice",
+    "bounce",
+    "small"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Wall of Omens": {
+   "feeds": [
+    "twice"
+   ],
+   "needs": [
+    "blink"
+   ]
+  },
+  "Watcher for Tomorrow": {
+   "feeds": [
+    "small"
+   ],
+   "needs": [
+    "blink",
+    "leave",
+    "bounce"
+   ]
+  },
+  "Witch Enchanter": {
+   "feeds": [
+    "twice",
+    "small"
+   ],
+   "needs": [
+    "blink",
+    "flash"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Strionic Resonator",
+    "Sol Ring"
+   ],
+   "text": "When Brago hits, target every nonland permanent you want to blink. Tap Sol Ring to pay for Resonator and copy the trigger: the copy returns both untapped. Repeat as often as you like, and every enter trigger repeats with it."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Peter Parker's Camera",
+    "Arcane Signet",
+    "Talisman of Progress"
+   ],
+   "text": "The same loop with a one-mana artifact and any two mana rocks. The Camera comes back with three new film counters each time, so it never runs out."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Strionic Resonator",
+    "Cloud of Faeries",
+    "Panharmonicon"
+   ],
+   "text": "Two lands pay for Resonator and Cloud of Faeries untaps them, so the loop runs without rocks. With Panharmonicon it untaps four, so you gain two mana each round, as often as you like."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Peter Parker's Camera",
+    "Peregrine Drake",
+    "Borne Upon a Wind"
+   ],
+   "text": "Five lands untap each round and the copy costs two. That is three extra mana every time. It is gone when the damage step ends, so spend it there: Borne Upon a Wind lets you cast your whole hand."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Strionic Resonator",
+    "Sol Ring",
+    "Aether Channeler"
+   ],
+   "text": "In the loop, Channeler first returns every nonland permanent of your opponents that it can target, then makes as many 1/1 flyers as you like. The Birds can attack in your next turn."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Peter Parker's Camera",
+    "Sol Ring",
+    "Venser, Shaper Savant"
+   ],
+   "text": "Venser returns any permanent, lands included. After enough rounds your opponents have only what can't be targeted."
+  },
+  {
+   "cards": [
+    "Trinket Mage",
+    "Tribute Mage",
+    "Recruiter of the Guard",
+    "Muddle the Mixture"
+   ],
+   "text": "Trinket Mage finds the Camera or Sol Ring, and Tribute Mage finds Resonator or a two-mana rock. Recruiter finds either Mage, and Muddle finds Resonator for three mana."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Reality Acid",
+    "Strionic Resonator",
+    "Sol Ring"
+   ],
+   "text": "Each hit exiles Acid, so the permanent it was on is sacrificed. Acid comes back on another one without targeting it, and that one goes next time. With Resonator and Sol Ring you repeat that until your opponents have no permanents left, lands included."
+  },
+  {
+   "cards": [
+    "Skyclave Apparition",
+    "Cloudshift"
+   ],
+   "text": "Cast Cloudshift while Apparition's enter trigger is waiting. The first permanent is exiled for good and its owner never gets a token, and Apparition comes back to exile a second one."
+  },
+  {
+   "cards": [
+    "Detention Sphere",
+    "Venser, Shaper Savant"
+   ],
+   "text": "With Sphere's enter trigger waiting, flash in Venser and return Sphere to your hand. The exile then has no end, and you can cast Sphere again."
+  },
+  {
+   "cards": [
+    "Anticausal Vestige",
+    "Cloudshift"
+   ],
+   "text": "Warp Vestige for four and blink it for one. You draw a card, may put a permanent that costs no more than your land count onto the battlefield, and keep a 7/5 that no longer leaves at end of turn."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "They Came from the Pipes"
+   ],
+   "text": "The Pipes make two face-down 2/2s and draw two cards. Brago returns those face-down cards face up, for free if they are permanents, and blinking the Pipes makes two more."
+  },
+  {
+   "cards": [
+    "Ghostly Flicker",
+    "Witch Enchanter",
+    "Glasspool Mimic"
+   ],
+   "text": "Played as lands, these two can still be blinked by Ghostly Flicker. They return front side up: Witch Enchanter destroys an artifact or enchantment, and Mimic copies a creature you already had."
+  },
+  {
+   "cards": [
+    "Thassa, Deep-Dwelling",
+    "Peregrine Drake",
+    "Counterspell"
+   ],
+   "text": "Tap out in your turn. At your end step Thassa blinks Drake and five lands untap, so you have counterspell mana for the opponents' turns."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Teferi, Time Raveler"
+   ],
+   "text": "Use his -3 before combat to return a blocker and draw a card. Brago's hit resets him to 4 loyalty, and he can do it again after combat."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Mystic Remora"
+   ],
+   "text": "Each hit returns Remora without age counters, so its next upkeep costs one mana again instead of two, three or four."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Lightning Greaves",
+    "Rogue's Passage",
+    "Brago, King Eternal"
+   ],
+   "text": "Shroud stops your own cards too. Use Rogue's Passage or Access Tunnel on Brago first, then attach the Greaves. Cloudshift can't target the wearer either."
+  },
+  {
+   "cards": [
+    "Panharmonicon",
+    "Grasp of Fate",
+    "They Came from the Pipes"
+   ],
+   "text": "Panharmonicon only looks at artifacts and creatures entering. Grasp, Detention Sphere, Omen and the Pipes' own enter trigger get nothing extra from it; Elesh Norn does double them."
+  },
+  {
+   "cards": [
+    "Brago, King Eternal",
+    "Grasp of Fate",
+    "Skyclave Apparition"
+   ],
+   "text": "Blinking Grasp or Sphere gives the old cards back, with their enter triggers. Blinking Apparition gives the owner a token. Leave them out unless there is something better to take."
+  },
+  {
+   "cards": [
+    "Swan Song",
+    "Brago, King Eternal"
+   ],
+   "text": "The 2/2 Bird you give away flies, so it can block Brago."
+  },
+  {
+   "cards": [
+    "Soulherder",
+    "Brago, King Eternal",
+    "Thassa, Deep-Dwelling"
+   ],
+   "text": "A blinked Soulherder comes back as a 1/1 without its counters. Blink the others and leave it in play."
+  },
+  {
+   "cards": [
+    "Aether Channeler",
+    "Sailor of Means",
+    "Brago, King Eternal"
+   ],
+   "text": "Tokens don't return from exile. Never blink the Birds, and use a Treasure rather than target it."
+  },
+  {
+   "cards": [
+    "They Came from the Pipes",
+    "Brago, King Eternal",
+    "Counterspell"
+   ],
+   "text": "A face-down instant or sorcery can't return to the battlefield. If Brago exiles it, it stays in exile."
+  }
+ ]
+}

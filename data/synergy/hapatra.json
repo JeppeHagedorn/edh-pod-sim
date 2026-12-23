@@ -1,0 +1,848 @@
+{
+ "themes": {
+  "counter": {
+   "name": "-1/-1 counters",
+   "why": "Cards that put them on creatures. Hapatra, Nest of Scarabs, Flourishing Defenses, Obelisk Spider and others pay for each time."
+  },
+  "mass": {
+   "name": "Counters on many creatures at once",
+   "why": "Each creature that gets counters is another Snake, another card or another life lost, so one spell can pay many times."
+  },
+  "prolif": {
+   "name": "Proliferate",
+   "why": "Another counter of each kind: more -1/-1, more poison, more charge counters."
+  },
+  "token": {
+   "name": "Tokens",
+   "why": "For Mirkwood Bats, which pays for each one made or sacrificed (Treasures too), and for what helps a wide board."
+  },
+  "fodder": {
+   "name": "Good to sacrifice",
+   "why": "Tokens, and creatures that come back or draw cards when they die."
+  },
+  "deaths": {
+   "name": "Your creatures dying",
+   "why": "Sacrifices and sweepers cause it. The drain creatures, Pitiless Plunderer and The Serpent Society pay for each one."
+  },
+  "sponge": {
+   "name": "Glad to take a counter",
+   "why": "Creatures that turn a -1/-1 counter into mana, cards or removal, or that come back from it. Good targets when the counter has to go on your own side."
+  },
+  "plus": {
+   "name": "+1/+1 counters",
+   "why": "Scurry Oak makes a Squirrel each time it gets some. They also cancel -1/-1 counters."
+  },
+  "green": {
+   "name": "Green creatures entering",
+   "why": "Each is a +1/+1 counter from Ivy Lane Denizen, and can be tapped to pay for Chord of Calling."
+  },
+  "touch": {
+   "name": "Deathtouch",
+   "why": "For Fynn's poison, The Serpent Society, and small creatures that fight big ones."
+  },
+  "hit": {
+   "name": "Trample and damage bonuses",
+   "why": "Helps the creatures that do something when they deal combat damage to a player."
+  },
+  "land": {
+   "name": "Lands that enter again",
+   "why": "Bounce, fetch and graveyard lands: more triggers for Evolution Sage and more to do for Dread Tiller."
+  },
+  "yard": {
+   "name": "Creatures in your graveyard",
+   "why": "Sacrifices and Dina's Guidance fill it. Cauldron of Essence and Grave Venerations bring them back; Insidious Roots makes a Plant when one leaves."
+  },
+  "piece": {
+   "name": "Pieces of an endless loop",
+   "why": "What the tutors look for. Chord of Calling and Dina's Guidance only find the creatures."
+  },
+  "legend": {
+   "name": "Legendary creatures",
+   "why": "Time of Need finds any of them for two mana."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Mana creatures and Treasures, for X spells, expensive spells and abilities that cost mana."
+  }
+ },
+ "cards": {
+  "Hapatra, Vizier of Poisons": {
+   "feeds": [
+    "counter",
+    "token",
+    "fodder",
+    "green",
+    "touch",
+    "legend",
+    "piece"
+   ],
+   "needs": [
+    "counter",
+    "mass",
+    "sponge",
+    "hit"
+   ]
+  },
+  "Ammit Eternal": {
+   "feeds": [
+    "counter",
+    "sponge"
+   ],
+   "needs": [
+    "hit"
+   ]
+  },
+  "Assassin's Trophy": {},
+  "Autumn's Veil": {},
+  "Bastion of Remembrance": {
+   "feeds": [
+    "token",
+    "fodder"
+   ],
+   "needs": [
+    "deaths"
+   ]
+  },
+  "Black Sun's Zenith": {
+   "feeds": [
+    "counter",
+    "mass",
+    "deaths"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Blast Zone": {
+   "needs": [
+    "prolif"
+   ],
+   "feeds": [
+    "land"
+   ]
+  },
+  "Blood Artist": {
+   "needs": [
+    "deaths"
+   ]
+  },
+  "Blooming Marsh": {},
+  "Blowfly Infestation": {
+   "feeds": [
+    "counter",
+    "deaths",
+    "piece"
+   ],
+   "needs": [
+    "counter",
+    "mass",
+    "fodder"
+   ]
+  },
+  "Bogslither's Embrace": {
+   "feeds": [
+    "counter"
+   ],
+   "needs": [
+    "sponge"
+   ]
+  },
+  "Bojuka Bog": {},
+  "Bridgeworks Battle": {
+   "needs": [
+    "touch"
+   ]
+  },
+  "Carnifex Demon": {
+   "feeds": [
+    "counter",
+    "mass",
+    "sponge",
+    "deaths"
+   ],
+   "needs": [
+    "prolif",
+    "mana"
+   ]
+  },
+  "Cauldron of Essence": {
+   "feeds": [
+    "deaths"
+   ],
+   "needs": [
+    "deaths",
+    "fodder",
+    "yard",
+    "mana"
+   ]
+  },
+  "Channeler Initiate": {
+   "feeds": [
+    "counter",
+    "sponge",
+    "mana"
+   ],
+   "needs": [
+    "sponge",
+    "prolif"
+   ]
+  },
+  "Chord of Calling": {
+   "needs": [
+    "green",
+    "piece",
+    "mana"
+   ]
+  },
+  "Collective Resistance": {},
+  "Collector Ouphe": {},
+  "Command Tower": {},
+  "Contagion Clasp": {
+   "feeds": [
+    "counter",
+    "prolif"
+   ],
+   "needs": [
+    "sponge",
+    "counter",
+    "mass",
+    "mana"
+   ]
+  },
+  "Corrupted Conviction": {
+   "feeds": [
+    "deaths",
+    "yard"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Darkness Descends": {
+   "feeds": [
+    "counter",
+    "mass",
+    "deaths"
+   ]
+  },
+  "Deadly Dispute": {
+   "feeds": [
+    "deaths",
+    "yard",
+    "token",
+    "mana"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Deathcap Glade": {},
+  "Diabolic Tutor": {
+   "needs": [
+    "piece"
+   ]
+  },
+  "Dina's Guidance": {
+   "feeds": [
+    "yard"
+   ],
+   "needs": [
+    "piece"
+   ]
+  },
+  "Dread Tiller": {
+   "feeds": [
+    "counter",
+    "land"
+   ],
+   "needs": [
+    "counter",
+    "mass",
+    "land"
+   ]
+  },
+  "Driven": {
+   "feeds": [
+    "hit"
+   ],
+   "needs": [
+    "token"
+   ]
+  },
+  "Dusk Urchins": {
+   "feeds": [
+    "counter",
+    "sponge",
+    "fodder"
+   ],
+   "needs": [
+    "counter"
+   ]
+  },
+  "Eventide's Shadow": {
+   "needs": [
+    "mass",
+    "counter",
+    "mana"
+   ]
+  },
+  "Evolution Sage": {
+   "feeds": [
+    "prolif"
+   ],
+   "needs": [
+    "land",
+    "counter",
+    "mass"
+   ]
+  },
+  "Exotic Orchard": {},
+  "Fabled Passage": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Ferocity of the Hunt": {
+   "feeds": [
+    "touch"
+   ]
+  },
+  "Festering Thicket": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Flourishing Defenses": {
+   "feeds": [
+    "token",
+    "fodder",
+    "green",
+    "piece"
+   ],
+   "needs": [
+    "counter",
+    "mass",
+    "mana"
+   ]
+  },
+  "Forest": {},
+  "Fynn, the Fangbearer": {
+   "feeds": [
+    "touch",
+    "legend"
+   ],
+   "needs": [
+    "touch",
+    "hit",
+    "prolif"
+   ]
+  },
+  "Generous Patron": {
+   "feeds": [
+    "plus"
+   ],
+   "needs": [
+    "counter",
+    "mass",
+    "prolif"
+   ]
+  },
+  "Glissa Sunslayer": {
+   "feeds": [
+    "touch",
+    "legend"
+   ],
+   "needs": [
+    "hit"
+   ]
+  },
+  "Golgari Charm": {
+   "needs": [
+    "mass"
+   ]
+  },
+  "Golgari Rot Farm": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Grasping Dunes": {
+   "feeds": [
+    "counter",
+    "land"
+   ],
+   "needs": [
+    "sponge"
+   ]
+  },
+  "Grave Venerations": {
+   "needs": [
+    "deaths",
+    "yard"
+   ]
+  },
+  "Ifnir Deadlands": {
+   "feeds": [
+    "counter",
+    "land"
+   ]
+  },
+  "Incremental Blight": {
+   "feeds": [
+    "counter",
+    "mass"
+   ],
+   "needs": [
+    "mana",
+    "sponge"
+   ]
+  },
+  "Insidious Roots": {
+   "feeds": [
+    "token",
+    "fodder",
+    "green",
+    "mana",
+    "piece"
+   ],
+   "needs": [
+    "token",
+    "yard"
+   ]
+  },
+  "Ivy Lane Denizen": {
+   "feeds": [
+    "plus",
+    "piece"
+   ],
+   "needs": [
+    "green"
+   ]
+  },
+  "Khalni Ambush": {
+   "needs": [
+    "touch"
+   ]
+  },
+  "Llanowar Elves": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Llanowar Wastes": {},
+  "Massacre Girl, Known Killer": {
+   "feeds": [
+    "counter",
+    "legend"
+   ],
+   "needs": [
+    "counter",
+    "mass"
+   ]
+  },
+  "Mirkwood Bats": {
+   "feeds": [
+    "piece"
+   ],
+   "needs": [
+    "token"
+   ]
+  },
+  "Necroblossom Snarl": {},
+  "Necroskitter": {
+   "feeds": [
+    "counter"
+   ],
+   "needs": [
+    "counter",
+    "mass"
+   ]
+  },
+  "Nest of Scarabs": {
+   "feeds": [
+    "token",
+    "fodder",
+    "piece"
+   ],
+   "needs": [
+    "counter",
+    "mass"
+   ]
+  },
+  "Nesting Grounds": {
+   "feeds": [
+    "counter"
+   ],
+   "needs": [
+    "sponge"
+   ]
+  },
+  "Obelisk Spider": {
+   "feeds": [
+    "counter"
+   ],
+   "needs": [
+    "counter",
+    "mass"
+   ]
+  },
+  "Overrun": {
+   "feeds": [
+    "hit"
+   ],
+   "needs": [
+    "token",
+    "touch",
+    "mana"
+   ]
+  },
+  "Path of Ancestry": {},
+  "Pitiless Plunderer": {
+   "feeds": [
+    "token",
+    "mana"
+   ],
+   "needs": [
+    "deaths"
+   ]
+  },
+  "Plumb the Forbidden": {
+   "feeds": [
+    "deaths",
+    "yard"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Profane Tutor": {
+   "needs": [
+    "piece"
+   ]
+  },
+  "Revitalizing Repast": {
+   "feeds": [
+    "plus"
+   ]
+  },
+  "Scavenger Grounds": {},
+  "Scurry Oak": {
+   "feeds": [
+    "token",
+    "fodder",
+    "green",
+    "piece"
+   ],
+   "needs": [
+    "plus",
+    "prolif"
+   ]
+  },
+  "Sinister Gnarlbark": {
+   "feeds": [
+    "counter"
+   ],
+   "needs": [
+    "sponge"
+   ]
+  },
+  "Smell Fear": {
+   "feeds": [
+    "prolif"
+   ],
+   "needs": [
+    "counter",
+    "mass",
+    "touch"
+   ]
+  },
+  "Soul Snuffers": {
+   "feeds": [
+    "counter",
+    "mass",
+    "deaths"
+   ]
+  },
+  "Soul-Guide Lantern": {},
+  "Splinter's Technique": {
+   "needs": [
+    "piece"
+   ]
+  },
+  "Susurian Voidborn": {
+   "needs": [
+    "deaths"
+   ]
+  },
+  "Swamp": {},
+  "Tainted Wood": {},
+  "The Serpent Society": {
+   "feeds": [
+    "touch",
+    "legend"
+   ],
+   "needs": [
+    "touch",
+    "deaths"
+   ]
+  },
+  "Time of Need": {
+   "needs": [
+    "legend"
+   ]
+  },
+  "Vengeful Bloodwitch": {
+   "needs": [
+    "deaths"
+   ]
+  },
+  "Vernal Fen": {},
+  "Village Rites": {
+   "feeds": [
+    "deaths",
+    "yard"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Viridescent Bog": {},
+  "Wickerbough Elder": {
+   "feeds": [
+    "counter",
+    "sponge"
+   ],
+   "needs": [
+    "prolif"
+   ]
+  },
+  "Wickersmith's Tools": {
+   "feeds": [
+    "token",
+    "mana"
+   ],
+   "needs": [
+    "counter",
+    "mass",
+    "prolif"
+   ]
+  },
+  "Woodland Cemetery": {},
+  "Yawgmoth, Thran Physician": {
+   "feeds": [
+    "counter",
+    "deaths",
+    "prolif",
+    "yard",
+    "piece",
+    "legend"
+   ],
+   "needs": [
+    "fodder",
+    "sponge"
+   ]
+  },
+  "Young Wolf": {
+   "feeds": [
+    "fodder",
+    "sponge",
+    "piece",
+    "green"
+   ]
+  },
+  "Zulaport Cutthroat": {
+   "needs": [
+    "deaths"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Yawgmoth, Thran Physician",
+    "Hapatra, Vizier of Poisons",
+    "Young Wolf"
+   ],
+   "text": "Sacrifice a Snake and put the counter on Young Wolf: a card for 1 life, and Hapatra makes a new Snake. One counter kills the Wolf, which returns with a +1/+1 counter, and the next one cancels that, so it never stops being a good target."
+  },
+  {
+   "cards": [
+    "Yawgmoth, Thran Physician",
+    "Hapatra, Vizier of Poisons",
+    "Young Wolf",
+    "Zulaport Cutthroat"
+   ],
+   "text": "With Zulaport Cutthroat the loop pays for its own life. 27 rounds are 27 Snakes and 14 deaths of the Wolf: 41 life from each opponent, while you draw 27 cards."
+  },
+  {
+   "cards": [
+    "Yawgmoth, Thran Physician",
+    "Hapatra, Vizier of Poisons",
+    "Nest of Scarabs",
+    "Bastion of Remembrance"
+   ],
+   "text": "With two token makers you don't need the Wolf. Sacrifice one token, put the counter on another: two die, a Snake and an Insect replace them. Bastion takes 2 life from each opponent every round, so 20 rounds take 40."
+  },
+  {
+   "cards": [
+    "Yawgmoth, Thran Physician",
+    "Young Wolf",
+    "Insidious Roots"
+   ],
+   "text": "Sacrifice the Wolf: it returns with a +1/+1 counter, and leaving the graveyard makes a Plant. Sacrifice the Plant and put the counter on the Wolf: you are back where you started, two cards richer and 2 life poorer."
+  },
+  {
+   "cards": [
+    "Yawgmoth, Thran Physician",
+    "Ivy Lane Denizen",
+    "Hapatra, Vizier of Poisons"
+   ],
+   "text": "Sacrifice a Snake and put the counter on Ivy Lane Denizen. The new Snake is green, so Denizen gives itself a +1/+1 counter that cancels it. Each round is a card for 1 life."
+  },
+  {
+   "cards": [
+    "Blowfly Infestation",
+    "Hapatra, Vizier of Poisons",
+    "Bastion of Remembrance",
+    "Nest of Scarabs",
+    "Flourishing Defenses"
+   ],
+   "text": "Have two 1/1 creatures and put a -1/-1 counter on one. It dies, Blowfly aims at the other and Hapatra makes a Snake to aim at next. This goes on for free, and Bastion takes 1 life from each opponent per death. Nest of Scarabs or Flourishing Defenses can stand in for Hapatra."
+  },
+  {
+   "cards": [
+    "Blowfly Infestation",
+    "Hapatra, Vizier of Poisons",
+    "Nest of Scarabs",
+    "Pitiless Plunderer"
+   ],
+   "text": "With both token makers each death brings two new tokens and a Treasure. Make as many as you like, then end it by aiming Blowfly at something that survives."
+  },
+  {
+   "cards": [
+    "Scurry Oak",
+    "Ivy Lane Denizen"
+   ],
+   "text": "Play one while the other is out, in either order. Oak gets a +1/+1 counter and makes a green Squirrel, for which Denizen puts another counter on Oak: endless Squirrels and an endlessly large Oak."
+  },
+  {
+   "cards": [
+    "Scurry Oak",
+    "Ivy Lane Denizen",
+    "Chord of Calling",
+    "Mirkwood Bats"
+   ],
+   "text": "Make seven Squirrels and stop with Denizen's trigger waiting. Tap all seven to pay for Chord with X at 4 and fetch Mirkwood Bats. From then on each Squirrel costs every opponent 1 life."
+  },
+  {
+   "cards": [
+    "Black Sun's Zenith",
+    "Nest of Scarabs",
+    "Mirkwood Bats"
+   ],
+   "text": "With eight creatures in play and X at 2, Nest makes sixteen Insects after the sweep. Mirkwood Bats survives two counters and takes 16 life from each opponent, all for four mana."
+  },
+  {
+   "cards": [
+    "Ammit Eternal",
+    "Hapatra, Vizier of Poisons"
+   ],
+   "text": "You put the counters on Ammit, so each spell an opponent casts gives you a Snake. The fifth counter kills Ammit, but hitting a player removes them all."
+  },
+  {
+   "cards": [
+    "Channeler Initiate",
+    "Dusk Urchins",
+    "Nest of Scarabs"
+   ],
+   "text": "Channeler's three counters may go on Dusk Urchins. It dies and draws three cards, and Nest makes three Insects: all for two mana."
+  },
+  {
+   "cards": [
+    "Dread Tiller",
+    "Golgari Rot Farm",
+    "Evolution Sage"
+   ],
+   "text": "Keep Rot Farm in hand. When a creature with a -1/-1 counter dies, Tiller puts Rot Farm in, Sage proliferates, and Rot Farm returns itself to your hand. Every creature with a counter shrinks again, and each one that dies repeats it."
+  },
+  {
+   "cards": [
+    "Necroskitter",
+    "Black Sun's Zenith"
+   ],
+   "text": "With X at 3, each opposing creature with toughness 3 or less dies and its card comes back on your side. Necroskitter has toughness 4 and survives."
+  },
+  {
+   "cards": [
+    "The Serpent Society",
+    "Yawgmoth, Thran Physician",
+    "Hapatra, Vizier of Poisons"
+   ],
+   "text": "Snakes have deathtouch. For 1 life, sacrifice one: each opponent sacrifices a nontoken creature, you draw a card, and the counter brings the next Snake."
+  },
+  {
+   "cards": [
+    "Fynn, the Fangbearer",
+    "Hapatra, Vizier of Poisons",
+    "Overrun"
+   ],
+   "text": "Five Snakes that hit one player give ten poison counters. Overrun makes them 4/4 with trample, and with deathtouch a single damage is enough for each blocker, so the rest goes through."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Darkness Descends",
+    "Hapatra, Vizier of Poisons",
+    "Blood Artist"
+   ],
+   "text": "Two counters on everything also kill Hapatra, Blood Artist and your tokens. You still get a Snake for each creature that got counters, after the sweep."
+  },
+  {
+   "cards": [
+    "Collector Ouphe",
+    "Wickersmith's Tools",
+    "Pitiless Plunderer"
+   ],
+   "text": "Ouphe stops your own artifacts too: Wickersmith's Tools, Cauldron of Essence, Contagion Clasp and every Treasure."
+  },
+  {
+   "cards": [
+    "Young Wolf",
+    "Generous Patron",
+    "Revitalizing Repast"
+   ],
+   "text": "A +1/+1 counter on Young Wolf means it doesn't come back when it dies. Give the counter to another creature."
+  },
+  {
+   "cards": [
+    "Scavenger Grounds",
+    "Cauldron of Essence",
+    "Grave Venerations"
+   ],
+   "text": "Scavenger Grounds exiles every graveyard, also the creatures you wanted back."
+  },
+  {
+   "cards": [
+    "Yawgmoth, Thran Physician",
+    "Hapatra, Vizier of Poisons",
+    "Channeler Initiate"
+   ],
+   "text": "Yawgmoth has protection from Humans, and both of these are Human: their counters can't be aimed at him."
+  },
+  {
+   "cards": [
+    "Blowfly Infestation",
+    "Soul Snuffers"
+   ],
+   "text": "Blowfly has to choose a target. If only your own creatures are left after a sweep, the next counter goes on one of them."
+  },
+  {
+   "cards": [
+    "Bogslither's Embrace",
+    "Necroskitter"
+   ],
+   "text": "An exiled creature never dies, so Necroskitter can't take it. Kill it with counters instead."
+  }
+ ]
+}

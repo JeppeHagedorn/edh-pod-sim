@@ -1,0 +1,785 @@
+{
+ "themes": {
+  "forest": {
+   "name": "Mana from Forests",
+   "why": "Many Forests, and Forests that tap for more. Everything that untaps them grows with it."
+  },
+  "untap": {
+   "name": "Untaps your lands",
+   "why": "The start of every endless loop. It pays best when each Forest makes extra mana."
+  },
+  "buy": {
+   "name": "Returns a card from the graveyard",
+   "why": "After Shigeki's Channel one of these returns Shigeki himself, so the loop can go around."
+  },
+  "spell": {
+   "name": "Returns an instant or sorcery",
+   "why": "Buys back the spells that untap lands, for a second use before the next Channel, and removal for another go."
+  },
+  "perm": {
+   "name": "Returns a creature, artifact or land",
+   "why": "For permanents worth using again, such as Llanowar Druid, Spore Frog and Glacial Chasm."
+  },
+  "yard": {
+   "name": "Fills the graveyard",
+   "why": "What lands there is within reach: the Channel and the other recursion take the best of it."
+  },
+  "haste": {
+   "name": "Abilities at once",
+   "why": "Haste, or abilities used as if with haste: Shigeki returns to hand the turn he is cast, and Llanowar Druid untaps the Forests at once."
+  },
+  "mana": {
+   "name": "Early mana",
+   "why": "One-mana creatures, Sol Ring, Emerald Medallion and other help for the expensive plays."
+  },
+  "druid": {
+   "name": "Druids and other small creatures",
+   "why": "Two Druids or two Elves let Celestial Reunion put its find onto the battlefield, and all can be tapped for Chord of Calling."
+  },
+  "piece": {
+   "name": "Creatures worth finding",
+   "why": "Combo pieces and answers that the tutors look for."
+  },
+  "land": {
+   "name": "Lands worth finding",
+   "why": "Glacial Chasm, Strip Mine and Ominous Cemetery, for the cards that search for any land."
+  },
+  "win": {
+   "name": "Uses for endless mana",
+   "why": "Endless mana wins nothing by itself. These draw or mill cards, or remove everything, when repeated."
+  },
+  "break": {
+   "name": "Destroys your own permanent",
+   "why": "Puts a used artifact or creature back in the graveyard, so that it can be returned and cast again."
+  },
+  "safe": {
+   "name": "Protects the winning turn",
+   "why": "Stops counterspells and other answers while the loop starts."
+  },
+  "shield": {
+   "name": "Staying alive",
+   "why": "Stops attacks until there are enough lands. The loops need about ten mana."
+  },
+  "ench": {
+   "name": "Enchantments",
+   "why": "Rofellos's Gift returns only these, and Shigeki is one. Call Damage Control can also choose one."
+  }
+ },
+ "cards": {
+  "Shigeki, Jukai Visionary": {
+   "feeds": [
+    "yard",
+    "spell",
+    "perm",
+    "forest",
+    "druid",
+    "ench"
+   ],
+   "needs": [
+    "untap",
+    "buy",
+    "haste",
+    "yard",
+    "mana",
+    "safe"
+   ]
+  },
+  "All Is Dust": {
+   "feeds": [
+    "win"
+   ],
+   "needs": [
+    "mana",
+    "spell"
+   ]
+  },
+  "Analyze the Pollen": {
+   "needs": [
+    "piece",
+    "land",
+    "yard"
+   ]
+  },
+  "Arbor Elf": {
+   "feeds": [
+    "mana",
+    "druid"
+   ],
+   "needs": [
+    "forest",
+    "haste"
+   ]
+  },
+  "Archdruid's Charm": {
+   "needs": [
+    "piece",
+    "land",
+    "mana"
+   ]
+  },
+  "Bala Ged Recovery": {
+   "feeds": [
+    "buy",
+    "spell",
+    "perm"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Beast Within": {
+   "feeds": [
+    "win",
+    "break"
+   ],
+   "needs": [
+    "spell"
+   ]
+  },
+  "Birds of Paradise": {
+   "feeds": [
+    "mana",
+    "druid"
+   ]
+  },
+  "Boreal Druid": {
+   "feeds": [
+    "mana",
+    "druid"
+   ]
+  },
+  "Call Damage Control": {
+   "feeds": [
+    "buy",
+    "perm"
+   ],
+   "needs": [
+    "yard",
+    "ench"
+   ]
+  },
+  "Celestial Reunion": {
+   "needs": [
+    "druid",
+    "piece",
+    "mana"
+   ]
+  },
+  "Chord of Calling": {
+   "needs": [
+    "druid",
+    "piece",
+    "mana"
+   ]
+  },
+  "Crop Rotation": {
+   "needs": [
+    "land",
+    "spell"
+   ]
+  },
+  "Delighted Halfling": {
+   "feeds": [
+    "mana",
+    "druid",
+    "safe"
+   ]
+  },
+  "Dosan the Falling Leaf": {
+   "feeds": [
+    "safe",
+    "piece"
+   ]
+  },
+  "Early Harvest": {
+   "feeds": [
+    "untap"
+   ],
+   "needs": [
+    "forest",
+    "spell",
+    "win",
+    "safe",
+    "shield"
+   ]
+  },
+  "Elephant Grass": {
+   "feeds": [
+    "shield",
+    "ench"
+   ]
+  },
+  "Elvish Mystic": {
+   "feeds": [
+    "mana",
+    "druid"
+   ]
+  },
+  "Emerald Medallion": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Evolution Charm": {
+   "feeds": [
+    "buy",
+    "perm"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Forest": {
+   "feeds": [
+    "forest"
+   ]
+  },
+  "Fyndhorn Elves": {
+   "feeds": [
+    "mana",
+    "druid"
+   ]
+  },
+  "Glacial Chasm": {
+   "feeds": [
+    "shield",
+    "land"
+   ],
+   "needs": [
+    "perm"
+   ]
+  },
+  "Grapple with the Past": {
+   "feeds": [
+    "buy",
+    "yard",
+    "win",
+    "perm"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Joraga Treespeaker": {
+   "feeds": [
+    "mana",
+    "druid"
+   ],
+   "needs": [
+    "haste"
+   ]
+  },
+  "Keeper of Progenitus": {
+   "feeds": [
+    "forest",
+    "piece",
+    "druid"
+   ],
+   "needs": [
+    "untap",
+    "mana"
+   ]
+  },
+  "Lavaspur Boots": {
+   "feeds": [
+    "haste"
+   ]
+  },
+  "Lightning Greaves": {
+   "feeds": [
+    "haste"
+   ]
+  },
+  "Lizard, Connors's Curse": {
+   "feeds": [
+    "piece",
+    "shield"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Llanowar Druid": {
+   "feeds": [
+    "untap",
+    "piece",
+    "druid"
+   ],
+   "needs": [
+    "forest",
+    "haste",
+    "perm",
+    "win",
+    "safe",
+    "shield"
+   ]
+  },
+  "Llanowar Elves": {
+   "feeds": [
+    "mana",
+    "druid"
+   ]
+  },
+  "Malevolent Rumble": {
+   "feeds": [
+    "yard",
+    "mana",
+    "win"
+   ]
+  },
+  "Midnight Tilling": {
+   "feeds": [
+    "yard",
+    "win"
+   ]
+  },
+  "Ominous Cemetery": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Overgrowth": {
+   "feeds": [
+    "forest",
+    "ench"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Peerless Recycling": {
+   "feeds": [
+    "buy",
+    "perm",
+    "win"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Reap": {
+   "feeds": [
+    "buy",
+    "spell",
+    "perm"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Regrowth": {
+   "feeds": [
+    "buy",
+    "spell",
+    "perm"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Revive": {
+   "feeds": [
+    "buy",
+    "spell",
+    "perm"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Rift Sower": {
+   "feeds": [
+    "mana",
+    "druid"
+   ]
+  },
+  "Rofellos's Gift": {
+   "feeds": [
+    "buy"
+   ],
+   "needs": [
+    "ench",
+    "yard"
+   ]
+  },
+  "Rude Awakening": {
+   "feeds": [
+    "untap",
+    "win"
+   ],
+   "needs": [
+    "forest",
+    "spell",
+    "mana",
+    "win",
+    "safe",
+    "shield"
+   ]
+  },
+  "Say Its Name": {
+   "feeds": [
+    "buy",
+    "yard",
+    "win",
+    "perm"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Scavenging Ooze": {
+   "feeds": [
+    "piece"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Shang-Chi, Master of Kung Fu": {
+   "feeds": [
+    "haste",
+    "mana",
+    "piece"
+   ]
+  },
+  "Shared Summons": {
+   "needs": [
+    "piece",
+    "mana"
+   ]
+  },
+  "Shriekhorn": {
+   "feeds": [
+    "yard",
+    "win"
+   ],
+   "needs": [
+    "break",
+    "perm"
+   ]
+  },
+  "Skateboard": {
+   "feeds": [
+    "haste"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Something Worth Saving": {
+   "feeds": [
+    "yard",
+    "win"
+   ]
+  },
+  "Spore Frog": {
+   "feeds": [
+    "shield",
+    "piece"
+   ],
+   "needs": [
+    "perm"
+   ]
+  },
+  "Strip Mine": {
+   "feeds": [
+    "land"
+   ],
+   "needs": [
+    "perm"
+   ]
+  },
+  "Summoner's Pact": {
+   "needs": [
+    "piece",
+    "mana"
+   ]
+  },
+  "Thousand-Year Elixir": {
+   "feeds": [
+    "haste"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Traverse the Ulvenwald": {
+   "needs": [
+    "yard",
+    "piece",
+    "land"
+   ]
+  },
+  "True Ancestry": {
+   "feeds": [
+    "buy",
+    "win",
+    "perm"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Uncage the Menagerie": {
+   "needs": [
+    "piece",
+    "mana"
+   ]
+  },
+  "Utopia Sprawl": {
+   "feeds": [
+    "forest",
+    "ench",
+    "mana"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Veil of Summer": {
+   "feeds": [
+    "safe"
+   ]
+  },
+  "Voracious Varmint": {
+   "feeds": [
+    "piece",
+    "break"
+   ],
+   "needs": [
+    "perm"
+   ]
+  },
+  "Wear Down": {
+   "feeds": [
+    "win",
+    "break"
+   ],
+   "needs": [
+    "spell"
+   ]
+  },
+  "Wild Growth": {
+   "feeds": [
+    "forest",
+    "ench",
+    "mana"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Winding Way": {
+   "feeds": [
+    "yard",
+    "win"
+   ],
+   "needs": [
+    "piece"
+   ]
+  },
+  "Worldly Tutor": {
+   "needs": [
+    "piece"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Shigeki, Jukai Visionary",
+    "Early Harvest",
+    "Regrowth"
+   ],
+   "text": "Twelve mana from basic lands make endless mana. Early Harvest untaps them (3), Shigeki's Channel with X at 2 returns Early Harvest and Regrowth (6), and Regrowth returns Shigeki (2). Each round leaves one mana over."
+  },
+  {
+   "cards": [
+    "Shigeki, Jukai Visionary",
+    "Early Harvest",
+    "Grapple with the Past"
+   ],
+   "text": "The same loop, but every step works at instant speed, even at the end of an opponent's turn. Grapple also mills three cards each round, so your whole library ends up within reach of the Channel."
+  },
+  {
+   "cards": [
+    "Keeper of Progenitus",
+    "Shigeki, Jukai Visionary",
+    "Early Harvest",
+    "Regrowth",
+    "Emerald Medallion"
+   ],
+   "text": "With Keeper six Forests make the twelve mana, half the lands. Emerald Medallion takes one off both spells, so ten lands do without Keeper, and five with both."
+  },
+  {
+   "cards": [
+    "Early Harvest",
+    "Revive",
+    "Regrowth",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Revive returns Early Harvest for a second untap before the Channel. Two untaps of ten Forests are 20 mana and the round costs 18, so ten Forests are enough instead of twelve."
+  },
+  {
+   "cards": [
+    "Early Harvest",
+    "Rofellos's Gift",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Shigeki is an enchantment, so Rofellos's Gift returns him for one mana: reveal the Early Harvest you just got back. The loop then needs eleven mana from basic lands."
+  },
+  {
+   "cards": [
+    "Reap",
+    "Early Harvest",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Against an opponent with two black permanents, Reap returns both Shigeki and Early Harvest. The Channel only needs X at 1, for Reap: a round costs nine, so ten basic Forests are enough."
+  },
+  {
+   "cards": [
+    "Llanowar Druid",
+    "Lightning Greaves",
+    "Call Damage Control",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Call Damage Control returns Llanowar Druid as the creature and Shigeki as the enchantment. Channel with X at 1 for Call: a round costs eight, so Forests that make nine mana go endless."
+  },
+  {
+   "cards": [
+    "Llanowar Druid",
+    "Shang-Chi, Master of Kung Fu",
+    "Peerless Recycling",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Peerless Recycling with the gift returns both Druid and Shigeki, and an opponent draws a card. A round costs eight, so Forests that make just eight mana keep it going until every opponent has drawn their whole library."
+  },
+  {
+   "cards": [
+    "Uncage the Menagerie",
+    "Llanowar Druid",
+    "Shang-Chi, Master of Kung Fu"
+   ],
+   "text": "Four mana with X at 2 finds both: Druid untaps all Forests, and Shang-Chi lets it do so the turn it is cast."
+  },
+  {
+   "cards": [
+    "Shang-Chi, Master of Kung Fu",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Shang-Chi can use his own ability at once. His two mana pay for Shigeki's, so for four mana you cast both, see four cards and have Shigeki back in hand. The Channel can be paid with it too."
+  },
+  {
+   "cards": [
+    "True Ancestry",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Channel with X at 1 for True Ancestry, and True Ancestry returns Shigeki and leaves a Clue. That is a card for every eight mana: with endless mana, your whole library."
+  },
+  {
+   "cards": [
+    "Shriekhorn",
+    "Wear Down",
+    "Call Damage Control",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Mill an opponent for two, then destroy your own Shriekhorn. The Channel returns Wear Down and Call, and Call returns Shriekhorn and Shigeki. With endless mana this empties every opponent's library."
+  },
+  {
+   "cards": [
+    "Arbor Elf",
+    "Overgrowth",
+    "Thousand-Year Elixir"
+   ],
+   "text": "A Forest with Overgrowth makes three mana, and Arbor Elf untaps it for three more. Elixir untaps the Elf for one mana: eight mana in all from one Forest and one Elf."
+  },
+  {
+   "cards": [
+    "Celestial Reunion",
+    "Shigeki, Jukai Visionary",
+    "Keeper of Progenitus"
+   ],
+   "text": "Shigeki is a Druid, also in your hand. Show him and one other Druid, and five mana put Keeper from the library straight onto the battlefield, before you tap the rest of your Forests."
+  },
+  {
+   "cards": [
+    "Crop Rotation",
+    "Glacial Chasm",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Fetch Glacial Chasm when a deadly attack comes: no damage reaches you. Let it go when the life payments grow. The Channel can return it, and it enters with no age counters."
+  },
+  {
+   "cards": [
+    "Summoner's Pact",
+    "Llanowar Druid"
+   ],
+   "text": "Finds the missing piece for no mana on the turn you win. If you don't win, you must pay four mana in your next upkeep or lose the game."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Shigeki, Jukai Visionary",
+    "Shang-Chi, Master of Kung Fu",
+    "Lizard, Connors's Curse"
+   ],
+   "text": "The Channel can't return legendary cards. For these, return a Regrowth and use that."
+  },
+  {
+   "cards": [
+    "Keeper of Progenitus",
+    "Elephant Grass"
+   ],
+   "text": "Keeper gives extra mana to every player with Forests, Mountains or Plains. That helps them pay two mana per attacker for Elephant Grass, so save Keeper for the winning turn."
+  },
+  {
+   "cards": [
+    "Llanowar Druid",
+    "Early Harvest"
+   ],
+   "text": "Druid untaps all Forests, also those of opponents. A green opponent with instants gets mana in each round; Early Harvest untaps only your lands."
+  },
+  {
+   "cards": [
+    "All Is Dust",
+    "Overgrowth",
+    "Keeper of Progenitus"
+   ],
+   "text": "You sacrifice your own colored permanents too: mana creatures, auras and Keeper. Your lands, Sol Ring and Medallion stay."
+  },
+  {
+   "cards": [
+    "Analyze the Pollen",
+    "Scavenging Ooze",
+    "Shigeki, Jukai Visionary"
+   ],
+   "text": "Both exile cards from the graveyard, and what is exiled can't be returned. Keep one Regrowth and one untap card."
+  },
+  {
+   "cards": [
+    "Dosan the Falling Leaf",
+    "Grapple with the Past",
+    "Crop Rotation"
+   ],
+   "text": "Dosan binds you too: no instants on opponents' turns, so no win at the end of their turn and no Glacial Chasm in answer to an attack."
+  },
+  {
+   "cards": [
+    "Early Harvest",
+    "Strip Mine",
+    "Ominous Cemetery"
+   ],
+   "text": "Early Harvest untaps only basic lands and Llanowar Druid only Forests. Each special land is one mana less in the loop."
+  },
+  {
+   "cards": [
+    "Lightning Greaves",
+    "Thousand-Year Elixir"
+   ],
+   "text": "A creature wearing Greaves can't be targeted, also not by you: Elixir can't untap it."
+  }
+ ]
+}

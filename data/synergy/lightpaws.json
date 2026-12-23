@@ -1,0 +1,838 @@
+{
+ "themes": {
+  "one": {
+   "name": "One-mana Auras",
+   "why": "The cheapest way to trigger Light-Paws. Each finds another one-mana Aura."
+  },
+  "three": {
+   "name": "Three-mana Auras",
+   "why": "Casting one lets Light-Paws find any Aura with mana value 3 or less, the other expensive ones included."
+  },
+  "enter": {
+   "name": "Worth entering, or entering again",
+   "why": "Does something as it enters, even when it's fetched, or is cheap to cast again."
+  },
+  "removal": {
+   "name": "Auras that answer their cards",
+   "why": "Put it on an opponent's permanent or on your land: it handles a threat and Light-Paws still finds an Aura for herself."
+  },
+  "extra": {
+   "name": "Extra enchantments",
+   "why": "Enchantments that aren't Auras, and cards that put more than one onto the battlefield, for everything that counts them."
+  },
+  "flash": {
+   "name": "Instant speed",
+   "why": "Cast an Aura on someone else's turn: an answer for one removal spell, or a way around one spell each turn."
+  },
+  "power": {
+   "name": "Large power boosts",
+   "why": "What double strike and evasion are for: 21 commander damage kills."
+  },
+  "tough": {
+   "name": "Large toughness",
+   "why": "Gauntlets of Light and Solid Footing turn it into damage; Pariah hides behind it."
+  },
+  "double": {
+   "name": "Double strike",
+   "why": "Hits twice, so half the power is enough."
+  },
+  "evasion": {
+   "name": "Getting past blockers",
+   "why": "Flying, or protection from the creatures that would block."
+  },
+  "protect": {
+   "name": "Keeping Light-Paws alive",
+   "why": "All the Auras sit on one creature. This saves her from removal, or from damage."
+  },
+  "untap": {
+   "name": "An untapped creature",
+   "why": "Spare bodies, vigilance and untapping: Lashknife and Springleaf Drum tap a creature as a cost, and Solid Footing wants vigilance."
+  },
+  "life": {
+   "name": "Life gained",
+   "why": "Light of Promise turns it into +1/+1 counters."
+  },
+  "yard": {
+   "name": "Enchantments in the graveyard",
+   "why": "Auras that give themselves up, for the cards that get enchantments back."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Each extra mana is another Aura, and so another one from the library."
+  },
+  "plains": {
+   "name": "Basic and snow Plains",
+   "why": "Land Tax finds them. Ossification needs a basic, On Thin Ice a snow land, Lashknife any Plains."
+  }
+ },
+ "cards": {
+  "Light-Paws, Emperor's Voice": {
+   "feeds": [
+    "extra"
+   ],
+   "needs": [
+    "one",
+    "three",
+    "enter",
+    "removal",
+    "flash",
+    "protect",
+    "power",
+    "double",
+    "evasion",
+    "mana"
+   ]
+  },
+  "All That Glitters": {
+   "feeds": [
+    "power",
+    "tough"
+   ],
+   "needs": [
+    "extra",
+    "double",
+    "evasion",
+    "protect"
+   ]
+  },
+  "Angelic Gift": {
+   "feeds": [
+    "evasion",
+    "enter"
+   ]
+  },
+  "Archon of Emeria": {
+   "needs": [
+    "flash"
+   ],
+   "feeds": [
+    "untap"
+   ]
+  },
+  "Aven Mindcensor": {
+   "feeds": [
+    "untap"
+   ]
+  },
+  "Battle Mastery": {
+   "feeds": [
+    "three",
+    "double"
+   ],
+   "needs": [
+    "power",
+    "mana"
+   ]
+  },
+  "Benevolent Blessing": {
+   "feeds": [
+    "flash",
+    "evasion",
+    "protect"
+   ]
+  },
+  "Blacksmith's Skill": {
+   "feeds": [
+    "protect"
+   ]
+  },
+  "Blind Obedience": {
+   "feeds": [
+    "extra",
+    "life"
+   ],
+   "needs": [
+    "one"
+   ]
+  },
+  "Brilliant Wings": {
+   "feeds": [
+    "flash",
+    "evasion",
+    "protect"
+   ]
+  },
+  "Cartouche of Solidarity": {
+   "feeds": [
+    "one",
+    "enter",
+    "untap"
+   ]
+  },
+  "Chains of Custody": {
+   "feeds": [
+    "three",
+    "enter",
+    "protect",
+    "removal"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Cho-Manno's Blessing": {
+   "feeds": [
+    "flash",
+    "evasion",
+    "protect"
+   ]
+  },
+  "Cloudstone Curio": {
+   "needs": [
+    "enter",
+    "one"
+   ]
+  },
+  "Containment Priest": {
+   "feeds": [
+    "untap"
+   ]
+  },
+  "Darksteel Mutation": {
+   "feeds": [
+    "removal"
+   ]
+  },
+  "Daybreak Coronet": {
+   "feeds": [
+    "power",
+    "tough",
+    "life",
+    "untap"
+   ],
+   "needs": [
+    "one",
+    "double",
+    "evasion",
+    "protect"
+   ]
+  },
+  "Deafening Silence": {
+   "feeds": [
+    "extra"
+   ],
+   "needs": [
+    "flash"
+   ]
+  },
+  "Doorkeeper Thrull": {
+   "feeds": [
+    "untap"
+   ]
+  },
+  "Eidolon of Rhetoric": {
+   "feeds": [
+    "extra",
+    "untap"
+   ],
+   "needs": [
+    "flash"
+   ]
+  },
+  "Enlightened Tutor": {},
+  "Ethereal Armor": {
+   "feeds": [
+    "one",
+    "power",
+    "tough"
+   ],
+   "needs": [
+    "extra",
+    "double",
+    "evasion",
+    "protect"
+   ]
+  },
+  "Feather of Flight": {
+   "feeds": [
+    "flash",
+    "evasion",
+    "enter"
+   ]
+  },
+  "Flickering Ward": {
+   "feeds": [
+    "one",
+    "enter",
+    "evasion",
+    "protect"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Gauntlets of Light": {
+   "feeds": [
+    "three",
+    "untap"
+   ],
+   "needs": [
+    "tough",
+    "double",
+    "mana"
+   ]
+  },
+  "Gift of Granite": {
+   "feeds": [
+    "one",
+    "flash"
+   ]
+  },
+  "Giver of Runes": {
+   "feeds": [
+    "evasion",
+    "protect",
+    "untap"
+   ]
+  },
+  "Grafdigger's Cage": {},
+  "Hall of Heliod's Generosity": {
+   "needs": [
+    "yard"
+   ]
+  },
+  "Hyena Umbra": {
+   "feeds": [
+    "one",
+    "protect",
+    "yard"
+   ]
+  },
+  "Idolized": {
+   "feeds": [
+    "power"
+   ],
+   "needs": [
+    "extra",
+    "double",
+    "evasion"
+   ]
+  },
+  "Land Tax": {
+   "feeds": [
+    "extra",
+    "mana",
+    "plains"
+   ],
+   "needs": [
+    "plains"
+   ]
+  },
+  "Lashknife": {
+   "feeds": [
+    "enter"
+   ],
+   "needs": [
+    "untap",
+    "plains"
+   ]
+  },
+  "Light of Promise": {
+   "feeds": [
+    "three",
+    "power"
+   ],
+   "needs": [
+    "life",
+    "double",
+    "mana"
+   ]
+  },
+  "Loran's Escape": {
+   "feeds": [
+    "protect"
+   ]
+  },
+  "Mask of Law and Grace": {
+   "feeds": [
+    "one",
+    "evasion",
+    "protect"
+   ]
+  },
+  "Military Discipline": {
+   "feeds": [
+    "one",
+    "flash"
+   ]
+  },
+  "Minimus Containment": {
+   "feeds": [
+    "three",
+    "removal"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Mistveil Plains": {
+   "needs": [
+    "yard"
+   ],
+   "feeds": [
+    "plains"
+   ]
+  },
+  "Mortal Obstinacy": {
+   "feeds": [
+    "one",
+    "yard"
+   ],
+   "needs": [
+    "evasion"
+   ]
+  },
+  "Mother of Runes": {
+   "feeds": [
+    "evasion",
+    "protect",
+    "untap"
+   ]
+  },
+  "On Thin Ice": {
+   "feeds": [
+    "one",
+    "removal",
+    "enter"
+   ],
+   "needs": [
+    "plains"
+   ]
+  },
+  "Ossification": {
+   "feeds": [
+    "removal",
+    "enter"
+   ],
+   "needs": [
+    "plains"
+   ]
+  },
+  "Pariah": {
+   "feeds": [
+    "three"
+   ],
+   "needs": [
+    "protect",
+    "tough",
+    "mana"
+   ]
+  },
+  "Pearl Medallion": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "three"
+   ]
+  },
+  "Razorgrass Ambush": {},
+  "Reconnaissance": {
+   "feeds": [
+    "extra",
+    "untap"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Remote Farm": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Replenish": {
+   "feeds": [
+    "extra"
+   ],
+   "needs": [
+    "yard",
+    "mana"
+   ]
+  },
+  "Rest in Peace": {
+   "feeds": [
+    "extra"
+   ]
+  },
+  "Restoration Magic": {
+   "feeds": [
+    "protect",
+    "life"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Roadside Reliquary": {
+   "needs": [
+    "extra",
+    "mana"
+   ]
+  },
+  "Rule of Law": {
+   "feeds": [
+    "extra"
+   ],
+   "needs": [
+    "flash"
+   ]
+  },
+  "Saving Grace": {
+   "feeds": [
+    "flash",
+    "enter"
+   ],
+   "needs": [
+    "protect"
+   ]
+  },
+  "Scavenger Grounds": {},
+  "Sentinel's Mark": {
+   "feeds": [
+    "flash",
+    "untap",
+    "life"
+   ]
+  },
+  "Serra's Sanctum": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "extra"
+   ]
+  },
+  "Shardmage's Rescue": {
+   "feeds": [
+    "one",
+    "flash",
+    "enter",
+    "protect"
+   ]
+  },
+  "Shield of Duty and Reason": {
+   "feeds": [
+    "one",
+    "evasion",
+    "protect"
+   ]
+  },
+  "Sigarda's Aid": {
+   "feeds": [
+    "flash",
+    "extra"
+   ],
+   "needs": [
+    "three",
+    "one",
+    "removal"
+   ]
+  },
+  "Skrelv, Defector Mite": {
+   "feeds": [
+    "evasion",
+    "protect",
+    "untap"
+   ]
+  },
+  "Snow-Covered Plains": {
+   "feeds": [
+    "plains"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "three"
+   ]
+  },
+  "Solid Footing": {
+   "feeds": [
+    "one",
+    "flash"
+   ],
+   "needs": [
+    "untap",
+    "tough"
+   ]
+  },
+  "Soulless Jailer": {
+   "feeds": [
+    "untap"
+   ]
+  },
+  "Spirit Mantle": {
+   "feeds": [
+    "evasion",
+    "protect"
+   ]
+  },
+  "Springleaf Drum": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "untap"
+   ]
+  },
+  "Stoneskin": {
+   "feeds": [
+    "three",
+    "flash",
+    "tough"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Stony Silence": {
+   "feeds": [
+    "extra"
+   ]
+  },
+  "Surge of Salvation": {
+   "feeds": [
+    "protect"
+   ]
+  },
+  "Temporal Isolation": {
+   "feeds": [
+    "flash",
+    "removal"
+   ]
+  },
+  "Timely Ward": {
+   "feeds": [
+    "three",
+    "flash",
+    "protect"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Triclopean Sight": {
+   "feeds": [
+    "flash",
+    "enter",
+    "untap"
+   ]
+  },
+  "Twinblade Blessing": {
+   "feeds": [
+    "three",
+    "flash",
+    "double"
+   ],
+   "needs": [
+    "power",
+    "mana"
+   ]
+  },
+  "Volatile Fault": {
+   "needs": [
+    "mana"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Cloudstone Curio",
+    "Cartouche of Solidarity",
+    "Lashknife",
+    "Light-Paws, Emperor's Voice"
+   ],
+   "text": "Cartouche brings a Warrior, which you tap to cast Lashknife for free. Curio returns each of them when the other enters. Every white mana is two casts, so two more Auras from the library."
+  },
+  {
+   "cards": [
+    "Light-Paws, Emperor's Voice",
+    "Ethereal Armor",
+    "Hyena Umbra",
+    "All That Glitters",
+    "Daybreak Coronet"
+   ],
+   "text": "With three mana on turn three: Armor finds Umbra, then Glitters finds Coronet. Light-Paws attacks as a 14/14 with first strike, vigilance and lifelink."
+  },
+  {
+   "cards": [
+    "Light-Paws, Emperor's Voice",
+    "Gauntlets of Light",
+    "Stoneskin",
+    "Twinblade Blessing"
+   ],
+   "text": "Cast Gauntlets and find Stoneskin: she has 14 toughness and deals that much. Three more mana for Twinblade Blessing makes it 28, past the 21 commander damage that kills."
+  },
+  {
+   "cards": [
+    "Pariah",
+    "Timely Ward",
+    "Light-Paws, Emperor's Voice"
+   ],
+   "text": "Cast one and find the other. All damage that would be dealt to you goes to an indestructible Light-Paws, so damage kills neither of you. With Timely Ward this works at instant speed."
+  },
+  {
+   "cards": [
+    "Lashknife",
+    "Light-Paws, Emperor's Voice",
+    "All That Glitters",
+    "Triclopean Sight"
+   ],
+   "text": "With a Plains, tap Light-Paws to cast Lashknife for free, even on the turn she arrives, and find All That Glitters. Later, find Triclopean Sight instead: it untaps her so that she can attack."
+  },
+  {
+   "cards": [
+    "Cloudstone Curio",
+    "Flickering Ward",
+    "Light-Paws, Emperor's Voice"
+   ],
+   "text": "Ward finds a one-mana Aura, and Curio returns Ward as that one enters. Each white mana is another Aura. Without Curio, Ward returns itself for one more mana."
+  },
+  {
+   "cards": [
+    "Military Discipline",
+    "Shardmage's Rescue",
+    "Light-Paws, Emperor's Voice"
+   ],
+   "text": "Answer a removal spell with Military Discipline for one mana. Light-Paws finds Shardmage's Rescue, which gives hexproof on the turn it enters, so the removal spell does nothing."
+  },
+  {
+   "cards": [
+    "Rule of Law",
+    "Sigarda's Aid",
+    "Light-Paws, Emperor's Voice"
+   ],
+   "text": "Everyone may cast one spell each turn, but the fetched Aura isn't cast. With Aid you cast an Aura on all four turns of a round: eight Auras."
+  },
+  {
+   "cards": [
+    "On Thin Ice",
+    "Ethereal Armor",
+    "Light-Paws, Emperor's Voice"
+   ],
+   "text": "One mana exiles a creature and finds Ethereal Armor. The Aura that you cast doesn't have to go on Light-Paws."
+  },
+  {
+   "cards": [
+    "Chains of Custody",
+    "Battle Mastery",
+    "Light-Paws, Emperor's Voice"
+   ],
+   "text": "Cast Battle Mastery and find Chains: it still exiles a nonland permanent as it enters, and she has double strike and ward."
+  },
+  {
+   "cards": [
+    "Battle Mastery",
+    "Light of Promise",
+    "Daybreak Coronet"
+   ],
+   "text": "With 10 power, the first hit gains 10 life and so ten counters. The second hit is for 20."
+  },
+  {
+   "cards": [
+    "Blind Obedience",
+    "Light of Promise"
+   ],
+   "text": "Pay one more for each spell: three opponents lose 1, you gain 3, and Light-Paws gets three counters."
+  },
+  {
+   "cards": [
+    "Replenish",
+    "Light-Paws, Emperor's Voice"
+   ],
+   "text": "If she died with her Auras, cast her again first. Then Replenish puts them back all at once, and you choose which ones go on her. Only Daybreak Coronet stays behind, unless a creature already has an Aura."
+  },
+  {
+   "cards": [
+    "Serra's Sanctum",
+    "Light-Paws, Emperor's Voice"
+   ],
+   "text": "Each Aura spell adds two enchantments. After three of them, the Sanctum makes at least six white mana."
+  },
+  {
+   "cards": [
+    "Stony Silence",
+    "Minimus Containment"
+   ],
+   "text": "Containment turns any nonland permanent into a Treasure. Under Stony Silence its owner can't even use it for mana."
+  },
+  {
+   "cards": [
+    "Reconnaissance",
+    "Idolized"
+   ],
+   "text": "She attacks alone and gets +1/+1 for every nonland permanent you have. After damage, but still in combat, untap her for free so that she can block."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Mother of Runes",
+    "Flickering Ward",
+    "Ethereal Armor"
+   ],
+   "text": "Don't choose white. Protection from white makes her white Auras fall off. If Flickering Ward gives it, only the Ward itself stays."
+  },
+  {
+   "cards": [
+    "Spirit Mantle",
+    "Mother of Runes",
+    "Giver of Runes",
+    "Skrelv, Defector Mite"
+   ],
+   "text": "Protection from creatures also stops your own helpers: none of the three can target Light-Paws any more."
+  },
+  {
+   "cards": [
+    "Rest in Peace",
+    "Replenish",
+    "Hall of Heliod's Generosity"
+   ],
+   "text": "Rest in Peace exiles your own Auras too, so nothing is left to bring back."
+  },
+  {
+   "cards": [
+    "Soulless Jailer",
+    "Replenish"
+   ],
+   "text": "While Jailer is in play, permanent cards can't enter from graveyards. Replenish does nothing."
+  },
+  {
+   "cards": [
+    "Stony Silence",
+    "Sol Ring",
+    "Springleaf Drum",
+    "Skrelv, Defector Mite"
+   ],
+   "text": "Stony Silence turns off your own artifacts too. Pearl Medallion and Cloudstone Curio still work."
+  },
+  {
+   "cards": [
+    "Rule of Law",
+    "Cloudstone Curio",
+    "Flickering Ward"
+   ],
+   "text": "One spell each turn ends the chains of Auras. Archon, Eidolon and Deafening Silence do the same."
+  },
+  {
+   "cards": [
+    "Light-Paws, Emperor's Voice",
+    "On Thin Ice",
+    "Ossification",
+    "Darksteel Mutation"
+   ],
+   "text": "The first two go on lands, so she can't fetch them. She could fetch Mutation, but only onto herself, where it takes her abilities. Draw these and cast them."
+  },
+  {
+   "cards": [
+    "Daybreak Coronet",
+    "Flickering Ward"
+   ],
+   "text": "Coronet needs another Aura on the same creature. If Ward was the only other one and you return it, Coronet goes to the graveyard."
+  }
+ ]
+}

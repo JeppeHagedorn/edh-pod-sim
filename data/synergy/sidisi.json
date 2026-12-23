@@ -1,0 +1,898 @@
+{
+ "themes": {
+  "oppdraw": {
+   "name": "Making an opponent draw",
+   "why": "Spells that say target player, and gifts. With six cards left in each library they kill; Ob Nixilis adds 1 damage per card."
+  },
+  "theirlib": {
+   "name": "Milling or exiling their library",
+   "why": "The other way through the last six cards of an opponent."
+  },
+  "steal": {
+   "name": "Playing their cards",
+   "why": "Cards opponents own that end up on your side. Brainstealer Dragon makes the owner lose life for each nonland one."
+  },
+  "find": {
+   "name": "Finding the key card",
+   "why": "Searches for any card: Doomsday Excruciator first, then the finisher."
+  },
+  "refill": {
+   "name": "Cards back into your library",
+   "why": "Keeps your own library from running out after Excruciator, or sets up the next card you draw."
+  },
+  "black": {
+   "name": "A burst of black mana",
+   "why": "Excruciator costs six black mana that nothing makes cheaper, and the X spells take all there is."
+  },
+  "mana": {
+   "name": "Rocks and discounts",
+   "why": "For costs with generic mana in them: Sidisi, Coveted Jewel, Brainstealer Dragon."
+  },
+  "bigmv": {
+   "name": "High mana value to sacrifice",
+   "why": "Sacrifice and Soldevi Adnate turn a creature's mana value into that much black mana."
+  },
+  "fodder": {
+   "name": "Good to sacrifice",
+   "why": "Leaves something behind when it dies, or has done its work once it entered."
+  },
+  "outlet": {
+   "name": "Sacrificing creatures",
+   "why": "Exploit, costs and edicts that let you sacrifice your own creature."
+  },
+  "enter": {
+   "name": "Strong when it enters",
+   "why": "Worth a second time, Sidisi above all."
+  },
+  "again": {
+   "name": "Return from the graveyard",
+   "why": "To the hand or straight to the battlefield, for a second enter trigger."
+  },
+  "yard": {
+   "name": "Creatures in your graveyard",
+   "why": "Mill, discards and sacrifices fill it; the cards that return creatures need it."
+  },
+  "swamp": {
+   "name": "Swamps",
+   "why": "Coffers, Stronghold, Crypt Ghast and Defile grow with every one."
+  },
+  "goodland": {
+   "name": "A land worth finding or copying",
+   "why": "Cabal Coffers and Cabal Stronghold, for the cards that fetch, copy or untap a land."
+  },
+  "devotion": {
+   "name": "Black mana symbols",
+   "why": "Permanents with two or more in the cost, for Gray Merchant."
+  },
+  "life": {
+   "name": "Life gained",
+   "why": "Pays for all the cards that cost life."
+  }
+ },
+ "cards": {
+  "Sidisi, Undead Vizier": {
+   "feeds": [
+    "find",
+    "enter",
+    "outlet",
+    "bigmv",
+    "yard",
+    "devotion"
+   ],
+   "needs": [
+    "fodder",
+    "again",
+    "mana"
+   ]
+  },
+  "Accursed Marauder": {
+   "feeds": [
+    "enter",
+    "outlet",
+    "fodder"
+   ],
+   "needs": [
+    "fodder",
+    "again"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Archenemy's Charm": {
+   "feeds": [
+    "again",
+    "life"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "Atrocious Experiment": {
+   "feeds": [
+    "oppdraw",
+    "theirlib",
+    "yard"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Barren Moor": {
+   "needs": [
+    "refill"
+   ]
+  },
+  "Beamsaw Prospector": {
+   "feeds": [
+    "fodder",
+    "swamp"
+   ],
+   "needs": [
+    "outlet"
+   ]
+  },
+  "Black Sun's Zenith": {
+   "feeds": [
+    "refill"
+   ],
+   "needs": [
+    "black"
+   ]
+  },
+  "Blasphemous Edict": {
+   "feeds": [
+    "outlet",
+    "yard"
+   ],
+   "needs": [
+    "fodder",
+    "mana"
+   ]
+  },
+  "Blood Beckoning": {
+   "feeds": [
+    "again"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "Blood Pact": {
+   "feeds": [
+    "oppdraw"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Boggart Trawler": {
+   "feeds": [
+    "fodder"
+   ]
+  },
+  "Bojuka Bog": {},
+  "Bone Shards": {
+   "feeds": [
+    "outlet",
+    "yard"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Brainstealer Dragon": {
+   "feeds": [
+    "theirlib",
+    "steal",
+    "bigmv",
+    "devotion"
+   ],
+   "needs": [
+    "steal",
+    "mana"
+   ]
+  },
+  "Cabal Coffers": {
+   "feeds": [
+    "black",
+    "goodland"
+   ],
+   "needs": [
+    "swamp",
+    "find"
+   ]
+  },
+  "Cabal Stronghold": {
+   "feeds": [
+    "black",
+    "goodland"
+   ],
+   "needs": [
+    "swamp"
+   ]
+  },
+  "Charcoal Diamond": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Commander's Sphere": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Consumed by Greed": {
+   "feeds": [
+    "again",
+    "oppdraw"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "Coveted Jewel": {
+   "feeds": [
+    "black",
+    "oppdraw"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Crypt Ghast": {
+   "feeds": [
+    "black",
+    "life"
+   ],
+   "needs": [
+    "swamp"
+   ]
+  },
+  "Culling the Weak": {
+   "feeds": [
+    "black",
+    "outlet"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Cunning Rhetoric": {
+   "feeds": [
+    "theirlib",
+    "steal"
+   ]
+  },
+  "Damnable Pact": {
+   "feeds": [
+    "oppdraw"
+   ],
+   "needs": [
+    "black",
+    "life"
+   ]
+  },
+  "Decorum Dissertation": {
+   "feeds": [
+    "oppdraw"
+   ],
+   "needs": [
+    "mana",
+    "life"
+   ]
+  },
+  "Defile": {
+   "needs": [
+    "swamp"
+   ]
+  },
+  "Deserted Temple": {
+   "feeds": [
+    "black"
+   ],
+   "needs": [
+    "goodland"
+   ]
+  },
+  "Disentomb": {
+   "feeds": [
+    "again"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "Doombot Harbinger": {
+   "feeds": [
+    "fodder",
+    "yard",
+    "again",
+    "enter"
+   ],
+   "needs": [
+    "outlet",
+    "again",
+    "yard"
+   ]
+  },
+  "Doomsday Excruciator": {
+   "feeds": [
+    "bigmv",
+    "devotion"
+   ],
+   "needs": [
+    "find",
+    "black",
+    "oppdraw",
+    "theirlib",
+    "refill",
+    "outlet"
+   ]
+  },
+  "Everflowing Chalice": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Expedition Map": {
+   "needs": [
+    "goodland"
+   ]
+  },
+  "Exsanguinate": {
+   "feeds": [
+    "life"
+   ],
+   "needs": [
+    "black",
+    "find"
+   ]
+  },
+  "Faller's Faithful": {
+   "feeds": [
+    "oppdraw",
+    "enter",
+    "fodder"
+   ],
+   "needs": [
+    "again"
+   ]
+  },
+  "Feed the Swarm": {
+   "needs": [
+    "life"
+   ]
+  },
+  "Feign Death": {
+   "feeds": [
+    "again"
+   ],
+   "needs": [
+    "enter",
+    "outlet"
+   ]
+  },
+  "Fell Stinger": {
+   "feeds": [
+    "oppdraw",
+    "enter",
+    "outlet",
+    "fodder"
+   ],
+   "needs": [
+    "fodder",
+    "again",
+    "life"
+   ]
+  },
+  "Fell the Profane": {},
+  "Flare of Malice": {
+   "feeds": [
+    "outlet"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Go for the Throat": {},
+  "Gonti, Lord of Luxury": {
+   "feeds": [
+    "theirlib",
+    "steal",
+    "enter",
+    "fodder",
+    "devotion"
+   ],
+   "needs": [
+    "again"
+   ]
+  },
+  "Gray Merchant of Asphodel": {
+   "feeds": [
+    "enter",
+    "life",
+    "bigmv",
+    "devotion"
+   ],
+   "needs": [
+    "devotion",
+    "again",
+    "mana"
+   ]
+  },
+  "Heartless Summoning": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "High Market": {
+   "feeds": [
+    "outlet",
+    "life"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Imp's Mischief": {
+   "needs": [
+    "life"
+   ]
+  },
+  "Infernal Grasp": {
+   "needs": [
+    "life"
+   ]
+  },
+  "Insatiable Avarice": {
+   "feeds": [
+    "find",
+    "oppdraw"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Inside Information": {
+   "feeds": [
+    "theirlib",
+    "steal"
+   ],
+   "needs": [
+    "black",
+    "life"
+   ]
+  },
+  "Jet Medallion": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Meathook Massacre II": {
+   "feeds": [
+    "outlet",
+    "again",
+    "steal",
+    "devotion"
+   ],
+   "needs": [
+    "enter",
+    "fodder",
+    "black",
+    "life",
+    "find",
+    "outlet"
+   ]
+  },
+  "Mortuary Mire": {
+   "feeds": [
+    "refill"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Myriad Landscape": {
+   "feeds": [
+    "swamp"
+   ]
+  },
+  "Night's Whisper": {
+   "needs": [
+    "life",
+    "refill"
+   ]
+  },
+  "Not Dead After All": {
+   "feeds": [
+    "again"
+   ],
+   "needs": [
+    "enter",
+    "outlet"
+   ]
+  },
+  "Ob Nixilis, the Hate-Twisted": {
+   "feeds": [
+    "oppdraw",
+    "devotion"
+   ],
+   "needs": [
+    "oppdraw",
+    "mana"
+   ]
+  },
+  "Outrageous Robbery": {
+   "feeds": [
+    "theirlib",
+    "steal"
+   ],
+   "needs": [
+    "black"
+   ]
+  },
+  "Pact of the Serpent": {
+   "feeds": [
+    "oppdraw"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Realmbreaker, the Invasion Tree": {
+   "feeds": [
+    "theirlib",
+    "mana"
+   ],
+   "needs": [
+    "theirlib"
+   ]
+  },
+  "Sacrifice": {
+   "feeds": [
+    "black",
+    "outlet"
+   ],
+   "needs": [
+    "bigmv"
+   ]
+  },
+  "Scavenger Regent": {
+   "feeds": [
+    "refill"
+   ],
+   "needs": [
+    "black"
+   ]
+  },
+  "Scrounge for Eternity": {
+   "feeds": [
+    "again",
+    "outlet",
+    "swamp"
+   ],
+   "needs": [
+    "yard",
+    "enter",
+    "fodder"
+   ]
+  },
+  "Sign in Blood": {
+   "feeds": [
+    "oppdraw"
+   ],
+   "needs": [
+    "life"
+   ]
+  },
+  "Soldevi Adnate": {
+   "feeds": [
+    "black",
+    "outlet"
+   ],
+   "needs": [
+    "bigmv"
+   ]
+  },
+  "Solemn Simulacrum": {
+   "feeds": [
+    "fodder",
+    "enter",
+    "swamp"
+   ],
+   "needs": [
+    "outlet",
+    "again"
+   ]
+  },
+  "Sudden Spoiling": {},
+  "Swamp": {
+   "feeds": [
+    "swamp"
+   ]
+  },
+  "Takenuma, Abandoned Mire": {
+   "feeds": [
+    "again",
+    "yard"
+   ],
+   "needs": [
+    "yard",
+    "enter"
+   ]
+  },
+  "The Unicomplex": {
+   "feeds": [
+    "refill"
+   ],
+   "needs": [
+    "yard"
+   ]
+  },
+  "Thespian's Stage": {
+   "feeds": [
+    "black"
+   ],
+   "needs": [
+    "goodland"
+   ]
+  },
+  "Troll of Khazad-dûm": {
+   "feeds": [
+    "swamp",
+    "yard",
+    "bigmv"
+   ]
+  },
+  "Troop of Ponies": {
+   "feeds": [
+    "swamp"
+   ]
+  },
+  "Undercity Informer": {
+   "feeds": [
+    "outlet",
+    "theirlib",
+    "yard"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Underdark Rift": {},
+  "Unscrupulous Contractor": {
+   "feeds": [
+    "oppdraw",
+    "enter",
+    "outlet",
+    "fodder"
+   ],
+   "needs": [
+    "fodder",
+    "again",
+    "life"
+   ]
+  },
+  "Urza's Cave": {
+   "needs": [
+    "goodland"
+   ]
+  },
+  "Vesuva": {
+   "feeds": [
+    "black"
+   ],
+   "needs": [
+    "goodland"
+   ]
+  },
+  "War Room": {
+   "needs": [
+    "refill"
+   ]
+  },
+  "Witch's Cottage": {
+   "feeds": [
+    "swamp",
+    "refill"
+   ],
+   "needs": [
+    "swamp",
+    "yard"
+   ]
+  },
+  "Withering Torment": {
+   "needs": [
+    "life"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Sidisi, Undead Vizier",
+    "Sacrifice",
+    "Doomsday Excruciator"
+   ],
+   "text": "Seven mana for both in one turn. Sidisi exploits a small creature and finds Excruciator. Then Sacrifice turns Sidisi into five black mana, one more Swamp pays for Excruciator, and everyone is down to six cards."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Atrocious Experiment",
+    "Sign in Blood"
+   ],
+   "text": "Experiment takes four cards from a library of six: two milled, two drawn. Sign in Blood takes the last two. That opponent loses at the next draw step, for five mana."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Sacrifice",
+    "Outrageous Robbery",
+    "Damnable Pact"
+   ],
+   "text": "Cast Excruciator, let its trigger resolve, then Sacrifice it for six black mana. With nine mana in all, Robbery for 6 takes an opponent's whole library. With ten, Damnable Pact for 7 kills at once."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "High Market"
+   ],
+   "text": "Cast Excruciator, then sacrifice it before your next upkeep. If nobody draws extra cards, each opponent draws from an empty library in the turns just before you would. You only have to survive."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Decorum Dissertation"
+   ],
+   "text": "Dissertation cast earlier gives a free copy in each of your turns. Aim it at one opponent after Excruciator: with their own draws, six cards are gone after the second copy, and the next draw kills."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Coveted Jewel"
+   ],
+   "text": "An opponent who attacks you and isn't blocked has to draw three cards along with the Jewel. After Excruciator that is half a library, and the next player who takes the Jewel draws three too."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Faller's Faithful",
+    "Ob Nixilis, the Hate-Twisted"
+   ],
+   "text": "Removal that gives its victim two cards is a drawback until Excruciator. Then it takes a creature and a third of the library, and Ob Nixilis deals 1 for each card drawn."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Undercity Informer"
+   ],
+   "text": "For one mana and a creature, a player mills until a land. Six cards hold few lands, so two or three activations often finish a library. If no land is left, one is enough."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Black Sun's Zenith"
+   ],
+   "text": "Zenith shuffles itself back into your library as it resolves. While everyone else runs dry, each cast gives you one more card to draw, and it is another sweeper."
+  },
+  {
+   "cards": [
+    "Sidisi, Undead Vizier",
+    "Feign Death",
+    "Not Dead After All"
+   ],
+   "text": "With the exploit trigger waiting, cast Feign Death or Not Dead After All on Sidisi and let her exploit herself. You search, she comes back, and exploits again: two searches for one extra black mana, with no other creature needed."
+  },
+  {
+   "cards": [
+    "Sidisi, Undead Vizier",
+    "Scrounge for Eternity"
+   ],
+   "text": "Let Sidisi exploit herself and leave her in the graveyard instead of the command zone. For three mana and any creature or artifact, Scrounge returns her: she can search again, without the extra commander tax."
+  },
+  {
+   "cards": [
+    "Meathook Massacre II",
+    "Gray Merchant of Asphodel",
+    "Doomsday Excruciator"
+   ],
+   "text": "Cast Massacre with X = 1 for six mana and sacrifice Gray Merchant to it. For 3 life it returns, and with the four black symbols of Massacre it drains each opponent for 6. With Excruciator out it is 12."
+  },
+  {
+   "cards": [
+    "Meathook Massacre II",
+    "Blasphemous Edict",
+    "Brainstealer Dragon"
+   ],
+   "text": "Edict takes up to thirteen creatures from each player, for one black mana if there are thirteen in all. Pay 3 life and return the Dragon first. For each creature card, opponents then pay 3 life or lose it to you, and its mana value in life as well."
+  },
+  {
+   "cards": [
+    "Heartless Summoning",
+    "Doombot Harbinger"
+   ],
+   "text": "Harbinger costs one mana and dies at once. Let the mill of four resolve first, then exile Harbinger to return any creature card, even one just milled."
+  },
+  {
+   "cards": [
+    "Cabal Coffers",
+    "Deserted Temple",
+    "Exsanguinate"
+   ],
+   "text": "With eight Swamps, Coffers and Temple: the Swamps make 8, Coffers twice adds 16, and the activations cost 5. The 19 left are an Exsanguinate for 17 from each opponent."
+  },
+  {
+   "cards": [
+    "Sidisi, Undead Vizier",
+    "Meathook Massacre II"
+   ],
+   "text": "With Massacre out, Sidisi can exploit herself. Pay 3 life and she returns to exploit again, so you search twice. If she exploits herself again she is exiled, and can go back to the command zone."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Night's Whisper",
+    "Coveted Jewel"
+   ],
+   "text": "Your library has six cards too, and Excruciator makes you draw two a turn. You lose at the fourth upkeep, sooner if you draw more yourself. Play the Jewel before it, and aim draw spells at opponents."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Jet Medallion",
+    "Heartless Summoning"
+   ],
+   "text": "The discounts only take off generic mana. Excruciator costs six black mana whatever you have out."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Meathook Massacre II",
+    "Feign Death"
+   ],
+   "text": "Excruciator only shrinks the libraries if it was cast. Returned to the battlefield it is just a 6/6 flyer. Disentomb and the other cards that return it to your hand do work."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Sidisi, Undead Vizier"
+   ],
+   "text": "After Excruciator, Sidisi can only search the last six cards. Find the finisher before you cast it."
+  },
+  {
+   "cards": [
+    "Doomsday Excruciator",
+    "Scrounge for Eternity"
+   ],
+   "text": "Scrounge stops at mana value 5, so it can't return Excruciator, the Troll or Brainstealer Dragon."
+  },
+  {
+   "cards": [
+    "Heartless Summoning",
+    "Troop of Ponies",
+    "Undercity Informer"
+   ],
+   "text": "Heartless Summoning kills everything with 1 toughness as it enters. Ponies die before they can tap for lands, and there are fewer bodies left to exploit or feed to Informer."
+  },
+  {
+   "cards": [
+    "Realmbreaker, the Invasion Tree",
+    "Sidisi, Undead Vizier"
+   ],
+   "text": "There is no Praetor in this deck, so Realmbreaker's ten mana ability finds nothing. It is here to mill and to take lands."
+  }
+ ]
+}
