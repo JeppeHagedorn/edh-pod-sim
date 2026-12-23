@@ -30,6 +30,8 @@ const BIG: usize = 60;
 /// How many copies may be made within one copy: with dozens of triggers waiting, trials within trials would never end.
 const TRIAL_LIMIT: u32 = 60;
 thread_local! { static TRIALS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+// permanents copied so far: how much work a search has been (not a clock, so that a seed always gives the same game)
+thread_local! { pub(crate) static COPIED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
 fn life_value(l: i32) -> f32 {
     3.0 * (l.max(0) as f32).sqrt()
 }
@@ -39,6 +41,7 @@ impl Game {
         let mut g = self.shallow();
         g.depth += 1;
         TRIALS.with(|t| t.set(if self.depth == 0 { 0 } else { t.get() + 1 }));
+        COPIED.with(|t| t.set(t.get() + self.bf.len() as u64));
         g.hidden = true;
         g.mc = None;
         g.rng.0 ^= 0xD1B54A32D192ED03;
@@ -1160,6 +1163,7 @@ impl Game {
             if a == Action::Pass || self.over { return }
             if self.mc.is_none() && (self.better_after_combat(p, a) || self.better_kept(p, a) || self.better_copied(p, a)) { return }
             let a = self.stack_first(p, a, &r).unwrap_or(a);
+            let a = self.cast_first(p, a, &r).unwrap_or(a);
             self.act(p, a);
         }
     }

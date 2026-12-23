@@ -363,10 +363,12 @@ fn gorger_shares_a_type_or_not() {
     t.put(0, "Sensation Gorger", 1);
     for q in 0..4 { t.0.pl[q].hand.clear() }
     t.hand(1, "Mountain");
-    library(&mut t, 0, &["Swamp", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp"]);
+    library(&mut t, 0, &["Swamp"; 30]);
     t.0.begin_turn();
     assert_eq!((t.0.pl[0].hand.len(), t.0.pl[1].hand.len()), (1, 1));
-    library(&mut t, 0, &[KRENKO, "Swamp", "Swamp", "Swamp", "Swamp", "Swamp"]);
+    let mut l = ["Swamp"; 30]; // (long enough that nobody saves cards)
+    l[0] = KRENKO;
+    library(&mut t, 0, &l);
     t.0.pl[0].hand.clear();
     t.0.begin_turn();
     // an empty hand against one card: four new ones each
@@ -514,6 +516,37 @@ fn snoop_combos() {
     }
 }
 #[test]
+fn snoop_and_grenzo_dig_for_the_payoff() {
+    let name = "Conspicuous Snoop copies itself for mana, Grenzo digs for the payoff";
+    let make = |skip: usize| {
+        let mut t = w(1);
+        for (i, n) in [SNOOP, PROSPECTOR, "Grenzo, Dungeon Warden"].into_iter().enumerate() { if i != skip { t.put(0, n, 1); } }
+        library(&mut t, 0, &[if skip == 3 { "Swamp" } else { KIKI }, "Swamp", if skip == 4 { "Swamp" } else { "Sling-Gang Lieutenant" }, "Swamp"]);
+        t
+    };
+    let mut t = make(99);
+    let k = combo(&t, name);
+    for skip in 0..5 { assert!(!make(skip).0.combo_ready(0, k), "without piece {skip}") }
+    assert!(t.0.combo_ready(0, k));
+    t.0.main_phase();
+    assert!(t.0.over && t.0.pl[0].alive);
+    let mut t = make(99);
+    t.put(2, "Swamp", 2);
+    t.hand(2, "Go for the Throat");
+    t.0.act(0, Action::Combo(k));
+    assert!(!t.0.over);
+}
+#[test]
+fn spells_come_before_krenko() {
+    let mut t = w(2);
+    t.put(0, KRENKO, 1);
+    t.hand(0, PROSPECTOR);
+    t.hand(0, "Goblin Lackey");
+    t.0.pl[0].cmd_zone = false;
+    t.0.main_phase();
+    assert_eq!(t.n(0, GOBLIN), 3);
+}
+#[test]
 fn a_summoning_sick_snoop_waits() {
     let mut t = w(1);
     let s = t.put(0, SNOOP, 1);
@@ -608,6 +641,8 @@ fn goblins_are_sacrificed_for_the_mana_of_muxus() {
         t.put(0, PROSPECTOR, 1);
         t.put(0, GOBLIN, 2);
         t.0.pl[0].library = vec![t.c("Goblin Warchief"), t.c("Goblin Chieftain"), t.c("Krenko, Mob Boss"), t.c("Goblin Matron"), t.c("Pashalik Mons"), t.c("Sling-Gang Lieutenant"), t.c("Goblin Ringleader")];
+        let deep = vec![t.c("Swamp"); 20];
+        t.0.pl[0].library.splice(0..0, deep);
         t.hand(0, "Muxus, Goblin Grandee");
         t.0.pl[0].cmd_zone = false;
         t.0.main_phase();
