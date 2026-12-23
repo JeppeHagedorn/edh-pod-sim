@@ -777,7 +777,11 @@ impl Game {
         };
         opts.into_iter().max_by(|a, b| v(&a.0, a.1).total_cmp(&v(&b.0, b.1))).map(|o| o.0)
     }
-    pub fn actions(&self, p: u8, instant: bool) -> Vec<Action> {
+    pub fn actions(&self, p: u8, instant: bool) -> Vec<Action> { self.actions_of(p, instant, self.is_human(p)) }
+    /// What p can do now. `full`: everything for a person, not only what is worth a pilot's trial.
+    pub fn actions_of(&self, p: u8, instant: bool, full: bool) -> Vec<Action> {
+        const MOST: i32 = 20;
+        let kind = |id: u32| { let m = &self.bf[self.idx(id).unwrap()]; (m.card, m.p, if full { (m.t, m.tapped, m.sick, m.counters, m.charge, m.dmg, self.bf.iter().any(|a| a.attached == id).then_some(id)) } else { Default::default() }) };
         let q = &self.pl[p as usize];
         let mut out: Vec<Action> = vec![];
         let mut seen: Vec<CardId> = vec![];
@@ -804,32 +808,33 @@ impl Game {
             if d.cost.x > 0 {
                 let m = self.max_x(p, c, f);
                 if m < 1 && !d.r.zero_x { continue }
-                xs = if d.types & CREATURE != 0 { vec![m] } else { (1 - d.r.zero_x as i32..=m.min(8)).collect() };
-                if d.r.big_x { self.more_x(p, m, &mut xs) }
+                xs = if d.types & CREATURE != 0 && !full { vec![m] } else { (1 - d.r.zero_x as i32..=m.min(if full { MOST } else { 8 })).collect() };
+                if d.r.big_x || full && m > MOST { self.more_x(p, m, &mut xs) }
             } else if d.r.life_x {
                 // only what kills something more
                 xs = self.bf.iter().filter(|m| m.types & CREATURE != 0).map(|m| m.t).filter(|&t| t > 0 && t < q.life).collect();
+                if full { xs = (1..q.life.min(MOST + 1)).collect() }
                 xs.sort();
                 xs.dedup();
             } else if d.r.sac_x {
                 let n = self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() as i32;
                 xs = [0, 1, 2, 3, 4, 6, 9, 14, n].into_iter().filter(|&k| k <= n).collect();
                 xs.dedup();
+                if full { xs = (0..=n).collect() }
             } else if d.r.kicker.is_some() || d.r.alt.is_some() || d.r.other.is_some() {
                 xs = vec![0, 1];
             } else if !d.r.spree.is_empty() {
                 xs = (1..1 << d.r.spree.len()).collect();
             } else if let Some(k) = &d.r.sac_cost {
                 xs = vec![];
-                let mut kinds: Vec<(CardId, i32)> = vec![];
+                let mut kinds = vec![];
                 for id in self.victims(p, k) {
-                    let o = &self.bf[self.idx(id).unwrap()];
-                    if kinds.len() < 8 && !kinds.contains(&(o.card, o.p)) { kinds.push((o.card, o.p)); xs.push(id as i32) }
+                    if (full || kinds.len() < 8) && !kinds.contains(&kind(id)) { kinds.push(kind(id)); xs.push(id as i32) }
                 }
             } else if !d.r.pick_one.is_empty() {
                 xs = (1..=d.r.pick_one.len() as i32).collect();
                 if d.r.or_discard { xs.push(0) }
-            } else if d.r.modes > 1 && self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() >= 4 {
+            } else if d.r.modes > 1 && (full || self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() >= 4) {
                 xs = (1..=d.r.modes).collect();
             } else if d.r.chapters.len() > 1 && !d.r.in_order {
                 xs = (1..=d.r.chapters.len() as i32).collect();
@@ -838,7 +843,7 @@ impl Game {
                 let a = Action::Cast(f, x);
                 if self.legal(p, a) { out.push(a) }
             }
-            if d.omen.is_some() && !instant { out.extend((1..=8).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
+            if d.omen.is_some() && !instant { out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
         }
         let mut best: Vec<(f32, u32)> = vec![];
         for (i, m) in self.bf.iter().enumerate() {
@@ -849,22 +854,21 @@ impl Game {
             for (k, a) in self.acts(m).iter().enumerate() {
                 let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. } | Fx::CopyTrigger | Fx::Counter { .. }) => false,
                     // a token for one turn: rather at the last end step, so that it stays for this player's turn
-                    Some(Fx::Mirror) => !self.end_step || self.opps(self.active).first() == Some(&p),
+                    Some(Fx::Mirror) => full || !self.end_step || self.opps(self.active).first() == Some(&p),
                     // a shield: for a fight, or in answer to removal
-                    Some(Fx::Regenerate { .. }) => !self.fights.is_empty(), _ => true };
+                    Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(), _ => true };
                 if a.combat || !useful || (instant && a.sorcery) { continue }
                 let mut xs = vec![0];
-                if a.cost.x > 0 { xs = (0..=8).collect() }
-                if a.cost.ex { xs = (1..=q.energy.min(12)).collect() }
+                if a.cost.x > 0 { xs = (0..=if full { MOST } else { 8 }).collect() }
+                if a.cost.ex { xs = (1..=q.energy.min(if full { 60 } else { 12 })).collect() }
                 if a.charge_x { xs = (1..=m.charge).collect() }
                 if let Some(f) = a.sac_f.as_ref().filter(|f| matches!(f.n, Num::Lit(1))) {
                     // each different creature that could be sacrificed, up to six
-                    let mut kinds: Vec<(CardId, i32)> = vec![];
+                    let mut kinds = vec![];
                     xs = vec![];
                     for id in self.fodder(p, f, m.id) {
-                        let o = &self.bf[self.idx(id).unwrap()];
-                        if kinds.len() < 6 && !kinds.contains(&(o.card, o.p)) {
-                            kinds.push((o.card, o.p));
+                        if (full || kinds.len() < 6) && !kinds.contains(&kind(id)) {
+                            kinds.push(kind(id));
                             xs.push(id as i32);
                         }
                     }
@@ -874,7 +878,7 @@ impl Game {
                     let mut kinds = self.crew_of(p, m.id);
                     kinds.dedup_by_key(|c| (c.0, c.1, c.2));
                     let done = d.r.station.as_ref().map_or(false, |s| m.charge >= s.n) && !d.r.mana.iter().any(|a| a.per_charge);
-                    xs = if done { vec![] } else { kinds.iter().rev().take(8).map(|c| c.3 as i32).collect() };
+                    xs = if done { vec![] } else { kinds.iter().rev().take(if full { usize::MAX } else { 8 }).map(|c| c.3 as i32).collect() };
                 }
                 for x in xs {
                     let a = Action::Ability(m.id, k as u8, x);
@@ -900,7 +904,7 @@ impl Game {
         for (i, &c) in q.hand.iter().enumerate() {
             for (k, a) in self.def(c).r.act.iter().enumerate() {
                 if a.zone == Zone::Hand && a.cost.x > 0 {
-                    out.extend((1..=8).map(|x| Action::HandAbilityX(i, k as u8, x)).take_while(|&h| self.legal(p, h)));
+                    out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::HandAbilityX(i, k as u8, x)).take_while(|&h| self.legal(p, h)));
                     continue;
                 }
                 let h = Action::HandAbility(i, k as u8);
@@ -911,14 +915,14 @@ impl Game {
         if !instant {
             best.sort_by(|a, b| b.0.total_cmp(&a.0));
             for m in self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.equip.is_some()) {
-                for (_, t) in best.iter().take(3) {
+                for (_, t) in best.iter().take(if full { usize::MAX } else { 3 }) {
                     let a = Action::Equip(m.id, *t);
                     if self.legal(p, a) { out.push(a) }
                 }
                 let off = Action::Equip(m.id, 0);
-                if m.attached != 0 && self.phase == Phase::Main2 && self.legal(p, off) { out.push(off) }
+                if m.attached != 0 && (full || self.phase == Phase::Main2) && self.legal(p, off) { out.push(off) }
                 // Skullclamp: something it kills
-                if let Some(Num::Lit(k)) = self.def(m.card).r.equip.as_ref().map(|q| &q.t) {
+                if let Some(Num::Lit(k)) = self.def(m.card).r.equip.as_ref().map(|q| &q.t).filter(|_| !full) {
                     if let Some(t) = best.iter().rev().take(best.len().saturating_sub(3)).find(|x| *k < 0 && self.idx(x.1).is_some_and(|i| self.bf[i].t + k <= 0)) {
                         let a = Action::Equip(m.id, t.1);
                         if self.legal(p, a) { out.push(a) }

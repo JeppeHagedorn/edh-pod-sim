@@ -20,7 +20,7 @@ impl Game {
         let me = c.ctrl;
         match fx {
             Fx::Aim { f, own, may, fx } => {
-                let all = self.aims(f, *own, c);
+                let all = self.or_all(me, self.aims(f, *own, c), |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id));
                 if all.is_empty() {
                     self.pl[me as usize].no_target = true;
                     return;
@@ -30,7 +30,8 @@ impl Game {
                     let mut c = Ctx { ctrl: me, src, it: g.view(i), that, x, n, used: vec![], counting: false };
                     g.run(fx, &mut c);
                 };
-                let k = self.try_each(me, all.len() + *may as usize, go);
+                let title = self.titled(me, || self.target_words(fx, c));
+                let k = self.ask_each(me, &title, Some(src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go);
                 let Some(&id) = all.get(k) else { return };
                 let i = self.idx(id).unwrap();
                 say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -65,7 +66,7 @@ impl Game {
                 self.place = Some(Place::Library);
                 self.enter(self.db.index["Manifest 2/2"], q, q, 0, false, false, None);
             },
-            Fx::TurnInto { name, to } => for id in self.sel_perms(to, c) {
+            Fx::TurnInto { name, to } => for id in self.aim_perms("Change which #?", to, c) {
                 let Some(i) = self.idx(id) else { continue };
                 let new = self.db.index[name];
                 say!(self, "    {} becomes {name}", self.def(self.bf[i].card).name);
@@ -81,7 +82,7 @@ impl Game {
                     say!(self, "    {} is turned face up", self.def(o).name);
                 }
             },
-            Fx::PhaseOut { to } => for id in self.sel_perms(to, c) {
+            Fx::PhaseOut { to } => for id in self.aim_perms("Which # phases out?", to, c) {
                 let Some(i) = self.idx(id) else { continue };
                 let (ctrl, value) = (self.bf[i].ctrl, self.perm_value(i));
                 say!(self, "    {} phases out", self.def(self.bf[i].card).name);
@@ -99,7 +100,7 @@ impl Game {
                     g.leave(i, How::Exile);
                 };
                 if all.is_empty() { return }
-                let k = self.try_each(me, all.len(), go);
+                let k = self.ask_each(me, "Return whose commander to the command zone?", Some(c.src.card), all.len(), |_, k| Pick::Player(all[k]), go);
                 if all[k] != me { go(self, k) }
             }
             Fx::Tutor { f, gy, to, may } => {
@@ -113,7 +114,7 @@ impl Game {
                 cards.retain(|&k| self.fits(f, &self.card_view(k, me), me, 0));
                 // giving up a draw for it: what the card would do now counts, except in a trial
                 let least = if self.depth > 0 || self.playout { 1.5 } else { 2.5 };
-                let title = if *gy { "Return a card from your graveyard" } else { "Search for a card" };
+                let title = match (*gy, to) { (true, _) => "Return which card from your graveyard?", (_, Spot::Hand) => "Put which card from your library into your hand?", (_, Spot::Graveyard) => "Put which card from your library into your graveyard?", _ => "Put which card from your library near its top?" };
                 let best = self.choose_card(me, title, Some(c.src.card), *may, &cards, |g| {
                     let best = if *may && cards.len() == 1 && least > 2.0 { Some((0, g.card_gain(me, cards[0]))) } else { g.pick_card(me, &cards) };
                     best.filter(|b| !*may || b.1 >= least).map(|b| b.0)
@@ -155,7 +156,7 @@ impl Game {
                 let mut own: Vec<(f32, CardId, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.sacrificable(i)).map(|i| (self.perm_value(i), self.bf[i].card, self.bf[i].id)).collect();
                 own.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
                 let mut seen: Vec<CardId> = vec![];
-                own.retain(|x| !seen.contains(&x.1) && { seen.push(x.1); seen.len() <= 4 });
+                if !self.is_human(q) { own.retain(|x| !seen.contains(&x.1) && { seen.push(x.1); seen.len() <= 4 }) }
                 let pays = self.can_pay(q, cost, None, 0) as usize;
                 let go = |g: &mut Game, k: usize| if k < pays {
                     say!(g, "    {} pays {}", g.name(q), cost.mv());
@@ -164,7 +165,8 @@ impl Game {
                     say!(g, "    {} sacrifices {}", g.name(q), g.def(g.bf[i].card).name);
                     g.leave(i, How::Sacrifice);
                 };
-                let k = self.try_each(q, own.len() + pays, go);
+                let show = |_: &Game, k: usize| own.get(k.wrapping_sub(pays)).map_or_else(|| Pick::Text(format!("Pay {}", cost_text(cost))), |x| Pick::Perm(x.2));
+                let k = self.ask_each(q, "Pay, or sacrifice which #?", Some(c.src.card), own.len() + pays, show, go);
                 go(self, k);
             },
             Fx::BaseAll { f, n } => {

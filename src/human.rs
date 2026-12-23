@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 /// More options than this aren't all tried for the hint.
 const HINTED: usize = 16;
+/// The same question comes this often in a turn before it offers to leave the rest to the pilot.
+const PATIENCE: usize = 3;
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub enum Move {
@@ -126,6 +128,12 @@ pub struct Human {
     pub skip: Option<(Pause, u32)>,
     /// `Move::Same`: the turn, title, card, options and answer
     pub same: Vec<(u32, String, Option<CardId>, Vec<Opt>, Vec<usize>)>,
+    /// the question (turn, title, card), how often it came this turn, and whether the pilot answers it from now on
+    pub crowd: Vec<(u32, String, Option<CardId>, usize, bool)>,
+    /// targets chosen for the spell or ability that resolves now (its card, what it may target): more of its effects are about the same ones
+    pub aimed: Vec<(CardId, String, u32)>,
+    /// a loop or combo of the person's runs by itself
+    pub busy: bool,
     /// tests: answers by itself, and keeps the questions
     pub auto: Option<(Auto, Vec<Ask>)>,
 }
@@ -133,7 +141,7 @@ pub struct Human {
 pub enum Auto { Hints, Random(Rng) }
 impl Human {
     pub fn new(seat: u8, moves: Vec<Move>) -> Human {
-        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], skip: None, same: vec![], auto: None }
+        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, auto: None }
     }
 }
 impl Auto {
@@ -200,7 +208,7 @@ impl Game {
         }
     }
     pub fn is_human(&self, p: u8) -> bool {
-        self.depth == 0 && self.human.as_ref().map_or(false, |h| h.seat == p)
+        self.depth == 0 && self.human.as_ref().map_or(false, |h| h.seat == p && !h.busy)
     }
     /// The person's next move, or the question: then the game is over as far as everything that still runs is concerned.
     fn decide(&mut self, ask: impl FnOnce(&Game) -> Ask) -> Option<Move> {
@@ -258,9 +266,17 @@ impl Game {
         let (n, max) = (of.len(), max.min(of.len()));
         let min = min.min(max);
         if self.over || !self.is_human(p) || max == 0 || min == max && (min == n || of.iter().all(|x| self.alike(x, &of[0]))) { return hint(self) }
-        let options: Vec<Opt> = of.iter().map(|x| self.tell(x)).collect();
-        let turn = self.turn;
-        if let Some(s) = self.human.as_ref().and_then(|h| h.same.iter().find(|s| s.0 == turn && s.1 == title && s.2 == about && s.3 == options && (min..=max).contains(&s.4.len()))) { return s.4.clone() }
+        let mut options: Vec<Opt> = of.iter().map(|x| self.tell(x)).collect();
+        let (turn, title) = (self.turn, &title.replace('#', self.noun(of))[..]);
+        if let Some(s) = self.human.as_ref().and_then(|h| h.same.iter().find(|s| s.0 == turn && s.1 == title && s.2 == about && s.3[..] == options[..] && (min..=max).contains(&s.4.len()))) { return s.4.clone() }
+        // triggers that come by the dozen
+        let crowd = &mut self.human.as_mut().unwrap().crowd;
+        crowd.retain(|c| c.0 == turn);
+        let at = crowd.iter().position(|c| c.1 == title && c.2 == about).unwrap_or_else(|| { crowd.push((turn, title.into(), about, 0, false)); crowd.len() - 1 });
+        if crowd[at].4 { return hint(self) }
+        crowd[at].3 += 1;
+        let rest = max == 1 && crowd[at].3 > PATIENCE;
+        if rest { options.push(Opt { text: Some("Let the pilot choose for the rest of this turn".into()), ..Opt::default() }) }
         let mut hint = Some(hint);
         let mut plan = None;
         let m = self.decide(|g| {
@@ -269,7 +285,12 @@ impl Game {
             Ask::Pick { title: title.into(), card: about, options: options.clone(), min, max, hint: h }
         });
         let again = matches!(m, Some(Move::Same(_)));
+        if rest { options.pop(); }
         match m {
+            Some(Move::Pick(v) | Move::Same(v)) if rest && v == [n] => {
+                if let Some(h) = &mut self.human { h.crowd[at].4 = true }
+                plan.unwrap_or_else(|| hint.take().unwrap()(self))
+            }
             Some(Move::Pick(v) | Move::Same(v)) if (min..=max).contains(&v.len()) && v.iter().enumerate().all(|(i, k)| *k < n && !v[..i].contains(k)) => {
                 if let Some(h) = self.human.as_mut().filter(|_| again) { h.same.push((turn, title.into(), about, options, v.clone())) }
                 v
@@ -277,9 +298,307 @@ impl Game {
             _ => plan.unwrap_or_else(|| hint.take().unwrap()(self)),
         }
     }
+    /// What these are, for a title ('#' stands for it).
+    fn noun(&self, of: &[Pick]) -> &'static str {
+        fn id(k: &Pick) -> Option<u32> { match k { Pick::Perm(id) => Some(*id), Pick::With(k, _) => id(k), _ => None } }
+        let t: Vec<u8> = of.iter().filter_map(id).filter_map(|id| self.idx(id)).map(|i| self.bf[i].types).collect();
+        let all = |k: u8| !t.is_empty() && t.iter().all(|t| t & k != 0);
+        if all(CREATURE) { "creature" } else if all(LAND) { "land" } else if all(ARTIFACT) { "artifact" } else if all(ENCHANTMENT) { "enchantment" }
+            else if all(ARTIFACT | ENCHANTMENT) { "artifact or enchantment" } else if all(CREATURE | PLANESWALKER) { "creature or planeswalker" } else { "permanent" }
+    }
+    /// A title with names or numbers in it, only made for a person.
+    pub fn titled(&self, p: u8, f: impl FnOnce() -> String) -> String {
+        if self.is_human(p) { f() } else { String::new() }
+    }
+    /// One of these, and the same for every such question this turn: for triggers that nobody aims one by one.
+    pub fn choose_once(&mut self, p: u8, title: &str, about: Option<CardId>, of: &[Pick], hint: impl FnOnce(&Game) -> usize) -> usize {
+        let k = self.choose(p, title, about, of, hint);
+        if self.is_human(p) && !self.over && of.len() > 1 {
+            let s = (self.turn, title.to_string(), about, of.iter().map(|x| self.tell(x)).collect::<Vec<Opt>>(), vec![k]);
+            let same = &mut self.human.as_mut().unwrap().same;
+            if !same.contains(&s) { same.push(s) }
+        }
+        k
+    }
+    pub fn choose_player(&mut self, p: u8, title: &str, about: Option<CardId>, of: &[u8], hint: impl FnOnce(&Game) -> Option<u8>) -> Option<u8> {
+        if self.over || !self.is_human(p) { return hint(self) }
+        if of.is_empty() { return None }
+        let o: Vec<Pick> = of.iter().map(|&q| Pick::Player(q)).collect();
+        let k = self.choose(p, title, about, &o, |g| hint(g).and_then(|h| of.iter().position(|&q| q == h)).unwrap_or(0));
+        Some(of[k])
+    }
+    /// A number, by its place among these.
+    pub fn choose_number(&mut self, p: u8, title: &str, about: Option<CardId>, of: &[i32], hint: impl FnOnce(&Game) -> usize) -> usize {
+        self.ask_by(p, title, about, of.len(), |_, k| Pick::Text(of[k].to_string()), hint)
+    }
+    /// Several permanents, by their ids. `of`: everything the rules allow.
+    #[allow(clippy::too_many_arguments)]
+    pub fn choose_perms(&mut self, p: u8, title: &str, about: Option<CardId>, of: impl FnOnce(&Game) -> Vec<u32>, min: usize, max: usize, hint: impl FnOnce(&Game) -> Vec<u32>) -> Vec<u32> {
+        if self.over || !self.is_human(p) { return hint(self) }
+        let of = of(self);
+        let o: Vec<Pick> = of.iter().map(|&id| Pick::Perm(id)).collect();
+        self.choose_some(p, title, about, &o, min, max, |g| {
+            let mut v: Vec<usize> = hint(g).iter().filter_map(|id| of.iter().position(|x| x == id)).collect();
+            v.truncate(max.min(of.len()));
+            for k in 0..of.len() { if v.len() < min && !v.contains(&k) { v.push(k) } }
+            v
+        }).into_iter().map(|k| of[k]).collect()
+    }
+    /// One of these cards (a graveyard, cards looked at) that fits, by its place among them.
+    #[allow(clippy::too_many_arguments)]
+    pub fn choose_seen(&mut self, p: u8, title: &str, about: Option<CardId>, may: bool, seen: &[CardId], fits: impl Fn(&Game, CardId) -> bool, hint: impl FnOnce(&Game) -> Option<usize>) -> Option<usize> {
+        if self.over || !self.is_human(p) { return hint(self) }
+        let at: Vec<usize> = (0..seen.len()).filter(|&k| fits(self, seen[k])).collect();
+        let cards: Vec<CardId> = at.iter().map(|&k| seen[k]).collect();
+        self.choose_card(p, title, about, may, &cards, |g| hint(g).and_then(|k| at.iter().position(|&x| x == k))).map(|k| at[k])
+    }
+    /// Which of the cards that p looks at on top of the library leave it (`title`), and the order of the others. `seen`: the top one
+    /// first. Back come those that go and those that stay, in the order they lie then.
+    pub fn sift(&mut self, p: u8, title: &str, about: Option<CardId>, seen: Vec<CardId>, hint: impl FnOnce(&Game) -> Vec<usize>) -> (Vec<CardId>, Vec<CardId>) {
+        let o: Vec<Pick> = seen.iter().map(|&c| Pick::Card(c)).collect();
+        let go = if seen.is_empty() { vec![] } else { self.choose_some(p, title, about, &o, 0, seen.len(), hint) };
+        let mut stay: Vec<CardId> = (0..seen.len()).filter(|k| !go.contains(k)).map(|k| seen[k]).collect();
+        self.order_top(p, about, &mut stay);
+        (go.into_iter().map(|k| seen[k]).collect(), stay)
+    }
+    /// The person puts these cards in order, the top one first.
+    pub fn order_top(&mut self, p: u8, about: Option<CardId>, cards: &mut Vec<CardId>) {
+        for n in 0..cards.len().saturating_sub(1) {
+            if self.over || !self.is_human(p) { return }
+            if let Some(k) = self.choose_card(p, "Which of these goes on top?", about, false, &cards[n..], |_| Some(0)) { let c = cards.remove(n + k); cards.insert(n, c) }
+        }
+    }
+    /// Does the card itself say that this may be left out?
+    pub fn optional(&self, c: &Ctx) -> bool {
+        let t = &self.def(c.src.card).text;
+        t.contains("may") || t.contains("up to")
+    }
+    /// What the pilot would do with n damage divided as p likes among creatures (and players, if `any`).
+    fn division(&self, p: u8, n: i32, any: bool, c: &Ctx) -> Vec<(Target, i32)> {
+        let (mut left, mut out, w) = (n, vec![], self.weights(p));
+        let open: Vec<u8> = self.open_players(p, false).into_iter().filter(|_| any).collect();
+        let best = |v: Vec<u8>| v.into_iter().max_by(|&a, &b| w[a as usize].total_cmp(&w[b as usize]));
+        if let Some(q) = best(open.iter().copied().filter(|&q| self.pl[q as usize].life <= left).collect()) { out.push((Target::Player(q), self.pl[q as usize].life)); left -= self.pl[q as usize].life }
+        loop {
+            let i = (0..self.bf.len()).filter(|&i| {
+                let m = &self.bf[i];
+                m.ctrl != p && m.types & CREATURE != 0 && self.targetable(i, p) && m.kw & INDESTRUCTIBLE == 0 && !c.used.contains(&m.id) && !out.iter().any(|x| x.0 == Target::Perm(i)) && m.t - m.dmg <= left && m.t > m.dmg
+            }).max_by(|&a, &b| { let v = |i: usize| (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i) / (self.bf[i].t - self.bf[i].dmg) as f32; v(a).total_cmp(&v(b)) });
+            let Some(i) = i else { break };
+            let need = self.bf[i].t - self.bf[i].dmg;
+            out.push((Target::Perm(i), need));
+            left -= need;
+        }
+        if left > 0 { match best(open) {
+            Some(q) => match out.iter_mut().find(|x| x.0 == Target::Player(q)) { Some(x) => x.1 += left, None => out.push((Target::Player(q), left)) },
+            None => if let Some(x) = out.last_mut() { x.1 += left },
+        } }
+        out
+    }
+    /// n damage divided by the person, who chooses the targets first and then how much each of them gets.
+    pub fn divide(&mut self, p: u8, n: i32, any: bool, c: &Ctx) -> Vec<(Target, i32)> {
+        let mut of: Vec<Target> = if any { self.open_players(p, true).into_iter().map(Target::Player).collect() } else { vec![] };
+        of.extend((0..self.bf.len()).filter(|&i| self.bf[i].types & (CREATURE | if any { PLANESWALKER } else { 0 }) != 0 && self.targetable(i, p)).map(Target::Perm));
+        let show = |g: &Game, t: &Target| match t { Target::Player(q) => Pick::Player(*q), Target::Perm(i) => Pick::Perm(g.bf[*i].id) };
+        let o: Vec<Pick> = of.iter().map(|t| show(self, t)).collect();
+        if o.is_empty() || n <= 0 { return vec![] }
+        let about = Some(c.src.card);
+        let v = self.choose_some(p, &format!("Divide {n} damage among which targets?"), about, &o, 1, n as usize, |g| {
+            let v: Vec<usize> = g.division(p, n, any, c).iter().filter_map(|x| of.iter().position(|t| *t == x.0)).collect();
+            if v.is_empty() { vec![0] } else { v }
+        });
+        let (mut left, last) = (n, v.len().saturating_sub(1));
+        let mut out = vec![];
+        for (j, &k) in v.iter().enumerate() {
+            let most = left - (last - j) as i32;
+            let name = match of[k] { Target::Player(q) => self.name(q), Target::Perm(i) => self.def(self.bf[i].card).name.clone() };
+            let of_ = &of;
+            let m = if j == last { left } else {
+                let nums: Vec<i32> = (1..=most).collect();
+                nums[self.choose_number(p, &format!("How much of the {left} damage to {name}?"), about, &nums, |g| g.division(p, n, any, c).iter().find(|x| x.0 == of_[k]).map_or(0, |x| (x.1.min(most) - 1).max(0) as usize))]
+            };
+            left -= m;
+            out.push((of[k], m));
+        }
+        out
+    }
+    /// A card in a graveyard, by whose it is and its place there. `ok`: everything the rules allow.
+    pub fn choose_grave(&mut self, p: u8, title: &str, about: Option<CardId>, may: bool, ok: impl Fn(&Game, u8, CardId) -> bool, hint: impl FnOnce(&Game) -> Option<(u8, usize)>) -> Option<(u8, usize)> {
+        if self.over || !self.is_human(p) { return hint(self) }
+        let mut of: Vec<(u8, usize)> = vec![];
+        for q in (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive) {
+            let gy = &self.pl[q as usize].gy;
+            of.extend((0..gy.len()).filter(|&k| ok(self, q, gy[k]) && !gy[..k].contains(&gy[k])).map(|k| (q, k)));
+        }
+        if of.is_empty() { return None }
+        let card = |g: &Game, x: (u8, usize)| g.pl[x.0 as usize].gy[x.1];
+        let mut o: Vec<Pick> = of.iter().map(|&x| Pick::Card(card(self, x)).with(format!("{}'s graveyard", self.name(x.0)))).collect();
+        if may { o.push(Pick::Text("None".into())) }
+        let k = self.choose(p, title, about, &o, |g| hint(g).and_then(|h| of.iter().position(|&x| x.0 == h.0 && card(g, x) == card(g, h))).unwrap_or(if may { of.len() } else { 0 }));
+        of.get(k).copied()
+    }
+    /// Cards of p's graveyard for `Fx::Recover` and the like: `n` of them or fewer (one exactly if `min` is 1), as cards.
+    pub fn choose_back(&mut self, p: u8, title: &str, about: Option<CardId>, ok: impl Fn(&Game, CardId) -> bool, min: usize, n: usize, hint: impl FnOnce(&Game) -> Vec<CardId>) -> Vec<CardId> {
+        let of: Vec<CardId> = self.pl[p as usize].gy.iter().copied().filter(|&c| ok(self, c)).collect();
+        if n == 1 { return self.choose_card(p, title, about, min == 0, &of, |g| hint(g).first().and_then(|c| of.iter().position(|x| x == c))).map(|k| of[k]).into_iter().collect() }
+        self.choose_cards(p, title, about, &of, min, n, hint)
+    }
+    /// Several of these cards, each copy by itself.
+    #[allow(clippy::too_many_arguments)]
+    pub fn choose_cards(&mut self, p: u8, title: &str, about: Option<CardId>, of: &[CardId], min: usize, max: usize, hint: impl FnOnce(&Game) -> Vec<CardId>) -> Vec<CardId> {
+        if self.over || !self.is_human(p) { return hint(self) }
+        let o: Vec<Pick> = of.iter().map(|&c| Pick::Card(c)).collect();
+        self.choose_some(p, title, about, &o, min, max, |g| {
+            let mut v: Vec<usize> = vec![];
+            for c in hint(g) { if let Some(k) = (0..of.len()).find(|k| of[*k] == c && !v.contains(k)) { v.push(k) } }
+            v.truncate(max.min(of.len()));
+            for k in 0..of.len() { if v.len() < min && !v.contains(&k) { v.push(k) } }
+            v
+        }).into_iter().map(|k| of[k]).collect()
+    }
+    /// A loop or combo of p's runs by itself from here (`on`), if p is the person. Back comes how it was before.
+    pub fn runs_itself(&mut self, p: u8, on: bool) -> bool {
+        self.human.as_mut().filter(|h| h.seat == p).is_some_and(|h| std::mem::replace(&mut h.busy, on))
+    }
+    /// Another spell, ability or trigger: it has targets of its own.
+    pub fn aims_anew(&mut self) {
+        if self.depth == 0 { if let Some(h) = &mut self.human { h.aimed.clear() } }
+    }
+    /// The permanents an effect is about; the target of the person's own is asked for (`title`), once for all effects of a spell.
+    pub fn aim_perms(&mut self, title: &str, to: &Sel, c: &Ctx) -> Vec<u32> {
+        let (Sel::Target(f) | Sel::Defending(f)) = to else { return self.sel_perms(to, c) };
+        if self.over || !self.is_human(c.ctrl) { return self.sel_perms(to, c) }
+        let key = format!("{to:?}");
+        if let Some(x) = self.human.as_ref().and_then(|h| h.aimed.iter().find(|x| x.0 == c.src.card && x.1 == key)) { return vec![x.2] }
+        let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, c.ctrl) && g.fits_at(f, i, c.ctrl, c.src.id) && (matches!(to, Sel::Target(_)) || g.bf[i].ctrl == c.that)).collect();
+        let Some(i) = self.choose_perm(c.ctrl, title, Some(c.src.card), false, of, |g| g.sel_perms(to, c).first().and_then(|&id| g.idx(id))) else { return vec![] };
+        let id = self.bf[i].id;
+        if let Some(h) = &mut self.human { h.aimed.push((c.src.card, key, id)) }
+        vec![id]
+    }
+    /// The same for players.
+    pub fn aim_players(&mut self, title: &str, to: &Sel, c: &Ctx) -> Vec<u8> {
+        if self.over || !matches!(to, Sel::LowOpp | Sel::WeakOpp) || !self.is_human(c.ctrl) { return self.players(to, c) }
+        if let Some(x) = self.human.as_ref().and_then(|h| h.aimed.iter().find(|x| x.0 == c.src.card && x.2 & PLAYER != 0)) { return vec![(x.2 & !PLAYER) as u8] }
+        let of = self.open_players(c.ctrl, false);
+        let q = self.choose_player(c.ctrl, title, Some(c.src.card), &of, |g| g.players(to, c).first().copied());
+        if let (Some(q), Some(h)) = (q, &mut self.human) { h.aimed.push((c.src.card, String::new(), PLAYER | q as u32)) }
+        q.into_iter().collect()
+    }
+    /// Players that p can target.
+    pub fn open_players(&self, p: u8, me: bool) -> Vec<u8> {
+        self.opps(p).into_iter().filter(|&q| !self.veiled(q)).chain(me.then_some(p)).collect()
+    }
+    /// What the pilot discards when it may discard up to n cards and draws `draw` for each: their places.
+    pub fn rummaged(&self, p: u8, n: usize, draw: i32) -> Vec<usize> {
+        let (mut g, mut at) = (self.probe(), (0..self.pl[p as usize].hand.len()).collect::<Vec<_>>());
+        let mut out = vec![];
+        while out.len() < n && g.wants_rummage(p, draw) {
+            let Some(k) = g.worst_card(p) else { break };
+            g.pl[p as usize].hand.remove(k);
+            out.push(at.remove(k));
+        }
+        out
+    }
+    /// The pilot's n worst cards in hand, one after another.
+    pub fn worst(&self, p: u8, n: usize) -> Vec<usize> {
+        let (mut g, mut at) = (self.probe(), (0..self.pl[p as usize].hand.len()).collect::<Vec<_>>());
+        (0..n.min(at.len())).map(|_| { let k = g.worst_card(p).unwrap(); g.pl[p as usize].hand.remove(k); at.remove(k) }).collect()
+    }
+    /// The pilot's few candidates, and for a person everything else that the rules allow.
+    pub fn or_all(&self, p: u8, mut few: Vec<u32>, ok: impl Fn(usize) -> bool) -> Vec<u32> {
+        if self.is_human(p) { for i in 0..self.bf.len() { let id = self.bf[i].id; if ok(i) && !few.contains(&id) { few.push(id) } } }
+        few
+    }
+    /// Two permanents that belong together (who fights whom): the person chooses one after the other. `few`: the pairs that the pilot
+    /// tries, `second`: what goes with the first (0: nothing).
+    #[allow(clippy::too_many_arguments)]
+    pub fn ask_pair(&mut self, p: u8, titles: [&str; 2], about: Option<CardId>, few: &[(u32, u32)], first: Vec<u32>, second: impl Fn(&Game, u32) -> Vec<u32>, go: impl Fn(&mut Game, (u32, u32))) -> Option<(u32, u32)> {
+        if self.over || !self.is_human(p) { return few.get(self.try_each(p, few.len(), |g, k| go(g, few[k]))).copied() }
+        let best = |g: &Game, with: Option<u32>| {
+            let few: Vec<(u32, u32)> = few.iter().copied().filter(|x| with.is_none_or(|a| x.0 == a)).collect();
+            few.get(g.try_each(p, few.len(), |g, k| go(g, few[k]))).copied()
+        };
+        if first.is_empty() { return None }
+        let a = self.ask_by(p, titles[0], about, first.len(), |_, k| Pick::Perm(first[k]), |g| best(g, None).and_then(|x| first.iter().position(|&y| y == x.0)).unwrap_or(0));
+        let (a, of) = (first[a], second(self, first[a]));
+        if of.is_empty() { return None }
+        let b = self.ask_by(p, titles[1], about, of.len(), |_, k| if of[k] == 0 { Pick::Text("None".into()) } else { Pick::Perm(of[k]) }, |g| best(g, Some(a)).and_then(|x| of.iter().position(|&y| y == x.1)).unwrap_or(0));
+        Some((a, of[b]))
+    }
+    /// The question for the target of these effects.
+    pub fn target_words(&self, fx: &[Fx], c: &Ctx) -> String {
+        match fx.first() {
+            Some(Fx::Remove { how, .. }) => how_title(*how).into(),
+            Some(Fx::Counters { .. }) => "Put +1/+1 counters on which #?".into(),
+            Some(Fx::Pump { p, t, .. }) => {
+                let (p, t) = (self.num(p, c), self.num(t, c));
+                if p == 0 && t == 0 { "Which # gets the ability until end of turn?".into() } else { format!("Which # gets {p:+}/{t:+}?") }
+            }
+            Some(Fx::Tap { .. }) => "Tap which #?".into(),
+            Some(Fx::PhaseOut { .. }) => "Which # phases out?".into(),
+            Some(Fx::TurnInto { name, .. }) => format!("Turn which # into a {name}?"),
+            Some(Fx::TripleHits) => "Triple the damage of which #?".into(),
+            Some(Fx::Lizard) => "Turn which # into a Lizard?".into(),
+            Some(Fx::If { other, .. }) if !other.is_empty() => self.target_words(other, c),
+            _ => "Target which #?".into(),
+        }
+    }
+    /// Effects in a few words, for "may" and "unless".
+    pub fn words(&self, fx: &[Fx]) -> String { fx.iter().map(|f| self.fx_words(f)).collect::<Vec<_>>().join(", ") }
+    /// A double-faced land: is it played with its back up?
+    pub fn back_up(&mut self, p: u8, front: CardId, back: CardId) -> bool {
+        self.ask_by(p, "Play which side?", Some(front), 2, |_, k| Pick::Card([front, back][k]), |g| g.better_side(p, front, back) as usize) == 1
+    }
+    /// p may discard up to n cards, for `draw` cards each. How many it were.
+    pub fn may_discard(&mut self, p: u8, title: &str, about: Option<CardId>, n: usize, draw: i32) -> i32 {
+        if !self.is_human(p) {
+            let mut k = 0;
+            while k < n && self.wants_rummage(p, draw) && self.discard_worst(p).is_some() { k += 1 }
+            return k as i32;
+        }
+        let o: Vec<Pick> = self.pl[p as usize].hand.iter().map(|&c| Pick::Hand(c)).collect();
+        let v = self.choose_some(p, title, about, &o, 0, n, |g| g.rummaged(p, n, draw));
+        self.discard_these(p, v)
+    }
+    pub fn discard_these(&mut self, p: u8, mut v: Vec<usize>) -> i32 {
+        let n = v.len() as i32;
+        v.sort();
+        for k in v.into_iter().rev() { self.discard_at(p, k); }
+        n
+    }
     /// One of these.
     pub fn choose(&mut self, p: u8, title: &str, about: Option<CardId>, of: &[Pick], hint: impl FnOnce(&Game) -> usize) -> usize {
         self.choose_some(p, title, about, of, 1, 1, |g| vec![hint(g)]).first().copied().unwrap_or(0)
+    }
+    /// Cast this card without paying for it?
+    pub fn may_free(&mut self, p: u8, card: CardId) -> bool {
+        if !self.is_human(p) { return self.wants_free(p, card) }
+        let title = format!("Cast {} without paying its mana cost?", self.def(card).name);
+        self.free_ok(p, card) && self.choose_may(p, &title, Some(card), |g| g.wants_free(p, card))
+    }
+    /// What an Aura that comes onto the battlefield enchants.
+    pub fn aim_aura(&mut self, p: u8, card: CardId, q: &Equip, id: u32) -> Option<usize> {
+        if !self.is_human(p) { return self.pick_aura_target(p, q, id) }
+        self.choose_perm(p, "Enchant which #?", Some(card), false, |g| (0..g.bf.len()).filter(|&i| g.bf[i].id != id && g.targetable(i, p) && if q.doom { g.fits(q.aura.as_ref().unwrap(), &g.view(i), p, id) } else { g.wearable(q, i, p) }).collect(), |g| g.pick_aura_target(p, q, id))
+    }
+    /// What a card enters as a copy of, among the creatures (or what the filter says); none: itself.
+    fn aim_copied(&mut self, p: u8, card: CardId, of: impl FnOnce(&Game) -> Vec<usize>, hint: impl FnOnce(&Game) -> Option<CardId>) -> Option<CardId> {
+        if self.over || !self.is_human(p) { return hint(self) }
+        let of: Vec<(u32, CardId)> = of(self).into_iter().map(|i| (self.bf[i].id, self.bf[i].card)).collect();
+        if of.is_empty() { return None }
+        let k = self.ask_by(p, "Enter as a copy of which #?", Some(card), of.len() + 1, |_, k| or_none(of.get(k).map(|x| Pick::Perm(x.0))), |g| hint(g).and_then(|h| of.iter().position(|x| x.1 == h)).unwrap_or(of.len()));
+        of.get(k).map(|x| x.1)
+    }
+    pub fn aim_clone(&mut self, p: u8, card: CardId, f: &Filter) -> Option<CardId> {
+        self.aim_copied(p, card, |g| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == p && !g.bf[i].turned && g.fits_at(f, i, p, 0)).collect(), |g| g.pick_clone(p, card, f))
+    }
+    pub fn aim_copy(&mut self, p: u8, mirror: CardId) -> Option<CardId> {
+        self.aim_copied(p, mirror, |g| (0..g.bf.len()).filter(|&i| g.bf[i].types & CREATURE != 0).collect(), |g| g.pick_copy(p, mirror))
+    }
+    pub fn aim_land_copy(&mut self, p: u8, m: &Perm) -> Option<CardId> {
+        if !self.is_human(p) { return self.pick_land_copy(p, m) }
+        self.aim_copied(p, m.card, |g| { let l = g.copyable(p, m.card); (0..g.bf.len()).filter(|&i| l.contains(&g.bf[i].card)).collect() }, |g| g.probe().pick_land_copy(p, m))
     }
     /// Do it?
     pub fn choose_may(&mut self, p: u8, title: &str, about: Option<CardId>, hint: impl FnOnce(&Game) -> bool) -> bool {
@@ -369,7 +688,7 @@ impl Game {
     /// The target of a removal effect: the pilot's best, or the person's. (A copy's target is given by `force`.)
     pub fn aim_removal(&mut self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
         if !self.is_human(c.ctrl) || self.force.is_some() { return self.pick_removal_target(to, how, c) }
-        self.choose_perm(c.ctrl, how_words(how), Some(c.src.card), false, |g| g.removal_targets(to, c), |g| g.pick_removal_target(to, how, c))
+        self.choose_perm(c.ctrl, how_title(how), Some(c.src.card), false, |g| g.removal_targets(to, c), |g| g.pick_removal_target(to, how, c))
     }
     /// What the rules allow as the target.
     fn removal_targets(&self, to: &Sel, c: &Ctx) -> Vec<usize> {
@@ -395,7 +714,7 @@ impl Game {
         }).map(Target::Perm));
         if of.is_empty() { return None }
         let o: Vec<Pick> = of.iter().map(|t| match t { Target::Player(q) => Pick::Player(*q), Target::Perm(i) => Pick::Perm(self.bf[*i].id) }).collect();
-        let k = self.choose(c.ctrl, &format!("{n} damage to"), Some(c.src.card), &o, |g| g.pick_damage_target(to, n, dt, c).and_then(|t| of.iter().position(|x| *x == t)).unwrap_or(0));
+        let k = self.choose(c.ctrl, &format!("Deal {n} damage to which target?"), Some(c.src.card), &o, |g| g.pick_damage_target(to, n, dt, c).and_then(|t| of.iter().position(|x| *x == t)).unwrap_or(0));
         Some(of[k])
     }
     /// p discards n cards of its choice.
@@ -403,13 +722,8 @@ impl Game {
         if !self.is_human(p) || n < 2 { for _ in 0..n { if self.discard_worst(p).is_none() { return } } return }
         let h = self.pl[p as usize].hand.clone();
         let o: Vec<Pick> = h.iter().map(|&c| Pick::Hand(c)).collect();
-        let mut v = self.choose_some(p, &format!("Discard {} cards", n.min(h.len())), None, &o, n, n, |g| {
-            // the pilot's one after another, on a copy
-            let (mut g, mut at) = (g.probe(), (0..h.len()).collect::<Vec<_>>());
-            (0..n.min(h.len())).map(|_| { let k = g.worst_card(p).unwrap(); g.pl[p as usize].hand.remove(k); at.remove(k) }).collect()
-        });
-        v.sort();
-        for k in v.into_iter().rev() { self.discard_at(p, k); }
+        let v = self.choose_some(p, &format!("Discard {} cards", n.min(h.len())), None, &o, n, n, |g| g.worst(p, n));
+        self.discard_these(p, v);
     }
 
     // ---- plays
@@ -440,7 +754,9 @@ impl Game {
             let best = match g.pick_land(p) {
                 Some(f) => Action::Land(f),
                 None => {
-                    let rest: Vec<Action> = acts.iter().copied().filter(|a| !matches!(a, Action::Pass | Action::Land(_)) && !g.waits(p, *a)).collect();
+                    // (the pilot's hint: of what it would try itself)
+                    let few = g.actions_of(p, false, false);
+                    let rest: Vec<Action> = acts.iter().copied().filter(|a| !matches!(a, Action::Pass | Action::Land(_)) && few.contains(a) && !g.waits(p, *a)).collect();
                     g.ranked(p, rest).first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1)
                 }
             };
@@ -488,9 +804,15 @@ impl Game {
                 let mut how = if d.cost.x > 0 || d.r.life_x { format!("X = {x}") }
                     else if d.r.kicker.is_some() || d.r.alt.is_some() { ["", "with the extra cost"][(x != 0) as usize].into() }
                     else if let Some(k) = &d.r.other { if x == 1 { k.name.clone() } else { String::new() } }
-                    else if !d.r.spree.is_empty() { format!("modes {}", (0..d.r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| (k + 1).to_string()).collect::<Vec<_>>().join(" + ")) }
+                    else if !d.r.spree.is_empty() {
+                        // "+ {1}{W} — Destroy ...": a mode's own line of the card
+                        let l: Vec<&str> = d.text.lines().filter_map(|l| l.trim_start().strip_prefix("+ ")).collect();
+                        (0..d.r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| l.get(k).filter(|_| l.len() == d.r.spree.len()).map_or(format!("mode {}", k + 1), |s| s.split_once("— ").map_or(*s, |t| t.1).to_string())).collect::<Vec<_>>().join(" + ")
+                    }
+                    else if !d.r.pick_one.is_empty() { Some(bullets(&d.text)).filter(|b| b.len() == d.r.pick_one.len()).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).filter(|_| x > 0).unwrap_or(format!("mode {x}")) }
+                    else if d.r.sac_x { format!("sacrificing {x}") }
                     else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.idx(x as u32).map_or("?", |i| &self.def(self.bf[i].card).name)) }
-                    else if d.r.modes > 1 { Some(bullets(&d.text)).filter(|b| b.len() == d.r.modes as usize).and_then(|b| b.get(x as usize).cloned()).unwrap_or(format!("mode {x}")) }
+                    else if d.r.modes > 1 { Some(bullets(&d.text)).filter(|b| b.len() == d.r.modes as usize).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).unwrap_or(format!("mode {x}")) }
                     else if d.r.chapters.len() > 1 { format!("from chapter {x}") } else { String::new() };
                 let place = match f { From::Hand(_) => "", From::Cmd => "command zone", From::Exile(_) => "from exile", From::Top => "top of the library", From::Gy(_) => "from the graveyard" };
                 if !place.is_empty() { how = if how.is_empty() { place.into() } else { format!("{place}, {how}") } }
@@ -633,6 +955,31 @@ impl Game {
 /// The bulleted lines of a card's text.
 fn bullets(text: &str) -> Vec<String> {
     text.lines().filter_map(|l| l.trim().strip_prefix('•')).map(|l| l.trim().to_string()).collect()
+}
+fn how_title(h: How) -> &'static str {
+    match h {
+        How::Destroy => "Destroy which #?",
+        How::Exile => "Exile which #?",
+        How::Bounce => "Return which # to its owner's hand?",
+        How::Sacrifice => "Sacrifice which #?",
+        How::ExileUntil => "Exile which # until this leaves?",
+        How::Warp => "Shuffle which # into its owner's library?",
+        How::TopOrBottom => "Put which # on the top or bottom of its owner's library?",
+        How::Bottom => "Put which # into its owner's library?",
+        How::Third => "Put which # third from the top of its owner's library?",
+    }
+}
+pub fn yes_no(k: usize) -> Pick { Pick::Text(["Yes", "No"][k].into()) }
+pub fn no_yes(k: usize) -> Pick { yes_no(1 - k) }
+/// "None" for a place past the end of the list.
+pub fn or_none(k: Option<Pick>) -> Pick { k.unwrap_or(Pick::Text("None".into())) }
+pub const COLOUR_NAMES: [&str; 6] = ["White", "Blue", "Black", "Red", "Green", "Colourless"];
+/// "{2}{R}", as on a card.
+pub fn cost_text(c: &Cost) -> String {
+    let mut s = String::new();
+    if c.g > 0 { s += &format!("{{{}}}", c.g) }
+    for k in 0..5 { for _ in 0..c.c[k] { s += ["{W}", "{U}", "{B}", "{R}", "{G}"][k] } }
+    if s.is_empty() { "{0}".into() } else { s }
 }
 pub fn how_words(h: How) -> &'static str {
     match h {

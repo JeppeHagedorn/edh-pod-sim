@@ -109,7 +109,8 @@ impl Game {
                 let mut all: Vec<u8> = (0..5).collect();
                 all.sort_by_key(|&k| (k == 0, -theirs(k)));
                 let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(id) { g.bf[i].chosen = 1 << all[k] };
-                1 << all[self.try_each(p, 5, go)]
+                let about = Some(self.bf[self.idx(id).unwrap()].card);
+                1 << all[self.ask_each(p, "Protection from which colour?", about, 5, |_, k| Pick::Text(COLOUR_NAMES[all[k] as usize].into()), go)]
             }
         };
         let i = self.idx(id).unwrap();
@@ -312,7 +313,7 @@ impl Game {
                     g.enter(card, me, me, 0, false, false, None);
                     g.aura_to = None;
                 } else { g.shuffle_library(me) };
-                let k = if all.is_empty() { 0 } else { self.try_strike(me, all.len() + 1, &go) };
+                let k = if all.is_empty() { 0 } else { self.ask_by(me, "Attach which Aura from your library?", Some(c.src.card), all.len() + 1, |_, k| or_none(all.get(k).map(|&k| Pick::Card(k))), |g| g.try_strike(me, all.len() + 1, &go)) };
                 if let Some(&card) = all.get(k) { say!(self, "    finds {}", self.def(card).name) }
                 go(self, k);
             }
@@ -324,29 +325,34 @@ impl Game {
                     for q in g.opps(me) { g.pl[q as usize].life -= 1; n += 1 }
                     g.gain(me, n);
                 };
-                let pays = self.depth < 3 && self.active == me && {
-                    let w = self.weights(me);
-                    let v = [0, 1].map(|k| { let mut g = self.probe(); go(&mut g, k); g.settle(); g.score(me, &w) + g.prospects(me) });
+                let pays = self.choose_may(me, "Pay for extort? (each opponent loses 1 life, you gain as much)", Some(c.src.card), |s| s.depth < 3 && s.active == me && {
+                    let w = s.weights(me);
+                    let v = [0, 1].map(|k| { let mut g = s.probe(); go(&mut g, k); g.settle(); g.score(me, &w) + g.prospects(me) });
                     v[1] > v[0]
-                };
+                });
                 if pays { say!(self, "    extort: each opponent loses 1 life"); go(self, 1) }
             }
             Fx::Shelter { f, colorless, skitter } => {
                 let forced = self.aura_to.take().and_then(|t| self.idx(t));
-                let best = || (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.fits_at(f, i, me, c.src.id) && self.targetable(i, me))
-                    .max_by(|&a, &b| self.aura_worth(a).total_cmp(&self.aura_worth(b)));
-                let Some(i) = forced.or_else(best) else { return };
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.fits_at(f, i, me, c.src.id) && g.targetable(i, me)).collect::<Vec<_>>();
+                let about = Some(c.src.card);
+                let i = match forced { Some(i) => Some(i), None => self.choose_perm(me, "Protect which creature?", about, false, of, |g| of(g).into_iter().max_by(|&a, &b| g.aura_worth(a).total_cmp(&g.aura_worth(b)))) };
+                let Some(i) = i else { return };
                 let id = self.bf[i].id;
-                let k = self.aura_color.take().unwrap_or_else(|| {
+                let best = |g: &Game| {
                     // the colour of what could block it or fights it; its own white Auras stay
-                    let worn = if *skitter { 0 } else { self.bf.iter().filter(|m| m.attached == id).fold(0, |a, m| a | self.def(m.card).colors) };
-                    let mine = self.active == me;
-                    let against = |k: u8| self.bf.iter().filter(|m| m.ctrl != me && m.types & CREATURE != 0 && seen_as(self.def(m.card).colors) & k != 0)
-                        .filter(|m| if mine { self.can_block(m, self.bf[i].kw) } else { m.attacking.is_some() }).map(|m| 1 + m.p.max(0)).sum::<i32>();
+                    let worn = if *skitter { 0 } else { g.bf.iter().filter(|m| m.attached == id).fold(0, |a, m| a | g.def(m.card).colors) };
+                    let mine = g.active == me;
+                    let against = |k: u8| g.bf.iter().filter(|m| m.ctrl != me && m.types & CREATURE != 0 && seen_as(g.def(m.card).colors) & k != 0)
+                        .filter(|m| if mine { g.can_block(m, g.bf[i].kw) } else { m.attacking.is_some() }).map(|m| 1 + m.p.max(0)).sum::<i32>();
                     let mut all: Vec<u8> = [2, 4, 8, 16, 1].into_iter().filter(|k| k & worn == 0).collect();
                     if *colorless { all.push(32) }
                     all.into_iter().rev().max_by_key(|&k| against(k)).unwrap_or(2)
-                });
+                };
+                let k: u8 = match self.aura_color.take() {
+                    Some(k) => k,
+                    None => 1 << self.ask_by(me, "From which colour?", about, 5 + *colorless as usize, |_, k| Pick::Text(COLOUR_NAMES[k].into()), |g| best(g).trailing_zeros() as usize),
+                };
                 say!(self, "    {} gets {} {}", self.def(self.bf[i].card).name, if *skitter { "toxic 1 and hexproof from" } else { "protection from" },
                      ["white", "blue", "black", "red", "green", "colourless"][k.trailing_zeros() as usize]);
                 let m = &mut self.bf[i];
@@ -354,7 +360,8 @@ impl Game {
             }
             Fx::TakesDamage => if let Some(t) = self.idx(c.src.id).map(|i| self.bf[i].attached).filter(|&t| t != 0) { self.pl[me as usize].grace = Some(t) },
             Fx::Withdraw => {
-                let best = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].attacking.is_some() && self.bf[i].blocked).max_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b)));
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].attacking.is_some()).collect();
+                let best = self.choose_perm(me, "Remove which attacker from combat?", Some(c.src.card), false, of, |g| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].attacking.is_some() && g.bf[i].blocked).max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b))));
                 if let Some(i) = best {
                     say!(self, "    {} leaves combat", self.def(self.bf[i].card).name);
                     (self.bf[i].attacking, self.bf[i].tapped, self.bf[i].blocked) = (None, false, false);
@@ -385,17 +392,22 @@ impl Game {
                     m.ctrl == me && m.id != c.it.id && m.types & types != 0 && !self.view(i).token
                 }).map(|i| (self.perm_value(i), self.bf[i].card, self.bf[i].id)).collect();
                 all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
-                all.dedup_by_key(|x| x.1);
-                all.truncate(if self.depth > 0 { 4 } else { 10 });
+                if !self.is_human(me) {
+                    all.dedup_by_key(|x| x.1);
+                    all.truncate(if self.depth > 0 { 4 } else { 10 });
+                }
                 if all.is_empty() || self.depth >= 3 || self.tired() { return }
                 let go = |g: &mut Game, k: usize| if let Some(i) = k.checked_sub(1).and_then(|k| g.idx(all[k].2)) {
                     say!(g, "    {} returns to hand", g.def(g.bf[i].card).name);
                     g.leave(i, How::Bounce);
                 };
                 // against what the mana that is left buys with it
-                let w = self.weights(me);
-                let v = |k: usize| { let mut g = self.probe(); go(&mut g, k); g.settle(); g.score(me, &w) + if g.active == me { g.prospects(me) } else { 0.0 } };
-                let k = (0..=all.len()).map(|k| (v(k), k)).fold((f32::MIN, 0), |b, x| if x.0 > b.0 + 0.01 { x } else { b }).1;
+                let best = |s: &Game| {
+                    let w = s.weights(me);
+                    let v = |k: usize| { let mut g = s.probe(); go(&mut g, k); g.settle(); g.score(me, &w) + if g.active == me { g.prospects(me) } else { 0.0 } };
+                    (0..=all.len().min(15)).map(|k| (v(k), k)).fold((f32::MIN, 0), |b, x| if x.0 > b.0 + 0.01 { x } else { b }).1
+                };
+                let k = self.ask_by(me, "Return which # to your hand?", Some(c.src.card), all.len() + 1, |_, k| or_none(k.checked_sub(1).map(|k| Pick::Perm(all[k].2))), best);
                 go(self, k);
             }
             Fx::SacSelfThen { then } => {
@@ -406,7 +418,8 @@ impl Game {
                     let mut c = g.ctx(me, src);
                     g.run(then, &mut c);
                 };
-                let k = self.try_each(me, 2, go);
+                let title = self.titled(me, || format!("Sacrifice {} for: {}?", self.def(src.card).name, self.words(then)));
+                let k = self.ask_each(me, &title, Some(src.card), 2, |_, k| no_yes(k), go);
                 go(self, k);
             }
             Fx::PayFor { cost, then } => {
@@ -417,17 +430,18 @@ impl Game {
                     let mut c = Ctx { it, that, ..g.ctx(me, src) };
                     g.run(then, &mut c);
                 };
-                let k = self.try_each(me, 2, go);
+                let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words(then)));
+                let k = self.ask_each(me, &title, Some(src.card), 2, |_, k| no_yes(k), go);
                 go(self, k);
             }
             Fx::AttachIt => {
-                let best = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.targetable(i, me))
-                    .max_by(|&a, &b| self.aura_worth(a).total_cmp(&self.aura_worth(b)));
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0 && g.targetable(i, me)).collect::<Vec<_>>();
+                let best = self.choose_perm(me, "Attach it to which creature?", Some(c.it.card), true, of, |g| of(g).into_iter().max_by(|&a, &b| g.aura_worth(a).total_cmp(&g.aura_worth(b))));
                 if let (Some(j), Some(i)) = (best, self.idx(c.it.id)) { self.bf[i].attached = self.bf[j].id }
             }
             Fx::GyToBottom => {
-                let gy = &self.pl[me as usize].gy;
-                if let Some(k) = (0..gy.len()).max_by_key(|&k| (self.def(gy[k]).r.equip.is_some(), self.def(gy[k]).mv)) {
+                let gy = self.pl[me as usize].gy.clone();
+                if let Some(k) = self.choose_seen(me, "Put which card on the bottom of your library?", Some(c.src.card), false, &gy, |_, _| true, |g| (0..gy.len()).max_by_key(|&k| (g.def(gy[k]).r.equip.is_some(), g.def(gy[k]).mv))) {
                     let card = self.pl[me as usize].gy.remove(k);
                     say!(self, "    {} goes to the bottom of the library", self.def(card).name);
                     self.to_bottom(me, vec![card]);

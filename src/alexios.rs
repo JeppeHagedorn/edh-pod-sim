@@ -329,13 +329,13 @@ impl Game {
                 let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != me && self.side(i) != me && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
                     .map(|i| (-self.creature_value(i) - self.bf[i].p as f32, self.bf[i].id)).collect();
                 all.sort_by(|a, b| a.0.total_cmp(&b.0));
-                all.truncate(5);
+                if !self.is_human(me) { all.truncate(5) }
                 let go = |g: &mut Game, i: usize| {
                     g.claim(i, me, true);
                     g.bf[i].tapped = false;
                     g.bf[i].tkw |= HASTE;
                 };
-                let k = self.best_for_attack(me, all.len(), |g, k| if let Some(i) = g.idx(all[k].1) { go(g, i) });
+                let k = self.ask_by(me, "Take control of which # until end of turn?", Some(c.src.card), all.len(), |_, k| Pick::Perm(all[k].1), |g| g.best_for_attack(me, all.len().min(5), |g, k| if let Some(i) = g.idx(all[k].1) { go(g, i) }));
                 let Some(i) = all.get(k).and_then(|x| self.idx(x.1)) else { self.pl[me as usize].no_target = true; return };
                 say!(self, "    {} takes {} ({}) for the turn", self.name(me), self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 if let Some(i) = self.targeted(i, me) { go(self, i) }
@@ -345,10 +345,10 @@ impl Game {
                 let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.bf[i].id != e && self.targetable(i, me))
                     .map(|i| (-self.creature_value(i), self.bf[i].id)).collect();
                 all.sort_by(|a, b| a.0.total_cmp(&b.0));
-                all.truncate(4);
+                if !self.is_human(me) { all.truncate(4) }
                 if all.is_empty() { return }
                 let go = |g: &mut Game, k: usize| if let (Some(x), Some(i)) = (all.get(k), g.idx(e)) { g.bf[i].attached = x.1 };
-                let k = self.try_each(me, all.len() + *may as usize, go);
+                let k = self.ask_each(me, "Attach it to which creature?", Some(c.it.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|x| Pick::Perm(x.1))), go);
                 if let Some(x) = all.get(k) { say!(self, "    attached to {}", self.def(self.bf[self.idx(x.1).unwrap()].card).name) }
                 go(self, k);
             }
@@ -374,34 +374,44 @@ impl Game {
                     self.targetable(i, me) && m.types & CREATURE == 0 && !m.blank && self.def(m.card).r.equip.as_ref().is_some_and(|q| q.aura.is_none())
                 }).map(|i| { let d = self.def(self.bf[i].card); (-d.mv as f32 - d.r.equip.as_ref().map_or(0, |q| q.cost.mv()) as f32 - (self.bf[i].ctrl == me) as u8 as f32, self.bf[i].id) }).collect();
                 es.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let gear: Vec<u32> = es.iter().map(|e| e.1).collect();
                 es.truncate(5);
                 let who = self.fighters(me);
                 let all: Vec<(u32, u32)> = who.iter().take(2).flat_map(|&t| es.iter().map(move |e| (e.1, t))).filter(|&(e, t)| self.idx(e).is_some_and(|i| self.bf[i].attached != t)).collect();
                 let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(all[k].0) { g.bf[i].attached = all[k].1 };
-                let k = self.best_for_attack(me, all.len(), go);
-                let Some(&(e, t)) = all.get(k) else { self.pl[me as usize].no_target = true; return };
+                let pair = if self.is_human(me) {
+                    let on = |g: &Game, e: u32| (0..g.bf.len()).filter(|&i| g.bf[i].types & CREATURE != 0 && g.targetable(i, me) && g.idx(e).is_some_and(|k| g.bf[k].attached != g.bf[i].id)).map(|i| g.bf[i].id).collect();
+                    self.ask_pair(me, ["Move which Equipment?", "Attach it to which creature?"], Some(c.src.card), &all, gear, on, |g, x| { if let Some(i) = g.idx(x.0) { g.bf[i].attached = x.1 } g.refresh(); if g.bf.iter().any(|m| m.attacking.is_some()) { g.fight_on(None) } else if g.attack_ahead() && g.active == me { g.attack_now() } })
+                } else { all.get(self.best_for_attack(me, all.len(), go)).copied() };
+                let Some((e, t)) = pair else { self.pl[me as usize].no_target = true; return };
                 say!(self, "    {} on {}", self.def(self.bf[self.idx(e).unwrap()].card).name, self.def(self.bf[self.idx(t).unwrap()].card).name);
-                go(self, k);
+                let i = self.idx(e).unwrap();
+                self.bf[i].attached = t;
             }
             Fx::StripKeywords { kw } => for m in self.bf.iter_mut().filter(|m| m.ctrl != me) { m.lost |= m.kw & kw.0 },
             Fx::ChooseFight { of } => {
                 let x = &*c;
-                let k = self.best_for_attack(me, of.len(), |g, k| g.run(&of[k], &mut Game::again(x)));
+                let Some(k) = self.choose_mode(me, c.src.card, of, 0, |g| Some(g.best_for_attack(me, of.len(), |g, k| g.run(&of[k], &mut Game::again(x))))) else { return };
                 self.run(&of[k], c);
             }
             Fx::AimFighter { fx } => {
-                let Some(i) = self.fighters(me).first().and_then(|&id| self.idx(id)) else { self.pl[me as usize].no_target = true; return };
+                let title = self.titled(me, || self.target_words(fx, c));
+                let all = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].types & CREATURE != 0 && g.targetable(i, me)).collect();
+                let Some(i) = self.choose_perm(me, &title, Some(c.src.card), false, all, |g| g.fighters(me).first().and_then(|&id| g.idx(id))) else { self.pl[me as usize].no_target = true; return };
                 say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 c.it = self.view(i);
                 self.run(fx, c);
             }
             Fx::Shrink { f } => {
                 // what it kills, else what fights us, or whatever gets weaker most
-                let w = self.weights(me);
-                let best = (0..self.bf.len()).filter(|&i| self.side(i) != me && self.bf[i].types & CREATURE != 0 && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
-                    .map(|i| (if self.bf[i].t - self.bf[i].dmg <= 1 { 10.0 + (w[self.side(i) as usize] + 0.15) * self.perm_value(i) } else { self.bf[i].attacking.is_some() as u8 as f32 - 0.1 * self.bf[i].t as f32 }, i))
-                    .max_by(|a, b| a.0.total_cmp(&b.0));
-                let Some((_, i)) = best else { self.pl[me as usize].no_target = true; return };
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].types & CREATURE != 0 && g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
+                let best = self.choose_perm(me, "Which creature gets -1/-1?", Some(c.src.card), false, of, |g| {
+                    let w = g.weights(me);
+                    of(g).into_iter().filter(|&i| g.side(i) != me)
+                        .map(|i| (if g.bf[i].t - g.bf[i].dmg <= 1 { 10.0 + (w[g.side(i) as usize] + 0.15) * g.perm_value(i) } else { g.bf[i].attacking.is_some() as u8 as f32 - 0.1 * g.bf[i].t as f32 }, i))
+                        .max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+                });
+                let Some(i) = best else { self.pl[me as usize].no_target = true; return };
                 say!(self, "    -1/-1 for {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 if let Some(i) = self.targeted(i, me) { self.bf[i].tp -= 1; self.bf[i].tt -= 1 }
             }

@@ -23,7 +23,7 @@ fn sound(a: &Ask) {
     match a {
         Ask::Act { choices, hint, .. } => assert!(choices.len() > 1 && *hint < choices.len() && choices[0].kind == "pass" && choices[1..].iter().all(|c| c.kind != "pass" && c.card.is_some()), "{a:?}"),
         Ask::Pick { options, min, max, hint, title, .. } => {
-            assert!(!title.is_empty() && min <= max && *max > 0 && *max <= options.len() && options.len() > 1, "{a:?}");
+            assert!(!title.is_empty() && min <= max && *max > 0 && *max <= options.len() && (options.len() > 1 || *min == 0), "{a:?}");
             assert!((*min..=*max).contains(&hint.len()) && hint.iter().enumerate().all(|(i, k)| *k < options.len() && !hint[..i].contains(k)), "{a:?}");
             assert!(options.iter().all(|o| o.card.is_some() || o.player.is_some() || o.text.is_some()), "{a:?}");
         }
@@ -103,7 +103,7 @@ fn a_target_is_asked_for() {
     };
     let t = play(&[]);
     let Some(Ask::Pick { title, options, hint, .. }) = t.0.human.as_ref().unwrap().ask.clone() else { panic!() };
-    assert_eq!((title.as_str(), options.len(), hint), ("Destroy", 2, vec![0]));
+    assert_eq!((title.as_str(), options.len(), hint), ("Destroy which creature?", 2, vec![0]));
     let t = play(&[Move::Pick(vec![1])]);
     assert_eq!((t.n(1, "Scourge of Valkas"), t.n(2, "Dragonlord's Servant")), (1, 0));
 }

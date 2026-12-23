@@ -69,7 +69,9 @@ impl Game {
         add(ids.iter().copied().max_by_key(|&x| self.bf[self.idx(x).unwrap()].t));
         add(ids.iter().copied().find(|&x| { let i = self.idx(x).unwrap(); self.undying(i) && self.bf[i].counters > 0 }));
         add(ids.iter().copied().find(|&x| self.def(self.bf[self.idx(x).unwrap()].card).r.act.iter().any(|a| a.minus > 0)));
-        let k = self.try_each(p, opt.len(), |g, k| if let Some(i) = g.idx(opt[k]) { g.put_minus(i, n, p) });
+        let opt = self.or_all(p, opt, |i| ids.contains(&self.bf[i].id));
+        let title = self.titled(p, || format!("Put {} on which of your creatures?", minus(n)));
+        let k = self.ask_each(p, &title, None, opt.len(), |_, k| Pick::Perm(opt[k]), |g, k| if let Some(i) = g.idx(opt[k]) { g.put_minus(i, n, p) });
         let i = self.idx(opt[k]).unwrap();
         self.wane(i, n, p);
         self.refresh();
@@ -121,7 +123,12 @@ impl Game {
     /// The first combo that this trigger's source starts, if all is there.
     fn loop_from(&mut self, p: u8, card: CardId) -> bool {
         let Some(k) = self.deck(p).combos.iter().copied().find(|&k| { let c = &self.db.combos[k]; c.triggered && c.need[0].cards.contains(&card) && self.combo_ready(p, k) }) else { return false };
+        // (a person starts it, or not: asked once a turn)
+        let title = self.titled(p, || format!("Start the loop: {}?", self.db.combos[k].name));
+        if self.is_human(p) && self.choose_once(p, &title, Some(card), &[yes_no(0), yes_no(1)], |_| 0) == 1 { return false }
+        let was = self.runs_itself(p, true);
         self.start_combo(p, k);
+        self.runs_itself(p, was);
         true
     }
     /// One sacrifice to Yawgmoth in a chain: what goes, and what gets the counter (0: nothing).
@@ -166,9 +173,9 @@ impl Game {
 
     // ---- effects
     /// Runs `go` for the target that is best; the opponents may answer. Is it one of our own?
-    fn aim_at(&mut self, me: u8, ids: &[u32], may: bool, go: &dyn Fn(&mut Game, u32)) -> bool {
+    fn aim_at(&mut self, me: u8, title: &str, about: CardId, ids: &[u32], may: bool, go: &dyn Fn(&mut Game, u32)) -> bool {
         if ids.is_empty() { return false }
-        let k = self.try_each(me, ids.len() + may as usize, |g, k| if let Some(&id) = ids.get(k) { go(g, id) });
+        let k = self.ask_each(me, title, Some(about), ids.len() + may as usize, |_, k| or_none(ids.get(k).map(|&id| Pick::Perm(id))), |g, k| if let Some(&id) = ids.get(k) { go(g, id) });
         let Some(&id) = ids.get(k) else { return false };
         let q = self.bf[self.idx(id).unwrap()].ctrl;
         if q != me {
@@ -195,7 +202,7 @@ impl Game {
         let likes = |i: usize| self.undying(i) && self.bf[i].counters > 0 || self.def(self.bf[i].card).r.mana.iter().any(|a| a.minus) || self.def(self.bf[i].card).r.act.iter().any(|a| a.minus > 0);
         if let Some(x) = mine.iter().find(|x| likes(self.idx(x.1).unwrap())) { if !out.contains(&x.1) { out.push(x.1) } }
         if let Some(x) = mine.iter().max_by_key(|x| self.bf[self.idx(x.1).unwrap()].t) { if !out.contains(&x.1) { out.push(x.1) } }
-        out
+        self.or_all(me, out, |i| ok(&i))
     }
     fn fight(&mut self, a: u32, b: u32, p: i32, t: i32) {
         if let Some(i) = self.idx(a) { self.bf[i].tp += p; self.bf[i].tt += t }
@@ -216,7 +223,8 @@ impl Game {
                     None => self.wane_targets(me, n, f, c),
                 };
                 if ids.is_empty() { return }
-                let k = self.try_each(me, if self.wane_to.is_some() { 1 } else { ids.len() + *may as usize }, |g, k| if let Some(i) = ids.get(k).and_then(|&id| g.idx(id)) { g.put_minus(i, n, me) });
+                let title = self.titled(me, || format!("Put {} on which #?", minus(n)));
+                let k = self.ask_each(me, &title, Some(c.src.card), if self.wane_to.is_some() { 1 } else { ids.len() + *may as usize }, |_, k| or_none(ids.get(k).map(|&id| Pick::Perm(id))), |g, k| if let Some(i) = ids.get(k).and_then(|&id| g.idx(id)) { g.put_minus(i, n, me) });
                 let Some(&id) = ids.get(k) else { return };
                 c.used.push(id);
                 let q = self.bf[self.idx(id).unwrap()].ctrl;
@@ -241,13 +249,15 @@ impl Game {
             Fx::Unwane => if let Some(i) = self.idx(c.src.id) { if self.bf[i].counters < 0 { self.bf[i].counters = 0; say!(self, "    loses its -1/-1 counters") } }
             Fx::RemoveCounters { n } => {
                 let w = self.weights(me);
+                let title = self.titled(me, || format!("Remove up to {n} counters from which #?"));
                 let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| {
                     let m = &self.bf[i];
                     self.targetable(i, me) && if m.ctrl == me { m.counters < 0 } else { m.counters > 0 || m.charge > 0 }
                 }).map(|i| (self.perm_value(i) * if self.bf[i].ctrl == me { 1.0 } else { w[self.bf[i].ctrl as usize] + 0.15 }, self.bf[i].id)).collect();
                 v.sort_by(|a, b| b.0.total_cmp(&a.0));
                 let ids: Vec<u32> = v.into_iter().take(4).map(|x| x.1).collect();
-                let _ = self.aim_at(me, &ids, true, &|g, id| if let Some(i) = g.idx(id) {
+                let ids = self.or_all(me, ids, |i| self.targetable(i, me) && (self.bf[i].counters != 0 || self.bf[i].charge > 0));
+                let _ = self.aim_at(me, &title, c.src.card, &ids, true, &|g, id| if let Some(i) = g.idx(id) {
                     say!(g, "    counters off {}", g.def(g.bf[i].card).name);
                     let m = &mut g.bf[i];
                     if m.counters < 0 { m.counters = (m.counters + n).min(0) } else {
@@ -274,7 +284,7 @@ impl Game {
                 opt.extend([3, 5, 7].into_iter().filter(|&k| k < top));
                 opt.sort();
                 opt.dedup();
-                if opt.len() > 9 { let all = std::mem::take(&mut opt); opt = (0..9).map(|k| all[k * (all.len() - 1) / 8]).collect() }
+                if self.is_human(me) { opt = (0..=top).collect() } else if opt.len() > 9 { let all = std::mem::take(&mut opt); opt = (0..9).map(|k| all[k * (all.len() - 1) / 8]).collect() }
                 let go = |g: &mut Game, k: usize| {
                     let mut left = opt[k];
                     for x in &v {
@@ -288,7 +298,7 @@ impl Game {
                     g.draw(me, opt[k]);
                     g.pl[me as usize].life -= opt[k];
                 };
-                let k = self.try_each(me, opt.len(), go);
+                let k = self.ask_each(me, "Remove how many counters? You draw a card and lose 1 life for each", Some(c.src.card), opt.len(), |_, k| Pick::Text(opt[k].to_string()), go);
                 say!(self, "    removes {} counters", opt[k]);
                 go(self, k);
             }
@@ -305,20 +315,22 @@ impl Game {
                     } else if self.undying(self.idx(m.id).unwrap()) { opt.extend(own.iter().rev().find(|&&x| x != m.id).map(|&x| (m.id, x))) }
                     if opt.len() > 8 { break }
                 }
-                if opt.is_empty() { return }
-                let go = |g: &mut Game, k: usize| {
-                    let (Some(i), Some(j)) = (g.idx(opt[k].0), g.idx(opt[k].1)) else { return };
+                let from: Vec<u32> = self.bf.iter().filter(|m| m.ctrl == me && m.counters != 0 && m.kw & SHROUD == 0).map(|m| m.id).collect();
+                let go = |g: &mut Game, x: (u32, u32)| {
+                    let (Some(i), Some(j)) = (g.idx(x.0), g.idx(x.1)) else { return };
                     say!(g, "    a counter from {} to {}", g.def(g.bf[i].card).name, g.def(g.bf[j].card).name);
                     if g.bf[i].counters < 0 { g.bf[i].counters += 1; g.put_minus(j, 1, me) } else { g.bf[i].counters -= 1; g.add_counters(j, 1) }
                 };
-                let k = self.try_each(me, opt.len(), go);
-                let j = self.idx(opt[k].1).unwrap();
-                if self.targeted(j, me).is_some() { go(self, k) }
+                let onto = |g: &Game, x: u32| (0..g.bf.len()).filter(|&i| g.bf[i].types & CREATURE != 0 && g.bf[i].id != x && g.targetable(i, me)).map(|i| g.bf[i].id).collect();
+                let Some(x) = self.ask_pair(me, ["Move a counter from which #?", "Onto which creature?"], Some(c.src.card), &opt, from, onto, go) else { return };
+                let j = self.idx(x.1).unwrap();
+                if self.targeted(j, me).is_some() { go(self, x) }
             }
             Fx::Poison { n, who } => for q in self.players(who, c) { self.poison(q, *n) }
             Fx::DrainOne { n } => {
                 let n = self.num(n, c);
-                let Some(q) = self.opps(me).into_iter().min_by_key(|&q| self.pl[q as usize].life) else { return };
+                let (of, title) = (self.open_players(me, false), self.titled(me, || format!("Which opponent loses {n} life?")));
+                let Some(q) = self.choose_player(me, &title, Some(c.src.card), &of, |g| g.opps(me).into_iter().min_by_key(|&q| g.pl[q as usize].life)) else { return };
                 self.pl[q as usize].life -= n;
                 self.gain(me, n);
             }
@@ -336,9 +348,11 @@ impl Game {
                 let mut opt: Vec<(u32, u32)> = vec![];
                 for y in theirs.iter().take(4) { opt.extend(mine.iter().map(|&x| (x, y.1))) }
                 if opt.is_empty() { return }
-                if p > 0 || t > 0 { opt.extend(mine.iter().map(|&x| (x, 0))) }
-                let k = self.try_each(me, opt.len(), |g, k| g.fight(opt[k].0, opt[k].1, p, t));
-                let (a, b) = opt[k];
+                let none = p > 0 || t > 0;
+                if none { opt.extend(mine.iter().map(|&x| (x, 0))) }
+                let own: Vec<u32> = self.or_all(me, vec![], |i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.bf[i].kw & SHROUD == 0);
+                let foe = |_: &Game, _: u32| theirs.iter().map(|x| x.1).chain(none.then_some(0)).collect::<Vec<u32>>();
+                let Some((a, b)) = self.ask_pair(me, ["Which of your creatures fights?", "It fights which creature?"], Some(c.src.card), &opt, own, foe, |g, x| g.fight(x.0, x.1, p, t)) else { return };
                 if self.idx(b).is_some() {
                     say!(self, "    {} fights {}", self.def(self.bf[self.idx(a).unwrap()].card).name, self.def(self.bf[self.idx(b).unwrap()].card).name);
                     self.respond_sac(self.bf[self.idx(b).unwrap()].ctrl, &[b], &|g| g.fight(a, b, p, t));
@@ -354,6 +368,26 @@ impl Game {
             }
             Fx::ReclaimLand => {
                 let q = &self.pl[me as usize];
+                if self.is_human(me) {
+                    let mut l: Vec<(bool, CardId)> = q.gy.iter().map(|&k| (true, k)).chain(q.hand.iter().map(|&k| (false, k))).filter(|x| self.def(x.1).types & LAND != 0).collect();
+                    l.sort_by_key(|x| (!x.0, x.1));
+                    l.dedup();
+                    if l.is_empty() { return }
+                    let show = |_: &Game, k: usize| or_none(l.get(k).map(|x| if x.0 { Pick::Card(x.1).with("in your graveyard") } else { Pick::Hand(x.1) }));
+                    let k = self.ask_by(me, "Put which land onto the battlefield?", Some(c.src.card), l.len() + 1, show, |g| {
+                        let from = l[0].0;
+                        (0..l.len()).filter(|&k| l[k].0 == from).max_by(|&a, &b| g.want(me, l[a].1).total_cmp(&g.want(me, l[b].1))).unwrap_or(0)
+                    });
+                    let Some(&(gy, card)) = l.get(k) else { return };
+                    let q = &mut self.pl[me as usize];
+                    let z = if gy { &mut q.gy } else { &mut q.hand };
+                    let at = z.iter().rposition(|&x| x == card).unwrap();
+                    z.remove(at);
+                    if gy { self.place = Some(Place::Graveyard) }
+                    say!(self, "    {} onto the battlefield", self.def(card).name);
+                    self.enter(card, me, me, 0, true, false, None);
+                    return;
+                }
                 let best = |v: &[CardId]| (0..v.len()).filter(|&k| self.def(v[k]).types & LAND != 0).max_by(|&a, &b| self.want(me, v[a]).total_cmp(&self.want(me, v[b])));
                 let card = if let Some(k) = best(&q.gy) { self.place = Some(Place::Graveyard); self.pl[me as usize].gy.remove(k) } else if let Some(k) = best(&q.hand) { self.pl[me as usize].hand.remove(k) } else { return };
                 say!(self, "    {} onto the battlefield", self.def(card).name);
@@ -372,7 +406,7 @@ impl Game {
                     v.push((d.engine + 1.2 * d.p as f32 + 0.4 * d.t as f32, k));
                 }
                 v.sort_by(|a, b| b.0.total_cmp(&a.0));
-                v.truncate(5);
+                if !self.is_human(me) { v.truncate(5) }
                 if v.is_empty() { return }
                 let go = |g: &mut Game, k: usize| {
                     let i = g.pl[me as usize].gy.iter().rposition(|&x| x == v[k].1).unwrap();
@@ -381,7 +415,7 @@ impl Game {
                     g.place = Some(Place::Graveyard);
                     g.enter(v[k].1, me, me, 0, false, false, None);
                 };
-                let k = self.try_each(me, v.len(), go);
+                let k = self.ask_each(me, "Return which creature to the battlefield?", Some(c.src.card), v.len(), |_, k| Pick::Card(v[k].1), go);
                 go(self, k);
             }
             Fx::GrowOne { f } => {
@@ -393,9 +427,10 @@ impl Game {
                     opt.extend(mine.iter().copied().filter(|&x| { let m = &self.bf[self.idx(x).unwrap()]; m.counters < 0 && self.def(m.card).r.mana.is_empty() }).last());
                     for x in mine.iter().rev().take(2) { if !opt.contains(x) { opt.push(*x) } }
                 }
+                let opt = self.or_all(me, opt, |i| mine.contains(&self.bf[i].id));
                 let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(opt[k]) { g.add_counters(i, 1) };
                 if opt.is_empty() { return }
-                let k = self.try_each(me, opt.len(), go);
+                let k = self.ask_each(me, "Put a +1/+1 counter on which creature?", Some(c.src.card), opt.len(), |_, k| Pick::Perm(opt[k]), go);
                 say!(self, "    +1/+1 on {}", self.def(self.bf[self.idx(opt[k]).unwrap()].card).name);
                 c.used.push(opt[k]);
                 go(self, k);
@@ -416,7 +451,7 @@ impl Game {
                 }
                 // (counted before the choice too: its trials go on from here)
                 self.infested += 4;
-                if !self.aim_at(me, &ids, false, &|g, id| if let Some(i) = g.idx(id) { g.wane(i, 1, me) }) { self.infested -= 3 }
+                if !self.aim_at(me, "Put a -1/-1 counter on which #?", c.src.card, &ids, false, &|g, id| if let Some(i) = g.idx(id) { g.wane(i, 1, me) }) { self.infested -= 3 }
             }
             Fx::Squirrel => {
                 if self.oak_steps > 0 {
@@ -473,3 +508,4 @@ impl Game {
         self.bf.iter().filter(|m| m.ctrl == p && m.card == k).count() as i32
     }
 }
+fn minus(n: i32) -> String { if n == 1 { "a -1/-1 counter".into() } else { format!("{n} -1/-1 counters") } }

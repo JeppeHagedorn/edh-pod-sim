@@ -15,6 +15,19 @@ impl Game {
             Fx::Flicker { f, n, may, under_you, later, exact } => {
                 // (Dualcaster Mage copying a flicker of itself never ends: a trial needn't see all of it)
                 if self.depth > 0 { self.flicks += 1; if self.flicks > 12 { return } }
+                if self.is_human(me) {
+                    let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id) && g.flick_only.as_ref().is_none_or(|o| o.contains(&g.bf[i].id))).map(|i| g.bf[i].id).collect::<Vec<_>>();
+                    let (have, most) = (of(self).len(), *n as usize);
+                    if have < if *exact { most } else { 1 } { self.pl[me as usize].no_target = true; return }
+                    let least = if *exact { most } else if *may || most > 9 { 0 } else { 1 };
+                    let title = if *later { "Exile which # until the end step?" } else if most == 1 { "Exile which # and return it?" } else { "Exile which of these and return them?" };
+                    let v = self.choose_perms(me, title, Some(c.src.card), of, least, most, |g| {
+                        let sets = g.flick_options(me, f, *n, *may, *exact, c.src.id);
+                        if sets.is_empty() { return vec![] }
+                        sets[g.try_each(me, sets.len(), |g, k| { g.flicker(&sets[k], me, *under_you, *later); })].clone()
+                    });
+                    return self.flicker(&v, me, *under_you, *later);
+                }
                 let sets = self.flick_options(me, f, *n, *may, *exact, c.src.id);
                 if sets.is_empty() { self.pl[me as usize].no_target = true; return }
                 let go = |g: &mut Game, k: usize| { g.flicker(&sets[k], me, *under_you, *later); };
@@ -33,12 +46,15 @@ impl Game {
             // only while a trigger waits to resolve (`copy_trigger_window`)
             Fx::CopyTrigger => {}
             Fx::ExileNamesakes { f } => {
-                let w = self.weights(me);
-                let v = |i: usize| if self.bf[i].ctrl == me { -self.perm_value(i) } else { (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i) };
                 let name = |g: &Game, i: usize| g.bf[i].card;
-                let best = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != me && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
-                    .map(|i| (i, (0..self.bf.len()).filter(|&j| name(self, j) == name(self, i)).map(v).sum::<f32>())).filter(|x| x.1 > 0.0).max_by(|a, b| a.1.total_cmp(&b.1));
-                let Some(i) = best.and_then(|b| self.targeted(b.0, me)) else { return };
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
+                let best = self.choose_perm(me, "Exile which #, with all others of its name?", Some(c.src.card), true, of, |g| {
+                    let w = g.weights(me);
+                    let v = |i: usize| if g.bf[i].ctrl == me { -g.perm_value(i) } else { (w[g.bf[i].ctrl as usize] + 0.15) * g.perm_value(i) };
+                    of(g).into_iter().filter(|&i| g.bf[i].ctrl != me)
+                        .map(|i| (i, (0..g.bf.len()).filter(|&j| name(g, j) == name(g, i)).map(v).sum::<f32>())).filter(|x| x.1 > 0.0).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+                });
+                let Some(i) = best.and_then(|i| self.targeted(i, me)) else { return };
                 let card = name(self, i);
                 let ids: Vec<u32> = self.bf.iter().filter(|m| m.card == card).map(|m| m.id).collect();
                 let mut back = vec![];
@@ -52,7 +68,7 @@ impl Game {
                     None => for (k, q) in back { self.pl[q as usize].gone.push(k) },
                 }
             }
-            Fx::Detain { to } => for id in self.sel_perms(to, c) {
+            Fx::Detain { to } => for id in self.aim_perms("Detain which #?", to, c) {
                 let Some(mut i) = self.idx(id) else { continue };
                 if matches!(to, Sel::Target(_)) { match self.targeted(i, me) { Some(k) => i = k, None => continue } }
                 say!(self, "    detains {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -70,7 +86,8 @@ impl Game {
                 let cost = Cost { g: n as u8, ..Cost::default() };
                 // worth it while the rest of the mana still does something
                 let spare = self.mana_available(me) - n;
-                if self.can_pay(me, &cost, None, 0) && (n <= 2 || spare >= n) && n <= 4 {
+                let title = self.titled(me, || format!("Pay {{{n}}} to keep it?"));
+                if self.can_pay(me, &cost, None, 0) && self.choose_may(me, &title, Some(c.src.card), |_| (n <= 2 || spare >= n) && n <= 4) {
                     say!(self, "    {} pays {n}", self.name(me));
                     self.pay(me, &cost, None, 0);
                 } else {
@@ -83,7 +100,7 @@ impl Game {
                 let mut all: Vec<CardId> = self.pl[me as usize].hand.iter().copied().filter(|&k| self.def(k).mv <= n && self.fits(f, &self.card_view(k, me), me, 0)).collect();
                 all.sort_by_key(|&k| (-self.def(k).mv, k));
                 all.dedup();
-                all.truncate(6);
+                if !self.is_human(me) { all.truncate(6) }
                 if all.is_empty() { return }
                 let go = |g: &mut Game, k: usize| if let Some(&card) = all.get(k) {
                     let h = &mut g.pl[me as usize].hand;
@@ -92,13 +109,13 @@ impl Game {
                     say!(g, "    puts {} onto the battlefield", g.def(card).name);
                     g.enter(card, me, me, 0, *tapped, false, None);
                 };
-                let k = if self.depth > 0 { 0 } else { self.try_each(me, all.len() + 1, go) };
+                let k = if self.depth > 0 { 0 } else { self.ask_each(me, "Put which card from your hand onto the battlefield?", Some(c.src.card), all.len() + 1, |_, k| or_none(all.get(k).map(|&k| Pick::Hand(k))), go) };
                 go(self, k);
             }
             Fx::HideBest { n } => {
                 let mut seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(me)).collect();
-                let v = |k: usize| self.want(me, seen[k]) + self.combo_gain(me, seen[k]);
-                if let (Some(k), Some(i)) = ((0..seen.len()).max_by(|&a, &b| v(a).total_cmp(&v(b))), self.idx(c.src.id)) {
+                let best = |g: &Game| { let v = |k: usize| g.want(me, seen[k]) + g.combo_gain(me, seen[k]); (0..seen.len()).max_by(|&a, &b| v(a).total_cmp(&v(b))) };
+                if let (Some(k), Some(i)) = (self.choose_seen(me, "Hide which of these cards?", Some(c.src.card), false, &seen, |_, _| true, best), self.idx(c.src.id)) {
                     self.bf[i].hidden = Some(seen.remove(k));
                 }
                 self.to_bottom(me, seen);
@@ -106,11 +123,11 @@ impl Game {
             Fx::ManifestDread { n } => for _ in 0..self.num(n, c) {
                 let mut seen: Vec<CardId> = (0..2).filter_map(|_| self.pop_top(me)).collect();
                 // a creature can be turned up, or flickered, later: the bigger one; else what is wanted least
-                let best = (0..seen.len()).max_by(|&a, &b| {
-                    let v = |k: usize| { let d = self.def(seen[k]); if d.types & CREATURE != 0 { 10.0 + d.mv as f32 } else { -self.want(me, seen[k]) } };
+                let best = |g: &Game| (0..seen.len()).max_by(|&a, &b| {
+                    let v = |k: usize| { let d = g.def(seen[k]); if d.types & CREATURE != 0 { 10.0 + d.mv as f32 } else { -g.want(me, seen[k]) } };
                     v(a).total_cmp(&v(b))
                 });
-                let Some(k) = best else { return };
+                let Some(k) = self.choose_seen(me, "Put which card onto the battlefield face down? (the other goes to the graveyard)", Some(c.src.card), false, &seen, |_, _| true, best) else { return };
                 let card = seen.remove(k);
                 for k in seen { self.to_gy(me, k) }
                 say!(self, "    {} manifests dread", self.name(me));
@@ -118,8 +135,9 @@ impl Game {
                 self.enter(self.db.index["Manifest 2/2"], me, me, 0, false, false, None);
             },
             Fx::StunTarget { f } => {
-                let best = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != me && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
-                    .max_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b)));
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
+                let may = self.is_human(me) && self.optional(c);
+                let best = self.choose_perm(me, "Put a stun counter on which #?", Some(c.src.card), may, of, |g| of(g).into_iter().filter(|&i| g.bf[i].ctrl != me).max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b))));
                 if let Some(i) = best.and_then(|i| self.targeted(i, me)) {
                     say!(self, "    a stun counter on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                     self.bf[i].stun += 1;
@@ -421,14 +439,21 @@ impl Game {
     pub(super) fn copy_trigger_window(&mut self, q: &Pending, fxs: &'static [Fx]) {
         let p = q.ctrl;
         if self.copying || self.trigger_copier(p).is_none() || self.can_copy(p).is_none() { return }
-        if let Some((f, under_you)) = Self::mass_flicker(fxs) { return self.flicker_loop(q, fxs, f, under_you) }
+        if let Some((f, under_you)) = Self::mass_flicker(fxs) {
+            // the person starts the loop, then it runs by itself
+            if self.is_human(p) && !self.choose_may(p, "Copy this trigger, again and again while it gains something?", Some(q.src.card), |_| true) { return }
+            let was = self.runs_itself(p, true);
+            self.flicker_loop(q, fxs, f, under_you);
+            self.runs_itself(p, was);
+            return;
+        }
         if self.depth > 0 || self.playout || fxs.is_empty() { return }
         // the mana is for the attack
-        if self.attack_ahead() && self.flicker_attacker(p) { return }
-        let w = self.weights(p);
+        if !self.is_human(p) && self.attack_ahead() && self.flicker_attacker(p) { return }
         let ctx = || Ctx { ctrl: p, src: q.src, it: q.it, that: q.that, x: q.x, n: q.n, used: vec![], counting: false };
-        let v = [false, true].map(|twice| {
-            let mut g = self.probe();
+        let v = |s: &Game| [false, true].map(|twice| {
+            let w = s.weights(p);
+            let mut g = s.probe();
             g.copying = true;
             if twice { g.use_copier(p); let mut c = ctx(); g.run(fxs, &mut c); g.settle() }
             let mut c = ctx();
@@ -436,7 +461,8 @@ impl Game {
             g.settle();
             g.score(p, &w) + if g.active == p && !g.over { g.prospects(p) } else { 0.0 }
         });
-        if v[1] < v[0] + 0.1 { return }
+        let by = self.trigger_copier(p).and_then(|x| self.idx(x.0)).map(|i| self.bf[i].card);
+        if !self.choose_may(p, "Copy this trigger?", if self.is_human(p) { Some(q.src.card) } else { by }, |g| { let v = v(g); v[1] >= v[0] + 0.1 }) { return }
         self.use_copier(p);
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
@@ -737,7 +763,7 @@ impl Game {
 
     // ---- other rules
     /// The creature whose copy does most as it enters, if one is worth it.
-    pub(super) fn pick_clone(&self, p: u8, card: CardId, f: &Filter) -> Option<CardId> {
+    pub(crate) fn pick_clone(&self, p: u8, card: CardId, f: &Filter) -> Option<CardId> {
         let mut kinds: Vec<(f32, CardId)> = vec![];
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
@@ -757,7 +783,7 @@ impl Game {
         self.bf.iter().any(|m| m.ctrl != p && !m.blank && self.def(m.card).r.sorcery_timing)
     }
     /// A double-faced land: is the back the better side now?
-    pub(super) fn better_side(&self, p: u8, front: CardId, back: CardId) -> bool {
+    pub(crate) fn better_side(&self, p: u8, front: CardId, back: CardId) -> bool {
         let mask = |c: CardId| self.def(c).r.mana.iter().fold(0, |k, a| k | self.makes(p, a));
         self.color_gain(p, mask(back)) > self.color_gain(p, mask(front))
     }

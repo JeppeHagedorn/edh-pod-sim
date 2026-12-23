@@ -139,7 +139,7 @@ impl Game {
         sum + if again > 0 { (top - again - 1).max(0) } else { 0 }
     }
     /// The lands on the battlefield that p could copy, one of each.
-    fn copyable(&self, p: u8, not: CardId) -> Vec<CardId> {
+    pub(crate) fn copyable(&self, p: u8, not: CardId) -> Vec<CardId> {
         let mut l: Vec<CardId> = vec![];
         for m in self.bf.iter().filter(|m| m.types & LAND != 0 && !m.moon) {
             let d = self.def(m.card);
@@ -172,7 +172,7 @@ impl Game {
         swamps + if dead { -9.0 } else { 0.0 }
     }
     /// Which land one that enters as a copy copies.
-    pub(super) fn pick_land_copy(&mut self, p: u8, m: &Perm) -> Option<CardId> {
+    pub(crate) fn pick_land_copy(&mut self, p: u8, m: &Perm) -> Option<CardId> {
         if let Some(c) = self.land_choice.take() { return Some(c) }
         let mut l: Vec<(f32, CardId)> = self.copyable(p, m.card).into_iter().map(|c| (-self.land_worth(p, c), c)).collect();
         l.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -224,7 +224,7 @@ impl Game {
                 say!(g, "  casts a copy of {}", g.def(card).name);
                 g.cast_free(p, card, p, After::Nowhere, false, false)
             };
-            let k = self.try_each(p, 2, go);
+            let k = self.ask_each(p, "Cast a copy of it?", Some(card), 2, |_, k| yes_no(k), go);
             go(self, k);
             self.settle();
         }
@@ -362,7 +362,8 @@ impl Game {
                     .map(|i| (self.perm_value(i), self.bf[i].card, self.bf[i].id)).collect();
                 own.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
                 let mut seen: Vec<CardId> = vec![];
-                own.retain(|x| x.2 == c.src.id || !seen.contains(&x.1) && { seen.push(x.1); seen.len() <= 6 });
+                let person = self.is_human(me);
+                own.retain(|x| person || x.2 == c.src.id || !seen.contains(&x.1) && { seen.push(x.1); seen.len() <= 6 });
                 let mut all: Vec<Option<(u32, Option<usize>)>> = vec![None];
                 all.extend(own.iter().map(|x| Some((x.2, None))));
                 // this one, after an instant that brings it back to do it again
@@ -386,7 +387,8 @@ impl Game {
                         if g.depth > 0 && then.iter().any(|f| matches!(f, Fx::Tutor { .. })) { g.pl[me as usize].sought += FOUND }
                     }
                 };
-                let k = self.try_each(me, all.len(), go);
+                let show = |g: &Game, k: usize| or_none(all[k].map(|(id, h)| match h { None => Pick::Perm(id), Some(h) => Pick::Perm(id).with(format!("after casting {} on it", g.def(g.pl[me as usize].hand[h]).name)) }));
+                let k = self.ask_each(me, "Exploit: sacrifice which creature?", Some(src.card), all.len(), show, go);
                 go(self, k);
             }
             Fx::TargetPlayer { opp, fx } => {
@@ -402,7 +404,8 @@ impl Game {
                     let mut c = Ctx { ctrl: me, src, it, that: q, x, n, used: vec![], counting: false };
                     g.run(fx, &mut c);
                 };
-                let k = self.try_each(me, all.len(), go);
+                let title = self.titled(me, || format!("Target which player? ({})", self.words(fx)));
+                let k = self.ask_each(me, &title, Some(src.card), all.len(), |_, k| Pick::Player(all[k]), go);
                 go(self, k);
             }
             Fx::KeepBottom { n } => for q in 0..self.pl.len() as u8 {
@@ -431,7 +434,10 @@ impl Game {
                 let role = role.as_ref().map(|r| self.db.index[r]);
                 let mut own: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.targetable(i, me)).map(|i| (-self.perm_value(i), self.bf[i].id)).collect();
                 own.sort_by(|a, b| a.0.total_cmp(&b.0));
-                let id = match self.force { Some(t) => t, None => match own.first() { Some(x) => x.1, None => return } };
+                let id = match self.force { Some(t) => t, None => {
+                    if own.is_empty() { return }
+                    own[self.ask_by(me, "Which creature comes back when it dies?", Some(c.src.card), own.len(), |_, k| Pick::Perm(own[k].1), |_| 0)].1
+                } };
                 if let Some(i) = self.idx(id) {
                     say!(self, "    on {}", self.def(self.bf[i].card).name);
                     self.bf[i].rebound = Some(role);
@@ -462,22 +468,29 @@ impl Game {
                     if k == 1 { say!(g, "    {} pays {life} life", g.name(q)); g.pl[q as usize].life -= life }
                     if (k == 1) == (q == me) { back(g) }
                 };
-                let k = if can { self.try_each(q, 2, go) } else { 0 };
+                let show = |_: &Game, k: usize| Pick::Text(if k == 1 { format!("Pay {life} life") } else { "Don't pay".into() });
+                let title = self.titled(q, || format!("{} returns to the battlefield under {}'s control {} {life} life is paid", self.def(v.card).name, self.name(me), if q == me { "if" } else { "unless" }));
+                let k = if can { self.ask_each(q, &title, Some(c.src.card), 2, show, go) } else { 0 };
                 go(self, k);
             }
             Fx::SacrificeCostliest { f, who } => for q in self.players(who, c) {
-                let own: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.fits_at(f, i, me, c.src.id)).collect();
-                let mv = |i: usize| self.def(self.bf[i].card).mv;
-                let Some(top) = own.iter().map(|&i| mv(i)).max() else { continue };
-                let i = own.into_iter().filter(|&i| mv(i) == top).min_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b))).unwrap();
+                let of = |g: &Game| {
+                    let own: Vec<usize> = (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.fits_at(f, i, me, c.src.id)).collect();
+                    let top = own.iter().map(|&i| g.def(g.bf[i].card).mv).max();
+                    own.into_iter().filter(|&i| Some(g.def(g.bf[i].card).mv) == top).collect::<Vec<_>>()
+                };
+                let Some(i) = self.choose_perm(q, "Sacrifice which #?", Some(c.src.card), false, of, |g| of(g).into_iter().min_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))) else { continue };
                 say!(self, "    {} sacrifices {}", self.name(q), self.def(self.bf[i].card).name);
                 self.leave(i, How::Sacrifice);
             },
             Fx::LookAndSteal { n } => {
                 let q = c.that;
                 let mut seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(q)).collect();
-                let good = |k: usize| if self.def(seen[k]).types & LAND != 0 || !self.ever_castable(seen[k]) { -1.0 } else { self.want(me, seen[k]) + 0.1 * self.def(seen[k]).mv as f32 };
-                if let Some(k) = (0..seen.len()).max_by(|&a, &b| good(a).total_cmp(&good(b))) {
+                let best = |g: &Game| {
+                    let good = |k: usize| if g.def(seen[k]).types & LAND != 0 || !g.ever_castable(seen[k]) { -1.0 } else { g.want(me, seen[k]) + 0.1 * g.def(seen[k]).mv as f32 };
+                    (0..seen.len()).max_by(|&a, &b| good(a).total_cmp(&good(b)))
+                };
+                if let Some(k) = self.choose_seen(me, "Exile which of these cards, to cast it yourself?", Some(c.src.card), false, &seen, |_, _| true, best) {
                     let card = seen.remove(k);
                     say!(self, "    exiles {} of {}", self.def(card).name, self.name(q));
                     if self.def(card).types & LAND != 0 { self.pl[q as usize].gone.push(card) } else {
@@ -489,8 +502,9 @@ impl Game {
             Fx::Plot => {} // done as the ability is used
             Fx::TakeLand => {
                 let q = c.that;
-                let gy = &self.pl[q as usize].gy;
-                let Some(k) = (0..gy.len()).filter(|&k| self.def(gy[k]).types & LAND != 0).max_by(|&a, &b| self.land_worth(me, gy[a]).total_cmp(&self.land_worth(me, gy[b]))) else { return };
+                let gy = self.pl[q as usize].gy.clone();
+                let best = |g: &Game| (0..gy.len()).filter(|&k| g.def(gy[k]).types & LAND != 0).max_by(|&a, &b| g.land_worth(me, gy[a]).total_cmp(&g.land_worth(me, gy[b])));
+                let Some(k) = self.choose_seen(me, "Put which land from their graveyard onto the battlefield?", Some(c.src.card), true, &gy, |g, k| g.def(k).types & LAND != 0, best) else { return };
                 let card = self.pl[q as usize].gy.remove(k);
                 say!(self, "    puts {} onto the battlefield", self.def(card).name);
                 self.place = Some(Place::Graveyard);
@@ -506,15 +520,16 @@ impl Game {
                     say!(g, "    returns {}", g.def(card).name);
                     if *to == To::Hand { g.pl[me as usize].hand.push(card) } else { g.place = Some(Place::Graveyard); g.enter(card, me, me, 0, false, false, None); }
                 };
-                let k = if *to == To::Hand { self.pick_card(me, &l).map_or(0, |x| x.0) } else {
+                let title = if *to == To::Hand { "Return which card to your hand?" } else { "Return which card to the battlefield?" };
+                let k = self.ask_by(me, title, Some(c.src.card), l.len(), |_, k| Pick::Card(l[k]), |g| if *to == To::Hand { g.pick_card(me, &l).map_or(0, |x| x.0) } else {
                     // the ones that cost most first, in case there is no trying
                     let mut order: Vec<usize> = (0..l.len()).collect();
-                    order.sort_by_key(|&k| -self.def(l[k]).mv);
+                    order.sort_by_key(|&k| -g.def(l[k]).mv);
                     order.truncate(8);
                     // (no trials within a trial: the first)
-                    let k = if self.depth > 0 { 0 } else { self.try_each(me, order.len(), |g, k| back(g, order[k])) };
+                    let k = if g.depth > 0 { 0 } else { g.try_each(me, order.len(), |g, k| back(g, order[k])) };
                     order[k]
-                };
+                });
                 back(self, k);
             }
             Fx::Spoil => {
@@ -561,18 +576,21 @@ impl Game {
                 };
                 // in a trial it doesn't pay: that would be a trial for each spell in a trial
                 if self.depth > 0 { return }
-                let w = self.weights(me);
-                let mut g = self.probe();
-                go(&mut g);
-                g.settle();
-                let rest = if g.over { 0.0 } else if self.active == me { self.prospects(me) - g.prospects(me) } else { 0.0 };
-                if g.score(me, &w) - rest > self.score(me, &w) { go(self) }
+                let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words(fx)));
+                if self.choose_may(me, &title, Some(src.card), |s| {
+                    let w = s.weights(me);
+                    let mut g = s.probe();
+                    go(&mut g);
+                    g.settle();
+                    let rest = if g.over { 0.0 } else if s.active == me { s.prospects(me) - g.prospects(me) } else { 0.0 };
+                    g.score(me, &w) - rest > s.score(me, &w)
+                }) { go(self) }
             }
             Fx::CopyLand => {
                 let Some(i) = self.idx(c.src.id) else { return };
                 let mut l: Vec<(f32, CardId)> = self.copyable(me, self.bf[i].card).into_iter().map(|k| (-self.land_worth(me, k), k)).collect();
                 l.sort_by(|a, b| a.0.total_cmp(&b.0));
-                l.truncate(6);
+                if !self.is_human(me) { l.truncate(6) }
                 let id = c.src.id;
                 let go = |g: &mut Game, k: usize| if let (Some(i), Some(x)) = (g.idx(id), l.get(k)) {
                     say!(g, "    becomes a copy of {}", g.def(x.1).name);
@@ -581,7 +599,7 @@ impl Game {
                     (m.card, m.stays, m.stage) = (x.1, true, true);
                     g.refresh();
                 };
-                let k = self.try_each(me, l.len(), go);
+                let k = self.ask_each(me, "Become a copy of which land?", Some(c.src.card), l.len(), |_, k| Pick::Card(l[k].1), go);
                 go(self, k);
             }
             _ => unreachable!(),

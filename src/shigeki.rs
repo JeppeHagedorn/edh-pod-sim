@@ -946,7 +946,10 @@ impl Game {
             // is it still needed?
             let risk = g.danger(p) - self.danger(p);
             let want = self.pl[p as usize].life > life && if life > 0 { risk >= 6.0 } else { age == 1 || risk > 1.2 * k.mv() as f32 };
-            if want && self.can_pay(p, &k, None, 0) {
+            let about = self.bf[i].card;
+            let title = self.titled(p, || format!("Keep {} for {}?", self.def(about).name, if life > 0 { format!("{life} life") } else { cost_text(&k) }));
+            let able = self.pl[p as usize].life > life && self.can_pay(p, &k, None, 0);
+            if able && self.choose_may(p, &title, Some(about), |_| want) {
                 self.pay(p, &k, None, 0);
                 self.pl[p as usize].life -= life;
                 say!(self, "  keeps {} for {}", self.def(self.bf[i].card).name, if life > 0 { format!("{life} life") } else { format!("{} mana", k.mv()) });
@@ -999,6 +1002,27 @@ impl Game {
                 let n = self.num(n, c);
                 let chosen = std::mem::take(&mut self.chosen);
                 if !chosen.is_empty() { for k in chosen { self.from_grave(me, k); } return }
+                if self.is_human(me) {
+                    let least = if self.optional(c) { 0 } else { n.max(0) as usize };
+                    if modes.is_empty() && n > 2 {
+                        let v = self.choose_back(me, "Return which cards to your hand?", Some(c.src.card), |g, k| g.fits(f, &g.card_view(k, me), me, 0), least, n as usize, |g| g.picks(me, &g.pl[me as usize].gy, f, n as usize));
+                        for k in v { self.from_grave(me, k); }
+                        return;
+                    }
+                    let mut left: Vec<&Filter> = modes.iter().collect();
+                    for _ in 0..n {
+                        let gy = self.pl[me as usize].gy.clone();
+                        let ok = |g: &Game, k: CardId| if modes.is_empty() { g.fits(f, &g.card_view(k, me), me, 0) } else { left.iter().any(|f| g.fits(f, &g.card_view(k, me), me, 0)) };
+                        let best = |g: &Game| {
+                            let v = if modes.is_empty() { g.picks(me, &gy, f, 5) } else { left.iter().flat_map(|f| g.picks(me, &gy, f, 1)).collect() };
+                            v.get(g.try_each(me, v.len(), |g, k| { g.from_grave(me, v[k]); })).and_then(|c| gy.iter().position(|x| x == c))
+                        };
+                        let Some(k) = self.choose_seen(me, "Return which card to your hand?", Some(c.src.card), least == 0, &gy, ok, best).map(|k| gy[k]) else { return };
+                        if let Some(i) = left.iter().position(|f| self.fits(f, &self.card_view(k, me), me, 0)) { left.remove(i); }
+                        self.from_grave(me, k);
+                    }
+                    return;
+                }
                 if n > 2 || !modes.is_empty() || self.depth > 0 || self.playout {
                     // one after the other, each the best that is left
                     let mut left: Vec<&Filter> = modes.iter().collect();
@@ -1037,7 +1061,19 @@ impl Game {
                 // whatever wasn't needed after all stays, the most useful first
                 out.sort_by(|a, b| b.0.total_cmp(&a.0));
                 out.retain(|x| { let mv = self.def(x.1).mv; if sum - mv >= *n { sum -= mv; false } else { true } });
-                for (_, k) in out {
+                let mut out: Vec<CardId> = out.into_iter().map(|x| x.1).collect();
+                if self.is_human(me) {
+                    // card by card, until it is enough
+                    let (plan, mut gy, mut got) = (std::mem::take(&mut out), self.pl[me as usize].gy.clone(), 0);
+                    while got < *n && !self.over {
+                        let title = format!("Exile which card from your graveyard? (mana value {got} of {n})");
+                        let best = |_: &Game| plan.iter().find_map(|c| gy.iter().position(|x| x == c));
+                        let Some(k) = self.choose_seen(me, &title, Some(c.src.card), false, &gy, |g, k| g.def(k).mv > 0, best) else { break };
+                        got += self.def(gy[k]).mv;
+                        out.push(gy.remove(k));
+                    }
+                }
+                for k in out {
                     let q = &mut self.pl[me as usize];
                     let i = q.gy.iter().position(|&x| x == k).unwrap();
                     q.gy.remove(i);
@@ -1047,8 +1083,9 @@ impl Game {
             }
             Fx::Spin { n } => {
                 let mut v = self.reveal(me, *n);
-                let land = v.iter().enumerate().filter(|(_, &k)| self.def(k).types & LAND != 0 && !(self.def(k).r.refuge && !self.in_danger(me)))
-                    .max_by_key(|(_, &k)| (self.def(k).r.refuge, self.def(k).r.mana.iter().any(|a| a.c == "G"), self.def(k).types & BASIC != 0)).map(|x| x.0);
+                let best = |g: &Game| v.iter().enumerate().filter(|(_, &k)| g.def(k).types & LAND != 0 && !(g.def(k).r.refuge && !g.in_danger(me)))
+                    .max_by_key(|(_, &k)| (g.def(k).r.refuge, g.def(k).r.mana.iter().any(|a| a.c == "G"), g.def(k).types & BASIC != 0)).map(|x| x.0);
+                let land = self.choose_seen(me, "Put which land onto the battlefield tapped?", Some(c.src.card), true, &v, |g, k| g.def(k).types & LAND != 0, best);
                 let land = land.map(|i| v.remove(i));
                 for k in v { self.to_gy(me, k) }
                 if let Some(k) = land { self.place = Some(Place::Library); self.enter(k, me, me, 0, true, false, None); }
@@ -1056,19 +1093,21 @@ impl Game {
             Fx::MillPick { n, f } => {
                 let v = self.reveal(me, *n);
                 for &k in &v { self.to_gy(me, k) }
-                let p = self.picks(me, &v, f, 4);
+                let person = self.is_human(me);
+                let p = self.picks(me, &v, f, if person { usize::MAX } else { 4 });
                 if p.is_empty() { return }
-                let k = self.try_each(me, p.len(), |g, k| { g.from_grave(me, p[k]); });
-                self.from_grave(me, p[k]);
+                let k = self.ask_each(me, "Put which of these cards into your hand?", Some(c.src.card), p.len() + (person && self.optional(c)) as usize, |_, k| or_none(p.get(k).map(|&k| Pick::Card(k))), |g, k| if let Some(&k) = p.get(k) { g.from_grave(me, k); });
+                if let Some(&k) = p.get(k) { self.from_grave(me, k); }
             }
             Fx::WindingWay { n } => {
                 // chosen before the cards are seen: whatever there is more of among what the player lacks
-                let l = &self.pl[me as usize].library;
-                let part = |t: u8| {
-                    let w: f32 = l.iter().filter(|&&k| self.def(k).types & t != 0).map(|&k| self.quick_worth(me, k)).sum();
+                let part = |g: &Game, t: u8| {
+                    let l = &g.pl[me as usize].library;
+                    let w: f32 = l.iter().filter(|&&k| g.def(k).types & t != 0).map(|&k| g.quick_worth(me, k)).sum();
                     w / l.len().max(1) as f32
                 };
-                let t = if part(CREATURE) > part(LAND) { CREATURE } else { LAND };
+                let creature = self.ask_by(me, "Which cards go to your hand?", Some(c.src.card), 2, |_, k| Pick::Text(["Creatures", "Lands"][k].into()), |g| (part(g, CREATURE) <= part(g, LAND)) as usize) == 0;
+                let t = if creature { CREATURE } else { LAND };
                 say!(self, "    chooses {}", if t == LAND { "land" } else { "creature" });
                 for k in self.reveal(me, *n) {
                     if self.db.cards[k as usize].types & t != 0 { self.pl[me as usize].hand.push(k) } else { self.to_gy(me, k) }
@@ -1077,7 +1116,7 @@ impl Game {
             Fx::Reunion => {
                 let q = &self.pl[me as usize];
                 let f = Filter::try_from(format!("creature mv<={}", c.x)).unwrap();
-                let v = self.picks(me, &q.library, &f, 8);
+                let v = self.picks(me, &q.library, &f, if self.is_human(me) { usize::MAX } else { 8 });
                 let subs: Vec<u128> = self.bf.iter().filter(|m| m.ctrl == me && m.types & CREATURE != 0).map(|m| m.subs).chain(q.hand.iter().map(|&k| self.def(k)).filter(|d| d.types & CREATURE != 0).map(|d| d.subs)).collect();
                 let kin = |k: CardId| (0..128).any(|b| self.def(k).subs >> b & 1 == 1 && subs.iter().filter(|s| *s >> b & 1 == 1).count() >= 2);
                 let v: Vec<(CardId, bool)> = v.into_iter().map(|k| (k, kin(k))).collect();
@@ -1087,7 +1126,7 @@ impl Game {
                     if field { g.place = Some(Place::Library); g.enter(card, me, me, 0, false, false, None); } else { g.pl[me as usize].hand.push(card) }
                 };
                 if !v.is_empty() {
-                    let k = self.try_each(me, v.len(), go);
+                    let k = self.ask_each(me, "Search your library for which creature?", Some(c.src.card), v.len(), |_, k| Pick::Card(v[k].0).with(if v[k].1 { "onto the battlefield" } else { "to your hand" }), go);
                     go(self, k);
                 }
                 self.shuffle_library(me);
@@ -1095,21 +1134,23 @@ impl Game {
             Fx::Uncage => {
                 let f = Filter::try_from(format!("creature mv<={} mv>={}", c.x, c.x)).unwrap();
                 for _ in 0..c.x {
-                    let Some(&k) = self.picks(me, &self.pl[me as usize].library, &f, 1).first() else { break };
+                    let person = self.is_human(me);
+                    let v = self.picks(me, &self.pl[me as usize].library, &f, if person { usize::MAX } else { 1 });
+                    let Some(k) = self.choose_card(me, "Put which creature from your library into your hand?", Some(c.src.card), true, &v, |_| (!v.is_empty()).then_some(0)).map(|k| v[k]) else { break };
                     self.from_library(me, k);
                     self.pl[me as usize].hand.push(k);
                 }
                 self.shuffle_library(me);
             }
             Fx::FetchBest { f, to, tapped } => {
-                let v = self.picks(me, &self.pl[me as usize].library, f, 6);
+                let v = self.picks(me, &self.pl[me as usize].library, f, if self.is_human(me) { usize::MAX } else { 6 });
                 // (a land that this may find goes onto the battlefield, anything else to hand)
                 let go = |g: &mut Game, k: usize| {
                     g.from_library(me, v[k]);
                     if *to == To::Battlefield || g.def(v[k]).types & LAND != 0 && *tapped { g.place = Some(Place::Library); g.enter(v[k], me, me, 0, *tapped, false, None); } else { g.pl[me as usize].hand.push(v[k]) }
                 };
                 if !v.is_empty() {
-                    let k = self.try_each(me, v.len(), go);
+                    let k = self.ask_each(me, "Search your library for which card?", Some(c.src.card), v.len(), |_, k| Pick::Card(v[k]), go);
                     go(self, k);
                 }
                 self.shuffle_library(me);
