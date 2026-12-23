@@ -1,6 +1,7 @@
-// node tools/play_page.mjs [--pod a,b,c,d] [--seed 1] [--seat 0] [--phone] [--moves 2000] [--shots DIR] [--dir site]
+// node tools/play_page.mjs [--pod a,b,c,d] [--seed 1] [--seat 0] [--phone] [--moves 2000] [--shots DIR] [--dir site] [--wild]
 // Plays a whole game on the built page by clicking what is suggested, and checks on the way that nothing is wider than the screen,
 // that the panel's buttons can be hit, and that undo leads back to the same question. Needs Playwright with Chromium.
+// --wild: every other time it clicks on anything that can be chosen (table, hand, sheet, panel) instead of the suggestion.
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; }, has = (k) => process.argv.includes(`--${k}`);
@@ -17,6 +18,7 @@ await page.goto(`http://localhost:${server.address().port}/#pod=${pod}&seed=${se
 const state = () => page.evaluate(() => ({ n: +(document.querySelector("#dock").dataset.n ?? 0), ask: document.querySelector("#dock").dataset.ask ?? null, title: document.querySelector("#dock h3")?.textContent, end: !document.querySelector("#end").hidden }));
 const waitFor = async (f) => { for (let t = Date.now(); Date.now() - t < 120000; await page.waitForTimeout(25)) { const s = await state(); if (s.end || s.ask && f(s)) return s; await page.evaluate(() => document.querySelector("#skip")?.click()); } throw new Error(`no question after two minutes: ${JSON.stringify(await state())}`); };
 const press = (sel) => page.locator(sel).first().click();
+const wild = has("wild"); let dice = +seed + 1; const rnd = () => (dice = dice * 48271 % 2147483647) / 2147483647;
 let s = await waitFor(() => true), slow = 0, back = 0; const max = +arg("moves", 2000), t0 = Date.now();
 while (!s.end && s.n < max) {
   asked[s.ask] = (asked[s.ask] ?? 0) + 1;
@@ -27,7 +29,19 @@ while (!s.end && s.n < max) {
   if (shots && !shot.has(s.ask + s.title)) { shot.add(s.ask + s.title); fs.mkdirSync(shots, { recursive: true }); await page.waitForTimeout(900); await page.screenshot({ path: path.join(shots, `${String(s.n).padStart(3, "0")}-${s.ask}.png`) }); }
   await page.waitForTimeout(310);
   const t = Date.now(), n = s.n;
-  if (await page.locator("#dock .sug").count()) { await press("#dock .sug"); if (/attack|block/.test(s.ask)) await press("#dock .acts .main"); }
+  if (wild && n % 2) {
+    // up to a dozen clicks, then the suggestion after all
+    for (let k = 0; k < 12 && (await state()).n === n && !(await state()).end; k++) {
+      await page.evaluate((x) => {
+        const l = [...document.querySelectorAll("#mats .perm.lit, #mats .mat.target, #dock [data-hand], #dock [data-opt], #dock [data-act], #dock [data-b], #dock .main, #dock [data-do=ever], #sheet [data-opt]")].filter((b) => !b.disabled && b.offsetParent);
+        l[Math.floor(x * l.length)]?.click();
+      }, rnd());
+      await page.waitForTimeout(320);
+      for (let t = 0; t < 400 && await page.locator("#dock.busy").count(); t++) await page.waitForTimeout(25);
+    }
+  }
+  if ((await state()).n !== n || !(await state()).ask) {}
+  else if (await page.locator("#dock .sug").count()) { await press("#dock .sug"); if (/attack|block/.test(s.ask)) await press("#dock .acts .main"); }
   else await press("#dock .hinted, #dock .main");
   let was = s; s = await waitFor((x) => x.n > n); slow = Math.max(slow, Date.now() - t);
   if (!s.end && n >= back) { // there and back, now and then

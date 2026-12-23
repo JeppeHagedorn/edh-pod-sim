@@ -698,19 +698,28 @@ impl Game {
     }
     fn fx_words(&self, f: &Fx) -> String {
         let n = |n: &Num| if let Num::Lit(n) = n { n.to_string() } else { "some".into() };
+        let other = |s: &Sel| if matches!(s, Sel::LowOpp | Sel::WeakOpp) { "an opponent: " } else { "" };
         match f {
-            Fx::Draw { n: k, .. } => format!("draw {}", n(k)),
+            Fx::Draw { n: k, who } => format!("{}draw {}", other(who), n(k)),
             Fx::Life { n: k, .. } => format!("{} life", n(k)),
             Fx::Damage { n: k, .. } => format!("{} damage", n(k)),
             Fx::Token { name, .. } => format!("create {name}"),
-            Fx::Remove { how, .. } => how_words(*how).to_lowercase(),
-            Fx::LoseLife { n: k, .. } => format!("lose {} life", n(k)),
+            Fx::Remove { how, to } => format!("{}{} {}", how_words(*how), if matches!(how, How::Destroy | How::Exile | How::Sacrifice) { "" } else { ":" }, sel_words(to)).trim().to_lowercase(),
+            Fx::CantBlock { f, max } => format!("{} can't block (up to {})", filter_words(f), n(max)),
+            Fx::Wane { n: k, f, .. } => format!("{} -1/-1 on a {}", n(k), filter_words(f)),
+            Fx::Pump { p, t, to, .. } if !matches!((p, t), (Num::Lit(0), Num::Lit(0))) => {
+                let k = |n: &Num| if let Num::Lit(n) = n { format!("{n:+}") } else { "+X".into() };
+                format!("{}/{} to {}", k(p), k(t), sel_words(to))
+            }
+            Fx::LoseLife { n: k, who } => format!("{}lose {} life", other(who), n(k)),
             Fx::Drain { n: k } => format!("each opponent loses {} life, you gain as much", n(k)),
             Fx::Mill { n: k, .. } => format!("mill {}", n(k)),
             Fx::TurnInto { name, .. } => format!("transform into {name}"),
             Fx::TurnUp => "turn it face up".into(),
             Fx::May { fx } | Fx::MayPay { fx, .. } => self.words(fx),
-            Fx::Tutor { .. } => "search for a card".into(),
+            Fx::Tutor { to: Spot::Hand, .. } => "search for a card, into your hand".into(),
+            Fx::Tutor { to: Spot::Graveyard, .. } => "search for a card, into the graveyard".into(),
+            Fx::Tutor { .. } => "search for a card, onto the library".into(),
             Fx::Sacrifice { .. } => "sacrifice a permanent".into(),
             Fx::Counters { .. } => "counters".into(),
             Fx::Choose { .. } => "choose one".into(),
@@ -1012,6 +1021,26 @@ impl Game {
 /// The bulleted lines of a card's text.
 fn bullets(text: &str) -> Vec<String> {
     text.lines().filter_map(|l| l.trim().strip_prefix('•')).map(|l| l.trim().to_string()).collect()
+}
+/// What an effect is about: "each creature", "target artifact".
+fn sel_words(s: &Sel) -> String {
+    match s {
+        Sel::Each(f) => format!("each {}", filter_words(f)),
+        Sel::Target(f) | Sel::Defending(f) => format!("target {}", filter_words(f)),
+        Sel::Src | Sel::It => "it".into(),
+        _ => String::new(),
+    }
+}
+/// The types, colours and mana value of a filter.
+fn filter_words(f: &Filter) -> String {
+    f.0.iter().map(|f| {
+        let mut w: Vec<String> = (0..5).filter(|k| f.colors >> k & 1 == 1).map(|k| COLOUR_NAMES[k].to_lowercase()).collect();
+        if f.not_types & LAND != 0 { w.push("nonland".into()) }
+        let t: Vec<&str> = [(ARTIFACT, "artifact"), (CREATURE, "creature"), (ENCHANTMENT, "enchantment"), (LAND, "land"), (PLANESWALKER, "planeswalker")].into_iter().filter(|t| f.types & t.0 != 0).map(|t| t.1).collect();
+        w.push(if t.is_empty() { "permanent".into() } else { t.join(" ") });
+        if f.mv.1 < 1000 { w.push(format!("of mana value {} or less", f.mv.1)) } else if f.mv.0 > 0 { w.push(format!("of mana value {} or more", f.mv.0)) }
+        w.join(" ")
+    }).collect::<Vec<_>>().join(" or ")
 }
 fn how_title(h: How) -> &'static str {
     match h {
