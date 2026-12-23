@@ -605,6 +605,7 @@ impl Game {
         let mut best = (f32::MIN, 0);
         for k in 0..n {
             let mut g = self.probe();
+            g.no_crowd();
             go(&mut g, k);
             g.settle();
             let v = g.score(p, &w);

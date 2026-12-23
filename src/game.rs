@@ -2477,6 +2477,19 @@ impl Game {
                 self.pay(q.ctrl, cost, None, 0);
             }
             say!(self, "    {} triggers", self.def(q.src.card).name);
+            // Dozens of the same "creatures get +2/+2 until end of turn" (a crowd of copies attacks): the board needn't be worked out again after each.
+            if let [Fx::Pump { p: Num::Lit(a), t: Num::Lit(b), to: Sel::Each(f), .. }] = &t.fx[..] {
+                let same = |r: &Pending| r.src.card == q.src.card && r.idx == q.idx && r.ctrl == q.ctrl;
+                let k = self.queue.iter().take_while(|r| same(r)).count();
+                if k >= 12 && *a >= 0 && *b >= 0 && t.cond.is_none() && t.pay.is_none() && f.0.iter().all(|f| f.sums()) {
+                    say!(self, "    ... and {k} more of them");
+                    self.apply(&t.fx[0], &mut c);
+                    for r in self.queue.drain(..k).collect::<Vec<_>>() {
+                        self.apply(&t.fx[0], &mut Ctx { ctrl: r.ctrl, src: r.src, it: r.it, that: r.that, x: r.x, n: r.n, used: vec![], counting: false });
+                    }
+                    continue;
+                }
+            }
             self.copy_trigger_window(&q, &t.fx);
             self.run(&t.fx, &mut c);
         }
@@ -2484,6 +2497,10 @@ impl Game {
     #[cfg(test)]
     pub fn drop_triggers(&mut self) {
         self.queue.clear();
+    }
+    /// On a copy: with a crowd of triggers waiting, a choice is judged without the rest of them.
+    pub(crate) fn no_crowd(&mut self) {
+        if self.queue.len() > 25 { self.queue.clear() }
     }
     fn state_based(&mut self) {
         // legend rule: keep the newest
@@ -4924,7 +4941,11 @@ impl Game {
         self.end_turn();
     }
     pub fn play(&mut self) {
+        // (a loop that makes a crowd every turn against a lock that nobody breaks: a draw at any table)
+        let mut crowd = 0;
         while !self.over && self.turn < self.set.max_turns {
+            crowd = if self.bf.len() > 150 { crowd + 1 } else { 0 };
+            if crowd > 8 { say!(self, "!! no end in sight"); break }
             self.begin_turn();
             self.finish_turn();
         }

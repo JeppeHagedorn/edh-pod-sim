@@ -62,3 +62,6 @@
   table; `Any` in db.rs), never by `db.cards`; cards are numbered by name, since choices among equals go by the number. `the_same_game_whatever_else_is_loaded` and
   `tools/check_site.mjs` check it. A new deck then leaves the others' games (and shared links) alone.
 - Monte Carlo reaches positions the default pilot never does: after a new deck, also play a few dozen `watch POD --mc 1,2,3,4 --rollouts 4` games for crashes.
+- No end in sight: `play` stops a game without a winner once more than 150 permanents have been on the battlefield for eight turns (Satya's copies against Pariah
+  on one of his own indestructible creatures). A combo entry that makes tokens needs a limit on all creature tokens, not on that token's name: others may turn them
+  into something else. Where a game hangs: `gdb -p PID -batch -ex bt` (the release build has line numbers).

@@ -860,3 +860,33 @@ fn thopters_and_servos_without_end() {
     assert!(!start(&[A, H, "Decoction Module"], 2).0);
     assert!(!start(&[A, H], 9).0);
 }
+#[test]
+fn tokens_without_end_stop_once_there_are_enough() {
+    // (Brudiclad turns the Thopters into something else: all creature tokens count, not only Thopters)
+    let mut t = T::of("satya");
+    for n in ["Whirler Virtuoso", "Gonti's Aether Heart", "Aether Refinery", "Salvation Colossus", "Brudiclad, Telchor Engineer"] { t.put(0, n, 1); }
+    t.0.pl[0].energy = 99;
+    let ready = |t: &T| t.0.deck(0).combos.iter().any(|&k| t.0.combo_ready(0, k));
+    assert!(ready(&t));
+    t.put(0, "Thopter", 41);
+    assert!(!ready(&t));
+    let c = t.c("Salvation Colossus");
+    for m in t.0.bf.iter_mut().filter(|m| m.card == t.0.db.index["Thopter"]) { (m.card, m.copy) = (c, true) }
+    for m in &mut t.0.bf { if m.card == c { m.counters = 200 } } // (a creature of 209/209 is still a creature)
+    t.0.refresh();
+    assert_eq!(t.n(0, "Salvation Colossus"), 42);
+    assert!(!ready(&t));
+}
+#[test]
+fn a_crowd_of_colossi_pumps_at_once() {
+    // 20 of them attack: each gets +2/+2 from the 19 others, the Thopter from all 20
+    let mut t = T::of("satya");
+    let ids: Vec<u32> = (0..20).map(|_| t.put(0, "Salvation Colossus", 1)).collect();
+    let small = t.put(0, "Thopter", 1);
+    for _ in 0..20 { t.0.pl[1].library.push(0) }
+    t.0.pl[1].life = 9999;
+    t.hit(&ids.iter().map(|&i| (i, 1)).collect::<Vec<_>>());
+    let pt = |id: u32| { let m = &t.0.bf[t.0.idx(id).unwrap()]; (m.p, m.t) };
+    assert!(ids.iter().all(|&i| pt(i) == (9 + 38, 9 + 38)), "{:?}", pt(ids[0]));
+    assert_eq!(pt(small), (41, 41));
+}

@@ -66,6 +66,8 @@ keywords! {
 }
 
 /// Subtypes that some filter mentions get a bit (interned while the mapping is parsed).
+/// any power, toughness or mana value (a loop makes creatures of 100/100 and more)
+const ANY: (i32, i32) = (-1_000_000, 1_000_000);
 static SUBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 pub fn sub_bit(s: &str) -> u128 {
     let mut v = SUBS.lock().unwrap();
@@ -175,7 +177,7 @@ pub struct F {
 impl F {
     /// Whether a permanent matches doesn't depend on power, toughness or keywords, nor on which permanent asks (but for "other").
     pub fn sums(&self) -> bool {
-        !self.this && !self.bearer && self.kw == 0 && self.not_kw == 0 && self.pow == (-99, 99) && self.tough == (-99, 99)
+        !self.this && !self.bearer && self.kw == 0 && self.not_kw == 0 && self.pow == ANY && self.tough == ANY
     }
 }
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -204,7 +206,7 @@ fn color_bit(s: &str) -> Option<u8> {
     ["white", "blue", "black", "red", "green"].iter().position(|c| *c == s).map(|i| 1 << i)
 }
 fn parse_f(s: &str) -> Result<F, String> {
-    let mut f = F { pow: (-99, 99), tough: (-99, 99), mv: (-99, 99), ..F::default() };
+    let mut f = F { pow: ANY, tough: ANY, mv: ANY, ..F::default() };
     for t in s.split_whitespace() {
         let non = t.strip_prefix("non");
         if let Some(b) = type_bit(t) { f.types |= b; continue }
@@ -242,8 +244,8 @@ fn parse_f(s: &str) -> Result<F, String> {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
                     let n = |x: &str| x.parse::<i32>().map_err(|_| format!("number in {t}"));
-                    Some(if let Some(x) = r.strip_prefix(">=") { n(x).map(|n| (n, 99)) }
-                         else if let Some(x) = r.strip_prefix("<=") { n(x).map(|n| (-99, n)) }
+                    Some(if let Some(x) = r.strip_prefix(">=") { n(x).map(|n| (n, ANY.1)) }
+                         else if let Some(x) = r.strip_prefix("<=") { n(x).map(|n| (ANY.0, n)) }
                          else { Err(format!("comparison {t}")) })
                 };
                 if let Some(r) = cmp("power") { f.pow = r?; continue }
