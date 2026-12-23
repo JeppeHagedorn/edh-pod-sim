@@ -101,6 +101,13 @@ impl Game {
     }
     /// Does p cast this for free? One that hurts whoever casts it (Ruric Thar) is judged by what the casting does as well.
     fn takes_free(&mut self, p: u8, card: CardId) -> bool {
+        // (by itself: what else is waiting to happen, a second cascade, isn't its doing)
+        let waiting = std::mem::take(&mut self.queue);
+        let yes = self.worth_free(p, card);
+        self.queue = waiting;
+        yes
+    }
+    fn worth_free(&mut self, p: u8, card: CardId) -> bool {
         if !self.castable_free(p, card) { return false }
         let hurts = self.depth == 0 && !self.is_human(p) && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Cast && t.fx.iter().any(|f| matches!(f, Fx::Damage { to: Sel::ThatPlayer, .. } | Fx::LoseLife { who: Sel::ThatPlayer, .. }))));
         if hurts {
