@@ -440,6 +440,11 @@ impl Game {
         let free = |k: &usize| used >> k & 1 == 0;
         if self.depth >= 3 || self.tired() { return (0..of.len()).find(free) }
         let w = self.weights(c.ctrl);
+        // (a loop's triggers come in hundreds: an estimate will do within a trial)
+        if self.copying && self.depth > 0 {
+            let v = |k: usize| self.fx_worth(c.ctrl, c.src.id, &of[k], &w);
+            return (0..of.len()).filter(free).max_by(|&a, &b| v(a).total_cmp(&v(b)).then(b.cmp(&a)));
+        }
         let v = |k: usize| {
             let mut g = self.probe();
             let mut c2 = Ctx { ctrl: c.ctrl, src: c.src, it: c.it, that: c.that, x: c.x, n: c.n, used: vec![], counting: false };

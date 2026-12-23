@@ -464,9 +464,11 @@ pub struct Game {
     /// what the next flicker is for: only these permanents
     flick_only: Option<Vec<u32>>,
     /// copies of a trigger resolve: what triggers now isn't copied
-    copying: bool,
+    pub(crate) copying: bool,
     /// a sweeper is about to resolve: flickering is no answer
     sweeping: bool,
+    /// flickers that resolved within this trial
+    flicks: u32,
     // --- hapatra
     // --- alexios
     // --- lightpaws
@@ -608,7 +610,7 @@ impl Game {
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
             face_down: None, phased: vec![], returns: vec![], draws: vec![], countered_by: None, unblocked: vec![], ending: false,
-            doomed: vec![], comeback: vec![], flick_only: None, copying: false, sweeping: false,
+            doomed: vec![], comeback: vec![], flick_only: None, copying: false, sweeping: false, flicks: 0,
         }
     }
     /// Turns k random cards of p's library that are among `cut` into random ones of `add`, in place: the shuffle stays the same,
@@ -636,7 +638,7 @@ impl Game {
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
             face_down: None, phased: self.phased.clone(), returns: self.returns.clone(), draws: self.draws.clone(), countered_by: None, unblocked: self.unblocked.clone(), ending: false,
-            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, copying: self.copying, sweeping: false,
+            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, copying: self.copying, sweeping: false, flicks: 0,
         }
     }
     pub fn def(&self, c: CardId) -> &'static Card {
@@ -3858,7 +3860,7 @@ impl Game {
                     && !(a.once && m.used >> (16 + k) & 1 == 1)
                     && a.loyalty.map_or(true, |n| m.charge + n >= 0 && m.used >> 16 == 0)
                     && self.can_use(p, a, self.view(i), x)
-                    && self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else { 0 })
+                    && self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), self.unpaying(a, id, x))
                     && (!a.untapped || !m.tapped)
             }
             Action::GyAbility(g, k) => self.pl[p as usize].gy.get(g).map_or(false, |&c| self.def(c).r.act.get(k as usize).map_or(false, |a| {
@@ -3908,6 +3910,11 @@ impl Game {
             && (!a.station || self.idx(x as u32).map_or(false, |j| self.bf[j].ctrl == p && self.bf[j].id != v.id && !self.bf[j].tapped && self.bf[j].types & CREATURE != 0))
             && (!a.any_counter || v.charge > 0 || v.counters > 0)
             && (!matches!(a.fx.first(), Some(Fx::TurnUp)) || self.idx(v.id).and_then(|i| self.bf[i].orig).is_some_and(|c| self.def(c).types & CREATURE != 0))
+    }
+    /// What can't make mana for this ability: the source if it is tapped or sacrificed, or the Treasure that is another part of the cost.
+    fn unpaying(&self, a: &Act, id: u32, x: i32) -> u32 {
+        let treasure = a.sac_f.is_some() && x > 0 && self.idx(x as u32).is_some_and(|i| self.def(self.bf[i].card).r.mana.iter().any(|m| m.sac));
+        if treasure { x as u32 } else if a.uses_source() { id } else { 0 }
     }
     /// What may be sacrificed for a cost, least valuable first (never the source itself: that is `sac`).
     pub fn fodder(&self, p: u8, f: &FNum, id: u32) -> Vec<u32> {
@@ -4062,7 +4069,7 @@ impl Game {
                 let ab = &self.def(v.card).r.act[k as usize];
                 let cost = self.act_cost(p, ab, v, x);
                 let had = self.pl[p as usize].energy;
-                self.pay(p, &cost, Some(&v), if ab.uses_source() { id } else { 0 });
+                self.pay(p, &cost, Some(&v), self.unpaying(ab, id, x));
                 say!(self, "  activate {}", self.def(v.card).name);
                 self.say_energy(p, had);
                 let i = self.idx(id).unwrap();

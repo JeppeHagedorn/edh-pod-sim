@@ -568,6 +568,30 @@ fn hengegate_pathway_has_two_sides() {
     assert_eq!(t.n(0, "Mistgate Pathway"), 1);
 }
 #[test]
+fn a_treasure_pays_only_once() {
+    let mut t = T::of("sai");
+    let m = t.put(0, "Master Transmuter", 1);
+    let gem = t.put(0, "Treasure", 1);
+    t.hand(0, "Myr Battlesphere");
+    let a = Action::Ability(m, 0, gem as i32);
+    assert!(!t.0.legal(0, a));
+    t.put(0, "Island", 1);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert_eq!((t.n(0, "Myr Battlesphere"), t.n(0, "Treasure")), (1, 0));
+}
+#[test]
+fn a_flicker_that_copies_itself_ends() {
+    // Dualcaster Mage copies Cloudshift, which flickers Dualcaster Mage
+    let mut t = b(1);
+    t.put(0, WALL, 1);
+    t.put(1, "Mountain", 3);
+    t.hand(1, "Dualcaster Mage");
+    t.hand(0, "Cloudshift");
+    t.0.act(0, Action::Cast(From::Hand(0), 0));
+    assert_eq!((t.n(0, WALL), t.0.pl[0].hand.len(), in_grave(&t, 0, "Cloudshift")), (1, 1, 1));
+}
+#[test]
 fn brago_pods_are_sound() {
     conserved(["brago", "giada", "satya", "gornog"], 0..30);
     conserved(["brago", "zaffai", "hermes", "brago"], 50..75);
