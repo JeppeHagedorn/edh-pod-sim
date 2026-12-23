@@ -95,3 +95,8 @@
   - Goaded by its own controller: no penalty (Spectacular Showdown). Treasures beyond eight count little.
   - Dropped: casting cheap low-value permanents (Torpor Orb, Swiftfoot Boots) with spare mana: 0.0 to +0.3 points. Life counted towards 21 from Alexios (`life_left`,
     as for a voltron commander): Alexios -10 points, because everyone then saw 29 life at most.
+- Light-Paws (`src/lightpaws.rs`, everything behind `Game::any.voltron`: pods without her play the same games): `find_answer` casts a flash Aura in response so that
+  the search finds what stops the removal (`stops`: colour, `doom`, `hurt` damage, sweepers through `brace`); `peril` tells `FetchAura` what to look for. `patience`: a flash
+  Aura is only cast early if that gains more this turn than the shield it is in hand; otherwise it is kept with its mana and cast at the end of the turn before hers.
+  `guard_worth` (in `score`, her own only) weighs safety (`exposed`: each shield covers what the others leave open) and speed (`clock`: hits to 21 per opponent).
+  The same terms in `own` looked 3 points better for her, but only because opponents then judge by them too (their play changes, not hers): keep them out of `own`.

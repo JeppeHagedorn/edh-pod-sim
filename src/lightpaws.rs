@@ -195,12 +195,15 @@ impl Game {
     }
 
     // ---- saving a creature
-    /// The colour that protects permanent i from what is happening to it, if one does without throwing off its Auras.
-    fn guard_for(&self, i: usize, keeps: &str) -> Option<u8> {
+    /// The colour that protects permanent i from what is happening to it, if one does without throwing off its Auras
+    /// (`at_any_cost`: or with).
+    fn guard_for(&self, i: usize, keeps: &str, at_any_cost: bool) -> Option<u8> {
         let k = self.src_of?.0;
         let id = self.bf[i].id;
         let worn = self.bf.iter().filter(|m| m.attached == id).fold(0, |a, m| a | self.def(m.card).colors);
-        let harmless = if keeps == "mine" { k } else { k & !worn };
+        let mut harmless = if keeps == "mine" { k } else { k & !worn };
+        // it would leave the battlefield, and they would go with it
+        if harmless == 0 && at_any_cost && self.doom.is_some() && (self.hurt == 0 || self.hurt >= self.bf[i].t - self.bf[i].dmg) { harmless = k }
         (harmless != 0).then(|| 1 << harmless.trailing_zeros())
     }
     /// Would this protective card in hand help permanent i against what is happening (`doom`, `sweep`, `src_of`)?
@@ -212,14 +215,91 @@ impl Game {
         if r.flash_if.is_some() && !self.is_commander(&self.bf[i]) { return false }
         let tough = kw & INDESTRUCTIBLE != 0 && self.doom == Some(How::Destroy);
         if self.sweep { return tough }
-        tough || kw & HEXPROOF != 0 || aura.is_some_and(|q| q.prot_choice && self.guard_for(i, &q.keeps).is_some())
+        tough || kw & HEXPROOF != 0 || aura.is_some_and(|q| q.prot_choice && self.guard_for(i, &q.keeps, true).is_some())
+    }
+    /// Would this Aura, put onto permanent i now, stop what is happening to it?
+    fn stops(&self, card: CardId, i: usize) -> bool {
+        let m = &self.bf[i];
+        let Some(q) = self.def(card).r.equip.as_ref().filter(|q| q.aura.is_some() && !q.harm && !q.blank && !q.gild && self.wearable(q, i, m.ctrl)) else { return false };
+        let kw = q.kw.0 | q.fresh_kw.0;
+        if self.doom == Some(How::Destroy) && (kw & INDESTRUCTIBLE != 0 || q.umbra) { return true }
+        if self.hurt > 0 && self.hurt + m.dmg < m.t + self.num(&q.t, &self.ctx(m.ctrl, self.card_view(card, m.ctrl))) { return true }
+        if self.sweep && (self.hurt == 0 || self.doom.is_none()) { return false }
+        !self.sweep && kw & (HEXPROOF | SHROUD) != 0 || self.src_of.is_some_and(|(k, _)| q.guards & seen_as(k) != 0) || q.prot_choice && self.guard_for(i, &q.keeps, true).is_some()
+    }
+    /// Something is about to happen to a creature that searches for Auras: with one that can be cast now, its controller finds
+    /// the answer in the library, unless a card in hand is one already. The trigger resolves before the spell responded to.
+    pub(super) fn find_answer(&mut self, q: u8, id: u32) -> bool {
+        let Some(src) = self.src_of else { return false };
+        for _ in 0..3 {
+            let Some(i) = self.idx(id) else { return true };
+            let m = &self.bf[i];
+            if m.blank || !self.def(m.card).r.voltron { return false }
+            if self.is_safe(i) { return true }
+            let hand = &self.pl[q as usize].hand;
+            let mut found: Vec<Option<bool>> = vec![];
+            let mut all: Vec<usize> = (0..hand.len()).filter(|&h| {
+                let d = self.def(hand[h]);
+                let aura = d.r.equip.as_ref().is_some_and(|e| e.aura.is_some());
+                if !(aura || d.r.protect.0 != 0 && d.r.veil.is_empty() && d.r.protect_f.as_ref().map_or(true, |f| self.fits(f, &self.view(i), q, 0))) || !self.at_once(q, h, i) { return false }
+                if d.r.protect.0 != 0 && self.saves(hand[h], i) || aura && self.stops(hand[h], i) && self.targetable(i, q) { return true }
+                if !aura { return false }
+                let mv = d.mv.max(0) as usize;
+                if found.len() <= mv { found.resize(mv + 1, None) }
+                let out = *found[mv].get_or_insert_with(|| self.fetchable(q, i, d.mv).into_iter().any(|c| c != hand[h] && self.stops(c, i)));
+                out && self.legal(q, Action::Cast(From::Hand(h), 0))
+            }).collect();
+            all.dedup_by_key(|h| self.pl[q as usize].hand[*h]);
+            if all.is_empty() { return false }
+            self.peril = Some((id, src));
+            let w = self.weights(q);
+            let k = if all.len() == 1 { 0 } else {
+                let v: Vec<f32> = all.iter().map(|&h| { let mut g = self.probe(); g.protect(q, h, id); g.settle(); g.score(q, &w) }).collect();
+                (0..v.len()).fold(0, |b, k| if v[k] > v[b] { k } else { b })
+            };
+            self.protect(q, all[k], id);
+            self.peril = None;
+            self.src_of = Some(src);
+            // (countered: once more)
+        }
+        true
+    }
+    /// Can q cast this card from hand at instant speed for permanent i?
+    fn at_once(&self, q: u8, h: usize, i: usize) -> bool {
+        let c = self.pl[q as usize].hand[h];
+        let d = self.def(c);
+        (d.types & INSTANT != 0 || self.quick(q, c) || d.r.flash_if.is_some() && self.is_commander(&self.bf[i])) && self.legal(q, Action::Cast(From::Hand(h), 0))
+    }
+    /// Has this Aura flash, or does something give it flash?
+    pub(crate) fn quick(&self, q: u8, c: CardId) -> bool {
+        let d = self.def(c);
+        d.kw & FLASH != 0 || self.bf.iter().any(|m| m.ctrl == q && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, q), q, 0)))
+    }
+    /// Does what is on permanent i already stop what is happening to it?
+    fn is_safe(&self, i: usize) -> bool {
+        let m = &self.bf[i];
+        if self.doom == Some(How::Destroy) && (m.kw & INDESTRUCTIBLE != 0 || self.bf.iter().any(|a| a.attached == m.id && self.wear(self.idx(a.id).unwrap()).is_some_and(|e| e.umbra))) { return true }
+        if self.hurt > 0 && self.hurt + m.dmg < m.t { return true }
+        if self.sweep && (self.hurt == 0 || self.doom.is_none()) { return false }
+        self.src_of.is_some_and(|(k, t)| self.guarded(i, k, t)) || !self.sweep && (m.kw & (HEXPROOF | SHROUD) != 0 || self.src_of.is_some_and(|(k, _)| m.tshun & k != 0))
+    }
+    /// Damage n to each of these creatures (`doom`), or -n toughness: those that search for Auras look for a way out.
+    pub(super) fn brace(&mut self, ids: &[u32], n: i32, doom: Option<How>) {
+        if self.depth > 0 || n <= 0 { return }
+        for &id in ids {
+            let Some(i) = self.idx(id).filter(|&i| self.def(self.bf[i].card).r.voltron) else { continue };
+            (self.doom, self.hurt, self.sweep) = (doom, n, true);
+            self.find_answer(self.bf[i].ctrl, id);
+            (self.doom, self.hurt, self.sweep) = (None, 0, false);
+        }
     }
     /// An Aura cast in response to save this creature.
     pub(super) fn protect_aura(&mut self, q: u8, card: CardId, id: u32) {
         let e = self.def(card).r.equip.as_ref().unwrap();
         self.from_hand = true;
-        self.aura_to = Some(id);
-        self.aura_color = self.idx(id).filter(|_| e.prot_choice).and_then(|i| self.guard_for(i, &e.keeps));
+        let own = !(e.harm || e.blank || e.gild || e.land || e.pariah) && self.idx(id).is_some_and(|i| self.wearable(e, i, q));
+        self.aura_to = own.then_some(id);
+        self.aura_color = self.idx(id).filter(|_| e.prot_choice).and_then(|i| self.guard_for(i, &e.keeps, true));
         self.resolve_to(q, card, 0, false, q, After::Graveyard);
         self.aura_color = None;
         self.settle();
@@ -241,7 +321,7 @@ impl Game {
         }
     }
     /// Mother of Runes and the like in response.
-    pub(super) fn shelter(&mut self, id: u32) -> bool {
+    pub(super) fn shelter(&mut self, id: u32, at_any_cost: bool) -> bool {
         let Some((colors, _)) = self.src_of else { return false };
         let i = self.idx(id).unwrap();
         let q = self.bf[i].ctrl;
@@ -250,7 +330,7 @@ impl Game {
             for (k, a) in self.def(m.card).r.act.iter().enumerate() {
                 let Some(Fx::Shelter { f, colorless, skitter }) = a.fx.first() else { continue };
                 if !self.fits(f, &self.view(i), q, m.id) || self.bf[i].kw & SHROUD != 0 { continue }
-                let color = if *skitter { (colors != 0).then(|| 1 << colors.trailing_zeros()) } else if colors == 0 { colorless.then_some(32) } else { self.guard_for(i, "") };
+                let color = if *skitter { (colors != 0).then(|| 1 << colors.trailing_zeros()) } else if colors == 0 { colorless.then_some(32) } else { self.guard_for(i, "", at_any_cost) };
                 let act = Action::Ability(m.id, k as u8, 0);
                 let Some(color) = color.filter(|_| self.legal(q, act)) else { continue };
                 say!(self, "  {} responds:", self.name(q));
@@ -261,6 +341,107 @@ impl Game {
             }
         }
         false
+    }
+
+    /// The permanent of p's that searches for Auras.
+    pub(crate) fn seeker(&self, p: u8) -> Option<usize> {
+        self.bf.iter().position(|m| m.ctrl == p && !m.blank && self.def(m.card).r.voltron)
+    }
+    /// How much of what could happen to creature i nothing covers yet, 0.85 at most. `held`: these cards in hand are ready to answer.
+    /// Each further shield covers only what the others leave open, so that speed and protection balance.
+    fn exposed(&self, p: u8, i: usize, held: usize) -> f32 {
+        let m = &self.bf[i];
+        // removal that destroys / other removal, both aimed; sweepers
+        let (mut hit, mut out, mut sweep) = (0.35f32, 0.3f32, 0.2f32);
+        let (mut brief, mut umbra) = (false, false);
+        for (k, a) in self.bf.iter().enumerate().filter(|x| x.1.attached == m.id) {
+            if let Some(e) = self.wear(k) { umbra |= e.umbra; brief |= a.born == self.turn && e.fresh_kw.0 != 0 }
+        }
+        if m.kw & (HEXPROOF | SHROUD) != 0 && !brief { (hit, out) = (0.0, 0.0) }
+        if m.aprot != 0 {
+            let opps = self.opps(p);
+            let seen: f32 = opps.iter().map(|&q| { let k = seen_as(self.deck(q).colors); (k & m.aprot).count_ones() as f32 / k.count_ones() as f32 }).sum::<f32>() / opps.len().max(1) as f32;
+            hit *= 1.0 - 0.9 * seen;
+            out *= 1.0 - 0.9 * seen;
+        }
+        if m.kw & INDESTRUCTIBLE != 0 { (hit, sweep) = (0.0, 0.0) }
+        if umbra { hit *= 0.2; sweep *= 0.2 }
+        for _ in 0..held { hit *= 0.4; out *= 0.4; sweep *= 0.7 }
+        hit + out + sweep
+    }
+    /// How many cards in p's hand can answer to something, with the mana there is; one not counted.
+    fn answers(&self, p: u8, but: Option<CardId>) -> usize {
+        let hand = &self.pl[p as usize].hand;
+        let not = but.and_then(|c| hand.iter().position(|&x| x == c));
+        let mut ready: Vec<i32> = hand.iter().enumerate().filter(|x| Some(x.0) != not).map(|(_, &c)| (c, self.def(c)))
+            .filter(|(c, d)| d.r.protect.0 != 0 || d.r.equip.as_ref().is_some_and(|e| e.aura.is_some()) && self.quick(p, *c)).map(|x| x.1.mv).collect();
+        if ready.is_empty() { return 0 }
+        let mut mana = self.mana_available(p) - not.map_or(0, |k| self.def(hand[k]).mv);
+        ready.sort();
+        ready.into_iter().take_while(|mv| { mana -= mv; mana >= 0 }).count()
+    }
+    /// What the safety of the creature that p's game rests on is worth, and its speed. The more it wears, the more is lost with it.
+    pub(crate) fn guard_worth(&self, p: u8) -> f32 {
+        let Some(i) = self.seeker(p) else { return 0.0 };
+        // (before its own turn the mana comes back in any case)
+        let held = if self.last_end(p) { 0 } else { self.answers(p, None) };
+        0.4 * self.creature_value(i) * (0.85 - self.exposed(p, i, held)) + 8.0 * self.clock(p, i)
+    }
+    /// The end of the turn before p's.
+    pub(crate) fn last_end(&self, p: u8) -> bool {
+        self.end_step && self.extra_turns.is_empty() && self.opps(self.active).first() == Some(&p)
+    }
+    /// An Aura that can be cast later just as well, and until then could find the answer to something: what casting it now (before or
+    /// in this combat) must gain over casting it after combat. None: any gain will do.
+    pub(crate) fn patience(&self, p: u8, a: Action) -> Option<f32> {
+        if !self.any.voltron { return None }
+        let Action::Cast(f @ From::Hand(_), _) = a else { return None };
+        let c = self.from_card(p, f)?;
+        let d = self.def(c);
+        if !d.r.equip.as_ref().is_some_and(|e| e.aura.is_some()) { return None }
+        // she isn't there: with her it will be two Auras
+        let Some(i) = self.seeker(p) else { return self.def(self.deck(p).commander).r.voltron.then_some(3.0) };
+        if self.last_end(p) || !(self.quick(p, c) || d.r.flash_if.is_some() && self.is_commander(&self.bf[i])) { return None }
+        // there must be something to find, or it is an answer itself
+        let shield = |c: CardId| { let r = &self.def(c).r; r.equip.as_ref().is_some_and(|q| q.umbra || q.prot_choice || q.guards & !self.bf[i].aprot != 0 || (q.kw.0 | q.fresh_kw.0) & (HEXPROOF | INDESTRUCTIBLE) != 0) };
+        if !shield(c) && !self.fetchable(p, i, d.mv).into_iter().any(shield) { return None }
+        // (Flickering Ward comes and goes: it protects her in between)
+        if d.r.act.iter().any(|a| a.bounce) { return None }
+        let n = self.answers(p, Some(c));
+        Some(self.creature_value(i) * (self.exposed(p, i, n) - self.exposed(p, i, n + 1)))
+    }
+    /// Is this Aura better kept for now, with the mana for it?
+    pub(crate) fn keep_for_later(&self, p: u8, gain: f32, a: Action) -> bool {
+        let Some(least) = self.patience(p, a) else { return false };
+        if self.seeker(p).is_none() { return gain < least }
+        if !self.attack_ahead() { return true }
+        let w = self.weights(p);
+        let mut now = self.probe();
+        now.act(p, a);
+        now.attack_now();
+        if now.over { return false }
+        let mut then = self.probe();
+        then.attack_now();
+        // (an attack can cost mana)
+        if then.over { return true }
+        if !then.legal(p, a) { return false }
+        then.act(p, a);
+        now.score(p, &w) < then.score(p, &w) + least
+    }
+    /// How fast creature i kills: for each opponent one over the hits it takes (21 from a commander, or all of their life), a third of
+    /// that if something of theirs can block it. Power beyond the next number of hits counts for nothing.
+    fn clock(&self, p: u8, i: usize) -> f32 {
+        let m = &self.bf[i];
+        let d = (hits_for(m) - if m.kw & TOUGH_HITS != 0 { m.tt } else { m.tp }) * if m.kw & DOUBLE != 0 { 2 } else { 1 };
+        if d <= 0 || m.kw & (MUTE | CANT_ATTACK) != 0 { return 0.0 }
+        let opps = self.opps(p);
+        let com = self.is_commander(m);
+        opps.iter().map(|&q| {
+            let o = &self.pl[q as usize];
+            let need = if com { o.life.min(21 - o.cmd_dmg[m.owner as usize]) } else { o.life }.max(1);
+            let held = m.kw & TRAMPLE == 0 && self.bf.iter().any(|b| b.ctrl == q && b.types & CREATURE != 0 && self.may_block(b, m));
+            (if held { 0.35 } else { 1.0 }) / ((need + d - 1) / d) as f32
+        }).sum::<f32>() / opps.len().max(1) as f32
     }
 
     // ---- effects
@@ -291,6 +472,7 @@ impl Game {
         if new & LIFELINK != 0 { v += 1.0 + 0.3 * hit }
         if new & (HEXPROOF | INDESTRUCTIBLE) != 0 { v += 2.0 }
         if q.umbra { v += 1.5 }
+        if q.guards & !m.aprot != 0 || q.prot_choice { v += 2.0 }
         v + 0.3 * self.def(card).engine
     }
     pub(super) fn apply_auras(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -300,6 +482,16 @@ impl Game {
                 self.before_search(me);
                 let Some(i) = self.idx(c.src.id) else { return self.shuffle_library(me) };
                 let mut all = self.fetchable(me, i, c.it.mv);
+                let mut answer = false;
+                if let Some((_, src)) = self.peril.filter(|x| x.0 == c.src.id) {
+                    // in response to something: what stops it, if nothing does yet
+                    let was = self.src_of.replace(src);
+                    if !self.is_safe(i) {
+                        let good: Vec<CardId> = all.iter().copied().filter(|&k| self.stops(k, i)).collect();
+                        if !good.is_empty() { all = good; answer = true }
+                    }
+                    self.src_of = was;
+                }
                 if self.depth > 0 { all.truncate(5) }
                 let id = c.src.id;
                 let go = |g: &mut Game, k: usize| if let Some(&card) = all.get(k) {
@@ -309,10 +501,15 @@ impl Game {
                     g.shuffle_library(me);
                     g.aura_to = Some(id);
                     g.place = Some(Place::Library);
+                    if let (Some(e), true, Some((_, src)), Some(i)) = (&g.def(card).r.equip, answer, g.peril, g.idx(id)) {
+                        let was = g.src_of.replace(src);
+                        g.aura_color = e.prot_choice.then(|| g.guard_for(i, &e.keeps, true)).flatten();
+                        g.src_of = was;
+                    }
                     g.enter(card, me, me, 0, false, false, None);
-                    g.aura_to = None;
+                    (g.aura_to, g.aura_color) = (None, None);
                 } else { g.shuffle_library(me) };
-                let k = if all.is_empty() { 0 } else { self.try_strike(me, all.len() + 1, &go) };
+                let k = if all.is_empty() { 0 } else { self.try_strike(me, all.len() + !answer as usize, &go) };
                 if let Some(&card) = all.get(k) { say!(self, "    finds {}", self.def(card).name) }
                 go(self, k);
             }
@@ -442,6 +639,7 @@ impl Game {
     pub fn attach_next(&mut self, id: u32) { self.aura_to = Some(id) }
     /// a harmful spell of `by` aims at permanent i (`src_of`: what it is); None: it does nothing
     pub fn aimed_at(&mut self, i: usize, by: u8) -> Option<usize> { self.targeted(i, by) }
+    pub fn doomed_by(&mut self, how: Option<How>, hurt: i32) { (self.doom, self.hurt) = (how, hurt) }
     pub fn cast_for_free(&mut self, p: u8, card: CardId) { self.cast_free(p, card, p, After::Graveyard, false, false) }
     pub fn castable_from(&self, p: u8, name: &str, z: Place) -> bool { self.may_cast(p, self.db.index[name], Some(z)) }
 }

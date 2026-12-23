@@ -624,6 +624,10 @@ pub struct Game {
     /// how the creature about to be saved would go; `sweep`: to something that doesn't target it
     doom: Option<How>,
     sweep: bool,
+    /// the damage that would do it (0: something else)
+    hurt: i32,
+    /// this creature is being saved from a source of these colours and types: the next search looks for what does it
+    peril: Option<(u32, (u8, u8))>,
     // --- shigeki
     /// no combat damage this turn
     pub fog: bool,
@@ -783,7 +787,7 @@ impl Game {
             cast_now: false, sacked: None, land_choice: None, more_mana: false,
             face_down: None, phased: vec![], returns: vec![], draws: vec![], countered_by: None, unblocked: vec![], ending: false,
             // --- lightpaws
-            law: 0, place: None, casting: false, aura_to: None, aura_color: None, src_of: None, doom: None, sweep: false,
+            law: 0, place: None, casting: false, aura_to: None, aura_color: None, src_of: None, doom: None, sweep: false, hurt: 0, peril: None,
             by_colors: 0, aiming: false, wane_to: None, infested: 0, oak_steps: 0,
             doomed: vec![], comeback: vec![], flick_only: None, awaits: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![],
@@ -817,7 +821,7 @@ impl Game {
             cast_now: false, sacked: self.sacked, land_choice: None, more_mana: self.more_mana,
             face_down: None, phased: self.phased.clone(), returns: self.returns.clone(), draws: self.draws.clone(), countered_by: None, unblocked: self.unblocked.clone(), ending: false,
             // --- lightpaws
-            law: self.law, place: None, casting: false, aura_to: self.aura_to, aura_color: self.aura_color, src_of: self.src_of, doom: self.doom, sweep: self.sweep,
+            law: self.law, place: None, casting: false, aura_to: self.aura_to, aura_color: self.aura_color, src_of: self.src_of, doom: self.doom, sweep: self.sweep, hurt: self.hurt, peril: self.peril,
             by_colors: self.by_colors, aiming: false, wane_to: None, infested: self.infested, oak_steps: self.oak_steps,
             doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, awaits: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(),
@@ -2691,7 +2695,9 @@ impl Game {
         let q = self.bf[i].ctrl;
         if self.depth == 0 && (self.escape(i) || self.flicker_away(id)) { return }
         if self.depth > 0 || self.perm_value(i) < 5.0 { return }
-        if self.any.wear && self.shelter(id) { return }
+        if self.any.wear && self.shelter(id, false) { return }
+        if self.any.voltron && self.find_answer(q, id) { return }
+        if self.any.wear && self.shelter(id, true) { return }
         let mut hold = self.protectors(q);
         if self.any.wear { hold.retain(|&h| self.saves(self.pl[q as usize].hand[h], i)) }
         hold.retain(|&h| self.def(self.pl[q as usize].hand[h]).r.veil.is_empty() || self.aiming);
@@ -2848,7 +2854,7 @@ impl Game {
         v.sort_by_key(|&k| self.def(h[k]).mv);
         v
     }
-    fn protect(&mut self, q: u8, h: usize, id: u32) {
+    pub(super) fn protect(&mut self, q: u8, h: usize, id: u32) {
         let card = self.pl[q as usize].hand[h];
         let r = &self.def(card).r;
         say!(self, "  {} responds with {}", self.name(q), self.def(card).name);
@@ -2907,10 +2913,11 @@ impl Game {
                     Sel::Opps | Sel::Players | Sel::You | Sel::ThatPlayer | Sel::OtherOpps | Sel::ItsController => {
                         for q in self.players(to, c) { self.dmg_player(q, n, &from, false) }
                     }
-                    Sel::Each(f) => for id in self.each(f, c) {
-                        let i = self.idx(id).unwrap();
-                        self.dmg_perm(i, n, &from);
-                    },
+                    Sel::Each(f) => {
+                        let ids = self.each(f, c);
+                        if self.any.voltron { self.brace(&ids, n, Some(How::Destroy)) }
+                        for id in ids { if let Some(i) = self.idx(id) { self.dmg_perm(i, n, &from) } }
+                    }
                     Sel::RandomOpp => {
                         let o = self.opps(me);
                         if o.is_empty() { return }
@@ -2930,7 +2937,7 @@ impl Game {
                             c.it = self.view(i);
                             let (id, q) = (self.bf[i].id, self.bf[i].ctrl);
                             if q != me && self.bf[i].types & CREATURE != 0 && self.bf[i].dmg + n >= self.bf[i].t { self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.go(i, How::Destroy) }); self.save(q, id) }
-                            if let Some(i) = self.idx(id).and_then(|i| { self.doom = Some(How::Destroy); let k = self.targeted(i, me); self.doom = None; k }) { self.dmg_perm(i, n, &from) }
+                            if let Some(i) = self.idx(id).and_then(|i| { (self.doom, self.hurt) = (Some(How::Destroy), if from.kw & DEATHTOUCH != 0 { 999 } else { n }); let k = self.targeted(i, me); (self.doom, self.hurt) = (None, 0); k }) { self.dmg_perm(i, n, &from) }
                         }
                         None => {}
                     },
@@ -3047,7 +3054,9 @@ impl Game {
             }
             Fx::Pump { p, t, kw, to, brief } => {
                 let (p, t) = (self.num(p, c), self.num(t, c));
-                for id in self.sel_perms(to, c) {
+                let ids = self.sel_perms(to, c);
+                if self.any.voltron && matches!(to, Sel::Each(_)) { self.brace(&ids, -t, None) }
+                for id in ids {
                     if let Some(i) = self.idx(id) {
                         self.bf[i].tp += p;
                         self.bf[i].tt += t;
