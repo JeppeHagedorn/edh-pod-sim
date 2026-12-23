@@ -26,7 +26,7 @@ class Engine {
 }
 /** Plays n games spread over the workers; `tick(games so far)` as they come in. `alive()` false stops it. */
 async function simulate(decks, from, n, tick, alive = () => true, mc = null) {
-  const all = [], size = mc ? 1 : Math.max(10, Math.min(100, Math.ceil(n / 40)));
+  const all = [], size = mc ? 1 : Math.max(5, Math.min(20, Math.ceil(n / 80)));
   let k = 0;
   await Promise.all(pool.map(async (e) => {
     while (k < n && alive()) {
