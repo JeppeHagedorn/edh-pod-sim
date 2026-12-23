@@ -468,6 +468,8 @@ pub struct Game {
     sacked: Option<CardId>,
     /// the land that the next `copy_land` copies
     land_choice: Option<CardId>,
+    /// somebody has a permanent that gives more mana for lands (Crypt Ghast)
+    more_mana: bool,
     // --- brago
     // --- hapatra
     // --- alexios
@@ -609,7 +611,7 @@ impl Game {
             stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, aim: None,
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
-            cast_now: false, sacked: None, land_choice: None,
+            cast_now: false, sacked: None, land_choice: None, more_mana: false,
             face_down: None, phased: vec![], returns: vec![], draws: vec![], countered_by: None, unblocked: vec![], ending: false,
         }
     }
@@ -637,7 +639,7 @@ impl Game {
             stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, aim: None,
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
-            cast_now: false, sacked: self.sacked, land_choice: None,
+            cast_now: false, sacked: self.sacked, land_choice: None, more_mana: self.more_mana,
             face_down: None, phased: self.phased.clone(), returns: self.returns.clone(), draws: self.draws.clone(), countered_by: None, unblocked: self.unblocked.clone(), ending: false,
         }
     }
@@ -886,6 +888,8 @@ impl Game {
     // ---- derived characteristics
     pub fn refresh(&mut self) {
         let n = self.bf.len();
+        // --- sidisi
+        if self.db.any_extra { self.more_mana = self.bf.iter().any(|m| self.def(m.card).r.tap_extra.is_some()) }
         // what is attached to what
         let mut worn: Vec<(usize, usize, &'static Equip)> = vec![];
         for i in 0..n {

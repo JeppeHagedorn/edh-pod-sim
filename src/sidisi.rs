@@ -26,6 +26,7 @@ impl Game {
     // ---- lands
     /// How much more mana the permanent at i makes when it is tapped for mana (Crypt Ghast).
     pub(super) fn tap_extra(&self, i: usize) -> i32 {
+        if !self.more_mana { return 0 }
         let p = self.bf[i].ctrl;
         self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.tap_extra.as_ref().is_some_and(|f| self.fits_at(f, i, p, m.id))).count() as i32
     }
