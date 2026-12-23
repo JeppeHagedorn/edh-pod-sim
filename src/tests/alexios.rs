@@ -749,3 +749,30 @@ fn alexios_pods_are_sound() {
     conserved(["alexios", "sai", "gisa", "alexios"], 50..70);
     conserved(["alexios", "borg", "hermes", "gornog"], 90..110);
 }
+#[test]
+fn a_small_blocker_does_not_stop_a_trampler() {
+    // 1 of 6 damage at 40 life is no reason to lose Kediss
+    let mut t = T::of("alexios");
+    let k = t.put(0, "Kediss, Emberclaw Familiar", 1);
+    let a = t.put(1, "Leyline Tyrant", 1);
+    let i = t.0.idx(a).unwrap();
+    (t.0.bf[i].lost, t.0.bf[i].kw) = (FLYING, TRAMPLE);
+    t.0.bf[i].p = 14;
+    t.0.active = 1;
+    let mut v = vec![(a, 0, vec![])];
+    t.0.choose_blocks(0, &mut v);
+    assert!(!v[0].2.contains(&k));
+}
+#[test]
+fn the_last_of_21_commander_damage_is_deadly() {
+    // 40 life, but 17 already taken from Alexios
+    let mut t = T::of("alexios");
+    let a = t.put(0, "Alexios, Deimos of Kosmos", 1);
+    let b = t.put(1, "Goblin Wardriver", 1);
+    t.0.pl[1].cmd_dmg[0] = 17;
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].kw &= !TRAMPLE;
+    let mut v = vec![(a, 1, vec![])];
+    t.0.choose_blocks(1, &mut v);
+    assert_eq!(v[0].2, vec![b]);
+}

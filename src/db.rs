@@ -2119,6 +2119,14 @@ pub struct Card {
     pub trig_mask: u64,
     pub gy: bool,
     pub engine: f32,
+    /// lands that its own sacrifice puts onto the battlefield (Wayfarer's Bauble)
+    pub fetches: u8,
+    /// a permanent that does nothing as it enters and can't come at instant speed: nothing to wait for
+    pub simple: bool,
+    /// a spell that only draws cards
+    pub draws: bool,
+    /// makes mana once (a Treasure)
+    pub once: bool,
     /// kept for the right moment: counterspells and protective instants
     pub hold: bool,
     /// copies or redirects a spell (a creature: as it enters): only cast in response to one
@@ -2218,6 +2226,8 @@ pub struct Deck {
     pub recursion: f32,
     /// combos it has all the pieces for
     pub combos: Vec<usize>,
+    /// by card: is it a piece of one of them?
+    pub pieces: Vec<bool>,
     pub stash: i32,
     pub stash_max: usize,
     pub seek: Option<CardId>,
@@ -2457,7 +2467,7 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let mut nowhere = vec![true; db.cards.len()];
         for k in 0..db.decks.len() {
@@ -2474,7 +2484,12 @@ impl Db {
             let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().filter(|x| d.commander == **x || d.cards.contains(x)).count() >= n.count);
             let has: Vec<usize> = (0..db.decks.len()).filter(|&k| all(&db.decks[k])).collect();
             if has.is_empty() { continue }
-            for k in has { db.decks[k].combos.push(db.combos.len()) }
+            for k in has {
+                let q = &mut db.decks[k];
+                q.combos.push(db.combos.len());
+                q.pieces.resize(db.cards.len(), false);
+                for &x in c.need.iter().flat_map(|n| &n.cards) { q.pieces[x as usize] = true }
+            }
             db.combos.push(c);
         }
         Ok(db)
@@ -2517,6 +2532,12 @@ impl Db {
         if r.crew.is_some() { e += 0.45 * (p + t) as f32 }
         e += 1.5 * r.attack_tax as f32;
         let engine = r.value.unwrap_or(e);
+        let fetches = r.act.iter().filter(|a| a.sac && a.zone == Zone::Battlefield).flat_map(|a| &a.fx)
+            .map(|f| match f { Fx::Search { n: Num::Lit(n), to: To::Battlefield, .. } => *n as u8, _ => 0 }).max().unwrap_or(0);
+        let simple = types & (LAND | INSTANT | SORCERY | PLANESWALKER) == 0 && kw & FLASH == 0 && r.station.is_none() && r.equip.as_ref().map_or(true, |q| q.aura.is_none()) && cost.x == 0 && r.pt.is_none()
+            && r.chapters.is_empty() && !r.trig.iter().any(|t| t.on == Ev::EnterSelf) && r.gy_cast.is_none();
+        let once = r.mana.first().is_some_and(|a| a.sac);
+        let draws = types & (INSTANT | SORCERY) != 0 && !r.spell.is_empty() && only_draws(&r.spell);
         let hold = r.protect.0 != 0 && r.equip.is_none() || r.summer || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
         let plain = r.pt.is_none() && r.station.is_none() && r.equip.as_ref().map_or(true, |e| e.reconfigure.is_none()) && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
         let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)))
@@ -2530,7 +2551,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, fetches, simple, draws, once, hold, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -2553,6 +2574,11 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::ReturnTotal { .. } => true,
         _ => false,
     })
+}
+/// Draws two cards or more and does nothing else that has to wait for the right moment?
+fn only_draws(fx: &[Fx]) -> bool {
+    fx.iter().any(|f| matches!(f, Fx::Draw { n, .. } if !matches!(n, Num::Lit(0 | 1))) || matches!(f, Fx::Choose { of, .. } if of.iter().any(|x| only_draws(x))))
+        && fx.iter().all(|f| matches!(f, Fx::Draw { .. } | Fx::Scry { .. } | Fx::LoseLife { .. } | Fx::Life { .. } | Fx::Choose { .. }))
 }
 fn adds_combat(fx: &[Fx]) -> bool {
     fx.iter().any(|f| match f {

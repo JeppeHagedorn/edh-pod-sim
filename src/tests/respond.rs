@@ -248,6 +248,81 @@ fn at_the_end_of_their_turn() {
     // one's own turn has the second main phase for it
     assert!(quiet(&play(0, &[])));
 }
+// ---- what the pilot has learnt since, and a person is asked about
+const PAWS: &str = "Light-Paws, Emperor's Voice";
+fn stack(t: &mut T, names: &[&str]) { t.0.pl[0].library = names.iter().rev().map(|n| t.c(n)).collect() }
+fn picks(t: &T) -> (String, Vec<String>, Vec<usize>, usize) {
+    match t.0.human.as_ref().unwrap().ask.clone() {
+        Some(Ask::Pick { title, options, hint, min, .. }) => (title, options.iter().map(|o| o.card.map_or(o.text.clone().unwrap_or_default(), |c| db().cards[c as usize].name.clone())).collect(), hint, min),
+        a => panic!("{a:?}"),
+    }
+}
+#[test]
+fn a_flash_aura_that_finds_the_answer_is_offered() {
+    let play = |moves: &[Move]| {
+        let mut t = T::of("lightpaws");
+        let l = t.put(0, PAWS, 1);
+        t.put(0, "Snow-Covered Plains", 2);
+        stack(&mut t, &["Snow-Covered Plains", "All That Glitters", "Mask of Law and Grace", "Snow-Covered Plains", "Snow-Covered Plains"]);
+        t.put(1, "Mountain", 1);
+        seat(&mut t, moves, false);
+        t.hand(0, "Feather of Flight");
+        theirs(&mut t, "Lightning Bolt", 0);
+        (t, l)
+    };
+    let (t, _) = play(&[]);
+    let (when, title, choices, hint) = ask(&t);
+    assert_eq!((when, choices.len(), hint), (When::Respond, 2, 1), "{title} {choices:?}");
+    assert_eq!(t.0.def(choices[1].card.unwrap()).name, "Feather of Flight");
+    // the whole library that fits is shown, with the one that stops a red spell as the hint, and she may find nothing
+    let (t, _) = play(&[Move::Act(1)]);
+    let (_, options, hint, _) = picks(&t);
+    assert!(options.contains(&"All That Glitters".to_string()) && options.last().unwrap() == "None", "{options:?}");
+    assert_eq!(options[hint[0]], "Mask of Law and Grace");
+    let at = |n: &str| options.iter().position(|o| o == n).unwrap();
+    let (t, l) = play(&[Move::Act(1), Move::Pick(vec![at("Mask of Law and Grace")])]);
+    assert!(quiet(&t) && t.0.idx(l).is_some() && t.n(0, "Mask of Law and Grace") == 1);
+    let (t, l) = play(&[Move::Act(1), Move::Pick(vec![at("None")])]);
+    assert!(quiet(&t) && t.0.idx(l).is_none(), "nobody found it for the person");
+    let (t, l) = play(&[Move::Act(0)]);
+    assert!(quiet(&t) && t.0.idx(l).is_none() && t.0.pl[0].hand.len() == 1);
+}
+#[test]
+fn counters_and_edicts_for_everybody_are_asked_about() {
+    for (card, x, how) in [("Black Sun's Zenith", 3, "is aimed at"), ("Blasphemous Edict", 0, "would make you sacrifice")] {
+        let play = |moves: &[Move]| {
+            let mut t = T::of("wort");
+            t.put(0, "Goblin Bombardment", 1);
+            t.put(0, "Goblin 1/1", 1);
+            t.put(1, "Swamp", 12);
+            seat(&mut t, moves, false);
+            theirs(&mut t, card, x);
+            t
+        };
+        let t = play(&[]);
+        let (_, title, choices, _) = ask(&t);
+        assert!(title.contains(how) && choices.len() == 2, "{title} {choices:?}");
+        // once only, and a no is a no
+        let t = play(&[Move::Act(0)]);
+        assert_eq!((quiet(&t), t.n(0, "Goblin 1/1"), t.0.pl.iter().map(|q| q.life).sum::<i32>()), (true, 0, 160), "{card}");
+    }
+}
+#[test]
+fn shigeki_with_haste_step_by_step() {
+    let mut t = T::of("shigeki");
+    t.put(0, "Forest", 8);
+    t.put(0, "Lightning Greaves", 1);
+    stack(&mut t, &["Birds of Paradise"; 40]);
+    seat(&mut t, &[], true);
+    t.0.pl[0].cmd_zone = true;
+    t.0.phase = Phase::Main2;
+    assert!(t.0.actions(0, false).contains(&Action::Swift));
+    t.0.main_phase();
+    // the pilot does it in one go; the person is shown the first step
+    let (_, _, choices, hint) = ask(&t);
+    assert!(choices.iter().all(|c| !c.how.contains("with haste")), "{choices:?}");
+    assert_eq!((choices[hint].kind, choices[hint].card), ("cast", Some(t.0.deck(0).commander)));
+}
 /// `cargo test --profile quick how_many_questions -- --ignored --nocapture`: questions a game and a round without ever passing for longer, by the
 /// hints and by somebody who only plays lands and never uses an instant (the most there can be).
 #[test]

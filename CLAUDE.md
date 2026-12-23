@@ -19,6 +19,10 @@
   `human_tricks` (opens only if a play changes the fight, `stirs`), `human_end`. With a person at the table a spell's one target is chosen as it is cast (`declare`), so that
   the question can name it. `cargo test --profile quick how_many_questions -- --ignored --nocapture`: questions a round.
   `src/tests/seat.rs` plays whole games by the hints and at random (`many_seats` for hundreds, all decks).
+  What the pilot does by rules of its own, and what a person gets instead: `find_answer` -> `finders` are offered in `human_rescue` (`peril` makes the hint of the search and of
+  the colour; the whole list is shown); `sweep_answers` -> `human_wipe` (damage and toughness are asked about where they are dealt, in `apply`; counters and edicts in
+  `sweep_answers`); `Action::Swift` is not offered, its first step is the hint (`swift_first`); `keep_for_loop`, `keep_for_later`, `save_for_end_step`, `attack_first` and
+  `patience` only shape hints (`main_hint`, `human_end`, `weighed_tricks`). `volley` has no hint: a person throws one by one.
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
   the list of moves and stops at the first open decision). `web.rs` keeps the game as it was before each turn (`SAVED`) and goes on from
   the last one that the moves agree with; `check_site.mjs` compares that with a replay from the start (`fresh`). After adding a deck run `tools/images.py`; then
@@ -73,6 +77,14 @@
   `endless` then looks for what wins: libraries drawn out (Peerless Recycling or Wear Down with a gift) or milled (Shriekhorn), else only mana. `loop_near` is
   the search's distance to it. After a change: `tools/check_shigeki.py` (against gex-solver) and `cargo test --profile quick shigeki_alone -- --ignored --nocapture`
   (turn of the loop with nobody in the way). Everything is behind `db.any_shigeki` / `deck.looper`: other pods' games don't change.
+- Getting to that loop (paired pods: Shigeki +5.92 +- 2.98 choosing, +4.53 +- 1.71 on 3,200 unseen games; the loop alone 0.3 turns sooner, 6.1 against
+  gex-solver's 6.10): `Action::Swift` (cast + equip + use the commander's {T} ability in one play), creatures of a `looper` count half their body, a search in
+  hand stands in for a missing piece (`wild` in `best_net`), digs are judged by the mean of 4 draws (`digs_deeper`) and by what they let it cast at once
+  (`found_buys`), a Channel outside the loop sends the commander to the command zone, pieces and mana creatures attack only when a player could die (`stays_home`).
+  Blocks: `easy` in `choose_blocks` (life for two rounds of every power on the table: life and trades count little, a trick is feared). By itself blocking less
+  or more was neutral (-0.6 +- 1.0): most of its blocks are free or save its life.
+  Tried and dropped: a mulligan table from 23,000 hands played alone (-0.026 +- 0.040 turns), Shigeki valued at 5.5 / 7 / 9 instead of 4 (+0.02 / +0.37 / +0.85
+  turns), other weights of the graveyard, the hand and mana (0 to +0.1 turns), 8 or 20 draws for a dig (as good as 4).
 - Seven decks were mapped side by side and merged; where to look: `src/<deck>.rs`, `src/tests/<deck>.rs`, "<deck>" at the marker comments. What the merge taught:
   - The race of the libraries (`any.short`, Doomsday Excruciator) makes the pilot careful at 14 cards or fewer: give a test of a pod with Sidisi a library of 20 or
     more unless that is what it tests. `T::put` switches on what a card from another deck brings.
@@ -86,3 +98,49 @@
 - No end in sight: `play` stops a game without a winner once more than 150 permanents have been on the battlefield for eight turns (Satya's copies against Pariah
   on one of his own indestructible creatures). A combo entry that makes tokens needs a limit on all creature tokens, not on that token's name: others may turn them
   into something else. Where a game hangs: `gdb -p PID -batch -ex bt` (the release build has line numbers).
+- Finishing the table: `kills_all` (an attack that kills every opponent, a blocker for each creature counted off, also with two left) is one more attack to
+  try; the same for two of three or one opponent changed 33 of 3,000 winners and gained nothing. Yawgmoth's chain is tried twice: carefully, and `all_in`
+  (every creature and all toughness on her side is fuel), which counts only if it wins or leaves one opponent. Loops that make creatures make as many as kill everybody
+  in one attack (`enough`, up to 150 permanents). An ability that makes tapped creatures (`sleeper`: Wickersmith's Tools) waits for the end step
+  before its player's turn, and `save_for_end_step` keeps the mana for it.
+- A paired measurement needs only the games that a change can touch: `watch` the old version once, look in the log for what matters, play those again.
+- Waste (a sweep of 960 games for unused mana, cards held for turns, idle abilities, missed kills, bad blocks): after combat (`spare` in
+  `own`) a card with nothing to wait for (`Card.simple`, `Card.draws`) is never worth more in hand than on the battlefield, and a heap of
+  Treasures is worth less than its number; a permanent that fetches lands by its own sacrifice (`Card.fetches`) counts for part of them;
+  a 1-power deathtouch attacker kills a double blocker too. All 17 decks, one new seat against three old, fresh seeds: +0.60 +- 0.45 points
+  (5,975 games). The same rules before combat too showed no gain (+0.2 +- 0.8, then -0.5 +- 0.8 on other seeds): they push cards in front of better plays.
+- Tried and dropped: fewer chump blocks while 10 life or more is left (-0.03 +- 0.38), a leader's bonus for low life totals of the others
+  (+0.07 +- 0.70), cards of a colour without a source worth less (-0.08 +- 0.22).
+- Whoever has a free sacrifice outlet that does damage (Wort): `volley` (`src/wort.rs`; on passing, in the second main phase, and when combat damage would kill) sacrifices
+  everything if that takes opponents out one after the other: a creature for a point is never worth it, a player's last points are. `sweep_answers` (`src/game.rs`) lets
+  every player use what is about to die to damage, -X/-X or an edict for all (`respond_sac` only knew removal). `sequel` (`src/pilot.rs`): a play is worth
+  what a creature it gave haste to can do at once (Warchief then Krenko; Kiki-Jiki himself); this one not in playouts.
+- Tried and dropped for Wort (paired, 95%): `seek` Muxus (+0.2 +- 1.4), three times the playouts or a round more for the stacks (0 +- 2.8), counting an unused land drop (-2 +- 2.8).
+- Tried and dropped for Sidisi: other weights for the race of the libraries and the exploit's search (+0.3 +- 1.7), `seek` Doomsday Excruciator (-2.5 +- 3.9), playouts for what
+  the exploit finds (-0.3 +- 3.9), draw spells worth less in hand (-0.3 +- 3.9). Too slow: 8 playouts each turn for "Doomsday Excruciator now or not this turn" win
+  2.3 +- 1.9 points and again 2.1 +- 1.3 on fresh seeds (1,500 games), but her pods take two to four times as long. No single feature of the position (life, danger, race, hand) says when to wait.
+- Waste found by watching Brago, Alexios, Gornog and Hermes, and what it became:
+  - A flicker loop that only pays for itself grows (`loop_grows`): lands and Treasures pay for what gives everything flash, then for one more mana source.
+    `keep_for_loop` keeps that mana before the attack, `leaves` digs deeper into the library while it is still looking. A copy has as many targets as the original.
+  - `combo_stake`: a combo piece on the battlefield costs more to lose in combat. `flick_only` ends with the trigger it was for.
+  - `attack_first`: a sorcery that takes away creatures ready to attack waits for the second main phase; `awaits` keeps its mana in combat.
+  - Floating mana is worth what it buys (`ritual` in `ranked`). A chump block on a trampler saves only its toughness. `fells`: the last of 21 damage from any commander.
+  - Goaded by its own controller: no penalty (Spectacular Showdown).
+  - Dropped: casting cheap low-value permanents (Torpor Orb, Swiftfoot Boots) with spare mana: 0.0 to +0.3 points. Life counted towards 21 from Alexios (`life_left`,
+    as for a voltron commander): Alexios -10 points, because everyone then saw 29 life at most.
+- Light-Paws (`src/lightpaws.rs`, everything behind `Game::any.voltron`: pods without her play the same games): `find_answer` casts a flash Aura in response so that
+  the search finds what stops the removal (`stops`: colour, `doom`, `hurt` damage, sweepers through `brace`); `peril` tells `FetchAura` what to look for. `patience`: a flash
+  Aura is only cast early if that gains more this turn than the shield it is in hand; otherwise it is kept with its mana and cast at the end of the turn before hers.
+  `guard_worth` (in `score`, her own only) weighs safety (`exposed`: each shield covers what the others leave open) and speed (`clock`: hits to 21 per opponent).
+  The same terms in `own` looked 3 points better for her, but only because opponents then judge by them too (their play changes, not hers): keep them out of `own`.
+- These rules were found by one search for waste per deck and then merged; where they meet:
+  - What is taken out of the ranking before a play is chosen, in this order: `keep_for_loop` (Brago), `keep_for_later` (Light-Paws), `save_for_end_step` (tapped tokens);
+    after it: `volley`, `better_after_combat` and its kin, `attack_first`. A new rule of this kind belongs in that list, not in the scores.
+  - `choose_blocks`: `easy` (a looper with life to spare) scales what `saved` and `through` (tramplers) give. A creature's `stake` is looked up once per call.
+  - Treasures: one point each up to eight before combat, much less after it (`spare`).
+  - Everybody plays better now, so a deck without a rule of its own loses a little: judge a deck in pods without Shigeki and Light-Paws, whose gains the others pay for.
+  - Hapatra: her own changes +1.4 +- 0.8 with old opponents, but nothing left against the new ones (they no longer lose a creature to a double-blocked Snake, and spend their mana).
+  - Speed: `combo_value` stops at a combo that can't beat the best so far, and looks only at permanents that are pieces (`Deck.pieces`).
+  - Measured together, all four seats changed, 17,000 fresh games: Light-Paws +4.4 +- 1.6, Shigeki +3.4 +- 1.6; Brago +2.3 +- 1.0 where neither of the two plays. The largest losses
+    (Hapatra, Ghalta, Satya, Alexios, Sidisi: 1.2 to 1.6) are what the others gain. The rules for leftover mana switched off for Sidisi, Satya or Hapatra alone: +0.6 +- 0.9,
+    +0.1 +- 0.8, -0.1 +- 0.5, so they stay on. Ghalta and Alexios pay for blocks that count tramplers and commander damage rightly. Pods with Light-Paws take some 15% more time.
