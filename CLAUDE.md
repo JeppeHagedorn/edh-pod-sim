@@ -44,3 +44,8 @@
   `if`, `spell` (can be countered), `do`, `worth`. Any deck with all the pieces gets it. The pilot is offered it as a play, values nearness (`combo_value`),
   and searches prefer missing pieces (`combo_gain`). An opponent's instant on a piece breaks it. `triggered` ones are started by `{"do": "combo", "name": ..}`.
   An infinite loop is a combo whose `do` is its result (`win_game`, `each_opp` damage, mana...); say in `note` what is skipped.
+- Shigeki's loop (`src/shigeki.rs`): which cards take part is data (`looped`: untap / regrow / modes / gift / reveal / role), `solve` works out whether a loop can
+  start (production per round against its cost, opening and two whole rounds played through), `Action::Loop` plays it card by card so that opponents can answer.
+  `endless` then looks for what wins: libraries drawn out (Peerless Recycling or Wear Down with a gift) or milled (Shriekhorn), else only mana. `loop_near` is
+  the search's distance to it. After a change: `tools/check_shigeki.py` (against gex-solver) and `cargo test --profile quick shigeki_alone -- --ignored --nocapture`
+  (turn of the loop with nobody in the way). Everything is behind `db.any_shigeki` / `deck.looper`: other pods' games don't change.

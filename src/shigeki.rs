@@ -51,6 +51,8 @@ pub struct LoopState {
     /// another green card: in hand, in the graveyard (Rofellos's Gift)
     green_hand: bool,
     green_grave: Option<CardId>,
+    /// activation haste from a card in hand (only for `best_net`)
+    soon: bool,
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Step {
@@ -121,7 +123,7 @@ impl Game {
         let me = self.deck(p).commander;
         let mut s = LoopState {
             db: self.db as *const Db as usize, untap: vec![], regrow: vec![], keeper: vec![], equip: vec![], eq_field: None, swift: false, druid_sick: false, at: At::Away, sick: false,
-            cmd_gen: 0, prod: [[0; 2]; 3], grow: [0; 3], pool: [q.pool[4], q.pool.iter().sum::<i32>() - q.pool[4], 0], keeper_pool: None, green_hand: false, green_grave: None,
+            cmd_gen: 0, prod: [[0; 2]; 3], grow: [0; 3], pool: [q.pool[4], q.pool.iter().sum::<i32>() - q.pool[4], 0], keeper_pool: None, green_hand: false, green_grave: None, soon: false,
         };
         if q.cmd_zone { s.at = At::Command }
         let mut greens = vec![];
@@ -134,6 +136,7 @@ impl Game {
                     if !l.untap.is_empty() { s.untap.push(self.piece_of(p, c, at)); part = true }
                     if l.regrow.is_some() || !l.modes.is_empty() { s.regrow.push(self.piece_of(p, c, at)); part = true }
                 }
+                if at == At::Hand && d.r.activation_haste { s.soon = true }
                 if d.r.keeper { s.keeper.push(self.piece_of(p, c, at)) }
                 if self.is_haste_equip(c) { s.equip.push((self.piece_of(p, c, at), d.r.equip.as_ref().unwrap().cost.mv())) }
                 if d.colors & 16 != 0 {
@@ -230,12 +233,19 @@ impl Game {
         let me = self.deck(p).commander;
         let k = !s.keeper.is_empty() as i32;
         let make = |u: usize| s.prod[u][0] + s.prod[u][1] + k * s.grow[u];
-        let haste = if s.swift { Some(0) } else { s.eq_field.or(s.equip.iter().map(|e| e.1).min()) };
+        let haste = if s.swift || s.soon { Some(0) } else { s.eq_field.or(s.equip.iter().map(|e| e.1).min()) };
         let mut f = 1.0;
         let mut gain: Vec<(i32, Option<CardId>)> = s.untap.iter().filter_map(|u| {
             let l = self.loop_part(u.card)?;
             Some((make(kind(l)) - u.cost() - if l.crack { haste? } else { 0 }, Some(u.card)))
         }).collect();
+        // a Druid that waits for haste
+        if gain.is_empty() {
+            if let Some(u) = s.untap.iter().filter(|u| self.loop_part(u.card).is_some_and(|l| l.crack)).min_by_key(|u| u.cost()) {
+                gain.push((make(FORESTS) - u.cost() - 1, Some(u.card)));
+                f *= 0.65;
+            }
+        }
         if gain.is_empty() { gain.push((make(BASICS) - 3, None)); f *= 0.4 }
         let top = gain.iter().max().copied().unwrap();
         let base = gain.iter().map(|g| (g.0 - 2).max(0)).sum::<i32>() + (top.0 - 2).min(0) - 2;
@@ -567,7 +577,7 @@ impl Game {
         if !self.deck(p).looper { return 0.0 }
         let d = self.def(card);
         let mut v = if card == self.deck(p).commander { 6.0 } else { 0.0 };
-        if d.r.looped.as_ref().is_some_and(|l| !l.untap.is_empty() || l.regrow.is_some() || !l.modes.is_empty()) || d.r.keeper || self.is_haste_equip(card) {
+        if d.r.looped.as_ref().is_some_and(|l| !l.untap.is_empty() || l.regrow.is_some() || !l.modes.is_empty()) || d.r.keeper || self.is_haste_equip(card) || d.r.activation_haste {
             v += (self.loop_near(p, Some(card)) - self.loop_near(p, None)).max(0.0);
         }
         v
