@@ -738,6 +738,40 @@ fn realmbreaker_takes_a_land() {
     assert_eq!(in_gy(&t, 1, "Mountain"), 0);
 }
 
+/// The finishing spells against a counterspell.
+#[test]
+fn finishers_answered() {
+    for (name, x) in [("Exsanguinate", 7), ("Damnable Pact", 7)] {
+        for blue in [0, 4] {
+            let mut t = T(Game::new(db(), set(), &["sidisi", "hermes", "lathliss", "lathliss"].map(|s| db().decks.iter().position(|d| d.slug == s).unwrap()), 7));
+            t.0.turn = 1;
+            t.put(0, "Swamp", 9);
+            t.put(1, "Island", blue);
+            t.put(1, DRAGON, 3);
+            t.hand(1, "Counterspell");
+            for q in 1..4 { t.0.pl[q].life = 7 }
+            library(&mut t, 1, &["Island"; 6]);
+            play(&mut t, name, x);
+            assert_eq!(t.0.pl[1].alive, blue > 0, "{name}");
+        }
+    }
+}
+#[test]
+fn a_treasure_pays_or_is_sacrificed() {
+    let mut t = s(1);
+    grave(&mut t, 0, &["Fell Stinger"]);
+    let m = t.put(0, "Treasure", 1);
+    t.put(0, "Swamp", 1);
+    t.hand(0, "Scrounge for Eternity");
+    // {2}{B}: with the Treasure for mana there is nothing to sacrifice
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), m as i32)));
+    t.put(0, "Swamp", 1);
+    let a = Action::Cast(From::Hand(0), m as i32);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert_eq!((t.n(0, "Treasure"), t.n(0, "Lander")), (0, 1));
+}
+
 #[test]
 fn sidisi_games_are_sound() {
     conserved(["sidisi", "gisa", "sai", "hermes"], 0..12);

@@ -421,7 +421,8 @@ impl Game {
         let base = g.score(p, &w);
         let from = From::Hand(q.hand.len());
         let top = if d.cost.x > 0 || d.r.multikicker.is_some() { g.max_x(p, c, from).min(4) } else { 1 };
-        let best = (0..=top).map(|x| Action::Cast(from, x)).filter(|&a| g.legal(p, a)).map(|a| {
+        let most = if d.r.big_x && crate::game::tune(5) > 0.0 { g.max_x(p, c, from) } else { top }; // --- sidisi
+        let best = (0..=top).chain((most > top).then_some(most)).map(|x| Action::Cast(from, x)).filter(|&a| g.legal(p, a)).map(|a| {
             let mut h = g.probe();
             h.act(p, a);
             h.score(p, &w) - base

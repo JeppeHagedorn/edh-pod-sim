@@ -285,6 +285,8 @@ pub struct Player {
     pub fees: bool,
     /// in a trial: what a card found with a tutor is worth above any other
     pub sought: f32,
+    /// what the best card in the library would do now (exploit that finds a card)
+    pub best_find: f32,
     // --- brago
     // --- hapatra
     // --- alexios
@@ -593,7 +595,7 @@ impl Game {
                 plan: None, reshuffle: dk.cards.iter().any(|&c| db.cards[c as usize].r.reshuffle),
                 // --- wort
                 // --- sidisi
-                paradigm: vec![], sought: 0.0, fees: dk.cards.iter().any(|&c| db.cards[c as usize].r.mana.iter().any(|a| a.fee > 0)),
+                paradigm: vec![], sought: 0.0, best_find: 12.0, fees: dk.cards.iter().any(|&c| db.cards[c as usize].r.mana.iter().any(|a| a.fee > 0)),
                 // --- brago
                 // --- hapatra
                 // --- alexios

@@ -218,6 +218,7 @@ impl Game {
     }
     /// The first main phase begins: copies of the spells with paradigm.
     pub(super) fn paradigms(&mut self, p: u8) {
+        if self.db.any_short { self.look_for_best(p) }
         for card in self.pl[p as usize].paradigm.clone() {
             if self.over || !self.pl[p as usize].alive { return }
             let go = |g: &mut Game, k: usize| if k == 0 {
@@ -228,6 +229,21 @@ impl Game {
             go(self, k);
             self.settle();
         }
+    }
+
+    /// What would the best card of the library do now? Known at the start of the turn, for "is this creature worth a tutor?"
+    fn look_for_best(&mut self, p: u8) {
+        let finds = |c: CardId| self.def(c).r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::Exploit { then, .. } if then.iter().any(|f| matches!(f, Fx::Tutor { .. })))));
+        if self.playout || self.depth > 0 || !finds(self.deck(p).commander) { return }
+        let c = self.deck(p).commander;
+        let near = |f: From| self.spell_cost(p, c, f, 0).mv() <= self.mana_available(p) + 1;
+        let q = &self.pl[p as usize];
+        if !(q.cmd_zone && near(From::Cmd) || q.hand.iter().position(|&h| h == c).is_some_and(|k| near(From::Hand(k)))) { return }
+        let mut l = q.library.clone();
+        l.sort();
+        l.dedup();
+        self.pl[p as usize].best_find = self.pick_card(p, &l).map_or(0.0, |b| b.1);
+        if std::env::var("SHOW").is_ok() { say!(self, "best find {:?}", self.pick_card(p, &l).map(|b| (self.def(l[b.0]).name.clone(), b.1))) }
     }
 
     // ---- libraries running out
@@ -382,7 +398,7 @@ impl Game {
                     if there {
                         let mut c = Ctx { ctrl: me, src, it: v, that, x, n: 0, used: vec![], counting: false };
                         g.run(then, &mut c);
-                        if g.depth > 0 && then.iter().any(|f| matches!(f, Fx::Tutor { .. })) { g.pl[me as usize].sought += tune(0) }
+                        if g.depth > 0 && then.iter().any(|f| matches!(f, Fx::Tutor { .. })) { g.pl[me as usize].sought += tune(0) + tune(4) * g.pl[me as usize].best_find }
                     }
                 };
                 let k = self.try_each(me, all.len(), go);
@@ -590,5 +606,5 @@ impl Game {
 }
 pub fn tune(k: usize) -> f32 {
     static T: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
-    T.get_or_init(|| std::env::var("SID").unwrap_or("2.5,40,90,0.8".into()).split(',').map(|x| x.parse().unwrap()).collect())[k]
+    T.get_or_init(|| std::env::var("SID").unwrap_or("10,10,30,0.7,0,0".into()).split(',').map(|x| x.parse().unwrap()).collect())[k]
 }
