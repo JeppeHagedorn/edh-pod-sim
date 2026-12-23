@@ -135,7 +135,10 @@ impl Game {
         self.pay(p, &c.cost, None, 0);
         if let Some(s) = &c.spell {
             let id = self.db.index[s];
-            if self.countered(p, id, 0) {
+            self.in_combo = true;
+            let countered = self.countered(p, id, 0);
+            self.in_combo = false;
+            if countered {
                 if let Some(h) = self.pl[p as usize].hand.iter().position(|&x| x == id) { self.pl[p as usize].hand.remove(h); self.to_gy(p, id) }
                 return
             }
@@ -143,7 +146,9 @@ impl Game {
         let ids: Vec<u32> = c.need.iter().filter_map(|n| self.piece(p, n).1).collect();
         if !matches!(c.fx.first(), Some(Fx::CastChain { .. })) && self.breaks(p, &ids, &|_, _| true) { say!(self, "    the combo is broken"); return }
         let mut x = self.ctx(p, v);
+        self.in_combo = matches!(c.fx.first(), Some(Fx::CastChain { .. }));
         self.run(&c.fx, &mut x);
+        self.in_combo = false;
         self.settle();
     }
     /// An opponent answers with an instant on one of these permanents.

@@ -12,7 +12,6 @@
     "Blasphemous Edict": {"other": {"name": "for {B}", "cost": "{B}", "if": "#creature >= 13"}, "spell": [{"do": "sacrifice", "n": 13, "f": "creature", "who": "players"}]},
     "Blood Beckoning": {"kicker": "{3}", "needs": "gy#creature >= 1", "spell": [{"do": "raise", "f": "creature"}, {"do": "if", "c": "x >= 1", "then": [{"do": "raise", "f": "creature"}]}], "value": 1.6},
     "Blood Pact": {"spell": [{"do": "target_player", "fx": [{"do": "draw", "n": 2, "who": "that_player"}, {"do": "lose_life", "n": 2, "who": "that_player"}]}]},
-    "Boggart Trawler": {"back": "Boggart Bog", "trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard"}]}], "play": "always the fullest graveyard among the opponents'"},
     "Bone Shards": {"sac_cost": "creature", "or_discard": true, "needs": "#creature opp | planeswalker opp >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "creature opp | planeswalker opp"}], "play": "never aimed at its own permanents"},
     "Brainstealer Dragon": {"library_drain": 1, "trig": [{"on": "end", "do": [{"do": "each_opp", "fx": [{"do": "steal_cards", "n": 1, "keep": true}]}]}, {"on": "enter", "f": "nonland you", "if": "it_is_theirs", "do": [{"do": "lose_life", "n": "it.mv", "who": "its_owner"}]}], "value": 5.0},
     "Cabal Coffers": {"mana": [{"n": 0, "c": "B", "per": "Swamp you", "fee": 2}], "value": 1.0},

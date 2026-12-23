@@ -14,7 +14,6 @@
 "Boggart Harbinger": {"trig": [{"on": "enter_self", "do": [{"do": "stack_library", "f": "Goblin", "max": 1}]}]},
 "Boggart Mischief": {"trig": [{"on": "enter_self", "do": [{"do": "blight", "then": [{"do": "token", "name": "Goblin 1/1 (black and red)", "n": 2}]}]}, {"on": "die", "f": "Goblin creature you", "do": [{"do": "lose_life", "n": 1, "who": "opps"}, {"do": "life", "n": 1}]}], "value": 2.5, "note": "the -1/-1 counter is kept as one number with +1/+1 counters, which cancel anyway"},
 "Boggart Shenanigans": {"trig": [{"on": "grave", "f": "Goblin you other", "do": [{"do": "hit_player", "n": 1}]}], "value": 2.5, "play": "never at a planeswalker or at its controller"},
-"Boggart Trawler": {"back": "Boggart Bog", "trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard"}]}], "play": "never its controller's own graveyard; played as a land when there is no other land in hand and fewer than five on the battlefield"},
 "Bolg's Company": {"stat": [{"kw": "haste", "if": "#Goblin you other >= 1"}], "act": [{"tap": true, "sac_f": {"f": "Goblin you other"}, "do": [{"do": "add_mana", "n": 1, "c": "B"}, {"do": "add_mana", "n": 1, "c": "R"}]}], "value": 0.5},
 "Brightstone Ritual": {"spell": [{"do": "add_mana", "n": "#Goblin", "c": "R"}]},
 "Cabal Slaver": {"trig": [{"on": "hit", "f": "Goblin", "do": [{"do": "discard", "who": "that_player"}]}], "value": 2},

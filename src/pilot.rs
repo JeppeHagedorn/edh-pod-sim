@@ -550,6 +550,8 @@ impl Game {
     }
     /// Would the spell resolving cost q enough?
     pub fn wants_counter(&self, q: u8, p: u8, card: CardId, x: i32) -> bool {
+        // the last chance: a combo that isn't stopped wins the game, whatever this spell does by itself
+        if (self.in_combo || self.in_loop) && self.active == p && q != p { return true }
         let w = self.weights(q);
         let mut g = self.probe();
         g.resolve_spell_inner(p, card, x, false);

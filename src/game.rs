@@ -622,7 +622,9 @@ pub struct Game {
     pub fog: bool,
     /// what the next effect returns from the graveyard
     chosen: Vec<CardId>,
-    in_loop: bool,
+    pub(crate) in_loop: bool,
+    /// a combo is being started: whoever can counter it does
+    pub(crate) in_combo: bool,
     /// the spell being cast can't be countered
     sure: bool,
     // --- end
@@ -762,7 +764,7 @@ impl Game {
             }
         }).collect();
         Game {
-            fog: false, chosen: vec![], in_loop: false, sure: false,
+            fog: false, chosen: vec![], in_loop: false, in_combo: false, sure: false,
             assimilating: false,
             db, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
@@ -794,7 +796,7 @@ impl Game {
     /// A copy without the log.
     pub fn shallow(&self) -> Game {
         Game {
-            fog: self.fog, chosen: vec![], in_loop: false, sure: false,
+            fog: self.fog, chosen: vec![], in_loop: false, in_combo: false, sure: false,
             assimilating: false,
             db: self.db, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,

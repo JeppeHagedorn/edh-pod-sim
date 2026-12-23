@@ -575,3 +575,12 @@ fn shigeki_positions() {
     }
     std::fs::write(std::env::var("OUT").expect("OUT"), out).unwrap();
 }
+#[test]
+fn whatever_the_loop_casts_is_worth_a_counterspell() {
+    let mut t = t0();
+    let c = t.c("Regrowth");
+    t.0.active = 0;
+    assert!(!t.0.wants_counter(1, 0, c, 0));
+    t.0.in_loop = true;
+    assert!(t.0.wants_counter(1, 0, c, 0));
+}
