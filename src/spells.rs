@@ -35,6 +35,8 @@ impl Game {
     }
     pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32) {
         self.casts += 1;
+        self.pl[p as usize].cast_all += 1;
+        self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         self.emit_n(Ev::Cast, v, p, x);
         if v.types & SPELL != 0 {
             self.pl[p as usize].spells += 1;
@@ -67,6 +69,8 @@ impl Game {
     }
     /// Casts a card (already taken from its zone) without paying: X is 0.
     pub(super) fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
+        let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
+        if self.law != 0 && !self.may_cast(p, card, place) { return self.not_cast(p, card, owner, after, place) }
         say!(self, "    casts {} free", self.def(card).name);
         let v = self.spell_view(card, p, 0, from_hand);
         self.use_discounts(p, &v);
@@ -83,6 +87,7 @@ impl Game {
         let d = self.def(card);
         if d.types & PERMANENT != 0 {
             let dash = x == 1 && d.r.other.as_ref().is_some_and(|k| k.dash);
+            self.casting = true;
             let id = self.enter(card, owner, p, x, false, haste || dash, None);
             if let (true, Some(i)) = (dash, self.idx(id)) { self.bf[i].until = Some(How::Bounce) }
             return;
@@ -102,7 +107,7 @@ impl Game {
             }
             (After::Exile, _) | (_, Some(_)) => o.gone.push(card),
             (After::Graveyard, None) if d_back => { o.library.push(card); self.shuffle_library(owner) }
-            (After::Graveyard, None) => o.gy.push(card),
+            (After::Graveyard, None) => self.to_gy(owner, card),
         }
     }
     /// Suspended cards lose a time counter; those without any are cast.
@@ -207,7 +212,7 @@ impl Game {
         };
         let mut out: Vec<u32> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(&all, &self.view(i), me, 0)).map(|i| self.bf[i].id).collect();
         if matches!(to, Sel::AnyTarget) {
-            out.extend((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive && (q == me || !self.has(q, |r| r.player_hexproof))).map(|q| PLAYER | q as u32));
+            out.extend((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive && (q == me || !self.veiled(q))).map(|q| PLAYER | q as u32));
         }
         out.retain(|&x| x != first);
         Some((first, out))
@@ -238,7 +243,7 @@ impl Game {
         let q = &mut self.pl[p as usize];
         match pile {
             Pile::Hand => q.hand.extend(cards),
-            Pile::Graveyard => q.gy.extend(cards),
+            Pile::Graveyard => for k in cards { self.to_gy(p, k) },
             Pile::Exile => q.gone.extend(cards),
             Pile::Bottom => self.to_bottom(p, cards),
         }
@@ -413,7 +418,9 @@ impl Game {
                 let before = all.clone();
                 // taken out first, so that a trial doesn't see it in both places
                 for x in &before { let g = &mut self.pl[q as usize].gy; let k = g.iter().position(|y| *y == x.0).unwrap(); g.remove(k); }
+                self.place = Some(Place::Graveyard);
                 self.cast_one(me, &mut all, 99, After::Exile);
+                self.place = None;
                 self.pl[q as usize].gy.extend(all.into_iter().map(|x| x.0));
             },
             Fx::CastCopyRandom { f } => {
@@ -566,7 +573,7 @@ impl Game {
                     let card = all.get(k).map(|&k| g.pl[me as usize].hand.remove(k));
                     if let Some(card) = card {
                         say!(g, "    {} discards {}", g.name(me), g.def(card).name);
-                        g.pl[me as usize].gy.push(card);
+                        g.to_gy(me, card);
                     }
                     g.draw(me, 1);
                     let n = card.map_or(0, |k| if g.def(k).types & LAND != 0 { 0 } else { g.def(k).mv });
