@@ -119,6 +119,7 @@ mod xyris;
 mod loki;
 mod magar;
 mod irenicus;
+mod together;
 mod lightpaws;
 mod alexios;
 mod hapatra;
