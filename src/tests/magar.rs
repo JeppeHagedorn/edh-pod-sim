@@ -181,13 +181,37 @@ fn without_a_way_past_the_blockers_it_ends() {
     assert!(!t.0.over && t.0.extra_combat == 0);
 }
 #[test]
-fn answered_in_the_middle_it_ends() {
-    // the second time it connects somebody has destroyed the creature: it is exiled and no further combat comes
+fn a_removal_spell_ends_it() {
+    // the Tools hide the creature but don't protect it: somebody bolts it, it is exiled and no further combat comes
+    let mut t = m();
+    let id = beat(&mut t, "Thieves' Tools");
+    t.put(1, "Mountain", 1);
+    t.hand(1, "Lightning Bolt");
+    t.hit(&[(id, 1)]);
+    assert!(!t.0.over && t.gone(0, BEATING) == 1 && t.n(0, NOTED) == 0, "{:?}", t.life(1));
+}
+#[test]
+fn a_counterspell_stops_one_copy() {
     let mut t = m();
     let id = beat(&mut t, CLOAK);
-    t.0.leave(t.0.idx(id).unwrap(), How::Destroy);
-    t.hit(&[]);
-    assert!(!t.0.over && t.gone(0, BEATING) == 1);
+    t.put(1, "Island", 2);
+    t.hand(1, "Counterspell");
+    t.hit(&[(id, 1)]);
+    // the copy is countered: no other combat this turn, but the creature is still there for the next
+    assert_eq!((t.0.over, t.0.pl[1].hand.len(), t.n(0, NOTED), t.gone(0, BEATING)), (false, 0, 1, 0));
+}
+#[test]
+fn it_is_blocked_if_that_is_possible() {
+    let mut t = m();
+    let id = beat(&mut t, "");
+    t.put(1, "Dragonlord's Servant", 1); // 1/3
+    let mut b = vec![(id, 1, vec![])];
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].attacking = Some(1);
+    t.0.choose_blocks(1, &mut b);
+    assert_eq!(b[0].2.len(), 1);
+    // and everybody sees which card it is
+    assert!(t.0.snap().bf.iter().any(|x| x.0 == id && x.1 == t.c(BEATING)));
 }
 #[test]
 fn the_mana_for_the_entwine_makes_it_stronger() {

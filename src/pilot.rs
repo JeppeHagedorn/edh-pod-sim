@@ -77,6 +77,7 @@ impl Game {
         if k & CANT_BLOCK != 0 { v -= 0.5 }
         if k & PRO_CREATURES != 0 { v += 1.0 }
         if m.aprot != 0 { v += self.guard_value(i, p) }
+        if m.noted.is_some() { v += self.noted_spell(m) }
         // it can attack this turn
         if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || self.throttle && m.attacked) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
         // goaded by somebody else: it fights for them
@@ -1509,6 +1510,8 @@ impl Game {
             let through = |a: &Perm, t: i32| {
                 ease * (life_value(life - (incoming - hurts(a) + over(a, t)).min(life - 1).max(0)) - life_value((life - incoming).max(0)))
             };
+            // the spell that is cast if this one connects
+            let saved = saved + a.noted.map_or(0.0, |c| 0.5 * self.note_value(a.ctrl, c));
             let av = if easy { 0.3 } else { 1.0 } * 0.8 * stake(ai);
             let mut best: Option<(f32, Vec<usize>)> = None;
             if a.kw & (MENACE | THREE_BLOCKERS) == 0 {

@@ -116,15 +116,17 @@ impl Game {
     fn noter(&self, p: u8) -> bool {
         self.def(self.deck(p).commander).notes() || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).notes())
     }
+    /// Does p control something that takes a creature past the blockers?
+    fn has_way(&self, p: u8) -> bool {
+        self.bf.iter().any(|m| m.ctrl == p && !m.blank && { let r = &self.def(m.card).r; r.overrun || r.equip.as_ref().is_some_and(|q| q.sly.is_some() || q.kw.0 & (UNBLOCKABLE | FLYING) != 0) })
+    }
     /// What casting this for free each time it connects is worth.
-    pub(super) fn note_value(&self, p: u8, card: CardId) -> f32 {
+    pub(crate) fn note_value(&self, p: u8, card: CardId) -> f32 {
         let d = self.def(card);
         if d.types & (INSTANT | SORCERY) == 0 || !d.r.spree.is_empty() || d.cost.x > 0 || d.r.spell.iter().any(|f| matches!(f, Fx::Counter { .. })) { return 0.0 }
         if d.extra {
             // as many combats as it connects: everything with a way past the blockers, little without
-            let way = self.bf.iter().any(|m| m.ctrl == p && !m.blank && { let r = &self.def(m.card).r; r.overrun && r.act.is_empty() || r.equip.as_ref().is_some_and(|q| q.sly.is_some() || q.kw.0 & (UNBLOCKABLE | FLYING) != 0) })
-                || self.opps(p).iter().any(|&q| !self.bf.iter().any(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_BLOCK == 0));
-            return if way { 24.0 } else { 9.0 };
+            return if self.has_way(p) || self.opps(p).iter().any(|&q| !self.bf.iter().any(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_BLOCK == 0)) { 24.0 } else { 9.0 };
         }
         match &d.r.noted { Some(n) => (self.num(n, &self.ctx(p, self.plain_view(card, p))) as f32).clamp(0.0, 22.0), None => 0.8 * d.mv as f32 }
     }
@@ -138,20 +140,18 @@ impl Game {
     fn gets_past(&self, m: &Perm, now: bool) -> f32 {
         if m.kw & UNBLOCKABLE != 0 { return 0.9 }
         let open = self.opps(m.ctrl).iter().any(|&q| !self.bf.iter().any(|b| b.ctrl == q && if b.tapped && !now { let mut b = b.clone(); b.tapped = false; self.may_block(&b, m) } else { self.may_block(b, m) }));
-        if open { 0.7 } else { 0.15 }
+        if open { 0.7 } else if self.has_way(m.ctrl) { 0.5 } else { 0.15 }
     }
-    /// The spells that are creatures, and those that can become some, on top of what they are worth as creatures.
+    /// What a creature is worth beyond its body for the spell that it is.
+    pub(crate) fn noted_spell(&self, m: &Perm) -> f32 {
+        if m.blank { 0.0 } else { m.noted.map_or(0.0, |k| self.gets_through(m) * self.note_value(m.ctrl, k)) }
+    }
+    /// The spells that can become creatures.
     pub(crate) fn noted_worth(&self, p: u8) -> f32 {
-        let mut v = 0.0;
-        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) {
-            if let Some(k) = m.noted { v += 0.45 * self.gets_through(m) * self.note_value(p, k) }
-        }
-        if self.noter(p) {
-            let mut all: Vec<f32> = self.pl[p as usize].gy.iter().map(|&k| self.note_value(p, k)).collect();
-            all.sort_by(|a, b| b.total_cmp(a));
-            v += all.iter().zip([0.12, 0.06, 0.03]).map(|(a, b)| a * b).sum::<f32>();
-        }
-        v
+        if !self.noter(p) { return 0.0 }
+        let mut all: Vec<f32> = self.pl[p as usize].gy.iter().map(|&k| self.note_value(p, k)).collect();
+        all.sort_by(|a, b| b.total_cmp(a));
+        all.iter().zip([0.12, 0.06, 0.03]).map(|(a, b)| a * b).sum()
     }
     /// How much rather p has this card in the graveyard than another one.
     pub(crate) fn better_dead(&self, p: u8, card: CardId) -> f32 {
