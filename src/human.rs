@@ -379,7 +379,7 @@ impl Game {
     }
     /// The target of n damage.
     pub fn aim_damage(&mut self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
-        if self.over || !self.is_human(c.ctrl) || self.force.is_some() { return self.pick_damage_target(to, n, dt, c) }
+        if self.over || n <= 0 || !self.is_human(c.ctrl) || self.force.is_some() { return self.pick_damage_target(to, n, dt, c) }
         let any = matches!(to, Sel::AnyTarget);
         let mut of: Vec<Target> = if !any { vec![] } else {
             self.opps(c.ctrl).into_iter().filter(|&q| !self.veiled(q)).chain([c.ctrl]).filter(|&q| !c.used.contains(&(PLAYER | q as u32))).map(Target::Player).collect()
