@@ -83,6 +83,7 @@ impl Game {
     /// How much nearer to a combo this card would bring the player, in hand.
     pub fn combo_gain(&self, p: u8, card: CardId) -> f32 {
         let c: Vec<usize> = self.deck(p).combos.iter().copied().filter(|&k| self.db.combos[k].need.iter().any(|n| n.cards.contains(&card))).collect();
+        if self.deck(p).looper { return self.loop_gain(p, card) }
         if c.is_empty() { return 0.0 }
         let value = |extra: bool| c.iter().map(|&k| {
             let c = &self.db.combos[k];

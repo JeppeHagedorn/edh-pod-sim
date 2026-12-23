@@ -118,9 +118,10 @@ impl Game {
         let (1, Some(k)) = (x, &r.other) else { return x };
         say!(self, "    {}", k.name);
         if let Some(f) = &k.sac {
-            let i = self.idx(self.victims(p, f)[0]).unwrap();
-            say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
-            self.leave(i, How::Sacrifice);
+            if let Some(i) = self.victims(p, f).first().and_then(|&v| self.idx(v)) {
+                say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
+                self.leave(i, How::Sacrifice);
+            }
         }
         if let Some(e) = &k.exile {
             for _ in 0..self.num(&e.n, &self.ctx(p, self.card_view(card, p))) {

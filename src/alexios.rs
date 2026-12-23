@@ -203,7 +203,7 @@ impl Game {
     // ---- mana
     /// Not to be used for mana: this permanent, or with SPARE only if making mana sacrifices it (it is needed for another part of the cost).
     pub(super) fn skipped(&self, m: &Perm, skip: u32) -> bool {
-        m.id == skip & !SPARE && (skip & SPARE == 0 || self.def(m.card).r.mana.iter().any(|a| a.sac))
+        m.id == skip & !SPARE && (skip & SPARE == 0 || self.def(m.card).r.mana.iter().any(|a| a.sac || a.no_tap))
     }
     /// What casting this with this X will sacrifice.
     pub(super) fn spared(&self, p: u8, card: CardId, x: i32) -> u32 {

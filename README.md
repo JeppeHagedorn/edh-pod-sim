@@ -15,6 +15,7 @@ The five mono-coloured Foundations Commander precons, three newer precons with s
 | `borg` | the Borg (We Are the Borg, precon) | mapped |
 | `gornog` | Gornog, the Red Reaper (Warriors) | mapped |
 | `hermes` | Hermes, Overseer of Elpis (Polymorph) | mapped |
+| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | mapped |
 
 ## Web page
 https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a

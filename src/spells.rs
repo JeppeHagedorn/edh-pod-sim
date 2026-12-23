@@ -37,6 +37,7 @@ impl Game {
         self.casts += 1;
         self.pl[p as usize].cast_all += 1;
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
+        self.pl[p as usize].cast_colors |= v.colors;
         self.emit_n(Ev::Cast, v, p, x);
         if v.types & SPELL != 0 {
             self.pl[p as usize].spells += 1;
@@ -122,7 +123,8 @@ impl Game {
         }
         for card in ready {
             if self.over || !self.pl[p as usize].alive { return }
-            self.cast_free(p, card, p, After::Graveyard, false, false);
+            // a creature has haste (702.62a)
+            self.cast_free(p, card, p, After::Graveyard, false, self.def(card).types & CREATURE != 0);
             self.settle();
         }
     }

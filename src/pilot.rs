@@ -82,11 +82,11 @@ impl Game {
         (1.0 - 0.8f32.powf(r)) / 0.2
     }
     pub fn mana_of(&self, d: &Card) -> i32 {
-        d.r.mana.iter().filter(|a| !a.sac).map(|a| if a.energy > 0 { 1 } else { a.n - (a.feed || a.filter.is_some()) as i32 }).max().unwrap_or(0)
+        d.r.mana.iter().filter(|a| !a.sac && !a.abil_only).map(|a| if a.energy > 0 { 1 } else { a.n - (a.feed || a.filter.is_some()) as i32 }).max().unwrap_or(0)
     }
     // --- borg
     /// The same for a permanent: some make mana by their counters (mana only for the commander isn't counted).
-    fn perm_mana(&self, m: &Perm) -> i32 {
+    pub(crate) fn perm_mana(&self, m: &Perm) -> i32 {
         let d = self.def(m.orig.filter(|_| m.robot).unwrap_or(m.card));
         if !d.r.mana.iter().any(|a| a.per_charge) { return self.mana_of(d) }
         d.r.mana.iter().filter(|a| a.only.is_none() && !a.sac).map(|a| if a.per_charge { a.n * m.charge } else { a.n }).max().unwrap_or(0)
@@ -103,11 +103,14 @@ impl Game {
         v + 0.8 * (body + s.worth) * m.charge as f32 / s.n as f32
     }
     /// The mana of the permanent at i: an Aura can have taken it.
-    fn mana_at(&self, i: usize) -> i32 {
+    pub(crate) fn mana_at(&self, i: usize) -> i32 {
         let m = &self.bf[i];
         if m.gilded || self.law & STONY != 0 && m.types & ARTIFACT != 0 { return 0 }
         if let Some((a, k)) = self.def(m.card).r.mana.first().and_then(|a| Some((a, a.count.as_ref()?))) { return if m.blank { 0 } else { a.n * self.num(k, &self.ctx(m.ctrl, self.view(i))) } }
-        if self.bf[i].moon { 1 } else { self.perm_mana(&self.bf[i]) } }
+        if m.moon { return 1 }
+        let n = self.perm_mana(m);
+        if self.db.any_land_mana || self.db.any_shigeki { self.mana_with(i, n) } else { n }
+    }
     /// What a permanent's mana is worth to its controller, as `own` counts it.
     fn mana_value(&self, i: usize) -> f32 {
         let n = self.mana_at(i);
@@ -170,7 +173,7 @@ impl Game {
         if self.sought(p) == Some(c) { return 3.0 }
         let late = (d.mv - mana - 2).max(0) as f32;
         // a cheap permanent is worth less in hand than on the battlefield, however small
-        let full = if d.types & PERMANENT != 0 { (1.1 + 0.3 * d.mv as f32).min(2.0) } else { d.r.value.unwrap_or(2.0) };
+        let full = if d.types & PERMANENT != 0 { (1.1 + 0.3 * d.mv as f32).min(2.0) } else { d.r.value.unwrap_or(2.0) * if self.deck(p).looper { 1.3 } else { 1.0 } };
         (full - 0.2 * late).max(0.8)
     }
     /// A big creature in a deck that brings them from its library: better there than in hand.
@@ -190,7 +193,7 @@ impl Game {
         let v = self.card_view(k, p);
         if self.def(c).r.spell.iter().any(|f| matches!(f, Fx::Tutor { f, gy: false, .. } if self.fits(f, &v, p, 0))) { 3.0 } else { 0.0 }
     }
-    fn lands(&self, p: u8) -> i32 {
+    pub(crate) fn lands(&self, p: u8) -> i32 {
         self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).types & LAND != 0).count() as i32
     }
     /// How strong a player's position is, in units of about a mana's worth of board.
@@ -200,6 +203,7 @@ impl Game {
         let mut v = life_value(if self.db.any_voltron { self.life_left(p) } else { q.life });
         if self.db.any_wear { v += self.shelters(p) }
         if !self.deck(p).combos.is_empty() { v += self.combo_value(p) }
+        if self.db.any_shigeki { v += self.shigeki_value(p) }
         let (mut mana, mut lands) = (0, 0);
         let (totem, rod) = (self.totem(), self.rod());
         for i in 0..self.bf.len() {
@@ -344,7 +348,9 @@ impl Game {
             && !(a_kw & ISLANDWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.island != 0))
     }
     /// The damage opponents could do before p's next turn, against p's untapped creatures.
-    fn danger(&self, p: u8) -> f32 {
+    pub(crate) fn danger(&self, p: u8) -> f32 {
+        if self.db.any_shigeki && self.shielded(p) { return 0.0 }
+        let grass = self.db.any_shigeki && self.has(p, |r| r.no_attack.is_some());
         let life = self.pl[p as usize].life.max(1) as f32;
         let (mut total, mut worst) = (0.0f32, 0.0f32);
         // --- borg
@@ -362,7 +368,7 @@ impl Game {
         for q in self.opps(p) {
             let strength = self.strength(q);
             let mut att: Vec<(i32, u64)> = if self.db.any_limits { self.threats(q, p) } else { self.bf.iter()
-                .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(m.goaded >> p & 1 == 1 && self.opps(q).len() > 1))
+                .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(grass && self.kept_off(self.idx(m.id).unwrap(), p)) && !(m.goaded >> p & 1 == 1 && self.opps(q).len() > 1))
                 .map(|m| (self.fells(p, m, hits_for(m) * strength * if m.kw & DOUBLE != 0 { 2 } else { 1 }), m.kw)).collect() };
             if self.db.any_wear { for a in &mut att { if a.1 & MUTE != 0 { a.0 = 0 } } }
             att.sort_by_key(|a| -a.0);
@@ -540,6 +546,7 @@ impl Game {
     }
     /// Auras that help go on our best creature, the others on the best one of an opponent.
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
+        if let Some(i) = self.pick_land_aura(p, q, id) { return i }
         if self.db.any_wear { return self.aura_target(p, q, id) }
         let help = q.mine || q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);
         let w = self.weights(p);
@@ -712,6 +719,7 @@ impl Game {
         // a spell with a land on its back only while lands are short and there is no other
         let real = opts.iter().any(|(_, c)| self.def(*c).types & LAND != 0);
         opts.retain(|(_, c)| self.def(*c).types & LAND != 0 || (!real && self.def(*c).back.is_some() && self.lands(p) < 5));
+        if self.db.any_shigeki && !self.in_danger(p) { opts.retain(|(_, c)| !self.def(*c).r.refuge) }
         if opts.is_empty() { return None }
         let mana = self.mana_available(p);
         let mut spells: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).filter(|(_, c)| self.def(*c).types & LAND == 0).collect();
@@ -733,6 +741,8 @@ impl Game {
             } else if col { v += if colored < 3 { 5.0 } else { 0.0 } } else { v += 1.0 }
             if self.mana_of(d) > 1 { v += if lands >= 4 { 4.0 } else { -8.0 } }
             if matches!(f, From::Exile(_)) { v += 10.0 }
+            if d.r.refuge { v += 30.0 }
+            if self.deck(p).looper && d.types & BASIC != 0 { v += 6.0 }
             v
         };
         opts.into_iter().max_by(|a, b| v(&a.0, a.1).total_cmp(&v(&b.0, b.1))).map(|o| o.0)
@@ -846,8 +856,13 @@ impl Game {
             let c = &self.db.combos[k];
             if !c.triggered && (c.instant || !instant) && self.combo_ready(p, k) { out.push(Action::Combo(k)) }
         }
+        if !instant && self.deck(p).looper && self.loop_ready(p) { out.push(Action::Loop) }
         for (i, &c) in q.hand.iter().enumerate() {
             for (k, a) in self.def(c).r.act.iter().enumerate() {
+                if a.zone == Zone::Hand && a.cost.x > 0 {
+                    out.extend((1..=8).map(|x| Action::HandAbilityX(i, k as u8, x)).take_while(|&h| self.legal(p, h)));
+                    continue;
+                }
                 let h = Action::HandAbility(i, k as u8);
                 if a.zone == Zone::Hand && !(instant && a.sorcery) && self.legal(p, h) { out.push(h) }
             }
@@ -1521,6 +1536,8 @@ impl Game {
         match a {
             Action::Pass => "passing".into(),
             Action::Combo(k) => self.db.combos[k].name.clone(),
+            Action::Loop => "the loop".into(),
+            Action::HandAbilityX(h, _, x) => format!("{} from hand (X={x})", self.def(self.pl[p as usize].hand[h]).name),
             Action::Protect(h, id) => format!("{} on {}", self.def(self.pl[p as usize].hand[h]).name, n(id)),
             Action::Land(f) | Action::Cast(f, _) => self.from_card(p, f).map_or("?".into(), |c| self.def(c).name.clone()),
             Action::GyAbility(g, _) => format!("{} from the graveyard", self.def(self.pl[p as usize].gy[g]).name),

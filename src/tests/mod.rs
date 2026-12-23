@@ -112,6 +112,7 @@ mod shared;
 mod lightpaws;
 mod alexios;
 mod hapatra;
+mod shigeki;
 mod choices;
 mod lathliss;
 mod giada;

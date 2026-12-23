@@ -149,6 +149,17 @@ fn real_main() -> Result<(), String> {
         let m = n as f64;
         println!("{:<4}{:<14}{:>8.1}{:>8.1}{:>10.2}{:>10.1}{:>10.1}{:>12.2}", e + 1, names[e], 100.0 * w, 196.0 * (w * (1.0 - w) / m).sqrt(), mana / m, drawn / m, dmg / m, cast / f64::max(casts, 1.0));
     }
+    // Shigeki's loop: how often, when, and what came of it
+    for e in 0..k {
+        let l: Vec<(u32, u8, bool)> = res.iter().filter_map(|r| { let s = r.5.iter().position(|&x| x == e).unwrap(); let (t, how) = r.4.looped[s]; (how > 0).then_some((t.div_ceil(k as u32), how, r.1 == Some(e))) }).collect();
+        if l.is_empty() { continue }
+        let mut t: Vec<u32> = l.iter().map(|x| x.0).collect();
+        t.sort();
+        let (share, won) = (l.len() as f64 / n as f64, l.iter().filter(|x| x.2).count() as f64);
+        let rest = res.iter().filter(|r| r.1 == Some(e)).count() as f64 - won;
+        println!("{} loop: in {:.1}% of games, median round {} (10-90% {}-{}), mean {:.2}; drawn out {}, milled {}, only mana {}; wins {:.1}% with it, {:.1}% without", names[e], 100.0 * share, t[t.len() / 2], t[t.len() / 10], t[t.len() * 9 / 10],
+            t.iter().sum::<u32>() as f64 / t.len() as f64, l.iter().filter(|x| x.1 == 3).count(), l.iter().filter(|x| x.1 == 2).count(), l.iter().filter(|x| x.1 == 1).count(), 100.0 * won / l.len() as f64, 100.0 * rest / (n as f64 - l.len() as f64).max(1.0));
+    }
     let seat: Vec<String> = (0..k).map(|s| format!("{:.1}", 100.0 * res.iter().filter(|r| r.2 == s).count() as f64 / n as f64)).collect();
     let mut t: Vec<u32> = res.iter().filter(|r| r.1.is_some()).map(|r| r.3.div_ceil(k as u32)).collect();
     t.sort();
