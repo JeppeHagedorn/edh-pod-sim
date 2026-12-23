@@ -441,7 +441,8 @@ impl Game {
     /// `used`: bits of modes that can't be chosen again.
     pub fn pick_mode(&self, of: &'static [Vec<Fx>], used: u32, c: &Ctx) -> Option<usize> {
         let free = |k: &usize| used >> k & 1 == 0;
-        if self.depth >= 3 || self.tired() { return (0..of.len()).find(free) }
+        // (dozens of triggers with a choice are waiting: no trials within trials)
+        if self.depth >= 3 || self.tired() || self.depth > 0 && self.triggers_waiting() > 24 { return (0..of.len()).find(free) }
         let w = self.weights(c.ctrl);
         let v = |k: usize| {
             let mut g = self.probe();

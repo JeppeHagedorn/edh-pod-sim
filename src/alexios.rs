@@ -198,6 +198,8 @@ impl Game {
             && self.bf.iter().any(|o| o.ctrl == m.ctrl && o.tapped && o.types & CREATURE != 0 && (o.p, o.id) > (m.p, m.id))
     }
 
+    pub(crate) fn triggers_waiting(&self) -> usize { self.queue.len() }
+
     // ---- mana
     /// Not to be used for mana: this permanent, or with SPARE only if making mana sacrifices it (it is needed for another part of the cost).
     pub(super) fn skipped(&self, m: &Perm, skip: u32) -> bool {
