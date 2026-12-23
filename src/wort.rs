@@ -244,6 +244,81 @@ impl Game {
         }
         found
     }
+    /// Everything sacrificed at once for damage: a creature at a time is never worth it, a player's last points of life are.
+    /// Which opponents fall one after the other, and in what order, if `judge` likes the end better than `base`.
+    pub fn volley(&self, p: u8, base: f32, judge: &dyn Fn(&mut Game) -> f32) -> Option<Vec<u8>> {
+        if self.depth > 0 || self.bf.len() > 150 { return None }
+        let (outs, most) = self.outlets(p);
+        if outs.is_empty() { return None }
+        let mut opps: Vec<u8> = self.opps(p).into_iter().filter(|&q| self.pl[q as usize].life <= most && !self.veiled(q) && !self.has(q, |r| r.player_hexproof || r.cant_lose)).collect();
+        if opps.is_empty() { return None }
+        opps.sort_by_key(|&q| self.pl[q as usize].life);
+        let mut best = (base + 0.5, None);
+        for first in 0..opps.len() {
+            let mut order = opps.clone();
+            let q = order.remove(first);
+            order.insert(0, q);
+            let mut g = self.probe();
+            for k in 0..order.len() {
+                if !g.volley_on(p, order[k], &outs) { break }
+                let v = if g.over { g.score(p, &self.weights(p)) } else { let mut h = g.probe(); judge(&mut h) };
+                if v > best.0 { best = (v, Some(order[..=k].to_vec())) }
+                if g.over { break }
+            }
+        }
+        best.1
+    }
+    /// Abilities that sacrifice creatures for nothing else, as often as one likes, where each does damage by itself or by what watches creatures
+    /// die: (minus the damage, permanent, ability), and about how much there is in all.
+    pub fn outlets(&self, p: u8) -> (Vec<(i32, u32, u8)>, i32) {
+        let hits = |f: &Fx| match f { Fx::Damage { n: Num::Lit(n), to: Sel::AnyTarget | Sel::Opps, .. } | Fx::HitPlayer { n: Num::Lit(n), .. } | Fx::LoseLife { n: Num::Lit(n), who: Sel::Opps } => *n, _ => 0 };
+        let mine = || self.bf.iter().filter(|m| m.ctrl == p && !m.blank);
+        if !mine().any(|m| self.acts(m).iter().any(|a| a.sac_f.is_some() && !a.tap && a.cost.mv() == 0)) { return (vec![], 0) }
+        let each: i32 = mine().map(|m| self.def(m.card).r.trig.iter().filter(|t| matches!(t.on, Ev::Die | Ev::Grave)).map(|t| t.fx.iter().map(hits).sum::<i32>()).sum::<i32>()).sum();
+        let mut outs: Vec<(i32, u32, u8)> = vec![];
+        let mut most = 0;
+        for m in mine() {
+            for (k, a) in self.acts(m).iter().enumerate() {
+                let n = a.fx.iter().map(hits).sum::<i32>();
+                if a.tap || a.sorcery || a.combat || a.cost.mv() > 0 || a.sac_f.is_none() || a.sac_bounce || n + each == 0 || matches!(a.fx.first(), Some(Fx::Regenerate { .. })) { continue }
+                let left = self.fodder(p, a.sac_f.as_ref().unwrap(), m.id).len() as i32 + 1;
+                most = most.max(left * (n + each) * self.strength(p));
+                outs.push((-n, m.id, k as u8));
+            }
+        }
+        outs.sort();
+        (outs, most)
+    }
+    /// Sacrifices for damage until q is out; false if that isn't enough.
+    fn volley_on(&mut self, p: u8, q: u8, outs: &[(i32, u32, u8)]) -> bool {
+        for _ in 0..200 {
+            if self.over || !self.pl[q as usize].alive { return true }
+            if !self.pl[p as usize].alive { return false }
+            let next = outs.iter().find_map(|&(_, id, k)| {
+                let a = self.act_at(self.idx(id)?, k)?;
+                let x = *self.fodder(p, a.sac_f.as_ref()?, id).iter().find(|&&x| !outs.iter().any(|o| o.1 == x)).or(self.fodder(p, a.sac_f.as_ref()?, id).first())?;
+                let a = Action::Ability(id, k, x as i32);
+                self.legal(p, a).then_some(a)
+            }).or_else(|| {
+                // the source itself, last
+                let &(_, id, _) = outs.first()?;
+                let i = self.idx(id)?;
+                (0..self.acts(&self.bf[i]).len()).map(|k| Action::Ability(id, k as u8, 0)).find(|&a| { let Action::Ability(_, k, _) = a else { return false }; let x = &self.acts(&self.bf[i])[k as usize]; x.sac && !x.tap && x.cost.mv() == 0 && self.legal(p, a) })
+            });
+            let Some(a) = next else { return false };
+            self.volley_at = Some((p, q));
+            self.act(p, a);
+            self.settle();
+            self.volley_at = None;
+        }
+        false
+    }
+    /// The volley on the players that `volley` named.
+    pub fn fire(&mut self, p: u8, at: &[u8]) {
+        let (outs, _) = self.outlets(p);
+        say!(self, "  {} sacrifices everything it takes for damage", self.name(p));
+        for &q in at { if !self.volley_on(p, q, &outs) { return } }
+    }
     /// The cards that p could cast right now, one of them.
     pub fn castable(&self, p: u8) -> Vec<CardId> {
         let q = &self.pl[p as usize];
@@ -462,7 +537,7 @@ impl Game {
                     let v = if l <= n && !self.has(q, |r| r.cant_lose) { 1000.0 } else { 0.0 };
                     v + w[q as usize] * (100.0 / (l.max(1) as f32).sqrt())
                 };
-                let best = self.opps(me).into_iter().filter(|&q| !self.has(q, |r| r.player_hexproof)).max_by(|&a, &b| worth(a).total_cmp(&worth(b)));
+                let best = self.opps(me).into_iter().filter(|&q| !self.has(q, |r| r.player_hexproof) && self.volley_at.is_none_or(|v| v == (me, q))).max_by(|&a, &b| worth(a).total_cmp(&worth(b)));
                 match best {
                     Some(q) => {
                         say!(self, "    {n} {} {}", if *loss { "life lost by" } else { "damage to" }, self.name(q));

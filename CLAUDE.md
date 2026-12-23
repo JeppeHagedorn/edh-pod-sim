@@ -78,3 +78,11 @@
   (5,975 games). The same rules before combat too showed no gain (+0.2 +- 0.8, then -0.5 +- 0.8 on other seeds): they push cards in front of better plays.
 - Tried and dropped: fewer chump blocks while 10 life or more is left (-0.03 +- 0.38), a leader's bonus for low life totals of the others
   (+0.07 +- 0.70), cards of a colour without a source worth less (-0.08 +- 0.22).
+- Whoever has a free sacrifice outlet that does damage (Wort): `volley` (`src/wort.rs`; on passing, in the second main phase, and when combat damage would kill) sacrifices
+  everything if that takes opponents out one after the other: a creature for a point is never worth it, a player's last points are. `sweep_answers` (`src/game.rs`) lets
+  every player use what is about to die to damage, -X/-X or an edict for all (`respond_sac` only knew removal). `sequel` (`src/pilot.rs`): a play is worth
+  what a creature it gave haste to can do at once (Warchief then Krenko; Kiki-Jiki himself); this one not in playouts.
+- Tried and dropped for Wort (paired, 95%): `seek` Muxus (+0.2 +- 1.4), three times the playouts or a round more for the stacks (0 +- 2.8), counting an unused land drop (-2 +- 2.8).
+- Tried and dropped for Sidisi: other weights for the race of the libraries and the exploit's search (+0.3 +- 1.7), `seek` Doomsday Excruciator (-2.5 +- 3.9), playouts for what
+  the exploit finds (-0.3 +- 3.9), draw spells worth less in hand (-0.3 +- 3.9). Too slow: 8 playouts each turn for "Doomsday Excruciator now or not this turn" win
+  2.3 +- 1.9 points and again 2.1 +- 1.3 on fresh seeds (1,500 games), but her pods take two to four times as long. No single feature of the position (life, danger, race, hand) says when to wait.
