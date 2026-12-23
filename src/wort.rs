@@ -250,22 +250,26 @@ impl Game {
         let from = (0..q.hand.len()).map(From::Hand).chain([From::Cmd]).chain((0..q.exile.len()).map(From::Exile));
         from.filter_map(|f| self.from_card(p, f).filter(|&c| self.def(c).types & LAND == 0 && self.can_pay(p, &self.spell_cost(p, c, f, self.def(c).plain_x()), Some(&self.card_view(c, p)), 0))).collect()
     }
-    /// Attackers enough to kill every opponent even if each blocker stops one of the strongest.
+    /// An attack that kills every opponent even if each of their creatures blocks one of the strongest it can block.
     pub fn kills_all(&self, mine: &[usize], opps: &[u8]) -> Option<Vec<(u32, u8)>> {
-        let mut m: Vec<usize> = mine.iter().copied().filter(|&i| self.bf[i].p > 0).collect();
-        m.sort_by_key(|&i| -self.bf[i].p);
-        let mut left = m.into_iter();
+        let hit = |i: usize| hits_for(&self.bf[i]) * self.strength(self.bf[i].ctrl) * if self.bf[i].kw & DOUBLE != 0 { 2 } else { 1 };
+        let mut left: Vec<usize> = mine.iter().copied().filter(|&i| hits_for(&self.bf[i]) > 0).collect();
+        if left.iter().map(|&i| hit(i)).sum::<i32>() < opps.iter().map(|&q| self.pl[q as usize].life).sum() { return None }
+        left.sort_by_key(|&i| -hits_for(&self.bf[i]));
         let mut out = vec![];
         for &q in opps {
-            let blockers = self.bf.iter().filter(|b| b.ctrl == q && self.can_block(b, 0)).count();
-            let (mut n, mut life) = (0, self.pl[q as usize].life);
-            while life > 0 {
-                let i = left.next()?;
+            let blk: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.can_block(&self.bf[i], 0)).collect();
+            let (mut n, mut life) = (blk.len(), self.pl[q as usize].life);
+            left.retain(|&i| {
+                if life <= 0 { return true }
                 out.push((self.bf[i].id, q));
-                if n >= blockers { life -= self.bf[i].p * self.strength(self.bf[i].ctrl) }
-                n += 1;
-            }
+                if n > 0 && blk.iter().any(|&b| self.may_block(&self.bf[b], &self.bf[i])) { n -= 1 } else { life -= hit(i) }
+                false
+            });
+            if life > 0 { return None }
         }
+        // nobody is left to attack back: the rest makes sure
+        for (k, &i) in left.iter().enumerate() { out.push((self.bf[i].id, opps[k % opps.len()])) }
         Some(out)
     }
     fn names(&self, cards: &[CardId]) -> String {

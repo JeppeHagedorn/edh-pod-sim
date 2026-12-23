@@ -65,3 +65,9 @@
 - No end in sight: `play` stops a game without a winner once more than 150 permanents have been on the battlefield for eight turns (Satya's copies against Pariah
   on one of his own indestructible creatures). A combo entry that makes tokens needs a limit on all creature tokens, not on that token's name: others may turn them
   into something else. Where a game hangs: `gdb -p PID -batch -ex bt` (the release build has line numbers).
+- Finishing the table: `kills_all` (an attack that kills every opponent, a blocker for each creature counted off, also with two left) is one more attack to
+  try; the same for two of three or one opponent changed 33 of 3,000 winners and gained nothing. Yawgmoth's chain is tried twice: carefully, and `all_in`
+  (every creature and all toughness on her side is fuel), which counts only if somebody dies of it. Loops that make creatures make as many as kill everybody
+  in one attack (`enough`, up to 150 permanents). An ability that makes tapped creatures (`sleeper`: Wickersmith's Tools) waits for the end step
+  before its player's turn, and `save_for_end_step` keeps the mana for it.
+- A paired measurement needs only the games that a change can touch: `watch` the old version once, look in the log for what matters, play those again.

@@ -1154,7 +1154,8 @@ impl Game {
                 for a in b { if self.legal(p, a) { self.act(p, a) } }
                 continue;
             }
-            let r = self.ranked(p, acts);
+            let mut r = self.ranked(p, acts);
+            self.save_for_end_step(p, &mut r, EPS);
             let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {
                 Some(mc) => self.mc_main(p, &r, mc),
                 None => if r[0].0 > EPS { r[0].1 } else { Action::Pass },
@@ -1197,7 +1198,8 @@ impl Game {
         for p in self.opps(self.active) {
             for _ in 0..5 {
                 if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0 && !self.free_end_step(p)) { break }
-                let r = self.ranked(p, self.actions(p, true));
+                let mut r = self.ranked(p, self.actions(p, true));
+                if self.opps(self.active).first() != Some(&p) { self.save_for_end_step(p, &mut r, EPS) }
                 match r.first() {
                     Some(&(v, a)) if v > EPS => {
                         say!(self, " {} at the end of the turn:", self.name(p));
@@ -1251,7 +1253,7 @@ impl Game {
                 if left <= 0 && !out.contains(&o) { out.push(o) }
             }
             // --- wort (an army: everybody at once, a blocker each counted off)
-            if opps.len() > 2 { if let Some(o) = self.kills_all(&mine, &opps) { out.push(o) } }
+            if let Some(o) = self.kills_all(&mine, &opps) { if !out.contains(&o) { out.push(o) } }
             let spread: Vec<(u32, u8)> = mine.iter().filter_map(|&i| opps.iter().find(|&&q| safe(i, q)).map(|&q| (self.bf[i].id, q))).collect();
             if !out.contains(&spread) { out.push(spread) }
         }
@@ -1471,7 +1473,9 @@ impl Game {
                 g.score(q, &w)
             };
             let base = after(Action::Pass);
-            let best = v.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+            let mut r: Vec<(f32, Action)> = v.into_iter().map(|a| (after(a), a)).collect();
+            self.save_for_end_step(q, &mut r, base + EPS);
+            let best = r.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
             if best.0 <= base + EPS { return }
             if q != p { say!(self, " {} during combat:", self.name(q)) }
             self.act(q, best.1);

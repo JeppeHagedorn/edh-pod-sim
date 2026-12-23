@@ -125,7 +125,7 @@ impl Game {
         true
     }
     /// One sacrifice to Yawgmoth in a chain: what goes, and what gets the counter (0: nothing).
-    fn next_sacrifice(&self, p: u8, y: u32) -> Option<(u32, u32)> {
+    fn next_sacrifice(&self, p: u8, y: u32, all_in: bool) -> Option<(u32, u32)> {
         let mine = |m: &&Perm| m.ctrl == p && m.types & CREATURE != 0 && m.id != y;
         let tokens: Vec<&Perm> = self.bf.iter().filter(mine).filter(|m| self.def(m.card).token && m.until.is_none()).collect();
         let small = |m: &&&Perm| m.t == 1 && m.kw & INDESTRUCTIBLE == 0;
@@ -138,6 +138,7 @@ impl Game {
             let to = theirs(true).or_else(|| tokens.iter().find(small).filter(|_| makers > 0).map(|m| m.id)).or_else(|| theirs(false));
             return Some((self.bf[i].id, to.unwrap_or(0)));
         }
+        if all_in { return self.all_in(p, y, &tokens, wolf, theirs(true).or_else(|| theirs(false))) }
         let gone = tokens.iter().min_by_key(|m| (m.p + m.t, m.id))?;
         let other = tokens.iter().filter(|m| m.id != gone.id).find(small).map(|m| m.id);
         let to = if let Some(i) = wolf { self.bf[i].id } else if let Some(t) = theirs(true) { t } else if makers >= 2 && other.is_some() { other.unwrap() } else {
@@ -145,12 +146,27 @@ impl Game {
         };
         Some((gone.id, to))
     }
+    /// The same when nothing has to be left: the other creatures go too, those that the chain runs on last, and the counters go wherever
+    /// something survives them (each makes a new token), Yawgmoth included.
+    fn all_in(&self, p: u8, y: u32, tokens: &[&Perm], wolf: Option<usize>, theirs: Option<u32>) -> Option<(u32, u32)> {
+        let last = |m: &Perm| self.def(m.card).r.trig.iter().any(|t| matches!(t.on, Ev::Die | Ev::MinusPut | Ev::Grave | Ev::TokenSacrificed));
+        let mut own: Vec<(bool, f32, u32)> = (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl == p && m.types & CREATURE != 0 && m.id != y && !self.def(m.card).token })
+            .map(|i| (last(&self.bf[i]), self.creature_value(i), self.bf[i].id)).collect();
+        own.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        let gone = tokens.iter().min_by_key(|m| (m.p + m.t, m.id)).map(|m| m.id).or_else(|| own.first().map(|x| x.2))?;
+        if self.makers(p) == 0 { return Some((gone, theirs.unwrap_or(0))) }
+        let fine = |m: &&Perm| m.id != gone && m.kw & SHROUD == 0 && m.kw & INDESTRUCTIBLE == 0;
+        let mine = || self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).filter(fine);
+        let to = wolf.map(|i| self.bf[i].id).filter(|&w| w != gone).or(theirs).or_else(|| mine().filter(|m| m.t > 1).max_by_key(|m| (m.t, m.id)).map(|m| m.id))
+            .or_else(|| tokens.iter().copied().filter(fine).next().map(|m| m.id)).or_else(|| own.iter().map(|x| x.2).find(|&x| x != gone));
+        Some((gone, to.unwrap_or(0)))
+    }
     /// p's Yawgmoth, or whatever sacrifices a creature for life, a counter and a card.
     fn sacrificer(&self, p: u8) -> Option<u32> {
         self.bf.iter().find(|m| m.ctrl == p && !m.blank && self.def(m.card).r.act.iter().any(|a| a.sac_f.is_some() && matches!(a.fx.first(), Some(Fx::Wane { .. })))).map(|m| m.id)
     }
-    fn chain_step(&mut self, p: u8, y: u32) -> bool {
-        self.next_sacrifice(p, y).is_some_and(|(gone, to)| self.sacrifice_on(p, y, gone, to))
+    fn chain_step(&mut self, p: u8, y: u32, all_in: bool) -> bool {
+        self.next_sacrifice(p, y, all_in).is_some_and(|(gone, to)| self.sacrifice_on(p, y, gone, to))
     }
     fn sacrifice_on(&mut self, p: u8, y: u32, gone: u32, to: u32) -> bool {
         let Some(i) = self.idx(y) else { return false };
@@ -424,22 +440,24 @@ impl Game {
                     if let Some(y) = self.sacrificer(me) {
                         while self.oak_steps > 0 && self.idx(c.src.id).is_some_and(|i| self.bf[i].counters >= 0) {
                             self.oak_steps -= 1;
-                            let small = self.next_sacrifice(me, y).map(|x| x.0).filter(|&x| x != c.src.id)
+                            let small = self.next_sacrifice(me, y, false).map(|x| x.0).filter(|&x| x != c.src.id)
                                 .or_else(|| self.creatures_of(me).into_iter().find(|&x| x != y && x != c.src.id && self.creature_value(self.idx(x).unwrap()) < 3.0));
                             if small.is_none_or(|x| !self.sacrifice_on(me, y, x, c.src.id)) { self.oak_steps = 0 }
                         }
                     }
                     if self.over { return }
-                } else if self.squirrels(me) >= PLENTY || self.loop_from(me, c.src.card) { return }
+                } else if self.squirrels(me) >= self.enough(me, 1, PLENTY) || self.loop_from(me, c.src.card) { return }
                 self.enter(self.db.index["Squirrel 1/1"], me, me, 0, false, false, None);
             }
             Fx::Swarm { name, n } => {
+                let k = self.db.index[name];
+                let n = &if self.def(k).types & CREATURE != 0 { self.enough(me, self.def(k).p, *n) } else { *n };
                 say!(self, "    makes {n} {name}");
                 let from = self.queue.len();
                 for _ in 0..*n { self.enter(self.db.index[name], me, me, 0, false, false, None); }
                 self.queue.truncate(from);
             }
-            Fx::InfestTools { n } => if let Some(i) = self.bf.iter().position(|m| m.ctrl == me && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::MinusPut && matches!(t.fx.first(), Some(Fx::Charge { .. })))) { self.add_charge(i, *n) }
+            Fx::InfestTools { n } => if let Some(i) = self.bf.iter().position(|m| m.ctrl == me && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::MinusPut && matches!(t.fx.first(), Some(Fx::Charge { .. })))) { let n = self.enough(me, 2, *n); self.add_charge(i, n) }
             Fx::OakGrows { n } => if let Some(i) = self.idx(c.src.id) { self.bf[i].counters += n }
             Fx::Bleed => for q in self.opps(me) {
                 if self.has(q, |r| r.cant_lose) { continue }
@@ -448,15 +466,20 @@ impl Game {
             Fx::YawgmothChain => {
                 let Some(y) = self.sacrificer(me) else { return };
                 let w = self.weights(me);
-                let mut g = self.probe();
-                let mut best = (self.score(me, &w), 0);
-                for k in 1..=CHAIN {
-                    let on = g.chain_step(me, y);
-                    let v = g.score(me, &w);
-                    if v > best.0 + 0.01 { best = (v, k) }
-                    if !on { break }
+                let there = self.opps(me).len();
+                let mut best = (self.score(me, &w), 0, false);
+                // (everything only for somebody's death)
+                for all_in in [false, true] {
+                    if best.0 >= 1e6 { break }
+                    let mut g = self.probe();
+                    for k in 1..=CHAIN {
+                        let on = g.chain_step(me, y, all_in);
+                        let v = g.score(me, &w);
+                        if v > best.0 + 0.01 && (!all_in || g.over || g.opps(me).len() < there) { best = (v, k, all_in) }
+                        if !on { break }
+                    }
                 }
-                for _ in 0..best.1 { if !self.chain_step(me, y) { break } }
+                for _ in 0..best.1 { if !self.chain_step(me, y, best.2) { break } }
             }
             Fx::OakChain => {
                 let k = self.try_each(me, 6, |g, k| { g.oak_steps = OAK[k]; g.apply(&Fx::Squirrel, &mut Self::again(c)); g.settle(); g.oak_steps = 0 });
@@ -467,6 +490,39 @@ impl Game {
             }
             _ => unreachable!(),
         }
+    }
+    // ---- creatures that enter tapped (Wickersmith's Tools)
+    /// An ability that makes tapped creatures and can be used at any time.
+    pub(crate) fn sleeper(&self, a: Action) -> bool {
+        let Action::Ability(id, k, _) = a else { return false };
+        self.idx(id).and_then(|i| self.acts(&self.bf[i]).get(k as usize)).is_some_and(|a| !a.sorcery && matches!(a.fx.first(), Some(Fx::Token { tapped: true, .. })))
+    }
+    /// Are they wanted now, tapped or not: does a chain of sacrifices that is ready kill somebody with them?
+    fn feeds_combo(&self, p: u8, a: Action) -> bool {
+        let Some(&c) = self.deck(p).combos.iter().find(|&&k| { let c = &self.db.combos[k]; !c.triggered && c.instant && c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) }) else { return false };
+        let mut g = self.probe();
+        let there = g.opps(p).len();
+        g.act(p, a);
+        g.act(p, Action::Combo(c));
+        g.over && g.pl[p as usize].alive || g.opps(p).len() < there
+    }
+    /// The best play (worth more than `floor`) makes tapped creatures: they come at the end of the turn before p's, and until then only
+    /// what leaves the mana for it.
+    pub(crate) fn save_for_end_step(&self, p: u8, r: &mut Vec<(f32, Action)>, floor: f32) {
+        if !r.iter().any(|x| self.sleeper(x.1)) || self.opps(p).is_empty() { return }
+        let (v, a) = r.iter().copied().fold((f32::MIN, Action::Pass), |b, x| if x.0 > b.0 { x } else { b });
+        if v > floor && self.sleeper(a) {
+            if self.feeds_combo(p, a) { return }
+            r.retain(|x| { let mut g = self.probe(); g.act(p, x.1); g.over || g.legal(p, a) });
+        }
+        r.retain(|x| !self.sleeper(x.1));
+        if r.is_empty() { r.push((floor, Action::Pass)) }
+    }
+    /// So many tokens of this power kill every opponent in one attack, a blocker for each of their creatures counted off: what an endless
+    /// loop makes (within what the engine takes, 150 permanents).
+    fn enough(&self, p: u8, power: i32, least: i32) -> i32 {
+        let need: i32 = self.opps(p).iter().map(|&q| (3 * self.pl[q as usize].life / 2 + power - 1) / power + 4 + self.bf.iter().filter(|m| m.ctrl == q && m.types & CREATURE != 0).count() as i32).sum();
+        need.min(150 - self.bf.iter().filter(|m| m.ctrl == p).count() as i32).max(least)
     }
     fn squirrels(&self, p: u8) -> i32 {
         let k = self.db.index["Squirrel 1/1"];

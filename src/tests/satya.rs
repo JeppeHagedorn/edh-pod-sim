@@ -848,7 +848,8 @@ fn thopters_and_servos_without_end() {
         t.0.pl[0].energy = energy;
         let k = t.0.deck(0).combos.iter().copied().find(|&k| t.0.combo_ready(0, k));
         if let Some(k) = k { t.0.start_combo(0, k) }
-        (k.is_some(), t.n(0, "Thopter"), t.n(0, "Servo"), t.0.pl[0].energy)
+        // (40 or more: as many as kill everybody)
+        (k.is_some(), t.n(0, "Thopter").min(40), t.n(0, "Servo").min(40), t.0.pl[0].energy)
     };
     const A: &str = "Whirler Virtuoso";
     const H: &str = "Gonti's Aether Heart";
