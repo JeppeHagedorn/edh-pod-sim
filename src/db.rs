@@ -320,6 +320,9 @@ pub enum Num {
     // --- hermes
     // --- wort
     // --- sidisi
+    /// the most creatures that "that player" controls with one creature type
+    SameType,
+    LegendCreatures,
     // --- brago
     // --- hapatra
     // --- alexios
@@ -374,6 +377,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- hermes
         // --- wort
         // --- sidisi
+        "same_type" => Num::SameType, "legend_creatures" => Num::LegendCreatures,
         // --- brago
         // --- hapatra
         // --- alexios
@@ -456,6 +460,10 @@ pub enum Cond {
     EnoughCreatures(i32),
     // --- wort
     // --- sidisi
+    /// it was dealt damage this turn / an opponent owns it / the source was cast
+    ItDamaged,
+    ItIsTheirs,
+    WasCast,
     // --- brago
     // --- hapatra
     // --- alexios
@@ -504,6 +512,7 @@ impl TryFrom<String> for Cond {
             "enough_creatures" => Cond::EnoughCreatures(3),
             // --- wort
             // --- sidisi
+            "it_damaged" => Cond::ItDamaged, "it_is_theirs" => Cond::ItIsTheirs, "was_cast" => Cond::WasCast,
             // --- brago
             // --- hapatra
             // --- alexios
@@ -528,6 +537,8 @@ pub enum Sel {
     ThatPlayer,
     /// who controlled "it" (the last thing removed or targeted, or the event's permanent)
     ItsController,
+    /// who owns "it"
+    ItsOwner,
     /// the opponent the pilot minds helping least
     WeakOpp,
     /// the opponent with the least life
@@ -555,7 +566,7 @@ impl TryFrom<String> for Sel {
         Ok(match s.as_str() {
             "any_target" => Sel::AnyTarget, "self" => Sel::Src, "it" => Sel::It, "opps" => Sel::Opps,
             "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer,
-            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps, "random_opp" => Sel::RandomOpp, "blocker" => Sel::Blocker,
+            "its_controller" => Sel::ItsController, "its_owner" => Sel::ItsOwner, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps, "random_opp" => Sel::RandomOpp, "blocker" => Sel::Blocker,
             _ => Sel::Target(s.try_into()?),
         })
     }
@@ -953,6 +964,40 @@ pub enum Fx {
     PutSelf,
     // --- wort
     // --- sidisi
+    /// you may sacrifice a creature (this one, too); if you do, `then` ("it" is what was sacrificed), which with `gone` happens even if the
+    /// source has left before
+    Exploit { then: Vec<Fx>, #[serde(default)] gone: bool },
+    /// a target player, each tried, as "that player" (`opp`: a target opponent)
+    TargetPlayer { #[serde(default)] opp: bool, fx: Vec<Fx> },
+    /// each player exiles all but the bottom n cards of their library
+    KeepBottom { n: usize },
+    /// exile the top n cards of this player's library; you may play them with mana of any colour (`life`: for life equal to their mana
+    /// value instead) this turn or (`keep`) as long as they stay exiled
+    StealCards { #[serde(default)] n: Num, #[serde(default = "that_player")] who: Sel, #[serde(default)] keep: bool, #[serde(default)] life: bool },
+    /// a target creature of yours: when it dies this turn it returns tapped under its owner's control, with a +1/+1 counter or with this Role
+    Rebound { #[serde(default)] role: Option<String> },
+    /// "it" died: its controller may pay this much life. If you did, or an opponent didn't, it returns under your control with a finality counter
+    Tithe { life: i32 },
+    /// each of these players sacrifices the matching permanent with the greatest mana value
+    SacrificeCostliest { f: Filter, who: Sel },
+    /// look at the top n of "that player"'s library, exile one that you may cast with any mana, the rest on the bottom
+    LookAndSteal { n: i32 },
+    /// (ability in hand) exile it; it may be cast for free on a later turn
+    Plot,
+    /// put a land card from "that player"'s graveyard onto the battlefield tapped under your control; it is exiled if it leaves
+    TakeLand,
+    /// a matching card from your graveyard, each likely one tried, but not the one just sacrificed for it
+    Raise { f: Filter, #[serde(default)] to: To },
+    /// "that player"'s creatures are 0/2 without abilities until end of turn
+    Spoil,
+    /// "that player" mills until a land card
+    MillToLand,
+    /// exile the source; a target goes into its owner's library beneath the top d10 cards
+    Rift { f: Filter },
+    /// may pay for it, if the mana has nothing better to do
+    MayPay { cost: Cost, fx: Vec<Fx> },
+    /// the source becomes a copy of a land for good
+    CopyLand,
     // --- brago
     // --- hapatra
     // --- alexios
@@ -1001,6 +1046,9 @@ pub enum Spot {
 }
 fn you() -> Sel {
     Sel::You
+}
+fn that_player() -> Sel {
+    Sel::ThatPlayer
 }
 fn zero() -> Num {
     Num::Lit(0)
@@ -1183,6 +1231,13 @@ pub struct ManaAb {
     pub taps_creature: bool,
     /// all of it in one colour
     pub same: bool,
+    // --- sidisi
+    /// n is the number of these you control
+    pub per: Option<Filter>,
+    /// generic mana it costs, paid from elsewhere (monocoloured decks only)
+    pub fee: i32,
+    /// it untaps a land of the kind with a `fee` instead, which is then used again (its fee included here)
+    pub again: bool,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -1478,6 +1533,28 @@ pub struct Rules {
     pub reshuffle: bool,
     // --- wort
     // --- sidisi
+    /// `sac_cost` or discard a card
+    pub or_discard: bool,
+    /// X is the mana value, not the power, of what `sac_cost` sacrificed
+    pub sac_mv: bool,
+    /// the pilot also tries the largest X, and those that kill a player or empty a library / X = 0
+    pub big_x: bool,
+    pub zero_x: bool,
+    /// enters tapped as a copy of a land on the battlefield, for good
+    pub copy_land: bool,
+    /// lands of yours that match make one more mana when tapped for mana
+    pub tap_extra: Option<Filter>,
+    /// exiled as it resolves; a copy may be cast at the beginning of each of its owner's first main phases
+    pub paradigm: bool,
+    /// ward: discard this many cards
+    pub ward_discard: i32,
+    /// the spell on the same card (an Omen), defined among the tokens; `omen_of`: and the card it belongs to
+    pub omen: Option<String>,
+    pub omen_of: Option<String>,
+    /// cards each opponent's library loses to it every round
+    pub library_drain: i32,
+    /// it can leave players with a handful of cards: the pilot counts libraries (`Game::race`)
+    pub short_library: bool,
     // --- brago
     // --- hapatra
     // --- alexios
@@ -1514,6 +1591,11 @@ pub struct Card {
     pub extra: bool,
     /// the land it can be played as instead
     pub back: Option<CardId>,
+    // --- sidisi
+    pub omen: Option<CardId>,
+    pub omen_of: Option<CardId>,
+    /// creature types
+    pub kinds: Vec<String>,
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -1534,6 +1616,8 @@ struct TokenDef {
     pt: [i32; 2],
     #[serde(default)]
     colors: String,
+    #[serde(default)]
+    cost: Cost,
     #[serde(flatten)]
     r: serde_json::Map<String, serde_json::Value>,
 }
@@ -1602,6 +1686,10 @@ pub struct Db {
     pub any_double: bool,
     pub any_totem: bool,
     pub any_hits: bool,
+    // --- sidisi
+    pub any_short: bool,
+    pub any_fee: bool,
+    pub any_extra: bool,
 }
 
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
@@ -1667,11 +1755,11 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false, any_short: false, any_fee: false, any_extra: false };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
-            db.add(n, Cost::default(), &t.ty, t.pt[0], t.pt[1], colors, 0, r, true);
+            db.add(n, t.cost, &t.ty, t.pt[0], t.pt[1], colors, 0, r, true);
         }
         for (slug, d) in &files {
             for name in d.cards.keys().chain([&d.commander]) {
@@ -1706,6 +1794,15 @@ impl Db {
         db.treasure = *db.index.get("Treasure").ok_or("no Treasure token")?;
         let backs: Vec<Option<CardId>> = db.cards.iter().map(|c| c.r.back.as_ref().map(|b| db.index.get(b).copied().ok_or(format!("{}: no back '{b}'", c.name))).transpose()).collect::<Result<_, _>>()?;
         for (c, b) in db.cards.iter_mut().zip(backs) { c.back = b }
+        // --- sidisi
+        for k in 0..db.cards.len() {
+            let find = |n: &Option<String>| n.as_ref().map(|b| db.index.get(b).copied().ok_or(format!("{}: no '{b}'", db.cards[k].name))).transpose();
+            let (a, b) = (find(&db.cards[k].r.omen)?, if slugs_have(&db, k) { find(&db.cards[k].r.omen_of)? } else { None });
+            (db.cards[k].omen, db.cards[k].omen_of) = (a, b);
+        }
+        db.any_short = db.cards.iter().any(|c| c.r.short_library);
+        db.any_fee = db.cards.iter().any(|c| c.r.mana.iter().any(|a| a.fee > 0));
+        db.any_extra = db.cards.iter().any(|c| c.r.tap_extra.is_some());
         db.any_hits = db.cards.iter().any(|c| matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })));
         (db.any_rush, db.any_double, db.any_totem) = (db.cards.iter().any(|c| c.r.rush), db.cards.iter().any(|c| c.r.double_damage), db.cards.iter().any(|c| c.r.totem));
         for (i, w) in SUBS.lock().unwrap().iter().enumerate() {
@@ -1790,9 +1887,13 @@ impl Db {
             || r.spell.iter().chain(r.spree.iter().flat_map(|m| &m.fx)).any(|f| matches!(f, Fx::CopySpell { f: Some(_) } | Fx::Retarget));
         let extra = adds_combat(&r.spell) || r.spree.iter().any(|m| adds_combat(&m.fx)) || r.trig.iter().any(|t| t.on == Ev::EnterSelf && adds_combat(&t.fx));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None,
+        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
+}
+/// Is the card that this spell belongs to in one of the decks?
+fn slugs_have(db: &Db, k: usize) -> bool {
+    db.cards[k].r.omen_of.as_ref().is_some_and(|n| db.index.contains_key(n))
 }
 /// Does it get other creature cards back from the graveyard?
 fn returns(fx: &Vec<Fx>) -> bool {
@@ -1802,6 +1903,7 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::Choose { of, .. } => of.iter().any(returns),
         Fx::ReturnForEnergy { .. } | Fx::RegrowAll { .. } => true,
         Fx::May { fx } => returns(fx),
+        Fx::Raise { .. } => true,
         _ => false,
     })
 }
@@ -1821,6 +1923,8 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::EachOpp { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
+            Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::MayPay { fx, .. } => check_tokens(db, card, vec![fx])?,
+            Fx::Rebound { role: Some(name) } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::OppChooses { of } | Fx::ChooseAny { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}

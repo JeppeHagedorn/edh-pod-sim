@@ -152,6 +152,10 @@ impl Game {
         let new = |kind, card, on, cost, how| Choice { kind, card, on, cost, how };
         match a {
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
+            Action::Cast(f, x) if x >= OMEN => {
+                let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();
+                new("cast", Some(c), 0, self.spell_cost(p, c, f, x - OMEN).mv(), format!("X = {}", x - OMEN))
+            }
             Action::Cast(f, x) => {
                 let c = self.from_card(p, f).unwrap();
                 let d = self.def(c);
@@ -170,7 +174,7 @@ impl Game {
             Action::Ability(id, k, x) => {
                 let i = self.idx(id).unwrap();
                 let d = self.def(self.bf[i].card);
-                let ab = &d.r.act[k as usize];
+                let ab = self.act_at(i, k).unwrap();
                 let mut how: Vec<String> = vec![];
                 if d.r.act.len() > 1 { how.push(format!("ability {}", k + 1)) }
                 if ab.cost.x > 0 || ab.cost.ex || ab.charge_x { how.push(format!("X = {x}")) }

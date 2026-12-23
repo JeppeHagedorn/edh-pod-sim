@@ -77,7 +77,7 @@ impl Game {
         (1.0 - 0.8f32.powf(r)) / 0.2
     }
     pub fn mana_of(&self, d: &Card) -> i32 {
-        d.r.mana.iter().filter(|a| !a.sac).map(|a| if a.energy > 0 { 1 } else { a.n - (a.feed || a.filter.is_some()) as i32 }).max().unwrap_or(0)
+        d.r.mana.iter().filter(|a| !a.sac).map(|a| if a.energy > 0 { 1 } else if a.fee > 0 { 0 } else { a.n - (a.feed || a.filter.is_some()) as i32 }).max().unwrap_or(0)
     }
     // --- borg
     /// The same for a permanent: some make mana by their counters (mana only for the commander isn't counted).
@@ -98,7 +98,10 @@ impl Game {
         v + 0.8 * (body + s.worth) * m.charge as f32 / s.n as f32
     }
     /// The mana of the permanent at i: an Aura can have taken it.
-    fn mana_at(&self, i: usize) -> i32 { if self.bf[i].moon { 1 } else { self.perm_mana(&self.bf[i]) } }
+    fn mana_at(&self, i: usize) -> i32 {
+        let n = if self.bf[i].moon { 1 } else { self.perm_mana(&self.bf[i]) };
+        if self.db.any_fee || self.db.any_extra { self.land_mana_at(i, n) } else { n }
+    }
     /// What a permanent's mana is worth to its controller, as `own` counts it.
     fn mana_value(&self, i: usize) -> f32 {
         let n = self.mana_at(i);
@@ -238,6 +241,13 @@ impl Game {
         if q.energy > 0 || !self.extra_turns.is_empty() { v += self.energy_value(p) + 10.0 * self.extra_turns.iter().filter(|&&x| x == p).count() as f32 }
         // --- wort
         // --- sidisi
+        if self.db.any_short {
+            // losing the race makes everything else worth less
+            let r = self.race(p);
+            v += if r < 0.0 { r / 100.0 * v.max(0.0) } else { r };
+        }
+        v += q.sought;
+        for &c in &q.paradigm { v += 0.7 * self.def(c).r.value.unwrap_or(2.0) * self.left() }
         // --- brago
         // --- hapatra
         // --- alexios
@@ -388,7 +398,7 @@ impl Game {
         self.hand_value(p, c, lands + if d.types & LAND != 0 { 2 * held } else { 0 }, mana) + if d.types & LAND == 0 { 0.03 * d.mv.min(mana + 2) as f32 } else { 0.0 }
     }
     pub fn targetable(&self, i: usize, by: u8) -> bool {
-        self.bf[i].kw & SHROUD == 0 && (self.bf[i].ctrl == by || self.bf[i].kw & (HEXPROOF | PROTECTION) == 0
+        self.bf[i].kw & SHROUD == 0 && (self.bf[i].ctrl == by || self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (HEXPROOF | PROTECTION) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0)))
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
@@ -682,6 +692,7 @@ impl Game {
                 v += 4.0 * self.color_gain(p, mask).min(2.0);
             } else if col { v += if colored < 3 { 5.0 } else { 0.0 } } else { v += 1.0 }
             if self.mana_of(d) > 1 { v += if lands >= 4 { 4.0 } else { -8.0 } }
+            if q.fees { v += self.land_order(p, c) }
             if matches!(f, From::Exile(_)) { v += 10.0 }
             v
         };
@@ -711,8 +722,9 @@ impl Game {
             let mut xs = vec![1];
             if d.cost.x > 0 {
                 let m = self.max_x(p, c, f);
-                if m < 1 { continue }
-                xs = if d.types & CREATURE != 0 { vec![m] } else { (1..=m.min(8)).collect() };
+                if m < 1 && !d.r.zero_x { continue }
+                xs = if d.types & CREATURE != 0 { vec![m] } else { (1 - d.r.zero_x as i32..=m.min(8)).collect() };
+                if d.r.big_x { self.more_x(p, m, &mut xs) }
             } else if d.r.life_x {
                 // only what kills something more
                 xs = self.bf.iter().filter(|m| m.types & CREATURE != 0).map(|m| m.t).filter(|&t| t > 0 && t < q.life).collect();
@@ -729,6 +741,7 @@ impl Game {
                     let o = &self.bf[self.idx(id).unwrap()];
                     if kinds.len() < 8 && !kinds.contains(&(o.card, o.p)) { kinds.push((o.card, o.p)); xs.push(id as i32) }
                 }
+                if d.r.or_discard { xs.push(0) }
             } else if d.r.modes > 1 && self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() >= 4 {
                 xs = (1..=d.r.modes).collect();
             } else if d.r.chapters.len() > 1 && !d.r.in_order {
@@ -738,6 +751,7 @@ impl Game {
                 let a = Action::Cast(f, x);
                 if self.legal(p, a) { out.push(a) }
             }
+            if d.omen.is_some() && !instant { out.extend((1..=8).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
         }
         let mut best: Vec<(f32, u32)> = vec![];
         for (i, m) in self.bf.iter().enumerate() {
@@ -774,6 +788,7 @@ impl Game {
                     if self.legal(p, a) { out.push(a) }
                 }
             }
+            if m.stage && self.legal(p, Action::Ability(m.id, STAGE, 0)) { out.push(Action::Ability(m.id, STAGE, 0)) }
             if m.types & CREATURE != 0 { best.push((self.creature_value(i), m.id)) }
         }
         if q.gy_cards {

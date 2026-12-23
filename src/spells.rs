@@ -83,7 +83,9 @@ impl Game {
         let d = self.def(card);
         if d.types & PERMANENT != 0 {
             let dash = x == 1 && d.r.other.as_ref().is_some_and(|k| k.dash);
+            self.cast_now = self.token_copy.is_none();
             let id = self.enter(card, owner, p, x, false, haste || dash, None);
+            self.cast_now = false;
             if let (true, Some(i)) = (dash, self.idx(id)) { self.bf[i].until = Some(How::Bounce) }
             return;
         }
@@ -93,6 +95,10 @@ impl Game {
         self.run(&d.r.spell, &mut c);
         self.run_modes(card, &mut c);
         let d_back = d.r.shuffled_back;
+        if d.r.paradigm && after != After::Nowhere {
+            say!(self, "    {} stays in exile (paradigm)", d.name);
+            return self.pl[p as usize].paradigm.push(card);
+        }
         let o = &mut self.pl[owner as usize];
         match (after, d.r.exile_after) {
             (After::Nowhere, _) => {}
