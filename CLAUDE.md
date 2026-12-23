@@ -52,3 +52,9 @@
   `endless` then looks for what wins: libraries drawn out (Peerless Recycling or Wear Down with a gift) or milled (Shriekhorn), else only mana. `loop_near` is
   the search's distance to it. After a change: `tools/check_shigeki.py` (against gex-solver) and `cargo test --profile quick shigeki_alone -- --ignored --nocapture`
   (turn of the loop with nobody in the way). Everything is behind `db.any_shigeki` / `deck.looper`: other pods' games don't change.
+- Seven decks were mapped side by side and merged; where to look: `src/<deck>.rs`, `src/tests/<deck>.rs`, "<deck>" at the marker comments. What the merge taught:
+  - The tests load all decks at once, so a rule that is switched on by one card (`db.any_*`) is on in every test. The race of the libraries (`any_short`, Doomsday
+    Excruciator) makes the pilot careful at 14 cards or fewer: give a test a library of 20 or more unless that is what it tests.
+  - A card that goes to a graveyard: `to_gy` (Rest in Peace). One that enters from a library or graveyard: set `place` just before `enter` (Grafdigger's Cage).
+  - What a cost sacrifices can't also make mana for it: `spared` / `alexios::spare` and `keeping`. An ability by number: `act_at` (copies, borrowed abilities).
+  - Whoever holds a counterspell uses it on a spell that starts a combo (`in_combo`, `in_loop`; `wants_counter`).

@@ -488,17 +488,35 @@ async function runPod() {
 }
 $("#run").onclick = runPod;
 $("#oddsout").onclick = (e) => { const s = e.target.dataset.seed; if (s) { seed = +s; odds = null; deal({ mc: simMc && { ...simMc } }); } };
+/** Every deck against random others: all decks are shuffled and dealt into fours, again and again, so that each plays as often. */
 $("#every").onclick = async () => {
-  const me = ++run, all = Object.keys(D), n = +$("#games").value, combos = [], mc = $("#simpilot").value === "" ? null : mcFor(() => true, 12);
-  for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) for (let c = b + 1; c < all.length; c++) for (let d = c + 1; d < all.length; d++) combos.push([all[a], all[b], all[c], all[d]]);
-  const res = new Map(), w = watchRun(n * 5); halted = w.done; let past = 0;
-  const draw = () => {
-    const mean = (s) => { const v = [...res].filter(([k]) => k.split(",").includes(s)).map(([, r]) => r[s]); return v.reduce((a, b) => a + b, 0) / (v.length || 1); };
-    const list = [...all].sort((a, b) => mean(b) - mean(a));
-    $("#oddstitle").textContent = `${short(list[0])} is the strongest across every pod`;
-    $("#oddsout").innerHTML = `<div class="wide scroll"><table><thead><tr><th>Win % in the pod without…</th>${list.map((s) => `<th>${esc(short(s))}</th>`).join("")}<th>Average</th></tr></thead><tbody>${list.map((s) => `<tr><td><span class="p" style="${col(s)}">${esc(short(s))}</span></td>${list.map((o) => { const k = combos.find((c) => !c.includes(o))?.join(), r = o !== s && res.get(k); return `<td>${o === s ? "" : r ? (100 * r[s]).toFixed(1) : "…"}</td>`; }).join("")}<td class="avg">${(100 * mean(s)).toFixed(1)}</td></tr>`).join("")}</tbody></table></div><p class="wide dim">${n.toLocaleString("en")} games per pod; an even share is 25%. ${mc ? "All four seats play with Monte Carlo." : "With the quick pilot in every seat."}</p>`;
+  const me = ++run, n = +$("#games").value, mc = $("#simpilot").value === "" ? null : mcFor(() => true, 12), size = mc ? 1 : 10, w = watchRun(n);
+  const all = Object.keys(D), got = new Map(all.map((s) => [s, [0, 0]])), from = 1 + Math.floor(Math.random() * 1e6);
+  let left = [], asked = 0, N = 0, last = 0; halted = w.done;
+  const next = () => {
+    if (left.length < 4) { const rest = left; left = [...rest, ...all.filter((s) => !rest.includes(s)).map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1])]; }
+    return left.splice(0, 4);
   };
-  try { for (const c of combos) { const g = await simulate(c, 1, n, (x) => w.at(past + x.length), () => me === run, mc); past += n; if (me !== run) return; res.set(c.join(), Object.fromEntries(c.map((s, i) => [s, share(g, i)]))); draw(); } } catch (e) { toast(e.message); }
+  const draw = () => {
+    const rows = all.map((s) => { const [won, g] = got.get(s), v = won / (g || 1); return { s, g, v, e: g ? 1.96 * Math.sqrt(v * (1 - v) / g) : 1 }; }).sort((a, b) => b.v - a.v);
+    const pct = (x) => Math.min(100, Math.max(0, x / 0.6 * 100));
+    $("#oddstitle").textContent = `${short(rows[0].s)} wins ${Math.round(100 * rows[0].v)}% against random decks`;
+    $("#oddsout").innerHTML = `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(short(x.s))}</b><output>${(100 * x.v).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small></output>
+      <div class="track"><div style="width:${pct(x.v)}%"></div><i style="left:${pct(x.v - x.e)}%;width:${pct(x.v + x.e) - pct(x.v - x.e)}%"></i></div></div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games in random pods, about ${Math.round(4 * N / all.length).toLocaleString("en")} for each deck.</p></div>`;
+  };
+  try {
+    await Promise.all(pool.map(async (e) => {
+      while (asked < n && me === run) {
+        const decks = next(), a = asked, k = Math.min(size, n - a); asked += k;
+        const r = await e.ask({ sim: { decks, seed: from + a, n: k, mc } });
+        if (me !== run) return;
+        decks.forEach((s, i) => { const x = got.get(s); x[0] += r.games.filter((g) => g[1] === i).length; x[1] += r.games.length; });
+        N += r.games.length; w.at(N);
+        if (performance.now() - last > 200) { last = performance.now(); draw(); }
+      }
+    }));
+    if (me === run) draw();
+  } catch (e) { toast(e.message); }
   if (me === run) w.done();
 };
 

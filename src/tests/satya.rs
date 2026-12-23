@@ -840,3 +840,23 @@ fn winning_beats_any_board() {
     t.0.combats(None);
     assert!(t.0.over);
 }
+#[test]
+fn thopters_and_servos_without_end() {
+    let start = |names: &[&str], energy: i32| {
+        let mut t = T::of("satya");
+        for n in names { t.put(0, n, 1); }
+        t.0.pl[0].energy = energy;
+        let k = t.0.deck(0).combos.iter().copied().find(|&k| t.0.combo_ready(0, k));
+        if let Some(k) = k { t.0.start_combo(0, k) }
+        (k.is_some(), t.n(0, "Thopter"), t.n(0, "Servo"), t.0.pl[0].energy)
+    };
+    const A: &str = "Whirler Virtuoso";
+    const H: &str = "Gonti's Aether Heart";
+    assert_eq!(start(&[A, H, "Decoction Module"], 3), (true, 40, 0, 0));
+    assert_eq!(start(&[A, H, "Aether Refinery"], 3), (true, 40, 0, 80));
+    assert_eq!(start(&[A, H, "Decoction Module", "Aetherstorm Roc"], 3), (true, 40, 0, 40));
+    assert_eq!(start(&["Aethergeode Miner", "Cayth, Famed Mechanist", "Decoction Module"], 2), (true, 0, 40, 0));
+    // no energy to start with, or nothing that brings the third energy
+    assert!(!start(&[A, H, "Decoction Module"], 2).0);
+    assert!(!start(&[A, H], 9).0);
+}

@@ -15,6 +15,12 @@ The five mono-coloured Foundations Commander precons, three newer precons with s
 | `borg` | the Borg (We Are the Borg, precon) | mapped |
 | `gornog` | Gornog, the Red Reaper (Warriors) | mapped |
 | `hermes` | Hermes, Overseer of Elpis (Polymorph) | mapped |
+| `wort` | Wort, Boggart Auntie (Goblins) | mapped |
+| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | mapped |
+| `brago` | Brago, King Eternal (flicker) | mapped |
+| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | mapped |
+| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | mapped |
+| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | mapped |
 | `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | mapped |
 
 ## Web page
