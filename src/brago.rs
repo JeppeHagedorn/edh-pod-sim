@@ -523,6 +523,8 @@ impl Game {
             before = have;
             if endless {
                 spare = self.spare_mana(p, &set);
+                // no mana to spare yet: lands and Treasures may pay for what changes that
+                if self.depth == 0 && (spare == 0 || !self.pl[p as usize].flash) && self.loop_grows(p) { (before, stale) = (-1, 0) }
                 if spare != 0 { self.loop_mana(p, spare); self.loop_casts(p) }
                 let w = self.weights(p);
                 // with mana to spare every card counts: some can be cast at once
@@ -565,7 +567,7 @@ impl Game {
             let mut g = self.probe();
             g.loop_round(p, set, copier, under_you);
             let q = &g.pl[p as usize];
-            q.alive && (q.library.len() >= KEEP || q.library.len() == self.pl[p as usize].library.len())
+            q.alive && (q.library.len() >= self.leaves(p) || q.library.len() == self.pl[p as usize].library.len())
         };
         if safe(&set) { return Some(set) }
         set.retain(|&x| x == copier || !self.draws(self.idx(x).unwrap()));
@@ -704,6 +706,65 @@ impl Game {
             let Some(a) = first else { return };
             self.act(p, a);
         }
+    }
+    /// A loop that only pays for itself: with the mana that takes no part in it, first what lets p cast anything now, then sources of mana.
+    fn loop_grows(&mut self, p: u8) -> bool {
+        // the loop's own sources stay untapped
+        let kept: Vec<u32> = self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && m.types & LAND == 0 && !self.def(m.card).token && self.mana_of(self.def(m.card)) > 0).map(|m| m.id).collect();
+        for &id in &kept { let i = self.idx(id).unwrap(); self.bf[i].tapped = true }
+        let flash = self.pl[p as usize].flash;
+        let a = self.actions(p, true).into_iter().filter_map(|a| {
+            let f = match a {
+                Action::Cast(f, _) => f,
+                // Emergence Zone
+                Action::Ability(id, k, _) => {
+                    let m = &self.bf[self.idx(id)?];
+                    return (!flash && self.acts(m).get(k as usize)?.fx.iter().any(|x| matches!(x, Fx::FlashTurn))).then_some((9, m.card, a));
+                }
+                _ => return None,
+            };
+            let c = self.from_card(p, f)?;
+            let opens = self.opens(c);
+            (if flash { self.feeds_loop(c) } else { opens }).then_some((self.def(c).mv, c, a))
+        }).min_by_key(|x| (x.0, x.1));
+        if let Some((_, _, a)) = a { self.act(p, a) }
+        for id in kept { if let Some(i) = self.idx(id) { self.bf[i].tapped = false } }
+        a.is_some()
+    }
+    /// Lets its caster cast everything as though it had flash.
+    fn opens(&self, c: CardId) -> bool { self.def(c).r.spell.iter().any(|x| matches!(x, Fx::FlashTurn)) }
+    /// Makes mana again each time it is flickered.
+    fn feeds_loop(&self, c: CardId) -> bool {
+        let d = self.def(c);
+        d.types & PERMANENT != 0 && (self.mana_of(d) > 0 && d.types & CREATURE == 0 || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. }))))
+    }
+    /// The attack will start a loop without end: the lands pay for what lets p cast the rest within it (and for one more source of mana, if
+    /// the loop only pays for itself). Everything else can wait: it is cast within the loop, or in the second main phase.
+    pub(crate) fn keep_for_loop(&self, p: u8, acts: &mut Vec<Action>) {
+        if self.phase != Phase::Main1 || self.depth > 0 || self.deck(p).combos.is_empty() || !self.flicker_attacker(p) || self.trigger_copier(p).is_none() { return }
+        if !self.deck(p).combos.iter().map(|&k| &self.db.combos[k]).any(|c| c.triggered && c.need.iter().all(|n| self.piece(p, n).0 >= 1.0)) { return }
+        let q = &self.pl[p as usize];
+        let zone = self.bf.iter().any(|m| m.ctrl == p && !m.tapped && self.acts(m).iter().any(|a| a.fx.iter().any(|x| matches!(x, Fx::FlashTurn))));
+        let draws = || (0..self.bf.len()).any(|i| self.bf[i].ctrl == p && self.draws(i));
+        if !zone && !q.hand.iter().any(|&c| self.opens(c)) && !(q.library.iter().any(|&c| self.opens(c)) && draws()) { return }
+        let lands: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].types & LAND != 0 && !self.bf[i].tapped).map(|i| self.mana_at(i)).sum();
+        let rocks: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].types & LAND == 0 && self.feeds_loop(self.bf[i].card)).map(|i| if self.bf[i].types & CREATURE != 0 { 3 } else { self.mana_of(self.def(self.bf[i].card)) }).sum();
+        let more = q.hand.iter().filter(|&&c| self.feeds_loop(c)).map(|&c| self.def(c).mv).min();
+        let open = 2;
+        let keep = if rocks > 2 { open } else { open + more.unwrap_or(1) };
+        acts.retain(|&a| {
+            let (cost, feeds) = match a {
+                Action::Cast(f, x) => { let Some(c) = self.from_card(p, f) else { return true }; (self.spell_cost(p, c, f, x).mv(), self.feeds_loop(c)) }
+                Action::Ability(id, k, _) => { let Some(i) = self.idx(id) else { return true }; if zone && self.acts(&self.bf[i]).get(k as usize).is_some_and(|a| a.fx.iter().any(|x| matches!(x, Fx::FlashTurn))) { return false } (0, false) }
+                _ => (0, false),
+            };
+            cost == 0 || lands - cost >= if feeds { open } else { keep } || lands < open
+        });
+    }
+    /// Cards a loop without end leaves in the library: fewer while it still looks for what lets p cast the rest at once.
+    fn leaves(&self, p: u8) -> usize {
+        let q = &self.pl[p as usize];
+        if self.copying && !q.flash && q.library.iter().any(|&c| self.opens(c)) && self.bf.iter().any(|m| m.ctrl == p && !m.tapped && m.types & LAND != 0) { 5 } else { KEEP }
     }
     /// A creature that grows whenever another one is exiled is as big as its controller likes.
     fn loop_counters(&mut self, p: u8) {

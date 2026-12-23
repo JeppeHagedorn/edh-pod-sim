@@ -74,8 +74,8 @@ impl Game {
         if m.aprot != 0 { v += self.guard_value(i, p) }
         // it can attack this turn
         if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || self.throttle && m.attacked) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
-        // goaded: it fights for whoever goaded it
-        if m.goaded | m.urged != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
+        // goaded by somebody else: it fights for them
+        if (m.goaded | m.urged) & !(1 << m.ctrl) != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
         if self.any.stay && m.tapped && self.stays_down(i) { v *= 0.4 }
         v.max(0.1)
     }
@@ -150,7 +150,8 @@ impl Game {
     }
     /// What losing a creature in combat costs.
     pub(crate) fn stake(&self, i: usize) -> f32 {
-        self.creature_value(i) + self.mana_value(i)
+        let p = self.bf[i].ctrl;
+        self.creature_value(i) + self.mana_value(i) + if self.deck(p).combos.is_empty() { 0.0 } else { self.combo_stake(p, i) }
     }
     /// Reconfigured onto a creature: it can be a creature again for a little mana.
     fn can_unattach(&self, i: usize) -> bool {
@@ -252,7 +253,7 @@ impl Game {
         // after combat: whatever isn't used now waits a whole round
         let spare = self.active == p && self.phase == Phase::Main2;
         // (a heap of Treasures is there to be spent)
-        v += if spare { 0.8 * loose.min(2) as f32 + 0.35 * (loose - 2).max(0) as f32 } else { loose as f32 };
+        v += if spare { 0.8 * loose.min(2) as f32 + 0.35 * (loose - 2).max(0) as f32 } else { loose.min(8) as f32 + 0.3 * (loose - 8).max(0) as f32 };
         // mana early in the game pays every round
         let early = 4.0 * (self.left() - 2.5).max(0.0);
         let worth = |n: i32| (2.2 + early) * n.min(8) as f32 + 0.7 * (n - 8).max(0) as f32;
@@ -956,6 +957,9 @@ impl Game {
     pub fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
         let w = self.weights(p);
         let base = self.score(p, &w);
+        // mana that floats is worth what it buys, counted below (`still_buys`), not something by itself
+        let pool = |g: &Game| 0.25 * (g.pl[p as usize].pool.iter().sum::<i32>().min(12) as f32);
+        let ritual = self.active == p && self.pl[p as usize].pool_stays == 0 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.keep_red);
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
             let mut g = self.probe();
             g.act(p, a);
@@ -973,8 +977,9 @@ impl Game {
                 return (g.score(p, &w) - o.score(p, &w), a, g);
             }
             let v = g.score(p, &w);
-            if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base, a, h) }
-            (v - base, a, g)
+            let floats = |g: &Game| if ritual && !g.over { (pool(g) - pool(self)).max(0.0) } else { 0.0 };
+            if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
+            (v - base - floats(&g), a, g)
         }).collect();
         let mut v: Vec<(f32, Action)> = if self.pl[p as usize].greedy || self.active != p {
             tried.iter().map(|t| (t.0, t.1)).collect()
@@ -1002,9 +1007,13 @@ impl Game {
                 let rest = if g.over || !g.pl[p as usize].alive { 0.0 } else if *gain <= EPS && floats(g) > floats(self) {
                     // a ritual: only for what its colours pay for
                     let can = g.castable(p);
-                    g.still_buys(p, &|c| if can.contains(&c) { value(c) } else { 0.0 })
+                    let buys = g.still_buys(p, &|c| if can.contains(&c) { value(c) } else { 0.0 });
+                    // or another combat
+                    if ritual && self.phase == Phase::Main2 && self.depth == 0 && self.pl[p as usize].hand.iter().any(|&c| self.def(c).extra) { buys.max(g.extra_gain(p, &w)) } else { buys }
                 } else { g.still_buys(p, &value) };
                 // a play that is no good by itself (a ritual) must buy more than passing on it would
+                // (one that buys another card is paid for: what is left over may find a use as well)
+                let gain = &(gain + if ritual && *gain <= EPS && rest > now + 1.0 { (pool(g) - pool(self)).max(0.0) } else { 0.0 });
                 (if *gain > EPS { gain + rest } else { (gain + rest - now).min(gain + rest) }, *a)
             }).collect()
         };
@@ -1166,6 +1175,7 @@ impl Game {
     }
     pub fn main_phase(&mut self) {
         let p = self.active;
+        self.awaits = None;
         if self.is_human(p) { return self.human_main(p) }
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
@@ -1180,6 +1190,7 @@ impl Game {
             let mut acts = self.actions(p, false);
             // --- borg
             acts.retain(|&a| !self.waits(p, a));
+            self.keep_for_loop(p, &mut acts);
             if self.phase == Phase::Main1 { acts.retain(|a| !self.is_station(a)) }
             if acts.is_empty() {
                 let Some(b) = self.station_first(p) else { return };
@@ -1212,6 +1223,10 @@ impl Game {
             }
             if a == Action::Pass || self.over { return }
             if self.mc.is_none() && (self.better_after_combat(p, a) || self.better_kept(p, a) || self.better_copied(p, a)) { return }
+            if self.mc.is_none() && self.attack_first(p, a) {
+                self.awaits = match a { Action::Cast(From::Hand(k), _) => Some(self.pl[p as usize].hand[k]), _ => None };
+                return
+            }
             let a = self.stack_first(p, a, &r).unwrap_or(a);
             let a = self.cast_first(p, a, &r).unwrap_or(a);
             self.act(p, a);
@@ -1234,6 +1249,29 @@ impl Game {
             g.combats(None);
         }
         // nothing else was cast in the second copy: only a clearly better combat counts
+        first.score(p, &w) > now.score(p, &w) + EPS
+    }
+    /// This spell takes creatures of p's that could attack: would they do more by attacking first?
+    fn attack_first(&self, p: u8, a: Action) -> bool {
+        if self.phase != Phase::Main1 || self.depth > 0 { return false }
+        let Action::Cast(From::Hand(k), x) = a else { return false };
+        let card = self.pl[p as usize].hand[k];
+        if self.def(card).types & (INSTANT | SORCERY) == 0 { return false }
+        let ready: Vec<u32> = self.bf.iter().filter(|m| m.p > 0 && self.can_attack(m)).map(|m| m.id).collect();
+        if ready.is_empty() { return false }
+        let mut now = self.probe();
+        now.act(p, a);
+        if now.over || ready.iter().all(|&id| now.idx(id).is_some()) { return false }
+        let w = self.weights(p);
+        now.attack_now();
+        let mut first = self.probe();
+        first.attack_now();
+        first.phase = Phase::Main2;
+        if first.over || !first.pl[p as usize].alive { return first.over && first.pl[p as usize].alive && !now.over }
+        let Some(k) = first.pl[p as usize].hand.iter().position(|&c| c == card) else { return false };
+        let a = Action::Cast(From::Hand(k), x);
+        if !first.legal(p, a) { return false }
+        first.act(p, a);
         first.score(p, &w) > now.score(p, &w) + EPS
     }
     /// At the end of a turn, everyone but its player may use instants they have the mana for.
@@ -1384,6 +1422,8 @@ impl Game {
         order.sort_by_key(|&k| -hit(&self.bf[self.idx(blocks[k].0).unwrap()]));
         // what the player would lose to it
         let hurts = |m: &Perm| if m.at != 0 { 0 } else { self.fells(q, m, hit(m)) };
+        // what comes through blockers of this toughness, if it tramples
+        let over = |a: &Perm, t: i32| if a.kw & TRAMPLE == 0 || hurts(a) == 0 { 0 } else { self.fells(q, a, (hit(a) - if a.kw & DEATHTOUCH != 0 { 1 } else { t.max(0) }).max(0)) };
         let mut incoming: i32 = order.iter().map(|&k| hurts(&self.bf[self.idx(blocks[k].0).unwrap()])).sum();
         // does x (alone, fighting y) kill y?
         let kills = |x: &Perm, y: &Perm| {
@@ -1397,13 +1437,17 @@ impl Game {
             let ai = self.idx(blocks[k].0).unwrap();
             let a = &self.bf[ai];
             let saved = life_value(life - (incoming - hurts(a)).min(life - 1).max(0)) - life_value((life - incoming).max(0));
+            // what blockers of this toughness keep off, if it tramples over them
+            let through = |a: &Perm, t: i32| {
+                life_value(life - (incoming - hurts(a) + over(a, t)).min(life - 1).max(0)) - life_value((life - incoming).max(0))
+            };
             let av = 0.8 * self.stake(ai);
             let mut best: Option<(f32, Vec<usize>)> = None;
             if a.kw & (MENACE | THREE_BLOCKERS) == 0 {
                 for &b in &free {
                     let m = &self.bf[b];
                     if !self.may_block(m, a) { continue }
-                    let v = saved + if kills(m, a) { av } else if self.sends_home(m) { 0.5 * av } else { 0.0 } - if kills(a, m) { self.stake(b) + 0.3 } else { 0.0 };
+                    let v = if a.kw & TRAMPLE != 0 { through(a, m.t - m.dmg) } else { saved } + if kills(m, a) { av } else if self.sends_home(m) { 0.5 * av } else { 0.0 } - if kills(a, m) { self.stake(b) + 0.3 } else { 0.0 };
                     if v > 0.0 && best.as_ref().map_or(true, |x| v > x.0) { best = Some((v, vec![b])) }
                 }
             }
@@ -1418,13 +1462,13 @@ impl Game {
                         let loss = if a.kw & DEATHTOUCH != 0 && a.p >= 2 || hit(a) >= x.t + y.t { vx + vy }
                             else if a.kw & DEATHTOUCH != 0 && a.p > 0 { vx.max(vy) }
                             else if hit(a) >= x.t.min(y.t) { (if a.p >= x.t { vx } else { 0.0 }).max(if a.p >= y.t { vy } else { 0.0 }) } else { 0.0 };
-                        let v = saved + if dead { av } else { 0.0 } - loss;
+                        let v = if a.kw & TRAMPLE != 0 { through(a, x.t + y.t - x.dmg - y.dmg) } else { saved } + if dead { av } else { 0.0 } - loss;
                         if v > 0.0 && best.as_ref().map_or(true, |z| v > z.0) { best = Some((v, vec![b, c])) }
                     }
                 }
             }
             if let Some((_, b)) = best {
-                incoming -= hurts(a);
+                incoming -= hurts(a) - over(a, b.iter().map(|&i| self.bf[i].t).sum());
                 free.retain(|x| !b.contains(x));
                 blocks[k].2 = b.iter().map(|&i| self.bf[i].id).collect();
             }
@@ -1501,6 +1545,10 @@ impl Game {
             }
             // before blocks it is too early for tricks
             if blocks.is_none() { v.retain(|&a| !matches!(a, Action::Cast(f, x) if x == HALF || self.from_card(q, f).is_some_and(|c| self.def(c).r.trick))) }
+            if let Some(c) = self.awaits.filter(|c| q == p && self.pl[p as usize].hand.contains(c)) {
+                let pays = |g: &Game| { let k = g.spell_cost(p, c, From::Hand(0), 0); g.can_pay(p, &k, Some(&g.card_view(c, p)), 0) };
+                if pays(self) { v.retain(|&a| { let mut g = self.probe(); g.act(p, a); g.over || pays(&g) }) }
+            }
             if v.is_empty() { return }
             let w = self.weights(q);
             let extra = q == p && v.iter().any(|&a| self.adds_combat(q, a));
@@ -1786,8 +1834,8 @@ impl Game {
         (0..self.pl.len()).filter(|&o| self.pl[o].alive && o != p as usize && self.def(self.deck(o as u8).commander).r.voltron).fold(q.life, |l, o| l.min(29 - q.cmd_dmg[o]))
     }
     /// The damage n from creature m, or all of p's life if it is the last of 21 from a commander.
-    fn fells(&self, p: u8, m: &Perm, n: i32) -> i32 {
-        if !self.any.voltron || !self.def(m.card).r.voltron || !self.is_commander(m) { return n }
+    pub(crate) fn fells(&self, p: u8, m: &Perm, n: i32) -> i32 {
+        if !self.is_commander(m) { return n }
         let q = &self.pl[p as usize];
         if n >= 21 - q.cmd_dmg[m.owner as usize] { n.max(q.life) } else { n }
     }

@@ -86,3 +86,12 @@
 - Tried and dropped for Sidisi: other weights for the race of the libraries and the exploit's search (+0.3 +- 1.7), `seek` Doomsday Excruciator (-2.5 +- 3.9), playouts for what
   the exploit finds (-0.3 +- 3.9), draw spells worth less in hand (-0.3 +- 3.9). Too slow: 8 playouts each turn for "Doomsday Excruciator now or not this turn" win
   2.3 +- 1.9 points and again 2.1 +- 1.3 on fresh seeds (1,500 games), but her pods take two to four times as long. No single feature of the position (life, danger, race, hand) says when to wait.
+- Waste found by watching Brago, Alexios, Gornog and Hermes, and what it became:
+  - A flicker loop that only pays for itself grows (`loop_grows`): lands and Treasures pay for what gives everything flash, then for one more mana source.
+    `keep_for_loop` keeps that mana before the attack, `leaves` digs deeper into the library while it is still looking. A copy has as many targets as the original.
+  - `combo_stake`: a combo piece on the battlefield costs more to lose in combat. `flick_only` ends with the trigger it was for.
+  - `attack_first`: a sorcery that takes away creatures ready to attack waits for the second main phase; `awaits` keeps its mana in combat.
+  - Floating mana is worth what it buys (`ritual` in `ranked`). A chump block on a trampler saves only its toughness. `fells`: the last of 21 damage from any commander.
+  - Goaded by its own controller: no penalty (Spectacular Showdown). Treasures beyond eight count little.
+  - Dropped: casting cheap low-value permanents (Torpor Orb, Swiftfoot Boots) with spare mana: 0.0 to +0.3 points. Life counted towards 21 from Alexios (`life_left`,
+    as for a voltron commander): Alexios -10 points, because everyone then saw 29 life at most.

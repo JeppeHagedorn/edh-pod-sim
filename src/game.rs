@@ -591,6 +591,8 @@ pub struct Game {
     pub comeback: Vec<(CardId, u8, u8)>,
     /// what the next flicker is for: only these permanents
     flick_only: Option<Vec<u32>>,
+    /// a card in the active player's hand that waits for the second main phase: its mana isn't for tricks in combat
+    pub(crate) awaits: Option<CardId>,
     /// copies of a trigger resolve: what triggers now isn't copied
     pub(crate) copying: bool,
     /// a sweeper is about to resolve: flickering is no answer
@@ -783,7 +785,7 @@ impl Game {
             // --- lightpaws
             law: 0, place: None, casting: false, aura_to: None, aura_color: None, src_of: None, doom: None, sweep: false,
             by_colors: 0, aiming: false, wane_to: None, infested: 0, oak_steps: 0,
-            doomed: vec![], comeback: vec![], flick_only: None, copying: false, sweeping: false, flicks: 0,
+            doomed: vec![], comeback: vec![], flick_only: None, awaits: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![],
         }
     }
@@ -817,7 +819,7 @@ impl Game {
             // --- lightpaws
             law: self.law, place: None, casting: false, aura_to: self.aura_to, aura_color: self.aura_color, src_of: self.src_of, doom: self.doom, sweep: self.sweep,
             by_colors: self.by_colors, aiming: false, wane_to: None, infested: self.infested, oak_steps: self.oak_steps,
-            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, copying: self.copying, sweeping: false, flicks: 0,
+            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, awaits: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(),
         }
     }
@@ -2494,6 +2496,8 @@ impl Game {
             }
             self.copy_trigger_window(&q, &t.fx);
             self.run(&t.fx, &mut c);
+            // (the targets of a trigger that was copied without end: for that trigger only)
+            self.flick_only = None;
         }
     }
     #[cfg(test)]
