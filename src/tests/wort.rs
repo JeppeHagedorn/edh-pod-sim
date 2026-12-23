@@ -403,6 +403,13 @@ fn a_treasure_pays_once() {
     assert!(!t.0.legal(0, Action::Cast(From::Hand(0), c as i32)));
     let g = t.put(0, GOBLIN, 1);
     assert!(t.0.legal(0, Action::Cast(From::Hand(0), g as i32)));
+    // an ability: the Treasure can't pay {U} and go back to hand too
+    let mut t = w(0);
+    let c = t.put(0, "Treasure", 1);
+    let m = t.put(0, "Master Transmuter", 1);
+    assert!(!t.0.legal(0, Action::Ability(m, 0, c as i32)));
+    t.put(0, "Island", 1);
+    assert!(t.0.legal(0, Action::Ability(m, 0, c as i32)));
 }
 #[test]
 fn small_goblins() {

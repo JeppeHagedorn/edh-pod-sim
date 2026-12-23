@@ -71,6 +71,12 @@ impl Game {
         self.idx(x as u32).filter(|&i| self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac)).map_or(0, |i| self.bf[i].id)
     }
 
+    /// The same for an ability: the Treasure that it sacrifices, or its source.
+    pub(super) fn spent_by(&self, a: &Act, id: u32, x: i32) -> u32 {
+        let treasure = a.sac_f.as_ref().and(self.idx(x as u32)).filter(|&i| self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac));
+        treasure.map_or(if a.uses_source() { id } else { 0 }, |i| self.bf[i].id)
+    }
+
     #[cfg(test)]
     pub fn shuffle_all(&mut self, p: u8) { self.shuffle_library(p) }
 

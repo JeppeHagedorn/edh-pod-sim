@@ -438,8 +438,7 @@ impl Game {
     /// `used`: bits of modes that can't be chosen again.
     pub fn pick_mode(&self, of: &'static [Vec<Fx>], used: u32, c: &Ctx) -> Option<usize> {
         let free = |k: &usize| used >> k & 1 == 0;
-        // (dozens of triggers waiting: no trials within trials)
-        if self.depth >= 3 || self.tired() || (self.depth > 0 && self.stack.len() > 25) { return (0..of.len()).find(free) }
+        if self.depth >= 3 || self.tired() || self.crowded() { return (0..of.len()).find(free) }
         let w = self.weights(c.ctrl);
         let v = |k: usize| {
             let mut g = self.probe();
@@ -517,9 +516,11 @@ impl Game {
     }
 
     fn tired(&self) -> bool { self.depth > 0 && TRIALS.with(|t| t.get()) >= TRIAL_LIMIT }
+    /// A storm turn or dozens of triggers waiting: no trials within trials, nor within playouts.
+    fn crowded(&self) -> bool { (self.depth > 0 || self.playout) && (self.bf.len() > 90 || self.stack.len() > 25) }
     /// A choice made as something resolves: each option on a copy, the best position wins (ties: the first).
     pub fn try_each(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize)) -> usize {
-        if n < 2 || self.depth >= 3 || self.tired() || (self.depth > 0 && self.bf.len() > 90) { return 0 } // (a storm turn: no trials within trials)
+        if n < 2 || self.depth >= 3 || self.tired() || self.crowded() { return 0 }
         let w = self.weights(p);
         let mut best = (f32::MIN, 0);
         for k in 0..n {
