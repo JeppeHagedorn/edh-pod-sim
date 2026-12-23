@@ -115,6 +115,22 @@ impl Game {
             2.0 * c.worth * ((with / l).powi(3) - (without / l).powi(3))
         }).fold(0.0, f32::max)
     }
+    /// What losing this permanent would cost, as a piece on the battlefield: the combo waits until it, or another, is back.
+    pub(crate) fn combo_stake(&self, p: u8, i: usize) -> f32 {
+        let m = &self.bf[i];
+        if m.blank { return 0.0 }
+        let left = if self.is_commander(m) { 0.75 } else { 0.15 };
+        3.0 * self.deck(p).combos.iter().map(|&k| &self.db.combos[k]).filter(|c| c.need.iter().any(|n| n.cards.contains(&m.card))).map(|c| {
+            let l = c.need.len() as f32;
+            let (mut with, mut without) = (0.0, 0.0);
+            for n in &c.need {
+                let (v, id) = self.piece(p, n);
+                with += v;
+                without += if id == Some(m.id) { v.min(left) } else { v };
+            }
+            c.worth * ((with / l).powi(3) - (without / l).powi(3))
+        }).fold(0.0, f32::max)
+    }
     pub fn combo_ready(&self, p: u8, k: usize) -> bool {
         let c = &self.db.combos[k];
         if !c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) { return false }

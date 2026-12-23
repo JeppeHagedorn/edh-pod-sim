@@ -147,7 +147,7 @@ impl Game {
     /// For the pilot: what q could attack p with in its next turn.
     pub(crate) fn threats(&self, q: u8, p: u8) -> Vec<(i32, u64)> {
         let strength = self.strength(q);
-        let hit = |m: &Perm| (m.p * strength * self.combat_times(m.id, Some(p)) * if m.kw & DOUBLE != 0 { 2 } else { 1 }, m.kw);
+        let hit = |m: &Perm| (self.fells(p, m, m.p * strength * self.combat_times(m.id, Some(p)) * if m.kw & DOUBLE != 0 { 2 } else { 1 }), m.kw);
         let round = |m: &&Perm| self.def(m.card).roams && !m.blank && m.p > 0 && m.kw & CANT_ATTACK == 0;
         let fair = |m: &Perm| self.opps(q).iter().any(|&o| self.may_attack(m, o));
         let lent: Vec<&Perm> = self.bf.iter().filter(round).filter(|m| fair(m)).collect();

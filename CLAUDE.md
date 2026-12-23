@@ -65,3 +65,12 @@
 - No end in sight: `play` stops a game without a winner once more than 150 permanents have been on the battlefield for eight turns (Satya's copies against Pariah
   on one of his own indestructible creatures). A combo entry that makes tokens needs a limit on all creature tokens, not on that token's name: others may turn them
   into something else. Where a game hangs: `gdb -p PID -batch -ex bt` (the release build has line numbers).
+- Waste found by watching Brago, Alexios, Gornog and Hermes, and what it became:
+  - A flicker loop that only pays for itself grows (`loop_grows`): lands and Treasures pay for what gives everything flash, then for one more mana source.
+    `keep_for_loop` keeps that mana before the attack, `leaves` digs deeper into the library while it is still looking. A copy has as many targets as the original.
+  - `combo_stake`: a combo piece on the battlefield costs more to lose in combat. `flick_only` ends with the trigger it was for.
+  - `attack_first`: a sorcery that takes away creatures ready to attack waits for the second main phase; `awaits` keeps its mana in combat.
+  - Floating mana is worth what it buys (`ritual` in `ranked`). A chump block on a trampler saves only its toughness. `fells`: the last of 21 damage from any commander.
+  - Goaded by its own controller: no penalty (Spectacular Showdown). Treasures beyond eight count little.
+  - Dropped: casting cheap low-value permanents (Torpor Orb, Swiftfoot Boots) with spare mana: 0.0 to +0.3 points. Life counted towards 21 from Alexios (`life_left`,
+    as for a voltron commander): Alexios -10 points, because everyone then saw 29 life at most.
