@@ -915,6 +915,7 @@ impl Game {
         let Some(h) = self.pl[p as usize].hand.iter().position(|&c| self.def(c).r.summer) else { return false };
         let a = Action::Cast(From::Hand(h), 0);
         if !self.legal(p, a) { return false }
+        if self.is_human(p) { let by = self.pl[p as usize].hand[h]; if !self.human_shields(p, by, a) { return false } }
         say!(self, "  {} responds:", self.name(p));
         let keep = std::mem::take(&mut self.chosen);
         self.act(p, a);

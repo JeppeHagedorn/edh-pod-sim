@@ -1,0 +1,404 @@
+//! A person's answers at instant speed: counterspells, saving what is about to go, stopping a combo, fights and the end of a
+//! turn. Each window offers what the rules allow and the person can pay for, says what is happening, and has the pilot's answer
+//! as its hint. What aims at the person (`human_answer` with `direct`) is asked even while they pass.
+use super::*;
+use crate::human::When;
+use crate::say;
+
+type Blocks<'a> = Option<&'a [(u32, u8, Vec<u32>)]>;
+
+impl Game {
+    /// Is there a person at this table? (not in copies)
+    pub(super) fn seated(&self) -> bool { self.human.as_ref().is_some_and(|h| h.seat < 200) }
+    fn person(&self) -> Option<u8> { self.human.as_ref().map(|h| h.seat).filter(|&q| (q as usize) < self.pl.len() && self.depth == 0 && self.pl[q as usize].alive) }
+    /// Player q's, seen by the person: "your ", "P2 giada's ".
+    fn whose(&self, q: u8) -> String { if self.is_human(q) { "your ".into() } else { format!("{}'s ", self.name(q)) } }
+    fn named(&self, id: u32) -> &'static str { self.idx(id).map_or("?", |i| self.def(self.bf[i].card).name.as_str()) }
+    /// "A, B, C and 2 more"
+    fn listed(&self, ids: &[u32]) -> String {
+        let mut n: Vec<&str> = vec![];
+        for &x in ids { let x = self.named(x); if !n.contains(&x) { n.push(x) } }
+        let more = n.len().saturating_sub(4);
+        n.truncate(4);
+        if more > 0 { return format!("{} and {more} more", n.join(", ")) }
+        match n.split_last() { Some((l, r)) if !r.is_empty() => format!("{} and {l}", r.join(", ")), Some((l, _)) => l.to_string(), None => String::new() }
+    }
+
+    // ---- spells on the stack
+    /// With a person at the table a spell's one target is chosen as it is cast, so that the question can name it and it stays.
+    pub(super) fn declare(&mut self) {
+        if !self.seated() || self.depth > 0 { return }
+        let Some(s) = self.stack.last().copied() else { return };
+        if s.target.is_some() || self.is_human(s.ctrl) { return }
+        let d = self.def(s.card);
+        let t = match d.r.equip.as_ref().filter(|q| q.aura.is_some()) {
+            Some(q) => self.pick_aura_target(s.ctrl, q, 0).map(|i| self.bf[i].id),
+            None if d.types & (INSTANT | SORCERY) != 0 => self.other_targets(s.ctrl).map(|t| t.0),
+            None => None,
+        };
+        if let Some(s) = self.stack.last_mut() { s.target = t }
+    }
+    /// "P2 giada casts Murder on your Ornithopter", and whether it is aimed at the person.
+    fn told(&self, q: u8, p: u8, card: CardId, x: i32) -> (String, bool) {
+        let d = self.def(card);
+        let mut s = format!("{} {}", if p == q { "You".into() } else { self.name(p) }, if p == q { "cast " } else { "casts " }) + &d.name;
+        if d.cost.x > 0 { s += &format!(" (X = {x})") }
+        let n = self.stack.len();
+        let Some(top) = self.stack.last().filter(|s| s.card == card && s.ctrl == p) else { return (s, false) };
+        if let (Some(o), true) = (n.checked_sub(2).map(|k| self.stack[k]), d.r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }))) {
+            return (format!("{s} on {}{}", self.whose(o.ctrl), self.def(o.card).name), o.ctrl == q);
+        }
+        let Some(t) = top.target else { return (s, false) };
+        if t & PLAYER != 0 {
+            let o = (t & !PLAYER) as u8;
+            return (format!("{s} on {}", if o == q { "you".into() } else { self.name(o) }), o == q);
+        }
+        let Some(i) = self.idx(t) else { return (s, false) };
+        let o = self.bf[i].ctrl;
+        (format!("{s} on {}{}", if o == p && p != q { "their own ".into() } else { self.whose(o) }, self.named(t)), o == q && p != q)
+    }
+    /// Everything of q's that counters this spell of p's.
+    fn answers(&self, q: u8, p: u8, v: &View) -> Vec<Action> {
+        let h = &self.pl[q as usize].hand;
+        let mut seen: Vec<CardId> = vec![];
+        let mut out: Vec<Action> = vec![];
+        for (k, &c) in h.iter().enumerate() {
+            let d = self.def(c);
+            if seen.contains(&c) || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) { continue }
+            seen.push(c);
+            if self.legal(q, Action::Cast(From::Hand(k), 0)) { out.push(Action::Cast(From::Hand(k), 0)) }
+        }
+        out.extend(self.counter_ability(q, v));
+        out
+    }
+    /// The person may counter p's spell. None: it goes on to the next player; else whether it is countered for good.
+    pub(super) fn human_counter(&mut self, q: u8, p: u8, card: CardId, x: i32, v: &View) -> Option<bool> {
+        for _ in 0..20 {
+            let (title, direct) = self.told(q, p, card, x);
+            let a = self.human_answer(q, &title, Some(card), direct, |g| g.answers(q, p, v), |g, _| {
+                let counter = |c: CardId| g.def(c).r.spell.iter().find_map(|f| match f { Fx::Counter { answer, .. } => Some(*answer), _ => None });
+                let back = |of: bool| of && v.types & INSTANT != 0 && counter(card).is_some();
+                let wants = |b: bool| if b { g.wants_back(q) } else { g.wants_counter(q, p, card, x) };
+                if let Some(h) = g.counterspell(q, p, v) {
+                    let k = g.pl[q as usize].hand[h];
+                    if !(g.pl[p as usize].veiled && g.def(k).colors & 6 != 0) && wants(back(counter(k) == Some(true))) { return Action::Cast(From::Hand(h), 0) }
+                }
+                g.counter_ability(q, v).filter(|_| wants(back(true))).unwrap_or(Action::Pass)
+            })?;
+            say!(self, "  {} responds:", self.name(q));
+            let Action::Cast(From::Hand(h), _) = a else { self.act(q, a); return Some(true) };
+            let k = self.pl[q as usize].hand[h];
+            self.act(q, a);
+            if self.over { return None }
+            if !self.fizzled && self.veil_answers(p, k) { continue }
+            if !self.fizzled && self.summer_answers(p) { return Some(false) }
+            if !self.fizzled && !self.pays_off(q, k, p) { return Some(true) }
+        }
+        None
+    }
+    /// The person's own spell was just countered (`by`): something that takes the counterspell's effect away?
+    pub(super) fn human_shields(&mut self, p: u8, by: CardId, a: Action) -> bool {
+        let top = self.stack.last().filter(|s| s.ctrl == p).map(|s| s.card);
+        let title = format!("{} counters {}", self.def(by).name, top.map_or("your spell".into(), |c| format!("your {}", self.def(c).name)));
+        self.human_answer(p, &title, Some(by), true, |_| vec![a], |_, _| a).is_some()
+    }
+    /// The person may copy or turn the spell on top of the stack.
+    pub(super) fn human_copies(&mut self, q: u8) {
+        for _ in 0..10 {
+            let Some(top) = self.stack.last().copied() else { return };
+            let (title, direct) = self.told(q, top.ctrl, top.card, top.x);
+            let Some(a) = self.human_answer(q, &title, Some(top.card), direct, |g| g.copiers(q), |g, acts| g.best_copy(q, &top, acts[1..].to_vec()).unwrap_or(Action::Pass)) else { return };
+            if top.ctrl != q { say!(self, " {} in response:", self.name(q)) }
+            self.act(q, a);
+        }
+    }
+
+    // ---- what is about to go
+    /// These permanents are about to go (`doom`: how, None: something else): the person's window, if some are theirs.
+    pub(super) fn human_wipe(&mut self, me: u8, ids: &[u32], how: Option<How>, kill: &dyn Fn(&mut Game)) {
+        let Some(q) = self.person().filter(|&q| q != me) else { return };
+        let mine: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == q)).collect();
+        if mine.is_empty() { return }
+        (self.doom, self.sweep) = (how, true);
+        self.human_rescue(q, &mine, Some(kill));
+        (self.doom, self.sweep) = (None, false);
+    }
+    /// Asked about these already, or not worth a question.
+    pub(super) fn heed(&mut self, ids: &[u32]) { if let Some(h) = &mut self.human { h.heard = ids.to_vec() } }
+    /// q's permanents are the target of something harmful, or about to go: everything at hand that saves them or still uses them.
+    pub(super) fn human_rescue(&mut self, q: u8, ids: &[u32], kill: Option<&dyn Fn(&mut Game)>) {
+        let Some(by) = self.human.as_ref().map(|h| h.by) else { return };
+        if kill.is_none() && self.human.as_mut().is_some_and(|h| std::mem::take(&mut h.heard) == ids) { return }
+        // (a target given to the spell that is resolving isn't one for the answer)
+        let (force, doom, sweep, src_of, by_spell, by_colors) = (self.force.take(), self.doom, self.sweep, self.src_of, self.by_spell, self.by_colors);
+        for _ in 0..20 {
+            let left: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == q && !(doom == Some(How::Destroy) && self.bf[i].kw & INDESTRUCTIBLE != 0))).collect();
+            if left.is_empty() || self.over { break }
+            let who = by.map_or("Something".into(), |(c, p)| format!("{}{}", if p == q { "Your ".into() } else { self.whose(p) }, self.def(c).name));
+            let title = match doom {
+                Some(How::Bounce) => format!("{who} would return {} to hand", self.listed(&left)),
+                Some(h) => format!("{who} would {} {}", match h { How::Destroy => "destroy", How::Exile | How::ExileUntil => "exile", How::Sacrifice => "make you sacrifice", _ => "take away" }, self.listed(&left)),
+                None => format!("{who} is aimed at {}", self.listed(&left)),
+            };
+            let Some(a) = self.human_answer(q, &title, by.map(|b| b.0), true, |g| g.rescues(q, &left), |g, acts| g.best_rescue(q, &left, &acts[1..], kill)) else { break };
+            let was: Vec<(bool, u64)> = left.iter().map(|&x| self.idx(x).map_or((false, 0), |i| (true, self.bf[i].kw))).collect();
+            let sac = self.is_last_use(a);
+            self.rescue(q, a, &left);
+            (self.doom, self.sweep, self.src_of, self.by_spell, self.by_colors) = (doom, sweep, src_of, by_spell, by_colors);
+            // saved (or some of them): enough. After a sacrifice there may be more to use
+            let now: Vec<(bool, u64)> = left.iter().map(|&x| self.idx(x).map_or((false, 0), |i| (true, self.bf[i].kw))).collect();
+            if !sac && now != was || self.pl[q as usize].veiled { break }
+        }
+        self.force = force;
+        if kill.is_some() && !sweep { self.heed(ids) }
+        if let Some(h) = &mut self.human { h.by = by }
+    }
+    /// One of the plays of `last_uses` (a sacrifice or an ability of what goes), not one that saves it as a whole.
+    fn is_last_use(&self, a: Action) -> bool {
+        let Action::Ability(id, k, _) = a else { return false };
+        !self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Blink | Fx::BounceOwn { .. } | Fx::Remove { how: How::Bounce, .. } | Fx::Shelter { .. })))
+    }
+    fn worth_most(&self, ids: &[u32]) -> Vec<u32> {
+        let mut v: Vec<(f32, u32)> = ids.iter().filter_map(|&x| Some((self.perm_value(self.idx(x)?), x))).collect();
+        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.into_iter().map(|x| x.1).collect()
+    }
+    fn flickers(&self, card: CardId) -> bool { self.def(card).r.spell.iter().any(|x| matches!(x, Fx::Flicker { .. })) }
+    fn rescues(&self, q: u8, ids: &[u32]) -> Vec<Action> {
+        let mut out = self.last_uses(q, ids);
+        let h = &self.pl[q as usize].hand;
+        if self.doom == Some(How::Destroy) && ids.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0 && !self.def(self.bf[i].card).token && self.bf[i].kw & INDESTRUCTIBLE == 0)) {
+            out.extend(self.rebounders(q).into_iter().map(|k| Action::Cast(From::Hand(k), 0)));
+        }
+        let real = |i: usize| !self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).token && !self.bf[i].copy;
+        for (k, &c) in h.iter().enumerate() {
+            let fits = |later: bool| self.def(c).r.spell.iter().any(|x| matches!(x, Fx::Flicker { f, later: l, .. } if (*l || !later) && ids.iter().any(|&x| self.idx(x).is_some_and(|i| real(i) && self.targetable(i, q) && self.fits(f, &self.view(i), q, 0)))));
+            if self.def(c).types & INSTANT != 0 && fits(self.sweep) && self.legal(q, Action::Cast(From::Hand(k), 0)) { out.push(Action::Cast(From::Hand(k), 0)) }
+        }
+        if let ([id], false) = (ids, self.sweep) {
+            let i = self.idx(*id).unwrap();
+            if real(i) {
+                let v = self.view(i);
+                for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
+                    for (k, a) in self.def(m.card).r.act.iter().enumerate() {
+                        let own = m.id == *id;
+                        let ok = match a.fx.first() {
+                            Some(Fx::Blink | Fx::Remove { how: How::Bounce, to: Sel::Src }) => own,
+                            Some(Fx::BounceOwn { f }) => !own && self.fits(f, &v, q, m.id),
+                            Some(Fx::Remove { how: How::Bounce, to: Sel::Target(_) }) => !own && a.sac,
+                            _ => false,
+                        };
+                        if ok && self.legal(q, Action::Ability(m.id, k as u8, 0)) { out.push(Action::Ability(m.id, k as u8, 0)) }
+                    }
+                }
+            }
+            if self.any.wear { out.extend(self.sheltered(*id).map(|x| x.0)) }
+        }
+        // what protects: each card for everything if it covers everything, else for each of the best
+        let dark = self.aiming || self.by_spell && self.by_colors & 6 != 0;
+        for k in self.protectors(q) {
+            let r = &self.def(h[k]).r;
+            let own = r.protect.0 & !(INDESTRUCTIBLE | LIFELINK) != 0 || r.protect_counters > 0;
+            for x in self.worth_most(ids).into_iter().filter(|&x| {
+                let i = self.idx(x).unwrap();
+                (own || self.doom == Some(How::Destroy)) && self.saves(h[k], i) && (r.veil.is_empty() || dark && !self.sweep && self.bf[i].types & CREATURE != 0)
+                    && r.protect_f.as_ref().map_or(true, |f| self.fits(f, &self.view(i), q, 0))
+            }).take(if r.protect_all || !r.veil.is_empty() { 1 } else { 6 }) { out.push(Action::Protect(k, x)) }
+        }
+        // (two copies of a card are one choice)
+        let first = |k: usize| h.iter().position(|&c| c == h[k]).unwrap();
+        let mut seen: Vec<Action> = vec![];
+        out.retain(|a| {
+            let a = match *a { Action::Cast(From::Hand(k), x) => Action::Cast(From::Hand(first(k)), x), Action::Protect(k, x) => Action::Protect(first(k), x), a => a };
+            let new = !seen.contains(&a);
+            seen.push(a);
+            new
+        });
+        out
+    }
+    /// What the pilot does: a sacrifice or an ability if that gains something, else the first thing that saves the best of them.
+    fn best_rescue(&self, q: u8, ids: &[u32], acts: &[Action], kill: Option<&dyn Fn(&mut Game)>) -> Action {
+        let uses: Vec<Action> = acts.iter().copied().filter(|&a| self.is_last_use(a)).collect();
+        if let Some(a) = kill.filter(|_| !uses.is_empty()).and_then(|k| self.last_use(q, ids, k, uses)) { return a }
+        let best = self.worth_most(ids)[0];
+        let value = self.perm_value(self.idx(best).unwrap());
+        for &a in acts.iter().filter(|&&a| !self.is_last_use(a)) {
+            let ok = match a {
+                Action::Protect(_, x) => x == best && value >= 5.0,
+                Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { ids.iter().filter_map(|&x| self.idx(x)).map(|i| self.perm_value(i)).sum::<f32>() >= 6.0 } else { value >= 5.0 },
+                Action::Cast(..) => ids.iter().any(|&x| self.worth_rebound(q, x, a)),
+                Action::Ability(id, ..) => id == best || value >= 6.0,
+                _ => false,
+            };
+            if ok { return a }
+        }
+        Action::Pass
+    }
+    fn rescue(&mut self, q: u8, a: Action, ids: &[u32]) {
+        let best = self.worth_most(ids)[0];
+        match a {
+            Action::Protect(..) => self.act(q, a),
+            Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { self.aside(q, k, ids) } else { self.flick_out(q, k, best); },
+            Action::Cast(..) => {
+                // the one that comes back
+                let of: Vec<usize> = ids.iter().filter_map(|&x| self.idx(x)).filter(|&i| self.bf[i].types & CREATURE != 0 && !self.def(self.bf[i].card).token).collect();
+                let Some(i) = self.choose_perm(q, "Which one comes back?", None, false, |_| of.clone(), |g| of.iter().copied().max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))) else { return };
+                say!(self, "  {} responds:", self.name(q));
+                self.aim = Some(self.bf[i].id);
+                self.act(q, a);
+                self.aim = None;
+            }
+            Action::Ability(s, k, _) => {
+                let ab = self.idx(s).and_then(|i| self.act_at(i, k)).unwrap();
+                match ab.fx.first() {
+                    Some(Fx::BounceOwn { .. } | Fx::Remove { how: How::Bounce, to: Sel::Target(_) }) if s != best && !self.is_last_use(a) => self.bounce_with(q, s, ab, best),
+                    Some(Fx::Shelter { .. }) => { self.shelter(best); }
+                    _ => {
+                        say!(self, "  {} responds:", self.name(q));
+                        self.dying = ids.to_vec();
+                        self.act(q, a);
+                        self.dying.clear();
+                    }
+                }
+            }
+            _ => self.act(q, a),
+        }
+    }
+
+    // ---- combos
+    /// The person's answers to a combo: (play, the piece it takes away). Tried out, like the pilots do.
+    fn breakers(&self, q: u8, p: u8, ids: &[u32]) -> Vec<(Action, u32)> {
+        let mut out = vec![];
+        for a in self.actions(q, true) {
+            if matches!(a, Action::Combo(_) | Action::Loop) { continue }
+            for &id in ids {
+                if !self.idx(id).is_some_and(|i| self.targetable(i, q)) { continue }
+                let mut g = self.probe();
+                if let Action::Cast(..) = a { g.aim = Some(id) } else { g.force = Some(id) }
+                g.act(q, a);
+                if !g.idx(id).map_or(false, |i| g.bf[i].ctrl == p && !g.bf[i].blank) { out.push((a, id)) }
+            }
+        }
+        out
+    }
+    pub(super) fn human_breaks(&mut self, q: u8, p: u8, ids: &[u32], wants: &dyn Fn(&Game, u8) -> bool) -> bool {
+        let title = format!("{} goes for a combo with {}", self.name(p), self.listed(ids));
+        let about = ids.first().and_then(|&x| self.idx(x)).map(|i| self.bf[i].card);
+        // a loop comes by here every round: a no counts for the turn
+        if self.human.as_ref().is_some_and(|h| h.let_go.contains(&(self.turn, title.clone()))) { return false }
+        for _ in 0..10 {
+            let all = if self.over || self.deaf(q) { return false } else { self.breakers(q, p, ids) };
+            let mut acts: Vec<Action> = vec![];
+            for x in &all { if !acts.contains(&x.0) { acts.push(x.0) } }
+            let asked = !acts.is_empty();
+            let Some(a) = self.human_answer(q, &title, about, true, |_| acts, |g, acts| if wants(g, q) { acts[1..].iter().copied().find(|a| matches!(a, Action::Cast(From::Hand(_), _))).unwrap_or(Action::Pass) } else { Action::Pass }) else {
+                let turn = self.turn;
+                if let Some(h) = self.human.as_mut().filter(|_| asked) { h.let_go.push((turn, title)) }
+                return false;
+            };
+            let of: Vec<u32> = all.iter().filter(|x| x.0 == a).map(|x| x.1).collect();
+            let i = self.choose_perm(q, "Which piece?", about, false, |g| of.iter().filter_map(|&x| g.idx(x)).collect(), |g| g.idx(of[0]));
+            let Some(i) = i.filter(|_| !self.over) else { return false };
+            let (id, tapped) = (self.bf[i].id, self.bf[i].tapped);
+            say!(self, " {} in response:", self.name(q));
+            if let Action::Cast(..) = a { self.aim = Some(id) } else { self.force = Some(id) }
+            self.act(q, a);
+            (self.aim, self.force) = (None, None);
+            if self.idx(id).map_or(true, |i| self.bf[i].ctrl != p || self.bf[i].blank || self.bf[i].tapped && !tapped) { return true }
+        }
+        false
+    }
+
+    /// Of a person's choices (`Pass` first) those that a pilot would try: without every other X, sacrifice and target.
+    fn brief(&self, q: u8, acts: &[Action]) -> Vec<Action> {
+        let (all, few) = (self.actions(q, true), self.actions_of(q, true, false));
+        acts[1..].iter().copied().filter(|a| few.contains(a) || !all.contains(a)).collect()
+    }
+
+    // ---- combat
+    /// Does this play change the fight? (Tried on a copy: other players' creatures, the person's own fighters, a new blocker.)
+    fn stirs(&self, q: u8, a: Action, blocks: Blocks) -> bool {
+        match a {
+            Action::Protect(..) | Action::Cast(_, SNEAK) => return true,
+            Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.combat) => return true,
+            _ => {}
+        }
+        let mut g = self.probe();
+        g.act(q, a);
+        g.settle();
+        if g.over { return true }
+        let fights = |m: &Perm| m.attacking.is_some() || blocks.is_some_and(|b| b.iter().any(|x| x.2.contains(&m.id)));
+        self.bf.iter().filter(|m| m.types & CREATURE != 0).any(|m| {
+            let n = g.idx(m.id).map(|i| &g.bf[i]);
+            if m.ctrl != q { return n.map_or(true, |n| n.ctrl != m.ctrl || (n.p, n.t, n.dmg, n.kw) != (m.p, m.t, m.dmg, m.kw) || n.tapped != m.tapped) }
+            // before blocks it is too early to make one's own bigger
+            fights(m) && match n { None => blocks.is_some(), Some(n) => n.kw & !m.kw != 0 || blocks.is_some() && (n.p, n.t) != (m.p, m.t) }
+        }) || blocks.is_none() && self.bf.iter().any(|m| m.attacking == Some(q)) && g.bf.iter().any(|m| m.ctrl == q && m.types & CREATURE != 0 && !m.tapped && self.idx(m.id).is_none())
+    }
+    /// The person's instants in a fight: before and after blocks in their own, after blocks and from hand only in others'.
+    pub fn human_tricks(&mut self, q: u8, blocks: Blocks) {
+        let p = self.active;
+        let part = q == p || self.bf.iter().any(|m| m.attacking == Some(q));
+        if self.depth > 0 || !part && blocks.is_none() { return }
+        let when = if blocks.is_some() { "after blocks" } else { "before blocks" };
+        for _ in 0..40 {
+            if self.over || !self.bf.iter().any(|m| m.attacking.is_some()) { return }
+            let title = if q == p { format!("Your attack, {when}") } else if part { format!("{} attacks you, {when}", self.name(p)) } else {
+                let mut at: Vec<u8> = self.bf.iter().filter_map(|m| m.attacking).collect();
+                at.sort();
+                at.dedup();
+                format!("{} attacks {}, {when}", self.name(p), at.iter().map(|&o| self.name(o)).collect::<Vec<_>>().join(" and "))
+            };
+            let a = self.human_act(q, When::Tricks, &title, None, |g| {
+                let mut v = vec![];
+                for a in g.tricks(q, blocks) { if !v.contains(&a) { v.push(a) } }
+                if v.iter().any(|&a| (part || g.from_hand_now(a)) && g.stirs(q, a, blocks)) { v } else { vec![] }
+            }, |g, acts| g.best_trick(q, blocks, g.brief(q, acts).into_iter().filter(|&a| !g.later_card(q, a)
+                // (the pilot keeps these for after blocks)
+                && !(blocks.is_none() && matches!(a, Action::Cast(f, x) if x == HALF || g.from_card(q, f).is_some_and(|c| g.def(c).r.trick)))).collect()).unwrap_or(Action::Pass));
+            let Some(a) = a else { return };
+            if q != p { say!(self, " {} during combat:", self.name(q)) }
+            self.act(q, a);
+        }
+    }
+    fn from_hand_now(&self, a: Action) -> bool { matches!(a, Action::Cast(..) | Action::HandAbility(..) | Action::HandAbilityX(..)) }
+    /// A card whose effect comes at the end step: the pilot has its own window for it.
+    fn later_card(&self, q: u8, a: Action) -> bool { matches!(a, Action::Cast(f, _) if self.from_card(q, f).is_some_and(|c| self.def(c).r.before_end)) }
+
+    // ---- the end of a turn
+    /// At the end of an opponent's turn: what is in hand, and before the person's own turn also what their permanents can do.
+    /// (A sacrifice alone doesn't raise the question, nor a card that only protects.)
+    pub fn human_end(&mut self, p: u8) {
+        let last = self.opps(self.active).first() == Some(&p);
+        let title = format!("The end of {}turn", self.whose(self.active));
+        for _ in 0..20 {
+            let a = self.human_act(p, When::End, &title, None, |g| {
+                let v = g.actions(p, true);
+                let opens = |a: &Action| match *a {
+                    Action::Cast(f, _) => g.from_card(p, f).is_some_and(|c| g.def(c).r.protect.0 == 0),
+                    Action::Ability(id, k, _) => last && g.idx(id).and_then(|i| g.act_at(i, k)).is_some_and(|a| a.sac_f.is_none()),
+                    _ => true,
+                };
+                if v.iter().any(opens) { v } else { vec![] }
+            }, |g, acts| g.ranked(p, g.brief(p, acts).into_iter().filter(|&a| !g.later_card(p, a)).collect()).first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1));
+            let Some(a) = a else { return };
+            say!(self, " {} at the end of the turn:", self.name(p));
+            self.act(p, a);
+        }
+    }
+    /// Just before the end step of the turn before the person's: instants whose effect comes there.
+    pub(super) fn human_before_end(&mut self, p: u8) {
+        let title = format!("Before the end step of {}turn", self.whose(self.active));
+        let acts = |g: &Game| g.actions(p, true).into_iter().filter(|&a| g.later_card(p, a)).collect::<Vec<_>>();
+        let hint = |g: &Game, acts: &[Action]| {
+            let mut g = g.probe();
+            (g.depth, g.ending) = (0, true);
+            let ok: Vec<Action> = g.actions(p, true).into_iter().filter(|a| acts.contains(a)).collect();
+            g.ranked(p, ok).first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1)
+        };
+        while let Some(a) = self.human_act(p, When::End, &title, None, acts, hint) {
+            say!(self, " {} before the end step:", self.name(p));
+            self.act(p, a);
+        }
+    }
+}

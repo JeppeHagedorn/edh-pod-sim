@@ -32,7 +32,10 @@ node tools/check_site.mjs                                         # the built en
 node tools/play_page.mjs --pod sai,wort,brago,giada --seed 5       # a whole game in the browser by the suggestions (Playwright)
 ```
 In your seat you decide the opening hand, main phases, attacks, blocks, discards, targets of removal and damage, modes and
-searches; what isn't asked yet (instants at other times, tricks, some choices of single cards) is the pilot's.
+searches, optional costs and nearly every other choice, and everything at instant speed: counterspells, saving what is about to
+go, answers to a combo, fights before and after blocks, the end of the others' turns. It asks only when there is a real choice and
+a play you can pay for. You can pass for the turn, until your next turn (what aims at you still asks), or whatever happens. The
+pilot taps your mana, orders triggers and runs a loop that you start.
 What can be chosen is lit on the table and in your hand; the suggestion is one click. Keys: Space the main button, H the suggestion, U undo,
 E end the turn, A all attack, 1-9 the options, Esc clear. A long press (or a click on a card that isn't lit) reads a card.
 Pilots: quick, or Monte Carlo (24 playouts per option at the table; 12 in Odds, for every seat or for one deck). Monte

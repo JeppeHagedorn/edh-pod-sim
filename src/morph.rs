@@ -182,6 +182,7 @@ impl Game {
                 let n = self.num(tough, c);
                 let mut ids = self.each(f, c);
                 ids.retain(|&id| self.bf[self.idx(id).unwrap()].t <= n);
+                self.human_wipe(me, &ids, Some(*how), &|g| g.leave_together(&ids, *how));
                 self.leave_together(&ids, *how);
             }
             Fx::DrawLater => self.draws.push(me),
@@ -334,7 +335,7 @@ impl Game {
             self.countered_by = Some((q, *exile));
             let Some(n) = unless else { return false };
             let cost = self.tax(q, k, n);
-            if !self.can_pay(p, &cost, None, 0) { return false }
+            if !self.can_pay(p, &cost, None, 0) || self.is_human(p) && !self.choose_may(p, &format!("Pay {} so that your spell isn't countered?", cost.g), Some(k), |_| true) { return false }
             say!(self, "    {} pays {}", self.name(p), cost.g);
             self.pay(p, &cost, None, 0);
             self.countered_by = None;
@@ -388,7 +389,8 @@ impl Game {
     pub(super) fn before_end_step(&mut self) {
         if self.over { return }
         let Some(&p) = self.opps(self.active).first() else { return };
-        if self.is_human(p) || !self.pl[p as usize].hand.iter().any(|&k| self.def(k).r.before_end) { return }
+        if self.is_human(p) { return self.human_before_end(p) }
+        if !self.pl[p as usize].hand.iter().any(|&k| self.def(k).r.before_end) { return }
         self.ending = true;
         let r = self.ranked(p, self.actions(p, true).into_iter().filter(|a| matches!(a, Action::Cast(..))).collect());
         self.ending = false;
@@ -401,9 +403,9 @@ impl Game {
     }
     /// Is this the moment the pilot has in mind for the card? (A person decides alone.)
     pub(crate) fn time_for(&self, p: u8, c: CardId, instant: bool) -> bool {
+        if self.is_human(p) && !self.ending { return true }
         let r = &self.def(c).r;
         if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
-        if self.is_human(p) { return true }
         if let Some(k) = &r.wait { if !self.cond(k, &self.ctx(p, self.card_view(c, p))) { return false } }
         true
     }

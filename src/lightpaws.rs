@@ -243,25 +243,30 @@ impl Game {
     }
     /// Mother of Runes and the like in response.
     pub(super) fn shelter(&mut self, id: u32) -> bool {
-        let Some((colors, _)) = self.src_of else { return false };
+        let Some((act, color)) = self.sheltered(id) else { return false };
+        let q = self.bf[self.idx(id).unwrap()].ctrl;
+        say!(self, "  {} responds:", self.name(q));
+        (self.aura_to, self.aura_color) = (Some(id), Some(color));
+        self.act(q, act);
+        (self.aura_to, self.aura_color) = (None, None);
+        true
+    }
+    /// The ability that does it, and the colour.
+    pub(super) fn sheltered(&self, id: u32) -> Option<(Action, u8)> {
+        let (colors, _) = self.src_of?;
         let i = self.idx(id).unwrap();
         let q = self.bf[i].ctrl;
-        if self.sweep || self.bf[i].types & CREATURE == 0 { return false }
+        if self.sweep || self.bf[i].types & CREATURE == 0 { return None }
         for m in self.bf.iter().filter(|m| m.ctrl == q && !m.tapped) {
             for (k, a) in self.def(m.card).r.act.iter().enumerate() {
                 let Some(Fx::Shelter { f, colorless, skitter }) = a.fx.first() else { continue };
                 if !self.fits(f, &self.view(i), q, m.id) || self.bf[i].kw & SHROUD != 0 { continue }
                 let color = if *skitter { (colors != 0).then(|| 1 << colors.trailing_zeros()) } else if colors == 0 { colorless.then_some(32) } else { self.guard_for(i, "") };
                 let act = Action::Ability(m.id, k as u8, 0);
-                let Some(color) = color.filter(|_| self.legal(q, act)) else { continue };
-                say!(self, "  {} responds:", self.name(q));
-                (self.aura_to, self.aura_color) = (Some(id), Some(color));
-                self.act(q, act);
-                (self.aura_to, self.aura_color) = (None, None);
-                return true;
+                if let Some(color) = color.filter(|_| self.legal(q, act)) { return Some((act, color)) }
             }
         }
-        false
+        None
     }
 
     // ---- effects
@@ -456,6 +461,7 @@ impl Game {
     pub fn attach_next(&mut self, id: u32) { self.aura_to = Some(id) }
     /// a harmful spell of `by` aims at permanent i (`src_of`: what it is); None: it does nothing
     pub fn aimed_at(&mut self, i: usize, by: u8) -> Option<usize> { self.targeted(i, by) }
+    pub fn broken(&mut self, p: u8, ids: &[u32]) -> bool { self.breaks(p, ids, &|_, _| true) }
     pub fn cast_for_free(&mut self, p: u8, card: CardId) { self.cast_free(p, card, p, After::Graveyard, false, false) }
     pub fn castable_from(&self, p: u8, name: &str, z: Place) -> bool { self.may_cast(p, self.db.index[name], Some(z)) }
 }

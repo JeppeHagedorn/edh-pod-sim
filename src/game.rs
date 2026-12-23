@@ -8,6 +8,8 @@ use crate::human::{cost_text, no_yes, or_none, yes_no, Pick, COLOUR_NAMES};
 #[path = "spells.rs"]
 mod spells;
 pub use spells::*;
+#[path = "respond.rs"]
+mod respond;
 #[path = "warriors.rs"]
 mod warriors;
 #[path = "lightpaws.rs"]
@@ -2671,6 +2673,11 @@ impl Game {
     /// `by` targets permanent i with something harmful: ward, a protective instant in response, "becomes the target"
     /// triggers. Where it is now, or None if the spell does nothing to it.
     fn targeted(&mut self, i: usize, by: u8) -> Option<usize> {
+        let at = self.targeted_by(i, by);
+        self.heed(&[]);
+        at
+    }
+    fn targeted_by(&mut self, i: usize, by: u8) -> Option<usize> {
         let (id, q) = (self.bf[i].id, self.bf[i].ctrl);
         if q == by { return Some(i) }
         let dark = self.by_spell && self.by_colors & 6 != 0;
@@ -2701,6 +2708,7 @@ impl Game {
     fn respond_protect(&mut self, id: u32) {
         let Some(i) = self.idx(id) else { return };
         let q = self.bf[i].ctrl;
+        if self.is_human(q) { return if !self.sweep { self.human_rescue(q, &[id], None) } }
         if self.depth == 0 && (self.escape(i) || self.flicker_away(id)) { return }
         if self.depth > 0 || self.perm_value(i) < 5.0 { return }
         if self.any.wear && self.shelter(id) { return }
@@ -2715,14 +2723,18 @@ impl Game {
             .find(|(k, a)| a.sac && matches!(a.fx.first(), Some(Fx::Remove { how: How::Bounce, to: Sel::Target(_) })) && self.legal(q, Action::Ability(m.id, *k as u8, 0)))
             .map(|(_, a)| (m.id, a)));
         if let Some((s, a)) = save {
-            let v = self.view(self.idx(s).unwrap());
-            say!(self, "  {} saves {} with {}", self.name(q), self.def(self.bf[i].card).name, self.def(v.card).name);
-            let cost = self.act_cost(q, a, v, 0);
-            self.pay(q, &cost, Some(&v), s);
-            if let Some(i) = self.idx(s) { self.leave(i, How::Sacrifice) }
-            if let Some(i) = self.idx(id) { self.leave(i, How::Bounce) }
-            self.refresh();
+            self.bounce_with(q, s, a, id);
         }
+    }
+    /// Ability `a` of q's permanent s returns this one to hand.
+    fn bounce_with(&mut self, q: u8, s: u32, a: &'static Act, id: u32) {
+        let (v, sv) = (self.view(self.idx(id).unwrap()), self.view(self.idx(s).unwrap()));
+        say!(self, "  {} saves {} with {}", self.name(q), self.def(v.card).name, self.def(sv.card).name);
+        let cost = self.act_cost(q, a, sv, 0);
+        self.pay(q, &cost, Some(&sv), s);
+        if let Some(j) = self.idx(s) { self.bf[j].tapped |= a.tap; if a.sac { self.leave(j, How::Sacrifice) } }
+        if let Some(i) = self.idx(id) { self.leave(i, How::Bounce) }
+        self.refresh();
     }
     /// It gets out of the way itself (Aethergeode Miner, Aethertide Whale), or something returns it to hand (Decoction Module).
     fn escape(&mut self, i: usize) -> bool {
@@ -2740,63 +2752,66 @@ impl Game {
             .find(|(k, a)| matches!(a.fx.first(), Some(Fx::BounceOwn { f }) if self.fits(f, &v, q, m.id)) && self.legal(q, Action::Ability(m.id, *k as u8, 0)))
             .map(|(_, a)| (m.id, a)));
         let Some((s, a)) = by else { return false };
-        let j = self.idx(s).unwrap();
-        let sv = self.view(j);
-        say!(self, "  {} saves {} with {}", self.name(q), self.def(v.card).name, self.def(sv.card).name);
-        let cost = self.act_cost(q, a, sv, 0);
-        self.pay(q, &cost, Some(&sv), s);
-        if let Some(j) = self.idx(s) { self.bf[j].tapped |= a.tap }
-        if let Some(i) = self.idx(id) { self.leave(i, How::Bounce) }
-        self.refresh();
+        self.bounce_with(q, s, a, id);
         true
     }
     /// q's permanents `doomed` are about to go (`kill`): sacrifice them to something first, or use what they can still
     /// do, if that leaves q better off. Real games and playouts only, like `respond_protect`.
     fn respond_sac(&mut self, q: u8, doomed: &[u32], kill: &dyn Fn(&mut Game)) {
         if self.depth > 0 || !self.pl[q as usize].alive { return }
+        if self.is_human(q) { return self.human_rescue(q, doomed, Some(kill)) }
         for _ in 0..8 {
-            let mut acts: Vec<Action> = vec![];
-            for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
-                for (k, a) in self.acts(m).iter().enumerate() {
-                    if a.sorcery || a.combat || a.cost.x > 0 { continue }
-                    let own = doomed.contains(&m.id);
-                    let mut xs = vec![];
-                    // regeneration: at any other one's cost
-                    if let (Some(Fx::Regenerate { .. }), false) = (a.fx.first(), own) {
-                        match &a.sac_f { Some(f) => xs.extend(self.fodder(q, f, m.id).iter().find(|x| !doomed.contains(x)).map(|&x| x as i32)), None if a.tap || a.sac => xs.push(0), None => {} }
-                    }
-                    if let Some(f) = &a.sac_f {
-                        let v = self.fodder(q, f, m.id);
-                        if matches!(f.n, Num::Lit(1)) {
-                            xs.extend(v.iter().filter(|x| own || doomed.contains(x)).take(4).map(|&x| x as i32));
-                            // the best of the doomed too
-                            if let Some(&x) = v.iter().rev().find(|x| doomed.contains(x)) { if !xs.contains(&(x as i32)) { xs.push(x as i32) } }
-                        } else if own { xs.push(0) }
-                    } else if own && (a.tap || a.sac) { xs.push(0) }
-                    for x in xs {
-                        let act = Action::Ability(m.id, k as u8, x);
-                        if self.legal(q, act) { acts.push(act) }
-                    }
-                }
-            }
+            let acts = self.last_uses(q, doomed);
             if acts.is_empty() { return }
-            let w = self.weights(q);
-            let after = |a: Action| {
-                let mut g = self.probe();
-                g.dying = doomed.to_vec();
-                g.act(q, a);
-                kill(&mut g);
-                g.settle();
-                g.score(q, &w)
-            };
-            let base = after(Action::Pass);
-            let best = acts.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
-            if best.0 <= base + 0.3 { return }
+            let Some(a) = self.last_use(q, doomed, kill, acts) else { return };
             say!(self, "  {} responds:", self.name(q));
             self.dying = doomed.to_vec();
-            self.act(q, best.1);
+            self.act(q, a);
             self.dying.clear();
         }
+    }
+    /// What can be sacrificed of the doomed, and what they can still do.
+    fn last_uses(&self, q: u8, doomed: &[u32]) -> Vec<Action> {
+        let mut acts: Vec<Action> = vec![];
+        for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
+            for (k, a) in self.acts(m).iter().enumerate() {
+                if a.sorcery || a.combat || a.cost.x > 0 { continue }
+                let own = doomed.contains(&m.id);
+                let mut xs = vec![];
+                // regeneration: at any other one's cost
+                if let (Some(Fx::Regenerate { .. }), false) = (a.fx.first(), own) {
+                    match &a.sac_f { Some(f) => xs.extend(self.fodder(q, f, m.id).iter().find(|x| !doomed.contains(x)).map(|&x| x as i32)), None if a.tap || a.sac => xs.push(0), None => {} }
+                }
+                if let Some(f) = &a.sac_f {
+                    let v = self.fodder(q, f, m.id);
+                    if matches!(f.n, Num::Lit(1)) {
+                        xs.extend(v.iter().filter(|x| own || doomed.contains(x)).take(4).map(|&x| x as i32));
+                        // the best of the doomed too
+                        if let Some(&x) = v.iter().rev().find(|x| doomed.contains(x)) { if !xs.contains(&(x as i32)) { xs.push(x as i32) } }
+                    } else if own { xs.push(0) }
+                } else if own && (a.tap || a.sac) { xs.push(0) }
+                for x in xs {
+                    let act = Action::Ability(m.id, k as u8, x);
+                    if self.legal(q, act) { acts.push(act) }
+                }
+            }
+        }
+        acts
+    }
+    /// The best of them, if it leaves q better off.
+    fn last_use(&self, q: u8, doomed: &[u32], kill: &dyn Fn(&mut Game), acts: Vec<Action>) -> Option<Action> {
+        let w = self.weights(q);
+        let after = |a: Action| {
+            let mut g = self.probe();
+            g.dying = doomed.to_vec();
+            g.act(q, a);
+            kill(&mut g);
+            g.settle();
+            g.score(q, &w)
+        };
+        let base = after(Action::Pass);
+        let best = acts.into_iter().map(|a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+        (best.0 > base + 0.3).then_some(best.1)
     }
     /// Protective instants in q's hand it can cast, the cheapest first.
     pub fn protectors(&self, q: u8) -> Vec<usize> {
@@ -2855,6 +2870,7 @@ impl Game {
         let me = c.ctrl;
         self.by_spell = c.src.id == 0;
         self.by_colors = c.src.colors;
+        if let Some(h) = &mut self.human { h.by = Some((c.src.card, me)) }
         match fx {
             Fx::Damage { n, to, by_it } => {
                 let n = self.num(n, c);
@@ -2863,10 +2879,14 @@ impl Game {
                     Sel::Opps | Sel::Players | Sel::You | Sel::ThatPlayer | Sel::OtherOpps | Sel::ItsController => {
                         for q in self.players(to, c) { self.dmg_player(q, n, &from, false) }
                     }
-                    Sel::Each(f) => for id in self.each(f, c) {
-                        let i = self.idx(id).unwrap();
-                        self.dmg_perm(i, n, &from);
-                    },
+                    Sel::Each(f) => {
+                        let ids = self.each(f, c);
+                        if self.seated() {
+                            let dies: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0 && (self.bf[i].dmg + n >= self.bf[i].t || from.kw & DEATHTOUCH != 0))).collect();
+                            self.human_wipe(me, &dies, Some(How::Destroy), &|g| for &x in &ids { if let Some(i) = g.idx(x) { g.dmg_perm(i, n, &from) } });
+                        }
+                        for id in ids { if let Some(i) = self.idx(id) { self.dmg_perm(i, n, &from) } }
+                    }
                     Sel::RandomOpp => {
                         let o = self.opps(me);
                         if o.is_empty() { return }
@@ -2885,7 +2905,17 @@ impl Game {
                             c.used.push(self.bf[i].id);
                             c.it = self.view(i);
                             let (id, q) = (self.bf[i].id, self.bf[i].ctrl);
-                            if q != me && self.bf[i].types & CREATURE != 0 && self.bf[i].dmg + n >= self.bf[i].t { self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.go(i, How::Destroy) }); self.save(q, id) }
+                            if self.seated() {
+                                self.force = None;
+                                let lethal = self.bf[i].types & CREATURE == 0 || self.bf[i].dmg + n >= self.bf[i].t || from.kw & DEATHTOUCH != 0;
+                                if q != me && self.is_human(q) {
+                                    self.doom = Some(How::Destroy);
+                                    if lethal { self.human_rescue(q, &[id], Some(&|g: &mut Game| if let Some(i) = g.idx(id) { g.dmg_perm(i, n, &from) })) } else { self.heed(&[id]) }
+                                    self.doom = None;
+                                }
+                            }
+                            let Some(i) = self.idx(id) else { return };
+                            if q != me && !self.is_human(q) && self.bf[i].types & CREATURE != 0 && self.bf[i].dmg + n >= self.bf[i].t { self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.go(i, How::Destroy) }); self.save(q, id) }
                             if let Some(i) = self.idx(id).and_then(|i| { self.doom = Some(How::Destroy); let k = self.targeted(i, me); self.doom = None; k }) { self.dmg_perm(i, n, &from) }
                         }
                         None => {}
@@ -2903,6 +2933,8 @@ impl Game {
                 if matches!(to, Sel::Each(_)) && *how == How::Destroy && self.depth == 0 {
                     self.sweeping = true;
                     for q in 0..self.pl.len() as u8 {
+                        // (a person's window is the one below)
+                        if self.is_human(q) { continue }
                         self.step_aside(q, &ids);
                         let best = ids.iter().filter_map(|&x| self.idx(x)).filter(|&i| self.bf[i].ctrl == q).max_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b)));
                         if let Some(i) = best { let id = self.bf[i].id; (self.doom, self.sweep) = (Some(*how), true); self.respond_protect(id); (self.doom, self.sweep) = (None, false); self.save(q, id) }
@@ -2912,14 +2944,17 @@ impl Game {
                 if let (Sel::Each(f), 0) = (to, self.depth) {
                     for q in 0..self.pl.len() as u8 {
                         let mine: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).map_or(false, |i| self.bf[i].ctrl == q)).collect();
-                        if mine.is_empty() { continue }
+                        if mine.is_empty() || q == me && self.is_human(q) { continue }
                         let (ctrl, src, that) = (c.ctrl, c.src, c.that);
+                        let person = self.is_human(q);
+                        if person { (self.doom, self.sweep) = (Some(*how), true) }
                         self.respond_sac(q, &mine, &|g| {
                             let c = Ctx { ctrl, src, it: src, that, x: 0, n: 0, used: vec![], counting: false };
                             for id in g.each(f, &c) {
                                 if let Some(i) = g.idx(id) { if !(*how == How::Destroy && g.bf[i].kw & INDESTRUCTIBLE != 0) { g.go(i, *how) } }
                             }
                         });
+                        if person { (self.doom, self.sweep) = (None, false) }
                     }
                 }
                 if matches!(to, Sel::Each(_)) && matches!(how, How::Destroy | How::Exile | How::Sacrifice | How::Bounce) {
@@ -2934,7 +2969,9 @@ impl Game {
                     c.used.push(id);
                     if matches!(to, Sel::Target(_) | Sel::Defending(_)) {
                         let q = self.bf[i].ctrl;
+                        if self.seated() { (self.force, self.doom) = (None, Some(*how)) }
                         if q != me { self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.go(i, *how) }) }
+                        self.doom = None;
                         if q != me && *how == How::Destroy { self.save(q, id) }
                         let Some(j) = self.idx(id) else { self.pl[me as usize].no_target = true; continue };
                         i = j;
@@ -3005,7 +3042,12 @@ impl Game {
             Fx::Pump { p, t, kw, to, brief } => {
                 let (p, t) = (self.num(p, c), self.num(t, c));
                 let title = self.titled(me, || if p == 0 && t == 0 { "Which # gets the ability until end of turn?".into() } else { format!("Which # gets {p:+}/{t:+}?") });
-                for id in self.aim_perms(&title, to, c) {
+                let ids = self.aim_perms(&title, to, c);
+                if t < 0 && matches!(to, Sel::Each(_)) && self.seated() {
+                    let dies: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0 && self.bf[i].t + t <= self.bf[i].dmg)).collect();
+                    self.human_wipe(me, &dies, None, &|g| for &x in &ids { if let Some(i) = g.idx(x) { g.bf[i].tp += p; g.bf[i].tt += t } });
+                }
+                for id in ids {
                     if let Some(i) = self.idx(id) {
                         self.bf[i].tp += p;
                         self.bf[i].tt += t;
@@ -4621,6 +4663,7 @@ impl Game {
                 }
                 let v = self.spell_view(card, p, if d.cost.x > 0 { x } else { 0 }, matches!(f, From::Hand(_)));
                 self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: self.aim.take() });
+                self.declare();
                 if self.countered(p, card, x) {
                     let (by, exile) = self.countered_by.take().unwrap_or((p, false));
                     let steals = self.has(by, |r| r.steal_countered);
@@ -4644,8 +4687,11 @@ impl Game {
                     self.from_hand = v.from_hand;
                     self.force = top.and_then(|s| s.target);
                     self.aims_anew();
+                    let aura = self.force.is_some() && self.seated() && d.r.equip.as_ref().is_some_and(|q| q.aura.is_some());
+                    if aura { self.aura_to = self.force.take() }
                     self.resolve_to(p, card, x, haste, owner, After::Graveyard);
                     (self.force, self.sacked) = (None, None);
+                    if aura { self.aura_to = None }
                     if flash { if let Some(k) = self.pl[owner as usize].gy.iter().rposition(|&c| c == card) { self.pl[owner as usize].gy.remove(k); self.pl[owner as usize].gone.push(card) } }
                     self.settle();
                     self.fizzled = false;
@@ -4784,6 +4830,7 @@ impl Game {
         if self.def(card).kw & UNCOUNTERABLE != 0 || self.depth > 0 || sure || self.pl[p as usize].veil || self.has(p, |r| r.sure_spells) { return false }
         let v = self.spell_view(card, p, x, false);
         for q in self.opps(p) {
+            if self.is_human(q) { if let Some(x) = self.human_counter(q, p, card, x, &v) { return x } continue }
             while let Some(h) = self.counterspell(q, p, &v) {
                 let k = self.pl[q as usize].hand[h];
                 let back = v.types & INSTANT != 0 && self.def(card).r.spell.iter().any(|f| matches!(f, Fx::Counter { .. })) && self.def(k).r.spell.iter().any(|f| matches!(f, Fx::Counter { answer: true, .. }));

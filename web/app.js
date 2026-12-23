@@ -196,7 +196,7 @@ async function fetchGame(from = 0) {
   if (!from) { G.snaps = [r.first]; G.log = []; }
   G.log.length = r.from; G.snaps.length = r.from + 1;
   G.log.push(...r.log); G.snaps.push(...r.snaps);
-  Object.assign(G, { seats: r.seats, names: r.names, me: r.human, ask: r.ask?.ask === "think" ? null : r.ask, thinking: r.ask?.ask === "think", tape: r.tape || [], winner: r.winner, done: !r.ask });
+  Object.assign(G, { seats: r.seats, names: r.names, me: r.human, ask: r.ask?.ask === "think" ? null : r.ask, fights: r.fights ?? [], thinking: r.ask?.ask === "think", tape: r.tape || [], winner: r.winner, done: !r.ask });
   G.slug = r.seats.map((k) => G.pod[k]);
   G.label = G.slug.map((s, p) => short(s) + (G.slug.filter((x) => x === s).length > 1 ? ` ${p + 1}` : ""));
   // the names worth linking in the log, longest first
@@ -381,7 +381,7 @@ async function undo() {
   try { await fetchGame(); G.logged = 0; $("#log").innerHTML = ""; G.prev = null; go(G.log.length); thinkOn(); } catch (e) { toast(e.message); } finally { G.busy = false; }
 }
 Seat = (await import("./seat.js" + V)).makeSeat({
-  $, $$, esc, img, art, face, cname, say, plain, redraw, undo, read, send: move,
+  $, $$, esc, img, art, face, cname, say, plain, redraw, undo, read, send: move, fights: () => G.fights,
   label: (p) => G.label[p],
   deckArt: Object.assign((p) => art(D[G.slug[p]].commander), { commander: (p) => D[G.slug[p]].commander }),
   rules: Object.assign((s) => pips(esc(s)), { text: (name) => oracle[name]?.text ?? "" }),

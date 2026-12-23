@@ -334,7 +334,11 @@ impl Game {
         let h = &self.pl[q as usize].hand;
         let k = (0..h.len()).filter(|&k| self.def(h[k]).types & INSTANT != 0 && self.def(h[k]).r.spell.iter().any(|x| matches!(x, Fx::Flicker { f, .. } if self.fits(f, &v, q, 0))))
             .filter(|&k| self.legal(q, Action::Cast(From::Hand(k), 0))).min_by_key(|&k| self.def(h[k]).mv);
-        let Some(k) = k else { return false };
+        k.is_some_and(|k| self.flick_out(q, k, id))
+    }
+    /// Card k in q's hand flickers this permanent.
+    pub(super) fn flick_out(&mut self, q: u8, k: usize, id: u32) -> bool {
+        let Some(i) = self.idx(id) else { return false };
         // Ghostly Flicker takes something else as well
         let two = self.def(self.pl[q as usize].hand[k]).r.spell.iter().any(|x| matches!(x, Fx::Flicker { n: 2, .. }));
         let mut only = vec![id];
@@ -351,12 +355,19 @@ impl Game {
     }
     /// Eerie Interlude in response to a sweeper: every creature that would go steps aside.
     pub(super) fn step_aside(&mut self, q: u8, ids: &[u32]) {
-        let mine: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == q && self.bf[i].types & CREATURE != 0 && self.bf[i].kw & INDESTRUCTIBLE == 0
-            && self.targetable(i, q) && !self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).token && !self.bf[i].copy)).collect();
+        let mine = self.aside_of(q, ids);
         if mine.iter().map(|&x| self.perm_value(self.idx(x).unwrap())).sum::<f32>() < 6.0 { return }
         let h = &self.pl[q as usize].hand;
         let k = (0..h.len()).find(|&k| self.def(h[k]).r.spell.iter().any(|x| matches!(x, Fx::Flicker { later: true, .. })) && self.legal(q, Action::Cast(From::Hand(k), 0)));
-        let Some(k) = k else { return };
+        if let Some(k) = k { self.aside(q, k, ids) }
+    }
+    fn aside_of(&self, q: u8, ids: &[u32]) -> Vec<u32> {
+        ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == q && self.bf[i].types & CREATURE != 0 && self.bf[i].kw & INDESTRUCTIBLE == 0
+            && self.targetable(i, q) && !self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).token && !self.bf[i].copy)).collect()
+    }
+    /// Card k in q's hand is Eerie Interlude.
+    pub(super) fn aside(&mut self, q: u8, k: usize, ids: &[u32]) {
+        let mine = self.aside_of(q, ids);
         say!(self, "  {} responds:", self.name(q));
         let card = self.pl[q as usize].hand[k];
         let cost = self.spell_cost(q, card, From::Hand(k), 0);
@@ -787,13 +798,15 @@ impl Game {
         let mask = |c: CardId| self.def(c).r.mana.iter().fold(0, |k, a| k | self.makes(p, a));
         self.color_gain(p, mask(back)) > self.color_gain(p, mask(front))
     }
+    pub(super) fn counter_ability(&self, q: u8, v: &View) -> Option<Action> {
+        self.bf.iter().filter(|m| m.ctrl == q && !m.blank).find_map(|m| {
+            let k = self.def(m.card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Counter { f, .. }) if self.fits(f, v, q, m.id)))?;
+            Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(q, a))
+        })
+    }
     /// q counters p's spell with an ability of a permanent (Glen Elendra Archmage).
     pub(super) fn counter_by_ability(&mut self, q: u8, p: u8, card: CardId, x: i32, v: &View) -> bool {
-        let find = |g: &Game| g.bf.iter().filter(|m| m.ctrl == q && !m.blank).find_map(|m| {
-            let k = g.def(m.card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Counter { f, .. }) if g.fits(f, v, q, m.id)))?;
-            Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| g.legal(q, a))
-        });
-        let Some(a) = find(self) else { return false };
+        let Some(a) = self.counter_ability(q, v) else { return false };
         let back = v.types & INSTANT != 0 && self.def(card).r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
         if !(if back { self.wants_back(q) } else { self.wants_counter(q, p, card, x) }) { return false }
         say!(self, "  {} responds:", self.name(q));

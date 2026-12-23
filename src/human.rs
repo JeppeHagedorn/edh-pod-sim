@@ -34,7 +34,8 @@ pub enum Move {
     #[serde(rename = "block")]
     Block(Vec<(u32, u32)>),
 }
-/// How long "act" and "attack" questions stay away (blocks and choices are still asked).
+/// How long "act" and "attack" questions stay away. Blocks and choices are still asked, and what aims at the person (`human_answer`)
+/// except with `All`; the answer `Turn` or `Mine` to such a question silences those too for the turn.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 pub enum Pause {
     /// the rest of this turn, whosever it is
@@ -43,6 +44,9 @@ pub enum Pause {
     /// until the person's next turn
     #[serde(rename = "mine")]
     Mine,
+    /// the same, and not even asked about what aims at the person or theirs
+    #[serde(rename = "all")]
+    All,
 }
 /// Something that can be chosen.
 #[derive(Clone, Debug, PartialEq)]
@@ -86,7 +90,7 @@ pub struct Choice {
     pub card: Option<CardId>,
     /// the permanent it belongs to (0: none)
     pub on: u32,
-    /// the permanent it goes on (0: none)
+    /// the permanent it goes on, or that is sacrificed or tapped for it (0: none)
     pub to: u32,
     pub cost: i32,
     /// "X = 3", "kicked", ...
@@ -124,6 +128,8 @@ pub struct Human {
     /// the log and the table up to the question
     pub log: Vec<String>,
     pub snaps: Vec<Snap>,
+    /// who is blocked by whom then
+    pub fights: Vec<(u32, Vec<u32>)>,
     /// passed until then, and the turn it was said
     pub skip: Option<(Pause, u32)>,
     /// `Move::Same`: the turn, title, card, options and answer
@@ -134,18 +140,27 @@ pub struct Human {
     pub aimed: Vec<(CardId, String, u32)>,
     /// a loop or combo of the person's runs by itself
     pub busy: bool,
+    /// passed even on what aims at the person, for this turn
+    pub deaf: u32,
+    /// whose effect is being carried out, permanents the person was just asked about, combos let go (turn, question)
+    pub by: Option<(CardId, u8)>,
+    pub heard: Vec<u32>,
+    pub let_go: Vec<(u32, String)>,
     /// tests: answers by itself, and keeps the questions
     pub auto: Option<(Auto, Vec<Ask>)>,
 }
 #[derive(Clone)]
-pub enum Auto { Hints, Random(Rng) }
+pub enum Auto { Hints, Random(Rng),
+    /// plays lands only and says no to every instant: the most questions
+    Holds }
 impl Human {
     pub fn new(seat: u8, moves: Vec<Move>) -> Human {
-        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, auto: None }
+        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, by: None, heard: vec![], let_go: vec![], auto: None }
     }
 }
 impl Auto {
     fn answer(&mut self, a: &Ask) -> Move {
+        if let (Auto::Holds, Ask::Act { choices, .. }) = (&*self, a) { return Move::Act(choices.iter().position(|c| c.kind == "land").unwrap_or(0)) }
         let Auto::Random(r) = self else { return a.hint() };
         match a {
             Ask::Act { choices, .. } => match r.below(40) { 0 => Move::Pass(Pause::Turn), 1 => Move::Pass(Pause::Mine), 2..=9 => Move::Act(0), _ => Move::Act(r.below(choices.len())) },
@@ -232,8 +247,9 @@ impl Game {
         if self.halted() { return }
         let s = self.snap();
         let (log, snaps) = (self.log.take().unwrap_or_default(), self.snaps.take().unwrap_or_default());
+        let fights = self.fights.clone();
         let h = self.human.as_mut().unwrap();
-        (h.ask, h.log, h.snaps) = (Some(ask), log, snaps);
+        (h.ask, h.log, h.snaps, h.fights) = (Some(ask), log, snaps, fights);
         h.snaps.push(s);
         self.over = true;
     }
@@ -475,6 +491,8 @@ impl Game {
     pub fn aim_perms(&mut self, title: &str, to: &Sel, c: &Ctx) -> Vec<u32> {
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return self.sel_perms(to, c) };
         if self.over || !self.is_human(c.ctrl) { return self.sel_perms(to, c) }
+        // (one chosen before it was cast: the piece of a combo)
+        if let Some(i) = self.force.and_then(|t| self.idx(t)).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id)) { return vec![self.bf[i].id] }
         let key = format!("{to:?}");
         if let Some(x) = self.human.as_ref().and_then(|h| h.aimed.iter().find(|x| x.0 == c.src.card && x.1 == key)) { return vec![x.2] }
         let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, c.ctrl) && g.fits_at(f, i, c.ctrl, c.src.id) && (matches!(to, Sel::Target(_)) || g.bf[i].ctrl == c.that)).collect();
@@ -750,12 +768,29 @@ impl Game {
     // ---- plays
     /// Has the person passed for now?
     pub fn skips(&self, p: u8) -> bool {
-        self.is_human(p) && self.human.as_ref().and_then(|h| h.skip).is_some_and(|(u, t)| self.turn == t || u == Pause::Mine && self.active != p)
+        self.is_human(p) && self.human.as_ref().and_then(|h| h.skip).is_some_and(|(u, t)| self.turn == t || u != Pause::Turn && self.active != p)
+    }
+    /// Has the person passed even on what aims at them?
+    pub fn deaf(&self, p: u8) -> bool {
+        self.human.as_ref().is_some_and(|h| h.deaf == self.turn || h.skip.is_some_and(|s| s.0 == Pause::All)) && self.skips(p)
     }
     /// One play for the person, or none: ask again after it for the next one. Not asked when there is nothing to do or the
     /// person has passed for longer. `acts` without `Pass`; `hint` gets the choices with `Pass` first.
     pub fn human_act(&mut self, p: u8, when: When, title: &str, about: Option<CardId>, acts: impl FnOnce(&Game) -> Vec<Action>, hint: impl FnOnce(&Game, &[Action]) -> Action) -> Option<Action> {
-        if self.over || !self.pl[p as usize].alive || !self.is_human(p) || self.skips(p) { return None }
+        if self.skips(p) { return None }
+        self.act_or_pass(p, when, title, about, acts, hint)
+    }
+    /// A window to respond to something. `direct`: it aims at the person or theirs, so it is asked even while they pass.
+    pub fn human_answer(&mut self, p: u8, title: &str, about: Option<CardId>, direct: bool, acts: impl FnOnce(&Game) -> Vec<Action>, hint: impl FnOnce(&Game, &[Action]) -> Action) -> Option<Action> {
+        if if direct { self.deaf(p) } else { self.skips(p) } { return None }
+        let at = self.human.as_ref().map_or(0, |h| h.next);
+        let a = self.act_or_pass(p, When::Respond, title, about, acts, hint);
+        let turn = self.turn;
+        if let Some(h) = self.human.as_mut().filter(|h| direct && matches!(h.moves.get(at), Some(Move::Pass(_))) && h.next > at) { h.deaf = turn }
+        a
+    }
+    fn act_or_pass(&mut self, p: u8, when: When, title: &str, about: Option<CardId>, acts: impl FnOnce(&Game) -> Vec<Action>, hint: impl FnOnce(&Game, &[Action]) -> Action) -> Option<Action> {
+        if self.over || !self.pl[p as usize].alive || !self.is_human(p) { return None }
         let mut a = vec![Action::Pass];
         a.extend(acts(self));
         if a.len() == 1 { return None }
@@ -853,7 +888,8 @@ impl Game {
                 if ab.cost.x > 0 || ab.cost.ex || ab.charge_x { how.push(format!("X = {x}")) }
                 if ab.sac_f.is_some() && x > 0 { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }
                 if ab.station { how.push(format!("tapping {}", self.def(self.bf[self.idx(x as u32).unwrap()].card).name)) }
-                new("ability", Some(self.bf[i].card), id, self.act_cost(p, ab, self.view(i), if ab.cost.x > 0 { x } else { 0 }).mv(), how.join(", "))
+                let to = if ab.sac_f.is_some() || ab.station { x.max(0) as u32 } else { 0 };
+                Choice { to, ..new("ability", Some(self.bf[i].card), id, self.act_cost(p, ab, self.view(i), if ab.cost.x > 0 { x } else { 0 }).mv(), how.join(", ")) }
             }
             Action::GyAbility(g, _) => {
                 let c = self.pl[p as usize].gy[g];

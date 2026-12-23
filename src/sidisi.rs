@@ -309,17 +309,25 @@ impl Game {
         true
     }
     /// Instants in p's hand that bring a creature back.
-    fn rebounders(&self, p: u8) -> Vec<usize> {
+    pub(super) fn rebounders(&self, p: u8) -> Vec<usize> {
         let h = &self.pl[p as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).r.spell.iter().any(|f| matches!(f, Fx::Rebound { .. })) && self.legal(p, Action::Cast(From::Hand(k), 0))).collect()
     }
     /// q's creature is about to be destroyed: an instant that brings it back, if that is worth it (real games and playouts only).
     pub(super) fn save(&mut self, q: u8, id: u32) {
-        if self.depth > 0 || !self.pl[q as usize].alive { return }
+        // (a person has been asked: `human_rescue`)
+        if self.depth > 0 || !self.pl[q as usize].alive || self.is_human(q) { return }
         let Some(i) = self.idx(id) else { return };
         if self.bf[i].types & CREATURE == 0 || self.def(self.bf[i].card).token || self.bf[i].kw & INDESTRUCTIBLE != 0 { return }
         let Some(&h) = self.rebounders(q).first() else { return };
         let a = Action::Cast(From::Hand(h), 0);
+        if !self.worth_rebound(q, id, a) { return }
+        say!(self, "  {} responds:", self.name(q));
+        self.aim = Some(id);
+        self.act(q, a);
+        self.aim = None;
+    }
+    pub(super) fn worth_rebound(&self, q: u8, id: u32, a: Action) -> bool {
         let w = self.weights(q);
         let after = |cast: bool| {
             let mut g = self.probe();
@@ -328,11 +336,7 @@ impl Game {
             g.settle();
             g.score(q, &w)
         };
-        if after(true) <= after(false) + 0.3 { return }
-        say!(self, "  {} responds:", self.name(q));
-        self.aim = Some(id);
-        self.act(q, a);
-        self.aim = None;
+        after(true) > after(false) + 0.3
     }
 
     /// The most creatures of q with one creature type in common.

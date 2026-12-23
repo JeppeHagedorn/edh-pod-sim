@@ -5,7 +5,9 @@
 //!            "mc": M, "tape": [...], "think": decisions}}
 //! A game with a seat stops at each of its questions ("ask": act, pick, attack, block; `Ask` in human.rs) and goes on with one move
 //! more: {"act": k}, {"pick": [k...]} (or {"same": [k...]}: the answer to all such questions this turn), {"attack": [[creature, player]...]}, {"block": [[blocker, attacker]...]}: always {ask: hint}; or
-//! {"pass": "turn" | "mine"} in answer to act and attack (nothing more this turn, or until the person's next turn).
+//! {"pass": "turn" | "mine" | "all"} in answer to act and attack: nothing more this turn, or until the person's next turn, but for what
+//! aims at the person ("all": not even that; "turn" or "mine" in answer to such a question: no more of those this turn either).
+//! The answer to a game: the log and the table after each line (from line `from` on), "ask", and "fights": [attacker, [blockers]] at that moment.
 //! M: {"decks": [bool per deck], "rollouts": r} or null: who plays with Monte Carlo. A game stops with "think" when it has
 //! made that many new decisions; the answer's tape goes into the next request.
 //! Decks take their seats as on the command line (rotated by the seed), so a seed is the same game everywhere.
@@ -87,6 +89,7 @@ fn answer(r: Req) -> Result<Value, String> {
             g.mulligans();
             g.play();
             let ask = g.human.as_mut().and_then(|h| h.ask.take());
+            let fights = g.human.as_mut().map(|h| std::mem::take(&mut h.fights));
             let win = if ask.is_some() { None } else { (0..rot.len()).find(|&p| g.over && g.pl[p].alive) };
             let (log, snaps) = if ask.is_some() { let h = g.human.take().unwrap(); (h.log, h.snaps) } else {
                 let last = g.snap();
@@ -97,7 +100,7 @@ fn answer(r: Req) -> Result<Value, String> {
             // the table after a line is how it was at the next one
             let from = from.min(log.len());
             Ok(json!({ "seats": rot, "names": (0..rot.len()).map(|p| g.name(p as u8)).collect::<Vec<_>>(), "human": seat.and_then(|s| rot.iter().position(|&k| k == s)),
-                       "from": from, "log": &log[from..], "snaps": &snaps[from + 1..], "first": if from == 0 { snaps.first() } else { None }, "ask": ask, "tape": g.tape.as_ref().map(|t| &t.done), "winner": win, "turn": g.turn }))
+                       "from": from, "log": &log[from..], "snaps": &snaps[from + 1..], "first": if from == 0 { snaps.first() } else { None }, "ask": ask, "fights": fights, "tape": g.tape.as_ref().map(|t| &t.done), "winner": win, "turn": g.turn }))
         }
     }
 }
