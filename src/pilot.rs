@@ -1048,6 +1048,7 @@ impl Game {
             }
             if a == Action::Pass || self.over { return }
             if self.mc.is_none() && (self.better_after_combat(p, a) || self.better_kept(p, a)) { return }
+            let a = self.stack_first(p, a, &r).unwrap_or(a);
             self.act(p, a);
         }
     }
@@ -1127,6 +1128,8 @@ impl Game {
                 }
                 if left <= 0 && !out.contains(&o) { out.push(o) }
             }
+            // --- wort (an army: everybody at once, a blocker each counted off)
+            if opps.len() > 2 { if let Some(o) = self.kills_all(&mine, &opps) { out.push(o) } }
             let spread: Vec<(u32, u8)> = mine.iter().filter_map(|&i| opps.iter().find(|&&q| safe(i, q)).map(|&q| (self.bf[i].id, q))).collect();
             if !out.contains(&spread) { out.push(spread) }
         }

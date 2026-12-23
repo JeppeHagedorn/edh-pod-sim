@@ -133,10 +133,11 @@ impl Game {
                     if g.idx(id).map_or(false, |i| g.bf[i].ctrl == p && !g.bf[i].blank) { continue }
                     say!(self, " {} in response:", self.name(q));
                     self.aim = Some(id);
+                    let tapped = self.bf[i].tapped;
                     self.act(q, a);
                     self.aim = None;
-                    // it may have been countered, or the piece protected
-                    if self.idx(id).map_or(true, |i| self.bf[i].ctrl != p || self.bf[i].blank) { return true }
+                    // it may have been countered, or the piece protected (regeneration taps it)
+                    if self.idx(id).map_or(true, |i| self.bf[i].ctrl != p || self.bf[i].blank || self.bf[i].tapped && !tapped) { return true }
                     break;
                 }
             }
@@ -145,7 +146,9 @@ impl Game {
     }
     /// How near a player is to a combo, for the pilot: the last pieces count most.
     pub fn combo_value(&self, p: u8) -> f32 {
-        self.deck(p).combos.iter().map(|&k| {
+        static M: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+        let ab = *M.get_or_init(|| std::env::var("ABW").ok().and_then(|x| x.parse().ok()).unwrap_or(1.0));
+        ab * self.deck(p).combos.iter().map(|&k| {
             let c = &self.db.combos[k];
             let have: f32 = c.need.iter().map(|n| self.piece(p, n).0).sum::<f32>() / c.need.len() as f32;
             c.worth * have * have * have

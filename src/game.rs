@@ -3815,7 +3815,7 @@ impl Game {
                 let jump = matches!(f, From::Gy(_)) && self.pl[p as usize].jump.contains(&card);
                 let hand = self.pl[p as usize].hand.len() as i32 - matches!(f, From::Hand(_)) as i32 - jump as i32;
                 d.types & LAND == 0 && (hand >= d.r.discard_cost || d.r.or_life > 0 && self.pl[p as usize].life > d.r.or_life)
-                    && self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), 0)
+                    && self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), self.spent_twice(card, x))
             }
             Action::Ability(id, k, x) => {
                 let Some(i) = self.idx(id) else { return false };
@@ -3953,7 +3953,7 @@ impl Game {
                 self.copies_paid = 0;
                 let (before, delved) = (self.casts, self.delve_cards(p, card, f, x));
                 let had = self.pl[p as usize].energy;
-                let mut haste = self.pay(p, &cost, Some(&v), 0);
+                let mut haste = self.pay(p, &cost, Some(&v), self.spent_twice(card, x));
                 haste |= f == From::Top && self.has(p, |r| r.cast_top.is_some() && !r.top_acts);
                 if let (1, Some(k)) = (x, &d.r.alt) {
                     let n = self.num(&k.tap.n, &self.ctx(p, v)) as usize;
@@ -4576,6 +4576,8 @@ impl Game {
                     continue;
                 };
                 let v = self.view(i);
+                // Goblin Snowman: no combat damage to it or by it
+                let calm = |m: &Perm| self.def(m.card).r.safe_block && !m.blank;
                 let alive: Vec<usize> = b.iter().filter_map(|&k| self.idx(k)).collect();
                 if v.attacking && deals(&self.bf[i], &struck) {
                     now.push(v.id);
@@ -4584,7 +4586,7 @@ impl Game {
                         let need = if v.kw & DEATHTOUCH != 0 { 1 } else { (self.bf[j].t - self.bf[j].dmg).max(0) };
                         let last = k + 1 == alive.len() && v.kw & TRAMPLE == 0;
                         let n = if last { left } else { left.min(need) };
-                        to_perm.push((self.bf[j].id, n, v));
+                        to_perm.push((self.bf[j].id, if calm(&self.bf[j]) { 0 } else { n }, v));
                         left -= n;
                     }
                     if b.is_empty() || v.kw & TRAMPLE != 0 {
@@ -4599,7 +4601,7 @@ impl Game {
                 for &j in &alive {
                     if deals(&self.bf[j], &struck) {
                         now.push(self.bf[j].id);
-                        to_perm.push((v.id, if self.bf[j].kw & DEALS_NONE != 0 { 0 } else { self.bf[j].p }, self.view(j)));
+                        to_perm.push((v.id, if self.bf[j].kw & DEALS_NONE != 0 || calm(&self.bf[j]) { 0 } else { self.bf[j].p }, self.view(j)));
                     }
                 }
             }

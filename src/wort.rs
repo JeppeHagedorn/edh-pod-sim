@@ -65,6 +65,15 @@ impl Game {
         })
     }
 
+    /// A Treasure sacrificed as a spell's additional cost can't pay for that spell too: which permanent makes no mana for it (0: none).
+    pub(super) fn spent_twice(&self, card: CardId, x: i32) -> u32 {
+        if self.def(card).r.sac_cost.is_none() { return 0 }
+        self.idx(x as u32).filter(|&i| self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac)).map_or(0, |i| self.bf[i].id)
+    }
+
+    #[cfg(test)]
+    pub fn shuffle_all(&mut self, p: u8) { self.shuffle_library(p) }
+
     // ---- regeneration, ward
     /// A regeneration shield is used up instead of i being destroyed.
     pub(super) fn regenerates(&mut self, i: usize) -> bool {
@@ -131,7 +140,7 @@ impl Game {
         if n < 2 { return 0 }
         let mut v: Vec<(f32, usize)> = (0..n).map(|k| (quick(self, k), k)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        if self.depth > 0 || self.playout { return v[0].1 }
+        if self.depth > 0 || self.playout || std::env::var("AB").as_deref() == Ok("quick") { return v[0].1 }
         v.truncate(FINALISTS);
         let seed = self.rng.next();
         let mut best = (f32::MIN, v[0].1);
@@ -152,6 +161,44 @@ impl Game {
         let mut g = self.probe();
         g.stack_top(p, cards);
         g.own(p)
+    }
+    /// Before a spell that takes the top cards of the library: one that puts the right ones there, if there is mana for both.
+    pub fn stack_first(&self, p: u8, a: Action, all: &[(f32, Action)]) -> Option<Action> {
+        let has = |a: Action, ok: fn(&Fx) -> bool| matches!(a, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| self.def(c).r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(ok))));
+        if !has(a, |f| matches!(f, Fx::RevealTake { .. })) { return None }
+        let Action::Cast(from, x) = a else { return None };
+        let card = self.from_card(p, from)?;
+        let w = self.weights(p);
+        let mut now = self.probe();
+        now.act(p, a);
+        let mut best = (now.score(p, &w) + now.prospects(p) + 0.5, None);
+        for &(_, b) in all.iter().filter(|x| has(x.1, |f| matches!(f, Fx::StackLibrary { .. }))) {
+            let mut g = self.probe();
+            g.act(p, b);
+            let Some(h) = g.pl[p as usize].hand.iter().position(|&c| c == card).map(|h| Action::Cast(From::Hand(h), x)).filter(|&h| g.legal(p, h)) else { continue };
+            g.act(p, h);
+            let v = g.score(p, &w) + g.prospects(p);
+            if v > best.0 { best = (v, Some(b)) }
+        }
+        best.1
+    }
+    /// Attackers enough to kill every opponent even if each blocker stops one of the strongest.
+    pub fn kills_all(&self, mine: &[usize], opps: &[u8]) -> Option<Vec<(u32, u8)>> {
+        let mut m: Vec<usize> = mine.iter().copied().filter(|&i| self.bf[i].p > 0).collect();
+        m.sort_by_key(|&i| -self.bf[i].p);
+        let mut left = m.into_iter();
+        let mut out = vec![];
+        for &q in opps {
+            let blockers = self.bf.iter().filter(|b| b.ctrl == q && self.can_block(b, 0)).count();
+            let (mut n, mut life) = (0, self.pl[q as usize].life);
+            while life > 0 {
+                let i = left.next()?;
+                out.push((self.bf[i].id, q));
+                if n >= blockers { life -= self.bf[i].p * self.strength(self.bf[i].ctrl) }
+                n += 1;
+            }
+        }
+        Some(out)
     }
     fn names(&self, cards: &[CardId]) -> String {
         cards.iter().map(|&c| self.def(c).name.as_str()).collect::<Vec<_>>().join(", ")
