@@ -904,3 +904,68 @@ fn a_flash_aura_that_kills_does_not_wait() {
     // 7 in the air
     assert!(t.on(l).contains(&"Feather of Flight"));
 }
+
+// ---- how much there is left to fear
+/// Light-Paws' deck against three times this one.
+fn against(deck: &str) -> T {
+    let k = |s: &str| db().decks.iter().position(|d| d.slug == s).unwrap();
+    let mut g = Game::new(db(), set(), &[k("lightpaws"), k(deck), k(deck), k(deck)], 7);
+    g.turn = 1;
+    g.pl[0].land_drops = 1;
+    T(g)
+}
+#[test]
+fn protection_counts_by_the_colours_at_the_table() {
+    let (black_red, blue_green) = (12, 18);
+    let c = |deck: &str, k: u8| against(deck).0.covered(0, k);
+    assert_eq!((c("wort", black_red), c("wort", blue_green)), (1.0, 0.0));
+    assert_eq!(c("giada", black_red | blue_green), 0.0);
+    // half of Hapatra's colours, but most of her removal is black
+    assert!(c("hapatra", black_red) > 0.6 && c("hapatra", black_red) < 1.0);
+    // a player who is out is nothing to fear
+    let mut t = against("wort");
+    let was = t.0.covered(0, 4);
+    t.0.pl[1].alive = false;
+    assert_eq!(t.0.covered(0, 4), was);
+}
+/// What casting this flash Aura early must gain, with Light-Paws wearing `on`.
+fn must_gain(deck: &str, on: &[&str]) -> f32 {
+    let mut t = against(deck);
+    let l = t.put(0, PAWS, 1);
+    t.wear(0, "Ethereal Armor", l);
+    for a in on { t.wear(0, a, l); }
+    t.put(0, "Snow-Covered Plains", 3);
+    t.lib(0, &["Hyena Umbra", "Snow-Covered Plains", "Snow-Covered Plains"]);
+    t.hand(0, "Feather of Flight");
+    t.0.turn = 9;
+    t.0.patience(0, Action::Cast(From::Hand(0), 0)).unwrap()
+}
+#[test]
+fn less_reason_to_hold_when_the_protection_covers_the_table() {
+    let mask = ["Mask of Law and Grace"];
+    assert!(must_gain("wort", &mask) < 0.5 * must_gain("wort", &[]), "{} {}", must_gain("wort", &mask), must_gain("wort", &[]));
+    // against white it helps nothing: worried as before
+    assert!(must_gain("giada", &mask) > 0.9 * must_gain("giada", &[]));
+    // less worried, not careless: sweepers and edicts are left
+    assert!(must_gain("wort", &mask) > 0.0);
+}
+#[test]
+fn the_ward_stays_on_unless_it_can_come_back() {
+    let mut t = against("wort");
+    let l = t.put(0, PAWS, 1);
+    let w = t.wear(0, "Flickering Ward", l);
+    t.put(0, "Snow-Covered Plains", 1);
+    let a = Action::Ability(w, 0, 0);
+    assert!(t.0.strips(0, a));
+    t.put(0, "Snow-Covered Plains", 1);
+    assert!(!t.0.strips(0, a));
+}
+#[test]
+fn an_answer_that_changes_the_battlefield() {
+    // (an index that was out of date after the search: this game crashed)
+    let k = |s: &str| db().decks.iter().position(|d| d.slug == s).unwrap();
+    let decks: Vec<usize> = (0..4).map(|j| k(["giada", "lightpaws", "hermes", "wort"][(j + 818750) % 4])).collect();
+    let mut g = Game::new(db(), set(), &decks, 818750);
+    g.mulligans();
+    g.play();
+}

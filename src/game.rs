@@ -536,6 +536,10 @@ pub struct Game {
     pub force: Option<u32>,
     /// a volley: whatever the first player may aim at any player hits the second one
     pub volley_at: Option<(u8, u8)>,
+    /// a combo that was started is being answered: it can't be started again in response
+    pub breaking: bool,
+    /// (player, opponent): whom this player's drains with one target are for, while a chain runs
+    pub hunt: Option<(u8, u8)>,
     /// the permanent that the next spell is aimed at
     pub aim: Option<u32>,
     /// the permanent about to be sacrificed as a cost: it can't also be sacrificed for mana
@@ -790,7 +794,7 @@ impl Game {
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
-            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, aim: None, keep: Default::default(),
+            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: None, breaking: false, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
             cast_now: false, sacked: None, land_choice: None, more_mana: false,
@@ -824,7 +828,7 @@ impl Game {
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, stats: self.stats.clone(), mc: self.mc,
             tape: None, playout: self.playout, over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, token_copy: None, declaring: self.declaring, snaps: None, human: None,
-            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, aim: None, keep: Default::default(),
+            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: self.hunt, breaking: self.breaking, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
             cast_now: false, sacked: self.sacked, land_choice: None, more_mana: self.more_mana,
@@ -2226,7 +2230,7 @@ impl Game {
         }
     }
     /// The best matching card in the library; `kind`: only lands making one of these colours.
-    fn search_choice(&self, p: u8, f: &Filter, kind: u8) -> Option<usize> {
+    fn search_choice(&self, p: u8, f: &Filter, kind: u8, there: bool) -> Option<usize> {
         let l = &self.pl[p as usize].library;
         let mut seen: Vec<CardId> = vec![];
         let mut all: Vec<(f32, usize)> = vec![];
@@ -2239,16 +2243,34 @@ impl Game {
             if kind != 0 && mask & kind == 0 { continue }
             all.push((if d.types & LAND != 0 { self.color_gain(p, mask) + if self.pl[p as usize].fees { self.land_worth(p, card) } else { 0.0 } } else { d.mv as f32 + 3.0 * self.combo_gain(p, card) }, k));
         }
-        all.into_iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map(|x| x.1)
+        all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        // of pieces that go straight onto the battlefield, the one with which a combo wins at once
+        if there && self.depth == 0 && !self.playout && all.len() > 1 && !self.deck(p).combos.is_empty() {
+            if let Some(x) = all.iter().take(12).find(|x| self.wins_with(p, x.1)) { return Some(x.1) }
+        }
+        all.first().map(|x| x.1)
+    }
+    /// Does a combo that p can start at once win with this card from the library on the battlefield?
+    fn wins_with(&self, p: u8, k: usize) -> bool {
+        let card = self.pl[p as usize].library[k];
+        let mut l = self.deck(p).combos.iter().copied().filter(|&k| { let c = &self.db.combos[k]; !c.triggered && c.instant && c.need.iter().any(|n| n.cards.contains(&card)) && c.need.iter().all(|n| n.cards.contains(&card) || self.piece(p, n).0 >= 1.0) }).peekable();
+        l.peek().is_some() && {
+            let mut g = self.probe();
+            g.pl[p as usize].library.remove(k);
+            g.place = Some(Place::Library);
+            g.enter(card, p, p, 0, false, false, None);
+            g.settle();
+            l.any(|k| g.legal(p, Action::Combo(k)) && { let mut h = g.probe(); h.act(p, Action::Combo(k)); h.over && h.pl[p as usize].alive })
+        }
     }
     /// The card that p finds: the person's own choice of all that fit (in no order that would tell anything), or none.
-    pub(crate) fn search_pick(&mut self, p: u8, f: &Filter, kind: u8, about: Option<CardId>, title: &str) -> Option<usize> {
-        if self.over || !self.is_human(p) { return self.search_choice(p, f, kind) }
+    pub(crate) fn search_pick(&mut self, p: u8, f: &Filter, kind: u8, about: Option<CardId>, title: &str, there: bool) -> Option<usize> {
+        if self.over || !self.is_human(p) { return self.search_choice(p, f, kind, there) }
         let mut all: Vec<CardId> = self.pl[p as usize].library.iter().copied().skip(self.search_from(p))
             .filter(|&k| self.fits(f, &self.card_view(k, p), p, 0) && (kind == 0 || self.def(k).r.mana.iter().any(|m| mask_of(&m.c) & kind != 0))).collect();
         all.sort_by_key(|&k| (&self.def(k).name, k));
         all.dedup();
-        let k = self.choose_card(p, title, about, true, &all, |g| g.search_choice(p, f, kind).and_then(|k| all.iter().position(|x| *x == g.pl[p as usize].library[k])))?;
+        let k = self.choose_card(p, title, about, true, &all, |g| g.search_choice(p, f, kind, there).and_then(|k| all.iter().position(|x| *x == g.pl[p as usize].library[k])))?;
         self.pl[p as usize].library.iter().rposition(|x| *x == all[k])
     }
     /// Runs the Saga's current chapter; sacrifices it after the last.
@@ -2679,6 +2701,7 @@ impl Game {
             Sel::ThatPlayer => vec![c.that],
             Sel::ItsController => vec![c.it.ctrl],
             Sel::ItsOwner => self.idx(c.it.id).map(|i| self.bf[i].owner).into_iter().collect(),
+            Sel::LowOpp if self.hunted(c.ctrl).is_some() => self.hunted(c.ctrl).into_iter().collect(),
             Sel::LowOpp if self.any.short && self.opps(c.ctrl).iter().any(|&q| self.pl[q as usize].library.len() < 8) => self.opps(c.ctrl).into_iter().min_by_key(|&q| self.pl[q as usize].library.len()).into_iter().collect(),
             Sel::OtherOpps => self.opps(c.ctrl).into_iter().filter(|&q| q != c.that).collect(),
             Sel::LowOpp => self.opps(c.ctrl).into_iter().min_by_key(|&q| self.pl[q as usize].life).into_iter().collect(),
@@ -2729,6 +2752,8 @@ impl Game {
         if self.depth > 0 || self.perm_value(i) < 5.0 { return }
         if self.any.wear && self.shelter(id, false) { return }
         if self.any.voltron && self.find_answer(q, id) { return }
+        // (an answer that didn't do it can have changed the battlefield)
+        let Some(i) = self.idx(id) else { return };
         if self.any.wear && self.shelter(id, true) { return }
         let mut hold = self.protectors(q);
         if self.any.wear { hold.retain(|&h| self.saves(self.pl[q as usize].hand[h], i)) }
@@ -2814,6 +2839,11 @@ impl Game {
                     if self.legal(q, act) { acts.push(act) }
                 }
             }
+        }
+        // a piece of a combo that is there and can start at once: now or never
+        if !self.breaking && !self.deck(q).combos.is_empty() {
+            let gone = |n: &combos::Need| doomed.iter().any(|&x| self.idx(x).is_some_and(|i| n.cards.contains(&self.bf[i].card)));
+            acts.extend(self.deck(q).combos.iter().copied().filter(|&k| { let c = &self.db.combos[k]; c.instant && !c.triggered && c.need.iter().any(gone) && self.combo_ready(q, k) }).map(Action::Combo));
         }
         acts
     }
@@ -3447,7 +3477,7 @@ impl Game {
                 let mut kind = 0;
                 for k in 0..n {
                     let title = if *to == To::Hand { "Put which card from your library into your hand?" } else { "Put which card from your library onto the battlefield?" };
-                    let Some(i) = self.search_pick(me, f, kind, Some(c.src.card), title) else { break };
+                    let Some(i) = self.search_pick(me, f, kind, Some(c.src.card), title, matches!(to, To::Battlefield)) else { break };
                     let card = self.pl[me as usize].library.remove(i);
                     if *alike { kind = self.def(card).r.mana.iter().fold(0, |a, m| a | mask_of(&m.c)) }
                     say!(self, "    finds {}", self.def(card).name);
@@ -4894,7 +4924,7 @@ impl Game {
                     None => self.draw(p, 1),
                     Some(f) => {
                         self.before_search(p);
-                        if let Some(k) = self.search_pick(p, f, 0, Some(card), "Search your library for which card?") {
+                        if let Some(k) = self.search_pick(p, f, 0, Some(card), "Search your library for which card?", false) {
                             let c = self.pl[p as usize].library.remove(k);
                             self.pl[p as usize].hand.push(c);
                         }

@@ -628,3 +628,46 @@ fn whatever_the_loop_casts_is_worth_a_counterspell() {
     t.0.in_loop = true;
     assert!(t.0.wants_counter(1, 0, c, 0));
 }
+
+// ---- blocks only when the damage could kill
+/// Shigeki's side with these creatures at this life, attacked by the first opponent: who blocks each attacker.
+fn defends(life: i32, own: &[&str], att: &[&str], more: impl Fn(&mut T)) -> Vec<Vec<String>> {
+    let mut t = pos(6, &[], &[], "battlefield", own);
+    let mut b: Vec<(u32, u8, Vec<u32>)> = att.iter().map(|n| (t.put(1, n, 1), 0, vec![])).collect();
+    t.0.active = 1;
+    t.0.pl[0].life = life;
+    more(&mut t);
+    t.0.refresh();
+    t.0.choose_blocks(0, &mut b);
+    b.iter().map(|x| x.2.iter().map(|&id| t.0.def(t.0.bf[t.0.idx(id).unwrap()].card).name.clone()).collect()).collect()
+}
+const NONE: Vec<String> = vec![];
+#[test]
+fn no_block_while_the_damage_cannot_kill() {
+    // not even one that looks free, however much else is on the table
+    let b = defends(11, &[KEEPER, "Llanowar Elves"], &["Snake 1/1", "Wickerbough Elder"], |t| { t.put(2, "Dragon 5/5", 4); });
+    assert_eq!(b, [NONE, NONE]);
+}
+#[test]
+fn only_as_many_blocks_as_it_takes_and_the_least_useful_first() {
+    // (the Elder is a 3/3)
+    let own = [KEEPER, "Llanowar Elves", "Squirrel 1/1"];
+    let b = defends(4, &own, &["Snake 1/1", "Wickerbough Elder"], |_| ());
+    assert_eq!(b, [NONE, vec!["Squirrel 1/1".to_string()]]);
+    let b = defends(6, &own, &["Wickerbough Elder"; 3], |_| ());
+    assert_eq!(b.iter().map(|x| x.len()).sum::<usize>(), 2, "{b:?}");
+    assert!(!b.iter().flatten().any(|x| x == KEEPER), "{b:?}");
+}
+#[test]
+fn what_could_still_be_added_counts() {
+    // five damage, and one more for each red mana
+    let own = [KEEPER, "Squirrel 1/1", "Birds of Paradise"];
+    assert_eq!(defends(8, &own, &["Vengeful Firebrand"], |_| ()), [NONE]);
+    assert_eq!(defends(8, &own, &["Vengeful Firebrand"], |t| { t.put(1, "Mountain", 4); })[0], ["Squirrel 1/1"]);
+    // a card and a mana: a trick
+    assert_eq!(defends(6, &own, &["Wickerbough Elder"], |_| ()), [NONE]);
+    assert_eq!(defends(6, &own, &["Wickerbough Elder"], |t| { t.put(1, "Mountain", 1); t.hand(1, "Mountain"); })[0], ["Squirrel 1/1"]);
+    // the last of 21 points from a commander
+    assert_eq!(defends(40, &own, &["Lathliss, Dragon Queen"], |_| ()), [NONE]);
+    assert_eq!(defends(40, &own, &["Lathliss, Dragon Queen"], |t| t.0.pl[0].cmd_dmg[1] = 15)[0], ["Birds of Paradise"]);
+}

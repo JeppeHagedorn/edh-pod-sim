@@ -113,6 +113,61 @@ impl Game {
         }
     }
 
+    // ---- the biggest threat
+    pub(super) fn hunted(&self, p: u8) -> Option<u8> {
+        self.hunt.filter(|h| h.0 == p && h.1 != NOBODY && self.pl[h.1 as usize].alive).map(|h| h.1)
+    }
+    /// Whom p's drain for n with one target is for: a player it kills, else the biggest threat. (A chain that has a plan: `hunt`.)
+    fn drain_target(&self, p: u8, n: i32) -> Option<u8> {
+        let low = || self.opps(p).into_iter().min_by_key(|&q| self.pl[q as usize].life);
+        if self.hunt.is_some_and(|h| h.0 == p) { return self.hunted(p).or_else(low) }
+        let dead: Vec<u8> = self.opps(p).into_iter().filter(|&q| self.pl[q as usize].life <= n).collect();
+        if dead.len() == 1 { return Some(dead[0]) }
+        self.biggest_threat(p)
+    }
+    /// How dangerous q looks to p, from what everybody can see: what is on the battlefield, how fast it would kill p, and how much of a combo is there.
+    pub fn threat(&self, p: u8, q: u8) -> f32 {
+        let board: f32 = (0..self.bf.len()).filter(|&i| self.side(i) == q && self.bf[i].types & LAND == 0).map(|i| self.perm_value(i)).sum();
+        let hits: i32 = self.bf.iter().filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & (CANT_ATTACK | MUTE) == 0)
+            .map(|m| self.fells(p, m, hits_for(m).max(0) * self.strength(q) * if m.kw & DOUBLE != 0 { 2 } else { 1 })).sum();
+        let there = self.pieces_of(q);
+        let combo = self.deck(q).combos.iter().map(|&k| {
+            let c = &self.db.combos[k];
+            c.worth * (c.need.iter().map(|n| self.piece_among(q, n, &there, true).0).sum::<f32>() / c.need.len() as f32).powi(3)
+        }).fold(0.0, f32::max);
+        board + 20.0 * (hits as f32 / self.pl[p as usize].life.max(1) as f32).min(1.0) + combo + self.pl[q as usize].hand.len() as f32
+    }
+    pub fn biggest_threat(&self, p: u8) -> Option<u8> {
+        self.opps(p).into_iter().map(|q| (self.threat(p, q), q)).reduce(|a, b| if b.0 > a.0 { b } else { a }).map(|x| x.1)
+    }
+    /// Sacrifices to y until the best moment to stop: whom the drains are for, how many, and whether everything goes in. The whole table if that is
+    /// possible, else the biggest threat; a lesser player alone only when p is about to die or to lose what the chain needs.
+    fn plan_chain(&self, me: u8, y: u32) -> (Option<u8>, usize, bool) {
+        let w = self.weights(me);
+        let there = self.opps(me).len();
+        let big = self.biggest_threat(me);
+        let peril = !self.dying.is_empty() || self.danger(me) >= 8.0;
+        let base = self.score(me, &w);
+        let mut best = (base, None, 0, false);
+        for all_in in [false, true] {
+            for aim in [None, big] {
+                if best.0 >= 1e6 || there < 2 && aim.is_some() { break }
+                let mut g = self.probe();
+                g.hunt = Some((me, aim.unwrap_or(NOBODY)));
+                for k in 1..=CHAIN {
+                    let on = g.chain_step(me, y, all_in);
+                    let left = g.opps(me).len();
+                    let v = g.score(me, &w);
+                    let hit = big.is_some_and(|q| !g.pl[q as usize].alive);
+                    let ok = g.over || if left == there { !all_in } else { hit || peril } || all_in && there > 1 && left == 1;
+                    if ok && v > best.0 + 0.01 { best = (v, aim, k, all_in) }
+                    if !on { break }
+                }
+            }
+        }
+        (best.1, best.2, best.3)
+    }
+
     // ---- loops
     /// Does a Blowfly Infestation trigger go on without end? It needs a creature with toughness 1 that was there when it triggered, and
     /// one more for the next trigger, which comes before the token that the counter makes.
@@ -139,7 +194,9 @@ impl Game {
         let small = |m: &&&Perm| m.t == 1 && m.kw & INDESTRUCTIBLE == 0;
         let makers = self.makers(p);
         let wolf = (0..self.bf.len()).find(|&i| mine(&&self.bf[i]) && self.undying(i) && !self.def(self.bf[i].card).token);
-        let theirs = |deadly: bool| (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl != p && m.types & CREATURE != 0 && self.targetable(i, p) && self.ward_of(i).is_none() && self.def(m.card).r.ward_poison == 0 && self.def(m.card).r.ward_life == 0 && (!deadly || m.t == 1) })
+        // (what has protection from its source can't get the counter)
+        let src = self.idx(y).map(|i| self.view(i))?;
+        let theirs = |deadly: bool| (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl != p && m.types & CREATURE != 0 && self.targetable(i, p) && !self.safe_from(i, &src) && self.ward_of(i).is_none() && self.def(m.card).r.ward_poison == 0 && self.def(m.card).r.ward_life == 0 && (!deadly || m.t == 1) })
             .max_by(|&a, &b| (self.creature_value(a)).total_cmp(&self.creature_value(b))).map(|i| self.bf[i].id);
         if let Some(i) = wolf.filter(|&i| self.bf[i].counters <= 0) {
             // it comes back; the counter pays for itself on a token that is replaced
@@ -155,7 +212,7 @@ impl Game {
         Some((gone.id, to))
     }
     /// The same when nothing has to be left: the other creatures go too, those that the chain runs on last, and the counters go wherever
-    /// something survives them (each makes a new token), Yawgmoth included.
+    /// something survives them (each makes a new token).
     fn all_in(&self, p: u8, y: u32, tokens: &[&Perm], wolf: Option<usize>, theirs: Option<u32>) -> Option<(u32, u32)> {
         let last = |m: &Perm| self.def(m.card).r.trig.iter().any(|t| matches!(t.on, Ev::Die | Ev::MinusPut | Ev::Grave | Ev::TokenSacrificed));
         let mut own: Vec<(bool, f32, u32)> = (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl == p && m.types & CREATURE != 0 && m.id != y && !self.def(m.card).token })
@@ -163,7 +220,8 @@ impl Game {
         own.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
         let gone = tokens.iter().min_by_key(|m| (m.p + m.t, m.id)).map(|m| m.id).or_else(|| own.first().map(|x| x.2))?;
         if self.makers(p) == 0 { return Some((gone, theirs.unwrap_or(0))) }
-        let fine = |m: &&Perm| m.id != gone && m.kw & SHROUD == 0 && m.kw & INDESTRUCTIBLE == 0;
+        let src = self.idx(y).map(|i| self.view(i))?;
+        let fine = |m: &&Perm| self.idx(m.id).is_some_and(|i| !self.safe_from(i, &src)) && m.id != gone && m.kw & SHROUD == 0 && m.kw & INDESTRUCTIBLE == 0;
         let mine = || self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).filter(fine);
         let to = wolf.map(|i| self.bf[i].id).filter(|&w| w != gone).or(theirs).or_else(|| mine().filter(|m| m.t > 1).max_by_key(|m| (m.t, m.id)).map(|m| m.id))
             .or_else(|| tokens.iter().copied().filter(fine).next().map(|m| m.id)).or_else(|| own.iter().map(|x| x.2).find(|&x| x != gone));
@@ -236,7 +294,7 @@ impl Game {
                 let n = self.num(n, c);
                 if n <= 0 { return }
                 let ids = match self.wane_to {
-                    Some(id) => if self.idx(id).is_some() { vec![id] } else { vec![] },
+                    Some(id) => if self.idx(id).is_some_and(|i| !self.safe_from(i, &c.src)) { vec![id] } else { vec![] },
                     None => self.wane_targets(me, n, f, c),
                 };
                 if ids.is_empty() { return }
@@ -347,7 +405,7 @@ impl Game {
             Fx::DrainOne { n } => {
                 let n = self.num(n, c);
                 let (of, title) = (self.open_players(me, false), self.titled(me, || format!("Which opponent loses {n} life?")));
-                let Some(q) = self.choose_player(me, &title, Some(c.src.card), &of, |g| g.opps(me).into_iter().min_by_key(|&q| g.pl[q as usize].life)) else { return };
+                let Some(q) = self.choose_player(me, &title, Some(c.src.card), &of, |g| g.drain_target(me, n)) else { return };
                 self.pl[q as usize].life -= n;
                 self.gain(me, n);
             }
@@ -502,28 +560,18 @@ impl Game {
             }
             Fx::YawgmothChain => {
                 let Some(y) = self.sacrificer(me) else { return };
-                let w = self.weights(me);
-                let there = self.opps(me).len();
-                let mut best = (self.score(me, &w), 0, false);
-                // (everything only for the win, or for a duel: with nothing left two opponents are too many)
-                for all_in in [false, true] {
-                    if best.0 >= 1e6 { break }
-                    let mut g = self.probe();
-                    for k in 1..=CHAIN {
-                        let on = g.chain_step(me, y, all_in);
-                        let v = g.score(me, &w);
-                        if v > best.0 + 0.01 && (!all_in || g.over || there > 1 && g.opps(me).len() == 1) { best = (v, k, all_in) }
-                        if !on { break }
-                    }
-                }
-                for _ in 0..best.1 { if !self.chain_step(me, y, best.2) { break } }
+                let (aim, n, all_in) = self.plan_chain(me, y);
+                self.hunt = Some((me, aim.unwrap_or(NOBODY)));
+                for _ in 0..n { if !self.chain_step(me, y, all_in) { break } }
+                self.hunt = None;
             }
             Fx::OakChain => {
-                let k = self.try_each(me, 6, |g, k| { g.oak_steps = OAK[k]; g.apply(&Fx::Squirrel, &mut Self::again(c)); g.settle(); g.oak_steps = 0 });
-                self.oak_steps = OAK[k];
+                let big = self.biggest_threat(me).filter(|_| self.opps(me).len() > 1).map(|q| (me, q));
+                let k = self.try_each(me, if big.is_some() { 12 } else { 6 }, |g, k| { g.hunt = if k < 6 { Some((me, NOBODY)) } else { big }; g.oak_steps = OAK[k % 6]; g.apply(&Fx::Squirrel, &mut Self::again(c)); g.settle(); (g.oak_steps, g.hunt) = (0, None) });
+                (self.oak_steps, self.hunt) = (OAK[k % 6], if k < 6 { Some((me, NOBODY)) } else { big });
                 self.apply(&Fx::Squirrel, c);
                 self.settle();
-                self.oak_steps = 0;
+                (self.oak_steps, self.hunt) = (0, None);
             }
             _ => unreachable!(),
         }

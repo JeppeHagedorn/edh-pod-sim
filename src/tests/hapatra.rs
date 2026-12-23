@@ -771,3 +771,117 @@ fn nothing_else_takes_the_mana_of_the_tools() {
     t.0.end_step_instants();
     assert!(t.n(0, "Scarecrow 2/2") >= 12);
 }
+
+// ---- the biggest threat
+/// Yawgmoth, Blood Artist, a token maker and three Snakes; the first opponent has the board, the second the least life.
+fn hunt(lives: [i32; 3]) -> (T, usize) {
+    let mut t = h(0);
+    t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 3);
+    t.put(0, "Blood Artist", 1);
+    t.put(1, "Dragon 5/5", 3);
+    t.put(2, ELF, 1);
+    for q in 0..3 { t.0.pl[q + 1].life = lives[q] }
+    // (nothing of theirs can kill her, and she has life to pay)
+    t.0.pl[0].life = 60;
+    let k = combo(&t, "Yawgmoth's chain with a crowd");
+    (t, k)
+}
+#[test]
+fn the_threat_is_what_everybody_sees() {
+    let (mut t, _) = hunt([40, 3, 40]);
+    assert_eq!(t.0.biggest_threat(0), Some(1));
+    // the cards in a hand don't count, only how many
+    let was = t.0.threat(0, 2);
+    t.hand(2, "Dragon 5/5");
+    let one = t.0.threat(0, 2);
+    t.0.pl[2].hand.clear();
+    t.hand(2, "Swamp");
+    assert!(one > was && t.0.threat(0, 2) == one);
+}
+#[test]
+fn a_chain_goes_for_the_biggest_threat() {
+    let (mut t, k) = hunt([3, 2, 40]);
+    t.0.act(0, Action::Combo(k));
+    assert!(!t.0.pl[1].alive && t.0.pl[2].alive, "lives {:?}", [t.life(1), t.life(2), t.life(3)]);
+}
+#[test]
+fn a_chain_waits_when_it_only_kills_a_lesser_player() {
+    let (mut t, k) = hunt([40, 2, 40]);
+    t.0.act(0, Action::Combo(k));
+    assert!(t.0.pl[2].alive);
+    // unless she is about to die herself
+    let (mut t, k) = hunt([40, 2, 40]);
+    t.0.pl[0].life = 6;
+    t.0.act(0, Action::Combo(k));
+    assert!(!t.0.pl[2].alive);
+}
+#[test]
+fn an_army_kills_two_of_three() {
+    let mut t = h(0);
+    let s = t.put(0, "Snake 1/1", 30);
+    for m in &mut t.0.bf { m.sick = false }
+    for (q, n) in [(1, 10), (2, 14), (3, 40)] { t.0.pl[q].life = n }
+    t.put(1, ELF, 1);
+    let a = t.0.choose_attacks();
+    assert!(t.0.idx(s).is_some());
+    t.hit(&a);
+    assert!(!t.0.pl[1].alive && !t.0.pl[2].alive && t.0.pl[3].alive, "{:?}", [t.life(1), t.life(2), t.life(3)]);
+}
+#[test]
+fn a_crowd_stands_in_front_of_a_trampler() {
+    let mut t = h(0);
+    let g = t.put(1, "Ghalta, Primal Hunger", 1);
+    t.put(0, "Snake 1/1", 8);
+    t.0.active = 1;
+    // 12 tramples: three of them leave 9 of 10
+    t.0.pl[0].life = 10;
+    let mut b = vec![(g, 0, vec![])];
+    t.0.choose_blocks(0, &mut b);
+    assert_eq!(b[0].2.len(), 3);
+    // eight aren't enough: the ones more would die for nothing
+    t.0.pl[0].life = 4;
+    let mut b = vec![(g, 0, vec![])];
+    t.0.choose_blocks(0, &mut b);
+    assert!(b[0].2.len() <= 1, "{}", b[0].2.len());
+}
+#[test]
+fn a_search_finds_the_drain_that_wins() {
+    let mut t = h(6);
+    t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 12);
+    // with the Bats each sacrifice costs her a life, with the Cutthroat it gives that back
+    t.0.pl[0].life = 5;
+    for q in 1..4 { t.0.pl[q].life = 10 }
+    t.0.pl[0].library = vec![t.c("Mirkwood Bats"), t.c("Zulaport Cutthroat"), t.c("Forest"), t.c("Forest")];
+    for _ in 0..30 { let f = t.c("Forest"); t.0.pl[0].library.insert(0, f) }
+    t.hand(0, "Chord of Calling");
+    t.cast(5);
+    t.0.settle();
+    assert_eq!(t.n(0, "Zulaport Cutthroat"), 1);
+}
+#[test]
+fn yawgmoth_puts_no_counter_on_himself() {
+    // (protection from Humans) not enough for four life each without it
+    let mut t = h(0);
+    let y = t.put(0, YAWG, 1);
+    t.put(0, "Snake 1/1", 1);
+    t.put(0, "Zulaport Cutthroat", 1);
+    t.put(0, "Nest of Scarabs", 1);
+    for q in 1..4 { t.0.pl[q].life = 4 }
+    t.0.act(0, Action::Combo(combo(&t, CHAIN)));
+    assert!(!t.0.over && at(&t, y).counters == 0);
+}
+#[test]
+fn a_blocker_does_not_know_the_attackers_hand() {
+    let blocks = |hand: [&str; 3]| {
+        let mut t = h(0);
+        let z = t.put(0, "Zulaport Cutthroat", 1);
+        t.put(1, ELF, 1);
+        for c in hand { t.hand(0, c) }
+        let mut b = vec![(z, 1, vec![])];
+        t.0.choose_blocks(1, &mut b);
+        b[0].2.len()
+    };
+    assert_eq!(blocks(["Swamp"; 3]), blocks(["Blowfly Infestation", "Ivy Lane Denizen", YAWG]));
+}

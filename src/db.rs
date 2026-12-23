@@ -2191,6 +2191,9 @@ struct DeckFile {
     /// the card that searches look for first
     #[serde(default)]
     seek: Option<String>,
+    /// its creatures are worth more than its life: it blocks only when this combat could kill it (`Game::last_resort_blocks`)
+    #[serde(default)]
+    spare_blockers: bool,
     #[serde(default)]
     tribe: String,
     cards: BTreeMap<String, u32>,
@@ -2231,6 +2234,8 @@ pub struct Deck {
     pub stash: i32,
     pub stash_max: usize,
     pub seek: Option<CardId>,
+    /// blocks only when this combat could kill it
+    pub spare_blockers: bool,
     /// its commander is Shigeki: it looks for the loop (src/shigeki.rs)
     pub looper: bool,
 }
@@ -2467,7 +2472,7 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, spare_blockers: d.spare_blockers, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let mut nowhere = vec![true; db.cards.len()];
         for k in 0..db.decks.len() {
