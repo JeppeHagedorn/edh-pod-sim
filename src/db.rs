@@ -49,6 +49,8 @@ keywords! {
     // --- sidisi
     // --- brago
     // --- hapatra
+    // damage to creatures as -1/-1 counters / (until end of turn, made by effects) combat damage to a player: its controller draws, or that player discards
+    WITHER "wither" 41, HIT_DRAWS "hit_draws" 42, HIT_DISCARDS "hit_discards" 43,
     // --- alexios
     // --- lightpaws
     // --- shigeki
@@ -154,6 +156,9 @@ pub struct F {
     pub has_x: bool,
     /// "mv<=x": the X of the spell that searches (Search and Tutor only)
     pub mv_x: bool,
+    /// with a -1/-1 counter on it / a legendary card
+    pub waned: bool,
+    pub legend: bool,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -217,6 +222,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             "from_hand" => f.from_hand = true,
             "has_x" => f.has_x = true,
             "mv<=x" => f.mv_x = true,
+            "waned" => f.waned = true,
+            "legendary" => f.legend = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -322,6 +329,11 @@ pub enum Num {
     // --- sidisi
     // --- brago
     // --- hapatra
+    /// +1/+1 counters or -1/-1 counters on "it" as it last was (both kinds can lie on it until state-based actions)
+    ItPlus,
+    ItMinus,
+    /// charge counters on the source as the ability was activated (it may be sacrificed by now)
+    SrcCharge,
     // --- alexios
     // --- lightpaws
     // --- shigeki
@@ -376,6 +388,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- sidisi
         // --- brago
         // --- hapatra
+        "it.plus" => Num::ItPlus, "it.minus" => Num::ItMinus, "src.charge" => Num::SrcCharge,
         // --- alexios
         // --- lightpaws
         // --- shigeki
@@ -458,6 +471,10 @@ pub enum Cond {
     // --- sidisi
     // --- brago
     // --- hapatra
+    /// Blowfly Infestation: there is another creature with toughness 1 that the trigger could target, which you can spare
+    SpareTarget,
+    /// evolve: "it" has greater power or toughness than the source
+    Outgrows,
     // --- alexios
     // --- lightpaws
     // --- shigeki
@@ -506,6 +523,7 @@ impl TryFrom<String> for Cond {
             // --- sidisi
             // --- brago
             // --- hapatra
+            "spare_target" => Cond::SpareTarget, "outgrows" => Cond::Outgrows,
             // --- alexios
             // --- lightpaws
             // --- shigeki
@@ -955,6 +973,48 @@ pub enum Fx {
     // --- sidisi
     // --- brago
     // --- hapatra
+    /// n -1/-1 counters on a target creature that the pilot picks (another one than those picked before by the same spell); `may`: or none
+    Wane { #[serde(default)] n: Num, f: Filter, #[serde(default)] may: bool },
+    /// blight n: that many -1/-1 counters on a creature you control
+    Blight { n: Num },
+    /// "it" returns from the graveyard to the battlefield, under its owner's control or (`mine`) yours
+    ReturnDead { #[serde(default)] mine: bool, #[serde(default)] tapped: bool, #[serde(default)] counters: i32 },
+    /// removes all -1/-1 counters from the source
+    Unwane,
+    /// removes up to n counters from a target permanent
+    RemoveCounters { n: i32 },
+    /// Eventide's Shadow: removes any number of counters from among permanents: that many cards, that much life lost
+    CountersToCards,
+    /// Nesting Grounds: a counter from a permanent of yours onto another permanent
+    MoveCounter,
+    Poison { n: i32, who: Sel },
+    /// a target opponent loses n, you gain n
+    DrainOne { #[serde(default)] n: Num },
+    /// a creature of yours gets +p/+t until end of turn and fights an opponent's (none is fine)
+    Fight { #[serde(default = "zero")] p: Num, #[serde(default = "zero")] t: Num },
+    /// destroys each matching permanent with exactly this mana value
+    DestroyMv { f: Filter, mv: Num },
+    /// a land card from the graveyard, else from hand, onto the battlefield tapped
+    ReclaimLand,
+    /// a creature card from your graveyard onto the battlefield, not the one just sacrificed
+    Reanimate,
+    /// a +1/+1 counter on a target creature (another one each time): Scurry Oak while more Squirrels are wanted, a creature with -1/-1 counters, else the best of yours
+    GrowOne { f: Filter },
+    /// Blowfly Infestation's counter, or the combo it is part of
+    Infest { f: Filter },
+    /// Scurry Oak: a Squirrel, unless there are plenty
+    Squirrel,
+    /// n of these tokens as the result of a loop: what triggers as they enter is part of the loop
+    Swarm { name: String, n: i32 },
+    /// n charge counters on your artifact that counts -1/-1 counters / n +1/+1 counters on Scurry Oak: the result of a loop
+    InfestTools { n: i32 },
+    OakGrows { n: i32 },
+    /// the result of an endless drain: every opponent that your drains can reach loses all life
+    Bleed,
+    /// Yawgmoth: the chain of sacrifices that leaves the best position
+    YawgmothChain,
+    /// Scurry Oak and Yawgmoth: a -1/-1 counter on the Oak while its Squirrel is on the way, so that the Squirrel makes it evolve again
+    OakChain,
     // --- alexios
     // --- lightpaws
     // --- shigeki
@@ -998,6 +1058,7 @@ pub enum Spot {
     Hand,
     Top,
     ThirdFromTop,
+    Graveyard,
 }
 fn you() -> Sel {
     Sel::You
@@ -1075,6 +1136,16 @@ pub enum Ev {
     // --- sidisi
     // --- brago
     // --- hapatra
+    /// -1/-1 counters are put on a creature (`that`: by whom, `amount`: how many), also as it enters
+    MinusPut,
+    /// a creature with a -1/-1 counter on it dies (`amount`: permanents with a smaller id were there to be targeted)
+    DieWaned,
+    /// a token is sacrificed (`that`: by whom)
+    TokenSacrificed,
+    /// one or more creature cards leave a graveyard (`that`: whose)
+    LeaveGrave,
+    /// this creature dealt combat damage to a creature ("to": "blocker")
+    WoundSelf,
     // --- alexios
     // --- lightpaws
     // --- shigeki
@@ -1146,6 +1217,8 @@ pub struct Act {
     pub or_attack: bool,
     /// its own mana can't pay for this: it wants to stay untapped
     pub untapped: bool,
+    /// -1/-1 counters removed from it
+    pub minus: i32,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -1183,6 +1256,8 @@ pub struct ManaAb {
     pub taps_creature: bool,
     /// all of it in one colour
     pub same: bool,
+    /// using it removes a -1/-1 counter from it
+    pub minus: bool,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -1278,6 +1353,8 @@ pub struct Other {
     pub sac: Option<Filter>,
     /// it has haste and returns to hand at the next end step
     pub dash: bool,
+    /// it is exiled at the next end step, and castable from exile later
+    pub warp: bool,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1480,6 +1557,22 @@ pub struct Rules {
     // --- sidisi
     // --- brago
     // --- hapatra
+    /// ward: get this many poison counters
+    pub ward_poison: i32,
+    /// protection from these
+    pub prot_from: Option<Filter>,
+    /// activated abilities of artifacts can't be activated
+    pub null_rod: bool,
+    /// matching permanents have "{T}: Add one mana of any color"
+    pub lend_any: Option<Filter>,
+    /// additional cost: blight n (if X = 0; `other` is the way without)
+    pub blight_cost: i32,
+    /// additional cost: sacrifice X creatures, the cheapest
+    pub sac_x: bool,
+    /// `protect` helps only against spells of these colours that target or counter, and lasts for the turn (Autumn's Veil)
+    pub veil: String,
+    /// `protect` also puts this many +1/+1 counters on it
+    pub protect_counters: i32,
     // --- alexios
     // --- lightpaws
     // --- shigeki
@@ -1602,6 +1695,8 @@ pub struct Db {
     pub any_double: bool,
     pub any_totem: bool,
     pub any_hits: bool,
+    pub any_rod: bool,
+    pub any_lend: bool,
 }
 
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
@@ -1620,7 +1715,7 @@ fn text_keywords(text: &str) -> u64 {
 impl Rules {
     /// X is a way to pay for it or what is sacrificed for it
     pub fn has_choice(&self) -> bool {
-        self.other.is_some() || self.sac_cost.is_some() || !self.spree.is_empty()
+        self.other.is_some() || self.sac_cost.is_some() || !self.spree.is_empty() || self.sac_x
     }
 }
 impl Act {
@@ -1667,7 +1762,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false, any_rod: false, any_lend: false };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -1707,6 +1802,7 @@ impl Db {
         let backs: Vec<Option<CardId>> = db.cards.iter().map(|c| c.r.back.as_ref().map(|b| db.index.get(b).copied().ok_or(format!("{}: no back '{b}'", c.name))).transpose()).collect::<Result<_, _>>()?;
         for (c, b) in db.cards.iter_mut().zip(backs) { c.back = b }
         db.any_hits = db.cards.iter().any(|c| matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })));
+        (db.any_rod, db.any_lend) = (db.cards.iter().any(|c| c.r.null_rod), db.cards.iter().any(|c| c.r.lend_any.is_some()));
         (db.any_rush, db.any_double, db.any_totem) = (db.cards.iter().any(|c| c.r.rush), db.cards.iter().any(|c| c.r.double_damage), db.cards.iter().any(|c| c.r.totem));
         for (i, w) in SUBS.lock().unwrap().iter().enumerate() {
             if ["Equipment", "Vehicle", "Treasure", "Clue", "Food", "Aura", "Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&w.as_str()) { db.other_types |= 1 << i }
@@ -1800,7 +1896,7 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::Regrow { .. } | Fx::CastFromGraveyard { .. } | Fx::ExileSelfRegrow { .. } | Fx::GraveyardToTop { .. } => true,
         Fx::If { then, other, .. } => returns(then) || returns(other),
         Fx::Choose { of, .. } => of.iter().any(returns),
-        Fx::ReturnForEnergy { .. } | Fx::RegrowAll { .. } => true,
+        Fx::ReturnForEnergy { .. } | Fx::RegrowAll { .. } | Fx::Reanimate => true,
         Fx::May { fx } => returns(fx),
         _ => false,
     })
@@ -1821,6 +1917,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::EachOpp { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
+            Fx::Swarm { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::OppChooses { of } | Fx::ChooseAny { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}

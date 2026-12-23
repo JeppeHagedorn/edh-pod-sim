@@ -1,0 +1,473 @@
+//! -1/-1 counters and what comes with them: who put them, wither, undying, blight, poison, counters taken off and moved; also fights,
+//! artifacts that are shut down (Collector Ouphe), Autumn's Veil, and the loops of this kind of deck. A child module of game.rs.
+use super::*;
+use crate::say;
+
+/// More tokens than this don't change a game (an endless loop could make any number).
+const PLENTY: i32 = 40;
+/// Sacrifices looked at in one chain: more than a library allows.
+const CHAIN: usize = 90;
+/// The same for Scurry Oak's loop.
+const OAK: [i32; 6] = [90, 60, 40, 25, 12, 5];
+
+impl Game {
+    // ---- counters
+    /// `by` puts n -1/-1 counters on permanent i.
+    pub fn put_minus(&mut self, i: usize, n: i32, by: u8) {
+        if n <= 0 { return }
+        let m = &mut self.bf[i];
+        if m.counters > 0 { m.pairs += n.min(m.counters) }
+        m.counters -= n;
+        if m.types & CREATURE == 0 { return }
+        let v = self.view(i);
+        self.emit_n(Ev::MinusPut, v, by, n);
+    }
+    /// The same as part of an effect: the log tells.
+    fn wane(&mut self, i: usize, n: i32, by: u8) {
+        say!(self, "    {n} -1/-1 on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+        self.put_minus(i, n, by);
+    }
+    /// It comes back when it dies without +1/+1 counters: those are better not on it.
+    pub(super) fn undying(&self, i: usize) -> bool {
+        self.def(self.bf[i].card).r.trig.iter().any(|t| t.on == Ev::DieSelf && matches!(t.fx.first(), Some(Fx::ReturnDead { counters, .. }) if *counters > 0))
+    }
+    /// How many things of p's make a token whenever p puts a -1/-1 counter on a creature.
+    fn makers(&self, p: u8) -> usize {
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::MinusPut && matches!(t.fx.first(), Some(Fx::Token { .. })))).count()
+    }
+    /// Another counter for creatures with -1/-1 counters: the opponents', and p's own if that makes a token and doesn't cost a real creature.
+    pub(super) fn proliferate_minus(&mut self, p: u8) {
+        for q in self.opps(p) { if self.pl[q as usize].poison > 0 { self.poison(q, 1) } }
+        if !self.bf.iter().any(|m| m.counters < 0) { return }
+        let makes = self.makers(p) > 0;
+        let ids: Vec<u32> = self.bf.iter().filter(|m| m.counters < 0 && m.types & CREATURE != 0 && (m.ctrl != p || makes && (m.t > 1 || self.def(m.card).token))).map(|m| m.id).collect();
+        for id in ids { if let Some(i) = self.idx(id) { self.put_minus(i, 1, p) } }
+    }
+    /// -1/-1 counters that p's permanents can use up, or that draw cards later.
+    pub fn minus_worth(&self, p: u8) -> f32 {
+        self.bf.iter().filter(|m| m.ctrl == p && m.counters < 0 && !m.blank).map(|m| {
+            let r = &self.def(m.card).r;
+            let each = if r.act.iter().any(|a| a.minus > 0) || r.mana.iter().any(|a| a.minus) { 1.0 } else if r.trig.iter().any(|t| t.on == Ev::DieSelf && matches!(t.fx.first(), Some(Fx::Draw { n: Num::ItMinus, .. }))) { 0.9 } else { 0.0 };
+            each * (-m.counters).min(3) as f32
+        }).sum()
+    }
+    pub(super) fn poison(&mut self, q: u8, n: i32) {
+        self.pl[q as usize].poison += n;
+        say!(self, "    {} has {} poison counters", self.name(q), self.pl[q as usize].poison);
+    }
+    pub(super) fn creatures_of(&self, p: u8) -> Vec<u32> {
+        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0).map(|i| (self.perm_value(i), self.bf[i].id)).collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.into_iter().map(|x| x.1).collect()
+    }
+    /// n -1/-1 counters on one of p's creatures: the cheapest, the toughest, or the one that likes it.
+    pub(super) fn blight(&mut self, p: u8, n: i32) {
+        let ids = self.creatures_of(p);
+        let Some(&first) = ids.first() else { return };
+        let mut opt = vec![first];
+        let mut add = |x: Option<u32>| if let Some(x) = x { if !opt.contains(&x) { opt.push(x) } };
+        add(ids.iter().copied().max_by_key(|&x| self.bf[self.idx(x).unwrap()].t));
+        add(ids.iter().copied().find(|&x| { let i = self.idx(x).unwrap(); self.undying(i) && self.bf[i].counters > 0 }));
+        add(ids.iter().copied().find(|&x| self.def(self.bf[self.idx(x).unwrap()].card).r.act.iter().any(|a| a.minus > 0)));
+        let k = self.try_each(p, opt.len(), |g, k| if let Some(i) = g.idx(opt[k]) { g.put_minus(i, n, p) });
+        let i = self.idx(opt[k]).unwrap();
+        self.wane(i, n, p);
+        self.refresh();
+    }
+
+    // ---- protection, shut down artifacts, Autumn's Veil
+    /// Activated abilities of artifacts don't work (Collector Ouphe).
+    pub fn rod(&self) -> bool {
+        self.db.any_rod && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.null_rod)
+    }
+    /// Has permanent i protection from this source?
+    pub(super) fn safe_from(&self, i: usize, src: &View) -> bool {
+        let m = &self.bf[i];
+        !m.blank && self.def(m.card).r.prot_from.as_ref().is_some_and(|f| self.fits(f, src, m.ctrl, m.id))
+    }
+    /// a has protection from b: b can't block it.
+    pub fn shuns(&self, a: &Perm, b: &Perm) -> bool {
+        !a.blank && self.def(a.card).r.prot_from.as_ref().is_some_and(|f| self.idx(b.id).is_some_and(|i| self.fits(f, &self.view(i), a.ctrl, a.id)))
+    }
+    /// p's spell is about to be countered by this card: Autumn's Veil in response?
+    pub(super) fn veil_answers(&mut self, p: u8, by: CardId) -> bool {
+        if self.depth > 0 || self.def(by).colors & 6 == 0 { return false }
+        let Some(h) = self.protectors(p).into_iter().find(|&h| !self.def(self.pl[p as usize].hand[h]).r.veil.is_empty()) else { return false };
+        self.protect(p, h, 0);
+        self.pl[p as usize].veiled
+    }
+
+    /// Creature cards that left a graveyard since the last look.
+    pub(super) fn watch_graves(&mut self) {
+        for q in 0..self.pl.len() {
+            if !self.pl[q].watches_grave { continue }
+            let now: Vec<CardId> = self.pl[q].gy.iter().copied().filter(|&c| self.def(c).types & CREATURE != 0).collect();
+            let mut left = now.clone();
+            let mut gone = None;
+            for &c in &self.pl[q].grave_seen { if let Some(k) = left.iter().position(|&x| x == c) { left.swap_remove(k); } else { gone = Some(c) } }
+            self.pl[q].grave_seen = now;
+            if let Some(c) = gone { let v = self.card_view(c, q as u8); self.emit(Ev::LeaveGrave, v, q as u8) }
+        }
+    }
+
+    // ---- loops
+    /// Does a Blowfly Infestation trigger go on without end? It needs a creature with toughness 1 that was there when it triggered, and
+    /// one more for the next trigger, which comes before the token that the counter makes.
+    pub(super) fn spare_target(&self, p: u8, before: u32) -> bool {
+        if self.makers(p) == 0 { return false }
+        let small = |m: &&Perm| m.types & CREATURE != 0 && m.t == 1 && m.kw & SHROUD == 0 && m.ctrl == p && self.def(m.card).token;
+        self.bf.iter().filter(small).count() >= 2 && self.bf.iter().filter(small).any(|m| m.id < before)
+    }
+    /// The first combo that this trigger's source starts, if all is there.
+    fn loop_from(&mut self, p: u8, card: CardId) -> bool {
+        let Some(k) = self.deck(p).combos.iter().copied().find(|&k| { let c = &self.db.combos[k]; c.triggered && c.need[0].cards.contains(&card) && self.combo_ready(p, k) }) else { return false };
+        self.start_combo(p, k);
+        true
+    }
+    /// One sacrifice to Yawgmoth in a chain: what goes, and what gets the counter (0: nothing).
+    fn next_sacrifice(&self, p: u8, y: u32) -> Option<(u32, u32)> {
+        let mine = |m: &&Perm| m.ctrl == p && m.types & CREATURE != 0 && m.id != y;
+        let tokens: Vec<&Perm> = self.bf.iter().filter(mine).filter(|m| self.def(m.card).token && m.until.is_none()).collect();
+        let small = |m: &&&Perm| m.t == 1 && m.kw & INDESTRUCTIBLE == 0;
+        let makers = self.makers(p);
+        let wolf = (0..self.bf.len()).find(|&i| mine(&&self.bf[i]) && self.undying(i) && !self.def(self.bf[i].card).token);
+        let theirs = |deadly: bool| (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl != p && m.types & CREATURE != 0 && self.targetable(i, p) && self.ward_of(i).is_none() && self.def(m.card).r.ward_poison == 0 && self.def(m.card).r.ward_life == 0 && (!deadly || m.t == 1) })
+            .max_by(|&a, &b| (self.creature_value(a)).total_cmp(&self.creature_value(b))).map(|i| self.bf[i].id);
+        if let Some(i) = wolf.filter(|&i| self.bf[i].counters <= 0) {
+            // it comes back; the counter pays for itself on a token that is replaced
+            let to = theirs(true).or_else(|| tokens.iter().find(small).filter(|_| makers > 0).map(|m| m.id)).or_else(|| theirs(false));
+            return Some((self.bf[i].id, to.unwrap_or(0)));
+        }
+        let gone = tokens.iter().min_by_key(|m| (m.p + m.t, m.id))?;
+        let other = tokens.iter().filter(|m| m.id != gone.id).find(small).map(|m| m.id);
+        let to = if let Some(i) = wolf { self.bf[i].id } else if let Some(t) = theirs(true) { t } else if makers >= 2 && other.is_some() { other.unwrap() } else {
+            theirs(false).or_else(|| self.bf.iter().filter(mine).find(|m| m.counters > 0 && m.t > 2).map(|m| m.id)).or(other).unwrap_or(0)
+        };
+        Some((gone.id, to))
+    }
+    /// p's Yawgmoth, or whatever sacrifices a creature for life, a counter and a card.
+    fn sacrificer(&self, p: u8) -> Option<u32> {
+        self.bf.iter().find(|m| m.ctrl == p && !m.blank && self.def(m.card).r.act.iter().any(|a| a.sac_f.is_some() && matches!(a.fx.first(), Some(Fx::Wane { .. })))).map(|m| m.id)
+    }
+    fn chain_step(&mut self, p: u8, y: u32) -> bool {
+        self.next_sacrifice(p, y).is_some_and(|(gone, to)| self.sacrifice_on(p, y, gone, to))
+    }
+    fn sacrifice_on(&mut self, p: u8, y: u32, gone: u32, to: u32) -> bool {
+        let Some(i) = self.idx(y) else { return false };
+        let k = self.def(self.bf[i].card).r.act.iter().position(|a| a.sac_f.is_some()).unwrap() as u8;
+        let a = Action::Ability(y, k, gone as i32);
+        if self.pl[p as usize].library.len() < 2 || !self.legal(p, a) { return false }
+        self.wane_to = Some(to);
+        self.act(p, a);
+        self.wane_to = None;
+        self.settle();
+        !self.over && self.pl[p as usize].alive
+    }
+
+    // ---- effects
+    /// Runs `go` for the target that is best; the opponents may answer. Is it one of our own?
+    fn aim_at(&mut self, me: u8, ids: &[u32], may: bool, go: &dyn Fn(&mut Game, u32)) -> bool {
+        if ids.is_empty() { return false }
+        let k = self.try_each(me, ids.len() + may as usize, |g, k| if let Some(&id) = ids.get(k) { go(g, id) });
+        let Some(&id) = ids.get(k) else { return false };
+        let q = self.bf[self.idx(id).unwrap()].ctrl;
+        if q != me {
+            self.respond_sac(q, &[id], &|g| go(g, id));
+            if self.idx(id).and_then(|i| self.targeted(i, me)).is_none() { return false }
+        }
+        go(self, id);
+        q == me
+    }
+    /// The likely targets for n -1/-1 counters: what of the opponents' it kills or hurts most, then our own cheap ones and those it helps.
+    fn wane_targets(&self, me: u8, n: i32, f: &Filter, c: &Ctx) -> Vec<u32> {
+        let w = self.weights(me);
+        let ok = |i: &usize| self.fits_at(f, *i, me, c.src.id) && self.targetable(*i, me) && !self.safe_from(*i, &c.src) && !c.used.contains(&self.bf[*i].id) && self.bf[*i].tprot & c.src.colors == 0;
+        let all: Vec<usize> = (0..self.bf.len()).filter(ok).collect();
+        let mut theirs: Vec<(f32, u32)> = all.iter().filter(|&&i| self.bf[i].ctrl != me).map(|&i| {
+            let v = self.creature_value(i);
+            ((w[self.bf[i].ctrl as usize] + 0.15) * if self.bf[i].t - self.bf[i].dmg <= n { v } else { v.min(1.4 * n as f32) }, self.bf[i].id)
+        }).collect();
+        theirs.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut out: Vec<u32> = theirs.into_iter().take(3).map(|x| x.1).collect();
+        let mut mine: Vec<(f32, u32)> = all.iter().filter(|&&i| self.bf[i].ctrl == me).map(|&i| (self.creature_value(i), self.bf[i].id)).collect();
+        mine.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some(x) = mine.first() { out.push(x.1) }
+        let likes = |i: usize| self.undying(i) && self.bf[i].counters > 0 || self.def(self.bf[i].card).r.mana.iter().any(|a| a.minus) || self.def(self.bf[i].card).r.act.iter().any(|a| a.minus > 0);
+        if let Some(x) = mine.iter().find(|x| likes(self.idx(x.1).unwrap())) { if !out.contains(&x.1) { out.push(x.1) } }
+        if let Some(x) = mine.iter().max_by_key(|x| self.bf[self.idx(x.1).unwrap()].t) { if !out.contains(&x.1) { out.push(x.1) } }
+        out
+    }
+    fn fight(&mut self, a: u32, b: u32, p: i32, t: i32) {
+        if let Some(i) = self.idx(a) { self.bf[i].tp += p; self.bf[i].tt += t }
+        self.refresh();
+        let (Some(i), Some(j)) = (self.idx(a), self.idx(b)) else { return };
+        let (v, w) = (self.view(i), self.view(j));
+        self.dmg_perm(j, v.p, &v);
+        if let Some(i) = self.idx(a) { self.dmg_perm(i, w.p, &w) }
+    }
+    pub(super) fn apply_hapatra(&mut self, fx: &'static Fx, c: &mut Ctx) {
+        let me = c.ctrl;
+        match fx {
+            Fx::Wane { n, f, may } => {
+                let n = self.num(n, c);
+                if n <= 0 { return }
+                let ids = match self.wane_to {
+                    Some(id) => if self.idx(id).is_some() { vec![id] } else { vec![] },
+                    None => self.wane_targets(me, n, f, c),
+                };
+                if ids.is_empty() { return }
+                let k = self.try_each(me, if self.wane_to.is_some() { 1 } else { ids.len() + *may as usize }, |g, k| if let Some(i) = ids.get(k).and_then(|&id| g.idx(id)) { g.put_minus(i, n, me) });
+                let Some(&id) = ids.get(k) else { return };
+                c.used.push(id);
+                let q = self.bf[self.idx(id).unwrap()].ctrl;
+                if q != me {
+                    self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.put_minus(i, n, me) });
+                    if self.idx(id).and_then(|i| self.targeted(i, me)).is_none() { return }
+                }
+                if let Some(i) = self.idx(id) { self.wane(i, n, me) }
+            }
+            Fx::Blight { n } => { let n = self.num(n, c); self.blight(me, n) }
+            Fx::ReturnDead { mine, tapped, counters } => {
+                if c.it.token { return }
+                let Some(q) = (0..self.pl.len() as u8).map(|k| (c.it.ctrl + k) % self.pl.len() as u8).find(|&q| self.pl[q as usize].gy.contains(&c.it.card)) else { return };
+                let k = self.pl[q as usize].gy.iter().rposition(|&x| x == c.it.card).unwrap();
+                self.pl[q as usize].gy.remove(k);
+                say!(self, "    {} returns to the battlefield", self.def(c.it.card).name);
+                let p = if *mine { me } else { q };
+                let id = self.enter(c.it.card, q, p, 0, *tapped, false, None);
+                if let (true, Some(i)) = (*counters > 0, self.idx(id)) { self.add_counters(i, *counters) }
+            }
+            Fx::Unwane => if let Some(i) = self.idx(c.src.id) { if self.bf[i].counters < 0 { self.bf[i].counters = 0; say!(self, "    loses its -1/-1 counters") } }
+            Fx::RemoveCounters { n } => {
+                let w = self.weights(me);
+                let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| {
+                    let m = &self.bf[i];
+                    self.targetable(i, me) && if m.ctrl == me { m.counters < 0 } else { m.counters > 0 || m.charge > 0 }
+                }).map(|i| (self.perm_value(i) * if self.bf[i].ctrl == me { 1.0 } else { w[self.bf[i].ctrl as usize] + 0.15 }, self.bf[i].id)).collect();
+                v.sort_by(|a, b| b.0.total_cmp(&a.0));
+                let ids: Vec<u32> = v.into_iter().take(4).map(|x| x.1).collect();
+                let _ = self.aim_at(me, &ids, true, &|g, id| if let Some(i) = g.idx(id) {
+                    say!(g, "    counters off {}", g.def(g.bf[i].card).name);
+                    let m = &mut g.bf[i];
+                    if m.counters < 0 { m.counters = (m.counters + n).min(0) } else {
+                        let k = m.counters.min(*n);
+                        m.counters -= k;
+                        m.charge -= (n - k).min(m.charge);
+                    }
+                });
+            }
+            Fx::CountersToCards => {
+                // (what it does for us, permanent, how many)
+                let mut v: Vec<(i32, u32, i32)> = vec![];
+                for m in &self.bf {
+                    let mine = m.ctrl == me;
+                    if m.counters < 0 { v.push((if mine { 2 } else { 0 }, m.id, -m.counters)) }
+                    if m.counters > 0 { v.push((if mine { if self.undying(self.idx(m.id).unwrap()) { 2 } else { -1 } } else { 3 }, m.id, m.counters)) }
+                    if m.charge > 0 { v.push((if !mine { 3 } else if m.types & PLANESWALKER != 0 { -1 } else { 1 }, m.id, m.charge)) }
+                }
+                v.sort_by_key(|x| -x.0);
+                let top = v.iter().map(|x| x.2).sum::<i32>().min(self.pl[me as usize].life - 1).min(self.pl[me as usize].library.len() as i32 - 1).max(0);
+                let mut opt = vec![0];
+                let mut sum = 0;
+                for x in &v { sum += x.2; opt.push(sum.min(top)) }
+                opt.extend([3, 5, 7].into_iter().filter(|&k| k < top));
+                opt.sort();
+                opt.dedup();
+                if opt.len() > 9 { let all = std::mem::take(&mut opt); opt = (0..9).map(|k| all[k * (all.len() - 1) / 8]).collect() }
+                let go = |g: &mut Game, k: usize| {
+                    let mut left = opt[k];
+                    for x in &v {
+                        let n = x.2.min(left);
+                        if n == 0 { continue }
+                        left -= n;
+                        let Some(i) = g.idx(x.1) else { continue };
+                        let m = &mut g.bf[i];
+                        if m.counters < 0 { m.counters += n } else if m.counters > 0 { m.counters -= n.min(m.counters) } else { m.charge -= n.min(m.charge) }
+                    }
+                    g.draw(me, opt[k]);
+                    g.pl[me as usize].life -= opt[k];
+                };
+                let k = self.try_each(me, opt.len(), go);
+                say!(self, "    removes {} counters", opt[k]);
+                go(self, k);
+            }
+            Fx::MoveCounter => {
+                let w = self.weights(me);
+                let mut opt: Vec<(u32, u32)> = vec![];
+                let mut theirs: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != me && self.bf[i].types & CREATURE != 0 && self.targetable(i, me)).collect();
+                theirs.sort_by(|&a, &b| { let v = |i: usize| (w[self.bf[i].ctrl as usize] + 0.15) * self.creature_value(i) * if self.bf[i].t <= 1 { 1.0 } else { 0.3 }; v(b).total_cmp(&v(a)) });
+                let own = self.creatures_of(me);
+                for m in self.bf.iter().filter(|m| m.ctrl == me && m.counters != 0 && m.kw & SHROUD == 0) {
+                    if m.counters < 0 {
+                        opt.extend(theirs.iter().take(3).map(|&i| (m.id, self.bf[i].id)));
+                        opt.extend(own.iter().find(|&&x| x != m.id).map(|&x| (m.id, x)));
+                    } else if self.undying(self.idx(m.id).unwrap()) { opt.extend(own.iter().rev().find(|&&x| x != m.id).map(|&x| (m.id, x))) }
+                    if opt.len() > 8 { break }
+                }
+                if opt.is_empty() { return }
+                let go = |g: &mut Game, k: usize| {
+                    let (Some(i), Some(j)) = (g.idx(opt[k].0), g.idx(opt[k].1)) else { return };
+                    say!(g, "    a counter from {} to {}", g.def(g.bf[i].card).name, g.def(g.bf[j].card).name);
+                    if g.bf[i].counters < 0 { g.bf[i].counters += 1; g.put_minus(j, 1, me) } else { g.bf[i].counters -= 1; g.add_counters(j, 1) }
+                };
+                let k = self.try_each(me, opt.len(), go);
+                let j = self.idx(opt[k].1).unwrap();
+                if self.targeted(j, me).is_some() { go(self, k) }
+            }
+            Fx::Poison { n, who } => for q in self.players(who, c) { self.poison(q, *n) }
+            Fx::DrainOne { n } => {
+                let n = self.num(n, c);
+                let Some(q) = self.opps(me).into_iter().min_by_key(|&q| self.pl[q as usize].life) else { return };
+                self.pl[q as usize].life -= n;
+                self.gain(me, n);
+            }
+            Fx::Fight { p, t } => {
+                let (p, t) = (self.num(p, c), self.num(t, c));
+                let w = self.weights(me);
+                let mut own: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == me && m.types & CREATURE != 0 && m.kw & SHROUD == 0).map(|m| (m.p + m.t + 6 * (m.kw & DEATHTOUCH != 0) as i32 + 4 * (m.kw & INDESTRUCTIBLE != 0) as i32, m.id)).collect();
+                own.sort_by_key(|x| -x.0);
+                let cheap = self.creatures_of(me).into_iter().find(|&x| self.bf[self.idx(x).unwrap()].kw & DEATHTOUCH != 0);
+                let mut mine: Vec<u32> = cheap.into_iter().collect();
+                for x in own.into_iter().take(3) { if !mine.contains(&x.1) { mine.push(x.1) } }
+                let mut theirs: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != me && self.bf[i].types & CREATURE != 0 && self.targetable(i, me))
+                    .map(|i| ((w[self.bf[i].ctrl as usize] + 0.15) * self.creature_value(i), self.bf[i].id)).collect();
+                theirs.sort_by(|a, b| b.0.total_cmp(&a.0));
+                let mut opt: Vec<(u32, u32)> = vec![];
+                for y in theirs.iter().take(4) { opt.extend(mine.iter().map(|&x| (x, y.1))) }
+                if opt.is_empty() { return }
+                if p > 0 || t > 0 { opt.extend(mine.iter().map(|&x| (x, 0))) }
+                let k = self.try_each(me, opt.len(), |g, k| g.fight(opt[k].0, opt[k].1, p, t));
+                let (a, b) = opt[k];
+                if self.idx(b).is_some() {
+                    say!(self, "    {} fights {}", self.def(self.bf[self.idx(a).unwrap()].card).name, self.def(self.bf[self.idx(b).unwrap()].card).name);
+                    self.respond_sac(self.bf[self.idx(b).unwrap()].ctrl, &[b], &|g| g.fight(a, b, p, t));
+                    let there = self.idx(b).and_then(|i| self.targeted(i, me)).is_some();
+                    return self.fight(a, if there { b } else { 0 }, p, t);
+                }
+                self.fight(a, b, p, t);
+            }
+            Fx::DestroyMv { f, mv } => {
+                let mv = self.num(mv, c);
+                let ids: Vec<u32> = (0..self.bf.len()).filter(|&i| self.fits_at(f, i, me, c.src.id) && self.view(i).mv == mv && self.bf[i].kw & INDESTRUCTIBLE == 0).map(|i| self.bf[i].id).collect();
+                self.leave_together(&ids, How::Destroy);
+            }
+            Fx::ReclaimLand => {
+                let q = &self.pl[me as usize];
+                let best = |v: &[CardId]| (0..v.len()).filter(|&k| self.def(v[k]).types & LAND != 0).max_by(|&a, &b| self.want(me, v[a]).total_cmp(&self.want(me, v[b])));
+                let card = if let Some(k) = best(&q.gy) { self.pl[me as usize].gy.remove(k) } else if let Some(k) = best(&q.hand) { self.pl[me as usize].hand.remove(k) } else { return };
+                say!(self, "    {} onto the battlefield", self.def(card).name);
+                self.enter(card, me, me, 0, true, false, None);
+            }
+            Fx::Reanimate => {
+                let gy = &self.pl[me as usize].gy;
+                let mut seen = vec![];
+                let mut skip = !c.it.token && c.it.id != 0;
+                let mut v: Vec<(f32, CardId)> = vec![];
+                for &k in gy.iter().rev() {
+                    if skip && k == c.it.card { skip = false; continue }
+                    let d = self.def(k);
+                    if d.types & CREATURE == 0 || seen.contains(&k) { continue }
+                    seen.push(k);
+                    v.push((d.engine + 1.2 * d.p as f32 + 0.4 * d.t as f32, k));
+                }
+                v.sort_by(|a, b| b.0.total_cmp(&a.0));
+                v.truncate(5);
+                if v.is_empty() { return }
+                let go = |g: &mut Game, k: usize| {
+                    let i = g.pl[me as usize].gy.iter().rposition(|&x| x == v[k].1).unwrap();
+                    g.pl[me as usize].gy.remove(i);
+                    say!(g, "    returns {}", g.def(v[k].1).name);
+                    g.enter(v[k].1, me, me, 0, false, false, None);
+                };
+                let k = self.try_each(me, v.len(), go);
+                go(self, k);
+            }
+            Fx::GrowOne { f } => {
+                let ok = |&x: &u32| { let i = self.idx(x).unwrap(); self.bf[i].kw & SHROUD == 0 && !self.safe_from(i, &c.src) && !c.used.contains(&x) && self.fits_at(f, i, me, c.src.id) };
+                let mine: Vec<u32> = self.creatures_of(me).into_iter().filter(ok).collect();
+                let oak = mine.iter().copied().find(|&x| self.def(self.bf[self.idx(x).unwrap()].card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Squirrel))));
+                let mut opt: Vec<u32> = oak.into_iter().collect();
+                if oak.is_none() || self.squirrels(me) >= PLENTY {
+                    opt.extend(mine.iter().copied().filter(|&x| { let m = &self.bf[self.idx(x).unwrap()]; m.counters < 0 && self.def(m.card).r.mana.is_empty() }).last());
+                    for x in mine.iter().rev().take(2) { if !opt.contains(x) { opt.push(*x) } }
+                }
+                let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(opt[k]) { g.add_counters(i, 1) };
+                if opt.is_empty() { return }
+                let k = self.try_each(me, opt.len(), go);
+                say!(self, "    +1/+1 on {}", self.def(self.bf[self.idx(opt[k]).unwrap()].card).name);
+                c.used.push(opt[k]);
+                go(self, k);
+            }
+            Fx::Infest { f } => {
+                if self.infested < 2000 && self.spare_target(me, c.n as u32) && self.loop_from(me, c.src.card) { self.infested += 1000; return }
+                let mut ids = self.wane_targets(me, 1, f, c);
+                // without an end the same tokens would come and go for ever: enough of it
+                if self.infested % 1000 >= 48 {
+                    let more: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].t > 1)).collect();
+                    if more.is_empty() { return }
+                    ids = more;
+                }
+                // a long chain: trials within trials look at the best of theirs and our cheapest only
+                if self.depth > 0 {
+                    let one = |mine: bool| ids.iter().copied().find(|&x| self.idx(x).is_some_and(|i| (self.bf[i].ctrl == me) == mine));
+                    ids = if self.depth > 1 { ids[..ids.len().min(1)].to_vec() } else { one(false).into_iter().chain(one(true)).collect() };
+                }
+                // (counted before the choice too: its trials go on from here)
+                self.infested += 4;
+                if !self.aim_at(me, &ids, false, &|g, id| if let Some(i) = g.idx(id) { g.wane(i, 1, me) }) { self.infested -= 3 }
+            }
+            Fx::Squirrel => {
+                if self.oak_steps > 0 {
+                    // the Oak has to be smaller than the Squirrel when that enters
+                    if let Some(y) = self.sacrificer(me) {
+                        while self.oak_steps > 0 && self.idx(c.src.id).is_some_and(|i| self.bf[i].counters >= 0) {
+                            self.oak_steps -= 1;
+                            let small = self.next_sacrifice(me, y).map(|x| x.0).filter(|&x| x != c.src.id)
+                                .or_else(|| self.creatures_of(me).into_iter().find(|&x| x != y && x != c.src.id && self.creature_value(self.idx(x).unwrap()) < 3.0));
+                            if small.is_none_or(|x| !self.sacrifice_on(me, y, x, c.src.id)) { self.oak_steps = 0 }
+                        }
+                    }
+                    if self.over { return }
+                } else if self.squirrels(me) >= PLENTY || self.loop_from(me, c.src.card) { return }
+                self.enter(self.db.index["Squirrel 1/1"], me, me, 0, false, false, None);
+            }
+            Fx::Swarm { name, n } => {
+                say!(self, "    makes {n} {name}");
+                let from = self.queue.len();
+                for _ in 0..*n { self.enter(self.db.index[name], me, me, 0, false, false, None); }
+                self.queue.truncate(from);
+            }
+            Fx::InfestTools { n } => if let Some(i) = self.bf.iter().position(|m| m.ctrl == me && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::MinusPut && matches!(t.fx.first(), Some(Fx::Charge { .. })))) { self.add_charge(i, *n) }
+            Fx::OakGrows { n } => if let Some(i) = self.idx(c.src.id) { self.bf[i].counters += n }
+            Fx::Bleed => for q in self.opps(me) {
+                if self.has(q, |r| r.cant_lose) { continue }
+                self.pl[q as usize].life = self.pl[q as usize].life.min(0);
+            }
+            Fx::YawgmothChain => {
+                let Some(y) = self.sacrificer(me) else { return };
+                let w = self.weights(me);
+                let mut g = self.probe();
+                let mut best = (self.score(me, &w), 0);
+                for k in 1..=CHAIN {
+                    let on = g.chain_step(me, y);
+                    let v = g.score(me, &w);
+                    if v > best.0 + 0.01 { best = (v, k) }
+                    if !on { break }
+                }
+                for _ in 0..best.1 { if !self.chain_step(me, y) { break } }
+            }
+            Fx::OakChain => {
+                let k = self.try_each(me, 6, |g, k| { g.oak_steps = OAK[k]; g.apply(&Fx::Squirrel, &mut Self::again(c)); g.settle(); g.oak_steps = 0 });
+                self.oak_steps = OAK[k];
+                self.apply(&Fx::Squirrel, c);
+                self.settle();
+                self.oak_steps = 0;
+            }
+            _ => unreachable!(),
+        }
+    }
+    fn squirrels(&self, p: u8) -> i32 {
+        let k = self.db.index["Squirrel 1/1"];
+        self.bf.iter().filter(|m| m.ctrl == p && m.card == k).count() as i32
+    }
+}

@@ -60,6 +60,8 @@ impl Game {
     /// Creatures dealt combat damage to players.
     pub(super) fn count_hits(&mut self, hits: &[(View, u8)]) {
         for (v, q) in hits {
+            if v.kw & HIT_DRAWS != 0 { self.draw(v.ctrl, 1) }
+            if v.kw & HIT_DISCARDS != 0 { self.discard_worst(*q); }
             if self.db.any_hits { self.pl[v.ctrl as usize].hits.push(*v) }
             for _ in 0..self.pl[v.ctrl as usize].loot.iter().filter(|x| *x == q).count() {
                 say!(self, "    {} makes 1 Treasure", self.name(v.ctrl));
@@ -79,6 +81,9 @@ impl Game {
         let r = &self.def(card).r;
         if !r.spree.is_empty() && !(1..1 << r.spree.len()).contains(&x) { return false }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
+        if x == 0 && r.blight_cost > 0 && !self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0) { return false }
+        if r.sac_x { return x >= 0 && self.creatures_of(p).len() >= x as usize }
+        if x == 1 && matches!(from, From::Exile(_)) && r.other.as_ref().is_some_and(|k| k.warp) { return false }
         let (1, Some(k)) = (x, &r.other) else { return true };
         let v = self.card_view(card, p);
         k.cond.as_ref().map_or(true, |c| self.cond(c, &self.ctx(p, v)))
@@ -87,6 +92,11 @@ impl Game {
                 let have = self.pl[p as usize].hand.iter().enumerate().filter(|&(i, &h)| from != From::Hand(i) && self.fits(&e.f, &self.card_view(h, p), p, 0)).count();
                 have as i32 >= self.num(&e.n, &self.ctx(p, v))
             })
+    }
+    /// The Treasure that is sacrificed for the spell (Deadly Dispute): it can't pay for it too. 0 otherwise.
+    pub(super) fn offered(&self, card: CardId, x: i32) -> u32 {
+        if self.def(card).r.sac_cost.is_none() { return 0 }
+        self.idx(x as u32).map_or(0, |i| if self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac) { x as u32 } else { 0 })
     }
     /// The part of the cost that isn't mana. Returns X for the resolution: a sacrificed creature becomes its power.
     pub(super) fn pay_choice(&mut self, p: u8, card: CardId, x: i32) -> i32 {
@@ -99,6 +109,15 @@ impl Game {
             return pw;
         }
         if !r.spree.is_empty() { say!(self, "    modes {}", (0..r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| (k + 1).to_string()).collect::<Vec<_>>().join(", ")) }
+        if r.blight_cost > 0 && x == 0 { self.blight(p, r.blight_cost) }
+        if r.sac_x {
+            for id in self.creatures_of(p).into_iter().take(x as usize) {
+                let i = self.idx(id).unwrap();
+                say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
+                self.leave(i, How::Sacrifice);
+            }
+            return x;
+        }
         let (1, Some(k)) = (x, &r.other) else { return x };
         say!(self, "    {}", k.name);
         if let Some(f) = &k.sac {
