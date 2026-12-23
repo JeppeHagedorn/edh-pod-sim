@@ -21,7 +21,7 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test
+      - run: cargo test --profile quick
       - run: cargo build --release
       - run: python3 tools/build_site.py
       - run: node tools/check_site.mjs

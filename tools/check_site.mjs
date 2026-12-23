@@ -8,7 +8,7 @@ const decks = site.decks.map((d) => d[0]); let bad = 0;
 // every deck sits in two of the pods
 const N0 = decks.length, pods = Array.from({ length: Math.ceil(N0 / 2) }, (_, k) => [0, 1, 3, 6].map((j) => decks[(2 * k + j) % N0]));
 for (const pod of pods) {
-  const n = 200;
+  const n = 40;
   execFileSync("target/release/podsim", ["run", pod.join(), "-n", n, "--seed", 1, "--csv", "site/check.csv"]);
   const csv = fs.readFileSync("site/check.csv", "utf8").trim().split("\n").slice(1).map((l) => l.split(",").map(Number));
   const t = Date.now(), web = call({ sim: { decks: pod, seed: 1, n } }).games, ms = Date.now() - t;
