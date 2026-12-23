@@ -503,6 +503,7 @@ impl Game {
                 let o = self.opps(me);
                 let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(c.src.id) {
                     (g.bf[i].ctrl, g.bf[i].sick, g.bf[i].attacking) = (o[k], true, None);
+                    if !g.bf[i].claims.is_empty() { g.bf[i].claims.push((o[k], false)) }
                 };
                 let k = self.try_each(me, o.len(), go);
                 if o.is_empty() { return }

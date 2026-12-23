@@ -6,7 +6,7 @@ use crate::say;
 use serde::Deserialize;
 
 /// "Card / Another card @ zone, zone": one of these cards in one of these zones. Zones: battlefield (default), ready (untapped, able to use {T}
-/// abilities), untapped, hand, graveyard, command, top (of the library), library.
+/// abilities), untapped, hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Need {
@@ -15,14 +15,14 @@ pub struct Need {
     pub zones: Vec<Spot_>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Spot_ { Field, Ready, Untapped, Hand, Grave, Command, Top, Library }
+pub enum Spot_ { Field, Ready, Untapped, Hand, Grave, Command, Top, Library, Owned }
 impl TryFrom<String> for Need {
     type Error = String;
     fn try_from(s: String) -> Result<Need, String> {
         let (n, z) = s.split_once(" @ ").unwrap_or((&s, "battlefield"));
         let zones = z.split(',').map(|z| Ok(match z.trim() {
             "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "untapped" => Spot_::Untapped, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
-            "command" => Spot_::Command, "top" => Spot_::Top, "library" => Spot_::Library, z => return Err(format!("no zone '{z}'")),
+            "command" => Spot_::Command, "top" => Spot_::Top, "library" => Spot_::Library, "owned" => Spot_::Owned, z => return Err(format!("no zone '{z}'")),
         })).collect::<Result<_, String>>()?;
         Ok(Need { names: n.split(" / ").map(|x| x.trim().to_string()).collect(), cards: vec![], zones })
     }
@@ -70,6 +70,8 @@ impl Game {
             let ready = !m.tapped && (m.types & CREATURE == 0 || !m.sick || m.kw & HASTE != 0);
             see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
         }
+        let field = field || has(Spot_::Owned);
+        if has(Spot_::Owned) { if let Some(m) = self.bf.iter().find(|m| m.owner == p && !m.blank && n.cards.contains(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
         let q = &self.pl[p as usize];
         if q.hand.iter().any(|c| n.cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
         if q.cmd_zone && n.cards.contains(&self.deck(p).commander) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
@@ -115,19 +117,20 @@ impl Game {
             }
         }
         let ids: Vec<u32> = c.need.iter().filter_map(|n| self.piece(p, n).1).collect();
-        if self.breaks(p, &ids) { say!(self, "    the combo is broken"); return }
+        if !matches!(c.fx.first(), Some(Fx::CastChain { .. })) && self.breaks(p, &ids, &|_, _| true) { say!(self, "    the combo is broken"); return }
         let mut x = self.ctx(p, v);
         self.run(&c.fx, &mut x);
         self.settle();
     }
     /// An opponent answers with an instant on one of these permanents.
-    fn breaks(&mut self, p: u8, ids: &[u32]) -> bool {
+    pub(super) fn breaks(&mut self, p: u8, ids: &[u32], wants: &dyn Fn(&Game, u8) -> bool) -> bool {
         if self.depth > 0 { return false }
         for q in self.opps(p) {
             for h in 0..self.pl[q as usize].hand.len() {
                 let a = Action::Cast(From::Hand(h), 0);
                 let d = self.def(self.pl[q as usize].hand[h]);
                 if d.types & INSTANT == 0 || !self.legal(q, a) { continue }
+                if !wants(self, q) { break }
                 for &id in ids {
                     let Some(i) = self.idx(id) else { continue };
                     if !self.targetable(i, q) { continue }

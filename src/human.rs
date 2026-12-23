@@ -226,6 +226,7 @@ impl Game {
             let Some(a) = g.idx(a).map(|i| &g.bf[i]) else { return vec![] };
             g.bf.iter().filter(|b| b.ctrl == q && g.may_block(b, a)).map(|b| b.id).collect()
         };
+        if self.one_fighter() && blocks.iter().any(|b| !b.2.is_empty()) { return }
         let attackers: Vec<(u32, Vec<u32>)> = blocks.iter().filter(|b| b.1 == q).map(|b| (b.0, can(self, b.0))).collect();
         if attackers.iter().all(|a| a.1.is_empty()) { return }
         match self.next_move() {
@@ -238,6 +239,7 @@ impl Game {
                     if kw & ONE_BLOCKER != 0 { b.2.truncate(1) }
                     if (kw & MENACE != 0 && b.2.len() < 2) || (kw & THREE_BLOCKERS != 0 && b.2.len() < 3) { b.2.clear() }
                 }
+                if self.one_fighter() { let mut n = 0; for b in blocks.iter_mut() { b.2.truncate(1 - n); n += b.2.len() } }
                 self.forced_blocks(q, blocks);
             }
             Some(_) => {}

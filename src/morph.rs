@@ -147,7 +147,7 @@ impl Game {
             }
             Fx::SacrificeUnless { cost, who } => for q in self.players(who, c) {
                 // pay, or one of the cheapest few
-                let mut own: Vec<(f32, CardId, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q).map(|i| (self.perm_value(i), self.bf[i].card, self.bf[i].id)).collect();
+                let mut own: Vec<(f32, CardId, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.sacrificable(i)).map(|i| (self.perm_value(i), self.bf[i].card, self.bf[i].id)).collect();
                 own.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
                 let mut seen: Vec<CardId> = vec![];
                 own.retain(|x| !seen.contains(&x.1) && { seen.push(x.1); seen.len() <= 4 });
@@ -189,7 +189,7 @@ impl Game {
         for i in 0..self.bf.len() {
             if !self.fits_at(f, i, c.ctrl, c.src.id) || !self.targetable(i, c.ctrl) || c.used.contains(&self.bf[i].id) { continue }
             let (m, v) = (&self.bf[i], self.perm_value(i));
-            if m.ctrl == c.ctrl { mine.push((v, m.card, m.id)) } else { theirs.push((-(w[m.ctrl as usize] + 0.15) * v, m.card, m.id)) }
+            if self.side(i) == c.ctrl { mine.push((v, m.card, m.id)) } else { theirs.push((-(w[self.side(i) as usize] + 0.15) * v, m.card, m.id)) }
         }
         let pick = |v: &mut Vec<(f32, CardId, u32)>, n: usize| -> Vec<u32> {
             v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
@@ -251,11 +251,13 @@ impl Game {
     pub(super) fn beginning_again(&mut self, p: u8) {
         say!(self, "  an additional beginning phase");
         self.phase_in(p);
-        for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.tapped) {
+        let held = if self.db.any_stay { self.held_down(p) } else { vec![] };
+        for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.tapped && !held.contains(&m.id)) {
             if m.stun > 0 { m.stun -= 1 } else { m.tapped = false }
         }
         let v = self.card_view(self.deck(p).commander, p);
         self.emit(Ev::Upkeep, v, p);
+        self.emit(Ev::AnyUpkeep, v, p);
         self.settle();
         self.tick_suspended();
         self.draw_later();

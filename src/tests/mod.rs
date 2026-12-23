@@ -110,6 +110,7 @@ fn mixed_pod_is_sound() {
 mod combos;
 mod shared;
 mod lightpaws;
+mod alexios;
 mod choices;
 mod lathliss;
 mod giada;

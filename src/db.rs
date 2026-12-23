@@ -50,6 +50,8 @@ keywords! {
     // --- brago
     // --- hapatra
     // --- alexios
+    // can't attack its owner / attacks only alone / can't be blocked while the defending player controls a nonbasic land
+    NOT_ITS_OWNER "cant_attack_owner" 46, ALONE "attacks_alone" 47, NONBASICWALK "nonbasic_landwalk" 48,
     // --- lightpaws
     // protection from creatures / shadow / assigns combat damage equal to its toughness / all damage it would deal is prevented
     PRO_CREATURES "protection_from_creatures" 49, SHADOW "shadow" 50, TOUGH_HITS "damage_by_toughness" 51, MUTE "damage_prevented" 52,
@@ -330,6 +332,8 @@ pub enum Num {
     // --- brago
     // --- hapatra
     // --- alexios
+    /// how often you have cast a commander from the command zone
+    CommanderCasts,
     // --- lightpaws
     // --- shigeki
     // --- end
@@ -384,6 +388,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- brago
         // --- hapatra
         // --- alexios
+        "commander_casts" => Num::CommanderCasts,
         // --- lightpaws
         // --- shigeki
         // --- end
@@ -466,6 +471,14 @@ pub enum Cond {
     // --- brago
     // --- hapatra
     // --- alexios
+    /// (in a "blocked" trigger) the source is the blocker
+    BlockedBySelf,
+    /// the spell waiting to resolve targets a creature you control with at least this power (-99: any permanent of yours)
+    AimedAtMine(i32),
+    /// these cards in your hand (or on the battlefield) can all be cast now, one after the other
+    CanChain(Vec<String>),
+    /// your commander is in the command zone
+    CommanderWaits,
     // --- lightpaws
     /// "it" was cast / the source was cast (not put onto the battlefield)
     ItWasCast,
@@ -485,6 +498,7 @@ impl TryFrom<String> for Cond {
         }
         if let Some((a, b)) = s.split_once(" and ") { return Ok(Cond::Both(Box::new([a.to_string().try_into()?, b.to_string().try_into()?]))) }
         if let Some(r) = s.strip_prefix("not ") { return Ok(Cond::Not(Box::new(r.to_string().try_into()?))) }
+        if let Some(r) = s.strip_prefix("can_chain ") { return Ok(Cond::CanChain(r.split(" / ").map(String::from).collect())) }
         if let Some(r) = s.strip_prefix("hit_with ") { return Ok(Cond::HitWith(r.to_string().try_into()?)) }
         if let Some(r) = s.strip_prefix("it_is ") { return Ok(Cond::ItIs(r.to_string().try_into()?)) }
         let int = |x: &str| x.trim().parse::<i32>().map_err(|_| format!("number in '{s}'"));
@@ -521,6 +535,7 @@ impl TryFrom<String> for Cond {
             // --- brago
             // --- hapatra
             // --- alexios
+            "blocked_by_self" => Cond::BlockedBySelf, "aimed_at_mine" => Cond::AimedAtMine(-99), "commander_waits" => Cond::CommanderWaits, "aimed_at_big" => Cond::AimedAtMine(7),
             // --- lightpaws
             "it_was_cast" => Cond::ItWasCast, "was_cast" => Cond::WasCast, "attacks_alone" => Cond::AttacksAlone, "opp_more_lands" => Cond::OppMoreLands,
             // --- shigeki
@@ -556,6 +571,8 @@ pub enum Sel {
     Defending(Filter),
     /// the blocking creature, in a "blocked" trigger
     Blocker,
+    /// what the source is attached to
+    Bearer,
 }
 impl Default for Sel {
     fn default() -> Self {
@@ -570,7 +587,7 @@ impl TryFrom<String> for Sel {
         Ok(match s.as_str() {
             "any_target" => Sel::AnyTarget, "self" => Sel::Src, "it" => Sel::It, "opps" => Sel::Opps,
             "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer,
-            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps, "random_opp" => Sel::RandomOpp, "blocker" => Sel::Blocker,
+            "its_controller" => Sel::ItsController, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps, "random_opp" => Sel::RandomOpp, "blocker" => Sel::Blocker, "bearer" => Sel::Bearer,
             _ => Sel::Target(s.try_into()?),
         })
     }
@@ -971,6 +988,31 @@ pub enum Fx {
     // --- brago
     // --- hapatra
     // --- alexios
+    /// the event's player gains control of the source, untaps it and puts a +1/+1 counter on it; it gains haste until end of turn
+    PassAround,
+    /// gain control of a target creature until end of turn, untap it; it gains haste
+    Borrow { f: Filter },
+    /// attach "it" (an Equipment) to a target creature you control
+    AttachNew { #[serde(default)] may: bool },
+    /// your commander goes from the command zone to your hand
+    CommanderToHand,
+    DiscardRandom { #[serde(default)] n: Num },
+    /// "it" returns to its owner's hand at end of combat
+    BounceAfterCombat,
+    /// until your next turn, "it" deals triple combat damage to your opponents
+    TripleHits,
+    /// attach a target Equipment to a target creature
+    MoveEquipment,
+    /// permanents your opponents control lose these keywords until end of turn
+    StripKeywords { kw: Kw },
+    /// one of these, judged by how the fight then goes
+    ChooseFight { of: Vec<Vec<Fx>> },
+    /// a creature that fights for you (its controller may be someone else), the most dangerous one: `fx` with it as "it"
+    AimFighter { fx: Vec<Fx> },
+    /// a target creature gets -1/-1 until end of turn
+    Shrink { f: Filter },
+    /// cast these cards from hand, in this order (those already on the battlefield are left out)
+    CastChain { names: Vec<String> },
     // --- lightpaws
     /// Light-Paws: an Aura from the library with mana value <= that of "it" and another name than each Aura you control, attached to the source
     FetchAura,
@@ -1114,6 +1156,8 @@ pub enum Ev {
     // --- brago
     // --- hapatra
     // --- alexios
+    /// a matching creature dealt combat damage, to whatever and however many: once for each time damage is dealt
+    DealtCombat,
     // --- lightpaws
     // --- shigeki
     // --- end
@@ -1184,6 +1228,8 @@ pub struct Act {
     pub or_attack: bool,
     /// its own mana can't pay for this: it wants to stay untapped
     pub untapped: bool,
+    /// (ability in hand) the card is exiled, not discarded
+    pub exile_self: bool,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -1224,6 +1270,8 @@ pub struct ManaAb {
     // --- lightpaws
     /// that many times `n` (Serra's Sanctum)
     pub count: Option<Num>,
+    /// with `haste`: costs {R} and an exert of the land besides, so it makes no more mana
+    pub exert: bool,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -1321,6 +1369,12 @@ pub struct Equip {
     pub guards: u8,
     #[serde(skip)]
     pub yours: bool,
+    /// "equip legendary creature" for this
+    #[serde(default)]
+    pub legend: Option<Cost>,
+    /// Aura without a bonus that the pilot wants on a creature of its own
+    #[serde(default)]
+    pub mine: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -1614,6 +1668,29 @@ pub struct Rules {
     // --- brago
     // --- hapatra
     // --- alexios
+    /// it can't be sacrificed
+    pub no_sacrifice: bool,
+    /// no more than one creature can attack, and one block, each combat
+    pub one_fighter: bool,
+    /// creatures with at least this power don't untap in their controllers' untap steps
+    pub heavy_stay: Option<i32>,
+    /// players untap no more than one creature in their untap steps
+    pub one_untap: bool,
+    /// creatures that enter don't cause abilities to trigger
+    pub quiet_entries: bool,
+    /// its triggers about opponents' creatures resolve first (its controller orders them)
+    pub foes_first: bool,
+    /// Aura: the creature's combat damage is doubled / it is goaded by the Aura's controller
+    pub twice_combat: bool,
+    pub goads: bool,
+    /// the instant or sorcery half of an adventurer card, defined among the tokens, and its cost
+    pub adventure_half: Option<(String, Cost)>,
+    /// a counterspell with a second mode (X = 1): destroy one of these
+    pub counter_or: Option<Filter>,
+    /// "choose one": X = 1.. is the mode
+    pub pick_one: Vec<Vec<Fx>>,
+    /// `discard_cost` may be a sacrifice instead (`other`)
+    pub sac_instead: bool,
     // --- lightpaws
     /// what nobody may do (or only opponents) while this is on the battlefield
     pub laws: Laws,
@@ -1661,6 +1738,10 @@ pub struct Card {
     /// the land it can be played as instead
     pub back: Option<CardId>,
     pub snow: bool,
+    /// it goes round the table (`Fx::PassAround`)
+    pub roams: bool,
+    /// the other half of an adventurer card
+    pub half: Option<CardId>,
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -1767,6 +1848,10 @@ pub struct Db {
     pub any_wear: bool,
     pub any_voltron: bool,
     pub any_toxic: bool,
+    /// (alexios.rs) limits on attacks and blocks, a creature on loan; multiplied combat damage; creatures that stay tapped
+    pub any_limits: bool,
+    pub any_combat_times: bool,
+    pub any_stay: bool,
 }
 
 /// "Basic Land", "Basic Snow Land"
@@ -1787,7 +1872,7 @@ fn text_keywords(text: &str) -> u64 {
 impl Rules {
     /// X is a way to pay for it or what is sacrificed for it
     pub fn has_choice(&self) -> bool {
-        self.other.is_some() || self.sac_cost.is_some() || !self.spree.is_empty()
+        self.other.is_some() || self.sac_cost.is_some() || !self.spree.is_empty() || !self.pick_one.is_empty() || self.counter_or.is_some()
     }
 }
 impl Act {
@@ -1834,7 +1919,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false, any_law: false, any_wear: false, any_voltron: false, any_toxic: false };
+        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), other_types: 0, any_rush: false, any_double: false, any_totem: false, any_hits: false, any_law: false, any_wear: false, any_voltron: false, any_toxic: false, any_limits: false, any_combat_times: false, any_stay: false };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -1881,6 +1966,16 @@ impl Db {
             || c.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::TakesDamage)));
         let (law, wears, voltron, toxic) = (any(&|c| c.r.laws.0 != 0), any(&wear), any(&|c| c.r.voltron), any(&|c| c.r.toxic > 0));
         (db.any_law, db.any_wear, db.any_voltron, db.any_toxic) = (law, wears, voltron, toxic);
+        let halves: Vec<Option<(CardId, Cost)>> = db.cards.iter().map(|c| c.r.adventure_half.as_ref().map(|(b, k)| db.index.get(b).copied().map(|i| (i, *k)).ok_or(format!("{}: no half '{b}'", c.name))).transpose()).collect::<Result<_, _>>()?;
+        for (k, h) in halves.into_iter().enumerate() {
+            let Some((i, cost)) = h else { continue };
+            db.cards[k].half = Some(i);
+            let c = &mut db.cards[i as usize];
+            (c.cost, c.mv, c.token) = (cost, cost.mv(), false);
+        }
+        db.any_limits = db.cards.iter().any(|c| c.roams || c.r.one_fighter || c.r.goads || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0);
+        db.any_combat_times = db.cards.iter().any(|c| c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))));
+        db.any_stay = db.cards.iter().any(|c| c.r.one_untap || c.r.heavy_stay.is_some());
         for (i, w) in SUBS.lock().unwrap().iter().enumerate() {
             if ["Equipment", "Vehicle", "Treasure", "Clue", "Food", "Aura", "Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&w.as_str()) { db.other_types |= 1 << i }
         }
@@ -1891,6 +1986,7 @@ impl Db {
             fxs.extend(c.r.chapters.iter());
             fxs.push(&c.r.cycle_do);
             fxs.extend(c.r.spree.iter().map(|m| &m.fx));
+            fxs.extend(&c.r.pick_one);
             check_tokens(&db, &c.name, fxs)?;
         }
         for (slug, d) in files {
@@ -1968,8 +2064,9 @@ impl Db {
             e.guards = COLORS.iter().enumerate().filter(|(_, c)| e.prot.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
             e.yours = e.aura.as_ref().is_some_and(|f| f.0.iter().all(|f| f.who == Who::You));
         }
+        let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None, snow: left.contains("Snow"),
+        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, hold, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, roams,
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -1997,11 +2094,11 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
-            Fx::EachOpp { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
+            Fx::EachOpp { fx } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
             Fx::SacSelfThen { then } | Fx::PayFor { then, .. } => check_tokens(db, card, vec![then])?,
-            Fx::OppChooses { of } | Fx::ChooseAny { of } => check_tokens(db, card, of.iter().collect())?,
+            Fx::OppChooses { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::If { then, other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }
