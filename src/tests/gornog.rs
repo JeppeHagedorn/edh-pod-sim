@@ -444,7 +444,10 @@ fn neheb_discards_for_mana_that_stays() {
     let mut t = new();
     let n = t.put(0, "Neheb, Dreadhorde Champion", 1);
     for _ in 0..3 { t.hand(0, "Mountain") }
-    t.library(0, &["Zurgo Bellstriker", "Goblin Wardriver", "Sol Ring", "Fling"]);
+    // (with more below: a pilot whose library is about to run out doesn't draw)
+    let mut cards = vec!["Zurgo Bellstriker", "Goblin Wardriver", "Sol Ring", "Fling"];
+    cards.extend(["Mountain"; 20]);
+    t.library(0, &cards);
     t.0.pl[0].land_drops = 0;
     t.hit(&[(n, 1)]);
     t.0.phase = Phase::Main2;

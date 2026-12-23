@@ -113,6 +113,7 @@ mod lightpaws;
 mod alexios;
 mod hapatra;
 mod shigeki;
+mod sidisi;
 mod choices;
 mod lathliss;
 mod giada;

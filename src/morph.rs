@@ -416,7 +416,7 @@ impl Game {
         let want = self.want(p, c);
         if d.types & LAND != 0 {
             let lands = self.bf.iter().filter(|m| m.ctrl == p && m.types & LAND != 0).count() + q.hand.iter().filter(|&&k| self.def(k).types & LAND != 0).count();
-            return want + if lands < 4 { 6.0 } else if lands < 6 { 2.0 } else { 0.0 };
+            return want + if q.fees { self.land_worth(p, c) } else { 0.0 } + if lands < 4 { 6.0 } else if lands < 6 { 2.0 } else { 0.0 };
         }
         if d.hold { return want + 0.5 }
         let mut g = self.probe();

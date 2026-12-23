@@ -80,6 +80,7 @@ impl Game {
     pub(super) fn choice_ok(&self, p: u8, card: CardId, from: From, x: i32) -> bool {
         let r = &self.def(card).r;
         if !r.spree.is_empty() && !(1..1 << r.spree.len()).contains(&x) { return false }
+        if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
         if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) }
         if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0)) }
@@ -98,9 +99,11 @@ impl Game {
     /// The part of the cost that isn't mana. Returns X for the resolution: a sacrificed creature becomes its power.
     pub(super) fn pay_choice(&mut self, p: u8, card: CardId, x: i32) -> i32 {
         let r = &self.def(card).r;
+        if r.or_discard && x == 0 { self.discard_worst(p); return 0 }
         if r.sac_cost.is_some() {
             let i = self.idx(x as u32).unwrap();
-            let pw = self.bf[i].p.max(0);
+            let pw = if r.sac_mv { self.def(self.bf[i].card).mv } else { self.bf[i].p.max(0) };
+            self.sacked = Some(self.bf[i].orig.unwrap_or(self.bf[i].card));
             say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
             self.leave(i, How::Sacrifice);
             return pw;
