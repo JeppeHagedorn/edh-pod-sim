@@ -4,6 +4,9 @@
 use super::*;
 use crate::say;
 
+const SPARE: u32 = 1 << 30;
+pub(super) const fn spare(id: u32) -> u32 { id | SPARE }
+
 impl Game {
     // ---- control
     /// p gains control of permanent i, until end of turn or for as long as nothing newer says otherwise.
@@ -161,12 +164,24 @@ impl Game {
         v
     }
 
+    /// The pilot: Equipment with triggers on the creature that attacks in everybody's turn.
+    pub(crate) fn worn_value(&self, p: u8) -> f32 {
+        let mut v = 0.0;
+        for m in self.bf.iter().filter(|m| m.ctrl == p && m.attached != 0 && !m.blank) {
+            let Some(j) = self.idx(m.attached) else { continue };
+            if !self.def(self.bf[j].card).roams || self.bf[j].blank { continue }
+            let n = self.def(m.card).r.trig.iter().filter(|t| matches!(t.on, Ev::Hit | Ev::Attack | Ev::DealtCombat)).count();
+            v += tune(0) * n.min(1) as f32 + tune(1);
+        }
+        v
+    }
+
     // ---- creatures that stay tapped
     fn too_heavy(&self, m: &Perm) -> bool {
         self.bf.iter().filter(|o| !o.blank).filter_map(|o| self.def(o.card).r.heavy_stay).any(|k| m.p >= k)
     }
     /// Tapped creatures of p that Meekstone and Smoke keep from untapping in p's untap step.
-    pub(super) fn held_down(&self, p: u8) -> Vec<u32> {
+    pub(crate) fn held_down(&self, p: u8) -> Vec<u32> {
         let tapped: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].tapped && self.bf[i].types & CREATURE != 0).collect();
         let (mut held, free): (Vec<usize>, Vec<usize>) = tapped.into_iter().partition(|&i| self.too_heavy(&self.bf[i]));
         if self.bf.iter().any(|o| !o.blank && self.def(o.card).r.one_untap) {
@@ -184,6 +199,16 @@ impl Game {
     }
 
     // ---- mana
+    /// Not to be used for mana: this permanent, or with SPARE only if making mana sacrifices it (it is needed for another part of the cost).
+    pub(super) fn skipped(&self, m: &Perm, skip: u32) -> bool {
+        m.id == skip & !SPARE && (skip & SPARE == 0 || self.def(m.card).r.mana.iter().any(|a| a.sac))
+    }
+    /// What casting this with this X will sacrifice.
+    pub(super) fn spared(&self, p: u8, card: CardId, x: i32) -> u32 {
+        let r = &self.def(card).r;
+        if r.sac_cost.is_some() { return x as u32 | SPARE }
+        match &r.other { Some(k) if x == 1 => k.sac.as_ref().and_then(|f| self.victims(p, f).first().copied()).map_or(0, |id| id | SPARE), _ => 0 }
+    }
     /// Arena of Glory: {R}{R} for {R} and an exert, for haste. Worth it for a big creature that can still attack.
     pub(super) fn exert_for(&self, p: u8, i: usize, a: &ManaAb, spell: Option<&View>) -> bool {
         let Some(v) = spell.filter(|v| v.id == 0 && self.active == p && self.phase == Phase::Main1 && v.p >= 3 && v.mv >= 2 && v.kw & HASTE == 0) else { return false };
@@ -389,4 +414,9 @@ impl Game {
             _ => unreachable!(),
         }
     }
+}
+
+pub(crate) fn tune(k: usize) -> f32 {
+    static T: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
+    T.get_or_init(|| { let mut v: Vec<f32> = std::env::var("TUNE").unwrap_or_default().split(',').filter_map(|x| x.parse().ok()).collect(); v.resize(16, 0.0); v })[k]
 }

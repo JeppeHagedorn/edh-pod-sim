@@ -69,6 +69,7 @@ impl Game {
         if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || self.throttle && m.attacked) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
         // goaded: it fights for whoever goaded it
         if m.goaded | m.urged != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
+        if self.def(m.card).roams && !m.blank { v += crate::game::alexios::tune(2) * p }
         if self.db.any_stay && m.tapped && self.stays_down(i) { v *= 0.4 }
         v.max(0.1)
     }
@@ -242,6 +243,7 @@ impl Game {
         // --- brago
         // --- hapatra
         // --- alexios
+        if self.db.any_limits { v += self.worn_value(p) }
         // --- lightpaws
         // --- shigeki
         // --- end
@@ -329,7 +331,7 @@ impl Game {
         }
         for q in self.opps(p) {
             let strength = self.strength(q);
-            let mut att: Vec<(i32, u64)> = if self.db.any_limits { self.threats(q, p) } else { self.bf.iter()
+            let mut att: Vec<(i32, u64)> = if self.db.any_limits && crate::game::alexios::tune(3) == 0.0 { self.threats(q, p) } else { self.bf.iter()
                 .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(m.goaded >> p & 1 == 1 && self.opps(q).len() > 1))
                 .map(|m| (m.p * strength * if m.kw & DOUBLE != 0 { 2 } else { 1 }, m.kw)).collect() };
             att.sort_by_key(|a| -a.0);

@@ -630,6 +630,46 @@ fn valakut_needs_five_other_mountains() {
         assert_eq!((1..4).map(|p| 40 - t.life(p)).sum::<i32>(), hurt);
     }
 }
+#[test]
+fn mana_never_eats_what_the_play_needs() {
+    // the only artifact is a Treasure: it is the sacrifice, not the mana
+    let mut t = a(1);
+    t.put(0, "Treasure", 1);
+    t.hand(0, "Demand Answers");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 1)));
+    t.put(0, "Mountain", 1);
+    assert!(t.0.legal(0, Action::Cast(From::Hand(0), 1)));
+    // Generator Servant can't pay for equipping itself
+    let mut t = a(1);
+    let s = t.put(0, "Generator Servant", 1);
+    let e = t.put(0, "Rogue's Gloves", 1);
+    assert!(!t.0.legal(0, Action::Equip(e, s)));
+    t.put(0, "Mountain", 1);
+    t.0.act(0, Action::Equip(e, s));
+    assert_eq!(at(&t, e).attached, s);
+}
+#[test]
+fn a_borrowed_creature_goes_back_to_who_had_it() {
+    let mut t = a(5);
+    let d = t.put(1, DRAGON, 1);
+    let i = t.0.idx(d).unwrap();
+    t.0.take_control(i, 2);
+    t.hand(0, "Song-Mad Treachery");
+    t.cast(0);
+    assert_eq!(at(&t, d).ctrl, 0);
+    t.0.end_turn();
+    assert_eq!((at(&t, d).ctrl, at(&t, d).stolen), (2, true));
+}
+#[test]
+fn smoke_and_meekstone_with_an_extra_beginning_phase() {
+    let mut t = a(0);
+    t.put(0, "Smoke", 1);
+    let (d, g) = (t.put(0, DRAGON, 1), t.put(0, SERVO, 1));
+    for x in [d, g] { change(&mut t, x, |m| m.tapped = true) }
+    assert_eq!(t.0.held_down(0), vec![g]);
+    t.put(0, "Meekstone", 1);
+    assert_eq!(t.0.held_down(0), vec![d]);
+}
 
 // ---- the kill
 fn board(t: &mut T, n: usize) { for p in 1..4 { t.put(p, SERVO, n); } }

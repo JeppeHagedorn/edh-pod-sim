@@ -16,7 +16,7 @@ pub use combos::*;
 mod morph;
 pub use morph::*;
 #[path = "alexios.rs"]
-mod alexios;
+pub(crate) mod alexios;
 
 /// marks a player in `Ctx::used`
 pub const PLAYER: u32 = 1 << 31;
@@ -1064,7 +1064,7 @@ impl Game {
         let convoke = spell.map_or(false, |v| v.id == 0 && self.def(v.card).r.convoke);
         let mut drums = usize::MAX;
         for (i, m) in self.bf.iter().enumerate() {
-            if m.ctrl != p || m.tapped || m.id == skip { continue }
+            if m.ctrl != p || m.tapped || self.skipped(m, skip) { continue }
             let d = self.def(m.card);
             if improvise && m.types & ARTIFACT != 0 && d.r.mana.iter().all(|a| a.only.is_some()) {
                 out.push(Source { i, mask: 32, n: 1, sac: false, creature: m.types & CREATURE != 0, haste: false, keep: false, each: false, filter: None, gate: None, life: 0, energy: None, spent: 0, same: false });
@@ -1167,7 +1167,7 @@ impl Game {
         if self.deck(p).colors.count_ones() > 1 || cost.h.1 > 0 { return self.plan_colors(p, self.sources(p, spell, skip), pool, cost, best) }
         // Orb of Dragonkind: {1} from elsewhere, then two mana for this only (so not for a cost of 1)
         if let (true, Some(v)) = (cost.mv() >= 2, spell) {
-            let orb = self.bf.iter().position(|m| m.ctrl == p && !m.tapped && !m.blank && m.id != skip && self.def(m.card).r.mana.iter()
+            let orb = self.bf.iter().position(|m| m.ctrl == p && !m.tapped && !m.blank && !self.skipped(m, skip) && self.def(m.card).r.mana.iter()
                 .any(|a| a.feed && (v.id == 0 || a.abil) && a.only.as_ref().map_or(true, |f| self.fits(f, v, p, 0))));
             if let Some(o) = orb {
                 let one = Cost { g: 1, ..Cost::default() };
@@ -1605,7 +1605,7 @@ impl Game {
         if n < had { say!(self, "    {} pays {} energy ({n} left)", self.name(p), had - n) }
     }
     /// Permanent i gets a new controller.
-    fn take_control(&mut self, i: usize, p: u8) {
+    pub(crate) fn take_control(&mut self, i: usize, p: u8) {
         say!(self, "    {} gains control of {} ({})", self.name(p), self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
         self.claim(i, p, false);
     }
@@ -3297,6 +3297,7 @@ impl Game {
                     let go = |g: &mut Game, id: u32| if let Some(i) = g.idx(id) {
                         let m = &mut g.bf[i];
                         (m.ctrl, m.sick, m.borg, m.stolen, m.attacking) = (me, true, true, true, None);
+                        if !m.claims.is_empty() { m.claims.push((me, false)) }
                         say!(g, "    {} assimilates {}", g.name(me), g.def(g.bf[i].card).name);
                         g.refresh();
                         g.add_counters(i, 1);
@@ -3808,7 +3809,7 @@ impl Game {
                 let jump = matches!(f, From::Gy(_)) && self.pl[p as usize].jump.contains(&card);
                 let hand = self.pl[p as usize].hand.len() as i32 - matches!(f, From::Hand(_)) as i32 - jump as i32;
                 d.types & LAND == 0 && (hand >= d.r.discard_cost || d.r.sac_instead && x == 1 || d.r.or_life > 0 && self.pl[p as usize].life > d.r.or_life)
-                    && self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), 0)
+                    && self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), self.spared(p, card, x))
             }
             Action::Ability(id, k, x) => {
                 let Some(i) = self.idx(id) else { return false };
@@ -3820,7 +3821,7 @@ impl Game {
                     && !(a.once && m.used >> (16 + k) & 1 == 1)
                     && a.loyalty.map_or(true, |n| m.charge + n >= 0 && m.used >> 16 == 0)
                     && self.can_use(p, a, self.view(i), x)
-                    && self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else { 0 })
+                    && self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else if a.sac_f.is_some() { alexios::spare(x as u32) } else { 0 })
                     && (!a.untapped || !m.tapped)
             }
             Action::GyAbility(g, k) => self.pl[p as usize].gy.get(g).map_or(false, |&c| self.def(c).r.act.get(k as usize).map_or(false, |a| {
@@ -3836,7 +3837,7 @@ impl Game {
             Action::Equip(e, t) => {
                 let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) else { return false };
                 self.bf[i].ctrl == p && self.bf[j].ctrl == p && self.bf[i].attached != t && i != j && self.bf[j].kw & SHROUD == 0
-                    && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && self.can_pay(p, &self.equip_cost(p, q, t), Some(&self.view(i)), 0))
+                    && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && self.can_pay(p, &self.equip_cost(p, q, t), Some(&self.view(i)), alexios::spare(t)))
             }
             Action::Cycle(h) => self.pl[p as usize].hand.get(h).map_or(false, |&c| {
                 self.def(c).r.cycle.as_ref().map_or(false, |k| self.can_pay(p, k, None, 0))
@@ -3890,8 +3891,9 @@ impl Game {
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.into_iter().map(|x| x.1).collect()
     }
-    /// The costs besides mana, tapping and sacrificing the source. What was sacrificed becomes `it`.
-    fn pay_extra(&mut self, p: u8, a: &Act, v: View, x: i32, c: &mut Ctx) {
+    /// The costs besides mana, tapping and sacrificing the source. What was sacrificed becomes `it`. False: what was to be sacrificed
+    /// is already gone, for its mana (the pilot sees that this came to nothing).
+    fn pay_extra(&mut self, p: u8, a: &Act, v: View, x: i32, c: &mut Ctx) -> bool {
         self.pl[p as usize].life -= self.life_cost(p, a);
         for _ in 0..a.discard { self.discard_worst(p); }
         if let Some(f) = &a.tap_f {
@@ -3915,6 +3917,7 @@ impl Game {
             let n = self.num(&f.n, c) as usize;
             let mut ids = self.fodder(p, f, v.id);
             if x > 0 { ids = vec![x as u32] }
+            if ids.iter().take(n).any(|&k| self.idx(k).is_none()) { return false }
             for id in ids.into_iter().take(n) {
                 let i = self.idx(id).unwrap();
                 c.it = self.view(i);
@@ -3922,6 +3925,7 @@ impl Game {
                 self.leave(i, if a.sac_bounce { How::Bounce } else { How::Sacrifice });
             }
         }
+        true
     }
     pub fn act(&mut self, p: u8, a: Action) {
         match a {
@@ -3948,7 +3952,8 @@ impl Game {
                 self.copies_paid = 0;
                 let (before, delved) = (self.casts, self.delve_cards(p, card, f, x));
                 let had = self.pl[p as usize].energy;
-                let mut haste = self.pay(p, &cost, Some(&v), 0);
+                let spared = self.spared(p, card, x);
+                let mut haste = self.pay(p, &cost, Some(&v), spared);
                 haste |= f == From::Top;
                 if let (1, Some(k)) = (x, &d.r.alt) {
                     let n = self.num(&k.tap.n, &self.ctx(p, v)) as usize;
@@ -4027,7 +4032,7 @@ impl Game {
                 let ab = &self.def(v.card).r.act[k as usize];
                 let cost = self.act_cost(p, ab, v, x);
                 let had = self.pl[p as usize].energy;
-                self.pay(p, &cost, Some(&v), if ab.uses_source() { id } else { 0 });
+                self.pay(p, &cost, Some(&v), if ab.uses_source() { id } else if ab.sac_f.is_some() { alexios::spare(x as u32) } else { 0 });
                 say!(self, "  activate {}", self.def(v.card).name);
                 self.say_energy(p, had);
                 let i = self.idx(id).unwrap();
@@ -4042,7 +4047,7 @@ impl Game {
                 let mut c = self.ctx(p, v);
                 c.x = if ab.cost.x > 0 || ab.cost.ex || ab.charge_x { x } else { 0 };
                 if ab.charge_x { self.bf[i].charge -= x }
-                self.pay_extra(p, ab, v, if ab.sac_f.is_some() || ab.station { x } else { 0 }, &mut c);
+                if !self.pay_extra(p, ab, v, if ab.sac_f.is_some() || ab.station { x } else { 0 }, &mut c) { return self.settle() }
                 if ab.sac { if let Some(i) = self.idx(id) { self.leave(i, How::Sacrifice) } }
                 self.run(&ab.fx, &mut c);
             }
@@ -4087,7 +4092,7 @@ impl Game {
                 let v = self.view(i);
                 let cost = self.equip_cost(p, q, t);
                 let had = self.pl[p as usize].energy;
-                self.pay(p, &cost, Some(&v), 0);
+                self.pay(p, &cost, Some(&v), alexios::spare(t));
                 if t == 0 {
                     let i = self.idx(e).unwrap();
                     say!(self, "  unattach {}", self.def(self.bf[i].card).name);
