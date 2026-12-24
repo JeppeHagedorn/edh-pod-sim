@@ -1,6 +1,8 @@
 {
  "name": "Sidisi Excruciator",
  "commander": "Sidisi, Undead Vizier",
+ "bracket": 3,
+ "bracket_why": "The commander searches for Doomsday Excruciator, which leaves everybody six cards of library; then every card drawn hurts. Slow, but not a win in small steps. With nobody in the way it wins in turn 11; against random decks 23% of games.",
  "tribe": "",
  "cards": {
   "Accursed Marauder": 1,

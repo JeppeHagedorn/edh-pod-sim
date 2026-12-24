@@ -1,6 +1,8 @@
 {
  "name": "Alexios Voltron",
  "commander": "Alexios, Deimos of Kosmos",
+ "bracket": 4,
+ "bracket_why": "Repercussion and Blasphemous Act are a combo of two cards that kills the table, and Alexios attacks in everybody's turn. Gamble is a Game Changer. With nobody in the way it wins in turn 6; against random decks 44% of games.",
  "tribe": "",
  "cards": {
   "Aether Membrane": 1,

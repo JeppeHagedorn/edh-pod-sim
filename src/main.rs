@@ -1,6 +1,7 @@
 //! podsim: four Commander decks, one table.
 //!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS] [--oldmull SEATS]
 //!       [--swap SEAT --cut 'CARD|CARD' --add 'CARD|CARD' --k N]   turns N random cards of the first kind into the second
+//!       [--idle SEATS]   these have only lands and no commander: how fast the others are with nobody in the way
 //!       [--threads T]   (default: every core)
 //!   podsim watch DECK,DECK,DECK,DECK [--seed S] [...]     one game, play by play
 //!   podsim hands DECK,DECK,DECK,DECK [-n GAMES]           opening hands kept whatever they are, and who won (for tools/mulligans.py)
@@ -54,7 +55,7 @@ fn real_main() -> Result<(), String> {
             .map(|s| s.parse::<u8>().ok().filter(|n| (1..=4).contains(n)).ok_or(format!("{k}: seats 1-4, e.g. 1,3")))
             .collect::<Result<Vec<u8>, _>>()?.iter().fold(0, |a, s| a | 1 << (s - 1)))
     };
-    let (seats, greedy, old) = (mask("--mc")?, mask("--greedy")?, mask("--oldmull")?);
+    let (seats, greedy, old, idle) = (mask("--mc")?, mask("--greedy")?, mask("--oldmull")?, mask("--idle")?);
     let hands = cmd == "hands";
     let mc = (seats != 0).then_some(Mc { seats, rollouts: num("--rollouts", "48")? as u32, top: 4, rounds: num("--rounds", "2")? as u32 });
     let swap = match opt("--swap", "").as_str() {
@@ -78,6 +79,12 @@ fn real_main() -> Result<(), String> {
         for s in 0..n {
             g.pl[s].greedy = greedy >> rot[s] & 1 == 1;
             if hands || old >> rot[s] & 1 == 1 { g.pl[s].mull = Mull::Count }
+        }
+        for s in (0..n).filter(|&s| idle >> rot[s] & 1 == 1) {
+            let q = &mut g.pl[s];
+            let land = q.library.iter().chain(&q.hand).copied().find(|&c| db.cards[c as usize].types & LAND != 0).expect("a land");
+            for c in q.library.iter_mut().chain(&mut q.hand) { *c = land }
+            (q.cmd_zone, q.partner_zone, q.mull) = (false, false, Mull::Force(7));
         }
         // half of the players keep a random hand, the others play by the simple rule
         let mut r = Rng(seed ^ 0x51ED_2701);
@@ -122,6 +129,7 @@ fn real_main() -> Result<(), String> {
                 let w = (0..k).find(|&p| g.over && g.pl[p].alive);
                 let mut stats = g.stats.clone();
                 stats.marks = g.marks;
+                stats.outs = std::array::from_fn(|s| { let (p, t) = stats.outs[s]; (rot.get(p as usize).map_or(255, |&e| e as u8), t) });
                 out.push((seed + i, w.map(|p| rot[p]), w.unwrap_or(9), g.turn, stats, rot));
             }
         })).collect();
@@ -131,8 +139,13 @@ fn real_main() -> Result<(), String> {
     res.sort_by_key(|r| r.0);
     let secs = t0.elapsed().as_secs_f64();
     if let Some(path) = args.iter().position(|a| a == "--csv").and_then(|i| args.get(i + 1)) {
-        let mut s = String::from("seed,winner,turns\n");
-        for r in &res { s += &format!("{},{},{}\n", r.0, r.1.map_or("".into(), |w| (w + 1).to_string()), r.3) }
+        // own: how many turns the winner had; outs: who:by whom:in which turn of theirs (0: by nobody else, in their own turn)
+        let mut s = String::from("seed,winner,turns,own,outs\n");
+        for r in &res {
+            let own = if r.2 < k { r.4.turns[r.2] } else { 0 };
+            let outs: Vec<String> = (0..k).filter(|&s| r.4.outs[s].1 > 0).map(|s| { let (by, t) = r.4.outs[s]; format!("{}:{}:{t}", r.5[s] + 1, if by == 255 { 0 } else { by + 1 }) }).collect();
+            s += &format!("{},{},{},{own},{}\n", r.0, r.1.map_or("".into(), |w| (w + 1).to_string()), r.3, outs.join(";"))
+        }
         std::fs::write(path, s).map_err(|e| e.to_string())?;
     }
     println!("{n} games in {secs:.1} s ({:.1} games/s)", n as f64 / secs);

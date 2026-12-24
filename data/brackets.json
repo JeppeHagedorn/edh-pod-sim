@@ -1,0 +1,123 @@
+{
+ "source": {
+  "title": "Commander Brackets Beta Update",
+  "date": "2026-12-14",
+  "url": "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026",
+  "note": "The brackets describe what to expect, they are no list of rules. Two-card combos count if they are intended. The article doesn't say whether a commander is one of the two cards, nor what combos of three cards mean: here a commander counts as one of the two, and three-card combos demand nothing but weigh in the judgement."
+ },
+ "brackets": [
+  {"n": 1, "name": "Exhibition", "turns": 9, "game_changers": 0, "fast_mana": 0, "two_card_combos": false, "extra_turns": 1, "land_denial": false, "about": "Theme over power: about nine turns before anybody loses."},
+  {"n": 2, "name": "Battlecruiser", "turns": 8, "game_changers": 0, "fast_mana": 0, "two_card_combos": false, "extra_turns": 1, "land_denial": false, "about": "Little early pressure; wins are built up over several turns, about eight before anybody loses."},
+  {"n": 3, "name": "Clash", "turns": 7, "game_changers": 3, "fast_mana": 0, "two_card_combos": false, "extra_turns": 1, "land_denial": false, "about": "More disruption, consistency and power: about seven turns before anybody loses."},
+  {"n": 4, "name": "High-Power", "turns": 5, "game_changers": 6, "fast_mana": 3, "two_card_combos": true, "extra_turns": null, "land_denial": false, "about": "Explosive, well-tuned decks; combos are welcome: about five turns before anybody loses."},
+  {"n": 5, "name": "Unlimited", "turns": null, "game_changers": null, "fast_mana": null, "two_card_combos": true, "extra_turns": null, "land_denial": true, "about": "The strongest deck you can build, cEDH included."}
+ ],
+ "game_changers": {
+  "date": "2026-12-24",
+  "url": "https://api.scryfall.com/cards/search?q=is:gamechanger",
+  "cards": {
+   "Ad Nauseam": "combo piece",
+   "Ancient Tomb": "fast mana",
+   "Aura Shards": "disruption",
+   "Bolas's Citadel": "advantage",
+   "Braids, Cabal Minion": "disruption",
+   "Chrome Mox": "fast mana",
+   "Crop Rotation": "tutor",
+   "Cyclonic Rift": "disruption",
+   "Demonic Consultation": "tutor",
+   "Demonic Tutor": "tutor",
+   "Displacer Kitten": "combo piece",
+   "Drannith Magistrate": "disruption",
+   "Enlightened Tutor": "tutor",
+   "Entomb": "tutor",
+   "Farewell": "disruption",
+   "Field of the Dead": "advantage",
+   "Fierce Guardianship": "disruption",
+   "Force of Will": "disruption",
+   "Gaea's Cradle": "fast mana",
+   "Gamble": "tutor",
+   "Gemstone Caverns": "fast mana",
+   "Gifts Ungiven": "tutor",
+   "Glacial Chasm": "disruption",
+   "Grand Arbiter Augustin IV": "disruption",
+   "Grim Monolith": "fast mana",
+   "Griselbrand": "advantage",
+   "Humility": "disruption",
+   "Imperial Seal": "tutor",
+   "Intuition": "tutor",
+   "Jeska's Will": "advantage",
+   "Lion's Eye Diamond": "fast mana",
+   "Mana Drain": "advantage",
+   "Mana Vault": "fast mana",
+   "Mishra's Workshop": "fast mana",
+   "Mox Amber": "fast mana",
+   "Mox Diamond": "fast mana",
+   "Mox Opal": "fast mana",
+   "Mystical Tutor": "tutor",
+   "Narset, Parter of Veils": "disruption",
+   "Natural Order": "tutor",
+   "Necropotence": "advantage",
+   "Notion Thief": "disruption",
+   "Opposition Agent": "disruption",
+   "Orcish Bowmasters": "disruption",
+   "Rhystic Study": "advantage",
+   "Seedborn Muse": "advantage",
+   "Serra's Sanctum": "fast mana",
+   "Smothering Tithe": "advantage",
+   "Survival of the Fittest": "tutor",
+   "Sylvan Primordial": "advantage",
+   "Tainted Pact": "tutor",
+   "Teferi's Protection": "disruption",
+   "Tergrid, God of Fright // Tergrid's Lantern": "disruption",
+   "Thassa's Oracle": "combo piece",
+   "The One Ring": "advantage",
+   "The Tabernacle at Pendrell Vale": "disruption",
+   "Underworld Breach": "combo piece",
+   "Vampiric Tutor": "tutor",
+   "Worldly Tutor": "tutor"
+  }
+ },
+ "combos": {
+  "source": "https://commanderspellbook.com (all its combos that fit into a deck here, 2026-12-24); only those of two cards are listed",
+  "decks": {
+   "alena": [
+    {"cards": ["Hellkite Charger", "Shriekwood Devourer"], "spellbook": "3398-5956", "intended": null,
+     "why": "combats without end with seven lands; both are also simply big creatures of the kind the deck is full of"}
+   ],
+   "alexios": [
+    {"cards": ["Repercussion", "Blasphemous Act"], "spellbook": "2484-4083", "intended": true,
+     "why": "kills the whole table from a board of creatures; the deck has little other use for Repercussion"}
+   ],
+   "brago": [
+    {"cards": ["Brago, King Eternal", "Strionic Resonator"], "spellbook": "2751-3557", "intended": true,
+     "why": "every permanent flickered without end, once mana rocks make two mana"},
+    {"cards": ["Brago, King Eternal", "Peter Parker's Camera"], "spellbook": "3557-6924", "intended": true,
+     "why": "the same, three times (it has three counters, and Brago brings them back)"}
+   ],
+   "hapatra": [
+    {"cards": ["Scurry Oak", "Ivy Lane Denizen"], "spellbook": "2850-4186", "intended": true,
+     "why": "Squirrels without end"},
+    {"cards": ["Blowfly Infestation", "Hapatra, Vizier of Poisons"], "spellbook": "2228-4994", "intended": true,
+     "why": "deaths without end; with any of nine drains it kills the table"},
+    {"cards": ["Blowfly Infestation", "Nest of Scarabs"], "spellbook": "2760-4994", "intended": true,
+     "why": "the same without the commander"},
+    {"cards": ["Blowfly Infestation", "Flourishing Defenses"], "spellbook": "1084-4994", "intended": true,
+     "why": "the same without the commander"}
+   ],
+   "irenicus": [
+    {"cards": ["Archfiend of the Dross", "Exchange of Words"], "spellbook": "1165-3080", "intended": null,
+     "why": "one opponent loses in their next upkeep; not without end, and both cards do what the deck does anyway"}
+   ],
+   "magar": [
+    {"cards": ["Magar of the Magic Strings", "Savage Beating"], "spellbook": "771-3976", "intended": null,
+     "why": "combats without end, as long as the noted card gets past the blockers, which takes a third card or an open player"}
+   ],
+   "satya": [
+    {"cards": ["Satya, Aetherflux Genius", "Lightning Runner"], "spellbook": "4918-5658", "intended": false,
+     "why": "in the precon as it was sold"},
+    {"cards": ["Lightning Runner", "Stone Idol Generator"], "spellbook": "4918-5723", "intended": false,
+     "why": "in the precon as it was sold"}
+   ]
+  }
+ }
+}

@@ -1,6 +1,8 @@
 {
  "name": "Brago Blink",
  "commander": "Brago, King Eternal",
+ "bracket": 4,
+ "bracket_why": "Brago and Strionic Resonator (or Peter Parker's Camera) flicker everything without end once two mana come from rocks. Not fast, but it wins more than nearly every other deck here. With nobody in the way it wins in turn 9; against random decks 47% of games.",
  "tribe": "",
  "cards": {
   "Academy Ruins": 1,

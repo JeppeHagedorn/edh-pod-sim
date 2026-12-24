@@ -1,6 +1,8 @@
 {
  "name": "Reign of Dragons",
  "commander": "Lathliss, Dragon Queen",
+ "bracket": 2,
+ "bracket_why": "A precon: Dragons that build up over many turns, without combos or Game Changers. With Giada and Ghalta at the top of its bracket. With nobody in the way it wins in turn 9; against random decks 32% of games.",
  "tribe": "Dragon",
  "cards": {
   "Abrade": 1,

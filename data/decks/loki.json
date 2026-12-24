@@ -1,6 +1,8 @@
 {
  "name": "Loki",
  "commander": "Loki, God of Lies",
+ "bracket": 2,
+ "bracket_why": "Borrows creatures for a turn at a time; no combos, no Game Changers and little early pressure. With nobody in the way it wins in turn 14; against random decks 10% of games.",
  "tribe": "",
  "cards": {
   "Abrade": 1,

@@ -1,6 +1,8 @@
 {
  "name": "Shigeki Combo",
  "commander": "Shigeki, Jukai Visionary",
+ "bracket": 4,
+ "bracket_why": "The whole deck looks for one endless loop with its commander. Its three Game Changers would fit bracket 3; the loop and its speed don't. With nobody in the way it wins in turn 6; against random decks 38% of games.",
  "tribe": "",
  "spare_blockers": true,
  "cards": {

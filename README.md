@@ -31,6 +31,45 @@ Eight precons and fourteen decks built by hand (a fifteenth, `xyris`, is in the 
 Win rates: 5,600 games in 560 random pods of these 22 decks, default pilot (25% is even; about 1,000 games per deck, 95% intervals).
 Loki, Magar, Jon Irenicus, Alena and Kastral are new here: the pilot probably plays them below their real strength.
 
+## Brackets
+Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
+rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
+
+| bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
+|---|---|---|---|---|---|
+| 2 Battlecruiser | `giada` | 39.8 ± 2.8 | turn 7 / 9 | 27 | precon |
+| 2 Battlecruiser | `lathliss` | 38.2 ± 2.7 | turn 7 / 9 | 32 | precon |
+| 2 Battlecruiser | `ghalta` | 36.3 ± 2.8 | turn 6 / 8 | 26 | precon |
+| 2 Battlecruiser | `sai` | 30.9 ± 2.7 | turn 7 / 9 | 20 | precon |
+| 2 Battlecruiser | `kastral` | 27.9 ± 2.5 | turn 8 / 9 | 22 | counterspells and sweepers would do in 3 |
+| 2 Battlecruiser | `borg` | 23.3 ± 2.4 | turn 8 / 9 | 20 | precon |
+| 2 Battlecruiser | `zaffai` | 16.9 ± 2.1 | turn 8 / 10 | 14 | precon |
+| 2 Battlecruiser | `gisa` | 15.0 ± 2.0 | turn 8 / 9 | 16 | precon |
+| 2 Battlecruiser | `loki` | 11.3 ± 1.8 | turn 9 / 14 | 10 | no combos, little pressure |
+| 2 Battlecruiser | `irenicus` | 10.6 ± 1.7 | turn 9 / 11 | 9 | 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
+| 3 Clash | `gornog` | 44.9 ± 2.3 | turn 7 / 9 | 36 | fast attacks, extra combats; close to 4 by strength |
+| 3 Clash | `hermes` | 26.5 ± 2.1 | turn 9 / 11 | 22 | giants for four mana, searches, counterspells; slow enough for 2 |
+| 3 Clash | `wort` | 23.5 ± 2.0 | turn 7 / 9 | 19 | Entomb, combos of three cards |
+| 3 Clash | `satya` | 23.3 ± 2.0 | turn 7 / 8 | 19 | Farewell (a Game Changer) in a precon |
+| 3 Clash | `magar` | 22.5 ± 2.0 | turn 7 / 8 | 21 | free huge spells; 4 if Savage Beating is meant as a combo |
+| 3 Clash | `sidisi` | 17.0 ± 1.8 | turn 9 / 11 | 23 | Doomsday Excruciator; slow |
+| 3 Clash | `alena` | 16.5 ± 1.8 | turn 6 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
+| 4 High-Power | `lightpaws` | 41.2 ± 1.9 | turn 4 / 6 | 44 | Serra's Sanctum (fast mana), speed |
+| 4 High-Power | `brago` | 23.5 ± 1.7 | turn 8 / 9 | 47 | Brago + Strionic Resonator |
+| 4 High-Power | `shigeki` | 21.3 ± 1.6 | turn 6 / 6 | 38 | an endless loop is the whole deck; 3 Game Changers |
+| 4 High-Power | `hapatra` | 19.7 ± 1.6 | turn 8 / 8 | 31 | Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
+| 4 High-Power | `alexios` | 18.5 ± 1.6 | turn 5 / 6 | 44 | Repercussion + Blasphemous Act, Gamble |
+
+Inside the bracket: 3,000 games each, seats rotated. Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
+Read the figures with care: the pilot is no person. It plays Loki and Jon Irenicus below their strength; Brago and Hapatra win late or all at once, so their median turn says little about how a game with them feels;
+and nobody answers anything when nobody is in the way.
+```
+python3 tools/brackets.py [DECK]            # what the rules demand, speed, a proposal, the bracket it has
+python3 tools/brackets.py --measure [DECK]  # the speed again; --within: win rates inside the brackets
+python3 tools/brackets.py --refresh         # Game Changers from Scryfall, and what changed; --spellbook DECK: two-card combos not listed yet
+node tools/check_brackets.mjs # brackets on the built page (Playwright)
+```
+
 ## Web page
 https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
 winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Every push publishes it (`.github/workflows/pages.yml`).

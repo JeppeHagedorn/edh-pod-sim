@@ -1,6 +1,8 @@
 {
  "name": "Jon Irenicus",
  "commander": "Jon Irenicus, Shattered One",
+ "bracket": 2,
+ "bracket_why": "Gives its drawbacks away and lets the others fight, which takes its time. Exchange of Words with Archfiend of the Dross can make one player lose; a deck built for that would belong in bracket 4. With nobody in the way it wins in turn 11; against random decks 9% of games.",
  "tribe": "",
  "cards": {
   "Abyssal Persecutor": 1,

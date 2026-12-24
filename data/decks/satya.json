@@ -1,6 +1,8 @@
 {
  "name": "Creative Energy",
  "commander": "Satya, Aetherflux Genius",
+ "bracket": 3,
+ "bracket_why": "A precon, but Farewell is a Game Changer, and those begin in bracket 3. The endless combats with Lightning Runner are in the list as it was sold, not a plan of the deck. With nobody in the way it wins in turn 8; against random decks 19% of games.",
  "tribe": "",
  "cards": {
   "Adarkar Wastes": 1,

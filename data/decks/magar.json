@@ -1,6 +1,8 @@
 {
  "name": "Magar of the Magic Strings",
  "commander": "Magar of the Magic Strings",
+ "bracket": 3,
+ "bracket_why": "Casts huge spells for free as soon as a noted card connects. Savage Beating with the commander gives combats without end once it gets past the blockers; a deck built around that would belong in bracket 4. With nobody in the way it wins in turn 8; against random decks 21% of games.",
  "tribe": "",
  "cards": {
   "Abrade": 1,

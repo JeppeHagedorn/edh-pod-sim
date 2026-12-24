@@ -3,6 +3,16 @@
 - New deck: `tools/import_deck.py`, map its cards in `data/cards/<deck>.json`, `podsim cards SLUG` lists what is missing.
   Look at the oracle text in `data/oracle.json`; don't map from memory. Every deviation from the rules goes in the card's `note`; a play the pilot never considers, or a choice it always makes the same way, in `play`.
   A choice made as something resolves goes through `try_each` (each option on a copy, best position wins), not a rule per card.
+- Brackets (`tools/brackets.py`, `data/brackets.json`, `data/speed.json`). A new deck gets its own so:
+  1. `tools/brackets.py --spellbook DECK` names two-card combos that aren't listed yet (it sends the card names to Commander Spellbook). Put them into `combos` with `intended`: true (the deck is
+     built for it: bracket 4 at least), false (an accident, or a precon as it was sold) or null (only the owner knows; it is then said in `bracket_why`). A commander counts as one of the two cards.
+  2. `tools/brackets.py DECK` says what the rules demand (Game Changers, fast mana, combos, extra turns) and which cards to read for mass land denial. `--measure DECK`: speed with nobody in the way
+     (`podsim run D,D,D,D --idle 2,3,4`) and against the common field (60 fixed threes of decks).
+  3. Judge, and write `"bracket"` and `"bracket_why"` (one or two plain sentences, with the speed) into the deck file. Never below the rules (`build_site.py` refuses); above them for speed, strength or plan.
+     The proposal is only turns and win rate (`FAST`, `STRONG`); it knows neither plan nor how well the pilot plays the deck (Loki and Jon Irenicus too low; Brago's slow loops win all the same).
+  After an update of the brackets: `--refresh` (Game Changers from Scryfall, says what changed; new ones need their category), the limits by hand from the article. `--within`: win rates inside each bracket.
+  The field is drawn from the decks that are shown: with a new deck it is another field, so measure all of them again before comparing. Turns there are a deck's own (`Stats.turns`), not turn / 4 as in
+  "last round" of `podsim run` and the page, which counts too few rounds once somebody is out. `tools/check_brackets.mjs`: badges, random pods and ranking on the page.
 - A rule that any card needs goes in the engine generally (an `Fx`, `Ev`, `Cond`...), with a test.
 - Copies made to try something (`probe`, `determinized`) must set `hidden`: they draw random cards, never the real ones.
 - Pilot changes: measure one new seat against three old (`--greedy` is the pattern) on thousands of games.
