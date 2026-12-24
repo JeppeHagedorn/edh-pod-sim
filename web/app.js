@@ -137,7 +137,7 @@ function drawLobby() {
 /** A quiet word when the decks of a pod are more than one bracket apart. */
 function mixed() {
   const b = pod.map((s) => D[s].bracket).filter(Boolean), lo = Math.min(...b), hi = Math.max(...b), who = (x) => [...new Set(pod.filter((s) => D[s].bracket === x).map(short))].join(", ").replace(/, ([^,]*)$/, " and $1");
-  const t = hi - lo > 1 ? `This pod mixes brackets ${lo} and ${hi}: ${who(hi)} ${/ and /.test(who(hi)) ? "are" : "is"} built for much faster games than ${who(lo)}.` : "";
+  const t = hi - lo > 1 ? `This pod mixes brackets ${lo} and ${hi}: ${who(hi)} ${/ and /.test(who(hi)) ? "are" : "is"} built for stronger tables than ${who(lo)}.` : "";
   for (const e of $$(".mixed")) { e.hidden = !t; if (e.textContent !== t) e.textContent = t; }
 }
 const shuffled = (l) => l.map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
