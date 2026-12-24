@@ -220,3 +220,7 @@
   - Modes with haste in one of them are judged with the attack (`pick_mode`); `host_first`: a permanent that rewards creatures entering (Wild Pair) goes before the creature if both can be paid.
   - Combos: zone `fresh` (entered this turn). `"needs": "no_cost"`: a card without a mana cost, cast only for free. `ways` knows the modes of spree, escalate and split cards.
   - `needs` of a spell with one target that the mapping aims at opponents only must ask for an opponent's (`#creature opp >= 1`), or it is cast for nothing.
+  - Measured, paired seeds, before and after all of these together, random pods: Alena -0.23 +- 0.62 points (6000 games), Xyris +0.70 +- 1.33 (2000), Kastral +0.75 +- 1.15 (2000): neutral. They are kept as
+    repairs of rules and plays, not as gains.
+  - An index into `bf` is stale after any payment: a Treasure spent moves the others up. `targeted_by` looks the target up again after ward and after the price for aiming (it crashed twice in some 13000 games of
+    random pods before).
