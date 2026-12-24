@@ -145,8 +145,8 @@
     (Hapatra, Ghalta, Satya, Alexios, Sidisi: 1.2 to 1.6) are what the others gain. The rules for leftover mana switched off for Sidisi, Satya or Hapatra alone: +0.6 +- 0.9,
     +0.1 +- 0.8, -0.1 +- 0.5, so they stay on. Ghalta and Alexios pay for blocks that count tramplers and commander damage rightly. Pods with Light-Paws take some 15% more time.
 - Searches for combo pieces (`rare_gain` in `src/combos.rs`, `RARE` in `src/morph.rs`): how much likelier the card makes a combo in the rounds left, from the cards of the library
-  that could fill each gap, so that one of two trigger copiers goes before the ninth rock, but Sol Ring first while nothing is there. Paired, 95%: Hapatra +1.1 +- 0.5 (6,000 games, fresh ones +1.0 +- 0.7),
-  Brago +0.3 +- 0.6 (7,500; +1.0 on the first seeds, -0.1 +- 0.8 on fresh ones), Wort and Alexios nothing. Weight 50 to 200: no better. Tried and dropped: the same for the best of
+  that could fill each gap, so that one of two trigger copiers goes before the ninth rock, but Sol Ring first while nothing is there. Paired, 95%: Hapatra +1.1 +- 0.4 (9,000 games),
+  Brago +0.7 +- 0.5 (12,000, by blocks of seeds +1.0, -0.1, +1.3; nothing in pods with Ghalta, Light-Paws and Wort on fresh seeds), Wort and Alexios nothing. Weight 50 to 200: no better. Tried and dropped: the same for the best of
   N cards looked at and searches onto the battlefield (0 to +0.2), for discards (`combo_keep` already keeps pieces: not one winner changed), for a search that finds a search (-0.2).
 - Removal (`wastes_removal`, `src/pilot.rs`): a removal spell of three mana or less isn't cast on a small creature that makes mana, unless that is a commander or a combo piece.
   Nine decks with such spells, 24,000 games seen from their seat: 46 won, 26 lost (+0.08 +- 0.07 points). Dropped: any small creature (Giada -0.4 +- 0.4), and a removal spell worth 3 or 6
