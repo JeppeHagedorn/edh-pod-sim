@@ -597,3 +597,57 @@ fn the_hint_does_not_carry_the_greaves_to_and_fro() {
     let log = t.0.log.take().unwrap();
     assert!(log.iter().filter(|l| l.contains("equip Lightning Greaves")).count() <= 3, "{log:?}");
 }
+#[test]
+fn a_noted_creature_that_is_gone_still_casts_its_copy() {
+    // back to hand (Dissipation Field), destroyed (No Mercy), or dead by a blocker while it tramples over
+    for what in ["Dissipation Field", "No Mercy", ""] {
+        let mut t = m();
+        let id = t.note("Syphon Mind");
+        t.library(0, &["Swamp"; 40]);
+        for p in 1..4 { t.hand(p, "Mountain") }
+        let cards = t.0.pl[0].hand.len();
+        t.0.phase = Phase::Combat;
+        let i = t.0.idx(id).unwrap();
+        t.0.bf[i].attacking = Some(1);
+        let mut by = vec![];
+        if what.is_empty() {
+            t.0.bf[i].tkw |= TRAMPLE;
+            t.0.bf[i].tp = 6;
+            by.push(t.put(1, "Palladium Myr", 1));
+            by.push(t.put(1, "Palladium Myr", 1));
+        } else { t.put(1, what, 1); }
+        t.0.refresh();
+        t.0.combat_damage(&[(id, 1, by)]);
+        assert!(t.0.idx(id).is_none(), "{what}");
+        assert_eq!((t.0.pl[0].hand.len() - cards, t.gone(0, "Syphon Mind")), (3, 1), "{what}");
+    }
+}
+#[test]
+fn only_the_first_searches_of_a_turn_are_played_out() {
+    let mut t = m();
+    for p in 0..4 { t.library(p, &["Swamp"; 40]) }
+    let n = std::cell::Cell::new(0);
+    let look = |t: &mut T| { n.set(0); t.0.far_choice(0, 2, &|_, k| k as f32, &|_, _| n.set(n.get() + 1)); n.get() > 0 };
+    assert_eq!([0; 5].map(|_| look(&mut t)), [true, true, true, false, false]);
+    t.0.turn += 1;
+    assert!(look(&mut t), "a new turn");
+}
+#[test]
+fn a_trial_casts_only_so_many_noted_spells() {
+    let mut t = m();
+    for p in 0..4 { t.library(p, &["Swamp"; 60]) }
+    let ids: Vec<u32> = (0..10).map(|_| t.note("Syphon Mind")).collect();
+    let cast = |g: &mut Game| {
+        g.phase = Phase::Combat;
+        let n = g.pl[0].library.len();
+        for p in 1..4 { g.pl[p].hand = vec![0; 20] }
+        for &id in &ids { let i = g.idx(id).unwrap(); g.bf[i].attacking = Some(1) }
+        g.combat_damage(&ids.iter().map(|&id| (id, 1, vec![])).collect::<Vec<_>>());
+        (n - g.pl[0].library.len()) / 3
+    };
+    let mut trial = t.0.probe();
+    assert_eq!(cast(&mut trial), 9);
+    assert_eq!(cast(&mut t.0.probe()), 9, "each trial anew");
+    assert_eq!(cast(&mut t.0.probe().probe()), 3);
+    assert_eq!(cast(&mut t.0), 10, "the game itself casts them all");
+}

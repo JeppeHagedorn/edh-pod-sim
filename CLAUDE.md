@@ -200,7 +200,12 @@
 - A rule on a card's second half (adventure, omen) that is kept among the tokens belongs to the deck of its card (`Db::build`), or it would switch rules on at every table.
 - The hints in a person's main phase have no limit on plays (the pilot stops after 80): what is free and can be done again must not be suggested for ever.
   `Human.moved`: an Equipment is suggested at most three times a main phase (seed 3037 of `many_seats` with `DECK=magar` never ended: Lightning Greaves to and fro).
-- The players who lose are found before any of them leaves (`safe` in `state_based`), and nobody loses any more once one is left, unless Abyssal Persecutor is still there: then it is a draw.
+- The players who lose are found before any of them leaves (`safe` in `state_based`), and nobody loses any more once one is left, whoever has Abyssal Persecutor (104.2a).
+  What their permanents had exiled "until this leaves" comes back (`give_back`); "when this leaves" is a trigger, which a player who has left doesn't have.
+- A permanent that changes controller leaves combat (`claim`); `combat_damage` skips blockers that the defending player doesn't control any more.
+- `far_choice` (playouts for one choice) runs at most `SEARCHES` times a turn: Magar has turns with dozens of combats, each with a search.
+  `WORK_LIMIT` ends one that costs too much, counted in permanents worked out again (`WORKED`), not by a clock: the same seed stays the same game.
+  A trial casts at most `NOTED_TRIES` noted spells (a trial within one a third): most of the time of Magar's slow games went into weighing attacks. His win rate: +0.3 +- 0.7 (1,200 paired games).
 - Alena and Kastral beside the other new decks (`src/tests/crossed.rs`):
   - One cascade: `Fx::Cascade` as a `cast_self` trigger (twice for Call Forth the Tempest), `turn_over` / `cast_inside` in `src/alena.rs`. A pilot casts what it finds unless that hurts (`free_gain` >= 0, judged without what else is in the queue: a second cascade).
   - Two ways to cast for free: `cast_free` (its own turn on the stack) and `cast_inside` (while something else resolves). Both pay additional costs (`pick_way`, `pay_way`), Aven Interrupter's

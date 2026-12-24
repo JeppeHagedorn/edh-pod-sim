@@ -8,6 +8,10 @@ const PLAYOUTS: u64 = 9;
 const FINALISTS: usize = 6;
 /// No further playouts once the search has copied this many permanents (about 0.6 seconds).
 const SEARCH_LIMIT: u64 = 600_000;
+/// The same for permanents worked out again: only turns with dozens of noted spells get there.
+const WORK_LIMIT: u64 = 6_000_000;
+/// How many such searches a turn may have; then the quick look decides.
+const SEARCHES: u8 = 3;
 
 fn creatures() -> &'static Filter {
     static F: std::sync::OnceLock<Filter> = std::sync::OnceLock::new();
@@ -132,28 +136,38 @@ impl Game {
         v
     }
     /// One option of several that decide the next turns: a quick look at each, then the best few are played out against everybody.
-    pub(super) fn far_choice(&mut self, p: u8, n: usize, quick: &dyn Fn(&Game, usize) -> f32, go: &dyn Fn(&mut Game, usize)) -> usize {
+    pub(crate) fn far_choice(&mut self, p: u8, n: usize, quick: &dyn Fn(&Game, usize) -> f32, go: &dyn Fn(&mut Game, usize)) -> usize {
         if n < 2 { return 0 }
         let mut v: Vec<(f32, usize)> = (0..n).map(|k| (quick(self, k), k)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         if self.depth > 0 || self.playout || self.bf.len() > 60 { return v[0].1 } // (a huge board: playouts take seconds)
         let all = if self.bf.len() > 40 { PLAYOUTS / 3 } else { PLAYOUTS };
+        // a turn with one combat after the other: only the first few are searched
+        if self.searched.0 != self.turn { self.searched = (self.turn, 0) }
+        if self.searched.1 >= SEARCHES { return v[0].1 }
+        self.searched.1 += 1;
         v.truncate(FINALISTS);
         let seed = self.rng.next();
         for x in &mut v { x.0 = 0.0 }
         // the better half goes on; each option meets the same hidden cards, and a search that has cost too much stops
         let start = crate::pilot::COPIED.with(|t| t.get());
-        for r in 0..all {
+        let worked = crate::pilot::WORKED.with(|t| t.get());
+        'search: for r in 0..all {
             if r == all / 3 { v.truncate(FINALISTS / 2) }
-            for (sum, k) in &mut v {
+            let mut out = vec![];
+            for (_, k) in &v {
+                // (an unfinished round says nothing)
+                if crate::pilot::WORKED.with(|t| t.get()) - worked > WORK_LIMIT { break 'search }
                 let mut g = self.determinized(p, seed.wrapping_add(r * 0x9E37));
                 go(&mut g, *k);
                 g.settle();
-                *sum += g.playout(p, 2);
+                out.push(g.playout(p, 2));
             }
-            if r + 1 == all / 3 || r + 1 == all { v.sort_by(|a, b| b.0.total_cmp(&a.0)) }
-            if crate::pilot::COPIED.with(|t| t.get()) - start > SEARCH_LIMIT { v.sort_by(|a, b| b.0.total_cmp(&a.0)); break }
+            for (x, n) in v.iter_mut().zip(out) { x.0 += n }
+            if r + 1 == all / 3 { v.sort_by(|a, b| b.0.total_cmp(&a.0)) }
+            if crate::pilot::COPIED.with(|t| t.get()) - start > SEARCH_LIMIT { break }
         }
+        v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v[0].1
     }
     /// How good the position is with these cards on top.
