@@ -45,7 +45,7 @@
 "Pyromancer's Goggles": {"mana": [{"n": 1, "c": "R", "copy": "red instant | red sorcery"}], "value": 3.5},
 "Radiant Performer": {"trig": [{"on": "enter_self", "if": "from_hand", "do": [{"do": "copy_for_others"}]}], "play": "only cast to copy a spell", "note": "copies spells only, not abilities; it ignores a spell's limit on whose permanents it can target"},
 "Reinterpret": {"spell": [{"do": "counter", "f": "any"}, {"do": "cast_from_hand", "mv": "target_mv"}]},
-"Resculpt": {"needs": "#artifact | creature >= 1", "spell": [{"do": "remove", "how": "exile", "to": "artifact opp | creature opp"}, {"do": "token", "name": "Elemental 4/4", "who": "its_controller"}]},
+"Resculpt": {"needs": "#artifact | creature >= 1", "spell": [{"do": "aim", "f": "artifact | creature", "own": true, "fx": [{"do": "remove", "how": "exile", "to": "it"}, {"do": "token", "name": "Elemental 4/4", "who": "its_controller"}]}]},
 "Rionya, Fire Dancer": {"trig": [{"on": "combat", "if": "your_turn", "do": [{"do": "copy_token", "of": "creature you other", "n": "1 + spells", "haste": true, "until": "exile"}]}], "value": 4},
 "Rootha, Mercurial Artist": {"act": [{"cost": "{2}", "bounce": true, "do": [{"do": "copy_spell", "f": "instant you | sorcery you"}]}], "value": 1.5},
 "Rousing Refrain": {"spell": [{"do": "add_mana", "n": "opp_hand", "c": "R", "stays": true}], "exile_after": 3, "act": [{"zone": "hand", "sorcery": true, "cost": "{1}{R}", "do": [{"do": "suspend", "n": 3}]}]},
