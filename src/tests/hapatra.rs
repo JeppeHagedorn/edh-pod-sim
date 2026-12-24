@@ -885,3 +885,17 @@ fn a_blocker_does_not_know_the_attackers_hand() {
     };
     assert_eq!(blocks(["Swamp"; 3]), blocks(["Blowfly Infestation", "Ivy Lane Denizen", YAWG]));
 }
+#[test]
+fn a_drain_takes_out_one_of_two_who_are_almost_dead() {
+    let mut t = h(2);
+    t.put(0, ELF, 1);
+    t.put(0, YAWG, 1);
+    t.put(0, "Blood Artist", 1);
+    t.0.pl[1].life = 1;
+    t.0.pl[2].life = 1;
+    t.put(3, "Ghalta, Primal Hunger", 1);
+    let i = t.0.bf.iter().position(|m| m.ctrl == 0 && t.0.def(m.card).name == ELF).unwrap();
+    t.0.leave(i, How::Sacrifice);
+    t.0.settle();
+    assert_eq!((1..3).filter(|&q| !t.0.pl[q].alive).count(), 1);
+}

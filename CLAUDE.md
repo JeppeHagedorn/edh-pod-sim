@@ -245,3 +245,7 @@
 - A removal spell that the mapping aims at opponents only has `needs` for a target of theirs: without one it could be cast for its life, its storm count or its token.
 - In somebody else's trial a player decides about a wheel by the number of its cards (`joins_wheel`), and its hand only gets longer, or the pilot would look into it. (Older and still so: `own` values an
   opponent's hand card by card. That cancels out as long as a play leaves the hand alone, but not when it changes what the hand can do: 2 to 8% of the attacks change with the hands of the others.)
+- Slow games: a board that grows without end (Satya with Aethergeode Miner, Cayth and Decoction Module, when the combo's own 40 Servos are already there) took 290 s for one game.
+  With more than `HEAP` permanents an ability is used at most `AGAIN` times in a main phase (counted by card: what flickers itself is a new object each time), and an attack
+  that wins at once in its trial is taken without trying the others. That game now takes 3 s.
+- `drain_target`: two opponents in reach of the same drain: the more dangerous of the two, not the biggest threat at the table. `last_resort_blocks` is off in playouts, like in trials.

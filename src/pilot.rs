@@ -27,6 +27,12 @@ const EPS: f32 = 0.05;
 
 /// More permanents than this in all and probes cut corners.
 const BIG: usize = 60;
+/// With so many permanents in all an ability that has been used `AGAIN` times this phase isn't used again: whoever makes creatures without end has enough of them,
+/// and each trial of an attack takes seconds.
+const HEAP: usize = 150;
+const AGAIN: usize = 3;
+/// The score of a won game.
+const WON: f32 = 1e6;
 /// How many copies may be made within one copy: with dozens of triggers waiting, trials within trials would never end.
 const TRIAL_LIMIT: u32 = 60;
 /// How much more an attack has to bring for a removal spell to go on a small blocker (`removal_for_mana`): about a card.
@@ -1326,6 +1332,8 @@ impl Game {
         let p = self.active;
         self.awaits = None;
         if self.is_human(p) { return self.human_main(p) }
+        // (by the card: what flickers itself is a new object each time)
+        let mut used: Vec<(CardId, u8)> = vec![];
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
             if let Some(f) = self.pick_land(p).filter(|_| !self.lands_wait(p)) {
@@ -1339,6 +1347,8 @@ impl Game {
             let mut acts = self.actions(p, false);
             // --- borg
             acts.retain(|&a| !self.waits(p, a));
+            let ability = |g: &Game, a: Action| match a { Action::Ability(id, k, _) => g.idx(id).map(|i| (g.bf[i].card, k)), _ => None };
+            if self.bf.len() > HEAP { acts.retain(|&a| ability(self, a).is_none_or(|u| used.iter().filter(|x| **x == u).count() < AGAIN)) }
             self.keep_for_loop(p, &mut acts);
             if self.any.voltron { acts.retain(|&a| !self.strips(p, a)) }
             if self.phase == Phase::Main1 { acts.retain(|a| !self.is_station(a)) }
@@ -1386,6 +1396,7 @@ impl Game {
             let a = self.stack_first(p, a, &r).unwrap_or(a);
             let a = self.cast_first(p, a, &r).unwrap_or(a);
             let a = self.host_first(p, a, &r).unwrap_or(a);
+            used.extend(ability(self, a));
             self.act(p, a);
         }
     }
@@ -1548,7 +1559,13 @@ impl Game {
             }
             (g.score(p, &w), o)
         };
-        let mut r: Vec<(f32, Vec<(u32, u8)>)> = opts.into_iter().map(try_it).collect();
+        // (nothing is better than winning now: the first such attack will do)
+        let mc = self.mc.is_some_and(|m| m.seats >> p & 1 == 1);
+        let mut r: Vec<(f32, Vec<(u32, u8)>)> = vec![];
+        for o in opts {
+            r.push(try_it(o));
+            if !mc && r[r.len() - 1].0 >= WON { return r.pop().unwrap().1 }
+        }
         if self.depth == 0 && !self.playout {
             // from the best of these, one group of equal creatures at a time: another player, or home
             r.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -1685,7 +1702,7 @@ impl Game {
     }
     pub fn choose_blocks(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)]) {
         // (in a trial of somebody else's they block as usual: nobody knows that this player blocks so rarely)
-        if self.deck(q).spare_blockers && self.depth == 0 {
+        if self.deck(q).spare_blockers && self.depth == 0 && !self.playout {
             self.last_resort_blocks(q, blocks);
             return self.forced_blocks(q, blocks);
         }

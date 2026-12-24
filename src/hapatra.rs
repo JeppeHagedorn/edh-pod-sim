@@ -122,7 +122,8 @@ impl Game {
         let low = || self.opps(p).into_iter().min_by_key(|&q| self.pl[q as usize].life);
         if self.hunt.is_some_and(|h| h.0 == p) { return self.hunted(p).or_else(low) }
         let dead: Vec<u8> = self.opps(p).into_iter().filter(|&q| self.pl[q as usize].life <= n).collect();
-        if dead.len() == 1 { return Some(dead[0]) }
+        // (more than one: the most dangerous of them)
+        if let Some(q) = dead.into_iter().map(|q| (self.threat(p, q), q)).reduce(|a, b| if b.0 > a.0 { b } else { a }) { return Some(q.1) }
         self.biggest_threat(p)
     }
     /// How dangerous q looks to p, from what everybody can see: what is on the battlefield, how fast it would kill p, and how much of a combo is there.
