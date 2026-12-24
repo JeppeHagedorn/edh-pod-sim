@@ -231,10 +231,30 @@ impl Game {
     }
 
     // ---- libraries running out
-    /// Cards p draws in its own turn, as far as permanents say so.
-    fn draws_of(&self, p: u8) -> i32 {
-        let fx = |t: &Trig| if t.on != Ev::Upkeep { 0 } else { t.fx.iter().map(|f| if let Fx::Draw { n: Num::Lit(n), who: Sel::You } = f { *n } else { 0 }).sum::<i32>() };
-        1 + (self.monarch == Some(p)) as i32 + self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| self.def(m.card).r.trig.iter().map(fx).sum::<i32>()).sum::<i32>()
+    /// Cards that a trigger takes from p's library (draws, and cards exiled from the top to be played), m on the battlefield at i.
+    fn trigger_draws(&self, p: u8, i: usize, t: &Trig) -> i32 {
+        let m = &self.bf[i];
+        let own = m.ctrl == p;
+        if t.pay.is_some() || t.zone != Zone::Battlefield { return 0 }
+        let c = Ctx { that: p, x: m.x, ..self.ctx(m.ctrl, self.view(i)) };
+        let n: i32 = t.fx.iter().map(|f| match f {
+            Fx::Draw { n, who } if matches!(who, Sel::Players) || own && matches!(who, Sel::You) || !own && matches!(who, Sel::Opps) || t.on == Ev::DrawStep && matches!(who, Sel::ThatPlayer) => self.num(n, &c).max(0),
+            Fx::Impulse { n, .. } if own => self.num(n, &c).max(0),
+            _ => 0,
+        }).sum();
+        if n == 0 || t.cond.as_ref().is_some_and(|k| !self.cond(k, &c)) { 0 } else { n }
+    }
+    /// Cards p draws in one round, as far as permanents say so: until its end step (what makes everybody draw in another player's turn too), and in it.
+    /// `outlet`: the creatures that make it draw go in time.
+    fn draws_of(&self, p: u8, outlet: bool) -> [i32; 2] {
+        let mut n = [1, (self.monarch == Some(p)) as i32];
+        for (i, m) in self.bf.iter().enumerate().filter(|(_, m)| !m.blank) {
+            if outlet && m.ctrl == p && m.types & CREATURE != 0 { continue }
+            for t in &self.def(m.card).r.trig {
+                if matches!(t.on, Ev::Upkeep | Ev::DrawStep | Ev::Main | Ev::End) { n[(t.on == Ev::End) as usize] += self.trigger_draws(p, i, t) }
+            }
+        }
+        n
     }
     /// Can p get rid of a creature that makes it draw whenever it wants?
     fn sac_outlet(&self, p: u8) -> bool {
@@ -246,8 +266,11 @@ impl Game {
         let seat = if p == self.active { n } else { let m = self.pl.len() as u8; (1..m).map(|k| (self.active + k) % m).filter(|&q| self.pl[q as usize].alive).position(|q| q == p).unwrap_or(0) as i32 + 1 };
         let drain: i32 = self.bf.iter().filter(|m| m.ctrl != p && !m.blank).map(|m| self.def(m.card).r.library_drain).sum();
         // with a way to get rid of what draws, it goes in time
-        let each = drain + if outlet { 1 } else { self.draws_of(p) };
-        seat + self.pl[p as usize].library.len() as i32 / each * n
+        let [early, late] = self.draws_of(p, outlet);
+        // what p's end step of this turn still takes
+        let left = self.pl[p as usize].library.len() as i32 - if p == self.active && !(self.aside && self.phase == Phase::Main2) { late } else { 0 };
+        if left < 0 { return 0 }
+        seat + left / (drain + early + late) * n
     }
     /// Libraries that run out: who has to draw from an empty one first? Being the last is a win.
     /// Positive: what that is worth. Negative: how much (in %) less everything else is worth.
@@ -264,11 +287,11 @@ impl Game {
         let near = |t: i32| (0.7f32.powf(t as f32 / n) - 0.7f32.powf(13.0)).max(0.0);
         if own > before { WINS * near(before) } else if own as f32 <= n { -DECKED } else { -LOSES * near(own) }
     }
-    /// The last moment to get rid of what makes p draw too much.
-    pub(super) fn before_upkeep(&mut self, p: u8) {
+    /// The last moment before its upkeep or end step (`at`) to get rid of what makes p draw too much then.
+    pub(super) fn before_draws(&mut self, p: u8, at: Ev) {
         if !self.any.short || self.depth > 0 || self.over || self.race_of(p, false) >= 0.0 { return }
-        let draws = |m: &Perm| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Upkeep && matches!(t.fx.first(), Some(Fx::Draw { who: Sel::You, .. })));
-        let Some(t) = self.bf.iter().find(|m| m.types & CREATURE != 0 && draws(m)).map(|m| m.id) else { return };
+        let draws = |i: usize| self.bf[i].ctrl == p && !self.bf[i].blank && self.def(self.bf[i].card).r.trig.iter().any(|t| t.on == at && self.trigger_draws(p, i, t) > 0);
+        let Some(t) = (0..self.bf.len()).find(|&i| self.bf[i].types & CREATURE != 0 && draws(i)).map(|i| self.bf[i].id) else { return };
         let mut all: Vec<Action> = vec![];
         for m in self.bf.iter().filter(|m| m.ctrl == p && m.id != t) {
             for (k, a) in self.def(m.card).r.act.iter().enumerate() { if !a.sorcery && a.sac_f.is_some() { all.push(Action::Ability(m.id, k as u8, t as i32)) } }
@@ -280,8 +303,9 @@ impl Game {
             g.settle();
             // still in time next turn?
             let mut late = self.probe();
-            late.draw(p, self.draws_of(p));
-            if g.race_of(p, false) >= 0.0 && late.race_of(p, true) < 0.0 {
+            late.draw(p, self.draws_of(p, false)[(at == Ev::End) as usize]);
+            late.settle();
+            if g.race_of(p, false) >= 0.0 && (!late.pl[p as usize].alive || late.race_of(p, true) < 0.0) {
                 self.act(p, a);
                 self.settle();
                 return;

@@ -321,7 +321,9 @@ impl Game {
             for (k, a) in self.acts(m).iter().enumerate() {
                 let n = a.fx.iter().map(hits).sum::<i32>();
                 if a.tap || a.sorcery || a.combat || a.cost.mv() > 0 || a.sac_f.is_none() || a.sac_bounce || n + each == 0 || matches!(a.fx.first(), Some(Fx::Regenerate { .. })) { continue }
-                let left = self.fodder(p, a.sac_f.as_ref().unwrap(), m.id).len() as i32 + 1;
+                let f = a.sac_f.as_ref().unwrap();
+                // (a creature can go itself, last; Goblin Bombardment can't)
+                let left = self.fodder(p, f, m.id).len() as i32 + self.idx(m.id).is_some_and(|i| self.fits_at(&f.f, i, p, m.id)) as i32;
                 most = most.max(left * (n + each) * self.strength(p));
                 outs.push((-n, m.id, k as u8));
             }
@@ -375,16 +377,28 @@ impl Game {
         let mut out = vec![];
         for &q in of {
             let blk: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.can_block(&self.bf[i], 0)).collect();
-            let (mut n, mut life) = (blk.len(), self.pl[q as usize].life);
+            let mut life = self.pl[q as usize].life;
+            // which of them each attacker sent there can be blocked by, and by which it is now (creatures without reach are no blockers for a flyer)
+            let mut can: Vec<Vec<usize>> = vec![];
+            let mut by: Vec<Option<usize>> = vec![None; blk.len()];
             left.retain(|&i| {
                 if life <= 0 { return true }
                 out.push((self.bf[i].id, q));
-                if n > 0 && blk.iter().any(|&b| self.may_block(&self.bf[b], &self.bf[i])) { n -= 1 } else { life -= hit(i) }
+                can.push((0..blk.len()).filter(|&b| self.may_block(&self.bf[blk[b]], &self.bf[i])).collect());
+                if !Self::room(can.len() - 1, &can, &mut by, &mut vec![false; blk.len()]) { life -= hit(i) }
                 false
             });
             if life > 0 { return None }
         }
         Some((out, left))
+    }
+    /// Finds a blocker for attacker a, others changing theirs if need be. (The strongest attackers come first, so what is left over is the least that comes through.)
+    fn room(a: usize, can: &[Vec<usize>], by: &mut [Option<usize>], seen: &mut [bool]) -> bool {
+        for &b in &can[a] {
+            if std::mem::replace(&mut seen[b], true) { continue }
+            if by[b].is_none_or(|o| Self::room(o, can, by, seen)) { by[b] = Some(a); return true }
+        }
+        false
     }
     /// The same for every opponent.
     pub fn kills_all(&self, mine: &[usize], opps: &[u8]) -> Option<Vec<(u32, u8)>> {

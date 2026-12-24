@@ -671,3 +671,21 @@ fn what_could_still_be_added_counts() {
     assert_eq!(defends(40, &own, &["Lathliss, Dragon Queen"], |_| ()), [NONE]);
     assert_eq!(defends(40, &own, &["Lathliss, Dragon Queen"], |t| t.0.pl[0].cmd_dmg[1] = 15)[0], ["Birds of Paradise"]);
 }
+/// The danger isn't only this combat: what the table can visibly do besides it before the next turn counts, and nothing that hidden cards could do.
+#[test]
+fn what_else_is_on_the_table_counts_for_the_blocks() {
+    let own = [KEEPER, "Squirrel 1/1"];
+    // three damage at 6 life; the Squirrel is the block that costs least
+    let with = |life: i32, more: &dyn Fn(&mut T)| defends(life, &own, &["Wickerbough Elder"], more)[0].clone();
+    let squirrel = vec!["Squirrel 1/1".to_string()];
+    assert_eq!(with(6, &|_| ()), NONE);
+    // Goblin Bombardment and four Goblins, whoever has it
+    for q in 1..4 { assert_eq!(with(6, &|t| { t.put(q, "Goblin Bombardment", 1); t.put(q, "Goblin 1/1", 4); if q > 1 { for m in &mut t.0.bf { if m.ctrl == q { m.tapped = true } } } }), squirrel, "{q}"); }
+    // with plenty of life it doesn't matter
+    assert_eq!(with(25, &|t| { t.put(1, "Goblin Bombardment", 1); t.put(1, "Goblin 1/1", 4); }), NONE);
+    // the attack of the next player, five in the air
+    assert_eq!(with(8, &|t| { t.put(2, "Dragon 5/5", 1); }), squirrel);
+    assert_eq!(with(9, &|t| { t.put(2, "Dragon 5/5", 1); }), NONE);
+    // what is in a hand isn't known
+    assert_eq!(with(8, &|t| t.hand(2, "Dragonlord's Servant")), NONE);
+}

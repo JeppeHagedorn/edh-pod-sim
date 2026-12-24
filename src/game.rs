@@ -5179,6 +5179,10 @@ impl Game {
             }),
         }
     }
+    /// Equipping this creature is legal and costs no mana.
+    pub(crate) fn free_equip(&self, p: u8, e: u32, t: u32) -> bool {
+        self.idx(e).and_then(|i| self.def(self.bf[i].card).r.equip.as_ref()).is_some_and(|q| self.equip_cost(p, q, t).mv() == 0) && self.legal(p, Action::Equip(e, t))
+    }
     /// Reconfigure: with mana, or with energy if the mana isn't there.
     fn equip_cost(&self, p: u8, q: &Equip, t: u32) -> Cost {
         if let Some(k) = q.legend { if self.idx(t).is_some_and(|j| self.def(self.bf[j].card).legendary) { return k } }
@@ -5723,7 +5727,7 @@ impl Game {
             if self.def(self.bf[i].card).trig_mask & 1 << Ev::Untaps as u32 != 0 && !self.bf[i].tapped { self.emit(Ev::Untaps, self.view(i), p) }
         }
         // --- sidisi
-        self.before_upkeep(p);
+        self.before_draws(p, Ev::Upkeep);
         if self.any.gifts { self.come_over(p) }
         self.emit(Ev::Upkeep, v, p);
         self.emit(Ev::AnyUpkeep, v, p);
@@ -5763,6 +5767,7 @@ impl Game {
         let p = self.active;
         self.aside = true;
         self.before_end_step();
+        self.before_draws(p, Ev::End);
         if self.pl[p as usize].alive && !self.over {
             let burn: i32 = self.pl[p as usize].exile.iter().map(|e| e.burn).sum();
             if burn > 0 {

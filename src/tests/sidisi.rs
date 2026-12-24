@@ -778,3 +778,48 @@ fn sidisi_games_are_sound() {
     conserved(["sidisi", "satya", "borg", "zaffai"], 20..30);
     conserved(["sidisi"; 4], 40..52);
 }
+/// What draws in the end step counts for the race of the libraries like what draws in the upkeep, and so does what makes everybody draw.
+#[test]
+fn draws_at_any_time_count_in_the_race() {
+    let set = |own: usize| {
+        let mut t = T::of("hapatra");
+        t.0.pl[0].cmd_zone = false;
+        for p in 0..4 { let c = t.c("Swamp"); t.0.pl[p].library = vec![c; if p == 0 { own } else { 5 }]; }
+        t.0.any.short = true;
+        t
+    };
+    // (5 against 5: the one whose turn it is draws last)
+    for (card, by, worse) in [("Sinister Gnarlbark", 0, true), ("Phyrexian Arena", 0, true), ("Outpost Siege", 0, true), ("Scrawling Crawler", 0, false), ("Howling Mine", 1, false), ("Sol Ring", 0, false)] {
+        let mut t = set(5);
+        assert!(t.0.race(0) > 0.0);
+        t.put(by, card, 1);
+        if card == "Outpost Siege" { let i = t.0.bf.iter().position(|m| m.ctrl == 0).unwrap(); t.0.bf[i].x = 1; }
+        assert_eq!(t.0.race(0) < 0.0, worse, "{card}: {}", t.0.race(0));
+    }
+    // the end step of this very turn takes the last card, the next turn has none
+    let mut t = set(2);
+    t.put(0, "Sinister Gnarlbark", 1);
+    let a = t.0.race(0);
+    t.0.pl[0].library.pop();
+    assert!(t.0.race(0) <= a && a <= -97.0, "{a}");
+    // so it isn't cast
+    let mut t = set(2);
+    t.put(0, "Swamp", 5);
+    t.hand(0, "Sinister Gnarlbark");
+    t.0.main_phase();
+    assert_eq!(t.n(0, "Sinister Gnarlbark"), 0);
+    // with a library it is
+    let mut t = set(40);
+    t.put(0, "Swamp", 5);
+    t.hand(0, "Sinister Gnarlbark");
+    t.0.main_phase();
+    assert_eq!(t.n(0, "Sinister Gnarlbark"), 1);
+    // with an outlet it goes before the end step in which it would cost the game
+    let mut t = set(1);
+    for p in 1..4 { let c = t.c("Swamp"); t.0.pl[p].library = vec![c; 1]; }
+    t.put(0, "Sinister Gnarlbark", 1);
+    t.put(0, "High Market", 1);
+    t.0.phase = Phase::Main2;
+    t.0.end_turn();
+    assert_eq!((t.n(0, "Sinister Gnarlbark"), t.0.pl[0].library.len()), (0, 1));
+}

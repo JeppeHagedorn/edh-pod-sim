@@ -109,6 +109,7 @@
 - Seven decks were mapped side by side and merged; where to look: `src/<deck>.rs`, `src/tests/<deck>.rs`, "<deck>" at the marker comments. What the merge taught:
   - The race of the libraries (`any.short`, Doomsday Excruciator) makes the pilot careful at 14 cards or fewer: give a test of a pod with Sidisi a library of 20 or
     more unless that is what it tests. `T::put` switches on what a card from another deck brings.
+    `draws_of` counts every draw that a permanent forces (upkeep, draw step, main phase, end step: `trigger_draws`), and `before_draws` runs before the upkeep's and before the end step's.
   - A card that goes to a graveyard: `to_gy` (Rest in Peace). One that enters from a library or graveyard: set `place` just before `enter` (Grafdigger's Cage).
   - What a cost sacrifices can't also make mana for it: `spared` / `alexios::spare` and `keeping`. An ability by number: `act_at` (copies, borrowed abilities).
   - Whoever holds a counterspell uses it on a spell that starts a combo (`in_combo`, `in_loop`; `wants_counter`).
@@ -125,7 +126,8 @@
   on one of his own indestructible creatures). A combo entry that makes tokens needs a limit on all creature tokens, not on that token's name: others may turn them
   into something else. Where a game hangs: `gdb -p PID -batch -ex bt` (the release build has line numbers).
 - Finishing the table: `kills_all` (an attack that kills every opponent, a blocker for each creature counted off, also with two left) is one more attack to
-  try; the same for two of three or one opponent changed 33 of 3,000 winners and gained nothing. Yawgmoth's chain is tried twice: carefully, and `all_in`
+  try; the same for two of three or one opponent changed 33 of 3,000 winners and gained nothing. Blockers are matched to what they can block (`room`): a ground army with one flyer
+  among it stops one flying attacker, not all. Yawgmoth's chain is tried twice: carefully, and `all_in`
   (every creature and all toughness on her side is fuel), which counts only if it wins or leaves one opponent. Loops that make creatures make as many as kill everybody
   in one attack (`enough`, up to 150 permanents). An ability that makes tapped creatures (`sleeper`: Wickersmith's Tools) waits for the end step
   before its player's turn, and `save_for_end_step` keeps the mana for it.
@@ -186,6 +188,9 @@
     opponents' trials know it, they attack more, -2.5 +- 1.2 points. Without that -0.2 +- 0.8 (1,250 games) and +0.8 +- 0.7 (2,000 others). No rule at all: +0.3 +- 0.8.
     Counting the attackers still to come this round as well: -0.3 +- 0.8. On other decks (1,250 games each): Brago +0.4 +- 1.3, Sidisi -0.3 +- 1.0, Hermes -0.2 +- 1.2,
     Zaffai -0.6 +- 0.9, Wort -0.1 +- 0.8, Hapatra -2.6 +- 1.3: not set there.
+    What the table can do to that life besides this combat before the player's next turn is spoken for (`reserve_for`: `sting` for abilities, triggers and sacrifices for damage on the
+    battlefield, and for Shigeki the attacks of the others whose turns come first), never what is in hands. 1,200 paired games: 0.00 +- 0.40. `choose_blocks` of every other deck counts `sting`
+    only (8 of 720 games changed); half of the others' attacks as well changed 34 and gained nothing: dropped.
   - General: `pile_up` (more blockers in front of a trampler when that saves the player), `kills_some`, `wins_with` (a search onto the battlefield finds the piece that wins at once).
     Together, 2,500 random pods: 3% of the games change, Hapatra +0.7 +- 0.7, Ghalta (tramplers) -1.7 +- 1.2, the others within their error.
   - All of it against the pilot before, fresh seeds: Light-Paws +0.6 +- 0.6, Hapatra +0.7 +- 0.8, Shigeki -0.2 +- 0.6 (3,000 games each); 3,000 random pods: Ghalta -1.4 +- 1.4, no
@@ -221,6 +226,7 @@
 - A rule on a card's second half (adventure, omen) that is kept among the tokens belongs to the deck of its card (`Db::build`), or it would switch rules on at every table.
 - The hints in a person's main phase have no limit on plays (the pilot stops after 80): what is free and can be done again must not be suggested for ever.
   `Human.moved`: an Equipment is suggested at most three times a main phase (seed 3037 of `many_seats` with `DECK=magar` never ended: Lightning Greaves to and fro).
+- `guard_again`: at the end of the second main phase Equipment that protects and costs {0} goes back on the creature that would be missed most.
 - The players who lose are found before any of them leaves (`safe` in `state_based`), and nobody loses any more once one is left, whoever has Abyssal Persecutor (104.2a).
   What their permanents had exiled "until this leaves" comes back (`give_back`); "when this leaves" is a trigger, which a player who has left doesn't have.
 - A permanent that changes controller leaves combat (`claim`); `combat_damage` skips blockers that the defending player doesn't control any more.
@@ -291,10 +297,12 @@
   - Satya and Lightning Runner: energy is made before any is paid (order of one's own attack triggers), and it is paid when combats played out one after the other win (`runs_on`;
     `try_fight` sees one more combat, in which the energy only shrinks). The combo entry has `worth` 0: with 7 the searches and the board aimed at it and
     lost 0.70 +- 0.95 and 1.10 +- 1.01 (2,000 games each); without, all changes together +1.25 +- 1.08 on 2,000 fresh games.
+    A trial's next combat includes what came during this one (`once_more`: the copy of Lightning Runner), or four energy never looked worth attacking for.
   - Irenicus: Abyssal Persecutor is a burden for its owner once opponents live only by it (and isn't given to somebody who would save them too); an end-step trigger that costs life by cards in
     hand counts by what it would do now (Vislor Turlough). All changes together +0.60 +- 0.93 (2,000 fresh games)
   - Lands that would enter untapped or tapped now (`tapped_unless` in `pick_land`) are told apart for every deck, not only at a table with Alena: Wort +1.20 +- 1.00, Kastral +1.00 +- 1.00,
     Satya +0.40 +- 0.92, Gornog -0.15 +- 0.26.
+    "Untapped, because a spell can be cast" is judged by playing each land on a copy (`castable`, colours and all), for every deck.
   - Rules: Blowfly Infestation's target is chosen before the token of the same death is there (one token and a drain were an endless loop, wrongly; Hapatra +0.35 +- 1.44,
     all changes together); what Watcher for Tomorrow hid goes to that card's owner, not to Watcher's (`hid_of`).
   - Gisa: Gravecrawler, Carrion Feeder and Vengeful Dead or Undead Augur, {B} a round (-0.15 +- 0.58 and -0.20 +- 0.68: it hardly ever comes together; all changes together -0.90 +- 1.19, then +0.45 +- 1.06); Brago: Peregrine Drake, Venser and a doubler of triggers (never seen in the samples).
@@ -312,18 +320,19 @@
     Grasp of Fate goes on for tokens and commanders (`regrasps`) but waits while something else still takes boards (each round gives back what it holds). Reality Acid's victims are sacrificed at
     once (`doom`), unless a trial shows that the Acid would go with them (`doom_waits`: then at the end).
   - What costs life there is decided target by target, not taker by taker: `dear` (a trigger that punishes the aim, `bite`, may cost all but the last point of life; a ward paid with life
-    stops at 10 and is only paid for what puts the price on the others; `owing`: triggers that wait already). `in_turn` is the order: what costs nothing, what makes the others cost life, lands,
+    stops at 10, or at 1 when nothing on the table could take the rest (`may_punish`), and is only paid for what puts the price on the others; `owing`: triggers that wait already). `in_turn` is the order: what costs nothing, what makes the others cost life, lands,
     and first of all what could answer each round (`armed`: Goblin Bombardment, Boggart Mischief). At the end comes what answers only its own end: Electro (`last_shot`: all the mana of his
     controller as damage, so after the lands), then what gives itself up to destroy something (Voracious Varmint, Yavimaya Steelcrusher, Goblin Cratermaker; only with the mana for it), then
-    what would sweep the board (Nevinyrral's Disk). While creatures that die cost life (`costly_end`), Reality Acid takes first what isn't a creature, then what drains. It gets nothing from
+    what would sweep the board (Nevinyrral's Disk). While creatures that die cost life (`costly_end`), Reality Acid takes first what isn't a creature, then what drains (below 20 life from the first round on, before the
+    loop is known to be endless; Meathook Massacre II counts too: it returns Sidisi, who exploits Gray Merchant). It gets nothing from
     what can't be sacrificed (Alexios), which is nobody's prey for it and not `acid_on`. What Reality Acid enchants is nobody else's target. `loop_set` drops a taker only when a round really kills or draws too much; the loop stops before the opponents' answers cost the last points,
     but only if somebody can answer of its own accord (`may_sting`): what triggers is seen in the trial of the next round.
   - `cargo test --profile quick loop_table -- --ignored --nocapture` prints what the loop leaves for each of seven cards and each pair against twelve tables at 40, 15 and 6 life (1,008 loops;
     FOES, LIFE, CARDS pick one, LOG and LEFT show it). Compare it with the version before when anything here changes. Nonland permanents left on average at 40 / 15 / 6 life: 11.1 / 11.1 / 12.3
     (13.7 / 14.4 / 15.4 and 18.3 / 18.6 / 20.2 in the two versions that were merged here). 3,000 paired games of Brago in random pods against the version before: +0.5 +- 1.0 points, a quarter of the games changed. Four of the twelve tables can't be cleared by most cards: Collector Ouphe, The Immortal Sun or Stony Silence stops the copier, Smoke Bomb gives Brago's own creatures shroud.
   - `loop_random` (same command) does the same for tables at random, boards nobody looked at: 8.0 nonland permanents left instead of 8.5 before the order at the end was changed (1,415 loops:
-    45 better, 34 of them by 5 or more; 26 worse, 3 of them by 5 or more; no more deaths). With Reality Acid alone at 7, 10 and 15 life against decks that drain 6.6 instead of 8.1 (300 loops). Not solved: a few loops still
-    stop at 1 or 2 life with a board left, and many deaths are Yawgmoth's combo in answer.
+    45 better, 34 of them by 5 or more; 26 worse, 3 of them by 5 or more; no more deaths). With Reality Acid alone at 7, 10 and 15 life against decks that drain 6.6 instead of 8.1 (300 loops). Since `costly_end` counts from the first round: 5.8, no deaths. Not
+    solved: a few loops still stop with a board left. The deaths in `loop_table` are Yawgmoth's combo and Wort's Snoop, ready at instant speed before the loop starts; taking pieces of a combo first saved none (dropped).
   - `acid_on`: other removal leaves alone what Reality Acid takes anyway; a bounce may aim at the player's own Acid. Removal counts the cards a permanent holds in exile, and in danger
     of dying prefers the creature without which the danger is gone.
   - `sweep_rescue` (exile and damage sweepers), `whisked` (Unsummon, Suspend on one's own creature), `exchanged` (Synthetic Destiny in answer to a sweeper; `exchange_gains` is a person's hint too), `cast_again` (Tidespout Tyrant),

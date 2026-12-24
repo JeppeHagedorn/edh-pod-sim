@@ -932,17 +932,19 @@ fn nothing_is_flickered_into_a_containment_priest() {
 }
 #[test]
 fn the_loop_pays_life_only_for_what_makes_the_others_dear() {
-    for (life, least) in [(40, 38), (20, 18), (11, 11)] {
+    // (with little life too, once nothing on the table could take the rest: Goblin Bombardment has to go first)
+    for (life, least, gun) in [(40, 38, false), (20, 18, false), (11, 9, false), (6, 4, false), (2, 2, false), (6, 1, true)] {
         let mut t = b(0);
         let k = t.put(0, BRAGO, 1);
         for n in [RESONATOR, "Sol Ring", "Aether Channeler"] { t.put(0, n, 1); }
         t.0.pl[0].life = life;
         t.put(1, "Hexing Squelcher", 1);
         t.put(1, GOBLIN, 8);
+        if gun { t.put(1, "Goblin Bombardment", 1); }
         t.0.connects(k, 1);
         assert!(t.0.pl[0].life >= least, "{life}: {}", t.0.pl[0].life);
-        assert!(t.n(0, "Channeler's Bird") > 60, "{life}: {}", t.n(0, "Channeler's Bird"));
-        assert_eq!(t.n(1, GOBLIN), if life > 11 { 0 } else { 8 });
+        assert!(gun || t.n(0, "Channeler's Bird") > 60, "{life}: {}", t.n(0, "Channeler's Bird"));
+        assert_eq!(t.n(1, GOBLIN), if life > 2 { 0 } else { 8 }, "{life} {gun}");
     }
 }
 #[test]
@@ -1064,4 +1066,60 @@ fn drake_and_venser_empty_the_table() {
         t.0.main_phase();
         assert_eq!(t.0.bf.iter().all(|m| m.ctrl == 0 || m.types & LAND != 0), gone, "{lands} {helper}");
     }
+}
+/// Lightning Greaves that were moved off Brago so that his trigger can return him go back on him in the second main phase.
+#[test]
+fn the_greaves_go_back_on_the_best_creature() {
+    for (bearer, moved) in [("Witch Enchanter", true), (BRAGO, false)] {
+        let mut t = b(0);
+        let ids: Vec<u32> = [BRAGO, "Witch Enchanter", "Trinket Mage"].iter().map(|n| t.put(0, n, 1)).collect();
+        let g = t.put(0, "Lightning Greaves", 1);
+        let i = t.0.idx(g).unwrap();
+        t.0.bf[i].attached = ids[if bearer == BRAGO { 0 } else { 1 }];
+        t.0.refresh();
+        t.0.log = Some(vec![]);
+        t.0.phase = Phase::Main2;
+        t.0.main_phase();
+        let i = t.0.idx(g).unwrap();
+        assert_eq!(t.0.bf[i].attached, ids[0]);
+        // (and they aren't sent around for nothing)
+        assert_eq!(t.0.log.as_ref().unwrap().iter().filter(|l| l.contains("equip")).count(), moved as usize);
+    }
+}
+/// Trinket Mage gets what the loop lacks: mana beside a trigger copier, else the Camera once there is a rock for it.
+#[test]
+fn trinket_mage_finds_what_the_loop_lacks() {
+    for (there, finds) in [(&[][..], "Sol Ring"), (&[RESONATOR], "Sol Ring"), (&[RESONATOR, "Azorius Signet"], "Sol Ring"), (&["Sol Ring"], "Peter Parker's Camera"), (&["Azorius Signet", "Thought Vessel"], "Peter Parker's Camera")] {
+        for (home, held) in [(false, false), (true, false), (false, true)] {
+            let mut t = b(5);
+            t.0.turn = 21;
+            if home { t.0.pl[0].cmd_zone = true } else { t.put(0, BRAGO, 1); }
+            for c in there {
+                if held { t.hand(0, c) } else { t.put(0, c, 1); }
+                let id = t.c(c);
+                t.0.pl[0].library.retain(|&x| x != id);
+            }
+            t.0.log = Some(vec![]);
+            t.hand(0, "Trinket Mage");
+            let k = t.0.pl[0].hand.len() - 1;
+            t.0.act(0, Action::Cast(From::Hand(k), 0));
+            let log = t.0.log.take().unwrap();
+            let first = log.iter().find_map(|l| l.trim().strip_prefix("finds ")).unwrap();
+            assert_eq!(first, finds, "{there:?} {home} {held}");
+        }
+    }
+}
+/// With little life left the first victims of Reality Acid are those whose end costs nothing, before the loop is known to be without end.
+#[test]
+fn the_acid_starts_with_what_ends_for_free() {
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    t.0.pl[0].life = 6;
+    for n in ["Zulaport Cutthroat", "Glissa Sunslayer", "Bastion of Remembrance", "Cauldron of Essence", "Carnifex Demon"] { t.put(1, n, 1); }
+    // (the Aura needs something to enchant)
+    for n in [RESONATOR, "Sol Ring", "Reality Acid"] { t.put(0, n, 1); }
+    t.0.connects(k, 1);
+    assert!(t.0.pl[0].alive);
+    let left = t.0.bf.iter().filter(|m| m.ctrl == 1).count();
+    assert_eq!(left, 0, "life {}", t.0.pl[0].life);
 }

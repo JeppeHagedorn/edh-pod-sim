@@ -398,3 +398,21 @@ fn a_sweeper_kills_all_at_once() {
     assert_eq!(t.n(0, "Angel of Finality") + t.n(0, "Bishop of Wings"), 0);
     assert_eq!(t.n(0, "Spirit 1/1"), 2);
 }
+/// How many attackers can be blocked at all: creatures on the ground are no blockers for flyers, and one creature with reach blocks only one of them.
+#[test]
+fn a_ground_army_does_not_stop_a_deadly_flight() {
+    let kills = |blockers: &[&str], life: i32| {
+        let mut t = T::of("giada");
+        t.put(0, "Dragon 5/5", 4);
+        for b in blockers { t.put(1, b, 1); }
+        t.put(1, "Goblin 1/1", 6);
+        t.0.pl[1].life = life;
+        let mine: Vec<usize> = (0..t.0.bf.len()).filter(|&i| t.0.can_attack(&t.0.bf[i])).collect();
+        assert_eq!(mine.len(), 4);
+        t.0.kills_all(&mine, &[1]).is_some()
+    };
+    assert!(kills(&[], 20));
+    assert!(kills(&["Birds of Paradise"], 15));
+    assert!(!kills(&["Birds of Paradise"], 16));
+    assert!(!kills(&["Birds of Paradise"; 2], 15));
+}
