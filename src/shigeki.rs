@@ -667,6 +667,16 @@ impl Game {
         }
         !self.over && self.pl[p as usize].alive
     }
+    /// This step's targets are gone: its cost is paid for nothing.
+    fn wasted(&mut self, p: u8, s: &Step) {
+        let (card, x) = match s { Step::Cast(c, _) => (*c, 0), Step::Channel(v) => (self.deck(p).commander, v.len() as i32), _ => return };
+        let Some(h) = self.pl[p as usize].hand.iter().position(|&c| c == card) else { return };
+        let v = self.card_view(card, p);
+        let cost = match self.def(card).r.act.iter().find(|a| x > 0 && a.zone == Zone::Hand) { Some(a) => self.act_cost(p, a, v, x), None => self.spell_cost(p, card, From::Hand(h), 0) };
+        self.pay(p, &cost, Some(&v), 0);
+        self.pl[p as usize].hand.remove(h);
+        if x > 0 { self.pl[p as usize].cmd_zone = true } else { self.to_gy(p, card) }
+    }
     /// The loop: the way there and two rounds, really played. Then it is endless.
     pub(super) fn start_loop(&mut self, p: u8) {
         let Some(plan) = self.loop_plan(p) else { return };
@@ -688,6 +698,9 @@ impl Game {
         for (k, s) in plan.steps.iter().enumerate() {
             // Shigeki is discarded to come back, except in an opening that sends it to the command zone
             self.pl[p as usize].stays_down = k == last || !matches!(plan.steps[k + 1..last.max(k + 1)].iter().find(|s| matches!(s, Step::Commander | Step::Channel(_))), Some(Step::Commander));
+            // an opponent exiles the graveyard in response to what needs it
+            let needs = match s { Step::Channel(v) | Step::Cast(_, v) => !v.is_empty(), _ => false };
+            if needs && self.grave_broken(p) { self.wasted(p, s); ok = false; break }
             if !self.step(p, s) { ok = false; break }
             if *s == Step::Round { ends.push(self.pl[p as usize].pool.iter().sum::<i32>()) }
         }

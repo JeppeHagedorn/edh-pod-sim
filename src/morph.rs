@@ -20,7 +20,11 @@ impl Game {
         let me = c.ctrl;
         match fx {
             Fx::Aim { f, own, may, fx } => {
-                let all = self.or_all(me, self.aims(f, *own, c), |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id));
+                let mut few = self.aims(f, *own, c);
+                // its own best enter trigger once more, if the mana for casting it again is there
+                let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(me, f, c) } else { None };
+                if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
+                let all = self.or_all(me, few, |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id));
                 if all.is_empty() {
                     self.pl[me as usize].no_target = true;
                     return;
@@ -29,6 +33,10 @@ impl Game {
                 let go = |g: &mut Game, k: usize| if let Some(i) = all.get(k).and_then(|&id| g.idx(id)) {
                     let mut c = Ctx { ctrl: me, src, it: g.view(i), that, x, n, used: vec![], counting: false };
                     g.run(fx, &mut c);
+                    if let Some((_, card)) = again.filter(|x| x.0 == all[k]) {
+                        g.settle();
+                        if let Some(h) = g.pl[me as usize].hand.iter().rposition(|&x| x == card) { let a = Action::Cast(From::Hand(h), 1); if g.depth > 0 && !g.over && g.legal(me, a) { g.act(me, a) } }
+                    }
                 };
                 let title = self.titled(me, || self.target_words(fx, c));
                 let k = self.ask_each(me, &title, Some(src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go);
@@ -38,7 +46,10 @@ impl Game {
                 let q = self.bf[i].ctrl;
                 if q != me {
                     self.respond_sac(q, &[id], &|g| go(g, k));
-                    let Some(i) = self.idx(id).and_then(|i| self.targeted(i, me)) else {
+                    if let Some(Fx::Remove { how, .. }) = fx.first() { self.doom = Some(*how) }
+                    let still = self.idx(id).and_then(|i| self.targeted(i, me));
+                    self.doom = None;
+                    let Some(i) = still else {
                         self.pl[me as usize].no_target = true;
                         return;
                     };
@@ -189,6 +200,14 @@ impl Game {
             Fx::PutSelf => { self.enter(c.src.card, me, me, 0, false, false, None); }
             _ => unreachable!(),
         }
+    }
+    /// The permanent of p's with the best enter trigger that p can cast again this turn after a bounce. Real games only.
+    fn cast_again(&self, p: u8, f: &Filter, c: &Ctx) -> Option<(u32, CardId)> {
+        if self.depth > 0 || self.is_human(p) || self.active != p || !matches!(self.phase, Phase::Main1 | Phase::Main2) { return None }
+        let (w, mana) = (self.weights(p), self.mana_available(p));
+        (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl == p && m.owner == p && m.id != c.src.id && !self.stays_away(i) && m.attached == 0 && self.def(m.card).mv <= mana && self.fits_at(f, i, p, c.src.id) && self.targetable(i, p) })
+            .map(|i| { let m = &self.bf[i]; (self.def(m.card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).map(|t| self.fx_worth(p, m.id, &t.fx, &w)).sum::<f32>(), m.id, m.card) })
+            .filter(|x| x.0 > 0.5).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| (x.1, x.2))
     }
     /// The targets worth trying: the best of the opponents' and the cheapest of our own, the likelier side first.
     fn aims(&self, f: &Filter, own: bool, c: &Ctx) -> Vec<u32> {

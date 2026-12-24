@@ -1,0 +1,250 @@
+//! Bounce and exile used for all they can do: out of the way of removal, after the attack, once more, in response.
+use super::*;
+
+fn they_cast(t: &mut T, p: u8, name: &str) {
+    t.hand(p, name);
+    t.0.active = p;
+    let a = Action::Cast(From::Hand(t.0.pl[p as usize].hand.len() - 1), t.0.def(t.c(name)).plain_x());
+    assert!(t.0.legal(p, a), "{name} can't be cast");
+    t.0.act(p, a);
+    t.0.settle();
+}
+fn holds(t: &T, p: usize, name: &str) -> usize { t.0.pl[p].hand.iter().filter(|&&c| c == t.c(name)).count() }
+fn buried(t: &T, p: usize, name: &str) -> usize { t.0.pl[p].gy.iter().filter(|&&c| c == t.c(name)).count() }
+fn bury(t: &mut T, p: usize, names: &[&str]) { for n in names { let c = t.c(n); t.0.pl[p].gy.push(c) } }
+fn table(decks: [&str; 4]) -> T {
+    let k = |s: &str| db().decks.iter().position(|d| d.slug == s).unwrap();
+    let mut g = Game::new(db(), set(), &decks.map(k), 7);
+    g.turn = 1;
+    g.pl[0].land_drops = 1;
+    T(g)
+}
+const DRAGON: &str = "Lathliss, Dragon Queen";
+
+#[test]
+fn removal_frees_an_exiled_card() {
+    for (by, lands) in [("Exorcise", 2), ("Return to Dust", 4)] {
+        let mut t = T::of("borg");
+        t.put(0, "Plains", lands);
+        t.put(1, "Sol Ring", 1);
+        let land = t.put(1, "Snow-Covered Plains", 1);
+        let ice = t.put(1, "On Thin Ice", 1);
+        let (i, c) = (t.0.idx(ice).unwrap(), t.c("Myr Battlesphere"));
+        t.0.bf[i].attached = land;
+        t.0.bf[i].exiled.push((c, 0));
+        t.0.phase = Phase::Main2;
+        they_cast(&mut t, 0, by);
+        assert_eq!((t.n(1, "On Thin Ice"), t.n(0, "Myr Battlesphere")), (0, 1), "{by}");
+    }
+}
+#[test]
+fn the_attack_comes_before_a_sweeping_ability() {
+    // Aethersquall Ancient: all three attack, then everything goes back
+    let mut t = T::of("satya");
+    for n in ["Aethersquall Ancient", "Combustible Gearhulk", "Goldspan Dragon"] { t.put(0, n, 1); }
+    t.0.pl[0].energy = 8;
+    t.0.pl[2].life = 12;
+    t.put(3, DRAGON, 1);
+    t.put(3, "Dragon 5/5", 3);
+    let had = t.life(2) + t.life(3);
+    t.0.finish_turn();
+    assert_eq!(had - t.life(2) - t.life(3), 16);
+    assert_eq!(t.n(3, "Dragon 5/5"), 0);
+    // Nevinyrral's Disk: the damage first
+    let mut t = T::of("sai");
+    t.put(0, "Island", 1);
+    t.put(0, "Nevinyrral's Disk", 1);
+    t.put(0, "Spire Golem", 2);
+    t.put(0, "Thopter", 3);
+    t.put(1, "Dragon 5/5", 4);
+    t.0.pl[0].library.truncate(30);
+    let had: i32 = (1..4).map(|q| t.0.pl[q].life).sum();
+    t.0.finish_turn();
+    assert_eq!((t.n(1, "Dragon 5/5"), had - (1..4).map(|q| t.0.pl[q].life).sum::<i32>()), (0, 7));
+}
+#[test]
+fn synthetic_destiny_answers_a_sweeper() {
+    let mut t = T::of("hermes");
+    t.put(0, "Island", 8);
+    t.put(0, "Bird 1/1", 4);
+    t.hand(0, "Synthetic Destiny");
+    t.put(1, "Mountain", 9);
+    they_cast(&mut t, 1, "Blasphemous Act");
+    assert_eq!((holds(&t, 0, "Synthetic Destiny"), t.n(0, "Bird 1/1")), (0, 0));
+    t.0.end_turn();
+    let big = t.0.bf.iter().filter(|m| m.ctrl == 0 && m.types & CREATURE != 0).count();
+    assert!(big >= 4, "{big}");
+}
+#[test]
+fn a_way_out_of_every_sweeper() {
+    for (by, deck) in [("Farewell", "satya"), ("Blasphemous Act", "satya"), ("Farewell", "sai"), ("Blasphemous Act", "sai")] {
+        let mut t = T::of(deck);
+        if deck == "satya" {
+            t.put(0, "Aethertide Whale", 1);
+            t.0.pl[0].energy = 6;
+        } else {
+            t.put(0, "Island", 1);
+            for n in ["Aether Spellbomb", "Steel Hellkite"] { t.put(0, n, 1); }
+        }
+        t.put(2, "Dragon 5/5", 1);
+        t.put(1, if by == "Farewell" { "Plains" } else { "Mountain" }, 9);
+        they_cast(&mut t, 1, by);
+        assert_eq!(holds(&t, 0, if deck == "satya" { "Aethertide Whale" } else { "Steel Hellkite" }), 1, "{by} {deck}");
+    }
+}
+#[test]
+fn a_bounce_spell_saves_its_own_creature() {
+    let mut t = T::of("hermes");
+    t.put(0, "Island", 2);
+    t.put(0, "Tidespout Tyrant", 1);
+    t.hand(0, "Unsummon");
+    t.put(1, "Plains", 1);
+    they_cast(&mut t, 1, "Swords to Plowshares");
+    assert_eq!((holds(&t, 0, "Tidespout Tyrant"), buried(&t, 0, "Unsummon"), t.life(0)), (1, 1, 40));
+    // not for a bounce, which only does the same
+    let mut t = T::of("hermes");
+    t.put(0, "Island", 2);
+    t.put(0, "Tidespout Tyrant", 1);
+    t.hand(0, "Unsummon");
+    t.put(1, "Island", 1);
+    they_cast(&mut t, 1, "Unsummon");
+    assert_eq!((holds(&t, 0, "Tidespout Tyrant"), holds(&t, 0, "Unsummon")), (1, 1));
+    // Suspend: it comes back in two turns
+    let mut t = T::of("irenicus");
+    t.put(0, "Island", 2);
+    t.put(0, "Deep-Sea Kraken", 1);
+    t.hand(0, "Suspend");
+    t.put(1, "Plains", 1);
+    they_cast(&mut t, 1, "Swords to Plowshares");
+    assert_eq!((t.0.pl[0].suspended.clone(), t.life(0)), (vec![(t.c("Deep-Sea Kraken"), 2)], 40));
+}
+#[test]
+fn a_whale_isnt_paid_for_to_do_what_happens_anyway() {
+    let mut t = T::of("satya");
+    t.put(0, "Aethertide Whale", 1);
+    t.0.pl[0].energy = 6;
+    t.put(1, "Island", 1);
+    they_cast(&mut t, 1, "Unsummon");
+    assert_eq!((holds(&t, 0, "Aethertide Whale"), t.0.pl[0].energy), (1, 6));
+}
+#[test]
+fn master_transmuter_returns_the_best_and_itself() {
+    let mut t = T::of("sai");
+    t.put(0, "Island", 1);
+    t.put(0, "Master Transmuter", 1);
+    for n in ["Meteor Golem", "Thopter", "Mind Stone", "Arcane Signet", "Sol Ring", "Ornithopter of Paradise", "Etherium Sculptor", "Foundry Inspector"] { t.put(0, n, 1); }
+    for m in &mut t.0.bf { if m.types & (LAND | CREATURE) == 0 { m.tapped = true } }
+    t.put(1, "Utvara Hellkite", 1);
+    t.0.pl[0].land_drops = 0;
+    t.0.main_phase();
+    assert_eq!((t.n(1, "Utvara Hellkite"), t.n(0, "Meteor Golem")), (0, 1));
+    // in answer to its own removal
+    let mut t = T::of("sai");
+    t.put(0, "Island", 1);
+    t.put(0, "Master Transmuter", 1);
+    t.hand(0, "Steel Hellkite");
+    t.put(1, "Plains", 1);
+    they_cast(&mut t, 1, "Swords to Plowshares");
+    assert_eq!((holds(&t, 0, "Master Transmuter"), t.n(0, "Steel Hellkite"), t.life(0)), (1, 1, 40));
+}
+#[test]
+fn resculpt_needs_something_to_exile() {
+    let mut t = T::of("zaffai");
+    t.put(0, "Island", 4);
+    t.put(0, "Sol Ring", 1);
+    t.hand(0, "Resculpt");
+    t.0.main_phase();
+    // (its own artifact may go for a 4/4, but never nothing)
+    assert_eq!(t.n(0, "Elemental 4/4") + t.n(0, "Sol Ring"), 1);
+    // removed in response: no token for anybody
+    let mut t = T::of("zaffai");
+    t.put(0, "Ghost Quarter", 1);
+    t.0.act(0, Action::Ability(t.0.bf[0].id, 0, 0));
+    assert_eq!(t.0.bf.len(), 0);
+}
+#[test]
+fn tidespout_tyrant_uses_an_enter_trigger_again() {
+    let mut t = T::of("hermes");
+    t.put(0, "Island", 12);
+    t.put(0, "Tidespout Tyrant", 1);
+    t.put(0, "Scourge of Fleets", 1);
+    t.hand(0, "Opt");
+    for q in 1..4 { t.put(q, "Dragon 5/5", 5); }
+    t.0.pl[0].land_drops = 0;
+    t.0.main_phase();
+    assert_eq!(t.0.bf.iter().filter(|m| m.card == t.c("Dragon 5/5")).count(), 0);
+    // Everflowing Chalice for {0}
+    let mut t = T::of("hermes");
+    t.put(0, "Tidespout Tyrant", 1);
+    t.hand(0, "Everflowing Chalice");
+    t.put(1, "Utvara Hellkite", 1);
+    t.0.pl[0].land_drops = 0;
+    t.0.main_phase();
+    assert_eq!((t.n(1, "Utvara Hellkite"), t.n(0, "Everflowing Chalice")), (0, 1));
+}
+#[test]
+fn bojuka_bog_waits_for_a_graveyard() {
+    let play = |full: bool| {
+        let mut t = table(["sidisi", "gisa", "lathliss", "magar"]);
+        for n in ["Swamp", "Bojuka Bog", "Swamp"] { t.hand(0, n); }
+        if full { bury(&mut t, 1, &["Gravecrawler", "Diregraf Colossus", "Cemetery Reaper", "Lord of the Accursed", "Noxious Ghoul"]) }
+        let f = t.0.pick_land(0).unwrap();
+        t.0.def(t.0.from_card(0, f).unwrap()).name.clone()
+    };
+    assert_eq!((play(false).as_str(), play(true).as_str()), ("Swamp", "Bojuka Bog"));
+}
+#[test]
+fn the_dangerous_graveyard_is_exiled() {
+    let mut t = table(["giada", "lathliss", "gisa", "lathliss"]);
+    bury(&mut t, 1, &["Mountain"; 7]);
+    bury(&mut t, 2, &["Gravecrawler", "Diregraf Colossus", "Cemetery Reaper", "Lord of the Accursed", "Noxious Ghoul"]);
+    let c = t.c("Angel of Finality");
+    t.0.enter(c, 0, 0, 0, false, false, None);
+    t.0.settle();
+    assert_eq!((t.0.pl[1].gy.len(), t.0.pl[2].gy.len()), (7, 0));
+}
+#[test]
+fn a_graveyard_is_exiled_in_response() {
+    // the mass reanimation
+    let mut t = table(["magar", "brago", "lathliss", "lathliss"]);
+    t.put(1, "Tormod's Crypt", 1);
+    t.put(0, "Swamp", 9);
+    bury(&mut t, 0, &[DRAGON, "Utvara Hellkite", "Leyline Tyrant", "Goldspan Dragon"]);
+    they_cast(&mut t, 0, "Rise of the Dark Realms");
+    assert_eq!((t.n(0, DRAGON), t.n(1, "Tormod's Crypt")), (0, 0));
+}
+#[test]
+fn a_bounce_land_takes_back_the_bog() {
+    let mut t = table(["magar", "gisa", "lathliss", "lathliss"]);
+    for n in ["Mountain", "Mountain", "Swamp", "Bojuka Bog"] { t.put(0, n, 1); }
+    for m in &mut t.0.bf { m.tapped = true }
+    bury(&mut t, 1, &["Gravecrawler", "Diregraf Colossus", "Cemetery Reaper", "Lord of the Accursed", "Noxious Ghoul"]);
+    let c = t.c("Rakdos Carnarium");
+    t.0.enter(c, 0, 0, 0, false, false, None);
+    t.0.settle();
+    assert_eq!(holds(&t, 0, "Bojuka Bog"), 1);
+}
+#[test]
+fn removal_doesnt_wait_for_light_paws_in_danger() {
+    let mut t = table(["lightpaws", "hapatra", "lathliss", "lathliss"]);
+    t.put(0, "Snow-Covered Plains", 2);
+    t.hand(0, "On Thin Ice");
+    (t.0.pl[0].tax, t.0.pl[0].poison, t.0.pl[0].land_drops) = (2, 8, 0);
+    t.put(1, "Hapatra, Vizier of Poisons", 1);
+    t.put(1, "Fynn, the Fangbearer", 1);
+    t.0.main_phase();
+    assert_eq!((t.n(0, "On Thin Ice"), t.n(1, "Fynn, the Fangbearer")), (1, 0));
+}
+#[test]
+fn the_mana_for_aetherize_stays() {
+    let mut t = T::of("sai");
+    t.put(0, "Island", 5);
+    t.hand(0, "Aetherize");
+    t.hand(0, "Foundry Inspector");
+    t.put(1, "Dragon 5/5", 5);
+    t.0.pl[0].life = 25;
+    t.0.finish_turn();
+    t.0.begin_turn();
+    t.0.finish_turn();
+    assert_eq!((t.life(0), t.n(1, "Dragon 5/5")), (25, 0));
+}

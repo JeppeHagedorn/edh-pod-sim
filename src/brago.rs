@@ -52,7 +52,7 @@ impl Game {
                 let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
                 let best = self.choose_perm(me, "Exile which #, with all others of its name?", Some(c.src.card), true, of, |g| {
                     let w = g.weights(me);
-                    let v = |i: usize| if g.bf[i].ctrl == me { -g.perm_value(i) } else { (w[g.bf[i].ctrl as usize] + 0.15) * g.perm_value(i) };
+                    let v = |i: usize| if g.bf[i].ctrl == me { -g.perm_value(i) } else { (w[g.bf[i].ctrl as usize] + 0.15) * g.perm_value(i) * if g.acid_on(i, me) { 0.05 } else { 1.0 } };
                     of(g).into_iter().filter(|&i| g.bf[i].ctrl != me)
                         .map(|i| (i, (0..g.bf.len()).filter(|&j| name(g, j) == name(g, i)).map(v).sum::<f32>())).filter(|x| x.1 > 0.0).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
                 });
@@ -270,7 +270,10 @@ impl Game {
             let Some(q) = &self.def(a.card).r.equip else { continue };
             if q.doom && a.ctrl != p { v += 0.6 * self.perm_value(i) } else if a.ctrl == p { v -= if q.aura.is_some() { 1.5 } else { 0.4 } }
         }
-        // what it holds goes back to its owner
+        // what it holds goes back to its owner (not in a loop without end)
+        if self.no_end == Some(p) && m.owed.len() + m.exiled.len() > 0 {
+            if self.regrasps(i).is_some_and(|g| { v += g; true }) || self.exiles_for_good(real) || !m.owed.is_empty() { return v }
+        }
         for &(card, q) in &m.exiled { v -= (w[q as usize] + 0.15) * self.card_worth(card) }
         for &(q, _, n) in &m.owed { v -= (w[q as usize] + 0.15) * 1.6 * n as f32 }
         if r.r.equip.as_ref().is_some_and(|q| q.doom) {
@@ -280,8 +283,34 @@ impl Game {
         } else if m.attached != 0 { v -= 0.4 }
         v
     }
+    /// "When it enters, exile" and "when it leaves, return" are two abilities: if it leaves before the first resolves, the second does nothing.
+    pub(super) fn exiles_for_good(&self, card: CardId) -> bool { self.def(card).r.trig.iter().any(|t| t.fx.iter().any(|x| matches!(x, Fx::ExileNamesakes { .. }))) }
+    /// Grasp of Fate gives back the cards it holds, but not tokens, nor commanders (they are in the command zone): what one more flicker gains, if anything.
+    fn regrasps(&self, i: usize) -> Option<f32> {
+        let m = &self.bf[i];
+        let f = self.def(m.orig.unwrap_or(m.card)).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).find_map(|x| match x {
+            Fx::EachOpp { fx } => match fx.first() { Some(Fx::Remove { how: How::ExileUntil, to: Sel::Defending(f) }) => Some(f), _ => None },
+            _ => None,
+        })?;
+        let w = self.weights(m.ctrl);
+        let mut v = 0.0;
+        for q in self.opps(m.ctrl) {
+            let share = w[q as usize] + 0.15;
+            let all = || (0..self.bf.len()).filter(|&j| self.bf[j].ctrl == q && self.targetable(j, m.ctrl) && self.fits_at(f, j, m.ctrl, m.id) && !self.is_doomed(j));
+            if all().any(|j| self.stays_away(j)) { v += 2.0 }
+            let held = m.exiled.iter().filter(|x| x.1 == q).map(|x| self.card_worth(x.0)).fold(0.0, f32::max);
+            let best = all().map(|j| self.perm_value(j)).fold(0.0, f32::max);
+            if best > held + 0.5 { v += share * (best - held) }
+        }
+        (v > 0.0).then_some(v)
+    }
+    /// "Exile it until this leaves" takes it off the battlefield for good: a token, or a commander.
+    pub(crate) fn stays_away(&self, i: usize) -> bool {
+        let m = &self.bf[i];
+        self.def(m.orig.unwrap_or(m.card)).token || m.copy || m.myriad || self.is_commander(m)
+    }
     /// A card as a permanent.
-    fn card_worth(&self, card: CardId) -> f32 {
+    pub(crate) fn card_worth(&self, card: CardId) -> f32 {
         let d = self.def(card);
         1.6 * self.mana_of(d) as f32 + d.engine + if d.types & CREATURE != 0 { 1.2 * d.p as f32 + 0.4 * d.t as f32 } else { 0.0 }
     }
@@ -561,7 +590,7 @@ impl Game {
                 if self.depth > 0 { self.pl[p as usize].spinning = true; break }
                 let name = self.deck(p).combos.iter().map(|&k| &self.db.combos[k]).find(|k| k.triggered && k.need.iter().all(|n| self.piece(p, n).0 >= 1.0)).map_or("a flicker loop", |k| k.name.as_str());
                 say!(self, "  combo: {name}");
-                self.no_end = Some(p);
+                (self.no_end, self.endless_from) = (Some(p), self.next_id);
             }
             before = have;
             if endless {
@@ -582,6 +611,8 @@ impl Game {
         if endless && self.depth == 0 { self.loop_counters(p) }
         self.copying = false;
         self.no_end = None;
+        // (Reality Acid's victims: all at the end, so that nothing that dies takes the Acid with it)
+        if !self.over { self.doom() }
         // whatever is left of the original's targets: those that haven't left
         self.flick_only = Some(targets.into_iter().filter(|&id| self.idx(id).is_some()).collect());
         let mut mine = std::mem::replace(&mut self.queue, rest);
@@ -589,7 +620,7 @@ impl Game {
         self.queue = mine;
     }
     /// Permanents that a loop can still take from opponents (Venser returns lands as well).
-    fn opp_board(&self, p: u8) -> usize { self.bf.iter().filter(|m| m.ctrl != p).count() }
+    fn opp_board(&self, p: u8) -> usize { self.bf.iter().filter(|m| m.ctrl != p && !self.doomed.contains(&m.id)).count() }
     /// Within a loop without end one mode is as good as all of them: first everything goes back to its owner's hand.
     pub(crate) fn sweeps(&self, of: &[Vec<Fx>], c: &Ctx) -> Option<usize> {
         let p = self.no_end.filter(|&p| p == c.ctrl && !self.is_human(p))?;
@@ -603,8 +634,9 @@ impl Game {
             let m = &self.bf[i];
             if m.ctrl != p || !self.targetable(i, p) || !self.fits_at(f, i, p, src) { continue }
             let d = self.def(m.orig.unwrap_or(m.card));
-            // (what holds others' cards would only give them back and take them again)
-            if d.token || m.copy || m.myriad || !m.exiled.is_empty() { continue }
+            if d.token || m.copy || m.myriad { continue }
+            // (what holds others' cards would only give them back and take them again, but for a loop without end)
+            if !m.exiled.is_empty() && !(self.no_end == Some(p) && (self.exiles_for_good(m.orig.unwrap_or(m.card)) || self.regrasps(i).is_some())) { continue }
             let gain = self.flick_gain(i);
             // (Dour Port-Mage and what makes face-down creatures draw as well, but that is seen below)
             let mana = d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. })));
@@ -624,9 +656,28 @@ impl Game {
             let q = &g.pl[p as usize];
             q.alive && (q.library.len() >= self.leaves(p) || q.library.len() == self.pl[p as usize].library.len())
         };
-        if safe(&set) { return Some(set) }
+        // (somebody makes each card drawn cost life: not down to the last points)
+        let life = |set: &[u32]| { let mut g = self.probe(); g.loop_round(p, set, copier, under_you); g.pl[p as usize].life };
+        let had = self.pl[p as usize].life;
+        // (what takes other cards with each round may be paid for: Thunderbreak Regent deals 3 damage)
+        let takes = |x: &u32| self.idx(*x).is_some_and(|i| self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| match x {
+            Fx::EachOpp { fx } => matches!(fx.first(), Some(Fx::Remove { .. })),
+            x => matches!(x, Fx::Remove { .. } | Fx::ExileNamesakes { .. }),
+        })));
+        if set.iter().any(takes) {
+            let left = life(&set);
+            if left < had && (left < 20 || self.no_end == Some(p)) {
+                let less: Vec<u32> = set.iter().copied().filter(|x| *x == copier || !takes(x)).collect();
+                if life(&less) > left { set = less }
+            }
+        }
+        let calm = |s: &[u32]| had >= 20 || life(s) >= had.min(10);
+        let ok = safe(&set);
+        if ok && calm(&set) { return Some(set) }
+        let full = set.clone();
         set.retain(|&x| x == copier || !self.draws(self.idx(x).unwrap()));
-        if safe(&set) { return Some(set) }
+        if safe(&set) && (!ok || life(&set) > life(&full)) { return Some(set) }
+        if ok { return Some(full) }
         set.retain(|&x| self.bf[self.idx(x).unwrap()].types & CREATURE == 0);
         safe(&set).then_some(set)
     }
