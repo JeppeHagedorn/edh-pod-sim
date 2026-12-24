@@ -2,7 +2,7 @@
  "name": "Auntie Wort",
  "commander": "Wort, Boggart Auntie",
  "bracket": 3,
- "bracket_why": "Entomb is a Game Changer, and Kiki-Jiki has several combos of three cards with the Goblins that the deck can search for. With nobody in the way it wins in turn 9; against random decks 19% of games.",
+ "bracket_why": "Entomb is a Game Changer, and Kiki-Jiki has several combos with the Goblins that the deck can search for. Conspicuous Snoop and Goblin Recruiter fetch the other two cards of theirs themselves; counted with those they are no combo of two cards. With nobody in the way it wins in turn 8; against random decks 22% of games.",
  "tribe": "Goblin",
  "cards": {
   "Abrade": 1,

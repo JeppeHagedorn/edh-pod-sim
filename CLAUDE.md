@@ -11,7 +11,7 @@
   2. `tools/brackets.py DECK` says what the rules demand (Game Changers, fast mana, combos, extra turns) and which cards to read for mass land denial. `--measure DECK`: speed with nobody in the way
      (`podsim run D,D,D,D --idle 2,3,4`) and against the common field (60 fixed threes of decks).
   3. Judge, and write `"bracket"` and `"bracket_why"` (one or two plain sentences, with the speed) into the deck file. Never below the rules (`build_site.py` refuses); above them for speed, strength or plan.
-     In doubt between two: `--try DECK --in 3,4` plays it among the other decks of each; the bracket where it wins nearer to an even 25% is its own (Brago 52% / 28%: 4; Sidisi 25% in 2, 20% in 3: 2).
+     In doubt between two: `--try DECK --in 3,4` plays it among the other decks of each; the bracket where it wins nearer to an even 25% is its own (Brago 55% / 28%: 4; Sidisi 25% in 2, 20% in 3: 2).
      The proposal is only turns and win rate (`FAST`, `STRONG`); it knows neither plan nor how well the pilot plays the deck (Loki and Jon Irenicus too low; Brago's slow loops win all the same; Magar's 4 and Loki's 3, for his play patterns, are the owner's word).
   `decided` in `data/brackets.json`: `owner` is the owner's word (the brackets it leaves open, a deck each) and final: never change it, or such a deck's bracket, because of a measurement; the tool prints a conflict with the
   rules, and the build stops if a deck file says something else. `assumed` is what only we have taken for granted (Alexios' and Satya's combos, counting commanders): the owner may overrule it.
@@ -332,3 +332,11 @@
     ability until then, `bog_worth` holds Bojuka Bog. A new effect that takes cards from a graveyard belongs in `raises`.
   - Measured on 3000 paired games a row, only the deck's own seat changed: nearly all of it is within +-0.5 points of zero, these are repairs and not gains. Mana kept for Aetherize
     (`ambush`, in `score`): +0.1 +- 0.4 and, on fresh games, +0.5 +- 0.5. Weights 0.15 and 0.6 instead of 0.3 were no better.
+- The brackets, the review of plays and bounce / exile brought together:
+  - Against the version before, paired seeds, 95%: 19,990 games in 1,999 random pods of all shown decks, another winner in 3,900. Wort +1.6 +- 1.2, Hapatra +1.3 +- 1.2, Gornog +1.0 +- 1.1;
+    Giada -1.2 +- 1.0, Alexios -0.9 +- 0.9, Satya -1.5 +- 0.9 (but +0.6 +- 1.1 in 3,000 fresh games of her own); the others within +-0.9. No bracket changes.
+  - Wort's Snoop line also answers Brago's loop: Moggcatcher finds Boggart Harbinger, who puts Kiki-Jiki on top. In `loop_table` that is table 0 (with Lathliss and Ghalta): 11.7 nonland permanents left on average
+    instead of 11.5, 82 deaths instead of 51; the other eleven tables are the same as before.
+  - A board of more than `HEAP` permanents: `one_of_each` weighs the abilities of equal permanents once (62 copies of Sphinx of the Revelation, each with every X, were 766 trials for each play), and `settle`
+    adds up a crowd of equal energy triggers at once (each of the 62 sees every life gain: thousands). Seed 31014111 of satya,lathliss,kastral,wort didn't end in 25 minutes, now 13 s.
+  - A game without a winner has an empty field in `--csv`, not a 0. 16 of the 19,990 (19 before): a crowd against a lock, or everybody gone at once, or Abyssal Persecutor given to somebody who can't get rid of it.
