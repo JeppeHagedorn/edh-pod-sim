@@ -13,9 +13,9 @@ shutil.copy(ROOT / "target/wasm32-unknown-unknown/release/podsim.wasm", out / "e
 data = lambda d: [[p.stem, p.read_text()] for p in sorted((ROOT / "data" / d).glob("*.json"))]
 decks = [[s, (ROOT / f"data/decks/{s}.json").read_text()] for s in shown(ROOT)]
 images = json.loads((ROOT / "data/images.json").read_text())
-missing = {n for _, t in decks for n in [*json.loads(t)["cards"], json.loads(t)["commander"]]} - set(images)
+missing = {n for _, t in decks for d in [json.loads(t)] for n in [*d["cards"], d["commander"], d.get("partner")] if n} - set(images)
 if missing: raise SystemExit(f"no image for {sorted(missing)}: run tools/images.py")
-(out / "site.json").write_text(json.dumps(dict(oracle=(ROOT / "data/oracle.json").read_text(), maps=data("cards"), decks=decks, images=images, synergy={k: json.loads(t) for k, t in data("synergy")})))
+(out / "site.json").write_text(json.dumps(dict(oracle=(ROOT / "data/oracle.json").read_text(), maps=data("cards"), decks=decks, images=images, synergy={k: json.loads(t) for k, t in data("synergy") if k in shown(ROOT)})))
 version = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(out.iterdir()))).hexdigest()[:12]
 page = (out / "index.html").read_text()
 for f in ("app.js", "style.css"): assert f'"{f}"' in page; page = page.replace(f'"{f}"', f'"{f}?v={version}"')

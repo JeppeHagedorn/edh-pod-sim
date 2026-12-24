@@ -41,6 +41,8 @@ impl Game {
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         self.pl[p as usize].cast_colors |= v.colors;
         self.emit_n(Ev::Cast, v, p, x);
+        self.pl[p as usize].cast_peak = self.pl[p as usize].cast_peak.max(v.mv);
+        if self.def(v.card).trig_mask & 1 << Ev::CastSelf as u32 != 0 { self.cast_self(v, p, x) }
         if v.types & SPELL != 0 {
             self.pl[p as usize].spells += 1;
             self.emit_n(Ev::Magecraft, v, p, x);
@@ -49,7 +51,6 @@ impl Game {
     /// Copies that come with casting it: storm, demonstrate, Pyromancer's Goggles. `before`: spells cast earlier this turn.
     pub(super) fn on_cast_copies(&mut self, p: u8, card: CardId, x: i32, before: i32, paid: i32) {
         let r = &self.def(card).r;
-        for _ in 0..r.cascades { self.cascade(p, self.def(card).mv) }
         let n = paid + if r.storm { before } else { 0 };
         if n == 0 && !r.demonstrate { return }
         for _ in 0..n { self.copy_spell(p, card, x) }
@@ -76,6 +77,8 @@ impl Game {
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
         if self.law != 0 && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         // (additional costs are paid all the same: x is the way to do it)
+        // (Aven Interrupter's price first: what is left says which ways there are)
+        if self.any.birds && (self.ways(p, card).is_empty() || !self.pay_far_tax(p, place)) { return self.not_cast(p, card, owner, after, place) }
         let Some(x) = self.pick_way(p, card) else { return self.not_cast(p, card, owner, after, place) };
         say!(self, "    casts {} free", self.def(card).name);
         let x = self.pay_way(p, card, x);
@@ -83,7 +86,8 @@ impl Game {
         self.use_discounts(p, &v);
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None });
-        let countered = self.any.notes && { self.declare(); self.countered(p, card, x) };
+        // (a suspended card without a mana cost: this is how it is always cast)
+        let countered = (self.any.notes || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0);
         self.on_cast_copies(p, card, x, before, 0);
         self.stack.pop();
@@ -218,30 +222,41 @@ impl Game {
     pub(super) fn other_targets(&self, me: u8) -> Option<(u32, Vec<u32>)> {
         let s = *self.stack.last()?;
         let mut one = None;
+        // (`Aim`: the target is chosen by trying)
+        let mut aim = None;
         for fx in &self.def(s.card).r.spell {
             let (to, how, n) = match fx {
+                Fx::Aim { f, own, may: false, fx } => {
+                    if one.is_some() || aim.is_some() { return None }
+                    aim = Some((f, *own, fx));
+                    continue;
+                }
                 Fx::Damage { to: to @ (Sel::AnyTarget | Sel::Target(_)), n, .. } => (to, None, Some(n)),
                 Fx::Remove { how, to: to @ Sel::Target(_) } => (to, Some(*how), None),
                 _ => continue,
             };
-            if one.is_some() { return None }
+            if one.is_some() || aim.is_some() { return None }
             one = Some((to, how, n));
         }
-        let (to, how, n) = one?;
         // the target its controller chooses
         let mut c = self.ctx(s.ctrl, self.card_view(s.card, s.ctrl));
         c.x = s.x;
+        let others = |f: &Filter, first: u32| -> Vec<u32> { let all = f.anyones(); (0..self.bf.len()).filter(|&i| self.bf[i].id != first && self.targetable(i, me) && self.fits(&all, &self.view(i), me, 0)).map(|i| self.bf[i].id).collect() };
+        if let Some((f, own, fx)) = aim {
+            let first = s.target.or_else(|| self.aim_first(f, own, fx, &c))?;
+            return Some((first, others(f, first)));
+        }
+        let (to, how, n) = one?;
         let first = match how {
             Some(h) => self.pick_removal_target(to, h, &c).map(|i| self.bf[i].id),
             None => self.pick_damage_target(to, self.num(n?, &c), false, &c).map(|t| match t { Target::Player(q) => PLAYER | q as u32, Target::Perm(i) => self.bf[i].id }),
         }?;
         let first = s.target.unwrap_or(first);
         // whose it is doesn't matter: the filters say "opp" where the pilot would never choose its own
-        let all = match to {
-            Sel::Target(f) => Filter(f.0.iter().map(|f| F { who: Who::Any, ..f.clone() }).collect()),
-            _ => "creature | planeswalker".to_string().try_into().unwrap(),
+        let mut out = match to {
+            Sel::Target(f) => others(f, first),
+            _ => others(&"creature | planeswalker".to_string().try_into().unwrap(), first),
         };
-        let mut out: Vec<u32> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(&all, &self.view(i), me, 0)).map(|i| self.bf[i].id).collect();
         if matches!(to, Sel::AnyTarget) {
             out.extend((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive && (q == me || !self.veiled(q))).map(|q| PLAYER | q as u32));
         }
@@ -251,11 +266,13 @@ impl Game {
     /// May this card be cast for free to any effect?
     pub(super) fn castable_free(&self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
-        d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && d.r.spree.is_empty() && !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. }))
-            && d.r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(card, p))))
+        d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && !d.r.spell.iter().chain(d.r.spree.iter().flat_map(|m| &m.fx)).any(|x| matches!(x, Fx::Counter { .. }))
+            && d.r.needs.as_ref().map_or(true, |k| matches!(k, Cond::NoCost) || self.cond(k, &self.ctx(p, self.card_view(card, p))))
             && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
             && !self.ways(p, card).is_empty()
     }
+    #[cfg(test)]
+    pub fn castable_now_free(&self, p: u8, card: CardId) -> bool { self.castable_free(p, card) }
     /// Casts one of these (card, owner) for free, or none; the one cast is taken out. False: none.
     pub(super) fn cast_one(&mut self, p: u8, cards: &mut Vec<(CardId, u8)>, max: i32, after: After) -> bool {
         let mut all: Vec<usize> = (0..cards.len()).filter(|&k| self.def(cards[k].0).mv <= max && self.castable_free(p, cards[k].0)).collect();

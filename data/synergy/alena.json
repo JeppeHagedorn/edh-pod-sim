@@ -1,0 +1,1012 @@
+{
+ "themes": {
+  "ramp": {
+   "name": "Early mana",
+   "why": "Gilanra on turn three, a six-drop on turn four. Everything here is slow without it."
+  },
+  "six": {
+   "name": "Spells of six or more",
+   "why": "Each draws a card when Gilanra's mana pays for it, and they are what a cascade wants to start from."
+  },
+  "big": {
+   "name": "Great power",
+   "why": "The greatest power among your creatures counts: for Alena's mana, for cards, for lands, for what you may cast free."
+  },
+  "free": {
+   "name": "Free spells",
+   "why": "Cascade and discover turn one card into two. The deck is all threats, so what they find is good."
+  },
+  "hit": {
+   "name": "Hits worth a hit",
+   "why": "Attack or combat damage triggers: they want haste and a way past the blockers."
+  },
+  "haste": {
+   "name": "Haste",
+   "why": "Attacks before anybody can answer, and Alena and the Elves tap at once."
+  },
+  "through": {
+   "name": "Trample and evasion",
+   "why": "Blockers don't stop the damage."
+  },
+  "fights": {
+   "name": "More combats",
+   "why": "Every trigger and every point of damage once more."
+  },
+  "enter": {
+   "name": "Creatures that enter",
+   "why": "For whatever counts or looks at a creature that enters."
+  },
+  "etb": {
+   "name": "Good when it enters",
+   "why": "Worth finding, doubling or putting in for free."
+  },
+  "land": {
+   "name": "Lands",
+   "why": "The land drop, or many at once."
+  },
+  "hand": {
+   "name": "Cards in hand",
+   "why": "A full hand is something to put onto the battlefield or to discard."
+  },
+  "shield": {
+   "name": "Protection",
+   "why": "Keeps the few big creatures there."
+  }
+ },
+ "cards": {
+  "Alena, Kessig Trapper": {
+   "feeds": [
+    "ramp"
+   ],
+   "needs": [
+    "big",
+    "haste",
+    "enter"
+   ]
+  },
+  "Gilanra, Caller of Wirewood": {
+   "feeds": [
+    "ramp"
+   ],
+   "needs": [
+    "six",
+    "ramp",
+    "haste"
+   ]
+  },
+  "Aurora Phoenix": {
+   "feeds": [
+    "six",
+    "free",
+    "enter"
+   ],
+   "needs": [
+    "free",
+    "ramp"
+   ]
+  },
+  "Bane of Progress": {
+   "feeds": [
+    "six",
+    "etb",
+    "enter",
+    "big"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Boarding Party": {
+   "feeds": [
+    "six",
+    "free",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Borborygmos Enraged": {
+   "feeds": [
+    "six",
+    "big",
+    "through",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "ramp",
+    "land",
+    "hand",
+    "haste",
+    "fights"
+   ]
+  },
+  "Chimil, the Inner Sun": {
+   "feeds": [
+    "six",
+    "free",
+    "shield"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Cinder Glade": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Combustible Gearhulk": {
+   "feeds": [
+    "six",
+    "etb",
+    "enter",
+    "big",
+    "hand"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Command Tower": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Copperline Gorge": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Cosmic Cube": {
+   "feeds": [
+    "free"
+   ],
+   "needs": [
+    "big",
+    "haste",
+    "fights"
+   ]
+  },
+  "Cyclops of Eternal Fury": {
+   "feeds": [
+    "six",
+    "haste",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Defense of the Heart": {
+   "feeds": [
+    "enter"
+   ],
+   "needs": [
+    "etb"
+   ]
+  },
+  "Diamond City": {
+   "feeds": [
+    "land",
+    "shield"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Doors of Durin": {
+   "feeds": [
+    "free",
+    "enter"
+   ],
+   "needs": [
+    "big",
+    "etb",
+    "fights",
+    "haste"
+   ]
+  },
+  "Earthshaker Dreadmaw": {
+   "feeds": [
+    "six",
+    "big",
+    "enter",
+    "etb"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Elvish Aberration": {
+   "feeds": [
+    "six",
+    "ramp",
+    "enter",
+    "land"
+   ],
+   "needs": [
+    "haste"
+   ]
+  },
+  "Elvish Mystic": {
+   "feeds": [
+    "ramp",
+    "enter"
+   ]
+  },
+  "Emissary of Grudges": {
+   "feeds": [
+    "six",
+    "shield",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Etali, Primal Storm": {
+   "feeds": [
+    "six",
+    "free",
+    "big",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "ramp",
+    "haste",
+    "fights"
+   ]
+  },
+  "Exotic Orchard": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Fiendish Duo": {
+   "feeds": [
+    "six",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp",
+    "through",
+    "hit"
+   ]
+  },
+  "Fire-Lit Thicket": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Forest": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Fyndhorn Elves": {
+   "feeds": [
+    "ramp",
+    "enter"
+   ]
+  },
+  "Game Trail": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Garruk's Uprising": {
+   "feeds": [
+    "through",
+    "hand"
+   ],
+   "needs": [
+    "big",
+    "enter"
+   ]
+  },
+  "Ghalta, Primal Hunger": {
+   "feeds": [
+    "six",
+    "big",
+    "through",
+    "enter"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Gigantosaurus": {
+   "feeds": [
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "through",
+    "haste"
+   ]
+  },
+  "Groundchuck & Dirtbag": {
+   "feeds": [
+    "six",
+    "ramp",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Gruul Ragebeast": {
+   "feeds": [
+    "six",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp",
+    "enter",
+    "big"
+   ]
+  },
+  "Gruul Turf": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Hellkite Charger": {
+   "feeds": [
+    "six",
+    "fights",
+    "big",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "ramp",
+    "haste"
+   ]
+  },
+  "Hit It!": {
+   "feeds": [
+    "haste",
+    "land"
+   ]
+  },
+  "Hydra Omnivore": {
+   "feeds": [
+    "six",
+    "big",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "ramp",
+    "haste",
+    "through",
+    "fights"
+   ]
+  },
+  "Inferno Titan": {
+   "feeds": [
+    "six",
+    "big",
+    "etb",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "ramp",
+    "haste",
+    "fights"
+   ]
+  },
+  "Jurin, Leading the Charge": {
+   "feeds": [
+    "six",
+    "big",
+    "enter",
+    "hit",
+    "through"
+   ],
+   "needs": [
+    "ramp",
+    "fights"
+   ]
+  },
+  "Karplusan Forest": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Kodama of the East Tree": {
+   "feeds": [
+    "six",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp",
+    "hand",
+    "land"
+   ]
+  },
+  "Kogla and Yidaro": {
+   "feeds": [
+    "six",
+    "big",
+    "etb",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Llanowar Elves": {
+   "feeds": [
+    "ramp",
+    "enter"
+   ]
+  },
+  "Monstrous Vortex": {
+   "feeds": [
+    "free"
+   ],
+   "needs": [
+    "six",
+    "big"
+   ]
+  },
+  "Moraug, Fury of Akoum": {
+   "feeds": [
+    "six",
+    "fights",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp",
+    "land",
+    "hit"
+   ]
+  },
+  "Mossfire Valley": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Mosswort Bridge": {
+   "feeds": [
+    "land",
+    "free"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Mountain": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Nessian Wilds Ravager": {
+   "feeds": [
+    "six",
+    "big",
+    "etb",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Oblivion Sower": {
+   "feeds": [
+    "six",
+    "land",
+    "big",
+    "etb",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Oliphaunt": {
+   "feeds": [
+    "six",
+    "through",
+    "big",
+    "enter",
+    "land",
+    "hit"
+   ],
+   "needs": [
+    "ramp",
+    "haste"
+   ]
+  },
+  "Overwhelming Stampede": {
+   "feeds": [
+    "through"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Primal Surge": {
+   "feeds": [
+    "six",
+    "enter",
+    "free"
+   ],
+   "needs": [
+    "ramp",
+    "etb"
+   ]
+  },
+  "Pyrewood Gearhulk": {
+   "feeds": [
+    "six",
+    "big",
+    "through",
+    "etb",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Q Continuum": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Raph & Mikey, Troublemakers": {
+   "feeds": [
+    "six",
+    "big",
+    "free",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "ramp",
+    "fights",
+    "etb"
+   ]
+  },
+  "Realm Seekers": {
+   "feeds": [
+    "six",
+    "big",
+    "enter",
+    "land"
+   ],
+   "needs": [
+    "ramp",
+    "hand"
+   ]
+  },
+  "Regal Behemoth": {
+   "feeds": [
+    "six",
+    "ramp",
+    "big",
+    "enter",
+    "hand"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Rhino, Barreling Brute": {
+   "feeds": [
+    "six",
+    "big",
+    "through",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "ramp",
+    "fights"
+   ]
+  },
+  "Rishkar's Expertise": {
+   "feeds": [
+    "six",
+    "hand",
+    "free"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Rockfall Vale": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Rootbound Crag": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Ruric Thar, the Unbowed": {
+   "feeds": [
+    "six",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Scourge of the Throne": {
+   "feeds": [
+    "six",
+    "fights",
+    "big",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "ramp",
+    "haste"
+   ]
+  },
+  "Seismic Monstrosaur": {
+   "feeds": [
+    "six",
+    "big",
+    "enter",
+    "land",
+    "hand"
+   ],
+   "needs": [
+    "ramp",
+    "land"
+   ]
+  },
+  "Selvala, Heart of the Wilds": {
+   "feeds": [
+    "ramp",
+    "hand"
+   ],
+   "needs": [
+    "big",
+    "enter",
+    "haste"
+   ]
+  },
+  "Sheltered Thicket": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Shriekwood Devourer": {
+   "feeds": [
+    "six",
+    "ramp",
+    "big",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "big",
+    "fights",
+    "haste"
+   ]
+  },
+  "Siege Behemoth": {
+   "feeds": [
+    "six",
+    "through",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp",
+    "haste"
+   ]
+  },
+  "Silverclad Ferocidons": {
+   "feeds": [
+    "six",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "ramp"
+   ]
+  },
+  "Soul of the Harvest": {
+   "feeds": [
+    "six",
+    "hand",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "enter",
+    "ramp"
+   ]
+  },
+  "Spinerock Knoll": {
+   "feeds": [
+    "land",
+    "free"
+   ],
+   "needs": [
+    "hit"
+   ]
+  },
+  "Spinewoods Armadillo": {
+   "feeds": [
+    "six",
+    "big",
+    "enter",
+    "land"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Spire Garden": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Stalking Vengeance": {
+   "feeds": [
+    "six",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp",
+    "big"
+   ]
+  },
+  "Stomping Ground": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Towering Titan": {
+   "feeds": [
+    "six",
+    "big",
+    "through",
+    "enter"
+   ],
+   "needs": [
+    "ramp",
+    "enter"
+   ]
+  },
+  "Training Compound": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Traverse the Outlands": {
+   "feeds": [
+    "land"
+   ],
+   "needs": [
+    "big"
+   ]
+  },
+  "Trumpeting Carnosaur": {
+   "feeds": [
+    "six",
+    "free",
+    "big",
+    "etb",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Unnatural Growth": {
+   "feeds": [
+    "big"
+   ],
+   "needs": [
+    "through",
+    "haste",
+    "fights"
+   ]
+  },
+  "Vigor": {
+   "feeds": [
+    "six",
+    "shield",
+    "big",
+    "enter"
+   ],
+   "needs": [
+    "ramp"
+   ]
+  },
+  "Wild Pair": {
+   "feeds": [
+    "six",
+    "enter"
+   ],
+   "needs": [
+    "ramp",
+    "etb",
+    "enter"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Gilanra, Caller of Wirewood",
+    "Aurora Phoenix",
+    "Boarding Party",
+    "Trumpeting Carnosaur"
+   ],
+   "text": "The plan: Gilanra on turn three, a six-drop with cascade or discover on turn four. One card becomes two spells, and her mana draws a third."
+  },
+  {
+   "cards": [
+    "Hellkite Charger",
+    "Shriekwood Devourer"
+   ],
+   "text": "Endless combats: attack with power 7 and the Devourer untaps seven lands, which pay for the Charger's next combat. The seven lands must make {5}{R}{R}."
+  },
+  {
+   "cards": [
+    "Alena, Kessig Trapper",
+    "Cyclops of Eternal Fury",
+    "Gigantosaurus"
+   ],
+   "text": "Alena taps for the power of what entered this turn. With haste she does it the turn she comes: ten red mana after Gigantosaurus."
+  },
+  {
+   "cards": [
+    "Monstrous Vortex",
+    "Trumpeting Carnosaur"
+   ],
+   "text": "Any creature with power 5 or more discovers for its own mana value; the Carnosaur then discovers once more as it enters."
+  },
+  {
+   "cards": [
+    "Moraug, Fury of Akoum",
+    "Traverse the Outlands"
+   ],
+   "text": "Each land that enters in your main phase is another combat that untaps everybody. Hold the land drop for the second main phase; Traverse is a combat per land."
+  },
+  {
+   "cards": [
+    "Raph & Mikey, Troublemakers",
+    "Hellkite Charger",
+    "Scourge of the Throne"
+   ],
+   "text": "Every attack puts another creature in for free, already attacking. More combats mean more creatures."
+  },
+  {
+   "cards": [
+    "Wild Pair",
+    "Gilanra, Caller of Wirewood"
+   ],
+   "text": "A creature cast from your hand brings another with the same total power and toughness: two threats a turn for one card."
+  },
+  {
+   "cards": [
+    "Cosmic Cube",
+    "Raph & Mikey, Troublemakers"
+   ],
+   "text": "The Cube looks at six cards at each attack. With power 7 attacking, any six-drop among them is free."
+  },
+  {
+   "cards": [
+    "Rishkar's Expertise",
+    "Ghalta, Primal Hunger"
+   ],
+   "text": "Twelve cards and a free spell. Any creature with power 6 is good enough to begin with."
+  },
+  {
+   "cards": [
+    "Selvala, Heart of the Wilds",
+    "Gigantosaurus"
+   ],
+   "text": "Selvala draws when the strongest creature enters and taps for its power."
+  },
+  {
+   "cards": [
+    "Defense of the Heart",
+    "Hellkite Charger",
+    "Shriekwood Devourer"
+   ],
+   "text": "Two creatures at once, for four mana. If the lands are there, take these two; otherwise the two that hit hardest."
+  },
+  {
+   "cards": [
+    "Kodama of the East Tree",
+    "Soul of the Harvest"
+   ],
+   "text": "Everything that enters brings something from the hand, and each creature draws the next card."
+  },
+  {
+   "cards": [
+    "Aurora Phoenix",
+    "Boarding Party"
+   ],
+   "text": "Casting any spell with cascade returns the Phoenix from the graveyard to the hand."
+  },
+  {
+   "cards": [
+    "Etali, Primal Storm",
+    "Cyclops of Eternal Fury"
+   ],
+   "text": "With haste Etali casts up to four free spells before anybody can answer it."
+  },
+  {
+   "cards": [
+    "Primal Surge",
+    "Etali, Primal Storm",
+    "Cyclops of Eternal Fury"
+   ],
+   "text": "Nearly everything in the deck is a permanent, so the Surge puts most of the library in. With the Cyclops it all attacks. Stop before the library is empty."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Ruric Thar, the Unbowed",
+    "Rishkar's Expertise",
+    "Traverse the Outlands",
+    "Primal Surge"
+   ],
+   "text": "Ruric Thar hits you as well: six damage for each of your own noncreature spells, free ones too."
+  },
+  {
+   "cards": [
+    "Bane of Progress",
+    "Garruk's Uprising",
+    "Monstrous Vortex",
+    "Cosmic Cube",
+    "Unnatural Growth"
+   ],
+   "text": "It destroys your own enchantments and artifacts with the others. The Vortex may even discover it."
+  },
+  {
+   "cards": [
+    "Defense of the Heart",
+    "Bane of Progress"
+   ],
+   "text": "It needs an opponent with three creatures at your upkeep, and it is gone if the Bane comes first."
+  },
+  {
+   "cards": [
+    "Vigor",
+    "Silverclad Ferocidons"
+   ],
+   "text": "Vigor prevents the damage that the Ferocidons want to be dealt."
+  },
+  {
+   "cards": [
+    "Aurora Phoenix",
+    "Elvish Mystic",
+    "Llanowar Elves"
+   ],
+   "text": "Late in the game a cascade can still find an Elf. That is the price of the early mana."
+  }
+ ]
+}

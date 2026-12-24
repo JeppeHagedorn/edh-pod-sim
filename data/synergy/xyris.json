@@ -1,0 +1,664 @@
+{
+ "themes": {
+  "wheel": {
+   "name": "Everybody draws",
+   "why": "Each card an opponent draws beyond the first of their draw step is a Snake."
+  },
+  "snake": {
+   "name": "Snakes",
+   "why": "Many small creatures: damage as they enter, mana, pump for each of them."
+  },
+  "burn": {
+   "name": "Damage for each creature",
+   "why": "A wheel with one of these out can kill the table without an attack."
+  },
+  "trick": {
+   "name": "Pump and protection",
+   "why": "On an unblocked Xyris each point of power is a card for you and a Snake. They also save him."
+  },
+  "body": {
+   "name": "Someone to wear it",
+   "why": "Xyris, or Zada, who shares every such spell with the whole team."
+  },
+  "through": {
+   "name": "Past the blockers",
+   "why": "Xyris flies; these make sure."
+  },
+  "pays": {
+   "name": "Pays for a crowd",
+   "why": "Worth more with every Snake."
+  },
+  "mana": {
+   "name": "Early mana",
+   "why": "Xyris costs five in three colours."
+  },
+  "seek": {
+   "name": "Searches",
+   "why": "Finds the piece that is missing."
+  },
+  "guard": {
+   "name": "Can't be stopped",
+   "why": "Counterspells and shields for the big turn."
+  },
+  "land": {
+   "name": "Lands",
+   "why": "The land drop, or a landfall."
+  },
+  "fuel": {
+   "name": "Mana from creatures",
+   "why": "Turns Snakes into the next spell."
+  }
+ },
+ "cards": {
+  "Xyris, the Writhing Storm": {
+   "feeds": [
+    "snake",
+    "body",
+    "wheel"
+   ],
+   "needs": [
+    "wheel",
+    "trick",
+    "mana",
+    "through",
+    "guard"
+   ]
+  },
+  "Armed": {
+   "feeds": [
+    "trick",
+    "through"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Ashnod's Altar": {
+   "feeds": [
+    "fuel"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Beastmaster Ascension": {
+   "feeds": [
+    "pays"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Bender's Waterskin": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Birds of Paradise": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Blossoming Defense": {
+   "feeds": [
+    "trick",
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Breeding Pool": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Chord of Calling": {
+   "feeds": [
+    "seek"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Chorus of Might": {
+   "feeds": [
+    "trick",
+    "through"
+   ],
+   "needs": [
+    "body",
+    "snake"
+   ]
+  },
+  "Command Tower": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Crop Rotation": {
+   "feeds": [
+    "seek",
+    "land"
+   ]
+  },
+  "Cultivate": {
+   "feeds": [
+    "mana",
+    "land"
+   ]
+  },
+  "Decisive Denial": {
+   "feeds": [
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Enduring Vitality": {
+   "feeds": [
+    "fuel",
+    "mana"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Farseek": {
+   "feeds": [
+    "mana",
+    "land"
+   ]
+  },
+  "Force of Will": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Forest": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Frontier Bivouac": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Gaea's Gift": {
+   "feeds": [
+    "trick",
+    "guard",
+    "through"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Giant Growth": {
+   "feeds": [
+    "trick"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Goblin Anarchomancer": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Great Forest Druid": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Groundswell": {
+   "feeds": [
+    "trick"
+   ],
+   "needs": [
+    "body",
+    "land"
+   ]
+  },
+  "Growing Rites of Itlimoc": {
+   "feeds": [
+    "fuel"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Gruul Turf": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Heroic Intervention": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Hexing Squelcher": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Howling Mine": {
+   "feeds": [
+    "wheel"
+   ]
+  },
+  "Impact Tremors": {
+   "feeds": [
+    "burn"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Invigorate": {
+   "feeds": [
+    "trick"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Island": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Izzet Boilerworks": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Joint Exploration": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Junk Winder": {
+   "feeds": [
+    "pays"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Khalni Ambush": {
+   "feeds": [
+    "land"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Kodama's Reach": {
+   "feeds": [
+    "mana",
+    "land"
+   ]
+  },
+  "Krang, the All-Powerful": {
+   "feeds": [
+    "snake"
+   ],
+   "needs": [
+    "wheel"
+   ]
+  },
+  "Llanowar Elves": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Might of the Masses": {
+   "feeds": [
+    "trick"
+   ],
+   "needs": [
+    "body",
+    "snake"
+   ]
+  },
+  "Mountain": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Mutagenic Growth": {
+   "feeds": [
+    "trick"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Origin of Metalbending": {
+   "feeds": [
+    "trick",
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Purphoros, God of the Forge": {
+   "feeds": [
+    "burn",
+    "pays"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Rampant Growth": {
+   "feeds": [
+    "mana",
+    "land"
+   ]
+  },
+  "Reforge the Soul": {
+   "feeds": [
+    "wheel"
+   ]
+  },
+  "Return of the Wildspeaker": {
+   "feeds": [
+    "pays"
+   ],
+   "needs": [
+    "body",
+    "snake"
+   ]
+  },
+  "Rogue's Passage": {
+   "feeds": [
+    "land",
+    "through"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Rootbound Crag": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Secret Tunnel": {
+   "feeds": [
+    "land",
+    "through"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Shared Animosity": {
+   "feeds": [
+    "pays"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Shared Roots": {
+   "feeds": [
+    "mana",
+    "land"
+   ]
+  },
+  "Simic Charm": {
+   "feeds": [
+    "trick",
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Simic Growth Chamber": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Snakeskin Veil": {
+   "feeds": [
+    "trick",
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Spellskite": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Standstill": {
+   "feeds": [
+    "wheel"
+   ]
+  },
+  "Swiftfoot Boots": {
+   "feeds": [
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Sylvan Caryatid": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Tamiyo's Safekeeping": {
+   "feeds": [
+    "trick",
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Teferi's Puzzle Box": {
+   "feeds": [
+    "wheel"
+   ]
+  },
+  "Temple Bell": {
+   "feeds": [
+    "wheel"
+   ]
+  },
+  "Temple of Abandon": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Temple of Epiphany": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Temple of Mystery": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Thought Vessel": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "wheel"
+   ]
+  },
+  "Tyvar's Stand": {
+   "feeds": [
+    "trick",
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Wheel of Fate": {
+   "feeds": [
+    "wheel"
+   ]
+  },
+  "Windfall": {
+   "feeds": [
+    "wheel"
+   ]
+  },
+  "Yavimaya, Cradle of Growth": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Zada, Hedron Grinder": {
+   "feeds": [
+    "body"
+   ],
+   "needs": [
+    "trick",
+    "snake"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Xyris, the Writhing Storm",
+    "Purphoros, God of the Forge",
+    "Reforge the Soul"
+   ],
+   "text": "Seven cards for each of three opponents: 21 Snakes, two damage each. That is 42 to everybody."
+  },
+  {
+   "cards": [
+    "Xyris, the Writhing Storm",
+    "Impact Tremors",
+    "Windfall",
+    "Krang, the All-Powerful"
+   ],
+   "text": "One damage for each Snake; with Krang every draw makes two. A hand of seven kills from 40."
+  },
+  {
+   "cards": [
+    "Xyris, the Writhing Storm",
+    "Might of the Masses",
+    "Chorus of Might"
+   ],
+   "text": "Attack, wait for the blocks, then pump: Xyris deals that much and both of you draw as many cards. Each of theirs is a Snake."
+  },
+  {
+   "cards": [
+    "Zada, Hedron Grinder",
+    "Might of the Masses"
+   ],
+   "text": "Aimed at Zada alone the spell is copied for every creature: each Snake gets +1/+1 for each Snake."
+  },
+  {
+   "cards": [
+    "Wheel of Fate",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "Suspended on turn two it resolves on turn six, with Xyris out by then."
+  },
+  {
+   "cards": [
+    "Beastmaster Ascension",
+    "Xyris, the Writhing Storm",
+    "Windfall"
+   ],
+   "text": "Seven Snakes attack once and everything has +5/+5."
+  },
+  {
+   "cards": [
+    "Shared Animosity",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "Xyris is a Snake himself. Ten attackers of one type get +9/+0 each."
+  },
+  {
+   "cards": [
+    "Junk Winder",
+    "Xyris, the Writhing Storm",
+    "Temple Bell"
+   ],
+   "text": "Tokens make it cheap, and each new Snake taps something down for a turn."
+  },
+  {
+   "cards": [
+    "Standstill",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "Whoever casts the next spell gives each of their opponents three cards: yours are free, the others' are Snakes."
+  },
+  {
+   "cards": [
+    "Teferi's Puzzle Box",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "In every draw step a whole hand is drawn again, and all but the first card are Snakes."
+  },
+  {
+   "cards": [
+    "Ashnod's Altar",
+    "Impact Tremors",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "The Snakes do their damage as they enter and then pay for the next wheel."
+  },
+  {
+   "cards": [
+    "Enduring Vitality",
+    "Growing Rites of Itlimoc",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "Every Snake that has been there for a turn taps for mana; with four creatures the Rites become a land that taps for all of them."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Teferi's Puzzle Box",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "It takes your own hand too. Cast what you need before your next draw step."
+  },
+  {
+   "cards": [
+    "Standstill",
+    "Llanowar Elves"
+   ],
+   "text": "If you are the first to cast a spell the others draw. That is only good with Xyris out."
+  },
+  {
+   "cards": [
+    "Reforge the Soul",
+    "Wheel of Fate",
+    "Windfall"
+   ],
+   "text": "Without Xyris a wheel helps three opponents and you once."
+  },
+  {
+   "cards": [
+    "Howling Mine",
+    "Temple Bell"
+   ],
+   "text": "The cards help the others as well until Xyris arrives."
+  }
+ ]
+}

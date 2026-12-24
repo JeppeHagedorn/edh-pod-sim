@@ -120,7 +120,9 @@ fn real_main() -> Result<(), String> {
                 let (g, rot) = start(seed + i, false);
                 if slow >= 0.0 && t.elapsed().as_millis() as f64 > slow as f64 { eprintln!("slow {} {} {} ms turn {}", args[1], seed + i, t.elapsed().as_millis(), g.turn) }
                 let w = (0..k).find(|&p| g.over && g.pl[p].alive);
-                out.push((seed + i, w.map(|p| rot[p]), w.unwrap_or(9), g.turn, g.stats.clone(), rot));
+                let mut stats = g.stats.clone();
+                stats.marks = g.marks;
+                out.push((seed + i, w.map(|p| rot[p]), w.unwrap_or(9), g.turn, stats, rot));
             }
         })).collect();
         hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
@@ -151,6 +153,27 @@ fn real_main() -> Result<(), String> {
         let m = n as f64;
         println!("{:<4}{:<14}{:>8.1}{:>8.1}{:>10.2}{:>10.1}{:>10.1}{:>12.2}", e + 1, names[e], 100.0 * w, 196.0 * (w * (1.0 - w) / m).sqrt(), mana / m, drawn / m, dmg / m, cast / f64::max(casts, 1.0));
     }
+    // the second commander, and what a deck counts (`Game::marks`): in how many games, when first, and who wins
+    for e in 0..k {
+        let mut first: std::collections::BTreeMap<&str, Vec<(u32, bool)>> = Default::default();
+        for r in &res {
+            let s = r.5.iter().position(|&x| x == e).unwrap();
+            let mut seen: Vec<&str> = vec![];
+            let partner = (r.4.partner_cast[s] > 0).then_some((s as u8, "second commander", r.4.partner_cast[s]));
+            for &(p, what, turn) in partner.iter().chain(&r.4.marks) {
+                if p as usize != s || seen.contains(&what) { continue }
+                seen.push(what);
+                first.entry(what).or_default().push((turn.div_ceil(k as u32), r.1 == Some(e)));
+            }
+        }
+        let all = res.iter().filter(|r| r.1 == Some(e)).count();
+        for (what, mut l) in first {
+            l.sort();
+            let won = l.iter().filter(|x| x.1).count();
+            println!("{} {what}: in {:.1}% of games, first in round {} (median; 10-90% {}-{}), wins {:.1}% with it, {:.1}% without", names[e], 100.0 * l.len() as f64 / n as f64, l[l.len() / 2].0, l[l.len() / 10].0, l[l.len() * 9 / 10].0,
+                100.0 * won as f64 / l.len() as f64, 100.0 * (all - won) as f64 / (n as f64 - l.len() as f64).max(1.0));
+        }
+    }
     // Shigeki's loop: how often, when, and what came of it
     for e in 0..k {
         let l: Vec<(u32, u8, bool)> = res.iter().filter_map(|r| { let s = r.5.iter().position(|&x| x == e).unwrap(); let (t, how) = r.4.looped[s]; (how > 0).then_some((t.div_ceil(k as u32), how, r.1 == Some(e))) }).collect();
@@ -172,7 +195,7 @@ fn real_main() -> Result<(), String> {
 
 fn report(db: &Db) -> Result<(), String> {
     for d in &db.decks {
-        let mut ids: Vec<CardId> = d.cards.iter().copied().chain([d.commander]).collect();
+        let mut ids: Vec<CardId> = d.cards.iter().copied().chain([d.commander]).chain(d.partner).collect();
         ids.sort();
         ids.dedup();
         let un: Vec<&str> = db.unmapped.iter().filter_map(|u| u.strip_prefix(&format!("{}: ", d.slug))).collect();

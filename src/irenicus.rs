@@ -386,14 +386,14 @@ impl Game {
                     let (card, owner) = (g.bf[i].orig.unwrap_or(g.bf[i].card), g.bf[i].owner);
                     let lost = g.def(card).token || g.bf[i].copy || g.bf[i].myriad;
                     // a commander may go to the command zone instead: not if it comes back for free
-                    let com = g.is_commander(&g.bf[i]) && g.def(card).mv + g.pl[owner as usize].tax <= 3;
+                    let com = g.is_commander(&g.bf[i]) && g.def(card).mv + if g.deck(owner).partner == Some(card) { g.pl[owner as usize].partner_tax } else { g.pl[owner as usize].tax } <= 3;
                     let com = g.is_commander(&g.bf[i]) && g.choose_may(owner, "Put your commander into the command zone?", Some(card), |_| com);
                     let Some(i) = g.idx(all[k]) else { return };
                     say!(g, "    Exile {} ({}){}", g.def(card).name, g.name(owner), if lost || com { "" } else { ", suspended" });
                     let boss = g.is_commander(&g.bf[i]);
                     g.leave(i, How::Exile);
                     if lost || com { return }
-                    if boss { g.pl[owner as usize].cmd_zone = false } else if let Some(k) = g.pl[owner as usize].gone.iter().rposition(|&x| x == card) { g.pl[owner as usize].gone.remove(k); }
+                    if boss { g.call_out(owner, card); } else if let Some(k) = g.pl[owner as usize].gone.iter().rposition(|&x| x == card) { g.pl[owner as usize].gone.remove(k); }
                     g.pl[owner as usize].suspended.push((card, *n));
                 };
                 if all.is_empty() { self.pl[me as usize].no_target = true; return }

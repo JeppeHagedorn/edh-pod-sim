@@ -1,8 +1,11 @@
-//! Magar's deck: spells that are noted and enter face down, cascade, free spells with their additional costs, mass reanimation.
+//! Magar's deck: spells that are noted and enter face down, free spells with their additional costs, mass reanimation.
 //! A child module of game.rs.
 use super::*;
 use crate::say;
 
+/// How many noted spells one trial casts. With a dozen of these creatures and four combats a trial was half a second, for every attack weighed.
+/// A trial within a trial (each attack after each play): a third of that.
+const NOTED_TRIES: u8 = 9;
 /// The creature that a noted card is.
 const NOTED: &str = "Noted Spell";
 
@@ -13,6 +16,11 @@ impl Game {
     pub(super) fn ways(&self, p: u8, card: CardId) -> Vec<i32> {
         let r = &self.def(card).r;
         if let Some(f) = &r.sac_cost { return self.victims(p, f).into_iter().map(|id| id as i32).collect() }
+        if !r.spree.is_empty() {
+            // a split card is one half; escalate and spree are paid all the same
+            let dear = |x: i32| !r.split && !r.escalate_tap && !self.can_pay(p, &self.mode_cost(card, x), Some(&self.card_view(card, p)), 0);
+            return (1..1 << r.spree.len()).filter(|&x: &i32| (!r.split || x.count_ones() == 1) && self.choice_ok(p, card, From::Top, x) && !dear(x)).collect();
+        }
         let q = &self.pl[p as usize];
         let mut v = vec![];
         if q.hand.len() >= r.discard_cost as usize || r.or_life > 0 && q.life > r.or_life { v.push(0) }
@@ -23,18 +31,27 @@ impl Game {
         }
         v
     }
+    /// What the chosen modes of a spree card cost.
+    fn mode_cost(&self, card: CardId, x: i32) -> Cost {
+        let mut k = Cost::default();
+        for (_, m) in self.def(card).r.spree.iter().enumerate().filter(|(j, _)| x >> j & 1 == 1) {
+            k.g += m.cost.g;
+            for i in 0..5 { k.c[i] += m.cost.c[i] }
+        }
+        k
+    }
     /// One of these ways, the pilot's or the person's.
     pub(super) fn pick_way(&mut self, p: u8, card: CardId) -> Option<i32> {
         let v = self.ways(p, card);
         if v.len() < 2 { return v.first().copied() }
         let d = self.def(card);
         let show = |g: &Game, k: usize| if d.r.sac_cost.is_some() { Pick::Perm(v[k] as u32) } else {
-            Pick::Text(match (v[k], &d.r.other) {
+            Pick::Text(if !d.r.spree.is_empty() { crate::human::mode_words(d, v[k]) } else { match (v[k], &d.r.other) {
                 (1, Some(o)) => o.name.clone(),
                 (1, _) => format!("With the extra cost {}", d.r.kicker.as_ref().map_or(String::new(), cost_text)),
                 _ if d.r.discard_cost > 0 => "Discarding".into(),
                 _ => { let _ = g; "As it is".into() }
-            })
+            } })
         };
         let title = self.titled(p, || format!("Cast {} how?", d.name));
         // (more combats can't be judged here: both modes are always better than one)
@@ -46,7 +63,11 @@ impl Game {
     /// Pays for it. Returns X for the resolution.
     pub(super) fn pay_way(&mut self, p: u8, card: CardId, x: i32) -> i32 {
         let r = &self.def(card).r;
-        if r.sac_cost.is_some() || r.sac_instead && x == 1 { return self.pay_choice(p, card, x) }
+        if !r.spree.is_empty() && !r.split && !r.escalate_tap {
+            let v = self.card_view(card, p);
+            self.pay(p, &self.mode_cost(card, x), Some(&v), 0);
+        }
+        if r.sac_cost.is_some() || r.sac_instead && x == 1 || !r.spree.is_empty() { return self.pay_choice(p, card, x) }
         if r.discard_cost > 0 {
             let short = self.pl[p as usize].hand.len() < r.discard_cost as usize;
             let life = r.or_life > 0 && (short || self.pl[p as usize].life > r.or_life
@@ -64,28 +85,13 @@ impl Game {
     pub(super) fn free_countered(&mut self, p: u8, card: CardId, owner: u8, after: After) {
         let (by, exile) = self.countered_by.take().unwrap_or((p, false));
         let home = std::mem::take(&mut self.rebuffed);
-        if after != After::Nowhere {
+        // (exiled from the stack: a copy is just gone)
+        if after == After::Nowhere { self.snatched = None }
+        if after != After::Nowhere && !self.caught(card, owner) {
             if self.has(by, |r| r.steal_countered) { self.steal_spell(by, card, owner) }
             else if home && after != After::Exile { self.pl[owner as usize].hand.push(card) }
             else if exile || after == After::Exile { self.pl[owner as usize].gone.push(card) } else { self.to_gy(owner, card) }
         }
-        self.settle();
-    }
-    /// Cascade, once: exile until a nonland card with lesser mana value, which may be cast; the rest on the bottom in a random order.
-    pub(super) fn cascade(&mut self, p: u8, mv: i32) {
-        if self.over || !self.pl[p as usize].alive { return }
-        say!(self, "    cascade");
-        let mut rest = vec![];
-        while let Some(k) = self.pop_top(p) {
-            let d = self.def(k);
-            say!(self, "    exiles {}", d.name);
-            if d.types & LAND != 0 || d.mv >= mv { rest.push(k); continue }
-            let mut one = vec![(k, p)];
-            self.cast_one(p, &mut one, mv - 1, After::Graveyard);
-            rest.extend(one.into_iter().map(|x| x.0));
-            break;
-        }
-        self.to_bottom(p, rest);
         self.settle();
     }
     /// Every discard comes through here.
@@ -104,13 +110,13 @@ impl Game {
     }
     /// How many additional combats there are at most. A noted Savage Beating goes on until somebody blocks it.
     pub(super) fn most_combats(&self) -> i32 {
-        if !self.any.notes { 20 } else if self.depth > 0 { 5 } else { 150 }
+        if self.any.notes { if self.depth > 0 || self.playout { 5 } else { 150 } } else if self.depth > 0 { 20 } else { 60 }
     }
     /// Is a card worth this mana at the beginning of the turn? Not if it is needed for something in hand.
     pub(super) fn pays_at_upkeep(&self, p: u8, cost: &Cost) -> bool {
         let mana = self.mana_available(p);
         let rest = mana + 1 - cost.mv();
-        !self.pl[p as usize].hand.iter().chain(self.pl[p as usize].cmd_zone.then_some(&self.deck(p).commander)).any(|&c| { let d = self.def(c); d.types & LAND == 0 && d.mv > rest && d.mv <= mana + 1 })
+        !self.pl[p as usize].hand.iter().copied().chain(self.at_home(p).map(|x| x.1)).any(|c| { let d = self.def(c); d.types & LAND == 0 && d.mv > rest && d.mv <= mana + 1 })
     }
 
     // ---- the pilot
@@ -223,6 +229,10 @@ impl Game {
     /// The copy of a noted card, cast without paying its mana cost.
     fn cast_noted(&mut self, p: u8, card: CardId) {
         if self.over || !self.pl[p as usize].alive || !self.castable_free(p, card) { return }
+        if self.depth > 0 {
+            if self.tried >= if self.depth == 1 { NOTED_TRIES } else { NOTED_TRIES / 3 } { return }
+            self.tried += 1;
+        }
         let title = self.titled(p, || format!("Cast a copy of {} without paying its mana cost?", self.def(card).name));
         // (a trial inside a trial, or one that only another combat would show: always)
         let sure = self.depth >= 2 || self.def(card).extra;
@@ -270,7 +280,7 @@ impl Game {
                 let id = self.enter(self.db.index[NOTED], me, me, 0, false, false, None);
                 if let Some(i) = self.idx(id) { self.bf[i].noted = Some(card) }
             }
-            Fx::CastNoted => if let Some(k) = self.idx(c.src.id).and_then(|i| self.bf[i].noted) { self.cast_noted(me, k) },
+            Fx::CastNoted => if let Some(k) = c.src.noted { self.cast_noted(me, k) },
             Fx::Onslaught => {
                 let k = if c.x >= 1 { 2 } else {
                     self.ask_by(me, "Choose one", Some(c.src.card), 2, |_, k| Pick::Text(["Creatures you control gain double strike until end of turn", "Untap all creatures you control and get an additional combat phase"][k].into()), |g| !g.strike_kills(me) as usize)

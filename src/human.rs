@@ -215,6 +215,8 @@ pub struct PlayerSnap {
     pub lib: usize,
     pub gy: Vec<CardId>,
     pub cmd: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub partner: bool,
     pub energy: i32,
     pub exile: Vec<CardId>,
     /// mana in the pool: white, blue, black, red, green, colourless
@@ -235,7 +237,7 @@ impl Game {
     pub fn snap(&self) -> Snap {
         Snap {
             turn: self.turn, active: self.active, monarch: self.monarch,
-            pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, energy: q.energy,
+            pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
             // (a noted card is shown by its name: everybody knows it)
             bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
@@ -533,6 +535,7 @@ impl Game {
     }
     /// Another spell, ability or trigger: it has targets of its own.
     pub fn aims_anew(&mut self) {
+        self.aim_covered = false;
         if self.depth == 0 { if let Some(h) = &mut self.human { h.aimed.clear() } }
     }
     /// The permanents an effect is about; the target of the person's own is asked for (`title`), once for all effects of a spell.
@@ -795,6 +798,12 @@ impl Game {
             Fx::Choose { .. } => "choose one".into(),
             Fx::TakeLand => "take a land".into(),
             Fx::MillToLand => "mill until a land".into(),
+            Fx::Roost { .. } => "put a creature card from your hand or graveyard onto the battlefield".into(),
+            Fx::RaiseLess { .. } => "return a creature card from your graveyard to the battlefield".into(),
+            Fx::HomeThen { .. } => "return it to hand".into(),
+            Fx::AsPlayer { .. } => "a player's creatures get a +1/+1 counter each".into(),
+            Fx::Hush => "prevent the damage of a source".into(),
+            Fx::TwoDraw => "two players draw a card".into(),
             Fx::LookAndSteal { .. } => "look at the top cards and take one".into(),
             Fx::StealCards { .. } => "take cards from the library".into(),
             Fx::LoseGame => "you lose the game".into(),
@@ -822,6 +831,9 @@ impl Game {
     // ---- targets and discards
     /// The target of a removal effect: the pilot's best, or the person's. (A copy's target is given by `force`.)
     pub fn aim_removal(&mut self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
+        if how == How::Bounce && self.send_home.is_some() {
+            if let Some(i) = self.send_home.take().and_then(|id| self.idx(id)) { return Some(i) }
+        }
         if !self.is_human(c.ctrl) || self.force.is_some() { return self.pick_removal_target(to, how, c) }
         self.choose_perm(c.ctrl, how_title(how), Some(c.src.card), false, |g| g.removal_targets(to, c), |g| g.pick_removal_target(to, how, c))
     }
@@ -1075,18 +1087,14 @@ impl Game {
                 let mut how = if d.r.life_x { format!("X = {x}, pay {x} life") } else if d.cost.x > 0 { format!("X = {x}") }
                     else if d.r.kicker.is_some() || d.r.alt.is_some() { ["", "with the extra cost"][(x != 0) as usize].into() }
                     else if let Some(k) = &d.r.other { if x == 1 { k.name.clone() } else { String::new() } }
-                    else if !d.r.spree.is_empty() {
-                        // "+ {1}{W} — Destroy ...": a mode's own line of the card
-                        let l: Vec<&str> = d.text.lines().filter_map(|l| l.trim_start().strip_prefix("+ ")).collect();
-                        (0..d.r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| l.get(k).filter(|_| l.len() == d.r.spree.len()).map_or(format!("mode {}", k + 1), |s| s.split_once("— ").map_or(*s, |t| t.1).to_string())).collect::<Vec<_>>().join(" + ")
-                    }
+                    else if !d.r.spree.is_empty() { mode_words(d, x) }
                     else if let Some(s) = d.r.mode_words.get((x - 1).max(0) as usize) { s.clone() }
                     else if !d.r.pick_one.is_empty() { Some(bullets(&d.text)).filter(|b| b.len() == d.r.pick_one.len()).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).filter(|_| x > 0).unwrap_or(format!("mode {x}")) }
                     else if d.r.sac_x { format!("sacrificing {x}") }
                     else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.which(x as u32)) }
                     else if d.r.modes > 1 { Some(bullets(&d.text)).filter(|b| b.len() == d.r.modes as usize).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).unwrap_or(format!("mode {x}")) }
                     else if d.r.chapters.len() > 1 { format!("from chapter {x}") } else { String::new() };
-                let place = match f { From::Hand(_) => "", From::Cmd => "command zone", From::Exile(_) => "from exile", From::Top => "top of the library", From::Gy(_) => "from the graveyard" };
+                let place = match f { From::Hand(_) => "", From::Cmd | From::Partner => "command zone", From::Exile(_) => "from exile", From::Top => "top of the library", From::Gy(_) => "from the graveyard" };
                 if !place.is_empty() { how = if how.is_empty() { place.into() } else { format!("{place}, {how}") } }
                 let k = if d.r.chapters.is_empty() { if d.r.kicker.is_some() || d.r.alt.is_some() || d.cost.x > 0 || d.r.has_choice() { x } else { 0 } } else { 0 };
                 Choice { to: if d.r.sac_cost.is_some() { x.max(0) as u32 } else { 0 }, ..new("cast", Some(c), 0, self.spell_cost(p, c, f, k).mv(), how) }
@@ -1294,6 +1302,17 @@ impl Game {
 /// Stands for what "it" is in `fx_words`.
 const IT: &str = "\u{1}";
 /// The bulleted lines of a card's text.
+/// The chosen modes (bits of x) of a spree or escalate card in its own words.
+pub fn mode_words(d: &Card, x: i32) -> String {
+    let n = d.r.spree.len();
+    let own = bullets(&d.text);
+    // "+ {1}{W} — Destroy ...": a mode's own line of the card
+    let l: Vec<&str> = d.text.lines().filter_map(|l| l.trim_start().strip_prefix("+ ")).collect();
+    (0..n).filter(|k| x >> k & 1 == 1).map(|k| {
+        let words = if d.r.escalate_tap { own.get(k).map(|s| s.trim_end_matches('.')) } else { l.get(k).filter(|_| l.len() == n).map(|s| s.split_once("— ").map_or(*s, |t| t.1)) };
+        words.map_or(format!("mode {}", k + 1), String::from)
+    }).collect::<Vec<_>>().join(" + ")
+}
 fn bullets(text: &str) -> Vec<String> {
     text.lines().filter_map(|l| l.trim().strip_prefix('•')).map(|l| l.trim().to_string()).collect()
 }

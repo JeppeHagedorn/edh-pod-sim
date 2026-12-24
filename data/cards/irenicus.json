@@ -58,7 +58,7 @@
 "Sapphire Leech": {"dearer": ["blue", "U"], "harm": 1},
 "Sicarian Infiltrator": {"multikicker": "{2}", "zero_x": true, "trig": [{"on": "enter_self", "do": [{"do": "if", "c": "x >= 1", "then": [{"do": "copy_token", "of": "it", "n": "x"}]}, {"do": "draw"}]}]},
 "Sink into Stupor": {"back": "Soporific Springs", "rebuffs": true, "counter_or": "permanent nonland opp", "spell": [{"do": "if", "c": "x >= 1", "then": [{"do": "remove", "how": "bounce", "to": "permanent nonland opp"}]}, {"do": "counter", "f": "any"}], "value": 1.5, "play": "played as a land when there is no other land in hand and fewer than five on the battlefield"},
-"Slip Out the Back": {"protect": "hexproof", "needs": "#creature >= 1", "spell": [{"do": "slip_out"}], "value": 1.2},
+"Slip Out the Back": {"protect": "hexproof", "protect_do": [{"do": "slip_out"}], "needs": "#creature >= 1", "spell": [{"do": "slip_out"}], "value": 1.2},
 "Soul Shatter": {"needs": "#creature opp | planeswalker opp >= 1", "spell": [{"do": "sacrifice_costliest", "f": "creature | planeswalker", "who": "opps"}]},
 "Sower of Discord": {"discord": true, "trig": [{"on": "hurt", "do": [{"do": "discord"}]}], "value": 3},
 "Steel Golem": {"no_creatures": true, "harm": 5},

@@ -73,6 +73,8 @@ keywords! {
     // all creatures able to block it do so
     LURE "lure" 59,
     // --- alena
+    // at least one creature must block it if able
+    LURES "must_be_blocked" 61,
     // --- kastral
     // --- end
 }
@@ -185,6 +187,10 @@ pub struct F {
     /// with a -1/-1 counter on it
     pub waned: bool,
     pub multi: bool,
+    // --- kastral
+    /// blocking / attacking you or a planeswalker of yours (what asks)
+    pub blocking: bool,
+    pub at_you: bool,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -203,6 +209,8 @@ impl TryFrom<String> for Filter {
     }
 }
 impl Filter {
+    /// The same, whoever controls it: "opp" is written where a pilot would never choose its own.
+    pub fn anyones(&self) -> Filter { Filter(self.0.iter().map(|f| F { who: Who::Any, ..f.clone() }).collect()) }
     /// With the X of "mv<=x" filled in.
     pub fn at(&self, x: i32) -> std::borrow::Cow<'_, Filter> {
         if !self.0.iter().any(|f| f.mv_x) { return std::borrow::Cow::Borrowed(self) }
@@ -254,6 +262,9 @@ fn parse_f(s: &str) -> Result<F, String> {
             "mv<=x" => f.mv_x = true,
             "waned" => f.waned = true,
             "multicolored" => f.multi = true,
+            // --- kastral
+            "blocking" => f.blocking = true,
+            "at_you" => f.at_you = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -395,7 +406,23 @@ pub enum Num {
     /// other attacking creatures that share a creature type with "it"
     AttackingKin,
     // --- alena
+    /// the greatest power among your creatures that entered this turn / among your attacking creatures
+    FreshPower,
+    AttackMax,
+    /// the same among the creatures declared as attackers
+    DeclaredMax,
+    /// the most creatures that one opponent controls
+    OppCreatures,
+    /// cards in all players' hands
+    AllHands,
+    /// the greatest mana value among the spells you cast this turn / creatures that entered under your control this turn
+    CastMv,
+    Newcomers,
+    /// total toughness of the matching permanents
+    ToughSum(Filter),
     // --- kastral
+    /// spells you cast this turn
+    SpellsCast,
     // --- end
 }
 impl Default for Num {
@@ -418,6 +445,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
     if let Some(r) = s.strip_prefix("exile#") { return Ok(Num::Exiled(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("allgy#") { return Ok(Num::AllGyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("oppgy#") { return Ok(Num::OppGyCount(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("toughness#") { return Ok(Num::ToughSum(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("power#") { return Ok(Num::PowerSum(r.to_string().try_into()?)) }
     // --- xyris
     if let Some(r) = s.strip_prefix("maxpower#") { return Ok(Num::MaxPowerOf(r.to_string().try_into()?)) }
@@ -466,7 +494,10 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- xyris
         "devotion_red" => Num::DevotionRed, "attacking_kin" => Num::AttackingKin,
         // --- alena
+        "fresh_power" => Num::FreshPower, "attack_max" => Num::AttackMax, "declared_max" => Num::DeclaredMax, "opp_creatures" => Num::OppCreatures, "all_hands" => Num::AllHands,
+        "cast_mv" => Num::CastMv, "newcomers" => Num::Newcomers,
         // --- kastral
+        "spells_cast" => Num::SpellsCast,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -605,7 +636,26 @@ pub enum Cond {
     /// the card is being cast for its miracle cost
     Miracle,
     // --- alena
+    /// the spell "it" has cascade
+    ItCascades,
+    /// "it" has greater power than each other creature
+    ItStrongest,
+    /// "it" wasn't put onto the battlefield by `Fx::Follow`
+    NotFollowed,
+    /// the spell waiting to resolve belongs to the opponent chosen for the source and targets you or a permanent of yours
+    FoeAims,
     // --- kastral
+    /// (as it triggers only) it is the player's second card drawn / second spell cast this turn
+    SecondCard,
+    /// never: a card without a mana cost is cast only for free
+    NoCost,
+    /// (as it triggers only) "it" went into your graveyard, whoever controlled it
+    IntoYours,
+    SecondSpell,
+    /// "that player" controls more lands than you
+    ThatMoreLands,
+    /// you attacked this turn, or can't any more
+    AfterCombat,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -674,7 +724,9 @@ impl TryFrom<String> for Cond {
             // --- xyris
             "landfall" => Cond::Landfall, "extra_draw" => Cond::ExtraDraw, "miracle" => Cond::Miracle,
             // --- alena
+            "it_cascades" => Cond::ItCascades, "it_strongest" => Cond::ItStrongest, "not_followed" => Cond::NotFollowed, "foe_aims" => Cond::FoeAims,
             // --- kastral
+            "second_card" => Cond::SecondCard, "no_cost" => Cond::NoCost, "into_yours" => Cond::IntoYours, "second_spell" => Cond::SecondSpell, "that_more_lands" => Cond::ThatMoreLands, "after_combat" => Cond::AfterCombat,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1112,7 +1164,7 @@ pub enum Fx {
     /// search the library (`gy`: look in the graveyard) for the matching card that does most next turn; `may`: only if it is
     /// better than an average draw
     Tutor { f: Filter, #[serde(default)] gy: bool, #[serde(default)] to: Spot, #[serde(default)] may: bool },
-    UntapLands { n: i32 },
+    UntapLands { n: Num },
     /// these players sacrifice a permanent of their choice unless they pay
     SacrificeUnless { cost: Cost, who: Sel },
     /// base power and toughness of all matching permanents until end of turn
@@ -1480,7 +1532,71 @@ pub enum Fx {
     /// tokens are sacrificed for this much {C} each, as many as a card in hand needs, and it is cast
     Fuel { each: i32 },
     // --- alena
+    /// exile cards from the top until a nonland card with a lesser mana value than "it"; it may be cast for free. The rest goes to the bottom
+    Cascade,
+    /// the same up to mana value n, and to hand if it isn't cast
+    Discover { n: Num },
+    /// look at the top n: one spell with mana value <= mv may be cast for free, the rest go to the bottom (as an attack is declared)
+    CubeCast { n: i32, mv: Num },
+    /// up to two matching cards from the library onto the battlefield, the best pair
+    FetchPair { f: Filter },
+    /// scry n, then the top card may be revealed: a creature card enters tapped and attacking, until your next turn with these keywords,
+    /// each if you control something that matches
+    AttackingTop { n: i32, grants: Vec<(Filter, Kw)> },
+    /// reveal until a creature card: it enters tapped and attacking, the rest go to the bottom
+    RevealAttacking,
+    /// "it" fights a target (`may`: or none)
+    FightIt { f: Filter, #[serde(default)] may: bool },
+    /// reveal the top n: a land enters tapped, the rest go to the graveyard
+    SpillLand { n: i32 },
+    /// an opponent of your choice may put n +1/+1 counters on the source; if not, the rest
+    Tribute { n: i32, fx: Vec<Fx> },
+    /// each of your creatures attacking a player gets +1/+0 for each creature that player controls
+    HordeBonus,
+    /// may put a permanent card with mana value up to that of "it" from hand onto the battlefield (which doesn't trigger this again)
+    Follow,
+    /// an additional combat phase after this phase; as it begins, all your creatures untap
+    WakeCombat,
+    /// "that player" exiles the top n cards; then any land cards they own in exile enter under your control
+    SowLands { n: i32 },
+    /// exile the top card; a permanent card may enter, and then again
+    SurgeOn,
+    /// may search for a creature card with the total power and toughness of "it" and put it onto the battlefield
+    PairUp,
+    /// a shield counter from the source onto a creature
+    MoveShield,
+    /// the opponent chosen for the source is known now, and it can't be used again
+    FoeKnown,
+    /// the source's card goes from the graveyard into the library
+    ShuffleSelf,
     // --- kastral
+    /// may put a matching card from hand or graveyard onto the battlefield with a finality counter
+    Roost { f: Filter },
+    /// (a creature with `Rules::snatch` enters) exile the spell that waits to resolve: `plot`: it becomes plotted, else its owner may
+    /// cast it for free when the source leaves the battlefield
+    Snatch { #[serde(default)] plot: bool },
+    /// return the source to its owner's hand; if you do, the rest
+    HomeThen { then: Vec<Fx> },
+    /// return another matching card with lesser mana value than "it" from your graveyard to the battlefield
+    RaiseLess { f: Filter },
+    /// a target player ("you" in it)
+    AsPlayer { fx: Vec<Fx> },
+    /// draw a card, then discard a card; a nonland card: a +1/+1 counter on the source
+    Connive,
+    /// may give a target attacking creature, whoever attacks, double strike until end of turn
+    Duel,
+    /// all damage that would be dealt to you this turn is prevented
+    Calm,
+    /// all damage that a source of your choice would deal this turn is prevented
+    Hush,
+    /// two target players each draw a card
+    TwoDraw,
+    /// for each player you choose a creature; the players sacrifice their creatures that share no creature type with it
+    Winnow,
+    /// Perch Protection: `gift` promised (X = 1): an opponent takes an extra turn after this one
+    GiftTurn,
+    /// ... and all your permanents phase out; until your next turn your life total can't change and you have protection from everything
+    Perch,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1645,6 +1761,9 @@ pub enum Ev {
     /// (not a trigger of a permanent) this card was the first one its owner drew this turn
     Miracle,
     // --- alena
+    // (cast_self: when you cast this spell; mana_spent: the source's mana paid for a matching spell)
+    CastSelf,
+    ManaSpent,
     // --- kastral
     // --- end
 }
@@ -1718,6 +1837,12 @@ pub struct Act {
     pub exile_self: bool,
     /// -1/-1 counters removed from it
     pub minus: i32,
+    // --- alena
+    /// discard a matching card
+    pub pitch: Option<Filter>,
+    // --- kastral
+    /// exile n matching cards from your graveyard
+    pub gy_exile: Option<FNum>,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -1725,7 +1850,8 @@ pub struct Act {
 #[serde(deny_unknown_fields, default)]
 pub struct ManaAb {
     pub n: i32,
-    /// "R", "C", a choice ("UR"), "any" (the commander's colours) or "opp" (what opponents' lands make)
+    /// "R", "C", a choice ("UR"), "any" (the commander's colours), "opp" (what opponents' lands make) or "fallen" (the colours of
+    /// legendary creature cards in your graveyard)
     pub c: String,
     pub only: Option<Filter>,
     #[serde(rename = "if")]
@@ -2380,8 +2506,6 @@ pub struct Rules {
     // --- magar
     /// what it destroys can't be regenerated
     pub buries: bool,
-    /// cascade, that many times
-    pub cascades: i32,
     /// (a card that costs a lot) what casting it for free is worth to a pilot that can note its name
     pub noted: Option<Num>,
     // --- xyris
@@ -2404,7 +2528,39 @@ pub struct Rules {
     /// ... so many cards that each opponent draws in a round because of this (-1: as many as they have in hand)
     pub feeds: i32,
     // --- alena
+    /// whenever you tap a land for mana, one more: 'G', or '*' for any colour
+    pub tap_bonus: Option<char>,
+    pub tap_bonus_if: Option<Cond>,
+    /// damage to its controller's opponents is doubled, whatever deals it
+    pub opp_double: bool,
+    /// shield counters it enters with
+    pub shields: i32,
+    /// your creatures get +1/+0 for each time they attacked this turn
+    pub strike_bonus: bool,
+    /// while it attacks, your creatures may assign their combat damage as though they weren't blocked
+    pub ram: bool,
+    /// damage to your other creatures becomes +1/+1 counters
+    pub vigor: bool,
+    /// an opponent is chosen in secret as it enters
+    pub foe: bool,
     // --- kastral
+    /// flashback: tap these instead of mana
+    pub flashback_tap: Option<FNum>,
+    /// modes with `spree` that cost nothing: each beyond the first by tapping an untapped creature
+    pub escalate_tap: bool,
+    /// opponents' spells that target a matching permanent of yours cost this much more; `once`: once for all targets
+    pub aim_tax: Option<(Filter, i32)>,
+    pub aim_tax_once: bool,
+    /// spells opponents cast from graveyards or exile cost this much more
+    pub far_tax: i32,
+    /// it exiles such a spell as it enters: cast in response to one (`Fx::Snatch`)
+    pub snatch: Option<Filter>,
+    /// creatures without flying can't attack
+    pub moat: bool,
+    /// two colours are chosen as it enters: your spells cost {1} less for each of these that they have
+    pub seal: bool,
+    /// when a legendary creature of yours attacks and isn't blocked while this card is in exile, it enters attacking
+    pub outrider: bool,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -2493,6 +2649,9 @@ struct Mapping {
 #[derive(Deserialize)]
 struct DeckFile {
     commander: String,
+    /// a second commander (both have partner)
+    #[serde(default)]
+    partner: Option<String>,
     /// creature cards of this mana value or more are better in the library than in hand (Polymorph brings them)
     #[serde(default)]
     stash: i32,
@@ -2533,6 +2692,8 @@ pub struct Deck {
     pub hands: Option<Hands>,
     pub slug: String,
     pub commander: CardId,
+    /// the other commander of a deck with two
+    pub partner: Option<CardId>,
     pub tribe: u128,
     pub colors: u8,
     pub cards: Vec<CardId>,
@@ -2549,6 +2710,12 @@ pub struct Deck {
     pub spare_blockers: bool,
     /// its commander is Shigeki: it looks for the loop (src/shigeki.rs)
     pub looper: bool,
+}
+impl Deck {
+    /// Is this card a commander of the deck?
+    pub fn leads(&self, c: CardId) -> bool { self.commander == c || self.partner == Some(c) }
+    /// Its commander, or both of them.
+    pub fn both(&self) -> impl Iterator<Item = CardId> { std::iter::once(self.commander).chain(self.partner) }
 }
 pub struct Db {
     pub cards: Vec<Card>,
@@ -2606,6 +2773,9 @@ pub struct Any {
     pub short: bool,
     pub fee: bool,
     pub extra: bool,
+    // --- alena
+    /// one of the rules in src/alena.rs that others have to ask for
+    pub alena: bool,
     // --- xyris
     /// Zada / Krang / Spellskite / cards that everybody draws
     pub solo: bool,
@@ -2623,6 +2793,9 @@ pub struct Any {
     // --- irenicus
     /// creatures change hands for good, "can't lose", infect and the other rules of src/irenicus.rs
     pub gifts: bool,
+    // --- kastral
+    /// one of the rules of src/kastral.rs that has to be looked for
+    pub birds: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -2646,6 +2819,7 @@ impl std::ops::BitOrAssign for Any {
         self.short |= o.short;
         self.fee |= o.fee;
         self.extra |= o.extra;
+        self.alena |= o.alena;
         // --- xyris
         self.solo |= o.solo;
         self.draw_twice |= o.draw_twice;
@@ -2658,6 +2832,8 @@ impl std::ops::BitOrAssign for Any {
         self.guile |= o.guile;
         // --- irenicus
         self.gifts |= o.gifts;
+        // --- kastral
+        self.birds |= o.birds;
     }
 }
 impl Any {
@@ -2673,6 +2849,8 @@ impl Any {
             land_mana: c.r.keeper || c.r.land_mana > 0,
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
+            alena: c.r.tap_bonus.is_some() || c.r.opp_double || c.r.shields > 0 || c.r.strike_bonus || c.r.ram || c.r.vigor || c.r.foe || c.kw & LURES != 0
+                || c.r.trig.iter().any(|t| t.on == Ev::ManaSpent || matches!(t.fx.first(), Some(Fx::AttackingTop { .. } | Fx::Follow | Fx::WakeCombat))),
             // --- xyris
             solo: c.r.copies_solo, draw_twice: c.r.draw_twice, takes_aim: c.r.takes_aim.is_some(), feast: c.r.feeds != 0, forests: c.r.stat.iter().any(|s| s.sub == "Forest"),
             aims: c.r.trig.iter().any(|t| t.on == Ev::Crime || matches!(t.fx.first(), Some(Fx::Seize))),
@@ -2680,6 +2858,9 @@ impl Any {
             guile: c.r.pierce || c.r.cast_tapped || c.r.time_sac.is_some() || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Pierce))),
             // --- irenicus
             gifts: gifts(c),
+            // --- kastral
+            birds: c.r.aim_tax.is_some() || c.r.far_tax > 0 || c.r.snatch.is_some() || c.r.moat || c.r.seal || c.r.outrider
+                || c.r.spell.iter().chain(c.r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Calm | Fx::Perch)),
         }
     }
 }
@@ -2771,7 +2952,7 @@ impl Db {
             db.add(n, t.cost, &t.ty, t.pt[0], t.pt[1], colors, 0, r, true);
         }
         // By name: choices among equals go by the card's number, and a game must be the same whatever other decks are loaded, in whatever order.
-        let mut names: Vec<(&String, &String)> = files.iter().flat_map(|(slug, d)| d.cards.keys().chain([&d.commander]).map(move |n| (n, slug))).collect();
+        let mut names: Vec<(&String, &String)> = files.iter().flat_map(|(slug, d)| d.cards.keys().chain([&d.commander]).chain(&d.partner).map(move |n| (n, slug))).collect();
         names.sort();
         for (name, slug) in names {
             if db.index.contains_key(name) {
@@ -2840,17 +3021,18 @@ impl Db {
                 cards.extend(std::iter::repeat(db.index[n]).take(*k as usize));
             }
             let commander = db.index[&d.commander];
-            let colors = db.cards[commander as usize].colors;
+            let partner = d.partner.as_ref().map(|n| db.index[n]);
+            let colors = db.cards[commander as usize].colors | partner.map_or(0, |k| db.cards[k as usize].colors);
             let back = cards.iter().filter(|&&c| {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, spare_blockers: d.spare_blockers, looper: db.cards[commander as usize].r.free_commander, slug, commander, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, spare_blockers: d.spare_blockers, looper: db.cards[commander as usize].r.free_commander, slug, commander, partner, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let mut nowhere = vec![true; db.cards.len()];
         for k in 0..db.decks.len() {
             let mut any = Any::default();
-            for &c in db.decks[k].cards.iter().chain([&db.decks[k].commander]) {
+            for &c in db.decks[k].cards.iter().chain([&db.decks[k].commander]).chain(&db.decks[k].partner) {
                 any |= Any::of(&db.cards[c as usize]);
                 nowhere[c as usize] = false;
                 // (an adventure is a card of this deck, not of every table)
@@ -2865,7 +3047,7 @@ impl Db {
             check_tokens(&db, &c.name, vec![&c.fx])?;
             for n in c.need.iter().flat_map(|n| &n.names).chain(&c.spell) { if !known.contains(n) && !oracle.contains_key(n) { return Err(format!("combo {}: no card {n:?}", c.name)) } }
             for n in &mut c.need { n.cards = n.names.iter().filter_map(|x| db.index.get(x).copied()).collect() }
-            let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().filter(|x| d.commander == **x || d.cards.contains(x)).count() >= n.count);
+            let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().filter(|x| d.leads(**x) || d.cards.contains(x)).count() >= n.count);
             let has: Vec<usize> = (0..db.decks.len()).filter(|&k| all(&db.decks[k])).collect();
             if has.is_empty() { continue }
             for k in has {
@@ -2896,11 +3078,11 @@ impl Db {
         let colors = colors | COLORS.iter().enumerate().filter(|(_, c)| r.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
         if kw & CHANGELING != 0 { subs = u128::MAX }
         let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1 << t.on as u32);
-        let gy = r.retrace || r.flashback.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
+        let gy = r.retrace || r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
         let mut e = 0.0;
         for t in &r.trig {
             e += match t.on {
-                Ev::EnterSelf => 0.0,
+                Ev::EnterSelf | Ev::CastSelf => 0.0,
                 Ev::DieSelf | Ev::Targeted | Ev::Block | Ev::GraveSelf | Ev::Unblocked | Ev::Excess => 0.7,
                 Ev::Upkeep => 3.0,
                 Ev::AttackSelf | Ev::HitSelf => 1.5,
@@ -2923,7 +3105,7 @@ impl Db {
         let once = r.mana.first().is_some_and(|a| a.sac);
         let draws = types & (INSTANT | SORCERY) != 0 && !r.spell.is_empty() && only_draws(&r.spell);
         let ambush = types & INSTANT != 0 && matches!(r.spell.first(), Some(Fx::Remove { how: How::Bounce | How::TopOrBottom | How::Exile | How::Destroy, to: Sel::Each(f) }) if f.0.iter().all(|f| f.attacking));
-        let hold = r.protect.0 != 0 && r.equip.is_none() || r.summer || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
+        let hold = r.protect.0 != 0 && r.equip.is_none() || r.summer || r.snatch.is_some() || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
         let plain = r.pt.is_none() && r.station.is_none() && r.equip.as_ref().map_or(true, |e| e.reconfigure.is_none()) && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
         let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)))
             || r.spell.iter().chain(r.spree.iter().flat_map(|m| &m.fx)).any(|f| matches!(f, Fx::CopySpell { f: Some(_) } | Fx::Retarget));
@@ -2957,6 +3139,8 @@ fn returns(fx: &Vec<Fx>) -> bool {
         // --- wort (a search in the graveyard for creatures of a type)
         Fx::Tutor { f, gy: true, .. } => f.0.iter().any(|f| f.sub != 0),
         Fx::ReturnTotal { .. } => true,
+        // --- kastral
+        Fx::Roost { .. } | Fx::RaiseLess { .. } => true,
         _ => false,
     })
 }
@@ -2988,6 +3172,8 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => check_tokens(db, card, vec![fx])?,
             Fx::MayGive { then, .. } => check_tokens(db, card, vec![then])?,
             Fx::OppChooses { of } | Fx::ChooseTwo { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_tokens(db, card, of.iter().collect())?,
+            Fx::AsPlayer { fx } => check_tokens(db, card, vec![fx])?,
+            Fx::HomeThen { then } => check_tokens(db, card, vec![then])?,
             Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }

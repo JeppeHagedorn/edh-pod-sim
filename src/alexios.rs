@@ -10,12 +10,15 @@ pub(super) const fn spare(id: u32) -> u32 { id | SPARE }
 impl Game {
     // ---- control
     /// p gains control of permanent i, until end of turn or for as long as nothing newer says otherwise.
-    pub(super) fn claim(&mut self, i: usize, p: u8, eot: bool) {
+    pub(crate) fn claim(&mut self, i: usize, p: u8, eot: bool) {
         let m = &mut self.bf[i];
         if m.claims.is_empty() && m.ctrl != m.owner { m.claims.push((m.ctrl, false)) }
         m.claims.retain(|c| *c != (p, eot));
         m.claims.push((p, eot));
-        if m.ctrl != p { (m.ctrl, m.sick, m.attacking, m.stolen) = (p, true, None, m.owner != p) }
+        if m.ctrl == p { return }
+        (m.ctrl, m.sick, m.attacking, m.blocking, m.stolen) = (p, true, None, false, m.owner != p);
+        let id = m.id;
+        for f in &mut self.fights { f.1.retain(|&x| x != id) }
     }
     /// Control effects end (their player has left the game, or the turn is over): the newest of the others counts again.
     pub(super) fn claims_end(&mut self, over: impl Fn(&(u8, bool)) -> bool) {
@@ -26,7 +29,7 @@ impl Game {
             m.claims.retain(|c| !over(c));
             let q = m.claims.last().map_or(m.owner, |c| c.0);
             if q == m.ctrl { continue }
-            (m.ctrl, m.stolen, m.sick, m.attacking) = (q, q != m.owner, true, None);
+            (m.ctrl, m.stolen, m.sick, m.attacking, m.blocking) = (q, q != m.owner, true, None, false);
             say!(self, "    {} controls {} again", self.name(q), self.def(self.bf[i].card).name);
         }
     }
@@ -257,7 +260,7 @@ impl Game {
         self.settle();
         if countered {
             let exile = self.countered_by.take().is_some_and(|b| b.1);
-            if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
+            if self.caught(card, p) {} else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
             self.stack.pop();
             self.fizzled = true;
             return;
@@ -362,9 +365,12 @@ impl Game {
                 if let Some(x) = all.get(k) { say!(self, "    attached to {}", self.def(self.bf[self.idx(x.1).unwrap()].card).name) }
                 go(self, k);
             }
-            Fx::CommanderToHand => if self.pl[me as usize].cmd_zone {
-                self.pl[me as usize].cmd_zone = false;
-                let card = self.deck(me).commander;
+            Fx::CommanderToHand => {
+                let of: Vec<CardId> = self.at_home(me).map(|x| x.1).collect();
+                let go = |g: &mut Game, k: usize| if g.call_out(me, of[k]) { g.pl[me as usize].hand.push(of[k]) };
+                if of.is_empty() { return }
+                let card = of[self.ask_each(me, "Put which commander into your hand?", Some(c.src.card), of.len(), |_, k| Pick::Card(of[k]), go)];
+                self.call_out(me, card);
                 say!(self, "    {} to hand", self.def(card).name);
                 self.pl[me as usize].hand.push(card);
             },

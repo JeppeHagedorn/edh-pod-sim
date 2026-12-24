@@ -72,12 +72,12 @@ impl Game {
         let mut out: Vec<Action> = vec![];
         for (k, &c) in h.iter().enumerate() {
             let d = self.def(c);
-            if seen.contains(&c) || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) { continue }
+            if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
             seen.push(c);
             if self.legal(q, Action::Cast(From::Hand(k), 0)) { out.push(Action::Cast(From::Hand(k), 0)) }
             if self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
         }
-        out.extend(self.counter_ability(q, v));
+        if !self.only_snatch { out.extend(self.counter_abilities(q, v)) }
         out
     }
     /// The person may counter p's spell. None: it goes on to the next player; else whether it is countered for good.
@@ -92,10 +92,16 @@ impl Game {
                     let k = g.pl[q as usize].hand[h];
                     if !(g.pl[p as usize].veiled && g.def(k).colors & 6 != 0) && wants(back(counter(k) == Some(true))) { return Action::Cast(From::Hand(h), g.counter_way(q, h)) }
                 }
-                g.counter_ability(q, v).filter(|_| wants(back(true))).unwrap_or(Action::Pass)
+                g.counter_ability(q, p, v).filter(|_| wants(back(true))).unwrap_or(Action::Pass)
             })?;
             say!(self, "  {} responds:", self.name(q));
-            let Action::Cast(From::Hand(h), _) = a else { self.act(q, a); return Some(true) };
+            let Action::Cast(From::Hand(h), _) = a else {
+                let (price, by) = (self.price(a), self.source_card(a));
+                self.act(q, a);
+                if self.over { return None }
+                if self.buys_off(p, price, by) { continue }
+                return Some(true)
+            };
             let k = self.pl[q as usize].hand[h];
             self.act(q, a);
             if self.over { return None }
@@ -185,6 +191,7 @@ impl Game {
         v.into_iter().map(|x| x.1).collect()
     }
     fn flickers(&self, card: CardId) -> bool { self.def(card).r.spell.iter().any(|x| matches!(x, Fx::Flicker { .. })) }
+    fn whisks(&self, card: CardId) -> bool { matches!(self.def(card).r.spell.first(), Some(Fx::SuspendTarget { .. })) || matches!(self.def(card).r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }])) }
     fn rescues(&self, q: u8, ids: &[u32]) -> Vec<Action> {
         let mut out = self.last_uses(q, ids);
         // (protection from an ability is for what is aimed at: `sheltered`, below)
@@ -197,6 +204,13 @@ impl Game {
         for (k, &c) in h.iter().enumerate() {
             let fits = |later: bool| self.def(c).r.spell.iter().any(|x| matches!(x, Fx::Flicker { f, later: l, .. } if (*l || !later) && ids.iter().any(|&x| self.idx(x).is_some_and(|i| real(i) && self.targetable(i, q) && self.fits(f, &self.view(i), q, 0)))));
             if self.def(c).types & INSTANT != 0 && fits(self.sweep) && self.legal(q, Action::Cast(From::Hand(k), 0)) { out.push(Action::Cast(From::Hand(k), 0)) }
+        }
+        // back to hand, or suspended (Unsummon, Suspend)
+        if self.doom != Some(How::Bounce) {
+            let mut at: Vec<usize> = ids.iter().flat_map(|&x| self.whiskers(q, x)).map(|x| x.0).collect();
+            at.sort();
+            at.dedup();
+            out.extend(at.into_iter().map(|k| Action::Cast(From::Hand(k), 0)));
         }
         if let ([id], false) = (ids, self.sweep) {
             let i = self.idx(*id).unwrap();
@@ -217,6 +231,7 @@ impl Game {
             }
             if self.any.wear { out.extend(self.sheltered(*id, true).map(|x| x.0)) }
         }
+        out.extend(self.perches(q));
         // what protects: each card for everything if it covers everything, else for each of the best
         let dark = self.aiming || self.by_spell && self.by_colors & 6 != 0;
         for k in self.protectors(q) {
@@ -245,6 +260,12 @@ impl Game {
     fn best_rescue(&self, q: u8, ids: &[u32], acts: &[Action], kill: Option<&dyn Fn(&mut Game)>) -> Action {
         let uses: Vec<Action> = acts.iter().copied().filter(|&a| self.is_last_use(a)).collect();
         if let Some(a) = kill.filter(|_| !uses.is_empty()).and_then(|k| self.last_use(q, ids, k, uses)) { return a }
+        // (Perch Protection: only against many)
+        if let (Some(k), Some(&a)) = (kill, acts.iter().find(|a| self.perches(q).contains(a))) {
+            let w = self.weights(q);
+            let after = |a: Option<Action>| { let mut g = self.probe(); if let Some(a) = a { g.act(q, a) } k(&mut g); g.settle(); g.score(q, &w) };
+            if after(Some(a)) > after(None) + 0.5 { return a }
+        }
         let best = self.worth_most(ids)[0];
         let value = self.perm_value(self.idx(best).unwrap());
         if self.any.voltron {
@@ -253,10 +274,11 @@ impl Game {
             let can: Vec<usize> = self.finders(q, self.idx(best).unwrap()).into_iter().filter(|&k| acts.contains(&Action::Protect(k, best))).collect();
             if let Some(k) = self.best_finder(q, best, &can) { return Action::Protect(k, best) }
         }
-        for &a in acts.iter().filter(|&&a| !self.is_last_use(a)) {
+        for &a in acts.iter().filter(|&&a| !self.is_last_use(a) && !(matches!(a, Action::Cast(..)) && self.perches(q).contains(&a))) {
             let ok = match a {
                 Action::Protect(_, x) => x == best && value >= 5.0,
                 Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { ids.iter().filter_map(|&x| self.idx(x)).map(|i| self.perm_value(i)).sum::<f32>() >= 6.0 } else { value >= 5.0 },
+                Action::Cast(From::Hand(k), _) if self.whisks(self.pl[q as usize].hand[k]) => self.whiskers(q, best).iter().any(|x| x.0 == k && value >= if x.1 > 0 { 7.0 } else { 5.0 }),
                 Action::Cast(..) => ids.iter().any(|&x| self.worth_rebound(q, x, a)),
                 Action::Ability(id, ..) => id == best || value >= 6.0,
                 _ => false,
@@ -275,7 +297,13 @@ impl Game {
     fn rescue_with(&mut self, q: u8, a: Action, ids: &[u32], best: u32) {
         match a {
             Action::Protect(..) => self.act(q, a),
+            Action::Cast(From::Hand(k), 1) if self.def(self.pl[q as usize].hand[k]).r.spell.iter().any(|x| matches!(x, Fx::Perch)) => { say!(self, "  {} responds:", self.name(q)); self.act(q, a) }
             Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { self.aside(q, k, ids) } else { self.flick_out(q, k, best); },
+            Action::Cast(From::Hand(k), _) if self.whisks(self.pl[q as usize].hand[k]) => {
+                let of: Vec<usize> = ids.iter().filter(|&&x| self.whiskers(q, x).iter().any(|w| w.0 == k)).filter_map(|&x| self.idx(x)).collect();
+                let i = if of.len() == 1 { Some(of[0]) } else { self.choose_perm(q, "Which one gets out of the way?", None, false, |_| of.clone(), |g| of.iter().copied().max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))) };
+                if let Some(i) = i { let id = self.bf[i].id; self.whisk(q, k, id) }
+            }
             Action::Cast(..) => {
                 // the one that comes back
                 let of: Vec<usize> = ids.iter().filter_map(|&x| self.idx(x)).filter(|&i| self.bf[i].types & CREATURE != 0 && !self.def(self.bf[i].card).token).collect();

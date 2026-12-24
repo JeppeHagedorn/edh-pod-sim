@@ -47,6 +47,7 @@ const img = (name, kind = "normal") => {
 };
 const art = (name) => `background-image:url(${img(name, "art_crop")})`;
 const short = (slug) => D[slug].short;
+const both = (slug) => [D[slug].commander, D[slug].partner].filter(Boolean), lead = (slug) => both(slug).join(" and ");
 const face = (slug) => `<img src="${img(D[slug].commander, "art_crop")}" alt="">`;
 /** Colours for the four decks of a pod: their own, and where two have the same, the free one that looks least like the rest. */
 let tint = {};
@@ -121,7 +122,7 @@ function drawLobby() {
   $("#sit").textContent = `Play as ${short(pod[mine])}`;
   $("#seats").innerHTML = pod.map((s, i) => `<section class="seat${i === mine ? " mine" : ""}" style="${col(s)};${art(D[s].commander)}">
     ${i === mine ? `<b class="you">Your deck</b>` : `<button class="swap" data-swap="${i}">Change</button>`}
-    <div><h2>${esc(D[s].commander)}</h2><span>${esc(D[s].name)}</span>
+    <div><h2>${esc(lead(s))}</h2><span>${esc(D[s].name)}</span>
     <span class="odds">${odds ? Math.round(100 * odds[i]) + "%" : "…"} <small>to win</small></span>
     <span class="two"><button data-back="${i}">Back it</button><button data-sit="${i}">Play it</button></span></div></section>`).join("");
   $("#seed").value = seed;
@@ -151,7 +152,7 @@ $("#seats").addEventListener("click", (e) => {
   if (d.sit) { store.set("mine", mine = +d.sit); deal({ seat: mine }); }
 });
 function pickDeck(then) {
-  dlg.innerHTML = head("Choose a deck") + `<div class="picks">${Object.keys(D).map((s) => `<button data-s="${s}" style="${art(D[s].commander)}">${esc(D[s].commander)}</button>`).join("")}</div>`;
+  dlg.innerHTML = head("Choose a deck") + `<div class="picks">${Object.keys(D).map((s) => `<button data-s="${s}" style="${art(D[s].commander)}">${esc(lead(s))}</button>`).join("")}</div>`;
   $(".picks", dlg).onclick = (e) => { const s = e.target.dataset.s; if (s) { dlg.close(); then(s); } };
   dlg.showModal();
 }
@@ -216,7 +217,7 @@ async function fetchGame(from = 0) {
   G.slug = r.seats.map((k) => G.pod[k]);
   G.label = G.slug.map((s, p) => short(s) + (G.slug.filter((x) => x === s).length > 1 ? ` ${p + 1}` : ""));
   // the names worth linking in the log, longest first
-  const n = [...new Set(G.slug.flatMap((s) => [...Object.keys(D[s].cards), D[s].commander]).concat(cards.filter((c) => c[3]).map((c) => c[0])))].filter((x) => x.length > 3);
+  const n = [...new Set(G.slug.flatMap((s) => [...Object.keys(D[s].cards), ...both(s)]).concat(cards.filter((c) => c[3]).map((c) => c[0])))].filter((x) => x.length > 3);
   G.re = new RegExp(`P([1-4]) (?:${Object.keys(D).join("|")})|(${n.sort((a, b) => b.length - a.length).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
 }
 const who = (p) => `<span class="p" style="${col(G.slug[p])}">${esc(G.label[p])}</span>`;
@@ -290,7 +291,7 @@ function mat(s, p) {
   const c = mine.filter((m) => m[10]), o = mine.filter((m) => !m[10] && !land(m)), l = mine.filter(land);
   const hide = G.me != null && p !== G.me && !G.done;
   return `<section class="mat${s.active === p ? " active" : ""}${q.alive ? "" : " dead"} ${Seat.mat(p)}${c.length + o.length > 12 ? " full" : ""}" style="${col(G.slug[p])}" data-p="${p}">
-    <div class="who">${face(G.slug[p])}<div><b>${esc(G.label[p])}</b><span>${!q.alive ? "out" : p === G.me ? "you" : s.monarch === p ? "monarch" : q.cmd ? "commander ready" : ""}${q.energy && q.alive ? ` ⚡${q.energy}` : ""}${q.alive && q.pool.some((n) => n > 0) ? ` <em class="pool" title="Mana in the pool">${pool6(q.pool)}</em>` : ""}${q.top != null && q.alive ? ` <em class="top" data-card="${esc(cname(q.top))}">Top: ${esc(cname(q.top))}</em>` : ""}</span></div>
+    <div class="who">${face(G.slug[p])}<div><b>${esc(G.label[p])}</b><span>${!q.alive ? "out" : p === G.me ? "you" : s.monarch === p ? "monarch" : q.cmd && q.partner ? "commanders ready" : q.cmd || q.partner ? "commander ready" : ""}${q.energy && q.alive ? ` ⚡${q.energy}` : ""}${q.alive && q.pool.some((n) => n > 0) ? ` <em class="pool" title="Mana in the pool">${pool6(q.pool)}</em>` : ""}${q.top != null && q.alive ? ` <em class="top" data-card="${esc(cname(q.top))}">Top: ${esc(cname(q.top))}</em>` : ""}</span></div>
     <div class="zones"><button data-zone="hand"${hide ? " disabled" : ""}>Hand ${q.hand.length}</button><button data-zone="gy">Grave ${q.gy.length}</button></div>
     <div class="life">${Math.max(q.life, -99)}${d ? `<i class="${d > 0 ? "up" : "down"}">${d > 0 ? "+" : "−"}${Math.abs(d)}</i>` : ""}</div></div>
     <div class="field">${c.length ? `<div class="line">${tiles(s, c)}</div>` : ""}${o.length ? `<div class="line">${tiles(s, o)}</div>` : ""}${l.length ? `<div class="line lands">${tiles(s, l)}</div>` : ""}</div></section>`;
@@ -400,7 +401,7 @@ async function undo() {
 Seat = (await import("./seat.js" + V)).makeSeat({
   $, $$, esc, img, art, face, cname, say, plain, redraw, undo, read, send: move, fights: () => G.fights,
   label: (p) => G.label[p],
-  deckArt: Object.assign((p) => art(D[G.slug[p]].commander), { commander: (p) => D[G.slug[p]].commander }),
+  deckArt: Object.assign((p) => art(D[G.slug[p]].commander), { waiting: (p, q) => [q.cmd && D[G.slug[p]].commander, q.partner && D[G.slug[p]].partner].filter(Boolean) }),
   rules: Object.assign((s) => pips(esc(s)), { text: (name) => oracle[name]?.text ?? "" }),
 });
 
@@ -532,7 +533,7 @@ function drawDeck(s) {
   $("#deckpick").innerHTML = Object.keys(D).map((k) => `<button data-s="${k}" aria-pressed="${k === s}" style="${col(k)}">${face(k)}${esc(short(k))}</button>`).join("");
   const groups = [["creature", "Creatures"], ["artifact", "Artifacts"], ["enchantment", "Enchantments"], ["instant", "Instants"], ["sorcery", "Sorceries"], ["land", "Lands"]];
   const own = Object.entries(d.cards);
-  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})"><h1>${esc(d.name)}</h1><p>${esc(d.commander)}. ${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p></div>` +
+  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})"><h1>${esc(d.name)}</h1><p>${esc(lead(s))}. ${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p></div>` +
     groups.map(([k, t]) => { const l = own.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${c > 1 || x[4] || x[5] ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[4] ? `Differs: ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("");
 }
 $("#deckpick").onclick = (e) => { const b = e.target.closest("button"); if (b) drawDeck(b.dataset.s); };
@@ -623,8 +624,8 @@ try {
   const [s, b] = await Promise.all([fetch("site.json" + V).then((r) => r.json()), fetch("engine.wasm" + V).then((r) => { if (!r.ok) throw new Error(`engine: ${r.status}`); return r.arrayBuffer(); })]);
   site = s; oracle = JSON.parse(s.oracle);
   for (const [slug, text] of s.decks) {
-    const d = JSON.parse(text), cost = oracle[d.commander].cost;
-    D[slug] = { ...d, slug, short: d.commander.split(/, | of /)[0].replace(/^Ghoulcaller /, ""), colors: [...new Set(cost.match(/[WUBRG]/g) || ["W"])].map((c) => COLOR[c]) };
+    const d = JSON.parse(text), cost = oracle[d.commander].cost + (d.partner ? oracle[d.partner].cost : "");
+    D[slug] = { ...d, slug, short: [d.commander, d.partner].filter(Boolean).map((n) => n.split(/, | of /)[0]).join(" & ").replace(/^Ghoulcaller /, ""), colors: [...new Set(cost.match(/[WUBRG]/g) || ["W"])].map((c) => COLOR[c]) };
   }
   const h = new URLSearchParams(location.hash.slice(1)), want = h.get("pod")?.split(",");
   if (want?.length === 4 && want.every((x) => D[x])) pod = want;

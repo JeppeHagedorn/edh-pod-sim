@@ -6,7 +6,7 @@ use crate::say;
 use serde::Deserialize;
 
 /// "Card / Another card @ zone, zone": one of these cards in one of these zones. Zones: battlefield (default), ready (untapped, able to use {T}
-/// abilities), untapped, hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it). "2x Card / ...": two different ones.
+/// abilities), untapped, fresh (entered this turn), hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it). "2x Card / ...": two different ones.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Need {
@@ -17,13 +17,13 @@ pub struct Need {
     pub count: usize,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Spot_ { Field, Ready, Untapped, Hand, Grave, Command, Top, Library, Owned }
+pub enum Spot_ { Field, Ready, Untapped, Fresh, Hand, Grave, Command, Top, Library, Owned }
 impl TryFrom<String> for Need {
     type Error = String;
     fn try_from(s: String) -> Result<Need, String> {
         let (n, z) = s.split_once(" @ ").unwrap_or((&s, "battlefield"));
         let zones = z.split(',').map(|z| Ok(match z.trim() {
-            "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "untapped" => Spot_::Untapped, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
+            "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "untapped" => Spot_::Untapped, "fresh" => Spot_::Fresh, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
             "command" => Spot_::Command, "top" => Spot_::Top, "library" => Spot_::Library, "owned" => Spot_::Owned, z => return Err(format!("no zone '{z}'")),
         })).collect::<Result<_, String>>()?;
         let (n, count) = n.strip_prefix("2x ").map_or((n, 1), |r| (r, 2));
@@ -89,13 +89,13 @@ impl Game {
         let field = has(Spot_::Field) || has(Spot_::Ready) || has(Spot_::Untapped);
         for m in there.iter().filter(|m| m.ctrl == p && !m.blank && cards.contains(&m.card)) {
             let ready = !m.tapped && (m.types & CREATURE == 0 || !m.sick || m.kw & HASTE != 0);
-            see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
+            see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready || has(Spot_::Fresh) && m.born == self.turn { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
         }
-        let field = field || has(Spot_::Owned);
+        let field = field || has(Spot_::Owned) || has(Spot_::Fresh);
         if has(Spot_::Owned) { if let Some(m) = there.iter().find(|m| m.owner == p && !m.blank && cards.contains(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
         let q = &self.pl[p as usize];
         if !seen && q.hand.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
-        if q.cmd_zone && cards.contains(&self.deck(p).commander) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if self.at_home(p).any(|x| cards.contains(&x.1)) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
         if (has(Spot_::Grave) || best.0 == 0.0) && q.gy.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Grave) { 1.0 } else { 0.15 + 0.3 * self.deck(p).recursion }, None) }
         if !seen && has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
         if !seen && has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
@@ -112,6 +112,34 @@ impl Game {
             c.worth * have * have * have
         }).fold(0.0, f32::max);
         value(true) - value(false)
+    }
+    /// The chance that a combo comes together in what is left of the game: of each piece that isn't there, the cards of the library that would do
+    /// (a player knows its deck list) against those still to be drawn. `with`: with this card in hand.
+    fn chance(&self, p: u8, k: usize, with: Option<CardId>) -> f32 {
+        let q = &self.pl[p as usize];
+        let rounds = (9.5 - self.turn as f32 / self.pl.len() as f32).max(1.5);
+        let share = 1.7 * rounds / q.library.len().max(1) as f32;
+        self.db.combos[k].need.iter().map(|n| {
+            let has = |z: Spot_| n.zones.contains(&z);
+            if has(Spot_::Library) { return 1.0 }
+            let top = has(Spot_::Top);
+            let held = n.cards.iter().filter(|&&c| {
+                if top { return self.top_known(p) && q.library.last() == Some(&c) }
+                with == Some(c) || q.hand.contains(&c) || self.at_home(p).into_iter().any(|x| x.1 == c) || has(Spot_::Grave) && q.gy.contains(&c)
+                    || self.bf.iter().any(|m| m.card == c && !m.blank && (m.ctrl == p || has(Spot_::Owned) && m.owner == p))
+            }).count();
+            if held >= n.count { return 1.0 }
+            let left = q.library.iter().filter(|c| n.cards.contains(c)).count() as f32 - with.is_some_and(|c| n.cards.contains(&c) && q.library.contains(&c)) as u8 as f32;
+            let m = left * share;
+            let none = (-m).exp();
+            if n.count - held == 1 { 1.0 - none } else { 1.0 - none * (1.0 + m) }
+        }).product()
+    }
+    /// How much likelier this card in hand makes a combo, times what it is worth (1: a certain win for a combo worth 9): most for a piece that few other
+    /// cards can stand in for.
+    pub(crate) fn rare_gain(&self, p: u8, card: CardId) -> f32 {
+        self.deck(p).combos.iter().copied().filter(|&k| self.db.combos[k].need.iter().any(|n| n.cards.contains(&card)))
+            .map(|k| self.db.combos[k].worth / 9.0 * (self.chance(p, k, Some(card)) - self.chance(p, k, None))).fold(0.0, f32::max)
     }
     /// What losing this card from hand would cost, as a piece.
     pub(crate) fn combo_keep(&self, p: u8, card: CardId) -> f32 {
@@ -171,7 +199,7 @@ impl Game {
             let countered = self.countered(p, id, 0);
             self.in_combo = false;
             if countered {
-                if let Some(h) = self.pl[p as usize].hand.iter().position(|&x| x == id) { self.pl[p as usize].hand.remove(h); self.to_gy(p, id) }
+                if let Some(h) = self.pl[p as usize].hand.iter().position(|&x| x == id) { self.pl[p as usize].hand.remove(h); if !self.caught(id, p) { self.to_gy(p, id) } }
                 return
             }
         }

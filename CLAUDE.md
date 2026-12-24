@@ -57,7 +57,7 @@
 - Speed: `Game::refresh` has a quick path for permanents whose own text changes nothing (`Card.plain`); the tests compare it with the long way, so
   a new field that changes P/T, types or keywords must be in both (or switch `quick` off). Many copies of one lord are counted at once (`many`).
   Trials within trials are bounded (`TRIAL_LIMIT`). `podsim run ... --slow 1000` names the games that took over a second: run it over all pods after
-  mapping a deck. `tools/pgo.sh` makes a build about 1.2-1.4 times as fast, for long measurements. A speed-up must not change any game (`--csv`, same seeds).
+  mapping a deck. `tools/pgo.sh` makes a build about 1.2-1.4 times as fast, for long measurements. A speed-up must not change any game (`--csv`, same seeds; `--threads 1` when several runs share the machine).
 - `score`: a win or a loss is worth 1e6, more than any board (at 1000 a pilot with 190 creatures would rather not attack).
 - Child modules of game.rs: `spells.rs` (casting from elsewhere, copies), `warriors.rs` (extra combats, cowards, dash, spree), `morph.rs` (reveal until,
   manifest, phasing, face-down cards). `Fx` and `Ev` are shared: look for an existing one before adding (Goad / GoadTheirs, BecomeCopy / BecomeCopyOf).
@@ -91,6 +91,11 @@
   - A card that goes to a graveyard: `to_gy` (Rest in Peace). One that enters from a library or graveyard: set `place` just before `enter` (Grafdigger's Cage).
   - What a cost sacrifices can't also make mana for it: `spared` / `alexios::spare` and `keeping`. An ability by number: `act_at` (copies, borrowed abilities).
   - Whoever holds a counterspell uses it on a spell that starts a combo (`in_combo`, `in_loop`; `wants_counter`).
+- Kastral (`src/kastral.rs`; what has to be looked for goes by `any.birds`): `snatch` + `Fx::Snatch` (Spell Queller, Aven Interrupter) sit where counterspells do and also stop a
+  spell that can't be countered (`only_snatch`); whatever handles a countered card asks `caught` first. `aim_tax` is paid in `targeted` (only a spell: `by_spell`), `far_tax` in
+  `spell_cost` and `cast_free`. `Player::aegis` (Perch Protection) holds the life total: `steady` puts it back before anybody is checked for 0.
+  - Measured, not kept: attacks made up to reach two or three players, one sure attacker each (0.0 +- 1.0, 1,499 paired pods: `choose_attacks_freely` finds them, 47% of the games
+    have a turn with two triggers), Queller and Interrupter as mere 2/3 and 2/2 fliers in the own main phase (-0.9 +- 1.1).
 - A game must be the same whatever other decks are loaded (the page loads all, the command line four): rules that are switched on go by `Game::any` (the decks at the
   table; `Any` in db.rs), never by `db.cards`; cards are numbered by name, since choices among equals go by the number. `the_same_game_whatever_else_is_loaded` and
   `tools/check_site.mjs` check it. A new deck then leaves the others' games (and shared links) alone.
@@ -141,9 +146,38 @@
   - Everybody plays better now, so a deck without a rule of its own loses a little: judge a deck in pods without Shigeki and Light-Paws, whose gains the others pay for.
   - Hapatra: her own changes +1.4 +- 0.8 with old opponents, but nothing left against the new ones (they no longer lose a creature to a double-blocked Snake, and spend their mana).
   - Speed: `combo_value` stops at a combo that can't beat the best so far, and looks only at permanents that are pieces (`Deck.pieces`).
-  - Measured together, all four seats changed, 17,000 fresh games: Light-Paws +4.4 +- 1.6, Shigeki +3.4 +- 1.6; Brago +2.3 +- 1.0 where neither of the two plays. The largest losses
+  - Measured together, all four seats changed, 17,000 fresh games: Light-Paws +4.4 +- 1.6, Shigeki +3.4 +- 1.6; Brago +2.3 +- 1.0 where neither of the two plays (on other seeds later only +0.9 +- 1.1: take about 1). The largest losses
     (Hapatra, Ghalta, Satya, Alexios, Sidisi: 1.2 to 1.6) are what the others gain. The rules for leftover mana switched off for Sidisi, Satya or Hapatra alone: +0.6 +- 0.9,
     +0.1 +- 0.8, -0.1 +- 0.5, so they stay on. Ghalta and Alexios pay for blocks that count tramplers and commander damage rightly. Pods with Light-Paws take some 15% more time.
+- The owner's three rules. A rule is a property of the deck or general, never a card name; it stays unless it clearly loses games.
+  - Light-Paws, "less worried when the pod's colours are covered": `covered` = how much of the removal the living opponents may have her protection stops, by the colours of their
+    commanders and of what they control (public only; white and black weigh most, green least; colourless counts, so colours alone never cover everything). `exposed` uses it, and
+    through it how long a flash Aura is held (`patience`); `aura_rank` values a protection Aura by what it adds to it. Sweepers and edicts are counted apart and don't change.
+    Measured (hold never / always / by uncovered colours, against today's): +0.9 +- 2.7 / -5.6 +- 2.4 / -0.6 +- 0.8 on 800 games; never -2.0 +- 1.8, by colours 0.0 +- 0.5 on 2,000
+    others. Half the patience: +0.6 +- 1.2 there, -0.3 +- 1.7 on the next block, so not taken. `strips`: a Ward isn't taken off without the mana to cast it again.
+    Tried for speed and dropped: only the best 8 Auras weighed in a real search (-0.9 +- 1.1 points for 1% less time).
+  - Hapatra, "go for it if it kills the biggest threat": `threat` (board, clock, combo pieces in public zones, hand size), `biggest_threat`. `plan_chain`: the whole table, else that
+    player; a lesser player alone only in `peril` (about to die, or a piece about to go). `hunt` aims the drains of a chain, `drain_target` the others (a player it kills first).
+    With and without the check of what is left against the other two (the score after it): the same win rate, +0.7 +- 1.0 each (1,500 games, 1 game apart); the check stays.
+    `last_uses`: a doomed piece starts a combo that is ready (not while one is being answered: `breaking`). `kills_some`: an army kills two of three, or the biggest threat alone.
+  - Shigeki, "only block when the damage could kill me": `spare_blockers` in the deck file, `last_resort_blocks`: nothing unless `worst_case` (double strike, pump abilities with the
+    open mana, a small trick, commander damage, poison) reaches the life total; then the least useful creatures first, only as many as needed. Only in the real game: when the
+    opponents' trials know it, they attack more, -2.5 +- 1.2 points. Without that -0.2 +- 0.8 (1,250 games) and +0.8 +- 0.7 (2,000 others). No rule at all: +0.3 +- 0.8.
+    Counting the attackers still to come this round as well: -0.3 +- 0.8. On other decks (1,250 games each): Brago +0.4 +- 1.3, Sidisi -0.3 +- 1.0, Hermes -0.2 +- 1.2,
+    Zaffai -0.6 +- 0.9, Wort -0.1 +- 0.8, Hapatra -2.6 +- 1.3: not set there.
+  - General: `pile_up` (more blockers in front of a trampler when that saves the player), `kills_some`, `wins_with` (a search onto the battlefield finds the piece that wins at once).
+    Together, 2,500 random pods: 3% of the games change, Hapatra +0.7 +- 0.7, Ghalta (tramplers) -1.7 +- 1.2, the others within their error.
+  - All of it against the pilot before, fresh seeds: Light-Paws +0.6 +- 0.6, Hapatra +0.7 +- 0.8, Shigeki -0.2 +- 0.6 (3,000 games each); 3,000 random pods: Ghalta -1.4 +- 1.4, no
+    other deck outside its error. Time about the same (Hapatra's pods up to 15% more).
+  - A choice about somebody else's creature uses `stake_to` (what everybody can see), never `stake`, which counts the owner's hand.
+- Partners: an optional `partner` in the deck file is a second commander with its own cast count, tax and commander damage (`From::Partner`, `at_home`,
+  `Zone` checks through `deck.leads`). One commander: nothing changes. Name both wherever a tool reads `commander`.
+- Alena's deck (`src/alena.rs`, everything behind `any.alena`): cascade and discover (`turn_over`, `cast_inside`), lands that make more (`source_extras`),
+  extra combats in the main phase (Moraug: `wake_combat`), damage shields, Emissary of Grudges. `podsim run` prints how often each engine got going.
+  Six-drops before Alena: counting her as one mana instead of three +2.20 +- 1.25 points (two: +1.37 +- 0.79; nothing at all: +2.50 +- 1.33). Monstrous
+  Vortex 9 -> 15: +0.43 +- 0.53. Neutral, kept for how it looks: land drops by what they let it cast (+-0.8), not discarding lands that are still needed (+-0.3).
+  Tried and dropped: Chimil 7 -> 14 and Cosmic Cube 6 -> 11 (-0.33 +- 0.51); no mulligan table (see above: needs far more hands).
+  `DECK=alena` with `many_seats`: this deck in the person's seat.
 - Loki (`src/loki.rs`, behind `Any.aims`, `mock`, `vex`, `guile`; pods without him play the same games):
   - Everywhere else a target is picked as the spell resolves. A player who controls something that looks at targets on the cast (`watches`: `Fx::Seize`, `Ev::Crime`)
     gets `Action::At(from, x, target)` instead of `Cast` for every spell with exactly one target (`lone_targets`; `aim_options`: the few a pilot tries). `Action::cast()` reads both.
@@ -153,29 +187,97 @@
     Conjurer's Closet). Costs take creatures on loan first (`loans_first`); one that can still attack, or gets through, isn't sacrificed yet; what the Closet keeps never is.
   - Measured on paired games: instants held for other players' turns unless a theft at home gains 3 / 1.5: -1.3 +- 1.1 / -0.4 +- 0.9 points of games won, so they are
     spent where they gain. Cantrips worth 1.6 or 3.2 in hand instead of 2.3: -1.3 +- 1.5, -1.2 +- 1.8.
-- Hidden decks: `"hidden": true` in a deck file (xyris: 12 cards short and padded with lands; alena, kastral: not mapped here) keeps the deck off the page and out of all tools that take
-  every deck (`tools/shown.py`); a deck named on the command line is taken all the same. To show one: take the line out, then images, synergy map, `DECKS` in `src/tests/seat.rs`, README.
+- Hidden decks: `"hidden": true` in a deck file (xyris: 12 cards short and padded with lands) keeps the deck off the page and out of all tools that take
+  every deck (`tools/shown.py`); a deck named on the command line is taken all the same. `tools/images.py`
+  looks up its cards all the same, and it has its synergy map and its place in `DECKS` (`src/tests/seat.rs`). To show it: take the line out, build the site, README.
 - xyris, loki, magar and irenicus were mapped side by side and merged. Where they touch (`src/tests/together.rs`):
   - Every discard calls `discarded()` (Monument to Endurance), also those of the wheels (`discard_these`). Two kinds of wheel: `Fx::WheelAll` (everybody has to), `Fx::OfferWheel` (who wants to).
   - `cast_free` pays additional costs (`pick_way`, `pay_way`) and gives up if it can't; it can be countered only at a table with a deck that notes names (`Any.notes`), so that older games stay the same.
-  - One cascade: `Card.r.cascades` and `Game::cascade` in `src/magar.rs`.
   - Targets: a spell's lone target is chosen at the cast for whoever looks at it: `Action::At` / `aimed` (loki), `solo_aim` (Zada), `aim_sel` (Spellskite: what kind of target is asked for).
     `targetable_by(.., spell)`: hexproof from abilities doesn't stop a spell whose target is chosen before `by_spell` is set.
   - A creature that Jon gave away (`bound`) can't be sacrificed: ask `sacrificable`, in costs as well.
-  - Ev has room for 64 events (`trig_mask`), keywords 64 bits: free are 31, 34-37, 39, 40, 44, 45, 55, 56, 58, 60-63.
+  - Ev has room for 64 events (`trig_mask`), keywords 64 bits: free are 31, 34-37, 39, 40, 44, 45, 55, 56, 58, 60, 62, 63.
 - A rule on a card's second half (adventure, omen) that is kept among the tokens belongs to the deck of its card (`Db::build`), or it would switch rules on at every table.
 - The hints in a person's main phase have no limit on plays (the pilot stops after 80): what is free and can be done again must not be suggested for ever.
   `Human.moved`: an Equipment is suggested at most three times a main phase (seed 3037 of `many_seats` with `DECK=magar` never ended: Lightning Greaves to and fro).
-- The players who lose are found before any of them leaves (`safe` in `state_based`), and nobody loses any more once one is left, unless Abyssal Persecutor is still there: then it is a draw.
+- The players who lose are found before any of them leaves (`safe` in `state_based`), and nobody loses any more once one is left, whoever has Abyssal Persecutor (104.2a).
+  What their permanents had exiled "until this leaves" comes back (`give_back`); "when this leaves" is a trigger, which a player who has left doesn't have.
+- A permanent that changes controller leaves combat (`claim`); `combat_damage` skips blockers that the defending player doesn't control any more.
+- `far_choice` (playouts for one choice) runs at most `SEARCHES` times a turn: Magar has turns with dozens of combats, each with a search.
+  `WORK_LIMIT` ends one that costs too much, counted in permanents worked out again (`WORKED`), not by a clock: the same seed stays the same game.
+  A trial casts at most `NOTED_TRIES` noted spells (a trial within one a third): most of the time of Magar's slow games went into weighing attacks. His win rate: +0.3 +- 0.7 (1,200 paired games).
+- Alena and Kastral beside the other new decks (`src/tests/crossed.rs`):
+  - One cascade: `Fx::Cascade` as a `cast_self` trigger (twice for Call Forth the Tempest), `turn_over` / `cast_inside` in `src/alena.rs`. A pilot casts what it finds unless that hurts (`free_gain` >= 0, judged without what else is in the queue: a second cascade).
+  - Two ways to cast for free: `cast_free` (its own turn on the stack) and `cast_inside` (while something else resolves). Both pay additional costs (`pick_way`, `pay_way`), Aven Interrupter's
+    price (`pay_far_tax`: before `pick_way`, since both may want the same mana), and obey "can't cast creatures" (`golem`); a new restriction on casting belongs in both. Whatever handles a countered spell (`free_countered`, `cast_inside`, `act`) asks
+    `caught` (exiled from the stack), `steal_countered` and `rebuffed` in that order.
+  - A commander that leaves goes through `go_home` / `call_out` and is recognised by `deck.leads`, never by `deck.commander` alone; those in the command zone are `at_home`.
+  - Greatest and total mana value cast this turn are two fields: `cast_peak` (Rhino), `cast_mv` (Call Forth the Tempest). `Any.birds` needs `aim_tax_ok(.., spell)` wherever `targetable_by` is asked.
+- What a second reading of Alena, Kastral and Xyris found, and where it is repaired (`src/tests/repairs.rs`):
+  - `Game::aside`: upkeep, draw step and end step, where `phase` says Main1 or Main2 all the same. Whatever asks for "your main phase" goes through `Cond::YourMain`.
+  - `end_combat` empties the mana pools: nothing is left for the next additional combat, in trials either.
+  - `still`: a trigger's condition as it resolves. A condition about the event itself (second card, second spell, first attack ...) isn't asked again, inside `and` / `not` either;
+    a new one of this kind belongs in its list.
+  - `Perm::lend`: keywords until end of turn. Hexproof, shroud and indestructible lent this way are no value to the pilot (`Perm::brief`), what the creature has anyway is; `"brief": true` on a pump is
+    for other keywords. Use it instead of writing to `tkw`.
+  - A copy keeps the number of combats that untap (`wake`), and a tapped creature is still an attacker while one is ahead; otherwise Moraug attacked only in the last of them. `brings_combat`: cards that add
+    a combat, lands from a spell with Moraug there included; their mana is kept (`better_kept`).
+  - Modes with haste in one of them are judged with the attack (`pick_mode`); `host_first`: a permanent that rewards creatures entering (Wild Pair) goes before the creature if both can be paid.
+  - Combos: zone `fresh` (entered this turn). `"needs": "no_cost"`: a card without a mana cost, cast only for free. `ways` knows the modes of spree, escalate and split cards.
+  - `needs` of a spell with one target that the mapping aims at opponents only must ask for an opponent's (`#creature opp >= 1`), or it is cast for nothing.
+  - Measured, paired seeds, before and after all of these together, random pods: Alena -0.23 +- 0.62 points (6000 games), Xyris +0.70 +- 1.33 (2000), Kastral +0.75 +- 1.15 (2000): neutral. They are kept as
+    repairs of rules and plays, not as gains.
+  - An index into `bf` is stale after any payment: a Treasure spent moves the others up. `targeted_by` looks the target up again after ward and after the price for aiming (it crashed twice in some 13000 games of
+    random pods before).
+- Searches for combo pieces (`rare_gain` in `src/combos.rs`, `RARE` in `src/morph.rs`): how much likelier the card makes a combo in the rounds left, from the cards of the library
+  that could fill each gap, so that one of two trigger copiers goes before the ninth rock, but Sol Ring first while nothing is there. Paired, 95%: Hapatra +1.1 +- 0.4 (9,000 games),
+  Brago +0.7 +- 0.5 (12,000, by blocks of seeds +1.0, -0.1, +1.3; nothing in pods with Ghalta, Light-Paws and Wort on fresh seeds), Wort and Alexios nothing. Weight 50 to 200: no better. Tried and dropped: the same for the best of
+  N cards looked at and searches onto the battlefield (0 to +0.2), for discards (`combo_keep` already keeps pieces: not one winner changed), for a search that finds a search (-0.2).
+- Removal (`removal_for_mana`, `src/pilot.rs`): a removal spell of three mana or less isn't cast on a small creature that makes mana, unless that is a commander or a combo piece,
+  or it opens the way: the attack after it kills somebody, or brings `OPENS` more than without it, and that counts for the spell (without this exception it threw away wins behind a lone Elf).
+  Before the exception, nine decks with such spells, 24,000 games seen from their seat: 46 won, 26 lost (+0.08 +- 0.07 points). Dropped: any small creature (Giada -0.4 +- 0.4), and a removal
+  spell worth 3 or 6 more in hand whatever it takes (Brago 0.0 +- 0.7, Sidisi +0.6 +- 0.8, Borg and Gisa nothing).
+- What a second reading of Brago found (`src/tests/brago.rs`, at the end):
+  - Under a Containment Priest creatures aren't flickered (`bars`). Within a loop `dear` leaves out targets whose ward would take the mana for the next copy, and pays life only for what puts a price on the others.
+  - What copies the trigger is judged together with the attack that needs it (`starts_loop`), so it is cast before a big creature.
+  - `fighting`: a flicker cast in combat chooses its target by how that fight ends. The trial of the spell and the choice as it resolves must look at the same thing: Cloudshift was weighed on another
+    creature and then took the attacking Brago out of combat, with the loop ready.
+- A removal spell that the mapping aims at opponents only has `needs` for a target of theirs: without one it could be cast for its life, its storm count or its token.
+- In somebody else's trial a player decides about a wheel by the number of its cards (`joins_wheel`), and its hand only gets longer, or the pilot would look into it. (Older and still so: `own` values an
+  opponent's hand card by card. That cancels out as long as a play leaves the hand alone, but not when it changes what the hand can do: 2 to 8% of the attacks change with the hands of the others.)
+- Slow games: a board that grows without end (Satya with Aethergeode Miner, Cayth and Decoction Module, when the combo's own 40 Servos are already there) took 290 s for one game.
+  With more than `HEAP` permanents an ability is used at most `AGAIN` times in a main phase (counted by card: what flickers itself is a new object each time), and an attack
+  that wins at once in its trial is taken without trying the others. That game now takes 3 s.
+- `drain_target`: two opponents in reach of the same drain: the more dangerous of the two, not the biggest threat at the table. `last_resort_blocks` is off in playouts, like in trials.
+- Everything brought together (new cards, Brago's repairs, the above) against the build before it, paired seeds, 95%: random pods of the 17 older decks, 5,990 games: no deck moved beyond noise
+  (Brago +0.9 +- 1.9, Lathliss +1.0 +- 1.2, Ghalta -1.1 +- 1.3; Wort -1.2 +- 0.9 there, but +0.2 +- 0.7 in 3,000 games on fresh seeds in pods with Wort). They are repairs, not gains.
+  2 of 5,600 games of random pods of all 22 decks end without a winner (`crowd`: a board without end against a lock).
+- Brago's loop and the opponents' boards (`loop_set`): when a round would draw too much, what draws by itself is left out, and then a trial of a round decides creature by creature (`loop_core` first, then what
+  `takes` from opponents, then the rest), so that a detour (Angel of Indemnity returns a cantrip) costs the Angel and not Venser. What takes boards may cost cards down to `FEW`, if that gets to their end.
+  Dour Port-Mage sees every creature leave and can't be left out: Venser or Aether Channeler returns him to hand first (`goes_home`, `send_home`). A copy has only as many targets as the original:
+  without an end to the loop the boards come before cantrips. Bounded by `most` last, not first. 900 games of Brago in random pods (some 650 loops): with one of the three on the battlefield after the turn, 89% of the
+  tables were left without a nonland permanent, 86% before. The rest: hexproof, a creature cast after the loop,
+  and cards that Detention Sphere or Grasp of Fate gave back when the original trigger flickered them at the end (not changed).
+- `takes_mana`: the rule of `removal_for_mana` holds in combat too (`weighed_tricks`: unless the fight then saves the player, kills somebody or brings `OPENS` more), and for Reality Shift, Suspend and modes.
+  Commanders that make mana (Giada, Gilanra, Selvala) and combo pieces are still fair game. 2,000 random pods of all
+  shown decks, same seeds, both repairs: 45 games end otherwise, no deck more than 2 wins up or down: they are repairs, not gains.
 - Bounce and exile used in full (`src/answers.rs`, tests in `src/tests/answers.rs`; Brago's part in `src/brago.rs`):
   - Within a loop without end (`no_end`; `endless_from`: what entered since) Detention Sphere's cards never come back and Skyclave Apparition leaves no token (`put`: `forever`),
-    Grasp of Fate goes on for tokens and commanders (`regrasps`), Reality Acid's victims go all at once at the end. `loop_set` leaves out what draws or takes at the price of the last life
-    (Thunderbreak Regent). `ExileUntil` doesn't take what Reality Acid enchants there: the Acid would be lost.
+    Grasp of Fate goes on for tokens and commanders (`regrasps`) but waits while something else still takes boards (each round gives back what it holds). Reality Acid's victims are sacrificed at
+    once (`doom`), unless a trial shows that the Acid would go with them (`doom_waits`: then at the end).
+  - What costs life there is decided target by target, not taker by taker: `dear` (a trigger that punishes the aim, `bite`, may cost all but the last point of life; a ward paid with life
+    stops at 10 and is only paid for what puts the price on the others; `owing`: triggers that wait already). `in_turn` is the order: what costs nothing, what makes the others cost life, lands,
+    and first of all what could answer each round (`armed`: Goblin Bombardment, Boggart Mischief); what would sweep the board in answer (Nevinyrral's Disk) comes last. What Reality Acid enchants
+    is nobody else's target. `loop_set` drops a taker only when a round really kills or draws too much; the loop stops before the opponents' answers cost the last points.
+  - `cargo test --profile quick loop_table -- --ignored --nocapture` prints what the loop leaves for each of seven cards and each pair against twelve tables at 40, 15 and 6 life (1,008 loops;
+    FOES, LIFE, CARDS pick one, LOG and LEFT show it). Compare it with the version before when anything here changes. Nonland permanents left on average at 40 / 15 / 6 life: 11.1 / 11.1 / 12.3
+    (13.7 / 14.4 / 15.4 and 18.3 / 18.6 / 20.2 in the two versions that were merged here). Four of the twelve tables can't be cleared by most cards: Collector Ouphe, The Immortal Sun or Stony Silence stops the copier, Smoke Bomb gives Brago's own creatures shroud.
   - `acid_on`: other removal leaves alone what Reality Acid takes anyway; a bounce may aim at the player's own Acid. Removal counts the cards a permanent holds in exile, and in danger
     of dying prefers the creature without which the danger is gone.
   - `sweep_rescue` (exile and damage sweepers), `whisked` (Unsummon, Suspend on one's own creature), `exchanged` (Synthetic Destiny in answer to a sweeper), `cast_again` (Tidespout Tyrant),
-    `attack_before` / `awaits_use` (Aethersquall Ancient, Nevinyrral's Disk after the attack). Pilots only: a person isn't asked about exile and damage sweepers.
-  - Graveyards: `grave_prey` picks whose, `grave_window` lets opponents exile one in response to what digs in it, `grave_broken` does it to Shigeki's loop, `grave_waits` keeps the
+    `attack_before` / `awaits_use` (Aethersquall Ancient, Nevinyrral's Disk after the attack). A person is offered Unsummon and Suspend against removal (`whiskers`), but isn't asked about
+    exile and damage sweepers. A phasing spell works against every sweeper (`phases_out`). `Fx::Aim` obeys `force` (a target chosen beforehand: copies of Resculpt, the question that names it).
+  - Graveyards: `grave_prey` picks whose (`grave_open`: not a player with hexproof), `grave_window` lets opponents exile one in response to what digs in it, `grave_broken` does it to Shigeki's loop, `grave_waits` keeps the
     ability until then, `bog_worth` holds Bojuka Bog. A new effect that takes cards from a graveyard belongs in `raises`.
   - Measured on 3000 paired games a row, only the deck's own seat changed: nearly all of it is within +-0.5 points of zero, these are repairs and not gains. Mana kept for Aetherize
     (`ambush`, in `score`): +0.1 +- 0.4 and, on fresh games, +0.5 +- 0.5. Weights 0.15 and 0.6 instead of 0.3 were no better.

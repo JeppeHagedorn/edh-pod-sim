@@ -42,7 +42,7 @@
 "Scavenger Grounds": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{2}", "tap": true, "sac": true, "do": [{"do": "exile_all_graveyards"}]}]},
 "Witch's Clinic": {"overrun": true, "mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{2}", "tap": true, "do": [{"do": "pump_attacker", "f": "commander you", "kw": "lifelink"}]}]},
 "Rogue's Passage": {"overrun": true, "mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{4}", "tap": true, "do": [{"do": "pump_attacker", "f": "creature you", "kw": "unblockable"}]}]},
-"Beast Within": {"spell": [{"do": "remove", "how": "destroy", "to": "permanent opp"}, {"do": "token", "name": "Beast 3/3", "who": "its_controller"}], "play": "never aimed at its own permanents"},
+"Beast Within": {"needs": "#permanent opp >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "permanent opp"}, {"do": "token", "name": "Beast 3/3", "who": "its_controller"}], "play": "never aimed at its own permanents"},
 "Bite Down": {"spell": [{"do": "bite"}]},
 "Challenger Troll": {"stat": [{"f": "creature you power>=4", "kw": "one_blocker"}]},
 "Clifftop Lookout": {"trig": [{"on": "enter_self", "do": [{"do": "fetch_land"}]}]},

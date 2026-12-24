@@ -161,7 +161,7 @@ impl Game {
         }
         if self.law & PRIEST != 0 && creature && !cast {
             say!(self, "    {} is exiled instead", real.name);
-            if self.deck(owner).commander == card { self.pl[owner as usize].cmd_zone = true } else { self.pl[owner as usize].gone.push(card) }
+            if self.deck(owner).leads(card) { self.go_home(owner, card) } else { self.pl[owner as usize].gone.push(card) }
             return true;
         }
         false
@@ -189,7 +189,7 @@ impl Game {
     }
     /// Spells and abilities of opponents can't target this player.
     pub fn veiled(&self, q: u8) -> bool {
-        self.pl[q as usize].hexed || self.has(q, |r| r.player_hexproof)
+        self.pl[q as usize].hexed || self.pl[q as usize].aegis.is_some() || self.has(q, |r| r.player_hexproof)
     }
     pub(crate) fn toxic(&self, v: &View) -> i32 {
         let own = |blank: bool| if blank { 0 } else { self.def(v.card).r.toxic };
@@ -216,7 +216,7 @@ impl Game {
         if let Some(q) = aura { if !self.wearable(q, i, self.bf[i].ctrl) || self.bf[i].kw & SHROUD != 0 { return false } } else if r.prevents.is_empty() && kw & HEXPROOF == 0 { return true }
         if r.flash_if.is_some() && !self.is_commander(&self.bf[i]) { return false }
         let tough = kw & INDESTRUCTIBLE != 0 && self.doom == Some(How::Destroy);
-        if self.sweep { return tough }
+        if self.sweep { return tough || self.phases_out(card) }
         tough || kw & HEXPROOF != 0 || aura.is_some_and(|q| q.prot_choice && self.guard_for(i, &q.keeps, true).is_some())
     }
     /// Would this Aura, put onto permanent i now, stop what is happening to it?
@@ -328,7 +328,7 @@ impl Game {
             self.gain(q, t.life);
             all |= t.all;
         }
-        if all { for m in self.bf.iter_mut().filter(|m| m.ctrl == q) { m.tkw |= r.protect.0 } }
+        if all { for m in self.bf.iter_mut().filter(|m| m.ctrl == q) { m.lend(r.protect.0, false) } }
         if !r.prevents.is_empty() {
             self.pl[q as usize].hexed = true;
             self.pl[q as usize].no_dmg = COLORS.iter().enumerate().filter(|(_, c)| r.prevents.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -487,7 +487,7 @@ impl Game {
         let com = self.is_commander(m);
         opps.iter().map(|&q| {
             let o = &self.pl[q as usize];
-            let need = if com { o.life.min(21 - o.cmd_dmg[m.owner as usize]) } else { o.life }.max(1);
+            let need = if com { o.life.min(21 - self.led_so_far(q, m)) } else { o.life }.max(1);
             let held = m.kw & TRAMPLE == 0 && self.bf.iter().any(|b| b.ctrl == q && b.types & CREATURE != 0 && self.may_block(b, m));
             (if held { 0.35 } else { 1.0 }) / ((need + d - 1) / d) as f32
         }).sum::<f32>() / opps.len().max(1) as f32
@@ -545,7 +545,7 @@ impl Game {
                     self.src_of = was;
                 }
                 let answer = !good.is_empty();
-                if self.depth > 0 { all.truncate(5); good.truncate(5) } else if !self.is_human(me) { all.truncate(8); good.truncate(8) }
+                if self.depth > 0 { all.truncate(5); good.truncate(5) }
                 let id = c.src.id;
                 let go = |g: &mut Game, k: usize| if let Some(&card) = all.get(k) {
                     let l = &mut g.pl[me as usize].library;

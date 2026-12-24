@@ -5,12 +5,14 @@ use crate::say;
 
 /// X that stands for a spell's sneak cost
 pub const SNEAK: i32 = 777;
+/// What a search gives for a combo that becomes certain (`rare_gain`), against what the card does by itself
+const RARE: f32 = 25.0;
 
 /// A permanent that is phased out, with what is attached to it.
 #[derive(Clone)]
 pub struct Phased {
     pub ctrl: u8,
-    perms: Vec<Perm>,
+    pub(super) perms: Vec<Perm>,
     /// what it was worth
     pub value: f32,
 }
@@ -20,26 +22,21 @@ impl Game {
         let me = c.ctrl;
         match fx {
             Fx::Aim { f, own, may, fx } => {
-                let mut few = self.aims(f, *own, c);
-                // its own best enter trigger once more, if the mana for casting it again is there
-                let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(me, f, c) } else { None };
-                if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
-                let all = self.or_all(me, few, |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id));
+                // chosen as it was cast, or for a copy: whose it is doesn't matter then
+                let given = self.force.take_if(|t| *t & PLAYER == 0);
+                let (few, again) = if given.is_some() { (vec![], None) } else { self.aims_again(f, *own, fx, c) };
+                let all = match given {
+                    Some(t) => self.idx(t).filter(|&i| self.targetable(i, me) && self.fits(&f.anyones(), &self.view(i), me, c.src.id)).map(|_| t).into_iter().collect(),
+                    None => self.or_all(me, few, |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id)),
+                };
                 if all.is_empty() {
                     self.pl[me as usize].no_target = true;
                     return;
                 }
-                let (src, that, x, n) = (c.src, c.that, c.x, c.n);
-                let go = |g: &mut Game, k: usize| if let Some(i) = all.get(k).and_then(|&id| g.idx(id)) {
-                    let mut c = Ctx { ctrl: me, src, it: g.view(i), that, x, n, used: vec![], counting: false };
-                    g.run(fx, &mut c);
-                    if let Some((_, card)) = again.filter(|x| x.0 == all[k]) {
-                        g.settle();
-                        if let Some(h) = g.pl[me as usize].hand.iter().rposition(|&x| x == card) { let a = Action::Cast(From::Hand(h), 1); if g.depth > 0 && !g.over && g.legal(me, a) { g.act(me, a) } }
-                    }
-                };
+                let at = Ctx { used: vec![], ..Game::again(c) };
+                let go = |g: &mut Game, k: usize| if let Some(&id) = all.get(k) { g.aim_trial(id, fx, &at, again) };
                 let title = self.titled(me, || self.target_words(fx, c));
-                let k = self.ask_each(me, &title, Some(src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go);
+                let k = if given.is_some() { 0 } else { self.ask_each(me, &title, Some(c.src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go) };
                 let Some(&id) = all.get(k) else { return };
                 let i = self.idx(id).unwrap();
                 say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -157,10 +154,13 @@ impl Game {
                 }
             }
             Fx::UntapLands { n } => {
+                let n = self.num(n, c).max(0) as usize;
                 let mut all: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == me && m.tapped && m.types & LAND != 0)
                     .map(|m| (-self.def(m.card).r.mana.iter().map(|a| 2 * a.n - (a.c == "C") as i32).max().unwrap_or(0), m.id)).collect();
                 all.sort();
-                for (_, id) in all.into_iter().take(*n as usize) { let i = self.idx(id).unwrap(); self.bf[i].tapped = false }
+                let ids: Vec<u32> = all.into_iter().map(|x| x.1).collect();
+                let ids = if ids.len() > n && self.is_human(me) { self.choose_perms(me, "Untap which lands?", Some(c.src.card), |_| ids.clone(), 0, n, |_| ids[..n].to_vec()) } else { ids };
+                for id in ids.into_iter().take(n) { let i = self.idx(id).unwrap(); self.bf[i].tapped = false }
             }
             Fx::SacrificeUnless { cost, who } => for q in self.players(who, c) {
                 // pay, or one of the cheapest few
@@ -200,6 +200,29 @@ impl Game {
             Fx::PutSelf => { self.enter(c.src.card, me, me, 0, false, false, None); }
             _ => unreachable!(),
         }
+    }
+    /// The targets a pilot tries (`aims`), and its own best enter trigger once more, if the mana for casting it again is there.
+    fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
+        let mut few = self.aims(f, own, c);
+        let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(c.ctrl, f, c) } else { None };
+        if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
+        (few, again)
+    }
+    /// A trial of `Fx::Aim` with this target.
+    fn aim_trial(&mut self, id: u32, fx: &'static [Fx], c: &Ctx, again: Option<(u32, CardId)>) {
+        let Some(i) = self.idx(id) else { return };
+        let me = c.ctrl;
+        let mut c = Ctx { it: self.view(i), ..Game::again(c) };
+        self.run(fx, &mut c);
+        if let Some((_, card)) = again.filter(|x| x.0 == id) {
+            self.settle();
+            if let Some(h) = self.pl[me as usize].hand.iter().rposition(|&x| x == card) { let a = Action::Cast(From::Hand(h), 1); if self.depth > 0 && !self.over && self.legal(me, a) { self.act(me, a) } }
+        }
+    }
+    /// What the pilot who casts a spell with `Fx::Aim` would aim it at.
+    pub(super) fn aim_first(&self, f: &Filter, own: bool, fx: &'static [Fx], c: &Ctx) -> Option<u32> {
+        let (few, again) = self.aims_again(f, own, fx, c);
+        few.get(self.try_each(c.ctrl, few.len(), |g, k| g.aim_trial(few[k], fx, c, again))).copied()
     }
     /// The permanent of p's with the best enter trigger that p can cast again this turn after a bounce. Real games only.
     fn cast_again(&self, p: u8, f: &Filter, c: &Ctx) -> Option<(u32, CardId)> {
@@ -336,6 +359,8 @@ impl Game {
         let h = &self.pl[q as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).hold && (self.legal(q, Action::Cast(From::Hand(k), 0)) || self.other_way(q, k))).filter_map(|k| {
             let d = self.def(h[k]);
+            if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((98, k)) }
+            if self.only_snatch { return None }
             let (unless, answer) = d.r.spell.iter().find_map(|fx| match fx { Fx::Counter { f, unless, answer, .. } if self.fits(f, v, q, 0) => Some((unless, *answer)), _ => None })?;
             if let Some(n) = unless {
                 // casting it can change the price (a Bird for a noncreature spell)
@@ -385,7 +410,7 @@ impl Game {
     pub(super) fn steal_spell(&mut self, by: u8, card: CardId, owner: u8) {
         if self.over { return }
         if !self.pl[by as usize].alive || !self.cast_one(by, &mut vec![(card, owner)], 99, After::Graveyard) {
-            if self.deck(owner).commander == card { self.pl[owner as usize].cmd_zone = true } else { self.pl[owner as usize].gone.push(card) }
+            if self.deck(owner).leads(card) { self.go_home(owner, card) } else { self.pl[owner as usize].gone.push(card) }
         }
         self.settle();
     }
@@ -430,6 +455,7 @@ impl Game {
         if self.is_human(p) && !self.ending { return true }
         let r = &self.def(c).r;
         if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
+        if r.snatch.is_some() && !self.snatcher_time(p, instant) { return false }
         if let Some(k) = &r.wait { if !self.cond(k, &self.ctx(p, self.card_view(c, p))) { return false } }
         true
     }
@@ -439,7 +465,8 @@ impl Game {
     /// untapped and one more land. Within a trial its general worth will do.
     pub(super) fn pick_card(&self, p: u8, cards: &[CardId]) -> Option<(usize, f32)> {
         let quick = self.depth > 0 || self.playout || cards.len() < 2;
-        cards.iter().enumerate().map(|(k, &c)| (k, self.wished(p, c) + if quick { self.want(p, c) + self.combo_gain(p, c) } else { self.card_gain(p, c) + self.loop_gain(p, c) })).fold(None, |b: Option<(usize, f32)>, x| match b { Some(y) if y.1 >= x.1 => Some(y), _ => Some(x) })
+        let v = |c: CardId| self.wished(p, c) + if quick { self.want(p, c) + self.combo_gain(p, c) } else { self.card_gain(p, c) + self.loop_gain(p, c) + RARE * self.rare_gain(p, c) };
+        cards.iter().enumerate().map(|(k, &c)| (k, v(c))).fold(None, |b: Option<(usize, f32)>, x| match b { Some(y) if y.1 >= x.1 => Some(y), _ => Some(x) })
     }
     pub(super) fn card_gain(&self, p: u8, c: CardId) -> f32 {
         let d = self.def(c);

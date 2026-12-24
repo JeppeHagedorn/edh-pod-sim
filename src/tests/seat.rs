@@ -2,7 +2,7 @@
 use super::*;
 use crate::human::*;
 
-const DECKS: [&str; 20] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "loki", "magar", "irenicus"];
+const DECKS: [&str; 23] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "loki", "magar", "irenicus", "alena", "xyris", "kastral"];
 
 pub(super) fn table(pod: &[&str], seed: u64, seat: u8, moves: Vec<Move>, auto: Option<Auto>) -> Game {
     let decks: Vec<usize> = pod.iter().map(|s| db().decks.iter().position(|d| d.slug == *s).unwrap()).collect();
@@ -46,6 +46,9 @@ pub(super) fn sound(a: &Ask) {
 /// log, and all of them give the same game.
 fn plays(seed: u64, auto: Auto, stops: usize) -> Game {
     let (pod, seat) = pod(seed);
+    plays_in(pod, seat, seed, auto, stops)
+}
+pub(super) fn plays_in(pod: [&str; 4], seat: u8, seed: u64, auto: Auto, stops: usize) -> Game {
     let mut g = table(&pod, seed, seat, vec![], Some(auto));
     let h = g.human.take().unwrap();
     let (asks, log) = (h.auto.unwrap().1, g.log.clone().unwrap());
@@ -65,12 +68,12 @@ fn plays(seed: u64, auto: Auto, stops: usize) -> Game {
 #[test]
 fn following_the_hints() {
     let mut won = 0;
-    // (every pod of the list once; the first 100 seeds win 28)
-    for seed in 20..40 {
+    // (every pod of the list once)
+    for seed in 0..DECKS.len() as u64 {
         let g = plays(seed, Auto::Hints, 6);
         won += g.pl[(seed % 4) as usize].alive as u32;
     }
-    assert!((1..=13).contains(&won), "{won} of 20 won");
+    assert!((1..=15).contains(&won), "{won} of {} won", DECKS.len());
 }
 #[test]
 fn any_legal_answer() {

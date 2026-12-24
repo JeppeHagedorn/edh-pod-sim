@@ -202,3 +202,66 @@ fn war_room_costs_a_life_per_colour() {
     t.0.act(0, Action::Ability(w, 0, 0));
     assert_eq!((t.life(0), t.0.pl[0].hand.len()), (39, 1));
 }
+
+/// Player 0 has Swords to Plowshares and three open mana while player 1 attacks with these; does the spell go? (blocked: by a creature of player 0)
+fn swords_in_combat(theirs: &str, attacker: &str, at: u8, life: i32, turn: u32, blocks: bool) -> bool {
+    let mut t = T::of("brago");
+    t.0.turn = turn;
+    t.put(0, "Snow-Covered Plains", 3);
+    t.hand(0, "Swords to Plowshares");
+    t.0.pl[0].life = life;
+    if !theirs.is_empty() { t.put(1, theirs, 1); }
+    let a = t.put(1, attacker, 1);
+    t.0.active = 1;
+    t.0.phase = Phase::Combat;
+    t.0.bf.iter_mut().find(|m| m.id == a).unwrap().attacking = Some(at);
+    if blocks { t.0.combat_window(0, Some(&[(a, at, vec![])])) } else { t.0.combat_window(0, None) }
+    t.0.pl[0].hand.is_empty()
+}
+#[test]
+fn removal_does_not_go_on_a_mana_creature_in_combat() {
+    for turn in [5, 9, 21] {
+        for elf in ["Ilysian Caryatid", "Arbor Elf", "Birds of Paradise"] {
+            for blocks in [false, true] {
+                // somebody else is attacked, or this player by a small creature, or by the elf itself
+                assert!(!swords_in_combat(elf, "Elvish Mystic", 2, 40, turn, blocks), "{elf} {turn} {blocks}");
+                assert!(!swords_in_combat(elf, "Elvish Mystic", 0, 40, turn, blocks), "{elf} {turn} {blocks}");
+            }
+        }
+    }
+    // it would be the last point of life; or something worth the card is there
+    assert!(swords_in_combat("", "Elvish Mystic", 0, 1, 9, true));
+    assert!(!swords_in_combat("", "Elvish Mystic", 0, 40, 9, true));
+    assert!(swords_in_combat("Ilysian Caryatid", "Leyline Tyrant", 0, 20, 21, true));
+}
+#[test]
+fn removal_on_a_mana_creature_waits_in_the_own_attack_too() {
+    // it blocks: the attacker stays blocked, whatever becomes of it
+    let mut t = T::of("brago");
+    t.0.turn = 21;
+    t.put(0, "Snow-Covered Plains", 1);
+    t.hand(0, "Swords to Plowshares");
+    let a = t.put(0, "Beast 3/3", 1);
+    let c = t.put(0, "Tax Collector", 1);
+    let e = t.put(1, "Birds of Paradise", 1);
+    for m in &mut t.0.bf { if m.id == a || m.id == c { m.attacking = Some(1) } }
+    t.0.phase = Phase::Combat;
+    t.0.combat_window(0, Some(&[(a, 1, vec![e]), (c, 1, vec![])]));
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+}
+#[test]
+fn every_kind_of_cheap_removal_waits_for_more_than_a_mana_creature() {
+    for (deck, spell, land) in [("hermes", "Reality Shift", "Island"), ("irenicus", "Suspend", "Island"), ("giada", "Swords to Plowshares", "Plains"), ("brago", "Path to Exile", "Plains")] {
+        let gain = |theirs: &str| {
+            let mut t = T::of(deck);
+            t.0.turn = 25;
+            t.put(0, land, 3);
+            t.put(1, theirs, 1);
+            t.hand(0, spell);
+            t.0.ranked(0, vec![Action::Cast(From::Hand(0), 0)])[0].0
+        };
+        assert!(gain("Ilysian Caryatid") < -10.0, "{spell}");
+        // (a creature that is worth a card isn't ruled out; Suspend only borrows it)
+        assert!(gain("Leyline Tyrant") > if spell == "Suspend" { -10.0 } else { 0.0 }, "{spell}");
+    }
+}

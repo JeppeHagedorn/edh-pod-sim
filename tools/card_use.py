@@ -11,7 +11,7 @@ from shown import shown
 slugs = shown(also=[a.deck])
 read = lambda p: open(p).read()
 init = {"init": {"oracle": read("data/oracle.json"), "maps": [[os.path.basename(f), read(f)] for f in sorted(glob.glob("data/cards/*.json"))], "decks": [[s, read(f"data/decks/{s}.json")] for s in slugs]}}
-deck = json.loads(read(f"data/decks/{a.deck}.json")); names = [deck["commander"]] + [c for c in deck["cards"] if c != deck["commander"]]
+deck = json.loads(read(f"data/decks/{a.deck}.json")); lead = [deck[k] for k in ("commander", "partner") if deck.get(k)]; names = lead + [c for c in deck["cards"] if c not in lead]
 pods = [[a.deck, *o] for o in itertools.combinations([s for s in slugs if s != a.deck], 3)]
 S = collections.defaultdict(collections.Counter); T = collections.Counter()
 def job(j):

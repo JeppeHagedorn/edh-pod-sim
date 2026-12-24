@@ -56,7 +56,7 @@ impl Game {
     }
     /// The same for p's creatures against an opponent.
     pub fn strength(&self, p: u8) -> i32 {
-        self.pl[p as usize].times * if self.any.double { self.doubles(p) } else { 1 }
+        self.pl[p as usize].times * if self.any.double { self.doubles(p) } else { 1 } * self.opp_strength(p)
     }
     /// Creatures dealt combat damage to players.
     pub(super) fn count_hits(&mut self, hits: &[(View, u8)]) {
@@ -82,6 +82,7 @@ impl Game {
     pub(super) fn choice_ok(&self, p: u8, card: CardId, from: From, x: i32) -> bool {
         let r = &self.def(card).r;
         if !r.spree.is_empty() && !(1..1 << r.spree.len()).contains(&x) { return false }
+        if r.escalate_tap && !self.escalates(p, card, x) { return false }
         if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
         if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) && (x < r.pick_one.len() as i32 || r.last_if.as_ref().is_none_or(|k| self.cond(k, &self.ctx(p, self.card_view(card, p))))) }
@@ -111,6 +112,7 @@ impl Game {
             return pw;
         }
         if !r.spree.is_empty() { say!(self, "    modes {}", (0..r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| (k + 1).to_string()).collect::<Vec<_>>().join(", ")) }
+        if r.escalate_tap && x.count_ones() > 1 { self.tap_for(p, &self.any_creature().clone(), x.count_ones() as usize - 1, card) }
         if r.blight_cost > 0 && x == 0 { self.blight(p, r.blight_cost) }
         if r.sac_x {
             let n = x as usize;
@@ -155,7 +157,7 @@ impl Game {
         let p = self.bf[i].ctrl;
         let q = &self.pl[p as usize];
         let mana = self.mana_available(p);
-        let need = self.active == p && q.life > 4 * life && q.hand.iter().enumerate().map(|(k, &c)| (From::Hand(k), c)).chain(q.cmd_zone.then_some((From::Cmd, self.deck(p).commander)))
+        let need = self.active == p && q.life > 4 * life && q.hand.iter().enumerate().map(|(k, &c)| (From::Hand(k), c)).chain(self.at_home(p))
             .any(|(f, c)| self.def(c).types & LAND == 0 && self.spell_cost(p, c, f, self.def(c).plain_x()).mv() == mana);
         let (card, enough) = (self.bf[i].card, self.pl[p as usize].life > life);
         let title = self.titled(p, || format!("Pay {life} life so that it enters untapped?"));

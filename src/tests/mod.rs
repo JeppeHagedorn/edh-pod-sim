@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 fn db() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
-    D.get_or_init(|| Db::load(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "xyris", "loki", "magar", "irenicus"].map(String::from)).unwrap())
+    D.get_or_init(|| Db::load(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "xyris", "loki", "magar", "irenicus", "alena", "kastral"].map(String::from)).unwrap())
 }
 fn set() -> &'static Settings {
     static S: OnceLock<Settings> = OnceLock::new();
@@ -87,7 +87,7 @@ fn conserved(slugs: [&str; 4], seeds: std::ops::Range<u64>) {
                     if !q.alive { continue }
                     let bf = g.bf.iter().filter(|m| m.owner == p && !g.def(m.orig.unwrap_or(m.card)).token && !m.myriad && !m.copy).count();
                     let hid = g.bf.iter().filter(|m| m.owner == p && m.hidden.is_some()).count();
-                    let known = bf + hid + q.hand.len() + q.library.len() + q.gy.len() + g.pl.iter().flat_map(|o| &o.exile).filter(|e| e.owner == p).count() + q.cmd_zone as usize;
+                    let known = bf + hid + q.hand.len() + q.library.len() + q.gy.len() + g.pl.iter().flat_map(|o| &o.exile).filter(|e| e.owner == p).count() + q.cmd_zone as usize + q.partner_zone as usize;
                     trail.push((known, q.life));
                     // cards exiled for good (unplayed impulse draws, Breaching Dragonstorm) are the only leak
                     assert!(known <= 100, "seed {seed} turn {}: {known} cards", g.turn);
@@ -120,7 +120,11 @@ mod xyris;
 mod loki;
 mod magar;
 mod irenicus;
+mod alena;
+mod kastral;
+mod crossed;
 mod together;
+mod repairs;
 mod lightpaws;
 mod alexios;
 mod hapatra;

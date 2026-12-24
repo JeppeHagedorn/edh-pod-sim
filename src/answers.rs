@@ -5,11 +5,12 @@ use crate::say;
 
 impl Game {
     /// A sweeper that exiles, or deals this much damage: everyone may save the best of what would go, as from one that destroys.
-    pub(super) fn sweep_rescue(&mut self, ids: &[u32], how: How, n: i32) {
+    pub(super) fn sweep_rescue(&mut self, ids: &[u32], how: How, n: i32, src: &View) {
         for q in 0..self.pl.len() as u8 {
             if self.is_human(q) || !self.pl[q as usize].alive { continue }
             let mine: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| { let m = &self.bf[i];
-                m.ctrl == q && (n == 0 || m.types & CREATURE != 0 && m.kw & INDESTRUCTIBLE == 0 && m.dmg + n >= m.t) })).collect();
+                m.ctrl == q && (n == 0 || m.types & CREATURE != 0 && m.kw & INDESTRUCTIBLE == 0 && m.dmg + n >= m.t
+                    && src.kw & MUTE == 0 && !self.guarded(i, src.colors, src.types) && self.pl[q as usize].no_dmg & src.colors == 0) })).collect();
             if mine.is_empty() { continue }
             self.step_aside(q, &mine);
             let best = mine.iter().filter_map(|&x| self.idx(x)).max_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b)));
@@ -23,29 +24,41 @@ impl Game {
     /// Does this protective card do anything against what sweeps the board?
     pub(super) fn outlasts(&self, card: CardId) -> bool {
         let r = &self.def(card).r;
-        self.doom == Some(How::Destroy) && (r.protect.0 & INDESTRUCTIBLE != 0 || r.protect.0 & HEXPROOF == 0) || r.spell.iter().any(|f| matches!(f, Fx::SlipOut | Fx::PhaseOut { .. })) || !r.prevents.is_empty()
+        self.doom == Some(How::Destroy) && (r.protect.0 & INDESTRUCTIBLE != 0 || r.protect.0 & HEXPROOF == 0) || self.phases_out(card) || !r.prevents.is_empty()
     }
+    pub(super) fn phases_out(&self, card: CardId) -> bool { self.def(card).r.spell.iter().any(|f| matches!(f, Fx::SlipOut | Fx::PhaseOut { .. })) }
     /// A spell in q's hand returns this creature of its own to hand (Unsummon), or suspends it, before the removal gets it.
     pub(super) fn whisked(&mut self, q: u8, id: u32) -> bool {
         let Some(i) = self.idx(id) else { return false };
         let m = &self.bf[i];
         if !matches!(self.doom, Some(How::Destroy | How::Exile | How::Sacrifice | How::Bottom | How::TopOrBottom | How::Third)) { return false }
-        if self.stays_away(i) || m.owner != q || m.types & CREATURE == 0 || !self.targetable(i, q) { return false }
         // it comes to no harm
         if self.doom == Some(How::Destroy) && (m.kw & INDESTRUCTIBLE != 0 || self.hurt > 0 && m.dmg + self.hurt < m.t) { return false }
+        // (suspended it is gone for two turns)
         let worth = self.perm_value(i);
+        let Some((k, _)) = self.whiskers(q, id).into_iter().find(|x| x.1 == 0 || worth >= 7.0) else { return false };
+        self.whisk(q, k, id);
+        true
+    }
+    /// The spells in q's hand that can do this for one of its creatures: their places, and for how many turns it is suspended (0: back to hand).
+    pub(super) fn whiskers(&self, q: u8, id: u32) -> Vec<(usize, i32)> {
+        let Some(i) = self.idx(id) else { return vec![] };
+        let m = &self.bf[i];
+        if self.stays_away(i) || m.owner != q || m.types & CREATURE == 0 || !self.targetable(i, q) { return vec![] }
         let h = &self.pl[q as usize].hand;
-        let found = (0..h.len()).filter(|&k| self.def(h[k]).types & INSTANT != 0).find_map(|k| {
+        (0..h.len()).filter(|&k| self.def(h[k]).types & INSTANT != 0).filter_map(|k| {
             let n = match self.def(h[k]).r.spell.first() {
                 Some(Fx::Aim { f, fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) && self.fits_at(f, i, q, 0) => 0,
-                // (gone for two turns)
-                Some(Fx::SuspendTarget { n }) if worth >= 7.0 => *n,
+                Some(Fx::SuspendTarget { n }) => *n,
                 _ => return None,
             };
             self.legal(q, Action::Cast(From::Hand(k), 0)).then_some((k, n))
-        });
-        let Some((k, n)) = found else { return false };
+        }).collect()
+    }
+    /// It is cast on that creature.
+    pub(super) fn whisk(&mut self, q: u8, k: usize, id: u32) {
         let card = self.pl[q as usize].hand[k];
+        let n = match self.def(card).r.spell.first() { Some(Fx::SuspendTarget { n }) => *n, _ => 0 };
         say!(self, "  {} responds:", self.name(q));
         let (cost, v) = (self.spell_cost(q, card, From::Hand(k), 0), self.card_view(card, q));
         self.pay(q, &cost, Some(&v), 0);
@@ -56,14 +69,13 @@ impl Game {
         let stopped = self.countered(q, card, 0);
         self.on_cast(v, q, 0);
         self.stack.pop();
-        if stopped { self.countered_by = None; return true }
-        let Some(i) = self.idx(id) else { return true };
+        if stopped { self.countered_by = None; return }
+        let Some(i) = self.idx(id) else { return };
         let it = self.bf[i].orig.unwrap_or(self.bf[i].card);
         say!(self, "    {} {} ({}){}", if n > 0 { "Exile" } else { "Bounce" }, self.def(it).name, self.name(q), if n > 0 { ", suspended" } else { "" });
         self.leave(i, if n > 0 { How::Exile } else { How::Bounce });
         if n > 0 { if let Some(k) = self.pl[q as usize].gone.iter().rposition(|&x| x == it) { self.pl[q as usize].gone.remove(k); self.pl[q as usize].suspended.push((it, n)) } }
         self.refresh();
-        true
     }
     /// Synthetic Destiny in answer to a sweeper: the creatures that would go are exchanged for new ones, which enter after it.
     pub(super) fn exchanged(&mut self, fx: &'static Fx, c: &Ctx) {
@@ -103,6 +115,11 @@ impl Game {
         self.bf.iter().filter(|m| m.ctrl == q && !m.blank).flat_map(|m| self.def(m.card).r.act.iter().enumerate().filter(|(_, a)| !a.sorcery && Self::exiles_graveyard(a.fx.first())).map(|(k, _)| Action::Ability(m.id, k as u8, 0)))
             .filter(|&a| self.legal(q, a)).collect()
     }
+    /// May this ability of q's exile that player's graveyard? (Hexproof: not if it targets the player.)
+    fn grave_open(&self, q: u8, a: Action, whose: u8) -> bool {
+        let Action::Ability(id, k, _) = a else { return false };
+        whose == q || !self.veiled(whose) || self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::ExileAllGraveyards)))
+    }
     /// Does this get something from a graveyard?
     pub(super) fn raises(fx: &Fx) -> bool {
         matches!(fx, Fx::Raise { .. } | Fx::RaiseTapped { .. } | Fx::RaiseEverything { .. } | Fx::Reanimate | Fx::ReturnDead { .. } | Fx::RegrowAll { .. } | Fx::ReturnTotal { .. } | Fx::NoteDown)
@@ -126,7 +143,7 @@ impl Game {
             let base = after(Action::Pass, q);
             let mut best = (base + 0.5, None);
             for &a in &acts { for whose in 0..self.pl.len() as u8 {
-                if !self.pl[whose as usize].alive || self.pl[whose as usize].gy.is_empty() { continue }
+                if !self.pl[whose as usize].alive || self.pl[whose as usize].gy.is_empty() || !self.grave_open(q, a, whose) { continue }
                 let v = after(a, whose);
                 if v > best.0 { best = (v, Some((a, whose))) }
             } }
@@ -150,7 +167,7 @@ impl Game {
     pub(super) fn grave_broken(&mut self, p: u8) -> bool {
         for q in self.opps(p) {
             if self.over { continue }
-            let Some(&a) = self.grave_answers(q).first() else { continue };
+            let Some(a) = self.grave_answers(q).into_iter().find(|&a| self.grave_open(q, a, p)) else { continue };
             if self.exile_in_response(q, self.deck(p).commander, a, Some((a, p))) && self.pl[p as usize].gy.is_empty() { return true }
         }
         false
@@ -161,12 +178,12 @@ impl Game {
         self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| Self::exiles_graveyard(a.fx.first()))
             && self.opps(p).into_iter().any(|q| self.deck(q).looper && !self.pl[q as usize].endless || self.noter(q))
     }
-    /// The opponent whose graveyard is worth most to exile, and how much.
+    /// The opponent whose graveyard is worth most to exile, of those that can be targeted, and how much.
     pub(crate) fn grave_prey(&self, p: u8) -> Option<(f32, u8)> {
         let w = self.weights(p);
         let mut g = self.shallow();
         g.log = None;
-        self.opps(p).into_iter().filter(|&q| !self.pl[q as usize].gy.is_empty()).map(|q| {
+        self.opps(p).into_iter().filter(|&q| !self.pl[q as usize].gy.is_empty() && !self.veiled(q)).map(|q| {
             let worth = |g: &Game| g.own(q) + g.graveyard(q);
             let had = worth(&g);
             let gy = std::mem::take(&mut g.pl[q as usize].gy);

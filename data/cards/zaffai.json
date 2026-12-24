@@ -28,7 +28,7 @@
 "Expressive Iteration": {"value": 1.3, "spell": [{"do": "split_top"}]},
 "Faithless Looting": {"spell": [{"do": "draw", "n": 2}, {"do": "discard", "n": 2}], "flashback": "{2}{R}", "value": 1.3},
 "Fiery Encore": {"storm": true, "spell": [{"do": "discard_bolt", "to": "creature opp | planeswalker opp"}]},
-"Fiery Fall": {"needs": "#creature >= 1", "spell": [{"do": "damage", "n": 5, "to": "creature opp"}], "cycle": "{1}{R}", "cycle_to": "basic land"},
+"Fiery Fall": {"needs": "#creature opp >= 1", "spell": [{"do": "damage", "n": 5, "to": "creature opp"}], "cycle": "{1}{R}", "cycle_to": "basic land"},
 "Humble Defector": {"act": [{"tap": true, "if": "your_turn", "do": [{"do": "draw", "n": 2}, {"do": "give_away"}]}], "value": 1.5},
 "Inferno Project": {"counters": "gymv#instant | sorcery"},
 "Inspiring Refrain": {"spell": [{"do": "draw", "n": 2}], "exile_after": 3, "act": [{"zone": "hand", "sorcery": true, "cost": "{2}{U}", "do": [{"do": "suspend", "n": 3}]}]},

@@ -1,7 +1,7 @@
 {
- "hidden": true,
  "name": "Alena and Gilanra",
  "commander": "Alena, Kessig Trapper",
+ "partner": "Gilanra, Caller of Wirewood",
  "tribe": "",
  "cards": {
   "Aurora Phoenix": 1,
@@ -26,7 +26,7 @@
   "Exotic Orchard": 1,
   "Fiendish Duo": 1,
   "Fire-Lit Thicket": 1,
-  "Forest": 11,
+  "Forest": 10,
   "Fyndhorn Elves": 1,
   "Game Trail": 1,
   "Garruk's Uprising": 1,

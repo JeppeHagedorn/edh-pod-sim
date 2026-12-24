@@ -469,3 +469,17 @@ fn a_person_casts_it_free_or_not() {
     });
     assert_eq!(t.n(0, "Greater Gargadon"), 0);
 }
+#[test]
+fn a_wheel_is_judged_without_looking_into_the_others_hands() {
+    let gain = |theirs: &str| {
+        let mut t = T::of("loki");
+        t.put(0, "Mountain", 6);
+        t.put(0, LOKI, 1);
+        t.hand(0, "Raphael's Technique");
+        for _ in 0..2 { t.hand(0, "Mountain") }
+        for q in 1..4 { t.put(q, "Mountain", 6); t.0.pl[q as usize].hand = vec![t.c(theirs); 7]; }
+        t.0.ranked(0, vec![Action::Cast(From::Hand(0), 0)])[0].0
+    };
+    let (lands, titans) = (gain("Swamp"), gain("Grave Titan"));
+    assert!((lands - titans).abs() < 0.5, "{lands} {titans}");
+}

@@ -9,6 +9,8 @@ const ROUNDS: usize = 90;
 const SWEEP: usize = 1000;
 /// Cards a loop leaves in the library.
 const KEEP: usize = 15;
+/// And at least, if that takes the last of the opponents' boards.
+const FEW: usize = 5;
 
 impl Game {
     pub(super) fn apply_brago(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -37,6 +39,11 @@ impl Game {
                 let k = if self.depth > 0 {
                     let some = sets[0].iter().any(|&id| self.flick_gain(self.idx(id).unwrap()) > 0.0);
                     if *may && !some { sets.len() - 1 } else { 0 }
+                } else if let Some(blocks) = self.fighting.take() {
+                    // (an attacker that leaves deals no damage)
+                    let w = self.weights(me);
+                    let v = |k: usize| { let mut g = self.probe(); go(&mut g, k); g.settle(); if !g.over { g.fight_on(blocks.as_deref()) } g.score(me, &w) };
+                    (0..sets.len()).map(|k| (k, v(k))).fold((0, f32::MIN), |a, b| if b.1 > a.1 + 0.01 { b } else { a }).0
                 } else if self.active != me || self.ending { self.try_each(me, sets.len(), go) } else {
                     // what the untapped mana still buys counts
                     let w = self.weights(me);
@@ -53,8 +60,11 @@ impl Game {
                 let best = self.choose_perm(me, "Exile which #, with all others of its name?", Some(c.src.card), true, of, |g| {
                     let w = g.weights(me);
                     let v = |i: usize| if g.bf[i].ctrl == me { -g.perm_value(i) } else { (w[g.bf[i].ctrl as usize] + 0.15) * g.perm_value(i) * if g.acid_on(i, me) { 0.05 } else { 1.0 } };
-                    of(g).into_iter().filter(|&i| g.bf[i].ctrl != me)
-                        .map(|i| (i, (0..g.bf.len()).filter(|&j| name(g, j) == name(g, i)).map(v).sum::<f32>())).filter(|x| x.1 > 0.0).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+                    of(g).into_iter().filter(|&i| g.bf[i].ctrl != me && !g.dear(i, me)).filter_map(|i| {
+                        let all = || (0..g.bf.len()).filter(|&j| name(g, j) == name(g, i));
+                        if all().any(|j| g.bf[j].ctrl != me && g.in_turn(j, me).is_none()) { return None }
+                        Some((i, all().map(v).sum::<f32>(), g.in_turn(i, me)?))
+                    }).filter(|x| x.1 > 0.0).map(|x| (x.0, x.1 + x.2)).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
                 });
                 let Some(i) = best.and_then(|i| self.targeted(i, me)) else { return };
                 let card = name(self, i);
@@ -173,8 +183,8 @@ impl Game {
         self.leave_together(ids, How::Exile);
         // they are in exile, a commander in the command zone: take them back out
         back.retain(|&(card, owner, _)| {
+            if self.call_out(owner, card) { return true }
             let q = &mut self.pl[owner as usize];
-            if self.db.decks[q.deck as usize].commander == card && q.cmd_zone { q.cmd_zone = false; return true }
             q.gone.iter().rposition(|&k| k == card).map(|k| q.gone.remove(k)).is_some()
         });
         // together: what counts the others entering is there first, Auras last
@@ -232,12 +242,74 @@ impl Game {
         if may && !out.is_empty() { out.push(vec![]) }
         out
     }
+    /// A creature that enters without being cast is exiled instead (Containment Priest).
+    fn bars(&self, d: &Card) -> bool { self.law & PRIEST != 0 && d.types & CREATURE != 0 }
+    /// Within a loop: a target whose ward would take the mana for the next copy, or that costs too much life. For a ward life is paid for what
+    /// puts the price on the others, not for each of them; for a trigger that punishes the aim (Thunderbreak Regent) down to the last point,
+    /// if the loop has no end: what is left on the battlefield would take more.
+    pub(crate) fn dear(&self, i: usize, p: u8) -> bool {
+        if self.bf[i].ctrl == p || self.is_human(p) { return false }
+        let life = self.pl[p as usize].life - self.owing;
+        // (nor does anybody aim at what costs the last life)
+        if !self.copying { return life <= 12 && self.bite(i, p) >= life }
+        let bite = self.bite(i, p);
+        if bite > 0 && life - bite < if self.no_end == Some(p) { 1 } else { 10 } { return true }
+        let Some((id, k)) = self.trigger_copier(p) else { return false };
+        let (m, d) = (&self.bf[i], self.def(self.bf[i].card));
+        let copy = self.idx(id).map_or(0, |j| self.def(self.bf[j].card).r.act[k].cost.mv());
+        if self.ward_of(i).is_some_and(|w| self.mana_available(p) < w.mv() + copy) { return true }
+        let own = if m.blank { 0 } else { d.r.ward_life };
+        let lent = self.lent_ward(i);
+        if !m.blank && (d.r.ward_poison > 0 || d.r.ward_discard > 0) { return true }
+        own + lent > 0 && (life - bite - own - lent < 10 || lent > 0 && (m.blank || d.r.lend_ward_life.is_none()))
+    }
+    /// The life p loses to triggers when it aims at this (Thunderbreak Regent: 3 for each of its controller's Dragons).
+    pub(crate) fn bite(&self, i: usize, p: u8) -> i32 {
+        let q = self.bf[i].ctrl;
+        if q == p { return 0 }
+        self.bf.iter().filter(|m| m.ctrl == q && !m.blank).flat_map(|m| self.def(m.card).r.trig.iter().filter(|t| t.on == Ev::Targeted).map(move |t| (m, t))).map(|(m, t)| match t.fx.first() {
+            Some(Fx::Damage { n, to: Sel::ThatPlayer, .. } | Fx::LoseLife { n, who: Sel::ThatPlayer }) if self.fits_at(&t.f, i, q, m.id) => self.num(n, &self.ctx(q, self.view(i))).max(0),
+            _ => 0,
+        }).sum()
+    }
+    /// Within p's loop without end the order in which it takes things: first what costs no life, then what makes the others cost it
+    /// (a ward for all first: that is only paid with life to spare, see `dear`), then lands, and at the very end
+    /// what would sweep the whole board in answer to being taken itself (Nevinyrral's Disk). What Reality Acid enchants isn't touched (None): it goes anyway, and the Acid would be lost with it.
+    pub(crate) fn in_turn(&self, i: usize, p: u8) -> Option<f32> {
+        if self.no_end != Some(p) || self.is_human(p) { return Some(if self.copying && !self.is_human(p) { self.armed(i).min(0.0) } else { 0.0 }) }
+        if self.acid_on(i, p) { return None }
+        let (m, r) = (&self.bf[i], &self.def(self.bf[i].card).r);
+        let puts_price = !m.blank && (r.lend_ward_life.is_some() || r.trig.iter().any(|t| t.on == Ev::Targeted));
+        if self.armed(i) < 0.0 { return if self.work_left(p) { None } else { Some(-300.0) } }
+        if m.types & LAND != 0 { return Some(-100.0) }
+        Some(if self.bite(i, p) + self.lent_ward(i) + if m.blank { 0 } else { r.ward_life } == 0 { 500.0 } else if puts_price { if r.lend_ward_life.is_some() { 300.0 } else { 250.0 } } else { 0.0 } + self.armed(i))
+    }
+    /// ... and before the others what its controller could use against the loop in answer to each round (Goblin Bombardment).
+    /// Negative: it would sweep the board.
+    pub(crate) fn armed(&self, i: usize) -> f32 {
+        let m = &self.bf[i];
+        if m.blank { return 0.0 }
+        self.def(m.card).r.act.iter().filter(|a| a.zone == Zone::Battlefield && !(a.tap && m.tapped)).flat_map(|a| &a.fx).map(|x| match x {
+            Fx::Remove { to: Sel::Each(_), .. } | Fx::Damage { to: Sel::Each(_), .. } => -1000.0,
+            Fx::Remove { to: Sel::Target(_), .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } => 200.0,
+            _ => 0.0,
+        // (or drains with each creature that goes: Boggart Mischief)
+        }).chain(self.def(m.card).r.trig.iter().filter(|t| t.on == Ev::Die).flat_map(|t| &t.fx).map(|x| if matches!(x, Fx::LoseLife { who: Sel::Opps, .. } | Fx::Damage { to: Sel::Opps | Sel::AnyTarget, .. } | Fx::Drain { .. }) { 200.0 } else { 0.0 }))
+            .fold(0.0, |a, b| if a < 0.0 || b < 0.0 { a.min(b) } else { a.max(b) })
+    }
+    /// Can p's loop still take something else than such a sweeper?
+    pub(crate) fn work_left(&self, p: u8) -> bool {
+        let theirs: Vec<usize> = (0..self.bf.len()).filter(|&j| self.bf[j].ctrl != p && self.targetable(j, p) && !self.dear(j, p) && !self.acid_on(j, p) && self.armed(j) >= 0.0
+            // (Detention Sphere leaves alone what p has as well)
+            && !self.bf.iter().any(|m| m.ctrl == p && m.card == self.bf[j].card)).collect();
+        !theirs.is_empty() && self.bf.iter().any(|m| m.ctrl == p && (m.exiled.is_empty() || self.exiles_for_good(m.card)) && self.preys(m.id, &|f| theirs.iter().any(|&j| self.fits_at(f, j, p, m.id))))
+    }
     /// Roughly what leaving and returning is worth for a permanent, to its controller.
     pub fn flick_gain(&self, i: usize) -> f32 {
         let m = &self.bf[i];
         let real = m.orig.unwrap_or(m.card);
         let r = self.def(real);
-        if r.token || m.copy || m.myriad { return -9.0 }
+        if r.token || m.copy || m.myriad || self.bars(r) { return -9.0 }
         let p = m.ctrl;
         let w = self.weights(p);
         let creature = m.types & CREATURE != 0;
@@ -317,7 +389,7 @@ impl Game {
     /// Roughly what these effects are worth to p now.
     pub(crate) fn fx_worth(&self, p: u8, src: u32, fxs: &'static [Fx], w: &[f32; 4]) -> f32 {
         let c = self.ctx(p, self.idx(src).map_or_else(|| self.card_view(self.deck(p).commander, p), |i| self.view(i)));
-        let best = |f: &Filter, that: Option<u8>| (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && that.map_or(true, |q| self.bf[i].ctrl == q) && self.targetable(i, p) && self.fits_at(f, i, p, src))
+        let best = |f: &Filter, that: Option<u8>| (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && that.map_or(true, |q| self.bf[i].ctrl == q) && self.targetable(i, p) && self.fits_at(f, i, p, src) && !self.dear(i, p))
             .map(|i| (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i)).fold(0.0, f32::max);
         let left = self.pl[p as usize].library.len();
         fxs.iter().map(|fx| match fx {
@@ -325,7 +397,7 @@ impl Game {
             Fx::Token { n, .. } => 1.4 * self.num(n, &c) as f32,
             Fx::Tutor { gy: false, f, .. } => if self.pl[p as usize].library.iter().any(|&k| self.fits(f, &self.card_view(k, p), p, 0)) { 2.6 } else { 0.0 },
             Fx::Search { .. } => 2.0,
-            Fx::UntapLands { n } => 0.5 * self.bf.iter().filter(|m| m.ctrl == p && m.tapped && m.types & LAND != 0).count().min(*n as usize) as f32,
+            Fx::UntapLands { n } => 0.5 * self.bf.iter().filter(|m| m.ctrl == p && m.tapped && m.types & LAND != 0).count().min(if let Num::Lit(n) = n { *n as usize } else { 6 }) as f32,
             Fx::Remove { to: Sel::Target(f), .. } | Fx::ExileNamesakes { f } => best(f, None),
             Fx::Aim { f, fx, .. } if matches!(fx.first(), Some(Fx::Remove { .. })) => best(f, None),
             Fx::EachOpp { fx } => match fx.first() { Some(Fx::Remove { to: Sel::Defending(f), .. }) => self.opps(p).into_iter().map(|q| best(f, Some(q))).sum(), _ => 1.0 },
@@ -411,7 +483,12 @@ impl Game {
         let stopped = self.countered(q, card, 0);
         self.on_cast(v, q, 0);
         self.stack.pop();
-        if stopped { self.countered_by = None; return }
+        if stopped {
+            self.countered_by = None;
+            // (exiled from the stack, not put into the graveyard)
+            if self.caught(card, q) { let gy = &mut self.pl[q as usize].gy; if let Some(k) = gy.iter().rposition(|&x| x == card) { gy.remove(k); } }
+            return
+        }
         self.flicker(&mine, q, false, true);
         self.refresh();
     }
@@ -454,6 +531,13 @@ impl Game {
             self.refresh();
         }
     }
+    /// Within a loop without end that can wait: not if what goes takes an Aura of this kind with it.
+    pub(super) fn doom_waits(&self) -> bool {
+        let Some(p) = self.no_end.filter(|_| self.depth == 0) else { return false };
+        let acids = |g: &Game| g.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|q| q.doom)).count();
+        let had = acids(self);
+        had > 0 && { let mut g = self.probe(); g.settle(); acids(&g) < had }
+    }
     /// It is about to be sacrificed, or an Aura on it will see to that.
     pub(crate) fn is_doomed(&self, i: usize) -> bool {
         let id = self.bf[i].id;
@@ -476,6 +560,10 @@ impl Game {
     /// A creature that flickers any number of permanents as it connects can attack.
     fn flicker_attacker(&self, p: u8) -> bool {
         self.active == p && self.bf.iter().any(|m| m.ctrl == p && self.can_attack(m) && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::HitSelf && Self::mass_flicker(&t.fx).is_some()))
+    }
+    /// A card that copies triggers, with the attacker whose trigger it is for ready: it is judged together with the attack.
+    pub(crate) fn starts_loop(&self, p: u8, c: CardId) -> bool {
+        self.def(c).r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::CopyTrigger))) && self.trigger_copier(p).is_none() && self.flicker_attacker(p)
     }
     /// p's trigger is about to resolve: copy it?
     pub(super) fn copy_trigger_window(&mut self, q: &Pending, fxs: &'static [Fx]) {
@@ -511,7 +599,7 @@ impl Game {
         let mut c = ctx();
         self.run(fxs, &mut c);
         self.settle();
-        self.copying = false;
+        (self.copying, self.owing) = (false, 0);
         self.queue = rest;
     }
     fn use_copier(&mut self, p: u8) {
@@ -546,7 +634,7 @@ impl Game {
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
         let (mut endless, mut before, mut stale, mut steady, mut spare) = (false, -1, 0, 0, 0);
-        let (mut theirs, mut shrank) = (usize::MAX, 0);
+        let (mut theirs, mut shrank, mut bled) = (usize::MAX, 0, 0);
         for round in 0..SWEEP {
             // (rounds that still take something from an opponent don't count)
             if round - shrank >= limit { break }
@@ -578,9 +666,17 @@ impl Game {
                 });
                 if v[1] < v[0] + 0.3 { break }
             }
-            let left = self.pl[p as usize].library.len();
+            // who draws for every creature that leaves goes home first, or the library is empty before the boards are
+            let home = if endless { self.goes_home(p, f, q.src.id) } else { None };
+            let set = match home {
+                Some((_, by)) => { let mut s = self.loop_core(p, &set, copier); if !s.contains(&by) { s.push(by) } s }
+                None => set,
+            };
+            self.send_home = home.map(|x| x.0);
+            let (left, points) = (self.pl[p as usize].library.len(), self.pl[p as usize].life);
             let was = if self.depth == 0 { let w = self.weights(p); self.score(p, &w) } else { 0.0 };
             let have = self.loop_round(p, &set, copier, under_you);
+            self.send_home = None;
             if self.over { break }
             // as much mana as a round before, twice in a row (a manifested land that comes back face up pays only once), and the copier is ready
             // again: this never has to stop. (With mana to spare the pilot has spent some, that proves nothing.)
@@ -606,12 +702,16 @@ impl Game {
                 // with mana to spare every card counts: some can be cast at once
                 if now >= had && self.score(p, &w) < was + 0.25 && (spare == 0 || self.pl[p as usize].library.len() == left) { stale += 1 } else { stale = 0 }
                 if stale >= 4 { break }
+                // (what opponents answer each round with costs life as well: not to the last point)
+                let life = self.pl[p as usize].life;
+                bled = if life < points { bled + 1 } else { 0 };
+                if self.depth == 0 && bled > 1 && life <= points - life { break }
             }
         }
         if endless && self.depth == 0 { self.loop_counters(p) }
-        self.copying = false;
+        (self.copying, self.owing) = (false, 0);
         self.no_end = None;
-        // (Reality Acid's victims: all at the end, so that nothing that dies takes the Acid with it)
+        // (Reality Acid's victims that had to wait, so that nothing that dies takes the Acid with it)
         if !self.over { self.doom() }
         // whatever is left of the original's targets: those that haven't left
         self.flick_only = Some(targets.into_iter().filter(|&id| self.idx(id).is_some()).collect());
@@ -624,7 +724,7 @@ impl Game {
     /// Within a loop without end one mode is as good as all of them: first everything goes back to its owner's hand.
     pub(crate) fn sweeps(&self, of: &[Vec<Fx>], c: &Ctx) -> Option<usize> {
         let p = self.no_end.filter(|&p| p == c.ctrl && !self.is_human(p))?;
-        of.iter().position(|m| matches!(m.first(), Some(Fx::Remove { how: How::Bounce, to: Sel::Target(f) }) if (0..self.bf.len()).any(|i| self.bf[i].ctrl != p && self.bf[i].types & LAND == 0 && self.targetable(i, p) && self.fits_at(f, i, p, c.src.id))))
+        of.iter().position(|m| matches!(m.first(), Some(Fx::Remove { how: How::Bounce, to: Sel::Target(f) }) if (0..self.bf.len()).any(|i| self.bf[i].ctrl != p && self.bf[i].types & LAND == 0 && self.targetable(i, p) && self.fits_at(f, i, p, c.src.id) && !self.dear(i, p))))
     }
     /// What one round takes along: what copies the trigger, what makes mana, and what gains by it.
     /// None: it would draw too many cards.
@@ -634,7 +734,7 @@ impl Game {
             let m = &self.bf[i];
             if m.ctrl != p || !self.targetable(i, p) || !self.fits_at(f, i, p, src) { continue }
             let d = self.def(m.orig.unwrap_or(m.card));
-            if d.token || m.copy || m.myriad { continue }
+            if d.token || m.copy || m.myriad || self.bars(d) { continue }
             // (what holds others' cards would only give them back and take them again, but for a loop without end)
             if !m.exiled.is_empty() && !(self.no_end == Some(p) && (self.exiles_for_good(m.orig.unwrap_or(m.card)) || self.regrasps(i).is_some())) { continue }
             let gain = self.flick_gain(i);
@@ -643,43 +743,118 @@ impl Game {
             // a creature that grows with each round stays, and what counts double must be there anyway
             let stays = d.r.trig.iter().any(|t| t.on == Ev::ExiledFromField) || d.r.enter_double.is_some();
             let v = if m.id == copier { 1000.0 } else if gain < -8.0 && !mana { continue } else if mana { 500.0 + gain } else if stays { continue } else { gain };
-            if v > 0.0 { all.push((v, m.id)) }
+            // (a round has room for as many as the first: without an end to it, the boards come before cards)
+            if v > 0.0 { all.push((if self.no_end.is_some() && v < 100.0 && self.has_prey(m.id) { v + 100.0 } else { v }, m.id)) }
         }
         all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        all.truncate(most);
-        let mut set: Vec<u32> = all.into_iter().map(|x| x.1).collect();
-        if self.depth > 0 { return Some(set) }
-        // not into an empty library: without what draws, then without the creatures that aren't needed
-        let safe = |set: &[u32]| {
+        let mut all: Vec<u32> = all.into_iter().map(|x| x.1).collect();
+        if self.depth > 0 { all.truncate(most); return Some(all) }
+        // not into an empty library: without what draws, then only what a trial shows to be safe
+        let (left, had) = (self.pl[p as usize].library.len(), self.pl[p as usize].life);
+        let theirs = |g: &Game| g.bf.iter().filter(|m| m.ctrl != p && m.types & LAND == 0 && !g.doomed.contains(&m.id)).count();
+        let (keep, there) = (self.leaves(p), theirs(self));
+        // the cards a round draws, what it takes from opponents and the life after it (None: it can't be paid, or p dies)
+        let round = |set: &[u32]| {
             let mut g = self.probe();
-            g.loop_round(p, set, copier, under_you);
-            let q = &g.pl[p as usize];
-            q.alive && (q.library.len() >= self.leaves(p) || q.library.len() == self.pl[p as usize].library.len())
+            let paid = g.loop_round(p, set, copier, under_you) >= 0;
+            (paid && g.pl[p as usize].alive).then(|| (left.saturating_sub(g.pl[p as usize].library.len()), there.saturating_sub(theirs(&g)), g.pl[p as usize].life))
         };
-        // (somebody makes each card drawn cost life: not down to the last points)
-        let life = |set: &[u32]| { let mut g = self.probe(); g.loop_round(p, set, copier, under_you); g.pl[p as usize].life };
-        let had = self.pl[p as usize].life;
-        // (what takes other cards with each round may be paid for: Thunderbreak Regent deals 3 damage)
-        let takes = |x: &u32| self.idx(*x).is_some_and(|i| self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| match x {
-            Fx::EachOpp { fx } => matches!(fx.first(), Some(Fx::Remove { .. })),
-            x => matches!(x, Fx::Remove { .. } | Fx::ExileNamesakes { .. }),
-        })));
-        if set.iter().any(takes) {
-            let left = life(&set);
-            if left < had && (left < 20 || self.no_end == Some(p)) {
-                let less: Vec<u32> = set.iter().copied().filter(|x| *x == copier || !takes(x)).collect();
-                if life(&less) > left { set = less }
+        let safe = |n: usize| n == 0 || left >= keep + n;
+        // what gives back what it holds (Grasp of Fate) waits until the others have nothing more to take
+        let gives_back = |&x: &u32| self.idx(x).is_some_and(|i| !self.bf[i].exiled.is_empty() && !self.exiles_for_good(self.bf[i].card));
+        if all.iter().any(gives_back) {
+            let rest: Vec<u32> = all.iter().copied().filter(|x| !gives_back(x)).collect();
+            if rest.iter().any(|&x| self.takes(x)) && round(&rest[..most.min(rest.len())]).is_some_and(|r| r.1 > 0) { all = rest }
+        }
+        let mut set = all[..most.min(all.len())].to_vec();
+        // (somebody makes each card drawn cost life: not down to the last points. What a target costs is seen where it is chosen: `dear`)
+        let calm = |life: i32| had >= 20 || life >= had.min(10);
+        let fine = round(&set).filter(|r| safe(r.0));
+        if fine.is_some_and(|r| calm(r.2)) { return Some(set) }
+        let full = set;
+        set = all.into_iter().filter(|&x| x == copier || !self.draws(self.idx(x).unwrap())).collect();
+        let more = set.split_off(most.min(set.len()));
+        if round(&set).is_some_and(|r| safe(r.0) && fine.is_none_or(|f| r.2 > f.2)) { return Some(set) }
+        if fine.is_some() { return Some(full) }
+        // (the draw may come from something else: Angel of Indemnity returns a cantrip, Dour Port-Mage sees creatures leave)
+        let mut out = self.loop_core(p, &set, copier);
+        let mut drawn = round(&out).map(|r| r.0);
+        // what takes from opponents may cost cards, if it gets to the end of their boards
+        let ends = |n: usize, took: usize| took > 0 && left >= FEW + n * there.div_ceil(took);
+        set.extend(more);
+        set.sort_by_key(|&x| !self.takes(x));
+        if !drawn.is_some_and(safe) {
+            // (the creatures that make the mana are what draws)
+            let with = set.iter().copied().filter(|&x| self.takes(x) && !out.contains(&x) && out.len() < most).find_map(|x| {
+                let s: Vec<u32> = out.iter().copied().chain([x]).collect();
+                round(&s).filter(|r| ends(r.0, r.1)).map(|r| (s, r.0))
+            });
+            if let Some((s, n)) = with { (out, drawn) = (s, Some(n)) } else {
+                out.retain(|&x| self.bf[self.idx(x).unwrap()].types & CREATURE == 0);
+                drawn = round(&out).map(|r| r.0).filter(|&n| safe(n));
+                if drawn.is_none() { return None }
             }
         }
-        let calm = |s: &[u32]| had >= 20 || life(s) >= had.min(10);
-        let ok = safe(&set);
-        if ok && calm(&set) { return Some(set) }
-        let full = set.clone();
-        set.retain(|&x| x == copier || !self.draws(self.idx(x).unwrap()));
-        if safe(&set) && (!ok || life(&set) > life(&full)) { return Some(set) }
-        if ok { return Some(full) }
-        set.retain(|&x| self.bf[self.idx(x).unwrap()].types & CREATURE == 0);
-        safe(&set).then_some(set)
+        for x in set {
+            if out.contains(&x) { continue }
+            if out.len() >= most { break }
+            out.push(x);
+            let r = round(&out);
+            let ok = r.is_some_and(|(n, took, _)| safe(n) || drawn.is_some_and(|d| n <= d) || self.takes(x) && ends(n, took));
+            if ok { drawn = r.map(|r| r.0) } else { out.pop(); }
+        }
+        drawn.map(|_| out)
+    }
+    /// What pays for the next copy, and what makes it.
+    fn loop_core(&self, p: u8, set: &[u32], copier: u32) -> Vec<u32> {
+        set.iter().copied().filter(|&x| x == copier || self.idx(x).is_some_and(|i| {
+            let d = self.def(self.bf[i].orig.unwrap_or(self.bf[i].card));
+            self.bf[i].ctrl == p && (d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. } | Fx::Token { .. }))))
+        })).collect()
+    }
+    /// Does it take permanents from opponents as it enters, or by leaving (Reality Acid)?
+    fn takes(&self, id: u32) -> bool { self.preys(id, &|_| true) }
+    /// ... and is there something left for it to take?
+    fn has_prey(&self, id: u32) -> bool {
+        let Some(p) = self.idx(id).map(|i| self.bf[i].ctrl) else { return false };
+        let theirs: Vec<usize> = (0..self.bf.len()).filter(|&j| self.bf[j].ctrl != p && self.targetable(j, p) && !self.dear(j, p) && self.in_turn(j, p).is_some()).collect();
+        self.preys(id, &|f| theirs.iter().any(|&j| self.fits_at(f, j, p, id)))
+    }
+    /// Is one of the filters for what it takes as it enters `ok`? Always for Reality Acid.
+    fn preys(&self, id: u32, ok: &dyn Fn(&Filter) -> bool) -> bool {
+        fn any(fxs: &[Fx], ok: &dyn Fn(&Filter) -> bool) -> bool {
+            fxs.iter().any(|x| match x {
+                Fx::Remove { to: Sel::Target(f) | Sel::Defending(f), .. } | Fx::ExileNamesakes { f } => ok(f),
+                Fx::Aim { f, fx, .. } => ok(f) && any(fx, &|_| true),
+                Fx::Remove { .. } => true,
+                Fx::EachOpp { fx } => any(fx, ok),
+                Fx::Choose { of, .. } => of.iter().any(|o| any(o, ok)),
+                _ => false,
+            })
+        }
+        self.idx(id).map(|i| &self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).r).is_some_and(|r| r.equip.as_ref().is_some_and(|q| q.doom) || r.trig.iter().any(|t| t.on == Ev::EnterSelf && any(&t.fx, ok)))
+    }
+    /// Draws whenever another creature of its controller leaves (Dour Port-Mage): in a loop it can't be left out.
+    fn draws_for_others(&self, c: CardId) -> bool {
+        self.def(c).r.trig.iter().any(|t| t.on == Ev::LeftAlive && t.fx.iter().any(|x| matches!(x, Fx::Draw { .. })))
+    }
+    /// Within a loop without end that takes one permanent after the other, with a card drawn each time and too few of them: who draws, and
+    /// what can return it to its owner's hand (Venser, Aether Channeler).
+    fn goes_home(&self, p: u8, f: &Filter, src: u32) -> Option<(u32, u32)> {
+        if self.depth > 0 { return None }
+        let who = (0..self.bf.len()).find(|&i| self.bf[i].ctrl == p && !self.bf[i].blank && self.draws_for_others(self.bf[i].card) && self.targetable(i, p) && !self.is_commander(&self.bf[i]))?;
+        (0..self.bf.len()).filter(|&i| i != who && self.bf[i].ctrl == p && self.targetable(i, p) && self.fits_at(f, i, p, src)).find_map(|i| {
+            let m = &self.bf[i];
+            let card = m.orig.unwrap_or(m.card);
+            if self.def(card).token || m.copy || m.myriad || self.bars(self.def(card)) || self.draws(i) { return None }
+            let back = |fxs: &'static [Fx]| fxs.iter().find_map(|x| match x { Fx::Remove { how: How::Bounce, to: Sel::Target(f) } => Some(f), _ => None });
+            let to = self.def(card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).find_map(|x| match x {
+                Fx::Choose { of, .. } => of.iter().find_map(|o| back(o)),
+                x => back(std::slice::from_ref(x)),
+            })?;
+            let theirs = (0..self.bf.len()).filter(|&j| self.bf[j].ctrl != p && self.targetable(j, p) && self.fits_at(to, j, p, m.id) && !self.dear(j, p)).count();
+            (theirs > 0 && self.pl[p as usize].library.len() < KEEP + theirs && self.fits_at(&self.allowed(to, card), who, p, m.id)).then_some((self.bf[who].id, m.id))
+        })
     }
     /// Does it draw, whether its controller likes or not, as it is flickered?
     fn draws(&self, i: usize) -> bool {
@@ -691,6 +866,7 @@ impl Game {
     fn wealth(&self, p: u8) -> i32 { self.mana_available(p) }
     /// Taps what comes back untapped, pays for a copy, resolves it and what it triggers. How much mana there is then.
     fn loop_round(&mut self, p: u8, set: &[u32], copier: u32, under_you: bool) -> i32 {
+        self.owing = 0;
         let free = self.float_for(p, set);
         let Some(i) = self.idx(copier) else { return -1 };
         let v = self.view(i);
@@ -772,7 +948,7 @@ impl Game {
     fn untaps(&self, p: u8, set: &[u32]) -> usize {
         set.iter().filter_map(|&x| self.idx(x)).map(|i| {
             let card = self.bf[i].orig.unwrap_or(self.bf[i].card);
-            let n: i32 = self.def(card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).map(|x| if let Fx::UntapLands { n } = x { *n } else { 0 }).sum();
+            let n: i32 = self.def(card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).map(|x| if let Fx::UntapLands { n: Num::Lit(n) } = x { *n } else { 0 }).sum();
             if n == 0 { return 0 }
             (n * (1 + self.enter_rules(&self.view(i)).0[p as usize])) as usize
         }).sum()
@@ -804,7 +980,8 @@ impl Game {
     fn loop_casts(&mut self, p: u8) {
         for _ in 0..12 {
             if self.over || !self.pl[p as usize].alive { return }
-            let acts: Vec<Action> = self.actions(p, true).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).is_some_and(|c| !self.def(c).r.spell.iter().any(|x| matches!(x, Fx::Flicker { later: true, .. }))))).collect();
+            let acts: Vec<Action> = self.actions(p, true).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).is_some_and(|c| !self.def(c).r.spell.iter().any(|x| matches!(x, Fx::Flicker { later: true, .. }))
+                && !(self.draws_for_others(c) && self.pl[p as usize].library.len() < KEEP + self.opp_board(p))))).collect();
             let r = self.ranked(p, acts);
             let all_flash = |a: &Action| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).is_some_and(|c| self.def(c).r.spell.iter().any(|x| matches!(x, Fx::FlashTurn))));
             // with mana to spare: first what lets everything else be cast
@@ -928,19 +1105,24 @@ impl Game {
         let mask = |c: CardId| self.def(c).r.mana.iter().fold(0, |k, a| k | self.makes(p, a));
         self.color_gain(p, mask(back)) > self.color_gain(p, mask(front))
     }
-    pub(super) fn counter_ability(&self, q: u8, v: &View) -> Option<Action> {
-        self.bf.iter().filter(|m| m.ctrl == q && !m.blank).find_map(|m| {
+    pub(super) fn counter_abilities(&self, q: u8, v: &View) -> Vec<Action> {
+        self.bf.iter().filter(|m| m.ctrl == q && !m.blank).filter_map(|m| {
             let k = self.def(m.card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Counter { f, .. }) if self.fits(f, v, q, m.id)))?;
             Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(q, a))
-        })
+        }).collect()
+    }
+    /// The first one that p's spell can't be paid off against.
+    pub(super) fn counter_ability(&self, q: u8, p: u8, v: &View) -> Option<Action> {
+        self.counter_abilities(q, v).into_iter().find(|&a| self.price(a).is_none_or(|n| !self.can_pay(p, &Cost { g: n, ..Cost::default() }, None, 0)))
     }
     /// q counters p's spell with an ability of a permanent (Glen Elendra Archmage).
     pub(super) fn counter_by_ability(&mut self, q: u8, p: u8, card: CardId, x: i32, v: &View) -> bool {
-        let Some(a) = self.counter_ability(q, v) else { return false };
+        let Some(a) = self.counter_ability(q, p, v) else { return false };
         let back = v.types & INSTANT != 0 && self.def(card).r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
         if !(if back { self.wants_back(q) } else { self.wants_counter(q, p, card, x) }) { return false }
         say!(self, "  {} responds:", self.name(q));
+        let (price, by) = (self.price(a), self.source_card(a));
         self.act(q, a);
-        true
+        !self.buys_off(p, price, by)
     }
 }

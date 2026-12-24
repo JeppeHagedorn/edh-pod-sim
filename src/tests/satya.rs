@@ -905,3 +905,19 @@ fn bauble_is_cast_with_the_first_mana_and_used_for_a_land() {
     t.0.main_phase();
     assert_eq!((t.n(0, "Wayfarer's Bauble"), t.0.lands(0)), (0, before + 1));
 }
+#[test]
+fn an_army_without_end_is_big_enough_at_some_point() {
+    // the Miner pays for itself with the Module, and each round makes a Servo
+    let activations = |servos: usize| {
+        let mut t = T::of("satya");
+        for n in ["Aethergeode Miner", "Decoction Module", "Cayth, Famed Mechanist"] { t.put(0, n, 1); }
+        t.put(0, "Servo", servos);
+        t.0.pl[0].energy = 4;
+        t.0.log = Some(vec![]);
+        t.0.main_phase();
+        t.0.log.as_ref().unwrap().iter().filter(|l| l.contains("activate Aethergeode Miner")).count()
+    };
+    assert!(activations(160) <= 3);
+    // (up to 40 tokens the combo makes them all at once)
+    assert!(activations(45) > 3);
+}
