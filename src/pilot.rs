@@ -608,7 +608,7 @@ impl Game {
         let may = |i: usize| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id) && (!matches!(to, Sel::Defending(_)) || self.bf[i].ctrl == c.that)
             && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0)
             && !c.used.contains(&self.bf[i].id) && self.bf[i].tprot & c.src.colors == 0 && (self.side(i) != me || self.bf[i].ctrl == me)
-            && !self.dear(i, me) && if how == How::ExileUntil { self.no_end != Some(me) || !self.acid_on(i, me) && (self.armed(i) >= 0.0 || !self.work_left(me)) } else { self.in_turn(i, me).is_some() }
+            && !self.dear(i, me) && if how == How::ExileUntil { self.no_end != Some(me) || !self.acid_on(i, me) && (self.armed(i, me) >= 0.0 || !self.work_left(me)) } else { self.in_turn(i, me).is_some() }
             // (Grasp of Fate only holds a card until the next round: it isn't worth much life)
             && !(how == How::ExileUntil && self.copying && !self.is_human(me) && self.bite(i, me) > 0 && self.pl[me as usize].life - self.owing - self.bite(i, me) < 20);
         let best = (0..self.bf.len()).filter(|&i| may(i))
@@ -634,7 +634,7 @@ impl Game {
     /// Player p's own Aura will see it sacrificed, or it is about to be.
     pub(crate) fn acid_on(&self, i: usize, p: u8) -> bool {
         let id = self.bf[i].id;
-        self.doomed.contains(&id) || self.bf.iter().any(|a| a.attached == id && a.ctrl == p && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.doom))
+        self.sacrificable(i) && (self.doomed.contains(&id) || self.bf.iter().any(|a| a.attached == id && a.ctrl == p && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.doom)))
     }
     /// `used`: bits of modes that can't be chosen again.
     pub fn pick_mode(&self, of: &'static [Vec<Fx>], used: u32, c: &Ctx) -> Option<usize> {
@@ -712,7 +712,9 @@ impl Game {
         if let Some(i) = self.pick_land_aura(p, q, id) { return i }
         if q.doom {
             return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id) && !self.is_doomed(i))
-                .map(|i| (i, (self.weights(p)[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i) + if self.no_end == Some(p) { self.armed(i) - if self.bf[i].types & LAND != 0 { 100.0 } else { 0.0 } } else { 0.0 })).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+                .map(|i| (i, (self.weights(p)[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i) + if self.no_end == Some(p) { self.armed(i, p) - if self.bf[i].types & LAND != 0 { 100.0 } else { 0.0 } - if self.costly_end(i, p) { 250.0 } else { 0.0 } } else { 0.0 }
+                    // (what can't be sacrificed gains nothing; nor what would take the last life)
+                    - if !self.sacrificable(i) { 1000.0 } else if self.dear(i, p) { 2000.0 } else { 0.0 })).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
         }
         if self.any.wear { return self.aura_target(p, q, id) }
         let help = q.mine || q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);

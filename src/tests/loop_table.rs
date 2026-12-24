@@ -1,14 +1,15 @@
 //! Brago's endless loop against boards made of real decks: what it leaves, card by card and in pairs.
 use super::*;
 
-const TAKERS: [&str; 7] = ["Venser, Shaper Savant", "Riptide Gearhulk", "Aether Channeler", "Reality Acid", "Detention Sphere", "Grasp of Fate", "Skyclave Apparition"];
+pub const TAKERS: [&str; 7] = ["Venser, Shaper Savant", "Riptide Gearhulk", "Aether Channeler", "Reality Acid", "Detention Sphere", "Grasp of Fate", "Skyclave Apparition"];
 const FOES: [[&str; 3]; 12] = [["lathliss", "ghalta", "wort"], ["giada", "gisa", "sai"], ["zaffai", "borg", "satya"], ["gornog", "hermes", "sidisi"], ["hapatra", "alexios", "lightpaws"],
     ["shigeki", "xyris", "loki"], ["magar", "irenicus", "lathliss"], ["wort", "giada", "gornog"], ["lathliss", "lathliss", "wort"], ["satya", "ghalta", "gisa"], ["sidisi", "borg", "hapatra"], ["irenicus", "lightpaws", "sai"]];
 
 /// Nonland permanents and lands left to the opponents, and the life left (-99: dead).
-pub fn left(cards: &[&str], foes: usize, life: i32) -> (usize, usize, i32) {
+pub fn left(cards: &[&str], foes: usize, life: i32) -> (usize, usize, i32) { left_of(cards, FOES[foes], foes, life) }
+/// `pick`: which ten cards of each deck are on the battlefield.
+pub fn left_of(cards: &[&str], f: [&str; 3], pick: usize, life: i32) -> (usize, usize, i32) {
     let k = |s: &str| db().decks.iter().position(|d| d.slug == s).unwrap();
-    let f = FOES[foes];
     let mut g = Game::new(db(), set(), &[k("brago"), k(f[0]), k(f[1]), k(f[2])], 7);
     g.turn = 41;
     let mut t = T(g);
@@ -19,9 +20,9 @@ pub fn left(cards: &[&str], foes: usize, life: i32) -> (usize, usize, i32) {
         names.sort();
         names.dedup();
         // (another ten for each table, the same ones for every version)
-        let step = 1 + (foes * 5 + q as usize * 3) % 7;
+        let step = 1 + (pick * 5 + q as usize * 3) % 7;
         let n = names.len();
-        let mut at = foes * 11 + q as usize;
+        let mut at = pick * 11 + q as usize;
         for _ in 0..10 { at += step; t.put(q, names[at % n], 1); }
         t.put(q, &db().cards[d.commander as usize].name, 1);
         t.put(q, "Goblin 1/1", 2);
@@ -48,6 +49,6 @@ fn loop_table() {
         let cards: Vec<&str> = if a == b { vec![TAKERS[a]] } else { vec![TAKERS[a], TAKERS[b]] };
         let t0 = std::time::Instant::now();
         let (n, l, life_left) = left(&cards, foes, life);
-        println!("ROW {foes} {life} {a}{b} {n} {l} {life_left} {}", t0.elapsed().as_millis());
+        println!("\nROW {foes} {life} {a}{b} {n} {l} {life_left} {}", t0.elapsed().as_millis());
     } } } }
 }

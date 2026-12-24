@@ -84,28 +84,32 @@ impl Game {
             let Some(k) = self.pl[q as usize].hand.iter().position(|&h| self.def(h).r.before_end) else { continue };
             let a = Action::Cast(From::Hand(k), 0);
             if !self.legal(q, a) { continue }
-            let w = self.weights(q);
-            let after = |cast: bool| {
-                let mut g = self.probe();
-                let mut new = vec![];
-                if cast {
-                    let from = g.next_id;
-                    g.act(q, a);
-                    g.settle();
-                    // (a trial looks at once at what comes: it isn't there yet)
-                    while let Some(k) = g.bf.iter().position(|m| m.id >= from && m.ctrl == q) { new.push(g.bf.remove(k)) }
-                }
-                g.apply(fx, &mut Game::again(c));
-                g.settle();
-                g.bf.append(&mut new);
-                g.refresh();
-                g.score(q, &w)
-            };
-            if after(true) > after(false) + 0.3 {
+            if self.exchange_gains(q, a, &|g| g.apply(fx, &mut Game::again(c))) {
                 say!(self, "  {} responds:", self.name(q));
                 self.act(q, a);
             }
         }
+    }
+    /// Is q better off with new creatures, cast before `kill`?
+    pub(super) fn exchange_gains(&self, q: u8, a: Action, kill: &dyn Fn(&mut Game)) -> bool {
+        let w = self.weights(q);
+        let after = |cast: bool| {
+            let mut g = self.probe();
+            let mut new = vec![];
+            if cast {
+                let from = g.next_id;
+                g.act(q, a);
+                g.settle();
+                // (a trial looks at once at what comes: it isn't there yet)
+                while let Some(k) = g.bf.iter().position(|m| m.id >= from && m.ctrl == q) { new.push(g.bf.remove(k)) }
+            }
+            kill(&mut g);
+            g.settle();
+            g.bf.append(&mut new);
+            g.refresh();
+            g.score(q, &w)
+        };
+        after(true) > after(false) + 0.3
     }
 
     // ---- graveyards

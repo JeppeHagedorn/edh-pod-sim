@@ -162,7 +162,9 @@ impl Game {
             };
             let Some(a) = self.human_answer(q, &title, by.map(|b| b.0), true, |g| g.rescues(q, &left), |g, acts| g.best_rescue(q, &left, &acts[1..], kill)) else { break };
             let was: Vec<(bool, u64)> = left.iter().map(|&x| self.idx(x).map_or((false, 0), |i| (true, self.bf[i].kw))).collect();
-            let sac = self.is_last_use(a);
+            // (one that gets out of the way of a sweeper leaves the others)
+            let one = sweep && matches!(a, Action::Ability(s, k, _) if self.idx(s).and_then(|i| self.act_at(i, k)).is_some_and(|b| left.iter().any(|&x| self.lifts(q, s, b, x))));
+            let sac = one || self.is_last_use(a);
             let before = self.stamp(q);
             self.rescue(q, a, &left);
             (self.doom, self.hurt, self.sweep, self.src_of, self.by_spell, self.by_colors) = (doom, hurt, sweep, src_of, by_spell, by_colors);
@@ -192,6 +194,24 @@ impl Game {
     }
     fn flickers(&self, card: CardId) -> bool { self.def(card).r.spell.iter().any(|x| matches!(x, Fx::Flicker { .. })) }
     fn whisks(&self, card: CardId) -> bool { matches!(self.def(card).r.spell.first(), Some(Fx::SuspendTarget { .. })) || matches!(self.def(card).r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }])) }
+    fn exchanges(&self, card: CardId) -> bool { self.def(card).r.before_end && self.def(card).r.spell.iter().any(|x| matches!(x, Fx::MassPolymorph { .. })) }
+    /// Does ability `a` of q's permanent s take permanent x of q's off the battlefield, to come back or to hand?
+    fn lifts(&self, q: u8, s: u32, a: &Act, x: u32) -> bool {
+        let Some(i) = self.idx(x) else { return false };
+        let m = &self.bf[i];
+        if self.def(m.orig.unwrap_or(m.card)).token || m.copy { return false }
+        let own = s == x;
+        // (back to hand is no way out of being returned to hand)
+        let hand = !(self.sweep && self.doom == Some(How::Bounce));
+        match a.fx.first() {
+            Some(Fx::Blink) => own,
+            Some(Fx::Remove { how: How::Bounce, to: Sel::Src }) => own && hand,
+            Some(Fx::BounceOwn { f }) => !own && hand && self.fits(f, &self.view(i), q, s),
+            // (mapped as an opponent's, for the pilot's sake)
+            Some(Fx::Remove { how: How::Bounce, to: Sel::Target(f) }) => !own && hand && a.sac && self.targetable(i, q) && self.fits(&self.allowed(f, self.bf[self.idx(s).unwrap()].card), &self.view(i), q, s),
+            _ => false,
+        }
+    }
     fn rescues(&self, q: u8, ids: &[u32]) -> Vec<Action> {
         let mut out = self.last_uses(q, ids);
         // (protection from an ability is for what is aimed at: `sheltered`, below)
@@ -212,25 +232,19 @@ impl Game {
             at.dedup();
             out.extend(at.into_iter().map(|k| Action::Cast(From::Hand(k), 0)));
         }
-        if let ([id], false) = (ids, self.sweep) {
-            let i = self.idx(*id).unwrap();
-            if real(i) {
-                let v = self.view(i);
-                for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
-                    for (k, a) in self.def(m.card).r.act.iter().enumerate() {
-                        let own = m.id == *id;
-                        let ok = match a.fx.first() {
-                            Some(Fx::Blink | Fx::Remove { how: How::Bounce, to: Sel::Src }) => own,
-                            Some(Fx::BounceOwn { f }) => !own && self.fits(f, &v, q, m.id),
-                            Some(Fx::Remove { how: How::Bounce, to: Sel::Target(_) }) => !own && a.sac,
-                            _ => false,
-                        };
-                        if ok && self.legal(q, Action::Ability(m.id, k as u8, 0)) { out.push(Action::Ability(m.id, k as u8, 0)) }
-                    }
-                }
+        // an ability that takes it out of the way (of a sweeper: one of them)
+        for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
+            for (k, a) in self.def(m.card).r.act.iter().enumerate() {
+                // (what goes with the others and can be sacrificed for this is among the last uses)
+                let there = |a: &Action| matches!(*a, Action::Ability(x, j, _) if x == m.id && j == k as u8);
+                if !out.iter().any(there) && ids.iter().any(|&x| self.lifts(q, m.id, a, x)) && self.legal(q, Action::Ability(m.id, k as u8, 0)) { out.push(Action::Ability(m.id, k as u8, 0)) }
             }
-            if self.any.wear { out.extend(self.sheltered(*id, true).map(|x| x.0)) }
         }
+        // all creatures exchanged for new ones (Synthetic Destiny)
+        if self.sweep && ids.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0)) {
+            out.extend((0..h.len()).filter(|&k| self.exchanges(h[k])).map(|k| Action::Cast(From::Hand(k), 0)).filter(|&a| self.legal(q, a)));
+        }
+        if let ([id], false, true) = (ids, self.sweep, self.any.wear) { out.extend(self.sheltered(*id, true).map(|x| x.0)) }
         out.extend(self.perches(q));
         // what protects: each card for everything if it covers everything, else for each of the best
         let dark = self.aiming || self.by_spell && self.by_colors & 6 != 0;
@@ -279,7 +293,10 @@ impl Game {
                 Action::Protect(_, x) => x == best && value >= 5.0,
                 Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { ids.iter().filter_map(|&x| self.idx(x)).map(|i| self.perm_value(i)).sum::<f32>() >= 6.0 } else { value >= 5.0 },
                 Action::Cast(From::Hand(k), _) if self.whisks(self.pl[q as usize].hand[k]) => self.whiskers(q, best).iter().any(|x| x.0 == k && value >= if x.1 > 0 { 7.0 } else { 5.0 }),
+                Action::Cast(From::Hand(k), _) if self.exchanges(self.pl[q as usize].hand[k]) => kill.is_some_and(|f| self.exchange_gains(q, a, f)),
                 Action::Cast(..) => ids.iter().any(|&x| self.worth_rebound(q, x, a)),
+                // (from a sweeper only the best is worth it, as for the pilot)
+                Action::Ability(id, k, _) if self.sweep => value >= 5.0 && self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| self.lifts(q, id, a, best)),
                 Action::Ability(id, ..) => id == best || value >= 6.0,
                 _ => false,
             };
@@ -304,6 +321,7 @@ impl Game {
                 let i = if of.len() == 1 { Some(of[0]) } else { self.choose_perm(q, "Which one gets out of the way?", None, false, |_| of.clone(), |g| of.iter().copied().max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))) };
                 if let Some(i) = i { let id = self.bf[i].id; self.whisk(q, k, id) }
             }
+            Action::Cast(From::Hand(k), _) if self.exchanges(self.pl[q as usize].hand[k]) => { say!(self, "  {} responds:", self.name(q)); self.act(q, a) }
             Action::Cast(..) => {
                 // the one that comes back
                 let of: Vec<usize> = ids.iter().filter_map(|&x| self.idx(x)).filter(|&i| self.bf[i].types & CREATURE != 0 && !self.def(self.bf[i].card).token).collect();
@@ -316,7 +334,11 @@ impl Game {
             Action::Ability(s, k, _) => {
                 let ab = self.idx(s).and_then(|i| self.act_at(i, k)).unwrap();
                 match ab.fx.first() {
-                    Some(Fx::BounceOwn { .. } | Fx::Remove { how: How::Bounce, to: Sel::Target(_) }) if s != best && !self.is_last_use(a) => self.bounce_with(q, s, ab, best),
+                    Some(Fx::BounceOwn { .. } | Fx::Remove { how: How::Bounce, to: Sel::Target(_) }) if ids.iter().any(|&x| self.lifts(q, s, ab, x)) => {
+                        let of: Vec<usize> = ids.iter().filter(|&&x| self.lifts(q, s, ab, x)).filter_map(|&x| self.idx(x)).collect();
+                        let i = if of.len() == 1 { Some(of[0]) } else { self.choose_perm(q, "Which one gets out of the way?", None, false, |_| of.clone(), |g| of.iter().copied().max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))) };
+                        if let Some(i) = i.filter(|_| !self.over) { let id = self.bf[i].id; self.bounce_with(q, s, ab, id) }
+                    }
                     Some(Fx::Shelter { .. }) => { self.shelter(best, true); }
                     _ => {
                         say!(self, "  {} responds:", self.name(q));
