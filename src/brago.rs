@@ -37,6 +37,11 @@ impl Game {
                 let k = if self.depth > 0 {
                     let some = sets[0].iter().any(|&id| self.flick_gain(self.idx(id).unwrap()) > 0.0);
                     if *may && !some { sets.len() - 1 } else { 0 }
+                } else if let Some(blocks) = self.fighting.take() {
+                    // (an attacker that leaves deals no damage)
+                    let w = self.weights(me);
+                    let v = |k: usize| { let mut g = self.probe(); go(&mut g, k); g.settle(); if !g.over { g.fight_on(blocks.as_deref()) } g.score(me, &w) };
+                    (0..sets.len()).map(|k| (k, v(k))).fold((0, f32::MIN), |a, b| if b.1 > a.1 + 0.01 { b } else { a }).0
                 } else if self.active != me || self.ending { self.try_each(me, sets.len(), go) } else {
                     // what the untapped mana still buys counts
                     let w = self.weights(me);
@@ -232,12 +237,27 @@ impl Game {
         if may && !out.is_empty() { out.push(vec![]) }
         out
     }
+    /// A creature that enters without being cast is exiled instead (Containment Priest).
+    fn bars(&self, d: &Card) -> bool { self.law & PRIEST != 0 && d.types & CREATURE != 0 }
+    /// Within a loop: a target whose ward would take the mana for the next copy, or too much life. Life is paid for what puts the price on
+    /// the others, not for each of them.
+    pub(crate) fn dear(&self, i: usize, p: u8) -> bool {
+        if !self.copying || self.bf[i].ctrl == p || self.is_human(p) { return false }
+        let Some((id, k)) = self.trigger_copier(p) else { return false };
+        let (m, d) = (&self.bf[i], self.def(self.bf[i].card));
+        let copy = self.idx(id).map_or(0, |j| self.def(self.bf[j].card).r.act[k].cost.mv());
+        if self.ward_of(i).is_some_and(|w| self.mana_available(p) < w.mv() + copy) { return true }
+        let own = if m.blank { 0 } else { d.r.ward_life };
+        let lent = self.lent_ward(i);
+        if !m.blank && (d.r.ward_poison > 0 || d.r.ward_discard > 0) { return true }
+        own + lent > 0 && (self.pl[p as usize].life - own - lent < 10 || lent > 0 && (m.blank || d.r.lend_ward_life.is_none()))
+    }
     /// Roughly what leaving and returning is worth for a permanent, to its controller.
     pub fn flick_gain(&self, i: usize) -> f32 {
         let m = &self.bf[i];
         let real = m.orig.unwrap_or(m.card);
         let r = self.def(real);
-        if r.token || m.copy || m.myriad { return -9.0 }
+        if r.token || m.copy || m.myriad || self.bars(r) { return -9.0 }
         let p = m.ctrl;
         let w = self.weights(p);
         let creature = m.types & CREATURE != 0;
@@ -288,7 +308,7 @@ impl Game {
     /// Roughly what these effects are worth to p now.
     pub(crate) fn fx_worth(&self, p: u8, src: u32, fxs: &'static [Fx], w: &[f32; 4]) -> f32 {
         let c = self.ctx(p, self.idx(src).map_or_else(|| self.card_view(self.deck(p).commander, p), |i| self.view(i)));
-        let best = |f: &Filter, that: Option<u8>| (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && that.map_or(true, |q| self.bf[i].ctrl == q) && self.targetable(i, p) && self.fits_at(f, i, p, src))
+        let best = |f: &Filter, that: Option<u8>| (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && that.map_or(true, |q| self.bf[i].ctrl == q) && self.targetable(i, p) && self.fits_at(f, i, p, src) && !self.dear(i, p))
             .map(|i| (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i)).fold(0.0, f32::max);
         let left = self.pl[p as usize].library.len();
         fxs.iter().map(|fx| match fx {
@@ -453,6 +473,10 @@ impl Game {
     fn flicker_attacker(&self, p: u8) -> bool {
         self.active == p && self.bf.iter().any(|m| m.ctrl == p && self.can_attack(m) && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::HitSelf && Self::mass_flicker(&t.fx).is_some()))
     }
+    /// A card that copies triggers, with the attacker whose trigger it is for ready: it is judged together with the attack.
+    pub(crate) fn starts_loop(&self, p: u8, c: CardId) -> bool {
+        self.def(c).r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::CopyTrigger))) && self.trigger_copier(p).is_none() && self.flicker_attacker(p)
+    }
     /// p's trigger is about to resolve: copy it?
     pub(super) fn copy_trigger_window(&mut self, q: &Pending, fxs: &'static [Fx]) {
         let p = q.ctrl;
@@ -598,7 +622,7 @@ impl Game {
     /// Within a loop without end one mode is as good as all of them: first everything goes back to its owner's hand.
     pub(crate) fn sweeps(&self, of: &[Vec<Fx>], c: &Ctx) -> Option<usize> {
         let p = self.no_end.filter(|&p| p == c.ctrl && !self.is_human(p))?;
-        of.iter().position(|m| matches!(m.first(), Some(Fx::Remove { how: How::Bounce, to: Sel::Target(f) }) if (0..self.bf.len()).any(|i| self.bf[i].ctrl != p && self.bf[i].types & LAND == 0 && self.targetable(i, p) && self.fits_at(f, i, p, c.src.id))))
+        of.iter().position(|m| matches!(m.first(), Some(Fx::Remove { how: How::Bounce, to: Sel::Target(f) }) if (0..self.bf.len()).any(|i| self.bf[i].ctrl != p && self.bf[i].types & LAND == 0 && self.targetable(i, p) && self.fits_at(f, i, p, c.src.id) && !self.dear(i, p))))
     }
     /// What one round takes along: what copies the trigger, what makes mana, and what gains by it.
     /// None: it would draw too many cards.
@@ -609,7 +633,7 @@ impl Game {
             if m.ctrl != p || !self.targetable(i, p) || !self.fits_at(f, i, p, src) { continue }
             let d = self.def(m.orig.unwrap_or(m.card));
             // (what holds others' cards would only give them back and take them again)
-            if d.token || m.copy || m.myriad || !m.exiled.is_empty() { continue }
+            if d.token || m.copy || m.myriad || !m.exiled.is_empty() || self.bars(d) { continue }
             let gain = self.flick_gain(i);
             // (Dour Port-Mage and what makes face-down creatures draw as well, but that is seen below)
             let mana = d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. })));

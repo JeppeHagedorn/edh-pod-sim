@@ -229,3 +229,19 @@
     repairs of rules and plays, not as gains.
   - An index into `bf` is stale after any payment: a Treasure spent moves the others up. `targeted_by` looks the target up again after ward and after the price for aiming (it crashed twice in some 13000 games of
     random pods before).
+- Searches for combo pieces (`rare_gain` in `src/combos.rs`, `RARE` in `src/morph.rs`): how much likelier the card makes a combo in the rounds left, from the cards of the library
+  that could fill each gap, so that one of two trigger copiers goes before the ninth rock, but Sol Ring first while nothing is there. Paired, 95%: Hapatra +1.1 +- 0.4 (9,000 games),
+  Brago +0.7 +- 0.5 (12,000, by blocks of seeds +1.0, -0.1, +1.3; nothing in pods with Ghalta, Light-Paws and Wort on fresh seeds), Wort and Alexios nothing. Weight 50 to 200: no better. Tried and dropped: the same for the best of
+  N cards looked at and searches onto the battlefield (0 to +0.2), for discards (`combo_keep` already keeps pieces: not one winner changed), for a search that finds a search (-0.2).
+- Removal (`removal_for_mana`, `src/pilot.rs`): a removal spell of three mana or less isn't cast on a small creature that makes mana, unless that is a commander or a combo piece,
+  or it opens the way: the attack after it kills somebody, or brings `OPENS` more than without it, and that counts for the spell (without this exception it threw away wins behind a lone Elf).
+  Before the exception, nine decks with such spells, 24,000 games seen from their seat: 46 won, 26 lost (+0.08 +- 0.07 points). Dropped: any small creature (Giada -0.4 +- 0.4), and a removal
+  spell worth 3 or 6 more in hand whatever it takes (Brago 0.0 +- 0.7, Sidisi +0.6 +- 0.8, Borg and Gisa nothing).
+- What a second reading of Brago found (`src/tests/brago.rs`, at the end):
+  - Under a Containment Priest creatures aren't flickered (`bars`). Within a loop `dear` leaves out targets whose ward would take the mana for the next copy, and pays life only for what puts a price on the others.
+  - What copies the trigger is judged together with the attack that needs it (`starts_loop`), so it is cast before a big creature.
+  - `fighting`: a flicker cast in combat chooses its target by how that fight ends. The trial of the spell and the choice as it resolves must look at the same thing: Cloudshift was weighed on another
+    creature and then took the attacking Brago out of combat, with the loop ready.
+- A removal spell that the mapping aims at opponents only has `needs` for a target of theirs: without one it could be cast for its life, its storm count or its token.
+- In somebody else's trial a player decides about a wheel by the number of its cards (`joins_wheel`), and its hand only gets longer, or the pilot would look into it. (Older and still so: `own` values an
+  opponent's hand card by card. That cancels out as long as a play leaves the hand alone, but not when it changes what the hand can do: 2 to 8% of the attacks change with the hands of the others.)

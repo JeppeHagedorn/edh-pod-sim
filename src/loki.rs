@@ -297,14 +297,15 @@ impl Game {
     }
 
     // ---- effects
-    /// Would p rather have n new cards than this hand? From what p itself knows.
-    fn joins_wheel(&self, p: u8, n: i32, burn: i32) -> bool {
+    /// Would p rather have n new cards than this hand? From what p itself knows. In somebody else's trial (`by`: who tries it): from the number of its cards.
+    fn joins_wheel(&self, p: u8, n: i32, burn: i32, by: u8) -> bool {
         let q = &self.pl[p as usize];
         if q.library.len() as i32 <= n + 3 || burn > 0 && q.life <= burn { return false }
         let mana = self.mana_available(p).max(self.lands(p));
         let mut lands = self.lands(p);
         let hand: f32 = q.hand.iter().map(|&c| { let v = self.hand_value(p, c, lands, mana); if self.def(c).types & LAND != 0 { lands += 1 } v }).sum();
         let new = 1.75 * n as f32 - if burn > 0 { life_value(q.life) - life_value(q.life - burn) } else { 0.0 };
+        let hand = if self.depth > 0 && p != by { 1.5 * q.hand.len() as f32 } else { hand };
         new > hand + 0.5
     }
     pub(super) fn apply_loki(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -365,14 +366,17 @@ impl Game {
                     let q = (self.active + k) % all;
                     if !self.pl[q as usize].alive { continue }
                     let burn = if q == me { 0 } else { *burn };
-                    if self.choose_may(q, &title, about, |g| g.joins_wheel(q, *n, burn)) { yes.push(q) }
+                    if self.choose_may(q, &title, about, |g| g.joins_wheel(q, *n, burn, me)) { yes.push(q) }
                 }
+                // (in a trial the others' hands stay unseen: they only get longer)
+                let trial = self.depth > 0;
                 for &q in &yes {
                     let k = self.pl[q as usize].hand.len();
+                    if trial && q != me { continue }
                     say!(self, "    {} discards {k} cards and draws {n}", self.name(q));
                     self.discard(q, k);
                 }
-                for &q in &yes { self.draw(q, *n) }
+                for &q in &yes { let had = if trial && q != me { self.pl[q as usize].hand.len() as i32 } else { 0 }; self.draw(q, (*n - had).max(0)) }
                 if *burn > 0 { for q in yes { if q != me { say!(self, "    {burn} damage to {}", self.name(q)); self.dmg_player(q, *burn, &c.src, false) } } }
             }
             Fx::Pierce => self.pl[me as usize].pierce = true,

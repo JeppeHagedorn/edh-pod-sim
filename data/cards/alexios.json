@@ -56,7 +56,7 @@
 "Two-Handed Axe": {"equip": {"cost": "{1}{R}"}, "adventure_half": ["Sweeping Cleave", "{1}{R}"], "trig": [{"on": "attack", "f": "bearer", "do": [{"do": "pump", "p": "it.power", "to": "it"}]}], "value": 3, "play": "Sweeping Cleave is only cast after blocks, always on the most dangerous attacker of its player"},
 "Umezawa's Jitte": {"equip": {"cost": "{2}"}, "trig": [{"on": "dealt_combat", "f": "bearer", "do": [{"do": "charge", "n": 2}]}], "act": [{"charge": 1, "combat": true, "do": [{"do": "pump", "p": 2, "t": 2, "to": "bearer"}]}, {"charge": 1, "do": [{"do": "shrink", "f": "creature"}]}, {"charge": 1, "do": [{"do": "life", "n": 2}]}], "value": 3.5, "play": "+2/+2 only after blocks; -1/-1 only on opponents' creatures"},
 "Valakut, the Molten Pinnacle": {"tapped": true, "mana": [{"n": 1, "c": "R"}], "trig": [{"on": "enter", "f": "Mountain you", "if": "#Mountain you >= 6", "do": [{"do": "damage", "n": 3, "to": "any_target"}]}]},
-"Wild Magic Surge": {"spell": [{"do": "remove", "how": "destroy", "to": "opp"}, {"do": "reveal_until", "who": "its_controller", "alike": true, "bottom": true}]},
+"Wild Magic Surge": {"needs": "#opp >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "opp"}, {"do": "reveal_until", "who": "its_controller", "alike": true, "bottom": true}]},
 "Zephyr Boots": {"equip": {"cost": "{2}", "kw": "flying"}, "trig": [{"on": "hit", "f": "bearer", "do": [{"do": "draw"}, {"do": "discard"}]}], "value": 2.8}
 },
 "combos": [

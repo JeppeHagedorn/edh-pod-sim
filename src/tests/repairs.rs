@@ -385,3 +385,19 @@ fn a_ward_paid_with_treasures_still_finds_its_creature() {
     t.cast(0);
     assert_eq!((t.n(0, "Treasure"), t.n(1, "Spinewoods Armadillo")), (0, 0), "{:?}", t.0.log);
 }
+#[test]
+fn removal_is_not_cast_without_a_target() {
+    for (deck, spell) in [("magar", "Terminate"), ("magar", "Bedevil"), ("borg", "Bitter Triumph"), ("lathliss", "Abrade"), ("giada", "Swords to Plowshares"), ("giada", "Invoke the Divine"),
+                          ("gisa", "Tendrils of Corruption"), ("hapatra", "Bogslither's Embrace"), ("borg", "Anguished Unmaking")] {
+        let mut t = T::of(deck);
+        for land in ["Swamp", "Mountain", "Plains", "Forest"] { t.put(0, land, 4); }
+        t.put(0, "Goblin Wardriver", 1);
+        t.hand(0, "Mountain");
+        t.hand(0, spell);
+        let casts = |t: &T| t.0.actions(0, false).into_iter().any(|a| matches!(a, Action::Cast(From::Hand(1), _)));
+        assert!(!casts(&t), "{spell} without a target");
+        t.put(1, "Goblin Wardriver", 1);
+        t.put(1, "Dragon Tempest", 1);
+        assert!(casts(&t), "{spell}");
+    }
+}

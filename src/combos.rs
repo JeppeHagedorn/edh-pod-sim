@@ -113,6 +113,34 @@ impl Game {
         }).fold(0.0, f32::max);
         value(true) - value(false)
     }
+    /// The chance that a combo comes together in what is left of the game: of each piece that isn't there, the cards of the library that would do
+    /// (a player knows its deck list) against those still to be drawn. `with`: with this card in hand.
+    fn chance(&self, p: u8, k: usize, with: Option<CardId>) -> f32 {
+        let q = &self.pl[p as usize];
+        let rounds = (9.5 - self.turn as f32 / self.pl.len() as f32).max(1.5);
+        let share = 1.7 * rounds / q.library.len().max(1) as f32;
+        self.db.combos[k].need.iter().map(|n| {
+            let has = |z: Spot_| n.zones.contains(&z);
+            if has(Spot_::Library) { return 1.0 }
+            let top = has(Spot_::Top);
+            let held = n.cards.iter().filter(|&&c| {
+                if top { return self.top_known(p) && q.library.last() == Some(&c) }
+                with == Some(c) || q.hand.contains(&c) || self.at_home(p).into_iter().any(|x| x.1 == c) || has(Spot_::Grave) && q.gy.contains(&c)
+                    || self.bf.iter().any(|m| m.card == c && !m.blank && (m.ctrl == p || has(Spot_::Owned) && m.owner == p))
+            }).count();
+            if held >= n.count { return 1.0 }
+            let left = q.library.iter().filter(|c| n.cards.contains(c)).count() as f32 - with.is_some_and(|c| n.cards.contains(&c) && q.library.contains(&c)) as u8 as f32;
+            let m = left * share;
+            let none = (-m).exp();
+            if n.count - held == 1 { 1.0 - none } else { 1.0 - none * (1.0 + m) }
+        }).product()
+    }
+    /// How much likelier this card in hand makes a combo, times what it is worth (1: a certain win for a combo worth 9): most for a piece that few other
+    /// cards can stand in for.
+    pub(crate) fn rare_gain(&self, p: u8, card: CardId) -> f32 {
+        self.deck(p).combos.iter().copied().filter(|&k| self.db.combos[k].need.iter().any(|n| n.cards.contains(&card)))
+            .map(|k| self.db.combos[k].worth / 9.0 * (self.chance(p, k, Some(card)) - self.chance(p, k, None))).fold(0.0, f32::max)
+    }
     /// What losing this card from hand would cost, as a piece.
     pub(crate) fn combo_keep(&self, p: u8, card: CardId) -> f32 {
         let has = |n: &Need| n.cards.contains(&card);

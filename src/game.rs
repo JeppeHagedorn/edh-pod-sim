@@ -704,6 +704,8 @@ pub struct Game {
     pub comeback: Vec<(CardId, u8, u8)>,
     /// what the next flicker is for: only these permanents
     flick_only: Option<Vec<u32>>,
+    /// a trick is being cast in a fight with these blocks (None: before blocks): what it chooses is judged after the fight
+    pub(crate) fighting: Option<Option<Vec<(u32, u8, Vec<u32>)>>>,
     /// a card in the active player's hand that waits for the second main phase: its mana isn't for tricks in combat
     pub(crate) awaits: Option<CardId>,
     /// copies of a trigger resolve: what triggers now isn't copied
@@ -983,7 +985,7 @@ impl Game {
             law: 0, place: None, casting: false, aura_to: None, aura_color: None, src_of: None, doom: None, sweep: false, hurt: 0, peril: None,
             by_colors: 0, aiming: false, wane_to: None, infested: 0, oak_steps: 0,
             freed: vec![], snatched: None, aim_covered: false, only_snatch: false,
-            doomed: vec![], comeback: vec![], flick_only: None, awaits: None, copying: false, sweeping: false, flicks: 0,
+            doomed: vec![], comeback: vec![], flick_only: None, fighting: None, awaits: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![],
             // --- xyris
             step_draw: None, wondrous: false, husk_now: false, aim_sel: None,
@@ -1029,7 +1031,7 @@ impl Game {
             // --- xyris
             step_draw: self.step_draw, wondrous: self.wondrous, husk_now: false, aim_sel: None,
             freed: self.freed.clone(), snatched: None, aim_covered: self.aim_covered, only_snatch: false,
-            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, awaits: None, copying: self.copying, sweeping: false, flicks: 0,
+            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, fighting: None, awaits: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(),
             // --- magar
             searched: self.searched, tried: if self.depth == 0 { 0 } else { self.tried }, deaths: self.deaths, tossed: self.tossed, buries: self.buries,

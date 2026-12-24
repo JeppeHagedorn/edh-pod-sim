@@ -29,6 +29,8 @@ const EPS: f32 = 0.05;
 const BIG: usize = 60;
 /// How many copies may be made within one copy: with dozens of triggers waiting, trials within trials would never end.
 const TRIAL_LIMIT: u32 = 60;
+/// How much more an attack has to bring for a removal spell to go on a small blocker (`removal_for_mana`): about a card.
+const OPENS: f32 = 4.0;
 thread_local! { static TRIALS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 // permanents copied so far: how much work a search has been (not a clock, so that a seed always gives the same game)
 thread_local! { pub(crate) static COPIED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
@@ -578,6 +580,7 @@ impl Game {
                 && (!matches!(to, Sel::Defending(_)) || self.bf[i].ctrl == c.that)
                 && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0))
             .filter(|&i| !c.used.contains(&self.bf[i].id) && self.bf[i].tprot & c.src.colors == 0 && (self.side(i) != c.ctrl || self.bf[i].ctrl == c.ctrl))
+            .filter(|&i| !self.dear(i, c.ctrl))
             .map(|i| (i, (w[self.side(i) as usize] + 0.15) * self.perm_value(i)))
             .max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
     }
@@ -1047,6 +1050,24 @@ impl Game {
         }
         out
     }
+    /// Does this play spend a cheap removal spell on a creature that only makes mana? It is there for what wins the game: a commander, a piece of a
+    /// combo, a creature that is worth something without its mana. (Any small creature: Giada -0.4 +- 0.4 points; g: after the play.)
+    /// Unless it opens the way: the attack then kills somebody, or brings much more than with that blocker there. What it does to the play's gain.
+    fn removal_for_mana(&self, p: u8, a: Action, g: &Game, w: &[f32; 4]) -> f32 {
+        if self.depth > 0 || self.playout || g.over { return 0.0 }
+        let Some((f, _)) = a.cast() else { return 0.0 };
+        let Some(d) = self.from_card(p, f).map(|c| self.def(c)) else { return 0.0 };
+        if d.types & (INSTANT | SORCERY) == 0 || d.mv > 3 || !matches!(d.r.spell.first(), Some(Fx::Remove { how: How::Destroy | How::Exile, to: Sel::Target(_) })) { return 0.0 }
+        let small = (0..self.bf.len()).find(|&i| self.bf[i].ctrl != p && g.idx(self.bf[i].id).is_none()).is_some_and(|i| {
+            let m = &self.bf[i];
+            m.types & CREATURE != 0 && self.mana_at(i) > 0 && self.creature_value(i) < 4.0 && !self.is_commander(m) && !self.deck(m.ctrl).pieces.get(m.card as usize).is_some_and(|x| *x)
+        });
+        if !small { return 0.0 }
+        if !self.attack_ahead() || self.active != p { return -20.0 }
+        let after = |g: &Game| { let mut h = g.probe(); h.attack_now(); (h.pl.iter().filter(|q| q.alive).count(), h.score(p, w) - g.score(p, w)) };
+        let (with, without) = (after(g), after(self));
+        if with.0 < without.0 || with.1 > without.1 + OPENS { (with.1 - without.1).max(0.0) } else { -20.0 }
+    }
     /// Every action with its gain over passing, best first. The gain includes what the mana left over can still buy:
     /// one card at a time, the biggest would always go first and strand the rest.
     pub fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
@@ -1077,6 +1098,7 @@ impl Game {
                 return (v - if self.depth == 0 { *plain.get_or_init(without) } else { without() }, a, g);
             }
             let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
+            let v = match self.removal_for_mana(p, a, &g, &w) { n if n < 0.0 => v.min(base) + n, n => v + n };
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
             (v - base - floats(&g), a, g)
         }).collect();
@@ -1163,7 +1185,7 @@ impl Game {
         // an equipment that is a creature by itself: is it better on another one this turn?
         let good = |c: CardId| match a {
             Action::Equip(..) => self.bf.len() <= BIG && self.def(c).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some()),
-            _ => self.def(c).r.overrun || self.awaited(p, c),
+            _ => self.def(c).r.overrun || self.awaited(p, c) || matches!(a, Action::Cast(..)) && self.starts_loop(p, c),
         };
         let dash = |c: CardId| matches!(a, Action::Cast(_, 1)) && self.def(c).r.other.as_ref().is_some_and(|k| k.dash);
         card.map_or(false, |c| good(c) || dash(c))
@@ -1861,7 +1883,9 @@ impl Game {
             if best.0 <= base + EPS { return }
             let a = best.1;
             if q != p { say!(self, " {} during combat:", self.name(q)) }
+            self.fighting = Some(blocks.map(|b| b.to_vec()));
             self.act(q, a);
+            self.fighting = None;
         }
     }
     /// Everything q can do at instant speed in this fight.

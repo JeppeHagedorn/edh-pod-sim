@@ -199,7 +199,8 @@ fn the_loop_returns_every_board_and_then_makes_birds() {
     connect(&mut t, k);
     let left: Vec<&str> = t.0.bf.iter().filter(|m| m.ctrl != 0).map(|m| t.0.def(m.card).name.as_str()).collect();
     assert_eq!(left, ["Mountain"; 6]);
-    assert!(t.n(0, "Channeler's Bird") > 40, "{}", t.n(0, "Channeler's Bird"));
+    // as many as without anything to return first
+    assert!(t.n(0, "Channeler's Bird") > 80, "{}", t.n(0, "Channeler's Bird"));
     assert_eq!(t.0.no_end, None);
 }
 #[test]
@@ -722,4 +723,166 @@ fn a_hoard_of_treasures_is_spent() {
     t.hand(0, "Panharmonicon");
     t.0.main_phase();
     assert_eq!(t.n(0, "Panharmonicon"), 1);
+}
+
+// ---- what a search is for, what removal is for
+/// What Trinket Mage or Tribute Mage finds with these on the battlefield, in round 3.
+fn finds(mage: &str, lands: usize, there: &[&str]) -> String {
+    let mut t = b(lands);
+    t.0.turn = 9;
+    for n in there {
+        t.put(0, n, 1);
+        let c = t.c(n);
+        t.0.pl[0].library.retain(|&k| k != c);
+    }
+    t.hand(0, mage);
+    t.cast(0);
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    t.0.def(t.0.pl[0].hand[0]).name.clone()
+}
+#[test]
+fn a_search_finds_the_piece_that_is_hard_to_come_by() {
+    // the sources of mana are there: one of two cards that copy the trigger
+    assert_eq!(finds("Trinket Mage", 3, &["Arcane Signet", "Thought Vessel"]), CAMERA);
+    assert_eq!(finds("Trinket Mage", 3, &[BRAGO, "Arcane Signet", "Thought Vessel"]), CAMERA);
+    assert_eq!(finds("Trinket Mage", 5, &[BRAGO, "The Mightstone and Weakstone"]), CAMERA);
+    assert_eq!(finds("Tribute Mage", 5, &[BRAGO, "Sol Ring"]), RESONATOR);
+    // with nothing there yet, or with a copier, the mana comes first
+    assert_eq!(finds("Trinket Mage", 3, &[]), "Sol Ring");
+    assert_eq!(finds("Trinket Mage", 3, &[BRAGO]), "Sol Ring");
+    assert_eq!(finds("Trinket Mage", 5, &[BRAGO, RESONATOR]), "Sol Ring");
+    assert_ne!(finds("Tribute Mage", 5, &[BRAGO, CAMERA]), RESONATOR);
+}
+#[test]
+fn removal_waits_for_more_than_a_mana_creature() {
+    let gain = |spell: &str, theirs: &str, turn: u32| {
+        let mut t = b(2);
+        t.0.turn = turn;
+        t.put(1, theirs, 1);
+        t.hand(0, spell);
+        t.0.ranked(0, vec![Action::Cast(From::Hand(0), 0)])[0].0
+    };
+    for spell in ["Path to Exile", "Swords to Plowshares"] {
+        for turn in [5, 25] {
+            for elf in ["Llanowar Elves", "Ilysian Caryatid"] { assert!(gain(spell, elf, turn) < 0.0, "{spell} {elf} {turn}") }
+        }
+        assert!(gain(spell, DRAGON, 25) > 0.0, "{spell}");
+        // a commander isn't ruled out, whatever it is
+        assert!(gain(spell, "Lathliss, Dragon Queen", 9) > -10.0);
+    }
+}
+#[test]
+fn removal_opens_the_way_for_a_kill() {
+    // a mana creature, but the only blocker between Brago's player and a win
+    for spell in ["Path to Exile", "Swords to Plowshares"] {
+        for (elf, life, alive) in [("Llanowar Elves", 4, 1), ("Ilysian Caryatid", 6, 1), ("Llanowar Elves", 6, 3), ("Birds of Paradise", 5, 2)] {
+            let mut t = b(3);
+            t.0.turn = 21;
+            t.put(0, "Peregrine Drake", 1);
+            t.put(0, "Riptide Gearhulk", 1);
+            t.put(1, elf, 1);
+            for q in 1..4 {
+                t.put(q, "Forest", 5);
+                (t.0.pl[q as usize].life, t.0.pl[q as usize].alive) = (if q == 1 { life } else { 40 }, q <= alive);
+                t.0.pl[q as usize].hand.clear();
+            }
+            t.hand(0, spell);
+            t.0.finish_turn();
+            assert!(!t.0.pl[1].alive, "{spell} {elf} {life} {alive}");
+        }
+    }
+}
+#[test]
+fn an_army_of_birds_kills_everyone_it_can() {
+    let mut t = b(6);
+    t.put(0, BRAGO, 1);
+    t.put(0, "Channeler's Bird", 60);
+    for (q, life) in [(1u8, 25), (2, 25), (3, 40)] {
+        t.put(q, GOBLIN, 3);
+        t.put(q, "Mountain", 6);
+        t.0.pl[q as usize].life = life;
+        for _ in 0..3 { t.hand(q, "Mountain"); }
+    }
+    t.put(1, DRAGON, 5);
+    t.0.phase = Phase::Combat;
+    let a = t.0.choose_attacks();
+    t.0.combat(&a);
+    assert!((1..4).filter(|&q| !t.0.pl[q].alive).count() >= 2);
+}
+#[test]
+fn nothing_is_flickered_into_a_containment_priest() {
+    for copier in [false, true] {
+        let mut t = b(3);
+        let k = t.put(0, BRAGO, 1);
+        for n in [WALL, "Trinket Mage", "Aether Channeler", "Thought Vessel", "Sol Ring"] { t.put(0, n, 1); }
+        if copier { t.put(0, RESONATOR, 1); }
+        t.put(1, "Containment Priest", 1);
+        t.0.connects(k, 2);
+        for n in [BRAGO, WALL, "Trinket Mage", "Aether Channeler"] { assert_eq!(t.n(0, n), 1, "{n} {copier}"); }
+        // nor by a spell
+        t.hand(0, "Cloudshift");
+        t.0.phase = Phase::Main2;
+        t.0.main_phase();
+        assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 0 && m.types & CREATURE != 0).count(), 4);
+    }
+}
+#[test]
+fn the_loop_pays_life_only_for_what_makes_the_others_dear() {
+    for (life, least) in [(40, 38), (20, 18), (11, 11)] {
+        let mut t = b(0);
+        let k = t.put(0, BRAGO, 1);
+        for n in [RESONATOR, "Sol Ring", "Aether Channeler"] { t.put(0, n, 1); }
+        t.0.pl[0].life = life;
+        t.put(1, "Hexing Squelcher", 1);
+        t.put(1, GOBLIN, 8);
+        t.0.connects(k, 1);
+        assert!(t.0.pl[0].life >= least, "{life}: {}", t.0.pl[0].life);
+        assert!(t.n(0, "Channeler's Bird") > 60, "{life}: {}", t.n(0, "Channeler's Bird"));
+        assert_eq!(t.n(1, GOBLIN), if life > 11 { 0 } else { 8 });
+    }
+}
+#[test]
+fn a_ward_that_takes_the_mana_does_not_stop_the_loop() {
+    for rocks in [&["Sol Ring"][..], &["Arcane Signet", "Thought Vessel"]] {
+        let mut t = b(0);
+        let k = t.put(0, BRAGO, 1);
+        for n in [RESONATOR, "Aether Channeler"].iter().chain(rocks) { t.put(0, n, 1); }
+        t.put(1, "Hulking Raptor", 1);
+        t.put(2, GOBLIN, 2);
+        t.0.connects(k, 1);
+        assert!(t.n(0, "Channeler's Bird") > 60, "{rocks:?}: {}", t.n(0, "Channeler's Bird"));
+        assert_eq!(t.n(2, GOBLIN), 0);
+    }
+}
+#[test]
+fn the_copier_is_cast_before_the_attack_that_needs_it() {
+    for hand in [&["Elesh Norn, Mother of Machines", RESONATOR][..], &["Riptide Gearhulk", RESONATOR], &["Elesh Norn, Mother of Machines", CAMERA], &[RESONATOR]] {
+        for lands in [5, 6] {
+            let mut t = b(lands);
+            t.0.turn = 25;
+            let mine = [BRAGO, "Peregrine Drake", "Skyclave Apparition", "Watcher for Tomorrow"];
+            for n in mine { t.put(0, n, 1); }
+            for n in mine.iter().chain(hand) { let c = t.c(n); t.0.pl[0].library.retain(|&k| k != c); }
+            for q in 1..4 { t.put(q, "Mountain", 5); t.put(q, GOBLIN, 2); }
+            for n in hand { t.hand(0, n) }
+            t.0.log = Some(vec![]);
+            t.0.finish_turn();
+            assert!(t.0.log.as_ref().unwrap().iter().any(|l| l.contains("combo: ")), "{hand:?} {lands}");
+        }
+    }
+}
+#[test]
+fn a_flicker_in_combat_does_not_take_out_the_attacker_that_matters() {
+    // the trial of the spell looks at the best target, the choice of the target at the fight it is cast in
+    let mut t = b(3);
+    let k = t.put(0, BRAGO, 1);
+    for n in [CAMERA, "Sol Ring", "Helpful Hunter"] { t.put(0, n, 1); }
+    let h = t.put(0, "Solemn Simulacrum", 1);
+    for q in 1..4 { t.put(q, "Mountain", 5); }
+    t.hand(0, "Cloudshift");
+    for id in [k, h] { let i = t.0.idx(id).unwrap(); t.0.bf[i].attacking = Some(1); }
+    t.0.phase = Phase::Combat;
+    t.0.fighting = Some(Some(vec![(k, 1, vec![]), (h, 1, vec![])]));
+    t.0.act(0, Action::Cast(From::Hand(0), 0));
+    assert!(t.0.bf[t.0.idx(k).unwrap()].attacking.is_some());
 }
