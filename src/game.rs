@@ -288,6 +288,8 @@ pub struct View {
     /// see `Perm::pairs`
     pub pairs: i32,
     pub legendary: bool,
+    /// see `Perm::noted`: its trigger casts the copy even if the creature is gone by then
+    pub noted: Option<CardId>,
 }
 
 #[derive(Clone)]
@@ -728,6 +730,10 @@ pub struct Game {
     /// combat damage is being dealt
     pub hitting: bool,
     // --- magar
+    /// the turn of the last search by playouts, and how many there were in it (`far_choice`)
+    searched: (u32, u8),
+    /// noted spells cast within this copy (`cast_noted`)
+    tried: u8,
     /// creatures that died this turn / the card last discarded
     pub deaths: i32,
     tossed: Option<CardId>,
@@ -913,7 +919,7 @@ impl Game {
             // --- loki
             aimed: false, lone: None, snatch: false, hitting: false,
             // --- magar
-            deaths: 0, tossed: None, buries: false,
+            searched: (0, 0), tried: 0, deaths: 0, tossed: None, buries: false,
             // --- irenicus
             back_to: vec![], spent: vec![], rebuffed: false,
         }
@@ -954,7 +960,7 @@ impl Game {
             doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, awaits: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(),
             // --- magar
-            deaths: self.deaths, tossed: self.tossed, buries: self.buries,
+            searched: self.searched, tried: if self.depth == 0 { 0 } else { self.tried }, deaths: self.deaths, tossed: self.tossed, buries: self.buries,
             // --- irenicus
             back_to: self.back_to.clone(), spent: self.spent.clone(), rebuffed: self.rebuffed,
         }
@@ -978,13 +984,13 @@ impl Game {
         let d = self.def(self.looks(m));
         View { id: m.id, card: m.card, ctrl: m.ctrl, types: m.types, subs: m.subs, kw: m.kw, colors: if m.moon { 0 } else if m.lizard { 16 } else { d.colors }, p: m.p,
                t: m.t, mv: d.mv, token: self.def(m.orig.unwrap_or(m.card)).token || m.myriad || m.copy, tapped: m.tapped, attacking: m.attacking.is_some(), attacked: m.attacked,
-               counters: m.counters, charge: m.charge, commander: self.is_commander(m), from_hand: m.from_hand, has_x: d.cost.x > 0, pairs: m.pairs, legendary: d.legendary && !m.common }
+               counters: m.counters, charge: m.charge, commander: self.is_commander(m), from_hand: m.from_hand, has_x: d.cost.x > 0, pairs: m.pairs, legendary: d.legendary && !m.common, noted: m.noted }
     }
     /// A card that isn't on the battlefield, its */* not counted.
     fn plain_view(&self, c: CardId, p: u8) -> View {
         let d = self.def(c);
         View { id: 0, card: c, ctrl: p, types: d.types, subs: d.subs, kw: d.kw, colors: d.colors, p: d.p, t: d.t,
-               mv: d.mv, token: false, tapped: false, attacking: false, attacked: false, counters: 0, charge: 0, commander: self.deck(p).commander == c, from_hand: false, has_x: d.cost.x > 0, pairs: 0, legendary: d.legendary }
+               mv: d.mv, token: false, tapped: false, attacking: false, attacked: false, counters: 0, charge: 0, commander: self.deck(p).commander == c, from_hand: false, has_x: d.cost.x > 0, pairs: 0, legendary: d.legendary, noted: None }
     }
     pub fn card_view(&self, c: CardId, p: u8) -> View {
         let mut v = self.plain_view(c, p);
@@ -1263,6 +1269,7 @@ impl Game {
     // ---- derived characteristics
     pub fn refresh(&mut self) {
         let n = self.bf.len();
+        crate::pilot::WORKED.with(|t| t.set(t.get() + n as u64));
         // --- sidisi
         if self.any.extra { self.more_mana = self.bf.iter().any(|m| self.def(m.card).r.tap_extra.is_some()) }
         // what is attached to what
@@ -2578,9 +2585,8 @@ impl Game {
         }
         for p in gone.into_iter().filter_map(|g| g.1).filter(|&p| p != NOBODY) { self.enter(self.db.index["Zombie 2/2"], p, p, 0, false, false, None); }
     }
-    fn put(&mut self, m: &Perm, how: How) {
-        let card = m.orig.unwrap_or(m.card);
-        let o = m.owner as usize;
+    /// A permanent is gone: the cards that were exiled until then return, and who was promised a token for one gets it.
+    fn give_back(&mut self, m: &Perm) {
         for &(c, q) in &m.exiled {
             if self.pl[q as usize].alive {
                 say!(self, "    {} returns", self.def(c).name);
@@ -2594,6 +2600,13 @@ impl Game {
             self.token_pt = Some([n, n]);
             self.enter(token, q, q, 0, false, false, None);
         }
+        // --- irenicus
+        self.hostage_back(m);
+    }
+    fn put(&mut self, m: &Perm, how: How) {
+        let card = m.orig.unwrap_or(m.card);
+        let o = m.owner as usize;
+        self.give_back(m);
         let how = if m.unearthed { How::Exile } else { how };
         // --- wort
         // --- sidisi
@@ -2610,7 +2623,6 @@ impl Game {
         let how = if self.law & NO_GRAVEYARD != 0 && matches!(how, How::Destroy | How::Sacrifice) { How::Exile } else { how };
         // --- shigeki
         // --- irenicus
-        self.hostage_back(m);
         // --- loki
         // --- magar
         let how = if m.noted.is_some() && how != How::ExileUntil { How::Exile } else { how };
@@ -2885,8 +2897,9 @@ impl Game {
         }
         while let Some(i) = self.bf.iter().position(|m| m.types & PLANESWALKER != 0 && m.charge <= 0) { self.leave(i, How::Destroy) }
         let mut freed = false;
-        // the last one left has won at once, unless something still says that nobody else can lose
-        if self.over && !(self.any.gifts && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.mercy)) { return }
+        // the last one left has won at once, whatever says that nobody can win or lose (104.2a)
+        if self.over { return }
+        let mut gone = vec![];
         // (all at the same time: who was kept from losing isn't lost because the one who kept them is)
         let safe: Vec<bool> = (0..self.pl.len()).map(|p| self.pl[p].alive && (self.has(p as u8, |r| r.cant_lose) || self.unlosing(p as u8))).collect();
         for p in 0..self.pl.len() {
@@ -2896,7 +2909,9 @@ impl Game {
                 self.pl[p].alive = false;
                 self.pl[p].out_turn = self.turn;
                 self.claims_end(|c| c.0 == p as u8);
-                self.bf.retain(|m| m.owner != p as u8 && m.ctrl != p as u8);
+                for i in (0..self.bf.len()).rev() {
+                    if self.bf[i].owner == p as u8 || self.bf[i].ctrl == p as u8 { gone.push(self.bf.remove(i)) }
+                }
                 if self.any.gifts { freed = true }
                 for q in &mut self.pl { q.exile.retain(|e| e.owner != p as u8) }
                 if self.monarch == Some(p as u8) {
@@ -2905,8 +2920,16 @@ impl Game {
             }
         }
         if self.pl.iter().filter(|p| p.alive).count() <= 1 { self.over = true }
+        if self.over { return }
+        // what the permanents that went with them had exiled comes back; not if that takes a trigger ("when this leaves") of a player who has left
+        for m in gone.iter_mut().filter(|m| !self.pl[m.ctrl as usize].alive) {
+            m.owed.clear();
+            if self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Champion { .. } | Fx::ExileNamesakes { .. }))) { m.exiled.clear() }
+        }
+        gone.retain(|m| m.hostage.is_some() || !m.exiled.is_empty() || !m.owed.is_empty());
+        for m in &gone { self.give_back(m) }
         // what kept others from losing may have left with them
-        if freed && !self.over { self.refresh(); self.state_based() }
+        if freed || !gone.is_empty() { self.refresh(); self.state_based() }
     }
     pub fn dmg_player(&mut self, q: u8, n: i32, src: &View, combat: bool) {
         if n <= 0 || !self.pl[q as usize].alive || src.kw & MUTE != 0 || self.shielded(q) { return }
@@ -4297,7 +4320,7 @@ impl Game {
                     if !self.is_human(me) { all.truncate(5) }
                     let go = |g: &mut Game, id: u32| if let Some(i) = g.idx(id) {
                         let m = &mut g.bf[i];
-                        (m.ctrl, m.sick, m.borg, m.stolen, m.attacking) = (me, true, true, true, None);
+                        (m.ctrl, m.sick, m.borg, m.stolen, m.attacking, m.blocking) = (me, true, true, true, None, false);
                         if !m.claims.is_empty() { m.claims.push((me, false)) }
                         say!(g, "    {} assimilates {}", g.name(me), g.def(g.bf[i].card).name);
                         g.refresh();
@@ -5790,7 +5813,8 @@ impl Game {
                 let v = self.view(i);
                 // Goblin Snowman: no combat damage to it or by it
                 let calm = |m: &Perm| self.def(m.card).r.safe_block && !m.blank;
-                let alive: Vec<usize> = b.iter().filter_map(|&k| self.idx(k)).collect();
+                // (a blocker that somebody else controls now has left combat; the attacker stays blocked)
+                let alive: Vec<usize> = b.iter().filter_map(|&k| self.idx(k)).filter(|&j| self.bf[j].ctrl == *q).collect();
                 if v.attacking && deals(&self.bf[i], &struck) {
                     now.push(v.id);
                     let mut left = if v.kw & (DEALS_NONE | MUTE) != 0 { 0 } else { hits_for(&self.bf[i]).max(0) };

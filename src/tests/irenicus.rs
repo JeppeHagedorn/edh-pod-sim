@@ -826,6 +826,17 @@ fn who_is_left_when_the_persecutor_leaves_has_won() {
         for _ in 0..3 { t.0.state_based() }
         assert!(t.0.over && t.0.pl[wins as usize].alive && !t.0.pl[dies as usize].alive, "{dies} {wins}");
     }
+    // its owner, long below 0, gets it back as its controller goes out: a win as well
+    let mut t = a(0);
+    let d = t.put(1, "Abyssal Persecutor", 1);
+    t.0.take_control(t.0.idx(d).unwrap(), 0);
+    for q in [2, 3] { t.0.pl[q].alive = false }
+    t.0.pl[1].life = -5;
+    t.0.state_based();
+    assert!(t.0.pl[1].alive && !t.0.over);
+    t.0.pl[0].life = 0;
+    for _ in 0..3 { t.0.state_based() }
+    assert!(t.0.over && t.0.pl[1].alive && !t.0.pl[0].alive && t.n(1, "Abyssal Persecutor") == 1);
     // two are left: both lose, and nobody wins
     let mut t = a(0);
     t.put(0, "Abyssal Persecutor", 1);
@@ -899,3 +910,39 @@ fn a_person_plays_irenicus() { seats(0, 6) }
 #[test]
 #[ignore]
 fn a_person_plays_irenicus_often() { seats(100, 40) }
+#[test]
+fn what_a_player_had_exiled_comes_back_when_they_leave_the_game() {
+    let taker = |t: &mut T| {
+        let id = t.put(1, REGENT, 1);
+        let c = t.c("Hostage Taker");
+        let h = t.0.enter(c, 0, 0, 0, false, false, None);
+        settle(t);
+        assert!(t.0.idx(id).is_none(), "taken");
+        h
+    };
+    // its owner and controller leaves; or its owner, while somebody else has it
+    for give in [false, true] {
+        let mut t = a(0);
+        let h = taker(&mut t);
+        if give { t.0.take_control(t.0.idx(h).unwrap(), 2) }
+        t.0.pl[0].life = 0;
+        settle(&mut t);
+        assert_eq!((t.n(1, REGENT), t.0.pl[0].alive, t.n(2, "Hostage Taker")), (1, false, 0), "{give}");
+    }
+    // the player whose card it is leaves: nothing comes back
+    let mut t = a(0);
+    taker(&mut t);
+    t.0.pl[1].life = 0;
+    settle(&mut t);
+    assert_eq!((t.n(1, REGENT), t.n(0, "Hostage Taker")), (0, 1));
+    // "until it leaves" returns; "when it leaves, return" is a trigger of somebody who isn't there any more
+    for (name, back) in [("Grasp of Fate", 1), ("Detention Sphere", 0)] {
+        let mut t = a(0);
+        let id = t.put(2, name, 1);
+        let (i, c) = (t.0.idx(id).unwrap(), t.c(REGENT));
+        t.0.bf[i].exiled.push((c, 1));
+        t.0.pl[2].life = 0;
+        settle(&mut t);
+        assert_eq!(t.n(1, REGENT), back, "{name}");
+    }
+}

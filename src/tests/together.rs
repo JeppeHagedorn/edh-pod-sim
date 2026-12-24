@@ -65,3 +65,32 @@ fn the_new_decks_together_are_sound() {
     conserved(["irenicus", "brago", "magar", "loki"], 310..316);
     conserved(["loki", "hapatra", "shigeki", "magar"], 320..326);
 }
+#[test]
+fn a_blocker_that_is_taken_leaves_combat() {
+    // Loki attacks with a Myr, Ghalta blocks, and he takes her: nobody is hurt, and the Myr stays blocked
+    for tramples in [false, true] {
+        let mut t = loki(1);
+        let myr = t.put(0, "Palladium Myr", 1);
+        let big = t.put(1, "Ghalta, Primal Hunger", 1);
+        let i = t.0.idx(myr).unwrap();
+        (t.0.bf[i].attacking, t.0.bf[i].blocked) = (Some(1), true);
+        if tramples { t.0.bf[i].tkw |= TRAMPLE }
+        let b = t.0.idx(big).unwrap();
+        t.0.bf[b].blocking = true;
+        t.0.refresh();
+        t.0.fights = vec![(myr, vec![big])];
+        t.0.claim(b, 0, true);
+        assert!(!t.0.bf[b].blocking && t.0.fights[0].1.is_empty());
+        t.0.combat_damage(&[(myr, 1, vec![big])]);
+        assert!(t.0.idx(myr).is_some() && t.0.bf[t.0.idx(big).unwrap()].dmg == 0);
+        assert_eq!(t.life(1), if tramples { 38 } else { 40 });
+    }
+    // one that stays with its controller still fights
+    let mut t = loki(1);
+    let myr = t.put(0, "Palladium Myr", 1);
+    let big = t.put(1, "Ghalta, Primal Hunger", 1);
+    let i = t.0.idx(myr).unwrap();
+    t.0.bf[i].attacking = Some(1);
+    t.0.combat_damage(&[(myr, 1, vec![big])]);
+    assert!(t.0.idx(myr).is_none());
+}

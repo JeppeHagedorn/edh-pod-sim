@@ -3,6 +3,9 @@
 use super::*;
 use crate::say;
 
+/// How many noted spells one trial casts. With a dozen of these creatures and four combats a trial was half a second, for every attack weighed.
+/// A trial within a trial (each attack after each play): a third of that.
+const NOTED_TRIES: u8 = 9;
 /// The creature that a noted card is.
 const NOTED: &str = "Noted Spell";
 
@@ -104,7 +107,7 @@ impl Game {
     }
     /// How many additional combats there are at most. A noted Savage Beating goes on until somebody blocks it.
     pub(super) fn most_combats(&self) -> i32 {
-        if !self.any.notes { 20 } else if self.depth > 0 { 5 } else { 150 }
+        if !self.any.notes { 20 } else if self.depth > 0 || self.playout { 5 } else { 150 }
     }
     /// Is a card worth this mana at the beginning of the turn? Not if it is needed for something in hand.
     pub(super) fn pays_at_upkeep(&self, p: u8, cost: &Cost) -> bool {
@@ -223,6 +226,10 @@ impl Game {
     /// The copy of a noted card, cast without paying its mana cost.
     fn cast_noted(&mut self, p: u8, card: CardId) {
         if self.over || !self.pl[p as usize].alive || !self.castable_free(p, card) { return }
+        if self.depth > 0 {
+            if self.tried >= if self.depth == 1 { NOTED_TRIES } else { NOTED_TRIES / 3 } { return }
+            self.tried += 1;
+        }
         let title = self.titled(p, || format!("Cast a copy of {} without paying its mana cost?", self.def(card).name));
         // (a trial inside a trial, or one that only another combat would show: always)
         let sure = self.depth >= 2 || self.def(card).extra;
@@ -270,7 +277,7 @@ impl Game {
                 let id = self.enter(self.db.index[NOTED], me, me, 0, false, false, None);
                 if let Some(i) = self.idx(id) { self.bf[i].noted = Some(card) }
             }
-            Fx::CastNoted => if let Some(k) = self.idx(c.src.id).and_then(|i| self.bf[i].noted) { self.cast_noted(me, k) },
+            Fx::CastNoted => if let Some(k) = c.src.noted { self.cast_noted(me, k) },
             Fx::Onslaught => {
                 let k = if c.x >= 1 { 2 } else {
                     self.ask_by(me, "Choose one", Some(c.src.card), 2, |_, k| Pick::Text(["Creatures you control gain double strike until end of turn", "Untap all creatures you control and get an additional combat phase"][k].into()), |g| !g.strike_kills(me) as usize)

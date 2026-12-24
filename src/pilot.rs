@@ -32,6 +32,8 @@ const TRIAL_LIMIT: u32 = 60;
 thread_local! { static TRIALS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 // permanents copied so far: how much work a search has been (not a clock, so that a seed always gives the same game)
 thread_local! { pub(crate) static COPIED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
+// the same for boards worked out again (`refresh`): what the copies then do can be far more than making them (a noted spell for each hit)
+thread_local! { pub(crate) static WORKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
 pub(crate) fn life_value(l: i32) -> f32 {
     3.0 * (l.max(0) as f32).sqrt()
 }
@@ -1018,6 +1020,7 @@ impl Game {
         let pool = |g: &Game| 0.25 * (g.pl[p as usize].pool.iter().sum::<i32>().min(12) as f32);
         let ritual = self.active == p && self.pl[p as usize].pool_stays == 0 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.keep_red);
         let floats = |g: &Game| if ritual && !g.over { (pool(g) - pool(self)).max(0.0) } else { 0.0 };
+        let plain = std::cell::OnceCell::new();
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
             let mut g = self.probe();
             g.act(p, a);
@@ -1030,10 +1033,12 @@ impl Game {
             }
             if self.pays_in_combat(p, a) {
                 // together with the attack, against attacking without it
-                let mut o = self.probe();
-                for g in [&mut g, &mut o] { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } }
+                let fight = |g: &mut Game| { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } };
+                fight(&mut g);
                 let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
-                return (v - o.score(p, &w), a, g);
+                // (the same for each of these plays: worked out once)
+                let without = || { let mut o = self.probe(); fight(&mut o); o.score(p, &w) };
+                return (v - if self.depth == 0 { *plain.get_or_init(without) } else { without() }, a, g);
             }
             let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
