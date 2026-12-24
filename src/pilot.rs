@@ -1060,19 +1060,32 @@ impl Game {
     /// combo, a creature that is worth something without its mana. (Any small creature: Giada -0.4 +- 0.4 points; g: after the play.)
     /// Unless it opens the way: the attack then kills somebody, or brings much more than with that blocker there. What it does to the play's gain.
     fn removal_for_mana(&self, p: u8, a: Action, g: &Game, w: &[f32; 4]) -> f32 {
-        if self.depth > 0 || self.playout || g.over { return 0.0 }
-        let Some((f, _)) = a.cast() else { return 0.0 };
-        let Some(d) = self.from_card(p, f).map(|c| self.def(c)) else { return 0.0 };
-        if d.types & (INSTANT | SORCERY) == 0 || d.mv > 3 || !matches!(d.r.spell.first(), Some(Fx::Remove { how: How::Destroy | How::Exile, to: Sel::Target(_) })) { return 0.0 }
-        let small = (0..self.bf.len()).find(|&i| self.bf[i].ctrl != p && g.idx(self.bf[i].id).is_none()).is_some_and(|i| {
-            let m = &self.bf[i];
-            m.types & CREATURE != 0 && self.mana_at(i) > 0 && self.creature_value(i) < 4.0 && !self.is_commander(m) && !self.deck(m.ctrl).pieces.get(m.card as usize).is_some_and(|x| *x)
-        });
-        if !small { return 0.0 }
+        if !self.takes_mana(p, a, g) { return 0.0 }
         if !self.attack_ahead() || self.active != p { return -20.0 }
         let after = |g: &Game| { let mut h = g.probe(); h.attack_now(); (h.pl.iter().filter(|q| q.alive).count(), h.score(p, w) - g.score(p, w)) };
         let (with, without) = (after(g), after(self));
         if with.0 < without.0 || with.1 > without.1 + OPENS { (with.1 - without.1).max(0.0) } else { -20.0 }
+    }
+    /// Is this play a cheap removal spell, and what it took (g: after the play) a small creature that makes mana?
+    fn takes_mana(&self, p: u8, a: Action, g: &Game) -> bool {
+        if self.depth > 0 || self.playout || g.over { return false }
+        let Some((f, _)) = a.cast() else { return false };
+        let Some(d) = self.from_card(p, f).map(|c| self.def(c)) else { return false };
+        // (one target, also of a mode or with something for its controller: Reality Shift, Suspend)
+        fn takes(x: Option<&Fx>, aimed: bool) -> bool {
+            match x {
+                Some(Fx::Remove { how: How::Destroy | How::Exile, to }) => matches!(to, Sel::Target(_)) || aimed && matches!(to, Sel::It),
+                Some(Fx::Aim { fx, .. }) => takes(fx.first(), true),
+                Some(Fx::Choose { of, .. }) => of.iter().any(|o| takes(o.first(), false)),
+                Some(Fx::SuspendTarget { .. }) => true,
+                _ => false,
+            }
+        }
+        if d.types & (INSTANT | SORCERY) == 0 || d.mv > 3 || !takes(d.r.spell.first(), false) { return false }
+        (0..self.bf.len()).find(|&i| self.bf[i].ctrl != p && g.idx(self.bf[i].id).is_none()).is_some_and(|i| {
+            let m = &self.bf[i];
+            m.types & CREATURE != 0 && self.mana_at(i) > 0 && self.creature_value(i) < 4.0 && !self.is_commander(m) && !self.deck(m.ctrl).pieces.get(m.card as usize).is_some_and(|x| *x)
+        })
     }
     /// Every action with its gain over passing, best first. The gain includes what the mana left over can still buy:
     /// one card at a time, the biggest would always go first and strand the rest.
@@ -1945,11 +1958,23 @@ impl Game {
         let p = self.active;
         let w = self.weights(q);
         let extra = q == p && v.iter().any(|&a| self.adds_combat(q, a));
+        // how the fight goes without a trick: what it changes for q, who is left
+        let alive = |g: &Game| g.pl.iter().filter(|o| o.alive).count();
+        let plain = std::cell::OnceCell::new();
+        let fight = || *plain.get_or_init(|| { let mut g = self.probe(); g.fight_on(blocks); (g.score(q, &w) - self.score(q, &w), alive(&g), g.pl[q as usize].alive) });
         let after = |a: Action| {
             let mut g = self.probe();
             g.act(q, a);
             if g.over { return g.score(q, &w) }
+            // cheap removal on a mana creature: only if the fight goes much better for it (`removal_for_mana`)
+            let small = self.takes_mana(q, a, &g).then(|| g.score(q, &w));
             g.fight_on(blocks);
+            if let Some(now) = small {
+                let (by, left, lives) = fight();
+                let saves = g.pl[q as usize].alive && !lives;
+                let kills = g.pl[q as usize].alive && alive(&g) < left;
+                if !saves && !kills && g.score(q, &w) - now <= by + OPENS { return self.score(q, &w) + by - 20.0 }
+            }
             if self.any.aims && !g.over { return self.with_loan(q, a, &g, g.score(q, &w), &w) }
             if extra && !g.over {
                 g.end_combat();

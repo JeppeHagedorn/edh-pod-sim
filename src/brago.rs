@@ -9,6 +9,8 @@ const ROUNDS: usize = 90;
 const SWEEP: usize = 1000;
 /// Cards a loop leaves in the library.
 const KEEP: usize = 15;
+/// And at least, if that takes the last of the opponents' boards.
+const FEW: usize = 5;
 
 impl Game {
     pub(super) fn apply_brago(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -578,9 +580,17 @@ impl Game {
                 });
                 if v[1] < v[0] + 0.3 { break }
             }
+            // who draws for every creature that leaves goes home first, or the library is empty before the boards are
+            let home = if endless { self.goes_home(p, f, q.src.id) } else { None };
+            let set = match home {
+                Some((_, by)) => { let mut s = self.loop_core(p, &set, copier); if !s.contains(&by) { s.push(by) } s }
+                None => set,
+            };
+            self.send_home = home.map(|x| x.0);
             let left = self.pl[p as usize].library.len();
             let was = if self.depth == 0 { let w = self.weights(p); self.score(p, &w) } else { 0.0 };
             let have = self.loop_round(p, &set, copier, under_you);
+            self.send_home = None;
             if self.over { break }
             // as much mana as a round before, twice in a row (a manifested land that comes back face up pays only once), and the copier is ready
             // again: this never has to stop. (With mana to spare the pilot has spent some, that proves nothing.)
@@ -640,24 +650,97 @@ impl Game {
             // a creature that grows with each round stays, and what counts double must be there anyway
             let stays = d.r.trig.iter().any(|t| t.on == Ev::ExiledFromField) || d.r.enter_double.is_some();
             let v = if m.id == copier { 1000.0 } else if gain < -8.0 && !mana { continue } else if mana { 500.0 + gain } else if stays { continue } else { gain };
-            if v > 0.0 { all.push((v, m.id)) }
+            // (a round has room for as many as the first: without an end to it, the boards come before cards)
+            if v > 0.0 { all.push((if self.no_end.is_some() && v < 100.0 && self.takes(m.id) { v + 100.0 } else { v }, m.id)) }
         }
         all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        all.truncate(most);
-        let mut set: Vec<u32> = all.into_iter().map(|x| x.1).collect();
+        let all: Vec<u32> = all.into_iter().map(|x| x.1).collect();
+        let mut set = all[..most.min(all.len())].to_vec();
         if self.depth > 0 { return Some(set) }
-        // not into an empty library: without what draws, then without the creatures that aren't needed
-        let safe = |set: &[u32]| {
+        // not into an empty library: without what draws, then only what a trial shows to be safe
+        let left = self.pl[p as usize].library.len();
+        let theirs = |g: &Game| g.bf.iter().filter(|m| m.ctrl != p && m.types & LAND == 0).count();
+        let (keep, there) = (self.leaves(p), theirs(self));
+        // the cards a round draws, and what it takes from opponents (None: it can't be paid, or p dies)
+        let round = |set: &[u32]| {
             let mut g = self.probe();
-            g.loop_round(p, set, copier, under_you);
-            let q = &g.pl[p as usize];
-            q.alive && (q.library.len() >= self.leaves(p) || q.library.len() == self.pl[p as usize].library.len())
+            let paid = g.loop_round(p, set, copier, under_you) >= 0;
+            (paid && g.pl[p as usize].alive).then(|| (left.saturating_sub(g.pl[p as usize].library.len()), there.saturating_sub(theirs(&g))))
         };
-        if safe(&set) { return Some(set) }
-        set.retain(|&x| x == copier || !self.draws(self.idx(x).unwrap()));
-        if safe(&set) { return Some(set) }
-        set.retain(|&x| self.bf[self.idx(x).unwrap()].types & CREATURE == 0);
-        safe(&set).then_some(set)
+        let safe = |n: usize| n == 0 || left >= keep + n;
+        if round(&set).is_some_and(|r| safe(r.0)) { return Some(set) }
+        set = all.into_iter().filter(|&x| x == copier || !self.draws(self.idx(x).unwrap())).collect();
+        let more = set.split_off(most.min(set.len()));
+        if round(&set).is_some_and(|r| safe(r.0)) { return Some(set) }
+        // (the draw may come from something else: Angel of Indemnity returns a cantrip, Dour Port-Mage sees creatures leave)
+        let mut out = self.loop_core(p, &set, copier);
+        let mut drawn = round(&out).map(|r| r.0);
+        // what takes from opponents may cost cards, if it gets to the end of their boards
+        let ends = |n: usize, took: usize| took > 0 && left >= FEW + n * there.div_ceil(took);
+        set.extend(more);
+        set.sort_by_key(|&x| !self.takes(x));
+        if !drawn.is_some_and(safe) {
+            // (the creatures that make the mana are what draws)
+            let with = set.iter().copied().filter(|&x| self.takes(x) && !out.contains(&x) && out.len() < most).find_map(|x| {
+                let s: Vec<u32> = out.iter().copied().chain([x]).collect();
+                round(&s).filter(|r| ends(r.0, r.1)).map(|r| (s, r.0))
+            });
+            if let Some((s, n)) = with { (out, drawn) = (s, Some(n)) } else {
+                out.retain(|&x| self.bf[self.idx(x).unwrap()].types & CREATURE == 0);
+                drawn = round(&out).map(|r| r.0).filter(|&n| safe(n));
+                if drawn.is_none() { return None }
+            }
+        }
+        for x in set {
+            if out.contains(&x) { continue }
+            if out.len() >= most { break }
+            out.push(x);
+            let r = round(&out);
+            let ok = r.is_some_and(|(n, took)| safe(n) || drawn.is_some_and(|d| n <= d) || self.takes(x) && ends(n, took));
+            if ok { drawn = r.map(|r| r.0) } else { out.pop(); }
+        }
+        drawn.map(|_| out)
+    }
+    /// What pays for the next copy, and what makes it.
+    fn loop_core(&self, p: u8, set: &[u32], copier: u32) -> Vec<u32> {
+        set.iter().copied().filter(|&x| x == copier || self.idx(x).is_some_and(|i| {
+            let d = self.def(self.bf[i].orig.unwrap_or(self.bf[i].card));
+            self.bf[i].ctrl == p && (d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. } | Fx::Token { .. }))))
+        })).collect()
+    }
+    /// Does it take permanents from opponents as it enters?
+    fn takes(&self, id: u32) -> bool {
+        fn any(fxs: &[Fx]) -> bool {
+            fxs.iter().any(|x| match x {
+                Fx::Remove { .. } | Fx::ExileNamesakes { .. } => true,
+                Fx::EachOpp { fx } | Fx::Aim { fx, .. } => any(fx),
+                Fx::Choose { of, .. } => of.iter().any(|o| any(o)),
+                _ => false,
+            })
+        }
+        self.idx(id).is_some_and(|i| self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).r.trig.iter().any(|t| t.on == Ev::EnterSelf && any(&t.fx)))
+    }
+    /// Draws whenever another creature of its controller leaves (Dour Port-Mage): in a loop it can't be left out.
+    fn draws_for_others(&self, c: CardId) -> bool {
+        self.def(c).r.trig.iter().any(|t| t.on == Ev::LeftAlive && t.fx.iter().any(|x| matches!(x, Fx::Draw { .. })))
+    }
+    /// Within a loop without end that takes one permanent after the other, with a card drawn each time and too few of them: who draws, and
+    /// what can return it to its owner's hand (Venser, Aether Channeler).
+    fn goes_home(&self, p: u8, f: &Filter, src: u32) -> Option<(u32, u32)> {
+        if self.depth > 0 { return None }
+        let who = (0..self.bf.len()).find(|&i| self.bf[i].ctrl == p && !self.bf[i].blank && self.draws_for_others(self.bf[i].card) && self.targetable(i, p) && !self.is_commander(&self.bf[i]))?;
+        (0..self.bf.len()).filter(|&i| i != who && self.bf[i].ctrl == p && self.targetable(i, p) && self.fits_at(f, i, p, src)).find_map(|i| {
+            let m = &self.bf[i];
+            let card = m.orig.unwrap_or(m.card);
+            if self.def(card).token || m.copy || m.myriad || self.bars(self.def(card)) || self.draws(i) { return None }
+            let back = |fxs: &'static [Fx]| fxs.iter().find_map(|x| match x { Fx::Remove { how: How::Bounce, to: Sel::Target(f) } => Some(f), _ => None });
+            let to = self.def(card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).find_map(|x| match x {
+                Fx::Choose { of, .. } => of.iter().find_map(|o| back(o)),
+                x => back(std::slice::from_ref(x)),
+            })?;
+            let theirs = (0..self.bf.len()).filter(|&j| self.bf[j].ctrl != p && self.targetable(j, p) && self.fits_at(to, j, p, m.id) && !self.dear(j, p)).count();
+            (theirs > 0 && self.pl[p as usize].library.len() < KEEP + theirs && self.fits_at(&self.allowed(to, card), who, p, m.id)).then_some((self.bf[who].id, m.id))
+        })
     }
     /// Does it draw, whether its controller likes or not, as it is flickered?
     fn draws(&self, i: usize) -> bool {
@@ -782,7 +865,8 @@ impl Game {
     fn loop_casts(&mut self, p: u8) {
         for _ in 0..12 {
             if self.over || !self.pl[p as usize].alive { return }
-            let acts: Vec<Action> = self.actions(p, true).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).is_some_and(|c| !self.def(c).r.spell.iter().any(|x| matches!(x, Fx::Flicker { later: true, .. }))))).collect();
+            let acts: Vec<Action> = self.actions(p, true).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).is_some_and(|c| !self.def(c).r.spell.iter().any(|x| matches!(x, Fx::Flicker { later: true, .. }))
+                && !(self.draws_for_others(c) && self.pl[p as usize].library.len() < KEEP + self.opp_board(p))))).collect();
             let r = self.ranked(p, acts);
             let all_flash = |a: &Action| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).is_some_and(|c| self.def(c).r.spell.iter().any(|x| matches!(x, Fx::FlashTurn))));
             // with mana to spare: first what lets everything else be cast

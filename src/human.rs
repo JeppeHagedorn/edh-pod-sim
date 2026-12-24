@@ -831,6 +831,9 @@ impl Game {
     // ---- targets and discards
     /// The target of a removal effect: the pilot's best, or the person's. (A copy's target is given by `force`.)
     pub fn aim_removal(&mut self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
+        if how == How::Bounce && self.send_home.is_some() {
+            if let Some(i) = self.send_home.take().and_then(|id| self.idx(id)) { return Some(i) }
+        }
         if !self.is_human(c.ctrl) || self.force.is_some() { return self.pick_removal_target(to, how, c) }
         self.choose_perm(c.ctrl, how_title(how), Some(c.src.card), false, |g| g.removal_targets(to, c), |g| g.pick_removal_target(to, how, c))
     }

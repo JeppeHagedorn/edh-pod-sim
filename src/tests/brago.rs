@@ -886,3 +886,52 @@ fn a_flicker_in_combat_does_not_take_out_the_attacker_that_matters() {
     t.0.act(0, Action::Cast(From::Hand(0), 0));
     assert!(t.0.bf[t.0.idx(k).unwrap()].attacking.is_some());
 }
+
+// ---- a loop that draws by a detour still takes the boards
+/// What the opponents (8 nonland permanents and 6 lands each) keep after the loop with these cards: nonland permanents, lands, cards in the library.
+fn left_after(cards: &[&str], grave: &[&str], library: usize) -> (usize, usize, usize) {
+    let mut t = b(6);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring", "Azorius Signet"].iter().chain(cards) { t.put(0, n, 1); }
+    for n in grave { let c = t.c(n); t.0.pl[0].gy.push(c); }
+    for q in 1..4 { t.put(q, GOBLIN, 7); t.put(q, "Arcane Signet", 1); t.put(q, "Mountain", 6); }
+    t.0.pl[0].library.truncate(library);
+    connect(&mut t, k);
+    assert!(t.0.pl[0].alive);
+    let of = |land: bool| t.0.bf.iter().filter(|m| m.ctrl != 0 && (m.types & LAND != 0) == land).count();
+    (of(false), of(true), t.0.pl[0].library.len())
+}
+#[test]
+fn an_angel_that_returns_cantrips_does_not_stop_the_loop() {
+    let grave = [WALL, "Helpful Hunter", "Spirited Companion", "Kindly Customer"];
+    for library in [16, 30] {
+        let (perms, lands, cards) = left_after(&["Venser, Shaper Savant", "Angel of Indemnity"], &grave, library);
+        assert_eq!((perms, lands), (0, 0), "{library}");
+        assert!(cards >= 10, "{library}: {cards}");
+        assert_eq!(left_after(&["Riptide Gearhulk", "Angel of Indemnity"], &grave, library).0, 0, "{library}");
+    }
+}
+#[test]
+fn a_port_mage_that_draws_does_not_stop_the_loop() {
+    // Venser and Aether Channeler return him to hand first; Riptide Gearhulk is done before the library is
+    for library in [16, 30] {
+        for taker in ["Venser, Shaper Savant", "Aether Channeler", "Riptide Gearhulk"] {
+            let (perms, lands, cards) = left_after(&[taker, "Dour Port-Mage"], &[], library);
+            assert_eq!(perms, 0, "{taker} {library}");
+            if taker.starts_with("Venser") { assert_eq!(lands, 0) }
+            assert!(cards >= 5, "{taker} {library}: {cards}");
+        }
+    }
+}
+#[test]
+fn the_creatures_that_pay_for_the_loop_may_draw_until_the_boards_are_gone() {
+    // Peregrine Drake pays, and Dour Port-Mage draws whenever he leaves: eight rounds of Riptide Gearhulk are enough
+    let mut t = b(6);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Peregrine Drake", "Riptide Gearhulk", "Dour Port-Mage"] { t.put(0, n, 1); }
+    for q in 1..4 { t.put(q, GOBLIN, 8); }
+    t.0.pl[0].library.truncate(18);
+    connect(&mut t, k);
+    assert_eq!((t.n(1, GOBLIN), t.n(2, GOBLIN), t.n(3, GOBLIN)), (0, 0, 0));
+    assert!(t.0.pl[0].alive && t.0.pl[0].library.len() >= 5, "{}", t.0.pl[0].library.len());
+}

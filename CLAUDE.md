@@ -252,3 +252,12 @@
 - Everything brought together (new cards, Brago's repairs, the above) against the build before it, paired seeds, 95%: random pods of the 17 older decks, 5,990 games: no deck moved beyond noise
   (Brago +0.9 +- 1.9, Lathliss +1.0 +- 1.2, Ghalta -1.1 +- 1.3; Wort -1.2 +- 0.9 there, but +0.2 +- 0.7 in 3,000 games on fresh seeds in pods with Wort). They are repairs, not gains.
   2 of 5,600 games of random pods of all 22 decks end without a winner (`crowd`: a board without end against a lock).
+- Brago's loop and the opponents' boards (`loop_set`): when a round would draw too much, what draws by itself is left out, and then a trial of a round decides creature by creature (`loop_core` first, then what
+  `takes` from opponents, then the rest), so that a detour (Angel of Indemnity returns a cantrip) costs the Angel and not Venser. What takes boards may cost cards down to `FEW`, if that gets to their end.
+  Dour Port-Mage sees every creature leave and can't be left out: Venser or Aether Channeler returns him to hand first (`goes_home`, `send_home`). A copy has only as many targets as the original:
+  without an end to the loop the boards come before cantrips. Bounded by `most` last, not first. 900 games of Brago in random pods (some 650 loops): with one of the three on the battlefield after the turn, 89% of the
+  tables were left without a nonland permanent, 86% before. The rest: hexproof, a creature cast after the loop,
+  and cards that Detention Sphere or Grasp of Fate gave back when the original trigger flickered them at the end (not changed).
+- `takes_mana`: the rule of `removal_for_mana` holds in combat too (`weighed_tricks`: unless the fight then saves the player, kills somebody or brings `OPENS` more), and for Reality Shift, Suspend and modes.
+  Commanders that make mana (Giada, Gilanra, Selvala) and combo pieces are still fair game. 2,000 random pods of all
+  shown decks, same seeds, both repairs: 45 games end otherwise, no deck more than 2 wins up or down: they are repairs, not gains.
