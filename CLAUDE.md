@@ -208,3 +208,15 @@
     `caught` (exiled from the stack), `steal_countered` and `rebuffed` in that order.
   - A commander that leaves goes through `go_home` / `call_out` and is recognised by `deck.leads`, never by `deck.commander` alone; those in the command zone are `at_home`.
   - Greatest and total mana value cast this turn are two fields: `cast_peak` (Rhino), `cast_mv` (Call Forth the Tempest). `Any.birds` needs `aim_tax_ok(.., spell)` wherever `targetable_by` is asked.
+- What a second reading of Alena, Kastral and Xyris found, and where it is repaired (`src/tests/repairs.rs`):
+  - `Game::aside`: upkeep, draw step and end step, where `phase` says Main1 or Main2 all the same. Whatever asks for "your main phase" goes through `Cond::YourMain`.
+  - `end_combat` empties the mana pools: nothing is left for the next additional combat, in trials either.
+  - `still`: a trigger's condition as it resolves. A condition about the event itself (second card, second spell, first attack ...) isn't asked again, inside `and` / `not` either;
+    a new one of this kind belongs in its list.
+  - `Perm::lend`: keywords until end of turn. Hexproof, shroud and indestructible lent this way are no value to the pilot (`Perm::brief`), what the creature has anyway is; `"brief": true` on a pump is
+    for other keywords. Use it instead of writing to `tkw`.
+  - A copy keeps the number of combats that untap (`wake`), and a tapped creature is still an attacker while one is ahead; otherwise Moraug attacked only in the last of them. `brings_combat`: cards that add
+    a combat, lands from a spell with Moraug there included; their mana is kept (`better_kept`).
+  - Modes with haste in one of them are judged with the attack (`pick_mode`); `host_first`: a permanent that rewards creatures entering (Wild Pair) goes before the creature if both can be paid.
+  - Combos: zone `fresh` (entered this turn). `"needs": "no_cost"`: a card without a mana cost, cast only for free. `ways` knows the modes of spree, escalate and split cards.
+  - `needs` of a spell with one target that the mapping aims at opponents only must ask for an opponent's (`#creature opp >= 1`), or it is cast for nothing.

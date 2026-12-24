@@ -362,3 +362,16 @@ fn both_halves_for_zada_are_copied() {
         assert!(t.0.bf[t.0.idx(i).unwrap()].kw & (DOUBLE | LURE) == DOUBLE | LURE);
     }
 }
+#[test]
+fn a_spell_for_a_creature_of_somebody_else_needs_one() {
+    for (deck, card, land) in [("gornog", "Pyrophobia", "Mountain"), ("zaffai", "Fiery Fall", "Mountain"), ("zaffai", "Resculpt", "Island")] {
+        let mut t = of(deck);
+        t.put(0, land, 7);
+        t.put(0, "Dragonlord's Servant", 1);
+        t.hand(0, card);
+        let a = Action::Cast(From::Hand(0), 0);
+        assert!(!t.0.legal(0, a), "{card}");
+        t.put(1, "Dragonlord's Servant", 1);
+        assert!(t.0.legal(0, a), "{card}");
+    }
+}

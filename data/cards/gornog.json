@@ -55,7 +55,7 @@
 "Obsidian Battle-Axe": {"equip": {"cost": "{3}", "p": 2, "t": 1, "kw": "haste"}, "trig": [{"on": "enter", "f": "Warrior creature you", "do": [{"do": "attach_to_it"}]}], "value": 2.8, "play": "never attached to an opponent's Warrior"},
 "Ogre Battledriver": {"trig": [{"on": "enter", "f": "creature you other", "do": [{"do": "pump", "p": 2, "kw": "haste", "to": "it"}]}], "value": 2.5},
 "Overpowering Attack": {"other": {"name": "freerunning", "cost": "{2}{R}", "if": "hit_with commander | Assassin creature"}, "spell": [{"do": "untap", "to": "each creature you attacked"}, {"do": "if", "c": "your_main", "then": [{"do": "more_combats", "main": true}]}], "later": 4, "play": "only cast after the first attack"},
-"Pyrophobia": {"overrun": true, "needs": "#creature >= 1", "spell": [{"do": "damage", "n": 3, "to": "creature opp"}, {"do": "no_block", "f": "Coward creature"}]},
+"Pyrophobia": {"overrun": true, "needs": "#creature opp >= 1", "spell": [{"do": "damage", "n": 3, "to": "creature opp"}, {"do": "no_block", "f": "Coward creature"}]},
 "Rally the Horde": {"spell": [{"do": "rally", "name": "Warrior 1/1"}], "later": 5},
 "Relentless Assault": {"spell": [{"do": "untap", "to": "each creature attacked"}, {"do": "more_combats", "main": true}], "later": 4, "play": "only cast after the first attack"},
 "Return the Favor": {"spree": [{"cost": "{1}", "do": [{"do": "copy_spell", "f": "instant | sorcery"}]}, {"cost": "{1}", "do": [{"do": "retarget"}]}], "note": "only for spells, not abilities; a new target only for damage and removal spells", "play": "one mode at a time"},
