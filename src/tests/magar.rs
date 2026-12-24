@@ -651,3 +651,50 @@ fn a_trial_casts_only_so_many_noted_spells() {
     assert_eq!(cast(&mut t.0.probe().probe()), 3);
     assert_eq!(cast(&mut t.0), 10, "the game itself casts them all");
 }
+#[test]
+fn savage_beating_noted_with_haste_and_a_way_wins_this_turn() {
+    // three to note it, one for haste, a card for the way past the blockers
+    for (lands, wins) in [(2, true), (1, false)] {
+        let mut t = m();
+        t.0.pl[0].cmd_zone = false;
+        for n in ["Magar of the Magic Strings", "Key to the City", "Bitter Reunion"] { t.put(0, n, 1); }
+        t.br(lands);
+        t.grave(0, &[BEATING]);
+        t.hand(0, "Swamp");
+        t.0.pl[0].land_drops = 0;
+        t.0.main_phase();
+        if !t.0.over { t.0.phase = Phase::Combat; t.0.combats(None) }
+        assert_eq!(t.0.over && t.0.pl[0].alive, wins, "{lands}");
+    }
+}
+#[test]
+fn the_mana_to_note_savage_beating_is_kept() {
+    // no haste: it is noted in the end step before the next turn, and until then its mana buys nothing else
+    let mut t = m();
+    t.0.pl[0].cmd_zone = false;
+    t.put(0, "Magar of the Magic Strings", 1);
+    t.put(0, CLOAK, 1);
+    t.br(2);
+    t.grave(0, &[BEATING]);
+    t.hand(0, "Monument to Endurance");
+    t.0.phase = Phase::Main2;
+    t.0.main_phase();
+    assert!(t.0.mana_available(0) >= 3 && t.0.pl[0].hand.len() == 1);
+}
+#[test]
+fn a_name_is_noted_in_response_to_removal() {
+    let mut t = m();
+    t.0.pl[0].cmd_zone = false;
+    t.put(0, "Magar of the Magic Strings", 1);
+    t.br(2);
+    t.grave(0, &["Rise of the Dark Realms"]);
+    t.put(1, "Swamp", 2);
+    t.hand(1, "Terminate");
+    t.put(1, "Mountain", 1);
+    t.0.active = 1;
+    let k = t.0.pl[1].hand.len() - 1;
+    let a = t.0.actions(1, false).into_iter().find(|a| matches!(a, Action::Cast(From::Hand(h), _) if *h == k)).unwrap();
+    t.0.act(1, a);
+    t.0.settle();
+    assert_eq!((t.n(0, "Magar of the Magic Strings"), t.n(0, NOTED)), (0, 1));
+}

@@ -491,7 +491,9 @@ impl Game {
                     let v = self.choose_cards(me, "Put which cards on top of your library? (the first one on top)", Some(c.src.card), &all, 0, max, |g| opts[g.quickest(opts.len(), &|g, k| g.stacked_score(me, &opts[k]))].clone());
                     return self.stack_top(me, &v);
                 }
-                let k = self.far_choice(me, opts.len(), &|g, k| g.stacked_score(me, &opts[k]), &|g, k| g.stack_top(me, &opts[k]));
+                let heads: Vec<Option<CardId>> = opts.iter().map(|o| o.first().copied()).collect();
+                let sure = self.winning_find(me, &heads, &|g, k| g.stack_top(me, &opts[k]));
+                let k = sure.unwrap_or_else(|| self.far_choice(me, opts.len(), &|g, k| g.stacked_score(me, &opts[k]), &|g, k| g.stack_top(me, &opts[k])));
                 if self.log.is_some() { say!(self, "    {} puts on top: {}", self.name(me), if opts[k].is_empty() { "nothing".into() } else { self.names(&opts[k]) }) }
                 self.stack_top(me, &opts[k]);
             }
@@ -499,11 +501,14 @@ impl Game {
                 let all = self.found(me, f);
                 let quick = |g: &Game, k: usize| if g.depth > 0 || g.playout { g.want(me, all[k]) + g.combo_gain(me, all[k]) } else { g.card_gain(me, all[k]) };
                 let k = if self.is_human(me) { self.choose_card(me, "Put which card from your library into your hand?", Some(c.src.card), true, &all, |g| Some(g.quickest(all.len(), &quick))).unwrap_or(all.len()) } else {
-                    self.far_choice(me, all.len(), &quick, &|g, k| {
+                    let go = |g: &mut Game, k: usize| {
                         g.take_out(me, all[k]);
                         g.shuffle_library(me);
                         g.pl[me as usize].hand.push(all[k]);
-                    })
+                    };
+                    let heads: Vec<Option<CardId>> = all.iter().map(|&c| Some(c)).collect();
+                    let sure = self.winning_find(me, &heads, &go);
+                    sure.unwrap_or_else(|| self.far_choice(me, all.len(), &quick, &go))
                 };
                 if let Some(&card) = all.get(k) {
                     say!(self, "    finds {}", self.def(card).name);
@@ -600,7 +605,7 @@ impl Game {
             Fx::Fetch { f } => {
                 let mut all: Vec<(f32, CardId)> = self.found(me, f).into_iter().map(|k| (self.def(k).mv as f32 + 0.5 * self.def(k).engine + 3.0 * self.combo_gain(me, k), k)).collect();
                 all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-                if !self.is_human(me) { all.truncate(if self.depth > 0 { 5 } else { 16 }) }
+                if !self.is_human(me) { all.truncate(if self.quest.is_some() { usize::MAX } else if self.depth > 0 { 5 } else { 16 }) }
                 let go = |g: &mut Game, k: usize| if let Some(&(_, card)) = all.get(k) {
                     g.take_out(me, card);
                     g.shuffle_library(me);
@@ -608,7 +613,9 @@ impl Game {
                     g.place = Some(Place::Library);
                     g.enter(card, me, me, 0, false, false, None);
                 };
-                let k = self.ask_each(me, "Put which card from your library onto the battlefield?", Some(c.src.card), all.len(), |_, k| Pick::Card(all[k].1), go);
+                let heads: Vec<Option<CardId>> = all.iter().map(|x| Some(x.1)).collect();
+                let sure = self.winning_find(me, &heads, &go);
+                let k = if let Some(k) = sure { k } else { self.ask_each(me, "Put which card from your library onto the battlefield?", Some(c.src.card), all.len(), |_, k| Pick::Card(all[k].1), go) };
                 if all.is_empty() { self.shuffle_library(me) } else { go(self, k) }
             }
             Fx::HitPlayer { n, loss } => {

@@ -712,6 +712,14 @@
   },
   {
    "cards": [
+    "Gravecrawler",
+    "Carrion Feeder",
+    "Vengeful Dead"
+   ],
+   "text": "One black mana a round: every opponent loses 1. Undead Augur in place of Vengeful Dead draws a card for 1 life each time."
+  },
+  {
+   "cards": [
     "Vengeful Dead",
     "Carrion Feeder",
     "Army of the Damned"

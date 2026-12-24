@@ -759,6 +759,10 @@ pub struct Game {
     crowd: u32,
     /// a combo is being started: whoever can counter it does
     pub(crate) in_combo: bool,
+    /// in a trial: the card that a search is to find (`last_steps`)
+    pub(crate) quest: Option<CardId>,
+    /// in a trial: energy is paid for each combat it can pay for (`runs_on`)
+    pub(crate) chain: bool,
     /// the spell being cast can't be countered
     sure: bool,
     // --- irenicus
@@ -976,7 +980,7 @@ impl Game {
             }
         }).collect();
         Game {
-            fog: false, chosen: vec![], no_end: None, in_loop: false, crowd: 0, in_combo: false, sure: false, followed: vec![], wake: 0, aside: false, entering: 0, marks: vec![],
+            fog: false, chosen: vec![], no_end: None, in_loop: false, crowd: 0, in_combo: false, quest: None, chain: false, sure: false, followed: vec![], wake: 0, aside: false, entering: 0, marks: vec![],
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
@@ -1017,7 +1021,7 @@ impl Game {
     /// A copy without the log.
     pub fn shallow(&self) -> Game {
         Game {
-            fog: self.fog, chosen: vec![], no_end: self.no_end, in_loop: false, crowd: 0, in_combo: false, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
+            fog: self.fog, chosen: vec![], no_end: self.no_end, in_loop: false, crowd: 0, in_combo: false, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, lone: self.lone, snatch: false, hitting: self.hitting,
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
@@ -2248,7 +2252,7 @@ impl Game {
         say!(self, "    {} gains control of {} ({})", self.name(p), self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
         self.claim(i, p, false);
     }
-    fn again(c: &Ctx) -> Ctx {
+    pub(crate) fn again(c: &Ctx) -> Ctx {
         Ctx { ctrl: c.ctrl, src: c.src, it: c.it, that: c.that, x: c.x, n: c.n, used: c.used.clone(), counting: c.counting }
     }
     /// Does q have something to aim an Aura at, is it no counterspell...: may this card be cast for nothing now?
@@ -2599,6 +2603,16 @@ impl Game {
             all.push((if d.types & LAND != 0 { self.color_gain(p, mask) + if self.pl[p as usize].fees { self.land_worth(p, card) } else { 0.0 } } else { d.mv as f32 + 3.0 * self.combo_gain(p, card) }, k));
         }
         all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        if self.quest.is_some() || self.depth == 0 {
+            let l = &self.pl[p as usize].library;
+            let heads: Vec<Option<CardId>> = all.iter().map(|x| Some(l[x.1])).collect();
+            let put = |g: &mut Game, k: usize| {
+                let c = g.pl[p as usize].library.remove(all[k].1);
+                g.shuffle_library(p);
+                if there { g.place = Some(Place::Library); g.enter(c, p, p, 0, false, false, None); } else { g.pl[p as usize].hand.push(c) }
+            };
+            if let Some(k) = self.winning_find(p, &heads, &put) { return Some(all[k].1) }
+        }
         // of pieces that go straight onto the battlefield, the one with which a combo wins at once
         if there && self.depth == 0 && !self.playout && all.len() > 1 && !self.deck(p).combos.is_empty() {
             if let Some(x) = all.iter().take(12).find(|x| self.wins_with(p, x.1)) { return Some(x.1) }
@@ -3259,7 +3273,7 @@ impl Game {
                         // the best of the doomed too
                         if let Some(&x) = v.iter().rev().find(|x| doomed.contains(x)) { if !xs.contains(&(x as i32)) { xs.push(x as i32) } }
                     } else if own { xs.push(0) }
-                } else if own && (a.tap || a.sac) { xs.push(0) }
+                } else if own && (a.tap || a.sac || matches!(a.fx.first(), Some(Fx::NoteDown))) { xs.push(0) }
                 for x in xs {
                     let act = Action::Ability(m.id, k as u8, x);
                     if self.legal(q, act) { acts.push(act) }
@@ -4621,12 +4635,13 @@ impl Game {
                     None => (0..=have.min(30)).rev().filter(|k| *k < 12 || k % 3 == 0 || *k == have).collect(),
                 };
                 let cx = &*c;
-                let k = self.ask_by(me, "Pay how much energy?", Some(c.src.card), opts.len(), |_, k| Pick::Text(opts[k].to_string()), |g| g.try_fight(me, opts.len(), |g, k| if opts[k] > 0 {
+                let more = then.iter().any(|f| matches!(f, Fx::ExtraCombat));
+                let k = if more && self.depth == 0 && !self.playout && !self.is_human(me) && self.runs_on(me, opts[0], then, cx) { 0 } else if more && self.chain { 0 } else { self.ask_by(me, "Pay how much energy?", Some(c.src.card), opts.len(), |_, k| Pick::Text(opts[k].to_string()), |g| g.try_fight(me, opts.len(), |g, k| if opts[k] > 0 {
                     let mut c = Game::again(cx);
                     g.spend_energy(me, opts[k]);
                     c.x = opts[k];
                     g.run(then, &mut c);
-                }));
+                })) };
                 if let Some(&k) = opts.get(k).filter(|k| **k > 0) {
                     self.spend_energy(me, k);
                     c.x = k;
@@ -5924,6 +5939,8 @@ impl Game {
             for q in self.opps(p) { self.emit_batch(&all, q, Ev::AttackPlayer) }
             self.emit_attack_with(att);
         }
+        // energy is made before any of it is paid
+        if self.queue.iter().any(|q| self.pays_energy(q)) { let mut l = std::mem::take(&mut self.queue); l.sort_by_key(|q| self.pays_energy(q)); self.queue = l }
         self.before_blocks = true;
         self.settle();
         self.declaring = true;
@@ -5979,6 +5996,7 @@ impl Game {
         }
         self.end_combat();
     }
+    fn pays_energy(&self, q: &Pending) -> bool { self.def(q.src.card).r.trig.get(q.idx as usize).is_some_and(|t| t.fx.iter().any(|f| matches!(f, Fx::PayEnergy { .. }))) }
     pub fn end_combat(&mut self) {
         while let Some(i) = self.bf.iter().position(|m| m.myriad) { self.leave(i, How::Exile) }
         while let Some(i) = self.bf.iter().position(|m| m.bounced) {

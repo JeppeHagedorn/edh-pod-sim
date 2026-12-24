@@ -401,3 +401,19 @@ fn two_cards_for_two_mana_nobody_else_wants() {
     }
     assert!(cast >= 10, "{cast}"); // (6 when the cards drawn by the copy decided it)
 }
+#[test]
+fn gravecrawler_goes_round_for_black_mana() {
+    // {B} a round: each opponent loses 1 life; what kills all of them goes before anything else
+    for (life, lands, wins) in [(5, 5, true), (6, 5, false)] {
+        let mut t = T::of("gisa");
+        t.0.pl[0].cmd_zone = false;
+        t.put(0, "Carrion Feeder", 1);
+        t.put(0, "Vengeful Dead", 1);
+        t.put(0, "Swamp", lands);
+        gy(&mut t, 0, &["Gravecrawler"]);
+        t.hand(0, "Undead Augur");
+        for q in 1..4 { t.0.pl[q].life = life }
+        t.0.main_phase();
+        assert_eq!(t.0.over && t.0.pl[0].alive, wins, "{life}");
+    }
+}

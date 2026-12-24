@@ -948,3 +948,16 @@ fn watcher_under_another_player_gives_the_card_to_its_owner() {
     t.0.kill(i);
     assert_eq!((in_hand(&t, 0, "Panharmonicon"), in_hand(&t, 1, "Panharmonicon")), (1, 0));
 }
+#[test]
+fn drake_and_venser_empty_the_table() {
+    for (lands, helper, gone) in [(5, "Panharmonicon", true), (5, "Elesh Norn, Mother of Machines", true), (4, "Panharmonicon", false)] {
+        let mut t = b(0);
+        t.0.pl[0].cmd_zone = false;
+        t.put(0, "Snow-Covered Island", lands);
+        t.put(0, helper, 1);
+        for n in ["Peregrine Drake", "Venser, Shaper Savant"] { t.hand(0, n) }
+        for q in 1..4 { t.put(q, "Dragonlord's Servant", 2); }
+        t.0.main_phase();
+        assert_eq!(t.0.bf.iter().all(|m| m.ctrl == 0 || m.types & LAND != 0), gone, "{lands} {helper}");
+    }
+}

@@ -61,6 +61,13 @@ pub struct Combo {
     pub note: String,
 }
 fn eight() -> f32 { 8.0 }
+/// How many plays ahead the last steps of a combo are looked for, and how many positions at most.
+const STEPS: u8 = 3;
+const LOOKS: u32 = 90;
+/// An effect that looks for a card, or makes mana.
+fn finds(f: &Fx) -> bool {
+    matches!(f, Fx::Fetch { .. } | Fx::Seek { .. } | Fx::StackLibrary { .. } | Fx::Search { .. } | Fx::Tutor { .. } | Fx::AddMana { .. })
+}
 
 impl Game {
     /// Where a needed card is: how close (1: there), and its permanent.
@@ -252,6 +259,116 @@ impl Game {
         }
         false
     }
+    // ---- the last steps
+    /// Does this card look for another one, or make mana, as it is cast or enters?
+    fn brings(&self, c: CardId) -> bool {
+        let d = self.def(c);
+        d.r.spell.iter().any(finds) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(finds))
+    }
+    /// The first of up to `STEPS` plays after which a combo that p can start wins the game, with the mana there is now; with none of those, one after
+    /// which a combo is complete that starts by itself in the last end step before p's turn. Only what p knows: its hand and what its library holds.
+    /// (The score sees one play ahead, and a last piece in hand hardly counts more than another good creature.)
+    pub(crate) fn last_steps(&self, p: u8) -> Option<(Action, bool)> {
+        if self.depth > 0 || self.playout || self.over || self.active != p || self.deck(p).combos.is_empty() { return None }
+        self.steps_ahead(p)
+    }
+    fn steps_ahead(&self, p: u8) -> Option<(Action, bool)> {
+        let there = self.pieces_of(p);
+        // a round of a loop that costs mana, as often as it can be paid for
+        for &k in &self.deck(p).combos {
+            let c = &self.db.combos[k];
+            if c.triggered || c.cost.mv() == 0 || !self.combo_ready(p, k) { continue }
+            let mut g = self.trial();
+            for _ in 0..60 { if g.over || !g.pl[p as usize].alive || !g.combo_ready(p, k) { break } g.act(p, Action::Combo(k)) }
+            if g.over && g.pl[p as usize].alive { return Some((Action::Combo(k), true)) }
+        }
+        // near: not more than two pieces missing, and none out of reach
+        let q = &self.pl[p as usize];
+        let home: Vec<CardId> = self.at_home(p).map(|x| x.1).collect();
+        let search = q.hand.iter().chain(&home).any(|&c| self.brings(c)) || self.bf.iter().any(|m| m.ctrl == p && self.acts(m).iter().any(|a| a.fx.iter().any(finds)));
+        let near: Vec<usize> = self.deck(p).combos.iter().copied().filter(|&k| {
+            let c = &self.db.combos[k];
+            if c.triggered { return false }
+            let miss: Vec<&Need> = c.need.iter().filter(|n| self.piece_among(p, n, &there, false).0 < 1.0).collect();
+            miss.len() <= 2 && miss.iter().all(|n| n.cards.iter().any(|x| q.hand.contains(x) || home.contains(x) || there.iter().any(|m| m.card == *x) || search && q.library.contains(x)))
+        }).collect();
+        if near.is_empty() { return None }
+        let mut left = LOOKS;
+        let mut found = None;
+        self.next_steps(p, &near, STEPS, &mut left, &mut found);
+        found
+    }
+    fn next_steps(&self, p: u8, near: &[usize], steps: u8, left: &mut u32, found: &mut Option<(Action, bool)>) -> bool {
+        let wanted: Vec<CardId> = near.iter().flat_map(|&k| &self.db.combos[k].need).filter(|n| self.piece(p, n).0 < 1.0).flat_map(|n| n.cards.iter().copied()).collect();
+        let hasty = |c: CardId| self.def(c).r.stat.iter().any(|s| s.f.is_some() && s.kw.0 & HASTE != 0);
+        let mut acts: Vec<(u8, Action, bool)> = vec![];
+        for a in self.actions(p, false) {
+            let (rank, seeks) = match a {
+                Action::Cast(f, _) | Action::At(f, ..) => match self.from_card(p, f) {
+                    Some(c) if wanted.contains(&c) => (0, false),
+                    Some(c) if self.brings(c) => (1, true),
+                    Some(c) if hasty(c) => (2, false),
+                    _ => continue,
+                },
+                Action::Ability(id, k, _) => match self.idx(id).and_then(|i| self.act_at(i, k)) { Some(a) if a.fx.iter().any(finds) => (1, true), _ => continue },
+                _ => continue,
+            };
+            acts.push((rank, a, seeks));
+        }
+        acts.sort_by_key(|x| x.0);
+        for (_, a, seeks) in acts {
+            // a search finds each piece that is missing in turn (or whatever it likes, for mana)
+            let mut aims: Vec<Option<CardId>> = vec![None];
+            if seeks { aims.extend(wanted.iter().filter(|c| self.pl[p as usize].library.contains(c)).map(|&c| Some(c))) }
+            aims.dedup();
+            for aim in aims {
+                if *left == 0 { return false }
+                *left -= 1;
+                // (each step a trial of its own, not one within a trial, which would choose more hastily)
+                let mut g = self.trial();
+                g.quest = aim;
+                g.act(p, a);
+                g.settle();
+                g.quest = None;
+                if g.over || !g.pl[p as usize].alive { continue }
+                let first = |f: &mut Option<(Action, bool)>, sure: bool| if f.is_none_or(|x| sure && !x.1) { *f = Some((a, sure)) };
+                if near.iter().any(|&k| g.combo_ready(p, k) && g.ends_it(p, k)) { first(found, true); return true }
+                if found.is_none() && self.active == p && near.iter().any(|&k| g.set_for_end(p, k)) { first(found, false) }
+                if steps > 1 {
+                    let had = *found;
+                    if g.next_steps(p, near, steps - 1, left, found) { *found = Some((a, true)); return true }
+                    if had.is_none() && found.is_some() { *found = Some((a, false)) }
+                }
+            }
+        }
+        false
+    }
+    /// Starting this combo wins the game.
+    fn ends_it(&self, p: u8, k: usize) -> bool { let mut h = self.probe(); h.act(p, Action::Combo(k)); h.over && h.pl[p as usize].alive }
+    /// All of it is there but the moment: it starts in the last end step before p's turn.
+    pub(super) fn set_for_end(&self, p: u8, k: usize) -> bool {
+        let c = &self.db.combos[k];
+        c.instant && !c.triggered && matches!(c.cond, Some(Cond::LastEndStep)) && c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) && !(self.law != 0 && self.law_stops(p, c))
+    }
+    /// Of several things that a search can find (`heads`: the card, or the first of those stacked), done by `put`: the one with which p can win with
+    /// the mana it has left; else one that completes a combo for the last end step before p's turn.
+    pub(super) fn winning_find(&self, p: u8, heads: &[Option<CardId>], put: &dyn Fn(&mut Game, usize)) -> Option<usize> {
+        if self.quest.is_some() { return heads.iter().position(|x| *x == self.quest) }
+        let d = self.deck(p);
+        if self.depth > 0 || self.playout || d.combos.is_empty() || self.is_human(p) { return None }
+        let mut later = None;
+        for (j, _) in heads.iter().enumerate().filter(|x| x.1.is_some_and(|c| d.pieces.get(c as usize).is_some_and(|x| *x))) {
+            let mut g = self.trial();
+            put(&mut g, j);
+            g.settle();
+            if d.combos.iter().any(|&k| g.combo_ready(p, k) && g.ends_it(p, k)) { return Some(j) }
+            let ahead = if self.active == p { g.steps_ahead(p) } else { None };
+            if ahead.is_some_and(|x| x.1) { return Some(j) }
+            if later.is_none() && (ahead.is_some() || d.combos.iter().any(|&k| g.set_for_end(p, k))) { later = Some(j) }
+        }
+        later
+    }
+    pub(crate) fn trial(&self) -> Game { let mut g = self.probe(); g.depth = 1; crate::pilot::TRIALS.with(|t| t.set(0)); g }
     /// How near a player is to a combo, for the pilot: the last pieces count most.
     pub fn combo_value(&self, p: u8) -> f32 {
         let there = self.pieces_of(p);

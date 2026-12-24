@@ -612,3 +612,23 @@ fn double_strike_for_two_mana_is_cast() {
     t.0.finish_turn();
     assert!(t.at(g).kw & DOUBLE != 0);
 }
+#[test]
+fn the_mana_for_another_combat_is_not_spent_in_the_first() {
+    // Bonders' Enclave draws a card for four mana during the fight; Relentless Assault afterwards kills a second player
+    for (card, used) in [("Relentless Assault", false), ("Mountain", true)] {
+        let mut t = new();
+        let land = t.put(0, "Bonders' Enclave", 1);
+        t.put(0, "Mountain", 3);
+        let ids: Vec<(u32, u8)> = (0..3).map(|_| (t.put(0, "Thunderbreak Regent", 1), 1)).collect();
+        for p in 1..4 {
+            t.0.pl[p].life = 12;
+            let i = { let id = t.put(p as u8, "Lathliss, Dragon Queen", 1); t.0.idx(id).unwrap() };
+            t.0.bf[i].tapped = true;
+        }
+        t.0.pl[0].hand.clear();
+        t.hand(0, card);
+        t.0.phase = Phase::Combat;
+        t.0.combat(&ids);
+        assert_eq!(t.0.bf[t.0.idx(land).unwrap()].tapped, used, "{card}");
+    }
+}

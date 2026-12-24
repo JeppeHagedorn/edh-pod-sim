@@ -697,3 +697,20 @@ fn a_filter_land_nobody_can_feed_is_left_alone() {
     act(&mut t, h, 1, b as i32);
     assert_eq!(charge(&t, h), 1);
 }
+#[test]
+fn the_mana_for_collective_override_waits_for_the_attack() {
+    // four lands: Conquest Mission first would take the mana; five attackers are five Borg and five cards
+    let run = |attackers: usize| {
+        let mut t = T::of("borg");
+        t.0.pl[0].hand.clear();
+        t.0.pl[0].cmd_zone = false;
+        t.put(0, "Island", 2);
+        t.put(0, "Plains", 2);
+        t.put(0, "Thunderbreak Regent", attackers);
+        t.hand(0, "Conquest Mission");
+        t.hand(0, "Collective Override");
+        let c = t.0.actions(0, false).into_iter().find(|a| matches!(a, Action::Cast(From::Hand(0), _))).unwrap();
+        t.0.kept_for_attack(0, c)
+    };
+    assert_eq!([0, 1, 5].map(run), [false, false, true]);
+}

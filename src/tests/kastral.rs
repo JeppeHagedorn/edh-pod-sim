@@ -654,3 +654,46 @@ fn a_person_with_this_deck() {
         super::seat::plays_in(pod, seat, seed + 1000, crate::human::Auto::Random(Rng(seed)), 4);
     }
 }
+#[test]
+fn a_land_that_enters_untapped_now_goes_first_whatever_the_deck() {
+    // two basics and nothing to cast: the land that would enter tapped later enters untapped only now, or the other way round
+    let mut t = T::of("kastral");
+    t.0.pl[0].cmd_zone = false;
+    let c = t.0.db.cards.iter().position(|d| d.name == "Deserted Beach").unwrap() as CardId;
+    t.0.pl[0].hand.push(c);
+    t.hand(0, "Island");
+    t.hand(0, "Counterspell");
+    t.put(0, "Island", 1);
+    // Counterspell needs an untapped second land: Deserted Beach enters tapped with one other land
+    assert!(matches!(t.0.pick_land(0), Some(From::Hand(1))));
+}
+#[test]
+fn pariah_goes_on_what_can_not_be_destroyed() {
+    let mut t = T::of("lightpaws");
+    t.0.pl[0].cmd_zone = false;
+    t.put(0, "Plains", 5);
+    let small = t.put(1, "Dragonlord's Servant", 1);
+    t.put(2, "Thunderbreak Regent", 1);
+    t.hand(0, "Darksteel Mutation");
+    let i = t.0.idx(small).unwrap();
+    t.0.bf[i].tkw |= INDESTRUCTIBLE;
+    t.0.bf[i].kw |= INDESTRUCTIBLE;
+    let c = t.c("Pariah");
+    let q = t.0.db.cards[c as usize].r.equip.as_ref().unwrap();
+    assert_eq!(t.0.pick_aura_target(0, q, 0), t.0.idx(small));
+}
+#[test]
+fn frantic_search_is_free_with_three_lands() {
+    for (lands, cast) in [(3, true), (2, false)] {
+        let mut t = T::of("kastral");
+        t.0.pl[0].hand.clear();
+        t.0.pl[0].cmd_zone = false;
+        t.put(0, "Island", lands);
+        t.put(0, "Sol Ring", 1);
+        for n in ["Frantic Search", "Island", "Island"] { t.hand(0, n) }
+        t.0.pl[0].land_drops = 0;
+        t.0.phase = Phase::Main2;
+        t.0.main_phase();
+        assert_eq!(!t.0.pl[0].hand.contains(&t.c("Frantic Search")), cast, "{lands}");
+    }
+}

@@ -744,3 +744,34 @@ fn nobody_dies_to_repercussion_with_an_outlet() {
     t.0.settle();
     assert_eq!((t.0.pl[0].alive, t.life(0)), (true, 50));
 }
+// ---- the last steps of a combo
+#[test]
+fn a_search_for_the_last_piece_is_cast_and_wins() {
+    // Goblin Matron (3) finds Lightning Crafter (4)
+    for (lands, wins) in [(4, true), (2, false)] {
+        let mut t = w(lands);
+        t.0.pl[0].cmd_zone = false;
+        t.put(0, KIKI, 1);
+        t.put(0, "Sling-Gang Lieutenant", 1);
+        t.hand(0, "Goblin Matron");
+        library(&mut t, 0, &["Swamp", KREAT, "Swamp", CRAFTER, "Swamp"]);
+        assert_eq!(t.0.last_steps(0).map(|x| x.1), wins.then_some(true));
+        t.0.main_phase();
+        assert_eq!(t.0.over && t.0.pl[0].alive, wins, "{lands}");
+    }
+}
+#[test]
+fn a_ready_snoop_and_a_goblin_that_stacks_the_library_win() {
+    // Kiki-Jiki goes on top; the last of the copies copies the Recruiter (the Harbinger), and the Lieutenant is on top
+    for (card, lands) in [("Goblin Recruiter", 1), ("Boggart Harbinger", 2)] {
+        for there in [true, false] {
+            let mut t = w(lands);
+            t.0.pl[0].cmd_zone = false;
+            t.put(0, SNOOP, 1);
+            t.hand(0, card);
+            library(&mut t, 0, &["Swamp", KREAT, if there { "Sling-Gang Lieutenant" } else { "Swamp" }, KIKI, CRAFTER, KRENKO]);
+            t.0.main_phase();
+            assert_eq!(t.0.over && t.0.pl[0].alive, there, "{card}");
+        }
+    }
+}

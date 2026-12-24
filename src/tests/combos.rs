@@ -28,7 +28,7 @@ fn put(t: &mut T, p: u8, n: &str) -> u32 {
 fn a_combo_needs_all_its_pieces_and_the_mana() {
     let mut t = t();
     let k = t.0.deck(0).combos[0];
-    assert!(t.0.deck(1).combos.is_empty());
+    assert!(!t.0.deck(1).combos.contains(&k));
     let ring = put(&mut t, 0, "Sol Ring");
     let one = t.0.combo_value(0);
     assert!(!t.0.combo_ready(0, k));

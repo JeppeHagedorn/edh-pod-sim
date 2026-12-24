@@ -969,3 +969,14 @@ fn an_answer_that_changes_the_battlefield() {
     g.mulligans();
     g.play();
 }
+#[test]
+fn basics_go_first_with_land_tax_out() {
+    let mut t = T::of("lightpaws");
+    t.0.pl[0].hand.clear();
+    t.put(0, "Snow-Covered Plains", 2);
+    t.put(1, "Mountain", 2);
+    for n in ["Enlightened Tutor", "Roadside Reliquary", "Snow-Covered Plains", "Snow-Covered Plains", "Snow-Covered Plains"] { t.hand(0, n) }
+    assert!(t.0.worst_card(0).unwrap() < 2);
+    t.put(0, "Land Tax", 1);
+    assert!(t.0.worst_card(0).unwrap() >= 2);
+}

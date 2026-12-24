@@ -138,6 +138,46 @@ impl Game {
         }
         match &d.r.noted { Some(n) => (self.num(n, &self.ctx(p, self.plain_view(card, p))) as f32).clamp(0.0, 22.0), None => 0.8 * d.mv as f32 }
     }
+    /// A combo of p's is complete but for the creature that a card in its graveyard becomes.
+    pub(crate) fn wins_noted(&self, p: u8) -> bool {
+        self.deck(p).combos.iter().any(|&k| { let c = &self.db.combos[k]; c.triggered && c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) })
+            && !self.bf.iter().any(|m| m.ctrl == p && m.noted.is_some_and(|k| self.def(k).extra))
+    }
+    /// The first of up to four plays (a name noted, haste, a way past the blockers) after which attacking wins the game with a spell that adds a combat
+    /// each time it connects.
+    pub(crate) fn strike_line(&self, p: u8) -> Option<Action> {
+        if self.depth > 0 || self.playout || self.active != p || self.phase != Phase::Main1 || self.haste_for(p).is_none() && !self.bf.iter().any(|m| m.ctrl == p && self.again_and_again(m)) { return None }
+        let waiting = self.bf.iter().any(|m| m.ctrl == p && self.again_and_again(m));
+        if !waiting && !(self.noter(p) && self.pl[p as usize].gy.iter().any(|&k| self.def(k).extra)) || !self.attack_ahead() || self.strikes_home(p) { return None }
+        let mut left = 60;
+        self.line_from(p, 4, &mut left)
+    }
+    fn again_and_again(&self, m: &Perm) -> bool { !m.blank && m.noted.is_some_and(|k| self.def(k).extra) }
+    /// Such a creature attacks now, nobody can block it, and it goes on until everybody is out.
+    fn strikes_home(&self, p: u8) -> bool {
+        self.bf.iter().any(|m| m.ctrl == p && self.again_and_again(m) && self.can_attack(m) && self.gets_past(m, true) >= 0.7) && { let mut g = self.trial(); g.phase = Phase::Combat; g.chain = true; g.combats_on(p, 60); g.over && g.pl[p as usize].alive }
+    }
+    fn line_from(&self, p: u8, steps: u8, left: &mut u32) -> Option<Action> {
+        for a in self.actions(p, false) {
+            let useful = match a {
+                Action::Ability(id, k, _) => self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| match a.fx.first() {
+                    Some(Fx::NoteDown) => !self.bf.iter().any(|m| m.ctrl == p && self.again_and_again(m)),
+                    Some(Fx::Pump { kw, .. } | Fx::PumpAttacker { kw, .. }) => kw.0 & (HASTE | UNBLOCKABLE | FLYING) != 0,
+                    _ => false,
+                }),
+                Action::Equip(_, t) => self.idx(t).is_some_and(|i| self.again_and_again(&self.bf[i])),
+                _ => false,
+            };
+            if !useful || *left == 0 { continue }
+            *left -= 1;
+            let mut g = self.trial();
+            g.act(p, a);
+            g.settle();
+            if g.over || !g.pl[p as usize].alive { continue }
+            if g.strikes_home(p) || steps > 1 && g.line_from(p, steps - 1, left).is_some() { return Some(a) }
+        }
+        None
+    }
     /// How likely it is to connect in its controller's next combat.
     fn gets_through(&self, m: &Perm) -> f32 {
         if m.kw & CANT_ATTACK != 0 || m.p <= 0 { return 0.05 }
@@ -229,7 +269,7 @@ impl Game {
     /// The copy of a noted card, cast without paying its mana cost.
     fn cast_noted(&mut self, p: u8, card: CardId) {
         if self.over || !self.pl[p as usize].alive || !self.castable_free(p, card) { return }
-        if self.depth > 0 {
+        if self.depth > 0 && !(self.chain && self.def(card).extra) {
             if self.tried >= if self.depth == 1 { NOTED_TRIES } else { NOTED_TRIES / 3 } { return }
             self.tried += 1;
         }

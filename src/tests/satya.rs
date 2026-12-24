@@ -921,3 +921,20 @@ fn an_army_without_end_is_big_enough_at_some_point() {
     // (up to 40 tokens the combo makes them all at once)
     assert!(activations(45) > 3);
 }
+#[test]
+fn lightning_runner_and_satya_attack_without_end() {
+    // Satya's trigger first: 2 + 2 + 4 = 8 energy for the next combat, and each one brings another Runner
+    let run = |e: i32| {
+        let mut t = T::of("satya");
+        t.0.pl[0].cmd_zone = false;
+        t.put(0, "Satya, Aetherflux Genius", 1);
+        t.put(0, "Lightning Runner", 1);
+        t.0.pl[0].energy = e;
+        t.0.phase = Phase::Combat;
+        t.0.combats(None);
+        t
+    };
+    let t = run(6);
+    assert!(t.0.over && t.0.pl[0].alive);
+    assert!(!run(0).0.over);
+}

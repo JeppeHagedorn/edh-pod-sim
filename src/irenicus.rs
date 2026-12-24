@@ -2,6 +2,7 @@
 //! that are goaded for the rest of the game and can't be sacrificed, "your opponents can't lose the game", infect, damage to a player as a trigger,
 //! face-down cards with a morph cost, storage of a stolen card. Everything is switched by `Game::any.gifts`. A child module of game.rs.
 use super::*;
+use crate::pilot::life_value;
 use crate::say;
 
 /// What a permanent was before it got another one's text box.
@@ -575,6 +576,19 @@ impl Game {
         let r = &self.def(m.card).r;
         let mut v = r.harm.as_ref().map_or(0.0, |k| { let v = self.view(i); self.num(k, &self.ctx(p, View { ctrl: p, ..v })) as f32 });
         let q = &self.pl[p as usize];
+        // it alone keeps opponents in the game: whoever has 0 life left is out as soon as it is given to them. (Somebody else with it saves them too.)
+        if r.mercy {
+            let out = self.opps(p).into_iter().filter(|&o| self.pl[o as usize].life <= 0 && !self.has(o, |r| r.cant_lose)).count();
+            if out > 0 { v += if m.owner != p { if q.life > 0 { -100.0 * out as f32 } else { 0.0 } } else if out == self.opps(p).len() { 60.0 } else { 25.0 * out as f32 } }
+        }
+        // the life its trigger costs in p's end step: deadly with a full hand
+        for t in r.trig.iter().filter(|t| t.on == Ev::End) {
+            let Some(Fx::LoseLife { n, .. }) = t.fx.iter().find(|f| matches!(f, Fx::LoseLife { who: Sel::You, .. })) else { continue };
+            let drawn = t.fx.iter().filter(|f| matches!(f, Fx::Draw { .. })).count() as i32;
+            let view = self.view(i);
+            let n = self.num(n, &self.ctx(p, View { ctrl: p, ..view })) + drawn;
+            v += if n >= q.life { 45.0 } else { (life_value(q.life) - life_value(q.life - n) - 0.5 * n as f32).max(0.0) };
+        }
         for t in &r.trig {
             match (t.on, t.fx.first()) {
                 // sacrifices all the others
@@ -598,7 +612,7 @@ impl Game {
         if m.prodded.iter().any(|x| x.0 != p && x.1.is_none_or(|q| q == m.ctrl)) { v -= m.p.max(0) as f32 * if m.kw & FLYING == 0 { 0.8 } else { 0.45 } }
         // its owner can pass it on (too late for a trigger of the same end step)
         let ends = || self.def(m.card).r.trig.iter().any(|t| t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Remove { .. })));
-        if v < 0.0 && m.owner == p && m.ctrl == p && self.hands_out(p) && !ends() { v *= 0.4 }
+        if v < 0.0 && m.owner == p && m.ctrl == p && self.hands_out(p) && !ends() && self.targetable(i, p) { v *= 0.4 }
         v
     }
     /// p's commander gives a creature away every turn.

@@ -946,3 +946,25 @@ fn what_a_player_had_exiled_comes_back_when_they_leave_the_game() {
         assert_eq!(t.n(1, REGENT), back, "{name}");
     }
 }
+#[test]
+fn the_persecutor_goes_to_somebody_else_once_opponents_are_dead_without_it() {
+    let mut t = a(3);
+    commander(&mut t);
+    let id = t.put(0, "Abyssal Persecutor", 1);
+    let i = t.0.idx(id).unwrap();
+    let before = t.0.burden_to(i, 0);
+    t.0.pl[2].life = -3;
+    let one = t.0.burden_to(i, 0);
+    for q in 1..4 { t.0.pl[q].life = 0 }
+    assert!(before + 20.0 < one && one + 20.0 < t.0.burden_to(i, 0), "{before} {one}");
+}
+#[test]
+fn vislor_turlough_is_deadly_with_a_full_hand() {
+    let mut t = a(3);
+    let id = t.put(0, "Vislor Turlough", 1);
+    for _ in 0..6 { t.hand(0, "Island") }
+    let i = t.0.idx(id).unwrap();
+    let well = t.0.burden_to(i, 0);
+    t.0.pl[0].life = 7;
+    assert!(t.0.burden_to(i, 0) > well + 30.0);
+}

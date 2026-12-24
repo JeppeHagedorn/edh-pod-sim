@@ -663,6 +663,15 @@
     "Conspicuous Snoop",
     "Boggart Harbinger",
     "Kiki-Jiki, Mirror Breaker",
+    "Sling-Gang Lieutenant"
+   ],
+   "text": "The same with Harbinger for three mana: he puts Kiki-Jiki on top, and the last Snoop copies Harbinger, who puts Sling-Gang Lieutenant there. No other card is needed."
+  },
+  {
+   "cards": [
+    "Conspicuous Snoop",
+    "Boggart Harbinger",
+    "Kiki-Jiki, Mirror Breaker",
     "General Kreat, the Boltbringer"
    ],
    "text": "Harbinger also puts Kiki-Jiki on top for a Snoop that has been out since last turn. With Kreat out, every Snoop copy that enters deals 1 damage to each opponent, so nothing needs to be sacrificed."

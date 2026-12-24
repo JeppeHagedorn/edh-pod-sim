@@ -117,10 +117,14 @@ impl Game {
                 // giving up a draw for it: what the card would do now counts, except in a trial
                 let least = if self.depth > 0 || self.playout { 1.5 } else { 2.5 };
                 let title = match (*gy, to) { (true, _) => "Return which card from your graveyard?", (_, Spot::Hand) => "Put which card from your library into your hand?", (_, Spot::Graveyard) => "Put which card from your library into your graveyard?", _ => "Put which card from your library near its top?" };
-                let best = self.choose_card(me, title, Some(c.src.card), *may, &cards, |g| {
+                let heads: Vec<Option<CardId>> = cards.iter().map(|&c| Some(c)).collect();
+                let sure = if !*gy && *to == Spot::Hand {
+                    self.winning_find(me, &heads, &|g, k| { g.take_out(me, cards[k]); g.shuffle_library(me); g.pl[me as usize].hand.push(cards[k]) })
+                } else { None };
+                let best = if sure.is_some() { sure } else { self.choose_card(me, title, Some(c.src.card), *may, &cards, |g| {
                     let best = if *may && cards.len() == 1 && least > 2.0 { Some((0, g.card_gain(me, cards[0]))) } else { g.pick_card(me, &cards) };
                     best.filter(|b| !*may || b.1 >= least).map(|b| b.0)
-                });
+                }) };
                 let card = best.map(|k| cards[k]);
                 if let Some(card) = card {
                     let q = &mut self.pl[me as usize];
