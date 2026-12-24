@@ -2248,14 +2248,17 @@ impl Game {
         self.emit_n(Ev::GainLife, v, p, n);
     }
     // --- satya
-    pub fn gain_energy(&mut self, p: u8, n: i32) {
-        if n <= 0 { return }
-        let mut n = n;
+    pub fn gain_energy(&mut self, p: u8, n: i32) { self.gain_energies(p, &[n]) }
+    /// So many times that much, one after the other.
+    fn gain_energies(&mut self, p: u8, all: &[i32]) {
         // the player chooses the order: first what adds, then what doubles
-        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) { n += self.def(m.card).r.energy_plus }
-        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) { if self.def(m.card).r.energy_double { n = (2 * n).min(9999) } }
-        self.pl[p as usize].energy += n;
-        say!(self, "    {} gets {n} energy ({})", self.name(p), self.pl[p as usize].energy);
+        let (mut plus, mut twice) = (0, 0);
+        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) { plus += self.def(m.card).r.energy_plus; twice += self.def(m.card).r.energy_double as u32 }
+        let got: i64 = all.iter().filter(|n| **n > 0).map(|&n| { let mut n = n + plus; for _ in 0..twice { n = (2 * n).min(9999) } n as i64 }).sum();
+        if got == 0 { return }
+        // (more than enough for anything, and it can't overflow)
+        self.pl[p as usize].energy = (self.pl[p as usize].energy as i64 + got).min(10_000_000) as i32;
+        say!(self, "    {} gets {got} energy ({})", self.name(p), self.pl[p as usize].energy);
     }
     pub fn spend_energy(&mut self, p: u8, n: i32) {
         if n <= 0 { return }
@@ -2971,6 +2974,20 @@ impl Game {
                     for r in self.queue.drain(..k).collect::<Vec<_>>() {
                         self.apply(&t.fx[0], &mut Ctx { ctrl: r.ctrl, src: r.src, it: r.it, that: r.that, x: r.x, n: r.n, used: vec![], counting: false });
                     }
+                    continue;
+                }
+            }
+            // Thousands of the same "you get that many energy" (60 copies with lifelink that each see every one of them): it doesn't change the board.
+            if let [Fx::Energy { n }] = &t.fx[..] {
+                let k = self.queue.iter().take_while(|r| r.src.card == q.src.card && r.idx == q.idx && r.ctrl == q.ctrl).count();
+                if k >= 12 && t.pay.is_none() {
+                    say!(self, "    ... and {k} more of them");
+                    let mut all = vec![self.num(n, &c)];
+                    for r in self.queue.drain(..k).collect::<Vec<_>>() {
+                        let c = Ctx { ctrl: r.ctrl, src: r.src, it: r.it, that: r.that, x: r.x, n: r.n, used: vec![], counting: false };
+                        if t.cond.as_ref().is_none_or(|k| self.still(k, &c)) { all.push(self.num(n, &c)) }
+                    }
+                    self.gain_energies(q.ctrl, &all);
                     continue;
                 }
             }

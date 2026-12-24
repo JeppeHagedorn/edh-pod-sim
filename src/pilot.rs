@@ -976,7 +976,32 @@ impl Game {
         }
         opts.into_iter().max_by(|a, b| v(&a.0, a.1).total_cmp(&v(&b.0, b.1))).map(|o| o.0)
     }
-    pub fn actions(&self, p: u8, instant: bool) -> Vec<Action> { self.actions_of(p, instant, self.is_human(p)) }
+    pub fn actions(&self, p: u8, instant: bool) -> Vec<Action> {
+        let mut v = self.actions_of(p, instant, self.is_human(p));
+        // (62 copies of one Sphinx, each with every X: 766 trials for each play)
+        if self.bf.len() > HEAP && !self.is_human(p) { self.one_of_each(&mut v) }
+        v
+    }
+    /// Of permanents that are the same in everything only the first one's abilities, and only the first one as a target for Equipment.
+    fn one_of_each(&self, v: &mut Vec<Action>) {
+        let like = |id: u32| self.idx(id).map_or(id, |i| {
+            let m = &self.bf[i];
+            let bare = |m: &Perm| m.attached == 0 && m.exiled.is_empty() && !self.bf.iter().any(|a| a.attached == m.id);
+            let same = |a: &Perm| (a.card, a.ctrl, a.owner, a.copy, a.p, a.t, a.kw, a.types) == (m.card, m.ctrl, m.owner, m.copy, m.p, m.t, m.kw, m.types)
+                && (a.tapped, a.sick, a.dmg, a.blank, a.until, a.attacking) == (m.tapped, m.sick, m.dmg, m.blank, m.until, m.attacking) && a.counters == m.counters && a.charge == m.charge;
+            if !bare(m) { return id }
+            self.bf[..i].iter().find(|a| same(a) && bare(a)).map_or(id, |a| a.id)
+        });
+        // (the first that is listed: another one may have been used already)
+        let mut seen = std::collections::HashSet::new();
+        v.retain(|&a| match a { Action::Ability(id, k, x) => seen.insert((like(id), k as u32, x)), Action::Equip(e, t) => seen.insert((like(e), u32::MAX, like(t) as i32)), _ => true });
+        // of an X paid with energy only the least and the greatest (`actions_of` lists them in order)
+        let ex = |id: u32, k: u8| self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.cost.ex);
+        let all = v.clone();
+        let next = |i: usize, id: u32, k: u8| matches!(all.get(i), Some(&Action::Ability(j, l, _)) if (j, l) == (id, k));
+        let mut i = 0;
+        v.retain(|&a| { i += 1; match a { Action::Ability(id, k, x) => x == 1 || !next(i, id, k) || !ex(id, k), _ => true } });
+    }
     /// What p can do now. `full`: everything for a person, not only what is worth a pilot's trial.
     pub fn actions_of(&self, p: u8, instant: bool, full: bool) -> Vec<Action> {
         const MOST: i32 = 20;

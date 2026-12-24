@@ -938,3 +938,27 @@ fn lightning_runner_and_satya_attack_without_end() {
     assert!(t.0.over && t.0.pl[0].alive);
     assert!(!run(0).0.over);
 }
+#[test]
+fn a_crowd_of_sphinxes_is_quick() {
+    // each of 40 that connect gains 4 life, and all 40 see that: 1,600 triggers of 4 energy
+    let mut t = T::of("satya");
+    t.put(0, "Sphinx of the Revelation", 40);
+    t.0.log = Some(vec![]);
+    let att: Vec<(u32, u8)> = t.0.bf.iter().map(|m| (m.id, 1)).collect();
+    t.0.combat(&att);
+    assert_eq!(t.0.pl[0].life, 40 + 40 * 4);
+    assert_eq!(t.0.pl[0].energy, 40 * 40 * 4);
+    // seed 31014111 of satya, lathliss, kastral, wort: 62 of them, each weighed with every X, didn't end in 25 minutes
+    let mut t = T::of("satya");
+    t.put(0, "Island", 6);
+    t.put(0, "Plains", 6);
+    t.put(0, "Sphinx of the Revelation", 160);
+    t.0.pl[0].energy = 30;
+    let draws = |t: &T| t.0.actions(0, false).into_iter().filter(|a| matches!(a, Action::Ability(id, ..) if t.0.def(t.0.bf[t.0.idx(*id).unwrap()].card).name == "Sphinx of the Revelation")).collect::<Vec<_>>();
+    let v = draws(&t);
+    assert_eq!(v.len(), 2, "{v:?}");
+    // the first one has been used: the next one takes its place
+    let i = t.0.bf.iter().position(|m| m.types & CREATURE != 0).unwrap();
+    t.0.bf[i].tapped = true;
+    assert_eq!(draws(&t).len(), 2);
+}
