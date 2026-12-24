@@ -780,6 +780,8 @@ pub struct Game {
     crowd: u32,
     /// a combo is being started: whoever can counter it does
     pub(crate) in_combo: bool,
+    /// the card whose own trigger, as it enters, a combo does itself
+    silent: Option<CardId>,
     /// in a trial: the card that a search is to find (`last_steps`)
     pub(crate) quest: Option<CardId>,
     /// in a trial: energy is paid for each combat it can pay for (`runs_on`)
@@ -1001,7 +1003,7 @@ impl Game {
             }
         }).collect();
         Game {
-            fog: false, chosen: vec![], no_end: None, endless_from: 0, owing: 0, in_loop: false, crowd: 0, in_combo: false, quest: None, chain: false, sure: false, followed: vec![], wake: 0, aside: false, entering: 0, marks: vec![],
+            fog: false, chosen: vec![], no_end: None, endless_from: 0, owing: 0, in_loop: false, crowd: 0, in_combo: false, silent: None, quest: None, chain: false, sure: false, followed: vec![], wake: 0, aside: false, entering: 0, marks: vec![],
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
@@ -1042,7 +1044,7 @@ impl Game {
     /// A copy without the log.
     pub fn shallow(&self) -> Game {
         Game {
-            fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
+            fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, lone: self.lone, snatch: false, hitting: self.hitting,
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
@@ -2583,7 +2585,7 @@ impl Game {
         let v = self.view(i);
         let from = self.queue.len();
         let quiet = v.types & CREATURE != 0 && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.quiet_entries);
-        if !quiet { self.emit(Ev::EnterSelf, v, ctrl) }
+        if !quiet && self.silent != Some(v.card) { self.emit(Ev::EnterSelf, v, ctrl) }
         // counters it enters with are put on it too
         if v.counters > 0 { self.emit_n(Ev::CountersPut, v, ctrl, v.counters) }
         if !quiet { if v.counters < 0 { self.emit_n(Ev::MinusPut, v, ctrl, -v.counters) }

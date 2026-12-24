@@ -45,12 +45,17 @@ pub struct Combo {
     /// not offered as a play: an effect starts it ({"do": "combo", "name": ...}), for combos that begin with a trigger
     #[serde(default)]
     pub triggered: bool,
-    /// the spell that starts it, which can be countered (and then the combo fails)
+    /// cards in hand that are cast for real as it starts, one after the other: each can be countered (and then the combo fails). Those that are
+    /// creatures are back in hand before `do`; what the last one's own trigger does is part of `do`. More than one a round, every round
     #[serde(default)]
-    pub spell: Option<String>,
+    pub casts: Vec<String>,
+    /// a round casts the first card of `need` from the graveyard
+    #[serde(default)]
+    pub recast: bool,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
-    /// the laws in force (`Rules::laws`) under which it doesn't work, besides those against `spell`
+    /// the laws in force (`Rules::laws`) under which it doesn't work, besides those against `recast` and several `casts`. "quiet": whatever keeps
+    /// creatures that enter from triggering this player's abilities; "totem": no abilities of creatures; "stony": none of artifacts
     #[serde(default)]
     pub stopped_by: Laws,
     /// what having all the pieces is worth to the pilot, who looks for them
@@ -185,7 +190,7 @@ impl Game {
     pub fn combo_ready(&self, p: u8, k: usize) -> bool {
         let c = &self.db.combos[k];
         if !c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) { return false }
-        if self.law != 0 && self.law_stops(p, c) { return false }
+        if self.law_stops(p, c) || !self.can_cast_pieces(p, c) { return false }
         let v = self.combo_source(p, k);
         c.cond.as_ref().map_or(true, |f| self.cond(f, &self.ctx(p, v))) && self.can_pay(p, &c.cost, None, 0)
     }
@@ -200,23 +205,46 @@ impl Game {
         say!(self, "  combo: {}", c.name);
         let v = self.combo_source(p, k);
         self.pay(p, &c.cost, None, 0);
-        if let Some(s) = &c.spell {
-            let id = self.db.index[s];
-            self.in_combo = true;
-            let countered = self.countered(p, id, 0);
-            self.in_combo = false;
-            if countered {
-                if let Some(h) = self.pl[p as usize].hand.iter().position(|&x| x == id) { self.pl[p as usize].hand.remove(h); if !self.caught(id, p) { self.to_gy(p, id) } }
-                return
-            }
+        let mut ids: Vec<u32> = c.need.iter().filter_map(|n| self.piece(p, n).1).collect();
+        let Some(cast) = self.cast_pieces(p, c) else { if !self.over { say!(self, "    the combo is broken") } return };
+        ids.extend(&cast);
+        let broken = !matches!(c.fx.first(), Some(Fx::CastChain { .. })) && self.breaks(p, &ids, &|_, _| true);
+        // (the triggers that return them are on the stack already, whatever happened in response)
+        for id in cast { if let Some(i) = self.idx(id).filter(|&i| self.bf[i].ctrl == p) { self.leave(i, How::Bounce) } }
+        if broken { say!(self, "    the combo is broken"); return self.settle() }
+        if c.recast {
+            self.on_cast(self.card_view(c.need[0].cards[0], p), p, 0);
+            self.settle();
+            if self.over || !self.pl[p as usize].alive { return }
         }
-        let ids: Vec<u32> = c.need.iter().filter_map(|n| self.piece(p, n).1).collect();
-        if !matches!(c.fx.first(), Some(Fx::CastChain { .. })) && self.breaks(p, &ids, &|_, _| true) { say!(self, "    the combo is broken"); return }
         let mut x = self.ctx(p, v);
         self.in_combo = matches!(c.fx.first(), Some(Fx::CastChain { .. }));
         self.run(&c.fx, &mut x);
         self.in_combo = false;
         self.settle();
+    }
+    /// What it casts from hand each round can be cast, and costs no more than printed (the mana of a round is counted that way).
+    fn can_cast_pieces(&self, p: u8, c: &Combo) -> bool {
+        let at = |n: &String| self.pl[p as usize].hand.iter().position(|&x| x == self.db.index[n]).map(From::Hand);
+        c.casts.iter().all(|n| at(n).is_some_and(|f| self.legal(p, Action::Cast(f, 0))))
+            && c.casts.iter().map(|n| self.spell_cost(p, self.db.index[n], at(n).unwrap(), 0).mv() - self.def(self.db.index[n]).cost.mv()).sum::<i32>() <= 0
+    }
+    /// Casts them; None if one didn't arrive, or one that did is gone again.
+    fn cast_pieces(&mut self, p: u8, c: &Combo) -> Option<Vec<u32>> {
+        let mut there = vec![];
+        for (k, n) in c.casts.iter().enumerate() {
+            let card = self.db.index[n];
+            let a = Action::Cast(From::Hand(self.pl[p as usize].hand.iter().position(|&x| x == card)?), 0);
+            if !self.legal(p, a) { return None }
+            if k + 1 == c.casts.len() { self.silent = Some(card) }
+            self.in_combo = true;
+            self.act(p, a);
+            self.in_combo = false;
+            self.silent = None;
+            if self.over || !self.pl[p as usize].alive { return None }
+            there.push(self.bf.iter().rfind(|m| m.ctrl == p && m.card == card && !m.blank && m.born == self.turn)?.id);
+        }
+        there.iter().all(|&id| self.idx(id).is_some_and(|i| self.bf[i].ctrl == p)).then_some(there)
     }
     /// An opponent answers with an instant on one of these permanents.
     pub(super) fn breaks(&mut self, p: u8, ids: &[u32], wants: &dyn Fn(&Game, u8) -> bool) -> bool {
@@ -348,7 +376,7 @@ impl Game {
     /// All of it is there but the moment: it starts in the last end step before p's turn.
     pub(super) fn set_for_end(&self, p: u8, k: usize) -> bool {
         let c = &self.db.combos[k];
-        c.instant && !c.triggered && matches!(c.cond, Some(Cond::LastEndStep)) && c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) && !(self.law != 0 && self.law_stops(p, c))
+        c.instant && !c.triggered && matches!(c.cond, Some(Cond::LastEndStep)) && c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) && !self.law_stops(p, c)
     }
     /// Of several things that a search can find (`heads`: the card, or the first of those stacked), done by `put`: the one with which p can win with
     /// the mana it has left; else one that completes a combo for the last end step before p's turn.

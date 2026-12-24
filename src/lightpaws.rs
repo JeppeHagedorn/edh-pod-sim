@@ -184,8 +184,14 @@ impl Game {
     pub(super) fn before_search(&mut self, p: u8) {
         if self.hidden && self.pl[p as usize].law & OPP_TOP_FOUR != 0 && !self.top_known(p) { self.shuffle_library(p) }
     }
-    pub(super) fn law_stops(&self, p: u8, c: &Combo) -> bool {
-        self.law & c.stopped_by.0 != 0 || c.spell.as_ref().and_then(|s| self.db.index.get(s)).is_some_and(|&k| !self.may_cast(p, k, None))
+    pub(crate) fn law_stops(&self, p: u8, c: &Combo) -> bool {
+        let s = c.stopped_by.0;
+        s != 0 && ((self.law | self.pl[p as usize].law) & s != 0 || s & QUIET != 0 && self.hushed(p) || s & TOTEM != 0 && self.totem() || s & STONY != 0 && self.rod())
+            || c.casts.len() > 1 && self.law & ONE_SPELL != 0 || c.recast && !self.may_cast(p, c.need[0].cards[0], Some(Place::Graveyard))
+    }
+    /// Creatures that enter don't trigger p's abilities (Torpor Orb, an opponent's Elesh Norn; Doorkeeper Thrull is a law).
+    fn hushed(&self, p: u8) -> bool {
+        self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.quiet_entries || r.enter_mute && m.ctrl != p })
     }
     /// Spells and abilities of opponents can't target this player.
     pub fn veiled(&self, q: u8) -> bool {

@@ -81,7 +81,9 @@
   many mulligans); with `--lam 300` they were no better than the plain rule. So the five newer decks have none. Check with `--oldmull 1`.
 - Fast builds while mapping: `cargo test --profile quick` (45 s from nothing, seconds after a change). Same games as release.
 - Combos (`src/combos.rs`, "combos" in `data/cards/*.json`): `need` ("Card / Alternative @ zone, zone"; default battlefield; ready = could use a {T} ability), `cost`,
-  `if`, `spell` (can be countered), `do`, `worth`. Any deck with all the pieces gets it. The pilot is offered it as a play, values nearness (`combo_value`),
+  `if`, `casts` (cards in hand cast for real when it starts: each can be countered, each piece answered), `recast` (a round casts the first piece from the graveyard),
+  `stopped_by` (`Laws`, and "quiet", "totem": what makes it impossible; a new combo needs a look at Rule of Law, Torpor Orb, Elesh Norn, Rest in Peace, Grafdigger's Cage,
+  Cursed Totem...; `tests/combos.rs`), `do`, `worth`. Any deck with all the pieces gets it. The pilot is offered it as a play, values nearness (`combo_value`),
   and searches prefer missing pieces (`combo_gain`). An opponent's instant on a piece breaks it. `triggered` ones are started by `{"do": "combo", "name": ..}`.
   An infinite loop is a combo whose `do` is its result (`win_game`, `each_opp` damage, mana...); say in `note` what is skipped.
 - The last steps of a combo (`last_steps` in `src/combos.rs`, before the pilot ranks its plays): up to three plays (a missing piece, a search with each missing piece as its `quest`,

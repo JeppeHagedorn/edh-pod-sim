@@ -2104,6 +2104,8 @@ pub const QUIET: u32 = 128;
 pub const OPP_TAPPED: u32 = 256;
 pub const OPP_LANDS_TAPPED: u32 = 512;
 pub const OPP_TOP_FOUR: u32 = 1024;
+/// only for `stopped_by` of a combo: activated abilities of creatures can't be activated (on a card it is `totem`)
+pub const TOTEM: u32 = 2048;
 impl<'de> Deserialize<'de> for Laws {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = String::deserialize(d)?;
@@ -2112,7 +2114,7 @@ impl<'de> Deserialize<'de> for Laws {
             k |= match w {
                 "one_spell" => ONE_SPELL, "one_noncreature" => ONE_NONCREATURE, "caged" => CAGED, "jailed" => JAILED, "no_graveyard" => NO_GRAVEYARD,
                 "stony" => STONY, "priest" => PRIEST, "quiet" => QUIET, "opp_tapped" => OPP_TAPPED, "opp_lands_tapped" => OPP_LANDS_TAPPED,
-                "opp_top_four" => OPP_TOP_FOUR, _ => return Err(serde::de::Error::custom(format!("unknown law '{w}'"))),
+                "opp_top_four" => OPP_TOP_FOUR, "totem" => TOTEM, _ => return Err(serde::de::Error::custom(format!("unknown law '{w}'"))),
             }
         }
         Ok(Laws(k))
@@ -3045,7 +3047,7 @@ impl Db {
         let known: Vec<String> = map.cards.keys().chain(map.tokens.keys()).cloned().collect();
         for mut c in map.combos {
             check_tokens(&db, &c.name, vec![&c.fx])?;
-            for n in c.need.iter().flat_map(|n| &n.names).chain(&c.spell) { if !known.contains(n) && !oracle.contains_key(n) { return Err(format!("combo {}: no card {n:?}", c.name)) } }
+            for n in c.need.iter().flat_map(|n| &n.names).chain(&c.casts) { if !known.contains(n) && !oracle.contains_key(n) { return Err(format!("combo {}: no card {n:?}", c.name)) } }
             for n in &mut c.need { n.cards = n.names.iter().filter_map(|x| db.index.get(x).copied()).collect() }
             let all = |d: &Deck| c.need.iter().all(|n| n.cards.iter().filter(|x| d.leads(**x) || d.cards.contains(x)).count() >= n.count);
             let has: Vec<usize> = (0..db.decks.len()).filter(|&k| all(&db.decks[k])).collect();
