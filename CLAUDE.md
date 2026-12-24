@@ -249,3 +249,6 @@
   With more than `HEAP` permanents an ability is used at most `AGAIN` times in a main phase (counted by card: what flickers itself is a new object each time), and an attack
   that wins at once in its trial is taken without trying the others. That game now takes 3 s.
 - `drain_target`: two opponents in reach of the same drain: the more dangerous of the two, not the biggest threat at the table. `last_resort_blocks` is off in playouts, like in trials.
+- Everything brought together (new cards, Brago's repairs, the above) against the build before it, paired seeds, 95%: random pods of the 17 older decks, 5,990 games: no deck moved beyond noise
+  (Brago +0.9 +- 1.9, Lathliss +1.0 +- 1.2, Ghalta -1.1 +- 1.3; Wort -1.2 +- 0.9 there, but +0.2 +- 0.7 in 3,000 games on fresh seeds in pods with Wort). They are repairs, not gains.
+  2 of 5,600 games of random pods of all 22 decks end without a winner (`crowd`: a board without end against a lock).
