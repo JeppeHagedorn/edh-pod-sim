@@ -92,3 +92,27 @@ fn a_treasure_is_not_sacrificed_twice() {
     t.0.act(0, a);
     assert_eq!((t.n(0, "Treasure"), t.0.pl[0].hand.len()), (1, 2));
 }
+
+/// Who took whom out, and in which turn of theirs: for tools/brackets.py.
+#[test]
+fn the_statistics_say_who_took_whom_out() {
+    let mut t = T::of("alena");
+    t.0.stats.turns = [4, 3, 3, 3];
+    t.0.stats.hit = [255; 4];
+    // damage counts for whoever dealt it, also in somebody else's turn
+    t.0.active = 1;
+    t.0.pl[2].life = 3;
+    let g = t.c("Gigantosaurus");
+    let src = t.0.card_view(g, 0);
+    t.0.dmg_player(2, 3, &src, false);
+    t.0.state_based();
+    assert_eq!(t.0.stats.outs[2], (0, 4));
+    // without damage: whose turn it is; in the loser's own turn nobody
+    t.0.pl[3].life = 0;
+    t.0.state_based();
+    assert_eq!(t.0.stats.outs[3], (1, 3));
+    t.0.pl[1].life = 0;
+    t.0.state_based();
+    assert_eq!(t.0.stats.outs[1], (255, 3));
+    assert_eq!(t.0.stats.outs[0], (0, 0));
+}

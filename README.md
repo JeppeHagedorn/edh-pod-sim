@@ -31,6 +31,58 @@ Eight precons and fourteen decks built by hand (a fifteenth, `xyris`, is in the 
 Win rates: 5,600 games in 560 random pods of these 22 decks, default pilot (25% is even; about 1,000 games per deck, 95% intervals).
 Loki, Magar, Jon Irenicus, Alena and Kastral are new here: the pilot probably plays them below their real strength.
 
+## Brackets
+Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
+rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
+
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra and Magar in 4, Wort and Loki in 3, Sidisi 3 at most, Alexios and Brago 3 or 4.
+Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
+a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
+
+| in doubt | among the decks of bracket 2 | of bracket 3 | of bracket 4 | so |
+|---|---|---|---|---|
+| `brago` | | 51.8 ± 1.8 | 28.0 ± 1.6 | 4 |
+| `alexios` | | 50.2 ± 1.8 | 27.2 ± 1.6 | 4 |
+| `sidisi` | 25.4 ± 1.6 | 20.0 ± 1.4 | | 2 |
+
+Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`; Sidisi still sat in bracket 3 when Brago and Alexios were measured).
+
+| bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
+|---|---|---|---|---|---|
+| 2 Battlecruiser | `giada` | 39.6 ± 2.8 | turn 7 / 9 | 27 | precon |
+| 2 Battlecruiser | `lathliss` | 36.5 ± 2.7 | turn 7 / 9 | 32 | precon |
+| 2 Battlecruiser | `ghalta` | 36.3 ± 2.8 | turn 6 / 8 | 26 | precon |
+| 2 Battlecruiser | `sai` | 28.0 ± 2.5 | turn 7 / 9 | 20 | precon |
+| 2 Battlecruiser | `kastral` | 27.0 ± 2.5 | turn 8 / 9 | 22 | counterspells and sweepers would do in 3 |
+| 2 Battlecruiser | `sidisi` | 27.0 ± 2.6 | turn 9 / 11 | 23 | Doomsday Excruciator, slow; 20% among the decks of bracket 3 |
+| 2 Battlecruiser | `borg` | 20.9 ± 2.3 | turn 8 / 9 | 20 | precon |
+| 2 Battlecruiser | `gisa` | 14.2 ± 2.0 | turn 8 / 9 | 16 | precon |
+| 2 Battlecruiser | `zaffai` | 12.6 ± 1.9 | turn 8 / 10 | 14 | precon |
+| 2 Battlecruiser | `irenicus` | 8.0 ± 1.5 | turn 9 / 11 | 9 | 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
+| 3 Clash | `gornog` | 46.4 ± 2.2 | turn 7 / 9 | 36 | fast attacks, extra combats; close to 4 by strength |
+| 3 Clash | `hermes` | 35.5 ± 2.1 | turn 9 / 11 | 22 | giants for four mana, searches, counterspells; slow enough for 2 |
+| 3 Clash | `wort` | 22.4 ± 1.8 | turn 7 / 9 | 19 | the owner's word; Entomb, combos of three cards |
+| 3 Clash | `satya` | 20.7 ± 1.8 | turn 7 / 8 | 19 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
+| 3 Clash | `alena` | 13.5 ± 1.5 | turn 6 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
+| 3 Clash | `loki` | 12.0 ± 1.4 | turn 9 / 14 | 10 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
+| 4 High-Power | `lightpaws` | 42.5 ± 2.1 | turn 4 / 6 | 44 | the owner's word; Serra's Sanctum (fast mana), speed |
+| 4 High-Power | `brago` | 29.7 ± 2.0 | turn 8 / 9 | 47 | strength: wins 52% among the decks of bracket 3; loops of three cards or more |
+| 4 High-Power | `alexios` | 26.6 ± 2.0 | turn 5 / 6 | 44 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 50% among the decks of bracket 3 |
+| 4 High-Power | `hapatra` | 22.3 ± 1.8 | turn 8 / 8 | 31 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
+| 4 High-Power | `shigeki` | 20.6 ± 1.8 | turn 6 / 6 | 38 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
+| 4 High-Power | `magar` | 7.9 ± 1.2 | turn 7 / 8 | 21 | the owner's word; huge spells for free; Savage Beating again and again |
+
+Inside the bracket: 3,000 games each, seats rotated. Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
+Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago and Hapatra win late or all at once, so their median turn says little about how a game with them feels;
+and nobody answers anything when nobody is in the way.
+```
+python3 tools/brackets.py [DECK]            # what the rules demand, speed, a proposal, the bracket it has
+python3 tools/brackets.py --measure [DECK]  # the speed again; --within: win rates inside the brackets
+python3 tools/brackets.py --try DECK --in 3,4 # the deck among the others of each bracket: where is its share even?
+python3 tools/brackets.py --refresh         # Game Changers from Scryfall, and what changed; --spellbook DECK: two-card combos not listed yet
+node tools/check_brackets.mjs # brackets on the built page (Playwright)
+```
+
 ## Web page
 https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
 winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Every push publishes it (`.github/workflows/pages.yml`).

@@ -2,6 +2,8 @@
  "name": "Alena and Gilanra",
  "commander": "Alena, Kessig Trapper",
  "partner": "Gilanra, Caller of Wirewood",
+ "bracket": 3,
+ "bracket_why": "A lot of mana early and two spells for one card from turn four on. Hellkite Charger with Shriekwood Devourer gives combats without end; a deck built for that would belong in bracket 4. With nobody in the way it wins in turn 7; against random decks 18% of games.",
  "tribe": "",
  "cards": {
   "Aurora Phoenix": 1,

@@ -6,7 +6,7 @@ const store = {
   set: (k, v) => { try { localStorage.setItem("podsim." + k, JSON.stringify(v)); } catch { /* private window */ } },
 };
 const COLOR = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
-let site, cards, oracle = {}, pool = [], D = {}, Seat;
+let site, BR = {}, cards, oracle = {}, pool = [], D = {}, Seat;
 // Browsers keep the page for ten minutes: every file carries the build's version, and an old page loads the new one.
 const V = new URL(import.meta.url).search;
 fetch("version.txt", { cache: "no-store" }).then((r) => r.ok ? r.text() : "").then((v) => {
@@ -63,6 +63,13 @@ function paint(slugs) {
   for (const s of [...new Set(slugs)].sort((a, b) => D[a].colors.length - D[b].colors.length))
     used.push(tint[s] = D[s].colors.find((x) => !used.includes(x)) || ["teal", "violet", "orange"].filter((x) => !used.includes(x)).sort((a, b) => far(b) - far(a))[0]);
 }
+/** The bracket of a deck: a number on a small tile, with its name (`full`) or with the name for screen readers only. */
+const tile = (b) => `<i class="br b${b}">${b}</i>`;
+const badge = (slug, full) => { const b = D[slug].bracket; return !b ? "" : full ? `<span class="tier" title="Bracket ${b}: ${esc(BR[b].about)}">${tile(b)}<span class="sr">Bracket ${b}, </span>${BR[b].name}</span>` : `<span title="Bracket ${b}: ${BR[b].name}"><span class="sr">, bracket </span>${tile(b)}</span>`; };
+/** The decks under the names of their brackets, `one` draws each. */
+const tiers = () => [...new Set(Object.values(D).map((d) => d.bracket ?? 0))].sort();
+const inTier = (b) => Object.keys(D).filter((s) => (D[s].bracket ?? 0) === b).sort((a, b) => short(a).localeCompare(short(b)));
+const byTier = (one) => tiers().map((b) => `<section class="tiers"><h2${b ? ` title="${esc(BR[b].about)}"` : ""}>${b ? `${tile(b)}<span class="sr">Bracket ${b}, </span>${BR[b].name}` : "No bracket yet"}</h2><div>${inTier(b).map(one).join("")}</div></section>`).join("");
 const hue = (slug) => tint[slug] || D[slug].colors[0];
 const col = (slug) => `--c:var(--${hue(slug)})`;
 const cname = (i) => cards[i][0];
@@ -117,16 +124,33 @@ const purse = () => { $("#purse").textContent = `${store.get("purse", 1000).toLo
 let mine = store.get("mine", 0);
 function drawLobby() {
   paint(pod); if (!(mine >= 0 && mine < 4)) mine = 0;
-  const all = Object.keys(D).sort((a, b) => short(a).localeCompare(short(b)));
-  $("#roster").innerHTML = all.map((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s))}</span></button>`).join("");
+  $("#roster").innerHTML = byTier((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s))}</span></button>`);
   $("#sit").textContent = `Play as ${short(pod[mine])}`;
   $("#seats").innerHTML = pod.map((s, i) => `<section class="seat${i === mine ? " mine" : ""}" style="${col(s)};${art(D[s].commander)}">
     ${i === mine ? `<b class="you">Your deck</b>` : `<button class="swap" data-swap="${i}">Change</button>`}
-    <div><h2>${esc(lead(s))}</h2><span>${esc(D[s].name)}</span>
+    <div>${badge(s, true)}<h2>${esc(lead(s))}</h2><span>${esc(D[s].name)}</span>
     <span class="odds">${odds ? Math.round(100 * odds[i]) + "%" : "…"} <small>to win</small></span>
     <span class="two"><button data-back="${i}">Back it</button><button data-sit="${i}">Play it</button></span></div></section>`).join("");
   $("#seed").value = seed;
-  purse();
+  purse(); mixed();
+}
+/** A quiet word when the decks of a pod are more than one bracket apart. */
+function mixed() {
+  const b = pod.map((s) => D[s].bracket).filter(Boolean), lo = Math.min(...b), hi = Math.max(...b), who = (x) => [...new Set(pod.filter((s) => D[s].bracket === x).map(short))].join(", ").replace(/, ([^,]*)$/, " and $1");
+  const t = hi - lo > 1 ? `This pod mixes brackets ${lo} and ${hi}: ${who(hi)} ${/ and /.test(who(hi)) ? "are" : "is"} built for much faster games than ${who(lo)}.` : "";
+  for (const e of $$(".mixed")) { e.hidden = !t; if (e.textContent !== t) e.textContent = t; }
+}
+const shuffled = (l) => l.map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+/** Decks for a random pod by the choice in the lobby: any bracket, one, two neighbours, or a certain one. `me`: the deck they are to meet. */
+function draw(k, me = null) {
+  const v = $("#from").value, all = shuffled(Object.keys(D).filter((s) => s !== me));
+  if (!v) return all.slice(0, k);
+  const b = +v || D[me ?? all[0]].bracket, far = (s) => Math.abs(D[s].bracket - b);
+  const next = v === "near" ? shuffled([...new Set(all.filter((s) => far(s) === 1).map((s) => D[s].bracket))])[0] : b;
+  const l = all.filter((s) => D[s].bracket === b || D[s].bracket === next);
+  // too few decks: the nearest ones join
+  if (l.length < k) { toast(`Bracket ${b} has too few decks: its neighbours join in`); l.push(...all.filter((s) => !l.includes(s)).sort((x, y) => far(x) - far(y))); }
+  return l.slice(0, k);
 }
 $("#roster").onclick = (e) => {
   const s = e.target.closest("button")?.dataset.s; if (!s) return;
@@ -136,8 +160,8 @@ $("#roster").onclick = (e) => {
 };
 $("#sit").onclick = () => deal({ seat: mine });
 $("#others").onclick = () => {
-  const l = Object.keys(D).filter((s) => s !== pod[mine]).map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]);
-  pod = pod.map((s, i) => i === mine ? s : l.pop()[1]); newSeed(); podChanged();
+  const l = draw(3, pod[mine]);
+  pod = pod.map((s, i) => i === mine ? s : l.pop()); newSeed(); podChanged();
 };
 async function lobbyOdds() {
   const me = ++lobbyRun; odds = null; oddsDone = false; drawLobby();
@@ -152,12 +176,12 @@ $("#seats").addEventListener("click", (e) => {
   if (d.sit) { store.set("mine", mine = +d.sit); deal({ seat: mine }); }
 });
 function pickDeck(then) {
-  dlg.innerHTML = head("Choose a deck") + `<div class="picks">${Object.keys(D).map((s) => `<button data-s="${s}" style="${art(D[s].commander)}">${esc(lead(s))}</button>`).join("")}</div>`;
+  dlg.innerHTML = head("Choose a deck") + `<div class="picks">${byTier((s) => `<button data-s="${s}" style="${art(D[s].commander)}">${esc(lead(s))}</button>`)}</div>`;
   $(".picks", dlg).onclick = (e) => { const s = e.target.dataset.s; if (s) { dlg.close(); then(s); } };
   dlg.showModal();
 }
 function podChanged() { store.set("pod", pod); lobbyOdds(); drawPods(); }
-$("#shuffle").onclick = () => { pod = Object.keys(D).sort(() => Math.random() - .5).slice(0, 4); newSeed(); podChanged(); };
+$("#shuffle").onclick = () => { pod = draw(4); newSeed(); podChanged(); };
 const newSeed = () => { seed = 1 + Math.floor(Math.random() * 999999); $("#seed").value = seed; };
 $("#seed").onchange = (e) => { seed = Math.max(1, Math.min(4e9, parseInt(e.target.value) || 1)); e.target.value = seed; };
 $("#deal").onclick = () => deal({});
@@ -449,7 +473,8 @@ function drawPods() {
   const was = $("#simpilot").value;
   $("#simpilot").innerHTML = `<option value="">Quick</option><option value="all">Monte Carlo, all four</option>${pod.map((s, i) => `<option value="${i}">Monte Carlo, only ${esc(short(s))}</option>`).join("")}`;
   $("#simpilot").value = was; if ($("#simpilot").selectedIndex < 0) $("#simpilot").value = "";
-  $("#oddspod").innerHTML = pod.map((s, i) => `<button data-i="${i}" style="${col(s)}">${face(s)}${esc(short(s))}</button>`).join("");
+  $("#oddspod").innerHTML = pod.map((s, i) => `<button data-i="${i}" style="${col(s)}">${face(s)}${esc(short(s))}${badge(s)}</button>`).join("");
+  mixed();
 }
 $("#oddspod").onclick = (e) => { const b = e.target.closest("button"); if (b) pickDeck((s) => { pod[+b.dataset.i] = s; podChanged(); runPod(); }); };
 /** Monte Carlo is some hundred times slower: fewer games and playouts. */
@@ -495,21 +520,23 @@ async function runPod() {
 }
 $("#run").onclick = runPod;
 $("#oddsout").onclick = (e) => { const s = e.target.dataset.seed; if (s) { seed = +s; odds = null; deal({ mc: simMc && { ...simMc } }); } };
-/** Every deck against random others: all decks are shuffled and dealt into fours, again and again, so that each plays as often. */
+/** Every deck against random others, of all brackets or of one: they are shuffled and dealt into fours, again and again, so that each plays as often.
+ *  A bracket with fewer than four decks sits together, and its neighbours take the other seats; they aren't ranked. */
 $("#every").onclick = async () => {
   const me = ++run, n = +$("#games").value, mc = $("#simpilot").value === "" ? null : mcFor(() => true, 12), size = mc ? 1 : 10, w = watchRun(n);
-  const all = Object.keys(D), got = new Map(all.map((s) => [s, [0, 0]])), from = 1 + Math.floor(Math.random() * 1e6);
+  const b = +$("#tier").value, all = b ? inTier(b) : Object.keys(D), fill = all.length < 4 ? Object.keys(D).filter((s) => Math.abs(D[s].bracket - b) === 1) : [], got = new Map(all.map((s) => [s, [0, 0]])), from = 1 + Math.floor(Math.random() * 1e6);
   let left = [], asked = 0, N = 0, last = 0; halted = w.done;
   const next = () => {
-    if (left.length < 4) { const rest = left; left = [...rest, ...all.filter((s) => !rest.includes(s)).map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1])]; }
+    if (all.length < 4) return [...all, ...shuffled(fill).slice(0, 4 - all.length)];
+    if (left.length < 4) { const rest = left; left = [...rest, ...shuffled(all.filter((s) => !rest.includes(s)))]; }
     return left.splice(0, 4);
   };
   const draw = () => {
     const rows = all.map((s) => { const [won, g] = got.get(s), v = won / (g || 1); return { s, g, v, e: g ? 1.96 * Math.sqrt(v * (1 - v) / g) : 1 }; }).sort((a, b) => b.v - a.v);
     const pct = (x) => Math.min(100, Math.max(0, x / 0.6 * 100));
-    $("#oddstitle").textContent = `${short(rows[0].s)} wins ${Math.round(100 * rows[0].v)}% against random decks`;
-    $("#oddsout").innerHTML = `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(short(x.s))}</b><output>${(100 * x.v).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small></output>
-      <div class="track"><div style="width:${pct(x.v)}%"></div><i style="left:${pct(x.v - x.e)}%;width:${pct(x.v + x.e) - pct(x.v - x.e)}%"></i></div></div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games in random pods, about ${Math.round(4 * N / all.length).toLocaleString("en")} for each deck.</p></div>`;
+    $("#oddstitle").textContent = `${short(rows[0].s)} wins ${Math.round(100 * rows[0].v)}% ${b ? `in bracket ${b}, ${BR[b].name}` : "against random decks"}`;
+    $("#oddsout").innerHTML = `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(short(x.s))} ${b ? "" : badge(x.s)}</b><output>${(100 * x.v).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small></output>
+      <div class="track"><div style="width:${pct(x.v)}%"></div><i style="left:${pct(x.v - x.e)}%;width:${pct(x.v + x.e) - pct(x.v - x.e)}%"></i></div></div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games in random pods${b ? " of this bracket" : ""}, about ${Math.round(rows.reduce((a, x) => a + x.g, 0) / all.length).toLocaleString("en")} for each deck.${fill.length ? ` Only ${all.length} decks are in it: decks of the neighbouring brackets took the other seats.` : ""}</p></div>`;
   };
   try {
     await Promise.all(pool.map(async (e) => {
@@ -517,7 +544,7 @@ $("#every").onclick = async () => {
         const decks = next(), a = asked, k = Math.min(size, n - a); asked += k;
         const r = await e.ask({ sim: { decks, seed: from + a, n: k, mc } });
         if (me !== run) return;
-        decks.forEach((s, i) => { const x = got.get(s); x[0] += r.games.filter((g) => g[1] === i).length; x[1] += r.games.length; });
+        decks.forEach((s, i) => { const x = got.get(s); if (!x) return; x[0] += r.games.filter((g) => g[1] === i).length; x[1] += r.games.length; });
         N += r.games.length; w.at(N);
         if (performance.now() - last > 200) { last = performance.now(); draw(); }
       }
@@ -530,11 +557,12 @@ $("#every").onclick = async () => {
 // ---- decks
 function drawDeck(s) {
   const d = D[s], info = new Map(cards.map((c) => [c[0], c]));
-  $("#deckpick").innerHTML = Object.keys(D).map((k) => `<button data-s="${k}" aria-pressed="${k === s}" style="${col(k)}">${face(k)}${esc(short(k))}</button>`).join("");
+  $("#deckpick").innerHTML = byTier((k) => `<button data-s="${k}" aria-pressed="${k === s}" style="${col(k)}">${face(k)}${esc(short(k))}</button>`);
+  const gc = new Set(site.brackets.changers), changer = (n) => gc.has(n.split(" // ")[0]), all = [...both(s), ...Object.keys(d.cards)].filter(changer);
   const groups = [["creature", "Creatures"], ["artifact", "Artifacts"], ["enchantment", "Enchantments"], ["instant", "Instants"], ["sorcery", "Sorceries"], ["land", "Lands"]];
   const own = Object.entries(d.cards);
-  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})"><h1>${esc(d.name)}</h1><p>${esc(lead(s))}. ${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p></div>` +
-    groups.map(([k, t]) => { const l = own.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${c > 1 || x[4] || x[5] ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[4] ? `Differs: ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("");
+  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p></div>` +
+    groups.map(([k, t]) => { const l = own.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure${changer(n) ? ` class="changer"` : ""}><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${changer(n) ? "<em>Game Changer</em>" : ""}${c > 1 || x[4] || x[5] ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[4] ? `Differs: ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("");
 }
 $("#deckpick").onclick = (e) => { const b = e.target.closest("button"); if (b) drawDeck(b.dataset.s); };
 
@@ -544,7 +572,7 @@ function drawWeb(slug) {
   const { themes, cards: tag, lines, clashes } = site.synergy[slug], T = Object.keys(themes), C = Object.keys(tag);
   S = { slug, themes, tag, lines, clashes };
   $("#synergy").style.cssText = col(slug);
-  $("#synpick").innerHTML = Object.keys(site.synergy).map((k) => `<button data-s="${k}" aria-pressed="${k === slug}" style="${col(k)}">${face(k)}${esc(short(k))}</button>`).join("");
+  $("#synpick").innerHTML = Object.keys(site.synergy).map((k) => `<button data-s="${k}" aria-pressed="${k === slug}" style="${col(k)}">${face(k)}${esc(short(k))}${badge(k)}</button>`).join("");
   const all = (c) => [...(tag[c].feeds || []), ...(tag[c].needs || [])];
   // themes on an inner ring, cards on the outer one, each near what it is tied to
   let at = new Map(T.map((t, i) => [t, i / T.length * 2 * Math.PI])), pos;
@@ -622,7 +650,7 @@ $("nav").onclick = (e) => {
 // ---- start
 try {
   const [s, b] = await Promise.all([fetch("site.json" + V).then((r) => r.json()), fetch("engine.wasm" + V).then((r) => { if (!r.ok) throw new Error(`engine: ${r.status}`); return r.arrayBuffer(); })]);
-  site = s; oracle = JSON.parse(s.oracle);
+  site = s; oracle = JSON.parse(s.oracle); BR = Object.fromEntries(s.brackets.brackets.map((b) => [b.n, b]));
   for (const [slug, text] of s.decks) {
     const d = JSON.parse(text), cost = oracle[d.commander].cost + (d.partner ? oracle[d.partner].cost : "");
     D[slug] = { ...d, slug, short: [d.commander, d.partner].filter(Boolean).map((n) => n.split(/, | of /)[0]).join(" & ").replace(/^Ghoulcaller /, ""), colors: [...new Set(cost.match(/[WUBRG]/g) || ["W"])].map((c) => COLOR[c]) };
@@ -632,6 +660,13 @@ try {
   if (!Array.isArray(pod) || pod.length !== 4 || !pod.every((x) => D[x])) pod = Object.keys(D).slice(0, 4);
   seed = parseInt(h.get("seed")) || 1 + Math.floor(Math.random() * 999999);
   const boot = { mod: await WebAssembly.compile(b), init: { oracle: s.oracle, maps: s.maps, decks: s.decks } };
+  const each = tiers().filter(Boolean).map((b) => `<option value="${b}">bracket ${b}, ${BR[b].name}</option>`).join("");
+  $("#from").innerHTML = `<option value="">any bracket</option><option value="one">one bracket</option><option value="near">neighbouring brackets</option>${each}`;
+  $("#from").value = store.get("from", ""); if ($("#from").selectedIndex < 0) $("#from").value = "";
+  $("#from").onchange = (e) => store.set("from", e.target.value);
+  $("#tier").innerHTML = `<option value="">every bracket</option>${each}`;
+  $("#tier").onchange = (e) => { $("#every").textContent = e.target.value ? "Rank decks" : "Rank all decks"; };
+  $("#tiers").innerHTML = `<summary>What the brackets mean</summary><dl>${s.brackets.brackets.map((b) => `<dt class="tier">${tile(b.n)}${b.name}</dt><dd>${esc(b.about)}</dd>`).join("")}</dl><p class="dim">They describe what kind of game to expect; decks of neighbouring brackets can play together. Each deck here has its place by its cards, its combos, how it plays and how it does in thousands of simulated games; where its owner has named a bracket, that one counts. Game Changers are a list of especially strong cards.</p><p class="dim">A combo of two cards that is meant as a way to win belongs in bracket 4. Every nonland card it can’t do without counts, mana rocks too: Brago with Strionic Resonator also needs a Sol Ring or the like, so it is no combo of two cards. We count the commander as one of the cards; the official text doesn’t say.</p><p class="dim"> From <a href="${esc(s.brackets.source.url)}">${esc(s.brackets.source.title)}</a>, ${esc(s.brackets.source.date)}.</p>`;
   drawPods();
   $("#seats").innerHTML = "";
   pool = Array.from({ length: Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)) }, () => new Engine(boot));

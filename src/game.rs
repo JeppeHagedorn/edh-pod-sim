@@ -573,6 +573,13 @@ pub struct Stats {
     pub marks: Vec<(u8, &'static str, u32)>,
     /// Shigeki's loop: the turn it first ran, and what came of it (1: mana, 2: the libraries milled, 3: everybody drawn out)
     pub looped: [(u32, u8); 4],
+    /// turns each player has had (the number of the turn counts only the players still there, so it doesn't tell the round)
+    pub turns: [u32; 4],
+    /// who last damaged each player this turn, 255: nobody (a commander that somebody else attacks with counts for its owner)
+    pub hit: [u8; 4],
+    /// who took each player out, and in which turn of their own (0: still there). By their damage, else in their turn; (255, own turn) for who
+    /// lost in their own turn without it (an empty library, their own life paid)
+    pub outs: [(u8, u32); 4],
 }
 
 /// How a player decides on opening hands.
@@ -3058,6 +3065,8 @@ impl Game {
                 say!(self, "*** {} is out", self.name(p as u8));
                 self.pl[p].alive = false;
                 self.pl[p].out_turn = self.turn;
+                let by = match self.stats.hit[p] { 255 if self.active as usize != p => self.active, h => h };
+                self.stats.outs[p] = (by, self.stats.turns[if by == 255 { p } else { by as usize }].max(1));
                 self.claims_end(|c| c.0 == p as u8);
                 for i in (0..self.bf.len()).rev() {
                     if self.bf[i].owner == p as u8 || self.bf[i].ctrl == p as u8 { gone.push(self.bf.remove(i)) }
@@ -3089,6 +3098,7 @@ impl Game {
         if src.kw & INFECT != 0 { self.poison(q, n) } else { self.pl[q as usize].life -= n }
         self.pl[q as usize].dmg_turn += n;
         self.stats.dmg_dealt[src.ctrl as usize] += n;
+        self.stats.hit[q as usize] = if src.commander { self.idx(src.id).map_or(src.ctrl, |i| self.bf[i].owner) } else { src.ctrl };
         // by its owner: it may be stolen
         if combat && src.commander { let (o, k) = self.idx(src.id).map_or((src.ctrl, src.card), |i| (self.bf[i].owner, self.bf[i].orig.unwrap_or(self.bf[i].card))); *self.led_dmg(q, o, k) += n }
         if src.kw & LIFELINK != 0 { self.gain(src.ctrl, n) }
@@ -5546,6 +5556,8 @@ impl Game {
         self.phase = Phase::Main1;
         self.aside = true;
         let p = self.active;
+        self.stats.turns[p as usize] += 1;
+        self.stats.hit = [255; 4];
         self.no_longer_passes(p);
         self.casts = 0;
         self.phase_in(p);

@@ -1,6 +1,8 @@
 {
  "name": "Auntie Wort",
  "commander": "Wort, Boggart Auntie",
+ "bracket": 3,
+ "bracket_why": "Entomb is a Game Changer, and Kiki-Jiki has several combos of three cards with the Goblins that the deck can search for. With nobody in the way it wins in turn 9; against random decks 19% of games.",
  "tribe": "Goblin",
  "cards": {
   "Abrade": 1,
