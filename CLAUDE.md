@@ -271,7 +271,7 @@
     is nobody else's target. `loop_set` drops a taker only when a round really kills or draws too much; the loop stops before the opponents' answers cost the last points.
   - `cargo test --profile quick loop_table -- --ignored --nocapture` prints what the loop leaves for each of seven cards and each pair against twelve tables at 40, 15 and 6 life (1,008 loops;
     FOES, LIFE, CARDS pick one, LOG and LEFT show it). Compare it with the version before when anything here changes. Nonland permanents left on average at 40 / 15 / 6 life: 11.1 / 11.1 / 12.3
-    (13.7 / 14.4 / 15.4 and 18.3 / 18.6 / 20.2 in the two versions that were merged here). Four of the twelve tables can't be cleared by most cards: Collector Ouphe, The Immortal Sun or Stony Silence stops the copier, Smoke Bomb gives Brago's own creatures shroud.
+    (13.7 / 14.4 / 15.4 and 18.3 / 18.6 / 20.2 in the two versions that were merged here). 3,000 paired games of Brago in random pods against the version before: +0.5 +- 1.0 points, a quarter of the games changed. Four of the twelve tables can't be cleared by most cards: Collector Ouphe, The Immortal Sun or Stony Silence stops the copier, Smoke Bomb gives Brago's own creatures shroud.
   - `acid_on`: other removal leaves alone what Reality Acid takes anyway; a bounce may aim at the player's own Acid. Removal counts the cards a permanent holds in exile, and in danger
     of dying prefers the creature without which the danger is gone.
   - `sweep_rescue` (exile and damage sweepers), `whisked` (Unsummon, Suspend on one's own creature), `exchanged` (Synthetic Destiny in answer to a sweeper), `cast_again` (Tidespout Tyrant),
