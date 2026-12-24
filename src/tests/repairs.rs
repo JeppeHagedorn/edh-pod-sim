@@ -375,3 +375,13 @@ fn a_spell_for_a_creature_of_somebody_else_needs_one() {
         assert!(t.0.legal(0, a), "{card}");
     }
 }
+#[test]
+fn a_ward_paid_with_treasures_still_finds_its_creature() {
+    let mut t = of("kastral");
+    t.put(0, "Plains", 1);
+    t.put(0, "Treasure", 3);
+    t.put(1, "Spinewoods Armadillo", 1);
+    t.hand(0, "Path to Exile");
+    t.cast(0);
+    assert_eq!((t.n(0, "Treasure"), t.n(1, "Spinewoods Armadillo")), (0, 0), "{:?}", t.0.log);
+}

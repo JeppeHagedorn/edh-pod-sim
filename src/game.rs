@@ -3126,7 +3126,10 @@ impl Game {
             if !self.can_pay(by, w, None, 0) { return None }
             self.pay(by, w, None, 0);
         }
+        // (a Treasure spent on either is gone from the battlefield: the others have moved up)
+        let i = self.idx(id)?;
         if self.any.birds && !self.pay_aim_tax(i, by) { return None }
+        let i = self.idx(id)?;
         self.aiming = dark;
         if d.r.ward_discard > 0 && !self.bf[i].blank { for _ in 0..d.r.ward_discard { self.discard_worst(by)?; } }
         self.respond_protect(id);
