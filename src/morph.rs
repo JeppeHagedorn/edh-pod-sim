@@ -22,25 +22,31 @@ impl Game {
         let me = c.ctrl;
         match fx {
             Fx::Aim { f, own, may, fx } => {
-                let all = self.or_all(me, self.aims(f, *own, c), |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id));
+                // chosen as it was cast, or for a copy: whose it is doesn't matter then
+                let given = self.force.take_if(|t| *t & PLAYER == 0);
+                let (few, again) = if given.is_some() { (vec![], None) } else { self.aims_again(f, *own, fx, c) };
+                let all = match given {
+                    Some(t) => self.idx(t).filter(|&i| self.targetable(i, me) && self.fits(&f.anyones(), &self.view(i), me, c.src.id)).map(|_| t).into_iter().collect(),
+                    None => self.or_all(me, few, |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id)),
+                };
                 if all.is_empty() {
                     self.pl[me as usize].no_target = true;
                     return;
                 }
-                let (src, that, x, n) = (c.src, c.that, c.x, c.n);
-                let go = |g: &mut Game, k: usize| if let Some(i) = all.get(k).and_then(|&id| g.idx(id)) {
-                    let mut c = Ctx { ctrl: me, src, it: g.view(i), that, x, n, used: vec![], counting: false };
-                    g.run(fx, &mut c);
-                };
+                let at = Ctx { used: vec![], ..Game::again(c) };
+                let go = |g: &mut Game, k: usize| if let Some(&id) = all.get(k) { g.aim_trial(id, fx, &at, again) };
                 let title = self.titled(me, || self.target_words(fx, c));
-                let k = self.ask_each(me, &title, Some(src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go);
+                let k = if given.is_some() { 0 } else { self.ask_each(me, &title, Some(c.src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go) };
                 let Some(&id) = all.get(k) else { return };
                 let i = self.idx(id).unwrap();
                 say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 let q = self.bf[i].ctrl;
                 if q != me {
                     self.respond_sac(q, &[id], &|g| go(g, k));
-                    let Some(i) = self.idx(id).and_then(|i| self.targeted(i, me)) else {
+                    if let Some(Fx::Remove { how, .. }) = fx.first() { self.doom = Some(*how) }
+                    let still = self.idx(id).and_then(|i| self.targeted(i, me));
+                    self.doom = None;
+                    let Some(i) = still else {
                         self.pl[me as usize].no_target = true;
                         return;
                     };
@@ -198,6 +204,37 @@ impl Game {
             Fx::PutSelf => { self.enter(c.src.card, me, me, 0, false, false, None); }
             _ => unreachable!(),
         }
+    }
+    /// The targets a pilot tries (`aims`), and its own best enter trigger once more, if the mana for casting it again is there.
+    fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
+        let mut few = self.aims(f, own, c);
+        let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(c.ctrl, f, c) } else { None };
+        if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
+        (few, again)
+    }
+    /// A trial of `Fx::Aim` with this target.
+    fn aim_trial(&mut self, id: u32, fx: &'static [Fx], c: &Ctx, again: Option<(u32, CardId)>) {
+        let Some(i) = self.idx(id) else { return };
+        let me = c.ctrl;
+        let mut c = Ctx { it: self.view(i), ..Game::again(c) };
+        self.run(fx, &mut c);
+        if let Some((_, card)) = again.filter(|x| x.0 == id) {
+            self.settle();
+            if let Some(h) = self.pl[me as usize].hand.iter().rposition(|&x| x == card) { let a = Action::Cast(From::Hand(h), 1); if self.depth > 0 && !self.over && self.legal(me, a) { self.act(me, a) } }
+        }
+    }
+    /// What the pilot who casts a spell with `Fx::Aim` would aim it at.
+    pub(super) fn aim_first(&self, f: &Filter, own: bool, fx: &'static [Fx], c: &Ctx) -> Option<u32> {
+        let (few, again) = self.aims_again(f, own, fx, c);
+        few.get(self.try_each(c.ctrl, few.len(), |g, k| g.aim_trial(few[k], fx, c, again))).copied()
+    }
+    /// The permanent of p's with the best enter trigger that p can cast again this turn after a bounce. Real games only.
+    fn cast_again(&self, p: u8, f: &Filter, c: &Ctx) -> Option<(u32, CardId)> {
+        if self.depth > 0 || self.is_human(p) || self.active != p || !matches!(self.phase, Phase::Main1 | Phase::Main2) { return None }
+        let (w, mana) = (self.weights(p), self.mana_available(p));
+        (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl == p && m.owner == p && m.id != c.src.id && !self.stays_away(i) && m.attached == 0 && self.def(m.card).mv <= mana && self.fits_at(f, i, p, c.src.id) && self.targetable(i, p) })
+            .map(|i| { let m = &self.bf[i]; (self.def(m.card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).map(|t| self.fx_worth(p, m.id, &t.fx, &w)).sum::<f32>(), m.id, m.card) })
+            .filter(|x| x.0 > 0.5).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| (x.1, x.2))
     }
     /// The targets worth trying: the best of the opponents' and the cheapest of our own, the likelier side first.
     fn aims(&self, f: &Filter, own: bool, c: &Ctx) -> Vec<u32> {

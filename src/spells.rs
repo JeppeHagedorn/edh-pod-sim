@@ -222,30 +222,41 @@ impl Game {
     pub(super) fn other_targets(&self, me: u8) -> Option<(u32, Vec<u32>)> {
         let s = *self.stack.last()?;
         let mut one = None;
+        // (`Aim`: the target is chosen by trying)
+        let mut aim = None;
         for fx in &self.def(s.card).r.spell {
             let (to, how, n) = match fx {
+                Fx::Aim { f, own, may: false, fx } => {
+                    if one.is_some() || aim.is_some() { return None }
+                    aim = Some((f, *own, fx));
+                    continue;
+                }
                 Fx::Damage { to: to @ (Sel::AnyTarget | Sel::Target(_)), n, .. } => (to, None, Some(n)),
                 Fx::Remove { how, to: to @ Sel::Target(_) } => (to, Some(*how), None),
                 _ => continue,
             };
-            if one.is_some() { return None }
+            if one.is_some() || aim.is_some() { return None }
             one = Some((to, how, n));
         }
-        let (to, how, n) = one?;
         // the target its controller chooses
         let mut c = self.ctx(s.ctrl, self.card_view(s.card, s.ctrl));
         c.x = s.x;
+        let others = |f: &Filter, first: u32| -> Vec<u32> { let all = f.anyones(); (0..self.bf.len()).filter(|&i| self.bf[i].id != first && self.targetable(i, me) && self.fits(&all, &self.view(i), me, 0)).map(|i| self.bf[i].id).collect() };
+        if let Some((f, own, fx)) = aim {
+            let first = s.target.or_else(|| self.aim_first(f, own, fx, &c))?;
+            return Some((first, others(f, first)));
+        }
+        let (to, how, n) = one?;
         let first = match how {
             Some(h) => self.pick_removal_target(to, h, &c).map(|i| self.bf[i].id),
             None => self.pick_damage_target(to, self.num(n?, &c), false, &c).map(|t| match t { Target::Player(q) => PLAYER | q as u32, Target::Perm(i) => self.bf[i].id }),
         }?;
         let first = s.target.unwrap_or(first);
         // whose it is doesn't matter: the filters say "opp" where the pilot would never choose its own
-        let all = match to {
-            Sel::Target(f) => Filter(f.0.iter().map(|f| F { who: Who::Any, ..f.clone() }).collect()),
-            _ => "creature | planeswalker".to_string().try_into().unwrap(),
+        let mut out = match to {
+            Sel::Target(f) => others(f, first),
+            _ => others(&"creature | planeswalker".to_string().try_into().unwrap(), first),
         };
-        let mut out: Vec<u32> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(&all, &self.view(i), me, 0)).map(|i| self.bf[i].id).collect();
         if matches!(to, Sel::AnyTarget) {
             out.extend((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive && (q == me || !self.veiled(q))).map(|q| PLAYER | q as u32));
         }

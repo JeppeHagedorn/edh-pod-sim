@@ -63,7 +63,7 @@
 "Spell Pierce": {"value": 1.5, "spell": [{"do": "counter", "f": "noncreature", "answer": true, "unless": 2}], "play": "only cast when the spell's controller can't pay"},
 "Sphinx of the Second Sun": {"second_beginning": true, "value": 6},
 "Stormtide Leviathan": {"grounded": true, "stat": [{"f": "land", "sub": "Island"}], "value": 3},
-"Synthetic Destiny": {"before_end": true, "wait": "enough_creatures", "needs": "#creature you >= 1", "value": 1.5, "later": 9, "spell": [{"do": "mass_polymorph", "later": true}], "play": "waits for three creatures, or as many as the library still has; never used to save creatures"},
+"Synthetic Destiny": {"before_end": true, "wait": "enough_creatures", "needs": "#creature you >= 1", "value": 1.5, "later": 9, "spell": [{"do": "mass_polymorph", "later": true}], "play": "waits for three creatures, or as many as the library still has; or answers a sweeper"},
 "Talon Gates of Madara": {"mana": [{"n": 1, "c": "C"}, {"n": 1, "c": "any", "filter": "{1}"}], "trig": [{"on": "enter_self", "do": [{"do": "aim", "f": "creature", "may": true, "fx": [{"do": "phase_out", "to": "it"}]}]}], "act": [{"cost": "{4}", "zone": "hand", "do": [{"do": "put_self"}]}]},
 "The Regalia": {"crew": 1, "trig": [{"on": "attack_self", "do": [{"do": "fetch_land"}]}], "value": 5},
 "Think Twice": {"value": 1.6, "flashback": "{2}{U}", "spell": [{"do": "draw"}]},

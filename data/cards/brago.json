@@ -9,7 +9,7 @@
 "cards": {
 "Brago, King Eternal": {"trig": [{"on": "hit_self", "do": [{"do": "flicker", "f": "permanent you nonland", "n": 99}]}], "value": 3},
 "Access Tunnel": {"overrun": true, "mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{3}", "tap": true, "do": [{"do": "pump_attacker", "f": "creature you power<=3", "kw": "unblockable"}]}], "play": "only for its own creatures"},
-"Aether Channeler": {"trig": [{"on": "enter_self", "do": [{"do": "choose", "of": [[{"do": "token", "name": "Channeler's Bird"}], [{"do": "remove", "how": "bounce", "to": "permanent nonland opp"}], [{"do": "draw"}]]}]}], "play": "never aimed at its own permanents"},
+"Aether Channeler": {"trig": [{"on": "enter_self", "do": [{"do": "choose", "of": [[{"do": "token", "name": "Channeler's Bird"}], [{"do": "remove", "how": "bounce", "to": "permanent nonland opp"}], [{"do": "draw"}]]}]}], "play": "of its own permanents only aimed at Reality Acid"},
 "An Offer You Can't Refuse": {"spell": [{"do": "counter", "f": "noncreature"}, {"do": "token", "name": "Treasure", "n": 2, "who": "that_player"}], "play": "the Treasures don't count when it decides whether to counter"},
 "Angel of Indemnity": {"trig": [{"on": "enter_self", "do": [{"do": "raise", "f": "noninstant nonsorcery mv<=4", "to": "battlefield"}]}], "act": [{"zone": "graveyard", "sorcery": true, "cost": "{6}{W}{W}", "do": [{"do": "encore"}]}], "note": "the encore tokens attack whom they like, not one opponent each"},
 "Anticausal Vestige": {"trig": [{"on": "leave", "f": "this", "do": [{"do": "draw"}, {"do": "deploy", "f": "noninstant nonsorcery", "mv": "#land you", "tapped": true}]}], "other": {"name": "warp", "cost": "{4}", "warp": true}},
@@ -62,7 +62,7 @@
 "Tormod's Crypt": {"act": [{"tap": true, "sac": true, "do": [{"do": "exile_graveyard"}]}]},
 "Tribute Mage": {"trig": [{"on": "enter_self", "do": [{"do": "tutor", "f": "artifact mv>=2 mv<=2"}]}]},
 "Trinket Mage": {"trig": [{"on": "enter_self", "do": [{"do": "tutor", "f": "artifact mv<=1"}]}]},
-"Venser, Shaper Savant": {"trig": [{"on": "enter_self", "do": [{"do": "remove", "how": "bounce", "to": "permanent opp"}]}], "note": "it returns only permanents, never a spell", "play": "never aimed at its own permanents"},
+"Venser, Shaper Savant": {"trig": [{"on": "enter_self", "do": [{"do": "remove", "how": "bounce", "to": "permanent opp"}]}], "note": "it returns only permanents, never a spell", "play": "of its own permanents only aimed at Reality Acid"},
 "Watcher for Tomorrow": {"tapped": true, "hidden_to_hand": true, "trig": [{"on": "enter_self", "do": [{"do": "hide_best", "n": 4}]}], "note": "if it leaves before hideaway resolves, the best card goes to the bottom of the library too"},
 "Witch Enchanter": {"trig": [{"on": "enter_self", "do": [{"do": "remove", "how": "destroy", "to": "artifact opp | enchantment opp"}]}], "back": "Witch-Blessed Meadow"}
 },

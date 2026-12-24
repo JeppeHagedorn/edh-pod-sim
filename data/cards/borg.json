@@ -25,7 +25,7 @@
 "Dispatch": {"spell": [{"do": "if", "c": "#artifact you >= 3", "then": [{"do": "remove", "how": "exile", "to": "creature opp"}], "else": [{"do": "tap", "to": "creature opp untapped nonhexproof"}]}]},
 "Door of Destinies": {"trig": [{"on": "cast", "f": "tribe you", "do": [{"do": "charge"}]}], "stat": [{"f": "tribe creature you", "p": "charge", "t": "charge"}], "value": 4.0, "play": "always names Borg"},
 "Emergency Regeneration": {"protect": "hexproof indestructible", "protect_f": "artifact you", "spell": [{"do": "pump", "kw": "hexproof indestructible", "to": "each artifact you", "brief": true}]},
-"Everflowing Chalice": {"multikicker": "{2}", "charges": "x", "mana": [{"n": 1, "c": "C", "per_charge": true}], "value": 0.0, "play": "never cast without a kick"},
+"Everflowing Chalice": {"multikicker": "{2}", "charges": "x", "mana": [{"n": 1, "c": "C", "per_charge": true}], "value": 0.0, "play": "cast without a kick only for what triggers on a cast"},
 "Extraction Integrant": {"stat": [{"f": "artifact creature you", "kw": "menace"}], "trig": [{"on": "blocked", "f": "artifact creature you", "do": [{"do": "pump", "p": -1, "t": -1, "to": "blocker"}]}], "value": 1.5},
 "Gift of Perfection": {"spell": [{"do": "assimilate", "from": "each_library"}]},
 "Hive Mind Coprocessor": {"trig": [{"on": "hit", "f": "artifact creature you", "do": [{"do": "choose", "of": [[{"do": "lose_life", "n": 1, "who": "you"}, {"do": "draw"}], []]}]}], "value": 2.5},

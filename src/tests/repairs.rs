@@ -364,7 +364,7 @@ fn both_halves_for_zada_are_copied() {
 }
 #[test]
 fn a_spell_for_a_creature_of_somebody_else_needs_one() {
-    for (deck, card, land) in [("gornog", "Pyrophobia", "Mountain"), ("zaffai", "Fiery Fall", "Mountain"), ("zaffai", "Resculpt", "Island")] {
+    for (deck, card, land) in [("gornog", "Pyrophobia", "Mountain"), ("zaffai", "Fiery Fall", "Mountain")] {
         let mut t = of(deck);
         t.put(0, land, 7);
         t.put(0, "Dragonlord's Servant", 1);
@@ -374,6 +374,16 @@ fn a_spell_for_a_creature_of_somebody_else_needs_one() {
         t.put(1, "Dragonlord's Servant", 1);
         assert!(t.0.legal(0, a), "{card}");
     }
+}
+#[test]
+fn resculpt_needs_an_artifact_or_a_creature_of_anybody() {
+    // (its text names no controller: a 4/4 for an artifact of its own is a choice)
+    let mut t = of("zaffai");
+    t.put(0, "Island", 7);
+    t.hand(0, "Resculpt");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    t.put(0, "Sol Ring", 1);
+    assert!(t.0.legal(0, Action::Cast(From::Hand(0), 0)));
 }
 #[test]
 fn a_ward_paid_with_treasures_still_finds_its_creature() {

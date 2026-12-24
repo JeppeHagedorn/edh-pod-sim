@@ -216,7 +216,7 @@ impl Game {
         if let Some(q) = aura { if !self.wearable(q, i, self.bf[i].ctrl) || self.bf[i].kw & SHROUD != 0 { return false } } else if r.prevents.is_empty() && kw & HEXPROOF == 0 { return true }
         if r.flash_if.is_some() && !self.is_commander(&self.bf[i]) { return false }
         let tough = kw & INDESTRUCTIBLE != 0 && self.doom == Some(How::Destroy);
-        if self.sweep { return tough }
+        if self.sweep { return tough || self.phases_out(card) }
         tough || kw & HEXPROOF != 0 || aura.is_some_and(|q| q.prot_choice && self.guard_for(i, &q.keeps, true).is_some())
     }
     /// Would this Aura, put onto permanent i now, stop what is happening to it?
@@ -430,7 +430,16 @@ impl Game {
         let d = self.def(c);
         if !d.r.equip.as_ref().is_some_and(|e| e.aura.is_some()) { return None }
         // she isn't there: with her it will be two Auras
-        let Some(i) = self.seeker(p) else { return self.def(self.deck(p).commander).r.voltron.then_some(3.0) };
+        let Some(i) = self.seeker(p) else {
+            if !self.def(self.deck(p).commander).r.voltron { return None }
+            // removal doesn't wait for her if she isn't coming soon, or if her player may not live to see it
+            if d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && matches!(t.fx.first(), Some(Fx::Remove { how: How::ExileUntil, .. }))) {
+                let k = self.deck(p).commander;
+                let soon = self.pl[p as usize].cmd_zone && self.spell_cost(p, k, From::Cmd, 1).mv() <= self.bf.iter().enumerate().filter(|x| x.1.ctrl == p).map(|x| self.mana_at(x.0)).sum::<i32>() + 1;
+                if !soon || self.danger(p) >= 8.0 { return None }
+            }
+            return Some(3.0);
+        };
         if self.last_end(p) || !(self.quick(p, c) || d.r.flash_if.is_some() && self.is_commander(&self.bf[i])) { return None }
         // there must be something to find, or it is an answer itself
         let shield = |c: CardId| { let r = &self.def(c).r; r.equip.as_ref().is_some_and(|q| q.umbra || q.prot_choice || q.guards & !self.bf[i].aprot != 0 || (q.kw.0 | q.fresh_kw.0) & (HEXPROOF | INDESTRUCTIBLE) != 0) };

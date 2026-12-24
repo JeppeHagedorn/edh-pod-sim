@@ -22,6 +22,8 @@ pub use combos::*;
 mod wort;
 #[path = "morph.rs"]
 mod morph;
+#[path = "answers.rs"]
+mod answers;
 #[path = "brago.rs"]
 mod brago;
 pub use morph::*;
@@ -499,6 +501,8 @@ struct Pending {
     x: i32,
 }
 
+/// In `Ctx.used`: a removal found no target.
+const MISSED: u32 = u32::MAX;
 pub struct Ctx {
     pub ctrl: u8,
     pub src: View,
@@ -696,7 +700,7 @@ pub struct Game {
     /// after blocks: attackers and what blocks them
     pub fights: Vec<(u32, Vec<u32>)>,
     /// what is about to be destroyed, while its controller responds
-    doomed: Vec<u32>,
+    pub(crate) doomed: Vec<u32>,
     // --- sidisi
     /// what enters next was cast
     cast_now: bool,
@@ -713,16 +717,26 @@ pub struct Game {
     pub comeback: Vec<(CardId, u8, u8)>,
     /// what the next flicker is for: only these permanents
     flick_only: Option<Vec<u32>>,
+    /// a flicker of any number is cast to save this one, which is aimed at (Eerie Interlude)
+    flick_saves: Option<u32>,
     /// the next permanent that an effect of p's own loop returns to hand
     pub(crate) send_home: Option<u32>,
     /// a trick is being cast in a fight with these blocks (None: before blocks): what it chooses is judged after the fight
     pub(crate) fighting: Option<Option<Vec<(u32, u8, Vec<u32>)>>>,
     /// a card in the active player's hand that waits for the second main phase: its mana isn't for tricks in combat
     pub(crate) awaits: Option<CardId>,
+    /// the same for an ability that takes away creatures
+    pub(crate) awaits_use: Option<Action>,
+    /// whose graveyard an ability used in response exiles
+    pub(crate) prey: Option<u8>,
     /// copies of a trigger resolve: what triggers now isn't copied
     pub(crate) copying: bool,
     /// a loop of p's that has no end is running: what it returns to hand, it returns from everybody
     pub(crate) no_end: Option<u8>,
+    /// life that what was aimed at within this round of a loop will cost
+    pub(crate) owing: i32,
+    /// what came back since then has a higher id
+    pub(crate) endless_from: u32,
     /// a sweeper is about to resolve: flickering is no answer
     sweeping: bool,
     /// flickers that resolved within this trial
@@ -987,7 +1001,7 @@ impl Game {
             }
         }).collect();
         Game {
-            fog: false, chosen: vec![], no_end: None, in_loop: false, crowd: 0, in_combo: false, quest: None, chain: false, sure: false, followed: vec![], wake: 0, aside: false, entering: 0, marks: vec![],
+            fog: false, chosen: vec![], no_end: None, endless_from: 0, owing: 0, in_loop: false, crowd: 0, in_combo: false, quest: None, chain: false, sure: false, followed: vec![], wake: 0, aside: false, entering: 0, marks: vec![],
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
@@ -1000,7 +1014,7 @@ impl Game {
             law: 0, place: None, casting: false, aura_to: None, aura_color: None, src_of: None, doom: None, sweep: false, hurt: 0, peril: None,
             by_colors: 0, aiming: false, wane_to: None, infested: 0, oak_steps: 0,
             freed: vec![], snatched: None, aim_covered: false, only_snatch: false,
-            doomed: vec![], comeback: vec![], flick_only: None, send_home: None, fighting: None, awaits: None, copying: false, sweeping: false, flicks: 0,
+            doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![],
             // --- xyris
             step_draw: None, wondrous: false, husk_now: false, aim_sel: None,
@@ -1028,7 +1042,7 @@ impl Game {
     /// A copy without the log.
     pub fn shallow(&self) -> Game {
         Game {
-            fog: self.fog, chosen: vec![], no_end: self.no_end, in_loop: false, crowd: 0, in_combo: false, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
+            fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, lone: self.lone, snatch: false, hitting: self.hitting,
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
@@ -1046,7 +1060,7 @@ impl Game {
             // --- xyris
             step_draw: self.step_draw, wondrous: self.wondrous, husk_now: false, aim_sel: None,
             freed: self.freed.clone(), snatched: None, aim_covered: self.aim_covered, only_snatch: false,
-            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, send_home: None, fighting: None, awaits: None, copying: self.copying, sweeping: false, flicks: 0,
+            doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(),
             // --- magar
             searched: self.searched, tried: if self.depth == 0 { 0 } else { self.tried }, deaths: self.deaths, tossed: self.tossed, buries: self.buries,
@@ -2607,7 +2621,8 @@ impl Game {
             let d = self.def(card);
             let mask = d.r.mana.iter().fold(0, |a, m| a | mask_of(&m.c));
             if kind != 0 && mask & kind == 0 { continue }
-            all.push((if d.types & LAND != 0 { self.color_gain(p, mask) + if self.pl[p as usize].fees { self.land_worth(p, card) } else { 0.0 } } else { d.mv as f32 + 3.0 * self.combo_gain(p, card) }, k));
+            let bog = if self.is_bog(card) && self.bog_worth(p).is_some_and(|v| v < 0.5) { 0.3 } else { 0.0 };
+            all.push((if d.types & LAND != 0 { self.color_gain(p, mask) - bog + if self.pl[p as usize].fees { self.land_worth(p, card) } else { 0.0 } } else { d.mv as f32 + 3.0 * self.combo_gain(p, card) }, k));
         }
         all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         if self.quest.is_some() || self.depth == 0 {
@@ -2737,7 +2752,10 @@ impl Game {
     }
     /// A permanent is gone: the cards that were exiled until then return, and who was promised a token for one gets it.
     fn give_back(&mut self, m: &Perm) {
+        // in a loop without end it leaves with its enter trigger still on the stack: what that takes then never comes back (rulings for Detention Sphere, Skyclave Apparition)
+        let forever = self.no_end == Some(m.ctrl) && m.id >= self.endless_from;
         for &(c, q) in &m.exiled {
+            if forever && self.exiles_for_good(m.card) { self.pl[q as usize].gone.push(c); continue }
             if self.pl[q as usize].alive {
                 say!(self, "    {} returns", self.def(c).name);
                 self.enter(c, q, q, 0, false, false, None);
@@ -2745,7 +2763,7 @@ impl Game {
         }
         // --- satya
         for &(q, token, n) in &m.owed {
-            if !self.pl[q as usize].alive { continue }
+            if forever || !self.pl[q as usize].alive { continue }
             say!(self, "    {} gets a {n}/{n} {}", self.name(q), self.def(token).name);
             self.token_pt = Some([n, n]);
             self.enter(token, q, q, 0, false, false, None);
@@ -2905,7 +2923,7 @@ impl Game {
         let mut n = 0;
         loop {
             self.refresh();
-            if !self.doomed.is_empty() { self.doom() }
+            if !self.doomed.is_empty() && !self.doom_waits() { self.doom() }
             if self.any.birds { self.steady() }
             self.state_based();
             if self.over { self.queue.clear(); return }
@@ -3141,6 +3159,8 @@ impl Game {
             Sel::Opps => self.opps(c.ctrl),
             Sel::Players => (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect(),
             Sel::ThatPlayer => vec![c.that],
+            // (nothing was removed: nobody controlled it)
+            Sel::ItsController if c.used.last() == Some(&MISSED) => vec![],
             Sel::ItsController => vec![c.it.ctrl],
             Sel::ItsOwner => self.idx(c.it.id).map(|i| self.bf[i].owner).into_iter().collect(),
             Sel::LowOpp if self.hunted(c.ctrl).is_some() => self.hunted(c.ctrl).into_iter().collect(),
@@ -3167,6 +3187,7 @@ impl Game {
         let v = self.view(i);
         let veil = |g: &Game| dark && g.pl[q as usize].veiled && v.types & CREATURE != 0;
         if veil(self) { return None }
+        if self.copying { self.owing += self.bite(i, by) }
         self.emit_n(Ev::Targeted, v, by, self.by_spell as i32);
         self.crime(by);
         let d = self.def(v.card);
@@ -3209,7 +3230,9 @@ impl Game {
         if self.any.wear { hold.retain(|&h| self.saves(self.pl[q as usize].hand[h], i)) }
         hold.retain(|&h| self.def(self.pl[q as usize].hand[h]).r.veil.is_empty() || self.aiming);
         hold.retain(|&h| self.def(self.pl[q as usize].hand[h]).r.protect_f.as_ref().map_or(true, |f| self.fits(f, &self.view(i), q, 0)));
+        if self.sweep { hold.retain(|&h| self.outlasts(self.pl[q as usize].hand[h])) }
         if let Some(&h) = hold.first() { return self.protect(q, h, id) }
+        if self.whisked(q, id) { return }
         // or back to hand with an ability (Aether Spellbomb)
         if self.def(self.bf[i].card).token { return }
         let save = self.bf.iter().filter(|m| m.ctrl == q && m.id != id).find_map(|m| self.def(m.card).r.act.iter().enumerate()
@@ -3234,6 +3257,8 @@ impl Game {
         let (id, q) = (self.bf[i].id, self.bf[i].ctrl);
         if self.def(self.bf[i].card).token || self.bf[i].copy { return false }
         let own = self.def(self.bf[i].card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Blink | Fx::Remove { how: How::Bounce, to: Sel::Src })));
+        // (back to hand is no way out of being returned to hand)
+        let own = own.filter(|&k| self.doom != Some(How::Bounce) || matches!(self.def(self.bf[i].card).r.act[k].fx.first(), Some(Fx::Blink)));
         if let Some(k) = own.map(|k| Action::Ability(id, k as u8, 0)).filter(|&a| self.legal(q, a)) {
             say!(self, "  {} responds:", self.name(q));
             self.act(q, k);
@@ -3272,6 +3297,8 @@ impl Game {
                 if a.sorcery || a.combat || a.cost.x > 0 { continue }
                 let own = doomed.contains(&m.id);
                 let mut xs = vec![];
+                // (Master Transmuter returns itself)
+                if own && a.sac_bounce { xs.push(m.id as i32) }
                 // regeneration: at any other one's cost
                 if let (Some(Fx::Regenerate { .. }), false) = (a.fx.first(), own) {
                     match &a.sac_f { Some(f) => xs.extend(self.fodder(q, f, m.id).iter().find(|x| !doomed.contains(x)).map(|&x| x as i32)), None if a.tap || a.sac => xs.push(0), None => {} }
@@ -3447,6 +3474,8 @@ impl Game {
             self.crimes(fx, me);
             if self.at_lone(fx, c) { return }
         }
+        if self.depth == 0 && matches!(fx, Fx::Damage { to: Sel::Each(_), .. } | Fx::Remove { how: How::Destroy | How::Exile, to: Sel::Each(_) }) { self.exchanged(fx, c) }
+        if self.depth == 0 && Self::raises(fx) { self.grave_window(fx, c) }
         if self.depth == 0 && matches!(fx, Fx::Damage { to: Sel::Each(_), .. } | Fx::Pump { to: Sel::Each(_), .. } | Fx::Counters { to: Sel::Each(_), .. } | Fx::Sacrifice { who: Sel::Players | Sel::Opps, .. }) { self.sweep_answers(fx, c) }
         self.by_spell = c.src.id == 0;
         self.by_colors = c.src.colors;
@@ -3468,6 +3497,7 @@ impl Game {
                             self.hurt = 0;
                         }
                         if self.any.voltron { self.brace(&ids, n, Some(How::Destroy)) }
+                        if self.depth == 0 && n > 0 { self.sweep_rescue(&ids, How::Destroy, n, &from) }
                         for id in ids { if let Some(i) = self.idx(id) { self.dmg_perm(i, n, &from) } }
                     }
                     Sel::RandomOpp => {
@@ -3514,6 +3544,8 @@ impl Game {
                     Sel::Blocker => self.sel_perms(to, c),
                     _ => self.aim_removal(to, *how, c).map(|i| self.bf[i].id).into_iter().collect(),
                 };
+                if ids.is_empty() && matches!(to, Sel::Target(_) | Sel::Defending(_)) { c.used.push(MISSED) }
+                if self.depth == 0 && *how == How::Exile && matches!(to, Sel::Each(_)) { self.sweep_rescue(&ids, *how, 0, &c.src) }
                 // a sweeper: everyone may save their best creature
                 if self.any.birds && self.depth == 0 && matches!(to, Sel::Each(_)) {
                     for q in self.opps(me) {
@@ -3873,7 +3905,7 @@ impl Game {
             }
             Fx::ExileGraveyard => {
                 let of = self.open_players(me, true);
-                if let Some(q) = self.choose_player(me, "Exile whose graveyard?", Some(c.src.card), &of, |g| g.opps(me).into_iter().max_by_key(|&q| g.pl[q as usize].gy.len())) { self.exile_graveyard(q) }
+                if let Some(q) = self.choose_player(me, "Exile whose graveyard?", Some(c.src.card), &of, |g| g.prey.or_else(|| g.grave_prey(me).map(|x| x.1)).filter(|q| of.contains(q))) { self.exile_graveyard(q) }
             }
             Fx::Tap { to } => for id in self.aim_perms("Tap which #?", to, c) {
                 if let Some(i) = self.idx(id) { self.bf[i].tapped = true }
@@ -3974,9 +4006,11 @@ impl Game {
             Fx::ReturnLand => {
                 // a tapped one that costs nothing to play again
                 let mine = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & LAND != 0).collect::<Vec<_>>();
+                // (Bojuka Bog once more, if that takes a graveyard)
+                let bog = !self.is_human(me) && mine(self).into_iter().any(|i| self.is_bog(self.bf[i].card)) && self.bog_worth(me).is_some_and(|v| v > 1.0);
                 let land = self.choose_perm(me, "Return which land to your hand?", Some(c.src.card), false, mine, |g| mine(g).into_iter().min_by_key(|&i| {
                     let (m, d) = (&g.bf[i], g.def(g.bf[i].card));
-                    (m.id == c.src.id, !m.tapped, d.r.tapped, d.r.trig.is_empty(), d.r.mana.iter().map(|a| mask_of(&a.c).count_ones()).max())
+                    (m.id == c.src.id, !m.tapped, !(bog && g.is_bog(m.card)), d.r.tapped, d.r.trig.is_empty(), d.r.mana.iter().map(|a| mask_of(&a.c).count_ones()).max())
                 }));
                 if let Some(i) = land {
                     say!(self, "    returns {}", self.def(self.bf[i].card).name);
@@ -4092,7 +4126,7 @@ impl Game {
                     .max_by_key(|&(q, k)| { let d = g.def(g.pl[q as usize].gy[k]); (d.gy, d.types & CREATURE != 0 && g.deck(q).recursion > 0.0, d.types & CREATURE != 0, d.mv) });
                 if let Some((q, k)) = self.choose_grave(me, "Exile which card from a graveyard?", Some(c.src.card), false, |_, _, _| true, best) { let x = self.pl[q as usize].gy.remove(k); self.pl[q as usize].gone.push(x) }
             }
-            Fx::ExileGraveyards => for q in self.opps(me) { self.exile_graveyard(q) },
+            Fx::ExileGraveyards => for q in self.open_players(me, false) { self.exile_graveyard(q) },
             // --- gisa
             Fx::ExileFromGraveyard { f } => {
                 // the best of an opponent's, else our worst
@@ -5149,7 +5183,7 @@ impl Game {
         let n = |f: &FNum| self.num(&f.n, &self.ctx(p, v)) as usize;
         self.pl[p as usize].life > self.life_cost(p, a) && self.pl[p as usize].hand.len() as i32 >= a.discard
             && a.cond.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, v)))
-            && a.sac_f.as_ref().map_or(true, |f| { let c = self.fodder(p, f, v.id); c.len() >= n(f) && (x == 0 || c.contains(&(x as u32))) })
+            && a.sac_f.as_ref().map_or(true, |f| { let c = self.fodder(p, f, v.id); c.len() >= n(f) && (x == 0 || c.contains(&(x as u32))) } || a.sac_bounce && x as u32 == v.id && self.idx(v.id).is_some_and(|i| self.fits_at(&f.f, i, p, 0)))
             && a.tap_f.as_ref().map_or(true, |f| self.tappers(p, f, v.id).len() >= n(f))
             // --- kastral
             && a.gy_exile.as_ref().map_or(true, |f| self.pl[p as usize].gy.iter().filter(|&&k| self.fits(&f.f, &self.card_view(k, p), p, 0)).count() >= n(f))

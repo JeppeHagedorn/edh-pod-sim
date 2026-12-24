@@ -91,7 +91,7 @@
   }
  },
  "combos": {
-  "source": "https://commanderspellbook.com (all its combos that fit into a deck here, 2026-12-24); only those it lists with two cards are here",
+  "source": "https://commanderspellbook.com (all its combos that fit into a deck here, 2026-12-24); only those it lists with two cards are here, and Wort's, where two cards in hand find the others",
   "decks": {
    "alena": [
     {"cards": ["Hellkite Charger", "Shriekwood Devourer"], "spellbook": "3398-5956", "intended": null,
@@ -136,6 +136,14 @@
     {"cards": ["Lightning Runner", "Stone Idol Generator"], "spellbook": "4918-5723", "intended": false,
      "needs": "five more attackers for the eight energy of each combat",
      "why": "combats without end; in the precon as it was sold"}
+   ],
+   "wort": [
+    {"cards": ["Conspicuous Snoop", "Goblin Recruiter"], "spellbook": "618-2240-2943", "intended": true,
+     "needs": "Kiki-Jiki, Mirror Breaker, and Sling-Gang Lieutenant, but both in the library, where the Recruiter finds them",
+     "why": "wins at once if the Snoop has been there since the last turn"},
+    {"cards": ["Conspicuous Snoop", "Boggart Harbinger"], "spellbook": "618-1711-2240", "intended": true,
+     "needs": "the same two cards in the library",
+     "why": "the same; the last copy is one of the Harbinger, who finds the Lieutenant"}
    ]
   }
  }

@@ -725,6 +725,110 @@ fn a_hoard_of_treasures_is_spent() {
     assert_eq!(t.n(0, "Panharmonicon"), 1);
 }
 
+// ---- exile within the loop, for good
+/// The loop, with this card, against three full boards. What is left of them, lands aside.
+fn swept(card: &str, board: &[(&str, usize)], before: impl Fn(&mut T)) -> (T, Vec<String>) {
+    let mut t = b(0);
+    let k = t.put(0, BRAGO, 1);
+    for n in [RESONATOR, "Sol Ring"] { t.put(0, n, 1); }
+    for q in 1..4 { t.put(q, "Mountain", 5); for &(n, k) in board { t.put(q, n, k); } }
+    t.put(0, card, 1);
+    before(&mut t);
+    if std::env::var("LOG").is_ok() { t.0.log = Some(vec![]) }
+    t.0.connects(k, 1);
+    let left = t.0.bf.iter().filter(|m| m.ctrl != 0 && m.types & LAND == 0).map(|m| t.0.def(m.card).name.clone()).collect();
+    (t, left)
+}
+const FULL: &[(&str, usize)] = &[("Lathliss, Dragon Queen", 1), ("Leyline Tyrant", 1), ("Dragon Tempest", 1), ("Arcane Signet", 1), (GOBLIN, 2), ("Dragon 5/5", 2)];
+#[test]
+fn detention_sphere_exiles_everything_within_the_loop() {
+    let (t, left) = swept("Detention Sphere", FULL, |_| {});
+    // only the last group comes back when it leaves
+    assert!(left.is_empty(), "{left:?}");
+    assert!(at(&t, id_of(&t, "Detention Sphere")).exiled.len() <= 3);
+    assert_eq!(t.n(1, "Mountain"), 5);
+    // what it held before is taken again
+    let (_, left) = swept("Detention Sphere", FULL, |t| {
+        let (i, c) = (t.0.idx(id_of(t, "Detention Sphere")).unwrap(), t.c("Leyline Tyrant"));
+        t.0.bf[i].exiled.push((c, 1));
+    });
+    assert!(left.is_empty(), "{left:?}");
+}
+#[test]
+fn skyclave_apparition_leaves_no_token_within_the_loop() {
+    let (_, left) = swept("Skyclave Apparition", &[("Arcane Signet", 2), (GOBLIN, 6), ("Dragon Tempest", 1)], |_| {});
+    // (the first rounds, until it is clear that there is no end, are played the plain way)
+    assert!(left.len() <= 3 && left.iter().all(|n| n == "Illusion"), "{left:?}");
+}
+#[test]
+fn grasp_of_fate_takes_tokens_and_commanders_within_the_loop() {
+    let (t, left) = swept("Grasp of Fate", &[("Lathliss, Dragon Queen", 1), ("Dragon 5/5", 4)], |t| {
+        let (i, c) = (t.0.idx(id_of(t, "Grasp of Fate")).unwrap(), t.c("Leyline Tyrant"));
+        for q in 1..4 { t.0.bf[i].exiled.push((c, q)) }
+    });
+    assert!(left.is_empty(), "{left:?}");
+    // at the end it holds the best card of each again
+    assert_eq!(at(&t, id_of(&t, "Grasp of Fate")).exiled.len(), 3);
+}
+#[test]
+fn reality_acid_isnt_lost_to_what_dies_within_the_loop() {
+    let (t, left) = swept("Reality Acid", FULL, |_| {});
+    assert!(left.is_empty(), "{left:?}");
+    assert_eq!(t.n(1, "Mountain"), 0);
+}
+#[test]
+fn the_loop_doesnt_draw_its_player_to_death() {
+    let life = |crawler: bool| {
+        let mut t = b(0);
+        let k = t.put(0, BRAGO, 1);
+        for n in [RESONATOR, "Sol Ring", WALL] { t.put(0, n, 1); }
+        if crawler { t.put(1, "Scrawling Crawler", 1); }
+        t.0.pl[0].life = 17;
+        connect(&mut t, k);
+        (t.0.pl[0].life, t.0.pl[0].hand.len())
+    };
+    let (l, h) = life(true);
+    assert!(l >= 9 && h > 3, "{l} {h}");
+    let h = life(false).1;
+    assert!(h > 20, "{h}");
+}
+#[test]
+fn bounce_and_reality_acid_go_together() {
+    // the only thing worth it is doomed: the Acid comes back instead
+    let mut t = b(8);
+    let tyrant = t.put(1, "Leyline Tyrant", 1);
+    let a = t.put(0, "Reality Acid", 1);
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].attached = tyrant;
+    t.put(2, GOBLIN, 1);
+    t.hand(0, "Venser, Shaper Savant");
+    t.cast(0);
+    assert_eq!((in_hand(&t, 0, "Reality Acid"), in_grave(&t, 1, "Leyline Tyrant"), t.n(2, GOBLIN)), (1, 1, 1));
+    // other removal takes something else than what is doomed
+    let mut t = b(8);
+    let tyrant = t.put(1, "Leyline Tyrant", 1);
+    t.put(1, "Dragon Tempest", 1);
+    let a = t.put(0, "Reality Acid", 1);
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].attached = tyrant;
+    t.hand(0, "Detention Sphere");
+    t.cast(0);
+    assert_eq!((t.n(1, "Leyline Tyrant"), t.n(1, "Dragon Tempest")), (1, 0));
+}
+
+#[test]
+fn grasp_of_fate_leaves_thunderbreak_regent_alone_within_the_loop() {
+    // each time a Dragon is targeted: 3 damage
+    let (t, _) = swept("Grasp of Fate", &[("Thunderbreak Regent", 2), ("Dragon 5/5", 6)], |_| {});
+    assert!(t.0.pl[0].alive && t.life(0) >= 20, "{} {:?}", t.life(0), t.0.log);
+}
+#[test]
+fn grasp_of_fate_doesnt_cost_reality_acid_within_the_loop() {
+    let (t, left) = swept("Grasp of Fate", FULL, |t| { t.put(0, "Reality Acid", 1); });
+    // everything goes, lands as well
+    assert_eq!((t.n(1, "Mountain") + t.n(2, "Mountain") + t.n(3, "Mountain"), left.len()), (0, 0), "{left:?}");
+}
+
 // ---- what a search is for, what removal is for
 /// What Trinket Mage or Tribute Mage finds with these on the battlefield, in round 3.
 fn finds(mage: &str, lands: usize, there: &[&str]) -> String {

@@ -121,7 +121,7 @@ impl Game {
 
     // ---- the pilot
     /// Does p's commander note names, or something it controls?
-    fn noter(&self, p: u8) -> bool {
+    pub(crate) fn noter(&self, p: u8) -> bool {
         self.def(self.deck(p).commander).notes() || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).notes())
     }
     /// Does p control something that takes a creature past the blockers?

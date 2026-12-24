@@ -209,6 +209,8 @@ impl TryFrom<String> for Filter {
     }
 }
 impl Filter {
+    /// The same, whoever controls it: "opp" is written where a pilot would never choose its own.
+    pub fn anyones(&self) -> Filter { Filter(self.0.iter().map(|f| F { who: Who::Any, ..f.clone() }).collect()) }
     /// With the X of "mv<=x" filled in.
     pub fn at(&self, x: i32) -> std::borrow::Cow<'_, Filter> {
         if !self.0.iter().any(|f| f.mv_x) { return std::borrow::Cow::Borrowed(self) }
@@ -2592,6 +2594,8 @@ pub struct Card {
     pub once: bool,
     /// kept for the right moment: counterspells and protective instants
     pub hold: bool,
+    /// an instant that takes every attacking creature off the battlefield
+    pub ambush: bool,
     /// copies or redirects a spell (a creature: as it enters): only cast in response to one
     pub copier: bool,
     /// nothing on the card changes its own or others' characteristics (`refresh` can be quick)
@@ -3100,6 +3104,7 @@ impl Db {
             && r.chapters.is_empty() && !r.trig.iter().any(|t| t.on == Ev::EnterSelf) && r.gy_cast.is_none();
         let once = r.mana.first().is_some_and(|a| a.sac);
         let draws = types & (INSTANT | SORCERY) != 0 && !r.spell.is_empty() && only_draws(&r.spell);
+        let ambush = types & INSTANT != 0 && matches!(r.spell.first(), Some(Fx::Remove { how: How::Bounce | How::TopOrBottom | How::Exile | How::Destroy, to: Sel::Each(f) }) if f.0.iter().all(|f| f.attacking));
         let hold = r.protect.0 != 0 && r.equip.is_none() || r.summer || r.snatch.is_some() || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
         let plain = r.pt.is_none() && r.station.is_none() && r.equip.as_ref().map_or(true, |e| e.reconfigure.is_none()) && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
         let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers)))
@@ -3113,7 +3118,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, fetches, simple, draws, once, hold, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }

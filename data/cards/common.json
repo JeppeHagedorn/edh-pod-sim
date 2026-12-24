@@ -5,7 +5,7 @@
 "Clue": {"type": "Artifact — Clue", "act": [{"cost": "{2}", "sac": true, "do": [{"do": "draw"}]}]}
 },
 "cards": {
-"Boggart Trawler": {"back": "Boggart Bog", "trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard"}]}], "play": "the fullest graveyard among the opponents', never its controller's own; played as a land when there is no other land in hand and fewer than five on the battlefield"},
+"Boggart Trawler": {"back": "Boggart Bog", "trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard"}]}], "play": "the graveyard that is worth most among the opponents', never its controller's own; played as a land when there is no other land in hand and fewer than five on the battlefield"},
 "Black Sun's Zenith": {"shuffled_back": true, "spell": [{"do": "counters", "n": "-1 * x", "to": "each creature"}], "note": "the counters are kept as one number with +1/+1 counters, which cancel anyway"},
 "Springleaf Drum": {"mana": [{"n": 1, "c": "any", "taps_creature": true}], "note": "not with a creature that could make mana itself"},
 "Remote Farm": {"tapped": true, "charges": 2, "mana": [{"n": 2, "c": "W", "charge": -1}]},

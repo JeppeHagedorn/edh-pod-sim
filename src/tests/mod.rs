@@ -109,6 +109,7 @@ fn mixed_pod_is_sound() {
     conserved(["giada", "sai", "gisa", "ghalta"], 200..230);
 }
 
+mod answers;
 mod combos;
 mod seat;
 mod seat_choices;
@@ -130,6 +131,8 @@ mod hapatra;
 mod shigeki;
 mod sidisi;
 mod brago;
+mod loop_boards;
+mod loop_table;
 mod wort;
 mod choices;
 mod lathliss;

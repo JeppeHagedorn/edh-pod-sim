@@ -305,3 +305,30 @@
     (Light-Paws -0.50 +- 0.71); the land drop after combat with Moria Marauder (0.00 +- 0.28, 6 games of 1,000 changed); Spell Queller in combat only to block (-0.10 +- 0.44).
   - Known and left: Loki never uses Humble Defector (its body counts more than the two cards; giving it away and taking it back with an Aura of {R} isn't modelled); Irenicus's creatures fight one that has
     Archfiend of the Dross's text and would lose its controller the game; cheap artifacts and small creatures held with idle mana (0 to +0.3 as a general rule, see above).
+- Bounce and exile used in full (`src/answers.rs`, tests in `src/tests/answers.rs`; Brago's part in `src/brago.rs`):
+  - Within a loop without end (`no_end`; `endless_from`: what entered since) Detention Sphere's cards never come back and Skyclave Apparition leaves no token (`put`: `forever`),
+    Grasp of Fate goes on for tokens and commanders (`regrasps`) but waits while something else still takes boards (each round gives back what it holds). Reality Acid's victims are sacrificed at
+    once (`doom`), unless a trial shows that the Acid would go with them (`doom_waits`: then at the end).
+  - What costs life there is decided target by target, not taker by taker: `dear` (a trigger that punishes the aim, `bite`, may cost all but the last point of life; a ward paid with life
+    stops at 10 and is only paid for what puts the price on the others; `owing`: triggers that wait already). `in_turn` is the order: what costs nothing, what makes the others cost life, lands,
+    and first of all what could answer each round (`armed`: Goblin Bombardment, Boggart Mischief). At the end comes what answers only its own end: Electro (`last_shot`: all the mana of his
+    controller as damage, so after the lands), then what gives itself up to destroy something (Voracious Varmint, Yavimaya Steelcrusher, Goblin Cratermaker; only with the mana for it), then
+    what would sweep the board (Nevinyrral's Disk). While creatures that die cost life (`costly_end`), Reality Acid takes first what isn't a creature, then what drains. It gets nothing from
+    what can't be sacrificed (Alexios), which is nobody's prey for it and not `acid_on`. What Reality Acid enchants is nobody else's target. `loop_set` drops a taker only when a round really kills or draws too much; the loop stops before the opponents' answers cost the last points,
+    but only if somebody can answer of its own accord (`may_sting`): what triggers is seen in the trial of the next round.
+  - `cargo test --profile quick loop_table -- --ignored --nocapture` prints what the loop leaves for each of seven cards and each pair against twelve tables at 40, 15 and 6 life (1,008 loops;
+    FOES, LIFE, CARDS pick one, LOG and LEFT show it). Compare it with the version before when anything here changes. Nonland permanents left on average at 40 / 15 / 6 life: 11.1 / 11.1 / 12.3
+    (13.7 / 14.4 / 15.4 and 18.3 / 18.6 / 20.2 in the two versions that were merged here). 3,000 paired games of Brago in random pods against the version before: +0.5 +- 1.0 points, a quarter of the games changed. Four of the twelve tables can't be cleared by most cards: Collector Ouphe, The Immortal Sun or Stony Silence stops the copier, Smoke Bomb gives Brago's own creatures shroud.
+  - `loop_random` (same command) does the same for tables at random, boards nobody looked at: 8.0 nonland permanents left instead of 8.5 before the order at the end was changed (1,415 loops:
+    45 better, 34 of them by 5 or more; 26 worse, 3 of them by 5 or more; no more deaths). With Reality Acid alone at 7, 10 and 15 life against decks that drain 6.6 instead of 8.1 (300 loops). Not solved: a few loops still
+    stop at 1 or 2 life with a board left, and many deaths are Yawgmoth's combo in answer.
+  - `acid_on`: other removal leaves alone what Reality Acid takes anyway; a bounce may aim at the player's own Acid. Removal counts the cards a permanent holds in exile, and in danger
+    of dying prefers the creature without which the danger is gone.
+  - `sweep_rescue` (exile and damage sweepers), `whisked` (Unsummon, Suspend on one's own creature), `exchanged` (Synthetic Destiny in answer to a sweeper; `exchange_gains` is a person's hint too), `cast_again` (Tidespout Tyrant),
+    `attack_before` / `awaits_use` (Aethersquall Ancient, Nevinyrral's Disk after the attack). A person is offered Unsummon and Suspend against removal (`whiskers`), and against
+    sweepers also Synthetic Destiny and abilities that take one creature out of the way (`lifts`: Aether Spellbomb, Decoction Module). `flick_saves`: Eerie Interlude cast to save a creature takes that one in any case
+    (no trial of it sees the removal), others with it only after combat. Synthetic Destiny isn't offered against removal of a single creature. A phasing spell works against every sweeper (`phases_out`). `Fx::Aim` obeys `force` (a target chosen beforehand: copies of Resculpt, the question that names it).
+  - Graveyards: `grave_prey` picks whose (`grave_open`: not a player with hexproof), `grave_window` lets opponents exile one in response to what digs in it, `grave_broken` does it to Shigeki's loop, `grave_waits` keeps the
+    ability until then, `bog_worth` holds Bojuka Bog. A new effect that takes cards from a graveyard belongs in `raises`.
+  - Measured on 3000 paired games a row, only the deck's own seat changed: nearly all of it is within +-0.5 points of zero, these are repairs and not gains. Mana kept for Aetherize
+    (`ambush`, in `score`): +0.1 +- 0.4 and, on fresh games, +0.5 +- 0.5. Weights 0.15 and 0.6 instead of 0.3 were no better.

@@ -11,6 +11,9 @@ const SWEEP: usize = 1000;
 const KEEP: usize = 15;
 /// And at least, if that takes the last of the opponents' boards.
 const FEW: usize = 5;
+/// When a loop takes what is better left for the end (`armed`): after the lands, and after everything.
+const LATE: f32 = -400.0;
+const LAST: f32 = -700.0;
 
 impl Game {
     pub(super) fn apply_brago(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -25,14 +28,16 @@ impl Game {
                     if have < if *exact { most } else { 1 } { self.pl[me as usize].no_target = true; return }
                     let least = if *exact { most } else if *may || most > 9 { 0 } else { 1 };
                     let title = if *later { "Exile which # until the end step?" } else if most == 1 { "Exile which # and return it?" } else { "Exile which of these and return them?" };
+                    let saves = self.flick_saves.take();
                     let v = self.choose_perms(me, title, Some(c.src.card), of, least, most, |g| {
-                        let sets = g.flick_options(me, f, *n, *may, *exact, c.src.id);
+                        let sets = g.saving(saves, g.flick_options(me, f, *n, *may, *exact, c.src.id));
                         if sets.is_empty() { return vec![] }
                         sets[g.try_each(me, sets.len(), |g, k| { g.flicker(&sets[k], me, *under_you, *later); })].clone()
                     });
                     return self.flicker(&v, me, *under_you, *later);
                 }
-                let sets = self.flick_options(me, f, *n, *may, *exact, c.src.id);
+                let saves = self.flick_saves.take();
+                let sets = self.saving(saves, self.flick_options(me, f, *n, *may, *exact, c.src.id));
                 if sets.is_empty() { self.pl[me as usize].no_target = true; return }
                 let go = |g: &mut Game, k: usize| { g.flicker(&sets[k], me, *under_you, *later); };
                 // (no trials within trials: these triggers come in dozens)
@@ -59,9 +64,12 @@ impl Game {
                 let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
                 let best = self.choose_perm(me, "Exile which #, with all others of its name?", Some(c.src.card), true, of, |g| {
                     let w = g.weights(me);
-                    let v = |i: usize| if g.bf[i].ctrl == me { -g.perm_value(i) } else { (w[g.bf[i].ctrl as usize] + 0.15) * g.perm_value(i) };
-                    of(g).into_iter().filter(|&i| g.bf[i].ctrl != me)
-                        .map(|i| (i, (0..g.bf.len()).filter(|&j| name(g, j) == name(g, i)).map(v).sum::<f32>())).filter(|x| x.1 > 0.0).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+                    let v = |i: usize| if g.bf[i].ctrl == me { -g.perm_value(i) } else { (w[g.bf[i].ctrl as usize] + 0.15) * g.perm_value(i) * if g.acid_on(i, me) { 0.05 } else { 1.0 } };
+                    of(g).into_iter().filter(|&i| g.bf[i].ctrl != me && !g.dear(i, me)).filter_map(|i| {
+                        let all = || (0..g.bf.len()).filter(|&j| name(g, j) == name(g, i));
+                        if all().any(|j| g.bf[j].ctrl != me && g.in_turn(j, me).is_none()) { return None }
+                        Some((i, all().map(v).sum::<f32>(), g.in_turn(i, me)?))
+                    }).filter(|x| x.1 > 0.0).map(|x| (x.0, x.1 + x.2)).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
                 });
                 let Some(i) = best.and_then(|i| self.targeted(i, me)) else { return };
                 let card = name(self, i);
@@ -199,6 +207,16 @@ impl Game {
             self.enter(card, owner, ctrl, 0, false, false, None);
         }
     }
+    /// The same if the flicker is cast to save a permanent: that one goes in any case (no trial of the flicker sees what is aimed at it).
+    /// Others go along only when nobody attacks any more: until the end step they neither block nor fight.
+    fn saving(&self, id: Option<u32>, sets: Vec<Vec<u32>>) -> Vec<Vec<u32>> {
+        let Some(id) = id.filter(|&x| self.idx(x).is_some()) else { return sets };
+        let mut out = vec![vec![id]];
+        if self.phase == Phase::Main2 || self.end_step {
+            for mut s in sets { if !s.contains(&id) { s.push(id) } if !out.contains(&s) && s.len() > 1 { out.push(s) } }
+        }
+        out
+    }
     /// The sets of permanents worth trying for a flicker.
     fn flick_options(&self, p: u8, f: &Filter, n: i32, may: bool, exact: bool, src: u32) -> Vec<Vec<u32>> {
         let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.targetable(i, p) && self.fits_at(f, i, p, src))
@@ -242,10 +260,16 @@ impl Game {
     }
     /// A creature that enters without being cast is exiled instead (Containment Priest).
     fn bars(&self, d: &Card) -> bool { self.law & PRIEST != 0 && d.types & CREATURE != 0 }
-    /// Within a loop: a target whose ward would take the mana for the next copy, or too much life. Life is paid for what puts the price on
-    /// the others, not for each of them.
+    /// Within a loop: a target whose ward would take the mana for the next copy, or that costs too much life. For a ward life is paid for what
+    /// puts the price on the others, not for each of them; for a trigger that punishes the aim (Thunderbreak Regent) down to the last point,
+    /// if the loop has no end: what is left on the battlefield would take more.
     pub(crate) fn dear(&self, i: usize, p: u8) -> bool {
-        if !self.copying || self.bf[i].ctrl == p || self.is_human(p) { return false }
+        if self.bf[i].ctrl == p || self.is_human(p) { return false }
+        let life = self.pl[p as usize].life - self.owing;
+        // (nor does anybody aim at what costs the last life)
+        if !self.copying { return life <= 12 && self.bite(i, p) >= life }
+        let bite = self.bite(i, p);
+        if bite > 0 && life - bite < if self.no_end == Some(p) { 1 } else { 10 } { return true }
         let Some((id, k)) = self.trigger_copier(p) else { return false };
         let (m, d) = (&self.bf[i], self.def(self.bf[i].card));
         let copy = self.idx(id).map_or(0, |j| self.def(self.bf[j].card).r.act[k].cost.mv());
@@ -253,7 +277,93 @@ impl Game {
         let own = if m.blank { 0 } else { d.r.ward_life };
         let lent = self.lent_ward(i);
         if !m.blank && (d.r.ward_poison > 0 || d.r.ward_discard > 0) { return true }
-        own + lent > 0 && (self.pl[p as usize].life - own - lent < 10 || lent > 0 && (m.blank || d.r.lend_ward_life.is_none()))
+        own + lent > 0 && (life - bite - own - lent < 10 || lent > 0 && (m.blank || d.r.lend_ward_life.is_none()))
+    }
+    /// The life p loses to triggers when it aims at this (Thunderbreak Regent: 3 for each of its controller's Dragons), or may lose when it
+    /// is gone (`last_shot`).
+    pub(crate) fn bite(&self, i: usize, p: u8) -> i32 {
+        let q = self.bf[i].ctrl;
+        if q == p { return 0 }
+        self.bf.iter().filter(|m| m.ctrl == q && !m.blank).flat_map(|m| self.def(m.card).r.trig.iter().filter(|t| t.on == Ev::Targeted).map(move |t| (m, t))).map(|(m, t)| match t.fx.first() {
+            Some(Fx::Damage { n, to: Sel::ThatPlayer, .. } | Fx::LoseLife { n, who: Sel::ThatPlayer }) if self.fits_at(&t.f, i, q, m.id) => self.num(n, &self.ctx(q, self.view(i))).max(0),
+            _ => 0,
+        }).sum::<i32>() + self.last_shot(i)
+    }
+    /// Electro, Assaulting Battery: as he leaves, all the mana of his controller may become damage.
+    fn last_shot(&self, i: usize) -> i32 {
+        let m = &self.bf[i];
+        let shot = !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Leave && t.f.0.iter().any(|f| f.this) && t.fx.iter().any(|x| matches!(x, Fx::PayX)));
+        if shot { self.mana_available(m.ctrl) } else { 0 }
+    }
+    /// Within p's loop without end the order in which it takes things: first what costs no life, then what makes the others cost it
+    /// (a ward for all first: that is only paid with life to spare, see `dear`), then lands, and at the very end
+    /// what is better left alone until then (`armed`). What Reality Acid enchants isn't touched (None): it goes anyway, and the Acid would be lost with it.
+    pub(crate) fn in_turn(&self, i: usize, p: u8) -> Option<f32> {
+        if self.no_end != Some(p) || self.is_human(p) { return Some(if self.copying && !self.is_human(p) { self.armed(i, p).min(0.0) } else { 0.0 }) }
+        if self.acid_on(i, p) { return None }
+        let (m, r) = (&self.bf[i], &self.def(self.bf[i].card).r);
+        let puts_price = !m.blank && (r.lend_ward_life.is_some() || r.trig.iter().any(|t| t.on == Ev::Targeted));
+        let armed = self.armed(i, p);
+        if armed < 0.0 { return if self.work_left(p) { None } else { Some(armed) } }
+        if m.types & LAND != 0 { return Some(-100.0) }
+        Some(if self.bite(i, p) + self.lent_ward(i) + if m.blank { 0 } else { r.ward_life } == 0 { 500.0 } else if puts_price { if r.lend_ward_life.is_some() { 300.0 } else { 250.0 } } else { 0.0 } + armed)
+    }
+    /// ... and before the others what its controller could use against the loop in answer to each round (Goblin Bombardment).
+    /// Negative: it answers only its own end, so that comes last. It would sweep the board (Nevinyrral's Disk), destroy one of p's
+    /// permanents with its own sacrifice (Voracious Varmint; not without the mana for it), or deal damage with all the mana that is left
+    /// (Electro: a little sooner, when that mana is gone).
+    pub(crate) fn armed(&self, i: usize, p: u8) -> f32 {
+        let m = &self.bf[i];
+        if m.blank { return 0.0 }
+        let d = self.def(m.card);
+        let mut v = if self.last_shot(i) > 0 { LATE } else { 0.0f32 };
+        let mut add = |x: f32| v = if v < 0.0 || x < 0.0 { v.min(x) } else { v.max(x) };
+        for (k, a) in d.r.act.iter().enumerate().filter(|(_, a)| a.zone == Zone::Battlefield && !(a.tap && m.tapped)) {
+            let all = a.fx.iter().flat_map(|x| match x { Fx::Choose { of, .. } => of.iter().flatten().collect::<Vec<_>>(), x => vec![x] });
+            for x in all {
+                match x {
+                    Fx::Remove { to: Sel::Each(_), .. } | Fx::Damage { to: Sel::Each(_), .. } => add(2.0 * LAST),
+                    Fx::Remove { to: Sel::Target(_), .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } if a.sac => {
+                        let hits = |j: usize| self.bf[j].ctrl == p && match x {
+                            Fx::Remove { to: Sel::Target(f), .. } => self.fits_at(f, j, m.ctrl, m.id),
+                            Fx::Damage { to, n, .. } => self.bf[j].types & CREATURE != 0 && self.num(n, &self.ctx(m.ctrl, self.view(i))) >= self.bf[j].t && match to { Sel::Target(f) => self.fits_at(f, j, m.ctrl, m.id), _ => true },
+                            _ => false,
+                        };
+                        if (0..self.bf.len()).any(hits) && self.legal(m.ctrl, Action::Ability(m.id, k as u8, 0)) { add(LAST) }
+                    }
+                    Fx::Remove { to: Sel::Target(_), .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } => add(200.0),
+                    _ => {}
+                }
+            }
+        }
+        // (or drains with each creature that goes: Boggart Mischief; or brings it back to go once more: Meathook Massacre II)
+        if d.r.trig.iter().filter(|t| matches!(t.on, Ev::Die | Ev::Leave)).any(|t| Self::drains(t) || t.fx.iter().any(|x| matches!(x, Fx::Tithe { .. }))) { add(200.0) }
+        v
+    }
+    /// A trigger that costs opponents life.
+    fn drains(t: &Trig) -> bool { t.fx.iter().any(|x| matches!(x, Fx::LoseLife { who: Sel::Opps, .. } | Fx::Damage { to: Sel::Opps | Sel::AnyTarget, .. } | Fx::Drain { .. } | Fx::DrainOne { .. } | Fx::HitPlayer { .. })) }
+    /// Does it cost p life if this is sacrificed (Zulaport Cutthroat sees each creature of its controller that dies, Blood Artist everybody's)?
+    pub(crate) fn costly_end(&self, i: usize, p: u8) -> bool {
+        let v = self.view(i);
+        self.bf.iter().filter(|m| m.ctrl != p && !m.blank).any(|m| self.def(m.card).r.trig.iter().any(|t| matches!(t.on, Ev::Die | Ev::Leave) && Self::drains(t) && self.fits(&t.f, &v, m.ctrl, m.id)))
+            || !self.bf[i].blank && self.def(v.card).r.trig.iter().any(|t| t.on == Ev::DieSelf && (Self::drains(t) || t.fx.iter().any(|x| matches!(x, Fx::PayRedDamage))))
+    }
+    /// Could an opponent of p's answer a round with damage of its own accord? (Goblin Bombardment; Yawgmoth beside Zulaport Cutthroat.)
+    /// No trial of a round sees that.
+    fn may_sting(&self, p: u8) -> bool {
+        self.opps(p).into_iter().any(|q| {
+            let theirs = || self.bf.iter().filter(move |m| m.ctrl == q && !m.blank).map(|m| self.def(m.card));
+            let stings = |x: &Fx| matches!(x, Fx::Damage { to: Sel::AnyTarget | Sel::Opps | Sel::LowOpp, .. } | Fx::LoseLife { who: Sel::Opps | Sel::LowOpp, .. } | Fx::Drain { .. });
+            theirs().any(|d| d.r.act.iter().any(|a| a.fx.iter().any(stings)))
+                || theirs().any(|d| d.r.act.iter().any(|a| a.sac_f.is_some())) && theirs().any(|d| d.r.trig.iter().any(|t| t.on == Ev::Die && Self::drains(t)))
+        })
+    }
+    /// Can p's loop still take something else than such a sweeper?
+    pub(crate) fn work_left(&self, p: u8) -> bool {
+        let theirs: Vec<usize> = (0..self.bf.len()).filter(|&j| self.bf[j].ctrl != p && self.targetable(j, p) && !self.dear(j, p) && !self.acid_on(j, p) && self.armed(j, p) >= 0.0
+            // (Detention Sphere leaves alone what p has as well)
+            && !self.bf.iter().any(|m| m.ctrl == p && m.card == self.bf[j].card)).collect();
+        !theirs.is_empty() && self.bf.iter().any(|m| m.ctrl == p && (m.exiled.is_empty() || self.exiles_for_good(m.card)) && self.can_take(m.id, p, &theirs))
     }
     /// Roughly what leaving and returning is worth for a permanent, to its controller.
     pub fn flick_gain(&self, i: usize) -> f32 {
@@ -293,7 +403,10 @@ impl Game {
             let Some(q) = &self.def(a.card).r.equip else { continue };
             if q.doom && a.ctrl != p { v += 0.6 * self.perm_value(i) } else if a.ctrl == p { v -= if q.aura.is_some() { 1.5 } else { 0.4 } }
         }
-        // what it holds goes back to its owner
+        // what it holds goes back to its owner (not in a loop without end)
+        if self.no_end == Some(p) && m.owed.len() + m.exiled.len() > 0 {
+            if self.regrasps(i).is_some_and(|g| { v += g; true }) || self.exiles_for_good(real) || !m.owed.is_empty() { return v }
+        }
         for &(card, q) in &m.exiled { v -= (w[q as usize] + 0.15) * self.card_worth(card) }
         for &(q, _, n) in &m.owed { v -= (w[q as usize] + 0.15) * 1.6 * n as f32 }
         if r.r.equip.as_ref().is_some_and(|q| q.doom) {
@@ -303,8 +416,34 @@ impl Game {
         } else if m.attached != 0 { v -= 0.4 }
         v
     }
+    /// "When it enters, exile" and "when it leaves, return" are two abilities: if it leaves before the first resolves, the second does nothing.
+    pub(super) fn exiles_for_good(&self, card: CardId) -> bool { self.def(card).r.trig.iter().any(|t| t.fx.iter().any(|x| matches!(x, Fx::ExileNamesakes { .. }))) }
+    /// Grasp of Fate gives back the cards it holds, but not tokens, nor commanders (they are in the command zone): what one more flicker gains, if anything.
+    fn regrasps(&self, i: usize) -> Option<f32> {
+        let m = &self.bf[i];
+        let f = self.def(m.orig.unwrap_or(m.card)).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).find_map(|x| match x {
+            Fx::EachOpp { fx } => match fx.first() { Some(Fx::Remove { how: How::ExileUntil, to: Sel::Defending(f) }) => Some(f), _ => None },
+            _ => None,
+        })?;
+        let w = self.weights(m.ctrl);
+        let mut v = 0.0;
+        for q in self.opps(m.ctrl) {
+            let share = w[q as usize] + 0.15;
+            let all = || (0..self.bf.len()).filter(|&j| self.bf[j].ctrl == q && self.targetable(j, m.ctrl) && self.fits_at(f, j, m.ctrl, m.id) && !self.is_doomed(j));
+            if all().any(|j| self.stays_away(j)) { v += 2.0 }
+            let held = m.exiled.iter().filter(|x| x.1 == q).map(|x| self.card_worth(x.0)).fold(0.0, f32::max);
+            let best = all().map(|j| self.perm_value(j)).fold(0.0, f32::max);
+            if best > held + 0.5 { v += share * (best - held) }
+        }
+        (v > 0.0).then_some(v)
+    }
+    /// "Exile it until this leaves" takes it off the battlefield for good: a token, or a commander.
+    pub(crate) fn stays_away(&self, i: usize) -> bool {
+        let m = &self.bf[i];
+        self.def(m.orig.unwrap_or(m.card)).token || m.copy || m.myriad || self.is_commander(m)
+    }
     /// A card as a permanent.
-    fn card_worth(&self, card: CardId) -> f32 {
+    pub(crate) fn card_worth(&self, card: CardId) -> f32 {
         let d = self.def(card);
         1.6 * self.mana_of(d) as f32 + d.engine + if d.types & CREATURE != 0 { 1.2 * d.p as f32 + 0.4 * d.t as f32 } else { 0.0 }
     }
@@ -373,9 +512,11 @@ impl Game {
             only.push(self.bf[j].id);
         }
         say!(self, "  {} responds:", self.name(q));
-        self.flick_only = Some(only);
+        // Eerie Interlude takes any number: this one, and whatever else gains by it
+        let any = self.def(self.pl[q as usize].hand[k]).r.spell.iter().any(|x| matches!(x, Fx::Flicker { n: 10.., .. }));
+        if any { self.flick_saves = Some(id) } else { self.flick_only = Some(only) }
         self.act(q, Action::Cast(From::Hand(k), 0));
-        self.flick_only = None;
+        (self.flick_only, self.flick_saves) = (None, None);
         true
     }
     /// Eerie Interlude in response to a sweeper: every creature that would go steps aside.
@@ -448,15 +589,23 @@ impl Game {
     pub(super) fn doom(&mut self) {
         for id in std::mem::take(&mut self.doomed) {
             let Some(i) = self.idx(id) else { continue };
+            if !self.sacrificable(i) { say!(self, "    {} can't be sacrificed", self.def(self.bf[i].card).name); continue }
             say!(self, "    {} sacrifices {}", self.name(self.bf[i].ctrl), self.def(self.bf[i].card).name);
             self.leave(i, How::Sacrifice);
             self.refresh();
         }
     }
+    /// Within a loop without end that can wait: not if what goes takes an Aura of this kind with it.
+    pub(super) fn doom_waits(&self) -> bool {
+        let Some(p) = self.no_end.filter(|_| self.depth == 0) else { return false };
+        let acids = |g: &Game| g.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|q| q.doom)).count();
+        let had = acids(self);
+        had > 0 && { let mut g = self.probe(); g.settle(); acids(&g) < had }
+    }
     /// It is about to be sacrificed, or an Aura on it will see to that.
     pub(crate) fn is_doomed(&self, i: usize) -> bool {
         let id = self.bf[i].id;
-        self.doomed.contains(&id) || self.bf.iter().any(|a| a.attached == id && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.doom))
+        self.sacrificable(i) && (self.doomed.contains(&id) || self.bf.iter().any(|a| a.attached == id && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.doom)))
     }
     /// A permanent of p's with an ability that copies a trigger, ready to be used (its mana aside).
     fn trigger_copier(&self, p: u8) -> Option<(u32, usize)> {
@@ -514,7 +663,7 @@ impl Game {
         let mut c = ctx();
         self.run(fxs, &mut c);
         self.settle();
-        self.copying = false;
+        (self.copying, self.owing) = (false, 0);
         self.queue = rest;
     }
     fn use_copier(&mut self, p: u8) {
@@ -549,7 +698,7 @@ impl Game {
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
         let (mut endless, mut before, mut stale, mut steady, mut spare) = (false, -1, 0, 0, 0);
-        let (mut theirs, mut shrank) = (usize::MAX, 0);
+        let (mut theirs, mut shrank, mut bled) = (usize::MAX, 0, 0);
         for round in 0..SWEEP {
             // (rounds that still take something from an opponent don't count)
             if round - shrank >= limit { break }
@@ -588,7 +737,7 @@ impl Game {
                 None => set,
             };
             self.send_home = home.map(|x| x.0);
-            let left = self.pl[p as usize].library.len();
+            let (left, points) = (self.pl[p as usize].library.len(), self.pl[p as usize].life);
             let was = if self.depth == 0 { let w = self.weights(p); self.score(p, &w) } else { 0.0 };
             let have = self.loop_round(p, &set, copier, under_you);
             self.send_home = None;
@@ -601,7 +750,7 @@ impl Game {
                 if self.depth > 0 { self.pl[p as usize].spinning = true; break }
                 let name = self.deck(p).combos.iter().map(|&k| &self.db.combos[k]).find(|k| k.triggered && k.need.iter().all(|n| self.piece(p, n).0 >= 1.0)).map_or("a flicker loop", |k| k.name.as_str());
                 say!(self, "  combo: {name}");
-                self.no_end = Some(p);
+                (self.no_end, self.endless_from) = (Some(p), self.next_id);
             }
             before = have;
             if endless {
@@ -617,11 +766,18 @@ impl Game {
                 // with mana to spare every card counts: some can be cast at once
                 if now >= had && self.score(p, &w) < was + 0.25 && (spare == 0 || self.pl[p as usize].library.len() == left) { stale += 1 } else { stale = 0 }
                 if stale >= 4 { break }
+                // (what opponents answer each round with costs life as well: not to the last point. What triggers by itself is seen in
+                // the trial of the next round: `loop_set`)
+                let life = self.pl[p as usize].life;
+                bled = if life < points { bled + 1 } else { 0 };
+                if self.depth == 0 && bled > 1 && life <= points - life && self.may_sting(p) { break }
             }
         }
         if endless && self.depth == 0 { self.loop_counters(p) }
-        self.copying = false;
+        (self.copying, self.owing) = (false, 0);
         self.no_end = None;
+        // (Reality Acid's victims that had to wait, so that nothing that dies takes the Acid with it)
+        if !self.over { self.doom() }
         // whatever is left of the original's targets: those that haven't left
         self.flick_only = Some(targets.into_iter().filter(|&id| self.idx(id).is_some()).collect());
         let mut mine = std::mem::replace(&mut self.queue, rest);
@@ -629,7 +785,7 @@ impl Game {
         self.queue = mine;
     }
     /// Permanents that a loop can still take from opponents (Venser returns lands as well).
-    fn opp_board(&self, p: u8) -> usize { self.bf.iter().filter(|m| m.ctrl != p).count() }
+    fn opp_board(&self, p: u8) -> usize { (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && !(self.doomed.contains(&self.bf[i].id) && self.sacrificable(i))).count() }
     /// Within a loop without end one mode is as good as all of them: first everything goes back to its owner's hand.
     pub(crate) fn sweeps(&self, of: &[Vec<Fx>], c: &Ctx) -> Option<usize> {
         let p = self.no_end.filter(|&p| p == c.ctrl && !self.is_human(p))?;
@@ -643,8 +799,9 @@ impl Game {
             let m = &self.bf[i];
             if m.ctrl != p || !self.targetable(i, p) || !self.fits_at(f, i, p, src) { continue }
             let d = self.def(m.orig.unwrap_or(m.card));
-            // (what holds others' cards would only give them back and take them again)
-            if d.token || m.copy || m.myriad || !m.exiled.is_empty() || self.bars(d) { continue }
+            if d.token || m.copy || m.myriad || self.bars(d) { continue }
+            // (what holds others' cards would only give them back and take them again, but for a loop without end)
+            if !m.exiled.is_empty() && !(self.no_end == Some(p) && (self.exiles_for_good(m.orig.unwrap_or(m.card)) || self.regrasps(i).is_some())) { continue }
             let gain = self.flick_gain(i);
             // (Dour Port-Mage and what makes face-down creatures draw as well, but that is seen below)
             let mana = d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. })));
@@ -652,27 +809,38 @@ impl Game {
             let stays = d.r.trig.iter().any(|t| t.on == Ev::ExiledFromField) || d.r.enter_double.is_some();
             let v = if m.id == copier { 1000.0 } else if gain < -8.0 && !mana { continue } else if mana { 500.0 + gain } else if stays { continue } else { gain };
             // (a round has room for as many as the first: without an end to it, the boards come before cards)
-            if v > 0.0 { all.push((if self.no_end.is_some() && v < 100.0 && self.takes(m.id) { v + 100.0 } else { v }, m.id)) }
+            if v > 0.0 { all.push((if self.no_end.is_some() && v < 100.0 && self.has_prey(m.id) { v + 100.0 } else { v }, m.id)) }
         }
         all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        let all: Vec<u32> = all.into_iter().map(|x| x.1).collect();
-        let mut set = all[..most.min(all.len())].to_vec();
-        if self.depth > 0 { return Some(set) }
+        let mut all: Vec<u32> = all.into_iter().map(|x| x.1).collect();
+        if self.depth > 0 { all.truncate(most); return Some(all) }
         // not into an empty library: without what draws, then only what a trial shows to be safe
-        let left = self.pl[p as usize].library.len();
-        let theirs = |g: &Game| g.bf.iter().filter(|m| m.ctrl != p && m.types & LAND == 0).count();
+        let (left, had) = (self.pl[p as usize].library.len(), self.pl[p as usize].life);
+        let theirs = |g: &Game| (0..g.bf.len()).filter(|&i| { let m = &g.bf[i]; m.ctrl != p && m.types & LAND == 0 && !(g.doomed.contains(&m.id) && g.sacrificable(i)) }).count();
         let (keep, there) = (self.leaves(p), theirs(self));
-        // the cards a round draws, and what it takes from opponents (None: it can't be paid, or p dies)
+        // the cards a round draws, what it takes from opponents and the life after it (None: it can't be paid, or p dies)
         let round = |set: &[u32]| {
             let mut g = self.probe();
             let paid = g.loop_round(p, set, copier, under_you) >= 0;
-            (paid && g.pl[p as usize].alive).then(|| (left.saturating_sub(g.pl[p as usize].library.len()), there.saturating_sub(theirs(&g))))
+            (paid && g.pl[p as usize].alive).then(|| (left.saturating_sub(g.pl[p as usize].library.len()), there.saturating_sub(theirs(&g)), g.pl[p as usize].life))
         };
         let safe = |n: usize| n == 0 || left >= keep + n;
-        if round(&set).is_some_and(|r| safe(r.0)) { return Some(set) }
+        // what gives back what it holds (Grasp of Fate) waits until the others have nothing more to take
+        let gives_back = |&x: &u32| self.idx(x).is_some_and(|i| !self.bf[i].exiled.is_empty() && !self.exiles_for_good(self.bf[i].card));
+        if all.iter().any(gives_back) {
+            let rest: Vec<u32> = all.iter().copied().filter(|x| !gives_back(x)).collect();
+            if rest.iter().any(|&x| self.takes(x)) && round(&rest[..most.min(rest.len())]).is_some_and(|r| r.1 > 0) { all = rest }
+        }
+        let mut set = all[..most.min(all.len())].to_vec();
+        // (somebody makes each card drawn cost life: not down to the last points. What a target costs is seen where it is chosen: `dear`)
+        let calm = |life: i32| had >= 20 || life >= had.min(10);
+        let fine = round(&set).filter(|r| safe(r.0));
+        if fine.is_some_and(|r| calm(r.2)) { return Some(set) }
+        let full = set;
         set = all.into_iter().filter(|&x| x == copier || !self.draws(self.idx(x).unwrap())).collect();
         let more = set.split_off(most.min(set.len()));
-        if round(&set).is_some_and(|r| safe(r.0)) { return Some(set) }
+        if round(&set).is_some_and(|r| safe(r.0) && fine.is_none_or(|f| r.2 > f.2)) { return Some(set) }
+        if fine.is_some() { return Some(full) }
         // (the draw may come from something else: Angel of Indemnity returns a cantrip, Dour Port-Mage sees creatures leave)
         let mut out = self.loop_core(p, &set, copier);
         let mut drawn = round(&out).map(|r| r.0);
@@ -697,7 +865,7 @@ impl Game {
             if out.len() >= most { break }
             out.push(x);
             let r = round(&out);
-            let ok = r.is_some_and(|(n, took)| safe(n) || drawn.is_some_and(|d| n <= d) || self.takes(x) && ends(n, took));
+            let ok = r.is_some_and(|(n, took, _)| safe(n) || drawn.is_some_and(|d| n <= d) || self.takes(x) && ends(n, took));
             if ok { drawn = r.map(|r| r.0) } else { out.pop(); }
         }
         drawn.map(|_| out)
@@ -709,17 +877,32 @@ impl Game {
             self.bf[i].ctrl == p && (d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. } | Fx::Token { .. }))))
         })).collect()
     }
-    /// Does it take permanents from opponents as it enters?
-    fn takes(&self, id: u32) -> bool {
-        fn any(fxs: &[Fx]) -> bool {
+    /// Does it take permanents from opponents as it enters, or by leaving (Reality Acid)?
+    fn takes(&self, id: u32) -> bool { self.preys(id, &|_| true) }
+    /// ... and is there something left for it to take?
+    fn has_prey(&self, id: u32) -> bool {
+        let Some(p) = self.idx(id).map(|i| self.bf[i].ctrl) else { return false };
+        let theirs: Vec<usize> = (0..self.bf.len()).filter(|&j| self.bf[j].ctrl != p && self.targetable(j, p) && !self.dear(j, p) && self.in_turn(j, p).is_some()).collect();
+        self.can_take(id, p, &theirs)
+    }
+    /// Reality Acid gets nothing from what can't be sacrificed.
+    fn can_take(&self, id: u32, p: u8, theirs: &[usize]) -> bool {
+        let doom = self.idx(id).is_some_and(|i| self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).r.equip.as_ref().is_some_and(|q| q.doom));
+        if doom { theirs.iter().any(|&j| self.sacrificable(j)) } else { self.preys(id, &|f| theirs.iter().any(|&j| self.fits_at(f, j, p, id))) }
+    }
+    /// Is one of the filters for what it takes as it enters `ok`? Always for Reality Acid.
+    fn preys(&self, id: u32, ok: &dyn Fn(&Filter) -> bool) -> bool {
+        fn any(fxs: &[Fx], ok: &dyn Fn(&Filter) -> bool) -> bool {
             fxs.iter().any(|x| match x {
-                Fx::Remove { .. } | Fx::ExileNamesakes { .. } => true,
-                Fx::EachOpp { fx } | Fx::Aim { fx, .. } => any(fx),
-                Fx::Choose { of, .. } => of.iter().any(|o| any(o)),
+                Fx::Remove { to: Sel::Target(f) | Sel::Defending(f), .. } | Fx::ExileNamesakes { f } => ok(f),
+                Fx::Aim { f, fx, .. } => ok(f) && any(fx, &|_| true),
+                Fx::Remove { .. } => true,
+                Fx::EachOpp { fx } => any(fx, ok),
+                Fx::Choose { of, .. } => of.iter().any(|o| any(o, ok)),
                 _ => false,
             })
         }
-        self.idx(id).is_some_and(|i| self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).r.trig.iter().any(|t| t.on == Ev::EnterSelf && any(&t.fx)))
+        self.idx(id).map(|i| &self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).r).is_some_and(|r| r.equip.as_ref().is_some_and(|q| q.doom) || r.trig.iter().any(|t| t.on == Ev::EnterSelf && any(&t.fx, ok)))
     }
     /// Draws whenever another creature of its controller leaves (Dour Port-Mage): in a loop it can't be left out.
     fn draws_for_others(&self, c: CardId) -> bool {
@@ -753,6 +936,7 @@ impl Game {
     fn wealth(&self, p: u8) -> i32 { self.mana_available(p) }
     /// Taps what comes back untapped, pays for a copy, resolves it and what it triggers. How much mana there is then.
     fn loop_round(&mut self, p: u8, set: &[u32], copier: u32, under_you: bool) -> i32 {
+        self.owing = 0;
         let free = self.float_for(p, set);
         let Some(i) = self.idx(copier) else { return -1 };
         let v = self.view(i);
