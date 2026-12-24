@@ -42,7 +42,7 @@
 "Village Rites": {"sac_cost": "creature", "spell": [{"do": "draw", "n": 2}]},
 "Deadly Dispute": {"sac_cost": "creature | artifact", "spell": [{"do": "draw", "n": 2}, {"do": "token", "name": "Treasure"}]},
 "Fell the Profane": {"back": "Fell Mire", "spell": [{"do": "remove", "how": "destroy", "to": "creature opp | planeswalker opp"}], "play": "never aimed at its own permanents"},
-"Chord of Calling": {"convoke": true, "spell": [{"do": "search", "f": "creature mv<=x", "to": "battlefield"}]},
+"Chord of Calling": {"convoke": true, "looped": {"role": "tutor"}, "spell": [{"do": "search", "f": "creature mv<=x", "to": "battlefield"}]},
 "Arcane Signet": {"mana": [{"n": 1, "c": "any"}]},
 "Bonders' Enclave": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{3}", "tap": true, "if": "#creature you power>=4 >= 1", "do": [{"do": "draw"}]}]},
 "Commander's Sphere": {"mana": [{"n": 1, "c": "any"}], "act": [{"sac": true, "do": [{"do": "draw"}]}]},

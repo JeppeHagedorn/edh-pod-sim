@@ -2,6 +2,7 @@
  "name": "Shigeki Combo",
  "commander": "Shigeki, Jukai Visionary",
  "tribe": "",
+ "spare_blockers": true,
  "cards": {
   "All Is Dust": 1,
   "Analyze the Pollen": 1,
