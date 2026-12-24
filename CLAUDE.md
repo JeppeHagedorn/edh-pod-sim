@@ -69,6 +69,10 @@
   `if`, `spell` (can be countered), `do`, `worth`. Any deck with all the pieces gets it. The pilot is offered it as a play, values nearness (`combo_value`),
   and searches prefer missing pieces (`combo_gain`). An opponent's instant on a piece breaks it. `triggered` ones are started by `{"do": "combo", "name": ..}`.
   An infinite loop is a combo whose `do` is its result (`win_game`, `each_opp` damage, mana...); say in `note` what is skipped.
+- The last steps of a combo (`last_steps` in `src/combos.rs`, before the pilot ranks its plays): up to three plays (a missing piece, a search with each missing piece as its `quest`,
+  mana, haste) after which a combo that can be paid for wins; also a loop that costs mana per round, as often as there is mana. Searches ask `winning_find` first (Seek, Fetch, Search,
+  Tutor, StackLibrary): the find with which the game is won now, else one that completes a combo for the last end step. At most `LOOKS` positions, only within two missing pieces.
+  A new effect that searches belongs in `finds` and must honour `quest`. The score alone sees one play ahead: a last piece in hand was worth little more than another creature.
 - Deck files may have `stash` (creatures of this mana value or more belong in the library: scry, discards, mulligan bottoms), `stash_max` (more of them in
   an opening hand: the free mulligan) and `seek` (the card searches are for). Hermes: +0.94 +- 0.91 (8,000 paired games over 4 pods); the mulligan rule itself is neutral.
 - Tried and dropped: a bonus for keeping counterspell mana up in one's own turn (Hermes +0.49 +- 0.76, Sai +0.37 +- 0.57), other thresholds for countering (+0.15 +- 0.70).
@@ -261,3 +265,28 @@
 - `takes_mana`: the rule of `removal_for_mana` holds in combat too (`weighed_tricks`: unless the fight then saves the player, kills somebody or brings `OPENS` more), and for Reality Shift, Suspend and modes.
   Commanders that make mana (Giada, Gilanra, Selvala) and combo pieces are still fair game. 2,000 random pods of all
   shown decks, same seeds, both repairs: 45 games end otherwise, no deck more than 2 wins up or down: they are repairs, not gains.
+- Review of plays (random logs of nine decks read, positions checked for missed combos). Each repair on one block of seeds, then on a fresh one, paired, 95%:
+  - Wort: Conspicuous Snoop, ready, and Goblin Recruiter (two mana) or Boggart Harbinger (three) win by themselves: Kiki-Jiki on top, the last copy copies the Recruiter, who puts Sling-Gang
+    Lieutenant on top. Was in the synergy map and not among the combos. With `last_steps`: +2.20 +- 1.00 (1,000 games), +2.95 +- 1.44 on 2,000 fresh ones (all changes together).
+  - Magar: notes a name in response to removal (`last_uses`), keeps the mana to note a spell that adds combats (`wins_noted` in `save_for_end_step`), and looks for the line that wins this turn
+    (`strike_line`: note, haste, a way past the blockers, then combats played out): +0.85 +- 0.84 on 2,000 fresh games.
+  - Gornog: what mana does during a combat is weighed against a sorcery in hand that adds another one (`next` in `weighed_tricks`): +1.10 +- 0.94, then +0.85 +- 0.58.
+  - Satya and Lightning Runner: energy is made before any is paid (order of one's own attack triggers), and it is paid when combats played out one after the other win (`runs_on`;
+    `try_fight` sees one more combat, in which the energy only shrinks). The combo entry has `worth` 0: with 7 the searches and the board aimed at it and
+    lost 0.70 +- 0.95 and 1.10 +- 1.01 (2,000 games each); without, all changes together +1.25 +- 1.08 on 2,000 fresh games.
+  - Irenicus: Abyssal Persecutor is a burden for its owner once opponents live only by it (and isn't given to somebody who would save them too); an end-step trigger that costs life by cards in
+    hand counts by what it would do now (Vislor Turlough). All changes together +0.60 +- 0.93 (2,000 fresh games)
+  - Lands that would enter untapped or tapped now (`tapped_unless` in `pick_land`) are told apart for every deck, not only at a table with Alena: Wort +1.20 +- 1.00, Kastral +1.00 +- 1.00,
+    Satya +0.40 +- 0.92, Gornog -0.15 +- 0.26.
+  - Rules: Blowfly Infestation's target is chosen before the token of the same death is there (one token and a drain were an endless loop, wrongly; Hapatra +0.35 +- 1.44,
+    all changes together); what Watcher for Tomorrow hid goes to that card's owner, not to Watcher's (`hid_of`).
+  - Gisa: Gravecrawler, Carrion Feeder and Vengeful Dead or Undead Augur, {B} a round (-0.15 +- 0.58 and -0.20 +- 0.68: it hardly ever comes together; all changes together -0.90 +- 1.19, then +0.45 +- 1.06); Brago: Peregrine Drake, Venser and a doubler of triggers (never seen in the samples).
+  - Small ones, kept since they are right and cost nothing (2,000 games each, measured alone and not part of the "all together" numbers): Frantic Search when its lands come back (`no_reason_to_wait`; Kastral
+    +0.25 +- 0.33, Hermes +0.10 +- 0.44 on 1,000), basics discarded first with Land Tax out (`worst_card`; Light-Paws +0.05 +- 0.29), mana kept through the attack for an instant that counts
+    attackers (`kept_for_attack`; Borg +0.25 +- 0.38). Not alone: a blocker whose death would hurt more than the attacker (`spite`), Pariah on what can't be destroyed.
+  - All changes together, others: Kastral +0.10 +- 1.24 (2,000), Brago -0.50 +- 2.01 (1,000).
+  - Tried and dropped: any ability with a mana cost in response (no game of 1,000 changed); bounce lands on turn two (Satya -0.40 +- 0.68, Magar -0.20 +- 0.55); Phyrexian Soulgorger only with
+    something to sacrifice (Irenicus -0.50 +- 0.71); colours in land searches (-0.30 +- 0.34); Slip Out the Back not on opponents' creatures (-0.20 +- 0.28); Auras at once with Sigarda's Aid
+    (Light-Paws -0.50 +- 0.71); the land drop after combat with Moria Marauder (0.00 +- 0.28, 6 games of 1,000 changed); Spell Queller in combat only to block (-0.10 +- 0.44).
+  - Known and left: Loki never uses Humble Defector (its body counts more than the two cards; giving it away and taking it back with an Aura of {R} isn't modelled); Irenicus's creatures fight one that has
+    Archfiend of the Dross's text and would lose its controller the game; cheap artifacts and small creatures held with idle mana (0 to +0.3 as a general rule, see above).

@@ -632,3 +632,16 @@ fn the_mana_for_another_combat_is_not_spent_in_the_first() {
         assert_eq!(t.0.bf[t.0.idx(land).unwrap()].tapped, used, "{card}");
     }
 }
+
+#[test]
+fn a_dear_creature_does_not_block_the_scamp() {
+    // the Scamp 1/1 dies to any blocker, and then deals its power to it: Light-Paws 2/2 would die of both, the Servant 1/3 not
+    for (name, blocks) in [("Light-Paws, Emperor's Voice", false), ("Dragonlord's Servant", true)] {
+        let mut t = T::of("gornog");
+        let a = t.put(1, "Cacophony Scamp", 1);
+        t.put(0, name, 1);
+        let mut v = vec![(a, 0, vec![])];
+        t.0.choose_blocks(0, &mut v);
+        assert_eq!(!v[0].2.is_empty(), blocks, "{name}");
+    }
+}
