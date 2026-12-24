@@ -167,3 +167,15 @@
 - The hints in a person's main phase have no limit on plays (the pilot stops after 80): what is free and can be done again must not be suggested for ever.
   `Human.moved`: an Equipment is suggested at most three times a main phase (seed 3037 of `many_seats` with `DECK=magar` never ended: Lightning Greaves to and fro).
 - The players who lose are found before any of them leaves (`safe` in `state_based`), and nobody loses any more once one is left, unless Abyssal Persecutor is still there: then it is a draw.
+- Bounce and exile used in full (`src/answers.rs`, tests in `src/tests/answers.rs`; Brago's part in `src/brago.rs`):
+  - Within a loop without end (`no_end`; `endless_from`: what entered since) Detention Sphere's cards never come back and Skyclave Apparition leaves no token (`put`: `forever`),
+    Grasp of Fate goes on for tokens and commanders (`regrasps`), Reality Acid's victims go all at once at the end. `loop_set` leaves out what draws or takes at the price of the last life
+    (Thunderbreak Regent). `ExileUntil` doesn't take what Reality Acid enchants there: the Acid would be lost.
+  - `acid_on`: other removal leaves alone what Reality Acid takes anyway; a bounce may aim at the player's own Acid. Removal counts the cards a permanent holds in exile, and in danger
+    of dying prefers the creature without which the danger is gone.
+  - `sweep_rescue` (exile and damage sweepers), `whisked` (Unsummon, Suspend on one's own creature), `exchanged` (Synthetic Destiny in answer to a sweeper), `cast_again` (Tidespout Tyrant),
+    `attack_before` / `awaits_use` (Aethersquall Ancient, Nevinyrral's Disk after the attack). Pilots only: a person isn't asked about exile and damage sweepers.
+  - Graveyards: `grave_prey` picks whose, `grave_window` lets opponents exile one in response to what digs in it, `grave_broken` does it to Shigeki's loop, `grave_waits` keeps the
+    ability until then, `bog_worth` holds Bojuka Bog. A new effect that takes cards from a graveyard belongs in `raises`.
+  - Measured on 3000 paired games a row, only the deck's own seat changed: nearly all of it is within +-0.5 points of zero, these are repairs and not gains. Mana kept for Aetherize
+    (`ambush`, in `score`): +0.1 +- 0.4 and, on fresh games, +0.5 +- 0.5. Weights 0.15 and 0.6 instead of 0.3 were no better.
