@@ -31,7 +31,7 @@ impl Game {
     pub(super) fn whisked(&mut self, q: u8, id: u32) -> bool {
         let Some(i) = self.idx(id) else { return false };
         let m = &self.bf[i];
-        if !matches!(self.doom, Some(How::Destroy | How::Exile | How::Sacrifice | How::Bottom | How::TopOrBottom | How::Third)) { return false }
+        if !matches!(self.doom, Some(How::Destroy | How::Exile | How::ExileUntil | How::Sacrifice | How::Bottom | How::TopOrBottom | How::Third)) { return false }
         // it comes to no harm
         if self.doom == Some(How::Destroy) && (m.kw & INDESTRUCTIBLE != 0 || self.hurt > 0 && m.dmg + self.hurt < m.t) { return false }
         // (suspended it is gone for two turns)
@@ -44,7 +44,8 @@ impl Game {
     pub(super) fn whiskers(&self, q: u8, id: u32) -> Vec<(usize, i32)> {
         let Some(i) = self.idx(id) else { return vec![] };
         let m = &self.bf[i];
-        if self.stays_away(i) || m.owner != q || m.types & CREATURE == 0 || !self.targetable(i, q) { return vec![] }
+        // (a commander comes back to hand too: that saves only its tax, so the pilot doesn't)
+        if self.stays_away(i) && !(self.is_human(q) && self.is_commander(m)) || m.owner != q || m.types & CREATURE == 0 || !self.targetable(i, q) { return vec![] }
         let h = &self.pl[q as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).types & INSTANT != 0).filter_map(|k| {
             let n = match self.def(h[k]).r.spell.first() {
@@ -89,6 +90,15 @@ impl Game {
                 self.act(q, a);
             }
         }
+    }
+    /// The same in answer to removal aimed at one creature: is that better than losing it? Only a person's hint (the pilot had no use for it in 500 games).
+    pub(super) fn destined(&self, q: u8, id: u32) -> Option<Action> {
+        let how = self.doom?;
+        let i = self.idx(id)?;
+        if self.bf[i].types & CREATURE == 0 || how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0 { return None }
+        let k = self.pl[q as usize].hand.iter().position(|&h| self.exchanges(h))?;
+        let a = Action::Cast(From::Hand(k), 0);
+        (self.legal(q, a) && self.exchange_gains(q, a, &|g| if let Some(i) = g.idx(id) { g.go(i, how) })).then_some(a)
     }
     /// Is q better off with new creatures, cast before `kill`?
     pub(super) fn exchange_gains(&self, q: u8, a: Action, kill: &dyn Fn(&mut Game)) -> bool {

@@ -59,6 +59,6 @@
 {"name": "Xyris + Purphoros + Windfall", "need": ["Xyris, the Writhing Storm", "Purphoros, God of the Forge @ battlefield, hand", "Windfall @ hand"], "if": "can_chain Purphoros, God of the Forge / Windfall", "do": [{"do": "cast_chain", "names": ["Purphoros, God of the Forge", "Windfall"]}], "worth": 10},
 {"name": "Xyris + Impact Tremors + Reforge the Soul", "need": ["Xyris, the Writhing Storm", "Impact Tremors @ battlefield, hand", "Reforge the Soul @ hand"], "if": "can_chain Impact Tremors / Reforge the Soul", "do": [{"do": "cast_chain", "names": ["Impact Tremors", "Reforge the Soul"]}], "worth": 9},
 {"name": "Xyris + Impact Tremors + Windfall", "need": ["Xyris, the Writhing Storm", "Impact Tremors @ battlefield, hand", "Windfall @ hand"], "if": "can_chain Impact Tremors / Windfall", "do": [{"do": "cast_chain", "names": ["Impact Tremors", "Windfall"]}], "worth": 9},
-{"name": "tokens for mana", "need": ["Ashnod's Altar"], "if": "#creature you token >= 1", "do": [{"do": "fuel", "each": 2}], "worth": 0.5, "note": "as many tokens as a card in hand (or the commander) lacks, and it is cast at once"}
+{"name": "tokens for mana", "need": ["Ashnod's Altar @ able"], "stopped_by": "stony", "if": "#creature you token >= 1", "do": [{"do": "fuel", "each": 2}], "worth": 0.5, "note": "as many tokens as a card in hand (or the commander) lacks, and it is cast at once"}
 ]
 }

@@ -589,8 +589,10 @@ impl Game {
             }
             Fx::PutBack { n } => for _ in 0..*n {
                 let Some(k) = self.choose_hand(me, "Put which card on top of your library?", Some(c.src.card), false, |_, _| true, |g| g.worst_card(me)) else { break };
-                let card = self.pl[me as usize].hand.remove(k);
-                self.pl[me as usize].library.push(card);
+                let mut card = vec![self.pl[me as usize].hand.remove(k)];
+                self.call_home(me, &mut card);
+                if card.is_empty() { continue }
+                self.pl[me as usize].library.append(&mut card);
                 self.pl[me as usize].known_top = true;
             },
             Fx::Arrange { n } => {

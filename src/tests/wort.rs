@@ -581,7 +581,8 @@ fn snoop_makes_an_army_in_the_last_end_step() {
 #[test]
 fn crafter_combos() {
     for x in ["Goblin Bombardment", "Sling-Gang Lieutenant", PROSPECTOR, "Goblin Chirurgeon"] { check("Kiki-Jiki copies Lightning Crafter, sacrificed", &[CRAFTER, KIKI, x], "Swamp", true) }
-    for x in [KREAT, "Boggart Cursecrafter", "Boggart Mischief"] { check("Kiki-Jiki copies Lightning Crafter, which shoots itself, each opponent is hit", &[CRAFTER, KIKI, x], "Swamp", true) }
+    check("Kiki-Jiki copies Lightning Crafter, which shoots itself, General Kreat hits each opponent", &[CRAFTER, KIKI, KREAT], "Swamp", true);
+    for x in ["Boggart Cursecrafter", "Boggart Mischief"] { check("Kiki-Jiki copies Lightning Crafter, which shoots itself, each opponent is hit", &[CRAFTER, KIKI, x], "Swamp", true) }
     for x in ["Pashalik Mons", "Boggart Shenanigans"] { check("Kiki-Jiki copies Lightning Crafter, which shoots itself, a player is hit", &[CRAFTER, KIKI, x], "Swamp", true) }
     // a copy with four toughness survives its own damage
     let mut t = w(1);

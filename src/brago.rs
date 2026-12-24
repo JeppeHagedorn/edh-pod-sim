@@ -71,7 +71,10 @@ impl Game {
                         Some((i, all().map(v).sum::<f32>(), g.in_turn(i, me)?))
                     }).filter(|x| x.1 > 0.0).map(|x| (x.0, x.1 + x.2)).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
                 });
-                let Some(i) = best.and_then(|i| self.targeted(i, me)) else { return };
+                self.doom = Some(How::ExileUntil);
+                let there = best.and_then(|i| self.targeted(i, me));
+                self.doom = None;
+                let Some(i) = there else { return };
                 let card = name(self, i);
                 let ids: Vec<u32> = self.bf.iter().filter(|m| m.card == card).map(|m| m.id).collect();
                 let mut back = vec![];

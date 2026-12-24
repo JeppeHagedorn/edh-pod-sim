@@ -15,6 +15,47 @@ impl Game {
         let q = &mut self.pl[p as usize];
         if second { q.partner_zone = true } else { q.cmd_zone = true }
     }
+    /// A commander that would be put into its owner's hand or library: does it go to the command zone instead (903.9b)? Into hand it goes for
+    /// the pilot: no tax now and none more for later, and whatever takes it out of the hand (a wheel, the hand size) brings it home after all.
+    pub(super) fn homeward(&mut self, p: u8, card: CardId, hand: bool) -> bool {
+        let title = self.titled(p, || format!("Put {} into the command zone instead of your {}?", self.def(card).name, if hand { "hand" } else { "library" }));
+        let home = self.choose_may(p, &title, Some(card), |_| !hand);
+        if home {
+            say!(self, "    {} goes to the command zone", self.def(card).name);
+            self.go_home(p, card);
+        } else { self.astray = true }
+        home
+    }
+    /// p's commanders among cards on their way from hand to library: those that go home are taken out.
+    pub(super) fn call_home(&mut self, p: u8, cards: &mut Vec<CardId>) {
+        if !self.astray { return }
+        for k in (0..cards.len()).rev() { if self.deck(p).leads(cards[k]) && self.homeward(p, cards[k], false) { cards.remove(k); } }
+    }
+    /// Commanders that got into a graveyard or into exile from hand (discarded, countered) go to the command zone (903.9a).
+    pub(super) fn strays_home(&mut self) {
+        for p in 0..self.pl.len() as u8 {
+            let d = self.deck(p);
+            for card in std::iter::once(d.commander).chain(d.partner) {
+                if self.def(card).r.free_commander { continue }
+                let q = &mut self.pl[p as usize];
+                let from = if q.gy.contains(&card) { &mut q.gy } else if q.gone.contains(&card) { &mut q.gone } else { continue };
+                from.retain(|&x| x != card);
+                say!(self, "    {} goes to the command zone", self.def(card).name);
+                self.go_home(p, card);
+            }
+        }
+    }
+    /// The place in p's hand of a commander that was returned there.
+    pub(crate) fn held_lead(&self, p: u8) -> Option<usize> {
+        if !self.astray { return None }
+        self.pl[p as usize].hand.iter().position(|&c| self.deck(p).leads(c))
+    }
+    /// What it costs p to lose this card from hand if it is a commander (it can be cast from the command zone then, for its tax).
+    pub(crate) fn lead_in_hand(&self, p: u8, card: CardId) -> Option<f32> {
+        if !self.astray || !self.deck(p).leads(card) || self.def(card).r.free_commander { return None }
+        let q = &self.pl[p as usize];
+        Some(0.25 * if self.deck(p).partner == Some(card) { q.partner_tax } else { q.tax }.min(8) as f32)
+    }
     /// An effect takes p's commander out of the command zone: is it there?
     pub(super) fn call_out(&mut self, p: u8, card: CardId) -> bool {
         let second = self.deck(p).partner == Some(card);

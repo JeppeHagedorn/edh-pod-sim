@@ -479,15 +479,20 @@ impl Game {
                 let k = if can { self.ask_each(q, &title, Some(c.src.card), 2, show, go) } else { 0 };
                 go(self, k);
             }
-            Fx::SacrificeCostliest { f, who } => for q in self.players(who, c) {
+            Fx::SacrificeCostliest { f, who } => {
+              // (all choose, then all goes at once: 101.4)
+              let mut gone = vec![];
+              for q in self.by_turn(self.players(who, c)) {
                 let of = |g: &Game| {
                     let own: Vec<usize> = (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.fits_at(f, i, me, c.src.id)).collect();
                     let top = own.iter().map(|&i| g.def(g.bf[i].card).mv).max();
-                    own.into_iter().filter(|&i| Some(g.def(g.bf[i].card).mv) == top).collect::<Vec<_>>()
+                    own.into_iter().filter(|&i| Some(g.def(g.bf[i].card).mv) == top && g.sacrificable(i)).collect::<Vec<_>>()
                 };
                 let Some(i) = self.choose_perm(q, "Sacrifice which #?", Some(c.src.card), false, of, |g| of(g).into_iter().min_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))) else { continue };
                 say!(self, "    {} sacrifices {}", self.name(q), self.def(self.bf[i].card).name);
-                self.leave(i, How::Sacrifice);
+                gone.push(self.bf[i].id);
+              }
+              self.go_together(&gone, How::Sacrifice, true);
             },
             Fx::LookAndSteal { n } => {
                 let q = c.that;
