@@ -248,3 +248,108 @@ fn the_mana_for_aetherize_stays() {
     t.0.finish_turn();
     assert_eq!((t.life(0), t.n(1, "Dragon 5/5")), (25, 0));
 }
+
+// ---- what a critic found in the above
+#[test]
+fn resculpt_is_copied_for_every_other_creature() {
+    let mut t = T::of("zaffai");
+    t.put(0, "Snow-Covered Island", 6);
+    t.put(0, "Mountain", 6);
+    t.hand(0, "Resculpt");
+    t.hand(0, "Radiant Performer");
+    for q in 1..4 { for n in ["Utvara Hellkite", "Leyline Tyrant"] { t.put(q, n, 1); } }
+    t.cast(0);
+    let left = (1..4).map(|q| t.n(q, "Utvara Hellkite") + t.n(q, "Leyline Tyrant")).sum::<usize>();
+    // (the Performer is one of the permanents it could target)
+    assert_eq!((left, t.n(0, "Radiant Performer"), t.n(0, "Elemental 4/4")), (0, 0, 1));
+    assert_eq!((1..4).map(|q| t.n(q, "Elemental 4/4")).sum::<usize>(), 6);
+}
+/// The first question to a person in the first seat about what player 2 casts.
+fn asked(deck: &str, board: &[(&str, usize)], hand: &str, spell: &str, moves: &[crate::human::Move]) -> (Option<(String, usize, usize)>, T) {
+    let mut t = T::of(deck);
+    for &(n, k) in board { t.put(0, n, k); }
+    t.put(1, "Snow-Covered Island", 4);
+    t.put(1, "Snow-Covered Plains", 6);
+    for q in &mut t.0.pl { q.hand.clear() }
+    t.hand(0, hand);
+    t.0.human = Some(Box::new(crate::human::Human::new(0, moves.to_vec())));
+    they_cast(&mut t, 1, spell);
+    let a = match t.0.human.as_ref().unwrap().ask.clone() { Some(crate::human::Ask::Act { title, choices, hint, .. }) => Some((title, choices.len(), hint)), _ => None };
+    (a, t)
+}
+#[test]
+fn the_question_names_the_target_of_every_removal() {
+    for (spell, to) in [("Resculpt", " on your Tidespout Tyrant"), ("Reality Shift", " on your Tidespout Tyrant"), ("Swords to Plowshares", " on your Tidespout Tyrant")] {
+        let title = asked("hermes", &[("Island", 4), ("Tidespout Tyrant", 1)], "Counterspell", spell, &[]).0.unwrap().0;
+        assert_eq!(title, format!("P2 lathliss casts {spell}{to}"));
+    }
+    // and it goes there
+    let (_, t) = asked("hermes", &[("Island", 4), ("Tidespout Tyrant", 1)], "Counterspell", "Resculpt", &[crate::human::Move::Act(0)]);
+    assert_eq!((t.n(0, "Tidespout Tyrant"), t.n(0, "Elemental 4/4")), (0, 1));
+}
+#[test]
+fn a_person_may_whisk_a_creature_away() {
+    for (deck, beast, card, lands) in [("hermes", "Tidespout Tyrant", "Unsummon", "Island"), ("irenicus", "Deep-Sea Kraken", "Suspend", "Snow-Covered Island")] {
+        let play = |moves: &[crate::human::Move]| asked(deck, &[(lands, 2), (beast, 1)], card, "Swords to Plowshares", moves);
+        let (a, _) = play(&[]);
+        let (title, choices, hint) = a.unwrap_or_else(|| panic!("{card}: no question"));
+        assert!(title.contains(beast) && (choices, hint) == (2, 1), "{title} {choices} {hint}");
+        let (_, t) = play(&[crate::human::Move::Act(1)]);
+        assert_eq!((t.n(0, beast), buried(&t, 0, card)), (0, 1));
+        if card == "Unsummon" { assert_eq!(holds(&t, 0, beast), 1) } else { assert_eq!(t.0.pl[0].suspended, vec![(t.c(beast), 2)]) }
+        // no: it is exiled, the card stays
+        let (_, t) = play(&[crate::human::Move::Act(0)]);
+        assert_eq!((t.n(0, beast), holds(&t, 0, beast), holds(&t, 0, card)), (0, 0, 1));
+    }
+}
+#[test]
+fn nothing_is_spent_on_a_creature_that_the_damage_cant_hurt() {
+    let play = |safe: bool| {
+        let mut t = T::of("giada");
+        t.put(0, "Snow-Covered Island", 3);
+        t.put(0, "Snow-Covered Plains", 3);
+        let l = t.put(0, "Lyra Dawnbringer", 1);
+        if safe { let i = t.0.idx(l).unwrap(); t.0.bf[i].tprot = 31 }
+        t.hand(0, "Valorous Stance");
+        t.put(1, "Mountain", 9);
+        they_cast(&mut t, 1, "Blasphemous Act");
+        (t.n(0, "Lyra Dawnbringer"), holds(&t, 0, "Valorous Stance"))
+    };
+    assert_eq!((play(true), play(false)), ((1, 1), (1, 0)));
+}
+#[test]
+fn slip_out_the_back_dodges_every_sweeper() {
+    for (spell, land) in [("Farewell", "Snow-Covered Plains"), ("Blasphemous Act", "Mountain"), ("Wrath of God", "Snow-Covered Plains")] {
+        let mut t = T::of("irenicus");
+        t.put(0, "Snow-Covered Island", 5);
+        t.put(0, "Utvara Hellkite", 1);
+        t.hand(0, "Slip Out the Back");
+        t.put(1, land, 9);
+        t.0.log = Some(vec![]);
+        they_cast(&mut t, 1, spell);
+        assert_eq!((holds(&t, 0, "Slip Out the Back"), buried(&t, 0, "Utvara Hellkite")), (0, 0), "{spell}: {:?}", t.0.log);
+        assert!(t.0.phased.iter().any(|x| x.ctrl == 0), "{spell}");
+    }
+}
+#[test]
+fn a_player_with_hexproof_keeps_the_graveyard() {
+    let mut t = table(["brago", "giada", "lathliss", "lathliss"]);
+    let k = t.put(0, "Tormod's Crypt", 1);
+    t.put(1, "Metropolis Reformer", 1);
+    bury(&mut t, 1, &["Lyra Dawnbringer", "Angel of Finality"]);
+    bury(&mut t, 2, &["Mountain"]);
+    t.0.act(0, Action::Ability(k, 0, 0));
+    t.0.settle();
+    assert_eq!((t.0.pl[1].gy.len(), t.0.pl[2].gy.len()), (2, 0));
+    // nor in response, unless all graveyards go
+    for (by, saved) in [("Tormod's Crypt", true), ("Scavenger Grounds", false)] {
+        let mut t = table(["magar", "brago", "lathliss", "lathliss"]);
+        t.put(1, by, 1);
+        t.put(1, "Snow-Covered Plains", 4);
+        t.put(0, "Metropolis Reformer", 1);
+        t.put(0, "Swamp", 9);
+        bury(&mut t, 0, &[DRAGON, "Utvara Hellkite", "Leyline Tyrant", "Goldspan Dragon"]);
+        they_cast(&mut t, 0, "Rise of the Dark Realms");
+        assert_eq!(t.n(0, DRAGON), saved as usize, "{by}");
+    }
+}

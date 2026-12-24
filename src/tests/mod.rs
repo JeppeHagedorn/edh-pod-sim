@@ -131,6 +131,8 @@ mod hapatra;
 mod shigeki;
 mod sidisi;
 mod brago;
+mod loop_boards;
+mod loop_table;
 mod wort;
 mod choices;
 mod lathliss;
