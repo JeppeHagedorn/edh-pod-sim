@@ -35,7 +35,7 @@ Loki, Magar, Jon Irenicus, Alena and Kastral are new here: the pilot probably pl
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra and Magar in 4, Wort and Loki in 3, Sidisi 3 at most, Alexios and Brago 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra and Magar in 4, Wort, Loki and Gornog in 3, Sidisi 3 at most, Alexios and Brago 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -59,7 +59,7 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 2 Battlecruiser | `gisa` | 13.8 ± 2.0 | turn 8 / 9 | 17 | precon |
 | 2 Battlecruiser | `zaffai` | 13.2 ± 1.9 | turn 8 / 10 | 14 | precon |
 | 2 Battlecruiser | `irenicus` | 9.4 ± 1.6 | turn 9 / 11 | 9 | 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
-| 3 Clash | `gornog` | 46.0 ± 2.2 | turn 7 / 9 | 37 | fast attacks, extra combats; close to 4 by strength |
+| 3 Clash | `gornog` | 46.0 ± 2.2 | turn 7 / 9 | 37 | the owner's word; fast attacks, extra combats; close to 4 by strength |
 | 3 Clash | `hermes` | 34.9 ± 2.1 | turn 9 / 11 | 23 | giants for four mana, searches, counterspells; slow enough for 2 |
 | 3 Clash | `wort` | 23.2 ± 1.8 | turn 7 / 8 | 22 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
 | 3 Clash | `satya` | 20.6 ± 1.8 | turn 7 / 8 | 21 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
