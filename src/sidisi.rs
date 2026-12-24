@@ -540,7 +540,7 @@ impl Game {
             }
             Fx::Spoil => {
                 for m in self.bf.iter_mut().filter(|m| m.ctrl == c.that && m.types & CREATURE != 0) {
-                    (m.spoiled, m.tbase, m.tkw, m.tsafe) = (true, Some([0, 2]), 0, 0);
+                    (m.spoiled, m.tbase, m.tkw, m.tsafe, m.brief) = (true, Some([0, 2]), 0, 0, 0);
                 }
                 self.refresh();
             }

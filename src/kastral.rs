@@ -16,9 +16,9 @@ impl Game {
         if !self.bf.iter().any(|m| !m.blank && self.def(m.card).r.moat) { return }
         for m in &mut self.bf { if m.types & CREATURE != 0 && m.kw & FLYING == 0 { m.kw |= CANT_ATTACK } }
     }
-    /// A life total that can't change is what it was.
+    /// A life total that can't change is what it was. (-999: a loss that has nothing to do with life, the empty library.)
     pub(super) fn steady(&mut self) {
-        for q in &mut self.pl { if let (Some(l), true) = (q.aegis, q.alive) { q.life = l } }
+        for q in &mut self.pl { if let (Some(l), true) = (q.aegis, q.alive && q.life != -999) { q.life = l } }
     }
     /// The colours among legendary creature cards in p's graveyard.
     pub(crate) fn fallen_colors(&self, p: u8) -> u8 {
@@ -429,7 +429,9 @@ impl Game {
                 if c.x < 1 { return }
                 // worth nearly what it was: lands and all
                 let before = self.own(me);
-                let (mut perms, rest): (Vec<Perm>, Vec<Perm>) = std::mem::take(&mut self.bf).into_iter().partition(|m| m.ctrl == me);
+                // (what others have attached to them goes and comes back with them)
+                let mine: Vec<u32> = self.bf.iter().filter(|m| m.ctrl == me).map(|m| m.id).collect();
+                let (mut perms, rest): (Vec<Perm>, Vec<Perm>) = std::mem::take(&mut self.bf).into_iter().partition(|m| m.ctrl == me || mine.contains(&m.attached));
                 self.bf = rest;
                 for m in &mut perms { (m.attacking, m.blocking) = (None, false) }
                 say!(self, "    all permanents of {} phase out; nothing touches {} until their next turn", self.name(me), self.name(me));

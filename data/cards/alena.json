@@ -27,13 +27,13 @@
 "Inferno Titan": {"trig": [{"on": "enter_self", "do": [{"do": "divide", "n": 3, "any": true}]}, {"on": "attack_self", "do": [{"do": "divide", "n": 3, "any": true}]}], "act": [{"cost": "{R}", "combat": true, "do": [{"do": "pump", "p": 1, "to": "self"}]}], "value": 3},
 "Jurin, Leading the Charge": {"kw": "must_be_blocked", "trig": [{"on": "attack_self", "do": [{"do": "horde_bonus"}]}], "value": 2.5},
 "Kodama of the East Tree": {"trig": [{"on": "enter", "f": "permanent you other", "if": "not_followed", "do": [{"do": "follow"}]}], "value": 5},
-"Kogla and Yidaro": {"trig": [{"on": "enter_self", "do": [{"do": "choose", "of": [[{"do": "pump", "kw": "trample haste", "to": "self"}], [{"do": "fight_it", "f": "creature opp"}]]}]}], "act": [{"zone": "hand", "cost": "{2}{R}{G}", "do": [{"do": "remove", "how": "destroy", "to": "artifact opp | enchantment opp"}, {"do": "shuffle_self"}, {"do": "draw"}]}]},
+"Kogla and Yidaro": {"overrun": true, "trig": [{"on": "enter_self", "do": [{"do": "choose", "of": [[{"do": "pump", "kw": "trample haste", "to": "self"}], [{"do": "fight_it", "f": "creature opp"}]]}]}], "act": [{"zone": "hand", "cost": "{2}{R}{G}", "do": [{"do": "remove", "how": "destroy", "to": "artifact opp | enchantment opp"}, {"do": "shuffle_self"}, {"do": "draw"}]}]},
 "Monstrous Vortex": {"trig": [{"on": "cast", "f": "creature you power>=5", "do": [{"do": "discover", "n": "it.mv"}]}], "value": 15},
 "Moraug, Fury of Akoum": {"strike_bonus": true, "trig": [{"on": "enter", "f": "land you", "if": "your_main", "do": [{"do": "wake_combat"}]}], "value": 5},
 "Nessian Wilds Ravager": {"trig": [{"on": "enter_self", "do": [{"do": "tribute", "n": 6, "fx": [{"do": "fight_it", "f": "creature", "may": true}]}]}], "value": 2, "note": "the opponent decides just after it has entered, not as it enters"},
 "Oblivion Sower": {"trig": [{"on": "cast_self", "do": [{"do": "target_player", "opp": true, "fx": [{"do": "sow_lands", "n": 4}]}]}]},
 "Primal Surge": {"spell": [{"do": "surge_on"}], "play": "stops when about eight cards are left in the library"},
-"Pyrewood Gearhulk": {"trig": [{"on": "enter_self", "do": [{"do": "pump", "p": 2, "t": 2, "kw": "vigilance menace", "to": "each creature you other"}]}], "note": "damage can still be prevented that turn"},
+"Pyrewood Gearhulk": {"overrun": true, "trig": [{"on": "enter_self", "do": [{"do": "pump", "p": 2, "t": 2, "kw": "vigilance menace", "to": "each creature you other"}]}], "note": "damage can still be prevented that turn"},
 "Q Continuum": {"land_later": true, "tapped_unless": "#land you other >= 2", "mana": [{"n": 1, "c": "G"}], "trig": [{"on": "enter_self", "if": "src_untapped", "do": [{"do": "choose", "of": [[{"do": "pump_attacker", "f": "creature you", "p": 1, "t": 1, "kw": "vigilance"}], [{"do": "surveil", "n": 1}]]}]}]},
 "Raph & Mikey, Troublemakers": {"trig": [{"on": "attack_self", "do": [{"do": "reveal_attacking"}]}], "value": 6},
 "Realm Seekers": {"counters": "all_hands", "act": [{"cost": "{2}{G}", "any_counter": true, "do": [{"do": "search", "f": "land", "to": "hand"}]}]},
@@ -43,7 +43,7 @@
 "Ruric Thar, the Unbowed": {"kw": "must_attack", "trig": [{"on": "cast", "f": "noncreature", "do": [{"do": "damage", "n": 6, "to": "that_player"}]}], "value": 6},
 "Seismic Monstrosaur": {"cycle": "{2}", "cycle_to": "Mountain", "act": [{"cost": "{2}{R}", "sac_f": {"f": "land"}, "do": [{"do": "draw"}]}]},
 "Selvala, Heart of the Wilds": {"mana": [{"n": 1, "c": "any", "count": "maxpower", "filter": "{G}"}], "trig": [{"on": "enter", "f": "creature other", "if": "it_strongest", "do": [{"do": "draw", "who": "its_controller"}]}], "value": 6},
-"Shriekwood Devourer": {"trig": [{"on": "attack_group", "f": "you", "do": [{"do": "untap_lands", "n": "attack_max"}]}], "value": 5},
+"Shriekwood Devourer": {"trig": [{"on": "attack_group", "f": "you", "do": [{"do": "untap_lands", "n": "declared_max"}]}], "value": 5},
 "Siege Behemoth": {"ram": true, "value": 5},
 "Silverclad Ferocidons": {"trig": [{"on": "damaged", "f": "this", "do": [{"do": "sacrifice", "f": "permanent", "who": "opps"}]}], "value": 3, "note": "triggers once for each source when several deal damage at the same time"},
 "Soul of the Harvest": {"trig": [{"on": "enter", "f": "creature you other nontoken", "do": [{"do": "draw"}]}], "value": 6},
@@ -59,6 +59,7 @@
 "Wild Pair": {"trig": [{"on": "enter", "f": "creature you from_hand", "do": [{"do": "pair_up"}]}], "value": 9}
 },
 "combos": [
-{"name": "Hellkite Charger and Shriekwood Devourer: endless combats", "need": ["Hellkite Charger", "Shriekwood Devourer"], "if": "#land you >= 7", "triggered": true, "worth": 12, "do": [], "note": "nothing starts it: each attack pays for the next one from the untapped lands"}
+{"name": "Hellkite Charger and Shriekwood Devourer: endless combats", "need": ["Hellkite Charger", "Shriekwood Devourer"], "if": "#land you >= 7", "triggered": true, "worth": 12, "do": [], "note": "nothing starts it: each attack pays for the next one from the untapped lands"},
+{"name": "Hellkite Charger, Alena and Pyrewood Gearhulk: endless combats", "need": ["Hellkite Charger", "Alena, Kessig Trapper", "Pyrewood Gearhulk @ fresh"], "triggered": true, "worth": 12, "do": [], "note": "on the turn the Gearhulk enters; nothing starts it: Alena attacks without tapping and makes {R}{R}{R}{R}{R}{R}{R} for each new combat, which untaps her"}
 ]
 }

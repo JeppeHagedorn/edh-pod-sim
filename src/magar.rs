@@ -13,6 +13,11 @@ impl Game {
     pub(super) fn ways(&self, p: u8, card: CardId) -> Vec<i32> {
         let r = &self.def(card).r;
         if let Some(f) = &r.sac_cost { return self.victims(p, f).into_iter().map(|id| id as i32).collect() }
+        if !r.spree.is_empty() {
+            // a split card is one half; escalate and spree are paid all the same
+            let dear = |x: i32| !r.split && !r.escalate_tap && !self.can_pay(p, &self.mode_cost(card, x), Some(&self.card_view(card, p)), 0);
+            return (1..1 << r.spree.len()).filter(|&x: &i32| (!r.split || x.count_ones() == 1) && self.choice_ok(p, card, From::Top, x) && !dear(x)).collect();
+        }
         let q = &self.pl[p as usize];
         let mut v = vec![];
         if q.hand.len() >= r.discard_cost as usize || r.or_life > 0 && q.life > r.or_life { v.push(0) }
@@ -23,18 +28,27 @@ impl Game {
         }
         v
     }
+    /// What the chosen modes of a spree card cost.
+    fn mode_cost(&self, card: CardId, x: i32) -> Cost {
+        let mut k = Cost::default();
+        for (_, m) in self.def(card).r.spree.iter().enumerate().filter(|(j, _)| x >> j & 1 == 1) {
+            k.g += m.cost.g;
+            for i in 0..5 { k.c[i] += m.cost.c[i] }
+        }
+        k
+    }
     /// One of these ways, the pilot's or the person's.
     pub(super) fn pick_way(&mut self, p: u8, card: CardId) -> Option<i32> {
         let v = self.ways(p, card);
         if v.len() < 2 { return v.first().copied() }
         let d = self.def(card);
         let show = |g: &Game, k: usize| if d.r.sac_cost.is_some() { Pick::Perm(v[k] as u32) } else {
-            Pick::Text(match (v[k], &d.r.other) {
+            Pick::Text(if !d.r.spree.is_empty() { crate::human::mode_words(d, v[k]) } else { match (v[k], &d.r.other) {
                 (1, Some(o)) => o.name.clone(),
                 (1, _) => format!("With the extra cost {}", d.r.kicker.as_ref().map_or(String::new(), cost_text)),
                 _ if d.r.discard_cost > 0 => "Discarding".into(),
                 _ => { let _ = g; "As it is".into() }
-            })
+            } })
         };
         let title = self.titled(p, || format!("Cast {} how?", d.name));
         // (more combats can't be judged here: both modes are always better than one)
@@ -46,7 +60,11 @@ impl Game {
     /// Pays for it. Returns X for the resolution.
     pub(super) fn pay_way(&mut self, p: u8, card: CardId, x: i32) -> i32 {
         let r = &self.def(card).r;
-        if r.sac_cost.is_some() || r.sac_instead && x == 1 { return self.pay_choice(p, card, x) }
+        if !r.spree.is_empty() && !r.split && !r.escalate_tap {
+            let v = self.card_view(card, p);
+            self.pay(p, &self.mode_cost(card, x), Some(&v), 0);
+        }
+        if r.sac_cost.is_some() || r.sac_instead && x == 1 || !r.spree.is_empty() { return self.pay_choice(p, card, x) }
         if r.discard_cost > 0 {
             let short = self.pl[p as usize].hand.len() < r.discard_cost as usize;
             let life = r.or_life > 0 && (short || self.pl[p as usize].life > r.or_life
@@ -89,7 +107,7 @@ impl Game {
     }
     /// How many additional combats there are at most. A noted Savage Beating goes on until somebody blocks it.
     pub(super) fn most_combats(&self) -> i32 {
-        if !self.any.notes { 20 } else if self.depth > 0 { 5 } else { 150 }
+        if self.any.notes { if self.depth > 0 { 5 } else { 150 } } else if self.depth > 0 { 20 } else { 60 }
     }
     /// Is a card worth this mana at the beginning of the turn? Not if it is needed for something in hand.
     pub(super) fn pays_at_upkeep(&self, p: u8, cost: &Cost) -> bool {

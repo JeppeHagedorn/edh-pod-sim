@@ -58,7 +58,7 @@ impl Game {
     /// (without what it does to its controller)
     pub(crate) fn creature_worth(&self, i: usize) -> f32 {
         let m = &self.bf[i];
-        let k = (m.kw | m.lost) & !m.tsafe;
+        let k = (m.kw | m.lost) & !m.brief;
         // tokens that go at the end of turn, a land that is a creature this turn, a card that returns to hand
         if m.until.is_some() && !m.copy { return if m.until == Some(How::Bounce) { 1.7 } else { 0.0 } }
         if m.crewed && m.types & LAND != 0 { return 0.0 }
@@ -87,7 +87,8 @@ impl Game {
         if m.aprot != 0 { v += self.guard_value(i, p) }
         if m.noted.is_some() { v += self.noted_spell(m) }
         // it can attack this turn
-        if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || self.throttle && m.attacked) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
+        let wakes = self.throttle && m.attacked || self.wakes() > 0 && self.more.contains(&Phase::Combat);
+        if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || wakes) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
         // goaded by somebody else: it fights for them
         if (m.goaded | m.urged) & !(1 << m.ctrl) != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
         if self.any.stay && m.tapped && self.stays_down(i) { v *= 0.4 }
@@ -589,11 +590,15 @@ impl Game {
             let v = |k: usize| self.fx_worth(c.ctrl, c.src.id, &of[k], &w);
             return (0..of.len()).filter(free).max_by(|&a, &b| v(a).total_cmp(&v(b)).then(b.cmp(&a)));
         }
+        // haste for a turn is worth what the attack brings
+        let hasty = |f: &Fx| matches!(f, Fx::Pump { kw, .. } if kw.0 & HASTE != 0);
+        let attack = self.depth < 2 && !self.playout && self.active == c.ctrl && self.phase != Phase::Combat && self.attack_ahead() && of.iter().flatten().any(hasty);
         let v = |k: usize| {
             let mut g = self.probe();
             let mut c2 = Ctx { ctrl: c.ctrl, src: c.src, it: c.it, that: c.that, x: c.x, n: c.n, used: vec![], counting: false };
             g.run(&of[k], &mut c2);
             g.settle();
+            if attack && !g.over { g.attack_now() }
             g.score(c.ctrl, &w)
         };
         let s: Vec<(usize, f32)> = (0..of.len()).filter(free).map(|k| (k, v(k))).collect();
@@ -1163,7 +1168,12 @@ impl Game {
         self.phase == Phase::Main1 || self.more.contains(&Phase::Combat) || self.back == Some(Phase::Main1)
     }
     fn adds_combat(&self, p: u8, a: Action) -> bool {
-        matches!(a, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| self.def(c).extra))
+        matches!(a, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| self.brings_combat(p, c)))
+    }
+    /// A card that adds a combat: by itself, or as lands onto the battlefield with Moraug there.
+    fn brings_combat(&self, p: u8, c: CardId) -> bool {
+        let d = self.def(c);
+        d.extra || self.any.alena && d.r.spell.iter().any(|f| matches!(f, Fx::Search { to: To::Battlefield, .. })) && self.land_wakes(p)
     }
     /// The pilot doesn't cast this yet: tricks wait for combat, additional combats until the creatures have attacked.
     pub fn waits(&self, p: u8, a: Action) -> bool {
@@ -1219,12 +1229,12 @@ impl Game {
     }
     /// Is this play worse than keeping its mana for a card that adds a combat once the creatures have attacked?
     fn better_kept(&self, p: u8, a: Action) -> bool {
-        if self.phase != Phase::Main1 || self.depth > 0 || !self.pl[p as usize].hand.iter().any(|&c| self.def(c).extra) { return false }
+        if self.phase != Phase::Main1 || self.depth > 0 || !self.pl[p as usize].hand.iter().any(|&c| self.brings_combat(p, c)) { return false }
         let pays = |g: &Game| (0..g.pl[p as usize].hand.len()).any(|k| {
             let (f, c) = (From::Hand(k), g.pl[p as usize].hand[k]);
             let r = &g.def(c).r;
             let xs = if r.spree.is_empty() { 0..2 } else { 1..2 };
-            g.def(c).extra && xs.into_iter().filter(|&x| x == 0 || r.other.is_some() || !r.spree.is_empty()).any(|x| g.can_pay(p, &g.spell_cost(p, c, f, x), Some(&g.card_view(c, p)), 0))
+            g.brings_combat(p, c) && xs.into_iter().filter(|&x| x == 0 || r.other.is_some() || !r.spree.is_empty()).any(|x| g.can_pay(p, &g.spell_cost(p, c, f, x), Some(&g.card_view(c, p)), 0))
         });
         if !pays(self) || !self.bf.iter().any(|m| self.can_attack(m)) { return false }
         let w = self.weights(p);
@@ -1280,7 +1290,10 @@ impl Game {
         let d = self.def(self.from_card(p, f)?);
         if !d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::ReturnLand))) { return None }
         if self.bf.iter().any(|m| m.ctrl == p && m.types & LAND != 0 && m.tapped) { return None }
-        self.ranked(p, self.actions(p, false)).first().filter(|r| r.0 > EPS).map(|r| r.1)
+        let mut acts = self.actions(p, false);
+        // (tricks wait for combat here too)
+        acts.retain(|&a| !self.waits(p, a));
+        self.ranked(p, acts).first().filter(|r| r.0 > EPS).map(|r| r.1)
     }
     pub fn main_phase(&mut self) {
         let p = self.active;
@@ -1345,6 +1358,7 @@ impl Game {
             }
             let a = self.stack_first(p, a, &r).unwrap_or(a);
             let a = self.cast_first(p, a, &r).unwrap_or(a);
+            let a = self.host_first(p, a, &r).unwrap_or(a);
             self.act(p, a);
         }
     }

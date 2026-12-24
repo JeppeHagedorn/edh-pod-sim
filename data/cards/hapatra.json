@@ -59,7 +59,7 @@
 "Overrun": {"overrun": true, "needs": "#creature you >= 1", "spell": [{"do": "pump", "p": 3, "t": 3, "kw": "trample", "to": "each creature you"}], "later": 4},
 "Pitiless Plunderer": {"trig": [{"on": "die", "f": "creature you other", "do": [{"do": "token", "name": "Treasure"}]}], "value": 4},
 "Plumb the Forbidden": {"sac_x": true, "spell": [{"do": "draw", "n": "x + 1"}, {"do": "lose_life", "n": "x + 1", "who": "you"}], "play": "always sacrifices the cheapest creatures", "note": "one effect instead of a copy for each creature"},
-"Profane Tutor": {"act": [{"zone": "hand", "sorcery": true, "cost": "{1}{B}", "do": [{"do": "suspend", "n": 2}]}], "needs": "#creature >= 999", "spell": [{"do": "tutor", "f": "any"}], "value": 1.2},
+"Profane Tutor": {"act": [{"zone": "hand", "sorcery": true, "cost": "{1}{B}", "do": [{"do": "suspend", "n": 2}]}], "needs": "no_cost", "spell": [{"do": "tutor", "f": "any"}], "value": 1.2},
 "Revitalizing Repast": {"back": "Old-Growth Grove", "value": 1, "protect": "indestructible", "protect_counters": 1, "needs": "#creature you >= 1", "spell": [{"do": "aim", "f": "creature you", "own": true, "fx": [{"do": "counters", "to": "it"}, {"do": "pump", "kw": "indestructible", "to": "it", "brief": true}]}], "play": "played as a land when there is no other land in hand and fewer than five on the battlefield; only on its own creatures"},
 "Scurry Oak": {"trig": [{"on": "enter", "f": "creature you other", "if": "outgrows", "do": [{"do": "counters"}]}, {"on": "counters_put", "f": "this", "do": [{"do": "squirrel"}]}], "value": 2.5, "play": "makes no more Squirrels when there are enough to kill everybody"},
 "Sinister Gnarlbark": {"trig": [{"on": "end", "do": [{"do": "draw"}, {"do": "blight_n", "n": 1}]}], "value": 3.5},

@@ -15,7 +15,7 @@
 "Battle Screech": {"flashback_tap": {"f": "creature white", "n": 3}, "spell": [{"do": "token", "name": "Kastral Bird", "n": 2}]},
 "Cartographer's Hawk": {"trig": [{"on": "hit_self", "if": "that_more_lands", "do": [{"do": "home_then", "then": [{"do": "may", "fx": [{"do": "search", "f": "land Plains", "to": "battlefield", "tapped": true}]}]}]}]},
 "Collective Effort": {"escalate_tap": true, "spree": [{"cost": "", "do": [{"do": "remove", "how": "destroy", "to": "creature power>=4 opp"}]}, {"cost": "", "do": [{"do": "remove", "how": "destroy", "to": "enchantment opp"}]}, {"cost": "", "do": [{"do": "as_player", "fx": [{"do": "counters", "to": "each creature you"}]}]}], "play": "never destroys its own permanents, and the counters are for its own creatures"},
-"Condemn": {"trick": true, "needs": "#creature attacking >= 1", "value": 2, "spell": [{"do": "remove", "how": "bottom", "to": "creature opp attacking"}, {"do": "life", "n": "it.toughness", "who": "its_controller"}], "play": "never aimed at its own attackers"},
+"Condemn": {"trick": true, "needs": "#creature opp attacking >= 1", "value": 2, "spell": [{"do": "remove", "how": "bottom", "to": "creature opp attacking"}, {"do": "life", "n": "it.toughness", "who": "its_controller"}], "play": "never aimed at its own attackers"},
 "Curiosity Crafter": {"no_max_hand": true, "trig": [{"on": "hit", "f": "creature token you", "do": [{"do": "draw"}]}], "value": 3},
 "Duelist's Heritage": {"trig": [{"on": "attack_group", "do": [{"do": "duel"}]}], "value": 3.5, "play": "used in other players' attacks too, where that helps it more than it hurts"},
 "Emeria Angel": {"trig": [{"on": "enter", "f": "land you", "do": [{"do": "may", "fx": [{"do": "token", "name": "Kastral Bird"}]}]}], "value": 3},

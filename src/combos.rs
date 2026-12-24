@@ -6,7 +6,7 @@ use crate::say;
 use serde::Deserialize;
 
 /// "Card / Another card @ zone, zone": one of these cards in one of these zones. Zones: battlefield (default), ready (untapped, able to use {T}
-/// abilities), untapped, hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it). "2x Card / ...": two different ones.
+/// abilities), untapped, fresh (entered this turn), hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it). "2x Card / ...": two different ones.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Need {
@@ -17,13 +17,13 @@ pub struct Need {
     pub count: usize,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Spot_ { Field, Ready, Untapped, Hand, Grave, Command, Top, Library, Owned }
+pub enum Spot_ { Field, Ready, Untapped, Fresh, Hand, Grave, Command, Top, Library, Owned }
 impl TryFrom<String> for Need {
     type Error = String;
     fn try_from(s: String) -> Result<Need, String> {
         let (n, z) = s.split_once(" @ ").unwrap_or((&s, "battlefield"));
         let zones = z.split(',').map(|z| Ok(match z.trim() {
-            "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "untapped" => Spot_::Untapped, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
+            "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "untapped" => Spot_::Untapped, "fresh" => Spot_::Fresh, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
             "command" => Spot_::Command, "top" => Spot_::Top, "library" => Spot_::Library, "owned" => Spot_::Owned, z => return Err(format!("no zone '{z}'")),
         })).collect::<Result<_, String>>()?;
         let (n, count) = n.strip_prefix("2x ").map_or((n, 1), |r| (r, 2));
@@ -89,9 +89,9 @@ impl Game {
         let field = has(Spot_::Field) || has(Spot_::Ready) || has(Spot_::Untapped);
         for m in there.iter().filter(|m| m.ctrl == p && !m.blank && cards.contains(&m.card)) {
             let ready = !m.tapped && (m.types & CREATURE == 0 || !m.sick || m.kw & HASTE != 0);
-            see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
+            see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready || has(Spot_::Fresh) && m.born == self.turn { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
         }
-        let field = field || has(Spot_::Owned);
+        let field = field || has(Spot_::Owned) || has(Spot_::Fresh);
         if has(Spot_::Owned) { if let Some(m) = there.iter().find(|m| m.owner == p && !m.blank && cards.contains(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
         let q = &self.pl[p as usize];
         if !seen && q.hand.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }

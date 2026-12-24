@@ -328,7 +328,7 @@ impl Game {
             self.gain(q, t.life);
             all |= t.all;
         }
-        if all { for m in self.bf.iter_mut().filter(|m| m.ctrl == q) { m.tkw |= r.protect.0 } }
+        if all { for m in self.bf.iter_mut().filter(|m| m.ctrl == q) { m.lend(r.protect.0, false) } }
         if !r.prevents.is_empty() {
             self.pl[q as usize].hexed = true;
             self.pl[q as usize].no_dmg = COLORS.iter().enumerate().filter(|(_, c)| r.prevents.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);

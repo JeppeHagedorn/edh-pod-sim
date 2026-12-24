@@ -123,6 +123,7 @@ mod alena;
 mod kastral;
 mod crossed;
 mod together;
+mod repairs;
 mod lightpaws;
 mod alexios;
 mod hapatra;

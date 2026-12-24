@@ -200,6 +200,32 @@ impl Game {
         }
         best.1
     }
+    /// Before a creature: a permanent that does something whenever a creature enters (Wild Pair), if there is mana for both and that order is better.
+    pub fn host_first(&self, p: u8, a: Action, all: &[(f32, Action)]) -> Option<Action> {
+        let Action::Cast(from @ From::Hand(_), x) = a else { return None };
+        let card = self.from_card(p, from)?;
+        if self.depth > 0 || self.def(card).types & CREATURE == 0 { return None }
+        let hosts = |b: Action| matches!(b, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| c != card && self.def(c).types & PERMANENT != 0
+            && self.def(c).r.trig.iter().any(|t| t.on == Ev::Enter && t.f.0.iter().any(|f| f.types & CREATURE != 0))));
+        let w = self.weights(p);
+        let then = |g: &mut Game, c: CardId, x: i32| {
+            let h = g.pl[p as usize].hand.iter().position(|&k| k == c).map(|h| Action::Cast(From::Hand(h), x)).filter(|&h| g.legal(p, h));
+            h.map(|h| { g.act(p, h); g.score(p, &w) })
+        };
+        let mut best = (0.3, None);
+        for &(_, b) in all.iter().filter(|x| hosts(x.1)).take(2) {
+            let Action::Cast(f, y) = b else { continue };
+            let mut g = self.probe();
+            g.act(p, b);
+            let Some(first) = then(&mut g, card, x) else { continue };
+            let mut g = self.probe();
+            g.act(p, a);
+            let last = if matches!(f, From::Hand(_)) { then(&mut g, self.from_card(p, f)?, y) } else { None };
+            let last = last.unwrap_or_else(|| g.score(p, &w));
+            if first - last > best.0 { best = (first - last, Some(b)) }
+        }
+        best.1
+    }
     /// Creatures sacrificed for the mana that a card still needs (Skirk Prospector): the first sacrifice, if that is
     /// worth more than the play `best`.
     pub fn burst(&self, p: u8, best: Action) -> Option<Action> {

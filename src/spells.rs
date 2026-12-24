@@ -86,7 +86,8 @@ impl Game {
         self.use_discounts(p, &v);
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None });
-        let countered = self.any.notes && { self.declare(); self.countered(p, card, x) };
+        // (a suspended card without a mana cost: this is how it is always cast)
+        let countered = (self.any.notes || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0);
         self.on_cast_copies(p, card, x, before, 0);
         self.stack.pop();
@@ -254,11 +255,13 @@ impl Game {
     /// May this card be cast for free to any effect?
     pub(super) fn castable_free(&self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
-        d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && d.r.spree.is_empty() && !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. }))
-            && d.r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(card, p))))
+        d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && !d.r.spell.iter().chain(d.r.spree.iter().flat_map(|m| &m.fx)).any(|x| matches!(x, Fx::Counter { .. }))
+            && d.r.needs.as_ref().map_or(true, |k| matches!(k, Cond::NoCost) || self.cond(k, &self.ctx(p, self.card_view(card, p))))
             && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
             && !self.ways(p, card).is_empty()
     }
+    #[cfg(test)]
+    pub fn castable_now_free(&self, p: u8, card: CardId) -> bool { self.castable_free(p, card) }
     /// Casts one of these (card, owner) for free, or none; the one cast is taken out. False: none.
     pub(super) fn cast_one(&mut self, p: u8, cards: &mut Vec<(CardId, u8)>, max: i32, after: After) -> bool {
         let mut all: Vec<usize> = (0..cards.len()).filter(|&k| self.def(cards[k].0).mv <= max && self.castable_free(p, cards[k].0)).collect();

@@ -152,6 +152,8 @@ pub struct Perm {
     pub tprot: u8,
     /// keywords until end of turn that the pilot doesn't count as value
     pub tsafe: u64,
+    /// the keywords it has only until end of turn and that are no lasting value
+    pub brief: u64,
     /// Shore Leave Planet as a copy (`orig`: the land)
     pub robot: bool,
     // --- satya
@@ -275,6 +277,13 @@ pub struct Perm {
     /// the colours chosen for it (a Seal)
     pub seal: u8,
     // --- end
+}
+impl Perm {
+    /// Keywords until end of turn. `brief`: they are no lasting value to the pilot, as hexproof and indestructible never are.
+    pub fn lend(&mut self, kw: u64, brief: bool) {
+        self.brief |= if brief { kw } else { kw & (HEXPROOF | SHROUD | INDESTRUCTIBLE) } & !self.kw;
+        if brief { self.tsafe |= kw } else { self.tkw |= kw }
+    }
 }
 
 /// What filters and triggers see of a card or permanent; a snapshot outlives the permanent.
@@ -780,6 +789,10 @@ pub struct Game {
     followed: Vec<u32>,
     /// so many of the next additional combat phases begin with untapping the player's creatures
     wake: i32,
+    /// upkeep, draw step or end step: no main phase, whatever `phase` says
+    pub(crate) aside: bool,
+    /// a card that is entering straight from a hand still counts as one there
+    entering: i32,
     /// what happened when, for the reports: player, what, turn
     pub marks: Vec<(u8, &'static str, u32)>,
     // --- kastral
@@ -951,7 +964,7 @@ impl Game {
             }
         }).collect();
         Game {
-            fog: false, chosen: vec![], no_end: None, in_loop: false, crowd: 0, in_combo: false, sure: false, followed: vec![], wake: 0, marks: vec![],
+            fog: false, chosen: vec![], no_end: None, in_loop: false, crowd: 0, in_combo: false, sure: false, followed: vec![], wake: 0, aside: false, entering: 0, marks: vec![],
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
@@ -992,7 +1005,7 @@ impl Game {
     /// A copy without the log.
     pub fn shallow(&self) -> Game {
         Game {
-            fog: self.fog, chosen: vec![], no_end: self.no_end, in_loop: false, crowd: 0, in_combo: false, sure: false, followed: vec![], wake: 0, marks: vec![],
+            fog: self.fog, chosen: vec![], no_end: self.no_end, in_loop: false, crowd: 0, in_combo: false, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, lone: self.lone, snatch: false, hitting: self.hitting,
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
@@ -1177,14 +1190,25 @@ impl Game {
             // --- alena
             Num::FreshPower => self.bf.iter().filter(|m| m.ctrl == c.ctrl && m.types & CREATURE != 0 && m.born == self.turn).map(|m| m.p).max().unwrap_or(0).max(0),
             Num::AttackMax => self.bf.iter().filter(|m| m.ctrl == c.ctrl && m.attacking.is_some()).map(|m| m.p).max().unwrap_or(0).max(0),
+            // (one that entered attacking was never declared)
+            Num::DeclaredMax => self.bf.iter().filter(|m| m.ctrl == c.ctrl && m.attacking.is_some() && m.attacked).map(|m| m.p).max().unwrap_or(0).max(0),
             Num::OppCreatures => self.opps(c.ctrl).iter().map(|&q| self.bf.iter().filter(|m| m.ctrl == q && m.types & CREATURE != 0).count() as i32).max().unwrap_or(0),
-            Num::AllHands => self.pl.iter().filter(|q| q.alive).map(|q| q.hand.len() as i32).sum(),
+            Num::AllHands => self.pl.iter().filter(|q| q.alive).map(|q| q.hand.len() as i32).sum::<i32>() + self.entering,
             Num::CastMv => self.pl[c.ctrl as usize].cast_peak,
             Num::Newcomers => self.pl[c.ctrl as usize].newcomers,
             Num::ToughSum(f) => (0..self.bf.len()).filter(|&i| self.fits_at(f, i, c.ctrl, c.src.id)).map(|i| self.bf[i].t.max(0)).sum(),
             // --- kastral
             Num::SpellsCast => self.pl[c.ctrl as usize].cast_all,
             // --- end
+        }
+    }
+    /// A trigger's condition as it resolves. What it asked about the event itself (the second card this turn) isn't asked again.
+    fn still(&self, k: &Cond, c: &Ctx) -> bool {
+        let once = |k: &Cond| matches!(k, Cond::FirstAttack | Cond::MostLife | Cond::ItIsYours | Cond::SecondCard | Cond::IntoYours | Cond::SecondSpell | Cond::ThatMoreLands);
+        match k {
+            Cond::And(a, b) => self.still(a, c) && self.still(b, c),
+            Cond::Not(a) if once(a) => true,
+            _ => once(k) || self.cond(k, c),
         }
     }
     pub fn cond(&self, k: &Cond, c: &Ctx) -> bool {
@@ -1242,7 +1266,7 @@ impl Game {
             Cond::CastFromHand => self.idx(c.src.id).map_or(false, |i| self.bf[i].from_hand),
             // --- gornog
             Cond::CreatureDied => self.died,
-            Cond::YourMain => self.active == me && self.phase != Phase::Combat,
+            Cond::YourMain => self.active == me && self.phase != Phase::Combat && !self.aside,
             Cond::YourCombat => self.active == me && self.phase == Phase::Combat,
             Cond::HitWith(f) => self.pl[me as usize].hits.iter().any(|v| self.fits(f, v, me, 0)),
             // --- hermes
@@ -1303,6 +1327,7 @@ impl Game {
             Cond::NotFollowed => !self.followed.contains(&c.it.id),
             Cond::FoeAims => self.foe_aims(c),
             // --- kastral
+            Cond::NoCost => false,
             Cond::SecondCard => self.pl[c.that as usize].drawn == 2,
             Cond::IntoYours => if c.it.token || self.deck(c.it.ctrl).leads(c.it.card) { c.it.ctrl == me } else { self.pl[me as usize].gy.contains(&c.it.card) },
             Cond::SecondSpell => self.pl[c.that as usize].cast_all == 2,
@@ -2355,7 +2380,7 @@ impl Game {
             // --- zaffai
             at: 0, goad: None, tset: [0, 0], from_hand: std::mem::take(&mut self.from_hand),
             // --- borg
-            borg, stolen: false, linked: 0, kept: vec![], tprot: 0, tsafe: 0, robot: false,
+            borg, stolen: false, linked: 0, kept: vec![], tprot: 0, tsafe: 0, brief: 0, robot: false,
             // --- satya
             ransom: false, stays: false, also: None, goaded: 0, owed: vec![], unearthed: false,
             // --- gornog
@@ -2865,7 +2890,7 @@ impl Game {
             let t = &self.def(q.src.card).r.trig[q.idx as usize];
             let mut c = Ctx { ctrl: q.ctrl, src: q.src, it: q.it, that: q.that, x: q.x, n: q.n, used: vec![], counting: false };
             if let Some(k) = &t.cond {
-                if !matches!(k, Cond::FirstAttack | Cond::MostLife | Cond::ItIsYours | Cond::SecondCard | Cond::IntoYours | Cond::SecondSpell) && !self.cond(k, &c) { continue }
+                if !self.still(k, &c) { continue }
             }
             self.aims_anew();
             if let Some(cost) = &t.pay {
@@ -3328,16 +3353,16 @@ impl Game {
         self.to_gy(q, card);
         if !r.veil.is_empty() { self.pl[q as usize].veiled = true; return }
         if let Some(i) = self.idx(id) {
-            self.bf[i].tkw |= r.protect.0;
+            self.bf[i].lend(r.protect.0, false);
             if r.protect_counters > 0 { self.add_counters(i, r.protect_counters) }
             // --- xyris
             if !r.protect_do.is_empty() { self.protect_extra(q, card, id) }
         }
-        if r.protect_perms { for m in self.bf.iter_mut().filter(|m| m.ctrl == q) { m.tkw |= r.protect.0 } }
+        if r.protect_perms { for m in self.bf.iter_mut().filter(|m| m.ctrl == q) { m.lend(r.protect.0, false) } }
         if self.any.solo { self.solo_protect(q, card, id) }
         if r.protect_all {
             let kw = r.protect.0 | if self.cond(&Cond::Commander, &self.ctx(q, v)) { r.protect_more.0 } else { 0 };
-            for m in self.bf.iter_mut().filter(|m| m.ctrl == q && m.types & CREATURE != 0) { m.tkw |= kw }
+            for m in self.bf.iter_mut().filter(|m| m.ctrl == q && m.types & CREATURE != 0) { m.lend(kw, false) }
         }
         if !r.tiers.is_empty() || !r.prevents.is_empty() { self.protect_more(q, card) }
         self.refresh();
@@ -3566,7 +3591,7 @@ impl Game {
                     if let Some(i) = self.idx(id) {
                         self.bf[i].tp += p;
                         self.bf[i].tt += t;
-                        if *brief { self.bf[i].tsafe |= kw.0 } else { self.bf[i].tkw |= kw.0 }
+                        self.bf[i].lend(kw.0, *brief);
                     }
                 }
             }
@@ -5472,6 +5497,7 @@ impl Game {
     pub fn begin_turn(&mut self) {
         self.turn += 1;
         self.phase = Phase::Main1;
+        self.aside = true;
         let p = self.active;
         self.no_longer_passes(p);
         self.casts = 0;
@@ -5604,6 +5630,8 @@ impl Game {
             self.put_line(s);
         }
         self.settle();
+        // the main phase begins
+        self.aside = false;
         // Sagas after the draw step
         let sagas: Vec<u32> = self.bf.iter().filter(|m| m.ctrl == p && !self.def(m.card).r.chapters.is_empty()).map(|m| m.id).collect();
         for id in sagas {
@@ -5621,6 +5649,7 @@ impl Game {
     }
     pub fn end_turn(&mut self) {
         let p = self.active;
+        self.aside = true;
         self.before_end_step();
         if self.pl[p as usize].alive && !self.over {
             let burn: i32 = self.pl[p as usize].exile.iter().map(|e| e.burn).sum();
@@ -5685,7 +5714,7 @@ impl Game {
             (m.rebound, m.spoiled) = (None, false);
             m.shield = 0;
             if !m.stays && !m.turned { if let Some(o) = m.orig.filter(|&o| self.db.cards[o as usize].back != Some(m.card)) { (m.card, m.orig) = (o, None) } }
-            (m.tprot, m.tsafe, m.robot, m.tshun, m.ttoxic) = (0, 0, false, 0, 0);
+            (m.tprot, m.tsafe, m.brief, m.robot, m.tshun, m.ttoxic) = (0, 0, 0, false, 0, 0);
             m.lost = 0;
             (m.fire, m.singed) = (0, false);
             m.csub = m.csub_after;
@@ -5927,6 +5956,8 @@ impl Game {
         }
         for m in &mut self.bf { (m.attacking, m.at, m.blocked, m.blocking) = (None, 0, false, false) }
         self.settle();
+        // (nor is there mana from this combat in the next)
+        self.empty_pools();
     }
     pub fn combat_damage(&mut self, blocks: &[(u32, u8, Vec<u32>)]) {
         let was_first = |k: u64| k & (FIRST | DOUBLE) != 0;

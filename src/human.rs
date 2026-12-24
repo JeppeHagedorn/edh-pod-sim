@@ -1084,15 +1084,7 @@ impl Game {
                 let mut how = if d.r.life_x { format!("X = {x}, pay {x} life") } else if d.cost.x > 0 { format!("X = {x}") }
                     else if d.r.kicker.is_some() || d.r.alt.is_some() { ["", "with the extra cost"][(x != 0) as usize].into() }
                     else if let Some(k) = &d.r.other { if x == 1 { k.name.clone() } else { String::new() } }
-                    else if d.r.escalate_tap {
-                        let b = bullets(&d.text);
-                        (0..d.r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| b.get(k).map_or(format!("mode {}", k + 1), |s| s.trim_end_matches('.').to_string())).collect::<Vec<_>>().join(" + ")
-                    }
-                    else if !d.r.spree.is_empty() {
-                        // "+ {1}{W} — Destroy ...": a mode's own line of the card
-                        let l: Vec<&str> = d.text.lines().filter_map(|l| l.trim_start().strip_prefix("+ ")).collect();
-                        (0..d.r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| l.get(k).filter(|_| l.len() == d.r.spree.len()).map_or(format!("mode {}", k + 1), |s| s.split_once("— ").map_or(*s, |t| t.1).to_string())).collect::<Vec<_>>().join(" + ")
-                    }
+                    else if !d.r.spree.is_empty() { mode_words(d, x) }
                     else if let Some(s) = d.r.mode_words.get((x - 1).max(0) as usize) { s.clone() }
                     else if !d.r.pick_one.is_empty() { Some(bullets(&d.text)).filter(|b| b.len() == d.r.pick_one.len()).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).filter(|_| x > 0).unwrap_or(format!("mode {x}")) }
                     else if d.r.sac_x { format!("sacrificing {x}") }
@@ -1307,6 +1299,17 @@ impl Game {
 /// Stands for what "it" is in `fx_words`.
 const IT: &str = "\u{1}";
 /// The bulleted lines of a card's text.
+/// The chosen modes (bits of x) of a spree or escalate card in its own words.
+pub fn mode_words(d: &Card, x: i32) -> String {
+    let n = d.r.spree.len();
+    let own = bullets(&d.text);
+    // "+ {1}{W} — Destroy ...": a mode's own line of the card
+    let l: Vec<&str> = d.text.lines().filter_map(|l| l.trim_start().strip_prefix("+ ")).collect();
+    (0..n).filter(|k| x >> k & 1 == 1).map(|k| {
+        let words = if d.r.escalate_tap { own.get(k).map(|s| s.trim_end_matches('.')) } else { l.get(k).filter(|_| l.len() == n).map(|s| s.split_once("— ").map_or(*s, |t| t.1)) };
+        words.map_or(format!("mode {}", k + 1), String::from)
+    }).collect::<Vec<_>>().join(" + ")
+}
 fn bullets(text: &str) -> Vec<String> {
     text.lines().filter_map(|l| l.trim().strip_prefix('•')).map(|l| l.trim().to_string()).collect()
 }

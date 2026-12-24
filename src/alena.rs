@@ -126,8 +126,11 @@ impl Game {
     /// are untapped anyway, so lands wait for the second main phase.
     pub(crate) fn lands_wait(&self, p: u8) -> bool {
         self.any.alena && self.active == p && self.phase == Phase::Main1 && self.depth == 0 && self.more.is_empty()
-            && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WakeCombat))))
-            && self.bf.iter().any(|m| m.p > 0 && self.can_attack(m))
+            && self.land_wakes(p) && self.bf.iter().any(|m| m.p > 0 && self.can_attack(m))
+    }
+    /// Does a land that enters for p add a combat?
+    pub(crate) fn land_wakes(&self, p: u8) -> bool {
+        self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WakeCombat))))
     }
     pub(super) fn refresh_alena(&mut self) {
         let n: Vec<i32> = (0..self.pl.len() as u8).map(|p| self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.strike_bonus).count() as i32).collect();
@@ -448,7 +451,9 @@ impl Game {
                     say!(g, "    puts {} onto the battlefield", g.def(card).name);
                     let id = g.next_id;
                     g.followed.push(id);
+                    g.entering = 1;
                     g.enter(card, me, me, 0, false, false, None);
+                    g.entering = 0;
                 };
                 let n = all.len() + 1;
                 let k = self.ask_by(me, "Put which card from your hand onto the battlefield?", about, n, |_, k| or_none(all.get(k).map(|&k| Pick::Hand(k))), |g| if g.depth > 0 { 0 } else { g.try_fight(me, n, go) });

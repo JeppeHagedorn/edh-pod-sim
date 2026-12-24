@@ -181,7 +181,7 @@ impl Game {
                 say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].owner));
                 let m = &mut self.bf[i];
                 (m.tp, m.tt) = (m.tp + p, m.tt + q);
-                if *brief { m.tsafe |= kw.0 } else { m.tkw |= kw.0 }
+                m.lend(kw.0, *brief);
             }
             Fx::CantBlock { .. } => if let Some(i) = self.idx(t) {
                 say!(self, "    {} ({}) can't block", self.def(self.bf[i].card).name, self.name(self.bf[i].owner));

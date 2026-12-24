@@ -407,6 +407,8 @@ pub enum Num {
     /// the greatest power among your creatures that entered this turn / among your attacking creatures
     FreshPower,
     AttackMax,
+    /// the same among the creatures declared as attackers
+    DeclaredMax,
     /// the most creatures that one opponent controls
     OppCreatures,
     /// cards in all players' hands
@@ -490,7 +492,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- xyris
         "devotion_red" => Num::DevotionRed, "attacking_kin" => Num::AttackingKin,
         // --- alena
-        "fresh_power" => Num::FreshPower, "attack_max" => Num::AttackMax, "opp_creatures" => Num::OppCreatures, "all_hands" => Num::AllHands,
+        "fresh_power" => Num::FreshPower, "attack_max" => Num::AttackMax, "declared_max" => Num::DeclaredMax, "opp_creatures" => Num::OppCreatures, "all_hands" => Num::AllHands,
         "cast_mv" => Num::CastMv, "newcomers" => Num::Newcomers,
         // --- kastral
         "spells_cast" => Num::SpellsCast,
@@ -643,6 +645,8 @@ pub enum Cond {
     // --- kastral
     /// (as it triggers only) it is the player's second card drawn / second spell cast this turn
     SecondCard,
+    /// never: a card without a mana cost is cast only for free
+    NoCost,
     /// (as it triggers only) "it" went into your graveyard, whoever controlled it
     IntoYours,
     SecondSpell,
@@ -720,7 +724,7 @@ impl TryFrom<String> for Cond {
             // --- alena
             "it_cascades" => Cond::ItCascades, "it_strongest" => Cond::ItStrongest, "not_followed" => Cond::NotFollowed, "foe_aims" => Cond::FoeAims,
             // --- kastral
-            "second_card" => Cond::SecondCard, "into_yours" => Cond::IntoYours, "second_spell" => Cond::SecondSpell, "that_more_lands" => Cond::ThatMoreLands, "after_combat" => Cond::AfterCombat,
+            "second_card" => Cond::SecondCard, "no_cost" => Cond::NoCost, "into_yours" => Cond::IntoYours, "second_spell" => Cond::SecondSpell, "that_more_lands" => Cond::ThatMoreLands, "after_combat" => Cond::AfterCombat,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })

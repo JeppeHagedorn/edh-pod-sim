@@ -40,14 +40,19 @@ impl Game {
     pub(super) fn is_solo(&self, i: usize, p: u8) -> bool {
         self.any.solo && self.bf[i].ctrl == p && !self.bf[i].blank && self.def(self.bf[i].card).r.copies_solo
     }
-    /// The effects of this spell in this mode, if the one creature that they are for is all that it targets.
+    /// The effects of this spell in this mode, if the one creature that they are for is all that it targets. (Both halves of a fused card can
+    /// be for the same one: then these are the effects of the first.)
     fn one_target(&self, card: CardId, x: i32) -> Option<(&'static Filter, &'static [Fx])> {
         let r = &self.def(card).r;
         let mut found = None;
         let modes = r.spree.iter().enumerate().filter(|(k, _)| x >> k & 1 == 1).map(|(_, m)| &m.fx);
         for fx in r.spell.iter().chain(modes.flatten()).chain(r.pick_one.get((x - 1).max(0) as usize).into_iter().flatten()) {
             match fx {
-                Fx::AimTrick { f, fx } => if found.replace((f, &fx[..])).is_some() { return None },
+                Fx::AimTrick { f, fx } => match found {
+                    None => found = Some((f, &fx[..])),
+                    Some((g, _)) if format!("{f:?}") == format!("{g:?}") => {}
+                    _ => return None,
+                },
                 Fx::Pump { to: Sel::Target(_), .. } | Fx::Counters { to: Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Fight { .. } | Fx::Aim { .. } => return None,
                 _ => {}
             }
@@ -61,7 +66,11 @@ impl Game {
         let v = self.card_view(card, p);
         let mut c = self.ctx(p, v);
         c.x = x;
-        self.pick_trick(f, fx, &c).map(|i| self.bf[i].id)
+        let i = self.pick_trick(f, fx, &c)?;
+        // two halves: both for her, or each for its own
+        let both = self.def(card).r.split && x.count_ones() > 1;
+        if both && (!self.is_solo(i, p) || self.is_human(p) && !self.choose_may(p, &format!("Aim both halves at {}?", self.def(self.bf[i].card).name), Some(card), |_| true)) { return None }
+        Some(self.bf[i].id)
     }
     /// "Copy that spell for each other creature you control that the spell could target": the copies resolve first.
     pub(super) fn solo_copies(&mut self, p: u8, card: CardId, x: i32) {
@@ -92,7 +101,7 @@ impl Game {
     pub(super) fn protect_one(&mut self, p: u8, card: CardId, id: u32) {
         let r = &self.def(card).r;
         let Some(i) = self.idx(id) else { return };
-        self.bf[i].tkw |= r.protect.0;
+        self.bf[i].lend(r.protect.0, false);
         if r.protect_counters > 0 { self.add_counters(i, r.protect_counters) }
         if !r.protect_do.is_empty() { self.protect_extra(p, card, id) }
     }
