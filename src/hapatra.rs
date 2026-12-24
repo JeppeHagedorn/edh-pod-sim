@@ -514,6 +514,10 @@ impl Game {
             }
             Fx::Infest { f } => {
                 if self.infested < 2000 && self.spare_target(me, c.n as u32) && self.loop_from(me, c.src.card) { self.infested += 1000; return }
+                // the target is chosen as the trigger goes on the stack: what enters by another trigger of the same death isn't there yet
+                // (`c.n`: the first id that was free then)
+                let first = c.n as u32;
+                if first > 0 { for m in self.bf.iter().filter(|m| m.id >= first) { c.used.push(m.id) } }
                 let mut ids = self.wane_targets(me, 1, f, c);
                 // without an end the same tokens would come and go for ever: enough of it
                 if self.infested % 1000 >= 48 {

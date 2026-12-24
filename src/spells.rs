@@ -506,7 +506,7 @@ impl Game {
                 let Some(card) = self.idx(c.src.id).and_then(|i| self.bf[i].hidden) else { return };
                 if !self.castable_free(me, card) { return }
                 let go = |g: &mut Game, k: usize| if let (0, Some(i)) = (k, g.idx(c.src.id)) {
-                    let owner = g.bf[i].owner;
+                    let owner = g.bf[i].hid_of;
                     g.bf[i].hidden = None;
                     g.leave(i, How::Sacrifice);
                     g.cast_free(me, card, owner, After::Graveyard, false, false);

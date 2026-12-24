@@ -899,3 +899,15 @@ fn a_drain_takes_out_one_of_two_who_are_almost_dead() {
     t.0.settle();
     assert_eq!((1..3).filter(|&q| !t.0.pl[q].alive).count(), 1);
 }
+#[test]
+fn blowfly_aims_before_the_next_token_is_there() {
+    // one Snake dies: Hapatra's new one enters by a trigger of the same death and can't be the target; Hapatra herself is the only one
+    let mut t = h(0);
+    commander(&mut t);
+    t.put(0, "Blowfly Infestation", 1);
+    t.put(0, "Blood Artist", 1);
+    let s = t.put(0, "Snake 1/1", 1);
+    minus(&mut t, s, 1, 0);
+    assert!(!t.0.over);
+    assert!(t.0.bf.iter().filter(|m| m.ctrl == 0 && m.card == t.c("Snake 1/1")).count() >= 1);
+}

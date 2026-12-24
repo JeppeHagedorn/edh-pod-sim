@@ -126,6 +126,7 @@ impl Game {
                 let best = |g: &Game| { let v = |k: usize| g.want(me, seen[k]) + g.combo_gain(me, seen[k]); (0..seen.len()).max_by(|&a, &b| v(a).total_cmp(&v(b))) };
                 if let (Some(k), Some(i)) = (self.choose_seen(me, "Hide which of these cards?", Some(c.src.card), false, &seen, |_, _| true, best), self.idx(c.src.id)) {
                     self.bf[i].hidden = Some(seen.remove(k));
+                    self.bf[i].hid_of = me;
                 }
                 self.to_bottom(me, seen);
             }

@@ -935,3 +935,16 @@ fn the_creatures_that_pay_for_the_loop_may_draw_until_the_boards_are_gone() {
     assert_eq!((t.n(1, GOBLIN), t.n(2, GOBLIN), t.n(3, GOBLIN)), (0, 0, 0));
     assert!(t.0.pl[0].alive && t.0.pl[0].library.len() >= 5, "{}", t.0.pl[0].library.len());
 }
+#[test]
+fn watcher_under_another_player_gives_the_card_to_its_owner() {
+    let mut t = b(2);
+    library(&mut t, 0, &["Panharmonicon", "Snow-Covered Plains", "Snow-Covered Plains", "Snow-Covered Plains"]);
+    // player 1's Watcher, reanimated by player 0: it hides a card of player 0's
+    let c = t.c("Watcher for Tomorrow");
+    let w = t.0.enter(c, 1, 0, 0, false, false, None);
+    t.0.settle();
+    let i = t.0.idx(w).unwrap();
+    assert!(t.0.bf[i].hidden.is_some());
+    t.0.kill(i);
+    assert_eq!((in_hand(&t, 0, "Panharmonicon"), in_hand(&t, 1, "Panharmonicon")), (1, 0));
+}

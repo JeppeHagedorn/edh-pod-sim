@@ -86,7 +86,7 @@ fn conserved(slugs: [&str; 4], seeds: std::ops::Range<u64>) {
                     let q = &g.pl[p as usize];
                     if !q.alive { continue }
                     let bf = g.bf.iter().filter(|m| m.owner == p && !g.def(m.orig.unwrap_or(m.card)).token && !m.myriad && !m.copy).count();
-                    let hid = g.bf.iter().filter(|m| m.owner == p && m.hidden.is_some()).count();
+                    let hid = g.bf.iter().filter(|m| m.hid_of == p && m.hidden.is_some()).count();
                     let known = bf + hid + q.hand.len() + q.library.len() + q.gy.len() + g.pl.iter().flat_map(|o| &o.exile).filter(|e| e.owner == p).count() + q.cmd_zone as usize + q.partner_zone as usize;
                     trail.push((known, q.life));
                     // cards exiled for good (unplayed impulse draws, Breaching Dragonstorm) are the only leak

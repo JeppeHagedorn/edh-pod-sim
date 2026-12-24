@@ -98,6 +98,8 @@ pub struct Perm {
     /// what happens to it at the next end step
     pub until: Option<How>,
     pub hidden: Option<CardId>,
+    /// and whose card that is (whoever controlled the permanent then; it may be somebody else's)
+    pub hid_of: u8,
     /// Cursed Mirror: the real card, back at end of turn
     pub orig: Option<CardId>,
     // until end of turn
@@ -2380,7 +2382,7 @@ impl Game {
         let tapped = tapped || self.law_taps(ctrl, def.types) || self.any.guile && cast && def.types & CREATURE != 0 && self.bf.iter().any(|m| m.ctrl != ctrl && !m.blank && self.def(m.card).r.cast_tapped);
         let mut m = Perm {
             id, card, owner, ctrl, tapped: tapped || def.r.tapped, sick: true, counters: 0, charge: 0, dmg: 0,
-            deathtouched: false, attached: 0, attacking, attacked: false, myriad, copy: as_copy.is_some(), until: as_copy.flatten(), hidden: None, orig: face_down, tp: 0,
+            deathtouched: false, attached: 0, attacking, attacked: false, myriad, copy: as_copy.is_some(), until: as_copy.flatten(), hidden: None, hid_of: owner, orig: face_down, tp: 0,
             tt: 0, tkw: if haste { HASTE } else { 0 }, tbase: None, tsub: 0, base: [0, 0], p: 0, t: 0, kw: 0, subs: 0, types: def.types, blank: false, x, used: 0, crewed: false, exiled: vec![],
             // --- giada
             // --- sai
@@ -2512,7 +2514,7 @@ impl Game {
             if let Some(k) = self.choose_seen(ctrl, "Exile which card from your graveyard?", Some(card), false, &gy, |g, k| g.fits(f, &g.card_view(k, ctrl), ctrl, 0), best) {
                 let card = self.pl[ctrl as usize].gy.remove(k);
                 say!(self, "    exiles {} from the graveyard", self.def(card).name);
-                self.bf[i].hidden = Some(card);
+                (self.bf[i].hidden, self.bf[i].hid_of) = (Some(card), ctrl);
             }
         }
         // --- borg
@@ -2741,7 +2743,7 @@ impl Game {
         // --- brago
         if let (Some(k), true) = (m.hidden, self.def(card).r.hidden_to_hand) {
             say!(self, "    {} to hand", self.def(k).name);
-            self.pl[o].hand.push(k);
+            self.pl[m.hid_of as usize].hand.push(k);
         }
         if m.attached != 0 && self.def(m.card).r.equip.as_ref().is_some_and(|q| q.doom) && self.idx(m.attached).is_some() { self.doomed.push(m.attached) }
         // --- hapatra
@@ -3754,7 +3756,7 @@ impl Game {
                 let best = |g: &Game| (0..seen.len()).max_by_key(|&k| if g.def(seen[k]).cost.x > 0 { 0 } else { g.def(seen[k]).mv });
                 if let Some(k) = self.choose_seen(me, "Hide which of these cards?", Some(c.src.card), false, &seen, |_, _| true, best) {
                     let card = seen.remove(k);
-                    if let Some(i) = self.idx(c.src.id) { self.bf[i].hidden = Some(card) }
+                    if let Some(i) = self.idx(c.src.id) { (self.bf[i].hidden, self.bf[i].hid_of) = (Some(card), me) }
                 }
                 self.to_bottom(me, seen);
             }
