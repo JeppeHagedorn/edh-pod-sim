@@ -3,7 +3,7 @@
 python3 tools/build_site.py && python3 -m http.server -d site
 """
 import hashlib, json, pathlib, shutil, subprocess
-from brackets import rules
+from brackets import conflict, refused, rules
 from shown import shown
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 subprocess.run(["cargo", "build", "--release", "--lib", "--target", "wasm32-unknown-unknown", "--config", "profile.release.debug=0"], cwd=ROOT, check=True)
@@ -18,7 +18,8 @@ missing = {n for _, t in decks for d in [json.loads(t)] for n in [*d["cards"], d
 if missing: raise SystemExit(f"no image for {sorted(missing)}: run tools/images.py")
 for s, t in decks:
     d, floor = json.loads(t), rules(s)["floor"]
-    if not (d.get("bracket_why") and floor <= d.get("bracket", 0) <= 5): raise SystemExit(f"{s}: needs a bracket from {floor} up and a bracket_why (tools/brackets.py {s})")
+    if refused(s, d, floor): raise SystemExit(f"{s}: {refused(s, d, floor)} (tools/brackets.py {s})")
+    if conflict(s, floor): print(f"{s}: {conflict(s, floor)}; the owner's word stands")
 b = json.loads((ROOT / "data/brackets.json").read_text())
 brackets = dict(source=b["source"], brackets=[{k: x[k] for k in ("n", "name", "about")} for x in b["brackets"]], changers=[c.split(" // ")[0] for c in b["game_changers"]["cards"]])
 (out / "site.json").write_text(json.dumps(dict(oracle=(ROOT / "data/oracle.json").read_text(), maps=data("cards"), decks=decks, images=images, brackets=brackets, synergy={k: json.loads(t) for k, t in data("synergy") if k in shown(ROOT)})))

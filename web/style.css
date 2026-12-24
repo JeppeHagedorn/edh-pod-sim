@@ -50,6 +50,7 @@ footer p{max-width:110ch}
 #tiers summary{cursor:pointer;min-height:44px;display:list-item;line-height:44px;font-weight:700;width:fit-content}
 #tiers dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;margin:4px 0 12px;align-items:start}
 #tiers dd{margin:0}
+#tiers p+p{margin-top:10px}
 #roster button{background:none;border:0;padding:6px 2px;min-height:0;display:grid;justify-items:center;gap:5px;font-size:14px;line-height:1.1;color:var(--dim);border-radius:10px}
 #roster img{width:58px;height:58px;border-radius:50%;object-fit:cover;border:3px solid #0000}
 #roster span{max-width:100%;overflow:hidden;text-overflow:ellipsis}

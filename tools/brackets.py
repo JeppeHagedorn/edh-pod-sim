@@ -3,17 +3,20 @@
 
 python3 tools/brackets.py [DECK...]          what the rules alone demand, how fast the deck is (data/speed.json), a proposal, and the bracket it has
 python3 tools/brackets.py --measure [DECK...] plays the games for data/speed.json (-n per deck in the field, --jobs threads; about half an hour for every deck)
+python3 tools/brackets.py --try [DECK...]    the deck among the others of bracket 3 and of bracket 4 (--in 2,3), -n games each (3000): which one gives it an even share?
 python3 tools/brackets.py --within           win rates inside each bracket (-n games per bracket, --jobs threads)
 python3 tools/brackets.py --spellbook DECK   asks Commander Spellbook for two-card combos that data/brackets.json doesn't list yet (sends the card names)
 python3 tools/brackets.py --refresh          takes the list of Game Changers from Scryfall and says what changed
 
 A deck's bracket is a judgement: "bracket" and "bracket_why" in data/decks/DECK.json, written by hand, never below what the rules demand.
+What the owner of the decks has said stands above all measurements ("decided" in data/brackets.json); what is only assumed is marked there too.
 """
-import argparse, collections, csv, datetime, json, math, pathlib, random, re, subprocess, sys, tempfile, urllib.request
+import argparse, collections, csv, datetime, itertools, json, math, pathlib, random, re, subprocess, sys, tempfile, urllib.request
 from shown import shown
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PATH, SPEED = ROOT / "data/brackets.json", ROOT / "data/speed.json"
 B = json.loads(PATH.read_text())
+OWNER, ASSUMED = B["decided"]["owner"], B["decided"]["assumed"]
 NAMES = {b["n"]: b["name"] for b in B["brackets"]}
 load = lambda s: json.loads((ROOT / f"data/decks/{s}.json").read_text())
 front = lambda c: c.split(" // ")[0]
@@ -31,7 +34,7 @@ def rules(slug, deck=None, oracle=None):
     fast = [c for c in gc if CHANGERS[front(c)] == "fast mana"]
     extra = [c for c in cards if re.search(r"(?<!they )\btakes? (an|two|three|x) extra turn", text[c], re.I)]
     combos = B["combos"]["decks"].get(slug, [])
-    meant = [c for c in combos if c["intended"]]
+    meant = [c for c in combos if c["intended"] and not c.get("needs")]
     why, ask, floor = [], [], 1
     for b in B["brackets"]:
         broken = []
@@ -43,10 +46,23 @@ def rules(slug, deck=None, oracle=None):
         if not broken: break
         floor, why = b["n"] + 1, broken
     for c in combos:
-        if c["intended"] is None: ask.append(f"bracket 4 if meant as a combo: {' + '.join(c['cards'])} ({c['why']})")
+        if c["intended"] is None and not c.get("needs"): ask.append(f"bracket 4 if meant as a combo: {' + '.join(c['cards'])} ({c['why']})")
     if len(extra) == 1: ask.append(f"one card for an extra turn is fine unless it comes back again and again: {extra[0]}")
     ask += [f"mass land denial? {c}" for c in cards if LANDS.search(text[c])]
     return dict(floor=floor, why=why, ask=ask, changers=gc)
+
+
+def conflict(slug, floor):
+    """The owner's word against the rules, or None."""
+    return f"the owner says {max(OWNER[slug])} at most, the rules demand {floor}" if slug in OWNER and floor > max(OWNER[slug]) else None
+
+
+def refused(slug, deck, floor):
+    """Why a deck can't have the bracket in its file, or None. The owner's word goes first: a conflict with the rules is only printed."""
+    has = deck.get("bracket")
+    if slug in OWNER and has not in OWNER[slug]: return f"the owner has said bracket {' or '.join(map(str, OWNER[slug]))}, the file says {has}"
+    if not has or has > 5 or has < floor and not conflict(slug, floor): return f"needs a bracket from {floor} up"
+    return None if deck.get("bracket_why") else "no bracket_why"
 
 
 def proposal(slug, floor, speed):
@@ -90,7 +106,25 @@ def measure(slugs, n, jobs):
         res["decks"][s] = dict(alone=alone, field=clock(rows))
         print(f"{s:<10} alone: wins in turn {alone['win_turn']}, first out {alone['first_out']} | field: {res['decks'][s]['field']['win']}%, turn {res['decks'][s]['field']['win_turn']}, first out {res['decks'][s]['field']['first_out']}", flush=True)
         res["decks"] = dict(sorted(res["decks"].items()))
-        SPEED.write_text(re.sub(r"\{\n\s+\"5\"[^}]*\}", lambda m: " ".join(m.group(0).split()), json.dumps(res, indent=1)) + "\n")
+        save(res)
+
+
+def trial(slugs, brackets, n, jobs):
+    """The deck against every three of the other decks of a bracket, each equally often, seats rotated. Into data/speed.json ("among")."""
+    decks, res = {s: load(s).get("bracket") for s in shown(ROOT)}, json.loads(SPEED.read_text())
+    for s in slugs:
+        for b in brackets:
+            field = [x for x in decks if decks[x] == b and x != s]; pods = list(itertools.combinations(field, 3))
+            each = 4 * math.ceil(n / len(pods) / 4)
+            rows = [g for k, f in enumerate(pods) for g in games([s, *f], each, 9_000_001 + 1_000_000 * b + each * k, jobs)]
+            w = sum(g["winner"] == "1" for g in rows) / len(rows)
+            res.setdefault("among", {}).setdefault(s, {})[str(b)] = dict(games=len(rows), win=round(100 * w, 1), field=",".join(field))
+            print(f"{s:<10} among bracket {b} ({', '.join(field)}): {100 * w:.1f} +- {196 * math.sqrt(w * (1 - w) / len(rows)):.1f}% of {len(rows)} games", flush=True)
+    save(res)
+
+
+def save(res):
+    SPEED.write_text(re.sub(r"\{\n\s+\"(5|games)\"[^{}]*\}", lambda m: " ".join(m.group(0).split()), json.dumps(res, indent=1)) + "\n")
 
 
 def within(n, jobs):
@@ -147,28 +181,36 @@ def spellbook(slug):
 
 
 def show(slugs):
-    speed, bad = json.loads(SPEED.read_text())["decks"] if SPEED.exists() else {}, 0
+    data, bad = json.loads(SPEED.read_text()) if SPEED.exists() else {}, 0
+    speed = data.get("decks", {})
     for s in slugs:
         d, r = load(s), rules(s)
         has, p, v = d.get("bracket"), proposal(s, r["floor"], speed), speed.get(s)
-        print(f"{s}: bracket {has} {NAMES.get(has, '(none yet)')} | the rules alone: {r['floor']} or more | proposal {p or '? (--measure)'}")
+        print(f"{s}: bracket {has} {NAMES.get(has, '(none yet)')} | the rules alone: {r['floor']} or more | {f"the owner's word: {' or '.join(map(str, OWNER[s]))} (rules and measurements: {p or '?'})" if s in OWNER else f"proposal {p or '? (--measure)'}"}")
+        if conflict(s, r["floor"]): print(f"    CONFLICT: {conflict(s, r['floor'])}")
+        if s in ASSUMED: print(f"    assumed: {ASSUMED[s]}")
+        for c in B["combos"]["decks"].get(s, []):
+            if c.get("needs"): print(f"    no combo of two cards: {' + '.join(c['cards'])} also needs {c['needs']}")
         for x in r["why"]: print(f"    rule: {x}")
         for x in r["ask"]: print(f"    ask:  {x}")
         if v:
             a, f = v["alone"], v["field"]
             print(f"    alone on the table: wins in turn {a['win_turn']}, by turn 5/6/7/8 {'/'.join(str(a['won_by'][k]) for k in '5678')}% | first opponent out in turn {a['first_out']}")
             print(f"    common field: wins {f['win']}%, in turn {f['win_turn']}, by turn 5/6/7/8 {'/'.join(str(f['won_by'][k]) for k in '5678')}% | takes somebody out in {f['takes_one']}%, first in turn {f['first_out']}")
-        if not has or has < r["floor"] or not d.get("bracket_why"): bad += 1; print("    !! " + ("no bracket_why" if has and has >= r["floor"] else "needs a bracket the rules allow"))
+        for b, x in data.get("among", {}).get(s, {}).items(): print(f"    among bracket {b}: wins {x['win']}% of {x['games']} games ({x['field']})")
+        if refused(s, d, r["floor"]): bad += 1; print(f"    !! {refused(s, d, r['floor'])}")
     return bad
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("decks", nargs="*"); ap.add_argument("-n", type=int, default=0); ap.add_argument("--jobs", type=int, default=2)
+    ap.add_argument("--try", dest="trial", action="store_true"); ap.add_argument("--in", dest="among", default="3,4")
     for k in ("measure", "within", "refresh", "spellbook"): ap.add_argument("--" + k, action="store_true")
     a = ap.parse_args(); decks = a.decks or shown(ROOT)
     if a.refresh: refresh()
     elif a.spellbook: [spellbook(s) for s in decks]
     elif a.measure: measure(decks, a.n or 480, a.jobs)
+    elif a.trial: trial(decks, [int(b) for b in a.among.split(",")], a.n or 3000, a.jobs)
     elif a.within: within(a.n or 3000, a.jobs)
     else: sys.exit(1 if show(decks) else 0)

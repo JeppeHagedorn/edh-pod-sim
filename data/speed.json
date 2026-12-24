@@ -547,5 +547,19 @@
   "satya,borg,ghalta",
   "kastral,wort,sai",
   "kastral,ghalta,borg"
- ]
+ ],
+ "among": {
+  "sidisi": {
+   "3": { "games": 3040, "win": 20.0, "field": "alena,gornog,hermes,loki,satya,wort" },
+   "2": { "games": 3024, "win": 25.4, "field": "borg,ghalta,giada,gisa,irenicus,kastral,lathliss,sai,zaffai" }
+  },
+  "brago": {
+   "3": { "games": 3080, "win": 51.8, "field": "alena,gornog,hermes,loki,satya,sidisi,wort" },
+   "4": { "games": 3000, "win": 28.0, "field": "alexios,hapatra,lightpaws,magar,shigeki" }
+  },
+  "alexios": {
+   "3": { "games": 3080, "win": 50.2, "field": "alena,gornog,hermes,loki,satya,sidisi,wort" },
+   "4": { "games": 3000, "win": 27.2, "field": "brago,hapatra,lightpaws,magar,shigeki" }
+  }
+ }
 }

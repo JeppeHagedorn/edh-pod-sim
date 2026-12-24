@@ -5,11 +5,16 @@
   A choice made as something resolves goes through `try_each` (each option on a copy, best position wins), not a rule per card.
 - Brackets (`tools/brackets.py`, `data/brackets.json`, `data/speed.json`). A new deck gets its own so:
   1. `tools/brackets.py --spellbook DECK` names two-card combos that aren't listed yet (it sends the card names to Commander Spellbook). Put them into `combos` with `intended`: true (the deck is
-     built for it: bracket 4 at least), false (an accident, or a precon as it was sold) or null (only the owner knows; it is then said in `bracket_why`). A commander counts as one of the two cards.
+     built for it: bracket 4 at least), false (an accident, or a precon as it was sold) or null (only the owner knows; it is then said in `bracket_why`).
+     The owner's rule: every nonland card a combo can't do without counts, mana rocks and untappers too (lands and ordinary mana don't). Commander Spellbook lists such things as mere conditions, so go through
+     the steps with the oracle texts; what takes more than the two cards gets `"needs": "what else"` and demands nothing. That a commander counts as one of the cards is our assumption, not the owner's word.
   2. `tools/brackets.py DECK` says what the rules demand (Game Changers, fast mana, combos, extra turns) and which cards to read for mass land denial. `--measure DECK`: speed with nobody in the way
      (`podsim run D,D,D,D --idle 2,3,4`) and against the common field (60 fixed threes of decks).
   3. Judge, and write `"bracket"` and `"bracket_why"` (one or two plain sentences, with the speed) into the deck file. Never below the rules (`build_site.py` refuses); above them for speed, strength or plan.
-     The proposal is only turns and win rate (`FAST`, `STRONG`); it knows neither plan nor how well the pilot plays the deck (Loki and Jon Irenicus too low; Brago's slow loops win all the same).
+     In doubt between two: `--try DECK --in 3,4` plays it among the other decks of each; the bracket where it wins nearer to an even 25% is its own (Brago 52% / 28%: 4; Sidisi 25% in 2, 20% in 3: 2).
+     The proposal is only turns and win rate (`FAST`, `STRONG`); it knows neither plan nor how well the pilot plays the deck (Loki and Jon Irenicus too low; Brago's slow loops win all the same; Magar's 4 and Loki's 3, for his play patterns, are the owner's word).
+  `decided` in `data/brackets.json`: `owner` is the owner's word (the brackets it leaves open, a deck each) and final: never change it, or such a deck's bracket, because of a measurement; the tool prints a conflict with the
+  rules, and the build stops if a deck file says something else. `assumed` is what only we have taken for granted (Alexios' and Satya's combos, counting commanders): the owner may overrule it.
   After an update of the brackets: `--refresh` (Game Changers from Scryfall, says what changed; new ones need their category), the limits by hand from the article. `--within`: win rates inside each bracket.
   The field is drawn from the decks that are shown: with a new deck it is another field, so measure all of them again before comparing. Turns there are a deck's own (`Stats.turns`), not turn / 4 as in
   "last round" of `podsim run` and the page, which counts too few rounds once somebody is out. `tools/check_brackets.mjs`: badges, random pods and ranking on the page.
