@@ -79,7 +79,7 @@
 - A card may be mapped in one file only; lands and rocks that several decks play belong in `common.json`.
 - Mulligan tables need about 80,000 hands per deck: made from 25,000 (default fit) they cost Gornog 3.9 +- 1.5 points and Hermes 2.4 +- 1.7 (far too
   many mulligans); with `--lam 300` they were no better than the plain rule. So most decks have none (magar, loki, irenicus, alena and
-  kastral neither: a table costs some 60,000 CPU seconds a deck with today's pods). Check with `--oldmull 1`.
+  kastral neither: a table would take an estimated 60,000 CPU seconds a deck with today's pods). Check with `--oldmull 1`.
 - Fast builds while mapping: `cargo test --profile quick` (45 s from nothing, seconds after a change). Same games as release.
 - Combos (`src/combos.rs`, "combos" in `data/cards/*.json`): `need` ("Card / Alternative @ zone, zone"; default battlefield; ready = could use a {T} ability), `cost`,
   `if`, `casts` (cards in hand cast for real when it starts: each can be countered, each piece answered), `recast` (a round casts the first piece from the graveyard),
@@ -306,18 +306,19 @@
   - Tried and dropped: any ability with a mana cost in response (no game of 1,000 changed); bounce lands on turn two (Satya -0.40 +- 0.68, Magar -0.20 +- 0.55); Phyrexian Soulgorger only with
     something to sacrifice (Irenicus -0.50 +- 0.71); colours in land searches (-0.30 +- 0.34); Slip Out the Back not on opponents' creatures (-0.20 +- 0.28); Auras at once with Sigarda's Aid
     (Light-Paws -0.50 +- 0.71); the land drop after combat with Moria Marauder (0.00 +- 0.28, 6 games of 1,000 changed); Spell Queller in combat only to block (-0.10 +- 0.44).
-  - Magar, Loki and Irenicus once more, the decks the pilot wins least with (36 lost games read, a few hundred counted: commander on round 3, 3 and 4; about 0.6 lands idle a turn; so no
+  - Magar, Loki and Irenicus once more, the decks the pilot wins least with (lost games read, 120 of each counted: commander on round 3, 3 and 4; about 0.6 lands idle a turn; so no
     single big leak). Repairs: whoever loses a permanent to a theft or an exchange still uses it first (`before_theft`: a sacrifice, Magar's noting); under Rule of Law
     the noted creature's copy is the one spell (`copy_first`); an Equipment moves at most `WORN` times a main phase (Lightning Greaves went to and fro 80 times in a game); a ritual whose
-    mana buys nothing stays in hand (`idle_ritual`); Abyssal Persecutor goes to whoever is out by it, and its holder wants to be rid of it; Humble Defector is given away for
-    the cards (`Card::passes`: 1.8 as a body; +0.83 +- 1.53).
-    All together against the pilot before, fresh seeds: @@NUM@@
+    mana buys nothing stays in hand (`idle_ritual`); Abyssal Persecutor goes to whoever is out by it, and its holder wants to be rid of it.
+    All together against the pilot before, fresh seeds: Magar +0.33 +- 0.61, Loki 0.00 +- 0.65, Irenicus -0.25 +- 0.63 (1,200 each): repairs, not gains.
+    Shigeki's loop, answered, no longer tries to pay for a step it can't afford (`wasted`; a crash, 1 pod in about 60 of a trial version).
   - Tried there and dropped (480 paired games each unless said, points): commander kept out of attacks -2.08 +- 3.41 (Magar), -0.21 +- 2.55 (Irenicus); a noted name worth more -4.58 +- 3.85, a noted creature less
     -1.67 +- 2.70; Magar cast only with something to note +0.83 +- 2.52 / -0.42 +- 3.74 (weak / strong); Irenicus only with something to give -1.25 +- 1.91 / -1.46 +- 2.55; gifts' goad and draw worth half
     as much again -0.62 +- 2.12; their burden lighter -2.50 +- 2.88 / -3.75 +- 2.81, or heavier -1.46 +- 2.86 / -4.17 +- 3.14; Loki only with a theft at once +1.25 +- 3.65, then -0.42 +- 2.33 on 944 fresh games;
     his thefts at home worth more 0.00 +- 1.89, less -0.73 +- 1.79 (960); suspended Greater Gargadon worth its body -1.25 +- 1.29.
+    Humble Defector given away for its cards (1.8 as a body): Loki +0.83 +- 1.53, on 1,800 fresh games -0.44 +- 0.71; Zaffai -0.06 +- 0.76; Magar, who gets it or meets its cards, -0.50 +- 0.45.
   - How far play is the limit there: one seat with Monte Carlo (12 rollouts, 1 round) against three default pilots, light pods, the same seeds: Loki 6 -> 15 of 50, Magar 15 -> 22 of 54, Irenicus 8 -> 11 of 54.
-  - Known and left: Irenicus's creatures fight one that has
+  - Known and left: Loki hardly ever uses Humble Defector (see above); Irenicus's creatures fight one that has
     Archfiend of the Dross's text and would lose its controller the game; cheap artifacts and small creatures held with idle mana (0 to +0.3 as a general rule, see above).
 - Bounce and exile used in full (`src/answers.rs`, tests in `src/tests/answers.rs`; Brago's part in `src/brago.rs`):
   - Within a loop without end (`no_end`; `endless_from`: what entered since) Detention Sphere's cards never come back and Skyclave Apparition leaves no token (`put`: `forever`),

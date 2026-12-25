@@ -393,17 +393,6 @@ fn humble_defector_comes_back() {
     t.0.act(0, on(0, 0, h));
     assert_eq!((ctrl(&t, h), t.0.legal(0, Action::Ability(h, 0, 0))), (Some(0), true));
 }
-/// The pilot gives it away for the cards.
-#[test]
-fn humble_defector_is_used() {
-    let mut t = T::of("loki");
-    t.0.pl[0].hand.clear();
-    t.put(0, "Mountain", 3);
-    let h = t.put(0, "Humble Defector", 1);
-    t.0.pl[0].library = vec![t.c("Mountain"); 20];
-    t.0.main_phase();
-    assert!(ctrl(&t, h) != Some(0));
-}
 #[test]
 fn games_with_loki_are_sound() {
     conserved(["loki", "lightpaws", "giada", "wort"], 300..312);
