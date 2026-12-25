@@ -364,3 +364,15 @@ fn a_cyberman_with_exchanged_words() {
 fn the_game_with_the_cyberman() {
     seat::plays_in(["irenicus", "hermes", "loki", "magar"], 2, 900118, Auto::Random(Rng(900118)), 1);
 }
+
+// ---- what a spell was paid with
+#[test]
+fn the_log_says_what_was_sacrificed_for_mana() {
+    let mut t = at("loki", &["Mountain"; 5]);
+    t.put(0, "Treasure", 1);
+    t.hand(0, "Oliphaunt");
+    t.0.log = Some(vec![]);
+    t.cast(0);
+    let log = t.0.log.as_ref().unwrap().join("\n");
+    assert!(log.contains("cast Oliphaunt for 6") && log.contains("sacrifices 1 Treasure for mana"), "{log}");
+}

@@ -261,6 +261,7 @@ impl Game {
         self.take(p, f);
         self.use_discounts(p, &v);
         say!(self, "  cast {} for {}", self.def(h).name, cost.mv());
+        self.say_burnt(p);
         self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: None, warned: false });
         let countered = self.countered(p, h, 0);
         self.on_cast(v, p, 0);

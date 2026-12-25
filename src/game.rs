@@ -807,6 +807,8 @@ pub struct Game {
     lone: Option<(CardId, u32)>,
     /// opponents answer only with what takes the target away
     snatch: bool,
+    /// for the log: what the last payment sacrificed for mana (`say_burnt`)
+    burnt: Vec<CardId>,
     /// on a copy: how this permanent has left the battlefield (`last_moment`)
     pub(crate) parted: Option<(u32, Option<How>)>,
     /// combat damage is being dealt
@@ -1048,7 +1050,7 @@ impl Game {
             // --- xyris
             step_draw: None, wondrous: false, husk_now: false, aim_sel: None,
             // --- loki
-            aimed: false, lone: None, snatch: false, parted: None, hitting: false,
+            aimed: false, lone: None, snatch: false, burnt: vec![], parted: None, hitting: false,
             // --- magar
             searched: (0, 0), tried: 0, deaths: 0, tossed: None, buries: false,
             // --- irenicus
@@ -1072,7 +1074,7 @@ impl Game {
     pub fn shallow(&self) -> Game {
         Game {
             fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, held: None, astray: self.astray, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
-            aimed: false, lone: self.lone, snatch: false, parted: None, hitting: self.hitting,
+            aimed: false, lone: self.lone, snatch: false, burnt: vec![], parted: None, hitting: self.hitting,
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
@@ -2122,6 +2124,7 @@ impl Game {
             if self.def(self.bf[i].card).r.mana.iter().any(|a| a.taps_creature) { drums += 1 }
             if self.def(self.bf[i].card).r.mana.iter().any(|a| a.minus) { self.bf[i].counters += 1 }
         }
+        if self.log.is_some() { self.burnt = gone.iter().filter_map(|&id| self.idx(id)).map(|i| self.bf[i].card).collect() }
         for _ in 0..drums { if let Some(&i) = self.drummers(p).first() { self.bf[i].tapped = true } }
         for &id in &gone {
             let v = self.view(self.idx(id).unwrap());
@@ -2354,6 +2357,16 @@ impl Game {
     fn say_energy(&mut self, p: u8, had: i32) {
         let n = self.pl[p as usize].energy;
         if n < had { say!(self, "    {} pays {} energy ({n} left)", self.name(p), had - n) }
+        self.say_burnt(p);
+    }
+    /// What p has just sacrificed to pay (a Treasure): else a spell seems to cost more than there are lands.
+    pub(crate) fn say_burnt(&mut self, p: u8) {
+        let mut l = std::mem::take(&mut self.burnt);
+        while let Some(&c) = l.first() {
+            let n = l.len();
+            l.retain(|&x| x != c);
+            say!(self, "    {} sacrifices {} {} for mana", self.name(p), n - l.len(), self.def(c).name);
+        }
     }
     /// p is about to gain control of permanent `id`: its controller may still do with it what they can (a sacrifice, Magar's noting). False: it is gone.
     pub(crate) fn before_theft(&mut self, id: u32, p: u8, eot: bool) -> bool {
