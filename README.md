@@ -95,7 +95,8 @@ In your seat you decide the opening hand, main phases, attacks, blocks, discards
 searches, optional costs and nearly every other choice, and everything at instant speed: counterspells, saving what is about to
 go, answers to a combo, fights before and after blocks, the end of the others' turns. It asks only when there is a real choice and
 a play you can pay for. You can pass for the turn, until your next turn (what aims at you still asks), or whatever happens; your own
-turn always ends such a pass. Attacks go for players or planeswalkers, and the page keeps to what must, can't or has to pay to attack.
+turn always ends such a pass. After a spell of your own you are asked where a response matters (use a creature that Loki is about to untap,
+sacrifice what your spell is about to kill); with "Hold priority" after each one, before its triggers and before it resolves. Attacks go for players or planeswalkers, and the page keeps to what must, can't or has to pay to attack.
 You crew your Vehicles yourself: before your combat, or when you are attacked. Not possible: Venser returning a spell. The
 pilot taps your mana, orders triggers and runs a loop that you start.
 What can be chosen is lit on the table and in your hand; the suggestion is one click. Keys: Space the main button, H the suggestion, U undo,

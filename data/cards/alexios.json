@@ -40,7 +40,7 @@
 "Rogue's Gloves": {"equip": {"cost": "{2}"}, "trig": [{"on": "hit", "f": "bearer", "do": [{"do": "draw"}]}], "play": "always draws", "value": 2.8},
 "Ruby Medallion": {"less": {"f": "red"}, "value": 3},
 "Shadowspear": {"equip": {"cost": "{2}", "p": 1, "t": 1, "kw": "trample lifelink"}, "act": [{"cost": "{1}", "do": [{"do": "strip_keywords", "kw": "hexproof indestructible"}]}], "value": 2.4, "play": "the pilot sees no gain in its {1} ability by itself, so it is practically never used"},
-"Siege Smash": {"kw": "uncounterable", "trick": true, "pick_one": [[{"do": "remove", "how": "destroy", "to": "artifact opp"}], [{"do": "aim_fighter", "fx": [{"do": "pump", "p": 3, "t": 2, "kw": "trample", "to": "it"}]}]], "value": 1.6, "note": "split second only stops counterspells, not other responses", "play": "cast in combat or at the end of a turn; the artifact is always an opponent's"},
+"Siege Smash": {"kw": "uncounterable", "split_second": true, "trick": true, "pick_one": [[{"do": "remove", "how": "destroy", "to": "artifact opp"}], [{"do": "aim_fighter", "fx": [{"do": "pump", "p": 3, "t": 2, "kw": "trample", "to": "it"}]}]], "value": 1.6, "note": "split second stops counterspells, copies and responses to its cast triggers, but what it destroys can still be used or saved as it resolves", "play": "cast in combat or at the end of a turn; the artifact is always an opponent's"},
 "Silent Arbiter": {"one_fighter": true, "value": 1},
 "Simian Spirit Guide": {"act": [{"zone": "hand", "exile_self": true, "do": [{"do": "add_mana", "n": 1, "c": "R"}]}]},
 "Smoke": {"one_untap": true, "value": 1.5},

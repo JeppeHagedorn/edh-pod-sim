@@ -196,7 +196,7 @@ impl Game {
     /// who tries it (`depth` 1), whose hand is known.
     pub(super) fn copy_window(&mut self) {
         let Some(top) = self.stack.last().copied() else { return };
-        if self.depth > 1 { return }
+        if self.depth > 1 || self.split_second() { return }
         let mut all = self.opps(top.ctrl);
         if self.depth > 0 { all.clear() }
         all.insert(0, top.ctrl);

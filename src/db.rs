@@ -2156,6 +2156,8 @@ pub struct Rules {
     /// the card does nothing here
     pub blank: bool,
     pub kw: Kw,
+    /// nobody responds while it is on the stack (`Game::split_second`)
+    pub split_second: bool,
     pub spell: Vec<Fx>,
     pub trig: Vec<Trig>,
     pub act: Vec<Act>,

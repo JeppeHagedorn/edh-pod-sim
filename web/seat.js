@@ -1,7 +1,7 @@
 // A person's seat: every question of the engine (`Ask` in src/human.rs) at the table. What can be chosen is lit on the
 // battlefield, in the hand or in a sheet of cards, and the panel below has the question, its buttons and the pilot's suggestion.
-// The answer is one move: {act}, {pick} or {same}, {attack}, {block}, {pass}.
-export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules, label, deckArt, send, undo, read, redraw, fights }) {
+// The answer is one move: {act}, {pick} or {same}, {attack}, {block}, {pass}; {hold} answers nothing: it is the switch for one's own spells.
+export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules, label, deckArt, send, undo, read, redraw, fights, held }) {
   const dock = $("#dock"), sheet = $("#sheet");
   let A = null, S = null, me = 0, U = {}, at = 0, past = [], tiles = new Map(), mats = new Map(), N = 0, touch = false, nav = false;
   const count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -32,7 +32,8 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     const t = c.kind === "ability" && c.more ? (own ? c.more : `${cname(c.card)}: ${c.more}`) : `${v}${n}${c.more ? (own || c.kind === "equip" ? ` ${c.more}` : ` (${c.more})`) : ""}`;
     return (t[0].toUpperCase() + t.slice(1)) + (p ? `, ${p}` : "");
   }
-  const passWord = () => ({ main1: "Go to combat", main2: "End turn", tricks: /before blocks/.test(A.title) ? "On to blocks" : "On to damage", end: "Do nothing", respond: "Let it happen" })[A.when] ?? "Pass";
+  const own1 = () => /: respond first\?$/.test(A.title);
+  const passWord = () => ({ main1: "Go to combat", main2: "End turn", tricks: /before blocks/.test(A.title) ? "On to blocks" : "On to damage", end: "Do nothing", respond: own1() ? "Let it resolve" : "Let it happen" })[A.when] ?? "Pass";
 
   // ---- what is lit
   function open(ask, snap, seat, moves) {
@@ -147,6 +148,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     },
     sug: () => hint().go(),
     turn: () => answer({ pass: "turn" }), mine: () => answer({ pass: "mine" }), ever: () => answer({ pass: "all" }),
+    hold: () => answer({ hold: !held() }),
     undo: () => { if (N) { dock.classList.add("busy"); undo(); } },
     back: () => { if (U.only) U.only = null; else U.sel = null; redraw(); },
     clear: () => { U.on = []; U.note = ""; U.to = A.ask === "attack" ? forced() : new Map(); U.sel = U.only = null; redraw(); },
@@ -207,7 +209,8 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     const h = sug && hint(), over = h && !h.pass && !h.quiet;
     const own = S.active === me;
     const pass = A.ask === "act" && !U.sel || A.ask === "attack" ? (A.ask === "act" && A.when === "main2" ? "" : btn("turn", own ? "End turn" : "Pass this turn", "low", "E")) + btn("mine", own ? "To my next turn" : "To my turn", "low", "", ' title="What aims at you still asks"')
-      + (A.when === "respond" ? btn("ever", "To my turn, no matter what", "low", "", ' title="Not asked about what aims at you either"') : "") : "";
+      + (A.when === "respond" && !own1() ? btn("ever", "To my turn, no matter what", "low", "", ' title="Not asked about what aims at you either"') : "")
+      + (A.ask === "act" && (own || held()) ? `<button data-do="hold" class="low hold" aria-pressed="${held()}" title="${held() ? "On: after each spell you cast you are asked before it resolves" : "Off: you are asked about your own spells only where a response matters"}">Hold priority</button>` : "") : "";
     return `<div class="panel">${about != null ? `<button class="about" data-read="${esc(cname(about))}" data-card="${esc(cname(about))}" aria-label="Read ${esc(cname(about))}"><img src="${img(cname(about), "small")}" alt="${esc(cname(about))}"></button>` : ""}
       <div class="q"><div class="t"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div><div class="side">${about == null ? pass : ""}${btn("undo", "Undo", "low", "U", N ? "" : " disabled")}</div>${list ? `<div class="list">${list}</div>` : ""}
       <div class="acts">${main}${over ? `<button data-do="sug" class="sug" title="${esc(h.text.replace(/\{(\w)\}/g, "$1"))} (what the pilot would do: H)"><span>Suggested: ${rules(h.text)}</span>${kbd("H")}</button>` : ""}${more}${about == null ? "" : pass}</div></div></div>`;
@@ -225,7 +228,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       const loose = [...g].filter(([k]) => k[0] === "x").map(([, [c]]) => `<button data-act="${c.i}" data-card="${esc(cname(c.card))}">${rules(c.how[0].toUpperCase() + c.how.slice(1))}</button>`).join("");
       const floats = S.pl[me].pool.some((n) => n > 0) && /^main/.test(A.when), lit = floats ? `You have unspent mana${g.size ? "" : ", but nothing to spend it on"}. It is lost when you move on.` : g.size ? "Lit cards can be used." : "", own = S.active === me, name = esc(label(S.active));
       const [t, sub] = { main1: ["Your main phase", lit], main2: ["Your second main phase", lit], tricks: ["Combat", /before blocks/.test(A.title) ? "Before anyone blocks: any tricks?" : "Before damage: any tricks?"], end: [own ? "End of your turn" : `End of ${name}'s turn`, "Last chance before the next turn."], respond: ["Do you respond?", ""] }[A.when] ?? ["Your move", lit];
-      return panel({ title: A.title ? say(A.title) : t, sub: A.title && A.when === "respond" ? "Respond, or let it happen?" : sub, list: loose, about: A.card,
+      return panel({ title: A.title ? say(A.title) : t, sub: A.title && A.when === "respond" ? own1() ? "What you do now happens before it." : "Respond, or let it happen?" : sub, list: loose, about: A.card,
         main: btn("main", passWord(), `main${hint().pass ? " hinted" : ""}`, "Space") });
     },
     pick() {
