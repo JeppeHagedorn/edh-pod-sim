@@ -48,15 +48,19 @@ fn plays(seed: u64, auto: Auto, stops: usize) -> Game {
     let (pod, seat) = pod(seed);
     plays_in(pod, seat, seed, auto, stops)
 }
-pub(super) fn plays_in(pod: [&str; 4], seat: u8, seed: u64, auto: Auto, stops: usize) -> Game {
-    let mut g = table(&pod, seed, seat, vec![], Some(auto));
+pub(super) fn plays_in(pod: [&str; 4], seat: u8, seed: u64, auto: Auto, stops: usize) -> Game { plays_from(pod, seat, seed, auto, stops, first()) }
+/// `HOLD=1`: the person is asked after each spell of their own.
+fn first() -> Vec<Move> { if std::env::var("HOLD").is_ok() { vec![Move::Hold(true)] } else { vec![] } }
+fn plays_from(pod: [&str; 4], seat: u8, seed: u64, auto: Auto, stops: usize, first: Vec<Move>) -> Game {
+    let n = first.len();
+    let mut g = table(&pod, seed, seat, first, Some(auto));
     let h = g.human.take().unwrap();
     let (asks, log) = (h.auto.unwrap().1, g.log.clone().unwrap());
-    assert_eq!(asks.len(), h.moves.len(), "seed {seed}");
+    assert_eq!(asks.len() + n, h.moves.len(), "seed {seed}");
     asks.iter().for_each(sound);
     let step = (asks.len() / stops.max(1)).max(1);
     for k in (0..asks.len()).step_by(step) {
-        let r = table(&pod, seed, seat, h.moves[..k].to_vec(), None).human.unwrap();
+        let r = table(&pod, seed, seat, h.moves[..k + n].to_vec(), None).human.unwrap();
         assert_eq!(r.ask.as_ref(), Some(&asks[k]), "seed {seed}, question {k}");
         assert_eq!(r.log[..], log[..r.log.len()], "seed {seed}, question {k}");
         assert_eq!(r.snaps.len(), r.log.len() + 1);
@@ -78,6 +82,22 @@ fn following_the_hints() {
 #[test]
 fn any_legal_answer() {
     for seed in 100..134 { plays(seed, Auto::Random(Rng(seed)), 4); }
+}
+#[test]
+fn holding_priority() {
+    // one question more for a spell: the same games again from their moves, whatever is answered
+    let mut own = 0;
+    for seed in 0..6 {
+        for auto in [Auto::Hints, Auto::Random(Rng(seed))] {
+            let seat = (seed % 4) as u8;
+            let mut pod = ["loki", "zaffai", "wort", "giada"];
+            pod.swap(0, seat as usize);
+            plays_from(pod, seat, seed, auto.clone(), 4, vec![Move::Hold(true)]);
+            let g = table(&pod, seed, seat, vec![Move::Hold(true)], Some(auto));
+            own += g.human.unwrap().auto.unwrap().1.iter().filter(|a| matches!(a, Ask::Act { title, .. } if title.ends_with(": respond first?"))).count();
+        }
+    }
+    assert!(own > 20, "{own}");
 }
 #[test]
 fn mulligan_by_hand() {
@@ -173,7 +193,7 @@ fn many_seats() {
             let (pod, seat) = pod(seed);
             let a = if auto { Auto::Random(Rng(seed)) } else { Auto::Hints };
             let t = std::time::Instant::now();
-            let Ok(g) = std::panic::catch_unwind(|| table(&pod, seed, seat, vec![], Some(a.clone()))) else { bad.push(seed); continue };
+            let Ok(g) = std::panic::catch_unwind(|| table(&pod, seed, seat, first(), Some(a.clone()))) else { bad.push(seed); continue };
             if t.elapsed().as_secs() > 1 { println!("seed {seed} {pod:?} seat {seat}: {:.1?}, {} turns", t.elapsed(), g.turn) }
             let asks = g.human.unwrap().auto.unwrap().1;
             most = most.max(asks.len());

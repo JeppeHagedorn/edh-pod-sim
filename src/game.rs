@@ -3237,7 +3237,15 @@ impl Game {
         let Some(i) = self.idx(id) else { return };
         let q = self.bf[i].ctrl;
         if self.snatch && !self.is_human(q) { if self.depth == 0 { let _ = self.escape(i) || self.flicker_away(id); } return }
-        if self.is_human(q) { return if !self.sweep { self.human_rescue(q, &[id], None) } }
+        if self.is_human(q) {
+            // (somebody's Loki takes it for the turn: used or sacrificed first?)
+            if let Some(p) = self.stack.last().map(|s| s.ctrl).filter(|_| self.snatch) {
+                let thief = self.bf.iter().find(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Seize)))).map(|m| (m.card, p));
+                if let Some(h) = &mut self.human { h.by = thief.or(h.by) }
+                return self.human_rescue(q, &[id], Some(&|g: &mut Game| if let Some(i) = g.idx(id) { g.claim(i, p, true) }))
+            }
+            return if !self.sweep { self.human_rescue(q, &[id], None) }
+        }
         if self.depth == 0 && (self.escape(i) || self.flicker_away(id)) { return }
         if self.depth > 0 || self.perm_value(i) < 5.0 { return }
         if self.any.wear && self.shelter(id, false) { return }
@@ -5374,6 +5382,7 @@ impl Game {
                     let home = std::mem::take(&mut self.rebuffed);
                     if steals || caught {} else if matches!(f, From::Cmd | From::Partner) { self.go_home(p, card) } else if home && !flash { self.pl[owner as usize].hand.push(card) } else if exile { self.pl[owner as usize].gone.push(card) } else if !flash { self.to_gy(owner, card) } else { self.pl[owner as usize].gone.push(card) }
                     self.on_cast(v, p, x);
+                    self.own_window(p, true, false, aimed);
                     self.settle();
                     self.on_cast_copies(p, card, x, before, paid);
                     if self.any.solo { self.solo_copies(p, card, x) }
@@ -5383,10 +5392,12 @@ impl Game {
                     return;
                 } else {
                     self.on_cast(v, p, x);
+                    self.own_window(p, true, true, aimed);
                     self.settle();
                     if self.over || !self.pl[p as usize].alive { self.stack.pop(); return }
                     self.on_cast_copies(p, card, x, before, paid);
                     if self.any.solo { self.solo_copies(p, card, x) }
+                    self.own_window(p, false, true, aimed);
                     if d.types & (INSTANT | SORCERY) != 0 { self.copy_window() }
                     if self.depth == 0 && !self.deck(p).combos.is_empty() { self.break_chain(p, card, x) }
                     let top = self.stack.pop();

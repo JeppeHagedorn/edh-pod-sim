@@ -257,6 +257,7 @@ impl Game {
         self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: None });
         let countered = self.countered(p, h, 0);
         self.on_cast(v, p, 0);
+        self.own_window(p, true, !countered, false);
         self.settle();
         if countered {
             let exile = self.countered_by.take().is_some_and(|b| b.1);
@@ -267,6 +268,7 @@ impl Game {
         }
         if self.over || !self.pl[p as usize].alive { self.stack.pop(); return }
         self.on_cast_copies(p, h, 0, before, 0);
+        self.own_window(p, false, true, false);
         self.copy_window();
         self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return }

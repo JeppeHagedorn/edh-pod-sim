@@ -180,6 +180,7 @@ aside{overflow:auto;min-height:0;background:#17100c;scrollbar-width:thin}
 .sug{display:flex;align-items:center;max-width:400px;height:auto;min-height:40px;text-align:left;line-height:1.2;border-style:dashed;border-color:#8a6f56}
 .sug span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal}
 kbd{font:700 11px/1 var(--ui);opacity:.6;margin-left:7px;border:1px solid;border-radius:3px;padding:1px 4px}
+.hold::before{content:"";display:inline-block;width:14px;height:14px;margin-right:7px;vertical-align:-1px;border:2px solid currentColor;border-radius:3px}.panel .hold[aria-pressed=true]{color:var(--ink)}.hold[aria-pressed=true]::before{background:var(--hot);border-color:var(--hot)}
 .same{font-size:15px;min-height:40px}.same input{min-height:0;width:20px;height:20px;accent-color:var(--hot)}
 .opt{display:inline-flex;align-items:center;gap:8px;text-align:left}
 .list button.opt{padding:0 10px 0 0;overflow:hidden}
@@ -314,6 +315,7 @@ dialog .head{display:flex;justify-content:space-between;align-items:center;gap:1
   /* the table needs the room more than a hand that has no part in the question */
   .asking .hand.idle{display:none}
   .side button{min-height:42px}
+  .side:has(.hold) button{padding:0 6px;font-size:14px}.side .hold::before{width:11px;height:11px;margin-right:5px}
   .q h3{font-size:19px}
   .list{max-height:26dvh}
   .acts .main{min-width:118px}

@@ -416,14 +416,19 @@ async function move(m) {
   G.moves.push(m);
   try { await fetchGame(from); G.peek = false; play(); thinkOn(); } catch (e) { G.moves.pop(); $("#dock").classList.remove("busy"); toast(e.message); } finally { G.busy = false; }
 }
+/** Does the person want to be asked after each spell of their own? */
+const held = () => !!G.moves.findLast((m) => "hold" in m)?.hold;
 async function undo() {
   if (G.busy || !G.moves.length) return; G.busy = true;
-  G.moves.pop();
-  G.tape = G.tape.filter((t) => t[0] <= G.moves.length);
+  // (the switch for one's own spells is among the moves, but it is no answer: it stays as it is)
+  const on = held(), at = G.moves.findLastIndex((m) => !("hold" in m)), n = Math.max(0, at);
+  G.moves.length = n;
+  if (at >= 0 && held() !== on) G.moves.push({ hold: on });
+  G.tape = G.tape.filter((t) => t[0] <= n);
   try { await fetchGame(); G.logged = 0; $("#log").innerHTML = ""; G.prev = null; go(G.log.length); thinkOn(); } catch (e) { toast(e.message); } finally { G.busy = false; }
 }
 Seat = (await import("./seat.js" + V)).makeSeat({
-  $, $$, esc, img, art, face, cname, say, plain, redraw, undo, read, send: move, fights: () => G.fights,
+  $, $$, esc, img, art, face, cname, say, plain, redraw, undo, read, send: move, held, fights: () => G.fights,
   label: (p) => G.label[p],
   deckArt: Object.assign((p) => art(D[G.slug[p]].commander), { waiting: (p, q) => [q.cmd && D[G.slug[p]].commander, q.partner && D[G.slug[p]].partner].filter(Boolean) }),
   rules: Object.assign((s) => pips(esc(s)), { text: (name) => oracle[name]?.text ?? "" }),

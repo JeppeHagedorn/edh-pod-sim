@@ -7,6 +7,7 @@
 //! more: {"act": k}, {"pick": [k...]} (or {"same": [k...]}: the answer to all such questions this turn), {"attack": [[creature, player]...]}, {"block": [[blocker, attacker]...]}: always {ask: hint}; or
 //! {"pass": "turn" | "mine" | "all"} in answer to act and attack: nothing more this turn, or until the person's next turn, but for what
 //! aims at the person ("all": not even that; "turn" or "mine" in answer to such a question: no more of those this turn either).
+//! {"hold": true | false} answers nothing: the same question comes again, and from there on the person is asked (or not) after each spell of their own.
 //! An attack goes for a player, or for a planeswalker: 256 + its id.
 //! The answer to a game: the log and the table after each line (from line `from` on), "first": the table at line `from` as it is now (an
 //! answer may change it without a line), "ask", and "fights": [attacker, [blockers]] at that moment.

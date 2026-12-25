@@ -33,6 +33,9 @@
   that are spread over `respond_sac`, `save`, `respond_protect`, `step_aside`), `human_wipe` (call it before anything that takes many at once), `human_breaks`,
   `human_tricks` (opens only if a play changes the fight, `stirs`), `human_end`. With a person at the table a spell's one target is chosen as it is cast (`declare`), so that
   the question can name it. `cargo test --profile quick how_many_questions -- --ignored --nocapture`: questions a round.
+  One's own spell on the stack: `own_window` (before its cast triggers, after them; `Fx::Seize`, magecraft... wait aside meanwhile). It opens by itself only where a {T} ability can
+  be used that what waits untaps again (`untapped_by`), or where the spell takes away its own target, the person's by now (`last_chance`); with `Move::Hold(true)` ("Hold priority" on the
+  page: a move that answers nothing, so links and undo keep it) after each spell. Not for spells cast free while something resolves. A pilot with Loki uses `best_first` there too (8,000 paired games: 2 differ, no winner).
   `src/tests/seat.rs` plays whole games by the hints and at random (`many_seats` for hundreds, all decks).
   What the pilot does by rules of its own, and what a person gets instead: `find_answer` -> `finders` are offered in `human_rescue` (`peril` makes the hint of the search and of
   the colour; the whole list is shown); `sweep_answers` -> `human_wipe` (damage and toughness are asked about where they are dealt, in `apply`; counters and edicts in

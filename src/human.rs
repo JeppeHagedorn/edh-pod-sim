@@ -33,6 +33,9 @@ pub enum Move {
     /// (blocker, attacker)
     #[serde(rename = "block")]
     Block(Vec<(u32, u32)>),
+    /// no answer: from here on the person is asked (or no longer) after each spell of their own, before it resolves
+    #[serde(rename = "hold")]
+    Hold(bool),
 }
 /// Added to a planeswalker's id where a number below stands for a player.
 pub const WALKER: u32 = 256;
@@ -158,6 +161,8 @@ pub struct Human {
     /// (attacker, planeswalker) for the attack being declared; the total power that the next choice needs
     pub walkers: Vec<(u32, u32)>,
     pub power: i32,
+    /// `Move::Hold`
+    pub hold: bool,
     /// tests: answers by itself, and keeps the questions
     pub auto: Option<(Auto, Vec<Ask>)>,
 }
@@ -167,7 +172,7 @@ pub enum Auto { Hints, Random(Rng),
     Holds }
 impl Human {
     pub fn new(seat: u8, moves: Vec<Move>) -> Human {
-        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, made: false, moved: vec![], by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, auto: None }
+        Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, made: false, moved: vec![], by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, hold: false, auto: None }
     }
 }
 impl Auto {
@@ -255,6 +260,7 @@ impl Game {
     /// The person's next move, or the question: then the game is over as far as everything that still runs is concerned.
     fn decide(&mut self, ask: impl FnOnce(&Game) -> Ask) -> Option<Move> {
         let h = self.human.as_mut()?;
+        while let Some(Move::Hold(on)) = h.moves.get(h.next) { h.hold = *on; h.next += 1 }
         h.next += 1;
         if let Some(m) = h.moves.get(h.next - 1) { return Some(m.clone()) }
         let a = ask(self);
@@ -890,7 +896,7 @@ impl Game {
         let at = self.human.as_ref().map_or(0, |h| h.next);
         let a = self.act_or_pass(p, When::Respond, title, about, acts, hint);
         let turn = self.turn;
-        if let Some(h) = self.human.as_mut().filter(|h| direct && matches!(h.moves.get(at), Some(Move::Pass(_))) && h.next > at) { h.deaf = turn }
+        if let Some(h) = self.human.as_mut().filter(|h| direct && h.next > at && matches!(h.moves.get(h.next - 1), Some(Move::Pass(_)))) { h.deaf = turn }
         a
     }
     fn act_or_pass(&mut self, p: u8, when: When, title: &str, about: Option<CardId>, acts: impl FnOnce(&Game) -> Vec<Action>, hint: impl FnOnce(&Game, &[Action]) -> Action) -> Option<Action> {

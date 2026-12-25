@@ -133,6 +133,142 @@ impl Game {
         }
     }
 
+    // ---- one's own spell
+    /// p's spell is on top of the stack. `waits`: so are the triggers of its cast (in `queue`), above it; else they are done and the spell
+    /// itself is next. `goes`: it will resolve (it wasn't countered). `aimed`: its target was chosen as it was cast.
+    /// A person may respond to it; a pilot whose creature its own Loki is about to untap uses it first.
+    pub(super) fn own_window(&mut self, p: u8, waits: bool, goes: bool, aimed: bool) {
+        if self.depth > 0 || self.over || waits && self.queue.is_empty() { return }
+        let asks = self.is_human(p);
+        if !asks && (!waits || self.active != p || self.person() == Some(p) || !self.any.aims || !self.seizes(p)) { return }
+        let below = if waits { std::mem::take(&mut self.queue) } else { vec![] };
+        let (sacked, fizzled) = (self.sacked.clone(), self.fizzled);
+        for _ in 0..20 {
+            if self.over || !self.pl[p as usize].alive { break }
+            let a = if asks { self.own_answer(p, &below, waits, goes, aimed) } else {
+                let of = self.used_first(p, &below).0;
+                self.best_first(p, &of, &below, goes, aimed)
+            };
+            let Some(a) = a else { break };
+            say!(self, " {} in response:", self.name(p));
+            let before = self.stamp(p);
+            self.act(p, a);
+            if self.stamp(p) == before { break }
+        }
+        (self.sacked, self.fizzled) = (sacked, fizzled);
+        self.queue.splice(0..0, below);
+    }
+    fn own_answer(&mut self, p: u8, below: &[Pending], waits: bool, goes: bool, aimed: bool) -> Option<Action> {
+        if self.skips(p) { return None }
+        // what a play here is good for: something is untapped after it, or goes anyway
+        let ((mut keen, wakes), gone) = if waits { (self.used_first(p, below), None) } else { self.last_chance(p, aimed) };
+        if let Some((id, _)) = gone { for a in self.last_uses(p, &[id]) { if !keen.contains(&a) { keen.push(a) } } }
+        let holds = self.human.as_ref().is_some_and(|h| h.hold);
+        if keen.is_empty() && !holds { return None }
+        let top = *self.stack.last()?;
+        let title = self.own_title(p, &top, below, wakes, gone);
+        let first = keen.clone();
+        self.human_act(p, When::Respond, &title, Some(top.card), |g| {
+            let mut v = first;
+            for a in g.actions(p, true) { if !v.contains(&a) { v.push(a) } }
+            v
+        }, |g, acts| { let v: Vec<Action> = keen.into_iter().filter(|a| acts.contains(a)).collect(); g.best_first(p, &v, below, goes, aimed).unwrap_or(Action::Pass) })
+    }
+    /// "Loki's trigger will untap Humble Defector: respond first?"
+    fn own_title(&self, p: u8, top: &OnStack, below: &[Pending], wakes: Option<u32>, gone: Option<(u32, &str)>) -> String {
+        let spell = self.def(top.card).name.as_str();
+        let what = if let Some((id, how)) = gone { format!("Your {spell} will {how} {}", self.named(id)) }
+        else if below.is_empty() { wakes.map_or(format!("Your {spell} is on the stack"), |id| format!("Your {spell} will untap {}", self.named(id))) }
+        else {
+            let short = |c: CardId| self.def(c).name.split(',').next().unwrap_or("");
+            let prey = top.target.and_then(|t| self.idx(t)).filter(|&i| self.bf[i].types & CREATURE != 0);
+            let thief = below.iter().find(|q| q.ctrl == p && matches!(self.def(q.src.card).r.trig.get(q.idx as usize).and_then(|t| t.fx.first()), Some(Fx::Seize)));
+            match (thief, prey) {
+                (Some(q), Some(i)) if self.bf[i].ctrl != p => format!("{}'s trigger will take {}", short(q.src.card), self.def(self.bf[i].card).name),
+                (Some(q), Some(i)) if self.active == p => format!("{}'s trigger will untap {}", short(q.src.card), self.def(self.bf[i].card).name),
+                _ => {
+                    let mut n: Vec<&str> = vec![];
+                    for q in below { let s = short(q.src.card); if !n.contains(&s) { n.push(s) } }
+                    match (&n[..], wakes) {
+                        ([one], Some(id)) => format!("{one}'s trigger will untap {}", self.named(id)),
+                        ([one], None) => format!("{one}'s trigger is on the stack"),
+                        _ => format!("Triggers of {} are on the stack", n.join(", ")),
+                    }
+                }
+            }
+        };
+        format!("{what}: respond first?")
+    }
+    /// On a copy: the triggers that wait happen, then (`goes`) the spell on top of the stack resolves.
+    fn carry_on(&mut self, below: &[Pending], goes: bool, aimed: bool) {
+        self.queue.extend(below.iter().cloned());
+        self.settle();
+        if !goes || self.over { return }
+        let Some(s) = self.stack.pop() else { return };
+        self.force = s.target;
+        if aimed {
+            if !self.still_aimed(s.ctrl, s.card) { self.force = None; return self.settle() }
+            self.lone = s.target.map(|t| (s.card, t));
+        }
+        let aura = self.force.is_some() && self.def(s.card).r.equip.as_ref().is_some_and(|q| q.aura.is_some());
+        if aura { self.aura_to = self.force.take() }
+        self.resolve_spell_inner(s.ctrl, s.card, s.x, false);
+        (self.force, self.lone) = (None, None);
+        if aura { self.aura_to = None }
+        self.settle();
+    }
+    /// The {T} abilities of p's permanents that can be used now although what waits untaps them again, and the first of these permanents.
+    fn used_first(&self, p: u8, below: &[Pending]) -> (Vec<Action>, Option<u32>) { self.untapped_by(p, None, |g| g.carry_on(below, false, false)) }
+    fn untapped_by(&self, p: u8, only: Option<u32>, then: impl Fn(&mut Game)) -> (Vec<Action>, Option<u32>) {
+        let mut v: Vec<(u32, Action)> = self.actions(p, true).into_iter().filter_map(|a| match a {
+            Action::Ability(id, k, _) if only.is_none_or(|t| t == id) && self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.tap && !a.sac) => Some((id, a)),
+            _ => None,
+        }).collect();
+        if v.is_empty() { return (vec![], None) }
+        let mut g = self.probe();
+        for x in &v { if let Some(i) = g.idx(x.0) { g.bf[i].tapped = true } }
+        then(&mut g);
+        v.retain(|x| g.idx(x.0).is_some_and(|i| g.bf[i].ctrl == p && !g.bf[i].tapped));
+        (v.iter().map(|x| x.1).collect(), v.first().map(|x| x.0))
+    }
+    /// The spell is next: does it untap its target, a permanent of p's (its abilities then), or take it away (and how)?
+    #[allow(clippy::type_complexity)]
+    fn last_chance(&self, p: u8, aimed: bool) -> ((Vec<Action>, Option<u32>), Option<(u32, &'static str)>) {
+        let none = ((vec![], None), None);
+        let Some(t) = self.stack.last().and_then(|s| s.target).filter(|_| aimed) else { return none };
+        let Some(i) = self.idx(t).filter(|&i| self.bf[i].ctrl == p) else { return none };
+        let (card, owner) = (self.bf[i].card, self.bf[i].owner as usize);
+        let mut g = self.probe();
+        g.carry_on(&[], true, true);
+        if g.over { return none }
+        let more = |a: &[CardId], b: &[CardId]| a.iter().filter(|&&c| c == card).count() > b.iter().filter(|&&c| c == card).count();
+        let gone = match g.idx(t) {
+            Some(i) if g.bf[i].ctrl == p => return (self.untapped_by(p, Some(t), |g| g.carry_on(&[], true, true)), None),
+            Some(_) => "give away",
+            None if more(&g.pl[owner].hand, &self.pl[owner].hand) => "return to hand",
+            None if more(&g.pl[owner].gone, &self.pl[owner].gone) => "exile",
+            None => "kill",
+        };
+        (none.0, Some((t, gone)))
+    }
+    /// The play of these that is best made before the rest happens, if it gains something.
+    fn best_first(&self, p: u8, acts: &[Action], below: &[Pending], goes: bool, aimed: bool) -> Option<Action> {
+        if acts.is_empty() { return None }
+        let w = self.weights(p);
+        let after = |a: Action| {
+            let mut g = self.probe();
+            g.act(p, a);
+            g.carry_on(below, goes, aimed);
+            // (and what is untapped then does it once more)
+            let again = acts.iter().take(4).filter(|&&a| matches!(a, Action::Ability(id, ..) if g.idx(id).is_some()) && !g.over && g.legal(p, a)).map(|&a| { let mut h = g.probe(); h.act(p, a); h.settle(); h.score(p, &w) });
+            let v = again.fold(g.score(p, &w), f32::max);
+            v
+        };
+        let base = after(Action::Pass);
+        let best = acts.iter().take(16).map(|&a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0))?;
+        (best.0 > base + 0.05).then_some(best.1)
+    }
+
     // ---- what is about to go
     /// These permanents are about to go (`doom`: how, None: something else): the person's window, if some are theirs.
     pub(super) fn human_wipe(&mut self, me: u8, ids: &[u32], how: Option<How>, kill: &dyn Fn(&mut Game)) {
@@ -150,6 +286,7 @@ impl Game {
         let Some(by) = self.human.as_ref().map(|h| h.by) else { return };
         if kill.is_none() && self.human.as_mut().is_some_and(|h| std::mem::take(&mut h.heard) == ids) { return }
         // (a target given to the spell that is resolving isn't one for the answer)
+        let snatch = std::mem::take(&mut self.snatch);
         let (force, doom, hurt, sweep, src_of, by_spell, by_colors) = (self.force.take(), self.doom, self.hurt, self.sweep, self.src_of, self.by_spell, self.by_colors);
         for _ in 0..20 {
             let left: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == q && !(doom == Some(How::Destroy) && self.bf[i].kw & INDESTRUCTIBLE != 0))).collect();
@@ -158,6 +295,7 @@ impl Game {
             let title = match doom {
                 Some(How::Bounce) => format!("{who} would return {} to hand", self.listed(&left)),
                 Some(h) => format!("{who} would {} {}", match h { How::Destroy => "destroy", How::Exile | How::ExileUntil => "exile", How::Sacrifice => "make you sacrifice", _ => "take away" }, self.listed(&left)),
+                None if snatch => format!("{who} would take {} for the turn", self.listed(&left)),
                 None => format!("{who} is aimed at {}", self.listed(&left)),
             };
             let Some(a) = self.human_answer(q, &title, by.map(|b| b.0), true, |g| g.rescues(q, &left), |g, acts| g.best_rescue(q, &left, &acts[1..], kill)) else { break };
@@ -173,7 +311,7 @@ impl Game {
             let safe = self.any.voltron && left.iter().all(|&x| self.idx(x).map_or(true, |i| self.is_safe(i)));
             if !sac && now != was || safe || self.pl[q as usize].veiled || self.stamp(q) == before { break }
         }
-        self.force = force;
+        (self.force, self.snatch) = (force, snatch);
         if kill.is_some() && !sweep { self.heed(ids) }
         if let Some(h) = &mut self.human { h.by = by }
     }
