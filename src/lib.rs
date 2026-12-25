@@ -2,6 +2,7 @@
 pub mod db;
 pub mod game;
 pub mod pilot;
+pub mod second;
 pub mod human;
 pub mod web;
 #[cfg(test)]

@@ -624,6 +624,8 @@ pub struct Game {
     pub log: Option<Vec<String>>,
     pub stats: Stats,
     pub mc: Option<crate::pilot::Mc>,
+    /// Monte Carlo looks over the shoulder of one seat (src/second.rs)
+    pub second: Option<crate::second::Second>,
     pub over: bool,
     /// Monte Carlo passed in the second main phase: nothing more this turn
     pub passed: bool,
@@ -692,7 +694,7 @@ pub struct Game {
     /// who countered the last spell, and whether it is exiled
     countered_by: Option<(u8, bool)>,
     /// attackers without blockers, while abilities can be used after blocks
-    unblocked: Vec<u32>,
+    pub(crate) unblocked: Vec<u32>,
     /// the end step is about to begin
     pub ending: bool,
     // --- wort
@@ -1033,7 +1035,7 @@ impl Game {
             fog: false, chosen: vec![], no_end: None, endless_from: 0, owing: 0, in_loop: false, crowd: 0, in_combo: false, held: None, astray: false, silent: None, quest: None, chain: false, sure: false, followed: vec![], wake: 0, aside: false, entering: 0, marks: vec![],
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
-            next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], between: None, log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
+            next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], between: None, log: None, stats: Stats::default(), mc: None, second: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
             stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: None, breaking: false, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
@@ -1076,7 +1078,7 @@ impl Game {
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
-            depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), between: None, log: None, stats: self.stats.clone(), mc: self.mc,
+            depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), between: None, log: None, stats: self.stats.clone(), mc: self.mc, second: None,
             tape: None, playout: self.playout, over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, token_copy: None, declaring: self.declaring, snaps: None, human: None,
             stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: self.hunt, breaking: self.breaking, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
@@ -5963,6 +5965,11 @@ impl Game {
         // still the end step: damage and boosts from this turn count
         self.end_step = true;
         self.end_step_instants();
+        self.rest_of_turn()
+    }
+    /// The end of the turn once nobody does anything more in the end step.
+    pub(crate) fn rest_of_turn(&mut self) {
+        let p = self.active;
         self.end_step = false;
         if self.pl[p as usize].alive && !self.over {
             let free = self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.no_max_hand);
@@ -6191,7 +6198,7 @@ impl Game {
         if !self.over && self.pl[p as usize].alive {
             let mut blocks: Vec<(u32, u8, Vec<u32>)> =
                 self.bf.iter().filter_map(|m| m.attacking.filter(|&q| self.pl[q as usize].alive).map(|q| (m.id, q, vec![]))).collect();
-            for q in self.opps(p) { if self.is_human(q) { self.human_blocks(q, &mut blocks) } else { self.choose_blocks(q, &mut blocks) } }
+            for q in self.opps(p) { if self.is_human(q) { self.human_blocks(q, &mut blocks) } else { self.choose_blocks(q, &mut blocks); self.second_blocks(q, &mut blocks) } }
             if self.over { return }
             let tax: i32 = self.bf.iter().filter(|m| m.attacking.is_some() && !m.blank).map(|m| self.def(m.card).r.block_tax).sum();
             if tax > 0 {

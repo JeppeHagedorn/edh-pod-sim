@@ -6,8 +6,13 @@
 //!   podsim watch DECK,DECK,DECK,DECK [--seed S] [...]     one game, play by play
 //!   podsim hands DECK,DECK,DECK,DECK [-n GAMES]           opening hands kept whatever they are, and who won (for tools/mulligans.py)
 //!   podsim cards DECK[,DECK...]                          mapping report
+//!   podsim differ DECK[,DECK,DECK,DECK] [-n GAMES] [--seed S] [--kinds K+K] [--rollouts R] [--rounds K] [--check R] [--check-rounds K] [--without DECK,DECK] [--out FILE] [--same]
+//!       the default pilot's games, and what Monte Carlo would do otherwise in the first deck's seat (one deck: random others)
+//!   podsim split DECK[,DECK,DECK,DECK] --ways main,commander+hold@24/1,full [...]
+//!       the same games with Monte Carlo deciding only those kinds of things (src/lab.rs, src/second.rs; tools/second.py adds up what both write)
 #[global_allocator]
 static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+mod lab;
 use podsim::db::*;
 use podsim::game::*;
 use podsim::pilot::Mc;
@@ -32,6 +37,7 @@ fn real_main() -> Result<(), String> {
     };
     let opt = |k: &str, d: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()).unwrap_or(d.to_string());
     let num = |k: &str, d: &str| opt(k, d).parse::<f64>().map_err(|_| format!("{k}: number expected"));
+    if cmd == "differ" || cmd == "split" { return lab::run(cmd, list, &opt, &|k| args.iter().any(|a| a == k)) }
     let names: Vec<String> = list.split(',').map(String::from).collect();
     let mut slugs = names.clone();
     slugs.sort();

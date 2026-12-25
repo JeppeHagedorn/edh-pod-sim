@@ -866,10 +866,14 @@ impl Game {
     /// A storm turn or dozens of triggers waiting: no trials within trials, nor within playouts.
     fn crowded(&self) -> bool { (self.depth > 0 || self.playout) && (self.bf.len() > 90 || self.stack.len() > 25) }
     /// A choice made as something resolves: each option on a copy, the best position wins (ties: the first).
-    pub fn try_each(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize)) -> usize {
+    #[track_caller]
+    pub fn try_each(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize)) -> usize { self.try_each_at(p, n, go, std::panic::Location::caller()) }
+    pub(crate) fn try_each_at(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize), place: &std::panic::Location) -> usize {
         if n < 2 || self.depth >= 3 || self.tired() || self.crowded() { return 0 }
         let w = self.weights(p);
         let mut best = (f32::MIN, 0);
+        let second = self.asks_second(p);
+        let mut all: Vec<f32> = vec![];
         for k in 0..n {
             let mut g = self.probe();
             g.no_crowd();
@@ -877,7 +881,9 @@ impl Game {
             g.settle();
             let v = g.score(p, &w);
             if v > best.0 + 0.01 { best = (v, k) }
+            if second { all.push(v) }
         }
+        if second { return self.second_choice(p, &all, best.1, place, &go) }
         best.1
     }
 
@@ -1687,16 +1693,20 @@ impl Game {
                     continue;
                 }
             }
-            if a == Action::Pass || self.over { return }
-            if !searches && (self.better_after_combat(p, a) || self.better_kept(p, a) || self.better_copied(p, a) || self.kept_for_attack(p, a)) { return }
-            if !searches && self.attack_first(p, a) {
+            if self.over { return }
+            let a = if a == Action::Pass || !searches && (self.better_after_combat(p, a) || self.better_kept(p, a) || self.better_copied(p, a) || self.kept_for_attack(p, a)) { Action::Pass }
+            else if !searches && self.attack_first(p, a) {
                 self.awaits = match a { Action::Cast(From::Hand(k), _) => Some(self.pl[p as usize].hand[k]), _ => None };
                 if let Action::Ability(..) = a { self.awaits_use = Some(a) }
-                return
-            }
-            let a = self.stack_first(p, a, &r).unwrap_or(a);
-            let a = self.cast_first(p, a, &r).unwrap_or(a);
-            let a = self.host_first(p, a, &r).unwrap_or(a);
+                Action::Pass
+            } else {
+                let a = self.stack_first(p, a, &r).unwrap_or(a);
+                let a = self.cast_first(p, a, &r).unwrap_or(a);
+                self.host_first(p, a, &r).unwrap_or(a)
+            };
+            let a = self.second_main(p, &r, a);
+            if a == Action::Pass { return }
+            (self.awaits, self.awaits_use) = (None, None);
             used.extend(ability(self, a));
             if let Action::Equip(e, _) = a { worn.push(e) }
             self.act(p, a);
@@ -1779,8 +1789,11 @@ impl Game {
         first.score(p, &w) > now.score(p, &w) + EPS
     }
     /// At the end of a turn, everyone but its player may use instants they have the mana for.
-    pub fn end_step_instants(&mut self) {
+    pub fn end_step_instants(&mut self) { self.end_step_but(None) }
+    /// `done`: this player has already acted (in a copy).
+    pub(crate) fn end_step_but(&mut self, done: Option<u8>) {
         for p in self.opps(self.active) {
+            if done == Some(p) { continue }
             if self.is_human(p) { self.human_end(p); continue }
             for _ in 0..5 {
                 if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0 && !self.free_end_step(p)) { break }
@@ -1789,13 +1802,11 @@ impl Game {
                 acts.retain(|&a| !self.grave_waits(p, a));
                 let mut r = self.ranked(p, acts);
                 if self.opps(self.active).first() != Some(&p) { self.save_for_end_step(p, &mut r, EPS) }
-                match r.first() {
-                    Some(&(v, a)) if v > EPS => {
-                        say!(self, " {} at the end of the turn:", self.name(p));
-                        self.act(p, a)
-                    }
-                    _ => break,
-                }
+                let a = r.first().filter(|x| x.0 > EPS).map_or(Action::Pass, |x| x.1);
+                let a = self.second_end(p, &r, a);
+                if a == Action::Pass { break }
+                say!(self, " {} at the end of the turn:", self.name(p));
+                self.act(p, a)
             }
         }
     }
@@ -1937,7 +1948,7 @@ impl Game {
         }
         r.sort_by(|a, b| b.0.total_cmp(&a.0));
         if let Some(mc) = self.mc.filter(|m| m.seats >> p & 1 == 1) { return self.mc_attack(p, r, mc) }
-        r.swap_remove(0).1
+        self.second_attack(p, r)
     }
     /// The most this combat could take from q with these blocks: what is on the table (double strike, more combats, commander damage, poison) and,
     /// with `more`, what the attacker's open mana could add to the attacker where it does most: abilities that pump, and a small trick.
@@ -2241,7 +2252,8 @@ impl Game {
             // (what takes one's own attackers away can wait until they have dealt their damage)
             if q == p { v.retain(|&a| !matches!(a, Action::Ability(id, k, _) if self.sweeps_by(id, k))) }
             if v.is_empty() { return }
-            let (base, best) = self.weighed_tricks(q, blocks, v);
+            let (base, r) = self.all_tricks(q, blocks, v);
+            let best = top_one(&r);
             if blocks.is_some() && base < -9e5 && best.0 < -9e5 {
                 // nothing left to lose
                 let w = self.weights(q);
@@ -2251,8 +2263,8 @@ impl Game {
                     return;
                 }
             }
-            if best.0 <= base + EPS { return }
-            let a = best.1;
+            let a = self.second_trick(q, &r, base, if best.0 <= base + EPS { Action::Pass } else { best.1 }, blocks);
+            if a == Action::Pass { return }
             if q != p { say!(self, " {} during combat:", self.name(q)) }
             self.fighting = Some(blocks.map(|b| b.to_vec()));
             self.act(q, a);
@@ -2296,6 +2308,10 @@ impl Game {
     }
     /// How the fight goes without any of them, and with the best.
     fn weighed_tricks(&self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>, v: Vec<Action>) -> (f32, (f32, Action)) {
+        let (base, r) = self.all_tricks(q, blocks, v);
+        (base, top_one(&r))
+    }
+    fn all_tricks(&self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>, v: Vec<Action>) -> (f32, Vec<(f32, Action)>) {
         let p = self.active;
         let w = self.weights(q);
         let extra = q == p && v.iter().any(|&a| self.adds_combat(q, a));
@@ -2344,7 +2360,7 @@ impl Game {
         };
         let mut r: Vec<(f32, Action)> = v.into_iter().map(|a| (early(a), a)).collect();
         self.save_for_end_step(q, &mut r, base + EPS);
-        (base, r.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)).unwrap())
+        (base, r)
     }
 
     // ---- Monte Carlo
@@ -2375,7 +2391,7 @@ impl Game {
         g
     }
     /// p's share of the position: 1 for a win, 0 when out.
-    fn outcome(&self, p: u8) -> f32 {
+    pub(crate) fn outcome(&self, p: u8) -> f32 {
         if !self.pl[p as usize].alive { return 0.0 }
         if self.over { return 1.0 }
         let f = |q: u8| (self.own(q) - self.danger(q)).max(1.0).powi(2);
@@ -2457,7 +2473,7 @@ impl Game {
         if k != 0 { say!(self, "  [MC changes the attack]") }
         r.swap_remove(k).1
     }
-    fn show(&self, p: u8, a: Action) -> String {
+    pub(crate) fn show(&self, p: u8, a: Action) -> String {
         let n = |id: u32| self.idx(id).map_or("?", |i| self.def(self.bf[i].card).name.as_str());
         match a {
             Action::Pass => "passing".into(),
@@ -2632,15 +2648,19 @@ impl Game {
         if n > 0 && self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() > n { 1.2 * n as f32 } else { 0.0 }
     }
     /// `try_each`, and with an attack still to come each option is judged after it.
+    #[track_caller]
     pub(crate) fn try_strike(&self, p: u8, n: usize, go: &dyn Fn(&mut Game, usize)) -> usize {
         let strike = self.depth == 0 && self.active == p && self.attack_ahead() && self.phase != Phase::Combat;
-        self.try_each(p, n, |g, k| {
+        // (a playout for a second opinion attacks by itself)
+        let second = self.asks_second(p);
+        self.try_each_at(p, n, |g, k| {
             go(g, k);
             g.settle();
-            if strike { g.attack_now() }
-        })
+            if strike && !(second && g.playout) { g.attack_now() }
+        }, std::panic::Location::caller())
     }
 }
+fn top_one(r: &[(f32, Action)]) -> (f32, Action) { r.iter().copied().max_by(|a, b| a.0.total_cmp(&b.0)).unwrap() }
 /// Do these effects count the attacking creatures?
 fn counts_attackers(fx: &[Fx]) -> bool {
     fx.iter().any(|f| match f {

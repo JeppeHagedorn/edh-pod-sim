@@ -411,3 +411,14 @@
   - `Ask::Attack.must` is what attacks whatever is chosen, tried out with `settled`: a creature that attacks only alone may stand in for the others that have to, or be the one that must.
   - Exchanged text boxes (`skin`) keep the creature's own types beyond the turn (`csub_after`); a creature turned face down stays so with the text it was given (`turn_into`: layer 1, then layer 3).
   - Paired against the version before: 1,012 games in 253 random pods, none differs (only positions with a Persecutor, an exchange or a copied trigger can); 2,400 in 150 pods with Irenicus: 27 differ, 14 winners, his 3 won and 4 lost.
+- What Monte Carlo would do otherwise, and what that wins (`src/second.rs`, `src/lab.rs`, `tools/second.py`): for finding what to teach the default pilot. `Game::second` is one seat with a second opinion: the default pilot decides as
+  ever (every rule of its own stays), then its play and up to three others are played out with hidden cards reshuffled. Nobody else at the table changes. Random numbers come from the position, never from the game's own.
+  - `podsim differ loki -n 40 --seed 1 --out d.json`: the default pilot's games (three other decks drawn for each seed, or name four, the watched one first; `--without DECK,DECK`); one line for each decision where the other play did
+    better: turn, kind, both in words, `gain` +- `se`. The gain comes from `--check` new playouts of `--check-rounds` rounds with other hidden cards, so it isn't the maximum of noise: many are negative. `--same` checks each game against one
+    without the second opinion. Then `tools/second.py d.json [--kind hold,more] [--card Magar] [--examples 20]`: sums by kind, card and pair of plays, and seeds for `podsim watch POD --seed SEED`.
+  - `podsim split loki -n 100 --seed 1 --ways full,main,commander+hold@12/1 --out s.json`, `tools/second.py s.json`: games won when Monte Carlo is followed only in some kinds of decision, paired with the default pilot's on the same seeds.
+    `@rollouts/rounds/check/check-rounds`. Kinds: `commander` (cast or not), `target` (same card, another target, X or mode), `spell`, `ability` (also Equipment), `hold` (pass instead), `more` (play instead of passing), `attack`, `endstep`,
+    `trick` (combat), `choice` (`try_each`), `block`. `main` = the first seven, what `--mc` decides; `every` = all; `full` = a seat as `--mc` makes it (which also drops the pilot's own rules for waiting).
+    A file can be added to: the same seeds with other ways are put together.
+  - Not covered: counterspells and other answers on the stack, mulligans, land drops, plays the default pilot never lists. A new kind: an entry in `Kind` and a `second_*` where the pilot decides.
+  - Kinds are only offered plays of their own kind, so their gains needn't add up to that of `main`. Over 100 permanents nobody is asked (`crowded`). A choice while an effect resolves is played on without the rest of that effect, as in `try_each`.

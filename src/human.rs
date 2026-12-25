@@ -751,13 +751,18 @@ impl Game {
     /// `try_each` for whoever decides: the pilot tries every option on a copy, a person is asked (`show`: option k in the
     /// words of the page) and has what the pilot would do as the hint.
     #[allow(clippy::too_many_arguments)]
+    #[track_caller]
     pub fn ask_each(&mut self, p: u8, title: &str, about: Option<CardId>, n: usize, show: impl Fn(&Game, usize) -> Pick, go: impl Fn(&mut Game, usize)) -> usize {
-        self.ask_by(p, title, about, n, show, |g| {
-            if !g.is_human(p) || n <= HINTED { return g.try_each(p, n, &go) }
+        if self.asks_second(p) { self.say_options(title, about, n, &show) }
+        let place = std::panic::Location::caller();
+        let k = self.ask_by(p, title, about, n, show, |g| {
+            if !g.is_human(p) || n <= HINTED { return g.try_each_at(p, n, &go, place) }
             // the person sees every option, the pilot tries the first few and the last ("none")
             let at = |k: usize| if k + 1 == HINTED { n - 1 } else { k };
             at(g.try_each(p, HINTED, |g, k| go(g, at(k))))
-        })
+        });
+        self.forget_options();
+        k
     }
     /// The same with another way to find the pilot's choice (`try_fight`, `try_strike`, `pick_...`).
     pub fn ask_by(&mut self, p: u8, title: &str, about: Option<CardId>, n: usize, show: impl Fn(&Game, usize) -> Pick, hint: impl FnOnce(&Game) -> usize) -> usize {

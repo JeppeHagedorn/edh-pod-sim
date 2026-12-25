@@ -127,6 +127,7 @@ mod together;
 mod repairs;
 mod rules;
 mod minor;
+mod second;
 mod lightpaws;
 mod alexios;
 mod hapatra;
