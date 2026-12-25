@@ -280,7 +280,9 @@ impl Game {
         let own = if m.blank { 0 } else { d.r.ward_life };
         let lent = self.lent_ward(i);
         if !m.blank && (d.r.ward_poison > 0 || d.r.ward_discard > 0) { return true }
-        own + lent > 0 && (life - bite - own - lent < 10 || lent > 0 && (m.blank || d.r.lend_ward_life.is_none()))
+        // (what puts the price on all the others is worth the last points too, where nothing on the table can take what is left)
+        let floor = if self.no_end == Some(p) && d.r.lend_ward_life.is_some() && !m.blank && !self.may_punish(p) { 1 } else { 10 };
+        own + lent > 0 && (life - bite - own - lent < floor || lent > 0 && (m.blank || d.r.lend_ward_life.is_none()))
     }
     /// The life p loses to triggers when it aims at this (Thunderbreak Regent: 3 for each of its controller's Dragons), or may lose when it
     /// is gone (`last_shot`).
@@ -346,9 +348,10 @@ impl Game {
     /// A trigger that costs opponents life.
     fn drains(t: &Trig) -> bool { t.fx.iter().any(|x| matches!(x, Fx::LoseLife { who: Sel::Opps, .. } | Fx::Damage { to: Sel::Opps | Sel::AnyTarget, .. } | Fx::Drain { .. } | Fx::DrainOne { .. } | Fx::HitPlayer { .. })) }
     /// Does it cost p life if this is sacrificed (Zulaport Cutthroat sees each creature of its controller that dies, Blood Artist everybody's)?
+    /// Or it comes back to do more harm (Meathook Massacre II returns Sidisi, who exploits Gray Merchant of Asphodel).
     pub(crate) fn costly_end(&self, i: usize, p: u8) -> bool {
         let v = self.view(i);
-        self.bf.iter().filter(|m| m.ctrl != p && !m.blank).any(|m| self.def(m.card).r.trig.iter().any(|t| matches!(t.on, Ev::Die | Ev::Leave) && Self::drains(t) && self.fits(&t.f, &v, m.ctrl, m.id)))
+        self.bf.iter().filter(|m| m.ctrl != p && !m.blank).any(|m| self.def(m.card).r.trig.iter().any(|t| matches!(t.on, Ev::Die | Ev::Leave) && (Self::drains(t) || t.fx.iter().any(|x| matches!(x, Fx::Tithe { .. }))) && self.fits(&t.f, &v, m.ctrl, m.id)))
             || !self.bf[i].blank && self.def(v.card).r.trig.iter().any(|t| t.on == Ev::DieSelf && (Self::drains(t) || t.fx.iter().any(|x| matches!(x, Fx::PayRedDamage))))
     }
     /// Could an opponent of p's answer a round with damage of its own accord? (Goblin Bombardment; Yawgmoth beside Zulaport Cutthroat.)
@@ -360,6 +363,10 @@ impl Game {
             theirs().any(|d| d.r.act.iter().any(|a| a.fx.iter().any(stings)))
                 || theirs().any(|d| d.r.act.iter().any(|a| a.sac_f.is_some())) && theirs().any(|d| d.r.trig.iter().any(|t| t.on == Ev::Die && Self::drains(t)))
         })
+    }
+    /// ... or with a trigger, as creatures die or leave, or p aims at something or draws?
+    fn may_punish(&self, p: u8) -> bool {
+        self.may_sting(p) || self.bf.iter().any(|m| m.ctrl != p && !m.blank && self.def(m.card).r.trig.iter().any(|t| Self::drains(t) || t.on == Ev::Targeted || t.fx.iter().any(|x| matches!(x, Fx::LoseLife { who: Sel::ThatPlayer, .. } | Fx::Damage { to: Sel::ThatPlayer, .. } | Fx::PayX))))
     }
     /// Can p's loop still take something else than such a sweeper?
     pub(crate) fn work_left(&self, p: u8) -> bool {

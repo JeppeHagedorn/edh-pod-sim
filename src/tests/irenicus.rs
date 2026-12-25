@@ -968,3 +968,22 @@ fn vislor_turlough_is_deadly_with_a_full_hand() {
     t.0.pl[0].life = 7;
     assert!(t.0.burden_to(i, 0) > well + 30.0);
 }
+/// Colours count for the choice of a land: a spell for as much mana as there will be, but in another colour, is no reason to play the untapped one.
+#[test]
+fn a_land_is_chosen_for_what_it_casts() {
+    let land = |hand: &[&str]| {
+        let mut t = T::of("irenicus");
+        t.put(0, "Swamp", 1);
+        for c in hand { t.hand(0, c); }
+        t.0.pl[0].land_drops = 1;
+        match t.0.pick_land(0) { Some(From::Hand(k)) => hand[k].to_string(), x => panic!("{x:?}") }
+    };
+    // {1}{U}: not with a second Swamp
+    assert_eq!(land(&["Swamp", "Temple of Deceit", "Augury Owl"]), "Temple of Deceit");
+    assert_eq!(land(&["Swamp", "Island", "Augury Owl"]), "Island");
+    assert_eq!(land(&["Island", "Swamp", "Hasran Ogress"]), "Swamp");
+    // {1}{B}
+    assert_eq!(land(&["Temple of Deceit", "Swamp", "Night's Whisper"]), "Swamp");
+    // nothing to cast
+    assert_eq!(land(&["Swamp", "Temple of Deceit", "Steel Golem"]), "Temple of Deceit");
+}

@@ -962,3 +962,21 @@ fn a_crowd_of_sphinxes_is_quick() {
     t.0.bf[i].tapped = true;
     assert_eq!(draws(&t).len(), 2);
 }
+/// With 4 energy the attack of both makes 8: that pays for one more combat, in which the copy of the Runner makes energy as well, and there is as much left as
+/// if the Runner had stayed at home.
+#[test]
+fn lightning_runner_attacks_for_one_more_combat() {
+    for (life, e) in [(12, 4), (20, 4), (40, 4), (40, 5)] {
+        let mut t = T::of("satya");
+        t.0.pl[0].cmd_zone = false;
+        t.put(0, "Satya, Aetherflux Genius", 1);
+        t.put(0, "Lightning Runner", 1);
+        t.0.pl[0].energy = e;
+        for q in 1..4 { t.0.pl[q].life = life }
+        t.0.log = Some(vec![]);
+        t.0.phase = Phase::Combat;
+        t.0.combats(None);
+        assert!(t.0.log.as_ref().unwrap().iter().any(|l| l.contains("additional combat")), "{life} {e}");
+        assert!(energy(&t) >= 5, "{life} {e}: {}", energy(&t));
+    }
+}
