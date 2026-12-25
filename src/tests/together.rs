@@ -94,3 +94,17 @@ fn a_blocker_that_is_taken_leaves_combat() {
     t.0.combat_damage(&[(myr, 1, vec![big])]);
     assert!(t.0.idx(myr).is_none());
 }
+/// A creature that copies a spell as it enters (taken from Zaffai) and Irenicus's Vile Duplication make copies of each other: that has to stop somewhere.
+#[test]
+fn naru_meha_and_vile_duplication_come_to_an_end() {
+    for mage in ["Naru Meha, Master Wizard", "Dualcaster Mage"] {
+        let mut t = T::of("irenicus");
+        t.put(0, "Island", 6);
+        t.put(0, "Swarm Intelligence", 1); // the copy resolves while the spell is still waiting
+        t.put(0, mage, 1);
+        t.hand(0, "Irenicus's Vile Duplication");
+        t.cast(0);
+        let n = t.n(0, mage);
+        assert!((3..=22).contains(&n), "{mage}: {n}");
+    }
+}

@@ -72,6 +72,9 @@ impl Game {
     /// p copies an instant or sorcery spell; the copy resolves now.
     pub fn copy_spell(&mut self, p: u8, card: CardId, x: i32) {
         if self.over || !self.pl[p as usize].alive { return }
+        // Naru Meha copies Irenicus's Vile Duplication, which makes another Naru Meha, and so on without end: as many as win any fight will do
+        let again = |m: &&Perm| m.ctrl == p && m.copy && m.born == self.turn && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::EnterSelf && matches!(t.fx.first(), Some(Fx::CopySpell { .. })));
+        if self.bf.iter().filter(again).count() >= 20 { return }
         say!(self, "    {} copies {}", self.name(p), self.def(card).name);
         let v = self.spell_view(card, p, x, false);
         self.emit_n(Ev::Magecraft, v, p, x);
