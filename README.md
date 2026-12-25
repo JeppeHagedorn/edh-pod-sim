@@ -5,30 +5,30 @@ Eight precons and fourteen decks built by hand (a fifteenth, `xyris`, is in the 
 
 | slug | commander | win % |
 |---|---|---|
-| `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | 29.3 ± 1.5 |
-| `giada` | Giada, Font of Hope (Calling All Angels) | 24.7 ± 1.4 |
-| `sai` | Sai, Master Thopterist (Keen Engineering) | 20.8 ± 1.3 |
-| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | 14.3 ± 1.1 |
-| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | 30.2 ± 1.5 |
-| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 16.6 ± 1.2 |
-| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 13.4 ± 1.1 |
-| `borg` | the Borg (We Are the Borg, precon) | 19.4 ± 1.3 |
-| `gornog` | Gornog, the Red Reaper (Warriors) | 35.0 ± 1.5 |
-| `hermes` | Hermes, Overseer of Elpis (Polymorph) | 23.4 ± 1.4 |
-| `wort` | Wort, Boggart Auntie (Goblins) | 19.8 ± 1.3 |
-| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | 21.1 ± 1.3 |
-| `brago` | Brago, King Eternal (flicker) | 48.0 ± 1.6 |
-| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | 34.7 ± 1.5 |
-| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | 40.0 ± 1.6 |
-| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | 47.4 ± 1.6 |
-| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | 33.9 ± 1.6 |
-| `loki` | Loki, God of Lies (spells that steal their target) | 10.0 ± 1.0 |
-| `magar` | Magar of the Magic Strings (spells that are creatures) | 17.1 ± 1.2 |
-| `irenicus` | Jon Irenicus, Shattered One (gives its creatures away) | 9.9 ± 1.0 |
-| `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | 18.8 ± 1.3 |
-| `kastral` | Kastral, the Windcrested (Birds) | 21.8 ± 1.3 |
+| `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | 29.1 ± 1.5 |
+| `giada` | Giada, Font of Hope (Calling All Angels) | 27.6 ± 1.4 |
+| `sai` | Sai, Master Thopterist (Keen Engineering) | 21.4 ± 1.3 |
+| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | 13.9 ± 1.1 |
+| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | 28.1 ± 1.4 |
+| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 18.6 ± 1.3 |
+| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 14.1 ± 1.1 |
+| `borg` | the Borg (We Are the Borg, precon) | 18.5 ± 1.3 |
+| `gornog` | Gornog, the Red Reaper (Warriors) | 34.1 ± 1.6 |
+| `hermes` | Hermes, Overseer of Elpis (Polymorph) | 20.4 ± 1.3 |
+| `wort` | Wort, Boggart Auntie (Goblins) | 19.7 ± 1.3 |
+| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | 19.5 ± 1.3 |
+| `brago` | Brago, King Eternal (flicker) | 44.6 ± 1.6 |
+| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | 35.6 ± 1.6 |
+| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | 42.6 ± 1.6 |
+| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | 47.0 ± 1.7 |
+| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | 35.7 ± 1.5 |
+| `loki` | Loki, God of Lies (spells that steal their target) | 10.3 ± 1.0 |
+| `magar` | Magar of the Magic Strings (spells that are creatures) | 19.6 ± 1.3 |
+| `irenicus` | Jon Irenicus, Shattered One (gives its creatures away) | 9.6 ± 1.0 |
+| `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | 19.3 ± 1.3 |
+| `kastral` | Kastral, the Windcrested (Birds) | 21.9 ± 1.3 |
 
-Win rates: 19,990 games in 1,999 random pods of these 22 decks, default pilot (25% is even; about 3,600 games per deck, 95% intervals).
+Win rates: 20,016 games in 1,668 random pods of these 22 decks, default pilot (25% is even; about 3,600 games per deck, 95% intervals).
 Loki, Magar, Jon Irenicus, Alena and Kastral are new here: the pilot probably plays them below their real strength.
 
 ## Brackets
@@ -41,36 +41,36 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 
 | in doubt | among the decks of bracket 2 | of bracket 3 | of bracket 4 | so |
 |---|---|---|---|---|
-| `brago` | | 55.2 ± 1.8 | 28.0 ± 1.6 | 4 |
-| `alexios` | | 51.4 ± 1.8 | 26.4 ± 1.6 | 4 |
-| `sidisi` | 25.3 ± 1.5 | 20.4 ± 1.4 | | 2 |
+| `brago` | | 55.2 ± 1.8 | 28.3 ± 1.6 | 4 |
+| `alexios` | | 54.3 ± 1.8 | 26.0 ± 1.6 | 4 |
+| `sidisi` | 24.0 ± 1.5 | 22.2 ± 1.5 | | 2 |
 
 Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
 
 | bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
 |---|---|---|---|---|---|
-| 2 Battlecruiser | `giada` | 38.6 ± 2.7 | turn 7 / 9 | 26 | precon |
-| 2 Battlecruiser | `lathliss` | 37.3 ± 2.7 | turn 7 / 9 | 32 | precon |
-| 2 Battlecruiser | `ghalta` | 34.9 ± 2.7 | turn 6 / 8 | 24 | precon |
-| 2 Battlecruiser | `sai` | 28.3 ± 2.5 | turn 7 / 9 | 22 | precon |
-| 2 Battlecruiser | `kastral` | 27.4 ± 2.5 | turn 8 / 9 | 22 | counterspells and sweepers would do in 3 |
-| 2 Battlecruiser | `sidisi` | 26.0 ± 2.5 | turn 9 / 11 | 23 | Doomsday Excruciator, slow; 20% among the decks of bracket 3 |
-| 2 Battlecruiser | `borg` | 21.2 ± 2.3 | turn 8 / 9 | 20 | precon |
-| 2 Battlecruiser | `gisa` | 13.8 ± 2.0 | turn 8 / 9 | 17 | precon |
-| 2 Battlecruiser | `zaffai` | 13.2 ± 1.9 | turn 8 / 10 | 14 | precon |
-| 3 Clash | `gornog` | 46.0 ± 2.2 | turn 7 / 9 | 37 | the owner's word; fast attacks, extra combats; close to 4 by strength |
-| 3 Clash | `hermes` | 34.9 ± 2.1 | turn 9 / 11 | 23 | giants for four mana, searches, counterspells; slow enough for 2 |
-| 3 Clash | `wort` | 23.2 ± 1.8 | turn 7 / 8 | 22 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
-| 3 Clash | `satya` | 20.6 ± 1.8 | turn 7 / 8 | 21 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
-| 3 Clash | `alena` | 14.0 ± 1.5 | turn 6 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
-| 3 Clash | `loki` | 11.8 ± 1.4 | turn 9 / 14 | 9 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
-| 3 Clash | `irenicus` | 9.4 ± 1.6 (among the 2s) | turn 9 / 11 | 9 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
-| 4 High-Power | `lightpaws` | 41.8 ± 2.1 | turn 4 / 6 | 42 | the owner's word; Serra's Sanctum (fast mana), speed |
-| 4 High-Power | `brago` | 29.7 ± 2.0 | turn 8 / 9 | 49 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
-| 4 High-Power | `alexios` | 26.4 ± 2.0 | turn 5 / 6 | 41 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 51% among the decks of bracket 3 |
-| 4 High-Power | `hapatra` | 22.8 ± 1.8 | turn 7 / 8 | 30 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
-| 4 High-Power | `shigeki` | 19.7 ± 1.7 | turn 6 / 6 | 38 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
-| 4 High-Power | `magar` | 9.2 ± 1.3 | turn 7 / 8 | 20 | the owner's word; huge spells for free; Savage Beating again and again |
+| 2 Battlecruiser | `ghalta` | 35.4 ± 2.6 | turn 6 / 8 | 26 | precon |
+| 2 Battlecruiser | `lathliss` | 34.1 ± 2.5 | turn 7 / 9 | 32 | precon |
+| 2 Battlecruiser | `giada` | 33.7 ± 2.5 | turn 7 / 9 | 27 | precon |
+| 2 Battlecruiser | `sidisi` | 26.3 ± 2.4 | turn 9 / 11 | 20 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
+| 2 Battlecruiser | `kastral` | 25.2 ± 2.3 | turn 8 / 9 | 23 | counterspells and sweepers would do in 3 |
+| 2 Battlecruiser | `sai` | 23.4 ± 2.3 | turn 7 / 9 | 20 | precon |
+| 2 Battlecruiser | `borg` | 22.3 ± 2.2 | turn 8 / 9 | 22 | precon |
+| 2 Battlecruiser | `zaffai` | 12.6 ± 1.8 | turn 8 / 10 | 16 | precon |
+| 2 Battlecruiser | `gisa` | 11.4 ± 1.7 | turn 8 / 9 | 18 | precon |
+| 3 Clash | `gornog` | 49.3 ± 2.3 | turn 7 / 9 | 40 | the owner's word; fast attacks, extra combats; close to 4 by strength |
+| 3 Clash | `hermes` | 35.4 ± 2.3 | turn 9 / 11 | 21 | giants for four mana, searches, counterspells; slow enough for 2 |
+| 3 Clash | `wort` | 27.3 ± 2.1 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
+| 3 Clash | `satya` | 21.4 ± 1.9 | turn 7 / 8 | 17 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
+| 3 Clash | `alena` | 15.6 ± 1.7 | turn 6 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
+| 3 Clash | `loki` | 14.1 ± 1.6 | turn 9 / 14 | 9 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
+| 3 Clash | `irenicus` | 10.7 ± 1.5 | turn 9 / 11 | 10 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
+| 4 High-Power | `lightpaws` | 43.0 ± 2.1 | turn 4 / 6 | 45 | the owner's word; Serra's Sanctum (fast mana), speed |
+| 4 High-Power | `brago` | 27.9 ± 2.0 | turn 8 / 9 | 50 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
+| 4 High-Power | `alexios` | 25.8 ± 1.9 | turn 5 / 6 | 44 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 54% among the decks of bracket 3 |
+| 4 High-Power | `hapatra` | 23.0 ± 1.8 | turn 7 / 8 | 31 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
+| 4 High-Power | `shigeki` | 19.8 ± 1.7 | turn 6 / 6 | 37 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
+| 4 High-Power | `magar` | 10.1 ± 1.3 | turn 7 / 8 | 18 | the owner's word; huge spells for free; Savage Beating again and again |
 
 Inside the bracket: 3,000 games each, seats rotated. Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
 Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago and Hapatra win late or all at once, so their median turn says little about how a game with them feels;

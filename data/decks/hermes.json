@@ -3,7 +3,7 @@
  "stash": 6, "stash_max": 0, "seek": "Proteus Staff",
  "commander": "Hermes, Overseer of Elpis",
  "bracket": 3,
- "bracket_why": "Turns a Bird into a giant for four mana, with searches for it and eight counterspells to protect it. Slow enough for bracket 2, but no game of small steps. With nobody in the way it wins in turn 11; against random decks 23% of games.",
+ "bracket_why": "Turns a Bird into a giant for four mana, with searches for it and eight counterspells to protect it. Slow enough for bracket 2, but no game of small steps. With nobody in the way it wins in turn 11; against random decks 21% of games.",
  "tribe": "",
  "cards": {
   "Aether Barrier": 1,

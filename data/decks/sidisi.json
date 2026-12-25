@@ -2,7 +2,7 @@
  "name": "Sidisi Excruciator",
  "commander": "Sidisi, Undead Vizier",
  "bracket": 2,
- "bracket_why": "The commander searches for Doomsday Excruciator, which leaves everybody six cards of library; then every card drawn hurts. No combo and no Game Changer, and slow: among the decks of bracket 2 it wins an even share. With nobody in the way it wins in turn 11; against random decks 23% of games.",
+ "bracket_why": "The commander searches for Doomsday Excruciator, which leaves everybody six cards of library; then every card drawn hurts. No combo and no Game Changer, and slow: among the decks of bracket 2 it wins an even share. With nobody in the way it wins in turn 11; against random decks 20% of games.",
  "tribe": "",
  "cards": {
   "Accursed Marauder": 1,

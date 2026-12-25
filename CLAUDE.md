@@ -11,7 +11,7 @@
   2. `tools/brackets.py DECK` says what the rules demand (Game Changers, fast mana, combos, extra turns) and which cards to read for mass land denial. `--measure DECK`: speed with nobody in the way
      (`podsim run D,D,D,D --idle 2,3,4`) and against the common field (60 fixed threes of decks).
   3. Judge, and write `"bracket"` and `"bracket_why"` (one or two plain sentences, with the speed) into the deck file. Never below the rules (`build_site.py` refuses); above them for speed, strength or plan.
-     In doubt between two: `--try DECK --in 3,4` plays it among the other decks of each; the bracket where it wins nearer to an even 25% is its own (Brago 55% / 28%: 4; Sidisi 25% in 2, 20% in 3: 2).
+     In doubt between two: `--try DECK --in 3,4` plays it among the other decks of each; the bracket where it wins nearer to an even 25% is its own (Brago 55% / 28%: 4; Sidisi 24% in 2, 22% in 3: 2).
      The proposal is only turns and win rate (`FAST`, `STRONG`); it knows neither plan nor how well the pilot plays the deck (Loki and Jon Irenicus too low; Brago's slow loops win all the same; Magar's 4 and Loki's 3, for his play patterns, and Jon Irenicus's 3 are the owner's word).
   `decided` in `data/brackets.json`: `owner` is the owner's word (the brackets it leaves open, a deck each) and final: never change it, or such a deck's bracket, because of a measurement; the tool prints a conflict with the
   rules, and the build stops if a deck file says something else. `assumed` is what only we have taken for granted (Alexios' and Satya's combos, counting commanders): the owner may overrule it.
@@ -376,3 +376,14 @@
     adds up a crowd of equal energy triggers at once (each of the 62 sees every life gain: thousands). Seed 31014111 of satya,lathliss,kastral,wort didn't end in 25 minutes, now 13 s.
   - A game without a winner has an empty field in `--csv`, not a 0. Of the 17 in 20,000 eleven were stopped (`crowd`, more than 150 permanents) after 8 turns, two rounds, although somebody was winning: with `CROWD` at 80
     turns all of them end with a winner, in 0.6-20 s. Left: 5 where everybody goes at once, 1 with Abyssal Persecutor given to somebody who can't get rid of it.
+- Four repairs side by side (rules, pilots, the decks that win least, the page) brought together:
+  - Against the version before, paired seeds, 95%: 19,992 games in 1,666 random pods of all shown decks, another winner in 4,545. Giada +1.3 +- 1.1, Hapatra +1.2 +- 1.3, Light-Paws +1.0 +- 1.1;
+    Hermes -1.6 +- 1.3, Brago -1.2 +- 1.4, Kastral -0.8 +- 1.3, Sidisi -0.8 +- 1.1; the others within +-0.4. On fresh seeds, 3,000 games each: Hermes -0.6 +- 1.5, Brago 0.0 +- 1.5.
+  - Hermes, if he loses anything (the fresh block doesn't confirm it): probably the rule that a commander returned to hand may stay there and is cast again without tax (-1.0 +- 1.2 with the rules part alone; in 32 of 45
+    games with another result for him a hand with a commander in it was the first thing that differed). Right as it is, not to be tuned away.
+  - `loop_table`: 11.6 nonland permanents left and 95 deaths, as before, though commanders may go to hand now.
+  - Where the parts meet: `before_draws` leaves a person alone before the end step as before the upkeep; `piece_card` knows a held commander and what is detained.
+  - Large numbers: Unnatural Growth in combats without end doubled power until a list of each single mana took 13 GB (`plan_colors`: at most 128 units; `HUGE`: nothing is doubled beyond). Naru Meha or Dualcaster Mage and
+    Irenicus's Vile Duplication copy each other for ever: at most 20 a turn (`copy_spell`). An Equipment that Minimus Containment made a Treasure comes off and can't be equipped or unattached any more (it paid for that with itself).
+    All three came up in 20,000 random games (two of them in the version before too). After a merge play such a block, with a limit on memory and time: `ulimit -v`, `timeout`.
+  - Brackets measured again, with Jon Irenicus among the 3s: none changes (Alexios 54% / 26%, Gornog 49% in 3, Irenicus 11% in 3). Speed as before: 51-52 s of CPU against 53 for the same 360 games.
