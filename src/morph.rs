@@ -305,7 +305,7 @@ impl Game {
     pub(super) fn beginning_again(&mut self, p: u8) {
         say!(self, "  an additional beginning phase");
         self.phase_in(p);
-        let held = if self.any.stay { self.held_down(p) } else { vec![] };
+        let held = if self.any.stay { self.kept_tapped(p) } else { vec![] };
         for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.tapped && !held.contains(&m.id)) {
             if m.stun > 0 { m.stun -= 1 } else { m.tapped = false }
         }
@@ -420,9 +420,12 @@ impl Game {
     }
 
     // ---- timing
+    pub(super) fn unblocked_of(&self, p: u8) -> Vec<usize> {
+        self.unblocked.iter().filter_map(|&id| self.idx(id)).filter(|&i| self.bf[i].ctrl == p && self.bf[i].attacking.is_some()).collect()
+    }
     /// The unblocked attacker that sneak returns: the cheapest.
     pub(super) fn returnable(&self, p: u8) -> Option<usize> {
-        self.unblocked.iter().filter_map(|&id| self.idx(id)).filter(|&i| self.bf[i].ctrl == p && self.bf[i].attacking.is_some()).min_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b)))
+        self.unblocked_of(p).into_iter().min_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b)))
     }
     pub(super) fn emit_attack_with(&mut self, att: &[(u32, u8)]) {
         let p = self.active;

@@ -16,28 +16,50 @@ let pod = store.get("pod", null), seed = 1, G = null;
 
 // ---- engine
 class Engine {
-  constructor(boot) {
-    this.w = new Worker("worker.js" + V); this.wait = new Map(); this.n = 0;
+  constructor(boot) { this.boot = boot; this.n = 0; this.pace = 500; this.start(); }
+  start() {
+    this.w = new Worker("worker.js" + V); this.wait = new Map(); this.slow = false;
     this.w.onmessage = ({ data }) => { const p = this.wait.get(data.id); this.wait.delete(data.id); data.err ? p[1](new Error(data.err)) : p[0](data.out); };
-    this.ready = this.send({ boot });
+    this.ready = this.send({ boot: this.boot });
   }
   send(m) { return new Promise((a, b) => { this.wait.set(++this.n, [a, b]); this.w.postMessage({ id: this.n, ...m }); }); }
   ask(req) { return this.send({ req }); }
+  /** How many games to ask for at once: half a second's worth, so that a slow phone soon has something to show and is soon free. */
+  batch(most) { return Math.max(1, Math.min(most, Math.round(500 / this.pace))); }
+  async sim(req) {
+    const t = performance.now(); this.slow = !!req.mc || this.pace * req.n > 1500;
+    const r = await this.ask({ sim: req }); this.slow = false;
+    if (!req.mc) this.pace += ((performance.now() - t) / req.n - this.pace) / 2;
+    return r;
+  }
+  /** A simulation nobody waits for any more: a Monte Carlo game would hold the engine for up to minutes, a quick one on a slow phone for some seconds. Its promise stays open. */
+  drop() { if (this.slow) { this.w.terminate(); this.start(); } }
 }
+const dropOld = () => pool.forEach((e) => e.drop());
 /** Plays n games spread over the workers; `tick(games so far)` as they come in. `alive()` false stops it. */
 async function simulate(decks, from, n, tick, alive = () => true, mc = null) {
-  const all = [], size = mc ? 1 : Math.max(5, Math.min(20, Math.ceil(n / 80)));
+  const all = [];
   let k = 0;
   await Promise.all(pool.map(async (e) => {
     while (k < n && alive()) {
-      const a = k; k += size;
-      const r = await e.ask({ sim: { decks, seed: from + a, n: Math.min(size, n - a), mc } });
+      const a = k, size = Math.min(mc ? 1 : e.batch(20), n - a); k += size;
+      const r = await e.sim({ decks, seed: from + a, n: size, mc });
       all.push(...r.games);
       if (alive()) tick(all);
     }
   }));
   return all;
 }
+/** Redraws a box; the button in it that had the keyboard's focus has it again (the one with the same data). */
+function redo(box, html) {
+  const was = box.contains(document.activeElement) && document.activeElement.closest("button"), same = (b) => JSON.stringify(b.dataset);
+  box.innerHTML = html;
+  if (was) $$("button", box).find((b) => same(b) === same(was))?.focus({ preventScroll: true });
+}
+/** 95% either way for w wins in n games. (Two wins and two losses are added: three wins in three games aren't certain.) */
+const spread = (w, n) => { const v = (w + 2) / (n + 4), e = 1.96 * Math.sqrt(v * (1 - v) / (n + 4)); return { e, lo: Math.max(0, v - e), hi: Math.min(1, v + e) }; };
+/** Of rows [best, next, ...]: is the first one ahead for certain? */
+const leads = ([a, b]) => a.g > 0 && (!b || b.g > 0 && a.lo > b.hi);
 const share = (games, i) => games.filter((g) => g[1] === i).length / (games.length || 1);
 
 // ---- cards
@@ -124,13 +146,13 @@ const purse = () => { $("#purse").textContent = `${store.get("purse", 1000).toLo
 let mine = store.get("mine", 0);
 function drawLobby() {
   paint(pod); if (!(mine >= 0 && mine < 4)) mine = 0;
-  $("#roster").innerHTML = byTier((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s))}</span></button>`);
+  redo($("#roster"), byTier((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s))}</span></button>`));
   $("#sit").textContent = `Play as ${short(pod[mine])}`;
-  $("#seats").innerHTML = pod.map((s, i) => `<section class="seat${i === mine ? " mine" : ""}" style="${col(s)};${art(D[s].commander)}">
+  redo($("#seats"), pod.map((s, i) => `<section class="seat${i === mine ? " mine" : ""}" style="${col(s)};${art(D[s].commander)}">
     ${i === mine ? `<b class="you">Your deck</b>` : `<button class="swap" data-swap="${i}">Change</button>`}
     <div>${badge(s, true)}<h2>${esc(lead(s))}</h2><span>${esc(D[s].name)}</span>
     <span class="odds">${odds ? Math.round(100 * odds[i]) + "%" : "…"} <small>to win</small></span>
-    <span class="two"><button data-back="${i}">Back it</button><button data-sit="${i}">Play it</button></span></div></section>`).join("");
+    <span class="two"><button data-back="${i}">Back it</button><button data-sit="${i}">Play it</button></span></div></section>`).join(""));
   $("#seed").value = seed;
   purse(); mixed();
 }
@@ -189,7 +211,7 @@ $("#deal").onclick = () => deal({});
 // ---- a game at the table
 const SPEED = [2.4, 1.5, 1, .5, .2];
 async function deal({ back = null, seat = null, at = 0, saved = null, mc = $("#pilot").value ? mcFor(() => true) : null }) {
-  stop(); lobbyRun++; run++; halted?.(); // the engines are for the game now
+  stop(); lobbyRun++; run++; halted?.(); dropOld(); // the engines are for the game now
   G = { pod: [...pod], seed, seat, back, mc, tape: saved?.t ?? [], think: 1, moves: saved?.m ?? [], log: [], snaps: [], i: 0, ask: null, winner: null, odds: odds ? [...odds] : null };
   try { await fetchGame(); } catch (e) { return toast(e.message); }
   if (saved) at = Infinity;
@@ -473,7 +495,7 @@ function drawPods() {
   const was = $("#simpilot").value;
   $("#simpilot").innerHTML = `<option value="">Quick</option><option value="all">Monte Carlo, all four</option>${pod.map((s, i) => `<option value="${i}">Monte Carlo, only ${esc(short(s))}</option>`).join("")}`;
   $("#simpilot").value = was; if ($("#simpilot").selectedIndex < 0) $("#simpilot").value = "";
-  $("#oddspod").innerHTML = pod.map((s, i) => `<button data-i="${i}" style="${col(s)}">${face(s)}${esc(short(s))}${badge(s)}</button>`).join("");
+  redo($("#oddspod"), pod.map((s, i) => `<button data-i="${i}" style="${col(s)}">${face(s)}${esc(short(s))}${badge(s)}</button>`).join(""));
   mixed();
 }
 $("#oddspod").onclick = (e) => { const b = e.target.closest("button"); if (b) pickDeck((s) => { pod[+b.dataset.i] = s; podChanged(); runPod(); }); };
@@ -494,14 +516,15 @@ function watchRun(total) {
     done: () => { $("#run").disabled = $("#every").disabled = false; $("#halt").hidden = true; el.hidden = true; },
   };
 }
-$("#halt").onclick = () => { run++; halted?.(); };
+$("#halt").onclick = () => { run++; halted?.(); dropOld(); };
 let halted = null;
 async function runPod() {
+  dropOld();
   const me = ++run, mc = simPilot(), p = [...pod], n = +$("#games").value, from = 1 + Math.floor(Math.random() * 1e6);
   const lab = p.map((s, i) => short(s) + (p.filter((x) => x === s).length > 1 ? ` ${i + 1}` : ""));
-  const draw = (g) => {
-    const N = g.length, rows = p.map((s, i) => { const w = share(g, i); return { s, i, w, e: 1.96 * Math.sqrt(w * (1 - w) / N) }; }).sort((a, b) => b.w - a.w);
-    const top = rows[0]; $("#oddstitle").textContent = `${lab[top.i]} wins ${Math.round(100 * top.w)}% of this pod`;
+  const draw = (g, end) => {
+    const N = g.length, rows = p.map((s, i) => { const w = share(g, i); return { s, i, w, g: N, ...spread(w * N, N) }; }).sort((a, b) => b.w - a.w);
+    const top = rows[0]; $("#oddstitle").textContent = end || leads(rows) ? `${lab[top.i]} wins ${Math.round(100 * top.w)}% of this pod` : "No clear leader yet in this pod";
     const max = 60, pct = (x) => Math.min(100, Math.max(0, x * 100 / max * 100));
     const r = new Map(); g.forEach((x) => r.set(x[2], (r.get(x[2]) || 0) + 1));
     const lo = Math.min(...r.keys()), hi = Math.max(...r.keys()), most = Math.max(...r.values());
@@ -509,13 +532,13 @@ async function runPod() {
     const quick = won.reduce((a, b) => b[2] < a[2] ? b : a, won[0]), long = won.reduce((a, b) => b[2] > a[2] ? b : a, won[0]), dog = rows.at(-1), upset = won.find((x) => x[1] === dog.i);
     const link = (x, t) => x ? `<button data-seed="${x[0]}">${t}</button>` : "";
     $("#oddsout").innerHTML = `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(lab[x.i])}</b><output>${(100 * x.w).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small></output>
-      <div class="track"><div style="width:${pct(x.w)}%"></div><i style="left:${pct(x.w - x.e)}%;width:${pct(x.w + x.e) - pct(x.w - x.e)}%"></i></div></div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games.</p></div>
+      <div class="track"><div style="width:${pct(x.w)}%"></div><i style="left:${pct(x.lo)}%;width:${pct(x.hi) - pct(x.lo)}%"></i></div></div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games.</p></div>
       <div class="block"><h2>When the game ends</h2><div><div class="hist">${cols.map((k) => `<div style="height:${100 * (r.get(k) || 0) / most}%" title="Round ${k}: ${r.get(k) || 0} games (${(100 * (r.get(k) || 0) / N).toFixed(1)}%)"></div>`).join("")}</div><div class="axis">${cols.map((k) => `<span>${cols.length < 14 || k % 2 === 0 ? k : ""}</span>`).join("")}</div></div>
       <p>Last round of the game. The player going first won ${Math.round(100 * first)}%.</p>
       <h2>Watch one of these</h2><div class="row">${link(quick, `Quickest: round ${quick?.[2]}`)}${link(long, `Longest: round ${long?.[2]}`)}${link(upset, `${esc(lab[dog.i])} wins`)}</div></div>`;
   };
   const w = watchRun(n); simMc = mc; halted = w.done;
-  try { let t = 0; const g = await simulate(p, from, n, (x) => { if (performance.now() - t > 120) { t = performance.now(); draw(x); w.at(x.length); } }, () => me === run, mc); if (me === run) draw(g); } catch (e) { toast(e.message); }
+  try { let t = 0; const g = await simulate(p, from, n, (x) => { if (performance.now() - t > 120) { t = performance.now(); draw(x); w.at(x.length); } }, () => me === run, mc); if (me === run) draw(g, true); } catch (e) { toast(e.message); }
   if (me === run) w.done();
 }
 $("#run").onclick = runPod;
@@ -523,33 +546,36 @@ $("#oddsout").onclick = (e) => { const s = e.target.dataset.seed; if (s) { seed 
 /** Every deck against random others, of all brackets or of one: they are shuffled and dealt into fours, again and again, so that each plays as often.
  *  A bracket with fewer than four decks sits together, and its neighbours take the other seats; they aren't ranked. */
 $("#every").onclick = async () => {
-  const me = ++run, n = +$("#games").value, mc = $("#simpilot").value === "" ? null : mcFor(() => true, 12), size = mc ? 1 : 10, w = watchRun(n);
+  dropOld();
+  const me = ++run, n = +$("#games").value, mc = $("#simpilot").value === "" ? null : mcFor(() => true, 12), w = watchRun(n);
   const b = +$("#tier").value, all = b ? inTier(b) : Object.keys(D), fill = all.length < 4 ? Object.keys(D).filter((s) => Math.abs(D[s].bracket - b) === 1) : [], got = new Map(all.map((s) => [s, [0, 0]])), from = 1 + Math.floor(Math.random() * 1e6);
-  let left = [], asked = 0, N = 0, last = 0; halted = w.done;
+  let left = [], size = 1, asked = 0, N = 0, last = 0; halted = w.done;
   const next = () => {
+    if (all.length < 4) size = mc ? 1 : Math.min(...pool.map((e) => e.batch(10)));
     if (all.length < 4) return [...all, ...shuffled(fill).slice(0, 4 - all.length)];
-    if (left.length < 4) { const rest = left; left = [...rest, ...shuffled(all.filter((s) => !rest.includes(s)))]; }
+    // (one size for everything that is dealt together: each deck plays as often)
+    if (left.length < 4) { size = mc ? 1 : Math.min(...pool.map((e) => e.batch(10))); const rest = left; left = [...rest, ...shuffled(all.filter((s) => !rest.includes(s)))]; }
     return left.splice(0, 4);
   };
-  const draw = () => {
-    const rows = all.map((s) => { const [won, g] = got.get(s), v = won / (g || 1); return { s, g, v, e: g ? 1.96 * Math.sqrt(v * (1 - v) / g) : 1 }; }).sort((a, b) => b.v - a.v);
+  const draw = (end) => {
+    const rows = all.map((s) => { const [won, g] = got.get(s), v = won / (g || 1); return { s, g, v, ...spread(won, g) }; }).sort((a, b) => !a.g - !b.g || b.v - a.v);
     const pct = (x) => Math.min(100, Math.max(0, x / 0.6 * 100));
-    $("#oddstitle").textContent = `${short(rows[0].s)} wins ${Math.round(100 * rows[0].v)}% ${b ? `in bracket ${b}, ${BR[b].name}` : "against random decks"}`;
-    $("#oddsout").innerHTML = `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(short(x.s))} ${b ? "" : badge(x.s)}</b><output>${(100 * x.v).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small></output>
-      <div class="track"><div style="width:${pct(x.v)}%"></div><i style="left:${pct(x.v - x.e)}%;width:${pct(x.v + x.e) - pct(x.v - x.e)}%"></i></div></div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games in random pods${b ? " of this bracket" : ""}, about ${Math.round(rows.reduce((a, x) => a + x.g, 0) / all.length).toLocaleString("en")} for each deck.${fill.length ? ` Only ${all.length} decks are in it: decks of the neighbouring brackets took the other seats.` : ""}</p></div>`;
+    $("#oddstitle").textContent = `${end || leads(rows) ? `${short(rows[0].s)} wins ${Math.round(100 * rows[0].v)}%` : "No clear leader yet"} ${b ? `in bracket ${b}, ${BR[b].name}` : "against random decks"}`;
+    $("#oddsout").innerHTML = `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(short(x.s))} ${b ? "" : badge(x.s)}</b><output>${x.g ? `${(100 * x.v).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small>` : `–<span class="sr"> no games yet</span>`}</output>
+      <div class="track">${x.g ? `<div style="width:${pct(x.v)}%"></div><i style="left:${pct(x.lo)}%;width:${pct(x.hi) - pct(x.lo)}%"></i>` : ""}</div></div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games in random pods${b ? " of this bracket" : ""}, about ${Math.round(rows.reduce((a, x) => a + x.g, 0) / all.length).toLocaleString("en")} for each deck.${fill.length ? ` Only ${all.length} decks are in it: decks of the neighbouring brackets took the other seats.` : ""}</p></div>`;
   };
   try {
     await Promise.all(pool.map(async (e) => {
       while (asked < n && me === run) {
         const decks = next(), a = asked, k = Math.min(size, n - a); asked += k;
-        const r = await e.ask({ sim: { decks, seed: from + a, n: k, mc } });
+        const r = await e.sim({ decks, seed: from + a, n: k, mc });
         if (me !== run) return;
         decks.forEach((s, i) => { const x = got.get(s); if (!x) return; x[0] += r.games.filter((g) => g[1] === i).length; x[1] += r.games.length; });
         N += r.games.length; w.at(N);
         if (performance.now() - last > 200) { last = performance.now(); draw(); }
       }
     }));
-    if (me === run) draw();
+    if (me === run) draw(true);
   } catch (e) { toast(e.message); }
   if (me === run) w.done();
 };
@@ -557,7 +583,7 @@ $("#every").onclick = async () => {
 // ---- decks
 function drawDeck(s) {
   const d = D[s], info = new Map(cards.map((c) => [c[0], c]));
-  $("#deckpick").innerHTML = byTier((k) => `<button data-s="${k}" aria-pressed="${k === s}" style="${col(k)}">${face(k)}${esc(short(k))}</button>`);
+  redo($("#deckpick"), byTier((k) => `<button data-s="${k}" aria-pressed="${k === s}" style="${col(k)}">${face(k)}${esc(short(k))}</button>`));
   const gc = new Set(site.brackets.changers), changer = (n) => gc.has(n.split(" // ")[0]), all = [...both(s), ...Object.keys(d.cards)].filter(changer);
   const groups = [["creature", "Creatures"], ["artifact", "Artifacts"], ["enchantment", "Enchantments"], ["instant", "Instants"], ["sorcery", "Sorceries"], ["land", "Lands"]];
   const own = Object.entries(d.cards);
@@ -572,7 +598,7 @@ function drawWeb(slug) {
   const { themes, cards: tag, lines, clashes } = site.synergy[slug], T = Object.keys(themes), C = Object.keys(tag);
   S = { slug, themes, tag, lines, clashes };
   $("#synergy").style.cssText = col(slug);
-  $("#synpick").innerHTML = Object.keys(site.synergy).map((k) => `<button data-s="${k}" aria-pressed="${k === slug}" style="${col(k)}">${face(k)}${esc(short(k))}${badge(k)}</button>`).join("");
+  redo($("#synpick"), Object.keys(site.synergy).map((k) => `<button data-s="${k}" aria-pressed="${k === slug}" style="${col(k)}">${face(k)}${esc(short(k))}${badge(k)}</button>`).join(""));
   const all = (c) => [...(tag[c].feeds || []), ...(tag[c].needs || [])];
   // themes on an inner ring, cards on the outer one, each near what it is tied to
   let at = new Map(T.map((t, i) => [t, i / T.length * 2 * Math.PI])), pos;

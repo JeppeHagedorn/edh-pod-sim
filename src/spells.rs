@@ -3,7 +3,7 @@
 //! A spell being cast waits on `Game::stack` while its cast triggers and the responses to it happen. A copy resolves at once, with
 //! targets of its own.
 use super::*;
-use crate::human::how_words;
+use crate::human::{how_words, or_none, Pick, COLOUR_NAMES};
 use crate::pilot::Target;
 use crate::say;
 
@@ -55,9 +55,17 @@ impl Game {
         if n == 0 && !r.demonstrate { return }
         for _ in 0..n { self.copy_spell(p, card, x) }
         if r.demonstrate {
-            self.copy_spell(p, card, x);
             let c = self.ctx(p, self.card_view(card, p));
-            if let Some(&q) = self.players(&Sel::WeakOpp, &c).first() { self.copy_spell(q, card, x) }
+            if self.is_human(p) {
+                let of = self.opps(p);
+                let show = |_: &Game, k: usize| or_none(of.get(k).map(|&q| Pick::Player(q)));
+                let weak = |g: &Game| { let q = g.players(&Sel::WeakOpp, &c).first().copied(); of.iter().position(|&x| Some(x) == q).unwrap_or(of.len()) };
+                let k = self.ask_by(p, "Demonstrate: you copy the spell, and so does which opponent?", Some(card), of.len() + 1, show, weak);
+                if let Some(&q) = of.get(k) { self.copy_spell(p, card, x); self.copy_spell(q, card, x) }
+            } else {
+                self.copy_spell(p, card, x);
+                if let Some(&q) = self.players(&Sel::WeakOpp, &c).first() { self.copy_spell(q, card, x) }
+            }
         }
         self.settle();
     }
@@ -315,9 +323,20 @@ impl Game {
         (without - with) as i32
     }
     pub(super) fn delve_away(&mut self, p: u8, n: i32) {
+        let cheap = |g: &Game, gy: &[CardId]| (0..gy.len()).min_by_key(|&k| { let d = g.def(gy[k]); (d.gy, d.types & SPELL != 0, d.mv) }).unwrap();
+        if self.is_human(p) && n > 0 {
+            let gy = self.pl[p as usize].gy.clone();
+            let hint = |g: &Game| { let mut left = gy.clone(); (0..n).map(|_| left.remove(cheap(g, &left))).collect() };
+            for card in self.choose_cards(p, "Delve: exile which cards from your graveyard?", None, &gy, n as usize, n as usize, hint) {
+                let z = &mut self.pl[p as usize];
+                if let Some(k) = z.gy.iter().position(|&x| x == card) { z.gy.remove(k); z.gone.push(card) }
+            }
+            say!(self, "    delve exiles {n} cards");
+            return;
+        }
         for _ in 0..n {
             let gy = &self.pl[p as usize].gy;
-            let k = (0..gy.len()).min_by_key(|&k| { let d = self.def(gy[k]); (d.gy, d.types & SPELL != 0, d.mv) }).unwrap();
+            let k = cheap(self, gy);
             let card = self.pl[p as usize].gy.remove(k);
             self.pl[p as usize].gone.push(card);
         }
@@ -399,7 +418,7 @@ impl Game {
         best.1
     }
     pub(super) fn add_mana(&mut self, p: u8, n: i32, col: char, spells: bool, stays: bool) {
-        let k = if col == '*' { self.best_color(p, n) } else { COLORS.iter().position(|x| *x == col).unwrap_or(5) };
+        let k = if col == '*' && !self.is_human(p) { self.best_color(p, n) } else if col == '*' { self.ask_by(p, "Mana of which colour?", None, 5, |_, k| Pick::Text(COLOUR_NAMES[k].into()), |g| g.probe().best_color(p, n)) } else { COLORS.iter().position(|x| *x == col).unwrap_or(5) };
         say!(self, "    adds {n} {}", if k == 5 { 'C' } else { COLORS[k] });
         let q = &mut self.pl[p as usize];
         if spells { q.pool_spells += n; return }

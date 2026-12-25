@@ -423,6 +423,20 @@ impl Game {
     pub fn optional(&self, c: &Ctx, verb: &str) -> bool {
         self.rules_text(c.src.card).split(['\n', '•']).flat_map(|l| l.split(". ")).any(|s| s.contains(verb) && (s.contains(" may ") || s.contains("up to")))
     }
+    /// "You may" of a trigger whose effect asks nothing itself: does the person leave it out? Only where that can be right: cards are drawn from
+    /// a library that runs out, a creature is exerted, an Equipment becomes a land. (A token or a counter more is always taken.)
+    pub fn turns_down(&mut self, fx: &'static [Fx], c: &Ctx) -> bool {
+        let p = c.ctrl;
+        let verb = match fx.first() {
+            Some(Fx::Draw { who: Sel::You, .. }) if self.pl[p as usize].library.len() < 20 => "draw",
+            Some(Fx::Exert) => "exert",
+            Some(Fx::TurnInto { .. }) => "transform",
+            _ => return false,
+        };
+        if self.over || !self.is_human(p) || !self.rules_text(c.src.card).contains(&format!("you may {verb}")) { return false }
+        let title = self.titled(p, || format!("You may: {}. Do it?", self.words_on(fx, &c.src, &c.it)));
+        !self.choose_may(p, &title, Some(c.src.card), |_| true)
+    }
     /// The text of this side of a card, in small letters and without the reminders in brackets.
     fn rules_text(&self, c: CardId) -> String {
         let mut deep = 0;

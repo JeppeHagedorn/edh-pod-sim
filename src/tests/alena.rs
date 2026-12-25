@@ -630,3 +630,24 @@ fn a_land_that_lets_something_be_cast_comes_first() {
     t.0.pl[0].land_drops = 1;
     assert!(matches!(t.0.pick_land(0), Some(From::Hand(2))));
 }
+/// Unnatural Growth doubles at every combat, and with combats without end Selvala had a thousand million mana: a list of each of them filled the memory.
+#[test]
+fn power_without_end_neither_fills_the_memory_nor_wraps_around() {
+    let mut t = a(1, 1);
+    let g = t.put(0, "Unnatural Growth", 1);
+    let c = t.put(0, "Ghalta, Primal Hunger", 1);
+    t.put(0, "Selvala, Heart of the Wilds", 1);
+    let double = &t.0.def(t.c("Unnatural Growth")).r.trig[0].fx;
+    for _ in 0..40 {
+        let mut x = t.0.ctx(0, t.0.view(t.0.idx(g).unwrap()));
+        t.0.run(double, &mut x);
+        t.0.refresh();
+    }
+    assert!((500_000..=1_000_000).contains(&at(&t, c).p), "{}", at(&t, c).p);
+    let i = t.0.idx(c).unwrap();
+    t.0.bf[i].tp = 2_000_000_000;
+    t.0.refresh();
+    t.hand(0, PARTY);
+    t.cast(0);
+    assert_eq!(t.n(0, PARTY), 1);
+}

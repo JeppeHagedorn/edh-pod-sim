@@ -116,3 +116,18 @@ fn the_statistics_say_who_took_whom_out() {
     assert_eq!(t.0.stats.outs[1], (255, 3));
     assert_eq!(t.0.stats.outs[0], (0, 0));
 }
+
+#[test]
+fn a_crowd_is_no_draw() {
+    // nobody can do anything but draw: a dozen rounds with more than 150 permanents, and the last one with cards wins
+    let mut t = T::new();
+    let c = t.c("Mountain");
+    for p in 0..4 {
+        t.put(p, "Mountain", 40);
+        t.0.pl[p as usize].library = vec![c; if p == 2 { 13 } else { 11 }];
+        t.0.pl[p as usize].hand.clear();
+        t.0.pl[p as usize].cmd_zone = false;
+    }
+    t.0.play();
+    assert!(t.0.over && t.0.pl[2].alive, "stopped on turn {}", t.0.turn);
+}

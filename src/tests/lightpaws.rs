@@ -259,6 +259,25 @@ fn minimus_containment_makes_a_treasure() {
     assert!(t.cast_as(1, "Sol Ring"));
     assert_eq!((t.0.idx(c), t.n(0, "Minimus Containment"), t.0.pl[1].gy.len()), (None, 0, 1));
 }
+/// An Equipment that is a Treasure now is no Equipment any more: it comes off and has no abilities (it could be sacrificed to pay for its own unattaching: a crash).
+#[test]
+fn an_equipment_that_is_a_treasure_comes_off() {
+    let mut t = new();
+    let d = t.put(1, DRAGON, 1);
+    let e = t.put(1, "Lizard Blades", 1);
+    t.put(1, "Mountain", 2);
+    t.0.active = 1;
+    t.0.act(1, Action::Equip(e, d));
+    assert!(!t.0.legal(1, Action::Equip(e, 0)));
+    t.put(1, "Mountain", 1);
+    t.put(1, "Mountain", 2);
+    assert!(t.0.legal(1, Action::Equip(e, 0)));
+    assert!(t.m(d).kw & DOUBLE != 0);
+    t.wear(0, "Minimus Containment", e);
+    t.0.settle();
+    assert_eq!((t.m(e).attached, t.m(e).gilded, t.m(d).kw & DOUBLE), (0, true, 0));
+    assert!(!t.0.legal(1, Action::Equip(e, 0)) && !t.0.legal(1, Action::Equip(e, d)));
+}
 #[test]
 fn pariah_and_saving_grace_take_the_damage() {
     let mut t = new();

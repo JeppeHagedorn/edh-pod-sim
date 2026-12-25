@@ -243,7 +243,7 @@ impl Game {
     /// Creatures sacrificed for the mana that a card still needs (Skirk Prospector): the first sacrifice, if that is
     /// worth more than the play `best`.
     pub fn burst(&self, p: u8, best: Action) -> Option<Action> {
-        if self.depth > 0 || self.playout || self.mc.is_some() { return None }
+        if self.depth > 0 || self.playout || self.searches(p) { return None }
         let ritual = |a: &Act| !a.tap && a.cost.mv() == 0 && matches!(a.fx.first(), Some(Fx::AddMana { .. }));
         // (source, ability, itself): the others first, it last
         let mut outs: Vec<(u32, u8, bool)> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank)

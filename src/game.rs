@@ -79,57 +79,107 @@ impl Rng {
 /// Where a card comes from that enters or is cast (Grafdigger's Cage and the like ask).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place { Library, Graveyard, Exile }
+// (in this order: what every look at the battlefield asks for lies in the first 64 bytes)
 #[derive(Clone)]
+#[repr(C, align(64))]
 pub struct Perm {
+    pub subs: u128,
+    pub kw: u64,
     pub id: u32,
-    pub card: CardId,
-    pub owner: u8,
-    pub ctrl: u8,
-    pub tapped: bool,
-    pub sick: bool,
+    pub attached: u32,
+    pub p: i32,
+    pub t: i32,
+    pub dmg: i32,
     pub counters: i32,
     pub charge: i32,
-    pub dmg: i32,
-    pub deathtouched: bool,
-    pub attached: u32,
+    pub card: CardId,
+    pub ctrl: u8,
+    pub owner: u8,
+    pub types: u8,
+    pub tapped: bool,
+    pub sick: bool,
+    /// an Aura took its abilities
+    pub blank: bool,
     pub attacking: Option<u8>,
-    pub attacked: bool,
+    /// an Aura made it a colourless land
+    pub moon: bool,
+    pub deathtouched: bool,
+    // (then what `refresh` asks of each)
+    /// Duplicant: base P/T of the exiled creature
+    pub imprint: Option<([i32; 2], u128)>,
+    /// its creature types, set by an effect; what they are again after this turn (both: for good)
+    pub csub: Option<u128>,
+    pub tsub: u128,
+    pub tkw: u64,
+    /// keywords until end of turn that the pilot doesn't count as value
+    pub tsafe: u64,
+    /// keywords from counters
+    pub ckw: u64,
+    /// keywords it has lost until end of turn
+    pub lost: u64,
+    /// keywords until this player's next turn
+    pub guise: (u64, u8),
+    base: [i32; 2],
+    /// added to its base power and toughness until end of turn (a new base P/T: no lasting value)
+    pub tset: [i32; 2],
+    pub tbase: Option<[i32; 2]>,
+    pub tp: i32,
+    pub tt: i32,
+    /// it can't be blocked until this player's next turn
+    pub goad: Option<u8>,
+    /// detained by this player, until that player's next turn
+    pub detained: Option<u8>,
+    pub crewed: bool,
+    /// assimilated: a Borg artifact creature
+    pub borg: bool,
+    /// Shore Leave Planet as a copy (`orig`: the land)
+    pub robot: bool,
+    /// it lost its abilities and is a 4/4 Lizard
+    pub lizard: bool,
+    /// without abilities until end of turn
+    pub spoiled: bool,
+    /// derived: protection from these colours (32: colourless), given by Auras
+    pub aprot: u8,
+    /// derived: an Aura made it a Treasure
+    pub gilded: bool,
+    /// it became a God
+    pub god: bool,
+    /// it returned as an enchantment that is no creature
+    pub husk: bool,
+    /// protection from these colours until end of turn
+    pub tprot: u8,
+    // (and the rest)
+    /// it has another creature's text box: what it was
+    pub skin: Option<Box<irenicus::Skin>>,
+    /// a Saga: the creature it assimilated
+    pub linked: u32,
+    /// times it would regenerate this turn
+    pub shield: i32,
+    /// +1/+1 and -1/-1 counters that cancel at the next state-based action (`counters` is their difference)
+    pub pairs: i32,
+    pub also: Option<CardId>,
+    /// what happens to it at the next end step
+    pub until: Option<How>,
     pub myriad: bool,
     /// a token copy of a card
     pub copy: bool,
-    /// what happens to it at the next end step
-    pub until: Option<How>,
+    /// a token copy that isn't legendary
+    pub common: bool,
+    /// the card whose name was noted: this is it, face down as a 3/3
+    pub noted: Option<CardId>,
+    pub attacked: bool,
     pub hidden: Option<CardId>,
     /// and whose card that is (whoever controlled the permanent then; it may be somebody else's)
     pub hid_of: u8,
     /// Cursed Mirror: the real card, back at end of turn
     pub orig: Option<CardId>,
-    // until end of turn
-    pub tp: i32,
-    pub tt: i32,
-    pub tkw: u64,
-    pub tbase: Option<[i32; 2]>,
-    pub tsub: u128,
     // derived (refresh)
-    base: [i32; 2],
-    pub p: i32,
-    pub t: i32,
-    pub kw: u64,
-    pub subs: u128,
-    pub types: u8,
-    /// an Aura took its abilities
-    pub blank: bool,
     /// X, or 1 for kicked
     pub x: i32,
     /// `once` abilities used this turn: bit k for triggers, 16 + k for activated ones
     pub used: u32,
-    pub crewed: bool,
     /// cards exiled until this leaves
     pub exiled: Vec<(CardId, u8)>,
-    // --- giada
-    // --- sai
-    /// Duplicant: base P/T of the exiled creature
-    pub imprint: Option<([i32; 2], u128)>,
     /// players it dealt combat damage to this turn (bits)
     pub hit: u8,
     // --- gisa
@@ -138,45 +188,24 @@ pub struct Perm {
     // --- zaffai
     /// the planeswalker it attacks (0: the player)
     pub at: u32,
-    /// it can't be blocked until this player's next turn
-    pub goad: Option<u8>,
-    /// added to its base power and toughness until end of turn (a new base P/T: no lasting value)
-    pub tset: [i32; 2],
     pub from_hand: bool,
-    // --- borg
-    /// assimilated: a Borg artifact creature
-    pub borg: bool,
     /// taken from the battlefield: it goes back when this controller leaves the game
     pub stolen: bool,
-    /// a Saga: the creature it assimilated
-    pub linked: u32,
     /// cards exiled with it
     pub kept: Vec<(CardId, u8)>,
-    /// protection from these colours until end of turn
-    pub tprot: u8,
-    /// keywords until end of turn that the pilot doesn't count as value
-    pub tsafe: u64,
     /// the keywords it has only until end of turn and that are no lasting value
     pub brief: u64,
-    /// Shore Leave Planet as a copy (`orig`: the land)
-    pub robot: bool,
     // --- satya
     /// `until` doesn't happen if its controller pays energy equal to its mana value
     pub ransom: bool,
     /// a copy for good (`orig` is the real card), which also has this card's triggers
     pub stays: bool,
-    pub also: Option<CardId>,
     /// players who goaded it (bits), each until their next turn
     pub goaded: u8,
     /// tokens these players get when it leaves (Skyclave Apparition)
     pub owed: Vec<(u8, CardId, i32)>,
     pub unearthed: bool,
-    // --- gornog
-    /// its creature types, set by an effect; what they are again after this turn (both: for good)
-    pub csub: Option<u128>,
     pub csub_after: Option<u128>,
-    /// keywords from counters
-    pub ckw: u64,
     /// won't untap in its controller's next untap step
     pub exerted: bool,
     /// a creature blocks it
@@ -184,29 +213,19 @@ pub struct Perm {
     // --- hermes
     /// `card` stands for the real one, `orig`, for good: face down, or the other side
     pub turned: bool,
-    /// an Aura made it a colourless land
-    pub moon: bool,
     // --- wort
     /// the turn it entered in
     pub born: u32,
-    /// times it would regenerate this turn
-    pub shield: i32,
     // --- sidisi
     pub was_cast: bool,
     /// a finality counter: exiled instead of dying
     pub finality: bool,
     /// returns when it dies this turn: with this Role, or with a +1/+1 counter
     pub rebound: Option<Option<CardId>>,
-    /// without abilities until end of turn
-    pub spoiled: bool,
     /// Thespian's Stage as a copy (`orig`): it still has its own ability, number `STAGE`
     pub stage: bool,
     // --- brago
-    /// detained by this player, until that player's next turn
-    pub detained: Option<u8>,
     // --- hapatra
-    /// +1/+1 and -1/-1 counters that cancel at the next state-based action (`counters` is their difference)
-    pub pairs: i32,
     /// cast for its warp cost (2: exiled by that)
     pub warped: u8,
     // --- alexios
@@ -216,19 +235,13 @@ pub struct Perm {
     pub triple: Vec<u8>,
     /// goaded by an Aura (bits; derived)
     pub urged: u8,
-    /// keywords it has lost until end of turn
-    pub lost: u64,
     /// back to hand at end of combat
     pub bounced: bool,
     // --- lightpaws
     /// the colour (bit) chosen for its protection
     pub chosen: u8,
-    /// derived: protection from these colours (32: colourless), given by Auras
-    pub aprot: u8,
     /// it blocks
     pub blocking: bool,
-    /// derived: an Aura made it a Treasure
-    pub gilded: bool,
     /// until end of turn: hexproof from these colours and can't be blocked by them; toxic
     pub tshun: u8,
     pub ttoxic: i32,
@@ -240,8 +253,6 @@ pub struct Perm {
     pub levels: bool,
     /// age counters
     pub age: i32,
-    /// it lost its abilities and is a 4/4 Lizard
-    pub lizard: bool,
     // --- irenicus
     /// it can't be sacrificed; goaded by this player for the rest of the game (or while that player controls it)
     pub bound: bool,
@@ -250,29 +261,17 @@ pub struct Perm {
     pub pair: u8,
     /// a card (whose) that this player may cast while it stays exiled with this
     pub hostage: Option<(CardId, u8, u8)>,
-    /// it has another creature's text box: what it was
-    pub skin: Option<Box<irenicus::Skin>>,
-    /// a token copy that isn't legendary
-    pub common: bool,
     // --- loki
     /// {R} each time it attacks, until end of turn
     pub fire: i32,
     /// exiled if it would die this turn
     pub singed: bool,
-    /// it became a God
-    pub god: bool,
     // --- magar
-    /// the card whose name was noted: this is it, face down as a 3/3
-    pub noted: Option<CardId>,
     // --- xyris
-    /// it returned as an enchantment that is no creature
-    pub husk: bool,
     // --- alena
     /// shield counters; times it was declared as an attacker this turn
     pub shields: i32,
     pub strikes: i32,
-    /// keywords until this player's next turn
-    pub guise: (u64, u8),
     /// the opponent chosen in secret as it entered
     pub foe: Option<u8>,
     // --- kastral
@@ -929,6 +928,26 @@ struct Paid {
     life: i32,
     energy: i32,
 }
+/// A power or toughness that nothing needs to double any more.
+pub(crate) const HUGE: i32 = 500_000;
+/// So many turns with more than 150 permanents: nobody will win this.
+const CROWD: u32 = 80;
+/// Is there a unit of its own for each demand (`assign` without saying which)?
+fn covers(units: &[(u8, u8)], demands: &[(u8, u8)]) -> bool {
+    fn try_(d: usize, units: &[(u8, u8)], demands: &[(u8, u8)], owner: &mut [u8; 128], seen: &mut u128) -> bool {
+        for (u, &(m, l)) in units.iter().enumerate() {
+            if m & demands[d].0 == 0 || l >= demands[d].1 || *seen >> u & 1 == 1 { continue }
+            *seen |= 1 << u;
+            if owner[u] == u8::MAX || try_(owner[u] as usize, units, demands, owner, seen) {
+                owner[u] = d as u8;
+                return true;
+            }
+        }
+        false
+    }
+    let mut owner = [u8::MAX; 128];
+    (0..demands.len()).all(|d| try_(d, units, demands, &mut owner, &mut 0))
+}
 /// Gives each demand (what may pay for it, below which level) its own unit of mana (what it can be, level).
 fn assign(units: &[(u8, u8)], demands: &[(u8, u8)]) -> Option<Vec<usize>> {
     fn try_(d: usize, units: &[(u8, u8)], demands: &[(u8, u8)], owner: &mut [usize], seen: &mut u128) -> bool {
@@ -1077,6 +1096,13 @@ impl Game {
     pub fn def(&self, c: CardId) -> &'static Card {
         &self.db.cards[c as usize]
     }
+    pub fn hot(&self, c: CardId) -> &'static Hot {
+        &self.db.hot[c as usize]
+    }
+    /// The permanents (with their abilities) that have this rare rule, a bit of `Hot::rare`.
+    pub fn rare(&self, bit: u16) -> impl Iterator<Item = &Perm> {
+        self.bf[..if self.any.rare & bit == 0 { 0 } else { self.bf.len() }].iter().filter(move |m| !m.blank && self.hot(m.card).rare & bit != 0)
+    }
     pub fn name(&self, p: u8) -> String {
         format!("P{} {}", p + 1, self.db.decks[self.pl[p as usize].deck as usize].slug)
     }
@@ -1090,10 +1116,10 @@ impl Game {
     }
     pub fn view(&self, i: usize) -> View {
         let m = &self.bf[i];
-        let d = self.def(self.looks(m));
+        let d = self.hot(self.looks(m));
         View { id: m.id, card: m.card, ctrl: m.ctrl, types: m.types, subs: m.subs, kw: m.kw, colors: if m.moon { 0 } else if m.lizard { 16 } else { d.colors }, p: m.p,
-               t: m.t, mv: d.mv, token: self.def(m.orig.unwrap_or(m.card)).token || m.myriad || m.copy, tapped: m.tapped, attacking: m.attacking.is_some(), attacked: m.attacked,
-               counters: m.counters, charge: m.charge, commander: self.is_commander(m), from_hand: m.from_hand, has_x: d.cost.x > 0, pairs: m.pairs, legendary: d.legendary && !m.common, noted: m.noted }
+               t: m.t, mv: d.mv, token: self.hot(m.orig.unwrap_or(m.card)).token || m.myriad || m.copy, tapped: m.tapped, attacking: m.attacking.is_some(), attacked: m.attacked,
+               counters: m.counters, charge: m.charge, commander: self.is_commander(m), from_hand: m.from_hand, has_x: d.has_x, pairs: m.pairs, legendary: d.legendary && !m.common, noted: m.noted }
     }
     /// A card that isn't on the battlefield, its */* not counted.
     fn plain_view(&self, c: CardId, p: u8) -> View {
@@ -1128,8 +1154,15 @@ impl Game {
     /// `fits` for the permanent at i; most are ruled out without making a view.
     pub fn fits_at(&self, f: &Filter, i: usize, me: u8, me_id: u32) -> bool {
         let m = &self.bf[i];
-        if !f.0.is_empty() && !f.0.iter().any(|f| f.types & m.types == f.types && f.not_types & m.types == 0 && (f.sub == 0 || f.sub & m.subs != 0)
-            && match f.who { Who::Any => true, Who::You => m.ctrl == me, Who::Opp => m.ctrl != me }) { return false }
+        let near = |f: &F| f.types & m.types == f.types && f.not_types & m.types == 0 && (f.sub == 0 || f.sub & m.subs != 0)
+            && match f.who { Who::Any => true, Who::You => m.ctrl == me, Who::Opp => m.ctrl != me } && !(f.other && m.id == me_id);
+        if !f.0.is_empty() && !f.0.iter().any(near) { return false }
+        // (nothing else is asked)
+        if f.0.iter().all(|f| f.plain) {
+            // (more than a million power is out of the range that stands for "any")
+            if cfg!(test) { assert!(self.fits(f, &self.view(i), me, me_id) || m.p.max(m.t) > 1_000_000, "{f:?}") }
+            return true;
+        }
         self.fits(f, &self.view(i), me, me_id)
     }
     pub fn count(&self, f: &Filter, me: u8, me_id: u32) -> i32 {
@@ -1429,7 +1462,7 @@ impl Game {
         for i in 0..n {
             let m = &mut self.bf[i];
             let (card, ctrl, id) = (m.card, m.ctrl, m.id);
-            let d = &self.db.cards[card as usize];
+            let d = &self.db.hot[card as usize];
             (m.aprot, m.gilded) = (0, false);
             // the quick way for most permanents; tests compare it with the long way below, so extend both
             let quick = d.plain && m.imprint.is_none() && !m.borg && !m.robot && m.csub.is_none() && m.ckw == 0 && !m.lizard && !m.spoiled && !worn.iter().any(|w| w.1 == i);
@@ -1443,6 +1476,7 @@ impl Game {
                 (m.blank, m.moon) = (false, false);
                 if !cfg!(test) { continue }
             }
+            let d = &self.db.cards[card as usize];
             let m = &self.bf[i];
             let was = (m.base, m.p, m.t, m.kw, m.subs, m.types, m.blank, m.moon);
             let (mut base, mut subs, mut kw) = ([d.p, d.t], d.subs | m.tsub, d.kw);
@@ -1590,6 +1624,7 @@ impl Game {
         for i in 0..n {
             if self.bf[i].kw & PRO_RED != 0 { self.bf[i].tprot |= 1 << 3 }
             if self.bf[i].detained.is_some() { self.bf[i].kw |= CANT_ATTACK | CANT_BLOCK }
+            if !self.hot(self.bf[i].card).creature_if { continue }
             if let Some(k) = self.def(self.bf[i].card).r.creature_if.as_ref() {
                 if !self.cond(k, &self.ctx(self.bf[i].ctrl, self.view(i))) { self.bf[i].types &= !CREATURE }
             }
@@ -1624,18 +1659,19 @@ impl Game {
     fn sources(&self, p: u8, spell: Option<&View>, skip: u32) -> Vec<Source> {
         let mut out = vec![];
         let id_mask = self.deck(p).colors;
-        let grants: Vec<(u32, &(Filter, char))> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank)
+        let grants: Vec<(u32, &(Filter, char))> = self.rare(MANA_GRANT).filter(|m| m.ctrl == p)
             .filter_map(|m| self.def(m.card).r.mana_grant.as_ref().map(|g| (m.id, g))).collect();
-        let extra_c = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.extra_c).count() as i32;
+        let extra_c = self.rare(EXTRA_C).filter(|m| m.ctrl == p).count() as i32;
         let totem = self.totem();
         let improvise = spell.map_or(false, |v| v.id == 0 && self.def(v.card).r.improvise);
         // --- borg
-        let lends: Vec<(u32, &Lend)> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.mana_lend.as_ref().map(|l| (m.id, l)))
+        let lends: Vec<(u32, &Lend)> = self.rare(MANA_LEND).filter(|m| m.ctrl == p).filter_map(|m| self.def(m.card).r.mana_lend.as_ref().map(|l| (m.id, l)))
             .filter(|(_, l)| spell.map_or(false, |v| self.fits(&l.only, v, p, 0))).collect();
         let convoke = spell.map_or(false, |v| v.id == 0 && self.def(v.card).r.convoke);
         let rod = self.rod();
         let any: Vec<(u32, &Filter)> = if self.any.lend { self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.lend_any.as_ref().map(|f| (m.id, f))).collect() } else { vec![] };
-        let mut drums = usize::MAX;
+        // (asked once, not for every Treasure)
+        let (mut drums, mut two) = (usize::MAX, None);
         let stony = self.law & STONY != 0;
         for (i, m) in self.bf.iter().enumerate() {
             if m.ctrl != p || self.skipped(m, skip) || m.detained.is_some() { continue }
@@ -1748,7 +1784,7 @@ impl Game {
             if more > n { (mask, n) = (mask | 16, more) }
             if m.plus > 0 && mask != 0 && !sac { n += m.plus; same |= mask.count_ones() > 1 }
             if self.any.extra && mask != 0 { n += self.tap_extra(i) }
-            if sac && m.card == self.db.treasure && self.has(p, |r| r.treasure_two) { (n, same) = (2, true) }
+            if sac && m.card == self.db.treasure && *two.get_or_insert_with(|| self.has(p, |r| r.treasure_two)) { (n, same) = (2, true) }
             if sac && m.id == self.keep.get() { continue }
             if mask != 0 { out.push(Source { i, mask, n, sac, creature, haste, keep: keep && !haste, each, filter, gate, life, energy, spent: 0, same, first: false, more: (0, 0) }) }
         }
@@ -1856,9 +1892,11 @@ impl Game {
         if have + if or_life { cost.h.1 as i32 } else { 0 } < cost.mv() { return None }
         let pips: Vec<(u8, u8)> = (0..5).flat_map(|c| std::iter::repeat((1u8 << c, 255)).take(cost.c[c] as usize)).collect();
         let try_ = |src: &[Source], life: u8| {
+            // (`assign` looks at no more: a creature with a million power taps for a million mana)
+            const MOST: i32 = 128;
             let mut units: Vec<(u8, u8)> = vec![];
             let mut of: Vec<usize> = vec![];
-            for c in 0..6 { for _ in 0..pool[c] { units.push((1 << c, 0)); of.push(usize::MAX) } }
+            for c in 0..6 { for _ in 0..pool[c].min(MOST) { units.push((1 << c, 0)); of.push(usize::MAX) } }
             let mut demands = pips.clone();
             for _ in life..cost.h.1 { demands.push((cost.h.0 & 63, 255)) }
             let mut level = 0;
@@ -1871,7 +1909,7 @@ impl Game {
                 if s.each {
                     for c in (0..6).filter(|c| s.mask >> c & 1 == 1) { units.push((1 << c, l)); of.push(k) }
                 } else {
-                    for _ in 0..s.n { units.push((s.mask, l)); of.push(k) }
+                    for _ in 0..s.n.min(MOST) { units.push((s.mask, l)); of.push(k) }
                 }
                 for _ in 0..s.more.0 { units.push((16, 0)); of.push(k) }
                 for _ in 0..s.more.1 { units.push((self.deck(p).colors, 0)); of.push(k) }
@@ -1881,8 +1919,42 @@ impl Game {
             of.truncate(128);
             Some((assign(&units, &demands)?, units, of, demands))
         };
+        // Only whether it can be paid (asked thousands of times): the same units in the same order without lists. Of units that are alike no more count
+        // than there are demands with a colour, and generic mana takes whatever is left.
+        let fits = |src: &[Source], life: u8| {
+            let mut asks = [(0u8, 0u8); 64];
+            let mut d = 0;
+            let quick = pips.len() + cost.h.1 as usize + src.len() <= 64;
+            let ok = quick && {
+                for &x in &pips { asks[d] = x; d += 1 }
+                for _ in life..cost.h.1 { asks[d] = (cost.h.0 & 63, 255); d += 1 }
+                let mut level = 0;
+                for s in src { if let Some(m) = s.filter { level += 1; asks[d] = (m, level); d += 1 } }
+                let mut units = [(0u8, 0u8); 128];
+                let (mut k, mut room, mut all) = (0, 128usize, 0);
+                let mut add = |mask: u8, l: u8, n: i32| {
+                    let n = (n.max(0) as usize).min(room);
+                    room -= n;
+                    if mask & 63 == 0 { return }
+                    all += n;
+                    for _ in 0..n.min(d) { units[k] = (mask, l); k += 1 }
+                };
+                for c in 0..6 { add(1 << c, 0, pool[c]) }
+                level = 0;
+                for s in src {
+                    let l = if s.filter.is_some() { level += 1; level } else { 0 };
+                    if s.each { for c in (0..6).filter(|c| s.mask >> c & 1 == 1) { add(1 << c, l, 1) } } else { add(s.mask, l, s.n) }
+                    if s.more.0 > 0 { add(16, 0, s.more.0 as i32) }
+                    if s.more.1 > 0 { add(self.deck(p).colors, 0, s.more.1 as i32) }
+                }
+                all >= d + cost.g as usize && covers(&units[..k], &asks[..d])
+            };
+            let r = if quick { ok } else { try_(src, life).is_some() };
+            if cfg!(test) { assert_eq!(r, try_(src, life).is_some(), "whether it can be paid") }
+            r
+        };
         // Phyrexian mana: with life only if the mana isn't there
-        let any = |src: &[Source]| (0..=if or_life { cost.h.1 } else { 0 }).find(|&l| try_(src, l).is_some());
+        let any = |src: &[Source]| (0..=if or_life { cost.h.1 } else { 0 }).find(|&l| fits(src, l));
         // a filter that nothing can feed stays untapped, the fewest of them
         let fed = |src: &mut Vec<Source>| {
             let l = any(src);
@@ -1933,7 +2005,7 @@ impl Game {
                     src[k].mask = 1 << (x % 6);
                     x /= 6;
                 }
-                try_(&src, life).is_some()
+                fits(&src, life)
             });
             if !all { return None }
         }
@@ -1952,12 +2024,12 @@ impl Game {
         let found_filter = src.iter().any(|s| s.filter.is_some());
         src.sort_by(|a, b| (!a.first, a.sac, a.keep, a.creature, a.life, !a.haste).cmp(&(!b.first, b.sac, b.keep, b.creature, b.life, !b.haste)).then(worth(a).total_cmp(&worth(b))).then(b.n.cmp(&a.n)));
         // (more mana than `assign` looks at)
-        if try_(&src, life).is_none() { src = found }
+        if !fits(&src, life) { src = found }
         let mut k = src.len();
         while k > 0 {
             k -= 1;
             let s = src.remove(k);
-            if try_(&src, life).is_none() { src.insert(k, s) }
+            if !fits(&src, life) { src.insert(k, s) }
         }
         // a Treasure that only fed a filter, which has gone since, can be spared too
         if found_filter {
@@ -1966,14 +2038,14 @@ impl Game {
                 k -= 1;
                 if !src[k].sac { continue }
                 let s = src.remove(k);
-                if try_(&src, life).is_none() { src.insert(k, s) }
+                if !fits(&src, life) { src.insert(k, s) }
             }
         }
         for (i, mask, n) in base {
             let Some(k) = src.iter().position(|s| s.i == i) else { continue };
             let was = (src[k].mask, src[k].n, src[k].spent);
             (src[k].mask, src[k].n, src[k].spent) = (mask, n, 0);
-            if try_(&src, life).is_none() { (src[k].mask, src[k].n, src[k].spent) = was }
+            if !fits(&src, life) { (src[k].mask, src[k].n, src[k].spent) = was }
         }
         let (paid, units, of, demands) = try_(&src, life).unwrap();
         let mut left = [0; 6];
@@ -2169,7 +2241,7 @@ impl Game {
         self.pl[p as usize].known_top || self.known(p) > 0 || self.looks_at_top(p) || (self.pl[p as usize].plan.is_some() && self.planned(p) == Some(0))
     }
     fn looks_at_top(&self, p: u8) -> bool {
-        self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.cast_top.is_some())
+        self.rare(CAST_TOP).any(|m| m.ctrl == p)
     }
     /// The top card left. In a copy the next one isn't known, so nothing may look at the real one.
     fn top_gone(&mut self, p: u8) {
@@ -2839,7 +2911,7 @@ impl Game {
                 self.pl[o].library.insert(k, card);
             }
             How::Exile | How::ExileUntil => if how == How::Exile { self.pl[o].gone.push(card) },
-            How::TopOrBottom => if self.wants_on_top(m.owner, card) {
+            How::TopOrBottom => if self.ask_by(m.owner, "Where in your library does it go?", Some(card), 2, |_, k| Pick::Text(["On top", "On the bottom"][k].into()), |g| !g.wants_on_top(m.owner, card) as usize) == 0 {
                 self.pl[o].library.push(card);
                 self.pl[o].known_top = true;
             } else { self.to_bottom(m.owner, vec![card]) },
@@ -2863,16 +2935,17 @@ impl Game {
         let own = matches!(ev, Ev::EnterSelf | Ev::DieSelf | Ev::AttackSelf | Ev::HitSelf | Ev::GraveSelf | Ev::DealtSelf | Ev::Excess | Ev::WoundSelf | Ev::Untaps | Ev::Stung);
         // Veyran: what triggers for its controller's instants and sorceries does so once more
         let twice = matches!(ev, Ev::Cast | Ev::Magecraft) && it.types & (INSTANT | SORCERY) != 0;
-        let times = if twice { 1 + self.bf.iter().filter(|m| m.ctrl == that && !m.blank && self.def(m.card).r.echo).count() } else { 1 };
+        let times = if twice { 1 + self.rare(ECHO).filter(|m| m.ctrl == that).count() } else { 1 };
         #[allow(unused_mut)]
         let (mut more, mute) = if matches!(ev, Ev::Enter | Ev::EnterSelf) { self.enter_rules(&it) } else { ([0; 4], 0) };
         // --- xyris
         if self.any.draw_twice && ev == Ev::Draw { for m in self.bf.iter().filter(|m| !m.blank && self.def(m.card).r.draw_twice) { more[m.ctrl as usize] += 1 } }
         for i in 0..self.bf.len() {
             let (card, id, ctrl) = (self.bf[i].card, self.bf[i].id, self.bf[i].ctrl);
+            if self.hot(card).trig_mask & bit == 0 { continue }
             let d = self.def(card);
             if mute >> ctrl & 1 == 1 { continue }
-            if d.trig_mask & bit == 0 || (own && id != it.id) || (matches!(ev, Ev::Upkeep | Ev::End | Ev::Main) && ctrl != that && !(d.r.each_end && ev == Ev::End))
+            if (own && id != it.id) || (matches!(ev, Ev::Upkeep | Ev::End | Ev::Main) && ctrl != that && !(d.r.each_end && ev == Ev::End))
                 || self.bf[i].blank { continue }
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != ev || t.zone != Zone::Battlefield || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
@@ -2922,6 +2995,7 @@ impl Game {
             if !self.pl[q].gy_cards || !self.pl[q].alive { continue }
             for j in 0..self.pl[q].gy.len() {
                 let c = self.pl[q].gy[j];
+                if !self.hot(c).gy_trig { continue }
                 for (k, t) in self.def(c).r.trig.iter().enumerate() {
                     if t.zone == Zone::Graveyard && t.on == ev && self.fits(&t.f, &it, q as u8, 0) {
                         self.queue.push(Pending { src: self.card_view(c, q as u8), ctrl: q as u8, idx: k as u8, it, that, n, x: 0 });
@@ -3001,6 +3075,7 @@ impl Game {
                 }
             }
             self.copy_trigger_window(&q, &t.fx);
+            if self.seated() && self.turns_down(&t.fx, &c) { continue }
             self.run(&t.fx, &mut c);
             // (the targets of a trigger that was copied without end: for that trigger only)
             self.flick_only = None;
@@ -3021,15 +3096,22 @@ impl Game {
         if self.any.gifts && self.bf.iter().any(|m| m.skin.is_some()) { self.unskin() }
         for i in (0..self.bf.len()).rev() {
             let m = &self.bf[i];
-            if self.def(m.card).legendary && !m.common && m.skin.is_none() && !m.myriad && !m.robot && !self.renamed(m) {
+            if self.hot(m.card).legendary && !m.common && m.skin.is_none() && !m.myriad && !m.robot && !self.renamed(m) {
                 // first a token that goes away at the end of turn, then another copy, then the older one
                 let rank = |m: &Perm| 2 * m.until.is_some() as u8 + (m.copy || m.stays) as u8;
                 let later = (i + 1..self.bf.len()).filter(|&j| { let o = &self.bf[j]; o.card == m.card && o.ctrl == m.ctrl && !o.common && o.skin.is_none() && !o.myriad && !o.robot && !self.renamed(o) }).max_by_key(|&j| rank(&self.bf[j]));
                 let Some(j) = later else { continue };
-                self.leave(if rank(&self.bf[j]) > rank(m) { j } else { i }, How::Destroy);
+                let goes = if rank(&self.bf[j]) > rank(m) { j } else { i };
+                let kept = self.choose_perm(m.ctrl, "Two legends of the same name: which one stays?", Some(m.card), false, |_| vec![i, j], |_| Some(i + j - goes)).unwrap();
+                self.leave(i + j - kept, How::Destroy);
             }
         }
-        if self.any.wear { self.umbras() }
+        if self.any.wear {
+            // (what is only a Treasure now is no Equipment any more)
+            let off: Vec<usize> = (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.gilded && m.attached != 0 && !self.hot(m.card).aura }).collect();
+            if !off.is_empty() { for i in off { self.bf[i].attached = 0 } self.refresh(); }
+            self.umbras()
+        }
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
             if m.shield > 0 && m.types & CREATURE != 0 && m.t > 0 && m.kw & INDESTRUCTIBLE == 0 && (m.deathtouched || m.dmg >= m.t) { self.regenerates(i); }
@@ -3095,7 +3177,7 @@ impl Game {
         // after the deaths: "when enchanted creature dies" finds its Aura in the graveyard
         // (from the end: one leaving can bring others back, never remove an earlier one)
         for i in (0..self.bf.len()).rev() {
-            if self.bf[i].attached == 0 && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_some()) { self.leave(i, How::Destroy) }
+            if self.bf[i].attached == 0 && self.hot(self.bf[i].card).aura { self.leave(i, How::Destroy) }
         }
         while let Some(i) = self.bf.iter().position(|m| m.types & PLANESWALKER != 0 && m.charge <= 0) { self.leave(i, How::Destroy) }
         let mut freed = false;
@@ -3103,7 +3185,7 @@ impl Game {
         if self.over { return }
         let mut gone = vec![];
         // (all at the same time: who was kept from losing isn't lost because the one who kept them is)
-        let safe: Vec<bool> = (0..self.pl.len()).map(|p| self.pl[p].alive && (self.has(p as u8, |r| r.cant_lose) || self.unlosing(p as u8))).collect();
+        let safe: Vec<bool> = (0..self.pl.len()).map(|p| self.pl[p].alive && (self.rare(CANT_LOSE).any(|m| m.ctrl == p as u8) || self.unlosing(p as u8))).collect();
         for p in 0..self.pl.len() {
             if safe[p] { self.pl[p].beaten = false; continue }
             if self.pl[p].alive && (self.pl[p].life <= 0 || self.pl[p].beaten || self.pl[p].poison >= 10 || self.pl[p].cmd_dmg.iter().chain(&self.pl[p].partner_dmg).any(|&d| d >= 21)) {
@@ -4403,8 +4485,9 @@ impl Game {
             Fx::Double { to } => for id in self.aim_perms("Double the power and toughness of which #?", to, c) {
                 if let Some(i) = self.idx(id) {
                     let m = &mut self.bf[i];
-                    m.tp += m.p;
-                    m.tt += m.t;
+                    // (Unnatural Growth and combats without end: doubling stops long before the numbers run out)
+                    if m.p < HUGE { m.tp += m.p }
+                    if m.t < HUGE { m.tt += m.t }
                 }
             },
             Fx::PumpAttacker { f, p, t, kw } => {
@@ -5197,6 +5280,7 @@ impl Game {
             })),
             Action::Equip(e, _) if self.law & STONY != 0 && self.idx(e).is_some_and(|i| self.bf[i].types & ARTIFACT != 0) => false,
             Action::Equip(e, _) if self.rod() && self.idx(e).is_some_and(|i| self.bf[i].types & ARTIFACT != 0) => false,
+            Action::Equip(e, _) if self.idx(e).is_some_and(|i| self.bf[i].blank || self.bf[i].detained.is_some()) => false,
             Action::Equip(e, 0) => self.idx(e).map_or(false, |i| self.bf[i].ctrl == p && self.bf[i].attached != 0
                 && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some() && self.can_pay(p, &self.equip_cost(p, q, 0), Some(&self.view(i)), 0))),
             Action::Equip(e, t) => {
@@ -5370,7 +5454,7 @@ impl Game {
                      match f { From::Hand(_) => "", From::Cmd | From::Partner => " from the command zone", From::Exile(_) => " from exile", From::Top => " from the top of the library", From::Gy(_) => " from the graveyard" });
                 self.say_energy(p, had);
                 if sneak {
-                    let i = self.returnable(p).unwrap();
+                    let i = self.choose_perm(p, "Return which unblocked attacker to hand?", Some(card), false, |g| g.unblocked_of(p), |g| g.returnable(p)).unwrap();
                     say!(self, "    sneak: {} returns to hand", self.def(self.bf[i].card).name);
                     self.leave(i, How::Bounce);
                 }
@@ -5388,7 +5472,7 @@ impl Game {
                 let x = if d.r.has_choice() { self.pay_choice(p, card, x) } else { x };
                 self.delve_away(p, delved);
                 if matches!(f, From::Gy(_)) && d.r.retrace && !emblem && !jump {
-                    let k = self.pl[p as usize].hand.iter().position(|&h| self.def(h).types & LAND != 0).unwrap();
+                    let k = self.choose_hand(p, "Discard which land?", Some(card), false, |g, h| g.def(h).types & LAND != 0, |g| g.pl[p as usize].hand.iter().position(|&h| g.def(h).types & LAND != 0)).unwrap();
                     let land = self.pl[p as usize].hand.remove(k);
                     say!(self, "    {} discards {}", self.name(p), self.def(land).name);
                     self.to_gy(p, land);
@@ -5517,7 +5601,8 @@ impl Game {
                 self.pay(p, &cost, Some(&v), alexios::spare(t));
                 if let (true, Some(i)) = (q.once, self.idx(e)) { self.bf[i].used |= 1 << 31 }
                 if t == 0 {
-                    let i = self.idx(e).unwrap();
+                    // (paid for with the permanent itself)
+                    let Some(i) = self.idx(e) else { return self.settle() };
                     say!(self, "  unattach {}", self.def(self.bf[i].card).name);
                     self.say_energy(p, had);
                     self.bf[i].attached = 0;
@@ -5688,7 +5773,7 @@ impl Game {
             self.bf.iter().filter(|a| a.attached != 0 && self.def(a.card).r.frozen).map(|a| a.attached)
                 .filter(|&t| self.bf.iter().any(|m| m.id == t && m.ctrl == p && m.tapped)).collect()
         };
-        let held = if self.any.stay { self.held_down(p) } else { vec![] };
+        let held = if self.any.stay { self.kept_tapped(p) } else { vec![] };
         let mut woke: Vec<u32> = vec![];
         for m in &mut self.bf {
             m.triple.retain(|&q| q != p);
@@ -5931,11 +6016,12 @@ impl Game {
     pub fn play(&mut self) { self.play_from(|_| {}) }
     /// `each`: sees the game before every turn (a clone of it goes on in the same way).
     pub fn play_from(&mut self, mut each: impl FnMut(&mut Game)) {
-        // (a loop that makes a crowd every turn against a lock that nobody breaks: a draw at any table)
+        // (a loop that makes a crowd every turn against a lock that nobody breaks: a draw at any table. Most such boards do end: somebody runs out
+        // of life or of cards, but it takes rounds)
         while !self.over && self.turn < self.set.max_turns {
             each(self);
             self.crowd = if self.bf.len() > 150 { self.crowd + 1 } else { 0 };
-            if self.crowd > 8 { say!(self, "!! no end in sight"); break }
+            if self.crowd > CROWD { say!(self, "!! no end in sight"); break }
             self.begin_turn();
             self.finish_turn();
         }
@@ -5973,7 +6059,7 @@ impl Game {
     /// Unspent mana goes away between phases (but red with Leyline Tyrant).
     fn empty_pools(&mut self) {
         for i in 0..self.pl.len() {
-            let keep = self.bf.iter().any(|m| m.ctrl == i as u8 && !m.blank && self.def(m.card).r.keep_red);
+            let keep = self.rare(KEEP_RED).any(|m| m.ctrl == i as u8);
             let red = if keep { self.pl[i].pool[3] } else { self.pl[i].pool_stays };
             self.pl[i].pool = [0, 0, 0, red, 0, 0];
             self.pl[i].pool_spells = 0;
@@ -6203,8 +6289,8 @@ impl Game {
     fn emit_batch(&mut self, hits: &[(View, u8)], q: u8, ev: Ev) {
         for i in 0..self.bf.len() {
             let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
+            if self.hot(self.bf[i].card).trig_mask & 1 << ev as u32 == 0 || self.bf[i].blank { continue }
             let d = self.def(self.bf[i].card);
-            if d.trig_mask & 1 << ev as u32 == 0 || self.bf[i].blank { continue }
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != ev { continue }
                 if let Some((v, _)) = hits.iter().find(|(v, o)| *o == q && self.fits(&t.f, v, ctrl, id)) {

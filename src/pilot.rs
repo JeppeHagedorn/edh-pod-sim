@@ -309,9 +309,11 @@ impl Game {
             // (with Yawgmoth the hand can grow without end: what is discarded in any case is worth next to nothing)
             v += if k < 7 { w } else if k > 8 && !self.copying && !self.deck(p).combos.is_empty() { 0.05 * w } else { 0.3 * w };
         }
+        let there = std::cell::OnceCell::new();
+        let pays = || *there.get_or_init(|| self.mana_available(p));
         for e in &q.exile {
             let d = self.def(e.card);
-            let now = if d.types & LAND != 0 { q.land_drops > 0 } else { !d.copier && d.mv <= self.mana_available(p) };
+            let now = if d.types & LAND != 0 { q.land_drops > 0 } else { !d.copier && d.mv <= pays() };
             if e.free && d.types & LAND == 0 && self.active == p { v += 1.5 + 0.2 * d.mv as f32 } else if e.until > self.turn { v += 1.3 } else if now && self.active == p { v += 1.2 }
         }
         if q.gy_cards {
@@ -324,7 +326,7 @@ impl Game {
         if q.emblem { v += 12.0 }
         // a counterspell or a protective instant with the mana for it
         // (with the colours too; a price of two of one colour is easily missed)
-        if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= self.mana_available(p) && (!self.any.gifts || self.can_pay(p, &self.def(c).cost, None, 0))) { v += 1.2 }
+        if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= pays() && (!self.any.gifts || self.can_pay(p, &self.def(c).cost, None, 0))) { v += 1.2 }
         // cards that can still be used from the graveyard
         if q.gy_cards {
             v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
@@ -1294,7 +1296,7 @@ impl Game {
         let base = self.score(p, &w);
         // mana that floats is worth what it buys, counted below (`still_buys`), not something by itself
         let pool = |g: &Game| 0.25 * (g.pl[p as usize].pool.iter().sum::<i32>().min(12) as f32);
-        let ritual = self.active == p && self.pl[p as usize].pool_stays == 0 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.keep_red);
+        let ritual = self.active == p && self.pl[p as usize].pool_stays == 0 && !self.rare(KEEP_RED).any(|m| m.ctrl == p);
         let floats = |g: &Game| if ritual && !g.over { (pool(g) - pool(self)).max(0.0) } else { 0.0 };
         let plain = std::cell::OnceCell::new();
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
@@ -1577,6 +1579,8 @@ impl Game {
         acts.retain(|&a| !self.waits(p, a));
         self.ranked(p, acts).first().filter(|r| r.0 > EPS).map(|r| r.1)
     }
+    /// Does this seat search (Monte Carlo)?
+    pub(crate) fn searches(&self, p: u8) -> bool { self.mc.is_some_and(|m| m.seats >> p & 1 == 1) }
     pub fn main_phase(&mut self) {
         self.main_plays();
         if self.phase == Phase::Main2 && !self.is_human(self.active) { self.guard_again() }
@@ -1604,6 +1608,8 @@ impl Game {
         let p = self.active;
         (self.awaits, self.awaits_use) = (None, None);
         if self.is_human(p) { return self.human_main(p) }
+        // (the others at a table with such a seat play as they always do)
+        let searches = self.searches(p);
         // (by the card: what flickers itself is a new object each time)
         let mut used: Vec<(CardId, u8)> = vec![];
         // (an Equipment to and fro between two creatures, each time a little better: enough is enough)
@@ -1632,15 +1638,16 @@ impl Game {
                 for a in b { if self.legal(p, a) { self.act(p, a) } }
                 continue;
             }
-            let ahead = if self.mc.is_none() { self.last_steps(p) } else { None };
+            // (a seat that searches sees no more than the next play in its list either, and its playouts don't look for these steps)
+            let ahead = self.last_steps(p);
             if let Some((a, true)) = ahead {
                 self.act(p, a);
                 continue;
             }
-            if self.any.notes && self.mc.is_none() { if let Some(a) = self.strike_line(p) { self.act(p, a); continue } }
+            if self.any.notes && !searches { if let Some(a) = self.strike_line(p) { self.act(p, a); continue } }
             let mut r = self.ranked(p, acts);
             if let Some((a, false)) = ahead { if let Some(x) = r.iter_mut().find(|x| x.1 == a) { x.0 += 6.0 } r.sort_by(|a, b| b.0.total_cmp(&a.0)); }
-            if self.any.voltron && !self.mc.is_some_and(|m| m.seats >> p & 1 == 1) {
+            if self.any.voltron && !searches {
                 while r.first().is_some_and(|x| x.0 > EPS && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
                 if r.is_empty() { return }
             }
@@ -1671,8 +1678,8 @@ impl Game {
                 }
             }
             if a == Action::Pass || self.over { return }
-            if self.mc.is_none() && (self.better_after_combat(p, a) || self.better_kept(p, a) || self.better_copied(p, a) || self.kept_for_attack(p, a)) { return }
-            if self.mc.is_none() && self.attack_first(p, a) {
+            if !searches && (self.better_after_combat(p, a) || self.better_kept(p, a) || self.better_copied(p, a) || self.kept_for_attack(p, a)) { return }
+            if !searches && self.attack_first(p, a) {
                 self.awaits = match a { Action::Cast(From::Hand(k), _) => Some(self.pl[p as usize].hand[k]), _ => None };
                 if let Action::Ability(..) = a { self.awaits_use = Some(a) }
                 return
@@ -1886,7 +1893,7 @@ impl Game {
             (g.score(p, &w), o)
         };
         // (nothing is better than winning now: the first such attack will do)
-        let mc = self.mc.is_some_and(|m| m.seats >> p & 1 == 1);
+        let mc = self.searches(p);
         let mut r: Vec<(f32, Vec<(u32, u8)>)> = vec![];
         for o in opts {
             r.push(try_it(o));

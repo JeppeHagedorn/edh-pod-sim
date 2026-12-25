@@ -369,7 +369,7 @@ impl Game {
                 }));
                 if let Some(i) = best {
                     say!(self, "    {} has power {}", self.def(self.bf[i].card).name, 2 * self.bf[i].p);
-                    self.bf[i].tp += self.bf[i].p;
+                    if self.bf[i].p < HUGE { self.bf[i].tp += self.bf[i].p }
                 }
             }
             Fx::DamageTimes { n } => self.pl[me as usize].times = (self.pl[me as usize].times * n).min(1000),
