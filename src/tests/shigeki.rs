@@ -35,6 +35,13 @@ fn play(t: &mut T, x: i32) {
     assert!(t.0.legal(0, a), "not castable");
     t.0.act(0, a);
 }
+#[test]
+fn what_cannot_be_paid_for_is_not_wasted() {
+    let mut t = pos(0, &[HARVEST], &[], "command", &[]);
+    let c = t.c(HARVEST);
+    t.0.wasted(0, &crate::game::shigeki::Step::Cast(c, vec![]));
+    assert_eq!((in_hand(&t, HARVEST), in_grave(&t, HARVEST)), (1, 0));
+}
 fn channel(t: &mut T, x: i32) {
     let h = t.0.pl[0].hand.iter().position(|&c| c == t.c(SHIGEKI)).unwrap();
     let a = Action::HandAbilityX(h, 1, x);

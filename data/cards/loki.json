@@ -33,7 +33,7 @@
 "Jabs, Mistress of Mockery": {"mock": true, "value": 1.5},
 "Leather Armor": {"equip": {"cost": "{0}", "t": 1, "once": true}, "grant_ward": ["bearer", "{1}"], "value": 1.2},
 "Loki's Scepter": {"trig": [{"on": "enter_self", "do": [{"do": "borrow", "f": "creature"}]}], "mana": [{"n": 1, "c": "any"}], "overrun": true, "note": "the creature doesn't become a Villain (nothing here asks)", "play": "only takes an opponent's creature"},
-"Loki, God of Lies": {"trig": [{"on": "cast", "f": "you", "if": "lone_target", "do": [{"do": "seize"}]}], "value": 7, "note": "opponents don't sacrifice the creature in response, nor waste a protective spell on it; a spell cast free by an effect takes nothing"},
+"Loki, God of Lies": {"trig": [{"on": "cast", "f": "you", "if": "lone_target", "do": [{"do": "seize"}]}], "value": 7, "note": "opponents who can sacrifice the creature for something do so in response, but don't waste a protective spell on it; a spell cast free by an effect takes nothing"},
 "Magda, the Hoardmaster": {"trig": [{"on": "crime", "f": "you", "once": true, "do": [{"do": "token", "name": "Treasure", "tapped": true}]}], "act": [{"sac_f": {"f": "Treasure", "n": 3}, "sorcery": true, "do": [{"do": "token", "name": "Scorpion Dragon 4/4"}]}], "value": 3},
 "Manhole Cover": {"trig": [{"on": "enter_self", "do": [{"do": "aim", "f": "creature", "own": true, "fx": [{"do": "pump", "kw": "indestructible", "to": "it", "brief": true}]}]}], "act": [{"cost": "{2}", "sac": true, "do": [{"do": "target_player", "fx": [{"do": "draw", "who": "that_player"}]}]}], "value": 1.0},
 "Mark of Fury": {"equip": {"cost": "{0}", "aura": "creature", "kw": "haste"}, "trig": [{"on": "any_end", "do": [{"do": "remove", "how": "bounce", "to": "self"}]}], "value": 2.2},

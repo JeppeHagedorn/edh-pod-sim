@@ -698,3 +698,57 @@ fn a_name_is_noted_in_response_to_removal() {
     t.0.settle();
     assert_eq!((t.n(0, "Magar of the Magic Strings"), t.n(0, NOTED)), (0, 1));
 }
+
+// ---- answers and limits
+#[test]
+fn a_name_is_noted_before_the_commander_is_taken() {
+    let mut t = m();
+    let id = t.put(0, "Magar of the Magic Strings", 1);
+    t.grave(0, &["Syphon Mind"]);
+    t.br(2);
+    // for good: in response, with the mana that is there
+    assert!(t.0.before_theft(id, 1, false));
+    let i = t.0.idx(id).unwrap();
+    t.0.take_control(i, 1);
+    assert_eq!((t.n(0, NOTED), t.0.pl[0].gy.len(), t.at(id).ctrl), (1, 0, 1));
+}
+#[test]
+fn who_is_sacrificed_in_response_is_not_taken() {
+    let mut t = m();
+    let id = t.put(1, "Rotting Regisaur", 1);
+    t.put(1, "Spawning Pit", 1);
+    assert!(!t.0.before_theft(id, 0, false));
+    assert_eq!((t.n(0, "Rotting Regisaur"), t.n(1, "Rotting Regisaur")), (0, 0));
+    // for a turn only: it comes back, so it stays
+    let id = t.put(1, "Rotting Regisaur", 1);
+    assert!(t.0.before_theft(id, 0, true));
+}
+#[test]
+fn under_rule_of_law_the_copy_is_the_one_spell() {
+    let mut t = m();
+    let id = t.note("Syphon Mind");
+    t.wear(CLOAK, id);
+    t.library(0, &["Swamp"; 40]);
+    t.br(3);
+    t.hand(0, "Grab the Prize");
+    t.0.phase = Phase::Main1;
+    let cast = Action::Cast(From::Hand(0), 0);
+    assert!(!t.0.waits(0, cast));
+    t.put(1, "Rule of Law", 1);
+    t.0.refresh();
+    assert!(t.0.waits(0, cast));
+    // after the attack the card from the hand may still be that spell
+    t.0.phase = Phase::Main2;
+    assert!(!t.0.waits(0, cast));
+}
+#[test]
+fn an_equipment_does_not_go_to_and_fro() {
+    let mut t = m();
+    let id = t.note("Syphon Mind");
+    t.wear("Lightning Greaves", id);
+    t.put(0, "Magar of the Magic Strings", 1);
+    t.0.log = Some(vec![]);
+    t.0.phase = Phase::Main1;
+    t.0.main_phase();
+    assert!(t.0.log.as_ref().unwrap().iter().filter(|l| l.contains("equip Lightning Greaves")).count() <= 3);
+}

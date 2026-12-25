@@ -351,7 +351,10 @@ impl Game {
                 let k = self.ask_by(me, "Take control of which # until end of turn?", Some(c.src.card), all.len(), |_, k| Pick::Perm(all[k].1), |g| g.best_for_attack(me, all.len().min(5), |g, k| if let Some(i) = g.idx(all[k].1) { go(g, i) }));
                 let Some(i) = all.get(k).and_then(|x| self.idx(x.1)) else { self.pl[me as usize].no_target = true; return };
                 say!(self, "    {} takes {} ({}) for the turn", self.name(me), self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
-                if let Some(i) = self.targeted(i, me) { go(self, i) }
+                if let Some(i) = self.targeted(i, me) {
+                    let id = self.bf[i].id;
+                    if self.before_theft(id, me, true) { let i = self.idx(id).unwrap(); go(self, i) }
+                }
             }
             Fx::AttachNew { may } => {
                 let e = c.it.id;

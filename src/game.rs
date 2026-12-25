@@ -32,7 +32,7 @@ mod alexios;
 #[path = "hapatra.rs"]
 mod hapatra;
 #[path = "shigeki.rs"]
-mod shigeki;
+pub(crate) mod shigeki;
 pub use shigeki::*;
 #[path = "sidisi.rs"]
 mod sidisi;
@@ -2273,6 +2273,12 @@ impl Game {
         let n = self.pl[p as usize].energy;
         if n < had { say!(self, "    {} pays {} energy ({n} left)", self.name(p), had - n) }
     }
+    /// p is about to gain control of permanent `id`: its controller may still do with it what they can (a sacrifice, Magar's noting). False: it is gone.
+    pub(crate) fn before_theft(&mut self, id: u32, p: u8, eot: bool) -> bool {
+        let Some(q) = self.idx(id).map(|i| self.bf[i].ctrl) else { return false };
+        if q != p { self.respond_sac(q, &[id], &|g: &mut Game| if let Some(i) = g.idx(id) { g.claim(i, p, eot) }) }
+        self.idx(id).is_some()
+    }
     /// Permanent i gets a new controller.
     pub(crate) fn take_control(&mut self, i: usize, p: u8) {
         say!(self, "    {} gains control of {} ({})", self.name(p), self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -3294,7 +3300,7 @@ impl Game {
     }
     /// q's permanents `doomed` are about to go (`kill`): sacrifice them to something first, or use what they can still
     /// do, if that leaves q better off. Real games and playouts only, like `respond_protect`.
-    fn respond_sac(&mut self, q: u8, doomed: &[u32], kill: &dyn Fn(&mut Game)) {
+    pub(crate) fn respond_sac(&mut self, q: u8, doomed: &[u32], kill: &dyn Fn(&mut Game)) {
         if self.depth > 0 || !self.pl[q as usize].alive { return }
         if self.is_human(q) { return self.human_rescue(q, doomed, Some(kill)) }
         for _ in 0..if self.playout { 8 } else { doomed.len().clamp(8, 60) } {
@@ -4866,6 +4872,7 @@ impl Game {
                     g.take_control(i, me)
                 };
                 let k = self.ask_each(me, "Pay energy to take control of which #?", Some(c.src.card), all.len() + 1, |g, k| or_none(all.get(k).map(|x| Pick::Perm(x.1).with(format!("{} energy", g.idx(x.1).map_or(0, |i| g.def(g.bf[i].card).mv))))), &go);
+                if all.get(k).is_some_and(|x| !self.before_theft(x.1, me, false)) { return }
                 go(self, k);
             }
             Fx::GiveSelf => if let Some(i) = self.idx(c.src.id) {
