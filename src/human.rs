@@ -1234,10 +1234,15 @@ impl Game {
             let walkers: Vec<(u32, u8)> = g.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && opps.contains(&m.ctrl)).map(|m| (m.id, m.ctrl)).collect();
             let all = opps.len() + walkers.len();
             let one = g.one_fighter();
-            let free = g.forced_ids();
+            // (what attacks whatever is chosen, by `settled`: a creature that attacks only alone can take the place of the others that have to)
+            let mut must: Vec<u32> = if one { vec![] } else { g.settled(vec![]).into_iter().map(|x| x.0).filter(|id| can.contains(id) && a.iter().any(|x| x.0 == *id)).collect() };
+            for &(id, ref to) in &mine {
+                if must.is_empty() { break }
+                for q in to.iter().filter(|&&t| t < WALKER) { let b = g.settled(vec![(id, *q as u8)]); must.retain(|m| b.iter().any(|x| x.0 == *m)) }
+            }
             Ask::Attack {
                 only: mine.iter().filter(|x| x.1.len() < all).cloned().collect(),
-                must: if one { vec![] } else { free.into_iter().filter(|id| can.contains(id)).collect() },
+                must,
                 most: if one { 1 } else { can.len() },
                 alone: can.iter().copied().filter(|&id| g.idx(id).is_some_and(|i| g.bf[i].kw & ALONE != 0)).collect(),
                 tax: opps.iter().map(|&q| (q, g.attack_tax(q))).filter(|x| x.1 > 0).map(|(q, n)| (q, n, (1..=can.len() as i32).take_while(|k| g.can_pay(p, &Cost { g: (k * n).min(200) as u8, ..Cost::default() }, None, 0)).count())).collect(),

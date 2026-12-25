@@ -702,11 +702,17 @@ impl Game {
     pub fn pick_removal_target(&self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
         // (a given target has to be of the right kind; whose it is, is the pilot's own rule: a spell can be turned on its caster)
         if let Some(t) = self.force { return self.idx(t).filter(|&i| match to { Sel::Target(f) => (0..self.pl.len() as u8).any(|q| self.fits_at(f, i, q, c.src.id)), _ => true }) }
+        let theirs = self.pick_threat(to, how, c);
+        // its own Abyssal Persecutor, when opponents live only by it
+        let Sel::Target(f) = to else { return theirs };
+        let own = self.last_mercy(c.ctrl).filter(|&i| self.takes_own(f, i, how, c));
+        match (own, theirs) { (Some(i), Some(j)) if i != j && !self.mercy_first(c.ctrl, i, j, how) => theirs, (Some(_), _) => own, _ => theirs }
+    }
+    /// The same without its own Persecutor.
+    fn pick_threat(&self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
         let w = self.weights(c.ctrl);
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return None };
         let me = c.ctrl;
-        // its own Abyssal Persecutor, when opponents live only by it
-        if let Some(i) = self.last_mercy(me).filter(|&i| matches!(to, Sel::Target(_)) && self.takes_own(f, i, how, c)) { return Some(i) }
         let acid = self.bf.iter().any(|a| a.ctrl == me && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.doom)) || !self.doomed.is_empty();
         let v = |i: usize| {
             let m = &self.bf[i];

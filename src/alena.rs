@@ -93,7 +93,7 @@ impl Game {
         let v = self.spell_view(card, p, 0, false);
         self.use_discounts(p, &v);
         let before = self.casts;
-        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None });
+        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None, warned: false });
         self.declare();
         let countered = self.countered(p, card, x);
         let by = self.countered_by.take();

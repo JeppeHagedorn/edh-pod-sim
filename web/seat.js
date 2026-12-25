@@ -64,7 +64,9 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     const tax = A.tax.find((x) => x[0] === whom(t));
     if (tax && [...U.to].filter(([k, q]) => k !== i && whom(q) === whom(t)).length >= tax[2]) return `No mana for ${tax[2] ? "another" : "an"} attack on ${label(whom(t))}: ${tax[1]} each.`;
     if (A.most === 1) U.to.clear();
-    if (A.alone.includes(i)) { if (A.must.length) return `${n} attacks only alone.`; U.to.clear(); }
+    const lone = A.must.find((k) => k !== i && A.alone.includes(k));
+    if (lone !== undefined) return `${named(lone)} has to attack, and attacks only alone.`;
+    if (A.alone.includes(i)) { if (A.must.some((k) => k !== i)) return `${n} attacks only alone.`; U.to.clear(); }
     for (const k of A.alone) if (k !== i) U.to.delete(k);
     U.to.set(i, t);
     return "";

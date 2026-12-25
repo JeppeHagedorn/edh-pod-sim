@@ -78,11 +78,9 @@ impl Game {
                 let Some(i) = self.idx(id) else { continue };
                 let new = self.db.index[name];
                 say!(self, "    {} becomes {name}", self.def(self.bf[i].card).name);
-                let m = &mut self.bf[i];
-                m.orig = Some(m.orig.unwrap_or(m.card));
-                (m.card, m.turned, m.imprint, m.tbase, m.tset) = (new, true, None, None, [0, 0]);
+                self.turn_into(i, new);
                 // an Equipment that is a land now
-                if self.db.cards[new as usize].r.equip.is_none() { m.attached = 0 }
+                if self.db.cards[new as usize].r.equip.is_none() { self.bf[i].attached = 0 }
             },
             Fx::TurnUp => if let Some(i) = self.idx(c.src.id) {
                 if let Some(o) = self.bf[i].orig.take() {

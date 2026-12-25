@@ -200,8 +200,7 @@ impl Game {
     fn kin(&self, a: &Perm, b: &Perm) -> bool {
         if a.kw & CHANGELING != 0 || b.kw & CHANGELING != 0 { return a.types & b.types & CREATURE != 0 }
         if a.subs & b.subs & !self.db.other_types != 0 { return true }
-        let own = |m: &Perm| m.csub.is_none() && !m.lizard;
-        own(a) && own(b) && self.def(a.card).kinds.iter().any(|k| self.def(b.card).kinds.contains(k))
+        self.kinds_of(a).iter().any(|k| self.kinds_of(b).contains(k))
     }
     /// Other attacking creatures that share a creature type with this one.
     pub(super) fn attacking_kin(&self, id: u32) -> i32 {

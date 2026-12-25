@@ -399,8 +399,15 @@
     Equipment for turns with mana to spare.
   - Loki: a spell on a creature of his player's own is judged together with the attack (`pays_in_combat`), as one that takes a creature always was. Before, haste for himself was compared without its combat.
   - `before_theft` also for a creature given to somebody else (Wrong Turn) or back to its owner (Coveted Falcon, Homeward Path). For a Volatile Stormdrake in return a middling creature is let go on purpose:
-    the trial says so (Ghalta is sacrificed). A person's window against somebody's Loki is the one as the spell is cast (`respond_protect`), not a second one at the theft; no `respond_sac` under split second.
+    the trial says so (Ghalta is sacrificed). A person's window against somebody's Loki is the one as the spell is cast (`respond_protect`), and at the theft only if nobody asked then (`OnStack.warned`: a spell with `Fx::Aim` has its target only by `declare`); no `respond_sac` under split second.
   - What becomes of a permanent is said in words in the log (`goes`), never by the name of `How`.
   - Paired against the version before, 2,000 games each, 95%: Alexios +0.40 +- 0.69, fresh -0.05 +- 0.79; Loki +0.40 +- 0.89, fresh -0.05 +- 0.92; Irenicus -0.55 +- 0.40, fresh -0.15 +- 0.43 (the others answer his thefts);
     Light-Paws +0.10 +- 0.39; 2,000 games in 500 random pods, 65 with another winner, no deck outside its error. Repairs, not gains.
   - Tried and dropped: Bedlam held while its player has no creature: Alexios -0.35 +- 0.33 (2 games won, 9 lost of 2,000). Into Ruric Thar for 6 life it is cast as before.
+- More small repairs (`src/tests/minor.rs`):
+  - One's own Persecutor or a threat (`mercy_first`): the Persecutor when that wins at once, else both on copies: not dying (`danger`) comes first, then the score.
+  - One question about one theft: `aim_theft` (target and theft together); `targeted` forgets only what was asked about its own target (`heed`).
+  - What one's own spell does to its target is read from how it leaves (`Game::parted`, set in `put`), not from where its card turns up. The page only looks for ": respond first?" at the end.
+  - `Ask::Attack.must` is what attacks whatever is chosen, tried out with `settled`: a creature that attacks only alone may stand in for the others that have to, or be the one that must.
+  - Exchanged text boxes (`skin`) keep the creature's own types beyond the turn (`csub_after`); a creature turned face down stays so with the text it was given (`turn_into`: layer 1, then layer 3).
+  - Paired against the version before: 1,012 games in 253 random pods, none differs (only positions with a Persecutor, an exchange or a copied trigger can); 2,400 in 150 pods with Irenicus: 27 differ, 14 winners, his 3 won and 4 lost.

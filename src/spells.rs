@@ -18,6 +18,8 @@ pub struct OnStack {
     pub mv: i32,
     /// its target, once something else depends on it (a permanent, or `PLAYER` | seat)
     pub target: Option<u32>,
+    /// a person was asked already about the creature that it lets its player's Loki take
+    pub warned: bool,
 }
 /// Where a spell's card goes after it resolves.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -96,7 +98,7 @@ impl Game {
         let v = self.spell_view(card, p, 0, from_hand);
         self.use_discounts(p, &v);
         let before = self.casts;
-        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None });
+        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
         let countered = (self.any.notes || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0);

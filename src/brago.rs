@@ -552,7 +552,7 @@ impl Game {
         self.pl[q as usize].hand.remove(k);
         self.to_gy(q, card);
         say!(self, "  cast {} for {}", self.def(card).name, cost.mv());
-        self.stack.push(OnStack { card, ctrl: q, x: 0, mv: v.mv, target: None });
+        self.stack.push(OnStack { card, ctrl: q, x: 0, mv: v.mv, target: None, warned: false });
         let stopped = self.countered(q, card, 0);
         self.on_cast(v, q, 0);
         self.stack.pop();
@@ -641,7 +641,7 @@ impl Game {
     /// p's trigger is about to resolve: copy it?
     pub(super) fn copy_trigger_window(&mut self, q: &Pending, fxs: &'static [Fx]) {
         let p = q.ctrl;
-        if self.copying || self.trigger_copier(p).is_none() || self.can_copy(p).is_none() { return }
+        if self.copying || self.split_second() || self.trigger_copier(p).is_none() || self.can_copy(p).is_none() { return }
         if let Some((f, under_you)) = Self::mass_flicker(fxs) {
             // the person starts the loop, then it runs by itself
             if self.is_human(p) && !self.choose_may(p, "Copy this trigger, again and again while it gains something?", Some(q.src.card), |_| true) { return }

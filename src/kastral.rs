@@ -277,7 +277,7 @@ impl Game {
     // ---- effects
     /// Do the creatures at i and j share a creature type?
     fn akin(&self, i: usize, j: usize) -> bool {
-        let own = |m: &Perm| -> &[String] { if m.blank || m.csub.is_some() || m.borg || m.lizard { &[] } else { &self.def(m.card).kinds } };
+        let own = |m: &Perm| -> &[String] { if m.blank || m.borg { &[] } else { self.kinds_of(m) } };
         let (a, b) = (&self.bf[i], &self.bf[j]);
         let bits = |m: &Perm| m.subs & !self.db.other_types;
         let some = |m: &Perm| bits(m) != 0 || !own(m).is_empty();

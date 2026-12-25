@@ -66,7 +66,7 @@ impl Game {
         self.pl[q as usize].hand.remove(k);
         self.to_gy(q, card);
         say!(self, "  cast {} for {}", self.def(card).name, cost.mv());
-        self.stack.push(OnStack { card, ctrl: q, x: 0, mv: v.mv, target: None });
+        self.stack.push(OnStack { card, ctrl: q, x: 0, mv: v.mv, target: None, warned: false });
         let stopped = self.countered(q, card, 0);
         self.on_cast(v, q, 0);
         self.stack.pop();

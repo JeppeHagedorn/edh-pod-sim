@@ -142,7 +142,7 @@ impl Game {
     /// p's spell is on top of the stack. `waits`: so are the triggers of its cast (in `queue`), above it; else they are done and the spell
     /// itself is next. `goes`: it will resolve (it wasn't countered). `aimed`: its target was chosen as it was cast.
     /// A person may respond to it; a pilot whose creature its own Loki is about to untap uses it first.
-    pub(super) fn own_window(&mut self, p: u8, waits: bool, goes: bool, aimed: bool) {
+    pub(crate) fn own_window(&mut self, p: u8, waits: bool, goes: bool, aimed: bool) {
         if self.depth > 0 || self.over || waits && self.queue.is_empty() || self.split_second() { return }
         let asks = self.is_human(p);
         if !asks && (!waits || self.active != p || self.person() == Some(p) || !self.any.aims || !self.seizes(p)) { return }
@@ -176,7 +176,7 @@ impl Game {
         if self.skips(p) { return None }
         // what a play here is good for: something is untapped after it, or goes anyway
         let ((mut keen, wakes), gone) = if waits { (self.used_first(p, below), None) } else { self.last_moment(p, aimed) };
-        if let Some((id, _)) = gone { for a in self.last_uses(p, &[id]) { if !keen.contains(&a) { keen.push(a) } } }
+        if let Some((id, _)) = &gone { for a in self.last_uses(p, &[*id]) { if !keen.contains(&a) { keen.push(a) } } }
         let holds = self.human.as_ref().is_some_and(|h| h.hold);
         if keen.is_empty() && !holds { return None }
         let top = *self.stack.last()?;
@@ -189,9 +189,9 @@ impl Game {
         }, |g, acts| { let v: Vec<Action> = keen.into_iter().filter(|a| acts.contains(a)).collect(); g.best_first(p, &v, below, goes, aimed).unwrap_or(Action::Pass) })
     }
     /// "Loki's trigger will untap Humble Defector: respond first?"
-    fn own_title(&self, p: u8, top: &OnStack, below: &[Pending], wakes: Option<u32>, gone: Option<(u32, &str)>) -> String {
+    fn own_title(&self, p: u8, top: &OnStack, below: &[Pending], wakes: Option<u32>, gone: Option<(u32, String)>) -> String {
         let spell = self.def(top.card).name.as_str();
-        let what = if let Some((id, how)) = gone { format!("Your {spell} will {how} {}", self.named(id)) }
+        let what = if let Some((_, how)) = gone { format!("Your {spell} will {how}") }
         else if below.is_empty() { wakes.map_or(format!("Your {spell} is on the stack"), |id| format!("Your {spell} will untap {}", self.named(id))) }
         else {
             let short = |c: CardId| self.def(c).name.split(',').next().unwrap_or("");
@@ -247,21 +247,37 @@ impl Game {
     }
     /// The spell is next: does it untap its target, a permanent of p's (its abilities then), or take it away (and how)?
     #[allow(clippy::type_complexity)]
-    fn last_moment(&self, p: u8, aimed: bool) -> ((Vec<Action>, Option<u32>), Option<(u32, &'static str)>) {
+    fn last_moment(&self, p: u8, aimed: bool) -> ((Vec<Action>, Option<u32>), Option<(u32, String)>) {
         let none = ((vec![], None), None);
         let Some(t) = self.stack.last().and_then(|s| s.target).filter(|_| aimed) else { return none };
         let Some(i) = self.idx(t).filter(|&i| self.bf[i].ctrl == p) else { return none };
-        let (card, owner) = (self.bf[i].card, self.bf[i].owner as usize);
+        let (card, owner, creature) = (self.bf[i].orig.unwrap_or(self.bf[i].card), self.bf[i].owner, self.bf[i].types & CREATURE != 0);
         let mut g = self.probe();
+        g.parted = Some((t, None));
         g.carry_on(&[], true, true);
         if g.over { return none }
-        let more = |a: &[CardId], b: &[CardId]| a.iter().filter(|&&c| c == card).count() > b.iter().filter(|&&c| c == card).count();
-        let gone = match g.idx(t) {
-            Some(i) if g.bf[i].ctrl == p => return (self.untapped_by(p, Some(t), |g| g.carry_on(&[], true, true)), None),
-            Some(_) => "give away",
-            None if more(&g.pl[owner].hand, &self.pl[owner].hand) => "return to hand",
-            None if more(&g.pl[owner].gone, &self.pl[owner].gone) => "exile",
-            None => "kill",
+        let it = self.named(t);
+        let library = if owner == p { "your library" } else { "its owner's library" };
+        let home = |g: &Game| g.at_home(owner).any(|x| x.1 == card);
+        let gone = match (g.idx(t), g.parted.and_then(|x| x.1)) {
+            (Some(i), _) if g.bf[i].ctrl == p => return (self.untapped_by(p, Some(t), |g| g.carry_on(&[], true, true)), None),
+            (Some(_), _) => format!("give {it} away"),
+            // (a commander that dies does die; from elsewhere it goes there instead)
+            (None, Some(how)) if !matches!(how, How::Destroy | How::Sacrifice) && home(&g) && !home(self) => format!("send {it} to the command zone"),
+            (None, Some(how)) => match how {
+                How::Destroy if creature => format!("kill {it}"),
+                How::Destroy => format!("destroy {it}"),
+                How::Sacrifice => format!("make you sacrifice {it}"),
+                How::Exile if g.bf.iter().any(|m| m.id >= self.next_id && m.owner == owner && m.orig.unwrap_or(m.card) == card) => format!("exile {it} and return it"),
+                How::Exile | How::ExileUntil => format!("exile {it}"),
+                How::Bounce => format!("return {it} to {}", if owner == p { "your hand" } else { "its owner's hand" }),
+                How::Warp => format!("shuffle {it} into {library}"),
+                How::TopOrBottom => format!("put {it} on the top or bottom of {library}"),
+                How::Bottom => format!("put {it} on the bottom of {library}"),
+                How::Third => format!("put {it} third from the top of {library}"),
+            },
+            // (phased out)
+            (None, None) => format!("make {it} phase out"),
         };
         (none.0, Some((t, gone)))
     }

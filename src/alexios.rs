@@ -107,10 +107,6 @@ impl Game {
     pub(crate) fn attack_tax(&self, q: u8) -> i32 {
         self.rare(ATTACK_TAX).filter(|m| m.ctrl == q).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(_, r)| r.attack_tax).sum()
     }
-    /// Those that have to attack, whatever is chosen.
-    pub(crate) fn forced_ids(&self) -> Vec<u32> {
-        self.bf.iter().filter(|m| Game::urgent(m) && self.can_attack(m) && m.kw & ALONE == 0 && self.opps(self.active).iter().any(|&q| self.heads_for(m, q) && self.attack_tax(q) == 0)).map(|m| m.id).collect()
-    }
     /// The ways to attack when only one creature may, each creature with each player.
     pub(crate) fn single_attacks(&self) -> Vec<Vec<(u32, u8)>> {
         let mut mine: Vec<&Perm> = self.bf.iter().filter(|m| self.can_attack(m)).collect();
@@ -265,7 +261,7 @@ impl Game {
         self.take(p, f);
         self.use_discounts(p, &v);
         say!(self, "  cast {} for {}", self.def(h).name, cost.mv());
-        self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: None });
+        self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: None, warned: false });
         let countered = self.countered(p, h, 0);
         self.on_cast(v, p, 0);
         self.own_window(p, true, !countered, false);
@@ -364,10 +360,7 @@ impl Game {
                 let k = self.ask_by(me, "Take control of which # until end of turn?", Some(c.src.card), all.len(), |_, k| Pick::Perm(all[k].1), |g| g.best_for_attack(me, all.len().min(5), |g, k| if let Some(i) = g.idx(all[k].1) { go(g, i) }));
                 let Some(i) = all.get(k).and_then(|x| self.idx(x.1)) else { self.pl[me as usize].no_target = true; return };
                 say!(self, "    {} takes {} ({}) for the turn", self.name(me), self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
-                if let Some(i) = self.targeted(i, me) {
-                    let id = self.bf[i].id;
-                    if self.before_theft(id, me, true) { let i = self.idx(id).unwrap(); go(self, i) }
-                }
+                if let Some(i) = self.aim_theft(i, me, true) { go(self, i) }
             }
             Fx::AttachNew { may } => {
                 let e = c.it.id;

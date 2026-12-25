@@ -489,10 +489,7 @@ impl Game {
             Fx::SwipeFrom { f } => {
                 let q = c.that;
                 let all = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
-                if let Some(i) = self.choose_perm(me, "Gain control of which #?", Some(c.src.card), false, all, |g| all(g).into_iter().max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))).and_then(|i| self.targeted(i, me)) {
-                    let id = self.bf[i].id;
-                    if self.before_theft(id, me, false) { let i = self.idx(id).unwrap(); self.take_control(i, me) }
-                }
+                if let Some(i) = self.choose_perm(me, "Gain control of which #?", Some(c.src.card), false, all, |g| all(g).into_iter().max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))).and_then(|i| self.aim_theft(i, me, false)) { self.take_control(i, me) }
             }
             Fx::ChooseTwo { of } => {
                 let pairs: Vec<(usize, usize)> = (0..of.len()).flat_map(|a| (a + 1..of.len()).map(move |b| (a, b))).collect();

@@ -807,6 +807,8 @@ pub struct Game {
     lone: Option<(CardId, u32)>,
     /// opponents answer only with what takes the target away
     snatch: bool,
+    /// on a copy: how this permanent has left the battlefield (`last_moment`)
+    pub(crate) parted: Option<(u32, Option<How>)>,
     /// combat damage is being dealt
     pub hitting: bool,
     // --- magar
@@ -1046,7 +1048,7 @@ impl Game {
             // --- xyris
             step_draw: None, wondrous: false, husk_now: false, aim_sel: None,
             // --- loki
-            aimed: false, lone: None, snatch: false, hitting: false,
+            aimed: false, lone: None, snatch: false, parted: None, hitting: false,
             // --- magar
             searched: (0, 0), tried: 0, deaths: 0, tossed: None, buries: false,
             // --- irenicus
@@ -1070,7 +1072,7 @@ impl Game {
     pub fn shallow(&self) -> Game {
         Game {
             fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, held: None, astray: self.astray, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
-            aimed: false, lone: self.lone, snatch: false, hitting: self.hitting,
+            aimed: false, lone: self.lone, snatch: false, parted: None, hitting: self.hitting,
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
@@ -1161,8 +1163,8 @@ impl Game {
         if !f.0.is_empty() && !f.0.iter().any(near) { return false }
         // (nothing else is asked)
         if f.0.iter().all(|f| f.plain) {
-            // (more than a million power is out of the range that stands for "any")
-            if cfg!(test) { assert!(self.fits(f, &self.view(i), me, me_id) || m.p.max(m.t) > 1_000_000, "{f:?}") }
+            // (more than a million power, or less than minus a million, is out of the range that stands for "any")
+            if cfg!(test) { assert!(self.fits(f, &self.view(i), me, me_id) || m.p.max(m.t) > 1_000_000 || m.p.min(m.t) < -1_000_000, "{f:?} {:?}", self.view(i)) }
             return true;
         }
         self.fits(f, &self.view(i), me, me_id)
@@ -1363,7 +1365,7 @@ impl Game {
             // (asked while it is there, and again when the trigger resolves)
             Cond::WasCast => self.idx(c.src.id).map_or(true, |i| self.bf[i].was_cast),
             // --- brago
-            Cond::FaceDown => self.idx(c.it.id).map_or(false, |i| self.bf[i].turned && self.def(self.bf[i].card).token && self.bf[i].types & CREATURE != 0),
+            Cond::FaceDown => self.idx(c.it.id).map_or(false, |i| self.bf[i].turned && self.def(self.looks(&self.bf[i])).token && self.bf[i].types & CREATURE != 0),
             // --- hapatra
             Cond::SpareTarget => self.spare_target(me, c.n as u32),
             Cond::Outgrows => {
@@ -1467,7 +1469,7 @@ impl Game {
             let d = &self.db.hot[card as usize];
             (m.aprot, m.gilded) = (0, false);
             // the quick way for most permanents; tests compare it with the long way below, so extend both
-            let quick = d.plain && m.imprint.is_none() && !m.borg && !m.robot && m.csub.is_none() && m.ckw == 0 && !m.lizard && !m.spoiled && !worn.iter().any(|w| w.1 == i);
+            let quick = d.plain && m.skin.is_none() && m.imprint.is_none() && !m.borg && !m.robot && m.csub.is_none() && m.ckw == 0 && !m.lizard && !m.spoiled && !worn.iter().any(|w| w.1 == i);
             if quick {
                 let base = m.tbase.unwrap_or([d.p, d.t]);
                 m.base = base;
@@ -2359,6 +2361,17 @@ impl Game {
         if q != p { self.respond_sac(q, &[id], &|g: &mut Game| if let Some(i) = g.idx(id) { g.claim(i, p, eot) }) }
         self.idx(id).is_some()
     }
+    /// `by` targets permanent i to gain control of it: one question for a person, about both. Where it is then, or None.
+    pub(crate) fn aim_theft(&mut self, i: usize, by: u8, eot: bool) -> Option<usize> {
+        let id = self.bf[i].id;
+        if self.is_human(self.bf[i].ctrl) {
+            if !self.before_theft(id, by, eot) { return None }
+            return self.targeted(self.idx(id)?, by)
+        }
+        let i = self.targeted(i, by)?;
+        let id = self.bf[i].id;
+        if self.before_theft(id, by, eot) { self.idx(id) } else { None }
+    }
     /// Permanent i gets a new controller.
     pub(crate) fn take_control(&mut self, i: usize, p: u8) {
         say!(self, "    {} gains control of {} ({})", self.name(p), self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -2883,6 +2896,7 @@ impl Game {
         let card = m.orig.unwrap_or(m.card);
         let o = m.owner as usize;
         self.give_back(m);
+        if let Some(x) = self.parted.as_mut().filter(|x| x.0 == m.id) { x.1 = Some(how) }
         let how = if m.unearthed { How::Exile } else { how };
         // --- wort
         // --- sidisi
@@ -2907,6 +2921,8 @@ impl Game {
         // --- kastral
         for &(k, q) in &m.quelled { if m.blank { self.pl[q as usize].gone.push(k) } else { self.freed.push((k, q)) } }
         // --- end
+        let how = if self.def(card).r.library_third && matches!(how, How::Destroy | How::Sacrifice | How::Exile | How::ExileUntil | How::TopOrBottom) && !self.def(card).token && !m.copy && !self.is_commander(m) { How::Third } else { how };
+        if let Some(x) = self.parted.as_mut().filter(|x| x.0 == m.id) { x.1 = Some(how) }
         if self.def(card).token || m.myriad || m.copy { return }
         if self.is_commander(m) {
             if !matches!(how, How::Bounce | How::Bottom | How::TopOrBottom | How::Third | How::Warp) { return self.go_home(o as u8, card) }
@@ -3311,8 +3327,10 @@ impl Game {
     /// `by` targets permanent i with something harmful: ward, a protective instant in response, "becomes the target"
     /// triggers. Where it is now, or None if the spell does nothing to it.
     fn targeted(&mut self, i: usize, by: u8) -> Option<usize> {
+        let id = self.bf[i].id;
         let at = self.targeted_by(i, by);
-        self.heed(&[]);
+        // (another target of the same spell doesn't make it forget what it has asked)
+        if self.human.as_ref().is_some_and(|h| h.heard == [id]) { self.heed(&[]) }
         at
     }
     fn targeted_by(&mut self, i: usize, by: u8) -> Option<usize> {
@@ -3361,7 +3379,9 @@ impl Game {
             if let Some(p) = self.stack.last().map(|s| s.ctrl).filter(|_| self.snatch) {
                 let thief = self.bf.iter().find(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Seize)))).map(|m| (m.card, p));
                 if let Some(h) = &mut self.human { h.by = thief.or(h.by) }
-                return self.human_rescue(q, &[id], Some(&|g: &mut Game| if let Some(i) = g.idx(id) { g.claim(i, p, true) }))
+                self.human_rescue(q, &[id], Some(&|g: &mut Game| if let Some(i) = g.idx(id) { g.claim(i, p, true) }));
+                if let Some(s) = self.stack.last_mut() { s.warned = true }
+                return
             }
             return if !self.sweep { self.human_rescue(q, &[id], None) }
         }
@@ -5510,7 +5530,7 @@ impl Game {
                     self.discarded(p, land);
                 }
                 let v = self.spell_view(card, p, if d.cost.x > 0 { x } else { 0 }, matches!(f, From::Hand(_)));
-                self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: self.aim.take() });
+                self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: self.aim.take(), warned: false });
                 // --- xyris
                 if self.any.solo && self.stack.last().is_some_and(|s| s.target.is_none()) { let t = self.solo_aim(p, card, x); if let Some(s) = self.stack.last_mut() { s.target = t } }
                 if self.any.gifts { self.spent.push((card, p, cost.mv())) }
@@ -5984,6 +6004,7 @@ impl Game {
             m.lost = 0;
             (m.fire, m.singed) = (0, false);
             m.csub = m.csub_after;
+            Game::own_type(m);
             // (a double-faced card stays the land it was played as)
         }
         self.claims_end(|c| c.1);

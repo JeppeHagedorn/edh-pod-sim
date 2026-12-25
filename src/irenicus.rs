@@ -13,6 +13,7 @@ pub struct Skin {
     stays: bool,
     imprint: Option<([i32; 2], u128)>,
     csub: Option<u128>,
+    csub_after: Option<u128>,
     /// the permanent that keeps the text boxes exchanged
     by: u32,
 }
@@ -76,7 +77,7 @@ impl Game {
             if self.idx(by).is_some_and(|k| !self.bf[k].blank) { continue }
             let m = &mut self.bf[i];
             let s = m.skin.take().unwrap();
-            (m.card, m.orig, m.stays, m.imprint, m.csub) = (s.card, s.orig, s.stays, s.imprint, s.csub);
+            (m.card, m.orig, m.stays, m.imprint, m.csub, m.csub_after) = (s.card, s.orig, s.stays, s.imprint, s.csub, s.csub_after);
             say!(self, "    {} has its own text again", self.def(self.bf[i].card).name);
         }
         self.refresh();
@@ -86,18 +87,38 @@ impl Game {
         let (a, b) = (self.bf[i].card, self.bf[j].card);
         say!(self, "    {} and {} exchange their text boxes", self.def(a).name, self.def(b).name);
         for (k, new) in [(i, b), (j, a)] {
-            let subs = self.bf[k].csub.unwrap_or(self.def(self.bf[k].card).subs);
+            let subs = self.def(self.bf[k].card).subs;
             let base = self.base_pt(k);
             let m = &mut self.bf[k];
-            m.skin = Some(Box::new(Skin { card: m.card, orig: m.orig, stays: m.stays, imprint: m.imprint, csub: m.csub, by }));
-            (m.orig, m.stays, m.imprint, m.csub) = (Some(m.orig.unwrap_or(m.card)), true, Some((base, 0)), Some(subs));
+            m.skin = Some(Box::new(Skin { card: m.card, orig: m.orig, stays: m.stays, imprint: m.imprint, csub: m.csub, csub_after: m.csub_after, by }));
+            (m.orig, m.stays, m.imprint) = (Some(m.orig.unwrap_or(m.card)), true, Some((base, 0)));
+            (m.csub, m.csub_after) = (m.csub.or(Some(subs)), m.csub_after.or(Some(subs)));
             m.card = new;
             m.used = 0;
         }
         self.refresh();
     }
+    /// It becomes card `new` (face down: name, types, power and toughness; layer 1). A text box it was given stays (layer 3).
+    pub(crate) fn turn_into(&mut self, i: usize, new: CardId) {
+        let (subs, pt) = { let d = self.def(new); (d.subs, [d.p, d.t]) };
+        let m = &mut self.bf[i];
+        (m.turned, m.tbase, m.tset) = (true, None, [0, 0]);
+        if let Some(s) = &mut m.skin {
+            (s.orig, s.card, s.imprint) = (Some(s.orig.unwrap_or(s.card)), new, None);
+            (m.imprint, m.csub, m.csub_after) = (Some((pt, 0)), s.csub.or(Some(subs)), s.csub_after.or(Some(subs)));
+        } else { (m.orig, m.card, m.imprint) = (Some(m.orig.unwrap_or(m.card)), new, None) }
+    }
+    /// The end of a turn: a creature type until then.
+    pub(crate) fn own_type(m: &mut Perm) {
+        if let Some(s) = &mut m.skin { s.csub = s.csub_after }
+    }
     /// The card a permanent looks like: with another one's text box, still its own name, colours, mana value and types.
     pub(crate) fn looks(&self, m: &Perm) -> CardId { m.skin.as_ref().map_or(m.card, |s| s.card) }
+
+    /// The creature types beyond those that cards here ask for, unless something has set its type.
+    pub(crate) fn kinds_of(&self, m: &Perm) -> &'static [String] {
+        if m.lizard || m.skin.as_ref().map_or(m.csub, |s| s.csub).is_some() { &[] } else { &self.def(self.looks(m)).kinds }
+    }
 
     /// q gets permanent i for good.
     fn give(&mut self, i: usize, q: u8) {
@@ -240,6 +261,7 @@ impl Game {
                     }
                 }
                 match pick { Some(x) => after(self, x), None => self.pl[me as usize].no_target = true }
+                self.heed(&[]);
             }
             Fx::KeepForEnergy => {
                 let Some(i) = self.idx(c.it.id) else { return };
@@ -627,6 +649,15 @@ impl Game {
         let mut all = (0..self.bf.len()).filter(|&i| !self.bf[i].blank && self.def(self.bf[i].card).r.mercy);
         let (Some(i), None) = (all.next(), all.next()) else { return None };
         (self.bf[i].ctrl == p && self.opps(p).into_iter().any(|o| self.pl[o as usize].life <= 0 && !self.has(o, |r| r.cant_lose))).then_some(i)
+    }
+    /// Should p's removal take its own Persecutor i rather than permanent j? Yes if that wins the game; else not if it would then die to what
+    /// it could have removed, and only if the position is no worse.
+    pub(crate) fn mercy_first(&self, p: u8, i: usize, j: usize, how: How) -> bool {
+        if self.opps(p).into_iter().all(|o| self.pl[o as usize].life <= 0 && !self.has(o, |r| r.cant_lose)) { return true }
+        let w = self.weights(p);
+        let after = |k: usize| { let mut g = self.probe(); g.leave(k, how); g.settle(); (g.over || g.danger(p) < 8.0, g.score(p, &w)) };
+        let (own, other) = (after(i), after(j));
+        if own.0 != other.0 { own.0 } else { own.1 >= other.1 }
     }
     /// Removal that the mapping aims at opponents only, turned on the player's own permanent i, where the card allows it.
     pub(crate) fn takes_own(&self, f: &Filter, i: usize, how: How, c: &Ctx) -> bool {
