@@ -5008,7 +5008,7 @@ impl Game {
                     c.that = q;
                     g.run(&of[k], &mut c);
                 };
-                let names = if self.human.is_some() && self.depth == 0 { self.mode_names(c.src.card, of) } else { vec![] };
+                let names = if (self.human.is_some() || self.second.is_some()) && self.depth == 0 { self.mode_names(c.src.card, of) } else { vec![] };
                 let show = |_: &Game, k: usize| Pick::Text(names[k].clone());
                 let picks: Vec<(u8, usize)> = opps.iter().map(|&q| (q, self.ask_each(q, "You choose one", Some(c.src.card), of.len(), show, |g, k| with(g, q, k)))).collect();
                 let b = self.ask_each(me, "Which opponent's choice?", Some(c.src.card), picks.len(), |_, k| Pick::Player(picks[k].0).with(names[picks[k].1].clone()), |g, k| with(g, picks[k].0, picks[k].1));
