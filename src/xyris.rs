@@ -291,8 +291,9 @@ impl Game {
                 for q in all { say!(self, "    {} draws {n}", self.name(q)); self.draw(q, n) }
             }
             Fx::HandUnder { who } => for q in self.players(who, c) {
-                let hand = std::mem::take(&mut self.pl[q as usize].hand);
+                let mut hand = std::mem::take(&mut self.pl[q as usize].hand);
                 let n = hand.len() as i32;
+                self.call_home(q, &mut hand);
                 self.to_bottom(q, hand);
                 say!(self, "    {} draws {n} new cards", self.name(q));
                 self.draw(q, n);
@@ -386,7 +387,7 @@ impl Game {
     pub(crate) fn feast(&self, p: u8) -> f32 {
         let eats = |c: CardId| self.def(c).r.gorges;
         let there = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && eats(m.card)).count() as f32;
-        let hope = if there > 0.0 { there } else if self.at_home(p).any(|x| eats(x.1)) { 0.35 } else { 0.0 };
+        let hope = if there > 0.0 { there } else if self.at_home(p).any(|x| eats(x.1)) || self.held_lead(p).is_some_and(|h| eats(self.pl[p as usize].hand[h])) { 0.35 } else { 0.0 };
         let opps = self.opps(p);
         let mut v = 0.0;
         for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) {

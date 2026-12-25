@@ -537,7 +537,11 @@ impl Game {
                 say!(self, "    {} from the bottom", self.def(card).name);
                 let power = self.idx(c.src.id).map_or(c.src.p, |i| self.bf[i].p);
                 let v = self.card_view(card, me);
-                if v.types & CREATURE != 0 && v.p <= power { self.place = Some(Place::Library); self.enter(card, me, me, 0, false, false, None); } else { self.to_gy(me, card) }
+                if v.types & CREATURE != 0 && v.p <= power {
+                    // it enters from the graveyard, or from exile if that is where it went (rulings)
+                    self.place = Some(if self.law & NO_GRAVEYARD != 0 { Place::Exile } else { Place::Graveyard });
+                    self.enter(card, me, me, 0, false, false, None);
+                } else { self.to_gy(me, card) }
             }
             Fx::Regenerate { f } => {
                 let all = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect();

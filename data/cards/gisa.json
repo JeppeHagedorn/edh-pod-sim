@@ -71,7 +71,7 @@
 "Witch's Cottage": {"tapped_unless": "#Swamp you other >= 3", "mana": [{"n": 1, "c": "B"}], "trig": [{"on": "enter_self", "if": "src_untapped", "do": [{"do": "graveyard_to_top", "f": "creature mv>=3"}]}], "play": "a creature of mana value 3 or more that can be cast next turn, and only when no land is needed"}
 },
 "combos": [
-{"name": "Gravecrawler dies again and again, each opponent loses life", "need": ["Gravecrawler @ battlefield, graveyard", "Carrion Feeder", "Vengeful Dead"], "recast": true, "cost": "{B}", "stopped_by": "no_graveyard totem", "do": [{"do": "lose_life", "n": 1, "who": "opps"}], "worth": 3, "note": "one round: cast from the graveyard and sacrificed; as many as there is black mana for. The card stays where it is and the counters for Carrion Feeder are left out"},
-{"name": "Gravecrawler dies again and again for cards", "need": ["Gravecrawler @ battlefield, graveyard", "Carrion Feeder", "Undead Augur"], "recast": true, "cost": "{B}", "if": "life >= 8", "stopped_by": "no_graveyard totem", "do": [{"do": "draw"}, {"do": "lose_life", "n": 1, "who": "you"}], "worth": 2, "note": "as above"}
+{"name": "Gravecrawler dies again and again, each opponent loses life", "need": ["Gravecrawler @ battlefield, graveyard", "Carrion Feeder @ able", "Vengeful Dead"], "recast": true, "cost": "{B}", "stopped_by": "no_graveyard totem", "do": [], "worth": 3, "note": "one round: cast from the graveyard and sacrificed, both for real; as many as there is black mana for"},
+{"name": "Gravecrawler dies again and again for cards", "need": ["Gravecrawler @ battlefield, graveyard", "Carrion Feeder @ able", "Undead Augur"], "recast": true, "cost": "{B}", "if": "life >= 8", "stopped_by": "no_graveyard totem", "do": [], "worth": 2, "note": "as above"}
 ]
 }

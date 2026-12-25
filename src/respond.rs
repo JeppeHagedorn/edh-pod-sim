@@ -194,7 +194,7 @@ impl Game {
     }
     fn flickers(&self, card: CardId) -> bool { self.def(card).r.spell.iter().any(|x| matches!(x, Fx::Flicker { .. })) }
     fn whisks(&self, card: CardId) -> bool { matches!(self.def(card).r.spell.first(), Some(Fx::SuspendTarget { .. })) || matches!(self.def(card).r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }])) }
-    fn exchanges(&self, card: CardId) -> bool { self.def(card).r.before_end && self.def(card).r.spell.iter().any(|x| matches!(x, Fx::MassPolymorph { .. })) }
+    pub(super) fn exchanges(&self, card: CardId) -> bool { self.def(card).r.before_end && self.def(card).r.spell.iter().any(|x| matches!(x, Fx::MassPolymorph { .. })) }
     /// Does ability `a` of q's permanent s take permanent x of q's off the battlefield, to come back or to hand?
     fn lifts(&self, q: u8, s: u32, a: &Act, x: u32) -> bool {
         let Some(i) = self.idx(x) else { return false };
@@ -241,7 +241,7 @@ impl Game {
             }
         }
         // all creatures exchanged for new ones (Synthetic Destiny)
-        if self.sweep && ids.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0)) {
+        if ids.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0)) {
             out.extend((0..h.len()).filter(|&k| self.exchanges(h[k])).map(|k| Action::Cast(From::Hand(k), 0)).filter(|&a| self.legal(q, a)));
         }
         if let ([id], false, true) = (ids, self.sweep, self.any.wear) { out.extend(self.sheltered(*id, true).map(|x| x.0)) }
@@ -292,8 +292,8 @@ impl Game {
             let ok = match a {
                 Action::Protect(_, x) => x == best && value >= 5.0,
                 Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { ids.iter().filter_map(|&x| self.idx(x)).map(|i| self.perm_value(i)).sum::<f32>() >= 6.0 } else { value >= 5.0 },
-                Action::Cast(From::Hand(k), _) if self.whisks(self.pl[q as usize].hand[k]) => self.whiskers(q, best).iter().any(|x| x.0 == k && value >= if x.1 > 0 { 7.0 } else { 5.0 }),
-                Action::Cast(From::Hand(k), _) if self.exchanges(self.pl[q as usize].hand[k]) => kill.is_some_and(|f| self.exchange_gains(q, a, f)),
+                Action::Cast(From::Hand(k), _) if self.whisks(self.pl[q as usize].hand[k]) => !self.stays_away(self.idx(best).unwrap()) && self.whiskers(q, best).iter().any(|x| x.0 == k && value >= if x.1 > 0 { 7.0 } else { 5.0 }),
+                Action::Cast(From::Hand(k), _) if self.exchanges(self.pl[q as usize].hand[k]) => if self.sweep { kill.is_some_and(|f| self.exchange_gains(q, a, f)) } else { self.destined(q, best).is_some() },
                 Action::Cast(..) => ids.iter().any(|&x| self.worth_rebound(q, x, a)),
                 // (from a sweeper only the best is worth it, as for the pilot)
                 Action::Ability(id, k, _) if self.sweep => value >= 5.0 && self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| self.lifts(q, id, a, best)),

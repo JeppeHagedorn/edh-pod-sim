@@ -62,7 +62,8 @@
 - Tuned values for the other three (12,000 fresh paired games each, 95%): Giada +1.27 +- 0.48, Ghalta +1.88 +- 0.50, Lathliss +3.23 +- 0.71.
 - Blocks count a creature's mana (`stake`): Ilysian Caryatid no longer trades with a 1/1. Neutral (36,000 paired Ghalta games: 557 won, 553
   lost). Counting mana the same way when picking removal targets and sacrifices: -0.06 +- 0.15, dropped.
-- Sweepers remove everything at once (`leave_together`): each dying creature sees the others die.
+- Sweepers remove everything at once (`leave_together`): each dying creature sees the others die. "Each player sacrifices" too (101.4): all choose in turn order
+  (`by_turn`), then everything goes (`go_together`); the same for discards (`discard_all`: a person chooses before it sees the others') and "for each opponent, exile up to one" (`held`).
 - Deck experiments: `--swap SEAT --cut 'A|B' --add 'C|D' --k N` replaces N library cards in the same shuffle; `"<Basic> (tapped)"` cards exist
   only for this. `tools/deck_lab.py` runs the questions for each deck, `data/roles.json` says which card is what.
 - Several colours: `plan_colors` (exact: matching of mana to symbols, Signets and filter lands included; leaves the colours the hand needs).
@@ -80,11 +81,12 @@
 - Mulligan tables need about 80,000 hands per deck: made from 25,000 (default fit) they cost Gornog 3.9 +- 1.5 points and Hermes 2.4 +- 1.7 (far too
   many mulligans); with `--lam 300` they were no better than the plain rule. So the five newer decks have none. Check with `--oldmull 1`.
 - Fast builds while mapping: `cargo test --profile quick` (45 s from nothing, seconds after a change). Same games as release.
-- Combos (`src/combos.rs`, "combos" in `data/cards/*.json`): `need` ("Card / Alternative @ zone, zone"; default battlefield; ready = could use a {T} ability), `cost`,
-  `if`, `casts` (cards in hand cast for real when it starts: each can be countered, each piece answered), `recast` (a round casts the first piece from the graveyard),
+- Combos (`src/combos.rs`, "combos" in `data/cards/*.json`): `need` ("Card / Alternative @ zone, zone"; default battlefield; ready = could use a {T} ability, able = could use one without: not detained; every piece whose activated ability the combo uses needs one of the two), `cost`,
+  `if`, `casts` (cards in hand cast for real when it starts: each can be countered, each piece answered, in later rounds too while somebody could still answer: `open_answers`, at most `ROUNDS`), `recast` (a round casts the first piece from the graveyard and sacrifices it, both for real: any cost, any counterspell),
   `stopped_by` (`Laws`, and "quiet", "totem": what makes it impossible; a new combo needs a look at Rule of Law, Torpor Orb, Elesh Norn, Rest in Peace, Grafdigger's Cage,
   Cursed Totem...; `tests/combos.rs`), `do`, `worth`. Any deck with all the pieces gets it. The pilot is offered it as a play, values nearness (`combo_value`),
   and searches prefer missing pieces (`combo_gain`). An opponent's instant on a piece breaks it. `triggered` ones are started by `{"do": "combo", "name": ..}`.
+  While a permanent makes a combo impossible it is worth `STOPPED` of its value, to searches and discards too unless the player holds what removes that permanent (`can_free`): 9 games won, 8 lost of 1,750 paired ones).
   An infinite loop is a combo whose `do` is its result (`win_game`, `each_opp` damage, mana...); say in `note` what is skipped.
 - The last steps of a combo (`last_steps` in `src/combos.rs`, before the pilot ranks its plays): up to three plays (a missing piece, a search with each missing piece as its `quest`,
   mana, haste) after which a combo that can be paid for wins; also a loop that costs mana per round, as often as there is mana. Searches ask `winning_find` first (Seek, Fetch, Search,
@@ -233,6 +235,9 @@
     price (`pay_far_tax`: before `pick_way`, since both may want the same mana), and obey "can't cast creatures" (`golem`); a new restriction on casting belongs in both. Whatever handles a countered spell (`free_countered`, `cast_inside`, `act`) asks
     `caught` (exiled from the stack), `steal_countered` and `rebuffed` in that order.
   - A commander that leaves goes through `go_home` / `call_out` and is recognised by `deck.leads`, never by `deck.commander` alone; those in the command zone are `at_home`.
+    Into hand or library its owner may put it into the command zone instead (903.9b, `homeward`: a person is asked; the pilot keeps it in hand, where it costs no tax, and never in the
+    library). `held_lead` is its place in hand; from there it reaches the command zone when it is discarded or countered (903.9a, `strays_home`) or goes under the library (`call_home`).
+    From a graveyard or exile it always goes to the command zone, nobody is asked.
   - Greatest and total mana value cast this turn are two fields: `cast_peak` (Rhino), `cast_mv` (Call Forth the Tempest). `Any.birds` needs `aim_tax_ok(.., spell)` wherever `targetable_by` is asked.
 - What a second reading of Alena, Kastral and Xyris found, and where it is repaired (`src/tests/repairs.rs`):
   - `Game::aside`: upkeep, draw step and end step, where `phase` says Main1 or Main2 all the same. Whatever asks for "your main phase" goes through `Cond::YourMain`.
@@ -329,7 +334,7 @@
   - `sweep_rescue` (exile and damage sweepers), `whisked` (Unsummon, Suspend on one's own creature), `exchanged` (Synthetic Destiny in answer to a sweeper; `exchange_gains` is a person's hint too), `cast_again` (Tidespout Tyrant),
     `attack_before` / `awaits_use` (Aethersquall Ancient, Nevinyrral's Disk after the attack). A person is offered Unsummon and Suspend against removal (`whiskers`), and against
     sweepers also Synthetic Destiny and abilities that take one creature out of the way (`lifts`: Aether Spellbomb, Decoction Module). `flick_saves`: Eerie Interlude cast to save a creature takes that one in any case
-    (no trial of it sees the removal), others with it only after combat. Synthetic Destiny isn't offered against removal of a single creature. A phasing spell works against every sweeper (`phases_out`). `Fx::Aim` obeys `force` (a target chosen beforehand: copies of Resculpt, the question that names it).
+    (no trial of it sees the removal), others with it only after combat. Against removal of a single creature only a person is offered Synthetic Destiny (`destined` is the hint; the pilot never used it in 500 games). A phasing spell works against every sweeper (`phases_out`). `Fx::Aim` obeys `force` (a target chosen beforehand: copies of Resculpt, the question that names it).
   - Graveyards: `grave_prey` picks whose (`grave_open`: not a player with hexproof), `grave_window` lets opponents exile one in response to what digs in it, `grave_broken` does it to Shigeki's loop, `grave_waits` keeps the
     ability until then, `bog_worth` holds Bojuka Bog. A new effect that takes cards from a graveyard belongs in `raises`.
   - Measured on 3000 paired games a row, only the deck's own seat changed: nearly all of it is within +-0.5 points of zero, these are repairs and not gains. Mana kept for Aetherize

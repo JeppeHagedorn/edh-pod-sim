@@ -6,7 +6,7 @@ use crate::say;
 use serde::Deserialize;
 
 /// "Card / Another card @ zone, zone": one of these cards in one of these zones. Zones: battlefield (default), ready (untapped, able to use {T}
-/// abilities), untapped, fresh (entered this turn), hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it). "2x Card / ...": two different ones.
+/// abilities), able (its activated abilities can be used, whether it is tapped or not: not detained), untapped, fresh (entered this turn), hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it). "2x Card / ...": two different ones.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Need {
@@ -17,13 +17,13 @@ pub struct Need {
     pub count: usize,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Spot_ { Field, Ready, Untapped, Fresh, Hand, Grave, Command, Top, Library, Owned }
+pub enum Spot_ { Field, Ready, Able, Untapped, Fresh, Hand, Grave, Command, Top, Library, Owned }
 impl TryFrom<String> for Need {
     type Error = String;
     fn try_from(s: String) -> Result<Need, String> {
         let (n, z) = s.split_once(" @ ").unwrap_or((&s, "battlefield"));
         let zones = z.split(',').map(|z| Ok(match z.trim() {
-            "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "untapped" => Spot_::Untapped, "fresh" => Spot_::Fresh, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
+            "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "able" => Spot_::Able, "untapped" => Spot_::Untapped, "fresh" => Spot_::Fresh, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
             "command" => Spot_::Command, "top" => Spot_::Top, "library" => Spot_::Library, "owned" => Spot_::Owned, z => return Err(format!("no zone '{z}'")),
         })).collect::<Result<_, String>>()?;
         let (n, count) = n.strip_prefix("2x ").map_or((n, 1), |r| (r, 2));
@@ -49,7 +49,8 @@ pub struct Combo {
     /// creatures are back in hand before `do`; what the last one's own trigger does is part of `do`. More than one a round, every round
     #[serde(default)]
     pub casts: Vec<String>,
-    /// a round casts the first card of `need` from the graveyard
+    /// a round casts the first card of `need` from the graveyard and sacrifices it to the second (the other way round if it is on the battlefield).
+    /// Both are done for real, triggers and all: `do` stays empty
     #[serde(default)]
     pub recast: bool,
     #[serde(rename = "do")]
@@ -69,6 +70,10 @@ fn eight() -> f32 { 8.0 }
 /// How many plays ahead the last steps of a combo are looked for, and how many positions at most.
 const STEPS: u8 = 3;
 const LOOKS: u32 = 90;
+/// Rounds of a combo with `casts` that are played for real, at most.
+const ROUNDS: u32 = 4;
+/// What is left of a combo's worth while something on the battlefield makes it impossible.
+const STOPPED: f32 = 0.2;
 /// An effect that looks for a card, or makes mana.
 fn finds(f: &Fx) -> bool {
     matches!(f, Fx::Fetch { .. } | Fx::Seek { .. } | Fx::StackLibrary { .. } | Fx::Search { .. } | Fx::Tutor { .. } | Fx::AddMana { .. })
@@ -98,20 +103,46 @@ impl Game {
         let mut best = (0.0f32, None);
         fn see(b: &mut (f32, Option<u32>), v: f32, id: Option<u32>) { if v > b.0 { *b = (v, id) } }
         let has = |z: Spot_| zones.contains(&z);
-        let field = has(Spot_::Field) || has(Spot_::Ready) || has(Spot_::Untapped);
+        let field = has(Spot_::Field) || has(Spot_::Ready) || has(Spot_::Able) || has(Spot_::Untapped);
         for m in there.iter().filter(|m| m.ctrl == p && !m.blank && cards.contains(&m.card)) {
-            let ready = !m.tapped && (m.types & CREATURE == 0 || !m.sick || m.kw & HASTE != 0);
-            see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready || has(Spot_::Fresh) && m.born == self.turn { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
+            let able = m.detained.is_none();
+            let ready = able && !m.tapped && (m.types & CREATURE == 0 || !m.sick || m.kw & HASTE != 0);
+            see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready || has(Spot_::Able) && able || has(Spot_::Fresh) && m.born == self.turn { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
         }
         let field = field || has(Spot_::Owned) || has(Spot_::Fresh);
         if has(Spot_::Owned) { if let Some(m) = there.iter().find(|m| m.owner == p && !m.blank && cards.contains(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
         let q = &self.pl[p as usize];
-        if !seen && q.hand.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if !seen && q.hand.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Hand) || has(Spot_::Command) && self.held_lead(p).is_some_and(|h| cards.contains(&q.hand[h])) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
         if self.at_home(p).any(|x| cards.contains(&x.1)) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
         if (has(Spot_::Grave) || best.0 == 0.0) && q.gy.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Grave) { 1.0 } else { 0.15 + 0.3 * self.deck(p).recursion }, None) }
         if !seen && has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
         if !seen && has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
         best
+    }
+    /// What a combo is worth to p now: little while something makes it impossible.
+    fn worth_now(&self, p: u8, c: &Combo) -> f32 { if self.law_stops(p, c) { STOPPED * c.worth } else { c.worth } }
+    /// The same for the choice of cards: p may hold what removes the obstacle. (Not for the score: it would see no gain in removing it.)
+    fn worth_soon(&self, p: u8, c: &Combo) -> f32 { if self.law_stops(p, c) && !self.can_free(p, c) { STOPPED * c.worth } else { c.worth } }
+    /// p holds a card for each permanent that stops this combo.
+    fn can_free(&self, p: u8, c: &Combo) -> bool {
+        let s = c.stopped_by.0 | if c.casts.len() > 1 || c.recast { ONE_SPELL } else { 0 } | if c.recast { CAGED } else { 0 };
+        let all: Vec<usize> = (0..self.bf.len()).filter(|&i| {
+            let (m, r) = (&self.bf[i], &self.def(self.bf[i].card).r);
+            !m.blank && (r.laws.0 & s & (OPP_TAPPED - 1) != 0 || m.ctrl != p && r.laws.0 & s != 0 || s & QUIET != 0 && (r.quiet_entries || r.enter_mute && m.ctrl != p)
+                || s & TOTEM != 0 && r.totem || s & STONY != 0 && r.null_rod)
+        }).collect();
+        !all.is_empty() && all.into_iter().all(|i| self.pl[p as usize].hand.iter().any(|&h| self.unmakes(p, h, i)))
+    }
+    /// Does this card remove the permanent at i, as it is cast or enters?
+    fn unmakes(&self, p: u8, card: CardId, i: usize) -> bool {
+        let r = &self.def(card).r;
+        let hits = |f: &Fx| match f {
+            Fx::Remove { to: Sel::Target(f), .. } => self.targetable(i, p) && self.fits_at(f, i, p, 0),
+            Fx::Remove { to: Sel::Each(f), .. } => self.fits_at(f, i, p, 0),
+            Fx::Aim { f, fx, .. } => matches!(fx.first(), Some(Fx::Remove { .. })) && self.targetable(i, p) && self.fits_at(f, i, p, 0),
+            _ => false,
+        };
+        r.spell.iter().chain(r.pick_one.iter().flatten()).any(hits) || r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(hits))
     }
     /// How much nearer to a combo this card would bring the player, in hand.
     pub fn combo_gain(&self, p: u8, card: CardId) -> f32 {
@@ -121,7 +152,7 @@ impl Game {
         let value = |extra: bool| c.iter().map(|&k| {
             let c = &self.db.combos[k];
             let have: f32 = c.need.iter().map(|n| { let v = self.piece(p, n).0; if extra && n.cards.contains(&card) { if n.count > 1 { v.max(0.75).min(v + 0.75 / n.count as f32) } else { v.max(0.75) } } else { v } }).sum::<f32>() / c.need.len() as f32;
-            c.worth * have * have * have
+            self.worth_soon(p, c) * have * have * have
         }).fold(0.0, f32::max);
         value(true) - value(false)
     }
@@ -151,7 +182,7 @@ impl Game {
     /// cards can stand in for.
     pub(crate) fn rare_gain(&self, p: u8, card: CardId) -> f32 {
         self.deck(p).combos.iter().copied().filter(|&k| self.db.combos[k].need.iter().any(|n| n.cards.contains(&card)))
-            .map(|k| self.db.combos[k].worth / 9.0 * (self.chance(p, k, Some(card)) - self.chance(p, k, None))).fold(0.0, f32::max)
+            .map(|k| self.worth_soon(p, &self.db.combos[k]) / 9.0 * (self.chance(p, k, Some(card)) - self.chance(p, k, None))).fold(0.0, f32::max)
     }
     /// What losing this card from hand would cost, as a piece.
     pub(crate) fn combo_keep(&self, p: u8, card: CardId) -> f32 {
@@ -165,7 +196,7 @@ impl Game {
                 with += v;
                 without += if has(n) && v <= 0.75 && hand.iter().filter(|x| n.cards.contains(x)).count() <= n.count { v - 0.75 / n.count as f32 } else { v }.max(0.0);
             }
-            2.0 * c.worth * ((with / l).powi(3) - (without / l).powi(3))
+            2.0 * self.worth_soon(p, c) * ((with / l).powi(3) - (without / l).powi(3))
         }).fold(0.0, f32::max)
     }
     /// What losing this permanent would cost, as a piece on the battlefield: the combo waits until it, or another, is back.
@@ -184,7 +215,7 @@ impl Game {
                 with += v;
                 without += if id == Some(m.id) { v.min(left) } else { v };
             }
-            c.worth * ((with / l).powi(3) - (without / l).powi(3))
+            self.worth_now(p, c) * ((with / l).powi(3) - (without / l).powi(3))
         }).fold(0.0, f32::max)
     }
     pub fn combo_ready(&self, p: u8, k: usize) -> bool {
@@ -192,7 +223,44 @@ impl Game {
         if !c.need.iter().all(|n| self.piece(p, n).0 >= 1.0) { return false }
         if self.law_stops(p, c) || !self.can_cast_pieces(p, c) { return false }
         let v = self.combo_source(p, k);
-        c.cond.as_ref().map_or(true, |f| self.cond(f, &self.ctx(p, v))) && self.can_pay(p, &c.cost, None, 0)
+        c.cond.as_ref().map_or(true, |f| self.cond(f, &self.ctx(p, v))) && if c.recast { self.can_recast(p, c) } else { self.can_pay(p, &c.cost, None, 0) }
+    }
+    /// The card that is cast again each round can be cast now, or could be once it is in the graveyard, whatever makes it cost more.
+    fn can_recast(&self, p: u8, c: &Combo) -> bool {
+        let card = c.need[0].cards[0];
+        let v = self.card_view(card, p);
+        !(self.def(card).types & CREATURE != 0 && self.golem(p)) && self.can_pay(p, &self.spell_cost(p, card, From::Gy(0), 0), Some(&v), 0) && self.recaster(p, c).is_some()
+    }
+    /// What it is sacrificed to: the permanent and its ability.
+    fn recaster(&self, p: u8, c: &Combo) -> Option<(u32, u8)> {
+        let v = self.card_view(c.need[0].cards[0], p);
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank && m.detained.is_none() && c.need[1].cards.contains(&m.card))
+            .find_map(|m| self.acts(m).iter().position(|a| a.sac_f.as_ref().is_some_and(|s| self.fits(&s.f, &v, p, m.id))).map(|k| (m.id, k as u8)))
+    }
+    /// One round of it. Both plays are like any others: the spell can be countered and costs what it costs now.
+    fn recast(&mut self, p: u8, c: &'static Combo) {
+        let card = c.need[0].cards[0];
+        for k in 0..2 {
+            let there = self.bf.iter().find(|m| m.ctrl == p && m.card == card && !m.blank).map(|m| m.id);
+            let a = match there {
+                Some(id) => self.recaster(p, c).map(|(o, n)| Action::Ability(o, n, id as i32)),
+                None => self.pl[p as usize].gy.iter().position(|&x| x == card).map(|h| Action::Cast(From::Gy(h), 0)),
+            };
+            let Some(a) = a.filter(|&a| self.legal(p, a)) else { if k > 0 { say!(self, "    the combo is broken") } return };
+            self.in_combo = there.is_none() && self.last_chance(p, c);
+            self.act(p, a);
+            self.in_combo = false;
+            self.settle();
+            if self.over || !self.pl[p as usize].alive { return }
+        }
+    }
+    /// Would the rounds that p can still pay for take somebody's last life, and one round fewer not? Then countering the spell is worth it, though it
+    /// comes again.
+    fn last_chance(&self, p: u8, c: &Combo) -> bool {
+        if self.depth > 0 { return false }
+        let hit = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && c.need[2].cards.contains(&m.card) && self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::LoseLife { who: Sel::Opps, .. })))).count() as i32;
+        let rounds = self.mana_available(p) / self.spell_cost(p, c.need[0].cards[0], From::Gy(0), 0).mv().max(1);
+        self.opps(p).into_iter().any(|q| { let l = self.pl[q as usize].life; l <= hit * rounds && l > hit * (rounds - 1) })
     }
     /// The first piece on the battlefield (else its card) stands for the combo.
     fn combo_source(&self, p: u8, k: usize) -> View {
@@ -204,24 +272,40 @@ impl Game {
         let c = &self.db.combos[k];
         say!(self, "  combo: {}", c.name);
         let v = self.combo_source(p, k);
-        self.pay(p, &c.cost, None, 0);
-        let mut ids: Vec<u32> = c.need.iter().filter_map(|n| self.piece(p, n).1).collect();
-        let Some(cast) = self.cast_pieces(p, c) else { if !self.over { say!(self, "    the combo is broken") } return };
-        ids.extend(&cast);
-        let broken = !matches!(c.fx.first(), Some(Fx::CastChain { .. })) && self.breaks(p, &ids, &|_, _| true);
-        // (the triggers that return them are on the stack already, whatever happened in response)
-        for id in cast { if let Some(i) = self.idx(id).filter(|&i| self.bf[i].ctrl == p) { self.leave(i, How::Bounce) } }
-        if broken { say!(self, "    the combo is broken"); return self.settle() }
-        if c.recast {
-            self.on_cast(self.card_view(c.need[0].cards[0], p), p, 0);
+        if !c.recast { self.pay(p, &c.cost, None, 0) } else { false };
+        let mut x = self.ctx(p, v);
+        for round in 1..=ROUNDS {
+            let had = self.open_answers(p);
+            let mut ids: Vec<u32> = c.need.iter().filter_map(|n| self.piece(p, n).1).collect();
+            let Some(cast) = self.cast_pieces(p, c) else { if !self.over { say!(self, "    the combo is broken") } return };
+            ids.extend(&cast);
+            let broken = !matches!(c.fx.first(), Some(Fx::CastChain { .. })) && self.breaks(p, &ids, &|_, _| true);
+            // (the triggers that return them are on the stack already, whatever happened in response)
+            for id in cast { if let Some(i) = self.idx(id).filter(|&i| self.bf[i].ctrl == p) { self.leave(i, How::Bounce) } }
+            if broken { say!(self, "    the combo is broken"); return self.settle() }
+            if c.recast { return self.recast(p, c) }
+            // The next round is cast for real too if somebody could still answer it: a person who let the first one pass, or whoever has other
+            // answers than before. All others would only do again what they did.
+            if c.casts.is_empty() || round == ROUNDS || self.depth > 0 || self.over { break }
+            let now = self.open_answers(p);
+            if now.is_empty() || now == had && !(round == 1 && now.iter().any(|x| self.is_human(x.0))) { break }
+            self.run(&c.fx[..1], &mut x);
             self.settle();
             if self.over || !self.pl[p as usize].alive { return }
+            if !self.can_cast_pieces(p, c) { say!(self, "    the combo is broken"); return }
         }
-        let mut x = self.ctx(p, v);
         self.in_combo = matches!(c.fx.first(), Some(Fx::CastChain { .. }));
         self.run(&c.fx, &mut x);
         self.in_combo = false;
         self.settle();
+    }
+    /// The instants that p's opponents could cast now.
+    fn open_answers(&self, p: u8) -> Vec<(u8, CardId)> {
+        if self.depth > 0 { return vec![] }
+        self.opps(p).into_iter().flat_map(|q| {
+            let h = &self.pl[q as usize].hand;
+            (0..h.len()).filter(move |&k| self.def(h[k]).types & INSTANT != 0 && self.legal(q, Action::Cast(From::Hand(k), 0))).map(move |k| (q, h[k]))
+        }).collect()
     }
     /// What it casts from hand each round can be cast, and costs no more than printed (the mana of a round is counted that way).
     fn can_cast_pieces(&self, p: u8, c: &Combo) -> bool {
@@ -412,7 +496,7 @@ impl Game {
                 if c.worth * most * most * most < best - 0.001 { continue 'combos }
             }
             let have = sum / l;
-            best = best.max(c.worth * have * have * have);
+            best = best.max(self.worth_now(p, c) * have * have * have);
         }
         best
     }

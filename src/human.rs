@@ -861,6 +861,22 @@ impl Game {
         Some(of[k])
     }
     /// p discards n cards of its choice.
+    /// Each of these players discards n cards at once: the person chooses before it sees what the others discard. How many cards it were.
+    pub fn discard_all(&mut self, all: &[u8], n: usize) -> i32 {
+        let mine = all.iter().copied().find(|&q| all.len() > 1 && self.is_human(q)).map(|q| (q, if n == 1 {
+            self.choose_hand(q, "Discard a card", None, false, |_, _| true, |g| g.worst_card(q)).into_iter().collect()
+        } else {
+            let o: Vec<Pick> = self.pl[q as usize].hand.iter().map(|&c| Pick::Hand(c)).collect();
+            self.choose_some(q, &format!("Discard {} cards", n.min(o.len())), None, &o, n, n, |g| g.worst(q, n))
+        }));
+        let mut k = 0;
+        for &q in all {
+            let had = self.pl[q as usize].hand.len();
+            match &mine { Some((p, v)) if *p == q => { self.discard_these(q, v.clone()); } _ => self.discard(q, n) }
+            k += had - self.pl[q as usize].hand.len();
+        }
+        k as i32
+    }
     pub fn discard(&mut self, p: u8, n: usize) {
         if !self.is_human(p) || n < 2 { for _ in 0..n { if self.discard_worst(p).is_none() { return } } return }
         let h = self.pl[p as usize].hand.clone();

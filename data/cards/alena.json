@@ -60,6 +60,6 @@
 },
 "combos": [
 {"name": "Hellkite Charger and Shriekwood Devourer: endless combats", "need": ["Hellkite Charger", "Shriekwood Devourer"], "if": "#land you >= 7", "triggered": true, "worth": 12, "do": [], "note": "nothing starts it: each attack pays for the next one from the untapped lands"},
-{"name": "Hellkite Charger, Alena and Pyrewood Gearhulk: endless combats", "need": ["Hellkite Charger", "Alena, Kessig Trapper", "Pyrewood Gearhulk @ fresh"], "triggered": true, "worth": 12, "do": [], "note": "on the turn the Gearhulk enters; nothing starts it: Alena attacks without tapping and makes {R}{R}{R}{R}{R}{R}{R} for each new combat, which untaps her"}
+{"name": "Hellkite Charger, Alena and Pyrewood Gearhulk: endless combats", "need": ["Hellkite Charger", "Alena, Kessig Trapper", "Pyrewood Gearhulk @ fresh"], "stopped_by": "totem", "triggered": true, "worth": 12, "do": [], "note": "on the turn the Gearhulk enters; nothing starts it: Alena attacks without tapping and makes {R}{R}{R}{R}{R}{R}{R} for each new combat, which untaps her"}
 ]
 }

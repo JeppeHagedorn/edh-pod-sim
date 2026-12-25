@@ -124,7 +124,7 @@ impl Game {
         let m = &self.bf[i];
         let d = self.def(m.card);
         let Some(s) = d.r.station.as_ref().filter(|_| !m.blank) else { return 0.0 };
-        let fuel = d.r.mana.iter().any(|a| a.per_charge) && self.pl[m.ctrl as usize].cmd_zone;
+        let fuel = d.r.mana.iter().any(|a| a.per_charge) && (self.pl[m.ctrl as usize].cmd_zone || self.held_lead(m.ctrl).is_some());
         let v = if fuel { 0.5 * m.charge.min(8) as f32 } else { 0.0 };
         if m.charge >= s.n { return v + s.worth }
         let body = if s.never_creature { 0.0 } else { 1.3 * d.p as f32 + 0.4 * d.t as f32 };
@@ -202,6 +202,8 @@ impl Game {
     }
     /// What a card in hand is worth.
     pub(crate) fn hand_value(&self, p: u8, c: CardId, lands: i32, mana: i32) -> f32 {
+        // (as in the command zone, and without the tax)
+        if let Some(v) = self.lead_in_hand(p, c) { return 2.0 + v }
         let d = self.def(c);
         // Anger: does its work from the graveyard
         if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
@@ -301,7 +303,7 @@ impl Game {
         for (k, &c) in q.hand.iter().enumerate() {
             let mut w = self.hand_value(p, c, seen, mana);
             if self.def(c).types & LAND != 0 { seen += 1 }
-            if spare { w = w.min(self.no_reason_to_wait(c, mana)) }
+            if spare && !(self.astray && self.deck(p).leads(c)) { w = w.min(self.no_reason_to_wait(c, mana)) }
             // (with Yawgmoth the hand can grow without end: what is discarded in any case is worth next to nothing)
             v += if k < 7 { w } else if k > 8 && !self.copying && !self.deck(p).combos.is_empty() { 0.05 * w } else { 0.3 * w };
         }
@@ -558,8 +560,8 @@ impl Game {
             && match t.cond { None => true, Some(Cond::OppMoreLands) => self.opps(p).iter().any(|&q| self.lands(q) + 1 > self.lands(p)), _ => false }));
         let v = |c: CardId| if again && self.def(c).types & BASIC != 0 { 0.1 } else if self.def(c).types & LAND != 0 { self.hand_value(p, c, lands + held - 1, mana) + short } else { self.hand_value(p, c, lands, mana) + 0.01 * self.def(c).mv as f32 + two(c) as i32 as f32 };
         // (what comes back from the graveyard as a creature is discarded sooner)
-        let v = |c: CardId| v(c) - if self.any.notes { self.better_dead(p, c) } else { 0.0 };
-        if !self.deck(p).combos.is_empty() { return (0..h.len()).map(|k| (k, v(h[k]) + self.combo_keep(p, h[k]))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0) }
+        let v = |c: CardId| self.lead_in_hand(p, c).unwrap_or_else(|| v(c) - if self.any.notes { self.better_dead(p, c) } else { 0.0 });
+        if !self.deck(p).combos.is_empty() { return (0..h.len()).map(|k| (k, v(h[k]) + if self.lead_in_hand(p, h[k]).is_some() { 0.0 } else { self.combo_keep(p, h[k]) })).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0) }
         (0..h.len()).min_by(|&a, &b| v(h[a]).total_cmp(&v(h[b])))
     }
     /// Is discarding the worst card to draw `draw` good?
@@ -567,10 +569,12 @@ impl Game {
         let Some(k) = self.worst_card(p) else { return false };
         if self.pl[p as usize].library.len() < 8 { return false }
         let mana = self.mana_available(p).max(self.lands(p));
-        self.hand_value(p, self.pl[p as usize].hand[k], self.lands(p), mana) < 1.4 * draw as f32
+        let c = self.pl[p as usize].hand[k];
+        self.lead_in_hand(p, c).unwrap_or_else(|| self.hand_value(p, c, self.lands(p), mana)) < 1.4 * draw as f32
     }
     /// How much p wants this card in hand now, the lands held counted.
     pub fn want(&self, p: u8, c: CardId) -> f32 {
+        if let Some(v) = self.lead_in_hand(p, c) { return v }
         let held = self.pl[p as usize].hand.iter().filter(|&&c| self.def(c).types & LAND != 0).count() as i32;
         let (lands, d) = (self.lands(p), self.def(c));
         let mana = self.mana_available(p).max(lands);
@@ -2206,9 +2210,13 @@ impl Game {
         g.playout = true;
         g.rng = Rng(seed);
         for q in self.opps(p) {
+            // (everybody saw a commander go to hand)
+            let d = self.deck(q);
             let q = &mut g.pl[q as usize];
             q.known_top = false;
             q.stacked.clear();
+            let (seen, hand) = std::mem::take(&mut q.hand).into_iter().partition::<Vec<CardId>, _>(|&c| self.astray && d.leads(c));
+            q.hand = hand;
             let n = q.hand.len();
             q.library.append(&mut q.hand);
             for _ in 0..n {
@@ -2216,6 +2224,7 @@ impl Game {
                 let c = q.library.swap_remove(k);
                 q.hand.push(c);
             }
+            q.hand.extend(seen);
         }
         g
     }

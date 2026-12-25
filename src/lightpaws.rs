@@ -441,7 +441,8 @@ impl Game {
             // removal doesn't wait for her if she isn't coming soon, or if her player may not live to see it
             if d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && matches!(t.fx.first(), Some(Fx::Remove { how: How::ExileUntil, .. }))) {
                 let k = self.deck(p).commander;
-                let soon = self.pl[p as usize].cmd_zone && self.spell_cost(p, k, From::Cmd, 1).mv() <= self.bf.iter().enumerate().filter(|x| x.1.ctrl == p).map(|x| self.mana_at(x.0)).sum::<i32>() + 1;
+                let from = self.held_lead(p).map_or(From::Cmd, From::Hand);
+                let soon = self.from_card(p, from) == Some(k) && self.spell_cost(p, k, from, 1).mv() <= self.bf.iter().enumerate().filter(|x| x.1.ctrl == p).map(|x| self.mana_at(x.0)).sum::<i32>() + 1;
                 if !soon || self.danger(p) >= 8.0 { return None }
             }
             return Some(3.0);

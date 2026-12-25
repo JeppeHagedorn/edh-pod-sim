@@ -473,8 +473,8 @@ impl Game {
                 }
             },
             Fx::SyphonHands => {
-                let mut n = 0;
-                for q in self.opps(me) { n += self.discard_worst(q).is_some() as i32 }
+                let all = self.opps(me);
+                let n = self.discard_all(&all, 1);
                 self.draw(me, n);
             }
             Fx::SwipeFrom { f } => {
