@@ -198,6 +198,8 @@ impl Game {
                 };
                 let few = self.presents(me, &all, &opps);
                 let Some((id, q)) = self.ask_gift(me, about, all, &opps, *may, &few, &go) else { return };
+                // (somebody else's creature: what its controller can still do with it)
+                if self.idx(id).is_some_and(|i| self.bf[i].ctrl != me) && !self.before_theft(id, q, false) { self.pl[me as usize].no_target = true; return }
                 go(self, id, q);
             }
             Fx::Trade { f, itself, alike, then, neither } => {
@@ -283,6 +285,11 @@ impl Game {
                 if let Some(i) = self.idx(all[k]) { say!(self, "    {} is attached to {}", self.def(c.src.card).name, self.def(self.bf[i].card).name) }
             }
             Fx::GoHome => {
+                for q in 0..self.pl.len() as u8 {
+                    let ids: Vec<u32> = self.bf.iter().filter(|m| m.types & CREATURE != 0 && m.ctrl == q && m.owner != q).map(|m| m.id).collect();
+                    if q == me || ids.is_empty() { continue }
+                    self.respond_sac(q, &ids, &|g: &mut Game| for &id in &ids { if let Some(i) = g.idx(id) { let o = g.bf[i].owner; g.claim(i, o, false) } });
+                }
                 for i in 0..self.bf.len() { if self.bf[i].types & CREATURE != 0 && self.bf[i].ctrl != self.bf[i].owner { let o = self.bf[i].owner; self.take_control(i, o) } }
             }
             Fx::TakeBack => {
@@ -291,6 +298,7 @@ impl Game {
                 if ids.is_empty() { return }
                 let go = |g: &mut Game, k: usize| if let Some(i) = ids.get(k).and_then(|&id| g.idx(id)).and_then(|i| g.targeted(i, me)) { g.take_control(i, me) };
                 let k = self.ask_each(me, "Gain control of which #?", about, ids.len(), |_, k| Pick::Perm(ids[k]), go);
+                if ids.get(k).is_some_and(|&id| !self.before_theft(id, me, false)) { return }
                 go(self, k);
             }
             Fx::GiveMany => {
@@ -612,6 +620,24 @@ impl Game {
             }
         }
         v
+    }
+    /// p's permanent that alone keeps opponents without life in the game (Abyssal Persecutor).
+    pub(crate) fn last_mercy(&self, p: u8) -> Option<usize> {
+        if !self.any.gifts { return None }
+        let mut all = (0..self.bf.len()).filter(|&i| !self.bf[i].blank && self.def(self.bf[i].card).r.mercy);
+        let (Some(i), None) = (all.next(), all.next()) else { return None };
+        (self.bf[i].ctrl == p && self.opps(p).into_iter().any(|o| self.pl[o as usize].life <= 0 && !self.has(o, |r| r.cant_lose))).then_some(i)
+    }
+    /// Removal that the mapping aims at opponents only, turned on the player's own permanent i, where the card allows it.
+    pub(crate) fn takes_own(&self, f: &Filter, i: usize, how: How, c: &Ctx) -> bool {
+        self.targetable(i, c.ctrl) && !c.used.contains(&self.bf[i].id) && self.bf[i].tprot & c.src.colors == 0
+            && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0) && self.fits_at(&self.allowed(f, c.src.card), i, c.ctrl, c.src.id)
+    }
+    /// No target that the mapping knows (`needs`), but this removal spell can take p's own Persecutor.
+    pub(crate) fn frees_the_dead(&self, p: u8, card: CardId) -> bool {
+        let Some(i) = self.last_mercy(p) else { return false };
+        let c = self.ctx(p, self.card_view(card, p));
+        self.def(card).r.spell.iter().any(|x| matches!(x, Fx::Remove { to: Sel::Target(f), how } if self.takes_own(f, i, *how, &c)))
     }
     /// The creature's value with its burden, below zero if that is greater (`creature_value` stops at 0.1).
     pub(crate) fn weighed(&self, i: usize, v: f32) -> f32 {

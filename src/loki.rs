@@ -315,7 +315,8 @@ impl Game {
             Fx::Seize => {
                 let Some(i) = self.stack.last().filter(|s| s.ctrl == me).and_then(|s| s.target).and_then(|t| self.idx(t)).filter(|&i| self.bf[i].types & CREATURE != 0) else { return };
                 let id = self.bf[i].id;
-                if !self.before_theft(id, me, true) { return }
+                // (a person was asked when the spell was cast: `respond_protect`)
+                if !self.is_human(self.bf[i].ctrl) && !self.before_theft(id, me, true) { return }
                 let i = self.idx(id).unwrap();
                 if self.bf[i].ctrl != me {
                     say!(self, "    {} takes {} ({}) for the turn", self.name(me), self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));

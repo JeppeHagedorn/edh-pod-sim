@@ -705,6 +705,8 @@ impl Game {
         let w = self.weights(c.ctrl);
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return None };
         let me = c.ctrl;
+        // its own Abyssal Persecutor, when opponents live only by it
+        if let Some(i) = self.last_mercy(me).filter(|&i| matches!(to, Sel::Target(_)) && self.takes_own(f, i, how, c)) { return Some(i) }
         let acid = self.bf.iter().any(|a| a.ctrl == me && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.doom)) || !self.doomed.is_empty();
         let v = |i: usize| {
             let m = &self.bf[i];
@@ -1389,6 +1391,8 @@ impl Game {
     fn pays_in_combat(&self, p: u8, a: Action) -> bool {
         let card = match a {
             Action::At(_, _, t) if self.is_loan_target(p, t) => return self.attack_ahead() && self.active == p,
+            // (the same spell on a creature of p's own is judged in the same way as on one that it takes)
+            Action::At(_, _, t) if self.seizes(p) && self.idx(t).is_some_and(|i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0) => return self.attack_ahead() && self.active == p,
             Action::Cast(f, _) | Action::At(f, ..) => self.from_card(p, f),
             Action::Ability(id, _, _) => self.idx(id).map(|i| self.bf[i].card),
             Action::GyAbility(g, _) => self.pl[p as usize].gy.get(g).copied(),

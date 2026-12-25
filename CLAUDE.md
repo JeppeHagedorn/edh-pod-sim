@@ -34,7 +34,7 @@
   `human_tricks` (opens only if a play changes the fight, `stirs`), `human_end`. With a person at the table a spell's one target is chosen as it is cast (`declare`), so that
   the question can name it. `cargo test --profile quick how_many_questions -- --ignored --nocapture`: questions a round.
   One's own spell on the stack: `own_window` (before its cast triggers, after them; `Fx::Seize`, magecraft... wait aside meanwhile). It opens by itself only where a {T} ability can
-  be used that what waits untaps again (`untapped_by`), or where the spell takes away its own target, the person's by now (`last_chance`); with `Move::Hold(true)` ("Hold priority" on the
+  be used that what waits untaps again (`untapped_by`), or where the spell takes away its own target, the person's by now (`last_moment`); with `Move::Hold(true)` ("Hold priority" on the
   page: a move that answers nothing, so links and undo keep it) after each spell. Not for spells cast free while something resolves. `settle` opens it again after each trigger
   that has resolved while others wait (`between`, `next_window`; not between equal ones). With split second on the stack (`split_second`) there is no window, no copy and no answer to a cast trigger.
   `best_first` takes the mean of 12 draws and compares using it twice with using it once: whether to give the Defector up at all isn't its question
@@ -334,7 +334,8 @@
   - Magar, Loki and Irenicus once more, the decks the pilot wins least with (lost games read, 120 of each counted: commander on round 3, 3 and 4; about 0.6 lands idle a turn; so no
     single big leak). Repairs: whoever loses a permanent to a theft or an exchange still uses it first (`before_theft`: a sacrifice, Magar's noting); under Rule of Law
     the noted creature's copy is the one spell (`copy_first`); an Equipment moves at most `WORN` times a main phase (Lightning Greaves went to and fro 80 times in a game); a ritual whose
-    mana buys nothing stays in hand (`idle_ritual`); Abyssal Persecutor goes to whoever is out by it, and its holder wants to be rid of it.
+    mana buys nothing stays in hand (`idle_ritual`); Abyssal Persecutor goes to whoever is out by it, and its holder wants to be rid of it: by a sacrifice, or by removal from hand though the mapping
+    says `opp` (`last_mercy`, `frees_the_dead`; only `Fx::Remove` with one target).
     All together against the pilot before, fresh seeds: Magar +0.33 +- 0.61, Loki 0.00 +- 0.65, Irenicus -0.25 +- 0.63 (1,200 each): repairs, not gains.
     Shigeki's loop, answered, no longer tries to pay for a step it can't afford (`wasted`; a crash, 1 pod in about 60 of a trial version).
   - Tried there and dropped (480 paired games each unless said, points): commander kept out of attacks -2.08 +- 3.41 (Magar), -0.21 +- 2.55 (Irenicus); a noted name worth more -4.58 +- 3.85, a noted creature less
@@ -393,3 +394,13 @@
     Irenicus's Vile Duplication copy each other for ever: at most 20 a turn (`copy_spell`). An Equipment that Minimus Containment made a Treasure comes off and can't be equipped or unattached any more (it paid for that with itself).
     All three came up in 20,000 random games (two of them in the version before too). After a merge play such a block, with a limit on memory and time: `ulimit -v`, `timeout`.
   - Brackets measured again, with Jon Irenicus among the 3s: none changes (Alexios 54% / 26%, Gornog 49% in 3, Irenicus 11% in 3). Speed as before: 51-52 s of CPU against 53 for the same 360 games.
+- Small repairs before the release (`src/tests/minor.rs`), with a person's answers to their own spells merged in:
+  - A land that wears out (Sandstone Needle, Remote Farm) pays last, like what is sacrificed (`sources`). It paid first, so every cheap card looked worse than the land it cost: that was why Alexios held
+    Equipment for turns with mana to spare.
+  - Loki: a spell on a creature of his player's own is judged together with the attack (`pays_in_combat`), as one that takes a creature always was. Before, haste for himself was compared without its combat.
+  - `before_theft` also for a creature given to somebody else (Wrong Turn) or back to its owner (Coveted Falcon, Homeward Path). For a Volatile Stormdrake in return a middling creature is let go on purpose:
+    the trial says so (Ghalta is sacrificed). A person's window against somebody's Loki is the one as the spell is cast (`respond_protect`), not a second one at the theft; no `respond_sac` under split second.
+  - What becomes of a permanent is said in words in the log (`goes`), never by the name of `How`.
+  - Paired against the version before, 2,000 games each, 95%: Alexios +0.40 +- 0.69, fresh -0.05 +- 0.79; Loki +0.40 +- 0.89, fresh -0.05 +- 0.92; Irenicus -0.55 +- 0.40, fresh -0.15 +- 0.43 (the others answer his thefts);
+    Light-Paws +0.10 +- 0.39; 2,000 games in 500 random pods, 65 with another winner, no deck outside its error. Repairs, not gains.
+  - Tried and dropped: Bedlam held while its player has no creature: Alexios -0.35 +- 0.33 (2 games won, 9 lost of 2,000). Into Ruric Thar for 6 life it is cast as before.

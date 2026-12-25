@@ -126,6 +126,7 @@ mod crossed;
 mod together;
 mod repairs;
 mod rules;
+mod minor;
 mod lightpaws;
 mod alexios;
 mod hapatra;

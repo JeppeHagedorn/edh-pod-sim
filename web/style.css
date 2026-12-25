@@ -304,6 +304,13 @@ dialog .head{display:flex;justify-content:space-between;align-items:center;gap:1
   #mats>div.me{order:-1}
   #dock{position:sticky;bottom:92px;z-index:3;flex-direction:column;height:auto;gap:6px;padding:8px 10px;box-shadow:0 -8px 20px #0008}
   #dock:has([data-do=ever]){min-height:0;max-height:none}
+  /* the winner's card has the screen to itself: its buttons are in sight, with nothing over them */
+  #table:has(#end:not([hidden])){min-height:calc(100dvh - 88px)}
+  #felt:has(#end:not([hidden])) :is(#mats,#arrows),#felt:has(#end:not([hidden]))~:is(aside,.away,#dock){display:none}
+  #felt:has(#end:not([hidden])){flex:1 0 auto;min-height:400px}
+  #end{padding:0 12px;gap:10px}
+  #end img{width:110px;height:110px}
+  #end .row{justify-content:center;gap:10px}
   /* with a question open the playback keys make room; a line of the log still leads back */
   .asking #dock{bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom))}
   .asking #bar{display:none}

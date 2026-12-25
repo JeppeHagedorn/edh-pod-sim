@@ -55,7 +55,18 @@ while (!s.end && s.n < max) {
   }
 }
 const end = s.end ? await page.locator("#end h2").textContent() : "stopped";
-if (shots) await page.screenshot({ path: path.join(shots, "end.png") });
+// the buttons at the end: in sight without scrolling, with nothing over them
+if (s.end) for (const [width, height] of phone ? [[390, 844], [360, 740], [390, 664]] : [[0, 0]]) {
+  if (width) await page.setViewportSize({ width, height });
+  await page.waitForTimeout(100);
+  const hid = await page.evaluate(() => { scrollTo(0, 0); return [...document.querySelectorAll("#end button")].filter((b) => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !b.contains(e); }).map((b) => b.textContent); });
+  if (hid.length) bad.push(`the end at ${width}x${height}: out of reach ${hid}`);
+  if (shots) await page.screenshot({ path: path.join(shots, `end${width ? `-${width}x${height}` : ""}.png`) });
+}
+if (s.end && await page.locator("#look").count()) {
+  await press("#look");
+  if (await page.evaluate(() => !document.querySelector("#end").hidden || !document.querySelector("#mats").offsetHeight || !document.querySelector("#dock").offsetHeight)) bad.push("the final table doesn't show");
+}
 console.log(`${pod}, seed ${seed}: ${end} after ${s.n || Object.values(asked).reduce((a, b) => a + b, 0)} answers in ${Math.round((Date.now() - t0) / 1000)} s (slowest ${slow} ms): ${JSON.stringify(asked)}`);
 if (bad.length) console.log([...new Set(bad)].slice(0, 20).join("\n"));
 await browser.close(); server.close(); process.exit(bad.length ? 1 : 0);

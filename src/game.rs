@@ -1788,6 +1788,8 @@ impl Game {
             if self.any.extra && mask != 0 { n += self.tap_extra(i) }
             if sac && m.card == self.db.treasure && *two.get_or_insert_with(|| self.has(p, |r| r.treasure_two)) { (n, same) = (2, true) }
             if sac && m.id == self.keep.get() { continue }
+            // (Sandstone Needle wears out: used last, like what is sacrificed)
+            sac |= m.charge > 0 && !m.blank && d.r.mana.iter().any(|a| a.charge < 0);
             if mask != 0 { out.push(Source { i, mask, n, sac, creature, haste, keep: keep && !haste, each, filter, gate, life, energy, spent: 0, same, first: false, more: (0, 0) }) }
         }
         if self.any.alena { self.source_extras(p, spell, &mut out) }
@@ -2802,6 +2804,21 @@ impl Game {
     }
     /// A sweeper: everything goes at once, so each of them still sees the others go.
     fn leave_together(&mut self, ids: &[u32], how: How) { self.go_together(ids, how, false) }
+    /// What happens to a permanent, for the log (`by`: the card that does it).
+    fn goes(&self, card: CardId, owner: u8, how: How, by: Option<CardId>) -> String {
+        let it = format!("{} ({})", self.def(card).name, self.name(owner));
+        match how {
+            How::Destroy => format!("Destroy {it}"),
+            How::Exile => format!("Exile {it}"),
+            How::Sacrifice => format!("Sacrifice {it}"),
+            How::ExileUntil => format!("Exile {it} until {} leaves", by.map_or("this", |c| &self.def(c).name)),
+            How::Bounce => format!("Return {it} to hand"),
+            How::Warp => format!("Shuffle {it} into the library"),
+            How::TopOrBottom => format!("Put {it} on the top or bottom of the library"),
+            How::Bottom => format!("Put {it} on the bottom of the library"),
+            How::Third => format!("Put {it} third from the top of the library"),
+        }
+    }
     /// `said`: the log names them already.
     fn go_together(&mut self, ids: &[u32], how: How, said: bool) {
         let dies = matches!(how, How::Destroy | How::Sacrifice);
@@ -2813,7 +2830,7 @@ impl Game {
             if how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE == 0 && self.regenerates(i) { continue }
             if how == How::Sacrifice && !self.sacrificable(i) { continue }
             let v = self.view(i);
-            if !said { say!(self, "    {:?} {} ({})", how, self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).name, self.name(self.bf[i].owner)) }
+            if !said { say!(self, "    {}", self.goes(self.bf[i].orig.unwrap_or(self.bf[i].card), self.bf[i].owner, how, None)) }
             gone.push((id, if dies && self.law & NO_GRAVEYARD == 0 { self.exiled_instead(&v) } else { None }));
         }
         for &(id, instead) in &gone {
@@ -3405,7 +3422,7 @@ impl Game {
     /// q's permanents `doomed` are about to go (`kill`): sacrifice them to something first, or use what they can still
     /// do, if that leaves q better off. Real games and playouts only, like `respond_protect`.
     pub(crate) fn respond_sac(&mut self, q: u8, doomed: &[u32], kill: &dyn Fn(&mut Game)) {
-        if self.depth > 0 || !self.pl[q as usize].alive { return }
+        if self.depth > 0 || !self.pl[q as usize].alive || self.split_second() { return }
         if self.is_human(q) { return self.human_rescue(q, doomed, Some(kill)) }
         for _ in 0..if self.playout { 8 } else { doomed.len().clamp(8, 60) } {
             if self.over { return }
@@ -3736,7 +3753,7 @@ impl Game {
                     }
                     if *how == How::Destroy && (self.bf[i].kw & INDESTRUCTIBLE != 0 || self.any.wear && self.umbra_saves(i) || self.any.alena && self.shield_saves(i) || self.regenerates(i)) { continue }
                     let (card, owner) = (self.bf[i].orig.unwrap_or(self.bf[i].card), self.bf[i].owner);
-                    say!(self, "    {:?} {} ({})", how, self.def(card).name, self.name(owner));
+                    say!(self, "    {}", self.goes(card, owner, *how, Some(c.src.card)));
                     if *how == How::ExileUntil {
                         let com = self.is_commander(&self.bf[i]);
                         if let Some(k) = self.idx(c.src.id) {
@@ -5263,7 +5280,7 @@ impl Game {
                 if let (From::Gy(_), Some(k)) = (f, &d.r.flashback_tap) { if self.tappers(p, k, 0).len() < self.num(&k.n, &self.ctx(p, self.card_view(card, p))) as usize { return false } }
                 if x == 1 && !matches!(f, From::Hand(_)) && d.r.other.as_ref().is_some_and(|k| k.warp) { return false }
                 if !(self.active == p && self.phase != Phase::Combat && self.stack.is_empty()) && self.only_sorcery_timing(p) { return false }
-                if d.r.needs.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(p, self.card_view(card, p)))) { return false }
+                if d.r.needs.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(p, self.card_view(card, p)))) && !self.frees_the_dead(p, card) { return false }
                 let jump = matches!(f, From::Gy(_)) && self.pl[p as usize].jump.contains(&card);
                 let hand = self.pl[p as usize].hand.len() as i32 - matches!(f, From::Hand(_)) as i32 - jump as i32;
                 if let From::Exile(i) = f { let e = &self.pl[p as usize].exile[i]; if e.by == FOR_LIFE && self.pl[p as usize].life <= d.mv { return false } }

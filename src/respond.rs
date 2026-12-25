@@ -175,7 +175,7 @@ impl Game {
     fn own_answer(&mut self, p: u8, below: &[Pending], waits: bool, goes: bool, aimed: bool) -> Option<Action> {
         if self.skips(p) { return None }
         // what a play here is good for: something is untapped after it, or goes anyway
-        let ((mut keen, wakes), gone) = if waits { (self.used_first(p, below), None) } else { self.last_chance(p, aimed) };
+        let ((mut keen, wakes), gone) = if waits { (self.used_first(p, below), None) } else { self.last_moment(p, aimed) };
         if let Some((id, _)) = gone { for a in self.last_uses(p, &[id]) { if !keen.contains(&a) { keen.push(a) } } }
         let holds = self.human.as_ref().is_some_and(|h| h.hold);
         if keen.is_empty() && !holds { return None }
@@ -247,7 +247,7 @@ impl Game {
     }
     /// The spell is next: does it untap its target, a permanent of p's (its abilities then), or take it away (and how)?
     #[allow(clippy::type_complexity)]
-    fn last_chance(&self, p: u8, aimed: bool) -> ((Vec<Action>, Option<u32>), Option<(u32, &'static str)>) {
+    fn last_moment(&self, p: u8, aimed: bool) -> ((Vec<Action>, Option<u32>), Option<(u32, &'static str)>) {
         let none = ((vec![], None), None);
         let Some(t) = self.stack.last().and_then(|s| s.target).filter(|_| aimed) else { return none };
         let Some(i) = self.idx(t).filter(|&i| self.bf[i].ctrl == p) else { return none };
