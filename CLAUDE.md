@@ -35,7 +35,10 @@
   the question can name it. `cargo test --profile quick how_many_questions -- --ignored --nocapture`: questions a round.
   One's own spell on the stack: `own_window` (before its cast triggers, after them; `Fx::Seize`, magecraft... wait aside meanwhile). It opens by itself only where a {T} ability can
   be used that what waits untaps again (`untapped_by`), or where the spell takes away its own target, the person's by now (`last_chance`); with `Move::Hold(true)` ("Hold priority" on the
-  page: a move that answers nothing, so links and undo keep it) after each spell. Not for spells cast free while something resolves. A pilot with Loki uses `best_first` there too (8,000 paired games: 2 differ, no winner).
+  page: a move that answers nothing, so links and undo keep it) after each spell. Not for spells cast free while something resolves. `settle` opens it again after each trigger
+  that has resolved while others wait (`between`, `next_window`; not between equal ones). With split second on the stack (`split_second`) there is no window, no copy and no answer to a cast trigger.
+  `best_first` takes the mean of 12 draws and compares using it twice with using it once: whether to give the Defector up at all isn't its question
+  (from a made-up position with 8 / 5 lands each, using him first won 201 / 169 of 2,000 paired games, letting it resolve 127 / 110; the score of the position alone says the opposite with 8). A pilot with Loki uses `best_first` there too (paired games against none of this: 3 of 1,000 differ, no winner).
   `src/tests/seat.rs` plays whole games by the hints and at random (`many_seats` for hundreds, all decks).
   What the pilot does by rules of its own, and what a person gets instead: `find_answer` -> `finders` are offered in `human_rescue` (`peril` makes the hint of the search and of
   the colour; the whole list is shown); `sweep_answers` -> `human_wipe` (damage and toughness are asked about where they are dealt, in `apply`; counters and edicts in

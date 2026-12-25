@@ -500,7 +500,7 @@ fn asked(t: &T) -> Option<(String, Vec<(String, u32)>, usize)> {
     let n = |c: Option<CardId>| c.map_or(String::new(), |c| db().cards[c as usize].name.clone());
     match t.0.human.as_ref().unwrap().ask.clone()? {
         Ask::Act { title, choices, hint, .. } => Some((title, choices.iter().map(|c| (n(c.card), c.on)).collect(), hint)),
-        Ask::Pick { title, options, hint, .. } => Some((title, options.iter().map(|o| (o.player.map_or(n(o.card), |p| format!("player {p}")), 0)).collect(), hint[0])),
+        Ask::Pick { title, options, hint, .. } => Some((title, options.iter().map(|o| (o.player.map_or(n(o.card), |p| format!("player {p}")), 0)).collect(), hint.first().copied().unwrap_or(0))),
         a => panic!("{a:?}"),
     }
 }
@@ -638,3 +638,79 @@ fn the_pilot_uses_the_defector_first() {
     t.0.act(0, on(0, 0, d));
     assert_eq!((t.0.pl[0].hand.len(), ctrl(&t, d), t.0.bf[t.0.idx(d).unwrap()].tapped), (3, Some(0), false));
 }
+#[test]
+fn split_second_leaves_no_window() {
+    for moves in [vec![], vec![Move::Hold(true)]] {
+        let mut t = sit(&moves, 3);
+        t.0.human.as_mut().unwrap().hold = !moves.is_empty();
+        let d = t.put(0, "Humble Defector", 1);
+        t.hand(0, "Siege Smash");
+        t.hand(0, "Expedite");
+        let k = t.c("Siege Smash");
+        let h = t.0.pl[0].hand.iter().position(|&c| c == k).unwrap();
+        // (the second mode: +3/+2)
+        let a = t.0.actions(0, false).into_iter().find(|a| matches!(*a, Action::At(From::Hand(j), _, id) if j == h && id == d)).unwrap();
+        t.0.act(0, a);
+        assert!(!t.0.halted(), "{:?}", asked(&t));
+        let i = t.0.idx(d).unwrap();
+        assert!(t.0.bf[i].p == 5 && t.0.bf[i].kw & HASTE != 0 && t.0.pl[0].hand == [t.c("Expedite")]);
+    }
+}
+#[test]
+fn split_second_when_an_opponents_loki_takes_it() {
+    let mut t = T::of("loki");
+    t.put(1, LOKI, 1);
+    t.put(1, "Mountain", 2);
+    t.put(0, "Spawning Pit", 1);
+    let e = t.put(0, "Llanowar Elves", 1);
+    for q in &mut t.0.pl { q.hand.clear() }
+    t.hand(1, "Siege Smash");
+    t.0.active = 1;
+    (t.0.log, t.0.snaps) = (Some(vec![]), Some(vec![]));
+    t.0.human = Some(Box::new(Human::new(0, vec![])));
+    let a = t.0.actions(1, false).into_iter().find(|a| matches!(*a, Action::At(_, _, id) if id == e)).unwrap();
+    t.0.act(1, a);
+    assert_eq!((t.0.halted(), ctrl(&t, e)), (false, Some(1)));
+}
+#[test]
+fn using_it_first_is_the_hint_whatever_is_drawn() {
+    // the real library: lands and spells, in many orders
+    for lands in [1, 3, 5, 8] {
+        for seed in 0..12u64 {
+            let mut t = sit(&[], lands);
+            let lib = T::of("loki").0.pl[0].library.clone();
+            assert!(lib.len() > 50);
+            t.0.pl[0].library = lib;
+            t.0.rng.0 ^= (seed + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let d = t.put(0, "Humble Defector", 1);
+            t.hand(0, "Expedite");
+            t.0.act(0, on(0, 0, d));
+            assert_eq!(asked(&t).unwrap().2, 1, "{lands} lands, {seed}");
+        }
+    }
+}
+#[test]
+fn a_window_between_the_triggers() {
+    let play = |moves: &[Move]| {
+        let mut t = sit(moves, 1);
+        t.put(0, "Storm-Kiln Artist", 1);
+        t.put(0, "Artist's Talent", 1);
+        let d = t.put(0, "Humble Defector", 1);
+        t.hand(0, "Expedite");
+        t.0.act(0, on(0, 0, d));
+        (t, d)
+    };
+    // (he is used, an opponent chosen; Loki's trigger brings him back, the others still wait)
+    let mut m = vec![Move::Hold(true), Move::Act(1), Move::Pick(vec![0])];
+    let (t, d) = play(&m);
+    let (title, can, _) = asked(&t).unwrap();
+    assert_eq!((title.as_str(), &can[1]), ("Triggers of Artist's Talent, Storm-Kiln Artist are on the stack: respond first?", &("Humble Defector".into(), d)));
+    assert_eq!((t.0.pl[0].hand.len(), t.0.bf.iter().filter(|m| m.card == t.c("Treasure")).count()), (2, 0));
+    m.extend([Move::Act(1), Move::Pick(vec![0])]);
+    let (t, d) = play(&m);
+    assert_eq!((t.0.pl[0].hand.len(), ctrl(&t, d)), (4, Some(1)));
+    // without the switch only where something is untapped again: the next question is the Talent's own
+    let (t, _) = play(&[Move::Act(1), Move::Pick(vec![0])]);
+    assert!(asked(&t).is_none_or(|a| !a.0.ends_with("respond first?")), "{:?}", asked(&t));
+}
+

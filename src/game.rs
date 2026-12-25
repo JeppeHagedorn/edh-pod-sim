@@ -620,6 +620,8 @@ pub struct Game {
     /// copies: the library order and opponents' hands aren't known, so cards are drawn at random
     pub hidden: bool,
     queue: Vec<Pending>,
+    /// respond.rs: the person whose cast triggers `settle` is about to resolve (`next_window`)
+    between: Option<(u8, bool, bool)>,
     pub log: Option<Vec<String>>,
     pub stats: Stats,
     pub mc: Option<crate::pilot::Mc>,
@@ -1006,7 +1008,7 @@ impl Game {
             fog: false, chosen: vec![], no_end: None, endless_from: 0, owing: 0, in_loop: false, crowd: 0, in_combo: false, silent: None, quest: None, chain: false, sure: false, followed: vec![], wake: 0, aside: false, entering: 0, marks: vec![],
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
-            next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
+            next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], between: None, log: None, stats: Stats::default(), mc: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
             stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: None, breaking: false, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
@@ -1049,7 +1051,7 @@ impl Game {
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
-            depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, stats: self.stats.clone(), mc: self.mc,
+            depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), between: None, log: None, stats: self.stats.clone(), mc: self.mc,
             tape: None, playout: self.playout, over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, token_copy: None, declaring: self.declaring, snaps: None, human: None,
             stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: self.hunt, breaking: self.breaking, aim: None, keep: Default::default(),
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
@@ -2926,6 +2928,7 @@ impl Game {
     /// State-based actions and triggers until nothing is left to do.
     pub fn settle(&mut self) {
         let mut n = 0;
+        let (own, mut last) = (self.between.take(), None);
         loop {
             self.refresh();
             if !self.doomed.is_empty() && !self.doom_waits() { self.doom() }
@@ -2937,6 +2940,7 @@ impl Game {
             if !self.freed.is_empty() { self.release(); continue }
             if self.queue.is_empty() && self.any.gifts && self.wake() { continue }
             if self.queue.is_empty() { return }
+            if let (Some(o), Some(l)) = (own, last.take()) { self.next_window(o, l); continue }
             n += 1;
             if n > 2000 {
                 say!(self, "!! trigger limit reached");
@@ -2997,6 +3001,7 @@ impl Game {
             self.run(&t.fx, &mut c);
             // (the targets of a trigger that was copied without end: for that trigger only)
             self.flick_only = None;
+            last = Some((q.src.card, q.idx));
         }
     }
     #[cfg(test)]
@@ -3234,6 +3239,7 @@ impl Game {
     /// Its controller saves it with an instant, if there is one and it is worth it. Only in real games and playouts:
     /// a pilot trying a play doesn't know the others' hands.
     fn respond_protect(&mut self, id: u32) {
+        if self.split_second() { return }
         let Some(i) = self.idx(id) else { return };
         let q = self.bf[i].ctrl;
         if self.snatch && !self.is_human(q) { if self.depth == 0 { let _ = self.escape(i) || self.flicker_away(id); } return }

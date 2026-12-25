@@ -13,6 +13,9 @@ fn plain(g: &Game, q: u8, f: From) -> bool {
     g.from_card(q, f).map(|c| g.def(c)).is_some_and(|d| d.types & (INSTANT | SORCERY) != 0 && d.r.other.is_none() && d.r.kicker.is_none() && d.r.spree.is_empty())
 }
 
+/// Trials of a play before one's own spell resolves (`best_first`).
+const DRAWS: u64 = 12;
+
 type Blocks<'a> = Option<&'a [(u32, u8, Vec<u32>)]>;
 
 impl Game {
@@ -134,11 +137,13 @@ impl Game {
     }
 
     // ---- one's own spell
+    /// A spell with split second is on the stack: no spells, and no abilities but for mana.
+    pub(super) fn split_second(&self) -> bool { self.stack.iter().any(|s| self.def(s.card).r.split_second) }
     /// p's spell is on top of the stack. `waits`: so are the triggers of its cast (in `queue`), above it; else they are done and the spell
     /// itself is next. `goes`: it will resolve (it wasn't countered). `aimed`: its target was chosen as it was cast.
     /// A person may respond to it; a pilot whose creature its own Loki is about to untap uses it first.
     pub(super) fn own_window(&mut self, p: u8, waits: bool, goes: bool, aimed: bool) {
-        if self.depth > 0 || self.over || waits && self.queue.is_empty() { return }
+        if self.depth > 0 || self.over || waits && self.queue.is_empty() || self.split_second() { return }
         let asks = self.is_human(p);
         if !asks && (!waits || self.active != p || self.person() == Some(p) || !self.any.aims || !self.seizes(p)) { return }
         let below = if waits { std::mem::take(&mut self.queue) } else { vec![] };
@@ -157,6 +162,15 @@ impl Game {
         }
         (self.sacked, self.fizzled) = (sacked, fizzled);
         self.queue.splice(0..0, below);
+        // (`settle`, which comes next, asks again between them)
+        if asks && waits { self.between = Some((p, goes, aimed)) }
+    }
+    /// A trigger of p's cast (`last`: whose, which) has resolved and others wait: the window again. With "Hold priority" not between equal ones,
+    /// unless something would be untapped once more.
+    pub(super) fn next_window(&mut self, (p, goes, aimed): (u8, bool, bool), last: (CardId, u8)) {
+        let alike = self.queue.first().is_some_and(|q| (q.src.card, q.idx) == last);
+        if self.pl[p as usize].alive && (!alike || !self.used_first(p, &self.queue).0.is_empty()) { self.own_window(p, true, goes, aimed) }
+        self.between = None;
     }
     fn own_answer(&mut self, p: u8, below: &[Pending], waits: bool, goes: bool, aimed: bool) -> Option<Action> {
         if self.skips(p) { return None }
@@ -251,19 +265,22 @@ impl Game {
         };
         (none.0, Some((t, gone)))
     }
-    /// The play of these that is best made before the rest happens, if it gains something.
+    /// The play of these that is best made before the rest happens, if it gains something. What is untapped then is taken to be used in any case:
+    /// the question is once or twice, not whether to give up a Humble Defector at all.
     fn best_first(&self, p: u8, acts: &[Action], below: &[Pending], goes: bool, aimed: bool) -> Option<Action> {
         if acts.is_empty() { return None }
         let w = self.weights(p);
-        let after = |a: Action| {
+        let once = |a: Action, k: u64| {
             let mut g = self.probe();
+            g.rng.0 ^= k.wrapping_mul(0x9E37_79B9_7F4A_7C15);
             g.act(p, a);
             g.carry_on(below, goes, aimed);
-            // (and what is untapped then does it once more)
             let again = acts.iter().take(4).filter(|&&a| matches!(a, Action::Ability(id, ..) if g.idx(id).is_some()) && !g.over && g.legal(p, a)).map(|&a| { let mut h = g.probe(); h.act(p, a); h.settle(); h.score(p, &w) });
-            let v = again.fold(g.score(p, &w), f32::max);
-            v
+            let again = again.reduce(f32::max);
+            if a == Action::Pass { again.unwrap_or_else(|| g.score(p, &w)) } else { again.unwrap_or(f32::MIN).max(g.score(p, &w)) }
         };
+        // (what is drawn is chance: the mean of several draws)
+        let after = |a: Action| (0..DRAWS).map(|k| once(a, k)).sum::<f32>() / DRAWS as f32;
         let base = after(Action::Pass);
         let best = acts.iter().take(16).map(|&a| (after(a), a)).max_by(|a, b| a.0.total_cmp(&b.0))?;
         (best.0 > base + 0.05).then_some(best.1)
