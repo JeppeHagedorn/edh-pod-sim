@@ -230,6 +230,13 @@ impl Game {
                     let hint = |g: &Game| few.get(g.try_each(me, few.len(), |g, k| after(g, (a, few[k])))).and_then(|&id| g.idx(id));
                     self.choose_perm(me, "Exchange it for which #?", about, false, |g| of.iter().filter_map(|&x| g.idx(x)).collect(), hint).map(|i| (a, self.bf[i].id))
                 } else { self.ask_pair(me, ["Exchange which #?", "For which #?"], about, &few, firsts, second, after) };
+                // (what its controller can still do with it, on hearing that it goes)
+                if let Some((a, b)) = pick {
+                    for id in [a, b] {
+                        let Some(q) = self.idx(id).map(|i| self.bf[i].ctrl).filter(|&q| q != me) else { continue };
+                        self.respond_sac(q, &[id], &|g: &mut Game| if let (Some(i), Some(j)) = (g.idx(a), g.idx(b)) { g.trade(i, j) });
+                    }
+                }
                 match pick { Some(x) => after(self, x), None => self.pl[me as usize].no_target = true }
             }
             Fx::KeepForEnergy => {
@@ -531,7 +538,10 @@ impl Game {
         })).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v.truncate(if self.depth > 0 { 2 } else { 4 });
-        v.iter().flat_map(|x| opps.iter().map(|&q| (x.1, q))).filter(|x| self.idx(x.0).is_some_and(|i| self.bf[i].ctrl != x.1)).collect()
+        // (Abyssal Persecutor goes to somebody without life, who is out then; in any other hands it saves them)
+        let lost = |q: u8| self.pl[q as usize].life <= 0 && !self.has(q, |r| r.cant_lose);
+        let saves = |i: usize, q: u8| !self.bf[i].blank && self.def(self.bf[i].card).r.mercy && !lost(q) && opps.iter().any(|&o| lost(o));
+        v.iter().flat_map(|x| opps.iter().map(|&q| (x.1, q))).filter(|x| self.idx(x.0).is_some_and(|i| self.bf[i].ctrl != x.1 && !saves(i, x.1))).collect()
     }
     /// The exchanges worth trying: little or a burden for much. `others`: two opponents' creatures as well.
     fn swaps(&self, me: u8, firsts: &[u32], second: impl Fn(&Game, u32) -> Vec<u32>, others: bool) -> Vec<(u32, u32)> {
@@ -576,10 +586,10 @@ impl Game {
         let r = &self.def(m.card).r;
         let mut v = r.harm.as_ref().map_or(0.0, |k| { let v = self.view(i); self.num(k, &self.ctx(p, View { ctrl: p, ..v })) as f32 });
         let q = &self.pl[p as usize];
-        // it alone keeps opponents in the game: whoever has 0 life left is out as soon as it is given to them. (Somebody else with it saves them too.)
+        // it alone keeps opponents in the game: whoever has 0 life left is out as soon as it is given to them. Whoever holds it can't win while it is there.
         if r.mercy {
             let out = self.opps(p).into_iter().filter(|&o| self.pl[o as usize].life <= 0 && !self.has(o, |r| r.cant_lose)).count();
-            if out > 0 { v += if m.owner != p { if q.life > 0 { -100.0 * out as f32 } else { 0.0 } } else if out == self.opps(p).len() { 60.0 } else { 25.0 * out as f32 } }
+            if out > 0 { v += if out == self.opps(p).len() { 60.0 } else { 25.0 * out as f32 } }
         }
         // the life its trigger costs in p's end step: deadly with a full hand
         for t in r.trig.iter().filter(|t| t.on == Ev::End) {

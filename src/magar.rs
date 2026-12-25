@@ -192,7 +192,16 @@ impl Game {
     }
     /// What a creature is worth beyond its body for the spell that it is.
     pub(crate) fn noted_spell(&self, m: &Perm) -> f32 {
-        if m.blank { 0.0 } else { m.noted.map_or(0.0, |k| self.gets_through(m) * self.note_value(m.ctrl, k)) }
+        if m.blank { return 0.0 }
+        let v = m.noted.map_or(0.0, |k| self.gets_through(m) * self.note_value(m.ctrl, k));
+        // Rule of Law: one copy a turn, of whichever connects first
+        let second = || self.bf.iter().take_while(|o| o.id != m.id).any(|o| o.ctrl == m.ctrl && o.noted.is_some() && !o.blank);
+        if self.law & ONE_SPELL != 0 && second() { 0.2 * v } else { v }
+    }
+    /// Only one spell a turn (Rule of Law), and a creature that is a spell may still connect: its copy is that spell, not a card from the hand.
+    pub(crate) fn copy_first(&self, p: u8) -> bool {
+        self.active == p && self.attack_ahead() && self.pl[p as usize].cast_all == 0
+            && self.bf.iter().any(|m| m.ctrl == p && !m.blank && m.noted.is_some_and(|k| self.note_value(p, k) >= 3.0) && self.can_attack(m) && self.gets_past(m, true) >= 0.5)
     }
     /// The spells that can become creatures.
     pub(crate) fn noted_worth(&self, p: u8) -> f32 {
@@ -480,7 +489,10 @@ impl Game {
             Fx::SwipeFrom { f } => {
                 let q = c.that;
                 let all = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
-                if let Some(i) = self.choose_perm(me, "Gain control of which #?", Some(c.src.card), false, all, |g| all(g).into_iter().max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))).and_then(|i| self.targeted(i, me)) { self.take_control(i, me) }
+                if let Some(i) = self.choose_perm(me, "Gain control of which #?", Some(c.src.card), false, all, |g| all(g).into_iter().max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))).and_then(|i| self.targeted(i, me)) {
+                    let id = self.bf[i].id;
+                    if self.before_theft(id, me, false) { let i = self.idx(id).unwrap(); self.take_control(i, me) }
+                }
             }
             Fx::ChooseTwo { of } => {
                 let pairs: Vec<(usize, usize)> = (0..of.len()).flat_map(|a| (a + 1..of.len()).map(move |b| (a, b))).collect();

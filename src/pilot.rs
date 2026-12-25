@@ -31,6 +31,8 @@ const BIG: usize = 60;
 /// and each trial of an attack takes seconds.
 const HEAP: usize = 150;
 const AGAIN: usize = 3;
+/// An Equipment moves at most this often in a main phase.
+const WORN: usize = 3;
 /// The score of a won game.
 const WON: f32 = 1e6;
 /// How many copies may be made within one copy: with dozens of triggers waiting, trials within trials would never end.
@@ -1426,6 +1428,7 @@ impl Game {
             if m.attached != 0 && self.def(m.card).r.act.get(k as usize).is_some_and(|a| a.bounce) && !self.search_again(p, m.card) { return true }
         }
         if self.any.aims && self.loan_waits(p, a) { return true }
+        if self.any.notes && self.law & ONE_SPELL != 0 && a.cast().is_some() && self.copy_first(p) { return true }
         let taken = matches!(a, Action::At(_, _, t) if self.seizes(p) && self.is_loan_target(p, t));
         a.cast().is_some_and(|(f, _)| self.from_card(p, f).is_some_and(|c| {
             let d = self.def(c);
@@ -1603,6 +1606,8 @@ impl Game {
         if self.is_human(p) { return self.human_main(p) }
         // (by the card: what flickers itself is a new object each time)
         let mut used: Vec<(CardId, u8)> = vec![];
+        // (an Equipment to and fro between two creatures, each time a little better: enough is enough)
+        let mut worn: Vec<u32> = vec![];
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
             if let Some(f) = self.pick_land(p).filter(|_| !self.lands_wait(p)) {
@@ -1618,6 +1623,7 @@ impl Game {
             acts.retain(|&a| !self.waits(p, a) && !self.grave_waits(p, a));
             let ability = |g: &Game, a: Action| match a { Action::Ability(id, k, _) => g.idx(id).map(|i| (g.bf[i].card, k)), _ => None };
             if self.bf.len() > HEAP { acts.retain(|&a| ability(self, a).is_none_or(|u| used.iter().filter(|x| **x == u).count() < AGAIN)) }
+            acts.retain(|a| !matches!(a, Action::Equip(e, _) if worn.iter().filter(|x| *x == e).count() >= WORN));
             self.keep_for_loop(p, &mut acts);
             if self.any.voltron { acts.retain(|&a| !self.strips(p, a)) }
             if self.phase == Phase::Main1 { acts.retain(|a| !self.is_station(a)) }
@@ -1640,6 +1646,7 @@ impl Game {
             }
             if self.any.aims { self.keep_loot(p, &mut r) }
             self.save_for_end_step(p, &mut r, EPS);
+            while r.first().is_some_and(|x| self.idle_ritual(p, x.0, x.1)) { r.remove(0); }
             if r.is_empty() { return }
             let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {
                 Some(mc) => self.mc_main(p, &r, mc),
@@ -1674,8 +1681,19 @@ impl Game {
             let a = self.cast_first(p, a, &r).unwrap_or(a);
             let a = self.host_first(p, a, &r).unwrap_or(a);
             used.extend(ability(self, a));
+            if let Action::Equip(e, _) = a { worn.push(e) }
             self.act(p, a);
         }
+    }
+    /// A ritual that looks worth a little by itself (v), but whose mana then pays for nothing.
+    fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
+        if v <= EPS || v >= 1.0 || self.depth > 0 { return false }
+        let Some((f, _)) = a.cast() else { return false };
+        if !self.from_card(p, f).is_some_and(|c| self.def(c).types & (INSTANT | SORCERY) != 0 && self.def(c).r.spell.iter().any(|f| matches!(f, Fx::AddMana { .. }))) { return false }
+        let mut g = self.probe();
+        g.act(p, a);
+        if g.over || g.pl[p as usize].pool.iter().sum::<i32>() <= self.pl[p as usize].pool.iter().sum::<i32>() { return false }
+        g.ranked(p, g.actions(p, false)).first().is_none_or(|x| x.0 <= EPS)
     }
     /// An attacker has an ability to pay for as it attacks (Hellkite Charger) and this play would take the mana: is
     /// attacking first worth more? The play can wait for the second main phase.

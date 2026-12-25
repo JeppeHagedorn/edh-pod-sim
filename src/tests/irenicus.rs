@@ -987,3 +987,34 @@ fn a_land_is_chosen_for_what_it_casts() {
     // nothing to cast
     assert_eq!(land(&["Swamp", "Temple of Deceit", "Steel Golem"]), "Temple of Deceit");
 }
+#[test]
+fn persecutor_goes_to_somebody_who_is_out_then() {
+    let mut t = a(0);
+    commander(&mut t);
+    let d = t.put(0, "Abyssal Persecutor", 1);
+    t.0.pl[2].life = -3;
+    t.0.end_turn();
+    // in anybody else's hands it would have saved player 2
+    assert!(!t.0.pl[2].alive && t.0.pl[1].alive && t.0.pl[3].alive);
+    assert_eq!(at(&t, d).ctrl, 0);
+}
+#[test]
+fn whoever_was_given_the_persecutor_wants_to_be_rid_of_it() {
+    let mut t = a(0);
+    let d = given(&mut t, "Abyssal Persecutor", 1);
+    let i = t.0.idx(d).unwrap();
+    let before = t.0.burden_to(i, 1);
+    // two of its controller's opponents would be out without it
+    (t.0.pl[2].life, t.0.pl[3].life) = (-1, -1);
+    assert!(t.0.burden_to(i, 1) > before + 20.0);
+}
+#[test]
+fn a_ritual_pays_for_something_or_stays_in_hand() {
+    let mut t = a(0);
+    t.put(0, "Swamp", 1);
+    t.hand(0, "Dark Ritual");
+    t.hand(0, "Tragedy Feaster");
+    t.0.phase = Phase::Main2;
+    t.0.main_phase();
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+}

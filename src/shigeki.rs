@@ -668,11 +668,14 @@ impl Game {
         !self.over && self.pl[p as usize].alive
     }
     /// This step's targets are gone: its cost is paid for nothing.
-    fn wasted(&mut self, p: u8, s: &Step) {
+    pub(crate) fn wasted(&mut self, p: u8, s: &Step) {
         let (card, x) = match s { Step::Cast(c, _) => (*c, 0), Step::Channel(v) => (self.deck(p).commander, v.len() as i32), _ => return };
         let Some(h) = self.pl[p as usize].hand.iter().position(|&c| c == card) else { return };
         let v = self.card_view(card, p);
         let cost = match self.def(card).r.act.iter().find(|a| x > 0 && a.zone == Zone::Hand) { Some(a) => self.act_cost(p, a, v, x), None => self.spell_cost(p, card, From::Hand(h), 0) };
+        // (as `step`: what can't be paid for isn't begun)
+        let v = if x > 0 { View { id: IN_HAND, ..v } } else { v };
+        if !self.can_pay(p, &cost, Some(&v), 0) { return }
         self.pay(p, &cost, Some(&v), 0);
         self.pl[p as usize].hand.remove(h);
         if x > 0 { self.pl[p as usize].cmd_zone = true } else { self.to_gy(p, card) }
