@@ -422,3 +422,6 @@
     A file can be added to: the same seeds with other ways are put together.
   - Not covered: counterspells and other answers on the stack, mulligans, land drops, plays the default pilot never lists. A new kind: an entry in `Kind` and a `second_*` where the pilot decides.
   - Kinds are only offered plays of their own kind, so their gains needn't add up to that of `main`. Over 100 permanents nobody is asked (`crowded`). A choice while an effect resolves is played on without the rest of that effect, as in `try_each`.
+  - Measured at 4d0c24c, random pods without Wort and Brago, about 248 paired games a deck, points of games won, 95%: `main@12/1` Hermes +16.5 +- 7.2 (from 21%), Loki +11.4 +- 6.4 (17%), Magar +14.6 +- 6.9 (24%).
+    By kind (210 games): `spell` +7.1 +- 7.0 / +4.3 +- 6.2 / +8.6 +- 6.1; `ability` +4.8 +- 5.1 / +0.5 +- 5.0 / +6.2 +- 5.1; `more` +1.9 +- 4.6 / +5.7 +- 5.6 / +1.0 +- 3.2; `hold` 0.0 +- 6.1 / -5.7 +- 5.2 / +2.9 +- 6.1; `commander`
+    +1.4 +- 4.3 / -2.9 +- 4.8 / +1.0 +- 6.3. Attacks, blocks, tricks, targets and choices alone: nothing to be seen in 110 games (+-3 to +-8). Two rounds or 24 playouts instead of 12: no difference in 50 games (+-13 to +-18), up to 2.6 times the time.

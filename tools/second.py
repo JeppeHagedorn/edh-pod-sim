@@ -5,7 +5,8 @@
 
 differ: where Monte Carlo would do something else, by kind of decision, by card and by pair of plays. `gain` comes from new playouts, not from those
 that found the difference, so its mean over a row is honest (one single difference still is mostly noise). It is in points: hundredths of the
-player's share of the position after the playouts (a won game: 100). `per game` = the sum of the gains / games: which kinds matter; not games won.
+player's share of the position after the playouts (a won game: 100). `in`: in how many games. `per game` = the sum of the gains / games: which kinds
+matter; not games won. `sure`: how many are more than two standard errors above zero.
 split: games won with Monte Carlo in the seat, against the default pilot on the same seeds.
 """
 import argparse, collections, json, math
@@ -35,10 +36,14 @@ def differ(rows, a):
         for d in diffs:
             if only(d):
                 t[key(d)].append(d)
-        print(f"\n{title}\n{'a game':>7}{'gain':>7}{'+-95%':>7}{'per game':>9}{'sure':>6}  what (default pilot -> Monte Carlo)")
+        print(f"\n{title}\n{'a game':>7}{'in':>5}{'gain':>7}{'per game':>9}{'+-95%':>7}{'sure':>6}  what (default pilot -> Monte Carlo)")
         for k, l in sorted(t.items(), key=lambda x: -sum(d["gain"] for d in x[1]))[: a.rows]:
-            m, e, n = row([d["gain"] for d in l])
-            print(f"{n / len(games):7.2f}{100 * m:7.2f}{e:7.2f}{100 * m * n / len(games):9.2f}{sum(d['gain'] > 2 * d['se'] for d in l):6}  {k}")
+            # (the same question comes back turn after turn: the error is that of the sums of the games)
+            by = collections.Counter()
+            for d in l:
+                by[d["seed"], d["pod"]] += d["gain"]
+            m, e, _ = row([by[g["seed"], g["pod"]] for g in games])
+            print(f"{len(l) / len(games):7.2f}{len(by):5}{100 * sum(d['gain'] for d in l) / len(l):7.2f}{100 * m:9.2f}{e:7.2f}{sum(d['gain'] > 2 * d['se'] for d in l):6}  {k}")
 
     table("By kind", lambda d: d["kind"])
     table("By kind and whose turn, phase of the game", lambda d: f"{d['kind']}, {'own turn' if d['own'] else 'another turn'}, round {'1-4' if d['round'] < 5 else '5-8' if d['round'] < 9 else '9+'}")
