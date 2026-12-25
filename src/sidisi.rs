@@ -265,8 +265,9 @@ impl Game {
         if own > before { WINS * near(before) } else if own as f32 <= n { -DECKED } else { -LOSES * near(own) }
     }
     /// The last moment to get rid of what makes p draw too much.
-    pub(super) fn before_upkeep(&mut self, p: u8) {
-        if !self.any.short || self.depth > 0 || self.over || self.race_of(p, false) >= 0.0 { return }
+    pub(crate) fn before_upkeep(&mut self, p: u8) {
+        // (a person has had their windows)
+        if !self.any.short || self.depth > 0 || self.over || self.is_human(p) || self.race_of(p, false) >= 0.0 { return }
         let draws = |m: &Perm| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Upkeep && matches!(t.fx.first(), Some(Fx::Draw { who: Sel::You, .. })));
         let Some(t) = self.bf.iter().find(|m| m.types & CREATURE != 0 && draws(m)).map(|m| m.id) else { return };
         let mut all: Vec<Action> = vec![];

@@ -761,6 +761,21 @@ fn a_search_for_the_last_piece_is_cast_and_wins() {
     }
 }
 #[test]
+fn a_seat_that_searches_takes_the_last_steps_too() {
+    // seat 0 searches, or another one at the table does
+    for seats in [1, 2] {
+        let mut t = w(4);
+        t.0.mc = Some(crate::pilot::Mc { seats, rollouts: 2, top: 2, rounds: 1 });
+        t.0.pl[0].cmd_zone = false;
+        t.put(0, KIKI, 1);
+        t.put(0, "Sling-Gang Lieutenant", 1);
+        t.hand(0, "Goblin Matron");
+        library(&mut t, 0, &["Swamp", KREAT, "Swamp", CRAFTER, "Swamp"]);
+        t.0.main_phase();
+        assert!(t.0.over && t.0.pl[0].alive, "{seats}");
+    }
+}
+#[test]
 fn a_ready_snoop_and_a_goblin_that_stacks_the_library_win() {
     // Kiki-Jiki goes on top; the last of the copies copies the Recruiter (the Harbinger), and the Lieutenant is on top
     for (card, lands) in [("Goblin Recruiter", 1), ("Boggart Harbinger", 2)] {

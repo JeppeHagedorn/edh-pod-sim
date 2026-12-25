@@ -105,7 +105,7 @@ impl Game {
     }
     /// Mana that each creature attacking q costs.
     pub(crate) fn attack_tax(&self, q: u8) -> i32 {
-        self.bf.iter().filter(|m| m.ctrl == q && !m.blank).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(_, r)| r.attack_tax).sum()
+        self.rare(ATTACK_TAX).filter(|m| m.ctrl == q).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(_, r)| r.attack_tax).sum()
     }
     /// Those that have to attack, whatever is chosen.
     pub(crate) fn forced_ids(&self) -> Vec<u32> {
@@ -192,11 +192,22 @@ impl Game {
         self.bf.iter().filter(|o| !o.blank).filter_map(|o| self.def(o.card).r.heavy_stay).any(|k| m.p >= k)
     }
     /// Tapped creatures of p that Meekstone and Smoke keep from untapping in p's untap step.
-    pub(crate) fn held_down(&self, p: u8) -> Vec<u32> {
+    pub(crate) fn held_down(&self, p: u8) -> Vec<u32> { self.held_but(p, None) }
+    /// The same in the untap step itself: a person says which creature untaps under Smoke.
+    pub(crate) fn kept_tapped(&mut self, p: u8) -> Vec<u32> {
+        if !self.is_human(p) { return self.held_down(p) }
+        let held = self.held_down(p);
+        let open = |g: &Game, i: usize| { let m = &g.bf[i]; m.ctrl == p && m.tapped && m.types & CREATURE != 0 && m.stun == 0 && !m.exerted && !g.too_heavy(m) };
+        let of = |g: &Game| (0..g.bf.len()).filter(|&i| open(g, i)).collect::<Vec<usize>>();
+        if of(self).iter().all(|&i| !held.contains(&self.bf[i].id)) { return held }
+        let i = self.choose_perm(p, "Untap which creature?", None, false, of, |g| of(g).into_iter().find(|&i| !held.contains(&g.bf[i].id)));
+        self.held_but(p, i)
+    }
+    fn held_but(&self, p: u8, one: Option<usize>) -> Vec<u32> {
         let tapped: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].tapped && self.bf[i].types & CREATURE != 0).collect();
         let (mut held, free): (Vec<usize>, Vec<usize>) = tapped.into_iter().partition(|&i| self.too_heavy(&self.bf[i]));
         if self.bf.iter().any(|o| !o.blank && self.def(o.card).r.one_untap) {
-            let best = free.iter().copied().filter(|&i| self.bf[i].stun == 0 && !self.bf[i].exerted).max_by(|&a, &b| self.stake(a).total_cmp(&self.stake(b)));
+            let best = one.or_else(|| free.iter().copied().filter(|&i| self.bf[i].stun == 0 && !self.bf[i].exerted).max_by(|&a, &b| self.stake(a).total_cmp(&self.stake(b))));
             held.extend(free.into_iter().filter(|&i| Some(i) != best));
         }
         held.into_iter().map(|i| self.bf[i].id).collect()

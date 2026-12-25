@@ -319,3 +319,145 @@ fn modes_without_a_line_of_their_own_say_what_they_do() {
     let id = t.0.db.cards.iter().position(|c| c.name == "Mountain").unwrap();
     assert_eq!(t.0.mode_names(id as CardId, &of), ["destroy target artifact", "return to hand: each white permanent", "creature can't block (up to 2)", "an opponent draws 2 cards", "-1/-1 to each creature of mana value 3 or less"]);
 }
+#[test]
+fn what_delve_takes() {
+    let t = other("zaffai", "Delve", &["Brainstorm", "Mountain", "Opt", "Ponder", "Aether Gale", "Unsummon"], |t| {
+        t.put(0, "Island", 2);
+        grave(t, &["Island", "Mountain", "Opt", "Brainstorm", "Ponder", "Aether Gale", "Unsummon"]);
+        library(t, &["Island", "Island", "Island", "Island", "Island", "Island", "Island", "Island"]);
+        t.hand(0, "Dig Through Time");
+        t.cast(0);
+    });
+    assert_eq!((has(&t.0.pl[0].gy, &t, "Island"), t.0.pl[0].gy.len()), (true, 2));
+}
+#[test]
+fn nobody_to_demonstrate_to() {
+    let play = |t: &mut T| {
+        t.put(0, "Mountain", 5);
+        library(t, &["Goblin Lackey", "Goblin Lackey", "Goblin Lackey"]);
+        t.hand(0, "Creative Technique");
+        t.cast(0);
+    };
+    assert_eq!(other("zaffai", "Demonstrate", &["None"], play).n(0, "Goblin Lackey"), 1);
+    assert_eq!(other("zaffai", "Demonstrate", &["player 3"], play).n(0, "Goblin Lackey"), 2);
+}
+#[test]
+fn a_celebrant_that_is_not_exerted() {
+    let t = other("gornog", "You may", &["No"], |t| {
+        let c = t.put(0, "Combat Celebrant", 1);
+        t.hit(&[(c, 1)]);
+    });
+    assert_eq!((t.0.bf.iter().filter(|m| m.exerted).count(), t.life(1)), (0, 36));
+}
+#[test]
+fn a_dagger_that_stays_a_dagger() {
+    let t = other("hermes", "You may", &["No"], |t| {
+        let (c, e) = (t.put(0, "Dragonlord's Servant", 1), t.put(0, "Dowsing Dagger", 1));
+        let i = t.0.idx(e).unwrap();
+        t.0.bf[i].attached = c;
+        t.0.refresh();
+        t.hit(&[(c, 1)]);
+    });
+    assert_eq!((t.n(0, "Dowsing Dagger"), t.n(0, "Lost Vale")), (1, 0));
+}
+#[test]
+fn no_card_from_the_last_of_the_library() {
+    let play = |t: &mut T, n: usize| {
+        let (c, e) = (t.put(0, "Dragonlord's Servant", 1), t.put(0, "Rogue's Gloves", 1));
+        library(t, &["Mountain"; 40][..n]);
+        let i = t.0.idx(e).unwrap();
+        t.0.bf[i].attached = c;
+        t.0.refresh();
+        t.hit(&[(c, 1)]);
+    };
+    assert_eq!(other("alexios", "You may", &["No"], |t| play(t, 1)).0.pl[0].library.len(), 1);
+    // (with a full library that is no question)
+    let mut t = T::of("alexios");
+    t.0.human = Some(Box::new(Human::new(0, vec![])));
+    play(&mut t, 40);
+    assert_eq!((t.0.pl[0].library.len(), t.0.human.as_ref().unwrap().ask.is_none()), (39, true));
+}
+#[test]
+fn what_untaps_under_smoke() {
+    let t = other("alexios", "Untap which", &["Servo"], |t| {
+        t.put(0, "Smoke", 1);
+        for n in ["Leyline Tyrant", "Servo"] { let x = t.put(0, n, 1); let i = t.0.idx(x).unwrap(); t.0.bf[i].tapped = true; }
+        library(t, &["Mountain", "Mountain"]);
+        t.0.begin_turn();
+    });
+    let up = |n: &str| t.0.bf.iter().any(|m| m.card == t.c(n) && !m.tapped);
+    assert!(up("Servo") && !up("Leyline Tyrant"));
+}
+#[test]
+fn which_legend_stays() {
+    let t = other("lathliss", "which one stays", &["Lathliss, Dragon Queen"], |t| {
+        // (the first one listed is the older one, with the counters)
+        let old = t.put(0, "Lathliss, Dragon Queen", 1);
+        let i = t.0.idx(old).unwrap();
+        t.0.bf[i].counters = 3;
+        let c = t.c("Lathliss, Dragon Queen");
+        t.0.enter(c, 0, 0, 1, false, false, None);
+        t.0.settle();
+    });
+    assert_eq!(t.0.bf.iter().filter(|m| m.card == t.c("Lathliss, Dragon Queen")).map(|m| m.counters).collect::<Vec<_>>(), [3]);
+}
+#[test]
+fn mana_of_one_colour() {
+    let t = other("zaffai", "Mana of which colour", &["Green"], |t| {
+        t.put(0, "Mountain", 10);
+        library(t, &["Island"; 12]);
+        t.hand(0, "Apex of Power");
+        t.cast(0);
+    });
+    assert_eq!(t.0.pl[0].pool[4], 10);
+}
+#[test]
+fn who_sneaks_home() {
+    let t = other("hermes", "Return which unblocked", &["Dragonlord's Servant"], |t| {
+        t.put(0, "Island", 1);
+        t.put(0, "Hermes, Overseer of Elpis", 1);
+        let (a, b) = (t.put(0, "Bird 1/1", 1), t.put(0, "Dragonlord's Servant", 1));
+        t.hand(0, "Donatello's Technique");
+        t.hit(&[(a, 1), (b, 1)]);
+    });
+    assert_eq!(t.n(0, "Dragonlord's Servant"), 0);
+    assert!(has(&t.0.pl[0].hand, &t, "Dragonlord's Servant"));
+}
+#[test]
+fn on_top_or_on_the_bottom() {
+    let t = other("zaffai", "Where in your library", &["bottom"], |t| {
+        t.put(1, "Island", 5);
+        t.hand(1, "Aetherspouts");
+        let a = t.put(0, "Etali, Primal Storm", 1);
+        t.0.pl[1].life = 6;
+        library(t, &["Island"; 9]);
+        t.hit(&[(a, 1)]);
+    });
+    assert_eq!(t.0.pl[0].library[0], t.c("Etali, Primal Storm"));
+}
+#[test]
+fn which_land_pays_for_retrace() {
+    let t = other("zaffai", "Discard which land?", &["Mountain"], |t| {
+        t.put(0, "Island", 5);
+        t.put(0, "Mountain", 5);
+        t.0.pl[0].gy = vec![t.c("Call the Skybreaker")];
+        t.0.pl[0].hand = vec![t.c("Island"), t.c("Mountain")];
+        t.0.act(0, Action::Cast(From::Gy(0), 0));
+    });
+    assert!(has(&t.0.pl[0].hand, &t, "Island") && has(&t.0.pl[0].gy, &t, "Mountain"));
+}
+#[test]
+fn nothing_is_sacrificed_for_a_person_before_the_upkeep() {
+    // five cards left against four, but a Demon draws one more each turn: the pilot gets rid of it at High Market, a person has to do it
+    for person in [false, true] {
+        let mut t = T::of("sidisi");
+        if person { t.0.human = Some(Box::new(Human::new(0, vec![]))) }
+        t.put(0, "Doomsday Excruciator", 1);
+        t.put(0, "High Market", 1);
+        library(&mut t, &["Swamp"; 5]);
+        for p in 1..4 { let l = t.c("Island"); t.0.pl[p].library = vec![l; 4]; }
+        t.0.active = 0;
+        t.0.before_upkeep(0);
+        assert_eq!(t.n(0, "Doomsday Excruciator"), if person { 1 } else { 0 }, "{person}");
+    }
+}

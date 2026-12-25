@@ -36,8 +36,10 @@
   `src/tests/seat.rs` plays whole games by the hints and at random (`many_seats` for hundreds, all decks).
   What the pilot does by rules of its own, and what a person gets instead: `find_answer` -> `finders` are offered in `human_rescue` (`peril` makes the hint of the search and of
   the colour; the whole list is shown); `sweep_answers` -> `human_wipe` (damage and toughness are asked about where they are dealt, in `apply`; counters and edicts in
-  `sweep_answers`); `Action::Swift` is not offered, its first step is the hint (`swift_first`); `keep_for_loop`, `keep_for_later`, `save_for_end_step`, `attack_first` and
+  `sweep_answers`; exile sweepers in `apply`, through `respond_sac`: every kind of sweeper asks); `Action::Swift` is not offered, its first step is the hint (`swift_first`); `keep_for_loop`, `keep_for_later`, `save_for_end_step`, `attack_first` and
   `patience` only shape hints (`main_hint`, `human_end`, `weighed_tricks`). `volley` has no hint: a person throws one by one.
+  Not asked, on purpose: a counter or token more ("you may"), a card more while the library has 20 cards (`turns_down` asks about the rest: drawing from the last cards, exerting,
+  turning an Equipment into a land), the creature type or colour named by Door of Destinies / Heraldic Banner / Pact of the Serpent, what is tapped for mana (tap it yourself first).
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
   the list of moves and stops at the first open decision). `web.rs` keeps the game as it was before each turn (`SAVED`) and goes on from
   the last one that the moves agree with; `check_site.mjs` compares that with a replay from the start (`fresh`). After adding a deck run `tools/images.py`; then
@@ -47,7 +49,8 @@
 - An ability's button says its line of the card (`act_line`; a test goes through every card). Removal mapped as `opp` for the pilot's sake is
   widened for a person where the card allows its own (`allowed`); "may" / "up to" is read from the sentence with the verb (`optional`).
 - A person's questions on the page: `web/seat.js`. It says what is lit on the table (`light`), draws the panel (`views`), and turns clicks and keys into one move;
-  `app.js` draws the table and calls it in `render`. A new kind of question or choice needs an entry in `light` and `views`; a suggestion is `hint`. A title and the texts of the options come from the engine and are shown as they are.
+  `app.js` draws the table and calls it in `render`. Boxes that are drawn again after a click go through `redo`, which gives the keyboard's focus back.
+  `Engine.batch` asks a worker for half a second's games at a time, `drop` starts one anew that is busy with a simulation nobody waits for (a table opens at once). The odds name a leader only when `leads`. A new kind of question or choice needs an entry in `light` and `views`; a suggestion is `hint`. A title and the texts of the options come from the engine and are shown as they are.
   A new choice, from end to end: `choose_*` in the engine where the pilot decides (with a test), nothing on the page as long as it is an act, pick, attack or block.
   `node tools/play_page.mjs [--phone] [--wild] [--pod ..] [--seed ..] [--shots DIR]` plays a whole game in the browser by clicking the suggestions (`--wild`: anything) (needs Playwright).
 - Monte Carlo on the page: `Tape` (`src/human.rs`) records each choice; the page sends it back with the next request, which allows
@@ -73,6 +76,8 @@
   a new field that changes P/T, types or keywords must be in both (or switch `quick` off). Many copies of one lord are counted at once (`many`).
   Trials within trials are bounded (`TRIAL_LIMIT`). `podsim run ... --slow 1000` names the games that took over a second: run it over all pods after
   mapping a deck. `tools/pgo.sh` makes a build about 1.2-1.4 times as fast, for long measurements. A speed-up must not change any game (`--csv`, same seeds; `--threads 1` when several runs share the machine).
+  `Perm` has what every look at the battlefield asks for in its first 64 bytes, `Db::hot` the same of the card; a rule that few cards have and many places look for gets a bit in
+  `rare` (`Game::rare`). `plan_colors` only builds its lists for the answer: whether a cost can be paid is `fits` (tests compare the two; with hundreds of mana this was 98% of some games).
 - `score`: a win or a loss is worth 1e6, more than any board (at 1000 a pilot with 190 creatures would rather not attack).
 - Child modules of game.rs: `spells.rs` (casting from elsewhere, copies), `warriors.rs` (extra combats, cowards, dash, spree), `morph.rs` (reveal until,
   manifest, phasing, face-down cards). `Fx` and `Ev` are shared: look for an existing one before adding (Goad / GoadTheirs, BecomeCopy / BecomeCopyOf).
@@ -89,6 +94,7 @@
 - The last steps of a combo (`last_steps` in `src/combos.rs`, before the pilot ranks its plays): up to three plays (a missing piece, a search with each missing piece as its `quest`,
   mana, haste) after which a combo that can be paid for wins; also a loop that costs mana per round, as often as there is mana. Searches ask `winning_find` first (Seek, Fetch, Search,
   Tutor, StackLibrary): the find with which the game is won now, else one that completes a combo for the last end step. At most `LOOKS` positions, only within two missing pieces.
+  A Monte Carlo seat takes them in its own main phase too (not in playouts), and the quick seats at its table play like at any other (`searches`; until then `mc.is_some()` took rules away from all four).
   A new effect that searches belongs in `finds` and must honour `quest`. The score alone sees one play ahead: a last piece in hand was worth little more than another creature.
 - Deck files may have `stash` (creatures of this mana value or more belong in the library: scry, discards, mulligan bottoms), `stash_max` (more of them in
   an opening hand: the free mulligan) and `seek` (the card searches are for). Hermes: +0.94 +- 0.91 (8,000 paired games over 4 pods); the mulligan rule itself is neutral.
@@ -326,7 +332,7 @@
     stop at 1 or 2 life with a board left, and many deaths are Yawgmoth's combo in answer.
   - `acid_on`: other removal leaves alone what Reality Acid takes anyway; a bounce may aim at the player's own Acid. Removal counts the cards a permanent holds in exile, and in danger
     of dying prefers the creature without which the danger is gone.
-  - `sweep_rescue` (exile and damage sweepers), `whisked` (Unsummon, Suspend on one's own creature), `exchanged` (Synthetic Destiny in answer to a sweeper; `exchange_gains` is a person's hint too), `cast_again` (Tidespout Tyrant),
+  - `sweep_rescue` (the pilot against exile and damage sweepers; a person is asked about both by `human_rescue`), `whisked` (Unsummon, Suspend on one's own creature), `exchanged` (Synthetic Destiny in answer to a sweeper; `exchange_gains` is a person's hint too), `cast_again` (Tidespout Tyrant),
     `attack_before` / `awaits_use` (Aethersquall Ancient, Nevinyrral's Disk after the attack). A person is offered Unsummon and Suspend against removal (`whiskers`), and against
     sweepers also Synthetic Destiny and abilities that take one creature out of the way (`lifts`: Aether Spellbomb, Decoction Module). `flick_saves`: Eerie Interlude cast to save a creature takes that one in any case
     (no trial of it sees the removal), others with it only after combat. Synthetic Destiny isn't offered against removal of a single creature. A phasing spell works against every sweeper (`phases_out`). `Fx::Aim` obeys `force` (a target chosen beforehand: copies of Resculpt, the question that names it).
@@ -341,4 +347,5 @@
     instead of 11.5, 82 deaths instead of 51; the other eleven tables are the same as before.
   - A board of more than `HEAP` permanents: `one_of_each` weighs the abilities of equal permanents once (62 copies of Sphinx of the Revelation, each with every X, were 766 trials for each play), and `settle`
     adds up a crowd of equal energy triggers at once (each of the 62 sees every life gain: thousands). Seed 31014111 of satya,lathliss,kastral,wort didn't end in 25 minutes, now 13 s.
-  - A game without a winner has an empty field in `--csv`, not a 0. 16 of the 19,990 (19 before): a crowd against a lock, or everybody gone at once, or Abyssal Persecutor given to somebody who can't get rid of it.
+  - A game without a winner has an empty field in `--csv`, not a 0. Of the 17 in 20,000 eleven were stopped (`crowd`, more than 150 permanents) after 8 turns, two rounds, although somebody was winning: with `CROWD` at 80
+    turns all of them end with a winner, in 0.6-20 s. Left: 5 where everybody goes at once, 1 with Abyssal Persecutor given to somebody who can't get rid of it.

@@ -35,12 +35,19 @@ for (const [name, o] of [["wide", { viewport: { width: 1280, height: 900 } }], [
     }
   }
   await page.selectOption("#from", "");
+  // who works with the keyboard stays where they were, although the boxes are drawn again
+  const key = async (sel) => { await page.locator(sel).first().focus(); await page.keyboard.press("Enter"); }, focus = () => page.evaluate(() => JSON.stringify({ ...document.activeElement.dataset }));
+  await page.click("#others"); const at = await page.locator("#seats [data-swap]").first().getAttribute("data-swap"), had = await pod(), other = Object.keys(D).find((s) => !had.includes(s));
+  await key(`#seats [data-swap="${at}"]`); await key(`#dlg [data-s="${other}"]`);
+  ok((await pod())[at] === other && await focus() === JSON.stringify({ swap: at }), `${name}: the focus after the dialog: ${await focus()}`);
+  await key(`#roster [data-s="${had[1]}"]`); ok(await focus() === JSON.stringify({ s: had[1] }), `${name}: the focus in the lobby's picker: ${await focus()}`);
   await page.click("#seats [data-swap]"); ok(await page.locator("#dlg .tiers").count() > 1, `${name}: no brackets in the dialog`); await fits("the dialog"); await shot("dialog"); await page.click("#dlg .close");
   await page.click("#tab-decks");
   for (const s of Object.keys(D)) {
     await page.click(`#deckpick [data-s="${s}"]`); const t = await page.locator(".deckhead").textContent();
     ok(t.includes(D[s].bracket_why) && t.includes(`Bracket ${B(s)}`), `${name}: no reason for ${s}`);
   }
+  await key('#deckpick [data-s="wort"]'); ok(await focus() === JSON.stringify({ s: "wort" }) && await page.locator('#deckpick [aria-pressed="true"]').getAttribute("data-s") === "wort", `${name}: the focus in the Decks picker: ${await focus()}`);
   await page.click('#deckpick [data-s="shigeki"]'); ok(await page.locator(".changer").count() === 3, `${name}: Shigeki's Game Changers`);
   await fits("the list"); await shot("deck"); await page.locator("#tiers summary").focus(); await page.keyboard.press("Enter"); ok(await page.locator("#tiers dl").isVisible(), `${name}: what the brackets mean`); await fits("the meanings"); await shot("meaning");
   if (shots) { await page.locator(".changer").first().scrollIntoViewIfNeeded(); await shot("changers"); }
@@ -52,6 +59,13 @@ for (const [name, o] of [["wide", { viewport: { width: 1280, height: 900 } }], [
     if (b === 3) { await page.waitForTimeout(12000); await shot("rank"); }
     await page.click("#halt").catch(() => {});
   }
+  // what the ranking says while it runs: a dash for a deck without games, a leader only when it is one
+  await page.evaluate(() => { window.said = []; new MutationObserver(() => said.push([document.querySelector("#oddstitle").textContent, [...document.querySelectorAll("#oddsout .bar output")].map((o) => o.textContent)])).observe(document.querySelector("#oddsout"), { childList: true }); });
+  await page.selectOption("#games", "500"); await page.selectOption("#tier", ""); await page.click("#every");
+  await page.waitForFunction(() => window.said.length > 6 || /^500 of/.test(document.querySelector("#oddsout .dim")?.textContent ?? ""), null, { timeout: 600000 }); await page.click("#halt").catch(() => {});
+  const said = await page.evaluate(() => window.said);
+  ok(/^No clear leader yet/.test(said[0][0]), `${name}: a winner after a few games: ${said[0][0]}`);
+  ok(said[0][1].some((o) => o.startsWith("–")) && !said.some((x) => x[1].some((o) => /±100|NaN/.test(o))), `${name}: decks without games: ${said[0][1]}`);
   // an old link
   await page.goto("about:blank"); await page.goto(`${root}#pod=wort,giada,gisa,lathliss&seed=5`); await page.waitForSelector("#table:not([hidden]) .mat", { timeout: 60000 });
   ok(await page.locator("#mats .mat").count() === 4, `${name}: an old link`);

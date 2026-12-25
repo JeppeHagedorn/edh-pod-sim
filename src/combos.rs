@@ -97,20 +97,22 @@ impl Game {
     fn piece_card(&self, p: u8, cards: &[CardId], zones: &[Spot_], there: &[&Perm], seen: bool) -> (f32, Option<u32>) {
         let mut best = (0.0f32, None);
         fn see(b: &mut (f32, Option<u32>), v: f32, id: Option<u32>) { if v > b.0 { *b = (v, id) } }
+        // (one card or two nearly always, and this is asked for every card of a library)
+        let is = |c: &CardId| match *cards { [a] => *c == a, [a, b] => *c == a || *c == b, _ => cards.contains(c) };
         let has = |z: Spot_| zones.contains(&z);
         let field = has(Spot_::Field) || has(Spot_::Ready) || has(Spot_::Untapped);
-        for m in there.iter().filter(|m| m.ctrl == p && !m.blank && cards.contains(&m.card)) {
+        for m in there.iter().filter(|m| m.ctrl == p && !m.blank && is(&m.card)) {
             let ready = !m.tapped && (m.types & CREATURE == 0 || !m.sick || m.kw & HASTE != 0);
             see(&mut best, if has(Spot_::Field) || has(Spot_::Untapped) && !m.tapped || has(Spot_::Ready) && ready || has(Spot_::Fresh) && m.born == self.turn { 1.0 } else if field { 0.9 } else { 0.3 }, Some(m.id));
         }
         let field = field || has(Spot_::Owned) || has(Spot_::Fresh);
-        if has(Spot_::Owned) { if let Some(m) = there.iter().find(|m| m.owner == p && !m.blank && cards.contains(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
+        if has(Spot_::Owned) { if let Some(m) = there.iter().find(|m| m.owner == p && !m.blank && is(&m.card)) { see(&mut best, 1.0, Some(m.id)) } }
         let q = &self.pl[p as usize];
-        if !seen && q.hand.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
-        if self.at_home(p).any(|x| cards.contains(&x.1)) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
-        if (has(Spot_::Grave) || best.0 == 0.0) && q.gy.iter().any(|c| cards.contains(c)) { see(&mut best, if has(Spot_::Grave) { 1.0 } else { 0.15 + 0.3 * self.deck(p).recursion }, None) }
-        if !seen && has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
-        if !seen && has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(|c| cards.contains(c)) { see(&mut best, 1.0, None) }
+        if !seen && q.hand.iter().any(is) { see(&mut best, if has(Spot_::Hand) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if self.at_home(p).any(|x| is(&x.1)) { see(&mut best, if has(Spot_::Command) { 1.0 } else if field { 0.75 } else { 0.3 }, None) }
+        if (has(Spot_::Grave) || best.0 == 0.0) && q.gy.iter().any(is) { see(&mut best, if has(Spot_::Grave) { 1.0 } else { 0.15 + 0.3 * self.deck(p).recursion }, None) }
+        if !seen && has(Spot_::Top) && self.top_known(p) && q.library.last().is_some_and(is) { see(&mut best, 1.0, None) }
+        if !seen && has(Spot_::Library) && best.0 < 1.0 && q.library.iter().any(is) { see(&mut best, 1.0, None) }
         best
     }
     /// How much nearer to a combo this card would bring the player, in hand.

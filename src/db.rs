@@ -191,6 +191,8 @@ pub struct F {
     /// blocking / attacking you or a planeswalker of yours (what asks)
     pub blocking: bool,
     pub at_you: bool,
+    /// asks for nothing but types, subtypes, whose it is and "other" (`Game::fits_at`)
+    pub plain: bool,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -287,6 +289,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             }
         }
     }
+    let more = F { types: 0, not_types: 0, sub: 0, who: Who::Any, other: false, ..f.clone() };
+    f.plain = format!("{more:?}") == format!("{:?}", F { pow: ANY, tough: ANY, mv: ANY, ..F::default() });
     Ok(f)
 }
 
@@ -2721,6 +2725,8 @@ impl Deck {
 }
 pub struct Db {
     pub cards: Vec<Card>,
+    /// by card, like `cards`
+    pub hot: Vec<Hot>,
     pub index: HashMap<String, CardId>,
     pub decks: Vec<Deck>,
     pub combos: Vec<Combo>,
@@ -2745,10 +2751,54 @@ pub struct Db {
     pub forest: u128,
     pub keepable: u128,
 }
+/// What is asked of every permanent again and again, in one place (a `Card` is some thousand bytes).
+#[derive(Clone, Copy)]
+#[repr(C, align(64))]
+pub struct Hot {
+    pub subs: u128,
+    pub kw: u64,
+    pub trig_mask: u64,
+    pub p: i32,
+    pub t: i32,
+    pub mv: i32,
+    pub types: u8,
+    pub colors: u8,
+    pub legendary: bool,
+    pub token: bool,
+    pub plain: bool,
+    pub has_x: bool,
+    pub aura: bool,
+    pub creature_if: bool,
+    /// it has a trigger that works in the graveyard
+    pub gy_trig: bool,
+    /// see `Any::rare`
+    pub rare: u16,
+}
+impl Hot {
+    fn of(c: &Card) -> Hot {
+        Hot { subs: c.subs, kw: c.kw, trig_mask: c.trig_mask, p: c.p, t: c.t, mv: c.mv, types: c.types, colors: c.colors, legendary: c.legendary, token: c.token, plain: c.plain, has_x: c.cost.x > 0,
+              aura: c.r.equip.as_ref().is_some_and(|q| q.aura.is_some()), creature_if: c.r.creature_if.is_some(), gy_trig: c.r.trig.iter().any(|t| t.zone == Zone::Graveyard), rare: rare(&c.r) }
+    }
+}
+/// Rules that few cards have and that are asked about all the time (`Game::rare`), as bits.
+pub const CANT_LOSE: u16 = 1;
+pub const KEEP_RED: u16 = 1 << 1;
+pub const MANA_GRANT: u16 = 1 << 2;
+pub const EXTRA_C: u16 = 1 << 3;
+pub const MANA_LEND: u16 = 1 << 4;
+pub const ENTERS: u16 = 1 << 5;
+pub const ATTACK_TAX: u16 = 1 << 6;
+pub const CAST_TOP: u16 = 1 << 7;
+pub const ECHO: u16 = 1 << 8;
+fn rare(r: &Rules) -> u16 {
+    [(CANT_LOSE, r.cant_lose), (KEEP_RED, r.keep_red), (MANA_GRANT, r.mana_grant.is_some()), (EXTRA_C, r.extra_c), (MANA_LEND, r.mana_lend.is_some()), (ENTERS, r.enter_double.is_some() || r.enter_mute),
+     (ATTACK_TAX, r.attack_tax != 0), (CAST_TOP, r.cast_top.is_some()), (ECHO, r.echo)].iter().filter(|x| x.1).fold(0, |a, x| a | x.0)
+}
 /// Some card of the pod has the rule, so it is worth looking for. It goes by the decks at the table, not by all that are loaded: a game must be
 /// the same whatever other decks there are (`DeckInfo::any`, `Game::any`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Any {
+    pub rare: u16,
     pub rush: bool,
     pub double: bool,
     pub totem: bool,
@@ -2801,6 +2851,7 @@ pub struct Any {
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
+        self.rare |= o.rare;
         self.rush |= o.rush;
         self.double |= o.double;
         self.totem |= o.totem;
@@ -2843,7 +2894,7 @@ impl Any {
         let wear = c.r.equip.as_ref().is_some_and(|e| e.guards != 0 || e.prot_choice || e.umbra || e.pariah || e.fresh_kw.0 != 0 || e.gild || e.artifact || e.land || e.ward.is_some() || e.needs_aura || e.tough_if_vigilant || e.yours)
             || c.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::TakesDamage)));
         Any {
-            rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })),
+            rare: rare(&c.r), rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })),
             law: c.r.laws.0 != 0, wear, voltron: c.r.voltron, toxic: c.r.toxic > 0,
             limits: c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
             combat_times: c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))),
@@ -2947,7 +2998,7 @@ impl Db {
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
+        let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -3060,6 +3111,7 @@ impl Db {
             }
             db.combos.push(c);
         }
+        db.hot = db.cards.iter().map(Hot::of).collect();
         Ok(db)
     }
     #[allow(clippy::too_many_arguments)]

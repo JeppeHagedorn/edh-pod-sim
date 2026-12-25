@@ -560,9 +560,8 @@ impl Game {
     /// How often more each player's permanents trigger because of this permanent entering, and whose don't trigger at all.
     pub(super) fn enter_rules(&self, it: &View) -> ([i32; 4], u8) {
         let (mut more, mut mute) = ([0; 4], 0u8);
-        for m in &self.bf {
+        for m in self.rare(ENTERS) {
             let r = &self.def(m.card).r;
-            if m.blank || (r.enter_double.is_none() && !r.enter_mute) { continue }
             if r.enter_double.as_ref().is_some_and(|f| self.fits(f, it, m.ctrl, m.id)) { more[m.ctrl as usize] += 1 }
             if r.enter_mute { mute |= !(1 << m.ctrl) }
         }
