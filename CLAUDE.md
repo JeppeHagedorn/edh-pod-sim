@@ -485,5 +485,8 @@
     spell in hand can use. The seven decks with landcycling, 5,492 games: 68 won, 60 lost against before; no bonus at all after the land drop 103 / 100, and none at any time (7,604 other games) 119 / 134: it is about looks, not wins.
   - Looked at and left: `loot_ahead` counts on a Loki who is still in the command zone (the Closet cast before him). Without that -0.37 +- 0.64 (2,684 games), without `loot_ahead` -1.01 +- 0.81: it stays as it is.
   - Tried for Magar and dropped: with him out, big spells discarded much more readily (`better_dead` 0.3 or 0.7 of what noting is worth instead of 0.1): -1.24 +- 0.94, -0.77 +- 1.10 (2,740 games).
+  - Tried for Magar and dropped (paired, 2,000 games each, pods with him): a noted creature stays out of an attack on a player who has a blocker that survives it (toughness 4 or more and the like). The pilot does
+    that by itself: of about 1,470 noted creatures that could attack in 400 games, 67 went at such a player, all but one of them in a group larger than the good blockers. Forbidden altogether: -0.55 +- 0.70. A noted
+    creature worth more when every blocker would die (`gets_past` 0.3 or 0.5 instead of 0.15): -0.10 +- 0.60, -0.35 +- 0.88; worth less when only survivors face it (0.05): 0.00 +- 0.52; all three -0.45 +- 0.92.
   - Open: Geier Reach Sanitarium before Magar on round 3; Final Parting instead of Magar with big spells in the graveyard (magar,hermes,loki,kastral, seed 880003, turn 26); Proteus Staff on an opponent's commander while Hermes has five Birds
     (hermes,sai,alexios,lightpaws, seed 870003, turn 32); single turns of Loki's playouts that come out worse than the old rules (three playouts are few).
