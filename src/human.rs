@@ -1026,7 +1026,7 @@ impl Game {
     /// Has the person's last play made mana?
     fn made_mana(&mut self, yes: bool) { if let Some(h) = &mut self.human { h.made = yes } }
     /// The pilot's play in a main phase, of these: what it would keep for later isn't one.
-    fn main_hint(&self, p: u8, mut acts: Vec<Action>) -> Option<Action> {
+    pub(crate) fn main_hint(&self, p: u8, mut acts: Vec<Action>) -> Option<Action> {
         // (several steps in one for the pilot: a person takes them one by one)
         if self.legal(p, Action::Swift) && self.deck(p).looper { acts.push(Action::Swift) }
         self.keep_for_loop(p, &mut acts);
@@ -1039,9 +1039,10 @@ impl Game {
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
         if self.any.aims { self.keep_loot(p, &mut r) }
         self.save_for_end_step(p, &mut r, 0.05);
-        let a = r.first().filter(|r| r.0 > 0.05)?.1;
-        if self.attack_first(p, a) { return None }
-        if a == Action::Swift { self.swift_first(p) } else { Some(a) }
+        let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
+        // (against the last opponent some decks' pilots look further ahead)
+        let a = self.duel_hint(p).map_or(a, |s| self.main_by(p, s, false, &r, a));
+        match a { Action::Pass => None, Action::Swift => self.swift_first(p), _ => Some(a) }
     }
     fn main_acts(&self, p: u8) -> Vec<Action> {
         let mut acts = vec![];

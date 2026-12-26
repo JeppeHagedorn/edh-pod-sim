@@ -808,14 +808,26 @@ fn cards_are_drawn_after_the_attack_that_scries() {
 }
 #[test]
 fn an_island_is_fetched_when_none_is_in_hand() {
-    let gain = |land: bool, lands: usize| {
+    let gain = |land: bool, lands: usize, drops: i32| {
         let mut t = h(lands);
         library(&mut t, 0, &["Opt", "Island", "Opt", "Island"]);
         t.hand(0, "Lórien Revealed");
         if land { t.hand(0, "Island") }
+        t.0.pl[0].land_drops = drops;
         t.0.ranked(0, vec![Action::Cycle(0)])[0].0
     };
-    assert!(gain(false, 4) > 0.0);
-    assert!(gain(true, 4) <= 0.0);
-    assert!(gain(false, 8) <= 0.0);
+    assert!(gain(false, 4, 1) > 0.0);
+    assert!(gain(true, 4, 1) <= 0.0);
+    assert!(gain(false, 8, 1) <= 0.0);
+    // once a land has been played the mana goes to a spell, and only what no spell needs to the land for the next turn
+    let next = |other: &str| {
+        let mut t = h(3);
+        library(&mut t, 0, &["Opt", "Island", "Opt", "Island"]);
+        t.hand(0, "Lórien Revealed");
+        t.hand(0, other);
+        t.0.pl[0].land_drops = 0;
+        t.0.ranked(0, vec![Action::Cycle(0)])[0].0
+    };
+    assert!(next("Proteus Staff") <= 0.0);
+    assert!(next("Guile") > 0.0);
 }

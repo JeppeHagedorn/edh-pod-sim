@@ -230,7 +230,7 @@
     spent where they gain. Cantrips worth 1.6 or 3.2 in hand instead of 2.3: -1.3 +- 1.5, -1.2 +- 1.8.
 - Loki's default pilot against Monte Carlo (+11 points with playouts in every decision, see `podsim split`; random pods of all 22 decks, paired games, 95%, Loki wins 10-12%). Kept:
   - `"duel": true` in a deck file (`Game::duel`, src/second.rs; only loki so far): against the last opponent it decides its own turns (main phases, attack) by three playouts of up to four plays, to the end of the turn. Never for
-    a person, in trials or playouts, or for a seat of `--mc`. Playouts alone, against the pilot before: +2.4 +- 1.4 (628 games), fresh +1.3 +- 1.0 (674); two playouts instead of three +1.8 +- 1.2, six plus a round
+    a person (whose hint is worked out the same way, though: `duel_hint`), in trials or playouts, or for a seat of `--mc`. Playouts alone, against the pilot before: +2.4 +- 1.4 (628 games), fresh +1.3 +- 1.0 (674); two playouts instead of three +1.8 +- 1.2, six plus a round
     more +2.5 +- 1.6 for five times the time. With three players left as well +3.0 +- 2.1, but 2.6 times the time; with three left and nothing else, 12 playouts, -2.1 +- 6.4 (97). `DUEL_CROWD` and `DUEL_LIMIT` stop
     the few games with huge boards that took 40% of the extra time. Other decks may well gain by it: not measured.
   - `loot_ahead`: with the Closet or the Trader out, each spell in his own hand that takes a creature is worth 4 more (up to three for each such thing). +0.7 +- 0.6 on 4,917 games, the first block included, and only +0.2 +- 0.8
@@ -457,7 +457,7 @@
   - Kept: a piece that a combo wants in the graveyard counts as arriving there when it is discarded (`combo_keep`). Savage Beating, his best spell to note, was held back in hand like a piece to be cast: in 3,000 games it is discarded 509 times
     instead of 191 and noted 397 times instead of 309.
   - Kept, a rule: loyalty abilities are at sorcery speed for every planeswalker (606.3; `Db::add`). Professor Onyx's data didn't say so, and she was used in opponents' turns. No difference in wins: -0.13 +- 0.41 (1,500 paired games).
-  - Both against 4d0c24c, paired, fresh seeds, 95%: 3,000 games in random pods of all decks +1.13 +- 0.70 (19.1% to 20.2%; 74 won, 40 lost). 880 games without him: every one the same. CPU time +2%.
+  - Both against 4d0c24c, paired, fresh seeds, 95%: 3,000 games in random pods of all decks +1.13 +- 0.70 (19.1% to 20.2%; 74 won, 40 lost). 880 games without him: every one the same. CPU time +2%. (Later games didn't show this gain again: +0.36 +- 0.45 in all, see below.)
   - His plan in those 3,000 games, before / after: a big spell in the graveyard in 82% / 84% of the games (median round 4), a big one noted 40.0% / 40.2% (round 6), the first free big spell 36.3% / 36.6% (round 6), free big casts a game 1.5 / 1.9
     (Savage Beating again and again). So he gets there no oftener and no sooner; what is noted is better. In about half of his turns with Magar and a big spell in the graveyard at hand nothing is noted: open.
   - Dropped, paired, 95%: a spell that draws before a play that can still be paid after it +0.30 +- 1.18 (2,000, and a third more time); the mana to note a big spell always kept for the end step +0.40 +- 1.32 (2,000), fresh, without
@@ -467,7 +467,7 @@
     and left him alone. Try such a weight for his own decisions only; then nothing was left of it.
 - Hermes, Loki and Magar brought together (default pilot against 4d0c24c, paired seeds, 95%, intervals by pods, points of games won):
   - 20,004 games in 1,667 random pods of all 22 decks, another winner in 1,381: Loki +2.38 +- 1.00 (10.9% to 13.3%), Magar +0.78 +- 0.74 (18.4% to 19.2%), Hermes -0.28 +- 0.73 (20.9% to 20.7%). 9,000 fresh games, every pod with Gisa, Gornog or
-    Hermes: Loki +0.82 +- 1.43, Magar +0.58 +- 1.45, Hermes +0.18 +- 0.79. Both blocks: Loki +1.98 +- 0.83, Magar +0.73 +- 0.67, Hermes -0.04 +- 0.54. So Loki's gain holds, a little smaller than alone; Magar's is small; Hermes has none.
+    Hermes: Loki +0.82 +- 1.43, Magar +0.58 +- 1.45, Hermes +0.18 +- 0.79. Both blocks: Loki +1.98 +- 0.83, Magar +0.73 +- 0.67, Hermes -0.04 +- 0.54. (All blocks together below: only Loki's gain holds.)
   - The others: Sidisi +0.78 +- 0.61, Zaffai +0.52 +- 0.53 (both have landcycling); Gisa -0.63 +- 0.37, on both blocks alike. Without Loki and Magar at the table she loses 0.33 +- 0.32, with one of them 1.5. In 83 of the 87 games without them that ended
     otherwise for her an opponent played differently first (landcycling, Hermes's attack before the draw); in 4 (1 won, 3 lost) she discarded Gravecrawler, as she should, by Magar's repair. So she pays for what the others gain. All the rest within +-0.4.
   - CPU a game: 0.141 to 0.147 s (+4.5%), pods with Loki +25%, with Magar +3%, with Hermes +4%. The slowest 1% of 2,000 games: over 1.34 s before, 1.23 s now; the slowest one 11.7 / 11.6 s. WebAssembly, 720 games each: +8% in random pods, +18% with Loki.
@@ -476,3 +476,14 @@
     there are at most five more combats. 2,880 games of the slowest pods and of Satya's are the same as without it.
   - The table in the README: its intervals go by pods now. By single games they were too narrow (+-1.5 where +-2 is right), and two drawings of 1,668 pods gave Shigeki 35.7 and 31.6 with the same pilot or nearly so.
   - Brackets measured again: none changes. `--measure` gives Loki 16% in the common field, 9% before (40 games won, 10 lost of 480): luck with those 60 threes, see 13% above. By turns and win rate alone the tool would put Hermes, Irenicus, Loki and Magar in 2.
+- After two reviews of that (paired, 95%, points of games won):
+  - All blocks of the three together against 4d0c24c, weighted by their precision (the two above, 2,476 to 2,568 games a deck, 1,040 with Loki, 3,000 in random pods, and 8,840 with the repairs below, 3,700 to 3,884 a deck):
+    Loki +2.10 +- 0.51, Magar +0.36 +- 0.45, Hermes +0.16 +- 0.41. Without the first block: +2.00 +- 0.59, +0.11 +- 0.56, +0.37 +- 0.49. So Loki wins about 13% instead of 11%; for Magar and Hermes no gain is shown.
+    In the 8,840 games (each pod with one of the three at least) Sai lost 1.6 +- 1.4, Irenicus 1.4 +- 1.4 and Borg 1.4 +- 1.2; in the first block, random pods, all three were within -0.5. The repairs against the state before them, the same games:
+    Loki -0.21 +- 0.36, Magar +0.10 +- 0.23, Hermes -0.11 +- 0.42.
+  - Repaired: landcycling had its bonus (`in_time`) even after the land for the turn, so that Giada cycled Angel of the Ruins instead of casting Dazzling Angel (loki,irenicus,giada,gisa, seed 640000150, turn 9). After the land it now needs mana that no
+    spell in hand can use. The seven decks with landcycling, 5,492 games: 68 won, 60 lost against before; no bonus at all after the land drop 103 / 100, and none at any time (7,604 other games) 119 / 134: it is about looks, not wins.
+  - Looked at and left: `loot_ahead` counts on a Loki who is still in the command zone (the Closet cast before him). Without that -0.37 +- 0.64 (2,684 games), without `loot_ahead` -1.01 +- 0.81: it stays as it is.
+  - Tried for Magar and dropped: with him out, big spells discarded much more readily (`better_dead` 0.3 or 0.7 of what noting is worth instead of 0.1): -1.24 +- 0.94, -0.77 +- 1.10 (2,740 games).
+  - Open: Geier Reach Sanitarium before Magar on round 3; Final Parting instead of Magar with big spells in the graveyard (magar,hermes,loki,kastral, seed 880003, turn 26); Proteus Staff on an opponent's commander while Hermes has five Birds
+    (hermes,sai,alexios,lightpaws, seed 870003, turn 32); single turns of Loki's playouts that come out worse than the old rules (three playouts are few).

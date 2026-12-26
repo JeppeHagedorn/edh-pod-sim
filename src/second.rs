@@ -120,8 +120,10 @@ impl Game {
     fn at_table(&self) -> bool { self.depth == 0 && !self.playout && !self.hidden && !self.over }
     /// Against the last opponent the default pilot of some decks plays its own turn by a few short playouts. (With more players they cost
     /// several times as much: longer turns, and more of them.)
-    pub(crate) fn duel(&self, p: u8) -> Option<Second> {
-        (self.deck(p).duel && self.at_table() && self.opps(p).len() == 1 && !self.searches(p) && !self.is_human(p)).then_some(Second { seat: p, ..DUEL })
+    pub(crate) fn duel(&self, p: u8) -> Option<Second> { self.duel_hint(p).filter(|_| !self.is_human(p)) }
+    /// ... and so does the hint for a person with such a deck.
+    pub(crate) fn duel_hint(&self, p: u8) -> Option<Second> {
+        (self.deck(p).duel && self.at_table() && self.opps(p).len() == 1 && !self.searches(p)).then_some(Second { seat: p, ..DUEL })
     }
     fn watched(&self, p: u8) -> Option<Second> { self.second.filter(|_| self.asks_second(p)) }
     /// Compares the options (the default pilot's first) and says which one to take. `go` plays one on a copy to the end of the turn, or up to
@@ -219,7 +221,7 @@ impl Game {
         let ours = self.duel(p).map_or(ours, |s| self.main_by(p, s, false, r, ours));
         self.watched(p).map_or(ours, |s| self.main_by(p, s, true, r, ours))
     }
-    fn main_by(&self, p: u8, s: Second, noted: bool, r: &[(f32, Action)], ours: Action) -> Action {
+    pub(crate) fn main_by(&self, p: u8, s: Second, noted: bool, r: &[(f32, Action)], ours: Action) -> Action {
         let mut o: Vec<Action> = vec![ours];
         if ours != Action::Pass { o.push(Action::Pass) }
         // (the default pilot's best ones, as far as they are of a kind that is asked for)

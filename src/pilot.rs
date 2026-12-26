@@ -1310,8 +1310,9 @@ impl Game {
     fn in_time(&self, p: u8, a: Action) -> f32 {
         let hand = &self.pl[p as usize].hand;
         match a {
-            // the land for this turn, when there is no other in hand
-            Action::Cycle(k) if self.def(hand[k]).r.cycle_to.is_some() && self.lands(p) < 7 && !hand.iter().any(|&c| self.def(c).types & LAND != 0) => 2.5,
+            // the land for this turn, when there is no other in hand (once a land has been played, for the next turn: with mana that no spell in hand has a use for)
+            Action::Cycle(k) if self.def(hand[k]).r.cycle_to.is_some() && self.lands(p) < 7 && !hand.iter().any(|&c| self.def(c).types & LAND != 0)
+                && (self.pl[p as usize].land_drops > 0 || self.castable(p).is_empty()) => 2.5,
             // cards are drawn after the attack that looks at the top of the library first (Hermes with a Bird)
             Action::Cast(f, _) if self.phase == Phase::Main1 && self.from_card(p, f).is_some_and(|c| self.def(c).draws) && self.attack_scries(p) => -4.0,
             _ => 0.0,

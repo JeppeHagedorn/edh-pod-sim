@@ -1,5 +1,6 @@
 //! The second opinion (src/second.rs): it changes no game unless it is followed, and only what it is asked about.
 use super::*;
+use crate::human::Human;
 use crate::second::*;
 
 fn seat(kinds: u16, follow: bool) -> Second { Second { seat: 0, kinds, follow, top: 4, rollouts: 3, rounds: 1, check: 2, check_rounds: 1 } }
@@ -77,6 +78,15 @@ fn some_decks_play_the_last_opponent_by_playouts() {
         let before = g.rng.0;
         assert!(on(&g) == on(&g) && g.rng.0 == before);
         assert_eq!((take_notes().diffs.len(), g.second.is_none()), (0, true));
+        // a person with this deck decides for himself, and the hint is what the pilot would do
+        let acts = || g.actions(0, false);
+        let pilots = g.main_hint(0, acts());
+        let mut h = g.clone();
+        h.human = Some(Box::new(Human::new(0, vec![])));
+        assert!(h.duel(0).is_none() && h.main_hint(0, acts()) == pilots);
+        // (the pilot of a deck without `duel` sees no further than the play itself)
+        h.pl[2].alive = true;
+        assert!(h.duel_hint(0).is_none());
         asked += 1;
     }
 }
