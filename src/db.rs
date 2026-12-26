@@ -3126,6 +3126,8 @@ impl Db {
         // --- borg
         let (mut cost, mut r) = (cost, r);
         if r.station.is_some() { r.act.push(Act { station: true, sorcery: true, fx: vec![Fx::Charge { n: Num::ItPower }], ..Act::default() }) }
+        // loyalty abilities: only when their controller could cast a sorcery (606.3)
+        for a in r.act.iter_mut().filter(|a| a.loyalty.is_some()) { a.sorcery = true }
         if let Some(k) = &r.multikicker { cost.x += k.g }
         let (left, right) = ty.split_once(" — ").unwrap_or((ty, ""));
         let types = left.split(' ').filter_map(|w| type_bit(&w.to_lowercase())).fold(0, |a, b| a | b);

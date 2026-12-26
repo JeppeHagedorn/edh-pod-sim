@@ -230,7 +230,7 @@
     spent where they gain. Cantrips worth 1.6 or 3.2 in hand instead of 2.3: -1.3 +- 1.5, -1.2 +- 1.8.
 - Loki's default pilot against Monte Carlo (+11 points with playouts in every decision, see `podsim split`; random pods of all 22 decks, paired games, 95%, Loki wins 10-12%). Kept:
   - `"duel": true` in a deck file (`Game::duel`, src/second.rs; only loki so far): against the last opponent it decides its own turns (main phases, attack) by three playouts of up to four plays, to the end of the turn. Never for
-    a person, in trials or playouts, or for a seat of `--mc`. Playouts alone, against the pilot before: +2.4 +- 1.4 (628 games), fresh +1.3 +- 1.0 (674); two playouts instead of three +1.8 +- 1.2, twelve plus a round
+    a person, in trials or playouts, or for a seat of `--mc`. Playouts alone, against the pilot before: +2.4 +- 1.4 (628 games), fresh +1.3 +- 1.0 (674); two playouts instead of three +1.8 +- 1.2, six plus a round
     more +2.5 +- 1.6 for five times the time. With three players left as well +3.0 +- 2.1, but 2.6 times the time; with three left and nothing else, 12 playouts, -2.1 +- 6.4 (97). `DUEL_CROWD` and `DUEL_LIMIT` stop
     the few games with huge boards that took 40% of the extra time. Other decks may well gain by it: not measured.
   - `loot_ahead`: with the Closet or the Trader out, each spell in his own hand that takes a creature is worth 4 more (up to three for each such thing). +0.7 +- 0.6 on 4,917 games, the first block included, and only +0.2 +- 0.8
@@ -453,3 +453,15 @@
     - A trap: a seat's own scale for `own(p)` is also what the *opponents* see when they judge that seat. Mana x0.45 for one seat looked like +11 points for every deck and +17 for Hermes: it only seemed weak and was left alone. A switch must go by who judges, not by who is judged.
     - Few playouts are no way out: `main@4/1` -2.4 +- 6.5 at 14 times the CPU time, `spell+ability@4/1` +3.2 +- 6.4 at 5 times (247 games); `main@12/1` on 52 other games -7.7 +- 14.9, so the +16.5 above is probably too high.
     - Where Hermes loses (400 watched games): 140 never see a giant (3 won), 101 of those are over before round 8; from round 3 on the mana is used up with six cards in hand. Solve the Equation finds Mass Polymorph (half of 53) and Fabricate the Staff (half of 63) by themselves.
+- Magar, what the default pilot learned from that (`src/tests/magar.rs`): two repairs, far less than what Monte Carlo wins.
+  - Kept: a piece that a combo wants in the graveyard counts as arriving there when it is discarded (`combo_keep`). Savage Beating, his best spell to note, was held back in hand like a piece to be cast: in 3,000 games it is discarded 509 times
+    instead of 191 and noted 397 times instead of 309.
+  - Kept, a rule: loyalty abilities are at sorcery speed for every planeswalker (606.3; `Db::add`). Professor Onyx's data didn't say so, and she was used in opponents' turns. No difference in wins: -0.13 +- 0.41 (1,500 paired games).
+  - Both against 4d0c24c, paired, fresh seeds, 95%: 3,000 games in random pods of all decks +1.13 +- 0.70 (19.1% to 20.2%; 74 won, 40 lost). 880 games without him: every one the same. CPU time +2%.
+  - His plan in those 3,000 games, before / after: a big spell in the graveyard in 82% / 84% of the games (median round 4), a big one noted 40.0% / 40.2% (round 6), the first free big spell 36.3% / 36.6% (round 6), free big casts a game 1.5 / 1.9
+    (Savage Beating again and again). So he gets there no oftener and no sooner; what is noted is better. In about half of his turns with Magar and a big spell in the graveyard at hand nothing is noted: open.
+  - Dropped, paired, 95%: a spell that draws before a play that can still be paid after it +0.30 +- 1.18 (2,000, and a third more time); the mana to note a big spell always kept for the end step +0.40 +- 1.32 (2,000), fresh, without
+    the bonus for mana left to note, -0.48 +- 0.97 (1,470); Anger and Filth never cast and worth more in the graveyard -0.24 +- 0.64 (2,050); a creature without a way past blockers worth more -0.20 +- 0.55 (2,000).
+    In one block of 3,896 games with 19 weights drawn at random (yard, evasion on the battlefield, haste, mulligans for a discard outlet, lands, hand, life, danger, blocks): none outside +-2.5, so only large effects are excluded.
+  - Beware when weights in `own` are tried out: the others at the table judge the player with the same function (`weights`, `score`). With lands and hand of his counted for less he won 38% instead of 20%, only because they thought him harmless
+    and left him alone. Try such a weight for his own decisions only; then nothing was left of it.

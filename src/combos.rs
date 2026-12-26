@@ -196,6 +196,8 @@ impl Game {
             for n in &c.need {
                 let v = self.piece(p, n).0;
                 with += v;
+                // (wanted in the graveyard: that is where a discard takes it)
+                if has(n) && n.zones.contains(&Spot_::Grave) && !n.zones.contains(&Spot_::Hand) { without += if n.count > 1 { (v + 0.7 / n.count as f32).min(1.0) } else { 1.0 }; continue }
                 without += if has(n) && v <= 0.75 && hand.iter().filter(|x| n.cards.contains(x)).count() <= n.count { v - 0.75 / n.count as f32 } else { v }.max(0.0);
             }
             2.0 * self.worth_soon(p, c) * ((with / l).powi(3) - (without / l).powi(3))
