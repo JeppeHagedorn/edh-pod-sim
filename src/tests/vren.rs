@@ -605,3 +605,24 @@ fn exiled_instead_of_dying_is_no_death() {
     t.0.settle();
     assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (n + 1, 0));
 }
+#[test]
+fn the_phantom_flashes_things_in() {
+    // the end step before his own turn, without anything to count: a creature all the same
+    let mut t = v(DUAL);
+    t.put(0, "Final-Word Phantom", 1);
+    t.0.active = 3;
+    t.0.turn = 4;
+    t.hand(0, "Lord Skitter, Sewer King");
+    t.0.end_turn();
+    assert_eq!(t.n(0, "Lord Skitter, Sewer King"), 1);
+}
+#[test]
+fn dress_down_waits_for_the_end_of_the_turn() {
+    let mut t = v(DUAL);
+    t.hand(0, "Dress Down");
+    assert!(t.0.actions(0, false).iter().all(|a| !matches!(a, Action::Cast(From::Hand(0), _))));
+    t.0.active = 3;
+    t.0.turn = 4;
+    t.0.end_turn();
+    assert_eq!((t.n(0, "Dress Down"), t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (0, 1, 1));
+}

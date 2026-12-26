@@ -373,6 +373,8 @@ impl Game {
         if self.any.vren { v += self.vren_value(p) }
         // (a wheel without a mana cost is there to be suspended)
         for &(c, _) in &q.suspended { if let (0, Some(Fx::WheelAll { .. })) = (self.def(c).mv, self.def(c).r.spell.first()) { v += self.def(c).r.value.unwrap_or(2.0) } }
+        // --- vren (the best creature of a library, for nothing)
+        for &(c, _) in &q.suspended { if let Some(Fx::Betray { .. }) = self.def(c).r.spell.first() { v += self.def(c).r.value.unwrap_or(2.0) } }
         // --- alena
         // --- kastral
         // --- end
@@ -1363,6 +1365,8 @@ impl Game {
                 return (v - if self.depth == 0 { *plain.get_or_init(without) } else { without() }, a, g);
             }
             let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
+            // --- vren
+            let v = if self.any.vren { v - self.too_soon(p, &g) } else { v };
             let v = match self.removal_for_mana(p, a, &g, &w) { n if n < 0.0 => v.min(base) + n, n => v + n };
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
             (v - base - floats(&g), a, g)

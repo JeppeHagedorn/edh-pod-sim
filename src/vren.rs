@@ -50,7 +50,7 @@ impl Game {
         let n = self.vanished(p) * vren;
         if n <= 0 { return 0.0 }
         let (rats, small) = self.rats(p);
-        RATS * 1.4 * (n * (rats + n) + small * n) as f32
+        tune("VRATS", RATS) * 1.4 * (n * (rats + n) + small * n) as f32
     }
     /// p's Rats, and how many of them grow with the others.
     pub(crate) fn rats(&self, p: u8) -> (i32, i32) {
@@ -106,7 +106,7 @@ impl Game {
     pub(crate) fn late_flash(&self, p: u8) -> bool {
         self.any.vren && self.in_end && self.active != p && self.has(p, |r| r.flash_end)
     }
-    /// Its triggers of the end step wait: whoever controls a Vren among them may still add to the count.
+    /// The triggers of the end step wait: whoever controls a Vren among them may still add to the count.
     pub(super) fn before_rats(&mut self) {
         if self.over { return }
         for p in self.by_turn((0..self.pl.len() as u8).collect()) {
@@ -130,7 +130,7 @@ impl Game {
                     pick
                 };
                 let a = if self.is_human(p) {
-                    let title = format!("The end step of {}turn: your creatures exiled so far this turn: {}", if p == self.active { "your ".into() } else { format!("{}'s ", self.name(self.active)) }, self.vanished(p)).replace("your creatures", "creatures of your opponents");
+                    let title = format!("The end step of {} turn begins ({} creatures of your opponents were exiled this turn)", if p == self.active { "your".into() } else { format!("{}'s", self.name(self.active)) }, self.vanished(p));
                     match self.human_act(p, crate::human::When::End, &title, None, |g| g.actions(p, true), |g, acts| best(g, acts.to_vec())) { Some(a) => a, None => break }
                 } else {
                     let acts = self.actions(p, true);
@@ -611,5 +611,22 @@ impl Game {
         let Some(i) = self.idx(c.it.id) else { return };
         say!(self, "    {} returns to hand", self.def(self.bf[i].card).name);
         self.leave(i, How::Bounce);
+    }
+}
+
+/// TEMPORARY: measuring switches
+pub fn tune(k: &'static str, d: f32) -> f32 {
+    static M: std::sync::OnceLock<std::collections::HashMap<&'static str, f32>> = std::sync::OnceLock::new();
+    *M.get_or_init(|| ["VRATS", "VHOLD", "VKEEP", "VX"].into_iter().filter_map(|k| std::env::var(k).ok().and_then(|x| x.parse().ok()).map(|x| (k, x))).collect()).get(k).unwrap_or(&d)
+}
+impl Game {
+    /// What removal costs p before its commander is there that turns dead creatures into tokens: `g` is the game after it.
+    pub(crate) fn too_soon(&self, p: u8, g: &Game) -> f32 {
+        let h = tune("VHOLD", 0.0);
+        if h == 0.0 || g.over || !self.def(self.deck(p).commander).r.exile_theirs || !self.pl[p as usize].cmd_zone || self.pl[p as usize].tax > 4 { return 0.0 }
+        let n = |g: &Game| g.bf.iter().filter(|m| m.ctrl != p && m.types & CREATURE != 0).count() as i32;
+        let gone = n(self) - n(g);
+        if gone <= 0 || g.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.exile_theirs) { return 0.0 }
+        h * gone as f32
     }
 }
