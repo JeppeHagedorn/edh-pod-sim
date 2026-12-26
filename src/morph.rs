@@ -383,6 +383,9 @@ impl Game {
             let Fx::Counter { unless, exile, paid, .. } = fx else { continue };
             self.countered_by = Some((q, *exile));
             self.rebuffed = self.def(k).r.rebuffs;
+            // --- vren
+            self.delayed = self.def(k).r.delays;
+            if self.def(k).r.or_hand && self.hand_for_it(p, k) { (self.countered_by, self.rebuffed, self.delayed) = (None, false, 0); return true }
             let Some(n) = unless else { return false };
             let cost = self.tax(q, k, n);
             if !self.can_pay(p, &cost, None, 0) || self.is_human(p) && !self.choose_may(p, &format!("Pay {} so that your spell isn't countered?", cost.g), Some(k), |_| true) { return false }

@@ -217,7 +217,7 @@ impl Game {
             let m = &self.bf[k];
             let cost = self.def(m.card).r.takes_aim.as_ref()?;
             let fits = match to { Sel::Target(f) => self.fits(f, &self.view(k), by, 0), Sel::AnyTarget => m.types & CREATURE != 0, _ => false };
-            (m.ctrl == q && k != i && !m.blank && fits && self.targetable(k, by) && self.can_pay(q, cost, None, 0) && !(m.types & CREATURE != 0 && self.totem()) && self.law & STONY == 0 && !self.rod()).then_some((k, cost))
+            (m.ctrl == q && k != i && !m.blank && fits && self.targetable(k, by) && self.can_pay(q, cost, None, 0) && !(m.types & CREATURE != 0 && self.totem()) && self.law & STONY == 0 && !self.rodded(q)).then_some((k, cost))
         })?;
         let title = self.titled(q, || format!("Change the target from {} to {}?", self.def(self.bf[i].card).name, self.def(self.bf[rod].card).name));
         if !self.choose_may(q, &title, Some(self.bf[rod].card), |g| g.perm_value(i) > g.perm_value(rod) + 1.5) { return None }

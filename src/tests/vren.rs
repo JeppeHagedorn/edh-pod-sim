@@ -1,0 +1,594 @@
+use super::*;
+use super::seat_choices::other;
+
+const V: &str = "Vren, the Relentless";
+const RAT: &str = "Vren's Rat 1/1";
+const SERVANT: &str = "Dragonlord's Servant";
+
+/// Player 0 plays Vren, with these lands in play.
+fn v(lands: &[(&str, usize)]) -> T {
+    let mut t = T::of("vren");
+    for &(l, n) in lands { t.put(0, l, n); }
+    for p in 0..4 { t.0.pl[p].hand.clear() }
+    t
+}
+const DUAL: &[(&str, usize)] = &[("Swamp", 6), ("Island", 6)];
+fn play(t: &mut T, name: &str, x: i32) {
+    t.0.pl[0].hand.clear();
+    t.hand(0, name);
+    t.cast(x);
+    t.0.settle();
+}
+fn grave(t: &mut T, p: u8, names: &[&str]) {
+    let v: Vec<CardId> = names.iter().map(|n| t.c(n)).collect();
+    t.0.pl[p as usize].gy = v;
+}
+fn library(t: &mut T, p: u8, top_first: &[&str]) {
+    let v: Vec<CardId> = top_first.iter().rev().map(|n| t.c(n)).collect();
+    t.0.pl[p as usize].library = v;
+}
+fn kill(t: &mut T, id: u32, how: How) { let i = t.0.idx(id).unwrap(); t.0.leave(i, how); t.0.settle(); }
+fn creatures(t: &T, p: u8) -> usize { t.0.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() }
+/// Another player's spell from hand, mana included.
+fn theirs(t: &mut T, p: u8, name: &str, x: i32) {
+    t.put(p, "Island", 4);
+    t.put(p, "Swamp", 4);
+    t.put(p, "Mountain", 4);
+    t.hand(p, name);
+    let a = Action::Cast(From::Hand(t.0.pl[p as usize].hand.len() - 1), x);
+    assert!(t.0.legal(p, a), "not castable");
+    t.0.act(p, a);
+    t.0.settle();
+}
+
+#[test]
+fn vren_exiles_and_counts() {
+    let mut t = v(&[]);
+    t.put(0, V, 1);
+    let ids: Vec<u32> = (1..4).map(|p| t.put(p, SERVANT, 1)).collect();
+    kill(&mut t, ids[0], How::Destroy);
+    kill(&mut t, ids[1], How::Sacrifice);
+    kill(&mut t, ids[2], How::Exile);
+    assert_eq!(t.0.vanished(0), 3);
+    assert!((1..4).all(|p| t.0.pl[p].gy.is_empty() && t.0.pl[p].gone.len() == 1));
+    // a bounced one doesn't count, nor one of his own, nor cards from a graveyard
+    let b = t.put(1, SERVANT, 1);
+    kill(&mut t, b, How::Bounce);
+    let own = t.put(0, "Fleshbag Marauder", 1);
+    kill(&mut t, own, How::Destroy);
+    assert_eq!((t.0.vanished(0), t.0.pl[0].gy.len()), (3, 1));
+    t.0.end_turn();
+    // with Vren four Rats: each token is 1/1 and +1/+1 for three others
+    assert_eq!(t.n(0, RAT), 3);
+    assert!(t.0.bf.iter().filter(|m| m.card == t.c(RAT)).all(|m| (m.p, m.t) == (4, 4)));
+    t.0.begin_turn();
+    assert_eq!(t.0.vanished(0), 0);
+}
+#[test]
+fn tokens_and_blinks_count_as_well() {
+    let mut t = v(&[]);
+    t.put(0, V, 1);
+    let a = t.put(1, "Squirrel 1/1", 1);
+    kill(&mut t, a, How::Destroy);
+    assert_eq!(t.0.vanished(0), 1);
+    // for an opponent's Vren the same creature counts too, for its own controller not
+    assert_eq!((t.0.vanished(1), t.0.vanished(2)), (0, 1));
+}
+#[test]
+fn before_he_came() {
+    // exiled before: counts; died before: doesn't
+    let mut t = v(&[]);
+    let (a, b) = (t.put(1, SERVANT, 1), t.put(2, SERVANT, 1));
+    kill(&mut t, a, How::Exile);
+    kill(&mut t, b, How::Destroy);
+    t.put(0, V, 1);
+    t.0.end_turn();
+    assert_eq!((t.n(0, RAT), t.0.pl[2].gy.len()), (1, 1));
+}
+#[test]
+fn rats_in_every_end_step() {
+    let mut t = v(&[]);
+    t.put(0, V, 1);
+    t.0.active = 2;
+    let a = t.put(2, SERVANT, 1);
+    kill(&mut t, a, How::Destroy);
+    t.0.end_turn();
+    assert_eq!(t.n(0, RAT), 1);
+    // he goes in the middle of the turn: nothing
+    let mut t = v(&[]);
+    let w = t.put(0, V, 1);
+    let a = t.put(2, SERVANT, 1);
+    kill(&mut t, a, How::Destroy);
+    kill(&mut t, w, How::Bounce);
+    t.0.end_turn();
+    assert_eq!(t.n(0, RAT), 0);
+}
+#[test]
+fn edicts_for_three_rats() {
+    for (name, x) in [("Extract a Confession", 0), ("Vona's Hunger", 0), ("Sheoldred's Edict", 1), ("Fleshbag Marauder", 0), ("Merciless Executioner", 0), ("Plaguecrafter", 0), ("Accursed Marauder", 0)] {
+        let mut t = v(DUAL);
+        t.put(0, V, 1);
+        for p in 1..4 { t.put(p, SERVANT, 1); }
+        play(&mut t, name, x);
+        assert_eq!((t.0.vanished(0), t.n(0, V)), (3, 1), "{name}");
+        // the Marauder went for its own edict, not Vren
+        assert_eq!(creatures(&t, 0), 1, "{name}");
+    }
+    // a Rat rather than Vren; the Marauder itself is worth less than a big Rat
+    let mut t = v(DUAL);
+    t.put(0, V, 1);
+    t.put(0, RAT, 1);
+    play(&mut t, "Merciless Executioner", 0);
+    assert_eq!((t.n(0, V), creatures(&t, 0)), (1, 2));
+}
+#[test]
+fn edicts_with_a_kind() {
+    let mut t = v(DUAL);
+    for p in 1..4 { t.put(p, SERVANT, 1); t.put(p, "Squirrel 1/1", 1); }
+    play(&mut t, "Sheoldred's Edict", 2);
+    assert_eq!((1..4).map(|p| t.n(p, "Squirrel 1/1")).sum::<usize>(), 0);
+    assert_eq!((1..4).map(|p| t.n(p, SERVANT)).sum::<usize>(), 3);
+    // evidence: the one with the greatest power
+    let mut t = v(DUAL);
+    t.put(1, SERVANT, 1);
+    t.put(1, "Scourge of Valkas", 1);
+    grave(&mut t, 0, &["Swarmyard Massacre", "Karn, the Great Creator"]);
+    play(&mut t, "Extract a Confession", 1);
+    assert_eq!((t.n(1, SERVANT), t.n(1, "Scourge of Valkas"), t.0.pl[0].gone.len()), (1, 0, 2));
+}
+#[test]
+fn vonas_hunger_with_the_blessing() {
+    let mut t = v(DUAL);
+    t.put(1, SERVANT, 5);
+    play(&mut t, "Vona's Hunger", 0);
+    // twelve lands: the blessing, half of five rounded up
+    assert!(t.0.pl[0].blessed);
+    assert_eq!(creatures(&t, 1), 2);
+    let mut t = v(&[("Swamp", 3)]);
+    t.put(1, SERVANT, 5);
+    play(&mut t, "Vona's Hunger", 0);
+    assert!(!t.0.pl[0].blessed && creatures(&t, 1) == 4);
+}
+#[test]
+fn plaguecrafter_discards_for_those_without() {
+    let mut t = v(DUAL);
+    t.put(1, SERVANT, 1);
+    t.hand(1, "Mountain");
+    t.hand(2, "Mountain");
+    play(&mut t, "Plaguecrafter", 0);
+    assert_eq!((t.0.pl[1].hand.len(), t.0.pl[2].hand.len(), creatures(&t, 1)), (1, 0, 0));
+}
+#[test]
+fn voidwalker_exiles_every_card() {
+    let mut t = v(DUAL);
+    let d = t.put(0, "Dauthi Voidwalker", 1);
+    t.0.bf.iter_mut().for_each(|m| m.sick = false);
+    let a = t.put(1, "Scourge of Valkas", 1);
+    kill(&mut t, a, How::Destroy);
+    t.hand(1, "Mountain");
+    t.0.discard_worst(1);
+    assert_eq!((t.0.pl[1].gy.len(), t.0.pl[1].void.len(), t.0.pl[1].gone.len()), (0, 2, 0));
+    // tokens die as always
+    let s = t.put(1, "Squirrel 1/1", 1);
+    kill(&mut t, s, How::Destroy);
+    assert_eq!((t.0.pl[1].void.len(), t.0.vanished(0)), (2, 1));
+    // his own cards go to the graveyard
+    let o = t.put(0, "Fleshbag Marauder", 1);
+    kill(&mut t, o, How::Destroy);
+    assert_eq!(t.0.pl[0].gy.len(), 1);
+    // the best of them for free
+    let act = Action::Ability(d, 0, 0);
+    assert!(t.0.legal(0, act));
+    t.0.act(0, act);
+    t.0.settle();
+    let k = t.0.pl[0].exile.iter().position(|e| e.card == t.c("Scourge of Valkas")).unwrap();
+    assert!(t.0.legal(0, Action::Cast(From::Exile(k), 0)));
+    t.0.act(0, Action::Cast(From::Exile(k), 0));
+    assert_eq!((t.n(0, "Scourge of Valkas"), t.0.pl[1].void.len(), t.untapped(0)), (1, 1, 13));
+}
+#[test]
+fn unused_void_cards_go_back() {
+    let mut t = v(&[]);
+    let d = t.put(0, "Dauthi Voidwalker", 1);
+    t.0.pl[1].void = vec![t.c("Scourge of Valkas")];
+    t.0.act(0, Action::Ability(d, 0, 0));
+    assert_eq!((t.0.pl[1].void.len(), t.0.pl[0].exile.len()), (0, 1));
+    t.0.end_turn();
+    assert_eq!((t.0.pl[1].void.len(), t.0.pl[0].exile.len()), (1, 0));
+}
+#[test]
+fn both_replacements() {
+    let mut t = v(&[]);
+    t.put(0, V, 1);
+    t.put(0, "Dauthi Voidwalker", 1);
+    let a = t.put(1, SERVANT, 1);
+    kill(&mut t, a, How::Destroy);
+    assert_eq!((t.0.pl[1].void.len(), t.0.pl[1].gone.len(), t.0.vanished(0)), (0, 1, 1));
+}
+#[test]
+fn shadow() {
+    let mut t = v(&[]);
+    let d = t.put(0, "Dauthi Voidwalker", 1);
+    let b = t.put(1, SERVANT, 1);
+    let (d, b) = (t.0.idx(d).unwrap(), t.0.idx(b).unwrap());
+    assert!(!t.0.can_block(&t.0.bf[b], t.0.bf[d].kw) && !t.0.can_block(&t.0.bf[d], t.0.bf[b].kw));
+}
+#[test]
+fn dress_down_takes_vren_too() {
+    let mut t = v(DUAL);
+    let w = t.put(0, V, 1);
+    let r = t.put(0, RAT, 3);
+    assert_eq!(t.pt(r), (4, 4));
+    let a = t.put(1, SERVANT, 1);
+    kill(&mut t, a, How::Destroy);
+    play(&mut t, "Dress Down", 0);
+    assert_eq!((t.pt(r), t.0.pl[0].hand.len()), ((1, 1), 1));
+    assert!(t.0.bf[t.0.idx(w).unwrap()].blank);
+    // what dies now goes to the graveyard, and there is no trigger in the end step; then it is over
+    let b = t.put(1, SERVANT, 1);
+    kill(&mut t, b, How::Destroy);
+    assert_eq!(t.0.pl[1].gy.len(), 1);
+    t.0.end_turn();
+    assert_eq!((t.n(0, RAT), t.n(0, "Dress Down")), (3, 0));
+    assert_eq!(t.pt(r), (4, 4));
+}
+#[test]
+fn curse_of_the_swine() {
+    let mut t = v(DUAL);
+    t.put(0, V, 1);
+    t.put(1, SERVANT, 2);
+    t.put(2, SERVANT, 1);
+    t.hand(0, "Curse of the Swine");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 4)));
+    t.0.pl[0].hand.clear();
+    play(&mut t, "Curse of the Swine", 3);
+    assert_eq!((t.n(1, "Swine Boar 2/2"), t.n(2, "Swine Boar 2/2"), t.0.vanished(0)), (2, 1, 3));
+}
+#[test]
+fn a_boar_for_a_creature_that_dies() {
+    let mut t = v(DUAL);
+    t.put(0, V, 1);
+    t.put(1, "Scourge of Valkas", 1);
+    play(&mut t, "Pongify", 0);
+    assert_eq!((t.n(1, "Pongified Ape 3/3"), t.0.vanished(0), t.n(1, "Scourge of Valkas")), (1, 1, 0));
+}
+#[test]
+fn yahenni_and_a_free_spell() {
+    let mut t = v(&[("Swamp", 4)]);
+    t.put(0, V, 1);
+    let r = t.put(0, RAT, 3);
+    for p in 1..4 { t.put(p, SERVANT, 1); }
+    t.hand(0, "Yahenni's Expertise");
+    t.hand(0, "Lord Skitter, Sewer King");
+    t.cast(0);
+    t.0.settle();
+    // the Rats are 4/4: they live, and Vren 3/4 as well
+    assert_eq!((t.n(0, RAT), t.n(0, V), t.0.vanished(0), t.n(0, "Lord Skitter, Sewer King")), (3, 1, 3, 1));
+    assert_eq!(t.pt(r), (2, 2));
+}
+#[test]
+fn swarmyard_counts_rats() {
+    let mut t = v(DUAL);
+    t.put(0, V, 1);
+    t.put(0, RAT, 1);
+    t.put(1, "Scourge of Valkas", 1);
+    let big = t.put(2, "Utvara Hellkite", 1);
+    let own = t.put(0, "Malevolent Hermit", 1);
+    play(&mut t, "Swarmyard Massacre", 0);
+    // Vren, a Rat and two Squirrels
+    assert_eq!(t.pt(big), (2, 2));
+    assert_eq!((t.n(0, "Squirrel 1/1"), t.n(0, V), t.n(1, "Scourge of Valkas"), t.0.vanished(0)), (2, 1, 0, 1));
+    assert!(t.0.idx(own).is_none());
+}
+#[test]
+fn force_of_despair() {
+    let mut t = v(&[]);
+    t.0.active = 1;
+    t.put(0, V, 1);
+    t.0.bf.iter_mut().for_each(|m| m.born = 0);
+    t.put(2, SERVANT, 1);
+    t.0.bf.iter_mut().for_each(|m| m.born = 0);
+    t.put(1, SERVANT, 3);
+    t.hand(0, "Force of Despair");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 1)));
+    t.hand(0, "Vona's Hunger");
+    assert!(t.0.legal(0, Action::Cast(From::Hand(0), 1)));
+    t.0.act(0, Action::Cast(From::Hand(0), 1));
+    assert_eq!((creatures(&t, 1), creatures(&t, 2), t.n(0, V), t.0.vanished(0)), (0, 1, 1, 3));
+    assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].gone.len()), (0, 1));
+    // not free in his own turn
+    t.0.active = 0;
+    t.hand(0, "Force of Despair");
+    t.hand(0, "Vona's Hunger");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 1)));
+}
+#[test]
+fn beastbinder() {
+    let mut t = v(&[]);
+    let a = t.put(0, "Azure Beastbinder", 1);
+    let big = t.put(1, "Scourge of Valkas", 1);
+    let small = t.put(1, "Squirrel 1/1", 1);
+    let at = |t: &T, id: u32| t.0.idx(id).unwrap();
+    assert!(!t.0.can_block(&t.0.bf[at(&t, big)], t.0.bf[at(&t, a)].kw) && t.0.can_block(&t.0.bf[at(&t, small)], t.0.bf[at(&t, a)].kw));
+    t.hit(&[(a, 1)]);
+    let i = at(&t, big);
+    assert!(t.0.bf[i].blank && t.0.bf[i].kw & FLYING == 0 && t.pt(big) == (2, 2));
+    t.0.end_turn();
+    t.0.active = 1;
+    t.0.begin_turn();
+    assert_eq!(t.pt(big), (2, 2));
+    t.0.active = 0;
+    t.0.begin_turn();
+    assert_eq!(t.pt(big), (4, 4));
+    assert!(!t.0.bf[at(&t, big)].blank);
+}
+#[test]
+fn braids() {
+    let mut t = v(&[("Swamp", 1)]);
+    t.put(0, "Braids, Arisen Nightmare", 1);
+    t.put(0, RAT, 1);
+    let n = t.0.pl[0].hand.len();
+    t.0.end_turn();
+    // nobody else has a creature, or a land
+    assert_eq!(t.0.pl[0].hand.len(), n + 3);
+    assert_eq!((1..4).map(|p| t.life(p)).collect::<Vec<_>>(), [38; 3]);
+    assert_eq!(t.n(0, "Braids, Arisen Nightmare"), 1);
+}
+#[test]
+fn vial() {
+    let mut t = v(&[]);
+    let a = t.put(0, "Aether Vial", 1);
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].charge = 2;
+    t.hand(0, "Fleshbag Marauder");
+    t.hand(0, "Azure Beastbinder");
+    t.0.act(0, Action::Ability(a, 0, 0));
+    assert_eq!((t.n(0, "Azure Beastbinder"), t.0.pl[0].hand.len()), (1, 1));
+    // up to three: there is more to put
+    t.0.pl[0].library = vec![t.c("Fleshbag Marauder"); 9];
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].tapped = false;
+    t.0.begin_turn();
+    assert_eq!(t.0.bf[t.0.idx(a).unwrap()].charge, 3);
+    t.0.begin_turn();
+    assert_eq!(t.0.bf[t.0.idx(a).unwrap()].charge, 3);
+}
+#[test]
+fn altar_of_bhaal() {
+    let mut t = v(DUAL);
+    let a = t.put(0, "Altar of Bhaal", 1);
+    let r = t.put(0, RAT, 1);
+    t.put(1, SERVANT, 1);
+    grave(&mut t, 0, &["Merciless Executioner"]);
+    t.0.act(0, Action::Ability(a, 0, r as i32));
+    t.0.settle();
+    assert_eq!((t.n(0, RAT), creatures(&t, 1), t.0.pl[0].gone.len()), (0, 0, 0));
+    // it came back, and went for its own edict (exile it with the Altar instead and it is gone)
+    assert_eq!(t.0.pl[0].gy.len(), 1);
+    // the adventure
+    let mut t = v(DUAL);
+    t.hand(0, "Altar of Bhaal");
+    t.0.act(0, Action::Cast(From::Hand(0), HALF));
+    assert_eq!((t.n(0, "Bone Skeleton 4/1"), t.0.pl[0].exile.len()), (1, 1));
+    assert!(t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+}
+#[test]
+fn chthonian_nightmare() {
+    let mut t = v(DUAL);
+    play(&mut t, "Chthonian Nightmare", 0);
+    assert_eq!(t.0.pl[0].energy, 3);
+    let n = t.0.bf.iter().find(|m| m.card == t.c("Chthonian Nightmare")).unwrap().id;
+    let m = t.put(0, "Merciless Executioner", 1);
+    t.put(1, SERVANT, 2);
+    // only the creature that would be sacrificed: no target
+    assert!(!t.0.legal(0, Action::Ability(n, 0, 3)));
+    grave(&mut t, 0, &["Fleshbag Marauder", "Azure Beastbinder"]);
+    assert!(t.0.legal(0, Action::Ability(n, 0, 3)) && t.0.legal(0, Action::Ability(n, 0, 2)) && !t.0.legal(0, Action::Ability(n, 0, 1)));
+    t.0.act(0, Action::Ability(n, 0, 3));
+    t.0.settle();
+    assert!(t.0.idx(m).is_none());
+    assert_eq!((t.0.pl[0].energy, t.0.pl[0].hand.len(), creatures(&t, 1)), (0, 1, 1));
+}
+#[test]
+fn delay_and_perplex() {
+    let mut t = v(DUAL);
+    t.hand(0, "Delay");
+    theirs(&mut t, 1, "Scourge of Valkas", 0);
+    assert_eq!((t.n(1, "Scourge of Valkas"), t.0.pl[1].suspended.len(), t.0.pl[1].gy.len()), (0, 1, 0));
+    // Perplex: an empty hand is discarded gladly
+    let mut t = v(DUAL);
+    t.hand(0, "Perplex");
+    theirs(&mut t, 1, "Scourge of Valkas", 0);
+    assert_eq!(t.n(1, "Scourge of Valkas"), 1);
+}
+#[test]
+fn drown_in_the_loch() {
+    let mut t = v(DUAL);
+    t.put(1, "Scourge of Valkas", 1);
+    t.hand(0, "Drown in the Loch");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 1)) || { t.0.act(0, Action::Cast(From::Hand(0), 1)); t.n(1, "Scourge of Valkas") == 1 });
+    let mut t = v(DUAL);
+    t.put(1, "Scourge of Valkas", 1);
+    grave(&mut t, 1, &["Mountain"; 5]);
+    t.hand(0, "Drown in the Loch");
+    t.0.act(0, Action::Cast(From::Hand(0), 1));
+    assert_eq!(t.n(1, "Scourge of Valkas"), 0);
+}
+#[test]
+fn hermit_by_day_and_night() {
+    let mut t = v(DUAL);
+    grave(&mut t, 0, &["Malevolent Hermit"]);
+    let a = Action::Cast(From::Gy(0), 1);
+    assert!(t.0.actions(0, false).contains(&a));
+    t.0.act(0, a);
+    assert_eq!((t.n(0, "Benevolent Geist"), t.untapped(0)), (1, 10));
+    // his noncreature spells can't be countered
+    t.put(1, "Island", 3);
+    t.hand(1, "Counterspell");
+    play(&mut t, "Mind Stone", 0);
+    assert_eq!((t.n(0, "Mind Stone"), t.0.pl[1].hand.len()), (1, 1));
+    // it is exiled instead of going to the graveyard, and the card is the Hermit again
+    let g = t.0.bf.iter().find(|m| m.card == t.c("Benevolent Geist")).unwrap().id;
+    let mut u = T(t.0.clone());
+    kill(&mut t, g, How::Destroy);
+    assert_eq!((t.0.pl[0].gy.len(), t.0.pl[0].gone.last().copied()), (0, Some(t.c("Malevolent Hermit"))));
+    kill(&mut u, g, How::Bounce);
+    assert_eq!(u.0.pl[0].hand.last().copied(), Some(u.c("Malevolent Hermit")));
+}
+#[test]
+fn karn_stops_their_artifacts() {
+    let mut t = v(&[]);
+    t.put(0, "Sol Ring", 1);
+    t.put(1, "Sol Ring", 1);
+    let have = |t: &T, p: u8| t.0.mana_available(p);
+    assert_eq!((have(&t, 0), have(&t, 1)), (2, 2));
+    let k = t.put(0, "Karn, the Great Creator", 1);
+    assert_eq!((have(&t, 0), have(&t, 1)), (2, 0));
+    // +1: a creature as big as its mana value, until his next turn; at 0 it dies, exiled if Vren is there
+    t.put(0, V, 1);
+    t.put(2, "Treasure", 1);
+    let i = t.0.idx(k).unwrap();
+    t.0.bf[i].counters = 5;
+    t.0.act(0, Action::Ability(k, 0, 0));
+    t.0.settle();
+    assert_eq!((t.n(2, "Treasure"), t.0.vanished(0)), (0, 1));
+}
+#[test]
+fn an_artifact_wakes() {
+    let t = other("vren", "becomes a creature", &["Mind Stone"], |t| {
+        t.put(0, "Dowsing Dagger", 1);
+        let k = t.put(0, "Karn, the Great Creator", 1);
+        t.put(1, "Mind Stone", 1);
+        t.put(0, "Mind Stone", 1);
+        let i = t.0.idx(k).unwrap();
+        t.0.bf[i].counters = 5;
+        t.0.act(0, Action::Ability(k, 0, 0));
+        t.0.settle();
+    });
+    let m = t.0.bf.iter().find(|m| m.woken.is_some()).unwrap();
+    assert_eq!((m.p, m.t, m.types & CREATURE != 0), (2, 2, true));
+}
+#[test]
+fn talion_and_the_number() {
+    let mut t = v(DUAL);
+    play(&mut t, "Talion, the Kindly Lord", 0);
+    let i = t.0.bf.iter().position(|m| m.card == t.c("Talion, the Kindly Lord")).unwrap();
+    assert!((1..=10).contains(&t.0.bf[i].number));
+    t.0.bf[i].number = 4;
+    let n = t.0.pl[0].hand.len();
+    // a 4/4 for five; then nothing with a four
+    theirs(&mut t, 1, "Teferi, Mage of Zhalfir", 0);
+    assert_eq!((t.0.pl[0].hand.len(), t.life(1)), (n + 1, 38));
+    theirs(&mut t, 1, "Mind Stone", 0);
+    assert_eq!((t.0.pl[0].hand.len(), t.life(1)), (n + 1, 38));
+}
+#[test]
+fn ninjutsu() {
+    let mut t = v(DUAL);
+    t.put(0, V, 1);
+    let l = t.put(0, "Shoreline Looter", 1);
+    for p in 0..4 { library(&mut t, p, &["Mind Stone", "Mountain", "Mountain", "Mountain"]) }
+    t.hand(0, "Nashi, Moon Sage's Scion");
+    t.0.pl[0].land_drops = 0;
+    t.hit(&[(l, 1)]);
+    // the Looter is home again, Nashi has hit for 3
+    assert_eq!((t.n(0, "Shoreline Looter"), t.n(0, "Nashi, Moon Sage's Scion"), t.life(1)), (0, 1, 37));
+    assert_eq!((1..4).map(|p| t.0.pl[p].library.len()).collect::<Vec<_>>(), [3; 3]);
+}
+#[test]
+fn grazilaxx() {
+    let mut t = v(&[]);
+    t.put(0, "Grazilaxx, Illithid Scholar", 1);
+    let l = t.put(0, "Shoreline Looter", 1);
+    let f = t.put(0, "Rankle, Master of Pranks", 1);
+    let n = t.0.pl[0].library.len();
+    t.hit(&[(l, 1), (f, 2)]);
+    // two players hit, two cards; the Looter's own and what Rankle brings come on top
+    assert!(n - t.0.pl[0].library.len() >= 3);
+}
+#[test]
+fn gix_pays_life_for_cards() {
+    let mut t = v(DUAL);
+    let g = t.put(0, "Gix, Yawgmoth Praetor", 1);
+    let n = t.0.pl[0].library.len();
+    t.hit(&[(g, 1)]);
+    assert_eq!((t.life(0), n - t.0.pl[0].library.len()), (39, 1));
+    // the top three for free
+    t.0.pl[0].hand.clear();
+    for _ in 0..3 { t.hand(0, "Swamp") }
+    for p in 1..4 { library(&mut t, p, &["Scourge of Valkas", "Mountain", "Mind Stone", "Mountain"]) }
+    t.0.phase = Phase::Main2;
+    t.0.act(0, Action::Ability(g, 0, 3));
+    t.0.settle();
+    assert_eq!((t.n(0, "Scourge of Valkas"), t.n(0, "Mind Stone"), t.n(0, "Mountain"), t.0.pl[0].hand.len()), (1, 1, 1, 0));
+}
+#[test]
+fn inevitable_betrayal() {
+    let mut t = v(DUAL);
+    t.hand(0, "Inevitable Betrayal");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    let act = t.0.actions(0, false).into_iter().find(|a| matches!(a, Action::HandAbility(..))).unwrap();
+    t.0.act(0, act);
+    assert_eq!(t.0.pl[0].suspended.len(), 1);
+    for p in 1..4 { library(&mut t, p, &["Mountain", "Utvara Hellkite", SERVANT, "Mountain"]) }
+    t.0.pl[0].suspended[0].1 = 1;
+    t.0.begin_turn();
+    assert_eq!(t.n(0, "Utvara Hellkite"), 1);
+}
+#[test]
+fn leyline_from_the_opening_hand() {
+    let mut t = v(DUAL);
+    t.0.turn = 0;
+    t.hand(0, "Leyline of Anticipation");
+    t.0.openings();
+    assert_eq!(t.n(0, "Leyline of Anticipation"), 1);
+    // everything at instant speed
+    t.0.active = 1;
+    t.hand(0, "Merciless Executioner");
+    for p in 1..4 { t.put(p, SERVANT, 1); }
+    assert!(t.0.actions(0, true).contains(&Action::Cast(From::Hand(0), 1)));
+}
+#[test]
+fn skitter() {
+    let mut t = v(&[]);
+    t.put(0, "Lord Skitter, Sewer King", 1);
+    grave(&mut t, 1, &["Scourge of Valkas"]);
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert_eq!((t.n(0, "Skitter's Rat 1/1"), t.0.pl[1].gy.len(), t.0.pl[1].gone.len()), (1, 0, 1));
+}
+#[test]
+fn the_phantom_in_the_end_step() {
+    // cast with the trigger on the stack: it still counts
+    let mut t = v(DUAL);
+    t.put(0, V, 1);
+    t.put(0, "Final-Word Phantom", 1);
+    for p in 1..4 { t.put(p, SERVANT, 1); }
+    t.0.active = 1;
+    t.0.turn = 2;
+    t.hand(0, "Extract a Confession");
+    assert!(!t.0.actions(0, true).contains(&Action::Cast(From::Hand(0), 1)));
+    t.0.end_turn();
+    assert_eq!((t.0.pl[0].hand.len(), t.n(0, RAT)), (0, 3));
+}
+#[test]
+fn long_goodbye_ignores_ward() {
+    let mut t = v(DUAL);
+    t.put(1, "Azure Beastbinder", 1);
+    play(&mut t, "Long Goodbye", 0);
+    assert_eq!(t.n(1, "Azure Beastbinder"), 0);
+}
+#[test]
+fn games_are_sound() {
+    conserved(["vren", "ghalta", "kastral", "sai"], 800..808);
+    conserved(["wort", "vren", "brago", "sidisi"], 810..816);
+    conserved(["vren", "xyris", "shigeki", "vren"], 820..826);
+    conserved(["lightpaws", "borg", "vren", "magar"], 830..836);
+}
+#[test]
+fn a_seat_with_vren() {
+    for (seed, pod, seat) in [(9100, ["vren", "gisa", "satya", "hapatra"], 0u8), (9110, ["loki", "vren", "alena", "giada"], 1)] {
+        super::seat::plays_in(pod, seat, seed, crate::human::Auto::Hints, 4);
+        super::seat::plays_in(pod, seat, seed + 1000, crate::human::Auto::Random(Rng(seed)), 4);
+    }
+}

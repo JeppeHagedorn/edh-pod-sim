@@ -74,7 +74,7 @@ impl Game {
     // ---- paying in another way
     /// What p may sacrifice for a cost, least valuable first.
     pub fn victims(&self, p: u8, f: &Filter) -> Vec<u32> {
-        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.sacrificable(i) && self.fits_at(f, i, p, 0)).map(|i| (self.perm_value(i), self.bf[i].id)).collect();
+        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.sacrificable(i) && self.fits_at(f, i, p, 0)).map(|i| (self.perm_value(i) + self.kin_loss(i), self.bf[i].id)).collect();
         if self.any.aims { self.loans_first(p, &mut v) }
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.into_iter().map(|x| x.1).collect()

@@ -76,6 +76,8 @@ keywords! {
     // at least one creature must block it if able
     LURES "must_be_blocked" 61,
     // --- kastral
+    // --- vren
+    EVADE_BIG "evade_big" 31,
     // --- end
 }
 
@@ -191,6 +193,10 @@ pub struct F {
     /// blocking / attacking you or a planeswalker of yours (what asks)
     pub blocking: bool,
     pub at_you: bool,
+    // --- vren
+    /// it entered this turn / its mana value is at most the number of cards in its controller's graveyard
+    pub fresh: bool,
+    pub drowns: bool,
     /// asks for nothing but types, subtypes, whose it is and "other" (`Game::fits_at`)
     pub plain: bool,
 }
@@ -267,6 +273,9 @@ fn parse_f(s: &str) -> Result<F, String> {
             // --- kastral
             "blocking" => f.blocking = true,
             "at_you" => f.at_you = true,
+            // --- vren
+            "fresh" => f.fresh = true,
+            "drowns" => f.drowns = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -427,6 +436,9 @@ pub enum Num {
     // --- kastral
     /// spells you cast this turn
     SpellsCast,
+    // --- vren
+    /// creatures that were exiled this turn while opponents controlled them
+    Vanished,
     // --- end
 }
 impl Default for Num {
@@ -502,6 +514,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "cast_mv" => Num::CastMv, "newcomers" => Num::Newcomers,
         // --- kastral
         "spells_cast" => Num::SpellsCast,
+        // --- vren
+        "vanished" => Num::Vanished,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -660,6 +674,9 @@ pub enum Cond {
     ThatMoreLands,
     /// you attacked this turn, or can't any more
     AfterCombat,
+    // --- vren
+    /// "it" has the number that was chosen for the source as its mana value, power or toughness
+    HasNumber,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -731,6 +748,8 @@ impl TryFrom<String> for Cond {
             "it_cascades" => Cond::ItCascades, "it_strongest" => Cond::ItStrongest, "not_followed" => Cond::NotFollowed, "foe_aims" => Cond::FoeAims,
             // --- kastral
             "second_card" => Cond::SecondCard, "no_cost" => Cond::NoCost, "into_yours" => Cond::IntoYours, "second_spell" => Cond::SecondSpell, "that_more_lands" => Cond::ThatMoreLands, "after_combat" => Cond::AfterCombat,
+            // --- vren
+            "has_number" => Cond::HasNumber,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1601,6 +1620,38 @@ pub enum Fx {
     GiftTurn,
     /// ... and all your permanents phase out; until your next turn your life total can't change and you have protection from everything
     Perch,
+    // --- vren
+    /// (upkeep) may put a charge counter on it / may put a matching card whose mana value is the number of its charge counters onto the battlefield
+    VialCharge,
+    Vial { f: Filter },
+    /// up to one matching target loses all abilities, a creature is also 2/2, until your next turn
+    Strip { f: Filter },
+    /// may sacrifice a permanent (`f`); each opponent may sacrifice one that shares a card type with it; who doesn't loses 2 life and you draw a card
+    Tribulation { f: Filter },
+    /// return a matching card with mana value X from your graveyard to the battlefield
+    RaiseX { f: Filter },
+    /// exile X target creatures, each one's controller gets this token
+    Herd { name: String },
+    /// a card with a void counter that an opponent owns may be played this turn without paying its mana cost
+    FromVoid,
+    /// the controller of "it" may pay 1 life to draw a card
+    BloodPrice,
+    /// up to one card from an opponent's graveyard is exiled
+    Gnaw,
+    /// may return "it", an attacker that has just been blocked, to its owner's hand
+    Retreat,
+    /// exile the top X cards of an opponent's library, any of them may be played for free
+    Plunder,
+    /// a matching card from an opponent's library onto the battlefield under your control
+    Betray { f: Filter },
+    /// up to one noncreature artifact becomes an artifact creature with its mana value as power and toughness until your next turn
+    WakeArtifact,
+    /// exile the top card of each library, one of them may be played this turn, a spell for life equal to its mana value
+    Moonlight,
+    /// each player sacrifices a creature or planeswalker, who can't discards a card
+    Plague,
+    /// ascend, then each opponent sacrifices a creature, with the city's blessing half of theirs rounded up
+    Hunger,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1847,6 +1898,10 @@ pub struct Act {
     // --- kastral
     /// exile n matching cards from your graveyard
     pub gy_exile: Option<FNum>,
+    // --- vren
+    /// sac_f is exiled instead / discard X cards
+    pub sac_exile: bool,
+    pub discard_x: bool,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -2569,6 +2624,33 @@ pub struct Rules {
     pub seal: bool,
     /// when a legendary creature of yours attacks and isn't blocked while this card is in exile, it enters attacking
     pub outrider: bool,
+    // --- vren
+    /// creatures of opponents that would die are exiled instead, tokens too
+    pub exile_theirs: bool,
+    /// cards that would go to an opponent's graveyard are exiled with a void counter instead
+    pub void: bool,
+    /// creatures lose all abilities
+    pub strips: bool,
+    /// activated abilities of opponents' artifacts can't be activated
+    pub rods_theirs: bool,
+    /// may begin the game on the battlefield
+    pub opening: bool,
+    /// in each opponent's end step its controller may cast spells as though they had flash
+    pub flash_end: bool,
+    /// disturb: the token that is its back face, the cost from the graveyard
+    pub disturb: Option<(String, Cost)>,
+    /// exiled if it would be put into a graveyard
+    pub no_grave: bool,
+    /// sneak is ninjutsu: an ability that puts it onto the battlefield tapped and attacking
+    pub ninjutsu: bool,
+    /// a number from 1 to this is chosen as it enters
+    pub number: i32,
+    /// what it counters is exiled with this many time counters and has suspend
+    pub delays: i32,
+    /// what it counters isn't countered if its controller discards their hand
+    pub or_hand: bool,
+    /// your noncreature spells can't be countered
+    pub sure_noncreature: bool,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -2617,6 +2699,9 @@ pub struct Card {
     pub roams: bool,
     /// the other half of an adventurer card
     pub half: Option<CardId>,
+    // --- vren
+    /// the back face it is cast as from the graveyard (disturb)
+    pub night: Option<CardId>,
     // --- sidisi
     pub omen: Option<CardId>,
     pub omen_of: Option<CardId>,
@@ -2855,6 +2940,9 @@ pub struct Any {
     // --- kastral
     /// one of the rules of src/kastral.rs that has to be looked for
     pub birds: bool,
+    // --- vren
+    /// one of the rules of src/vren.rs that has to be looked for
+    pub vren: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -2894,6 +2982,8 @@ impl std::ops::BitOrAssign for Any {
         self.gifts |= o.gifts;
         // --- kastral
         self.birds |= o.birds;
+        // --- vren
+        self.vren |= o.vren;
     }
 }
 impl Any {
@@ -2921,6 +3011,9 @@ impl Any {
             // --- kastral
             birds: c.r.aim_tax.is_some() || c.r.far_tax > 0 || c.r.snatch.is_some() || c.r.moat || c.r.seal || c.r.outrider
                 || c.r.spell.iter().chain(c.r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Calm | Fx::Perch)),
+            // --- vren
+            vren: c.r.exile_theirs || c.r.void || c.r.strips || c.r.rods_theirs || c.r.opening || c.r.flash_end || c.r.disturb.is_some() || c.r.ninjutsu || c.r.number > 0 || c.r.delays > 0 || c.r.or_hand
+                || c.r.trig.iter().map(|t| &t.fx).chain(c.r.act.iter().map(|a| &a.fx)).any(|x| matches!(x.first(), Some(Fx::Strip { .. } | Fx::WakeArtifact))),
         }
     }
 }
@@ -3052,6 +3145,18 @@ impl Db {
             let (a, b) = (find(&db.cards[k].r.omen)?, if slugs_have(&db, k) { find(&db.cards[k].r.omen_of)? } else { None });
             (db.cards[k].omen, db.cards[k].omen_of) = (a, b);
         }
+        // --- vren
+        let nights: Vec<Option<(CardId, Cost)>> = db.cards.iter().map(|c| c.r.disturb.as_ref().map(|(b, k)| db.index.get(b).copied().map(|i| (i, *k)).ok_or(format!("{}: no '{b}'", c.name))).transpose()).collect::<Result<_, _>>()?;
+        for (k, h) in nights.into_iter().enumerate() {
+            let Some((i, cost)) = h else { continue };
+            db.cards[k].night = Some(i);
+            // the back face has the mana value of the front
+            let mv = db.cards[k].mv;
+            let c = &mut db.cards[i as usize];
+            (c.mv, c.token, c.r.no_grave) = (mv, false, true);
+            // (it is in the graveyard's place while it is cast)
+            c.r.disturb = Some((c.name.clone(), cost));
+        }
         let halves: Vec<Option<(CardId, Cost)>> = db.cards.iter().map(|c| c.r.adventure_half.as_ref().map(|(b, k)| db.index.get(b).copied().map(|i| (i, *k)).ok_or(format!("{}: no half '{b}'", c.name))).transpose()).collect::<Result<_, _>>()?;
         for (k, h) in halves.into_iter().enumerate() {
             let Some((i, cost)) = h else { continue };
@@ -3141,7 +3246,7 @@ impl Db {
         let colors = colors | COLORS.iter().enumerate().filter(|(_, c)| r.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
         if kw & CHANGELING != 0 { subs = u128::MAX }
         let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1 << t.on as u32);
-        let gy = r.retrace || r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
+        let gy = r.retrace || r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.disturb.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
         let mut e = 0.0;
         for t in &r.trig {
             e += match t.on {
@@ -3181,7 +3286,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -3204,6 +3309,8 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::ReturnTotal { .. } => true,
         // --- kastral
         Fx::Roost { .. } | Fx::RaiseLess { .. } => true,
+        // --- vren
+        Fx::RaiseX { .. } => true,
         _ => false,
     })
 }
@@ -3229,6 +3336,7 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
             Fx::SacSelfThen { then } | Fx::Expend { then } | Fx::PayFor { then, .. } => check_tokens(db, card, vec![then])?,
+            Fx::Herd { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Swarm { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => check_tokens(db, card, vec![fx])?,
             Fx::Rebound { role: Some(name) } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),

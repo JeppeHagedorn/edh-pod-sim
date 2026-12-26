@@ -245,7 +245,7 @@ impl Game {
             pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
             // (a noted card is shown by its name: everybody knows it)
-            bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
+            bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, if m.number > 0 { m.number } else { m.charge },
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg)).collect(),
         }
     }
@@ -848,6 +848,12 @@ impl Game {
             Fx::Duplicate { .. } => "a flying copy of a creature".into(),
             Fx::RaiseTapped { .. } => "return a card from your graveyard to the battlefield tapped".into(),
             Fx::Rearrange { n } => format!("put the top {n} cards back in any order"),
+            Fx::Vial { .. } => "put a creature card from your hand onto the battlefield".into(),
+            Fx::FromVoid => "play a card with a void counter".into(),
+            Fx::RaiseX { .. } => "return a creature card from your graveyard to the battlefield".into(),
+            Fx::WakeArtifact => "an artifact becomes a creature".into(),
+            Fx::Plunder => "exile the top cards of a library, you may play them for free".into(),
+            Fx::Herd { .. } => "exile creatures, a Boar for each".into(),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }
@@ -1123,7 +1129,7 @@ impl Game {
             }
             Action::Cast(f, SNEAK) => {
                 let c = self.from_card(p, f).unwrap();
-                new("cast", Some(c), 0, self.spell_cost(p, c, f, SNEAK).mv(), "sneak: an unblocked attacker returns to hand".into())
+                new("cast", Some(c), 0, self.spell_cost(p, c, f, SNEAK).mv(), if self.def(c).r.ninjutsu { "ninjutsu: an unblocked attacker returns to hand" } else { "sneak: an unblocked attacker returns to hand" }.into())
             }
             Action::Cast(f, x) => {
                 let c = self.from_card(p, f).unwrap();
@@ -1151,10 +1157,10 @@ impl Game {
                 if d.r.act.len() > 1 || d.r.top_acts {
                     how.push(self.act_text(i, k).unwrap_or_default());
                 }
-                if ab.cost.x > 0 || ab.cost.ex || ab.charge_x { how.push(format!("X = {x}")) }
-                if ab.sac_f.is_some() && x > 0 { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.which(x as u32))) }
+                if ab.cost.x > 0 || ab.cost.ex || ab.charge_x || ab.discard_x { how.push(format!("X = {x}")) }
+                if ab.sac_f.is_some() && x > 0 && !ab.cost.ex { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.which(x as u32))) }
                 if ab.station { how.push(format!("tapping {}", self.which(x as u32))) }
-                let to = if ab.sac_f.is_some() || ab.station { x.max(0) as u32 } else { 0 };
+                let to = if (ab.sac_f.is_some() || ab.station) && !ab.cost.ex { x.max(0) as u32 } else { 0 };
                 Choice { to, ..new("ability", Some(self.bf[i].card), id, self.act_cost(p, ab, self.view(i), if ab.cost.x > 0 { x } else { 0 }).mv(), how.join(", ")) }
             }
             Action::GyAbility(g, _) => {
