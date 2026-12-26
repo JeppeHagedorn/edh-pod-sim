@@ -3202,6 +3202,8 @@ impl Db {
                 nowhere[c as usize] = false;
                 // (an adventure is a card of this deck, not of every table)
                 if let Some(h) = db.cards[c as usize].half { any |= Any::of(&db.cards[h as usize]); nowhere[h as usize] = false }
+                // --- vren
+                if let Some(h) = db.cards[c as usize].night { any |= Any::of(&db.cards[h as usize]); nowhere[h as usize] = false }
             }
             db.decks[k].any = any;
         }

@@ -592,3 +592,16 @@ fn a_seat_with_vren() {
         super::seat::plays_in(pod, seat, seed + 1000, crate::human::Auto::Random(Rng(seed)), 4);
     }
 }
+#[test]
+fn exiled_instead_of_dying_is_no_death() {
+    // a creature with lethal damage under an opponent's Kalitas leaves without dying
+    let mut t = T::of("brago");
+    t.put(0, "Dour Port-Mage", 1);
+    t.put(1, "Kalitas, Traitor of Ghet", 1);
+    let a = t.put(0, "Sailor of Means", 1);
+    let n = t.0.pl[0].hand.len();
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].dmg = 9;
+    t.0.settle();
+    assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (n + 1, 0));
+}

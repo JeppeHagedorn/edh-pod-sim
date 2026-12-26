@@ -3243,13 +3243,14 @@ impl Game {
         let dying: Vec<u32> = self.bf.iter().filter(|m| m.types & CREATURE != 0
             && (m.t <= 0 || (m.kw & INDESTRUCTIBLE == 0 && (m.deathtouched || m.dmg >= m.t)))).map(|m| m.id).collect();
         if !dying.is_empty() {
-            let mut exiled: Vec<(u32, u8)> = vec![];
+            let (mut exiled, mut away): (Vec<(u32, u8)>, Vec<View>) = (vec![], vec![]);
             for &id in &dying {
                 let i = self.idx(id).unwrap();
                 let v = self.view(i);
-                say!(self, "    {} ({}) dies", self.def(v.card).name, self.name(v.ctrl));
                 let rip = self.law & NO_GRAVEYARD != 0;
-                match self.exiled_instead(&v).filter(|_| !rip) {
+                let instead = self.exiled_instead(&v).filter(|_| !rip);
+                say!(self, "    {} ({}) {}", self.def(v.card).name, self.name(v.ctrl), if rip || instead.is_some() { "is exiled instead of dying" } else { "dies" });
+                match instead {
                     Some(p) => exiled.push((id, p)),
                     None if rip => {}
                     None => {
@@ -3259,11 +3260,12 @@ impl Game {
                 }
                 self.emit(Ev::Leave, v, v.ctrl);
                 // --- vren
-                if self.any.vren && (rip || exiled.iter().any(|x| x.0 == id)) { self.emit_left(&[v], How::Exile); continue }
-                if rip { continue }
+                if rip || exiled.iter().any(|x| x.0 == id) { away.push(v); continue }
                 self.emit(Ev::GraveSelf, v, v.ctrl);
-                if !exiled.iter().any(|x| x.0 == id) { self.emit(Ev::Grave, v, v.ctrl) }
+                self.emit(Ev::Grave, v, v.ctrl)
             }
+            // (together: exiled instead of dying)
+            self.emit_left(&away, How::Exile);
             for id in dying {
                 let i = self.idx(id).unwrap();
                 let m = self.bf.remove(i);
