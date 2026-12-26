@@ -381,3 +381,15 @@ fn a_turn_ends_with_hundreds_of_creatures() {
     t.0.bf[i].attacking = Some(1);
     assert_eq!(t.0.try_fight(0, 2, |_, _| panic!("a trial")), 0);
 }
+
+// ---- what a spell was paid with
+#[test]
+fn the_log_says_what_was_sacrificed_for_mana() {
+    let mut t = at("loki", &["Mountain"; 5]);
+    t.put(0, "Treasure", 1);
+    t.hand(0, "Oliphaunt");
+    t.0.log = Some(vec![]);
+    t.cast(0);
+    let log = t.0.log.as_ref().unwrap().join("\n");
+    assert!(log.contains("cast Oliphaunt for 6") && log.contains("sacrifices 1 Treasure for mana"), "{log}");
+}
