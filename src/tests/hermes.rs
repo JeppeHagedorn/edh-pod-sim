@@ -789,3 +789,33 @@ fn the_mana_for_a_spell_that_waits_is_kept_in_combat() {
     t.0.finish_turn();
     assert_eq!(t.n(0, "Goblin Wardriver"), 0);
 }
+#[test]
+fn cards_are_drawn_after_the_attack_that_scries() {
+    let gain = |bird: bool, main: Phase| {
+        let mut t = h(4);
+        t.put(0, HERMES, 1);
+        t.put(0, if bird { BIRD } else { "Guile" }, 1);
+        for m in &mut t.0.bf { m.sick = false }
+        library(&mut t, 0, &["Island", "Opt", "Island", "Opt", "Island"]);
+        t.hand(0, "Winged Words");
+        t.0.phase = main;
+        t.0.ranked(0, vec![Action::Cast(From::Hand(0), 0)])[0].0
+    };
+    assert!(gain(true, Phase::Main1) < 0.0);
+    assert!(gain(true, Phase::Main2) > 0.0);
+    // without a Bird there is nothing to wait for
+    assert!(gain(false, Phase::Main1) > 0.0);
+}
+#[test]
+fn an_island_is_fetched_when_none_is_in_hand() {
+    let gain = |land: bool, lands: usize| {
+        let mut t = h(lands);
+        library(&mut t, 0, &["Opt", "Island", "Opt", "Island"]);
+        t.hand(0, "Lórien Revealed");
+        if land { t.hand(0, "Island") }
+        t.0.ranked(0, vec![Action::Cycle(0)])[0].0
+    };
+    assert!(gain(false, 4) > 0.0);
+    assert!(gain(true, 4) <= 0.0);
+    assert!(gain(false, 8) <= 0.0);
+}
