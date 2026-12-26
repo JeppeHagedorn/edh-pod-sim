@@ -714,3 +714,33 @@ fn a_window_between_the_triggers() {
     assert!(asked(&t).is_none_or(|a| !a.0.ends_with("respond first?")), "{:?}", asked(&t));
 }
 
+#[test]
+fn thefts_to_come_count_with_a_keeper() {
+    let with = |keeper: Option<&str>, hand: &[&str]| {
+        let mut t = table(4, BEAR).0;
+        if let Some(k) = keeper { t.put(0, k, 1); }
+        for c in hand { t.hand(0, c); }
+        t
+    };
+    let ahead = |keeper, hand: &[&str]| with(keeper, hand).0.loot_ahead(0);
+    // each spell that takes a creature is one kept for good; three at most for one Closet
+    for k in ["Conjurer's Closet", "Bazaar Trader"] {
+        let one = ahead(Some(k), &["Expedite"]);
+        assert!(one > 2.0 && ahead(Some(k), &["Expedite", "Crown of Flames"]) > one, "{k}");
+        assert_eq!(ahead(Some(k), &["Expedite"; 3]), ahead(Some(k), &["Expedite"; 4]), "{k}");
+        // a wheel takes nothing, and what costs a creature has other uses
+        assert_eq!(ahead(Some(k), &["Reforge the Soul", "Thud", "Mountain"]), 0.0, "{k}");
+    }
+    assert_eq!(ahead(None, &["Expedite"]), 0.0);
+    // Loki may come back from the command zone; elsewhere he is no help
+    let mut t = with(Some("Conjurer's Closet"), &["Expedite"]);
+    let loki = t.c(LOKI);
+    t.0.bf.retain(|m| m.card != loki);
+    t.0.pl[0].cmd_zone = false;
+    assert_eq!(t.0.loot_ahead(0), 0.0);
+    t.0.pl[0].cmd_zone = true;
+    assert!(t.0.loot_ahead(0) > 2.0);
+    // the others don't know what he holds
+    let score = |hand| { let t = with(Some("Conjurer's Closet"), &[hand]); t.0.score(1, &[0.4, 0.0, 0.3, 0.3]) };
+    assert_eq!(score("Expedite"), score("Impolite Entrance"));
+}

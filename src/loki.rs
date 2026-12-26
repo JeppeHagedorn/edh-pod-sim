@@ -241,8 +241,23 @@ impl Game {
     }
     /// The end of the turn brings back a creature under p's control (Conjurer's Closet): the best one on loan stays for good.
     fn keeper(&self, p: u8) -> bool {
-        self.active == p && self.has(p, |r| r.trig.iter().any(|t| t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Flicker { under_you: true, .. }))))
+        self.active == p && self.has(p, |r| r.trig.iter().any(Self::brings_under))
     }
+    /// What the spells in p's hand that will take a creature are worth beyond the card, to p (nobody else knows them): with something that keeps the
+    /// creature for good (Bazaar Trader, Conjurer's Closet) each of them is a creature, up to three for each such thing.
+    pub(crate) fn loot_ahead(&self, p: u8) -> f32 {
+        let takes = |c: CardId| self.def(c).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Seize)));
+        if !self.seizes(p) && !(self.pl[p as usize].cmd_zone && takes(self.deck(p).commander)) { return 0.0 }
+        let keeps = |m: &Perm| { let r = &self.def(m.card).r; r.trig.iter().any(Self::brings_under) || r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::HandOver { .. }))) };
+        let n = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && keeps(m)).count();
+        if n == 0 { return 0.0 }
+        let spells = self.pl[p as usize].hand.iter().filter(|&&c| {
+            let r = &self.def(c).r;
+            r.sac_cost.is_none() && (r.equip.as_ref().is_some_and(|q| q.aura.is_some()) || r.spell.iter().chain(r.pick_one.iter().flatten()).any(|f| self.clause(f, 0, p, c).is_some()))
+        }).count();
+        (0..spells.min(3 * n)).map(|i| 4.0 * 0.8f32.powi((i / n) as i32)).sum()
+    }
+    fn brings_under(t: &Trig) -> bool { t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Flicker { under_you: true, .. })) }
     /// ... so it isn't sacrificed.
     pub(crate) fn keep_loot(&self, p: u8, r: &mut Vec<(f32, Action)>) {
         if !self.keeper(p) { return }
