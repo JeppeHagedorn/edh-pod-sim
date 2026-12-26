@@ -752,3 +752,28 @@ fn an_equipment_does_not_go_to_and_fro() {
     t.0.main_phase();
     assert!(t.0.log.as_ref().unwrap().iter().filter(|l| l.contains("equip Lightning Greaves")).count() <= 3);
 }
+
+// ---- the pilot
+/// Loyalty abilities wait for their controller's own main phase (606.3), whatever the card data says.
+#[test]
+fn loyalty_at_sorcery_speed() {
+    let mut t = m();
+    let o = t.put(0, "Professor Onyx", 1);
+    let hers = |t: &T, instant: bool| t.0.actions(0, instant).iter().filter(|a| matches!(a, Action::Ability(id, ..) if *id == o)).count();
+    t.0.active = 0;
+    assert!(hers(&t, false) > 0);
+    assert_eq!(hers(&t, true), 0);
+    t.0.active = 1;
+    assert_eq!(hers(&t, true), 0);
+}
+/// A piece that a combo wants in the graveyard isn't held back from a discard: it goes before an ordinary card.
+#[test]
+fn beating_is_discarded() {
+    let mut t = m();
+    t.br(3);
+    t.put(0, "Magar of the Magic Strings", 1);
+    t.put(0, CLOAK, 1);
+    for n in ["Terminate", BEATING, "Rakdos Signet"] { t.hand(0, n); }
+    let k = t.0.worst_card(0).unwrap();
+    assert!(t.c(BEATING) == t.0.pl[0].hand[k]);
+}

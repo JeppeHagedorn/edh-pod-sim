@@ -425,3 +425,15 @@
   - Measured at 4d0c24c, random pods without Wort and Brago, about 248 paired games a deck, points of games won, 95%: `main@12/1` Hermes +16.5 +- 7.2 (from 21%), Loki +11.4 +- 6.4 (17%), Magar +14.6 +- 6.9 (24%).
     By kind (210 games): `spell` +7.1 +- 7.0 / +4.3 +- 6.2 / +8.6 +- 6.1; `ability` +4.8 +- 5.1 / +0.5 +- 5.0 / +6.2 +- 5.1; `more` +1.9 +- 4.6 / +5.7 +- 5.6 / +1.0 +- 3.2; `hold` 0.0 +- 6.1 / -5.7 +- 5.2 / +2.9 +- 6.1; `commander`
     +1.4 +- 4.3 / -2.9 +- 4.8 / +1.0 +- 6.3. Attacks, blocks, tricks, targets and choices alone: nothing to be seen in 110 games (+-3 to +-8). Two rounds or 24 playouts instead of 12: no difference in 50 games (+-13 to +-18), up to 2.6 times the time.
+- Magar, what the default pilot learned from that (`src/tests/magar.rs`): two repairs, far less than what Monte Carlo wins.
+  - Kept: a piece that a combo wants in the graveyard counts as arriving there when it is discarded (`combo_keep`). Savage Beating, his best spell to note, was held back in hand like a piece to be cast: in 3,000 games it is discarded 509 times
+    instead of 191 and noted 397 times instead of 309.
+  - Kept, a rule: loyalty abilities are at sorcery speed for every planeswalker (606.3; `Db::add`). Professor Onyx's data didn't say so, and she was used in opponents' turns. No difference in wins: -0.13 +- 0.41 (1,500 paired games).
+  - Both against 4d0c24c, paired, fresh seeds, 95%: 3,000 games in random pods of all decks +1.13 +- 0.70 (19.1% to 20.2%; 74 won, 40 lost). 880 games without him: every one the same. CPU time +2%.
+  - His plan in those 3,000 games, before / after: a big spell in the graveyard in 82% / 84% of the games (median round 4), a big one noted 40.0% / 40.2% (round 6), the first free big spell 36.3% / 36.6% (round 6), free big casts a game 1.5 / 1.9
+    (Savage Beating again and again). So he gets there no oftener and no sooner; what is noted is better. In about half of his turns with Magar and a big spell in the graveyard at hand nothing is noted: open.
+  - Dropped, paired, 95%: a spell that draws before a play that can still be paid after it +0.30 +- 1.18 (2,000, and a third more time); the mana to note a big spell always kept for the end step +0.40 +- 1.32 (2,000), fresh, without
+    the bonus for mana left to note, -0.48 +- 0.97 (1,470); Anger and Filth never cast and worth more in the graveyard -0.24 +- 0.64 (2,050); a creature without a way past blockers worth more -0.20 +- 0.55 (2,000).
+    In one block of 3,896 games with 19 weights drawn at random (yard, evasion on the battlefield, haste, mulligans for a discard outlet, lands, hand, life, danger, blocks): none outside +-2.5, so only large effects are excluded.
+  - Beware when weights in `own` are tried out: the others at the table judge the player with the same function (`weights`, `score`). With lands and hand of his counted for less he won 38% instead of 20%, only because they thought him harmless
+    and left him alone. Try such a weight for his own decisions only; then nothing was left of it.
