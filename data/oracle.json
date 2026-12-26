@@ -1585,6 +1585,18 @@
   "type": "Artifact",
   "text": "Ward {2}\nWhenever you attack, look at the top six cards of your library. You may cast a spell from among them with mana value less than or equal to the greatest power among attacking creatures you control without paying its mana cost. Put the rest on the bottom of your library in a random order."
  },
+ "Cosmogrand Zenith": {
+  "cost": "{2}{W}",
+  "type": "Creature — Human Soldier",
+  "power": "2",
+  "toughness": "4",
+  "text": "Whenever you cast your second spell each turn, choose one —\n• Create two 1/1 white Human Soldier creature tokens.\n• Put a +1/+1 counter on each creature you control."
+ },
+ "Costume Closet": {
+  "cost": "{1}{W}",
+  "type": "Artifact",
+  "text": "This artifact enters with two +1/+1 counters on it.\n{T}: Move a +1/+1 counter from this artifact onto target creature you control. Activate only as a sorcery.\nWhenever a modified creature you control leaves the battlefield, put a +1/+1 counter on this artifact. (Equipment, Auras you control, and counters are modifications.)"
+ },
  "Count on Luck": {
   "cost": "{R}{R}{R}",
   "type": "Enchantment",
@@ -2317,6 +2329,11 @@
   "power": "4",
   "toughness": "3",
   "text": "Whenever this creature attacks or blocks, put a -1/-1 counter on it.\nWhen this creature dies, draw a card for each -1/-1 counter on it."
+ },
+ "Duty Beyond Death": {
+  "cost": "{1}{W}",
+  "type": "Instant",
+  "text": "As an additional cost to cast this spell, sacrifice a creature.\nCreatures you control gain indestructible until end of turn. Put a +1/+1 counter on each creature you control. (Damage and effects that say \"destroy\" don't destroy those creatures.)"
  },
  "Eagles of the North": {
   "cost": "{5}{W}",
@@ -3185,6 +3202,11 @@
   "type": "Land",
   "text": "{T}: Add {C}.\n{T}, Sacrifice this land: Destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle."
  },
+ "Ghostfire Slice": {
+  "cost": "{2}{R}",
+  "type": "Instant",
+  "text": "Devoid (This card has no color.)\nThis spell costs {2} less to cast if an opponent controls a multicolored permanent.\nGhostfire Slice deals 4 damage to any target."
+ },
  "Ghostly Flicker": {
   "cost": "{2}{U}",
   "type": "Instant",
@@ -3947,6 +3969,13 @@
   "power": "2",
   "toughness": "2",
   "text": "Flying\nWhenever this creature deals damage to an opponent, that player discards a card at random."
+ },
+ "Icatian Javelineers": {
+  "cost": "{W}",
+  "type": "Creature — Human Soldier",
+  "power": "1",
+  "toughness": "1",
+  "text": "This creature enters with a javelin counter on it.\n{T}, Remove a javelin counter from this creature: It deals 1 damage to any target."
  },
  "Ichor Wellspring": {
   "cost": "{2}",
@@ -5773,6 +5802,18 @@
   "type": "Land",
   "text": "This land enters tapped.\n{T}: Add {U}.\n{3}{U}{B}{B}, {T}, Sacrifice this land: Mill four cards, then return a creature card from your graveyard to the battlefield tapped. (To mill a card, put the top card of your library into your graveyard.)"
  },
+ "Practiced Offense": {
+  "cost": "{2}{W}",
+  "type": "Sorcery",
+  "text": "Put a +1/+1 counter on each creature target player controls. Target creature gains your choice of double strike or lifelink until end of turn.\nFlashback {1}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+ },
+ "Practiced Scrollsmith": {
+  "cost": "{R}{R/W}{W}",
+  "type": "Creature — Dwarf Cleric",
+  "power": "3",
+  "toughness": "2",
+  "text": "First strike\nWhen this creature enters, exile target noncreature, nonland card from your graveyard. Until the end of your next turn, you may cast that card."
+ },
  "Prahv, Spires of Order": {
   "cost": "",
   "type": "Land",
@@ -6339,6 +6380,13 @@
   "toughness": "4",
   "text": "{2}, Return Rootha to its owner's hand: Copy target instant or sorcery spell you control. You may choose new targets for the copy."
  },
+ "Rotisserie Elemental": {
+  "cost": "{R}",
+  "type": "Creature — Elemental",
+  "power": "1",
+  "toughness": "1",
+  "text": "Menace\nWhenever this creature deals combat damage to a player, put a skewer counter on this creature. Then you may sacrifice it. If you do, exile the top X cards of your library, where X is the number of skewer counters on this creature. You may play those cards this turn."
+ },
  "Rotting Regisaur": {
   "cost": "{2}{B}",
   "type": "Creature — Zombie Dinosaur",
@@ -6499,6 +6547,13 @@
   "power": "2",
   "toughness": "2",
   "text": "{G}: Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on this creature and you gain 1 life."
+ },
+ "Scholar of New Horizons": {
+  "cost": "{1}{W}",
+  "type": "Creature — Human Scout",
+  "power": "1",
+  "toughness": "1",
+  "text": "This creature enters with a +1/+1 counter on it.\n{T}, Remove a counter from a permanent you control: Search your library for a Plains card and reveal it. If an opponent controls more lands than you, you may put that card onto the battlefield tapped. If you don't put the card onto the battlefield, put it into your hand. Then shuffle."
  },
  "Scour for Scrap": {
   "cost": "{3}{U}",
@@ -7440,6 +7495,13 @@
   "type": "Land",
   "text": "{T}: Add {C}.\n{T}: Add {B} or {R}. This land deals 1 damage to you."
  },
+ "Summon: Brynhildr": {
+  "cost": "{1}{R}",
+  "type": "Enchantment Creature — Saga Knight",
+  "power": "2",
+  "toughness": "1",
+  "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Chain — Exile the top card of your library. During any turn you put a lore counter on this Saga, you may play that card.\nII, III — Gestalt Mode — When you next cast a creature spell this turn, it gains haste until end of turn."
+ },
  "Summoner's Pact": {
   "cost": "{0}",
   "type": "Instant",
@@ -8020,6 +8082,13 @@
   "power": "4",
   "toughness": "4",
   "text": "Flying\nWhenever a Dragon you control becomes the target of a spell or ability an opponent controls, this creature deals 3 damage to that player."
+ },
+ "Thundering Raiju": {
+  "cost": "{2}{R}{R}",
+  "type": "Creature — Spirit",
+  "power": "3",
+  "toughness": "3",
+  "text": "Haste\nWhenever this creature attacks, put a +1/+1 counter on target creature you control. Then this creature deals X damage to each opponent, where X is the number of modified creatures you control other than this creature. (Equipment, Auras you control, and counters are modifications.)"
  },
  "Thundermane Dragon": {
   "cost": "{3}{R}",
