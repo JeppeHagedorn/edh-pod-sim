@@ -228,6 +228,22 @@
     Conjurer's Closet). Costs take creatures on loan first (`loans_first`); one that can still attack, or gets through, isn't sacrificed yet; what the Closet keeps never is.
   - Measured on paired games: instants held for other players' turns unless a theft at home gains 3 / 1.5: -1.3 +- 1.1 / -0.4 +- 0.9 points of games won, so they are
     spent where they gain. Cantrips worth 1.6 or 3.2 in hand instead of 2.3: -1.3 +- 1.5, -1.2 +- 1.8.
+- Loki's default pilot against Monte Carlo (+11 points with playouts in every decision, see `podsim split`; random pods of all 22 decks, paired games, 95%, Loki wins 10-12%). Kept:
+  - `"duel": true` in a deck file (`Game::duel`, src/second.rs; only loki so far): against the last opponent it decides its own turns (main phases, attack) by three playouts of up to four plays, to the end of the turn. Never for
+    a person, in trials or playouts, or for a seat of `--mc`. Playouts alone, against the pilot before: +2.4 +- 1.4 (628 games), fresh +1.3 +- 1.0 (674); two playouts instead of three +1.8 +- 1.2, twelve plus a round
+    more +2.5 +- 1.6 for five times the time. With three players left as well +3.0 +- 2.1, but 2.6 times the time; with three left and nothing else, 12 playouts, -2.1 +- 6.4 (97). `DUEL_CROWD` and `DUEL_LIMIT` stop
+    the few games with huge boards that took 40% of the extra time. Other decks may well gain by it: not measured.
+  - `loot_ahead`: with the Closet or the Trader out, each spell in his own hand that takes a creature is worth 4 more (up to three for each such thing). +0.7 +- 0.6 on 4,917 games, the first block included, and only +0.2 +- 0.8
+    on the last 2,470: small at best.
+  - Together: +2.67 +- 0.95 on 3,000 fresh games (11.5% to 14.1%; 146 won, 66 lost), CPU for a pod with Loki +25% (+28% without the start of the program). 800 pods without him: every game the same, no more time.
+  - Beware of card values as an experiment: Loki worth 4.5 or 3 instead of 7 won 4.4 +- 2.4 more, but nearly all of it because the opponents then left him alone (only their eyes: +4.2 +- 1.9; only his own player's: +0.6 +- 1.2,
+    and with `loot_ahead` 0.0 +- 1.3 on 2,470). Not kept: a card's value is what everybody at the table sees in it.
+  - Tried and dropped, about 320 games each unless said: life in a straight line +0.6 +- 2.5; a threshold for thefts +1.9 +- 3.1 (with `loot_ahead` 0.0 +- 2.1 on 871); steeper weights of the opponents +4.1 +- 3.7, fresh -2.5 +- 3.3; the score as a share
+    of the table (`outcome`) +4.7 +- 3.8, fresh -2.5 +- 3.8; danger counted 40% less -1.2 +- 1.9, 50% more -2.8 +- 2.3; wheels worth 2 or 4 more -1.0 +- 1.2, -0.6 +- 1.4 (871); card draw first when short of lands -1.9 +- 2.3; what triggers
+    on casts before the spells -0.1 +- 1.0 (871); a chain of thefts that kills one player -0.3 +- 2.0; not sacrificing Loki or creatures of his own for scraps -0.3 +- 1.4; not attacking with Loki +0.6 +- 3.4; no thefts at others'
+    end steps for little +0.9 +- 1.4; taking blockers as well when attacked 0.0 +- 0.8 (871); life, mana and creatures weighted by a regression over 18,000 positions -0.3 +- 2.4 to +1.1 +- 2.3 (1,001); thefts worth more with a sacrifice outlet
+    out +0.2 +- 0.9 (2,470).
+  - Where the rest is: no kind of card or play stood out when one decision in six was checked against playouts (`more`, `hold`, tricks, end steps, each within its error). It is foresight in every turn, and general playouts cost 5 to 50 times the time.
 - Hidden decks: `"hidden": true` in a deck file (xyris: 12 cards short and padded with lands) keeps the deck off the page and out of all tools that take
   every deck (`tools/shown.py`); a deck named on the command line is taken all the same. `tools/images.py`
   looks up its cards all the same, and it has its synergy map and its place in `DECKS` (`src/tests/seat.rs`). To show it: take the line out, build the site, README.

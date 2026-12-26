@@ -617,7 +617,7 @@ impl Game {
         if !self.pl[p as usize].alive { return -1e6 }
         if self.over { return 1e6 }
         let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q))).sum();
-        self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } + self.ambush(p) - others - self.danger(p)
+        self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } + if self.any.aims { self.loot_ahead(p) } else { 0.0 } + self.ambush(p) - others - self.danger(p)
     }
 
     // ---- small choices inside effects

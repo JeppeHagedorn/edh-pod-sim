@@ -45,3 +45,38 @@ fn it_is_followed_only_where_it_is_asked() {
     }
     assert!(seen > 0);
 }
+
+#[test]
+fn some_decks_play_the_last_opponent_by_playouts() {
+    let game = |seed: u64| {
+        let decks = ["loki", "gisa", "giada", "sai"].map(|s| db().decks.iter().position(|d| d.slug == s).unwrap());
+        let mut g = Game::new(db(), set(), &decks, seed);
+        g.log = Some(vec![]);
+        g.mulligans();
+        while g.turn < 24 && !g.over { g.begin_turn(); g.finish_turn(); }
+        g
+    };
+    let (mut asked, mut seed) = (0, 0);
+    while asked < 3 {
+        let mut g = game(seed);
+        seed += 1;
+        if !(0..4).all(|p| g.pl[p].alive) { continue }
+        assert!(g.duel(0).is_none(), "three opponents");
+        (g.pl[2].alive, g.pl[3].alive) = (false, false);
+        assert!(g.duel(0).is_some() && g.duel(1).is_none(), "Loki's deck says so, Gisa's doesn't");
+        assert!(g.probe().duel(0).is_none() && g.determinized(0, 1).duel(0).is_none(), "not in trials and playouts");
+        // the same position gives the same turns, the game's own random numbers aren't used, and nothing is noted down
+        take_notes();
+        let on = |g: &Game| {
+            let r = g.ranked(0, g.actions(0, false));
+            let a = g.second_main(0, &r, Action::Pass);
+            assert!(a == Action::Pass || r.iter().any(|x| x.1 == a));
+            a
+        };
+        (g.active, g.phase) = (0, Phase::Main1);
+        let before = g.rng.0;
+        assert!(on(&g) == on(&g) && g.rng.0 == before);
+        assert_eq!((take_notes().diffs.len(), g.second.is_none()), (0, true));
+        asked += 1;
+    }
+}

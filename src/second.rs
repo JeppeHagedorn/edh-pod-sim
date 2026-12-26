@@ -2,6 +2,7 @@
 //! It is only noted down (`podsim differ`), or followed where the decision is of certain kinds (`podsim split`), so that what Monte Carlo
 //! gains can be split up. Unlike a seat of `Mc`, such a seat keeps every rule of the default pilot, and the game's own random numbers are
 //! never used: as long as nothing is followed, the game is the default pilot's.
+//! A deck that says `duel` has it as part of the default pilot, but only once a single opponent is left (`Game::duel`).
 use crate::db::{CardId, CREATURE, MENACE, ONE_BLOCKER, THREE_BLOCKERS};
 use crate::game::*;
 use crate::human::Pick;
@@ -62,6 +63,12 @@ pub struct Second {
     pub check_rounds: u32,
 }
 
+/// ... and what that may cost: `CROWD` and `LIMIT` of these questions (a few games with huge boards took most of the time).
+const DUEL_CROWD: usize = 50;
+const DUEL_LIMIT: u64 = 60_000;
+/// For a deck with `duel`: what it does in its own turn, three playouts of each play to the end of this turn.
+const DUEL: Second = Second { seat: 0, kinds: MAIN, follow: true, top: 4, rollouts: 3, rounds: 0, check: 0, check_rounds: 0 };
+
 /// One difference.
 #[derive(Clone, Debug)]
 pub struct Diff {
@@ -108,16 +115,23 @@ pub(crate) struct Option_ {
 impl Game {
     /// Is there a second opinion on what p decides now?
     pub(crate) fn asks_second(&self, p: u8) -> bool {
-        self.second.is_some_and(|s| s.seat == p) && self.depth == 0 && !self.playout && !self.hidden && !self.over
+        self.second.is_some_and(|s| s.seat == p) && self.at_table()
     }
+    fn at_table(&self) -> bool { self.depth == 0 && !self.playout && !self.hidden && !self.over }
+    /// Against the last opponent the default pilot of some decks plays its own turn by a few short playouts. (With more players they cost
+    /// several times as much: longer turns, and more of them.)
+    pub(crate) fn duel(&self, p: u8) -> Option<Second> {
+        (self.deck(p).duel && self.at_table() && self.opps(p).len() == 1 && !self.searches(p) && !self.is_human(p)).then_some(Second { seat: p, ..DUEL })
+    }
+    fn watched(&self, p: u8) -> Option<Second> { self.second.filter(|_| self.asks_second(p)) }
     /// Compares the options (the default pilot's first) and says which one to take. `go` plays one on a copy to the end of the turn, or up to
-    /// where `finish_turn` goes on.
-    fn second_best(&self, p: u8, filed: Kind, all: Vec<Option_>, go: &dyn Fn(&mut Game, usize)) -> usize {
-        let s = self.second.unwrap();
+    /// where `finish_turn` goes on. `noted`: it is written down.
+    fn second_best(&self, p: u8, s: Second, noted: bool, filed: Kind, all: Vec<Option_>, go: &dyn Fn(&mut Game, usize)) -> usize {
         let on: Vec<usize> = (0..all.len()).filter(|&k| k == 0 || s.kinds & bit(all[k].kind) != 0).take(s.top).collect();
         if on.len() < 2 { return 0 }
-        if self.bf.len() > CROWD { NOTES.with(|n| n.borrow_mut().crowded += 1); return 0 }
-        NOTES.with(|n| n.borrow_mut().asked[filed as usize] += 1);
+        let (crowd, limit, least) = if noted { (CROWD, LIMIT, 4) } else { (DUEL_CROWD, DUEL_LIMIT, 1) };
+        if self.bf.len() > crowd { if noted { NOTES.with(|n| n.borrow_mut().crowded += 1) } return 0 }
+        if noted { NOTES.with(|n| n.borrow_mut().asked[filed as usize] += 1) }
         let trials = TRIALS.with(|t| t.get());
         // (from the position alone, so that asking changes nothing)
         let mut r = Rng(self.rng.0 ^ 0x2D0B_1E5F_77C3_A941 ^ (self.turn as u64) << 40 ^ (self.bf.len() as u64) << 20 ^ filed as u64);
@@ -129,14 +143,14 @@ impl Game {
             g.play_on(p, end) as f64
         };
         let start = COPIED.with(|t| t.get());
-        let spent = || COPIED.with(|t| t.get()) - start > LIMIT;
+        let spent = || COPIED.with(|t| t.get()) - start > limit;
         let mut sum = vec![0.0; on.len()];
         let mut live = vec![true; on.len()];
         let mut n = 0;
         for r in 0..s.rollouts {
             for (i, &k) in on.iter().enumerate() { if live[i] { sum[i] += play(k, first.wrapping_add(r as u64 * 0x9E37), s.rounds) } }
             n = r + 1;
-            if n >= 4 && spent() { break }
+            if n >= least && spent() { break }
             if n % 16 == 0 {
                 let top = (0..on.len()).filter(|&i| live[i]).map(|i| sum[i]).fold(f64::MIN, f64::max);
                 // (the default's own play stays: it is what the best one is compared with)
@@ -158,10 +172,10 @@ impl Game {
             let se = if d.len() < 2 { 0.0 } else { (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (m - 1.0) / m).sqrt() };
             if !s.follow || s.check > 0 && mean <= 0.0 { take = 0 }
             let (o, x) = (&all[0], &all[on[b]]);
-            NOTES.with(|t| t.borrow_mut().diffs.push(Diff {
+            if noted { NOTES.with(|t| t.borrow_mut().diffs.push(Diff {
                 turn: self.turn, active: self.active, kind: x.kind, ours: o.words.clone(), other: x.words.clone(), cards: (o.card.clone(), x.card.clone()),
                 score: o.score.zip(x.score), first: (sum[b] - sum[0]) / n as f64, gain: mean, se, followed: take > 0,
-            }));
+            })) }
         }
         TRIALS.with(|t| t.set(trials));
         on[take]
@@ -202,30 +216,36 @@ impl Game {
     // ---- where it is asked
     /// `ours`: the default pilot's play in this main phase (`Pass`: none), `r`: its candidates.
     pub(crate) fn second_main(&self, p: u8, r: &[(f32, Action)], ours: Action) -> Action {
-        if !self.asks_second(p) { return ours }
-        let top = self.second.unwrap().top;
+        let ours = self.duel(p).map_or(ours, |s| self.main_by(p, s, false, r, ours));
+        self.watched(p).map_or(ours, |s| self.main_by(p, s, true, r, ours))
+    }
+    fn main_by(&self, p: u8, s: Second, noted: bool, r: &[(f32, Action)], ours: Action) -> Action {
         let mut o: Vec<Action> = vec![ours];
         if ours != Action::Pass { o.push(Action::Pass) }
         // (the default pilot's best ones, as far as they are of a kind that is asked for)
-        let kinds = self.second.unwrap().kinds;
-        for x in r.iter().filter(|x| x.0 > -4.0) { if o.len() < top && !o.contains(&x.1) && kinds & bit(self.kind_of(p, ours, x.1)) != 0 { o.push(x.1) } }
-        let all = o.iter().map(|&a| Option_ { kind: self.kind_of(p, ours, a), words: self.in_words(p, a), card: self.about(p, a), score: if a == Action::Pass { Some(0.0) } else { r.iter().find(|x| x.1 == a).map(|x| x.0) } }).collect();
-        o[self.second_best(p, Spell, all, &|g, k| if o[k] == Action::Pass { g.passed = true } else { g.act(p, o[k]) })]
+        for x in r.iter().filter(|x| x.0 > -4.0) { if o.len() < s.top && !o.contains(&x.1) && s.kinds & bit(self.kind_of(p, ours, x.1)) != 0 { o.push(x.1) } }
+        let words = |a: Action| if noted { (self.in_words(p, a), self.about(p, a)) } else { Default::default() };
+        let all = o.iter().map(|&a| { let (words, card) = words(a); Option_ { kind: self.kind_of(p, ours, a), words, card, score: if a == Action::Pass { Some(0.0) } else { r.iter().find(|x| x.1 == a).map(|x| x.0) } } }).collect();
+        o[self.second_best(p, s, noted, Spell, all, &|g, k| if o[k] == Action::Pass { g.passed = true } else { g.act(p, o[k]) })]
     }
     pub(crate) fn second_attack(&self, p: u8, mut r: Vec<(f32, Vec<(u32, u8)>)>) -> Vec<(u32, u8)> {
-        let top = self.second.map_or(1, |s| s.top);
-        if !self.asks_second(p) || r.len() < 2 { return r.swap_remove(0).1 }
-        if let Some(none) = r.iter().position(|x| x.1.is_empty()).filter(|&k| k >= top) { r.swap(none, top - 1) }
-        r.truncate(top);
-        let all = r.iter().map(|x| Option_ { kind: Attack, words: self.attack_words(&x.1), card: String::new(), score: Some(x.0) }).collect();
-        let k = self.second_best(p, Attack, all, &|g, k| { g.combats(Some(r[k].1.clone())); g.passed = true; });
-        r.swap_remove(k).1
+        for (s, noted) in [(self.duel(p), false), (self.watched(p), true)] {
+            let Some(s) = s.filter(|_| r.len() > 1) else { continue };
+            let mut o: Vec<usize> = (0..r.len()).collect();
+            if let Some(none) = r.iter().position(|x| x.1.is_empty()).filter(|&k| k >= s.top) { o.swap(none, s.top - 1) }
+            o.truncate(s.top);
+            let all = o.iter().map(|&k| Option_ { kind: Attack, words: if noted { self.attack_words(&r[k].1) } else { String::new() }, card: String::new(), score: Some(r[k].0) }).collect();
+            let k = o[self.second_best(p, s, noted, Attack, all, &|g, k| { g.combats(Some(r[o[k]].1.clone())); g.passed = true; })];
+            let best = r.remove(k);
+            r.insert(0, best);
+        }
+        r.swap_remove(0).1
     }
     pub(crate) fn second_end(&self, p: u8, r: &[(f32, Action)], ours: Action) -> Action {
         if !self.asks_second(p) { return ours }
         let o = self.with_pass(r, ours, 0.0);
         let all = o.iter().map(|x| Option_ { kind: EndStep, words: self.in_words(p, x.1), card: self.about(p, x.1), score: Some(x.0) }).collect();
-        o[self.second_best(p, EndStep, all, &|g, k| {
+        o[self.second_best(p, self.second.unwrap(), true, EndStep, all, &|g, k| {
             if o[k].1 != Action::Pass { g.act(p, o[k].1) }
             g.end_step_but(Some(p));
         })].1
@@ -235,7 +255,7 @@ impl Game {
         if !self.asks_second(p) { return ours }
         let o = self.with_pass(r, ours, base);
         let all = o.iter().map(|x| Option_ { kind: Trick, words: self.in_words(p, x.1), card: self.about(p, x.1), score: Some(x.0 - base) }).collect();
-        o[self.second_best(p, Trick, all, &|g, k| {
+        o[self.second_best(p, self.second.unwrap(), true, Trick, all, &|g, k| {
             if o[k].1 != Action::Pass { g.act(p, o[k].1) }
             if g.over { return }
             g.fight_on(blocks);
@@ -279,7 +299,7 @@ impl Game {
             if l.is_empty() { "no block".into() } else { l.join("; ") }
         };
         let all = r.iter().map(|x| Option_ { kind: Block, words: words(&x.1), card: String::new(), score: Some(x.0) }).collect();
-        let k = self.second_best(q, Block, all, &|g, k| { go(g, &r[k].1); g.fought() });
+        let k = self.second_best(q, self.second.unwrap(), true, Block, all, &|g, k| { go(g, &r[k].1); g.fought() });
         *blocks = r.swap_remove(k).1;
     }
     /// The options of a choice, v: their scores by the default pilot, ours: its choice.
@@ -291,7 +311,7 @@ impl Game {
         let title = words.first().filter(|_| words.len() == v.len() + 1).cloned().unwrap_or_else(|| format!("{file}:{}", place.line()));
         let word = |k: usize| words.get(k + 1).filter(|_| words.len() == v.len() + 1).cloned().unwrap_or_else(|| format!("option {k}"));
         let all = o.iter().map(|&k| Option_ { kind: Choice, words: format!("{title}: {}", word(k)), card: title.clone(), score: Some(v[k]) }).collect();
-        o[self.second_best(p, Choice, all, &|g, k| { go(g, o[k]); g.settle() })]
+        o[self.second_best(p, self.second.unwrap(), true, Choice, all, &|g, k| { go(g, o[k]); g.settle() })]
     }
     /// The options of `ask_each`, for the notes.
     pub(crate) fn say_options(&self, title: &str, about: Option<CardId>, n: usize, show: &dyn Fn(&Game, usize) -> Pick) {
