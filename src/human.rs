@@ -828,6 +828,21 @@ impl Game {
             Fx::HomeThen { .. } => "return it to hand".into(),
             Fx::AsPlayer { .. } => "a player's creatures get a +1/+1 counter each".into(),
             Fx::Hush => "prevent the damage of a source".into(),
+            // --- sephiroth
+            Fx::Mark { fx, .. } => self.raw_words(fx),
+            Fx::MayPitch { then } => format!("discard a card, then: {}", self.raw_words(then)),
+            Fx::Cells { pt } => format!("a cell counter on a creature, then your modified creatures are {}/{}", pt[0], pt[1]),
+            Fx::Rise => "return it from your graveyard to the battlefield tapped".into(),
+            Fx::Palm => "prevent the next damage of a source to you and deal it to its controller".into(),
+            Fx::HandOn => "a creature of yours gets its counters and an Equipment and is indestructible".into(),
+            Fx::Offspring => "create a 1/1 copy of it".into(),
+            Fx::TopLand => "look at the top card, a land may enter tapped".into(),
+            Fx::EatCard => "exile a card from a graveyard".into(),
+            Fx::Reclaim { .. } => "exile a card from your graveyard, you may cast it".into(),
+            Fx::FetchOrHand { .. } => "search for a land".into(),
+            Fx::Chain => "exile the top card, you may play it".into(),
+            Fx::NextHaste => "your next creature spell this turn has haste".into(),
+            Fx::EmptyGraves => "exile graveyards".into(),
             Fx::TwoDraw => "two players draw a card".into(),
             Fx::LookAndSteal { .. } => "look at the top cards and take one".into(),
             Fx::StealCards { .. } => "take cards from the library".into(),
@@ -1380,6 +1395,8 @@ fn filter_words(f: &Filter) -> String {
     f.0.iter().map(|f| {
         let mut w: Vec<String> = (0..5).filter(|k| f.colors >> k & 1 == 1).map(|k| COLOUR_NAMES[k].to_lowercase()).collect();
         if f.not_types & LAND != 0 { w.push("nonland".into()) }
+        // --- sephiroth
+        if f.kw & MODIFIED != 0 { w.push("modified".into()) }
         let t: Vec<&str> = [(ARTIFACT, "artifact"), (CREATURE, "creature"), (ENCHANTMENT, "enchantment"), (LAND, "land"), (PLANESWALKER, "planeswalker")].into_iter().filter(|t| f.types & t.0 != 0).map(|t| t.1).collect();
         w.push(if t.is_empty() { "permanent".into() } else { t.join(" ") });
         if f.mv.1 < 1000 { w.push(format!("of mana value {} or less", f.mv.1)) } else if f.mv.0 > 0 { w.push(format!("of mana value {} or more", f.mv.0)) }

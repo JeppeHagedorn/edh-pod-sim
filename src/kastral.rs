@@ -135,6 +135,8 @@ impl Game {
             say!(self, "    exiles {} from the graveyard", self.def(c).name);
             self.pl[p as usize].gone.push(c);
         }
+        // --- sephiroth
+        self.hoarded(p);
     }
 
     // ---- spells exiled from the stack, counter abilities with a price
