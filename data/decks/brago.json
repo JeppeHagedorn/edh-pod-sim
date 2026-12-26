@@ -2,7 +2,7 @@
  "name": "Brago Blink",
  "commander": "Brago, King Eternal",
  "bracket": 4,
- "bracket_why": "The rules don't demand it: the endless loop with Strionic Resonator or Peter Parker's Camera also needs a Sol Ring or the like, three cards or more. But among the decks of bracket 3 it wins more than half of its games, twice its share. With nobody in the way it wins in turn 9; against random decks 50% of games.",
+ "bracket_why": "The rules don't demand it: the endless loop with Strionic Resonator or Peter Parker's Camera also needs a Sol Ring or the like, three cards or more. But among the decks of bracket 3 it wins more than half of its games, twice its share. With nobody in the way it wins in turn 9; against random decks 48% of games.",
  "tribe": "",
  "cards": {
   "Academy Ruins": 1,

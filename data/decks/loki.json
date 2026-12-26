@@ -2,7 +2,7 @@
  "name": "Loki",
  "commander": "Loki, God of Lies",
  "bracket": 3,
- "bracket_why": "Loki waits for the others: a cheap spell takes their biggest threat for a turn, in anybody's turn, and whom it is turned on is a matter of table talk. That kind of game belongs in bracket 3, although it is slow. With nobody in the way it wins in turn 14; against random decks 9% of games.",
+ "bracket_why": "Loki waits for the others: a cheap spell takes their biggest threat for a turn, in anybody's turn, and whom it is turned on is a matter of table talk. That kind of game belongs in bracket 3, although it is slow. With nobody in the way it wins in turn 14; against random decks 16% of games.",
  "tribe": "",
  "duel": true,
  "cards": {
