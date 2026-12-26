@@ -1303,6 +1303,26 @@ impl Game {
             m.types & CREATURE != 0 && self.mana_at(i) > 0 && self.creature_value(i) < 4.0 && !self.is_commander(m) && !self.deck(m.ctrl).pieces.get(m.card as usize).is_some_and(|x| *x)
         })
     }
+    /// What a trial of a play can't see: that it is better now, or after the attack.
+    fn in_time(&self, p: u8, a: Action) -> f32 {
+        let hand = &self.pl[p as usize].hand;
+        match a {
+            // the land for this turn, when there is no other in hand
+            Action::Cycle(k) if self.def(hand[k]).r.cycle_to.is_some() && self.lands(p) < 7 && !hand.iter().any(|&c| self.def(c).types & LAND != 0) => 2.5,
+            // cards are drawn after the attack that looks at the top of the library first (Hermes with a Bird)
+            Action::Cast(f, _) if self.phase == Phase::Main1 && self.from_card(p, f).is_some_and(|c| self.def(c).draws) && self.attack_scries(p) => -4.0,
+            _ => 0.0,
+        }
+    }
+    /// Can p attack this turn with a creature that scries by it?
+    fn attack_scries(&self, p: u8) -> bool {
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank).flat_map(|m| self.def(m.card).r.trig.iter().map(move |t| (m.id, t)))
+            .filter(|(_, t)| t.on == Ev::AttackWith && matches!(t.fx.first(), Some(Fx::Scry { .. })))
+            .any(|(id, t)| (0..self.bf.len()).any(|i| {
+                let m = &self.bf[i];
+                m.ctrl == p && m.types & CREATURE != 0 && !m.tapped && (!m.sick || m.kw & HASTE != 0) && m.kw & CANT_ATTACK == 0 && self.fits_at(&t.f, i, p, id)
+            }))
+    }
     /// Every action with its gain over passing, best first. The gain includes what the mana left over can still buy:
     /// one card at a time, the biggest would always go first and strand the rest.
     pub fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
@@ -1358,7 +1378,8 @@ impl Game {
             };
             let value = |c: CardId| worth.iter().find(|x| x.0 == c).map_or_else(|| later(c), |x| x.1);
             let now = self.still_buys(p, &value);
-            let total = |gain: f32, g: &Game| {
+            let total = |gain: f32, g: &Game, a: Action| {
+                let gain = gain + if self.depth == 0 { self.in_time(p, a) } else { 0.0 };
                 let floats = |g: &Game| g.pl[p as usize].pool.iter().sum::<i32>();
                 let rest = if g.over || !g.pl[p as usize].alive { 0.0 } else if gain <= EPS && floats(g) > floats(self) {
                     // a ritual: only for what its colours pay for
@@ -1373,7 +1394,7 @@ impl Game {
                 let gain = gain + if ritual && gain <= EPS && rest > now + 1.0 { (pool(g) - pool(self)).max(0.0) } else { 0.0 };
                 if gain > EPS { gain + rest } else { (gain + rest - now).min(gain + rest) }
             };
-            let one: Vec<f32> = tried.iter().map(|(gain, _, g)| total(*gain, g)).collect();
+            let one: Vec<f32> = tried.iter().map(|(gain, a, g)| total(*gain, g, *a)).collect();
             let choice = self.depth == 0 && !self.playout && self.deck(p).looper && one.iter().filter(|x| **x > EPS).count() > 1;
             tried.iter().zip(&one).map(|((_, a, _), &one)| {
                 if !choice || !self.digs_deeper(p, *a) { return (one, *a) }
@@ -1382,7 +1403,7 @@ impl Game {
                     let mut g = self.probe();
                     g.rng.0 ^= k.wrapping_mul(0x9E37_79B9_7F4A_7C15);
                     g.act(p, *a);
-                    total(g.score(p, &w) - base - floats(&g), &g)
+                    total(g.score(p, &w) - base - floats(&g), &g, *a)
                 }).sum();
                 ((one + more) / 4.0, *a)
             }).collect()
