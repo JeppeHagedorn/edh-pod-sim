@@ -27,6 +27,9 @@ const EPS: f32 = 0.05;
 
 /// More permanents than this in all and probes cut corners.
 const BIG: usize = 60;
+/// ... and with so many (a free loop that makes creatures in every combat) a turn would take hours: every choice in an attack is the first one,
+/// no more than `AGAIN` plays in a row during combat, and there are no more than five further combats.
+pub(crate) const MOB: usize = 400;
 /// With so many permanents in all an ability that has been used `AGAIN` times this phase isn't used again: whoever makes creatures without end has enough of them,
 /// and each trial of an attack takes seconds.
 const HEAP: usize = 150;
@@ -393,8 +396,8 @@ impl Game {
     /// Like `try_each`, but while attackers are declared each option is judged by how the attack goes, extra combats included.
     pub fn try_fight(&self, p: u8, n: usize, go: impl Fn(&mut Game, usize)) -> usize {
         if !self.before_blocks || self.active != p { return self.try_each(p, n, go) }
-        // a probe of a huge board: the first option will do, else a turn takes seconds
-        if self.depth > 0 && self.bf.len() > BIG { return 0 }
+        // a probe of a huge board, or a board beyond all measure: the first option will do, else a turn takes seconds or hours
+        if self.depth > 0 && self.bf.len() > BIG || self.bf.len() > MOB { return 0 }
         let att: Vec<(u32, u8)> = self.bf.iter().filter_map(|m| m.attacking.map(|q| (m.id, q))).collect();
         self.try_each(p, n, |g, k| {
             go(g, k);
@@ -2260,7 +2263,8 @@ impl Game {
     pub fn combat_window(&mut self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>) {
         if self.is_human(q) { return self.human_tricks(q, blocks) }
         let p = self.active;
-        for _ in 0..40 {
+        for n in 0..40 {
+            if n == AGAIN && self.bf.len() > MOB { return }
             if self.depth > 0 || self.over || !self.pl[q as usize].alive || !self.bf.iter().any(|m| m.attacking.is_some()) { return }
             let mut v = self.tricks(q, blocks);
             // before blocks it is too early for tricks

@@ -109,7 +109,8 @@ impl Game {
         }
     }
     /// How many additional combats there are at most. A noted Savage Beating goes on until somebody blocks it.
-    pub(super) fn most_combats(&self) -> i32 {
+    pub(crate) fn most_combats(&self) -> i32 {
+        if self.bf.len() > crate::pilot::MOB { return 5 }
         if self.any.notes { if self.depth > 0 || self.playout { 5 } else { 150 } } else if self.depth > 0 { 20 } else { 60 }
     }
     /// Is a card worth this mana at the beginning of the turn? Not if it is needed for something in hand.

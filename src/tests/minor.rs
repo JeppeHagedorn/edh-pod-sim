@@ -364,3 +364,20 @@ fn a_cyberman_with_exchanged_words() {
 fn the_game_with_the_cyberman() {
     seat::plays_in(["irenicus", "hermes", "loki", "magar"], 2, 900118, Auto::Random(Rng(900118)), 1);
 }
+
+// ---- a board beyond all measure
+/// Satya with a free loop that makes a creature each time (Aethergeode Miner), an attacker that pays for more combats and an opponent who takes no damage: with 1,300 creatures a turn didn't end in an hour.
+#[test]
+fn a_turn_ends_with_hundreds_of_creatures() {
+    let mut t = at("satya", &["Mountain"; 4]);
+    let runner = t.put(0, "Lightning Runner", 1);
+    let few = t.0.most_combats();
+    t.put(0, "Storm Crow", 420);
+    assert!(few > 5 && t.0.most_combats() == 5);
+    // a choice in the attack isn't tried out any more
+    t.0.phase = Phase::Combat;
+    t.0.before_blocks = true;
+    let i = t.0.idx(runner).unwrap();
+    t.0.bf[i].attacking = Some(1);
+    assert_eq!(t.0.try_fight(0, 2, |_, _| panic!("a trial")), 0);
+}
