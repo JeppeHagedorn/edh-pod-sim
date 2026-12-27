@@ -78,7 +78,8 @@ keywords! {
     LURES "must_be_blocked" 61,
     // --- kastral
     // --- vren
-    EVADE_BIG "evade_big" 31,
+    // the Ring-bearer (made by `refresh`): can't be blocked by creatures with greater power (`too_big`)
+    EVADE_BIG "evade_big" 31, BEARER "ring_bearer" 34,
     // --- sephiroth
     // (made by `refresh`) equipped, enchanted by its controller, or with a counter of any kind on it
     MODIFIED "modified" 36,
@@ -206,6 +207,8 @@ pub struct F {
     /// it entered this turn / its mana value is at most the number of cards in its controller's graveyard
     pub fresh: bool,
     pub drowns: bool,
+    /// it shares a colour with a legendary creature you control
+    pub kin: bool,
     /// asks for nothing but types, subtypes, whose it is and "other" (`Game::fits_at`)
     pub plain: bool,
 }
@@ -285,6 +288,7 @@ fn parse_f(s: &str) -> Result<F, String> {
             // --- vren
             "fresh" => f.fresh = true,
             "drowns" => f.drowns = true,
+            "kin" => f.kin = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -1666,6 +1670,12 @@ pub enum Fx {
     Plague,
     /// ascend, then each opponent sacrifices a creature, with the city's blessing half of theirs rounded up
     Hunger,
+    /// until your next turn an opponent who was dealt combat damage by the source this turn can't cast noncreature spells
+    Silence,
+    /// the Ring tempts you, then the rest (tried with every possible Ring-bearer)
+    Tempt { #[serde(default)] then: Vec<Fx> },
+    /// (the Ring) the creature that blocks the Ring-bearer is sacrificed at end of combat
+    RingBlock,
     // --- sephiroth
     /// one matching target, "it" for the rest: usually an attacker of yours, chosen by how the fight then goes, and rather one that isn't modified yet
     Mark { f: Filter, #[serde(default)] may: bool, fx: Vec<Fx> },
@@ -1866,6 +1876,9 @@ pub enum Ev {
     CastSelf,
     ManaSpent,
     // --- kastral
+    // --- vren
+    /// (put on the stack by `goes_to_head`) this permanent exiled a creature instead of letting it die ("when you do")
+    Hunted,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -2681,6 +2694,8 @@ pub struct Rules {
     // --- vren
     /// creatures of opponents that would die are exiled instead, tokens too
     pub exile_theirs: bool,
+    /// the same as a way of its own, with a trigger (`goes_to_head`): the creature's controller chooses between it and any other
+    pub hunts: bool,
     /// cards that would go to an opponent's graveyard are exiled with a void counter instead
     pub void: bool,
     /// creatures lose all abilities
@@ -3006,6 +3021,7 @@ pub struct Any {
     // --- vren
     /// one of the rules of src/vren.rs that has to be looked for
     pub vren: bool,
+    pub ring: bool,
     // --- sephiroth
     /// something asks for modified creatures, or one of the other rules of src/sephiroth.rs
     pub cells: bool,
@@ -3050,6 +3066,7 @@ impl std::ops::BitOrAssign for Any {
         self.birds |= o.birds;
         // --- vren
         self.vren |= o.vren;
+        self.ring |= o.ring;
         // --- sephiroth
         self.cells |= o.cells;
     }
@@ -3080,8 +3097,9 @@ impl Any {
             birds: c.r.aim_tax.is_some() || c.r.far_tax > 0 || c.r.snatch.is_some() || c.r.moat || c.r.seal || c.r.outrider
                 || c.r.spell.iter().chain(c.r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Calm | Fx::Perch)),
             // --- vren
-            vren: c.r.exile_theirs || c.r.void || c.r.strips || c.r.rods_theirs || c.r.opening || c.r.flash_end || c.r.disturb.is_some() || c.r.ninjutsu || c.r.number > 0 || c.r.delays > 0 || c.r.or_hand
-                || c.r.trig.iter().map(|t| &t.fx).chain(c.r.act.iter().map(|a| &a.fx)).any(|x| matches!(x.first(), Some(Fx::Strip { .. } | Fx::WakeArtifact))),
+            ring: c.r.spell.iter().any(|f| matches!(f, Fx::Tempt { .. })),
+            vren: c.r.exile_theirs || c.r.hunts || c.r.void || c.r.strips || c.r.rods_theirs || c.r.opening || c.r.flash_end || c.r.disturb.is_some() || c.r.ninjutsu || c.r.number > 0 || c.r.delays > 0 || c.r.or_hand
+                || c.r.trig.iter().map(|t| &t.fx).chain(c.r.act.iter().map(|a| &a.fx)).any(|x| matches!(x.first(), Some(Fx::Strip { .. } | Fx::WakeArtifact | Fx::Silence))),
             // --- sephiroth
             cells: cells(c),
         }

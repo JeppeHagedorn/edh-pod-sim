@@ -76,7 +76,7 @@ const ROUNDS: u32 = 4;
 const STOPPED: f32 = 0.2;
 /// An effect that looks for a card, or makes mana.
 fn finds(f: &Fx) -> bool {
-    matches!(f, Fx::Fetch { .. } | Fx::Seek { .. } | Fx::StackLibrary { .. } | Fx::Search { .. } | Fx::Tutor { .. } | Fx::AddMana { .. })
+    matches!(f, Fx::Fetch { .. } | Fx::Seek { .. } | Fx::StackLibrary { .. } | Fx::Search { .. } | Fx::Tutor { .. } | Fx::AddMana { .. }) || matches!(f, Fx::Tempt { then } if then.iter().any(finds))
 }
 
 impl Game {

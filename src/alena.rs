@@ -85,7 +85,7 @@ impl Game {
     /// p casts this card for free as part of what is resolving now: what waits on the stack goes on waiting below it. The card has left
     /// its zone. False: the law doesn't let p cast it (the caller puts it somewhere).
     fn cast_inside(&mut self, p: u8, card: CardId, from: Place) -> bool {
-        if self.law != 0 && !self.may_cast(p, card, Some(from)) || self.def(card).types & CREATURE != 0 && self.golem(p) { return false }
+        if (self.law != 0 || self.any.vren) && !self.may_cast(p, card, Some(from)) || self.def(card).types & CREATURE != 0 && self.golem(p) { return false }
         // (additional costs are paid all the same: x is the way to do it)
         if self.any.birds && (self.ways(p, card).is_empty() || !self.pay_far_tax(p, Some(from))) { return false }
         let Some(x) = self.pick_way(p, card) else { return false };

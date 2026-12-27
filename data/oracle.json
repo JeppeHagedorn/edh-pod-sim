@@ -3792,6 +3792,13 @@
   "type": "Legendary Artifact",
   "text": "Red creature spells you cast cost {1} less to cast.\nWhenever you cast a creature spell, you may discard a card. If you do, draw a card."
  },
+ "Head of the Hunt": {
+  "cost": "{2}{B}{B}",
+  "type": "Creature — Wolf",
+  "power": "4",
+  "toughness": "3",
+  "text": "Flash\nIf a creature an opponent controls would die, exile it instead. When you do, create a 2/2 green Wolf creature token."
+ },
  "Headless Rider": {
   "cost": "{2}{B}",
   "type": "Creature — Zombie",
@@ -3902,6 +3909,13 @@
   "cost": "",
   "type": "Land",
   "text": "{T}: Add {C}.\n{T}: Each player gains control of all creatures they own."
+ },
+ "Hope of Ghirapur": {
+  "cost": "{1}",
+  "type": "Legendary Artifact Creature — Thopter",
+  "power": "1",
+  "toughness": "1",
+  "text": "Flying\nSacrifice Hope of Ghirapur: Until your next turn, target player who was dealt combat damage by Hope of Ghirapur this turn can't cast noncreature spells."
  },
  "Horizon Stone": {
   "cost": "{5}",
@@ -6280,6 +6294,11 @@
   "power": "2",
   "toughness": "4",
   "text": "Flying\nWhenever another Angel or Cleric you control enters, you gain life equal to that creature's toughness.\nAs long as you have at least 7 life more than your starting life total, creatures you control get +2/+2."
+ },
+ "Ringsight": {
+  "cost": "{1}{U}{B}",
+  "type": "Sorcery",
+  "text": "The Ring tempts you. Search your library for a card that shares a color with a legendary creature you control, reveal it, put it into your hand, then shuffle."
  },
  "Rionya, Fire Dancer": {
   "cost": "{3}{R}{R}",

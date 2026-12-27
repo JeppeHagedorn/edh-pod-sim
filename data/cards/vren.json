@@ -6,7 +6,9 @@
 "Pongified Ape 3/3": {"type": "Creature — Ape", "pt": [3, 3], "colors": "G"},
 "Bone Skeleton 4/1": {"type": "Creature — Skeleton", "pt": [4, 1], "colors": "B", "kw": "menace"},
 "Bone Offering": {"type": "Sorcery", "colors": "B", "spell": [{"do": "token", "name": "Bone Skeleton 4/1", "tapped": true}]},
-"Benevolent Geist": {"type": "Creature — Spirit Wizard", "pt": [2, 2], "colors": "U", "kw": "flying", "sure_noncreature": true, "value": 1.2}
+"Benevolent Geist": {"type": "Creature — Spirit Wizard", "pt": [2, 2], "colors": "U", "kw": "flying", "sure_noncreature": true, "value": 1.2},
+"Wolf 2/2": {"type": "Creature — Wolf", "pt": [2, 2], "colors": "G"},
+"The Ring": {"type": "Emblem", "trig": [{"on": "attack_self", "do": [{"do": "draw"}, {"do": "discard"}]}, {"on": "blocked", "do": [{"do": "ring_block"}]}, {"on": "hit_self", "do": [{"do": "lose_life", "n": 3, "who": "opps"}]}]}
 },
 "cards": {
 "Aether Vial": {"trig": [{"on": "upkeep", "do": [{"do": "vial_charge"}]}], "act": [{"tap": true, "do": [{"do": "vial", "f": "creature"}]}], "value": 1.6, "play": "stops at the mana value with the most creatures in hand and library"},
@@ -27,6 +29,8 @@
 "Force of Despair": {"other": {"name": "for a black card", "cost": "", "if": "not your_turn", "exile": {"f": "black", "n": 1}}, "needs": "#creature fresh >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "each creature fresh"}], "value": 1.5},
 "Gix, Yawgmoth Praetor": {"trig": [{"on": "hit", "f": "creature", "if": "not that_is_you", "do": [{"do": "blood_price"}]}], "act": [{"cost": "{4}{B}{B}{B}", "discard_x": true, "do": [{"do": "plunder"}]}], "value": 3.5},
 "Grazilaxx, Illithid Scholar": {"trig": [{"on": "blocked", "f": "creature you", "do": [{"do": "retreat"}]}, {"on": "hit_any", "f": "creature you", "do": [{"do": "draw"}]}], "value": 3},
+"Head of the Hunt": {"kw": "flash", "hunts": true, "trig": [{"on": "hunted", "do": [{"do": "token", "name": "Wolf 2/2"}]}], "value": 2.5, "note": "with Vren there, or anything else that only exiles, the creature's controller always chooses that, without a Wolf", "play": "an opponent chooses between a void counter and a Wolf by the card's mana value"},
+"Hope of Ghirapur": {"kw": "flying", "act": [{"sac": true, "do": [{"do": "silence"}]}], "value": 1, "play": "used as its second main phase begins, on the player who would miss most by hand size, mana and the deck's unseen cards"},
 "Inevitable Betrayal": {"needs": "no_cost", "act": [{"zone": "hand", "sorcery": true, "cost": "{1}{U}{U}", "do": [{"do": "suspend", "n": 3}]}], "spell": [{"do": "betray", "f": "creature"}], "value": 4},
 "Karn, the Great Creator": {"loyalty": 5, "rods_theirs": true, "act": [{"loyalty": 1, "sorcery": true, "do": [{"do": "wake_artifact"}]}], "value": 3.5, "note": "its -2 (an artifact card from outside the game or from exile) isn't there: the owner's word is that it doesn't work that way in Commander"},
 "Leyline of Anticipation": {"give_flash": "any", "opening": true, "value": 2.5},
@@ -40,6 +44,7 @@
 "Pongify": {"needs": "#creature >= 1", "spell": [{"do": "aim", "f": "creature", "fx": [{"do": "remove", "how": "destroy", "to": "it"}, {"do": "token", "name": "Pongified Ape 3/3", "who": "its_controller"}]}], "value": 1.8},
 "Rankle, Master of Pranks": {"kw": "flying haste", "mode_words": ["Each player discards a card", "Each player loses 1 life and draws a card", "Each player sacrifices a creature", "Nothing"], "trig": [{"on": "hit_self", "do": [{"do": "choose_any", "of": [[{"do": "discard", "who": "players"}], [{"do": "lose_life", "n": 1, "who": "players"}, {"do": "draw", "who": "players"}], [{"do": "sacrifice", "f": "creature", "who": "players"}], []]}]}], "value": 3.5},
 "Sheoldred's Edict": {"pick_one": [[{"do": "sacrifice", "f": "creature nontoken", "who": "opps"}], [{"do": "sacrifice", "f": "creature token", "who": "opps"}], [{"do": "sacrifice", "f": "planeswalker", "who": "opps"}]], "mode_words": ["Each opponent sacrifices a nontoken creature", "Each opponent sacrifices a creature token", "Each opponent sacrifices a planeswalker"], "value": 2},
+"Ringsight": {"spell": [{"do": "tempt", "then": [{"do": "tutor", "f": "kin"}]}], "value": 2.5},
 "Shipwreck Marsh": {"mana": [{"n": 1, "c": "UB"}], "tapped_unless": "#land you other >= 2"},
 "Shoreline Looter": {"kw": "unblockable", "trig": [{"on": "hit_self", "do": [{"do": "draw"}, {"do": "if", "c": "gy#any <= 6", "then": [{"do": "discard"}]}]}], "value": 1.8},
 "Swarmyard Massacre": {"spell": [{"do": "token", "name": "Squirrel 1/1", "n": 2}, {"do": "pump", "p": "-1 * #creature Insect you | creature Rat you | creature Spider you | creature Squirrel you", "t": "-1 * #creature Insect you | creature Rat you | creature Spider you | creature Squirrel you", "to": "each creature non-Insect non-Rat non-Spider non-Squirrel"}], "value": 2},
