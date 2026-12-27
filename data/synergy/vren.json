@@ -1,0 +1,1060 @@
+{
+ "themes": {
+  "gone": {
+   "name": "Their creatures gone",
+   "why": "Sacrificed, destroyed or exiled: with Vren on the battlefield every one of them, tokens too, is a Rat at the end of the turn."
+  },
+  "rat": {
+   "name": "Rats",
+   "why": "Each of Vren's tokens has +1/+1 for every other Rat you control. Swarmyard Massacre counts Rats and spares them, and Lord Skitter wants them to enter."
+  },
+  "fodder": {
+   "name": "Good to sacrifice",
+   "why": "Tokens, and creatures whose work is done when they enter. They pay for your own sacrifice effects."
+  },
+  "enter": {
+   "name": "Worth playing again",
+   "why": "Creatures that make everybody sacrifice when they enter. Every return is another round."
+  },
+  "again": {
+   "name": "Playing it twice",
+   "why": "Brings a creature back from the graveyard or to the hand, so that it enters once more."
+  },
+  "bin": {
+   "name": "Creatures in your graveyard",
+   "why": "For Altar of Bhaal, Chthonian Nightmare and The Unicomplex. A full graveyard also pays for evidence and gives Shoreline Looter threshold."
+  },
+  "hit": {
+   "name": "Getting through",
+   "why": "Shadow, flying or hard to block, for what pays when combat damage reaches a player."
+  },
+  "flash": {
+   "name": "At any time",
+   "why": "Flash, or a creature straight from the hand. Vren makes Rats at every end step, so a kill in their turn counts as well, and those Rats can attack in yours."
+  },
+  "slow": {
+   "name": "Better in their turn",
+   "why": "Sorceries and creatures that would otherwise have to wait for your own main phase."
+  },
+  "toss": {
+   "name": "Their cards on the way to the graveyard",
+   "why": "Discarded or countered cards: Dauthi Voidwalker exiles them with a void counter and can play one for free."
+  },
+  "small": {
+   "name": "Small creatures for them",
+   "why": "Boars, Apes, Birds and Plants that your own cards hand out: cheap to clear, and each one is another Rat with Vren."
+  },
+  "find": {
+   "name": "Finding the piece",
+   "why": "Transmute looks for a card with exactly the same mana value: 0, 2 or 3."
+  },
+  "found": {
+   "name": "Worth looking for",
+   "why": "The cards that transmute finds most often."
+  },
+  "free": {
+   "name": "Cast without paying",
+   "why": "Yahenni's Expertise casts a card with mana value 3 or less from the hand."
+  },
+  "off": {
+   "name": "Abilities switched off",
+   "why": "No indestructible, no ward, no triggers, or a big creature that is only a 2/2."
+  },
+  "shield": {
+   "name": "Answers for their spells",
+   "why": "Counterspells, and Teferi who keeps opponents quiet outside their own main phase: for the permanents that pay every turn."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "Rocks, Dark Ritual and Lost Vale."
+  },
+  "back": {
+   "name": "Lands played again",
+   "why": "Dimir Aqueduct returns a land that does something when it enters or from the hand."
+  }
+ },
+ "cards": {
+  "Vren, the Relentless": {
+   "feeds": [
+    "rat",
+    "fodder"
+   ],
+   "needs": [
+    "gone",
+    "rat",
+    "flash",
+    "shield",
+    "mana"
+   ]
+  },
+  "Accursed Marauder": {
+   "feeds": [
+    "gone",
+    "enter",
+    "fodder",
+    "bin"
+   ],
+   "needs": [
+    "again",
+    "flash",
+    "fodder"
+   ]
+  },
+  "Aether Vial": {
+   "feeds": [
+    "flash"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Altar of Bhaal": {
+   "feeds": [
+    "again",
+    "fodder"
+   ],
+   "needs": [
+    "bin",
+    "enter",
+    "fodder"
+   ]
+  },
+  "An Offer You Can't Refuse": {
+   "feeds": [
+    "shield",
+    "toss"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Azure Beastbinder": {
+   "feeds": [
+    "rat",
+    "hit",
+    "off"
+   ]
+  },
+  "Bender's Waterskin": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Bojuka Bog": {
+   "needs": [
+    "back"
+   ]
+  },
+  "Braids, Arisen Nightmare": {
+   "feeds": [
+    "gone"
+   ],
+   "needs": [
+    "fodder",
+    "shield"
+   ]
+  },
+  "Choked Estuary": {},
+  "Chthonian Nightmare": {
+   "feeds": [
+    "again",
+    "found"
+   ],
+   "needs": [
+    "bin",
+    "enter",
+    "fodder"
+   ]
+  },
+  "Clearwater Pathway": {},
+  "Command Tower": {},
+  "Counterspell": {
+   "feeds": [
+    "shield",
+    "toss"
+   ]
+  },
+  "Curse of the Swine": {
+   "feeds": [
+    "gone",
+    "small",
+    "found",
+    "slow"
+   ],
+   "needs": [
+    "flash",
+    "mana"
+   ]
+  },
+  "Dark Ritual": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Darkslick Shores": {},
+  "Darkwater Catacombs": {},
+  "Dauthi Voidwalker": {
+   "feeds": [
+    "hit",
+    "found"
+   ],
+   "needs": [
+    "toss",
+    "again"
+   ]
+  },
+  "Delay": {
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Dimir Aqueduct": {
+   "feeds": [
+    "back"
+   ]
+  },
+  "Dimir Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Disallow": {
+   "feeds": [
+    "shield",
+    "toss"
+   ]
+  },
+  "Dismember": {
+   "feeds": [
+    "gone"
+   ],
+   "needs": [
+    "off"
+   ]
+  },
+  "Dowsing Dagger": {
+   "feeds": [
+    "mana",
+    "small"
+   ],
+   "needs": [
+    "hit"
+   ]
+  },
+  "Dress Down": {
+   "feeds": [
+    "off"
+   ]
+  },
+  "Drown in the Loch": {
+   "feeds": [
+    "gone",
+    "shield",
+    "toss"
+   ]
+  },
+  "Drowned Catacomb": {},
+  "Extract a Confession": {
+   "feeds": [
+    "gone",
+    "slow"
+   ],
+   "needs": [
+    "bin",
+    "flash"
+   ]
+  },
+  "Fell the Profane": {
+   "feeds": [
+    "gone"
+   ]
+  },
+  "Fellwar Stone": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Fetid Pools": {
+   "needs": [
+    "back"
+   ]
+  },
+  "Final-Word Phantom": {
+   "feeds": [
+    "flash",
+    "hit"
+   ],
+   "needs": [
+    "slow"
+   ]
+  },
+  "Fleshbag Marauder": {
+   "feeds": [
+    "gone",
+    "enter",
+    "fodder",
+    "bin",
+    "slow",
+    "found"
+   ],
+   "needs": [
+    "again",
+    "flash",
+    "fodder",
+    "free"
+   ]
+  },
+  "Force of Despair": {
+   "feeds": [
+    "gone",
+    "found"
+   ]
+  },
+  "Gix, Yawgmoth Praetor": {
+   "feeds": [
+    "found"
+   ],
+   "needs": [
+    "hit",
+    "mana",
+    "shield"
+   ]
+  },
+  "Grazilaxx, Illithid Scholar": {
+   "feeds": [
+    "again",
+    "found"
+   ],
+   "needs": [
+    "hit",
+    "enter",
+    "shield"
+   ]
+  },
+  "Inevitable Betrayal": {
+   "feeds": [
+    "found"
+   ],
+   "needs": [
+    "free",
+    "find"
+   ]
+  },
+  "Island": {},
+  "Karn, the Great Creator": {
+   "feeds": [
+    "gone"
+   ],
+   "needs": [
+    "shield"
+   ]
+  },
+  "Leyline of Anticipation": {
+   "feeds": [
+    "flash"
+   ],
+   "needs": [
+    "slow"
+   ]
+  },
+  "Long Goodbye": {
+   "feeds": [
+    "gone"
+   ]
+  },
+  "Lord Skitter, Sewer King": {
+   "feeds": [
+    "rat",
+    "fodder"
+   ],
+   "needs": [
+    "rat",
+    "shield"
+   ]
+  },
+  "Lórien Revealed": {},
+  "Malevolent Hermit": {
+   "feeds": [
+    "shield",
+    "fodder",
+    "bin"
+   ],
+   "needs": [
+    "bin"
+   ]
+  },
+  "Merciless Executioner": {
+   "feeds": [
+    "gone",
+    "enter",
+    "fodder",
+    "bin",
+    "slow",
+    "found"
+   ],
+   "needs": [
+    "again",
+    "flash",
+    "fodder",
+    "free"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Miscast": {
+   "feeds": [
+    "shield",
+    "toss"
+   ]
+  },
+  "Muddle the Mixture": {
+   "feeds": [
+    "shield",
+    "toss",
+    "find"
+   ],
+   "needs": [
+    "found"
+   ]
+  },
+  "Myriad Landscape": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Nashi, Moon Sage's Scion": {
+   "feeds": [
+    "rat",
+    "again"
+   ],
+   "needs": [
+    "hit",
+    "enter",
+    "mana"
+   ]
+  },
+  "Negate": {
+   "feeds": [
+    "shield",
+    "toss"
+   ]
+  },
+  "Perplex": {
+   "feeds": [
+    "shield",
+    "toss",
+    "find"
+   ],
+   "needs": [
+    "found"
+   ]
+  },
+  "Plaguecrafter": {
+   "feeds": [
+    "gone",
+    "enter",
+    "fodder",
+    "bin",
+    "toss",
+    "slow",
+    "found"
+   ],
+   "needs": [
+    "again",
+    "flash",
+    "fodder",
+    "free"
+   ]
+  },
+  "Pongify": {
+   "feeds": [
+    "gone",
+    "small"
+   ],
+   "needs": [
+    "off"
+   ]
+  },
+  "Rankle, Master of Pranks": {
+   "feeds": [
+    "gone",
+    "hit",
+    "toss"
+   ],
+   "needs": [
+    "fodder",
+    "shield"
+   ]
+  },
+  "Rapid Hybridization": {
+   "feeds": [
+    "gone",
+    "small"
+   ],
+   "needs": [
+    "off"
+   ]
+  },
+  "Sheoldred's Edict": {
+   "feeds": [
+    "gone",
+    "found"
+   ],
+   "needs": [
+    "small"
+   ]
+  },
+  "Shipwreck Marsh": {},
+  "Shoreline Looter": {
+   "feeds": [
+    "rat",
+    "hit",
+    "bin"
+   ],
+   "needs": [
+    "bin"
+   ]
+  },
+  "Sign in Blood": {},
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Soul Shatter": {
+   "feeds": [
+    "gone",
+    "found"
+   ],
+   "needs": [
+    "free"
+   ]
+  },
+  "Spell Pierce": {
+   "feeds": [
+    "shield",
+    "toss"
+   ]
+  },
+  "Springleaf Drum": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "rat"
+   ]
+  },
+  "Sunken Hollow": {},
+  "Swamp": {},
+  "Swan Song": {
+   "feeds": [
+    "shield",
+    "toss",
+    "small"
+   ]
+  },
+  "Swarmyard Massacre": {
+   "feeds": [
+    "gone",
+    "fodder",
+    "slow"
+   ],
+   "needs": [
+    "rat",
+    "small",
+    "flash",
+    "mana",
+    "off"
+   ]
+  },
+  "Tainted Isle": {},
+  "Talion, the Kindly Lord": {
+   "feeds": [
+    "hit"
+   ],
+   "needs": [
+    "shield",
+    "mana"
+   ]
+  },
+  "Talisman of Dominance": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Teferi, Mage of Zhalfir": {
+   "feeds": [
+    "flash",
+    "shield"
+   ],
+   "needs": [
+    "enter",
+    "mana"
+   ]
+  },
+  "The Unicomplex": {
+   "feeds": [
+    "again"
+   ],
+   "needs": [
+    "bin",
+    "back"
+   ]
+  },
+  "Tolaria West": {
+   "feeds": [
+    "find"
+   ],
+   "needs": [
+    "back",
+    "found"
+   ]
+  },
+  "Troll of Khazad-dûm": {
+   "feeds": [
+    "bin",
+    "hit"
+   ],
+   "needs": [
+    "again"
+   ]
+  },
+  "Underground River": {},
+  "Village Rites": {
+   "feeds": [
+    "bin"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Vona's Hunger": {
+   "feeds": [
+    "gone",
+    "found"
+   ],
+   "needs": [
+    "rat",
+    "free"
+   ]
+  },
+  "Windfall": {
+   "feeds": [
+    "toss",
+    "bin",
+    "slow"
+   ],
+   "needs": [
+    "flash"
+   ]
+  },
+  "Yahenni's Expertise": {
+   "feeds": [
+    "gone",
+    "free",
+    "slow"
+   ],
+   "needs": [
+    "off",
+    "small",
+    "flash"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Vren, the Relentless",
+    "Soul Shatter"
+   ],
+   "text": "Three opponents, three creatures exiled, three Rats at the end of the turn. With Vren each of them is a 4/4: every Rat makes all the others bigger, so six at once are six 7/7s."
+  },
+  {
+   "cards": [
+    "Vren, the Relentless",
+    "Final-Word Phantom",
+    "Fleshbag Marauder"
+   ],
+   "text": "In an opponent's end step, wait until Vren's trigger is on the stack, then cast Fleshbag. Vren counts when his trigger resolves: the Rats arrive now and can attack in your turn. The Phantom allows sorceries at that moment too."
+  },
+  {
+   "cards": [
+    "Aether Vial",
+    "Vren, the Relentless",
+    "Plaguecrafter"
+   ],
+   "text": "The Vial on three puts a Marauder, Plaguecrafter or Executioner onto the battlefield in anybody's turn, for no mana, and it isn't a spell that can be countered. Vren makes Rats at that end step as well. On two it does the same with Accursed Marauder."
+  },
+  {
+   "cards": [
+    "Chthonian Nightmare",
+    "Fleshbag Marauder",
+    "Vren, the Relentless"
+   ],
+   "text": "Sacrifice a Rat and pay three energy: Fleshbag returns, everybody sacrifices, and the Nightmare goes back to the hand with fresh energy waiting. Two mana and one more Rat for each further round in the same turn."
+  },
+  {
+   "cards": [
+    "Chthonian Nightmare",
+    "Accursed Marauder",
+    "Rankle, Master of Pranks"
+   ],
+   "text": "The Nightmare gives three energy each time it enters, and Accursed Marauder costs only two. The energy left over stays with you: after one such round there is enough for Rankle."
+  },
+  {
+   "cards": [
+    "Altar of Bhaal",
+    "Troll of Khazad-dûm"
+   ],
+   "text": "Swampcycle the Troll for one mana. Later the Altar gives a 6/5 for three mana and a token. Bone Offering makes the creature to exile, and the Altar can still be cast afterwards."
+  },
+  {
+   "cards": [
+    "Troll of Khazad-dûm",
+    "Extract a Confession"
+   ],
+   "text": "A cycled Troll pays the evidence all by itself: each opponent then loses the creature with the greatest power and not the worst one."
+  },
+  {
+   "cards": [
+    "Curse of the Swine",
+    "Vren, the Relentless"
+   ],
+   "text": "It exiles, so indestructible doesn't help, and tokens count too. It even counts if Vren is cast later in the same turn. The Boars they get are the next Rats."
+  },
+  {
+   "cards": [
+    "Muddle the Mixture",
+    "Curse of the Swine"
+   ],
+   "text": "In the library Curse of the Swine has mana value 2, so Muddle finds it. It also finds Chthonian Nightmare, Dauthi Voidwalker and Accursed Marauder."
+  },
+  {
+   "cards": [
+    "Tolaria West",
+    "Inevitable Betrayal",
+    "Yahenni's Expertise"
+   ],
+   "text": "Betrayal has mana value 0. Tolaria West finds it, and the Expertise casts it from the hand at once: a sweeper and the best creature out of a library, with no three turns to wait."
+  },
+  {
+   "cards": [
+    "Yahenni's Expertise",
+    "Merciless Executioner"
+   ],
+   "text": "First everything gets -3/-3, then the free Executioner takes what survived. The Executioner itself doesn't get the -3/-3. A free Soul Shatter does the same without costing you a creature."
+  },
+  {
+   "cards": [
+    "Dauthi Voidwalker",
+    "Windfall"
+   ],
+   "text": "Every card that opponents discard is exiled with a void counter. Sacrifice Voidwalker and play the best card of three hands for free."
+  },
+  {
+   "cards": [
+    "Dauthi Voidwalker",
+    "Counterspell"
+   ],
+   "text": "The spell you counter goes into exile with a void counter, and in your turn you can sacrifice Voidwalker and cast it yourself for nothing. Works with every counterspell here except Delay."
+  },
+  {
+   "cards": [
+    "Dauthi Voidwalker",
+    "Perplex"
+   ],
+   "text": "Either the spell is countered or a whole hand is discarded. With Voidwalker all of it is yours to choose from."
+  },
+  {
+   "cards": [
+    "Dauthi Voidwalker",
+    "Final-Word Phantom"
+   ],
+   "text": "Voidwalker has to be there for a turn before it can use its ability. Cast it in the end step before your turn, with the Phantom, Leyline or Teferi, and it is ready."
+  },
+  {
+   "cards": [
+    "Dauthi Voidwalker",
+    "Dowsing Dagger"
+   ],
+   "text": "Hardly anybody has a creature with shadow, so the Dagger turns into Lost Vale at the first attack. Shoreline Looter does it as well. Give the Plants to somebody you want to sweep."
+  },
+  {
+   "cards": [
+    "Dowsing Dagger",
+    "Yahenni's Expertise",
+    "Vren, the Relentless"
+   ],
+   "text": "The two Plants you gave away die to any small sweeper, and that is two more Rats."
+  },
+  {
+   "cards": [
+    "Teferi, Mage of Zhalfir",
+    "Delay"
+   ],
+   "text": "A suspended spell is cast during its owner's upkeep, and Teferi doesn't allow that. If he is still there when the last counter goes, the card stays in exile for good."
+  },
+  {
+   "cards": [
+    "Teferi, Mage of Zhalfir",
+    "Vren, the Relentless"
+   ],
+   "text": "Creature cards that aren't on the battlefield have flash, and so has Vren in the command zone: he can return right after a sweeper, in anybody's turn. In your own turn nobody can answer what you do."
+  },
+  {
+   "cards": [
+    "Karn, the Great Creator",
+    "An Offer You Can't Refuse",
+    "Vren, the Relentless"
+   ],
+   "text": "With Karn the two Treasures are useless, because their abilities can't be activated. His +1 makes one a 0/0 creature: it dies, and Vren makes a Rat for it."
+  },
+  {
+   "cards": [
+    "Vren, the Relentless",
+    "Braids, Arisen Nightmare"
+   ],
+   "text": "Both trigger at your end step. Let Braids resolve first and sacrifice a Rat: whoever gives up a creature adds to Vren's count, everybody else loses 2 life and you draw."
+  },
+  {
+   "cards": [
+    "Swarmyard Massacre",
+    "Vren, the Relentless"
+   ],
+   "text": "Vren and the two Squirrels make it -3/-3 at the least, and every further Rat adds one. Rats and Squirrels are spared, so your side stays and their side turns into Rats."
+  },
+  {
+   "cards": [
+    "Azure Beastbinder",
+    "Yahenni's Expertise"
+   ],
+   "text": "The attack makes their biggest creature a 2/2 without abilities until your next turn. After combat -3/-3 is enough for it, indestructible or not, unless counters make it bigger."
+  },
+  {
+   "cards": [
+    "Dress Down",
+    "Pongify"
+   ],
+   "text": "Ward, hexproof and indestructible are all gone for the turn, so one blue mana takes the creature nobody could touch. Dress Down has already drawn its card."
+  },
+  {
+   "cards": [
+    "Lord Skitter, Sewer King",
+    "Vren, the Relentless"
+   ],
+   "text": "Each Rat that enters takes a card out of an opponent's graveyard. Skitter's own token each turn also makes every Rat of Vren's bigger, and it is there to be sacrificed."
+  },
+  {
+   "cards": [
+    "Lord Skitter, Sewer King",
+    "Altar of Bhaal",
+    "Fleshbag Marauder"
+   ],
+   "text": "A new Rat every combat, and the Altar trades it for Fleshbag in the second main phase: each opponent loses a creature every turn."
+  },
+  {
+   "cards": [
+    "Nashi, Moon Sage's Scion",
+    "Fleshbag Marauder"
+   ],
+   "text": "If a Marauder isn't blocked, ninjutsu returns it to the hand and Nashi hits instead. Cast the Marauder again after combat."
+  },
+  {
+   "cards": [
+    "Nashi, Moon Sage's Scion",
+    "Shoreline Looter"
+   ],
+   "text": "The Looter is never blocked, so ninjutsu always works. Both are Rats and count for Vren."
+  },
+  {
+   "cards": [
+    "Grazilaxx, Illithid Scholar",
+    "Merciless Executioner"
+   ],
+   "text": "Attack with it into their blockers. If it is blocked it can go back to the hand and makes everybody sacrifice again; if it isn't, you draw."
+  },
+  {
+   "cards": [
+    "Grazilaxx, Illithid Scholar",
+    "Gix, Yawgmoth Praetor",
+    "Vren, the Relentless"
+   ],
+   "text": "Send Rats at every opponent: a card from Grazilaxx for each player hit, and one from Gix for each Rat that hits, for 1 life each."
+  },
+  {
+   "cards": [
+    "Village Rites",
+    "Fleshbag Marauder"
+   ],
+   "text": "With Fleshbag's trigger on the stack, sacrifice it to Village Rites. You draw two, and if it was your only creature you have nothing left to give up while the others still do."
+  },
+  {
+   "cards": [
+    "Malevolent Hermit",
+    "Accursed Marauder"
+   ],
+   "text": "The Hermit is a nontoken creature you can spare. From the graveyard it comes back for three mana as a flyer that makes your noncreature spells safe from counterspells."
+  },
+  {
+   "cards": [
+    "Vona's Hunger",
+    "Vren, the Relentless"
+   ],
+   "text": "Rats count towards the ten permanents. With the city's blessing it takes half of each opponent's creatures, at instant speed, and the blessing stays for the rest of the game."
+  },
+  {
+   "cards": [
+    "Dimir Aqueduct",
+    "Tolaria West"
+   ],
+   "text": "Return Tolaria West and transmute it. Or return The Unicomplex for another creature on top of the library, or Bojuka Bog for a second graveyard."
+  },
+  {
+   "cards": [
+    "Dark Ritual",
+    "Vren, the Relentless"
+   ],
+   "text": "A Swamp, an Island and Dark Ritual are Vren in the second turn."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Dress Down",
+    "Vren, the Relentless",
+    "Fleshbag Marauder"
+   ],
+   "text": "Your creatures lose their abilities as well. Theirs die as usual, Vren makes no Rats at that end step, and a Marauder that enters does nothing."
+  },
+  {
+   "cards": [
+    "Dauthi Voidwalker",
+    "Vren, the Relentless"
+   ],
+   "text": "Both want to exile the same dying creature, and its controller picks which one does. They will choose Vren's, without a void counter. Vren counts it either way; Voidwalker lives from discards and counterspells."
+  },
+  {
+   "cards": [
+    "Drown in the Loch",
+    "Dauthi Voidwalker",
+    "Vren, the Relentless"
+   ],
+   "text": "Drown needs full graveyards. Voidwalker keeps them empty, Vren keeps the creatures out, and Bojuka Bog and Lord Skitter take the rest. With them out it is often a dead card."
+  },
+  {
+   "cards": [
+    "Delay",
+    "Dauthi Voidwalker"
+   ],
+   "text": "Delay exiles the spell with its own time counters. There is no void counter on it, so Voidwalker can't play it."
+  },
+  {
+   "cards": [
+    "Fleshbag Marauder",
+    "Vren, the Relentless"
+   ],
+   "text": "You sacrifice too. Give up the Marauder itself: a lost Rat makes all the others smaller. If somebody removes the Marauder in response and Vren is your only other creature, it has to be Vren."
+  },
+  {
+   "cards": [
+    "Accursed Marauder",
+    "Lord Skitter, Sewer King"
+   ],
+   "text": "Only nontoken creatures count, on your side as well: Rats can't be sacrificed for it."
+  },
+  {
+   "cards": [
+    "Pongify",
+    "Fleshbag Marauder",
+    "Curse of the Swine"
+   ],
+   "text": "Apes, Boars, Birds and Plants are the first thing they sacrifice. Accursed Marauder, Soul Shatter and the right mode of Sheoldred's Edict get past them."
+  },
+  {
+   "cards": [
+    "Force of Despair",
+    "Vren, the Relentless"
+   ],
+   "text": "It destroys everything that entered this turn, your new Rats and flash creatures too. Cast it in their turn, before the end step."
+  },
+  {
+   "cards": [
+    "Yahenni's Expertise",
+    "Curse of the Swine"
+   ],
+   "text": "Cast for free, X is 0."
+  },
+  {
+   "cards": [
+    "Yahenni's Expertise",
+    "Lord Skitter, Sewer King",
+    "Rankle, Master of Pranks"
+   ],
+   "text": "It hits your side as well. Vren survives it, his tokens only if there are three or more of them. Attack first, sweep later."
+  },
+  {
+   "cards": [
+    "Swarmyard Massacre",
+    "Talion, the Kindly Lord",
+    "Gix, Yawgmoth Praetor"
+   ],
+   "text": "Only Insects, Rats, Spiders and Squirrels are spared. Faeries, Zombies, Voidwalker and Teferi shrink like everybody else's creatures."
+  },
+  {
+   "cards": [
+    "Leyline of Anticipation",
+    "Altar of Bhaal",
+    "Chthonian Nightmare"
+   ],
+   "text": "Flash is for casting spells. Both of these still work only in your main phase with nothing on the stack, and so do transmute and equip."
+  },
+  {
+   "cards": [
+    "Altar of Bhaal",
+    "Fleshbag Marauder"
+   ],
+   "text": "The creature that pays is exiled, not sacrificed. Pay with a token, or the Marauder is gone for good."
+  },
+  {
+   "cards": [
+    "Extract a Confession",
+    "Shoreline Looter",
+    "Altar of Bhaal"
+   ],
+   "text": "Evidence is paid from your own graveyard: it can end threshold and take away the creature you wanted back."
+  },
+  {
+   "cards": [
+    "Dauthi Voidwalker",
+    "Springleaf Drum"
+   ],
+   "text": "Voidwalker taps for its ability. If it attacked or paid for the Drum, it can't use it this turn."
+  },
+  {
+   "cards": [
+    "Perplex",
+    "Rankle, Master of Pranks"
+   ],
+   "text": "A player without cards can still choose to discard an empty hand, and the spell isn't countered. Don't trust Perplex once their hands are gone."
+  },
+  {
+   "cards": [
+    "Windfall",
+    "Counterspell"
+   ],
+   "text": "Your own answers are discarded, and every opponent gets a new hand. Without Voidwalker it is mostly for when you are nearly out of cards."
+  },
+  {
+   "cards": [
+    "Gix, Yawgmoth Praetor",
+    "Vren, the Relentless"
+   ],
+   "text": "Gix pays any player whose creature hits one of your opponents. When they fight each other, they draw too."
+  }
+ ]
+}
