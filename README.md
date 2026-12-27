@@ -43,40 +43,42 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 
 | in doubt | among the decks of bracket 2 | of bracket 3 | of bracket 4 | so |
 |---|---|---|---|---|
-| `brago` | | 55.3 ± 1.8 | 28.0 ± 1.6 | 4 |
-| `alexios` | | 55.0 ± 1.8 | 25.9 ± 1.6 | 4 |
-| `sidisi` | 23.9 ± 1.5 | 21.9 ± 1.5 | | 2 |
+| `brago` | | 55.4 ± 1.7 | 23.8 ± 1.5 | 4 |
+| `vren` | | 52.9 ± 1.7 | 37.2 ± 1.7 | 4 |
+| `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
+| `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
 
 Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
 
 | bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
 |---|---|---|---|---|---|
-| 2 Battlecruiser | `ghalta` | 34.7 ± 2.6 | turn 6 / 8 | 28 | precon |
-| 2 Battlecruiser | `lathliss` | 34.2 ± 2.5 | turn 7 / 9 | 32 | precon |
-| 2 Battlecruiser | `giada` | 34.0 ± 2.5 | turn 7 / 9 | 26 | precon |
-| 2 Battlecruiser | `sidisi` | 26.1 ± 2.4 | turn 9 / 11 | 22 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
-| 2 Battlecruiser | `kastral` | 24.9 ± 2.3 | turn 8 / 9 | 23 | counterspells and sweepers would do in 3 |
-| 2 Battlecruiser | `sai` | 23.4 ± 2.3 | turn 7 / 9 | 22 | precon |
-| 2 Battlecruiser | `borg` | 22.1 ± 2.2 | turn 8 / 9 | 22 | precon |
-| 2 Battlecruiser | `zaffai` | 13.2 ± 1.8 | turn 8 / 10 | 14 | precon |
-| 2 Battlecruiser | `gisa` | 11.7 ± 1.7 | turn 8 / 9 | 17 | precon |
-| 3 Clash | `gornog` | 49.5 ± 2.3 | turn 7 / 9 | 39 | the owner's word; fast attacks, extra combats; close to 4 by strength |
-| 3 Clash | `hermes` | 32.7 ± 2.2 | turn 9 / 11 | 19 | giants for four mana, searches, counterspells; slow enough for 2 |
-| 3 Clash | `wort` | 26.0 ± 2.0 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
-| 3 Clash | `satya` | 22.2 ± 2.0 | turn 7 / 8 | 18 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
-| 3 Clash | `loki` | 16.7 ± 1.8 | turn 9 / 14 | 16 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
-| 3 Clash | `alena` | 16.0 ± 1.7 | turn 7 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
-| 3 Clash | `irenicus` | 10.6 ± 1.5 | turn 9 / 11 | 9 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
-| 4 High-Power | `lightpaws` | 43.3 ± 2.1 | turn 4 / 6 | 44 | the owner's word; Serra's Sanctum (fast mana), speed |
-| 4 High-Power | `brago` | 27.4 ± 2.0 | turn 8 / 9 | 48 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
-| 4 High-Power | `alexios` | 26.0 ± 1.9 | turn 5 / 6 | 44 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 55% among the decks of bracket 3 |
-| 4 High-Power | `hapatra` | 23.2 ± 1.9 | turn 7 / 8 | 29 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
-| 4 High-Power | `shigeki` | 20.0 ± 1.7 | turn 6 / 6 | 37 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
-| 4 High-Power | `magar` | 9.6 ± 1.3 | turn 7 / 8 | 20 | the owner's word; huge spells for free; Savage Beating again and again |
+| 2 Battlecruiser | `ghalta` | 35.3 ± 2.6 | turn 6 / 8 | 25 | precon |
+| 2 Battlecruiser | `giada` | 34.3 ± 2.6 | turn 7 / 9 | 28 | precon |
+| 2 Battlecruiser | `lathliss` | 33.7 ± 2.5 | turn 7 / 9 | 31 | precon |
+| 2 Battlecruiser | `sidisi` | 26.2 ± 2.4 | turn 9 / 11 | 24 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
+| 2 Battlecruiser | `kastral` | 24.9 ± 2.3 | turn 8 / 9 | 21 | counterspells and sweepers would do in 3 |
+| 2 Battlecruiser | `sai` | 23.5 ± 2.3 | turn 7 / 9 | 19 | precon |
+| 2 Battlecruiser | `borg` | 22.1 ± 2.2 | turn 8 / 9 | 18 | precon |
+| 2 Battlecruiser | `zaffai` | 13.0 ± 1.8 | turn 8 / 10 | 15 | precon |
+| 2 Battlecruiser | `gisa` | 11.5 ± 1.7 | turn 8 / 9 | 14 | precon |
+| 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 32 | the owner's word; fast attacks, extra combats; close to 4 by strength |
+| 3 Clash | `hermes` | 35.7 ± 2.4 | turn 9 / 11 | 20 | giants for four mana, searches, counterspells; slow enough for 2 |
+| 3 Clash | `wort` | 26.9 ± 2.2 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
+| 3 Clash | `sephiroth` | 23.7 ± 2.2 | turn 6 / 8 | 15 | Farewell (a Game Changer) and the owner's word; otherwise near 2 by speed |
+| 3 Clash | `satya` | 19.9 ± 2.0 | turn 7 / 8 | 19 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
+| 3 Clash | `loki` | 17.8 ± 1.9 | turn 9 / 14 | 12 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
+| 3 Clash | `alena` | 15.5 ± 1.8 | turn 7 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
+| 3 Clash | `irenicus` | 10.9 ± 1.6 | turn 9 / 10 | 10 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
+| 4 High-Power | `vren` | 38.3 ± 2.3 | turn 9 / 12 | 45 | strength: wins 53% among the decks of bracket 3; cheap removal and a growing army of Rats, no combo, no Game Changer |
+| 4 High-Power | `lightpaws` | 36.5 ± 2.3 | turn 4 / 6 | 44 | the owner's word; Serra's Sanctum (fast mana), speed |
+| 4 High-Power | `alexios` | 26.3 ± 2.1 | turn 5 / 6 | 40 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 51% among the decks of bracket 3 |
+| 4 High-Power | `brago` | 25.8 ± 2.1 | turn 8 / 9 | 43 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
+| 4 High-Power | `hapatra` | 24.2 ± 2.0 | turn 7 / 8 | 31 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
+| 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 35 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
+| 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 19 | the owner's word; huge spells for free; Savage Beating again and again |
 
-Inside the bracket: 3,000 games each, seats rotated. Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks
-(Loki's 16% is luck with those threes: in 1,667 random pods it is 13%).
-Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago and Hapatra win late or all at once, so their median turn says little about how a game with them feels;
+Inside the bracket: 3,000 games each, seats rotated. Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
+Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago, Vren and Hapatra win late or all at once (Vren needs opponents with creatures), so their median turn says little about how a game with them feels;
 and nobody answers anything when nobody is in the way.
 ```
 python3 tools/brackets.py [DECK]            # what the rules demand, speed, a proposal, the bracket it has

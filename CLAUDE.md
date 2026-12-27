@@ -523,6 +523,7 @@
     that live by few creatures or by their graveyard: Brago 27% instead of 48, Light-Paws 32 / 48, Shigeki 17 / 32, Magar 7 / 19; Alexios, Satya, Sai and Hermes don't notice him.
   - A turn that didn't end (satya,lightpaws,magar,irenicus, seed 6054008: 690 permanents; the engine before has it too): above `MOB` permanents nobody plays anything during combat, only the `AGAIN` largest attacks and none are tried,
     without looking at the combats after it, and there is one further combat at most. A minute now instead of more than fifteen.
-  - Brackets measured again with both in the field: none changes. Vren: 53% among the threes, 37% among the fours, so 4. Sephiroth: 3 by the rules (Farewell) and by the owner's word.
+  - Brackets measured again with both in the field: none changes. Vren: 53% among the threes, 37% among the fours, so 4. Brago 55 / 24, Alexios 51 / 29, Sidisi 24% among the twos and 22% among the threes. Sephiroth: 3 by the rules (Farewell) and by the owner's word.
   - WebAssembly against the command line, 480 games: 3 end otherwise, from choices that are worth the same but for the rounding (first difference in each: which creature gets the Equipment or is cast first). Pods of older decks have as many.
   - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.
+  - 60 random pods with one of the two or both x 40 games: no crash, none that hangs.

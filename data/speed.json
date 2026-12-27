@@ -594,16 +594,16 @@
  ],
  "among": {
   "sidisi": {
-   "3": { "games": 3080, "win": 21.9, "field": "alena,gornog,hermes,irenicus,loki,satya,wort" },
-   "2": { "games": 3136, "win": 23.9, "field": "borg,ghalta,giada,gisa,kastral,lathliss,sai,zaffai" }
+   "3": { "games": 3136, "win": 21.7, "field": "alena,gornog,hermes,irenicus,loki,satya,sephiroth,wort" },
+   "2": { "games": 3136, "win": 24.1, "field": "borg,ghalta,giada,gisa,kastral,lathliss,sai,zaffai" }
   },
   "brago": {
-   "3": { "games": 3080, "win": 55.3, "field": "alena,gornog,hermes,irenicus,loki,satya,wort" },
-   "4": { "games": 3000, "win": 28.0, "field": "alexios,hapatra,lightpaws,magar,shigeki" }
+   "3": { "games": 3136, "win": 55.4, "field": "alena,gornog,hermes,irenicus,loki,satya,sephiroth,wort" },
+   "4": { "games": 3040, "win": 23.8, "field": "alexios,hapatra,lightpaws,magar,shigeki,vren" }
   },
   "alexios": {
-   "3": { "games": 3080, "win": 55.0, "field": "alena,gornog,hermes,irenicus,loki,satya,wort" },
-   "4": { "games": 3000, "win": 25.9, "field": "brago,hapatra,lightpaws,magar,shigeki" }
+   "3": { "games": 3136, "win": 51.2, "field": "alena,gornog,hermes,irenicus,loki,satya,sephiroth,wort" },
+   "4": { "games": 3040, "win": 28.6, "field": "brago,hapatra,lightpaws,magar,shigeki,vren" }
   },
   "vren": {
    "3": { "games": 3136, "win": 52.9, "field": "alena,gornog,hermes,irenicus,loki,satya,sephiroth,wort" },
