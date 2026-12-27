@@ -16,7 +16,7 @@ function deck(k) {
   [...own].forEach((c, i) => { cards[{ W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest" }[c]] = Math.floor(36 / own.length) + (i < 36 % own.length); });
   return [`f${k}`, JSON.stringify(file(lib, { name: "f", commander, partner: null, cards, colors: own }))];
 }
-let bad = 0, played = 0;
+let bad = 0, played = 0, seats = 0;
 for (let p = 0; p < pods; p++) {
   const decks = [0, 1, 2, 3].map(deck), names = decks.map((d) => d[0]), child = spawn(path.join(root, arg("exe", "target/release/podsim")), ["json"], { stdio: ["pipe", "pipe", "pipe"] });
   let err = "", wait; child.stderr.on("data", (d) => { err += d; }); const lines = readline.createInterface({ input: child.stdout }); lines.on("line", (l) => wait(l)); child.stdin.on("error", () => {});
@@ -29,6 +29,13 @@ for (let p = 0; p < pods; p++) {
     if (r === "slow" || r === null || JSON.parse(r).error) { bad++; fs.mkdirSync(path.join(root, "target/fuzz"), { recursive: true }); decks.forEach(([n, t]) => fs.writeFileSync(path.join(root, `target/fuzz/${p}-${n}.json`), t)); console.log(`pod ${p} (target/fuzz/${p}-*.json), seed ${s}: ${r === "slow" ? `more than ${slow / 1000} s` : (err.match(/panicked[^]*?(?=\nnote|$)/)?.[0] ?? r ?? err).trim().replace(/\s+/g, " ").slice(0, 300)}`); break; }
     played++;
   }
+  // one game from a person's seat, by the suggestions
+  for (let moves = [], from = 0, r; !gone && moves.length < 3000;) {
+    r = await ask({ game: { decks: names, seed: 99, seat: p % 4, moves, from } }); const o = r && r !== "slow" ? JSON.parse(r) : null;
+    if (!o || o.error) { bad++; fs.mkdirSync(path.join(root, "target/fuzz"), { recursive: true }); decks.forEach(([n, t]) => fs.writeFileSync(path.join(root, `target/fuzz/${p}-${n}.json`), t)); console.log(`pod ${p}, a person's seat, move ${moves.length}: ${r === "slow" ? "slow" : (err || o?.error || "").trim().replace(/\s+/g, " ").slice(0, 300)}`); break; }
+    if (!o.ask) { seats++; break; } if (o.ask.hint == null) { bad++; console.log(`pod ${p}: no suggestion in ${JSON.stringify(o.ask).slice(0, 300)}`); break; }
+    from = o.from + o.log.length; moves.push({ [o.ask.ask]: o.ask.hint });
+  }
   child.kill();
 }
-console.log(`${played} games of ${pods} pods, ${used.size} of ${works.length} converted cards; ${bad} pods with trouble`); process.exit(bad ? 1 : 0);
+console.log(`${played} games of ${pods} pods and ${seats} from a person's seat, ${used.size} of ${works.length} converted cards; ${bad} pods with trouble`); process.exit(bad ? 1 : 0);

@@ -29,6 +29,7 @@
   <div class="row"><button id="others">Random opponents</button><button id="shuffle">Random pod</button><label>from <select id="from" aria-label="Brackets for random opponents and random pods"></select></label></div>
   <div id="seats"></div>
   <p class="mixed dim" role="status" hidden></p>
+  <p class="holes note" hidden></p>
   <div class="row">
     <label>Game number <input id="seed" inputmode="numeric" size="8"></label>
     <label>Pilots <select id="pilot"><option value="">Quick</option><option value="mc">Monte Carlo</option></select></label>
@@ -63,15 +64,33 @@
     <label>Pilot <select id="simpilot"></select></label>
     <button id="run" class="main">Run</button><button id="halt" hidden>Stop</button></div>
   <p class="mixed dim" hidden></p>
-  <div class="row"><button id="every">Rank all decks</button><label>of <select id="tier" aria-label="Bracket of the decks to rank"></select></label></div>
   <p id="simnote" class="dim" hidden></p>
   <div id="oddsout"></div>
+  <section id="one"><h2>One deck against a field</h2>
+    <div class="row"><div id="fielddeck" class="mini"></div><span class="dim">plays each game against three others, drawn at random. Games and pilot as chosen above.</span></div>
+    <div id="fields"></div>
+    <p id="fieldnote" class="note" hidden></p></section>
+  <section id="rank"><h2>All of them</h2>
+  <div class="row"><button id="every">Rank all decks</button><label>of <select id="tier" aria-label="Bracket of the decks to rank"></select></label></div></section>
 </main>
 
 <main id="decks" class="view" hidden>
   <div id="deckpick" class="mini"></div>
   <details id="tiers"></details>
   <div id="decklist"></div>
+</main>
+
+<main id="add" class="view" hidden>
+  <div class="intro"><h1 id="addtitle">Add a deck</h1>
+  <p>Paste a list from Moxfield, Archidekt, Magic Online or anywhere else: a number and a name on each line. It stays in this browser; only the pictures are asked for, from Scryfall.</p></div>
+  <div class="two">
+    <div class="paste"><label class="up" for="list">The list</label><textarea id="list" spellcheck="false" autocomplete="off" placeholder="Commander&#10;1 Xyris, the Writhing Storm&#10;&#10;Deck&#10;1 Sol Ring&#10;1x Arcane Signet (C21) 234&#10;…"></textarea>
+      <label class="file">or a file <input type="file" id="listfile" accept=".txt,.dek,.dck,.csv,text/plain"></label>
+      <div class="row" id="leads"></div>
+      <label>Name <input id="deckname" maxlength="60"></label>
+      <div class="row"><button id="save" class="main" disabled>Save this deck</button><button id="cancel">Cancel</button></div></div>
+    <div id="report" aria-live="polite"></div>
+  </div>
 </main>
 
 <main id="synergy" class="view" hidden>
@@ -81,7 +100,7 @@
 
 <footer>
   <p>Pod Sim is unofficial Fan Content permitted under the Fan Content Policy. Not approved or endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card images from <a href="https://scryfall.com">Scryfall</a>; artists are named on each full card.</p>
-  <p><a href="https://github.com/JeppeHagedorn/edh-pod-sim">Source and how the engine works</a></p>
+  <p><a href="https://github.com/JeppeHagedorn/edh-pod-sim">Source and how the engine works</a>. The rules of cards in added decks are converted from <a href="https://github.com/Card-Forge/forge">Forge</a> (GPL-3.0).</p>
 </footer>
 <dialog id="dlg"></dialog>
 <img id="zoom" alt="" hidden>

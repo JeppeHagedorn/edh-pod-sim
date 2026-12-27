@@ -1,15 +1,21 @@
 // node tools/check_site.mjs: the built page's engine against the command line, and whole games from a human seat.
-import fs from "node:fs"; import { execFileSync } from "node:child_process";
+import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process";
 const site = JSON.parse(fs.readFileSync("site/site.json")), enc = new TextEncoder(), dec = new TextDecoder();
 const ex = (await WebAssembly.instantiate(fs.readFileSync("site/engine.wasm"), {})).instance.exports;
 const call = (r) => { const d = enc.encode(JSON.stringify(r)), p = ex.alloc(d.length); new Uint8Array(ex.memory.buffer, p, d.length).set(d); const n = ex.run(p, d.length); const o = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.out_ptr(), n))); if (o.error) throw new Error(o.error); return o; };
-call({ init: { oracle: site.oracle, maps: site.maps, decks: site.decks } });
+// a deck as somebody adds it, made by the page's own code from the page's own library: it sits in one of the pods and in some of the games below
+const { Library, build, file } = await import(path.resolve("site/deck.js")), lib = new Library({ ...Object.fromEntries(["works", "blanks", "names"].map((n) => [n, JSON.parse(fs.readFileSync(`site/library/${n}.json`))])),
+  oracle: JSON.parse(site.oracle), hand: Object.assign({}, ...site.maps.map(([, t]) => JSON.parse(t).cards)), brackets: site.brackets.rules });
+const LIST = fs.readFileSync("tools/added_deck.txt", "utf8"), added = build(lib, LIST); if (added.problems.length || !added.blank.n) throw new Error(`the added deck: ${JSON.stringify(added.problems)}, ${added.blank.n} blanks`);
+const mine = ["added", JSON.stringify(file(lib, added))]; fs.mkdirSync("target", { recursive: true }); fs.writeFileSync("target/added.json", mine[1]);
+{ const n = call({ init: { oracle: site.oracle, maps: site.maps, decks: [...site.decks, mine] } }), l = n.cards.filter((c) => c[7]).length; if (l !== added.blank.cards.length) throw new Error(`${l} blanks in the engine, ${added.blank.cards.length} on the page`); console.log(`added deck: ${added.exact.n} cards work exactly, ${added.near.n} nearly, ${added.blank.n} are blanks; ${n.subtypes} of 128 subtypes`); }
 const decks = site.decks.map((d) => d[0]); let bad = 0;
 // every deck sits in two of the pods
 const N0 = decks.length, pods = Array.from({ length: Math.ceil(N0 / 2) }, (_, k) => [0, 1, 3, 6].map((j) => decks[(2 * k + j) % N0]));
+pods.push(["added", decks[0], decks[5], decks[9]]);
 for (const pod of pods) {
   const n = 40;
-  execFileSync("target/release/podsim", ["run", pod.join(), "-n", n, "--seed", 1, "--csv", "site/check.csv"]);
+  execFileSync("target/release/podsim", ["run", pod.map((s) => s === "added" ? "target/added.json" : s).join(), "-n", n, "--seed", 1, "--csv", "site/check.csv"]);
   const csv = fs.readFileSync("site/check.csv", "utf8").trim().split("\n").slice(1).map((l) => l.split(",").map(Number));
   const t = Date.now(), web = call({ sim: { decks: pod, seed: 1, n } }).games, ms = Date.now() - t;
   const diff = web.filter((g, i) => g[1] + 1 !== csv[i][1] || g[2] !== Math.ceil(csv[i][2] / 4)).length; bad += diff;

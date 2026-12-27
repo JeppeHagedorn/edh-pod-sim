@@ -1,0 +1,83 @@
+// node tools/test_deck.mjs: lists as people paste them, broken ones too, against the library (web/deck.js, data/library).
+import assert from "node:assert/strict"; import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath } from "node:url";
+import { library } from "./deck.mjs"; import { build, demands, file, key, listed, read, slug } from "../web/deck.js";
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), lib = library(), json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
+let n = 0; const test = (name, f) => { f(); n++; };
+const SAI = json("data/decks/sai.json"), rest = Object.entries(SAI.cards), says = (d) => d.problems.map((p) => p.text).join(" | ");
+const list = (line = (n, k) => `${k} ${n}`) => rest.map(([n, k]) => line(n, k)).join("\n");
+const same = (d) => { assert.equal(d.commander, SAI.commander); assert.deepEqual(Object.fromEntries(Object.entries(d.cards).sort()), Object.fromEntries(rest.sort())); assert.equal(says(d), ""); assert.equal(d.size, 100); };
+
+// ---- the ways lists are written
+test("commander first", () => same(build(lib, `1 ${SAI.commander}\n${list()}`)));
+test("sections", () => same(build(lib, `Commander\n1 ${SAI.commander}\n\nDeck\n${list()}\n\nSideboard\n1 Lightning Bolt`)));
+test("a section for the commander alone", () => same(build(lib, `Commander\n1 ${SAI.commander}\n\n${list()}`)));
+test("Moxfield", () => same(build(lib, `1 ${SAI.commander} (C21) 12 *F*\n${list((n, k) => `${k} ${n} (PLST) M19-${k} *F*`)}\n\nSIDEBOARD:\n1 Lightning Bolt (2XM) 117`)));
+test("Archidekt", () => same(build(lib, `${list((n, k) => `${k}x ${n} (c21) 263 [Ramp,Draw] ^Have,#37d67a^`)}\n1x ${SAI.commander} (m19) 69 *F* [Commander{top}]\n1x Lightning Bolt (2xm) 117 [Maybeboard{noDeck}{noPrice},Ramp]`)));
+test("Archidekt by category", () => same(build(lib, `Commander (1)\n1x ${SAI.commander}\n\nMy Ramp (20)\n${list((n, k) => `${k}x ${n}`)}\n\nMaybeboard (1)\n1x Lightning Bolt`)));
+test("Magic Online: the commander in the sideboard", () => { same(build(lib, `${list()}\n\n1 ${SAI.commander}`)); same(build(lib, `${list()}\n\nSIDEBOARD:\n1 ${SAI.commander}`)); same(build(lib, `${list()}\nSB: 1 ${SAI.commander}`)); });
+test("Magic Online's file", () => same(build(lib, `<?xml version="1.0"?><Deck><NetDeckID>0</NetDeckID>${rest.map(([n, k]) => `<Cards CatID="1" Quantity="${k}" Sideboard="false" Name="${n.replace(/&/g, "&amp;").replace(/'/g, "&apos;")}" />`).join("\n")}<Cards CatID="2" Quantity="1" Sideboard="true" Name="${SAI.commander}" /></Deck>`)));
+test("Arena", () => { const d = build(lib, `About\nName My Thopters\n\nCommander\n1 ${SAI.commander} (M19) 69\n\nDeck\n${list((n, k) => `${k} ${n} (M19) 1`)}`); same(d); assert.equal(d.name, "My Thopters"); });
+test("Forge", () => { const d = build(lib, `[metadata]\nName=Keen\nSet=FDC\n[Commander]\n1 ${SAI.commander}|M19|1\n[Main]\n${list((n, k) => `${k} ${n}|M19+|1`)}`); same(d); assert.equal(d.name, "Keen"); });
+test("marks behind the name", () => { same(build(lib, `${list()}\n1x ${SAI.commander} *CMDR*`)); same(build(lib, `//Main\n${list((n, k) => `${k} [C21#263] ${n}`)}\n1 ${SAI.commander} # !Commander`)); });
+test("no numbers, Windows line ends, tabs, any case", () => same(build(lib, `${SAI.commander}\r\n${rest.map(([n, k]) => k > 1 ? `${k}\t${n.toUpperCase()}` : n.toLowerCase()).join("\r\n")}`)));
+test("one alphabet, no word about the commander: a guess, by the colours", () => { const d = build(lib, [...rest.map(([n, k]) => `${k} ${n}`), `1 ${SAI.commander}`].sort((a, b) => a.slice(2) < b.slice(2) ? -1 : 1).join("\n")); assert.ok(d.guess && d.leads.includes(SAI.commander)); assert.equal(build(lib, "1 Lightning Bolt\n1 Padeem, Consul of Innovation\n1 Satya, Aetherflux Genius\n96 Island\n1 Plains").commander, "Satya, Aetherflux Genius"); });
+test("headings of kinds", () => same(build(lib, `Commander\n1 ${SAI.commander}\nCreatures (20)\n${list()}\nLands: 0`)));
+
+// ---- names
+test("other names of cards", () => {
+  for (const [a, b] of [["Lim-Dul's Vault", "Lim-Dûl's Vault"], ["Jotun Grunt", "Jötun Grunt"], ["Aether Vial", "Aether Vial"], ["Æther Vial", "Aether Vial"], ["sol ring", "Sol Ring"], ["Fire // Ice", "Fire"], ["Fire/Ice", "Fire"], ["Fire / Ice", "Fire"], ["Ice", "Fire"], ["Insectile Aberration", "Delver of Secrets"],
+    ["Brazen Borrower // Petty Theft", "Brazen Borrower"], ["Krobus", "Academy Manufactor"], ["Snow-Covered Island", "Snow-Covered Island"], ["Wastes", "Wastes"], ["Urza’s Saga", "Urza's Saga"], ["Sol  Ring", "Sol Ring"]]) assert.equal(lib.find(a), b, a);
+  assert.equal(lib.find("No Such Card At All"), undefined);
+});
+test("an apostrophe as word processors write it", () => assert.equal(build(lib, "1 Sai, Master Thopterist\n1 Urza’s Saga").cards["Urza's Saga"], 1));
+test("two names never share a key by accident", () => { const k = new Map(); let l = []; for (const n of [...Object.keys(lib.works), ...Object.keys(lib.blanks)]) { if (k.has(key(n))) l.push([k.get(key(n)), n]); k.set(key(n), n); } assert.deepEqual(l.map((x) => x.join()), ["Wasteland,Waste Land"]); assert.equal(lib.find("Wasteland"), "Wasteland"); });
+
+// ---- commanders
+const forests = "\n98 Forest", pair = (a, b, more = "") => build(lib, `Commander\n1 ${a}\n1 ${b}\n\nDeck\n98 ${more || "Wastes"}`);
+test("two partners", () => {
+  for (const [a, b] of [["Alena, Kessig Trapper", "Gilanra, Caller of Wirewood"], ["Pir, Imaginative Rascal", "Toothy, Imaginary Friend"], ["Wilson, Refined Grizzly", "Raised by Giants"], ["The Tenth Doctor", "Rose Tyler"]]) { const d = pair(a, b); assert.equal(says(d), "", `${a} + ${b}`); assert.deepEqual([d.commander, d.partner, d.size], [a, b, 100]); }
+  for (const [a, b] of [["Pir, Imaginative Rascal", "Alena, Kessig Trapper"], ["Sai, Master Thopterist", "Alena, Kessig Trapper"], ["Wilson, Refined Grizzly", "Rose Tyler"]]) assert.match(says(pair(a, b)), /aren’t partners/, `${a} + ${b}`);
+  const d = build(lib, `1 Alena, Kessig Trapper\n1 Gilanra, Caller of Wirewood${forests}`); assert.deepEqual([d.commander, d.partner], ["Alena, Kessig Trapper", "Gilanra, Caller of Wirewood"]);
+});
+test("a commander chosen by hand", () => { const d = build(lib, `1 ${SAI.commander}\n1 Alena, Kessig Trapper${forests}`, { commander: ["Alena, Kessig Trapper"] }); assert.equal(d.commander, "Alena, Kessig Trapper"); assert.equal(d.cards[SAI.commander], 1); assert.equal(d.size, 100); });
+
+// ---- ten kinds of broken input: a plain word about each, never an exception
+const broken = [
+  ["nothing", "", /No cards in this text/, true],
+  ["a letter to a friend", "Hi there,\nthis is my new deck!\nSee you on Friday", /No cards in this text/, true],
+  ["no commander", "1 Sol Ring\n99 Forest", /No commander/, true],
+  ["short", `Commander\n1 ${SAI.commander}\n\nDeck\n60 Island`, /61 cards: 39 are missing/, false],
+  ["much too long", `Commander\n1 ${SAI.commander}\n\nDeck\n500 Island`, /501 cards: 401 too many/, true],
+  ["a name with a slip, and one that doesn't exist", `Commander\n1 ${SAI.commander}\n\nDeck\n1 Sol Rign\n1 Xqzzt the Unprinted\n97 Island`, /2 names we don’t know: “Sol Rign” and “Xqzzt the Unprinted”/, false],
+  ["outside the colours", `Commander\n1 ${SAI.commander}\n\nDeck\n1 Lightning Bolt\n1 Swamp\n97 Island`, /Outside the commander’s colours \(blue\): Lightning Bolt and Swamp/, false],
+  ["banned", `Commander\n1 ${SAI.commander}\n\nDeck\n1 Black Lotus\n1 Tinker\n97 Island`, /Banned in Commander: Black Lotus and Tinker/, false],
+  ["two copies", `Commander\n1 ${SAI.commander}\n\nDeck\n2 Sol Ring\n97 Island`, /More than one copy of Sol Ring/, false],
+  ["three commanders", `Commander\n1 ${SAI.commander}\n1 Alena, Kessig Trapper\n1 Gilanra, Caller of Wirewood\n\nDeck\n97 Wastes`, /3 commanders/, true],
+  ["a commander that can't be one", `Commander\n1 Sol Ring\n\nDeck\n99 Wastes`, /Sol Ring can’t be a commander/, false],
+  ["a page of HTML", `<!DOCTYPE html><html><body><p>${"x".repeat(9000)}</p></body></html>`, /No cards|No commander/, true],
+  ["numbers of all sizes", `Commander\n1 ${SAI.commander}\n\nDeck\n0 Sol Ring\n99999999999999999999 Island\n-3 Forest`, /too many/, true],
+];
+for (const [name, text, want, stop] of broken) test(name, () => { const d = build(lib, text); assert.match(says(d), want); assert.equal(d.stop, stop, says(d)); });
+test("what may be meant", () => assert.ok(build(lib, broken[5][1]).unknown[0].like.includes("Sol Ring")));
+test("any number of Rats, seven Dwarves", () => { const d = (t) => says(build(lib, `Commander\n1 Vren, the Relentless\n\nDeck\n${t}`)); assert.equal(d("30 Relentless Rats\n69 Swamp"), ""); assert.match(build(lib, "Commander\n1 Magda, Brazen Outlaw\n\nDeck\n8 Seven Dwarves\n91 Mountain").problems[0].text, /More than one/); });
+
+// ---- the deck file, the link's name, the brackets
+test("the same deck has the same name everywhere", () => { const a = build(lib, `1 ${SAI.commander}\n${list()}`), b = build(lib, `${rest.toReversed().map(([n, k]) => `${k}x ${n}`).join("\n")}\n1 ${SAI.commander} *CMDR*`); assert.equal(slug(a), slug(b)); assert.match(slug(a), /^my[0-9a-z]{11}$/); same(build(lib, listed(a))); });
+test("blanks", () => {
+  const e = (n) => lib.blanks[n][6]; for (const [n, c] of Object.entries(lib.blanks)) { assert.ok(c[6].blank && lib.why[c[7]], n); if (/Creature/.test(c[1])) assert.match(c[2], /^-?\d+\/[1-9]\d*$/, n); }
+  const l = Object.entries(lib.blanks).filter(([, c]) => /\bLand\b/.test(c[1])); assert.ok(l.filter(([, c]) => c[6].mana).length > l.length * .7, `${l.filter(([, c]) => c[6].mana).length} of ${l.length} blank lands make mana`); assert.ok(e(l[0][0]));
+});
+test("the brackets are those of tools/brackets.py", () => {
+  const of = JSON.parse(execFileSync("python3", ["-c", "import sys, json; sys.path.insert(0, 'tools')\nfrom brackets import rules, shown\nprint(json.dumps({s: rules(s) for s in shown('.')}))"], { cwd: root }));
+  for (const [s, r] of Object.entries(of)) { const d = demands(lib, json(`data/decks/${s}.json`)); assert.deepEqual([d.floor, d.why, d.changers], [r.floor, r.why, r.changers], s); }
+});
+const exe = ["target/release/podsim", "target/quick/podsim"].map((x) => path.join(root, x)).find((x) => fs.existsSync(x));
+if (exe) test("an added deck plays, and the others' games stay the same with it loaded", () => {
+  const d = build(lib, "Commander\n1 Hazel of the Rootbloom\n\nDeck\n1 Chatterfang, Squirrel General\n1 Academy Manufactor\n1 Explore\n1 Deep Forest Hermit\n1 Moonstone Eulogist\n1 Raging Ravine\n40 Forest\n53 Swamp"), t = JSON.stringify(file(lib, d));
+  const ask = (...r) => execFileSync(exe, ["json"], { input: r.map((x) => JSON.stringify(x)).join("\n") + "\n", maxBuffer: 1e9 }).toString().trim().split("\n").map((l) => { const o = JSON.parse(l); if (o.error) throw new Error(o.error); return o; });
+  const maps = fs.readdirSync(path.join(root, "data/cards")).map((f) => [f, fs.readFileSync(path.join(root, "data/cards", f), "utf8")]), oracle = fs.readFileSync(path.join(root, "data/oracle.json"), "utf8"), decks = ["sai", "wort", "giada", "vren"].map((s) => [s, fs.readFileSync(path.join(root, `data/decks/${s}.json`), "utf8")]);
+  const sim = { sim: { decks: decks.map((x) => x[0]), seed: 1, n: 12 } }, [, a] = ask({ init: { oracle, maps, decks } }, sim), [i, b, c] = ask({ init: { oracle, maps, decks: [...decks, ["mine", t]] } }, sim, { sim: { decks: ["mine", "sai", "wort", "giada"], seed: 1, n: 12 } });
+  assert.deepEqual(a, b); assert.equal(c.games.length, 12);
+  assert.deepEqual(i.cards.filter((x) => x[7]).map((x) => x[0]).sort(), Object.keys(d.cards).concat(d.commander).filter((n) => lib.card(n).state === "blank").sort());
+});
+console.log(`${n} tests of lists, names, commanders, brackets: all well${exe ? "" : " (no engine built: nothing played)"}`);

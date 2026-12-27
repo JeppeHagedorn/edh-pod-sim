@@ -11,7 +11,7 @@ After a new version of Forge or of tools/from_forge.py: run the first one, then 
 Entries made by hand (data/cards) always go first: those cards are in here only with their colours and what a deck builder has to know.
 
 data/library/works.json   cards that tools/from_forge.py converts and the engine reads: [cost, type, "power/toughness", text, colour identity, about, entry];
-                          entry 0: made by hand, facts in data/oracle.json; null: needs none. And the tokens they make.
+                          entry 0: made by hand, facts in data/oracle.json if they are there; null: needs none. And the tokens they make.
 data/library/blanks.json  the others: [cost, type, "power/toughness", 0, colour identity, about, entry, reason]; the entry says what is left of it (`blank`)
 data/library/names.json   other names -> name (other faces, names in other worlds), the banned cards, pictures of tokens
 about (0: nothing): c can be a commander, n any number of copies, p kind of partner, x takes an extra turn, l may be mass land denial (as tools/brackets.py asks)
@@ -122,6 +122,17 @@ def blank(f, forge):
     return e
 
 
+def facts(f):
+    """[cost, type, size] of a face; a cost that the engine can't take becomes a plain number."""
+    try: cost = braces(f.get("ManaCost", ""))
+    except Refuse: cost = "{%d}" % mv(f["ManaCost"])
+    try: engine_cost(cost)
+    except Refuse: cost = "{%d}" % mv(f["ManaCost"])
+    kinds = [w for w in f["Types"].split() if w in ("Legendary", "Basic", "Snow", "Creature", "Land", "Artifact", "Enchantment", "Planeswalker", "Instant", "Sorcery", "Battle", "Kindred", "World")]
+    subs = [w for w in f["Types"].split() if w not in kinds]
+    return [cost, " ".join(kinds) + (" — " + " ".join(subs) if subs else ""), body(f)]
+
+
 def mv(cost):
     return sum(int(t) if t.isdigit() else 0 if t in ("X", "no", "cost") else 1 for t in cost.split())
 
@@ -132,6 +143,24 @@ def body(f):
     p, t = (x.strip() for x in f["PT"].split("/")); n = lambda x: int(x) if re.fullmatch(r"-?\d+", x) else None
     if n(p) is None or n(t) is None or n(t) <= 0: v = str(max(1, mv(f.get("ManaCost", "")))); return f"{v}/{v}"
     return f"{p}/{t}"
+
+
+def worth(e, o):
+    """The pilot's value of having a permanent on the battlefield, for a card that nobody has looked at. The engine's own default only counts
+    abilities; this is a fit (ridge regression) of the values that were written by hand for 587 permanents: 1.1 off on average, the default 1.45."""
+    if re.search(r"\b(Land|Instant|Sorcery)\b", o["type"]) or not any(k in e for k in ("trig", "act", "stat", "less", "equip", "enter_with")): return None
+    at = lambda x: x.get("zone", "battlefield") == "battlefield"
+    n = sum(int(t) if t.isdigit() else t != "X" for t in re.findall(r"\{([^}]+)\}", o["cost"]))
+    d = 0.0
+    for t in e.get("trig", []):
+        d += {"enter_self": 0, "cast_self": 0, "die_self": 0.7, "targeted": 0.7, "block": 0.7, "grave_self": 0.7, "unblocked": 0.7, "excess": 0.7, "upkeep": 3, "attack_self": 1.5, "hit_self": 1.5}.get(t["on"], 2)
+    d += sum(not a.get("sac") and not a.get("combat") and at(a) for a in e.get("act", [])) + 2 * sum("f" in s and at(s) for s in e.get("stat", []))
+    if "less" in e or "enter_with" in e: d += 1.5
+    aura = "aura" in e.get("equip", {})
+    if "equip" in e and not aura: d += 1
+    does = [x.get("do") for t in e.get("trig", []) if t["on"] not in ("enter_self", "cast_self") for x in t.get("do", [])]
+    v = 0.5 + (0.3 if "Creature" in o["type"] else 0.5) * n + 0.4 * d - aura - 0.9 * sum(t["on"] in ("enter_self", "cast_self") for t in e.get("trig", [])) + 0.45 * does.count("draw") + 0.4 * does.count("token")
+    return round(min(8, max(0, v)), 1)
 
 
 def engine(req):
@@ -156,6 +185,8 @@ def make(root):
             if x.get("Name"): other.setdefault(x["Name"].strip(), n)
         col, ab = identity(faces), about(faces)
         if n in ours: works[n] = ["", "", "", "", col, ab, 0]; continue
+        # (made by hand, but no deck here has had it: the facts are Forge's)
+        if n in hand: works[n] = [*facts(f), f.get("Oracle", "").replace("\\n", "\n"), col, ab, 0]; continue
         try: e, o = forge.convert(n) if forge.script(n) == text else forge._convert(n, text)
         except Refuse as x: no[n] = x
         except Exception as x: no[n] = Refuse("unexpected form", repr(x))
@@ -174,13 +205,7 @@ def make(root):
     tokens = {n: t for n, t in forge.new.items() if n not in bad}
     out = {}
     for n, (f, col, ab) in sorted(blanks.items()):
-        try: cost = braces(f.get("ManaCost", ""))
-        except Refuse: cost = "{%d}" % mv(f["ManaCost"])
-        try: engine_cost(cost)
-        except Refuse: cost = "{%d}" % mv(f["ManaCost"])
-        kinds = [w for w in f["Types"].split() if w in ("Legendary", "Basic", "Snow", "Creature", "Land", "Artifact", "Enchantment", "Planeswalker", "Instant", "Sorcery", "Battle", "Kindred", "World")]
-        subs = [w for w in f["Types"].split() if w not in kinds]
-        out[n] = [cost, " ".join(kinds) + (" — " + " ".join(subs) if subs else ""), body(f), 0, col, ab, blank(f, forge), why(no[n])]
+        out[n] = [*facts(f), 0, col, ab, blank(f, forge), why(no[n])]
     # cards of ours that Forge doesn't have
     for n in sorted(set(ours) - set(works) - set(out)):
         o = ours[n]; f = dict(Name=n, ManaCost=re.sub(r"[{}]", " ", o.get("cost", "")), Types=o["type"].replace("— ", ""), Oracle=o.get("text", ""), K=[])
@@ -196,7 +221,7 @@ def make(root):
     banned = re.search(r"^Banned:(.*)$", (forge.root / "forge-gui/res/formats/Casual/Commander.txt").read_text(encoding="utf-8"), re.M)[1].split("; ")
     keys = {key(n) for n in [*works, *out]}
     names = {k: v for k, v in other.items() if key(k) not in keys}
-    return dict(sorted(works.items())), out, {n: tokens[n] for n in sorted(used)}, dict(sorted(names.items())), sorted(b.strip() for b in banned), commit
+    return dict(sorted(works.items())), out, {n: tokens[n] for n in sorted(used)}, dict(sorted(names.items())), sorted(b.strip() for b in banned if b.strip() in works or b.strip() in out), commit   # (conspiracies are no cards of a deck)
 
 
 def engine_cost(c):
@@ -262,6 +287,8 @@ def worlds():
             for f in (c, *c.get("card_faces", [])[:1]):
                 if f.get("flavor_name"): out[f["flavor_name"].split(" // ")[0]] = n
         url = d.get("next_page")
+    cards = read("works").get("cards", {}) | read("blanks").get("cards", {})
+    if cards: out = {k: n for k, n in out.items() if n in cards}   # (tokens have such names, too)
     if len(out) < 100: sys.exit(f"only {len(out)} names: not taken over")
     write_names(read("names") | dict(worlds=dict(sorted(out.items())))); print(len(out), "names")
 

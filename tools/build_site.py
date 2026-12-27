@@ -20,12 +20,20 @@ for s, t in decks:
     d, floor = json.loads(t), rules(s)["floor"]
     if refused(s, d, floor): raise SystemExit(f"{s}: {refused(s, d, floor)} (tools/brackets.py {s})")
     if conflict(s, floor): print(f"{s}: {conflict(s, floor)}; the owner's word stands")
+    if d.get("kind") not in ("precon", "playgroup"): raise SystemExit(f'{s}: "kind" is "precon" or "playgroup"')
 b = json.loads((ROOT / "data/brackets.json").read_text())
-brackets = dict(source=b["source"], brackets=[{k: x[k] for k in ("n", "name", "about")} for x in b["brackets"]], changers=[c.split(" // ")[0] for c in b["game_changers"]["cards"]])
-(out / "site.json").write_text(json.dumps(dict(oracle=(ROOT / "data/oracle.json").read_text(), maps=data("cards"), decks=decks, images=images, brackets=brackets, synergy={k: json.loads(t) for k, t in data("synergy") if k in shown(ROOT)})))
-version = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(out.iterdir()))).hexdigest()[:12]
+# the library of converted cards: loaded only when somebody adds a deck
+(out / "library").mkdir()
+lib = [(ROOT / f"data/library/{n}.json").read_bytes() for n in ("works", "blanks", "names")]
+for n, t in zip(("works", "blanks", "names"), lib): (out / f"library/{n}.json").write_bytes(t)
+brackets = dict(source=b["source"], brackets=[{k: x[k] for k in ("n", "name", "about")} for x in b["brackets"]], changers=[c.split(" // ")[0] for c in b["game_changers"]["cards"]],
+                # what a deck that somebody adds is judged by (`demands` in web/deck.js)
+                rules=dict(brackets=[{k: x[k] for k in ("n", "game_changers", "fast_mana", "two_card_combos", "extra_turns")} for x in b["brackets"]], game_changers=dict(cards=b["game_changers"]["cards"]),
+                           combos=dict(decks={s: [{k: c[k] for k in ("cards", "intended", "needs") if k in c} for c in l] for s, l in b["combos"]["decks"].items()})))
+(out / "site.json").write_text(json.dumps(dict(oracle=(ROOT / "data/oracle.json").read_text(), maps=data("cards"), decks=decks, images=images, library=hashlib.sha256(b"".join(lib)).hexdigest()[:12], brackets=brackets, synergy={k: json.loads(t) for k, t in data("synergy") if k in shown(ROOT)})))
+version = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(out.rglob("*")) if p.is_file())).hexdigest()[:12]
 page = (out / "index.html").read_text()
 for f in ("app.js", "style.css"): assert f'"{f}"' in page; page = page.replace(f'"{f}"', f'"{f}?v={version}"')
 (out / "index.html").write_text(page)
 (out / "version.txt").write_text(version)
-print({p.name: f"{p.stat().st_size // 1024} KB" for p in out.iterdir()})
+print({p.name: f"{p.stat().st_size // 1024} KB" for p in out.rglob("*") if p.is_file()})

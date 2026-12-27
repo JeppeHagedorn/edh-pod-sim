@@ -92,6 +92,8 @@ const ANY: (i32, i32) = (-1_000_000, 1_000_000);
 static SUBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// More of them were asked for than there are bits: whoever reads a mapping looks at it (`too_many`).
 static OVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// How many of the 128 are taken.
+pub fn subtypes() -> usize { SUBS.lock().unwrap().len() }
 fn too_many() -> bool { OVER.swap(false, std::sync::atomic::Ordering::Relaxed) }
 /// The names of these creature types.
 pub fn sub_names(k: u128) -> Vec<String> {
@@ -3367,7 +3369,8 @@ impl Db {
         let mut read = |n: &String, v: serde_json::Value, tokens: Option<&BTreeMap<String, TokenDef>>| {
             // each by itself: the bits for the subtypes are for the cards that are loaded together
             let r = serde_json::from_value::<Rules>(v).map_err(|e| e.to_string());
-            SUBS.lock().unwrap().truncate(start);
+            // (only when they are running out: another thread may be using them)
+            { let mut v = SUBS.lock().unwrap(); if v.len() > 110 { v.truncate(start) } }
             let e = if too_many() { Some("too many subtypes".into()) } else { r.map_or_else(Some, |r| tokens.and_then(|t| lacks(&r, t))) };
             if let Some(e) = &e { out.push((n.clone(), e.clone())) }
             e.is_none()

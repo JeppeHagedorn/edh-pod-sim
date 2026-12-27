@@ -10,7 +10,7 @@ export class Library {
   constructor({ works, blanks, names, oracle, hand, brackets }) {
     Object.assign(this, { works: works.cards, tokens: works.tokens, blanks: blanks.cards, why: blanks.why, names, oracle, hand, brackets, forge: works.forge });
     this.index = new Map();
-    for (const l of [names.worlds, names.faces]) for (const [a, n] of Object.entries(l)) this.index.set(key(a), n);
+    for (const l of [names.worlds, names.faces]) for (const [a, n] of Object.entries(l)) if (this.works[n] ?? this.blanks[n]) this.index.set(key(a), n);
     for (const l of [this.blanks, this.works]) for (const n in l) this.index.set(key(n), n);
     this.banned = new Set(names.banned);
   }
@@ -29,7 +29,7 @@ export class Library {
   /** Names that look like this one, the nearest first. */
   like(s) {
     const k = key(s); if (k.length < 3) return [];
-    const near = [], most = Math.max(1, Math.min(4, Math.floor(k.length / 4)));
+    const near = [], most = k.length < 5 ? 1 : Math.max(2, Math.min(4, Math.floor(k.length / 4)));
     for (const [x, n] of this.index) {
       if (x.length > 6 && k.length > 4 && x.startsWith(k)) { near.push([1 + (x.length - k.length) / 100, n]); continue; }
       if (Math.abs(x.length - k.length) > most) continue;
@@ -87,7 +87,7 @@ export function read(text, known = () => false) {
     }
     if (!t) { odd.push(raw.trim()); continue; }
     fresh = false;
-    lines.push({ n, name: t, lead, out, side, block });
+    lines.push({ n, name: t, lead, out, side, block: out ? "side" : block });
   }
   return { name, lines, odd };
 }
