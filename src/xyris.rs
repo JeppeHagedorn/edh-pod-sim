@@ -32,7 +32,7 @@ impl Game {
 
     /// "You may cast it": a suspended wheel stays in exile if it would do more harm than good (it can empty the libraries).
     pub(super) fn wheel_wanted(&mut self, p: u8, card: CardId) -> bool {
-        if !matches!(self.def(card).r.spell.first(), Some(Fx::WheelAll { .. })) { return true }
+        if !matches!(self.def(card).r.spell.first(), Some(Fx::WheelAll { .. })) || self.only_sorcery_timing(p) { return true }
         let title = self.titled(p, || format!("Cast {}?", self.def(card).name));
         self.ask_each(p, &title, Some(card), 2, |_, k| yes_no(k), |g, k| if k == 0 { g.cast_free(p, card, p, After::Graveyard, false, false); g.settle() }) == 0
     }
@@ -292,7 +292,7 @@ impl Game {
                 for q in all { say!(self, "    {} draws {n}", self.name(q)); self.draw(q, n) }
             }
             Fx::HandUnder { who } => for q in self.players(who, c) {
-                let mut hand = std::mem::take(&mut self.pl[q as usize].hand);
+                let mut hand = self.unseen(q, |g| std::mem::take(&mut g.pl[q as usize].hand));
                 let n = hand.len() as i32;
                 self.call_home(q, &mut hand);
                 self.to_bottom(q, hand);
@@ -305,7 +305,7 @@ impl Game {
                 let Some(h) = at(self) else { return };
                 let a = Action::Cast(From::Hand(h), 1);
                 self.wondrous = true;
-                if self.may_cast(me, card, None) && self.choice_ok(me, card, From::Hand(h), 1) && self.can_pay(me, &self.spell_cost(me, card, From::Hand(h), 1), Some(&self.card_view(card, me)), 0) {
+                if !self.only_sorcery_timing(me) && self.may_cast(me, card, None) && self.choice_ok(me, card, From::Hand(h), 1) && self.can_pay(me, &self.spell_cost(me, card, From::Hand(h), 1), Some(&self.card_view(card, me)), 0) {
                     let title = self.titled(me, || format!("Cast {} for its miracle cost?", self.def(card).name));
                     if self.ask_each(me, &title, Some(card), 2, |_, k| no_yes(k), |g, k| if k == 1 { g.act(me, a) }) == 1 { self.act(me, a) }
                 }

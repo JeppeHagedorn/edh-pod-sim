@@ -640,3 +640,284 @@ fn removal_waits_for_vren() {
     t.0.pl[0].cmd_zone = false;
     assert_eq!(t.0.too_soon(0, &t.0.probe()), 0.0);
 }
+const TALION: &str = "Talion, the Kindly Lord";
+fn number(t: &T) -> i32 { t.0.bf.iter().find(|m| m.card == t.c(TALION)).unwrap().number }
+/// What the seat is asked last, as text from "hint" on.
+fn hint(t: &T) -> String {
+    let s = format!("{:?}", t.0.human.as_ref().unwrap().ask);
+    s[s.rfind("hint").unwrap()..].to_string()
+}
+#[test]
+fn the_number_tells_nothing_hidden() {
+    // creatures that lie face down
+    let down = |real: &str, seat: bool| {
+        let mut t = v(DUAL);
+        for p in 1..4 {
+            t.0.pl[p as usize].cmd_zone = false;
+            for _ in 0..4 {
+                let id = t.put(p, "Disguised 2/2", 1);
+                let (r, i) = (t.c(real), t.0.idx(id).unwrap());
+                t.0.bf[i].orig = Some(r);
+            }
+        }
+        if seat {
+            t.hand(0, TALION);
+            super::seat::seated(&mut t, &[]);
+            t.0.act(0, Action::Cast(From::Hand(0), 0));
+            t.0.settle();
+            return hint(&t);
+        }
+        play(&mut t, TALION, 0);
+        number(&t).to_string()
+    };
+    for seat in [false, true] {
+        let a = down("Coveted Falcon", seat);
+        for real in ["Scourge of Valkas", "Utvara Hellkite", "Mind Stone"] { assert_eq!(down(real, seat), a) }
+    }
+    // what Doomsday Excruciator exiled face down
+    let gone = |real: &str| {
+        let mut t = v(DUAL);
+        let r = t.c(real);
+        for p in 1..4 { t.0.pl[p].library = vec![r; 60]; }
+        t.0.active = 1;
+        t.put(1, "Swamp", 6);
+        t.hand(1, "Doomsday Excruciator");
+        t.0.act(1, Action::Cast(From::Hand(0), 0));
+        t.0.settle();
+        t.0.active = 0;
+        assert!(t.0.pl[2].gone.len() > 40);
+        play(&mut t, TALION, 0);
+        number(&t)
+    };
+    let a = gone("Mountain");
+    for real in ["Utvara Hellkite", "Scourge of Valkas"] { assert_eq!(gone(real), a) }
+    // but what everybody has seen counts
+    let mut t = v(DUAL);
+    for p in 1..4 { grave(&mut t, p, &["Utvara Hellkite"; 9]) }
+    play(&mut t, TALION, 0);
+    assert!([6, 8].contains(&number(&t)));
+}
+#[test]
+fn no_number_without_abilities() {
+    let mut t = v(DUAL);
+    t.put(1, "Dress Down", 1);
+    play(&mut t, TALION, 0);
+    assert_eq!(number(&t), 0);
+}
+/// How player 0 rates the plays with this card, to three places, if the others hold `other` (their libraries hold the rest of `both`).
+fn rated(pod: &str, card: &str, other: &str, both: &[&str], set: &dyn Fn(&mut T)) -> Vec<String> {
+    let mut t = T::of(pod);
+    for p in 0..4 { t.0.pl[p].hand.clear() }
+    for l in ["Swamp", "Island", "Mountain"] { t.put(0, l, 5); }
+    for p in 1..4u8 {
+        t.put(p, "Scourge of Valkas", 1);
+        let mut rest: Vec<CardId> = both.iter().flat_map(|n| vec![t.c(n); 10]).collect();
+        for _ in 0..4 {
+            t.hand(p, other);
+            let c = t.c(other);
+            let k = rest.iter().position(|&x| x == c).unwrap();
+            rest.remove(k);
+        }
+        t.0.pl[p as usize].library = rest;
+    }
+    t.hand(0, card);
+    set(&mut t);
+    let a = t.0.actions(0, false);
+    t.0.ranked(0, a).into_iter().map(|x| format!("{:.3} {:?}", x.0, x.1)).collect()
+}
+#[test]
+fn nobody_sees_the_hands_it_empties() {
+    // the libraries are the same but for the order: only what the others hold differs
+    const BOTH: [&str; 3] = ["Mountain", "Utvara Hellkite", "Chaos Warp"];
+    let none = |_: &mut T| {};
+    let rankle = |t: &mut T| { t.put(0, "Rankle, Master of Pranks", 1); };
+    let voids = |t: &mut T| { t.put(0, "Dauthi Voidwalker", 1); };
+    for (card, set) in [("Windfall", &none as &dyn Fn(&mut T)), ("Windfall", &voids), ("Windfall", &rankle), ("Reforge the Soul", &none), ("Plaguecrafter", &none), ("Rankle, Master of Pranks", &none)] {
+        let all = BOTH.map(|o| {
+            let mut v = rated("vren", card, o, &BOTH, &|t: &mut T| {
+                set(t);
+                // (what is drawn is the same as well)
+                for p in 1..4 { let c = t.c("Mind Stone"); t.0.pl[p].library.extend([c; 12]); }
+            });
+            v.sort();
+            v
+        });
+        assert!(!all[0].is_empty());
+        assert_eq!(all[0], all[1], "{card}");
+        assert_eq!(all[0], all[2], "{card}");
+    }
+}
+#[test]
+fn the_windfall_hint_tells_nothing() {
+    let f = |other: &str| {
+        let mut t = v(DUAL);
+        t.put(0, V, 1);
+        for p in 1..4 { t.put(p, "Scourge of Valkas", 1); for _ in 0..4 { t.hand(p, other) } }
+        t.hand(0, "Windfall");
+        t.hand(0, "Swamp");
+        t.0.pl[0].land_drops = 0;
+        super::seat::seated(&mut t, &[]);
+        t.0.main_phase();
+        hint(&t)
+    };
+    let a = f("Mountain");
+    assert!(["Utvara Hellkite", "Chaos Warp"].iter().all(|o| f(o) == a));
+}
+#[test]
+fn a_betrayal_doesnt_know_the_hand() {
+    let f = |held: bool| {
+        let mut t = v(DUAL);
+        let (big, m) = (t.c("Utvara Hellkite"), t.c("Mountain"));
+        for p in 1..4 {
+            t.0.pl[p].library = vec![m; 30];
+            if held { t.0.pl[p].hand = vec![big, m] } else { t.0.pl[p].hand = vec![m, m]; t.0.pl[p].library[7] = big }
+        }
+        t.hand(0, "Yahenni's Expertise");
+        t.hand(0, "Inevitable Betrayal");
+        let a = t.0.actions(0, false);
+        t.0.ranked(0, a).into_iter().map(|x| format!("{:.3} {:?}", x.0, x.1)).collect::<Vec<_>>()
+    };
+    assert_eq!(f(true), f(false));
+}
+#[test]
+fn a_bounce_land_waits_for_a_land() {
+    // as the first land it would only return itself
+    let mut t = v(&[]);
+    for n in ["Dimir Aqueduct", "Swamp", "Mind Stone"] { t.hand(0, n) }
+    t.0.finish_turn();
+    assert_eq!((t.n(0, "Swamp"), t.n(0, "Dimir Aqueduct")), (1, 0));
+    // alone it is kept
+    let mut t = v(&[]);
+    t.hand(0, "Dimir Aqueduct");
+    t.0.pl[0].land_drops = 1;
+    assert_eq!(t.0.pick_land(0), None);
+    // with a land there it comes, and that one returns
+    let mut t = v(&[("Swamp", 1)]);
+    t.hand(0, "Dimir Aqueduct");
+    t.0.finish_turn();
+    assert_eq!((t.n(0, "Dimir Aqueduct"), t.n(0, "Swamp")), (1, 0));
+    // any such land in any deck
+    let db = db();
+    let bounces = |c: CardId| db.cards[c as usize].r.trig.iter().any(|t| t.on == Ev::EnterSelf && matches!(t.fx.first(), Some(Fx::ReturnLand { .. })));
+    let mut n = 0;
+    for d in &db.decks {
+        let Some(&b) = d.cards.iter().find(|&&c| bounces(c)) else { continue };
+        let Some(&l) = d.cards.iter().find(|&&c| db.cards[c as usize].types & BASIC != 0) else { continue };
+        let mut t = T::of(&d.slug);
+        for p in 0..4 { t.0.pl[p].hand.clear() }
+        t.0.pl[0].hand = vec![b, l];
+        t.0.finish_turn();
+        assert!(t.0.bf.iter().any(|m| m.ctrl == 0 && m.card == l) && t.0.pl[0].hand.contains(&b), "{}", d.slug);
+        n += 1;
+    }
+    assert!(n > 3);
+}
+#[test]
+fn teferi_stops_free_spells_too() {
+    // suspended: the last counter is gone, but it can't be cast while that ability resolves
+    let mut t = v(DUAL);
+    t.put(0, "Teferi, Mage of Zhalfir", 1);
+    let c = t.c("Scourge of Valkas");
+    t.0.pl[1].suspended.push((c, 1));
+    (t.0.active, t.0.turn) = (1, 2);
+    t.0.begin_turn();
+    assert_eq!(t.n(1, "Scourge of Valkas"), 0);
+    // and cast from anywhere for free: not for the others, for him yes
+    let mut t = v(DUAL);
+    let c = t.c("Scourge of Valkas");
+    assert!(t.0.castable_free(1, c));
+    t.put(0, "Teferi, Mage of Zhalfir", 1);
+    assert!(!t.0.castable_free(1, c) && t.0.castable_free(0, c));
+}
+#[test]
+fn an_unpaid_ward_counters_the_curse() {
+    // both without the mana for the one with ward: nothing is exiled; so X is no more than can be paid for
+    let set = |lands: usize| {
+        let mut t = v(&[("Island", lands)]);
+        t.put(1, "Hulking Raptor", 1);
+        t.put(2, SERVANT, 1);
+        t.hand(0, "Curse of the Swine");
+        t
+    };
+    let mut t = set(4);
+    t.0.act(0, Action::Cast(From::Hand(0), 2));
+    t.0.settle();
+    assert_eq!((t.n(1, "Hulking Raptor"), t.n(2, SERVANT)), (1, 1));
+    let t = set(4);
+    let xs = |t: &T| t.0.actions(0, false).into_iter().filter_map(|a| if let Action::Cast(From::Hand(0), x) = a { Some(x) } else { None }).max();
+    assert_eq!(xs(&t), Some(1));
+    let mut t = set(6);
+    assert_eq!(xs(&t), Some(2));
+    t.0.act(0, Action::Cast(From::Hand(0), 2));
+    t.0.settle();
+    assert_eq!((t.n(1, "Hulking Raptor"), t.n(2, SERVANT)), (0, 0));
+}
+#[test]
+fn suspended_whenever_it_could_be_cast() {
+    let can = |t: &T| t.0.actions(0, true).iter().any(|a| matches!(a, Action::HandAbility(..)));
+    let mut t = v(DUAL);
+    t.0.active = 1;
+    t.hand(0, "Inevitable Betrayal");
+    assert!(!can(&t));
+    t.put(0, "Leyline of Anticipation", 1);
+    assert!(can(&t));
+    t.put(2, "Teferi, Mage of Zhalfir", 1);
+    assert!(!can(&t));
+}
+#[test]
+fn blocks_that_save_a_life() {
+    // two 6/6 and a 3/1 against two 4/4 and 5 life: the 4/4 would like to eat the 3/1, but then a 6/6 comes through
+    let mut t = T::of("sai");
+    for p in 0..4 { t.0.pl[p].hand.clear() }
+    let mut plain = |p: u8, name: &str| {
+        let id = t.put(p, name, 1);
+        let i = t.0.idx(id).unwrap();
+        t.0.bf[i].spoiled = true;
+        id
+    };
+    let a = ["Utvara Hellkite", "Utvara Hellkite", "Fleshbag Marauder"].map(|n| plain(0, n));
+    for _ in 0..2 { plain(1, "Scourge of Valkas"); }
+    t.0.pl[1].life = 5;
+    t.0.refresh();
+    t.hit(&a.map(|id| (id, 1)));
+    assert_eq!((t.0.pl[1].alive, t.life(1)), (true, 2));
+}
+#[test]
+fn rites_before_the_marauders_trigger() {
+    let set = |moves: &[crate::human::Move]| {
+        let mut t = v(DUAL);
+        t.put(0, V, 1);
+        for p in 1..4 { t.put(p, SERVANT, 1); }
+        t.hand(0, "Fleshbag Marauder");
+        t.hand(0, "Village Rites");
+        super::seat::seated(&mut t, moves);
+        t.0.act(0, Action::Cast(From::Hand(0), 0));
+        t.0.settle();
+        t
+    };
+    let t = set(&[]);
+    let Some(crate::human::Ask::Act { title, choices, hint, .. }) = t.0.human.as_ref().unwrap().ask.clone() else { panic!("{:?}", t.0.human.as_ref().unwrap().ask) };
+    assert_eq!((title.as_str(), hint), ("Fleshbag Marauder's trigger is on the stack: respond first?", 0));
+    assert_eq!(t.n(1, SERVANT), 1);
+    // the Marauder itself for two cards, then the others' creatures
+    let rites = t.c("Village Rites");
+    let k = (1..choices.len()).find(|&k| choices[k].card == Some(rites)).unwrap();
+    let t = set(&[crate::human::Move::Act(k)]);
+    assert!(t.0.human.as_ref().unwrap().ask.is_some() || t.0.pl[0].hand.len() == 2);
+}
+#[test]
+fn no_ritual_for_nothing() {
+    // the Marauder would only take its own controller's creature: the mana buys nothing
+    let mut t = v(&[]);
+    for n in ["Accursed Marauder", "Dark Ritual", "Inevitable Betrayal", "Dimir Aqueduct", "Swamp", "Counterspell", "Swamp"] { t.hand(0, n) }
+    t.0.finish_turn();
+    assert!(t.0.pl[0].hand.contains(&t.c("Dark Ritual")));
+    // with something to take it buys an edict
+    let mut t = v(&[]);
+    for p in 1..4 { t.put(p, "Scourge of Valkas", 1); }
+    t.put(0, V, 1);
+    t.put(0, SERVANT, 1);
+    for n in ["Accursed Marauder", "Dark Ritual", "Swamp"] { t.hand(0, n) }
+    t.0.finish_turn();
+    assert!(!t.0.pl[0].hand.contains(&t.c("Dark Ritual")));
+}

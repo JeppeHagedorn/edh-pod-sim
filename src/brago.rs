@@ -1177,7 +1177,7 @@ impl Game {
         kinds.get(k).map(|x| x.1)
     }
     /// An opponent lets p cast spells only as sorceries.
-    pub(super) fn only_sorcery_timing(&self, p: u8) -> bool {
+    pub(crate) fn only_sorcery_timing(&self, p: u8) -> bool {
         self.bf.iter().any(|m| m.ctrl != p && !m.blank && self.def(m.card).r.sorcery_timing)
     }
     /// A double-faced land: is the back the better side now?

@@ -366,9 +366,7 @@ fn gorger_shares_a_type_or_not() {
     library(&mut t, 0, &["Swamp"; 30]);
     t.0.begin_turn();
     assert_eq!((t.0.pl[0].hand.len(), t.0.pl[1].hand.len()), (1, 1));
-    let mut l = ["Swamp"; 30]; // (long enough that nobody saves cards)
-    l[0] = KRENKO;
-    library(&mut t, 0, &l);
+    library(&mut t, 0, &[KRENKO; 30]); // (long enough that nobody saves cards)
     t.0.pl[0].hand.clear();
     t.0.begin_turn();
     // an empty hand against one card: four new ones each

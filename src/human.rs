@@ -667,7 +667,7 @@ impl Game {
     pub fn discard_these(&mut self, p: u8, mut v: Vec<usize>) -> i32 {
         let n = v.len() as i32;
         v.sort();
-        for k in v.into_iter().rev() { self.discard_at(p, k); }
+        self.unseen(p, |g| for k in v.into_iter().rev() { g.discard_at(p, k); });
         n
     }
     /// One of these.
@@ -926,7 +926,7 @@ impl Game {
         k as i32
     }
     pub fn discard(&mut self, p: u8, n: usize) {
-        if !self.is_human(p) || n < 2 { for _ in 0..n { if self.discard_worst(p).is_none() { return } } return }
+        if !self.is_human(p) || n < 2 { return self.unseen(p, |g| for _ in 0..n { if g.discard_worst(p).is_none() { return } }) }
         let h = self.pl[p as usize].hand.clone();
         let o: Vec<Pick> = h.iter().map(|&c| Pick::Hand(c)).collect();
         let v = self.choose_some(p, &format!("Discard {} cards", n.min(h.len())), None, &o, n, n, |g| g.worst(p, n));

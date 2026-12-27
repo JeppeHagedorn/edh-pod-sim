@@ -4,6 +4,7 @@
 use crate::db::*;
 use crate::game::*;
 use crate::say;
+use std::cmp::Reverse;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Target {
@@ -42,6 +43,13 @@ const WON: f32 = 1e6;
 const TRIAL_LIMIT: u32 = 60;
 /// How much more an attack has to bring for a removal spell to go on a small blocker (`removal_for_mana`): about a card.
 const OPENS: f32 = 4.0;
+/// A card in a hand that nobody sees, and how much less than their share the worst cards of it are worth (`Game::blind_loss`).
+const UNSEEN: f32 = 1.75;
+const WORST: f32 = 0.17;
+/// A card drawn into an empty hand (a little more for each card there).
+const FRESH: f32 = 1.49;
+/// The same for the eighth card and those after it.
+const SURPLUS: f32 = 0.4;
 thread_local! { pub(crate) static TRIALS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 // permanents copied so far: how much work a search has been (not a clock, so that a seed always gives the same game)
 thread_local! { pub(crate) static COPIED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
@@ -625,12 +633,47 @@ impl Game {
         let foe = self.opps(p).into_iter().map(|q| self.bf.iter().filter(|m| m.ctrl == q && m.types & CREATURE != 0).map(|m| m.p.max(0)).sum::<i32>()).max().unwrap_or(0);
         (0.3 * foe as f32).min(8.0)
     }
+    // ---- hands that nobody sees
+    /// What n cards less in a hand of k are worth, for whoever doesn't know them: the worst go first (measured over whole games).
+    pub(crate) fn blind_loss(n: usize, k: usize) -> f32 {
+        // (what is more than seven cards is hardly worth anything)
+        let extra = n.min(k.saturating_sub(7));
+        let m = (n - extra) as f32;
+        UNSEEN * m * (m / k.clamp(1, 7) as f32).powf(WORST) + SURPLUS * extra as f32
+    }
+    /// On a copy q discards. Which cards that are is up to the real hand, and whoever tries this can't see it: the difference to what anybody would expect is
+    /// kept in `Player::masked`, and `score` leaves it out for all the others. q's own score has it as it is.
+    pub(crate) fn unseen<R>(&mut self, q: u8, go: impl FnOnce(&mut Game) -> R) -> R {
+        let k = self.pl[q as usize].hand.len();
+        if self.depth == 0 || self.veiling || k == 0 { return go(self) }
+        let worth = |g: &Game| g.own(q) + g.graveyard(q);
+        let was = worth(self);
+        self.veiling = true;
+        let r = go(self);
+        self.veiling = false;
+        let n = k.saturating_sub(self.pl[q as usize].hand.len());
+        if n > 0 {
+            let more = worth(self) - was + Game::blind_loss(n, k);
+            *self.pl[q as usize].masked.get_or_insert(0.0) += more;
+        }
+        r
+    }
+    /// The same for the card that q has just drawn after that: what it is worth depends on the rest of the hand.
+    pub(crate) fn unseen_draw(&mut self, q: u8) {
+        if self.depth == 0 || self.pl[q as usize].masked.is_none() { return }
+        let with = self.own(q);
+        let Some(c) = self.pl[q as usize].hand.pop() else { return };
+        let more = with - self.own(q) - match self.pl[q as usize].hand.len() { n if n < 7 => FRESH + 0.045 * n as f32, _ => SURPLUS };
+        let q = &mut self.pl[q as usize];
+        q.hand.push(c);
+        *q.masked.as_mut().unwrap() += more;
+    }
     pub fn score(&self, p: u8, w: &[f32; 4]) -> f32 {
         if !self.pl[p as usize].alive { return -1e6 }
         if self.over { return 1e6 }
         // --- vren
         if self.any.vren { if let Some(g) = self.dressed() { return g.score(p, w) } }
-        let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q))).sum();
+        let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q) - self.pl[q as usize].masked.unwrap_or(0.0))).sum();
         self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } + if self.any.aims { self.loot_ahead(p) } else { 0.0 } + self.ambush(p) - others - self.danger(p)
     }
 
@@ -1032,6 +1075,8 @@ impl Game {
         if q.land_drops <= 0 { return None }
         let mut opts: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
         opts.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
+        // one that returns a land as it enters has only itself while there is no other: for later
+        if self.lands(p) == 0 { opts.retain(|(_, c)| !self.def(*c).r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::ReturnLand)))) }
         // a spell with a land on its back only while lands are short and there is no other
         let real = opts.iter().any(|(_, c)| self.def(*c).types & LAND != 0);
         opts.retain(|(_, c)| self.def(*c).types & LAND != 0 || (!real && self.def(*c).back.is_some() && self.lands(p) < 5));
@@ -1269,7 +1314,9 @@ impl Game {
                     continue;
                 }
                 let h = Action::HandAbility(i, k as u8);
-                if a.zone == Zone::Hand && !(instant && a.sorcery) && self.legal(p, h) { out.push(h) }
+                // (a card is suspended whenever it could be cast)
+                let fast = matches!(a.fx.first(), Some(Fx::Suspend { .. })) && self.quick(p, c) && !self.only_sorcery_timing(p);
+                if a.zone == Zone::Hand && !(instant && a.sorcery && !fast) && self.legal(p, h) { out.push(h) }
             }
             if instant && !self.def(c).r.cycle_do.is_empty() && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
         }
@@ -1762,12 +1809,15 @@ impl Game {
     }
     /// A ritual that looks worth a little by itself (v), but whose mana then pays for nothing.
     fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
-        if v <= EPS || v >= 1.0 || self.depth > 0 { return false }
+        if v <= EPS || self.depth > 0 { return false }
         let Some((f, _)) = a.cast() else { return false };
         if !self.from_card(p, f).is_some_and(|c| self.def(c).types & (INSTANT | SORCERY) != 0 && self.def(c).r.spell.iter().any(|f| matches!(f, Fx::AddMana { .. }))) { return false }
         let mut g = self.probe();
         g.act(p, a);
-        if g.over || g.pl[p as usize].pool.iter().sum::<i32>() <= self.pl[p as usize].pool.iter().sum::<i32>() { return false }
+        let more = g.pl[p as usize].pool.iter().sum::<i32>() - self.pl[p as usize].pool.iter().sum::<i32>();
+        if g.over || more <= 0 { return false }
+        // (worth more than a little, but only for what it seemed to buy?)
+        if v >= 1.0 { let w = self.weights(p); if g.score(p, &w) - self.score(p, &w) - 0.25 * more as f32 >= 1.0 { return false } }
         g.ranked(p, g.actions(p, false)).first().is_none_or(|x| x.0 <= EPS)
     }
     /// An attacker has an ability to pay for as it attacks (Hellkite Charger) and this play would take the mana: is
@@ -2216,8 +2266,94 @@ impl Game {
                 blocks[k].2 = can.iter().map(|&i| self.bf[i].id).collect();
             }
         }
+        if incoming >= life && !one {
+            // what a pair is worth besides the damage it keeps off
+            let pair = |a: &Perm, ai: usize, b: usize| {
+                let m = &self.bf[b];
+                (if kills(m, a) { 0.8 * stake(ai) } else { 0.0 }) - if kills(a, m) || kills(m, a) && spite(a, m) { stake(b) + 0.3 } else { 0.0 }
+            };
+            let real = self.pl[q as usize].life;
+            if [life, real].into_iter().any(|l| (l == life || incoming >= l) && self.last_stand(q, blocks, &order, l, &hurts, &over, &stake, &pair)) { return self.forced_blocks(q, blocks) }
+        }
         if incoming >= life && !free.is_empty() && !one { self.pile_up(q, blocks, &order, free, &stake) }
         self.forced_blocks(q, blocks);
+    }
+    /// Dead with these blocks: then only the damage counts. One blocker (as many as it takes) for each of the attackers that hurt most, as far as they can be
+    /// matched, and only if that saves the player; what the blocks cost and kill decides among those that do.
+    #[allow(clippy::too_many_arguments)]
+    fn last_stand(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)], order: &[usize], life: i32, hurts: &dyn Fn(&Perm) -> i32, over: &dyn Fn(&Perm, i32) -> i32,
+        stake: &dyn Fn(usize) -> f32, pair: &dyn Fn(&Perm, usize, usize) -> f32) -> bool {
+        let mut own: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.can_block(&self.bf[i], 0)).collect();
+        own.sort_by(|&a, &b| stake(a).total_cmp(&stake(b)));
+        // the attackers, what they do unblocked, how many blockers it takes, and who can be one
+        struct Foe { k: usize, i: usize, hit: i32, need: usize, can: Vec<usize> }
+        let mut foes: Vec<Foe> = order.iter().filter_map(|&k| {
+            let i = self.idx(blocks[k].0)?;
+            let a = &self.bf[i];
+            let need = if a.kw & THREE_BLOCKERS != 0 { 3 } else if a.kw & MENACE != 0 { 2 } else { 1 };
+            let can = if need > 1 && a.kw & ONE_BLOCKER != 0 { vec![] } else { (0..own.len()).filter(|&b| self.may_block(&self.bf[own[b]], a)).collect() };
+            Some(Foe { k, i, hit: hurts(a), need, can })
+        }).filter(|f| f.hit > 0).collect();
+        let off = |f: &Foe, by: &[usize]| if by.len() < f.need { 0 } else { f.hit - over(&self.bf[f.i], by.iter().map(|&b| self.bf[own[b]].t - self.bf[own[b]].dmg).sum()) };
+        for f in &mut foes { if self.bf[f.i].kw & TRAMPLE != 0 { f.can.sort_by_key(|&b| Reverse(self.bf[own[b]].t)) } }
+        let most = |f: &Foe| if f.can.len() < f.need { 0 } else if self.bf[f.i].kw & TRAMPLE == 0 { f.hit } else { off(f, &f.can[..f.need]) };
+        let total: i32 = foes.iter().map(|f| f.hit).sum();
+        if total - foes.iter().map(most).sum::<i32>() >= life { return false }
+        foes.sort_by_key(|f| (Reverse(most(f)), f.need));
+        // who blocks what: each attacker in turn, moving the others' blockers if need be
+        fn seat(f: usize, foes: &[Foe], at: &mut [Option<usize>], seen: &mut [bool]) -> bool {
+            for &b in &foes[f].can {
+                if seen[b] || at[b] == Some(f) { continue }
+                seen[b] = true;
+                if at[b].is_none_or(|g| seat(g, foes, at, seen)) { at[b] = Some(f); return true }
+            }
+            false
+        }
+        let mut at: Vec<Option<usize>> = vec![None; own.len()];
+        for f in 0..foes.len() {
+            if most(&foes[f]) <= 0 { continue }
+            let was = at.clone();
+            if !(0..foes[f].need).all(|_| seat(f, &foes, &mut at, &mut vec![false; own.len()])) { at = was }
+        }
+        let by = |at: &[Option<usize>], f: usize| -> Vec<usize> { (0..at.len()).filter(|&b| at[b] == Some(f)).collect() };
+        let left = |at: &[Option<usize>]| total - (0..foes.len()).map(|f| off(&foes[f], &by(at, f))).sum::<i32>();
+        if left(&at) >= life { return false }
+        // (life left counts too, a little)
+        let worth = |at: &[Option<usize>]| {
+            let n = left(at);
+            if n >= life { return f32::MIN }
+            life_value(life - n) + (0..own.len()).filter_map(|b| at[b].map(|f| pair(&self.bf[foes[f].i], foes[f].i, own[b]))).sum::<f32>()
+        };
+        let mut now = worth(&at);
+        for _ in 0..if own.len() * foes.len() <= 150 { 12 } else { 0 } {
+            let mut best: Option<(f32, Vec<Option<usize>>)> = None;
+            let mut look = |to: Vec<Option<usize>>| {
+                if (0..foes.len()).any(|f| { let n = by(&to, f).len(); n != 0 && n != foes[f].need }) { return }
+                let v = worth(&to);
+                if v > best.as_ref().map_or(now, |b| b.0) + 0.01 { best = Some((v, to)) }
+            };
+            for b in 0..own.len() {
+                for f in (0..foes.len()).map(Some).chain([None]) {
+                    if at[b] == f || f.is_some_and(|f| !foes[f].can.contains(&b)) { continue }
+                    let mut to = at.clone();
+                    to[b] = f;
+                    look(to.clone());
+                    // it takes the place of another one, which goes where this one was or home
+                    for c in 0..own.len() {
+                        if c == b || f.is_none() || at[c] != f { continue }
+                        let mut to = to.clone();
+                        to[c] = None;
+                        look(to.clone());
+                        if let Some(g) = at[b].filter(|&g| foes[g].can.contains(&c)) { to[c] = Some(g); look(to) }
+                    }
+                }
+            }
+            let Some((v, to)) = best else { break };
+            (now, at) = (v, to);
+        }
+        for b in blocks.iter_mut().filter(|b| b.1 == q) { b.2.clear() }
+        for f in 0..foes.len() { blocks[foes[f].k].2 = by(&at, f).into_iter().map(|b| self.bf[own[b]].id).collect() }
+        true
     }
     /// Still dead, and it tramples: more blockers in front of it, the cheapest first, if that saves the player.
     fn pile_up(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)], order: &[usize], mut free: Vec<usize>, stake: &dyn Fn(usize) -> f32) {

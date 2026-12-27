@@ -62,7 +62,7 @@ impl Game {
     pub(super) fn count_hits(&mut self, hits: &[(View, u8)]) {
         for (v, q) in hits {
             if v.kw & HIT_DRAWS != 0 { self.draw(v.ctrl, 1) }
-            if v.kw & HIT_DISCARDS != 0 { self.discard_worst(*q); }
+            if v.kw & HIT_DISCARDS != 0 { self.discard(*q, 1); }
             if self.any.hits { self.pl[v.ctrl as usize].hits.push(*v) }
             for _ in 0..self.pl[v.ctrl as usize].loot.iter().filter(|x| *x == q).count() {
                 say!(self, "    {} makes 1 Treasure", self.name(v.ctrl));

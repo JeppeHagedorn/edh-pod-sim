@@ -165,6 +165,24 @@ impl Game {
         // (`settle`, which comes next, asks again between them)
         if asks && waits { self.between = Some((p, goes, aimed)) }
     }
+    /// The person's own trigger is next that makes everybody sacrifice (Fleshbag Marauder): what goes anyway can be used first. Was anything done?
+    pub(super) fn before_edict(&mut self) -> bool {
+        let Some(p) = self.person() else { return false };
+        let first = &self.queue[0];
+        let fx = &self.def(first.src.card).r.trig[first.idx as usize].fx;
+        if first.ctrl != p || self.over || self.skips(p) || self.split_second() || !self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0) { return false }
+        if !fx.iter().any(|f| matches!(f, Fx::Sacrifice { who: Sel::Players, .. })) { return false }
+        let card = first.src.card;
+        let below = std::mem::take(&mut self.queue);
+        let title = format!("{}'s trigger is on the stack: respond first?", self.def(card).name.split(',').next().unwrap_or(""));
+        let a = self.human_act(p, When::Respond, &title, Some(card), |g| g.actions(p, true), |_, _| Action::Pass);
+        if let Some(a) = a.filter(|_| !self.over) {
+            say!(self, " {} in response:", self.name(p));
+            self.act(p, a);
+        }
+        self.queue.splice(0..0, below);
+        a.is_some()
+    }
     /// A trigger of p's cast (`last`: whose, which) has resolved and others wait: the window again. With "Hold priority" not between equal ones,
     /// unless something would be untapped once more.
     pub(super) fn next_window(&mut self, (p, goes, aimed): (u8, bool, bool), last: (CardId, u8)) {

@@ -14,6 +14,11 @@ impl Game {
     /// The ways to pay the additional costs of a spell that is cast without paying its mana cost, as its X: 1 the kicker or the other
     /// cost, a permanent's id for a sacrifice. None: it can't be cast.
     pub(super) fn ways(&self, p: u8, card: CardId) -> Vec<i32> {
+        // (cast while something resolves is no time for a sorcery, not even in p's own main phase: Teferi)
+        if self.only_sorcery_timing(p) { return vec![] }
+        self.ways_to_pay(p, card)
+    }
+    pub(super) fn ways_to_pay(&self, p: u8, card: CardId) -> Vec<i32> {
         let r = &self.def(card).r;
         if let Some(f) = &r.sac_cost { return self.victims(p, f).into_iter().map(|id| id as i32).collect() }
         if !r.spree.is_empty() {
@@ -481,7 +486,7 @@ impl Game {
             Fx::DiscardOrBleed { n, times } => for _ in 0..*times {
                 for q in self.opps(me) {
                     let hand = !self.pl[q as usize].hand.is_empty();
-                    if hand && self.choose_may(q, &format!("Discard a card? (else you lose {n} life)"), Some(c.src.card), |g| !g.rather_life(q, *n)) { self.discard_worst(q); } else { self.pl[q as usize].life -= n }
+                    if hand && self.choose_may(q, &format!("Discard a card? (else you lose {n} life)"), Some(c.src.card), |g| if g.depth > 0 { let l = g.pl[q as usize].life; l <= *n || crate::pilot::life_value(l) - crate::pilot::life_value(l - n) >= Game::blind_loss(1, g.pl[q as usize].hand.len()) } else { !g.rather_life(q, *n) }) { self.discard(q, 1); } else { self.pl[q as usize].life -= n }
                 }
             },
             Fx::SyphonHands => {
