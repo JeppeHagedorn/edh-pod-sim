@@ -277,12 +277,14 @@ impl Game {
         Some((first, out))
     }
     /// May this card be cast for free to any effect?
-    pub(super) fn castable_free(&self, p: u8, card: CardId) -> bool {
+    pub(crate) fn castable_free(&self, p: u8, card: CardId) -> bool { !self.only_sorcery_timing(p) && self.playable_free(p, card) }
+    /// The same for a card that p may cast for free later this turn, like a spell from hand.
+    pub(super) fn playable_free(&self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
         d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && !d.r.spell.iter().chain(d.r.spree.iter().flat_map(|m| &m.fx)).any(|x| matches!(x, Fx::Counter { .. }))
             && d.r.needs.as_ref().map_or(true, |k| matches!(k, Cond::NoCost) || self.cond(k, &self.ctx(p, self.card_view(card, p))))
             && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
-            && !self.ways(p, card).is_empty()
+            && !self.ways_to_pay(p, card).is_empty()
     }
     #[cfg(test)]
     pub fn castable_now_free(&self, p: u8, card: CardId) -> bool { self.castable_free(p, card) }

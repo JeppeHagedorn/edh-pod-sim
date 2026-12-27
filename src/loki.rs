@@ -306,7 +306,7 @@ impl Game {
         let Some(k) = self.pl[p as usize].suspended.iter().position(|s| *s == (card, n)) else { return self.settle() };
         if n > 1 { self.pl[p as usize].suspended[k].1 = n - 1 } else {
             self.pl[p as usize].suspended.remove(k);
-            if self.choose_may(p, "Cast it without paying its mana cost?", Some(card), |_| true) { self.cast_free(p, card, p, After::Graveyard, false, true) } else { self.pl[p as usize].gone.push(card) }
+            if self.only_sorcery_timing(p) || self.choose_may(p, "Cast it without paying its mana cost?", Some(card), |_| true) { self.cast_free(p, card, p, After::Graveyard, false, true) } else { self.pl[p as usize].gone.push(card) }
         }
         self.settle()
     }

@@ -447,7 +447,7 @@ impl Game {
                 let away = o.library.split_off(*n);
                 (o.known_top, o.topped, o.plan) = (false, false, None);
                 let k = away.len();
-                if self.any.birds { o.face_down.extend(away.iter().filter(|&&c| self.db.cards[c as usize].r.outrider)) }
+                o.face_down.extend(&away);
                 o.gone.extend(away);
                 say!(self, "    {} exiles {k} cards of the library, {n} are left", self.name(q));
             },

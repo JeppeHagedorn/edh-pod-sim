@@ -173,7 +173,12 @@ impl Game {
     /// To a player's graveyard, or into exile.
     pub(super) fn to_gy(&mut self, q: u8, card: CardId) {
         // --- vren
-        if self.law & NO_GRAVEYARD == 0 && self.voids(q) { return self.pl[q as usize].void.push(card) }
+        if self.law & NO_GRAVEYARD == 0 && self.voids(q) {
+            let veiling = self.veiling;
+            let q = &mut self.pl[q as usize];
+            if veiling { q.voided += 1; q.gone.push(card) } else { q.void.push(card) }
+            return;
+        }
         let q = &mut self.pl[q as usize];
         if self.law & NO_GRAVEYARD != 0 { q.gone.push(card) } else { q.gy.push(card) }
     }

@@ -4,6 +4,7 @@
 use crate::db::*;
 use crate::game::*;
 use crate::say;
+use std::cmp::Reverse;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Target {
@@ -42,6 +43,13 @@ const WON: f32 = 1e6;
 const TRIAL_LIMIT: u32 = 60;
 /// How much more an attack has to bring for a removal spell to go on a small blocker (`removal_for_mana`): about a card.
 const OPENS: f32 = 4.0;
+/// A card in a hand that nobody sees, and how much less than their share the worst cards of it are worth (`Game::blind_loss`).
+const UNSEEN: f32 = 1.75;
+const WORST: f32 = 0.17;
+/// A card drawn into an empty hand (a little more for each card there).
+const FRESH: f32 = 1.49;
+/// The same for the eighth card and those after it.
+const SURPLUS: f32 = 0.4;
 thread_local! { pub(crate) static TRIALS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 // permanents copied so far: how much work a search has been (not a clock, so that a seed always gives the same game)
 thread_local! { pub(crate) static COPIED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
@@ -622,12 +630,47 @@ impl Game {
         let foe = self.opps(p).into_iter().map(|q| self.bf.iter().filter(|m| m.ctrl == q && m.types & CREATURE != 0).map(|m| m.p.max(0)).sum::<i32>()).max().unwrap_or(0);
         (0.3 * foe as f32).min(8.0)
     }
+    // ---- hands that nobody sees
+    /// What n cards less in a hand of k are worth, for whoever doesn't know them: the worst go first (measured over whole games).
+    pub(crate) fn blind_loss(n: usize, k: usize) -> f32 {
+        // (what is more than seven cards is hardly worth anything)
+        let extra = n.min(k.saturating_sub(7));
+        let m = (n - extra) as f32;
+        UNSEEN * m * (m / k.clamp(1, 7) as f32).powf(WORST) + SURPLUS * extra as f32
+    }
+    /// On a copy q discards. Which cards that are is up to the real hand, and whoever tries this can't see it: the difference to what anybody would expect is
+    /// kept in `Player::masked`, and `score` leaves it out for all the others. q's own score has it as it is.
+    pub(crate) fn unseen<R>(&mut self, q: u8, go: impl FnOnce(&mut Game) -> R) -> R {
+        let k = self.pl[q as usize].hand.len();
+        if self.depth == 0 || self.veiling || k == 0 { return go(self) }
+        let worth = |g: &Game| g.own(q) + g.graveyard(q);
+        let was = worth(self);
+        self.veiling = true;
+        let r = go(self);
+        self.veiling = false;
+        let n = k.saturating_sub(self.pl[q as usize].hand.len());
+        if n > 0 {
+            let more = worth(self) - was + Game::blind_loss(n, k);
+            *self.pl[q as usize].masked.get_or_insert(0.0) += more;
+        }
+        r
+    }
+    /// The same for the card that q has just drawn after that: what it is worth depends on the rest of the hand.
+    pub(crate) fn unseen_draw(&mut self, q: u8) {
+        if self.depth == 0 || self.pl[q as usize].masked.is_none() { return }
+        let with = self.own(q);
+        let Some(c) = self.pl[q as usize].hand.pop() else { return };
+        let more = with - self.own(q) - match self.pl[q as usize].hand.len() { n if n < 7 => FRESH + 0.045 * n as f32, _ => SURPLUS };
+        let q = &mut self.pl[q as usize];
+        q.hand.push(c);
+        *q.masked.as_mut().unwrap() += more;
+    }
     pub fn score(&self, p: u8, w: &[f32; 4]) -> f32 {
         if !self.pl[p as usize].alive { return -1e6 }
         if self.over { return 1e6 }
         // --- vren
         if self.any.vren { if let Some(g) = self.dressed() { return g.score(p, w) } }
-        let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q))).sum();
+        let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q) - self.pl[q as usize].masked.unwrap_or(0.0))).sum();
         self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } + if self.any.aims { self.loot_ahead(p) } else { 0.0 } + self.ambush(p) - others - self.danger(p)
     }
 
@@ -1029,6 +1072,8 @@ impl Game {
         if q.land_drops <= 0 { return None }
         let mut opts: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
         opts.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
+        // one that returns a land as it enters has only itself while there is no other: for later
+        if self.lands(p) == 0 { opts.retain(|(_, c)| !self.def(*c).r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::ReturnLand)))) }
         // a spell with a land on its back only while lands are short and there is no other
         let real = opts.iter().any(|(_, c)| self.def(*c).types & LAND != 0);
         opts.retain(|(_, c)| self.def(*c).types & LAND != 0 || (!real && self.def(*c).back.is_some() && self.lands(p) < 5));
@@ -1258,7 +1303,9 @@ impl Game {
                     continue;
                 }
                 let h = Action::HandAbility(i, k as u8);
-                if a.zone == Zone::Hand && !(instant && a.sorcery) && self.legal(p, h) { out.push(h) }
+                // (a card is suspended whenever it could be cast)
+                let fast = matches!(a.fx.first(), Some(Fx::Suspend { .. })) && self.quick(p, c) && !self.only_sorcery_timing(p);
+                if a.zone == Zone::Hand && !(instant && a.sorcery && !fast) && self.legal(p, h) { out.push(h) }
             }
             if instant && !self.def(c).r.cycle_do.is_empty() && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
         }
@@ -1751,12 +1798,15 @@ impl Game {
     }
     /// A ritual that looks worth a little by itself (v), but whose mana then pays for nothing.
     fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
-        if v <= EPS || v >= 1.0 || self.depth > 0 { return false }
+        if v <= EPS || self.depth > 0 { return false }
         let Some((f, _)) = a.cast() else { return false };
         if !self.from_card(p, f).is_some_and(|c| self.def(c).types & (INSTANT | SORCERY) != 0 && self.def(c).r.spell.iter().any(|f| matches!(f, Fx::AddMana { .. }))) { return false }
         let mut g = self.probe();
         g.act(p, a);
-        if g.over || g.pl[p as usize].pool.iter().sum::<i32>() <= self.pl[p as usize].pool.iter().sum::<i32>() { return false }
+        let more = g.pl[p as usize].pool.iter().sum::<i32>() - self.pl[p as usize].pool.iter().sum::<i32>();
+        if g.over || more <= 0 { return false }
+        // (worth more than a little, but only for what it seemed to buy?)
+        if v >= 1.0 { let w = self.weights(p); if g.score(p, &w) - self.score(p, &w) - 0.25 * more as f32 >= 1.0 { return false } }
         g.ranked(p, g.actions(p, false)).first().is_none_or(|x| x.0 <= EPS)
     }
     /// An attacker has an ability to pay for as it attacks (Hellkite Charger) and this play would take the mana: is

@@ -431,6 +431,10 @@ pub struct Player {
     pub fees: bool,
     /// in a trial: what a card found with a tutor is worth above any other
     pub sought: f32,
+    /// on a copy, once this player has discarded: how much more the hand is worth than the number of its cards tells (`Game::unseen`)
+    pub masked: Option<f32>,
+    /// on a copy: cards of the hand that got a void counter; nobody knows which
+    pub voided: usize,
     // --- brago
     /// what opponents' spells cost more until this player's next turn
     pub levy: i32,
@@ -494,7 +498,7 @@ pub struct Player {
     pub aegis: Option<i32>,
     /// all damage to this player is prevented this turn
     pub calm: bool,
-    /// of the cards in `gone` with `Rules::outrider`: those that are face down and so do nothing (Doomsday Excruciator)
+    /// of the cards in `gone`: those that are face down, so that nobody knows them and they do nothing (Doomsday Excruciator)
     pub face_down: Vec<CardId>,
     // --- vren
     /// cards this player owns that are exiled with a void counter
@@ -872,6 +876,8 @@ pub struct Game {
     /// the triggers of this turn's end step have resolved / the end step has begun
     pub rung: bool,
     pub in_end: bool,
+    /// a discard is being tried (`unseen`)
+    pub(crate) veiling: bool,
     /// time counters for the spell that was just countered
     delayed: i32,
     // --- kastral
@@ -1037,7 +1043,7 @@ impl Game {
                 // --- wort
                 stacked: vec![],
                 // --- sidisi
-                paradigm: vec![], sought: 0.0, fees: dk.cards.iter().any(|&c| db.cards[c as usize].r.mana.iter().any(|a| a.fee > 0)),
+                paradigm: vec![], sought: 0.0, masked: None, voided: 0, fees: dk.cards.iter().any(|&c| db.cards[c as usize].r.mana.iter().any(|a| a.fee > 0)),
                 // --- brago
                 levy: 0, flash: false, spinning: false,
                 // --- hapatra
@@ -1089,7 +1095,7 @@ impl Game {
             // --- irenicus
             back_to: vec![], spent: vec![], rebuffed: false,
             // --- vren
-            vanish: [0; 4], leaving: [0; 4], leaves_late: false, bare: false, rung: false, in_end: false, delayed: 0,
+            vanish: [0; 4], leaving: [0; 4], leaves_late: false, bare: false, rung: false, in_end: false, veiling: false, delayed: 0,
         }
     }
     /// Turns k random cards of p's library that are among `cut` into random ones of `add`, in place: the shuffle stays the same,
@@ -1133,7 +1139,7 @@ impl Game {
             // --- irenicus
             back_to: self.back_to.clone(), spent: self.spent.clone(), rebuffed: self.rebuffed,
             // --- vren
-            vanish: self.vanish, leaving: self.leaving, leaves_late: self.leaves_late, bare: self.bare, rung: self.rung, in_end: self.in_end, delayed: 0,
+            vanish: self.vanish, leaving: self.leaving, leaves_late: self.leaves_late, bare: self.bare, rung: self.rung, in_end: self.in_end, veiling: self.veiling, delayed: 0,
         }
     }
     pub fn def(&self, c: CardId) -> &'static Card {
@@ -1517,7 +1523,7 @@ impl Game {
             let d = &self.db.hot[card as usize];
             (m.aprot, m.gilded) = (0, false);
             // the quick way for most permanents; tests compare it with the long way below, so extend both
-            let quick = d.plain && m.skin.is_none() && m.imprint.is_none() && !m.borg && !m.robot && m.csub.is_none() && m.ckw == 0 && !m.lizard && !m.spoiled && m.numb.is_none() && m.woken.is_none() && !(self.bare && d.types & CREATURE != 0) && !worn.iter().any(|w| w.1 == i);
+            let quick = d.plain && m.skin.is_none() && m.imprint.is_none() && !m.borg && !m.robot && m.csub.is_none() && m.ckw == 0 && !m.lizard && !m.spoiled && m.numb.is_none() && m.woken.is_none() && !(self.bare && (d.types & CREATURE != 0 || m.crewed)) && !worn.iter().any(|w| w.1 == i);
             if quick {
                 let base = m.tbase.unwrap_or([d.p, d.t]);
                 m.base = base;
@@ -2337,6 +2343,7 @@ impl Game {
             match self.pop_top(p) {
                 Some(c) => {
                     self.pl[p as usize].hand.push(c);
+                    self.unseen_draw(p);
                     self.pl[p as usize].drawn += 1;
                     self.stats.cards_drawn[p as usize] += 1;
                     let v = self.card_view(c, p);
@@ -2752,7 +2759,7 @@ impl Game {
         // --- kastral
         if def.r.seal { self.choose_seal(id) }
         // --- vren
-        if def.r.number > 0 { self.choose_number_for(id, def.r.number) }
+        if def.r.number > 0 && !(self.bare && def.types & CREATURE != 0) { self.choose_number_for(id, def.r.number) }
         if self.any.birds && self.bf[i].was_cast && self.bf[i].attached != 0 { self.aura_price(id) }
         let i = self.idx(id).unwrap();
         // --- end
@@ -3128,7 +3135,7 @@ impl Game {
     /// State-based actions and triggers until nothing is left to do.
     pub fn settle(&mut self) {
         let mut n = 0;
-        let (own, mut last) = (self.between.take(), None);
+        let (own, mut last, mut asked) = (self.between.take(), None, 0);
         loop {
             self.refresh();
             if !self.doomed.is_empty() && !self.doom_waits() { self.doom() }
@@ -3141,6 +3148,9 @@ impl Game {
             if self.queue.is_empty() && self.any.gifts && self.wake() { continue }
             if self.queue.is_empty() { return }
             if let (Some(o), Some(l)) = (own, last.take()) { self.next_window(o, l); continue }
+            // --- vren
+            if own.is_none() && self.depth == 0 && self.human.is_some() && asked < 10 { asked += 1; if self.before_edict() { continue } }
+            asked = 0;
             n += 1;
             if n > 2000 {
                 say!(self, "!! trigger limit reached");
