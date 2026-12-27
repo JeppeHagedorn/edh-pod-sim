@@ -35,6 +35,7 @@
 "Karn, the Great Creator": {"loyalty": 5, "rods_theirs": true, "act": [{"loyalty": 1, "sorcery": true, "do": [{"do": "wake_artifact"}]}], "value": 3.5, "note": "its -2 (an artifact card from outside the game or from exile) isn't there: the owner's word is that it doesn't work that way in Commander"},
 "Leyline of Anticipation": {"give_flash": "any", "opening": true, "value": 2.5},
 "Long Goodbye": {"kw": "uncounterable", "spell": [{"do": "remove", "how": "destroy", "to": "creature opp mv<=3 | planeswalker opp mv<=3"}], "value": 1.5, "play": "never aimed at its own permanents"},
+"Long-Bodied Grey Dog": {"kw": "flash reach", "lurks": true, "trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Treasure", "tapped": true}]}], "play": "kept in hand for a fight that it changes, or else for the end of the turn before its own"},
 "Lord Skitter, Sewer King": {"trig": [{"on": "enter", "f": "Rat you other", "do": [{"do": "gnaw"}]}, {"on": "combat", "if": "your_turn", "do": [{"do": "token", "name": "Skitter's Rat 1/1"}]}], "value": 4},
 "Malevolent Hermit": {"disturb": ["Benevolent Geist", "{2}{U}"], "act": [{"cost": "{U}", "sac": true, "do": [{"do": "counter", "f": "noncreature", "unless": 3}]}], "value": 1.3, "play": "only used when the spell's controller can't pay"},
 "Merciless Executioner": {"trig": [{"on": "enter_self", "do": [{"do": "sacrifice", "f": "creature", "who": "players"}]}]},

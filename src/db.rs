@@ -2706,6 +2706,9 @@ pub struct Rules {
     pub opening: bool,
     /// in each opponent's end step its controller may cast spells as though they had flash
     pub flash_end: bool,
+    /// a creature with flash that does nothing in play for the others' turns: the pilot casts it in a fight that it changes, or else at the end
+    /// of the turn before its own
+    pub lurks: bool,
     /// disturb: the token that is its back face, the cost from the graveyard
     pub disturb: Option<(String, Cost)>,
     /// exiled if it would be put into a graveyard

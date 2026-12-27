@@ -4733,6 +4733,13 @@
   "type": "Instant",
   "text": "This spell can't be countered. (This includes by the ward ability.)\nDestroy target creature or planeswalker with mana value 3 or less."
  },
+ "Long-Bodied Grey Dog": {
+  "cost": "{3}",
+  "type": "Creature — Dog",
+  "power": "2",
+  "toughness": "2",
+  "text": "Flash\nReach\nWhen this creature enters, create a tapped Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+ },
  "Long-Term Plans": {
   "cost": "{2}{U}",
   "type": "Instant",

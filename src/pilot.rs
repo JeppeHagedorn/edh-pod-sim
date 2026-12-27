@@ -2572,6 +2572,8 @@ impl Game {
             None => after(a),
         };
         let mut r: Vec<(f32, Action)> = v.into_iter().map(|a| (early(a), a)).collect();
+        // --- vren (one that can come at the end of the turn as well: only for what it does in this fight)
+        for x in &mut r { if self.lurks(q, x.1) { x.0 = if q == p { base } else { self.ambushes(q, x.1, x.0, base, blocks, &w) } } }
         self.save_for_end_step(q, &mut r, base + EPS);
         (base, r)
     }

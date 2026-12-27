@@ -1390,3 +1390,130 @@ fn games_with_the_sideboard_are_sound() {
         super::seat::plays_in(pod, seat, seed + 1000, crate::human::Auto::Random(Rng(seed)), 4);
     }
 }
+
+// ---- flash creatures in the others' fights
+const DOG: &str = "Long-Bodied Grey Dog";
+/// Player 3's turn, the last before player 0's, with these creatures of player 3 attacking him.
+fn attacked(t: &mut T, by: &[&str]) -> Vec<u32> {
+    let v: Vec<(u32, u8)> = by.iter().map(|n| (t.put(3, n, 1), 0)).collect();
+    (t.0.active, t.0.turn) = (3, 4);
+    t.hit(&v);
+    v.into_iter().map(|a| a.0).collect()
+}
+#[test]
+fn the_dog_brings_a_tapped_treasure() {
+    let mut t = side(DUAL);
+    play(&mut t, DOG, 0);
+    let tr = t.0.bf.iter().find(|m| m.card == t.c("Treasure")).unwrap();
+    assert!(tr.tapped);
+    let d = &t.0.bf[t.0.idx(t.0.bf.iter().find(|m| m.card == t.c(DOG)).unwrap().id).unwrap()];
+    assert!((d.p, d.t) == (2, 2) && d.kw & REACH != 0 && t.0.def(d.card).colors == 0 && t.0.def(d.card).kw & FLASH != 0);
+}
+#[test]
+fn the_dog_ambushes() {
+    // it eats a small attacker, a flyer too, and is exiled by Vren: a Rat at that end step
+    for (who, flies) in [("Vren's Rat 1/1", false), (HOPE, true)] {
+        let mut t = side(DUAL);
+        t.put(0, V, 1);
+        t.0.pl[0].cmd_zone = false;
+        for i in 0..t.0.bf.len() { if t.0.def(t.0.bf[i].card).types & CREATURE != 0 { t.0.bf[i].tapped = true } }
+        t.hand(0, DOG);
+        let a = attacked(&mut t, &[who])[0];
+        assert!(t.0.idx(a).is_none() && t.n(0, DOG) == 1 && t.life(0) == 40, "{who} {flies}");
+        assert_eq!(t.0.vanished(0), 1);
+        t.0.end_turn();
+        assert_eq!(t.n(0, RAT), 1);
+    }
+}
+#[test]
+fn the_dog_saves_its_player() {
+    // a flyer that would kill him: only reach helps, and it dies for him
+    let mut t = side(DUAL);
+    t.0.pl[0].life = 5;
+    t.hand(0, DOG);
+    attacked(&mut t, &["Lathliss, Dragon Queen"]);
+    assert!(t.0.pl[0].alive && t.life(0) == 5 && t.n(0, DOG) == 0 && t.n(0, "Treasure") == 1);
+    // the Phantom flies: the same
+    let mut t = v(DUAL);
+    t.0.pl[0].life = 5;
+    t.hand(0, "Final-Word Phantom");
+    attacked(&mut t, &["Lathliss, Dragon Queen"]);
+    assert!(t.0.pl[0].alive && t.life(0) == 5);
+}
+#[test]
+fn the_dog_waits_for_the_last_end_step() {
+    // nothing to win in this fight (a 6/6 that costs six life of forty) nor in his own turn
+    let mut t = side(DUAL);
+    t.hand(0, DOG);
+    t.0.main_phase();
+    assert_eq!(t.n(0, DOG), 0);
+    attacked(&mut t, &["Lathliss, Dragon Queen"]);
+    assert_eq!((t.n(0, DOG), t.life(0)), (0, 34));
+    // not in the end step of the first opponent, only in that of the last
+    for (p, n) in [(1, 0), (3, 1)] {
+        let mut t = side(DUAL);
+        t.hand(0, DOG);
+        (t.0.active, t.0.turn) = (p, 4);
+        t.0.end_turn();
+        assert_eq!(t.n(0, DOG), n, "{p}");
+    }
+}
+#[test]
+fn anything_with_flash_can_block_at_once() {
+    // Head of the Hunt by its own flash, an ordinary creature by Leyline or Teferi, one through the Vial
+    for (with, card) in [("", HEAD), ("Leyline of Anticipation", "Fleshbag Marauder"), ("Teferi, Mage of Zhalfir", "Lord Skitter, Sewer King"), ("Aether Vial", "Gix, Yawgmoth Praetor")] {
+        let mut t = side(if with == "Aether Vial" { &[] } else { DUAL });
+        if with != "" {
+            let i = t.put(0, with, 1);
+            let i = t.0.idx(i).unwrap();
+            if with == "Aether Vial" { t.0.bf[i].charge = 3 } else { t.0.bf[i].tapped = true }
+        }
+        t.0.pl[0].life = 3;
+        t.0.pl[0].cmd_zone = false;
+        t.hand(0, card);
+        attacked(&mut t, &["Fleshbag Marauder"]);
+        assert!(t.0.pl[0].alive && t.life(0) == 3, "{with} {card}");
+    }
+    // without any of them it is too late
+    let mut t = side(DUAL);
+    t.0.pl[0].life = 3;
+    t.0.pl[0].cmd_zone = false;
+    t.hand(0, "Lord Skitter, Sewer King");
+    attacked(&mut t, &["Fleshbag Marauder"]);
+    assert!(!t.0.pl[0].alive);
+}
+#[test]
+fn a_person_flashes_in_a_blocker() {
+    // the question comes before blocks, the hint is the Dog, and it can block then
+    let mut t = side(DUAL);
+    t.hand(0, DOG);
+    t.0.human = Some(Box::new(crate::human::Human::new(0, vec![])));
+    let a = t.put(3, HOPE, 1);
+    (t.0.active, t.0.turn) = (3, 4);
+    t.hit(&[(a, 0)]);
+    let Some(crate::human::Ask::Act { title, choices, hint, .. }) = t.0.human.as_ref().unwrap().ask.clone() else { panic!("not asked") };
+    assert!(title.contains("before blocks") && choices[hint].card == Some(t.c(DOG)), "{title} {choices:?}");
+}
+#[test]
+fn rats_crew_the_regalia() {
+    // a Rat that came this turn can't attack but crews; the attack finds the next land, tapped, the rest goes to the bottom
+    let mut t = side(DUAL);
+    let r = t.put(0, "Skitter's Rat 1/1", 1);
+    t.put(0, "The Regalia", 1);
+    let i = t.0.idx(r).unwrap();
+    t.0.bf[i].sick = true;
+    t.0.refresh();
+    library(&mut t, 0, &["Counterspell", "Negate", "Island", "Swamp"]);
+    (t.0.active, t.0.phase) = (0, Phase::Combat);
+    let n = t.n(0, "Island");
+    t.0.combats(None);
+    assert_eq!((t.n(0, "Island"), t.0.pl[0].library.len(), t.0.pl[0].library.last().copied()), (n + 1, 3, Some(t.c("Swamp"))));
+    assert!(t.0.bf[t.0.idx(r).unwrap()].tapped && t.0.pl.iter().any(|q| q.life == 36));
+    // a tapped one can't, and without a creature it stays where it is
+    let mut t = side(DUAL);
+    let r = t.put(0, "Skitter's Rat 1/1", 1);
+    let g = t.put(0, "The Regalia", 1);
+    let i = t.0.idx(r).unwrap();
+    t.0.bf[i].tapped = true;
+    assert!(!t.0.legal(0, Action::Crew(g)));
+}

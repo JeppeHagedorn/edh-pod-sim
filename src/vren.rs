@@ -22,6 +22,8 @@ pub(super) const DRESS: f32 = 2.0;
 const DRESS_ASKS: f32 = 1.0;
 /// Talion's number.
 const TWO: i32 = 2;
+/// What a creature that lurks must change in a fight.
+const AMBUSH: f32 = 0.5;
 /// What each opponent loses when the Ring-bearer connects (the Ring's fourth ability).
 pub(crate) const RING_LOSS: i32 = 3;
 /// What a spell that a player can't cast for a turn is worth, and how many of them count.
@@ -302,6 +304,19 @@ impl Game {
         !self.only_sorcery_timing(p) && (d.types & INSTANT != 0 || d.kw & FLASH != 0 || self.has(p, |r| r.flash_end)
             || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))
     }
+    /// A creature with flash that has nothing to do before its controller's next turn ("lurks" in the data): it waits in hand, for a fight or for the last end step.
+    pub(crate) fn lurks(&self, p: u8, a: Action) -> bool {
+        matches!(a, Action::Cast(f @ From::Hand(_), _) if self.from_card(p, f).is_some_and(|c| self.def(c).r.lurks))
+    }
+    /// In another player's fight, `now` is the position with this creature in it and `base` the one without it: what counts is only how much
+    /// better that is than the same creature after the fight. So it comes to save life or a player, or to kill an attacker.
+    pub(crate) fn ambushes(&self, q: u8, a: Action, now: f32, base: f32, blocks: Option<&[(u32, u8, Vec<u32>)]>, w: &[f32; 4]) -> f32 {
+        let mut g = self.probe();
+        g.fight_on(blocks);
+        if g.over || !g.pl[q as usize].alive { return now }
+        if g.legal(q, a) { g.act(q, a) }
+        now - g.score(q, w) - AMBUSH + base
+    }
     /// p's own turn, with Vren there: a creature that makes the others sacrifice, or what puts one onto the battlefield, can wait for one of their
     /// turns if they would give up next to nothing now.
     pub(crate) fn tribute_waits(&self, p: u8, a: Action) -> bool {
@@ -431,10 +446,10 @@ impl Game {
                 };
                 let a = if self.is_human(p) {
                     let title = format!("The end step of {} turn begins ({} creatures of your opponents were exiled this turn)", if p == self.active { "your".into() } else { format!("{}'s", self.name(self.active)) }, self.vanished(p));
-                    match self.human_act(p, crate::human::When::End, &title, None, |g| g.actions(p, true), |g, acts| best(g, acts.iter().copied().filter(|&a| !g.tribute_waits(p, a)).collect())) { Some(a) => a, None => break }
+                    match self.human_act(p, crate::human::When::End, &title, None, |g| g.actions(p, true), |g, acts| best(g, acts.iter().copied().filter(|&a| !g.tribute_waits(p, a) && !g.lurks(p, a)).collect())) { Some(a) => a, None => break }
                 } else {
                     let mut acts = self.actions(p, true);
-                    acts.retain(|&a| !self.tribute_waits(p, a));
+                    acts.retain(|&a| !self.tribute_waits(p, a) && !self.lurks(p, a));
                     if acts.is_empty() { break }
                     best(self, acts)
                 };
