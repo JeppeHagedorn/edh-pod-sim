@@ -465,6 +465,8 @@ impl Game {
     pub(crate) fn time_for(&self, p: u8, c: CardId, instant: bool) -> bool {
         if self.is_human(p) && !self.ending { return true }
         let r = &self.def(c).r;
+        // --- vren
+        if r.strips && self.ending && !self.lacks_land(p) { return false }
         if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
         if r.snatch.is_some() && !self.snatcher_time(p, instant) { return false }
         if let Some(k) = &r.wait { if !self.cond(k, &self.ctx(p, self.card_view(c, p))) { return false } }

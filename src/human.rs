@@ -871,6 +871,9 @@ impl Game {
             Fx::WakeArtifact => "an artifact becomes a creature".into(),
             Fx::Plunder => "exile the top cards of a library, you may play them for free".into(),
             Fx::Herd { .. } => "exile creatures, a Boar for each".into(),
+            Fx::Silence => "a player it dealt combat damage can't cast noncreature spells until your next turn".into(),
+            Fx::Tempt { then } => format!("the Ring tempts you{}{}", if then.is_empty() { "" } else { ", then " }, self.raw_words(then)),
+            Fx::RingBlock => "the blocking creature is sacrificed at end of combat".into(),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }
@@ -1058,12 +1061,16 @@ impl Game {
         // (an Equipment that costs nothing to move could go to and fro for ever)
         if let Some(h) = &self.human { acts.retain(|a| !matches!(a, Action::Equip(e, _) if h.moved.iter().filter(|x| *x == e).count() >= 3)) }
         if acts.is_empty() { return None }
+        // --- vren
+        if let Some(a) = self.silence_first(p) { if acts.contains(&a) { return Some(a) } }
         // the last steps of a combo that wins
         if let Some((a, true)) = self.last_steps(p) { if acts.contains(&a) { return Some(a) } }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
         if self.any.aims { self.keep_loot(p, &mut r) }
         self.save_for_end_step(p, &mut r, 0.05);
+        // --- vren
+        r.retain(|x| !self.tribute_waits(p, x.1));
         let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
         // (against the last opponent some decks' pilots look further ahead)
         let a = self.duel_hint(p).map_or(a, |s| self.main_by(p, s, false, &r, a));

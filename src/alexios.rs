@@ -247,6 +247,8 @@ impl Game {
     // ---- adventures
     pub(super) fn can_cast_half(&self, p: u8, f: From, card: CardId) -> bool {
         let (From::Hand(_), Some(h)) = (f, self.def(card).half) else { return false };
+        // --- vren
+        if self.any.vren && self.no_spell(p, h) { return false }
         self.def(h).r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(h, p)))) && self.can_pay(p, &self.spell_cost(p, h, f, 0), Some(&self.card_view(h, p)), 0)
     }
     /// The card goes on an adventure: afterwards it waits in exile to be cast.

@@ -137,7 +137,9 @@ impl Game {
     pub fn may_cast(&self, p: u8, card: CardId, from: Option<Place>) -> bool {
         let (l, q, creature) = (self.law, &self.pl[p as usize], self.def(card).types & CREATURE != 0);
         !(l & ONE_SPELL != 0 && q.cast_all > 0 || l & ONE_NONCREATURE != 0 && !creature && q.cast_non > 0
-            || l & CAGED != 0 && matches!(from, Some(Place::Graveyard | Place::Library)) || l & JAILED != 0 && !creature && matches!(from, Some(Place::Graveyard | Place::Exile)))
+            || l & CAGED != 0 && matches!(from, Some(Place::Graveyard | Place::Library)) || l & JAILED != 0 && !creature && matches!(from, Some(Place::Graveyard | Place::Exile))
+            // --- vren
+            || q.hushed != 0 && !creature)
     }
     /// A card that an effect would cast for free but can't: it stays where it was.
     pub(super) fn not_cast(&mut self, p: u8, card: CardId, owner: u8, after: After, from: Option<Place>) {

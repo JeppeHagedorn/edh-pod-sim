@@ -253,7 +253,7 @@ impl Game {
                 let Some((q, at)) = self.idx(c.src.id).map(|i| (self.bf[i].attacking, self.bf[i].at)) else { return };
                 let mut all: Vec<(f32, u32, CardId)> = (0..self.bf.len()).filter(|&i| {
                     let m = &self.bf[i];
-                    m.id != c.src.id && m.attacking.is_some() && m.ctrl == me && self.targetable(i, me) && !self.def(m.card).legendary
+                    m.id != c.src.id && m.attacking.is_some() && m.ctrl == me && self.targetable(i, me) && !self.is_legend(m)
                 }).map(|i| (-self.creature_value(i), self.bf[i].id, self.bf[i].card)).collect();
                 all.sort_by(|a, b| a.0.total_cmp(&b.0));
                 all.dedup_by_key(|x| x.2);

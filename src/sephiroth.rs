@@ -37,6 +37,8 @@ impl Game {
         let mut v: Vec<String> = vec![];
         for (n, what) in [(m.cells, "cell"), (m.shields, "shield"), (m.stun, "stun"), (m.finality as i32, "finality")] { if n > 0 { v.push(if n > 1 { format!("{n} {what}") } else { what.into() }) } }
         if m.ckw != 0 && !m.common { v.extend((0..64).filter(|k| m.ckw >> k & 1 == 1).map(|k| keyword_name(1 << k).replace('_', " "))) }
+        // --- vren
+        if m.ring.is_some() { v.push("Ring-bearer".into()) }
         v.join(", ")
     }
     /// A counter of p's choice comes off this permanent.

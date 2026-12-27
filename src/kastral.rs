@@ -235,7 +235,7 @@ impl Game {
         let there: Vec<CardId> = self.pl[p as usize].gone.iter().copied().filter(|&c| self.def(c).r.outrider && !self.pl[p as usize].face_down.contains(&c)).collect();
         for card in there {
             let open: Vec<u32> = blocks.iter().filter(|b| b.2.is_empty()).map(|b| b.0).collect();
-            if !open.iter().any(|&id| self.idx(id).is_some_and(|i| self.bf[i].ctrl == p && self.def(self.bf[i].card).legendary)) { return }
+            if !open.iter().any(|&id| self.idx(id).is_some_and(|i| self.bf[i].ctrl == p && self.is_legend(&self.bf[i]))) { return }
             let opps = self.opps(p);
             // whom nothing else reaches, then who has least life
             let q = self.choose_player(p, "Which player does it attack?", Some(card), &opps, |g| {
