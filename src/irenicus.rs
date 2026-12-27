@@ -677,6 +677,8 @@ impl Game {
         let mut v = v - self.burden(i);
         // somebody else's present: it fights for them, and doesn't stay to block
         if m.prodded.iter().any(|x| x.0 != p && x.1.is_none_or(|q| q == m.ctrl)) { v -= m.p.max(0) as f32 * if m.kw & FLYING == 0 { 0.8 } else { 0.45 } }
+        // a gift that has to attack somebody else is half a creature for who holds it (as nothing: 1.3 points worse; always giving: 1.3-1.6 worse)
+        if v > 0.0 && m.owner != m.ctrl && m.prodded.iter().any(|x| x.0 == m.owner && x.1.is_none()) { v *= 0.5 }
         // its owner can pass it on (too late for a trigger of the same end step)
         let ends = || self.def(m.card).r.trig.iter().any(|t| t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Remove { .. })));
         if v < 0.0 && m.owner == p && m.ctrl == p && self.hands_out(p) && !ends() && self.targetable(i, p) { v *= 0.4 }
@@ -704,7 +706,7 @@ impl Game {
             if m.owner == p && side != p {
                 let goaded = m.prodded.iter().any(|x| x.0 == p && x.1.is_none_or(|q| q == m.ctrl));
                 if draws && m.kw & CANT_ATTACK == 0 { v += if goaded { 1.3 } else { 0.7 } * self.left().min(3.2) }
-                if goaded && two { v += 0.75 * m.p.max(0) as f32 * if m.kw & (FLYING | UNBLOCKABLE | FEAR | TRAMPLE) != 0 { 1.3 } else { 1.0 } }
+                if goaded && two { v += 0.75 * m.p.max(0) as f32 * if m.kw & (FLYING | UNBLOCKABLE | FEAR | TRAMPLE | SHADOW) != 0 { 1.3 } else { 1.0 } }
             } else if side == p && m.ctrl == p && self.def(m.card).r.harm.is_some() && !m.blank { spare = true }
             // Assault Suit on what does harm at the end of its controller's turn: for each opponent once a round
             if m.ctrl == p && m.p > 0 && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::End && matches!(t.fx.first(), Some(Fx::Remove { .. }))) && !m.blank

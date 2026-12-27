@@ -1086,7 +1086,15 @@ impl Game {
         let mut v = self.actions_of(p, instant, self.is_human(p));
         // (62 copies of one Sphinx, each with every X: 766 trials for each play)
         if self.bf.len() > HEAP && !self.is_human(p) { self.one_of_each(&mut v) }
+        if !self.is_human(p) { self.no_idle_gift(p, &mut v) }
         v
+    }
+    /// Perch Protection with the gift hides everything for a round and hands an opponent a turn: only for somebody in danger (or as an
+    /// answer, `perch_answer`). A position looks safe while everything is phased out, so Monte Carlo liked it with 41 life and nobody near.
+    pub(crate) fn no_idle_gift(&self, p: u8, v: &mut Vec<Action>) {
+        if !self.any.birds { return }
+        let gift = |a: &Action| matches!(*a, Action::Cast(f, 1) if self.from_card(p, f).is_some_and(|c| self.def(c).r.spell.iter().any(|x| matches!(x, Fx::Perch))));
+        if v.iter().any(gift) && !(self.active != p && self.phase == Phase::Combat) && self.danger(p) < 8.0 { v.retain(|a| !gift(a)) }
     }
     /// Of permanents that are the same in everything only the first one's abilities, and only the first one as a target for Equipment.
     fn one_of_each(&self, v: &mut Vec<Action>) {

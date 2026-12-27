@@ -222,7 +222,10 @@ impl Game {
                 let title = self.titled(me, || format!("Which creature becomes a {sub}?"));
                 let k = self.ask_by(me, &title, Some(c.src.card), ids.len(), |_, k| Pick::Perm(ids[k]), |g| g.best_for_attack(me, ids.len().min(5), |g, k| g.set_type(ids[k], sub, *lasting)));
                 let Some(i) = ids.get(k).and_then(|&x| self.idx(x)) else { return };
-                say!(self, "    {} ({}) becomes a {sub}", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+                // (Krenko as a Coward makes a Goblin fewer: he isn't one any more)
+                let was: Vec<&str> = if self.bf[i].csub.is_some() { vec![] } else { self.kinds_of(&self.bf[i]).iter().map(|s| s.as_str()).filter(|&s| s != sub).collect() };
+                let lost = if was.is_empty() || self.bf[i].kw & CHANGELING != 0 { String::new() } else { format!(" and is no {} any more", was.join(" ")) };
+                say!(self, "    {} ({}) becomes a {sub}{lost}", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 if let Some(i) = self.targeted(i, me) { let id = self.bf[i].id; self.set_type(id, sub, *lasting) }
             }
             Fx::NoBlock { f } => self.no_block.push(f),

@@ -211,7 +211,7 @@ impl Ask {
 
 /// id, card, controller, tapped, power, toughness, attacked player (-1: none), attached to, +1/+1 counters, other
 /// counters, creature, summoning sick, damage
-type PermSnap = (u32, CardId, u8, u8, i32, i32, i32, u32, i32, i32, u8, u8, i32);
+type PermSnap = (u32, CardId, u8, u8, i32, i32, i32, u32, i32, i32, u8, u8, i32, String);
 #[derive(Clone, Serialize)]
 pub struct PlayerSnap {
     pub life: i32,
@@ -246,7 +246,9 @@ impl Game {
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
             // (a noted card is shown by its name: everybody knows it)
             bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
-                (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg)).collect(),
+                (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg,
+                // (the type it has been given: a Coward, and no Goblin any more)
+                m.csub.map_or(String::new(), |k| crate::db::sub_names(k & !self.def(m.card).subs).join(" ")))).collect(),
         }
     }
     fn top_seen(&self, p: u8) -> Option<CardId> {
@@ -1030,6 +1032,7 @@ impl Game {
         // (several steps in one for the pilot: a person takes them one by one)
         if self.legal(p, Action::Swift) && self.deck(p).looper { acts.push(Action::Swift) }
         self.keep_for_loop(p, &mut acts);
+        self.no_idle_gift(p, &mut acts);
         // (an Equipment that costs nothing to move could go to and fro for ever)
         if let Some(h) = &self.human { acts.retain(|a| !matches!(a, Action::Equip(e, _) if h.moved.iter().filter(|x| *x == e).count() >= 3)) }
         if acts.is_empty() { return None }

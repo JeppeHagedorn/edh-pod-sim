@@ -320,14 +320,14 @@ function turnStep(d) {
 function tiles(s, list, key) {
   const old = new Set((G.prev || s).bf.map((m) => m[0])), group = new Map();
   for (const m of list) {
-    const k = m[6] >= 0 || m[7] ? m[0] : [m[1], m[3], m[4], m[5], m[8], m[9], Seat.tile(m[0])].join();
+    const k = m[6] >= 0 || m[7] ? m[0] : [m[1], m[3], m[4], m[5], m[8], m[9], m[13], Seat.tile(m[0])].join();
     group.has(k) ? group.get(k).push(m) : group.set(k, [m]);
   }
   return [...group.values()].map((g) => {
     const m = g[0], n = cname(m[1]), [lit = "", says = ""] = Seat.tile(m[0]) ?? [], to = m[7] && s.bf.find((x) => x[0] === m[7]);
     const mark = g.length > 1 ? `×${g.length}` : m[9] ? `${m[9]}●` : m[8] ? `${m[8] > 0 ? "+" : ""}${m[8]}` : "";
-    return `<button class="perm${m[3] ? " tapped" : ""}${m[6] >= 0 ? " attack" : ""}${old.has(m[0]) ? "" : " new"}${lit && ` lit ${lit}`}" data-card="${esc(n)}" data-ids="${g.map((x) => x[0])}"${m[6] >= 0 ? ` data-to="${m[6]}"` : ""} style="${art(n)}" aria-label="${esc(n)}${m[3] ? ", tapped" : ""}${lit ? `, ${{ can: "can be used", target: "can be chosen", chosen: "chosen", foe: "attacks you" }[lit]}` : ""}">
-      <em>${says ? esc(says) : to ? `on ${esc(cname(to[1]))}` : esc(n)}</em>${m[10] ? `<u>${m[4]}/${m[5]}</u>` : ""}${mark ? `<s>${mark}</s>` : ""}</button>`;
+    return `<button class="perm${m[3] ? " tapped" : ""}${m[6] >= 0 ? " attack" : ""}${old.has(m[0]) ? "" : " new"}${lit && ` lit ${lit}`}" data-card="${esc(n)}" data-ids="${g.map((x) => x[0])}"${m[6] >= 0 ? ` data-to="${m[6]}"` : ""} style="${art(n)}" aria-label="${esc(n)}${m[13] ? `, now a ${esc(m[13])}` : ""}${m[3] ? ", tapped" : ""}${lit ? `, ${{ can: "can be used", target: "can be chosen", chosen: "chosen", foe: "attacks you" }[lit]}` : ""}">
+      <em>${says ? esc(says) : to ? `on ${esc(cname(to[1]))}` : esc(m[13] ? `${m[13]}: ${n}` : n)}</em>${m[10] ? `<u>${m[4]}/${m[5]}</u>` : ""}${mark ? `<s>${mark}</s>` : ""}</button>`;
   }).join("");
 }
 const pool6 = (l) => pips(l.map((n, k) => n > 0 ? n > 6 ? `${n} {${"WUBRGC"[k]}}` : `{${"WUBRGC"[k]}}`.repeat(n) : "").join(""));

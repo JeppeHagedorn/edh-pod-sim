@@ -39,6 +39,9 @@ fn gornog_makes_cowards_that_cannot_block_warriors() {
     // the trigger makes the only possible blocker a Coward: 2 + 1 damage
     assert_eq!(t.life(1), 37);
     assert!(t.sub(a, "Coward") && !t.sub(a, "Dragon") && !t.sub(b, "Coward"));
+    // (the page says so)
+    let said = |t: &T, id: u32| t.0.snap().bf.iter().find(|m| m.0 == id).unwrap().13.clone();
+    assert_eq!((said(&t, a).as_str(), said(&t, b).as_str()), ("Coward", ""));
     // it lasts
     t.0.end_turn();
     t.0.refresh();
