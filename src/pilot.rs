@@ -2245,8 +2245,94 @@ impl Game {
                 blocks[k].2 = can.iter().map(|&i| self.bf[i].id).collect();
             }
         }
+        if incoming >= life && !one {
+            // what a pair is worth besides the damage it keeps off
+            let pair = |a: &Perm, ai: usize, b: usize| {
+                let m = &self.bf[b];
+                (if kills(m, a) { 0.8 * stake(ai) } else { 0.0 }) - if kills(a, m) || kills(m, a) && spite(a, m) { stake(b) + 0.3 } else { 0.0 }
+            };
+            let real = self.pl[q as usize].life;
+            if [life, real].into_iter().any(|l| (l == life || incoming >= l) && self.last_stand(q, blocks, &order, l, &hurts, &over, &stake, &pair)) { return self.forced_blocks(q, blocks) }
+        }
         if incoming >= life && !free.is_empty() && !one { self.pile_up(q, blocks, &order, free, &stake) }
         self.forced_blocks(q, blocks);
+    }
+    /// Dead with these blocks: then only the damage counts. One blocker (as many as it takes) for each of the attackers that hurt most, as far as they can be
+    /// matched, and only if that saves the player; what the blocks cost and kill decides among those that do.
+    #[allow(clippy::too_many_arguments)]
+    fn last_stand(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)], order: &[usize], life: i32, hurts: &dyn Fn(&Perm) -> i32, over: &dyn Fn(&Perm, i32) -> i32,
+        stake: &dyn Fn(usize) -> f32, pair: &dyn Fn(&Perm, usize, usize) -> f32) -> bool {
+        let mut own: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.can_block(&self.bf[i], 0)).collect();
+        own.sort_by(|&a, &b| stake(a).total_cmp(&stake(b)));
+        // the attackers, what they do unblocked, how many blockers it takes, and who can be one
+        struct Foe { k: usize, i: usize, hit: i32, need: usize, can: Vec<usize> }
+        let mut foes: Vec<Foe> = order.iter().filter_map(|&k| {
+            let i = self.idx(blocks[k].0)?;
+            let a = &self.bf[i];
+            let need = if a.kw & THREE_BLOCKERS != 0 { 3 } else if a.kw & MENACE != 0 { 2 } else { 1 };
+            let can = if need > 1 && a.kw & ONE_BLOCKER != 0 { vec![] } else { (0..own.len()).filter(|&b| self.may_block(&self.bf[own[b]], a)).collect() };
+            Some(Foe { k, i, hit: hurts(a), need, can })
+        }).filter(|f| f.hit > 0).collect();
+        let off = |f: &Foe, by: &[usize]| if by.len() < f.need { 0 } else { f.hit - over(&self.bf[f.i], by.iter().map(|&b| self.bf[own[b]].t - self.bf[own[b]].dmg).sum()) };
+        for f in &mut foes { if self.bf[f.i].kw & TRAMPLE != 0 { f.can.sort_by_key(|&b| Reverse(self.bf[own[b]].t)) } }
+        let most = |f: &Foe| if f.can.len() < f.need { 0 } else if self.bf[f.i].kw & TRAMPLE == 0 { f.hit } else { off(f, &f.can[..f.need]) };
+        let total: i32 = foes.iter().map(|f| f.hit).sum();
+        if total - foes.iter().map(most).sum::<i32>() >= life { return false }
+        foes.sort_by_key(|f| (Reverse(most(f)), f.need));
+        // who blocks what: each attacker in turn, moving the others' blockers if need be
+        fn seat(f: usize, foes: &[Foe], at: &mut [Option<usize>], seen: &mut [bool]) -> bool {
+            for &b in &foes[f].can {
+                if seen[b] || at[b] == Some(f) { continue }
+                seen[b] = true;
+                if at[b].is_none_or(|g| seat(g, foes, at, seen)) { at[b] = Some(f); return true }
+            }
+            false
+        }
+        let mut at: Vec<Option<usize>> = vec![None; own.len()];
+        for f in 0..foes.len() {
+            if most(&foes[f]) <= 0 { continue }
+            let was = at.clone();
+            if !(0..foes[f].need).all(|_| seat(f, &foes, &mut at, &mut vec![false; own.len()])) { at = was }
+        }
+        let by = |at: &[Option<usize>], f: usize| -> Vec<usize> { (0..at.len()).filter(|&b| at[b] == Some(f)).collect() };
+        let left = |at: &[Option<usize>]| total - (0..foes.len()).map(|f| off(&foes[f], &by(at, f))).sum::<i32>();
+        if left(&at) >= life { return false }
+        // (life left counts too, a little)
+        let worth = |at: &[Option<usize>]| {
+            let n = left(at);
+            if n >= life { return f32::MIN }
+            life_value(life - n) + (0..own.len()).filter_map(|b| at[b].map(|f| pair(&self.bf[foes[f].i], foes[f].i, own[b]))).sum::<f32>()
+        };
+        let mut now = worth(&at);
+        for _ in 0..if own.len() * foes.len() <= 150 { 12 } else { 0 } {
+            let mut best: Option<(f32, Vec<Option<usize>>)> = None;
+            let mut look = |to: Vec<Option<usize>>| {
+                if (0..foes.len()).any(|f| { let n = by(&to, f).len(); n != 0 && n != foes[f].need }) { return }
+                let v = worth(&to);
+                if v > best.as_ref().map_or(now, |b| b.0) + 0.01 { best = Some((v, to)) }
+            };
+            for b in 0..own.len() {
+                for f in (0..foes.len()).map(Some).chain([None]) {
+                    if at[b] == f || f.is_some_and(|f| !foes[f].can.contains(&b)) { continue }
+                    let mut to = at.clone();
+                    to[b] = f;
+                    look(to.clone());
+                    // it takes the place of another one, which goes where this one was or home
+                    for c in 0..own.len() {
+                        if c == b || f.is_none() || at[c] != f { continue }
+                        let mut to = to.clone();
+                        to[c] = None;
+                        look(to.clone());
+                        if let Some(g) = at[b].filter(|&g| foes[g].can.contains(&c)) { to[c] = Some(g); look(to) }
+                    }
+                }
+            }
+            let Some((v, to)) = best else { break };
+            (now, at) = (v, to);
+        }
+        for b in blocks.iter_mut().filter(|b| b.1 == q) { b.2.clear() }
+        for f in 0..foes.len() { blocks[foes[f].k].2 = by(&at, f).into_iter().map(|b| self.bf[own[b]].id).collect() }
+        true
     }
     /// Still dead, and it tramples: more blockers in front of it, the cheapest first, if that saves the player.
     fn pile_up(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)], order: &[usize], mut free: Vec<usize>, stake: &dyn Fn(usize) -> f32) {

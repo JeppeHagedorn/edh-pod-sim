@@ -865,6 +865,24 @@ fn suspended_whenever_it_could_be_cast() {
     assert!(!can(&t));
 }
 #[test]
+fn blocks_that_save_a_life() {
+    // two 6/6 and a 3/1 against two 4/4 and 5 life: the 4/4 would like to eat the 3/1, but then a 6/6 comes through
+    let mut t = T::of("sai");
+    for p in 0..4 { t.0.pl[p].hand.clear() }
+    let mut plain = |p: u8, name: &str| {
+        let id = t.put(p, name, 1);
+        let i = t.0.idx(id).unwrap();
+        t.0.bf[i].spoiled = true;
+        id
+    };
+    let a = ["Utvara Hellkite", "Utvara Hellkite", "Fleshbag Marauder"].map(|n| plain(0, n));
+    for _ in 0..2 { plain(1, "Scourge of Valkas"); }
+    t.0.pl[1].life = 5;
+    t.0.refresh();
+    t.hit(&a.map(|id| (id, 1)));
+    assert_eq!((t.0.pl[1].alive, t.life(1)), (true, 2));
+}
+#[test]
 fn rites_before_the_marauders_trigger() {
     let set = |moves: &[crate::human::Move]| {
         let mut t = v(DUAL);
