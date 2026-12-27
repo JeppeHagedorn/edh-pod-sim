@@ -128,6 +128,15 @@
   - A card that goes to a graveyard: `to_gy` (Rest in Peace). One that enters from a library or graveyard: set `place` just before `enter` (Grafdigger's Cage).
   - What a cost sacrifices can't also make mana for it: `spared` / `alexios::spare` and `keeping`. An ability by number: `act_at` (copies, borrowed abilities).
   - Whoever holds a counterspell uses it on a spell that starts a combo (`in_combo`, `in_loop`; `wants_counter`).
+- Mirrorform (Hermes, `src/mirror.rs`; what has to be looked for goes by `any.mirror`): `Fx::AllBecome` turns every nonland permanent into a copy for good (`stays`, not `turned`; `orig` is the real card, so it leaves as itself
+  and a commander stays one: 21 damage, the word "commander" on the tile). Only what is printed is copied; counters, Auras, pumps, tapped and summoning-sick state stay. Loyalty and lore are no charge counters. The legend rule
+  asks one question for all of them, with what each really is. Left out: a creature of the caster's that lies face down stays as it is, also when it is turned up later.
+  - The pilot: `LEAST` = 60 is the gain, next attack counted, below which it isn't cast. Measured with the card in the opening hand of every game and paired with never casting it: 20 +3.1 +- 2.5,
+    35 +5.8 +- 2.4, 50 +7.5 +- 2.2, 80 +7.4 +- 2.1 points (1,200 games each in six pods); 6 did nothing on 900 other games (its comparison was flawed: the other side still cast it in combat). 60 on fresh seeds: +6.9 +- 1.9 (1,500 games).
+    One card of 99, so far less in a real game. Not worth it or neutral against 60: 110 (-0.8 +- 1.7), without `hold_mirror` (-0.6 +- 1.5), other `NOW` (1.0: -0.8 +- 0.7, 0.4: -0.2 +- 0.4), no answers (-0.1 +- 0.7).
+    It is cast at the end of the turn before one's own (`hold_mirror` keeps the mana), at once when that is worth `NOW` of it, after blocks if that is better, and in answer to removal or a sweeper (`mirror_answer`).
+  - `Deck.mirror`: searches look for it, not for `seek`, once the library has no `stash` creature left.
+  - Insight is out of the list and stays mapped and tested (`src/tests/hermes_cuts.json`: the owner's sideboard card against green pods).
 - Kastral (`src/kastral.rs`; what has to be looked for goes by `any.birds`): `snatch` + `Fx::Snatch` (Spell Queller, Aven Interrupter) sit where counterspells do and also stop a
   spell that can't be countered (`only_snatch`); whatever handles a countered card asks `caught` first. `aim_tax` is paid in `targeted` (only a spell: `by_spell`), `far_tax` in
   `spell_cost` and `cast_free`. `Player::aegis` (Perch Protection) holds the life total: `steady` puts it back before anybody is checked for 0.

@@ -246,6 +246,32 @@ fn removal_on_the_one_to_copy_is_answered() {
     }
 }
 #[test]
+fn a_sweeper_is_answered_when_the_copies_survive_it() {
+    let board = |spell: &str, moves: Option<&[Move]>| {
+        let mut t = h(6);
+        t.put(1, "Mountain", 9);
+        t.put(1, "Snow-Covered Plains", 6);
+        t.put(0, BIRD, 5);
+        t.put(2, STORMTIDE, 1);
+        t.hand(0, FORM);
+        if let Some(m) = moves { t.0.human = Some(Box::new(Human::new(0, m.to_vec()))) }
+        they_cast(&mut t, 1, spell);
+        t
+    };
+    // 2 damage: five leviathans instead of nothing
+    let t = board("Breath Weapon", None);
+    assert_eq!((t.n(0, STORMTIDE), t.n(0, BIRD)), (5, 0));
+    // 13 damage: nothing helps, the card is kept
+    let t = board("Blasphemous Act", None);
+    assert_eq!((t.n(0, STORMTIDE), t.n(0, BIRD), t.0.pl[0].hand.len()), (0, 0, 1));
+    // a person is asked, with the same hint
+    for (spell, does) in [("Breath Weapon", true), ("Blasphemous Act", false)] {
+        let t = board(spell, Some(&[]));
+        let Some(Ask::Act { choices, hint, .. }) = t.0.human.as_ref().unwrap().ask.clone() else { panic!("{spell}: no question") };
+        assert_eq!((choices.len(), hint), (2, does as usize), "{spell}");
+    }
+}
+#[test]
 fn a_person_chooses_the_target_and_the_moment() {
     // any nonland or land permanent, a legend and one's own too
     let t = other("hermes", "become copies of which", &["Mind Stone"], |t| {

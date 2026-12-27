@@ -8,8 +8,8 @@ type Blocks = Vec<(u32, u8, Vec<u32>)>;
 
 /// How many targets a pilot tries out.
 const TRIED: usize = 5;
-/// A gain smaller than this is no reason to give up the card and everything one's permanents could do.
-const LEAST: f32 = 6.0;
+/// A gain smaller than this is no reason to give up the card and everything one's permanents could do: it ends the game or waits.
+const LEAST: f32 = 60.0;
 /// In the own turn at once, for this part of what it would gain just before the next one (everything untaps then and can attack).
 const NOW: f32 = 0.7;
 /// The same in answer to removal or a sweeper: so much better than casting it later with what is left.
@@ -218,7 +218,7 @@ impl Game {
         g.settle();
         let after = g.best_mirror(q, &g.reflections(q), &w, &next).map_or(f32::MIN, |x| x.0);
         next(&mut g);
-        (v > g.score(q, &w).max(after) + LEAST.max(SAVES)).then_some((a, id))
+        (v > g.score(q, &w).max(after) + SAVES).then_some((a, id))
     }
     /// The pilot's answer: cast, aimed at that one.
     pub(super) fn mirror_respond(&mut self, q: u8, kill: &dyn Fn(&mut Game)) -> bool {
