@@ -490,3 +490,7 @@
     creature worth more when every blocker would die (`gets_past` 0.3 or 0.5 instead of 0.15): -0.10 +- 0.60, -0.35 +- 0.88; worth less when only survivors face it (0.05): 0.00 +- 0.52; all three -0.45 +- 0.92.
   - Open: Geier Reach Sanitarium before Magar on round 3; Final Parting instead of Magar with big spells in the graveyard (magar,hermes,loki,kastral, seed 880003, turn 26); Proteus Staff on an opponent's commander while Hermes has five Birds
     (hermes,sai,alexios,lightpaws, seed 870003, turn 32); single turns of Loki's playouts that come out worse than the old rules (three playouts are few).
+  - Three games the owner sent. Perch Protection with the gift, cast by Monte Carlo at 41 life with nobody near (a phased-out board looks safe for the two rounds it plays out): `no_idle_gift` offers it only
+    from danger 8 on, besides `perch_answer`; Kastral +0.17 +- 0.72 (1,200 paired games, basic pilot). Irenicus kept a 1/1 with shadow: shadow counts as evasion in `gifts_value`, and a gift goaded by its
+    owner is worth half to who holds it (-0.07 +- 0.88, 3,000 games: neutral, kept as the owner's play). Dropped: always giving something -1.30 +- 1.25, only what is worth less than 6 -1.57 +- 1.10 (1,464 each),
+    a gift worth nothing to its holder -1.33 +- 1.04 (3,000). Krenko made one Goblin because Gornog had made him a Coward: right, but nothing said so; now the log does, and the tile (`PermSnap.13`).
