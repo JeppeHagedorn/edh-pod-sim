@@ -29,17 +29,17 @@ Eight precons and seventeen decks built by hand (an eighteenth, `xyris`, is in t
 | `kastral` | Kastral, the Windcrested (Birds) | 21.4 ± 1.5 |
 | `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.5 ± 2.2 |
 | `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
-| `axonil` | Ojer Axonil, Deepest Might (burns all opponents out at once) | 38.5 ± 1.8 |
+| `axonil` | Ojer Axonil, Deepest Might (burns all opponents out at once) | 41.9 ± 1.8 |
 
 Win rates: 20,016 games in 1,668 random pods of these 24 decks, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
-Ojer Axonil came later: 4,000 games in 400 random pods with the others, which haven't been measured again with it at the table.
+Ojer Axonil came later: 3,000 games in 300 random pods with the others, which haven't been measured again with it at the table.
 Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra and Magar in 4, Wort, Loki, Gornog, Jon Irenicus and Sephiroth in 3, Sidisi 3 at most, Alexios, Brago and Vren 3 or 4, Ojer Axonil 3 ("but might well hang with B4s").
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra and Magar in 4, Wort, Loki, Gornog, Jon Irenicus and Sephiroth in 3, Sidisi 3 at most, Alexios, Brago and Vren 3 or 4, Ojer Axonil too ("I think it's B3, but might well hang with B4s").
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -49,7 +49,7 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 | `vren` | | 52.9 ± 1.7 | 37.2 ± 1.7 | 4 |
 | `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
-| `axonil` | | 47.5 ± 1.7 | 22.2 ± 1.5 | 3, the owner's word |
+| `axonil` | | 50.8 ± 1.7 | 25.0 ± 1.5 | 4 |
 
 Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
 
@@ -65,7 +65,6 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 2 Battlecruiser | `zaffai` | 13.0 ± 1.8 | turn 8 / 10 | 15 | precon |
 | 2 Battlecruiser | `gisa` | 11.5 ± 1.7 | turn 8 / 9 | 14 | precon |
 | 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 32 | the owner's word; fast attacks, extra combats; close to 4 by strength |
-| 3 Clash | `axonil` | 47.5 ± 1.7 | turn 6 / 7 | 36 | the owner's word; burns everybody at once; close to 4 by strength |
 | 3 Clash | `hermes` | 35.7 ± 2.4 | turn 9 / 11 | 20 | giants for four mana, searches, counterspells; slow enough for 2 |
 | 3 Clash | `wort` | 26.9 ± 2.2 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
 | 3 Clash | `sephiroth` | 23.7 ± 2.2 | turn 6 / 8 | 15 | Farewell (a Game Changer) and the owner's word; otherwise near 2 by speed |
@@ -77,6 +76,7 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 4 High-Power | `lightpaws` | 36.5 ± 2.3 | turn 4 / 6 | 44 | the owner's word; Serra's Sanctum (fast mana), speed |
 | 4 High-Power | `alexios` | 26.3 ± 2.1 | turn 5 / 6 | 40 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 51% among the decks of bracket 3 |
 | 4 High-Power | `brago` | 25.8 ± 2.1 | turn 8 / 9 | 43 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
+| 4 High-Power | `axonil` | 25.0 ± 1.5 | turn 6 / 7 | 40 | strength: wins 51% among the decks of bracket 3; burns everybody out at once (the owner: 3, "but might well hang with B4s") |
 | 4 High-Power | `hapatra` | 24.2 ± 2.0 | turn 7 / 8 | 31 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
 | 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 35 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
 | 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 19 | the owner's word; huge spells for free; Savage Beating again and again |
