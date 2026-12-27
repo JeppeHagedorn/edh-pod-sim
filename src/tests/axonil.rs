@@ -9,11 +9,14 @@ const FLAME: &str = "Kessig Flamebreather";
 
 fn s(lands: usize) -> T {
     let mut t = T::of("axonil");
+    clear(&mut t, lands);
+    t
+}
+fn clear(t: &mut T, lands: usize) {
     t.0.pl[0].hand.clear();
     t.0.pl[0].cmd_zone = false;
     for p in 1..4 { t.0.pl[p].hand.clear() }
     if lands > 0 { t.put(0, M, lands); }
-    t
 }
 /// In hand and cast at once, the triggers resolved.
 fn play(t: &mut T, name: &str, x: i32) {
@@ -145,11 +148,16 @@ fn doubled_damage_is_not_doubled_after_the_raise() {
 // ---- the Temple
 #[test]
 fn he_comes_back_as_a_land_and_turns_again() {
-    let mut t = s(3);
-    let a = hot(&mut t);
-    let arch = t.put(0, "Lobber Crew", 1);
-    let sab = t.put(0, "Sabotender", 1);
-    die(&mut t, a);
+    // (the pilot would take him to the command zone)
+    let mut t = seat_choices::other("axonil", "return as a land", &["Yes"], |t| {
+        clear(t, 3);
+        let a = hot(t);
+        t.put(0, "Lobber Crew", 1);
+        t.put(0, "Sabotender", 1);
+        die(t, a);
+    });
+    t.0.human = None;
+    let arch = t.0.bf.iter().find(|m| m.card == t.c("Lobber Crew")).unwrap().id;
     // the land that enters burns (for one: he isn't there)
     assert_eq!((t.n(0, T_), t.life(1)), (1, 39));
     assert!(!t.0.pl[0].cmd_zone && t.0.pl[0].gy.is_empty());
@@ -163,7 +171,6 @@ fn he_comes_back_as_a_land_and_turns_again() {
     use_it(&mut t, id, 0);
     let i = t.0.idx(id).unwrap();
     assert!(t.0.bf[i].card == t.c(A) && t.0.bf[i].tapped && t.0.bf[i].types & CREATURE != 0 && t.0.is_commander(&t.0.bf[i]));
-    let _ = sab;
     // a destroyed Temple goes to the command zone
     let i = t.0.idx(id).unwrap();
     let tc = t.c(T_);
@@ -196,6 +203,31 @@ fn a_token_copy_does_not_return() {
     t.0.bf[i].copy = true;
     die(&mut t, id);
     assert_eq!((t.n(0, T_), t.0.pl[0].cmd_zone), (0, false));
+}
+
+/// He died with two events a round on the table and three mana left: ping, turn the Temple back.
+#[test]
+fn the_pilot_turns_the_temple_back() {
+    let mut t = s(3);
+    let tp = t.put(0, T_, 1);
+    let i = t.0.idx(tp).unwrap();
+    t.0.bf[i].orig = Some(t.c(A));
+    t.put(0, "Lobber Crew", 1);
+    t.put(0, "Lightning-Rig Crew", 1);
+    t.0.main_phase();
+    let i = t.0.idx(tp).unwrap();
+    assert!(t.0.bf[i].card == t.c(A) && t.0.bf[i].tapped);
+    assert_eq!(t.life(1), 38);
+}
+/// One life left, and it is his upkeep next: the Vortex, not the commander for all the mana.
+#[test]
+fn the_vortex_that_wins_comes_first() {
+    let mut t = s(5);
+    t.0.pl[0].cmd_zone = true;
+    for p in 1..4 { t.0.pl[p].life = 1 }
+    t.hand(0, "Roiling Vortex");
+    t.0.main_phase();
+    assert_eq!(t.n(0, "Roiling Vortex"), 1);
 }
 
 // ---- engines
@@ -603,4 +635,20 @@ fn games_are_sound() {
     conserved(["axonil", "gisa", "sidisi", "giada"], 0..12);
     conserved(["axonil", "xyris", "brago", "wort"], 0..10);
     conserved(["axonil"; 4], 0..8);
+}
+/// The Bends turn a removal spell away from him, with the mana left for it.
+#[test]
+fn a_bend_saves_him() {
+    for (bend, lands) in [("Bolt Bend", 1), ("Redirect Lightning", 3)] {
+        let mut t = s(lands);
+        let a = hot(&mut t);
+        let g = t.put(1, "Tectonic Giant", 1);
+        t.put(1, M, 3);
+        t.hand(0, bend);
+        t.hand(1, "Chaos Warp");
+        t.0.active = 1;
+        t.0.act(1, Action::Cast(From::Hand(0), 1));
+        t.0.settle();
+        assert!(t.0.idx(a).is_some() && t.0.idx(g).is_none(), "{bend}");
+    }
 }

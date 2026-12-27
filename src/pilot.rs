@@ -111,8 +111,6 @@ impl Game {
         if k & PRO_CREATURES != 0 { v += 1.0 }
         if m.aprot != 0 { v += self.guard_value(i, p) }
         if m.noted.is_some() { v += self.noted_spell(m) }
-        // --- axonil
-        if self.any.burn { v += self.fuel_worth(i) }
         // it can attack this turn
         let wakes = self.throttle && m.attacked || self.wakes() > 0 && self.more.contains(&Phase::Combat);
         if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || wakes) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
@@ -681,6 +679,8 @@ impl Game {
         if self.over { return 1e6 }
         // --- vren
         if self.any.vren { if let Some(g) = self.dressed() { return g.score(p, w) } }
+        // --- axonil
+        if self.any.burn { if let Some(v) = self.dusk(p, w) { return v } }
         let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q) - self.pl[q as usize].masked.unwrap_or(0.0))).sum();
         self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } + if self.any.aims { self.loot_ahead(p) } else { 0.0 } + self.ambush(p) - others - self.danger(p)
     }
@@ -1750,6 +1750,8 @@ impl Game {
                 self.act(p, Action::Land(f));
                 continue;
             }
+            // --- axonil
+            if self.any.burn { if let Some(a) = self.awaken(p) { self.act(p, a); continue } }
             let mut acts = self.actions(p, false);
             // --- borg
             acts.retain(|&a| !self.waits(p, a) && !self.grave_waits(p, a));

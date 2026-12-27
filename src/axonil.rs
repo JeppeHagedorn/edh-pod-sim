@@ -21,6 +21,8 @@ impl Game {
         if src.colors & 8 != 0 { self.pl[src.ctrl as usize].seared += n }
         let Some(q) = q else { return };
         self.pl[q as usize].scorched += n;
+        if q != src.ctrl && src.colors & 8 != 0 && self.heat(src.ctrl) > 0 { self.mark(src.ctrl, "burns with him") }
+        if q != src.ctrl && self.pl[q as usize].life <= 0 { self.mark(src.ctrl, "burnt somebody out") }
         if q != src.ctrl { self.emit_n(Ev::Burnt, *src, q, n) }
     }
     /// The life that q has lost this turn, whatever it has gained.
@@ -101,13 +103,9 @@ impl Game {
     pub(super) fn as_temple(&mut self, m: &Perm, o: u8, card: CardId) -> bool {
         if m.blank || m.copy || m.card != card || !self.def(card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Reborn { .. }))) { return false }
         let title = self.titled(o, || format!("Let {} return as a land, the Temple of Power? (Else the command zone.)", self.def(card).name));
-        let stays = self.choose_may(o, &title, Some(card), |g| g.temple_better(o));
+        let stays = self.choose_may(o, &title, Some(card), |_| false);
         if stays { (self.pl[o as usize].rests, self.astray) = (true, true) }
         stays
-    }
-    /// The Temple turns back for {2}{R} once four damage was dealt, and makes mana until then. From the command zone he costs four and the tax.
-    fn temple_better(&self, p: u8) -> bool {
-        self.burning(p) >= 1.0
     }
     /// How often in a round the red permanents of p deal damage to each opponent, as a rule.
     pub(crate) fn burning(&self, p: u8) -> f32 {
@@ -244,11 +242,11 @@ impl Game {
     }
 }
 
+/// What a table counts for that dies before it can move again.
+const SURE: f32 = 1e4;
 /// Plays in one line of `fury` at most, plays that raise the power before it.
 const LINE: usize = 40;
 const PUMPS: usize = 4;
-/// What an engine is worth more for each point that Ojer Axonil adds to its damage.
-const FUEL: f32 = 0.5;
 
 // ---- the pilot
 impl Game {
@@ -285,12 +283,6 @@ impl Game {
         }
         v
     }
-    /// What Ojer Axonil's power does for the rest of p's board, round after round.
-    pub(crate) fn fuel_worth(&self, i: usize) -> f32 {
-        let m = &self.bf[i];
-        if !self.def(m.card).r.amplify || m.blank { return 0.0 }
-        FUEL * self.burning(m.ctrl).min(6.0) * (m.p - m.tp - 1).max(0) as f32
-    }
     /// Pings come after whatever makes them stronger, but before what counts the damage dealt.
     pub(crate) fn pings_last(&self, p: u8, r: &mut Vec<(f32, Action)>, floor: f32) {
         if !self.led_by_heat(p) || self.heat(p) == 0 || !r.first().is_some_and(|x| self.pings(x.1)) { return }
@@ -301,12 +293,20 @@ impl Game {
         let counts = |r: &Rules| matches!(r.less_self, Some(Num::Scorched)) || r.trig.iter().any(|t| t.on == Ev::Burnt);
         self.bf.iter().any(|m| m.ctrl == p && !m.blank && counts(&self.def(m.card).r)) || self.pl[p as usize].hand.iter().any(|&c| matches!(self.def(c).r.less_self, Some(Num::Scorched)))
     }
-    /// Ojer Axonil comes before the land that then burns for four.
+    /// Ojer Axonil comes before the land that then burns for four, and so does an Aura on him.
     pub(crate) fn heat_first(&self, p: u8) -> Option<Action> {
-        if !self.led_by_heat(p) || self.heat(p) > 0 { return None }
+        if !self.led_by_heat(p) { return None }
         let grows = |m: &Perm| m.ctrl == p && !m.blank && self.def(m.card).r.burns > 0.0 && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Enter && t.f.0.iter().any(|f| f.types & LAND != 0));
         let a = Action::Cast(From::Cmd, 1);
-        (self.bf.iter().any(grows) && self.legal(p, a)).then_some(a)
+        if !self.bf.iter().any(grows) { return None }
+        let heat = self.heat(p);
+        if heat == 0 { return self.legal(p, a).then_some(a) }
+        self.pumps(p).into_iter().filter(|a| a.cast().and_then(|(f, _)| self.from_card(p, f)).is_some_and(|c| self.def(c).r.stat.iter().any(|_| true) && self.def(c).types & (INSTANT | SORCERY) == 0)).find(|&a| {
+            let mut g = self.probe();
+            g.act(p, a);
+            g.settle();
+            g.heat(p) > heat
+        })
     }
 
     // ---- everything at once
@@ -339,13 +339,11 @@ impl Game {
     pub(crate) fn fury(&self, p: u8, r: &[(f32, Action)]) -> Option<Action> {
         if self.depth > 0 || self.playout || !self.led_by_heat(p) || self.active != p || self.phase == Phase::Combat || self.bf.len() > 90 { return None }
         let deadly = self.plausible(p);
-        let mode = sw();
-        if !deadly && (mode & 1 == 0 || self.heat(p) == 0 || self.burning(p) == 0.0) { return None }
+        if !deadly && (self.heat(p) == 0 || self.burning(p) == 0.0) { return None }
         let w = self.weights(p);
         let base = self.score(p, &w);
-        let there = self.opps(p).len();
         let gain = |c: CardId| r.iter().filter(|x| x.1.cast().and_then(|(f, _)| self.from_card(p, f)) == Some(c)).map(|x| x.0).fold(0.0, f32::max);
-        let worth = |end: &Game| if !end.pl[p as usize].alive { f32::MIN } else if end.over { 1e6 } else { end.score(p, &w) - base + if mode & 1 != 0 { end.still_buys(p, &gain) } else { 0.0 } };
+        let worth = |end: &Game| if !end.pl[p as usize].alive { f32::MIN } else if end.over { 1e6 } else { end.score(p, &w) - base + end.still_buys(p, &gain) };
         let mut top: Option<(f32, Action)> = None;
         let mut start = self.probe();
         let mut first = None;
@@ -354,7 +352,7 @@ impl Game {
             if let Some(a) = first.or(line.first().copied()) {
                 let v = worth(&end);
                 if v >= 1e6 { return Some(a) }
-                if (end.opps(p).len() < there || mode & 1 != 0) && top.is_none_or(|t| v > t.0) { top = Some((v, a)) }
+                if top.is_none_or(|t| v > t.0) { top = Some((v, a)) }
             }
             if k == PUMPS { break }
             // the play that raises his power the most, cheapest first
@@ -363,6 +361,8 @@ impl Game {
                 let mut g = start.probe();
                 g.act(p, a);
                 g.settle();
+                // (an Equipment has to be put on as well)
+                if g.heat(p) == heat { if let Some(e) = g.dressing(p) { g.act(p, e); g.settle() } }
                 let (up, paid) = (g.heat(p) - heat, (mana - g.mana_available(p)).max(0));
                 (up > 0 && g.pl[p as usize].alive && !g.over).then_some((up as f32 / (paid as f32 + 0.5), a, g))
             }).max_by(|a, b| a.0.total_cmp(&b.0));
@@ -374,14 +374,20 @@ impl Game {
         let best = r.first().filter(|x| x.0 > 0.0);
         // what the pilot would do instead, and then all the burning that is left
         let other = match best {
-            Some(&(_, b)) if mode & 1 != 0 => { let mut g = self.probe(); g.act(p, b); g.settle(); let v = if g.over { worth(&g) } else { worth(&g.burn_down(p).0) }; v.max(0.0) }
-            _ => best.map_or(0.0, |x| x.0),
+            Some(&(_, b)) => { let mut g = self.probe(); g.act(p, b); g.settle(); let v = if g.over { worth(&g) } else { worth(&g.burn_down(p).0) }; v.max(0.0) }
+            None => 0.0,
         };
-        (v > other + if mode & 1 != 0 { 0.5 } else { 1.0 }).then_some(a)
+        (v > other + 0.5).then_some(a)
+    }
+    /// The Equipment that came last, on Ojer Axonil.
+    fn dressing(&self, p: u8) -> Option<Action> {
+        let lead = self.bf.iter().find(|m| m.ctrl == p && !m.blank && self.def(m.card).r.amplify)?.id;
+        let e = self.bf.iter().filter(|m| m.ctrl == p && m.attached == 0 && self.def(m.card).r.equip.as_ref().is_some_and(|q| q.aura.is_none())).last()?.id;
+        Some(Action::Equip(e, lead)).filter(|&a| self.legal(p, a))
     }
     /// Plays that may raise Ojer Axonil's power, or bring him.
     fn pumps(&self, p: u8) -> Vec<Action> {
-        let mut v = self.all_acts(p, false);
+        let mut v = self.actions(p, false);
         let lead = self.bf.iter().find(|m| m.ctrl == p && !m.blank && self.def(m.card).r.amplify).map(|m| m.id);
         v.retain(|&a| match a {
             Action::Equip(_, t) => lead == Some(t),
@@ -398,14 +404,65 @@ impl Game {
         }
         v
     }
+    /// The score with those out who die in their next upkeep or draw step, before they can do much about it (Sulfuric Vortex, Roiling Vortex, Razorkin Needlehead).
+    pub(crate) fn dusk(&self, p: u8, w: &[f32; 4]) -> Option<f32> {
+        let mine = |m: &&Perm| m.ctrl == p && !m.blank && self.def(m.card).r.burns > 0.0;
+        if self.bf.iter().filter(mine).all(|m| !self.def(m.card).r.trig.iter().any(|t| matches!(t.on, Ev::AnyUpkeep | Ev::Draw))) { return None }
+        let mut g = None;
+        for q in self.opps(p) {
+            let life = self.pl[q as usize].life;
+            if q == self.active || life > 24 || self.shielded(q) || self.any.gifts && self.unlosing(q) { continue }
+            let n: i32 = (0..self.bf.len()).filter(|&i| mine(&&self.bf[i])).map(|i| {
+                let c = self.ctx(p, self.view(i));
+                self.def(self.bf[i].card).r.trig.iter().filter(|t| matches!(t.on, Ev::AnyUpkeep | Ev::Draw)).flat_map(|t| &t.fx).map(|f| match f {
+                    Fx::Damage { n: n @ Num::Lit(_), to: Sel::ThatPlayer, .. } => self.raised(&c.src, self.num(n, &c)),
+                    _ => 0,
+                }).sum::<i32>()
+            }).sum();
+            if n >= life { g.get_or_insert_with(|| self.probe()).pl[q as usize].life = 0 }
+        }
+        let mut g = g?;
+        g.settle();
+        // (somebody who can't lose)
+        if !g.over && g.opps(p).iter().any(|&q| g.pl[q as usize].life <= 0) { return None }
+        Some(if g.over { SURE } else { g.score(p, w) })
+    }
+    /// The Temple of Power turns back this turn: the first play on the way there, the cheapest four damage first. What burns afterwards burns with his power.
+    pub(crate) fn awaken(&self, p: u8) -> Option<Action> {
+        if self.depth > 0 || self.playout || !self.led_by_heat(p) || self.active != p || self.phase == Phase::Combat || self.heat(p) > 0 { return None }
+        let (id, k) = self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && !m.blank).find_map(|m| self.acts(m).iter().position(|a| matches!(a.fx.first(), Some(Fx::TurnBack))).map(|k| (m.id, k)))?;
+        let turn = Action::Ability(id, k as u8, 0);
+        let (mut g, mut first) = (self.probe(), None);
+        for _ in 0..8 {
+            if g.legal(p, turn) { return first.or(Some(turn)) }
+            let (dealt, mana) = (g.pl[p as usize].seared, g.mana_available(p));
+            if mana < 4 { return None }
+            let mut best: Option<(f32, Action, Game)> = None;
+            for a in g.actions(p, false) {
+                if matches!(a, Action::Equip(..) | Action::Pass) || g.shy(a) { continue }
+                let mut h = g.probe();
+                h.act(p, a);
+                h.settle();
+                let (hit, left) = (h.pl[p as usize].seared - dealt, h.mana_available(p));
+                // (three to turn it back, and what the Temple itself would have made)
+                if hit <= 0 || !h.pl[p as usize].alive || left < 4 && !h.over && !h.legal(p, turn) || h.idx(id).is_none_or(|i| h.bf[i].tapped) { continue }
+                let v = hit.min(4 - dealt.min(3)) as f32 / ((mana - left).max(0) as f32 + 0.3);
+                if best.as_ref().is_none_or(|b| v > b.0) { best = Some((v, a, h)) }
+            }
+            let (_, a, h) = best?;
+            first = first.or(Some(a));
+            g = h;
+        }
+        None
+    }
     /// On a copy: everything that deals damage, the most for its mana first. The end, and the way there.
     fn burn_down(&self, p: u8) -> (Game, Vec<Action>) {
         let mut g = self.probe();
         let mut line = vec![];
         while line.len() < LINE && !g.over && g.pl[p as usize].alive {
             let (life, mana) = (g.others_life(p), g.mana_available(p));
-            let mut acts = g.all_acts(p, false);
-            acts.retain(|&a| !matches!(a, Action::Equip(..) | Action::Pass) && !g.shy(p, a));
+            let mut acts = g.actions(p, false);
+            acts.retain(|&a| !matches!(a, Action::Equip(..) | Action::Pass) && !g.shy(a));
             acts.extend(g.pick_land(p).map(Action::Land));
             // (pings one by one, equal ones are equally good)
             if let Some(&a) = acts.iter().find(|&&a| g.pings(a) && g.free(a)) { acts = vec![a] }
@@ -430,14 +487,11 @@ impl Game {
         self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.cost.mv() == 0)
     }
     /// A play that can do no damage at all: not tried.
-    fn shy(&self, p: u8, a: Action) -> bool {
+    fn shy(&self, a: Action) -> bool {
         match a {
             Action::Ability(id, k, _) => self.idx(id).is_none_or(|i| self.act_at(i, k).is_none_or(|a| !self.burner(&self.bf[i], a))),
             Action::Cycle(_) => true,
-            _ => { let _ = p; false }
+            _ => false
         }
     }
-    fn all_acts(&self, p: u8, instant: bool) -> Vec<Action> { self.actions(p, instant) }
 }
-
-fn sw() -> u32 { static S: std::sync::OnceLock<u32> = std::sync::OnceLock::new(); *S.get_or_init(|| std::env::var("AX").ok().and_then(|x| x.parse().ok()).unwrap_or(0)) }

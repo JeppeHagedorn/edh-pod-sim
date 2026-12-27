@@ -29,7 +29,7 @@
 "Manabarbs": {"barbs": "land", "burns": 3, "value": 3},
 "Molten Gatekeeper": {"trig": [{"on": "enter", "f": "creature you other", "do": [{"do": "damage", "n": 1, "to": "opps"}]}], "act": [{"zone": "graveyard", "cost": "{R}", "sorcery": true, "do": [{"do": "unearth"}]}], "burns": 0.8, "value": 2.5},
 "Neheb, the Eternal": {"trig": [{"on": "blocked", "f": "this", "once": true, "do": [{"do": "lose_life", "n": 3, "who": "that_player"}]}, {"on": "main2", "f": "", "do": [{"do": "add_mana", "n": "opps_lost", "c": "R"}]}], "value": 5, "note": "afflict only once each turn, also with several combat phases"},
-"Ojer Axonil, Deepest Might": {"amplify": true, "trig": [{"on": "die_self", "do": [{"do": "reborn", "name": "Temple of Power"}]}], "value": 4},
+"Ojer Axonil, Deepest Might": {"amplify": true, "trig": [{"on": "die_self", "do": [{"do": "reborn", "name": "Temple of Power"}]}], "value": 4, "play": "when he dies the pilot takes him to the command zone: letting him return as the Temple of Power won no more games (-0.7 +- 0.9 points)"},
 "Opal Palace": {"palace": true, "mana": [{"n": 1, "c": "C"}], "note": "its second ability is only used for the commander from the command zone"},
 "Pyrohemia": {"act": [{"cost": "{R}", "do": [{"do": "damage", "n": 1, "to": "each creature"}, {"do": "damage", "n": 1, "to": "players"}]}], "trig": [{"on": "any_end", "if": "#creature <= 0", "do": [{"do": "remove", "how": "sacrifice", "to": "self"}]}], "burns": 2.5, "value": 3},
 "Rampaging Ferocidon": {"no_gain": true, "trig": [{"on": "enter", "f": "creature other", "do": [{"do": "damage", "n": 1, "to": "its_controller"}]}], "burns": 0.7, "value": 3},
