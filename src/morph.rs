@@ -198,6 +198,7 @@ impl Game {
                 self.human_wipe(me, &ids, Some(*how), &|g| g.leave_together(&ids, *how));
                 self.leave_together(&ids, *how);
             }
+            Fx::AllBecome => self.all_become(me, c.it.id),
             Fx::DrawLater => self.draws.push(me),
             Fx::PutSelf => { self.enter(c.src.card, me, me, 0, false, false, None); }
             _ => unreachable!(),
@@ -205,6 +206,7 @@ impl Game {
     }
     /// The targets a pilot tries (`aims`), and its own best enter trigger once more, if the mana for casting it again is there.
     fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
+        if matches!(fx[..], [Fx::AllBecome]) { return (self.reflections(c.ctrl), None) }
         let mut few = self.aims(f, own, c);
         let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(c.ctrl, f, c) } else { None };
         if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
@@ -216,6 +218,7 @@ impl Game {
         let me = c.ctrl;
         let mut c = Ctx { it: self.view(i), ..Game::again(c) };
         self.run(fx, &mut c);
+        if matches!(fx[..], [Fx::AllBecome]) { self.settle(); return self.strike(me) }
         if let Some((_, card)) = again.filter(|x| x.0 == id) {
             self.settle();
             if let Some(h) = self.pl[me as usize].hand.iter().rposition(|&x| x == card) { let a = Action::Cast(From::Hand(h), 1); if self.depth > 0 && !self.over && self.legal(me, a) { self.act(me, a) } }

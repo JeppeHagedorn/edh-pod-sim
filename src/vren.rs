@@ -277,7 +277,7 @@ impl Game {
     }
     /// A card that lies face down as a creature (a disturbed one shows its other face, a copy its card).
     fn is_face_down(&self, m: &Perm) -> bool {
-        m.orig.is_some_and(|o| !self.def(o).token && self.def(self.looks(m)).token && self.def(o).night != Some(m.card))
+        (m.turned || !m.stays) && m.orig.is_some_and(|o| !self.def(o).token && self.def(self.looks(m)).token && self.def(o).night != Some(m.card))
     }
     /// Talion: a number from 1 to n. The pilot counts what it has seen of the opponents, and what is common.
     pub(super) fn choose_number_for(&mut self, id: u32, most: i32) {

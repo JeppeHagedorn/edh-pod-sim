@@ -602,6 +602,8 @@ impl Game {
     /// The best play (worth more than `floor`) makes tapped creatures: they come at the end of the turn before p's, and until then only
     /// what leaves the mana for it.
     pub(crate) fn save_for_end_step(&self, p: u8, r: &mut Vec<(f32, Action)>, floor: f32) {
+        // --- hermes
+        if self.any.mirror { self.hold_mirror(p, r, floor) }
         if !r.iter().any(|x| self.sleeper(x.1)) || self.opps(p).is_empty() { return }
         let (mut v, mut a) = r.iter().copied().fold((f32::MIN, Action::Pass), |b, x| if x.0 > b.0 { x } else { b });
         // a spell that wins once it is a creature: its mana goes to nothing else (unless p is about to die)
