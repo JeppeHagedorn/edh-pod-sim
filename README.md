@@ -39,7 +39,7 @@ Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral ne
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra and Magar in 4, Wort, Loki, Gornog, Jon Irenicus and Sephiroth in 3, Sidisi 3 at most, Alexios, Brago and Vren 3 or 4, Ojer Axonil too ("I think it's B3, but might well hang with B4s").
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar and Ojer Axonil in 4, Wort, Loki, Gornog, Jon Irenicus and Sephiroth in 3, Sidisi 3 at most, Alexios, Brago and Vren 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -76,7 +76,7 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 4 High-Power | `lightpaws` | 36.5 ± 2.3 | turn 4 / 6 | 44 | the owner's word; Serra's Sanctum (fast mana), speed |
 | 4 High-Power | `alexios` | 26.3 ± 2.1 | turn 5 / 6 | 40 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 51% among the decks of bracket 3 |
 | 4 High-Power | `brago` | 25.8 ± 2.1 | turn 8 / 9 | 43 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
-| 4 High-Power | `axonil` | 25.0 ± 1.5 | turn 6 / 7 | 40 | strength: wins 51% among the decks of bracket 3; burns everybody out at once (the owner: 3, "but might well hang with B4s") |
+| 4 High-Power | `axonil` | 25.0 ± 1.5 | turn 6 / 7 | 40 | the owner's word ("B4 seems right to me"); wins 51% among the decks of bracket 3; burns everybody out at once |
 | 4 High-Power | `hapatra` | 24.2 ± 2.0 | turn 7 / 8 | 31 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
 | 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 35 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
 | 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 19 | the owner's word; huge spells for free; Savage Beating again and again |
