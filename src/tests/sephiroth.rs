@@ -383,6 +383,33 @@ fn lion_sash_eats() {
     use_it(&mut t, l, 0);
     assert_eq!((counters(&t, l), t.pt(l), t.0.pl[1].gy.len()), (1, (2, 2), 0));
 }
+/// Attached only when nothing else makes a creature modified.
+#[test]
+fn lion_sash_stays_a_creature() {
+    let joins = |t: &T, l: u32| t.0.actions(0, false).iter().any(|a| matches!(a, Action::Equip(e, _) if *e == l));
+    let mut t = s(4);
+    for q in 0..4 { t.0.pl[q].gy.clear() }
+    let l = t.put(0, "Lion Sash", 1);
+    let v = t.put(0, COMPANION, 1);
+    t.0.refresh();
+    assert!(joins(&t, l));
+    // something to eat
+    let c = t.c("Lathliss, Dragon Queen");
+    t.0.pl[1].gy.push(c);
+    assert!(!joins(&t, l));
+    t.0.pl[1].gy.clear();
+    // other gear
+    let g = t.put(0, "Explorer's Scope", 1);
+    assert!(!joins(&t, l));
+    let i = t.0.idx(g).unwrap();
+    t.0.bf.remove(i);
+    assert!(joins(&t, l));
+    // a modified creature is there already
+    let i = t.0.idx(v).unwrap();
+    t.0.add_counters(i, 1);
+    t.0.refresh();
+    assert!(!joins(&t, l));
+}
 #[test]
 fn stonecoil_is_protected_from_two_colours() {
     let mut t = s(4);

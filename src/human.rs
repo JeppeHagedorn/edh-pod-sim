@@ -1054,6 +1054,7 @@ impl Game {
         if self.legal(p, Action::Swift) && self.deck(p).looper { acts.push(Action::Swift) }
         self.keep_for_loop(p, &mut acts);
         self.no_idle_gift(p, &mut acts);
+        self.sash_stays_free(p, &mut acts);
         // (an Equipment that costs nothing to move could go to and fro for ever)
         if let Some(h) = &self.human { acts.retain(|a| !matches!(a, Action::Equip(e, _) if h.moved.iter().filter(|x| *x == e).count() >= 3)) }
         if acts.is_empty() { return None }

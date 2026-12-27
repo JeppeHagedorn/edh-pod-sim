@@ -284,6 +284,22 @@ impl Game {
         for m in self.bf.iter_mut().filter(|m| m.ctrl == me && m.types & CREATURE != 0 && m.kw & MODIFIED != 0) { m.tset = [pt[0] - m.base[0], pt[1] - m.base[1]] }
         self.refresh();
     }
+    /// Lion Sash is worth more as a creature that eats graveyards and is modified by it: it is attached only if p has no modified creature and
+    /// no other way to one (the Sash's own meal, other Equipment that can be attached).
+    pub(crate) fn sash_stays_free(&self, p: u8, v: &mut Vec<Action>) {
+        if !self.any.cells { return }
+        let sash = |c: CardId| { let r = &self.def(c).r; r.equip.as_ref().is_some_and(|e| e.reconfigure.is_some()) && r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::EatCard))) };
+        let joins = |a: &Action| matches!(*a, Action::Equip(e, t) if t != 0 && self.idx(e).is_some_and(|i| self.bf[i].attached == 0 && sash(self.bf[i].card)));
+        if !v.iter().any(joins) { return }
+        let has = self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0 && m.kw & MODIFIED != 0);
+        let other = v.iter().any(|a| match *a {
+            Action::Equip(e, _) => self.idx(e).is_some_and(|i| !sash(self.bf[i].card)),
+            Action::Ability(e, k, _) => self.idx(e).and_then(|i| self.act_at(i, k)).is_some_and(|x| matches!(x.fx.first(), Some(Fx::EatCard)))
+                && self.pl.iter().any(|q| q.gy.iter().any(|&c| self.def(c).types & PERMANENT != 0)),
+            _ => false,
+        });
+        if has || other { v.retain(|a| !joins(a)) }
+    }
     /// What a graveyard's owner would miss, for `Fx::EatCard` and the like.
     fn kept_there(&self, p: u8, c: CardId) -> bool { self.def(c).gy || self.deck(p).leads(c) }
 

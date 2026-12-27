@@ -1144,7 +1144,7 @@ impl Game {
         let mut v = self.actions_of(p, instant, self.is_human(p));
         // (62 copies of one Sphinx, each with every X: 766 trials for each play)
         if self.bf.len() > HEAP && !self.is_human(p) { self.one_of_each(&mut v) }
-        if !self.is_human(p) { self.no_idle_gift(p, &mut v) }
+        if !self.is_human(p) { self.no_idle_gift(p, &mut v); self.sash_stays_free(p, &mut v) }
         v
     }
     /// Perch Protection with the gift hides everything for a round and hands an opponent a turn: only for somebody in danger (or as an
