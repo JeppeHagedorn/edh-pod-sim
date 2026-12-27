@@ -20,6 +20,29 @@ SCRIPTS = {
     "Test Sword": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:3\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip {3}",
     "Test Dies": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Draw | NumCards$ 1\nOracle:When this creature dies, draw a card.",
     "Test Kicker": "ManaCost:1 U\nTypes:Sorcery\nK:Kicker:2\nA:SP$ Draw | NumCards$ 1 | SubAbility$ S\nSVar:S:DB$ GainLife | LifeAmount$ 4 | Condition$ Kicked\nOracle:Kicker {2}\\nDraw a card. If this spell was kicked, you gain 4 life.",
+    # wrong once: what two people who checked the converter found, and what was found while repairing it
+    "Test Twice Paid": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nA:AB$ Draw | Cost$ Sac<1/Artifact> Sac<1/Creature> | NumCards$ 1\nOracle:Sacrifice an artifact and a creature: Draw a card.",
+    "Test Rile": "ManaCost:R\nTypes:Sorcery\nA:SP$ DealDamage | ValidTgts$ Creature.YouCtrl | NumDmg$ 1\nOracle:1 damage to target creature you control.",
+    "Test Saga": "ManaCost:1 G\nTypes:Enchantment Saga\nK:Chapter:2:A1,A2\nSVar:A1:DB$ Draw | NumCards$ 1\nSVar:A2:DB$ GainLife | LifeAmount$ 2\nOracle:I — Draw a card.\\nII — You gain 2 life.",
+    "Test This Or Another": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self,Creature.YouCtrl | TriggerZones$ Battlefield | Execute$ D\n"
+                            "SVar:D:DB$ Draw | NumCards$ 1\nOracle:Whenever this creature or another creature you control dies, draw a card.",
+    "Test Look": "ManaCost:1 U\nTypes:Sorcery\nA:SP$ Dig | DigNum$ 3 | ChangeNum$ 1 | Optional$ True | ChangeValid$ Creature | DestinationZone$ Hand | DestinationZone2$ Library | LibraryPosition$ -1\n"
+                 "Oracle:Look at the top three cards of your library. You may put a creature card from among them into your hand. Put the rest on the bottom.",
+    "Test Another Back": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ D\n"
+                         "SVar:D:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Creature.Other+YouOwn\nOracle:When this creature dies, return another target creature card from your graveyard to your hand.",
+    "Test Fed By Its Cost": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nA:AB$ ChangeZone | Cost$ 1 Sac<1/Creature> | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Creature.YouOwn\n"
+                            "Oracle:{1}, Sacrifice a creature: Return target creature card from your graveyard to your hand.",
+    "Test Fliers": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Creature.withFlying+YouCtrl | AddPower$ 1\nOracle:Creatures you control with flying get +1/+0.",
+    "Test Walls": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Creature.withDefender+YouCtrl | AddToughness$ 1\nOracle:Creatures you control with defender get +0/+1.",
+    "Test Stun": "ManaCost:1 U\nTypes:Sorcery\nA:SP$ PutCounter | ValidTgts$ Creature | CounterType$ STUN | CounterNum$ 1\nOracle:Put a stun counter on target creature.",
+    "Test Chains": "ManaCost:1 W\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ CantAttack,CantBlock | ValidCard$ Creature.EnchantedBy\nOracle:Enchant creature\\nEnchanted creature can't attack or block.",
+    "Test Bane": "ManaCost:1 B\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddTrigger$ U\nSVar:U:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ L\n"
+                 "SVar:L:DB$ LoseLife | Defined$ You | LifeAmount$ 2\nOracle:Enchant creature\\nEnchanted creature has \"At the beginning of your upkeep, you lose 2 life.\"",
+    "Test Growth": "ManaCost:G\nTypes:Enchantment Aura\nK:Enchant:Land\nS:Mode$ Continuous | AffectedDefined$ Enchanted | AddAbility$ M\nSVar:M:AB$ Mana | Cost$ T | Produced$ Any\nOracle:Enchant land\\nEnchanted land has \"{T}: Add one mana of any color.\"",
+    "Test Any Graveyard": "ManaCost:3 B\nTypes:Sorcery\nA:SP$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | ChangeType$ Creature | ChangeNum$ 1 | Mandatory$ True | GainControl$ True | Hidden$ True\n"
+                          "Oracle:Put a creature card from a graveyard onto the battlefield under your control.",
+    "Test Twice As Big": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Pump | Defined$ Self | NumAtt$ Double | NumDef$ Double\n"
+                         "Oracle:Whenever this creature attacks, double its power and toughness until end of turn.",
     # refused: a parameter, an effect, a keyword that nobody has told the converter about; counters of other permanents
     "Test Unknown Word": "ManaCost:R\nTypes:Instant\nA:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3 | OnlyOnTuesdays$ True\nOracle:3 damage to any target.",
     "Test Unknown Effect": "ManaCost:R\nTypes:Instant\nA:SP$ FlipTheTable | Defined$ You\nOracle:Flip the table.",
@@ -76,6 +99,19 @@ class Convert(unittest.TestCase):
         self.refused("Test Far Counters", "cost")
         self.refused("Test Lost Life", "number")
         self.refused("Test Not There", "no script")
+    def test_sagas_begin_at_the_first_chapter(self): self.assertEqual(self.entry("Test Saga"), {"chapters": [[{"do": "draw"}], [{"do": "life", "n": 2}]], "in_order": True})
+    def test_this_or_another_counts_once(self):
+        t = self.entry("Test This Or Another")["trig"]
+        self.assertEqual([(x["on"], "other" in x.get("f", "").split()) for x in t], [("die_self", False), ("die", True)])
+    def test_the_look_itself_is_not_optional(self): self.assertEqual([x["do"] for x in self.entry("Test Look")["spell"]], ["dig"])
+    def test_another_card_is_never_itself(self): self.assertEqual(self.entry("Test Another Back")["trig"][0]["do"][0]["do"], "regrow")
+    def test_whom_an_aura_is_for(self):
+        self.assertTrue(self.entry("Test Chains")["equip"]["harm"])
+        self.assertNotIn("creature", self.entry("Test Growth")["lend_any"])
+    def test_shapes_that_were_wrong_are_refused(self):
+        for n, why in (("Test Twice Paid", "cost"), ("Test Rile", "damage to a creature of its own"), ("Test Fed By Its Cost", "a target that the cost supplies"), ("Test Fliers", "keyword or size"),
+                       ("Test Walls", "filter word"), ("Test Stun", "counters"), ("Test Bane", "whose trigger"), ("Test Any Graveyard", "Graveyard to Battlefield"), ("Test Twice As Big", "number")):
+            with self.subTest(n): self.refused(n, why)
     def test_script_against_text(self): self.refused("Test Misprint", "script and text differ")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})

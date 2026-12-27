@@ -40,6 +40,8 @@ class Effects:
         if not fn: raise Refuse("effect " + api, p.line)
         cond = self.conds(p, "Condition", c)
         may = p.take("Optional") == "True" or p.take("OptionalDecider") == "You"
+        # (looking at the cards, or milling them, isn't optional; the engine's effects take nothing where nothing fits)
+        if api == "Dig": may = False
         cost, payer, switched = p.take("UnlessCost") if api != "Counter" else None, p.take("UnlessPayer") if api != "Counter" else None, p.take("UnlessSwitched")
         inner = p.take("Cost") if "DB" in p.used and p.get("DB") else None
         if inner: raise Refuse("cost", p.line)
@@ -277,14 +279,8 @@ class Effects:
         if not d.isdigit() or "X" in q: raise Refuse("discard, then draw", q.line)
         return [{"do": "rummage", "discard": n, "draw": int(d)}] + self.after(nxt, c)
     def stun(self, p, q, c):
-        t = self.target(p)
-        if not t or t["max"] != 1: raise Refuse("stun", p.line)
-        p.done("Tap")
-        q.take("DB"); q.need("Defined", "Targeted"); q.need("CounterType", "STUN"); q.need("CounterNum", "1")
-        nxt = q.take("SubAbility")
-        q.done("PutCounter")
-        self.e["note"] = "the stun counter: it doesn't untap in its controller's next untap step"
-        return self.maybe([{"do": "freeze", "f": self.filt(t["f"])}], t) + self.after(nxt, c)
+        # (a stun counter lasts until it is removed, `freeze` for one untap step)
+        raise Refuse("counters", q.line)
 
     # ---- who and what
     def target(self, p):
@@ -524,6 +520,8 @@ class Effects:
             p["ValidTgts"], p["TargetMin"] = f, str(t["min"])
             return self.on_player(p, c, lambda w: [{"do": "damage", "n": n, "to": w}])
         w = self.theirs(f, c)
+        # (the engine never aims damage at its own side)
+        if all("you" in x.split() for x in self.filt(f if not w else "Creature").split(" | ")): raise Refuse("damage to a creature of its own", f)
         if not w and ("Player" in f or "Opponent" in f): raise Refuse("target", f)
         fx = self.times([{"do": "damage", "n": n, "to": w or self.filt(f), **by}], t)
         c.it = "target" if t["max"] == 1 else "many"
@@ -557,7 +555,8 @@ class Effects:
             if (m := re.fullmatch(r"Valid (.+)", p.get("Defined") or "")) and both: p.take("Defined"); return [{"do": "double", "to": "each " + self.all(self.filt(m[1]))}]
             def twice(w):
                 k = {"it": "it", "self": "src"}.get(w)
-                if not k: raise Refuse("number", "Double")
+                # (the engine knows its own power as a number, not its own toughness)
+                if not k or both and k == "src": raise Refuse("number", "Double")
                 return [{"do": "pump", "p": k + ".power", **({"t": k + ".toughness"} if both else {}), **({"to": w} if w != "self" else {})}]
             return self.on_thing(p, c, twice, False)
         a, d, k = self.expr(p.take("NumAtt") or "0", c), self.expr(p.take("NumDef") or "0", c), p.take("KW")
@@ -738,7 +737,7 @@ class Effects:
         if not (a and b and a.isdigit() and b.isdigit()): raise Refuse("effect Animate", p.line)
         subs = [t for t in types if t not in TYPES]
         if len(subs) != 1: raise Refuse("effect Animate", p.line)
-        if col: self.e["note"] = "its colours as a creature"
+        if col: raise Refuse("effect Animate", f"Colors$ {col}")
         e = {"pt": [int(a), int(b)], "sub": subs[0]}
         # "and can't be blocked this turn" as a part of its own
         sub = P(self.svars.get(self.next_, "") or "")
@@ -878,21 +877,28 @@ class Effects:
             hi = int(hi)
             p.need("Mandatory", "True")
         p.take("Hidden")
-        mine = all("YouOwn" in x or "YouCtrl" in x for x in v.split(",")) or (not t)
+        mine = all("YouOwn" in x or "YouCtrl" in x for x in v.split(","))
+        # (without a target the script needn't say whose graveyard; the text does)
+        if not mine and not t: mine = bool(re.search(r"your\b[^.]*\bgraveyard|graveyard (to|onto|and)", self.head.get("Oracle", ""))) and not re.search(r"from (a|any|all) (single )?graveyard|in (a|any|all) graveyard", self.head.get("Oracle", ""))
         f = self.filt(v, "graveyard")
         if to == "Exile": return [{"do": "exile_from_graveyard", "f": f}] if hi == 1 and not mine and "Opp" not in v else None
         if not mine: return None
         if to == "Hand" and not ctr:
             e = {"do": "recover" if hi > 1 or t else "regrow", "f": f, **({"n": hi} if hi > 1 else {})}
             if lo > 1: self.e["needs"] = f"gy#{f} >= {lo}"
+            # (only `regrow` knows that "another" isn't the card itself)
+            if "other" in f.split(): e["do"] = "regrow"
             return self.maybe([e], {"min": lo}) if hi == 1 else [e]
         if to == "Battlefield" and hi == 1:
-            if tapped and not ctr: fx = [{"do": "raise_tapped", "f": f}]
+            if "other" in f.split() and not ctr:
+                if tapped: return None
+                fx = [{"do": "regrow", "f": f, "to": "battlefield"}]
+            elif tapped and not ctr: fx = [{"do": "raise_tapped", "f": f}]
             elif tapped: return None
             elif ctr: fx = [{"do": "regrow", "f": f, "to": "battlefield", **ctr}]
             else: fx = [{"do": "raise", "f": f, "to": "battlefield"}]
             return self.maybe(fx, {"min": lo})
-        if to == "Library" and hi == 1 and p.take("LibraryPosition") in (None, "0"): return self.maybe([{"do": "recall", "f": f}], {"min": lo})
+        if to == "Library" and hi == 1 and "other" not in f.split() and p.take("LibraryPosition") in (None, "0"): return self.maybe([{"do": "recall", "f": f}], {"min": lo})
         return None
     def z_Hand(self, to, p, c):
         f, n, d = p.take("ChangeType"), p.take("ChangeNum") or "1", p.take("DefinedPlayer") or p.take("Defined")

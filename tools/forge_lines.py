@@ -70,6 +70,7 @@ class Lines:
         kw = [k for k in dict.fromkeys(self.kw) if token or k not in text_keywords(self.head.get("Oracle", "").replace("\\n", "\n"))]
         if kw: e["kw"] = " ".join(kw)
         if self.eq:
+            self.for_whom()
             q = {"cost": self.eq.pop("cost", "")} | self.eq
             e["equip"] = q
         for k, v in (("trig", self.trigs), ("act", self.acts), ("mana", self.manas), ("stat", self.stats)):
@@ -83,6 +84,20 @@ class Lines:
         if self.play: e["play"] = "; ".join(self.play)
         order = ["type", "note", "kw", "tapped", "tapped_unless", "pay_untapped", "counters", "charges", "needs", "spell", "trig", "act", "mana", "stat", "equip"]
         return {k: e[k] for k in sorted(e, key=lambda k: (order.index(k) if k in order else 20 if k != "play" else 99, k))}
+    def for_whom(self):
+        """An Aura for an opponent's creature, or for one of its own? The engine sees it from P/T and most keywords."""
+        q = self.eq
+        if "aura" not in q or q.get("land"): return
+        w = q["aura"].split()
+        bad = {"cant_attack", "cant_block", "must_attack", "cant_untap"} & set(q.get("kw", "").split())
+        if "you" in w: q["helps"] = True
+        elif bad or "opp" in w:
+            if "lend_any" in self.e: raise Refuse("static AddAbility", "to an opponent's creature")
+            q["harm"] = True
+        elif not any(k in q for k in ("p", "t", "kw", "base")):
+            good = lambda x: x.get("to", x.get("f")) == "bearer" and (x["do"] in ("regenerate", "untap", "phase_out") or x["do"] == "counters" and not str(x.get("n", 1)).startswith("-") or x["do"] == "pump" and not any(str(x.get(k, "")).startswith("-") for k in "pt"))
+            mine = lambda x: x["do"] in ("draw", "life", "token", "return_dead", "recover", "may", "search") and x.get("who", "you") == "you"
+            if q.get("umbra") or "lend_any" in self.e or any(good(x) for a in self.acts + self.trigs for x in a["do"]) or any(t.get("f") == "bearer" and mine(t["do"][0]) for t in self.trigs): q["helps"] = True
     def no(self, what, part=""): raise Refuse(what, str(part))
     def one(self, k, v):
         if k in self.e: raise Refuse("twice", k)
@@ -159,7 +174,7 @@ class Lines:
         elif w == "Chapter":
             names = a[1].split(",")
             if "Saga" not in self.subs or len(names) != int(a[0]) or len(a) > 2: raise Refuse("keyword Chapter", l)
-            self.one("chapters", [self.run(n, Ctx("chapter")) for n in names])
+            self.one("chapters", [self.run(n, Ctx("chapter")) for n in names]); self.one("in_order", True)
         elif w == "ETBReplacement": self.as_enters(a, l)
         else: raise Refuse("keyword " + (w if len(w) < 40 else w[:40]), l)
     def shield(self, f):
@@ -282,7 +297,7 @@ class Lines:
         if (d := p.take("AffectedDefined")):
             if d == "AttachedBy Self": d = "Equipped" if "Equipment" in self.head["Types"] else "Enchanted"
             if d not in ("Self", "Equipped", "Enchanted") or aff not in (None, "Creature", "Permanent", "Land", "Card"): raise Refuse("static Continuous: AffectedDefined$", d)
-            aff = {"Self": "Card.Self", "Equipped": "Creature.EquippedBy", "Enchanted": "Creature.EnchantedBy"}[d]
+            aff = {"Self": "Card.Self", "Equipped": "Creature.EquippedBy", "Enchanted": "Card.EnchantedBy"}[d]
             p.take("AddSVar")
         az = p.take("AffectedZone")
         if p.take("CharacteristicDefining"):
@@ -331,7 +346,8 @@ class Lines:
                 if m and len(e) == 0 and aff not in ("Card.EquippedBy", "Creature.EquippedBy") and not cond: self.one("grant_ward", [self.filt(aff), braces(m[1])]); return
                 raise
         if (t := p.take("AddType")):
-            if t in TYPES or " & " in t or t not in self.lib.kinds: raise Refuse("static AddType", t)
+            # (a land that becomes a Forest or Island makes its mana in the engine; the other basic types don't)
+            if t in TYPES or " & " in t or t not in self.lib.kinds or t in BASICS and t not in ("Forest", "Island"): raise Refuse("static AddType", t)
             e["sub"] = t
         if (ab := p.take("AddAbility")): return self.granted(p, ab, aff, e, cond)
         if "AddTrigger" in p: return self.granted_trigger(p, aff, e, cond)
@@ -348,6 +364,10 @@ class Lines:
             return
         if aff in ("Card.Self", "Creature.Self"): st = dict(st)
         else: st = {"f": self.all(self.filt(aff))} | st
+        words = st.get("f", "").replace("|", " ").split()
+        # (statics are added up once, in the order of the permanents, and Equipment comes after them)
+        if (w := [w for w in words if w.removeprefix("non") in KEYWORDS or re.match("power|toughness", w)]): raise Refuse("static for creatures with a keyword or size", w[0])
+        if "tribe" in words and any(str(e.get(k, "")).startswith("-") for k in "pt"): raise Refuse("a creature type to harm", aff)
         if cond: st["if"] = cond
         self.stats.append(st | e)
     def granted(self, p, names, aff, e, cond):
@@ -482,6 +502,8 @@ class Lines:
             c = Ctx(event, it="event" if named else None, that="event", itself=itself or t.get("f") == "this")
             c.granted = granted
             q = P(self.svars[run])
+            # the enchanted creature's controller has this trigger: that is the Aura's only on a creature of its own
+            if granted and "aura" in self.eq and "you" not in self.eq["aura"].split() and on in ("gain_life", "upkeep", "end", "draw"): raise Refuse("static AddTrigger", "whose trigger")
             cost = q.take("Cost")
             if cost is not None and "AB" not in q: raise Refuse("trigger cost", q.line)
             e = {k: v for k, v in t.items()}
@@ -492,6 +514,7 @@ class Lines:
             if cost:
                 a = self.cost(cost)
                 self_ = a.pop("_self", False)
+                self.paid = a
                 if "{X}" in a.get("cost", ""): raise Refuse("trigger cost", cost)
                 if set(a) == {"cost"}: e["pay"] = a["cost"]; fx = self.chain(q, c)
                 elif a == {"sac": True} and on != "die_self": fx = [{"do": "sac_self_then", "then": self.chain(q, c)}]
@@ -511,6 +534,7 @@ class Lines:
             else: fx = self.chain(q, c)
             if may and not (len(fx) == 1 and fx[0].get("may")) and "pay" not in e: fx = [{"do": "may", "fx": fx}]
             if not fx: raise Refuse("trigger without effect", p.line)
+            if cost: self.feeds(self.paid | ({"sac": True} if self_ else {}), fx if "sac_f" not in self.paid else fx[0]["fx"][1:])
             # (the engine copies what instants and sorceries do, not permanents)
             if "'copy_spell'" in str(fx) and on == "cast" and not all({"instant", "sorcery"} & set(x.split()) for x in t.get("f", "").split(" | ")): raise Refuse("copy of a permanent spell", p.line)
             if on == "turned_up":
@@ -518,14 +542,14 @@ class Lines:
                 self.one("turned_up", fx); continue
             # an effect without its target: the whole ability does nothing
             t0 = q.get("ValidTgts")
-            if t0 and q.get("TargetMin") is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any" and "defending" not in str(fx[0]):
+            if t0 and q.get("TargetMin") is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover", "regrow") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any" and "defending" not in str(fx[0]):
                 e["if"] = (e["if"] + " and " if "if" in e else "") + self.there(t0, fx[0]["do"])
             e["do"] = fx
             if fx[0]["do"] == "attach_to_it" and e.get("f") and "you" not in e["f"].split(): e["f"] += " you"; self.says("never goes to an opponent's creature")
             if e not in self.trigs: self.trigs.append(e)
     def there(self, v, do):
         """There is something to target."""
-        if do in ("raise", "recover"): return f"gy#{self.filt(v, 'graveyard')} >= 1"
+        if do in ("raise", "recover", "regrow"): return f"gy#{self.filt(v, 'graveyard')} >= 1"
         return f"#{self.all(self.filt(v))} >= 1"
     def alternatives(self, v):
         """Self and others apart: (about itself, filter for the rest)."""
@@ -546,8 +570,12 @@ class Lines:
         """The trigger about itself, and the one about other permanents."""
         me, rest = self.alternatives(v)
         out = [{"on": own, **({"if": c} if c else {})} for c in me]
-        if rest: out.append({"on": other, "f": self.bearer(self.filt(rest))})
+        if rest: out.append({"on": other, "f": self.apart(me, rest)})
         return out
+    def apart(self, me, rest):
+        """The filter for the others: without the card itself, where that has a trigger of its own."""
+        f = self.bearer(self.filt(rest))
+        return " | ".join(join(x, "other") if x != "bearer" else x for x in f.split(" | ")) if me else f
     def bearer(self, f): return "bearer" if f in ("creature bearer", "bearer") else self.all(f)
     def t_ChangesZone(self, p):
         a, b, v = p.take("Origin"), p.take("Destination"), p.take("ValidCard")
@@ -559,7 +587,7 @@ class Lines:
             me, rest = self.alternatives(v)
             for c in me: out.append({"on": "die_self" if self.is_("Creature") else "grave_self", **({"if": c} if c else {})})
             if rest:
-                f = self.bearer(self.filt(rest))
+                f = self.apart(me, rest)
                 if "waned" in f.split() and " | " not in f: out.append({"on": "die_waned", "f": " ".join(w for w in f.split() if w != "waned")})
                 elif all("creature" in x.split() or x.split()[0][0].isupper() for x in f.split(" | ")) or f == "bearer":
                     out.append({"on": "die", "f": f})
@@ -571,7 +599,7 @@ class Lines:
             if me:
                 if me != [None] or self.trigs and any(t["on"] == "leave" for t in self.trigs): raise Refuse("trigger ChangesZone", p.line)
                 out.append({"on": "leave", "f": "this"})
-            if rest: out.append({"on": "leave", "f": self.bearer(self.filt(rest))})
+            if rest: out.append({"on": "leave", "f": self.apart(me, rest)})
             return out
         raise Refuse(f"trigger from {a} to {b}", p.line)
     def t_ChangesZoneAll(self, p):
@@ -727,11 +755,13 @@ class Lines:
         if self.is_("Planeswalker"): a.pop("sorcery", None)
         fx = self.chain(p, c)
         if not fx: raise Refuse("ability without effect", p.line)
-        if t0 and many is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover", "exile_from_graveyard") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any":
+        if t0 and many is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover", "regrow", "exile_from_graveyard") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any":
             c0 = f"allgy#{self.filt(t0, 'graveyard')} >= 1" if fx[0]["do"] == "exile_from_graveyard" else self.there(t0, fx[0]["do"])
             a["if"] = (a["if"] + " and " if "if" in a else "") + c0
         fight = len(fx) == 1 and fx[0]["do"] in ("pump",) and "to" not in fx[0] and not cost.get("tap") and "sorcery" not in a
         if fight: a["combat"] = True
+        self.feeds(cost, fx)
+        if may_self: self.feeds({"sac": True}, fx)
         self.acts.append(cost | a | {"do": fx})
         self.itself_too(cost, a, fx, may_self)
     def itself_too(self, cost, a, fx, may_self):
@@ -792,14 +822,17 @@ class Lines:
         if x["do"] == "pump" and x.get("to") in ("each creature you", "each permanent you", "each you") and safe(x.get("kw", "")) and set(x) == {"do", "kw", "to"} and len(fx) == 1:
             self.one("protect", x["kw"]); self.one("protect_all" if "creature" in x["to"] else "protect_perms", True)
             return True
-        if x["do"] in ("aim", "aim_trick") and "you" in x["f"].split() and " | " not in x["f"] and all(y["do"] in ("pump", "counters") and y.get("to") == "it" for y in x["fx"]):
+        if x["do"] in ("aim", "aim_trick") and all("you" in y.split() for y in x["f"].split(" | ")) and all(y["do"] in ("pump", "counters") and y.get("to") == "it" for y in x["fx"]):
             kw = [y["kw"] for y in x["fx"] if "kw" in y]
             if len(kw) != 1 or not safe(kw[0]): return False
             rest = [{k: v for k, v in y.items() if k != "kw"} for y in x["fx"]]
             rest = [y for y in rest if set(y) - {"do", "to"} or y["do"] == "counters"]
             life = all(y["do"] == "life" for y in fx[1:])
+            # (with `protect_f` the rest happens too; without a target of its own it would be cast for that alone)
+            more = not life and all(y["do"] in ("life", "scry", "surveil", "draw") for y in fx[1:])
             # (in response the engine does `protect` and `protect_do`, and of a spell with a target only its life)
-            if rest and not life: return False
+            if not life and (rest or not more): return False
+            if more: self.e["wait"] = "life <= -99"; self.says("only cast in response or in a fight")
             self.one("protect", kw[0])
             if x["f"] != "you" or not life: self.one("protect_f", "permanent you" if x["f"] == "you" else x["f"])
             if rest: self.one("protect_do", rest); self.one("spell", fx)
