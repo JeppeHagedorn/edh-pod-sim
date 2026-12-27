@@ -151,6 +151,15 @@
     the pilot would seem to win by that), against combos and sweepers; from `DRESS` on, a person is asked from `DRESS_ASKS`. For the card alone only without a land in hand. Among the first cards: +1.07 +- 1.15 and +1.77 +- 1.24 (3,000 each; with 3
     instead of 2 +0.53 and +1.67). Cast for its card a turn earlier while no Rats are due: no gain. Talion's number is 2: -0.17 +- 0.62 and -0.40 +- 0.74 (3,000 each, Talion among the first cards) against counting what was seen: not shown to be worse, so
     the owner's word stands. All together in random pods +0.63 +- 0.62 and +0.33 +- 0.57 (3,000 each).
+  - His owner's sideboard (Curiosity Crafter, Head of the Hunt, Hope of Ghirapur, Ringsight) is mapped, but not in the list: `src/tests/vren_side.json` is the list with the four in it, for the tests. Crafter stays in Kastral's file.
+    `fate` is `exiled_instead` for a permanent that is really on its way: with Head of the Hunt (`hunts`) the creature's controller chooses which effect applies (616.1), so nobody lets him have a Wolf while Vren is there; against a
+    void counter or a Zombie it is a question, by the mana value (`void_harm`). The Wolf is a trigger of its own (`Ev::Hunted`, which nobody emits). New code that takes something to a graveyard goes through `leave` / `go_together`.
+    `Player::hushed` (Hope): by bit, whose next turn it waits for; `may_cast` and `no_spell` ask it. `silence_first` is the first thing in a second main phase, and only `quiet` says whom: hand size, mana, the deck's cards that nobody has seen.
+    The Ring (`any.ring`): `Player::ring` counts to four, `Perm::ring` marks the bearer, `BEARER` is set by `refresh`; `View::legendary` and `is_legend` count it as legendary. Its triggers are those of the card "The Ring", which is in no zone (`ring_event`).
+    `Fx::Tempt` tries every bearer together with the search that follows.
+  - Measured with eight copies of the card in the list, to see anything at all (paired, 20 random pods): a silenced opponent worth `MISSED_SPELL` 3 instead of nothing -0.25 +- 0.50 (4,000) and -0.23 +- 0.57 (3,000, fresh): no gain shown, kept because it is
+    what the card is for, and then only against somebody well ahead of the others; 6 costs -1.32 +- 1.21, a flier is worth more. The `RING` values instead of none: +6.50 +- 1.02 (4,000) and +5.40 +- 1.41 (2,000, fresh); three times as much +6.98 and +5.75, no
+    clear difference. None of that is about whether the cards belong in the list.
   - Open: counterspells are stuck in hand at the end of 34 to 55% of the games they were
     drawn in; an attack with every Rat leaves no blockers. Karn's -2 is left out on the owner's word.
 - Sephiroth (`src/sephiroth.rs`; what has to be looked for goes by `any.cells`): `MODIFIED` is a keyword bit that `refresh` sets last (`modify`: a counter of any kind, Equipment, an Aura of the controller's own), so a filter can ask for
