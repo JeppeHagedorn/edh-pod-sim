@@ -152,6 +152,9 @@
   - He dies: `as_temple` asks his owner; `Fx::Reborn` brings him back as the Temple of Power, `Fx::TurnBack` turns it. The pilot takes him to the command zone every time.
   - Pilot: `fury` tries whole lines (first what raises his power, then the most damage for its mana) against its usual best play; `heat_first`: he and his Auras before the land that burns; pings last in the turn, without him in the last end step
     (`ping_later`), in answer to his removal at once (`last_burns`); `dusk`: who dies in the next upkeep or draw step counts as out; `awaken`: four damage, then the Temple.
+  - 38.5 +- 1.8% in random pods (4,000 games, the interval by pods; 37.8 +- 1.7% in 6,000 more), commander in round 4, wins in round 7 or 8. His power burns somebody in 85% of the games (wins 45% of those, 2% of the others); it burns somebody out in 47% (wins 75%).
+    47.5 +- 1.7% among the threes, 22.2 +- 1.5% among the fours: by strength a 4, by the owner's word a 3. `data/speed.json` still names the field without it; its own line was played against one drawn with it.
+    Hardly cast: Bolt Bend and Redirect Lightning (1%: the mana is spent before anybody aims at him), Manabarbs, Burning Earth, Spellshock, Darksteel Plate, Pyrohemia, Virtue of Courage, Tavern Brawler (a fifth to a third of the games they were drawn in).
   - `Rules::surcharge`: so much more generic mana unless the other cost is paid (Redirect Lightning).
   - Measured (paired games in random pods, 95%): the command zone instead of the Temple +1.9 +- 1.0 (2,000; before it +3.0 +- 1.5 in 1,200), against a pilot that plays for the Temple (`awaken`) still +0.7 +- 0.9 (2,400);
     `dusk` +0.7 +- 0.6 (2,400). `fury` weighed against the usual play and not only for a kill: +1.0 +- 1.7 and +0.4 (not shown, kept because it is the order one plays in). No difference: The Irencrag always as Everflame
