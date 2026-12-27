@@ -210,8 +210,8 @@ impl Ask {
 }
 
 /// id, card, controller, tapped, power, toughness, attacked player (-1: none), attached to, +1/+1 counters, other
-/// counters, creature, summoning sick, damage
-type PermSnap = (u32, CardId, u8, u8, i32, i32, i32, u32, i32, i32, u8, u8, i32, String);
+/// counters, creature, summoning sick, damage, type it has been given, counters of other kinds
+type PermSnap = (u32, CardId, u8, u8, i32, i32, i32, u32, i32, i32, u8, u8, i32, String, String);
 #[derive(Clone, Serialize)]
 pub struct PlayerSnap {
     pub life: i32,
@@ -248,7 +248,7 @@ impl Game {
             bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, m.charge,
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg,
                 // (the type it has been given: a Coward, and no Goblin any more)
-                m.csub.map_or(String::new(), |k| crate::db::sub_names(k & !self.def(m.card).subs).join(" ")))).collect(),
+                m.csub.map_or(String::new(), |k| crate::db::sub_names(k & !self.def(m.card).subs).join(" ")), Self::other_counters(m))).collect(),
         }
     }
     fn top_seen(&self, p: u8) -> Option<CardId> {
@@ -1079,6 +1079,8 @@ impl Game {
         }
         acts.extend(self.actions(p, false).into_iter().filter(|&a| a != Action::Swift));
         if self.phase == Phase::Main1 { acts.extend(self.crews(p)) }
+        // (what is meant for combat alone doesn't keep a main phase open)
+        if acts.iter().all(|&a| self.for_combat(a)) { acts.clear() }
         acts
     }
     pub fn crews(&self, p: u8) -> Vec<Action> { self.bf.iter().map(|m| Action::Crew(m.id)).filter(|&a| self.legal(p, a)).collect() }

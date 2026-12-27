@@ -734,6 +734,8 @@ pub struct Game {
     // --- brago
     /// permanents that their controllers are about to sacrifice (Reality Acid left)
     dying: Vec<u32>,
+    /// The source (permanent, card) that Deflecting Palm is cast against, if that is settled.
+    palm_at: Option<(u32, CardId)>,
     /// cards on their way back at the next end step: card, owner, controller
     pub comeback: Vec<(CardId, u8, u8)>,
     /// what the next flicker is for: only these permanents
@@ -1073,7 +1075,7 @@ impl Game {
             // --- sephiroth
             relic: None,
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
-            end_step: false, fights: vec![], dying: vec![],
+            end_step: false, fights: vec![], dying: vec![], palm_at: None,
             // --- xyris
             step_draw: None, wondrous: false, husk_now: false, aim_sel: None,
             // --- loki
@@ -1121,7 +1123,7 @@ impl Game {
             // --- sephiroth
             relic: self.relic.clone(),
             doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: self.copying, sweeping: false, flicks: 0,
-            end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(),
+            end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(), palm_at: self.palm_at,
             // --- magar
             searched: self.searched, tried: if self.depth == 0 { 0 } else { self.tried }, deaths: self.deaths, tossed: self.tossed, buries: self.buries,
             // --- irenicus
@@ -1749,6 +1751,8 @@ impl Game {
             }
             if grant.is_none() && lend.is_none() && !any && !island && !forest && more == 0 && elf == 0 && (d.r.mana.is_empty() || m.blank) { continue }
             let creature = m.types & CREATURE != 0;
+            // --- sephiroth (a land that was made a creature to attack isn't tapped for mana before it has; a person may)
+            if m.crewed && m.types & LAND != 0 && self.attack_ahead() && self.can_attack(m) && !self.is_human(p) { continue }
             if creature && (totem || m.sick && m.kw & HASTE == 0 && !m.swift && !idle) { continue }
             let (mut mask, mut n, mut sac, mut haste, mut keep) = (0u8, 0, false, false, false);
             let (mut each, mut filter, mut life) = (false, None, 0);
@@ -3317,6 +3321,7 @@ impl Game {
         if n <= 0 || !self.pl[q as usize].alive || src.kw & MUTE != 0 || self.shielded(q) { return }
         if self.any.wear { if let Some(i) = self.takes_for(q).and_then(|t| self.idx(t)) { return self.dmg_perm(i, n, src) } }
         // --- sephiroth
+        if self.any.cells && !combat && self.depth == 0 { self.palm_answer(q, n, src); if self.over { return } }
         if !self.pl[q as usize].palms.is_empty() && self.palmed(q, n, src) { return }
         if self.any.toxic && combat { self.pl[q as usize].poison += self.toxic(src) }
         let n = n * self.times(src, q) * self.opp_times(q) + if self.any.vex && !combat && q != src.ctrl { self.vexed(src.ctrl) } else { 0 };
@@ -3521,8 +3526,9 @@ impl Game {
         for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
             for (k, a) in self.acts(m).iter().enumerate() {
                 let own = doomed.contains(&m.id);
-                // --- sephiroth (Zack Fair)
-                if a.sorcery || a.combat && !(self.any.cells && own && a.sac) || a.cost.x > 0 { continue }
+                // --- sephiroth (Zack Fair: for another one of the doomed too, which is indestructible then)
+                let hands_on = matches!(a.fx.first(), Some(Fx::HandOn)) && !own && doomed.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0 && self.bf[i].kw & INDESTRUCTIBLE == 0));
+                if a.sorcery || a.combat && !(self.any.cells && (own || hands_on) && a.sac) || a.cost.x > 0 { continue }
                 let mut xs = vec![];
                 // (Master Transmuter returns itself)
                 if own && a.sac_bounce { xs.push(m.id as i32) }
@@ -3537,7 +3543,7 @@ impl Game {
                         // the best of the doomed too
                         if let Some(&x) = v.iter().rev().find(|x| doomed.contains(x)) { if !xs.contains(&(x as i32)) { xs.push(x as i32) } }
                     } else if own { xs.push(0) }
-                } else if own && (a.tap || a.sac || matches!(a.fx.first(), Some(Fx::NoteDown))) { xs.push(0) }
+                } else if hands_on || own && (a.tap || a.sac || matches!(a.fx.first(), Some(Fx::NoteDown))) { xs.push(0) }
                 for x in xs {
                     let act = Action::Ability(m.id, k as u8, x);
                     if self.legal(q, act) { acts.push(act) }
@@ -3905,6 +3911,13 @@ impl Game {
                     self.hurt = 0;
                 }
                 if self.any.voltron && matches!(to, Sel::Each(_)) { self.brace(&ids, -t, None) }
+                // (one target that dies of it: used first, like what is destroyed)
+                if let (true, 0, Sel::Target(_) | Sel::Defending(_), [id]) = (t < 0, self.depth, to, &ids[..]) {
+                    let id = *id;
+                    if let Some(q) = self.idx(id).filter(|&i| self.bf[i].types & CREATURE != 0 && self.bf[i].t + t <= self.bf[i].dmg).map(|i| self.bf[i].ctrl).filter(|&q| q != me) {
+                        self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.bf[i].tp += p; g.bf[i].tt += t; g.refresh() });
+                    }
+                }
                 for id in ids {
                     if let Some(i) = self.idx(id) {
                         self.bf[i].tp += p;
@@ -6281,7 +6294,7 @@ impl Game {
         }
         // energy is made before any of it is paid
         // --- sephiroth
-        if self.any.cells { let mut l = std::mem::take(&mut self.queue); l.sort_by_key(|q| self.attack_rank(q)); self.queue = l } else
+        if self.any.cells { self.stack_attack(p) } else
         if self.queue.iter().any(|q| self.pays_energy(q)) { let mut l = std::mem::take(&mut self.queue); l.sort_by_key(|q| self.pays_energy(q)); self.queue = l }
         self.before_blocks = true;
         self.settle();
@@ -6440,6 +6453,8 @@ impl Game {
             dealt.sort_by_key(|v| v.id);
             dealt.dedup_by_key(|v| v.id);
             for v in dealt { self.emit(Ev::DealtSelf, v, v.ctrl); self.emit(Ev::DealtCombat, v, v.ctrl) }
+            // --- sephiroth (Vincent: his counter first, then what looks at his power)
+            if self.any.cells { let mut l = std::mem::take(&mut self.queue); l.sort_by_key(|q| self.sized(q)); self.queue = l }
             self.settle();
             self.surge_hits(&hits);
             if self.over { return }
