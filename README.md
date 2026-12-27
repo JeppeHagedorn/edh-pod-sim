@@ -142,6 +142,18 @@ Keyword lines ("Flying, haste") and basic lands are read from the oracle text. T
 Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised). The full
 vocabulary is the enums in `src/db.rs`.
 
+### Entries from Forge
+`tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
+a deck list. Converted data comes from there, and the file it is written to says so (`source`); so this project is under the GPL-3.0, too
+([LICENSE](LICENSE)). A card is converted only if every parameter of its script is understood; the others are refused with the part that fails.
+```
+python3 tools/from_forge.py --forge ../forge --deck list.txt --out data/cards/mydeck.json --oracle   # what is refused goes to stderr
+python3 tools/forge_measure.py --forge ../forge            # against the entries made by hand, and on Forge's precon lists
+python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
+```
+A test, not finished: of the hand-made cards that weren't looked at while it was written it converts 51%, and of the cards that were unmapped in
+174 decks new to the project 41% in the median deck. No such deck is complete: about 31 of its 81 nonbasic cards are left for a person.
+
 ## Synergies
 `data/synergy/*.json` tags every card by hand from its oracle text: the themes it `feeds` and those it
 `needs`, plus lines worth looking for and cards that get in each other's way. The engine doesn't read these; they are for people and
