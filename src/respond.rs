@@ -145,7 +145,7 @@ impl Game {
     pub(crate) fn own_window(&mut self, p: u8, waits: bool, goes: bool, aimed: bool) {
         if self.depth > 0 || self.over || waits && self.queue.is_empty() || self.split_second() { return }
         let asks = self.is_human(p);
-        if !asks && (!waits || self.active != p || self.person() == Some(p) || !self.any.aims || !self.seizes(p)) { return }
+        if !asks && (!waits || self.active != p || self.person() == Some(p) || (!self.any.aims || !self.seizes(p)) && !(self.any.burn && self.untaps_itself(p))) { return }
         let below = if waits { std::mem::take(&mut self.queue) } else { vec![] };
         let (sacked, fizzled) = (self.sacked.clone(), self.fizzled);
         for _ in 0..20 {

@@ -25,7 +25,7 @@
 "Frogtosser Banneret": {"less": {"f": "Goblin | Rogue", "n": 1}, "value": 2},
 "Funeral Rites": {"spell": [{"do": "draw", "n": 2}, {"do": "lose_life", "n": 2, "who": "you"}, {"do": "mill", "n": 2}]},
 "Gempalm Incinerator": {"cycle": "{1}{R}", "cycle_do": [{"do": "damage", "n": "#Goblin", "to": "creature opp"}, {"do": "draw"}], "play": "never aimed at its own creatures"},
-"General Kreat, the Boltbringer": {"trig": [{"on": "attack_with", "f": "Goblin you", "do": [{"do": "attacking_token", "name": "Goblin 1/1"}]}, {"on": "enter", "f": "creature you other", "do": [{"do": "damage", "n": 1, "to": "opps"}]}], "value": 4, "play": "the token attacks the same player as the first of the Goblins"},
+"General Kreat, the Boltbringer": {"trig": [{"on": "attack_with", "f": "Goblin you", "do": [{"do": "attacking_token", "name": "Goblin 1/1"}]}, {"on": "enter", "f": "creature you other", "do": [{"do": "damage", "n": 1, "to": "opps"}]}], "burns": 0.8, "value": 4, "play": "the token attacks the same player as the first of the Goblins"},
 "Goblin Bombardment": {"act": [{"sac_f": {"f": "creature you"}, "do": [{"do": "damage", "n": 1, "to": "any_target"}]}], "value": 2.5, "play": "never aimed at its controller or own permanents"},
 "Goblin Chieftain": {"stat": [{"f": "Goblin creature you other", "p": 1, "t": 1, "kw": "haste"}], "value": 3.5},
 "Goblin Chirurgeon": {"act": [{"sac_f": {"f": "Goblin you other"}, "do": [{"do": "regenerate", "f": "creature you"}]}, {"sac": true, "do": [{"do": "regenerate", "f": "creature you"}]}], "value": 0.7, "play": "only in combat after blocks and when a creature is about to be destroyed; never for another player's creature", "note": "a regenerated creature that has dealt first-strike damage still deals regular damage"},

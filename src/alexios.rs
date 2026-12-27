@@ -258,6 +258,9 @@ impl Game {
         self.fizzled = false;
         let before = self.casts;
         self.pay(p, &cost, Some(&v), 0);
+        // --- axonil
+        if self.dead_of_barbs(p) { return }
+        self.unpaid = cost.mv() == 0;
         self.take(p, f);
         self.use_discounts(p, &v);
         say!(self, "  cast {} for {}", self.def(h).name, cost.mv());

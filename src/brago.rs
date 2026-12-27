@@ -984,6 +984,7 @@ impl Game {
                 self.bf[j].tapped = true;
             }
             self.bf[i].tapped = true;
+            self.prick(p, i);
             let mask = self.makes(p, a);
             self.add_one(p, mask, a.n);
         }
@@ -995,6 +996,7 @@ impl Game {
         let tapped = self.bf.iter().filter(|m| m.ctrl == p && m.types & LAND != 0 && m.tapped).count();
         for (n, i) in lands.into_iter().take(more.saturating_sub(tapped)) {
             self.bf[i].tapped = true;
+            self.prick(p, i);
             let mask = self.def(self.bf[i].card).r.mana.iter().filter(|a| a.filter.is_none() && a.n == -n && a.life == 0).fold(0, |k, a| k | self.makes(p, a));
             self.add_one(p, mask, -n);
         }

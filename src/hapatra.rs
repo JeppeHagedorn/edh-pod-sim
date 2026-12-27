@@ -587,6 +587,8 @@ impl Game {
         if self.any.notes && self.notes_later(a) { return true }
         // --- sephiroth (back from the graveyard, tapped)
         if self.rises(a) { return true }
+        // --- axonil
+        if self.any.burn && self.ping_later(a) { return true }
         let Action::Ability(id, k, _) = a else { return false };
         self.idx(id).and_then(|i| self.acts(&self.bf[i]).get(k as usize)).is_some_and(|a| !a.sorcery && matches!(a.fx.first(), Some(Fx::Token { tapped: true, .. })))
     }

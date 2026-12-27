@@ -111,6 +111,8 @@ impl Game {
         if k & PRO_CREATURES != 0 { v += 1.0 }
         if m.aprot != 0 { v += self.guard_value(i, p) }
         if m.noted.is_some() { v += self.noted_spell(m) }
+        // --- axonil
+        if self.any.burn { v += self.fuel_worth(i) }
         // it can attack this turn
         let wakes = self.throttle && m.attacked || self.wakes() > 0 && self.more.contains(&Phase::Combat);
         if self.attack_ahead() && m.ctrl == self.active && (!m.tapped || wakes) && (!m.sick || k & HASTE != 0) { v += 0.3 * p + 0.5 * (m.tp + m.tset[0]) as f32 * p / whole }
@@ -160,6 +162,8 @@ impl Game {
         if m.moon { return 1 }
         let n = self.perm_mana(m);
         let n = if self.any.land_mana || self.any.shigeki { self.mana_with(i, n) } else { n };
+        // --- axonil
+        let n = if self.lensed && n > 0 { n + self.lens_mana(i) } else { n };
         if self.any.fee || self.any.extra { self.land_mana_at(i, n) } else { n }
     }
     /// What a permanent's mana is worth to its controller, as `own` counts it.
@@ -329,7 +333,7 @@ impl Game {
         for e in &q.exile {
             let d = self.def(e.card);
             let now = if d.types & LAND != 0 { q.land_drops > 0 } else { !d.copier && d.mv <= pays() };
-            if e.free && d.types & LAND == 0 && self.active == p { v += 1.5 + 0.2 * d.mv as f32 } else if e.until > self.turn { v += 1.3 } else if now && self.active == p { v += 1.2 }
+            if e.free && d.types & LAND == 0 && self.active == p { v += 1.5 + 0.2 * d.mv as f32 } else if e.until > self.turn && !self.smoulders(e) { v += 1.3 } else if now && self.active == p { v += 1.2 }
         }
         if q.gy_cards {
             for &c in &q.gy { if self.def(c).r.stat.iter().any(|s| s.zone == Zone::Graveyard) { v += 2.0 } else if self.def(c).gy { v += 0.8 } }
@@ -537,13 +541,15 @@ impl Game {
             Fx::Damage { n, to: Sel::AnyTarget | Sel::Opps | Sel::Players, .. } | Fx::HitPlayer { n, .. } | Fx::LoseLife { n, who: Sel::Opps | Sel::Players } | Fx::Drain { n } | Fx::DrainOne { n } => self.num(n, c).max(0),
             Fx::Damage { n: n @ Num::Lit(_), to: Sel::ThatPlayer, .. } | Fx::LoseLife { n: n @ Num::Lit(_), who: Sel::ThatPlayer } if draws => self.num(n, c).max(0),
             _ => 0,
-        }).sum::<i32>();
+        }).map(|n| if self.any.burn { self.raised(&c.src, n) } else { n }).sum::<i32>();
         let (mut sum, mut paid) = (0, 0);
         for (i, m) in self.bf.iter().enumerate().filter(|(_, m)| m.ctrl == o && !m.blank) {
             let c = Ctx { that: q, x: m.x, ..self.ctx(o, self.view(i)) };
             for t in &self.def(m.card).r.trig {
                 let n = match t.on {
                     Ev::Upkeep if !ahead || o == self.active => 0,
+                    // --- axonil
+                    Ev::AnyUpkeep if self.any.burn => 1,
                     Ev::Upkeep | Ev::End | Ev::Main if ahead => 1,
                     Ev::AttackSelf if ahead && o != self.active && m.kw & CANT_ATTACK == 0 => 1,
                     // (some creature will die or enter, somebody draws)
@@ -552,7 +558,7 @@ impl Game {
                     _ => 0,
                 };
                 if n == 0 || t.pay.is_some() || matches!(t.on, Ev::Upkeep | Ev::End | Ev::Main) && t.cond.as_ref().is_some_and(|k| !self.cond(k, &c)) { continue }
-                sum += hits(&t.fx, &c, t.on == Ev::Draw);
+                sum += hits(&t.fx, &c, matches!(t.on, Ev::Draw | Ev::AnyUpkeep));
             }
             // (without sacrifices: those are counted below)
             let fresh = if ahead && o != self.active { m.stun == 0 } else { self.fresh(m) };
@@ -731,6 +737,8 @@ impl Game {
         let w = self.weights(c.ctrl);
         let n = if self.any.vex && n > 0 { n + self.vexed(c.ctrl) } else { n };
         let n = n * if self.any.double || self.pl[c.ctrl as usize].times > 1 { self.times(&c.src, u8::MAX) } else { 1 };
+        // --- axonil
+        let burn = if self.any.burn { self.raised(&c.src, n) } else { n };
         let mut best: Option<(f32, Target)> = None;
         let mut offer = |v: f32, t: Target| if best.as_ref().map_or(true, |b| v > b.0) { best = Some((v, t)) };
         for i in 0..self.bf.len() {
@@ -752,7 +760,7 @@ impl Game {
                 if c.used.contains(&(PLAYER | q as u32)) { continue }
                 if !self.open_to(q, c.ctrl) { continue }
                 let l = self.pl[q as usize].life;
-                let v = if n >= l { w[q as usize] * self.own(q) } else { w[q as usize] * (life_value(l) - life_value(l - n)) };
+                let v = if burn >= l { w[q as usize] * self.own(q) } else { w[q as usize] * (life_value(l) - life_value(l - burn)) };
                 offer(v + 0.01, Target::Player(q));
             }
         }
@@ -1657,7 +1665,7 @@ impl Game {
         if !a.is_empty() { self.combat(&a) }
     }
     /// The most value that the mana still available pays for, among the cards in hand and the commander.
-    fn still_buys(&self, p: u8, value: &dyn Fn(CardId) -> f32) -> f32 {
+    pub(crate) fn still_buys(&self, p: u8, value: &dyn Fn(CardId) -> f32) -> f32 {
         let mana = self.mana_available(p).min(24) as usize;
         if mana == 0 { return 0.0 }
         let q = &self.pl[p as usize];
@@ -1680,6 +1688,8 @@ impl Game {
     }
     /// A landfall card that is worth casting before this turn's land.
     fn before_land(&self, p: u8) -> Option<Action> {
+        // --- axonil
+        if self.any.burn { if let Some(a) = self.heat_first(p) { return Some(a) } }
         let landfall = |c: CardId| self.def(c).r.trig.iter().any(|t| t.on == Ev::Enter && t.f.0.iter().any(|f| f.types & LAND != 0));
         if !self.pl[p as usize].hand.iter().any(|&c| landfall(c)) { return None }
         let acts = self.actions(p, false).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).map_or(false, landfall))).collect();
@@ -1769,6 +1779,11 @@ impl Game {
             }
             if self.any.aims { self.keep_loot(p, &mut r) }
             self.save_for_end_step(p, &mut r, EPS);
+            // --- axonil
+            if self.any.burn {
+                self.pings_last(p, &mut r, EPS);
+                if let Some(a) = self.fury(p, &r) { self.act(p, a); continue }
+            }
             while r.first().is_some_and(|x| self.idle_ritual(p, x.0, x.1)) { r.remove(0); }
             if r.is_empty() { return }
             let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {

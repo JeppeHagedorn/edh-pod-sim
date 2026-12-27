@@ -11,10 +11,14 @@ impl Game {
         if !self.more.is_empty() {
             self.back.get_or_insert(self.phase);
             self.phase = self.more.remove(0);
+            // --- axonil
+            if self.any.burn && self.phase == Phase::Main2 { self.after_combat() }
             return true;
         }
         self.phase = match self.back.take().unwrap_or(self.phase) { Phase::Main1 => Phase::Combat, Phase::Combat => Phase::Main2, Phase::Main2 => return false };
         if self.phase == Phase::Main2 { self.sculpted(self.active) }
+        // --- axonil
+        if self.any.burn && self.phase == Phase::Main2 { self.after_combat() }
         true
     }
     /// Full Throttle, at the beginning of a combat.
@@ -366,10 +370,10 @@ impl Game {
             }
             Fx::DoublePower => {
                 let mine = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0 && g.targetable(i, me)).collect::<Vec<_>>();
-                let best = self.choose_perm(me, "Double the power of which creature?", Some(c.src.card), false, mine, |g| mine(g).into_iter().max_by_key(|&i| {
+                let best = self.choose_perm(me, "Double the power of which creature?", Some(c.src.card), false, mine, |g| mine(g).into_iter().find(|&i| g.fuels(me, i)).or_else(|| mine(g).into_iter().max_by_key(|&i| {
                     let m = &g.bf[i];
                     (m.attacking.is_some() || g.can_attack(m), !m.blocked || m.kw & TRAMPLE != 0, m.p * if m.kw & DOUBLE != 0 { 2 } else { 1 })
-                }));
+                })));
                 if let Some(i) = best {
                     say!(self, "    {} has power {}", self.def(self.bf[i].card).name, 2 * self.bf[i].p);
                     if self.bf[i].p < HUGE { self.bf[i].tp += self.bf[i].p }
