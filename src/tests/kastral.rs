@@ -401,6 +401,19 @@ fn perch_protection() {
         assert!(t.0.pl[0].aegis.is_none());
     }
 }
+/// No extra turn for an opponent, and no round without a board, while nobody threatens anything (kastral,giada,lathliss,gisa, seed 170867).
+#[test]
+fn no_gift_without_danger() {
+    let gifts = |t: &T| t.0.actions(0, false).into_iter().filter(|a| matches!(a, Action::Cast(From::Hand(_), 1))).count();
+    let mut t = k(&[("Plains", 6)]);
+    t.put(0, K, 1);
+    t.hand(0, "Perch Protection");
+    assert_eq!(gifts(&t), 0);
+    assert!(t.0.actions(0, false).iter().any(|a| matches!(a, Action::Cast(From::Hand(_), 0))));
+    t.put(1, DRAGON, 6);
+    t.0.pl[0].life = 5;
+    assert_eq!(gifts(&t), 1);
+}
 #[test]
 fn perch_protection_answers_a_wipe() {
     for lands in [6, 5] {

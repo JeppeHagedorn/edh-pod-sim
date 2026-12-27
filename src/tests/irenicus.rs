@@ -1018,3 +1018,16 @@ fn a_ritual_pays_for_something_or_stays_in_hand() {
     t.0.main_phase();
     assert_eq!(t.0.pl[0].hand.len(), 2);
 }
+/// A 1/1 with shadow is a 3/3 that nobody blocks once it is given away: a card for its owner nearly every round, and damage to somebody
+/// else. It was kept (magar,irenicus,loki,hermes, seed 499008, turn 18).
+#[test]
+fn a_small_evasive_creature_is_given_away() {
+    let mut t = a(5);
+    t.0.turn = 18;
+    commander(&mut t);
+    let v = t.put(0, "Vashta Nerada", 1);
+    for q in 1..4 { t.put(q, "Island", 5); t.put(q, SERVANT, 1); }
+    t.0.end_turn();
+    assert_ne!(at(&t, v).ctrl, 0);
+    assert_eq!((at(&t, v).p, at(&t, v).tapped), (3, true));
+}

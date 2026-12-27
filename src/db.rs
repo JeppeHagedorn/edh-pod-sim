@@ -86,6 +86,11 @@ keywords! {
 /// any power, toughness or mana value (a loop makes creatures of 100/100 and more)
 const ANY: (i32, i32) = (-1_000_000, 1_000_000);
 static SUBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// The names of these creature types.
+pub fn sub_names(k: u128) -> Vec<String> {
+    if k == 0 { return vec![] }
+    SUBS.lock().unwrap().iter().enumerate().filter(|x| k >> x.0 & 1 == 1).map(|x| x.1.clone()).collect()
+}
 pub fn sub_bit(s: &str) -> u128 {
     let mut v = SUBS.lock().unwrap();
     let i = v.iter().position(|x| x == s).unwrap_or_else(|| {
