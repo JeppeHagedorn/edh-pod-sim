@@ -1,41 +1,43 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-Eight precons and fourteen decks built by hand (a fifteenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
+Eight precons and sixteen decks built by hand (a seventeenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
 
 | slug | commander | win % |
 |---|---|---|
-| `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | 28.5 ± 1.9 |
+| `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | 29.5 ± 1.9 |
 | `giada` | Giada, Font of Hope (Calling All Angels) | 26.9 ± 1.9 |
-| `sai` | Sai, Master Thopterist (Keen Engineering) | 21.5 ± 1.6 |
-| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | 12.3 ± 1.1 |
-| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | 29.7 ± 1.8 |
-| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 18.2 ± 1.4 |
-| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 15.0 ± 1.4 |
-| `borg` | the Borg (We Are the Borg, precon) | 17.9 ± 1.5 |
-| `gornog` | Gornog, the Red Reaper (Warriors) | 33.4 ± 1.9 |
-| `hermes` | Hermes, Overseer of Elpis (Polymorph) | 20.7 ± 1.5 |
-| `wort` | Wort, Boggart Auntie (Goblins) | 20.1 ± 1.4 |
-| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | 20.7 ± 1.5 |
-| `brago` | Brago, King Eternal (flicker) | 48.6 ± 2.1 |
-| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | 36.0 ± 1.8 |
-| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | 41.1 ± 2.2 |
-| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | 48.5 ± 2.1 |
-| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | 31.6 ± 2.0 |
-| `loki` | Loki, God of Lies (spells that steal their target) | 13.3 ± 1.2 |
-| `magar` | Magar of the Magic Strings (spells that are creatures) | 19.2 ± 1.4 |
-| `irenicus` | Jon Irenicus, Shattered One (gives its creatures away) | 8.9 ± 1.0 |
-| `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | 17.9 ± 1.4 |
-| `kastral` | Kastral, the Windcrested (Birds) | 20.1 ± 1.5 |
+| `sai` | Sai, Master Thopterist (Keen Engineering) | 20.7 ± 1.6 |
+| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | 13.4 ± 1.3 |
+| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | 28.7 ± 1.8 |
+| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 18.3 ± 1.5 |
+| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 12.7 ± 1.3 |
+| `borg` | the Borg (We Are the Borg, precon) | 18.6 ± 1.5 |
+| `gornog` | Gornog, the Red Reaper (Warriors) | 33.1 ± 2.0 |
+| `hermes` | Hermes, Overseer of Elpis (Polymorph) | 21.7 ± 1.5 |
+| `wort` | Wort, Boggart Auntie (Goblins) | 19.6 ± 1.5 |
+| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | 20.8 ± 1.6 |
+| `brago` | Brago, King Eternal (flicker) | 45.4 ± 2.1 |
+| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | 34.1 ± 2.0 |
+| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | 40.8 ± 2.1 |
+| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | 45.8 ± 2.0 |
+| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | 30.4 ± 2.1 |
+| `loki` | Loki, God of Lies (spells that steal their target) | 13.7 ± 1.4 |
+| `magar` | Magar of the Magic Strings (spells that are creatures) | 18.2 ± 1.4 |
+| `irenicus` | Jon Irenicus, Shattered One (gives its creatures away) | 9.0 ± 1.0 |
+| `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | 17.7 ± 1.4 |
+| `kastral` | Kastral, the Windcrested (Birds) | 21.4 ± 1.5 |
+| `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.5 ± 2.2 |
+| `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
 
-Win rates: 20,004 games in 1,667 random pods of these 22 decks, default pilot (25% is even; about 3,600 games per deck, 95% intervals that count which opponents a deck happened to get).
-Loki, Magar, Jon Irenicus, Alena and Kastral are new here: the pilot probably plays them below their real strength.
+Win rates: 20,016 games in 1,668 random pods of these 24 decks, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
+Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra and Magar in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Sidisi 3 at most, Alexios and Brago 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra and Magar in 4, Wort, Loki, Gornog, Jon Irenicus and Sephiroth in 3, Sidisi 3 at most, Alexios, Brago and Vren 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 

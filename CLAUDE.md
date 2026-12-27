@@ -142,6 +142,18 @@
   - Measured (paired games in random pods): `HOLD` 4 instead of 0: +1.7 +- 1.7 (1,500; 9 is no better). `RATS` (what a Rat to come counts for, against one on the battlefield): 0.4 instead of 0.8
     +3.0 +- 1.8, 0.2 instead of 0.4 +2.0 +- 1.7, 0 no different from 0.2. With more he spends an edict on three small tokens in the turn that Rankle or Talion could be cast.
     Vren's own `value` 10 instead of 6: -4.2 +- 1.9.
+    Not shown either way, left alone: his `value` 3 instead of 6 (+1.1 +- 2.3). Before his tuning 37.5 +- 2.1% in random pods, after it 39.4 +- 2.0% on fresh seeds.
+  - Open: with Leyline, Teferi or the Phantom out he doesn't save edict creatures for the others' turns; Dress Down is only cast for its card; counterspells are stuck in hand at the end of 34 to 55% of the games they were
+    drawn in; an attack with every Rat leaves no blockers. Karn's -2 is left out on the owner's word.
+- Sephiroth (`src/sephiroth.rs`; what has to be looked for goes by `any.cells`): `MODIFIED` is a keyword bit that `refresh` sets last (`modify`: a counter of any kind, Equipment, an Aura of the controller's own), so a filter can ask for
+  `modified`; `Fx::Cells` fixes the set of creatures as it resolves. With `any.cells` the triggers of an attack go by `attack_rank`: counters first, then what counts modified creatures, then his, then what untaps them.
+  `Player::rests`: the commander lies in the graveyard by its owner's choice (`Rules::rests`); `strays_home` leaves it there, and `rises` / `last_rise` bring it back at the end of the turn before one's own, or when a modified creature
+  is about to die anyway. `hoarded(p)`: cards went into exile from p's library or graveyard (Laelia); a new effect that does so has to call it. Her trigger lies under `miracle`, which nobody emits for her.
+  - The cards cut from the list are mapped as well: `src/tests/sephiroth_cuts.json` is a deck of them for the tests (`Db::load_with`), not one of the decks.
+  - Measured (paired, 2,000 games each, one block): attacks planned with the 7/5 bodies +0.35 +- 0.58 and staying in the graveyard +0.25 +- 0.88, both kept as plainly right, not as shown gains. Dropped: modified creatures worth something
+    for his next attack (no gain).
+  - He attacks in 54% of his games (first in round 6, wins 29% of those and 2% of the others) and comes back from the graveyard in 12%. Reactive spells are hardly ever cast (Return the Favor, Boros Charm, Deflecting Palm, Dawn Charm in 7 to 22%
+    of the games they were drawn in). Open: Zack Fair only in combat or when he is dying anyway, no Duty Beyond Death against a sweeper, Farewell's modes never studied over many games.
 - A game must be the same whatever other decks are loaded (the page loads all, the command line four): rules that are switched on go by `Game::any` (the decks at the
   table; `Any` in db.rs), never by `db.cards`; cards are numbered by name, since choices among equals go by the number. `the_same_game_whatever_else_is_loaded` and
   `tools/check_site.mjs` check it. A new deck then leaves the others' games (and shared links) alone.
@@ -481,8 +493,8 @@
     otherwise for her an opponent played differently first (landcycling, Hermes's attack before the draw); in 4 (1 won, 3 lost) she discarded Gravecrawler, as she should, by Magar's repair. So she pays for what the others gain. All the rest within +-0.4.
   - CPU a game: 0.141 to 0.147 s (+4.5%), pods with Loki +25%, with Magar +3%, with Hermes +4%. The slowest 1% of 2,000 games: over 1.34 s before, 1.23 s now; the slowest one 11.7 / 11.6 s. WebAssembly, 720 games each: +8% in random pods, +18% with Loki.
   - Found on the way, older than all this: Satya with Aethergeode Miner, Cayth and Decoction Module makes a creature for nothing as often as he likes, 40 in each combat, and Lightning Runner paid for combat after combat against somebody who took no damage:
-    1,300 permanents, a turn that didn't end in ten minutes (irenicus,satya,sidisi,kastral, seed 71011216; 23 s now). Above `MOB` (400) permanents a choice in the attack takes the first option, a seat makes at most `AGAIN` plays in a combat window and
-    there are at most five more combats. 2,880 games of the slowest pods and of Satya's are the same as without it.
+    1,300 permanents, a turn that didn't end in ten minutes (irenicus,satya,sidisi,kastral, seed 71011216; 23 s now). Above `MOB` (400) permanents a choice in the attack takes the first option and
+    a turn's combats are cut short (tightened since, see Vren and Sephiroth together). 2,880 games of the slowest pods and of Satya's were the same as without it.
   - The table in the README: its intervals go by pods now. By single games they were too narrow (+-1.5 where +-2 is right), and two drawings of 1,668 pods gave Shigeki 35.7 and 31.6 with the same pilot or nearly so.
   - Brackets measured again: none changes. `--measure` gives Loki 16% in the common field, 9% before (40 games won, 10 lost of 480): luck with those 60 threes, see 13% above. By turns and win rate alone the tool would put Hermes, Irenicus, Loki and Magar in 2.
 - After two reviews of that (paired, 95%, points of games won):
@@ -503,3 +515,14 @@
     from danger 8 on, besides `perch_answer`; Kastral +0.17 +- 0.72 (1,200 paired games, basic pilot). Irenicus kept a 1/1 with shadow: shadow counts as evasion in `gifts_value`, and a gift goaded by its
     owner is worth half to who holds it (-0.07 +- 0.88, 3,000 games: neutral, kept as the owner's play). Dropped: always giving something -1.30 +- 1.25, only what is worth less than 6 -1.57 +- 1.10 (1,464 each),
     a gift worth nothing to its holder -1.33 +- 1.04 (3,000). Krenko made one Goblin because Gornog had made him a Coward: right, but nothing said so; now the log does, and the tile (`PermSnap.13`).
+- Vren and Sephiroth brought together (24 decks now; default pilot, 95%, intervals by pods):
+  - Eight pods of older decks x 150 games against 39b73e6: 1,195 of 1,200 the same. All five others have a creature that is exiled instead of dying (Rest in Peace, finality counters): it no longer counts as dead, so its own death
+    abilities stay silent, what waits for a death doesn't see it, and what waits for a creature to leave (Soulherder, Dour Port-Mage) does.
+  - A rest of Sephiroth and an exile by Vren: he goes to the command zone (`sephiroth_does_not_rest_when_vren_exiles_him`); what he gives up to return makes a Rat. A creature without abilities (Dress Down) can still be modified.
+  - 20,016 games in 1,668 random pods: Vren 42.5 +- 2.2%, Sephiroth 16.7 +- 1.5%, 6 games without a winner. The others are within about 3 points of the table before. With Vren at the table (about 400 games a deck, +-5) those lose most
+    that live by few creatures or by their graveyard: Brago 27% instead of 48, Light-Paws 32 / 48, Shigeki 17 / 32, Magar 7 / 19; Alexios, Satya, Sai and Hermes don't notice him.
+  - A turn that didn't end (satya,lightpaws,magar,irenicus, seed 6054008: 690 permanents; the engine before has it too): above `MOB` permanents nobody plays anything during combat, only the `AGAIN` largest attacks and none are tried,
+    without looking at the combats after it, and there is one further combat at most. A minute now instead of more than fifteen.
+  - Brackets measured again with both in the field: none changes. Vren: 53% among the threes, 37% among the fours, so 4. Sephiroth: 3 by the rules (Farewell) and by the owner's word.
+  - WebAssembly against the command line, 480 games: 3 end otherwise, from choices that are worth the same but for the rounding (first difference in each: which creature gets the Equipment or is cast first). Pods of older decks have as many.
+  - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.

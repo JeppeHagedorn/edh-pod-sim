@@ -1,6 +1,8 @@
 {
  "name": "Vren, the Relentless",
  "commander": "Vren, the Relentless",
+ "bracket": 4,
+ "bracket_why": "No combos of two cards and no Game Changers, but a deck full of cheap removal, sacrifice effects and counterspells that turns the others' dead creatures into Rats, larger with each one. Among the decks of bracket 3 it wins more than half of its games, twice its share; in bracket 4 it is still above it. It needs opponents with creatures: with nobody in the way it wins in turn 12; against random decks 45% of games.",
  "tribe": "Rat",
  "cards": {
   "Accursed Marauder": 1,

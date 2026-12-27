@@ -13,12 +13,12 @@
    },
    "field": {
     "games": 480,
-    "win": 18.3,
-    "win_turn": 8,
-    "won_by": { "5": 0.4, "6": 2.9, "7": 7.3, "8": 12.1, "10": 16.5 },
+    "win": 17.5,
+    "win_turn": 9,
+    "won_by": { "5": 0.0, "6": 1.9, "7": 4.8, "8": 7.3, "10": 14.6 },
     "first_out": 7,
-    "takes_one": 26.7,
-    "out_by": { "5": 1.9, "6": 10.2, "7": 17.3, "8": 21.2, "10": 25.8 },
+    "takes_one": 25.6,
+    "out_by": { "5": 1.7, "6": 7.7, "7": 15.2, "8": 19.6, "10": 24.8 },
     "half_out_by": null
    }
   },
@@ -27,20 +27,20 @@
     "games": 200,
     "win": 100.0,
     "win_turn": 6,
-    "won_by": { "5": 9.5, "6": 51.5, "7": 90.0, "8": 98.0, "10": 99.5 },
+    "won_by": { "5": 9.5, "6": 51.0, "7": 89.5, "8": 98.0, "10": 99.5 },
     "first_out": 5,
     "takes_one": 100.0,
-    "out_by": { "5": 90.0, "6": 98.0, "7": 98.5, "8": 99.5, "10": 100.0 },
+    "out_by": { "5": 89.5, "6": 98.0, "7": 98.5, "8": 99.5, "10": 100.0 },
     "half_out_by": 5
    },
    "field": {
     "games": 480,
-    "win": 44.4,
+    "win": 39.8,
     "win_turn": 7,
-    "won_by": { "5": 4.0, "6": 15.8, "7": 27.5, "8": 34.8, "10": 40.0 },
+    "won_by": { "5": 4.2, "6": 13.3, "7": 24.8, "8": 30.4, "10": 36.9 },
     "first_out": 5,
-    "takes_one": 60.6,
-    "out_by": { "5": 41.7, "6": 46.7, "7": 50.6, "8": 54.0, "10": 57.9 },
+    "takes_one": 59.4,
+    "out_by": { "5": 40.8, "6": 48.1, "7": 52.9, "8": 55.2, "10": 57.9 },
     "half_out_by": 7
    }
   },
@@ -57,12 +57,12 @@
    },
    "field": {
     "games": 480,
-    "win": 21.5,
+    "win": 18.5,
     "win_turn": 10,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 1.9, "8": 5.0, "10": 13.3 },
+    "won_by": { "5": 0.0, "6": 0.0, "7": 0.6, "8": 2.9, "10": 10.2 },
     "first_out": 8,
     "takes_one": 30.8,
-    "out_by": { "5": 1.0, "6": 5.2, "7": 12.5, "8": 19.0, "10": 27.1 },
+    "out_by": { "5": 0.4, "6": 3.5, "7": 11.2, "8": 19.2, "10": 26.7 },
     "half_out_by": null
    }
   },
@@ -79,13 +79,13 @@
    },
    "field": {
     "games": 480,
-    "win": 47.7,
-    "win_turn": 9,
-    "won_by": { "5": 0.0, "6": 1.2, "7": 5.0, "8": 14.0, "10": 31.2 },
+    "win": 42.9,
+    "win_turn": 10,
+    "won_by": { "5": 0.0, "6": 1.9, "7": 5.8, "8": 13.1, "10": 26.5 },
     "first_out": 9,
-    "takes_one": 52.3,
-    "out_by": { "5": 0.4, "6": 3.1, "7": 12.3, "8": 25.4, "10": 43.3 },
-    "half_out_by": 13
+    "takes_one": 47.1,
+    "out_by": { "5": 0.2, "6": 3.5, "7": 12.1, "8": 22.9, "10": 38.3 },
+    "half_out_by": null
    }
   },
   "ghalta": {
@@ -101,12 +101,12 @@
    },
    "field": {
     "games": 480,
-    "win": 27.5,
+    "win": 24.6,
     "win_turn": 9,
-    "won_by": { "5": 0.0, "6": 0.6, "7": 4.6, "8": 9.6, "10": 19.2 },
+    "won_by": { "5": 0.2, "6": 0.8, "7": 4.0, "8": 8.3, "10": 16.9 },
     "first_out": 7,
-    "takes_one": 47.7,
-    "out_by": { "5": 5.8, "6": 18.5, "7": 32.1, "8": 38.5, "10": 44.2 },
+    "takes_one": 44.4,
+    "out_by": { "5": 4.6, "6": 16.9, "7": 29.2, "8": 35.2, "10": 41.7 },
     "half_out_by": null
    }
   },
@@ -115,20 +115,20 @@
     "games": 200,
     "win": 100.0,
     "win_turn": 9,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 3.0, "8": 25.5, "10": 90.5 },
+    "won_by": { "5": 0.0, "6": 0.0, "7": 3.0, "8": 25.5, "10": 90.0 },
     "first_out": 7,
     "takes_one": 100.0,
-    "out_by": { "5": 1.5, "6": 36.5, "7": 87.5, "8": 98.0, "10": 100.0 },
+    "out_by": { "5": 1.5, "6": 36.5, "7": 87.0, "8": 98.0, "10": 100.0 },
     "half_out_by": 7
    },
    "field": {
     "games": 480,
-    "win": 26.5,
+    "win": 27.7,
     "win_turn": 11,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 0.8, "8": 2.7, "10": 12.7 },
+    "won_by": { "5": 0.0, "6": 0.0, "7": 0.8, "8": 3.5, "10": 12.3 },
     "first_out": 8,
-    "takes_one": 44.4,
-    "out_by": { "5": 1.0, "6": 9.0, "7": 19.4, "8": 26.0, "10": 34.4 },
+    "takes_one": 42.5,
+    "out_by": { "5": 1.2, "6": 9.6, "7": 19.0, "8": 26.0, "10": 34.2 },
     "half_out_by": null
    }
   },
@@ -145,12 +145,12 @@
    },
    "field": {
     "games": 480,
-    "win": 16.9,
+    "win": 14.0,
     "win_turn": 10,
-    "won_by": { "5": 0.0, "6": 0.6, "7": 0.8, "8": 2.5, "10": 9.0 },
+    "won_by": { "5": 0.0, "6": 0.2, "7": 0.4, "8": 1.7, "10": 7.3 },
     "first_out": 8,
-    "takes_one": 34.0,
-    "out_by": { "5": 1.2, "6": 6.0, "7": 12.7, "8": 20.8, "10": 29.4 },
+    "takes_one": 26.7,
+    "out_by": { "5": 0.4, "6": 4.2, "7": 10.4, "8": 15.2, "10": 21.5 },
     "half_out_by": null
    }
   },
@@ -167,12 +167,12 @@
    },
    "field": {
     "games": 480,
-    "win": 39.2,
+    "win": 32.5,
     "win_turn": 8,
-    "won_by": { "5": 0.4, "6": 6.7, "7": 15.8, "8": 25.0, "10": 34.4 },
+    "won_by": { "5": 1.9, "6": 7.3, "7": 15.2, "8": 22.5, "10": 30.2 },
     "first_out": 6,
-    "takes_one": 69.0,
-    "out_by": { "5": 23.5, "6": 44.0, "7": 56.9, "8": 62.7, "10": 66.9 },
+    "takes_one": 60.6,
+    "out_by": { "5": 23.1, "6": 41.7, "7": 52.1, "8": 56.5, "10": 60.2 },
     "half_out_by": 7
    }
   },
@@ -189,12 +189,12 @@
    },
    "field": {
     "games": 480,
-    "win": 29.4,
-    "win_turn": 8,
-    "won_by": { "5": 2.1, "6": 6.5, "7": 11.9, "8": 17.1, "10": 23.8 },
+    "win": 30.8,
+    "win_turn": 9,
+    "won_by": { "5": 0.8, "6": 4.0, "7": 8.3, "8": 14.0, "10": 23.5 },
     "first_out": 7,
-    "takes_one": 39.6,
-    "out_by": { "5": 3.3, "6": 12.9, "7": 21.5, "8": 28.3, "10": 36.2 },
+    "takes_one": 39.4,
+    "out_by": { "5": 3.8, "6": 10.6, "7": 20.8, "8": 26.9, "10": 35.8 },
     "half_out_by": null
    }
   },
@@ -206,39 +206,39 @@
     "won_by": { "5": 0.0, "6": 0.0, "7": 0.0, "8": 0.0, "10": 28.5 },
     "first_out": 9,
     "takes_one": 100.0,
-    "out_by": { "5": 0.0, "6": 0.0, "7": 8.5, "8": 45.0, "10": 89.5 },
+    "out_by": { "5": 0.0, "6": 0.0, "7": 8.5, "8": 47.0, "10": 89.5 },
     "half_out_by": 9
    },
    "field": {
     "games": 480,
-    "win": 19.4,
+    "win": 20.4,
     "win_turn": 11,
-    "won_by": { "5": 0.0, "6": 0.2, "7": 0.4, "8": 1.5, "10": 7.3 },
+    "won_by": { "5": 0.0, "6": 0.2, "7": 0.2, "8": 1.5, "10": 6.2 },
     "first_out": 9,
-    "takes_one": 30.4,
-    "out_by": { "5": 0.0, "6": 1.2, "7": 6.9, "8": 13.5, "10": 21.9 },
+    "takes_one": 30.6,
+    "out_by": { "5": 0.6, "6": 1.7, "7": 7.1, "8": 12.1, "10": 22.1 },
     "half_out_by": null
    }
   },
   "irenicus": {
    "alone": {
     "games": 200,
-    "win": 87.5,
-    "win_turn": 11,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 0.5, "8": 6.5, "10": 40.0 },
+    "win": 90.5,
+    "win_turn": 10,
+    "won_by": { "5": 0.0, "6": 0.0, "7": 0.5, "8": 10.5, "10": 46.5 },
     "first_out": 9,
-    "takes_one": 99.5,
-    "out_by": { "5": 0.0, "6": 2.0, "7": 14.5, "8": 34.5, "10": 77.0 },
+    "takes_one": 98.0,
+    "out_by": { "5": 0.0, "6": 3.5, "7": 15.5, "8": 37.5, "10": 78.0 },
     "half_out_by": 9
    },
    "field": {
     "games": 480,
-    "win": 8.8,
+    "win": 9.8,
     "win_turn": 11,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 0.0, "8": 1.2, "10": 4.0 },
+    "won_by": { "5": 0.0, "6": 0.2, "7": 0.4, "8": 0.8, "10": 3.3 },
     "first_out": 9,
-    "takes_one": 15.8,
-    "out_by": { "5": 0.0, "6": 1.9, "7": 4.8, "8": 7.5, "10": 12.1 },
+    "takes_one": 16.7,
+    "out_by": { "5": 0.4, "6": 2.1, "7": 5.6, "8": 7.3, "10": 11.9 },
     "half_out_by": null
    }
   },
@@ -247,20 +247,20 @@
     "games": 200,
     "win": 100.0,
     "win_turn": 9,
-    "won_by": { "5": 0.0, "6": 0.5, "7": 10.5, "8": 43.0, "10": 93.5 },
+    "won_by": { "5": 0.0, "6": 0.5, "7": 10.5, "8": 42.5, "10": 93.0 },
     "first_out": 8,
     "takes_one": 100.0,
-    "out_by": { "5": 1.0, "6": 18.0, "7": 49.0, "8": 86.5, "10": 98.5 },
+    "out_by": { "5": 1.0, "6": 18.0, "7": 48.0, "8": 86.5, "10": 98.5 },
     "half_out_by": 8
    },
    "field": {
     "games": 480,
-    "win": 23.1,
+    "win": 21.0,
     "win_turn": 10,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 1.7, "8": 4.4, "10": 12.7 },
+    "won_by": { "5": 0.0, "6": 0.2, "7": 0.8, "8": 3.8, "10": 12.3 },
     "first_out": 8,
     "takes_one": 37.3,
-    "out_by": { "5": 0.8, "6": 8.3, "7": 15.8, "8": 22.5, "10": 31.9 },
+    "out_by": { "5": 1.5, "6": 8.3, "7": 15.0, "8": 21.5, "10": 31.9 },
     "half_out_by": null
    }
   },
@@ -277,13 +277,13 @@
    },
    "field": {
     "games": 480,
-    "win": 31.7,
+    "win": 31.0,
     "win_turn": 10,
-    "won_by": { "5": 0.2, "6": 0.6, "7": 4.0, "8": 10.6, "10": 20.8 },
+    "won_by": { "5": 0.2, "6": 0.8, "7": 2.3, "8": 7.3, "10": 19.8 },
     "first_out": 8,
-    "takes_one": 50.0,
-    "out_by": { "5": 1.7, "6": 13.8, "7": 24.0, "8": 34.2, "10": 44.2 },
-    "half_out_by": 14
+    "takes_one": 46.2,
+    "out_by": { "5": 1.7, "6": 9.4, "7": 22.5, "8": 31.0, "10": 41.2 },
+    "half_out_by": null
    }
   },
   "lightpaws": {
@@ -301,10 +301,10 @@
     "games": 480,
     "win": 44.0,
     "win_turn": 7,
-    "won_by": { "5": 0.6, "6": 17.5, "7": 29.6, "8": 36.5, "10": 41.0 },
+    "won_by": { "5": 0.8, "6": 18.5, "7": 26.2, "8": 34.4, "10": 40.8 },
     "first_out": 5,
-    "takes_one": 62.7,
-    "out_by": { "5": 47.3, "6": 55.4, "7": 59.6, "8": 61.0, "10": 62.3 },
+    "takes_one": 61.5,
+    "out_by": { "5": 41.0, "6": 52.3, "7": 56.9, "8": 59.2, "10": 60.8 },
     "half_out_by": 6
    }
   },
@@ -316,17 +316,17 @@
     "won_by": { "5": 0.0, "6": 0.0, "7": 0.0, "8": 0.0, "10": 4.0 },
     "first_out": 9,
     "takes_one": 100.0,
-    "out_by": { "5": 0.0, "6": 1.0, "7": 13.0, "8": 36.5, "10": 89.5 },
+    "out_by": { "5": 0.0, "6": 1.0, "7": 13.5, "8": 36.5, "10": 89.5 },
     "half_out_by": 9
    },
    "field": {
     "games": 480,
-    "win": 16.2,
+    "win": 11.9,
     "win_turn": 10,
-    "won_by": { "5": 0.0, "6": 0.4, "7": 1.0, "8": 2.9, "10": 8.8 },
-    "first_out": 8,
-    "takes_one": 32.9,
-    "out_by": { "5": 1.7, "6": 8.1, "7": 16.0, "8": 21.2, "10": 28.1 },
+    "won_by": { "5": 0.0, "6": 0.4, "7": 1.2, "8": 2.7, "10": 6.9 },
+    "first_out": 7,
+    "takes_one": 28.1,
+    "out_by": { "5": 3.1, "6": 8.5, "7": 14.2, "8": 20.0, "10": 25.2 },
     "half_out_by": null
    }
   },
@@ -343,12 +343,12 @@
    },
    "field": {
     "games": 480,
-    "win": 20.0,
+    "win": 19.2,
     "win_turn": 9,
-    "won_by": { "5": 1.0, "6": 2.9, "7": 5.8, "8": 8.8, "10": 14.0 },
+    "won_by": { "5": 1.2, "6": 3.5, "7": 6.7, "8": 9.4, "10": 15.2 },
     "first_out": 8,
-    "takes_one": 24.6,
-    "out_by": { "5": 2.1, "6": 5.0, "7": 11.0, "8": 16.0, "10": 22.1 },
+    "takes_one": 23.1,
+    "out_by": { "5": 2.1, "6": 5.6, "7": 11.5, "8": 15.2, "10": 20.4 },
     "half_out_by": null
    }
   },
@@ -365,12 +365,12 @@
    },
    "field": {
     "games": 480,
-    "win": 21.7,
+    "win": 18.8,
     "win_turn": 10,
-    "won_by": { "5": 0.2, "6": 0.4, "7": 1.2, "8": 4.2, "10": 13.3 },
+    "won_by": { "5": 0.2, "6": 0.2, "7": 0.8, "8": 3.5, "10": 9.8 },
     "first_out": 8,
-    "takes_one": 31.2,
-    "out_by": { "5": 0.6, "6": 4.2, "7": 11.5, "8": 19.2, "10": 26.7 },
+    "takes_one": 31.5,
+    "out_by": { "5": 0.8, "6": 3.5, "7": 12.3, "8": 17.7, "10": 26.5 },
     "half_out_by": null
    }
   },
@@ -387,12 +387,34 @@
    },
    "field": {
     "games": 480,
-    "win": 18.1,
+    "win": 19.0,
+    "win_turn": 10,
+    "won_by": { "5": 0.4, "6": 1.5, "7": 3.1, "8": 6.0, "10": 11.9 },
+    "first_out": 7,
+    "takes_one": 32.5,
+    "out_by": { "5": 2.3, "6": 10.8, "7": 17.1, "8": 23.1, "10": 27.9 },
+    "half_out_by": null
+   }
+  },
+  "sephiroth": {
+   "alone": {
+    "games": 200,
+    "win": 100.0,
+    "win_turn": 8,
+    "won_by": { "5": 0.0, "6": 1.0, "7": 26.5, "8": 75.0, "10": 97.5 },
+    "first_out": 6,
+    "takes_one": 100.0,
+    "out_by": { "5": 3.0, "6": 51.0, "7": 87.0, "8": 97.5, "10": 100.0 },
+    "half_out_by": 6
+   },
+   "field": {
+    "games": 480,
+    "win": 15.0,
     "win_turn": 9,
-    "won_by": { "5": 0.2, "6": 0.6, "7": 2.9, "8": 5.8, "10": 12.3 },
-    "first_out": 8,
-    "takes_one": 35.4,
-    "out_by": { "5": 1.7, "6": 9.2, "7": 17.5, "8": 24.8, "10": 31.5 },
+    "won_by": { "5": 0.0, "6": 0.2, "7": 2.1, "8": 5.8, "10": 12.5 },
+    "first_out": 7,
+    "takes_one": 36.0,
+    "out_by": { "5": 2.9, "6": 11.0, "7": 20.6, "8": 27.3, "10": 33.3 },
     "half_out_by": null
    }
   },
@@ -409,35 +431,57 @@
    },
    "field": {
     "games": 480,
-    "win": 37.1,
+    "win": 34.6,
     "win_turn": 6,
-    "won_by": { "5": 11.9, "6": 24.0, "7": 31.2, "8": 35.0, "10": 36.9 },
+    "won_by": { "5": 10.6, "6": 20.0, "7": 27.9, "8": 30.6, "10": 32.7 },
     "first_out": 6,
-    "takes_one": 34.6,
-    "out_by": { "5": 11.5, "6": 22.7, "7": 29.6, "8": 32.9, "10": 34.4 },
+    "takes_one": 34.2,
+    "out_by": { "5": 10.4, "6": 19.8, "7": 27.5, "8": 30.2, "10": 32.7 },
     "half_out_by": null
    }
   },
   "sidisi": {
    "alone": {
     "games": 200,
-    "win": 78.0,
+    "win": 79.0,
     "win_turn": 11,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 0.0, "8": 3.0, "10": 31.0 },
+    "won_by": { "5": 0.0, "6": 0.0, "7": 0.0, "8": 3.0, "10": 32.0 },
     "first_out": 9,
     "takes_one": 100.0,
-    "out_by": { "5": 0.0, "6": 0.0, "7": 5.5, "8": 29.5, "10": 86.0 },
+    "out_by": { "5": 0.0, "6": 0.0, "7": 5.0, "8": 29.5, "10": 85.5 },
     "half_out_by": 9
    },
    "field": {
     "games": 480,
-    "win": 21.5,
+    "win": 24.0,
     "win_turn": 10,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 1.0, "8": 4.0, "10": 12.3 },
+    "won_by": { "5": 0.0, "6": 0.2, "7": 1.0, "8": 4.0, "10": 15.0 },
     "first_out": 9,
-    "takes_one": 26.0,
-    "out_by": { "5": 0.2, "6": 2.1, "7": 6.2, "8": 11.7, "10": 20.0 },
+    "takes_one": 22.9,
+    "out_by": { "5": 0.2, "6": 1.7, "7": 5.0, "8": 10.2, "10": 18.1 },
     "half_out_by": null
+   }
+  },
+  "vren": {
+   "alone": {
+    "games": 200,
+    "win": 100.0,
+    "win_turn": 12,
+    "won_by": { "5": 0.0, "6": 0.0, "7": 0.0, "8": 0.0, "10": 10.5 },
+    "first_out": 9,
+    "takes_one": 100.0,
+    "out_by": { "5": 0.0, "6": 0.0, "7": 13.5, "8": 41.0, "10": 91.0 },
+    "half_out_by": 9
+   },
+   "field": {
+    "games": 480,
+    "win": 44.6,
+    "win_turn": 9,
+    "won_by": { "5": 0.0, "6": 1.0, "7": 8.8, "8": 21.9, "10": 33.8 },
+    "first_out": 7,
+    "takes_one": 58.3,
+    "out_by": { "5": 5.0, "6": 19.6, "7": 36.2, "8": 46.2, "10": 53.5 },
+    "half_out_by": 9
    }
   },
   "wort": {
@@ -453,12 +497,12 @@
    },
    "field": {
     "games": 480,
-    "win": 20.2,
-    "win_turn": 7,
-    "won_by": { "5": 1.5, "6": 5.6, "7": 11.0, "8": 13.8, "10": 18.1 },
+    "win": 20.0,
+    "win_turn": 8,
+    "won_by": { "5": 1.2, "6": 4.6, "7": 7.5, "8": 11.7, "10": 16.5 },
     "first_out": 7,
-    "takes_one": 34.0,
-    "out_by": { "5": 5.0, "6": 14.4, "7": 21.7, "8": 27.5, "10": 32.3 },
+    "takes_one": 30.4,
+    "out_by": { "5": 3.8, "6": 12.1, "7": 18.8, "8": 24.0, "10": 28.8 },
     "half_out_by": null
    }
   },
@@ -467,20 +511,20 @@
     "games": 200,
     "win": 100.0,
     "win_turn": 10,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 1.5, "8": 9.0, "10": 61.5 },
+    "won_by": { "5": 0.0, "6": 0.0, "7": 2.5, "8": 9.0, "10": 59.0 },
     "first_out": 8,
     "takes_one": 100.0,
-    "out_by": { "5": 0.0, "6": 3.5, "7": 18.0, "8": 55.0, "10": 95.5 },
+    "out_by": { "5": 0.0, "6": 3.5, "7": 18.5, "8": 55.5, "10": 95.5 },
     "half_out_by": 8
    },
    "field": {
     "games": 480,
-    "win": 13.8,
+    "win": 14.6,
     "win_turn": 10,
-    "won_by": { "5": 0.0, "6": 0.0, "7": 1.0, "8": 2.7, "10": 7.5 },
+    "won_by": { "5": 0.0, "6": 0.2, "7": 0.4, "8": 2.3, "10": 7.9 },
     "first_out": 8,
-    "takes_one": 23.3,
-    "out_by": { "5": 1.0, "6": 2.7, "7": 7.5, "8": 11.9, "10": 17.5 },
+    "takes_one": 26.7,
+    "out_by": { "5": 0.0, "6": 3.1, "7": 9.0, "8": 15.0, "10": 22.1 },
     "half_out_by": null
    }
   }
@@ -489,64 +533,64 @@
  "field": [
   "borg,hermes,irenicus",
   "borg,alexios,gornog",
-  "giada,zaffai,borg",
+  "giada,vren,borg",
   "hermes,satya,alexios",
-  "wort,satya,alena",
-  "brago,sidisi,shigeki",
-  "alexios,sai,lightpaws",
-  "giada,borg,brago",
-  "giada,alena,zaffai",
-  "sai,wort,alexios",
-  "gisa,zaffai,shigeki",
-  "wort,brago,irenicus",
-  "loki,sidisi,gisa",
-  "giada,wort,hermes",
-  "alexios,hermes,lathliss",
-  "gisa,zaffai,sidisi",
-  "irenicus,sidisi,giada",
-  "giada,gisa,sai",
-  "lathliss,brago,satya",
-  "hapatra,ghalta,kastral",
-  "kastral,sidisi,wort",
-  "alexios,wort,gisa",
-  "satya,irenicus,giada",
-  "kastral,wort,borg",
-  "giada,alena,sai",
-  "irenicus,kastral,wort",
-  "hapatra,shigeki,wort",
-  "hapatra,lathliss,gornog",
-  "hermes,shigeki,gornog",
-  "wort,borg,kastral",
-  "wort,sidisi,hapatra",
-  "hapatra,sidisi,lathliss",
-  "sidisi,lightpaws,giada",
-  "magar,brago,loki",
-  "lightpaws,gornog,alexios",
-  "hermes,lathliss,giada",
+  "sidisi,satya,alena",
+  "brago,shigeki,zaffai",
+  "sephiroth,alexios,sai",
+  "lightpaws,giada,borg",
+  "giada,brago,alena",
+  "vren,sai,sidisi",
+  "alexios,gisa,vren",
+  "gisa,sephiroth,sidisi",
+  "brago,irenicus,loki",
+  "wort,shigeki,zaffai",
+  "gisa,giada,sidisi",
+  "hermes,alexios,lathliss",
+  "gisa,vren,wort",
+  "shigeki,irenicus,giada",
+  "giada,gisa,zaffai",
+  "wort,sai,lathliss",
+  "wort,brago,satya",
+  "hapatra,zaffai,ghalta",
+  "kastral,shigeki,zaffai",
+  "sidisi,alexios,gisa",
+  "zaffai,wort,satya",
+  "irenicus,giada,kastral",
+  "sidisi,borg,giada",
+  "alena,sai,irenicus",
+  "kastral,sidisi,hapatra",
+  "sephiroth,sidisi,hapatra",
+  "lathliss,gornog,hermes",
+  "zaffai,sephiroth,gornog",
+  "sidisi,borg,kastral",
+  "sidisi,shigeki,hapatra",
+  "hapatra,shigeki,lathliss",
+  "zaffai,shigeki,lightpaws",
+  "wort,giada,magar",
+  "brago,loki,lightpaws",
+  "gornog,alexios,hermes",
+  "hermes,zaffai,lathliss",
   "giada,hapatra,loki",
-  "lathliss,loki,sidisi",
-  "shigeki,sidisi,hapatra",
-  "sidisi,hermes,hapatra",
-  "kastral,sidisi,lathliss",
+  "lathliss,loki,shigeki",
+  "sephiroth,shigeki,hapatra",
+  "shigeki,hermes,hapatra",
+  "kastral,shigeki,lathliss",
   "lightpaws,brago,irenicus",
   "kastral,hapatra,lightpaws",
   "giada,satya,gornog",
-  "gisa,satya,alena",
-  "zaffai,giada,gornog",
-  "gornog,satya,sai",
-  "gisa,magar,gornog",
-  "gisa,giada,lightpaws",
-  "magar,irenicus,hapatra",
-  "satya,wort,sai",
-  "hapatra,gisa,loki",
-  "satya,alexios,wort",
-  "sidisi,magar,zaffai",
-  "shigeki,wort,alena",
-  "lightpaws,brago,shigeki",
-  "brago,alena,magar",
-  "satya,borg,ghalta",
-  "kastral,wort,sai",
-  "kastral,ghalta,borg"
+  "gisa,wort,satya",
+  "alena,vren,giada",
+  "vren,zaffai,gornog",
+  "gornog,zaffai,satya",
+  "sai,gisa,magar",
+  "gornog,gisa,giada",
+  "lightpaws,magar,irenicus",
+  "hapatra,satya,sidisi",
+  "sai,hapatra,gisa",
+  "loki,satya,alexios",
+  "sidisi,shigeki,magar",
+  "vren,sephiroth,sidisi"
  ],
  "among": {
   "sidisi": {
@@ -560,6 +604,10 @@
   "alexios": {
    "3": { "games": 3080, "win": 55.0, "field": "alena,gornog,hermes,irenicus,loki,satya,wort" },
    "4": { "games": 3000, "win": 25.9, "field": "brago,hapatra,lightpaws,magar,shigeki" }
+  },
+  "vren": {
+   "3": { "games": 3136, "win": 52.9, "field": "alena,gornog,hermes,irenicus,loki,satya,sephiroth,wort" },
+   "4": { "games": 3040, "win": 37.2, "field": "alexios,brago,hapatra,lightpaws,magar,shigeki" }
   }
  }
 }

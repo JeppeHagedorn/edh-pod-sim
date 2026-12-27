@@ -1,6 +1,8 @@
 {
  "name": "Sephiroth, Fallen Hero",
  "commander": "Sephiroth, Fallen Hero",
+ "bracket": 3,
+ "bracket_why": "Farewell is a Game Changer, and those begin in bracket 3; without it the deck would do in 2. No combos of two cards. The plan is an attack in which every modified creature becomes a 7/5; usually the commander makes the first one in round 6. With nobody in the way it wins in turn 8; against random decks 15% of games.",
  "tribe": "",
  "cards": {
   "Abrade": 1,
