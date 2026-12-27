@@ -1769,6 +1769,8 @@ impl Game {
             }
             if self.any.aims { self.keep_loot(p, &mut r) }
             self.save_for_end_step(p, &mut r, EPS);
+            // --- vren
+            if self.any.vren { r.retain(|x| !self.tribute_waits(p, x.1)) }
             while r.first().is_some_and(|x| self.idle_ritual(p, x.0, x.1)) { r.remove(0); }
             if r.is_empty() { return }
             let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {
@@ -2438,6 +2440,8 @@ impl Game {
     pub fn combat_window(&mut self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>) {
         if self.is_human(q) { return self.human_tricks(q, blocks) }
         let p = self.active;
+        // --- vren
+        if self.any.vren && q != p { if let Some(a) = self.dress_in_fight(q, blocks) { say!(self, " {} during combat:", self.name(q)); self.act(q, a) } }
         for _ in 0..40 {
             if self.bf.len() > MOB { return }
             if self.depth > 0 || self.over || !self.pl[q as usize].alive || !self.bf.iter().any(|m| m.attacking.is_some()) { return }
@@ -2445,6 +2449,8 @@ impl Game {
             // before blocks it is too early for tricks
             if blocks.is_none() { v.retain(|&a| !matches!(a, Action::Cast(f, x) if x == HALF || self.from_card(q, f).is_some_and(|c| self.def(c).r.trick))) }
             if self.any.aims { v.retain(|&a| !self.too_early(q, a, blocks)) }
+            // --- vren
+            if self.any.vren && q == p { v.retain(|&a| !self.tribute_waits(q, a)) }
             if let Some(c) = self.awaits.filter(|c| q == p && self.pl[p as usize].hand.contains(c)) {
                 let pays = |g: &Game| { let k = g.spell_cost(p, c, From::Hand(0), 0); g.can_pay(p, &k, Some(&g.card_view(c, p)), 0) };
                 if pays(self) { v.retain(|&a| { let mut g = self.probe(); g.act(p, a); g.over || pays(&g) }) }

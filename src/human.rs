@@ -1063,6 +1063,8 @@ impl Game {
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
         if self.any.aims { self.keep_loot(p, &mut r) }
         self.save_for_end_step(p, &mut r, 0.05);
+        // --- vren
+        r.retain(|x| !self.tribute_waits(p, x.1));
         let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
         // (against the last opponent some decks' pilots look further ahead)
         let a = self.duel_hint(p).map_or(a, |s| self.main_by(p, s, false, &r, a));

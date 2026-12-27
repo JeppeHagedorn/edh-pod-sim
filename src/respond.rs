@@ -50,7 +50,7 @@ impl Game {
         if let Some(s) = self.stack.last_mut() { s.target = t }
     }
     /// "P2 giada casts Murder on your Ornithopter", and whether it is aimed at the person.
-    fn told(&self, q: u8, p: u8, card: CardId, x: i32) -> (String, bool) {
+    pub(super) fn told(&self, q: u8, p: u8, card: CardId, x: i32) -> (String, bool) {
         let d = self.def(card);
         let mut s = format!("{} {}", if p == q { "You".into() } else { self.name(p) }, if p == q { "cast " } else { "casts " }) + &d.name;
         if d.cost.x > 0 { s += &format!(" (X = {x})") }
@@ -550,7 +550,7 @@ impl Game {
         for a in self.actions(q, true) {
             if matches!(a, Action::Combo(_) | Action::Loop) { continue }
             for &id in ids {
-                if !self.idx(id).is_some_and(|i| self.targetable(i, q)) { continue }
+                if !self.idx(id).is_some_and(|i| self.targetable(i, q) || self.any.vren && self.dress(q) == Some(a)) { continue }
                 let mut g = self.probe();
                 if let Action::Cast(..) = a { g.aim = Some(id) } else { g.force = Some(id) }
                 g.act(q, a);
@@ -638,10 +638,10 @@ impl Game {
                 let mut v = vec![];
                 for a in g.tricks(q, blocks) { if !v.contains(&a) && !(blocks.is_some() && g.only_gives(a, EVASION)) { v.push(a) } }
                 if q != p && part && blocks.is_none() { v.extend(g.crews(q)) }
-                if v.iter().any(|&a| (part || g.from_hand_now(a)) && g.stirs(q, a, blocks)) { v } else { vec![] }
-            }, |g, acts| g.best_trick(q, blocks, g.brief(q, acts).into_iter().filter(|&a| !g.later_card(q, a)
+                if v.iter().any(|&a| (part || g.from_hand_now(a)) && g.stirs(q, a, blocks)) || g.any.vren && g.dress_in_fight(q, blocks).is_some() { v } else { vec![] }
+            }, |g, acts| g.dress_in_fight(q, blocks).filter(|a| acts.contains(a)).or_else(|| g.best_trick(q, blocks, g.brief(q, acts).into_iter().filter(|&a| !g.later_card(q, a) && !g.tribute_waits(q, a)
                 // (the pilot keeps these for after blocks)
-                && !(blocks.is_none() && (g.for_combat(a) || matches!(a, Action::Cast(f, x) if x == HALF || g.from_card(q, f).is_some_and(|c| g.def(c).r.trick))))).collect()).unwrap_or(Action::Pass));
+                && !(blocks.is_none() && (g.for_combat(a) || matches!(a, Action::Cast(f, x) if x == HALF || g.from_card(q, f).is_some_and(|c| g.def(c).r.trick))))).collect())).unwrap_or(Action::Pass));
             let Some(a) = a else { return };
             if q != p { say!(self, " {} during combat:", self.name(q)) }
             let before = self.stamp(q);

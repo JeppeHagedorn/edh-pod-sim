@@ -143,7 +143,15 @@
     +3.0 +- 1.8, 0.2 instead of 0.4 +2.0 +- 1.7, 0 no different from 0.2. With more he spends an edict on three small tokens in the turn that Rankle or Talion could be cast.
     Vren's own `value` 10 instead of 6: -4.2 +- 1.9.
     Not shown either way, left alone: his `value` 3 instead of 6 (+1.1 +- 2.3). Before his tuning 37.5 +- 2.1% in random pods, after it 39.4 +- 2.0% on fresh seeds.
-  - Open: with Leyline, Teferi or the Phantom out he doesn't save edict creatures for the others' turns; Dress Down is only cast for its card; counterspells are stuck in hand at the end of 34 to 55% of the games they were
+  - How the owner plays it (removal held and nearly every Rat sent: as before). `tribute_waits`: with Vren out and a way to cast it then (Leyline, Teferi, the Phantom, a Vial), an edict creature waits for an opponent's turn if the others would give up
+    next to nothing now (`LITTLE`, the least creature of each). That is rare: an own turn with Vren, an enabler and an edict creature in hand came 53 times in 600 games, with a Vial 45 times. With Leyline and two of them put among the first cards (default
+    pilot): always waiting -3.20 +- 2.41 (1,000 games; the mana goes to counterspells, the creatures act for another turn, Vren may be gone), edict instants too -4.10 +- 2.54, waiting for little +0.73 +- 0.87 (1,500), -0.20 +- 0.66 on fresh ones (3,000):
+    neutral, kept as the owner's play. Waiting on in the others' turns for a better one: no gain.
+    Dress Down (`dress_gain`: the position after it against the one without, less the card, mean of three trials): before a combat, with the attackers declared, before a permanent resolves (not other spells: their targets are only chosen as they resolve, and
+    the pilot would seem to win by that), against combos and sweepers; from `DRESS` on, a person is asked from `DRESS_ASKS`. For the card alone only without a land in hand. Among the first cards: +1.07 +- 1.15 and +1.77 +- 1.24 (3,000 each; with 3
+    instead of 2 +0.53 and +1.67). Cast for its card a turn earlier while no Rats are due: no gain. Talion's number is 2: -0.17 +- 0.62 and -0.40 +- 0.74 (3,000 each, Talion among the first cards) against counting what was seen: not shown to be worse, so
+    the owner's word stands. All together in random pods +0.63 +- 0.62 (3,000).
+  - Open: counterspells are stuck in hand at the end of 34 to 55% of the games they were
     drawn in; an attack with every Rat leaves no blockers. Karn's -2 is left out on the owner's word.
 - Sephiroth (`src/sephiroth.rs`; what has to be looked for goes by `any.cells`): `MODIFIED` is a keyword bit that `refresh` sets last (`modify`: a counter of any kind, Equipment, an Aura of the controller's own), so a filter can ask for
   `modified`; `Fx::Cells` fixes the set of creatures as it resolves. With `any.cells` the triggers of an attack go by `attack_rank`: counters first, then what counts modified creatures, then his, then what untaps them.
@@ -528,8 +536,8 @@
   - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.
   - 60 random pods with one of the two or both x 40 games: no crash, none that hangs.
 - Vren and Sephiroth reviewed card by card, then repaired:
-  - Hidden hands: an effect that takes cards from a hand goes through `discard`, `discard_these` or `unseen`; `Player::masked` then keeps what they really were out of everybody else's score. What counts cards "seen" uses `shown(q)`, never
-    `gone` or `m.orig` directly. Windfall, wheels and Talion's number depended on hidden cards before.
+  - Hidden hands: an effect that takes cards from a hand goes through `discard`, `discard_these` or `unseen`; `Player::masked` then keeps what they really were out of everybody else's score. What counts cards "seen" must not look at
+    `gone` or `m.orig` directly (face-down cards). Windfall and wheels depended on hidden cards before.
   - Free casts during a resolution go through `ways` / `castable_free` (none under an opposing Teferi); `playable_free` is for "you may play it this turn".
   - `last_stand` (blocks, every deck): only when the player would die with the chosen blocks. 10,000 paired games in two blocks: no deck clearly better or worse.
   - A bounce land isn't played with no other land on the battlefield. A land that animated itself (`saved_land`, only `Fx::Animate`) isn't tapped for mana before it attacks: gornog +0.22 +- 0.17 (6,000).

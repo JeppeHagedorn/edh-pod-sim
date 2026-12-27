@@ -13,6 +13,14 @@ const RATS: f32 = 0.2;
 /// What it costs to remove a creature before Vren is there (measured: 4 against 0, +1.7 +- 1.7 points).
 const HOLD: f32 = 4.0;
 
+/// The others give up next to nothing: the least valuable creature of each, together.
+const LITTLE: f32 = 6.0;
+/// Creatures without abilities for a turn: what that must gain besides the card for the pilot to do it, and for a person to be asked.
+pub(super) const DRESS: f32 = 2.0;
+const DRESS_ASKS: f32 = 1.0;
+/// Talion's number.
+const TWO: i32 = 2;
+
 impl Game {
     // ---- creatures that are exiled
     /// How many places after the active player q's turn comes.
@@ -122,6 +130,122 @@ impl Game {
     }
 
     // ---- timing
+    /// Does this creature make the others sacrifice as it enters?
+    pub(crate) fn takes_tribute(&self, c: CardId) -> bool {
+        let d = self.def(c);
+        let foes = |s: &Sel| matches!(s, Sel::Players | Sel::Opps);
+        d.types & CREATURE != 0 && d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::Plague) || matches!(f, Fx::Sacrifice { who, .. } if foes(who))))
+    }
+    /// A Vren of p's whose trigger counts at each end step.
+    pub(crate) fn counts_rats(&self, p: u8) -> bool {
+        self.any.vren && !self.bare && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::AnyEnd && matches!(t.fx.first(), Some(Fx::Token { n: Num::Vanished, .. }))))
+    }
+    /// Can p cast this in another player's turn (in the end step at the latest)?
+    pub(crate) fn casts_late(&self, p: u8, c: CardId) -> bool {
+        let d = self.def(c);
+        !self.only_sorcery_timing(p) && (d.types & INSTANT != 0 || d.kw & FLASH != 0 || self.has(p, |r| r.flash_end)
+            || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))
+    }
+    /// p's own turn, with Vren there: a creature that makes the others sacrifice, or what puts one onto the battlefield, can wait for one of their
+    /// turns if they would give up next to nothing now.
+    pub(crate) fn tribute_waits(&self, p: u8, a: Action) -> bool {
+        if !self.any.vren || self.active != p || self.depth > 0 { return false }
+        let ours = match a {
+            Action::Cast(f, _) => self.from_card(p, f).is_some_and(|c| self.takes_tribute(c) && self.casts_late(p, c)),
+            Action::Ability(id, k, _) => self.idx(id).is_some_and(|i| matches!(self.act_at(i, k).and_then(|a| a.fx.first()), Some(Fx::Vial { .. }))
+                && self.pl[p as usize].hand.iter().any(|&c| self.def(c).mv == self.bf[i].charge && self.takes_tribute(c))),
+            _ => false,
+        };
+        if !ours || !self.counts_rats(p) || self.in_danger(p) { return false }
+        let least = |q: u8| (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.bf[i].types & CREATURE != 0).map(|i| self.perm_value(i)).min_by(f32::total_cmp).unwrap_or(0.0);
+        self.opps(p).into_iter().map(least).sum::<f32>() <= LITTLE
+    }
+
+    // ---- creatures without abilities for a turn
+    /// The card that takes them, if q can cast it now.
+    pub(crate) fn dress(&self, q: u8) -> Option<Action> {
+        if !self.any.vren || self.bare || !self.pl[q as usize].alive || self.split_second() || self.only_sorcery_timing(q) { return None }
+        let k = self.pl[q as usize].hand.iter().position(|&c| self.def(c).r.strips)?;
+        Some(Action::Cast(From::Hand(k), 0)).filter(|&a| self.legal(q, a))
+    }
+    /// What it gains q, besides the card it draws, if it comes before `then` and not at all. (The mean of three trials: cards are drawn in them.)
+    pub(super) fn dress_gain(&self, q: u8, a: Action, then: &dyn Fn(&mut Game)) -> f32 {
+        let w = self.weights(q);
+        let once = |k: u64| {
+            let mut now = self.probe();
+            now.rng.0 ^= k;
+            let mut o = now.shallow();
+            now.act(q, a);
+            now.settle();
+            let card = (now.score(q, &w) - self.score(q, &w)).max(0.0);
+            if !now.over { then(&mut now); now.settle() }
+            then(&mut o);
+            o.settle();
+            now.score(q, &w) - o.score(q, &w) - card
+        };
+        let first = once(0);
+        if first < DRESS_ASKS { first } else { (first + once(0x9E37_79B9) + once(0x7F4A_7C15)) / 3.0 }
+    }
+    /// The combat of the active player from its beginning.
+    fn whole_combat(&mut self) {
+        self.phase = Phase::Combat;
+        let v = self.card_view(self.deck(self.active).commander, self.active);
+        self.emit(Ev::Combat, v, self.active);
+        self.settle();
+        self.attack_now();
+    }
+    /// Before an opponent's combat begins: triggers of its beginning and of the attack haven't happened yet.
+    pub(super) fn dress_before_combat(&mut self) {
+        if self.depth > 0 { return }
+        for q in self.opps(self.active) {
+            if self.over { return }
+            let Some(a) = self.dress(q) else { continue };
+            let now = self.dress_gain(q, a, &|g| g.whole_combat());
+            if now < DRESS_ASKS { continue }
+            // (once the attackers are declared they can't stay at home any more: before that only if it does more)
+            let w = self.weights(q);
+            let after = |now: bool| { let mut g = self.probe(); if now { g.act(q, a); g.settle() } else { g.dresser = Some(q) } g.whole_combat(); g.settle(); g.score(q, &w) };
+            let want = now >= DRESS && after(true) > after(false) - 0.5;
+            let title = self.titled(q, || format!("Before the combat of {}'s turn", self.name(self.active)));
+            if !self.dresses(q, a, &title, None, want) { continue }
+            say!(self, " {} before combat:", self.name(q));
+            self.act(q, a);
+            self.settle();
+        }
+    }
+    /// The pilot does what it wants, a person is asked.
+    fn dresses(&mut self, q: u8, a: Action, title: &str, about: Option<CardId>, want: bool) -> bool {
+        if !self.is_human(q) { return want }
+        self.human_answer(q, title, about, false, |_| vec![a], |_, _| if want { a } else { Action::Pass }).is_some() && !self.over
+    }
+    /// With the attackers declared: triggers of combat damage, keywords and sizes.
+    pub(crate) fn dress_in_fight(&self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>) -> Option<Action> {
+        if self.depth > 0 || self.over || q == self.active || !self.bf.iter().any(|m| m.attacking.is_some()) { return None }
+        let a = self.dress(q)?;
+        (self.dress_gain(q, a, &|g| g.fight_on(blocks)) >= DRESS).then_some(a)
+    }
+    /// In response to p's permanent spell: what would trigger as it enters.
+    pub(super) fn dress_for_spell(&mut self, p: u8, card: CardId, x: i32) {
+        if self.depth > 0 || self.active != p || self.def(card).types & PERMANENT == 0 { return }
+        for q in self.opps(p) {
+            if self.over { return }
+            let Some(a) = self.dress(q) else { continue };
+            // (an Aura has its target by now)
+            let on = self.stack.last().and_then(|s| s.target).or_else(|| self.def(card).r.equip.as_ref().filter(|e| e.aura.is_some()).and_then(|e| self.pick_aura_target(p, e, 0)).map(|i| self.bf[i].id));
+            let v = self.dress_gain(q, a, &|g| { g.aura_to = on; g.resolve_spell_inner(p, card, x, false) });
+            if v < DRESS_ASKS { continue }
+            let title = if self.is_human(q) { self.told(q, p, card, x).0 } else { String::new() };
+            if !self.dresses(q, a, &title, Some(card), v >= DRESS) { continue }
+            if let Some(s) = self.stack.last_mut() { s.target = on }
+            say!(self, "  {} responds:", self.name(q));
+            self.act(q, a);
+        }
+    }
+    /// p has no land for the next turn.
+    pub(crate) fn lacks_land(&self, p: u8) -> bool {
+        let land = |c: &CardId| self.def(*c).types & LAND != 0 || self.def(*c).back.is_some();
+        !self.pl[p as usize].hand.iter().any(land)
+    }
     /// In an opponent's end step p casts everything as though it had flash.
     pub(crate) fn late_flash(&self, p: u8) -> bool {
         self.any.vren && self.in_end && self.active != p && self.has(p, |r| r.flash_end)
@@ -151,9 +275,10 @@ impl Game {
                 };
                 let a = if self.is_human(p) {
                     let title = format!("The end step of {} turn begins ({} creatures of your opponents were exiled this turn)", if p == self.active { "your".into() } else { format!("{}'s", self.name(self.active)) }, self.vanished(p));
-                    match self.human_act(p, crate::human::When::End, &title, None, |g| g.actions(p, true), |g, acts| best(g, acts.to_vec())) { Some(a) => a, None => break }
+                    match self.human_act(p, crate::human::When::End, &title, None, |g| g.actions(p, true), |g, acts| best(g, acts.iter().copied().filter(|&a| !g.tribute_waits(p, a)).collect())) { Some(a) => a, None => break }
                 } else {
-                    let acts = self.actions(p, true);
+                    let mut acts = self.actions(p, true);
+                    acts.retain(|&a| !self.tribute_waits(p, a));
                     if acts.is_empty() { break }
                     best(self, acts)
                 };
@@ -264,38 +389,12 @@ impl Game {
         self.discard(p, n);
         true
     }
-    /// The cards of q that everybody at the table knows: graveyard, exile, the battlefield, the command zone. Nothing that lies face down.
-    pub(crate) fn shown(&self, q: u8) -> Vec<CardId> {
-        let o = &self.pl[q as usize];
-        let mut down = o.face_down.clone();
-        let mut v: Vec<CardId> = o.gone.iter().copied().filter(|c| down.iter().position(|d| d == c).is_none_or(|k| { down.swap_remove(k); false })).collect();
-        v.extend(o.gy.iter().chain(&o.void));
-        v.extend(self.bf.iter().filter(|m| m.owner == q && !self.is_face_down(m)).map(|m| m.orig.unwrap_or(m.card)));
-        // (a commander comes again)
-        v.extend(self.at_home(q).into_iter().map(|x| x.1));
-        v
-    }
-    /// A card that lies face down as a creature (a disturbed one shows its other face, a copy its card).
-    fn is_face_down(&self, m: &Perm) -> bool {
-        m.orig.is_some_and(|o| !self.def(o).token && self.def(self.looks(m)).token && self.def(o).night != Some(m.card))
-    }
-    /// Talion: a number from 1 to n. The pilot counts what it has seen of the opponents, and what is common.
+    /// Talion: a number from 1 to n. The pilot takes 2, the owner's number (`TWO`).
     pub(super) fn choose_number_for(&mut self, id: u32, most: i32) {
         let Some(i) = self.idx(id) else { return };
         let (p, card) = (self.bf[i].ctrl, self.bf[i].card);
         let of: Vec<i32> = (1..=most).collect();
-        let k = self.choose_number(p, "Choose a number", Some(card), &of, |g| {
-            let mut n = [2.0f32, 3.6, 3.3, 2.2, 1.2, 0.7, 0.3, 0.1, 0.0, 0.0];
-            for q in g.opps(p) {
-                for c in g.shown(q) {
-                    let d = g.def(c);
-                    if d.types & LAND != 0 || d.token { continue }
-                    let own = |k: i32| k == d.mv || d.types & CREATURE != 0 && (k == d.p || k == d.t);
-                    for k in 1..=10 { if own(k) { n[k as usize - 1] += 0.5 } }
-                }
-            }
-            (0..of.len()).max_by(|&a, &b| n.get(a).unwrap_or(&0.0).total_cmp(n.get(b).unwrap_or(&0.0)).then(b.cmp(&a))).unwrap_or(0)
-        });
+        let k = self.choose_number(p, "Choose a number", Some(card), &of, |_| of.iter().position(|&n| n == TWO).unwrap_or(0));
         if self.over { return }
         say!(self, "    chooses {}", of[k]);
         if let Some(i) = self.idx(id) { self.bf[i].number = of[k] }

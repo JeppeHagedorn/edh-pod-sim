@@ -897,6 +897,8 @@ pub struct Game {
     pub bare: bool,
     /// the triggers of this turn's end step have resolved / the end step has begun
     pub rung: bool,
+    /// On a copy: this player takes all abilities away once the attackers are declared.
+    pub(crate) dresser: Option<u8>,
     pub in_end: bool,
     /// a discard is being tried (`unseen`)
     pub(crate) veiling: bool,
@@ -1124,7 +1126,7 @@ impl Game {
             // --- irenicus
             back_to: vec![], spent: vec![], rebuffed: false,
             // --- vren
-            vanish: [0; 4], leaving: [0; 4], leaves_late: false, bare: false, rung: false, in_end: false, veiling: false, delayed: 0,
+            vanish: [0; 4], leaving: [0; 4], leaves_late: false, bare: false, rung: false, dresser: None, in_end: false, veiling: false, delayed: 0,
         }
     }
     /// Turns k random cards of p's library that are among `cut` into random ones of `add`, in place: the shuffle stays the same,
@@ -1170,7 +1172,7 @@ impl Game {
             // --- irenicus
             back_to: self.back_to.clone(), spent: self.spent.clone(), rebuffed: self.rebuffed,
             // --- vren
-            vanish: self.vanish, leaving: self.leaving, leaves_late: self.leaves_late, bare: self.bare, rung: self.rung, in_end: self.in_end, veiling: self.veiling, delayed: 0,
+            vanish: self.vanish, leaving: self.leaving, leaves_late: self.leaves_late, bare: self.bare, rung: self.rung, dresser: self.dresser, in_end: self.in_end, veiling: self.veiling, delayed: 0,
         }
     }
     pub fn def(&self, c: CardId) -> &'static Card {
@@ -5781,7 +5783,7 @@ impl Game {
                     self.force = top.and_then(|s| s.target);
                     if aimed { if !self.still_aimed(p, card) { self.force = None; if flash { self.pl[owner as usize].gone.push(card) } else { self.to_gy(owner, card) } return self.settle() } self.lone = self.force.map(|t| (card, t)) }
                     self.aims_anew();
-                    let aura = self.force.is_some() && (aimed || self.seated()) && d.r.equip.as_ref().is_some_and(|q| q.aura.is_some());
+                    let aura = self.force.is_some() && (aimed || self.any.vren || self.seated()) && d.r.equip.as_ref().is_some_and(|q| q.aura.is_some());
                     if aura { self.aura_to = self.force.take() }
                     self.resolve_to(p, card, x, haste, owner, After::Graveyard);
                     (self.force, self.sacked, self.lone) = (None, None, None);
@@ -5931,6 +5933,8 @@ impl Game {
         self.snatched = None;
         let out = self.countered_now(p, card, x);
         self.only_snatch = was;
+        // --- vren
+        if self.any.vren && !out { self.dress_for_spell(p, card, x) }
         out
     }
     fn countered_now(&mut self, p: u8, card: CardId, x: i32) -> bool {
@@ -6343,6 +6347,8 @@ impl Game {
                 Some(a) => a,
                 None => {
                     self.untap_attackers();
+                    // --- vren
+                    if self.any.vren { self.dress_before_combat() }
                     let v = self.card_view(self.deck(self.active).commander, self.active);
                     self.emit(Ev::Combat, v, self.active);
                     self.settle();
@@ -6436,6 +6442,8 @@ impl Game {
         if self.queue.iter().any(|q| self.pays_energy(q)) { let mut l = std::mem::take(&mut self.queue); l.sort_by_key(|q| self.pays_energy(q)); self.queue = l }
         self.before_blocks = true;
         self.settle();
+        // --- vren
+        if let Some(q) = self.dresser.take() { if let Some(a) = self.dress(q) { self.act(q, a) } }
         self.declaring = true;
         for q in self.opps(p) { self.combat_window(q, None) }
         self.declaring = false;
