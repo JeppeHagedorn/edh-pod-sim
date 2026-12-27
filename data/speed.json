@@ -608,6 +608,14 @@
   "vren": {
    "3": { "games": 3136, "win": 52.9, "field": "alena,gornog,hermes,irenicus,loki,satya,sephiroth,wort" },
    "4": { "games": 3040, "win": 37.2, "field": "alexios,brago,hapatra,lightpaws,magar,shigeki" }
+  },
+  "hermes": {
+   "2": { "games": 3360, "win": 22.9, "field": "borg,ghalta,giada,gisa,kastral,lathliss,sai,sephiroth,sidisi,zaffai" },
+   "3": { "games": 3040, "win": 34.4, "field": "alena,gornog,irenicus,loki,satya,wort" }
+  },
+  "sephiroth": {
+   "2": { "games": 3360, "win": 20.5, "field": "borg,ghalta,giada,gisa,hermes,kastral,lathliss,sai,sidisi,zaffai" },
+   "3": { "games": 3040, "win": 31.5, "field": "alena,gornog,irenicus,loki,satya,wort" }
   }
  }
 }

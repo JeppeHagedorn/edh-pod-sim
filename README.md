@@ -31,7 +31,7 @@ Eight precons and sixteen decks built by hand (a seventeenth, `xyris`, is in the
 | `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
 
 Win rates: 20,016 games in 1,668 random pods of these 24 decks, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
-Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
+Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The Regalia; no Farewell): about 23% on a smaller sample. Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
@@ -48,6 +48,8 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 | `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
 
+The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2, except their own.
+
 Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
 
 | bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
@@ -59,12 +61,12 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 2 Battlecruiser | `kastral` | 24.9 ± 2.3 | turn 8 / 9 | 21 | counterspells and sweepers would do in 3 |
 | 2 Battlecruiser | `sai` | 23.5 ± 2.3 | turn 7 / 9 | 19 | precon |
 | 2 Battlecruiser | `borg` | 22.1 ± 2.2 | turn 8 / 9 | 18 | precon |
+| 2 Battlecruiser | `hermes` | 22.9 ± 1.4 | turn 9 / 11 | 20 | the owner's word; no Game Changer, slow; 34% among the decks of bracket 3 |
+| 2 Battlecruiser | `sephiroth` | 20.5 ± 1.4 | turn 6 / 8 | 23 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
 | 2 Battlecruiser | `zaffai` | 13.0 ± 1.8 | turn 8 / 10 | 15 | precon |
 | 2 Battlecruiser | `gisa` | 11.5 ± 1.7 | turn 8 / 9 | 14 | precon |
 | 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 32 | the owner's word; fast attacks, extra combats; close to 4 by strength |
-| 3 Clash | `hermes` | 35.7 ± 2.4 | turn 9 / 11 | 20 | giants for four mana, searches, counterspells; slow enough for 2 |
 | 3 Clash | `wort` | 26.9 ± 2.2 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
-| 3 Clash | `sephiroth` | 23.7 ± 2.2 | turn 6 / 8 | 15 | Farewell (a Game Changer) and the owner's word; otherwise near 2 by speed |
 | 3 Clash | `satya` | 19.9 ± 2.0 | turn 7 / 8 | 19 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
 | 3 Clash | `loki` | 17.8 ± 1.9 | turn 9 / 14 | 12 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
 | 3 Clash | `alena` | 15.5 ± 1.8 | turn 7 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
