@@ -10,7 +10,7 @@
   },
   "swap": {
    "name": "A small body becomes a giant",
-   "why": "The five Polymorph effects. The only creature cards in the library are seven giants, so they never find a small one."
+   "why": "The five Polymorph effects: the only creature cards in the library are seven giants, so they never find a small one. Mirrorform copies a giant that is already there."
   },
   "top": {
    "name": "Choosing the top cards",
@@ -299,14 +299,6 @@
     "island"
    ]
   },
-  "Insight": {
-   "feeds": [
-    "hand"
-   ],
-   "needs": [
-    "time"
-   ]
-  },
   "Into the Flood Maw": {
    "feeds": [
     "time",
@@ -378,6 +370,15 @@
    ],
    "needs": [
     "replay"
+   ]
+  },
+  "Mirrorform": {
+   "feeds": [
+    "swap"
+   ],
+   "needs": [
+    "birds",
+    "mana"
    ]
   },
   "Myriad Landscape": {
@@ -707,6 +708,14 @@
     "Hermes, Overseer of Elpis"
    ],
    "text": "Cast it in the turn before yours, best in answer to a board wipe. The giants arrive at that turn's end step and can attack as soon as you untap."
+  },
+  {
+   "cards": [
+    "Mirrorform",
+    "Hermes, Overseer of Elpis",
+    "Stormtide Leviathan"
+   ],
+   "text": "The way to win without a giant in the library: every Bird, rock and Hermes himself becomes a copy of the best creature on any battlefield, an opponent's too. Cast it at the end of the turn before yours, then all of them can attack. A legendary target leaves you only one."
   },
   {
    "cards": [

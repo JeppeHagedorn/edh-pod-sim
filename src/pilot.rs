@@ -253,6 +253,8 @@ impl Game {
     }
     /// The card this player's searches are for, until it is on the battlefield.
     pub fn sought(&self, p: u8) -> Option<CardId> {
+        // --- hermes (nothing big left in the library for a Polymorph: Mirrorform is the other way to win)
+        if let Some(k) = self.deck(p).mirror { if !self.pl[p as usize].library.iter().any(|&c| self.stashed(p, c)) { return Some(k) } }
         self.deck(p).seek.filter(|&k| !self.bf.iter().any(|m| m.ctrl == p && m.card == k))
     }
     /// What a search adds to a card's own value: the sought card, or else another search that finds it.
@@ -1424,6 +1426,8 @@ impl Game {
                 o.coming();
                 return (g.score(p, &w) - o.score(p, &w), a, g);
             }
+            // --- hermes (with the attack that comes next)
+            if self.mirrors(p, a) { return (self.mirror_gain(p, &g, &w), a, g) }
             if self.pays_in_combat(p, a) {
                 // together with the attack, against attacking without it
                 let fight = |g: &mut Game| { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } };
