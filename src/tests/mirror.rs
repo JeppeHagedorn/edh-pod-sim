@@ -119,6 +119,36 @@ fn an_x_is_zero_and_nothing_enters() {
     assert_eq!((t.n(0, "Scourge of Fleets"), t.0.idx(foe).is_some()), (3, true));
 }
 #[test]
+fn a_size_until_end_of_turn_and_the_real_guile() {
+    // Candlekeep Inspiration first: what was a creature stays 3/3 this turn (layer 7b), what becomes one is 8/8; then all are 8/8
+    let mut t = h(20);
+    let (bird, stone) = (t.put(0, BIRD, 1), t.put(0, "Mind Stone", 1));
+    let it = t.put(1, STORMTIDE, 1);
+    for n in ["Opt", "Impulse", "Polymorph"] { let c = t.c(n); t.0.pl[0].gy.push(c) }
+    t.hand(0, "Candlekeep Inspiration");
+    t.cast(0);
+    assert_eq!((t.pt(bird), t.pt(stone)), ((3, 3), (0, 0)));
+    mirror(&mut t, it);
+    assert_eq!((t.pt(bird), t.pt(stone), t.n(0, STORMTIDE)), ((3, 3), (8, 8), 2));
+    t.0.end_turn();
+    assert_eq!((t.pt(bird), t.pt(stone)), ((8, 8), (8, 8)));
+    // a Mind Stone that is a Guile goes to the graveyard, a Guile that is something else into the library
+    let mut t = h(20);
+    let (stone, guile) = (t.put(0, "Mind Stone", 1), t.put(0, "Guile", 1));
+    mirror(&mut t, guile);
+    let i = t.0.idx(stone).unwrap();
+    t.0.leave(i, How::Destroy);
+    t.0.settle();
+    assert!(t.0.pl[0].gy.contains(&t.c("Mind Stone")));
+    let it = t.put(1, STORMTIDE, 1);
+    mirror(&mut t, it);
+    let i = t.0.idx(guile).unwrap();
+    t.0.leave(i, How::Destroy);
+    t.0.settle();
+    let g = t.c("Guile");
+    assert!(!t.0.pl[0].gy.contains(&g) && t.0.pl[0].library.contains(&g));
+}
+#[test]
 fn a_legend_leaves_one() {
     let mut t = h(6);
     t.put(0, BIRD, 2);
