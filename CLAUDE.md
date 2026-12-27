@@ -135,6 +135,14 @@
     35 +5.8 +- 2.4, 50 +7.5 +- 2.2, 80 +7.4 +- 2.1 points (1,200 games each in six pods); 6 did nothing on 900 other games (its comparison was flawed: the other side still cast it in combat). 60 on fresh seeds: +6.9 +- 1.9 (1,500 games).
     One card of 99, so less in a real game: the list with it against the one with Insight +2.3 +- 2.1 (2,400 games, 23.8% to 26.0%; one block). Not worth it or neutral against 60: 110 (-0.8 +- 1.7), without `hold_mirror` (-0.6 +- 1.5), other `NOW` (1.0: -0.8 +- 0.7, 0.4: -0.2 +- 0.4), no answers (-0.1 +- 0.7).
     It is cast at the end of the turn before one's own (`hold_mirror` keeps the mana), at once when that is worth `NOW` of it, after blocks if that is better, and in answer to removal or a sweeper (`mirror_answer`).
+  - In random pods of the shown decks (one block of 6,000 unless said otherwise, points of games won, 95%): Mirrorform for Insight +1.52 +- 0.59 (21.5% to 23.0%), +1.61 +- 0.53 on 8,000 others; against a card that does nothing Mirrorform
+    +1.88 +- 0.56, Insight +0.37 +- 0.37. Insight against nothing by green decks at the table: none +0.49 +- 0.48, one +0.04 +- 0.63, two +1.00 +- 0.49, three +1.07 +- 0.54; Mirrorform is no worse than it even there (two +0.42 +- 0.76, three +0.72 +- 0.74).
+    It resolved in 11% of games, on its own creature in 59% (half of all: Stormtide Leviathan, Sphinx of the Second Sun), 76% of those games won (56% of the same games with a blank), 62% by the end of its second own turn from then on.
+    On the others' creatures 61% against 37%.
+  - No giant left in library or on the battlefield: 4% of games, four in five of them with Sidisi at the table (her Doomsday Excruciator leaves six cards; 1% in pods without her), 13% won; Mirrorform was cast in 5 such games of 6,000 (against a blank +0.7 +- 2.1 there). It wins by coming on top of a giant, or from an opponent's.
+  - Another cut instead of Insight (2,000 paired games for each of 47 cards, the best six and Insight on 6,000 fresh ones): The Regalia +1.82 +- 0.65, Insight +1.72 +- 0.61, Dispel +1.48 +- 0.61, Filter Out +1.33 +- 0.62, Long-Term Plans +1.22 +- 0.57,
+    Scour for Scrap +1.18 +- 0.69, Meeting of Minds +0.75 +- 0.62. None is shown to be better or, but for Meeting of Minds, worse than Insight.
+  - Candlekeep Inspiration in the same slot, among the first eight draws of every game (3,000): +2.60 +- 0.96 against a blank, Mirrorform +5.23 +- 1.20, so +2.63 +- 1.24 for Mirrorform.
   - `Deck.mirror`: searches look for it, not for `seek`, once the library has no `stash` creature left.
   - Insight is out of the list and stays mapped and tested (`src/tests/hermes_cuts.json`: the owner's sideboard card against green pods).
 - Kastral (`src/kastral.rs`; what has to be looked for goes by `any.birds`): `snatch` + `Fx::Snatch` (Spell Queller, Aven Interrupter) sit where counterspells do and also stop a
