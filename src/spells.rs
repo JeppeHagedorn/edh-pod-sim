@@ -100,7 +100,7 @@ impl Game {
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
-        let countered = (self.any.notes || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
+        let countered = (self.any.notes || self.any.vren || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0);
         self.on_cast_copies(p, card, x, before, 0);
         self.stack.pop();

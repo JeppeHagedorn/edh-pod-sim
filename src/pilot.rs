@@ -212,6 +212,8 @@ impl Game {
         let d = self.def(c);
         // Anger: does its work from the graveyard
         if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
+        // --- vren (Dress Down: no more than the card it draws)
+        if d.r.strips { return 0.6 }
         if d.back.is_some() && lands < 4 { return 2.0 }
         if d.types & LAND != 0 { return if lands < 5 { 2.0 } else if lands < 8 { 0.9 } else { 0.3 } + self.big_land(p, c) }
         if mana + 1 < d.mv && self.stashed(p, c) { return 0.3 }
@@ -267,7 +269,7 @@ impl Game {
         let (mut mana, mut lands) = (0, 0);
         // lands still to be fetched (Wayfarer's Bauble), Treasures and the like
         let (mut fetch, mut loose) = (0, 0);
-        let (totem, rod) = (self.totem(), self.rod());
+        let (totem, rod) = (self.totem(), self.rodded(p));
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
             if self.side(i) != p { continue }
@@ -332,7 +334,7 @@ impl Game {
         if q.hand.iter().any(|&c| self.def(c).hold && self.def(c).mv <= pays() && (!self.any.gifts || self.can_pay(p, &self.def(c).cost, None, 0))) { v += 1.2 }
         // cards that can still be used from the graveyard
         if q.gy_cards {
-            v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
+            v += 0.8 * q.gy.iter().map(|&c| &self.def(c).r).filter(|r| r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.disturb.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard)).count() as f32;
         }
         if q.cmd_zone { v += 2.0 }
         if q.partner_zone { v += 2.0 }
@@ -369,8 +371,12 @@ impl Game {
         if self.any.notes { v += self.noted_worth(p) }
         // --- xyris
         if self.any.feast { v += self.feast(p) }
+        // --- vren
+        if self.any.vren { v += self.vren_value(p) }
         // (a wheel without a mana cost is there to be suspended)
         for &(c, _) in &q.suspended { if let (0, Some(Fx::WheelAll { .. })) = (self.def(c).mv, self.def(c).r.spell.first()) { v += self.def(c).r.value.unwrap_or(2.0) } }
+        // --- vren (the best creature of a library, for nothing)
+        for &(c, _) in &q.suspended { if let Some(Fx::Betray { .. }) = self.def(c).r.spell.first() { v += self.def(c).r.value.unwrap_or(2.0) } }
         // --- alena
         // --- kastral
         // --- end
@@ -477,7 +483,7 @@ impl Game {
     }
     pub fn can_block(&self, b: &Perm, a_kw: u64) -> bool {
         b.types & CREATURE != 0 && !b.tapped && a_kw & PRO_CREATURES == 0 && (a_kw ^ b.kw) & SHADOW == 0 && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0 && !(a_kw & PROTECTION != 0 && self.def(b.card).colors != 0)
-            && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2)
+            && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2) && !(a_kw & EVADE_BIG != 0 && b.p >= 2)
             && (a_kw & ONLY_WALLS == 0 || b.subs & self.db.wall != 0)
             && (a_kw & SCARES == 0 || b.subs & self.db.coward == 0)
             && (a_kw & FEAR == 0 || b.types & ARTIFACT != 0 || self.def(b.card).colors & 4 != 0)
@@ -619,6 +625,8 @@ impl Game {
     pub fn score(&self, p: u8, w: &[f32; 4]) -> f32 {
         if !self.pl[p as usize].alive { return -1e6 }
         if self.over { return 1e6 }
+        // --- vren
+        if self.any.vren { if let Some(g) = self.dressed() { return g.score(p, w) } }
         let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q))).sum();
         self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } + if self.any.aims { self.loot_ahead(p) } else { 0.0 } + self.ambush(p) - others - self.danger(p)
     }
@@ -1110,7 +1118,7 @@ impl Game {
         let mut seen = std::collections::HashSet::new();
         v.retain(|&a| match a { Action::Ability(id, k, x) => seen.insert((like(id), k as u32, x)), Action::Equip(e, t) => seen.insert((like(e), u32::MAX, like(t) as i32)), _ => true });
         // of an X paid with energy only the least and the greatest (`actions_of` lists them in order)
-        let ex = |id: u32, k: u8| self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.cost.ex);
+        let ex = |id: u32, k: u8| self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.cost.ex && !matches!(a.fx.first(), Some(Fx::RaiseX { .. })));
         let all = v.clone();
         let next = |i: usize, id: u32, k: u8| matches!(all.get(i), Some(&Action::Ability(j, l, _)) if (j, l) == (id, k));
         let mut i = 0;
@@ -1136,10 +1144,10 @@ impl Game {
         for (f, c) in from {
             let d = self.def(c);
             if d.types & LAND != 0 || seen.contains(&c) { continue }
-            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash
-                && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
+            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p)
+                && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) { let _ = h; if self.legal(p, Action::Cast(f, HALF)) { out.push(Action::Cast(f, HALF)) } }
-            if instant && d.half.is_some() && d.types & INSTANT == 0 { continue }
+            if instant && d.half.is_some() && d.types & INSTANT == 0 && !(self.any.vren && (q.flash || self.late_flash(p) || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))) { continue }
             if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() || d.copier && !(full && d.types & CREATURE != 0) { continue }
             seen.push(c);
             if !self.time_for(p, c, instant) { continue }
@@ -1198,7 +1206,7 @@ impl Game {
             // equal copies of a permanent with borrowed abilities: one of them will do
             if d.r.top_acts && self.bf[..i].iter().any(|o| o.ctrl == p && o.card == m.card && self.fresh(o) == self.fresh(m)) { continue }
             for (k, a) in self.acts(m).iter().enumerate() {
-                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::CopySpell { .. } | Fx::CopyTrigger | Fx::Counter { .. }) => false,
+                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::FromVoid) => full || !instant, Some(Fx::CopySpell { .. } | Fx::CopyTrigger | Fx::Counter { .. }) => false,
                     // a token for one turn: rather at the last end step, so that it stays for this player's turn
                     Some(Fx::Mirror) => full || !self.end_step || self.opps(self.active).first() == Some(&p),
                     // a shield: for a fight, or in answer to removal
@@ -1207,8 +1215,10 @@ impl Game {
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=if full { MOST } else { 8 }).collect() }
                 if a.cost.ex { xs = (1..=q.energy.min(if full { 60 } else { 12 })).collect() }
+                // --- vren
+                if a.discard_x { xs = (1..=q.hand.len() as i32).collect() }
                 if a.charge_x { xs = (1..=m.charge).collect() }
-                if let Some(f) = a.sac_f.as_ref().filter(|f| matches!(f.n, Num::Lit(1))) {
+                if let Some(f) = a.sac_f.as_ref().filter(|f| matches!(f.n, Num::Lit(1)) && !a.cost.ex) {
                     // each different creature that could be sacrificed, up to six
                     let mut kinds = vec![];
                     xs = vec![];
@@ -1365,6 +1375,8 @@ impl Game {
                 return (v - if self.depth == 0 { *plain.get_or_init(without) } else { without() }, a, g);
             }
             let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
+            // --- vren
+            let v = if self.any.vren { v - self.too_soon(p, &g) } else { v };
             let v = match self.removal_for_mana(p, a, &g, &w) { n if n < 0.0 => v.min(base) + n, n => v + n };
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
             (v - base - floats(&g), a, g)

@@ -172,6 +172,8 @@ impl Game {
     }
     /// To a player's graveyard, or into exile.
     pub(super) fn to_gy(&mut self, q: u8, card: CardId) {
+        // --- vren
+        if self.law & NO_GRAVEYARD == 0 && self.voids(q) { return self.pl[q as usize].void.push(card) }
         let q = &mut self.pl[q as usize];
         if self.law & NO_GRAVEYARD != 0 { q.gone.push(card) } else { q.gy.push(card) }
     }
@@ -186,7 +188,7 @@ impl Game {
     }
     pub(crate) fn law_stops(&self, p: u8, c: &Combo) -> bool {
         let s = c.stopped_by.0;
-        s != 0 && ((self.law | self.pl[p as usize].law) & s != 0 || s & QUIET != 0 && self.hushed(p) || s & TOTEM != 0 && self.totem() || s & STONY != 0 && self.rod())
+        s != 0 && ((self.law | self.pl[p as usize].law) & s != 0 || s & QUIET != 0 && self.hushed(p) || s & TOTEM != 0 && self.totem() || s & STONY != 0 && self.rodded(p))
             || c.casts.len() > 1 && self.law & ONE_SPELL != 0 || c.recast && !self.may_cast(p, c.need[0].cards[0], Some(Place::Graveyard))
     }
     /// Creatures that enter don't trigger p's abilities (Torpor Orb, an opponent's Elesh Norn; Doorkeeper Thrull is a law).
@@ -292,7 +294,7 @@ impl Game {
     /// Has this Aura flash, or does something give it flash?
     pub(crate) fn quick(&self, q: u8, c: CardId) -> bool {
         let d = self.def(c);
-        d.kw & FLASH != 0 || self.bf.iter().any(|m| m.ctrl == q && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, q), q, 0)))
+        d.kw & FLASH != 0 || self.late_flash(q) || self.bf.iter().any(|m| m.ctrl == q && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, q), q, 0)))
     }
     /// Does what is on permanent i already stop what is happening to it?
     pub(super) fn is_safe(&self, i: usize) -> bool {

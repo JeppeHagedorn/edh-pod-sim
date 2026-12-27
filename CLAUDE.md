@@ -133,6 +133,15 @@
   `spell_cost` and `cast_free`. `Player::aegis` (Perch Protection) holds the life total: `steady` puts it back before anybody is checked for 0.
   - Measured, not kept: attacks made up to reach two or three players, one sure attacker each (0.0 +- 1.0, 1,499 paired pods: `choose_attacks_freely` finds them, 47% of the games
     have a turn with two triggers), Queller and Interrupter as mere 2/3 and 2/2 fliers in the own main phase (-0.9 +- 1.1).
+- Vren (`src/vren.rs`; what has to be looked for goes by `any.vren`): `Game::vanish` counts creatures that go to exile, by who controlled them, in one place (`put`; `pay` for one that
+  is sacrificed for mana). `Num::Vanished` is that for the opponents. `exiled_instead` gives `VOID` for the Voidwalker (the card then goes to `Player::void`), `NOBODY` for Vren.
+  `before_rats`: the triggers of the end step are on the stack, and whoever has a Vren among them may still act; a creature exiled then counts, one exiled in `end_step_instants` no longer does.
+  `Game::bare` (Dress Down) and `Perm::numb` (Beastbinder) are part of `refresh`; `score` looks through `bare` (`dressed`), or removal in the same turn would look free.
+  `disturb`: the card is its other face (`Card::night`) while it is cast and as a permanent, and itself again in every other zone.
+  - `rats_due` (in `own`): the Rats that the next end step brings; `kin_loss`: what the others lose when a Rat goes. `too_soon`: removal before Vren is there costs `HOLD` for each creature.
+  - Measured (paired games in random pods): `HOLD` 4 instead of 0: +1.7 +- 1.7 (1,500; 9 is no better). `RATS` (what a Rat to come counts for, against one on the battlefield): 0.4 instead of 0.8
+    +3.0 +- 1.8, 0.2 instead of 0.4 +2.0 +- 1.7, 0 no different from 0.2. With more he spends an edict on three small tokens in the turn that Rankle or Talion could be cast.
+    Vren's own `value` 10 instead of 6: -4.2 +- 1.9.
 - A game must be the same whatever other decks are loaded (the page loads all, the command line four): rules that are switched on go by `Game::any` (the decks at the
   table; `Any` in db.rs), never by `db.cards`; cards are numbered by name, since choices among equals go by the number. `the_same_game_whatever_else_is_loaded` and
   `tools/check_site.mjs` check it. A new deck then leaves the others' games (and shared links) alone.
