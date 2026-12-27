@@ -396,8 +396,9 @@ fn who_dies_of_his_lands_casts_nothing() {
     t.hand(0, "Unruly Catapult");
     // the pilot doesn't do it
     t.0.main_phase();
-    assert!(t.0.pl[0].alive);
-    t.cast(0);
+    assert!(t.0.pl[0].alive && !t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    // (a person may)
+    t.0.act(0, Action::Cast(From::Hand(0), 0));
     assert!(!t.0.pl[0].alive && t.n(0, "Unruly Catapult") == 0);
 }
 #[test]

@@ -2770,6 +2770,9 @@ pub struct Rules {
     pub palace: bool,
     /// so much generic mana more, unless it is cast for its other cost ("pay 5 life or pay {2}")
     pub surcharge: i32,
+    /// some filter of it asks for modified creatures
+    #[serde(skip)]
+    pub asks_modified: bool,
     /// for the pilot: how often in a round this deals damage to each opponent, as a rule
     pub burns: f32,
     // --- end
@@ -3072,6 +3075,8 @@ pub struct Any {
     // --- axonil
     /// one of the rules of src/axonil.rs that has to be looked for
     pub burn: bool,
+    /// something asks for modified creatures (`modify`)
+    pub modified: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -3117,6 +3122,7 @@ impl std::ops::BitOrAssign for Any {
         self.cells |= o.cells;
         // --- axonil
         self.burn |= o.burn;
+        self.modified |= o.modified;
     }
 }
 impl Any {
@@ -3150,7 +3156,7 @@ impl Any {
             // --- sephiroth
             cells: cells(c),
             // --- axonil
-            burn: burns(c),
+            burn: burns(c), modified: c.r.asks_modified,
         }
     }
 }
@@ -3251,6 +3257,8 @@ impl Db {
         let mut rules: HashMap<String, Rules> = HashMap::new();
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
+            // --- axonil
+            if v.to_string().contains(" modified") { rules.get_mut(n).unwrap().asks_modified = true }
         }
         let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
         for (n, t) in &map.tokens {

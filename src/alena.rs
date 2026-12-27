@@ -86,11 +86,14 @@ impl Game {
     /// its zone. False: the law doesn't let p cast it (the caller puts it somewhere).
     fn cast_inside(&mut self, p: u8, card: CardId, from: Place) -> bool {
         if self.law != 0 && !self.may_cast(p, card, Some(from)) || self.def(card).types & CREATURE != 0 && self.golem(p) { return false }
+        // --- axonil
+        self.unpaid = true;
         // (additional costs are paid all the same: x is the way to do it)
         if self.any.birds && (self.ways(p, card).is_empty() || !self.pay_far_tax(p, Some(from))) { return false }
         let Some(x) = self.pick_way(p, card) else { return false };
         say!(self, "    casts {} free", self.def(card).name);
         let x = self.pay_way(p, card, x);
+        let unpaid = self.unpaid;
         let below = std::mem::take(&mut self.queue);
         let v = self.spell_view(card, p, 0, false);
         self.use_discounts(p, &v);
@@ -100,7 +103,7 @@ impl Game {
         let countered = self.countered(p, card, x);
         let by = self.countered_by.take();
         let home = std::mem::take(&mut self.rebuffed);
-        self.on_cast(v, p, 0);
+        self.on_cast(v, p, 0, unpaid);
         self.settle();
         if !self.over && self.pl[p as usize].alive { self.on_cast_copies(p, card, x, before, 0) }
         let top = self.stack.pop();

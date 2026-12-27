@@ -331,7 +331,7 @@ impl Game {
                 if self.pl[q as usize].alive && self.can_pay(q, cost, None, 0) {
                     // it is paid if the mana has nothing better to do
                     let title = self.titled(q, || format!("Pay {}? If not: {}", cost_text(cost), self.words(fx)));
-                    if self.choose_may(q, &title, Some(c.src.card), |s| { let mut g = s.probe(); g.pay(q, cost, None, 0); s.prospects(q) - g.prospects(q) < 2.5 }) {
+                    if self.choose_may(q, &title, Some(c.src.card), |s| { let mut g = s.probe(); g.pay(q, cost, None, 0); s.prospects(q) - g.prospects(q) + s.toll_worth(q, cost, None) < 2.5 }) {
                         say!(self, "    {} pays {}", self.name(q), cost.mv());
                         self.pay(q, cost, None, 0);
                         return;

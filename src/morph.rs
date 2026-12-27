@@ -367,7 +367,7 @@ impl Game {
             if let Some(n) = unless {
                 // casting it can change the price (a Bird for a noncreature spell)
                 let mut g = self.probe();
-                g.on_cast(g.card_view(h[k], q), q, 0);
+                g.on_cast(g.card_view(h[k], q), q, 0, false);
                 g.settle();
                 if self.can_pay(p, &g.tax(q, h[k], n), None, 0) { return None }
             }
@@ -388,6 +388,8 @@ impl Game {
             if self.def(k).r.or_hand && self.hand_for_it(p, k) { (self.countered_by, self.rebuffed, self.delayed) = (None, false, 0); return true }
             let Some(n) = unless else { return false };
             let cost = self.tax(q, k, n);
+            // --- axonil (lands that hurt: not for more life than the spell is worth)
+            if self.barbed > 0 && !self.is_human(p) && self.toll_worth(p, &cost, None) > self.stack.last().map_or(0.0, |s| s.mv as f32 + 2.0) { return false }
             if !self.can_pay(p, &cost, None, 0) || self.is_human(p) && !self.choose_may(p, &format!("Pay {} so that your spell isn't countered?", cost.g), Some(k), |_| true) { return false }
             say!(self, "    {} pays {}", self.name(p), cost.g);
             self.pay(p, &cost, None, 0);

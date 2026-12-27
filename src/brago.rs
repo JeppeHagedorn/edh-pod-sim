@@ -548,14 +548,18 @@ impl Game {
         let card = self.pl[q as usize].hand[k];
         let cost = self.spell_cost(q, card, From::Hand(k), 0);
         let v = self.card_view(card, q);
+        // --- axonil
+        self.unpaid = true;
         self.pay(q, &cost, Some(&v), 0);
+        if self.dead_of_barbs(q) { return }
+        let unpaid = self.unpaid;
         self.pl[q as usize].hand.remove(k);
         self.to_gy(q, card);
         say!(self, "  cast {} for {}", self.def(card).name, cost.mv());
         self.say_burnt(q);
         self.stack.push(OnStack { card, ctrl: q, x: 0, mv: v.mv, target: None, warned: false });
         let stopped = self.countered(q, card, 0);
-        self.on_cast(v, q, 0);
+        self.on_cast(v, q, 0, unpaid);
         self.stack.pop();
         if stopped {
             self.countered_by = None;
@@ -1205,6 +1209,8 @@ impl Game {
         say!(self, "  {} responds:", self.name(q));
         let (price, by) = (self.price(a), self.source_card(a));
         self.act(q, a);
+        // --- axonil
+        if self.over || !self.pl[q as usize].alive { return false }
         !self.buys_off(p, price, by)
     }
 }

@@ -59,7 +59,7 @@ pub use vren::*;
 pub(crate) mod sephiroth;
 // --- axonil
 #[path = "axonil.rs"]
-mod axonil;
+pub(crate) mod axonil;
 
 /// marks a player in `Ctx::used`
 pub const PLAYER: u32 = 1 << 31;
@@ -1791,7 +1791,7 @@ impl Game {
         // --- kastral
         if self.any.birds { self.moats() }
         // --- sephiroth
-        if self.any.cells { self.modify() }
+        if self.any.cells || self.any.modified { self.modify() }
         // --- axonil
         if self.any.burn { self.look_for_barbs() }
         // --- end
@@ -2240,13 +2240,15 @@ impl Game {
         r
     }
     pub fn can_pay(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
-        self.plan(p, cost, spell, skip, false).is_some()
+        self.plan(p, cost, spell, skip, false).is_some() && (self.barbed == 0 || !self.dies_of_paying(p, cost, spell, skip))
     }
     /// Pays (panics if it can't); true if the spell gains haste from the mana.
     fn pay(&mut self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
         let Paid { used, pool, haste, life, energy } = self.plan(p, cost, spell, skip, true).expect("pay: checked by can_pay");
         self.stats.mana_spent[p as usize] += cost.mv();
         let had = self.pl[p as usize].pool[3];
+        // --- axonil
+        if self.unpaid && (cost.mv() > 0 && (pool != self.pl[p as usize].pool || used.iter().any(|&i| !self.convokes(i, spell)))) { self.unpaid = false }
         self.pl[p as usize].pool = pool;
         let only = self.pl[p as usize].pool_spells;
         if only > 0 && spell.is_some_and(|v| v.id == 0 && v.types & (INSTANT | SORCERY) != 0) {
@@ -3187,7 +3189,7 @@ impl Game {
             if self.hot(card).trig_mask & bit == 0 { continue }
             let d = self.def(card);
             if mute >> ctrl & 1 == 1 { continue }
-            if (own && id != it.id) || (matches!(ev, Ev::Upkeep | Ev::End | Ev::Main) && ctrl != that && !(d.r.each_end && ev == Ev::End))
+            if (own && id != it.id) || (matches!(ev, Ev::Upkeep | Ev::End | Ev::Main | Ev::Main2) && ctrl != that && !(d.r.each_end && ev == Ev::End))
                 || self.bf[i].blank { continue }
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != ev || t.zone != Zone::Battlefield || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
@@ -3210,7 +3212,7 @@ impl Game {
         for i in 0..self.bf.len() {
             let Some(card) = self.bf[i].also else { continue };
             let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
-            if self.def(card).trig_mask & bit == 0 || (own && id != it.id) || self.bf[i].blank { continue }
+            if self.def(card).trig_mask & bit == 0 || (own && id != it.id) || self.bf[i].blank || ev == Ev::Main2 && ctrl != that { continue }
             let src = View { card, ..self.view(i) };
             for (k, t) in self.def(card).r.trig.iter().enumerate() {
                 if t.on != ev || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
@@ -3642,6 +3644,7 @@ impl Game {
         say!(self, "  {} saves {} with {}", self.name(q), self.def(v.card).name, self.def(sv.card).name);
         let cost = self.act_cost(q, a, sv, 0);
         self.pay(q, &cost, Some(&sv), s);
+        if self.dead_of_barbs(q) { return }
         if let Some(j) = self.idx(s) { self.bf[j].tapped |= a.tap; if a.sac { self.leave(j, How::Sacrifice) } }
         if let Some(i) = self.idx(id) { self.leave(i, How::Bounce) }
         self.refresh();
@@ -3747,7 +3750,9 @@ impl Game {
         if small >= 0 { return }
         let outlets = self.any.birds && (0..self.pl.len() as u8).any(|q| !self.perches(q).is_empty()) || self.bf.iter().any(|m| !m.blank && self.acts(m).iter().any(|a| a.sac_f.is_some() || a.sac));
         let (later, edict) = (matches!(fx, Fx::Damage { .. } | Fx::Pump { .. }), matches!(fx, Fx::Sacrifice { .. }));
-        if !outlets && (later || !self.seated()) { return }
+        // --- axonil (what burns with Ojer Axonil, while he is there)
+        let fires = self.any.burn && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.amplify);
+        if !outlets && !fires && (later || !self.seated()) { return }
         let (ctrl, src, it, that, x, n) = (c.ctrl, c.src, c.it, c.that, c.x, c.n);
         let used = c.used.clone();
         let kill = |g: &mut Game| {
@@ -3767,7 +3772,7 @@ impl Game {
                 }
                 continue
             }
-            if !outlets || mine.is_empty() { continue }
+            if mine.is_empty() || !outlets && !(fires && mine.iter().any(|&x| self.idx(x).is_some_and(|i| self.fuels(q, i)))) { continue }
             if self.any.birds && !self.pl[q as usize].aegis.is_some() && q != c.ctrl {
                 self.perch_answer(q, &kill);
                 if self.pl[q as usize].aegis.is_some() { continue }
@@ -3824,14 +3829,17 @@ impl Game {
         let more = r.kicker.is_some() && self.legal(q, Action::Cast(From::Hand(h), 1))
             && self.bf.iter().any(|m| m.ctrl != q && m.types & (ARTIFACT | ENCHANTMENT) != 0);
         let cost = self.spell_cost(q, card, From::Hand(h), more as i32);
+        self.unpaid = true;
         self.pay(q, &cost, Some(&v), 0);
         self.pl[q as usize].hand.remove(h);
+        if self.dead_of_barbs(q) { return }
+        let unpaid = self.unpaid;
         if self.countered(q, card, 0) {
             if self.caught(card, q) { return }
             if self.countered_by.take().is_some_and(|b| b.1) { self.pl[q as usize].gone.push(card) } else { self.to_gy(q, card) }
             return;
         }
-        self.on_cast(v, q, 0);
+        self.on_cast(v, q, 0, unpaid);
         if self.def(card).types & PERMANENT != 0 { return self.protect_aura(q, card, id) }
         self.to_gy(q, card);
         if !r.veil.is_empty() { self.pl[q as usize].veiled = true; return }
@@ -5759,10 +5767,12 @@ impl Game {
                 let spared = self.spared(p, card, x);
                 // --- axonil
                 let palace = if self.any.burn && matches!(f, From::Cmd | From::Partner) { self.palace_for(p, &cost, &v) } else { None };
+                self.unpaid = true;
                 let mut haste = self.pay(p, &cost, Some(&v), palace.unwrap_or(spared));
                 self.keep.set(0);
+                if let Some(id) = palace { self.tap_palace(p, id) }
                 if self.dead_of_barbs(p) { return }
-                self.unpaid = cost.mv() == 0;
+                let unpaid = self.unpaid;
                 // --- sephiroth
                 if d.types & CREATURE != 0 && self.pl[p as usize].haste_next { self.pl[p as usize].haste_next = false; haste = true }
                 haste |= f == From::Top && self.has(p, |r| r.cast_top.is_some() && !r.top_acts);
@@ -5828,7 +5838,7 @@ impl Game {
                     let late = std::mem::take(&mut self.delayed);
                     if late > 0 && !steals && !caught && !flash && !matches!(f, From::Cmd | From::Partner) { say!(self, "    {} is exiled with {late} time counters", self.def(card).name); self.pl[owner as usize].suspended.push((card, late)) } else
                     if steals || caught {} else if matches!(f, From::Cmd | From::Partner) { self.go_home(p, card) } else if home && !flash { self.pl[owner as usize].hand.push(card) } else if exile { self.pl[owner as usize].gone.push(card) } else if !flash { self.to_gy(owner, card) } else { self.pl[owner as usize].gone.push(card) }
-                    self.on_cast(v, p, x);
+                    self.on_cast(v, p, x, unpaid);
                     self.own_window(p, true, false, aimed);
                     self.settle();
                     self.on_cast_copies(p, card, x, before, paid);
@@ -5838,7 +5848,7 @@ impl Game {
                     self.fizzled = true;
                     return;
                 } else {
-                    self.on_cast(v, p, x);
+                    self.on_cast(v, p, x, unpaid);
                     self.own_window(p, true, true, aimed);
                     self.settle();
                     if self.over || !self.pl[p as usize].alive { self.stack.pop(); return }
@@ -5856,7 +5866,7 @@ impl Game {
                     let aura = self.force.is_some() && (aimed || self.seated()) && d.r.equip.as_ref().is_some_and(|q| q.aura.is_some());
                     if aura { self.aura_to = self.force.take() }
                     // --- axonil
-                    if let Some(id) = palace { self.crowned(p, card, id) }
+                    if palace.is_some() { self.crowned(p, card) }
                     self.resolve_to(p, card, x, haste, owner, After::Graveyard);
                     self.crown = 0;
                     (self.force, self.sacked, self.lone) = (None, None, None);
@@ -6026,6 +6036,9 @@ impl Game {
                 say!(self, "  {} responds:", self.name(q));
                 let x = self.counter_way(q, h);
                 self.act(q, Action::Cast(From::Hand(h), x));
+                // (who has died of casting it takes it along)
+                if self.over { return false }
+                if !self.pl[q as usize].alive { break }
                 if !self.fizzled && self.veil_answers(p, k) { continue }
                 if !self.fizzled && self.summer_answers(p) { return false }
                 if !self.fizzled && !self.pays_off(q, k, p) { return true }

@@ -1035,7 +1035,8 @@ impl Game {
         if let Some(h) = &mut self.human { h.moved.clear() }
         while let Some(a) = self.human_act(p, when, "", None, |g| g.main_acts(p), |g, acts| {
             let best = match g.pick_land(p) {
-                Some(f) => Action::Land(f),
+                // --- axonil
+                Some(f) => g.heat_first(p, f).filter(|h| acts.iter().any(|a| a == h || a.cast().zip(h.cast()).is_some_and(|(x, y)| x.0 == y.0))).unwrap_or(Action::Land(f)),
                 None => {
                     // (the pilot's hint: of what it would try itself)
                     let few = g.actions_of(p, false, false);
@@ -1071,10 +1072,20 @@ impl Game {
         if acts.is_empty() { return None }
         // the last steps of a combo that wins
         if let Some((a, true)) = self.last_steps(p) { if acts.contains(&a) { return Some(a) } }
+        // --- axonil (the deck's own plan: him before the land that burns, whole lines of burning, the Temple turned back)
+        let burns = self.any.burn && self.led_by_heat(p);
+        let all = if burns { self.main_acts(p) } else { vec![] };
+        let offered = |acts: &[Action], a: Action| acts.iter().copied().find(|&b| b == a || a.cast().zip(b.cast()).is_some_and(|(x, y)| x.0 == y.0 && self.from_card(p, x.0).is_some_and(|c| !self.def(c).r.has_choice() && self.def(c).r.kicker.is_none())));
+        if burns { if let Some(a) = self.awaken(p).and_then(|a| offered(&all, a)) { return Some(a) } }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
         if self.any.aims { self.keep_loot(p, &mut r) }
         self.save_for_end_step(p, &mut r, 0.05);
+        // --- axonil
+        if burns {
+            self.pings_last(p, &mut r, 0.05);
+            if let Some(a) = self.fury(p, &r).and_then(|a| offered(&all, a)) { return Some(a) }
+        }
         let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
         // (against the last opponent some decks' pilots look further ahead)
         let a = self.duel_hint(p).map_or(a, |s| self.main_by(p, s, false, &r, a));

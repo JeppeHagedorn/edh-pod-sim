@@ -36,7 +36,9 @@ impl Game {
         let v = self.card_view(card, p);
         View { mv: v.mv + x * self.def(card).cost.x as i32, from_hand, ..v }
     }
-    pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32) {
+    /// `unpaid`: no mana was spent to cast it (`pay` says so if `Game::unpaid` was set before the first payment).
+    pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32, unpaid: bool) {
+        self.unpaid = unpaid;
         self.casts += 1;
         self.pl[p as usize].cast_all += 1;
         self.pl[p as usize].cast_mv += v.mv;
@@ -90,20 +92,21 @@ impl Game {
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
         if self.law != 0 && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         // (additional costs are paid all the same: x is the way to do it)
+        // --- axonil
+        self.unpaid = true;
         // (Aven Interrupter's price first: what is left says which ways there are)
         if self.any.birds && (self.ways(p, card).is_empty() || !self.pay_far_tax(p, place)) { return self.not_cast(p, card, owner, after, place) }
         let Some(x) = self.pick_way(p, card) else { return self.not_cast(p, card, owner, after, place) };
         say!(self, "    casts {} free", self.def(card).name);
         let x = self.pay_way(p, card, x);
+        let unpaid = self.unpaid;
         let v = self.spell_view(card, p, 0, from_hand);
         self.use_discounts(p, &v);
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
         let countered = (self.any.notes || self.any.vren || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
-        // --- axonil
-        self.unpaid = true;
-        self.on_cast(v, p, 0);
+        self.on_cast(v, p, 0, unpaid);
         self.on_cast_copies(p, card, x, before, 0);
         self.stack.pop();
         if self.over { return }

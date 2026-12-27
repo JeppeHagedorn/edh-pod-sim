@@ -683,6 +683,8 @@ impl Game {
         if self.any.burn { if let Some(v) = self.dusk(p, w) { return v } }
         let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q) - self.pl[q as usize].masked.unwrap_or(0.0))).sum();
         self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } + if self.any.aims { self.loot_ahead(p) } else { 0.0 } + self.ambush(p) - others - self.danger(p)
+            // --- axonil
+            - if self.any.burn { self.embers(p) } else { 0.0 }
     }
 
     // ---- small choices inside effects
@@ -894,7 +896,9 @@ impl Game {
         let mut g = self.probe();
         g.resolve_spell_inner(p, card, x, false);
         g.settle();
-        self.score(q, &w) - g.score(q, &w) > 2.0
+        // --- axonil (what the lands do to q that pay for it)
+        let price = if self.barbed > 0 { self.answer_toll(q, p, card, x) } else { 0.0 };
+        self.score(q, &w) - g.score(q, &w) > 2.0 + price
     }
     /// Auras that help go on our best creature, the others on the best one of an opponent.
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
@@ -1687,10 +1691,12 @@ impl Game {
         self.hand_value(p, c, self.lands(p), self.mana_available(p).max(self.lands(p))) >= 1.0
     }
     /// A landfall card that is worth casting before this turn's land.
-    fn before_land(&self, p: u8) -> Option<Action> {
+    fn before_land(&self, p: u8, land: From) -> Option<Action> {
         // --- axonil
-        if self.any.burn { if let Some(a) = self.heat_first(p) { return Some(a) } }
-        let landfall = |c: CardId| self.def(c).r.trig.iter().any(|t| t.on == Ev::Enter && t.f.0.iter().any(|f| f.types & LAND != 0));
+        if self.any.burn { if let Some(a) = self.heat_first(p, land) { return Some(a) } }
+        // (not one that hurts whoever plays the land: Zo-Zu)
+        let hurts = |t: &Trig| matches!(t.fx.first(), Some(Fx::Damage { to: Sel::ItsController, .. }));
+        let landfall = |c: CardId| self.def(c).r.trig.iter().any(|t| t.on == Ev::Enter && !hurts(t) && t.f.0.iter().any(|f| f.types & LAND != 0));
         if !self.pl[p as usize].hand.iter().any(|&c| landfall(c)) { return None }
         let acts = self.actions(p, false).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).map_or(false, landfall))).collect();
         self.ranked(p, acts).first().filter(|r| r.0 > EPS).map(|r| r.1)
@@ -1743,7 +1749,7 @@ impl Game {
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
             if let Some(f) = self.pick_land(p).filter(|_| !self.lands_wait(p)) {
-                if let Some(a) = self.before_land(p).or_else(|| self.before_bounce_land(p, f)) {
+                if let Some(a) = self.before_land(p, f).or_else(|| self.before_bounce_land(p, f)) {
                     self.act(p, a);
                     continue;
                 }
@@ -1916,7 +1922,7 @@ impl Game {
             if done == Some(p) { continue }
             if self.is_human(p) { self.human_end(p); continue }
             for _ in 0..5 {
-                if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0 && !self.free_end_step(p)) { break }
+                if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0 && !self.free_end_step(p) && !self.free_burn(p)) { break }
                 let mut acts = self.actions(p, true);
                 if self.any.voltron { acts.retain(|&a| self.patience(p, a).is_none()) }
                 acts.retain(|&a| !self.grave_waits(p, a));
@@ -1942,6 +1948,8 @@ impl Game {
         let mut out = self.attacks_now();
         // --- sephiroth
         if self.any.cells { self.attacks_as_sevens(&mut out) }
+        // --- axonil
+        if self.any.burn && self.led_by_heat(self.active) { for o in self.last_blows(self.active) { if !out.contains(&o) { out.push(o) } } }
         out
     }
     pub(crate) fn attacks_now(&self) -> Vec<Vec<(u32, u8)>> {

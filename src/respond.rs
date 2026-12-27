@@ -101,13 +101,13 @@ impl Game {
             let Action::Cast(From::Hand(h), _) = a else {
                 let (price, by) = (self.price(a), self.source_card(a));
                 self.act(q, a);
-                if self.over { return None }
+                if self.over || !self.pl[q as usize].alive { return None }
                 if self.buys_off(p, price, by) { continue }
                 return Some(true)
             };
             let k = self.pl[q as usize].hand[h];
             self.act(q, a);
-            if self.over { return None }
+            if self.over || !self.pl[q as usize].alive { return None }
             if !self.fizzled && self.veil_answers(p, k) { continue }
             if !self.fizzled && self.summer_answers(p) { return Some(false) }
             if !self.fizzled && !self.pays_off(q, k, p) { return Some(true) }
