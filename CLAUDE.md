@@ -145,6 +145,18 @@
     Not shown either way, left alone: his `value` 3 instead of 6 (+1.1 +- 2.3). Before his tuning 37.5 +- 2.1% in random pods, after it 39.4 +- 2.0% on fresh seeds.
   - Open: with Leyline, Teferi or the Phantom out he doesn't save edict creatures for the others' turns; Dress Down is only cast for its card; counterspells are stuck in hand at the end of 34 to 55% of the games they were
     drawn in; an attack with every Rat leaves no blockers. Karn's -2 is left out on the owner's word.
+- Ojer Axonil (`src/axonil.rs`; all of it goes by `any.burn`): every damage to a player passes `dmg_player`, and there `raise_for` makes it his power (after what doubles or adds: the player who is dealt it
+  orders the replacements, so doubling first is worth less to him); `raised` is the same as a question, for the pilot. `burnt` counts noncombat damage (`scorched`: by player, `seared`: by red sources, for the Temple) and
+  emits `Ev::Burnt`. Lands that hurt who taps them (`Rules::barbs`: Manabarbs, Burning Earth): `pricks` says how much, `prick` deals it; whatever taps a land for mana has to call it. `barbed` / `lensed` are set by `refresh`,
+  so that a table without them pays nothing. `Ev::Main2` comes at the start of each second main phase (Neheb). `Rules::burns` is only a hint: damage events per round and opponent; it doesn't set `any.burn`.
+  - He dies: `as_temple` asks his owner; `Fx::Reborn` brings him back as the Temple of Power, `Fx::TurnBack` turns it. The pilot takes him to the command zone every time.
+  - Pilot: `fury` tries whole lines (first what raises his power, then the most damage for its mana) against its usual best play; `heat_first`: he and his Auras before the land that burns; pings last in the turn, without him in the last end step
+    (`ping_later`), in answer to his removal at once (`last_burns`); `dusk`: who dies in the next upkeep or draw step counts as out; `awaken`: four damage, then the Temple.
+  - `Rules::surcharge`: so much more generic mana unless the other cost is paid (Redirect Lightning).
+  - Measured (paired games in random pods, 95%): the command zone instead of the Temple +1.9 +- 1.0 (2,000; before it +3.0 +- 1.5 in 1,200), against a pilot that plays for the Temple (`awaken`) still +0.7 +- 0.9 (2,400);
+    `dusk` +0.7 +- 0.6 (2,400). `fury` weighed against the usual play and not only for a kill: +1.0 +- 1.7 and +0.4 (not shown, kept because it is the order one plays in). No difference: The Irencrag always as Everflame
+    (+0.1 +- 0.6), pings in the own turn instead of the last end step (0.0 +- 0.5). Dropped: a value for what his power adds to the engines, -2.9 +- 1.5.
+    Not shown either: `value` 6 or 9 instead of 3 for Pyrohemia (+0.2, +0.1 +- 0.5), more for Manabarbs, Burning Earth and Spellshock (+1.1 +- 0.8 on one block, -0.1 +- 0.7 on the next).
 - Sephiroth (`src/sephiroth.rs`; what has to be looked for goes by `any.cells`): `MODIFIED` is a keyword bit that `refresh` sets last (`modify`: a counter of any kind, Equipment, an Aura of the controller's own), so a filter can ask for
   `modified`; `Fx::Cells` fixes the set of creatures as it resolves. With `any.cells` the triggers of an attack go by `attack_rank`: counters first, then what counts modified creatures, then his, then what untaps them.
   `Player::rests`: the commander lies in the graveyard by its owner's choice (`Rules::rests`); `strays_home` leaves it there, and `rises` / `last_rise` bring it back at the end of the turn before one's own, or when a modified creature

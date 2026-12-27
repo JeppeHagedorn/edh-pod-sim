@@ -642,13 +642,15 @@ fn a_bend_saves_him() {
     for (bend, lands) in [("Bolt Bend", 1), ("Redirect Lightning", 3)] {
         let mut t = s(lands);
         let a = hot(&mut t);
+        t.put(0, "Lobber Crew", 1);
+        t.put(0, "Impact Tremors", 1);
         let g = t.put(1, "Tectonic Giant", 1);
-        t.put(1, M, 3);
+        t.put(1, M, 4);
         t.hand(0, bend);
-        t.hand(1, "Chaos Warp");
+        t.hand(1, "Skred");
         t.0.active = 1;
-        t.0.act(1, Action::Cast(From::Hand(0), 1));
+        t.0.act(1, Action::Cast(From::Hand(0), 0));
         t.0.settle();
-        assert!(t.0.idx(a).is_some() && t.0.idx(g).is_none(), "{bend}");
+        assert!(t.0.idx(a).is_some() && t.0.idx(g).is_none() && t.0.pl[0].hand.is_empty(), "{bend}");
     }
 }
