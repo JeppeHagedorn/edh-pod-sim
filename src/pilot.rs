@@ -106,6 +106,8 @@ impl Game {
         if k & (HEXPROOF | SHROUD) != 0 { v += 0.8 }
         if k & VIGILANCE != 0 { v += 0.05 * p }
         if k & CANT_BLOCK != 0 { v -= 0.5 }
+        // --- sephiroth (a shield counter saves it once, and modifies it)
+        if self.any.cells && m.shields > 0 { v += 0.5 }
         if k & PRO_CREATURES != 0 { v += 1.0 }
         if m.aprot != 0 { v += self.guard_value(i, p) }
         if m.noted.is_some() { v += self.noted_spell(m) }
@@ -1259,7 +1261,8 @@ impl Game {
                     Some(Fx::Mirror) => full || !self.end_step || self.opps(self.active).first() == Some(&p),
                     // a shield: for a fight, or in answer to removal
                     Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(), _ => true };
-                if a.combat || !useful || (instant && a.sorcery) { continue }
+                // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
+                if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0)) || !useful || (instant && a.sorcery) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=if full { MOST } else { 8 }).collect() }
                 if a.cost.ex { xs = (1..=q.energy.min(if full { 60 } else { 12 })).collect() }
@@ -1323,7 +1326,9 @@ impl Game {
         if !instant {
             best.sort_by(|a, b| b.0.total_cmp(&a.0));
             for m in self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.equip.is_some()) {
-                for (_, t) in best.iter().take(if full { usize::MAX } else { 3 }) {
+                // --- sephiroth (and the best that aren't modified yet)
+                let plain: Vec<(f32, u32)> = if self.any.cells && !full && m.attached == 0 && self.arms(p, m.card) { best.iter().skip(3).filter(|b| self.idx(b.1).is_some_and(|i| self.bf[i].kw & MODIFIED == 0)).take(2).copied().collect() } else { vec![] };
+                for (_, t) in best.iter().take(if full { usize::MAX } else { 3 }).chain(&plain) {
                     let a = Action::Equip(m.id, *t);
                     if self.legal(p, a) { out.push(a) }
                 }
@@ -1516,7 +1521,7 @@ impl Game {
         if self.any.notes && self.notes_now(p, a) { return true }
         // an equipment that is a creature by itself: is it better on another one this turn?
         let good = |c: CardId| match a {
-            Action::Equip(..) => self.bf.len() <= BIG && self.def(c).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some()),
+            Action::Equip(..) => self.bf.len() <= BIG && (self.def(c).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some()) || self.any.cells && self.arms(p, c)),
             _ => self.def(c).r.overrun || self.awaited(p, c) || matches!(a, Action::Cast(..)) && self.starts_loop(p, c),
         };
         let dash = |c: CardId| matches!(a, Action::Cast(_, 1)) && self.def(c).r.other.as_ref().is_some_and(|k| k.dash);

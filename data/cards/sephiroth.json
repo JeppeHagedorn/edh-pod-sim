@@ -20,7 +20,7 @@
 "Borrowed Knowledge": {"pick_one": [[{"do": "knowledge"}], [{"do": "knowledge", "same": true}]], "value": 2.5},
 "Captain Lannery Storm": {"trig": [{"on": "attack_self", "do": [{"do": "token", "name": "Treasure"}]}, {"on": "token_sacrificed", "f": "Treasure you", "do": [{"do": "pump", "p": 1}]}], "value": 2},
 "Dawn Charm": {"trick": true, "pick_one": [[{"do": "fog"}], [{"do": "regenerate", "f": "creature you"}]], "mode_words": ["Prevent all combat damage this turn", "Regenerate a creature"], "value": 1.6, "note": "the third mode (counter a spell that targets you) is missing", "play": "only in combat, after blocks, and never for another player's creature"},
-"Deflecting Palm": {"trick": true, "spell": [{"do": "palm"}], "value": 1.8, "play": "only against a creature that attacks, after blocks; never against a spell"},
+"Deflecting Palm": {"trick": true, "spell": [{"do": "palm"}], "value": 1.8, "play": "against a creature that attacks, after blocks, or a spell or ability that deals 3 damage or more (or would kill)"},
 "Eagles of the North": {"overrun": true, "cycle": "{1}", "cycle_to": "Plains", "trig": [{"on": "enter_self", "do": [{"do": "pump", "p": 1, "kw": "first_strike", "to": "each creature you"}]}]},
 "Enduring Innocence": {"trig": [{"on": "enter", "f": "creature you other power<=2", "once": true, "do": [{"do": "draw"}]}, {"on": "die_self", "do": [{"do": "return_husk"}]}], "value": 3},
 "Erode": {"needs": "#creature opp + #planeswalker opp >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "creature opp | planeswalker opp"}, {"do": "as", "who": "its_controller", "fx": [{"do": "search", "f": "basic land", "to": "battlefield", "tapped": true}]}]},
@@ -60,7 +60,7 @@
 "Wear": {"split": true, "colors": "W", "value": 2, "needs": "#artifact opp + #enchantment opp >= 1", "spree": [{"cost": "{1}{R}", "do": [{"do": "remove", "how": "destroy", "to": "artifact opp"}]}, {"cost": "{W}", "do": [{"do": "remove", "how": "destroy", "to": "enchantment opp"}]}], "note": "its mana value in hand is 2 instead of 3; each half is red and white"},
 "Welcoming Vampire": {"trig": [{"on": "enter", "f": "creature you other power<=2", "once": true, "do": [{"do": "draw"}]}], "value": 3},
 "Windbrisk Heights": {"tapped": true, "mana": [{"n": 1, "c": "W"}], "trig": [{"on": "enter_self", "do": [{"do": "hideaway", "n": 4}]}], "act": [{"cost": "{W}", "tap": true, "if": "raiders >= 3", "do": [{"do": "play_hidden"}]}]},
-"Zack Fair": {"counters": 1, "act": [{"cost": "{1}", "sac": true, "combat": true, "do": [{"do": "hand_on"}]}], "value": 0.8, "play": "sacrificed only in combat, after blocks"},
+"Zack Fair": {"counters": 1, "act": [{"cost": "{1}", "sac": true, "combat": true, "do": [{"do": "hand_on"}]}], "value": 0.8, "play": "sacrificed only in combat, after blocks, or in answer to what is about to destroy another creature"},
 
 "Cosmogrand Zenith": {"trig": [{"on": "cast", "f": "you", "if": "second_spell", "do": [{"do": "choose", "of": [[{"do": "token", "name": "Human Soldier 1/1", "n": 2}], [{"do": "counters", "to": "each creature you"}]]}]}], "value": 3},
 "Costume Closet": {"overrun": true, "counters": 2, "act": [{"tap": true, "plus": 1, "sorcery": true, "do": [{"do": "mark", "f": "creature you", "fx": [{"do": "counters", "to": "it"}]}]}], "trig": [{"on": "leave", "f": "creature you modified", "do": [{"do": "counters"}]}], "value": 1.8, "note": "the counter is removed as a cost, not moved on resolution"},

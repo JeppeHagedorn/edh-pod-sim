@@ -727,3 +727,233 @@ fn games_with_sephiroth_are_sound() {
     conserved(["sephiroth", "sephiroth", "shigeki", "satya"], 40..46);
     conserved(["cuts", "xyris", "sephiroth", "giada"], 60..68);
 }
+
+// ---- repairs
+use super::seat::seated;
+/// Player 1 casts this spell in its main phase.
+fn theirs(t: &mut T, name: &str) {
+    (t.0.active, t.0.phase) = (1, Phase::Main1);
+    t.hand(1, name);
+    let h = t.0.pl[1].hand.len() - 1;
+    t.0.act(1, Action::Cast(From::Hand(h), t.0.def(t.0.pl[1].hand[h]).plain_x().min(t.0.def(t.0.pl[1].hand[h]).r.pick_one.len() as i32)));
+    t.0.settle();
+}
+fn resting(t: &mut T) { let c = t.c(S); t.0.pl[0].gy.push(c); t.0.pl[0].rests = true; }
+fn hint(t: &T) -> Option<crate::human::Move> { t.0.human.as_ref().unwrap().ask.as_ref().map(|a| a.hint()) }
+#[test]
+fn a_doomed_creature_brings_him_back_by_the_hint() {
+    // what the pilot does is the person's hint
+    for person in [false, true] {
+        let mut t = s(3);
+        t.put(1, "Swamp", 4);
+        let v = t.put(0, "Grenzo, Havoc Raiser", 1);
+        add(&mut t, v, 1);
+        resting(&mut t);
+        if person { seated(&mut t, &[]) }
+        theirs(&mut t, "Go for the Throat");
+        if person { assert_eq!(hint(&t), Some(crate::human::Move::Act(1))) } else { assert_eq!((t.n(0, S), t.0.idx(v)), (1, None)) }
+    }
+}
+#[test]
+fn minus_five_is_answered_too() {
+    let mut t = s(3);
+    let v = t.put(0, "Grenzo, Havoc Raiser", 1);
+    add(&mut t, v, 1);
+    resting(&mut t);
+    t.0.active = 1;
+    t.0.enter(t.c("The Mightstone and Weakstone"), 1, 1, 0, false, false, None);
+    t.0.settle();
+    assert_eq!((t.n(0, S), t.0.idx(v)), (1, None));
+}
+#[test]
+fn krenko_attacks_as_a_seven() {
+    for modified in [false, true] {
+        let mut t = s(0);
+        let c = t.put(0, S, 1);
+        let k = t.put(0, "Krenko, Tin Street Kingpin", 1);
+        if modified { add(&mut t, k, 1) }
+        t.hit(&[(c, 1), (k, 2)]);
+        assert_eq!(t.n(0, "Goblin 1/1"), if modified { 9 } else { 8 });
+    }
+}
+#[test]
+fn vincents_counter_comes_first() {
+    let mut t = s(0);
+    let v = t.put(0, "Vincent, Vengeful Atoner", 1);
+    add(&mut t, v, 3);
+    t.hit(&[(v, 1)]);
+    assert_eq!((t.life(1), t.life(2), t.life(3), t.pt(v)), (34, 34, 34, (7, 7)));
+}
+#[test]
+fn gear_goes_on_an_attacker() {
+    for (gear, lands) in [("Pip-Boy 3000", 2), ("Explorer's Scope", 1), ("Glimmer Lens", 2)] {
+        let mut t = s(lands);
+        t.put(0, S, 1);
+        t.put(0, "Loyal Warhound", 2);
+        t.put(0, gear, 1);
+        t.0.main_phase();
+        assert!(t.0.bf.iter().any(|m| m.attached != 0), "{gear}");
+    }
+}
+#[test]
+fn the_ox_is_not_tapped_for_mana() {
+    let mut t = s(3);
+    let b = t.put(0, "Restless Bivouac", 1);
+    t.0.act(0, Action::Ability(b, 0, 0));
+    t.0.settle();
+    t.hand(0, "Swiftblade Vindicator");
+    t.hand(0, "Zack Fair");
+    assert_eq!(t.0.mana_available(0), 0);
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(1), 1)));
+    // after combat, or for a person, it is a land like any other
+    t.0.phase = Phase::Main2;
+    assert!(t.0.legal(0, Action::Cast(From::Hand(1), 1)));
+    t.0.phase = Phase::Main1;
+    seated(&mut t, &[]);
+    assert!(t.0.legal(0, Action::Cast(From::Hand(1), 1)));
+    // (in the copies that try it as well; but it isn't the hint)
+    assert!(t.0.probe().legal(0, Action::Cast(From::Hand(1), 1)) && t.0.probe().probe().legal(0, Action::Cast(From::Hand(1), 1)));
+    assert!(!t.0.legal_without_it(0, Action::Cast(From::Hand(1), 1)));
+}
+#[test]
+fn lands_that_all_became_creatures_still_make_mana() {
+    let mut t = T::of("shigeki");
+    t.0.drop_triggers();
+    t.put(0, "Forest", 9);
+    t.hand(0, "Rude Awakening");
+    t.0.act(0, Action::Cast(From::Hand(0), 1));
+    t.0.settle();
+    // (8 are tapped for it, the ninth in response)
+    assert_eq!(t.0.mana_available(0), 10);
+}
+#[test]
+fn zack_gives_himself_for_another() {
+    for person in [false, true] {
+        let mut t = s(1);
+        t.put(1, "Swamp", 4);
+        let c = t.put(0, S, 1);
+        let z = t.put(0, "Zack Fair", 1);
+        add(&mut t, z, 1);
+        if person { seated(&mut t, &[]) }
+        theirs(&mut t, "Go for the Throat");
+        if person { assert_eq!(hint(&t), Some(crate::human::Move::Act(1))); continue }
+        assert_eq!((t.0.idx(c).is_some(), t.0.idx(z)), (true, None));
+        assert_eq!(counters(&t, c), 2);
+    }
+    // from exile he saves nobody
+    let mut t = s(1);
+    t.put(1, "Plains", 4);
+    let c = t.put(0, S, 1);
+    let z = t.put(0, "Zack Fair", 1);
+    theirs(&mut t, "Swords to Plowshares");
+    assert_eq!((t.0.idx(c), t.0.idx(z).is_some()), (None, true));
+}
+#[test]
+fn combat_abilities_for_a_person_at_any_time() {
+    let mut t = s(6);
+    let z = t.put(0, "Zack Fair", 1);
+    let h = t.put(0, "Sunhome, Fortress of the Legion", 1);
+    let (a, b) = (Action::Ability(z, 0, 0), Action::Ability(h, 0, 0));
+    let v = t.0.actions(0, false);
+    assert!(!v.contains(&a) && !v.contains(&b));
+    seated(&mut t, &[]);
+    let v = t.0.actions(0, false);
+    assert!(v.contains(&a) && v.contains(&b));
+    // but they alone don't keep the main phase open, nor are they the hint
+    t.0.human_main(0);
+    assert!(!t.0.over);
+    t.hand(0, COMPANION);
+    t.0.human_main(0);
+    let Some(crate::human::Ask::Act { choices, .. }) = &t.0.human.as_ref().unwrap().ask else { panic!() };
+    assert!(choices.len() >= 4);
+}
+#[test]
+fn sunhome_before_combat() {
+    let t = other("sephiroth", "gets the ability", &[COMPANION], |t| {
+        t.0.pl[0].hand.clear();
+        t.put(0, "Plains", 2);
+        t.put(0, "Mountain", 2);
+        t.put(0, COMPANION, 1);
+        t.put(0, "Loyal Warhound", 1);
+        let h = t.put(0, "Sunhome, Fortress of the Legion", 1);
+        t.0.act(0, Action::Ability(h, 0, 0));
+        t.0.settle();
+    });
+    assert!(t.0.bf.iter().any(|m| m.card == t.c(COMPANION) && m.kw & DOUBLE != 0));
+}
+#[test]
+fn palm_against_a_spell() {
+    for (life, person) in [(4, false), (4, true), (40, false)] {
+        let mut t = s(2);
+        t.put(1, "Mountain", 4);
+        t.0.pl[0].life = life;
+        t.hand(0, "Deflecting Palm");
+        if person { seated(&mut t, &[]) }
+        // (at the player: nothing else to shoot at)
+        let v = t.0.card_view(t.c("Ghostfire Slice"), 1);
+        t.0.active = 1;
+        t.0.dmg_player(0, 4, &v, false);
+        if person { assert_eq!(hint(&t), Some(crate::human::Move::Act(1))); continue }
+        assert_eq!((t.life(0), t.life(1)), if life == 4 { (4, 36) } else { (36, 40) });
+    }
+}
+#[test]
+fn stonecoil_is_protected_from_its_own_side() {
+    let mut t = s(2);
+    let c = t.put(0, S, 1);
+    add(&mut t, c, 1);
+    let st = t.0.enter(t.c("Stonecoil Serpent"), 0, 0, 3, false, false, None);
+    t.0.drop_triggers();
+    let i = t.0.idx(st).unwrap();
+    let red_white = db().cards[t.c(S) as usize].colors;
+    assert!(!t.0.targetable_as(i, 0, Some((red_white, CREATURE))) && t.0.targetable_as(i, 0, Some((1, CREATURE))));
+    assert!(!t.0.targetable_as(i, 1, Some((red_white, INSTANT))) && t.0.targetable_as(i, 1, Some((4, INSTANT))));
+    t.0.phase = Phase::Combat;
+    let (src, fx) = (t.0.view(t.0.idx(c).unwrap()), &db().cards[t.c(S) as usize].r.trig[0].fx);
+    let mut ctx = t.0.ctx(0, src);
+    t.0.run(fx, &mut ctx);
+    assert_eq!(t.0.bf[t.0.idx(st).unwrap()].cells, 0);
+    // (it is modified by its counters all the same)
+    assert_eq!(t.pt(st), (10, 8));
+}
+#[test]
+fn without_its_target_nothing_of_it_happens() {
+    // the person aims at a creature of somebody else, who makes it hexproof in response
+    for answer in [false, true] {
+        let t = other("sephiroth", "cell counter", &["Lathliss, Dragon Queen"], |t| {
+            t.0.pl[0].hand.clear();
+            let c = t.put(0, S, 1);
+            let v = t.put(0, COMPANION, 1);
+            add(t, v, 1);
+            t.put(1, "Lathliss, Dragon Queen", 1);
+            t.put(1, "Forest", 3);
+            if answer { t.hand(1, "Tamiyo's Safekeeping") }
+            t.0.phase = Phase::Combat;
+            let (src, fx) = (t.0.view(t.0.idx(c).unwrap()), &db().cards[t.c(S) as usize].r.trig[0].fx);
+            let mut ctx = t.0.ctx(0, src);
+            t.0.run(fx, &mut ctx);
+        });
+        let v = t.0.bf.iter().find(|m| m.card == t.c(COMPANION)).unwrap();
+        assert_eq!((v.p, v.t), if answer { (2, 2) } else { (8, 6) });
+    }
+}
+#[test]
+fn a_snapshot_names_the_counters() {
+    let mut t = s(0);
+    let v = t.put(0, COMPANION, 1);
+    let i = t.0.idx(v).unwrap();
+    (t.0.bf[i].cells, t.0.bf[i].shields, t.0.bf[i].ckw) = (1, 2, FLYING);
+    let snap = t.0.snap();
+    assert_eq!(snap.bf.iter().find(|m| m.0 == v).unwrap().14, "cell, 2 shield, flying");
+}
+#[test]
+fn diamond_city_shields_a_creature() {
+    let mut t = s(0);
+    let d = t.put(0, "Diamond City", 1);
+    let i = t.0.idx(d).unwrap();
+    t.0.bf[i].shields = 1;
+    let v = t.put(0, "Swiftblade Vindicator", 1);
+    t.0.pl[0].newcomers = 2;
+    t.0.main_phase();
+    assert!(kw(&t, v) & MODIFIED != 0 && t.0.bf[t.0.idx(v).unwrap()].shields == 1);
+}

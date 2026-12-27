@@ -88,7 +88,7 @@ impl Game {
         true
     }
     pub(super) fn go(&mut self, i: usize, how: How) {
-        if how == How::Destroy && self.regenerates(i) { return }
+        if how == How::Destroy && (self.bf[i].kw & INDESTRUCTIBLE != 0 || self.regenerates(i)) { return }
         self.leave(i, how)
     }
     /// Life for the ward that other permanents give this one.

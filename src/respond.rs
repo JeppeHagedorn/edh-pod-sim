@@ -373,6 +373,8 @@ impl Game {
     }
     /// One of the plays of `last_uses` (a sacrifice or an ability of what goes), not one that saves it as a whole.
     fn is_last_use(&self, a: Action) -> bool {
+        // (Sephiroth's return from the graveyard is one too)
+        if self.rises(a) { return true }
         let Action::Ability(id, k, _) = a else { return false };
         !self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Blink | Fx::BounceOwn { .. } | Fx::Remove { how: How::Bounce, .. } | Fx::Shelter { .. })))
     }
@@ -588,8 +590,11 @@ impl Game {
     /// Of a person's choices (`Pass` first) those that a pilot would try: without every other X, sacrifice and target.
     fn brief(&self, q: u8, acts: &[Action]) -> Vec<Action> {
         let (all, few) = (self.actions(q, true), self.actions_of(q, true, false));
-        acts[1..].iter().copied().filter(|a| few.contains(a) || !all.contains(a)).collect()
+        acts[1..].iter().copied().filter(|a| few.contains(a) || !all.contains(a) || self.phase == Phase::Combat && self.for_combat(*a)).collect()
     }
+
+    /// An ability that is meant for combat ("combat" in the data): the pilot looks at it only there.
+    pub(crate) fn for_combat(&self, a: Action) -> bool { matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.combat)) }
 
     // ---- combat
     /// Does this play change the fight? (Tried on a copy: other players' creatures, the person's own fighters, a new blocker.)
@@ -600,7 +605,7 @@ impl Game {
                 self.bf.iter().any(|a| a.attacking == Some(q) && self.may_block(&m, a))
             }),
             Action::Protect(..) | Action::Cast(_, SNEAK) => return true,
-            Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.combat) => return true,
+            _ if blocks.is_some() && self.for_combat(a) => return true,
             _ => {}
         }
         let mut g = self.probe();
@@ -636,7 +641,7 @@ impl Game {
                 if v.iter().any(|&a| (part || g.from_hand_now(a)) && g.stirs(q, a, blocks)) { v } else { vec![] }
             }, |g, acts| g.best_trick(q, blocks, g.brief(q, acts).into_iter().filter(|&a| !g.later_card(q, a)
                 // (the pilot keeps these for after blocks)
-                && !(blocks.is_none() && matches!(a, Action::Cast(f, x) if x == HALF || g.from_card(q, f).is_some_and(|c| g.def(c).r.trick)))).collect()).unwrap_or(Action::Pass));
+                && !(blocks.is_none() && (g.for_combat(a) || matches!(a, Action::Cast(f, x) if x == HALF || g.from_card(q, f).is_some_and(|c| g.def(c).r.trick))))).collect()).unwrap_or(Action::Pass));
             let Some(a) = a else { return };
             if q != p { say!(self, " {} during combat:", self.name(q)) }
             let before = self.stamp(q);
@@ -675,7 +680,7 @@ impl Game {
                 v.retain(|&a| !g.only_gives(a, !0));
                 let opens = |a: &Action| match *a {
                     Action::Cast(f, _) => g.from_card(p, f).is_some_and(|c| g.def(c).r.protect.0 == 0),
-                    Action::Ability(id, k, _) => last && g.idx(id).and_then(|i| g.act_at(i, k)).is_some_and(|a| a.sac_f.is_none()),
+                    Action::Ability(id, k, _) => last && g.idx(id).and_then(|i| g.act_at(i, k)).is_some_and(|a| a.sac_f.is_none() && !a.combat),
                     _ => true,
                 };
                 if v.iter().any(opens) { v } else { vec![] }

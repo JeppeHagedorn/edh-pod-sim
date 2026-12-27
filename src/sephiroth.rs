@@ -30,7 +30,14 @@ impl Game {
     }
     /// A counter of any kind.
     fn marked(m: &Perm) -> bool {
-        m.counters != 0 || m.charge > 0 || m.pairs > 0 || m.cells > 0 || m.stun > 0 || m.shields > 0 || m.age > 0 || m.ckw != 0 || m.finality
+        m.counters != 0 || m.charge > 0 || m.pairs > 0 || m.cells > 0 || m.stun > 0 || m.shields > 0 || m.age > 0 || m.ckw != 0 && !m.common || m.finality
+    }
+    /// The counters that a snapshot has no number for: "cell, shield".
+    pub(crate) fn other_counters(m: &Perm) -> String {
+        let mut v: Vec<String> = vec![];
+        for (n, what) in [(m.cells, "cell"), (m.shields, "shield"), (m.stun, "stun"), (m.finality as i32, "finality")] { if n > 0 { v.push(if n > 1 { format!("{n} {what}") } else { what.into() }) } }
+        if m.ckw != 0 && !m.common { v.extend((0..64).filter(|k| m.ckw >> k & 1 == 1).map(|k| keyword_name(1 << k).replace('_', " "))) }
+        v.join(", ")
     }
     /// A counter of p's choice comes off this permanent.
     fn uncount(&mut self, p: u8, i: usize) {
@@ -76,13 +83,29 @@ impl Game {
         self.relic = Some(Relic { id: m.id, counters: m.counters, charge: m.charge, cells: m.cells, stun: m.stun, shields: m.shields, ckw: m.ckw, finality: m.finality,
             gear: self.bf.iter().filter(|x| x.attached == m.id && !self.hot(x.card).aura).map(|x| x.id).collect() });
     }
+    /// Does this trigger look at its own creature's power (Krenko, Vincent)? Whatever makes that bigger goes first.
+    pub(super) fn sized(&self, q: &Pending) -> bool { q.idx < 32 && self.def(q.src.card).sized >> q.idx & 1 == 1 }
     /// The order in which the attacking player puts its triggers on the stack: counters first, then what counts modified creatures, then
-    /// Sephiroth, and last what untaps them.
-    pub(super) fn attack_rank(&self, q: &Pending) -> u8 {
+    /// Sephiroth, then what goes by its own power, and last what untaps them.
+    fn attack_rank(&self, q: &Pending) -> u8 {
         let Some(t) = self.def(q.src.card).r.trig.get(q.idx as usize) else { return 0 };
         let has = |ok: &dyn Fn(&Fx) -> bool| t.fx.iter().any(ok);
-        if has(&|f| matches!(f, Fx::Cells { .. })) { 4 } else if has(&|f| matches!(f, Fx::MoreCombats { .. } | Fx::ExtraCombat)) { 5 }
+        if has(&|f| matches!(f, Fx::Cells { .. })) { 4 } else if has(&|f| matches!(f, Fx::MoreCombats { .. } | Fx::ExtraCombat)) { 6 } else if self.sized(q) { 5 }
             else if has(&|f| matches!(f, Fx::Mark { fx, .. } if fx.iter().any(|f| matches!(f, Fx::Damage { .. })))) { 2 } else if self.pays_energy(q) { 1 } else { 0 }
+    }
+    pub(super) fn stack_attack(&mut self, p: u8) {
+        let mut l = std::mem::take(&mut self.queue);
+        l.sort_by_key(|q| self.attack_rank(q));
+        // Krenko, not modified yet, modifies himself if he goes first: the cell counter is then free for another creature
+        let first = |q: &Pending| self.sized(q) && self.idx(q.src.id).is_some_and(|i| self.bf[i].kw & MODIFIED == 0) && self.def(q.src.card).r.trig[q.idx as usize].fx.iter().any(|f| matches!(f, Fx::Counters { to: Sel::Src, .. }));
+        if self.depth == 0 && l.iter().any(|q| self.attack_rank(q) == 4) && l.iter().any(first) {
+            let mut early = l.clone();
+            early.sort_by_key(|q| if first(q) { 0 } else { self.attack_rank(q) });
+            self.queue = l.clone();
+            self.before_blocks = true;
+            if self.try_fight(p, 2, |g, k| if k == 1 { g.queue = early.clone() }) == 1 { l = early }
+        }
+        self.queue = l;
     }
 
     // ---- cards from library and graveyard into exile
@@ -176,6 +199,10 @@ impl Game {
             if !out.contains(&o) { out.push(o) }
         }
     }
+    /// Is this Equipment good for the attack itself: what its bearer brings by attacking, or that it is modified then?
+    pub(crate) fn arms(&self, p: u8, gear: CardId) -> bool {
+        self.def(gear).r.trig.iter().any(|t| t.on == Ev::Attack) || self.bf.iter().any(|m| m.ctrl == p && self.leads_sevens(m).is_some() && self.can_attack(m))
+    }
     /// A commander that waits in the graveyard.
     // (measured: modified creatures worth something for his next attack: no gain)
     pub(crate) fn sephiroth_value(&self, p: u8) -> f32 {
@@ -195,6 +222,30 @@ impl Game {
         self.dmg_player(src.ctrl, n, &v, false);
         say!(self, "    {} deals {n} to {} (life {})", self.def(by).name, self.name(src.ctrl), self.pl[src.ctrl as usize].life);
         true
+    }
+    /// A spell or ability is about to deal n damage to q: Deflecting Palm in answer to it? (Attackers are dealt with in combat.)
+    pub(super) fn palm_answer(&mut self, q: u8, n: i32, src: &View) {
+        if src.ctrl == q || self.split_second() || self.pl[q as usize].palms.iter().any(|x| self.palm_for(x, src)) { return }
+        let life = self.pl[q as usize].life;
+        // (not a question for each point)
+        if n < life && n < 3 { return }
+        let hand = &self.pl[q as usize].hand;
+        let Some(a) = (0..hand.len()).filter(|&k| matches!(self.def(hand[k]).r.spell.first(), Some(Fx::Palm))).map(|k| Action::Cast(From::Hand(k), self.def(hand[k]).plain_x())).find(|&a| self.legal(q, a)) else { return };
+        let good = |g: &Game| {
+            let lost = |p: u8| { let l = g.pl[p as usize].life; crate::pilot::life_value(l) - crate::pilot::life_value(l - n) };
+            n >= life || lost(q) + g.weights(q)[src.ctrl as usize] * lost(src.ctrl) > 2.5
+        };
+        if self.is_human(q) {
+            let title = format!("{} of {} would deal {n} damage to you", self.def(src.card).name, self.name(src.ctrl));
+            if self.human_answer(q, &title, Some(src.card), true, |_| vec![a], |g, _| if good(g) { a } else { Action::Pass }).is_none() { return }
+        } else if !good(self) { return }
+        let was = (self.force.take(), self.doom, self.hurt, self.sweep, self.src_of, self.by_spell, self.by_colors, self.human.as_ref().and_then(|h| h.by));
+        say!(self, "  {} responds:", self.name(q));
+        self.palm_at = Some((src.id, src.card));
+        self.act(q, a);
+        self.palm_at = None;
+        (self.force, self.doom, self.hurt, self.sweep, self.src_of, self.by_spell, self.by_colors) = (was.0, was.1, was.2, was.3, was.4, was.5, was.6);
+        if let Some(h) = &mut self.human { h.by = was.7 }
     }
     fn palm_for(&self, x: &(u32, CardId, CardId), src: &View) -> bool { if x.0 != 0 { x.0 == src.id } else { src.id == 0 && x.1 == src.card } }
     /// The combat damage that is prevented so: it hits nobody, and is dealt back after the rest.
@@ -275,6 +326,8 @@ impl Game {
                     few.get(k).and_then(|&x| g.idx(x))
                 });
                 let on = i.and_then(|i| self.targeted(i, me)).map(|i| self.bf[i].id);
+                // (its only target is no longer one, or the ward wasn't paid: nothing of it happens)
+                if self.over || i.is_some() && on.is_none() { return }
                 if let Some(i) = on.and_then(|x| self.idx(x)) { say!(self, "    a cell counter on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl)) }
                 self.seven(me, *pt, on);
                 say!(self, "    {} modified creatures are {}/{}", self.bf.iter().filter(|m| m.ctrl == me && m.types & CREATURE != 0 && m.kw & MODIFIED != 0).count(), pt[0], pt[1]);
@@ -309,6 +362,11 @@ impl Game {
                 let show = |_: &Game, k: usize| if k < spells.len() { Pick::Card(spells[k].0) } else { Pick::Perm(perms[k - spells.len()]) };
                 let n = spells.len() + perms.len();
                 if n == 0 { return }
+                if let Some((id, card)) = self.palm_at.take() {
+                    say!(self, "    the next damage of {} to {} is prevented", self.def(card).name, self.name(me));
+                    self.pl[me as usize].palms.push((id, card, c.src.card));
+                    return
+                }
                 let k = self.ask_by(me, "Prevent the next damage of which source?", about, n, show, |g| {
                     // the attacker that would hit hardest; else a spell of somebody else, else the biggest creature
                     let hits = |i: usize| hits_for(&g.bf[i]) * if g.bf[i].kw & TRAMPLE == 0 && g.fights.iter().any(|f| f.0 == g.bf[i].id) { 0 } else { 1 };
@@ -365,6 +423,9 @@ impl Game {
                 let gear: Vec<u32> = r.gear.iter().copied().filter(|&e| self.idx(e).is_some()).collect();
                 let i = self.choose_perm(me, "Which creature gets its counters and is indestructible?", about, false, of, |g| {
                     let few = g.mark_few(&you, c);
+                    // (in answer to what would destroy a creature: that one)
+                    let about_to = few.iter().copied().filter(|x| g.dying.contains(x)).filter_map(|x| g.idx(x)).max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)));
+                    if about_to.is_some() { return about_to }
                     let k = g.try_fight(me, few.len(), |h, k| hand(h, few[k], gear.first().copied()));
                     few.get(k).and_then(|&x| g.idx(x))
                 });

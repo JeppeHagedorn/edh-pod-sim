@@ -18,6 +18,7 @@ pub const PERMANENT: u8 = LAND | CREATURE | ARTIFACT | ENCHANTMENT | PLANESWALKE
 macro_rules! keywords { ($($n:ident $s:literal $i:expr),* $(,)?) => {
     $(pub const $n: u64 = 1 << $i;)*
     pub fn keyword(s: &str) -> Option<u64> { match s { $($s => Some($n),)* _ => None } }
+    pub fn keyword_name(k: u64) -> &'static str { match k { $($n => $s,)* _ => "keyword" } }
     // no two keywords with the same bit
     const _: () = assert!((0u64 $(+ (1u64 << $i))*).count_ones() == 0 $(+ { let _ = $n; 1 })*);
 }}
@@ -2732,6 +2733,8 @@ pub struct Card {
     pub kw: u64,
     pub r: Rules,
     pub trig_mask: u64,
+    /// bit k: its k-th trigger looks at its own power as it resolves
+    pub sized: u32,
     pub gy: bool,
     pub engine: f32,
     /// lands that its own sacrifice puts onto the battlefield (Wayfarer's Bauble)
@@ -3326,6 +3329,7 @@ impl Db {
         let kw = if r.levels > 0 { 0 } else { kw } | r.kw.0;
         let colors = colors | COLORS.iter().enumerate().filter(|(_, c)| r.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
         if kw & CHANGELING != 0 { subs = u128::MAX }
+        let sized = r.trig.iter().enumerate().filter(|(_, t)| format!("{:?}", t.fx).contains("SrcPower")).fold(0, |a, (k, _)| a | 1 << k);
         let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1 << t.on as u32);
         let gy = r.retrace || r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.disturb.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
         let mut e = 0.0;
@@ -3367,7 +3371,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }

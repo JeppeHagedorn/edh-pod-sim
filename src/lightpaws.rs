@@ -68,6 +68,8 @@ impl Game {
     pub fn guarded(&self, i: usize, colors: u8, types: u8) -> bool {
         let m = &self.bf[i];
         (m.aprot | m.tprot) & seen_as(colors) != 0 || m.kw & PRO_CREATURES != 0 && types & CREATURE != 0
+            // --- sephiroth (from multicolored: its controller's own sources as well)
+            || colors.count_ones() > 1 && self.any.cells && !m.blank && self.def(m.card).r.prot_from.as_ref().is_some_and(|f| f.0.iter().any(|f| f.multi))
     }
     /// May this Aura be attached to permanent j (targeting aside)?
     pub fn wearable(&self, q: &Equip, j: usize, p: u8) -> bool {
