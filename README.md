@@ -37,7 +37,7 @@ Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral ne
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra and Magar in 4, Wort, Loki, Gornog, Jon Irenicus and Sephiroth in 3, Sidisi 3 at most, Alexios, Brago and Vren 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar and Vren in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -89,7 +89,7 @@ node tools/check_brackets.mjs # brackets on the built page (Playwright)
 ```
 
 ## Web page
-https://jeppehagedorn.github.io/edh-pod-sim/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
+https://edh.wouh.me/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
 winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Every push publishes it (`.github/workflows/pages.yml`).
 ```
 python3 tools/build_site.py && python3 -m http.server -d site    # local copy (needs the wasm32-unknown-unknown target)

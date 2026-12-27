@@ -269,16 +269,6 @@
     "bin"
    ]
   },
-  "Diamond City": {
-   "feeds": [
-    "modified",
-    "shield"
-   ],
-   "needs": [
-    "enter",
-    "wide"
-   ]
-  },
   "Eagles of the North": {
    "feeds": [
     "discard",
@@ -308,16 +298,6 @@
     "bin"
    ]
   },
-  "Explorer's Scope": {
-   "feeds": [
-    "modified",
-    "artifact",
-    "mana"
-   ],
-   "needs": [
-    "combat"
-   ]
-  },
   "Faithless Looting": {
    "feeds": [
     "discard",
@@ -325,15 +305,6 @@
    ],
    "needs": [
     "bin"
-   ]
-  },
-  "Farewell": {
-   "feeds": [
-    "clear",
-    "exile"
-   ],
-   "needs": [
-    "mana"
    ]
   },
   "Fear of Missing Out": {
@@ -493,17 +464,6 @@
     "behind"
    ]
   },
-  "Mentor of the Meek": {
-   "feeds": [
-    "small",
-    "enter"
-   ],
-   "needs": [
-    "enter",
-    "wide",
-    "mana"
-   ]
-  },
   "Mikaeus, the Lunarch": {
    "feeds": [
     "modified",
@@ -528,11 +488,6 @@
    ]
   },
   "Mountain": {},
-  "Myriad Landscape": {
-   "feeds": [
-    "mana"
-   ]
-  },
   "Ornithopter of Paradise": {
    "feeds": [
     "small",
@@ -749,11 +704,6 @@
     "wide"
    ]
   },
-  "Tocasia's Welcome": {
-   "needs": [
-    "enter"
-   ]
-  },
   "Tragic Arrogance": {
    "feeds": [
     "clear"
@@ -823,14 +773,6 @@
     "enter"
    ]
   },
-  "Windbrisk Heights": {
-   "feeds": [
-    "exile"
-   ],
-   "needs": [
-    "wide"
-   ]
-  },
   "Zack Fair": {
    "feeds": [
     "modified",
@@ -842,6 +784,72 @@
    ],
    "needs": [
     "modified"
+   ]
+  },
+  "Blasphemous Act": {
+   "feeds": [
+    "clear",
+    "bin"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Practiced Offense": {
+   "feeds": [
+    "modified",
+    "all",
+    "double",
+    "life",
+    "bin"
+   ],
+   "needs": [
+    "wide",
+    "discard"
+   ]
+  },
+  "Lightning Greaves": {
+   "feeds": [
+    "modified",
+    "haste",
+    "shield",
+    "artifact"
+   ]
+  },
+  "Thundering Raiju": {
+   "feeds": [
+    "modified",
+    "haste"
+   ],
+   "needs": [
+    "modified",
+    "wide",
+    "combat"
+   ]
+  },
+  "Legion Leadership": {
+   "feeds": [
+    "bin"
+   ],
+   "needs": [
+    "hit",
+    "double"
+   ]
+  },
+  "Icatian Javelineers": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "clear"
+   ]
+  },
+  "Long-Bodied Grey Dog": {
+   "feeds": [
+    "small",
+    "enter",
+    "treasure",
+    "artifact"
    ]
   }
  },
@@ -992,22 +1000,6 @@
   },
   {
    "cards": [
-    "Tocasia's Welcome",
-    "Stonecoil Serpent",
-    "Mikaeus, the Lunarch"
-   ],
-   "text": "On the battlefield X is zero, so Stonecoil has mana value 0 and Mikaeus 1. Both draw a card from Welcome, however much you paid."
-  },
-  {
-   "cards": [
-    "Prosperous Bandit",
-    "Mentor of the Meek",
-    "Diamond City"
-   ],
-   "text": "With offspring two small creatures enter: Mentor can draw for each, and Diamond City may move its shield counter this turn. That modifies a creature and protects it."
-  },
-  {
-   "cards": [
     "Anim Pakal, Thousandth Moon",
     "Welcoming Vampire",
     "Enduring Innocence"
@@ -1058,7 +1050,7 @@
    "cards": [
     "Thorin Oakenshield",
     "Sephiroth, Fallen Hero",
-    "Explorer's Scope"
+    "Lightning Greaves"
    ],
    "text": "Thorin and Sephiroth are legendary, any artifact is the third: the story lasts for the rest of the game. While Thorin is out, your creatures and artifacts have ward {1}."
   },
@@ -1078,6 +1070,28 @@
     "Laelia, the Blade Reforged"
    ],
    "text": "Exile a permanent card from your own graveyard for one white mana, also during combat: Sash is modified before Sephiroth's trigger resolves, and Laelia gets a counter."
+  },
+  {
+   "cards": [
+    "Lightning Greaves",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "Equipping costs nothing and an Equipment is a modification: whoever wears Greaves when Sephiroth's trigger resolves is a 7/5."
+  },
+  {
+   "cards": [
+    "Long-Bodied Grey Dog",
+    "Welcoming Vampire",
+    "Enduring Innocence"
+   ],
+   "text": "Flash the Dog in as a blocker with reach, or at the end of the turn before yours: then it can attack, brings a Treasure and draws a card from Vampire or Innocence."
+  },
+  {
+   "cards": [
+    "Icatian Javelineers",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "Javelineers enter with a counter, so they are modified for one mana and become 7/5 as long as the javelin isn't thrown."
   }
  ],
  "clashes": [
@@ -1123,27 +1137,10 @@
   {
    "cards": [
     "Sephiroth, Fallen Hero",
-    "Farewell",
     "Scavenger Grounds",
     "Thraben Charm"
    ],
    "text": "The Reunion only works from the graveyard. If you left Sephiroth there, exiling your own graveyard ends that; he can still go to the command zone."
-  },
-  {
-   "cards": [
-    "Farewell",
-    "Sephiroth, Fallen Hero",
-    "Mind's Eye"
-   ],
-   "text": "Each mode hits you as well: your creatures, your Equipment, your draw enchantments. Choose the ones that cost them more."
-  },
-  {
-   "cards": [
-    "Farewell",
-    "Fear of Missing Out",
-    "Faithless Looting"
-   ],
-   "text": "Without a graveyard there is no delirium and no flashback. Lion Sash and Scavenger Grounds take your cards too."
   },
   {
    "cards": [
@@ -1156,34 +1153,18 @@
    "cards": [
     "Knight of the White Orchid",
     "Loyal Warhound",
-    "Myriad Landscape",
     "Troop of Ponies"
    ],
    "text": "Cast Knight and Warhound before you go up in lands. They check when they enter and again when the trigger resolves."
   },
   {
    "cards": [
-    "Windbrisk Heights",
-    "Anim Pakal, Thousandth Moon"
-   ],
-   "text": "Heights counts creatures declared as attackers. Gnomes enter attacking, so they don't count in the turn they are made."
-  },
-  {
-   "cards": [
-    "Windbrisk Heights",
-    "Boros Garrison",
-    "Guildless Commons"
-   ],
-   "text": "If you return Heights to your hand, the hidden card is lost. Played again it hides a new one."
-  },
-  {
-   "cards": [
-    "Mentor of the Meek",
     "Enduring Innocence",
+    "Welcoming Vampire",
     "Loyal Warhound",
     "Vincent, Vengeful Atoner"
    ],
-   "text": "Warhound, Vincent, Thorin and Araña have 3 power: no card from Mentor, Innocence or Vampire. Tocasia's Welcome takes them. Mikaeus and Stonecoil count with their counters, so X=2 at most."
+   "text": "Warhound, Vincent, Thorin and Araña have 3 power: no card from Innocence or Vampire. Mikaeus and Stonecoil count with their counters, so X=2 at most."
   },
   {
    "cards": [
@@ -1219,6 +1200,21 @@
     "Sephiroth, Fallen Hero"
    ],
    "text": "Attached to a creature, Sash is no creature and can't attack. With counters on it, it is often better as an attacker of its own."
+  },
+  {
+   "cards": [
+    "Lightning Greaves",
+    "Sephiroth, Fallen Hero",
+    "Practiced Offense"
+   ],
+   "text": "Shroud keeps your own targeting off as well: put counters on somebody else, or move Greaves first."
+  },
+  {
+   "cards": [
+    "Blasphemous Act",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "13 damage to each creature kills your own board too. It is for the turns in which you are behind."
   }
  ]
 }
