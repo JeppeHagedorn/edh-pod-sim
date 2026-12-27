@@ -133,7 +133,7 @@
   asks one question for all of them, with what each really is. Left out: a creature of the caster's that lies face down stays as it is, also when it is turned up later.
   - The pilot: `LEAST` = 60 is the gain, next attack counted, below which it isn't cast. Measured with the card in the opening hand of every game and paired with never casting it: 20 +3.1 +- 2.5,
     35 +5.8 +- 2.4, 50 +7.5 +- 2.2, 80 +7.4 +- 2.1 points (1,200 games each in six pods); 6 did nothing on 900 other games (its comparison was flawed: the other side still cast it in combat). 60 on fresh seeds: +6.9 +- 1.9 (1,500 games).
-    One card of 99, so far less in a real game. Not worth it or neutral against 60: 110 (-0.8 +- 1.7), without `hold_mirror` (-0.6 +- 1.5), other `NOW` (1.0: -0.8 +- 0.7, 0.4: -0.2 +- 0.4), no answers (-0.1 +- 0.7).
+    One card of 99, so less in a real game: the list with it against the one with Insight +2.3 +- 2.1 (2,400 games, 23.8% to 26.0%; one block). Not worth it or neutral against 60: 110 (-0.8 +- 1.7), without `hold_mirror` (-0.6 +- 1.5), other `NOW` (1.0: -0.8 +- 0.7, 0.4: -0.2 +- 0.4), no answers (-0.1 +- 0.7).
     It is cast at the end of the turn before one's own (`hold_mirror` keeps the mana), at once when that is worth `NOW` of it, after blocks if that is better, and in answer to removal or a sweeper (`mirror_answer`).
   - `Deck.mirror`: searches look for it, not for `seek`, once the library has no `stash` creature left.
   - Insight is out of the list and stays mapped and tested (`src/tests/hermes_cuts.json`: the owner's sideboard card against green pods).
