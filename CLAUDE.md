@@ -527,3 +527,16 @@
   - WebAssembly against the command line, 480 games: 3 end otherwise, from choices that are worth the same but for the rounding (first difference in each: which creature gets the Equipment or is cast first). Pods of older decks have as many.
   - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.
   - 60 random pods with one of the two or both x 40 games: no crash, none that hangs.
+- Vren and Sephiroth reviewed card by card, then repaired:
+  - Hidden hands: an effect that takes cards from a hand goes through `discard`, `discard_these` or `unseen`; `Player::masked` then keeps what they really were out of everybody else's score. What counts cards "seen" uses `shown(q)`, never
+    `gone` or `m.orig` directly. Windfall, wheels and Talion's number depended on hidden cards before.
+  - Free casts during a resolution go through `ways` / `castable_free` (none under an opposing Teferi); `playable_free` is for "you may play it this turn".
+  - `last_stand` (blocks, every deck): only when the player would die with the chosen blocks. 10,000 paired games in two blocks: no deck clearly better or worse.
+  - A bounce land isn't played with no other land on the battlefield. A land that animated itself (`saved_land`, only `Fx::Animate`) isn't tapped for mana before it attacks: gornog +0.22 +- 0.17 (6,000).
+  - `Card.sized` marks triggers that read their own source's power; at tables with Sephiroth they resolve after what makes it bigger. Equipment that pays by attacking or by modifying is judged with the attack.
+  - Whether a cost can be paid must not depend on the depth of a copy: `is_human` is true only at depth 0, `Game.seated` carries the seat into copies. After a change to mana sources run `many_seats` with DECK=gornog.
+  - `PermSnap` has 15 fields; the last names cell, shield, stun, finality and keyword counters for the tile.
+  - Paired against the engines before, 3,000 games each: Vren -0.27 +- 0.81, Sephiroth +0.20 +- 0.87.
+  - Tried and dropped: Vren held for other players' turns with a flash enabler -1.17 +- 0.56; {3} kept for Sephiroth's return -0.33 +- 0.51; a value for attached gear -0.07 +- 0.86.
+  - Open: Dark Ritual for Mind Stone instead of Vren in round 2 (vren,sai,alexios,zaffai, seed 53100); Village Rites in answer to one's own edict is offered to a person only; opponents answer Tragic Arrogance after the choices are known;
+    Glimmer Lens is equipped in a third of the cases; instants (Deflecting Palm, Dawn Charm, Boros Charm, Return the Favor) and Legion Leadership are rarely cast.
