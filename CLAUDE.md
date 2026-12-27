@@ -516,7 +516,7 @@
     owner is worth half to who holds it (-0.07 +- 0.88, 3,000 games: neutral, kept as the owner's play). Dropped: always giving something -1.30 +- 1.25, only what is worth less than 6 -1.57 +- 1.10 (1,464 each),
     a gift worth nothing to its holder -1.33 +- 1.04 (3,000). Krenko made one Goblin because Gornog had made him a Coward: right, but nothing said so; now the log does, and the tile (`PermSnap.13`).
 - Vren and Sephiroth brought together (24 decks now; default pilot, 95%, intervals by pods):
-  - Eight pods of older decks x 150 games against 39b73e6: 1,195 of 1,200 the same. All five others have a creature that is exiled instead of dying (Rest in Peace, finality counters): it no longer counts as dead, so its own death
+  - Eight pods of older decks x 150 games against 39b73e6: 1,194 of 1,200 the same. One is Satya's Miner without end (ghalta,satya,zaffai,borg, seed 770151), cut shorter by the new limits below, the winner is another; the other five have a creature that is exiled instead of dying (Rest in Peace, finality counters): it no longer counts as dead, so its own death
     abilities stay silent, what waits for a death doesn't see it, and what waits for a creature to leave (Soulherder, Dour Port-Mage) does.
   - A rest of Sephiroth and an exile by Vren: he goes to the command zone (`sephiroth_does_not_rest_when_vren_exiles_him`); what he gives up to return makes a Rat. A creature without abilities (Dress Down) can still be modified.
   - 20,016 games in 1,668 random pods: Vren 42.5 +- 2.2%, Sephiroth 16.7 +- 1.5%, 6 games without a winner. The others are within about 3 points of the table before. With Vren at the table (about 400 games a deck, +-5) those lose most
