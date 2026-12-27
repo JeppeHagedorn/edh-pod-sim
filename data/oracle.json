@@ -4532,6 +4532,11 @@
   "toughness": "3",
   "text": "Flying\nWhenever a player casts their second spell each turn, this creature connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)"
  },
+ "Legion Leadership": {
+  "cost": "{1}{R/W}",
+  "type": "Instant",
+  "text": "Until end of turn, double target creature's power and it gains first strike. // Legion Stronghold  (Land): This land enters tapped.\n{T}: Add {R} or {W}."
+ },
  "Legion Loyalty": {
   "cost": "{6}{W}{W}",
   "type": "Enchantment",

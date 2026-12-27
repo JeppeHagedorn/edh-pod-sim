@@ -2,7 +2,8 @@
 "Gnome 1/1": {"type": "Artifact Creature — Gnome", "pt": [1, 1]},
 "Rebel 2/2": {"type": "Creature — Rebel", "pt": [2, 2], "colors": "R"},
 "Elephant 3/3": {"type": "Creature — Elephant", "pt": [3, 3], "colors": "G"},
-"Human 1/1": {"type": "Creature — Human", "pt": [1, 1], "colors": "W"}
+"Human 1/1": {"type": "Creature — Human", "pt": [1, 1], "colors": "W"},
+"Legion Stronghold": {"type": "Land", "tapped": true, "mana": [{"n": 1, "c": "RW"}]}
 }, "cards": {
 "Sephiroth, Fallen Hero": {"rests": true, "trig": [{"on": "attack_self", "do": [{"do": "cells", "pt": [7, 5]}]}], "act": [{"zone": "graveyard", "cost": "{3}", "sac_f": {"f": "creature you modified"}, "do": [{"do": "rise"}]}], "value": 5, "play": "the cell counter only goes on a creature of his own controller; he comes back at the end of the turn before his player's, or in that player's own turn"},
 
@@ -66,6 +67,7 @@
 "Duty Beyond Death": {"overrun": true, "sac_cost": "creature", "spell": [{"do": "pump", "kw": "indestructible", "to": "each creature you", "brief": true}, {"do": "counters", "to": "each creature you"}], "value": 1.8, "play": "not cast in response to a sweeper"},
 "Ghostfire Slice": {"less_self": "2 if #permanent opp multicolored >= 1", "spell": [{"do": "damage", "n": 4, "to": "any_target"}]},
 "Icatian Javelineers": {"charges": 1, "act": [{"tap": true, "charge": 1, "do": [{"do": "damage", "n": 1, "to": "any_target"}]}], "value": 0.6},
+"Legion Leadership": {"trick": true, "back": "Legion Stronghold", "spell": [{"do": "aim_fighter", "fx": [{"do": "pump", "p": "it.power", "kw": "first_strike", "to": "it", "brief": true}]}], "value": 1.6, "play": "cast only in combat, after blocks, always on the most dangerous attacker or blocker of its player; played as a land when there is no other land in hand and fewer than five on the battlefield"},
 "Practiced Offense": {"overrun": true, "flashback": "{1}{W}", "needs": "#creature you >= 1", "spell": [{"do": "as_player", "fx": [{"do": "counters", "to": "each creature you"}]}, {"do": "mark", "f": "creature", "fx": [{"do": "choose", "of": [[{"do": "pump", "kw": "double_strike", "to": "it"}], [{"do": "pump", "kw": "lifelink", "to": "it"}]]}]}], "value": 2.8},
 "Practiced Scrollsmith": {"trig": [{"on": "enter_self", "do": [{"do": "reclaim", "f": "noncreature nonland"}]}], "value": 0.5},
 "Rotisserie Elemental": {"trig": [{"on": "hit_self", "do": [{"do": "charge"}, {"do": "sac_self_then", "then": [{"do": "impulse", "n": "src.charge + 1", "until": "eot"}]}]}], "value": 1.2},

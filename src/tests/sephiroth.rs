@@ -632,6 +632,53 @@ fn scrollsmith_gives_back_a_spell() {
     assert_eq!(t.0.pl[0].exile.iter().map(|e| e.card).collect::<Vec<_>>(), [a]);
 }
 #[test]
+fn legion_leadership_is_a_spell_or_a_land() {
+    const L: &str = "Legion Leadership";
+    // a 3/1 has power 6 and first strike until end of turn
+    let mut t = s(2);
+    t.hand(0, L);
+    let a = t.put(0, "Loyal Warhound", 1);
+    let p = t.pt(a).0;
+    assert_eq!(p, 3);
+    t.0.phase = Phase::Combat;
+    t.0.act(0, Action::Cast(From::Hand(0), 0));
+    t.0.settle();
+    assert_eq!((t.pt(a).0, kw(&t, a) & FIRST != 0), (2 * p, true));
+    assert!(t.0.pl[0].gy.contains(&t.c(L)));
+    t.0.finish_turn();
+    assert_eq!((t.pt(a).0, kw(&t, a) & FIRST), (p, 0));
+    // the pilot casts it after blocks when that kills
+    let mut t = s(2);
+    let a = t.put(0, "Loyal Warhound", 1);
+    t.hand(0, L);
+    let d = t.put(1, "Lathliss, Dragon Queen", 1);
+    let i = t.0.idx(d).unwrap();
+    t.0.bf[i].tapped = true;
+    t.0.pl[1].life = 2 * p;
+    t.hit(&[(a, 1)]);
+    assert!(t.life(1) <= 0, "{}", t.life(1));
+    // short of lands it is a land, tapped, of both colours; the card again when it leaves
+    let mut t = s(1);
+    t.hand(0, L);
+    let Some(f) = t.0.pick_land(0) else { panic!("no land") };
+    t.0.act(0, Action::Land(f));
+    let m = t.0.bf.last().unwrap();
+    assert!(m.card == t.c("Legion Stronghold") && m.tapped);
+    let i = t.0.bf.len() - 1;
+    t.0.bf[i].tapped = false;
+    t.0.refresh();
+    t.0.kill(i);
+    assert!(t.0.pl[0].gy.contains(&t.c(L)));
+    // with another land in hand, or with five on the battlefield, it stays a spell
+    let mut t = s(1);
+    t.hand(0, L);
+    t.hand(0, "Mountain");
+    assert!(matches!(t.0.pick_land(0), Some(From::Hand(1))));
+    let mut t = s(5);
+    t.hand(0, L);
+    assert!(t.0.pick_land(0).is_none());
+}
+#[test]
 fn rotisserie_is_eaten() {
     let mut t = s(6);
     let r = t.put(0, "Rotisserie Elemental", 1);
