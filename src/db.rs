@@ -1214,6 +1214,8 @@ pub enum Fx {
     RemoveSmall { how: How, f: Filter, tough: Num },
     /// a card at the beginning of the next turn's upkeep
     DrawLater,
+    /// each nonland permanent you control becomes a copy of "it", for good (src/mirror.rs)
+    AllBecome,
     /// (ability in hand) put this card onto the battlefield
     PutSelf,
     // --- wort
@@ -2883,6 +2885,9 @@ pub struct Deck {
     pub stash: i32,
     pub stash_max: usize,
     pub seek: Option<CardId>,
+    // --- hermes
+    /// Mirrorform, in a deck that turns small creatures into those of its library
+    pub mirror: Option<CardId>,
     /// blocks only when this combat could kill it
     pub spare_blockers: bool,
     /// playouts against the last opponent (src/second.rs)
@@ -3028,6 +3033,9 @@ pub struct Any {
     // --- sephiroth
     /// something asks for modified creatures, or one of the other rules of src/sephiroth.rs
     pub cells: bool,
+    // --- hermes
+    /// Mirrorform (src/mirror.rs)
+    pub mirror: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -3072,6 +3080,8 @@ impl std::ops::BitOrAssign for Any {
         self.ring |= o.ring;
         // --- sephiroth
         self.cells |= o.cells;
+        // --- hermes
+        self.mirror |= o.mirror;
     }
 }
 impl Any {
@@ -3105,6 +3115,8 @@ impl Any {
                 || c.r.trig.iter().map(|t| &t.fx).chain(c.r.act.iter().map(|a| &a.fx)).any(|x| matches!(x.first(), Some(Fx::Strip { .. } | Fx::WakeArtifact | Fx::Silence))),
             // --- sephiroth
             cells: cells(c),
+            // --- hermes
+            mirror: matches!(c.r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::AllBecome])),
         }
     }
 }
@@ -3295,7 +3307,7 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, spare_blockers: d.spare_blockers, duel: d.duel, looper: db.cards[commander as usize].r.free_commander, slug, commander, partner, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, mirror: cards.iter().copied().find(|&c| d.stash > 0 && Any::of(&db.cards[c as usize]).mirror), spare_blockers: d.spare_blockers, duel: d.duel, looper: db.cards[commander as usize].r.free_commander, slug, commander, partner, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let mut nowhere = vec![true; db.cards.len()];
         for k in 0..db.decks.len() {

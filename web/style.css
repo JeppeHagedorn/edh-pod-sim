@@ -1,4 +1,4 @@
-@font-face{font-family:"Wouh Sans";src:url("WouhSans-0.3.woff2") format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Wouh Sans";src:url("WouhSans-0.4.woff2") format("woff2");font-weight:400 700;font-display:swap}
 :root{color-scheme:dark;--bg:#211813;--wood:#2b2019;--line:#4a392d;--ink:#f6ecdd;--dim:#c0ad98;--hot:#ffd27a;--display:"Wouh Sans",system-ui,sans-serif;--ui:"Wouh Sans",system-ui,sans-serif;
 --red:#e0503f;--green:#1f9d63;--white:#b48a1c;--blue:#3987e5;--black:#c75fa0;--teal:#17a2a8;--violet:#9b7bf0;--orange:#d07a2c}
 *{box-sizing:border-box;min-width:0}
@@ -64,7 +64,7 @@ footer p{max-width:110ch}
 .seat div{padding:16px;display:grid;gap:8px}
 .seat .tier{justify-self:start}
 .seat h2{font-size:clamp(23px,2vw,31px)}
-.seat .odds{font:800 clamp(32px,3.2vw,48px)/1 var(--display);font-variant-numeric:lining-nums tabular-nums}
+.seat .odds{font:800 clamp(32px,3.2vw,48px)/1 var(--display);font-variant-numeric:lining-nums}
 .seat .odds small{font:500 16px var(--ui);color:#f0e2cf}
 .seat .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0}
 .seat .two button{background:#17100ce0;border-color:#0000;padding:0 6px}
@@ -115,7 +115,7 @@ body.playing footer{display:none}
 .who em{font-style:normal;white-space:nowrap}.who .top{color:var(--ink,inherit);cursor:help}
 .who .zones{display:flex;gap:4px;margin-left:auto}
 .zones button{min-height:36px;padding:0 8px;font-size:14px;background:#0004;border:0;white-space:nowrap}
-.life{position:relative;font:800 38px/1 var(--display);font-variant-numeric:lining-nums tabular-nums;min-width:52px;text-align:right}
+.life{position:relative;font:800 38px/1 var(--display);font-variant-numeric:lining-nums;min-width:52px;text-align:right}
 .life i{position:absolute;right:0;top:-4px;font:800 21px var(--ui);animation:float 1.3s both}
 .life i.up{color:#8fe3a8}.life i.down{color:#ff9a8a}
 .field{flex:1;min-height:0;margin:-4px;padding:4px;overflow:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
