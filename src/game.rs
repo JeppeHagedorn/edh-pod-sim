@@ -736,6 +736,8 @@ pub struct Game {
     dying: Vec<u32>,
     /// The source (permanent, card) that Deflecting Palm is cast against, if that is settled.
     palm_at: Option<(u32, CardId)>,
+    /// The person's seat, known to copies too (`human` isn't there).
+    seated: Option<u8>,
     /// cards on their way back at the next end step: card, owner, controller
     pub comeback: Vec<(CardId, u8, u8)>,
     /// what the next flicker is for: only these permanents
@@ -1075,7 +1077,7 @@ impl Game {
             // --- sephiroth
             relic: None,
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
-            end_step: false, fights: vec![], dying: vec![], palm_at: None,
+            end_step: false, fights: vec![], dying: vec![], palm_at: None, seated: None,
             // --- xyris
             step_draw: None, wondrous: false, husk_now: false, aim_sel: None,
             // --- loki
@@ -1123,7 +1125,7 @@ impl Game {
             // --- sephiroth
             relic: self.relic.clone(),
             doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: self.copying, sweeping: false, flicks: 0,
-            end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(), palm_at: self.palm_at,
+            end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(), palm_at: self.palm_at, seated: self.human.as_ref().map(|h| h.seat).or(self.seated),
             // --- magar
             searched: self.searched, tried: if self.depth == 0 { 0 } else { self.tried }, deaths: self.deaths, tossed: self.tossed, buries: self.buries,
             // --- irenicus
@@ -1752,7 +1754,7 @@ impl Game {
             if grant.is_none() && lend.is_none() && !any && !island && !forest && more == 0 && elf == 0 && (d.r.mana.is_empty() || m.blank) { continue }
             let creature = m.types & CREATURE != 0;
             // --- sephiroth (a land that was made a creature to attack isn't tapped for mana before it has; a person may)
-            if m.crewed && m.types & LAND != 0 && self.attack_ahead() && self.can_attack(m) && !self.is_human(p) { continue }
+            if self.saved_land(p, m) && !self.seated.or(self.human.as_ref().map(|h| h.seat)).is_some_and(|s| s == p) { continue }
             if creature && (totem || m.sick && m.kw & HASTE == 0 && !m.swift && !idle) { continue }
             let (mut mask, mut n, mut sac, mut haste, mut keep) = (0u8, 0, false, false, false);
             let (mut each, mut filter, mut life) = (false, None, 0);
@@ -1835,6 +1837,14 @@ impl Game {
         }
         if self.any.alena { self.source_extras(p, spell, &mut out) }
         out
+    }
+    fn saved_land(&self, p: u8, m: &Perm) -> bool { m.ctrl == p && m.crewed && m.types & LAND != 0 && !m.tapped && self.attack_ahead() && self.can_attack(m) }
+    /// (for a person's hint) Can it be paid without the land that is about to attack?
+    pub(crate) fn legal_without_it(&self, p: u8, a: Action) -> bool {
+        if !self.bf.iter().any(|m| self.saved_land(p, m)) { return true }
+        let mut g = self.shallow();
+        g.seated = None;
+        g.legal(p, a)
     }
     pub fn mana_available(&self, p: u8) -> i32 {
         let fees = if self.pl[p as usize].fees { self.fee_mana(p) } else { 0 };

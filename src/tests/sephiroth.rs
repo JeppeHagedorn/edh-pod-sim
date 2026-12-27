@@ -764,6 +764,9 @@ fn the_ox_is_not_tapped_for_mana() {
     t.0.phase = Phase::Main1;
     seated(&mut t, &[]);
     assert!(t.0.legal(0, Action::Cast(From::Hand(1), 1)));
+    // (in the copies that try it as well; but it isn't the hint)
+    assert!(t.0.probe().legal(0, Action::Cast(From::Hand(1), 1)) && t.0.probe().probe().legal(0, Action::Cast(From::Hand(1), 1)));
+    assert!(!t.0.legal_without_it(0, Action::Cast(From::Hand(1), 1)));
 }
 #[test]
 fn zack_gives_himself_for_another() {
