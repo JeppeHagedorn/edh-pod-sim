@@ -626,3 +626,17 @@ fn dress_down_waits_for_the_end_of_the_turn() {
     t.0.end_turn();
     assert_eq!((t.n(0, "Dress Down"), t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (0, 1, 1));
 }
+#[test]
+fn removal_waits_for_vren() {
+    let mut t = v(DUAL);
+    let bear = t.put(1, "Scourge of Valkas", 1);
+    let mut g = t.0.probe();
+    let i = g.idx(bear).unwrap();
+    g.leave(i, How::Destroy);
+    assert!(t.0.too_soon(0, &g) > 0.0);
+    // the others hold nothing for him, and with him there it costs nothing
+    assert_eq!(t.0.too_soon(1, &g), 0.0);
+    t.put(0, "Vren, the Relentless", 1);
+    t.0.pl[0].cmd_zone = false;
+    assert_eq!(t.0.too_soon(0, &t.0.probe()), 0.0);
+}

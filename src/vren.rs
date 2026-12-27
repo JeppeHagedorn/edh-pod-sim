@@ -9,7 +9,9 @@ pub(super) const VOID: u8 = 98;
 /// `Playable::by`: it goes back to the cards with a void counter if it isn't played.
 pub const VOIDED: u32 = 1 << 28;
 /// What Rats that are still to come are worth, next to those that are there.
-const RATS: f32 = 0.8;
+const RATS: f32 = 0.2;
+/// What it costs to remove a creature before Vren is there (measured: 4 against 0, +1.7 +- 1.7 points).
+const HOLD: f32 = 4.0;
 
 impl Game {
     // ---- creatures that are exiled
@@ -50,7 +52,7 @@ impl Game {
         let n = self.vanished(p) * vren;
         if n <= 0 { return 0.0 }
         let (rats, small) = self.rats(p);
-        tune("VRATS", RATS) * 1.4 * (n * (rats + n) + small * n) as f32
+        RATS * 1.4 * (n * (rats + n) + small * n) as f32
     }
     /// p's Rats, and how many of them grow with the others.
     pub(crate) fn rats(&self, p: u8) -> (i32, i32) {
@@ -498,7 +500,9 @@ impl Game {
                     let use_ = |i: usize| { let m = &self.bf[i]; let mv = self.def(m.card).mv; if mv == 0 { (m.ctrl != me) as i32 * (20 + self.perm_value(i) as i32) } else if m.ctrl == me && !m.sick && !m.tapped { mv } else { 0 } };
                     few.retain(|&id| use_(self.idx(id).unwrap()) > 0);
                     few.sort_by_key(|&id| Reverse(use_(self.idx(id).unwrap())));
-                    few.truncate(5);
+                    // (an artifact of theirs gone for good comes before one of his own that attacks once)
+                    let gone = few.first().is_some_and(|&id| { let m = &self.bf[self.idx(id).unwrap()]; m.ctrl != me && self.def(m.card).mv == 0 });
+                    few.truncate(if gone { 1 } else { 5 });
                 }
                 let go = |g: &mut Game, k: usize| if let Some(i) = few.get(k).and_then(|&id| g.idx(id)) { g.bf[i].woken = Some(me); g.refresh() };
                 let k = self.ask_each(me, "Which artifact becomes a creature?", about, few.len() + 1, |_, k| or_none(few.get(k).map(|&id| Pick::Perm(id))), go);
@@ -614,19 +618,13 @@ impl Game {
     }
 }
 
-/// TEMPORARY: measuring switches
-pub fn tune(k: &'static str, d: f32) -> f32 {
-    static M: std::sync::OnceLock<std::collections::HashMap<&'static str, f32>> = std::sync::OnceLock::new();
-    *M.get_or_init(|| ["VRATS", "VHOLD", "VKEEP", "VX"].into_iter().filter_map(|k| std::env::var(k).ok().and_then(|x| x.parse().ok()).map(|x| (k, x))).collect()).get(k).unwrap_or(&d)
-}
 impl Game {
     /// What removal costs p before its commander is there that turns dead creatures into tokens: `g` is the game after it.
     pub(crate) fn too_soon(&self, p: u8, g: &Game) -> f32 {
-        let h = tune("VHOLD", 0.0);
-        if h == 0.0 || g.over || !self.def(self.deck(p).commander).r.exile_theirs || !self.pl[p as usize].cmd_zone || self.pl[p as usize].tax > 4 { return 0.0 }
+        if g.over || !self.def(self.deck(p).commander).r.exile_theirs || !self.pl[p as usize].cmd_zone || self.pl[p as usize].tax > 4 { return 0.0 }
         let n = |g: &Game| g.bf.iter().filter(|m| m.ctrl != p && m.types & CREATURE != 0).count() as i32;
         let gone = n(self) - n(g);
         if gone <= 0 || g.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.exile_theirs) { return 0.0 }
-        h * gone as f32
+        HOLD * gone as f32
     }
 }

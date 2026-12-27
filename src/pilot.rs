@@ -212,6 +212,8 @@ impl Game {
         let d = self.def(c);
         // Anger: does its work from the graveyard
         if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
+        // --- vren (Dress Down: no more than the card it draws)
+        if d.r.strips { return 0.6 }
         if d.back.is_some() && lands < 4 { return 2.0 }
         if d.types & LAND != 0 { return if lands < 5 { 2.0 } else if lands < 8 { 0.9 } else { 0.3 } + self.big_land(p, c) }
         if mana + 1 < d.mv && self.stashed(p, c) { return 0.3 }
