@@ -8,12 +8,15 @@ path = ROOT / "data/images.json"
 out = json.loads(path.read_text()) if path.exists() else {}
 H = {"User-Agent": "podsim/0.1", "Accept": "application/json", "Content-Type": "application/json"}
 
-def call(url, body=None):
-    time.sleep(0.12)
+def call(url, body=None, again=4):
+    time.sleep(0.5 if body else 0.12)
     try:
         return json.load(urllib.request.urlopen(urllib.request.Request(url, data=body and json.dumps(body).encode(), headers=H), timeout=60))
     except urllib.error.HTTPError as e:
         if e.code == 404: return {"data": []}
+        if e.code == 429 and again:  # too many questions: as long as it asks for, a minute at least
+            time.sleep(max(60, int(e.headers.get("Retry-After") or 0)))
+            return call(url, body, again - 1)
         raise
 
 names, tokens = set(), {}
