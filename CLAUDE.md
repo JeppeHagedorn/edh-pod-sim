@@ -150,7 +150,7 @@
     Dress Down (`dress_gain`: the position after it against the one without, less the card, mean of three trials): before a combat, with the attackers declared, before a permanent resolves (not other spells: their targets are only chosen as they resolve, and
     the pilot would seem to win by that), against combos and sweepers; from `DRESS` on, a person is asked from `DRESS_ASKS`. For the card alone only without a land in hand. Among the first cards: +1.07 +- 1.15 and +1.77 +- 1.24 (3,000 each; with 3
     instead of 2 +0.53 and +1.67). Cast for its card a turn earlier while no Rats are due: no gain. Talion's number is 2: -0.17 +- 0.62 and -0.40 +- 0.74 (3,000 each, Talion among the first cards) against counting what was seen: not shown to be worse, so
-    the owner's word stands. All together in random pods +0.63 +- 0.62 (3,000).
+    the owner's word stands. All together in random pods +0.63 +- 0.62 and +0.33 +- 0.57 (3,000 each).
   - Open: counterspells are stuck in hand at the end of 34 to 55% of the games they were
     drawn in; an attack with every Rat leaves no blockers. Karn's -2 is left out on the owner's word.
 - Sephiroth (`src/sephiroth.rs`; what has to be looked for goes by `any.cells`): `MODIFIED` is a keyword bit that `refresh` sets last (`modify`: a counter of any kind, Equipment, an Aura of the controller's own), so a filter can ask for
