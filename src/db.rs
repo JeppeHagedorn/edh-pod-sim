@@ -90,6 +90,9 @@ keywords! {
 /// any power, toughness or mana value (a loop makes creatures of 100/100 and more)
 const ANY: (i32, i32) = (-1_000_000, 1_000_000);
 static SUBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// More of them were asked for than there are bits: whoever reads a mapping looks at it (`too_many`).
+static OVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn too_many() -> bool { OVER.swap(false, std::sync::atomic::Ordering::Relaxed) }
 /// The names of these creature types.
 pub fn sub_names(k: u128) -> Vec<String> {
     if k == 0 { return vec![] }
@@ -101,7 +104,7 @@ pub fn sub_bit(s: &str) -> u128 {
         v.push(s.to_string());
         v.len() - 1
     });
-    assert!(i < 128, "more than 128 subtypes in filters");
+    if i >= 128 { v.pop(); OVER.store(true, std::sync::atomic::Ordering::Relaxed); return 0 }
     1 << i
 }
 
@@ -2800,7 +2803,7 @@ struct Oracle {
     #[serde(default)]
     text: String,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct TokenDef {
     #[serde(rename = "type")]
     ty: String,
@@ -2846,6 +2849,21 @@ struct DeckFile {
     cards: BTreeMap<String, u32>,
     #[serde(default)]
     mulligan: Option<Hands>,
+    /// the commander's colour identity ("WUB") where its mana cost doesn't say it all
+    #[serde(default)]
+    identity: Option<String>,
+    /// the cards that a deck from elsewhere brings along (web/deck.js); entries of data/ go first
+    #[serde(default)]
+    with: Option<Brought>,
+}
+#[derive(Deserialize)]
+struct Brought {
+    #[serde(default)]
+    oracle: BTreeMap<String, Oracle>,
+    #[serde(default)]
+    tokens: BTreeMap<String, TokenDef>,
+    #[serde(default)]
+    cards: BTreeMap<String, serde_json::Value>,
 }
 /// What opening hands are worth to a deck (`tools/mulligans.py` calibrates it).
 #[derive(Clone, Debug, Deserialize)]
@@ -3169,18 +3187,20 @@ impl Db {
     /// ... and decks that aren't files: (name, JSON).
     pub fn load_with(root: &str, slugs: &[String], more: Vec<(String, String)>) -> Result<Db, String> {
         let read = |p: String| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"));
+        // (a deck of its own file, from anywhere: "x/mydeck.json")
+        let file = |s: &String| if s.ends_with(".json") { s.clone() } else { format!("{root}/data/decks/{s}.json") };
         // common.json and one file per deck
         let dir = std::fs::read_dir(format!("{root}/data/cards")).map_err(|e| format!("data/cards: {e}"))?;
         let mut paths: Vec<String> = dir.filter_map(|e| Some(e.ok()?.path().to_str()?.to_string())).filter(|p| p.ends_with(".json")).collect();
         paths.sort();
         let maps = paths.into_iter().map(|p| Ok((p.clone(), read(p)?))).collect::<Result<Vec<_>, String>>()?;
-        let mut decks = slugs.iter().map(|s| Ok((s.clone(), read(format!("{root}/data/decks/{s}.json"))?))).collect::<Result<Vec<_>, String>>()?;
+        let mut decks = slugs.iter().map(|s| Ok((s.rsplit('/').next().unwrap().trim_end_matches(".json").to_string(), read(file(s))?))).collect::<Result<Vec<_>, String>>()?;
         decks.extend(more);
         Db::build(&read(format!("{root}/data/oracle.json"))?, &maps, &decks)
     }
     /// From the contents of the files: (name, JSON) for the mappings and the decks.
     pub fn build(oracle: &str, maps: &[(String, String)], decks: &[(String, String)]) -> Result<Db, String> {
-        let oracle: HashMap<String, Oracle> = serde_json::from_str(oracle).map_err(|e| e.to_string())?;
+        let mut oracle: HashMap<String, Oracle> = serde_json::from_str(oracle).map_err(|e| e.to_string())?;
         let mut map = Mapping { tokens: BTreeMap::new(), cards: BTreeMap::new(), combos: vec![] };
         for (p, text) in maps {
             let m: Mapping = serde_json::from_str(text).map_err(|e| format!("{p}: {e}"))?;
@@ -3188,16 +3208,32 @@ impl Db {
             map.combos.extend(m.combos);
             for (n, t) in m.cards { if map.cards.insert(n.clone(), t).is_some() { return Err(format!("{p}: {n} is mapped twice")) } }
         }
-        let mut files = vec![];
+        let (mut files, mut brought) = (vec![], vec![]);
         for (s, text) in decks {
-            let d: DeckFile = serde_json::from_str(text).map_err(|e| format!("{s}: {e}"))?;
+            let mut d: DeckFile = serde_json::from_str(text).map_err(|e| format!("{s}: {e}"))?;
             if d.mulligan.as_ref().is_some_and(|h| !h.check()) { return Err(format!("{s}: the mulligan table has the wrong size")) }
+            if let Some(w) = d.with.take() { brought.push(w) }
             files.push((s.clone(), d));
         }
         // parse every rule first: filters intern the subtypes that matter
         let mut rules: HashMap<String, Rules> = HashMap::new();
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
+        }
+        if too_many() { return Err("more than 128 subtypes in filters".into()) }
+        // Cards from elsewhere: what can't be read does nothing, and says so.
+        for w in brought {
+            for (n, o) in w.oracle { oracle.entry(n).or_insert(o); }
+            for (n, t) in w.tokens {
+                let ok = serde_json::from_value::<Rules>(serde_json::Value::Object(t.r.clone())).is_ok();
+                if !too_many() && ok { map.tokens.entry(n).or_insert(t); }
+            }
+            for (n, v) in w.cards {
+                if rules.contains_key(&n) { continue }
+                let r = serde_json::from_value(v).map_err(|e| e.to_string());
+                let r = if too_many() { Err("the loaded decks name too many creature types".into()) } else { r.and_then(|r| lacks(&r, &map.tokens).map_or(Ok(r), Err)) };
+                rules.insert(n, r.unwrap_or_else(|e| Rules { blank: true, note: e, ..Default::default() }));
+            }
         }
         let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
         for (n, t) in &map.tokens {
@@ -3274,14 +3310,7 @@ impl Db {
         let other = db.other_types;
         for c in &mut db.cards { if c.kw & CHANGELING != 0 { c.subs &= !other } }
         for c in &db.cards {
-            let mut fxs: Vec<&Vec<Fx>> = vec![&c.r.spell];
-            fxs.extend(c.r.trig.iter().map(|t| &t.fx));
-            fxs.extend(c.r.act.iter().map(|t| &t.fx));
-            fxs.extend(c.r.chapters.iter());
-            fxs.push(&c.r.cycle_do);
-            fxs.extend(c.r.spree.iter().map(|m| &m.fx));
-            fxs.extend(&c.r.pick_one);
-            check_tokens(&db, &c.name, fxs)?;
+            check_tokens(&db, &c.name, effects(&c.r))?;
         }
         for (slug, d) in files {
             let mut cards = vec![];
@@ -3290,7 +3319,7 @@ impl Db {
             }
             let commander = db.index[&d.commander];
             let partner = d.partner.as_ref().map(|n| db.index[n]);
-            let colors = db.cards[commander as usize].colors | partner.map_or(0, |k| db.cards[k as usize].colors);
+            let colors = db.cards[commander as usize].colors | partner.map_or(0, |k| db.cards[k as usize].colors) | d.identity.as_ref().map_or(0, |s| (0..5).filter(|&i| s.contains(COLORS[i])).fold(0, |a, i| a | 1 << i));
             let back = cards.iter().filter(|&&c| {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
@@ -3330,6 +3359,23 @@ impl Db {
         }
         db.hot = db.cards.iter().map(Hot::of).collect();
         Ok(db)
+    }
+    /// What the engine can't read in a library of cards from elsewhere (tools/library.py): (name, why).
+    pub fn check(maps: &[(String, String)], with: &str) -> Result<Vec<(String, String)>, String> {
+        let mut w: Brought = serde_json::from_str(with).map_err(|e| e.to_string())?;
+        let (mut out, start) = (vec![], SUBS.lock().unwrap().len());
+        let mut read = |n: &String, v: serde_json::Value, tokens: Option<&BTreeMap<String, TokenDef>>| {
+            // each by itself: the bits for the subtypes are for the cards that are loaded together
+            let r = serde_json::from_value::<Rules>(v).map_err(|e| e.to_string());
+            SUBS.lock().unwrap().truncate(start);
+            let e = if too_many() { Some("too many subtypes".into()) } else { r.map_or_else(Some, |r| tokens.and_then(|t| lacks(&r, t))) };
+            if let Some(e) = &e { out.push((n.clone(), e.clone())) }
+            e.is_none()
+        };
+        w.tokens.retain(|n, t| read(n, serde_json::Value::Object(t.r.clone()), None));
+        for (p, text) in maps { w.tokens.extend(serde_json::from_str::<Mapping>(text).map_err(|e| format!("{p}: {e}"))?.tokens) }
+        for (n, v) in w.cards { read(&n, v, Some(&w.tokens)); }
+        Ok(out)
     }
     #[allow(clippy::too_many_arguments)]
     fn add(&mut self, name: &str, cost: Cost, ty: &str, p: i32, t: i32, colors: u8, kw: u64, r: Rules, token: bool) {
@@ -3432,28 +3478,46 @@ fn adds_combat(fx: &[Fx]) -> bool {
         _ => false,
     })
 }
-fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
+/// A token or another face that this entry names and that isn't there.
+fn lacks(r: &Rules, tokens: &BTreeMap<String, TokenDef>) -> Option<String> {
+    let has = |n: &str| tokens.contains_key(n);
+    let faces = r.back.iter().chain(&r.omen).chain(r.disturb.iter().map(|x| &x.0)).chain(r.adventure_half.iter().map(|x| &x.0));
+    for n in faces { if !has(n) { return Some(format!("no other face '{n}'")) } }
+    check_names(&has, "", effects(r)).err().map(|e| e.trim_start_matches(": ").to_string())
+}
+fn effects(r: &Rules) -> Vec<&Vec<Fx>> {
+    let mut fxs: Vec<&Vec<Fx>> = vec![&r.spell];
+    fxs.extend(r.trig.iter().map(|t| &t.fx));
+    fxs.extend(r.act.iter().map(|t| &t.fx));
+    fxs.extend(r.chapters.iter());
+    fxs.push(&r.cycle_do);
+    fxs.extend(r.spree.iter().map(|m| &m.fx));
+    fxs.extend(&r.pick_one);
+    fxs
+}
+fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> { check_names(&|n| db.index.contains_key(n), card, fxs) }
+fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
         match fx {
-            Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
-            Fx::EachOpp { fx } | Fx::AimTrick { fx, .. } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
-            Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
-            Fx::SacSelfThen { then } | Fx::Expend { then } | Fx::PayFor { then, .. } => check_tokens(db, card, vec![then])?,
-            Fx::Herd { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Swarm { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => check_tokens(db, card, vec![fx])?,
-            Fx::Rebound { role: Some(name) } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => check_tokens(db, card, vec![fx])?,
-            Fx::MayGive { then, .. } => check_tokens(db, card, vec![then])?,
-            Fx::OppChooses { of } | Fx::ChooseTwo { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_tokens(db, card, of.iter().collect())?,
-            Fx::AsPlayer { fx } => check_tokens(db, card, vec![fx])?,
-            Fx::HomeThen { then } => check_tokens(db, card, vec![then])?,
+            Fx::Token { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Choose { of, .. } => check_names(has, card, of.iter().collect())?,
+            Fx::EachOpp { fx } | Fx::AimTrick { fx, .. } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_names(has, card, vec![fx])?,
+            Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_names(has, card, vec![then])?,
+            Fx::SacSelfThen { then } | Fx::Expend { then } | Fx::PayFor { then, .. } => check_names(has, card, vec![then])?,
+            Fx::Herd { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Swarm { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => check_names(has, card, vec![fx])?,
+            Fx::Rebound { role: Some(name) } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => check_names(has, card, vec![fx])?,
+            Fx::MayGive { then, .. } => check_names(has, card, vec![then])?,
+            Fx::OppChooses { of } | Fx::ChooseTwo { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_names(has, card, of.iter().collect())?,
+            Fx::AsPlayer { fx } => check_names(has, card, vec![fx])?,
+            Fx::HomeThen { then } => check_names(has, card, vec![then])?,
             // --- sephiroth
-            Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => check_tokens(db, card, vec![fx])?,
-            Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_tokens(db, card, vec![then, other])?,
+            Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => check_names(has, card, vec![fx])?,
+            Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_names(has, card, vec![then, other])?,
             _ => {}
         }
     }

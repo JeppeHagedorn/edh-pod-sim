@@ -1,4 +1,5 @@
 //! podsim: four Commander decks, one table.
+//! DECK: a slug of data/decks, or a deck file from anywhere ("x/mydeck.json", tools/deck.mjs).
 //!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS] [--oldmull SEATS]
 //!       [--swap SEAT --cut 'CARD|CARD' --add 'CARD|CARD' --k N]   turns N random cards of the first kind into the second
 //!       [--idle SEATS]   these have only lands and no commander: how fast the others are with nobody in the way
@@ -38,6 +39,7 @@ fn real_main() -> Result<(), String> {
     let opt = |k: &str, d: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()).unwrap_or(d.to_string());
     let num = |k: &str, d: &str| opt(k, d).parse::<f64>().map_err(|_| format!("{k}: number expected"));
     if cmd == "differ" || cmd == "split" { return lab::run(cmd, list, &opt, &|k| args.iter().any(|a| a == k)) }
+    // (a deck may be a file of its own from anywhere, "x/mydeck.json", as tools/deck.mjs writes it)
     let names: Vec<String> = list.split(',').map(String::from).collect();
     let mut slugs = names.clone();
     slugs.sort();

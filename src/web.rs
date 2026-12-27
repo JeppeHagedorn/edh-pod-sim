@@ -1,5 +1,7 @@
 //! Requests of the web page (site/app.js), JSON in and out:
-//!   {"init": {"oracle": text, "maps": [[name, text]], "decks": [[slug, text]]}}   once, first
+//!   {"init": {"oracle": text, "maps": [[name, text]], "decks": [[slug, text]]}}   first; again when there are other decks (a deck from elsewhere
+//!            has its cards in "with": {"oracle": {}, "tokens": {}, "cards": {}}, made by web/deck.js; what can't be read there does nothing)
+//!   {"check": {"maps": [[name, text]], "with": text}}                             which of those cards and tokens the engine can't read, and why
 //!   {"sim": {"decks": [slug...], "seed": s, "n": games, "mc": M}}                 [seed, winner, rounds] per game
 //!   {"game": {"decks": [...], "seed": s, "seat": deck index or null, "moves": [...], "from": line,
 //!            "mc": M, "tape": [...], "think": decisions}}
@@ -21,9 +23,12 @@ use crate::human::*;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::cell::RefCell;
-use std::sync::OnceLock;
+use std::hash::{Hash, Hasher};
+use std::sync::Mutex;
 
-static DB: OnceLock<Db> = OnceLock::new();
+/// The cards and decks, and what they were made from (as a hash).
+static DB: Mutex<Option<(u64, &'static Db)>> = Mutex::new(None);
+fn db() -> Result<&'static Db, String> { DB.lock().unwrap().map(|d| d.1).ok_or("not initialised".into()) }
 static SET: Settings = Settings { focus: 1.5, max_turns: 200 };
 
 #[derive(Deserialize)]
@@ -32,6 +37,7 @@ struct McReq { decks: Vec<bool>, rollouts: u32 }
 #[serde(rename_all = "lowercase")]
 enum Req {
     Init { oracle: String, maps: Vec<(String, String)>, decks: Vec<(String, String)> },
+    Check { maps: Vec<(String, String)>, with: String },
     Sim { decks: Vec<String>, seed: u64, n: u64, #[serde(default)] mc: Option<McReq> },
     Game { decks: Vec<String>, seed: u64, seat: Option<usize>, #[serde(default)] moves: Vec<Move>, #[serde(default)] from: usize,
            #[serde(default)] mc: Option<McReq>, #[serde(default)] tape: Vec<(usize, u8)>, #[serde(default)] think: u32, #[serde(default)] fresh: bool },
@@ -54,7 +60,7 @@ pub fn handle(s: &str) -> String {
     serde_json::from_str::<Req>(s).map_err(|e| e.to_string()).and_then(answer).unwrap_or_else(|e| json!({ "error": e })).to_string()
 }
 fn table(slugs: &[String], seed: u64) -> Result<(Game, Vec<usize>), String> {
-    let db = DB.get().ok_or("not initialised")?;
+    let db = db()?;
     let decks = slugs.iter().map(|s| db.decks.iter().position(|d| d.slug == *s).ok_or(format!("no deck {s}"))).collect::<Result<Vec<_>, _>>()?;
     let n = decks.len();
     if !(2..=4).contains(&n) { return Err("2 to 4 decks".into()) }
@@ -70,16 +76,22 @@ fn pilot(m: &Option<McReq>, rot: &[usize]) -> Option<crate::pilot::Mc> {
 fn answer(r: Req) -> Result<Value, String> {
     match r {
         Req::Init { oracle, maps, decks } => {
-            if DB.get().is_none() {
+            let mut h = std::hash::DefaultHasher::new();
+            (&oracle, &maps, &decks).hash(&mut h);
+            let key = h.finish();
+            if DB.lock().unwrap().is_none_or(|d| d.0 != key) {
                 let db = Db::build(&oracle, &maps, &decks)?;
                 if !db.unmapped.is_empty() { return Err(format!("cards without a mapping: {}", db.unmapped.join(", "))) }
-                let _ = DB.set(db);
+                // (games hold on to the old one: it stays in memory. The page starts a new instance instead)
+                *DB.lock().unwrap() = Some((key, Box::leak(Box::new(db))));
+                SAVED.take();
             }
-            let db = DB.get().unwrap();
+            let db = db()?;
             let kind = |c: &Card| if c.types & LAND != 0 { "land" } else if c.types & CREATURE != 0 { "creature" } else if c.types & ARTIFACT != 0 { "artifact" }
                 else if c.types & ENCHANTMENT != 0 { "enchantment" } else if c.types & PLANESWALKER != 0 { "planeswalker" } else if c.types & INSTANT != 0 { "instant" } else { "sorcery" };
-            Ok(json!({ "cards": db.cards.iter().map(|c| json!([c.name, kind(c), c.mv, c.token as u8, c.r.note, c.r.play, c.engine])).collect::<Vec<_>>() }))
+            Ok(json!({ "cards": db.cards.iter().map(|c| json!([c.name, kind(c), c.mv, c.token as u8, c.r.note, c.r.play, c.engine, c.r.blank as u8])).collect::<Vec<_>>() }))
         }
+        Req::Check { maps, with } => Ok(json!({ "refused": Db::check(&maps, &with)? })),
         Req::Sim { decks, seed, n, mc } => {
             let mut out = vec![];
             for s in seed..seed + n {
