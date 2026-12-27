@@ -1,0 +1,1224 @@
+{
+ "themes": {
+  "modified": {
+   "name": "Modified creatures",
+   "why": "Equipment, your own Auras and counters of any kind. When Sephiroth's trigger resolves, every modified creature of yours has base 7/5."
+  },
+  "small": {
+   "name": "Small creatures",
+   "why": "Cheap bodies that gain the most from base 7/5. A creature with +1/+1 counters gets them on top."
+  },
+  "all": {
+   "name": "A counter on everyone",
+   "why": "Modifies the whole board at once, not one creature per attack."
+  },
+  "wide": {
+   "name": "Many creatures",
+   "why": "Several bodies at once, for what counts them or gives each one something."
+  },
+  "combat": {
+   "name": "Another combat",
+   "why": "Every combat is another cell counter and another attack trigger for everyone."
+  },
+  "haste": {
+   "name": "Haste",
+   "why": "For creatures that attack or tap for their effect."
+  },
+  "hit": {
+   "name": "Getting through",
+   "why": "Evasion for the creatures that pay when they deal combat damage to a player."
+  },
+  "double": {
+   "name": "Double strike",
+   "why": "Two hits with 7 power, and what pays per hit pays twice."
+  },
+  "enter": {
+   "name": "Small creatures entering",
+   "why": "Power 2 or less, or mana value 3 or less: each can be a card. Look at the numbers, not all of these count for everyone."
+  },
+  "exile": {
+   "name": "Your cards into exile",
+   "why": "Exiling cards from your library or graveyard puts a +1/+1 counter on Laelia, each time."
+  },
+  "discard": {
+   "name": "Discards",
+   "why": "Each time you discard, Inti exiles a card that you may play."
+  },
+  "bin": {
+   "name": "Cards in the graveyard",
+   "why": "For delirium, for Lion Sash and for flashback."
+  },
+  "treasure": {
+   "name": "Treasures",
+   "why": "Mana, cards with Professional Face-Breaker, power for Captain Lannery Storm."
+  },
+  "legend": {
+   "name": "Legendary creatures",
+   "why": "Each counts for Thorin's story and gets Aerith's counters when she dies."
+  },
+  "artifact": {
+   "name": "Artifacts",
+   "why": "Three artifacts or legendaries in any mix are Thorin's story. The creatures among them can take Arcbound Mouser's counters."
+  },
+  "life": {
+   "name": "Gaining life",
+   "why": "Each time is a +1/+1 counter on Aerith."
+  },
+  "theirs": {
+   "name": "They draw",
+   "why": "Their second card in a turn feeds Black Widow, each card can feed Mind's Eye."
+  },
+  "behind": {
+   "name": "Fewer lands than they have",
+   "why": "A bounce land gives two mana but is one land. That keeps the catch-up creatures working."
+  },
+  "mana": {
+   "name": "More mana",
+   "why": "For X, for six-mana spells and for the lands with expensive abilities."
+  },
+  "fodder": {
+   "name": "Good to sacrifice",
+   "why": "A modified creature that costs little or leaves something behind, to pay for Sephiroth's return."
+  },
+  "shield": {
+   "name": "Keeping them alive",
+   "why": "Indestructible, ward, hexproof and shield counters."
+  },
+  "copy": {
+   "name": "Triggers worth copying",
+   "why": "Return the Favor copies a trigger as well as a spell."
+  },
+  "clear": {
+   "name": "Clearing the way",
+   "why": "Removal for blockers, answers and problems."
+  }
+ },
+ "cards": {
+  "Sephiroth, Fallen Hero": {
+   "feeds": [
+    "modified",
+    "legend",
+    "copy"
+   ],
+   "needs": [
+    "modified",
+    "small",
+    "all",
+    "combat",
+    "haste",
+    "double",
+    "fodder",
+    "shield",
+    "clear"
+   ]
+  },
+  "Abrade": {
+   "feeds": [
+    "clear",
+    "bin"
+   ]
+  },
+  "Aerith Gainsborough": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "legend",
+    "life",
+    "fodder"
+   ],
+   "needs": [
+    "life",
+    "legend"
+   ]
+  },
+  "Akki Battle Squad": {
+   "feeds": [
+    "combat"
+   ],
+   "needs": [
+    "modified",
+    "mana",
+    "haste"
+   ]
+  },
+  "Anim Pakal, Thousandth Moon": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "wide",
+    "legend",
+    "artifact"
+   ],
+   "needs": [
+    "combat",
+    "haste",
+    "all"
+   ]
+  },
+  "Araña, Heart of the Spider": {
+   "feeds": [
+    "modified",
+    "exile",
+    "legend"
+   ],
+   "needs": [
+    "modified",
+    "hit",
+    "double",
+    "combat"
+   ]
+  },
+  "Arcbound Mouser": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "artifact",
+    "life",
+    "fodder"
+   ],
+   "needs": [
+    "artifact"
+   ]
+  },
+  "Arid Archway": {
+   "feeds": [
+    "behind",
+    "mana"
+   ]
+  },
+  "Battlefield Forge": {},
+  "Bitterthorn, Nissa's Animus": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "artifact",
+    "mana",
+    "fodder"
+   ],
+   "needs": [
+    "combat",
+    "haste"
+   ]
+  },
+  "Black Widow, Agile Avenger": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "legend",
+    "hit"
+   ],
+   "needs": [
+    "theirs"
+   ]
+  },
+  "Bonders' Enclave": {
+   "needs": [
+    "modified"
+   ]
+  },
+  "Boros Charm": {
+   "feeds": [
+    "double",
+    "shield",
+    "bin"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Boros Garrison": {
+   "feeds": [
+    "behind",
+    "mana"
+   ]
+  },
+  "Borrowed Knowledge": {
+   "feeds": [
+    "discard",
+    "bin"
+   ]
+  },
+  "Captain Lannery Storm": {
+   "feeds": [
+    "small",
+    "enter",
+    "legend",
+    "treasure"
+   ],
+   "needs": [
+    "treasure",
+    "combat"
+   ]
+  },
+  "Clifftop Retreat": {},
+  "Command Tower": {},
+  "Dawn Charm": {
+   "feeds": [
+    "shield",
+    "bin"
+   ]
+  },
+  "Deflecting Palm": {
+   "feeds": [
+    "clear",
+    "bin"
+   ]
+  },
+  "Diamond City": {
+   "feeds": [
+    "modified",
+    "shield"
+   ],
+   "needs": [
+    "enter",
+    "wide"
+   ]
+  },
+  "Eagles of the North": {
+   "feeds": [
+    "discard",
+    "bin",
+    "hit"
+   ],
+   "needs": [
+    "wide",
+    "mana"
+   ]
+  },
+  "Enduring Innocence": {
+   "feeds": [
+    "small",
+    "enter",
+    "life",
+    "fodder"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Erode": {
+   "feeds": [
+    "clear",
+    "behind",
+    "bin"
+   ]
+  },
+  "Explorer's Scope": {
+   "feeds": [
+    "modified",
+    "artifact",
+    "mana"
+   ],
+   "needs": [
+    "combat"
+   ]
+  },
+  "Faithless Looting": {
+   "feeds": [
+    "discard",
+    "bin"
+   ],
+   "needs": [
+    "bin"
+   ]
+  },
+  "Farewell": {
+   "feeds": [
+    "clear",
+    "exile"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Fear of Missing Out": {
+   "feeds": [
+    "combat",
+    "discard",
+    "small",
+    "enter",
+    "bin"
+   ],
+   "needs": [
+    "bin",
+    "haste"
+   ]
+  },
+  "Furycalm Snarl": {},
+  "Generous Gift": {
+   "feeds": [
+    "clear",
+    "bin"
+   ]
+  },
+  "Glimmer Lens": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "artifact"
+   ],
+   "needs": [
+    "wide",
+    "combat"
+   ]
+  },
+  "Glittering Massif": {
+   "feeds": [
+    "discard",
+    "bin"
+   ]
+  },
+  "Grenzo, Havoc Raiser": {
+   "feeds": [
+    "small",
+    "enter",
+    "legend",
+    "clear"
+   ],
+   "needs": [
+    "hit",
+    "wide",
+    "double",
+    "combat"
+   ]
+  },
+  "Guide of Souls": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "life",
+    "hit"
+   ],
+   "needs": [
+    "enter",
+    "wide"
+   ]
+  },
+  "Guildless Commons": {
+   "feeds": [
+    "behind",
+    "mana"
+   ]
+  },
+  "Inti, Seneschal of the Sun": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "legend",
+    "discard",
+    "exile",
+    "hit"
+   ],
+   "needs": [
+    "discard",
+    "combat"
+   ]
+  },
+  "Knight of the White Orchid": {
+   "feeds": [
+    "small",
+    "enter",
+    "mana"
+   ],
+   "needs": [
+    "behind"
+   ]
+  },
+  "Krenko, Tin Street Kingpin": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "wide",
+    "legend",
+    "copy"
+   ],
+   "needs": [
+    "combat",
+    "haste",
+    "modified"
+   ]
+  },
+  "Laelia, the Blade Reforged": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "legend",
+    "exile"
+   ],
+   "needs": [
+    "exile",
+    "combat"
+   ]
+  },
+  "Lion Sash": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "artifact",
+    "exile"
+   ],
+   "needs": [
+    "bin"
+   ]
+  },
+  "Loran of the Third Path": {
+   "feeds": [
+    "small",
+    "enter",
+    "legend",
+    "clear",
+    "theirs"
+   ],
+   "needs": [
+    "haste"
+   ]
+  },
+  "Loyal Warhound": {
+   "feeds": [
+    "enter",
+    "mana"
+   ],
+   "needs": [
+    "behind"
+   ]
+  },
+  "Mentor of the Meek": {
+   "feeds": [
+    "small",
+    "enter"
+   ],
+   "needs": [
+    "enter",
+    "wide",
+    "mana"
+   ]
+  },
+  "Mikaeus, the Lunarch": {
+   "feeds": [
+    "modified",
+    "all",
+    "small",
+    "enter",
+    "legend"
+   ],
+   "needs": [
+    "wide",
+    "haste",
+    "mana"
+   ]
+  },
+  "Mind's Eye": {
+   "feeds": [
+    "artifact"
+   ],
+   "needs": [
+    "theirs",
+    "mana"
+   ]
+  },
+  "Mountain": {},
+  "Myriad Landscape": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Ornithopter of Paradise": {
+   "feeds": [
+    "small",
+    "enter",
+    "artifact",
+    "mana",
+    "hit"
+   ]
+  },
+  "Path of Ancestry": {},
+  "Pip-Boy 3000": {
+   "feeds": [
+    "modified",
+    "artifact",
+    "discard",
+    "bin",
+    "mana"
+   ],
+   "needs": [
+    "combat"
+   ]
+  },
+  "Plains": {},
+  "Professional Face-Breaker": {
+   "feeds": [
+    "small",
+    "enter",
+    "treasure",
+    "exile",
+    "hit"
+   ],
+   "needs": [
+    "hit",
+    "treasure",
+    "wide",
+    "combat"
+   ]
+  },
+  "Prosperous Bandit": {
+   "feeds": [
+    "small",
+    "enter",
+    "treasure",
+    "copy"
+   ],
+   "needs": [
+    "hit",
+    "double",
+    "modified",
+    "combat"
+   ]
+  },
+  "Requisition Raid": {
+   "feeds": [
+    "modified",
+    "all",
+    "clear",
+    "bin"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Restless Bivouac": {
+   "feeds": [
+    "modified",
+    "small"
+   ],
+   "needs": [
+    "combat",
+    "mana"
+   ]
+  },
+  "Return the Favor": {
+   "feeds": [
+    "bin"
+   ],
+   "needs": [
+    "copy"
+   ]
+  },
+  "Rip Apart": {
+   "feeds": [
+    "clear",
+    "bin"
+   ]
+  },
+  "Rogue's Passage": {
+   "feeds": [
+    "hit"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Rugged Prairie": {},
+  "Sacred Foundry": {},
+  "Samut, Hazoret's Champion": {
+   "feeds": [
+    "haste",
+    "small",
+    "enter",
+    "legend"
+   ]
+  },
+  "Scavenger Grounds": {
+   "feeds": [
+    "exile"
+   ]
+  },
+  "Skrelv, Defector Mite": {
+   "feeds": [
+    "hit",
+    "shield",
+    "small",
+    "enter",
+    "artifact",
+    "legend"
+   ],
+   "needs": [
+    "double"
+   ]
+  },
+  "Spirited Companion": {
+   "feeds": [
+    "small",
+    "enter",
+    "fodder",
+    "bin"
+   ]
+  },
+  "Sticky Fingers": {
+   "feeds": [
+    "modified",
+    "hit",
+    "treasure",
+    "fodder"
+   ],
+   "needs": [
+    "hit",
+    "double",
+    "combat"
+   ]
+  },
+  "Stonecoil Serpent": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "artifact",
+    "hit"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Stroke of Midnight": {
+   "feeds": [
+    "clear",
+    "bin"
+   ]
+  },
+  "Sunbaked Canyon": {},
+  "Sundown Pass": {},
+  "Sunhome, Fortress of the Legion": {
+   "feeds": [
+    "double"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Sunscorched Divide": {},
+  "Swiftblade Vindicator": {
+   "feeds": [
+    "small",
+    "enter",
+    "hit",
+    "double"
+   ],
+   "needs": [
+    "modified"
+   ]
+  },
+  "The Regalia": {
+   "feeds": [
+    "artifact",
+    "mana"
+   ],
+   "needs": [
+    "combat"
+   ]
+  },
+  "Thorin Oakenshield": {
+   "feeds": [
+    "legend",
+    "shield",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "legend",
+    "artifact",
+    "treasure"
+   ]
+  },
+  "Thraben Charm": {
+   "feeds": [
+    "clear",
+    "exile",
+    "bin"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Tocasia's Welcome": {
+   "needs": [
+    "enter"
+   ]
+  },
+  "Tragic Arrogance": {
+   "feeds": [
+    "clear"
+   ],
+   "needs": [
+    "mana",
+    "artifact"
+   ]
+  },
+  "Troop of Ponies": {
+   "feeds": [
+    "small",
+    "enter",
+    "mana",
+    "bin"
+   ]
+  },
+  "Turbulent Steppe": {},
+  "Unbreakable Formation": {
+   "feeds": [
+    "modified",
+    "all",
+    "shield",
+    "bin"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Vandalblast": {
+   "feeds": [
+    "clear",
+    "bin"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Vincent, Vengeful Atoner": {
+   "feeds": [
+    "modified",
+    "legend",
+    "hit",
+    "copy",
+    "enter"
+   ],
+   "needs": [
+    "hit",
+    "modified",
+    "double",
+    "combat"
+   ]
+  },
+  "Wear": {
+   "feeds": [
+    "clear",
+    "bin"
+   ]
+  },
+  "Welcoming Vampire": {
+   "feeds": [
+    "small",
+    "enter",
+    "hit"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Windbrisk Heights": {
+   "feeds": [
+    "exile"
+   ],
+   "needs": [
+    "wide"
+   ]
+  },
+  "Zack Fair": {
+   "feeds": [
+    "modified",
+    "small",
+    "enter",
+    "legend",
+    "fodder",
+    "shield"
+   ],
+   "needs": [
+    "modified"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Krenko, Tin Street Kingpin"
+   ],
+   "text": "Let Sephiroth's trigger resolve first, with the cell counter on Krenko: he is 7/5, gets his own +1/+1 counter and makes eight Goblins."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Krenko, Tin Street Kingpin",
+    "Return the Favor"
+   ],
+   "text": "Copy Krenko's trigger once he is 7/5. The copy makes eight Goblins and the original nine more, for three mana."
+  },
+  {
+   "cards": [
+    "Krenko, Tin Street Kingpin",
+    "Guide of Souls",
+    "Aerith Gainsborough"
+   ],
+   "text": "Eight Goblins are eight separate life gains: eight +1/+1 counters on Aerith and eight energy. That energy pays for two attacks of Guide's flying counter."
+  },
+  {
+   "cards": [
+    "Mikaeus, the Lunarch",
+    "Samut, Hazoret's Champion",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "Cast Mikaeus for X=2. With haste he taps at once and puts a counter on every other creature. Then Sephiroth attacks and each of them is 8/6."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Unbreakable Formation"
+   ],
+   "text": "Cast it before combat: a +1/+1 counter for everyone, indestructible and vigilance. After Sephiroth's trigger every creature is at least 8/6, and all of them can still block."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Requisition Raid",
+    "Krenko, Tin Street Kingpin"
+   ],
+   "text": "For two mana each creature you have gets a counter. All the Goblins attack as 8/6."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Vincent, Vengeful Atoner"
+   ],
+   "text": "Put the cell counter on Vincent. One hit for 7 on a player deals 7 to each other opponent as well."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Vincent, Vengeful Atoner",
+    "Boros Charm"
+   ],
+   "text": "Vincent as a 7/5 with double strike: 7, then his own counter, then 8. That is 15 to the player he hits and 15 to each other opponent."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Prosperous Bandit",
+    "Professional Face-Breaker"
+   ],
+   "text": "The Bandit hits for 7 and makes seven Treasures. They are tapped, but Face-Breaker only sacrifices them: up to seven more cards to play this turn. Its own Treasures come untapped."
+  },
+  {
+   "cards": [
+    "Professional Face-Breaker",
+    "Laelia, the Blade Reforged",
+    "Captain Lannery Storm"
+   ],
+   "text": "Each Treasure you give to Face-Breaker is a card, a +1/+1 counter on Laelia and +1/+0 for Lannery Storm. Before blocks or damage it is a combat trick."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Swiftblade Vindicator",
+    "Araña, Heart of the Spider"
+   ],
+   "text": "Araña's counter first, then Sephiroth's trigger: an 8/6 with double strike and trample. That is 16 damage and two cards, and the cell counter can go on another creature."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Akki Battle Squad",
+    "Boros Charm"
+   ],
+   "text": "Two combats for Sephiroth with double strike: 14 commander damage each. He must be modified himself to untap, so keep a counter or an Equipment on him."
+  },
+  {
+   "cards": [
+    "Akki Battle Squad",
+    "Fear of Missing Out",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "Three combats, with four card types in your graveyard. Attack without Fear of Missing Out first, so Akki untaps the team. In the second combat it attacks too, untaps Sephiroth and adds the third."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Zack Fair"
+   ],
+   "text": "If Sephiroth dies, leave him in the graveyard. At the end of the turn before yours pay three mana and sacrifice Zack, who enters with a counter: Sephiroth is back without commander tax and untaps for your attack."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Enduring Innocence"
+   ],
+   "text": "With a counter on it Innocence pays for Sephiroth's return and comes back itself, as an enchantment that still draws."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Sticky Fingers"
+   ],
+   "text": "One mana modifies a creature for good. If they kill that creature you draw a card, and with Sephiroth in the graveyard you can sacrifice it in response."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Arcbound Mouser",
+    "Skrelv, Defector Mite"
+   ],
+   "text": "Mouser enters modified for one mana. When you sacrifice it for Sephiroth, its counter moves to Skrelv, a Gnome or another artifact creature, which is then modified."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Bitterthorn, Nissa's Animus"
+   ],
+   "text": "The Germ comes with its Equipment on, so it is modified without another card: an 8/6 that fetches a land each time it attacks."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Stonecoil Serpent"
+   ],
+   "text": "The counters come on top of 7/5. With X=4 it is an 11/9 with trample that multicolored creatures can't block."
+  },
+  {
+   "cards": [
+    "Tocasia's Welcome",
+    "Stonecoil Serpent",
+    "Mikaeus, the Lunarch"
+   ],
+   "text": "On the battlefield X is zero, so Stonecoil has mana value 0 and Mikaeus 1. Both draw a card from Welcome, however much you paid."
+  },
+  {
+   "cards": [
+    "Prosperous Bandit",
+    "Mentor of the Meek",
+    "Diamond City"
+   ],
+   "text": "With offspring two small creatures enter: Mentor can draw for each, and Diamond City may move its shield counter this turn. That modifies a creature and protects it."
+  },
+  {
+   "cards": [
+    "Anim Pakal, Thousandth Moon",
+    "Welcoming Vampire",
+    "Enduring Innocence"
+   ],
+   "text": "New Gnomes every attack: Vampire and Innocence draw a card each in every one of your turns."
+  },
+  {
+   "cards": [
+    "Loran of the Third Path",
+    "Black Widow, Agile Avenger",
+    "Mind's Eye"
+   ],
+   "text": "Use Loran in an opponent's turn, after their normal draw. It is their second card: one card from Loran, one from Black Widow and, for one mana, one from Mind's Eye."
+  },
+  {
+   "cards": [
+    "Boros Garrison",
+    "Knight of the White Orchid",
+    "Loyal Warhound"
+   ],
+   "text": "The bounce land gives the mana of two lands but counts as one, so you are often behind in lands: Knight and Warhound each fetch one as long as that lasts. Knight can take Sacred Foundry too."
+  },
+  {
+   "cards": [
+    "Pip-Boy 3000",
+    "Boros Garrison",
+    "Guildless Commons"
+   ],
+   "text": "Check Map untaps two lands. With two bounce lands that is four mana, for double strike from Sunhome or for the second main phase."
+  },
+  {
+   "cards": [
+    "Inti, Seneschal of the Sun",
+    "Glittering Massif",
+    "Laelia, the Blade Reforged"
+   ],
+   "text": "Cycle Massif in an opponent's turn: Inti exiles a card that you may play until the end step of your own next turn, and Laelia grows."
+  },
+  {
+   "cards": [
+    "Inti, Seneschal of the Sun",
+    "Borrowed Knowledge",
+    "Faithless Looting"
+   ],
+   "text": "Each spell discards once, however many cards, so each is one extra card from Inti."
+  },
+  {
+   "cards": [
+    "Thorin Oakenshield",
+    "Sephiroth, Fallen Hero",
+    "Explorer's Scope"
+   ],
+   "text": "Thorin and Sephiroth are legendary, any artifact is the third: the story lasts for the rest of the game. While Thorin is out, your creatures and artifacts have ward {1}."
+  },
+  {
+   "cards": [
+    "Tragic Arrogance",
+    "Sephiroth, Fallen Hero",
+    "Stonecoil Serpent",
+    "Enduring Innocence"
+   ],
+   "text": "Each kind saves another creature: Stonecoil as the artifact, Innocence as the enchantment, Sephiroth as the creature. For the others you choose too, so leave them their worst."
+  },
+  {
+   "cards": [
+    "Lion Sash",
+    "Sephiroth, Fallen Hero",
+    "Laelia, the Blade Reforged"
+   ],
+   "text": "Exile a permanent card from your own graveyard for one white mana, also during combat: Sash is modified before Sephiroth's trigger resolves, and Laelia gets a counter."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Araña, Heart of the Spider",
+    "Inti, Seneschal of the Sun",
+    "Guide of Souls"
+   ],
+   "text": "Only creatures that are modified when Sephiroth's trigger resolves become 7/5. Put his trigger on the stack first, so that their counters come before it. Krenko is the exception: he wants to be 7/5 already."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Stonecoil Serpent",
+    "Araña, Heart of the Spider",
+    "Boros Charm"
+   ],
+   "text": "Stonecoil has protection from multicolored: Sephiroth's cell counter, Araña's counter and Boros Charm's double strike can't target it. Its own counters do make it 7/5 and more."
+  },
+  {
+   "cards": [
+    "Akki Battle Squad",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "Akki needs a creature that is modified when it is declared as an attacker. A counter put on during that attack is too late for the trigger. Only modified creatures untap."
+  },
+  {
+   "cards": [
+    "Akki Battle Squad",
+    "Fear of Missing Out"
+   ],
+   "text": "If both trigger in the same combat, everything untaps at once and the third combat has few attackers left. Keep Fear of Missing Out back for the second one."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Akki Battle Squad"
+   ],
+   "text": "Akki is a 6/6: base 7/5 gives it one power and costs one toughness. The cell counter does more on a small creature."
+  },
+  {
+   "cards": [
+    "Sephiroth, Fallen Hero",
+    "Farewell",
+    "Scavenger Grounds",
+    "Thraben Charm"
+   ],
+   "text": "The Reunion only works from the graveyard. If you left Sephiroth there, exiling your own graveyard ends that; he can still go to the command zone."
+  },
+  {
+   "cards": [
+    "Farewell",
+    "Sephiroth, Fallen Hero",
+    "Mind's Eye"
+   ],
+   "text": "Each mode hits you as well: your creatures, your Equipment, your draw enchantments. Choose the ones that cost them more."
+  },
+  {
+   "cards": [
+    "Farewell",
+    "Fear of Missing Out",
+    "Faithless Looting"
+   ],
+   "text": "Without a graveyard there is no delirium and no flashback. Lion Sash and Scavenger Grounds take your cards too."
+  },
+  {
+   "cards": [
+    "Unbreakable Formation",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "In response to a sweeper it saves the team but gives no counters. Those come only in your main phase."
+  },
+  {
+   "cards": [
+    "Knight of the White Orchid",
+    "Loyal Warhound",
+    "Myriad Landscape",
+    "Troop of Ponies"
+   ],
+   "text": "Cast Knight and Warhound before you go up in lands. They check when they enter and again when the trigger resolves."
+  },
+  {
+   "cards": [
+    "Windbrisk Heights",
+    "Anim Pakal, Thousandth Moon"
+   ],
+   "text": "Heights counts creatures declared as attackers. Gnomes enter attacking, so they don't count in the turn they are made."
+  },
+  {
+   "cards": [
+    "Windbrisk Heights",
+    "Boros Garrison",
+    "Guildless Commons"
+   ],
+   "text": "If you return Heights to your hand, the hidden card is lost. Played again it hides a new one."
+  },
+  {
+   "cards": [
+    "Mentor of the Meek",
+    "Enduring Innocence",
+    "Loyal Warhound",
+    "Vincent, Vengeful Atoner"
+   ],
+   "text": "Warhound, Vincent, Thorin and Araña have 3 power: no card from Mentor, Innocence or Vampire. Tocasia's Welcome takes them. Mikaeus and Stonecoil count with their counters, so X=2 at most."
+  },
+  {
+   "cards": [
+    "Prosperous Bandit",
+    "Akki Battle Squad"
+   ],
+   "text": "Its Treasures come tapped: no mana from them until your next turn."
+  },
+  {
+   "cards": [
+    "Aerith Gainsborough",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "If Aerith pays for The Reunion, her counters are handed out before Sephiroth is back. He gets none."
+  },
+  {
+   "cards": [
+    "Mikaeus, the Lunarch",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "Mikaeus is a 0/0 without counters. If he gives away the last one while he is 7/5, he dies at the end of the turn."
+  },
+  {
+   "cards": [
+    "Dawn Charm",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "Preventing all combat damage stops yours too. Keep that mode for their attacks."
+  },
+  {
+   "cards": [
+    "Lion Sash",
+    "Sephiroth, Fallen Hero"
+   ],
+   "text": "Attached to a creature, Sash is no creature and can't attack. With counters on it, it is often better as an attacker of its own."
+  }
+ ]
+}
