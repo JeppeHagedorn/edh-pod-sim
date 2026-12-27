@@ -28,7 +28,7 @@ const EPS: f32 = 0.05;
 /// More permanents than this in all and probes cut corners.
 const BIG: usize = 60;
 /// ... and with so many (a free loop that makes creatures in every combat) a turn would take hours: every choice in an attack is the first one,
-/// no more than `AGAIN` plays in a row during combat, and there are no more than five further combats.
+/// nobody plays anything during combat, only the `AGAIN` largest attacks and none are looked at, and there is no more than one further combat.
 pub(crate) const MOB: usize = 400;
 /// With so many permanents in all an ability that has been used `AGAIN` times this phase isn't used again: whoever makes creatures without end has enough of them,
 /// and each trial of an attack takes seconds.
@@ -434,8 +434,8 @@ impl Game {
     }
     /// On a copy: up to n combats, one after the other for as long as there is another one, each with everything against the player with the least life.
     pub(crate) fn combats_on(&mut self, p: u8, n: i32) {
-        for _ in 0..n {
-            if self.over || !self.pl[p as usize].alive { return }
+        for k in 0..n {
+            if self.over || !self.pl[p as usize].alive || k >= AGAIN as i32 && self.bf.len() > MOB { return }
             let Some(q) = self.opps(p).into_iter().min_by_key(|&q| self.pl[q as usize].life) else { return };
             let att: Vec<(u32, u8)> = self.bf.iter().filter(|m| self.can_attack(m)).map(|m| (m.id, q)).collect();
             if att.is_empty() { return }
@@ -447,7 +447,8 @@ impl Game {
     /// Energy paid for another combat (Lightning Runner): does it go on, each combat paying for the next, until that wins or takes more opponents
     /// out than this combat alone? (`try_fight` looks no further than the next one.)
     pub(crate) fn runs_on(&self, p: u8, pay: i32, then: &'static [Fx], c: &Ctx) -> bool {
-        if !self.before_blocks || self.active != p { return false }
+        // (with a board beyond all measure it goes on once)
+        if !self.before_blocks || self.active != p || self.bf.len() > MOB { return false }
         let without = { let mut g = self.trial(); g.fight_on(None); g.opps(p).len() };
         let mut g = self.trial();
         g.spend_energy(p, pay);
@@ -1941,8 +1942,12 @@ impl Game {
     }
     fn choose_attacks_freely(&mut self) -> Vec<(u32, u8)> {
         let p = self.active;
-        let opts = self.attack_options();
+        let mut opts = self.attack_options();
         if opts.len() == 1 { return opts.into_iter().next().unwrap() }
+        // (hundreds of creatures: within a trial the first attack will do, otherwise one combat is looked at for each of the largest attacks)
+        let mob = self.bf.len() > MOB;
+        if mob && self.depth > 0 { return opts.swap_remove(1) }
+        if mob { opts.sort_by_key(|o| std::cmp::Reverse(o.len())); opts.truncate(AGAIN); if !opts.contains(&vec![]) { opts.push(vec![]) } }
         let w = self.weights(p);
         let try_it = |o: Vec<(u32, u8)>| {
             let mut g = self.probe();
@@ -1950,7 +1955,7 @@ impl Game {
             if !o.is_empty() {
                 let first = g.next_id;
                 g.combat(&o);
-                for _ in 0..3 {
+                for _ in 0..if mob { 0 } else { 3 } {
                     if g.extra_combat == 0 || g.over { break }
                     g.extra_combat -= 1;
                     g.untap_attackers();
@@ -1973,7 +1978,7 @@ impl Game {
             r.push(try_it(o));
             if !mc && r[r.len() - 1].0 >= WON { return r.pop().unwrap().1 }
         }
-        if self.depth == 0 && !self.playout {
+        if self.depth == 0 && !self.playout && !mob {
             // from the best of these, one group of equal creatures at a time: another player, or home
             r.sort_by(|a, b| b.0.total_cmp(&a.0));
             let mut best = r[0].clone();
@@ -2292,8 +2297,8 @@ impl Game {
     pub fn combat_window(&mut self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>) {
         if self.is_human(q) { return self.human_tricks(q, blocks) }
         let p = self.active;
-        for n in 0..40 {
-            if n == AGAIN && self.bf.len() > MOB { return }
+        for _ in 0..40 {
+            if self.bf.len() > MOB { return }
             if self.depth > 0 || self.over || !self.pl[q as usize].alive || !self.bf.iter().any(|m| m.attacking.is_some()) { return }
             let mut v = self.tricks(q, blocks);
             // before blocks it is too early for tricks

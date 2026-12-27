@@ -373,13 +373,21 @@ fn a_turn_ends_with_hundreds_of_creatures() {
     let runner = t.put(0, "Lightning Runner", 1);
     let few = t.0.most_combats();
     t.put(0, "Storm Crow", 420);
-    assert!(few > 5 && t.0.most_combats() == 5);
+    assert!(few > 5 && t.0.most_combats() == 0);
     // a choice in the attack isn't tried out any more
     t.0.phase = Phase::Combat;
     t.0.before_blocks = true;
     let i = t.0.idx(runner).unwrap();
     t.0.bf[i].attacking = Some(1);
     assert_eq!(t.0.try_fight(0, 2, |_, _| panic!("a trial")), 0);
+    // with energy for a hundred combats the turn has one more, and all of them attack
+    t.0.before_blocks = false;
+    t.0.bf[i].attacking = None;
+    t.0.pl[0].energy = 800;
+    for p in 1..4 { t.0.pl[p].life = 100_000 }
+    t.0.combats(None);
+    let hit: i32 = (1..4).map(|p| 100_000 - t.0.pl[p].life).sum();
+    assert!((420..=2_000).contains(&hit), "{hit}");
 }
 
 // ---- what a spell was paid with
