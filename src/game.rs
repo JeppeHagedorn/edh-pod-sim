@@ -1838,7 +1838,10 @@ impl Game {
         if self.any.alena { self.source_extras(p, spell, &mut out) }
         out
     }
-    fn saved_land(&self, p: u8, m: &Perm) -> bool { m.ctrl == p && m.crewed && m.types & LAND != 0 && !m.tapped && self.attack_ahead() && self.can_attack(m) }
+    /// A land that made itself a creature to attack, and hasn't yet (not all lands at once: Rude Awakening untaps them for their mana).
+    fn saved_land(&self, p: u8, m: &Perm) -> bool {
+        m.ctrl == p && m.crewed && m.types & LAND != 0 && !m.tapped && self.def(m.card).r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Animate { .. }))) && self.attack_ahead() && self.can_attack(m)
+    }
     /// (for a person's hint) Can it be paid without the land that is about to attack?
     pub(crate) fn legal_without_it(&self, p: u8, a: Action) -> bool {
         if !self.bf.iter().any(|m| self.saved_land(p, m)) { return true }

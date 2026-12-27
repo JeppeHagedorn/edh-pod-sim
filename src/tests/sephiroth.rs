@@ -769,6 +769,17 @@ fn the_ox_is_not_tapped_for_mana() {
     assert!(!t.0.legal_without_it(0, Action::Cast(From::Hand(1), 1)));
 }
 #[test]
+fn lands_that_all_became_creatures_still_make_mana() {
+    let mut t = T::of("shigeki");
+    t.0.drop_triggers();
+    t.put(0, "Forest", 9);
+    t.hand(0, "Rude Awakening");
+    t.0.act(0, Action::Cast(From::Hand(0), 1));
+    t.0.settle();
+    // (8 are tapped for it, the ninth in response)
+    assert_eq!(t.0.mana_available(0), 10);
+}
+#[test]
 fn zack_gives_himself_for_another() {
     for person in [false, true] {
         let mut t = s(1);
