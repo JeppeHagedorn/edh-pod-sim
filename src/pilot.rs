@@ -338,6 +338,8 @@ impl Game {
         }
         if q.cmd_zone { v += 2.0 }
         if q.partner_zone { v += 2.0 }
+        // --- sephiroth
+        if self.any.cells { v += self.sephiroth_value(p) }
         // --- borg
         // a chosen card instead of a random one at the next draw
         if q.topped && q.known_top { if let Some(&c) = q.library.last() { v += (0.2 * self.def(c).mv as f32).min(1.2) } }
@@ -1864,6 +1866,12 @@ impl Game {
         !self.opps(m.ctrl).iter().any(|&q| self.pl[q as usize].life <= all)
     }
     pub(crate) fn attack_options(&self) -> Vec<Vec<(u32, u8)>> {
+        let mut out = self.attacks_now();
+        // --- sephiroth
+        if self.any.cells { self.attacks_as_sevens(&mut out) }
+        out
+    }
+    pub(crate) fn attacks_now(&self) -> Vec<Vec<(u32, u8)>> {
         let p = self.active;
         let mine: Vec<usize> = (0..self.bf.len()).filter(|&i| self.can_attack(&self.bf[i]) && !self.stays_home(&self.bf[i])).collect();
         let mut out: Vec<Vec<(u32, u8)>> = vec![vec![]];

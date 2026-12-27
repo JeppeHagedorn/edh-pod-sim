@@ -436,8 +436,11 @@ impl Game {
             if d.trig_mask & 1 << Ev::AttackWith as u32 == 0 || self.bf[i].blank { continue }
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != Ev::AttackWith { continue }
+                // --- sephiroth ("triggers only once each turn")
+                if t.once && self.bf[i].used >> k & 1 == 1 { continue }
                 if let Some(v) = att.iter().filter_map(|a| self.idx(a.0)).map(|j| self.view(j)).find(|v| self.fits(&t.f, v, ctrl, id)) {
                     self.queue.push(Pending { src: self.view(i), ctrl, idx: k as u8, it: v, that: p, n: att.len() as i32, x: 0 });
+                    if t.once { self.bf[i].used |= 1 << k }
                 }
             }
         }

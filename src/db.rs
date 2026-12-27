@@ -78,6 +78,9 @@ keywords! {
     // --- kastral
     // --- vren
     EVADE_BIG "evade_big" 31,
+    // --- sephiroth
+    // (made by `refresh`) equipped, enchanted by its controller, or with a counter of any kind on it
+    MODIFIED "modified" 36,
     // --- end
 }
 
@@ -444,6 +447,9 @@ pub enum Num {
     // --- vren
     /// creatures that were exiled this turn while opponents controlled them
     Vanished,
+    // --- sephiroth
+    /// different creatures that you declared as attackers this turn
+    Raiders,
     // --- end
 }
 impl Default for Num {
@@ -521,6 +527,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "spells_cast" => Num::SpellsCast,
         // --- vren
         "vanished" => Num::Vanished,
+        // --- sephiroth
+        "raiders" => Num::Raiders,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -1657,6 +1665,38 @@ pub enum Fx {
     Plague,
     /// ascend, then each opponent sacrifices a creature, with the city's blessing half of theirs rounded up
     Hunger,
+    // --- sephiroth
+    /// one matching target, "it" for the rest: usually an attacker of yours, chosen by how the fight then goes, and rather one that isn't modified yet
+    Mark { f: Filter, #[serde(default)] may: bool, fx: Vec<Fx> },
+    /// you may put a cell counter on a target creature; then each modified creature you control has this base power and toughness until end of turn
+    Cells { pt: [i32; 2] },
+    /// the source returns from the graveyard to the battlefield tapped
+    Rise,
+    /// you may discard a card; if you do, the rest
+    MayPitch { then: Vec<Fx> },
+    /// the next damage that a source of your choice would deal to you this turn is prevented, and dealt to its controller
+    Palm,
+    /// for each player you choose an artifact, a creature, an enchantment and a planeswalker; the players sacrifice their other nonland permanents
+    Arrogance,
+    /// (the source was just sacrificed) a target creature of yours gets its counters and one of its Equipment, and is indestructible until end of turn
+    HandOn,
+    /// a token copy of the source that is 1/1
+    Offspring,
+    /// look at the top card; a land may enter tapped
+    TopLand,
+    /// exile a target card from a graveyard; a permanent card: a +1/+1 counter on the source
+    EatCard,
+    /// discard your hand, then draw as many cards as a target opponent has in hand (`same`: as you discarded)
+    Knowledge { #[serde(default)] same: bool },
+    /// exile a matching card from your graveyard: you may cast it until the end of your next turn
+    Reclaim { f: Filter },
+    /// search for a matching card: onto the battlefield tapped if an opponent controls more lands (and you like), else to hand
+    FetchOrHand { f: Filter },
+    /// (chapters) exile the top card, playable in the turns in which the source gets a lore counter / your next creature spell this turn gains haste
+    Chain,
+    NextHaste,
+    /// exile the graveyards of any number of players
+    EmptyGraves,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1850,6 +1890,10 @@ pub struct Trig {
     /// only once each turn
     #[serde(default)]
     pub once: bool,
+    // --- sephiroth
+    /// "one or more": what happens again before this one resolves is part of it
+    #[serde(default)]
+    pub batch: bool,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -1907,6 +1951,10 @@ pub struct Act {
     /// sac_f is exiled instead / discard X cards
     pub sac_exile: bool,
     pub discard_x: bool,
+    // --- sephiroth
+    /// +1/+1 counters removed from it / a counter of any kind removed from a permanent you control
+    pub plus: i32,
+    pub uncount: bool,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -2656,6 +2704,13 @@ pub struct Rules {
     pub or_hand: bool,
     /// your noncreature spells can't be countered
     pub sure_noncreature: bool,
+    // --- sephiroth
+    /// a commander that its owner may leave in the graveyard when it dies (it can return from there by itself)
+    pub rests: bool,
+    /// storied: with three legendary permanents, artifacts and Sagas its controller has an enduring story, and only then `grant_ward` counts
+    pub storied: bool,
+    /// its "miracle" trigger is "whenever cards are put into exile from your library or graveyard" (`Game::hoarded`)
+    pub hoards: bool,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -2948,6 +3003,9 @@ pub struct Any {
     // --- vren
     /// one of the rules of src/vren.rs that has to be looked for
     pub vren: bool,
+    // --- sephiroth
+    /// something asks for modified creatures, or one of the other rules of src/sephiroth.rs
+    pub cells: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -2989,6 +3047,8 @@ impl std::ops::BitOrAssign for Any {
         self.birds |= o.birds;
         // --- vren
         self.vren |= o.vren;
+        // --- sephiroth
+        self.cells |= o.cells;
     }
 }
 impl Any {
@@ -3019,10 +3079,19 @@ impl Any {
             // --- vren
             vren: c.r.exile_theirs || c.r.void || c.r.strips || c.r.rods_theirs || c.r.opening || c.r.flash_end || c.r.disturb.is_some() || c.r.ninjutsu || c.r.number > 0 || c.r.delays > 0 || c.r.or_hand
                 || c.r.trig.iter().map(|t| &t.fx).chain(c.r.act.iter().map(|a| &a.fx)).any(|x| matches!(x.first(), Some(Fx::Strip { .. } | Fx::WakeArtifact))),
+            // --- sephiroth
+            cells: cells(c),
         }
     }
 }
 
+// --- sephiroth
+fn cells(c: &Card) -> bool {
+    let r = &c.r;
+    let of = |f: &Filter| f.0.iter().any(|f| (f.kw | f.not_kw) & MODIFIED != 0);
+    r.rests || r.storied || r.hoards || r.trig.iter().any(|t| of(&t.f)) || r.act.iter().any(|a| a.sac_f.as_ref().is_some_and(|f| of(&f.f)))
+        || r.spell.iter().chain(r.trig.iter().flat_map(|t| &t.fx)).chain(r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Cells { .. } | Fx::Palm | Fx::HandOn))
+}
 // --- irenicus
 /// Gives creatures away for good.
 fn gives(c: &Card) -> bool {
@@ -3072,14 +3141,17 @@ impl Card {
     }
 }
 impl Db {
-    pub fn load(root: &str, slugs: &[String]) -> Result<Db, String> {
+    pub fn load(root: &str, slugs: &[String]) -> Result<Db, String> { Db::load_with(root, slugs, vec![]) }
+    /// ... and decks that aren't files: (name, JSON).
+    pub fn load_with(root: &str, slugs: &[String], more: Vec<(String, String)>) -> Result<Db, String> {
         let read = |p: String| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"));
         // common.json and one file per deck
         let dir = std::fs::read_dir(format!("{root}/data/cards")).map_err(|e| format!("data/cards: {e}"))?;
         let mut paths: Vec<String> = dir.filter_map(|e| Some(e.ok()?.path().to_str()?.to_string())).filter(|p| p.ends_with(".json")).collect();
         paths.sort();
         let maps = paths.into_iter().map(|p| Ok((p.clone(), read(p)?))).collect::<Result<Vec<_>, String>>()?;
-        let decks = slugs.iter().map(|s| Ok((s.clone(), read(format!("{root}/data/decks/{s}.json"))?))).collect::<Result<Vec<_>, String>>()?;
+        let mut decks = slugs.iter().map(|s| Ok((s.clone(), read(format!("{root}/data/decks/{s}.json"))?))).collect::<Result<Vec<_>, String>>()?;
+        decks.extend(more);
         Db::build(&read(format!("{root}/data/oracle.json"))?, &maps, &decks)
     }
     /// From the contents of the files: (name, JSON) for the mappings and the decks.
@@ -3129,6 +3201,8 @@ impl Db {
                 r = Some(Rules { mana: vec![ManaAb { n: 1, c: c.to_string(), ..Default::default() }], ..Default::default() });
             }
             let colors = (0..5).filter(|&i| cost.c[i] > 0 || cost.h.0 >> i & 1 == 1).fold(0, |a, i| a | 1 << i);
+            // --- sephiroth
+            let colors = if o.text.starts_with("Devoid") { 0 } else { colors };
             db.add(name, cost, &o.ty, pt(&o.power), pt(&o.toughness), colors, text_keywords(&o.text),
                    r.unwrap_or_default(), false);
             if let Some(c) = db.cards.last_mut() { c.text = o.text.clone() }
@@ -3352,6 +3426,8 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::OppChooses { of } | Fx::ChooseTwo { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_tokens(db, card, of.iter().collect())?,
             Fx::AsPlayer { fx } => check_tokens(db, card, vec![fx])?,
             Fx::HomeThen { then } => check_tokens(db, card, vec![then])?,
+            // --- sephiroth
+            Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => check_tokens(db, card, vec![fx])?,
             Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }

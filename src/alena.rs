@@ -38,6 +38,8 @@ impl Game {
             for card in std::iter::once(d.commander).chain(d.partner) {
                 if self.def(card).r.free_commander { continue }
                 let q = &mut self.pl[p as usize];
+                // --- sephiroth (its owner left it there; exiled from there it goes home)
+                if q.rests { if q.gy.contains(&card) { continue } q.rests = false }
                 let from = if q.gy.contains(&card) { &mut q.gy } else if q.gone.contains(&card) { &mut q.gone } else { continue };
                 from.retain(|&x| x != card);
                 say!(self, "    {} goes to the command zone", self.def(card).name);

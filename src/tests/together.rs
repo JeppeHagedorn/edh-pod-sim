@@ -108,3 +108,68 @@ fn naru_meha_and_vile_duplication_come_to_an_end() {
         assert!((3..=22).contains(&n), "{mage}: {n}");
     }
 }
+
+// ---- Vren and Sephiroth
+#[test]
+fn sephiroth_does_not_rest_when_vren_exiles_him() {
+    const S: &str = "Sephiroth, Fallen Hero";
+    let mut t = T::of("sephiroth");
+    t.0.pl[0].cmd_zone = false;
+    t.put(1, "Vren, the Relentless", 1);
+    t.put(0, "Plains", 3);
+    let v = t.put(0, "Spirited Companion", 1);
+    let i = t.0.idx(v).unwrap();
+    t.0.add_counters(i, 1);
+    let s = t.put(0, S, 1);
+    let i = t.0.idx(s).unwrap();
+    t.0.leave(i, How::Destroy);
+    t.0.settle();
+    assert!(t.0.pl[0].cmd_zone && !t.0.pl[0].rests && t.0.pl[0].gy.is_empty());
+    assert_eq!(t.0.vanished(1), 1);
+    // what he gives up to return is exiled as well, and makes a Rat
+    t.0.pl[0].cmd_zone = false;
+    let c = t.c(S);
+    t.0.pl[0].gy.push(c);
+    t.0.pl[0].rests = true;
+    t.0.act(0, Action::GyAbility(0, 0));
+    t.0.settle();
+    assert_eq!((t.n(0, S), t.n(0, "Spirited Companion"), t.0.pl[0].gy.len(), t.0.vanished(1)), (1, 0, 0, 2));
+}
+#[test]
+fn a_creature_without_abilities_can_be_modified() {
+    let mut t = T::of("sephiroth");
+    let v = t.put(0, "Laelia, the Blade Reforged", 1);
+    let i = t.0.idx(v).unwrap();
+    t.0.add_counters(i, 1);
+    t.put(1, "Vren, the Relentless", 1);
+    let d = t.put(1, "Dress Down", 1);
+    t.0.refresh();
+    let m = &t.0.bf[t.0.idx(v).unwrap()];
+    assert!(m.blank && m.kw & MODIFIED != 0 && m.kw & HASTE == 0);
+    let i = t.0.idx(d).unwrap();
+    t.0.leave(i, How::Exile);
+    t.0.refresh();
+    let m = &t.0.bf[t.0.idx(v).unwrap()];
+    assert!(!m.blank && m.kw & MODIFIED != 0 && m.kw & HASTE != 0);
+}
+#[test]
+fn laelia_grows_when_nashi_exiles_from_her_library() {
+    let mut t = T::of("vren");
+    for p in 0..4 { t.0.pl[p].hand.clear(); t.0.pl[p].library = vec![t.c("Swamp"); 20] }
+    let l = t.put(1, "Laelia, the Blade Reforged", 1);
+    let n = t.put(0, "Nashi, Moon Sage's Scion", 1);
+    let (it, src) = (t.0.view(t.0.idx(n).unwrap()), t.0.view(t.0.idx(n).unwrap()));
+    let fx = &t.0.def(src.card).r.trig.iter().find(|x| x.fx.iter().any(|f| matches!(f, crate::db::Fx::Moonlight))).unwrap().fx;
+    let mut c = t.0.ctx(0, src);
+    c.it = it;
+    t.0.run(fx, &mut c);
+    t.0.settle();
+    assert_eq!(t.0.bf[t.0.idx(l).unwrap()].counters, 1);
+}
+/// Both at one table, with decks that fill graveyards, take creatures and count what dies.
+#[test]
+fn vren_and_sephiroth_together_are_sound() {
+    conserved(["vren", "sephiroth", "brago", "wort"], 700..706);
+    conserved(["sephiroth", "loki", "vren", "sidisi"], 710..716);
+    conserved(["hapatra", "vren", "magar", "sephiroth"], 720..726);
+}

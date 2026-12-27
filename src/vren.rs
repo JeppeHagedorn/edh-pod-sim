@@ -332,6 +332,7 @@ impl Game {
                     let card = self.pl[q as usize].gy.remove(k);
                     self.pl[q as usize].gone.push(card);
                     say!(self, "    {} is exiled from the graveyard of {}", self.def(card).name, self.name(q));
+                    self.hoarded(q);
                 }
             }
             Fx::VialCharge => {
@@ -457,6 +458,7 @@ impl Game {
                 let Some(q) = self.choose_player(me, "Exile cards of whose library?", about, &of, |g| of.iter().copied().max_by_key(|&q| (g.pl[q as usize].library.len() as i32 >= c.x, g.deep(q, 0)))) else { return };
                 let mut cards: Vec<(CardId, u8)> = (0..c.x).filter_map(|_| self.pop_top(q)).map(|k| (k, q)).collect();
                 say!(self, "    exiles {} of {}", cards.iter().map(|k| self.def(k.0).name.as_str()).collect::<Vec<_>>().join(", "), self.name(q));
+                if !cards.is_empty() { self.hoarded(q) }
                 // (as it resolves, so a land only in one's own turn; that isn't timed by the phase)
                 while self.active == me && self.pl[me as usize].land_drops > 0 {
                     let lands: Vec<usize> = (0..cards.len()).filter(|&k| self.def(cards[k].0).types & LAND != 0).collect();
@@ -515,7 +517,7 @@ impl Game {
             Fx::Moonlight => {
                 let mut cards: Vec<(CardId, u8)> = vec![];
                 for q in self.by_turn((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect()) {
-                    if let Some(k) = self.pop_top(q) { say!(self, "    exiles {} of {}", self.def(k).name, self.name(q)); cards.push((k, q)) }
+                    if let Some(k) = self.pop_top(q) { say!(self, "    exiles {} of {}", self.def(k).name, self.name(q)); cards.push((k, q)); self.hoarded(q) }
                 }
                 let push = |g: &mut Game, (card, q): (CardId, u8)| g.pl[me as usize].exile.push(Playable { card, until: g.turn, burn: 0, free: true, owner: q, any: false, by: FOR_LIFE });
                 if self.is_human(me) {
