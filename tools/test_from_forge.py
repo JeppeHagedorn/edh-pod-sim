@@ -50,6 +50,16 @@ SCRIPTS = {
     "Test Later Part": "ManaCost:R\nTypes:Instant\nA:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3 | SubAbility$ S\nSVar:S:DB$ FlipTheTable\nOracle:3 damage. Flip the table.",
     "Test Far Counters": "ManaCost:G\nTypes:Enchantment\nA:AB$ Draw | Cost$ 1 SubCounter<1/P1P1/Creature.YouCtrl/creature> | NumCards$ 1\nOracle:{1}, Remove a +1/+1 counter from a creature you control: Draw a card.",
     "Test Lost Life": "ManaCost:B\nTypes:Sorcery\nA:SP$ LoseLife | Defined$ Player | LifeAmount$ 2 | SubAbility$ S\nSVar:S:DB$ GainLife | LifeAmount$ AFLifeLost\nSVar:AFLifeLost:Number$0\nOracle:Each player loses 2 life. You gain that much.",
+    "Test Evoke": "ManaCost:4 U\nTypes:Creature Bear\nPT:2/2\nK:Evoke:U\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Draw | Defined$ You\nOracle:When this creature enters, draw a card.\\nEvoke {U}",
+    "Test Eminence": "ManaCost:B\nTypes:Legendary Creature Bear\nPT:2/2\nT:Mode$ SpellCast | ValidCard$ Card.Bear+Other | ValidActivatingPlayer$ You | TriggerZones$ Command | PresentZone$ Command | IsPresent$ Card.StrictlySelf | Execute$ D\n"
+                     "T:Mode$ SpellCast | ValidCard$ Card.Bear+Other | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | PresentZone$ Battlefield | IsPresent$ Card.StrictlySelf | Execute$ D\nSVar:D:DB$ Draw | Defined$ You\nOracle:Eminence",
+    "Test Granite": "ManaCost:X B\nTypes:Sorcery\nA:SP$ DestroyAll | ValidCards$ Permanent.nonLand+cmcLEX\nSVar:X:Count$xPaid\nOracle:Destroy each nonland permanent with mana value X or less.",
+    "Test Static X": "ManaCost:X B\nTypes:Creature Bear\nPT:2/2\nS:Mode$ Continuous | Affected$ Creature.YouCtrl+cmcLEX | AddKeyword$ Haste\nSVar:X:Count$xPaid\nOracle:?",
+    "Test If You Do": "ManaCost:no cost\nTypes:Land\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ A\nSVar:A:DB$ Sacrifice | RememberSacrificed$ True | SubAbility$ B\n"
+                      "SVar:B:DB$ ImmediateTrigger | ConditionDefined$ Remembered | ConditionPresent$ Card | Execute$ C | SubAbility$ D\nSVar:C:DB$ GainLife | Defined$ You | LifeAmount$ 1\nSVar:D:DB$ Cleanup | ClearRemembered$ True\nA:AB$ Mana | Cost$ T | Produced$ C\nOracle:When this land enters, sacrifice it. When you do, you gain 1 life.\\n{T}: Add {C}.",
+    "Test Front": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nA:AB$ SetState | Cost$ 5 G | Defined$ Self | Mode$ Transform\nAlternateMode:DoubleFaced\nOracle:{5}{G}: Transform this creature.\n\nALTERNATE\n\nName:Test Back\nManaCost:no cost\nColors:green\nTypes:Creature Bear\nPT:4/4\nOracle:",
+    "Test Altisaur": "ManaCost:4 W\nTypes:Creature Bear\nPT:3/4\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidTarget$ Creature.Other+YouCtrl | ReplaceWith$ M | PreventionEffect$ True\nSVar:M:DB$ ReplaceDamage | Amount$ X\nSVar:X:ReplaceCount$DamageAmount/Minus.1\nOracle:Prevent all but 1 of that damage.",
+    "Test Snake": "ManaCost:1 G U\nTypes:Creature Bear\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ C\nSVar:C:DB$ Counter | ValidTgts$ Card | TargetType$ Spell\nOracle:When this creature enters, counter target spell.",
     # the script forgets the {T} that the card's text has
     "Test Misprint": "ManaCost:2\nTypes:Artifact\nA:AB$ Draw | Cost$ 2 Sac<1/CARDNAME> | NumCards$ 1\nOracle:{2}, {T}, Sacrifice this artifact: Draw a card.",
 }
@@ -96,7 +106,6 @@ class Convert(unittest.TestCase):
         self.refused("Test Unknown Effect", "FlipTheTable")
         self.refused("Test Unknown Keyword", "Tablewalk")
         self.refused("Test Later Part", "FlipTheTable")
-        self.refused("Test Far Counters", "cost")
         self.refused("Test Lost Life", "number")
         self.refused("Test Not There", "no script")
     def test_sagas_begin_at_the_first_chapter(self): self.assertEqual(self.entry("Test Saga"), {"chapters": [[{"do": "draw"}], [{"do": "life", "n": 2}]], "in_order": True})
@@ -110,8 +119,25 @@ class Convert(unittest.TestCase):
         self.assertNotIn("creature", self.entry("Test Growth")["lend_any"])
     def test_shapes_that_were_wrong_are_refused(self):
         for n, why in (("Test Twice Paid", "cost"), ("Test Rile", "damage to a creature of its own"), ("Test Fed By Its Cost", "a target that the cost supplies"), ("Test Fliers", "keyword or size"),
-                       ("Test Walls", "filter word"), ("Test Stun", "counters"), ("Test Bane", "whose trigger"), ("Test Any Graveyard", "Graveyard to Battlefield"), ("Test Twice As Big", "number")):
+                       ("Test Walls", "filter word"), ("Test Bane", "whose trigger"), ("Test Twice As Big", "number")):
             with self.subTest(n): self.refused(n, why)
+    # ---- building blocks (tools/forge_blocks.py)
+    def test_a_counter_of_any_creature_as_a_cost(self): self.assertEqual(self.entry("Test Far Counters")["act"], [{"plus_f": "creature you", "cost": "{1}", "do": [{"do": "draw"}]}])
+    def test_any_graveyard(self): self.assertEqual(self.entry("Test Any Graveyard")["spell"], [{"do": "revive", "f": "creature", "whose": "players", "may": True}])
+    def test_stun(self): self.assertEqual(self.entry("Test Stun")["spell"], [{"do": "stun_target", "f": "creature"}])
+    def test_evoke_and_echo(self):
+        self.assertEqual(self.entry("Test Evoke"), {"trig": [{"on": "enter_self", "if": "x >= 1", "do": [{"do": "remove", "how": "sacrifice", "to": "self"}]}, {"on": "enter_self", "do": [{"do": "draw"}]}], "other": {"name": "evoke", "cost": "{U}"}})
+    def test_eminence(self): self.assertEqual([(t["on"], t.get("zone")) for t in self.entry("Test Eminence")["trig"]], [("cast", "command"), ("cast", None)])
+    def test_x_in_a_filter(self): self.assertEqual(self.entry("Test Granite")["spell"], [{"do": "remove", "how": "destroy", "to": "each nonland mv<={x}"}])
+    def test_x_is_unknown_outside_effects(self): self.refused("Test Static X", "number that varies")
+    def test_if_you_do(self):
+        self.assertEqual(self.entry("Test If You Do")["trig"][0]["do"], [{"do": "watch", "fx": [{"do": "remove", "how": "sacrifice", "to": "self"}]}, {"do": "if", "c": "did", "then": [{"do": "life", "n": 1}]}])
+    def test_other_face(self):
+        e = self.entry("Test Front")
+        self.assertEqual(e["act"][0]["do"], [{"do": "turn_into", "name": "Test Back"}])
+        self.assertEqual(self.forge.new["Test Back"], {"type": "Creature — Bear", "pt": [4, 4], "cost": "{2}", "colors": "G"})
+    def test_prevented_damage(self): self.assertEqual(self.entry("Test Altisaur")["damage"], [{"most": 1, "to": "creature other you"}])
+    def test_counterspell_on_a_creature(self): self.refused("Test Snake", "counter from a trigger")
     def test_script_against_text(self): self.refused("Test Misprint", "script and text differ")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})

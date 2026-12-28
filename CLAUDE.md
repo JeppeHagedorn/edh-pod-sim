@@ -574,3 +574,13 @@
   - Tried and dropped: Vren held for other players' turns with a flash enabler -1.17 +- 0.56; {3} kept for Sephiroth's return -0.33 +- 0.51; a value for attached gear -0.07 +- 0.86.
   - Open: Dark Ritual for Mind Stone instead of Vren in round 2 (vren,sai,alexios,zaffai, seed 53100); Village Rites in answer to one's own edict is offered to a person only; opponents answer Tragic Arrogance after the choices are known;
     Glimmer Lens is equipped in a third of the cases; instants (Deflecting Palm, Dawn Charm, Boros Charm, Return the Favor) and Legion Leadership are rarely cast.
+- Building blocks for converted cards (`src/blocks.rs`, marked `// --- blocks` elsewhere; tests `src/tests/blocks.rs`, whose cards `tools/forge_decks.py --test` writes from the names in it: run it after adding a card there):
+  delayed triggers (`Later`, `Soon`), what a permanent gives to others (`lend`: triggers and abilities, `LENT` onwards in the ability's number), eminence (`Zone::Command`, `less_home`), blocks forbidden by a filter (`evade`),
+  replacements for tokens, counters and damage (`token_times`, `growth`, `damage`), changed shapes (`Fx::Shape`), other faces (`FlipOver`), the chosen colour (`H`), what an earlier part did (`Watch`, then `done` / `did`), each behind its `Any` flag.
+  - Subtypes have bits per `Db`, for the decks that are loaded, and only those that some filter mentions: an effect that looks for a type by itself has to ask for it while it is parsed (`an_army`). In tests `db().sub_bit`.
+  - Spells and cards that aren't on the battlefield have the id 0: ask `fits` with `HOME`, not 0, for a card in the command zone, or "another" is never true.
+  - Attacks and combat damage as one event (`AttackWith`, `HitAny`...) don't go through `emit`: `emit_once` does the command zone and lent triggers for them.
+  - The filter word `more` things (`More`: equipped, grown, from:exile, beside:{...}) cost time in `fits`; a deck without them never gets there.
+  - `tools/forge_gaps.py` ranks what is missing by the cards it opens (its last line: what the median precon could reach with all of the list, at most). After this round 15 more parts give +2.6 points at most, 40 give +4.8.
+  - Kinds of mistake the readings found: a counterspell in a mode or a trigger (it has a window of its own); one target for each player; two targets that a later part means both; the size of "it" after "it" has become the target;
+    counters of what was sacrificed as a cost (`src.charge`); {T} and "tap an untapped ..." counting the source twice; keywords of a token that is another face (the engine reads keywords from card text only); "if you do" when nothing happened.

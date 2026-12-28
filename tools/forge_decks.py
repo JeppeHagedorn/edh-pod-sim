@@ -5,6 +5,9 @@
   python3 tools/forge_decks.py --forge DIR --out ROOT --mix 40     instead 40 decks of 60 converted cards each, drawn at random from all of Forge, and lands
   target/release/podsim run SLUG,SLUG,SLUG,SLUG --root ROOT -n 10  plays them
 
+  python3 tools/forge_decks.py --forge DIR --out ROOT --redo SLUG  our own decks, but the cards of this one as the converter writes them where it can: does it play as well?
+  python3 tools/forge_decks.py --forge DIR --test                  writes src/tests/blocks.json: the cards that src/tests/blocks.rs needs, converted
+
 ROOT/decks.txt lists the slugs, with how many cards were refused and whether the commander works.
 """
 import argparse, json, os, pathlib, random, re, sys
@@ -14,15 +17,61 @@ from forge_gaps import BASIC, precons   # noqa: E402
 from from_forge import Converter, Forge, Refuse, ROOT, by_hand, payable   # noqa: E402
 
 
+def redo(slug, out, forge, oracle):
+    """The hand-made entries of a deck replaced by converted ones."""
+    for f in (ROOT / "data/decks").glob("*.json"): (out / "data/decks" / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
+    deck = json.loads((ROOT / f"data/decks/{slug}.json").read_text(encoding="utf-8"))
+    names = [*deck["cards"], deck["commander"], *([deck["partner"]] if deck.get("partner") else [])]
+    done = {}
+    for n in names:
+        if BASIC.match(n): continue
+        try: done[n] = forge.convert(n)[0]
+        except Refuse: pass
+    for f in (ROOT / "data/cards").glob("*.json"):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        for n in d.get("cards", {}):
+            if n in done: d["cards"][n] = done[n]
+        (out / "data/cards" / f.name).write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    (out / "data/cards/zz_forge.json").write_text(json.dumps({"tokens": forge.new, "cards": {}}, ensure_ascii=False), encoding="utf-8")
+    (out / "data/oracle.json").write_text(json.dumps(oracle, ensure_ascii=False), encoding="utf-8")
+    print(f"{slug}: {len(done)} of {sum(not BASIC.match(n) for n in names)} cards converted")
+
+
+def test_cards(root):
+    """The cards named in src/tests/blocks.rs that no file has, as the converter writes them."""
+    forge, hand = Forge(root or "."), by_hand()
+    oracle = json.loads((ROOT / "data/oracle.json").read_text(encoding="utf-8"))
+    named = dict.fromkeys(re.findall(r'"([A-Z][^"\\]*)"', (ROOT / "src/tests/blocks.rs").read_text(encoding="utf-8").split("// ---- the tests")[1]))
+    cards, facts, tokens = {}, {}, set()
+    for n in named:
+        if n in hand or BASIC.match(n) or n in forge.have or n in forge.kinds or "=" in n: continue
+        s = forge.script(n)
+        # (a token, or the other face of a card)
+        if s is None or not s.startswith(f"Name:{n.split(' // ')[0]}\n"): tokens.add(n); continue
+        cards[n.split(" // ")[0]], facts[n.split(" // ")[0]] = forge.convert(n)
+    left = [t for t in tokens if t not in forge.new]
+    if left: raise SystemExit(f"no card and no token: {left}")
+    lead = "Edgar Markov"
+    # (and those that are mapped by hand, with lands for whole games)
+    old = {n: 8 if BASIC.match(n) else 1 for n in named if n in hand or BASIC.match(n)}
+    deck = {"name": "blocks", "commander": lead, "tribe": "", "cards": old | {n: 1 for n in cards if n != lead}}
+    text = json.dumps({"source": "converted from the card scripts of Forge (https://github.com/Card-Forge/forge, GPL-3.0) by tools/from_forge.py", "oracle": facts, "tokens": forge.new, "cards": cards, "deck": deck}, indent=1, ensure_ascii=False)
+    (ROOT / "src/tests/blocks.json").write_text(text + "\n", encoding="utf-8")
+    print(f"{len(cards)} cards, {len(forge.new)} tokens")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--out", required=True); ap.add_argument("--mix", type=int); ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--out"); ap.add_argument("--test", action="store_true"); ap.add_argument("--mix", type=int); ap.add_argument("--redo"); ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
+    if a.test: return test_cards(a.forge)
+    if not a.out: ap.error("--out ROOT, or --test")
     out = pathlib.Path(a.out)
     (out / "data/cards").mkdir(parents=True, exist_ok=True); (out / "data/decks").mkdir(exist_ok=True)
     for f in (ROOT / "data/cards").glob("*.json"): (out / "data/cards" / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
     forge, hand = Forge(a.forge or "."), by_hand()
     oracle = json.loads((ROOT / "data/oracle.json").read_text(encoding="utf-8"))
+    if a.redo: return redo(a.redo, out, forge, oracle)
     cards, refused = {}, set()
     short = lambda n: n.split(" // ")[0]
     def add(n):

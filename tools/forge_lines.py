@@ -71,6 +71,8 @@ class Lines:
         if kw: e["kw"] = " ".join(kw)
         if self.eq:
             self.for_whom()
+            # (`helps` is only read where the pod has an Aura with more than P/T and keywords)
+            if self.eq.get("helps"): self.eq["mine"] = True
             q = {"cost": self.eq.pop("cost", "")} | self.eq
             e["equip"] = q
         for k, v in (("trig", self.trigs), ("act", self.acts), ("mana", self.manas), ("stat", self.stats)):
@@ -97,7 +99,7 @@ class Lines:
         elif not any(k in q for k in ("p", "t", "kw", "base")):
             good = lambda x: x.get("to", x.get("f")) == "bearer" and (x["do"] in ("regenerate", "untap", "phase_out") or x["do"] == "counters" and not str(x.get("n", 1)).startswith("-") or x["do"] == "pump" and not any(str(x.get(k, "")).startswith("-") for k in "pt"))
             mine = lambda x: x["do"] in ("draw", "life", "token", "return_dead", "recover", "may", "search") and x.get("who", "you") == "you"
-            if q.get("umbra") or "lend_any" in self.e or any(good(x) for a in self.acts + self.trigs for x in a["do"]) or any(t.get("f") == "bearer" and mine(t["do"][0]) for t in self.trigs): q["helps"] = True
+            if q.get("umbra") or "lend_any" in self.e or any(a in ("bearer", "creature bearer") for a, _ in self.e.get("evade", [])) or any("act" in x and x["f"] in ("bearer", "creature bearer", "land bearer") for x in self.e.get("lend", [])) or any(s.get("f") == "bearer" and (s.get("p", 0) not in (0,) and not str(s.get("p")).startswith("-") or "kw" in s and not set(s["kw"].split()) & {"cant_attack", "cant_block", "must_attack", "cant_untap"}) for s in self.stats) or any(good(x) for a in self.acts + self.trigs for x in a["do"]) or any(t.get("f") == "bearer" and mine(t["do"][0]) for t in self.trigs): q["helps"] = True
     def no(self, what, part=""): raise Refuse(what, str(part))
     def one(self, k, v):
         if k in self.e: raise Refuse("twice", k)
@@ -304,6 +306,7 @@ class Lines:
             # */*
             a, b = p.take("SetPower"), p.take("SetToughness")
             n = self.num(a or b)
+            if self.star and a and b and self.num(a) != self.num(b) and not cond and re.fullmatch(r"\*\+?\d*/(\d+\+)?\*(\+\d+)?", self.star): self.stats.append({"p": self.num(a), "t": self.num(b)}); self.star = None; return
             if not self.star or (a and b and self.num(a) != self.num(b)) or cond: raise Refuse("power and toughness", p.line)
             if self.star == "*/*" and a and b: self.one("pt", n)
             else:
@@ -542,13 +545,19 @@ class Lines:
                 self.one("turned_up", fx); continue
             # an effect without its target: the whole ability does nothing
             t0 = q.get("ValidTgts")
-            if t0 and q.get("TargetMin") is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover", "regrow") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any" and "defending" not in str(fx[0]):
-                e["if"] = (e["if"] + " and " if "if" in e else "") + self.there(t0, fx[0]["do"])
+            if t0 and q.get("TargetMin") is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover", "regrow", "revive") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any" and "defending" not in str(fx[0]):
+                if (c0 := self.there(t0, fx[0]["do"])): e["if"] = (e["if"] + " and " if "if" in e else "") + c0
             e["do"] = fx
             if fx[0]["do"] == "attach_to_it" and e.get("f") and "you" not in e["f"].split(): e["f"] += " you"; self.says("never goes to an opponent's creature")
             if e not in self.trigs: self.trigs.append(e)
     def there(self, v, do):
-        """There is something to target."""
+        """There is something to target (None: a number that is known only as the ability resolves decides what)."""
+        c = self.there_(v, do)
+        return None if "{" in c else c
+    def there_(self, v, do):
+        if do == "revive":
+            own, opp = "YouOwn" in v or "YouCtrl" in v, re.search(r"\b(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)\b", v)
+            return ("gy#" if own else "oppgy#" if opp else "allgy#") + self.filt(re.sub(r"\+?\b(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)\b", "", v).replace(".+", ".").replace(".,", ",").rstrip("."), "graveyard") + " >= 1"
         if do in ("raise", "recover", "regrow"): return f"gy#{self.filt(v, 'graveyard')} >= 1"
         return f"#{self.all(self.filt(v))} >= 1"
     def alternatives(self, v):
@@ -589,6 +598,8 @@ class Lines:
             if rest:
                 f = self.apart(me, rest)
                 if "waned" in f.split() and " | " not in f: out.append({"on": "die_waned", "f": " ".join(w for w in f.split() if w != "waned")})
+                # ("another Goblin is put into a graveyard": it needn't be a creature)
+                elif "dies" not in p.line and "put into a graveyard" in p.line and not any("creature" in x.split() for x in f.split(" | ")): out.append({"on": "grave", "f": f})
                 elif all("creature" in x.split() or x.split()[0][0].isupper() for x in f.split(" | ")) or f == "bearer":
                     out.append({"on": "die", "f": f})
                 else: out.append({"on": "grave", "f": f})
@@ -738,7 +749,6 @@ class Lines:
         elif zone == "Hand" and not cost.get("exile_self"): raise Refuse("ability in hand", p.line)
         if zone in ("Hand", "Graveyard"): a["zone"] = zone.lower()
         elif zone not in (None, "Battlefield"): raise Refuse("ability", f"ActivationZone$ {zone}")
-        if cost.get("exile_self") and zone not in ("Hand", "Graveyard"): raise Refuse("cost", "exile it from the battlefield")
         if p["AB"] == "ManaReflected" and not zone:
             p.take("AB"); p.need("ColorOrType", "Color"); p.need("Valid", "Land.OppCtrl"); p.need("ReflectProperty", "Produce"); p.done("ManaReflected")
             if cost != {"tap": True} or a: raise Refuse("mana ability", p.line)
@@ -755,11 +765,15 @@ class Lines:
         if self.is_("Planeswalker"): a.pop("sorcery", None)
         fx = self.chain(p, c)
         if not fx: raise Refuse("ability without effect", p.line)
-        if t0 and many is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover", "regrow", "exile_from_graveyard") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any":
+        if t0 and many is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover", "regrow", "exile_from_graveyard", "revive") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any":
             c0 = f"allgy#{self.filt(t0, 'graveyard')} >= 1" if fx[0]["do"] == "exile_from_graveyard" else self.there(t0, fx[0]["do"])
-            a["if"] = (a["if"] + " and " if "if" in a else "") + c0
+            if c0: a["if"] = (a["if"] + " and " if "if" in a else "") + c0
         fight = len(fx) == 1 and fx[0]["do"] in ("pump",) and "to" not in fx[0] and not cost.get("tap") and "sorcery" not in a
         if fight: a["combat"] = True
+        # (its target is chosen before it is sacrificed)
+        if cost.get("sac") or cost.get("exile_self"):
+            for x in fx:
+                if x["do"] == "revive": x["not_src"] = True
         self.feeds(cost, fx)
         if may_self: self.feeds({"sac": True}, fx)
         self.acts.append(cost | a | {"do": fx})
@@ -812,7 +826,7 @@ class Lines:
             self.e["needs"] = f"#{self.all(self.filt(t))} >= 1"
             fx = [{"do": "if", "c": "x >= 1", "then": every, "else": fx}]
         if self.is_("Instant") and self.saves(fx): return
-        if t and p.get("TargetMin") is None and len(fx) > 1 and not self.is_player(t) and "needs" not in self.e and fx[0]["do"] in ("remove", "damage") and "Any" != t and "Player" not in t:
+        if t and p.get("TargetMin") is None and len(fx) > 1 and not self.is_player(t) and "needs" not in self.e and fx[0]["do"] in ("remove", "damage") and "Any" != t and "Player" not in t and "{" not in self.filt(t):
             self.e["needs"] = f"#{self.all(self.filt(t))} >= 1"
         self.one("spell", fx)
     def saves(self, fx):

@@ -82,6 +82,8 @@ impl Game {
     pub(super) fn choice_ok(&self, p: u8, card: CardId, from: From, x: i32) -> bool {
         let r = &self.def(card).r;
         if !r.spree.is_empty() && !(1..1 << r.spree.len()).contains(&x) { return false }
+        // --- blocks
+        if r.one_half && x.count_ones() != 1 { return false }
         if r.escalate_tap && !self.escalates(p, card, x) { return false }
         if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }

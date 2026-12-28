@@ -433,6 +433,8 @@ impl Game {
     }
     pub(super) fn emit_attack_with(&mut self, att: &[(u32, u8)]) {
         let p = self.active;
+        // --- blocks
+        if self.any.eminent || self.any.loans { let of: Vec<View> = att.iter().filter_map(|a| self.idx(a.0)).map(|i| self.view(i)).collect(); self.emit_once(Ev::AttackWith, &of, p) }
         for i in 0..self.bf.len() {
             let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
             let d = self.def(self.bf[i].card);

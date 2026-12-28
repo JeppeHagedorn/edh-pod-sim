@@ -188,11 +188,15 @@ impl Game {
     // ---- cards in odd places
     pub fn act_at(&self, i: usize, k: u8) -> Option<&'static Act> {
         let m = &self.bf[i];
+        // --- blocks
+        if (LENT..STAGE).contains(&k) { return self.lent_acts(i).get((k - LENT) as usize).map(|x| x.1) }
         if k >= STAGE { return m.orig.filter(|_| m.stage).and_then(|c| self.def(c).r.act.get((k - STAGE) as usize)) }
         self.acts(m).get(k as usize)
     }
     /// A plotted card can't be cast in the same turn, and only when its player could cast a sorcery.
     pub(super) fn can_play(&self, p: u8, e: &Playable) -> bool {
+        // --- blocks
+        if e.by & !FORETOLD_TURN == FORETOLD { return e.by != FORETOLD | self.turn }
         e.by == FOR_LIFE || e.by & PLOTTED == 0 || e.by != PLOTTED | self.turn && self.active == p && self.phase != Phase::Combat
     }
     pub(super) fn omen_legal(&self, p: u8, f: From, x: i32) -> bool {

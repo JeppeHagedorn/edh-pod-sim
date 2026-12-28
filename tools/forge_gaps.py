@@ -155,6 +155,9 @@ def main():
         cards = sorted((n for n, g in no.items() if frozenset(g) - done and frozenset(g) - done <= best[1]), key=lambda n: -weight[n])
         done |= best[1]
         print(f"{best[0]:6.0f} {len(cards):4} {' + '.join(sorted(best[1]))}   ({', '.join(cards[:4])})")
+    # (at most: in practice a part is taught in some of its forms only)
+    still = {n for n, g in no.items() if frozenset(g) - done}
+    print(f"with all of these: median share {100 * statistics.median(1 - sum(n in still for n in l) / sum(not BASIC.match(n) for n in l) for _, l in decks.values()):.1f} %, commander works in {sum(not any(n in still for n in com) for com, _ in decks.values())}")
 
 
 if __name__ == "__main__": main()

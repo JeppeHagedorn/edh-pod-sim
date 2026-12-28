@@ -321,6 +321,8 @@ impl Game {
                 self.place = Some(Place::Graveyard);
                 let id = self.enter(c.it.card, q, p, 0, *tapped, false, None);
                 if let (true, Some(i)) = (*counters > 0, self.idx(id)) { self.add_counters(i, *counters) }
+                // --- blocks
+                if let Some(i) = self.idx(id) { c.it = self.view(i) }
             }
             Fx::Unwane => if let Some(i) = self.idx(c.src.id) { if self.bf[i].counters < 0 { self.bf[i].counters = 0; say!(self, "    loses its -1/-1 counters") } }
             Fx::RemoveCounters { n } => {

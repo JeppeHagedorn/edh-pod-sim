@@ -1,0 +1,1868 @@
+{
+ "source": "converted from the card scripts of Forge (https://github.com/Card-Forge/forge, GPL-3.0) by tools/from_forge.py",
+ "oracle": {
+  "Thriving Isle": {
+   "cost": "",
+   "type": "Land",
+   "text": "Thriving Isle enters tapped.\nAs Thriving Isle enters, choose a color other than blue.\n{T}: Add {U} or one mana of the chosen color."
+  },
+  "Vivid Grove": {
+   "cost": "",
+   "type": "Land",
+   "text": "Vivid Grove enters tapped with two charge counters on it.\n{T}: Add {G}.\n{T}, Remove a charge counter from Vivid Grove: Add one mana of any color."
+  },
+  "Legion's Landing": {
+   "cost": "{W}",
+   "type": "Legendary Enchantment",
+   "text": "When Legion's Landing enters, create a 1/1 white Vampire creature token with lifelink.\nWhen you attack with three or more creatures, transform Legion's Landing."
+  },
+  "Mulldrifter": {
+   "cost": "{4}{U}",
+   "type": "Creature — Elemental",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nWhen Mulldrifter enters, draw two cards.\nEvoke {2}{U} (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters.)"
+  },
+  "Mogg War Marshal": {
+   "cost": "{1}{R}",
+   "type": "Creature — Goblin Warrior",
+   "power": "1",
+   "toughness": "1",
+   "text": "Echo {1}{R} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen Mogg War Marshal enters or dies, create a 1/1 red Goblin creature token."
+  },
+  "Adrix and Nev, Twincasters": {
+   "cost": "{2}{G}{U}",
+   "type": "Legendary Creature — Merfolk Wizard",
+   "power": "2",
+   "toughness": "2",
+   "text": "Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nIf one or more tokens would be created under your control, twice that many of those tokens are created instead."
+  },
+  "Runeclaw Bear": {
+   "cost": "{1}{G}",
+   "type": "Creature — Bear",
+   "power": "2",
+   "toughness": "2",
+   "text": ""
+  },
+  "Hardened Scales": {
+   "cost": "{G}",
+   "type": "Enchantment",
+   "text": "If one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead."
+  },
+  "Corpsejack Menace": {
+   "cost": "{2}{B}{G}",
+   "type": "Creature — Fungus",
+   "power": "4",
+   "toughness": "4",
+   "text": "If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on it instead."
+  },
+  "Kalonian Hydra": {
+   "cost": "{3}{G}{G}",
+   "type": "Creature — Hydra",
+   "power": "0",
+   "toughness": "0",
+   "text": "Trample\nKalonian Hydra enters with four +1/+1 counters on it.\nWhenever Kalonian Hydra attacks, double the number of +1/+1 counters on each creature you control."
+  },
+  "Tireless Tracker": {
+   "cost": "{2}{G}",
+   "type": "Creature — Human Scout",
+   "power": "3",
+   "toughness": "2",
+   "text": "Landfall — Whenever a land you control enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhenever you sacrifice a Clue, put a +1/+1 counter on Tireless Tracker."
+  },
+  "Mayhem Devil": {
+   "cost": "{1}{B}{R}",
+   "type": "Creature — Devil",
+   "power": "3",
+   "toughness": "3",
+   "text": "Whenever a player sacrifices a permanent, Mayhem Devil deals 1 damage to any target."
+  },
+  "Edgar Markov": {
+   "cost": "{3}{R}{W}{B}",
+   "type": "Legendary Creature — Vampire Knight",
+   "power": "4",
+   "toughness": "4",
+   "text": "Eminence — Whenever you cast another Vampire spell, if Edgar Markov is in the command zone or on the battlefield, create a 1/1 black Vampire creature token.\nFirst strike, haste\nWhenever Edgar Markov attacks, put a +1/+1 counter on each Vampire you control."
+  },
+  "Vampire Nighthawk": {
+   "cost": "{1}{B}{B}",
+   "type": "Creature — Vampire Shaman",
+   "power": "2",
+   "toughness": "3",
+   "text": "Flying, deathtouch, lifelink"
+  },
+  "The Ur-Dragon": {
+   "cost": "{4}{W}{U}{B}{R}{G}",
+   "type": "Legendary Creature — Dragon Avatar",
+   "power": "10",
+   "toughness": "10",
+   "text": "Eminence — As long as The Ur-Dragon is in the command zone or on the battlefield, other Dragon spells you cast cost {1} less to cast.\nFlying\nWhenever one or more Dragons you control attack, draw that many cards, then you may put a permanent card from your hand onto the battlefield."
+  },
+  "Shivan Dragon": {
+   "cost": "{4}{R}{R}",
+   "type": "Creature — Dragon",
+   "power": "5",
+   "toughness": "5",
+   "text": "Flying (This creature can't be blocked except by creatures with flying or reach.)\n{R}: Shivan Dragon gets +1/+0 until end of turn."
+  },
+  "Sidar Jabari of Zhalfir": {
+   "cost": "{1}{W}{U}{B}",
+   "type": "Legendary Creature — Human Knight",
+   "power": "4",
+   "toughness": "3",
+   "text": "Eminence — Whenever you attack with one or more Knights, if Sidar Jabari of Zhalfir is in the command zone or on the battlefield, draw a card, then discard a card.\nFlying, first strike\nWhenever Sidar Jabari deals combat damage to a player, return target Knight creature card from your graveyard to the battlefield."
+  },
+  "White Knight": {
+   "cost": "{W}{W}",
+   "type": "Creature — Human Knight",
+   "power": "2",
+   "toughness": "2",
+   "text": "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from black (This creature can't be blocked, targeted, dealt damage, or enchanted by anything black.)"
+  },
+  "Merfolk Branchwalker": {
+   "cost": "{1}{G}",
+   "type": "Creature — Merfolk Scout",
+   "power": "2",
+   "toughness": "1",
+   "text": "When Merfolk Branchwalker enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard.)"
+  },
+  "Herald of the Dreadhorde": {
+   "cost": "{3}{B}",
+   "type": "Creature — Zombie Warrior",
+   "power": "3",
+   "toughness": "2",
+   "text": "When Herald of the Dreadhorde dies, amass Zombies 2. (Put two +1/+1 counters on an Army you control. It's also a Zombie. If you don't control an Army, create a 0/0 black Zombie Army creature token first.)"
+  },
+  "Champion of Lambholt": {
+   "cost": "{1}{G}{G}",
+   "type": "Creature — Human Warrior",
+   "power": "1",
+   "toughness": "1",
+   "text": "Creatures with power less than Champion of Lambholt's power can't block creatures you control.\nWhenever another creature you control enters, put a +1/+1 counter on Champion of Lambholt."
+  },
+  "Bladetusk Boar": {
+   "cost": "{3}{R}",
+   "type": "Creature — Boar",
+   "power": "3",
+   "toughness": "2",
+   "text": "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)"
+  },
+  "Ornithopter": {
+   "cost": "{0}",
+   "type": "Artifact Creature — Thopter",
+   "power": "0",
+   "toughness": "2",
+   "text": "Flying"
+  },
+  "Somberwald Dryad": {
+   "cost": "{1}{G}",
+   "type": "Creature — Dryad",
+   "power": "2",
+   "toughness": "2",
+   "text": "Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)"
+  },
+  "The Locust God": {
+   "cost": "{4}{U}{R}",
+   "type": "Legendary Creature — God",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying\nWhenever you draw a card, create a 1/1 blue and red Insect creature token with flying and haste.\n{2}{U}{R}: Draw a card, then discard a card.\nWhen The Locust God dies, return it to its owner's hand at the beginning of the next end step."
+  },
+  "Angrath's Marauders": {
+   "cost": "{5}{R}{R}",
+   "type": "Creature — Human Pirate",
+   "power": "4",
+   "toughness": "4",
+   "text": "If a source you control would deal damage to a permanent or player, it deals double that damage to that permanent or player instead."
+  },
+  "Fog Bank": {
+   "cost": "{1}{U}",
+   "type": "Creature — Wall",
+   "power": "0",
+   "toughness": "2",
+   "text": "Defender, flying\nPrevent all combat damage that would be dealt to and dealt by Fog Bank."
+  },
+  "Bello, Bard of the Brambles": {
+   "cost": "{1}{R}{G}",
+   "type": "Legendary Creature — Raccoon Bard",
+   "power": "3",
+   "toughness": "3",
+   "text": "During your turn, each non-Equipment artifact and non-Aura enchantment you control with mana value 4 or greater is a 4/4 Elemental creature in addition to its other types and has indestructible, haste, and \"Whenever this creature deals combat damage to a player, draw a card.\""
+  },
+  "Gilded Lotus": {
+   "cost": "{5}",
+   "type": "Artifact",
+   "text": "{T}: Add three mana of any one color."
+  },
+  "Zhulodok, Void Gorger": {
+   "cost": "{5}{C}",
+   "type": "Legendary Creature — Eldrazi",
+   "power": "7",
+   "toughness": "4",
+   "text": "Colorless spells you cast from your hand with mana value 7 or greater have \"Cascade, cascade.\" (When you cast one, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order. Then do it again.)"
+  },
+  "Gaze of Granite": {
+   "cost": "{X}{B}{B}{G}",
+   "type": "Sorcery",
+   "text": "Destroy each nonland permanent with mana value X or less."
+  },
+  "Vulturous Zombie": {
+   "cost": "{3}{B}{G}",
+   "type": "Creature — Plant Zombie",
+   "power": "3",
+   "toughness": "3",
+   "text": "Flying\nWhenever a card is put into an opponent's graveyard from anywhere, put a +1/+1 counter on Vulturous Zombie."
+  },
+  "Emmara, Soul of the Accord": {
+   "cost": "{G}{W}",
+   "type": "Legendary Creature — Elf Cleric",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever Emmara, Soul of the Accord becomes tapped, create a 1/1 white Soldier creature token with lifelink."
+  },
+  "Coiling Oracle": {
+   "cost": "{G}{U}",
+   "type": "Creature — Snake Elf Druid",
+   "power": "1",
+   "toughness": "1",
+   "text": "When Coiling Oracle enters, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put that card into your hand."
+  },
+  "Rupture Spire": {
+   "cost": "",
+   "type": "Land",
+   "text": "Rupture Spire enters tapped.\nWhen Rupture Spire enters, sacrifice it unless you pay {1}.\n{T}: Add one mana of any color."
+  },
+  "Kalemne, Disciple of Iroas": {
+   "cost": "{2}{R}{W}",
+   "type": "Legendary Creature — Giant Soldier",
+   "power": "3",
+   "toughness": "3",
+   "text": "Double strike, vigilance\nWhenever you cast a creature spell with mana value 5 or greater, you get an experience counter.\nKalemne, Disciple of Iroas gets +1/+1 for each experience counter you have."
+  },
+  "Mirror Entity": {
+   "cost": "{2}{W}",
+   "type": "Creature — Shapeshifter",
+   "power": "1",
+   "toughness": "1",
+   "text": "Changeling (This card is every creature type.)\n{X}: Until end of turn, creatures you control have base power and toughness X/X and gain all creature types."
+  },
+  "Obuun, Mul Daya Ancestor": {
+   "cost": "{1}{R}{G}{W}",
+   "type": "Legendary Creature — Elf Spirit",
+   "power": "3",
+   "toughness": "3",
+   "text": "At the beginning of combat on your turn, up to one target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is Obuun's power. It's still a land.\nLandfall — Whenever a land you control enters, put a +1/+1 counter on target creature."
+  },
+  "Deep Analysis": {
+   "cost": "{3}{U}",
+   "type": "Sorcery",
+   "text": "Target player draws two cards.\nFlashback—{1}{U}, Pay 3 life. (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+  },
+  "Ghave, Guru of Spores": {
+   "cost": "{2}{W}{B}{G}",
+   "type": "Legendary Creature — Fungus Shaman",
+   "power": "0",
+   "toughness": "0",
+   "text": "Ghave, Guru of Spores enters with five +1/+1 counters on it.\n{1}, Remove a +1/+1 counter from a creature you control: Create a 1/1 green Saproling creature token.\n{1}, Sacrifice a creature: Put a +1/+1 counter on target creature."
+  },
+  "Vow of Duty": {
+   "cost": "{2}{W}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature gets +2/+2, has vigilance, and can't attack you or planeswalkers you control."
+  },
+  "Shiny Impetus": {
+   "cost": "{2}{R}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature gets +2/+2 and is goaded. (It attacks each combat if able and attacks a player other than you if able.)\nWhenever enchanted creature attacks, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+  },
+  "Basalt Monolith": {
+   "cost": "{3}",
+   "type": "Artifact",
+   "text": "This artifact doesn't untap during your untap step.\n{T}: Add {C}{C}{C}.\n{3}: Untap this artifact."
+  },
+  "Magus of the Wheel": {
+   "cost": "{2}{R}",
+   "type": "Creature — Human Wizard",
+   "power": "3",
+   "toughness": "3",
+   "text": "{1}{R}, {T}, Sacrifice Magus of the Wheel: Each player discards their hand, then draws seven cards."
+  },
+  "Rites of Flourishing": {
+   "cost": "{2}{G}",
+   "type": "Enchantment",
+   "text": "At the beginning of each player's draw step, that player draws an additional card.\nEach player may play an additional land on each of their turns."
+  },
+  "Rise from the Grave": {
+   "cost": "{4}{B}",
+   "type": "Sorcery",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control. That creature is a black Zombie in addition to its other colors and types."
+  },
+  "Luminous Broodmoth": {
+   "cost": "{2}{W}{W}",
+   "type": "Creature — Insect",
+   "power": "3",
+   "toughness": "4",
+   "text": "Flying\nWhenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it."
+  },
+  "Nissa, Vastwood Seer": {
+   "cost": "{2}{G}",
+   "type": "Legendary Creature — Elf Scout",
+   "power": "2",
+   "toughness": "2",
+   "text": "When Nissa, Vastwood Seer enters, you may search your library for a basic Forest card, reveal it, put it into your hand, then shuffle.\nWhenever a land you control enters, if you control seven or more lands, exile Nissa, then return her to the battlefield transformed under her owner's control."
+  },
+  "Kolvori, God of Kinship": {
+   "cost": "{2}{G}{G}",
+   "type": "Legendary Creature — God",
+   "power": "2",
+   "toughness": "4",
+   "text": "As long as you control three or more legendary creatures, Kolvori gets +4/+2 and has vigilance.\n{1}{G}, {T}: Look at the top six cards of your library. You may reveal a legendary creature card from among them and put it into your hand. Put the rest on the bottom of your library in a random order."
+  },
+  "Fire": {
+   "cost": "{2}{R}{U}",
+   "type": "Instant",
+   "text": "Fire deals 2 damage divided as you choose among one or two targets.\nTap target permanent.\nDraw a card."
+  },
+  "Behold the Multiverse": {
+   "cost": "{3}{U}",
+   "type": "Instant",
+   "text": "Scry 2, then draw two cards.\nForetell {1}{U} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)"
+  },
+  "Presence of Gond": {
+   "cost": "{2}{G}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature has \"{T}: Create a 1/1 green Elf Warrior creature token.\""
+  },
+  "Adriana, Captain of the Guard": {
+   "cost": "{3}{R}{W}",
+   "type": "Legendary Creature — Human Knight",
+   "power": "4",
+   "toughness": "4",
+   "text": "Melee (Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)\nOther creatures you control have melee. (If a creature has multiple instances of melee, each triggers separately.)"
+  },
+  "Wandertale Mentor": {
+   "cost": "{R}{G}",
+   "type": "Creature — Raccoon Bard",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever you expend 4, put a +1/+1 counter on Wandertale Mentor. (You expend 4 as you spend your fourth total mana to cast spells during a turn.)\n{T}: Add {R} or {G}."
+  },
+  "Interdimensional Web Watch": {
+   "cost": "{4}",
+   "type": "Artifact",
+   "text": "When this artifact enters, exile the top two cards of your library. Until the end of your next turn, you may play those cards.\n{T}: Add two mana in any combination of colors. Spend this mana only to cast spells from exile."
+  },
+  "Puppeteer Clique": {
+   "cost": "{3}{B}{B}",
+   "type": "Creature — Faerie Wizard",
+   "power": "3",
+   "toughness": "2",
+   "text": "Flying\nWhen Puppeteer Clique enters, put target creature card from an opponent's graveyard onto the battlefield under your control. It gains haste. At the beginning of your next end step, exile it.\nPersist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)"
+  },
+  "Acolyte Hybrid": {
+   "cost": "{2}{R}",
+   "type": "Creature — Tyranid Human",
+   "power": "2",
+   "toughness": "2",
+   "text": "Heavy Rock Cutter — Whenever Acolyte Hybrid attacks, destroy up to one target artifact. If an artifact is destroyed this way, its controller draws a card."
+  },
+  "Apprentice Necromancer": {
+   "cost": "{1}{B}",
+   "type": "Creature — Zombie Wizard",
+   "power": "1",
+   "toughness": "1",
+   "text": "{B}, {T}, Sacrifice Apprentice Necromancer: Return target creature card from your graveyard to the battlefield. That creature gains haste. At the beginning of the next end step, sacrifice it."
+  }
+ },
+ "tokens": {
+  "Vampire 1/1": {
+   "type": "Creature — Vampire",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "W",
+   "kw": "lifelink"
+  },
+  "Adanto, the First Fort": {
+   "type": "Legendary Land",
+   "cost": "{1}",
+   "act": [
+    {
+     "tap": true,
+     "cost": "{2}{W}",
+     "do": [
+      {
+       "do": "token",
+       "name": "Vampire 1/1"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "W"
+    }
+   ]
+  },
+  "Vampire 1/1 black": {
+   "type": "Creature — Vampire",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "B"
+  },
+  "Zombie Army 0/0": {
+   "type": "Creature — Zombie Army",
+   "pt": [
+    0,
+    0
+   ],
+   "colors": "B"
+  },
+  "Insect 1/1 flying haste": {
+   "type": "Creature — Insect",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "UR",
+   "kw": "flying haste"
+  },
+  "Soldier 1/1": {
+   "type": "Creature — Soldier",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "W",
+   "kw": "lifelink"
+  },
+  "Saproling 1/1": {
+   "type": "Creature — Saproling",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "G"
+  },
+  "Ashaya, the Awoken World 4/4": {
+   "type": "Legendary Creature — Elemental",
+   "pt": [
+    4,
+    4
+   ],
+   "colors": "G"
+  },
+  "Nissa, Sage Animist": {
+   "type": "Legendary Planeswalker — Nissa",
+   "cost": "{3}",
+   "act": [
+    {
+     "loyalty": 1,
+     "do": [
+      {
+       "do": "sight",
+       "n": 1,
+       "f": "land",
+       "take": 99,
+       "to": "battlefield",
+       "rest": "hand"
+      }
+     ]
+    },
+    {
+     "loyalty": -2,
+     "do": [
+      {
+       "do": "token",
+       "name": "Ashaya, the Awoken World 4/4"
+      }
+     ]
+    },
+    {
+     "loyalty": -7,
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "colors": "G",
+   "loyalty": 3
+  },
+  "The Ringhart Crest": {
+   "type": "Legendary Artifact",
+   "colors": "G",
+   "mana": [
+    {
+     "n": 1,
+     "c": "G",
+     "only": "creature tribe | creature legendary"
+    }
+   ]
+  }
+ },
+ "cards": {
+  "Thriving Isle": {
+   "tapped": true,
+   "mana": [
+    {
+     "n": 1,
+     "c": "UH"
+    }
+   ],
+   "hue": "U"
+  },
+  "Vivid Grove": {
+   "tapped": true,
+   "charges": 2,
+   "mana": [
+    {
+     "n": 1,
+     "c": "G"
+    },
+    {
+     "n": 1,
+     "c": "any",
+     "wears": true
+    }
+   ]
+  },
+  "Legion's Landing": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Vampire 1/1"
+      }
+     ]
+    },
+    {
+     "on": "attack_group",
+     "f": "you",
+     "if": "attackers >= 3",
+     "do": [
+      {
+       "do": "turn_into",
+       "name": "Adanto, the First Fort"
+      }
+     ]
+    }
+   ]
+  },
+  "Mulldrifter": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "x >= 1",
+     "do": [
+      {
+       "do": "remove",
+       "how": "sacrifice",
+       "to": "self"
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "draw",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "other": {
+    "name": "evoke",
+    "cost": "{2}{U}"
+   }
+  },
+  "Mogg War Marshal": {
+   "trig": [
+    {
+     "on": "upkeep",
+     "if": "first_upkeep",
+     "do": [
+      {
+       "do": "keep_for",
+       "cost": "{1}{R}"
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Goblin 1/1"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Goblin 1/1"
+      }
+     ]
+    }
+   ]
+  },
+  "Adrix and Nev, Twincasters": {
+   "token_times": 2,
+   "ward": "{2}"
+  },
+  "Runeclaw Bear": {},
+  "Hardened Scales": {
+   "growth": [
+    {
+     "f": "creature you",
+     "plus": 1
+    }
+   ]
+  },
+  "Corpsejack Menace": {
+   "growth": [
+    {
+     "f": "creature you",
+     "times": 2
+    }
+   ]
+  },
+  "Kalonian Hydra": {
+   "counters": 4,
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "double_counters",
+       "to": "each creature you"
+      }
+     ]
+    }
+   ]
+  },
+  "Tireless Tracker": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "land you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Clue"
+      }
+     ]
+    },
+    {
+     "on": "sacrificed",
+     "f": "Clue you",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Mayhem Devil": {
+   "trig": [
+    {
+     "on": "sacrificed",
+     "f": "permanent",
+     "do": [
+      {
+       "do": "damage",
+       "n": 1,
+       "to": "any_target"
+      }
+     ]
+    }
+   ]
+  },
+  "Edgar Markov": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "Vampire other you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Vampire 1/1 black"
+      }
+     ],
+     "zone": "command"
+    },
+    {
+     "on": "cast",
+     "f": "Vampire other you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Vampire 1/1 black"
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "counters",
+       "to": "each Vampire you"
+      }
+     ]
+    }
+   ]
+  },
+  "Vampire Nighthawk": {},
+  "The Ur-Dragon": {
+   "trig": [
+    {
+     "on": "attack_with",
+     "f": "Dragon you",
+     "do": [
+      {
+       "do": "draw",
+       "n": "#Dragon you attacking"
+      },
+      {
+       "do": "put_from_hand",
+       "f": "noninstant nonsorcery"
+      }
+     ]
+    }
+   ],
+   "less": {
+    "f": "Dragon other",
+    "n": 1
+   },
+   "less_home": true
+  },
+  "Shivan Dragon": {
+   "act": [
+    {
+     "cost": "{R}",
+     "combat": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Sidar Jabari of Zhalfir": {
+   "trig": [
+    {
+     "on": "attack_with",
+     "f": "Knight you",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "discard"
+      }
+     ],
+     "zone": "command"
+    },
+    {
+     "on": "attack_with",
+     "f": "Knight you",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "discard"
+      }
+     ]
+    },
+    {
+     "on": "hit_self",
+     "do": [
+      {
+       "do": "raise",
+       "f": "creature Knight",
+       "to": "battlefield"
+      }
+     ]
+    }
+   ]
+  },
+  "White Knight": {
+   "prot_from": "black"
+  },
+  "Merfolk Branchwalker": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "explore"
+      }
+     ]
+    }
+   ]
+  },
+  "Herald of the Dreadhorde": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "amass",
+       "n": 2,
+       "name": "Zombie Army 0/0",
+       "sub": "Zombie"
+      }
+     ]
+    }
+   ]
+  },
+  "Champion of Lambholt": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ],
+   "evade": [
+    [
+     "creature you",
+     "creature opp power<={-1~+~src.power}"
+    ]
+   ]
+  },
+  "Bladetusk Boar": {
+   "evade": [
+    [
+     "this",
+     "nonartifact strange"
+    ]
+   ]
+  },
+  "Ornithopter": {},
+  "Somberwald Dryad": {
+   "evade": [
+    [
+     "this",
+     "beside:{Forest}"
+    ]
+   ]
+  },
+  "The Locust God": {
+   "trig": [
+    {
+     "on": "draw",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Insect 1/1 flying haste"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "later",
+       "at": "end",
+       "fx": [
+        {
+         "do": "regrow_self"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{2}{U}{R}",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "discard"
+      }
+     ]
+    }
+   ]
+  },
+  "Angrath's Marauders": {
+   "damage": [
+    {
+     "times": 2,
+     "who": "players",
+     "to": "permanent",
+     "by": "you"
+    }
+   ]
+  },
+  "Fog Bank": {
+   "kw": "cant_attack flying deals_no_combat_damage",
+   "damage": [
+    {
+     "to": "this",
+     "times": 0,
+     "combat": true
+    }
+   ]
+  },
+  "Bello, Bard of the Brambles": {
+   "stat": [
+    {
+     "f": "artifact non-Equipment you mv>=4 | enchantment non-Aura you mv>=4",
+     "if": "your_turn",
+     "types": "creature",
+     "sub": "Elemental",
+     "base": [
+      4,
+      4
+     ],
+     "kw": "indestructible haste"
+    }
+   ],
+   "lend": [
+    {
+     "f": "artifact non-Equipment you mv>=4 | enchantment non-Aura you mv>=4",
+     "if": "your_turn",
+     "trig": [
+      {
+       "on": "hit_self",
+       "do": [
+        {
+         "do": "draw"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Gilded Lotus": {
+   "mana": [
+    {
+     "n": 3,
+     "c": "any",
+     "same": true
+    }
+   ]
+  },
+  "Zhulodok, Void Gorger": {
+   "lend": [
+    {
+     "f": "colorless you from_hand mv>=7",
+     "trig": [
+      {
+       "on": "cast_self",
+       "do": [
+        {
+         "do": "cascade"
+        }
+       ]
+      },
+      {
+       "on": "cast_self",
+       "do": [
+        {
+         "do": "cascade"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Gaze of Granite": {
+   "spell": [
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "each nonland mv<={x}"
+    }
+   ]
+  },
+  "Vulturous Zombie": {
+   "trig": [
+    {
+     "on": "buried",
+     "f": "nontoken",
+     "if": "not that_is_you",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Emmara, Soul of the Accord": {
+   "trig": [
+    {
+     "on": "tapped",
+     "do": [
+      {
+       "do": "token",
+       "name": "Soldier 1/1"
+      }
+     ]
+    }
+   ]
+  },
+  "Coiling Oracle": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "sight",
+       "n": 1,
+       "f": "land",
+       "take": 99,
+       "to": "battlefield",
+       "rest": "hand"
+      }
+     ]
+    }
+   ]
+  },
+  "Rupture Spire": {
+   "tapped": true,
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "keep_for",
+       "cost": "{1}"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "any"
+    }
+   ]
+  },
+  "Kalemne, Disciple of Iroas": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "creature mv>=5 you",
+     "do": [
+      {
+       "do": "experience"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "p": "experience",
+     "t": "experience"
+    }
+   ]
+  },
+  "Mirror Entity": {
+   "act": [
+    {
+     "cost": "{X}",
+     "do": [
+      {
+       "do": "shape",
+       "to": "each creature you",
+       "pt": [
+        "x",
+        "x"
+       ],
+       "every": true
+      }
+     ]
+    }
+   ]
+  },
+  "Obuun, Mul Daya Ancestor": {
+   "trig": [
+    {
+     "on": "combat",
+     "if": "your_turn",
+     "do": [
+      {
+       "do": "aim",
+       "f": "land you",
+       "fx": [
+        {
+         "do": "shape",
+         "to": "it",
+         "pt": [
+          "src.power",
+          "src.power"
+         ],
+         "types": "creature",
+         "sub": "Elemental",
+         "kw": "trample haste"
+        }
+       ],
+       "own": true,
+       "may": true
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "land you",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ]
+  },
+  "Deep Analysis": {
+   "spell": [
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "draw",
+       "n": 2,
+       "who": "that_player"
+      }
+     ]
+    }
+   ],
+   "flash_price": {
+    "life": 3
+   },
+   "flashback": "{1}{U}"
+  },
+  "Ghave, Guru of Spores": {
+   "counters": 5,
+   "act": [
+    {
+     "plus_f": "creature you",
+     "cost": "{1}",
+     "do": [
+      {
+       "do": "token",
+       "name": "Saproling 1/1"
+      }
+     ]
+    },
+    {
+     "sac_f": {
+      "f": "creature other"
+     },
+     "cost": "{1}",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ],
+   "play": "never pays with itself for its own ability"
+  },
+  "Vow of Duty": {
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "p": 2,
+    "t": 2,
+    "kw": "vigilance"
+   },
+   "vow": true
+  },
+  "Shiny Impetus": {
+   "trig": [
+    {
+     "on": "attack",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "token",
+       "name": "Treasure"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "harm": true,
+    "p": 2,
+    "t": 2
+   },
+   "goads": true
+  },
+  "Basalt Monolith": {
+   "kw": "cant_untap",
+   "act": [
+    {
+     "cost": "{3}",
+     "do": [
+      {
+       "do": "untap",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 3,
+     "c": "C"
+    }
+   ]
+  },
+  "Magus of the Wheel": {
+   "act": [
+    {
+     "tap": true,
+     "sac": true,
+     "cost": "{1}{R}",
+     "do": [
+      {
+       "do": "wheel_all",
+       "n": 7
+      }
+     ]
+    }
+   ]
+  },
+  "Rites of Flourishing": {
+   "trig": [
+    {
+     "on": "draw_step",
+     "do": [
+      {
+       "do": "draw",
+       "who": "that_player"
+      }
+     ]
+    }
+   ],
+   "all_lands": 1
+  },
+  "Rise from the Grave": {
+   "note": "the colour that it takes on isn't counted",
+   "spell": [
+    {
+     "do": "revive",
+     "f": "creature",
+     "whose": "players"
+    },
+    {
+     "do": "shape",
+     "to": "it",
+     "sub": "Zombie",
+     "lasting": true
+    }
+   ]
+  },
+  "Luminous Broodmoth": {
+   "trig": [
+    {
+     "on": "die",
+     "f": "creature you nonflying",
+     "do": [
+      {
+       "do": "return_dead"
+      },
+      {
+       "do": "keyword_counter",
+       "kw": "flying",
+       "to": "it"
+      }
+     ]
+    }
+   ]
+  },
+  "Nissa, Vastwood Seer": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "search",
+         "f": "Forest basic",
+         "to": "hand"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "land you",
+     "if": "#land you >= 7",
+     "do": [
+      {
+       "do": "flip_over",
+       "name": "Nissa, Sage Animist"
+      }
+     ]
+    }
+   ]
+  },
+  "Kolvori, God of Kinship": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{1}{G}",
+     "do": [
+      {
+       "do": "dig",
+       "n": 6,
+       "f": "creature legendary"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "if": "#creature legendary you >= 3",
+     "p": 4,
+     "t": 2,
+     "kw": "vigilance"
+    }
+   ],
+   "adventure_half": [
+    "The Ringhart Crest",
+    "{1}{G}"
+   ]
+  },
+  "Fire": {
+   "split": true,
+   "one_half": true,
+   "spree": [
+    {
+     "cost": "{1}{R}",
+     "do": [
+      {
+       "do": "divide",
+       "n": 2,
+       "any": true
+      }
+     ]
+    },
+    {
+     "cost": "{1}{U}",
+     "do": [
+      {
+       "do": "aim",
+       "f": "any",
+       "fx": [
+        {
+         "do": "tap",
+         "to": "it"
+        }
+       ]
+      },
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "note": "each half has the colours of both"
+  },
+  "Behold the Multiverse": {
+   "spell": [
+    {
+     "do": "scry",
+     "n": 2
+    },
+    {
+     "do": "draw",
+     "n": 2
+    }
+   ],
+   "act": [
+    {
+     "cost": "{2}",
+     "zone": "hand",
+     "do": [
+      {
+       "do": "foretell"
+      }
+     ],
+     "if": "your_turn"
+    }
+   ],
+   "foretell": "{1}{U}"
+  },
+  "Presence of Gond": {
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "helps": true,
+    "mine": true
+   },
+   "lend": [
+    {
+     "f": "bearer",
+     "act": [
+      {
+       "tap": true,
+       "do": [
+        {
+         "do": "token",
+         "name": "Elf Warrior 1/1"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Adriana, Captain of the Guard": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "pump",
+       "p": "opps_attacked",
+       "t": "opps_attacked"
+      }
+     ]
+    }
+   ],
+   "lend": [
+    {
+     "f": "creature other you",
+     "trig": [
+      {
+       "on": "attack_self",
+       "do": [
+        {
+         "do": "pump",
+         "p": "opps_attacked",
+         "t": "opps_attacked"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Wandertale Mentor": {
+   "trig": [
+    {
+     "on": "expend",
+     "if": "that_is_you and amount >= 4 and amount <= 4",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "RG"
+    }
+   ]
+  },
+  "Interdimensional Web Watch": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "impulse",
+       "n": 2,
+       "until": "next_turn"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 2,
+     "c": "any",
+     "only": "from:exile"
+    }
+   ]
+  },
+  "Puppeteer Clique": {
+   "trig": [
+    {
+     "on": "die_self",
+     "if": "src.counters >= 0",
+     "do": [
+      {
+       "do": "regrow_self",
+       "to": "battlefield",
+       "counters": -1
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "if": "oppgy#creature >= 1",
+     "do": [
+      {
+       "do": "revive",
+       "f": "creature",
+       "whose": "opps"
+      },
+      {
+       "do": "pump",
+       "kw": "haste",
+       "to": "it"
+      },
+      {
+       "do": "later",
+       "at": "my_end",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "exile",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Acolyte Hybrid": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "watch",
+         "fx": [
+          {
+           "do": "remove",
+           "how": "destroy",
+           "to": "artifact"
+          }
+         ]
+        },
+        {
+         "do": "if",
+         "c": "did",
+         "then": [
+          {
+           "do": "draw",
+           "who": "its_controller"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Apprentice Necromancer": {
+   "act": [
+    {
+     "tap": true,
+     "sac": true,
+     "cost": "{B}",
+     "if": "gy#creature >= 1",
+     "do": [
+      {
+       "do": "revive",
+       "f": "creature",
+       "not_src": true
+      },
+      {
+       "do": "pump",
+       "kw": "haste",
+       "to": "it"
+      },
+      {
+       "do": "at_end",
+       "how": "sacrifice",
+       "to": "it"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "deck": {
+  "name": "blocks",
+  "commander": "Edgar Markov",
+  "tribe": "",
+  "cards": {
+   "Forest": 8,
+   "Mountain": 8,
+   "Llanowar Elves": 1,
+   "Island": 8,
+   "Swamp": 8,
+   "Sol Ring": 1,
+   "Meteor Golem": 1,
+   "Plains": 8,
+   "Undead Warchief": 1,
+   "Thriving Isle": 1,
+   "Vivid Grove": 1,
+   "Legion's Landing": 1,
+   "Mulldrifter": 1,
+   "Mogg War Marshal": 1,
+   "Adrix and Nev, Twincasters": 1,
+   "Runeclaw Bear": 1,
+   "Hardened Scales": 1,
+   "Corpsejack Menace": 1,
+   "Kalonian Hydra": 1,
+   "Tireless Tracker": 1,
+   "Mayhem Devil": 1,
+   "Vampire Nighthawk": 1,
+   "The Ur-Dragon": 1,
+   "Shivan Dragon": 1,
+   "Sidar Jabari of Zhalfir": 1,
+   "White Knight": 1,
+   "Merfolk Branchwalker": 1,
+   "Herald of the Dreadhorde": 1,
+   "Champion of Lambholt": 1,
+   "Bladetusk Boar": 1,
+   "Ornithopter": 1,
+   "Somberwald Dryad": 1,
+   "The Locust God": 1,
+   "Angrath's Marauders": 1,
+   "Fog Bank": 1,
+   "Bello, Bard of the Brambles": 1,
+   "Gilded Lotus": 1,
+   "Zhulodok, Void Gorger": 1,
+   "Gaze of Granite": 1,
+   "Vulturous Zombie": 1,
+   "Emmara, Soul of the Accord": 1,
+   "Coiling Oracle": 1,
+   "Rupture Spire": 1,
+   "Kalemne, Disciple of Iroas": 1,
+   "Mirror Entity": 1,
+   "Obuun, Mul Daya Ancestor": 1,
+   "Deep Analysis": 1,
+   "Ghave, Guru of Spores": 1,
+   "Vow of Duty": 1,
+   "Shiny Impetus": 1,
+   "Basalt Monolith": 1,
+   "Magus of the Wheel": 1,
+   "Rites of Flourishing": 1,
+   "Rise from the Grave": 1,
+   "Luminous Broodmoth": 1,
+   "Nissa, Vastwood Seer": 1,
+   "Kolvori, God of Kinship": 1,
+   "Fire": 1,
+   "Behold the Multiverse": 1,
+   "Presence of Gond": 1,
+   "Adriana, Captain of the Guard": 1,
+   "Wandertale Mentor": 1,
+   "Interdimensional Web Watch": 1,
+   "Puppeteer Clique": 1,
+   "Acolyte Hybrid": 1,
+   "Apprentice Necromancer": 1
+  }
+ }
+}

@@ -4,6 +4,16 @@
 use super::*;
 use crate::say;
 
+/// `Playable::by` of a foretold card, with the turn it was foretold in.
+pub const FORETOLD: u32 = 1 << 29;
+pub const FORETOLD_TURN: u32 = (1 << 16) - 1;
+/// The id of what isn't there.
+const NOTHING: u32 = u32::MAX - 7;
+/// A card in the command zone, as the one that asks: spells and cards have the id 0, and are "another" to it.
+const HOME: u32 = u32::MAX - 8;
+/// The numbers of abilities that others gave a permanent begin here.
+pub const LENT: u8 = 16;
+
 /// What a permanent is besides itself.
 #[derive(Clone, Debug, Default)]
 pub struct Shape {
@@ -32,6 +42,11 @@ pub(super) struct Later {
 
 impl Game {
     // ---- filters
+    pub(super) fn whence(f: From) -> Option<Place> {
+        match f { From::Hand(_) => None, From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), From::Cmd | From::Partner => Some(Place::Command) }
+    }
+    /// A card that may be cast from there.
+    pub(super) fn view_from(&self, card: CardId, p: u8, f: From) -> View { View { whence: Game::whence(f), ..self.card_view(card, p) } }
     /// One alternative of a filter that asks for something in `More`.
     pub(super) fn fits_more(&self, f: &F, v: &View, me: u8, me_id: u32) -> bool {
         if !matches_one(f, v, me, me_id, self.deck(me).tribe) { return false }
@@ -46,10 +61,12 @@ impl Game {
             && k.equipped.is_none_or(|x| x == worn(false)) && k.enchanted.is_none_or(|x| x == worn(true))
             && (!k.grown || v.counters.max(0) + v.pairs > 0)
             && k.whence.is_none_or(|p| v.whence == Some(p))
-            && (!k.elsewhere || !v.from_hand)
+            && (!k.elsewhere || v.whence.is_some())
             && k.parity.is_none_or(|p| v.mv.rem_euclid(2) == p)
             && (!k.facedown || at(v.id).is_some_and(|m| m.turned && self.def(m.card).token))
             && (!k.strange || at(me_id).is_none_or(|_| v.colors & self.view(self.idx(me_id).unwrap()).colors == 0))
+            && (!k.theirs || self.now.is_some_and(|n| n.3 == v.ctrl)) && (!k.notit || self.now.is_none_or(|n| n.2.id != v.id))
+            && k.base.is_none_or(|b| { let s = at(v.id).map_or([v.p, v.t], |m| [m.base[0] + m.tset[0], m.base[1] + m.tset[1]]); (b[0].0..=b[0].1).contains(&s[0]) && (b[1].0..=b[1].1).contains(&s[1]) })
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             && k.by.iter().all(|(what, most, n)| {
                 let a = [v.p, v.t, v.mv][*what as usize];
@@ -61,7 +78,7 @@ impl Game {
     fn asker(&self, me: u8, id: u32) -> Ctx {
         let src = self.idx(id).map_or_else(|| View { id, ..self.card_view_of_nothing(me) }, |i| self.view(i));
         let mut c = self.ctx(me, src);
-        if let Some((x, n, it)) = self.now { (c.x, c.n, c.it) = (x, n, it) }
+        if let Some((x, n, it, that)) = self.now { (c.x, c.n, c.it, c.that) = (x, n, it, that) }
         c
     }
     fn card_view_of_nothing(&self, me: u8) -> View { View { counters: 0, charge: 0, p: 0, t: 0, ..self.plain_view(self.deck(me).commander, me) } }
@@ -78,6 +95,8 @@ impl Game {
             Num::ColorsOf(f) => of(f).into_iter().fold(0, |a, i| a | self.view(i).colors).count_ones() as i32,
             Num::Domain => { let k = ["Plains", "Island", "Swamp", "Mountain", "Forest"].map(|s| self.db.sub_bit(s)); k.iter().filter(|&&b| self.bf.iter().any(|m| m.ctrl == c.ctrl && m.types & LAND != 0 && m.subs & b != 0)).count() as i32 }
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
+            Num::Done => self.done,
+            Num::Converge => self.hues,
             Num::LifeGained => self.pl[me].gained,
             Num::Experience => self.pl[me].experience,
             Num::ManaSpent => self.idx(c.src.id).map_or(self.spent_now, |i| self.bf[i].paid),
@@ -99,7 +118,11 @@ impl Game {
     /// Something keeps b from blocking a.
     pub(crate) fn slips(&self, a: &Perm, b: &Perm) -> bool {
         let (Some(i), Some(j)) = (self.idx(a.id), self.idx(b.id)) else { return false };
-        self.bf.iter().filter(|m| !m.blank).any(|m| self.def(m.card).r.evade.iter().any(|(f, g)| self.fits_at(f, i, m.ctrl, m.id) && self.fits(g, &self.view(j), m.ctrl, m.id)))
+        self.bf.iter().filter(|m| !m.blank).any(|m| self.def(m.card).r.evade.iter().any(|(f, g)| self.fits_at(f, i, m.ctrl, m.id) && {
+            // ("shares no colour with it": with the attacker)
+            let by = if g.0.iter().any(|x| x.more.as_ref().is_some_and(|k| k.strange)) { a.id } else { m.id };
+            self.fits(g, &self.view(j), m.ctrl, by)
+        }))
     }
     /// How much damage is dealt after what replaces it.
     pub(super) fn harmed(&self, n: i32, src: &View, i: Option<usize>, q: u8, combat: bool) -> i32 {
@@ -114,6 +137,7 @@ impl Game {
                 if !hits || h.by.as_ref().is_some_and(|f| !self.fits(f, src, m.ctrl, m.id)) { continue }
                 if h.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(m.ctrl, self.view(self.idx(m.id).unwrap())))) { continue }
                 n = n * h.times + h.plus;
+                if let Some(k) = h.most { n = n.min(k) }
             }
         }
         n
@@ -172,7 +196,7 @@ impl Game {
             if !self.pl[q as usize].alive { continue }
             for (_, c) in self.at_home(q).collect::<Vec<_>>() {
                 for (k, t) in self.def(c).r.trig.iter().enumerate() {
-                    if t.zone != Zone::Command || t.on != ev || matches!(ev, Ev::Upkeep | Ev::End | Ev::Main) && q != that || !self.fits(&t.f, &it, q, 0) { continue }
+                    if t.zone != Zone::Command || t.on != ev || matches!(ev, Ev::Upkeep | Ev::End | Ev::Main) && q != that || !self.fits(&t.f, &it, q, HOME) { continue }
                     let src = self.card_view(c, q);
                     let x = Ctx { it, that, n, ..self.ctx(q, src) };
                     if t.cond.as_ref().is_some_and(|k| !self.cond(k, &x)) { continue }
@@ -204,6 +228,73 @@ impl Game {
             }
         }
     }
+    /// The activated abilities that others give the permanent at i, with the card that stands for them.
+    pub fn lent_acts(&self, i: usize) -> Vec<(CardId, &'static Act)> {
+        let mut out = vec![];
+        if !self.any.loans || self.bf[i].blank { return out }
+        for m in self.bf.iter().filter(|m| !m.blank) {
+            let d = self.def(m.card);
+            for (l, &card) in d.r.lend.iter().zip(&d.loans) {
+                if self.def(card).r.act.is_empty() || !self.fits_at(&l.f, i, m.ctrl, m.id) || l.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(m.ctrl, self.view(self.idx(m.id).unwrap())))) { continue }
+                out.extend(self.def(card).r.act.iter().map(|a| (card, a)));
+            }
+        }
+        out.truncate((STAGE - LENT) as usize);
+        out
+    }
+    /// p spent n more mana on a spell.
+    pub(super) fn expend(&mut self, p: u8, n: i32) {
+        let v = self.plain_view(self.deck(p).commander, p);
+        for _ in 0..n { self.pl[p as usize].expended += 1; self.emit_n(Ev::Expend, v, p, self.pl[p as usize].expended) }
+    }
+    /// The most colours that the mana from these could have: each mana one.
+    pub(super) fn hues_of(&self, p: u8, used: &[usize], cost: &Cost) -> i32 {
+        let mut units: Vec<u8> = vec![];
+        for &i in used {
+            let k = self.def(self.bf[i].card).r.mana.iter().fold(0, |k, a| k | self.makes(p, a)) & 31;
+            let k = if k == 0 { self.view(i).colors } else { k };
+            for _ in 0..self.mana_at(i).clamp(1, 5) { units.push(k) }
+        }
+        for c in 0..5 { for _ in 0..cost.c[c] { units.push(1 << c) } }
+        fn place(c: usize, units: &[u8], of: &mut [Option<usize>], seen: &mut [bool]) -> bool {
+            (0..units.len()).any(|u| units[u] >> c & 1 == 1 && !seen[u] && { seen[u] = true; of[u].is_none_or(|d| place(d, units, of, seen)) && { of[u] = Some(c); true } })
+        }
+        let mut of = vec![None; units.len()];
+        ((0..5).filter(|&c| { let mut seen = vec![false; units.len()]; place(c, &units, &mut of, &mut seen) }).count() as i32).min(cost.mv())
+    }
+    /// What triggers once for all of these together (an attack, combat damage to a player): from the command zone, and what others were given.
+    pub(super) fn emit_once(&mut self, ev: Ev, of: &[View], that: u8) {
+        let n = of.len() as i32;
+        for q in 0..self.pl.len() as u8 {
+            if !self.pl[q as usize].alive { continue }
+            for (_, c) in self.at_home(q).collect::<Vec<_>>() {
+                for (k, t) in self.def(c).r.trig.iter().enumerate().filter(|(_, t)| t.zone == Zone::Command && t.on == ev) {
+                    if ev == Ev::AttackWith && q != that { continue }
+                    let Some(&it) = of.iter().find(|v| self.fits(&t.f, v, q, HOME)) else { continue };
+                    let src = self.card_view(c, q);
+                    if t.cond.as_ref().is_some_and(|k| !self.cond(k, &Ctx { it, that, n, ..self.ctx(q, src) })) { continue }
+                    self.queue.push(Pending { src, ctrl: q, idx: k as u8, it, that, n, x: 0 });
+                }
+            }
+        }
+        for j in 0..self.bf.len() {
+            let (d, giver) = (self.def(self.bf[j].card), self.bf[j].ctrl);
+            if self.bf[j].blank || d.r.lend.is_empty() { continue }
+            for (l, &card) in d.r.lend.iter().zip(&d.loans) {
+                if self.def(card).trig_mask & 1 << ev as u32 == 0 || l.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(giver, self.view(j)))) { continue }
+                for i in 0..self.bf.len() {
+                    let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
+                    if ev == Ev::AttackWith && ctrl != that || !self.fits_at(&l.f, i, giver, self.bf[j].id) { continue }
+                    let src = View { card, ..self.view(i) };
+                    for (k, t) in self.def(card).r.trig.iter().enumerate().filter(|(_, t)| t.on == ev) {
+                        let Some(&it) = of.iter().find(|v| self.fits(&t.f, v, ctrl, id)) else { continue };
+                        if t.cond.as_ref().is_some_and(|x| !self.cond(x, &Ctx { it, that, n, ..self.ctx(ctrl, src) })) { continue }
+                        self.queue.push(Pending { src, ctrl, idx: k as u8, it, that, n, x: 0 });
+                    }
+                }
+            }
+        }
+    }
     /// "When you cast this spell" of a spell that somebody's permanent gave it (cascade).
     pub(super) fn lent_as_cast(&mut self, v: View, p: u8, x: i32) {
         for j in 0..self.bf.len() {
@@ -224,7 +315,7 @@ impl Game {
     }
     pub(super) fn less_from_home(&self, p: u8, v: &View) -> i32 {
         self.at_home(p).map(|x| x.1).filter(|&c| c != v.card).filter_map(|c| Some((c, self.def(c).r.less.as_ref().filter(|_| self.def(c).r.less_home)?)))
-            .filter(|(_, l)| self.fits(&l.f, v, p, 0)).map(|(_, l)| self.num(&l.n, &self.ctx(p, *v))).sum()
+            .filter(|(_, l)| self.fits(&l.f, v, p, HOME)).map(|(_, l)| self.num(&l.n, &self.ctx(p, *v))).sum()
     }
     /// Delayed triggers whose step has come.
     pub(super) fn ripen(&mut self, steps: &[Soon]) {
@@ -359,7 +450,7 @@ impl Game {
                     (0..g.bf.len()).filter(|&i| g.bf[i].ctrl != me && g.targetable(i, me) && g.fits_at(f, i, me, c.src.id) && !c.used.contains(&g.bf[i].id))
                         .max_by(|&a, &b| { let v = |i: usize| (1.0 + w[g.bf[i].ctrl as usize]) * g.perm_value(i); v(a).total_cmp(&v(b)) })
                 };
-                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id) && !c.used.contains(&g.bf[i].id)).collect::<Vec<_>>();
                 let given = self.force.take_if(|t| *t & PLAYER == 0).and_then(|t| self.idx(t));
                 let Some(i) = given.or_else(|| self.choose_perm(me, "Gain control of which #?", Some(c.src.card), false, of, to)) else { self.pl[me as usize].no_target = true; return };
                 c.used.push(self.bf[i].id);
@@ -383,6 +474,7 @@ impl Game {
             Fx::Sight { n, f, take, to, tapped, rest } => {
                 let n = self.num(n, c);
                 let mut seen: Vec<CardId> = (0..n).filter_map(|_| self.pop_top(me)).collect();
+                let f = &*f.at(c.x);
                 for _ in 0..(*take).min(n) {
                     let ok = |g: &Game, k: CardId| g.fits(f, &g.card_view(k, me), me, 0);
                     let title = if *to == To::Battlefield { "Put which of these cards onto the battlefield?" } else { "Take which of these cards?" };
@@ -405,10 +497,12 @@ impl Game {
                     Pile::Exile => self.pl[me as usize].gone.extend(seen),
                 }
             }
-            Fx::Revive { f, n, whose, tapped, haste, counters, until, may } => {
+            Fx::Revive { f, n, whose, tapped, haste, counters, until, may, attacking, not_src } => {
+                let that = c.that;
+                let mut any = false;
                 for _ in 0..self.num(n, c) {
                     let of: Vec<u8> = if matches!(whose, Sel::You) { vec![me] } else { self.players(whose, c) };
-                    let mut all: Vec<(u8, CardId)> = of.iter().flat_map(|&q| self.pl[q as usize].gy.iter().map(move |&k| (q, k))).filter(|&(q, k)| self.fits(f, &View { ctrl: q, ..self.card_view(k, q) }, me, u32::MAX)).collect();
+                    let mut all: Vec<(u8, CardId)> = of.iter().flat_map(|&q| self.pl[q as usize].gy.iter().map(move |&k| (q, k))).filter(|&(q, k)| !(*not_src && k == c.src.card) && self.fits(f, &View { ctrl: q, ..self.card_view(k, q) }, me, u32::MAX)).collect();
                     all.sort_by(|a, b| self.card_worth(b.1).total_cmp(&self.card_worth(a.1)).then(a.cmp(b)));
                     all.dedup();
                     if !self.is_human(me) { all.truncate(6) }
@@ -419,7 +513,7 @@ impl Game {
                         g.pl[q as usize].gy.remove(at);
                         say!(g, "    returns {} to the battlefield", g.def(card).name);
                         g.place = Some(Place::Graveyard);
-                        let id = g.enter(card, q, me, 0, *tapped, *haste, None);
+                        let id = g.enter(card, q, me, 0, *tapped || *attacking, *haste, attacking.then_some(that));
                         if let Some(i) = g.idx(id) {
                             if *counters != 0 { g.add_counters(i, *counters) }
                             g.bf[i].until = *until;
@@ -430,8 +524,10 @@ impl Game {
                         |g| if g.depth > 0 { 0 } else { g.try_each(me, all.len() + *may as usize, |g, k| { go(g, k); }) });
                     if k >= all.len() { break }
                     let id = go(self, k);
-                    if let Some(i) = self.idx(id) { c.it = self.view(i) }
+                    if let Some(i) = self.idx(id) { (c.it, any) = (self.view(i), true) }
                 }
+                // (nothing returned: the rest isn't about the source)
+                if !any { c.it.id = NOTHING; if !*may { self.pl[me as usize].no_target = true } }
             }
             Fx::KeepFor { cost } => {
                 let Some(i) = self.idx(c.src.id) else { return };
@@ -450,6 +546,47 @@ impl Game {
                 self.run(fx, c);
                 if self.over { return }
             },
+            Fx::Watch { fx } => {
+                let count = |g: &Game| [g.bf.len() as i32, g.pl.iter().map(|q| q.hand.len() as i32).sum(), g.pl.iter().map(|q| q.gy.len() as i32).sum(), g.pl.iter().map(|q| q.library.len() as i32).sum()];
+                let was = count(self);
+                self.run(fx, c);
+                let is = count(self);
+                self.done = (0..4).map(|k| (is[k] - was[k]).abs()).max().unwrap_or(0);
+            }
+            Fx::FlipOver { name } => {
+                let Some(i) = self.idx(c.src.id) else { return };
+                let (card, owner) = (self.bf[i].orig.unwrap_or(self.bf[i].card), self.bf[i].owner);
+                let gone = self.def(card).token || self.bf[i].copy || self.bf[i].myriad || self.bf[i].unearthed;
+                let boss = self.is_commander(&self.bf[i]);
+                say!(self, "    {} becomes {name}", self.def(card).name);
+                self.leave(i, How::Exile);
+                if gone { return }
+                if boss { self.call_out(owner, card); } else if let Some(k) = self.pl[owner as usize].gone.iter().rposition(|&x| x == card) { self.pl[owner as usize].gone.remove(k); } else { return }
+                self.back_of = Some(card);
+                self.enter(self.db.index[name], owner, me, 0, false, false, None);
+            }
+            Fx::Foretell => {} // in `act`
+            Fx::CastFreely { f, from, mv } => {
+                let most = mv.as_ref().map_or(99, |n| self.num(n, c));
+                if from == "command" {
+                    // (the tax is part of the cost that isn't paid)
+                    let all: Vec<CardId> = self.at_home(me).map(|x| x.1).filter(|&k| self.def(k).mv <= most && self.fits(f, &self.card_view(k, me), me, 0) && self.castable_free(me, k)).collect();
+                    let go = |g: &mut Game, k: usize| if let Some(&card) = all.get(k) { if g.call_out(me, card) { let t = if g.deck(me).partner == Some(card) { &mut g.pl[me as usize].partner_tax } else { &mut g.pl[me as usize].tax }; *t += 2; g.cast_free(me, card, me, After::Exile, false, false) } };
+                    if all.is_empty() { return }
+                    let k = self.ask_each(me, "Cast your commander without paying its mana cost?", Some(c.src.card), all.len() + 1, |_, k| or_none(all.get(k).map(|&x| Pick::Card(x))), go);
+                    return go(self, k);
+                }
+                let gy = &self.pl[me as usize].gy;
+                let mut all: Vec<(CardId, u8)> = gy.iter().filter(|&&k| self.def(k).mv <= most && self.fits(f, &self.card_view(k, me), me, 0)).map(|&k| (k, me)).collect();
+                all.sort();
+                all.dedup();
+                // (taken out first, so that a trial doesn't see it in both places)
+                for x in &all { let g = &mut self.pl[me as usize].gy; let k = g.iter().position(|y| *y == x.0).unwrap(); g.remove(k); }
+                self.place = Some(Place::Graveyard);
+                self.cast_one(me, &mut all, 99, After::Exile);
+                self.place = None;
+                self.pl[me as usize].gy.extend(all.into_iter().map(|x| x.0));
+            }
             Fx::Graft => {
                 let (src, it) = (c.src.id, c.it.id);
                 let (Some(i), Some(j)) = (self.idx(src), self.idx(it)) else { return };
@@ -461,5 +598,15 @@ impl Game {
             }
             _ => unreachable!(),
         }
+    }
+}
+#[cfg(test)]
+impl Game {
+    /// Player 0's Aura on this creature.
+    pub fn aura_on(&mut self, name: &str, id: u32) {
+        self.aura_to = Some(id);
+        self.enter(self.db.index[name], 0, 0, 0, false, false, None);
+        self.drop_triggers();
+        self.refresh();
     }
 }

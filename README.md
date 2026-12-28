@@ -149,13 +149,18 @@ a deck list. Converted data comes from there, and the file it is written to says
 ```
 python3 tools/from_forge.py --forge ../forge --deck list.txt --out data/cards/mydeck.json --oracle   # what is refused goes to stderr
 python3 tools/forge_measure.py --forge ../forge            # against the entries made by hand, and on Forge's precon lists
+python3 tools/forge_gaps.py --forge ../forge               # what is missing, by how many cards it would open; --decks: how complete each precon is
+python3 tools/forge_decks.py --forge ../forge --out DIR    # the precons as decks to play (what is refused is a blank card)
 python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
 ```
-Tested: of the hand-made cards that weren't looked at while it was written it converts 51%, and of the unmapped cards of 175 decks new to the
-project 41% in the median deck. With the cards mapped already that makes 61% of such a deck (half of the decks: 56-67%); none is complete,
-about 31 of its 82 nonbasic cards are left to map, and its commander is ready in 26 of the 175. 120 converted cards drawn at random and read
-against their printed text had no mistake, after the ones found in two earlier readings were repaired (95% interval: up to 3% wrong). What is
-refused most: numbers that the engine doesn't count, conditions on filters, effects that last a turn, cards with two faces.
+Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 71% of the nonbasic cards of the
+median deck work (61% before the building blocks of `src/blocks.rs`), 23 of its cards are left to map, and the commander is ready in 59 of the 183 (34
+before). With the commander ready and at most ten cards left there are only 12 (9 before), and the eight complete ones among them are decks mapped by hand. Of all cards in Forge 48% are converted.
+Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
+(some 5%), which were repaired or refused together with everything of their kind; the last 40 had none (95% interval: up to 9% wrong). So read what
+matters for a deck. Of the hand-made cards that weren't looked at while it was written the converter does 55%, 80% of these the same way; the entries
+that differ in the other half are the same rule in other words, or nearer to the text than ours. What is refused most: triggers and replacements that
+last a turn, some triggers for spells, modal counterspells, votes, copies until end of turn; no single one of them opens many cards.
 
 ## Synergies
 `data/synergy/*.json` tags every card by hand from its oracle text: the themes it `feeds` and those it

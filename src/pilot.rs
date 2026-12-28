@@ -1300,6 +1300,8 @@ impl Game {
                     if self.legal(p, a) { out.push(a) }
                 }
             }
+            // --- blocks
+            if self.any.loans { for k in 0..self.lent_acts(i).len() { let a = Action::Ability(m.id, LENT + k as u8, 0); if !(instant && self.lent_acts(i)[k].1.sorcery) && self.legal(p, a) { out.push(a) } } }
             if m.stage && self.legal(p, Action::Ability(m.id, STAGE, 0)) { out.push(Action::Ability(m.id, STAGE, 0)) }
             if m.types & CREATURE != 0 { best.push((self.creature_value(i), m.id)) }
         }

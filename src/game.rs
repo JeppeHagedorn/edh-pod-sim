@@ -63,7 +63,7 @@ mod mirror;
 // --- blocks
 #[path = "blocks.rs"]
 mod blocks;
-pub use blocks::Shape;
+pub use blocks::{Shape, FORETOLD, FORETOLD_TURN, LENT};
 
 /// marks a player in `Ctx::used`
 pub const PLAYER: u32 = 1 << 31;
@@ -92,7 +92,7 @@ impl Rng {
 
 /// Where a card comes from that enters or is cast (Grafdigger's Cage and the like ask).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Place { Library, Graveyard, Exile }
+pub enum Place { Library, Graveyard, Exile, Command }
 // (in this order: what every look at the battlefield asks for lies in the first 64 bytes)
 #[derive(Clone)]
 #[repr(C, align(64))]
@@ -553,6 +553,8 @@ pub struct Player {
     /// experience counters; life gained this turn
     pub experience: i32,
     pub gained: i32,
+    /// mana spent on spells this turn (if some card asks)
+    pub expended: i32,
     // --- end
 }
 
@@ -946,7 +948,7 @@ pub struct Game {
     relic: Option<sephiroth::Relic>,
     // --- blocks (src/blocks.rs)
     /// what the effect that happens knows: X, the event's amount and "it", for filters with a number that varies
-    now: Option<(i32, i32, View)>,
+    now: Option<(i32, i32, View, u8)>,
     /// abilities that wait for a step
     later: Vec<blocks::Later>,
     /// what happened this turn (kept if some card asks: `Any::past`)
@@ -958,6 +960,10 @@ pub struct Game {
     /// more tokens instead of one are being made / the mana spent on the spell that resolves
     twin: bool,
     spent_now: i32,
+    /// what enters next is the other face of this card / how much `Fx::Watch` saw move / colours of the mana paid last
+    back_of: Option<CardId>,
+    done: i32,
+    hues: i32,
     // --- end
 }
 
@@ -1097,7 +1103,7 @@ impl Game {
             let dk = &db.decks[d];
             let mut library = dk.cards.clone();
             rng.shuffle(&mut library);
-            Player { experience: 0, gained: 0,
+            Player { experience: 0, gained: 0, expended: 0,
                 deck: d as u8, alive: true, life: 40, hand: vec![], library, gy: vec![], exile: vec![], pool: [0; 6],
                 land_drops: 0, cmd_zone: true, tax: 0, cmd_dmg: [0; 4], partner_zone: dk.partner.is_some(), partner_tax: 0, partner_dmg: [0; 4], dmg_turn: 0, entered: 0,
                 gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy) || db.cards[dk.commander as usize].r.rests, out_turn: 0, greedy: false, mull: Mull::Table, drawn: 0, known_top: false,
@@ -1166,7 +1172,7 @@ impl Game {
             // --- sephiroth
             relic: None,
             // --- blocks
-            now: None, later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0,
+            now: None, later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, hues: 0,
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![], palm_at: None, seated: None,
             // --- xyris
@@ -1197,7 +1203,7 @@ impl Game {
     /// A copy without the log.
     pub fn shallow(&self) -> Game {
         Game {
-            now: self.now, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now,
+            now: self.now, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, hues: self.hues,
             fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, held: None, astray: self.astray, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, lone: self.lone, snatch: false, burnt: vec![], parted: None, hitting: self.hitting,
             assimilating: false,
@@ -1421,7 +1427,7 @@ impl Game {
             // --- sephiroth
             Num::Raiders => self.pl[c.ctrl as usize].raiders,
             // --- blocks
-            Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands => self.num_blocks(n, c),
+            Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::Done | Num::Converge => self.num_blocks(n, c),
             // --- end
         }
     }
@@ -1555,6 +1561,7 @@ impl Game {
             Cond::FirstUpkeep => self.idx(c.src.id).is_some_and(|i| self.first_upkeep(i)),
             Cond::CombatDamage => self.hitting,
             Cond::FromGraveyard => c.src.whence == Some(Place::Graveyard),
+            Cond::Did => self.done > 0,
             // --- kastral
             Cond::NoCost => false,
             Cond::SecondCard => self.pl[c.that as usize].drawn == 2,
@@ -1977,7 +1984,7 @@ impl Game {
     }
     /// A land that made itself a creature to attack, and hasn't yet (not all lands at once: Rude Awakening untaps them for their mana).
     fn saved_land(&self, p: u8, m: &Perm) -> bool {
-        m.ctrl == p && m.crewed && m.types & LAND != 0 && !m.tapped && self.def(m.card).r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Animate { .. }))) && self.attack_ahead() && self.can_attack(m)
+        m.ctrl == p && m.crewed && m.types & LAND != 0 && !m.tapped && self.def(m.card).r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Animate { .. } | Fx::Shape { to: Sel::Src, .. }))) && self.attack_ahead() && self.can_attack(m)
     }
     /// (for a person's hint) Can it be paid without the land that is about to attack?
     pub(crate) fn legal_without_it(&self, p: u8, a: Action) -> bool {
@@ -2299,6 +2306,9 @@ impl Game {
             self.copies_paid += n as i32;
         }
         if haste { self.exert_lands(&used) }
+        // --- blocks
+        if self.any.past && spell.is_some_and(|v| v.id == 0) { self.hues = self.hues_of(p, &used, cost) }
+        if self.any.expends && spell.is_some_and(|v| v.id == 0) { self.expend(p, cost.mv()) }
         if let (true, Some(v)) = (self.any.alena, spell.filter(|v| v.id == 0)) { self.mana_spent(p, v, &used) }
         self.pl[p as usize].life -= life;
         self.pl[p as usize].energy -= cost.e as i32 + energy;
@@ -2345,8 +2355,10 @@ impl Game {
     pub fn spell_cost(&self, p: u8, card: CardId, from: From, x: i32) -> Cost {
         let d = self.def(card);
         if let From::Exile(i) = from { if self.pl[p as usize].exile.get(i).is_some_and(|e| e.free) { return Cost { g: self.far_tax(p, from) as u8, ..Cost::default() } } }
-        let v = self.card_view(card, p);
+        let v = self.view_from(card, p, from);
         let mut cost = d.cost;
+        // --- blocks
+        if let (From::Exile(i), Some(k)) = (from, &d.r.foretell) { if self.pl[p as usize].exile.get(i).is_some_and(|e| e.by & !FORETOLD_TURN == FORETOLD) { cost = *k } }
         if let (From::Gy(_), Some(k)) = (from, &d.r.flashback) { cost = *k }
         if let (From::Gy(_), Some((_, k))) = (from, &d.r.disturb) { cost = *k }
         if let (From::Gy(_), Some(_)) = (from, &d.r.flashback_tap) { cost = Cost::default() }
@@ -2422,7 +2434,7 @@ impl Game {
     /// The largest X payable.
     pub fn max_x(&self, p: u8, card: CardId, from: From) -> i32 {
         if let From::Exile(i) = from { if self.pl[p as usize].exile[i].free { return 0 } }
-        let v = self.card_view(card, p);
+        let v = self.view_from(card, p, from);
         let mut x = 0;
         while x < 60 && self.can_pay(p, &self.spell_cost(p, card, from, x + 1), Some(&v), 0) { x += 1 }
         x
@@ -2722,6 +2734,8 @@ impl Game {
         let as_copy = self.token_copy.take();
         let borg = std::mem::take(&mut self.assimilating);
         let face_down = self.face_down.take();
+        // --- blocks
+        let back_of = self.back_of.take();
         let (place, cast) = (self.place.take(), std::mem::take(&mut self.casting));
         if self.law & (CAGED | JAILED | PRIEST) != 0 && as_copy.is_none() && !myriad && self.barred(card, face_down, owner, place, cast) { self.from_hand = false; return id }
         // an instant or sorcery card (one that was face down) can't enter: it stays in exile
@@ -2729,7 +2743,7 @@ impl Game {
         let tapped = tapped || self.law_taps(ctrl, def.types) || self.any.guile && cast && def.types & CREATURE != 0 && self.bf.iter().any(|m| m.ctrl != ctrl && !m.blank && self.def(m.card).r.cast_tapped);
         let mut m = Perm {
             id, card, owner, ctrl, tapped: tapped || def.r.tapped, sick: true, counters: 0, charge: 0, dmg: 0,
-            deathtouched: false, attached: 0, attacking, attacked: false, myriad, copy: as_copy.is_some(), until: as_copy.flatten(), hidden: None, hid_of: owner, orig: face_down, tp: 0,
+            deathtouched: false, attached: 0, attacking, attacked: false, myriad, copy: as_copy.is_some(), until: as_copy.flatten(), hidden: None, hid_of: owner, orig: face_down.or(back_of), tp: 0,
             tt: 0, tkw: if haste { HASTE } else { 0 }, tbase: None, tsub: 0, base: [0, 0], p: 0, t: 0, kw: 0, subs: 0, types: def.types, blank: false, x, used: 0, crewed: false, exiled: vec![],
             // --- giada
             // --- sai
@@ -2746,7 +2760,7 @@ impl Game {
             // --- gornog
             csub: None, csub_after: None, ckw: 0, exerted: false, blocked: false,
             // --- hermes
-            turned: face_down.is_some(), moon: false,
+            turned: face_down.is_some() || back_of.is_some(), moon: false,
             // --- wort
             born: self.turn, shield: 0,
             // --- sidisi
@@ -2861,6 +2875,8 @@ impl Game {
         }
         // --- ghalta
         if def.r.extra_lands > 0 && ctrl == self.active { self.pl[ctrl as usize].land_drops += def.r.extra_lands }
+        // --- blocks
+        if def.r.all_lands > 0 { self.pl[self.active as usize].land_drops += def.r.all_lands }
         // --- zaffai
         if def.r.loyalty > 0 { self.bf[i].charge = def.r.loyalty }
         if let Some(f) = &def.r.enter_exile {
@@ -3911,7 +3927,7 @@ impl Game {
             if self.over { return }
             let was = self.src_of.replace((c.src.colors, c.src.types));
             // --- blocks
-            let before = if self.any.varies { self.now.replace((c.x, c.n, c.it)) } else { None };
+            let before = if self.any.varies { self.now.replace((c.x, c.n, c.it, c.that)) } else { None };
             self.apply(fx, c);
             if self.any.varies { self.now = before }
             self.src_of = was;
@@ -4418,6 +4434,8 @@ impl Game {
             }
             Fx::Proliferate => { self.proliferate_minus(me); for i in 0..self.bf.len() {
                 if i == 0 && self.pl[me as usize].energy > 0 { self.gain_energy(me, 1) }
+                // --- blocks
+                if i == 0 && self.pl[me as usize].experience > 0 { self.pl[me as usize].experience += 1 }
                 if self.bf[i].stun > 0 && self.bf[i].ctrl != me { self.bf[i].stun += 1 }
                 if self.bf[i].ctrl != me { continue }
                 if self.bf[i].counters > 0 && !self.undying(i) { self.add_counters(i, 1) }
@@ -5518,7 +5536,7 @@ impl Game {
             | Fx::Reclaim { .. } | Fx::FetchOrHand { .. } | Fx::Chain | Fx::NextHaste | Fx::EmptyGraves => self.apply_sephiroth(fx, c),
             // --- blocks
             Fx::Later { .. } | Fx::AtEnd { .. } | Fx::Explore { .. } | Fx::Amass { .. } | Fx::ShiftCounters { .. } | Fx::DoubleCounters { .. } | Fx::MoreLands { .. } | Fx::Shape { .. } | Fx::TakeOver { .. }
-            | Fx::Flip { .. } | Fx::Roll { .. } | Fx::Experience { .. } | Fx::Sight { .. } | Fx::Revive { .. } | Fx::KeepFor { .. } | Fx::Times { .. } | Fx::Graft => self.apply_blocks(fx, c),
+            | Fx::Flip { .. } | Fx::Roll { .. } | Fx::Experience { .. } | Fx::Sight { .. } | Fx::Revive { .. } | Fx::KeepFor { .. } | Fx::Times { .. } | Fx::Graft | Fx::Watch { .. } | Fx::FlipOver { .. } | Fx::Foretell | Fx::CastFreely { .. } => self.apply_blocks(fx, c),
             // --- end
         }
     }
@@ -5622,7 +5640,7 @@ impl Game {
                 if let From::Exile(i) = f { let e = &self.pl[p as usize].exile[i]; if e.by == FOR_LIFE && self.pl[p as usize].life <= d.mv { return false } }
                 if self.any.shigeki && p != self.active && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.own_turn_spells) { return false }
                 d.types & LAND == 0 && (hand >= d.r.discard_cost || d.r.sac_instead && x == 1 || d.r.or_life > 0 && self.pl[p as usize].life > d.r.or_life)
-                    && self.keeping(if d.r.sac_cost.is_some() { x } else { 0 }, || self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), self.spared(p, card, x)))
+                    && self.keeping(if d.r.sac_cost.is_some() { x } else { 0 }, || self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.view_from(card, p, f)), self.spared(p, card, x)))
             }
             Action::Ability(id, k, x) => {
                 let Some(i) = self.idx(id) else { return false };
@@ -5810,7 +5828,7 @@ impl Game {
             Action::Cast(f, x) => {
                 let card = self.from_card(p, f).unwrap();
                 let d = self.def(card);
-                let v = self.card_view(card, p);
+                let v = self.view_from(card, p, f);
                 let sneak = x == SNEAK;
                 let aimed = std::mem::take(&mut self.aimed) || self.any.aims && self.aim_late(p, card, x);
                 let x = if !sneak && (d.cost.x > 0 || d.r.kicker.is_some() || !d.r.chapters.is_empty() || d.r.modes > 0 || d.r.alt.is_some() || d.r.life_x || d.r.has_choice()) { x } else { 0 };
@@ -5874,7 +5892,7 @@ impl Game {
                     self.discarded(p, land);
                 }
                 // --- blocks
-                self.whence = match f { From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), _ => None };
+                self.whence = Game::whence(f);
                 if let (From::Gy(_), Some(k)) = (f, &d.r.flash_price) { self.pay_price(p, k, card) }
                 let v = self.spell_view(card, p, if d.cost.x > 0 { x } else { 0 }, matches!(f, From::Hand(_)));
                 self.whence = None;
@@ -5988,6 +6006,10 @@ impl Game {
                 if let Some(Fx::Suspend { n }) = ab.fx.first() {
                     say!(self, "  suspend {}", self.def(card).name);
                     self.pl[p as usize].suspended.push((card, *n));
+                // --- blocks
+                } else if let Some(Fx::Foretell) = ab.fx.first() {
+                    say!(self, "  foretell a card");
+                    self.pl[p as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: p, any: false, by: FORETOLD | self.turn });
                 } else if let Some(Fx::Plot) = ab.fx.first() {
                     say!(self, "  plot {}", self.def(card).name);
                     self.pl[p as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: true, owner: p, any: false, by: PLOTTED | self.turn });
@@ -6186,7 +6208,7 @@ impl Game {
             // --- irenicus
             q.healed = false;
             // --- blocks
-            q.gained = 0;
+            (q.gained, q.expended) = (0, 0);
         }
         self.spent.clear();
         self.past.clear();
@@ -6250,6 +6272,8 @@ impl Game {
             m.attacked = false;
             m.strikes = 0;
             if m.guise.0 != 0 && m.guise.1 == p { m.guise = (0, 0) }
+            // --- blocks
+            if !m.blank { self.pl[p as usize].land_drops += self.db.cards[m.card as usize].r.all_lands }
             m.used = 0;
             m.hit = 0;
             m.goaded &= !(1 << p);
@@ -6771,6 +6795,8 @@ impl Game {
     }
     /// "Whenever one or more ... deal combat damage to a player" (or attack one): once per player.
     fn emit_batch(&mut self, hits: &[(View, u8)], q: u8, ev: Ev) {
+        // --- blocks
+        if self.any.eminent || self.any.loans { let of: Vec<View> = hits.iter().filter(|h| h.1 == q).map(|h| h.0).collect(); self.emit_once(ev, &of, q) }
         for i in 0..self.bf.len() {
             let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
             if self.hot(self.bf[i].card).trig_mask & 1 << ev as u32 == 0 || self.bf[i].blank { continue }

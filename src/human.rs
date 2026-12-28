@@ -1113,6 +1113,8 @@ impl Game {
     pub fn act_text(&self, i: usize, k: u8) -> Option<String> {
         let m = &self.bf[i];
         let d = self.def(m.card);
+        // --- blocks
+        if (LENT..STAGE).contains(&k) { let (c, a) = *self.lent_acts(i).get((k - LENT) as usize)?; return Some(format!("{}: {}", self.def(c).name, self.words(&a.fx))) }
         let (card, acts, k) = if k >= STAGE { let c = m.orig?; (c, &self.def(c).r.act[..], (k - STAGE) as usize) } else {
             let a = self.acts(m);
             (if d.r.top_acts && a.as_ptr() != d.r.act.as_ptr() { *self.pl[m.ctrl as usize].library.last()? } else { m.card }, a, k as usize)
