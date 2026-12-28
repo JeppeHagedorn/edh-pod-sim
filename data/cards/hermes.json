@@ -43,6 +43,8 @@
 "Lórien Revealed": {"cycle": "{1}", "cycle_to": "Island", "spell": [{"do": "draw", "n": 3}]},
 "Mass Polymorph": {"wait": "enough_creatures", "needs": "#creature you >= 1", "value": 1.5, "later": 9, "spell": [{"do": "mass_polymorph"}], "play": "waits for three creatures, or as many as the library still has"},
 "Meeting of Minds": {"convoke": true, "spell": [{"do": "draw", "n": 2}]},
+"Mirrorform": {"needs": "#permanent >= 1", "value": 1.5, "spell": [{"do": "aim", "f": "permanent non-Aura", "own": true, "fx": [{"do": "all_become"}]}],
+ "note": "a creature of yours that lies face down stays as it is, also once it is turned face up", "play": "copies creatures only; at the end of the turn before one's own, in one's own turn when attacking at once is as good, or in answer to removal and sweepers"},
 "Mystic Sanctuary": {"land_later": true, "tapped_unless": "#Island you other >= 3", "mana": [{"n": 1, "c": "U"}], "trig": [{"on": "enter_self", "if": "src_untapped", "do": [{"do": "tutor", "f": "instant | sorcery", "gy": true, "to": "top", "may": true}]}]},
 "Ni'Var Science Academy": {"land_later": true, "tapped_unless": "#land you other >= 2", "mana": [{"n": 1, "c": "U"}], "trig": [{"on": "enter_self", "if": "src_untapped", "do": [{"do": "choose", "of": [[{"do": "pump_attacker", "f": "creature you nonflying", "kw": "flying"}], [{"do": "surveil", "n": 1}]]}]}]},
 "Opt": {"value": 1.4, "spell": [{"do": "scry", "n": 1}, {"do": "draw"}]},

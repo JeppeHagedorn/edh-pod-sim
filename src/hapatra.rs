@@ -602,6 +602,8 @@ impl Game {
     /// The best play (worth more than `floor`) makes tapped creatures: they come at the end of the turn before p's, and until then only
     /// what leaves the mana for it.
     pub(crate) fn save_for_end_step(&self, p: u8, r: &mut Vec<(f32, Action)>, floor: f32) {
+        // --- hermes
+        if self.any.mirror { self.hold_mirror(p, r, floor) }
         // --- vren (in a fight `all_tricks` has judged those that lurk)
         let sleeps = |a: Action| self.sleeper(a) || self.phase != Phase::Combat && self.lurks(p, a);
         if !r.iter().any(|x| sleeps(x.1)) || self.opps(p).is_empty() { return }

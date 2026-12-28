@@ -83,6 +83,8 @@ impl Game {
     pub(super) fn exchanged(&mut self, fx: &'static Fx, c: &Ctx) {
         for q in self.opps(c.ctrl) {
             if self.is_human(q) { continue }
+            // --- hermes
+            if self.any.mirror && self.mirror_respond(q, &|g| g.apply(fx, &mut Game::again(c))) { continue }
             let Some(k) = self.pl[q as usize].hand.iter().position(|&h| self.def(h).r.before_end) else { continue };
             let a = Action::Cast(From::Hand(k), 0);
             if !self.legal(q, a) { continue }

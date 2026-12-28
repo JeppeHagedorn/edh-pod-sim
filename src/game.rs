@@ -57,6 +57,9 @@ pub use vren::*;
 // --- sephiroth
 #[path = "sephiroth.rs"]
 pub(crate) mod sephiroth;
+// --- hermes
+#[path = "mirror.rs"]
+mod mirror;
 
 /// marks a player in `Ctx::used`
 pub const PLAYER: u32 = 1 << 31;
@@ -3562,6 +3565,8 @@ impl Game {
         }
         if self.depth == 0 && (self.escape(i) || self.flicker_away(id)) { return }
         if self.depth > 0 || self.perm_value(i) < 5.0 { return }
+        // --- hermes
+        if let (true, false, Some(how)) = (self.any.mirror, self.sweep, self.doom) { if self.mirror_respond(q, &|g| if let Some(i) = g.idx(id) { g.go(i, how) }) { return } }
         if self.any.wear && self.shelter(id, false) { return }
         if self.any.voltron && self.find_answer(q, id) { return }
         // (an answer that didn't do it can have changed the battlefield)
@@ -5363,7 +5368,7 @@ impl Game {
             | Fx::Retarget | Fx::Animate { .. } => self.apply_warriors(fx, c),
             // --- hermes
             Fx::Aim { .. } | Fx::RevealUntil { .. } | Fx::MassPolymorph { .. } | Fx::Manifest { .. } | Fx::TurnInto { .. } | Fx::TurnUp | Fx::PhaseOut { .. } | Fx::Uncommand
-            | Fx::Tutor { .. } | Fx::UntapLands { .. } | Fx::SacrificeUnless { .. } | Fx::BaseAll { .. } | Fx::RemoveSmall { .. } | Fx::DrawLater | Fx::PutSelf => self.apply_morph(fx, c),
+            | Fx::Tutor { .. } | Fx::UntapLands { .. } | Fx::SacrificeUnless { .. } | Fx::BaseAll { .. } | Fx::RemoveSmall { .. } | Fx::DrawLater | Fx::PutSelf | Fx::AllBecome => self.apply_morph(fx, c),
             // --- wort
             Fx::Blight { .. } | Fx::BlightCopy | Fx::StackLibrary { .. } | Fx::Seek { .. } | Fx::RevealTake { .. } | Fx::BottomDig | Fx::Regenerate { .. } | Fx::Champion { .. }
             | Fx::Mirror | Fx::SwarmCopy | Fx::Fetch { .. } | Fx::HitPlayer { .. } | Fx::Endless { .. } | Fx::DamageBlocked { .. } | Fx::ProtectionFrom { .. } | Fx::MayPay { .. }
@@ -5592,6 +5597,8 @@ impl Game {
             && (!a.any_counter || v.charge > 0 || v.counters > 0)
             // --- sephiroth
             && (a.plus == 0 || v.counters >= a.plus) && (!a.uncount || self.countable(p))
+            // --- hermes (a copy of a face-down creature lies face up)
+            && (!matches!(a.fx.first(), Some(Fx::TurnUp | Fx::Unmask)) || self.idx(v.id).is_some_and(|i| self.bf[i].turned))
             && (!matches!(a.fx.first(), Some(Fx::TurnUp)) || self.idx(v.id).and_then(|i| self.bf[i].orig).is_some_and(|c| self.def(c).types & CREATURE != 0))
     }
     /// What may be sacrificed for a cost, least valuable first (never the source itself: that is `sac`).

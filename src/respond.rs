@@ -435,6 +435,8 @@ impl Game {
         if ids.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0)) {
             out.extend((0..h.len()).filter(|&k| self.exchanges(h[k])).map(|k| Action::Cast(From::Hand(k), 0)).filter(|&a| self.legal(q, a)));
         }
+        // --- hermes
+        if self.any.mirror { out.extend(self.mirror_ready(q).map(|x| x.0)) }
         if let ([id], false, true) = (ids, self.sweep, self.any.wear) { out.extend(self.sheltered(*id, true).map(|x| x.0)) }
         out.extend(self.perches(q));
         // what protects: each card for everything if it covers everything, else for each of the best
@@ -485,6 +487,12 @@ impl Game {
                 Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { ids.iter().filter_map(|&x| self.idx(x)).map(|i| self.perm_value(i)).sum::<f32>() >= 6.0 } else { value >= 5.0 },
                 Action::Cast(From::Hand(k), _) if self.whisks(self.pl[q as usize].hand[k]) => !self.stays_away(self.idx(best).unwrap()) && self.whiskers(q, best).iter().any(|x| x.0 == k && value >= if x.1 > 0 { 7.0 } else { 5.0 }),
                 Action::Cast(From::Hand(k), _) if self.exchanges(self.pl[q as usize].hand[k]) => if self.sweep { kill.is_some_and(|f| self.exchange_gains(q, a, f)) } else { self.destined(q, best).is_some() },
+                // --- hermes
+                Action::Cast(..) if self.mirrors(q, a) => match (kill, self.doom) {
+                    (Some(k), _) => self.mirror_answer(q, k).is_some(),
+                    (None, Some(how)) => self.mirror_answer(q, &|g| if let Some(i) = g.idx(best) { g.go(i, how) }).is_some(),
+                    _ => false,
+                },
                 Action::Cast(..) => ids.iter().any(|&x| self.worth_rebound(q, x, a)),
                 // (from a sweeper only the best is worth it, as for the pilot)
                 Action::Ability(id, k, _) if self.sweep => value >= 5.0 && self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| self.lifts(q, id, a, best)),
@@ -513,6 +521,8 @@ impl Game {
                 if let Some(i) = i { let id = self.bf[i].id; self.whisk(q, k, id) }
             }
             Action::Cast(From::Hand(k), _) if self.exchanges(self.pl[q as usize].hand[k]) => { say!(self, "  {} responds:", self.name(q)); self.act(q, a) }
+            // --- hermes
+            Action::Cast(..) if self.mirrors(q, a) => { say!(self, "  {} responds:", self.name(q)); self.mirror_at(q, a, None) }
             Action::Cast(..) => {
                 // the one that comes back
                 let of: Vec<usize> = ids.iter().filter_map(|&x| self.idx(x)).filter(|&i| self.bf[i].types & CREATURE != 0 && !self.def(self.bf[i].card).token).collect();
