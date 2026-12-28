@@ -117,6 +117,8 @@ impl Game {
         // goaded by somebody else: it fights for them
         if (m.goaded | m.urged) & !(1 << m.ctrl) != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
         if self.any.stay && m.tapped && self.stays_down(i) { v *= 0.4 }
+        // --- blocks
+        if k & CANT_UNTAP != 0 { v *= if m.tapped { 0.35 } else { 0.7 } }
         v.max(0.1)
     }
     /// Rounds that are left to profit, later ones counting less.
@@ -173,7 +175,7 @@ impl Game {
     }
     /// The colours a mana ability gives p.
     pub fn makes(&self, p: u8, a: &ManaAb) -> u8 {
-        match a.c.as_str() { "any" => self.deck(p).colors, "opp" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c => mask_of(c) }
+        match a.c.as_str() { "any" => self.deck(p).colors, "opp" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c if c.contains('H') => self.deck(p).colors, c => mask_of(c) }
     }
     /// How much p's hand and commander gain from one more source of these colours.
     pub fn color_gain(&self, p: u8, mask: u8) -> f32 {
@@ -956,7 +958,7 @@ impl Game {
     /// Can b block a (evasion, and protection from b's colours)?
     pub fn may_block(&self, b: &Perm, a: &Perm) -> bool {
         let k = self.def(b.card).colors;
-        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b) && !self.too_big(b, a)
+        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b) && !self.too_big(b, a) && !(self.any.slips && self.slips(a, b))
     }
     /// Pay life instead of discarding?
     pub fn rather_life(&self, p: u8, n: i32) -> bool {

@@ -2,7 +2,7 @@
 use crate::game::Combo;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Mutex;
+use std::cell::RefCell;
 
 pub type CardId = u16;
 pub const LAND: u8 = 1;
@@ -83,26 +83,38 @@ keywords! {
     // --- sephiroth
     // (made by `refresh`) equipped, enchanted by its controller, or with a counter of any kind on it
     MODIFIED "modified" 36,
+    // --- blocks
+    // it doesn't untap in its controller's untap step
+    CANT_UNTAP "cant_untap" 35,
     // --- end
 }
 
 /// Subtypes that some filter mentions get a bit (interned while the mapping is parsed).
 /// any power, toughness or mana value (a loop makes creatures of 100/100 and more)
 const ANY: (i32, i32) = (-1_000_000, 1_000_000);
-static SUBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
-/// The names of these creature types.
-pub fn sub_names(k: u128) -> Vec<String> {
-    if k == 0 { return vec![] }
-    SUBS.lock().unwrap().iter().enumerate().filter(|x| k >> x.0 & 1 == 1).map(|x| x.1.clone()).collect()
+// Each `Db` has its own (`Db::sub_types`), for the decks that are loaded, so the 128 bits don't limit how many cards are mapped.
+// While one is built they are here.
+thread_local! { static SUBS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) } }
+fn sub_bit(s: &str) -> u128 {
+    SUBS.with_borrow_mut(|v| {
+        let i = v.iter().position(|x| x == s).unwrap_or_else(|| {
+            v.push(s.to_string());
+            v.len() - 1
+        });
+        // (`Db::build` refuses more than 128)
+        if i < 128 { 1 << i } else { 0 }
+    })
 }
-pub fn sub_bit(s: &str) -> u128 {
-    let mut v = SUBS.lock().unwrap();
-    let i = v.iter().position(|x| x == s).unwrap_or_else(|| {
-        v.push(s.to_string());
-        v.len() - 1
-    });
-    assert!(i < 128, "more than 128 subtypes in filters");
-    1 << i
+impl Db {
+    /// The bit of a subtype; none for one that nothing asks for.
+    pub fn sub_bit(&self, s: &str) -> u128 {
+        self.sub_types.iter().position(|x| x == s).map_or(0, |i| 1 << i)
+    }
+    /// The names of these creature types.
+    pub fn sub_names(&self, k: u128) -> Vec<String> {
+        if k == 0 { return vec![] }
+        self.sub_types.iter().enumerate().filter(|x| k >> x.0 & 1 == 1).map(|x| x.1.clone()).collect()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -211,6 +223,36 @@ pub struct F {
     pub kin: bool,
     /// asks for nothing but types, subtypes, whose it is and "other" (`Game::fits_at`)
     pub plain: bool,
+    // --- blocks
+    /// what few filters ask for
+    pub more: Option<Box<More>>,
+}
+/// What few filters ask for (each alternative of such a filter is checked by itself).
+#[derive(Clone, Debug, Default)]
+pub struct More {
+    /// "nonblack": it has none of these colours
+    pub not_colors: u8,
+    /// "named:Sol~Ring"
+    pub named: String,
+    /// "equipped", "unequipped", "enchanted", "unenchanted": has it an Equipment, an Aura on it?
+    pub equipped: Option<bool>,
+    pub enchanted: Option<bool>,
+    /// "grown": a +1/+1 counter on it
+    pub grown: bool,
+    /// "from:graveyard": the spell was cast from there
+    pub whence: Option<crate::game::Place>,
+    /// "elsewhere": the spell wasn't cast from hand
+    pub elsewhere: bool,
+    /// "odd", "even" mana value
+    pub parity: Option<i32>,
+    /// "strange": it shares no colour with what asks
+    pub strange: bool,
+    /// "facedown"
+    pub facedown: bool,
+    /// "beside:{land~Forest}": its controller controls one of these
+    pub beside: Option<Filter>,
+    /// "power<={#Goblin~you}": power (0), toughness (1) or mana value (2) is at most (or at least) a number that varies
+    pub by: Vec<(u8, bool, Num)>,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -237,7 +279,7 @@ impl Filter {
         std::borrow::Cow::Owned(Filter(self.0.iter().map(|f| if f.mv_x { F { mv: (f.mv.0, f.mv.1.min(x)), mv_x: false, ..f.clone() } } else { f.clone() }).collect()))
     }
 }
-fn type_bit(s: &str) -> Option<u8> {
+pub(crate) fn type_bit(s: &str) -> Option<u8> {
     Some(match s {
         "land" => LAND, "creature" => CREATURE, "artifact" => ARTIFACT, "enchantment" => ENCHANTMENT,
         "instant" => INSTANT, "sorcery" => SORCERY, "planeswalker" => PLANESWALKER, "basic" => BASIC, _ => return None,
@@ -289,7 +331,32 @@ fn parse_f(s: &str) -> Result<F, String> {
             "fresh" => f.fresh = true,
             "drowns" => f.drowns = true,
             "kin" => f.kin = true,
+            // --- blocks
+            "equipped" => f.more.get_or_insert_default().equipped = Some(true),
+            "unequipped" => f.more.get_or_insert_default().equipped = Some(false),
+            "enchanted" => f.more.get_or_insert_default().enchanted = Some(true),
+            "unenchanted" => f.more.get_or_insert_default().enchanted = Some(false),
+            // ("bearer", "snow", "fighting", "blocking", "at_you", "fresh", "drowns", "kin": `Game::fits` asks them of all alternatives at once, unless one says this)
+            "apart" => { f.more.get_or_insert_default(); }
+            "grown" => f.more.get_or_insert_default().grown = true,
+            "elsewhere" => f.more.get_or_insert_default().elsewhere = true,
+            "strange" => f.more.get_or_insert_default().strange = true,
+            "facedown" => f.more.get_or_insert_default().facedown = true,
+            "odd" => f.more.get_or_insert_default().parity = Some(1),
+            "even" => f.more.get_or_insert_default().parity = Some(0),
+            "from:graveyard" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Graveyard),
+            "from:exile" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Exile),
+            "from:library" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Library),
             _ => {
+                if let Some(b) = non.and_then(color_bit) { f.more.get_or_insert_default().not_colors |= b; continue }
+                if let Some(x) = t.strip_prefix("named:") { f.more.get_or_insert_default().named = x.replace('~', " "); continue }
+                if let Some(x) = t.strip_prefix("beside:{").and_then(|x| x.strip_suffix('}')) { f.more.get_or_insert_default().beside = Some(x.replace('~', " ").try_into()?); continue }
+                if let Some((l, x)) = t.split_once("={").and_then(|(l, x)| Some((l, x.strip_suffix('}')?))) {
+                    let k = match l.trim_end_matches(['<', '>']) { "power" => 0, "toughness" => 1, "mv" => 2, _ => return Err(format!("comparison {t}")) };
+                    let n = parse_num(&x.replace('~', " "))?;
+                    f.more.get_or_insert_default().by.push((k, l.ends_with('<'), n));
+                    continue;
+                }
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
                     let n = |x: &str| x.parse::<i32>().map_err(|_| format!("number in {t}"));
@@ -297,8 +364,8 @@ fn parse_f(s: &str) -> Result<F, String> {
                          else if let Some(x) = r.strip_prefix("<=") { n(x).map(|n| (ANY.0, n)) }
                          else { Err(format!("comparison {t}")) })
                 };
-                if let Some(r) = cmp("power") { f.pow = r?; continue }
-                if let Some(r) = cmp("toughness") { f.tough = r?; continue }
+                if let Some(r) = cmp("power") { let r = r?; f.pow = (f.pow.0.max(r.0), f.pow.1.min(r.1)); continue }
+                if let Some(r) = cmp("toughness") { let r = r?; f.tough = (f.tough.0.max(r.0), f.tough.1.min(r.1)); continue }
                 if let Some(r) = cmp("mv") {
                     let r = r?;
                     f.mv = (f.mv.0.max(r.0), f.mv.1.min(r.1));
@@ -455,6 +522,29 @@ pub enum Num {
     // --- sephiroth
     /// different creatures that you declared as attackers this turn
     Raiders,
+    // --- blocks
+    /// the greatest / the total mana value among matching permanents
+    MaxMv(Filter),
+    MvSum(Filter),
+    /// what happened this turn with something that matches: "cast#", "entered#", "died#" (creatures), "graved#", "sacrificed#", "buried#" (cards into a graveyard from anywhere)
+    Past(Ev, Filter),
+    /// life you gained this turn / your experience counters / the mana spent on the source as it was cast
+    LifeGained,
+    Experience,
+    ManaSpent,
+    /// "that player"'s life / opponents (`false`: players) that control something matching
+    ThatLife,
+    OppsWith(Filter),
+    /// half, rounded up
+    HalfUp(Box<Num>),
+    /// "x and at most n"
+    Most(i32, Box<Num>),
+    /// different names / colours among matching permanents
+    Names(Filter),
+    ColorsOf(Filter),
+    /// basic land types among lands you control / opponents who control more lands than you
+    Domain,
+    OppsMoreLands,
     // --- end
 }
 impl Default for Num {
@@ -466,12 +556,23 @@ fn parse_num(s: &str) -> Result<Num, String> {
     let s = s.trim();
     if let Ok(n) = s.parse() { return Ok(Num::Lit(n)) }
     // "2 + 2 if ..." is a sum
-    if let Some((n, c)) = s.split_once(" if ").and_then(|(n, c)| Some((n.trim().parse().ok()?, c))) {
+    if let Some((n, c)) = s.split_once(" if ").filter(|_| !s.starts_with("most ") && !s.starts_with("half")).and_then(|(n, c)| Some((n.trim().parse().ok()?, c))) {
         return Ok(Num::When(n, Box::new(c.to_string().try_into()?)));
     }
     if let Some((l, r)) = s.split_once(" + ") { return Ok(Num::Plus(Box::new(parse_num(l)?), Box::new(parse_num(r)?))) }
     if let Some((l, r)) = s.split_once(" * ") {
         return Ok(Num::Times(l.trim().parse().map_err(|_| format!("number in '{s}'"))?, Box::new(parse_num(r)?)));
+    }
+    // --- blocks
+    if let Some(r) = s.strip_prefix("most ") { let (n, r) = r.split_once(' ').ok_or("most")?; return Ok(Num::Most(n.parse().map_err(|_| format!("number in '{s}'"))?, Box::new(parse_num(r)?))) }
+    if let Some(r) = s.strip_prefix("half_up ") { return Ok(Num::HalfUp(Box::new(parse_num(r)?))) }
+    if let Some(r) = s.strip_prefix("maxmv#") { return Ok(Num::MaxMv(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("mv#") { return Ok(Num::MvSum(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("names#") { return Ok(Num::Names(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("colors#") { return Ok(Num::ColorsOf(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("opps_with#") { return Ok(Num::OppsWith(r.to_string().try_into()?)) }
+    for (w, ev) in [("cast#", Ev::Cast), ("entered#", Ev::Enter), ("died#", Ev::Die), ("graved#", Ev::Grave), ("sacrificed#", Ev::Sacrificed), ("buried#", Ev::Buried)] {
+        if let Some(r) = s.strip_prefix(w) { return Ok(Num::Past(ev, r.to_string().try_into()?)) }
     }
     if let Some(r) = s.strip_prefix("gymv#") { return Ok(Num::GyMv(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("exile#") { return Ok(Num::Exiled(r.to_string().try_into()?)) }
@@ -534,6 +635,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "vanished" => Num::Vanished,
         // --- sephiroth
         "raiders" => Num::Raiders,
+        // --- blocks
+        "life_gained" => Num::LifeGained, "experience" => Num::Experience, "mana_spent" => Num::ManaSpent, "that_life" => Num::ThatLife, "domain" => Num::Domain, "opps_more_lands" => Num::OppsMoreLands,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -695,6 +798,13 @@ pub enum Cond {
     // --- vren
     /// "it" has the number that was chosen for the source as its mana value, power or toughness
     HasNumber,
+    // --- blocks
+    /// the source came under its controller's control since the last of that player's upkeeps
+    FirstUpkeep,
+    /// (as it triggers only) combat damage is being dealt
+    CombatDamage,
+    /// the source was cast from a graveyard
+    FromGraveyard,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -768,6 +878,8 @@ impl TryFrom<String> for Cond {
             "second_card" => Cond::SecondCard, "no_cost" => Cond::NoCost, "into_yours" => Cond::IntoYours, "second_spell" => Cond::SecondSpell, "that_more_lands" => Cond::ThatMoreLands, "after_combat" => Cond::AfterCombat,
             // --- vren
             "has_number" => Cond::HasNumber,
+            // --- blocks
+            "first_upkeep" => Cond::FirstUpkeep, "combat_damage" => Cond::CombatDamage, "from_graveyard" => Cond::FromGraveyard,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -875,7 +987,8 @@ pub enum Fx {
     Rummage { discard: i32, draw: i32 },
     /// discard any number, draw that many
     Wheel,
-    Token { name: String, #[serde(default)] n: Num, #[serde(default)] tapped: bool, #[serde(default = "you")] who: Sel },
+    /// `mark`: "it" is then the (last) token
+    Token { name: String, #[serde(default)] n: Num, #[serde(default)] tapped: bool, #[serde(default = "you")] who: Sel, #[serde(default)] mark: bool },
     Counters { #[serde(default)] n: Num, #[serde(default)] to: Sel },
     /// a charge / gold / page counter on the source
     Charge { #[serde(default)] n: Num },
@@ -1710,7 +1823,50 @@ pub enum Fx {
     NextHaste,
     /// exile the graveyards of any number of players
     EmptyGraves,
+    // --- blocks (src/blocks.rs)
+    /// `fx` at the beginning of the next step of this kind; "it", "that player" and X are then what they are now
+    Later { at: Soon, fx: Vec<Fx> },
+    /// at the beginning of the next end step this happens to it
+    AtEnd { how: How, #[serde(default)] to: Sel },
+    /// it explores, n times
+    Explore { #[serde(default)] n: Num, #[serde(default)] to: Sel },
+    /// n +1/+1 counters on an Army you control, or on a new one of these tokens
+    Amass { #[serde(default)] n: Num, name: String, #[serde(default)] sub: String },
+    /// any number of +1/+1 counters from the source onto another matching permanent
+    ShiftCounters { f: Filter },
+    /// doubles the +1/+1 counters on it (`all`: each kind of counter)
+    DoubleCounters { #[serde(default)] to: Sel, #[serde(default)] all: bool },
+    /// n additional land drops this turn
+    MoreLands { #[serde(default)] n: Num },
+    /// it is this as well: card types, a creature type (`every`: all of them), base P/T, colours ("BR"), keywords, until end of turn or (`lasting`) for good
+    Shape { #[serde(default)] to: Sel, #[serde(default)] pt: Option<[Num; 2]>, #[serde(default)] types: String, #[serde(default)] sub: String, #[serde(default)] every: bool, #[serde(default)] colors: Option<String>,
+            #[serde(default)] kw: Kw, #[serde(default)] lasting: bool },
+    /// gain control of a target for good
+    TakeOver { f: Filter },
+    Flip { win: Vec<Fx>, #[serde(default)] lose: Vec<Fx> },
+    /// a die with that many sides: the last entry whose number is reached happens ("amount": the result)
+    Roll { sides: i32, of: Vec<(i32, Vec<Fx>)> },
+    Experience { #[serde(default)] n: Num },
+    /// the top n: up to `take` matching cards to hand or onto the battlefield, where the others go
+    Sight { n: Num, #[serde(default)] f: Filter, #[serde(default = "one")] take: i32, #[serde(default)] to: To, #[serde(default)] tapped: bool, rest: Pile },
+    /// up to n matching cards from your graveyard (or somebody else's) onto the battlefield under your control
+    Revive { f: Filter, #[serde(default)] n: Num, #[serde(default = "you")] whose: Sel, #[serde(default)] tapped: bool, #[serde(default)] haste: bool, #[serde(default)] counters: i32, #[serde(default)] until: Option<How>, #[serde(default)] may: bool },
+    /// sacrifice the source unless you pay
+    KeepFor { cost: Cost },
+    /// `fx` n times, each time with another target
+    Times { n: Num, fx: Vec<Fx> },
+    /// may move a +1/+1 counter from the source onto "it"
+    Graft,
     // --- end
+}
+/// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Soon {
+    End,
+    MyEnd,
+    Upkeep,
+    MyUpkeep,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1881,6 +2037,15 @@ pub enum Ev {
     // --- vren
     /// (put on the stack by `goes_to_head`) this permanent exiled a creature instead of letting it die ("when you do")
     Hunted,
+    // --- blocks
+    /// a permanent is sacrificed (`that`: by whom)
+    Sacrificed,
+    /// this permanent becomes tapped
+    Tapped,
+    /// a player plays a land (`that`)
+    PlayLand,
+    /// a card is put into a graveyard from anywhere (`that`: whose)
+    Buried,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1891,6 +2056,9 @@ pub enum Zone {
     Graveyard,
     /// abilities only: discards the card (or suspends it)
     Hand,
+    // --- blocks
+    /// triggers only: a commander in the command zone (eminence)
+    Command,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1971,6 +2139,9 @@ pub struct Act {
     /// +1/+1 counters removed from it / a counter of any kind removed from a permanent you control
     pub plus: i32,
     pub uncount: bool,
+    // --- blocks
+    /// a +1/+1 counter removed from a matching creature you control
+    pub plus_f: Option<Filter>,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -2029,6 +2200,9 @@ pub struct ManaAb {
     pub fee: i32,
     /// it untaps a land of the kind with a `fee` instead, which is then used again (its fee included here)
     pub again: bool,
+    // --- blocks
+    /// it costs a charge counter (the permanent stays without them)
+    pub wears: bool,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -2045,6 +2219,56 @@ pub struct Static {
     #[serde(rename = "if")]
     pub cond: Option<Cond>,
     pub zone: Zone,
+    // --- blocks
+    /// card types it adds ("creature"), every creature type
+    pub types: String,
+    pub every: bool,
+    #[serde(skip)]
+    pub type_bits: u8,
+}
+/// Matching permanents (spells, for `cast_self`) of its controller or whoever `f` says have these triggers.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Loan {
+    pub f: Filter,
+    #[serde(rename = "if", default)]
+    pub cond: Option<Cond>,
+    pub trig: Vec<serde_json::Value>,
+}
+/// What replaces damage: that much more (`plus`, negative: less), then so many times (0: prevented).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Harm {
+    /// the source (None: any)
+    pub by: Option<Filter>,
+    /// permanents it is dealt to, and players: "you", "opps", "players"
+    pub to: Option<Filter>,
+    pub who: String,
+    pub plus: i32,
+    #[serde(default = "one")]
+    pub times: i32,
+    /// only combat damage / only other damage
+    pub combat: Option<bool>,
+    #[serde(rename = "if")]
+    pub cond: Option<Cond>,
+}
+/// Counters put on matching permanents of yours: that many more, then so many times.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Growth {
+    pub f: Filter,
+    #[serde(default)]
+    pub plus: i32,
+    #[serde(default = "one")]
+    pub times: i32,
+}
+/// What flashback costs besides mana.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Price {
+    pub life: i32,
+    pub sac: Option<FNum>,
+    pub discard: i32,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2732,6 +2956,24 @@ pub struct Rules {
     pub storied: bool,
     /// its "miracle" trigger is "whenever cards are put into exile from your library or graveyard" (`Game::hoarded`)
     pub hoards: bool,
+    // --- blocks (src/blocks.rs)
+    /// what matches the first can't be blocked by what matches the second
+    pub evade: Vec<(Filter, Filter)>,
+    /// tokens created under your control: so many times as many
+    pub token_times: i32,
+    pub growth: Vec<Growth>,
+    pub damage: Vec<Harm>,
+    /// a colour is chosen as it enters, none of these ("U"): 'H' in the `c` of its mana
+    pub hue: Option<String>,
+    pub flash_price: Option<Price>,
+    pub lend: Vec<Loan>,
+    /// matching spells you cast have convoke / improvise
+    pub lend_convoke: Option<Filter>,
+    pub lend_improvise: Option<Filter>,
+    /// Aura: the creature can't attack its controller
+    pub vow: bool,
+    /// `less` counts while it is in the command zone, too
+    pub less_home: bool,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -2752,7 +2994,7 @@ pub struct Card {
     pub t: i32,
     pub kw: u64,
     pub r: Rules,
-    pub trig_mask: u64,
+    pub trig_mask: u128,
     /// bit k: its k-th trigger looks at its own power as it resolves
     pub sized: u32,
     pub gy: bool,
@@ -2790,6 +3032,11 @@ pub struct Card {
     pub omen_of: Option<CardId>,
     /// creature types
     pub kinds: Vec<String>,
+    // --- blocks
+    /// for each of `Rules::lend`: the card in the database that stands for the triggers
+    pub loans: Vec<CardId>,
+    /// it asks what happened this turn / a filter of it compares with a number that varies
+    pub asks: (bool, bool),
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -2906,6 +3153,8 @@ pub struct Db {
     /// by card, like `cards`
     pub hot: Vec<Hot>,
     pub index: HashMap<String, CardId>,
+    /// the subtypes that have a bit, in their order
+    pub sub_types: Vec<String>,
     pub decks: Vec<Deck>,
     pub combos: Vec<Combo>,
     pub treasure: CardId,
@@ -2934,8 +3183,8 @@ pub struct Db {
 #[repr(C, align(64))]
 pub struct Hot {
     pub subs: u128,
+    pub trig_mask: u128,
     pub kw: u64,
-    pub trig_mask: u64,
     pub p: i32,
     pub t: i32,
     pub mv: i32,
@@ -3036,6 +3285,18 @@ pub struct Any {
     // --- hermes
     /// Mirrorform (src/mirror.rs)
     pub mirror: bool,
+    // --- blocks (src/blocks.rs)
+    /// something asks what happened this turn, or for cards that go to a graveyard
+    pub past: bool,
+    /// `evade` / `damage` / `growth` and `token_times` / `lend` and the other gifts to spells / a trigger in the command zone or for "becomes tapped"
+    pub slips: bool,
+    pub harms: bool,
+    pub grows: bool,
+    pub loans: bool,
+    pub eminent: bool,
+    pub taps: bool,
+    /// a filter asks for a number that varies / something is in another shape
+    pub varies: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -3082,6 +3343,15 @@ impl std::ops::BitOrAssign for Any {
         self.cells |= o.cells;
         // --- hermes
         self.mirror |= o.mirror;
+        // --- blocks
+        self.past |= o.past;
+        self.slips |= o.slips;
+        self.harms |= o.harms;
+        self.grows |= o.grows;
+        self.loans |= o.loans;
+        self.eminent |= o.eminent;
+        self.taps |= o.taps;
+        self.varies |= o.varies;
     }
 }
 impl Any {
@@ -3117,6 +3387,10 @@ impl Any {
             cells: cells(c),
             // --- hermes
             mirror: matches!(c.r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::AllBecome])),
+            // --- blocks
+            past: c.asks.0, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty(), grows: !c.r.growth.is_empty() || c.r.token_times > 1,
+            loans: !c.r.lend.is_empty() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
+            taps: c.r.trig.iter().any(|t| t.on == Ev::Tapped),
         }
     }
 }
@@ -3208,10 +3482,12 @@ impl Db {
         }
         // parse every rule first: filters intern the subtypes that matter
         let mut rules: HashMap<String, Rules> = HashMap::new();
-        for (n, v) in &map.cards {
+        // (only the cards of these decks: what others ask for needs no bit)
+        SUBS.with_borrow_mut(|v| v.clear());
+        for (n, v) in map.cards.iter().filter(|(n, _)| files.iter().any(|(_, d)| d.cards.contains_key(*n) || d.commander == **n || d.partner.as_ref() == Some(n))) {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
+        let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), sub_types: vec![], decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
@@ -3251,6 +3527,18 @@ impl Db {
             r.tapped = true;
             db.add(&format!("{n} (tapped)"), Cost::default(), &oracle[&n].ty, 0, 0, 0, 0, r, false);
         }
+        // --- blocks (triggers that a card gives to others: a card of their own that nobody plays)
+        for k in 0..db.cards.len() {
+            for (j, l) in db.cards[k].r.lend.clone().into_iter().enumerate() {
+                let name = format!("{} (given{})", db.cards[k].name, if j > 0 { format!(" {}", j + 1) } else { String::new() });
+                let r = Rules { trig: l.trig.into_iter().map(serde_json::from_value).collect::<Result<_, _>>().map_err(|e| format!("{name}: {e}"))?, ..Default::default() };
+                let (ty, text) = ("Enchantment", db.cards[k].text.clone());
+                db.add(&name, Cost::default(), ty, 0, 0, 0, 0, r, true);
+                let id = db.cards.len() as CardId - 1;
+                db.cards[id as usize].text = text;
+                db.cards[k].loans.push(id);
+            }
+        }
         db.treasure = *db.index.get("Treasure").ok_or("no Treasure token")?;
         let backs: Vec<Option<CardId>> = db.cards.iter().map(|c| c.r.back.as_ref().map(|b| db.index.get(b).copied().ok_or(format!("{}: no back '{b}'", c.name))).transpose()).collect::<Result<_, _>>()?;
         for (c, b) in db.cards.iter_mut().zip(backs) { c.back = b }
@@ -3279,7 +3567,7 @@ impl Db {
             let c = &mut db.cards[i as usize];
             (c.cost, c.mv, c.token) = (cost, cost.mv(), false);
         }
-        for (i, w) in SUBS.lock().unwrap().iter().enumerate() {
+        for (i, w) in SUBS.with_borrow(|v| v.clone()).iter().enumerate() {
             if ["Equipment", "Vehicle", "Treasure", "Clue", "Food", "Aura", "Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&w.as_str()) { db.other_types |= 1 << i }
         }
         // (changelings are every creature type, not Islands)
@@ -3319,6 +3607,8 @@ impl Db {
                 if let Some(h) = db.cards[c as usize].half { any |= Any::of(&db.cards[h as usize]); nowhere[h as usize] = false }
                 // --- vren
                 if let Some(h) = db.cards[c as usize].night { any |= Any::of(&db.cards[h as usize]); nowhere[h as usize] = false }
+                // --- blocks
+                for &h in &db.cards[c as usize].loans { any |= Any::of(&db.cards[h as usize]); nowhere[h as usize] = false }
             }
             db.decks[k].any = any;
         }
@@ -3341,6 +3631,8 @@ impl Db {
             db.combos.push(c);
         }
         db.hot = db.cards.iter().map(Hot::of).collect();
+        db.sub_types = SUBS.with_borrow_mut(std::mem::take);
+        if db.sub_types.len() > 128 { return Err(format!("these decks' cards ask for {} subtypes, more than 128: load fewer decks at once", db.sub_types.len())) }
         Ok(db)
     }
     #[allow(clippy::too_many_arguments)]
@@ -3354,7 +3646,7 @@ impl Db {
         let (left, right) = ty.split_once(" — ").unwrap_or((ty, ""));
         let types = left.split(' ').filter_map(|w| type_bit(&w.to_lowercase())).fold(0, |a, b| a | b);
         let mut subs = 0;
-        let known = SUBS.lock().unwrap().clone();
+        let known = SUBS.with_borrow(|v| v.clone());
         for w in right.split(' ') {
             if let Some(i) = known.iter().position(|x| x == w) { subs |= 1u128 << i }
         }
@@ -3362,8 +3654,12 @@ impl Db {
         let kw = if r.levels > 0 { 0 } else { kw } | r.kw.0;
         let colors = colors | COLORS.iter().enumerate().filter(|(_, c)| r.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
         if kw & CHANGELING != 0 { subs = u128::MAX }
+        // --- blocks
+        for s in &mut r.stat { s.type_bits = s.types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b) }
+        let words = format!("{r:?}");
+        let asks = (words.contains("Past(") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [("));
         let sized = r.trig.iter().enumerate().filter(|(_, t)| format!("{:?}", t.fx).contains("SrcPower")).fold(0, |a, (k, _)| a | 1 << k);
-        let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1 << t.on as u32);
+        let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1u128 << t.on as u32);
         let gy = r.retrace || r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.disturb.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
         let mut e = 0.0;
         for t in &r.trig {
@@ -3404,7 +3700,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], asks, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -3429,6 +3725,8 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::Roost { .. } | Fx::RaiseLess { .. } => true,
         // --- vren
         Fx::RaiseX { .. } => true,
+        // --- blocks
+        Fx::Revive { whose: Sel::You, .. } => true,
         _ => false,
     })
 }
@@ -3465,6 +3763,11 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::HomeThen { then } => check_tokens(db, card, vec![then])?,
             // --- sephiroth
             Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => check_tokens(db, card, vec![fx])?,
+            // --- blocks
+            Fx::Amass { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Later { fx, .. } | Fx::Times { fx, .. } => check_tokens(db, card, vec![fx])?,
+            Fx::Flip { win, lose } => check_tokens(db, card, vec![win, lose])?,
+            Fx::Roll { of, .. } => check_tokens(db, card, of.iter().map(|x| &x.1).collect())?,
             Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_tokens(db, card, vec![then, other])?,
             _ => {}
         }

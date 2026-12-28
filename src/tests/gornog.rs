@@ -16,7 +16,7 @@ impl Helpers for T {
     fn has(&self, cards: &[CardId], name: &str) -> usize { cards.iter().filter(|&&c| c == self.c(name)).count() }
     /// the library, top card first
     fn library(&mut self, p: u8, names: &[&str]) { self.0.pl[p as usize].library = names.iter().rev().map(|n| self.c(n)).collect() }
-    fn sub(&self, id: u32, s: &str) -> bool { self.at(id).subs & sub_bit(s) != 0 }
+    fn sub(&self, id: u32, s: &str) -> bool { self.at(id).subs & db().sub_bit(s) != 0 }
     fn act(&mut self, id: u32, k: usize) {
         let a = *self.0.actions(0, false).iter().find(|a| matches!(a, Action::Ability(i, j, _) if *i == id && *j as usize == k)).expect("not possible");
         self.0.act(0, a);
@@ -522,7 +522,7 @@ fn bulk_up_and_pyrophobia() {
     assert_eq!(t.pt(f), (8, 4));
     let d = t.put(1, "Lathliss, Dragon Queen", 1);
     let i = t.0.idx(d).unwrap();
-    t.0.bf[i].csub = Some(sub_bit("Coward"));
+    t.0.bf[i].csub = Some(db().sub_bit("Coward"));
     t.hand(0, "Pyrophobia");
     t.cast(0);
     t.0.refresh();

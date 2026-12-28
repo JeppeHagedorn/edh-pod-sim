@@ -248,7 +248,7 @@ impl Game {
             bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, if m.number > 0 { m.number } else { m.charge },
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg,
                 // (the type it has been given: a Coward, and no Goblin any more)
-                m.csub.map_or(String::new(), |k| crate::db::sub_names(k & !self.def(m.card).subs).join(" ")),
+                m.csub.map_or(String::new(), |k| self.db.sub_names(k & !self.def(m.card).subs).join(" ")),
                 // --- hermes (a commander that has become something else for good)
                 { let mut s = Self::other_counters(m); if m.stays && m.orig.is_some() && self.is_commander(m) { s = if s.is_empty() { "commander".into() } else { format!("{s}, commander") } } s })).collect(),
         }

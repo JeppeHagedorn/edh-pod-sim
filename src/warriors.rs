@@ -189,7 +189,7 @@ impl Game {
     fn set_type(&mut self, id: u32, sub: &str, lasting: bool) {
         let Some(i) = self.idx(id) else { return };
         let d = self.def(self.bf[i].card);
-        let k = sub_bit(sub) | if d.kw & CHANGELING != 0 { 0 } else { d.subs & self.db.other_types };
+        let k = self.db.sub_bit(sub) | if d.kw & CHANGELING != 0 { 0 } else { d.subs & self.db.other_types };
         self.bf[i].csub = Some(k);
         if lasting { self.bf[i].csub_after = Some(k) }
         self.bf[i].subs = k;
@@ -208,7 +208,7 @@ impl Game {
             }
             Fx::UntapEachCombat => self.throttle = true,
             Fx::BecomeType { sub, to, lasting } => {
-                let bit = sub_bit(sub);
+                let bit = self.db.sub_bit(sub);
                 let ids = match to {
                     Sel::Defending(f) => self.blockers(me, c.src.id, f, i32::MAX, Some(c.that)),
                     Sel::Target(f) if f.0.iter().any(|f| f.who == Who::You) => {
@@ -459,7 +459,7 @@ impl Game {
             Fx::Animate { pt, sub, kw } => if let Some(i) = self.idx(c.src.id) {
                 self.bf[i].crewed = true;
                 self.bf[i].tbase = Some(*pt);
-                self.bf[i].tsub |= sub_bit(sub);
+                self.bf[i].tsub |= self.db.sub_bit(sub);
                 self.bf[i].tkw |= kw.0;
             },
             _ => unreachable!(),

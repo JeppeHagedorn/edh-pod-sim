@@ -424,7 +424,7 @@ impl Game {
             Fx::Singe => if let Some(i) = self.idx(c.it.id).filter(|_| c.used.contains(&c.it.id)) { self.bf[i].singed = true },
             Fx::Deify | Fx::Immortal => {
                 let up = matches!(fx, Fx::Deify);
-                let god = sub_bit("God");
+                let god = self.db.sub_bit("God");
                 let all = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && if up { g.bf[i].types & CREATURE != 0 && g.view(i).legendary } else { g.bf[i].subs & god != 0 }).collect::<Vec<_>>();
                 let best = |g: &Game| all(g).into_iter().filter(|&i| g.side(i) == me && (up || g.bf[i].ckw & INDESTRUCTIBLE == 0)).max_by(|&a, &b| g.creature_value(a).total_cmp(&g.creature_value(b)));
                 let Some(i) = self.choose_perm(me, if up { "Which # becomes a God?" } else { "Which God gets an indestructible counter?" }, about, false, all, best) else { self.pl[me as usize].no_target = true; return };

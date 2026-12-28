@@ -176,6 +176,7 @@ impl Game {
     }
     /// To a player's graveyard, or into exile.
     pub(super) fn to_gy(&mut self, q: u8, card: CardId) {
+        let owner = q;
         // --- vren
         if self.law & NO_GRAVEYARD == 0 && self.voids(q) {
             let veiling = self.veiling;
@@ -185,6 +186,8 @@ impl Game {
         }
         let q = &mut self.pl[q as usize];
         if self.law & NO_GRAVEYARD != 0 { q.gone.push(card) } else { q.gy.push(card) }
+        // --- blocks
+        if self.any.past && self.law & NO_GRAVEYARD == 0 { self.buried(owner, card) }
     }
     /// The part of the library that p may search (Aven Mindcensor: the top four).
     pub(super) fn search_from(&self, p: u8) -> usize {

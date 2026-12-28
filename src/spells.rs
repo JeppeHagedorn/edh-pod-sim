@@ -34,7 +34,7 @@ impl Game {
     /// A spell as cast triggers see it: X counts for its mana value.
     pub fn spell_view(&self, card: CardId, p: u8, x: i32, from_hand: bool) -> View {
         let v = self.card_view(card, p);
-        View { mv: v.mv + x * self.def(card).cost.x as i32, from_hand, ..v }
+        View { mv: v.mv + x * self.def(card).cost.x as i32, from_hand, whence: self.whence, ..v }
     }
     pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32) {
         self.casts += 1;
@@ -44,6 +44,7 @@ impl Game {
         self.pl[p as usize].cast_colors |= v.colors;
         self.emit_n(Ev::Cast, v, p, x);
         self.pl[p as usize].cast_peak = self.pl[p as usize].cast_peak.max(v.mv);
+        if self.any.loans { self.lent_as_cast(v, p, x) }
         if self.def(v.card).trig_mask & 1 << Ev::CastSelf as u32 != 0 { self.cast_self(v, p, x) }
         if v.types & SPELL != 0 {
             self.pl[p as usize].spells += 1;
@@ -95,7 +96,9 @@ impl Game {
         let Some(x) = self.pick_way(p, card) else { return self.not_cast(p, card, owner, after, place) };
         say!(self, "    casts {} free", self.def(card).name);
         let x = self.pay_way(p, card, x);
+        self.whence = place;
         let v = self.spell_view(card, p, 0, from_hand);
+        self.whence = None;
         self.use_discounts(p, &v);
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None, warned: false });
@@ -123,7 +126,8 @@ impl Game {
             return;
         }
         let from_hand = std::mem::take(&mut self.from_hand);
-        let mut c = self.ctx(p, View { from_hand, ..self.card_view(card, p) });
+        let whence = self.came.take();
+        let mut c = self.ctx(p, View { from_hand, whence, ..self.card_view(card, p) });
         c.x = x;
         self.buries = d.r.buries;
         self.run(&d.r.spell, &mut c);
