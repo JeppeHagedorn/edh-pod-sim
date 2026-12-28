@@ -433,8 +433,7 @@ impl Game {
             }
             Fx::Expend { then } => {
                 let Some(i) = self.idx(c.src.id) else { return };
-                say!(self, "    {} is sacrificed", self.def(c.src.card).name);
-                self.leave(i, How::Sacrifice);
+                if !self.sacrificed(i) { return }
                 self.refresh();
                 self.run(then, c);
             }

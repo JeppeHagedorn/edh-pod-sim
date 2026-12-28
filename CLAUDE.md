@@ -574,3 +574,17 @@
   - Tried and dropped: Vren held for other players' turns with a flash enabler -1.17 +- 0.56; {3} kept for Sephiroth's return -0.33 +- 0.51; a value for attached gear -0.07 +- 0.86.
   - Open: Dark Ritual for Mind Stone instead of Vren in round 2 (vren,sai,alexios,zaffai, seed 53100); Village Rites in answer to one's own edict is offered to a person only; opponents answer Tragic Arrogance after the choices are known;
     Glimmer Lens is equipped in a third of the cases; instants (Deflecting Palm, Dawn Charm, Boros Charm, Return the Favor) and Legion Leadership are rarely cast.
+- Faults found by comparing Alexios, Giada and Kastral with Forge (`src/tests/gaps.rs`; most of the gap there is Forge's opponents, not our pilot). Paired games, 95%:
+  - What an effect gives for a sacrifice: `sacrificed(i)` says whether the permanent really went; lists to choose from go through `sacrificable` / `victims` / `givable`. Exploit offered Alexios and paid out for him
+    (Alexios +4.7 +- 1.7 in pods with Sidisi); Plumb the Forbidden, Consumed by Greed, Living Lore, `SacSelfThen` and mana from a creature that can't be sacrificed had the same fault.
+    Still open: `fodder` leaves such creatures out for costs that exile or return them, too (Altar of Bhaal could exile Alexios).
+  - `walker_more`: a planeswalker cast before combat gets what its best ability adds to the attack that follows. With seven copies in the deck, all of these repairs together: Alexios +6.9 +- 1.6 (1,600) and +4.1 +- 1.4 on fresh
+    seeds (2,000), Magar +2.3 +- 1.5 and +0.5 +- 1.2 on fresh seeds (1,200 each), Zaffai -0.2 +- 0.6 (2,400). Tried instead: the whole gain of ability and attack for the play's own value (Alexios +4.6 +- 1.5, but Zaffai -0.6 +- 0.5: any small difference counted as much as a
+    large one), the same for abilities that do nothing for the attack too (Vren -1.0 +- 1.5).
+  - `growth_stopped`: removal also counts what the creature's own triggers would add within a round (`growth`; `AURAS` for one that finds an Aura for each cast). In pods with Light-Paws: Giada +1.6 +- 1.4 (2,400), +1.8 +- 1.2 on fresh
+    seeds (3,000); Vren +2.4 +- 2.3 and +2.8 +- 2.5, Ghalta +3.6 +- 2.0, Loki +1.4 +- 1.5. Only for spells of three mana or less: about half to three quarters of that.
+  - `free_dig`: Frantic Search first of all, while three lands are untapped. No difference in wins: Kastral 0.0 +- 0.5 (4,800), Hermes -0.3 +- 1.0 (1,600).
+  - `narrow_first`, `pays_after_attack`: mana for some spells only (Giada's) goes first; a creature's after the attack, and only if the lands then pay for something more. No difference in wins: +0.3 +- 0.9 (2,400), -0.3 +- 0.7 on fresh
+    seeds (4,000). Holding the Angel back whenever Giada would be tapped for it before her attack: no better (+0.3 +- 1.5).
+  - All of it against the engine before, 5,000 games in 250 random pods: another winner in 350, Alexios +2.4 +- 1.7. Alena (-1.1 +- 0.9 there) and Kastral (-1.2 +- 1.8) on fresh seeds: -0.3 +- 0.6 (2,000) and +1.1 +- 0.8 (3,000).
+  - Open, and older than these changes: alena,shigeki,irenicus,sai, seed 93006080, is not over after minutes.

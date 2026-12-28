@@ -1842,7 +1842,7 @@ impl Game {
                     if drums == 0 { continue }
                     drums -= 1;
                 }
-                if a.abil_only { continue }
+                if a.abil_only || a.sac && !self.sacrificable(i) { continue }
                 if let Some(f) = &a.only {
                     // a view with an id is a permanent whose ability is paid for
                     if !spell.map_or(false, |v| (v.id == 0 || a.abil) && self.fits(f, v, p, 0)) { continue }
@@ -1936,11 +1936,40 @@ impl Game {
         }
         self.plan_rest(p, cost, spell, skip, best)
     }
+    /// All its mana is for some spells only.
+    pub(crate) fn narrow(&self, i: usize) -> bool {
+        let m = &self.bf[i];
+        let r = &self.def(m.card).r;
+        !m.blank && !r.mana.is_empty() && r.mana.iter().all(|a| a.only.is_some() && !a.abil_only && !a.feed && !a.sac)
+    }
+    /// Mana that pays for this and for little else goes first. A creature's only once it has attacked, and only if the other mana then pays for something
+    /// more: it can't block afterwards.
+    fn narrow_first(&self, p: u8, cost: &Cost, spell: &View, skip: u32, src: &mut [Source]) {
+        for s in src.iter_mut().filter(|s| !s.creature && self.narrow(s.i)) { s.first = true }
+        if self.active != p || self.phase != Phase::Main2 || self.is_human(p) { return }
+        let Some(k) = src.iter().position(|s| s.creature && !s.sac && self.narrow(s.i)) else { return };
+        let all = self.sources(p, None, skip).iter().map(|s| s.all()).sum::<i32>() + self.pl[p as usize].pool.iter().sum::<i32>();
+        let (without, with) = ((all - cost.mv()).max(0), all - (cost.mv() - src[k].n).max(0));
+        let more = |n: i32| n > without && n <= with;
+        let mut same = spell.id == 0;
+        let hand = self.pl[p as usize].hand.iter().any(|&c| {
+            let d = self.def(c);
+            if same && c == spell.card { same = false; return false }
+            d.types & LAND == 0 && more(d.mv + (d.cost.x > 0) as i32)
+        });
+        if !hand && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.act.iter().any(|a| a.zone == Zone::Battlefield && !(a.tap && m.tapped) && more(a.cost.mv()))) { return }
+        src[k].first = true;
+        src[k].creature = false;
+    }
     fn plan_rest(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32, best: bool) -> Option<Paid> {
         let mut pool = self.pl[p as usize].pool;
         if cost.e as i32 > self.pl[p as usize].energy { return None }
         if spell.is_some_and(|v| v.id == 0 && v.types & (INSTANT | SORCERY) != 0) { pool[3] += self.pl[p as usize].pool_spells }
-        if self.deck(p).colors.count_ones() > 1 || cost.h.1 > 0 || self.any.alena && self.land_bonus(p) != (0, 0) { return self.plan_colors(p, self.sources(p, spell, skip), pool, cost, best) }
+        if self.deck(p).colors.count_ones() > 1 || cost.h.1 > 0 || self.any.alena && self.land_bonus(p) != (0, 0) {
+            let mut src = self.sources(p, spell, skip);
+            if let (true, Some(v)) = (best, spell) { self.narrow_first(p, cost, v, skip, &mut src) }
+            return self.plan_colors(p, src, pool, cost, best)
+        }
         // Orb of Dragonkind: {1} from elsewhere, then two mana for this only (so not for a cost of 1)
         if let (true, Some(v)) = (cost.mv() >= 2, spell) {
             let orb = self.bf.iter().position(|m| m.ctrl == p && !self.rodded(p) && !m.tapped && !m.blank && !self.skipped(m, skip) && self.def(m.card).r.mana.iter()
@@ -1964,7 +1993,8 @@ impl Game {
                 }
             }
         }
-        let src = self.sources(p, spell, skip);
+        let mut src = self.sources(p, spell, skip);
+        if let (true, Some(v)) = (best, spell) { self.narrow_first(p, cost, v, skip, &mut src) }
         let gated = src.iter().any(|s| s.gate.is_some());
         if self.pl[p as usize].fees { return self.plan_fees(p, src, pool, cost, skip, best) }
         let r = self.plan_from(src, pool, cost);
@@ -1976,7 +2006,7 @@ impl Game {
         src.retain(|s| s.filter.is_none());
         if src.iter().map(|s| s.n).sum::<i32>() + pool.iter().sum::<i32>() < cost.mv() { return None }
         // colourless first, lands before creatures, Treasures last
-        src.sort_by_key(|s| (s.sac, s.mask & 31 != 0 && s.mask.count_ones() > 1, s.creature, s.life, s.n, s.keep, !s.haste));
+        src.sort_by_key(|s| (s.sac, !s.first, s.mask & 31 != 0 && s.mask.count_ones() > 1, s.creature, s.life, s.n, s.keep, !s.haste));
         let mut used = vec![];
         let mut haste = false;
         // (life only for sources without another way to give mana)
@@ -2002,7 +2032,7 @@ impl Game {
             pool[c] -= k;
             g -= k;
         }
-        src.sort_by_key(|s| (s.sac, s.mask & 31 != 0, s.creature, hurts(s), -s.n, s.keep, !s.haste));
+        src.sort_by_key(|s| (s.sac, !s.first, s.mask & 31 != 0, s.creature, hurts(s), -s.n, s.keep, !s.haste));
         for s in src {
             if g <= 0 { break }
             haste |= s.haste;
@@ -2534,6 +2564,14 @@ impl Game {
     // --- alexios
     /// Permanent i can be sacrificed.
     pub fn sacrificable(&self, i: usize) -> bool { (self.bf[i].blank || !self.def(self.bf[i].card).r.no_sacrifice) && !self.bound(i) }
+    /// An effect sacrifices permanent i for something. False: it can't be sacrificed, so there is nothing for it.
+    pub(crate) fn sacrificed(&mut self, i: usize) -> bool {
+        let (id, card) = (self.bf[i].id, self.bf[i].card);
+        if !self.sacrificable(i) { say!(self, "    {} can't be sacrificed", self.def(card).name); return false }
+        say!(self, "    sacrifices {}", self.def(card).name);
+        self.leave(i, How::Sacrifice);
+        self.idx(id).is_none()
+    }
     // --- lightpaws
     // --- shigeki
     // --- irenicus
@@ -4557,16 +4595,19 @@ impl Game {
                 go(self, &v);
             }
             Fx::SacrificeGreatest => {
-                // its controller chooses among ties
-                let of = |g: &Game, q: u8| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & CREATURE != 0)
-                    .max_by(|&a, &b| g.bf[a].p.cmp(&g.bf[b].p).then(g.creature_value(b).total_cmp(&g.creature_value(a))));
+                // its controller chooses among ties; what can't be sacrificed stays, and nothing smaller goes for it
+                let ties = |g: &Game, q: u8| {
+                    let own = || (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & CREATURE != 0);
+                    let most = own().map(|i| g.bf[i].p).max();
+                    own().filter(|&i| Some(g.bf[i].p) == most && g.sacrificable(i)).collect::<Vec<_>>()
+                };
+                let of = |g: &Game, q: u8| ties(g, q).into_iter().max_by(|&a, &b| g.creature_value(b).total_cmp(&g.creature_value(a)));
                 let best = |g: &Game| {
                     let w = g.weights(me);
                     g.opps(me).into_iter().filter_map(|q| of(g, q).map(|i| ((w[q as usize] + 0.15) * g.creature_value(i), q))).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
                 };
                 let whom = self.open_players(me, false);
                 let q = self.choose_player(me, "Which opponent sacrifices its strongest creature?", Some(c.src.card), &whom, best);
-                let ties = |g: &Game, q: u8| { let most = of(g, q).map(|i| g.bf[i].p); (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & CREATURE != 0 && Some(g.bf[i].p) == most).collect() };
                 if let Some(i) = q.and_then(|q| self.choose_perm(q, "Sacrifice which creature?", Some(c.src.card), false, |g| ties(g, q), |g| of(g, q))) {
                     say!(self, "    {} sacrifices {}", self.name(self.bf[i].ctrl), self.def(self.bf[i].card).name);
                     self.leave(i, How::Sacrifice);

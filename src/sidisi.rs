@@ -387,7 +387,7 @@ impl Game {
         let me = c.ctrl;
         match fx {
             Fx::Exploit { then, gone } => {
-                let mut own: Vec<(f32, CardId, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0)
+                let mut own: Vec<(f32, CardId, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.sacrificable(i))
                     .map(|i| (self.perm_value(i), self.bf[i].card, self.bf[i].id)).collect();
                 own.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
                 let mut seen: Vec<CardId> = vec![];
@@ -396,7 +396,7 @@ impl Game {
                 let mut all: Vec<Option<(u32, Option<usize>)>> = vec![None];
                 all.extend(own.iter().map(|x| Some((x.2, None))));
                 // this one, after an instant that brings it back to do it again
-                if self.idx(c.src.id).is_some_and(|i| self.bf[i].ctrl == me) { all.extend(self.rebounders(me).first().map(|&h| Some((c.src.id, Some(h))))) }
+                if self.idx(c.src.id).is_some_and(|i| self.bf[i].ctrl == me && self.sacrificable(i)) { all.extend(self.rebounders(me).first().map(|&h| Some((c.src.id, Some(h))))) }
                 let (src, that, x) = (c.src, c.that, c.x);
                 let go = |g: &mut Game, k: usize| {
                     let Some((id, h)) = all[k] else { return };
@@ -408,8 +408,7 @@ impl Game {
                     let Some(i) = g.idx(id) else { return };
                     let there = *gone || g.idx(src.id).is_some();
                     let v = g.view(i);
-                    say!(g, "    sacrifices {}", g.def(v.card).name);
-                    g.leave(i, How::Sacrifice);
+                    if !g.sacrificed(i) { return }
                     if there {
                         let mut c = Ctx { ctrl: me, src, it: v, that, x, n: 0, used: vec![], counting: false };
                         g.run(then, &mut c);
