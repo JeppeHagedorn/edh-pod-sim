@@ -2,6 +2,8 @@
  "kind": "precon",
  "name": "Animated Army",
  "commander": "Bello, Bard of the Brambles",
+ "bracket": 2,
+ "bracket_why": "A precon: big artifacts and enchantments that attack as 4/4s in their own turn. No Game Changers, no combos. With nobody in the way it wins in turn 8; against random decks 25% of games.",
  "tribe": "Raccoon",
  "cards": {
   "Abrade": 1,

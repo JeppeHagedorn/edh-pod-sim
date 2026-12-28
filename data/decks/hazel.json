@@ -2,6 +2,8 @@
  "kind": "precon",
  "name": "Squirreled Away",
  "commander": "Hazel of the Rootbloom",
+ "bracket": 2,
+ "bracket_why": "A precon: Squirrels and other tokens, copied each turn. No Game Changers, no combos of two cards that are meant. With nobody in the way it wins in turn 9; against random decks 18% of games.",
  "tribe": "Squirrel",
  "cards": {
   "Academy Manufactor": 1,

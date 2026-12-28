@@ -2,6 +2,8 @@
  "kind": "precon",
  "name": "Family Matters",
  "commander": "Zinnia, Valley's Voice",
+ "bracket": 2,
+ "bracket_why": "A precon: small creatures with a second, small copy of each. No Game Changers. Combat Celebrant with Helm of the Host gives combats without end, but the two are two cards of a hundred in a precon as it was sold, and nothing in it looks for them. With nobody in the way it wins in turn 9; against random decks 16% of games.",
  "tribe": "",
  "cards": {
   "Adarkar Wastes": 1,

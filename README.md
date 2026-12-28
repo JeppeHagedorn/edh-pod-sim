@@ -1,7 +1,7 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-Eight precons and sixteen decks built by hand (a seventeenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
+Twelve precons and sixteen decks built by hand (a seventeenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
 
 | slug | commander | win % |
 |---|---|---|
@@ -153,11 +153,12 @@ python3 tools/forge_gaps.py --forge ../forge               # what is missing, by
 python3 tools/forge_decks.py --forge ../forge --out DIR    # the precons as decks to play (what is refused is a blank card)
 python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
 ```
-Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 71% of the nonbasic cards of the
-median deck work (61% before the building blocks of `src/blocks.rs`), 23 of its cards are left to map, and the commander is ready in 59 of the 183 (34
-before). With the commander ready and at most ten cards left there are only 12 (9 before), and the eight complete ones among them are decks mapped by hand. Of all cards in Forge 48% are converted.
+What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
+Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 73% of the nonbasic cards of the
+median deck work (61% before the building blocks of `src/blocks.rs`), 22 of its cards are left to map, and the commander is ready in 62 of the 183 (34
+before). With the commander ready and at most ten cards left there are only 15 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 49% are converted.
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
-(some 5%), which were repaired or refused together with everything of their kind; the last 40 had none (95% interval: up to 9% wrong). So read what
+(some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what
 matters for a deck. Of the hand-made cards that weren't looked at while it was written the converter does 55%, 80% of these the same way; the entries
 that differ in the other half are the same rule in other words, or nearer to the text than ours. What is refused most: triggers and replacements that
 last a turn, some triggers for spells, modal counterspells, votes, copies until end of turn; no single one of them opens many cards.
