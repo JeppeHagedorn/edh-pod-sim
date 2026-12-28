@@ -6,32 +6,32 @@ Eight precons and sixteen decks built by hand (a seventeenth, `xyris`, is in the
 | slug | commander | win % |
 |---|---|---|
 | `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | 29.5 ± 1.9 |
-| `giada` | Giada, Font of Hope (Calling All Angels) | 26.9 ± 1.9 |
-| `sai` | Sai, Master Thopterist (Keen Engineering) | 20.7 ± 1.6 |
-| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | 13.4 ± 1.3 |
-| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | 28.7 ± 1.8 |
-| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 18.3 ± 1.5 |
-| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 12.7 ± 1.3 |
-| `borg` | the Borg (We Are the Borg, precon) | 18.6 ± 1.5 |
-| `gornog` | Gornog, the Red Reaper (Warriors) | 33.1 ± 2.0 |
-| `hermes` | Hermes, Overseer of Elpis (Polymorph) | 21.7 ± 1.5 |
-| `wort` | Wort, Boggart Auntie (Goblins) | 19.6 ± 1.5 |
-| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | 20.8 ± 1.6 |
-| `brago` | Brago, King Eternal (flicker) | 45.4 ± 2.1 |
-| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | 34.1 ± 2.0 |
-| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | 40.8 ± 2.1 |
-| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | 45.8 ± 2.0 |
-| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | 30.4 ± 2.1 |
-| `loki` | Loki, God of Lies (spells that steal their target) | 13.7 ± 1.4 |
-| `magar` | Magar of the Magic Strings (spells that are creatures) | 18.2 ± 1.4 |
-| `irenicus` | Jon Irenicus, Shattered One (gives its creatures away) | 9.0 ± 1.0 |
-| `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | 17.7 ± 1.4 |
-| `kastral` | Kastral, the Windcrested (Birds) | 21.4 ± 1.5 |
-| `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.5 ± 2.2 |
-| `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
+| `giada` | Giada, Font of Hope (Calling All Angels) | 26.1 ± 1.8 |
+| `sai` | Sai, Master Thopterist (Keen Engineering) | 21.0 ± 1.7 |
+| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | 14.3 ± 1.3 |
+| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | 28.7 ± 2.0 |
+| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 17.2 ± 1.4 |
+| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 14.2 ± 1.3 |
+| `borg` | the Borg (We Are the Borg, precon) | 18.3 ± 1.4 |
+| `gornog` | Gornog, the Red Reaper (Warriors) | 32.6 ± 2.0 |
+| `hermes` | Hermes, Overseer of Elpis (Polymorph) | 23.3 ± 1.7 |
+| `wort` | Wort, Boggart Auntie (Goblins) | 19.0 ± 1.5 |
+| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | 20.6 ± 1.5 |
+| `brago` | Brago, King Eternal (flicker) | 46.6 ± 2.2 |
+| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | 33.5 ± 1.9 |
+| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | 31.5 ± 2.1 |
+| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | 46.5 ± 2.3 |
+| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | 32.8 ± 2.1 |
+| `loki` | Loki, God of Lies (spells that steal their target) | 13.8 ± 1.3 |
+| `magar` | Magar of the Magic Strings (spells that are creatures) | 17.6 ± 1.4 |
+| `irenicus` | Jon Irenicus, Shattered One (gives its creatures away) | 7.9 ± 1.0 |
+| `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | 17.5 ± 1.6 |
+| `kastral` | Kastral, the Windcrested (Birds) | 21.7 ± 1.5 |
+| `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 44.6 ± 1.9 |
+| `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 20.9 ± 1.5 |
 
 Win rates: 20,016 games in 1,668 random pods of these 24 decks, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
-Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The Regalia; no Farewell): about 23% on a smaller sample. Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
+Alexios had 42% while nobody could destroy him in their own turn (paired: -10.1 ± 1.0 points in 6,336 games). Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
@@ -43,43 +43,43 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 
 | in doubt | among the decks of bracket 2 | of bracket 3 | of bracket 4 | so |
 |---|---|---|---|---|
-| `brago` | | 55.4 ± 1.7 | 23.8 ± 1.5 | 4 |
-| `vren` | | 52.9 ± 1.7 | 37.2 ± 1.7 | 4 |
-| `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
+| `brago` | | 55.4 ± 1.7 | 26.0 ± 1.6 | 4 |
+| `vren` | | 52.9 ± 1.7 | 39.2 ± 1.7 | 4 |
+| `alexios` | | 57.9 ± 1.8 | 17.0 ± 1.3 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
 
-The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2, except their own.
+Brago's, Vren's and Sidisi's figures among the decks of bracket 3, and Sidisi's in 2, are from before Hermes and Sephiroth moved from 3 to 2.
 
 Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
 
 | bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
 |---|---|---|---|---|---|
-| 2 Battlecruiser | `ghalta` | 35.3 ± 2.6 | turn 6 / 8 | 25 | precon |
-| 2 Battlecruiser | `giada` | 34.3 ± 2.6 | turn 7 / 9 | 28 | precon |
-| 2 Battlecruiser | `lathliss` | 33.7 ± 2.5 | turn 7 / 9 | 31 | precon |
-| 2 Battlecruiser | `sidisi` | 26.2 ± 2.4 | turn 9 / 11 | 24 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
-| 2 Battlecruiser | `kastral` | 24.9 ± 2.3 | turn 8 / 9 | 21 | counterspells and sweepers would do in 3 |
-| 2 Battlecruiser | `sai` | 23.5 ± 2.3 | turn 7 / 9 | 19 | precon |
-| 2 Battlecruiser | `borg` | 22.1 ± 2.2 | turn 8 / 9 | 18 | precon |
-| 2 Battlecruiser | `hermes` | 22.9 ± 1.4 | turn 9 / 11 | 20 | the owner's word; no Game Changer, slow; 34% among the decks of bracket 3 |
-| 2 Battlecruiser | `sephiroth` | 20.5 ± 1.4 | turn 6 / 8 | 23 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
-| 2 Battlecruiser | `zaffai` | 13.0 ± 1.8 | turn 8 / 10 | 15 | precon |
-| 2 Battlecruiser | `gisa` | 11.5 ± 1.7 | turn 8 / 9 | 14 | precon |
-| 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 32 | the owner's word; fast attacks, extra combats; close to 4 by strength |
-| 3 Clash | `wort` | 26.9 ± 2.2 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
-| 3 Clash | `satya` | 19.9 ± 2.0 | turn 7 / 8 | 19 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
-| 3 Clash | `loki` | 17.8 ± 1.9 | turn 9 / 14 | 12 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
-| 3 Clash | `alena` | 15.5 ± 1.8 | turn 7 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
-| 3 Clash | `irenicus` | 10.9 ± 1.6 | turn 9 / 10 | 10 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
-| 4 High-Power | `vren` | 38.3 ± 2.3 | turn 9 / 12 | 45 | strength: wins 53% among the decks of bracket 3; cheap removal and a growing army of Rats, no combo, no Game Changer |
-| 4 High-Power | `lightpaws` | 36.5 ± 2.3 | turn 4 / 6 | 44 | the owner's word; Serra's Sanctum (fast mana), speed |
-| 4 High-Power | `alexios` | 26.3 ± 2.1 | turn 5 / 6 | 40 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 51% among the decks of bracket 3 |
-| 4 High-Power | `brago` | 25.8 ± 2.1 | turn 8 / 9 | 43 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
-| 4 High-Power | `hapatra` | 24.2 ± 2.0 | turn 7 / 8 | 31 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
-| 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 35 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
-| 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 19 | the owner's word; huge spells for free; Savage Beating again and again |
+| 2 Battlecruiser | `giada` | 36.5 ± 2.9 | turn 7 / 9 | 28 | precon |
+| 2 Battlecruiser | `lathliss` | 35.9 ± 2.8 | turn 7 / 9 | 32 | precon |
+| 2 Battlecruiser | `ghalta` | 30.5 ± 2.7 | turn 6 / 8 | 25 | precon |
+| 2 Battlecruiser | `sidisi` | 27.8 ± 2.7 | turn 9 / 11 | 23 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
+| 2 Battlecruiser | `kastral` | 25.2 ± 2.6 | turn 8 / 9 | 23 | counterspells and sweepers would do in 3 |
+| 2 Battlecruiser | `hermes` | 24.8 ± 2.5 | turn 9 / 11 | 19 | the owner's word; no Game Changer, slow; 34% among the decks of bracket 3 |
+| 2 Battlecruiser | `sai` | 23.4 ± 2.5 | turn 7 / 9 | 19 | precon |
+| 2 Battlecruiser | `borg` | 20.0 ± 2.4 | turn 8 / 9 | 19 | precon |
+| 2 Battlecruiser | `sephiroth` | 19.9 ± 2.4 | turn 6 / 8 | 23 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
+| 2 Battlecruiser | `zaffai` | 16.4 ± 2.2 | turn 8 / 10 | 15 | precon |
+| 2 Battlecruiser | `gisa` | 13.8 ± 2.1 | turn 8 / 9 | 16 | precon |
+| 3 Clash | `gornog` | 53.7 ± 2.2 | turn 7 / 9 | 34 | the owner's word; fast attacks, extra combats; close to 4 by strength |
+| 3 Clash | `wort` | 24.4 ± 1.8 | turn 7 / 8 | 19 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
+| 3 Clash | `satya` | 24.1 ± 1.9 | turn 7 / 8 | 18 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
+| 3 Clash | `loki` | 17.1 ± 1.6 | turn 9 / 14 | 12 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
+| 3 Clash | `alena` | 16.6 ± 1.6 | turn 6 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
+| 3 Clash | `irenicus` | 13.8 ± 1.5 | turn 9 / 10 | 10 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
+| 4 High-Power | `vren` | 41.1 ± 2.3 | turn 9 / 12 | 47 | strength: wins 53% among the decks of bracket 3; cheap removal and a growing army of Rats, no combo, no Game Changer |
+| 4 High-Power | `lightpaws` | 37.2 ± 2.3 | turn 4 / 6 | 46 | the owner's word; Serra's Sanctum (fast mana), speed |
+| 4 High-Power | `brago` | 28.6 ± 2.1 | turn 8 / 9 | 43 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
+| 4 High-Power | `hapatra` | 25.2 ± 2.1 | turn 7 / 8 | 31 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
+| 4 High-Power | `alexios` | 16.3 ± 1.8 | turn 5 / 6 | 32 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 58% among the decks of bracket 3, but only 17% here since the others may destroy him in their own turn |
+| 4 High-Power | `shigeki` | 16.2 ± 1.7 | turn 6 / 6 | 34 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
+| 4 High-Power | `magar` | 10.8 ± 1.4 | turn 7 / 8 | 20 | the owner's word; huge spells for free; Savage Beating again and again |
 
-Inside the bracket: 3,000 games each, seats rotated. Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
+Inside the bracket: 3,000 games for each bracket, seats rotated. Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
 Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago, Vren and Hapatra win late or all at once (Vren needs opponents with creatures), so their median turn says little about how a game with them feels;
 and nobody answers anything when nobody is in the way.
 ```

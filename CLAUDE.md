@@ -364,6 +364,12 @@
     table it leaves alone. With only its own there `spares_own` stops the spell: nothing else of it happens either.
   - What fights for it this turn is removed after it has fought (`attack_first`, also for abilities and creatures; in combat `borrowed` in `all_tricks`), if that is better: not when only the owner is left to attack, or when his
     Equipment pays its owner for the attack. A permanent about to be taken for good may be destroyed in response (`for_good`, `denies`).
+  - Measured, paired with the version before, 95%, intervals by pods. 20,016 games in 1,668 random pods, another winner in 964, and 3,000 fresh games in 250 pods with Alexios: Alexios -10.09 +- 0.99 (6,336 games, 41.7% to 31.6%); Brago +1.20 +- 0.74,
+    Gisa +0.78 +- 0.48, Kastral +0.75 +- 0.45, Wort and Ghalta +0.72, Vren +0.69, Zaffai +0.60, Satya and Lathliss +0.57, Shigeki +0.33 +- 0.32 (3,336 each); nobody lost beyond the margin. All of that is Alexios: in the 16,680 games without him another winner
+    in 247, and nobody moved by more than 0.5 (Light-Paws -0.24 +- 0.20, Hapatra -0.36 +- 0.34: in the games that were read mostly Loki's pump spells, which go to his own creature now, and once Revitalizing Repast on a stolen creature, repaired since; Loki +0.48 +- 0.58). CPU +2%, with Alexios +20%.
+  - Brackets measured again: Alexios 58% among the threes and 17% among the fours (51 / 29 before, the threes with Hermes and Sephiroth then), so by strength he is between the two; he stays in 4 by the owner's word (3 or 4) and the combo.
+  - Open: Bone Shards is only cast with a creature to sacrifice, never by discarding (`or_discard` is asked in the wrong branch of `actions_of`). Still narrower than the card: Steal the Show's wheel, Shriekhorn's mill and Early Harvest only for their own player,
+    Tyrite Sanctum, Arbor Elf and the protective instants only for their own permanents, no planeswalkers for Fateful Absence, Consuming Corruption and Skysovereign.
   - A new effect that harms or helps a target: `aim_perms` / `sel_perms` take `harm`; a list made by hand asks `unwanted`, and for a person `or_all`.
 - In somebody else's trial a player decides about a wheel by the number of its cards (`joins_wheel`), and its hand only gets longer, or the pilot would look into it. (Older and still so: `own` values an
   opponent's hand card by card. That cancels out as long as a play leaves the hand alone, but not when it changes what the hand can do: 2 to 8% of the attacks change with the hands of the others.)
