@@ -160,6 +160,16 @@ Keyword lines ("Flying, haste") and basic lands are read from the oracle text. T
 Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised). The full
 vocabulary is the enums in `src/db.rs`.
 
+Cards that many decks play are in `data/cards/common.json`, whether one of the decks here has them or not. The parts made for the most played ones (`src/staples.rs`):
+```json
+"other": {"name": "for a blue card", "cost": "", "if": "not your_turn", "exile": {"f": "blue", "n": 1}}      another cost instead of the mana cost ("a_commander": you control one)
+"bans": [{"mine": true, "acts": true}]                       opponents can't cast spells (`f`: these, `far`: not from hand), `mine`: in your turn, `acts`: nor use abilities
+"mana": [{"n": 1, "c": "devotion", "burst": "{2}"}]          mana that costs mana; `c` may be "lands" (any type your lands could make), "among" (colours of what `among` names)
+"guard": true                                                what the card does saves things: the pilot keeps it for an answer or a fight
+{"do": "tax", "cost": "{2}", "fx": [...]}                    unless that player pays; several at once are one question
+{"do": "forbid", "f": "noncreature"}                         opponents can't cast these this turn
+```
+
 ### Entries from Forge
 `tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
 a deck list. Converted data comes from there, and the file it is written to says so (`source`); so this project is under the GPL-3.0, too
@@ -194,12 +204,12 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 1,877 |
-| converted | 14,960 |
-| not yet: **blanks** | 17,018 |
+| made by hand (they always go first) | 1,931 |
+| converted | 14,991 |
+| not yet: **blanks** | 16,933 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
-nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
+nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Lion's Eye Diamond), one mana from a land, no body of more than
 its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
 
 **Stand-ins.** Something else can take the place of the missing cards; the form and the page of an added deck have a switch for it, and it goes along with the deck when it is kept or sent as a link:

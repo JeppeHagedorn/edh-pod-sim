@@ -908,6 +908,17 @@ impl Game {
             Fx::TopIs { fx, .. } => format!("reveal the top card: {}", self.raw_words(fx)),
             Fx::Prize => "draw a card whenever it deals combat damage until your next turn".into(),
             Fx::Tick | Fx::Anew => String::new(),
+            // --- staples
+            Fx::Tax { fx, .. } | Fx::ToWeak { fx } => self.raw_words(fx),
+            Fx::Haven => "you have protection from everything until your next turn".into(),
+            Fx::Fade => "your permanents phase out, your life total can't change and nothing touches you until your next turn".into(),
+            Fx::Steady => "your life total can't change this turn".into(),
+            Fx::HexYou => "you have hexproof this turn".into(),
+            Fx::Forbid { .. } => "your opponents can't cast these spells this turn".into(),
+            Fx::NextSure => "the next spell you cast this turn can't be countered".into(),
+            Fx::Etch { .. } => "exile a card from your hand for its colours".into(),
+            Fx::OnTop => "a card from a graveyard on top of its owner's library".into(),
+            Fx::Peek => "look at a hand".into(),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }
@@ -1037,6 +1048,8 @@ impl Game {
     pub fn can_crew(&self, p: u8, id: u32) -> bool {
         let Some(i) = self.idx(id) else { return false };
         let m = &self.bf[i];
+        // --- staples
+        if self.any.staples && self.acts_banned(p) & m.types != 0 { return false }
         m.ctrl == p && !m.blank && m.types & CREATURE == 0 && m.detained.is_none() && self.law & STONY == 0 && (self.active != p || !m.sick || m.kw & HASTE != 0) && self.crew_plan(id).is_some()
     }
     pub fn human_crew(&mut self, p: u8, id: u32) {

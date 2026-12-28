@@ -69,6 +69,8 @@ impl Game {
             && k.cast.is_none_or(|x| at(v.id).is_some_and(|m| m.was_cast) == x) && (!k.common || !v.commander)
             && (!k.theirs || self.now.is_some_and(|n| n.3 == v.ctrl)) && (!k.notit || self.now.is_none_or(|n| n.2.id != v.id))
             && k.base.is_none_or(|b| { let s = at(v.id).map_or([v.p, v.t], |m| [m.base[0] + m.tset[0], m.base[1] + m.tset[1]]); (b[0].0..=b[0].1).contains(&s[0]) && (b[1].0..=b[1].1).contains(&s[1]) })
+            // --- staples
+            && (!k.bigger || at(v.id).is_some_and(|m| m.p > m.base[0] + m.tset[0])) && (!k.cheap || self.costs_little(v.card))
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             && k.by.iter().all(|(what, most, n)| {
                 let a = [v.p, v.t, v.mv][*what as usize];
@@ -336,7 +338,7 @@ impl Game {
             say!(self, "    {}: what was to happen later", self.def(l.src.card).name);
             let mut c = Ctx { it: l.it, that: l.that, n: l.n, x: l.x, ..self.ctx(l.ctrl, l.src) };
             // --- axonil
-            self.bendable = self.any.burn;
+            self.bendable = self.any.burn || self.any.staples;
             self.run(l.fx, &mut c);
             self.settle();
         }

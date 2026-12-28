@@ -75,7 +75,7 @@ impl Game {
         let mut out: Vec<Action> = vec![];
         for (k, &c) in h.iter().enumerate() {
             let d = self.def(c);
-            if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
+            if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() && !d.r.banishes || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
             seen.push(c);
             if self.legal(q, Action::Cast(From::Hand(k), 0)) && (!d.r.gift_counter || self.first_counter(&d.r, q, v)) { out.push(Action::Cast(From::Hand(k), 0)) }
             if d.r.gift_counter && self.legal(q, Action::Cast(From::Hand(k), 1)) || self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
@@ -465,6 +465,8 @@ impl Game {
     }
     /// What the pilot does: a sacrifice or an ability if that gains something, else the first thing that saves the best of them.
     fn best_rescue(&self, q: u8, ids: &[u32], acts: &[Action], kill: Option<&dyn Fn(&mut Game)>) -> Action {
+        // --- staples
+        if self.any.staples { if let Some(a) = self.guard_pick(q, ids, kill).filter(|a| acts.contains(a)) { return a } }
         let uses: Vec<Action> = acts.iter().copied().filter(|&a| self.is_last_use(a)).collect();
         if let Some(a) = kill.filter(|_| !uses.is_empty()).and_then(|k| self.last_use(q, ids, k, uses)) { return a }
         // (Perch Protection: only against many)
@@ -512,6 +514,8 @@ impl Game {
     }
     fn rescue_with(&mut self, q: u8, a: Action, ids: &[u32], best: u32) {
         match a {
+            // --- staples
+            _ if self.any.staples && self.rescuers(q).contains(&a) => { say!(self, "  {} responds:", self.name(q)); self.guard_act(q, a, best) }
             Action::Protect(..) => self.act(q, a),
             Action::Cast(From::Hand(k), 1) if self.def(self.pl[q as usize].hand[k]).r.spell.iter().any(|x| matches!(x, Fx::Perch)) => { say!(self, "  {} responds:", self.name(q)); self.act(q, a) }
             Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { self.aside(q, k, ids) } else { self.flick_out(q, k, best); },

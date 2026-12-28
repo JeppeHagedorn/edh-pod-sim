@@ -252,6 +252,8 @@ impl Game {
         // --- blocks
         let r = &self.def(self.pl[q as usize].hand[h]).r;
         if let (true, Some(s)) = (r.gift_counter, self.stack.last()) { return !self.first_counter(r, q, &self.spell_view(s.card, s.ctrl, s.x, false)) as i32 }
+        // --- staples (for nothing, if it can be had for nothing)
+        if self.any.staples && self.free_way(q, h) { return 1 }
         !self.legal(q, Action::Cast(From::Hand(h), 0)) as i32
     }
     /// An opponent of p's gains life for a cost: the weakest one, rather not one that is under attack.

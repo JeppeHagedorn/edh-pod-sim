@@ -141,7 +141,9 @@ impl Game {
         !(l & ONE_SPELL != 0 && q.cast_all > 0 || l & ONE_NONCREATURE != 0 && !creature && q.cast_non > 0
             || l & CAGED != 0 && matches!(from, Some(Place::Graveyard | Place::Library)) || l & JAILED != 0 && !creature && matches!(from, Some(Place::Graveyard | Place::Exile))
             // --- vren
-            || q.hushed != 0 && !creature)
+            || q.hushed != 0 && !creature
+            // --- staples
+            || self.any.staples && self.banned(p, card, from))
     }
     /// A card that an effect would cast for free but can't: it stays where it was.
     pub(super) fn not_cast(&mut self, p: u8, card: CardId, owner: u8, after: After, from: Option<Place>) {
@@ -211,7 +213,7 @@ impl Game {
     }
     /// Spells and abilities of opponents can't target this player.
     pub fn veiled(&self, q: u8) -> bool {
-        self.pl[q as usize].hexed || self.pl[q as usize].aegis.is_some() || self.has(q, |r| r.player_hexproof)
+        self.pl[q as usize].hexed || self.pl[q as usize].aegis.is_some() || self.pl[q as usize].haven || self.has(q, |r| r.player_hexproof)
     }
     pub(crate) fn toxic(&self, v: &View) -> i32 {
         let own = |blank: bool| if blank { 0 } else { self.def(v.card).r.toxic };

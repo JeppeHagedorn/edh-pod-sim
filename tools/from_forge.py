@@ -525,9 +525,11 @@ from forge_effects import Effects   # noqa: E402  (what abilities do)
 from forge_lines import Lines       # noqa: E402  (keywords, abilities, triggers, statics)
 from forge_lines import text_keywords   # noqa: E402
 from forge_blocks import Blocks     # noqa: E402  (building blocks for many cards; it looks first)
+# --- staples
+from forge_staples import Staples   # noqa: E402  (other costs, bans on casting, added land types; before all of them)
 
 
-class Converter(Blocks, Lines, Effects, Card):
+class Converter(Staples, Blocks, Lines, Effects, Card):
     pass
 
 

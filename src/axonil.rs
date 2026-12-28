@@ -748,7 +748,7 @@ const HOLD: f32 = 3.0;
 impl Game {
     /// p's ways to change a target now.
     pub(super) fn bends(&self, p: u8) -> Vec<Action> {
-        if !self.led_by_heat(p) { return vec![] }
+        if !self.led_by_heat(p) && !self.any.staples { return vec![] }
         let h = &self.pl[p as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).types & INSTANT != 0 && matches!(self.def(h[k]).r.spell.first(), Some(Fx::Retarget)))
             .flat_map(|k| [0, 1].map(|x| Action::Cast(From::Hand(k), x)))

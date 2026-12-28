@@ -178,3 +178,5 @@ mod added;
 // --- xyris and ivy
 mod ivy;
 mod ivy_meets;
+// --- staples
+mod staples;

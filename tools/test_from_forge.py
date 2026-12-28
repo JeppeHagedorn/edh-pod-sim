@@ -49,6 +49,14 @@ SCRIPTS = {
     "Test Whip": "ManaCost:2 B\nTypes:Creature Goblin\nPT:2/2\nS:Mode$ Continuous | Affected$ Goblin | AddAbility$ D\nSVar:D:AB$ Draw | Cost$ 2 | NumCards$ 1 | SpellDescription$ Draw a card. Activate only as a sorcery.\n"
                    "Oracle:All Goblins have \"{2}: Draw a card. Activate only as a sorcery.\"",
     "Test Noble Sword": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:2:Creature.YouCtrl+Legendary:legendary creature\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip legendary creature {2}",
+    # other costs, bans on casting, added land types (tools/forge_staples.py)
+    "Test Free Bolt": "ManaCost:2 R\nTypes:Instant\nS:Mode$ AlternativeCost | ValidSA$ Spell.Self | EffectZone$ All | Cost$ PayLife<1> ExileFromHand<1/Card.Red+Other> | Condition$ NotPlayerTurn\n"
+                      "A:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3\nOracle:If it's not your turn, you may pay 1 life and exile a red card from your hand rather than pay this spell's mana cost.\\n3 damage to any target.",
+    "Test Free Rider": "ManaCost:2 R\nTypes:Instant\nK:Kicker:2\nS:Mode$ AlternativeCost | ValidSA$ Spell.Self | EffectZone$ All | Cost$ 0 | IsPresent$ Card.IsCommander+YouCtrl\nA:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3\n"
+                       "Oracle:Kicker {2}\\nIf you control a commander, you may cast this spell without paying its mana cost.\\n3 damage to any target.",
+    "Test Hush": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ CantBeCast | ValidCard$ Card.nonCreature | Condition$ PlayerTurn | Caster$ Opponent\nOracle:Your opponents can't cast noncreature spells during your turn.",
+    "Test Limit": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ CantBeCast | ValidCard$ Card | Caster$ Opponent | NumLimitEachTurn$ 1\nOracle:Each opponent can't cast more than one spell each turn.",
+    "Test Mire": "ManaCost:2 B\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Land | AddType$ Swamp\nOracle:Each land is a Swamp in addition to its other land types.",
     # refused: a parameter, an effect, a keyword that nobody has told the converter about; counters of other permanents
     "Test Unknown Word": "ManaCost:R\nTypes:Instant\nA:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3 | OnlyOnTuesdays$ True\nOracle:3 damage to any target.",
     "Test Unknown Effect": "ManaCost:R\nTypes:Instant\nA:SP$ FlipTheTable | Defined$ You\nOracle:Flip the table.",
@@ -188,6 +196,13 @@ class Convert(unittest.TestCase):
     def test_equip_for_legendary_creatures_only(self): self.assertEqual(self.entry("Test Noble Sword")["equip"], {"cost": "", "legend": "{2}", "nobles": True, "p": 2})
     def test_script_against_text(self): self.refused("Test Misprint", "script and text differ")
     def test_the_mana_of_a_basic_land_type_beside_other_mana(self): self.assertEqual(self.entry("Test Bosk")["mana"], [{"n": 1, "c": "G"}, {"n": 1, "c": "WB", "life": 1}])
+    def test_another_cost(self):
+        self.assertEqual(self.entry("Test Free Bolt")["other"], {"name": "for 1 life and a red card from hand", "if": "not your_turn", "life": 1, "exile": {"f": "red", "n": 1}, "cost": ""})
+        self.refused("Test Free Rider", "static AlternativeCost")
+    def test_bans(self):
+        self.assertEqual(self.entry("Test Hush")["bans"], [{"mine": True, "f": "noncreature"}])
+        self.refused("Test Limit", "static CantBeCast")
+    def test_added_land_types(self): self.assertEqual(self.entry("Test Mire")["stat"], [{"f": "land", "sub": "Swamp"}])
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

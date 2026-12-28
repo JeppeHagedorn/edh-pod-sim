@@ -388,7 +388,7 @@ impl Game {
         if self.depth > 0 || self.playout || self.over || self.active != p || self.deck(p).combos.is_empty() { return None }
         self.steps_ahead(p)
     }
-    fn steps_ahead(&self, p: u8) -> Option<(Action, bool)> {
+    pub(super) fn steps_ahead(&self, p: u8) -> Option<(Action, bool)> {
         let there = self.pieces_of(p);
         // a round of a loop that costs mana, as often as it can be paid for
         for &k in &self.deck(p).combos {

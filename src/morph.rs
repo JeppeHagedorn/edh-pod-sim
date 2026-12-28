@@ -382,8 +382,10 @@ impl Game {
         let h = &self.pl[q as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).hold && (self.legal(q, Action::Cast(From::Hand(k), 0)) || self.other_way(q, k))).filter_map(|k| {
             let d = self.def(h[k]);
-            if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((98, k)) }
-            if self.only_snatch { return None }
+            if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((0, 98, k)) }
+            if self.only_snatch && !d.r.banishes { return None }
+            // --- staples
+            if self.any.staples && !self.answer_ok(q, k) { return None }
             let (unless, answer) = d.r.spell.iter().find_map(|fx| match fx { Fx::Counter { f, unless, answer, .. } if self.fits(f, v, q, 0) => Some((unless, *answer)), _ => None })?;
             if let Some(n) = unless {
                 // casting it can change the price (a Bird for a noncreature spell)
@@ -392,8 +394,8 @@ impl Game {
                 g.settle();
                 if self.can_pay(p, &g.tax(q, h[k], n), None, 0) { return None }
             }
-            Some((if answer { d.mv } else { 99 }, k))
-        }).min().map(|x| x.1)
+            Some((if self.any.staples { self.answer_tier(q, k) } else { 0 }, if answer { d.mv } else { 99 }, k))
+        }).min().map(|x| x.2)
     }
     fn tax(&self, q: u8, card: CardId, n: &Num) -> Cost {
         Cost { g: self.num(n, &self.ctx(q, self.card_view(card, q))).max(0) as u8, ..Cost::default() }
@@ -494,6 +496,8 @@ impl Game {
         let r = &self.def(c).r;
         // --- vren
         if r.strips && self.ending && !self.lacks_land(p) { return false }
+        // --- staples
+        if self.any.staples && !self.staple_time(p, c) { return false }
         if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
         if r.snatch.is_some() && !self.snatcher_time(p, instant) { return false }
         // --- xyris and ivy

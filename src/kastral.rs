@@ -18,6 +18,8 @@ impl Game {
     }
     /// A life total that can't change is what it was. (-999: a loss that has nothing to do with life, the empty library.)
     pub(super) fn steady(&mut self) {
+        // --- staples
+        for q in &mut self.pl { if let (Some(l), true) = (q.fixed, q.alive && q.life != -999) { q.life = l } }
         for q in &mut self.pl { if let (Some(l), true) = (q.aegis, q.alive && q.life != -999) { q.life = l } }
     }
     /// The colours among legendary creature cards in p's graveyard.
@@ -155,7 +157,10 @@ impl Game {
                 if let Some(x) = self.human_counter(q, p, card, x, &v) { out = x; break }
             } else if let Some(h) = self.counterspell(q, p, &v).filter(|_| self.wants_counter(q, p, card, x)) {
                 say!(self, "  {} responds:", self.name(q));
-                self.act(q, Action::Cast(From::Hand(h), 0));
+                // --- staples
+                let (k, way) = (self.pl[q as usize].hand[h], if self.any.staples { self.counter_way(q, h) } else { 0 });
+                self.act(q, Action::Cast(From::Hand(h), way));
+                if self.any.staples && !self.fizzled && self.def(k).r.banishes { self.pays_off(q, k, p); }
                 if !self.fizzled && self.pl[q as usize].alive { out = true; break }
             }
         }
@@ -209,13 +214,18 @@ impl Game {
 
     /// Perch Protection with the gift in q's hand, if it can be cast.
     pub(super) fn perches(&self, q: u8) -> Vec<Action> {
-        if !self.any.birds { return vec![] }
+        if !self.any.birds && !self.any.staples { return vec![] }
         let h = &self.pl[q as usize].hand;
-        (0..h.len()).filter(|&k| self.def(h[k]).r.spell.iter().any(|x| matches!(x, Fx::Perch))).map(|k| Action::Cast(From::Hand(k), 1)).filter(|&a| self.legal(q, a)).collect()
+        let mut v: Vec<Action> = (0..h.len()).filter(|&k| self.def(h[k]).r.spell.iter().any(|x| matches!(x, Fx::Perch))).map(|k| Action::Cast(From::Hand(k), 1)).filter(|&a| self.legal(q, a)).collect();
+        // --- staples
+        if self.any.staples { v.extend(self.rescuers(q)) }
+        v
     }
     /// Many of q's permanents are about to go: does everything phase out instead?
     pub(super) fn perch_answer(&mut self, q: u8, kill: &dyn Fn(&mut Game)) {
         if self.depth > 0 || self.over || self.is_human(q) { return }
+        // --- staples
+        if self.any.staples { return self.guard_all(q, kill) }
         let Some(&a) = self.perches(q).first() else { return };
         let w = self.weights(q);
         let after = |a: Option<Action>| {

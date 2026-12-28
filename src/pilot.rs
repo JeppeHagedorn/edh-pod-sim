@@ -137,7 +137,7 @@ impl Game {
         (1.0 - 0.8f32.powf(r)) / 0.2
     }
     pub fn mana_of(&self, d: &Card) -> i32 {
-        d.r.mana.iter().filter(|a| !a.sac && !a.abil_only).map(|a| if a.energy > 0 { 1 } else if a.fee > 0 { 0 } else { a.n - (a.feed || a.filter.is_some()) as i32 }).max().unwrap_or(0)
+        d.r.mana.iter().filter(|a| !a.sac && !a.abil_only).map(|a| if a.energy > 0 { 1 } else if a.fee > 0 || a.burst.is_some() || d.odd && a.n > 1 && a.cond.is_some() { 0 } else { a.n - (a.feed || a.filter.is_some()) as i32 }).max().unwrap_or(0)
     }
     // --- borg
     /// The same for a permanent: some make mana by their counters (mana only for the commander isn't counted).
@@ -163,6 +163,8 @@ impl Game {
         // --- xyris and ivy (Hall of Echoes: a land again after this turn)
         if m.echoing { return 1 }
         if m.gilded || m.stilled || self.law & STONY != 0 && m.types & ARTIFACT != 0 { return 0 }
+        // --- staples
+        if self.any.staples { if let Some(n) = self.odd_mana(i) { return n } }
         if self.any.alena && !m.blank {
             let r = &self.def(m.card).r;
             // what every land makes besides
@@ -189,7 +191,7 @@ impl Game {
     }
     /// The colours a mana ability gives p.
     pub fn makes(&self, p: u8, a: &ManaAb) -> u8 {
-        match a.c.as_str() { "any" => self.deck(p).colors, "opp" | "own" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c if c.contains('H') => self.deck(p).colors, c => mask_of(c) }
+        match a.c.as_str() { "any" => self.deck(p).colors, "opp" | "own" | "lands" | "among" | "devotion" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c if c.contains('H') => self.deck(p).colors, c => mask_of(c) }
     }
     /// How much p's hand and commander gain from one more source of these colours.
     pub fn color_gain(&self, p: u8, mask: u8) -> f32 {
@@ -413,6 +415,8 @@ impl Game {
         // --- kastral
         // --- blocks
         if self.any.bloom { v += self.bloom_value(p) }
+        // --- staples
+        if self.any.staples { v += self.staples_value(p) }
         // --- end
         v
     }
@@ -927,9 +931,11 @@ impl Game {
         let mut g = self.probe();
         g.resolve_spell_inner(p, card, x, false);
         g.settle();
+        // --- staples (what the card in hand is worth that it costs)
+        let dear = if self.any.staples { self.dear_answer(q, p, card, x) } else { 0.0 };
         // --- axonil (what the lands do to q that pay for it)
         let price = if self.barbed > 0 { self.answer_toll(q, p, card, x) } else { 0.0 };
-        self.score(q, &w) - g.score(q, &w) > 2.0 + price
+        self.score(q, &w) - g.score(q, &w) > 2.0 + price + dear
     }
     /// Auras that help go on our best creature, the others on the best one of an opponent.
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
@@ -1801,7 +1807,7 @@ impl Game {
         from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         for (f, c) in from {
             let v = value(c);
-            if v <= EPS || (self.law != 0 || self.any.vren) && !self.may_cast(p, c, None) { continue }
+            if v <= EPS || (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast(p, c, None) { continue }
             let k = self.spell_cost(p, c, f, self.def(c).plain_x()).mv() as usize;
             let one = self.law & ONE_SPELL != 0;
             for m in (k..=mana).rev() { best[m] = best[m].max(if one { v } else { best[m - k] + v }) }
@@ -1816,6 +1822,8 @@ impl Game {
     fn before_land(&self, p: u8, land: From) -> Option<Action> {
         // --- axonil
         if self.any.burn { if let Some(a) = self.heat_first(p, land) { return Some(a) } }
+        // --- staples
+        if self.any.staples { if let Some(a) = self.dig_before_land(p) { return Some(a) } }
         // (not one that hurts whoever plays the land: Zo-Zu)
         let hurts = |t: &Trig| matches!(t.fx.first(), Some(Fx::Damage { to: Sel::ItsController, .. }));
         let landfall = |c: CardId| self.def(c).r.trig.iter().any(|t| t.on == Ev::Enter && !hurts(t) && t.f.0.iter().any(|f| f.types & LAND != 0));
@@ -1872,6 +1880,8 @@ impl Game {
             if self.over || !self.pl[p as usize].alive { return }
             // --- vren
             if let Some(a) = self.silence_first(p) { self.act(p, a); continue }
+            // --- staples
+            if self.any.staples { if let Some(a) = self.hush_first(p) { self.act(p, a); continue } }
             // --- xyris and ivy
             if self.any.feast { if let Some(a) = self.beacon_line(p) { self.act(p, a); continue } }
             if let Some(f) = self.pick_land(p).filter(|_| !self.lands_wait(p)) {

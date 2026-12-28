@@ -791,6 +791,13 @@
   "toughness": "1",
   "text": "Flying\n{T}: Add one mana of any color."
  },
+ "Birgi, God of Storytelling": {
+  "cost": "{2}{R}",
+  "type": "Legendary Creature — God",
+  "power": "3",
+  "toughness": "3",
+  "text": "Whenever you cast a spell, add {R}. Until end of turn, you don't lose this mana as steps and phases end.\nCreatures you control can boast twice during each of your turns rather than once. // Harnfel, Horn of Bounty {4}{R} (Legendary Artifact): Discard a card: Exile the top two cards of your library. You may play those cards this turn."
+ },
  "Bishop of Wings": {
   "cost": "{W}{W}",
   "type": "Creature — Human Cleric",
@@ -964,6 +971,13 @@
   "type": "Artifact — Equipment",
   "text": "Equipped creature gets +2/+0 and is goaded. (It attacks each combat if able and attacks a player other than you if able.)\n{1}: Attach this Equipment to target creature an opponent controls. Activate only as a sorcery."
  },
+ "Bloom Tender": {
+  "cost": "{1}{G}",
+  "type": "Creature — Elf Druid",
+  "power": "1",
+  "toughness": "1",
+  "text": "Vivid — {T}: For each color among permanents you control, add one mana of that color."
+ },
  "Blooming Marsh": {
   "cost": "",
   "type": "Land",
@@ -1109,6 +1123,13 @@
   "type": "Instant",
   "text": "You may cast spells this turn as though they had flash.\nDraw a card."
  },
+ "Boromir, Warden of the Tower": {
+  "cost": "{2}{W}",
+  "type": "Legendary Creature — Human Soldier",
+  "power": "3",
+  "toughness": "3",
+  "text": "Vigilance\nWhenever an opponent casts a spell, if no mana was spent to cast it, counter that spell.\nSacrifice Boromir: Creatures you control gain indestructible until end of turn. The Ring tempts you."
+ },
  "Boros Charm": {
   "cost": "{R}{W}",
   "type": "Instant",
@@ -1128,6 +1149,11 @@
   "cost": "{2}{R}{W}",
   "type": "Sorcery",
   "text": "Choose one —\n• Discard your hand, then draw cards equal to the number of cards in target opponent's hand.\n• Discard your hand, then draw cards equal to the number of cards discarded this way."
+ },
+ "Boseiju, Who Endures": {
+  "cost": "",
+  "type": "Legendary Land",
+  "text": "{T}: Add {G}.\nChannel — {1}{G}, Discard this card: Destroy target artifact, enchantment, or nonbasic land an opponent controls. That player may search their library for a land card with a basic land type, put it onto the battlefield, then shuffle. This ability costs {1} less to activate for each legendary creature you control."
  },
  "Boss's Chauffeur": {
   "cost": "{4}{W}",
@@ -1408,6 +1434,11 @@
   "type": "Land",
   "text": "This land enters tapped unless you control a Mountain.\n{T}: Add {R}.\n{1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
  },
+ "Castle Garenbrig": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you control a Forest.\n{T}: Add {G}.\n{2}{G}{G}, {T}: Add six {G}. Spend this mana only to cast creature spells or activate abilities of creatures."
+ },
  "Castle Locthwain": {
   "cost": "",
   "type": "Land",
@@ -1427,6 +1458,11 @@
   "cost": "{1}{B}{G}",
   "type": "Artifact",
   "text": "Whenever a creature you control dies, each opponent loses 1 life and you gain 1 life.\n{1}{B}{G}, {T}, Sacrifice a creature: Return target creature card from your graveyard to the battlefield. Activate only as a sorcery."
+ },
+ "Cavern of Souls": {
+  "cost": "",
+  "type": "Land",
+  "text": "As this land enters, choose a creature type.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can't be countered."
  },
  "Cayth, Famed Mechanist": {
   "cost": "{1}{U}{R}{W}",
@@ -1596,6 +1632,11 @@
   "cost": "{3}{G}",
   "type": "Instant",
   "text": "Until end of turn, target creature gets +1/+1 for each creature you control and gains trample."
+ },
+ "Chrome Mox": {
+  "cost": "{0}",
+  "type": "Artifact",
+  "text": "Imprint — When this artifact enters, you may exile a nonartifact, nonland card from your hand.\n{T}: Add one mana of any of the exiled card's colors."
  },
  "Chthonian Nightmare": {
   "cost": "{1}{B}",
@@ -2152,6 +2193,11 @@
   "type": "Instant",
   "text": "Choose one —\n• Prevent all combat damage that would be dealt this turn.\n• Regenerate target creature.\n• Counter target spell that targets you."
  },
+ "Dawn's Truce": {
+  "cost": "{1}{W}",
+  "type": "Instant",
+  "text": "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nYou and permanents you control gain hexproof until end of turn. If the gift was promised, permanents you control also gain indestructible until end of turn."
+ },
  "Dawnbringer Cleric": {
   "cost": "{1}{W}",
   "type": "Creature — Human Cleric",
@@ -2192,6 +2238,11 @@
   "cost": "{1}{B}",
   "type": "Instant",
   "text": "As an additional cost to cast this spell, sacrifice an artifact or creature.\nDraw two cards and create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+ },
+ "Deadly Rollick": {
+  "cost": "{3}{B}",
+  "type": "Instant",
+  "text": "If you control a commander, you may cast this spell without paying its mana cost.\nExile target creature."
  },
  "Deafening Silence": {
   "cost": "{W}",
@@ -2268,6 +2319,11 @@
   "cost": "{R}{W}",
   "type": "Instant",
   "text": "The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, Deflecting Palm deals that much damage to that source's controller."
+ },
+ "Deflecting Swat": {
+  "cost": "{2}{R}",
+  "type": "Instant",
+  "text": "If you control a commander, you may cast this spell without paying its mana cost.\nYou may choose new targets for target spell or ability."
  },
  "Defy Death": {
   "cost": "{3}{W}{W}",
@@ -2598,6 +2654,13 @@
   "toughness": "7",
   "text": "Flying\nWhenever Drakuseth attacks, Drakuseth deals 4 damage to any target and 3 damage to each of up to two other targets."
  },
+ "Drannith Magistrate": {
+  "cost": "{1}{W}",
+  "type": "Creature — Human Wizard",
+  "power": "1",
+  "toughness": "3",
+  "text": "Your opponents can't cast spells from anywhere other than their hands."
+ },
  "Dread Tiller": {
   "cost": "{1}{B}{G}",
   "type": "Artifact Creature — Scarecrow",
@@ -2641,6 +2704,13 @@
   "cost": "",
   "type": "Land",
   "text": "This land enters tapped unless you control an Island or a Swamp.\n{T}: Add {U} or {B}."
+ },
+ "Dryad of the Ilysian Grove": {
+  "cost": "{2}{G}",
+  "type": "Enchantment Creature — Nymph Dryad",
+  "power": "2",
+  "toughness": "4",
+  "text": "You may play an additional land on each of your turns.\nLands you control are every basic land type in addition to their other types."
  },
  "Dualcaster Mage": {
   "cost": "{1}{R}{R}",
@@ -2996,6 +3066,13 @@
   "toughness": "3",
   "text": "Flying\nSpells your opponents cast that target one or more commanders you control cost {3} more to cast.\nPartner (You can have two commanders if both have partner.)"
  },
+ "Esper Sentinel": {
+  "cost": "{W}",
+  "type": "Artifact Creature — Human Soldier",
+  "power": "1",
+  "toughness": "1",
+  "text": "Whenever an opponent casts their first noncreature spell each turn, draw a card unless that player pays {X}, where X is this creature's power."
+ },
  "Etali, Primal Storm": {
   "cost": "{4}{R}{R}",
   "type": "Legendary Creature — Elder Dinosaur",
@@ -3304,6 +3381,11 @@
   "toughness": "5",
   "text": "First strike (This creature deals combat damage before creatures without first strike.)\nIf a source would deal damage to an opponent, it deals double that damage to that player instead."
  },
+ "Fierce Guardianship": {
+  "cost": "{2}{U}",
+  "type": "Instant",
+  "text": "If you control a commander, you may cast this spell without paying its mana cost.\nCounter target noncreature spell."
+ },
  "Fiery Confluence": {
   "cost": "{2}{R}{R}",
   "type": "Sorcery",
@@ -3420,10 +3502,20 @@
   "type": "Instant",
   "text": "You may sacrifice a nontoken red creature rather than pay this spell's mana cost.\nCopy target instant or sorcery spell. You may choose new targets for the copy."
  },
+ "Flare of Fortitude": {
+  "cost": "{2}{W}{W}",
+  "type": "Instant",
+  "text": "You may sacrifice a nontoken white creature rather than pay this spell's mana cost.\nUntil end of turn, your life total can't change, and permanents you control gain hexproof and indestructible."
+ },
  "Flare of Malice": {
   "cost": "{2}{B}{B}",
   "type": "Instant",
   "text": "You may sacrifice a nontoken black creature rather than pay this spell's mana cost.\nEach opponent sacrifices a creature or planeswalker with the greatest mana value among creatures and planeswalkers they control."
+ },
+ "Flawless Maneuver": {
+  "cost": "{2}{W}",
+  "type": "Instant",
+  "text": "If you control a commander, you may cast this spell without paying its mana cost.\nCreatures you control gain indestructible until end of turn."
  },
  "Flesh Reaver": {
   "cost": "{1}{B}",
@@ -3471,10 +3563,25 @@
   "type": "Enchantment",
   "text": "Whenever a -1/-1 counter is put on a creature, you may create a 1/1 green Elf Warrior creature token."
  },
+ "Forbidden Orchard": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add one mana of any color.\nWhenever you tap this land for mana, target opponent creates a 1/1 colorless Spirit creature token."
+ },
  "Force of Despair": {
   "cost": "{1}{B}{B}",
   "type": "Instant",
   "text": "If it's not your turn, you may exile a black card from your hand rather than pay this spell's mana cost.\nDestroy all creatures that entered this turn."
+ },
+ "Force of Negation": {
+  "cost": "{1}{U}{U}",
+  "type": "Instant",
+  "text": "If it's not your turn, you may exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target noncreature spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard."
+ },
+ "Force of Vigor": {
+  "cost": "{2}{G}{G}",
+  "type": "Instant",
+  "text": "If it's not your turn, you may exile a green card from your hand rather than pay this spell's mana cost.\nDestroy up to two target artifacts and/or enchantments."
  },
  "Force of Will": {
   "cost": "{3}{U}{U}",
@@ -3656,6 +3763,11 @@
   "toughness": "4",
   "text": "Mutate {1}{G}{G} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nReach, trample\nWhenever this creature mutates, destroy target artifact or enchantment an opponent controls."
  },
+ "Gemstone Caverns": {
+  "cost": "",
+  "type": "Legendary Land",
+  "text": "If this card is in your opening hand and you're not the starting player, you may begin the game with Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand.\n{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color."
+ },
  "General Kreat, the Boltbringer": {
   "cost": "{2}{R}",
   "type": "Legendary Creature — Goblin Soldier",
@@ -3788,6 +3900,11 @@
   "cost": "{2}",
   "type": "Artifact — Equipment",
   "text": "When this Equipment enters, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nEquipped creature has flying.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)"
+ },
+ "Gitaxian Probe": {
+  "cost": "{U/P}",
+  "type": "Sorcery",
+  "text": "({U/P} can be paid with either {U} or 2 life.)\nLook at target player's hand.\nDraw a card."
  },
  "Giver of Runes": {
   "cost": "{W}",
@@ -4091,6 +4208,13 @@
   "cost": "{3}",
   "type": "Artifact — Equipment",
   "text": "Equipped creature gets +3/+2.\nWhenever this Equipment becomes unattached from a permanent, sacrifice that permanent.\nEquip {0} ({0}: Attach to target creature you control. Equip only as a sorcery.)"
+ },
+ "Grand Abolisher": {
+  "cost": "{W}{W}",
+  "type": "Creature — Human Cleric",
+  "power": "2",
+  "toughness": "2",
+  "text": "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments."
  },
  "Grand Melee": {
   "cost": "{3}{R}",
@@ -4710,6 +4834,13 @@
   "type": "Sorcery",
   "text": "Put a -1/-1 counter on target creature, two -1/-1 counters on another target creature, and three -1/-1 counters on a third target creature."
  },
+ "Incubation Druid": {
+  "cost": "{1}{G}",
+  "type": "Creature — Elf Druid",
+  "power": "0",
+  "toughness": "2",
+  "text": "{T}: Add one mana of any type that a land you control could produce. If this creature has a +1/+1 counter on it, add three mana of that type instead.\n{3}{G}{G}: Adapt 3. (If this creature has no +1/+1 counters on it, put three +1/+1 counters on it.)"
+ },
  "Indomitable Might": {
   "cost": "{3}{G}",
   "type": "Enchantment — Aura",
@@ -4925,6 +5056,11 @@
   "power": "4",
   "toughness": "4",
   "text": "First strike (This creature deals combat damage before creatures without first strike.)\n{3}{W}{W}: Attacking creatures you control get +X/+X until end of turn, where X is the number of attacking creatures."
+ },
+ "Jeska's Will": {
+  "cost": "{2}{R}",
+  "type": "Sorcery",
+  "text": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Add {R} for each card in target opponent's hand.\n• Exile the top three cards of your library. You may play them this turn."
  },
  "Jeska, Thrice Reborn": {
   "cost": "{2}{R}",
@@ -5227,6 +5363,13 @@
   "power": "1",
   "toughness": "2",
   "text": "Whenever Krenko attacks, put a +1/+1 counter on it, then create a number of 1/1 red Goblin creature tokens equal to Krenko's power."
+ },
+ "Kutzil, Malamet Exemplar": {
+  "cost": "{1}{G}{W}",
+  "type": "Legendary Creature — Cat Warrior",
+  "power": "3",
+  "toughness": "3",
+  "text": "Your opponents can't cast spells during your turn.\nWhenever one or more creatures you control each with power greater than its base power deals combat damage to a player, draw a card."
  },
  "Kwain, Itinerant Meddler": {
   "cost": "{W}{U}",
@@ -5680,6 +5823,11 @@
   "type": "Sorcery",
   "text": "Reveal the top four cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a 0/1 colorless Eldrazi Spawn creature token with \"Sacrifice this token: Add {C}.\""
  },
+ "Mana Drain": {
+  "cost": "{U}{U}",
+  "type": "Instant",
+  "text": "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value."
+ },
  "Mana Geyser": {
   "cost": "{3}{R}{R}",
   "type": "Sorcery",
@@ -5694,6 +5842,11 @@
   "cost": "{W}",
   "type": "Instant",
   "text": "Counter target spell unless its controller pays {1}."
+ },
+ "Mana Vault": {
+  "cost": "{1}",
+  "type": "Artifact",
+  "text": "This artifact doesn't untap during your untap step.\nAt the beginning of your upkeep, you may pay {4}. If you do, untap this artifact.\nAt the beginning of your draw step, if this artifact is tapped, it deals 1 damage to you.\n{T}: Add {C}{C}{C}."
  },
  "Manabarbs": {
   "cost": "{3}{R}",
@@ -5837,6 +5990,11 @@
   "toughness": "4",
   "text": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nFlying"
  },
+ "Mental Misstep": {
+  "cost": "{U/P}",
+  "type": "Instant",
+  "text": "({U/P} can be paid with either {U} or 2 life.)\nCounter target spell with mana value 1."
+ },
  "Mentor of the Meek": {
   "cost": "{2}{W}",
   "type": "Creature — Human Soldier",
@@ -5955,6 +6113,11 @@
   "type": "Artifact",
   "text": "Whenever an opponent draws a card, you may pay {1}. If you do, draw a card."
  },
+ "Mindbreak Trap": {
+  "cost": "{2}{U}{U}",
+  "type": "Instant — Trap",
+  "text": "If an opponent cast three or more spells this turn, you may pay {0} rather than pay this spell's mana cost.\nExile any number of target spells."
+ },
  "Minimus Containment": {
   "cost": "{2}{W}",
   "type": "Enchantment — Aura",
@@ -5995,6 +6158,11 @@
   "cost": "{2}{U}",
   "type": "Artifact",
   "text": "Flash\nWhen this artifact enters during the declare attackers step, you may reselect which player or permanent target attacking creature is attacking. (It can't attack its controller or their permanents.)\n{T}: Add {U}."
+ },
+ "Mistrise Village": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you control a Mountain or a Forest.\n{T}: Add {U}.\n{U}, {T}: The next spell you cast this turn can't be countered."
  },
  "Mistveil Plains": {
   "cost": "",
@@ -6119,6 +6287,16 @@
   "cost": "",
   "type": "Basic Land — Mountain",
   "text": "({T}: Add {R}.)"
+ },
+ "Mox Amber": {
+  "cost": "{0}",
+  "type": "Legendary Artifact",
+  "text": "{T}: Add one mana of any color among legendary creatures and planeswalkers you control."
+ },
+ "Mox Diamond": {
+  "cost": "{0}",
+  "type": "Artifact",
+  "text": "If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add one mana of any color."
  },
  "Mr. Foxglove": {
   "cost": "{2}{G}{W}{U}",
@@ -6381,6 +6559,16 @@
   "toughness": "3",
   "text": "Whenever this creature or another Zombie enters, all non-Zombie creatures get -1/-1 until end of turn."
  },
+ "Noxious Revival": {
+  "cost": "{G/P}",
+  "type": "Instant",
+  "text": "({G/P} can be paid with either {G} or 2 life.)\nPut target card from a graveyard on top of its owner's library."
+ },
+ "Nykthos, Shrine to Nyx": {
+  "cost": "",
+  "type": "Legendary Land",
+  "text": "{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)"
+ },
  "Ob Nixilis, the Hate-Twisted": {
   "cost": "{3}{B}{B}",
   "type": "Legendary Planeswalker — Nixilis",
@@ -6579,6 +6767,11 @@
   "cost": "{3}{G}{G}",
   "type": "Sorcery",
   "text": "Until end of turn, creatures you control gain trample and get +X/+X, where X is the greatest power among creatures you control."
+ },
+ "Pact of Negation": {
+  "cost": "{0}",
+  "type": "Instant",
+  "text": "Counter target spell.\nAt the beginning of your next upkeep, pay {3}{U}{U}. If you don't, you lose the game."
  },
  "Pact of the Serpent": {
   "cost": "{1}{B}{B}",
@@ -6789,6 +6982,11 @@
   "cost": "{1}{R}",
   "type": "Sorcery",
   "text": "Playful Shove deals 1 damage to any target.\nDraw a card."
+ },
+ "Plaza of Heroes": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a legendary spell.\n{T}: Add one mana of any color among legendary permanents you control.\n{3}, {T}, Exile this land: Target legendary creature gains hexproof and indestructible until end of turn."
  },
  "Plumb the Forbidden": {
   "cost": "{1}{B}",
@@ -7099,6 +7297,13 @@
   "type": "Sorcery",
   "text": "Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle."
  },
+ "Ranger-Captain of Eos": {
+  "cost": "{1}{W}{W}",
+  "type": "Creature — Human Soldier Ranger",
+  "power": "3",
+  "toughness": "3",
+  "text": "When this creature enters, you may search your library for a creature card with mana value 1 or less, reveal it, put it into your hand, then shuffle.\nSacrifice this creature: Your opponents can't cast noncreature spells this turn."
+ },
  "Rankle, Master of Pranks": {
   "cost": "{2}{B}{B}",
   "type": "Legendary Creature — Faerie Rogue",
@@ -7260,6 +7465,11 @@
   "type": "Instant — Lesson",
   "text": "As an additional cost to cast this spell, pay 5 life or pay {2}.\nChange the target of target spell or ability with a single target."
  },
+ "Reflecting Pool": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add one mana of any type that a land you control could produce."
+ },
  "Reforge the Soul": {
   "cost": "{3}{R}{R}",
   "type": "Sorcery",
@@ -7299,6 +7509,11 @@
   "type": "Sorcery",
   "text": "Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase."
  },
+ "Relic of Legends": {
+  "cost": "{3}",
+  "type": "Artifact",
+  "text": "{T}: Add one mana of any color.\nTap an untapped legendary creature you control: Add one mana of any color."
+ },
  "Reliquary Tower": {
   "cost": "",
   "type": "Land",
@@ -7328,6 +7543,11 @@
   "cost": "{3}{W}",
   "type": "Sorcery",
   "text": "Return all enchantment cards from your graveyard to the battlefield. (Auras with nothing to enchant remain in your graveyard.)"
+ },
+ "Reprieve": {
+  "cost": "{1}{W}",
+  "type": "Instant",
+  "text": "Return target spell to its owner's hand.\nDraw a card."
  },
  "Repudiate": {
   "cost": "{G/U}{G/U}",
@@ -8238,6 +8458,11 @@
   "type": "Sorcery",
   "text": "Target player draws two cards and loses 2 life."
  },
+ "Silence": {
+  "cost": "{W}",
+  "type": "Instant",
+  "text": "Your opponents can't cast spells this turn."
+ },
  "Silent Arbiter": {
   "cost": "{4}",
   "type": "Artifact Creature — Construct",
@@ -8430,6 +8655,11 @@
   "type": "Land — Swamp Mountain",
   "text": "({T}: Add {B} or {R}.)\nThis land enters tapped unless you control two or more basic lands."
  },
+ "Smothering Tithe": {
+  "cost": "{3}{W}",
+  "type": "Enchantment",
+  "text": "Whenever an opponent draws a card, that player may pay {2}. If the player doesn't, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+ },
  "Snake Umbra": {
   "cost": "{2}{G}",
   "type": "Enchantment — Aura",
@@ -8459,6 +8689,11 @@
   "cost": "",
   "type": "Basic Snow Land — Plains",
   "text": "({T}: Add {W}.)"
+ },
+ "Snuff Out": {
+  "cost": "{3}{B}",
+  "type": "Instant",
+  "text": "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost.\nDestroy target nonblack creature. It can't be regenerated."
  },
  "Sodden Verdure": {
   "cost": "",
@@ -8784,6 +9019,11 @@
   "cost": "{X}{R}{R}",
   "type": "Instant",
   "text": "Starstorm deals X damage to each creature.\nCycling {3} ({3}, Discard this card: Draw a card.)"
+ },
+ "Starting Town": {
+  "cost": "",
+  "type": "Land — Town",
+  "text": "This land enters tapped unless it's your first, second, or third turn of the game.\n{T}: Add {C}.\n{T}, Pay 1 life: Add one mana of any color."
  },
  "Steal the Show": {
   "cost": "{2}{R}",
@@ -9333,6 +9573,11 @@
   "toughness": "4",
   "text": "Whenever this creature attacks or becomes the target of a spell an opponent controls, choose one —\n• This creature deals 3 damage to each opponent.\n• Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card."
  },
+ "Teferi's Protection": {
+  "cost": "{2}{W}",
+  "type": "Instant",
+  "text": "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out. (While they're phased out, they're treated as though they don't exist. They phase in before you untap during your untap step.)\nExile Teferi's Protection."
+ },
  "Teferi's Puzzle Box": {
   "cost": "{4}",
   "type": "Artifact",
@@ -9541,6 +9786,11 @@
   "toughness": "5",
   "text": "Reach, menace, trample\nSquirrels you control have \"{T}: Target Squirrel gets +2/+2 and gains trample until end of turn. Activate only as a sorcery.\"\nWhenever one or more Squirrels you control deal combat damage to a player, draw a card."
  },
+ "The One Ring": {
+  "cost": "{4}",
+  "type": "Legendary Artifact",
+  "text": "Indestructible\nWhen The One Ring enters, if you cast it, you gain protection from everything until your next turn.\nAt the beginning of your upkeep, you lose 1 life for each burden counter on The One Ring.\n{T}: Put a burden counter on The One Ring, then draw a card for each burden counter on The One Ring."
+ },
  "The Reaver Cleaver": {
   "cost": "{2}{R}",
   "type": "Legendary Artifact — Equipment",
@@ -9574,6 +9824,11 @@
   "cost": "",
   "type": "Land",
   "text": "This land enters tapped unless you control two or more other lands.\nWhen this land enters untapped, choose one —\n• Put target creature card from your graveyard on top of your library.\n• Surveil 1.\n{T}: Add {B}."
+ },
+ "The World Tree": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped.\n{T}: Add {G}.\nAs long as you control six or more lands, lands you control have \"{T}: Add one mana of any color.\"\n{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}, {T}, Sacrifice this land: Search your library for any number of God cards, put them onto the battlefield, then shuffle."
  },
  "Thermo-Alchemist": {
   "cost": "{1}{R}",
@@ -9683,6 +9938,11 @@
   "power": "3",
   "toughness": "4",
   "text": "{1}, Sacrifice this creature: Destroy target artifact or enchantment."
+ },
+ "Three Tree City": {
+  "cost": "",
+  "type": "Legendary Land",
+  "text": "As Three Tree City enters, choose a creature type.\n{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to the number of creatures you control of the chosen type."
  },
  "Thrill of Possibility": {
   "cost": "{1}{R}",
@@ -10142,10 +10402,35 @@
   "type": "Enchantment",
   "text": "Creatures played by your opponents enter tapped."
  },
+ "Urborg, Tomb of Yawgmoth": {
+  "cost": "",
+  "type": "Legendary Land",
+  "text": "Each land is a Swamp in addition to its other land types."
+ },
  "Urza's Cave": {
   "cost": "",
   "type": "Land — Urza's Cave",
   "text": "{T}: Add {C}.\n{3}, {T}, Sacrifice this land: Search your library for a land card, put it onto the battlefield tapped, then shuffle."
+ },
+ "Urza's Mine": {
+  "cost": "",
+  "type": "Land — Urza's Mine",
+  "text": "{T}: Add {C}. If you control an Urza's Power-Plant and an Urza's Tower, add {C}{C} instead."
+ },
+ "Urza's Power Plant": {
+  "cost": "",
+  "type": "Land — Urza's Power-Plant",
+  "text": "{T}: Add {C}. If you control an Urza's Mine and an Urza's Tower, add {C}{C} instead."
+ },
+ "Urza's Saga": {
+  "cost": "",
+  "type": "Enchantment Land — Urza's Saga",
+  "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — This Saga gains \"{T}: Add {C}.\"\nII — This Saga gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'\"\nIII — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle."
+ },
+ "Urza's Tower": {
+  "cost": "",
+  "type": "Land — Urza's Tower",
+  "text": "{T}: Add {C}. If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead."
  },
  "Utopia Sprawl": {
   "cost": "{G}",
@@ -10319,6 +10604,13 @@
   "power": "2",
   "toughness": "5",
   "text": "Deal with the Black Guardian — When Vislor Turlough enters, you may have an opponent gain control of it. If you do, it's goaded for as long as they control it.\nAt the beginning of your end step, draw a card, then you lose life equal to the number of cards in your hand.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+ },
+ "Voice of Victory": {
+  "cost": "{1}{W}",
+  "type": "Creature — Human Bard",
+  "power": "1",
+  "toughness": "3",
+  "text": "Mobilize 2 (Whenever this creature attacks, create two tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)\nYour opponents can't cast spells during your turn."
  },
  "Volatile Fault": {
   "cost": "",

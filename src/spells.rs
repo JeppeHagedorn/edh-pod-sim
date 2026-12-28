@@ -46,6 +46,8 @@ impl Game {
         self.pl[p as usize].cast_mv += v.mv;
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         self.pl[p as usize].cast_colors |= v.colors;
+        // --- staples (it was the next one)
+        self.pl[p as usize].sure_next = false;
         self.emit_n(Ev::Cast, v, p, x);
         self.pl[p as usize].cast_peak = self.pl[p as usize].cast_peak.max(v.mv);
         if self.any.loans { self.lent_as_cast(v, p, x) }
@@ -95,7 +97,7 @@ impl Game {
         // --- xyris and ivy
         let aim = if self.any.ivy { self.aim_free(p, card) } else { None };
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
-        if (self.law != 0 || self.any.vren) && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
+        if (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         // (additional costs are paid all the same: x is the way to do it)
         // --- axonil
         self.unpaid = true;
@@ -112,7 +114,7 @@ impl Game {
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: aim, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
-        let countered = (self.any.notes || self.any.vren || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
+        let countered = (self.any.notes || self.any.vren || self.any.staples || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0, unpaid);
         // --- xyris and ivy
         let echo = if self.any.ivy { self.on_aim(p) } else { None };
@@ -147,7 +149,7 @@ impl Game {
         // --- blocks
         if d.r.gift && x == 1 { let v = c.src; self.emit(Ev::Gift, v, p) }
         // --- axonil (a target that `copy_window` hasn't seen)
-        self.bendable = self.any.burn && self.force.is_none() && !axonil::seen_before(&d.r.spell) && !d.r.split_second;
+        self.bendable = (self.any.burn || self.any.staples) && self.force.is_none() && !axonil::seen_before(&d.r.spell) && !d.r.split_second;
         if !(x > 0 && !d.r.or_modes.is_empty()) { self.run(&d.r.spell, &mut c) }
         self.bendable = false;
         self.buries = false;
@@ -279,7 +281,7 @@ impl Game {
         c.x = s.x;
         let others = |f: &Filter, first: u32| -> Vec<u32> {
             // --- axonil (what the spell itself allows)
-            if self.led_by_heat(me) { return self.targets_of(f, s.ctrl, &c).into_iter().filter(|&x| x != first).collect() }
+            if self.led_by_heat(me) || self.any.staples { return self.targets_of(f, s.ctrl, &c).into_iter().filter(|&x| x != first).collect() }
             let all = f.anyones(); (0..self.bf.len()).filter(|&i| self.bf[i].id != first && self.targetable(i, me) && self.fits(&all, &self.view(i), me, 0)).map(|i| self.bf[i].id).collect()
         };
         if let Some((f, own, fx)) = aim {

@@ -775,3 +775,17 @@
   - Goaded, a creature goes for another player than who goaded it; if there is none whom it can attack without paying (Alexios can't attack his owner), for whom or whichever planeswalker it likes (`attack_targets`, `settled`;
     gornog, seed 1008 of `many_seats`, stopped the game there).
   - Open, and older than these changes: alena,shigeki,irenicus,sai, seed 93006080, is not over after minutes.
+- The most played cards (`src/staples.rs`, entries in `data/cards/common.json`, tests in `src/tests/staples.rs` with the deck `staples_guest.json`; what has to be looked for goes by `any.staples`, bans and the like by a bit of `rare`).
+  Batch 1: 54 cards, free and held instants, bans on casting, taxes, mana. All 620 games of the 31 decks (two pods for each) are the same as before.
+  - A new restriction on casting belongs in `may_cast` (`banned`), which gets `Place::Command` for the command zone now; the halves of cards ask it themselves (`can_cast_half`, `omen_legal`). Abilities: `acts_banned`, asked by `legal`, `sources` and `can_crew`.
+  - Mana: `burst` (it costs mana, in decks of any colours) is only used when a cost can't be paid otherwise (`plan_burst`: the price first, then the rest with what it makes). A land with a type that it was given makes that mana (`soil`); one that makes
+    more than one mana anyway does either (the `energy` of a `Source` with the price 0). Two Reflecting Pools add nothing to each other (`land_types`). `Card::odd`: what such a permanent is worth is worked out from the board (`odd_mana`); for older cards that say
+    "two if ..." it isn't, or their decks' games change (Ghalta's did). What stays tapped (Mana Vault) pays last and counts as one mana.
+  - Spells that save things have `guard` and their whole effect in `spell`, not `protect`: `best_guard` tries each way to cast each of them against a sweeper, `rescuer_for` against removal of one permanent (only if it would go: `doom`, `hurt`), `staple_time` lets them into fights. A person gets them in
+    `human_rescue` through `perches`. Phasing out counts `DEAR` less, twice as much for a single permanent.
+  - Counterspells: with `any.staples` the order is `answer_tier` (free ones first in one's own turn, last in the others', then what costs a card, then a Pact), and the spell has to be worth that much more (`dear_answer`). `banishes`: it works on what can't be countered (`only_snatched`).
+    Whether no mana was spent is known before anybody answers (`freeloads`), in trials too: the pilot sees Boromir.
+  - `Fx::Retarget` works for every deck at such a table (`bends`), abilities included. `Fx::Tax` takes what else waits for the same player along: seven cards drawn are one question.
+  - Silence and Ranger-Captain of Eos wait for `hush_first` (a combo or an attack that wins, while somebody could answer) and `hush_upkeep`.
+  - Read in 100 games of random pasted decks with 24 of the cards each: every card is used; a Pact for a three-drop, protection against a -1/-1 counter and Teferi's Protection for a single creature came up and are repaired. Not measured: what the cards win.
+  - Converter (`tools/forge_staples.py`): other costs, `bans`, added basic land types: 31 cards more. The clause "X = 1 is the other cost" excludes kickers, modes and chapters.
