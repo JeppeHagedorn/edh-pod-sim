@@ -701,7 +701,7 @@
   Forge as a whole 16,865 of 34,491 cards (48.9%); 183 precons: median share 72.6%, 22 refused, commander ready in 62, with at most ten refusals in 15.
 - Any deck (README "Any deck"). `tools/library.py` makes `data/library/` from a Forge checkout; never edit those files by hand. Run it again after a change of `tools/from_forge.py`, a new
   Forge, or new hand-made entries (`tools/test_library.py` fails if a hand-made card isn't marked as ours). It needs a built `podsim`: the engine reads every entry (`{"check"}` in `src/web.rs`), and
-  what it can't read becomes a blank. So build first: with a `podsim` from before a merge `--diff` says that thousands of cards are lost. The checks need cards that don't work yet (Contested War Zone, Winds of Change, Meren): choose others once these do. `--names`, `--images`, `--combos` ask Scryfall and Commander Spellbook; the main run keeps what they wrote.
+  what it can't read becomes a blank. So build first: with a `podsim` from before a merge `--diff` says that thousands of cards are lost. The checks need cards that don't work yet (Contested War Zone, Thunderclap Wyvern, Tide Skimmer, Meren): choose others once these do. `--names`, `--images`, `--combos` ask Scryfall and Commander Spellbook; the main run keeps what they wrote.
   - `web/deck.js` has no page in it: list -> names -> checks -> deck file, and `demands` = `rules` of `tools/brackets.py` (`tools/test_deck.mjs` compares them for every deck: change both).
     `web/added.js` is the form, the storage and the links. A deck's slug is a hash of its list, so a link means the same deck everywhere.
   - The browser's store is the truth about kept decks: `put` / `remove` change one deck in what is stored at that moment, never write the page's own list over it (another tab, a library that didn't
@@ -744,3 +744,24 @@
   - So: the mix as the default (best or as good everywhere), a win rate up to 15 missing cards (more wasn't measured; none with a blank commander), a margin of about 1.5 times the root of their number on top of the noise of the games
     (3: 3, 8: 4, 15: 6 points; careful, a judgement). With blanks the win rate is some 0.3 points a card too low.
   - Not repaired: one game with 15 blanks in Light-Paws (eleven of them Auras) ran for more than six minutes of CPU time. Of the games with other stand-ins none took so long. The time goes into combat tricks on a crowded board (`all_tricks`, `extra_gain`, each with a whole `choose_attacks`), not into the blanks: any deck could meet it.
+- Faults found by comparing Alexios, Giada and Kastral with Forge (`src/tests/gaps.rs`; most of the gap there is Forge's opponents, not our pilot). Paired games, 95%:
+  - What an effect gives for a sacrifice: `sacrificed(i)` says whether the permanent really went; lists to choose from go through `sacrificable` / `victims` / `givable`. Exploit offered Alexios and paid out for him
+    (Alexios +4.7 +- 1.7 in pods with Sidisi); Plumb the Forbidden, Consumed by Greed, Living Lore, `SacSelfThen` and mana from a creature that can't be sacrificed had the same fault.
+    `fodder` is for sacrifices, `fodder_of` for the cost of an ability, which may exile or return them instead: that can happen to Alexios, too (Altar of Bhaal, Meloku). Converted cards say "if you do" with `Fx::Watch`
+    (it counts what moved: nothing, if the sacrifice didn't happen) or `SacSelfThen`; effects that ask for a sacrifice instead of damage (`Fx::Bane`) go through `sacrificed` as well.
+  - `walker_more`: a planeswalker cast before combat gets what its best ability adds to the attack that follows. With seven copies in the deck, all of these repairs together: Alexios +6.9 +- 1.6 (1,600) and +4.1 +- 1.4 on fresh
+    seeds (2,000), Magar +2.3 +- 1.5 and +0.5 +- 1.2 on fresh seeds (1,200 each), Zaffai -0.2 +- 0.6 (2,400). Tried instead: the whole gain of ability and attack for the play's own value (Alexios +4.6 +- 1.5, but Zaffai -0.6 +- 0.5: any small difference counted as much as a
+    large one), the same for abilities that do nothing for the attack too (Vren -1.0 +- 1.5).
+  - `growth_stopped`: removal also counts what the creature's own triggers would add within a round (`growth`; `AURAS` for one that finds an Aura for each cast). In pods with Light-Paws: Giada +1.6 +- 1.4 (2,400), +1.8 +- 1.2 on fresh
+    seeds (3,000); Vren +2.4 +- 2.3 and +2.8 +- 2.5, Ghalta +3.6 +- 2.0, Loki +1.4 +- 1.5. Only for spells of three mana or less: about half to three quarters of that.
+  - `free_dig`: Frantic Search first of all while lands alone pay for it (`first_to_pay`: a spell that untaps lands is paid with lands, a rock's mana would be lost); before it only what makes something of its cast, if there is mana
+    for both (`before_dig`: Hermes makes a Bird).
+  - `narrow_pays`: mana for some spells only (Giada's: `Game.lean`) pays for an Angel only for what the other mana then buys. Both orders are played out, attack and later plays included, so an Angel that makes the attackers bigger
+    comes first. No difference in wins (Giada 0.0 +- 1.6 on 1,400).
+  - A deck's own use of `walker_more`, `growth_stopped`, `free_dig` and `narrow_pays`, everybody else without them: Hermes -0.1 +- 0.8, Kastral 0.0 +- 0.7 (2,600 each).
+  - All of it against the engine before, 5,000 games in 250 random pods: another winner in 350, Alexios +2.4 +- 1.7. Alena (-1.1 +- 0.9 there) and Kastral (-1.2 +- 1.8) on fresh seeds: -0.3 +- 0.6 (2,000) and +1.1 +- 0.8 (3,000).
+  - The final version, 3,400 games in 170 random pods, no crash and none endless: another winner in 327. Light-Paws -5.1 +- 2.4 (removal finds her sooner), Alexios +2.6 +- 2.6, Lathliss +2.1 +- 2.1, Giada +1.0 +- 2.6. Sephiroth
+    (-2.4 +- 1.8 there) and Irenicus (-1.6 +- 1.4) on fresh seeds: 0.0 +- 0.8 (1,600) and +0.4 +- 0.8 (1,200); Hermes -1.2 +- 1.4 (1,400), Kastral -1.1 +- 1.3 (1,000), not by their own play (above).
+  - Goaded, a creature goes for another player than who goaded it; if there is none whom it can attack without paying (Alexios can't attack his owner), for whom or whichever planeswalker it likes (`attack_targets`, `settled`;
+    gornog, seed 1008 of `many_seats`, stopped the game there).
+  - Open, and older than these changes: alena,shigeki,irenicus,sai, seed 93006080, is not over after minutes.

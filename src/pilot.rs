@@ -1273,7 +1273,7 @@ impl Game {
                 xs.sort();
                 xs.dedup();
             } else if d.r.sac_x {
-                let n = self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() as i32;
+                let n = self.givable(p).len() as i32;
                 xs = [0, 1, 2, 3, 4, 6, 9, 14, n].into_iter().filter(|&k| k <= n).collect();
                 xs.dedup();
                 if full { xs = (0..=n).collect() }
@@ -1345,7 +1345,7 @@ impl Game {
                     // each different creature that could be sacrificed, up to six
                     let mut kinds = vec![];
                     xs = vec![];
-                    for id in self.fodder(p, f, m.id) {
+                    for id in self.fodder_of(p, a, f, m.id) {
                         if (full || kinds.len() < if a.sac_bounce { 16 } else { 6 }) && !kinds.contains(&kind(id)) {
                             kinds.push(kind(id));
                             xs.push(id as i32);
@@ -1513,21 +1513,23 @@ impl Game {
             }
             // --- hermes (with the attack that comes next)
             if self.mirrors(p, a) { return (self.mirror_gain(p, &g, &w), a, g) }
+            let more = self.walker_more(p, a, &g, &w);
             if self.pays_in_combat(p, a) {
                 // together with the attack, against attacking without it
                 let fight = |g: &mut Game| { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } };
                 fight(&mut g);
-                let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
+                let v = self.with_loan(p, a, &g, g.score(p, &w), &w) + more;
                 // (the same for each of these plays: worked out once)
                 let without = || { let mut o = self.probe(); fight(&mut o); o.score(p, &w) };
                 return (v - if self.depth == 0 { *plain.get_or_init(without) } else { without() }, a, g);
             }
-            let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
+            let v = self.with_loan(p, a, &g, g.score(p, &w), &w) + more;
             // --- vren
             let v = if self.any.vren { v - self.too_soon(p, &g) } else { v };
             // --- axonil
             let v = if self.any.burn { v + self.lays_on(p, a) } else { v };
             let v = match self.removal_for_mana(p, a, &g, &w) { n if n < 0.0 => v.min(base) + n, n => v + n };
+            let v = v + self.growth_stopped(p, a, &g, &w);
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
             (v - base - floats(&g), a, g)
         }).collect();
@@ -1584,6 +1586,41 @@ impl Game {
         };
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v
+    }
+    /// A planeswalker cast before combat (g: after it): what its best ability adds to the attack that comes next, past what it is worth without one.
+    fn walker_more(&self, p: u8, a: Action, g: &Game, w: &[f32; 4]) -> f32 {
+        if self.depth > 0 || self.active != p || !self.attack_ahead() || g.over || !g.pl[p as usize].alive || g.bf.len() > BIG { return 0.0 }
+        let Some(c) = a.cast().and_then(|(f, _)| self.from_card(p, f)) else { return 0.0 };
+        if self.def(c).types & PLANESWALKER == 0 { return 0.0 }
+        let new = |id: u32| self.idx(id).is_none() && g.idx(id).is_some_and(|i| g.bf[i].ctrl == p && g.bf[i].types & PLANESWALKER != 0);
+        // what the attack brings from there
+        let fight = |g: &Game| { let mut h = g.probe(); h.attack_now(); h.score(p, w) - g.score(p, w) };
+        let plain = fight(g);
+        g.actions(p, false).into_iter().filter(|b| matches!(b, Action::Ability(id, ..) if new(*id))).take(8).map(|b| {
+            let mut h = g.probe();
+            h.act(p, b);
+            if h.over { 0.0 } else { fight(&h) - plain }
+        }).fold(0.0, f32::max)
+    }
+    /// What the creatures that p's play takes from the others (g: after it) would have gained by themselves within a round: a commander that finds an Aura
+    /// for each one cast is worth its removal before it wears them.
+    fn growth_stopped(&self, p: u8, a: Action, g: &Game, w: &[f32; 4]) -> f32 {
+        if self.depth > 0 || g.over { return 0.0 }
+        let Some(d) = a.cast().and_then(|(f, _)| self.from_card(p, f)).map(|c| self.def(c)) else { return 0.0 };
+        if d.types & CREATURE != 0 { return 0.0 }
+        (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.bf[i].types & CREATURE != 0).map(|i| (i, self.growth(i))).filter(|x| x.1 > 0.0 && g.idx(self.bf[x.0].id).is_none())
+            .map(|(i, v)| w[self.bf[i].ctrl as usize] * v).sum()
+    }
+    /// What a creature's own triggers add to it in a round, roughly, as in `creature_value`.
+    fn growth(&self, i: usize) -> f32 {
+        let m = &self.bf[i];
+        if m.blank { return 0.0 }
+        self.def(m.card).r.trig.iter().filter(|t| !matches!(t.on, Ev::EnterSelf | Ev::DieSelf | Ev::CountersPut)).flat_map(|t| t.fx.iter()).map(|f| match f {
+            // the Aura cast and the one found
+            Fx::FetchAura => AURAS,
+            Fx::Counters { to: Sel::Src, n } => 1.7 * self.num(n, &self.ctx(m.ctrl, self.view(i))).clamp(0, 3) as f32,
+            _ => 0.0,
+        }).sum()
     }
     /// After a play (g, worth v): an ability that it made usable at once (a creature with haste that taps, haste for those that are
     /// there), if using it is better still.
@@ -1847,6 +1884,7 @@ impl Game {
             }
             // --- axonil
             if self.any.burn { if let Some(a) = self.awaken(p) { self.act(p, a); continue } }
+            if !searches { if let Some(a) = self.free_dig(p) { self.act(p, a); continue } }
             let mut acts = self.actions(p, false);
             // --- borg
             acts.retain(|&a| !self.waits(p, a) && !self.grave_waits(p, a));
@@ -1936,13 +1974,103 @@ impl Game {
                 if self.any.ivy && a != Action::Pass && !searches && self.pump_kills(p, a) { Action::Pass } else if self.any.ivy { self.watcher_first(p, a, &r).or_else(|| self.body_first(p, a, &r)).unwrap_or(a) } else { a }
             };
             let a = self.second_main(p, &r, a);
+            let (later, lean) = if searches || a == Action::Pass { (false, false) } else { self.narrow_pays(p, a) };
+            if later {
+                self.awaits = match a { Action::Cast(From::Hand(k), _) => Some(self.pl[p as usize].hand[k]), _ => None };
+                return
+            }
             if a == Action::Pass { return }
             (self.awaits, self.awaits_use) = (None, None);
             used.extend(ability(self, a));
             if let Action::Equip(e, _) = a { worn.push(e) }
+            self.lean = lean;
             self.act(p, a);
+            self.lean = false;
         }
     }
+    /// Cards for cards by a spell that untaps the lands which paid for it: first of all, while they are untapped. (A trial sees a card leave the hand,
+    /// and not that the worst two are discarded.) Before it only what makes something of its cast (Hermes), if there is mana for both.
+    fn free_dig(&self, p: u8) -> Option<Action> {
+        let q = &self.pl[p as usize];
+        if self.depth > 0 || q.library.len() < 12 || q.hand.len() < 3 || self.law & (ONE_SPELL | ONE_NONCREATURE) != 0 { return None }
+        q.hand.iter().enumerate().find_map(|(k, &c)| {
+            let d = self.def(c);
+            if d.types & (INSTANT | SORCERY) == 0 || !d.r.spell.iter().any(|f| matches!(f, Fx::Draw { .. })) { return None }
+            let v = self.card_view(c, p);
+            let n = d.r.spell.iter().find_map(|f| if let Fx::UntapLands { n } = f { Some(self.num(n, &self.ctx(p, v))) } else { None })?;
+            let a = Action::Cast(From::Hand(k), 0);
+            if self.phase == Phase::Main1 && d.draws && self.attack_scries(p) || !self.legal(p, a) { return None }
+            // (it untaps nothing but lands)
+            let paid = self.plan(p, &self.spell_cost(p, c, From::Hand(k), 0), Some(&v), 0, true)?;
+            if paid.life > 0 || paid.used.len() as i32 > n || paid.used.iter().any(|&i| self.bf[i].types & LAND == 0) { return None }
+            Some(self.before_dig(p, a, c, &v).unwrap_or(a))
+        })
+    }
+    fn before_dig(&self, p: u8, dig: Action, c: CardId, v: &View) -> Option<Action> {
+        let hosts = |b: Action| matches!(b, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|h| h != c && self.def(h).types & PERMANENT != 0
+            && self.def(h).r.trig.iter().any(|t| t.on == Ev::Cast && self.fits(&t.f, v, p, 0))));
+        let acts: Vec<Action> = self.actions(p, false).into_iter().filter(|&b| hosts(b) && !self.waits(p, b)).collect();
+        if acts.is_empty() { return None }
+        let w = self.weights(p);
+        let both = |x: Action, y: Action| {
+            let y = match y { Action::Cast(f, n) => (self.from_card(p, f)?, f, n), _ => return None };
+            let mut g = self.probe();
+            g.act(p, x);
+            let f = if let From::Hand(_) = y.1 { From::Hand(g.pl[p as usize].hand.iter().position(|&h| h == y.0)?) } else { y.1 };
+            let y = Action::Cast(f, y.2);
+            g.legal(p, y).then(|| { g.act(p, y); g.score(p, &w) })
+        };
+        let b = self.ranked(p, acts).first().filter(|r| r.0 > EPS)?.1;
+        (both(b, dig)? > both(dig, b)? + 0.3).then_some(b)
+    }
+    /// A spell that a creature's mana for some spells only could pay for (Giada): does it wait until after the attack, and does that mana pay for it now?
+    /// Only for what the other mana then buys, with this turn's attack counted: the creature can't block afterwards, and what is cast late (another Angel
+    /// that makes the attackers bigger) misses the attack.
+    fn narrow_pays(&self, p: u8, a: Action) -> (bool, bool) {
+        let no = (false, false);
+        let Some((f, x)) = a.cast() else { return no };
+        let Some(c) = self.from_card(p, f) else { return no };
+        if self.depth > 0 || self.playout || !self.any_narrow(p) { return no }
+        let v = self.card_view(c, p);
+        let early = self.phase == Phase::Main1;
+        if !self.sources(p, Some(&v), 0).iter().any(|s| { let m = &self.bf[s.i]; m.types & CREATURE != 0 && self.narrow(s.i) && (!early || m.kw & VIGILANCE != 0 && self.can_attack(m)) }) { return no }
+        if early && !matches!(f, From::Hand(_) | From::Cmd) { return no }
+        let w = self.weights(p);
+        let tapped = |g: &Game| g.bf.iter().filter(|m| m.ctrl == p && m.tapped).count();
+        // the score after everything else that is still worth casting
+        let rest = |g: &mut Game| {
+            for _ in 0..4 {
+                if g.over { break }
+                let Some(b) = g.ranked(p, g.actions(p, false)).first().filter(|r| r.0 > EPS).map(|r| r.1) else { break };
+                g.act(p, b);
+            }
+            g.score(p, &w)
+        };
+        let mut now = self.probe();
+        now.act(p, a);
+        if now.over { return no }
+        if early { now.attack_now() }
+        now.phase = Phase::Main2;
+        let mut then = self.probe();
+        if early {
+            then.attack_now();
+            then.phase = Phase::Main2;
+        }
+        if now.over || then.over || !then.pl[p as usize].alive { return no }
+        let b = match f {
+            From::Hand(_) => match then.pl[p as usize].hand.iter().position(|&h| h == c) { Some(k) => Action::Cast(From::Hand(k), x), None => return no },
+            _ => a,
+        };
+        let b = if let Action::At(_, _, t) = a { if let Some((f, x)) = b.cast() { Action::At(f, x, t) } else { b } } else { b };
+        if !then.legal(p, b) { return no }
+        then.lean = true;
+        then.act(p, b);
+        then.lean = false;
+        if !early && tapped(&now) == tapped(&then) && now.mana_available(p) == then.mana_available(p) { return no }
+        let better = rest(&mut then) > rest(&mut now) + 0.5;
+        (better && early, better && !early)
+    }
+    fn any_narrow(&self, p: u8) -> bool { (0..self.bf.len()).any(|i| { let m = &self.bf[i]; m.ctrl == p && !m.tapped && m.types & CREATURE != 0 && self.narrow(i) }) }
     /// A ritual that looks worth a little by itself (v), but whose mana then pays for nothing.
     fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
         if v <= EPS || self.depth > 0 { return false }
@@ -3014,3 +3142,6 @@ fn counts_attackers(fx: &[Fx]) -> bool {
         _ => false,
     })
 }
+
+/// What a commander that finds an Aura for each one cast gains in a round.
+const AURAS: f32 = 18.0;

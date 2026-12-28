@@ -55,6 +55,12 @@ impl Game {
         self.pl[q as usize].poison += n;
         say!(self, "    {} has {} poison counters", self.name(q), self.pl[q as usize].poison);
     }
+    /// Those of them that can be sacrificed.
+    pub(crate) fn givable(&self, p: u8) -> Vec<u32> {
+        let mut v = self.creatures_of(p);
+        v.retain(|&x| self.sacrificable(self.idx(x).unwrap()));
+        v
+    }
     pub(super) fn creatures_of(&self, p: u8) -> Vec<u32> {
         let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0).map(|i| (self.perm_value(i), self.bf[i].id)).collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));

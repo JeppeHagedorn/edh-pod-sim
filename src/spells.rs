@@ -567,7 +567,7 @@ impl Game {
                 for m in self.bf.iter_mut().filter(|m| m.ctrl == me && m.types & CREATURE != 0) { m.tp += n }
             }
             Fx::SacCastHidden => {
-                let Some(card) = self.idx(c.src.id).and_then(|i| self.bf[i].hidden) else { return };
+                let Some(card) = self.idx(c.src.id).filter(|&i| self.sacrificable(i)).and_then(|i| self.bf[i].hidden) else { return };
                 if !self.castable_free(me, card) { return }
                 let go = |g: &mut Game, k: usize| if let (0, Some(i)) = (k, g.idx(c.src.id)) {
                     let owner = g.bf[i].hid_of;

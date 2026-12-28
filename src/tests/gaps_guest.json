@@ -1,0 +1,18 @@
+{"commander": "Alexios, Deimos of Kosmos", "identity": "UBR", "cards": {"Mountain": 92, "Last-Ditch Effort": 1, "Altar's Reap": 1, "Viscera Seer": 1, "Vampiric Rites": 1, "Meloku the Clouded Mirror": 1, "Gearbane Orangutan": 1, "Dreadfeast Demon": 1}, "with": {"oracle": {
+"Last-Ditch Effort": {"cost": "{R}", "type": "Instant", "text": "Sacrifice any number of creatures. Last-Ditch Effort deals that much damage to any target."},
+"Altar's Reap": {"cost": "{1}{B}", "type": "Instant", "text": "As an additional cost to cast this spell, sacrifice a creature.\nDraw two cards."},
+"Viscera Seer": {"cost": "{B}", "type": "Creature — Vampire Wizard", "text": "Sacrifice a creature: Scry 1. (Look at the top card of your library. You may put that card on the bottom.)", "power": "1", "toughness": "1"},
+"Vampiric Rites": {"cost": "{B}", "type": "Enchantment", "text": "{1}{B}, Sacrifice a creature: You gain 1 life and draw a card."},
+"Meloku the Clouded Mirror": {"cost": "{4}{U}", "type": "Legendary Creature — Moonfolk Wizard", "text": "Flying\n{1}, Return a land you control to its owner's hand: Create a 1/1 blue Illusion creature token with flying.", "power": "2", "toughness": "4"},
+"Gearbane Orangutan": {"cost": "{2}{R}", "type": "Creature — Ape", "text": "Reach\nWhen Gearbane Orangutan enters, choose one —\n• Destroy up to one target artifact.\n• Sacrifice an artifact. If you do, put two +1/+1 counters on Gearbane Orangutan.", "power": "2", "toughness": "2"},
+"Dreadfeast Demon": {"cost": "{5}{B}{B}", "type": "Creature — Demon", "text": "Flying\nAt the beginning of your end step, sacrifice a non-Demon creature. If you do, create a token that's a copy of Dreadfeast Demon.", "power": "6", "toughness": "6"}},
+"tokens": {
+"Illusion 1/1": {"type": "Creature — Illusion", "pt": [1, 1], "colors": "U", "kw": "flying"}},
+"cards": {
+"Last-Ditch Effort": {"spell": [{"do": "watch", "fx": [{"do": "may", "fx": [{"do": "sacrifice", "n": "#creature you", "f": "creature", "who": "you"}]}]}, {"do": "damage", "n": "done", "to": "any_target"}]},
+"Altar's Reap": {"spell": [{"do": "draw", "n": 2}], "sac_cost": "creature", "value": 1.0},
+"Viscera Seer": {"act": [{"sac_f": {"f": "creature other"}, "do": [{"do": "scry", "n": 1}]}, {"sac": true, "do": [{"do": "scry", "n": 1}]}]},
+"Vampiric Rites": {"act": [{"sac_f": {"f": "creature"}, "cost": "{1}{B}", "do": [{"do": "life", "n": 1}, {"do": "draw"}]}], "value": 3.0},
+"Meloku the Clouded Mirror": {"act": [{"sac_f": {"f": "land"}, "sac_bounce": true, "cost": "{1}", "do": [{"do": "token", "name": "Illusion 1/1"}]}]},
+"Gearbane Orangutan": {"trig": [{"on": "enter_self", "do": [{"do": "choose", "of": [[{"do": "may", "fx": [{"do": "remove", "how": "destroy", "to": "artifact"}]}], [{"do": "watch", "fx": [{"do": "sacrifice", "f": "artifact", "who": "you"}]}, {"do": "if", "c": "did", "then": [{"do": "counters", "n": 2}]}]]}]}]},
+"Dreadfeast Demon": {"trig": [{"on": "end", "do": [{"do": "watch", "fx": [{"do": "sacrifice", "f": "creature non-Demon", "who": "you"}]}, {"do": "if", "c": "did", "then": [{"do": "copy_token", "of": "self"}]}]}]}}}}

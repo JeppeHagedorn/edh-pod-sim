@@ -690,9 +690,9 @@ impl Game {
             }
             Fx::SacSelfThen { then } => {
                 let src = c.src;
+                if self.idx(src.id).is_none_or(|i| !self.sacrificable(i)) { return }
                 let go = |g: &mut Game, k: usize| if let (1, Some(i)) = (k, g.idx(src.id)) {
-                    say!(g, "    sacrifices {}", g.def(src.card).name);
-                    g.leave(i, How::Sacrifice);
+                    if !g.sacrificed(i) { return }
                     let mut c = g.ctx(me, src);
                     g.run(then, &mut c);
                 };
