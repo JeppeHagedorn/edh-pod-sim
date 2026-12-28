@@ -282,7 +282,7 @@
     end steps for little +0.9 +- 1.4; taking blockers as well when attacked 0.0 +- 0.8 (871); life, mana and creatures weighted by a regression over 18,000 positions -0.3 +- 2.4 to +1.1 +- 2.3 (1,001); thefts worth more with a sacrifice outlet
     out +0.2 +- 0.9 (2,470).
   - Where the rest is: no kind of card or play stood out when one decision in six was checked against playouts (`more`, `hold`, tricks, end steps, each within its error). It is foresight in every turn, and general playouts cost 5 to 50 times the time.
-- Hidden decks: `"hidden": true` in a deck file (xyris: 12 cards short and padded with lands) keeps the deck off the page and out of all tools that take
+- Hidden decks: `"hidden": true` in a deck file (none now; xyris was, as long as 12 cards were missing) keeps the deck off the page and out of all tools that take
   every deck (`tools/shown.py`); a deck named on the command line is taken all the same. `tools/images.py`
   looks up its cards all the same, and it has its synergy map and its place in `DECKS` (`src/tests/seat.rs`). To show it: take the line out, build the site, README.
 - xyris, loki, magar and irenicus were mapped side by side and merged. Where they touch (`src/tests/together.rs`):
@@ -544,6 +544,20 @@
   - WebAssembly against the command line, 480 games: 3 end otherwise, from choices that are worth the same but for the rounding (first difference in each: which creature gets the Equipment or is cast first). Pods of older decks have as many.
   - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.
   - 60 random pods with one of the two or both x 40 games: no crash, none that hangs.
+- Xyris, complete (30.3 +- 2.4% in 200 random pods x 10 games; `src/xyris.rs`, the lines after "--- brother"; before, 12 of its cards were missing; the cards that are gone are tested through `src/tests/xyris_before.json`):
+  - `wheel_waits` (the owner's word: no wheel before Xyris is there): a deck whose commander `gorges` keeps wheels, Burning Inquiry, the Archivist, the Bell and Geier Reach until he is on the battlefield, miracles too, and Forced Fruition. Unless
+    the wheel kills an opponent (`wheel_kills`: Razorkin Needlehead, Scrawling Crawler, Cool but Rude), or from round 5 on two mana or more are missing and no land is in hand (`comes_late`). A person may do it all the same; the hint waits.
+    Paired, 95%, against wheeling whenever the score likes it: +1.8 +- 1.5 points (1,000 games), fresh +0.5 +- 1.4 (1,200). The exception for a commander who can't come: 2 games won, none lost of 870; kept because waiting is senseless then.
+  - Dropped although it wins: Xyris with a `value` of 1 instead of 5: +5.5 +- 2.7 (1,000 games), fresh +4.5 +- 2.5 (1,200); 3: +2.2 +- 2.0, 8: -4.4 +- 4.3. But the opponents then don't think him worth a removal spell, and his own player doesn't protect him
+    (`decisive_denial` fails). With the full 5 in everybody else's turn and 1 in his own (he is cast a little later) nothing is left of it: +1.7 +- 2.0 (1,000), fresh -0.9 +- 1.8 (1,130). Beware of such gains when tuning a value.
+  - `kill_line`: before the attack, up to two plays (a permanent or ability that makes every creature bigger) after which it kills a player who otherwise lives, if the pilot's own score agrees. 29 Snakes used to stay at home with Purphoros in hand.
+    +0.5 +- 0.9 (1,000 games, 16 won, 11 lost), fresh +0.3 +- 0.9 (1,200: 17 / 13): neutral, kept as plainly right.
+  - `tops_now`: Mystical Tutor in the end step before his own turn, once Xyris is there (+0.2 +- 0.6, 870 games: neutral; playouts liked it; it was never cast before).
+  - (The figures for waiting, `kill_line` fresh, `tops_now` and `comes_late` were taken with `value` 1.)
+  - Tried and dropped (1,000 paired games each unless said): wheels after combat -1.4 +- 1.6 (800; before it the new cards can still be played); pump only for 5 points more than nothing +0.4 +- 1.0; protective instants not used as pump 0.0 +- 2.1
+    (190); howling mines worth nothing before he is there -1.3 +- 2.4 (780); Shared Animosity and Beastmaster Ascension judged with the attack -0.1 +- 1.4 (800); danger counted 40% less +0.1 +- 1.2 (780); haste for him judged with the attack
+    3 lost, 0 won (780); no later than round 5 for `comes_late` nothing; the Tutor at every end step -0.1 +- 1.0.
+  - Not played: Arcane Denial's cards aren't counted when it decides whether to counter; Kindred Discovery always names Snake. No two-card combo (Commander Spellbook knows none; Xyris + a wheel + Purphoros, Impact Tremors or Witty Roastmaster are three).
 - Vren and Sephiroth reviewed card by card, then repaired:
   - Hidden hands: an effect that takes cards from a hand goes through `discard`, `discard_these` or `unseen`; `Player::masked` then keeps what they really were out of everybody else's score. What counts cards "seen" must not look at
     `gone` or `m.orig` directly (face-down cards). Windfall and wheels depended on hidden cards before.

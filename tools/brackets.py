@@ -163,7 +163,7 @@ def refresh():
     PATH.write_text(s[:start] + '"game_changers": ' + json.dumps(B["game_changers"], indent=1, ensure_ascii=False).replace("\n", "\n ") [:-3] + s[end:])
     print(f"{len(new)} Game Changers. New: {', '.join(added) or 'none'}. Gone: {', '.join(gone) or 'none'}.")
     if added: print("Give the new ones a category (\"?\" now) from the article of the last update: \"fast mana\" counts by itself.")
-    for s in shown(ROOT, also=["xyris"]):
+    for s in shown(ROOT):
         l = [c for c in [load(s)["commander"], *load(s)["cards"]] if c in added or c in gone]
         if l: print(f"  {s}: {', '.join(l)}")
 

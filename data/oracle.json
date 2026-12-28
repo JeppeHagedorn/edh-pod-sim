@@ -1116,6 +1116,11 @@
   "type": "Land",
   "text": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Return target artifact card from your graveyard to your hand."
  },
+ "Burning Inquiry": {
+  "cost": "{R}",
+  "type": "Sorcery",
+  "text": "Each player draws three cards, then discards three cards at random."
+ },
  "Burnished Hart": {
   "cost": "{3}",
   "type": "Artifact Creature — Elk",
@@ -1216,6 +1221,11 @@
   "cost": "{W}",
   "type": "Enchantment — Aura Cartouche",
   "text": "Enchant creature you control\nWhen this Aura enters, create a 1/1 white Warrior creature token with vigilance.\nEnchanted creature gets +1/+1 and has first strike. (It deals combat damage before creatures without first strike.)"
+ },
+ "Cascade Bluffs": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{U/R}, {T}: Add {U}{U}, {U}{R}, or {R}{R}."
  },
  "Cast into the Fire": {
   "cost": "{1}{R}",
@@ -1569,6 +1579,11 @@
   "cost": "{3}",
   "type": "Artifact",
   "text": "{T}: Add {C}.\n{3}, {T}: You get {E}{E}{E} (three energy counters).\n{T}, Pay {E}{E}{E}: Add three mana in any combination of colors."
+ },
+ "Cool but Rude": {
+  "cost": "{1}{R}",
+  "type": "Enchantment — Class",
+  "text": "(Gain the next level as a sorcery to add its ability.)\nWhenever you attack, you may discard a card. If you do, draw a card.\n{1}{R}: Level 2\nWhenever you discard a card, this Class deals 2 damage to each opponent.\n{1}{R}: Level 3\nWhen this Class becomes level 3, search your library for a card, put it into your hand, shuffle, then discard a card at random."
  },
  "Copperline Gorge": {
   "cost": "",
@@ -2270,6 +2285,11 @@
   "type": "Land",
   "text": "{T}: Add {C}.\n{1}, {T}: Put a storage counter on this land.\n{1}, Remove X storage counters from this land: Add X mana in any combination of {U} and/or {B}."
  },
+ "Dreamroot Cascade": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you control two or more other lands.\n{T}: Add {G} or {U}."
+ },
  "Dreamtide Whale": {
   "cost": "{2}{U}",
   "type": "Creature — Whale",
@@ -2454,6 +2474,13 @@
   "power": "1",
   "toughness": "1",
   "text": "{T}: Add {G}."
+ },
+ "Elvish Spirit Guide": {
+  "cost": "{2}{G}",
+  "type": "Creature — Elf Spirit",
+  "power": "2",
+  "toughness": "2",
+  "text": "Exile this card from your hand: Add {G}."
  },
  "Emerald Medallion": {
   "cost": "{2}",
@@ -2981,6 +3008,11 @@
   "type": "Sorcery",
   "text": "Return target instant or sorcery card from your graveyard to your hand. Exile Flood of Recollection."
  },
+ "Flooded Grove": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{G/U}, {T}: Add {G}{G}, {G}{U}, or {U}{U}."
+ },
  "Flopsie, Bumi's Buddy": {
   "cost": "{4}{G}{G}",
   "type": "Legendary Creature — Ape Goat",
@@ -3002,6 +3034,11 @@
   "cost": "{3}{U}{U}",
   "type": "Instant",
   "text": "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target spell."
+ },
+ "Forced Fruition": {
+  "cost": "{4}{U}{U}",
+  "type": "Enchantment",
+  "text": "Whenever an opponent casts a spell, that player draws seven cards."
  },
  "Foreboding Ruins": {
   "cost": "",
@@ -3888,6 +3925,11 @@
   "type": "Sorcery",
   "text": "You may discard a card or sacrifice a land. If you do, draw two cards.\nPlot {1}{R} (You may pay {1}{R} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)"
  },
+ "Hinterland Harbor": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you control a Forest or an Island.\n{T}: Add {G} or {U}."
+ },
  "Hit It!": {
   "cost": "{1}{R}{G}",
   "type": "Enchantment",
@@ -4207,6 +4249,13 @@
   "toughness": "3",
   "text": "If a triggered ability of a permanent you control but don't own triggers, that ability triggers an additional time."
  },
+ "Jace's Archivist": {
+  "cost": "{1}{U}{U}",
+  "type": "Creature — Vedalken Wizard",
+  "power": "2",
+  "toughness": "2",
+  "text": "{U}, {T}: Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way."
+ },
  "Jackdaw Savior": {
   "cost": "{2}{W}",
   "type": "Creature — Bird Cleric",
@@ -4423,6 +4472,11 @@
   "power": "1",
   "toughness": "1",
   "text": "When this creature enters, draw a card."
+ },
+ "Kindred Discovery": {
+  "cost": "{3}{U}{U}",
+  "type": "Enchantment",
+  "text": "As this enchantment enters, choose a creature type.\nWhenever a creature you control of the chosen type enters or attacks, draw a card."
  },
  "Knight of the White Orchid": {
   "cost": "{W}{W}",
@@ -5326,6 +5380,11 @@
   "type": "Land — Island",
   "text": "({T}: Add {U}.)\nThis land enters tapped unless you control three or more other Islands.\nWhen this land enters untapped, you may put target instant or sorcery card from your graveyard on top of your library."
  },
+ "Mystical Tutor": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top."
+ },
  "Naru Meha, Master Wizard": {
   "cost": "{2}{U}{U}",
   "type": "Legendary Creature — Human Wizard",
@@ -6061,6 +6120,13 @@
   "type": "Instant",
   "text": "Razorgrass Ambush deals 3 damage to target attacking or blocking creature. // Razorgrass Field  (Land): As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {W}."
  },
+ "Razorkin Needlehead": {
+  "cost": "{R}{R}",
+  "type": "Creature — Human Assassin",
+  "power": "2",
+  "toughness": "2",
+  "text": "This creature has first strike during your turn.\nWhenever an opponent draws a card, this creature deals 1 damage to them."
+ },
  "Razorlash Transmogrant": {
   "cost": "{2}",
   "type": "Artifact Creature — Zombie",
@@ -6159,6 +6225,11 @@
   "cost": "{2}{U}{R}",
   "type": "Instant",
   "text": "Counter target spell. You may cast a spell with equal or lesser mana value from your hand without paying its mana cost."
+ },
+ "Rejuvenating Springs": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you have two or more opponents.\n{T}: Add {G} or {U}."
  },
  "Relentless Assault": {
   "cost": "{2}{R}{R}",
@@ -7145,6 +7216,11 @@
   "type": "Basic Snow Land — Plains",
   "text": "({T}: Add {W}.)"
  },
+ "Sodden Verdure": {
+  "cost": "",
+  "type": "Land — Forest Island",
+  "text": "({T}: Add {G} or {U}.)\nThis land enters tapped unless you control two or more basic lands."
+ },
  "Sol Ring": {
   "cost": "{1}",
   "type": "Artifact",
@@ -7280,6 +7356,11 @@
   "toughness": "3",
   "text": "Flash\nFlying\nWhen this creature enters, exile target spell with mana value 4 or less.\nWhen this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost."
  },
+ "Spell Snare": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Counter target spell with mana value 2."
+ },
  "Spellskite": {
   "cost": "{2}",
   "type": "Artifact Creature — Phyrexian Horror",
@@ -7399,6 +7480,11 @@
   "cost": "{2}{R}",
   "type": "Sorcery",
   "text": "Choose one or both —\n• Target player discards any number of cards, then draws that many cards.\n• Steal the Show deals damage equal to the number of instant and sorcery cards in your graveyard to target creature or planeswalker."
+ },
+ "Steam Vents": {
+  "cost": "",
+  "type": "Land — Island Mountain",
+  "text": "({T}: Add {U} or {R}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
  },
  "Steel Golem": {
   "cost": "{3}",
@@ -7520,6 +7606,11 @@
   "cost": "{1}{B}{B}",
   "type": "Instant",
   "text": "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)\nUntil end of turn, creatures target player controls lose all abilities and have base power and toughness 0/2."
+ },
+ "Sulfur Falls": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you control an Island or a Mountain.\n{T}: Add {U} or {R}."
  },
  "Sulfurous Springs": {
   "cost": "",
@@ -8747,6 +8838,11 @@
   "type": "Sorcery",
   "text": "Suspend 4—{1}{R} (Rather than cast this card from your hand, pay {1}{R} and exile it with four time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.)\nEach player discards their hand, then draws seven cards."
  },
+ "Wheel of Fortune": {
+  "cost": "{2}{R}",
+  "type": "Sorcery",
+  "text": "Each player discards their hand, then draws seven cards."
+ },
  "Whiptongue Hydra": {
   "cost": "{5}{G}",
   "type": "Creature — Lizard Hydra",
@@ -8841,6 +8937,11 @@
   "type": "Sorcery",
   "text": "Choose creature or land. Reveal the top four cards of your library. Put all cards of the chosen type revealed this way into your hand and the rest into your graveyard."
  },
+ "Winds of Change": {
+  "cost": "{R}",
+  "type": "Sorcery",
+  "text": "Each player shuffles the cards from their hand into their library, then draws that many cards."
+ },
  "Winged Words": {
   "cost": "{2}{U}",
   "type": "Sorcery",
@@ -8932,6 +9033,11 @@
   "cost": "{2}{B}{B}",
   "type": "Sorcery",
   "text": "All creatures get -3/-3 until end of turn.\nYou may cast a spell with mana value 3 or less from your hand without paying its mana cost."
+ },
+ "Yavimaya Coast": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{T}: Add {G} or {U}. This land deals 1 damage to you."
  },
  "Yavimaya Steelcrusher": {
   "cost": "{1}{R}",

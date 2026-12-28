@@ -1555,7 +1555,8 @@ pub enum Fx {
     ChooseTwo { of: Vec<Vec<Fx>> },
     // --- xyris
     /// each player discards their hand, then draws n cards (without n: the greatest number that a player discarded)
-    WheelAll { #[serde(default)] n: Option<Num> },
+    /// (`shuffle`: the hand goes into the library instead)
+    WheelAll { #[serde(default)] n: Option<Num>, #[serde(default)] shuffle: bool },
     /// that player puts their hand on the bottom of their library and draws as many cards
     HandUnder { #[serde(default = "that_player")] who: Sel },
     /// (for a "miracle" trigger) the card just drawn may be cast for its `other` cost
@@ -1708,6 +1709,13 @@ pub enum Fx {
     NextHaste,
     /// exile the graveyards of any number of players
     EmptyGraves,
+    // --- brother
+    /// each player draws n cards, then discards n at random
+    Churn { n: i32 },
+    /// "that player" may draw up to two cards at the beginning of the next turn's upkeep
+    TheyDrawLater,
+    /// one mana of any colour: the one that lets the hand cast most
+    OneMana,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]

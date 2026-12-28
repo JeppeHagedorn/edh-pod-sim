@@ -6,6 +6,8 @@ use crate::say;
 
 /// A target that is tried out: so many of the likeliest.
 const TRIED: usize = 3;
+/// In `Game::draws`: this player may draw up to two cards (Arcane Denial).
+pub(super) const UP_TO_TWO: u8 = 0x80;
 
 impl Game {
     // ---- drawing
@@ -22,6 +24,17 @@ impl Game {
         let n = self.pl[p as usize].hand.len();
         if n > 0 { say!(self, "    {} discards {n}", self.name(p)) }
         self.discard_these(p, (0..n).collect())
+    }
+    /// These cards are shuffled into p's library.
+    fn shuffle_in(&mut self, p: u8, mut cards: Vec<CardId>) {
+        self.pl[p as usize].library.append(&mut cards);
+        self.shuffle_library(p);
+    }
+    /// Arcane Denial, in the upkeep after: none, one or two cards.
+    pub(super) fn draw_two(&mut self, p: u8) {
+        if !self.pl[p as usize].alive { return }
+        let n = self.choose_number(p, "Draw how many cards?", None, &[0, 1, 2], |g| 2 - g.try_each(p, 3, |g, k| { g.draw(p, 2 - k as i32); g.settle() }));
+        if n > 0 { say!(self, "    {} draws {n} (Arcane Denial)", self.name(p)); self.draw(p, n as i32) }
     }
     /// The players from the active one on, in turn order.
     fn in_order(&self) -> Vec<u8> {
@@ -285,7 +298,50 @@ impl Game {
     pub(super) fn apply_xyris(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
         match fx {
-            Fx::WheelAll { n } => {
+            Fx::WheelAll { shuffle: true, .. } => {
+                let all = self.in_order();
+                let mut k = vec![];
+                for &q in &all {
+                    let mut hand = self.unseen(q, |g| std::mem::take(&mut g.pl[q as usize].hand));
+                    self.call_home(q, &mut hand);
+                    k.push(hand.len() as i32);
+                    self.shuffle_in(q, hand);
+                }
+                for (q, n) in all.into_iter().zip(k) { say!(self, "    {} shuffles {n} cards into the library and draws {n}", self.name(q)); self.draw(q, n) }
+            }
+            Fx::Churn { n } => {
+                let all = self.in_order();
+                for &q in &all { say!(self, "    {} draws {n}", self.name(q)); self.draw(q, *n) }
+                // chosen first, discarded together
+                let of: Vec<(u8, Vec<usize>)> = all.into_iter().filter(|&q| self.pl[q as usize].alive).map(|q| {
+                    let h = self.pl[q as usize].hand.len();
+                    let mut v: Vec<usize> = (0..h).collect();
+                    self.rng.shuffle(&mut v);
+                    v.truncate(*n as usize);
+                    (q, v)
+                }).collect();
+                for (q, v) in of {
+                    self.discard_these(q, v);
+                }
+            }
+            Fx::OneMana => {
+                let mask = self.deck(me).colors;
+                let own: Vec<usize> = (0..5).filter(|k| mask >> k & 1 == 1).collect();
+                if own.is_empty() { self.pl[me as usize].pool[5] += 1; return }
+                let k = self.ask_by(me, "Add mana of which colour?", Some(c.src.card), own.len(), |_, k| Pick::Text(COLOUR_NAMES[own[k]].into()), |g| {
+                    let buys = |k: usize| {
+                        let mut h = g.probe();
+                        h.pl[me as usize].pool[own[k]] += 1;
+                        let all = h.castable(me);
+                        (all.iter().map(|&c| h.def(c).mv).sum::<i32>(), g.pl[me as usize].hand.iter().copied().chain(g.at_home(me).map(|x| x.1)).map(|c| (g.def(c).cost.c[own[k]] as i32 - g.pl[me as usize].pool[own[k]]).max(0)).sum::<i32>())
+                    };
+                    (0..own.len()).max_by_key(|&k| (buys(k), std::cmp::Reverse(k))).unwrap()
+                });
+                say!(self, "    adds {} mana", COLOUR_NAMES[own[k]]);
+                self.pl[me as usize].pool[own[k]] += 1;
+            }
+            Fx::TheyDrawLater => if self.pl[c.that as usize].alive { self.draws.push(c.that | UP_TO_TWO) },
+            Fx::WheelAll { n, .. } => {
                 let all = self.in_order();
                 let gone: Vec<i32> = all.iter().map(|&q| self.discard_hand(q)).collect();
                 let n = n.as_ref().map_or(gone.into_iter().max().unwrap_or(0), |n| self.num(n, c));
@@ -305,7 +361,9 @@ impl Game {
                 let Some(h) = at(self) else { return };
                 let a = Action::Cast(From::Hand(h), 1);
                 self.wondrous = true;
-                if !self.only_sorcery_timing(me) && self.may_cast(me, card, None) && self.choice_ok(me, card, From::Hand(h), 1) && self.can_pay(me, &self.spell_cost(me, card, From::Hand(h), 1), Some(&self.card_view(card, me)), 0) {
+                // (a person decides)
+                let waits = !self.is_human(me) && self.wheel_waits(me, &self.def(card).r.spell);
+                if !waits && !self.only_sorcery_timing(me) && self.may_cast(me, card, None) && self.choice_ok(me, card, From::Hand(h), 1) && self.can_pay(me, &self.spell_cost(me, card, From::Hand(h), 1), Some(&self.card_view(card, me)), 0) {
                     let title = self.titled(me, || format!("Cast {} for its miracle cost?", self.def(card).name));
                     if self.ask_each(me, &title, Some(card), 2, |_, k| no_yes(k), |g, k| if k == 1 { g.act(me, a) }) == 1 { self.act(me, a) }
                 }
@@ -384,6 +442,81 @@ impl Game {
     }
 
     // ---- the pilot
+    // --- brother
+    /// Everybody draws at once: a wheel, or a card for each player.
+    pub(crate) fn is_wheel(fx: &[Fx]) -> bool { matches!(fx.first(), Some(Fx::WheelAll { .. } | Fx::Churn { .. } | Fx::Draw { who: Sel::Players, .. })) }
+    /// A player whose commander lives on what the others draw keeps such a play until the commander is there: before, it only helps them.
+    /// Not if he can't come any more in reasonable time.
+    pub(crate) fn wheel_waits(&self, p: u8, fx: &'static [Fx]) -> bool {
+        if !self.any.feast || !Game::is_wheel(fx) || !self.lives_on_draws(p) { return false }
+        if self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.is_commander(m) && self.def(m.card).r.gorges) { return false }
+        !self.wheel_kills(p, fx) && !self.comes_late(p)
+    }
+    /// Is this wheel the end of an opponent, by what its cards cost them (Razorkin Needlehead, Cool but Rude)?
+    fn wheel_kills(&self, p: u8, fx: &'static [Fx]) -> bool {
+        let hurts = |m: &Perm| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.on, Ev::Draw | Ev::Discards) && matches!(t.fx.first(), Some(Fx::Damage { .. } | Fx::LoseLife { .. })));
+        if self.depth > 0 || !self.bf.iter().any(hurts) { return false }
+        let mut g = self.probe();
+        let v = g.card_view(g.deck(p).commander, p);
+        let mut c = g.ctx(p, v);
+        g.run(fx, &mut c);
+        g.settle();
+        g.pl[p as usize].alive && g.pl.iter().filter(|q| q.alive).count() < self.pl.iter().filter(|q| q.alive).count()
+    }
+    pub(crate) fn lives_on_draws(&self, p: u8) -> bool { self.def(self.deck(p).commander).r.gorges }
+    /// The same for a play (a person may make it all the same).
+    pub(crate) fn waits_for_lead(&self, p: u8, a: Action) -> bool {
+        match a {
+            Action::Ability(id, k, _) => self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| self.wheel_waits(p, &a.fx)),
+            _ => a.cast().and_then(|(f, _)| self.from_card(p, f)).is_some_and(|c| self.wheel_waits(p, &self.def(c).r.spell)),
+        }
+    }
+    /// The first of up to two plays after which the attack kills a player who otherwise lives: a bonus for all, or a permanent that brings one.
+    pub(crate) fn kill_line(&self, p: u8) -> Option<Action> {
+        if self.depth > 0 || self.playout || self.phase != Phase::Main1 || !self.lives_on_draws(p) || self.bf.len() > 160 { return None }
+        if self.bf.iter().filter(|m| m.ctrl == p && m.p > 0 && self.can_attack(m)).count() < 3 { return None }
+        let w = self.weights(p);
+        let after = |g: &Game| { let mut h = g.probe(); h.settle(); h.attack_now(); if h.over && h.pl[p as usize].alive { (0, 1e6) } else if !h.pl[p as usize].alive { (9, -1e6) } else { (h.pl.iter().filter(|q| q.alive).count(), h.score(p, &w)) } };
+        let (base, plain) = after(self);
+        let good = |g: &Game, a: Action| match a {
+            Action::Ability(id, k, _) => g.idx(id).and_then(|i| g.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Pump { to: Sel::Each(_), .. }))),
+            _ => a.cast().and_then(|(f, _)| g.from_card(p, f)).is_some_and(|c| { let d = g.def(c); d.r.overrun || d.types & PERMANENT != 0 && d.types & LAND == 0
+                && (!d.r.stat.is_empty() || d.r.trig.iter().any(|t| matches!(t.on, Ev::Attack | Ev::Enter)) || d.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Pump { to: Sel::Each(_), .. })))) || d.r.pick_one.iter().chain([&d.r.spell]).any(|x| matches!(x.first(), Some(Fx::Pump { to: Sel::Each(_), .. }))) }),
+        };
+        let mut best: Option<((usize, f32), Action)> = None;
+        for a in self.actions(p, false).into_iter().filter(|&a| good(self, a)).take(10) {
+            let mut g = self.probe();
+            g.act(p, a);
+            g.settle();
+            let mut v = after(&g);
+            if v.0 >= base && !g.over && g.pl[p as usize].alive {
+                for b in g.actions(p, false).into_iter().filter(|&b| good(&g, b)).take(6) {
+                    let mut h = g.probe();
+                    h.act(p, b);
+                    let x = after(&h);
+                    if x.0 < v.0 || x.0 == v.0 && x.1 > v.1 { v = x }
+                }
+            }
+            if v.0 < base && v.1 > plain && best.is_none_or(|(b, _)| v.0 < b.0 || v.0 == b.0 && v.1 > b.1) { best = Some((v, a)) }
+        }
+        best.map(|x| x.1)
+    }
+    /// In the end step before p's own turn: a card for the top of the library (Mystical Tutor) is a wheel then, or what else the turn needs. The trial only sees
+    /// one card less in hand.
+    pub(crate) fn tops_now(&self, p: u8, a: Action) -> f32 {
+        if self.opps(self.active).first() != Some(&p) || !self.lives_on_draws(p) || self.depth > 0 { return 0.0 }
+        let there = self.bf.iter().any(|m| m.ctrl == p && self.is_commander(m));
+        if !there { return 0.0 }
+        if a.cast().and_then(|(f, _)| self.from_card(p, f)).is_some_and(|c| matches!(self.def(c).r.spell.first(), Some(Fx::StackLibrary { .. }))) { 4.0 } else { 0.0 }
+    }
+    /// From the fifth round on, with two mana or more missing and no land in hand: the new cards may bring him sooner than waiting does.
+    fn comes_late(&self, p: u8) -> bool {
+        let q = &self.pl[p as usize];
+        let cost = self.def(self.deck(p).commander).mv + q.tax;
+        let mana: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p).map(|i| self.mana_at(i)).sum();
+        let lands = q.hand.iter().filter(|&&c| self.def(c).types & LAND != 0).count() as i32;
+        cost - mana > 1 && lands == 0 && self.turn > 4 * self.pl.len() as u32
+    }
     /// Cards that everybody draws are only worth something to a player who gains by what the others draw.
     pub(crate) fn feast(&self, p: u8) -> f32 {
         let eats = |c: CardId| self.def(c).r.gorges;

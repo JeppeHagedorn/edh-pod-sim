@@ -5399,6 +5399,8 @@ impl Game {
             | Fx::Bury { .. } | Fx::PartCards | Fx::SacrificeStrongest | Fx::DiscardOrBleed { .. } | Fx::SyphonHands | Fx::Rouse | Fx::SwipeFrom { .. } | Fx::ChooseTwo { .. } => self.apply_magar(fx, c),
             // --- xyris
             Fx::WheelAll { .. } | Fx::HandUnder { .. } | Fx::Miracle | Fx::AimTrick { .. } | Fx::Freeze { .. } | Fx::BreakStandstill { .. } | Fx::TwoSlip | Fx::ReturnHusk | Fx::Fuel { .. } => self.apply_xyris(fx, c),
+            // --- brother
+            Fx::Churn { .. } | Fx::TheyDrawLater | Fx::OneMana => self.apply_xyris(fx, c),
             // --- alena
             Fx::Cascade | Fx::Discover { .. } | Fx::CubeCast { .. } | Fx::FetchPair { .. } | Fx::AttackingTop { .. } | Fx::RevealAttacking | Fx::FightIt { .. } | Fx::SpillLand { .. }
             | Fx::HordeBonus | Fx::Follow | Fx::WakeCombat | Fx::SowLands { .. } | Fx::SurgeOn | Fx::PairUp | Fx::MoveShield | Fx::Tribute { .. } | Fx::FoeKnown | Fx::ShuffleSelf => self.apply_alena(fx, c),

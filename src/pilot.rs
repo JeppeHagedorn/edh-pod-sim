@@ -1267,6 +1267,8 @@ impl Game {
                     Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(), _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
                 if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0)) || !useful || (instant && a.sorcery) { continue }
+                // --- brother
+                if self.any.feast && !full && self.wheel_waits(p, &a.fx) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=if full { MOST } else { 8 }).collect() }
                 if a.cost.ex { xs = (1..=q.energy.min(if full { 60 } else { 12 })).collect() }
@@ -1766,6 +1768,8 @@ impl Game {
                 self.act(p, a);
                 continue;
             }
+            // --- brother
+            if self.any.feast { if let Some(a) = self.kill_line(p) { self.act(p, a); continue } }
             if self.any.notes && !searches { if let Some(a) = self.strike_line(p) { self.act(p, a); continue } }
             let mut r = self.ranked(p, acts);
             if let Some((a, false)) = ahead { if let Some(x) = r.iter_mut().find(|x| x.1 == a) { x.0 += 6.0 } r.sort_by(|a, b| b.0.total_cmp(&a.0)); }
@@ -1912,6 +1916,8 @@ impl Game {
                 if self.any.voltron { acts.retain(|&a| self.patience(p, a).is_none()) }
                 acts.retain(|&a| !self.grave_waits(p, a));
                 let mut r = self.ranked(p, acts);
+                // --- brother
+                if self.any.feast { for x in &mut r { x.0 += self.tops_now(p, x.1) } r.sort_by(|a, b| b.0.total_cmp(&a.0)) }
                 if self.opps(self.active).first() != Some(&p) { self.save_for_end_step(p, &mut r, EPS) }
                 let a = r.first().filter(|x| x.0 > EPS).map_or(Action::Pass, |x| x.1);
                 let a = self.second_end(p, &r, a);

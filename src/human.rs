@@ -1058,6 +1058,8 @@ impl Game {
         self.keep_for_loop(p, &mut acts);
         self.no_idle_gift(p, &mut acts);
         self.sash_stays_free(p, &mut acts);
+        // --- brother
+        if self.any.feast { acts.retain(|&a| !self.waits_for_lead(p, a)) }
         // (an Equipment that costs nothing to move could go to and fro for ever)
         if let Some(h) = &self.human { acts.retain(|a| !matches!(a, Action::Equip(e, _) if h.moved.iter().filter(|x| *x == e).count() >= 3)) }
         if acts.is_empty() { return None }
@@ -1065,6 +1067,8 @@ impl Game {
         if let Some(a) = self.silence_first(p) { if acts.contains(&a) { return Some(a) } }
         // the last steps of a combo that wins
         if let Some((a, true)) = self.last_steps(p) { if acts.contains(&a) { return Some(a) } }
+        // --- brother
+        if self.any.feast { if let Some(a) = self.kill_line(p).filter(|a| acts.contains(a)) { return Some(a) } }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
         if self.any.aims { self.keep_loot(p, &mut r) }
