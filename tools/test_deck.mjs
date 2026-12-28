@@ -1,6 +1,6 @@
 // node tools/test_deck.mjs: lists as people paste them, broken ones too, against the library (web/deck.js, data/library).
 import assert from "node:assert/strict"; import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath } from "node:url";
-import { library } from "./deck.mjs"; import { build, demands, file, key, listed, read, slug } from "../web/deck.js";
+import { library } from "./deck.mjs"; import { MOST_BLANKS, build, demands, file, key, listed, misleads, read, slug } from "../web/deck.js";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), lib = library(), json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 let n = 0; const test = (name, f) => { f(); n++; };
 const SAI = json("data/decks/sai.json"), rest = Object.entries(SAI.cards), says = (d) => d.problems.map((p) => p.text).join(" | ");
@@ -102,6 +102,18 @@ test("pairs that may be a combo are asked about, never counted", () => { const d
 test("what the owners of the page's decks mean is not what a stranger means", () => { const d = build(lib, "Commander\n1 The Ur-Dragon\n\nDeck\n1 Repercussion\n1 Blasphemous Act\n97 Mountain"), r = demands(lib, d); assert.equal(r.floor, 1); assert.match(r.ask.join(), /if meant as a combo: Repercussion \+ Blasphemous Act/); });
 test("extra turns, also as a card's second paragraph", () => { for (const n of ["Temporal Trespass", "Temporal Extortion", "Alchemist's Gambit", "Seedtime", "Twice Upon a Time", "Time Warp"]) assert.equal(lib.card(n).about.x, 1, n); assert.equal(demands(lib, build(lib, "Commander\n1 The Ur-Dragon\n\nDeck\n1 Time Warp\n1 Temporal Trespass\n97 Island")).floor, 4); });
 test("the lists that the page offers", () => { const l = fs.readdirSync(path.join(root, "data/lists")); assert.equal(l.length, 6); for (const f of l) { const d = build(lib, fs.readFileSync(path.join(root, "data/lists", f), "utf8")); assert.equal(says(d), "", f); assert.equal(d.size, 100, f); assert.ok(d.name && !d.guess && !d.odd.length, f); } });
+test("a commander that is a blank, or more than ten blanks: no win rate", () => {
+  const dead = Object.keys(lib.blanks).filter((n) => !lib.blanks[n][4] && !/Land/.test(lib.blanks[n][1]) && !lib.blanks[n][5]?.c), lead = Object.keys(lib.blanks).find((n) => lib.card(n).about.c && !lib.card(n).about.p);
+  const d = (c, k) => build(lib, `Commander\n1 ${c}\n\nDeck\n${dead.slice(0, k).map((n) => `1 ${n}`).join("\n")}\n${99 - k} Wastes`), of = (c, k) => { const x = d(c, k); assert.equal(x.size, 100); return misleads(x); };
+  assert.equal(MOST_BLANKS, 10);
+  for (const k of [0, 1, 10]) assert.equal(of(SAI.commander, k), "", `${k} blanks`);
+  assert.equal(of(SAI.commander, 11), "11 of its 100 cards are blanks here");
+  assert.equal(of(lead, 0), `its commander, ${lead}, is a blank here`); assert.equal(of(lead, 1), `its commander, ${lead}, is a blank here, and 1 other card is too`); assert.equal(of(lead, 12), `its commander, ${lead}, is a blank here, and 12 other cards are too`);
+  // partners; the words are the same for a deck of the page, where the blanks have another name, and a deck without any is never meant
+  const two = { commander: "A", partner: "B", size: 100 }; assert.equal(misleads({ ...two, hollow: ["B"], blanks: { n: 1 } }), "one of its commanders, B, is a blank here"); assert.equal(misleads({ ...two, hollow: ["A", "B"], blanks: { n: 5 } }), "both commanders, A and B, are blanks here, and 3 other cards are too");
+  const x = d(SAI.commander, 11); assert.equal(misleads({ size: x.size, hollow: x.hollow, blanks: x.blank }), misleads(x)); assert.equal(misleads(SAI), "");
+});
+test("a list may name its bracket", () => { const b = (t) => build(lib, `Name = X\n${t}\n\nCommander\n1 ${SAI.commander}\n\nDeck\n99 Island`); assert.equal(b("Bracket = 4").bracket, 4); assert.equal(b("Bracket: 2").bracket, 2); assert.equal(b("").bracket, 0); assert.equal(b("Bracket = 9").bracket, 0); assert.equal(build(lib, fs.readFileSync(path.join(root, "data/lists/5-xyris.txt"), "utf8")).bracket, 4); });
 const exe = ["target/release/podsim", "target/quick/podsim"].map((x) => path.join(root, x)).find((x) => fs.existsSync(x));
 if (exe) test("an added deck plays, and the others' games stay the same with it loaded", () => {
   const d = build(lib, "Commander\n1 Hazel of the Rootbloom\n\nDeck\n1 Chatterfang, Squirrel General\n1 Academy Manufactor\n1 Explore\n1 Deep Forest Hermit\n1 Moonstone Eulogist\n1 Raging Ravine\n40 Forest\n53 Swamp"), t = JSON.stringify(file(lib, d));

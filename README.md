@@ -37,7 +37,7 @@ Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar and Vren in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -160,7 +160,7 @@ refused most: numbers that the engine doesn't count, conditions on filters, effe
 ## Any deck
 On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
 many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`: the four Bloomburrow
-Commander precons, Xyris and Ivy); they aren't among the decks of the page, because five of the six commanders are still blanks. The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
+Commander precons, Xyris and Ivy); they aren't among the decks of the page, because five of the six commanders are still blanks. A list can name its bracket (`Bracket = 4` above it, as Xyris's does: the owner's word). The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
 pod, a game to watch, a seat. It stays in the browser (localStorage); a link holds the whole deck. There is no server.
 ```
 node tools/deck.mjs list.txt --out my.json           # the same on the command line
@@ -177,6 +177,11 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
 its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
+
+**No win rate for a deck that is mostly not there.** When its commander is a blank, or more than 10 of its cards are, the page gives no win rate for that deck by itself, in the form, on the deck's page, in
+the lobby (where it can't be backed for points either) and in Odds. It says why, and "Show it anyway" shows the number with the remark. Measured: decks whose unknown cards were made blanks fell from 24% to 6% of
+their games on average, and the order among them was lost, so such a number says nothing about the deck, not even whether it is better than another. The other decks of its pod or ranking keep their
+numbers with a word that they are off, too: they play against a deck that is weaker than the real one. Watching and playing such a deck is always possible.
 ```
 python3 tools/library.py --forge ../forge            # makes the library again (1-3 minutes); says what is new, changed or lost (--diff: only says it)
 node tools/fuzz_library.mjs                          # random decks of converted cards: does one stop the engine?
