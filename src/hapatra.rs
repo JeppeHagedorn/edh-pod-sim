@@ -262,7 +262,7 @@ impl Game {
         q == me
     }
     /// The likely targets for n -1/-1 counters: what of the opponents' it kills or hurts most, then our own cheap ones and those it helps.
-    fn wane_targets(&self, me: u8, n: i32, f: &Filter, c: &Ctx) -> Vec<u32> {
+    pub(super) fn wane_targets(&self, me: u8, n: i32, f: &Filter, c: &Ctx) -> Vec<u32> {
         let w = self.weights(me);
         let ok = |i: &usize| self.fits_at(f, *i, me, c.src.id) && self.targetable(*i, me) && !self.safe_from(*i, &c.src) && !c.used.contains(&self.bf[*i].id) && self.bf[*i].tprot & c.src.colors == 0;
         let all: Vec<usize> = (0..self.bf.len()).filter(ok).collect();

@@ -443,6 +443,8 @@ impl Game {
                 go(self, k);
             }
             Fx::Retarget => {
+                // --- axonil
+                if let Some(b) = self.bending.take() { return self.bend_to(me, b) }
                 let Some((_, mut all)) = self.other_targets(me) else { return };
                 let s = *self.stack.last().unwrap();
                 all.retain(|&x| x & PLAYER != 0 || self.idx(x).is_some_and(|i| self.targetable(i, s.ctrl)));

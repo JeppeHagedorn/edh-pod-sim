@@ -1789,6 +1789,7 @@ impl Game {
             self.save_for_end_step(p, &mut r, EPS);
             // --- axonil
             if self.any.burn {
+                self.hold_back(p, &mut r);
                 self.pings_last(p, &mut r, EPS);
                 if let Some(a) = self.fury(p, &r) { self.act(p, a); continue }
             }
@@ -1927,7 +1928,7 @@ impl Game {
                 if self.any.voltron { acts.retain(|&a| self.patience(p, a).is_none()) }
                 acts.retain(|&a| !self.grave_waits(p, a));
                 let mut r = self.ranked(p, acts);
-                if self.opps(self.active).first() != Some(&p) { self.save_for_end_step(p, &mut r, EPS) }
+                if self.opps(self.active).first() != Some(&p) { self.save_for_end_step(p, &mut r, EPS); self.hold_back(p, &mut r) }
                 let a = r.first().filter(|x| x.0 > EPS).map_or(Action::Pass, |x| x.1);
                 let a = self.second_end(p, &r, a);
                 if a == Action::Pass { break }

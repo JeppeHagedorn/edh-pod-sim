@@ -131,7 +131,10 @@ impl Game {
         let mut c = self.ctx(p, View { from_hand, ..self.card_view(card, p) });
         c.x = x;
         self.buries = d.r.buries;
+        // --- axonil (a target that `copy_window` hasn't seen)
+        self.bendable = self.any.burn && self.force.is_none() && !axonil::seen_before(&d.r.spell) && !d.r.split_second;
         self.run(&d.r.spell, &mut c);
+        self.bendable = false;
         self.buries = false;
         self.run_modes(card, &mut c);
         let d_back = d.r.shuffled_back;
@@ -259,7 +262,11 @@ impl Game {
         // the target its controller chooses
         let mut c = self.ctx(s.ctrl, self.card_view(s.card, s.ctrl));
         c.x = s.x;
-        let others = |f: &Filter, first: u32| -> Vec<u32> { let all = f.anyones(); (0..self.bf.len()).filter(|&i| self.bf[i].id != first && self.targetable(i, me) && self.fits(&all, &self.view(i), me, 0)).map(|i| self.bf[i].id).collect() };
+        let others = |f: &Filter, first: u32| -> Vec<u32> {
+            // --- axonil (what the spell itself allows)
+            if self.led_by_heat(me) { return self.targets_of(f, s.ctrl, &c).into_iter().filter(|&x| x != first).collect() }
+            let all = f.anyones(); (0..self.bf.len()).filter(|&i| self.bf[i].id != first && self.targetable(i, me) && self.fits(&all, &self.view(i), me, 0)).map(|i| self.bf[i].id).collect()
+        };
         if let Some((f, own, fx)) = aim {
             let first = s.target.or_else(|| self.aim_first(f, own, fx, &c))?;
             return Some((first, others(f, first)));

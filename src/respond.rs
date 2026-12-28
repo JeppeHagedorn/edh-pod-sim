@@ -686,7 +686,7 @@ impl Game {
                 if v.iter().any(opens) { v } else { vec![] }
             }, |g, acts| {
                 let mut r = g.ranked(p, g.brief(p, acts).into_iter().filter(|&a| !g.later_card(p, a) && g.patience(p, a).is_none()).collect());
-                if !last { g.save_for_end_step(p, &mut r, 0.05) }
+                if !last { g.save_for_end_step(p, &mut r, 0.05); g.hold_back(p, &mut r) }
                 r.first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1)
             });
             let Some(a) = a else { return };

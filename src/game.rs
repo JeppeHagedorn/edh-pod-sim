@@ -932,6 +932,11 @@ pub struct Game {
     /// lands tapped for mana hurt (1: only nonbasic ones), some lands make more mana (both derived)
     pub(crate) barbed: u8,
     pub(crate) lensed: bool,
+    /// what runs next is a whole ability or spell, whose one target can be changed (Bolt Bend)
+    pub(super) bendable: bool,
+    /// the targets that such a spell may change it to, and what it has become
+    pub(super) bending: Option<axonil::Bend>,
+    pub(super) bent: Option<u32>,
     /// no mana was spent on the spell that is being cast
     unpaid: bool,
     /// Opal Palace's mana is in the commander that is being cast: so many counters more
@@ -1150,7 +1155,7 @@ impl Game {
             // --- vren
             vanish: [0; 4], leaving: [0; 4], leaves_late: false, bare: false, rung: false, in_end: false, veiling: false, delayed: 0,
             // --- axonil
-            barbed: 0, lensed: false, unpaid: false, crown: 0,
+            barbed: 0, lensed: false, unpaid: false, crown: 0, bendable: false, bending: None, bent: None,
         }
     }
     /// Turns k random cards of p's library that are among `cut` into random ones of `add`, in place: the shuffle stays the same,
@@ -1198,7 +1203,7 @@ impl Game {
             // --- vren
             vanish: self.vanish, leaving: self.leaving, leaves_late: self.leaves_late, bare: self.bare, rung: self.rung, in_end: self.in_end, veiling: self.veiling, delayed: 0,
             // --- axonil
-            barbed: self.barbed, lensed: self.lensed, unpaid: self.unpaid, crown: 0,
+            barbed: self.barbed, lensed: self.lensed, unpaid: self.unpaid, crown: 0, bendable: false, bending: None, bent: None,
         }
     }
     pub fn def(&self, c: CardId) -> &'static Card {
@@ -3327,6 +3332,8 @@ impl Game {
             }
             self.copy_trigger_window(&q, &t.fx);
             if self.seated() && self.turns_down(&t.fx, &c) { continue }
+            // --- axonil
+            self.bendable = self.any.burn;
             self.run(&t.fx, &mut c);
             // (the targets of a trigger that was copied without end: for that trigger only)
             self.flick_only = None;
@@ -3867,8 +3874,12 @@ impl Game {
         }
     }
     pub fn run(&mut self, fxs: &'static [Fx], c: &mut Ctx) {
+        // --- axonil
+        let open = std::mem::take(&mut self.bendable) && axonil::one_target(fxs);
         for fx in fxs {
             if self.over { return }
+            // --- axonil
+            if open && axonil::aims(fx) { if self.run_bent(fx, c) { return } continue }
             let was = self.src_of.replace((c.src.colors, c.src.types));
             self.apply(fx, c);
             self.src_of = was;
@@ -5906,6 +5917,8 @@ impl Game {
                 if ab.charge_x { self.bf[i].charge -= x }
                 if !self.pay_extra(p, ab, v, if (ab.sac_f.is_some() || ab.station) && !ab.cost.ex { x } else { 0 }, &mut c) { return self.settle() }
                 if ab.sac { if let Some(i) = self.idx(id) { self.leave(i, How::Sacrifice) } }
+                // --- axonil
+                self.bendable = self.any.burn;
                 self.run(&ab.fx, &mut c);
             }
             Action::GyAbility(g, k) => {
@@ -5921,6 +5934,8 @@ impl Game {
                 if ab.exile_self { self.pl[p as usize].gy.remove(g); self.pl[p as usize].gone.push(card); self.hoarded(p) }
                 let mut c = self.ctx(p, v);
                 self.pay_extra(p, ab, v, 0, &mut c);
+                // --- axonil
+                self.bendable = self.any.burn;
                 self.run(&ab.fx, &mut c);
             }
             Action::HandAbility(h, k) => {
@@ -5948,6 +5963,8 @@ impl Game {
                     self.discarded(p, card);
                 }
                 let mut c = self.ctx(p, v);
+                // --- axonil
+                self.bendable = self.any.burn;
                 self.run(&ab.fx, &mut c);
             }
             Action::Equip(e, t) => {

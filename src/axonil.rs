@@ -1,6 +1,8 @@
 //! Ojer Axonil and what burns with him: red damage raised to his power, the Temple he comes back as, lands that hurt when they are tapped for
 //! mana, cards exiled by damage, a stop to all life gain. A child module of game.rs.
 use super::*;
+use crate::human::Pick;
+use crate::pilot::Target;
 use crate::say;
 
 impl Game {
@@ -410,7 +412,9 @@ impl Game {
         let w = self.weights(p);
         let base = self.score(p, &w);
         let gain = |c: CardId| r.iter().filter(|x| x.1.cast().and_then(|(f, _)| self.from_card(p, f)) == Some(c)).map(|x| x.0).fold(0.0, f32::max);
-        let worth = |end: &Game| if !end.pl[p as usize].alive { f32::MIN } else if end.over { 1e6 } else { end.score(p, &w) - base + end.still_buys(p, &gain) };
+        // (mana kept for Bolt Bend: what it is worth, lost with a line that spends it)
+        let worth = |end: &Game| if !end.pl[p as usize].alive { f32::MIN } else if end.over { 1e6 } else { end.score(p, &w) - base + end.still_buys(p, &gain) - self.laid_bare(p, end) };
+        let ways: &[bool] = if self.holds_bend(p) { &[false, true] } else { &[false] };
         let mut top: Option<(f32, Action)> = None;
         let mut starts: Vec<(Option<Action>, Game)> = vec![(None, self.probe())];
         for a in self.kindlers(p) {
@@ -422,11 +426,13 @@ impl Game {
         }
         for (mut first, mut start) in starts {
             for _ in 0..=if deadly { 2 * PUMPS } else { PUMPS } {
-                let (end, line) = start.burn_down(p);
-                if let Some(a) = first.or(line.first().copied()) {
-                    let v = worth(&end).max(if end.over { f32::MIN } else { end.finish(p).map_or(f32::MIN, |g| worth(&g)) });
-                    if v >= 1e6 { return Some(a) }
-                    if top.is_none_or(|t| v > t.0) { top = Some((v, a)) }
+                for &keep in ways {
+                    let (end, line) = start.burn_down(p, keep);
+                    if let Some(a) = first.or(line.first().copied()) {
+                        let v = worth(&end).max(if end.over { f32::MIN } else { end.finish(p, keep).map_or(f32::MIN, |g| worth(&g)) });
+                        if v >= 1e6 { return Some(a) }
+                        if top.is_none_or(|t| v > t.0) { top = Some((v, a)) }
+                    }
                 }
                 // the play that raises his power the most, cheapest first
                 let Some((a, g)) = start.stronger(p) else { break };
@@ -437,7 +443,7 @@ impl Game {
         let (v, a) = top?;
         let best = r.first().filter(|x| x.0 > 0.0);
         // what the pilot would do instead, and then all the burning that is left
-        let ends = |g: Game| if g.over { worth(&g) } else { let g = g.burn_down(p).0; worth(&g).max(if g.over { f32::MIN } else { g.finish(p).map_or(f32::MIN, |g| worth(&g)) }) };
+        let ends = |g: Game| if g.over { worth(&g) } else { ways.iter().map(|&keep| { let g = g.burn_down(p, keep).0; worth(&g).max(if g.over { f32::MIN } else { g.finish(p, keep).map_or(f32::MIN, |g| worth(&g)) }) }).fold(f32::MIN, f32::max) };
         let other = match best {
             Some(&(_, b)) => { let mut g = self.probe(); g.act(p, b); g.settle(); ends(g).max(0.0) }
             None => 0.0,
@@ -492,7 +498,7 @@ impl Game {
         out
     }
     /// On a copy: the attack after the burning, if it takes somebody out, and what burns after it (Neheb's mana).
-    fn finish(&self, p: u8) -> Option<Game> {
+    fn finish(&self, p: u8, keep: bool) -> Option<Game> {
         if !self.attack_ahead() { return None }
         let w = self.weights(p);
         self.last_blows(p).into_iter().filter_map(|o| {
@@ -504,7 +510,7 @@ impl Game {
             if !g.over && g.pl[p as usize].alive {
                 g.phase = Phase::Main2;
                 if self.db.hot.iter().any(|h| h.trig_mask & 1 << Ev::Main2 as u32 != 0) { g.after_combat() }
-                g = g.burn_down(p).0;
+                g = g.burn_down(p, keep).0;
             }
             Some((if g.over { 1e6 } else { g.score(p, &w) }, g))
         }).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
@@ -595,9 +601,10 @@ impl Game {
         }
         None
     }
-    /// On a copy: everything that deals damage, the most for its mana first. The end, and the way there.
-    fn burn_down(&self, p: u8) -> (Game, Vec<Action>) {
+    /// On a copy: everything that deals damage, the most for its mana first. The end, and the way there. `keep`: the mana for Bolt Bend stays.
+    fn burn_down(&self, p: u8, keep: bool) -> (Game, Vec<Action>) {
         let mut g = self.probe();
+        let keep = keep && g.can_bend(p);
         let mut line = vec![];
         while line.len() < LINE && !g.over && g.pl[p as usize].alive {
             let (life, mana) = (g.others_life(p), g.mana_available(p));
@@ -611,7 +618,7 @@ impl Game {
                 let mut h = g.probe();
                 h.act(p, a);
                 h.settle();
-                if !h.pl[p as usize].alive { continue }
+                if !h.pl[p as usize].alive || keep && !h.over && !h.can_bend(p) { continue }
                 let hit = life - h.others_life(p);
                 let v = if h.over { 1e6 } else { hit as f32 / ((mana - h.mana_available(p)).max(0) as f32 + 0.3) };
                 if hit > 0 && best.as_ref().is_none_or(|b| v > b.0) { best = Some((v, a, h)) }
@@ -633,5 +640,207 @@ impl Game {
             Action::Cycle(_) => true,
             _ => false
         }
+    }
+}
+
+// ---- Bolt Bend and Redirect Lightning
+/// A spell or ability with one target that is about to happen, for the spell that changes it.
+#[derive(Clone)]
+pub struct Bend {
+    /// what else it may target
+    of: Vec<u32>,
+    /// the pilot's choice
+    best: u32,
+    about: CardId,
+}
+/// Has this effect a target that can be told and changed (alone, or in one of its modes)?
+pub(super) fn aims(fx: &Fx) -> bool {
+    match fx {
+        Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { .. } | Fx::Wane { .. } | Fx::HitPlayer { .. } => true,
+        Fx::Choose { of, .. } => of.iter().flatten().any(aims),
+        Fx::If { then, other, .. } => then.iter().chain(other).any(aims),
+        _ => false,
+    }
+}
+pub(crate) fn one_target(fxs: &[Fx]) -> bool { fxs.iter().filter(|f| aims(f)).count() == 1 }
+/// Is this a spell whose target `other_targets` tells, so that `copy_window` has been open for it?
+pub(super) fn seen_before(fxs: &[Fx]) -> bool {
+    fxs.iter().filter(|f| matches!(f, Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { may: false, .. })).count() == 1
+}
+/// What the mana for a Bend is worth to the pilot, in points, if an answer to Ojer Axonil is sure to come before its next turn.
+const HOLD: f32 = 3.0;
+
+impl Game {
+    /// p's ways to change a target now.
+    pub(super) fn bends(&self, p: u8) -> Vec<Action> {
+        if !self.led_by_heat(p) { return vec![] }
+        let h = &self.pl[p as usize].hand;
+        (0..h.len()).filter(|&k| self.def(h[k]).types & INSTANT != 0 && matches!(self.def(h[k]).r.spell.first(), Some(Fx::Retarget)))
+            .flat_map(|k| [0, 1].map(|x| Action::Cast(From::Hand(k), x)))
+            .filter(|&a| (a.cast().is_some_and(|c| c.1 == 0) || a.cast().and_then(|c| self.from_card(p, c.0)).is_some_and(|c| self.def(c).r.other.is_some())) && self.legal(p, a)).collect()
+    }
+    pub(crate) fn can_bend(&self, p: u8) -> bool { !self.bends(p).is_empty() }
+    /// Permanents that a spell or ability of `by`'s with this filter may target.
+    pub(super) fn targets_of(&self, f: &Filter, by: u8, c: &Ctx) -> Vec<u32> {
+        let f = self.allowed(f, c.src.card);
+        (0..self.bf.len()).filter(|&i| self.bf[i].tprot & c.src.colors == 0 && !c.used.contains(&self.bf[i].id) && self.targetable(i, by) && self.fits_at(&f, i, by, c.src.id)).map(|i| self.bf[i].id).collect()
+    }
+    /// The target that this effect's controller chooses, None if it has none (or it can't be told before it happens).
+    fn first_target(&mut self, fx: &'static Fx, c: &Ctx) -> Option<u32> {
+        let (me, person) = (c.ctrl, self.is_human(c.ctrl));
+        let id = |g: &Game, i: usize| g.bf[i].id;
+        match fx {
+            Fx::Damage { n, to, .. } => { let n = self.num(n, c); if n <= 0 { return None } self.aim_damage(to, n, c.src.kw & DEATHTOUCH != 0, c).map(|t| match t { Target::Player(q) => PLAYER | q as u32, Target::Perm(i) => id(self, i) }) }
+            Fx::Remove { how, to } => self.aim_removal(to, *how, c).map(|i| id(self, i)),
+            Fx::HitPlayer { .. } | Fx::Aim { .. } | Fx::Wane { .. } if person => None,
+            Fx::HitPlayer { .. } => {
+                // (the choice is made where it happens: on a copy)
+                let mut g = self.probe();
+                let life: Vec<i32> = g.pl.iter().map(|q| q.life).collect();
+                g.apply(fx, &mut Game::again(c));
+                (0..life.len()).find(|&q| g.pl[q].life < life[q]).map(|q| PLAYER | q as u32)
+            }
+            Fx::Aim { f, own, may, fx } => {
+                let (few, again) = self.aims_again(f, *own, fx, c);
+                few.get(self.try_each(me, few.len() + *may as usize, |g, k| if let Some(&x) = few.get(k) { g.aim_trial(x, fx, c, again) })).copied()
+            }
+            Fx::Wane { n, f, may } if self.wane_to.is_none() => {
+                let n = self.num(n, c);
+                if n <= 0 { return None }
+                let few = self.wane_targets(me, n, f, c);
+                few.get(self.try_each(me, few.len() + *may as usize, |g, k| if let Some(i) = few.get(k).and_then(|&x| g.idx(x)) { g.put_minus(i, n, me) })).copied()
+            }
+            _ => None,
+        }
+    }
+    /// What else it may target.
+    fn elsewhere(&self, fx: &Fx, c: &Ctx, at: u32) -> Vec<u32> {
+        let p = c.ctrl;
+        let players = |own: bool| -> Vec<u32> { (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive && (q == p && own || q != p && self.open_to(q, p))).map(|q| PLAYER | q as u32).collect() };
+        let mut v = match fx {
+            Fx::Damage { to: Sel::AnyTarget, .. } => {
+                let mut v = players(true);
+                v.extend((0..self.bf.len()).filter(|&i| self.bf[i].types & (CREATURE | PLANESWALKER) != 0 && self.bf[i].tprot & c.src.colors == 0 && self.targetable(i, p)).map(|i| self.bf[i].id));
+                v
+            }
+            Fx::Damage { to: Sel::Target(f), .. } | Fx::Remove { to: Sel::Target(f), .. } | Fx::Aim { f, .. } | Fx::Wane { f, .. } => self.targets_of(f, p, c),
+            Fx::HitPlayer { .. } => players(!self.def(c.src.card).text.contains("target opponent")),
+            _ => vec![],
+        };
+        v.retain(|&x| x != at);
+        v
+    }
+    fn aim_it(&mut self, fx: &Fx, at: Option<u32>) { if let Fx::Wane { .. } = fx { self.wane_to = at } else { self.force = at } }
+    /// The one effect of a spell or ability that has a target: who can change that target may do so, then it happens. Did it all end here?
+    pub(super) fn run_bent(&mut self, fx: &'static Fx, c: &mut Ctx) -> bool {
+        let deep = matches!(fx, Fx::Choose { .. } | Fx::If { .. });
+        let at = if deep || self.depth > 0 || self.force.is_some() || self.split_second() { None } else { self.bend_window(fx, c) };
+        if self.over || self.depth == 0 && !self.pl[c.ctrl as usize].alive { return true }
+        if at.is_some() { self.aim_it(fx, at) }
+        self.bendable = deep;
+        let was = self.src_of.replace((c.src.colors, c.src.types));
+        self.apply(fx, c);
+        self.src_of = was;
+        self.bendable = false;
+        if at.is_some() { self.aim_it(fx, None) }
+        self.refresh();
+        std::mem::take(&mut self.pl[c.ctrl as usize].no_target)
+    }
+    /// The target, if somebody was asked or has changed it.
+    fn bend_window(&mut self, fx: &'static Fx, c: &Ctx) -> Option<u32> {
+        let who: Vec<u8> = self.opps(c.ctrl).into_iter().filter(|&q| self.can_bend(q)).collect();
+        if who.is_empty() { return None }
+        let first = self.first_target(fx, c)?;
+        let mut at = first;
+        for q in who {
+            let (acts, of) = (self.bends(q), self.elsewhere(fx, c, at));
+            if acts.is_empty() || of.is_empty() || self.over { continue }
+            let found = self.best_bend(q, fx, c, at, &of, &acts);
+            let a = if self.is_human(q) {
+                let to = if at & PLAYER != 0 { let o = (at & !PLAYER) as u8; if o == q { "you".into() } else { self.name(o) } } else { let i = self.idx(at)?; let o = self.bf[i].ctrl; format!("{}{}", if o == q { "your ".into() } else { format!("{}'s ", self.name(o)) }, self.def(self.bf[i].card).name) };
+                let title = format!("{}'s {} is aimed at {to}", self.name(c.ctrl), self.def(c.src.card).name);
+                let mine = if at & PLAYER != 0 { (at & !PLAYER) as u8 == q } else { self.idx(at).is_some_and(|i| self.bf[i].ctrl == q) };
+                self.human_answer(q, &title, Some(c.src.card), mine, |_| acts, |_, _| found.filter(|x| x.0).map_or(Action::Pass, |x| x.1))
+            } else { found.filter(|x| x.0).map(|x| x.1) };
+            let Some(a) = a else { continue };
+            say!(self, "  {} responds to {}:", self.name(q), self.def(c.src.card).name);
+            // (what else waits is under it)
+            let below = std::mem::take(&mut self.queue);
+            let best = found.map_or(of[0], |x| x.2);
+            (self.bending, self.bent) = (Some(Bend { of, best, about: c.src.card }), None);
+            self.act(q, a);
+            self.bending = None;
+            self.queue.splice(0..0, below);
+            if let Some(t) = self.bent.take() { at = t }
+        }
+        (at != first || self.is_human(c.ctrl)).then_some(at)
+    }
+    /// q's best way to change it: is it worth it, the play, the new target.
+    fn best_bend(&self, q: u8, fx: &'static Fx, c: &Ctx, at: u32, of: &[u32], acts: &[Action]) -> Option<(bool, Action, u32)> {
+        let w = self.weights(q);
+        let ends = |mut g: Game, t: u32| {
+            if g.over { return g.score(q, &w) }
+            g.aim_it(fx, Some(t));
+            g.apply(fx, &mut Game::again(c));
+            g.aim_it(fx, None);
+            g.settle();
+            g.score(q, &w)
+        };
+        // players first, then what is worth the most
+        let mut few = of.to_vec();
+        let worth = |x: u32| if x & PLAYER != 0 { 99.0 } else { self.idx(x).map_or(0.0, |i| self.perm_value(i)) };
+        few.sort_by(|&a, &b| worth(b).total_cmp(&worth(a)));
+        few.truncate(10);
+        let base = ends(self.probe(), at);
+        let best = acts.iter().flat_map(|&a| {
+            let mut g = self.probe();
+            g.act(q, a);
+            few.iter().map(|&t| (ends(g.probe(), t), a, t)).collect::<Vec<_>>()
+        }).max_by(|a, b| a.0.total_cmp(&b.0))?;
+        Some((best.0 > base + 0.05, best.1, best.2))
+    }
+    /// Bolt Bend resolves.
+    pub(super) fn bend_to(&mut self, p: u8, b: Bend) {
+        let of: Vec<u32> = b.of.iter().copied().filter(|&x| x & PLAYER != 0 && self.pl[(x & !PLAYER) as usize].alive || self.idx(x).is_some()).collect();
+        if of.is_empty() { return }
+        let show = |_: &Game, k: usize| if of[k] & PLAYER != 0 { Pick::Player((of[k] & !PLAYER) as u8) } else { Pick::Perm(of[k]) };
+        let k = self.ask_by(p, "Which new target?", Some(b.about), of.len(), show, |_| of.iter().position(|&x| x == b.best).unwrap_or(0));
+        let Some(&t) = of.get(k) else { return };
+        self.bent = Some(t);
+        let to = if t & PLAYER != 0 { self.name((t & !PLAYER) as u8) } else { let i = self.idx(t).unwrap(); format!("{} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl)) };
+        say!(self, "    {} now targets {to}", self.def(b.about).name);
+    }
+
+    // ---- the mana for it
+    fn holds_bend(&self, p: u8) -> bool { self.led_by_heat(p) && self.pl[p as usize].hand.iter().any(|&c| matches!(self.def(c).r.spell.first(), Some(Fx::Retarget))) }
+    /// What it is worth to p to have the mana for a Bend until its next turn: how likely one of the others is to answer Ojer Axonil by then, as far as the
+    /// table shows it (cards in hand, mana, colours, what has already happened to him), and what he costs the next time.
+    pub(crate) fn hold_worth(&self, p: u8) -> f32 {
+        if self.playout || !self.holds_bend(p) { return 0.0 }
+        let Some(m) = self.bf.iter().find(|m| m.ctrl == p && !m.blank && self.def(m.card).r.amplify) else { return 0.0 };
+        if m.kw & (HEXPROOF | SHROUD) != 0 { return 0.0 }
+        let tax = self.pl[p as usize].tax as f32;
+        let miss: f32 = self.opps(p).into_iter().map(|q| {
+            let o = &self.pl[q as usize];
+            let cards = (o.hand.len() as f32 / 4.0).min(1.0);
+            let all: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q).map(|i| self.mana_at(i)).sum();
+            let mana = 0.7 * (all as f32 / 4.0).min(1.0) + 0.3 * (self.mana_available(q) as f32 / 2.0).min(1.0);
+            // (white and black kill, blue returns and exchanges, red burns, green fights)
+            let kind: f32 = [0.5, 0.35, 0.5, 0.3, 0.15].iter().enumerate().filter(|(k, _)| self.deck(q).colors >> k & 1 == 1).map(|x| x.1).sum();
+            1.0 - 0.7 * cards * mana * kind.min(0.9)
+        }).product();
+        (1.0 - miss) * HOLD * (1.0 + 0.25 * tax)
+    }
+    /// What p loses of that by a play or a line of them (`end`) that spends the mana which would have paid for the Bend.
+    fn laid_bare(&self, p: u8, end: &Game) -> f32 { if end.over || self.heat(p) == 0 || !self.can_bend(p) || end.can_bend(p) { 0.0 } else { end.hold_worth(p) } }
+    /// Plays that take the mana for a Bend have to be worth it.
+    pub(crate) fn hold_back(&self, p: u8, r: &mut [(f32, Action)]) {
+        if self.playout || self.heat(p) == 0 || !self.can_bend(p) { return }
+        for x in r.iter_mut().filter(|x| x.0 > 0.05 && x.1 != Action::Pass) {
+            let mut g = self.probe();
+            g.act(p, x.1);
+            x.0 -= self.laid_bare(p, &g);
+        }
+        r.sort_by(|a, b| b.0.total_cmp(&a.0));
     }
 }

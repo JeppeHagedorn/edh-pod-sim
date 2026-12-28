@@ -204,14 +204,14 @@ impl Game {
         }
     }
     /// The targets a pilot tries (`aims`), and its own best enter trigger once more, if the mana for casting it again is there.
-    fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
+    pub(super) fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
         let mut few = self.aims(f, own, c);
         let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(c.ctrl, f, c) } else { None };
         if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
         (few, again)
     }
     /// A trial of `Fx::Aim` with this target.
-    fn aim_trial(&mut self, id: u32, fx: &'static [Fx], c: &Ctx, again: Option<(u32, CardId)>) {
+    pub(super) fn aim_trial(&mut self, id: u32, fx: &'static [Fx], c: &Ctx, again: Option<(u32, CardId)>) {
         let Some(i) = self.idx(id) else { return };
         let me = c.ctrl;
         let mut c = Ctx { it: self.view(i), ..Game::again(c) };

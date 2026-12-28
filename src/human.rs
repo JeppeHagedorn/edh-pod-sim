@@ -1083,6 +1083,7 @@ impl Game {
         self.save_for_end_step(p, &mut r, 0.05);
         // --- axonil
         if burns {
+            self.hold_back(p, &mut r);
             self.pings_last(p, &mut r, 0.05);
             if let Some(a) = self.fury(p, &r).and_then(|a| offered(&all, a)) { return Some(a) }
         }

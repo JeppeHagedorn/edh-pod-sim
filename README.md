@@ -29,10 +29,10 @@ Eight precons and seventeen decks built by hand (an eighteenth, `xyris`, is in t
 | `kastral` | Kastral, the Windcrested (Birds) | 21.4 ± 1.5 |
 | `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.5 ± 2.2 |
 | `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
-| `axonil` | Ojer Axonil, Deepest Might (burns all opponents out at once) | 41.9 ± 1.8 |
+| `axonil` | Ojer Axonil, Deepest Might (burns all opponents out at once) | 39.3 ± 1.4 |
 
 Win rates: 20,016 games in 1,668 random pods of these 24 decks, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
-Ojer Axonil came later: 3,000 games in 300 random pods with the others, which haven't been measured again with it at the table.
+Ojer Axonil came later: 12,000 games in 600 random pods with the others, which haven't been measured again with it at the table.
 Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
