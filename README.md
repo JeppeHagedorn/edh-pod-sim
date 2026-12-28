@@ -179,7 +179,7 @@ nothing. It is kept from being more than the card itself: no mana from a rock th
 its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
 
 **No win rate for a deck that is mostly not there.** When its commander is a blank, or more than 10 of its cards are, the page gives no win rate for that deck by itself, in the form, on the deck's page, in
-the lobby (where it can't be backed for points either) and in Odds. It says why, and "Show it anyway" shows the number with the remark. Measured: decks whose unknown cards were made blanks fell from 24% to 6% of
+the lobby (where it can't be backed for points either) and in Odds. It says why, and "Show it anyway" shows the number with the remark. Among the results such decks stand last, by name: their order would say what the number may not. Measured: decks whose unknown cards were made blanks fell from 24% to 6% of
 their games on average, and the order among them was lost, so such a number says nothing about the deck, not even whether it is better than another. The other decks of its pod or ranking keep their
 numbers with a word that they are off, too: they play against a deck that is weaker than the real one. Watching and playing such a deck is always possible.
 ```

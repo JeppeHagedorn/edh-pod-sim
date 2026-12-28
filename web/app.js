@@ -111,12 +111,14 @@ const byTier = (one, more = "") => tiers().filter((b) => inTier(b, ships()).leng
 /** Decks whose blanks make a win rate misleading (`misleads` in web/deck.js) show none until somebody asks for it: `bare` are those that it was asked for. */
 let misleads = () => ""; const bare = new Set(), mute = (s) => !bare.has(s) && !!D[s] && misleads(D[s]) !== "";
 const anyway = (s) => `<button class="anyway" data-anyway="${s}">Show it anyway</button>`;
+/** Rows of results: decks without a win rate stand last, by name, because their order would say what the number may not. */
+const listing = (a, b) => mute(a.s) - mute(b.s) || (mute(a.s) ? short(a.s).localeCompare(short(b.s)) : 0);
 /** Instead of a deck's number: why there is none. */
 const instead = (s, tag = "p") => `<${tag} class="why"><b>No win rate</b>, because it would mislead: ${esc(misleads(D[s]))}. ${anyway(s)}</${tag}>`;
 /** What blanks mean for the numbers that are shown: a word for each deck of these that has some, and what a deck without a win rate does to the others. */
 function holes(slugs) {
   const all = [...new Set(slugs)].filter((s) => D[s]), l = all.filter((s) => D[s].blanks?.n && !mute(s)), weak = all.filter((s) => misleads(D[s])), and = (x) => x.join(", ").replace(/, ([^,]*)$/, " and $1");
-  const own = l.length ? `${l.map((s) => `${D[s].blanks.n} of ${short(s)}’s ${D[s].size} cards${D[s].hollow?.length ? ", its commander among them," : ""}`).join(" and ")} ${l.length > 1 || D[l[0]].blanks.n > 1 ? "are blanks" : "is a blank"} here: ${l.length > 1 ? "these decks are" : "the deck is"} likely better than ${l.length > 1 ? "their" : "its"} result.` : "";
+  const own = l.length ? `${l.map((s) => `${D[s].blanks.n} of ${short(s)}’s ${D[s].size} cards${D[s].hollow?.length ? ", its commander among them," : ""}`).join(" and ")} ${l.length > 1 || D[l[0]].blanks.n > 1 ? "don’t" : "doesn’t"} work here yet: ${l.length > 1 ? "these decks are" : "the deck is"} likely better than ${l.length > 1 ? "their" : "its"} result.` : "";
   const others = weak.length && all.length > weak.length ? `The other decks’ numbers are off too, most of them too high: they play against ${and(weak.map(short))}, much weaker here than in real life.` : "";
   return [own, others].filter(Boolean).join(" ");
 }
@@ -229,10 +231,11 @@ $("#others").onclick = () => {
   const l = draw(3, pod[mine]);
   pod = pod.map((s, i) => i === mine ? s : l.pop()); newSeed(); podChanged();
 };
+/** The odds of the pod in the lobby, from the fortieth game on: after two or three games they would say 0% and 100%. */
 async function lobbyOdds() {
   const me = ++lobbyRun; odds = null; oddsDone = false; drawLobby();
   const n = 400, on = () => me === lobbyRun;
-  const show = (g) => { odds = pod.map((_, i) => share(g, i)); $$(".odds").forEach((e) => { e.firstChild.data = `${Math.round(100 * odds[e.dataset.i])}% `; }); $("#oddsnote").textContent = `Odds from ${g.length} quick games`; };
+  const show = (g) => { if (g.length < 40) return; odds = pod.map((_, i) => share(g, i)); $$(".odds").forEach((e) => { e.firstChild.data = `${Math.round(100 * odds[e.dataset.i])}% `; }); $("#oddsnote").textContent = `Odds from ${g.length} quick games`; };
   try { await simulate([...pod], 700000, n, show, on); if (on()) oddsDone = true; } catch (e) { toast(e.message); }
 }
 $("#seats").addEventListener("click", (e) => {
@@ -578,7 +581,7 @@ async function runPod() {
     const N = g.length, rows = p.map((s, i) => { const w = share(g, i); return { s, i, w, g: N, ...spread(w * N, N) }; }).sort((a, b) => b.w - a.w);
     // (the first one is named with its number only if that may be shown; decks without one stand last)
     const top = rows[0]; $("#oddstitle").textContent = end || leads(rows) ? mute(top.s) ? `No win rate for ${lab[top.i]}` : `${lab[top.i]} wins ${Math.round(100 * top.w)}% of this pod` : "No clear leader yet in this pod";
-    rows.sort((a, b) => mute(a.s) - mute(b.s));
+    rows.sort(listing);
     const max = 60, pct = (x) => Math.min(100, Math.max(0, x * 100 / max * 100));
     const r = new Map(); g.forEach((x) => r.set(x[2], (r.get(x[2]) || 0) + 1));
     const lo = Math.min(...r.keys()), hi = Math.max(...r.keys()), most = Math.max(...r.values());
@@ -666,7 +669,7 @@ $("#every").onclick = async () => {
     const rows = all.map((s) => { const [won, g] = got.get(s), v = won / (g || 1); return { s, g, v, ...spread(won, g) }; }).sort((a, b) => !a.g - !b.g || b.v - a.v);
     const pct = (x) => Math.min(100, Math.max(0, x / 0.6 * 100));
     $("#oddstitle").textContent = `${end || leads(rows) ? mute(rows[0].s) ? `No win rate for ${short(rows[0].s)}` : `${short(rows[0].s)} wins ${Math.round(100 * rows[0].v)}%` : "No clear leader yet"} ${b ? `in bracket ${b}, ${BR[b].name}` : "against random decks"}`;
-    rows.sort((a, b) => mute(a.s) - mute(b.s));
+    rows.sort(listing);
     redo($("#oddsout"), `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(short(x.s))} ${b ? "" : badge(x.s)}</b>${mute(x.s) ? instead(x.s) : `<output>${x.g ? `${(100 * x.v).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small>` : `–<span class="sr"> no games yet</span>`}</output>
       <div class="track">${x.g ? `<div style="width:${pct(x.v)}%"></div><i style="left:${pct(x.lo)}%;width:${pct(x.hi) - pct(x.lo)}%"></i>` : ""}</div>`}</div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games in random pods${b ? " of this bracket" : ""}, about ${Math.round(rows.reduce((a, x) => a + x.g, 0) / all.length).toLocaleString("en")} for each deck.${fill.length ? ` Only ${all.length} decks are in it: decks of the neighbouring brackets took the other seats.` : ""}</p>${holes(all) ? `<p class="note">${esc(holes(all))}</p>` : ""}</div>`);
   };
@@ -695,7 +698,7 @@ function drawDeck(s) {
   const gc = new Set(site.brackets.changers), changer = (n) => gc.has(n.split(" // ")[0]), all = [...both(s), ...Object.keys(d.cards)].filter(changer);
   const groups = [["creature", "Creatures"], ["artifact", "Artifacts"], ["enchantment", "Enchantments"], ["instant", "Instants"], ["sorcery", "Sorceries"], ["planeswalker", "Planeswalkers"], ["land", "Lands"]];
   const own = Object.entries(d.cards);
-  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${d.added ? `${d.size - d.blanks.n} of ${d.size} cards work${d.blanks.n ? `, ${d.blanks.n} ${d.blanks.n > 1 ? "are blanks" : "is a blank"}` : ""}.${d.hollow.length && !mute(s) ? ` <b>${esc(Added.hollow(d))}</b>: the deck plays without its plan.` : ""}${misleads(d) && !mute(s) ? " Its win rate is shown all the same; the deck is likely better than that." : ""}${d.problems.length ? ` ${d.problems.map((p) => esc(p.text)).join(" ")}` : ""}</p>` : `${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p>`}${mute(s) ? instead(s) : ""}
+  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${d.added ? `${d.size - d.blanks.n} of ${d.size} cards work${d.blanks.n ? `, the other ${d.blanks.n > 1 ? `${d.blanks.n} are blanks that do` : "one is a blank that does"} little or nothing` : ""}.${d.hollow.length && !mute(s) ? ` <b>${esc(Added.hollow(d))}</b>: the deck plays without its plan.` : ""}${misleads(d) && !mute(s) ? " The lobby and Odds show its win rate all the same; the deck is likely better than that." : ""}${d.problems.length ? ` ${d.problems.map((p) => esc(p.text)).join(" ")}` : ""}</p>` : `${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p>`}${mute(s) ? instead(s) : ""}
     <div class="row"><button data-do="play" class="main">Play it</button><button data-do="odds">Its odds</button>${d.added ? `${d.guest ? `<button data-do="keep">Keep this deck</button>` : `<button data-do="edit">Change</button>`}<button data-do="link">Copy link</button>${d.guest ? "" : `<button data-do="remove">Delete</button>`}` : ""}</div></div>` +
     groups.map(([k, t]) => { const l = own.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure${changer(n) ? ` class="changer"` : ""}><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${changer(n) ? "<em>Game Changer</em>" : ""}${x[7] ? `<em class="blank">Blank</em>` : ""}${c > 1 || x[4] || x[5] ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[4] ? `${x[7] ? "Does nothing, for" : "Differs:"} ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("");
 }
@@ -722,7 +725,8 @@ async function decksChanged(s, old = null, only = false) {
     cards = (await Promise.all(pool.map((e) => e.again())))[0].cards;
     // a game at the table: its cards have other numbers now
     if (G) { stop(); try { await fetchGame(); G.i = Math.min(G.i, G.log.length); G.prev = null; G.logged = 0; $("#log").innerHTML = ""; } catch { G = null; } }
-    if (old && old !== s) again = null;
+    // (results with a deck that is gone: they can’t be drawn anew, so its "Show it anyway" would do nothing)
+    if (old && old !== s) { again = null; redo($("#oddsout"), ""); $("#oddstitle").textContent = "Who wins this pod?"; }
     odds = null; oddsDone = false; drawPods(); menus();
   }
   if (!only && s) { show("decks"); drawDeck(s); } else if (only && !$("#decks").hidden && decked === s) drawDeck(s);

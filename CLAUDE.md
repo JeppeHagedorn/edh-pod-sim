@@ -583,7 +583,8 @@
     load and an entry that can't be read would all lose decks). `storage` events bring the other tabs along; a deck deleted elsewhere stays as a guest. `call`: names instead of commanders where two decks share one.
   - No win rate when it would mislead: `misleads` in `web/deck.js` is the only place that decides it (a commander is a blank, or more than `MOST_BLANKS` = 10 cards are) and gives the reason in words. Why: with their
     unknown cards as blanks decks fell from 24% to 6% on average and their order was lost. `mute(slug)` in `web/app.js` asks it and `bare` (what somebody wanted shown anyway, for this visit only); whatever shows
-    a percentage of a deck or pays by it has to ask `mute` first and put `instead(slug)` in its place. `holes` adds what such a deck does to the numbers of the others. `again` draws the last result once more.
+    a percentage of a deck or pays by it has to ask `mute` first and put `instead(slug)` in its place. `holes` adds what such a deck does to the numbers of the others. `listing` sorts results (muted decks last, by name). What the
+    lobby and Odds say about it doesn't use the word blank ("don’t work here yet"): whoever comes by a link has never read what a blank is. `again` draws the last result once more.
   - `demands`: combos that the owner of a shown deck means (`intended`) count for the shown decks only (`kind`), for an added one they are a question.
   - `library.py` also guards against what the converter gets wrong: `lost_target` (Decimate would destroy only its last target: a blank), `mend_land` (a colour that stands only in reminder text). Both do nothing once it is right;
     with the repaired converter they are still needed: Boom Box, Decimate, Hull Breach, Reign of Chaos, Spiteful Blow, Stomp and Howl for the first, Murmuring Bosk for the second.

@@ -188,8 +188,8 @@ export const MOST_BLANKS = 10;
 export function misleads(d) {
   const n = (d.blanks ?? d.blank)?.n ?? 0, l = d.hollow ?? [], more = n - l.length;
   if (!l.length && n <= MOST_BLANKS) return "";
-  if (!l.length) return `${n} of its ${d.size} cards are blanks here`;
-  return `${l.length > 1 ? `both commanders (${and(l)}) are blanks` : `${d.partner ? "one of its commanders" : "its commander"} (${l[0]}) is a blank`} here${more > 0 ? `, and ${more} other card${more > 1 ? "s are" : " is"} too` : ""}`;
+  if (!l.length) return `${n} of its ${d.size} cards don’t work here yet`;
+  return `${l.length > 1 ? `its commanders (${and(l)}) don’t` : `${d.partner ? "one of its commanders" : "its commander"} (${l[0]}) doesn’t`} work here yet${more > 0 ? `, and neither do${more > 1 ? "" : "es"} ${more} other card${more > 1 ? "s" : ""}` : ""}`;
 }
 
 /** The creature type that most of the deck's creatures have: for cards that say "choose a creature type". */
