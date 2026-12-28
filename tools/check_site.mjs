@@ -4,7 +4,7 @@ const site = JSON.parse(fs.readFileSync("site/site.json")), enc = new TextEncode
 const ex = (await WebAssembly.instantiate(fs.readFileSync("site/engine.wasm"), {})).instance.exports;
 const call = (r) => { const d = enc.encode(JSON.stringify(r)), p = ex.alloc(d.length); new Uint8Array(ex.memory.buffer, p, d.length).set(d); const n = ex.run(p, d.length); const o = JSON.parse(dec.decode(new Uint8Array(ex.memory.buffer, ex.out_ptr(), n))); if (o.error) throw new Error(o.error); return o; };
 // a deck as somebody adds it, made by the page's own code from the page's own library: it sits in one of the pods and in some of the games below
-const { Library, build, file } = await import(path.resolve("site/deck.js")), lib = new Library({ ...Object.fromEntries(["works", "blanks", "names"].map((n) => [n, JSON.parse(fs.readFileSync(`site/library/${n}.json`))])),
+const { Library, build, file } = await import(path.resolve("site/deck.js")), lib = new Library({ ...Object.fromEntries(["works", "blanks", "names", "combos"].map((n) => [n, JSON.parse(fs.readFileSync(`site/library/${n}.json`))])),
   oracle: JSON.parse(site.oracle), hand: Object.assign({}, ...site.maps.map(([, t]) => JSON.parse(t).cards)), brackets: site.brackets.rules });
 const LIST = fs.readFileSync("tools/added_deck.txt", "utf8"), added = build(lib, LIST); if (added.problems.length || !added.blank.n) throw new Error(`the added deck: ${JSON.stringify(added.problems)}, ${added.blank.n} blanks`);
 const mine = ["added", JSON.stringify(file(lib, added))]; fs.mkdirSync("target", { recursive: true }); fs.writeFileSync("target/added.json", mine[1]);

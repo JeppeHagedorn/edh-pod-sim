@@ -1,7 +1,7 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-Eight precons and sixteen decks built by hand (a seventeenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
+Eight precons (`"kind": "precon"` in the deck file) and sixteen decks built by hand (`"playgroup"`) (a seventeenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
 
 | slug | commander | win % |
 |---|---|---|
@@ -92,7 +92,7 @@ node tools/check_brackets.mjs # brackets on the built page (Playwright)
 
 ## Web page
 https://edh.wouh.me/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
-winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Every push publishes it (`.github/workflows/pages.yml`).
+winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Decks can be added by anyone, see [Any deck](#any-deck). Every push publishes it (`.github/workflows/pages.yml`).
 ```
 python3 tools/build_site.py && python3 -m http.server -d site    # local copy (needs the wasm32-unknown-unknown target)
 node tools/check_site.mjs                                         # the built engine against the command line
@@ -153,6 +153,37 @@ python3 tools/test_from_forge.py                           # tests (no checkout 
 ```
 A test, not finished: of the hand-made cards that weren't looked at while it was written it converts 51%, and of the cards that were unmapped in
 174 decks new to the project 41% in the median deck. No such deck is complete: about 31 of its 81 nonbasic cards are left for a person.
+
+## Any deck
+On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
+many of its cards work, and which bracket the rules demand. The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
+pod, a game to watch, a seat. It stays in the browser (localStorage); a link holds the whole deck. There is no server.
+```
+node tools/deck.mjs list.txt --out my.json           # the same on the command line
+target/release/podsim run my.json,sai,wort,giada     # a deck file from anywhere
+```
+The cards come from the **library**, `data/library/`: every card of a checkout of Forge, converted by `tools/from_forge.py`.
+
+| 33,855 cards of Forge (2026-12-27) | |
+|---|---|
+| made by hand (they always go first) | 1,580 |
+| converted | 12,455 |
+| not yet: **blanks** | 19,820 |
+
+A blank keeps its type and cost: a land makes its mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
+nothing. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
+```
+python3 tools/library.py --forge ../forge            # makes the library again (1-3 minutes); says what is new, changed or lost (--diff: only says it)
+node tools/fuzz_library.mjs                          # random decks of converted cards: does one stop the engine?
+node tools/test_deck.mjs; python3 tools/test_library.py
+node tools/check_added.mjs [--phone]                 # adding a deck on the built page (Playwright)
+```
+The library is about 1.1 MB compressed and is loaded only when somebody adds a deck or has one. How far it goes (cards of 100, blanks last): Forge's four Bloomburrow
+Commander precons: Animated Army 82 exactly, 1 nearly, 17 blank; Family Matters 75, 2, 23; Squirreled Away 74, 2, 24; Peace Offering 64, 1, 35. In all four the commander is
+one of the blanks. Two-card combos of an added deck are only asked about (pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
+
+How much is lost when nobody has looked at a card: six decks made by hand, with every card that converts (about 70%) replaced by its conversion, won 22.1% of 1,800 games instead of 24.4%
+(-2.4 ± 2.0 points, same seeds).
 
 ## Synergies
 `data/synergy/*.json` tags every card by hand from its oracle text: the themes it `feeds` and those it

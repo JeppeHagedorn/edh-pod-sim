@@ -292,6 +292,7 @@ td.avg{font:800 21px var(--display)}
 .paste input:not([type=file]){flex:1}
 .paste .file{color:var(--dim);flex-wrap:wrap}
 .paste .file input{border:0;background:none;padding:8px 0;min-height:0;max-width:100%;font-size:15px}
+.paste ::file-selector-button{font:500 16px var(--ui);color:var(--ink);background:#3a2b21;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;margin-right:10px;cursor:pointer}
 .paste select{max-width:min(100%,360px)}
 #report{display:grid;gap:22px;align-content:start}
 #report section{display:grid;gap:10px}

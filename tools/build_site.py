@@ -24,8 +24,8 @@ for s, t in decks:
 b = json.loads((ROOT / "data/brackets.json").read_text())
 # the library of converted cards: loaded only when somebody adds a deck
 (out / "library").mkdir()
-lib = [(ROOT / f"data/library/{n}.json").read_bytes() for n in ("works", "blanks", "names")]
-for n, t in zip(("works", "blanks", "names"), lib): (out / f"library/{n}.json").write_bytes(t)
+lib = [(ROOT / f"data/library/{n}.json").read_bytes() for n in ("works", "blanks", "names", "combos")]
+for n, t in zip(("works", "blanks", "names", "combos"), lib): (out / f"library/{n}.json").write_bytes(t)
 brackets = dict(source=b["source"], brackets=[{k: x[k] for k in ("n", "name", "about")} for x in b["brackets"]], changers=[c.split(" // ")[0] for c in b["game_changers"]["cards"]],
                 # what a deck that somebody adds is judged by (`demands` in web/deck.js)
                 rules=dict(brackets=[{k: x[k] for k in ("n", "game_changers", "fast_mana", "two_card_combos", "extra_turns")} for x in b["brackets"]], game_changers=dict(cards=b["game_changers"]["cards"]),

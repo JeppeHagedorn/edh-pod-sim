@@ -5,6 +5,7 @@
   python3 tools/library.py --forge DIR --diff    only says it (--all: every name)
   python3 tools/library.py --names               asks Scryfall again for the names that cards are printed under in other worlds
   python3 tools/library.py --images              asks Scryfall for pictures of new tokens
+  python3 tools/library.py --combos              asks Commander Spellbook for its combos of two cards (40 requests)
   python3 tools/library.py --card "Sol Ring"     what is in there about a card
 
 After a new version of Forge or of tools/from_forge.py: run the first one, then `cargo test`, `node tools/test_deck.mjs`, commit.
@@ -14,6 +15,7 @@ data/library/works.json   cards that tools/from_forge.py converts and the engine
                           entry 0: made by hand, facts in data/oracle.json if they are there; null: needs none. And the tokens they make.
 data/library/blanks.json  the others: [cost, type, "power/toughness", 0, colour identity, about, entry, reason]; the entry says what is left of it (`blank`)
 data/library/names.json   other names -> name (other faces, names in other worlds), the banned cards, pictures of tokens
+data/library/combos.json  pairs of cards that can win or run on without end (https://commanderspellbook.com): only a hint, the page asks whether they are meant
 about (0: nothing): c can be a commander, n any number of copies, p kind of partner, x takes an extra turn, l may be mass land denial (as tools/brackets.py asks)
 web/deck.js reads these files and makes a deck out of a list.
 """
@@ -143,24 +145,6 @@ def body(f):
     p, t = (x.strip() for x in f["PT"].split("/")); n = lambda x: int(x) if re.fullmatch(r"-?\d+", x) else None
     if n(p) is None or n(t) is None or n(t) <= 0: v = str(max(1, mv(f.get("ManaCost", "")))); return f"{v}/{v}"
     return f"{p}/{t}"
-
-
-def worth(e, o):
-    """The pilot's value of having a permanent on the battlefield, for a card that nobody has looked at. The engine's own default only counts
-    abilities; this is a fit (ridge regression) of the values that were written by hand for 587 permanents: 1.1 off on average, the default 1.45."""
-    if re.search(r"\b(Land|Instant|Sorcery)\b", o["type"]) or not any(k in e for k in ("trig", "act", "stat", "less", "equip", "enter_with")): return None
-    at = lambda x: x.get("zone", "battlefield") == "battlefield"
-    n = sum(int(t) if t.isdigit() else t != "X" for t in re.findall(r"\{([^}]+)\}", o["cost"]))
-    d = 0.0
-    for t in e.get("trig", []):
-        d += {"enter_self": 0, "cast_self": 0, "die_self": 0.7, "targeted": 0.7, "block": 0.7, "grave_self": 0.7, "unblocked": 0.7, "excess": 0.7, "upkeep": 3, "attack_self": 1.5, "hit_self": 1.5}.get(t["on"], 2)
-    d += sum(not a.get("sac") and not a.get("combat") and at(a) for a in e.get("act", [])) + 2 * sum("f" in s and at(s) for s in e.get("stat", []))
-    if "less" in e or "enter_with" in e: d += 1.5
-    aura = "aura" in e.get("equip", {})
-    if "equip" in e and not aura: d += 1
-    does = [x.get("do") for t in e.get("trig", []) if t["on"] not in ("enter_self", "cast_self") for x in t.get("do", [])]
-    v = 0.5 + (0.3 if "Creature" in o["type"] else 0.5) * n + 0.4 * d - aura - 0.9 * sum(t["on"] in ("enter_self", "cast_self") for t in e.get("trig", [])) + 0.45 * does.count("draw") + 0.4 * does.count("token")
-    return round(min(8, max(0, v)), 1)
 
 
 def engine(req):
@@ -293,6 +277,23 @@ def worlds():
     write_names(read("names") | dict(worlds=dict(sorted(out.items())))); print(len(out), "names")
 
 
+def combos():
+    url, out = "https://backend.commanderspellbook.com/variants/?" + urllib.parse.urlencode({"limit": 100, "q": "cards=2 legal:commander"}), set()
+    cards = read("works")["cards"] | read("blanks")["cards"]
+    while url:
+        d = ask(url); time.sleep(0.7)
+        for v in d["results"]:
+            c = sorted({x["card"]["name"].split(" // ")[0] for x in v["uses"]})
+            if len(c) == 2 and not v.get("requires") and all(n in cards for n in c): out.add(tuple(c))
+        url = d.get("next")
+    if len(out) < 1000: sys.exit(f"only {len(out)} combos: not taken over")
+    write_combos(out); print(len(out), "pairs")
+
+
+def write_combos(pairs):
+    (OUT / "combos.json").write_text('{"source":"https://commanderspellbook.com",\n"pairs":[\n' + ",\n".join(json.dumps(p, ensure_ascii=False) for p in sorted(pairs)) + "\n]}\n", encoding="utf-8")
+
+
 def images():
     """A picture for each token of the library: [Scryfall's id, artist]. Only new ones are looked up."""
     d = read("names"); have = d.get("tokens", {}); tokens = read("works")["tokens"]; ours = json.loads((ROOT / "data/images.json").read_text())
@@ -311,10 +312,11 @@ def images():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--card")
-    for k in ("diff", "all", "names", "images"): ap.add_argument("--" + k, action="store_true")
+    for k in ("diff", "all", "names", "images", "combos"): ap.add_argument("--" + k, action="store_true")
     a = ap.parse_args()
     if a.names: return worlds()
     if a.images: return images()
+    if a.combos: return combos()
     if a.card:
         for k in ("works", "blanks"):
             if (c := read(k)["cards"].get(a.card)): return print(k, json.dumps(c, ensure_ascii=False, indent=1))

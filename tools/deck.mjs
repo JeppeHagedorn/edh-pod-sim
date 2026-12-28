@@ -4,7 +4,7 @@ import fs from "node:fs"; import path from "node:path"; import { fileURLToPath }
 import { Library, build, demands, file } from "../web/deck.js";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 export const library = () => new Library({
-  works: json("data/library/works.json"), blanks: json("data/library/blanks.json"), names: json("data/library/names.json"), oracle: json("data/oracle.json"), brackets: json("data/brackets.json"),
+  works: json("data/library/works.json"), blanks: json("data/library/blanks.json"), names: json("data/library/names.json"), combos: json("data/library/combos.json"), oracle: json("data/oracle.json"), brackets: json("data/brackets.json"),
   hand: Object.assign({}, ...fs.readdirSync(path.join(root, "data/cards")).map((f) => json(`data/cards/${f}`).cards)),
 });
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -17,6 +17,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   if (d.commander) {
     const r = demands(lib, d);
     console.log(`works exactly: ${d.exact.n}; nearly: ${d.near.n}; as blanks: ${d.blank.n} | bracket ${r.floor} or more by the rules alone${r.why.map((w) => `; ${w}`).join("")}`);
+    for (const x of r.ask) console.log(`  ? ${x}`);
     if (!process.argv.includes("--short")) for (const [l, t] of [[d.near, "~"], [d.blank, "-"]]) for (const c of l.cards) console.log(`  ${t} ${c.name}: ${c.why}`);
   }
   if (arg("out")) { if (d.stop) process.exit(1); fs.writeFileSync(arg("out"), JSON.stringify(file(lib, d))); }

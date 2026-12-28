@@ -71,6 +71,7 @@ test("the brackets are those of tools/brackets.py", () => {
   const of = JSON.parse(execFileSync("python3", ["-c", "import sys, json; sys.path.insert(0, 'tools')\nfrom brackets import rules, shown\nprint(json.dumps({s: rules(s) for s in shown('.')}))"], { cwd: root }));
   for (const [s, r] of Object.entries(of)) { const d = demands(lib, json(`data/decks/${s}.json`)); assert.deepEqual([d.floor, d.why, d.changers], [r.floor, r.why, r.changers], s); }
 });
+test("pairs that may be a combo are asked about, never counted", () => { const d = build(lib, "Commander\n1 Vren, the Relentless\n\nDeck\n1 Exquisite Blood\n1 Sanguine Bond\n97 Swamp"), r = demands(lib, d); assert.equal(r.floor, 1); assert.match(r.ask.join(), /this pair.*Exquisite Blood \+ Sanguine Bond/); });
 const exe = ["target/release/podsim", "target/quick/podsim"].map((x) => path.join(root, x)).find((x) => fs.existsSync(x));
 if (exe) test("an added deck plays, and the others' games stay the same with it loaded", () => {
   const d = build(lib, "Commander\n1 Hazel of the Rootbloom\n\nDeck\n1 Chatterfang, Squirrel General\n1 Academy Manufactor\n1 Explore\n1 Deep Forest Hermit\n1 Moonstone Eulogist\n1 Raging Ravine\n40 Forest\n53 Swamp"), t = JSON.stringify(file(lib, d));

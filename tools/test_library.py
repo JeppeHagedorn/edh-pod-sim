@@ -3,7 +3,7 @@
 import json, pathlib, sys, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from library import about, blank, body, identity, key, read, sides, worth
+from library import about, blank, body, identity, key, read, sides
 
 
 def face(**k): return dict(dict(Name="X", ManaCost="1 G", Types="Creature Bear", Oracle="", K=[]), **k)
@@ -36,11 +36,6 @@ class Library(unittest.TestCase):
         self.assertEqual([body(face(PT=x)) for x in ("2/3", "*/1+*", "0/0", "-1/4")], ["2/3", "2/2", "2/2", "-1/4"]); self.assertEqual(body(face()), "")
     def test_faces_of_a_script(self):
         self.assertEqual([f["Name"] for f in sides("Name:A\nManaCost:1\nTypes:Artifact\nK:Flash\nOracle:Flash\n\nALTERNATE\n\nName:B\nTypes:Land\nOracle:x")], ["A", "B"])
-    def test_values(self):
-        o = lambda t, c: {"type": t, "cost": c}
-        self.assertIsNone(worth({"mana": [{"n": 1, "c": "G"}]}, o("Creature — Elf", "{G}"))); self.assertIsNone(worth({"spell": []}, o("Sorcery", "{G}")))
-        draws, arrives = {"trig": [{"on": "cast", "do": [{"do": "draw"}]}]}, {"trig": [{"on": "enter_self", "do": [{"do": "draw"}]}]}
-        self.assertGreater(worth(draws, o("Enchantment", "{2}{U}")), worth(arrives, o("Enchantment", "{2}{U}")) + 1.5)
     def test_the_library_as_it_is(self):
         works, blanks, names = read("works"), read("blanks"), read("names")
         cards = works["cards"] | blanks["cards"]

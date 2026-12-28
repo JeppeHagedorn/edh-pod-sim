@@ -7,8 +7,8 @@ export const COLORS = { W: "white", U: "blue", B: "black", R: "red", G: "green" 
 
 /** The library: `works`, `blanks`, `names` as in data/library; `oracle`: facts of the cards made by hand, `hand`: their entries, `brackets`: data/brackets.json. */
 export class Library {
-  constructor({ works, blanks, names, oracle, hand, brackets }) {
-    Object.assign(this, { works: works.cards, tokens: works.tokens, blanks: blanks.cards, why: blanks.why, names, oracle, hand, brackets, forge: works.forge });
+  constructor({ works, blanks, names, combos, oracle, hand, brackets }) {
+    Object.assign(this, { works: works.cards, tokens: works.tokens, blanks: blanks.cards, why: blanks.why, names, oracle, hand, brackets, forge: works.forge, pairs: combos.pairs });
     this.index = new Map();
     for (const l of [names.worlds, names.faces]) for (const [a, n] of Object.entries(l)) if (this.works[n] ?? this.blanks[n]) this.index.set(key(a), n);
     for (const l of [this.blanks, this.works]) for (const n in l) this.index.set(key(n), n);
@@ -33,7 +33,7 @@ export class Library {
     for (const [x, n] of this.index) {
       if (x.length > 6 && k.length > 4 && x.startsWith(k)) { near.push([1 + (x.length - k.length) / 100, n]); continue; }
       if (Math.abs(x.length - k.length) > most) continue;
-      const d = distance(k, x, most); if (d <= most) near.push([d, n]);
+      const d = distance(k, x, most); if (d <= most) near.push([[...x].sort().join() === [...k].sort().join() ? .5 : d, n]);   // (the same letters in another order: a slip of the fingers)
     }
     return [...new Set(near.sort((a, b) => a[0] - b[0]).map((x) => x[1]))].slice(0, 3);
   }
@@ -177,6 +177,9 @@ export function demands(lib, d) {
     floor = x.n + 1; why = broken;
   }
   const ask = combos.filter((c) => c.intended == null).map((c) => `bracket 4 if meant as a combo: ${c.cards.join(" + ")}`);
+  const has = new Set(names), told = Object.values(b.combos.decks).flat().map((c) => c.cards.map(front).sort().join("|"));
+  const pairs = lib.pairs.filter(([x, y]) => has.has(x) && has.has(y) && !told.includes(`${x}|${y}`));
+  if (pairs.length) ask.push(`bracket 4 if the deck is meant to win with ${pairs.length > 1 ? "one of these pairs" : "this pair"} (Commander Spellbook lists ${pairs.length > 1 ? "them as combos" : "it as a combo"}): ${pairs.slice(0, 5).map((c) => c.join(" + ")).join("; ")}${pairs.length > 5 ? ` and ${pairs.length - 5} more` : ""}`);
   if (extra.length === 1) ask.push(`one card for an extra turn is fine unless it comes back again and again: ${extra[0]}`);
   return { floor, why, ask: [...ask, ...names.filter((n) => about(n).l).map((n) => `mass land denial? ${n}`)], changers: gc };
 }

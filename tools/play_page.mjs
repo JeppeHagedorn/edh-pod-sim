@@ -13,7 +13,7 @@ const phone = has("phone"), browser = await chromium.launch(), page = await brow
 const bad = [], asked = {}, shots = arg("shots", null), shot = new Set(); page.on("pageerror", (e) => bad.push(`page error: ${e.message}`));
 // the suggestion doesn't need the pictures
 if (!shots) await page.route(/scryfall|fonts\.g/, (r) => r.abort());
-await page.addInitScript(() => localStorage.setItem("podsim.speed", "4"));
+await page.addInitScript(() => { if (location.protocol !== "about:") localStorage.setItem("podsim.speed", "4"); });
 let pod = arg("pod", "wort,giada,gisa,lathliss");
 if (arg("add", null)) {
   await page.goto(`http://localhost:${server.address().port}/`); await page.locator("#roster [data-add]").click({ timeout: 120000 }); await page.fill("#list", fs.readFileSync(arg("add"), "utf8"));

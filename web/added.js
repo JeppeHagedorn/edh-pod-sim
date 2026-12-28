@@ -5,9 +5,9 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   /** The library, loaded when it is first needed. */
   const load = () => loading ??= (async () => {
     const get = (n) => fetch(`library/${n}.json?v=${site.library}`).then((r) => { if (!r.ok) throw new Error(`library: ${r.status}`); return r.json(); });
-    const [works, blanks, names] = await Promise.all(["works", "blanks", "names"].map(get));
+    const [works, blanks, names, combos] = await Promise.all(["works", "blanks", "names", "combos"].map(get));
     for (const [n, v] of Object.entries(names.tokens)) site.images[n] ??= v;
-    lib = new Library({ works, blanks, names, oracle: JSON.parse(site.oracle), hand: Object.assign({}, ...site.maps.map(([, t]) => JSON.parse(t).cards)), brackets: site.brackets.rules });
+    lib = new Library({ works, blanks, names, combos, oracle: JSON.parse(site.oracle), hand: Object.assign({}, ...site.maps.map(([, t]) => JSON.parse(t).cards)), brackets: site.brackets.rules });
     return lib;
   })().catch((e) => { loading = null; throw e; });
 
@@ -45,7 +45,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
         for (const c of (await r.json()).data) { const n = want.find((n) => key(n) === key(front(c.name))) ?? want.find((n) => key(n) === key(c.name)); if (n) site.images[n] = got[n] = [c.id, c.artist ?? ""]; }
       }
     } catch { /* without pictures the cards are names */ }
-    if (D[s]) { D[s].images = got; save(); }
+    if (D[s]) { D[s].images = got; if (!D[s].guest) save(); }
   }
 
   // ---- the form
@@ -57,7 +57,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
     open("add"); look();
     if (!text) box().focus({ preventScroll: true });
   }
-  const names = (l) => l.map((c) => `<li><b data-card="${esc(c.name)}">${esc(c.name)}</b>${c.why ? ` <span>${esc(c.why)}</span>` : ""}</li>`).join("");
+  const names = (l) => l.map((c) => `<li><b data-card="${esc(c.name)}">${esc(c.name)}</b>${c.why ? `: <span>${esc(c.why)}</span>` : ""}</li>`).join("");
   async function look() {
     const el = $("#report"), text = box().value; now = null; $("#save").disabled = true;
     if (!lib) { el.innerHTML = `<p class="dim">Getting the cards…</p>`; try { await load(); } catch { el.innerHTML = `<p class="wrong">The cards didn’t load. <button id="again2">Try again</button></p>`; $("#again2").onclick = look; return; } if (box().value !== text) return look(); }
