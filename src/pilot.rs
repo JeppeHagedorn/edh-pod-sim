@@ -1444,6 +1444,8 @@ impl Game {
             let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
             // --- vren
             let v = if self.any.vren { v - self.too_soon(p, &g) } else { v };
+            // --- axonil
+            let v = if self.any.burn { v + self.lays_on(p, a) } else { v };
             let v = match self.removal_for_mana(p, a, &g, &w) { n if n < 0.0 => v.min(base) + n, n => v + n };
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
             (v - base - floats(&g), a, g)
@@ -1789,6 +1791,7 @@ impl Game {
             self.save_for_end_step(p, &mut r, EPS);
             // --- axonil
             if self.any.burn {
+                self.after_him(p, &mut r);
                 self.hold_back(p, &mut r);
                 self.pings_last(p, &mut r, EPS);
                 if let Some(a) = self.fury(p, &r) { self.act(p, a); continue }

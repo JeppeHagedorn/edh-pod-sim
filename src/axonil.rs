@@ -413,7 +413,7 @@ impl Game {
         let base = self.score(p, &w);
         let gain = |c: CardId| r.iter().filter(|x| x.1.cast().and_then(|(f, _)| self.from_card(p, f)) == Some(c)).map(|x| x.0).fold(0.0, f32::max);
         // (mana kept for Bolt Bend: what it is worth, lost with a line that spends it)
-        let worth = |end: &Game| if !end.pl[p as usize].alive { f32::MIN } else if end.over { 1e6 } else { end.score(p, &w) - base + end.still_buys(p, &gain) - self.laid_bare(p, end) };
+        let worth = |end: &Game| if !end.pl[p as usize].alive { f32::MIN } else if end.over { 1e6 } else { end.score(p, &w) - base + end.still_buys(p, &gain) - self.laid_bare(p, end) + self.laid_on(p, end) };
         let ways: &[bool] = if self.holds_bend(p) { &[false, true] } else { &[false] };
         let mut top: Option<(f32, Action)> = None;
         let mut starts: Vec<(Option<Action>, Game)> = vec![(None, self.probe())];
@@ -640,6 +640,72 @@ impl Game {
             Action::Cycle(_) => true,
             _ => false
         }
+    }
+}
+
+// ---- what taxes everybody: Manabarbs, Burning Earth, Spellshock
+/// Rounds of the damage they do that count when one is cast, and what Spellshock gains in the turn before Ojer Axonil comes (the owner: "on curve the turn
+/// before, provided nothing else more important is needed").
+const ROUNDS: f32 = 3.0;
+const ON_CURVE: f32 = 2.0;
+
+impl Game {
+    /// The damage each time, if this is one of the enchantments that hurt whoever taps a land for mana or casts a spell.
+    fn taxes(&self, c: CardId) -> Option<i32> {
+        let r = &self.def(c).r;
+        if self.def(c).types & ENCHANTMENT == 0 { return None }
+        if r.barbs.is_some() { return Some(1) }
+        r.trig.iter().find(|t| t.on == Ev::Cast && t.f.0.is_empty() && t.cond.is_none()).and_then(|t| match t.fx.first() { Some(Fx::Damage { n: Num::Lit(n), to: Sel::ThatPlayer, .. }) => Some(*n), _ => None })
+    }
+    /// The life that it takes from q in a round, on p's side of the table: more than half of the lands are tapped, and somewhat more than one spell is cast.
+    fn taxed(&self, p: u8, c: CardId, n: i32, q: u8) -> f32 {
+        let each = if q == p { n } else { n.max(self.heat(p)) } as f32;
+        each * match &self.def(c).r.barbs {
+            Some(f) => 0.6 * (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && self.bf[i].types & LAND != 0 && self.fits_at(f, i, p, 0)).count() as f32,
+            None => 1.2,
+        }
+    }
+    /// What casting such an enchantment gains beyond its `value`: the life that it takes from the others, less p's own. (On the battlefield it isn't counted:
+    /// what his power adds to all engines made the pilot worse.)
+    pub(crate) fn lays_on(&self, p: u8, a: Action) -> f32 {
+        if self.depth > 0 || self.playout || !self.led_by_heat(p) { return 0.0 }
+        let Some(c) = a.cast().and_then(|(f, _)| self.from_card(p, f)) else { return 0.0 };
+        let Some(n) = self.taxes(c) else { return 0.0 };
+        let w = self.weights(p);
+        let lost = |q: u8| { let l = self.pl[q as usize].life; crate::pilot::life_value(l) - crate::pilot::life_value(l - (ROUNDS * self.taxed(p, c, n, q)).round() as i32) };
+        let v = self.opps(p).into_iter().map(|q| w[q as usize] * lost(q)).sum::<f32>() - lost(p);
+        v.max(0.0) + if self.def(c).r.barbs.is_none() && self.comes(p) == Some(false) { ON_CURVE } else { 0.0 }
+    }
+    /// The same for those that are on the battlefield in `end` and still in hand here.
+    fn laid_on(&self, p: u8, end: &Game) -> f32 {
+        let h = &self.pl[p as usize].hand;
+        (0..h.len()).filter(|&k| self.taxes(h[k]).is_some() && end.bf.iter().any(|m| m.ctrl == p && m.card == h[k])).map(|k| self.lays_on(p, Action::Cast(From::Hand(k), 0))).sum()
+    }
+    /// Is Ojer Axonil to come: at once (true), or next turn if there is a land for it (false)? None: he is there, or not to be had so soon.
+    fn comes(&self, p: u8) -> Option<bool> {
+        if self.heat(p) > 0 { return None }
+        if self.calls(p).is_some() { return Some(true) }
+        let q = &self.pl[p as usize];
+        let cost = match q.hand.iter().find(|&&c| self.def(c).r.amplify) {
+            Some(&c) => self.def(c).mv,
+            None if q.cmd_zone => self.def(self.deck(p).commander).mv + q.tax,
+            None => return None
+        };
+        let mana: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p).map(|i| self.mana_at(i)).sum();
+        (mana + 1 >= cost).then_some(false)
+    }
+    /// Does it plainly help without him: lands that the others have and p hasn't (Burning Earth)?
+    fn helps_already(&self, p: u8, c: CardId) -> bool {
+        let opps = self.opps(p);
+        let theirs: f32 = opps.iter().map(|&q| self.taxed(p, c, 1, q)).sum();
+        self.taxed(p, c, 1, p) < 1.0 && theirs / opps.len().max(1) as f32 >= 2.0
+    }
+    /// The owner's order: he comes first, and what hurts everybody waits for him, also for the next turn; only Spellshock is for the turn before, and Burning
+    /// Earth if it helps already.
+    pub(crate) fn after_him(&self, p: u8, r: &mut Vec<(f32, Action)>) {
+        if self.playout || !self.led_by_heat(p) || !self.pl[p as usize].hand.iter().any(|&c| self.taxes(c).is_some()) { return }
+        let Some(now) = self.comes(p) else { return };
+        r.retain(|x| x.1.cast().and_then(|(f, _)| self.from_card(p, f)).is_none_or(|c| self.taxes(c).is_none() || !now && (self.def(c).r.barbs.is_none() || self.helps_already(p, c))));
     }
 }
 
