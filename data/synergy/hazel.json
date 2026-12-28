@@ -1,0 +1,797 @@
+{
+ "themes": {
+  "token": {
+   "name": "Tokens",
+   "why": "Hazel copies one at each of your end steps, and taps them for mana."
+  },
+  "squirrel": {
+   "name": "Squirrels",
+   "why": "One Squirrel token becomes three with Hazel."
+  },
+  "crowd": {
+   "name": "A wide board",
+   "why": "Bigger all at once, or a card for each."
+  },
+  "die": {
+   "name": "Something dies",
+   "why": "A little life and a card each time."
+  },
+  "fodder": {
+   "name": "Something to sacrifice",
+   "why": "Tokens are there to be spent."
+  },
+  "food": {
+   "name": "Food, Clues, Treasures, Blood",
+   "why": "Small artifacts: mana with Hazel, counters and life."
+  },
+  "life": {
+   "name": "Life",
+   "why": "Gourmand's Talent looks at the first gain each turn."
+  },
+  "yard": {
+   "name": "Creature cards in graveyards",
+   "why": "For the Brewmaster's Foods, the Spider's life and the Strider's escape."
+  },
+  "draw": {
+   "name": "Extra cards",
+   "why": "A crowd turned into cards."
+  },
+  "mana": {
+   "name": "Mana",
+   "why": "Hazel on turn three or four."
+  },
+  "answer": {
+   "name": "Answers",
+   "why": "One threat for each."
+  },
+  "land": {
+   "name": "Lands",
+   "why": "The land drop, and what comes of it."
+  }
+ },
+ "cards": {
+  "Hazel of the Rootbloom": {
+   "feeds": [
+    "token",
+    "squirrel",
+    "crowd",
+    "fodder",
+    "mana"
+   ],
+   "needs": [
+    "token",
+    "squirrel",
+    "food",
+    "life",
+    "mana"
+   ]
+  },
+  "Academy Manufactor": {
+   "feeds": [
+    "token",
+    "fodder",
+    "food"
+   ],
+   "needs": [
+    "food"
+   ]
+  },
+  "Arasta of the Endless Web": {
+   "feeds": [
+    "token",
+    "crowd"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Barren Moor": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Bastion of Remembrance": {
+   "feeds": [
+    "token",
+    "life"
+   ],
+   "needs": [
+    "die"
+   ]
+  },
+  "Beastmaster Ascension": {
+   "needs": [
+    "crowd"
+   ]
+  },
+  "Beledros Witherbloom": {
+   "feeds": [
+    "token",
+    "crowd",
+    "fodder",
+    "life"
+   ],
+   "needs": [
+    "life",
+    "mana"
+   ]
+  },
+  "Binding the Old Gods": {
+   "feeds": [
+    "mana",
+    "answer"
+   ]
+  },
+  "Bojuka Bog": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Cache Grab": {
+   "feeds": [
+    "token",
+    "food",
+    "yard",
+    "draw"
+   ],
+   "needs": [
+    "squirrel"
+   ]
+  },
+  "Casualties of War": {
+   "needs": [
+    "mana"
+   ],
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Chatterfang, Squirrel General": {
+   "feeds": [
+    "token",
+    "squirrel",
+    "crowd",
+    "die",
+    "answer"
+   ],
+   "needs": [
+    "token",
+    "squirrel",
+    "fodder"
+   ]
+  },
+  "Chatterstorm": {
+   "feeds": [
+    "token",
+    "squirrel",
+    "crowd",
+    "fodder"
+   ]
+  },
+  "Chittering Witch": {
+   "feeds": [
+    "token",
+    "die",
+    "answer"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Chitterspitter": {
+   "feeds": [
+    "token",
+    "squirrel"
+   ],
+   "needs": [
+    "token",
+    "squirrel",
+    "fodder",
+    "mana"
+   ]
+  },
+  "Command Tower": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Deadly Dispute": {
+   "feeds": [
+    "token",
+    "die",
+    "food",
+    "draw",
+    "mana"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Decree of Pain": {
+   "feeds": [
+    "die",
+    "yard",
+    "draw",
+    "answer"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Deep Forest Hermit": {
+   "feeds": [
+    "token",
+    "squirrel",
+    "crowd",
+    "fodder"
+   ],
+   "needs": [
+    "squirrel"
+   ]
+  },
+  "End-Raze Forerunners": {
+   "needs": [
+    "crowd",
+    "mana"
+   ]
+  },
+  "Evolving Wilds": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Exotic Orchard": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Forest": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Garruk, Cursed Huntsman": {
+   "feeds": [
+    "token",
+    "draw",
+    "answer"
+   ],
+   "needs": [
+    "crowd",
+    "mana"
+   ]
+  },
+  "Gilded Goose": {
+   "feeds": [
+    "token",
+    "fodder",
+    "food",
+    "mana"
+   ],
+   "needs": [
+    "food"
+   ]
+  },
+  "Golgari Rot Farm": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Golgari Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Gourmand's Talent": {
+   "feeds": [
+    "token",
+    "food",
+    "life"
+   ],
+   "needs": [
+    "crowd",
+    "life"
+   ]
+  },
+  "Grim Backwoods": {
+   "feeds": [
+    "die",
+    "land"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Haunted Mire": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Haywire Mite": {
+   "feeds": [
+    "fodder",
+    "life",
+    "yard",
+    "answer"
+   ]
+  },
+  "Hazel's Brewmaster": {
+   "feeds": [
+    "token",
+    "squirrel",
+    "food"
+   ],
+   "needs": [
+    "food",
+    "yard"
+   ]
+  },
+  "Honored Dreyleader": {
+   "feeds": [
+    "squirrel"
+   ],
+   "needs": [
+    "squirrel",
+    "food"
+   ]
+  },
+  "Idol of Oblivion": {
+   "feeds": [
+    "token",
+    "draw"
+   ],
+   "needs": [
+    "token"
+   ]
+  },
+  "Insatiable Frugivore": {
+   "feeds": [
+    "token",
+    "food"
+   ],
+   "needs": [
+    "crowd",
+    "fodder",
+    "food",
+    "yard"
+   ]
+  },
+  "Jungle Hollow": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Llanowar Wastes": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Maelstrom Pulse": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Maskwood Nexus": {
+   "feeds": [
+    "token",
+    "squirrel"
+   ]
+  },
+  "Moldervine Reclamation": {
+   "needs": [
+    "die"
+   ],
+   "feeds": [
+    "life",
+    "draw"
+   ]
+  },
+  "Moonstone Eulogist": {
+   "feeds": [
+    "token",
+    "food",
+    "life"
+   ],
+   "needs": [
+    "die",
+    "food"
+   ]
+  },
+  "Morbid Opportunist": {
+   "needs": [
+    "die"
+   ],
+   "feeds": [
+    "draw"
+   ]
+  },
+  "Nadier's Nightblade": {
+   "needs": [
+    "token",
+    "die"
+   ],
+   "feeds": [
+    "life"
+   ]
+  },
+  "Necroblossom Snarl": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Nested Shambler": {
+   "feeds": [
+    "token",
+    "squirrel",
+    "die",
+    "fodder"
+   ]
+  },
+  "Ogre Slumlord": {
+   "feeds": [
+    "token",
+    "fodder"
+   ],
+   "needs": [
+    "die"
+   ]
+  },
+  "Oran-Rief, the Vastwood": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Path of Ancestry": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Plaguecrafter": {
+   "feeds": [
+    "die",
+    "yard",
+    "answer"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Plumb the Forbidden": {
+   "feeds": [
+    "die",
+    "draw"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Poison-Tip Archer": {
+   "needs": [
+    "die"
+   ]
+  },
+  "Prosperous Innkeeper": {
+   "feeds": [
+    "token",
+    "fodder",
+    "food",
+    "life",
+    "mana"
+   ]
+  },
+  "Putrefy": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Ravenous Squirrel": {
+   "feeds": [
+    "squirrel",
+    "die",
+    "life",
+    "draw"
+   ],
+   "needs": [
+    "fodder",
+    "food"
+   ]
+  },
+  "Rootcast Apprenticeship": {
+   "feeds": [
+    "token",
+    "squirrel"
+   ],
+   "needs": [
+    "token"
+   ]
+  },
+  "Saw in Half": {
+   "feeds": [
+    "token",
+    "die",
+    "answer"
+   ]
+  },
+  "Scurry of Squirrels": {
+   "feeds": [
+    "token",
+    "squirrel"
+   ]
+  },
+  "Second Harvest": {
+   "feeds": [
+    "token",
+    "crowd"
+   ],
+   "needs": [
+    "token"
+   ]
+  },
+  "Shamanic Revelation": {
+   "needs": [
+    "crowd"
+   ],
+   "feeds": [
+    "life",
+    "draw"
+   ]
+  },
+  "Skullclamp": {
+   "feeds": [
+    "die",
+    "draw"
+   ],
+   "needs": [
+    "fodder"
+   ]
+  },
+  "Skyfisher Spider": {
+   "feeds": [
+    "die",
+    "life",
+    "answer"
+   ],
+   "needs": [
+    "fodder",
+    "yard"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Squirrel Nest": {
+   "feeds": [
+    "token",
+    "squirrel",
+    "crowd",
+    "fodder"
+   ]
+  },
+  "Squirrel Sovereign": {
+   "feeds": [
+    "squirrel"
+   ],
+   "needs": [
+    "squirrel"
+   ]
+  },
+  "Swamp": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Swarmyard": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Swarmyard Massacre": {
+   "feeds": [
+    "token",
+    "squirrel",
+    "die",
+    "answer"
+   ],
+   "needs": [
+    "squirrel"
+   ]
+  },
+  "Sword of the Squeak": {
+   "needs": [
+    "squirrel",
+    "crowd"
+   ]
+  },
+  "Tainted Wood": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Talisman of Resilience": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Tear Asunder": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Temple of Malady": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Terramorphic Expanse": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "The Odd Acorn Gang": {
+   "feeds": [
+    "squirrel",
+    "draw"
+   ],
+   "needs": [
+    "squirrel",
+    "crowd"
+   ]
+  },
+  "Tireless Provisioner": {
+   "feeds": [
+    "token",
+    "food",
+    "mana"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Toski, Bearer of Secrets": {
+   "feeds": [
+    "squirrel",
+    "draw"
+   ],
+   "needs": [
+    "crowd"
+   ]
+  },
+  "Tranquil Thicket": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Twilight Mire": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Viridescent Bog": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Windgrace's Judgment": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Woe Strider": {
+   "feeds": [
+    "token",
+    "die",
+    "fodder"
+   ],
+   "needs": [
+    "fodder",
+    "yard"
+   ]
+  },
+  "Wolfwillow Haven": {
+   "feeds": [
+    "token",
+    "mana"
+   ]
+  },
+  "Woodland Cemetery": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Zulaport Cutthroat": {
+   "needs": [
+    "die"
+   ],
+   "feeds": [
+    "life"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Hazel of the Rootbloom",
+    "Squirrel Nest"
+   ],
+   "text": "A Squirrel each turn, and two more copies of one at the end step."
+  },
+  {
+   "cards": [
+    "Chatterfang, Squirrel General",
+    "Academy Manufactor"
+   ],
+   "text": "One Food is a Food, a Clue, a Treasure and three Squirrels."
+  },
+  {
+   "cards": [
+    "Hazel of the Rootbloom",
+    "Scurry of Squirrels"
+   ],
+   "text": "Its myriad copies are Squirrel tokens, but only until the end of combat; a copy made some other way is a token that Hazel doubles."
+  },
+  {
+   "cards": [
+    "Skullclamp",
+    "Chatterstorm"
+   ],
+   "text": "Each Squirrel is two cards for one mana."
+  },
+  {
+   "cards": [
+    "Second Harvest",
+    "Deep Forest Hermit"
+   ],
+   "text": "Four Squirrels at 2/2 become eight."
+  },
+  {
+   "cards": [
+    "Hazel's Brewmaster",
+    "Ravenous Squirrel"
+   ],
+   "text": "With a Ravenous Squirrel exiled each Food is a card and a life for three mana."
+  },
+  {
+   "cards": [
+    "Zulaport Cutthroat",
+    "Bastion of Remembrance",
+    "Chatterfang, Squirrel General"
+   ],
+   "text": "Sacrifice the crowd: each Squirrel costs each opponent two life, and Chatterfang kills something with it."
+  },
+  {
+   "cards": [
+    "Saw in Half",
+    "Deep Forest Hermit"
+   ],
+   "text": "Two Hermits, eight more Squirrels."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Swarmyard Massacre",
+    "Chittering Witch",
+    "Morbid Opportunist"
+   ],
+   "text": "Only Insects, Rats, Spiders and Squirrels are spared: your other creatures shrink too."
+  },
+  {
+   "cards": [
+    "Decree of Pain",
+    "Hazel of the Rootbloom"
+   ],
+   "text": "The tokens go with everything else, but each of them is a card."
+  },
+  {
+   "cards": [
+    "Deep Forest Hermit",
+    "Second Harvest"
+   ],
+   "text": "The Hermit leaves after three turns, and its +1/+1 with it."
+  }
+ ]
+}

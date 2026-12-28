@@ -1,0 +1,755 @@
+{
+ "themes": {
+  "spell": {
+   "name": "Cheap spells",
+   "why": "The second spell each turn is two cards for you."
+  },
+  "gift": {
+   "name": "Cards for everybody",
+   "why": "A friendly table attacks somebody else, and some of your creatures grow with what the others do."
+  },
+  "drawn": {
+   "name": "You draw a card",
+   "why": "Counters, tokens and life lost for each card."
+  },
+  "hand": {
+   "name": "A full hand",
+   "why": "Creatures as big as your hand, and two ways to win with it."
+  },
+  "grow": {
+   "name": "+1/+1 counters",
+   "why": "Bumbleflower puts one down for each spell."
+  },
+  "fly": {
+   "name": "A big attacker",
+   "why": "The counter comes with flying until end of turn."
+  },
+  "mana": {
+   "name": "Mana",
+   "why": "Two spells a turn need it."
+  },
+  "peace": {
+   "name": "Leave me alone",
+   "why": "Attacks go elsewhere."
+  },
+  "tokens": {
+   "name": "Creature tokens",
+   "why": "The Octomancer copies one that came this turn, in every end step."
+  },
+  "answer": {
+   "name": "Answers",
+   "why": "One threat for each."
+  },
+  "land": {
+   "name": "Lands",
+   "why": "The land drop."
+  }
+ },
+ "cards": {
+  "Ms. Bumbleflower": {
+   "needs": [
+    "spell",
+    "fly",
+    "mana",
+    "peace"
+   ],
+   "feeds": [
+    "gift",
+    "drawn",
+    "hand",
+    "grow"
+   ]
+  },
+  "Adarkar Wastes": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "An Offer You Can't Refuse": {
+   "feeds": [
+    "spell",
+    "answer"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "spell",
+    "mana"
+   ]
+  },
+  "Baird, Steward of Argive": {
+   "feeds": [
+    "peace"
+   ]
+  },
+  "Bloodroot Apothecary": {
+   "feeds": [
+    "gift"
+   ]
+  },
+  "Body of Knowledge": {
+   "feeds": [
+    "drawn",
+    "fly"
+   ],
+   "needs": [
+    "hand"
+   ]
+  },
+  "Broken Wings": {
+   "feeds": [
+    "spell",
+    "answer"
+   ]
+  },
+  "Brushland": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Canopy Vista": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Chasm Skulker": {
+   "needs": [
+    "drawn",
+    "grow"
+   ],
+   "feeds": [
+    "grow",
+    "fly",
+    "tokens"
+   ]
+  },
+  "Coiling Oracle": {
+   "feeds": [
+    "spell",
+    "drawn",
+    "mana"
+   ]
+  },
+  "Command Tower": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Communal Brewing": {
+   "feeds": [
+    "gift",
+    "grow"
+   ],
+   "needs": [
+    "fly"
+   ]
+  },
+  "Coveted Jewel": {
+   "feeds": [
+    "drawn",
+    "hand",
+    "mana"
+   ],
+   "needs": [
+    "peace"
+   ]
+  },
+  "Cultivate": {
+   "feeds": [
+    "spell",
+    "mana"
+   ]
+  },
+  "Evolving Wilds": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Exotic Orchard": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Faeburrow Elder": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Farseek": {
+   "feeds": [
+    "spell",
+    "mana"
+   ]
+  },
+  "Fellwar Stone": {
+   "feeds": [
+    "spell",
+    "mana"
+   ]
+  },
+  "Fisher's Talent": {
+   "feeds": [
+    "drawn",
+    "tokens"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Flooded Grove": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Forest": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Forgotten Ancient": {
+   "needs": [
+    "spell",
+    "gift"
+   ],
+   "feeds": [
+    "grow",
+    "fly"
+   ]
+  },
+  "Generous Gift": {
+   "feeds": [
+    "spell",
+    "answer"
+   ]
+  },
+  "Ghirapur Orrery": {
+   "feeds": [
+    "gift",
+    "mana"
+   ]
+  },
+  "Glacial Fortress": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Hinterland Harbor": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Hoofprints of the Stag": {
+   "needs": [
+    "drawn",
+    "mana"
+   ],
+   "feeds": [
+    "tokens"
+   ]
+  },
+  "Illusionist's Gambit": {
+   "feeds": [
+    "peace"
+   ]
+  },
+  "Intellectual Offering": {
+   "feeds": [
+    "gift",
+    "drawn",
+    "hand"
+   ]
+  },
+  "Island": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Jolly Gerbils": {
+   "feeds": [
+    "spell",
+    "drawn"
+   ],
+   "needs": [
+    "gift"
+   ]
+  },
+  "Jolrael, Mwonvuli Recluse": {
+   "needs": [
+    "drawn",
+    "hand",
+    "mana"
+   ],
+   "feeds": [
+    "tokens"
+   ]
+  },
+  "Kalonian Hydra": {
+   "feeds": [
+    "grow",
+    "fly"
+   ],
+   "needs": [
+    "grow"
+   ]
+  },
+  "Kwain, Itinerant Meddler": {
+   "feeds": [
+    "gift",
+    "drawn",
+    "hand"
+   ]
+  },
+  "Long River's Pull": {
+   "feeds": [
+    "spell",
+    "gift",
+    "answer"
+   ]
+  },
+  "Loran of the Third Path": {
+   "feeds": [
+    "gift",
+    "drawn",
+    "answer"
+   ]
+  },
+  "Managorger Hydra": {
+   "needs": [
+    "spell",
+    "gift"
+   ],
+   "feeds": [
+    "grow",
+    "fly"
+   ]
+  },
+  "Mangara, the Diplomat": {
+   "needs": [
+    "gift"
+   ],
+   "feeds": [
+    "drawn",
+    "peace"
+   ]
+  },
+  "Martial Impetus": {
+   "feeds": [
+    "peace"
+   ],
+   "needs": [
+    "tokens"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "spell",
+    "drawn",
+    "mana"
+   ]
+  },
+  "Mr. Foxglove": {
+   "needs": [
+    "gift"
+   ],
+   "feeds": [
+    "drawn"
+   ]
+  },
+  "Octomancer": {
+   "feeds": [
+    "gift",
+    "tokens"
+   ],
+   "needs": [
+    "tokens"
+   ]
+  },
+  "Overflowing Basin": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Peerless Recycling": {
+   "feeds": [
+    "spell",
+    "gift"
+   ]
+  },
+  "Perch Protection": {
+   "feeds": [
+    "gift",
+    "peace",
+    "tokens"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Perplexing Test": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Plains": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Prairie Stream": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Promise of Loyalty": {
+   "feeds": [
+    "peace",
+    "answer"
+   ]
+  },
+  "Psychosis Crawler": {
+   "needs": [
+    "drawn",
+    "hand"
+   ],
+   "feeds": [
+    "fly"
+   ]
+  },
+  "Razorverge Thicket": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Realm-Cloaked Giant": {
+   "feeds": [
+    "fly",
+    "answer"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Reliquary Tower": {
+   "feeds": [
+    "hand",
+    "land"
+   ]
+  },
+  "Riot Control": {
+   "feeds": [
+    "spell",
+    "peace"
+   ]
+  },
+  "Rishkar, Peema Renegade": {
+   "feeds": [
+    "grow",
+    "mana"
+   ],
+   "needs": [
+    "grow"
+   ]
+  },
+  "Rites of Flourishing": {
+   "feeds": [
+    "gift",
+    "drawn",
+    "hand",
+    "mana"
+   ]
+  },
+  "Seachrome Coast": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Seaside Citadel": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Secret Rendezvous": {
+   "feeds": [
+    "gift",
+    "drawn",
+    "hand"
+   ]
+  },
+  "Selvala, Explorer Returned": {
+   "feeds": [
+    "gift",
+    "drawn",
+    "mana"
+   ]
+  },
+  "Simic Ascendancy": {
+   "feeds": [
+    "spell",
+    "grow"
+   ],
+   "needs": [
+    "grow",
+    "mana",
+    "peace"
+   ]
+  },
+  "Skycloud Expanse": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "spell",
+    "mana"
+   ]
+  },
+  "Sphinx of Enlightenment": {
+   "feeds": [
+    "gift",
+    "drawn",
+    "hand",
+    "fly"
+   ]
+  },
+  "Spore Frog": {
+   "feeds": [
+    "spell",
+    "peace"
+   ]
+  },
+  "Steelburr Champion": {
+   "needs": [
+    "gift"
+   ],
+   "feeds": [
+    "grow",
+    "tokens"
+   ]
+  },
+  "Sungrass Prairie": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Sunpetal Grove": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Sunscorch Regent": {
+   "needs": [
+    "gift"
+   ],
+   "feeds": [
+    "grow",
+    "fly"
+   ]
+  },
+  "Swiftfoot Boots": {
+   "feeds": [
+    "spell"
+   ],
+   "needs": [
+    "fly"
+   ]
+  },
+  "Swords to Plowshares": {
+   "feeds": [
+    "spell",
+    "answer"
+   ]
+  },
+  "Tamiyo, Field Researcher": {
+   "feeds": [
+    "drawn",
+    "answer"
+   ],
+   "needs": [
+    "fly",
+    "peace"
+   ]
+  },
+  "Temple of Enlightenment": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Temple of Mystery": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Temple of Plenty": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Tempt with Bunnies": {
+   "feeds": [
+    "spell",
+    "gift",
+    "drawn",
+    "tokens"
+   ]
+  },
+  "Tempt with Discovery": {
+   "feeds": [
+    "gift",
+    "mana"
+   ]
+  },
+  "Tenuous Truce": {
+   "feeds": [
+    "spell",
+    "gift",
+    "peace"
+   ]
+  },
+  "Terramorphic Expanse": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Thought Vessel": {
+   "feeds": [
+    "spell",
+    "hand",
+    "mana"
+   ]
+  },
+  "Thriving Grove": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Thriving Heath": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Thriving Isle": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Triskaidekaphile": {
+   "feeds": [
+    "drawn"
+   ],
+   "needs": [
+    "hand",
+    "mana",
+    "peace"
+   ]
+  },
+  "Twenty-Toed Toad": {
+   "feeds": [
+    "drawn",
+    "grow"
+   ],
+   "needs": [
+    "hand"
+   ]
+  },
+  "Wear Down": {
+   "feeds": [
+    "spell",
+    "gift",
+    "answer"
+   ]
+  },
+  "Wizard Class": {
+   "feeds": [
+    "spell",
+    "drawn",
+    "hand",
+    "grow"
+   ],
+   "needs": [
+    "drawn",
+    "mana"
+   ]
+  },
+  "Yavimaya Coast": {
+   "feeds": [
+    "land"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Ms. Bumbleflower",
+    "Chasm Skulker"
+   ],
+   "text": "Two spells a turn: two counters from her, two cards, two more counters for the Skulker."
+  },
+  {
+   "cards": [
+    "Ms. Bumbleflower",
+    "Simic Ascendancy"
+   ],
+   "text": "Each counter counts: the Ascendancy wins at twenty."
+  },
+  {
+   "cards": [
+    "Kalonian Hydra",
+    "Ms. Bumbleflower"
+   ],
+   "text": "Flying for a trampler that doubles its counters as it attacks."
+  },
+  {
+   "cards": [
+    "Fisher's Talent",
+    "Octomancer"
+   ],
+   "text": "At level three each land on top is an 8/8, and in the same turn's end step another one."
+  },
+  {
+   "cards": [
+    "Triskaidekaphile",
+    "Kwain, Itinerant Meddler"
+   ],
+   "text": "One card more or not: Kwain and the Triskaidekaphile's own ability get the hand to exactly thirteen."
+  },
+  {
+   "cards": [
+    "Twenty-Toed Toad",
+    "Body of Knowledge",
+    "Reliquary Tower"
+   ],
+   "text": "A hand of twenty wins with the Toad's attack; until then the Body is as big as the hand."
+  },
+  {
+   "cards": [
+    "Jolly Gerbils",
+    "Peerless Recycling"
+   ],
+   "text": "Promise the gift: a card for them, a card for you, two cards back."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Rites of Flourishing",
+    "Mr. Foxglove"
+   ],
+   "text": "More cards for the others means more for Foxglove too, but the table catches up with every group hug: have a plan to win before it does."
+  },
+  {
+   "cards": [
+    "Triskaidekaphile",
+    "Twenty-Toed Toad"
+   ],
+   "text": "One wants exactly thirteen cards, the other twenty."
+  },
+  {
+   "cards": [
+    "Coveted Jewel",
+    "Baird, Steward of Argive"
+   ],
+   "text": "Whoever isn't blocked takes the Jewel: Baird's tax helps, but keep blockers."
+  }
+ ]
+}

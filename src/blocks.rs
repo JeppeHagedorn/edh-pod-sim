@@ -57,7 +57,7 @@ impl Game {
             || f.drowns && (self.pl[v.ctrl as usize].gy.len() as i32) < v.mv || f.kin && v.colors & self.legend_colours(me) == 0 { return false }
         let Some(k) = &f.more else { return true };
         let worn = |aura: bool| v.id != 0 && self.bf.iter().any(|a| a.attached == v.id && self.hot(a.card).aura == aura);
-        v.colors & k.not_colors == 0 && (k.named.is_empty() || self.def(v.card).name == k.named)
+        v.colors & k.not_colors == 0 && (k.named.is_empty() || self.def(v.card).called() == k.named)
             && k.equipped.is_none_or(|x| x == worn(false)) && k.enchanted.is_none_or(|x| x == worn(true))
             && (!k.grown || v.counters.max(0) + v.pairs > 0)
             && k.whence.is_none_or(|p| v.whence == Some(p))
@@ -65,6 +65,8 @@ impl Game {
             && k.parity.is_none_or(|p| v.mv.rem_euclid(2) == p)
             && (!k.facedown || at(v.id).is_some_and(|m| m.turned && self.def(m.card).token))
             && (!k.strange || at(me_id).is_none_or(|_| v.colors & self.view(self.idx(me_id).unwrap()).colors == 0))
+            && (!k.at_that || self.now.is_some_and(|n| at(v.id).is_some_and(|m| m.attacking == Some(n.3)))) && (!k.at_opp || at(v.id).is_some_and(|m| m.attacking.is_some_and(|q| q != me)))
+            && k.cast.is_none_or(|x| at(v.id).is_some_and(|m| m.was_cast) == x) && (!k.common || !v.commander)
             && (!k.theirs || self.now.is_some_and(|n| n.3 == v.ctrl)) && (!k.notit || self.now.is_none_or(|n| n.2.id != v.id))
             && k.base.is_none_or(|b| { let s = at(v.id).map_or([v.p, v.t], |m| [m.base[0] + m.tset[0], m.base[1] + m.tset[1]]); (b[0].0..=b[0].1).contains(&s[0]) && (b[1].0..=b[1].1).contains(&s[1]) })
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
@@ -90,7 +92,7 @@ impl Game {
         match n {
             Num::MaxMv(f) => of(f).into_iter().map(|i| self.view(i).mv).max().unwrap_or(0),
             Num::MvSum(f) => of(f).into_iter().map(|i| self.view(i).mv).sum(),
-            Num::Names(f) => { let mut v: Vec<CardId> = of(f).into_iter().map(|i| self.bf[i].card).collect(); v.sort(); v.dedup(); v.len() as i32 }
+            Num::Names(f) => { let mut v: Vec<&str> = of(f).into_iter().map(|i| self.def(self.bf[i].card).called()).collect(); v.sort(); v.dedup(); v.len() as i32 }
             Num::Past(ev, f) => self.past.iter().filter(|(e, v)| e == ev && self.fits(f, v, c.ctrl, c.src.id)).count() as i32,
             Num::ColorsOf(f) => of(f).into_iter().fold(0, |a, i| a | self.view(i).colors).count_ones() as i32,
             Num::Domain => { let k = ["Plains", "Island", "Swamp", "Mountain", "Forest"].map(|s| self.db.sub_bit(s)); k.iter().filter(|&&b| self.bf.iter().any(|m| m.ctrl == c.ctrl && m.types & LAND != 0 && m.subs & b != 0)).count() as i32 }
@@ -154,6 +156,7 @@ impl Game {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn enter_more(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>) -> u32 {
         let k: i32 = self.bf.iter().filter(|m| m.ctrl == ctrl && !m.blank).map(|m| self.def(m.card).r.token_times.max(1)).fold(1, |a, b| (a * b).min(16));
+        if self.any.bloom_tokens() { return self.enter_with_more(card, owner, ctrl, x, tapped, haste, attacking, k) }
         let (copy, pt) = (self.token_copy, self.token_pt);
         let first = self.enter_as(card, owner, ctrl, x, tapped, haste, attacking, false);
         for _ in 1..k {
@@ -234,6 +237,10 @@ impl Game {
         if !self.any.loans || self.bf[i].blank { return out }
         for m in self.bf.iter().filter(|m| !m.blank) {
             let d = self.def(m.card);
+            // (the activated abilities of the cards exiled with it)
+            if d.r.lend_kept.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)) {
+                for &(k, _) in m.kept.iter().filter(|k| self.def(k.0).types & CREATURE != 0) { out.extend(self.def(k).r.act.iter().filter(|a| a.zone == Zone::Battlefield && a.loyalty.is_none()).map(|a| (k, a))) }
+            }
             for (l, &card) in d.r.lend.iter().zip(&d.loans) {
                 if self.def(card).r.act.is_empty() || !self.fits_at(&l.f, i, m.ctrl, m.id) || l.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(m.ctrl, self.view(self.idx(m.id).unwrap())))) { continue }
                 out.extend(self.def(card).r.act.iter().map(|a| (card, a)));
@@ -426,7 +433,12 @@ impl Game {
                 if n > 0 { self.add_counters(i, n.min(HUGE)) } else if *all && n < 0 { self.put_minus(i, -n, me) }
                 if *all && self.bf[i].charge > 0 && self.def(self.bf[i].card).r.chapters.is_empty() { let k = self.bf[i].charge.min(HUGE); self.add_charge(i, k) }
             },
-            Fx::MoreLands { n } => { let n = self.num(n, c); self.pl[me as usize].land_drops += n }
+            Fx::MoreLands { n } => {
+                let n = self.num(n, c);
+                self.pl[me as usize].land_drops += n;
+                // (a pilot's trial sees what it is for: a land in hand that would have to wait)
+                if self.depth > 0 && self.active == me && !self.is_human(me) && self.pl[me as usize].land_drops <= n { if let Some(f) = self.pick_land(me) { self.act(me, Action::Land(f)) } }
+            }
             Fx::Shape { to, pt, types, sub, every, colors, kw, lasting } => {
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
                 let subs = if *every { !self.db.other_types } else { sub.split_whitespace().fold(0, |a, s| a | self.db.sub_bit(s)) };
@@ -442,6 +454,8 @@ impl Game {
                         if self.bf[i].types & CREATURE == 0 && bits & CREATURE != 0 { self.bf[i].crewed = true }
                     }
                     self.bf[i].shapes.push(s);
+                    // (301.5c: an Equipment that is a creature can't equip one)
+                    if bits & CREATURE != 0 && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|q| q.aura.is_none() && q.reconfigure.is_none()) { self.bf[i].attached = 0 }
                 }
             }
             Fx::TakeOver { f } => {
@@ -471,7 +485,7 @@ impl Game {
                 if let Some((_, fx)) = of.iter().rev().find(|x| x.0 <= n) { self.run(fx, c) }
             }
             Fx::Experience { n } => { let n = self.num(n, c); self.pl[me as usize].experience += n }
-            Fx::Sight { n, f, take, to, tapped, rest } => {
+            Fx::Sight { n, f, take, to, tapped, rest, attacking } => {
                 let n = self.num(n, c);
                 let mut seen: Vec<CardId> = (0..n).filter_map(|_| self.pop_top(me)).collect();
                 let f = &*f.at(c.x);
@@ -487,7 +501,7 @@ impl Game {
                     say!(self, "    finds {}", self.def(card).name);
                     if *to == To::Hand { self.pl[me as usize].hand.push(card); continue }
                     self.place = Some(Place::Library);
-                    let id = self.enter(card, me, me, 0, *tapped, false, None);
+                    let id = self.enter(card, me, me, 0, *tapped, false, attacking.then_some(c.that));
                     if let Some(i) = self.idx(id) { c.it = self.view(i) }
                 }
                 match rest {

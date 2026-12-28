@@ -38,6 +38,8 @@ impl Game {
     }
     pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32) {
         self.casts += 1;
+        // --- blocks
+        if self.any.golds { self.gold_now = std::mem::take(&mut self.golden); self.pl[p as usize].golds += self.gold_now as i32 }
         self.pl[p as usize].cast_all += 1;
         self.pl[p as usize].cast_mv += v.mv;
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
@@ -130,6 +132,8 @@ impl Game {
         let mut c = self.ctx(p, View { from_hand, whence, ..self.card_view(card, p) });
         c.x = x;
         self.buries = d.r.buries;
+        // --- blocks
+        if d.r.gift && x == 1 { let v = c.src; self.emit(Ev::Gift, v, p) }
         self.run(&d.r.spell, &mut c);
         self.buries = false;
         self.run_modes(card, &mut c);

@@ -66,9 +66,12 @@ class Blocks:
             if res in self.svars: raise Refuse("effect RollDice", p.line)
             self.svars[res] = "Rolled$"
             k = c.but(); k.rolled = True
-            sub, self.skip = self.next_, True
+            sub = self.next_
             if not sub: raise Refuse("effect RollDice", p.line)
-            return [{"do": "roll", "sides": int(sides), "of": [[1, self.run(sub, k)]]}]
+            fx = self.run(sub, k)
+            # (after `run`, which resets it: else the rest would happen twice)
+            self.skip = True
+            return [{"do": "roll", "sides": int(sides), "of": [[1, fx]]}]
         of = []
         for t in table.split(","):
             r, _, n = t.partition(":")
@@ -79,6 +82,9 @@ class Blocks:
         if of[0][0] > 1: of.insert(0, [1, []])
         return [{"do": "roll", "sides": int(sides), "of": of}]
     def count(self, v, c=None):
+        if v == "Count$ResolvedThisTurn" and c and not c.spell: self.ticking = True; return Num(0, [(1, "ticks")])
+        if v == "PlayerCountPlayers$AttackersDeclared": return Num(0, [(1, "attacked")])
+        if v in ("TriggeredPlayer$CardsInHand", "TriggeredDefendingPlayer$CardsInHand", "TriggeredTarget$CardsInHand") and c and c.that == "event": return Num(0, [(1, "that_hand")])
         if v == "Rolled$": return Num(0, [(1, "amount")])
         if v == "Remembered$Amount" and c and getattr(c, "watched", False): return Num(0, [(1, "done")])
         if v == "Count$Converge": self.says("pays without an eye for the number of colours"); return Num(0, [(1, "converge")])
@@ -118,7 +124,17 @@ class Blocks:
             k = c.but(); k.mem = "target"
             return self.run(p.take("RepeatSubAbility"), k)
         return super().x_RepeatEach(p, c)
+    ticking = False
     def conds(self, p, pre="", c=None):
+        # (cards in hand)
+        k = "Condition" if pre else ""
+        n0, z0, c0 = (k + "Present", k + "Zone", k + "Compare") if pre else ("IsPresent", "PresentZone", "PresentCompare")
+        if p.get(z0) == "Hand" and p.get(n0) in ("Card.YouCtrl", "Card.YouOwn", "Card.ControlledBy TriggeredPlayer", "Card.OwnedBy TriggeredPlayer") and k + "Defined" not in p:
+            who = "that_hand" if "Triggered" in p[n0] else "hand"
+            x = self.compare(Num(0, [(1, who)]), p.get(c0) or "GE1")
+            for w in (n0, z0, c0): p.pop(w, None)
+            r = super().conds(p, pre, c)
+            return x + (" and " + r if r else "")
         # ("the card that was put into a graveyard this way": it is what the effect destroyed)
         if pre and p.get("ConditionDefined") == "Remembered" and c and c.mem == "target":
             v = p.get("ConditionPresent")
@@ -224,10 +240,13 @@ class Blocks:
         name, self.also = self.also, None
         if not name: return []
         q = P(self.svars[name])
-        q.need("Mode", "Continuous"); q.need("Affected", "Card.IsRemembered"); t, col = q.take("AddType"), q.take("AddColor"); q.done("StaticEffect")
+        q.need("Mode", "Continuous"); q.need("Affected", "Card.IsRemembered", "Creature.IsRemembered"); t, col = q.take("AddType"), q.take("AddColor")
+        a, b, kw = q.take("SetPower"), q.take("SetToughness"), q.take("AddKeyword"); q.done("StaticEffect")
         if col: self.e["note"] = join2(self.e.get("note", ""), "the colour that it takes on isn't counted")
-        if not t or t not in self.lib.kinds: raise Refuse("StaticEffect", q.line)
-        return [{"do": "shape", "to": "it", "sub": t, "lasting": True}]
+        words = [x.strip() for x in (t or "").split("&") if x.strip()]
+        types, subs = [TYPES[x] for x in words if x in TYPES], [x for x in words if x not in TYPES]
+        if any(x not in self.lib.kinds for x in subs) or (a is None) != (b is None) or a and not (a.isdigit() and b.isdigit()) or not (words or a or kw): raise Refuse("StaticEffect", q.line)
+        return [{"do": "shape", "to": "it", **({"pt": [int(a), int(b)]} if a else {}), **({"types": " ".join(types)} if types else {}), **({"sub": " ".join(subs)} if subs else {}), **({"kw": self.keywords(kw)} if kw else {}), "lasting": True}]
     def z_Graveyard(self, to, p, c):
         if "StaticEffect" in p or "Attacking" in p: c.it = "target"; self.next_ = (self.next_ or "") ; self.force_revive = True
         if to == "Battlefield" and p.get("Tapped") == "True" and p.get("Defined", "Self") == "Self" and "ValidTgts" not in p and "ChangeType" not in p and "WithCountersType" not in p: p.take("Tapped"); p.take("Defined"); return [{"do": "rise"}]
@@ -259,6 +278,137 @@ class Blocks:
             if may: fx = [{"do": "may", "fx": fx}]
             return [{"do": "if", "c": cond, "then": fx}] if cond else fx
         return super().known_chain(api, p, sub, c)
+    # ---- src/bloom.rs
+    level_costs = ()
+    def k_Class(self, a, l):
+        """The next level: an ability, and what the Class has from then on."""
+        n, cost = int(a[0]), self.mana_cost(a[1], l)
+        gives = P(":".join(a[2:]))
+        self.level_costs = (*self.level_costs, cost)
+        act = {"cost": cost, "sorcery": True, "if": "level <= 1" if n == 2 else f"level >= {n - 1} and level <= {n - 1}", "do": [{"do": "level_up"}]}
+        was = set(self.e)
+        for x in (gives.take("AddTrigger") or "").split(" & "):
+            if not x: continue
+            q = P(self.svars[x])
+            if q.get("Mode") == "ClassLevelGained":
+                if q.get("ClassLevel") != str(n) or set(q) - {"Mode", "ClassLevel", "ValidCard", "TriggerZones", "Execute", "Secondary", "TriggerDescription"}: raise Refuse("keyword Class", q.line)
+                act["do"] += self.run(q["Execute"], Ctx("act")); continue
+            k = len(self.trigs)
+            self.trigger(q)
+            for t in self.trigs[k:]:
+                if t["on"] == "enter_self": raise Refuse("keyword Class", q.line)
+                t["if"] = (t["if"] + " and " if "if" in t else "") + f"level >= {n}"
+        for x in (gives.take("AddStaticAbility") or "").split(" & "):
+            if not x: continue
+            k, lent, kw = len(self.stats), len(self.e.get("lend", [])), len(self.kw)
+            self.static(P(self.svars[x]))
+            for t in [*self.stats[k:], *self.e.get("lend", [])[lent:]]: t["if"] = (t["if"] + " and " if "if" in t else "") + f"level >= {n}"
+            # (any other rule would count from the start)
+            if len(self.kw) > kw or len(self.stats) == k and len(self.e.get("lend", [])) == lent: raise Refuse("keyword Class", self.svars[x])
+        gives.done("keyword Class")
+        if set(self.e) - was - {"lend", "note", "play"}: raise Refuse("keyword Class", l)
+        self.acts.append(act)
+    def k_Ascend(self, a, l): self.one("ascend", True)
+    def k_Escape(self, a, l):
+        m = re.fullmatch(r"(.*?) ?ExileFromGrave<(\d+)/Card\.Other(/[^>]*)?>", a[0])
+        if not m or not self.permanent: raise Refuse("keyword Escape", l)
+        self.one("escape", [self.mana_cost(m[1], l), int(m[2])])
+    def enters_with(self, a, l):
+        if len(a) > 2 and a[2] == "ValidCard$ Card.Self+escaped" and "escape" in self.e or len(a) > 2 and a[2] == "ValidCard$ Card.Self+escaped" and any(k.startswith("Escape:") for k in self.k):
+            if a[0] != "P1P1" or not a[1].isdigit(): raise Refuse("enters with counters", l)
+            self.one("counters", f"{a[1]} if from_graveyard"); return
+        super().enters_with(a, l)
+    def k_Gift(self, a, l):
+        """A gift for an opponent: chosen like a kicker that costs nothing."""
+        q = P(self.svars["GiftAbility"])
+        q.take("GiftDescription"); q.take("LockTokenScript")
+        api, key = q.get("DB"), {"Draw": "Defined", "Token": "TokenOwner"}.get(q.get("DB"))
+        if not key or q.get(key) != "Promised" or "SubAbility" in q or self.kicked: raise Refuse("keyword Gift", q.line)
+        q[key] = "Player.IsRemembered"
+        c = Ctx("act"); c.that = "each"
+        self.gift = [{"do": "give", "fx": self.chain(q, c)}]
+        self.one("kicker", "{0}"); self.kicked = True
+        if self.permanent: self.trigs.append({"on": "enter_self", "if": "x >= 1", "do": self.gift})
+    gift = None
+    def spell(self, p):
+        super().spell(p)
+        if self.gift and not self.permanent:
+            if "spell" not in self.e: raise Refuse("keyword Gift", p.line)
+            self.e["spell"] = [{"do": "if", "c": "x >= 1", "then": self.gift}] + self.e["spell"]
+    def x_Effect(self, p, c):
+        """An emblem with statics."""
+        st = p.get("StaticAbilities")
+        if p.get("Duration") == "Permanent" and st and not set(p) & {"Triggers", "ReplacementEffects", "Abilities", "RememberObjects", "ValidTgts"} and self.is_("Planeswalker"):
+            for k in ("StaticAbilities", "Duration", "Name", "Image"): p.take(k)
+            if p.take("EffectOwner") not in (None, "You"): raise Refuse("effect Effect", p.line)
+            was, self.stats = self.stats, []
+            before = set(self.e)
+            try:
+                for x in st.split(","):
+                    q = P(self.svars[x]); q.need("EffectZone", "Command"); q.pop("EffectZone", None)
+                    self.s_Continuous(q); q.take("Mode"); q.done("effect Effect")
+                got = self.stats
+            finally: self.stats = was
+            if set(self.e) != before or not got or any(set(s) - {"f", "p", "t", "kw"} for s in got) or any(isinstance(s.get(k), str) for s in got for k in "pt"): raise Refuse("effect Effect", p.line)
+            name = "Emblem of " + self.name
+            t = {"type": "Emblem", "stat": got, "value": 9}
+            if self.lib.new.get(name, t) != t or name in self.lib.have: raise Refuse("effect Effect", "a second emblem")
+            self.lib.new[name] = t
+            return [{"do": "emblem", "name": name}]
+        return super().x_Effect(p, c)
+    def x_WinsGame(self, p, c):
+        if self.players(p.take("Defined"), c) != "you": raise Refuse("effect WinsGame", p.line)
+        return [{"do": "win_game"}]
+    def x_PutCounterAll(self, p, c):
+        if p.get("CounterType") == "LOYALTY":
+            p.take("CounterType"); n = self.num(p.take("CounterNum") or "1", c)
+            return [{"do": "loyal", **({"n": n} if n != 1 else {}), "f": self.filt(p.take("ValidCards"))}]
+        return super().x_PutCounterAll(p, c)
+    def z_Stack(self, to, p, c):
+        """"Exile this spell"."""
+        if to != "Exile" or not c.spell or p.get("Defined", "Self") != "Self" or "ValidTgts" in p: return None
+        p.take("Defined"); self.e["exile_after"] = 0
+        return []
+    def x_GainControl(self, p, c):
+        """For as long as you control the source."""
+        if set((p.get("LoseControl") or "").split(",")) in ({"LeavesPlay", "LoseControl"}, {"LoseControl", "LeavesPlay"}) and self.permanent and c.event != "act" or p.get("LoseControl") == "LeavesPlay,LoseControl" and self.permanent:
+            p.take("LoseControl")
+            t = self.target(p)
+            if not t or t["max"] != 1 or p.take("NewController") not in (None, "You"): raise Refuse("effect GainControl", p.line)
+            c.it = "many"
+            f = self.filt(t["f"])
+            if "you" in f.split(): raise Refuse("effect GainControl", p.line)
+            return [{"do": "hold", "f": self.all(f), **({"may": True} if t["min"] == 0 else {})}]
+        return super().x_GainControl(p, c)
+    def x_ChangeZoneAll(self, p, c):
+        """"Return all creature cards from your graveyard to your hand / to the battlefield"."""
+        v = p.get("ChangeType") or ""
+        if p.get("Origin") == "Graveyard" and p.get("Destination") in ("Hand", "Battlefield") and all("YouOwn" in x or "YouCtrl" in x for x in v.split(",")) and "ValidTgts" not in p and "UseAllOriginZones" not in p:
+            to = p.take("Destination")
+            for k in ("Origin", "ChangeType", "GainControl"): p.take(k)
+            p.need("Defined", "You")
+            f = self.filt(v, "graveyard")
+            if to == "Hand": return [{"do": "recover", "f": f, "n": "gy#" + f}]
+            self.also = p.take("StaticEffect")
+            c.it = "target"
+            self.e["note"] = join2(self.e.get("note", ""), "the cards enter one after the other")
+            tapped = p.take("Tapped") == "True"
+            fx = [{"do": "revive", "f": f, **({"tapped": True} if tapped else {})}] + self.turned_into()
+            c.it = "many"
+            return [{"do": "times", "n": "gy#" + f, "fx": fx}]
+        return super().x_ChangeZoneAll(p, c)
+    def x_CopyPermanent(self, p, c):
+        """Copies that differ from the original."""
+        if set(p) & {"NonLegendary", "SetPower", "SetToughness"} or p.get("Defined") in ("Equipped", "Enchanted"):
+            t, n = self.target(p) if "ValidTgts" in p else None, self.num(p.take("NumCopies") or "1", c)
+            kw, end = p.take("AddKeywords") or p.take("PumpKeywords"), p.take("AtEOT")
+            p.need("PumpDuration", "EOT")
+            a, b = p.take("SetPower"), p.take("SetToughness")
+            if kw not in (None, "Haste") or end not in (None, "Sacrifice", "Exile") or (a is None) != (b is None) or a and not (a.isdigit() and b.isdigit()) or t and t["max"] != 1: raise Refuse("copy", p.line)
+            of = self.all(self.filt(t["f"])) if t else self.thing(p.take("Defined"), c)
+            c.it = "many" if t else c.it
+            return [{"do": "copy_of", "of": of, **({"n": n} if n != 1 else {}), **({"pt": [int(a), int(b)]} if a else {}), **({"common": True} if p.take("NonLegendary") else {}), **({"haste": True} if kw else {}), **({"until": end.lower()} if end else {}), **({"may": True} if t and t["min"] == 0 else {})}]
+        return super().x_CopyPermanent(p, c)
     def x_RollPlanarDice(self, p, c): return []
     def x_Play(self, p, c):
         """A card from hand, from one's graveyard or the commander, cast for free."""
@@ -370,6 +520,7 @@ class Blocks:
         if v in ("Card.Self", "Creature.Self"): self.kw.append("damage_by_toughness")
         else: self.put_static(v, {"kw": "damage_by_toughness"}, None)
     def s_Continuous(self, p):
+        if p.get("IsPresent") == "Card.Self" and p.get("EffectZone") in (None, "Battlefield") and "PresentCompare" not in p and "PresentZone" not in p: p.pop("IsPresent")
         if p.get("AffectedDefined") == "AttachedBy Self": p["AffectedDefined"] = "Equipped" if "Equipment" in self.head["Types"] else "Enchanted"
         aff, az = p.get("Affected"), p.get("AffectedZone")
         # what enchants or equips something may ask what that is
@@ -600,6 +751,14 @@ class Blocks:
 
     # ---- triggers
     def trigger(self, p, granted=False):
+        n, was, self.ticking = len(self.trigs), self.ticking, False
+        self.trigger_(p, granted)
+        # (how often it has resolved this turn: it counts itself, one number for the permanent)
+        if self.ticking:
+            if was or len(self.trigs) != n + 1 or self.trigs[n]["on"].endswith("_self"): raise Refuse("number", "Count$ResolvedThisTurn")
+            self.trigs[n]["do"] = [{"do": "tick"}] + self.trigs[n]["do"]
+        self.ticking = self.ticking or was
+    def trigger_(self, p, granted=False):
         # "do this only once each turn"
         if p.get("ResolvedLimit") == "1": p.pop("ResolvedLimit"); p["ActivationLimit"] = "1"; self.says("does what it may do once each turn the first time")
         # a creature's controller may draw, whoever that is

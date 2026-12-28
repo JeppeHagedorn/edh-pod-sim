@@ -208,6 +208,20 @@ impl Game {
     fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
         if matches!(fx[..], [Fx::AllBecome]) { return (self.reflections(c.ctrl), None) }
         let mut few = self.aims(f, own, c);
+        // --- blocks (something good: the best of its own as well, not only the three cheapest kinds)
+        if own && self.any.bloom && matches!(fx.first(), Some(Fx::Counters { .. } | Fx::Pump { .. } | Fx::Prize)) {
+            let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == c.ctrl && self.fits_at(f, i, c.ctrl, c.src.id) && self.targetable(i, c.ctrl) && !c.used.contains(&self.bf[i].id) && !few.contains(&self.bf[i].id)).map(|i| (-self.perm_value(i), self.bf[i].id)).collect();
+            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+            few.extend(v.into_iter().take(3).map(|x| x.1));
+        }
+        // --- blocks (what becomes a creature for the turn: one that can attack with it)
+        if let Some(Fx::Shape { types, kw, lasting: false, .. }) = fx.first().filter(|_| own && self.active == c.ctrl) {
+            if types.contains("creature") {
+                let mut seen = vec![];
+                let ready: Vec<u32> = (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl == c.ctrl && !m.tapped && (!m.sick || (m.kw | kw.0) & HASTE != 0) && m.types & CREATURE == 0 && self.fits_at(f, i, c.ctrl, c.src.id) && self.targetable(i, c.ctrl) && !seen.contains(&m.card) && { seen.push(m.card); true } }).map(|i| self.bf[i].id).collect();
+                if !ready.is_empty() { few = ready }
+            }
+        }
         let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(c.ctrl, f, c) } else { None };
         if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
         (few, again)
@@ -441,6 +455,8 @@ impl Game {
             if d.trig_mask & 1 << Ev::AttackWith as u32 == 0 || self.bf[i].blank { continue }
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != Ev::AttackWith { continue }
+                // --- blocks (eminence: the same trigger once for each zone)
+                if t.zone != Zone::Battlefield { continue }
                 // --- sephiroth ("triggers only once each turn")
                 if t.once && self.bf[i].used >> k & 1 == 1 { continue }
                 if let Some(v) = att.iter().filter_map(|a| self.idx(a.0)).map(|j| self.view(j)).find(|v| self.fits(&t.f, v, ctrl, id)) {

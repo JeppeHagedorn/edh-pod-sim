@@ -63,6 +63,20 @@ SCRIPTS = {
     "Test Codex": "ManaCost:2\nTypes:Artifact\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ P\nSVar:P:DB$ PutCounter | Defined$ Self | CounterType$ PAGE | CounterNum$ 1\nA:AB$ Draw | Cost$ 4 T Sac<1/CARDNAME> | NumCards$ X\nSVar:X:Count$CardCounters.PAGE\nOracle:At the beginning of your upkeep, put a page counter on this artifact.\\n{4}, {T}, Sacrifice this artifact: Draw a card for each page counter on this artifact.",
     "Test Altisaur": "ManaCost:4 W\nTypes:Creature Bear\nPT:3/4\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidTarget$ Creature.Other+YouCtrl | ReplaceWith$ M | PreventionEffect$ True\nSVar:M:DB$ ReplaceDamage | Amount$ X\nSVar:X:ReplaceCount$DamageAmount/Minus.1\nOracle:Prevent all but 1 of that damage.",
     "Test Snake": "ManaCost:1 G U\nTypes:Creature Bear\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ C\nSVar:C:DB$ Counter | ValidTgts$ Card | TargetType$ Spell\nOracle:When this creature enters, counter target spell.",
+    # found by a third reader: what a parameter says, dropped; a part that happens twice; a sacrifice paid from the graveyard; a bad Aura taken for a good one
+    "Test Thrall": "ManaCost:4 B\nTypes:Creature Bear\nPT:4/4\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.OppCtrl | TriggerZones$ Battlefield | Execute$ D\n"
+                   "SVar:D:DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard | Destination$ Battlefield | GainControl$ True | StaticEffect$ A\nSVar:A:Mode$ Continuous | Affected$ Card.IsRemembered | AddType$ Goblin\nOracle:It is a Goblin, too.",
+    "Test Gilder": "ManaCost:4 B\nTypes:Creature Bear\nPT:4/4\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.OppCtrl | TriggerZones$ Battlefield | Execute$ D\n"
+                   "SVar:D:DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard | Destination$ Battlefield | GainControl$ True | StaticEffect$ A\nSVar:A:Mode$ Continuous | Affected$ Card.IsRemembered | AddType$ Artifact | RemoveCardTypes$ True\nOracle:It is only an artifact.",
+    "Test Dice": "ManaCost:4 R\nTypes:Creature Bear\nPT:4/4\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ RollDice | Sides$ 20 | ResultSVar$ Result | SubAbility$ E\nSVar:E:DB$ GainLife | LifeAmount$ Result\nOracle:Roll a d20. You gain that much life.",
+    "Test King": "ManaCost:B R\nTypes:Creature Bear\nPT:2/2\nA:AB$ ChangeZone | Cost$ 1 B Sac<1/Creature> | Origin$ Graveyard | Destination$ Hand | ActivationZone$ Graveyard\nOracle:{1}{B}, Sacrifice a creature: Return this card from your graveyard to your hand.",
+    "Test Rot": "ManaCost:2 B\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddPower$ -X | AddToughness$ -X\nSVar:X:Count$Valid Plains.YouCtrl\nOracle:Enchant creature\\nEnchanted creature gets -1/-1 for each Plains you control.",
+    # (src/bloom.rs)
+    "Test Class": "ManaCost:U\nTypes:Enchantment Class\nK:Class:2:2 U:AddTrigger$ L\nSVar:L:Mode$ ClassLevelGained | ClassLevel$ 2 | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ D\nSVar:D:DB$ Draw | NumCards$ 2\n"
+                  "K:Class:3:4 U:AddStaticAbility$ S\nSVar:S:Mode$ Continuous | Affected$ Creature.YouCtrl | AddPower$ 1\nOracle:(Gain the next level.)\\n{2}{U}: Level 2\\nWhen this Class becomes level 2, draw two cards.\\n{4}{U}: Level 3\\nCreatures you control get +1/+0.",
+    "Test Walker": "ManaCost:4 W\nTypes:Legendary Planeswalker Bear\nLoyalty:4\nA:AB$ Effect | Cost$ SubCounter<7/LOYALTY> | Name$ Emblem | StaticAbilities$ S | Planeswalker$ True | Duration$ Permanent\n"
+                   "SVar:S:Mode$ Continuous | EffectZone$ Command | Affected$ Creature.YouCtrl | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Flying\nOracle:−7: You get an emblem.",
+    "Test Gift": "ManaCost:1 G\nTypes:Sorcery\nK:Gift\nSVar:GiftAbility:DB$ Draw | Defined$ Promised | GiftDescription$ a card\nA:SP$ GainLife | LifeAmount$ 4\nOracle:Gift a card\\nYou gain 4 life.",
     # the script forgets the {T} that the card's text has
     "Test Misprint": "ManaCost:2\nTypes:Artifact\nA:AB$ Draw | Cost$ 2 Sac<1/CARDNAME> | NumCards$ 1\nOracle:{2}, {T}, Sacrifice this artifact: Draw a card.",
 }
@@ -144,6 +158,24 @@ class Convert(unittest.TestCase):
     def test_counters_of_what_is_gone(self): self.assertEqual(self.entry("Test Codex")["act"][0]["do"], [{"do": "draw", "n": "src.charge"}])
     def test_prevented_damage(self): self.assertEqual(self.entry("Test Altisaur")["damage"], [{"most": 1, "to": "creature other you"}])
     def test_counterspell_on_a_creature(self): self.refused("Test Snake", "counter from a trigger")
+    def test_what_returns_is_something_else(self):
+        self.assertEqual(self.entry("Test Thrall")["trig"][0]["do"], [{"do": "return_dead", "mine": True}, {"do": "shape", "to": "it", "sub": "Goblin", "lasting": True}])
+        self.refused("Test Gilder", "StaticEffect")
+    def test_the_result_of_a_die_counts_once(self): self.assertEqual(self.entry("Test Dice")["trig"][0]["do"], [{"do": "roll", "sides": 20, "of": [[1, [{"do": "life", "n": "amount"}]]]}])
+    def test_a_card_in_the_graveyard_is_no_sacrifice(self): self.assertEqual([("sac" in a, "sac_f" in a) for a in self.entry("Test King")["act"]], [(False, True)])
+    def test_an_aura_that_shrinks(self): self.assertTrue(self.entry("Test Rot")["equip"]["harm"])
+    def test_a_class(self):
+        e = self.entry("Test Class")
+        self.assertEqual([(a["cost"], a["if"], len(a["do"])) for a in e["act"]], [("{2}{U}", "level <= 1", 2), ("{4}{U}", "level >= 2 and level <= 2", 1)])
+        self.assertEqual(e["stat"], [{"f": "creature you", "if": "level >= 3", "p": 1}])
+    def test_an_emblem(self):
+        self.assertEqual(self.entry("Test Walker")["act"][0]["do"], [{"do": "emblem", "name": "Emblem of Test Walker"}])
+        self.assertEqual(self.forge.new["Emblem of Test Walker"]["stat"], [{"f": "creature you", "p": 2, "t": 2, "kw": "flying"}])
+    def test_a_gift(self): self.assertEqual(self.entry("Test Gift"), {"kicker": "{0}", "spell": [{"do": "if", "c": "x >= 1", "then": [{"do": "give", "fx": [{"do": "draw", "who": "that_player"}]}]}, {"do": "life", "n": 4}]})
+    def test_what_it_is_worth(self):
+        self.assertGreater(self.entry("Test Growth").get("value", 0) + 1, 0)
+        self.assertNotIn("value", self.entry("Test Bolt"))
+        self.assertNotIn("value", self.entry("Test Bear"))
     def test_script_against_text(self): self.refused("Test Misprint", "script and text differ")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})

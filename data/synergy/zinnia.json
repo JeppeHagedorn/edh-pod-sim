@@ -1,0 +1,745 @@
+{
+ "themes": {
+  "one": {
+   "name": "Base power 1",
+   "why": "Zinnia grows with each of them, and nothing can block them with Tetsuko."
+  },
+  "enter": {
+   "name": "Creatures that do something as they enter",
+   "why": "For two mana more Zinnia makes each of these happen twice."
+  },
+  "more": {
+   "name": "Another creature enters",
+   "why": "These watch your creatures come, tokens too."
+  },
+  "crowd": {
+   "name": "A crowd",
+   "why": "Many small attackers."
+  },
+  "hit": {
+   "name": "Something for a hit",
+   "why": "Evasion turns into cards."
+  },
+  "yard": {
+   "name": "Creatures to bring back",
+   "why": "Small ones with Dawn, all of them with Storm of Souls."
+  },
+  "mana": {
+   "name": "Mana",
+   "why": "Three colours for the rocks to fix, and offspring costs two more each time."
+  },
+  "draw": {
+   "name": "Extra cards",
+   "why": "More creatures to cast twice."
+  },
+  "answer": {
+   "name": "Answers",
+   "why": "One threat for each."
+  },
+  "clear": {
+   "name": "Empty the board",
+   "why": "Your creatures are small or come back: these cost the others more."
+  },
+  "shield": {
+   "name": "Protection",
+   "why": "Keeps Zinnia or the crowd."
+  },
+  "small": {
+   "name": "Damage to small creatures of your own",
+   "why": "The Ambusher draws for every point that it takes."
+  },
+  "land": {
+   "name": "Lands",
+   "why": "The land drop."
+  }
+ },
+ "cards": {
+  "Zinnia, Valley's Voice": {
+   "feeds": [
+    "one",
+    "more",
+    "crowd"
+   ],
+   "needs": [
+    "one",
+    "enter",
+    "hit",
+    "mana",
+    "shield"
+   ]
+  },
+  "Adarkar Wastes": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Aether Channeler": {
+   "feeds": [
+    "one",
+    "enter",
+    "yard"
+   ]
+  },
+  "Aetherize": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Agate Instigator": {
+   "feeds": [
+    "one"
+   ],
+   "needs": [
+    "more"
+   ]
+  },
+  "Angel of the Ruins": {
+   "feeds": [
+    "enter",
+    "answer"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Arthur, Marigold Knight": {
+   "needs": [
+    "enter",
+    "shield"
+   ],
+   "feeds": [
+    "more"
+   ]
+  },
+  "Azorius Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Battlefield Forge": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Bident of Thassa": {
+   "needs": [
+    "crowd"
+   ],
+   "feeds": [
+    "hit",
+    "draw"
+   ]
+  },
+  "Blade Splicer": {
+   "feeds": [
+    "one",
+    "enter",
+    "more",
+    "yard"
+   ]
+  },
+  "Boros Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Boss's Chauffeur": {
+   "needs": [
+    "more"
+   ],
+   "feeds": [
+    "crowd"
+   ]
+  },
+  "Calamity of Cinders": {
+   "needs": [
+    "crowd"
+   ],
+   "feeds": [
+    "clear",
+    "small"
+   ]
+  },
+  "Cascade Bluffs": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Castle Ardenvale": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Chart a Course": {
+   "feeds": [
+    "yard",
+    "draw"
+   ]
+  },
+  "Circuit Mender": {
+   "feeds": [
+    "enter",
+    "draw"
+   ]
+  },
+  "Clifftop Retreat": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Cloudblazer": {
+   "feeds": [
+    "enter",
+    "draw"
+   ]
+  },
+  "Combat Celebrant": {
+   "feeds": [
+    "enter"
+   ],
+   "needs": [
+    "crowd"
+   ]
+  },
+  "Command Tower": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Curiosity Crafter": {
+   "feeds": [
+    "more",
+    "hit",
+    "draw"
+   ],
+   "needs": [
+    "crowd"
+   ]
+  },
+  "Cut a Deal": {
+   "feeds": [
+    "draw"
+   ]
+  },
+  "Devilish Valet": {
+   "feeds": [
+    "one"
+   ],
+   "needs": [
+    "more"
+   ]
+  },
+  "Dusk": {
+   "needs": [
+    "yard"
+   ],
+   "feeds": [
+    "clear"
+   ]
+  },
+  "Echoing Assault": {
+   "feeds": [
+    "one",
+    "crowd"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Elspeth, Sun's Champion": {
+   "feeds": [
+    "one",
+    "more",
+    "crowd",
+    "clear"
+   ]
+  },
+  "Evolving Wilds": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Exotic Orchard": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Fellwar Stone": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Ferrous Lake": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Fortune Teller's Talent": {
+   "feeds": [
+    "draw"
+   ]
+  },
+  "Glacial Fortress": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Hanged Executioner": {
+   "feeds": [
+    "one",
+    "enter",
+    "more",
+    "yard",
+    "answer"
+   ]
+  },
+  "Helm of the Host": {
+   "needs": [
+    "enter",
+    "mana"
+   ],
+   "feeds": [
+    "more"
+   ]
+  },
+  "Illusory Ambusher": {
+   "feeds": [
+    "draw"
+   ],
+   "needs": [
+    "small"
+   ]
+  },
+  "Inferno Titan": {
+   "feeds": [
+    "enter",
+    "answer",
+    "small"
+   ]
+  },
+  "Inspiring Overseer": {
+   "feeds": [
+    "enter",
+    "draw"
+   ]
+  },
+  "Island": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Izzet Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Jacked Rabbit": {
+   "feeds": [
+    "one",
+    "enter",
+    "more",
+    "crowd"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Jazal Goldmane": {
+   "needs": [
+    "crowd",
+    "mana",
+    "shield"
+   ]
+  },
+  "Junk Winder": {
+   "feeds": [
+    "enter",
+    "answer"
+   ],
+   "needs": [
+    "more"
+   ]
+  },
+  "Loyal Warhound": {
+   "feeds": [
+    "enter",
+    "mana"
+   ]
+  },
+  "Luminous Broodmoth": {
+   "needs": [
+    "enter",
+    "yard"
+   ],
+   "feeds": [
+    "shield"
+   ]
+  },
+  "Martial Coup": {
+   "feeds": [
+    "one",
+    "more",
+    "crowd",
+    "clear"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana",
+    "draw"
+   ]
+  },
+  "Mountain": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Murmuration": {
+   "feeds": [
+    "one",
+    "more",
+    "crowd"
+   ],
+   "needs": [
+    "hit"
+   ]
+  },
+  "Mystic Monastery": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Ornithopter of Paradise": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Path of Ancestry": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Path to Exile": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Plains": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Plumecreed Escort": {
+   "feeds": [
+    "enter",
+    "shield"
+   ]
+  },
+  "Pollywog Prodigy": {
+   "feeds": [
+    "one",
+    "draw"
+   ],
+   "needs": [
+    "more"
+   ]
+  },
+  "Pull from Tomorrow": {
+   "feeds": [
+    "yard",
+    "draw"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Rapid Augmenter": {
+   "feeds": [
+    "one"
+   ],
+   "needs": [
+    "one",
+    "more"
+   ]
+  },
+  "Rapid Hybridization": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Restoration Angel": {
+   "feeds": [
+    "enter",
+    "shield"
+   ],
+   "needs": [
+    "enter"
+   ]
+  },
+  "Rose Room Treasurer": {
+   "needs": [
+    "more",
+    "mana"
+   ],
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Rowdy Research": {
+   "needs": [
+    "crowd"
+   ],
+   "feeds": [
+    "draw"
+   ]
+  },
+  "Rugged Prairie": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Seachrome Coast": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Selfless Spirit": {
+   "needs": [
+    "crowd"
+   ],
+   "feeds": [
+    "yard",
+    "shield"
+   ]
+  },
+  "Shield Broker": {
+   "feeds": [
+    "enter",
+    "answer"
+   ]
+  },
+  "Shivan Reef": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Siege-Gang Commander": {
+   "feeds": [
+    "one",
+    "enter",
+    "more",
+    "crowd"
+   ]
+  },
+  "Skyclave Apparition": {
+   "feeds": [
+    "enter",
+    "answer"
+   ]
+  },
+  "Skycloud Expanse": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Solemn Simulacrum": {
+   "feeds": [
+    "enter",
+    "yard",
+    "mana",
+    "draw"
+   ]
+  },
+  "Spirited Companion": {
+   "feeds": [
+    "one",
+    "enter",
+    "yard",
+    "draw"
+   ]
+  },
+  "Stolen by the Fae": {
+   "feeds": [
+    "one",
+    "more",
+    "crowd",
+    "answer"
+   ],
+   "needs": [
+    "hit",
+    "mana"
+   ]
+  },
+  "Storm of Souls": {
+   "feeds": [
+    "one",
+    "more"
+   ],
+   "needs": [
+    "enter",
+    "yard"
+   ]
+  },
+  "Sulfur Falls": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Sun Titan": {
+   "feeds": [
+    "enter"
+   ],
+   "needs": [
+    "enter",
+    "yard"
+   ]
+  },
+  "Sunscorched Divide": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Temple of Enlightenment": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Temple of Epiphany": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Temple of Triumph": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Terramorphic Expanse": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Tetsuko Umezawa, Fugitive": {
+   "feeds": [
+    "one"
+   ],
+   "needs": [
+    "one",
+    "crowd",
+    "hit"
+   ]
+  },
+  "Thopter Engineer": {
+   "feeds": [
+    "one",
+    "enter",
+    "more"
+   ]
+  },
+  "Thriving Bluff": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Thriving Heath": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Thriving Isle": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Time Wipe": {
+   "needs": [
+    "enter"
+   ],
+   "feeds": [
+    "clear"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Zinnia, Valley's Voice",
+    "Siege-Gang Commander"
+   ],
+   "text": "Seven mana: two Commanders and six Goblins, and eight more power for Zinnia."
+  },
+  {
+   "cards": [
+    "Zinnia, Valley's Voice",
+    "Agate Instigator"
+   ],
+   "text": "The Instigator can have its own offspring and Zinnia's: three of them, and each creature after that is three damage to each opponent."
+  },
+  {
+   "cards": [
+    "Zinnia, Valley's Voice",
+    "Tetsuko Umezawa, Fugitive"
+   ],
+   "text": "Everything with power or toughness 1 can't be blocked, the 1/1 copies of big creatures too."
+  },
+  {
+   "cards": [
+    "Helm of the Host",
+    "Combat Celebrant"
+   ],
+   "text": "A new Celebrant with haste in each combat, and each exerts for one more combat: that never ends. The whole table is dead unless somebody answers."
+  },
+  {
+   "cards": [
+    "Dusk",
+    "Zinnia, Valley's Voice"
+   ],
+   "text": "The big ones die, your small ones stay; Dawn returns what fell before."
+  },
+  {
+   "cards": [
+    "Echoing Assault",
+    "Inferno Titan"
+   ],
+   "text": "A second Titan enters with each attack: three more damage."
+  },
+  {
+   "cards": [
+    "Illusory Ambusher",
+    "Calamity of Cinders"
+   ],
+   "text": "Six damage: six cards."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Dusk",
+    "Sun Titan",
+    "Inferno Titan",
+    "Angel of the Ruins"
+   ],
+   "text": "It takes your own big creatures as well."
+  },
+  {
+   "cards": [
+    "Aetherize",
+    "Echoing Assault"
+   ],
+   "text": "One is for the others' turns and wants four mana open; the deck likes to tap out for offspring."
+  }
+ ]
+}

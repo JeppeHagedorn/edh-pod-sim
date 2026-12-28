@@ -57,6 +57,8 @@ class Effects:
         c.hole, self.next_, self.skip, c.each = None, sub, False, False
         fx = fn(p, c)
         self.about = c
+        # (what the card that returns is besides itself: whoever makes the effect has to have said it)
+        if self.also: raise Refuse("StaticEffect", self.svars.get(self.also, self.also))
         if self.skip: sub = self.skip if isinstance(self.skip, str) else None
         # "if you do": did anything move?
         hole_ = c.hole if fx and c.hole is not None else None
@@ -988,9 +990,9 @@ class Effects:
                 return None
             if d in ("TriggeredCard", "TriggeredCardLKICopy", "TriggeredNewCardLKICopy") and c.event == "die" and to == "Battlefield":
                 g = p.take("GainControl")
-                return [{"do": "return_dead", **({"mine": True} if g else {}), **({"tapped": True} if tapped else {}), **ctr}] + ([{"do": "keyword_counter", "kw": self.word, "to": "it"}] if self.word else [])
+                return [{"do": "return_dead", **({"mine": True} if g else {}), **({"tapped": True} if tapped else {}), **ctr}] + ([{"do": "keyword_counter", "kw": self.word, "to": "it"}] if self.word else []) + self.turned_into()
             return None
-        p.take("GainControl")
+        mine_now = p.take("GainControl")
         if self.word: return None
         if t: v, lo, hi = t["f"], t["min"], t["max"]
         else:
@@ -1004,6 +1006,8 @@ class Effects:
         # (without a target the script needn't say whose graveyard; the text does)
         if not mine and (not t or "f" not in t): mine = bool(re.search(r"your\b[^.]*\bgraveyard|graveyard (to|onto|and)", self.head.get("Oracle", ""))) and not re.search(r"from (a|any|all) (single )?graveyard|in (a|any|all) graveyard", self.head.get("Oracle", ""))
         own = re.search(r"\b(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)\b", v)
+        # (under its owner's control: the engine's effect makes it yours)
+        if to == "Battlefield" and not mine and not mine_now: raise Refuse("from Graveyard to Battlefield", "under its owner's control")
         if own and to == "Battlefield": return self.revive(self.filt(re.sub(r"\+?(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)", "", v).replace(".+", ".").replace(".,", ",").rstrip("."), "graveyard"), "opps", t, hi, lo, tapped, ctr)
         f = self.filt(v, "graveyard")
         if to == "Exile": return [{"do": "exile_from_graveyard", "f": f}] if hi == 1 and not mine and "Opp" not in v else None
@@ -1017,7 +1021,7 @@ class Effects:
             # (only `regrow` knows that "another" isn't the card itself)
             if "other" in f.split(): e["do"] = "regrow"
             return self.maybe([e], {"min": lo}) if hi == 1 else [e]
-        if to == "Battlefield" and ("n" in (t or {}) or hi != 1): return self.revive(f, "you", t, hi, lo, tapped, ctr)
+        if to == "Battlefield" and ("n" in (t or {}) or hi != 1 or self.also): return self.revive(f, "you", t, hi, lo, tapped, ctr)
         if to == "Battlefield" and re.search(r"Targeted|ParentTarget|Remembered", self.rest_text(self.next_ or "")) and "other" not in f.split(): c.it = "target"; return self.revive(f, "you", t, hi, lo, tapped, ctr)
         if to == "Battlefield" and hi == 1:
             if "other" in f.split() and not ctr:

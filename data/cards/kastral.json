@@ -42,7 +42,7 @@
 "Moorland Haunt": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{W}{U}", "tap": true, "gy_exile": {"f": "creature", "n": 1}, "do": [{"do": "token", "name": "Haunt Spirit"}]}]},
 "Murmuration": {"stat": [{"f": "Bird creature you", "p": 1, "t": 1, "kw": "vigilance"}], "trig": [{"on": "end", "do": [{"do": "token", "name": "Storm Crow", "n": "spells_cast"}]}], "value": 3},
 "North Pole Gates": {"tapped": true, "mana": [{"n": 1, "c": "WU"}], "act": [{"cost": "{4}", "tap": true, "sac": true, "do": [{"do": "draw"}]}]},
-"Perch Protection": {"exile_after": 0, "other": {"name": "gift an extra turn", "cost": "{4}{W}{W}"}, "spell": [{"do": "gift_turn"}, {"do": "token", "name": "Perched Bird", "n": 4}, {"do": "perch"}], "note": "who gets the extra turn is chosen as it resolves"},
+"Perch Protection": {"gift": true, "exile_after": 0, "other": {"name": "gift an extra turn", "cost": "{4}{W}{W}"}, "spell": [{"do": "gift_turn"}, {"do": "token", "name": "Perched Bird", "n": 4}, {"do": "perch"}], "note": "who gets the extra turn is chosen as it resolves"},
 "Prahv, Spires of Order": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{4}{W}{U}", "tap": true, "combat": true, "do": [{"do": "hush"}]}], "note": "only a permanent can be the source", "play": "only used in combat, on a creature that fights it"},
 "Riot Control": {"trick": true, "needs": "#creature opp at_you >= 1", "value": 1.5, "spell": [{"do": "life", "n": "#creature opp"}, {"do": "calm"}], "play": "only cast in a fight in which it is attacked"},
 "Scouting Hawk": {"trig": [{"on": "enter_self", "if": "opp_more_lands", "do": [{"do": "search", "f": "basic land Plains", "to": "battlefield", "tapped": true}]}]},

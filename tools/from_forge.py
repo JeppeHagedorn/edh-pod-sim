@@ -99,7 +99,7 @@ PLAIN = {"YouCtrl": "you", "YouDontCtrl": "opp", "OppCtrl": "opp", "Other": "oth
          "counters_GE1_P1P1": "grown", "nonWhite": "nonwhite", "nonBlue": "nonblue", "nonBlack": "nonblack", "nonRed": "nonred", "nonGreen": "nongreen",
          "enchanted": "enchanted", "!enchanted": "unenchanted", "equipped": "equipped", "!equipped": "unequipped", "wasCastFromExile": "from:exile", "wasCastFromYourGraveyard": "from:graveyard",
          "wasCastFromGraveyard": "from:graveyard", "!wasCastFromYourHand": "elsewhere", "wasCastFromYourHand": "from_hand", "wasCastFromYourHandByYou": "from_hand", "faceDown": "facedown",
-         "cmcEven": "even", "cmcOdd": "odd", "tokenCreated": "token",
+         "!wasCast": "uncast", "wasCast": "cast", "wasCastByYou": "cast", "!IsCommander": "noncommander", "cmcEven": "even", "cmcOdd": "odd", "tokenCreated": "token",
          "ThisTurnEntered": "fresh", "StrictlyOther": "other", "counters_GE1_M1M1": "waned", "HasCounters": "counters", "attackingYou": "at_you attacking", "inRealZoneBattlefield": "", "White": "white", "Blue": "blue", "Black": "black", "Red": "red", "Green": "green"}
 CMP = {"GE": (0, None), "GT": (1, None), "LE": (None, 0), "LT": (None, -1), "EQ": (0, 0)}
 
@@ -234,6 +234,7 @@ class Card:
             elif p in self.lib.kinds: out.append(p); subs += 1
             elif (m := re.fullmatch(r"base(Power|Toughness)(GE|LE|EQ)(\d+)", p)): out += [f"base{m[1].lower()}{o}={m[3]}" for o in {"GE": ">", "LE": "<", "EQ": "><"}[m[2]]]
             elif (m := re.fullmatch(r"named(.+)", p)): out.append("named:" + m[1].replace(";", ",").replace(" ", "~"))
+            elif p in ("attacking Opponent", "attacking Player.Opponent", "attacking Opponent.Player") and not cards: out += ["attacking", "at_opp"]
             elif p == "!TriggeredAttacker" and self.about and self.about.it == "event" and self.about.event.startswith("attack"): out.append("notit")
             elif p == "TargetedPlayerCtrl" and self.about and self.about.that == "target" or p == "RememberedPlayerCtrl" and self.about and self.about.that == "each" and zone == "battlefield": out.append("theirs")
             elif re.fullmatch(r"ControlledBy (Player\.)?Triggered(Target|DefendingPlayer|AttackedTarget|Player)|DefenderCtrl", p) and self.about and self.about.that == "event" and self.about.event in ("attack", "attack_self", "hit", "hit_self", "hit_any", "hurt", "any_upkeep", "draw_step", "any_end", "attack_player"): out.append("theirs")
@@ -323,6 +324,7 @@ class Card:
             if (m := re.fullmatch(r"Count\$Devotion\.(Black|Blue|Red)", v)): return "devotion_" + m[1].lower()
             if (m := re.fullmatch(r"Count\$Kicked\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "x >= 1")
             if (m := re.fullmatch(r"Count\$Compare (\w+) (\w\w\d+)\.(\d+)\.(\d+)", v)): return self.either(int(m[3]), int(m[4]), self.compare(self.expr(m[1], c), m[2]))
+            if (m := re.fullmatch(r"Count\$Blessing\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "blessed")
             if (m := re.fullmatch(r"Count\$Delirium\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "delirium")
             if (m := re.fullmatch(r"Count\$Metalcraft\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "#artifact you >= 3")
             if (m := re.fullmatch(r"(Targeted|ParentTargeted|Remembered|RememberedLKI|TriggeredCard|TriggeredCardLKICopy|TriggeredAttacker|TriggeredAttackerLKICopy|Sacrificed|TriggeredSource)\$(CardPower|CardToughness|CardManaCost|CardManaCostLKI)", v)):
@@ -340,7 +342,7 @@ class Card:
             elif w == "HalfDown" and len(r.terms) == 1 and not r.k and r.terms[0][0] == 1: r = Num(0, [(1, "half " + r.terms[0][1])])
             elif w == "HalfUp" and len(r.terms) == 1 and not r.k and r.terms[0][0] == 1: r = Num(0, [(1, "half_up " + r.terms[0][1])])
             elif w == "LimitMax" and n.isdigit() and len(r.terms) == 1 and not r.k and r.terms[0][0] == 1 and " " not in r.terms[0][1].split("#")[0]: r = Num(0, [(1, f"most {n} {r.terms[0][1]}")])
-            elif w == "Plus" and n in self.svars: r = r.add(self.expr(n, c))
+            elif w in ("Plus", "Minus") and n in self.svars: r = r.add(self.expr(n, c).times(1 if w == "Plus" else -1))
             elif w in ("Times", "Plus", "Minus") and n.isdigit():
                 r = r.times(int(n)) if w == "Times" else r.plus(int(n) * (1 if w == "Plus" else -1))
             else: raise Refuse("number", v0)
@@ -399,7 +401,7 @@ class Card:
         for n in (named, named2):
             if not n: continue
             w = {"Kicked": "x >= 1", "Delirium": "delirium", "Metalcraft": "#artifact you >= 3", "Threshold": "gy#any >= 7", "PlayerTurn": "your_turn", "NotPlayerTurn": "not your_turn", "Hellbent": "hand <= 0",
-                 "Ferocious": "#creature you power>=4 >= 1", "Landfall": "landfall"}.get(n)
+                 "Ferocious": "#creature you power>=4 >= 1", "Landfall": "landfall", "Blessing": "blessed"}.get(n)
             if not w: raise Refuse("condition", n)
             out.append(w)
         if (t := p.take("PlayerTurn")): out.append("your_turn" if t == "True" else "not your_turn")
@@ -679,7 +681,7 @@ class Forge:
         elif mode != "Modal" and h.name not in str(e): raise Refuse("double-faced card", "nothing turns it")
         return e, c.facts()
     def add_half(self, name, d):
-        d = {k: v for k, v in d.items() if k not in ("play",)}
+        d = {k: v for k, v in d.items() if k not in ("play", "value")}
         # (what isn't a card of its own has a size in two numbers)
         if isinstance(d.get("pt"), str): raise Refuse("double-faced card", "a face whose size varies")
         if name in self.have or name in self.new and self.new[name] != d: raise Refuse("double-faced card", f"another {name}")
@@ -698,6 +700,16 @@ def deck_list(text):
             n = m[2].strip().rstrip("+")
             out[n] = out.get(n, 0) + int(m[1])
     return out
+
+
+def tribe_of(cards, facts, lead=()):
+    """The creature type that most of a deck's creatures have ("the chosen type" is the deck's own, one for all its cards). `facts`: the type line by name."""
+    n = {}
+    for c, k in [*cards.items(), *((c, 3) for c in lead)]:
+        l, _, subs = facts(c).partition(" — ")
+        if "Creature" in l.split():
+            for s in subs.split(): n[s] = n.get(s, 0) + k
+    return max(sorted(n), key=n.get) if n else ""
 
 
 def scryfall(names):

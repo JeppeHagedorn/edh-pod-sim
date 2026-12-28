@@ -261,6 +261,11 @@ pub struct More {
     pub base: Option<[(i32, i32); 2]>,
     /// "beside:{land~Forest}": its controller controls one of these
     pub beside: Option<Filter>,
+    /// "at_that" / "at_opp": it attacks "that player" of the effect / an opponent of who asks. "cast", "uncast": was it cast? "noncommander"
+    pub at_that: bool,
+    pub at_opp: bool,
+    pub cast: Option<bool>,
+    pub common: bool,
     /// "power<={#Goblin~you}": power (0), toughness (1) or mana value (2) is at most (or at least) a number that varies
     pub by: Vec<(u8, bool, Num)>,
 }
@@ -351,6 +356,11 @@ fn parse_f(s: &str) -> Result<F, String> {
             "grown" => f.more.get_or_insert_default().grown = true,
             "theirs" => f.more.get_or_insert_default().theirs = true,
             "notit" => f.more.get_or_insert_default().notit = true,
+            "at_that" => f.more.get_or_insert_default().at_that = true,
+            "at_opp" => f.more.get_or_insert_default().at_opp = true,
+            "cast" => f.more.get_or_insert_default().cast = Some(true),
+            "uncast" => f.more.get_or_insert_default().cast = Some(false),
+            "noncommander" => f.more.get_or_insert_default().common = true,
             "elsewhere" => f.more.get_or_insert_default().elsewhere = true,
             "strange" => f.more.get_or_insert_default().strange = true,
             "facedown" => f.more.get_or_insert_default().facedown = true,
@@ -566,6 +576,14 @@ pub enum Num {
     /// how much the last `Fx::Watch` moved / colours of mana spent on the spell
     Done,
     Converge,
+    // (src/bloom.rs)
+    /// a Class's level / how often an ability of the source with `Fx::Tick` has resolved this turn, this time included
+    Level,
+    Ticks,
+    /// spells you cast this turn with mana from a Treasure / cards in "that player"'s hand / creatures that attacked this turn
+    Golds,
+    ThatHand,
+    Attacked,
     // --- end
 }
 impl Default for Num {
@@ -658,6 +676,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "raiders" => Num::Raiders,
         // --- blocks
         "life_gained" => Num::LifeGained, "experience" => Num::Experience, "mana_spent" => Num::ManaSpent, "that_life" => Num::ThatLife, "domain" => Num::Domain, "done" => Num::Done, "converge" => Num::Converge, "opps_more_lands" => Num::OppsMoreLands,
+        "level" => Num::Level, "ticks" => Num::Ticks, "golds" => Num::Golds, "that_hand" => Num::ThatHand, "attacked" => Num::Attacked,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -828,6 +847,17 @@ pub enum Cond {
     FromGraveyard,
     /// the last `Fx::Watch` moved something ("if you do")
     Did,
+    // (src/bloom.rs)
+    /// you have the city's blessing
+    Blessed,
+    /// (as it triggers only) mana from a Treasure was spent on the spell / it is the first life gained this turn
+    Golden,
+    FirstGain,
+    /// "that player" is the one chosen for the source / "it" is controlled by that one
+    ThatIsMarked,
+    ItIsMarked,
+    /// somebody else's attackers are there, and their blockers have been chosen
+    AfterBlocks,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -903,6 +933,7 @@ impl TryFrom<String> for Cond {
             "has_number" => Cond::HasNumber,
             // --- blocks
             "first_upkeep" => Cond::FirstUpkeep, "combat_damage" => Cond::CombatDamage, "from_graveyard" => Cond::FromGraveyard, "did" => Cond::Did,
+            "blessed" => Cond::Blessed, "golden" => Cond::Golden, "first_gain" => Cond::FirstGain, "that_is_marked" => Cond::ThatIsMarked, "it_is_marked" => Cond::ItIsMarked, "after_blocks" => Cond::AfterBlocks,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1200,7 +1231,8 @@ pub enum Fx {
     /// exile a target opponent's graveyard; the source remembers the cards
     ExileGraveyardWith,
     /// mill n, up to `take` matching ones to hand
-    MillTake { n: i32, f: Filter, take: i32 },
+    /// (`mark`: "it" is then the card taken)
+    MillTake { n: i32, f: Filter, take: i32, #[serde(default)] mark: bool },
     /// discard a card; if it matches, run the rest
     DiscardThen { f: Filter, then: Vec<Fx> },
     /// charge counters on up to one target artifact
@@ -1830,7 +1862,8 @@ pub enum Fx {
     /// (the source was just sacrificed) a target creature of yours gets its counters and one of its Equipment, and is indestructible until end of turn
     HandOn,
     /// a token copy of the source that is 1/1
-    Offspring,
+    /// (`it`: of "it")
+    Offspring { #[serde(default)] it: bool },
     /// look at the top card; a land may enter tapped
     TopLand,
     /// exile a target card from a graveyard; a permanent card: a +1/+1 counter on the source
@@ -1871,7 +1904,8 @@ pub enum Fx {
     Roll { sides: i32, of: Vec<(i32, Vec<Fx>)> },
     Experience { #[serde(default)] n: Num },
     /// the top n: up to `take` matching cards to hand or onto the battlefield, where the others go
-    Sight { n: Num, #[serde(default)] f: Filter, #[serde(default = "one")] take: i32, #[serde(default)] to: To, #[serde(default)] tapped: bool, rest: Pile },
+    /// (`attacking`: and it attacks "that player")
+    Sight { n: Num, #[serde(default)] f: Filter, #[serde(default = "one")] take: i32, #[serde(default)] to: To, #[serde(default)] tapped: bool, rest: Pile, #[serde(default)] attacking: bool },
     /// up to n matching cards from your graveyard (or somebody else's) onto the battlefield under your control
     Revive { f: Filter, #[serde(default)] n: Num, #[serde(default = "you")] whose: Sel, #[serde(default)] tapped: bool, #[serde(default)] haste: bool, #[serde(default)] counters: i32, #[serde(default)] until: Option<How>, #[serde(default)] may: bool,
              /// attacking "that player"; `not_src`: never the source, which was sacrificed for it
@@ -1890,6 +1924,58 @@ pub enum Fx {
     CastFreely { f: Filter, from: String, #[serde(default)] mv: Option<Num> },
     /// (ability in hand) exile it face down; it may be cast for its `foretell` cost on a later turn
     Foretell,
+    // (src/bloom.rs)
+    /// the Class gains its next level
+    LevelUp,
+    /// an emblem: this entry among the tokens, whose statics (and `free_hand`) count for its owner from then on
+    Emblem { name: String },
+    /// tempting offer: you, then each opponent who likes, and you once more for each of these
+    Offer { fx: Vec<Fx> },
+    /// gain control of a target for as long as you control the source or (`shield`: it gets a shield counter) it has a shield counter
+    Hold { f: Filter, #[serde(default)] may: bool, #[serde(default)] shield: bool },
+    /// look at the top n, exile one of them face down with the source (one more each time) / play one of those without paying
+    HideMore { n: i32 },
+    PlayKept,
+    /// the source fights the permanent that gave it this ability
+    FightGiver,
+    /// each player draws as many cards as damage was dealt to the source this turn by what they controlled
+    WoundDraw,
+    /// n token copies of a permanent (`twice`: twice as many of one that matches), with other base P/T, not legendary, attacking "that player"
+    CopyOf { of: Sel, #[serde(default)] n: Num, #[serde(default)] pt: Option<[i32; 2]>, #[serde(default)] common: bool, #[serde(default)] haste: bool, #[serde(default)] attacking: bool, #[serde(default)] until: Option<How>, #[serde(default)] twice: Option<Filter>, #[serde(default)] may: bool },
+    /// "it" died: its controller gets two copies of it with half its power and toughness, rounded up
+    Halves,
+    /// each player keeps one creature and sacrifices the others; those kept can't attack you any more
+    VowAll,
+    /// destroys everything else with the name of "it"
+    Namesakes,
+    /// you may exile n cards from your graveyard; if you do, `fx`, and again
+    Refeed { n: i32, fx: Vec<Fx> },
+    /// you may pay {X}: X damage to any target
+    PayBolt,
+    /// until your next turn you draw a card whenever "it" deals combat damage
+    Prize,
+    /// all attacking creatures leave combat and untap; another combat follows, in which they attack somebody else than you
+    Gambit,
+    /// each player reveals their top card: {G} and 1 life for each nonland card; then each player draws a card
+    Parley,
+    /// n loyalty counters on each matching planeswalker
+    Loyal { #[serde(default)] n: Num, f: Filter },
+    /// up to one card from a graveyard is exiled with the source
+    KeepCard,
+    /// taps any number of your untapped matching permanents: that much mana in any colours
+    TokenMana { f: Filter },
+    /// the source goes from the graveyard into exile
+    ExileSelfGy,
+    /// looks at the top card of your library: `fx` if it matches
+    TopIs { f: Filter, fx: Vec<Fx> },
+    /// your creature spells can't be countered this turn
+    SureBeasts,
+    /// a gift for an opponent of your choice ("that player")
+    Give { fx: Vec<Fx> },
+    /// (first in an ability that asks for `Num::Ticks`) it resolves
+    Tick,
+    /// what follows may have the same targets as what came before
+    Anew,
     // --- end
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
@@ -2081,6 +2167,9 @@ pub enum Ev {
     Buried,
     /// a player spends mana on spells: once for each, `amount` is how much it is this turn (`that`)
     Expend,
+    /// a player gives a gift (`that`) / (only in `lend`) the spell was cast for `lend_kid` as well and has entered
+    Gift,
+    Kid,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -2177,6 +2266,8 @@ pub struct Act {
     // --- blocks
     /// a +1/+1 counter removed from a matching creature you control
     pub plus_f: Option<Filter>,
+    /// sacrifice X of these, never the source itself
+    pub sac_many: Option<Filter>,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -3020,6 +3111,37 @@ pub struct Rules {
     pub one_half: bool,
     /// what it costs once it is foretold
     pub foretell: Option<Cost>,
+    // (src/bloom.rs)
+    /// lands and spells may be played from the top of the library while this holds
+    pub from_top: Option<Cond>,
+    /// your Treasures make two mana of one colour from this level of the Class on
+    pub gold_level: i32,
+    /// an emblem: spells cast from hand cost nothing
+    pub free_hand: bool,
+    /// ten permanents: its controller gets the city's blessing
+    pub ascend: bool,
+    /// creature spells you cast have offspring for this cost, too; what then happens is its `lend` for "kid"
+    pub lend_kid: Option<Cost>,
+    /// the token that comes with every token created under your control / one of each instead of a Clue, a Food or a Treasure
+    pub token_with: Option<String>,
+    pub token_trio: bool,
+    /// tokens under your control are another instead (Fish: Shark), from this level of the Class on, one after the other
+    pub swaps: Vec<(String, String, i32)>,
+    /// castable from the graveyard for this, with so many other cards there exiled
+    pub escape: Option<(Cost, i32)>,
+    pub max_hand: i32,
+    /// so many instances of myriad
+    pub myriads: i32,
+    /// matching permanents have the activated abilities of the creature cards exiled with this
+    pub lend_kept: Option<Filter>,
+    /// your creatures and creature spells and cards are every creature type, wherever they are
+    pub nexus: bool,
+    /// a player is chosen as it enters: an opponent ("enchant opponent")
+    pub marks: bool,
+    /// cast with X = 1 it gives a gift (where that is no `Fx::Give`)
+    pub gift: bool,
+    /// (a counterspell) what its first `counter` doesn't fit is countered with the gift promised
+    pub gift_counter: bool,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -3083,6 +3205,13 @@ pub struct Card {
     pub loans: Vec<CardId>,
     /// it asks what happened this turn / a filter of it compares with a number that varies
     pub asks: (bool, bool),
+    /// (src/bloom.rs) for `Any`: it needs one of the rules there / asks for mana from Treasures / puts shield counters on others / forbids attacks for good
+    /// (its subtypes that aren't creature types)
+    pub others: Vec<String>,
+    pub blooms: bool,
+    pub golden: bool,
+    pub shielding: bool,
+    pub walls_off: bool,
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -3344,6 +3473,14 @@ pub struct Any {
     pub expends: bool,
     /// a filter asks for a number that varies / something is in another shape
     pub varies: bool,
+    /// (src/bloom.rs) one of its rules that has to be looked for / mana from Treasures / offspring for others / damage is counted by who dealt it / `nexus`
+    pub bloom: bool,
+    pub golds: bool,
+    pub kids: bool,
+    pub wounds: bool,
+    pub nexus: bool,
+    /// tokens bring other tokens
+    pub others: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -3400,22 +3537,30 @@ impl std::ops::BitOrAssign for Any {
         self.taps |= o.taps;
         self.expends |= o.expends;
         self.varies |= o.varies;
+        self.bloom |= o.bloom;
+        self.golds |= o.golds;
+        self.kids |= o.kids;
+        self.wounds |= o.wounds;
+        self.nexus |= o.nexus;
+        self.others |= o.others;
     }
 }
 impl Any {
+    /// (some token is replaced by others, not only doubled)
+    pub fn bloom_tokens(&self) -> bool { self.others }
     pub fn of(c: &Card) -> Any {
         let wear = c.r.equip.as_ref().is_some_and(|e| e.guards != 0 || e.prot_choice || e.umbra || e.pariah || e.fresh_kw.0 != 0 || e.gild || e.artifact || e.land || e.ward.is_some() || e.needs_aura || e.tough_if_vigilant || e.yours || e.harm)
             || c.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::TakesDamage)));
         Any {
             rare: rare(&c.r), rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })),
             law: c.r.laws.0 != 0, wear, voltron: c.r.voltron, toxic: c.r.toxic > 0,
-            limits: c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
+            limits: c.walls_off || c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
             combat_times: c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))),
             stay: c.r.one_untap || c.r.heavy_stay.is_some(), rod: c.r.null_rod, lend: c.r.lend_any.is_some(), notes: c.notes(), sly: c.r.equip.as_ref().is_some_and(|q| q.sly.is_some()),
             land_mana: c.r.keeper || c.r.land_mana > 0,
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
-            alena: c.r.tap_bonus.is_some() || c.r.opp_double || c.r.shields > 0 || c.r.strike_bonus || c.r.ram || c.r.vigor || c.r.foe || c.kw & LURES != 0
+            alena: c.r.tap_bonus.is_some() || c.r.opp_double || c.r.shields > 0 || c.shielding || c.r.strike_bonus || c.r.ram || c.r.vigor || c.r.foe || c.kw & LURES != 0
                 || c.r.trig.iter().any(|t| t.on == Ev::ManaSpent || matches!(t.fx.first(), Some(Fx::AttackingTop { .. } | Fx::Follow | Fx::WakeCombat))),
             // --- xyris
             solo: c.r.copies_solo, draw_twice: c.r.draw_twice, takes_aim: c.r.takes_aim.is_some(), feast: c.r.feeds != 0, forests: c.r.stat.iter().any(|s| s.sub == "Forest"),
@@ -3436,8 +3581,9 @@ impl Any {
             // --- hermes
             mirror: matches!(c.r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::AllBecome])),
             // --- blocks
-            past: c.asks.0, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty(), grows: !c.r.growth.is_empty() || c.r.token_times > 1,
-            loans: !c.r.lend.is_empty() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
+            past: c.asks.0, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty(), grows: !c.r.growth.is_empty() || c.r.token_times > 1 || c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
+            bloom: c.blooms, golds: c.golden, kids: c.r.lend_kid.is_some(), wounds: c.r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WoundDraw))), nexus: c.r.nexus, others: c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
+            loans: !c.r.lend.is_empty() || c.r.lend_kept.is_some() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
             taps: c.r.trig.iter().any(|t| t.on == Ev::Tapped), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
         }
     }
@@ -3491,6 +3637,13 @@ impl Act {
     }
 }
 impl Card {
+    pub fn kind_of(&self, s: &str) -> bool { self.others.iter().any(|x| x == s) }
+    /// Its name in the game: ours for a token goes on with its size ("Squirrel 1/1").
+    pub fn called(&self) -> &str {
+        let size = |w: &str| w.split_once('/').is_some_and(|(a, b)| a.parse::<i32>().is_ok() && b.parse::<i32>().is_ok());
+        if !self.token { return &self.name }
+        self.name.match_indices(' ').find(|(i, _)| self.name[i + 1..].split(' ').next().is_some_and(size)).map_or(&self.name, |(i, _)| &self.name[..i])
+    }
     /// It notes the name of a card in the graveyard (Magar).
     pub fn notes(&self) -> bool { self.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::NoteDown))) }
     /// X for casting it the plain way: 0 where 1 means kicked or the alternative cost
@@ -3535,6 +3688,8 @@ impl Db {
         for (n, v) in map.cards.iter().filter(|(n, _)| files.iter().any(|(_, d)| d.cards.contains_key(*n) || d.commander == **n || d.partner.as_ref() == Some(n))) {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
+        // --- blocks ("the chosen type" of a deck, which no filter needs to name)
+        for (_, d) in files.iter().filter(|(_, d)| !d.tribe.is_empty()) { sub_bit(&d.tribe); }
         let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), sub_types: vec![], decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
         for (n, t) in &map.tokens {
             let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
@@ -3709,10 +3864,12 @@ impl Db {
         // --- blocks
         for s in &mut r.stat { s.type_bits = s.types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b) }
         let words = format!("{r:?}");
-        let asks = (words.contains("Past(") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("notit: true"));
+        let asks = (words.contains("Past(") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("at_that: true") || words.contains("notit: true"));
+        let blooms = r.from_top.is_some() || r.gold_level > 0 || r.free_hand || r.ascend || r.max_hand > 0 || r.lend_kept.is_some() || r.marks || ["LevelUp", "Emblem {", "Hold {", "Prize", "SureBeasts", "VowAll", "Gambit", "Tick"].iter().any(|w| words.contains(w));
+        let (golden, shielding, walls_off) = (r.gold_level > 0 || words.contains("Golden") || words.contains("Golds"), words.contains("shield: true"), words.contains("VowAll") || words.contains("Gambit"));
         let sized = r.trig.iter().enumerate().filter(|(_, t)| format!("{:?}", t.fx).contains("SrcPower")).fold(0, |a, (k, _)| a | 1 << k);
         let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1u128 << t.on as u32);
-        let gy = r.retrace || r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.disturb.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
+        let gy = r.retrace || r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.escape.is_some() || r.disturb.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
         let mut e = 0.0;
         for t in &r.trig {
             e += match t.on {
@@ -3725,7 +3882,7 @@ impl Db {
         }
         e += r.act.iter().filter(|a| !a.sac && !a.combat && a.zone == Zone::Battlefield).count() as f32;
         if let Some(l) = &r.less { e += 1.5 * if let Num::Lit(n) = l.n { n as f32 } else { 1.0 } }
-        if r.enter_with.is_some() || r.cast_top.is_some() { e += 1.5 }
+        if r.enter_with.is_some() || r.cast_top.is_some() || r.from_top.is_some() { e += 1.5 }
         // an anthem pays for what isn't on the battlefield yet
         e += r.stat.iter().filter(|s| s.f.is_some() && s.zone == Zone::Battlefield).count() as f32 * 2.0;
         if r.equip.as_ref().map_or(false, |q| q.aura.is_none()) { e += 1.0 }
@@ -3752,7 +3909,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], asks, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], asks, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -3819,6 +3976,8 @@ fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
             Fx::Amass { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::FlipOver { name } if !db.index.contains_key(name) => return Err(format!("{card}: no '{name}'")),
             Fx::Later { fx, .. } | Fx::Times { fx, .. } | Fx::Watch { fx } => check_tokens(db, card, vec![fx])?,
+            Fx::Emblem { name } if !db.index.contains_key(name) => return Err(format!("{card}: no '{name}'")),
+            Fx::Offer { fx } | Fx::Refeed { fx, .. } | Fx::TopIs { fx, .. } | Fx::Give { fx } => check_tokens(db, card, vec![fx])?,
             Fx::Flip { win, lose } => check_tokens(db, card, vec![win, lose])?,
             Fx::Roll { of, .. } => check_tokens(db, card, of.iter().map(|x| &x.1).collect())?,
             Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_tokens(db, card, vec![then, other])?,

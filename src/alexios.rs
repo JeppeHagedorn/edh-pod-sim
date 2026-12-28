@@ -47,6 +47,7 @@ impl Game {
         if self.suited_against(m, q) { return false }
         // --- blocks
         if self.any.limits && self.bf.iter().any(|a| a.attached == m.id && a.ctrl == q && !a.blank && self.def(a.card).r.vow) { return false }
+        if (m.vowed | m.shy) >> q & 1 == 1 { return false }
         m.kw & NOT_ITS_OWNER == 0 || q != m.owner || self.bf.iter().any(|w| w.ctrl == q && w.types & PLANESWALKER != 0)
     }
     /// Silent Arbiter.

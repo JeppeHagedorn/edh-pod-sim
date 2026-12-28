@@ -255,7 +255,7 @@ impl Game {
     }
     fn top_seen(&self, p: u8) -> Option<CardId> {
         let watches = self.human.as_ref().is_none_or(|h| h.seat == p);
-        let seen = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| &self.def(m.card).r).any(|r| r.cast_top.is_some() && (r.top_acts || watches));
+        let seen = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| &self.def(m.card).r).any(|r| r.cast_top.is_some() && (r.top_acts || watches) || r.from_top.is_some() && watches);
         if seen { self.pl[p as usize].library.last().copied() } else { None }
     }
     pub fn is_human(&self, p: u8) -> bool {
@@ -841,7 +841,7 @@ impl Game {
             Fx::Rise => "return it from your graveyard to the battlefield tapped".into(),
             Fx::Palm => "prevent the next damage of a source to you and deal it to its controller".into(),
             Fx::HandOn => "a creature of yours gets its counters and an Equipment and is indestructible".into(),
-            Fx::Offspring => "create a 1/1 copy of it".into(),
+            Fx::Offspring { .. } => "create a 1/1 copy of it".into(),
             Fx::TopLand => "look at the top card, a land may enter tapped".into(),
             Fx::EatCard => "exile a card from a graveyard".into(),
             Fx::Reclaim { .. } => "exile a card from your graveyard, you may cast it".into(),
@@ -1090,7 +1090,7 @@ impl Game {
                 let Some(c) = self.from_card(p, f) else { continue };
                 if seen.contains(&c) || !self.legal(p, Action::Land(f)) { continue }
                 if let From::Exile(k) = f { if q.exile[k].until < self.turn { continue } }
-                if f == From::Top && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |x| self.fits(x, &self.card_view(c, p), p, 0))) { continue }
+                if f == From::Top && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |x| self.fits(x, &self.card_view(c, p), p, 0))) && !(self.any.bloom && self.from_the_top(p)) { continue }
                 seen.push(c);
                 acts.push(Action::Land(f));
             }
@@ -1157,6 +1157,12 @@ impl Game {
                 let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();
                 new("cast", Some(c), 0, self.spell_cost(p, c, f, x - OMEN).mv(), format!("X = {}", x - OMEN))
             }
+            // --- blocks
+            Action::Cast(f, x) if x <= KID => {
+                let c = self.choice(p, Action::Cast(f, KID - x));
+                let k = self.kid_of(p).map_or(0, |k| k.1.mv());
+                Choice { cost: c.cost + k, how: if c.how.is_empty() { "with offspring".into() } else { format!("{}, with offspring", c.how) }, ..c }
+            }
             Action::Cast(f, HALF) => {
                 let h = self.from_card(p, f).and_then(|c| self.def(c).half);
                 new("cast", h, 0, h.map_or(0, |h| self.def(h).mv), "the card's other half".into())
@@ -1191,7 +1197,7 @@ impl Game {
                 if d.r.act.len() > 1 || d.r.top_acts {
                     how.push(self.act_text(i, k).unwrap_or_default());
                 }
-                if ab.cost.x > 0 || ab.cost.ex || ab.charge_x || ab.discard_x { how.push(format!("X = {x}")) }
+                if ab.cost.x > 0 || ab.cost.ex || ab.charge_x || ab.discard_x || ab.sac_many.is_some() { how.push(format!("X = {x}")) }
                 if ab.sac_f.is_some() && x > 0 && !ab.cost.ex { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.which(x as u32))) }
                 if ab.station { how.push(format!("tapping {}", self.which(x as u32))) }
                 let to = if (ab.sac_f.is_some() || ab.station) && !ab.cost.ex { x.max(0) as u32 } else { 0 };

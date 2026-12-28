@@ -21,19 +21,19 @@ fn db() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
     D.get_or_init(|| load(true))
 }
-static SET: Settings = Settings { focus: 1.5, max_turns: 200 };
-struct B(Game);
+pub(super) static SET: Settings = Settings { focus: 1.5, max_turns: 200 };
+pub(super) struct B(pub Game);
 impl B {
     /// Player 0 plays all the cards of these tests, in the first main phase of turn 5; the others Lathliss.
-    fn new() -> B {
+    pub(super) fn new() -> B {
         let mut g = Game::new(db(), &SET, &[0, 1, 1, 1], 7);
         (g.turn, g.pl[0].land_drops) = (5, 1);
         for q in &mut g.pl { q.hand.clear() }
         B(g)
     }
-    fn c(&self, n: &str) -> CardId { *db().index.get(n).unwrap_or_else(|| panic!("{n}")) }
+    pub(super) fn c(&self, n: &str) -> CardId { *self.0.db.index.get(n).unwrap_or_else(|| panic!("{n}")) }
     /// A permanent that has been there for a while.
-    fn put(&mut self, p: u8, n: &str) -> u32 {
+    pub(super) fn put(&mut self, p: u8, n: &str) -> u32 {
         let c = self.c(n);
         let id = self.0.enter(c, p, p, 0, false, false, None);
         self.0.drop_triggers();
@@ -43,44 +43,44 @@ impl B {
         self.0.refresh();
         id
     }
-    fn lands(&mut self, p: u8, n: &str, k: usize) { for _ in 0..k { self.put(p, n); } }
+    pub(super) fn lands(&mut self, p: u8, n: &str, k: usize) { for _ in 0..k { self.put(p, n); } }
     /// It enters with its triggers.
-    fn enters(&mut self, p: u8, n: &str) -> u32 {
+    pub(super) fn enters(&mut self, p: u8, n: &str) -> u32 {
         let c = self.c(n);
         let id = self.0.enter(c, p, p, 0, false, false, None);
         self.0.settle();
         id
     }
-    fn hand(&mut self, n: &str) { let c = self.c(n); self.0.pl[0].hand.push(c) }
-    fn cast(&mut self, n: &str, x: i32) {
+    pub(super) fn hand(&mut self, n: &str) { let c = self.c(n); self.0.pl[0].hand.push(c) }
+    pub(super) fn cast(&mut self, n: &str, x: i32) {
         let c = self.c(n);
         let k = self.0.pl[0].hand.iter().position(|&h| h == c).unwrap_or_else(|| { self.0.pl[0].hand.push(c); self.0.pl[0].hand.len() - 1 });
         let a = Action::Cast(From::Hand(k), x);
         assert!(self.0.legal(0, a), "{n} can't be cast");
         self.0.act(0, a);
     }
-    fn act(&mut self, id: u32, k: u8, x: i32) {
+    pub(super) fn act(&mut self, id: u32, k: u8, x: i32) {
         let a = Action::Ability(id, k, x);
         assert!(self.0.legal(0, a), "not usable");
         self.0.act(0, a);
     }
-    fn top(&mut self, n: &str) { let c = self.c(n); self.0.pl[0].library.push(c) }
-    fn grave(&mut self, p: usize, n: &str) { let c = self.c(n); self.0.pl[p].gy.push(c) }
-    fn n(&self, p: u8, n: &str) -> usize { let c = self.c(n); self.0.bf.iter().filter(|m| m.ctrl == p && m.card == c).count() }
+    pub(super) fn top(&mut self, n: &str) { let c = self.c(n); self.0.pl[0].library.push(c) }
+    pub(super) fn grave(&mut self, p: usize, n: &str) { let c = self.c(n); self.0.pl[p].gy.push(c) }
+    pub(super) fn n(&self, p: u8, n: &str) -> usize { let c = self.c(n); self.0.bf.iter().filter(|m| m.ctrl == p && m.card == c).count() }
     /// Tokens of this creature type.
-    fn tokens(&self, p: u8, kind: &str) -> usize { self.0.bf.iter().filter(|m| m.ctrl == p && self.0.def(m.card).token && self.0.def(m.card).kinds.iter().any(|k| k == kind)).count() }
-    fn at(&self, id: u32) -> &Perm { &self.0.bf[self.0.idx(id).expect("gone")] }
-    fn pt(&self, id: u32) -> (i32, i32) { (self.at(id).p, self.at(id).t) }
-    fn there(&self, id: u32) -> bool { self.0.idx(id).is_some() }
-    fn cards(&self) -> usize { self.0.pl[0].hand.len() }
-    fn kill(&mut self, id: u32) { let i = self.0.idx(id).unwrap(); self.0.leave(i, How::Destroy); self.0.settle() }
-    fn sac(&mut self, id: u32) { let i = self.0.idx(id).unwrap(); self.0.leave(i, How::Sacrifice); self.0.settle() }
-    fn blocks(&self, b: u32, a: u32) -> bool { self.0.may_block(self.at(b), self.at(a)) }
-    fn hit(&mut self, att: &[(u32, u8)]) { self.0.phase = Phase::Combat; self.0.combats(Some(att.to_vec())); }
-    fn cost(s: &str) -> Cost { s.to_string().try_into().unwrap() }
-    fn pays(&self, s: &str) -> bool { self.0.can_pay(0, &B::cost(s), None, 0) }
+    pub(super) fn tokens(&self, p: u8, kind: &str) -> usize { self.0.bf.iter().filter(|m| m.ctrl == p && self.0.def(m.card).token && self.0.def(m.card).kinds.iter().any(|k| k == kind)).count() }
+    pub(super) fn at(&self, id: u32) -> &Perm { &self.0.bf[self.0.idx(id).expect("gone")] }
+    pub(super) fn pt(&self, id: u32) -> (i32, i32) { (self.at(id).p, self.at(id).t) }
+    pub(super) fn there(&self, id: u32) -> bool { self.0.idx(id).is_some() }
+    pub(super) fn cards(&self) -> usize { self.0.pl[0].hand.len() }
+    pub(super) fn kill(&mut self, id: u32) { let i = self.0.idx(id).unwrap(); self.0.leave(i, How::Destroy); self.0.settle() }
+    pub(super) fn sac(&mut self, id: u32) { let i = self.0.idx(id).unwrap(); self.0.leave(i, How::Sacrifice); self.0.settle() }
+    pub(super) fn blocks(&self, b: u32, a: u32) -> bool { self.0.may_block(self.at(b), self.at(a)) }
+    pub(super) fn hit(&mut self, att: &[(u32, u8)]) { self.0.phase = Phase::Combat; self.0.combats(Some(att.to_vec())); }
+    pub(super) fn cost(s: &str) -> Cost { s.to_string().try_into().unwrap() }
+    pub(super) fn pays(&self, s: &str) -> bool { self.0.can_pay(0, &B::cost(s), None, 0) }
     /// Player 0's next turn begins.
-    fn my_upkeep(&mut self) { self.0.active = 0; self.0.begin_turn() }
+    pub(super) fn my_upkeep(&mut self) { self.0.active = 0; self.0.begin_turn() }
 }
 
 // ---- the tests
@@ -691,6 +691,110 @@ fn what_was_not_there_is_not_the_source() {
     t.0.phase = Phase::Main2;
     t.0.end_turn();
     assert_eq!(t.n(0, "Runeclaw Bear"), 0, "for this turn only");
+}
+#[test]
+fn eminence_on_the_battlefield_is_one_trigger() {
+    // (the entry has the trigger once for each zone)
+    let mut g = Game::new(db(), &SET, &[3, 1, 1, 1], 7);
+    (g.turn, g.active, g.pl[0].cmd_zone) = (5, 0, false);
+    g.pl[0].hand.clear();
+    let mut t = B(g);
+    t.put(0, "Sidar Jabari of Zhalfir");
+    let a = t.put(0, "White Knight");
+    t.hit(&[(a, 1)]);
+    assert_eq!((t.cards(), t.0.pl[0].gy.len()), (0, 1), "one card drawn and discarded, not two");
+}
+#[test]
+fn a_land_that_can_attack_is_animated() {
+    let mut t = B::new();
+    for _ in 0..3 { let l = t.put(0, "Forest"); let i = t.0.idx(l).unwrap(); t.0.bf[i].tapped = true }
+    let l = t.put(0, "Forest");
+    for _ in 0..3 { let l = t.put(0, "Forest"); let i = t.0.idx(l).unwrap(); t.0.bf[i].tapped = true }
+    t.put(0, "Obuun, Mul Daya Ancestor");
+    t.0.phase = Phase::Combat;
+    let v = t.0.view(0);
+    t.0.emit(Ev::Combat, v, 0);
+    t.0.settle();
+    assert!(t.at(l).types & CREATURE != 0, "the untapped one");
+}
+#[test]
+fn tokens_go_by_their_name() {
+    assert_eq!(db().cards[db().index["Squirrel 1/1"] as usize].called(), "Squirrel");
+    let mut t = B::new();
+    let r = t.put(0, "Rufus Shinra");
+    t.hit(&[(r, 1)]);
+    let dog = |t: &B| t.0.bf.iter().filter(|m| m.ctrl == 0 && t.0.def(m.card).token).map(|m| m.id).collect::<Vec<_>>();
+    let was = dog(&t);
+    assert_eq!(was.len(), 1);
+    let i = t.0.idx(r).unwrap();
+    t.0.bf[i].tapped = false;
+    t.hit(&[(r, 1)]);
+    assert_eq!(dog(&t), was, "there is one already");
+}
+#[test]
+fn a_die_makes_its_number_of_treasures_once() {
+    let mut t = B::new();
+    let d = t.put(0, "Ancient Copper Dragon");
+    t.0.log = Some(vec![]);
+    t.hit(&[(d, 1)]);
+    let n: usize = t.0.log.as_ref().unwrap().iter().find_map(|l| l.trim().strip_prefix("rolls ")?.split(' ').next()?.parse().ok()).unwrap();
+    assert_eq!(t.n(0, "Treasure"), n);
+}
+#[test]
+fn nothing_in_a_graveyard_sacrifices_itself() {
+    let mut t = B::new();
+    t.lands(0, "Swamp", 2);
+    t.grave(0, "Tymaret, the Murder King");
+    let acts = db().cards[t.c("Tymaret, the Murder King") as usize].r.act.len() as u8;
+    assert!((0..acts).all(|k| !t.0.legal(0, Action::GyAbility(0, k))), "no creature to sacrifice");
+    let bear = t.put(0, "Runeclaw Bear");
+    let k = (0..acts).find(|&k| t.0.legal(0, Action::GyAbility(0, k))).expect("with one it can");
+    t.0.act(0, Action::GyAbility(0, k));
+    assert!(!t.there(bear) && t.0.pl[0].hand == [t.c("Tymaret, the Murder King")]);
+}
+#[test]
+fn what_returns_is_something_else_as_well() {
+    let mut t = B::new();
+    t.put(0, "Valkyrie's Call");
+    let bear = t.put(0, "Runeclaw Bear");
+    t.kill(bear);
+    let back = t.0.bf.iter().find(|m| m.card == t.c("Runeclaw Bear")).expect("it returns").id;
+    assert_eq!((t.pt(back), t.at(back).kw & FLYING != 0), ((3, 3), true));
+    t.kill(back);
+    assert_eq!(t.n(0, "Runeclaw Bear"), 0, "it was an Angel");
+}
+#[test]
+fn an_equipment_that_is_a_creature_equips_nothing() {
+    let mut t = B::new();
+    t.lands(0, "Forest", 3);
+    let (s, bear) = (t.put(0, "Ensouled Scimitar"), t.put(0, "Runeclaw Bear"));
+    let i = t.0.idx(s).unwrap();
+    t.0.bf[i].attached = bear;
+    t.0.refresh();
+    assert_eq!(t.pt(bear), (3, 7));
+    t.act(s, 0, 0);
+    assert!(t.at(s).types & CREATURE != 0 && t.at(s).attached == 0 && t.pt(bear) == (2, 2));
+}
+/// The pilot casts what a converted entry says is worth casting, and on the right side.
+#[test]
+fn the_pilot_uses_converted_cards() {
+    let plays = |n: &str, lands: &str, k: usize| {
+        let mut t = B::new();
+        t.lands(0, lands, k);
+        t.put(0, "Runeclaw Bear");
+        t.hand(n);
+        (t.0.active, t.0.phase) = (0, Phase::Main1);
+        t.0.main_phase();
+        t.0.phase = Phase::Main2;
+        t.0.main_phase();
+        t.0.bf.iter().any(|m| m.card == t.c(n)) || t.0.pl[0].gy.contains(&t.c(n))
+    };
+    let mut t = B::new();
+    t.put(0, "Runeclaw Bear");
+    t.put(1, "Runeclaw Bear");
+    let q = db().cards[t.c("Patriarch's Desire") as usize].r.equip.as_ref().unwrap();
+    assert_eq!(t.0.pick_aura_target(0, q, 0).map(|i| t.0.bf[i].ctrl), Some(1), "a bad Aura for somebody else's creature");
+    for (n, l, k) in [("Squirrel Nest", "Forest", 3), ("Presence of Gond", "Forest", 3), ("Zendikar's Roil", "Forest", 5), ("Explore", "Forest", 2), ("Hardened Scales", "Forest", 1)] { assert!(plays(n, l, k), "{n} is cast") }
 }
 /// Whole games with all these cards: no crash, no card lost.
 #[test]

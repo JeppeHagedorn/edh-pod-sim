@@ -3,6 +3,7 @@ See tools/from_forge.py; what an ability does is in tools/forge_effects.py."""
 import re
 
 from from_forge import P, Num, Refuse, Ctx, KEYWORDS, TYPES, PLAIN, payable, braces, join, COLORS
+from forge_worth import worth
 
 BASICS = dict(Plains="W", Island="U", Swamp="B", Mountain="R", Forest="G")
 # keywords that only matter while a deck is built, or that the engine doesn't miss
@@ -21,6 +22,7 @@ def text_keywords(text):
 
 
 class Lines:
+    level_costs = ()
     def proofread(self):
         """Scripts have mistakes too: the costs of the abilities have to be those that the card's text shows."""
         text = re.sub(r'\([^)]*\)|"[^"]*"', "", self.head.get("Oracle", ""))
@@ -32,6 +34,7 @@ class Lines:
             if not l.startswith("AB$"): continue
             c = re.sub(r"\w+<[^>]*>", "", P(l).get("Cost", "")).split()
             done.add(tuple(sorted(x if len(x) == 1 or x.isdigit() else "/".join(x) for x in c)))
+        for k in self.level_costs: done.add(tuple(sorted(re.findall(r"\{([^}]+)\}", k))))
         said.discard(()); done.discard(())
         if said != done: raise Refuse("script and text differ", f"costs {sorted(said - done)} / {sorted(done - said)}")
         if re.search(r"[Aa]t the beginning of the end step", text) and any("End of Turn" in l and re.search(r"ValidPlayer\$ You\b", l) for l in self.t): raise Refuse("script and text differ", "whose end step")
@@ -41,6 +44,8 @@ class Lines:
         self.kw, self.eq, self.trigs, self.acts, self.manas, self.stats = [], {}, [], [], [], []
         head = {k for k in self.head if k not in ("Name", "ManaCost", "Types", "PT", "Oracle", "Loyalty", "Colors", "AlternateMode", "DeckHas", "DeckHints", "DeckNeeds", "AI", "Text", "MeldPair", "Draft", "Variant", "SetInfo", "Defense")}
         if head: raise Refuse("script", sorted(head)[0])
+        # (conspiracies, schemes, planes: nothing that is in a deck)
+        if not token and not any(t in TYPES for t in self.types): raise Refuse("card type", self.head["Types"])
         if self.is_("Battle") or self.is_("World"): raise Refuse("card type", self.head["Types"])
         if "Colors" in self.head and not token and self.head.get("ManaCost", "no cost") != "no cost": raise Refuse("colour indicator")
         if "Colors" in self.head and not token: e["colors"] = "".join(COLORS[x] for x in self.head["Colors"].replace(" ", "").split(",") if x in COLORS)
@@ -84,6 +89,7 @@ class Lines:
         if self.kicked and "X" in self.head.get("ManaCost", ""): raise Refuse("kicker and X")
         if self.charge and self.is_("Planeswalker"): raise Refuse("counters on a planeswalker")
         if self.play: e["play"] = "; ".join(self.play)
+        if not token and "value" not in e and (v := worth(e, self.types)) is not None: e["value"] = v
         order = ["type", "note", "kw", "tapped", "tapped_unless", "pay_untapped", "counters", "charges", "needs", "spell", "trig", "act", "mana", "stat", "equip"]
         return {k: e[k] for k in sorted(e, key=lambda k: (order.index(k) if k in order else 20 if k != "play" else 99, k))}
     def for_whom(self):
@@ -93,7 +99,8 @@ class Lines:
         w = q["aura"].split()
         bad = {"cant_attack", "cant_block", "must_attack", "cant_untap"} & set(q.get("kw", "").split())
         if "you" in w: q["helps"] = True
-        elif bad or "opp" in w:
+        # (a number that is worked out: the engine takes any such bonus for a good one)
+        elif bad or "opp" in w or str(q.get("t", "")).startswith("-") or str(q.get("p", "")).startswith("-") and "t" not in q and "kw" not in q:
             if "lend_any" in self.e: raise Refuse("static AddAbility", "to an opponent's creature")
             q["harm"] = True
         elif not any(k in q for k in ("p", "t", "kw", "base")):
@@ -749,6 +756,8 @@ class Lines:
         elif zone == "Hand" and not cost.get("exile_self"): raise Refuse("ability in hand", p.line)
         if zone in ("Hand", "Graveyard"): a["zone"] = zone.lower()
         elif zone not in (None, "Battlefield"): raise Refuse("ability", f"ActivationZone$ {zone}")
+        # (a card that isn't on the battlefield can't be sacrificed)
+        if zone in ("Hand", "Graveyard"): may_self = False
         if p["AB"] == "ManaReflected" and not zone:
             p.take("AB"); p.need("ColorOrType", "Color"); p.need("Valid", "Land.OppCtrl"); p.need("ReflectProperty", "Produce"); p.done("ManaReflected")
             if cost != {"tap": True} or a: raise Refuse("mana ability", p.line)
@@ -784,7 +793,7 @@ class Lines:
         # (nothing gained by a creature that grows by sacrificing itself)
         alone = all(x["do"] in ("pump", "counters", "regenerate", "untap") and x.get("to", x.get("f", "self")) in ("self", "this") for x in fx)
         if alone or "n" in cost["sac_f"] or cost.get("sac_exile") or cost.get("sac_bounce") or "'it" in str(fx):
-            if not alone: self.says("never pays with itself for its own ability")
+            if not alone or any("Mode$ Sacrificed" in l or "Destination$ Graveyard" in l for l in self.t): self.says("never pays with itself for its own ability")
             self.acts[-1]["sac_f"] = dict(self.acts[-1]["sac_f"], f=" | ".join(join(x, "other") for x in self.acts[-1]["sac_f"]["f"].split(" | ")))
             return
         self.acts.append({k: v for k, v in cost.items() if k != "sac_f"} | {"sac": True} | a | {"do": fx})

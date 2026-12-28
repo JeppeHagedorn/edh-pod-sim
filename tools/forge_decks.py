@@ -14,7 +14,7 @@ import argparse, json, os, pathlib, random, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from forge_gaps import BASIC, precons   # noqa: E402
-from from_forge import Converter, Forge, Refuse, ROOT, by_hand, payable   # noqa: E402
+from from_forge import Converter, Forge, Refuse, ROOT, by_hand, payable, tribe_of   # noqa: E402
 
 
 def redo(slug, out, forge, oracle):
@@ -122,7 +122,7 @@ def main():
     for slug, com, two, l, _, _ in decks:
         for n in l:
             if BASIC.match(n) and n not in oracle: add(n)
-        (out / f"data/decks/{slug}.json").write_text(json.dumps({"name": slug, "commander": com, **({"partner": two} if two else {}), "tribe": "", "cards": l}, ensure_ascii=False), encoding="utf-8")
+        (out / f"data/decks/{slug}.json").write_text(json.dumps({"name": slug, "commander": com, **({"partner": two} if two else {}), "tribe": tribe_of(l, lambda n: oracle[n]["type"], [com]), "cards": l}, ensure_ascii=False), encoding="utf-8")
     (out / "data/cards/zz_forge.json").write_text(json.dumps({"tokens": forge.new, "cards": cards}, ensure_ascii=False), encoding="utf-8")
     (out / "data/oracle.json").write_text(json.dumps(oracle, ensure_ascii=False), encoding="utf-8")
     (out / "decks.txt").write_text("".join(f"{s}\t{no}\t{'works' if lead else 'refused'}\n" for s, _, _, _, no, lead in decks), encoding="utf-8")
