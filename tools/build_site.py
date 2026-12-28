@@ -6,7 +6,9 @@ import hashlib, json, pathlib, shutil, subprocess
 from brackets import conflict, refused, rules
 from shown import shown
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-subprocess.run(["cargo", "build", "--release", "--lib", "--target", "wasm32-unknown-unknown", "--config", "profile.release.debug=0"], cwd=ROOT, check=True)
+subprocess.run(["cargo", "build", "--release", "--lib", "--target", "wasm32-unknown-unknown", "--config", "profile.release.debug=0",
+    # (deep chains of triggers: 1 MB, the default, was too little in a game of Hapatra, Sephiroth, Wort and Kastral; the command line has `STACK`)
+    "--config", 'target.wasm32-unknown-unknown.rustflags=["-Clink-arg=-zstack-size=16777216"]'], cwd=ROOT, check=True)
 out = ROOT / "site"
 shutil.rmtree(out, ignore_errors=True)
 shutil.copytree(ROOT / "web", out)

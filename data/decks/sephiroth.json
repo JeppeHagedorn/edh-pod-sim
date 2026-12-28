@@ -2,7 +2,7 @@
  "name": "Sephiroth, Fallen Hero",
  "commander": "Sephiroth, Fallen Hero",
  "bracket": 2,
- "bracket_why": "No Game Changers since Farewell went to the sideboard, no combos of two cards. The plan is an attack in which every modified creature becomes a 7/5, which everybody can see coming. Among the decks of bracket 2 it wins a little less than its share. With nobody in the way it wins in turn 8; against random decks 23% of games.",
+ "bracket_why": "No Game Changers since Farewell went to the sideboard, no combos of two cards. The plan is an attack in which every modified creature becomes a 7/5, which everybody can see coming. Among the decks of bracket 2 it wins a little less than its share. With nobody in the way it wins in turn 8; against random decks 20% of games.",
  "tribe": "",
  "cards": {
   "Abrade": 1,

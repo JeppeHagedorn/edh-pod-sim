@@ -85,6 +85,8 @@
   mapping a deck. `tools/pgo.sh` makes a build about 1.2-1.4 times as fast, for long measurements. A speed-up must not change any game (`--csv`, same seeds; `--threads 1` when several runs share the machine).
   `Perm` has what every look at the battlefield asks for in its first 64 bytes, `Db::hot` the same of the card; a rule that few cards have and many places look for gets a bit in
   `rare` (`Game::rare`). `plan_colors` only builds its lists for the answer: whether a cost can be paid is `fits` (tests compare the two; with hundreds of mana this was 98% of some games).
+- The stack: triggers within triggers go deep (`sephiroth,hapatra,wort,kastral --seed 6041003` needs between 2 and 3 MB; the release before Ojer Axonil passed it by a hair on the command line and failed on the page). Threads that play games get `STACK` (src/lib.rs),
+  the page's engine the same from `tools/build_site.py`. A new place that starts threads needs it too.
 - `score`: a win or a loss is worth 1e6, more than any board (at 1000 a pilot with 190 creatures would rather not attack).
 - Child modules of game.rs: `spells.rs` (casting from elsewhere, copies), `warriors.rs` (extra combats, cowards, dash, spree), `morph.rs` (reveal until,
   manifest, phasing, face-down cards). `Fx` and `Ev` are shared: look for an existing one before adding (Goad / GoadTheirs, BecomeCopy / BecomeCopyOf).
@@ -193,7 +195,7 @@
     `fury` also starts from an engine in hand (`kindlers`: Pyrohemia, Virtue of Courage) and ends with the attack that takes out whom the burning hasn't (`last_blows`, `finish`, with Neheb's second main phase). `main_hint` goes the same way for a person.
     In answer to edicts and sweepers he burns too (`sweep_answers`). `embers` (in `score`): 2 for each living opponent and 0.07 for each point of life, so that a Fiery Confluence burns and whoever can be finished is.
   - 41.9 +- 1.8% in random pods (3,000 games, the interval by pods), before the review 38.7 on the same seeds: +3.2 +- 1.3; on 12,000 other games in 600 pods 39.3 +- 1.4 (the version before those: 39.2). Commander in round 4, wins in round 7 or 8. His power burns somebody in 86% of the games (wins 48% of those, 2% of the others);
-    it burns somebody out in 49% (wins 78%). 50.8 +- 1.7% among the threes, 25.0 +- 1.5% among the fours: 4, on the owner's word ("B4 seems right to me"). `data/speed.json` still names the field without it; its own line was played against one drawn with it.
+    it burns somebody out in 49% (wins 78%). 50.8 +- 1.7% among the threes, 25.0 +- 1.5% among the fours: 4, on the owner's word ("B4 seems right to me"). Measured again after the merge (all of `data/speed.json` with it in the field): 41.1 +- 1.3% in 600 other random pods (12,000 games), 50.9 +- 1.8% among the threes as they are now, 25.8 +- 1.5% among the fours.
     Hardly cast: Darksteel Plate, Pyrohemia, Virtue of Courage, Tavern Brawler (a fifth to a third of the games they were drawn in).
   - Bolt Bend and Redirect Lightning, only in his deck (`led_by_heat`; Gornog's Bolt Bend goes the old way, against spells alone): `copy_window` is for spells whose target `other_targets` tells; abilities and spells with a mode or an "if" are
     caught where they happen. `bendable` marks what `run` gets next as a whole ability or spell; with exactly one effect that `aims`, `run_bent` asks everybody who can change the target (`bend_window`), and `aim_it` hands over the new one. A new way to use an
@@ -210,6 +212,8 @@
     Measured (paired, 95%): 2 rounds with `ON_CURVE` +0.92 +- 0.64, without it +0.85 +- 0.59, half as much +0.65 +- 0.48, twice as much +1.12 +- 0.73, 3 rounds +1.15 +- 0.71, the owner's order alone -0.05 +- 0.17 (one block, 4,000); 3 rounds on a fresh block +0.91 +- 0.50 (8,000).
     Cast in so many of the games in which they were in hand in an own main phase, before and after: Manabarbs 28 and 64%, Burning Earth 27 and 48%, Spellshock 38 and 74%; of those in which one could be cast with him there: 27 and 81%, 28 and 59%, 33 and 68%. Without him: Manabarbs 9 and 5%,
     Burning Earth 8 and 6%, Spellshock 15 and 37% (3 and 20% before he was cast for the first time). `src/tests/axonil_taxes.rs`.
+  - Beside Mirrorform (`src/tests/axonil_meets.rs`): a copy of him burns like him; it doesn't come back as the Temple, and a permanent that has become a copy of the Temple for good (`stays`) doesn't turn back. Bolt Bend can change Mirrorform's target.
+    Merged with the version of Vren, Sephiroth and Mirrorform: 8 pods without him x 150 games, 39 games in the two with Hermes end otherwise, all of them by Heraldic Banner, which named white in every deck and now names the commander's colour (`led_color`); with the old line of the card none.
   - `Rules::surcharge`: so much more generic mana unless the other cost is paid (Redirect Lightning).
   - Measured (paired games in random pods, 95%): the command zone instead of the Temple +1.9 +- 1.0 (2,000; before it +3.0 +- 1.5 in 1,200), against a pilot that plays for the Temple (`awaken`) still +0.7 +- 0.9 (2,400);
     `dusk` +0.7 +- 0.6 (2,400). `fury` weighed against the usual play and not only for a kill: +1.0 +- 1.7 and +0.4 (not shown, kept because it is the order one plays in). No difference: The Irencrag always as Everflame

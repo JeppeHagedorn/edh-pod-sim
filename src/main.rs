@@ -124,7 +124,7 @@ fn real_main() -> Result<(), String> {
     // --slow MS: names the games that took longer
     let slow = num("--slow", "-1")?;
     let mut res: Vec<(u64, Option<usize>, usize, u32, Stats, Vec<usize>)> = std::thread::scope(|s| {
-        let hs: Vec<_> = (0..threads).map(|_| s.spawn(|| {
+        let hs: Vec<_> = (0..threads).map(|_| std::thread::Builder::new().stack_size(podsim::STACK).spawn_scoped(s, || {
             let mut out = vec![];
             loop {
                 let i = next.fetch_add(1, Ordering::Relaxed);
@@ -138,7 +138,7 @@ fn real_main() -> Result<(), String> {
                 stats.outs = std::array::from_fn(|s| { let (p, t) = stats.outs[s]; (rot.get(p as usize).map_or(255, |&e| e as u8), t) });
                 out.push((seed + i, w.map(|p| rot[p]), w.unwrap_or(9), g.turn, stats, rot));
             }
-        })).collect();
+        }).unwrap()).collect();
         hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
     if hands { return Ok(()) }
