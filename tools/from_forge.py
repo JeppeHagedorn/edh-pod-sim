@@ -64,7 +64,7 @@ class P(dict):
 def types_of(forge):
     """Words of Forge's type list: subtype -> kind."""
     out, kind = {}, ""
-    for l in open(forge / "forge-gui/res/lists/TypeLists.txt", encoding="utf-8"):
+    for l in (forge / "forge-gui/res/lists/TypeLists.txt").read_text(encoding="utf-8").splitlines():
         l = l.strip()
         if l.startswith("["): kind = l[1:-1]
         elif l: out[l.split(":")[0]] = kind
@@ -105,6 +105,14 @@ def join(*words):
     for w in " ".join(x for x in words if x).split():
         if w not in out: out.append(w)
     return " ".join(out)
+
+
+class Once(dict):
+    """The fields of a cost: two parts of the same kind ("Sacrifice a Swamp and a Forest") don't fit."""
+    def __init__(self, line): super().__init__(); self.line = line
+    def __setitem__(self, k, v):
+        if k in self: raise Refuse("cost", self.line)
+        super().__setitem__(k, v)
 
 
 class Num:
@@ -205,7 +213,8 @@ class Card:
             elif p.startswith("non") and p[3:] in self.lib.kinds: out.append("non-" + p[3:])
             elif p.startswith("with") and p[4:].replace("out", "", 1).replace(" ", "_").lower() in KEYWORDS and p.startswith("without"): out.append("non" + p[7:].replace(" ", "_").lower())
             elif p.startswith("with") and p[4:].replace(" ", "_").lower() in KEYWORDS: out.append(p[4:].replace(" ", "_").lower())
-            elif p == "withDefender": out.append("cant_attack")
+            # (defender is `cant_attack` here, but so is a creature under a Pacifism)
+            elif p == "withDefender": raise Refuse("filter word", f"{p} ({s})")
             elif p == "ChosenType": out.append("tribe"); self.says("the creature type is always the deck's own")
             elif (m := re.fullmatch(r"(power|toughness|cmc)(GE|GT|LE|LT|EQ)(\w+)", p)):
                 n = m[3]
@@ -368,7 +377,7 @@ class Card:
     # ---- costs
     def cost(self, s, p=None):
         """Forge's Cost$ -> the fields of an ability."""
-        a, mana = {}, ""
+        a, mana = Once(s), ""
         for t in re.findall(r"\w+<[^>]*>|\S+", s):
             m = re.fullmatch(r"(\w+)<([^/>]*)/?([^>]*)>", t)
             if not m:
@@ -404,14 +413,58 @@ class Card:
             elif w == "Return" and n.isdigit(): a["sac_f"] = {"f": self.filt(of.replace(";", ",")), **({"n": int(n)} if n != "1" else {})}; a["sac_bounce"] = True
             else: raise Refuse("cost " + w, t)
         if mana: a["cost"] = payable(mana)
-        return a
+        return dict(a)
     def fits_self(self, valid):
-        """Could the card itself be what a cost asks for?"""
+        """Could the card itself be what a cost asks for? Refuses where that depends on the game."""
+        colors = set(re.findall("[WUBRG]", self.head.get("ManaCost", ""))) | {COLORS.get(x) for x in self.head.get("Colors", "").replace(" ", "").split(",")}
+        token = "ManaCost" not in self.head or self.head.get("Types", "").startswith("Token")
+        every = "Changeling" in self.k
+        def fits(p):
+            if p in ("YouCtrl", "YouOwn", "inZoneBattlefield", "inRealZoneBattlefield"): return True
+            if p in ("Other", "StrictlyOther", "EquippedBy", "EnchantedBy", "AttachedBy", "Self", "NotDefinedTargeted"): return False
+            if p in ("token", "nonToken", "!token"): return token == (p == "token")
+            if p.lower() in COLORS: return COLORS[p.lower()] in colors
+            if p.startswith("non") and p[3:].lower() in COLORS: return COLORS[p[3:].lower()] not in colors
+            if p in ("Colorless", "nonColorless"): return (not colors) == (p == "Colorless")
+            if p in ("nonLegendary", "!Legendary"): return "Legendary" not in self.types
+            if p in ("nonBasic", "Basic", "Legendary", "Snow"): return (p[3:] not in self.types) if p.startswith("non") else p in self.types
+            if p in TYPES or p in self.lib.kinds: return p in self.types or p in self.subs or every and self.lib.kinds.get(p) == "CreatureTypes"
+            if p.startswith("non") and (p[3:].capitalize() in TYPES or p[3:] in self.lib.kinds): return not fits(p[3:].capitalize() if p[3:].capitalize() in TYPES else p[3:])
+            if (m := re.fullmatch(r"counters_GE\d+_(\w+)|power.*|toughness.*|cmc.*", p)): return None
+            return None
         for a in re.split("[,;]", valid):
-            h, _, rest = a.partition(".")
-            if "Other" in rest: continue
-            if h in ("Permanent", "Card") or h in self.types or h in self.subs or "Changeling" in self.k: return True
+            h, *rest = [x for x in re.split("[.+]", a) if x]
+            v = [h in ("Permanent", "Card") or fits(h)] + [fits(x) for x in rest]
+            if False in v: continue
+            if None in v: raise Refuse("cost", f"{a}: itself?")
+            return True
         return False
+    def feeds(self, cost, fx):
+        """Does the cost put a card into the graveyard that the ability could then return? Its target is chosen before the cost is paid, but the
+        engine chooses later."""
+        kinds = lambda f: [{w for w in a.split() if w in TYPES.values() or w[:1].isupper()} for a in f.split(" | ")]
+        lands = {"land", "Plains", "Island", "Swamp", "Mountain", "Forest", "Desert", "Gate"}
+        me = {TYPES[t] for t in self.types if t in TYPES} | set(self.subs)
+        paid = []
+        if cost.get("sac"): paid.append((me, True))
+        if "sac_f" in cost and not cost.get("sac_exile") and not cost.get("sac_bounce"): paid += [(k, False) for a, k in zip(cost["sac_f"]["f"].split(" | "), kinds(cost["sac_f"]["f"])) if "token" not in a.split()]
+        if "pitch" in cost: paid += [(k, False) for k in kinds(cost["pitch"])]
+        if cost.get("discard"): paid.append((set(), False))
+        def back(l):
+            for x in l:
+                if x.get("do") in ("recover", "raise", "raise_tapped", "recall", "exile_from_graveyard") or x.get("do") == "regrow" and ("counters" in x or "other" in x["f"].split()): yield x
+                for v in x.values():
+                    if isinstance(v, list) and v and isinstance(v[0], dict): yield from back(v)
+                    elif isinstance(v, list) and v and isinstance(v[0], list):
+                        for y in v: yield from back(y)
+        for x in back(fx):
+            for a, want in zip(x["f"].split(" | "), kinds(x["f"])):
+                for have, itself in paid:
+                    if itself: clash = want <= have and not ("other" in a.split() and x["do"] == "regrow")
+                    else:
+                        spell = lambda k: k & {"instant", "sorcery"}
+                        clash = not (have and want and (bool(spell(have)) != bool(spell(want)) or bool(have & lands) != bool(want & lands)))
+                    if clash: raise Refuse("a target that the cost supplies", f"{x['f']} from the graveyard")
 
 
 class Ctx:
@@ -580,13 +633,17 @@ def main():
     forge = Forge(a.forge or ".")
     names = list(a.cards) + (list(deck_list(pathlib.Path(a.deck).read_text(encoding="utf-8"))) if a.deck else [])
     have = by_hand()
-    entries, facts, no, old = {}, {}, {}, []
+    known = json.loads((ROOT / "data/oracle.json").read_text(encoding="utf-8"))
+    entries, facts, no, old, done = {}, {}, {}, [], 0
     for n in names:
-        if n.split(" // ")[0] in have and not a.all: old.append(n); continue
+        if n.split(" // ")[0] in have and not a.all:
+            # an entry without facts: the engine needs both
+            if n.split(" // ")[0] not in known and (t := forge.script(n)): facts[n.split(" // ")[0]] = Converter(forge, t.split("\nALTERNATE\n")[0]).facts()
+            old.append(n); continue
         try: e, o = forge.convert(n)
         except Refuse as x: no[n] = x; continue
         n = n.split(" // ")[0]
-        facts[n] = o
+        facts[n] = o; done += 1
         # basic lands and cards without rules need no entry
         if not o["type"].startswith("Basic ") and o["text"]: entries[n] = e
     if a.scryfall and facts: facts |= {k: v for k, v in scryfall(list(facts)).items() if k in facts}
@@ -601,7 +658,7 @@ def main():
         o = json.loads(path.read_text(encoding="utf-8"))
         path.write_text(json.dumps(dict(sorted((facts | o).items())), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     for n, x in no.items(): print(f"refused  {n}: {x}", file=sys.stderr)
-    print(f"{len(names)} cards: {len(old)} mapped already, {len(facts)} converted, {len(no)} refused", file=sys.stderr)
+    print(f"{len(names)} cards: {len(old)} mapped already, {done} converted, {len(no)} refused", file=sys.stderr)
 
 
 if __name__ == "__main__":

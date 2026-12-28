@@ -151,8 +151,11 @@ python3 tools/from_forge.py --forge ../forge --deck list.txt --out data/cards/my
 python3 tools/forge_measure.py --forge ../forge            # against the entries made by hand, and on Forge's precon lists
 python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
 ```
-A test, not finished: of the hand-made cards that weren't looked at while it was written it converts 51%, and of the cards that were unmapped in
-174 decks new to the project 41% in the median deck. No such deck is complete: about 31 of its 81 nonbasic cards are left for a person.
+Tested: of the hand-made cards that weren't looked at while it was written it converts 51%, and of the unmapped cards of 175 decks new to the
+project 41% in the median deck. With the cards mapped already that makes 61% of such a deck (half of the decks: 56-67%); none is complete,
+about 31 of its 82 nonbasic cards are left to map, and its commander is ready in 26 of the 175. 120 converted cards drawn at random and read
+against their printed text had no mistake, after the ones found in two earlier readings were repaired (95% interval: up to 3% wrong). What is
+refused most: numbers that the engine doesn't count, conditions on filters, effects that last a turn, cards with two faces.
 
 ## Any deck
 On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
