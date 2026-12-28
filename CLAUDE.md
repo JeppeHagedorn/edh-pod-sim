@@ -423,6 +423,9 @@
     (to Light-Paws the life of somebody whom her commander damage kills sooner is worth nothing).
     After the merge, 95% by pods: 1,200 games in 300 random pods of all 29 decks without a crash; Alexios 31.4 +- 1.9% of 6,000 games in 250 pods of the older decks, -0.97 +- 0.40 against the version before the merge with the same seeds: another winner in 249 games, in the games that were read
     mostly by these Auras (the rest: what the merge brought, Heraldic Banner's colour and Celestial Reunion's types). All decks wait for the next measurement.
+    Who puts them on him gains by it: 1,920 paired games each in 120 pods with Alexios (without Hermes and Shigeki), 95% by pods: Light-Paws +1.6 +- 1.0, Kastral +0.9 +- 0.8, Ghalta -0.1 +- 0.8.
+    A merge by hand of generated files takes entries, not lines: `data/speed.json` had lost three of the new decks and Xyris its reason (`tools/test_library.py` asks for both now).
+    A commander that dies goes to the command zone at once, so no graveyard has it: "if it dies this way" asks `slain` (the deaths during `Fx::Watch`), not where the card is.
   - A new effect that harms or helps a target: `aim_perms` / `sel_perms` take `harm`; a list made by hand asks `unwanted` or splits by `side`, never by `ctrl` (`targets_for_f`, `wane_targets`), and for a person `or_all`.
 - In somebody else's trial a player decides about a wheel by the number of its cards (`joins_wheel`), and its hand only gets longer, or the pilot would look into it. (Older and still so: `own` values an
   opponent's hand card by card. That cancels out as long as a play leaves the hand alone, but not when it changes what the hand can do: 2 to 8% of the attacks change with the hands of the others.)
