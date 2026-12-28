@@ -187,7 +187,7 @@ const purse = () => { $("#purse").textContent = `${store.get("purse", 1000).toLo
 let mine = store.get("mine", 0);
 function drawLobby() {
   paint(pod); if (!(mine >= 0 && mine < 4)) mine = 0;
-  redo($("#roster"), byTier((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s))}</span></button>`, `<button data-add aria-label="Add a deck"><i class="plus">+</i><span>Add a deck</span></button>`));
+  redo($("#roster"), byTier((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s)).replace(/[A-Za-z]{12,}/g, (w) => `${w.slice(0, w.length / 2)}&shy;${w.slice(w.length / 2)}`)}</span></button>`, `<button data-add aria-label="Add a deck"><i class="plus">+</i><span>Add a deck</span></button>`));
   $("#sit").textContent = `Play as ${short(pod[mine])}`;
   redo($("#seats"), pod.map((s, i) => `<section class="seat${i === mine ? " mine" : ""}" style="${col(s)};${art(D[s].commander)}">
     ${i === mine ? `<b class="you">Your deck</b>` : `<button class="swap" data-swap="${i}">Change</button>`}
@@ -729,7 +729,9 @@ async function decksChanged(s, old = null, only = false) {
     if (old && old !== s) { again = null; redo($("#oddsout"), ""); $("#oddstitle").textContent = "Who wins this pod?"; }
     odds = null; oddsDone = false; drawPods(); menus();
   }
-  if (!only && s) { show("decks"); drawDeck(s); } else if (only && !$("#decks").hidden && decked === s) drawDeck(s);
+  if (!only && s) {   // (on a phone the new deck is below all the others)
+    show("decks"); drawDeck(s); const y = $("#decklist").getBoundingClientRect().top; if (y > innerHeight * 0.6) scrollTo(0, scrollY + y - 12);
+  } else if (only && !$("#decks").hidden && decked === s) drawDeck(s);
   // decks came or went without anybody here asking for it: from another tab, or late
   if (!s && !old) { if (!$("#lobby").hidden) only ? drawLobby() : lobbyOdds(); if (!$("#decks").hidden) drawDeck(D[decked] ? decked : pod[0]); if (!$("#odds").hidden) drawFields(); }
 }

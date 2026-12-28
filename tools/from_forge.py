@@ -397,7 +397,7 @@ class Card:
         elif (m := re.fullmatch(r"(GT|LT)(\w+)", y or "")) and {(0, "GT"): 1, (1, "LT"): 1}.get((int(v == "Count$Valid Land.YouCtrl"), m[1])) and {v, self.svars.get(m[2])} == {"Count$Valid Land.YouCtrl", "PlayerCountOpponents$HighestValid Land.YouCtrl"}: out.append("opp_more_lands")
         elif x: out.append(self.compare(self.expr(x, c), y or "GE1"))
         named = p.take("Condition")
-        named2 = p.take("Activation")
+        named2 = None if pre else p.take("Activation")   # (asked once, as it is activated)
         for n in (named, named2):
             if not n: continue
             w = {"Kicked": "x >= 1", "Delirium": "delirium", "Metalcraft": "#artifact you >= 3", "Threshold": "gy#any >= 7", "PlayerTurn": "your_turn", "NotPlayerTurn": "not your_turn", "Hellbent": "hand <= 0",

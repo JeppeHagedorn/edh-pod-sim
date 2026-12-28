@@ -83,6 +83,8 @@ class Lines:
             # (`helps` is only read where the pod has an Aura with more than P/T and keywords)
             if self.eq.get("helps"): self.eq["mine"] = True
             q = {"cost": self.eq.pop("cost", "")} | self.eq
+            # ("equip legendary creature", and no other)
+            if "legend" in q and not q["cost"]: q["nobles"] = True
             e["equip"] = q
         for k, v in (("trig", self.trigs), ("act", self.acts), ("mana", self.manas), ("stat", self.stats)):
             if v: e[k] = v
@@ -744,7 +746,8 @@ class Lines:
         zone = p.take("ActivationZone")
         may_self = cost.pop("_self", False)
         a = {}
-        if p.take("SorcerySpeed"): a["sorcery"] = True
+        # (one script says it in words only: Mindwhip Sliver)
+        if p.take("SorcerySpeed") or "ctivate only as a sorcery" in p.line: a["sorcery"] = True
         lim = p.take("ActivationLimit")
         if lim == "1": a["once"] = True
         elif lim: raise Refuse("ability", f"ActivationLimit$ {lim}")

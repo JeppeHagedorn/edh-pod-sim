@@ -76,7 +76,10 @@ class Effects:
         if may: fx = [{"do": "may", "fx": fx}]
         # (outside of "you may": who declines moves nothing)
         if self.watching: fx, self.watching = [{"do": "watch", "fx": fx}], False
-        if cond: fx = [{"do": "if", "c": cond, "then": fx}]
+        # ("two counters on it if ..., then it deals damage": the condition is for this part only, what follows about the target happens anyway;
+        # so the target is chosen, and the part of it that has the condition stands inside)
+        if cond and sub and hole and self.with_or_without(sub): hole[:] = [{"do": "if", "c": cond, "then": list(hole)}]
+        elif cond: fx = [{"do": "if", "c": cond, "then": fx}]
         if sub:
             # (what is said about the card that was destroyed or moved happens only if one was)
             rest = re.sub(r"ConditionDefined\$ Remembered|(Clear|Forget)\w+\$ \w+", "", self.rest_text(sub))
@@ -99,6 +102,9 @@ class Effects:
                 if hole is not None: c.it = None if c.it == "target" else c.it; c.that = c.was if c.that == "target" else c.that
                 fx = fx + self.run(sub, c)
         return fx
+    def with_or_without(self, name):
+        """Is a later part about the target that this one has chosen?"""
+        return bool(re.search(r"\b(Targeted|ParentTarget)", self.rest_text(name)))
     def asks_whether(self, name):
         t = self.rest_text(name)
         return bool(re.search(r"ConditionDefined\$ Remembered", t) and re.search(r"ConditionPresent\$ Card(\s|$|\|)", t)) or "Remembered$Amount" in t + "".join(self.svars.get(w, "") for w in re.findall(r"\$ (\w+)", t))

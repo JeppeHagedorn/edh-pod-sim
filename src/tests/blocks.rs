@@ -796,6 +796,36 @@ fn the_pilot_uses_converted_cards() {
     assert_eq!(t.0.pick_aura_target(0, q, 0).map(|i| t.0.bf[i].ctrl), Some(1), "a bad Aura for somebody else's creature");
     for (n, l, k) in [("Squirrel Nest", "Forest", 3), ("Presence of Gond", "Forest", 3), ("Zendikar's Roil", "Forest", 5), ("Explore", "Forest", 2), ("Hardened Scales", "Forest", 1)] { assert!(plays(n, l, k), "{n} is cast") }
 }
+#[test]
+fn a_condition_of_one_part_leaves_the_others_alone() {
+    // (delirium: two counters on it; it deals damage equal to its power)
+    let mut t = B::new();
+    t.lands(0, "Mountain", 1);
+    t.lands(0, "Forest", 1);
+    let (mine, theirs) = (t.put(0, "Runeclaw Bear"), t.put(1, "Runeclaw Bear"));
+    t.cast("Beastie Beatdown", 0);
+    assert!(!t.there(theirs) && t.pt(mine) == (2, 2), "without delirium the damage only");
+    // (-1/-1, with threshold it is destroyed instead)
+    for (cards, gone) in [(0, false), (7, true)] {
+        let mut t = B::new();
+        t.lands(0, "Swamp", 2);
+        for _ in 0..cards { t.grave(0, "Forest") }
+        let big = t.put(1, "Shivan Dragon");
+        t.cast("Toxic Stench", 0);
+        assert_eq!(!t.there(big), gone, "{cards} cards in the graveyard");
+        if !gone { assert_eq!(t.pt(big), (4, 4)) }
+    }
+}
+#[test]
+fn equip_legendary_creature_and_no_other() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 2);
+    let (sword, bear, head) = (t.put(0, "Excalibur, Sword of Eden"), t.put(0, "Runeclaw Bear"), t.put(0, "Lathliss, Dragon Queen"));
+    assert!(!t.0.legal(0, Action::Equip(sword, bear)) && t.0.legal(0, Action::Equip(sword, head)));
+    t.0.act(0, Action::Equip(sword, head));
+    assert_eq!((t.pt(head), t.at(sword).attached), ((16, 6), head));
+    assert!(!t.pays("{1}"), "for two mana");
+}
 /// Whole games with all these cards: no crash, no card lost.
 #[test]
 fn games_with_the_blocks() {

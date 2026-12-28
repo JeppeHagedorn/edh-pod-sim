@@ -377,6 +377,21 @@
    "cost": "{3}{G}{G}",
    "type": "Enchantment",
    "text": "Landfall — Whenever a land you control enters, create a 2/2 green Elemental creature token."
+  },
+  "Beastie Beatdown": {
+   "cost": "{R}{G}",
+   "type": "Sorcery",
+   "text": "Choose target creature you control and target creature an opponent controls.\nDelirium — If there are four or more card types among cards in your graveyard, put two +1/+1 counters on the creature you control.\nThe creature you control deals damage equal to its power to the creature an opponent controls."
+  },
+  "Toxic Stench": {
+   "cost": "{1}{B}",
+   "type": "Instant",
+   "text": "Target nonblack creature gets -1/-1 until end of turn.\nThreshold — If there are seven or more cards in your graveyard, instead destroy that creature. It can't be regenerated."
+  },
+  "Excalibur, Sword of Eden": {
+   "cost": "{12}",
+   "type": "Legendary Artifact — Equipment",
+   "text": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)\nEquipped creature gets +10/+0 and has vigilance.\nEquip legendary creature {2}"
   }
  },
  "tokens": {
@@ -738,7 +753,7 @@
      ]
     }
    ],
-   "value": 2.6
+   "value": 3.0
   },
   "Mulldrifter": {
    "trig": [
@@ -1158,7 +1173,7 @@
      ]
     }
    ],
-   "value": 11.9
+   "value": 16.2
   },
   "Gaze of Granite": {
    "spell": [
@@ -1403,7 +1418,7 @@
      "c": "C"
     }
    ],
-   "value": 2.6
+   "value": 3.0
   },
   "Magus of the Wheel": {
    "act": [
@@ -1577,7 +1592,7 @@
      ]
     }
    ],
-   "value": 3.1
+   "value": 4.2
   },
   "Adriana, Captain of the Guard": {
    "trig": [
@@ -1609,7 +1624,7 @@
      ]
     }
    ],
-   "value": 3.1
+   "value": 3.7
   },
   "Interdimensional Web Watch": {
    "trig": [
@@ -1829,7 +1844,7 @@
      ]
     }
    ],
-   "value": 5.9
+   "value": 7.0
   },
   "Ensouled Scimitar": {
    "act": [
@@ -1877,7 +1892,79 @@
      ]
     }
    ],
-   "value": 3.1
+   "value": 4.2
+  },
+  "Beastie Beatdown": {
+   "spell": [
+    {
+     "do": "aim",
+     "f": "creature you",
+     "fx": [
+      {
+       "do": "if",
+       "c": "delirium",
+       "then": [
+        {
+         "do": "counters",
+         "n": 2,
+         "to": "it"
+        }
+       ]
+      },
+      {
+       "do": "damage",
+       "n": "it.power",
+       "to": "creature opp",
+       "by_it": true
+      }
+     ],
+     "own": true
+    }
+   ]
+  },
+  "Toxic Stench": {
+   "spell": [
+    {
+     "do": "aim",
+     "f": "creature nonblack",
+     "fx": [
+      {
+       "do": "if",
+       "c": "gy#any <= 6",
+       "then": [
+        {
+         "do": "pump",
+         "p": -1,
+         "t": -1,
+         "to": "it"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "gy#any >= 7",
+       "then": [
+        {
+         "do": "remove",
+         "how": "destroy",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "buries": true
+  },
+  "Excalibur, Sword of Eden": {
+   "equip": {
+    "cost": "",
+    "legend": "{2}",
+    "p": 10,
+    "kw": "vigilance",
+    "nobles": true
+   },
+   "less_self": "mv#legendary you | artifact you | Saga you"
   }
  },
  "deck": {
@@ -1904,6 +1991,7 @@
    "Wandertale Mentor": 1,
    "Squirrel Nest": 1,
    "Explore": 1,
+   "Lathliss, Dragon Queen": 1,
    "Vivid Grove": 1,
    "Legion's Landing": 1,
    "Mulldrifter": 1,
@@ -1961,7 +2049,10 @@
    "Valkyrie's Call": 1,
    "Ensouled Scimitar": 1,
    "Patriarch's Desire": 1,
-   "Zendikar's Roil": 1
+   "Zendikar's Roil": 1,
+   "Beastie Beatdown": 1,
+   "Toxic Stench": 1,
+   "Excalibur, Sword of Eden": 1
   }
  }
 }

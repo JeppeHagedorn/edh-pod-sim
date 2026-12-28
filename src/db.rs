@@ -2542,6 +2542,9 @@ pub struct Equip {
     /// "equip legendary creature" for this
     #[serde(default)]
     pub legend: Option<Cost>,
+    /// ... and no other creature
+    #[serde(default)]
+    pub nobles: bool,
     /// Aura without a bonus that the pilot wants on a creature of its own
     #[serde(default)]
     pub mine: bool,

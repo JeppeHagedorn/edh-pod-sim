@@ -44,6 +44,11 @@ SCRIPTS = {
                           "Oracle:Put a creature card from a graveyard onto the battlefield under your control.",
     "Test Twice As Big": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Pump | Defined$ Self | NumAtt$ Double | NumDef$ Double\n"
                          "Oracle:Whenever this creature attacks, double its power and toughness until end of turn.",
+    "Test Beatdown": "ManaCost:R G\nTypes:Sorcery\nA:SP$ PutCounter | ValidTgts$ Creature.YouCtrl | Condition$ Delirium | CounterType$ P1P1 | CounterNum$ 2 | SubAbility$ S\n"
+                     "SVar:S:DB$ Pump | Defined$ Targeted | KW$ Haste\nOracle:Choose target creature you control. If there are ..., put two +1/+1 counters on it. It gains haste until end of turn.",
+    "Test Whip": "ManaCost:2 B\nTypes:Creature Goblin\nPT:2/2\nS:Mode$ Continuous | Affected$ Goblin | AddAbility$ D\nSVar:D:AB$ Draw | Cost$ 2 | NumCards$ 1 | SpellDescription$ Draw a card. Activate only as a sorcery.\n"
+                   "Oracle:All Goblins have \"{2}: Draw a card. Activate only as a sorcery.\"",
+    "Test Noble Sword": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:2:Creature.YouCtrl+Legendary:legendary creature\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip legendary creature {2}",
     # refused: a parameter, an effect, a keyword that nobody has told the converter about; counters of other permanents
     "Test Unknown Word": "ManaCost:R\nTypes:Instant\nA:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3 | OnlyOnTuesdays$ True\nOracle:3 damage to any target.",
     "Test Unknown Effect": "ManaCost:R\nTypes:Instant\nA:SP$ FlipTheTable | Defined$ You\nOracle:Flip the table.",
@@ -177,6 +182,10 @@ class Convert(unittest.TestCase):
         self.assertGreater(self.entry("Test Growth").get("value", 0) + 1, 0)
         self.assertNotIn("value", self.entry("Test Bolt"))
         self.assertNotIn("value", self.entry("Test Bear"))
+    def test_a_condition_is_for_its_own_part(self):
+        self.assertEqual(self.entry("Test Beatdown")["spell"][0]["fx"], [{"do": "if", "c": "delirium", "then": [{"do": "counters", "n": 2, "to": "it"}]}, {"do": "pump", "kw": "haste", "to": "it"}])
+    def test_a_sorcery_in_words_only(self): self.assertTrue(self.entry("Test Whip")["lend"][0]["act"][0]["sorcery"])
+    def test_equip_for_legendary_creatures_only(self): self.assertEqual(self.entry("Test Noble Sword")["equip"], {"cost": "", "legend": "{2}", "nobles": True, "p": 2})
     def test_script_against_text(self): self.refused("Test Misprint", "script and text differ")
     def test_the_mana_of_a_basic_land_type_beside_other_mana(self): self.assertEqual(self.entry("Test Bosk")["mana"], [{"n": 1, "c": "G"}, {"n": 1, "c": "WB", "life": 1}])
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})

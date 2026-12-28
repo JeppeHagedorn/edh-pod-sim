@@ -90,7 +90,7 @@ class Blocks:
         if v == "Count$Converge": self.says("pays without an eye for the number of colours"); return Num(0, [(1, "converge")])
         if v == "TriggerObjectsAttackers$Amount" and c and c.event == "attack_with" and self.attackers_: return Num(0, [(1, "#" + " | ".join(join(x, "attacking") for x in self.attackers_.split(" | ")))])
         # "the chosen type": the best one
-        if v in ("Count$Valid Permanent.ChosenType+YouCtrl", "Count$Valid Creature.ChosenType+YouCtrl") and getattr(self, "type_chosen", False): return Num(0, [(1, "same_type")])
+        if v in ("Count$Valid Permanent.ChosenType+YouCtrl", "Count$Valid Creature.ChosenType+YouCtrl") and getattr(self, "type_chosen", False): self.says("the creature type is the one that most of its creatures have"); return Num(0, [(1, "same_type")])
         return super().count(v, c)
     def x_ChooseType(self, p, c):
         """Only to count the permanents of that type."""
@@ -98,7 +98,6 @@ class Blocks:
         rest = self.rest_text(self.next_ or "")
         if re.search(r"ChosenType", rest) and not re.search(r"Count\$Valid (Permanent|Creature)\.ChosenType\+YouCtrl", rest) or len(re.findall("ChosenType", rest)) != 1: raise Refuse("effect ChooseType", p.line)
         self.type_chosen = True
-        self.says("the creature type is the one that most of its creatures have")
         return []
     def x_TapOrUntap(self, p, c):
         q = P(p.line)

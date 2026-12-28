@@ -650,6 +650,8 @@
   - 800 games in eight pods of older decks against the release before (Ojer Axonil): 797 the same, in the same time; in the other three Celestial Reunion and Sensation Gorger see a type (Druid, Shaman) that they didn't before.
 - Converter, lessons of this round: `tools/forge_worth.py` derives `value` from what a permanent does (a deck by hand overrules it); a parameter of the script that nobody asks for must refuse the card (`StaticEffect$` was dropped silently), and so must
   one that is used twice (dice with a result). An Aura whose bonus is computed can be a bad one (`harm`). `named:` goes by the printed name, tokens too. `tribe_of` guesses the deck's tribe when a list doesn't say it.
+  A `Condition$` belongs to its own part: where a later part is about the same target, it stands inside `aim` (Beastie Beatdown did nothing without delirium), while `Activation$` is asked once, as the ability is activated (`if` of the ability,
+  which the pilot looks at before it pays). "Equip legendary creature" alone is `legend` + `nobles`: without a plain cost any other creature could be equipped for nothing. To find such things compare words of the text with the entry over the whole library, not only by reading a sample.
   Forge as a whole 16,865 of 34,491 cards (48.9%); 183 precons: median share 72.6%, 22 refused, commander ready in 62, with at most ten refusals in 15.
 - Any deck (README "Any deck"). `tools/library.py` makes `data/library/` from a Forge checkout; never edit those files by hand. Run it again after a change of `tools/from_forge.py`, a new
   Forge, or new hand-made entries (`tools/test_library.py` fails if a hand-made card isn't marked as ours). It needs a built `podsim`: the engine reads every entry (`{"check"}` in `src/web.rs`), and
