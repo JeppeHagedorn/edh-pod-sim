@@ -275,6 +275,8 @@ td.avg{font:800 21px var(--display)}
 .why b{font:inherit;font-weight:800}
 .anyway{min-height:36px;padding:0 10px;font-size:15px;margin-left:2px}
 .seat .why{font-size:15px;line-height:1.35}
+.seat:has(.why)::before{background:linear-gradient(#0000 8%,color-mix(in srgb,var(--c) 38%,#120b07) 46%)}
+.seat .anyway{display:block;margin:8px 0 0}
 .seat .anyway,.bar .anyway{background:#17100ccc}
 .bar .why{grid-column:1/-1}
 .note{padding:10px 14px;border-radius:8px;background:#4a3413;color:#ffe3b0;max-width:76ch}
