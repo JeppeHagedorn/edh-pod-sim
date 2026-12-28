@@ -62,7 +62,7 @@ const deckLink = await a.evaluate(async () => { let u; navigator.clipboard.write
 console.log(`a deck's link has ${deckLink.length} characters, a game's ${link.length}`);
 const c = await visitor(); await c.goto(deckLink); await c.waitForFunction(() => !document.querySelector("#add").hidden && !document.querySelector("#save").disabled, null, { timeout: 120000 });
 assert.equal(await c.locator("#deckname").inputValue(), "Nuts <b>& bolts</b>"); assert.match(await report(c), /The list is in order/);
-await c.goto(base + "#deck=nonsense"); await c.reload(); await ready(c);
+await c.goto(base + "#deck=nonsense"); await ready(c);   // (the page loads itself again for a deck's link)
 
 // changed, then deleted
 await a.click('[data-do="edit"]'); await a.waitForFunction(() => !document.querySelector("#save").disabled); await a.fill("#deckname", "Squirrels"); await a.fill("#list", (await a.inputValue("#list")).replace("1 Sol Ring", "1 Forest")); await a.waitForTimeout(400);
