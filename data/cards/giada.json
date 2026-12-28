@@ -29,7 +29,7 @@
 "Emeria Shepherd": {"trig": [{"on": "enter", "f": "land you Plains", "do": [{"do": "regrow", "f": "nonland noninstant nonsorcery", "to": "battlefield"}]},
  {"on": "enter", "f": "land you non-Plains", "do": [{"do": "regrow", "f": "nonland noninstant nonsorcery"}]}]},
 "Exemplar of Light": {"trig": [{"on": "gain_life", "if": "that_is_you", "do": [{"do": "counters"}]}, {"on": "counters_put", "if": "it_is_self", "once": true, "do": [{"do": "draw"}]}]},
-"Fateful Absence": {"needs": "#creature foe >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "creature"}, {"do": "token", "name": "Clue", "who": "its_controller"}]},
+"Fateful Absence": {"needs": "#creature foe | planeswalker foe >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "creature | planeswalker"}, {"do": "token", "name": "Clue", "who": "its_controller"}]},
 "Firemane Commando": {"trig": [{"on": "attack_group", "f": "you", "if": "attackers >= 2", "do": [{"do": "draw"}]},
  {"on": "attack_group", "f": "opp", "if": "attackers >= 2 and you_not_attacked", "do": [{"do": "draw", "who": "that_player"}]}]},
 "Grasp of Fate": {"trig": [{"on": "enter_self", "do": [{"do": "each_opp", "fx": [{"do": "remove", "how": "exile_until", "to": "defending permanent nonland"}]}]}], "value": 0.5},

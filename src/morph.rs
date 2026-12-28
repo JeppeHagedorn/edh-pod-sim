@@ -12,6 +12,8 @@ const RARE: f32 = 25.0;
 #[derive(Clone)]
 pub struct Phased {
     pub ctrl: u8,
+    /// for whom it works (`Game::side`): a borrowed creature that is out of the way is nobody's gain but its owner's
+    pub(super) side: u8,
     pub(super) perms: Vec<Perm>,
     /// what it was worth
     pub value: f32,
@@ -90,12 +92,16 @@ impl Game {
             },
             Fx::PhaseOut { to } => for id in self.aim_perms(None, "Which # phases out?", to, c) {
                 let Some(i) = self.idx(id) else { continue };
-                let (ctrl, value) = (self.bf[i].ctrl, self.perm_value(i));
+                let (ctrl, side) = (self.bf[i].ctrl, self.side(i));
+                // (without what it could still do in this turn's attack)
+                let phase = std::mem::replace(&mut self.phase, Phase::Main2);
+                let value = self.perm_value(i);
+                self.phase = phase;
                 say!(self, "    {} phases out", self.def(self.bf[i].card).name);
                 let (mut perms, rest): (Vec<Perm>, Vec<Perm>) = std::mem::take(&mut self.bf).into_iter().partition(|m| m.id == id || m.attached == id);
                 self.bf = rest;
                 for m in &mut perms { m.attacking = None }
-                self.phased.push(Phased { ctrl, perms, value });
+                self.phased.push(Phased { ctrl, side, perms, value });
             },
             Fx::Uncommand => {
                 let mut all: Vec<u8> = self.bf.iter().filter(|m| self.is_commander(m)).map(|m| m.ctrl).collect();
@@ -349,7 +355,7 @@ impl Game {
             // the hand counts it once it is there; a drawn card replaces another one
             if let Some(k) = self.planned(p) { v += 1.7 - 0.2 * k as f32 }
         }
-        if !self.phased.is_empty() { v += self.phased.iter().filter(|x| x.ctrl == p).map(|x| 0.9 * x.value).sum::<f32>() }
+        if !self.phased.is_empty() { v += self.phased.iter().filter(|x| x.side == p).map(|x| 0.9 * x.value).sum::<f32>() }
         if !self.draws.is_empty() { v += 1.9 * self.draws.iter().filter(|&&q| q == p).count() as f32 }
         if !self.returns.is_empty() {
             let left = self.pl[p as usize].library.iter().filter(|&&k| self.def(k).types & CREATURE != 0).count() as i32;

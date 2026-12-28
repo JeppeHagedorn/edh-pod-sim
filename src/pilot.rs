@@ -1861,22 +1861,31 @@ impl Game {
     /// This ability takes away many permanents at once.
     fn sweeps_by(&self, id: u32, k: u8) -> bool { self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Remove { to: Sel::Each(_), .. }))) }
     /// It aims at one permanent and takes it away.
-    fn takes_by(&self, id: u32, k: u8) -> bool { self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Remove { to: Sel::Target(_), .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Aim { .. } | Fx::Choose { .. }))) }
+    fn takes_by(&self, id: u32, k: u8) -> bool { self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Remove { to: Sel::Target(_), .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::Wane { .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Aim { .. } | Fx::Choose { .. }))) }
     /// The creatures that attack for p now or could, but work for somebody else (`side`).
     fn borrowed(&self, p: u8) -> Vec<u32> {
         (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl == p && m.p > 0 && m.types & CREATURE != 0 && self.side(i) != p && (m.attacking.is_some() || self.can_attack(m) && self.opps(p).into_iter().any(|q| self.may_attack(m, q))) }).map(|i| self.bf[i].id).collect()
     }
+    /// Creature `id` can't do for p in g what it can here: it is gone or, if it is borrowed, weaker or out of the fight (turned into something else, tapped).
+    fn spent(&self, g: &Game, id: u32, lent: &[u32]) -> bool {
+        let (Some(i), Some(j)) = (self.idx(id), g.idx(id)) else { return true };
+        let (m, k) = (&self.bf[i], &g.bf[j]);
+        lent.contains(&id) && (k.p < m.p || k.attacking.is_none() && (m.attacking.is_some() || !g.can_attack(k)))
+    }
     /// The same as `attack_first` for an ability (Nevinyrral's Disk, Aethersquall Ancient). The attack goes by what is left after it.
     fn attack_before(&self, p: u8, a: Action, id: u32, k: u8) -> bool {
-        if !self.sweeps_by(id, k) && !(self.takes_by(id, k) && !self.borrowed(p).is_empty()) { return false }
+        let lent = self.borrowed(p);
+        if !self.sweeps_by(id, k) && !(self.takes_by(id, k) && !lent.is_empty()) { return false }
         let ready: Vec<u32> = self.bf.iter().filter(|m| m.p > 0 && self.can_attack(m)).map(|m| m.id).collect();
         if ready.is_empty() { return false }
         let mut now = self.probe();
         now.act(p, a);
         now.settle();
-        if now.over || ready.iter().all(|&id| now.idx(id).is_some()) { return false }
+        if now.over || !ready.iter().any(|&id| self.spent(&now, id, &lent)) { return false }
         let w = self.weights(p);
         now.attack_now();
+        // (both are looked at after combat: what is left in hand counts for less then)
+        now.phase = Phase::Main2;
         let mut first = self.probe();
         first.awaits_use = Some(a);
         first.attack_now();
@@ -1893,14 +1902,17 @@ impl Game {
         if let Action::Ability(id, k, _) = a { return self.attack_before(p, a, id, k) }
         let Some((From::Hand(k), x)) = a.cast() else { return false };
         let card = self.pl[p as usize].hand[k];
-        if self.def(card).types & (INSTANT | SORCERY) == 0 && self.borrowed(p).is_empty() { return false }
+        let lent = self.borrowed(p);
+        if self.def(card).types & (INSTANT | SORCERY) == 0 && lent.is_empty() { return false }
         let ready: Vec<u32> = self.bf.iter().filter(|m| m.p > 0 && self.can_attack(m)).map(|m| m.id).collect();
         if ready.is_empty() { return false }
         let mut now = self.probe();
         now.act(p, a);
-        if now.over || ready.iter().all(|&id| now.idx(id).is_some()) { return false }
+        if now.over || !ready.iter().any(|&id| self.spent(&now, id, &lent)) { return false }
         let w = self.weights(p);
         now.attack_now();
+        // (both are looked at after combat: what is left in hand counts for less then)
+        now.phase = Phase::Main2;
         let mut first = self.probe();
         first.attack_now();
         first.phase = Phase::Main2;
@@ -2548,11 +2560,14 @@ impl Game {
         let fight = || *plain.get_or_init(|| { let mut g = self.probe(); g.fight_on(blocks); (g.score(q, &w) - self.score(q, &w), alive(&g), g.pl[q as usize].alive) });
         // (what fights for q this turn only is better removed after it has fought, if that is still possible then)
         let lent = if q == p && self.depth == 0 { self.borrowed(q) } else { vec![] };
+        // (the cards that wait for it, and how the position is with them used then)
+        let kept = std::cell::RefCell::new(Vec::<(CardId, f32)>::new());
+        let card = |a: Action| a.cast().and_then(|(f, _)| self.from_card(q, f));
         let after = |a: Action| {
             let mut g = self.probe();
             g.act(q, a);
             if g.over { return g.score(q, &w) }
-            if a != Action::Pass && lent.iter().any(|&id| g.idx(id).is_none()) {
+            if a != Action::Pass && lent.iter().any(|&id| self.spent(&g, id, &lent)) {
                 let mut h = self.probe();
                 h.fight_on(blocks);
                 let fought = h.score(q, &w);
@@ -2560,7 +2575,11 @@ impl Game {
                 h.end_combat();
                 h.phase = Phase::Main2;
                 if h.legal(q, a) { h.act(q, a) }
-                if h.over || h.score(q, &w) > fought + EPS && { g.fight_on(blocks); h.score(q, &w) >= g.score(q, &w) - EPS } { return self.score(q, &w) + fight().0 - 1.0 }
+                h.phase = self.phase;
+                if h.over || h.score(q, &w) > fought + EPS && { g.fight_on(blocks); h.score(q, &w) >= g.score(q, &w) - EPS } {
+                    if let Some(c) = card(a) { kept.borrow_mut().push((c, h.score(q, &w))) }
+                    return self.score(q, &w) + fight().0 - 1.0
+                }
                 g = self.probe();
                 g.act(q, a);
             }
@@ -2598,6 +2617,8 @@ impl Game {
             None => after(a),
         };
         let mut r: Vec<(f32, Action)> = v.into_iter().map(|a| (early(a), a)).collect();
+        // ... so it isn't spent on something less now
+        for x in &mut r { if card(x.1).is_some_and(|c| kept.borrow().iter().any(|k| k.0 == c && k.1 + EPS >= x.0)) { x.0 = x.0.min(base - 1.0) } }
         // --- vren (one that can come at the end of the turn as well: only for what it does in this fight)
         for x in &mut r { if self.lurks(q, x.1) { x.0 = if q == p { base } else { self.ambushes(q, x.1, x.0, base, blocks, &w) } } }
         self.save_for_end_step(q, &mut r, base + EPS);

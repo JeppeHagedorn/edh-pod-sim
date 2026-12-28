@@ -438,7 +438,7 @@ impl Game {
                 for m in &mut perms { (m.attacking, m.blocking) = (None, false) }
                 say!(self, "    all permanents of {} phase out; nothing touches {} until their next turn", self.name(me), self.name(me));
                 let value = (before - self.own(me)).max(0.0) * 1.08;
-                self.phased.push(Phased { ctrl: me, perms, value });
+                self.phased.push(Phased { ctrl: me, side: me, perms, value });
                 self.pl[me as usize].aegis = Some(self.pl[me as usize].life);
             }
             _ => unreachable!(),

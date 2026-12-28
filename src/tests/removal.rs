@@ -32,8 +32,10 @@ fn no_target_is_narrower_than_the_card() {
         for f in fx {
             match f {
                 Fx::Remove { to: Sel::Target(f), .. } | Fx::Damage { to: Sel::Target(f), .. } | Fx::Tap { to: Sel::Target(f) } | Fx::Pump { to: Sel::Target(f), .. } | Fx::RemoveMany { f, .. } | Fx::CantBlock { f, .. }
-                    | Fx::ShuffleAway { f } | Fx::Rift { f } | Fx::DiscardBolt { to: Sel::Target(f) } | Fx::BecomeType { to: Sel::Target(f), .. } | Fx::PumpAttacker { f, .. } | Fx::Regenerate { f } | Fx::GrowOne { f } | Fx::Untap { to: Sel::Target(f) } => out.push(f),
-                Fx::Aim { f, fx, .. } => { out.push(f); all(fx, out) }
+                    | Fx::ShuffleAway { f } | Fx::Rift { f } | Fx::DiscardBolt { to: Sel::Target(f) } | Fx::BecomeType { to: Sel::Target(f), .. } | Fx::PumpAttacker { f, .. } | Fx::Regenerate { f } | Fx::GrowOne { f } | Fx::Untap { to: Sel::Target(f) }
+                    | Fx::Counters { to: Sel::Target(f), .. } | Fx::KeywordCounter { to: Sel::Target(f), .. } | Fx::Detain { to: Sel::Target(f) } | Fx::Double { to: Sel::Target(f) } | Fx::Protection { to: Sel::Target(f) } | Fx::ProtectionFrom { f, .. }
+                    | Fx::Steal { f } | Fx::Borrow { f } | Fx::Hostage { f } | Fx::Wane { f, .. } | Fx::Fasten { f } | Fx::Strip { f } | Fx::Freeze { f } | Fx::Shrink { f } | Fx::StunTarget { f } | Fx::Shelter { f, .. } | Fx::Duplicate { f, .. } => out.push(f),
+                Fx::Aim { f, fx, .. } | Fx::AimTrick { f, fx } | Fx::Mark { f, fx, .. } => { out.push(f); all(fx, out) }
                 Fx::If { then, other, .. } => { all(then, out); all(other, out) }
                 Fx::Choose { of, .. } | Fx::ChooseAny { of } | Fx::ChooseTwo { of } => for o in of { all(o, out) },
                 Fx::As { fx, .. } | Fx::May { fx } | Fx::SacSelfThen { then: fx } => all(fx, out),
@@ -65,6 +67,96 @@ fn alexios_attacks_first_and_then_he_is_removed() {
         assert!(t.0.idx(id).is_none(), "{card}: {:#?}", t.0.log);
         assert_eq!((t.life(1), t.life(2) + t.life(3)), (40, 75), "{card}: {:#?}", t.0.log);
     }
+}
+/// Not for removal as such, but the same: exiled for a while, turned into something else.
+#[test]
+fn what_is_borrowed_is_a_target_for_these_too() {
+    for alone in [false, true] {
+        for (deck, card) in [("irenicus", "Hostage Taker"), ("irenicus", "Suspend"), ("kastral", "Cyber Conversion")] {
+            let (mut t, id) = visited(deck, &["Island", "Swamp"], 2);
+            t.0.pl[0].cmd_zone = false;
+            for n in ["Servo", "Scourge of Valkas"] { let i = t.put(0, n, 1); let i = t.0.idx(i).unwrap(); t.0.bf[i].tapped = true; }
+            if alone { for q in 2..4 { t.0.pl[q].alive = false } }
+            t.hand(0, card);
+            turn(&mut t);
+            let there = t.0.idx(id).map(|i| t.0.bf[i].p < 4);
+            assert_eq!(there, (card == "Cyber Conversion").then_some(true), "{card} {alone}: {:#?}", t.0.log);
+            // (without his abilities he may attack his owner too)
+            let hit = if alone && card == "Cyber Conversion" { 3 } else { 0 };
+            assert_eq!((t.n(0, "Servo"), t.n(0, "Scourge of Valkas"), t.life(1)), (1, 1, 40 - hit), "{card}: {:#?}", t.0.log);
+            if !alone { assert_eq!(t.life(2) + t.life(3), 75, "{card}: {:#?}", t.0.log) }
+        }
+    }
+}
+/// The cards left in hand count for less after combat: that must not speak against attacking first.
+#[test]
+fn a_full_hand_is_no_reason_to_remove_him_before_he_attacks() {
+    let (mut t, id) = visited("irenicus", &["Island"], 1);
+    t.0.pl[0].cmd_zone = false;
+    for c in ["Suspend", "Deep-Sea Kraken", "Vislor Turlough", "Phyrexian Vatmother", "Hypnotic Specter", "Flesh Reaver"] { t.hand(0, c) }
+    turn(&mut t);
+    assert!(t.0.idx(id).is_none() && t.life(2) + t.life(3) == 75, "{:#?}", t.0.log);
+}
+/// Phased out he comes back all the same: no gain, and no reason to miss his attack.
+#[test]
+fn he_is_not_phased_out_instead_of_attacking() {
+    let (mut t, id) = visited("irenicus", &["Island"], 1);
+    t.0.pl[0].cmd_zone = false;
+    t.hand(0, "Slip Out the Back");
+    turn(&mut t);
+    assert!(t.0.idx(id).is_some() && t.life(2) + t.life(3) == 75, "{:#?}", t.0.log);
+}
+/// Loki chooses the target as he casts it: the card that waits for the borrowed creature isn't spent on something less during combat.
+#[test]
+fn a_card_that_waits_for_the_borrowed_creature_is_kept_for_it() {
+    let (mut t, id) = visited("loki", &["Mountain"], 3);
+    t.0.pl[0].cmd_zone = false;
+    let k = t.put(0, "Loki, God of Lies", 1);
+    let i = t.0.idx(k).unwrap();
+    t.0.bf[i].tapped = true;
+    t.put(1, "Spinerock Knoll", 1);
+    t.put(1, "Zephyr Boots", 1);
+    t.hand(0, "Chaos Warp");
+    turn(&mut t);
+    assert!(t.0.idx(id).is_none() && t.n(1, "Spinerock Knoll") == 1, "{:#?}", t.0.log);
+    assert_eq!(t.life(2) + t.life(3), 75, "{:#?}", t.0.log);
+}
+/// A -1/-1 counter that kills what is borrowed counts as one on an opponent's.
+#[test]
+fn a_counter_goes_on_what_is_borrowed() {
+    let (mut t, id) = visited("hapatra", &[], 0);
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].dmg = t.0.bf[i].t - 1;
+    t.put(0, "Scourge of Valkas", 1);
+    let c = t.c("Contagion Clasp");
+    t.0.enter(c, 0, 0, 0, false, false, None);
+    t.0.settle();
+    assert!(t.0.idx(id).is_none() && t.n(0, "Scourge of Valkas") == 1, "{:#?}", t.0.log);
+}
+#[test]
+fn planeswalkers_are_targets_where_the_card_says_so() {
+    for (card, land) in [("Fateful Absence", "Plains"), ("Consuming Corruption", "Swamp")] {
+        let mut t = at("magar", &[land], 5);
+        t.0.pl[0].cmd_zone = false;
+        let id = t.put(1, "Professor Onyx", 1);
+        let i = t.0.idx(id).unwrap();
+        t.0.bf[i].charge = 5;
+        t.hand(0, card);
+        t.cast(0);
+        t.0.settle();
+        assert!(t.0.idx(id).is_none(), "{card}: {:#?}", t.0.log);
+    }
+}
+#[test]
+fn a_person_may_reinforce_anybodys() {
+    let t = other("gornog", "Put", &["Dragonlord's Servant"], |t| {
+        t.put(0, "Mountain", 2);
+        t.put(0, "Rotting Regisaur", 1);
+        t.put(1, "Dragonlord's Servant", 1);
+        t.hand(0, "Brighthearth Banneret");
+        t.0.act(0, Action::HandAbility(0, 0));
+    });
+    assert!(t.0.bf.iter().any(|m| m.ctrl == 1 && m.counters == 1));
 }
 #[test]
 fn alexios_is_removed_at_once_when_only_his_owner_is_left() {

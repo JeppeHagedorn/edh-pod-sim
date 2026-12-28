@@ -54,7 +54,7 @@
 "Shimmer Dragon": {"stat": [{"if": "#artifact you >= 4", "kw": "hexproof"}], "act": [{"tap_f": {"f": "artifact", "n": 2}, "do": [{"do": "draw"}]}], "value": 4},
 "Shimmer Myr": {"give_flash": "artifact"},
 "Silver Myr": {"mana": [{"n": 1, "c": "U"}]},
-"Skysovereign, Consul Flagship": {"crew": 3, "trig": [{"on": "enter_self", "do": [{"do": "damage", "n": 3, "to": "creature opp"}]}, {"on": "attack_self", "do": [{"do": "damage", "n": 3, "to": "creature opp"}]}]},
+"Skysovereign, Consul Flagship": {"crew": 3, "trig": [{"on": "enter_self", "do": [{"do": "damage", "n": 3, "to": "creature opp | planeswalker opp"}]}, {"on": "attack_self", "do": [{"do": "damage", "n": 3, "to": "creature opp | planeswalker opp"}]}]},
 "Soul-Guide Lantern": {"trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard_card"}]}], "act": [{"tap": true, "sac": true, "do": [{"do": "exile_graveyards"}]}, {"cost": "{1}", "tap": true, "sac": true, "do": [{"do": "draw"}]}], "value": 1.6},
 "Spire Golem": {"less_self": "#Island you", "value": -2.0},
 "Steel Hellkite": {"act": [{"cost": "{2}", "combat": true, "do": [{"do": "pump", "p": 1}]}, {"cost": "{X}", "once": true, "if": "hit_someone", "do": [{"do": "hellkite_blast"}]}]},

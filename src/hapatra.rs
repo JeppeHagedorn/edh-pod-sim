@@ -261,18 +261,18 @@ impl Game {
         go(self, id);
         q == me
     }
-    /// The likely targets for n -1/-1 counters: what of the opponents' it kills or hurts most, then our own cheap ones and those it helps.
+    /// The likely targets for n -1/-1 counters: what works for the opponents (`side`) and is killed or hurt most, then our own cheap ones and those it helps.
     fn wane_targets(&self, me: u8, n: i32, f: &Filter, c: &Ctx) -> Vec<u32> {
         let w = self.weights(me);
         let ok = |i: &usize| self.fits_at(f, *i, me, c.src.id) && self.targetable(*i, me) && !self.safe_from(*i, &c.src) && !c.used.contains(&self.bf[*i].id) && self.bf[*i].tprot & c.src.colors == 0;
         let all: Vec<usize> = (0..self.bf.len()).filter(ok).collect();
-        let mut theirs: Vec<(f32, u32)> = all.iter().filter(|&&i| self.bf[i].ctrl != me).map(|&i| {
+        let mut theirs: Vec<(f32, u32)> = all.iter().filter(|&&i| self.side(i) != me).map(|&i| {
             let v = self.creature_value(i);
-            ((w[self.bf[i].ctrl as usize] + 0.15) * if self.bf[i].t - self.bf[i].dmg <= n { v } else { v.min(1.4 * n as f32) }, self.bf[i].id)
+            ((w[self.side(i) as usize] + 0.15) * if self.bf[i].t - self.bf[i].dmg <= n { v } else { v.min(1.4 * n as f32) }, self.bf[i].id)
         }).collect();
         theirs.sort_by(|a, b| b.0.total_cmp(&a.0));
         let mut out: Vec<u32> = theirs.into_iter().take(3).map(|x| x.1).collect();
-        let mut mine: Vec<(f32, u32)> = all.iter().filter(|&&i| self.bf[i].ctrl == me).map(|&i| (self.creature_value(i), self.bf[i].id)).collect();
+        let mut mine: Vec<(f32, u32)> = all.iter().filter(|&&i| self.side(i) == me).map(|&i| (self.creature_value(i), self.bf[i].id)).collect();
         mine.sort_by(|a, b| a.0.total_cmp(&b.0));
         if let Some(x) = mine.first() { out.push(x.1) }
         let likes = |i: usize| self.undying(i) && self.bf[i].counters > 0 || self.def(self.bf[i].card).r.mana.iter().any(|a| a.minus) || self.def(self.bf[i].card).r.act.iter().any(|a| a.minus > 0);

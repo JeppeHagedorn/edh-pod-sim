@@ -553,17 +553,18 @@ impl Game {
     }
 
     // ---- the pilot
-    /// Creatures worth pointing something at: the best few of the opponents' and what is most of a burden to oneself.
+    /// Creatures worth pointing something at: the best few that work for somebody else, whoever controls them now, and what is most of a burden to oneself.
     fn targets_for(&self, me: u8) -> Vec<u32> { self.targets_for_f(me, |g, i| g.bf[i].types & CREATURE != 0 && g.targetable(i, me)) }
     fn targets_for_f(&self, me: u8, ok: impl Fn(&Game, usize) -> bool) -> Vec<u32> {
         let w = self.weights(me);
         let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| ok(self, i)).map(|i| {
             let v = self.perm_value(i);
-            (if self.bf[i].ctrl == me { self.burden(i) - v } else { v * (0.3 + w[self.bf[i].ctrl as usize]) }, self.bf[i].id)
+            (if self.side(i) == me { self.burden(i) - v } else { v * (0.3 + w[self.side(i) as usize]) }, self.bf[i].id)
         }).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let own: Option<u32> = v.iter().find(|x| self.idx(x.1).is_some_and(|i| self.bf[i].ctrl == me)).map(|x| x.1);
-        let mut v: Vec<u32> = v.into_iter().map(|x| x.1).filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl != me)).take(5).collect();
+        let mine = |id: u32| self.idx(id).is_some_and(|i| self.side(i) == me);
+        let own: Option<u32> = v.iter().map(|x| x.1).find(|&x| mine(x));
+        let mut v: Vec<u32> = v.into_iter().map(|x| x.1).filter(|&x| !mine(x)).take(5).collect();
         v.extend(own);
         v
     }
