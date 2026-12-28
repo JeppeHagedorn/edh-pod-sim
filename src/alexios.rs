@@ -77,13 +77,15 @@ impl Game {
             let by = m.goaded | m.urged;
             let all: Vec<u8> = opps.iter().copied().filter(|&q| self.heads_for(m, q) && self.attack_tax(q) == 0).collect();
             if all.is_empty() { continue }
-            let good: Vec<u8> = all.iter().copied().filter(|&q| by >> q & 1 == 0).collect();
+            // (goaded: its owner's planeswalker is no other player)
+            let other = |q: u8| by >> q & 1 == 0 && (by == 0 || m.kw & NOT_ITS_OWNER == 0 || q != m.owner);
+            let good: Vec<u8> = all.iter().copied().filter(|&q| other(q)).collect();
             let n = (m.kw & MUST_ATTACK != 0) as u32 + by.count_ones() * if good.is_empty() { 1 } else { 2 };
             need.push((m.id, n));
             let of = if good.is_empty() { &all } else { &good };
             let q = first.filter(|q| of.contains(q)).unwrap_or_else(|| *of.iter().min_by_key(|&&q| (self.pl[q as usize].life, q)).unwrap());
             match a.iter_mut().find(|x| x.0 == m.id) {
-                Some(x) => if by >> x.1 & 1 == 1 && !good.is_empty() { x.1 = q },
+                Some(x) => if !other(x.1) && !good.is_empty() { x.1 = q },
                 None => more.push((m.id, q)),
             }
         }

@@ -1855,7 +1855,8 @@ impl Game {
                 self.host_first(p, a, &r).unwrap_or(a)
             };
             let a = self.second_main(p, &r, a);
-            if !searches && self.pays_after_attack(p, a) {
+            let (later, lean) = if searches || a == Action::Pass { (false, false) } else { self.narrow_pays(p, a) };
+            if later {
                 self.awaits = match a { Action::Cast(From::Hand(k), _) => Some(self.pl[p as usize].hand[k]), _ => None };
                 return
             }
@@ -1863,41 +1864,94 @@ impl Game {
             (self.awaits, self.awaits_use) = (None, None);
             used.extend(ability(self, a));
             if let Action::Equip(e, _) = a { worn.push(e) }
+            self.lean = lean;
             self.act(p, a);
+            self.lean = false;
         }
     }
     /// Cards for cards by a spell that untaps the lands which paid for it: first of all, while they are untapped. (A trial sees a card leave the hand,
-    /// and not that the worst two are discarded.)
+    /// and not that the worst two are discarded.) Before it only what makes something of its cast (Hermes), if there is mana for both.
     fn free_dig(&self, p: u8) -> Option<Action> {
         let q = &self.pl[p as usize];
         if self.depth > 0 || q.library.len() < 12 || q.hand.len() < 3 || self.law & (ONE_SPELL | ONE_NONCREATURE) != 0 { return None }
-        let lands = self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && self.def(m.card).types & LAND != 0).count() as i32;
         q.hand.iter().enumerate().find_map(|(k, &c)| {
             let d = self.def(c);
             if d.types & (INSTANT | SORCERY) == 0 || !d.r.spell.iter().any(|f| matches!(f, Fx::Draw { .. })) { return None }
-            let n = d.r.spell.iter().find_map(|f| if let Fx::UntapLands { n } = f { Some(self.num(n, &self.ctx(p, self.card_view(c, p)))) } else { None })?;
+            let v = self.card_view(c, p);
+            let n = d.r.spell.iter().find_map(|f| if let Fx::UntapLands { n } = f { Some(self.num(n, &self.ctx(p, v))) } else { None })?;
             let a = Action::Cast(From::Hand(k), 0);
-            let looks = self.phase == Phase::Main1 && d.draws && self.attack_scries(p);
-            (self.spell_cost(p, c, From::Hand(k), 0).mv() <= n.min(lands) && !looks && self.legal(p, a)).then_some(a)
+            if self.phase == Phase::Main1 && d.draws && self.attack_scries(p) || !self.legal(p, a) { return None }
+            // (it untaps nothing but lands)
+            let paid = self.plan(p, &self.spell_cost(p, c, From::Hand(k), 0), Some(&v), 0, true)?;
+            if paid.life > 0 || paid.used.len() as i32 > n || paid.used.iter().any(|&i| self.bf[i].types & LAND == 0) { return None }
+            Some(self.before_dig(p, a, c, &v).unwrap_or(a))
         })
     }
-    /// Mana for some spells only, of a creature that can attack and still pay (vigilance): does this play wait until after the attack, because the lands
-    /// then pay for something more?
-    fn pays_after_attack(&self, p: u8, a: Action) -> bool {
-        if self.phase != Phase::Main1 || self.depth > 0 || self.playout { return false }
-        let Some((From::Hand(_), _)) = a.cast() else { return false };
-        if !(0..self.bf.len()).any(|i| { let m = &self.bf[i]; m.ctrl == p && self.narrow(i) && m.types & CREATURE != 0 && !m.tapped && m.kw & VIGILANCE != 0 && self.can_attack(m) }) { return false }
+    fn before_dig(&self, p: u8, dig: Action, c: CardId, v: &View) -> Option<Action> {
+        let hosts = |b: Action| matches!(b, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|h| h != c && self.def(h).types & PERMANENT != 0
+            && self.def(h).r.trig.iter().any(|t| t.on == Ev::Cast && self.fits(&t.f, v, p, 0))));
+        let acts: Vec<Action> = self.actions(p, false).into_iter().filter(|&b| hosts(b) && !self.waits(p, b)).collect();
+        if acts.is_empty() { return None }
+        let w = self.weights(p);
+        let both = |x: Action, y: Action| {
+            let y = match y { Action::Cast(f, n) => (self.from_card(p, f)?, f, n), _ => return None };
+            let mut g = self.probe();
+            g.act(p, x);
+            let f = if let From::Hand(_) = y.1 { From::Hand(g.pl[p as usize].hand.iter().position(|&h| h == y.0)?) } else { y.1 };
+            let y = Action::Cast(f, y.2);
+            g.legal(p, y).then(|| { g.act(p, y); g.score(p, &w) })
+        };
+        let b = self.ranked(p, acts).first().filter(|r| r.0 > EPS)?.1;
+        (both(b, dig)? > both(dig, b)? + 0.3).then_some(b)
+    }
+    /// A spell that a creature's mana for some spells only could pay for (Giada): does it wait until after the attack, and does that mana pay for it now?
+    /// Only for what the other mana then buys, with this turn's attack counted: the creature can't block afterwards, and what is cast late (another Angel
+    /// that makes the attackers bigger) misses the attack.
+    fn narrow_pays(&self, p: u8, a: Action) -> (bool, bool) {
+        let no = (false, false);
+        let Some((f, x)) = a.cast() else { return no };
+        let Some(c) = self.from_card(p, f) else { return no };
+        if self.depth > 0 || self.playout || !self.any_narrow(p) { return no }
+        let v = self.card_view(c, p);
+        let early = self.phase == Phase::Main1;
+        if !self.sources(p, Some(&v), 0).iter().any(|s| { let m = &self.bf[s.i]; m.types & CREATURE != 0 && self.narrow(s.i) && (!early || m.kw & VIGILANCE != 0 && self.can_attack(m)) }) { return no }
+        if early && !matches!(f, From::Hand(_) | From::Cmd) { return no }
+        let w = self.weights(p);
         let tapped = |g: &Game| g.bf.iter().filter(|m| m.ctrl == p && m.tapped).count();
-        let best = |g: &Game| g.ranked(p, g.actions(p, false)).first().map_or(0.0, |x| x.0);
+        // the score after everything else that is still worth casting
+        let rest = |g: &mut Game| {
+            for _ in 0..4 {
+                if g.over { break }
+                let Some(b) = g.ranked(p, g.actions(p, false)).first().filter(|r| r.0 > EPS).map(|r| r.1) else { break };
+                g.act(p, b);
+            }
+            g.score(p, &w)
+        };
         let mut now = self.probe();
         now.act(p, a);
+        if now.over { return no }
+        if early { now.attack_now() }
         now.phase = Phase::Main2;
         let mut then = self.probe();
-        then.phase = Phase::Main2;
-        if !then.legal(p, a) { return false }
-        then.act(p, a);
-        !now.over && !then.over && tapped(&now) == tapped(&then) && best(&then) > best(&now) + 0.5
+        if early {
+            then.attack_now();
+            then.phase = Phase::Main2;
+        }
+        if now.over || then.over || !then.pl[p as usize].alive { return no }
+        let b = match f {
+            From::Hand(_) => match then.pl[p as usize].hand.iter().position(|&h| h == c) { Some(k) => Action::Cast(From::Hand(k), x), None => return no },
+            _ => a,
+        };
+        let b = if let Action::At(_, _, t) = a { if let Some((f, x)) = b.cast() { Action::At(f, x, t) } else { b } } else { b };
+        if !then.legal(p, b) { return no }
+        then.lean = true;
+        then.act(p, b);
+        then.lean = false;
+        if !early && tapped(&now) == tapped(&then) && now.mana_available(p) == then.mana_available(p) { return no }
+        let better = rest(&mut then) > rest(&mut now) + 0.5;
+        (better && early, better && !early)
     }
+    fn any_narrow(&self, p: u8) -> bool { (0..self.bf.len()).any(|i| { let m = &self.bf[i]; m.ctrl == p && !m.tapped && m.types & CREATURE != 0 && self.narrow(i) }) }
     /// A ritual that looks worth a little by itself (v), but whose mana then pays for nothing.
     fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
         if v <= EPS || self.depth > 0 { return false }

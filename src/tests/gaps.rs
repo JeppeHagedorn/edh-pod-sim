@@ -127,6 +127,29 @@ fn frantic_search_comes_before_what_taps_the_lands() {
     }
 }
 #[test]
+fn frantic_search_is_paid_with_the_lands_that_it_untaps() {
+    let mut t = of("kastral", "Island", 3);
+    let ring = t.put(0, "Sol Ring", 1);
+    t.hand(0, "Frantic Search");
+    let mana = t.0.mana_available(0);
+    t.cast(0);
+    assert!(!t.0.bf[t.0.idx(ring).unwrap()].tapped);
+    assert_eq!(t.0.mana_available(0), mana);
+}
+#[test]
+fn hermes_comes_before_the_spell_that_costs_nothing() {
+    // with mana for both she makes a Bird of it; else the search comes first, and the mana for her is still there
+    for (lands, birds) in [(7, 1), (4, 0)] {
+        let mut t = of("hermes", "Island", lands);
+        t.0.pl[0].cmd_zone = true;
+        t.0.pl[0].library = vec![t.c("Island"); 40];
+        for n in ["Frantic Search", "Island", "Island"] { t.hand(0, n) }
+        t.0.main_phase();
+        assert!(!held(&t, "Frantic Search"), "{lands}");
+        assert_eq!((t.n(0, "Hermes, Overseer of Elpis"), t.n(0, "Bird 1/1")), (1, birds), "{lands}");
+    }
+}
+#[test]
 fn mana_for_angels_pays_for_the_angel_after_the_attack() {
     let mut t = of("giada", "Plains", 3);
     let g = t.put(0, GIADA, 1);
@@ -148,6 +171,44 @@ fn mana_for_angels_pays_for_the_angel_after_the_attack() {
     t.0.phase = Phase::Main2;
     t.cast(0);
     assert!(!t.0.bf[t.0.idx(g).unwrap()].tapped);
+}
+#[test]
+fn an_angel_that_makes_the_attack_bigger_comes_before_it() {
+    for tome in [false, true] {
+        let mut t = of("giada", "Plains", 5);
+        let g = t.put(0, GIADA, 1);
+        for _ in 0..3 { t.put(0, "Youthful Valkyrie", 1); }
+        t.hand(0, "Lyra Dawnbringer");
+        if tome {
+            let b = t.put(0, "Tome of Legends", 1);
+            let i = t.0.idx(b).unwrap();
+            t.0.bf[i].charge = 2;
+        }
+        t.0.main_phase();
+        assert_eq!(t.n(0, "Lyra Dawnbringer"), 1, "{tome}");
+        assert!(!t.0.bf[t.0.idx(g).unwrap()].tapped);
+    }
+}
+#[test]
+fn a_goaded_alexios_may_attack_who_goaded_him_if_nobody_else_is_left() {
+    // his owner has a planeswalker, but is no player whom he can attack
+    let mut t = of("alexios", "Mountain", 0);
+    t.0.pl[3].alive = false;
+    let a = t.0.enter(t.c(ALEXIOS), 1, 0, 1, false, false, None);
+    let j = t.put(1, "Karn, the Great Creator", 1);
+    t.0.drop_triggers();
+    let i = t.0.idx(a).unwrap();
+    (t.0.bf[i].sick, t.0.bf[i].goaded) = (false, 4);
+    let k = t.0.idx(j).unwrap();
+    t.0.bf[k].charge = 3;
+    t.0.refresh();
+    let to = |t: &T| t.0.attack_targets(&t.0.bf[t.0.idx(a).unwrap()]);
+    assert_eq!(to(&t), [crate::human::WALKER + j, 2]);
+    assert_eq!(t.0.settled(vec![(a, 2)]), [(a, 2)]);
+    // with another player there he must go for that one
+    t.0.pl[3].alive = true;
+    assert_eq!(to(&t), [3]);
+    for q in [1, 2] { assert_eq!(t.0.settled(vec![(a, q)]), [(a, 3)]) }
 }
 #[test]
 fn a_goaded_alexios_may_attack_a_planeswalker_of_his_owner() {

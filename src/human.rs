@@ -1246,16 +1246,15 @@ impl Game {
     pub(crate) fn attack_targets(&self, m: &Perm) -> Vec<u32> {
         let by = m.goaded | m.urged;
         let opps: Vec<u8> = self.opps(self.active).into_iter().filter(|&q| self.heads_for(m, q)).collect();
-        // goaded: somebody else than who goaded it, if it can without paying
-        let kind = by != 0 && opps.iter().any(|&q| by >> q & 1 == 0 && self.attack_tax(q) == 0);
+        let whole = |q: u8| m.kw & NOT_ITS_OWNER == 0 || q != m.owner;
+        // goaded: a player other than who goaded it (none of their planeswalkers), if it can without paying; else whatever it may attack
+        let kind = by != 0 && opps.iter().any(|&q| by >> q & 1 == 0 && whole(q) && self.attack_tax(q) == 0);
         let mut out = vec![];
         for &q in &opps {
             if kind && by >> q & 1 == 1 { continue }
-            if m.kw & NOT_ITS_OWNER == 0 || q != m.owner { out.push(q as u32) }
-            if by == 0 { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0).map(|w| WALKER + w.id)) }
+            if whole(q) { out.push(q as u32) }
+            if !kind { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0).map(|w| WALKER + w.id)) }
         }
-        // (goaded, and nobody left whom it may attack: Alexios with only his owner there)
-        if out.is_empty() { out.extend(self.bf.iter().filter(|w| opps.contains(&w.ctrl) && w.types & PLANESWALKER != 0).map(|w| WALKER + w.id)) }
         out
     }
     pub fn human_attacks(&mut self) -> Vec<(u32, u8)> {

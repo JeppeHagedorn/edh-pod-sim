@@ -711,6 +711,8 @@ pub struct Game {
     pub aim: Option<u32>,
     /// the permanent about to be sacrificed as a cost: it can't also be sacrificed for mana
     keep: std::cell::Cell<u32>,
+    /// what is cast now is paid for with a creature's mana for some spells only, if it can be
+    pub(crate) lean: bool,
     // --- borg
     /// the next permanent to enter is assimilated
     assimilating: bool,
@@ -965,8 +967,8 @@ pub fn matches(f: &Filter, v: &View, me: u8, me_id: u32, tribe: u128) -> bool {
 }
 
 #[derive(Clone)]
-struct Source {
-    i: usize,
+pub(crate) struct Source {
+    pub(crate) i: usize,
     mask: u8,
     n: i32,
     sac: bool,
@@ -1001,11 +1003,11 @@ pub fn mask_of(c: &str) -> u8 {
     c.chars().fold(0, |a, c| a | COLORS.iter().position(|x| *x == c).map_or(32, |i| 1 << i))
 }
 /// How a cost gets paid.
-struct Paid {
-    used: Vec<usize>,
+pub(crate) struct Paid {
+    pub(crate) used: Vec<usize>,
     pool: [i32; 6],
     haste: bool,
-    life: i32,
+    pub(crate) life: i32,
     energy: i32,
 }
 /// A power or toughness that nothing needs to double any more.
@@ -1114,7 +1116,7 @@ impl Game {
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], between: None, log: None, stats: Stats::default(), mc: None, second: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
-            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: None, breaking: false, aim: None, keep: Default::default(),
+            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: None, breaking: false, aim: None, keep: Default::default(), lean: false,
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
             cast_now: false, sacked: None, land_choice: None, more_mana: false,
@@ -1162,7 +1164,7 @@ impl Game {
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), between: None, log: None, stats: self.stats.clone(), mc: self.mc, second: None,
             tape: None, playout: self.playout, over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, token_copy: None, declaring: self.declaring, snaps: None, human: None,
-            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: self.hunt, breaking: self.breaking, aim: None, keep: Default::default(),
+            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: self.hunt, breaking: self.breaking, aim: None, keep: Default::default(), lean: false,
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
             cast_now: false, sacked: self.sacked, land_choice: None, more_mana: self.more_mana,
@@ -1773,7 +1775,7 @@ impl Game {
 
     // ---- mana
     /// `spell`: what the mana is for (None: abilities).
-    fn sources(&self, p: u8, spell: Option<&View>, skip: u32) -> Vec<Source> {
+    pub(crate) fn sources(&self, p: u8, spell: Option<&View>, skip: u32) -> Vec<Source> {
         let mut out = vec![];
         let id_mask = self.deck(p).colors;
         let grants: Vec<(u32, &(Filter, char))> = self.rare(MANA_GRANT).filter(|m| m.ctrl == p)
@@ -1928,7 +1930,7 @@ impl Game {
         fees + self.sources(p, None, 0).iter().map(|s| s.all() - s.filter.is_some() as i32).sum::<i32>() + self.pl[p as usize].pool.iter().sum::<i32>() + self.pl[p as usize].pool_spells
     }
     /// Which sources pay `cost`, and the pool afterwards.
-    fn plan(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32, best: bool) -> Option<Paid> {
+    pub(crate) fn plan(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32, best: bool) -> Option<Paid> {
         if self.any.shigeki {
             if let Some((rest, used)) = self.creature_mana(p, cost, spell, skip) {
                 return self.plan_rest(p, &rest, spell, skip, best).map(|mut r| { r.used.extend(used); r });
@@ -1942,24 +1944,13 @@ impl Game {
         let r = &self.def(m.card).r;
         !m.blank && !r.mana.is_empty() && r.mana.iter().all(|a| a.only.is_some() && !a.abil_only && !a.feed && !a.sac)
     }
-    /// Mana that pays for this and for little else goes first. A creature's only once it has attacked, and only if the other mana then pays for something
-    /// more: it can't block afterwards.
-    fn narrow_first(&self, p: u8, cost: &Cost, spell: &View, skip: u32, src: &mut [Source]) {
-        for s in src.iter_mut().filter(|s| !s.creature && self.narrow(s.i)) { s.first = true }
-        if self.active != p || self.phase != Phase::Main2 || self.is_human(p) { return }
-        let Some(k) = src.iter().position(|s| s.creature && !s.sac && self.narrow(s.i)) else { return };
-        let all = self.sources(p, None, skip).iter().map(|s| s.all()).sum::<i32>() + self.pl[p as usize].pool.iter().sum::<i32>();
-        let (without, with) = ((all - cost.mv()).max(0), all - (cost.mv() - src[k].n).max(0));
-        let more = |n: i32| n > without && n <= with;
-        let mut same = spell.id == 0;
-        let hand = self.pl[p as usize].hand.iter().any(|&c| {
-            let d = self.def(c);
-            if same && c == spell.card { same = false; return false }
-            d.types & LAND == 0 && more(d.mv + (d.cost.x > 0) as i32)
-        });
-        if !hand && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.act.iter().any(|a| a.zone == Zone::Battlefield && !(a.tap && m.tapped) && more(a.cost.mv()))) { return }
-        src[k].first = true;
-        src[k].creature = false;
+    /// What pays first: lands for a spell that untaps lands again, and mana that pays for this and for little else. A creature's only when the pilot says so
+    /// (`lean`): it can't attack or block afterwards.
+    fn first_to_pay(&self, spell: &View, src: &mut [Source]) {
+        if spell.id == 0 && self.def(spell.card).r.spell.iter().any(|f| matches!(f, Fx::UntapLands { .. })) {
+            for s in src.iter_mut().filter(|s| !s.sac && self.bf[s.i].types & LAND != 0) { s.first = true }
+        }
+        for s in src.iter_mut().filter(|s| (!s.creature || self.lean && !s.sac) && self.narrow(s.i)) { (s.first, s.creature) = (true, false) }
     }
     fn plan_rest(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32, best: bool) -> Option<Paid> {
         let mut pool = self.pl[p as usize].pool;
@@ -1967,7 +1958,7 @@ impl Game {
         if spell.is_some_and(|v| v.id == 0 && v.types & (INSTANT | SORCERY) != 0) { pool[3] += self.pl[p as usize].pool_spells }
         if self.deck(p).colors.count_ones() > 1 || cost.h.1 > 0 || self.any.alena && self.land_bonus(p) != (0, 0) {
             let mut src = self.sources(p, spell, skip);
-            if let (true, Some(v)) = (best, spell) { self.narrow_first(p, cost, v, skip, &mut src) }
+            if let (true, Some(v)) = (best, spell) { self.first_to_pay(v, &mut src) }
             return self.plan_colors(p, src, pool, cost, best)
         }
         // Orb of Dragonkind: {1} from elsewhere, then two mana for this only (so not for a cost of 1)
@@ -1994,7 +1985,7 @@ impl Game {
             }
         }
         let mut src = self.sources(p, spell, skip);
-        if let (true, Some(v)) = (best, spell) { self.narrow_first(p, cost, v, skip, &mut src) }
+        if let (true, Some(v)) = (best, spell) { self.first_to_pay(v, &mut src) }
         let gated = src.iter().any(|s| s.gate.is_some());
         if self.pl[p as usize].fees { return self.plan_fees(p, src, pool, cost, skip, best) }
         let r = self.plan_from(src, pool, cost);
