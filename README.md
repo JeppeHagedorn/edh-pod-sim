@@ -1,7 +1,7 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-Eight precons (`"kind": "precon"` in the deck file) and sixteen decks built by hand (`"playgroup"`) (a seventeenth, `xyris`, is in the repository but not on the page: its list is 12 cards short; the whole list is one of those under [Any deck](#any-deck)).
+Eight precons (`"kind": "precon"` in the deck file) and seventeen decks built by hand (`"playgroup"`) (an eighteenth, `xyris`, is in the repository but not on the page: its list is 12 cards short; the whole list is one of those under [Any deck](#any-deck)).
 
 | slug | commander | win % |
 |---|---|---|
@@ -29,15 +29,17 @@ Eight precons (`"kind": "precon"` in the deck file) and sixteen decks built by h
 | `kastral` | Kastral, the Windcrested (Birds) | 21.4 ± 1.5 |
 | `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.5 ± 2.2 |
 | `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
+| `axonil` | Ojer Axonil, Deepest Might (burns all opponents out at once) | 41.1 ± 1.3 |
 
-Win rates: 20,016 games in 1,668 random pods of these 24 decks, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
+Win rates: 20,016 games in 1,668 random pods of the other 24 decks (without `axonil`), default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
+Ojer Axonil came later: 12,000 games in 600 random pods with the others as they are now. The others haven't been measured again with it at the table.
 Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The Regalia; no Farewell): about 23% on a smaller sample. Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar and Vren in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren, Ojer Axonil and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -47,37 +49,39 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 | `vren` | | 52.9 ± 1.7 | 37.2 ± 1.7 | 4 |
 | `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
+| `axonil` | | 50.9 ± 1.8 | 25.8 ± 1.5 | 4 |
 
-The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2, except their own.
+The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2 and before Ojer Axonil came to 4, except their own.
 
 Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
 
 | bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
 |---|---|---|---|---|---|
-| 2 Battlecruiser | `ghalta` | 35.3 ± 2.6 | turn 6 / 8 | 25 | precon |
+| 2 Battlecruiser | `ghalta` | 35.3 ± 2.6 | turn 6 / 8 | 27 | precon |
 | 2 Battlecruiser | `giada` | 34.3 ± 2.6 | turn 7 / 9 | 28 | precon |
-| 2 Battlecruiser | `lathliss` | 33.7 ± 2.5 | turn 7 / 9 | 31 | precon |
-| 2 Battlecruiser | `sidisi` | 26.2 ± 2.4 | turn 9 / 11 | 24 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
-| 2 Battlecruiser | `kastral` | 24.9 ± 2.3 | turn 8 / 9 | 21 | counterspells and sweepers would do in 3 |
-| 2 Battlecruiser | `sai` | 23.5 ± 2.3 | turn 7 / 9 | 19 | precon |
-| 2 Battlecruiser | `borg` | 22.1 ± 2.2 | turn 8 / 9 | 18 | precon |
-| 2 Battlecruiser | `hermes` | 22.9 ± 1.4 | turn 9 / 11 | 20 | the owner's word; no Game Changer, slow; 34% among the decks of bracket 3 |
-| 2 Battlecruiser | `sephiroth` | 20.5 ± 1.4 | turn 6 / 8 | 23 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
-| 2 Battlecruiser | `zaffai` | 13.0 ± 1.8 | turn 8 / 10 | 15 | precon |
+| 2 Battlecruiser | `lathliss` | 33.7 ± 2.5 | turn 7 / 9 | 25 | precon |
+| 2 Battlecruiser | `sidisi` | 26.2 ± 2.4 | turn 9 / 11 | 19 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
+| 2 Battlecruiser | `kastral` | 24.9 ± 2.3 | turn 8 / 9 | 22 | counterspells and sweepers would do in 3 |
+| 2 Battlecruiser | `sai` | 23.5 ± 2.3 | turn 7 / 9 | 18 | precon |
+| 2 Battlecruiser | `borg` | 22.1 ± 2.2 | turn 8 / 9 | 17 | precon |
+| 2 Battlecruiser | `hermes` | 22.9 ± 1.4 | turn 8 / 11 | 25 | the owner's word; no Game Changer, slow; 34% among the decks of bracket 3 |
+| 2 Battlecruiser | `sephiroth` | 20.5 ± 1.4 | turn 6 / 8 | 20 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
+| 2 Battlecruiser | `zaffai` | 13.0 ± 1.8 | turn 8 / 10 | 16 | precon |
 | 2 Battlecruiser | `gisa` | 11.5 ± 1.7 | turn 8 / 9 | 14 | precon |
-| 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 32 | the owner's word; fast attacks, extra combats; close to 4 by strength |
+| 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 33 | the owner's word; fast attacks, extra combats; close to 4 by strength |
 | 3 Clash | `wort` | 26.9 ± 2.2 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
-| 3 Clash | `satya` | 19.9 ± 2.0 | turn 7 / 8 | 19 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
-| 3 Clash | `loki` | 17.8 ± 1.9 | turn 9 / 14 | 12 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
-| 3 Clash | `alena` | 15.5 ± 1.8 | turn 7 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
-| 3 Clash | `irenicus` | 10.9 ± 1.6 | turn 9 / 10 | 10 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
-| 4 High-Power | `vren` | 38.3 ± 2.3 | turn 9 / 12 | 45 | strength: wins 53% among the decks of bracket 3; cheap removal and a growing army of Rats, no combo, no Game Changer |
-| 4 High-Power | `lightpaws` | 36.5 ± 2.3 | turn 4 / 6 | 44 | the owner's word; Serra's Sanctum (fast mana), speed |
-| 4 High-Power | `alexios` | 26.3 ± 2.1 | turn 5 / 6 | 40 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 51% among the decks of bracket 3 |
+| 3 Clash | `satya` | 19.9 ± 2.0 | turn 7 / 8 | 17 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
+| 3 Clash | `loki` | 17.8 ± 1.9 | turn 9 / 14 | 11 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
+| 3 Clash | `alena` | 15.5 ± 1.8 | turn 6 / 7 | 17 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
+| 3 Clash | `irenicus` | 10.9 ± 1.6 | turn 9 / 10 | 8 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
+| 4 High-Power | `vren` | 38.3 ± 2.3 | turn 9 / 12 | 43 | strength: wins 53% among the decks of bracket 3; cheap removal and a growing army of Rats, no combo, no Game Changer |
+| 4 High-Power | `lightpaws` | 36.5 ± 2.3 | turn 4 / 6 | 45 | the owner's word; Serra's Sanctum (fast mana), speed |
+| 4 High-Power | `alexios` | 26.3 ± 2.1 | turn 5 / 6 | 43 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 51% among the decks of bracket 3 |
 | 4 High-Power | `brago` | 25.8 ± 2.1 | turn 8 / 9 | 43 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
-| 4 High-Power | `hapatra` | 24.2 ± 2.0 | turn 7 / 8 | 31 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
-| 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 35 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
-| 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 19 | the owner's word; huge spells for free; Savage Beating again and again |
+| 4 High-Power | `axonil` | 25.8 ± 1.5 | turn 6 / 7 | 39 | the owner's word ("B4 seems right to me"); wins 51% among the decks of bracket 3; burns everybody out at once |
+| 4 High-Power | `hapatra` | 24.2 ± 2.0 | turn 7 / 8 | 34 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
+| 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 31 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
+| 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 20 | the owner's word; huge spells for free; Savage Beating again and again |
 
 Inside the bracket: 3,000 games each, seats rotated. Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
 Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago, Vren and Hapatra win late or all at once (Vren needs opponents with creatures), so their median turn says little about how a game with them feels;
@@ -160,7 +164,7 @@ refused most: numbers that the engine doesn't count, conditions on filters, effe
 ## Any deck
 On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
 many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`: the four Bloomburrow
-Commander precons, Xyris and Ivy); they aren't among the decks of the page, because five of the six commanders are still blanks. The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
+Commander precons, Xyris and Ivy); they aren't among the decks of the page, because five of the six commanders are still blanks. A list can name its bracket (`Bracket = 4` above it, as Xyris's does: the owner's word). The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
 pod, a game to watch, a seat. It stays in the browser (localStorage); a link holds the whole deck. There is no server.
 ```
 node tools/deck.mjs list.txt --out my.json           # the same on the command line
@@ -170,9 +174,9 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 1,580 |
-| converted | 12,449 |
-| not yet: **blanks** | 19,826 |
+| made by hand (they always go first) | 1,629 |
+| converted | 12,311 |
+| not yet: **blanks** | 19,915 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
@@ -191,6 +195,11 @@ were hidden (four draws for each deck and number, half of them first among cards
 | a card | -0.33 ± 0.10 | -0.13 ± 0.12 | -0.07 ± 0.13 | -0.14 ± 0.15 | -0.18 ± 0.14 |
 
 So with three to five cards missing it makes no difference that these games show; from eight on blanks are too weak (cyclers are 2.2 ± 1.6 points better with 8 cards, 2.6 ± 1.6 with 15), and cyclers and the mix are about as good as each other. The commander was never among the hidden cards: a deck without its commander isn't measured by this.
+
+**No win rate for a deck that is mostly not there.** When its commander is a blank, or more than 10 of its cards are, the page gives no win rate for that deck by itself, in the form, on the deck's page, in
+the lobby (where it can't be backed for points either) and in Odds. It says why, and "Show it anyway" shows the number with the remark. Among the results such decks stand last, by name: their order would say what the number may not. Measured: decks whose unknown cards were made blanks fell from 24% to 6% of
+their games on average, and the order among them was lost, so such a number says nothing about the deck, not even whether it is better than another. The other decks of its pod or ranking keep their
+numbers with a word that they are off, too: they play against a deck that is weaker than the real one. Watching and playing such a deck is always possible.
 ```
 python3 tools/library.py --forge ../forge            # makes the library again (1-3 minutes); says what is new, changed or lost (--diff: only says it)
 node tools/fuzz_library.mjs                          # random decks of converted cards: does one stop the engine?
@@ -198,7 +207,7 @@ node tools/test_deck.mjs; python3 tools/test_library.py
 node tools/check_added.mjs [--phone]                 # adding a deck on the built page (Playwright)
 ```
 The library is about 1.1 MB compressed and is loaded only when somebody adds a deck or has one. How far it goes (cards of 100, blanks last): Forge's four Bloomburrow
-Commander precons: Animated Army 81 exactly, 1 nearly, 18 blank; Family Matters 75, 2, 23; Squirreled Away 74, 2, 24; Peace Offering 64, 1, 35. In all four the commander is
+Commander precons: Animated Army 81 exactly, 1 nearly, 18 blank; Family Matters 74, 2, 24; Squirreled Away 74, 2, 24; Peace Offering 64, 1, 35. In all four the commander is
 one of the blanks. Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
 Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
 

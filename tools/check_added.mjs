@@ -21,7 +21,7 @@ const report = (page) => page.locator("#report").innerText(), says = async (page
 
 // nobody who adds no deck loads the library, or anything from outside but pictures
 const a = await visitor(); await a.goto(base); await ready(a);
-await a.waitForFunction(() => /400 quick games/.test(document.querySelector("#oddsnote").textContent), null, { timeout: 240000 });
+await a.waitForFunction(() => /400 quick games/.test(document.querySelector("#oddsnote").textContent), null, { timeout: 1200000 });
 assert.deepEqual(a.asked.filter((u) => /library\//.test(u)), [], "the library is loaded without need");
 await shot(a, "lobby");
 
@@ -30,7 +30,7 @@ await a.click("#roster [data-add]"); await says(a, /cards work here/); await sho
 assert.ok(await a.locator("#save").isDisabled());
 // lists to start from
 assert.equal(await a.locator("[data-list]").count(), 6);
-for (const [i, n] of (await a.locator("[data-list]").allInnerTexts()).entries()) { await a.click(`[data-list="${i}"]`); await says(a, /The list is in order/); assert.equal(await a.locator("#deckname").getAttribute("placeholder"), n); console.log(`${n}: ${(await report(a)).match(/\d+ of 100 cards work/)[0]}${/commander is one of the blanks/.test(await report(a)) ? ", the commander doesn't" : ""}`); await a.fill("#list", ""); await says(a, /cards work here/); }
+for (const [i, n] of (await a.locator("[data-list]").allInnerTexts()).entries()) { await a.click(`[data-list="${i}"]`); await says(a, /The list is in order/); assert.equal(await a.locator("#deckname").getAttribute("placeholder"), n); const t = await report(a), no = /No win rate for this deck, because it would mislead: (.*?)\. You can/.exec(t)?.[1] ?? ""; console.log(`${n}: ${t.match(/\d+ of 100 cards work/)[0]}; ${no ? `no win rate, ${no}` : "a win rate"}`); const blanks = +t.match(/(\d+) as blanks/)[1]; if (blanks > 10) assert.ok(no, n); assert.equal(await a.locator("#report [data-anyway]").count(), no ? 1 : 0); if (n === "Xyris") { assert.equal(await a.inputValue("#tierof"), "4", "the owner's word"); assert.equal(no, ""); assert.match(t, /likely better than its results/); } await a.fill("#list", ""); await says(a, /cards work here/); }
 assert.equal((await a.request.get(base + "LICENSE")).status(), 200); assert.match(await report(a), /GPL-3\.0/);
 await a.fill("#list", "Commander\n1 Hazel of the Rootbloom\n\nDeck\n1 Sol Rign\n1 Lightning Bolt\n1 Black Lotus\n2 Skullclamp\n60 Forest"); await says(a, /Outside the commander/);
 { const t = await report(a); for (const x of [/66 cards: 34 are missing|67 cards|65 cards: 35 are missing/, /“Sol Rign”/, /Lightning Bolt/, /Banned in Commander: Black Lotus/, /More than one copy of Skullclamp/]) assert.match(t, x); } await shot(a, "wrong-list", true);
@@ -47,22 +47,34 @@ await a.setInputFiles("#listfile", { name: "deck.csv", mimeType: "text/csv", buf
 await a.fill("#list", "Commander\n1 The Ur-Dragon\n\nDeck\n1 Repercussion\n1 Blasphemous Act\n97 Mountain"); await says(a, /Bracket 4 if meant as a combo/); assert.match(await report(a), /The rules allow any/);
 
 // a whole deck, saved
-await a.fill("#list", LIST); await says(a, /The list is in order/); await says(a, /as blanks/); await a.fill("#deckname", "Nuts <b>& bolts</b>"); await shot(a, "report", true);
-await a.click("#save"); await a.waitForFunction(() => /Nuts <b>/.test(document.querySelector("#decklist h1")?.textContent ?? ""), null, { timeout: 120000 }); await shot(a, "deck");
+await a.fill("#list", LIST); await says(a, /Hazel of the Rootbloom, 100 cards/); await says(a, /The list is in order/); await says(a, /as blanks/); await a.fill("#deckname", "Nuts <b>& bolts</b>"); assert.match(await report(a), /No win rate .*its commander \(Hazel of the Rootbloom\) doesn’t work here yet, and neither do \d+ other cards/); await shot(a, "report", true);
+await a.click("#report [data-anyway]"); await says(a, /show its win rate all the same/); assert.match(await report(a), /likely better than its results/); assert.equal(await a.locator("#report [data-anyway]").count(), 0); await a.reload(); await ready(a);   // (asked for in this visit only)
+await a.click("#roster [data-add]"); await a.fill("#list", LIST); await says(a, /No win rate/); await a.fill("#deckname", "Nuts <b>& bolts</b>");
+await a.click("#save"); await a.waitForFunction(() => /Nuts <b>/.test(document.querySelector("#decklist h1")?.textContent ?? ""), null, { timeout: 120000 }); assert.match(await a.locator("#decklist .why").innerText(), /its commander \(Hazel/); await shot(a, "deck");
 const kept = await a.evaluate(() => JSON.parse(localStorage.getItem("podsim.decks"))); assert.equal(kept.length, 1);
 if (a.asked.some((u) => !u.startsWith(base) && !/^https:\/\/(cards|api)\.scryfall\.(io|com)\//.test(u) && !u.startsWith("data:") && !u.startsWith("blob:"))) bad.push(`outside requests: ${a.asked.filter((u) => !u.startsWith(base) && !/scryfall|^data:/.test(u)).slice(0, 3)}`);
 
-// its odds: precons, playgroup and bracket next to each other
-await a.click('#decklist [data-do="odds"]'); await a.selectOption("#games", "500");
+// its odds: none until somebody asks for them; then precons, playgroup and bracket next to each other
+await a.click('#decklist [data-do="odds"]'); assert.ok(await a.locator("#fields").isHidden()); assert.match(await a.locator("#fieldnote").innerText(), /No win rate, because it would mislead: its commander \(Hazel/); await a.locator("#one").scrollIntoViewIfNeeded(); await shot(a, "fields-none");
+await a.click("#fieldnote [data-anyway]"); assert.ok(await a.locator("#fields").isVisible()); await a.selectOption("#games", "500");
 for (const f of ["precon", "playgroup", "tier", "any"]) { await a.click(`[data-field="${f}"]`); await a.waitForFunction(() => !document.querySelector("#run").disabled, null, { timeout: 900000 }); }
-{ const t = await a.locator("#fields").innerText(); assert.equal(t.match(/500 games against three of/g)?.length, 4, t); assert.equal(t.match(/±/g).length, 4); assert.match(await a.locator("#fieldnote").innerText(), /\d+ of Hazel’s 100 cards.*blanks/); console.log(t.replace(/\n+/g, " ")); }
+{ const t = await a.locator("#fields").innerText(); assert.equal(t.match(/500 games against three of/g)?.length, 4, t); assert.equal(t.match(/±/g).length, 4); assert.match(await a.locator("#fieldnote").innerText(), /\d+ of Hazel’s 100 cards.*don’t work here yet/); console.log(t.replace(/\n+/g, " ")); }
 await a.locator("#one").scrollIntoViewIfNeeded(); await shot(a, "fields");
 // for a deck of the page as well
 await a.click("#fielddeck button"); await a.click('.picks [data-s="sai"]'); await a.click('[data-field="precon"]'); await a.waitForFunction(() => /500 games/.test(document.querySelector("#fields").innerText) && !document.querySelector("#run").disabled, null, { timeout: 900000 }); assert.ok(await a.locator("#fieldnote").isHidden());
 
 // it is still there after a reload; a game with it, watched; its link in another browser
 await a.reload(); await ready(a); assert.equal(await a.locator("#roster .tiers:last-child [data-s]").count(), 1);
-await a.click("#roster .tiers:last-child [data-s]"); assert.match(await a.locator("#lobby .holes").innerText(), /blanks/); await shot(a, "lobby-with-it", true);
+await a.click("#roster .tiers:last-child [data-s]"); { // the seat has a reason in the place of the percentage and of the stake; the others have theirs, and a word about them
+  const seat = a.locator("#seats .mine"), text = () => seat.innerText(), holes = () => a.locator("#lobby .holes").innerText(); await a.waitForFunction(() => /400 quick games/.test(document.querySelector("#oddsnote").textContent), null, { timeout: 1200000 });
+  assert.match(await text(), /No win rate/); assert.doesNotMatch(await text(), /%|to win|Back it/); assert.equal(await a.locator("#seats .odds").count(), 3); assert.equal(await a.locator("#seats [data-back]").count(), 3); assert.match(await holes(), /^The other decks’ numbers are off too.*Hazel/); await shot(a, "lobby-with-it", true);
+  const none = (box) => a.locator(`${box} .bar`).evaluateAll((l) => l.map((x) => [/Hazel/.test(x.innerText), !!x.querySelector("output"), !!x.querySelector(".why")]));
+  const run = async (what) => { await a.evaluate(() => document.querySelector("#oddsout").replaceChildren()); await a.click(what); await a.waitForFunction(() => +(document.querySelector("#oddsout .dim")?.textContent.match(/([\d,]+) of/)?.[1] ?? 0) > 40, null, { timeout: 900000 }); await a.click("#halt").catch(() => {}); await a.waitForFunction(() => !document.querySelector("#run").disabled); };
+  await a.click("#tab-odds"); await a.click("#halt").catch(() => {}); await a.selectOption("#games", "500"); await run("#run"); let l = await none("#oddsout"); assert.equal(l.length, 4); for (const [hers, number, why] of l) assert.deepEqual([number, why], [!hers, hers]); assert.match(await a.locator("#oddsout .note").innerText(), /^The other decks’ numbers are off too/); assert.doesNotMatch(await a.locator("#oddstitle").innerText(), /Hazel wins/); await shot(a, "pod-none", true);
+  await a.selectOption("#tier", "2"); await run("#every"); l = await none("#oddsout"); assert.equal(l.filter((x) => x[0]).length, 1); for (const [hers, number, why] of l) assert.deepEqual([number, why], [!hers, hers]); await shot(a, "ranking-none", true);
+  await a.click("#oddsout [data-anyway]"); assert.ok((await none("#oddsout")).every((x) => x[1] && !x[2])); assert.match(await a.locator("#oddsout .note").innerText(), /of Hazel’s 100 cards, its commander among them, don’t work here yet.*The other decks’ numbers/);
+  await a.click("#tab-table"); assert.match(await text(), /to win/); assert.match(await text(), /Back it/); assert.match(await holes(), /of Hazel’s 100 cards/);
+}
 await a.click("#deal"); await a.waitForFunction(() => /with=/.test(location.hash) && document.querySelectorAll("#log li").length > 3, null, { timeout: 120000 });
 await a.evaluate(() => { for (let i = 0; i < 25; i++) document.querySelector("#nextturn").click(); }); await shot(a, "table");
 const link = a.url(), log = await a.locator("#log").innerText(), b = await visitor(); await b.goto(link); await b.waitForFunction(() => document.querySelectorAll("#log li").length > 3, null, { timeout: 120000 });
@@ -105,6 +117,13 @@ await a.click('[data-do="remove"]'); await a.waitForFunction(() => JSON.parse(lo
   await three.click('[data-do="remove"]'); await three.waitForFunction(() => JSON.parse(localStorage.getItem("podsim.decks")).length === 3, null, { timeout: 60000 }); assert.deepEqual(await kept(three), ["From tomorrow", "Old list", "New list"]);
   await one.click("#tab-decks"); await one.locator("#deckpick .tiers:last-child [data-s]", { hasText: "Old list" }).click(); await one.click('[data-do="edit"]'); await one.waitForFunction(() => !document.querySelector("#save").disabled); await one.fill("#deckname", "Older list"); await one.click("#save"); await one.waitForFunction(() => document.querySelector("#decklist h1")?.textContent === "Older list", null, { timeout: 120000 });
   assert.deepEqual(await kept(one), ["From tomorrow", "Older list", "New list"]); await one.context().close();
+}
+// a deck with few blanks, its commander not among them: a win rate with a remark, as ever
+{
+  const x = await visitor(); await x.goto(base); await ready(x); await x.click("#roster [data-add]"); await says(x, /cards work here/); await x.click('[data-list="4"]'); await says(x, /The list is in order/); await shot(x, "xyris", true);
+  await x.click("#save"); await x.waitForFunction(() => /Xyris/.test(document.querySelector("#decklist h1")?.textContent ?? "") && !document.querySelector("#decks").hidden, null, { timeout: 120000 }); assert.equal(await x.locator(".why").count(), 0);
+  await x.click('#decklist [data-do="odds"]'); await x.selectOption("#games", "500"); await x.click('[data-field="tier"]'); await x.waitForFunction(() => /\d\d+ games against/.test(document.querySelector("#fields").innerText), null, { timeout: 900000 }); if (!shots) await x.click("#fields [data-halt]").catch(() => {}); await x.waitForFunction(() => !document.querySelector("#run").disabled, null, { timeout: 1200000 });
+  assert.match(await x.locator("#fields").innerText(), /%/); assert.match(await x.locator("#fieldnote").innerText(), /^\d+ of Xyris’s 100 cards don’t work here yet: the deck is likely better than its result\.$/); assert.equal(await x.inputValue("#ftier"), "4"); await x.locator("#one").scrollIntoViewIfNeeded(); await shot(x, "xyris-fields"); await x.context().close();
 }
 // old links go on working
 const d = await visitor(); await d.goto(`${base}#pod=sai,wort,brago,giada&seed=5`); await d.waitForFunction(() => document.querySelectorAll("#log li").length > 3, null, { timeout: 120000 }); assert.ok(!d.asked.some((u) => /library\//.test(u)));

@@ -216,6 +216,9 @@ pub struct F {
     pub kin: bool,
     /// asks for nothing but types, subtypes, whose it is and "other" (`Game::fits_at`)
     pub plain: bool,
+    // --- axonil
+    /// has a colour of its controller's commander (what a Heraldic Banner names)
+    pub led_color: bool,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -294,6 +297,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             "fresh" => f.fresh = true,
             "drowns" => f.drowns = true,
             "kin" => f.kin = true,
+            // --- axonil
+            "led_color" => f.led_color = true,
             _ => {
                 let cmp = |k: &str| -> Option<Result<(i32, i32), String>> {
                     let r = t.strip_prefix(k)?;
@@ -460,6 +465,12 @@ pub enum Num {
     // --- sephiroth
     /// different creatures that you declared as attackers this turn
     Raiders,
+    // --- axonil
+    /// this turn: noncombat damage dealt to your opponents, by whomever / noncombat damage that red sources of yours have dealt / life that your
+    /// opponents have lost
+    Scorched,
+    Seared,
+    OppsLost,
     // --- end
 }
 impl Default for Num {
@@ -539,6 +550,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "vanished" => Num::Vanished,
         // --- sephiroth
         "raiders" => Num::Raiders,
+        // --- axonil
+        "scorched" => Num::Scorched, "seared" => Num::Seared, "opps_lost" => Num::OppsLost,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -700,6 +713,9 @@ pub enum Cond {
     // --- vren
     /// "it" has the number that was chosen for the source as its mana value, power or toughness
     HasNumber,
+    // --- axonil
+    /// (a spell being cast) no mana was spent on it
+    Unpaid,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -773,6 +789,8 @@ impl TryFrom<String> for Cond {
             "second_card" => Cond::SecondCard, "no_cost" => Cond::NoCost, "into_yours" => Cond::IntoYours, "second_spell" => Cond::SecondSpell, "that_more_lands" => Cond::ThatMoreLands, "after_combat" => Cond::AfterCombat,
             // --- vren
             "has_number" => Cond::HasNumber,
+            // --- axonil
+            "unpaid" => Cond::Unpaid,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1715,6 +1733,27 @@ pub enum Fx {
     NextHaste,
     /// exile the graveyards of any number of players
     EmptyGraves,
+    // --- axonil
+    /// It returns from the graveyard to the battlefield tapped as its other side, this token (Ojer Axonil).
+    Reborn { name: String },
+    /// ... and transforms back.
+    TurnBack,
+    /// "You may exile that many cards from the top of your library. You may play them this turn."
+    Kindle,
+    /// Exile the top card; it can be played as long as it is exiled with this / the cards still exiled with it go to the graveyard, and it deals
+    /// that much damage to each opponent (Valakut Exploration).
+    Stoke,
+    Erupt,
+    /// Exile the top n cards, one of them can be played until the end of your next turn.
+    Sift { n: i32 },
+    /// Target enchantment deals damage equal to its mana value to its controller, unless they sacrifice it.
+    Bane,
+    /// Exile the top card, playable this turn; your commander gets +X/+0 until end of turn, X its mana value.
+    Brawl,
+    /// Your opponents can't gain life this turn.
+    Parch,
+    /// You may exile target land you control: lands with its name make one more (Extraplanar Lens).
+    Imprison,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -1886,6 +1925,10 @@ pub enum Ev {
     // --- vren
     /// (put on the stack by `goes_to_head`) this permanent exiled a creature instead of letting it die ("when you do")
     Hunted,
+    // --- axonil
+    /// a source has dealt n noncombat damage to an opponent of its controller (it: the source) / a postcombat main phase of yours begins
+    Burnt,
+    Main2,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -2147,6 +2190,10 @@ pub struct Equip {
     /// what it is attached to can't be blocked as long as its power is this or less
     #[serde(default)]
     pub sly: Option<i32>,
+    // --- axonil
+    /// keywords while what it is attached to is legendary
+    #[serde(default)]
+    pub legend_kw: Kw,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -2739,6 +2786,22 @@ pub struct Rules {
     pub storied: bool,
     /// its "miracle" trigger is "whenever cards are put into exile from your library or graveyard" (`Game::hoarded`)
     pub hoards: bool,
+    // --- axonil
+    /// red sources of its controller deal noncombat damage equal to its power to opponents if it would be less (`Game::raised`)
+    pub amplify: bool,
+    /// whoever taps a matching land for mana is dealt 1 damage
+    pub barbs: Option<Filter>,
+    /// players can't gain life
+    pub no_gain: bool,
+    /// {1}, {T}: one mana, and a commander that it is spent on enters with +1/+1 counters (Opal Palace)
+    pub palace: bool,
+    /// so much generic mana more, unless it is cast for its other cost ("pay 5 life or pay {2}")
+    pub surcharge: i32,
+    /// some filter of it asks for modified creatures
+    #[serde(skip)]
+    pub asks_modified: bool,
+    /// for the pilot: how often in a round this deals damage to each opponent, as a rule
+    pub burns: f32,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -3058,6 +3121,11 @@ pub struct Any {
     // --- hermes
     /// Mirrorform (src/mirror.rs)
     pub mirror: bool,
+    // --- axonil
+    /// one of the rules of src/axonil.rs that has to be looked for
+    pub burn: bool,
+    /// something asks for modified creatures (`modify`)
+    pub modified: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -3104,6 +3172,9 @@ impl std::ops::BitOrAssign for Any {
         self.cells |= o.cells;
         // --- hermes
         self.mirror |= o.mirror;
+        // --- axonil
+        self.burn |= o.burn;
+        self.modified |= o.modified;
     }
 }
 impl Any {
@@ -3139,8 +3210,17 @@ impl Any {
             cells: cells(c),
             // --- hermes
             mirror: matches!(c.r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::AllBecome])),
+            // --- axonil
+            burn: burns(c), modified: c.r.asks_modified,
         }
     }
+}
+// --- axonil
+fn burns(c: &Card) -> bool {
+    let r = &c.r;
+    r.amplify || r.barbs.is_some() || r.no_gain || r.palace || matches!(r.less_self, Some(Num::Scorched)) || r.equip.as_ref().is_some_and(|e| e.legend_kw.0 != 0)
+        || r.trig.iter().any(|t| matches!(t.on, Ev::Burnt | Ev::Main2) || matches!(t.cond, Some(Cond::Unpaid)) || t.fx.iter().any(|f| matches!(f, Fx::Stoke | Fx::Bane | Fx::Imprison | Fx::Brawl)))
+        || r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Parch)))
 }
 
 // --- sephiroth
@@ -3235,6 +3315,8 @@ impl Db {
         let mut rules: HashMap<String, Rules> = HashMap::new();
         for (n, v) in &map.cards {
             rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
+            // --- axonil
+            if v.to_string().contains(" modified") { rules.get_mut(n).unwrap().asks_modified = true }
         }
         if too_many() { return Err("more than 128 subtypes in filters".into()) }
         // Cards from elsewhere: what can't be read does nothing, and says so.
@@ -3246,8 +3328,9 @@ impl Db {
             }
             for (n, v) in w.cards {
                 if rules.contains_key(&n) { continue }
+                let modified = v.to_string().contains(" modified");
                 let r = serde_json::from_value(v).map_err(|e| e.to_string());
-                let r = if too_many() { Err("the loaded decks name too many creature types".into()) } else { r.and_then(|r| lacks(&r, &map.tokens).map_or(Ok(r), Err)) };
+                let r = if too_many() { Err("the loaded decks name too many creature types".into()) } else { r.and_then(|r| lacks(&r, &map.tokens).map_or(Ok(r), Err)) }.map(|mut r| { r.asks_modified |= modified; r });
                 rules.insert(n, r.unwrap_or_else(|e| Rules { blank: true, note: e, ..Default::default() }));
             }
         }
@@ -3536,6 +3619,8 @@ fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Re
             Fx::HomeThen { then } => check_names(has, card, vec![then])?,
             // --- sephiroth
             Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => check_names(has, card, vec![fx])?,
+            // --- axonil
+            Fx::Reborn { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_names(has, card, vec![then, other])?,
             _ => {}
         }

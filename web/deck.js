@@ -80,7 +80,7 @@ function table(text) {
 const KIND = /^(deck|decklist|main|main ?board|main ?deck|the \d+|creatures?|artifacts?|enchantments?|instants?|sorcer(y|ies)|planeswalkers?|battles?|lands?|basic lands?|nonbasic lands?|spells?|other( spells)?|companions?)$/i;
 /** The lines of a list: {name (of the deck), lines: [{n, name, lead, out, block}], odd: [lines that say nothing]}. `known`: the card of this name, or nothing. */
 export function read(text, known = () => false) {
-  const lines = [], odd = []; let name = "", part = "", block = 0, about = false, fresh = true;
+  const lines = [], odd = []; let name = "", bracket = 0, part = "", block = 0, about = false, fresh = true;
   text = text.replace(/^\uFEFF/, "").slice(0, 200000);
   // the file of Magic Online (.dek)
   if (/<Cards\s/.test(text)) {
@@ -95,6 +95,7 @@ export function read(text, known = () => false) {
     if (!s) { block++; fresh = true; about = false; if (part === "lead" && lines.at(-1)?.lead) part = ""; continue; }
     if (/^about$/i.test(s)) { about = true; continue; }
     let m = s.match(/^name\s*=\s*(.+)$/i) ?? (about ? s.match(/^name\s+(.+)$/i) : null); if (m) { name = m[1].trim(); continue; }
+    if ((m = s.match(/^bracket\s*[=:]\s*([1-5])$/i))) { bracket = +m[1]; continue; }
     if (part === "metadata" && /^\w+\s*=/.test(s)) continue;
     // headings: "Commander", "[Main]", "Creatures (25)", "// Sideboard", "## Lands", "SIDEBOARD:"
     const h = s.replace(/^(\/\/|#+)\s*/, "").replace(/^\[(.*)\]$/, "$1").replace(/^[*_=-]+\s*|\s*[*_=-]+$/g, "").replace(/\s*[[(]?\d+( cards?)?[)\]]?\s*:?$/i, "").replace(/\s*:$/, "").trim(), bare = !/^\d/.test(s) && !/^SB:/i.test(s);
@@ -125,7 +126,7 @@ export function read(text, known = () => false) {
     fresh = false;
     lines.push({ n, name: t, lead, out, side, block: out ? "side" : block });
   }
-  return { name, lines, odd };
+  return { name, bracket, lines, odd };
 }
 
 const partners = (a, b) => {
@@ -134,7 +135,7 @@ const partners = (a, b) => {
 };
 const and = (l) => l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0] ?? "";
 const some = (l, k = 6) => l.length > k ? `${l.slice(0, k).join(", ")} and ${l.length - k} more` : and(l);
-/** Reads a list: {name, commander, partner, cards: {name: n}, size, leads: [who could be the commander], problems: [{text, stop}], unknown, left, odd, colors, exact, near, blank}.
+/** Reads a list: {name, commander, partner, cards: {name: n}, size, leads: [who could be the commander], problems: [{text, stop}], unknown, left, odd, colors, exact, near, blank, bracket: what the list itself says, or 0}.
  *  `commander`: ["name", "partner"] chosen by a person. A problem with `stop` has to be solved before the deck can play. */
 export function build(lib, text, { commander = null, name = "" } = {}) {
   const r = read(text, (s) => lib.find(s)), problems = [], unknown = [], say = (text, stop = false) => problems.push({ text, stop });
@@ -176,8 +177,19 @@ export function build(lib, text, { commander = null, name = "" } = {}) {
   if (out.length) say(`Outside the commander’s colours (${colors ? and([...colors].map((c) => COLORS[c])) : "none"}): ${some(out)}.`);
   const ban = names.filter((n) => lib.banned.has(n)); if (ban.length) say(`Banned in Commander: ${some(ban)}.`);
   const count = (s) => names.filter((n) => C(n).state === s), copies = (l) => l.reduce((a, n) => a + (cards[n] ?? 0) + (chosen.slice(0, 2).includes(n) ? 1 : 0), 0), list = (s) => { const l = count(s); return { n: copies(l), cards: l.map((n) => ({ name: n, why: C(n).why })) }; };
-  return { name: name || r.name || (lead ? chosen.slice(0, 2).map((n) => n.split(/, | of /)[0]).join(" & ") : ""), commander: lead, partner: second, guess, cards, size, leads: [...new Set([...chosen, ...names.filter(can)])], problems, unknown, left, odd: r.odd, colors,
+  return { name: name || r.name || (lead ? chosen.slice(0, 2).map((n) => n.split(/, | of /)[0]).join(" & ") : ""), commander: lead, partner: second, guess, cards, size, leads: [...new Set([...chosen, ...names.filter(can)])], problems, unknown, left, odd: r.odd, colors, bracket: r.bracket ?? 0,
     hollow: chosen.slice(0, 2).filter((n) => C(n).state === "blank"), exact: list("exact"), near: list("near"), blank: list("blank"), stop: problems.some((p) => p.stop) };
+}
+
+/** More blanks than this, and a deck gets no win rate. */
+export const MOST_BLANKS = 10;
+/** Why the page gives no win rate for this deck by itself, in words, or "": its commander is a blank, or too many cards are. Such decks won 6% where the whole ones won 24%, and not even
+ *  their order was the same. The only place that decides it. `d`: what `build` gives, or a deck of the page ({commander, partner, size, hollow, blanks}); one without blanks is never meant. */
+export function misleads(d) {
+  const n = (d.blanks ?? d.blank)?.n ?? 0, l = d.hollow ?? [], more = n - l.length;
+  if (!l.length && n <= MOST_BLANKS) return "";
+  if (!l.length) return `${n} of its ${d.size} cards don’t work here yet`;
+  return `${l.length > 1 ? `its commanders (${and(l)}) don’t` : `${d.partner ? "one of its commanders" : "its commander"} (${l[0]}) doesn’t`} work here yet${more > 0 ? `, and neither do${more > 1 ? "" : "es"} ${more} other card${more > 1 ? "s" : ""}` : ""}`;
 }
 
 /** The creature type that most of the deck's creatures have: for cards that say "choose a creature type". */

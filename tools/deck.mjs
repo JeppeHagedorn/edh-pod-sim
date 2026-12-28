@@ -2,7 +2,7 @@
 // What the page says about a pasted list, and the deck file for the engine: podsim run my.json,sai,wort,giada
 // --fill: what stands in for the cards that don't work yet (web/deck.js, `fillers`)
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
-import { FILLS, Library, build, demands, file, fillers } from "../web/deck.js";
+import { FILLS, Library, build, demands, file, fillers, misleads } from "../web/deck.js";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 export const library = () => new Library({
   works: json("data/library/works.json"), blanks: json("data/library/blanks.json"), names: json("data/library/names.json"), combos: json("data/library/combos.json"), oracle: json("data/oracle.json"), brackets: json("data/brackets.json"),
@@ -19,6 +19,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   if (d.commander) {
     const r = demands(lib, d);
     console.log(`works exactly: ${d.exact.n}; nearly: ${d.near.n}; as blanks: ${d.blank.n} | bracket ${r.floor} or more by the rules alone${r.why.map((w) => `; ${w}`).join("")}`);
+    if (d.bracket) console.log(`the list itself says bracket ${d.bracket}`);
+    if (misleads(d)) console.log(`the page gives no win rate, it would mislead: ${misleads(d)}`);
     for (const x of r.ask) console.log(`  ? ${x}`);
     if (!process.argv.includes("--short")) for (const [l, t] of [[d.near, "~"], [d.blank, "-"]]) for (const c of l.cards) console.log(`  ${t} ${c.name}: ${c.why}`);
   }

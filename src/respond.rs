@@ -101,13 +101,13 @@ impl Game {
             let Action::Cast(From::Hand(h), _) = a else {
                 let (price, by) = (self.price(a), self.source_card(a));
                 self.act(q, a);
-                if self.over { return None }
+                if self.over || !self.pl[q as usize].alive { return None }
                 if self.buys_off(p, price, by) { continue }
                 return Some(true)
             };
             let k = self.pl[q as usize].hand[h];
             self.act(q, a);
-            if self.over { return None }
+            if self.over || !self.pl[q as usize].alive { return None }
             if !self.fizzled && self.veil_answers(p, k) { continue }
             if !self.fizzled && self.summer_answers(p) { return Some(false) }
             if !self.fizzled && !self.pays_off(q, k, p) { return Some(true) }
@@ -145,7 +145,7 @@ impl Game {
     pub(crate) fn own_window(&mut self, p: u8, waits: bool, goes: bool, aimed: bool) {
         if self.depth > 0 || self.over || waits && self.queue.is_empty() || self.split_second() { return }
         let asks = self.is_human(p);
-        if !asks && (!waits || self.active != p || self.person() == Some(p) || !self.any.aims || !self.seizes(p)) { return }
+        if !asks && (!waits || self.active != p || self.person() == Some(p) || (!self.any.aims || !self.seizes(p)) && !(self.any.burn && self.untaps_itself(p))) { return }
         let below = if waits { std::mem::take(&mut self.queue) } else { vec![] };
         let (sacked, fizzled) = (self.sacked.clone(), self.fizzled);
         for _ in 0..20 {
@@ -696,7 +696,7 @@ impl Game {
                 if v.iter().any(opens) { v } else { vec![] }
             }, |g, acts| {
                 let mut r = g.ranked(p, g.brief(p, acts).into_iter().filter(|&a| !g.later_card(p, a) && g.patience(p, a).is_none()).collect());
-                if !last { g.save_for_end_step(p, &mut r, 0.05) }
+                if !last { g.save_for_end_step(p, &mut r, 0.05); g.hold_back(p, &mut r) }
                 r.first().filter(|r| r.0 > 0.05).map_or(Action::Pass, |r| r.1)
             });
             let Some(a) = a else { return };

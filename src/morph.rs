@@ -205,7 +205,7 @@ impl Game {
         }
     }
     /// The targets a pilot tries (`aims`), and its own best enter trigger once more, if the mana for casting it again is there.
-    fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
+    pub(super) fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
         if matches!(fx[..], [Fx::AllBecome]) { return (self.reflections(c.ctrl), None) }
         let mut few = self.aims(f, own, c);
         let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(c.ctrl, f, c) } else { None };
@@ -213,7 +213,7 @@ impl Game {
         (few, again)
     }
     /// A trial of `Fx::Aim` with this target.
-    fn aim_trial(&mut self, id: u32, fx: &'static [Fx], c: &Ctx, again: Option<(u32, CardId)>) {
+    pub(super) fn aim_trial(&mut self, id: u32, fx: &'static [Fx], c: &Ctx, again: Option<(u32, CardId)>) {
         let Some(i) = self.idx(id) else { return };
         let me = c.ctrl;
         let mut c = Ctx { it: self.view(i), ..Game::again(c) };
@@ -370,7 +370,7 @@ impl Game {
             if let Some(n) = unless {
                 // casting it can change the price (a Bird for a noncreature spell)
                 let mut g = self.probe();
-                g.on_cast(g.card_view(h[k], q), q, 0);
+                g.on_cast(g.card_view(h[k], q), q, 0, false);
                 g.settle();
                 if self.can_pay(p, &g.tax(q, h[k], n), None, 0) { return None }
             }
@@ -391,6 +391,8 @@ impl Game {
             if self.def(k).r.or_hand && self.hand_for_it(p, k) { (self.countered_by, self.rebuffed, self.delayed) = (None, false, 0); return true }
             let Some(n) = unless else { return false };
             let cost = self.tax(q, k, n);
+            // --- axonil (lands that hurt: not for more life than the spell is worth)
+            if self.barbed > 0 && !self.is_human(p) && self.toll_worth(p, &cost, None) > self.stack.last().map_or(0.0, |s| s.mv as f32 + 2.0) { return false }
             if !self.can_pay(p, &cost, None, 0) || self.is_human(p) && !self.choose_may(p, &format!("Pay {} so that your spell isn't countered?", cost.g), Some(k), |_| true) { return false }
             say!(self, "    {} pays {}", self.name(p), cost.g);
             self.pay(p, &cost, None, 0);

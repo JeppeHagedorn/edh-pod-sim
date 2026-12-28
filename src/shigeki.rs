@@ -211,6 +211,7 @@ impl Game {
         for s in self.sources(p, None, 0) {
             if s.filter.is_some() { continue }
             self.bf[s.i].tapped = true;
+            self.prick(p, s.i);
             self.pl[p as usize].pool[if s.mask & 16 != 0 { 4 } else { 5 }] += s.n;
             if s.sac { gone.push(self.bf[s.i].id) }
         }
@@ -1284,6 +1285,7 @@ impl Game {
         for s in self.sources(p, None, 0) {
             if self.bf[s.i].types & LAND == 0 || s.filter.is_some() || s.life > 0 || !self.fits_at(f, s.i, p, c.src.id) { continue }
             self.bf[s.i].tapped = true;
+            self.prick(p, s.i);
             self.pl[p as usize].pool[if s.mask & 16 != 0 { 4 } else { 5 }] += s.n;
         }
     }

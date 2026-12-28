@@ -1,6 +1,6 @@
 // Decks that somebody adds to the page: a pasted list, looked up in the library (web/deck.js), kept in this browser, shared as a link that holds the deck itself.
-export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, tile, pack, unpack, toast, changed, open, shortOf }) {
-  const { Library, build, demands, file, listed, slug: slugOf, key } = deck;
+export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, tile, pack, unpack, toast, bare, anyway, changed, open, shortOf }) {
+  const { Library, build, demands, file, listed, misleads, slug: slugOf, key } = deck;
   let lib = null, loading = null, editing = null, now = null, chosen = null, timer = 0, bracket = 0;
   /** The library, loaded when it is first needed. */
   const load = () => loading ??= (async () => {
@@ -111,15 +111,16 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
     const html = !d.leads.length ? "" : `<label>Commander <select id="lead">${d.commander ? "" : `<option value="">choose one</option>`}${opt(d.leads, d.commander)}</select></label>${two.length || d.partner ? `<label>and <select id="lead2"><option value="">nobody</option>${opt([...new Set([d.partner, ...two].filter(Boolean))], d.partner)}</select></label>` : ""}${d.guess ? `<span class="dim">Our guess: the list doesn’t say.</span>` : ""}`;
     if ($("#leads").innerHTML !== html) $("#leads").innerHTML = html;
     if (!d.commander) { el.innerHTML = wrong(d); return; }
-    const r = demands(lib, d), n = d.exact.n + d.near.n + d.blank.n, pct = (x) => `${100 * x / n}%`; bracket = Math.max(bracket || 2, 1);
+    const r = demands(lib, d), n = d.exact.n + d.near.n + d.blank.n, pct = (x) => `${100 * x / n}%`, no = misleads(d), s = slugOf(d), tier = bracket || d.bracket || 2;
     el.innerHTML = `${wrong(d)}
       <section><h2>${n - d.blank.n} of ${n} cards work</h2>
       <div class="cover" role="img" aria-label="${d.exact.n} work exactly, ${d.near.n} nearly, ${d.blank.n} are blanks"><i style="width:${pct(d.exact.n)}"></i><i style="width:${pct(d.near.n)}"></i><i style="width:${pct(d.blank.n)}"></i></div>
       <p class="key"><span><i></i>${d.exact.n} exactly</span><span><i></i>${d.near.n} nearly</span><span><i></i>${d.blank.n} as blanks</span></p>
-      ${d.blank.n ? `<p>${d.hollow.length ? `<b>${esc(hollow(d))}</b>, so this deck plays without its plan. ` : ""}Blanks keep their cost; lands and mana rocks make their mana, creatures are bodies with keywords and a size that fits their cost, everything else does nothing. The deck is likely better than its results here.</p><details${d.blank.cards.length < 9 ? " open" : ""}><summary>The blanks, and why</summary><ul>${names(d.blank.cards)}</ul></details>` : ""}
+      ${no && !bare.has(s) ? `<p class="why"><b>No win rate</b> for this deck, because it would mislead: ${esc(no)}. You can still watch it and play it. ${anyway(s)}</p>` : ""}
+      ${d.blank.n ? `<p>${no && !bare.has(s) ? "" : `${no ? "The lobby and Odds will show its win rate all the same. " : ""}${d.hollow.length ? `<b>${esc(hollow(d))}</b>, so this deck plays without its plan. ` : ""}`}Blanks keep their cost; lands and mana rocks make their mana, creatures are bodies with keywords and a size that fits their cost, everything else does nothing.${no && !bare.has(s) ? "" : " The deck is likely better than its results here."}</p><details${d.blank.cards.length < 9 ? " open" : ""}><summary>The blanks, and why</summary><ul>${names(d.blank.cards)}</ul></details>` : ""}
       ${d.near.n ? `<details><summary>Where the others differ</summary><ul>${names(d.near.cards)}</ul></details>` : ""}</section>
       <section><h2>Bracket</h2><p>${r.floor > 1 ? `The rules demand ${r.floor} or more: ${esc(r.why.join("; "))}.` : "The rules allow any."}${r.ask.length ? ` ${esc(`${r.ask[0][0].toUpperCase()}${r.ask.join("; ").slice(1)}`)}.` : ""}</p>
-      <label>It plays in <select id="tierof">${Object.values(BR).map((b) => `<option value="${b.n}"${b.n < r.floor ? " disabled" : ""}${b.n === Math.max(bracket, r.floor) ? " selected" : ""}>${b.n}, ${esc(b.name)}</option>`).join("")}</select></label></section>`;
+      <label>It plays in <select id="tierof">${Object.values(BR).map((b) => `<option value="${b.n}"${b.n < r.floor ? " disabled" : ""}${b.n === Math.max(tier, r.floor) ? " selected" : ""}>${b.n}, ${esc(b.name)}</option>`).join("")}</select></label>${d.bracket && !bracket ? `<p class="dim">The list itself says ${d.bracket}.</p>` : ""}</section>`;
     $("#save").disabled = d.stop;
   }
   function wrong(d) {
@@ -137,7 +138,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
     if (e.target.id === "listfile" && e.target.files[0]) e.target.files[0].text().then((t) => { chosen = null; box().value = t; e.target.value = ""; look(); });
   });
   form.addEventListener("click", (e) => {
-    const l = e.target.closest("[data-list]"); if (l) { chosen = null; box().value = site.lists[l.dataset.list].text; look(); return; }
+    const l = e.target.closest("[data-list]"); if (l) { chosen = null; bracket = 0; box().value = site.lists[l.dataset.list].text; look(); return; }
     const b = e.target.closest("[data-was]"); if (!b) return;
     box().value = box().value.split("\n").map((l) => l.replace(b.dataset.was, () => b.dataset.is)).join("\n"); look();
   });
@@ -159,7 +160,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
     load, all, pictures, packed, files: () => [...files],
     add: () => start(),
     edit: (s) => load().then(() => start(listed(D[s]), s, D[s])),
-    hollow, keep: (s) => { D[s].guest = false; put(s); pictures(s); },
+    hollow, look, keep: (s) => { D[s].guest = false; put(s); pictures(s); },
     remove: (s) => { keep(stored().filter((r) => !isIn(r, s))); delete D[s]; files.delete(s); as.delete(s); call(); },
     /** A link that holds a deck: the form with it, or the deck itself if it is here already. */
     async offer(x) { await load(); const r = await unpacked(x), d = build(lib, listed(r), { commander: [r.commander, r.partner] }), s = slugOf(d); if (D[s]) return s; start(listed(r), null, r); return null; },

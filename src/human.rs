@@ -849,6 +849,17 @@ impl Game {
             Fx::Chain => "exile the top card, you may play it".into(),
             Fx::NextHaste => "your next creature spell this turn has haste".into(),
             Fx::EmptyGraves => "exile graveyards".into(),
+            // --- axonil
+            Fx::Reborn { name } => format!("return it to the battlefield tapped as {name}"),
+            Fx::TurnBack => "transform it".into(),
+            Fx::Kindle => "you may exile that many cards from the top of your library and play them this turn".into(),
+            Fx::Stoke => "exile the top card of your library, you may play it".into(),
+            Fx::Erupt => "the cards exiled with it go to the graveyard, and it deals that much damage to each opponent".into(),
+            Fx::Sift { n } => format!("exile the top {n} cards and choose one to play"),
+            Fx::Bane => "an enchantment hurts its controller, unless it is sacrificed".into(),
+            Fx::Brawl => "exile the top card, your commander gets its mana value as power".into(),
+            Fx::Parch => "your opponents can't gain life this turn".into(),
+            Fx::Imprison => "exile a land of yours: lands with its name make one more mana".into(),
             Fx::TwoDraw => "two players draw a card".into(),
             Fx::LookAndSteal { .. } => "look at the top cards and take one".into(),
             Fx::StealCards { .. } => "take cards from the library".into(),
@@ -1031,7 +1042,8 @@ impl Game {
         if let Some(h) = &mut self.human { h.moved.clear() }
         while let Some(a) = self.human_act(p, when, "", None, |g| g.main_acts(p), |g, acts| {
             let best = match g.pick_land(p) {
-                Some(f) => Action::Land(f),
+                // --- axonil
+                Some(f) => g.heat_first(p, f).filter(|h| acts.iter().any(|a| a == h || a.cast().zip(h.cast()).is_some_and(|(x, y)| x.0 == y.0))).unwrap_or(Action::Land(f)),
                 None => {
                     // (the pilot's hint: of what it would try itself)
                     let few = g.actions_of(p, false, false);
@@ -1069,12 +1081,24 @@ impl Game {
         if let Some(a) = self.silence_first(p) { if acts.contains(&a) { return Some(a) } }
         // the last steps of a combo that wins
         if let Some((a, true)) = self.last_steps(p) { if acts.contains(&a) { return Some(a) } }
+        // --- axonil (the deck's own plan: him before the land that burns, whole lines of burning, the Temple turned back)
+        let burns = self.any.burn && self.led_by_heat(p);
+        let all = if burns { self.main_acts(p) } else { vec![] };
+        let offered = |acts: &[Action], a: Action| acts.iter().copied().find(|&b| b == a || a.cast().zip(b.cast()).is_some_and(|(x, y)| x.0 == y.0 && self.from_card(p, x.0).is_some_and(|c| !self.def(c).r.has_choice() && self.def(c).r.kicker.is_none())));
+        if burns { if let Some(a) = self.awaken(p).and_then(|a| offered(&all, a)) { return Some(a) } }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
         if self.any.aims { self.keep_loot(p, &mut r) }
         self.save_for_end_step(p, &mut r, 0.05);
         // --- vren
         r.retain(|x| !self.tribute_waits(p, x.1));
+        // --- axonil
+        if burns {
+            self.after_him(p, &mut r);
+            self.hold_back(p, &mut r);
+            self.pings_last(p, &mut r, 0.05);
+            if let Some(a) = self.fury(p, &r).and_then(|a| offered(&all, a)) { return Some(a) }
+        }
         let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
         // (against the last opponent some decks' pilots look further ahead)
         let a = self.duel_hint(p).map_or(a, |s| self.main_by(p, s, false, &r, a));

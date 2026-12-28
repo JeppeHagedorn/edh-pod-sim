@@ -73,5 +73,5 @@
 "Rotisserie Elemental": {"trig": [{"on": "hit_self", "do": [{"do": "charge"}, {"do": "sac_self_then", "then": [{"do": "impulse", "n": "src.charge + 1", "until": "eot"}]}]}], "value": 1.2},
 "Scholar of New Horizons": {"counters": 1, "act": [{"tap": true, "uncount": true, "or_attack": true, "do": [{"do": "fetch_or_hand", "f": "Plains"}]}], "value": 2.2},
 "Summon: Brynhildr": {"in_order": true, "chapters": [[{"do": "chain"}], [{"do": "next_haste"}], [{"do": "next_haste"}]], "value": 0.5},
-"Thundering Raiju": {"trig": [{"on": "attack_self", "do": [{"do": "mark", "f": "creature you", "fx": [{"do": "counters", "to": "it"}, {"do": "damage", "n": "#creature you other modified", "to": "opps"}]}]}], "value": 2.5}
+"Thundering Raiju": {"trig": [{"on": "attack_self", "do": [{"do": "mark", "f": "creature you", "fx": [{"do": "counters", "to": "it"}, {"do": "damage", "n": "#creature you other modified", "to": "opps"}]}]}], "burns": 0.7, "value": 2.5}
 }, "combos": []}

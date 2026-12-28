@@ -640,7 +640,9 @@ impl Game {
                 let n = self.num(n, c);
                 let of: Vec<u8> = self.opps(me).into_iter().filter(|&q| !self.has(q, |r| r.player_hexproof) && self.volley_at.is_none_or(|v| v == (me, q))).collect();
                 let title = self.titled(me, || if *loss { format!("Which player loses {n} life?") } else { format!("Deal {n} damage to which player?") });
-                let best = self.choose_player(me, &title, Some(c.src.card), &of, |g| {
+                // --- axonil (Bolt Bend has chosen)
+                let given = self.force.filter(|t| t & PLAYER != 0).map(|t| (t & !PLAYER) as u8);
+                let best = if given.is_some() { given } else { self.choose_player(me, &title, Some(c.src.card), &of, |g| {
                     let w = g.weights(me);
                     let worth = |q: u8| {
                         let l = g.pl[q as usize].life;
@@ -648,7 +650,7 @@ impl Game {
                         v + w[q as usize] * (100.0 / (l.max(1) as f32).sqrt())
                     };
                     of.iter().copied().max_by(|&a, &b| worth(a).total_cmp(&worth(b)))
-                });
+                }) };
                 match best {
                     Some(q) => {
                         say!(self, "    {n} {} {}", if *loss { "life lost by" } else { "damage to" }, self.name(q));

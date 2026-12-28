@@ -1,4 +1,5 @@
 Name = Xyris
+Bracket = 4
 
 Commander
 1 Xyris, the Writhing Storm
