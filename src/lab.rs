@@ -71,7 +71,7 @@ pub fn run(cmd: &str, list: &str, opt: &dyn Fn(&str, &str) -> String, has: &dyn 
     let next = AtomicU64::new(0);
     std::thread::scope(|s| {
         for _ in 0..threads {
-            s.spawn(|| loop {
+            std::thread::Builder::new().stack_size(podsim::STACK).spawn_scoped(s, || loop {
                 let i = next.fetch_add(1, Ordering::Relaxed);
                 if i >= n { return }
                 let seed = seed + i;
@@ -129,7 +129,7 @@ pub fn run(cmd: &str, list: &str, opt: &dyn Fn(&str, &str) -> String, has: &dyn 
                 let mut o = out.lock().unwrap();
                 for l in lines { let _ = writeln!(o, "{l}"); }
                 let _ = o.flush();
-            });
+            }).unwrap();
         }
     });
     Ok(())

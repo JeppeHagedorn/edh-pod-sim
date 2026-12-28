@@ -9,7 +9,6 @@
 "Soldier 1/1": {"type": "Creature — Soldier", "pt": [1, 1], "colors": "W"}
 },
 "cards": {
-"Agate Instigator": {"trig": [{"on": "enter_self", "if": "x >= 1", "do": [{"do": "offspring"}]}, {"on": "enter", "f": "creature other you", "do": [{"do": "damage", "n": 1, "to": "opps"}]}], "kicker": "{1}{R}"},
 "Arthur, Marigold Knight": {"trig": [{"on": "attack_self", "if": "attackers >= 2", "do": [{"do": "watch", "fx": [{"do": "sight", "n": 6, "f": "creature", "to": "battlefield", "tapped": true, "attacking": true, "rest": "bottom"}]}, {"do": "if", "c": "did", "then": [{"do": "bounce_after_combat"}]}]}], "value": 2.5},
 "Blade Splicer": {"trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Phyrexian Golem 3/3"}]}], "stat": [{"f": "creature Golem you", "kw": "first_strike"}]},
 "Boros Signet": {"mana": [{"n": 2, "c": "RW", "each": true, "filter": "{1}"}]},

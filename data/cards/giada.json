@@ -73,7 +73,7 @@
 "Valorous Stance": {"protect": "indestructible", "spell": [{"do": "remove", "how": "destroy", "to": "creature opp toughness>=4"}]},
 "Vanguard Seraph": {"trig": [{"on": "gain_life", "if": "that_is_you", "once": true, "do": [{"do": "surveil", "n": 1}]}], "value": 1},
 "Youthful Valkyrie": {"trig": [{"on": "enter", "f": "Angel creature you other", "do": [{"do": "counters"}]}]},
-"Heraldic Banner": {"mana": [{"n": 1, "c": "any"}], "stat": [{"f": "white creature you", "p": 1}], "play": "always names the commander's colour", "value": 0.0},
+"Heraldic Banner": {"mana": [{"n": 1, "c": "any"}], "stat": [{"f": "led_color creature you", "p": 1}], "play": "always names the commander's colour", "value": 0.0},
 "Marble Diamond": {"tapped": true, "mana": [{"n": 1, "c": "W"}]},
 "Radiant Fountain": {"mana": [{"n": 1, "c": "C"}], "trig": [{"on": "enter_self", "do": [{"do": "life", "n": 2}]}]},
 "Secluded Steppe": {"tapped": true, "mana": [{"n": 1, "c": "W"}], "cycle": "{W}"},

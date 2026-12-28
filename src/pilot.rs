@@ -166,6 +166,8 @@ impl Game {
         if m.moon { return 1 }
         let n = self.perm_mana(m);
         let n = if self.any.land_mana || self.any.shigeki { self.mana_with(i, n) } else { n };
+        // --- axonil
+        let n = if self.lensed && n > 0 { n + self.lens_mana(i) } else { n };
         if self.any.fee || self.any.extra { self.land_mana_at(i, n) } else { n }
     }
     /// What a permanent's mana is worth to its controller, as `own` counts it.
@@ -337,7 +339,7 @@ impl Game {
         for e in &q.exile {
             let d = self.def(e.card);
             let now = if d.types & LAND != 0 { q.land_drops > 0 } else { !d.copier && d.mv <= pays() };
-            if e.free && d.types & LAND == 0 && self.active == p { v += 1.5 + 0.2 * d.mv as f32 } else if e.until > self.turn { v += 1.3 } else if now && self.active == p { v += 1.2 }
+            if e.free && d.types & LAND == 0 && self.active == p { v += 1.5 + 0.2 * d.mv as f32 } else if e.until > self.turn && !self.smoulders(e) { v += 1.3 } else if now && self.active == p { v += 1.2 }
         }
         if q.gy_cards {
             for &c in &q.gy { if self.def(c).r.stat.iter().any(|s| s.zone == Zone::Graveyard) { v += 2.0 } else if self.def(c).gy { v += 0.8 } }
@@ -549,13 +551,15 @@ impl Game {
             Fx::Damage { n, to: Sel::AnyTarget | Sel::Opps | Sel::Players, .. } | Fx::HitPlayer { n, .. } | Fx::LoseLife { n, who: Sel::Opps | Sel::Players } | Fx::Drain { n } | Fx::DrainOne { n } => self.num(n, c).max(0),
             Fx::Damage { n: n @ Num::Lit(_), to: Sel::ThatPlayer, .. } | Fx::LoseLife { n: n @ Num::Lit(_), who: Sel::ThatPlayer } if draws => self.num(n, c).max(0),
             _ => 0,
-        }).sum::<i32>();
+        }).map(|n| if self.any.burn { self.raised(&c.src, n) } else { n }).sum::<i32>();
         let (mut sum, mut paid) = (0, 0);
         for (i, m) in self.bf.iter().enumerate().filter(|(_, m)| m.ctrl == o && !m.blank) {
             let c = Ctx { that: q, x: m.x, ..self.ctx(o, self.view(i)) };
             for t in &self.def(m.card).r.trig {
                 let n = match t.on {
                     Ev::Upkeep if !ahead || o == self.active => 0,
+                    // --- axonil
+                    Ev::AnyUpkeep if self.any.burn => 1,
                     Ev::Upkeep | Ev::End | Ev::Main if ahead => 1,
                     Ev::AttackSelf if ahead && o != self.active && m.kw & CANT_ATTACK == 0 => 1,
                     // (some creature will die or enter, somebody draws)
@@ -564,7 +568,7 @@ impl Game {
                     _ => 0,
                 };
                 if n == 0 || t.pay.is_some() || matches!(t.on, Ev::Upkeep | Ev::End | Ev::Main) && t.cond.as_ref().is_some_and(|k| !self.cond(k, &c)) { continue }
-                sum += hits(&t.fx, &c, t.on == Ev::Draw);
+                sum += hits(&t.fx, &c, matches!(t.on, Ev::Draw | Ev::AnyUpkeep));
             }
             // (without sacrifices: those are counted below)
             let fresh = if ahead && o != self.active { m.stun == 0 } else { self.fresh(m) };
@@ -687,10 +691,14 @@ impl Game {
         if self.over { return 1e6 }
         // --- vren
         if self.any.vren { if let Some(g) = self.dressed() { return g.score(p, w) } }
+        // --- axonil
+        if self.any.burn { if let Some(v) = self.dusk(p, w) { return v } }
         let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q) - self.pl[q as usize].masked.unwrap_or(0.0))).sum();
         self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } + if self.any.aims { self.loot_ahead(p) } else { 0.0 } + self.ambush(p) - others - self.danger(p)
             // --- vren
             + if self.any.vren { self.silence_worth(p, w) } else { 0.0 }
+            // --- axonil
+            - if self.any.burn { self.embers(p) } else { 0.0 }
     }
 
     // ---- small choices inside effects
@@ -745,6 +753,8 @@ impl Game {
         let w = self.weights(c.ctrl);
         let n = if self.any.vex && n > 0 { n + self.vexed(c.ctrl) } else { n };
         let n = n * if self.any.double || self.pl[c.ctrl as usize].times > 1 { self.times(&c.src, u8::MAX) } else { 1 };
+        // --- axonil
+        let burn = if self.any.burn { self.raised(&c.src, n) } else { n };
         let mut best: Option<(f32, Target)> = None;
         let mut offer = |v: f32, t: Target| if best.as_ref().map_or(true, |b| v > b.0) { best = Some((v, t)) };
         for i in 0..self.bf.len() {
@@ -766,7 +776,7 @@ impl Game {
                 if c.used.contains(&(PLAYER | q as u32)) { continue }
                 if !self.open_to(q, c.ctrl) { continue }
                 let l = self.pl[q as usize].life;
-                let v = if n >= l { w[q as usize] * self.own(q) } else { w[q as usize] * (life_value(l) - life_value(l - n)) };
+                let v = if burn >= l { w[q as usize] * self.own(q) } else { w[q as usize] * (life_value(l) - life_value(l - burn)) };
                 offer(v + 0.01, Target::Player(q));
             }
         }
@@ -900,7 +910,9 @@ impl Game {
         let mut g = self.probe();
         g.resolve_spell_inner(p, card, x, false);
         g.settle();
-        self.score(q, &w) - g.score(q, &w) > 2.0
+        // --- axonil (what the lands do to q that pay for it)
+        let price = if self.barbed > 0 { self.answer_toll(q, p, card, x) } else { 0.0 };
+        self.score(q, &w) - g.score(q, &w) > 2.0 + price
     }
     /// Auras that help go on our best creature, the others on the best one of an opponent.
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
@@ -1457,6 +1469,8 @@ impl Game {
             let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
             // --- vren
             let v = if self.any.vren { v - self.too_soon(p, &g) } else { v };
+            // --- axonil
+            let v = if self.any.burn { v + self.lays_on(p, a) } else { v };
             let v = match self.removal_for_mana(p, a, &g, &w) { n if n < 0.0 => v.min(base) + n, n => v + n };
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
             (v - base - floats(&g), a, g)
@@ -1682,7 +1696,7 @@ impl Game {
         if !a.is_empty() { self.combat(&a) }
     }
     /// The most value that the mana still available pays for, among the cards in hand and the commander.
-    fn still_buys(&self, p: u8, value: &dyn Fn(CardId) -> f32) -> f32 {
+    pub(crate) fn still_buys(&self, p: u8, value: &dyn Fn(CardId) -> f32) -> f32 {
         let mana = self.mana_available(p).min(24) as usize;
         if mana == 0 { return 0.0 }
         let q = &self.pl[p as usize];
@@ -1704,8 +1718,12 @@ impl Game {
         self.hand_value(p, c, self.lands(p), self.mana_available(p).max(self.lands(p))) >= 1.0
     }
     /// A landfall card that is worth casting before this turn's land.
-    fn before_land(&self, p: u8) -> Option<Action> {
-        let landfall = |c: CardId| self.def(c).r.trig.iter().any(|t| t.on == Ev::Enter && t.f.0.iter().any(|f| f.types & LAND != 0));
+    fn before_land(&self, p: u8, land: From) -> Option<Action> {
+        // --- axonil
+        if self.any.burn { if let Some(a) = self.heat_first(p, land) { return Some(a) } }
+        // (not one that hurts whoever plays the land: Zo-Zu)
+        let hurts = |t: &Trig| matches!(t.fx.first(), Some(Fx::Damage { to: Sel::ItsController, .. }));
+        let landfall = |c: CardId| self.def(c).r.trig.iter().any(|t| t.on == Ev::Enter && !hurts(t) && t.f.0.iter().any(|f| f.types & LAND != 0));
         if !self.pl[p as usize].hand.iter().any(|&c| landfall(c)) { return None }
         let acts = self.actions(p, false).into_iter().filter(|a| matches!(a, Action::Cast(f, _) if self.from_card(p, *f).map_or(false, landfall))).collect();
         self.ranked(p, acts).first().filter(|r| r.0 > EPS).map(|r| r.1)
@@ -1760,13 +1778,15 @@ impl Game {
             // --- vren
             if let Some(a) = self.silence_first(p) { self.act(p, a); continue }
             if let Some(f) = self.pick_land(p).filter(|_| !self.lands_wait(p)) {
-                if let Some(a) = self.before_land(p).or_else(|| self.before_bounce_land(p, f)) {
+                if let Some(a) = self.before_land(p, f).or_else(|| self.before_bounce_land(p, f)) {
                     self.act(p, a);
                     continue;
                 }
                 self.act(p, Action::Land(f));
                 continue;
             }
+            // --- axonil
+            if self.any.burn { if let Some(a) = self.awaken(p) { self.act(p, a); continue } }
             let mut acts = self.actions(p, false);
             // --- borg
             acts.retain(|&a| !self.waits(p, a) && !self.grave_waits(p, a));
@@ -1798,6 +1818,13 @@ impl Game {
             self.save_for_end_step(p, &mut r, EPS);
             // --- vren
             if self.any.vren { r.retain(|x| !self.tribute_waits(p, x.1)) }
+            // --- axonil
+            if self.any.burn {
+                self.after_him(p, &mut r);
+                self.hold_back(p, &mut r);
+                self.pings_last(p, &mut r, EPS);
+                if let Some(a) = self.fury(p, &r) { self.act(p, a); continue }
+            }
             while r.first().is_some_and(|x| self.idle_ritual(p, x.0, x.1)) { r.remove(0); }
             if r.is_empty() { return }
             let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {
@@ -1928,12 +1955,12 @@ impl Game {
             if done == Some(p) { continue }
             if self.is_human(p) { self.human_end(p); continue }
             for _ in 0..5 {
-                if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0 && !self.free_end_step(p)) { break }
+                if self.over || !self.pl[p as usize].alive || (self.mana_available(p) == 0 && self.pl[p as usize].energy == 0 && !self.free_end_step(p) && !self.free_burn(p)) { break }
                 let mut acts = self.actions(p, true);
                 if self.any.voltron { acts.retain(|&a| self.patience(p, a).is_none()) }
                 acts.retain(|&a| !self.grave_waits(p, a));
                 let mut r = self.ranked(p, acts);
-                if self.opps(self.active).first() != Some(&p) { self.save_for_end_step(p, &mut r, EPS) }
+                if self.opps(self.active).first() != Some(&p) { self.save_for_end_step(p, &mut r, EPS); self.hold_back(p, &mut r) }
                 let a = r.first().filter(|x| x.0 > EPS).map_or(Action::Pass, |x| x.1);
                 let a = self.second_end(p, &r, a);
                 if a == Action::Pass { break }
@@ -1954,6 +1981,8 @@ impl Game {
         let mut out = self.attacks_now();
         // --- sephiroth
         if self.any.cells { self.attacks_as_sevens(&mut out) }
+        // --- axonil
+        if self.any.burn && self.led_by_heat(self.active) { for o in self.last_blows(self.active) { if !out.contains(&o) { out.push(o) } } }
         out
     }
     pub(crate) fn attacks_now(&self) -> Vec<Vec<(u32, u8)>> {

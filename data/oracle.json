@@ -879,6 +879,13 @@
   "type": "Enchantment",
   "text": "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)\nArtifacts and creatures your opponents control enter tapped."
  },
+ "Blisterspit Gremlin": {
+  "cost": "{R}",
+  "type": "Creature — Gremlin",
+  "power": "1",
+  "toughness": "1",
+  "text": "{1}, {T}: This creature deals 1 damage to each opponent.\nWhenever you cast a noncreature spell, untap this creature."
+ },
  "Blood Artist": {
   "cost": "{1}{B}",
   "type": "Creature — Vampire",
@@ -1189,6 +1196,13 @@
   "type": "Enchantment — Aura",
   "text": "Flash\nEnchant creature you control\nEnchanted creature has flying and hexproof.\nWhenever a creature you control enters, you may pay {1}. If you do, attach this Aura to that creature."
  },
+ "Brimstone Trebuchet": {
+  "cost": "{2}{R}",
+  "type": "Artifact Creature — Wall",
+  "power": "1",
+  "toughness": "3",
+  "text": "Defender, reach\n{T}: This creature deals 1 damage to each opponent.\nWhenever a Knight you control enters, untap this creature."
+ },
  "Broken Wings": {
   "cost": "{2}{G}",
   "type": "Instant",
@@ -1227,6 +1241,11 @@
   "cost": "",
   "type": "Land",
   "text": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Return target artifact card from your graveyard to your hand."
+ },
+ "Burning Earth": {
+  "cost": "{3}{R}",
+  "type": "Enchantment",
+  "text": "Whenever a player taps a nonbasic land for mana, this enchantment deals 1 damage to that player."
  },
  "Burnished Hart": {
   "cost": "{3}",
@@ -1432,10 +1451,22 @@
   "toughness": "1",
   "text": "Whenever another Zombie you control enters, put a +1/+1 counter on this creature."
  },
+ "Champion's Helm": {
+  "cost": "{3}",
+  "type": "Artifact — Equipment",
+  "text": "Equipped creature gets +2/+2.\nAs long as equipped creature is legendary, it has hexproof. (It can't be the target of spells or abilities your opponents control.)\nEquip {1}"
+ },
  "Chandra's Ignition": {
   "cost": "{3}{R}{R}",
   "type": "Sorcery",
   "text": "Target creature you control deals damage equal to its power to each other creature and each opponent."
+ },
+ "Chandra's Incinerator": {
+  "cost": "{5}{R}",
+  "type": "Creature — Elemental",
+  "power": "6",
+  "toughness": "6",
+  "text": "This spell costs {X} less to cast, where X is the total amount of noncombat damage dealt to your opponents this turn.\nTrample\nWhenever a source you control deals noncombat damage to an opponent, this creature deals that much damage to target creature or planeswalker that player controls."
  },
  "Changeling Outcast": {
   "cost": "{B}",
@@ -1546,6 +1577,13 @@
   "type": "Land — Mountain Forest",
   "text": "({T}: Add {R} or {G}.)\nThis land enters tapped unless you control two or more basic lands."
  },
+ "Cinder Pyromancer": {
+  "cost": "{2}{R}",
+  "type": "Creature — Elemental Shaman",
+  "power": "0",
+  "toughness": "1",
+  "text": "{T}: This creature deals 1 damage to target player or planeswalker.\nWhenever you cast a red spell, you may untap this creature."
+ },
  "Circuit Mender": {
   "cost": "{3}",
   "type": "Artifact Creature — Insect",
@@ -1564,6 +1602,11 @@
   "power": "4",
   "toughness": "4",
   "text": "When this Spacecraft enters, create two 1/1 colorless Borg artifact creature tokens.\nStation (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 7+.)\n7+ | Flying\nArtifact creatures you control get +1/+1."
+ },
+ "Claws of Valakut": {
+  "cost": "{1}{R}{R}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature gets +1/+0 for each Mountain you control and has first strike."
  },
  "Cleansing Nova": {
   "cost": "{3}{W}{W}",
@@ -1783,6 +1826,13 @@
   "cost": "{B}",
   "type": "Instant",
   "text": "As an additional cost to cast this spell, sacrifice a creature.\nDraw two cards."
+ },
+ "Coruscation Mage": {
+  "cost": "{1}{R}",
+  "type": "Creature — Otter Wizard",
+  "power": "2",
+  "toughness": "2",
+  "text": "Offspring {2} (You may pay an additional {2} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.)\nWhenever you cast a noncreature spell, this creature deals 1 damage to each opponent."
  },
  "Cosmic Cube": {
   "cost": "{5}",
@@ -2436,6 +2486,16 @@
   "type": "Artifact — Equipment",
   "text": "When this Equipment enters, target opponent creates two 0/2 green Plant creature tokens with defender.\nEquipped creature gets +2/+1.\nWhenever equipped creature deals combat damage to a player, you may transform this Equipment.\nEquip {2} // Lost Vale (Land): (Transforms from Dowsing Dagger.)\n{T}: Add three mana of any one color."
  },
+ "Draconic Destiny": {
+  "cost": "{1}{R}{R}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature gets +1/+1 and has flying, haste, and \"{1}: This creature gets +1/+0 until end of turn.\" It's a Dragon in addition to its other types.\nWhen enchanted creature dies, return this card to its owner's hand."
+ },
+ "Dragon Mantle": {
+  "cost": "{R}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature has \"{R}: This creature gets +1/+0 until end of turn.\""
+ },
  "Dragon Tempest": {
   "cost": "{1}{R}",
   "type": "Enchantment",
@@ -2633,6 +2693,13 @@
   "toughness": "4",
   "text": "Each player can't cast more than one spell each turn."
  },
+ "Eidolon of the Great Revel": {
+  "cost": "{R}{R}",
+  "type": "Enchantment Creature — Spirit",
+  "power": "2",
+  "toughness": "2",
+  "text": "Whenever a player casts a spell with mana value 3 or less, this creature deals 2 damage to that player."
+ },
  "Eiganjo, Seat of the Empire": {
   "cost": "",
   "type": "Legendary Land",
@@ -2745,6 +2812,11 @@
   "power": "2",
   "toughness": "3",
   "text": "Flying\nOther creatures you control with flying get +1/+1."
+ },
+ "Enchanter's Bane": {
+  "cost": "{1}{R}",
+  "type": "Enchantment",
+  "text": "At the beginning of your end step, target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it."
  },
  "End-Raze Forerunners": {
   "cost": "{5}{G}{G}{G}",
@@ -2976,6 +3048,11 @@
   "toughness": "1",
   "text": "Artifact creatures you control have menace and \"Whenever a creature blocks this creature, that creature gets -1/-1 until end of turn.\""
  },
+ "Extraplanar Lens": {
+  "cost": "{3}",
+  "type": "Artifact",
+  "text": "Imprint — When this artifact enters, you may exile target land you control.\nWhenever a land with the same name as the exiled card is tapped for mana, its controller adds one mana of any type that land produced."
+ },
  "Ezuri's Predation": {
   "cost": "{5}{G}{G}{G}",
   "type": "Sorcery",
@@ -3134,6 +3211,11 @@
   "toughness": "5",
   "text": "First strike (This creature deals combat damage before creatures without first strike.)\nIf a source would deal damage to an opponent, it deals double that damage to that player instead."
  },
+ "Fiery Confluence": {
+  "cost": "{2}{R}{R}",
+  "type": "Sorcery",
+  "text": "Choose three. You may choose the same mode more than once.\n• Fiery Confluence deals 1 damage to each creature.\n• Fiery Confluence deals 2 damage to each opponent.\n• Destroy target artifact."
+ },
  "Fiery Encore": {
   "cost": "{4}{R}",
   "type": "Sorcery",
@@ -3194,6 +3276,13 @@
   "cost": "",
   "type": "Land",
   "text": "{T}: Add {C}.\n{R/G}, {T}: Add {R}{R}, {R}{G}, or {G}{G}."
+ },
+ "Firebrand Archer": {
+  "cost": "{1}{R}",
+  "type": "Creature — Human Archer",
+  "power": "2",
+  "toughness": "1",
+  "text": "Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent."
  },
  "Firemane Commando": {
   "cost": "{3}{W}",
@@ -3635,6 +3724,13 @@
   "cost": "{1}{W}",
   "type": "Enchantment",
   "text": "Whenever an opponent draws their second card each turn, you create a Treasure token.\n{2}{W}: Two target players each draw a card."
+ },
+ "Gleeful Arsonist": {
+  "cost": "{2}{R}",
+  "type": "Creature — Human Wizard",
+  "power": "1",
+  "toughness": "2",
+  "text": "Whenever an opponent casts a noncreature spell, this creature deals damage equal to its power to that player.\nUndying (When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)"
  },
  "Glen Elendra Archmage": {
   "cost": "{3}{U}",
@@ -4888,6 +4984,13 @@
   "type": "Enchantment — Aura",
   "text": "Enchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature loses all abilities and is a green Elk creature with base power and toughness 3/3. (It loses all other card types and creature types.)"
  },
+ "Kessig Flamebreather": {
+  "cost": "{1}{R}",
+  "type": "Creature — Human Shaman",
+  "power": "1",
+  "toughness": "3",
+  "text": "Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent."
+ },
  "Key to the City": {
   "cost": "{2}",
   "type": "Artifact",
@@ -5109,6 +5212,13 @@
   "toughness": "2",
   "text": "Double strike, haste\nWhenever this creature attacks, you get {E}{E} (two energy counters), then you may pay eight {E}. If you pay, untap all creatures you control, and after this phase, there is an additional combat phase."
  },
+ "Lightning-Rig Crew": {
+  "cost": "{2}{R}",
+  "type": "Creature — Goblin Pirate",
+  "power": "0",
+  "toughness": "5",
+  "text": "{T}: This creature deals 1 damage to each opponent.\nWhenever you cast a Pirate spell, untap this creature."
+ },
  "Liliana's Mastery": {
   "cost": "{3}{B}{B}",
   "type": "Enchantment",
@@ -5193,6 +5303,13 @@
   "cost": "",
   "type": "Land",
   "text": "{T}: Add {C}.\n{T}: Add {B} or {G}. This land deals 1 damage to you."
+ },
+ "Lobber Crew": {
+  "cost": "{2}{R}",
+  "type": "Creature — Goblin Warrior",
+  "power": "0",
+  "toughness": "4",
+  "text": "Defender\n{T}: This creature deals 1 damage to each opponent.\nWhenever you cast a multicolored spell, untap this creature."
  },
  "Localized Destruction": {
   "cost": "{3}{W}{W}",
@@ -5416,6 +5533,11 @@
   "cost": "{W}",
   "type": "Instant",
   "text": "Counter target spell unless its controller pays {1}."
+ },
+ "Manabarbs": {
+  "cost": "{3}{R}",
+  "type": "Enchantment",
+  "text": "Whenever a player taps a land for mana, this enchantment deals 1 damage to that player."
  },
  "Managorger Hydra": {
   "cost": "{2}{G}",
@@ -5733,6 +5855,13 @@
   "type": "Enchantment",
   "text": "Whenever a creature you control dies, you gain 1 life and draw a card."
  },
+ "Molten Gatekeeper": {
+  "cost": "{2}{R}",
+  "type": "Artifact Creature — Golem",
+  "power": "2",
+  "toughness": "3",
+  "text": "Whenever another creature you control enters, this creature deals 1 damage to each opponent.\nUnearth {R} ({R}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)"
+ },
  "Monstrous Onslaught": {
   "cost": "{3}{G}{G}",
   "type": "Sorcery",
@@ -5960,6 +6089,13 @@
   "toughness": "4",
   "text": "Trample\nWhenever Neheb deals combat damage to a player or planeswalker, you may discard any number of cards. If you do, draw that many cards and add that much {R}. Until end of turn, you don't lose this mana as steps and phases end."
  },
+ "Neheb, the Eternal": {
+  "cost": "{3}{R}{R}",
+  "type": "Legendary Creature — Zombie Minotaur Warrior",
+  "power": "4",
+  "toughness": "6",
+  "text": "Afflict 3 (Whenever this creature becomes blocked, defending player loses 3 life.)\nAt the beginning of each of your postcombat main phases, add {R} for each 1 life your opponents have lost this turn."
+ },
  "Nessian Wilds Ravager": {
   "cost": "{4}{G}{G}",
   "type": "Creature — Hydra",
@@ -6102,6 +6238,13 @@
   "toughness": "3",
   "text": "Whenever another nontoken creature dies, you may create a 1/1 black Rat creature token.\nRats you control have deathtouch."
  },
+ "Ojer Axonil, Deepest Might": {
+  "cost": "{2}{R}{R}",
+  "type": "Legendary Creature — God",
+  "power": "4",
+  "toughness": "4",
+  "text": "Trample\nIf a red source you control would deal an amount of noncombat damage less than Ojer Axonil's power to an opponent, that source deals damage equal to Ojer Axonil's power instead.\nWhen Ojer Axonil dies, return it to the battlefield tapped and transformed under its owner's control. // Temple of Power  (Land): (Transforms from Ojer Axonil, Deepest Might.)\n{T}: Add {R}.\n{2}{R}, {T}: Transform this land. Activate only if red sources you controlled dealt 4 or more noncombat damage this turn and only as a sorcery."
+ },
  "Oliphaunt": {
   "cost": "{5}{R}",
   "type": "Creature — Elephant",
@@ -6130,6 +6273,11 @@
   "power": "3",
   "toughness": "3",
   "text": "Artifact creatures you control have flying, double strike, vigilance, menace, lifelink, and ward {2}."
+ },
+ "Opal Palace": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{1}, {T}: Add one mana of any color in your commander's color identity. If you spend this mana to cast your commander, it enters with a number of additional +1/+1 counters on it equal to the number of times it's been cast from the command zone this game."
  },
  "Open the Graves": {
   "cost": "{3}{B}{B}",
@@ -6624,6 +6772,11 @@
   "type": "Instant",
   "text": "Choose one —\n• Counter target spell if it's blue.\n• Destroy target permanent if it's blue."
  },
+ "Pyrohemia": {
+  "cost": "{2}{R}{R}",
+  "type": "Enchantment",
+  "text": "At the beginning of the end step, if no creatures are on the battlefield, sacrifice this enchantment.\n{R}: This enchantment deals 1 damage to each creature and each player."
+ },
  "Pyromancer's Goggles": {
   "cost": "{5}",
   "type": "Legendary Artifact",
@@ -6694,6 +6847,13 @@
   "power": "6",
   "toughness": "6",
   "text": "Trample\nLandfall — Whenever a land you control enters, create a 4/4 green Beast creature token."
+ },
+ "Rampaging Ferocidon": {
+  "cost": "{2}{R}",
+  "type": "Creature — Dinosaur",
+  "power": "3",
+  "toughness": "3",
+  "text": "Menace\nPlayers can't gain life.\nWhenever another creature enters, this creature deals 1 damage to that creature's controller."
  },
  "Rampant Growth": {
   "cost": "{1}{G}",
@@ -6766,6 +6926,13 @@
   "cost": "{1}{W}",
   "type": "Instant",
   "text": "Razorgrass Ambush deals 3 damage to target attacking or blocking creature. // Razorgrass Field  (Land): As this land enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {W}."
+ },
+ "Razorkin Needlehead": {
+  "cost": "{R}{R}",
+  "type": "Creature — Human Assassin",
+  "power": "2",
+  "toughness": "2",
+  "text": "This creature has first strike during your turn.\nWhenever an opponent draws a card, this creature deals 1 damage to them."
  },
  "Razorlash Transmogrant": {
   "cost": "{2}",
@@ -6848,6 +7015,11 @@
   "cost": "{R}",
   "type": "Instant",
   "text": "Choose one —\n• Counter target blue spell.\n• Destroy target blue permanent."
+ },
+ "Redirect Lightning": {
+  "cost": "{R}",
+  "type": "Instant — Lesson",
+  "text": "As an additional cost to cast this spell, pay 5 life or pay {2}.\nChange the target of target spell or ability with a single target."
  },
  "Reforge the Soul": {
   "cost": "{3}{R}{R}",
@@ -7129,6 +7301,11 @@
   "toughness": "3",
   "text": "Landfall — Whenever a land you control enters, you get {E} (an energy counter).\n{T}, Pay six {E}: Draw three cards."
  },
+ "Roiling Vortex": {
+  "cost": "{1}{R}",
+  "type": "Enchantment",
+  "text": "At the beginning of each player's upkeep, this enchantment deals 1 damage to them.\nWhenever a player casts a spell, if no mana was spent to cast that spell, this enchantment deals 5 damage to that player.\n{R}: Your opponents can't gain life this turn."
+ },
  "Rolling Hamsphere": {
   "cost": "{7}",
   "type": "Artifact — Vehicle",
@@ -7224,6 +7401,13 @@
   "power": "4",
   "toughness": "4",
   "text": "Flying\nAt the beginning of your upkeep, sacrifice another artifact. If you can't, tap this creature and you lose 4 life."
+ },
+ "Sabotender": {
+  "cost": "{1}{R}",
+  "type": "Creature — Plant",
+  "power": "2",
+  "toughness": "1",
+  "text": "Reach\nLandfall — Whenever a land you control enters, this creature deals 1 damage to each opponent."
  },
  "Sacred Foundry": {
   "cost": "",
@@ -7835,6 +8019,11 @@
   "toughness": "1",
   "text": "Sacrifice a Goblin: Add {R}."
  },
+ "Skred": {
+  "cost": "{R}",
+  "type": "Instant",
+  "text": "Skred deals damage to target creature equal to the number of snow permanents you control."
+ },
  "Skrelv, Defector Mite": {
   "cost": "{W}",
   "type": "Legendary Artifact Creature — Phyrexian Mite",
@@ -7963,10 +8152,20 @@
   "type": "Basic Snow Land — Island",
   "text": "({T}: Add {U}.)"
  },
+ "Snow-Covered Mountain": {
+  "cost": "",
+  "type": "Basic Snow Land — Mountain",
+  "text": "({T}: Add {R}.)"
+ },
  "Snow-Covered Plains": {
   "cost": "",
   "type": "Basic Snow Land — Plains",
   "text": "({T}: Add {W}.)"
+ },
+ "Sokenzan, Crucible of Defiance": {
+  "cost": "",
+  "type": "Legendary Land",
+  "text": "{T}: Add {R}.\nChannel — {3}{R}, Discard this card: Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. This ability costs {1} less to activate for each legendary creature you control."
  },
  "Sol Ring": {
   "cost": "{1}",
@@ -8086,6 +8285,13 @@
   "toughness": "1",
   "text": "Vigilance, lifelink (Attacking doesn't cause this creature to tap. Damage dealt by this creature also causes you to gain that much life.)\n{T}: Create a 4/4 white Angel creature token with flying. Activate only if you have at least 7 life more than your starting life total and only as a sorcery."
  },
+ "Spear Spewer": {
+  "cost": "{R}",
+  "type": "Creature — Goblin Warrior",
+  "power": "0",
+  "toughness": "2",
+  "text": "Defender\n{T}: This creature deals 1 damage to each player."
+ },
  "Spectacular Showdown": {
   "cost": "{1}{R}",
   "type": "Sorcery",
@@ -8102,6 +8308,11 @@
   "power": "2",
   "toughness": "3",
   "text": "Flash\nFlying\nWhen this creature enters, exile target spell with mana value 4 or less.\nWhen this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost."
+ },
+ "Spellshock": {
+  "cost": "{2}{R}",
+  "type": "Enchantment",
+  "text": "Whenever a player casts a spell, this enchantment deals 2 damage to that player."
  },
  "Spellskite": {
   "cost": "{2}",
@@ -8394,6 +8605,11 @@
   "cost": "",
   "type": "Land",
   "text": "This land enters tapped unless you control an Island or a Mountain.\n{T}: Add {U} or {R}."
+ },
+ "Sulfuric Vortex": {
+  "cost": "{1}{R}{R}",
+  "type": "Enchantment",
+  "text": "At the beginning of each player's upkeep, this enchantment deals 2 damage to that player.\nIf a player would gain life, that player gains no life instead."
  },
  "Sulfurous Springs": {
   "cost": "",
@@ -8725,6 +8941,11 @@
   "toughness": "2",
   "text": "Changeling (This card is every creature type.)\nWhenever an opponent casts a spell, you may put a +1/+1 counter on this creature."
  },
+ "Tavern Brawler": {
+  "cost": "{2}{R}",
+  "type": "Legendary Enchantment — Background",
+  "text": "Commander creatures you own have \"At the beginning of your upkeep, exile the top card of your library. This creature gets +X/+0 until end of turn, where X is that card's mana value. You may play that card this turn.\""
+ },
  "Tax Collector": {
   "cost": "{1}{W}",
   "type": "Creature — Human Advisor",
@@ -8743,6 +8964,13 @@
   "cost": "{1}{G}",
   "type": "Instant",
   "text": "Kicker {1}{B} (You may pay an additional {1}{B} as you cast this spell.)\nExile target artifact or enchantment. If this spell was kicked, exile target nonland permanent instead."
+ },
+ "Tectonic Giant": {
+  "cost": "{2}{R}{R}",
+  "type": "Creature — Elemental Giant",
+  "power": "3",
+  "toughness": "4",
+  "text": "Whenever this creature attacks or becomes the target of a spell an opponent controls, choose one —\n• This creature deals 3 damage to each opponent.\n• Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card."
  },
  "Teferi's Puzzle Box": {
   "cost": "{4}",
@@ -8928,6 +9156,11 @@
   "type": "Legendary Artifact",
   "text": "Players can't activate planeswalkers' loyalty abilities.\nAt the beginning of your draw step, draw an additional card.\nSpells you cast cost {1} less to cast.\nCreatures you control get +1/+1."
  },
+ "The Irencrag": {
+  "cost": "{2}",
+  "type": "Legendary Artifact",
+  "text": "{T}: Add {C}.\nWhenever a legendary creature you control enters, you may have The Irencrag become a legendary Equipment artifact named Everflame, Heroes' Legacy. If you do, it gains equip {3} and \"Equipped creature gets +3/+3\" and loses all other abilities."
+ },
  "The Lord of the Eagles": {
   "cost": "{7}{U}{U}",
   "type": "Legendary Creature — Bird Noble",
@@ -8980,6 +9213,13 @@
   "cost": "",
   "type": "Land",
   "text": "This land enters tapped unless you control two or more other lands.\nWhen this land enters untapped, choose one —\n• Put target creature card from your graveyard on top of your library.\n• Surveil 1.\n{T}: Add {B}."
+ },
+ "Thermo-Alchemist": {
+  "cost": "{1}{R}",
+  "type": "Creature — Human Shaman",
+  "power": "0",
+  "toughness": "3",
+  "text": "Defender\n{T}: This creature deals 1 damage to each opponent.\nWhenever you cast an instant or sorcery spell, untap this creature."
  },
  "Thespian's Stage": {
   "cost": "",
@@ -9478,6 +9718,13 @@
   "type": "Enchantment",
   "text": "At the beginning of each combat, double the power and toughness of each creature you control until end of turn."
  },
+ "Unruly Catapult": {
+  "cost": "{2}{R}",
+  "type": "Artifact Creature — Construct",
+  "power": "0",
+  "toughness": "4",
+  "text": "Defender\n{T}: This creature deals 1 damage to each opponent.\nWhenever you cast an instant or sorcery spell, untap this creature."
+ },
  "Unscrupulous Contractor": {
   "cost": "{2}{B}",
   "type": "Creature — Human Assassin",
@@ -9526,6 +9773,11 @@
   "power": "6",
   "toughness": "6",
   "text": "Flying\nWhenever a Dragon you control attacks, create a 6/6 red Dragon creature token with flying."
+ },
+ "Valakut Exploration": {
+  "cost": "{2}{R}",
+  "type": "Enchantment",
+  "text": "Landfall — Whenever a land you control enters, exile the top card of your library. You may play that card for as long as it remains exiled.\nAt the beginning of your end step, if there are cards exiled with this enchantment, put them into their owner's graveyard, then this enchantment deals that much damage to each opponent."
  },
  "Valakut, the Molten Pinnacle": {
   "cost": "",
@@ -9656,6 +9908,11 @@
   "type": "Land",
   "text": "{1}, {T}: Add {B}{G}."
  },
+ "Virtue of Courage": {
+  "cost": "{3}{R}{R}",
+  "type": "Enchantment",
+  "text": "Whenever a source you control deals noncombat damage to an opponent, you may exile that many cards from the top of your library. You may play those cards this turn. // Embereth Blaze {1}{R} (Instant — Adventure): Embereth Blaze deals 2 damage to any target. (Then exile this card. You may cast the enchantment later from exile.)"
+ },
  "Vision of Love": {
   "cost": "{1}{R}",
   "type": "Instant",
@@ -9679,6 +9936,11 @@
   "power": "3",
   "toughness": "2",
   "text": "Flying, hexproof from activated and triggered abilities\nWhen this creature enters, exchange control of this creature and target creature an opponent controls. If you do, you get {E}{E}{E}{E}, then sacrifice that creature unless you pay an amount of {E} equal to its mana value."
+ },
+ "Volcanic Spray": {
+  "cost": "{1}{R}",
+  "type": "Sorcery",
+  "text": "Volcanic Spray deals 1 damage to each creature without flying and each player.\nFlashback {1}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
  },
  "Volcanic Vision": {
   "cost": "{5}{R}{R}",
@@ -9799,6 +10061,13 @@
   "cost": "{1}{G}",
   "type": "Sorcery",
   "text": "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nDestroy target artifact or enchantment. If the gift was promised, instead destroy two target artifacts and/or enchantments."
+ },
+ "Weftstalker Ardent": {
+  "cost": "{2}{R}",
+  "type": "Creature — Drix Artificer",
+  "power": "2",
+  "toughness": "3",
+  "text": "Whenever another creature or artifact you control enters, this creature deals 1 damage to each opponent.\nWarp {R} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)"
  },
  "Welcoming Vampire": {
   "cost": "{2}{W}",
@@ -10109,6 +10378,13 @@
   "power": "1",
   "toughness": "3",
   "text": "Flying\nZinnia gets +X/+0, where X is the number of other creatures you control with base power 1.\nCreature spells you cast gain offspring {2} as you cast them. (You may pay an additional {2} as you cast a creature spell. If you do, when that creature enters, create a 1/1 token copy of it.)"
+ },
+ "Zo-Zu the Punisher": {
+  "cost": "{1}{R}{R}",
+  "type": "Legendary Creature — Goblin Warrior",
+  "power": "2",
+  "toughness": "2",
+  "text": "Whenever a land enters, Zo-Zu deals 2 damage to that land's controller."
  },
  "Zul Ashur, Lich Lord": {
   "cost": "{1}{B}",

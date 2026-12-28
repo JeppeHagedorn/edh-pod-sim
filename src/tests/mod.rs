@@ -10,7 +10,7 @@ fn db() -> &'static Db {
     let side = include_str!("vren_side.json");
     // --- hermes (the same)
     let gone = include_str!("hermes_cuts.json");
-    D.get_or_init(|| Db::load_with(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "xyris", "loki", "magar", "irenicus", "alena", "kastral", "vren", "sephiroth"].map(String::from), vec![("cuts".into(), cuts.into()), ("vren_side".into(), side.into()), ("hermes_cuts".into(), gone.into())]).unwrap())
+    D.get_or_init(|| Db::load_with(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "xyris", "loki", "magar", "irenicus", "alena", "kastral", "vren", "sephiroth", "axonil"].map(String::from), vec![("cuts".into(), cuts.into()), ("vren_side".into(), side.into()), ("hermes_cuts".into(), gone.into()), ("board".into(), include_str!("axonil_board.json").into())]).unwrap())
 }
 fn set() -> &'static Settings {
     static S: OnceLock<Settings> = OnceLock::new();
@@ -162,3 +162,10 @@ mod gornog;
 mod hermes;
 mod mirror;
 mod sephiroth;
+// --- axonil
+mod axonil;
+mod axonil_repairs;
+mod axonil_bends;
+mod axonil_taxes;
+mod axonil_meets;
+mod added;

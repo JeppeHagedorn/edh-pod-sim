@@ -25,7 +25,7 @@ nav button{background:none;border:0;color:var(--dim);border-radius:0;border-bott
 nav button[aria-current]{color:var(--ink);border-color:var(--hot)}
 #purse{margin-left:auto;font-weight:700;font-variant-numeric:lining-nums tabular-nums}
 .view{flex:1;width:100%}
-#lobby,#odds,#decks,#synergy{padding:clamp(18px,3vw,40px) max(16px,3vw);display:flex;flex-direction:column;gap:22px;max-width:1500px;margin-inline:auto}
+#lobby,#odds,#decks,#synergy,#add{padding:clamp(18px,3vw,40px) max(16px,3vw);display:flex;flex-direction:column;gap:22px;max-width:1500px;margin-inline:auto}
 .intro{display:grid;gap:8px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 label{display:inline-flex;gap:8px;align-items:center}
@@ -113,7 +113,7 @@ body.playing footer{display:none}
 .who b{font:800 20px/1.05 var(--display);display:block}
 .who span{font-size:14px;color:var(--dim)}
 .who em{font-style:normal;white-space:nowrap}.who .top{color:var(--ink,inherit);cursor:help}
-.who .zones{display:flex;gap:4px;margin-left:auto}
+.who>img{flex:none}.who>img+div{min-width:0}.who .zones{display:flex;flex:none;gap:4px;margin-left:auto}
 .zones button{min-height:36px;padding:0 8px;font-size:14px;background:#0004;border:0;white-space:nowrap}
 .life{position:relative;font:800 38px/1 var(--display);font-variant-numeric:lining-nums;min-width:52px;text-align:right}
 .life i{position:absolute;right:0;top:-4px;font:800 21px var(--ui);animation:float 1.3s both}
@@ -270,6 +270,55 @@ td.avg{font:800 21px var(--display)}
 .changer em{justify-self:start;background:var(--hot);color:#2a1c05;font:800 13px/1.5 var(--ui);padding:0 7px;border-radius:4px}
 .cards figcaption{font-size:14.5px;line-height:1.3;color:var(--dim)}
 .cards figcaption b{color:var(--ink)}
+/* what a result has to be read with */
+.why{color:#ffe3b0;max-width:76ch}
+.why b{font:inherit;font-weight:800}
+.anyway{min-height:36px;padding:0 10px;font-size:15px;margin-left:2px}
+.seat .why{font-size:15px;line-height:1.35}
+.seat:has(.why)::before{background:linear-gradient(#0000 8%,color-mix(in srgb,var(--c) 38%,#120b07) 46%)}
+.seat .anyway{display:block;margin:8px 0 0}
+.seat .anyway,.bar .anyway{background:#17100ccc}
+.bar .why{grid-column:1/-1}
+.note{padding:10px 14px;border-radius:8px;background:#4a3413;color:#ffe3b0;max-width:76ch}
+.plus{display:grid;place-content:center;width:38px;height:38px;border-radius:50%;border:2px dashed var(--dim);font:700 24px/1 var(--ui);font-style:normal}
+#roster .plus{width:58px;height:58px}
+.changer em.blank,.cards em.blank{justify-self:start;background:#6b5b4d;color:var(--ink);font:800 13px/1.5 var(--ui);padding:0 7px;border-radius:4px}
+.deckhead .row{padding-top:8px}
+/* one deck against a field */
+#one,#rank{display:grid;gap:14px;scroll-margin-top:12px}
+#fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fieldof{display:grid;gap:10px;align-content:start;grid-template-rows:44px auto auto 1fr auto;padding:12px 16px 16px;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,#1a120d)}
+.fieldof h3{font-size:22px;align-self:center}
+.fieldof h3 select{font:800 20px var(--display)}
+.fieldof output{font:800 38px/1 var(--display);font-variant-numeric:lining-nums tabular-nums;min-height:38px;white-space:nowrap}
+.fieldof output small{font:500 16px var(--ui);color:var(--dim)}
+/* add a deck */
+#add .two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px;align-items:start}
+.paste{display:grid;gap:14px;align-content:start}
+.paste textarea{font:500 16px/1.45 var(--ui);color:var(--ink);background:#17100c;border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-height:min(52vh,520px);width:100%;resize:vertical}
+.paste .up{font-weight:700}
+.paste input:not([type=file]){flex:1}
+.paste .file{color:var(--dim);flex-wrap:wrap}
+.paste .file input{border:0;background:none;padding:8px 0;min-height:0;max-width:100%;font-size:15px}
+.paste ::file-selector-button{font:500 16px var(--ui);color:var(--ink);background:#3a2b21;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;margin-right:10px;cursor:pointer}
+.paste select{max-width:min(100%,360px)}
+#report{display:grid;gap:22px;align-content:start;min-width:0;overflow-wrap:anywhere}
+#report section{display:grid;gap:10px}
+#report ul{margin:0;padding-left:20px;display:grid;gap:5px}
+#report li span{color:var(--dim)}
+#report summary{cursor:pointer;min-height:44px;line-height:44px;font-weight:700;width:fit-content}
+#report .wrong{color:#ffc2a8}
+#report .good{color:#a5e6b7}
+#report .fix{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cover{display:flex;gap:2px;height:22px;border-radius:5px;overflow:hidden}
+.cover i:nth-child(1),.key span:nth-child(1) i{background:var(--green)}
+.cover i:nth-child(2),.key span:nth-child(2) i{background:var(--hot)}
+.cover i:nth-child(3),.key span:nth-child(3) i{background:#8d7d6e}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-variant-numeric:lining-nums tabular-nums}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{width:13px;height:13px;border-radius:3px}
+@media(max-width:900px){#add .two{grid-template-columns:minmax(0,1fr)}#fields{grid-template-columns:repeat(2,minmax(0,1fr))}.paste textarea{min-height:220px}}
+@media(max-width:420px){.fieldof{padding:10px 12px 12px}.fieldof output{font-size:31px}}
 dialog{background:var(--wood);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:min(900px,94vw);max-height:86dvh;overflow:auto}
 dialog::backdrop{background:#0009}
 dialog .cards{margin:14px 0 0}

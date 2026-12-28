@@ -9,6 +9,7 @@ SCRIPTS = {
     "Test Bear": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nK:Trample\nOracle:Trample",
     "Test Dual": "ManaCost:no cost\nTypes:Land Plains Island\nR:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplaceWith$ T1 | ReplacementResult$ Updated\n"
                  "SVar:T1:DB$ Tap | ETB$ True | Defined$ Self\nOracle:({T}: Add {W} or {U}.)\\nThis land enters tapped.",
+    "Test Bosk": "ManaCost:no cost\nTypes:Land Forest\nA:AB$ Mana | Cost$ T | Produced$ Combo W B | SubAbility$ S\nSVar:S:DB$ DealDamage | NumDmg$ 1 | Defined$ You\nOracle:({T}: Add {G}.)\\n{T}: Add {W} or {B}. This land deals 1 damage to you.",
     "Test Check Land": "ManaCost:no cost\nTypes:Land\nR:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplaceWith$ T1\n"
                        "SVar:T1:DB$ Tap | ETB$ True | Defined$ Self | ConditionPresent$ Land.YouCtrl | ConditionCompare$ LE1\nA:AB$ Mana | Cost$ T | Produced$ G\n"
                        "Oracle:This land enters tapped unless you control two or more other lands.\\n{T}: Add {G}.",
@@ -177,6 +178,7 @@ class Convert(unittest.TestCase):
         self.assertNotIn("value", self.entry("Test Bolt"))
         self.assertNotIn("value", self.entry("Test Bear"))
     def test_script_against_text(self): self.refused("Test Misprint", "script and text differ")
+    def test_the_mana_of_a_basic_land_type_beside_other_mana(self): self.assertEqual(self.entry("Test Bosk")["mana"], [{"n": 1, "c": "G"}, {"n": 1, "c": "WB", "life": 1}])
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

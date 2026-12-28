@@ -101,9 +101,24 @@ fn sub_bit(s: &str) -> u128 {
             v.push(s.to_string());
             v.len() - 1
         });
-        // (`Db::build` refuses more than 128)
+        // (one too many: `subs_over` sees it)
         if i < 128 { 1 << i } else { 0 }
     })
+}
+/// Subtypes that no creature has by being every creature type (205.3).
+const NO_CREATURES: &[&str] = &["Attraction", "Blood", "Bobblehead", "Clue", "Contraption", "Equipment", "Food", "Fortification", "Gold", "Incubator", "Infinity", "Junk", "Lander", "Map", "Powerstone", "Spacecraft", "Stone", "Treasure", "Vehicle",
+    "Aura", "Background", "Cartouche", "Case", "Class", "Curse", "Plan", "Role", "Room", "Rune", "Saga", "Shard", "Shrine",
+    "Cave", "Desert", "Forest", "Gate", "Island", "Lair", "Locus", "Mine", "Mountain", "Plains", "Planet", "Power-Plant", "Sphere", "Swamp", "Tower", "Town", "Urza's",
+    "Adventure", "Arcane", "Lesson", "Omen", "Trap"];
+/// More types than bits have been asked for.
+fn subs_over() -> bool { SUBS.with_borrow(|v| v.len() > 128) }
+/// Reads something that the loaded decks can do without. What fails takes no bits.
+fn try_subs<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let had = SUBS.with_borrow(|v| v.len());
+    let r = f();
+    let r = if subs_over() { Err("the loaded decks name too many creature types".into()) } else { r };
+    if r.is_err() { SUBS.with_borrow_mut(|v| v.truncate(had)) }
+    r
 }
 /// The token of an amass: Armies are looked for by their type, which no filter need mention.
 fn an_army<'d, D: serde::Deserializer<'d>>(d: D) -> Result<String, D::Error> {
@@ -231,6 +246,9 @@ pub struct F {
     // --- blocks
     /// what few filters ask for
     pub more: Option<Box<More>>,
+    // --- axonil
+    /// has a colour of its controller's commander (what a Heraldic Banner names)
+    pub led_color: bool,
 }
 /// What few filters ask for (each alternative of such a filter is checked by itself).
 #[derive(Clone, Debug, Default)]
@@ -369,6 +387,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             "from:graveyard" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Graveyard),
             "from:exile" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Exile),
             "from:library" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Library),
+            // --- axonil
+            "led_color" => f.led_color = true,
             _ => {
                 if let Some((k, r)) = t.strip_prefix("basepower").map(|r| (0, r)).or_else(|| t.strip_prefix("basetoughness").map(|r| (1, r))) {
                     let n = r.get(2..).and_then(|x| x.parse::<i32>().ok()).ok_or(format!("number in {t}"))?;
@@ -584,6 +604,12 @@ pub enum Num {
     Golds,
     ThatHand,
     Attacked,
+    // --- axonil
+    /// this turn: noncombat damage dealt to your opponents, by whomever / noncombat damage that red sources of yours have dealt / life that your
+    /// opponents have lost
+    Scorched,
+    Seared,
+    OppsLost,
     // --- end
 }
 impl Default for Num {
@@ -677,6 +703,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- blocks
         "life_gained" => Num::LifeGained, "experience" => Num::Experience, "mana_spent" => Num::ManaSpent, "that_life" => Num::ThatLife, "domain" => Num::Domain, "done" => Num::Done, "converge" => Num::Converge, "opps_more_lands" => Num::OppsMoreLands,
         "level" => Num::Level, "ticks" => Num::Ticks, "golds" => Num::Golds, "that_hand" => Num::ThatHand, "attacked" => Num::Attacked,
+        // --- axonil
+        "scorched" => Num::Scorched, "seared" => Num::Seared, "opps_lost" => Num::OppsLost,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -858,6 +886,9 @@ pub enum Cond {
     ItIsMarked,
     /// somebody else's attackers are there, and their blockers have been chosen
     AfterBlocks,
+    // --- axonil
+    /// (a spell being cast) no mana was spent on it
+    Unpaid,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -934,6 +965,8 @@ impl TryFrom<String> for Cond {
             // --- blocks
             "first_upkeep" => Cond::FirstUpkeep, "combat_damage" => Cond::CombatDamage, "from_graveyard" => Cond::FromGraveyard, "did" => Cond::Did,
             "blessed" => Cond::Blessed, "golden" => Cond::Golden, "first_gain" => Cond::FirstGain, "that_is_marked" => Cond::ThatIsMarked, "it_is_marked" => Cond::ItIsMarked, "after_blocks" => Cond::AfterBlocks,
+            // --- axonil
+            "unpaid" => Cond::Unpaid,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1976,6 +2009,27 @@ pub enum Fx {
     Tick,
     /// what follows may have the same targets as what came before
     Anew,
+    // --- axonil
+    /// It returns from the graveyard to the battlefield tapped as its other side, this token (Ojer Axonil).
+    Reborn { name: String },
+    /// ... and transforms back.
+    TurnBack,
+    /// "You may exile that many cards from the top of your library. You may play them this turn."
+    Kindle,
+    /// Exile the top card; it can be played as long as it is exiled with this / the cards still exiled with it go to the graveyard, and it deals
+    /// that much damage to each opponent (Valakut Exploration).
+    Stoke,
+    Erupt,
+    /// Exile the top n cards, one of them can be played until the end of your next turn.
+    Sift { n: i32 },
+    /// Target enchantment deals damage equal to its mana value to its controller, unless they sacrifice it.
+    Bane,
+    /// Exile the top card, playable this turn; your commander gets +X/+0 until end of turn, X its mana value.
+    Brawl,
+    /// Your opponents can't gain life this turn.
+    Parch,
+    /// You may exile target land you control: lands with its name make one more (Extraplanar Lens).
+    Imprison,
     // --- end
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
@@ -2170,6 +2224,10 @@ pub enum Ev {
     /// a player gives a gift (`that`) / (only in `lend`) the spell was cast for `lend_kid` as well and has entered
     Gift,
     Kid,
+    // --- axonil
+    /// a source has dealt n noncombat damage to an opponent of its controller (it: the source) / a postcombat main phase of yours begins
+    Burnt,
+    Main2,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -2497,6 +2555,10 @@ pub struct Equip {
     /// what it is attached to can't be blocked as long as its power is this or less
     #[serde(default)]
     pub sly: Option<i32>,
+    // --- axonil
+    /// keywords while what it is attached to is legendary
+    #[serde(default)]
+    pub legend_kw: Kw,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -3142,6 +3204,22 @@ pub struct Rules {
     pub gift: bool,
     /// (a counterspell) what its first `counter` doesn't fit is countered with the gift promised
     pub gift_counter: bool,
+    // --- axonil
+    /// red sources of its controller deal noncombat damage equal to its power to opponents if it would be less (`Game::raised`)
+    pub amplify: bool,
+    /// whoever taps a matching land for mana is dealt 1 damage
+    pub barbs: Option<Filter>,
+    /// players can't gain life
+    pub no_gain: bool,
+    /// {1}, {T}: one mana, and a commander that it is spent on enters with +1/+1 counters (Opal Palace)
+    pub palace: bool,
+    /// so much generic mana more, unless it is cast for its other cost ("pay 5 life or pay {2}")
+    pub surcharge: i32,
+    /// some filter of it asks for modified creatures
+    #[serde(skip)]
+    pub asks_modified: bool,
+    /// for the pilot: how often in a round this deals damage to each opponent, as a rule
+    pub burns: f32,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -3226,7 +3304,7 @@ struct Oracle {
     #[serde(default)]
     text: String,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct TokenDef {
     #[serde(rename = "type")]
     ty: String,
@@ -3272,6 +3350,21 @@ struct DeckFile {
     cards: BTreeMap<String, u32>,
     #[serde(default)]
     mulligan: Option<Hands>,
+    /// the commander's colour identity ("WUB") where its mana cost doesn't say it all
+    #[serde(default)]
+    identity: Option<String>,
+    /// the cards that a deck from elsewhere brings along (web/deck.js); entries of data/ go first
+    #[serde(default)]
+    with: Option<Brought>,
+}
+#[derive(Deserialize)]
+struct Brought {
+    #[serde(default)]
+    oracle: BTreeMap<String, Oracle>,
+    #[serde(default)]
+    tokens: BTreeMap<String, TokenDef>,
+    #[serde(default)]
+    cards: BTreeMap<String, serde_json::Value>,
 }
 /// What opening hands are worth to a deck (`tools/mulligans.py` calibrates it).
 #[derive(Clone, Debug, Deserialize)]
@@ -3483,6 +3576,11 @@ pub struct Any {
     pub nexus: bool,
     /// tokens bring other tokens
     pub others: bool,
+    // --- axonil
+    /// one of the rules of src/axonil.rs that has to be looked for
+    pub burn: bool,
+    /// something asks for modified creatures (`modify`)
+    pub modified: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -3545,6 +3643,9 @@ impl std::ops::BitOrAssign for Any {
         self.wounds |= o.wounds;
         self.nexus |= o.nexus;
         self.others |= o.others;
+        // --- axonil
+        self.burn |= o.burn;
+        self.modified |= o.modified;
     }
 }
 impl Any {
@@ -3587,8 +3688,17 @@ impl Any {
             bloom: c.blooms, golds: c.golden, kids: c.r.lend_kid.is_some(), wounds: c.r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WoundDraw))), nexus: c.r.nexus, others: c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
             loans: !c.r.lend.is_empty() || c.r.lend_kept.is_some() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
             taps: c.r.trig.iter().any(|t| t.on == Ev::Tapped), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
+            // --- axonil
+            burn: burns(c), modified: c.r.asks_modified,
         }
     }
+}
+// --- axonil
+fn burns(c: &Card) -> bool {
+    let r = &c.r;
+    r.amplify || r.barbs.is_some() || r.no_gain || r.palace || matches!(r.less_self, Some(Num::Scorched)) || r.equip.as_ref().is_some_and(|e| e.legend_kw.0 != 0)
+        || r.trig.iter().any(|t| matches!(t.on, Ev::Burnt | Ev::Main2) || matches!(t.cond, Some(Cond::Unpaid)) || t.fx.iter().any(|f| matches!(f, Fx::Stoke | Fx::Bane | Fx::Imprison | Fx::Brawl)))
+        || r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Parch)))
 }
 
 // --- sephiroth
@@ -3658,18 +3768,20 @@ impl Db {
     /// ... and decks that aren't files: (name, JSON).
     pub fn load_with(root: &str, slugs: &[String], more: Vec<(String, String)>) -> Result<Db, String> {
         let read = |p: String| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"));
+        // (a deck of its own file, from anywhere: "x/mydeck.json")
+        let file = |s: &String| if s.ends_with(".json") { s.clone() } else { format!("{root}/data/decks/{s}.json") };
         // common.json and one file per deck
         let dir = std::fs::read_dir(format!("{root}/data/cards")).map_err(|e| format!("data/cards: {e}"))?;
         let mut paths: Vec<String> = dir.filter_map(|e| Some(e.ok()?.path().to_str()?.to_string())).filter(|p| p.ends_with(".json")).collect();
         paths.sort();
         let maps = paths.into_iter().map(|p| Ok((p.clone(), read(p)?))).collect::<Result<Vec<_>, String>>()?;
-        let mut decks = slugs.iter().map(|s| Ok((s.clone(), read(format!("{root}/data/decks/{s}.json"))?))).collect::<Result<Vec<_>, String>>()?;
+        let mut decks = slugs.iter().map(|s| Ok((s.rsplit('/').next().unwrap().trim_end_matches(".json").to_string(), read(file(s))?))).collect::<Result<Vec<_>, String>>()?;
         decks.extend(more);
         Db::build(&read(format!("{root}/data/oracle.json"))?, &maps, &decks)
     }
     /// From the contents of the files: (name, JSON) for the mappings and the decks.
     pub fn build(oracle: &str, maps: &[(String, String)], decks: &[(String, String)]) -> Result<Db, String> {
-        let oracle: HashMap<String, Oracle> = serde_json::from_str(oracle).map_err(|e| e.to_string())?;
+        let mut oracle: HashMap<String, Oracle> = serde_json::from_str(oracle).map_err(|e| e.to_string())?;
         let mut map = Mapping { tokens: BTreeMap::new(), cards: BTreeMap::new(), combos: vec![] };
         for (p, text) in maps {
             let m: Mapping = serde_json::from_str(text).map_err(|e| format!("{p}: {e}"))?;
@@ -3677,10 +3789,11 @@ impl Db {
             map.combos.extend(m.combos);
             for (n, t) in m.cards { if map.cards.insert(n.clone(), t).is_some() { return Err(format!("{p}: {n} is mapped twice")) } }
         }
-        let mut files = vec![];
+        let (mut files, mut brought) = (vec![], vec![]);
         for (s, text) in decks {
-            let d: DeckFile = serde_json::from_str(text).map_err(|e| format!("{s}: {e}"))?;
+            let mut d: DeckFile = serde_json::from_str(text).map_err(|e| format!("{s}: {e}"))?;
             if d.mulligan.as_ref().is_some_and(|h| !h.check()) { return Err(format!("{s}: the mulligan table has the wrong size")) }
+            if let Some(w) = d.with.take() { brought.push((files.len(), w)) }
             files.push((s.clone(), d));
         }
         // parse every rule first: filters intern the subtypes that matter
@@ -3688,15 +3801,46 @@ impl Db {
         // (only the cards of these decks: what others ask for needs no bit)
         SUBS.with_borrow_mut(|v| v.clear());
         for (n, v) in map.cards.iter().filter(|(n, _)| files.iter().any(|(_, d)| d.cards.contains_key(*n) || d.commander == **n || d.partner.as_ref() == Some(n))) {
-            rules.insert(n.clone(), serde_json::from_value(v.clone()).map_err(|e| format!("{n}: {e}"))?);
+            rules.insert(n.clone(), read_rules(v.clone()).map_err(|e| format!("{n}: {e}"))?);
         }
-        // --- blocks ("the chosen type" of a deck, which no filter needs to name)
+        let mut tokens: BTreeMap<String, (TokenDef, Rules)> = BTreeMap::new();
+        for (n, t) in map.tokens {
+            let r = read_rules(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
+            tokens.insert(n, (t, r));
+        }
+        let map_tokens: std::collections::HashSet<String> = tokens.keys().cloned().collect();
+        // ("the chosen type" of a deck, which no filter needs to name, and what the engine itself asks for)
         for (_, d) in files.iter().filter(|(_, d)| !d.tribe.is_empty()) { sub_bit(&d.tribe); }
+        for s in ["Island", "Swamp", "Mountain", "Plains", "Forest", "Borg", "Robot", "Coward", "Wall", "Lizard"] { sub_bit(s); }
+        if subs_over() { return Err(format!("these decks' cards ask for {} subtypes, more than 128: load fewer decks at once", SUBS.with_borrow(|v| v.len()))) }
+        // Cards from elsewhere: what can't be read, or asks for a type more than there are bits, does nothing, and says so.
+        let (mut guests, mut theirs, mut came) = (vec![], vec![], vec![]);
+        for (deck, w) in brought {
+            for (n, o) in w.oracle { oracle.entry(n).or_insert(o); }
+            for (n, t) in w.tokens {
+                if !map_tokens.contains(&n) { came.push((deck, n.clone())) }
+                if tokens.contains_key(&n) { continue }
+                let Ok(r) = try_subs(|| read_rules(serde_json::Value::Object(t.r.clone()))) else { continue };
+                guests.push(n.clone());
+                tokens.insert(n, (t, r));
+            }
+            for (n, v) in w.cards { if !map.cards.contains_key(&n) { theirs.push((n, v)) } }
+        }
+        // (a token that needs one that isn't there; it may name a card, which it turns back into)
+        loop {
+            let has = |n: &str| tokens.contains_key(n) || theirs.iter().any(|c| c.0 == n) || map.cards.contains_key(n);
+            let Some(k) = guests.iter().position(|n| lacks(&tokens[n].1, &has).is_some()) else { break };
+            tokens.remove(&guests.swap_remove(k));
+        }
+        for (n, v) in theirs {
+            if rules.contains_key(&n) { continue }
+            let r = try_subs(|| read_rules(v).and_then(|r| lacks(&r, &|n| tokens.contains_key(n)).map_or(Ok(r), Err)));
+            rules.insert(n, r.unwrap_or_else(|e| Rules { blank: true, note: e, ..Default::default() }));
+        }
         let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), sub_types: vec![], decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
-        for (n, t) in &map.tokens {
-            let r: Rules = serde_json::from_value(serde_json::Value::Object(t.r.clone())).map_err(|e| format!("{n}: {e}"))?;
+        for (n, (t, r)) in &tokens {
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
-            db.add(n, t.cost, &t.ty, t.pt[0], t.pt[1], colors, 0, r, true);
+            db.add(n, t.cost, &t.ty, t.pt[0], t.pt[1], colors, 0, r.clone(), true);
         }
         // By name: choices among equals go by the card's number, and a game must be the same whatever other decks are loaded, in whatever order.
         let mut names: Vec<(&String, &String)> = files.iter().flat_map(|(slug, d)| d.cards.keys().chain([&d.commander]).chain(&d.partner).map(move |n| (n, slug))).collect();
@@ -3736,8 +3880,7 @@ impl Db {
         for k in 0..db.cards.len() {
             for (j, l) in db.cards[k].r.lend.clone().into_iter().enumerate() {
                 let name = format!("{} (given{})", db.cards[k].name, if j > 0 { format!(" {}", j + 1) } else { String::new() });
-                let r = Rules { trig: l.trig.into_iter().map(serde_json::from_value).collect::<Result<_, _>>().map_err(|e| format!("{name}: {e}"))?,
-                                act: l.act.into_iter().map(serde_json::from_value).collect::<Result<_, _>>().map_err(|e| format!("{name}: {e}"))?, ..Default::default() };
+                let r = lent_rules(&l).map_err(|e| format!("{name}: {e}"))?;
                 let (ty, text) = ("Enchantment", db.cards[k].text.clone());
                 db.add(&name, Cost::default(), ty, 0, 0, 0, 0, r, true);
                 let id = db.cards.len() as CardId - 1;
@@ -3777,21 +3920,15 @@ impl Db {
             (c.cost, c.mv, c.token) = (cost, cost.mv(), false);
         }
         for (i, w) in SUBS.with_borrow(|v| v.clone()).iter().enumerate() {
-            if ["Equipment", "Vehicle", "Treasure", "Clue", "Food", "Aura", "Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&w.as_str()) { db.other_types |= 1 << i }
+            if NO_CREATURES.contains(&w.as_str()) { db.other_types |= 1 << i }
         }
         // (changelings are every creature type, not Islands)
         let other = db.other_types;
         for c in &mut db.cards { if c.kw & CHANGELING != 0 { c.subs &= !other } }
         for c in &db.cards {
-            let mut fxs: Vec<&Vec<Fx>> = vec![&c.r.spell];
-            fxs.extend(c.r.trig.iter().map(|t| &t.fx));
-            fxs.extend(c.r.act.iter().map(|t| &t.fx));
-            fxs.extend(c.r.chapters.iter());
-            fxs.push(&c.r.cycle_do);
-            fxs.extend(c.r.spree.iter().map(|m| &m.fx));
-            fxs.extend(&c.r.pick_one);
             // (a face that turns back into its card is always here, the card only with its deck)
-            check_tokens(&db, &c.name, fxs).or_else(|e| if c.token && map.cards.keys().any(|n| e.ends_with(&format!("no token '{n}'"))) { Ok(()) } else { Err(e) })?;
+            let card = |e: &str| e.split_once('\'').and_then(|x| x.1.strip_suffix('\'')).is_some_and(|n| map.cards.contains_key(n) || rules.contains_key(n));
+            check_tokens(&db, &c.name, effects(&c.r)).or_else(|e| if c.token && card(e.strip_prefix(&format!("{}: ", c.name)).unwrap_or(&e)) { Ok(()) } else { Err(e) })?;
         }
         for (slug, d) in files {
             let mut cards = vec![];
@@ -3800,7 +3937,7 @@ impl Db {
             }
             let commander = db.index[&d.commander];
             let partner = d.partner.as_ref().map(|n| db.index[n]);
-            let colors = db.cards[commander as usize].colors | partner.map_or(0, |k| db.cards[k as usize].colors);
+            let colors = db.cards[commander as usize].colors | partner.map_or(0, |k| db.cards[k as usize].colors) | d.identity.as_ref().map_or(0, |s| (0..5).filter(|&i| s.contains(COLORS[i])).fold(0, |a, i| a | 1 << i));
             let back = cards.iter().filter(|&&c| {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
@@ -3820,11 +3957,13 @@ impl Db {
                 // --- blocks
                 for &h in &db.cards[c as usize].loans { any |= Any::of(&db.cards[h as usize]); nowhere[h as usize] = false }
             }
+            // (what a token of its own asks for is its own business, too)
+            for h in came.iter().filter(|x| x.0 == k).filter_map(|x| db.index.get(&x.1)) { any |= Any::of(&db.cards[*h as usize]); nowhere[*h as usize] = false }
             db.decks[k].any = any;
         }
         // (a spell among the tokens is the other half of some deck's card, which may not be loaded)
         for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1 && x.0.types & PERMANENT != 0) { db.any |= Any::of(c) }
-        let known: Vec<String> = map.cards.keys().chain(map.tokens.keys()).cloned().collect();
+        let known: Vec<String> = map.cards.keys().chain(tokens.keys()).cloned().collect();
         for mut c in map.combos {
             check_tokens(&db, &c.name, vec![&c.fx])?;
             for n in c.need.iter().flat_map(|n| &n.names).chain(&c.casts) { if !known.contains(n) && !oracle.contains_key(n) { return Err(format!("combo {}: no card {n:?}", c.name)) } }
@@ -3842,8 +3981,27 @@ impl Db {
         }
         db.hot = db.cards.iter().map(Hot::of).collect();
         db.sub_types = SUBS.with_borrow_mut(std::mem::take);
-        if db.sub_types.len() > 128 { return Err(format!("these decks' cards ask for {} subtypes, more than 128: load fewer decks at once", db.sub_types.len())) }
+        debug_assert!(db.sub_types.len() <= 128, "a type that was first asked for after the cards were read: {:?}", &db.sub_types[128..]);
         Ok(db)
+    }
+    /// What the engine can't read in a library of cards from elsewhere (tools/library.py): (name, why).
+    pub fn check(maps: &[(String, String)], with: &str) -> Result<Vec<(String, String)>, String> {
+        let mut w: Brought = serde_json::from_str(with).map_err(|e| e.to_string())?;
+        let mut out: Vec<(String, String)> = vec![];
+        // each by itself: the bits for the subtypes are for the cards that are loaded together
+        let read = |v: serde_json::Value| { SUBS.with_borrow_mut(|v| v.clear()); try_subs(|| read_rules(v)) };
+        let mut tokens: BTreeMap<String, Rules> = BTreeMap::new();
+        for (n, t) in std::mem::take(&mut w.tokens) { match read(serde_json::Value::Object(t.r)) { Ok(r) => { tokens.insert(n, r); } Err(e) => out.push((n, e)) } }
+        let mut ours: std::collections::HashSet<String> = Default::default();
+        for (p, text) in maps { let m = serde_json::from_str::<Mapping>(text).map_err(|e| format!("{p}: {e}"))?; ours.extend(m.tokens.into_keys()); ours.extend(m.cards.into_keys()) }
+        loop {
+            let bad: Vec<(String, String)> = tokens.iter().filter_map(|(n, r)| lacks(r, &|x| ours.contains(x) || tokens.contains_key(x) || w.cards.contains_key(x)).map(|e| (n.clone(), e))).collect();
+            if bad.is_empty() { break }
+            for (n, _) in &bad { tokens.remove(n); }
+            out.extend(bad);
+        }
+        for (n, v) in w.cards { if let Err(e) = read(v).and_then(|r| lacks(&r, &|x| ours.contains(x) || tokens.contains_key(x)).map_or(Ok(()), Err)) { out.push((n, e)) } }
+        Ok(out)
     }
     #[allow(clippy::too_many_arguments)]
     fn add(&mut self, name: &str, cost: Cost, ty: &str, p: i32, t: i32, colors: u8, kw: u64, r: Rules, token: bool) {
@@ -3869,7 +4027,8 @@ impl Db {
         let words = format!("{r:?}");
         let asks = (words.contains("Past(") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("at_that: true") || words.contains("notit: true"));
         let blooms = r.from_top.is_some() || r.gold_level > 0 || r.free_hand || r.ascend || r.max_hand > 0 || r.lend_kept.is_some() || r.marks || ["LevelUp", "Emblem {", "Hold {", "Prize", "SureBeasts", "VowAll", "Gambit", "Tick"].iter().any(|w| words.contains(w));
-        let (golden, shielding, walls_off) = (r.gold_level > 0 || words.contains("Golden") || words.contains("Golds"), words.contains("shield: true"), words.contains("VowAll") || words.contains("Gambit"));
+        // (`shield` of `Fx::Hold`, not that of the rules: Shigeki's deck played by Alena's rules for it)
+        let (golden, shielding, walls_off) = (r.gold_level > 0 || words.contains("Golden") || words.contains("Golds"), format!("{:?}", effects(&r)).contains("shield: true"), words.contains("VowAll") || words.contains("Gambit"));
         let sized = r.trig.iter().enumerate().filter(|(_, t)| format!("{:?}", t.fx).contains("SrcPower")).fold(0, |a, (k, _)| a | 1 << k);
         let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1u128 << t.on as u32);
         let gy = r.retrace || r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.escape.is_some() || r.disturb.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
@@ -3954,36 +4113,81 @@ fn adds_combat(fx: &[Fx]) -> bool {
         _ => false,
     })
 }
-fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
+/// An entry of data/, or of a card from elsewhere, what it gives to others included (their filters name creature types, too).
+fn read_rules(v: serde_json::Value) -> Result<Rules, String> {
+    let modified = says_modified(&v);
+    let mut r: Rules = serde_json::from_value(v).map_err(|e| e.to_string())?;
+    for l in &r.lend { lent_rules(l)?; }
+    r.asks_modified = modified;
+    Ok(r)
+}
+/// Does some filter of it ask for modified creatures?
+fn says_modified(v: &serde_json::Value) -> bool {
+    match v {
+        serde_json::Value::String(s) => s.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == "modified"),
+        serde_json::Value::Array(l) => l.iter().any(says_modified),
+        serde_json::Value::Object(o) => o.iter().any(|(k, v)| k != "note" && k != "play" && says_modified(v)),
+        _ => false,
+    }
+}
+/// What a card gives to others, as the entry of a card of its own.
+fn lent_rules(l: &Loan) -> Result<Rules, String> {
+    fn all<T: serde::de::DeserializeOwned>(v: &[serde_json::Value]) -> Result<Vec<T>, String> { v.iter().map(|x| serde_json::from_value(x.clone()).map_err(|e| e.to_string())).collect() }
+    Ok(Rules { trig: all(&l.trig)?, act: all(&l.act)?, ..Default::default() })
+}
+/// A token or another face that this entry names and that isn't there.
+fn lacks(r: &Rules, has: &dyn Fn(&str) -> bool) -> Option<String> {
+    let two = |x: &Option<(String, Cost)>| x.as_ref().map(|x| x.0.clone());
+    let faces = r.back.iter().chain(&r.omen).cloned().chain(two(&r.disturb)).chain(two(&r.adventure_half)).chain(two(&r.morph));
+    for n in faces { if !has(&n) { return Some(format!("no other face '{n}'")) } }
+    for n in r.token_with.iter().chain(r.swaps.iter().flat_map(|x| [&x.0, &x.1])) { if !has(n) { return Some(format!("no token '{n}'")) } }
+    for l in &r.lend { if let Some(e) = lent_rules(l).map_or_else(Some, |r| lacks(&r, has)) { return Some(e) } }
+    check_names(has, "", effects(r)).err().map(|e| e.trim_start_matches(": ").to_string())
+}
+fn effects(r: &Rules) -> Vec<&Vec<Fx>> {
+    let mut fxs: Vec<&Vec<Fx>> = vec![&r.spell];
+    fxs.extend(r.trig.iter().map(|t| &t.fx));
+    fxs.extend(r.act.iter().map(|t| &t.fx));
+    fxs.extend(r.chapters.iter());
+    fxs.push(&r.cycle_do);
+    fxs.extend(r.spree.iter().map(|m| &m.fx));
+    fxs.extend(&r.pick_one);
+    fxs.extend([&r.turned_up, &r.protect_do]);
+    fxs
+}
+fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> { check_names(&|n| db.index.contains_key(n), card, fxs) }
+fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
         match fx {
-            Fx::Token { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Choose { of, .. } => check_tokens(db, card, of.iter().collect())?,
-            Fx::EachOpp { fx } | Fx::AimTrick { fx, .. } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_tokens(db, card, vec![fx])?,
-            Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_tokens(db, card, vec![then])?,
-            Fx::SacSelfThen { then } | Fx::Expend { then } | Fx::PayFor { then, .. } => check_tokens(db, card, vec![then])?,
-            Fx::Herd { name } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Swarm { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => check_tokens(db, card, vec![fx])?,
-            Fx::Rebound { role: Some(name) } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => check_tokens(db, card, vec![fx])?,
-            Fx::MayGive { then, .. } => check_tokens(db, card, vec![then])?,
-            Fx::OppChooses { of } | Fx::ChooseTwo { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_tokens(db, card, of.iter().collect())?,
-            Fx::AsPlayer { fx } => check_tokens(db, card, vec![fx])?,
-            Fx::HomeThen { then } => check_tokens(db, card, vec![then])?,
+            Fx::Token { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Choose { of, .. } => check_names(has, card, of.iter().collect())?,
+            Fx::EachOpp { fx } | Fx::AimTrick { fx, .. } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_names(has, card, vec![fx])?,
+            Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_names(has, card, vec![then])?,
+            Fx::SacSelfThen { then } | Fx::Expend { then } | Fx::PayFor { then, .. } => check_names(has, card, vec![then])?,
+            Fx::Herd { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Swarm { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => check_names(has, card, vec![fx])?,
+            Fx::Rebound { role: Some(name) } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => check_names(has, card, vec![fx])?,
+            Fx::MayGive { then, .. } => check_names(has, card, vec![then])?,
+            Fx::OppChooses { of } | Fx::ChooseTwo { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_names(has, card, of.iter().collect())?,
+            Fx::AsPlayer { fx } => check_names(has, card, vec![fx])?,
+            Fx::HomeThen { then } => check_names(has, card, vec![then])?,
             // --- sephiroth
-            Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => check_tokens(db, card, vec![fx])?,
+            Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => check_names(has, card, vec![fx])?,
             // --- blocks
-            Fx::Amass { name, .. } if !db.index.contains_key(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::FlipOver { name } if !db.index.contains_key(name) => return Err(format!("{card}: no '{name}'")),
-            Fx::Later { fx, .. } | Fx::Times { fx, .. } | Fx::Watch { fx } => check_tokens(db, card, vec![fx])?,
-            Fx::Emblem { name } if !db.index.contains_key(name) => return Err(format!("{card}: no '{name}'")),
-            Fx::Offer { fx } | Fx::Refeed { fx, .. } | Fx::TopIs { fx, .. } | Fx::Give { fx } => check_tokens(db, card, vec![fx])?,
-            Fx::Flip { win, lose } => check_tokens(db, card, vec![win, lose])?,
-            Fx::Roll { of, .. } => check_tokens(db, card, of.iter().map(|x| &x.1).collect())?,
-            Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_tokens(db, card, vec![then, other])?,
+            Fx::Amass { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::FlipOver { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
+            Fx::Later { fx, .. } | Fx::Times { fx, .. } | Fx::Watch { fx } => check_names(has, card, vec![fx])?,
+            Fx::Emblem { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
+            Fx::Tempt { then: fx } | Fx::Tribute { fx, .. } | Fx::Offer { fx } | Fx::Refeed { fx, .. } | Fx::TopIs { fx, .. } | Fx::Give { fx } => check_names(has, card, vec![fx])?,
+            Fx::Flip { win, lose } => check_names(has, card, vec![win, lose])?,
+            Fx::Roll { of, .. } => check_names(has, card, of.iter().map(|x| &x.1).collect())?,
+            // --- axonil
+            Fx::Reborn { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_names(has, card, vec![then, other])?,
             _ => {}
         }
     }

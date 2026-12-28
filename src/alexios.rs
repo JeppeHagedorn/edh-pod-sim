@@ -264,14 +264,18 @@ impl Game {
         let v = self.spell_view(h, p, 0, true);
         self.fizzled = false;
         let before = self.casts;
+        // --- axonil
+        self.unpaid = true;
         self.pay(p, &cost, Some(&v), 0);
+        if self.dead_of_barbs(p) { return }
+        let unpaid = self.unpaid;
         self.take(p, f);
         self.use_discounts(p, &v);
         say!(self, "  cast {} for {}", self.def(h).name, cost.mv());
         self.say_burnt(p);
         self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: None, warned: false });
         let countered = self.countered(p, h, 0);
-        self.on_cast(v, p, 0);
+        self.on_cast(v, p, 0, unpaid);
         self.own_window(p, true, !countered, false);
         self.settle();
         if countered {

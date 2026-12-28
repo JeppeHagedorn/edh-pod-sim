@@ -199,7 +199,7 @@ impl Game {
             if !self.pl[q as usize].alive { continue }
             for (_, c) in self.at_home(q).collect::<Vec<_>>() {
                 for (k, t) in self.def(c).r.trig.iter().enumerate() {
-                    if t.zone != Zone::Command || t.on != ev || matches!(ev, Ev::Upkeep | Ev::End | Ev::Main) && q != that || !self.fits(&t.f, &it, q, HOME) { continue }
+                    if t.zone != Zone::Command || t.on != ev || matches!(ev, Ev::Upkeep | Ev::End | Ev::Main | Ev::Main2) && q != that || !self.fits(&t.f, &it, q, HOME) { continue }
                     let src = self.card_view(c, q);
                     let x = Ctx { it, that, n, ..self.ctx(q, src) };
                     if t.cond.as_ref().is_some_and(|k| !self.cond(k, &x)) { continue }
@@ -219,7 +219,7 @@ impl Game {
                 if l.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(giver, self.view(j)))) { continue }
                 for i in 0..self.bf.len() {
                     let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
-                    if own && id != it.id || !self.fits_at(&l.f, i, giver, self.bf[j].id) || matches!(ev, Ev::Upkeep | Ev::End | Ev::Main) && ctrl != that { continue }
+                    if own && id != it.id || !self.fits_at(&l.f, i, giver, self.bf[j].id) || matches!(ev, Ev::Upkeep | Ev::End | Ev::Main | Ev::Main2) && ctrl != that { continue }
                     let src = View { card, ..self.view(i) };
                     for (k, t) in self.def(card).r.trig.iter().enumerate() {
                         if t.on != ev || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
@@ -335,6 +335,8 @@ impl Game {
             if self.over || !self.pl[l.ctrl as usize].alive { continue }
             say!(self, "    {}: what was to happen later", self.def(l.src.card).name);
             let mut c = Ctx { it: l.it, that: l.that, n: l.n, x: l.x, ..self.ctx(l.ctrl, l.src) };
+            // --- axonil
+            self.bendable = self.any.burn;
             self.run(l.fx, &mut c);
             self.settle();
         }

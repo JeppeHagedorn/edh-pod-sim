@@ -18,7 +18,7 @@ for (const [name, o] of [["wide", { viewport: { width: 1280, height: 900 } }], [
   await page.addInitScript((p) => location.hash || location.protocol === "about:" || localStorage.setItem("podsim.pod", JSON.stringify(p)), [...low, high]);
   await page.goto(root); await page.waitForSelector("#lobby .seat .tier", { timeout: 60000 });
   const pod = () => page.evaluate(() => JSON.parse(localStorage.getItem("podsim.pod")));
-  ok(await page.locator("#roster button").count() === Object.keys(D).length && await page.locator("#roster .tiers").count() === new Set(Object.values(D).map((d) => d.bracket)).size, `${name}: the picker lacks decks or brackets`);
+  ok(await page.locator("#roster [data-s]").count() === Object.keys(D).length && await page.locator("#roster .tiers").count() === new Set(Object.values(D).map((d) => d.bracket)).size + 1, `${name}: the picker lacks decks or brackets`);
   ok(/mixes brackets 2 and 4/.test(await page.locator("#lobby .mixed").textContent()), `${name}: no word about brackets 2 and 4`);
   await fits("the lobby"); await shot("lobby", true);
   for (const v of ["", "one", "near", "2", "3", "4"]) for (const me of [false, true]) {

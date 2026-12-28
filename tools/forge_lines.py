@@ -70,6 +70,10 @@ class Lines:
             # the mana of basic land types isn't in the script
             c = "".join(BASICS[x] for x in self.subs if x in BASICS)
             if c: self.manas.append({"n": 1, "c": c})
+        elif self.is_("Land"):
+            # (nor is it where the card has other mana as well: Murmuring Bosk)
+            has = {c for a in self.manas if not set(a) & {"life", "cost", "only", "feed", "sac", "energy"} for c in ("WUBRG" if a.get("c") == "any" else a.get("c", ""))}
+            self.manas[:0] = [{"n": 1, "c": BASICS[x]} for x in self.subs if x in BASICS and BASICS[x] not in has]
         if not self.permanent and not spells: raise Refuse("a spell without an effect")
         if self.star: raise Refuse("power and toughness", self.star)
         kw = [k for k in dict.fromkeys(self.kw) if token or k not in text_keywords(self.head.get("Oracle", "").replace("\\n", "\n"))]
