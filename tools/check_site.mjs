@@ -58,5 +58,5 @@ console.log(`${N} games from a human seat following the hints: ${JSON.stringify(
   if (all.log.join() !== log.join()) throw new Error("Monte Carlo in steps gives another game");
   console.log(`Monte Carlo: ${tape.length} decisions in ${n} steps, ${Math.round(ms / tape.length)} ms each; command line ${cli.join() === log.join() ? "the same" : "DIFFERENT"}`);
 }
-// floating point differs a little in WebAssembly: about one game in 2,000 takes another turn
+// floating point differs a little in WebAssembly: about one game in 2,000 takes another turn, with added decks one in 330 (2 of 800, 2 of 520)
 process.exit(bad > 5 ? 1 : 0);

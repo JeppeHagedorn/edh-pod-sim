@@ -1,7 +1,7 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-Eight precons (`"kind": "precon"` in the deck file) and sixteen decks built by hand (`"playgroup"`) (a seventeenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
+Eight precons (`"kind": "precon"` in the deck file) and sixteen decks built by hand (`"playgroup"`) (a seventeenth, `xyris`, is in the repository but not on the page: its list is 12 cards short; the whole list is one of those under [Any deck](#any-deck)).
 
 | slug | commander | win % |
 |---|---|---|
@@ -156,7 +156,8 @@ A test, not finished: of the hand-made cards that weren't looked at while it was
 
 ## Any deck
 On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
-many of its cards work, and which bracket the rules demand. The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
+many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`: the four Bloomburrow
+Commander precons, Xyris and Ivy); they aren't among the decks of the page, because five of the six commanders are still blanks. The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
 pod, a game to watch, a seat. It stays in the browser (localStorage); a link holds the whole deck. There is no server.
 ```
 node tools/deck.mjs list.txt --out my.json           # the same on the command line
@@ -167,11 +168,12 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
 | made by hand (they always go first) | 1,580 |
-| converted | 12,455 |
-| not yet: **blanks** | 19,820 |
+| converted | 12,449 |
+| not yet: **blanks** | 19,826 |
 
-A blank keeps its type and cost: a land makes its mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
-nothing. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
+A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
+nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
+its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
 ```
 python3 tools/library.py --forge ../forge            # makes the library again (1-3 minutes); says what is new, changed or lost (--diff: only says it)
 node tools/fuzz_library.mjs                          # random decks of converted cards: does one stop the engine?
@@ -179,8 +181,9 @@ node tools/test_deck.mjs; python3 tools/test_library.py
 node tools/check_added.mjs [--phone]                 # adding a deck on the built page (Playwright)
 ```
 The library is about 1.1 MB compressed and is loaded only when somebody adds a deck or has one. How far it goes (cards of 100, blanks last): Forge's four Bloomburrow
-Commander precons: Animated Army 82 exactly, 1 nearly, 17 blank; Family Matters 75, 2, 23; Squirreled Away 74, 2, 24; Peace Offering 64, 1, 35. In all four the commander is
-one of the blanks. Two-card combos of an added deck are only asked about (pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
+Commander precons: Animated Army 81 exactly, 1 nearly, 18 blank; Family Matters 75, 2, 23; Squirreled Away 74, 2, 24; Peace Offering 64, 1, 35. In all four the commander is
+one of the blanks. Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
+Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
 
 How much is lost when nobody has looked at a card: six decks made by hand, with every card that converts (about 70%) replaced by its conversion, won 22.1% of 1,800 games instead of 24.4%
 (-2.4 ± 2.0 points, same seeds).

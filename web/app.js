@@ -3,7 +3,7 @@ const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [..
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem("podsim." + k)) ?? d; } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem("podsim." + k, JSON.stringify(v)); } catch { /* private window */ } },
+  set: (k, v) => { try { localStorage.setItem("podsim." + k, JSON.stringify(v)); return true; } catch { return false; /* private window, or full */ } },
 };
 const COLOR = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
 let site, BR = {}, cards, oracle = {}, pool = [], D = {}, Seat, Added;
@@ -17,11 +17,12 @@ let pod = store.get("pod", null), seed = 1, G = null;
 // ---- engine
 let broken = 0;
 class Engine {
-  constructor(boot) { this.boot = boot; this.n = 0; this.pace = 500; this.start(); }
+  constructor(boot) { this.boot = boot; this.n = 0; this.pace = 500; this.ups = []; this.start(); }
   start() {
     this.w = new Worker("worker.js" + V); this.wait = new Map(); this.slow = false;
     this.w.onmessage = ({ data }) => { const p = this.wait.get(data.id); this.wait.delete(data.id); data.err ? p[1](new Error(data.err)) : p[0](data.out); };
     this.ready = this.send({ boot: this.boot });
+    this.ready.then((r) => this.ups.splice(0).forEach(([ok]) => ok(r)), (e) => this.ups.splice(0).forEach(([, no]) => no(e)));
   }
   send(m) { return new Promise((a, b) => { this.wait.set(++this.n, [a, b]); this.w.postMessage({ id: this.n, ...m }); }); }
   ask(req) { return this.send({ req }); }
@@ -40,8 +41,8 @@ class Engine {
     return r;
   }
   /** A simulation nobody waits for any more: a Monte Carlo game would hold the engine for up to minutes, a quick one on a slow phone for some seconds. Its promise stays open. */
-  /** Starts anew with the decks that are there now. */
-  again() { this.w.terminate(); this.start(); return this.ready; }
+  /** Starts anew with the decks that are there now. (Asked again before it is ready, it answers both when the last one is.) */
+  again() { const up = new Promise((...f) => this.ups.push(f)); this.w.terminate(); this.start(); return up; }
   drop() { if (this.slow) { this.w.terminate(); this.start(); } }
 }
 const dropOld = () => pool.forEach((e) => e.drop());
@@ -668,7 +669,7 @@ function drawDeck(s) {
   const gc = new Set(site.brackets.changers), changer = (n) => gc.has(n.split(" // ")[0]), all = [...both(s), ...Object.keys(d.cards)].filter(changer);
   const groups = [["creature", "Creatures"], ["artifact", "Artifacts"], ["enchantment", "Enchantments"], ["instant", "Instants"], ["sorcery", "Sorceries"], ["planeswalker", "Planeswalkers"], ["land", "Lands"]];
   const own = Object.entries(d.cards);
-  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${d.added ? `${d.size - d.blanks.n} of ${d.size} cards work${d.blanks.n ? `, ${d.blanks.n} are blanks` : ""}.${d.problems.length ? ` ${d.problems.map((p) => esc(p.text)).join(" ")}` : ""}</p>` : `${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p>`}
+  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${d.added ? `${d.size - d.blanks.n} of ${d.size} cards work${d.blanks.n ? `, ${d.blanks.n} ${d.blanks.n > 1 ? "are blanks" : "is a blank"}` : ""}.${d.hollow.length ? ` <b>${esc(Added.hollow(d))}</b>: the deck plays without its plan.` : ""}${d.problems.length ? ` ${d.problems.map((p) => esc(p.text)).join(" ")}` : ""}</p>` : `${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p>`}
     <div class="row"><button data-do="play" class="main">Play it</button><button data-do="odds">Its odds</button>${d.added ? `${d.guest ? `<button data-do="keep">Keep this deck</button>` : `<button data-do="edit">Change</button>`}<button data-do="link">Copy link</button>${d.guest ? "" : `<button data-do="remove">Delete</button>`}` : ""}</div></div>` +
     groups.map(([k, t]) => { const l = own.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure${changer(n) ? ` class="changer"` : ""}><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${changer(n) ? "<em>Game Changer</em>" : ""}${x[7] ? `<em class="blank">Blank</em>` : ""}${c > 1 || x[4] || x[5] ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[4] ? `${x[7] ? "Does nothing, for" : "Differs:"} ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("");
 }
@@ -687,6 +688,7 @@ $("#decklist").onclick = async (e) => {
 };
 /** The decks are others now: the engines start again with them. `old`: the one that was replaced by `s` or is gone; `only`: just the pictures are new. */
 async function decksChanged(s, old = null, only = false) {
+  if (!boot) return;   // (the page is only starting)
   if (!only) {
     boot.init.decks = [...site.decks, ...Added.files()];
     if (old && old !== s) { pod = pod.map((x) => x === old ? s ?? shuffled(ships().filter((y) => !pod.includes(y)))[0] : x); if (G?.pod.includes(old)) { G = null; history.replaceState(null, "", location.pathname); } if (fd === old) { fd = null; fields = {}; } }
@@ -697,6 +699,8 @@ async function decksChanged(s, old = null, only = false) {
     odds = null; oddsDone = false; drawPods(); menus();
   }
   if (!only && s) { show("decks"); drawDeck(s); } else if (only && !$("#decks").hidden && decked === s) drawDeck(s);
+  // decks came or went without anybody here asking for it: from another tab, or late
+  if (!s && !old) { if (!$("#lobby").hidden) only ? drawLobby() : lobbyOdds(); if (!$("#decks").hidden) drawDeck(D[decked] ? decked : pod[0]); if (!$("#odds").hidden) drawFields(); }
 }
 
 // ---- synergies

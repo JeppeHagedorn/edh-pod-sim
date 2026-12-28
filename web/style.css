@@ -113,7 +113,7 @@ body.playing footer{display:none}
 .who b{font:800 20px/1.05 var(--display);display:block}
 .who span{font-size:14px;color:var(--dim)}
 .who em{font-style:normal;white-space:nowrap}.who .top{color:var(--ink,inherit);cursor:help}
-.who .zones{display:flex;gap:4px;margin-left:auto}
+.who>div:not(.zones){min-width:0}.who .zones{display:flex;flex:none;gap:4px;margin-left:auto}
 .zones button{min-height:36px;padding:0 8px;font-size:14px;background:#0004;border:0;white-space:nowrap}
 .life{position:relative;font:800 38px/1 var(--display);font-variant-numeric:lining-nums tabular-nums;min-width:52px;text-align:right}
 .life i{position:absolute;right:0;top:-4px;font:800 21px var(--ui);animation:float 1.3s both}
@@ -294,7 +294,7 @@ td.avg{font:800 21px var(--display)}
 .paste .file input{border:0;background:none;padding:8px 0;min-height:0;max-width:100%;font-size:15px}
 .paste ::file-selector-button{font:500 16px var(--ui);color:var(--ink);background:#3a2b21;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;margin-right:10px;cursor:pointer}
 .paste select{max-width:min(100%,360px)}
-#report{display:grid;gap:22px;align-content:start}
+#report{display:grid;gap:22px;align-content:start;min-width:0;overflow-wrap:anywhere}
 #report section{display:grid;gap:10px}
 #report ul{margin:0;padding-left:20px;display:grid;gap:5px}
 #report li span{color:var(--dim)}

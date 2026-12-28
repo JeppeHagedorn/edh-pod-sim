@@ -23,6 +23,19 @@ test("no numbers, Windows line ends, tabs, any case", () => same(build(lib, `${S
 test("one alphabet, no word about the commander: a guess, by the colours", () => { const d = build(lib, [...rest.map(([n, k]) => `${k} ${n}`), `1 ${SAI.commander}`].sort((a, b) => a.slice(2) < b.slice(2) ? -1 : 1).join("\n")); assert.ok(d.guess && d.leads.includes(SAI.commander)); assert.equal(build(lib, "1 Lightning Bolt\n1 Padeem, Consul of Innovation\n1 Satya, Aetherflux Genius\n96 Island\n1 Plains").commander, "Satya, Aetherflux Genius"); });
 test("headings of kinds", () => same(build(lib, `Commander\n1 ${SAI.commander}\nCreatures (20)\n${list()}\nLands: 0`)));
 
+test("a table (.csv)", () => {
+  const q = (n) => `"${n.replace(/"/g, '""')}"`;
+  const mox = build(lib, `"Count","Tradelist Count","Name","Edition","Foil"\n"1","0",${q(SAI.commander)},"m19",""\n${rest.map(([n, k]) => `"${k}","0",${q(n)},"c21","foil"`).join("\r\n")}`); same(mox); assert.ok(mox.guess);
+  const part = build(lib, `Quantity;Name;Categories\n${rest.map(([n, k]) => `${k};${q(n)};Ramp`).join("\n")}\n1;${q(SAI.commander)};Commander\n1;Lightning Bolt;Maybeboard`); same(part); assert.ok(!part.guess); assert.equal(part.left, 1);
+  same(build(lib, `Name\tBoard\n${SAI.commander}\tcommanders\n${rest.flatMap(([n, k]) => Array(k).fill(`${n}\tmainboard`)).join("\n")}`));
+});
+test("numbers of lines, bullets, x2, (2), and everything on one line", () => {
+  let i = 0; same(build(lib, `Commander: ${SAI.commander}\n${rest.flatMap(([n, k]) => Array(k).fill(n)).map((n) => `${++i}. ${n}`).join("\n")}\nSIDEBOARD: 1 Lightning Bolt`));
+  for (const w of [(n, k) => `- ${k} ${n}`, (n, k) => `* ${k}x ${n}`, (n, k) => `• ${k} ${n}`, (n, k) => `x${k} ${n}`, (n, k) => `(${k}) ${n}`, (n, k) => `[${k}] ${n}`]) same(build(lib, `Commander: 1 ${SAI.commander}\n${list(w)}`));
+  const d = build(lib, "Commanders: Pir, Imaginative Rascal / Toothy, Imaginary Friend\n98 Forest"); assert.deepEqual([d.commander, d.partner, d.size], ["Pir, Imaginative Rascal", "Toothy, Imaginary Friend", 100]);
+  assert.equal(build(lib, "Commander\n1 Alexios, Deimos of Kosmos\n\nDeck\n1 +2 Mace\n1 1996 World Champion\n97 Mountain").size, 100);
+});
+
 // ---- names
 test("other names of cards", () => {
   for (const [a, b] of [["Lim-Dul's Vault", "Lim-Dûl's Vault"], ["Jotun Grunt", "Jötun Grunt"], ["Aether Vial", "Aether Vial"], ["Æther Vial", "Aether Vial"], ["sol ring", "Sol Ring"], ["Fire // Ice", "Fire"], ["Fire/Ice", "Fire"], ["Fire / Ice", "Fire"], ["Ice", "Fire"], ["Insectile Aberration", "Delver of Secrets"],
@@ -32,13 +45,26 @@ test("other names of cards", () => {
 test("an apostrophe as word processors write it", () => assert.equal(build(lib, "1 Sai, Master Thopterist\n1 Urza’s Saga").cards["Urza's Saga"], 1));
 test("two names never share a key by accident", () => { const k = new Map(); let l = []; for (const n of [...Object.keys(lib.works), ...Object.keys(lib.blanks)]) { if (k.has(key(n))) l.push([k.get(key(n)), n]); k.set(key(n), n); } assert.deepEqual(l.map((x) => x.join()), ["Wasteland,Waste Land"]); assert.equal(lib.find("Wasteland"), "Wasteland"); });
 
+test("words of the language are no cards", () => { for (const w of ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"]) { assert.equal(lib.find(w), undefined, w); assert.match(says(build(lib, `Commander\n1 ${SAI.commander}\n\nDeck\n1 ${w}\n98 Island`)), /A name we don’t know/, w); } });
+test("a list in another language, or a whole file in one line, holds nobody up", () => {
+  const t = Date.now(), many = build(lib, `Commander\n1 ${SAI.commander}\n\nDeck\n${Array.from({ length: 5000 }, (_, i) => `1 Zorgle Blat${i} Quuxifer`).join("\n")}`);
+  assert.match(says(many), /5000 names we don’t know.*and 4994 more/); for (const c of " [(<^*a") build(lib, `1 a${c.repeat(190000)}b`);
+  assert.ok(Date.now() - t < 15000, `${Date.now() - t} ms`);
+});
+test("names in other worlds that only Forge knows", () => { assert.equal(lib.find("Baldin, Century Herdmaster"), "E. Honda, Sumo Champion"); assert.equal(lib.find("Arvinox, the Mind Flail"), "Mind Flayer, the Shadow"); });
+
 // ---- commanders
+test("Spacecraft with a size, Vehicles, Grist", () => {
+  for (const n of ["Inspirit, Flagship Vessel", "Hearthhull, the Worldseed", "Grist, the Hunger Tide", "Shorikai, Genesis Engine"]) assert.equal(says(build(lib, `1 ${n}\n99 Wastes`)), "", n);
+  assert.match(says(build(lib, "Commander\n1 The Eternity Elevator\n\nDeck\n99 Wastes")), /can’t be a commander/);
+});
 const forests = "\n98 Forest", pair = (a, b, more = "") => build(lib, `Commander\n1 ${a}\n1 ${b}\n\nDeck\n98 ${more || "Wastes"}`);
 test("two partners", () => {
   for (const [a, b] of [["Alena, Kessig Trapper", "Gilanra, Caller of Wirewood"], ["Pir, Imaginative Rascal", "Toothy, Imaginary Friend"], ["Wilson, Refined Grizzly", "Raised by Giants"], ["The Tenth Doctor", "Rose Tyler"]]) { const d = pair(a, b); assert.equal(says(d), "", `${a} + ${b}`); assert.deepEqual([d.commander, d.partner, d.size], [a, b, 100]); }
   for (const [a, b] of [["Pir, Imaginative Rascal", "Alena, Kessig Trapper"], ["Sai, Master Thopterist", "Alena, Kessig Trapper"], ["Wilson, Refined Grizzly", "Rose Tyler"]]) assert.match(says(pair(a, b)), /aren’t partners/, `${a} + ${b}`);
   const d = build(lib, `1 Alena, Kessig Trapper\n1 Gilanra, Caller of Wirewood${forests}`); assert.deepEqual([d.commander, d.partner], ["Alena, Kessig Trapper", "Gilanra, Caller of Wirewood"]);
 });
+test("which of two commanders is a blank", () => { const blank = (n) => lib.card(n).state === "blank"; for (const l of [["Alena, Kessig Trapper", "Gilanra, Caller of Wirewood"], ["The Tenth Doctor", "Rose Tyler"]]) assert.deepEqual(pair(...l).hollow, l.filter(blank)); assert.ok(Object.keys(lib.blanks).some((n) => lib.card(n).about.c && build(lib, `1 ${n}\n99 Wastes`).hollow[0] === n)); });
 test("a commander chosen by hand", () => { const d = build(lib, `1 ${SAI.commander}\n1 Alena, Kessig Trapper${forests}`, { commander: ["Alena, Kessig Trapper"] }); assert.equal(d.commander, "Alena, Kessig Trapper"); assert.equal(d.cards[SAI.commander], 1); assert.equal(d.size, 100); });
 
 // ---- ten kinds of broken input: a plain word about each, never an exception
@@ -58,6 +84,7 @@ const broken = [
   ["numbers of all sizes", `Commander\n1 ${SAI.commander}\n\nDeck\n0 Sol Ring\n99999999999999999999 Island\n-3 Forest`, /too many/, true],
 ];
 for (const [name, text, want, stop] of broken) test(name, () => { const d = build(lib, text); assert.match(says(d), want); assert.equal(d.stop, stop, says(d)); });
+test("why a small deck can't be saved", () => { assert.match(says(build(lib, `1 ${SAI.commander}`)), /^1 card: 99 are missing. \| A deck needs at least 40 cards/); assert.match(says(build(lib, `1 ${SAI.commander}\n400 Island`)), /250 cards at most/); });
 test("what may be meant", () => assert.ok(build(lib, broken[5][1]).unknown[0].like.includes("Sol Ring")));
 test("any number of Rats, seven Dwarves", () => { const d = (t) => says(build(lib, `Commander\n1 Vren, the Relentless\n\nDeck\n${t}`)); assert.equal(d("30 Relentless Rats\n69 Swamp"), ""); assert.match(build(lib, "Commander\n1 Magda, Brazen Outlaw\n\nDeck\n8 Seven Dwarves\n91 Mountain").problems[0].text, /More than one/); });
 
@@ -72,6 +99,9 @@ test("the brackets are those of tools/brackets.py", () => {
   for (const [s, r] of Object.entries(of)) { const d = demands(lib, json(`data/decks/${s}.json`)); assert.deepEqual([d.floor, d.why, d.changers], [r.floor, r.why, r.changers], s); }
 });
 test("pairs that may be a combo are asked about, never counted", () => { const d = build(lib, "Commander\n1 Vren, the Relentless\n\nDeck\n1 Exquisite Blood\n1 Sanguine Bond\n97 Swamp"), r = demands(lib, d); assert.equal(r.floor, 1); assert.match(r.ask.join(), /this pair.*Exquisite Blood \+ Sanguine Bond/); });
+test("what the owners of the page's decks mean is not what a stranger means", () => { const d = build(lib, "Commander\n1 The Ur-Dragon\n\nDeck\n1 Repercussion\n1 Blasphemous Act\n97 Mountain"), r = demands(lib, d); assert.equal(r.floor, 1); assert.match(r.ask.join(), /if meant as a combo: Repercussion \+ Blasphemous Act/); });
+test("extra turns, also as a card's second paragraph", () => { for (const n of ["Temporal Trespass", "Temporal Extortion", "Alchemist's Gambit", "Seedtime", "Twice Upon a Time", "Time Warp"]) assert.equal(lib.card(n).about.x, 1, n); assert.equal(demands(lib, build(lib, "Commander\n1 The Ur-Dragon\n\nDeck\n1 Time Warp\n1 Temporal Trespass\n97 Island")).floor, 4); });
+test("the lists that the page offers", () => { const l = fs.readdirSync(path.join(root, "data/lists")); assert.equal(l.length, 6); for (const f of l) { const d = build(lib, fs.readFileSync(path.join(root, "data/lists", f), "utf8")); assert.equal(says(d), "", f); assert.equal(d.size, 100, f); assert.ok(d.name && !d.guess && !d.odd.length, f); } });
 const exe = ["target/release/podsim", "target/quick/podsim"].map((x) => path.join(root, x)).find((x) => fs.existsSync(x));
 if (exe) test("an added deck plays, and the others' games stay the same with it loaded", () => {
   const d = build(lib, "Commander\n1 Hazel of the Rootbloom\n\nDeck\n1 Chatterfang, Squirrel General\n1 Academy Manufactor\n1 Explore\n1 Deep Forest Hermit\n1 Moonstone Eulogist\n1 Raging Ravine\n40 Forest\n53 Swamp"), t = JSON.stringify(file(lib, d));

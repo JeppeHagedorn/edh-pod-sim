@@ -562,9 +562,14 @@
   what it can't read becomes a blank. `--names`, `--images`, `--combos` ask Scryfall and Commander Spellbook; the main run keeps what they wrote.
   - `web/deck.js` has no page in it: list -> names -> checks -> deck file, and `demands` = `rules` of `tools/brackets.py` (`tools/test_deck.mjs` compares them for every deck: change both).
     `web/added.js` is the form, the storage and the links. A deck's slug is a hash of its list, so a link means the same deck everywhere.
+  - The browser's store is the truth about kept decks: `put` / `remove` change one deck in what is stored at that moment, never write the page's own list over it (another tab, a library that didn't
+    load and an entry that can't be read would all lose decks). `storage` events bring the other tabs along; a deck deleted elsewhere stays as a guest. `call`: names instead of commanders where two decks share one.
+  - `demands`: combos that the owner of a shown deck means (`intended`) count for the shown decks only (`kind`), for an added one they are a question.
+  - `library.py` also guards against what the converter gets wrong: `lost_target` (Decimate would destroy only its last target: a blank), `mend_land` (a colour that stands only in reminder text). Both do nothing once it is right.
+    `PRICE`, `small_body`: a blank must never be better than the card. Who can be a commander agrees with Scryfall's `is:commander` (3,763 names, 27 of them not in Forge yet).
   - A deck file may bring its cards along: `"with": {oracle, tokens, cards}`, and `"identity"` for "any colour" mana. `Db::build` takes ours first; an entry it can't read is a blank with a note, never an
     error. Filters have 128 bits for subtypes (`subtypes()`, printed by `check_site.mjs`); when they run out the cards that ask for more become blanks. `init` can come again with other decks; the page starts
-    new workers instead, because the old `Db` is leaked.
+    new workers instead, because the old `Db` is leaked (`Engine.again`; two calls at once both answer when the last worker is ready).
   - Other decks at hand must not change a game: `src/tests/added.rs` and `test_deck.mjs` check it.
   - A game that traps in the browser is left out of the odds (`Engine.sim`), more than 40 are an error. `tools/fuzz_library.mjs` found none in 11,500 cards.
   - Tried and dropped: `value` for converted cards from a regression on the hand-made values (1.1 off on average, the engine's default 1.45, but -0.7 +- 1.7 points on 1,800 paired games of six decks).

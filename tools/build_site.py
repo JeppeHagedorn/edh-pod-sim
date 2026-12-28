@@ -30,7 +30,10 @@ brackets = dict(source=b["source"], brackets=[{k: x[k] for k in ("n", "name", "a
                 # what a deck that somebody adds is judged by (`demands` in web/deck.js)
                 rules=dict(brackets=[{k: x[k] for k in ("n", "game_changers", "fast_mana", "two_card_combos", "extra_turns")} for x in b["brackets"]], game_changers=dict(cards=b["game_changers"]["cards"]),
                            combos=dict(decks={s: [{k: c[k] for k in ("cards", "intended", "needs") if k in c} for c in l] for s, l in b["combos"]["decks"].items()})))
-(out / "site.json").write_text(json.dumps(dict(oracle=(ROOT / "data/oracle.json").read_text(), maps=data("cards"), decks=decks, images=images, library=hashlib.sha256(b"".join(lib)).hexdigest()[:12], brackets=brackets, synergy={k: json.loads(t) for k, t in data("synergy") if k in shown(ROOT)})))
+# lists that the page offers for a start: data/lists, in the order of their file names
+lists = [dict(name=t.split("\n", 1)[0].split("=", 1)[1].strip(), text=t.strip() + "\n") for p in sorted((ROOT / "data/lists").glob("*.txt")) for t in [p.read_text(encoding="utf-8")]]
+shutil.copy(ROOT / "LICENSE", out / "LICENSE")
+(out / "site.json").write_text(json.dumps(dict(lists=lists, oracle=(ROOT / "data/oracle.json").read_text(), maps=data("cards"), decks=decks, images=images, library=hashlib.sha256(b"".join(lib)).hexdigest()[:12], brackets=brackets, synergy={k: json.loads(t) for k, t in data("synergy") if k in shown(ROOT)})))
 version = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(out.rglob("*")) if p.is_file())).hexdigest()[:12]
 page = (out / "index.html").read_text()
 for f in ("app.js", "style.css"): assert f'"{f}"' in page; page = page.replace(f'"{f}"', f'"{f}?v={version}"')

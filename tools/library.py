@@ -27,6 +27,7 @@ from brackets import LANDS   # noqa: E402
 
 OUT = ROOT / "data/library"
 SOURCE = "converted from the card scripts of Forge (https://github.com/Card-Forge/forge, GPL-3.0) by tools/from_forge.py"
+NAMES = "names and banned cards from Forge (https://github.com/Card-Forge/forge, GPL-3.0); names in other worlds and pictures of tokens from Scryfall (https://scryfall.com)"
 NO_CARDS = {"Plane", "Phenomenon", "Scheme", "Vanguard", "Conspiracy", "Dungeon", "Emblem", "Ongoing"}
 EXTRA = re.compile(r"(?<!they )\btakes? (an|two|three|x) extra turn", re.I)
 # what the converter says -> a person's words
@@ -38,6 +39,8 @@ WHY = [("double-faced", "it has two faces"), ("two halves", "it is two cards in 
        ("target", "its targets are of a kind the engine can't choose"), ("Aura", "it enchants something that the engine can't enchant"), ("token", "it makes a token that the engine doesn't have"),
        ("from ", "it moves cards in a way the engine can't"), ("dig", "it looks through the library in a way the engine can't"), ("pump that lasts", "its bonus lasts longer than the engine can remember"), ("counters", "it uses counters that the engine doesn't have"), ("two kinds", "it uses counters that the engine doesn't have"),
        ("engine", "the engine can't read it yet"), ("", "a part of its text isn't understood")]
+# what a mana rock or a mana creature costs besides its mana: it stays tapped, has to be paid for as it enters or later on, or needs something else on the table
+PRICE = re.compile(r"doesn't untap during|would enter|\bmana of any (one )?color among|^(At the beginning|When (?!you )|Whenever (?!you ))[^\n]*(\bsacrifice (it|this|[A-Z])|damage to you\b|you lose \d)", re.M)
 ZONES = ("Library", "Hand", "Graveyard", "Battlefield", "Exile")
 
 
@@ -55,7 +58,7 @@ def sides(text):
     """The heads of a script's faces."""
     out = []
     for s in text.split("\nALTERNATE\n"):
-        d = dict(re.findall(r"^(Name|ManaCost|Types|PT|Colors|Oracle|AlternateMode):(.*)$", s, re.M)); d["K"] = re.findall(r"^K:(.*)$", s, re.M)
+        d = dict(re.findall(r"^(Name|ManaCost|Types|PT|Colors|Oracle|AlternateMode):(.*)$", s, re.M)); d["K"] = re.findall(r"^K:(.*)$", s, re.M); d["S"] = re.findall(r"^S:(.*)$", s, re.M)
         out.append(d)
     return out
 
@@ -74,7 +77,9 @@ def identity(faces):
 
 def about(faces):
     f = faces[0]; types = f["Types"].split(); text = f.get("Oracle", "").replace("\\n", "\n"); out = {}
-    if "Legendary" in types and ("Creature" in types or "Background" in types or "PT" in f and {"Vehicle", "Spacecraft"} & set(types)) or "can be your commander" in text: out["c"] = 1
+    # (a Spacecraft has its size at its last station; Grist is a creature everywhere but on the battlefield)
+    sized = "PT" in f or any("Station$" in s and "SetPower$" in s for s in f.get("S", [])); elsewhere = any("ExcludeZone$ Battlefield" in s and re.search(r"AddType\$ [^|]*Creature", s) for s in f.get("S", []))
+    if "Legendary" in types and ("Creature" in types or "Background" in types or elsewhere or sized and {"Vehicle", "Spacecraft"} & set(types)) or "can be your commander" in text: out["c"] = 1
     if (m := re.search(r"A deck can have (any number of|up to (\w+)) cards named", text)): out["n"] = 1 if not m[2] else {"seven": 7, "nine": 9}.get(m[2], 1)
     for k in f["K"]:
         w = k.split(":")
@@ -83,9 +88,9 @@ def about(faces):
         elif w[0] in ("Choose a Background", "Doctor's companion"): out["p"] = w[0]
     if "Background" in types: out["p"] = "Background"
     if {"Time", "Lord", "Doctor"} <= set(types): out["p"] = "Doctor"
-    every = "\n".join(x.get("Oracle", "") for x in faces)
+    every = "\n".join(x.get("Oracle", "") for x in faces).replace("\\n", "\n")
     if EXTRA.search(every): out["x"] = 1
-    if LANDS.search(every.replace("\\n", "\n")): out["l"] = 1
+    if LANDS.search(every): out["l"] = 1
     return out or 0
 
 
@@ -104,7 +109,8 @@ def makes(text, end=""):
 
 
 def blank(f, forge):
-    """What is left of a card that isn't understood: a land makes its mana, a creature is a body, everything else does nothing."""
+    """What is left of a card that isn't understood: lands and mana rocks make their mana, a creature is a body, everything else does nothing.
+    Never more than the card itself: mana that has a price which nobody would pay here is none, and of a land it is one."""
     types, text = f["Types"].split(), f.get("Oracle", "").replace("\\n", "\n"); e = {"blank": True}
     # (without a cost nobody can cast it: it isn't free)
     if f.get("ManaCost", "no cost") == "no cost" and "Land" not in types: e["needs"] = "no_cost"
@@ -113,10 +119,12 @@ def blank(f, forge):
         if not m and (c := "".join(c for t, c in zip(("Plains", "Island", "Swamp", "Mountain", "Forest"), "WUBRG") if t in types)): m = [{"n": 1, "c": c}]
         # (other ways to make mana, and lands that fetch lands: a colour that the deck can use)
         if not m and re.search(r"\bAdd |[Ss]earch your library for [^.]*(land|Plains|Island|Swamp|Mountain|Forest)", text): m = [{"n": 1, "c": "any"}]
-        if m: e["mana"] = m
+        if m: e["mana"] = [dict(a, n=1) for a in m if a["n"] == 1 or a is m[0]]
         if re.search(r"enters (the battlefield )?tapped|[Ss]earch your library", text): e["tapped"] = True
     elif {"Creature", "Artifact", "Enchantment"} & set(types):
-        if (m := makes(text, "$")): e["mana"] = m
+        if (m := makes(text, "$")) and not PRICE.search(re.sub(r"\([^)]*\)", "", text)):
+            e["mana"] = m
+            if re.search(r"^[^.\n]* enters tapped", text, re.M): e["tapped"] = True
     if "Creature" in types:
         k = [w for w in dict.fromkeys(x.lower().replace(" ", "_") for x in f["K"]) if w in KEYWORDS | {"defender"}]
         k = ["cant_attack" if w == "defender" else w for w in k]
@@ -124,15 +132,23 @@ def blank(f, forge):
     return e
 
 
-def facts(f):
-    """[cost, type, size] of a face; a cost that the engine can't take becomes a plain number."""
+def facts(f, small=False):
+    """[cost, type, size] of a face; a cost that the engine can't take becomes a plain number. `small`: of a blank. A God that is no creature yet is none,
+    and nobody is much bigger than his cost: what he would have to pay for that isn't known here."""
     try: cost = braces(f.get("ManaCost", ""))
     except Refuse: cost = "{%d}" % mv(f["ManaCost"])
     try: engine_cost(cost)
     except Refuse: cost = "{%d}" % mv(f["ManaCost"])
     kinds = [w for w in f["Types"].split() if w in ("Legendary", "Basic", "Snow", "Creature", "Land", "Artifact", "Enchantment", "Planeswalker", "Instant", "Sorcery", "Battle", "Kindred", "World")]
     subs = [w for w in f["Types"].split() if w not in kinds]
-    return [cost, " ".join(kinds) + (" — " + " ".join(subs) if subs else ""), body(f)]
+    if small and "Creature" in kinds and {"Artifact", "Enchantment"} & set(kinds) and re.search(r"(?<!it )\bisn't a creature\b", re.sub(r"\([^)]*\)", "", f.get("Oracle", ""))): kinds.remove("Creature"); return [cost, " ".join(kinds) + (" — " + " ".join(subs) if subs else ""), ""]
+    return [cost, " ".join(kinds) + (" — " + " ".join(subs) if subs else ""), small_body(f) if small else body(f)]
+
+
+def small_body(f):
+    if not body(f) or f.get("ManaCost", "no cost") == "no cost": return body(f)
+    p, t = map(int, body(f).split("/")); most = mv(f["ManaCost"]) + 1
+    return f"{min(p, most)}/{min(t, most)}" if p > most else f"{p}/{t}"
 
 
 def mv(cost):
@@ -145,6 +161,20 @@ def body(f):
     p, t = (x.strip() for x in f["PT"].split("/")); n = lambda x: int(x) if re.fullmatch(r"-?\d+", x) else None
     if n(p) is None or n(t) is None or n(t) <= 0: v = str(max(1, mv(f.get("ManaCost", "")))); return f"{v}/{v}"
     return f"{p}/{t}"
+
+
+def lost_target(x):
+    """A target that is chosen and then forgotten because the next one is chosen inside it ("destroy target artifact and target land" would destroy only the land)."""
+    if isinstance(x, list): return any(map(lost_target, x))
+    return isinstance(x, dict) and (x.get("do") == "aim" and [y.get("do") for y in x.get("fx", [])] == ["aim"] or any(map(lost_target, x.values())))
+
+
+def mend_land(e, o):
+    """The mana of a basic land type that stands only in the reminder text (Murmuring Bosk)."""
+    if "Land" not in o["type"] or o["type"].startswith("Basic ") or not e or not e.get("mana"): return
+    have = {c for a in e["mana"] if not a.get("life") and not a.get("cost") for c in ("WUBRG" if a.get("c") == "any" else a.get("c") or "")}
+    for t, c in zip(("Plains", "Island", "Swamp", "Mountain", "Forest"), "WUBRG"):
+        if t in o["type"].split() and c not in have: e["mana"].insert(0, {"n": 1, "c": c})
 
 
 def engine(req):
@@ -167,11 +197,15 @@ def make(root):
         if n in works or n in blanks: continue
         for x in faces[1:]:
             if x.get("Name"): other.setdefault(x["Name"].strip(), n)
+        for w in re.findall(r"^Variant:[^:\n]*:FlavorName:(.+)$", text, re.M): other.setdefault(w.strip(), n)
         col, ab = identity(faces), about(faces)
         if n in ours: works[n] = ["", "", "", "", col, ab, 0]; continue
         # (made by hand, but no deck here has had it: the facts are Forge's)
         if n in hand: works[n] = [*facts(f), f.get("Oracle", "").replace("\\n", "\n"), col, ab, 0]; continue
-        try: e, o = forge.convert(n) if forge.script(n) == text else forge._convert(n, text)
+        try:
+            e, o = forge.convert(n) if forge.script(n) == text else forge._convert(n, text)
+            if lost_target(e): raise Refuse("number of targets", "the first of them would be forgotten")
+            mend_land(e, o)
         except Refuse as x: no[n] = x
         except Exception as x: no[n] = Refuse("unexpected form", repr(x))
         else:
@@ -189,7 +223,7 @@ def make(root):
     tokens = {n: t for n, t in forge.new.items() if n not in bad}
     out = {}
     for n, (f, col, ab) in sorted(blanks.items()):
-        out[n] = [*facts(f), 0, col, ab, blank(f, forge), why(no[n])]
+        out[n] = [*facts(f, True), 0, col, ab, blank(f, forge), why(no[n])]
     # cards of ours that Forge doesn't have
     for n in sorted(set(ours) - set(works) - set(out)):
         o = ours[n]; f = dict(Name=n, ManaCost=re.sub(r"[{}]", " ", o.get("cost", "")), Types=o["type"].replace("— ", ""), Oracle=o.get("text", ""), K=[])
@@ -234,7 +268,7 @@ def write(works, blanks, tokens, faces, banned, commit):
 
 
 def write_names(d):
-    (OUT / "names.json").write_text("{" + ",\n".join(f'"{k}":{lines(d.get(k, {})) if k != "banned" else json.dumps(d.get(k, []), ensure_ascii=False)}' for k in ("faces", "worlds", "banned", "tokens")) + "}\n", encoding="utf-8")
+    (OUT / "names.json").write_text("{" + f'"source":{json.dumps(NAMES)},\n' + ",\n".join(f'"{k}":{lines(d.get(k, {})) if k != "banned" else json.dumps(d.get(k, []), ensure_ascii=False)}' for k in ("faces", "worlds", "banned", "tokens")) + "}\n", encoding="utf-8")
 
 
 def diff(works, blanks, tokens, every):

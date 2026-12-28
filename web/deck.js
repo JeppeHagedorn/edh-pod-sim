@@ -9,7 +9,8 @@ export const COLORS = { W: "white", U: "blue", B: "black", R: "red", G: "green" 
 export class Library {
   constructor({ works, blanks, names, combos, oracle, hand, brackets }) {
     Object.assign(this, { works: works.cards, tokens: works.tokens, blanks: blanks.cards, why: blanks.why, names, oracle, hand, brackets, forge: works.forge, pairs: combos.pairs });
-    this.index = new Map();
+    for (const o of [this.works, this.blanks, this.tokens, this.oracle, this.hand]) Object.setPrototypeOf(o, null);   // ("constructor" is no card)
+    this.index = new Map(); this.liked = new Map();
     for (const l of [names.worlds, names.faces]) for (const [a, n] of Object.entries(l)) if (this.works[n] ?? this.blanks[n]) this.index.set(key(a), n);
     for (const l of [this.blanks, this.works]) for (const n in l) this.index.set(key(n), n);
     this.banned = new Set(names.banned);
@@ -28,16 +29,22 @@ export class Library {
   }
   /** Names that look like this one, the nearest first. */
   like(s) {
-    const k = key(s); if (k.length < 3) return [];
-    const near = [], most = k.length < 5 ? 1 : Math.max(2, Math.min(4, Math.floor(k.length / 4)));
-    for (const [x, n] of this.index) {
+    const k = key(s); if (k.length < 3 || k.length > 60) return [];
+    if (this.liked.has(k)) return this.liked.get(k);
+    this.short ??= [...this.index].map(([x, n]) => [x, n, letters(x)]);
+    const near = [], most = k.length < 5 ? 1 : Math.max(2, Math.min(4, Math.floor(k.length / 4))), mine = letters(k);
+    for (const [x, n, l] of this.short) {
       if (x.length > 6 && k.length > 4 && x.startsWith(k)) { near.push([1 + (x.length - k.length) / 100, n]); continue; }
-      if (Math.abs(x.length - k.length) > most) continue;
+      if (Math.abs(x.length - k.length) > most || bits(l & ~mine) > most || bits(mine & ~l) > most) continue;
       const d = distance(k, x, most); if (d <= most) near.push([[...x].sort().join() === [...k].sort().join() ? .5 : d, n]);   // (the same letters in another order: a slip of the fingers)
     }
-    return [...new Set(near.sort((a, b) => a[0] - b[0]).map((x) => x[1]))].slice(0, 3);
+    const l = [...new Set(near.sort((a, b) => a[0] - b[0]).map((x) => x[1]))].slice(0, 3);
+    this.liked.set(k, l); return l;
   }
 }
+/** Which letters a key has, a bit each: most names are ruled out by them. */
+const letters = (k) => { let b = 0; for (let i = 0; i < k.length; i++) { const c = k.charCodeAt(i); b |= 1 << (c > 96 ? c - 97 : 26 + c % 5); } return b; };
+const bits = (b) => { let n = 0; for (; b; b &= b - 1) n++; return n; };
 /** Edits from one word to the other; more than `most`: most + 1. */
 function distance(a, b, most) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -50,8 +57,28 @@ function distance(a, b, most) {
 }
 
 const OUT = /^(sideboard|side ?board|sb|maybe ?board|considering|tokens?|tokens? & extras|wish ?list|acquire ?board|stickers?|attractions?|planes|schemes)$/i, LEAD = /^(commanders?|command zone|general)$/i;
+/** The cells of a table's line: "a","b ""c""",d */
+function cells(s, by) {
+  const out = []; let c = "", quoted = false;
+  for (let i = 0; i < s.length; i++) { const x = s[i]; if (quoted) { if (x !== '"') c += x; else if (s[i + 1] === '"') { c += x; i++; } else quoted = false; } else if (x === '"') quoted = true; else if (x === by) { out.push(c.trim()); c = ""; } else c += x; }
+  return [...out, c.trim()];
+}
+/** A table (.csv) with a line of headings, among them one for the name; or null. */
+function table(text) {
+  const all = text.split(/\r\n|\r|\n/).filter((l) => l.trim()); if (all.length < 2) return null;
+  const by = [",", ";", "\t"].map((b) => [b, cells(all[0], b)]).sort((a, b) => b[1].length - a[1].length)[0], heads = by[1].map((h) => h.toLowerCase()), at = (re) => heads.findIndex((h) => re.test(h));
+  const name = at(/^(card ?)?name$|^card$/), n = at(/^(count|quantity|qty|amount|number|copies)$/), part = heads.map((h, i) => /^(section|board|zone|categor(y|ies)|type of board|commander|sideboard|maybeboard)$/.test(h) ? i : -1).filter((i) => i >= 0);
+  if (name < 0 || heads.length < 2) return null;
+  const lines = [], odd = [];
+  for (const l of all.slice(1)) {
+    const c = cells(l, by[0]); if (!c[name]) { odd.push(l.trim()); continue; }
+    const said = part.map((i) => /^(true|yes|1|x)$/i.test(c[i] ?? "") ? heads[i] : /^(false|no|0)?$/i.test(c[i] ?? "") ? "" : c[i]).filter(Boolean).join(","), out = /side ?board|maybe ?board|considering|token/i.test(said);
+    lines.push({ n: n < 0 ? 1 : /^\d+$/.test(c[n] ?? "") ? +c[n] : 1, name: c[name].replace(/[\u2018\u2019]/g, "'"), lead: !out && /\bcommanders?\b/i.test(said), out, side: /side/i.test(said), block: out ? "side" : 0 });
+  }
+  return { name: "", lines, odd };
+}
 const KIND = /^(deck|decklist|main|main ?board|main ?deck|the \d+|creatures?|artifacts?|enchantments?|instants?|sorcer(y|ies)|planeswalkers?|battles?|lands?|basic lands?|nonbasic lands?|spells?|other( spells)?|companions?)$/i;
-/** The lines of a list: {name (of the deck), lines: [{n, name, lead, out, block}], odd: [lines that say nothing]}. `known`: is this the name of a card? */
+/** The lines of a list: {name (of the deck), lines: [{n, name, lead, out, block}], odd: [lines that say nothing]}. `known`: the card of this name, or nothing. */
 export function read(text, known = () => false) {
   const lines = [], odd = []; let name = "", part = "", block = 0, about = false, fresh = true;
   text = text.replace(/^\uFEFF/, "").slice(0, 200000);
@@ -61,7 +88,9 @@ export function read(text, known = () => false) {
     for (const [t] of text.matchAll(/<Cards\s[^>]*>/g)) { const a = (k) => un(t.match(new RegExp(`\\b${k}="([^"]*)"`, "i"))?.[1] ?? ""); if (a("Name")) lines.push({ n: +a("Quantity") || 1, name: a("Name"), side: a("Sideboard") === "true", out: a("Sideboard") === "true", block: +(a("Sideboard") === "true") }); }
     return { name, lines, odd };
   }
+  const csv = table(text); if (csv) return csv;
   for (const raw of text.split(/\r\n|\r|\n/)) {
+    if (raw.length > 400) { odd.push(raw.slice(0, 100)); continue; }   // (no card, and the patterns below would take minutes over a whole file in one line)
     let s = raw.replace(/[\u00a0\u2000-\u200b\t]/g, " ").replace(/[\u2018\u2019]/g, "'").trim();
     if (!s) { block++; fresh = true; about = false; if (part === "lead" && lines.at(-1)?.lead) part = ""; continue; }
     if (/^about$/i.test(s)) { about = true; continue; }
@@ -72,7 +101,14 @@ export function read(text, known = () => false) {
     if (bare && (OUT.test(h) || LEAD.test(h) || KIND.test(h) || /^metadata$/i.test(h))) { part = OUT.test(h) ? "out" : LEAD.test(h) ? "lead" : /^metadata$/i.test(h) ? "metadata" : /^companion/i.test(h) ? "out" : "main"; block++; fresh = true; continue; }
     if (/^(\/\/|#)/.test(s)) continue;
     let out = part === "out", lead = part === "lead", side = part === "out" && /^s/i.test(h);
-    if ((m = s.match(/^SB:\s*/i))) { out = side = true; s = s.slice(m[0].length); }
+    if ((m = s.match(/^(SB|sideboard|maybe ?board|considering|tokens?):\s*/i))) { out = true; side = /^s/i.test(m[1]); s = s.slice(m[0].length); }
+    // "Commander: Name", "Commander: Name / Name"
+    if ((m = s.match(/^(commanders?|command zone|general)\s*:\s*/i))) {
+      lead = true; out = side = false; s = s.slice(m[0].length);
+      const two = s.split(/\s+(?:\/+|&|\+|and)\s+/); if ((!known(s) || s.includes("/")) && two.length === 2 && two.every((x) => known(x)) && known(two[0]) !== known(two[1])) { for (const name of two) lines.push({ n: 1, name, lead, out, side, block }); fresh = false; continue; }
+    }
+    // "1. Name" (a number of the line, not of copies), "- 1 Name", "x2 Name", "(2) Name"
+    if (!known(s)) s = s.replace(/^[-*\u2022\u2013\u00b7+]\s+/, "").replace(/^\d+[.)]\s+(?=\D)/, "1 ").replace(/^\d+[.)]\s+(?=\d)/, "").replace(/^x\s?(\d+)\s+/i, "$1 ").replace(/^[([](\d+)[)\]]\s+/, "$1 ");
     m = s.match(/^(\d+)\s*x?\s+(.*)$/i) ?? s.match(/^(\d+)x(.*)$/i); let n = 1, t = s;
     if (m) { n = +m[1]; t = m[2]; }
     // what stands behind the name: "*CMDR*", "[Commander{top}]", "# !Commander", "(C21) 263", "*F*", "^Have,#37d67a^", "#tag", "|BLC|1", "[C21#263]"
@@ -101,10 +137,11 @@ const some = (l, k = 6) => l.length > k ? `${l.slice(0, k).join(", ")} and ${l.l
 /** Reads a list: {name, commander, partner, cards: {name: n}, size, leads: [who could be the commander], problems: [{text, stop}], unknown, left, odd, colors, exact, near, blank}.
  *  `commander`: ["name", "partner"] chosen by a person. A problem with `stop` has to be solved before the deck can play. */
 export function build(lib, text, { commander = null, name = "" } = {}) {
-  const r = read(text, (s) => !!lib.find(s)), problems = [], unknown = [], say = (text, stop = false) => problems.push({ text, stop });
+  const r = read(text, (s) => lib.find(s)), problems = [], unknown = [], say = (text, stop = false) => problems.push({ text, stop });
   const all = r.lines.map((l) => ({ ...l, id: lib.find(l.name) }));
   let main = all.filter((l) => !l.out), leads = all.filter((l) => l.lead && !l.out);
-  for (const l of main) if (!l.id && !unknown.some((u) => u.name === l.name)) unknown.push({ name: l.name, n: l.n, like: lib.like(l.name) });
+  // (what was meant is only looked for with the first ones: a list with many such names is in another language, or none)
+  const seen = new Set(); for (const l of main) if (!l.id && !seen.has(l.name)) { seen.add(l.name); unknown.push({ name: l.name, n: l.n, like: unknown.length < 12 ? lib.like(l.name) : [] }); }
   main = main.filter((l) => l.id); leads = leads.filter((l) => l.id);
   const card = new Map(); const C = (n) => card.get(n) ?? card.set(n, lib.card(n)).get(n);
   const can = (n) => !!C(n).about.c, fits = (l) => main.every((m) => [...C(m.id).colors].every((c) => l.some((x) => C(x).colors.includes(c))));
@@ -129,8 +166,10 @@ export function build(lib, text, { commander = null, name = "" } = {}) {
   if (chosen.length > 2) say(`${chosen.length} commanders: ${and(chosen)}. Two at most.`, true);
   for (const n of chosen.slice(0, 2)) if (!can(n)) say(`${n} can’t be a commander.`);
   if (chosen.length === 2 && !partners(C(lead), C(second))) say(`${lead} and ${second} can’t be commanders together: they aren’t partners.`);
-  if (unknown.length) say(`${unknown.length === 1 ? "A name" : `${unknown.length} names`} we don’t know: ${some(unknown.map((u) => `“${u.name}”`))}. ${unknown.length === 1 ? "It is" : "They are"} left out.`);
-  if (r.lines.length && size !== 100) say(size < 100 ? `${size} cards: ${100 - size} ${100 - size === 1 ? "is" : "are"} missing.` : `${size} cards: ${size - 100} too many.`, size < 40 || size > 250);
+  if (unknown.length) say(`${unknown.length === 1 ? "A name" : `${unknown.length} names`} we don’t know: ${some(unknown.map((u) => `“${u.name.length > 60 ? `${u.name.slice(0, 60)}…` : u.name}”`))}. ${unknown.length === 1 ? "It is" : "They are"} left out.`);
+  if (r.lines.length && size !== 100) say(size < 100 ? `${size} card${size === 1 ? "" : "s"}: ${100 - size} ${100 - size === 1 ? "is" : "are"} missing.` : `${size} cards: ${size - 100} too many.`, size < 40 || size > 250);
+  if (r.lines.length && size < 40) say("A deck needs at least 40 cards to play here.", true);
+  if (size > 250) say("A deck can have 250 cards at most here.", true);
   const basic = (n) => C(n).type.startsWith("Basic "), many = Object.entries(cards).filter(([n, k]) => k + chosen.includes(n) > (basic(n) ? 1e9 : { 1: 1e9 }[C(n).about.n] ?? C(n).about.n ?? 1));
   if (many.length) say(`More than one copy of ${some(many.map(([n]) => n))}.`);
   const out = lead ? names.filter((n) => [...C(n).colors].some((c) => !colors.includes(c))) : [];
@@ -138,7 +177,7 @@ export function build(lib, text, { commander = null, name = "" } = {}) {
   const ban = names.filter((n) => lib.banned.has(n)); if (ban.length) say(`Banned in Commander: ${some(ban)}.`);
   const count = (s) => names.filter((n) => C(n).state === s), copies = (l) => l.reduce((a, n) => a + (cards[n] ?? 0) + (chosen.slice(0, 2).includes(n) ? 1 : 0), 0), list = (s) => { const l = count(s); return { n: copies(l), cards: l.map((n) => ({ name: n, why: C(n).why })) }; };
   return { name: name || r.name || (lead ? chosen.slice(0, 2).map((n) => n.split(/, | of /)[0]).join(" & ") : ""), commander: lead, partner: second, guess, cards, size, leads: [...new Set([...chosen, ...names.filter(can)])], problems, unknown, left, odd: r.odd, colors,
-    exact: list("exact"), near: list("near"), blank: list("blank"), stop: problems.some((p) => p.stop) };
+    hollow: chosen.slice(0, 2).filter((n) => C(n).state === "blank"), exact: list("exact"), near: list("near"), blank: list("blank"), stop: problems.some((p) => p.stop) };
 }
 
 /** The creature type that most of the deck's creatures have: for cards that say "choose a creature type". */
@@ -165,7 +204,9 @@ export function demands(lib, d) {
   const b = lib.brackets, front = (n) => n.split(" // ")[0], kind = Object.fromEntries(Object.entries(b.game_changers.cards).map(([n, k]) => [front(n), k]));
   const names = [d.commander, d.partner, ...Object.keys(d.cards)].filter(Boolean), about = (n) => (lib.works[n] ?? lib.blanks[n])[5] || {};
   const gc = names.filter((n) => kind[front(n)]), fast = gc.filter((n) => kind[front(n)] === "fast mana"), extra = names.filter((n) => about(n).x);
-  const combos = Object.values(b.combos.decks).flat().filter((c, i, l) => !c.needs && c.cards.every((n) => names.includes(n)) && l.findIndex((x) => x.cards.join() === c.cards.join()) === i), meant = combos.filter((c) => c.intended);
+  const combos = Object.values(b.combos.decks).flat().filter((c, i, l) => !c.needs && c.cards.every((n) => names.includes(n)) && l.findIndex((x) => x.cards.join() === c.cards.join()) === i);
+  // whether a combo is meant is its owner's word, and only the decks of the page have one: of an added deck it is asked
+  const ours = d.kind && d.kind !== "added", meant = ours ? combos.filter((c) => c.intended) : [];
   let floor = 1, why = [];
   for (const x of b.brackets) {
     const over = (l, most) => most != null && l.length > most, broken = [];
@@ -176,7 +217,7 @@ export function demands(lib, d) {
     if (!broken.length) break;
     floor = x.n + 1; why = broken;
   }
-  const ask = combos.filter((c) => c.intended == null).map((c) => `bracket 4 if meant as a combo: ${c.cards.join(" + ")}`);
+  const ask = combos.filter((c) => !ours || c.intended == null).map((c) => `bracket 4 if meant as a combo: ${c.cards.join(" + ")}`);
   const has = new Set(names), told = Object.values(b.combos.decks).flat().map((c) => c.cards.map(front).sort().join("|"));
   const pairs = lib.pairs.filter(([x, y]) => has.has(x) && has.has(y) && !told.includes(`${x}|${y}`));
   if (pairs.length) ask.push(`bracket 4 if the deck is meant to win with ${pairs.length > 1 ? "one of these pairs" : "this pair"} (Commander Spellbook lists ${pairs.length > 1 ? "them as combos" : "it as a combo"}): ${pairs.slice(0, 5).map((c) => c.join(" + ")).join("; ")}${pairs.length > 5 ? ` and ${pairs.length - 5} more` : ""}`);
