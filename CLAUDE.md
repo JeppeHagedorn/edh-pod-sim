@@ -52,8 +52,8 @@
   `tools/build_site.py` and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).
 - What binds an attack (must, goaded, can't, limits, taxes) is in `Ask::Attack`, from `attack_targets` and `forced_ids`; the engine still puts
   every answer through `settled` and says in the log what it changed. A planeswalker as a target is `WALKER` + its id. Vehicles: `Action::Crew`.
-- An ability's button says its line of the card (`act_line`; a test goes through every card). Removal mapped as `opp` for the pilot's sake is
-  widened for a person where the card allows its own (`allowed`); "may" / "up to" is read from the sentence with the verb (`optional`).
+- An ability's button says its line of the card (`act_line`; a test goes through every card). A filter says what the card says, about whose
+  permanent it may be too (`no_target_is_narrower_than_the_card`): what the pilot wants is its own affair, see "Whose creature" below. "may" / "up to" is read from the sentence with the verb (`optional`).
 - A person's questions on the page: `web/seat.js`. It says what is lit on the table (`light`), draws the panel (`views`), and turns clicks and keys into one move;
   `app.js` draws the table and calls it in `render`. Boxes that are drawn again after a click go through `redo`, which gives the keyboard's focus back.
   `Engine.batch` asks a worker for half a second's games at a time, `drop` starts one anew that is busy with a simulation nobody waits for (a table opens at once). The odds name a leader only when `leads`. A new kind of question or choice needs an entry in `light` and `views`; a suggestion is `hint`. A title and the texts of the options come from the engine and are shown as they are.
@@ -340,7 +340,7 @@
     a combat, lands from a spell with Moraug there included; their mana is kept (`better_kept`).
   - Modes with haste in one of them are judged with the attack (`pick_mode`); `host_first`: a permanent that rewards creatures entering (Wild Pair) goes before the creature if both can be paid.
   - Combos: zone `fresh` (entered this turn). `"needs": "no_cost"`: a card without a mana cost, cast only for free. `ways` knows the modes of spree, escalate and split cards.
-  - `needs` of a spell with one target that the mapping aims at opponents only must ask for an opponent's (`#creature opp >= 1`), or it is cast for nothing.
+  - `needs` of a spell with one target must ask for one worth it (`#creature foe >= 1`), or the pilot casts it for nothing.
   - Measured, paired seeds, before and after all of these together, random pods: Alena -0.23 +- 0.62 points (6000 games), Xyris +0.70 +- 1.33 (2000), Kastral +0.75 +- 1.15 (2000): neutral. They are kept as
     repairs of rules and plays, not as gains.
   - An index into `bf` is stale after any payment: a Treasure spent moves the others up. `targeted_by` looks the target up again after ward and after the price for aiming (it crashed twice in some 13000 games of
@@ -358,7 +358,13 @@
   - What copies the trigger is judged together with the attack that needs it (`starts_loop`), so it is cast before a big creature.
   - `fighting`: a flicker cast in combat chooses its target by how that fight ends. The trial of the spell and the choice as it resolves must look at the same thing: Cloudshift was weighed on another
     creature and then took the attacking Brago out of combat, with the loop ready.
-- A removal spell that the mapping aims at opponents only has `needs` for a target of theirs: without one it could be cast for its life, its storm count or its token.
+- Whose creature (`unwanted`, `riddance` in `src/irenicus.rs`, `src/tests/removal.rs`). "Target creature" is anybody's, so the data says `creature`; `opp` and `you` only where the card says so. In a condition
+  (`needs`, `if`) two words are the pilot's wish and nothing to a person: `foe`, worth aiming something bad at, and `ours`, its own for what helps. Without `needs` a removal spell could be cast for its life, its storm count or its token.
+  - The pilot aims at what works for somebody else (`side`), whoever controls it now: Alexios in its own turn, creatures borrowed for a turn, and its own whose burden is greater than their worth (`BURDEN`). Its own that goes round the
+    table it leaves alone. With only its own there `spares_own` stops the spell: nothing else of it happens either.
+  - What fights for it this turn is removed after it has fought (`attack_first`, also for abilities and creatures; in combat `borrowed` in `all_tricks`), if that is better: not when only the owner is left to attack, or when his
+    Equipment pays its owner for the attack. A permanent about to be taken for good may be destroyed in response (`for_good`, `denies`).
+  - A new effect that harms or helps a target: `aim_perms` / `sel_perms` take `harm`; a list made by hand asks `unwanted`, and for a person `or_all`.
 - In somebody else's trial a player decides about a wheel by the number of its cards (`joins_wheel`), and its hand only gets longer, or the pilot would look into it. (Older and still so: `own` values an
   opponent's hand card by card. That cancels out as long as a play leaves the hand alone, but not when it changes what the hand can do: 2 to 8% of the attacks change with the hands of the others.)
 - Slow games: a board that grows without end (Satya with Aethergeode Miner, Cayth and Decoction Module, when the combo's own 40 Servos are already there) took 290 s for one game.
@@ -405,8 +411,8 @@
   - Magar, Loki and Irenicus once more, the decks the pilot wins least with (lost games read, 120 of each counted: commander on round 3, 3 and 4; about 0.6 lands idle a turn; so no
     single big leak). Repairs: whoever loses a permanent to a theft or an exchange still uses it first (`before_theft`: a sacrifice, Magar's noting); under Rule of Law
     the noted creature's copy is the one spell (`copy_first`); an Equipment moves at most `WORN` times a main phase (Lightning Greaves went to and fro 80 times in a game); a ritual whose
-    mana buys nothing stays in hand (`idle_ritual`); Abyssal Persecutor goes to whoever is out by it, and its holder wants to be rid of it: by a sacrifice, or by removal from hand though the mapping
-    says `opp` (`last_mercy`, `frees_the_dead`; only `Fx::Remove` with one target).
+    mana buys nothing stays in hand (`idle_ritual`); Abyssal Persecutor goes to whoever is out by it, and its holder wants to be rid of it: by a sacrifice, or by removal from hand
+    (`last_mercy`; only `Fx::Remove` with one target).
     All together against the pilot before, fresh seeds: Magar +0.33 +- 0.61, Loki 0.00 +- 0.65, Irenicus -0.25 +- 0.63 (1,200 each): repairs, not gains.
     Shigeki's loop, answered, no longer tries to pay for a step it can't afford (`wasted`; a crash, 1 pod in about 60 of a trial version).
   - Tried there and dropped (480 paired games each unless said, points): commander kept out of attacks -2.08 +- 3.41 (Magar), -0.21 +- 2.55 (Irenicus); a noted name worth more -4.58 +- 3.85, a noted creature less

@@ -139,7 +139,8 @@ Keyword lines ("Flying, haste") and basic lands are read from the oracle text. T
  "trig": [{"on": "enter", "f": "Dragon creature you other nontoken", "do": [{"do": "token", "name": "Dragon 5/5"}]}],
  "act": [{"cost": "{1}{R}", "combat": true, "do": [{"do": "pump", "p": 1, "to": "each Dragon creature you"}]}]}
 ```
-Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised). The full
+Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised) and say what the card says: `opp` only where the card
+means an opponent's. `foe` and `ours` in a condition are what the pilot waits for; a person may do otherwise. The full
 vocabulary is the enums in `src/db.rs`.
 
 ## Synergies
