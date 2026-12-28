@@ -47,15 +47,15 @@ await a.setInputFiles("#listfile", { name: "deck.csv", mimeType: "text/csv", buf
 await a.fill("#list", "Commander\n1 The Ur-Dragon\n\nDeck\n1 Repercussion\n1 Blasphemous Act\n97 Mountain"); await says(a, /Bracket 4 if meant as a combo/); assert.match(await report(a), /The rules allow any/);
 
 // a whole deck, saved
-await a.fill("#list", LIST); await says(a, /The list is in order/); await says(a, /as blanks/); await a.fill("#deckname", "Nuts <b>& bolts</b>"); assert.match(await report(a), /No win rate .*its commander, Hazel of the Rootbloom, is a blank here, and \d+ other cards are too/); await shot(a, "report", true);
+await a.fill("#list", LIST); await says(a, /The list is in order/); await says(a, /as blanks/); await a.fill("#deckname", "Nuts <b>& bolts</b>"); assert.match(await report(a), /No win rate .*its commander \(Hazel of the Rootbloom\) is a blank here, and \d+ other cards are too/); await shot(a, "report", true);
 await a.click("#report [data-anyway]"); await says(a, /shown all the same/); assert.match(await report(a), /likely better than its results/); assert.equal(await a.locator("#report [data-anyway]").count(), 0); await a.reload(); await ready(a);   // (asked for in this visit only)
 await a.click("#roster [data-add]"); await a.fill("#list", LIST); await says(a, /No win rate/); await a.fill("#deckname", "Nuts <b>& bolts</b>");
-await a.click("#save"); await a.waitForFunction(() => /Nuts <b>/.test(document.querySelector("#decklist h1")?.textContent ?? ""), null, { timeout: 120000 }); assert.match(await a.locator("#decklist .why").innerText(), /its commander, Hazel/); await shot(a, "deck");
+await a.click("#save"); await a.waitForFunction(() => /Nuts <b>/.test(document.querySelector("#decklist h1")?.textContent ?? ""), null, { timeout: 120000 }); assert.match(await a.locator("#decklist .why").innerText(), /its commander \(Hazel/); await shot(a, "deck");
 const kept = await a.evaluate(() => JSON.parse(localStorage.getItem("podsim.decks"))); assert.equal(kept.length, 1);
 if (a.asked.some((u) => !u.startsWith(base) && !/^https:\/\/(cards|api)\.scryfall\.(io|com)\//.test(u) && !u.startsWith("data:") && !u.startsWith("blob:"))) bad.push(`outside requests: ${a.asked.filter((u) => !u.startsWith(base) && !/scryfall|^data:/.test(u)).slice(0, 3)}`);
 
 // its odds: none until somebody asks for them; then precons, playgroup and bracket next to each other
-await a.click('#decklist [data-do="odds"]'); assert.ok(await a.locator("#fields").isHidden()); assert.match(await a.locator("#fieldnote").innerText(), /No win rate, because it would mislead: its commander, Hazel/); await a.locator("#one").scrollIntoViewIfNeeded(); await shot(a, "fields-none");
+await a.click('#decklist [data-do="odds"]'); assert.ok(await a.locator("#fields").isHidden()); assert.match(await a.locator("#fieldnote").innerText(), /No win rate, because it would mislead: its commander \(Hazel/); await a.locator("#one").scrollIntoViewIfNeeded(); await shot(a, "fields-none");
 await a.click("#fieldnote [data-anyway]"); assert.ok(await a.locator("#fields").isVisible()); await a.selectOption("#games", "500");
 for (const f of ["precon", "playgroup", "tier", "any"]) { await a.click(`[data-field="${f}"]`); await a.waitForFunction(() => !document.querySelector("#run").disabled, null, { timeout: 900000 }); }
 { const t = await a.locator("#fields").innerText(); assert.equal(t.match(/500 games against three of/g)?.length, 4, t); assert.equal(t.match(/±/g).length, 4); assert.match(await a.locator("#fieldnote").innerText(), /\d+ of Hazel’s 100 cards.*blanks/); console.log(t.replace(/\n+/g, " ")); }

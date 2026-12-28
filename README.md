@@ -170,9 +170,9 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 1,580 |
-| converted | 12,449 |
-| not yet: **blanks** | 19,826 |
+| made by hand (they always go first) | 1,581 |
+| converted | 12,332 |
+| not yet: **blanks** | 19,942 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
@@ -189,7 +189,7 @@ node tools/test_deck.mjs; python3 tools/test_library.py
 node tools/check_added.mjs [--phone]                 # adding a deck on the built page (Playwright)
 ```
 The library is about 1.1 MB compressed and is loaded only when somebody adds a deck or has one. How far it goes (cards of 100, blanks last): Forge's four Bloomburrow
-Commander precons: Animated Army 81 exactly, 1 nearly, 18 blank; Family Matters 75, 2, 23; Squirreled Away 74, 2, 24; Peace Offering 64, 1, 35. In all four the commander is
+Commander precons: Animated Army 81 exactly, 1 nearly, 18 blank; Family Matters 74, 2, 24; Squirreled Away 74, 2, 24; Peace Offering 64, 1, 35. In all four the commander is
 one of the blanks. Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
 Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
 

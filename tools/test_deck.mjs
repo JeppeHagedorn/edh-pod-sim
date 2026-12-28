@@ -108,9 +108,9 @@ test("a commander that is a blank, or more than ten blanks: no win rate", () => 
   assert.equal(MOST_BLANKS, 10);
   for (const k of [0, 1, 10]) assert.equal(of(SAI.commander, k), "", `${k} blanks`);
   assert.equal(of(SAI.commander, 11), "11 of its 100 cards are blanks here");
-  assert.equal(of(lead, 0), `its commander, ${lead}, is a blank here`); assert.equal(of(lead, 1), `its commander, ${lead}, is a blank here, and 1 other card is too`); assert.equal(of(lead, 12), `its commander, ${lead}, is a blank here, and 12 other cards are too`);
+  assert.equal(of(lead, 0), `its commander (${lead}) is a blank here`); assert.equal(of(lead, 1), `its commander (${lead}) is a blank here, and 1 other card is too`); assert.equal(of(lead, 12), `its commander (${lead}) is a blank here, and 12 other cards are too`);
   // partners; the words are the same for a deck of the page, where the blanks have another name, and a deck without any is never meant
-  const two = { commander: "A", partner: "B", size: 100 }; assert.equal(misleads({ ...two, hollow: ["B"], blanks: { n: 1 } }), "one of its commanders, B, is a blank here"); assert.equal(misleads({ ...two, hollow: ["A", "B"], blanks: { n: 5 } }), "both commanders, A and B, are blanks here, and 3 other cards are too");
+  const two = { commander: "A", partner: "B", size: 100 }; assert.equal(misleads({ ...two, hollow: ["B"], blanks: { n: 1 } }), "one of its commanders (B) is a blank here"); assert.equal(misleads({ ...two, hollow: ["A", "B"], blanks: { n: 5 } }), "both commanders (A and B) are blanks here, and 3 other cards are too");
   const x = d(SAI.commander, 11); assert.equal(misleads({ size: x.size, hollow: x.hollow, blanks: x.blank }), misleads(x)); assert.equal(misleads(SAI), "");
 });
 test("a list may name its bracket", () => { const b = (t) => build(lib, `Name = X\n${t}\n\nCommander\n1 ${SAI.commander}\n\nDeck\n99 Island`); assert.equal(b("Bracket = 4").bracket, 4); assert.equal(b("Bracket: 2").bracket, 2); assert.equal(b("").bracket, 0); assert.equal(b("Bracket = 9").bracket, 0); assert.equal(build(lib, fs.readFileSync(path.join(root, "data/lists/5-xyris.txt"), "utf8")).bracket, 4); });
