@@ -998,6 +998,8 @@ pub struct Game {
     /// what enters next is the other face of this card / how much `Fx::Watch` saw move / colours of the mana paid last
     back_of: Option<CardId>,
     done: i32,
+    /// creatures that died during it: a commander does so on its way to the command zone, and what is exiled instead doesn't
+    slain: i32,
     hues: i32,
     // (bloom.rs)
     /// what is controlled only while something else is there: it, by what, by whom, while it has a shield counter?
@@ -1232,7 +1234,7 @@ impl Game {
             // --- sephiroth
             relic: None,
             // --- blocks
-            now: None, later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, hues: 0,
+            now: None, later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, slain: 0, hues: 0,
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![], palm_at: None, seated: None,
             holds: vec![], wounds: vec![], golden: false, gold_now: false, kid: None,
@@ -1267,7 +1269,7 @@ impl Game {
     pub fn shallow(&self) -> Game {
         Game {
             holds: self.holds.clone(), wounds: self.wounds.clone(), golden: self.golden, gold_now: self.gold_now, kid: None,
-            now: self.now, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, hues: self.hues,
+            now: self.now, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, slain: self.slain, hues: self.hues,
             fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, held: None, astray: self.astray, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, mays: self.mays, lone: self.lone, snatch: false, burnt: vec![], parted: None, hitting: self.hitting,
             assimilating: false,

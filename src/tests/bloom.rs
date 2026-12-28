@@ -848,6 +848,28 @@ fn three_modes_and_two_halves() {
     let l: Vec<(i32, i32)> = t.0.bf.iter().filter(|m| m.copy).map(|m| (m.p, m.t)).collect();
     assert!(l.len() == 2 && l.iter().all(|x| x.0 >= 4 && x.0 <= 6), "half of 7, rounded up (and +2 from the other): {l:?}");
 }
+/// A commander dies too before it goes to the command zone, and whoever controls it then gets the halves; what is exiled instead of dying leaves none.
+#[test]
+fn half_a_commander() {
+    let db: &'static Db = Box::leak(Box::new(Db::load(".", &["hazel", "alexios", "lightpaws"].map(String::from)).unwrap()));
+    for exiled in [false, true] {
+        let mut t = B(Game::new(db, &SET, &[0, 1, 2, 2], 7));
+        (t.0.turn, t.0.pl[1].cmd_zone) = (5, false);
+        t.0.pl[0].hand.clear();
+        t.lands(0, "Swamp", 3);
+        let id = t.put(1, "Alexios, Deimos of Kosmos");
+        if exiled { t.put(3, "Rest in Peace"); }
+        let i = t.0.idx(id).unwrap();
+        t.0.claim(i, 0, true);
+        t.logs();
+        t.cast("Saw in Half", 0);
+        t.0.settle();
+        assert!(!t.there(id) && t.0.pl[1].cmd_zone, "{:#?}", t.0.log);
+        // (two of them, the legend rule leaves one)
+        let l: Vec<(u8, i32, i32)> = t.0.bf.iter().filter(|m| m.copy).map(|m| (m.ctrl, m.p, m.t)).collect();
+        assert_eq!(l, vec![(0, 2, 2); !exiled as usize], "{:#?}", t.0.log);
+    }
+}
 #[test]
 fn a_spider_that_eats() {
     let mut t = table("hazel");

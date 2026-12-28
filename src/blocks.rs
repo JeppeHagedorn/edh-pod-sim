@@ -571,9 +571,10 @@ impl Game {
             },
             Fx::Watch { fx } => {
                 let count = |g: &Game| [g.bf.len() as i32, g.pl.iter().map(|q| q.hand.len() as i32).sum(), g.pl.iter().map(|q| q.gy.len() as i32).sum(), g.pl.iter().map(|q| q.library.len() as i32).sum()];
-                let was = count(self);
+                let (was, dead) = (count(self), self.deaths);
                 self.run(fx, c);
                 let is = count(self);
+                self.slain = self.deaths - dead;
                 self.done = (0..4).map(|k| (is[k] - was[k]).abs()).max().unwrap_or(0);
             }
             Fx::FlipOver { name } => {

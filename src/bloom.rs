@@ -288,8 +288,8 @@ impl Game {
             }
             Fx::Halves => {
                 let v = c.it;
-                // (not if it is still there, or went elsewhere than into a graveyard)
-                if self.idx(v.id).is_some() || !v.token && !self.pl.iter().any(|q| q.gy.contains(&v.card)) || self.done == 0 { return }
+                // (not if it is still there, or was exiled instead)
+                if self.idx(v.id).is_some() || self.slain == 0 { return }
                 let half = |n: i32| (n + 1).div_euclid(2);
                 for _ in 0..2 {
                     say!(self, "    {} gets half of {}", self.name(v.ctrl), self.def(v.card).name);
