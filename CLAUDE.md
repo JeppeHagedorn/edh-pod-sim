@@ -544,7 +544,7 @@
   - WebAssembly against the command line, 480 games: 3 end otherwise, from choices that are worth the same but for the rounding (first difference in each: which creature gets the Equipment or is cast first). Pods of older decks have as many.
   - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.
   - 60 random pods with one of the two or both x 40 games: no crash, none that hangs.
-- Xyris, complete (30.3 +- 2.4% in 200 random pods x 10 games; `src/xyris.rs`, the lines after "--- brother"; before, 12 of its cards were missing; the cards that are gone are tested through `src/tests/xyris_before.json`):
+- Xyris, complete (29.8 +- 2.4% in 200 random pods x 10 games, before the critics 30.3 on other seeds; `src/xyris.rs`, the lines after "--- brother"; before, 12 of its cards were missing; the cards that are gone are tested through `src/tests/xyris_before.json`):
   - `wheel_waits` (the owner's word: no wheel before Xyris is there): a deck whose commander `gorges` keeps wheels, Burning Inquiry, the Archivist, the Bell and Geier Reach until he is on the battlefield, miracles too, and Forced Fruition. Unless
     the wheel kills an opponent (`wheel_kills`: Razorkin Needlehead, Scrawling Crawler, Cool but Rude), or from round 5 on two mana or more are missing and no land is in hand (`comes_late`). A person may do it all the same; the hint waits.
     Paired, 95%, against wheeling whenever the score likes it: +1.8 +- 1.5 points (1,000 games), fresh +0.5 +- 1.4 (1,200). The exception for a commander who can't come: 2 games won, none lost of 870; kept because waiting is senseless then.
@@ -575,7 +575,7 @@
     Token copies of a merged permanent simply have its number. The new rule of a creature card has to be named in `Card::merged`, or it is lost underneath.
   - The legend rule goes by name for merged permanents; `Perm::common` (isn't legendary) is copied along; `many_legends`: Hall of Echoes. A pilot puts the bigger creature on top (`mutate_onto` tries both): then the pile isn't legendary and every copy stays.
   - A crowd of Golems: a spell is copied at most `MANY` times for them, and nobody gets more than 150 permanents from copies (a kicked Rite of Replication with three Precursor Golems took minutes).
-  - Strength: 22.4 +- 2.0% in 200 random pods x 10 games, 21.5% in the common field (480), 26.1 +- 2.4% among the decks of bracket 2, 25.6 +- 2.7% of bracket 3.
+  - Strength: 22.4 +- 2.2% in 200 random pods x 10 games, 20.8% in the common field (480), 25.5 +- 2.3% among the decks of bracket 2, 26.1 +- 2.7% of bracket 3 (before the critics 26.1 and 25.6: no difference, bracket 3 is a coin toss).
   - Kept, as plainly right (`body_first`, paired, 95%): Ivy is cast before a spell that she could copy if there is the mana for both, and another creature before a spell that would only go to her: +0.5 +- 1.8 (600 games, 15 won, 12 lost);
     the second half alone before that +1.4 +- 1.4 (500). Spells on one's own creatures are judged together with the attack (without: -2.2 +- 3.3 on 500).
   - Tried and dropped (500 paired games each): spells wait for her as long as she could come this turn or the next -0.6 +- 3.0; a spell for her alone counts for less while there is nobody else to aim at +0.4 +- 2.0; `voltron`, as Light-Paws has it,
@@ -584,6 +584,7 @@
   - After two critics had read her games (paired, 95%, all together fresh -0.1 +- 0.5 on 1,200 games: 5 won, 6 lost: neutral, kept as plainly right): the mana for an instant that makes the attack kill somebody stays there (`pump_kills`, and the attack
     goes where it kills: `pump_attack`; alone on the first block +0.9 +- 1.0, 10 won, 3 lost of 800); an opponent's Aura on her is destroyed first when that and the best play after it are worth more than the best two plays without (`freed_first`: `ranked`
     guesses what the rest of the mana buys by the board as it is now); Hall of Echoes doesn't pay for itself and is still a land in the score (it is used about once in 80 games all the same).
+    A permanent that does something for each spell aimed at a creature comes before such a spell (`watcher_first`: Vesuvan Duplimancy, Season of Growth, Ms. Marvel): -0.1 +- 0.9 (800: 8 won, 9 lost), kept as plainly right.
     Dropped: more than nine cards in hand worth next to nothing for her too -0.1 +- 0.8 (800).
   - `Perm::sized`: a base power and toughness given by a spell (`base_pt` with `it`) and when; an Aura that enters later and sets them too wins (613.7). `only_solid`: a trigger with nothing but indestructible targets takes one, and the rest of it happens.
     `protect_both` also runs for other players' protective instants while an Ivy is there, countered or not.
