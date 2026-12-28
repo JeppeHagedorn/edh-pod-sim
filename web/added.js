@@ -111,7 +111,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
     const el = $("#report"), text = box().value, was = !!document.activeElement?.closest("#report .fill"); now = null; $("#save").disabled = true;
     if (!lib) { el.innerHTML = `<p class="dim">Getting the cards…</p>`; try { await load(); } catch { el.innerHTML = `<p class="wrong">The cards didn’t load. <button id="again2">Try again</button></p>`; $("#again2").onclick = look; return; } if (box().value !== text) return look(); }
     if (!text.trim()) { el.innerHTML = `<p class="dim">${(Object.keys(lib.works).length).toLocaleString("en")} cards work here, most of them converted from <a href="https://github.com/Card-Forge/forge">Forge</a>’s (<a href="LICENSE">GPL-3.0</a>). For whatever doesn’t work yet a basic land or a cycler stands in; you can choose.</p>
-      <section><h2>Or start from one of these</h2><div class="row">${site.lists.map((l, i) => `<button data-list="${i}">${esc(l.name)}</button>`).join("")}</div><p class="dim">Four Commander precons as they were sold, and two more decks of the playgroup. You see how much of a deck works before you save it.</p></section>`; $("#leads").innerHTML = ""; return; }
+      <section><h2>Or start from one of these</h2><div class="row">${site.lists.map((l, i) => `<button data-list="${i}">${esc(l.name)}</button>`).join("")}</div><p class="dim">Six Commander precons as they were sold. You see how much of a deck works before you save it.</p></section>`; $("#leads").innerHTML = ""; return; }
     const d = build(lib, text, { commander: chosen, name: $("#deckname").value.trim(), fill }); now = d;
     $("#deckname").placeholder = d.name || "Name of the deck";
     // the commander, and a second one where that is allowed

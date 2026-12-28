@@ -183,8 +183,8 @@ last a turn, some triggers for spells, modal counterspells, votes, copies until 
 
 ## Any deck
 On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
-many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`: four
-Commander precons that nobody has gone through by hand, Xyris and Ivy). A list can name its bracket (`Bracket = 4` above it, as Xyris's does: the owner's word). The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
+many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`:
+Commander precons that nobody has gone through by hand). A list can name its bracket (`Bracket = 4` above it: the owner's word). The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
 pod, a game to watch, a seat. It stays in the browser (localStorage); a link holds the whole deck. There is no server.
 ```
 node tools/deck.mjs list.txt --out my.json           # the same on the command line
@@ -194,9 +194,9 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 1,806 |
-| converted | 14,994 |
-| not yet: **blanks** | 17,055 |
+| made by hand (they always go first) | 1,877 |
+| converted | 14,960 |
+| not yet: **blanks** | 17,018 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
@@ -204,7 +204,7 @@ its mana value plus one in power (a 12/12 for one mana has a price that isn't kn
 
 **Stand-ins.** Something else can take the place of the missing cards; the form and the page of an added deck have a switch for it, and it goes along with the deck when it is kept or sent as a link:
 "Basics and cyclers" (`mix`, the default: a missing land or what makes mana is a basic land, any other card has only "{1}, discard this: draw a card" and is never cast), "Cyclers only" (`cyclers`) or "Leave them blank" (`blanks`).
-On the command line: `node tools/deck.mjs list.txt --fill mix|cyclers|blanks`. A stand-in is called "Forest (for Contested War Zone)" or "Cycler (for Winds of Change)", at the table, in the log and in the suggestions, and has a plain face
+On the command line: `node tools/deck.mjs list.txt --fill mix|cyclers|blanks`. A stand-in is called "Forest (for Contested War Zone)" or "Cycler (for Fact or Fiction)", at the table, in the log and in the suggestions, and has a plain face
 instead of the real card's picture. Names that nobody knows count as missing cards and get cyclers, up to 100 cards. A commander never gets a stand-in. Which is nearest to the truth: random cards of the 24 decks
 were hidden (four draws for each deck and number, half of them first among cards that the converter can't read; for 5, 8 and 15 cards the first three columns have four more, drawn afresh as a check) and filled in, 51,000 games, against the full deck with the same pods and seeds. Points of win rate against the full deck, 95%:
 

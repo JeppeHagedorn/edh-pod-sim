@@ -162,7 +162,7 @@ test("a commander that doesn't work, or too many cards: no win rate; else how fa
   // names that nobody knows are missing cards too
   const u = build(lib, `Commander\n1 ${SAI.commander}\n\nDeck\n${Array.from({ length: 16 }, (_, i) => `1 Unbekannt ${"abcdefghijklmnop"[i]}`).join("\n")}\n83 Island`); assert.equal(misleads(u), "16 of its 100 cards don’t work here yet");
 });
-test("a list may name its bracket", () => { const b = (t) => build(lib, `Name = X\n${t}\n\nCommander\n1 ${SAI.commander}\n\nDeck\n99 Island`); assert.equal(b("Bracket = 4").bracket, 4); assert.equal(b("Bracket: 2").bracket, 2); assert.equal(b("").bracket, 0); assert.equal(b("Bracket = 9").bracket, 0); assert.equal(build(lib, fs.readFileSync(path.join(root, "data/lists/5-xyris.txt"), "utf8")).bracket, 4); });
+test("a list may name its bracket", () => { const b = (t) => build(lib, `Name = X\n${t}\n\nCommander\n1 ${SAI.commander}\n\nDeck\n99 Island`); assert.equal(b("Bracket = 4").bracket, 4); assert.equal(b("Bracket: 2").bracket, 2); assert.equal(b("").bracket, 0); assert.equal(b("Bracket = 9").bracket, 0); assert.equal(b("Name = Y\nBracket = 4").bracket, 4); });
 const exe = ["target/release/podsim", "target/quick/podsim"].map((x) => path.join(root, x)).find((x) => fs.existsSync(x));
 if (exe) test("an added deck plays, and the others' games stay the same with it loaded", () => {
   const d = build(lib, "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n1 Chatterfang, Squirrel General\n1 Academy Manufactor\n1 Explore\n1 Massacre Wurm\n1 Kessig Cagebreakers\n1 Raging Ravine\n1 Contested War Zone\n40 Forest\n52 Swamp"), t = JSON.stringify(file(lib, d, "blanks"));
