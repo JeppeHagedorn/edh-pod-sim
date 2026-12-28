@@ -1732,7 +1732,9 @@ impl Game {
     }
     fn main_plays(&mut self) {
         let p = self.active;
-        (self.awaits, self.awaits_use) = (None, None);
+        let (card, ability) = (self.awaits.take(), self.awaits_use.take());
+        // what waited until the borrowed creature had fought comes first now, or the mana goes elsewhere and it is never removed
+        let mut due = (self.phase == Phase::Main2 && (card.is_some() || ability.is_some()) && self.bf.iter().enumerate().any(|(i, m)| m.ctrl == p && m.types & CREATURE != 0 && self.side(i) != p)).then_some((card, ability));
         if self.is_human(p) { return self.human_main(p) }
         // (the others at a table with such a seat play as they always do)
         let searches = self.searches(p);
@@ -1789,6 +1791,7 @@ impl Game {
                 Some(mc) => self.mc_main(p, &r, mc),
                 None => if r[0].0 > EPS { r[0].1 } else { Action::Pass },
             };
+            let a = due.take().and_then(|(c, b)| r.iter().find(|x| x.0 > EPS && (b == Some(x.1) || c.is_some() && x.1.cast().is_some_and(|(f, _)| self.from_card(p, f) == c)))).map_or(a, |x| x.1);
             let a = self.burst(p, a).unwrap_or(a);
             if a == Action::Pass && !self.over {
                 if let Some(b) = self.station_first(p) {
@@ -2485,6 +2488,10 @@ impl Game {
             if let Some(c) = self.awaits.filter(|c| q == p && self.pl[p as usize].hand.contains(c)) {
                 let pays = |g: &Game| { let k = g.spell_cost(p, c, From::Hand(0), 0); g.can_pay(p, &k, Some(&g.card_view(c, p)), 0) };
                 if pays(self) { v.retain(|&a| { let mut g = self.probe(); g.act(p, a); g.over || pays(&g) }) }
+            }
+            if let Some(b) = self.awaits_use.filter(|_| q == p) {
+                let can = |g: &Game| { let mut g = g.probe(); g.phase = Phase::Main2; g.legal(p, b) };
+                if can(self) { v.retain(|&a| { let mut g = self.probe(); g.act(p, a); g.over || can(&g) }) }
             }
             // (what takes one's own attackers away can wait until they have dealt their damage)
             if q == p { v.retain(|&a| !matches!(a, Action::Ability(id, k, _) if self.sweeps_by(id, k))) }

@@ -97,6 +97,15 @@ fn a_full_hand_is_no_reason_to_remove_him_before_he_attacks() {
     turn(&mut t);
     assert!(t.0.idx(id).is_none() && t.life(2) + t.life(3) == 75, "{:#?}", t.0.log);
 }
+/// Mana for one of the two only: the removal that waited comes before the mana rock that looks better once he has fought.
+#[test]
+fn what_waited_for_his_attack_comes_first_after_it() {
+    let (mut t, id) = visited("gisa", &["Swamp"], 1);
+    t.0.pl[0].cmd_zone = false;
+    for c in ["Swamp", "Go for the Throat", "Arcane Signet", "Liliana's Reaver", "Sign in Blood", "Patchwork Banner"] { t.hand(0, c) }
+    turn(&mut t);
+    assert!(t.0.idx(id).is_none() && t.life(2) + t.life(3) == 75, "{:#?}", t.0.log);
+}
 /// Phased out he comes back all the same: no gain, and no reason to miss his attack.
 #[test]
 fn he_is_not_phased_out_instead_of_attacking() {
