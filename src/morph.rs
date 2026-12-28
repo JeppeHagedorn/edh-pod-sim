@@ -108,7 +108,7 @@ impl Game {
                 all.sort_by_key(|&q| (q == me, q));
                 all.dedup();
                 let go = |g: &mut Game, k: usize| while let Some(i) = g.bf.iter().position(|m| m.ctrl == all[k] && g.is_commander(m)) {
-                    say!(g, "    {} returns to the command zone", g.def(g.bf[i].orig.unwrap_or(g.bf[i].card)).name);
+                    say!(g, "    {} returns to the command zone", g.def(g.bf[i].real()).name);
                     g.leave(i, How::Exile);
                 };
                 if all.is_empty() { return }
@@ -194,7 +194,7 @@ impl Game {
                 for id in self.each(f, c) {
                     let i = self.idx(id).unwrap();
                     let b = self.base_pt(i);
-                    self.bf[i].tset = [n - b[0], n - b[1]];
+                    (self.bf[i].tset, self.bf[i].sized) = ([n - b[0], n - b[1]], None);
                 }
             }
             Fx::RemoveSmall { how, f, tough } => {
@@ -319,7 +319,11 @@ impl Game {
         self.refresh();
     }
     pub(super) fn draw_later(&mut self) {
-        for p in std::mem::take(&mut self.draws) { if self.pl[p as usize].alive { self.draw(p, 1) } }
+        for p in std::mem::take(&mut self.draws) {
+            // --- xyris and ivy
+            if p & xyris::UP_TO_TWO != 0 { self.draw_two(p & !xyris::UP_TO_TWO); continue }
+            if self.pl[p as usize].alive { self.draw(p, 1) }
+        }
         self.settle();
     }
     /// Sphinx of the Second Sun: untap, upkeep, draw.
@@ -498,6 +502,8 @@ impl Game {
         if r.strips && self.ending && !self.lacks_land(p) { return false }
         if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
         if r.snatch.is_some() && !self.snatcher_time(p, instant) { return false }
+        // --- xyris and ivy
+        if self.any.feast && (self.wheel_waits(p, &r.spell) || self.feast_waits(p, c)) { return false }
         if let Some(k) = &r.wait { if !self.cond(k, &self.ctx(p, self.card_view(c, p))) { return false } }
         true
     }

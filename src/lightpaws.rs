@@ -74,7 +74,9 @@ impl Game {
     /// May this Aura be attached to permanent j (targeting aside)?
     pub fn wearable(&self, q: &Equip, j: usize, p: u8) -> bool {
         let m = &self.bf[j];
-        (m.types & CREATURE != 0 || q.moon || q.land || q.gild) && self.fits_at(q.aura.as_ref().unwrap(), j, p, 0) && !self.guarded(j, q.colors, ENCHANTMENT)
+        // (--- xyris and ivy: Wild Growth and Utopia Sprawl, whose target may be chosen before they resolve)
+        let ground = m.types & LAND != 0 && q.aura.as_ref().unwrap().0.iter().all(|f| f.types & LAND != 0 || f.sub == self.db.forest);
+        (m.types & CREATURE != 0 || q.moon || q.land || q.gild || q.any || ground) && self.fits_at(q.aura.as_ref().unwrap(), j, p, 0) && !self.guarded(j, q.colors, ENCHANTMENT)
             && (!q.needs_aura || self.other_aura(m.id, 0))
     }
     /// Umbra armor: the Aura is destroyed instead of the creature at i.
@@ -688,9 +690,9 @@ impl Game {
             }
             Fx::SacSelfThen { then } => {
                 let src = c.src;
+                if self.idx(src.id).is_none_or(|i| !self.sacrificable(i)) { return }
                 let go = |g: &mut Game, k: usize| if let (1, Some(i)) = (k, g.idx(src.id)) {
-                    say!(g, "    sacrifices {}", g.def(src.card).name);
-                    g.leave(i, How::Sacrifice);
+                    if !g.sacrificed(i) { return }
                     let mut c = g.ctx(me, src);
                     g.run(then, &mut c);
                 };

@@ -18,7 +18,7 @@
   },
   "body": {
    "name": "Someone to wear it",
-   "why": "Xyris, or Zada, who shares every such spell with the whole team."
+   "why": "Xyris first of all: he flies, and his hits draw cards."
   },
   "through": {
    "name": "Past the blockers",
@@ -47,6 +47,14 @@
   "fuel": {
    "name": "Mana from creatures",
    "why": "Turns Snakes into the next spell."
+  },
+  "burn2": {
+   "name": "Damage for each card",
+   "why": "Hurts without a single creature: what the others draw, or what you discard."
+  },
+  "pitch": {
+   "name": "Discards your hand",
+   "why": "A wheel throws your own cards away as well. With Cool but Rude at level 2 each of them is 2 damage."
   }
  },
  "cards": {
@@ -87,11 +95,6 @@
    ],
    "needs": [
     "snake"
-   ]
-  },
-  "Bender's Waterskin": {
-   "feeds": [
-    "mana"
    ]
   },
   "Birds of Paradise": {
@@ -140,20 +143,6 @@
    "feeds": [
     "seek",
     "land"
-   ]
-  },
-  "Cultivate": {
-   "feeds": [
-    "mana",
-    "land"
-   ]
-  },
-  "Decisive Denial": {
-   "feeds": [
-    "guard"
-   ],
-   "needs": [
-    "body"
    ]
   },
   "Enduring Vitality": {
@@ -209,31 +198,12 @@
     "mana"
    ]
   },
-  "Great Forest Druid": {
-   "feeds": [
-    "mana"
-   ]
-  },
-  "Groundswell": {
-   "feeds": [
-    "trick"
-   ],
-   "needs": [
-    "body",
-    "land"
-   ]
-  },
   "Growing Rites of Itlimoc": {
    "feeds": [
     "fuel"
    ],
    "needs": [
     "snake"
-   ]
-  },
-  "Gruul Turf": {
-   "feeds": [
-    "land"
    ]
   },
   "Heroic Intervention": {
@@ -259,25 +229,7 @@
     "snake"
    ]
   },
-  "Invigorate": {
-   "feeds": [
-    "trick"
-   ],
-   "needs": [
-    "body"
-   ]
-  },
   "Island": {
-   "feeds": [
-    "land"
-   ]
-  },
-  "Izzet Boilerworks": {
-   "feeds": [
-    "land"
-   ]
-  },
-  "Joint Exploration": {
    "feeds": [
     "land"
    ]
@@ -298,20 +250,6 @@
     "body"
    ]
   },
-  "Kodama's Reach": {
-   "feeds": [
-    "mana",
-    "land"
-   ]
-  },
-  "Krang, the All-Powerful": {
-   "feeds": [
-    "snake"
-   ],
-   "needs": [
-    "wheel"
-   ]
-  },
   "Llanowar Elves": {
    "feeds": [
     "mana"
@@ -329,14 +267,6 @@
   "Mountain": {
    "feeds": [
     "land"
-   ]
-  },
-  "Mutagenic Growth": {
-   "feeds": [
-    "trick"
-   ],
-   "needs": [
-    "body"
    ]
   },
   "Origin of Metalbending": {
@@ -365,7 +295,8 @@
   },
   "Reforge the Soul": {
    "feeds": [
-    "wheel"
+    "wheel",
+    "pitch"
    ]
   },
   "Return of the Wildspeaker": {
@@ -377,27 +308,9 @@
     "snake"
    ]
   },
-  "Rogue's Passage": {
-   "feeds": [
-    "land",
-    "through"
-   ],
-   "needs": [
-    "body"
-   ]
-  },
   "Rootbound Crag": {
    "feeds": [
     "land"
-   ]
-  },
-  "Secret Tunnel": {
-   "feeds": [
-    "land",
-    "through"
-   ],
-   "needs": [
-    "body"
    ]
   },
   "Shared Animosity": {
@@ -421,11 +334,6 @@
    ],
    "needs": [
     "body"
-   ]
-  },
-  "Simic Growth Chamber": {
-   "feeds": [
-    "land"
    ]
   },
   "Snakeskin Veil": {
@@ -479,21 +387,6 @@
     "wheel"
    ]
   },
-  "Temple of Abandon": {
-   "feeds": [
-    "land"
-   ]
-  },
-  "Temple of Epiphany": {
-   "feeds": [
-    "land"
-   ]
-  },
-  "Temple of Mystery": {
-   "feeds": [
-    "land"
-   ]
-  },
   "Thought Vessel": {
    "feeds": [
     "mana"
@@ -511,14 +404,10 @@
     "body"
    ]
   },
-  "Wheel of Fate": {
-   "feeds": [
-    "wheel"
-   ]
-  },
   "Windfall": {
    "feeds": [
-    "wheel"
+    "wheel",
+    "pitch"
    ]
   },
   "Yavimaya, Cradle of Growth": {
@@ -526,13 +415,273 @@
     "land"
    ]
   },
-  "Zada, Hedron Grinder": {
+  "Access Tunnel": {
    "feeds": [
-    "body"
+    "land",
+    "through"
    ],
    "needs": [
-    "trick",
+    "body"
+   ]
+  },
+  "Arcane Denial": {
+   "feeds": [
+    "guard",
+    "wheel"
+   ]
+  },
+  "Buried Ruin": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Burning Inquiry": {
+   "feeds": [
+    "wheel",
+    "pitch"
+   ]
+  },
+  "Cascade Bluffs": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Cinder Glade": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Command Beacon": {
+   "feeds": [
+    "land",
+    "guard"
+   ]
+  },
+  "Cool but Rude": {
+   "feeds": [
+    "burn2",
+    "seek"
+   ],
+   "needs": [
+    "pitch"
+   ]
+  },
+  "Copperline Gorge": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Dreamroot Cascade": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Elvish Spirit Guide": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Flooded Grove": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Forced Fruition": {
+   "feeds": [
+    "wheel"
+   ]
+  },
+  "Geier Reach Sanitarium": {
+   "feeds": [
+    "land",
+    "wheel",
+    "pitch"
+   ]
+  },
+  "Goblin Bombardment": {
+   "feeds": [
+    "burn"
+   ],
+   "needs": [
     "snake"
+   ]
+  },
+  "Hinterland Harbor": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Jace's Archivist": {
+   "feeds": [
+    "wheel",
+    "pitch"
+   ]
+  },
+  "Karplusan Forest": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Kindred Discovery": {
+   "feeds": [
+    "pays"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Lightning Greaves": {
+   "feeds": [
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Lotus Cobra": {
+   "feeds": [
+    "mana",
+    "snake"
+   ],
+   "needs": [
+    "land"
+   ]
+  },
+  "Mossfire Valley": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Mystical Tutor": {
+   "feeds": [
+    "seek"
+   ]
+  },
+  "Overrun": {
+   "feeds": [
+    "pays"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Razorkin Needlehead": {
+   "feeds": [
+    "burn2"
+   ],
+   "needs": [
+    "wheel"
+   ]
+  },
+  "Rejuvenating Springs": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Rockfall Vale": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Scrawling Crawler": {
+   "feeds": [
+    "wheel",
+    "burn2"
+   ],
+   "needs": [
+    "wheel"
+   ]
+  },
+  "Shivan Reef": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Simian Spirit Guide": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Sodden Verdure": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Spell Snare": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Spire Garden": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Springleaf Drum": {
+   "feeds": [
+    "fuel"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Steam Vents": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Stomping Ground": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Sulfur Falls": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Training Compound": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Vesuva": {
+   "feeds": [
+    "land"
+   ]
+  },
+  "Wheel of Fortune": {
+   "feeds": [
+    "wheel",
+    "pitch"
+   ]
+  },
+  "Counterspell": {
+   "feeds": [
+    "guard"
+   ]
+  },
+  "Winds of Change": {
+   "feeds": [
+    "wheel"
+   ]
+  },
+  "Witty Roastmaster": {
+   "feeds": [
+    "burn"
+   ],
+   "needs": [
+    "snake"
+   ]
+  },
+  "Yavimaya Coast": {
+   "feeds": [
+    "land"
    ]
   }
  },
@@ -541,18 +690,18 @@
    "cards": [
     "Xyris, the Writhing Storm",
     "Purphoros, God of the Forge",
-    "Reforge the Soul"
+    "Wheel of Fortune"
    ],
-   "text": "Seven cards for each of three opponents: 21 Snakes, two damage each. That is 42 to everybody."
+   "text": "Seven cards for each of three opponents: 21 Snakes, two damage each. That is 42 to everybody. Reforge the Soul does the same."
   },
   {
    "cards": [
     "Xyris, the Writhing Storm",
     "Impact Tremors",
-    "Windfall",
-    "Krang, the All-Powerful"
+    "Witty Roastmaster",
+    "Windfall"
    ],
-   "text": "One damage for each Snake; with Krang every draw makes two. A hand of seven kills from 40."
+   "text": "Each Snake is one damage from either of them. Both together with a wheel for seven: 42 to each opponent."
   },
   {
    "cards": [
@@ -564,17 +713,54 @@
   },
   {
    "cards": [
-    "Zada, Hedron Grinder",
-    "Might of the Masses"
+    "Razorkin Needlehead",
+    "Scrawling Crawler",
+    "Wheel of Fortune"
    ],
-   "text": "Aimed at Zada alone the spell is copied for every creature: each Snake gets +1/+1 for each Snake."
+   "text": "Seven cards cost each opponent seven life with either of them, fourteen with both, and no Snake is needed."
   },
   {
    "cards": [
-    "Wheel of Fate",
+    "Mystical Tutor",
+    "Reforge the Soul"
+   ],
+   "text": "The Tutor in the turn before yours puts it on top, and you draw it as your first card: a wheel for two mana."
+  },
+  {
+   "cards": [
+    "Forced Fruition",
     "Xyris, the Writhing Storm"
    ],
-   "text": "Suspended on turn two it resolves on turn six, with Xyris out by then."
+   "text": "Every spell they cast costs them seven cards of their library and gives you seven Snakes."
+  },
+  {
+   "cards": [
+    "Standstill",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "Whoever casts the next spell gives each of their opponents three cards: yours are free, the others' are Snakes."
+  },
+  {
+   "cards": [
+    "Teferi's Puzzle Box",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "In every draw step a whole hand is drawn again, and none of those cards is the first: all are Snakes."
+  },
+  {
+   "cards": [
+    "Jace's Archivist",
+    "Lightning Greaves",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "With the Greaves the Archivist wheels in the turn it comes, and every turn after that for one blue mana."
+  },
+  {
+   "cards": [
+    "Cool but Rude",
+    "Windfall"
+   ],
+   "text": "At level 2 every card you discard is 2 damage to each opponent: a wheel with five cards in your hand deals ten."
   },
   {
    "cards": [
@@ -593,25 +779,18 @@
   },
   {
    "cards": [
+    "Kindred Discovery",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "Name Snake: a card for each one that enters, and again when it attacks."
+  },
+  {
+   "cards": [
     "Junk Winder",
     "Xyris, the Writhing Storm",
     "Temple Bell"
    ],
    "text": "Tokens make it cheap, and each new Snake taps something down for a turn."
-  },
-  {
-   "cards": [
-    "Standstill",
-    "Xyris, the Writhing Storm"
-   ],
-   "text": "Whoever casts the next spell gives each of their opponents three cards: yours are free, the others' are Snakes."
-  },
-  {
-   "cards": [
-    "Teferi's Puzzle Box",
-    "Xyris, the Writhing Storm"
-   ],
-   "text": "In every draw step a whole hand is drawn again, and all but the first card are Snakes."
   },
   {
    "cards": [
@@ -628,37 +807,58 @@
     "Xyris, the Writhing Storm"
    ],
    "text": "Every Snake that has been there for a turn taps for mana; with four creatures the Rites become a land that taps for all of them."
+  },
+  {
+   "cards": [
+    "Chord of Calling",
+    "Purphoros, God of the Forge",
+    "Xyris, the Writhing Storm"
+   ],
+   "text": "New Snakes can't attack, but they can tap for convoke: the Chord fetches Purphoros in the middle of it."
   }
  ],
  "clashes": [
   {
    "cards": [
-    "Teferi's Puzzle Box",
+    "Wheel of Fortune",
     "Xyris, the Writhing Storm"
    ],
-   "text": "It takes your own hand too. Cast what you need before your next draw step."
+   "text": "Without Xyris a wheel gives three opponents a new hand and you one. Keep it until he is out."
   },
   {
    "cards": [
-    "Standstill",
-    "Llanowar Elves"
+    "Kindred Discovery",
+    "Wheel of Fortune"
    ],
-   "text": "If you are the first to cast a spell the others draw. That is only good with Xyris out."
+   "text": "You have to draw for every Snake: 21 of them right after seven new cards can empty your own library."
   },
   {
    "cards": [
-    "Reforge the Soul",
-    "Wheel of Fate",
-    "Windfall"
+    "Lightning Greaves",
+    "Might of the Masses"
    ],
-   "text": "Without Xyris a wheel helps three opponents and you once."
+   "text": "Shroud keeps your own pump off Xyris as well. Move the Greaves before you attack; the Boots don't mind."
   },
   {
    "cards": [
-    "Howling Mine",
-    "Temple Bell"
+    "Windfall",
+    "Force of Will"
    ],
-   "text": "The cards help the others as well until Xyris arrives."
+   "text": "A wheel discards your own counterspells and tricks: use them first, or wheel when the hand is spent."
+  },
+  {
+   "cards": [
+    "Forced Fruition",
+    "Standstill"
+   ],
+   "text": "Both wait for a spell. An opponent who breaks the Standstill draws seven for Fruition, but doesn't get the three."
+  },
+  {
+   "cards": [
+    "Teferi's Puzzle Box",
+    "Mystical Tutor"
+   ],
+   "text": "The Box puts your hand away in every draw step, answers included. What you want to keep has to be cast before."
   }
  ]
 }

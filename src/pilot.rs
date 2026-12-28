@@ -43,6 +43,8 @@ const WON: f32 = 1e6;
 const TRIAL_LIMIT: u32 = 60;
 /// How much more an attack has to bring for a removal spell to go on a small blocker (`removal_for_mana`): about a card.
 const OPENS: f32 = 4.0;
+/// A card that only stands in for another one (`Rules::filler`).
+const FILLER: f32 = 0.6;
 /// A card in a hand that nobody sees, and how much less than their share the worst cards of it are worth (`Game::blind_loss`).
 const UNSEEN: f32 = 1.75;
 const WORST: f32 = 0.17;
@@ -89,9 +91,13 @@ impl Game {
             let ready = !m.shapes.is_empty() && m.ctrl == self.active && !m.tapped && (!m.sick || k & HASTE != 0) && k & CANT_ATTACK == 0 && (self.attack_ahead() || self.phase == Phase::Combat && m.attacking.is_none() && !m.attacked);
             return if ready { (0.4 * m.p.max(0) as f32).min(4.0) } else { 0.0 }
         }
+        // --- xyris and ivy (Hall of Echoes as a creature this turn, a legend too many while it lasts)
+        if self.any.ivy && (m.echoing || self.spare_legend(i)) { return m.orig.filter(|_| m.echoing).map_or(0.0, |c| self.def(c).engine) + if self.attack_ahead() && m.ctrl == self.active && !m.tapped && !m.sick { 0.5 * m.p.max(0) as f32 } else { 0.0 } }
         // bonuses until end of turn are no lasting value
         let mut p = if k & TOUGH_HITS != 0 { (m.t - m.tt - m.tset[1]).max(0) as f32 } else { (m.p - m.tp - m.tset[0]).max(0) as f32 };
         if k & MUTE != 0 { p = 0.0 }
+        // --- xyris and ivy (switched until end of turn)
+        let tough = if m.twist { p = (m.t - m.tp - m.tset[0]).max(0) as f32; (m.p - m.tt - m.tset[1]).max(0) as f32 } else { (m.t - m.tt - m.tset[1]).max(0) as f32 };
         // a commander that kills by itself: 21 is enough
         if self.any.voltron && self.def(m.card).r.voltron {
             let cap = if k & DOUBLE != 0 { 11.0 } else { 21.0 };
@@ -100,11 +106,11 @@ impl Game {
         let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
         if k & INFECT != 0 { p *= 1.3 }
-        if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & (UNBLOCKABLE | ONLY_WALLS) != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR | SWAMPWALK) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
+        if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & (UNBLOCKABLE | ONLY_WALLS) != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR | SWAMPWALK | PLAINSWALK | MOUNTAINWALK | FORESTWALK | PASSES) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
         if self.any.combat_times && m.p > 0 { p *= 1.0 + 0.6 * (self.combat_times(m.id, Some(m.owner)).max(self.combat_times(m.id, Some((m.owner + 1) % 4))) - 1) as f32 }
-        let mut v = p + 0.4 * (m.t - m.tt - m.tset[1]).max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
+        let mut v = p + 0.4 * tough + if m.blank { 0.0 } else { self.def(m.card).engine };
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
         if k & (HEXPROOF | SHROUD) != 0 { v += 0.8 }
@@ -154,7 +160,9 @@ impl Game {
     /// The mana of the permanent at i: an Aura can have taken it.
     pub(crate) fn mana_at(&self, i: usize) -> i32 {
         let m = &self.bf[i];
-        if m.gilded || self.law & STONY != 0 && m.types & ARTIFACT != 0 { return 0 }
+        // --- xyris and ivy (Hall of Echoes: a land again after this turn)
+        if m.echoing { return 1 }
+        if m.gilded || m.stilled || self.law & STONY != 0 && m.types & ARTIFACT != 0 { return 0 }
         if self.any.alena && !m.blank {
             let r = &self.def(m.card).r;
             // what every land makes besides
@@ -228,6 +236,8 @@ impl Game {
         // (as in the command zone, and without the tax)
         if let Some(v) = self.lead_in_hand(p, c) { return 2.0 + v }
         let d = self.def(c);
+        // less than any card that does something, more than a land too many
+        if d.r.filler { return FILLER }
         // Anger: does its work from the graveyard
         if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
         // --- vren (Dress Down: no more than the card it draws)
@@ -307,7 +317,7 @@ impl Game {
                 mv.sort_by_key(|x| -x);
                 v += mv.iter().take(3).map(|&x| 0.5 + 0.15 * x as f32).sum::<f32>();
             }
-            if d.types & LAND != 0 { lands += 1 } else { fetch += d.fetches as i32 }
+            if d.types & LAND != 0 || m.echoing { lands += 1 } else { fetch += d.fetches as i32 }
             v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { if d.once { loose += 1; 0.0 } else { d.r.value.unwrap_or(1.0) } } else { d.engine + self.loyalty(i) };
             if let Some(n) = d.r.toll.as_ref().filter(|_| !m.blank) {
                 // life lost at the next upkeep; deadly is as good as lost
@@ -515,6 +525,8 @@ impl Game {
             && (self.no_block.is_empty() || self.idx(b.id).map_or(true, |i| !self.no_block.iter().any(|f| self.fits_at(f, i, b.ctrl, 0))))
             && !(a_kw & NONBASICWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.types & BASIC == 0))
             && !(a_kw & ISLANDWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.island != 0))
+            // --- xyris and ivy
+            && !(a_kw & (PLAINSWALK | MOUNTAINWALK | FORESTWALK) != 0 && self.walked(b.ctrl, a_kw))
             && !(a_kw & SWAMPWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.swamp != 0))
     }
     /// What an attack of q with everything does to p past p's untapped creatures (and `again`, those that untap in time): damage, and unblocked creatures with deathtouch.
@@ -525,6 +537,11 @@ impl Game {
             .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(grass && self.kept_off(self.idx(m.id).unwrap(), p)) && !(m.goaded >> p & 1 == 1 && self.opps(q).len() > 1))
             .map(|m| (self.fells(p, m, hits_for(m) * strength * if m.kw & DOUBLE != 0 { 2 } else { 1 }), m.kw)).collect() };
         if self.any.wear { for a in &mut att { if a.1 & MUTE != 0 { a.0 = 0 } } }
+        // --- xyris and ivy
+        if self.any.feast {
+            let n: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q).map(|i| self.soars(i, att.len() as i32)).sum();
+            if n > 0 { for a in &mut att { a.0 += n } }
+        }
         att.sort_by_key(|a| -a.0);
         let mut blk: Vec<&Perm> = self.bf.iter().filter(|m| m.ctrl == p && self.can_block(m, 0) && m.until.is_none() && !self.def(m.card).roams).collect();
         blk.extend(again);
@@ -824,7 +841,7 @@ impl Game {
             .max_by(|a, b| a.1.total_cmp(&b.1));
         // about to die: rather what prevents that
         if self.depth < 2 && self.no_end != Some(me) && self.danger(me) >= 8.0 && best.is_some() {
-            let mut all: Vec<(usize, f32)> = (0..self.bf.len()).filter(|&i| self.bf[i].types & CREATURE != 0 && self.bf[i].ctrl != me && may(i)).map(|i| (i, v(i))).collect();
+            let mut all: Vec<(usize, f32)> = (0..self.bf.len()).filter(|&i| (self.bf[i].types & CREATURE != 0 || self.any.feast && self.soars(i, 6) > 0) && self.bf[i].ctrl != me && may(i)).map(|i| (i, v(i))).collect();
             all.sort_by(|a, b| b.1.total_cmp(&a.1));
             let safe = |i: usize| { let mut g = self.shallow(); g.bf.remove(i); g.refresh(); g.danger(me) < 8.0 };
             if let Some(x) = all.iter().take(5).find(|x| safe(x.0)) { return Some(x.0) }
@@ -926,6 +943,12 @@ impl Game {
                         else if self.copying && self.costly_end(i, p) && !self.is_human(p) && self.pl[p as usize].life < 20 { -250.0 } else { 0.0 }
                     // (what can't be sacrificed gains nothing; nor what would take the last life)
                     - if !self.sacrificable(i) { 1000.0 } else if self.dear(i, p) { 2000.0 } else { 0.0 })).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        }
+        // --- xyris and ivy (control of it)
+        if q.takes {
+            let w = self.weights(p);
+            return (0..self.bf.len()).filter(|&i| self.worth_keeping(i, p) && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id))
+                .map(|i| (i, (1.0 + w[self.side(i) as usize]) * self.perm_value(i))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
         }
         if self.any.wear { return self.aura_target(p, q, id) }
         let help = q.mine || q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);
@@ -1211,6 +1234,8 @@ impl Game {
         let q = &self.pl[p as usize];
         let mut out: Vec<Action> = vec![];
         let watch = self.any.aims && self.watches(p);
+        // --- xyris and ivy (Ivy's player, and every person once an Ivy is there, chooses a spell's one target as it is cast)
+        let (first, cheaper) = (self.aims_first(p, full), self.any.ivy && self.cheaper_aims());
         let mut seen: Vec<CardId> = vec![];
         let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
         from.extend(self.at_home(p));
@@ -1226,9 +1251,18 @@ impl Game {
             if d.types & LAND != 0 || seen.contains(&c) { continue }
             if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p)
                 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
-            if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) { let _ = h; if self.legal(p, Action::Cast(f, HALF)) { out.push(Action::Cast(f, HALF)) } }
+            if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) {
+                if self.legal(p, Action::Cast(f, HALF)) {
+                    match if first { self.ivy_options(p, h, 0, instant, full) } else { None } {
+                        Some(v) => out.extend(v.into_iter().map(|t| Action::At(f, HALF, t)).filter(|&a| self.legal(p, a))),
+                        None => out.push(Action::Cast(f, HALF)),
+                    }
+                }
+            }
             if instant && d.half.is_some() && d.types & INSTANT == 0 && !(self.any.vren && (q.flash || self.late_flash(p) || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))) { continue }
-            if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() || d.copier && !(full && d.types & CREATURE != 0) { continue }
+            if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() && d.r.or_modes.is_empty() || d.copier && !(full && d.types & CREATURE != 0) { continue }
+            // --- xyris and ivy (only in answer to an ability)
+            if d.r.quash { continue }
             seen.push(c);
             if !self.time_for(p, c, instant) { continue }
             let mut xs = vec![1];
@@ -1247,7 +1281,7 @@ impl Game {
                 xs.sort();
                 xs.dedup();
             } else if d.r.sac_x {
-                let n = self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0).count() as i32;
+                let n = self.givable(p).len() as i32;
                 xs = [0, 1, 2, 3, 4, 6, 9, 14, n].into_iter().filter(|&k| k <= n).collect();
                 xs.dedup();
                 if full { xs = (0..=n).collect() }
@@ -1261,6 +1295,8 @@ impl Game {
                 for id in self.victims(p, k) {
                     if (full || kinds.len() < 8) && !kinds.contains(&kind(id)) { kinds.push(kind(id)); xs.push(id as i32) }
                 }
+            } else if !d.r.or_modes.is_empty() {
+                xs = (1..=d.r.or_modes.len() as i32).collect();
             } else if !d.r.pick_one.is_empty() {
                 xs = (1..=d.r.pick_one.len() as i32).collect();
                 if d.r.or_discard { xs.push(0) }
@@ -1271,9 +1307,15 @@ impl Game {
             }
             for x in xs {
                 let a = Action::Cast(f, x);
-                if !self.legal(p, a) { continue }
-                match if watch { self.aim_options(p, c, x, instant, full) } else { None } {
-                    Some(v) => out.extend(v.into_iter().map(|t| Action::At(f, x, t)).filter(|&a| self.legal(p, a))),
+                if !self.legal(p, a) && !(first && cheaper) { continue }
+                match if watch && !(first && !self.seizes(p)) { self.aim_options(p, c, x, instant, full) } else if first { self.ivy_options(p, c, x, instant, full) } else { None } {
+                    // (up to one target: without any it is cast all the same)
+                    Some(v) if v.is_empty() && self.aims_none(c, x) => if self.legal(p, a) { out.push(a) },
+                    Some(v) => {
+                        out.extend(v.into_iter().map(|t| Action::At(f, x, t)).filter(|&a| self.legal(p, a)));
+                        if full && self.any.ivy && self.aims_none(c, x) && self.legal(p, a) { out.push(a) }
+                    }
+                    None if first && cheaper && !self.legal(p, a) => {}
                     None => {
                         out.push(a);
                         // --- blocks
@@ -1281,6 +1323,7 @@ impl Game {
                     }
                 }
             }
+            if d.r.mutate.is_some() { out.extend(self.mutate_options(p, c, full).into_iter().map(|t| Action::At(f, MUTATE, t)).filter(|&a| self.legal(p, a))) }
             if d.omen.is_some() && !instant { out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
         }
         let mut best: Vec<(f32, u32)> = vec![];
@@ -1290,13 +1333,15 @@ impl Game {
             // equal copies of a permanent with borrowed abilities: one of them will do
             if d.r.top_acts && self.bf[..i].iter().any(|o| o.ctrl == p && o.card == m.card && self.fresh(o) == self.fresh(m)) { continue }
             for (k, a) in self.acts(m).iter().enumerate() {
-                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::FromVoid) => full || !instant, Some(Fx::CopySpell { .. } | Fx::CopyTrigger | Fx::Counter { .. }) => false,
+                let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::FromVoid) => full || !instant, Some(Fx::CopySpell { .. } | Fx::CopyTrigger | Fx::CopyUncast | Fx::Counter { .. }) => false,
                     // a token for one turn: rather at the last end step, so that it stays for this player's turn
                     Some(Fx::Mirror) => full || !self.end_step || self.opps(self.active).first() == Some(&p),
                     // a shield: for a fight, or in answer to removal
                     Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(), _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
                 if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0)) || !useful || (instant && a.sorcery) { continue }
+                // --- xyris and ivy
+                if self.any.feast && !full && self.wheel_waits(p, &a.fx) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=if full { MOST } else { 8 }).collect() }
                 if a.cost.ex { xs = (1..=q.energy.min(if full { 60 } else { 12 })).collect() }
@@ -1308,7 +1353,7 @@ impl Game {
                     // each different creature that could be sacrificed, up to six
                     let mut kinds = vec![];
                     xs = vec![];
-                    for id in self.fodder(p, f, m.id) {
+                    for id in self.fodder_of(p, a, f, m.id) {
                         if (full || kinds.len() < if a.sac_bounce { 16 } else { 6 }) && !kinds.contains(&kind(id)) {
                             kinds.push(kind(id));
                             xs.push(id as i32);
@@ -1354,11 +1399,13 @@ impl Game {
                     continue;
                 }
                 let h = Action::HandAbility(i, k as u8);
+                // --- xyris and ivy (`guide_line`: only together with what the mana is for)
+                if self.any.feast && !full && self.lives_on_draws(p) && Self::is_guide(self.def(c), k) { continue }
                 // (a card is suspended whenever it could be cast)
                 let fast = matches!(a.fx.first(), Some(Fx::Suspend { .. })) && self.quick(p, c) && !self.only_sorcery_timing(p);
                 if a.zone == Zone::Hand && !(instant && a.sorcery && !fast) && self.legal(p, h) { out.push(h) }
             }
-            if instant && !self.def(c).r.cycle_do.is_empty() && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
+            if instant && !self.def(c).r.cycle_do.is_empty() && (full || !self.def(c).r.filler || self.own_turn_next(p) && self.trades(p)) && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
         }
         if !instant {
             best.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -1380,7 +1427,7 @@ impl Game {
                 }
             }
             for (i, &c) in q.hand.iter().enumerate() {
-                if self.def(c).r.cycle.is_some() && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
+                if self.def(c).r.cycle.is_some() && (full || !self.def(c).r.filler || self.trades(p)) && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
             }
         }
         out
@@ -1416,12 +1463,26 @@ impl Game {
             m.types & CREATURE != 0 && self.mana_at(i) > 0 && self.creature_value(i) < 4.0 && !self.is_commander(m) && !self.deck(m.ctrl).pieces.get(m.card as usize).is_some_and(|x| *x)
         })
     }
+    /// The end step of the turn before p's own.
+    fn own_turn_next(&self, p: u8) -> bool { self.end_step && self.rung && self.opps(self.active).first() == Some(&p) }
+    /// (nobody draws from the last cards of a library without need)
+    fn trades(&self, p: u8) -> bool { self.pl[p as usize].library.len() >= 8 }
+    /// Cycling a card that only stands in for another one (`Rules::filler`): worth the same whatever a trial would draw, so the copy draws nothing.
+    fn trade_filler(&self, p: u8, a: Action) -> Option<Game> {
+        let Action::Cycle(h) = a else { return None };
+        let r = &self.def(self.pl[p as usize].hand[h]).r;
+        if !r.filler || self.pl[p as usize].library.is_empty() { return None }
+        let mut g = self.probe();
+        g.pl[p as usize].hand.remove(h);
+        g.pay(p, r.cycle.as_ref().unwrap(), None, 0);
+        Some(g)
+    }
     /// What a trial of a play can't see: that it is better now, or after the attack.
     fn in_time(&self, p: u8, a: Action) -> f32 {
         let hand = &self.pl[p as usize].hand;
         match a {
             // the land for this turn, when there is no other in hand (once a land has been played, for the next turn: with mana that no spell in hand has a use for)
-            Action::Cycle(k) if self.def(hand[k]).r.cycle_to.is_some() && self.lands(p) < 7 && !hand.iter().any(|&c| self.def(c).types & LAND != 0)
+            Action::Cycle(k) if (self.def(hand[k]).r.cycle_to.is_some() || self.def(hand[k]).r.filler) && self.lands(p) < 7 && !hand.iter().any(|&c| self.def(c).types & LAND != 0)
                 && (self.pl[p as usize].land_drops > 0 || self.castable(p).is_empty()) => 2.5,
             // cards are drawn after the attack that looks at the top of the library first (Hermes with a Bird)
             Action::Cast(f, _) if self.phase == Phase::Main1 && self.from_card(p, f).is_some_and(|c| self.def(c).draws) && self.attack_scries(p) => -4.0,
@@ -1448,6 +1509,7 @@ impl Game {
         let floats = |g: &Game| if ritual && !g.over { (pool(g) - pool(self)).max(0.0) } else { 0.0 };
         let plain = std::cell::OnceCell::new();
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
+            if let Some(g) = self.trade_filler(p, a) { return (g.score(p, &w) - base + FRESH, a, g) }
             let mut g = self.probe();
             g.act(p, a);
             if self.active == p && (self.adds_combat(p, a) || g.wakes() > self.wakes()) {
@@ -1459,21 +1521,23 @@ impl Game {
             }
             // --- hermes (with the attack that comes next)
             if self.mirrors(p, a) { return (self.mirror_gain(p, &g, &w), a, g) }
+            let more = self.walker_more(p, a, &g, &w);
             if self.pays_in_combat(p, a) {
                 // together with the attack, against attacking without it
                 let fight = |g: &mut Game| { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } };
                 fight(&mut g);
-                let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
+                let v = self.with_loan(p, a, &g, g.score(p, &w), &w) + more;
                 // (the same for each of these plays: worked out once)
                 let without = || { let mut o = self.probe(); fight(&mut o); o.score(p, &w) };
                 return (v - if self.depth == 0 { *plain.get_or_init(without) } else { without() }, a, g);
             }
-            let v = self.with_loan(p, a, &g, g.score(p, &w), &w);
+            let v = self.with_loan(p, a, &g, g.score(p, &w), &w) + more;
             // --- vren
             let v = if self.any.vren { v - self.too_soon(p, &g) } else { v };
             // --- axonil
             let v = if self.any.burn { v + self.lays_on(p, a) } else { v };
             let v = match self.removal_for_mana(p, a, &g, &w) { n if n < 0.0 => v.min(base) + n, n => v + n };
+            let v = v + self.growth_stopped(p, a, &g, &w);
             if let Some((u, h)) = self.sequel(p, &g, v, &w) { return (u - base - floats(&h), a, h) }
             (v - base - floats(&g), a, g)
         }).collect();
@@ -1531,6 +1595,41 @@ impl Game {
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v
     }
+    /// A planeswalker cast before combat (g: after it): what its best ability adds to the attack that comes next, past what it is worth without one.
+    fn walker_more(&self, p: u8, a: Action, g: &Game, w: &[f32; 4]) -> f32 {
+        if self.depth > 0 || self.active != p || !self.attack_ahead() || g.over || !g.pl[p as usize].alive || g.bf.len() > BIG { return 0.0 }
+        let Some(c) = a.cast().and_then(|(f, _)| self.from_card(p, f)) else { return 0.0 };
+        if self.def(c).types & PLANESWALKER == 0 { return 0.0 }
+        let new = |id: u32| self.idx(id).is_none() && g.idx(id).is_some_and(|i| g.bf[i].ctrl == p && g.bf[i].types & PLANESWALKER != 0);
+        // what the attack brings from there
+        let fight = |g: &Game| { let mut h = g.probe(); h.attack_now(); h.score(p, w) - g.score(p, w) };
+        let plain = fight(g);
+        g.actions(p, false).into_iter().filter(|b| matches!(b, Action::Ability(id, ..) if new(*id))).take(8).map(|b| {
+            let mut h = g.probe();
+            h.act(p, b);
+            if h.over { 0.0 } else { fight(&h) - plain }
+        }).fold(0.0, f32::max)
+    }
+    /// What the creatures that p's play takes from the others (g: after it; one that p has only borrowed is somebody else's) would have gained by themselves within a round: a commander that finds an Aura
+    /// for each one cast is worth its removal before it wears them.
+    pub(crate) fn growth_stopped(&self, p: u8, a: Action, g: &Game, w: &[f32; 4]) -> f32 {
+        if self.depth > 0 || g.over { return 0.0 }
+        let Some(d) = a.cast().and_then(|(f, _)| self.from_card(p, f)).map(|c| self.def(c)) else { return 0.0 };
+        if d.types & CREATURE != 0 { return 0.0 }
+        (0..self.bf.len()).filter(|&i| self.side(i) != p && self.bf[i].types & CREATURE != 0).map(|i| (i, self.growth(i))).filter(|x| x.1 > 0.0 && g.idx(self.bf[x.0].id).is_none())
+            .map(|(i, v)| w[self.side(i) as usize] * v).sum()
+    }
+    /// What a creature's own triggers add to it in a round, roughly, as in `creature_value`.
+    fn growth(&self, i: usize) -> f32 {
+        let m = &self.bf[i];
+        if m.blank { return 0.0 }
+        self.def(m.card).r.trig.iter().filter(|t| !matches!(t.on, Ev::EnterSelf | Ev::DieSelf | Ev::CountersPut)).flat_map(|t| t.fx.iter()).map(|f| match f {
+            // the Aura cast and the one found
+            Fx::FetchAura => AURAS,
+            Fx::Counters { to: Sel::Src, n } => 1.7 * self.num(n, &self.ctx(m.ctrl, self.view(i))).clamp(0, 3) as f32,
+            _ => 0.0,
+        }).sum()
+    }
     /// After a play (g, worth v): an ability that it made usable at once (a creature with haste that taps, haste for those that are
     /// there), if using it is better still.
     fn sequel(&self, p: u8, g: &Game, v: f32, w: &[f32; 4]) -> Option<(f32, Game)> {
@@ -1546,6 +1645,8 @@ impl Game {
             Action::At(_, _, t) if self.is_loan_target(p, t) => return self.attack_ahead() && self.active == p,
             // (the same spell on a creature of p's own is judged in the same way as on one that it takes)
             Action::At(_, _, t) if self.seizes(p) && self.idx(t).is_some_and(|i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0) => return self.attack_ahead() && self.active == p,
+            // --- xyris and ivy (whatever Ivy's player puts on a creature of their own may change this turn's attack)
+            Action::At(_, _, t) if self.any.ivy && self.aims_first(p, false) && self.idx(t).is_some_and(|i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0) => return self.attack_ahead() && self.active == p,
             Action::Cast(f, _) | Action::At(f, ..) => self.from_card(p, f),
             Action::Ability(id, _, _) => self.idx(id).map(|i| self.bf[i].card),
             Action::GyAbility(g, _) => self.pl[p as usize].gy.get(g).copied(),
@@ -1781,6 +1882,8 @@ impl Game {
             if self.over || !self.pl[p as usize].alive { return }
             // --- vren
             if let Some(a) = self.silence_first(p) { self.act(p, a); continue }
+            // --- xyris and ivy
+            if self.any.feast { if let Some(a) = self.beacon_line(p) { self.act(p, a); continue } }
             if let Some(f) = self.pick_land(p).filter(|_| !self.lands_wait(p)) {
                 if let Some(a) = self.before_land(p, f).or_else(|| self.before_bounce_land(p, f)) {
                     self.act(p, a);
@@ -1791,6 +1894,7 @@ impl Game {
             }
             // --- axonil
             if self.any.burn { if let Some(a) = self.awaken(p) { self.act(p, a); continue } }
+            if !searches { if let Some(a) = self.free_dig(p) { self.act(p, a); continue } }
             let mut acts = self.actions(p, false);
             // --- borg
             acts.retain(|&a| !self.waits(p, a) && !self.grave_waits(p, a));
@@ -1800,7 +1904,9 @@ impl Game {
             self.keep_for_loop(p, &mut acts);
             if self.any.voltron { acts.retain(|&a| !self.strips(p, a)) }
             if self.phase == Phase::Main1 { acts.retain(|a| !self.is_station(a)) }
-            if acts.is_empty() {
+            // --- xyris and ivy
+            let guide = if self.any.feast { self.guide_line(p) } else { None };
+            if acts.is_empty() && guide.is_none() {
                 let Some(b) = self.station_first(p) else { return };
                 for a in b { if self.legal(p, a) { self.act(p, a) } }
                 continue;
@@ -1811,6 +1917,8 @@ impl Game {
                 self.act(p, a);
                 continue;
             }
+            // --- xyris and ivy
+            if self.any.feast { if let Some(a) = self.kill_line(p) { self.act(p, a); continue } }
             if self.any.notes && !searches { if let Some(a) = self.strike_line(p) { self.act(p, a); continue } }
             let mut r = self.ranked(p, acts);
             if let Some((a, false)) = ahead { if let Some(x) = r.iter_mut().find(|x| x.1 == a) { x.0 += 6.0 } r.sort_by(|a, b| b.0.total_cmp(&a.0)); }
@@ -1830,6 +1938,14 @@ impl Game {
                 if let Some(a) = self.fury(p, &r) { self.act(p, a); continue }
             }
             while r.first().is_some_and(|x| self.idle_ritual(p, x.0, x.1)) { r.remove(0); }
+            // --- xyris and ivy
+            if self.any.ivy && !searches { if let Some(a) = self.freed_first(p, &r) { self.act(p, a); continue } }
+            if let Some((_, a, b)) = guide.filter(|g| r.first().is_none_or(|x| g.0 > x.0)) {
+                self.act(p, a);
+                self.settle();
+                if !self.over && self.legal(p, b) { self.act(p, b) }
+                continue;
+            }
             if r.is_empty() { return }
             let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {
                 Some(mc) => self.mc_main(p, &r, mc),
@@ -1863,16 +1979,109 @@ impl Game {
             } else {
                 let a = self.stack_first(p, a, &r).unwrap_or(a);
                 let a = self.cast_first(p, a, &r).unwrap_or(a);
-                self.host_first(p, a, &r).unwrap_or(a)
+                let a = self.host_first(p, a, &r).unwrap_or(a);
+                // --- xyris and ivy
+                let a = if self.any.feast { self.wheel_last(p, a, &r).unwrap_or(a) } else { a };
+                if self.any.ivy && a != Action::Pass && !searches && self.pump_kills(p, a) { Action::Pass } else if self.any.ivy { self.watcher_first(p, a, &r).or_else(|| self.body_first(p, a, &r)).unwrap_or(a) } else { a }
             };
             let a = self.second_main(p, &r, a);
+            let (later, lean) = if searches || a == Action::Pass { (false, false) } else { self.narrow_pays(p, a) };
+            if later {
+                self.awaits = match a { Action::Cast(From::Hand(k), _) => Some(self.pl[p as usize].hand[k]), _ => None };
+                return
+            }
             if a == Action::Pass { return }
             (self.awaits, self.awaits_use) = (None, None);
             used.extend(ability(self, a));
             if let Action::Equip(e, _) = a { worn.push(e) }
+            self.lean = lean;
             self.act(p, a);
+            self.lean = false;
         }
     }
+    /// Cards for cards by a spell that untaps the lands which paid for it: first of all, while they are untapped. (A trial sees a card leave the hand,
+    /// and not that the worst two are discarded.) Before it only what makes something of its cast (Hermes), if there is mana for both.
+    fn free_dig(&self, p: u8) -> Option<Action> {
+        let q = &self.pl[p as usize];
+        if self.depth > 0 || q.library.len() < 12 || q.hand.len() < 3 || self.law & (ONE_SPELL | ONE_NONCREATURE) != 0 { return None }
+        q.hand.iter().enumerate().find_map(|(k, &c)| {
+            let d = self.def(c);
+            if d.types & (INSTANT | SORCERY) == 0 || !d.r.spell.iter().any(|f| matches!(f, Fx::Draw { .. })) { return None }
+            let v = self.card_view(c, p);
+            let n = d.r.spell.iter().find_map(|f| if let Fx::UntapLands { n } = f { Some(self.num(n, &self.ctx(p, v))) } else { None })?;
+            let a = Action::Cast(From::Hand(k), 0);
+            if self.phase == Phase::Main1 && d.draws && self.attack_scries(p) || !self.legal(p, a) { return None }
+            // (it untaps nothing but lands)
+            let paid = self.plan(p, &self.spell_cost(p, c, From::Hand(k), 0), Some(&v), 0, true)?;
+            if paid.life > 0 || paid.used.len() as i32 > n || paid.used.iter().any(|&i| self.bf[i].types & LAND == 0) { return None }
+            Some(self.before_dig(p, a, c, &v).unwrap_or(a))
+        })
+    }
+    fn before_dig(&self, p: u8, dig: Action, c: CardId, v: &View) -> Option<Action> {
+        let hosts = |b: Action| matches!(b, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|h| h != c && self.def(h).types & PERMANENT != 0
+            && self.def(h).r.trig.iter().any(|t| t.on == Ev::Cast && self.fits(&t.f, v, p, 0))));
+        let acts: Vec<Action> = self.actions(p, false).into_iter().filter(|&b| hosts(b) && !self.waits(p, b)).collect();
+        if acts.is_empty() { return None }
+        let w = self.weights(p);
+        let both = |x: Action, y: Action| {
+            let y = match y { Action::Cast(f, n) => (self.from_card(p, f)?, f, n), _ => return None };
+            let mut g = self.probe();
+            g.act(p, x);
+            let f = if let From::Hand(_) = y.1 { From::Hand(g.pl[p as usize].hand.iter().position(|&h| h == y.0)?) } else { y.1 };
+            let y = Action::Cast(f, y.2);
+            g.legal(p, y).then(|| { g.act(p, y); g.score(p, &w) })
+        };
+        let b = self.ranked(p, acts).first().filter(|r| r.0 > EPS)?.1;
+        (both(b, dig)? > both(dig, b)? + 0.3).then_some(b)
+    }
+    /// A spell that a creature's mana for some spells only could pay for (Giada): does it wait until after the attack, and does that mana pay for it now?
+    /// Only for what the other mana then buys, with this turn's attack counted: the creature can't block afterwards, and what is cast late (another Angel
+    /// that makes the attackers bigger) misses the attack.
+    fn narrow_pays(&self, p: u8, a: Action) -> (bool, bool) {
+        let no = (false, false);
+        let Some((f, x)) = a.cast() else { return no };
+        let Some(c) = self.from_card(p, f) else { return no };
+        if self.depth > 0 || self.playout || !self.any_narrow(p) { return no }
+        let v = self.card_view(c, p);
+        let early = self.phase == Phase::Main1;
+        if !self.sources(p, Some(&v), 0).iter().any(|s| { let m = &self.bf[s.i]; m.types & CREATURE != 0 && self.narrow(s.i) && (!early || m.kw & VIGILANCE != 0 && self.can_attack(m)) }) { return no }
+        if early && !matches!(f, From::Hand(_) | From::Cmd) { return no }
+        let w = self.weights(p);
+        let tapped = |g: &Game| g.bf.iter().filter(|m| m.ctrl == p && m.tapped).count();
+        // the score after everything else that is still worth casting
+        let rest = |g: &mut Game| {
+            for _ in 0..4 {
+                if g.over { break }
+                let Some(b) = g.ranked(p, g.actions(p, false)).first().filter(|r| r.0 > EPS).map(|r| r.1) else { break };
+                g.act(p, b);
+            }
+            g.score(p, &w)
+        };
+        let mut now = self.probe();
+        now.act(p, a);
+        if now.over { return no }
+        if early { now.attack_now() }
+        now.phase = Phase::Main2;
+        let mut then = self.probe();
+        if early {
+            then.attack_now();
+            then.phase = Phase::Main2;
+        }
+        if now.over || then.over || !then.pl[p as usize].alive { return no }
+        let b = match f {
+            From::Hand(_) => match then.pl[p as usize].hand.iter().position(|&h| h == c) { Some(k) => Action::Cast(From::Hand(k), x), None => return no },
+            _ => a,
+        };
+        let b = if let Action::At(_, _, t) = a { if let Some((f, x)) = b.cast() { Action::At(f, x, t) } else { b } } else { b };
+        if !then.legal(p, b) { return no }
+        then.lean = true;
+        then.act(p, b);
+        then.lean = false;
+        if !early && tapped(&now) == tapped(&then) && now.mana_available(p) == then.mana_available(p) { return no }
+        let better = rest(&mut then) > rest(&mut now) + 0.5;
+        (better && early, better && !early)
+    }
+    fn any_narrow(&self, p: u8) -> bool { (0..self.bf.len()).any(|i| { let m = &self.bf[i]; m.ctrl == p && !m.tapped && m.types & CREATURE != 0 && self.narrow(i) }) }
     /// A ritual that looks worth a little by itself (v), but whose mana then pays for nothing.
     fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
         if v <= EPS || self.depth > 0 { return false }
@@ -1908,7 +2117,16 @@ impl Game {
     /// This ability takes away many permanents at once.
     fn sweeps_by(&self, id: u32, k: u8) -> bool { self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Remove { to: Sel::Each(_), .. }))) }
     /// It aims at one permanent and takes it away.
-    fn takes_by(&self, id: u32, k: u8) -> bool { self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Remove { to: Sel::Target(_), .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::Wane { .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Aim { .. } | Fx::Choose { .. }))) }
+    fn takes_by(&self, id: u32, k: u8) -> bool {
+        // (also as part of something bigger: Teferi's return, what a converted ability does under a condition)
+        fn takes(f: Option<&Fx>) -> bool {
+            match f {
+                Some(Fx::As { fx, .. } | Fx::Watch { fx } | Fx::May { fx } | Fx::If { then: fx, .. }) => takes(fx.first()),
+                _ => matches!(f, Some(Fx::Remove { to: Sel::Target(_), .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::Wane { .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Aim { .. } | Fx::Choose { .. })),
+            }
+        }
+        self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| takes(a.fx.first()))
+    }
     /// The creatures that attack for p now or could, but work for somebody else (`side`).
     fn borrowed(&self, p: u8) -> Vec<u32> {
         (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl == p && m.p > 0 && m.types & CREATURE != 0 && self.side(i) != p && (m.attacking.is_some() || self.can_attack(m) && self.opps(p).into_iter().any(|q| self.may_attack(m, q))) }).map(|i| self.bf[i].id).collect()
@@ -1985,6 +2203,8 @@ impl Game {
                 if self.any.voltron { acts.retain(|&a| self.patience(p, a).is_none()) }
                 acts.retain(|&a| !self.grave_waits(p, a));
                 let mut r = self.ranked(p, acts);
+                // --- xyris and ivy
+                if self.any.feast { for x in &mut r { x.0 += self.tops_now(p, x.1) } r.sort_by(|a, b| b.0.total_cmp(&a.0)) }
                 if self.opps(self.active).first() != Some(&p) { self.save_for_end_step(p, &mut r, EPS); self.hold_back(p, &mut r) }
                 let a = r.first().filter(|x| x.0 > EPS).map_or(Action::Pass, |x| x.1);
                 let a = self.second_end(p, &r, a);
@@ -2144,6 +2364,8 @@ impl Game {
         }
         r.sort_by(|a, b| b.0.total_cmp(&a.0));
         if let Some(mc) = self.mc.filter(|m| m.seats >> p & 1 == 1) { return self.mc_attack(p, r, mc) }
+        // --- xyris and ivy
+        if self.any.ivy && self.depth == 0 { if let Some(x) = self.pump_attack(p, &r[0].1).filter(|x| x.1 > r[0].0 + 0.05) { return x.2 } }
         self.second_attack(p, r)
     }
     /// The most this combat could take from q with these blocks: what is on the table (double strike, more combats, commander damage, poison) and,
@@ -2815,7 +3037,7 @@ impl Game {
     pub fn hand_kind(&self, hand: &[CardId]) -> (usize, usize, usize) {
         hand.iter().fold((0, 0, 0), |(l, c, r), &x| {
             let d = self.def(x);
-            if d.types & LAND != 0 || d.back.is_some() { (l + 1, c, r) } else if d.mv > 3 { (l, c, r) } else if !d.r.mana.is_empty() { (l, c, r + 1) } else { (l, c + 1, r) }
+            if d.types & LAND != 0 || d.back.is_some() { (l + 1, c, r) } else if d.mv > 3 || d.r.filler { (l, c, r) } else if !d.r.mana.is_empty() { (l, c, r + 1) } else { (l, c + 1, r) }
         })
     }
     /// The card to put on the bottom when keeping `size` cards.
@@ -2825,7 +3047,8 @@ impl Game {
         let lands = self.hand_kind(h).0;
         let v = |k: usize| {
             let d = self.def(h[k]);
-            let mv = 0.01 * d.mv as f32;
+            // (what only stands in for a card goes before every spell, but after a land too many)
+            let mv = if d.r.filler { 0.9 } else { 0.01 * d.mv as f32 };
             if self.stashed(p, h[k]) { return 5.0 + mv }
             match hands {
                 Some(t) => {
@@ -2947,7 +3170,7 @@ impl Game {
         v / opps.len().max(1) as f32
     }
     /// A player's life, less if a commander that kills by itself has already hit them.
-    fn life_left(&self, p: u8) -> i32 {
+    pub(crate) fn life_left(&self, p: u8) -> i32 {
         let q = &self.pl[p as usize];
         (0..self.pl.len()).filter(|&o| self.pl[o].alive && o != p as usize && self.def(self.deck(o as u8).commander).r.voltron).fold(q.life, |l, o| l.min(29 - q.cmd_dmg[o]))
     }
@@ -2986,3 +3209,6 @@ fn counts_attackers(fx: &[Fx]) -> bool {
         _ => false,
     })
 }
+
+/// What a commander that finds an Aura for each one cast gains in a round.
+const AURAS: f32 = 18.0;

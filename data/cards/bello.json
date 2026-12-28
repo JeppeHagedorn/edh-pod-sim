@@ -23,7 +23,6 @@
 "Grumgully, the Generous": {"enter_with": {"f": "creature you other non-Human", "n": 1}},
 "Gruul Signet": {"mana": [{"n": 2, "c": "RG", "each": true, "filter": "{1}"}]},
 "Llanowar Loamspeaker": {"act": [{"tap": true, "sorcery": true, "do": [{"do": "aim", "f": "land you", "fx": [{"do": "shape", "to": "it", "pt": [3, 3], "types": "creature", "sub": "Elemental", "kw": "haste"}], "own": true}]}], "mana": [{"n": 1, "c": "any"}]},
-"Lotus Cobra": {"trig": [{"on": "enter", "f": "land you", "do": [{"do": "add_any", "n": 1}]}], "value": 2},
 "Path of Discovery": {"trig": [{"on": "enter", "f": "creature you", "do": [{"do": "explore", "to": "it"}]}], "value": 4},
 "Primeval Bounty": {"trig": [{"on": "cast", "f": "creature you", "do": [{"do": "token", "name": "Beast 3/3"}]}, {"on": "cast", "f": "noncreature you", "do": [{"do": "aim", "f": "creature you", "fx": [{"do": "counters", "n": 3, "to": "it"}], "own": true}]}, {"on": "enter", "f": "land you", "do": [{"do": "life", "n": 3}]}], "value": 7},
 "Pyreswipe Hawk": {"trig": [{"on": "attack_self", "do": [{"do": "pump", "p": "maxmv#artifact you"}]}, {"on": "expend", "if": "that_is_you and amount >= 6 and amount <= 6", "do": [{"do": "hold", "f": "artifact", "may": true}]}], "value": 1.5},

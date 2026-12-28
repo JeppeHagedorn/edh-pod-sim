@@ -374,7 +374,7 @@ impl Game {
     }
 
     /// Control of permanent i for good would gain me something: it works for somebody else, also if it is borrowed now (but not if it goes round the table in any case).
-    pub(super) fn worth_keeping(&self, i: usize, me: u8) -> bool {
+    pub(crate) fn worth_keeping(&self, i: usize, me: u8) -> bool {
         self.side(i) != me && !(self.bf[i].ctrl == me && self.def(self.bf[i].card).roams)
     }
 
@@ -459,7 +459,7 @@ impl Game {
                     if !*lasting {
                         // (what a turn gives is no lasting value to the pilot)
                         self.bf[i].lend(kw.0, false);
-                        if let Some(b) = pt.filter(|_| self.bf[i].types & CREATURE != 0) { let was = self.base_pt(i); self.bf[i].tset = [b[0] - was[0], b[1] - was[1]]; s.pt = None }
+                        if let Some(b) = pt.filter(|_| self.bf[i].types & CREATURE != 0) { let was = self.base_pt(i); (self.bf[i].tset, self.bf[i].sized) = ([b[0] - was[0], b[1] - was[1]], None); s.pt = None }
                         if self.bf[i].types & CREATURE == 0 && bits & CREATURE != 0 { self.bf[i].crewed = true }
                     }
                     self.bf[i].shapes.push(s);
@@ -579,7 +579,9 @@ impl Game {
             }
             Fx::FlipOver { name } => {
                 let Some(i) = self.idx(c.src.id) else { return };
-                let (card, owner) = (self.bf[i].orig.unwrap_or(self.bf[i].card), self.bf[i].owner);
+                // (712.14a: of a merged permanent only the card that has another face comes back, the others stay in exile)
+                let turns = |c: CardId| crate::db::effects(&self.def(c).r).into_iter().flatten().any(|f| matches!(f, Fx::FlipOver { name: n } if n == name));
+                let (card, owner) = (self.bf[i].cards().into_iter().find(|&c| turns(c)).unwrap_or(self.bf[i].real()), self.bf[i].owner);
                 let gone = self.def(card).token || self.bf[i].copy || self.bf[i].myriad || self.bf[i].unearthed;
                 let boss = self.is_commander(&self.bf[i]);
                 say!(self, "    {} becomes {name}", self.def(card).name);

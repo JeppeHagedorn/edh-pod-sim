@@ -51,6 +51,20 @@
 "Tyvar's Stand": {"trick": true, "protect": "hexproof indestructible", "protect_f": "creature you", "value": 1.8, "needs": "#creature you >= 1", "zero_x": true, "spell": [{"do": "aim_trick", "f": "creature you", "fx": [{"do": "pump", "p": "x", "t": "x", "kw": "hexproof indestructible", "to": "it"}]}], "play": "in response always with X = 0"},
 "Wheel of Fate": {"needs": "no_cost", "act": [{"zone": "hand", "sorcery": true, "cost": "{1}{R}", "do": [{"do": "suspend", "n": 4}]}], "spell": [{"do": "wheel_all", "n": 7}], "value": 2.5},
 "Windfall": {"spell": [{"do": "wheel_all"}], "value": 3},
+"Arcane Denial": {"spell": [{"do": "counter", "f": "any"}, {"do": "they_draw_later"}, {"do": "draw_later"}], "value": 1.8, "play": "the cards it gives don't count when it decides whether to counter"},
+"Burning Inquiry": {"spell": [{"do": "churn", "n": 3}], "value": 1.5},
+"Cool but Rude": {"levels": 2, "trig": [{"on": "attack_group", "f": "you", "do": [{"do": "may_pitch", "then": [{"do": "draw"}]}]}, {"on": "discards", "f": "you", "if": "charge >= 1", "do": [{"do": "damage", "n": 2, "to": "opps"}]}], "act": [{"cost": "{1}{R}", "sorcery": true, "if": "charge <= 0", "do": [{"do": "charge"}]}, {"cost": "{1}{R}", "sorcery": true, "if": "charge >= 1 and charge <= 1", "do": [{"do": "charge"}, {"do": "tutor", "f": "any"}, {"do": "discard_random"}]}], "value": 1.5},
+"Elvish Spirit Guide": {"act": [{"zone": "hand", "exile_self": true, "do": [{"do": "add_mana", "n": 1, "c": "G"}]}]},
+"Forced Fruition": {"trig": [{"on": "cast", "f": "opp", "do": [{"do": "draw", "n": 7, "who": "that_player"}]}], "feeds": 7, "value": 0.3},
+"Jace's Archivist": {"act": [{"cost": "{U}", "tap": true, "do": [{"do": "wheel_all"}]}], "value": 2.5},
+"Kindred Discovery": {"trig": [{"on": "enter", "f": "Snake creature you", "do": [{"do": "draw"}]}, {"on": "attack", "f": "Snake creature you", "do": [{"do": "draw"}]}], "value": 4, "play": "always names Snake"},
+"Lotus Cobra": {"trig": [{"on": "enter", "f": "land you", "do": [{"do": "add_any", "n": 1}]}], "value": 2},
+"Mystical Tutor": {"spell": [{"do": "stack_library", "f": "instant | sorcery", "max": 1}], "value": 2},
+"Razorkin Needlehead": {"gorges": true, "stat": [{"f": "this", "if": "your_turn", "kw": "first_strike"}], "trig": [{"on": "draw", "if": "not that_is_you", "do": [{"do": "damage", "n": 1, "to": "that_player"}]}], "burns": 1.3, "value": 3},
+"Spell Snare": {"spell": [{"do": "counter", "f": "mv>=2 mv<=2"}], "value": 1.6},
+"Wheel of Fortune": {"spell": [{"do": "wheel_all", "n": 7}], "value": 3},
+"Winds of Change": {"spell": [{"do": "wheel_all", "shuffle": true}], "value": 2},
+"Witty Roastmaster": {"trig": [{"on": "enter", "f": "creature you other", "do": [{"do": "damage", "n": 1, "to": "opps"}]}], "burns": 0.8, "value": 3},
 "Yavimaya, Cradle of Growth": {"stat": [{"f": "land", "sub": "Forest"}]},
 "Zada, Hedron Grinder": {"copies_solo": true, "value": 3}
 },
@@ -59,6 +73,11 @@
 {"name": "Xyris + Purphoros + Windfall", "need": ["Xyris, the Writhing Storm", "Purphoros, God of the Forge @ battlefield, hand", "Windfall @ hand"], "if": "can_chain Purphoros, God of the Forge / Windfall", "do": [{"do": "cast_chain", "names": ["Purphoros, God of the Forge", "Windfall"]}], "worth": 10},
 {"name": "Xyris + Impact Tremors + Reforge the Soul", "need": ["Xyris, the Writhing Storm", "Impact Tremors @ battlefield, hand", "Reforge the Soul @ hand"], "if": "can_chain Impact Tremors / Reforge the Soul", "do": [{"do": "cast_chain", "names": ["Impact Tremors", "Reforge the Soul"]}], "worth": 9},
 {"name": "Xyris + Impact Tremors + Windfall", "need": ["Xyris, the Writhing Storm", "Impact Tremors @ battlefield, hand", "Windfall @ hand"], "if": "can_chain Impact Tremors / Windfall", "do": [{"do": "cast_chain", "names": ["Impact Tremors", "Windfall"]}], "worth": 9},
+{"name": "Xyris + Purphoros + Wheel of Fortune", "need": ["Xyris, the Writhing Storm", "Purphoros, God of the Forge @ battlefield, hand", "Wheel of Fortune @ hand"], "if": "can_chain Purphoros, God of the Forge / Wheel of Fortune", "do": [{"do": "cast_chain", "names": ["Purphoros, God of the Forge", "Wheel of Fortune"]}], "worth": 10},
+{"name": "Xyris + Impact Tremors + Wheel of Fortune", "need": ["Xyris, the Writhing Storm", "Impact Tremors @ battlefield, hand", "Wheel of Fortune @ hand"], "if": "can_chain Impact Tremors / Wheel of Fortune", "do": [{"do": "cast_chain", "names": ["Impact Tremors", "Wheel of Fortune"]}], "worth": 9},
+{"name": "Xyris + Witty Roastmaster + Wheel of Fortune", "need": ["Xyris, the Writhing Storm", "Witty Roastmaster @ battlefield, hand", "Wheel of Fortune @ hand"], "if": "can_chain Witty Roastmaster / Wheel of Fortune", "do": [{"do": "cast_chain", "names": ["Witty Roastmaster", "Wheel of Fortune"]}], "worth": 9},
+{"name": "Xyris + Witty Roastmaster + Reforge the Soul", "need": ["Xyris, the Writhing Storm", "Witty Roastmaster @ battlefield, hand", "Reforge the Soul @ hand"], "if": "can_chain Witty Roastmaster / Reforge the Soul", "do": [{"do": "cast_chain", "names": ["Witty Roastmaster", "Reforge the Soul"]}], "worth": 9},
+{"name": "Xyris + Witty Roastmaster + Windfall", "need": ["Xyris, the Writhing Storm", "Witty Roastmaster @ battlefield, hand", "Windfall @ hand"], "if": "can_chain Witty Roastmaster / Windfall", "do": [{"do": "cast_chain", "names": ["Witty Roastmaster", "Windfall"]}], "worth": 9},
 {"name": "tokens for mana", "need": ["Ashnod's Altar @ able"], "stopped_by": "stony", "if": "#creature you token >= 1", "do": [{"do": "fuel", "each": 2}], "worth": 0.5, "note": "as many tokens as a card in hand (or the commander) lacks, and it is cast at once"}
 ]
 }

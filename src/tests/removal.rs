@@ -72,6 +72,11 @@ fn no_target_is_narrower_than_the_card() {
         for (name, e) in read(&f.unwrap().path())["cards"].as_object().unwrap() { n += check(name, facts[name]["text"].as_str().unwrap_or("").split(" // ").next().unwrap(), e) }
     }
     assert!(n > 300, "{n}");
+    // (converted cards that only tests know)
+    for f in ["ivy_guest", "gaps_guest"] {
+        let d = read(format!("src/tests/{f}.json").as_ref());
+        for (name, e) in d["with"]["cards"].as_object().unwrap() { check(name, d["with"]["oracle"][name]["text"].as_str().or(facts[name]["text"].as_str()).unwrap(), e); }
+    }
     let mut n = 0;
     for (name, c) in read("data/library/works.json".as_ref())["cards"].as_object().unwrap() { n += check(name, c[3].as_str().unwrap_or(""), &c[6]) }
     assert!(n > 3000, "{n}");
@@ -372,4 +377,91 @@ fn alexios_cant_be_exploited() {
     t.0.enter(c, 0, 0, 0, false, false, None);
     t.0.settle();
     assert!(t.0.idx(id).is_some() && t.0.pl[0].hand.len() <= 1 && !t.0.log.as_ref().unwrap().iter().any(|l| l.contains("sacrifices Alexios")), "{:#?}", t.0.log);
+}
+
+// ---- beside Ivy, and with her cards
+const IVY: &str = "Ivy, Gleeful Spellthief";
+
+/// He fights first; the removal isn't copied for her, also where its target or its mode is chosen as it is cast.
+#[test]
+fn alexios_goes_and_ivy_stays() {
+    for (card, land) in [("Swords to Plowshares", "Plains"), ("Terminate", "Mountain"), ("Rapid Hybridization", "Island"), ("Bedevil", "Swamp"), ("Fateful Absence", "Plains")] {
+        let (mut t, id) = visited("ivy", &[land, "Swamp"], 2);
+        t.0.pl[0].cmd_zone = false;
+        let i = t.put(0, IVY, 1);
+        t.hand(0, card);
+        turn(&mut t);
+        assert!(t.0.idx(id).is_none() && t.0.idx(i).is_some(), "{card}: {:#?}", t.0.log);
+        // (Ivy may go for his owner)
+        assert!(t.life(1) >= 38 && t.life(2) + t.life(3) <= 75, "{card}: {:#?}", t.0.log);
+    }
+}
+/// "Choose one", and each of them harms: nothing for her either, and nothing to aim at one's own.
+#[test]
+fn a_choice_of_harm_is_harm() {
+    let mut t = at("ivy", &["Mountain"], 2);
+    t.0.pl[0].cmd_zone = false;
+    let (i, mine) = (t.put(0, IVY, 1), t.put(0, "Trygon Predator", 1));
+    t.hand(0, "Abrade");
+    t.0.phase = Phase::Main2;
+    t.0.main_phase();
+    assert!(t.0.idx(i).is_some() && t.0.idx(mine).is_some() && t.0.pl[0].hand.len() == 1, "{:#?}", t.0.log);
+    let e = t.put(1, "Trygon Predator", 1);
+    assert!(t.0.cast_at(0, 0, e));
+    assert!(t.0.idx(i).is_some() && t.0.idx(e).is_none(), "{:#?}", t.0.log);
+}
+/// Somebody else's Ivy, borrowed for the turn: she fights, and then a copy of the removal is for her.
+#[test]
+fn a_borrowed_ivy_gets_the_copy() {
+    let mut t = at("ivy", &["Plains"], 2);
+    for q in 0..2 { t.0.pl[q].cmd_zone = false }
+    let (i, e) = (t.put(1, IVY, 1), t.put(2, "Scourge of Valkas", 1));
+    let k = t.0.idx(i).unwrap();
+    t.0.claim(k, 0, true);
+    t.0.bf[k].sick = false;
+    t.0.phase = Phase::Main2;
+    t.hand(0, "Swords to Plowshares");
+    assert!(t.0.cast_at(0, 0, e));
+    assert!(t.0.idx(i).is_none() && t.0.idx(e).is_none(), "{:#?}", t.0.log);
+}
+/// Its own enchantments are no reason to cast the Charm, for a person they are targets.
+#[test]
+fn the_charm_spares_ones_own_enchantments() {
+    let mut t = at("ivy", &["Breeding Pool"], 2);
+    t.0.pl[0].cmd_zone = false;
+    let mine = t.put(0, "Boggart Shenanigans", 1);
+    t.hand(0, "Quandrix Charm");
+    let a = Action::At(From::Hand(0), 1, mine);
+    assert!(!t.0.legal(0, a));
+    t.0.phase = Phase::Main2;
+    t.0.main_phase();
+    assert!(t.0.idx(mine).is_some(), "{:#?}", t.0.log);
+    t.0.human = Some(Box::new(Human::new(0, vec![])));
+    assert!(t.0.legal(0, a));
+}
+/// What a removed creature would have become counts for whom it works, not for who controls it now.
+#[test]
+fn growth_is_its_owners() {
+    for lent in [false, true] {
+        let mut t = at("giada", &["Plains"], 2);
+        let id = t.put(lent as u8, "Light-Paws, Emperor's Voice", 1);
+        let i = t.0.idx(id).unwrap();
+        t.0.claim(i, !lent as u8, true);
+        t.hand(0, "Swords to Plowshares");
+        let mut g = t.0.shallow();
+        let i = g.idx(id).unwrap();
+        g.bf.remove(i);
+        let w = t.0.weights(0);
+        assert_eq!(t.0.growth_stopped(0, Action::Cast(From::Hand(0), 0), &g, &w) > 0.0, lent);
+    }
+}
+/// A planeswalker that could send him home at once: he fights before that.
+#[test]
+fn a_planeswalker_waits_for_his_attack() {
+    let (mut t, id) = visited("brago", &["Plains", "Island"], 2);
+    t.0.pl[0].cmd_zone = false;
+    t.hand(0, "Teferi, Time Raveler");
+    turn(&mut t);
+    assert_eq!((t.life(1), t.life(2) + t.life(3), t.n(0, "Teferi, Time Raveler")), (40, 75, 1), "{:#?}", t.0.log);
+    assert!(t.0.idx(id).is_none(), "{:#?}", t.0.log);
 }

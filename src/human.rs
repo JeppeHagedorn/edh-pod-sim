@@ -245,12 +245,12 @@ impl Game {
             pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
             // (a noted card is shown by its name: everybody knows it)
-            bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, if m.number > 0 { m.number } else { m.charge },
+            bf: self.bf.iter().map(|m| (m.id, self.face(m.noted.unwrap_or(m.card)), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, if m.number > 0 { m.number } else { m.charge },
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg,
                 // (the type it has been given: a Coward, and no Goblin any more)
                 m.csub.map_or(String::new(), |k| self.db.sub_names(k & !self.def(m.card).subs).join(" ")),
                 // --- hermes (a commander that has become something else for good)
-                { let mut s = Self::other_counters(m); if m.stays && m.orig.is_some() && self.is_commander(m) { s = if s.is_empty() { "commander".into() } else { format!("{s}, commander") } } s })).collect(),
+                { let mut s = self.told_apart(m); if m.stays && m.orig.is_some() && self.is_commander(m) { s = if s.is_empty() { "commander".into() } else { format!("{s}, commander") } } s })).collect(),
         }
     }
     fn top_seen(&self, p: u8) -> Option<CardId> {
@@ -295,7 +295,7 @@ impl Game {
     fn tell(&self, k: &Pick) -> Opt {
         let o = Opt::default();
         match k {
-            Pick::Perm(id) => Opt { perm: Some(*id), card: self.idx(*id).map(|i| self.bf[i].card), ..o },
+            Pick::Perm(id) => Opt { perm: Some(*id), card: self.idx(*id).map(|i| self.face(self.bf[i].card)), ..o },
             Pick::Player(q) => Opt { player: Some(*q), ..o },
             Pick::Card(c) => Opt { card: Some(*c), ..o },
             Pick::Hand(c) => Opt { card: Some(*c), hand: true, ..o },
@@ -345,7 +345,7 @@ impl Game {
             for k in 0..n { if h.len() < min && !h.contains(&k) { h.push(k) } }
             if cfg!(test) && h != raw { println!("HINT {raw:?} of {n} ({min}-{max}): {title}") }
             plan = Some(h.clone());
-            Ask::Pick { title: title.into(), card: shown, options: options.clone(), min, max, power, hint: h }
+            Ask::Pick { title: title.into(), card: shown.map(|c| g.face(c)), options: options.clone(), min, max, power, hint: h }
         });
         let again = matches!(m, Some(Move::Same(_)));
         if rest { options.pop(); }
@@ -995,7 +995,7 @@ impl Game {
         if a.len() == 1 && !floats { return None }
         let m = self.decide(|g| {
             let h = hint(g, &a);
-            Ask::Act { when, title: title.into(), card: about, choices: a.iter().map(|&a| g.choice(p, a)).collect(), hint: a.iter().position(|x| *x == h || g.twins(p, *x, h)).unwrap_or(0) }
+            Ask::Act { when, title: title.into(), card: about.map(|c| g.face(c)), choices: a.iter().map(|&a| g.choice(p, a)).collect(), hint: a.iter().position(|x| *x == h || g.twins(p, *x, h)).unwrap_or(0) }
         });
         match m {
             Some(Move::Act(k)) => a.get(k).copied().filter(|a| *a != Action::Pass),
@@ -1052,9 +1052,12 @@ impl Game {
         self.made_mana(false);
         if let Some(h) = &mut self.human { h.moved.clear() }
         while let Some(a) = self.human_act(p, when, "", None, |g| g.main_acts(p), |g, acts| {
-            let best = match g.pick_land(p) {
-                // --- axonil
-                Some(f) => g.heat_first(p, f).filter(|h| acts.iter().any(|a| a == h || a.cast().zip(h.cast()).is_some_and(|(x, y)| x.0 == y.0))).unwrap_or(Action::Land(f)),
+            // --- xyris and ivy
+            let line = if g.any.feast { g.beacon_line(p) } else { None };
+            // --- axonil
+            let land = |g: &Game| g.pick_land(p).map(|f| g.heat_first(p, f).filter(|h| acts.iter().any(|a| a == h || a.cast().zip(h.cast()).is_some_and(|(x, y)| x.0 == y.0))).unwrap_or(Action::Land(f)));
+            let best = match line.or_else(|| land(g)) {
+                Some(a) => a,
                 None => {
                     // (the pilot's hint: of what it would try itself)
                     let few = g.actions_of(p, false, false);
@@ -1085,9 +1088,13 @@ impl Game {
         self.keep_for_loop(p, &mut acts);
         self.no_idle_gift(p, &mut acts);
         self.sash_stays_free(p, &mut acts);
+        // --- xyris and ivy
+        if self.any.feast { acts.retain(|&a| !self.waits_for_lead(p, a)) }
         // (an Equipment that costs nothing to move could go to and fro for ever)
         if let Some(h) = &self.human { acts.retain(|a| !matches!(a, Action::Equip(e, _) if h.moved.iter().filter(|x| *x == e).count() >= 3)) }
-        if acts.is_empty() { return None }
+        // --- xyris and ivy
+        let guide = if self.any.feast { self.guide_line(p) } else { None };
+        if acts.is_empty() { return guide.map(|g| g.1) }
         // --- vren
         if let Some(a) = self.silence_first(p) { if acts.contains(&a) { return Some(a) } }
         // the last steps of a combo that wins
@@ -1097,6 +1104,8 @@ impl Game {
         let all = if burns { self.main_acts(p) } else { vec![] };
         let offered = |acts: &[Action], a: Action| acts.iter().copied().find(|&b| b == a || a.cast().zip(b.cast()).is_some_and(|(x, y)| x.0 == y.0 && self.from_card(p, x.0).is_some_and(|c| !self.def(c).r.has_choice() && self.def(c).r.kicker.is_none())));
         if burns { if let Some(a) = self.awaken(p).and_then(|a| offered(&all, a)) { return Some(a) } }
+        // --- xyris and ivy
+        if self.any.feast { if let Some(a) = self.kill_line(p).filter(|a| acts.contains(a)) { return Some(a) } }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
         if self.any.aims { self.keep_loot(p, &mut r) }
@@ -1111,6 +1120,11 @@ impl Game {
             if let Some(a) = self.fury(p, &r).and_then(|a| offered(&all, a)) { return Some(a) }
         }
         let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
+        // --- xyris and ivy
+        if self.any.ivy { if let Some(a) = self.freed_first(p, &r) { return Some(a) } }
+        if let Some(g) = guide.filter(|g| r.first().is_none_or(|x| g.0 > x.0)) { return Some(g.1) }
+        let a = if self.any.feast { self.wheel_last(p, a, &r).unwrap_or(a) } else { a };
+        let a = if self.any.ivy && a != Action::Pass && self.pump_kills(p, a) { Action::Pass } else if self.any.ivy { self.watcher_first(p, a, &r).or_else(|| self.body_first(p, a, &r)).unwrap_or(a) } else { a };
         // (against the last opponent some decks' pilots look further ahead)
         let a = self.duel_hint(p).map_or(a, |s| self.main_by(p, s, false, &r, a));
         match a { Action::Pass => None, Action::Swift => self.swift_first(p), _ => Some(a) }
@@ -1184,7 +1198,7 @@ impl Game {
         }
     }
     fn choice(&self, p: u8, a: Action) -> Choice {
-        let new = |kind, card, on, cost, how| Choice { kind, card, on, to: 0, cost, how };
+        let new = |kind, card: Option<CardId>, on, cost, how| Choice { kind, card: card.map(|c| self.face(c)), on, to: 0, cost, how };
         match a {
             Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("crew {}", self.idx(id).and_then(|i| self.def(self.bf[i].card).r.crew).unwrap_or(0))),
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
@@ -1202,6 +1216,10 @@ impl Game {
                 let h = self.from_card(p, f).and_then(|c| self.def(c).half);
                 new("cast", h, 0, h.map_or(0, |h| self.def(h).mv), "the card's other half".into())
             }
+            Action::Cast(f, MUTATE) => {
+                let c = self.from_card(p, f).unwrap();
+                new("cast", Some(c), 0, self.spell_cost(p, c, f, MUTATE).mv(), "mutate".into())
+            }
             Action::Cast(f, SNEAK) => {
                 let c = self.from_card(p, f).unwrap();
                 new("cast", Some(c), 0, self.spell_cost(p, c, f, SNEAK).mv(), if self.def(c).r.ninjutsu { "ninjutsu: an unblocked attacker returns to hand" } else { "sneak: an unblocked attacker returns to hand" }.into())
@@ -1214,6 +1232,7 @@ impl Game {
                     else if let Some(k) = &d.r.other { if x == 1 { k.name.clone() } else { String::new() } }
                     else if !d.r.spree.is_empty() { mode_words(d, x) }
                     else if let Some(s) = d.r.mode_words.get((x - 1).max(0) as usize) { s.clone() }
+                    else if !d.r.or_modes.is_empty() { bullets(&d.text).get(x.max(0) as usize).cloned().unwrap_or(format!("mode {x}")) }
                     else if !d.r.pick_one.is_empty() { Some(bullets(&d.text)).filter(|b| b.len() == d.r.pick_one.len()).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).filter(|_| x > 0).unwrap_or(format!("mode {x}")) }
                     else if d.r.sac_x { format!("sacrificing {x}") }
                     else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.which(x as u32)) }
@@ -1286,16 +1305,17 @@ impl Game {
         (!m.sick || m.kw & HASTE != 0 || self.rushes(m, Some(q))) && !(self.any.shigeki && self.idx(m.id).is_some_and(|i| self.kept_off(i, q)))
     }
     /// What it can attack, as in `Move::Attack`.
-    fn attack_targets(&self, m: &Perm) -> Vec<u32> {
+    pub(crate) fn attack_targets(&self, m: &Perm) -> Vec<u32> {
         let by = m.goaded | m.urged;
         let opps: Vec<u8> = self.opps(self.active).into_iter().filter(|&q| self.heads_for(m, q)).collect();
-        // goaded: somebody else than who goaded it, if it can without paying
-        let kind = by != 0 && opps.iter().any(|&q| by >> q & 1 == 0 && self.attack_tax(q) == 0);
+        let whole = |q: u8| m.kw & NOT_ITS_OWNER == 0 || q != m.owner;
+        // goaded: a player other than who goaded it (none of their planeswalkers), if it can without paying; else whatever it may attack
+        let kind = by != 0 && opps.iter().any(|&q| by >> q & 1 == 0 && whole(q) && self.attack_tax(q) == 0);
         let mut out = vec![];
-        for q in opps {
+        for &q in &opps {
             if kind && by >> q & 1 == 1 { continue }
-            if m.kw & NOT_ITS_OWNER == 0 || q != m.owner { out.push(q as u32) }
-            if by == 0 { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0).map(|w| WALKER + w.id)) }
+            if whole(q) { out.push(q as u32) }
+            if !kind { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0).map(|w| WALKER + w.id)) }
         }
         out
     }

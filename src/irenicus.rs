@@ -94,7 +94,7 @@ impl Game {
             let base = self.base_pt(k);
             let m = &mut self.bf[k];
             m.skin = Some(Box::new(Skin { card: m.card, orig: m.orig, stays: m.stays, imprint: m.imprint, csub: m.csub, csub_after: m.csub_after, by }));
-            (m.orig, m.stays, m.imprint) = (Some(m.orig.unwrap_or(m.card)), true, Some((base, 0)));
+            (m.orig, m.stays, m.imprint) = (Some(m.real()), true, Some((base, 0)));
             (m.csub, m.csub_after) = (m.csub.or(Some(subs)), m.csub_after.or(Some(subs)));
             m.card = new;
             m.used = 0;
@@ -105,11 +105,11 @@ impl Game {
     pub(crate) fn turn_into(&mut self, i: usize, new: CardId) {
         let (subs, pt) = { let d = self.def(new); (d.subs, [d.p, d.t]) };
         let m = &mut self.bf[i];
-        (m.turned, m.tbase, m.tset) = (true, None, [0, 0]);
+        (m.turned, m.tbase, m.tset, m.sized) = (true, None, [0, 0], None);
         if let Some(s) = &mut m.skin {
             (s.orig, s.card, s.imprint) = (Some(s.orig.unwrap_or(s.card)), new, None);
             (m.imprint, m.csub, m.csub_after) = (Some((pt, 0)), s.csub.or(Some(subs)), s.csub_after.or(Some(subs)));
-        } else { (m.orig, m.card, m.imprint) = (Some(m.orig.unwrap_or(m.card)), new, None) }
+        } else { (m.orig, m.card, m.imprint) = (Some(m.real()), new, None) }
     }
     /// The end of a turn: a creature type until then.
     pub(crate) fn own_type(m: &mut Perm) {
@@ -428,7 +428,7 @@ impl Game {
             Fx::SuspendTarget { n } => {
                 let all = self.or_all(me, self.targets_for(me), |i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me));
                 let go = |g: &mut Game, k: usize| if let Some(i) = all.get(k).and_then(|&id| g.idx(id)).and_then(|i| g.targeted(i, me)) {
-                    let (card, owner) = (g.bf[i].orig.unwrap_or(g.bf[i].card), g.bf[i].owner);
+                    let (card, owner) = (g.bf[i].real(), g.bf[i].owner);
                     let lost = g.def(card).token || g.bf[i].copy || g.bf[i].myriad;
                     // a commander may go to the command zone instead: not if it comes back for free
                     let com = g.is_commander(&g.bf[i]) && g.def(card).mv + if g.deck(owner).partner == Some(card) { g.pl[owner as usize].partner_tax } else { g.pl[owner as usize].tax } <= 3;
@@ -491,7 +491,7 @@ impl Game {
                     let owner = g.bf[i].ctrl;
                     if owner != me && g.depth == 0 { g.respond_sac(owner, &[all[k]], &|g| if let Some(i) = g.idx(all[k]) { g.go(i, How::Exile) }) }
                     let Some(i) = g.idx(all[k]).and_then(|i| g.targeted(i, me)) else { return };
-                    let (card, owner) = (g.bf[i].orig.unwrap_or(g.bf[i].card), g.bf[i].owner);
+                    let (card, owner) = (g.bf[i].real(), g.bf[i].owner);
                     // the source left already: nothing is exiled
                     let Some(s) = g.idx(src) else { return };
                     let gone = g.def(card).token || g.bf[i].copy || g.bf[i].myriad || g.is_commander(&g.bf[i]);

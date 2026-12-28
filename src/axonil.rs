@@ -246,9 +246,9 @@ impl Game {
                 let Some(i) = self.targeted(i, me) else { return };
                 let v = self.view(i);
                 let title = self.titled(q, || format!("Sacrifice {}? Else it deals {} damage to you.", self.def(v.card).name, v.mv));
-                if self.choose_may(q, &title, Some(v.card), |g| g.idx(id).is_some_and(|i| g.bane_gives(q, i))) {
-                    if let Some(i) = self.idx(id) { self.leave(i, How::Sacrifice) }
-                } else { self.dmg_player(q, v.mv, &v, false) }
+                // (one that can't be sacrificed saves nobody)
+                let gives = self.sacrificable(i) && self.choose_may(q, &title, Some(v.card), |g| g.idx(id).is_some_and(|i| g.bane_gives(q, i)));
+                if gives && self.idx(id).is_none_or(|i| self.sacrificed(i)) {} else { self.dmg_player(q, v.mv, &v, false) }
             }
             Fx::Brawl => {
                 let Some(id) = self.bf.iter().find(|m| m.ctrl == me && m.owner == me && m.types & CREATURE != 0 && !m.blank && self.is_commander(m)).map(|m| m.id) else { return };

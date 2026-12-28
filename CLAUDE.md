@@ -341,7 +341,7 @@
     end steps for little +0.9 +- 1.4; taking blockers as well when attacked 0.0 +- 0.8 (871); life, mana and creatures weighted by a regression over 18,000 positions -0.3 +- 2.4 to +1.1 +- 2.3 (1,001); thefts worth more with a sacrifice outlet
     out +0.2 +- 0.9 (2,470).
   - Where the rest is: no kind of card or play stood out when one decision in six was checked against playouts (`more`, `hold`, tricks, end steps, each within its error). It is foresight in every turn, and general playouts cost 5 to 50 times the time.
-- Hidden decks: `"hidden": true` in a deck file (xyris: 12 cards short and padded with lands) keeps the deck off the page and out of all tools that take
+- Hidden decks: `"hidden": true` in a deck file (none now; xyris was, as long as 12 cards were missing) keeps the deck off the page and out of all tools that take
   every deck (`tools/shown.py`); a deck named on the command line is taken all the same. `tools/images.py`
   looks up its cards all the same, and it has its synergy map and its place in `DECKS` (`src/tests/seat.rs`). To show it: take the line out, build the site, README.
 - xyris, loki, magar and irenicus were mapped side by side and merged. Where they touch (`src/tests/together.rs`):
@@ -425,6 +425,10 @@
     mostly by these Auras (the rest: what the merge brought, Heraldic Banner's colour and Celestial Reunion's types). All decks wait for the next measurement.
     Who puts them on him gains by it: 1,920 paired games each in 120 pods with Alexios (without Hermes and Shigeki), 95% by pods: Light-Paws +1.6 +- 1.0, Kastral +0.9 +- 0.8, Ghalta -0.1 +- 0.8.
     A merge by hand of generated files takes entries, not lines: `data/speed.json` had lost three of the new decks and Xyris its reason (`tools/test_library.py` asks for both now).
+    Brought together with Xyris, Ivy and the repairs from the comparison (`src/tests/removal.rs`, "beside Ivy"): `growth_stopped`, `ivy_options` and `only_solid` go by `side` too; an Aura that takes control goes by `worth_keeping`. Ivy's copy of something harmful (`wants_echo`) is
+    declined unless she is only borrowed herself or a burden; "choose one" counts as harmful if every choice is (`hurts`: Abrade was copied for her, and aimed at her own player's creatures). Another mode of a counterspell (`or_modes`) has no `needs`: `choice_ok` asks for a target that is unwanted.
+    An ability of a planeswalker that takes one permanent away (`takes_by`, inside `as` / `if` / `watch` / `may` as well: Teferi returned Alexios before he had attacked) waits for the attack of what is borrowed. Library made again: the same cards as without this rule, 572 of them with `foe`.
+    600 games in 60 random pods of all 31 decks without a crash; win rates not measured since.
     A commander that dies goes to the command zone at once, so no graveyard has it: "if it dies this way" asks `slain` (the deaths during `Fx::Watch`), not where the card is.
   - A new effect that harms or helps a target: `aim_perms` / `sel_perms` take `harm`; a list made by hand asks `unwanted` or splits by `side`, never by `ctrl` (`targets_for_f`, `wane_targets`), and for a person `or_all`.
 - In somebody else's trial a player decides about a wheel by the number of its cards (`joins_wheel`), and its hand only gets longer, or the pilot would look into it. (Older and still so: `own` values an
@@ -629,6 +633,52 @@
   - WebAssembly against the command line, 480 games: 3 end otherwise, from choices that are worth the same but for the rounding (first difference in each: which creature gets the Equipment or is cast first). Pods of older decks have as many.
   - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.
   - 60 random pods with one of the two or both x 40 games: no crash, none that hangs.
+- Xyris, complete (29.8 +- 2.4% in 200 random pods x 10 games, before the critics 30.3 on other seeds; `src/xyris.rs`, the lines after "--- xyris and ivy"; before, 12 of its cards were missing; the cards that are gone are tested through `src/tests/xyris_before.json`):
+  - `wheel_waits` (the owner's word: no wheel before Xyris is there): a deck whose commander `gorges` keeps wheels, Burning Inquiry, the Archivist, the Bell and Geier Reach until he is on the battlefield, miracles too, and Forced Fruition. Unless
+    the wheel kills an opponent (`wheel_kills`: Razorkin Needlehead, Scrawling Crawler, Cool but Rude), or from round 5 on two mana or more are missing and no land is in hand (`comes_late`). A person may do it all the same; the hint waits.
+    Paired, 95%, against wheeling whenever the score likes it: +1.8 +- 1.5 points (1,000 games), fresh +0.5 +- 1.4 (1,200). The exception for a commander who can't come: 2 games won, none lost of 870; kept because waiting is senseless then.
+  - Dropped although it wins: Xyris with a `value` of 1 instead of 5: +5.5 +- 2.7 (1,000 games), fresh +4.5 +- 2.5 (1,200); 3: +2.2 +- 2.0, 8: -4.4 +- 4.3. But the opponents then don't think him worth a removal spell, and his own player doesn't protect him
+    (`decisive_denial` fails). With the full 5 in everybody else's turn and 1 in his own (he is cast a little later) nothing is left of it: +1.7 +- 2.0 (1,000), fresh -0.9 +- 1.8 (1,130). Beware of such gains when tuning a value.
+  - `kill_line`: before the attack, up to two plays (a permanent or ability that makes every creature bigger) after which it kills a player who otherwise lives, if the pilot's own score agrees. 29 Snakes used to stay at home with Purphoros in hand.
+    +0.5 +- 0.9 (1,000 games, 16 won, 11 lost), fresh +0.3 +- 0.9 (1,200: 17 / 13): neutral, kept as plainly right.
+  - `tops_now`: Mystical Tutor in the end step before his own turn, once Xyris is there (+0.2 +- 0.6, 870 games: neutral; playouts liked it; it was never cast before).
+  - (The figures for waiting, `kill_line` fresh, `tops_now` and `comes_late` were taken with `value` 1.)
+  - Tried and dropped (1,000 paired games each unless said): wheels after combat -1.4 +- 1.6 (800; before it the new cards can still be played); pump only for 5 points more than nothing +0.4 +- 1.0; protective instants not used as pump 0.0 +- 2.1
+    (190); howling mines worth nothing before he is there -1.3 +- 2.4 (780); Shared Animosity and Beastmaster Ascension judged with the attack -0.1 +- 1.4 (800); danger counted 40% less +0.1 +- 1.2 (780); haste for him judged with the attack
+    3 lost, 0 won (780); no later than round 5 for `comes_late` nothing; the Tutor at every end step -0.1 +- 1.0.
+  - After two critics had read his games (paired, 95%; `guide_line`, `beacon_line`, `wheel_last` and `soars` together +0.25 +- 1.79 on 800 games, fresh +1.33 +- 2.08 on 1,200: 67 won, 51 lost; kept as plainly right, not as shown gains):
+    a Spirit Guide is exiled only together with a spell that its mana makes castable, and then both at once (`guide_line`; 27 of 94 were thrown away before; a trial of the Guide alone sees nothing); Command Beacon as the land, its ability, then
+    Xyris without the tax, when he can't be cast otherwise this turn (`beacon_line`, before the land is chosen); a permanent in hand comes before the wheel that would take it, if there is mana for both (`wheel_last`); an opponent's Beastmaster Ascension
+    that the next attack fills counts in `danger` and is destroyed when that saves its player (`soars`). `feast_waits`: Forced Fruition isn't suggested to a person either while he isn't there.
+  - Tried and dropped: Kindred Discovery worth more the more Snakes there are, and judged with the attack. With six more copies of it in the deck, 800 paired games: -1.50 +- 1.76, four times as much -2.38 +- 2.08. The draw isn't optional (65 Snakes attacking
+    empty the library), five mana buy no other card that turn, and more than seven cards are discarded. So it is still cast in only half of the turns in which it could be.
+  - Not played: Arcane Denial's cards aren't counted when it decides whether to counter; Kindred Discovery always names Snake. No two-card combo (Commander Spellbook knows none; Xyris + a wheel + Purphoros, Impact Tremors or Witty Roastmaster are three).
+- Ivy (`src/ivy.rs`, tests in `src/tests/ivy.rs`; what has to be looked for goes by `any.ivy`; the two sideboard cards are tested through `src/tests/ivy_side.json`):
+  - Whoever has such a card in the deck, and every person once an Ivy or a Precursor Golem is on the table, chooses a spell's one target as it is cast (`aims_first`: `Action::At`, with `ivy_options` for a pilot; `HALF` and X as before). What
+    a spell costs then depends on the target (`aimed_less`, `Game::aim_at` while a play is only judged). Other pilots' targets are fixed by `declare` for their real spells, not in their trials: they don't reckon with Ivy.
+    `on_aim` (right after the cast triggers) emits `Ev::Aimed` (a spell was cast with this target; `amount` 1: its only one) and `Ev::Marked` (it became a target, copies too), and notes who will copy it; `echo` makes the copies once those triggers have
+    resolved, before the spell and even if it was countered. A new targeted effect that Ivy should copy belongs in `clause` (loki.rs) and, if it is harmful, in `hurts`. `two_targets`: no copy (Echocasting Symposium). `aim_free`: rebound and paradigm.
+  - Mutate: `Action::At(from, MUTATE, creature)`. A merged permanent has `Perm::pile` (its cards and tokens, the top one first), and `Perm::card` is a number beyond the database: `Game::piles` says what card that is, everything of the topmost with the
+    abilities of all (`Card::merged`; the numbers belong to the game, so they don't depend on others). `def` and `hot` know such numbers, `db.cards[..]` doesn't: never index it with a permanent's card. `Perm::real` is the card itself (instead of
+    `orig.unwrap_or(card)`), `Perm::cards` all of them; what moves a permanent's card somewhere has to move all (`put_pile`, `flicker`, exile until something leaves). `Game::face` is the card to show: whatever goes to the page.
+    Token copies of a merged permanent simply have its number. The new rule of a creature card has to be named in `Card::merged`, or it is lost underneath.
+  - The legend rule goes by name for merged permanents; `Perm::common` (isn't legendary) is copied along; `many_legends`: Hall of Echoes. A pilot puts the bigger creature on top (`mutate_onto` tries both): then the pile isn't legendary and every copy stays.
+  - A crowd of Golems: a spell is copied at most `MANY` times for them, and nobody gets more than 150 permanents from copies (a kicked Rite of Replication with three Precursor Golems took minutes).
+  - Strength: 22.4 +- 2.2% in 200 random pods x 10 games, 20.8% in the common field (480), 25.5 +- 2.3% among the decks of bracket 2, 26.1 +- 2.7% of bracket 3 (before the critics 26.1 and 25.6: no difference, bracket 3 is a coin toss).
+  - Kept, as plainly right (`body_first`, paired, 95%): Ivy is cast before a spell that she could copy if there is the mana for both, and another creature before a spell that would only go to her: +0.5 +- 1.8 (600 games, 15 won, 12 lost);
+    the second half alone before that +1.4 +- 1.4 (500). Spells on one's own creatures are judged together with the attack (without: -2.2 +- 3.3 on 500).
+  - Tried and dropped (500 paired games each): spells wait for her as long as she could come this turn or the next -0.6 +- 3.0; a spell for her alone counts for less while there is nobody else to aim at +0.4 +- 2.0; `voltron`, as Light-Paws has it,
+    -12.0 +- 4.4 (probably since everybody then counts her damage towards 21; not looked into); only its parts, for her own player: how fast she kills -0.4 +- 2.5 (weight 8) and +0.8 +- 2.0 (3), how safe she is -0.4 +- 2.1; Ivy worth 6 more
+    in blocks and attacks +0.3 +- 1.0 (600). (All but the last, and the +1.4 and -2.2 above, were taken while Wild Growth and Utopia Sprawl were never cast with Ivy out: repaired since.)
+  - After two critics had read her games (paired, 95%, all together fresh -0.1 +- 0.5 on 1,200 games: 5 won, 6 lost: neutral, kept as plainly right): the mana for an instant that makes the attack kill somebody stays there (`pump_kills`, and the attack
+    goes where it kills: `pump_attack`; alone on the first block +0.9 +- 1.0, 10 won, 3 lost of 800); an opponent's Aura on her is destroyed first when that and the best play after it are worth more than the best two plays without (`freed_first`: `ranked`
+    guesses what the rest of the mana buys by the board as it is now); Hall of Echoes doesn't pay for itself and is still a land in the score (it is used about once in 80 games all the same).
+    A permanent that does something for each spell aimed at a creature comes before such a spell (`watcher_first`: Vesuvan Duplimancy, Season of Growth, Ms. Marvel): -0.1 +- 0.9 (800: 8 won, 9 lost), kept as plainly right.
+    Dropped: more than nine cards in hand worth next to nothing for her too -0.1 +- 0.8 (800).
+  - `Perm::sized`: a base power and toughness given by a spell (`base_pt` with `it`) and when; an Aura that enters later and sets them too wins (613.7). `only_solid`: a trigger with nothing but indestructible targets takes one, and the rest of it happens.
+    `protect_both` also runs for other players' protective instants while an Ivy is there, countered or not.
+  - Not exact: what `podsim cards ivy` lists. Abilities that an Aura gives are the Aura's. Only the uppermost card of a merged permanent is suspended, championed or put away by the few effects that do that with one card. An effect that makes a permanent a
+    copy for a turn (Hall of Echoes, a manifested card) can't be mutated onto. Bridgeworks Battle chooses its targets as it resolves, so nothing sees them.
 - Vren and Sephiroth reviewed card by card, then repaired:
   - Hidden hands: an effect that takes cards from a hand goes through `discard`, `discard_these` or `unseen`; `Player::masked` then keeps what they really were out of everybody else's score. What counts cards "seen" must not look at
     `gone` or `m.orig` directly (face-down cards). Windfall and wheels depended on hidden cards before.
@@ -667,6 +717,16 @@
     17.0 / 14.6 / 14.0. So 0.5, 2.5, 1 (not played itself) and 4; only Bello's is beyond doubt, on two pods. Higher values for engine cards that stay in hand (Moldervine Reclamation 7, Berserkers' Onslaught 6.5 and a few others): nothing in 1,000 games each of Hazel and Bello.
   - 3,136 games each against every three of the eight other precons: Bello 26.3 +- 2.4%, Hazel 21.0 +- 1.8, Zinnia 20.7 +- 1.9, Bumbleflower 14.8 +- 2.0; 3,000 games each in 250 random pods of all 28 decks: Bello 22.5 +- 1.7, Zinnia 19.8 +- 1.8, Hazel 19.6 +- 1.8, Bumbleflower 14.9 +- 1.5. Two games of Bello had no winner.
   - Open: Moldervine Reclamation, Berserkers' Onslaught, Helm of the Host and Ghirapur Orrery are often still in hand at the end; Riot Control and Illusionist's Gambit are hardly ever cast. Not tuned beyond the commanders.
+- Xyris, Ivy, the repairs from the comparison and the building blocks brought together (`src/tests/ivy_meets.rs`, the end of `src/tests/gaps.rs`; both load a pasted deck of converted cards). Win rates not measured yet. What the merge taught:
+  - Built twice: gaining control for good (`Fx::TakeOver`), one more land drop (`MoreLands`), one mana of any colour (`AddAny`: for a single one `one_mana` tries which lets the hand cast most, for every deck), five cards mapped in two files,
+    and two keywords on one bit (a doubled bit doesn't compile). When both sides add keywords, look at the bits first.
+  - A field of `Rules` that a building block brings has to be named in `Card::merged` as well, or it is lost under a mutating creature. What a card gives to others (`lend`) goes with its hidden cards (`loans`), in the same order.
+    An effect that looks for "itself" in a graveyard finds no merged permanent there: `each_of_pile` runs it for each card (persist, "return it"). A face that returns transformed takes only its own card along (712.14a).
+    `Fx::Tithe` doesn't do that yet (it would ask once per card).
+  - `aims_more` / `aims_unseen` / `aims_within` (src/ivy.rs): a converted spell whose effect on the first target has a second one ("it deals damage equal to its power to target creature") isn't "one target" for Ivy, Golems or Zada. What takes control
+    until end of turn (`Borrow`) counts as a target that can't be told: not copied, though by the rules it would be. What harms or changes the shape of a creature goes through `hurts`, or a trial (`wants_echo`).
+  - A base power and toughness for the turn: the later effect wins only if each of them clears or sets `Perm::sized`.
+  - `tools/check_added.mjs` makes its own list with two missing cards out of data/lists/1-first-flight.txt; the lists offered on the page may change without it.
 - Any deck, Ojer Axonil and the building blocks brought together. What the merge taught:
   - A merge of JSON by lines can leave a key twice (a card's facts in `oracle.json`) and the same card mapped in two decks' files (Agate Instigator): merge those files by key, and look for doubles.
   - `Any` flags that are worked out from the words of a rule (`Db::add`, `words.contains`) also find a field of the same name: "shield: true" of Shigeki's switched Alena's rules on for her pods. `added.rs` checks what the older decks switch on.
@@ -681,12 +741,12 @@
   Forge as a whole 16,865 of 34,491 cards (48.9%); 183 precons: median share 72.6%, 22 refused, commander ready in 62, with at most ten refusals in 15.
 - Any deck (README "Any deck"). `tools/library.py` makes `data/library/` from a Forge checkout; never edit those files by hand. Run it again after a change of `tools/from_forge.py`, a new
   Forge, or new hand-made entries (`tools/test_library.py` fails if a hand-made card isn't marked as ours). It needs a built `podsim`: the engine reads every entry (`{"check"}` in `src/web.rs`), and
-  what it can't read becomes a blank. `--names`, `--images`, `--combos` ask Scryfall and Commander Spellbook; the main run keeps what they wrote.
+  what it can't read becomes a blank. So build first: with a `podsim` from before a merge `--diff` says that thousands of cards are lost. The checks need cards that don't work yet (Contested War Zone, Thunderclap Wyvern, Tide Skimmer, Meren): choose others once these do. `--names`, `--images`, `--combos` ask Scryfall and Commander Spellbook; the main run keeps what they wrote.
   - `web/deck.js` has no page in it: list -> names -> checks -> deck file, and `demands` = `rules` of `tools/brackets.py` (`tools/test_deck.mjs` compares them for every deck: change both).
     `web/added.js` is the form, the storage and the links. A deck's slug is a hash of its list, so a link means the same deck everywhere.
   - The browser's store is the truth about kept decks: `put` / `remove` change one deck in what is stored at that moment, never write the page's own list over it (another tab, a library that didn't
     load and an entry that can't be read would all lose decks). `storage` events bring the other tabs along; a deck deleted elsewhere stays as a guest. `call`: names instead of commanders where two decks share one.
-  - No win rate when it would mislead: `misleads` in `web/deck.js` is the only place that decides it (a commander is a blank, or more than `MOST_BLANKS` = 10 cards are) and gives the reason in words. Why: with their
+  - No win rate when it would mislead: `misleads` in `web/deck.js` is the only place that decides it (a commander is a blank, or more cards are missing than `MOST` says: 15 with stand-ins, 10 as blanks; more was never measured) and gives the reason in words. Why: with their
     unknown cards as blanks decks fell from 24% to 6% on average and their order was lost. `mute(slug)` in `web/app.js` asks it and `bare` (what somebody wanted shown anyway, for this visit only); whatever shows
     a percentage of a deck or pays by it has to ask `mute` first and put `instead(slug)` in its place. `holes` adds what such a deck does to the numbers of the others. `listing` sorts results (muted decks last, by name). What the
     lobby and Odds say about it doesn't use the word blank ("don’t work here yet"): whoever comes by a link has never read what a blank is. `again` draws the last result once more.
@@ -707,3 +767,41 @@
   - A game that traps in the browser is left out of the odds (`Engine.sim`), more than 40 are an error. `tools/fuzz_library.mjs` found none in 13,838 of the 14,019 converted cards that aren't lands (700 games).
   - Tried and dropped: `value` for converted cards from a regression on the hand-made values (1.1 off on average, the engine's default 1.45, but -0.7 +- 1.7 points on 1,800 paired games of six decks).
   - Tried and dropped: the average mulligan table of the five decks that have one for every deck without (+0.3 +- 1.8 points over eleven decks, 800 paired games each; Alexios -7). An added deck keeps by the plain land count.
+  - Stand-ins (`fillers` in `web/deck.js`; README has the table): the third argument of `file`, or `fill` of the deck, says which; the file then has `fill` and `filled` (stand-in -> card). They have names of their own ("Cycler (for X)", "Forest (for X)"), so that another deck at
+    the table can have the real X or a blank X. Names that nobody knows get cyclers too, up to 100 cards.
+    `FILL` = `mix` is the default: `slug`, links (`f`: c or b) and the store name only another choice, so old links and kept decks have it. `build` sets `fill` back to it when nothing can be filled, and gives `lost`: the unknown names that are kept with
+    the deck (`whole` = `cards` + `lost`). Of a deck of the page `cards` are the real cards, `deal` what the engine shuffles. `fillers` and `file` go by name, not by the order of the list: the same slug has to be the same game.
+  - What missing cards mean for a number is said only by `misleads`, `margin`, `doubt` (under a number), `drift` and `remark` (sentences) in `web/deck.js`; `wide` in `web/app.js` puts the margin into every interval. `remark` names what the deck really has (`deal`): a mix without a missing land is cyclers only. `standsIn(name)` reads what a stand-in is for from its name.
+    In the engine `Rules.filler`: worth `FILLER` in hand (discards, wheels), no reason to keep an opening hand, never cast, not even free; cycling is worth the same whatever a trial would draw (`trade_filler`): after better plays, before them when a land is
+    missing (`in_time`), else at the end step before its own turn (`own_turn_next`), and not from the last 8 cards.
+  - Measured (24 decks, 4 draws each of 3, 5, 8 and 15 hidden cards, 20 games a draw and way; then 4 fresh draws of 5, 8 and 15, 12 games each; README has both together): cyclers against blanks -0.2 +- 1.5, +1.3 +- 1.5, +2.2 +- 1.6, +2.6 +- 1.6 points;
+    mix against cyclers +0.1 +- 0.8, 0.0 +- 0.8, +0.4 +- 0.8, +1.1 +- 1.1. (Intervals: the wider of draws taken one by one and grouped by deck.)
+    How far a single draw is off beyond noise and bias: nothing to be seen for any of them; with 8 cards more than about 3 points for blanks and cyclers and 5 for the mix would have shown. The first draws alone had 4.6 for the mix (1.2 to 6.7), the fresh ones nothing:
+    chance. A mean absolute error from these games is no better than that: where the variance comes out below the noise only the bias is left of it.
+    The order of the decks suffers from none of them (first draws: rank correlation with the full decks on other seeds 0.80 to 0.92, the full decks themselves 0.82). A key card among the hidden (the five with most synergy partners, `seek`): no clear difference (8 cards, blanks
+    -3.1 +- 1.7 with, -2.1 +- 2.5 without; cyclers -1.8 +- 2.6, -1.4 +- 3.0). By deck mostly noise: Brago and Shigeki lose most with every kind of stand-in.
+  - Watched (56 games, 8 or 15 cyclers): never cast, no hand kept for them, cycled in its own turn with mana that nothing else needs; two Islands stay up for a Counterspell in hand. The end step before its own turn comes up only when mana was held back: not once in 48 games.
+  - So: the mix as the default (best or as good everywhere), a win rate up to 15 missing cards (more wasn't measured; none with a blank commander), a margin of about 1.5 times the root of their number on top of the noise of the games
+    (3: 3, 8: 4, 15: 6 points; careful, a judgement). With blanks the win rate is some 0.3 points a card too low.
+  - Not repaired: one game with 15 blanks in Light-Paws (eleven of them Auras) ran for more than six minutes of CPU time. Of the games with other stand-ins none took so long. The time goes into combat tricks on a crowded board (`all_tricks`, `extra_gain`, each with a whole `choose_attacks`), not into the blanks: any deck could meet it.
+- Faults found by comparing Alexios, Giada and Kastral with Forge (`src/tests/gaps.rs`; most of the gap there is Forge's opponents, not our pilot). Paired games, 95%:
+  - What an effect gives for a sacrifice: `sacrificed(i)` says whether the permanent really went; lists to choose from go through `sacrificable` / `victims` / `givable`. Exploit offered Alexios and paid out for him
+    (Alexios +4.7 +- 1.7 in pods with Sidisi); Plumb the Forbidden, Consumed by Greed, Living Lore, `SacSelfThen` and mana from a creature that can't be sacrificed had the same fault.
+    `fodder` is for sacrifices, `fodder_of` for the cost of an ability, which may exile or return them instead: that can happen to Alexios, too (Altar of Bhaal, Meloku). Converted cards say "if you do" with `Fx::Watch`
+    (it counts what moved: nothing, if the sacrifice didn't happen) or `SacSelfThen`; effects that ask for a sacrifice instead of damage (`Fx::Bane`) go through `sacrificed` as well.
+  - `walker_more`: a planeswalker cast before combat gets what its best ability adds to the attack that follows. With seven copies in the deck, all of these repairs together: Alexios +6.9 +- 1.6 (1,600) and +4.1 +- 1.4 on fresh
+    seeds (2,000), Magar +2.3 +- 1.5 and +0.5 +- 1.2 on fresh seeds (1,200 each), Zaffai -0.2 +- 0.6 (2,400). Tried instead: the whole gain of ability and attack for the play's own value (Alexios +4.6 +- 1.5, but Zaffai -0.6 +- 0.5: any small difference counted as much as a
+    large one), the same for abilities that do nothing for the attack too (Vren -1.0 +- 1.5).
+  - `growth_stopped`: removal also counts what the creature's own triggers would add within a round (`growth`; `AURAS` for one that finds an Aura for each cast). In pods with Light-Paws: Giada +1.6 +- 1.4 (2,400), +1.8 +- 1.2 on fresh
+    seeds (3,000); Vren +2.4 +- 2.3 and +2.8 +- 2.5, Ghalta +3.6 +- 2.0, Loki +1.4 +- 1.5. Only for spells of three mana or less: about half to three quarters of that.
+  - `free_dig`: Frantic Search first of all while lands alone pay for it (`first_to_pay`: a spell that untaps lands is paid with lands, a rock's mana would be lost); before it only what makes something of its cast, if there is mana
+    for both (`before_dig`: Hermes makes a Bird).
+  - `narrow_pays`: mana for some spells only (Giada's: `Game.lean`) pays for an Angel only for what the other mana then buys. Both orders are played out, attack and later plays included, so an Angel that makes the attackers bigger
+    comes first. No difference in wins (Giada 0.0 +- 1.6 on 1,400).
+  - A deck's own use of `walker_more`, `growth_stopped`, `free_dig` and `narrow_pays`, everybody else without them: Hermes -0.1 +- 0.8, Kastral 0.0 +- 0.7 (2,600 each).
+  - All of it against the engine before, 5,000 games in 250 random pods: another winner in 350, Alexios +2.4 +- 1.7. Alena (-1.1 +- 0.9 there) and Kastral (-1.2 +- 1.8) on fresh seeds: -0.3 +- 0.6 (2,000) and +1.1 +- 0.8 (3,000).
+  - The final version, 3,400 games in 170 random pods, no crash and none endless: another winner in 327. Light-Paws -5.1 +- 2.4 (removal finds her sooner), Alexios +2.6 +- 2.6, Lathliss +2.1 +- 2.1, Giada +1.0 +- 2.6. Sephiroth
+    (-2.4 +- 1.8 there) and Irenicus (-1.6 +- 1.4) on fresh seeds: 0.0 +- 0.8 (1,600) and +0.4 +- 0.8 (1,200); Hermes -1.2 +- 1.4 (1,400), Kastral -1.1 +- 1.3 (1,000), not by their own play (above).
+  - Goaded, a creature goes for another player than who goaded it; if there is none whom it can attack without paying (Alexios can't attack his owner), for whom or whichever planeswalker it likes (`attack_targets`, `settled`;
+    gornog, seed 1008 of `many_seats`, stopped the game there).
+  - Open, and older than these changes: alena,shigeki,irenicus,sai, seed 93006080, is not over after minutes.

@@ -330,6 +330,28 @@
     "half_out_by": null
    }
   },
+  "ivy": {
+   "alone": {
+    "games": 200,
+    "win": 99.0,
+    "win_turn": 8,
+    "won_by": { "5": 0.0, "6": 7.5, "7": 32.5, "8": 69.5, "10": 94.0 },
+    "first_out": 6,
+    "takes_one": 100.0,
+    "out_by": { "5": 19.5, "6": 62.0, "7": 86.5, "8": 97.5, "10": 99.0 },
+    "half_out_by": 6
+   },
+   "field": {
+    "games": 480,
+    "win": 20.8,
+    "win_turn": 9,
+    "won_by": { "5": 0.0, "6": 1.7, "7": 5.4, "8": 9.6, "10": 16.2 },
+    "first_out": 7,
+    "takes_one": 39.4,
+    "out_by": { "5": 7.7, "6": 19.2, "7": 27.5, "8": 31.9, "10": 37.9 },
+    "half_out_by": null
+   }
+  },
   "kastral": {
    "alone": {
     "games": 200,
@@ -594,6 +616,28 @@
     "half_out_by": null
    }
   },
+  "xyris": {
+   "alone": {
+    "games": 200,
+    "win": 99.5,
+    "win_turn": 7,
+    "won_by": { "5": 9.5, "6": 34.5, "7": 67.5, "8": 85.0, "10": 97.0 },
+    "first_out": 7,
+    "takes_one": 99.5,
+    "out_by": { "5": 14.5, "6": 49.5, "7": 76.5, "8": 90.0, "10": 97.0 },
+    "half_out_by": 7
+   },
+   "field": {
+    "games": 480,
+    "win": 27.1,
+    "win_turn": 8,
+    "won_by": { "5": 1.0, "6": 7.3, "7": 13.3, "8": 19.8, "10": 26.0 },
+    "first_out": 7,
+    "takes_one": 40.2,
+    "out_by": { "5": 5.8, "6": 19.2, "7": 28.3, "8": 33.8, "10": 39.2 },
+    "half_out_by": null
+   }
+  },
   "zaffai": {
    "alone": {
     "games": 200,
@@ -730,6 +774,14 @@
   "sephiroth": {
    "2": { "games": 3360, "win": 20.5, "field": "borg,ghalta,giada,gisa,hermes,kastral,lathliss,sai,sidisi,zaffai" },
    "3": { "games": 3040, "win": 31.5, "field": "alena,gornog,irenicus,loki,satya,wort" }
+  },
+  "xyris": {
+   "4": { "games": 1120, "win": 17.7, "field": "alexios,brago,hapatra,lightpaws,magar,shigeki,vren" },
+   "3": { "games": 1040, "win": 42.6, "field": "alena,gornog,irenicus,loki,satya,wort" }
+  },
+  "ivy": {
+   "2": { "games": 1320, "win": 25.5, "field": "borg,ghalta,giada,gisa,hermes,kastral,lathliss,sai,sephiroth,sidisi,zaffai" },
+   "3": { "games": 1040, "win": 26.1, "field": "alena,gornog,irenicus,loki,satya,wort" }
   }
  }
 }
