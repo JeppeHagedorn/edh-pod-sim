@@ -58,7 +58,7 @@ if (a.asked.some((u) => !u.startsWith(base) && !/^https:\/\/(cards|api)\.scryfal
 await a.click('#decklist [data-do="odds"]'); assert.ok(await a.locator("#fields").isHidden()); assert.match(await a.locator("#fieldnote").innerText(), /No win rate, because it would mislead: its commander \(Hazel/); await a.locator("#one").scrollIntoViewIfNeeded(); await shot(a, "fields-none");
 await a.click("#fieldnote [data-anyway]"); assert.ok(await a.locator("#fields").isVisible()); await a.selectOption("#games", "500");
 for (const f of ["precon", "playgroup", "tier", "any"]) { await a.click(`[data-field="${f}"]`); await a.waitForFunction(() => !document.querySelector("#run").disabled, null, { timeout: 900000 }); }
-{ const t = await a.locator("#fields").innerText(); assert.equal(t.match(/500 games against three of/g)?.length, 4, t); assert.equal(t.match(/±/g).length, 4); assert.match(await a.locator("#fieldnote").innerText(), /\d+ of Hazel’s 100 cards.*blanks/); console.log(t.replace(/\n+/g, " ")); }
+{ const t = await a.locator("#fields").innerText(); assert.equal(t.match(/500 games against three of/g)?.length, 4, t); assert.equal(t.match(/±/g).length, 4); assert.match(await a.locator("#fieldnote").innerText(), /\d+ of Hazel’s 100 cards.*don’t work here yet/); console.log(t.replace(/\n+/g, " ")); }
 await a.locator("#one").scrollIntoViewIfNeeded(); await shot(a, "fields");
 // for a deck of the page as well
 await a.click("#fielddeck button"); await a.click('.picks [data-s="sai"]'); await a.click('[data-field="precon"]'); await a.waitForFunction(() => /500 games/.test(document.querySelector("#fields").innerText) && !document.querySelector("#run").disabled, null, { timeout: 900000 }); assert.ok(await a.locator("#fieldnote").isHidden());
