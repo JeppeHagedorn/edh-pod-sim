@@ -687,6 +687,16 @@
     17.0 / 14.6 / 14.0. So 0.5, 2.5, 1 (not played itself) and 4; only Bello's is beyond doubt, on two pods. Higher values for engine cards that stay in hand (Moldervine Reclamation 7, Berserkers' Onslaught 6.5 and a few others): nothing in 1,000 games each of Hazel and Bello.
   - 3,136 games each against every three of the eight other precons: Bello 26.3 +- 2.4%, Hazel 21.0 +- 1.8, Zinnia 20.7 +- 1.9, Bumbleflower 14.8 +- 2.0; 3,000 games each in 250 random pods of all 28 decks: Bello 22.5 +- 1.7, Zinnia 19.8 +- 1.8, Hazel 19.6 +- 1.8, Bumbleflower 14.9 +- 1.5. Two games of Bello had no winner.
   - Open: Moldervine Reclamation, Berserkers' Onslaught, Helm of the Host and Ghirapur Orrery are often still in hand at the end; Riot Control and Illusionist's Gambit are hardly ever cast. Not tuned beyond the commanders.
+- Xyris, Ivy, the repairs from the comparison and the building blocks brought together (`src/tests/ivy_meets.rs`, the end of `src/tests/gaps.rs`; both load a pasted deck of converted cards). Win rates not measured yet. What the merge taught:
+  - Built twice: gaining control for good (`Fx::TakeOver`), one more land drop (`MoreLands`), one mana of any colour (`AddAny`: for a single one `one_mana` tries which lets the hand cast most, for every deck), five cards mapped in two files,
+    and two keywords on one bit (a doubled bit doesn't compile). When both sides add keywords, look at the bits first.
+  - A field of `Rules` that a building block brings has to be named in `Card::merged` as well, or it is lost under a mutating creature. What a card gives to others (`lend`) goes with its hidden cards (`loans`), in the same order.
+    An effect that looks for "itself" in a graveyard finds no merged permanent there: `each_of_pile` runs it for each card (persist, "return it"). A face that returns transformed takes only its own card along (712.14a).
+    `Fx::Tithe` doesn't do that yet (it would ask once per card).
+  - `aims_more` / `aims_unseen` / `aims_within` (src/ivy.rs): a converted spell whose effect on the first target has a second one ("it deals damage equal to its power to target creature") isn't "one target" for Ivy, Golems or Zada. What takes control
+    until end of turn (`Borrow`) counts as a target that can't be told: not copied, though by the rules it would be. What harms or changes the shape of a creature goes through `hurts`, or a trial (`wants_echo`).
+  - A base power and toughness for the turn: the later effect wins only if each of them clears or sets `Perm::sized`.
+  - `tools/check_added.mjs` makes its own list with two missing cards out of data/lists/1-first-flight.txt; the lists offered on the page may change without it.
 - Any deck, Ojer Axonil and the building blocks brought together. What the merge taught:
   - A merge of JSON by lines can leave a key twice (a card's facts in `oracle.json`) and the same card mapped in two decks' files (Agate Instigator): merge those files by key, and look for doubles.
   - `Any` flags that are worked out from the words of a rule (`Db::add`, `words.contains`) also find a field of the same name: "shield: true" of Shigeki's switched Alena's rules on for her pods. `added.rs` checks what the older decks switch on.
