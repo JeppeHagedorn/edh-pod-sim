@@ -113,7 +113,7 @@ body.playing footer{display:none}
 .who b{font:800 20px/1.05 var(--display);display:block}
 .who span{font-size:14px;color:var(--dim)}
 .who em{font-style:normal;white-space:nowrap}.who .top{color:var(--ink,inherit);cursor:help}
-.who>div:not(.zones){min-width:0}.who .zones{display:flex;flex:none;gap:4px;margin-left:auto}
+.who>img{flex:none}.who>img+div{min-width:0}.who .zones{display:flex;flex:none;gap:4px;margin-left:auto}
 .zones button{min-height:36px;padding:0 8px;font-size:14px;background:#0004;border:0;white-space:nowrap}
 .life{position:relative;font:800 38px/1 var(--display);font-variant-numeric:lining-nums tabular-nums;min-width:52px;text-align:right}
 .life i{position:absolute;right:0;top:-4px;font:800 21px var(--ui);animation:float 1.3s both}

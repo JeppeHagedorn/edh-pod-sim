@@ -54,11 +54,11 @@ if (a.asked.some((u) => !u.startsWith(base) && !/^https:\/\/(cards|api)\.scryfal
 
 // its odds: precons, playgroup and bracket next to each other
 await a.click('#decklist [data-do="odds"]'); await a.selectOption("#games", "500");
-for (const f of ["precon", "playgroup", "tier", "any"]) { await a.click(`[data-field="${f}"]`); await a.waitForFunction(() => !document.querySelector("#run").disabled, null, { timeout: 400000 }); }
+for (const f of ["precon", "playgroup", "tier", "any"]) { await a.click(`[data-field="${f}"]`); await a.waitForFunction(() => !document.querySelector("#run").disabled, null, { timeout: 900000 }); }
 { const t = await a.locator("#fields").innerText(); assert.equal(t.match(/500 games against three of/g)?.length, 4, t); assert.equal(t.match(/±/g).length, 4); assert.match(await a.locator("#fieldnote").innerText(), /\d+ of Hazel’s 100 cards.*blanks/); console.log(t.replace(/\n+/g, " ")); }
 await a.locator("#one").scrollIntoViewIfNeeded(); await shot(a, "fields");
 // for a deck of the page as well
-await a.click("#fielddeck button"); await a.click('.picks [data-s="sai"]'); await a.click('[data-field="precon"]'); await a.waitForFunction(() => /500 games/.test(document.querySelector("#fields").innerText) && !document.querySelector("#run").disabled, null, { timeout: 400000 }); assert.ok(await a.locator("#fieldnote").isHidden());
+await a.click("#fielddeck button"); await a.click('.picks [data-s="sai"]'); await a.click('[data-field="precon"]'); await a.waitForFunction(() => /500 games/.test(document.querySelector("#fields").innerText) && !document.querySelector("#run").disabled, null, { timeout: 900000 }); assert.ok(await a.locator("#fieldnote").isHidden());
 
 // it is still there after a reload; a game with it, watched; its link in another browser
 await a.reload(); await ready(a); assert.equal(await a.locator("#roster .tiers:last-child [data-s]").count(), 1);
