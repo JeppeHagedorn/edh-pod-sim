@@ -281,7 +281,7 @@ impl Game {
     /// The same for a card that p may cast for free later this turn, like a spell from hand.
     pub(super) fn playable_free(&self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
-        d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && !d.r.spell.iter().chain(d.r.spree.iter().flat_map(|m| &m.fx)).any(|x| matches!(x, Fx::Counter { .. }))
+        d.types & LAND == 0 && !d.r.filler && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && !d.r.spell.iter().chain(d.r.spree.iter().flat_map(|m| &m.fx)).any(|x| matches!(x, Fx::Counter { .. }))
             && d.r.needs.as_ref().map_or(true, |k| matches!(k, Cond::NoCost) || self.cond(k, &self.ctx(p, self.card_view(card, p))))
             && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
             && !self.ways_to_pay(p, card).is_empty()

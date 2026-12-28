@@ -187,16 +187,46 @@ function tribe(cards) {
   const best = [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
   return best && best[1] >= 5 ? best[0] : "";
 }
-/** The deck file for the engine: like data/decks, and under "with" everything about the cards that aren't in data/cards. */
-export function file(lib, d) {
+/** What can stand in for the cards that don't work here yet: they stay blanks; each a card with nothing but cycling {1}; or a basic land for a land or what makes mana, and a cycler for the rest. */
+export const FILLS = ["blanks", "cyclers", "mix"];
+const BASICS = { W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest", C: "Wastes" };
+/** The stand-ins of a deck: [{name, of (the card), n, oracle, entry}]. Never for a commander; names that nobody knows get cyclers, up to 100 cards in all. */
+export function fillers(lib, d, fill = d.fill ?? "blanks") {
+  if (!FILLS.includes(fill)) throw new Error(`fill: ${FILLS.join(", ")}`);
+  if (fill === "blanks") return [];
+  const all = Object.entries(d.cards).map(([n, k]) => [lib.card(n), k]), lost = all.filter(([c]) => c.state === "blank"), land = (c) => /\bLand\b/.test(c.type), out = [];
+  // the colour that the spells ask for most, for each source that there is
+  const own = [...(d.colors || "C")], asks = Object.fromEntries(own.map((c) => [c, .01])), has = Object.fromEntries(own.map((c) => [c, 1]));
+  for (const [c, k] of [...all.filter((x) => !lost.includes(x)), ...[d.commander, d.partner].filter(Boolean).map((n) => [lib.card(n), 3])]) for (const x of own) {
+    const makes = [...(c.entry?.mana ?? [])].map((m) => m.c ?? "").join("");
+    if (!land(c)) asks[x] += k * (c.cost.split(x).length - 1);
+    if (makes.includes("any") || makes.includes(x) || c.type.split(" ").includes(BASICS[x])) has[x] += k;
+  }
+  const add = (of, k, basic) => out.push({ name: `${of} (as ${basic ? BASICS[basic] : "cycler"})`, of, n: k, ...(basic
+    ? { oracle: { cost: "", type: `Basic Land${basic === "C" ? "" : ` — ${BASICS[basic]}`}`, text: `{T}: Add {${basic}}.` }, entry: { blank: true, note: `a ${BASICS[basic]} in place of ${of}, which doesn’t work here yet` } }
+    : { oracle: { cost: "", type: "Card", text: "{1}, Discard this card: Draw a card." }, entry: { blank: true, filler: true, needs: "no_cost", cycle: "{1}", cycle_do: [{ do: "draw" }], note: `only cycling in place of ${of}, which doesn’t work here yet` } }) });
+  for (const [c, k] of lost) {
+    if (fill === "cyclers" || !land(c) && !c.entry?.mana?.length) { add(c.name, k); continue; }
+    const best = own.reduce((a, b) => asks[b] / has[b] > asks[a] / has[a] ? b : a); has[best] += k; add(c.name, k, best);
+  }
+  let room = 100 - all.reduce((a, [, k]) => a + k, 0) - [d.commander, d.partner].filter(Boolean).length;
+  for (const u of d.unknown ?? []) { const k = Math.min(u.n, room); if (k > 0) { add(u.name.slice(0, 60), k); room -= k; } }
+  return out;
+}
+/** The deck file for the engine: like data/decks, and under "with" everything about the cards that aren't in data/cards.
+ *  `fill` (FILLS; else what the deck says): then "filled" has the name of the card behind each stand-in. */
+export function file(lib, d, fill = d.fill ?? "blanks") {
+  const stand = fillers(lib, d, fill), gone = new Set(stand.map((s) => s.of));
   const all = [d.commander, d.partner, ...Object.keys(d.cards)].filter(Boolean).map((n) => lib.card(n)), oracle = {}, cards = {}, tokens = {};
   const walk = (x) => { if (typeof x === "string") { const t = Object.hasOwn(lib.tokens, x) && lib.tokens[x]; if (t && !Object.hasOwn(tokens, x)) { tokens[x] = t; walk(t); } } else if (x && typeof x === "object") Object.values(x).forEach(walk); };
-  for (const c of all) if (!c.ours) {
+  for (const c of all) if (!c.ours && !(gone.has(c.name) && Object.hasOwn(d.cards, c.name) && c.name !== d.commander && c.name !== d.partner)) {
     const [power, toughness] = c.pt.split("/");
     oracle[c.name] = { cost: c.cost, type: c.type, ...(c.pt ? { power, toughness } : {}), text: c.text };
     if (c.entry) { cards[c.name] = c.state === "blank" ? { ...c.entry, note: c.why } : c.entry; walk(c.entry); }
   }
-  return { name: d.name, commander: d.commander, ...(d.partner ? { partner: d.partner } : {}), kind: "added", tribe: tribe(all.map((c) => [c, d.cards[c.name] ?? 1])), identity: d.colors, cards: Object.fromEntries(Object.entries(d.cards).sort((a, b) => a[0] < b[0] ? -1 : 1)), with: { oracle, tokens, cards } };
+  for (const s of stand) { oracle[s.name] = s.oracle; cards[s.name] = s.entry; }
+  const list = [...Object.entries(d.cards).filter(([n]) => !gone.has(n)), ...stand.map((s) => [s.name, s.n])];
+  return { name: d.name, commander: d.commander, ...(d.partner ? { partner: d.partner } : {}), kind: "added", tribe: tribe(all.map((c) => [c, d.cards[c.name] ?? 1])), identity: d.colors, cards: Object.fromEntries(list.sort((a, b) => a[0] < b[0] ? -1 : 1)), ...(stand.length ? { fill, filled: Object.fromEntries(stand.map((s) => [s.name, s.of])) } : {}), with: { oracle, tokens, cards } };
 }
 
 /** What the rules of the brackets demand (the same as `rules` of tools/brackets.py): {floor, why, ask, changers}. */
@@ -230,7 +260,7 @@ export const listed = (d) => ["Commander", ...[d.commander, d.partner].filter(Bo
 /** A name for the engine that is the same wherever the same list is added. */
 export function slug(d) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
-  for (const c of listed(d)) { const x = c.codePointAt(0); a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677); }
+  for (const c of listed(d) + (d.fill && d.fill !== "blanks" ? `\n${d.fill}` : "")) { const x = c.codePointAt(0); a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677); }
   a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
   return "my" + (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(11, "0");
 }

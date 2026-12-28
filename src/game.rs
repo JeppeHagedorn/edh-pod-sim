@@ -2215,7 +2215,7 @@ impl Game {
         self.plan(p, cost, spell, skip, false).is_some()
     }
     /// Pays (panics if it can't); true if the spell gains haste from the mana.
-    fn pay(&mut self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
+    pub(crate) fn pay(&mut self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
         let Paid { used, pool, haste, life, energy } = self.plan(p, cost, spell, skip, true).expect("pay: checked by can_pay");
         self.stats.mana_spent[p as usize] += cost.mv();
         let had = self.pl[p as usize].pool[3];

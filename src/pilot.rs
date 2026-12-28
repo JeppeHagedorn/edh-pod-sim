@@ -43,6 +43,8 @@ const WON: f32 = 1e6;
 const TRIAL_LIMIT: u32 = 60;
 /// How much more an attack has to bring for a removal spell to go on a small blocker (`removal_for_mana`): about a card.
 const OPENS: f32 = 4.0;
+/// A card that only stands in for another one (`Rules::filler`).
+const FILLER: f32 = 0.6;
 /// A card in a hand that nobody sees, and how much less than their share the worst cards of it are worth (`Game::blind_loss`).
 const UNSEEN: f32 = 1.75;
 const WORST: f32 = 0.17;
@@ -220,6 +222,8 @@ impl Game {
         // (as in the command zone, and without the tax)
         if let Some(v) = self.lead_in_hand(p, c) { return 2.0 + v }
         let d = self.def(c);
+        // less than any card that does something, more than a land too many
+        if d.r.filler { return FILLER }
         // Anger: does its work from the graveyard
         if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
         // --- vren (Dress Down: no more than the card it draws)
@@ -1327,7 +1331,7 @@ impl Game {
                 let fast = matches!(a.fx.first(), Some(Fx::Suspend { .. })) && self.quick(p, c) && !self.only_sorcery_timing(p);
                 if a.zone == Zone::Hand && !(instant && a.sorcery && !fast) && self.legal(p, h) { out.push(h) }
             }
-            if instant && !self.def(c).r.cycle_do.is_empty() && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
+            if instant && !self.def(c).r.cycle_do.is_empty() && (full || !self.def(c).r.filler || self.own_turn_next(p) && self.trades(p)) && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
         }
         if !instant {
             best.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -1349,7 +1353,7 @@ impl Game {
                 }
             }
             for (i, &c) in q.hand.iter().enumerate() {
-                if self.def(c).r.cycle.is_some() && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
+                if self.def(c).r.cycle.is_some() && (full || !self.def(c).r.filler || self.trades(p)) && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
             }
         }
         out
@@ -1385,12 +1389,26 @@ impl Game {
             m.types & CREATURE != 0 && self.mana_at(i) > 0 && self.creature_value(i) < 4.0 && !self.is_commander(m) && !self.deck(m.ctrl).pieces.get(m.card as usize).is_some_and(|x| *x)
         })
     }
+    /// The end step of the turn before p's own.
+    fn own_turn_next(&self, p: u8) -> bool { self.end_step && self.rung && self.opps(self.active).first() == Some(&p) }
+    /// (nobody draws from the last cards of a library without need)
+    fn trades(&self, p: u8) -> bool { self.pl[p as usize].library.len() >= 8 }
+    /// Cycling a card that only stands in for another one (`Rules::filler`): worth the same whatever a trial would draw, so the copy draws nothing.
+    fn trade_filler(&self, p: u8, a: Action) -> Option<Game> {
+        let Action::Cycle(h) = a else { return None };
+        let r = &self.def(self.pl[p as usize].hand[h]).r;
+        if !r.filler || self.pl[p as usize].library.is_empty() { return None }
+        let mut g = self.probe();
+        g.pl[p as usize].hand.remove(h);
+        g.pay(p, r.cycle.as_ref().unwrap(), None, 0);
+        Some(g)
+    }
     /// What a trial of a play can't see: that it is better now, or after the attack.
     fn in_time(&self, p: u8, a: Action) -> f32 {
         let hand = &self.pl[p as usize].hand;
         match a {
             // the land for this turn, when there is no other in hand (once a land has been played, for the next turn: with mana that no spell in hand has a use for)
-            Action::Cycle(k) if self.def(hand[k]).r.cycle_to.is_some() && self.lands(p) < 7 && !hand.iter().any(|&c| self.def(c).types & LAND != 0)
+            Action::Cycle(k) if (self.def(hand[k]).r.cycle_to.is_some() || self.def(hand[k]).r.filler) && self.lands(p) < 7 && !hand.iter().any(|&c| self.def(c).types & LAND != 0)
                 && (self.pl[p as usize].land_drops > 0 || self.castable(p).is_empty()) => 2.5,
             // cards are drawn after the attack that looks at the top of the library first (Hermes with a Bird)
             Action::Cast(f, _) if self.phase == Phase::Main1 && self.from_card(p, f).is_some_and(|c| self.def(c).draws) && self.attack_scries(p) => -4.0,
@@ -1417,6 +1435,7 @@ impl Game {
         let floats = |g: &Game| if ritual && !g.over { (pool(g) - pool(self)).max(0.0) } else { 0.0 };
         let plain = std::cell::OnceCell::new();
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
+            if let Some(g) = self.trade_filler(p, a) { return (g.score(p, &w) - base + FRESH, a, g) }
             let mut g = self.probe();
             g.act(p, a);
             if self.active == p && (self.adds_combat(p, a) || g.wakes() > self.wakes()) {
@@ -2717,7 +2736,7 @@ impl Game {
     pub fn hand_kind(&self, hand: &[CardId]) -> (usize, usize, usize) {
         hand.iter().fold((0, 0, 0), |(l, c, r), &x| {
             let d = self.def(x);
-            if d.types & LAND != 0 || d.back.is_some() { (l + 1, c, r) } else if d.mv > 3 { (l, c, r) } else if !d.r.mana.is_empty() { (l, c, r + 1) } else { (l, c + 1, r) }
+            if d.types & LAND != 0 || d.back.is_some() { (l + 1, c, r) } else if d.mv > 3 || d.r.filler { (l, c, r) } else if !d.r.mana.is_empty() { (l, c, r + 1) } else { (l, c + 1, r) }
         })
     }
     /// The card to put on the bottom when keeping `size` cards.
@@ -2727,7 +2746,8 @@ impl Game {
         let lands = self.hand_kind(h).0;
         let v = |k: usize| {
             let d = self.def(h[k]);
-            let mv = 0.01 * d.mv as f32;
+            // (what only stands in for a card goes before every spell, but after a land too many)
+            let mv = if d.r.filler { 0.9 } else { 0.01 * d.mv as f32 };
             if self.stashed(p, h[k]) { return 5.0 + mv }
             match hands {
                 Some(t) => {

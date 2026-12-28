@@ -2284,6 +2284,8 @@ pub struct Rules {
     pub play: String,
     /// the card does nothing here
     pub blank: bool,
+    /// stands in for a card that isn't mapped: nothing but cycling, never cast (web/deck.js, `fillers`)
+    pub filler: bool,
     pub kw: Kw,
     /// nobody responds while it is on the stack (`Game::split_second`)
     pub split_second: bool,
@@ -3272,7 +3274,9 @@ impl Db {
             }
             if basic(&o.ty) {
                 let c = o.text.split("Add {").nth(1).and_then(|x| x.chars().next()).ok_or("basic land")?;
-                r = Some(Rules { mana: vec![ManaAb { n: 1, c: c.to_string(), ..Default::default() }], ..Default::default() });
+                // (one that stands in for another card says so)
+                let (note, blank) = r.take().map_or_else(Default::default, |r| (r.note, r.blank));
+                r = Some(Rules { note, blank, mana: vec![ManaAb { n: 1, c: c.to_string(), ..Default::default() }], ..Default::default() });
             }
             let colors = (0..5).filter(|&i| cost.c[i] > 0 || cost.h.0 >> i & 1 == 1).fold(0, |a, i| a | 1 << i);
             // --- sephiroth
@@ -3282,7 +3286,7 @@ impl Db {
             if let Some(c) = db.cards.last_mut() { c.text = o.text.clone() }
         }
         // each basic land once more, entering tapped (for experiments: `--swap`)
-        let mut basics: Vec<String> = db.index.keys().filter(|&n| oracle.get(n).is_some_and(|o| basic(&o.ty))).cloned().collect();
+        let mut basics: Vec<String> = db.index.keys().filter(|&n| oracle.get(n).is_some_and(|o| basic(&o.ty)) && !db.cards[db.index[n] as usize].r.blank).cloned().collect();
         basics.sort();
         for n in basics {
             let mut r = db.cards[db.index[&n] as usize].r.clone();
