@@ -1,7 +1,7 @@
 //! One card from a fixed position, many times, with every choice of its owner made at random (`podsim trial FILE`): what can come of it.
 //! tools/forge_check/ plays the same scenes in Forge and compares the two sets of results; the position is tools/forge_check/position.txt.
 //! FILE: {"props": deck, "cards": {name: deck}}, each deck as the page makes them ("with": the entry and what it needs). Jobs come in on stdin,
-//! a line each: card TAB scene TAB attached (0/1) TAB most samples; an answer is a line of JSON, with the results as Check.java writes them.
+//! a line each: card TAB scene TAB attached (0/1) TAB most samples TAB position ("" or "bare", then ";" and further lines of it); an answer is a line of JSON, with the results as Check.java writes them.
 use crate::db::*;
 use crate::game::*;
 use crate::human::*;
@@ -12,7 +12,7 @@ const KW: [(u64, &str); 13] = [(FLYING, "fly"), (REACH, "reach"), (HASTE, "haste
 const MOST_X: i32 = 3;
 static SET: Settings = Settings { focus: 1.5, max_turns: 200 };
 
-struct Table<'a> { g: Game, had: Vec<Vec<CardId>>, place: &'a [Vec<String>], front: &'a HashMap<CardId, CardId> }
+struct Table<'a> { g: Game, raid: Vec<u32>, had: Vec<Vec<CardId>>, place: &'a [Vec<String>], front: &'a HashMap<CardId, CardId> }
 
 impl Table<'_> {
     fn card(&self, n: &str) -> Result<CardId, String> { self.g.db.index.get(n).copied().ok_or(format!("no card {n}")) }
@@ -40,20 +40,32 @@ impl Table<'_> {
                 "hand" => self.g.pl[p].hand.push(c),
                 "graveyard" => self.g.pl[p].gy.push(c),
                 // (the top card first)
+                "library" if flag == "top" => self.g.pl[p].library.push(c),
                 "library" => self.g.pl[p].library.insert(0, c),
-                _ => { let id = self.permanent(p as u8, c); let i = self.g.idx(id).unwrap(); if flag == "tapped" { self.g.bf[i].tapped = true } if flag == "+1" { self.g.bf[i].counters = 1 } }
+                _ => {
+                    let id = self.permanent(p as u8, c);
+                    let i = self.g.idx(id).ok_or(format!("{n} doesn't stay"))?;
+                    match flag {
+                        "tapped" => self.g.bf[i].tapped = true,
+                        "+1" => self.g.bf[i].counters = 1,
+                        "on" => self.g.bf[i].attached = self.g.bf[self.find(p as u8, "Grizzly Bears")].id,
+                        "raid" => self.raid.push(id),
+                        _ => {}
+                    }
+                }
             }
         }
         for q in &mut self.g.pl { (q.landed, q.entered, q.newcomers, q.drawn, q.cast_all, q.cast_non, q.spells) = (0, 0, 0, 0, 0, 0, 0) }
+        self.g.past.clear();
         self.g.refresh();
         Ok(())
     }
     fn mana(&mut self, p: usize) { self.g.pl[p].pool = [10; 6] }
     fn find(&self, p: u8, n: &str) -> usize { let c = self.g.db.index[n]; self.g.bf.iter().position(|m| m.ctrl == p && m.card == c).expect("a permanent of the position") }
-    fn one(&mut self, l: Vec<Action>) -> bool {
+    fn one(&mut self, p: u8, l: Vec<Action>) -> bool {
         if l.is_empty() { return false }
         let k = self.g.rng.below(l.len());
-        self.g.act(self.g.active, l[k]);
+        self.g.act(p, l[k]);
         self.g.settle();
         true
     }
@@ -63,11 +75,41 @@ impl Table<'_> {
         self.g.pl[p as usize].hand.push(c);
         let k = self.g.pl[p as usize].hand.len() - 1;
         let a = if self.g.def(c).types & LAND != 0 { Action::Land(From::Hand(k)) } else { Action::Cast(From::Hand(k), 1) };
-        Ok(self.g.legal(p, a) && self.one(vec![a]))
+        Ok(self.g.legal(p, a) && self.one(p, vec![a]))
+    }
+    /// Uses one of a permanent's abilities.
+    fn use_it(&mut self, id: u32, late: bool) -> bool {
+        self.mana(0);
+        let l = self.g.actions_of(0, late, true).into_iter().chain(if late { vec![] } else { self.g.crews(0) }).filter(|a| match *a {
+            Action::Ability(j, k, x) => j == id && (x > 0 && x <= MOST_X || k < LENT && self.g.idx(id).is_some_and(|i| self.g.def(self.g.bf[i].card).r.act.get(k as usize).is_none_or(|a| a.cost.x == 0))),
+            Action::Equip(j, t) => j == id && t != 0,
+            Action::Crew(j) => j == id,
+            _ => false,
+        }).collect();
+        self.one(0, l)
     }
     /// What happened, or None if there was nothing to do.
     fn scene(&mut self, name: &str, scene: &str, worn: bool) -> Result<Option<String>, String> {
         self.set_up()?;
+        // ("ally:Llanowar Elves": which card is cast)
+        let (scene, what) = scene.split_once(':').map_or((scene, None), |(a, b)| (a, Some(b)));
+        if scene == "leaves" {
+            // it comes, does something, and goes again
+            self.mana(0);
+            if !self.cast(0, name)? { return Ok(None) }
+            let mut all = self.dump();
+            let c = self.card(name)?;
+            if let (false, Some(i)) = (self.g.over, self.g.bf.iter().position(|m| m.ctrl == 0 && m.card == c)) { self.g.leave(i, How::Sacrifice); self.g.settle(); all = all + "\n" + &self.dump() }
+            return Ok(Some(all));
+        }
+        if scene == "after" {
+            // a turn in which something has happened: a creature died, a land, a card and life came, two spells were cast
+            let i = self.find(0, "Bronze Sable");
+            self.g.leave(i, How::Destroy);
+            self.g.settle();
+            for n in ["Forest", "Divination", "Angel's Mercy"] { self.mana(0); self.cast(0, n)?; }
+        }
+        let scene = if scene == "after" { "cast" } else { scene };
         if scene == "cast" || scene == "hand" {
             let c = self.card(name)?;
             let q = &mut self.g.pl[0];
@@ -85,7 +127,19 @@ impl Table<'_> {
                 _ => false,
             }).collect();
             if scene == "cast" && d.types & LAND != 0 && self.g.legal(0, Action::Land(From::Hand(k))) { l.push(Action::Land(From::Hand(k))) }
-            if !self.one(l) { return Ok(None) }
+            if !self.one(0, l) { return Ok(None) }
+            return Ok(Some(self.both()));
+        }
+        if scene == "grave" {
+            // it is in the graveyard: cast from there, or one of its abilities there
+            let c = self.card(name)?;
+            self.had[0].push(c);
+            let q = &mut self.g.pl[0];
+            q.gy.push(c);
+            let k = q.gy.len() - 1;
+            self.mana(0);
+            let l = self.g.actions_of(0, false, true).into_iter().filter(|a| match *a { Action::Cast(From::Gy(j), x) | Action::At(From::Gy(j), x, _) => j == k && x <= MOST_X, Action::GyAbility(j, _) => j == k, _ => false }).collect();
+            if !self.one(0, l) { return Ok(None) }
             return Ok(Some(self.both()));
         }
         let mut id = 0;
@@ -103,33 +157,36 @@ impl Table<'_> {
             }
         }
         match scene {
-            "use" => {
-                self.mana(0);
-                let l = self.g.actions_of(0, false, true).into_iter().chain(self.g.crews(0)).filter(|a| match *a {
-                    Action::Ability(j, k, x) => j == id && (x > 0 && x <= MOST_X || k < LENT && self.g.def(self.g.bf[self.g.idx(id).unwrap()].card).r.act.get(k as usize).is_none_or(|a| a.cost.x == 0)),
-                    Action::Equip(j, t) => j == id && t != 0,
-                    Action::Crew(j) => j == id,
-                    _ => false,
-                }).collect();
-                if !self.one(l) { return Ok(None) }
+            "use" => if !self.use_it(id, false) { return Ok(None) },
+            // the same turn once more, and in somebody else's turn
+            "twice" => {
+                if !self.use_it(id, false) { return Ok(None) }
+                let Some(i) = self.g.idx(id) else { return Ok(None) };
+                self.g.bf[i].tapped = false;
+                self.g.refresh();
+                if !self.g.over { self.use_it(id, false); }
             }
+            "late" => { (self.g.active, self.g.turn) = (1, 6); if !self.use_it(id, true) { return Ok(None) } }
+            "wait" => (self.g.active, self.g.turn) = (1, 6),
             "die" => { let i = self.g.idx(id).unwrap(); self.g.leave(i, How::Sacrifice); self.g.settle() }
-            "ally" => { self.mana(0); if !self.cast(0, "Hill Giant")? { return Ok(None) } }
+            "ally" => { self.mana(0); if !self.cast(0, what.unwrap_or("Hill Giant"))? { return Ok(None) } }
             "sorcery" => { self.mana(0); if !self.cast(0, "Divination")? { return Ok(None) } }
             "gain" => { self.mana(0); if !self.cast(0, "Angel's Mercy")? { return Ok(None) } }
-            "land" => if !self.cast(0, "Forest")? { return Ok(None) },
-            "allydies" => { let i = self.find(0, "Bronze Sable"); self.g.leave(i, How::Destroy); self.g.settle() }
+            "land" => if !self.cast(0, what.unwrap_or("Forest"))? { return Ok(None) },
+            "allydies" => { let i = self.find(0, what.unwrap_or("Bronze Sable")); self.g.leave(i, How::Destroy); self.g.settle() }
+            "allysac" => { let i = self.find(0, what.unwrap_or("Bronze Sable")); self.g.leave(i, How::Sacrifice); self.g.settle() }
             "foedies" => { let i = self.find(1, "Hill Giant"); self.g.leave(i, How::Destroy); self.g.settle() }
             "attack" => {
                 for m in &mut self.g.bf { if m.ctrl != 0 && m.types & CREATURE != 0 { m.tapped = true } }
                 let mut l = vec![self.g.bf[self.find(0, "Grizzly Bears")].id, self.g.bf[self.find(0, "Wind Drake")].id];
                 l.push(id);
+                l.append(&mut self.raid);
                 if let Some(Auto::Picks(_, go)) = self.g.human.as_mut().and_then(|h| h.auto.as_mut()).map(|a| &mut a.0) { *go = l.into_iter().map(|i| (i, 1)).collect() }
                 self.g.phase = Phase::Combat;
                 self.g.combats(None);
                 self.g.settle();
             }
-            "foe" => { (self.g.active, self.g.turn) = (1, 6); self.g.pl[1].land_drops = 1; self.mana(1); if !self.cast(1, "Craw Wurm")? { return Ok(None) } }
+            "foe" => { (self.g.active, self.g.turn) = (1, 6); self.g.pl[1].land_drops = 1; self.mana(1); if !self.cast(1, what.unwrap_or("Craw Wurm"))? { return Ok(None) } }
             "upkeep" | "theirs" => {
                 self.g.active = if scene == "upkeep" { 0 } else { 1 };
                 self.g.begin_turn();
@@ -183,7 +240,7 @@ impl Table<'_> {
             let mut gone = self.had[p].clone();
             let real = |m: &Perm| { let c = m.noted.unwrap_or(m.orig.unwrap_or(m.card)); self.front.get(&c).copied().unwrap_or(c) };
             let mut odd = vec![];
-            for c in q.hand.iter().chain(&q.library).chain(&q.gy).copied().chain(g.bf.iter().filter(|m| m.owner == p as u8 && !self.is_token(m)).map(real)) {
+            for c in q.hand.iter().chain(&q.library).chain(&q.gy).copied().chain(g.bf.iter().chain(g.phased.iter().flat_map(|x| &x.perms)).filter(|m| m.owner == p as u8 && !self.is_token(m)).map(real)) {
                 match gone.iter().position(|x| *x == c) { Some(k) => { gone.swap_remove(k); } None => odd.push(c) }
             }
             let mut table: Vec<String> = g.bf.iter().filter(|m| m.ctrl == p as u8).map(|m| self.perm(m)).collect();
@@ -216,7 +273,13 @@ pub fn run(file: &str, position: &str) -> Result<(), String> {
     let maps = maps_of(".")?;
     let decks: Vec<(String, String)> = std::iter::once(("(props)".to_string(), v["props"].to_string())).chain(v["cards"].as_object().ok_or("cards")?.iter().map(|(k, d)| (k.clone(), d.to_string()))).collect();
     let db: &'static Db = Box::leak(Box::new(Db::build(&read("data/oracle.json")?, &maps, &decks)?));
-    let place: Vec<Vec<String>> = read(position)?.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).map(|l| l.split('|').map(String::from).collect()).collect();
+    let mut places: HashMap<String, Vec<Vec<String>>> = HashMap::new();
+    let cut = |l: &str| l.split('|').map(String::from).collect::<Vec<_>>();
+    let mut now = String::new();
+    for l in read(position)?.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+        if let Some(n) = l.strip_prefix("= ") { now = n.into(); continue }
+        places.entry(now.clone()).or_default().push(cut(l));
+    }
     let mut front = HashMap::new();
     for (i, c) in db.cards.iter().enumerate() { for b in [c.back, c.half, c.night].into_iter().flatten() { front.entry(b).or_insert(i as CardId); } }
     let out = std::io::stdout();
@@ -224,7 +287,10 @@ pub fn run(file: &str, position: &str) -> Result<(), String> {
     for l in std::io::stdin().lock().lines() {
         let l = l.map_err(|e| e.to_string())?;
         let j: Vec<&str> = l.split('\t').collect();
-        let [name, scene, worn, most] = j[..] else { return Err(format!("a job has four fields: {l}")) };
+        let [name, scene, worn, most, at] = j[..] else { return Err(format!("a job has five fields: {l}")) };
+        let mut more = at.split(';');
+        let mut place = places.get(more.next().unwrap_or("")).ok_or("no such position")?.clone();
+        place.extend(more.map(cut));
         let most: usize = most.parse().map_err(|_| "samples")?;
         let deck = db.decks.iter().position(|d| d.slug == name).unwrap_or(0);
         let note = db.index.get(name).map(|&c| &db.cards[c as usize].r).filter(|r| r.blank).map(|r| r.note.clone());
@@ -239,7 +305,7 @@ pub fn run(file: &str, position: &str) -> Result<(), String> {
             g.human = Some(Box::new(h));
             n += 1;
             quiet += 1;
-            let mut t = Table { g, had: vec![vec![]; 3], place: &place, front: &front };
+            let mut t = Table { g, raid: vec![], had: vec![vec![]; 3], place: &place, front: &front };
             match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| t.scene(name, scene, worn == "1"))) {
                 Ok(Ok(Some(s))) => { let k = seen.entry(s).or_insert(0); if *k == 0 { quiet = 0 } *k += 1 }
                 Ok(Ok(None)) => none += 1,
@@ -247,7 +313,7 @@ pub fn run(file: &str, position: &str) -> Result<(), String> {
                 Err(e) => { bad.insert(format!("crash: {}", e.downcast_ref::<String>().cloned().or(e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()), 1); }
             }
         }
-        writeln!(out.lock(), "{}", serde_json::json!({ "card": name, "scene": scene, "n": n, "none": none, "full": n < most && !long(), "bad": bad, "out": seen })).map_err(|e| e.to_string())?;
+        writeln!(out.lock(), "{}", serde_json::json!({ "card": name, "scene": scene, "at": at, "n": n, "none": none, "full": n < most && !long(), "bad": bad, "out": seen })).map_err(|e| e.to_string())?;
     }
     Ok(())
 }

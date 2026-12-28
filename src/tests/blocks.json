@@ -426,6 +426,149 @@
    "power": "4",
    "toughness": "3",
    "text": "{1}{G}: You may return another creature you control to its owner's hand. If you do, Temur Sabertooth gains indestructible until end of turn."
+  },
+  "Clone": {
+   "cost": "{3}{U}",
+   "type": "Creature — Shapeshifter",
+   "power": "0",
+   "toughness": "0",
+   "text": "You may have Clone enter as a copy of any creature on the battlefield."
+  },
+  "Active Volcano": {
+   "cost": "{R}",
+   "type": "Instant",
+   "text": "Choose one —\n• Destroy target blue permanent.\n• Return target Island to its owner's hand."
+  },
+  "Ulvenwald Tracker": {
+   "cost": "{G}",
+   "type": "Creature — Human Shaman",
+   "power": "1",
+   "toughness": "1",
+   "text": "{1}{G}, {T}: Target creature you control fights another target creature."
+  },
+  "Martha Jones": {
+   "cost": "{2}{U}",
+   "type": "Legendary Creature — Human Cleric",
+   "power": "3",
+   "toughness": "2",
+   "text": "Woman Who Walked the Earth — When Martha Jones enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhenever you sacrifice a Clue, Martha Jones and up to one other target creature can't be blocked this turn.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+  },
+  "Caltrops": {
+   "cost": "{3}",
+   "type": "Artifact",
+   "text": "Whenever a creature attacks, Caltrops deals 1 damage to it."
+  },
+  "Goblin Piker": {
+   "cost": "{1}{R}",
+   "type": "Creature — Goblin Warrior",
+   "power": "2",
+   "toughness": "1",
+   "text": ""
+  },
+  "Temporal Mastery": {
+   "cost": "{5}{U}{U}",
+   "type": "Sorcery",
+   "text": "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)"
+  },
+  "Rescue": {
+   "cost": "{U}",
+   "type": "Instant",
+   "text": "Return target permanent you control to its owner's hand."
+  },
+  "Chandra's Spitfire": {
+   "cost": "{2}{R}",
+   "type": "Creature — Elemental",
+   "power": "1",
+   "toughness": "3",
+   "text": "Flying\nWhenever an opponent is dealt noncombat damage, Chandra's Spitfire gets +3/+0 until end of turn."
+  },
+  "Carmen, Cruel Skymarcher": {
+   "cost": "{3}{W}{B}",
+   "type": "Legendary Creature — Vampire Soldier",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nWhenever a player sacrifices a permanent, put a +1/+1 counter on Carmen, Cruel Skymarcher and you gain 1 life.\nWhenever Carmen attacks, return up to one target permanent card with mana value less than or equal to Carmen's power from your graveyard to the battlefield."
+  },
+  "Lightkeeper of Emeria": {
+   "cost": "{3}{W}",
+   "type": "Creature — Angel",
+   "power": "2",
+   "toughness": "4",
+   "text": "Multikicker {W} (You may pay an additional {W} any number of times as you cast this spell.)\nFlying\nWhen Lightkeeper of Emeria enters, you gain 2 life for each time it was kicked."
+  },
+  "Prossh, Skyraider of Kher": {
+   "cost": "{3}{B}{R}{G}",
+   "type": "Legendary Creature — Dragon",
+   "power": "5",
+   "toughness": "5",
+   "text": "When you cast this spell, create X 0/1 red Kobold creature tokens named Kobolds of Kher Keep, where X is the amount of mana spent to cast it.\nFlying\nSacrifice another creature: Prossh, Skyraider of Kher gets +1/+0 until end of turn."
+  },
+  "Misfortune's Gain": {
+   "cost": "{3}{W}",
+   "type": "Sorcery",
+   "text": "Destroy target creature. Its owner gains 4 life."
+  },
+  "The Spike Cactus": {
+   "cost": "{1}{G}{G}",
+   "type": "Legendary Creature — Spike",
+   "power": "0",
+   "toughness": "0",
+   "text": "The Spike Cactus enters the battlefield with +1/+1 counters on it equal to the amount of mana spent to cast it.\n{2}, Remove a +1/+1 counter from The Spike Cactus: Put a +1/+1 counter on target creature."
+  },
+  "Isamaru, Hound of Konda": {
+   "cost": "{W}",
+   "type": "Legendary Creature — Dog",
+   "power": "2",
+   "toughness": "2",
+   "text": ""
+  },
+  "Hamlet Vanguard": {
+   "cost": "{2}{G}",
+   "type": "Creature — Human Warrior",
+   "power": "1",
+   "toughness": "1",
+   "text": "Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nHamlet Vanguard enters with two +1/+1 counters on it for each other nontoken Human you control."
+  },
+  "Pride of Conquerors": {
+   "cost": "{1}{W}",
+   "type": "Instant",
+   "text": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nCreatures you control get +1/+1 until end of turn. If you have the city's blessing, those creatures get +2/+2 until end of turn instead."
+  },
+  "Upriser Renegade": {
+   "cost": "{1}{R}",
+   "type": "Creature — Human Samurai",
+   "power": "1",
+   "toughness": "3",
+   "text": "Upriser Renegade gets +2/+0 for each other modified creature you control. (Equipment, Auras you control, and counters are modifications.)"
+  },
+  "Bronze Cudgels": {
+   "cost": "{1}",
+   "type": "Artifact — Equipment",
+   "text": "{2}: Until end of turn, equipped creature gets +X/+0, where X is the number of times this ability has resolved this turn.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)"
+  },
+  "Heroes' Podium": {
+   "cost": "{5}",
+   "type": "Legendary Artifact",
+   "text": "Each legendary creature you control gets +1/+1 for each other legendary creature you control.\n{X}, {T}: Look at the top X cards of your library. You may reveal a legendary creature card from among them and put it into your hand. Put the rest on the bottom of your library in a random order."
+  },
+  "Thorn Mammoth": {
+   "cost": "{5}{G}{G}",
+   "type": "Creature — Elephant",
+   "power": "6",
+   "toughness": "6",
+   "text": "Trample\nWhenever Thorn Mammoth or another creature you control enters, Thorn Mammoth fights up to one target creature you don't control."
+  },
+  "Fugitive Wizard": {
+   "cost": "{U}",
+   "type": "Creature — Human Wizard",
+   "power": "1",
+   "toughness": "1",
+   "text": ""
+  },
+  "Of Herbs and Stewed Rabbit": {
+   "cost": "{2}{W}",
+   "type": "Enchantment — Saga",
+   "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Put a +1/+1 counter on up to one target creature. Create a Food token.\nII — Draw a card. Create a Food token.\nIII — Create a 1/1 white Halfling creature token for each Food you control."
   }
  },
  "tokens": {
@@ -739,13 +882,29 @@
    ],
    "colors": "WB"
   },
-  "Elemental 2/2": {
+  "Elemental 2/2 green": {
    "type": "Creature — Elemental",
    "pt": [
     2,
     2
    ],
    "colors": "G"
+  },
+  "Kobolds of Kher Keep 0/1": {
+   "type": "Creature — Kobold",
+   "pt": [
+    0,
+    1
+   ],
+   "colors": "R"
+  },
+  "Halfling 1/1": {
+   "type": "Creature — Halfling",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "W"
   }
  },
  "cards": {
@@ -1940,7 +2099,7 @@
      "do": [
       {
        "do": "token",
-       "name": "Elemental 2/2"
+       "name": "Elemental 2/2 green"
       }
      ]
     }
@@ -1948,7 +2107,7 @@
    "value": 4.2
   },
   "Beastie Beatdown": {
-   "needs": "#creature you >= 1",
+   "needs": "#creature you >= 1 and #creature opp >= 1",
    "spell": [
     {
      "do": "aim",
@@ -2098,7 +2257,7 @@
    "flashback_less": "commander_mv_here"
   },
   "Mage Duel": {
-   "needs": "#creature you >= 1",
+   "needs": "#creature you >= 1 and #creature opp >= 1",
    "spell": [
     {
      "do": "fight",
@@ -2146,6 +2305,395 @@
      ]
     }
    ]
+  },
+  "Clone": {
+   "clone": "creature"
+  },
+  "Active Volcano": {
+   "needs": "#blue + #Island >= 1",
+   "spell": [
+    {
+     "do": "choose",
+     "of": [
+      [
+       {
+        "do": "remove",
+        "how": "destroy",
+        "to": "blue"
+       }
+      ],
+      [
+       {
+        "do": "remove",
+        "how": "bounce",
+        "to": "Island"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  "Ulvenwald Tracker": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{1}{G}",
+     "if": "#creature you >= 1 and #creature opp >= 1",
+     "do": [
+      {
+       "do": "fight"
+      }
+     ]
+    }
+   ],
+   "play": "never aimed at two creatures of its own"
+  },
+  "Martha Jones": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Clue"
+      }
+     ]
+    },
+    {
+     "on": "sacrificed",
+     "f": "Clue",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "pump",
+       "kw": "unblockable"
+      },
+      {
+       "do": "aim",
+       "f": "creature other",
+       "fx": [
+        {
+         "do": "pump",
+         "kw": "unblockable",
+         "to": "it"
+        }
+       ],
+       "own": true,
+       "may": true
+      }
+     ]
+    }
+   ]
+  },
+  "Caltrops": {
+   "trig": [
+    {
+     "on": "attack",
+     "f": "creature",
+     "do": [
+      {
+       "do": "damage",
+       "n": 1,
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Goblin Piker": {},
+  "Temporal Mastery": {
+   "spell": [
+    {
+     "do": "extra_turn"
+    }
+   ],
+   "trig": [
+    {
+     "on": "miracle",
+     "do": [
+      {
+       "do": "miracle"
+      }
+     ]
+    }
+   ],
+   "exile_after": 0,
+   "other": {
+    "name": "miracle",
+    "cost": "{1}{U}",
+    "if": "miracle"
+   }
+  },
+  "Rescue": {
+   "needs": "#you >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "bounce",
+     "to": "permanent you"
+    }
+   ]
+  },
+  "Chandra's Spitfire": {
+   "trig": [
+    {
+     "on": "hurt",
+     "f": "permanent",
+     "if": "not that_is_you and not combat_damage",
+     "do": [
+      {
+       "do": "pump",
+       "p": 3
+      }
+     ]
+    }
+   ]
+  },
+  "Carmen, Cruel Skymarcher": {
+   "trig": [
+    {
+     "on": "sacrificed",
+     "f": "permanent",
+     "do": [
+      {
+       "do": "counters"
+      },
+      {
+       "do": "life",
+       "n": 1
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "raise",
+         "f": "noninstant nonsorcery mv<={src.power}",
+         "to": "battlefield"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Lightkeeper of Emeria": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "life",
+       "n": "2 * x"
+      }
+     ]
+    }
+   ],
+   "multikicker": "{W}"
+  },
+  "Prossh, Skyraider of Kher": {
+   "trig": [
+    {
+     "on": "cast_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Kobolds of Kher Keep 0/1",
+       "n": "mana_spent"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac_f": {
+      "f": "creature other"
+     },
+     "combat": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Misfortune's Gain": {
+   "needs": "#creature >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "creature"
+    },
+    {
+     "do": "life",
+     "n": 4,
+     "who": "its_owner"
+    }
+   ]
+  },
+  "The Spike Cactus": {
+   "counters": "mana_spent",
+   "act": [
+    {
+     "plus": 1,
+     "cost": "{2}",
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ]
+  },
+  "Isamaru, Hound of Konda": {},
+  "Hamlet Vanguard": {
+   "counters": "2 * #Human nontoken you",
+   "ward": "{2}"
+  },
+  "Pride of Conquerors": {
+   "spell": [
+    {
+     "do": "pump",
+     "p": "1 + 1 if blessed",
+     "t": "1 + 1 if blessed",
+     "to": "each creature you"
+    }
+   ],
+   "ascend": true
+  },
+  "Upriser Renegade": {
+   "stat": [
+    {
+     "p": "2 * #creature modified other you"
+    }
+   ]
+  },
+  "Bronze Cudgels": {
+   "act": [
+    {
+     "cost": "{2}",
+     "do": [
+      {
+       "do": "tick"
+      },
+      {
+       "do": "pump",
+       "p": "ticks",
+       "to": "bearer"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "{1}"
+   }
+  },
+  "Heroes' Podium": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{X}",
+     "do": [
+      {
+       "do": "sight",
+       "n": "x",
+       "f": "creature legendary",
+       "rest": "bottom"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature legendary you",
+     "p": "-1 + #creature legendary you",
+     "t": "-1 + #creature legendary you"
+    }
+   ],
+   "value": 4.5
+  },
+  "Thorn Mammoth": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "fight_it",
+       "f": "creature opp",
+       "may": true
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "fight_it",
+       "f": "creature opp",
+       "may": true,
+       "self": true
+      }
+     ]
+    }
+   ]
+  },
+  "Fugitive Wizard": {},
+  "Of Herbs and Stewed Rabbit": {
+   "chapters": [
+    [
+     {
+      "do": "aim",
+      "f": "creature",
+      "fx": [
+       {
+        "do": "counters",
+        "to": "it"
+       }
+      ],
+      "own": true,
+      "may": true
+     },
+     {
+      "do": "token",
+      "name": "Food"
+     }
+    ],
+    [
+     {
+      "do": "draw"
+     },
+     {
+      "do": "token",
+      "name": "Food"
+     }
+    ],
+    [
+     {
+      "do": "token",
+      "name": "Halfling 1/1",
+      "n": "#Food you"
+     }
+    ]
+   ],
+   "in_order": true
   }
  },
  "deck": {
@@ -2239,7 +2787,30 @@
    "Visions of Glory": 1,
    "Mage Duel": 1,
    "Mulch": 1,
-   "Temur Sabertooth": 1
+   "Temur Sabertooth": 1,
+   "Clone": 1,
+   "Active Volcano": 1,
+   "Ulvenwald Tracker": 1,
+   "Martha Jones": 1,
+   "Caltrops": 1,
+   "Goblin Piker": 1,
+   "Temporal Mastery": 1,
+   "Rescue": 1,
+   "Chandra's Spitfire": 1,
+   "Carmen, Cruel Skymarcher": 1,
+   "Lightkeeper of Emeria": 1,
+   "Prossh, Skyraider of Kher": 1,
+   "Misfortune's Gain": 1,
+   "The Spike Cactus": 1,
+   "Isamaru, Hound of Konda": 1,
+   "Hamlet Vanguard": 1,
+   "Pride of Conquerors": 1,
+   "Upriser Renegade": 1,
+   "Bronze Cudgels": 1,
+   "Heroes' Podium": 1,
+   "Thorn Mammoth": 1,
+   "Fugitive Wizard": 1,
+   "Of Herbs and Stewed Rabbit": 1
   }
  }
 }

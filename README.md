@@ -176,15 +176,18 @@ matters for a deck. Of the hand-made cards that weren't looked at while it was w
 that differ in the other half are the same rule in other words, or nearer to the text than ours. What is refused most: triggers and replacements that
 last a turn, some triggers for spells, modal counterspells, votes, copies until end of turn; no single one of them opens many cards.
 
-**Checked by machine.** Reading finds little, so four checks look for wrong cards: `tools/forge_mutate.py` (does every word of a script change the entry?), `tools/forge_text.py` (words and numbers of the
-printed text against the entry), `tools/forge_check/` (a sample of converted cards, weighted by how much they are played, played in Forge itself and here from one position with every choice made at random: the sets
+**Checked by machine.** Reading finds little, so four checks look for wrong cards: `tools/forge_mutate.py` (does every word of a script change the entry, also inside the values?), `tools/forge_text.py` (words, numbers,
+costs, verbs, targets and timing of the printed text against the entry), `tools/forge_check/` (a sample of converted cards, weighted by how much they are played, played in Forge itself and here from one position with every choice made at random: the sets
 of what can come of it have to be the same) and `tools/refuse.json` (cards whose script in Forge contradicts the card). Before the repairs 20 of
 the 520 (3.8%) were wrong: ten could be cast or used without a target, ten did something else than the card says (Marshal's Anthem was kicked for {2} instead of {1}{W}, Basri's Acolyte put both counters on
 one creature). All of that is mended at its cause, about 1,900 entries changed (nearly all only by asking for a target); in 160 cards drawn afterwards there were two more, both only about what a person may
-decline, mended too. 13 cards differ by known limits of the engine (`tools/forge_check/known.json`), and 9 of the 520 do nothing in the test position.
+decline, mended too. A second round with sharper checks (planted faults showed what slipped through) found 8 more among the 520, so 28 (5.4%) were wrong at first: seven were again castable or usable with
+nothing to aim at, now modal spells and fights. 259 entries changed in the whole library and 6 cards are refused again; most of these faults came to light when one card for each effect, selector,
+event, key and word of the library (about 1,000) was played in the same way. Today none of the 520 differs without a known reason; 19 differ by limits of the engine (`tools/forge_check/known.json`). For
+96 of them (18%) at least one ability was never seen at work in a test position: those are covered by the other checks only.
 ```
 python3 tools/forge_mutate.py --forge ../forge; python3 tools/forge_text.py --forge ../forge        # a minute each
-python3 tools/forge_check/run.py --forge ../forge --work DIR --sample 520 --seed 7                  # needs a built Forge (its jar with all dependencies) and a JDK
+python3 tools/forge_check/run.py --forge ../forge --work DIR --sample 520 --seed 7 --deep           # needs a built Forge (its jar with all dependencies) and a JDK
 ```
 
 ## Any deck

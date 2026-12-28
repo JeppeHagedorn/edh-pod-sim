@@ -756,7 +756,7 @@ impl Game {
     }
     pub(crate) fn can_bend(&self, p: u8) -> bool { !self.bends(p).is_empty() }
     /// Permanents that a spell or ability of `by`'s with this filter may target.
-    pub(super) fn targets_of(&self, f: &Filter, by: u8, c: &Ctx) -> Vec<u32> {
+    pub(crate) fn targets_of(&self, f: &Filter, by: u8, c: &Ctx) -> Vec<u32> {
         let f = self.allowed(f, c.src.card);
         (0..self.bf.len()).filter(|&i| self.bf[i].tprot & c.src.colors == 0 && !c.used.contains(&self.bf[i].id) && self.targetable(i, by) && self.fits_at(&f, i, by, c.src.id)).map(|i| self.bf[i].id).collect()
     }

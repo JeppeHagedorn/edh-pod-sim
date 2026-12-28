@@ -450,7 +450,8 @@ impl Game {
                 let (src, it) = (c.src.id, c.it.id);
                 let go = |g: &mut Game, k: usize| if let (0, Some(i), Some(_)) = (k, g.idx(src), g.idx(it)) { g.bf[i].attached = it };
                 let title = self.titled(me, || format!("Attach it to {}?", self.def(c.it.card).name));
-                let k = self.ask_each(me, &title, Some(c.src.card), 2, |_, k| yes_no(k), go);
+                // (a person has the choice only where the card gives one)
+                let k = if self.is_human(me) && !self.optional(c, "attach") { 0 } else { self.ask_each(me, &title, Some(c.src.card), 2, |_, k| yes_no(k), go) };
                 if k == 0 { say!(self, "    attached to {}", self.def(c.it.card).name) }
                 go(self, k);
             }

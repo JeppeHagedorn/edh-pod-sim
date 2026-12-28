@@ -507,6 +507,7 @@ impl Game {
         w
     }
     pub fn can_block(&self, b: &Perm, a_kw: u64) -> bool {
+        // --- events
         b.types & CREATURE != 0 && !b.tapped && a_kw & PRO_CREATURES == 0 && (a_kw ^ b.kw) & SHADOW == 0 && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0 && !(a_kw & PROTECTION != 0 && self.def(b.card).colors != 0)
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2) && !(a_kw & EVADE_BIG != 0 && b.p >= 2)
             && (a_kw & ONLY_WALLS == 0 || b.subs & self.db.wall != 0)
@@ -1204,6 +1205,7 @@ impl Game {
     }
     /// What p can do now. `full`: everything for a person, not only what is worth a pilot's trial.
     pub fn actions_of(&self, p: u8, instant: bool, full: bool) -> Vec<Action> {
+        // --- permits
         const MOST: i32 = 20;
         let kind = |id: u32| { let m = &self.bf[self.idx(id).unwrap()]; (m.card, m.p, if full { (m.t, m.tapped, m.sick && m.types & CREATURE != 0, m.counters, m.charge, m.dmg, self.bf.iter().any(|a| a.attached == id).then_some(id)) } else { Default::default() }) };
         let q = &self.pl[p as usize];
@@ -1294,7 +1296,7 @@ impl Game {
                     // a shield: for a fight, or in answer to removal
                     Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(), _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
-                if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0)) || !useful || (instant && a.sorcery) { continue }
+                if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0 || a.sac_f.is_some() || a.tap_f.is_some() || a.discard > 0 || a.pitch.is_some() || a.life > 0)) || !useful || (instant && a.sorcery) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=if full { MOST } else { 8 }).collect() }
                 if a.cost.ex { xs = (1..=q.energy.min(if full { 60 } else { 12 })).collect() }

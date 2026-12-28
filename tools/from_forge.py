@@ -84,6 +84,14 @@ def braces(cost):
     return out
 
 
+def hues(s):
+    """"white,blue" or "all" as letters."""
+    w = [x for x in s.replace(" ", "").lower().split(",") if x]
+    if w == ["all"]: return "WUBRG"
+    if any(x not in COLORS and x != "colorless" for x in w): raise Refuse("colour", s)
+    return "".join(COLORS[x] for x in w if x in COLORS)
+
+
 def payable(c):
     """Costs that the engine's `Cost` takes: one kind of hybrid mana, no {2/W}."""
     h = set(re.findall(r"\{(\w/\w)\}", c))
@@ -407,7 +415,7 @@ class Card:
                  "Ferocious": "#creature you power>=4 >= 1", "Landfall": "landfall", "Blessing": "blessed"}.get(n)
             if not w: raise Refuse("condition", n)
             out.append(w)
-        if (t := p.take("PlayerTurn")): out.append("your_turn" if t == "True" else "not your_turn")
+        if (t := p.take("PlayerTurn")): out.append({"True": "your_turn", "You": "your_turn", "NotPlayerTurn": "not your_turn", "False": "not your_turn", "Opponent": "not your_turn", "Player.Opponent": "not your_turn"}.get(t) or self.no("condition", f"PlayerTurn$ {t}"))
         if p.take("NotPlayerTurn"): out.append("not your_turn")
         return " and ".join(out) or None
     def charges(self, kind):
@@ -563,6 +571,16 @@ class Forge:
             for n, t in json.loads(f.read_text(encoding="utf-8")).get("tokens", {}).items(): self.have[n] = t
         self.new = {}
         self.cls = None
+        # what the library calls its tokens: they keep their names, whatever is converted first and whatever comes in later
+        lib = ROOT / "data/library/works.json"
+        self.named = json.loads(lib.read_text(encoding="utf-8"))["tokens"] if lib.exists() else {}
+        self.called = {self.bare(t): n for n, t in self.named.items()}
+        # what stands on a token (tools/forge_text.py)
+        self.said = {}
+    @staticmethod
+    def bare(t):
+        """What makes a token what it is, to find one like it."""
+        return json.dumps({k: v for k, v in sorted(t.items()) if k not in ("value", "play", "note") and v not in ("", [])}, sort_keys=True)
     def make(self, *a):
         """A converter for a script, or for one side of it, or a token."""
         return (self.cls or Converter)(self, *a)
@@ -594,21 +612,23 @@ class Forge:
         if "PT" in c.head:
             pt = c.head["PT"].split("/")
             t["pt"] = [int(x) if x.isdigit() else 0 for x in pt]
-        cols = "".join(COLORS[x] for x in c.head.get("Colors", "").replace(" ", "").split(",") if x in COLORS)
+        cols = hues(c.head.get("Colors", ""))
         if cols: t["colors"] = "".join(x for x in "WUBRG" if x in cols)
         t |= {k: v for k, v in e.items() if k not in ("value", "play")}
         if isinstance(t.get("pt"), str): raise Refuse("token", f"{script}: its size varies")
-        bare = lambda d: json.dumps({k: v for k, v in sorted(d.items()) if k not in ("value", "play", "note") and v not in ("", [])}, sort_keys=True)
         # (Food and Clues cost {T} only where the token says so)
+        bare = self.bare(t)
         for n, d in [*self.have.items(), *self.new.items()]:
-            if bare(d) == bare(t): return n
+            if self.bare(d) == bare: return n
+        said = c.head.get("Oracle", "").replace("\\n", "\n").replace(c.name, "this token")
+        if (n := self.called.get(bare)) and n not in self.have and n not in self.new: self.new[n] = t; self.said[n] = said; return n
         base = c.name.removesuffix(" Token")
         name = base if "pt" not in t else f"{base} {c.head['PT']}"
         words = [t.get("kw", "").replace("_", " "), " and ".join(k for k, v in COLORS.items() if v in t.get("colors", "")) or "colorless", script]
-        while name in self.have or name in self.new:
+        while name in self.have or name in self.new or name in self.named:
             if not words: raise Refuse("token", script)
             name = f"{name} {words.pop(0)}".strip()
-        self.new[name] = t
+        self.new[name] = t; self.said[name] = said
         return name
     def sized(self, script):
         """Is its size given by the effect that makes it?"""

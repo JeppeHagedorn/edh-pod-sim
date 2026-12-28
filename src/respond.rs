@@ -38,6 +38,7 @@ impl Game {
     // ---- spells on the stack
     /// With a person at the table a spell's one target is chosen as it is cast, so that the question can name it and it stays.
     pub(super) fn declare(&mut self) {
+        // --- moves (targets of a spell, named before it resolves)
         if !self.seated() || self.depth > 0 { return }
         let Some(s) = self.stack.last().copied() else { return };
         if s.target.is_some() || self.is_human(s.ctrl) { return }
@@ -70,6 +71,7 @@ impl Game {
     }
     /// Everything of q's that counters this spell of p's.
     fn answers(&self, q: u8, p: u8, v: &View) -> Vec<Action> {
+        // --- permits
         let h = &self.pl[q as usize].hand;
         let mut seen: Vec<CardId> = vec![];
         let mut out: Vec<Action> = vec![];

@@ -12,7 +12,7 @@ const RARE: f32 = 25.0;
 #[derive(Clone)]
 pub struct Phased {
     pub ctrl: u8,
-    pub(super) perms: Vec<Perm>,
+    pub(crate) perms: Vec<Perm>,
     /// what it was worth
     pub value: f32,
 }
@@ -30,7 +30,8 @@ impl Game {
                     None => self.or_all(me, few, |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id)),
                 };
                 if all.is_empty() {
-                    self.pl[me as usize].no_target = true;
+                    // ("up to one target": the rest happens without it)
+                    self.pl[me as usize].no_target = !may;
                     return;
                 }
                 let at = Ctx { used: vec![], ..Game::again(c) };

@@ -504,8 +504,18 @@ impl Game {
                 let cx = &*c;
                 let go = |g: &mut Game, k: usize| for j in [pairs[k].0, pairs[k].1] { g.run(&of[j], &mut Game::again(cx)) };
                 let k = if self.is_human(me) {
-                    let o: Vec<Pick> = self.mode_names(c.src.card, of).into_iter().map(Pick::Text).collect();
-                    let mut v = self.choose_some(me, "Choose two", Some(c.src.card), &o, 2, 2, |g| { let k = g.try_each(me, pairs.len(), &go); vec![pairs[k].0, pairs[k].1] });
+                    let dead = self.dead_modes(me, of, c);
+                    let mut on: Vec<usize> = (0..of.len()).filter(|k| dead >> k & 1 == 0).collect();
+                    // (one with a target at least: two there have to be)
+                    if on.len() < 2 { on = (0..of.len()).collect() }
+                    let names = self.mode_names(c.src.card, of);
+                    let o: Vec<Pick> = on.iter().map(|&k| Pick::Text(names[k].clone())).collect();
+                    let v = self.choose_some(me, "Choose two", Some(c.src.card), &o, 2, 2, |g| {
+                        let k = g.try_each(me, pairs.len(), &go);
+                        let at = |m: usize| on.iter().position(|&x| x == m);
+                        match (at(pairs[k].0), at(pairs[k].1)) { (Some(a), Some(b)) => vec![a, b], _ => vec![0, 1] }
+                    });
+                    let mut v: Vec<usize> = v.into_iter().map(|k| on[k]).collect();
                     v.sort();
                     pairs.iter().position(|p| v == [p.0, p.1]).unwrap_or(0)
                 } else { self.try_each(me, pairs.len(), &go) };

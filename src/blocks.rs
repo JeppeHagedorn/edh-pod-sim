@@ -79,8 +79,10 @@ impl Game {
     /// Who compares: the source, with what the effect that happens knows.
     fn asker(&self, me: u8, id: u32) -> Ctx {
         let src = self.idx(id).map_or_else(|| View { id, ..self.card_view_of_nothing(me) }, |i| self.view(i));
+        // (what has left asks as it was; where nobody is named, for cards in a hand or a graveyard, the source of the effect asks)
+        let src = match self.now { Some(n) if id == 0 || n.4.id == id && self.idx(id).is_none() => self.idx(n.4.id).map_or(n.4, |i| self.view(i)), _ => src };
         let mut c = self.ctx(me, src);
-        if let Some((x, n, it, that)) = self.now { (c.x, c.n, c.it, c.that) = (x, n, it, that) }
+        if let Some((x, n, it, that, _)) = self.now { (c.x, c.n, c.it, c.that) = (x, n, it, that) }
         c
     }
     fn card_view_of_nothing(&self, me: u8) -> View { View { counters: 0, charge: 0, p: 0, t: 0, ..self.plain_view(self.deck(me).commander, me) } }

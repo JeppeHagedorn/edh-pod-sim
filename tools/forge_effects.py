@@ -20,6 +20,9 @@ MEMORY = {"ChangeZone": {"RememberChanged", "RememberTargets", "RememberLKI"}, "
           "Untap": {"RememberTargets"}, "DealDamage": {"RememberTargets"}, "Animate": {"RememberTargets"}, "Dig": {"RememberChanged"}}
 
 
+def join_other(f): return f + ("+" if "." in f else ".") + "Other"
+
+
 class Effects:
     watching = False
     # ---- chains
@@ -222,12 +225,16 @@ class Effects:
         elif q.get("ValidTgts") not in ("Creature.YouDontCtrl", "Creature.OppCtrl", "Creature.YouDontCtrl,Planeswalker.YouDontCtrl", "Creature.OppCtrl,Planeswalker.OppCtrl"): return None
         api = q.take("DB")
         q.take("ValidTgts")
+        # (without the second creature it can't be cast or used either, unless that one is "up to one")
+        self.second = "" if q.get("TargetMin") == "0" else " and #creature opp >= 1"
         t = self.target(p)
         if not t or t["f"] != "Creature.YouCtrl" or t["max"] != 1 or t["min"] != 1 or q.take("TargetMin") == "0" and api != "Fight": return None
         a, b = p.take("NumAtt"), p.take("NumDef")
         if api == "Fight":
             q.need("Defined", "ParentTarget", "Targeted"); q.need("TargetMax", "1")
             e = {"do": "fight", **({"p": self.num(a, c)} if a and a != "0" else {}), **({"t": self.num(b, c)} if b and b != "0" else {})}
+            # ("fights up to one": nobody has to; where the bonus comes either way only the whole could be left out)
+            if not self.second and len(e) == 1: e = {"do": "may", "fx": [e]}
         else:
             if a or b: return None
             q.need("DamageSource", "ParentTarget", "Targeted")
@@ -239,7 +246,7 @@ class Effects:
         if p.take("KW"): return None
         p.done("fight"); q.done("fight")
         if own: self.says("never aimed at two creatures of its own")
-        if c.spell: self.e["needs"] = "#creature you >= 1"
+        if c.spell: self.e["needs"] = "#creature you >= 1" + self.second
         return [e] + self.after(nxt, c)
     def tally(self, p, sub, api, c):
         """A sweeper that counts what it hit."""
@@ -248,6 +255,8 @@ class Effects:
         fx = getattr(self, "x_" + api)(p, c)
         p.done(api)
         c.tally = True
+        # (what is counted leaves the battlefield)
+        if fx[0]["do"] != "remove": raise Refuse("a later part", "how many cards it were")
         return [{"do": "tally", "fx": fx, "count": self.all(self.filt(f))}] + self.run(sub, c)
     def borrow(self, p, sub, c):
         """Until end of turn, untapped and with haste."""
@@ -483,6 +492,8 @@ class Effects:
             e = {"do": "discard" if mode == "TgtChoose" else "discard_random"}
             if n != 1: e["n"] = n
             if mode == "Random":
+                # (inside "as" every number is the other player's)
+                if w != "you" and isinstance(n, str) and n != "x": raise Refuse("discard", "a number of yours, at random")
                 if w != "you": e = {"do": "as", "who": w, "fx": [e]}
             elif w != "you": e["who"] = w
             return [e]
@@ -541,7 +552,7 @@ class Effects:
             c.it = "many"
             return [{"do": "each_opp", "fx": self.maybe([{"do": "remove", "how": how, "to": "defending " + self.of_each(t)}], t)}]
         f = self.theirs(t["f"], c) or self.filt(t["f"])
-        inner = [{"do": "remove", "how": how, "to": "permanent" if f == "any" else f}]
+        inner = [{"do": "remove", "how": how, "to": "permanent" if f == "any" else "permanent you" if f == "you" else f}]   # ("you" alone is the player)
         fx = self.times(inner, t) if t["max"] != 1 else self.maybe(inner, t)
         c.it = "target"
         if t["max"] != 1: c.hole, c.each = inner, True
@@ -739,6 +750,7 @@ class Effects:
             p.need("Defined", "Self")
             return [{"do": "remove", "how": "sacrifice", "to": "self"}]
         f = self.all(self.filt(v))
+        if isinstance(n, str) and "#" in n and p.get("Optional") == "True": self.says("\"any number\" is all of them or none")
         return self.on_player(p, c, lambda w: [{"do": "sacrifice", **({"n": n} if n != 1 else {}), "f": f, "who": w}])
     def x_SacrificeAll(self, p, c):
         d = p.take("Defined")
@@ -767,12 +779,15 @@ class Effects:
         names = p.take("Choices").split(",")
         n, lo = p.take("CharmNum") or "1", p.take("MinCharmNum")
         lo = lo or n
-        of = []
+        of, needs = [], self.e.get("needs")
         for x in names:
             q = P(self.svars[x])
             of.append(self.chain(q, c.but()))
+            # (what one mode needs isn't what the whole needs: `wants_modes`)
+            self.e.pop("needs", None)
             # (counterspells have a window of their own, which looks at the whole spell)
             if "'do': 'counter'" in str(of[-1]): raise Refuse("modes", "one that counters")
+        if needs: self.e["needs"] = needs
         if (n, lo) == ("1", "1"): do = "choose"
         elif (n, lo) == ("2", "2") and len(of) > 2: do = "choose_two"
         elif lo == "1" and n == str(len(of)): do = "choose_any"
@@ -785,7 +800,8 @@ class Effects:
         t = self.target(p)
         d = p.take("Defined")
         if t and d in ("Self", "TriggeredCardLKICopy") and t["max"] == 1 and self.thing(d, c) == "self":
-            return [{"do": "fight_it", "f": self.filt(t["f"]), **({"may": True} if t["min"] == 0 else {})}]
+            # ("it" is what entered, died or was discarded in these: this creature is the one that fights)
+            return [{"do": "fight_it", "f": self.filt(t["f"]), **({"may": True} if t["min"] == 0 else {}), **({} if c.itself or c.event in ("", "act", "spell", "chapter") else {"self": True})}]
         raise Refuse("effect Fight", p.line)
     def x_GainControl(self, p, c):
         t = self.target(p)
@@ -828,6 +844,8 @@ class Effects:
         if t:
             if t["max"] != 1: raise Refuse("copy", p.line)
             of = self.filt(t["f"])
+            # ("you" alone is the player)
+            if of == "you": of = "permanent you"
         else:
             w = self.thing(p.take("Defined"), c)
             if w == "bearer": raise Refuse("copy", p.line)
@@ -1002,7 +1020,7 @@ class Effects:
         if self.word: return None
         if t: v, lo, hi = t["f"], t["min"], t["max"]
         else:
-            v, lo, hi = p.take("ChangeType"), 0, p.take("ChangeNum") or "1"
+            v, lo, hi = p.take("ChangeType"), int(p.get("Mandatory") == "True"), p.take("ChangeNum") or "1"
             if not hi.isdigit(): t = {"n": self.num(hi, c), "min": 0}; hi = "99"
             if self.players(d, c) != "you": return None
             hi = int(hi)
@@ -1016,7 +1034,7 @@ class Effects:
         if to == "Battlefield" and not mine and not mine_now: raise Refuse("from Graveyard to Battlefield", "under its owner's control")
         if own and to == "Battlefield": return self.revive(self.filt(re.sub(r"\+?(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)", "", v).replace(".+", ".").replace(".,", ",").rstrip("."), "graveyard"), "opps", t, hi, lo, tapped, ctr)
         f = self.filt(v, "graveyard")
-        if to == "Exile": return [{"do": "exile_from_graveyard", "f": f}] if hi == 1 and not mine and "Opp" not in v else None
+        if to == "Exile": return ([{"do": "exile_from_graveyard", "f": f}] if lo else [{"do": "may", "fx": [{"do": "exile_from_graveyard", "f": f}]}]) if hi == 1 and not mine and "Opp" not in v else None
         if to == "Battlefield" and not mine and "Opp" not in v and "Dont" not in v: return self.revive(f, "players", t, hi, lo, tapped, ctr)
         if not mine: return None
         if to == "Hand" and not ctr and hi == 1 and lo == 1 and t and re.search(r"Targeted|ParentTarget", self.rest_text(self.next_ or "")): c.it = "target"; return [{"do": "regrow", "f": f}]
@@ -1076,6 +1094,11 @@ class Effects:
             f = self.filt(who or "Creature")
             if m == "CantBlock": return [{"do": "no_block", "f": f}]
             return [{"do": "pump", "kw": kw, "to": "each " + f}]
-        if "ValidTgts" in p: return self.on_thing(p, c, lambda w: [{"do": "pump", "kw": kw, "to": w}], m == "CantBlock")
+        if "ValidTgts" in p:
+            also = []
+            # ("this and up to one other target creature")
+            if rem == "Self & Targeted" and p["ValidTgts"].startswith("Creature"): also = [{"do": "pump", "kw": kw}]; p["ValidTgts"] = p["ValidTgts"] if "Other" in p["ValidTgts"] else join_other(p["ValidTgts"])
+            elif rem not in (None, "Targeted"): raise Refuse("effect Effect", p.line)
+            return also + self.on_thing(p, c, lambda w: [{"do": "pump", "kw": kw, "to": w}], m == "CantBlock")
         w = self.thing(rem, c)
         return [{"do": "pump", "kw": kw, **({"to": w} if w != "self" else {})}]

@@ -27,12 +27,12 @@ import argparse, collections, json, os, pathlib, re, subprocess, sys, time, unic
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from from_forge import COLORS, KEYWORDS, Converter, Forge, Refuse, ROOT, braces, by_hand   # noqa: E402
+from forge_cards import NO_CARDS, refused   # noqa: E402
 from brackets import LANDS   # noqa: E402
 
 OUT = ROOT / "data/library"
 SOURCE = "converted from the card scripts of Forge (https://github.com/Card-Forge/forge, GPL-3.0) by tools/from_forge.py"
 NAMES = "names and banned cards from Forge (https://github.com/Card-Forge/forge, GPL-3.0); names in other worlds and pictures of tokens from Scryfall (https://scryfall.com)"
-NO_CARDS = {"Plane", "Phenomenon", "Scheme", "Vanguard", "Conspiracy", "Dungeon", "Emblem", "Ongoing"}
 EXTRA = re.compile(r"(?<!they )\btakes? (an|two|three|x) extra turn", re.I)
 # what the converter says -> a person's words
 WHY = [("double-faced", "it has two faces"), ("two halves", "it is two cards in one"), ("keyword Partner", "a kind of partner that the engine doesn't have"), ("keyword", "the engine doesn't have its keyword"),
@@ -51,11 +51,6 @@ WHY = [("double-faced", "it has two faces"), ("two halves", "it is two cards in 
 # what a mana rock or a mana creature costs besides its mana: it stays tapped, has to be paid for as it enters or later on, or needs something else on the table
 PRICE = re.compile(r"doesn't untap during|would enter|\bmana of any (one )?color among|^(At the beginning|When (?!you )|Whenever (?!you ))[^\n]*(\bsacrifice (it|this|[A-Z])|damage to you\b|you lose \d)", re.M)
 ZONES = ("Library", "Hand", "Graveyard", "Battlefield", "Exile")
-
-
-def refused():
-    """{card: why} of tools/refuse.json."""
-    return json.loads((ROOT / "tools/refuse.json").read_text(encoding="utf-8"))
 
 
 def key(name):
@@ -209,7 +204,7 @@ def make(root):
         except Exception as x: no[n] = Refuse("unexpected form", repr(x))
         else:
             pt = f'{o["power"]}/{o["toughness"]}' if "power" in o else ""
-            works[n] = [o["cost"], o["type"], pt, o["text"], col, ab, None if o["type"].startswith("Basic ") or not o["text"] else e]
+            works[n] = [o["cost"], o["type"], pt, o["text"], col, ab, None if o["type"].startswith("Basic ") or not o["text"] and not set(e) & {"adventure_half", "back"} else e]
             continue
         blanks[n] = (f, col, ab)
     # what the engine can't read after all

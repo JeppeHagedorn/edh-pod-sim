@@ -716,7 +716,7 @@ impl Game {
         of.get(k).map(|x| x.1)
     }
     pub fn aim_clone(&mut self, p: u8, card: CardId, f: &Filter) -> Option<CardId> {
-        self.aim_copied(p, card, |g| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == p && !g.bf[i].turned && g.fits_at(f, i, p, 0)).collect(), |g| g.pick_clone(p, card, f))
+        self.aim_copied(p, card, |g| (0..g.bf.len()).filter(|&i| !g.bf[i].turned && g.fits_at(f, i, p, 0)).collect(), |g| g.pick_clone(p, card, f))
     }
     pub fn aim_copy(&mut self, p: u8, mirror: CardId) -> Option<CardId> {
         self.aim_copied(p, mirror, |g| (0..g.bf.len()).filter(|&i| g.bf[i].types & CREATURE != 0).collect(), |g| g.pick_copy(p, mirror))
@@ -771,6 +771,20 @@ impl Game {
         let o: Vec<Pick> = free.iter().map(|&k| Pick::Text(names[k].clone())).collect();
         let k = self.choose(p, "Choose one", Some(about), &o, |g| hint(g).and_then(|h| free.iter().position(|&k| k == h)).unwrap_or(0));
         Some(free[k])
+    }
+    /// The modes that a person can't choose, as bits: they need a target and there is none (601.2c, 603.3c). None if that is all of them. The pilot
+    /// is asked about every mode as before: one that does nothing is seldom its best.
+    pub(crate) fn dead_modes(&self, p: u8, of: &[Vec<Fx>], c: &Ctx) -> u32 {
+        if !self.is_human(p) { return 0 }
+        // (a number that is only known as it happens decides: not looked at)
+        let told = |f: &Filter| f.0.iter().all(|f| f.more.as_ref().is_none_or(|m| m.by.is_empty()));
+        let dead = |fx: &Vec<Fx>| match fx.first() {
+            Some(Fx::Remove { to: Sel::Target(f), .. } | Fx::Damage { to: Sel::Target(f), .. } | Fx::Aim { f, may: false, .. } | Fx::AimTrick { f, .. } | Fx::FightIt { f, may: false, .. }) => told(f) && self.targets_of(f, p, c).is_empty(),
+            Some(Fx::Recover { f, .. } | Fx::Raise { f, .. }) => told(f) && !self.pl[p as usize].gy.iter().any(|&k| self.fits(f, &self.card_view(k, p), p, c.src.id)),
+            _ => false,
+        };
+        let out = of.iter().enumerate().filter(|x| dead(x.1)).fold(0, |a, (k, _)| a | 1 << k);
+        if out + 1 == 1 << of.len() { 0 } else { out }
     }
     /// `try_each` for whoever decides: the pilot tries every option on a copy, a person is asked (`show`: option k in the
     /// words of the page) and has what the pilot would do as the hint.

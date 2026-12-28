@@ -13,6 +13,10 @@ SCRIPTS = {
     "Test Check Land": "ManaCost:no cost\nTypes:Land\nR:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplaceWith$ T1\n"
                        "SVar:T1:DB$ Tap | ETB$ True | Defined$ Self | ConditionPresent$ Land.YouCtrl | ConditionCompare$ LE1\nA:AB$ Mana | Cost$ T | Produced$ G\n"
                        "Oracle:This land enters tapped unless you control two or more other lands.\\n{T}: Add {G}.",
+    "Test Your Turn": "ManaCost:1 U\nTypes:Instant\nS:Mode$ ReduceCost | ValidCard$ Card.Self | Type$ Spell | Amount$ 1 | PlayerTurn$ You | EffectZone$ All\nA:SP$ Tap | ValidTgts$ Creature\n"
+                      "Oracle:This spell costs {1} less to cast during your turn.\\nTap target creature.",
+    "Test Lord Of Others": "ManaCost:2 R\nTypes:Creature Goblin\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.Goblin+Other+YouCtrl | TriggerZones$ Battlefield | Execute$ D\n"
+                           "SVar:D:DB$ GainLife | LifeAmount$ X\nSVar:X:Count$Valid Creature.YouCtrl/Twice\nOracle:Whenever another Goblin you control dies, you gain 2 life for each creature you control.",
     "Test Bolt": "ManaCost:R\nTypes:Instant\nA:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3\nOracle:3 damage to any target.",
     "Test Path": "ManaCost:W\nTypes:Instant\nA:SP$ ChangeZone | ValidTgts$ Creature | Origin$ Battlefield | Destination$ Exile | SubAbility$ S\n"
                  "SVar:S:DB$ ChangeZone | Optional$ True | Origin$ Library | Destination$ Battlefield | DefinedPlayer$ TargetedController | ChangeType$ Land.Basic | ChangeNum$ 1 | Tapped$ True\n"
@@ -158,7 +162,7 @@ class Convert(unittest.TestCase):
             with self.subTest(n): self.refused(n, why)
     # ---- building blocks (tools/forge_blocks.py)
     def test_a_counter_of_any_creature_as_a_cost(self): self.assertEqual(self.entry("Test Far Counters")["act"], [{"plus_f": "creature you", "cost": "{1}", "do": [{"do": "draw"}]}])
-    def test_any_graveyard(self): self.assertEqual(self.entry("Test Any Graveyard")["spell"], [{"do": "revive", "f": "creature", "whose": "players", "may": True}])
+    def test_any_graveyard(self): self.assertEqual(self.entry("Test Any Graveyard")["spell"], [{"do": "revive", "f": "creature", "whose": "players"}])   # (Mandatory$: no "may")
     def test_stun(self): self.assertEqual(self.entry("Test Stun")["spell"], [{"do": "stun_target", "f": "creature"}])
     def test_evoke_and_echo(self):
         self.assertEqual(self.entry("Test Evoke"), {"trig": [{"on": "enter_self", "if": "x >= 1", "do": [{"do": "remove", "how": "sacrifice", "to": "self"}]}, {"on": "enter_self", "do": [{"do": "draw"}]}], "other": {"name": "evoke", "cost": "{U}"}})
@@ -210,7 +214,51 @@ class Convert(unittest.TestCase):
     def test_you_may_return_a_land(self): self.assertEqual(self.entry("Test Home")["trig"][0]["do"], [{"do": "may", "fx": [{"do": "return_land"}]}])
     def test_any_target_but_some(self): self.refused("Test Two Down", "target")
     def test_a_legendary_sorcery(self): self.assertEqual(self.entry("Test Legend")["needs"], "#creature legendary you | planeswalker legendary you >= 1")
+    def test_whose_turn_makes_it_cheaper(self): self.assertEqual(self.entry("Test Your Turn")["less_self"], "1 if your_turn")
     # ---- the checks themselves
+    def test_a_word_without_effect_is_found(self):
+        import forge_mutate as M
+        self.assertEqual({w for w, _ in M.inside("Creature.Goblin+Other+YouCtrl")}, {"-Goblin", "-Other", "-YouCtrl", "YouCtrl>OppCtrl"})
+        self.assertEqual(dict(M.inside("Creature.Goblin+Other,Artifact"))["-Goblin"], "Creature.Other,Artifact"); self.assertEqual(dict(M.inside("Creature,Artifact"))["-,Artifact"], "Creature")
+        self.assertEqual(dict(M.inside("Count$Valid Creature.YouCtrl/HalfUp"))["HalfUp>HalfDown"], "Count$Valid Creature.YouCtrl/HalfDown"); self.assertEqual(dict(M.inside("GE3")), {"+1": "GE4", "GE>GT": "GT3"})
+        # (what Forge shows of a cost is no part of it, and one of itself can't be two)
+        self.assertEqual({w for w, _ in M.inside("2 Sac<1/Creature.Other/another creature> Sac<1/CARDNAME>")}, {"+1", "-Other"})
+        self.assertEqual([w for w in M.silent(self.forge, "Test Lord Of Others")[0] if w[2].startswith("~")], [])
+        # a converter that overlooks "Other"
+        import from_forge as X
+        try:
+            was, X.PLAIN["Other"] = X.PLAIN["Other"], ""
+            self.assertIn(("ChangesZone", "ValidCard", "~-Other"), M.silent(self.forge, "Test Lord Of Others")[0])
+        finally: X.PLAIN["Other"] = was
+    def test_what_is_allowed_for_some_cards_only(self):
+        from forge_mutate import allowed
+        ok = {"Optional$ True": ["why", "Bear"], "~-Emblem": "x"}
+        self.assertEqual(allowed(("Dig", "Optional", "True"), ok, "Bear"), "why"); self.assertIsNone(allowed(("Dig", "Optional", "True"), ok, "Rat"))
+    def test_tokens_keep_the_names_of_the_library(self):
+        f = Forge(self.forge.root); f.named = {"Rat 1/1 old": {"type": "Creature Token — Rat", "pt": [1, 1]}}; f.called = {f.bare(t): n for n, t in f.named.items()}
+        self.assertEqual(f.called[f.bare({"pt": [1, 1], "type": "Creature Token — Rat", "note": "x"})], "Rat 1/1 old")
+    def test_the_exact_rules(self):
+        from forge_exact import exact
+        from forge_text import plain
+        ask = lambda text, e, script=None, given=(): set(exact("X", text, plain(text, "X"), e, list(given), script))
+        kill = lambda how, **k: {"act": [{"cost": "{1}{B}", "tap": True, "if": "#creature >= 1", "do": [{"do": "remove", "how": how, "to": "creature"}], **k}]}
+        text = "{1}{B}, {T}: Destroy target creature."; script = "Name:X\nA:AB$ Destroy | Cost$ 1 B T | ValidTgts$ Creature\n"
+        self.assertEqual(ask(text, kill("destroy"), script), set()); self.assertEqual(ask(text, kill("sacrifice"), script), {"verb"}); self.assertEqual(ask(text, kill("destroy", cost="{1}{R}"), script), {"mana cost"})
+        self.assertEqual(ask(text, kill("destroy", **{"if": None}), script), {"target"}); self.assertEqual(ask(text, kill("destroy", tap=False), script), {"price"})
+        self.assertEqual(ask("{T}: Add {G}{G}.", {"mana": [{"n": 2, "c": "G"}]}), set()); self.assertEqual(ask("{T}: Add {G}{G}.", {"mana": [{"n": 3, "c": "G"}]}), {"mana exactly"})
+        self.assertEqual(ask("{T}, Pay 1 life: Add {G}.", {"mana": [{"n": 1, "c": "G"}]}), {"mana exactly", "price"})
+        one = lambda *fx: {"spell": list(fx)}
+        self.assertEqual(ask("Put a -1/-1 counter on target creature.", one({"do": "counters", "n": 1, "to": "creature"})), {"sign of counters"}); self.assertEqual(ask("You gain 3 life.", one({"do": "life", "n": 4})), {"amount"})
+        self.assertEqual(ask("Each opponent loses 1 life.", one({"do": "lose_life", "n": 1, "who": "players"})), {"whom"}); self.assertEqual(ask("Search your library for a land card and put it onto the battlefield tapped.", one({"do": "search", "f": "land", "to": "battlefield"})), {"tapped"})
+        self.assertEqual(ask("At the beginning of your end step, draw a card.", {"trig": [{"on": "any_end", "do": [{"do": "draw"}]}]}), {"whose turn"}); self.assertEqual(ask("When X enters, draw a card.", {"trig": [{"on": "enter", "do": [{"do": "draw"}]}]}), {"shape"})
+        self.assertEqual(ask("You draw half your library, rounded up.", one({"do": "draw", "n": "half library"})), {"rounding"}); self.assertEqual(ask("Target creature gets +2/+1 until end of turn.", one({"do": "pump", "p": 2, "t": 2, "to": "creature"})), {"size"})
+        self.assertEqual(ask("{2}: Draw a card. Activate only as a sorcery.", {"act": [{"cost": "{2}", "do": [{"do": "draw"}]}]}), {"timing"}); self.assertEqual(ask("When X enters, you may destroy target artifact.", {"trig": [{"on": "enter_self", "do": [{"do": "remove", "how": "destroy", "to": "artifact"}]}]}), {"choice"})
+    def test_one_part_at_a_time(self):
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "forge_check"))
+        from run import parts_of, words_of
+        e = {"trig": [{"on": "die", "do": [{"do": "draw"}]}], "act": [{"do": []}, {"do": [1]}], "value": 2}
+        self.assertEqual([k for k, _ in parts_of(e)], ["trig[0]", "act[0]", "act[1]"]); self.assertEqual(parts_of(e)[0][1], {"act": e["act"], "value": 2}); self.assertEqual(parts_of(e)[1][1]["act"], [{"do": [1]}])
+        self.assertLessEqual({"do draw", "on die"}, words_of(e))
     def test_a_parameter_without_effect_is_found(self):
         from forge_mutate import silent, allowed
         found, n = silent(self.forge, "Test Dies")
@@ -235,6 +283,8 @@ class Convert(unittest.TestCase):
         self.assertEqual(compare(pod(a), forge(a, b))[0], "differs")
         # somebody said no, or an opponent chose: podsim doesn't have to have it
         self.assertEqual(compare(pod(a), {**forge(a, b), "out": {a: [1, 1], b: [1, 0]}})[0], "same")
+        # you said no, or took less: a person here has to be able to do that, too
+        self.assertEqual(compare(pod(a), {**forge(a, b), "out": {a: [3, 3, 0], b: [2, 0, 2]}})[0], "forced"); self.assertEqual(compare(pod(a, b), {**forge(a, b), "out": {a: [3, 3, 0], b: [2, 0, 2]}})[0], "same")
         # too few games in Forge to have seen all of it: no part of the result is new
         self.assertEqual(compare(pod(a, b, c), forge(a, c, n=9))[0], "thin"); self.assertEqual(compare(pod(a), forge())[0], "differs"); self.assertEqual(compare(pod(), forge())[0], "none")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})

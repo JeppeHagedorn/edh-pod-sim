@@ -32,17 +32,22 @@ import java.util.*;
 import java.util.function.Predicate;
 
 /** Plays one card in Forge (GPL-3.0, https://github.com/Card-Forge/forge) from a fixed position, many times, with every choice made at random.
- *  usage: Check POSITION < jobs     a job a line: card TAB scene TAB attached (0/1) TAB most samples (more than 200: thoroughly); the answer is a line of JSON.
+ *  usage: Check POSITION < jobs     a job a line: card TAB scene TAB attached (0/1) TAB most samples (more than 200: thoroughly) TAB position ("" or "bare", then ";" and further lines); the answer is a line of JSON.
  *  tools/forge_check/run.py builds and starts it, and compares with src/trial.rs, which plays the same scenes. */
 public class Check {
     /** Goes up when the same job can have other results than before: run.py then asks again. */
-    static final int VERSION = 2;
+    static final int VERSION = 3;
+    /** The same for the scenes in which one of several things is used or cast with nothing to aim at (use, twice, late, bare). */
+    static final int USES = 1;
+    /** And for cards that ask for life gained or lost. */
+    static final int LIFE = 1;
     static Random R = new Random(1);
     /** somebody said no to something, or did less than possible / an opponent had something to choose */
     static boolean declined, foe;
     /** the most that anybody could choose from: so many samples are needed */
     static int most;
     static List<GameEntity> raid = new ArrayList<>();
+    static List<Card> raiders = new ArrayList<>();
 
     /** A player who chooses at random. What isn't here is left to Forge's own pilot. */
     static class Rnd extends PlayerControllerAi {
@@ -199,6 +204,7 @@ public class Check {
 
     // ---- the position
     static List<String[]> place = new ArrayList<>();
+    static final Map<String, List<String[]>> PLACES = new HashMap<>();
     static final Map<String, IPaperCard> PAPER = new HashMap<>();
     static IPaperCard paper(String n) { return PAPER.computeIfAbsent(n, Check::look); }
     static IPaperCard look(String n) {
@@ -209,20 +215,24 @@ public class Check {
         return c; }
     static Card add(String n, Player p, ZoneType z) { Card c = Card.fromPaperCard(paper(n), p); c.setGameTimestamp(p.getGame().getNextTimestamp()); p.getZone(z).add(c); c.setSickness(false); c.setTurnInZone(1); return c; }
     static Game table() {
-        List<RegisteredPlayer> ps = new ArrayList<>(); for (int i = 0; i < 3; i++) ps.add(new RegisteredPlayer(new Deck()).setPlayer(new Lobby("p" + i)));
+        raiders.clear(); List<RegisteredPlayer> ps = new ArrayList<>(); for (int i = 0; i < 3; i++) ps.add(new RegisteredPlayer(new Deck()).setPlayer(new Lobby("p" + i)));
         GameRules r = new GameRules(GameType.Constructed); Game g = new Game(ps, r, new Match(r, ps, "check")); g.setAge(GameStage.Play);
         g.getPhaseHandler().devModeSet(PhaseType.MAIN1, g.getPlayers().get(0), 5); g.getPhaseHandler().onStackResolved();
         for (String[] l : place) {
             Player p = g.getPlayers().get(Integer.parseInt(l[0]));
-            if (l[1].equals("life")) { p.setLife(Integer.parseInt(l[2]), null); continue; }
+            if (l[1].equals("life")) { p.setLife(Integer.parseInt(l[2]), null); p.setLifeGainedThisTurn(0); p.setLifeLostThisTurn(0); continue; }
+            String flag = l.length > 3 ? l[3] : "";
             Card c = add(l[2], p, ZoneType.smartValueOf(l[1].substring(0, 1).toUpperCase() + l[1].substring(1)));
-            if (l.length > 3 && l[3].equals("tapped")) c.setTapped(true);
-            if (l.length > 3 && l[3].equals("+1")) c.setCounters(CounterEnumType.P1P1, 1);
+            if (flag.equals("top")) { p.getZone(ZoneType.Library).remove(c); p.getZone(ZoneType.Library).add(c, 0); }
+            if (flag.equals("tapped")) c.setTapped(true);
+            if (flag.equals("+1")) c.setCounters(CounterEnumType.P1P1, 1);
+            if (flag.equals("on")) c.attachToEntity(find(p, "Grizzly Bears"), null);
+            if (flag.equals("raid")) raiders.add(c);
         }
         g.getAction().checkStateEffects(true); g.getTriggerHandler().resetActiveTriggers(); g.getTriggerHandler().clearWaitingTriggers();
         g.copyLastState();
         return g; }
-    static void mana(Player p) { Card src = p.getCardsIn(ZoneType.Battlefield).get(0); for (byte b : new byte[]{1, 2, 4, 8, 16, 0}) for (int k = 0; k < 10; k++) p.getManaPool().addManaNoEvent(new Mana(b == 0 ? (byte) ManaAtom.COLORLESS : b, src, null, p)); }
+    static void mana(Player p) { p.getManaPool().resetPool(); Card src = p.getCardsIn(ZoneType.Battlefield).get(0); for (byte b : new byte[]{1, 2, 4, 8, 16, 0}) for (int k = 0; k < 10; k++) p.getManaPool().addManaNoEvent(new Mana(b == 0 ? (byte) ManaAtom.COLORLESS : b, src, null, p)); }
     static void settle(Game g) {
         for (int k = 0; k < 80 && !g.isGameOver(); k++) {
             g.getAction().checkStateEffects(true); g.getTriggerHandler().runWaitingTriggers(); g.getStack().addAllTriggeredAbilitiesToStack();
@@ -231,7 +241,7 @@ public class Check {
         }
         if (!g.isGameOver()) odd = "endless"; }
     static Card find(Player p, String n) { for (Card c : p.getCardsIn(ZoneType.Battlefield)) if (c.getName().equals(n)) return c; return null; }
-    static boolean play(Player p, List<SpellAbility> l) { if (l.isEmpty()) return false; SpellAbility sa = l.get(R.nextInt(l.size())); return PlaySpellAbility.playSpellAbility(p.getController(), p, sa); }
+    static boolean play(Player p, List<SpellAbility> l) { if (l.isEmpty()) return false; most = Math.max(most, 2 * l.size()); SpellAbility sa = l.get(R.nextInt(l.size())); return PlaySpellAbility.playSpellAbility(p.getController(), p, sa); }
     static List<SpellAbility> uses(Card c, Player p, Predicate<SpellAbility> ok) { List<SpellAbility> l = new ArrayList<>(); for (SpellAbility sa : c.getAllPossibleAbilities(p, true)) if (ok.test(sa)) l.add(sa); return l; }
     static void gone(Game g, Card c, boolean sacrificed) {
         CardZoneTable t = new CardZoneTable(g.getLastStateBattlefield(), g.getLastStateGraveyard()); Map<AbilityKey, Object> m = AbilityKey.newMap(); AbilityKey.addCardZoneTableParams(m, t);
@@ -241,11 +251,28 @@ public class Check {
 
     /** What happened, or null if there was nothing to do. */
     static String scene(String name, String scene, boolean worn) {
-        Game g = table(); Player me = g.getPlayers().get(0), a = g.getPlayers().get(1);
+        Game g = table(); Player me = g.getPlayers().get(0), a = g.getPlayers().get(1); String what = null;
+        // ("ally:Llanowar Elves": which card is cast)
+        if (scene.indexOf(':') > 0) { what = scene.substring(scene.indexOf(':') + 1); scene = scene.substring(0, scene.indexOf(':')); }
+        if (scene.equals("leaves")) {
+            mana(me); if (!cast(me, name)) return null; settle(g); String b = dump(g); Card c = find(me, name.split(" // ")[0]); g.copyLastState();
+            if (!g.isGameOver() && c != null) { gone(g, c, true); settle(g); b += "\n" + dump(g); }
+            return b;
+        }
+        if (scene.equals("after")) {
+            // a turn in which something has happened: a creature died, a land, a card and life came, two spells were cast
+            gone(g, find(me, "Bronze Sable"), false); settle(g); for (String n : new String[]{"Forest", "Divination", "Angel's Mercy"}) { mana(me); cast(me, n); settle(g); }
+            scene = "cast";
+        }
         if (scene.equals("cast") || scene.equals("hand")) {
-            Card c = add(name, me, ZoneType.Hand); mana(me); g.copyLastState();
-            if (!play(me, uses(c, me, s -> scene.equals("cast") == (s.isSpell() || s.isLandAbility() && c.isLand())))) return null;
+            Card c = add(name, me, ZoneType.Hand); mana(me); g.copyLastState(); boolean casts = scene.equals("cast");
+            if (!play(me, uses(c, me, s -> casts == (s.isSpell() || s.isLandAbility() && c.isLand())))) return null;
             settle(g);
+            return dump(g) + "\n" + over(g);
+        }
+        if (scene.equals("grave")) {
+            // it is in the graveyard: cast from there, or one of its abilities there
+            Card c = add(name, me, ZoneType.Graveyard); mana(me); g.getTriggerHandler().resetActiveTriggers(); g.copyLastState(); if (!play(me, uses(c, me, s -> !s.isManaAbility()))) return null; settle(g);
             return dump(g) + "\n" + over(g);
         }
         if (scene.equals("saga")) {
@@ -269,18 +296,23 @@ public class Check {
         switch (scene) {
             case "sit": break;
             case "use": { mana(me); if (!play(me, uses(c, me, s -> !s.isSpell() && !s.isLandAbility() && !s.isManaAbility()))) return null; break; }
+            // the same turn once more, and in somebody else's turn
+            case "twice": { mana(me); if (!play(me, uses(c, me, s -> !s.isSpell() && !s.isLandAbility() && !s.isManaAbility()))) return null; settle(g); if (g.isGameOver()) break; if (!c.isInPlay()) return null; c.setTapped(false); mana(me); g.copyLastState(); play(me, uses(c, me, s -> !s.isSpell() && !s.isLandAbility() && !s.isManaAbility())); break; }
+            case "late": { g.getPhaseHandler().devModeSet(PhaseType.MAIN1, a, 6); mana(me); if (!play(me, uses(c, me, s -> !s.isSpell() && !s.isLandAbility() && !s.isManaAbility()))) return null; break; }
+            case "wait": g.getPhaseHandler().devModeSet(PhaseType.MAIN1, a, 6); break;
             case "die": gone(g, c, true); break;
-            case "ally": mana(me); if (!cast(me, "Hill Giant")) return null; break;
+            case "ally": mana(me); if (!cast(me, what == null ? "Hill Giant" : what)) return null; break;
             case "sorcery": mana(me); if (!cast(me, "Divination")) return null; break;
             case "gain": mana(me); if (!cast(me, "Angel's Mercy")) return null; break;
-            case "land": if (!cast(me, "Forest")) return null; break;
-            case "allydies": gone(g, find(me, "Bronze Sable"), false); break;
+            case "land": if (!cast(me, what == null ? "Forest" : what)) return null; break;
+            case "allydies": gone(g, find(me, what == null ? "Bronze Sable" : what), false); break;
+            case "allysac": gone(g, find(me, what == null ? "Bronze Sable" : what), true); break;
             case "foedies": gone(g, find(a, "Hill Giant"), false); break;
             case "attack": {
                 for (Player q : g.getPlayers()) if (q != me) for (Card x : q.getCreaturesInPlay()) x.setTapped(true);
-                raid.clear(); for (String n : new String[]{"Grizzly Bears", "Wind Drake"}) raid.add(find(me, n)); if (c != null && c.isCreature()) raid.add(c);
+                raid.clear(); for (String n : new String[]{"Grizzly Bears", "Wind Drake"}) raid.add(find(me, n)); if (c != null && c.isCreature()) raid.add(c); raid.addAll(raiders);
                 g.getPhaseHandler().devAdvanceToPhase(PhaseType.MAIN2, () -> settle(g)); raid.clear(); break; }
-            case "foe": g.getPhaseHandler().devModeSet(PhaseType.MAIN1, a, 6); mana(a); if (!cast(a, "Craw Wurm")) return null; break;
+            case "foe": g.getPhaseHandler().devModeSet(PhaseType.MAIN1, a, 6); mana(a); if (!cast(a, what == null ? "Craw Wurm" : what)) return null; break;
             case "upkeep": case "theirs": {
                 Player last = scene.equals("upkeep") ? g.getPlayers().get(2) : me; g.getPhaseHandler().devModeSet(PhaseType.CLEANUP, last, 6);
                 g.getPhaseHandler().devAdvanceThroughTurnEnd(PhaseType.MAIN1, () -> settle(g)); settle(g); return dump(g); }
@@ -323,24 +355,25 @@ public class Check {
         PrintStream out = System.out; if (!LOUD) System.setOut(new PrintStream(OutputStream.nullOutputStream())); if (!LOUD) System.setErr(new PrintStream(OutputStream.nullOutputStream()));
         GuiBase.setInterface(new GuiDesktop());
         FModel.initialize(null, q -> { q.setPref(FPref.LOAD_CARD_SCRIPTS_LAZILY, true); q.setPref(FPref.UI_LANGUAGE, "en-US"); return null; });
-        for (String l : Files.readAllLines(Path.of(args[0]))) if (!l.startsWith("#") && !l.isBlank()) place.add(l.split("\\|"));
+        String part = ""; for (String l : Files.readAllLines(Path.of(args[0]))) if (l.startsWith("= ")) part = l.substring(2); else if (!l.startsWith("#") && !l.isBlank()) PLACES.computeIfAbsent(part, x -> new ArrayList<>()).add(l.split("\\|"));
         out.println("ready"); out.flush();
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, "UTF-8"));
         for (String l; (l = in.readLine()) != null; ) {
-            String[] j = l.split("\t"); int limit = Integer.parseInt(j[3]); most = 1;
-            // outcome -> [seen, seen without anybody declining or an opponent choosing]
+            String[] j = l.split("\t", -1), at = j[4].split(";"); int limit = Integer.parseInt(j[3]); most = 1;
+            place = new ArrayList<>(PLACES.get(at[0])); for (int k = 1; k < at.length; k++) place.add(at[k].split("\\|"));
+            // outcome -> [seen, seen without anybody declining or an opponent choosing, seen where only you declined]
             Map<String, int[]> seen = new TreeMap<>(); Map<String, Integer> bad = new TreeMap<>(); int n = 0, quiet = 0, none = 0; long t = System.nanoTime();
             for (; n < limit && quiet < (most < 2 ? limit > 200 ? 60 : 4 : Math.max(10 + 2 * most, 8 + 2 * seen.size()) * (limit > 200 ? 6 : 1)); n++) {
                 long seed = (j[0] + j[1]).hashCode() * 31L + n; seed = seed * 0x9E3779B97F4A7C15L; seed ^= seed >>> 29; R = new Random(seed); MyRandom.setRandom(new Random(seed)); declined = foe = false; odd = null; String s = null;
                 try { s = scene(j[0], j[1], j[2].equals("1")); } catch (Throwable x) { StackTraceElement[] st = x.getStackTrace(); odd = x + (st.length > 0 ? " at " + st[0] : ""); if (LOUD) x.printStackTrace(); }
                 if (odd != null) { bad.merge(odd, 1, Integer::sum); quiet++; continue; }
                 if (s == null) { none++; quiet++; continue; }
-                int[] k = seen.get(s); if (k == null) { seen.put(s, k = new int[2]); quiet = 0; } else quiet++;
-                k[0]++; if (!declined && !foe) k[1]++;
+                int[] k = seen.get(s); if (k == null) { seen.put(s, k = new int[3]); quiet = 0; } else quiet++;
+                k[0]++; if (!declined && !foe) k[1]++; if (declined && !foe) k[2]++;
             }
-            StringBuilder b = new StringBuilder("{\"card\":" + quote(j[0]) + ",\"scene\":" + quote(j[1]) + ",\"n\":" + n + ",\"none\":" + none + ",\"ms\":" + (System.nanoTime() - t) / 1000000 + ",\"full\":" + (n < most) + ",\"bad\":{");
+            StringBuilder b = new StringBuilder("{\"card\":" + quote(j[0]) + ",\"scene\":" + quote(j[1]) + ",\"at\":" + quote(j[4]) + ",\"n\":" + n + ",\"none\":" + none + ",\"ms\":" + (System.nanoTime() - t) / 1000000 + ",\"full\":" + (n < most) + ",\"bad\":{");
             String c = ""; for (var e : bad.entrySet()) { b.append(c).append(quote(e.getKey())).append(':').append(e.getValue()); c = ","; }
-            b.append("},\"out\":{"); c = ""; for (var e : seen.entrySet()) { b.append(c).append(quote(e.getKey())).append(":[").append(e.getValue()[0]).append(',').append(e.getValue()[1]).append(']'); c = ","; }
+            b.append("},\"out\":{"); c = ""; for (var e : seen.entrySet()) { b.append(c).append(quote(e.getKey())).append(":[").append(e.getValue()[0]).append(',').append(e.getValue()[1]).append(',').append(e.getValue()[2]).append(']'); c = ","; }
             out.println(b.append("}}")); out.flush();
         }
         System.exit(0);

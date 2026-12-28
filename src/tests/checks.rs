@@ -88,3 +88,180 @@ fn you_may_return_a_creature() {
     }
     assert!((1..40).contains(&kept));
 }
+/// Any creature on the battlefield is an opponent's, too, for a pilot and for a person.
+#[test]
+fn a_clone_of_somebody_elses_creature() {
+    let mut t = B::new();
+    t.put(1, "Shivan Dragon");
+    t.enters(0, "Clone");
+    assert_eq!(t.n(0, "Shivan Dragon"), 1);
+    let mut seen = [false; 2];
+    for seed in 0..40 {
+        let mut t = B::new();
+        t.put(0, "Runeclaw Bear");
+        t.put(1, "Shivan Dragon");
+        person(&mut t, seed);
+        t.enters(0, "Clone");
+        seen[0] |= t.n(0, "Runeclaw Bear") == 2;
+        seen[1] |= t.n(0, "Shivan Dragon") == 1;
+    }
+    assert_eq!(seen, [true; 2]);
+}
+/// One mode, each with a target: without any the spell can't be cast, and a person isn't offered a mode that has none.
+#[test]
+fn modes_without_a_target() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 4);
+    t.hand("Active Volcano");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    t.lands(1, "Island", 1);
+    assert!(t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    for seed in 0..12 {
+        let mut t = B::new();
+        t.lands(0, "Mountain", 4);
+        t.lands(1, "Island", 1);
+        person(&mut t, seed);
+        // (an Island isn't blue: only the second mode is there)
+        t.cast("Active Volcano", 0);
+        assert_eq!(t.n(1, "Island"), 0);
+    }
+}
+#[test]
+fn a_fight_of_an_ability_needs_both_creatures() {
+    let mut t = B::new();
+    t.lands(0, "Forest", 2);
+    let k = t.put(0, "Ulvenwald Tracker");
+    assert!(!t.0.legal(0, Action::Ability(k, 0, 0)));
+    t.put(1, "Runeclaw Bear");
+    assert!(t.0.legal(0, Action::Ability(k, 0, 0)));
+}
+/// She and up to one other target creature: she can't be blocked, whatever is chosen.
+#[test]
+fn this_and_another_target() {
+    let mut t = B::new();
+    let m = t.enters(0, "Martha Jones");
+    let clue = t.0.bf.iter().find(|x| x.ctrl == 0 && x.id != m).unwrap().id;
+    assert_eq!(t.at(m).kw & UNBLOCKABLE, 0);
+    t.sac(clue);
+    assert_ne!(t.at(m).kw & UNBLOCKABLE, 0);
+}
+/// Damage to what is known already (it, the source, the bearer) is dealt, by pilots, too.
+#[test]
+fn damage_that_isnt_aimed() {
+    let mut t = B::new();
+    t.put(0, "Caltrops");
+    let b = t.put(1, "Goblin Piker");
+    t.0.active = 1;
+    t.hit(&[(b, 0)]);
+    assert!(!t.there(b), "1 damage to each creature that attacks");
+}
+/// A price for a card that was just drawn, and at no other time.
+#[test]
+fn a_miracle_only_as_it_is_drawn() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 1);
+    t.lands(0, "Island", 1);
+    t.hand("Temporal Mastery");
+    assert!((0..4).all(|x| !t.0.legal(0, Action::Cast(From::Hand(0), x))), "{{5}}{{U}}{{U}}, not {{1}}{{U}}");
+}
+#[test]
+fn a_permanent_of_yours_goes_back() {
+    let mut t = B::new();
+    t.lands(0, "Island", 1);
+    t.put(0, "Runeclaw Bear");
+    t.cast("Rescue", 0);
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+}
+#[test]
+fn noncombat_damage_is_not_combat_damage() {
+    let mut t = B::new();
+    let k = t.put(0, "Chandra's Spitfire");
+    t.hit(&[(k, 1)]);
+    assert_eq!(t.pt(k), (1, 3));
+    let v = t.0.view(t.0.idx(k).unwrap());
+    t.0.dmg_player(1, 1, &v, false);
+    t.0.settle();
+    assert_eq!(t.pt(k), (4, 3));
+}
+/// A mana value less than or equal to its power: the power of what asks, also for cards in a graveyard.
+#[test]
+fn a_filter_with_the_power_of_its_source() {
+    let mut t = B::new();
+    let k = t.put(0, "Carmen, Cruel Skymarcher");
+    t.grave(0, "Runeclaw Bear");
+    t.grave(0, "Shivan Dragon");
+    t.hit(&[(k, 1)]);
+    assert_eq!((t.n(0, "Runeclaw Bear"), t.n(0, "Shivan Dragon")), (1, 0));
+}
+/// A multikicker of colours only, what was spent on a spell as it is cast, the owner of what has gone.
+#[test]
+fn kicks_with_colours_only_and_what_was_spent() {
+    let mut t = B::new();
+    t.lands(0, "Plains", 6);
+    t.hand("Lightkeeper of Emeria");
+    assert!(t.0.legal(0, Action::Cast(From::Hand(0), 2)));
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 3)));
+    let had = t.0.pl[0].life;
+    t.cast("Lightkeeper of Emeria", 2);
+    assert_eq!(t.0.pl[0].life, had + 4);
+    let mut t = B::new();
+    for l in ["Swamp", "Mountain", "Forest"] { t.lands(0, l, 2) }
+    t.cast("Prossh, Skyraider of Kher", 0);
+    assert_eq!(t.tokens(0, "Kobold"), 6);
+    let mut t = B::new();
+    t.lands(0, "Plains", 4);
+    t.put(1, "Runeclaw Bear");
+    let had = t.0.pl[1].life;
+    t.cast("Misfortune's Gain", 0);
+    assert_eq!(t.0.pl[1].life, had + 4);
+}
+/// Counters by what it cost or by the others that are there; ascend on a sorcery; modified creatures in a static; how often an ability has resolved.
+#[test]
+fn numbers_at_the_right_time() {
+    let mut t = B::new();
+    t.lands(0, "Forest", 3);
+    t.cast("The Spike Cactus", 0);
+    assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 0 && m.counters == 3).count(), 1);
+    let mut t = B::new();
+    t.put(0, "Isamaru, Hound of Konda");
+    let v = t.enters(0, "Hamlet Vanguard");
+    assert_eq!(t.at(v).counters, 0, "no other Human");
+    let mut t = B::new();
+    t.lands(0, "Plains", 9);
+    let b = t.put(0, "Runeclaw Bear");
+    t.cast("Pride of Conquerors", 0);
+    assert_eq!(t.pt(b), (4, 4));
+    let mut t = B::new();
+    let (b, u) = (t.put(0, "Runeclaw Bear"), t.put(0, "Upriser Renegade"));
+    let i = t.0.idx(b).unwrap();
+    t.0.bf[i].counters = 1;
+    t.0.refresh();
+    assert_eq!(t.pt(u).0, 3);
+    let mut t = B::new();
+    t.lands(0, "Forest", 4);
+    let (b, k) = (t.put(0, "Runeclaw Bear"), t.put(0, "Bronze Cudgels"));
+    let i = t.0.idx(k).unwrap();
+    t.0.bf[i].attached = b;
+    t.0.refresh();
+    t.act(k, 0, 0);
+    t.act(k, 0, 0);
+    assert_eq!(t.pt(b).0, 5, "+1, then +2");
+    let mut t = B::new();
+    let l = t.put(0, "Isamaru, Hound of Konda");
+    t.put(0, "Heroes' Podium");
+    assert_eq!(t.pt(l), (2, 2), "no other legendary creature");
+}
+/// Whenever another creature enters, this fights: not the one that entered. Up to one target: without one the rest happens.
+#[test]
+fn who_fights_and_none_of_up_to_one() {
+    let mut t = B::new();
+    let m = t.put(0, "Thorn Mammoth");
+    let foe = t.put(1, "Fugitive Wizard");
+    let b = t.enters(0, "Isamaru, Hound of Konda");
+    assert!(!t.there(foe));
+    assert_eq!((t.at(m).dmg, t.at(b).dmg), (1, 0));
+    let mut t = B::new();
+    t.lands(0, "Plains", 3);
+    t.cast("Of Herbs and Stewed Rabbit", 0);
+    assert_eq!(t.n(0, "Food"), 1);
+}

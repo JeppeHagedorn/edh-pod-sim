@@ -156,6 +156,7 @@ pub struct Cost {
     /// energy ("{E}{E}", "{8E}"); `ex`: and X more ("{XE}")
     pub e: u8,
     pub ex: bool,
+    // --- tally
 }
 pub const COLORS: [char; 5] = ['W', 'U', 'B', 'R', 'G'];
 impl TryFrom<String> for Cost {
@@ -257,6 +258,7 @@ pub struct F {
     // --- axonil
     /// has a colour of its controller's commander (what a Heraldic Banner names)
     pub led_color: bool,
+    // --- sets
 }
 /// What few filters ask for (each alternative of such a filter is checked by itself).
 #[derive(Clone, Debug, Default)]
@@ -339,6 +341,7 @@ fn parse_f(s: &str) -> Result<F, String> {
         if let Some(b) = non.and_then(type_bit) { f.not_types |= b; continue }
         if let Some(b) = non.and_then(keyword) { f.not_kw |= b; continue }
         match t {
+            // --- sets
             "any" | "permanent" => {}
             "you" => f.who = Who::You,
             "opp" => f.who = Who::Opp,
@@ -1022,6 +1025,8 @@ pub enum Sel {
     Blocker,
     /// what the source is attached to
     Bearer,
+    // --- sets
+    // --- moves
 }
 impl Default for Sel {
     fn default() -> Self {
@@ -1033,6 +1038,8 @@ impl TryFrom<String> for Sel {
     fn try_from(s: String) -> Result<Sel, String> {
         if let Some(r) = s.strip_prefix("each ") { return Ok(Sel::Each(r.to_string().try_into()?)) }
         if let Some(r) = s.strip_prefix("defending ") { return Ok(Sel::Defending(r.to_string().try_into()?)) }
+        // --- sets
+        // --- moves
         Ok(match s.as_str() {
             "any_target" => Sel::AnyTarget, "self" => Sel::Src, "it" => Sel::It, "opps" => Sel::Opps,
             "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer,
@@ -1809,7 +1816,7 @@ pub enum Fx {
     /// reveal until a creature card: it enters tapped and attacking, the rest go to the bottom
     RevealAttacking,
     /// "it" fights a target (`may`: or none)
-    FightIt { f: Filter, #[serde(default)] may: bool },
+    FightIt { f: Filter, #[serde(default)] may: bool, #[serde(default, rename = "self")] own: bool },
     /// reveal the top n: a land enters tapped, the rest go to the graveyard
     SpillLand { n: i32 },
     /// an opponent of your choice may put n +1/+1 counters on the source; if not, the rest
@@ -2286,6 +2293,7 @@ pub struct Trig {
     /// "one or more": what happens again before this one resolves is part of it
     #[serde(default)]
     pub batch: bool,
+    // --- events
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -2343,6 +2351,8 @@ pub struct Act {
     /// sac_f is exiled instead / discard X cards
     pub sac_exile: bool,
     pub discard_x: bool,
+    // --- moves (targets that are chosen before the cost)
+    // --- tally
     // --- sephiroth
     /// +1/+1 counters removed from it / a counter of any kind removed from a permanent you control
     pub plus: i32,
@@ -2435,6 +2445,7 @@ pub struct Static {
     pub every: bool,
     #[serde(skip)]
     pub type_bits: u8,
+    // --- lasting
 }
 /// Matching permanents (spells, for `cast_self`) of its controller or whoever `f` says have these triggers.
 #[derive(Clone, Debug, Deserialize)]
@@ -4072,7 +4083,8 @@ impl Db {
         if r.station.is_some() { r.act.push(Act { station: true, sorcery: true, fx: vec![Fx::Charge { n: Num::ItPower }], ..Act::default() }) }
         // loyalty abilities: only when their controller could cast a sorcery (606.3)
         for a in r.act.iter_mut().filter(|a| a.loyalty.is_some()) { a.sorcery = true }
-        if let Some(k) = &r.multikicker { cost.x += k.g }
+        // (one that has only colours: `spell_cost` takes the generic mana off again)
+        if let Some(k) = &r.multikicker { cost.x += k.g.max(1) }
         let (left, right) = ty.split_once(" — ").unwrap_or((ty, ""));
         let types = left.split(' ').filter_map(|w| type_bit(&w.to_lowercase())).fold(0, |a, b| a | b);
         let mut subs = 0;

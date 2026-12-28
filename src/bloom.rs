@@ -135,6 +135,10 @@ impl Game {
         }
         first.unwrap()
     }
+    /// An instant or a sorcery with ascend: as it resolves, before anything else it does.
+    pub(super) fn ascends(&mut self, p: u8) {
+        if !self.pl[p as usize].blessed && self.bf.iter().filter(|m| m.ctrl == p).count() >= 10 { self.pl[p as usize].blessed = true; say!(self, "    {} has the city's blessing", self.name(p)) }
+    }
     /// The city's blessing, and control that lasts as long as something else does. True: something changed.
     pub(super) fn bloom_state(&mut self) -> bool {
         for p in 0..self.pl.len() as u8 {

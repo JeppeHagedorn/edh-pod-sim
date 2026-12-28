@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 """Does the entry of a converted card say what its text says? Compares words and numbers of the two, over the whole library: every number, "another", "nontoken",
-whose permanents, "up to", "each", "once each turn", zones, durations, colours, types. A difference is a question, not yet a mistake: read the card.
+whose permanents, "up to", "each", "once each turn", zones, durations, colours, types; and exactly (tools/forge_exact.py): costs in mana with their colours, how much
+mana is made, prices, verbs, amounts, sizes, whose turn, timing, targets that have to be there. A difference is a question, not yet a mistake: read the card.
 
-  python3 tools/forge_text.py --forge DIR              what isn't known yet (about half a minute); an error if there is any
+  python3 tools/forge_text.py --forge DIR              what isn't known yet (about a minute); an error if there is any
+  python3 tools/forge_text.py --forge DIR --new [C]    only cards that are new, or have another entry, since commit C (HEAD): after each new part
   python3 tools/forge_text.py --forge DIR "Card" ...   these cards, known or not
   python3 tools/forge_text.py --forge DIR --rule NAME  every card that this rule names, with its text and entry
   python3 tools/forge_text.py --forge DIR --count      how many each rule names
   python3 tools/forge_text.py --forge DIR --accept     puts what is there now on the list of known ones (after reading it!)
 
-tools/forge_text_known.json: {rule: [cards]}. What is on it has been looked at, or stood in the library before this check was made.
+tools/forge_text_known.json: {rule: {card: fingerprint of its entry}}. What is on it has been looked at, or stood in the library before this check was made. When the
+entry changes, the question is asked again.
 """
-import argparse, collections, json, os, pathlib, re, sys
+import argparse, collections, json, multiprocessing, os, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import from_forge as X   # noqa: E402
-from forge_mutate import cards   # noqa: E402
+import forge_cards         # noqa: E402
+import forge_exact         # noqa: E402
 
 KNOWN = pathlib.Path(__file__).with_name("forge_text_known.json")
 WORDS = dict(zip("one two three four five six seven eight nine ten eleven twelve thirteen fifteen twenty".split(), [*range(1, 14), 15, 20]))
@@ -138,7 +142,7 @@ def questions(name, text, e, tokens, faces=()):
     said, has = numbers_in_text(t), numbers_in_entry(e, tokens)
     # (two targets can be two effects, one after the other; "your second card", "power 2 or less", dice that begin at 10)
     many = max((s.count(w) for w in ('"aim', '"remove"', '"damage"', '"counters"', '"tap"', '"regrow"', '"revive"', '"pump"', '"mana"')), default=0)
-    has |= {int(a) + int(b) for a, b in re.findall(r"(\d+) \+ (\d+) if ", s)} | ({4} if "delirium" in s else set()) | {n + 1 for n in has if "keep_for" not in s and "<=" in s} | {int(n) for n in re.findall(r"\{(\d+)E\}", s)}
+    has |= {int(a) + int(b) for a, b in re.findall(r"(\d+) \+ (\d+) if ", s)} | ({4} if "delirium" in s else set()) | {int(n) + 1 for n in re.findall(r"<= (\d+)", s) if "keep_for" not in s} | {int(n) for n in re.findall(r"\{(\d+)E\}", s)}
     if "keep_for" in s or '"add_mana"' in s: many = max(many, 5)
     if '"roll' in s: has |= {n - 1 for n in has} | {20}
     if (m := {n for n in said - has if n > 1 and n > many and not (n == 2 and re.search(r"second_|evade_small", s)) and not re.search(rf"\b{n}/{n}\b", s)}): out["number in the text only"] = sorted(m)
@@ -162,28 +166,69 @@ def mana(text, e):
     return out
 
 
+def facts(forge, c, tokens=None):
+    """(entry with its faces, facts, the whole text, {rule: what}) of a card as the converter has it now."""
+    script = forge.script(c); e, o = forge.convert(c); tokens = tokens or forge.new | {k: v for k, v in forge.have.items() if "Card" not in v}
+    text = o["text"] + "".join("\n" + v.split(":", 1)[1].replace("\\n", "\n") for v in re.findall(r"^Oracle:.*$", script, re.M)[1:])
+    return e, o, text, ask(c, text, e, tokens, script)
+
+
+def ask(c, text, e, tokens, script):
+    """Both kinds of rules: words that have to be on both sides, and the exact ones of tools/forge_exact.py."""
+    if not text: return {}
+    faces = re.findall(r"^Name:(.*)$", script, re.M)[1:]; used, seen = [], set()
+    def walk(x):
+        if isinstance(x, dict): [walk(v) for v in x.values()]
+        elif isinstance(x, list): [walk(v) for v in x]
+        elif isinstance(x, str) and x in tokens and x not in seen: seen.add(x); used.append(tokens[x]); walk(tokens[x])
+    walk(e)
+    return questions(c, text, e, tokens, faces) | forge_exact.exact(c, text, plain(text, c), {**e, "faces": [tokens[f] for f in faces if f in tokens]}, used, script)
+
+
+FORGE = None
+
+
+def work(x):
+    global FORGE
+    root, names = x; FORGE = FORGE or X.Forge(root); out = []
+    for c in names:
+        try: out.append((c, facts(FORGE, c)))
+        except X.Refuse as w: out.append((c, str(w))); continue
+        # the tokens that it makes, by what stands on them
+        while FORGE.said:
+            n, t = FORGE.said.popitem(); d = FORGE.new.get(n)
+            e = {k: v for k, v in (d or {}).items() if k not in ("type", "pt", "colors")}
+            if t and d: out.append((f"token: {n}", (e, {"type": d["type"], "text": t}, t, ask("this token", t, e, FORGE.new, ""))))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cards", nargs="*"); ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--rule"); ap.add_argument("--count", action="store_true"); ap.add_argument("--accept", action="store_true"); ap.add_argument("--n", type=int, default=30)
+    ap.add_argument("cards", nargs="*"); ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--rule"); ap.add_argument("--count", action="store_true"); ap.add_argument("--accept", action="store_true"); ap.add_argument("--n", type=int, default=30); ap.add_argument("--jobs", type=int, default=2); forge_cards.options(ap)
     a = ap.parse_args(); forge = X.Forge(a.forge or "."); known = json.loads(KNOWN.read_text(encoding="utf-8")) if KNOWN.exists() else {}
-    found, kept = collections.defaultdict(dict), {}
-    for c in a.cards or cards(forge):
-        try: e, o = forge.convert(c)
-        except X.Refuse as x:
-            if a.cards: print(f"{c}: {x}")
+    found, kept, n0 = collections.defaultdict(dict), {}, 0
+    names = a.cards or forge_cards.cards(forge, a.new); some = [(a.forge or ".", names[k:k + 200]) for k in range(0, len(names), 200)]
+    with multiprocessing.Pool(min(a.jobs, len(some)) or 1) as pool: res = [x for l in pool.imap(work, some) for x in l]
+    for c, r in dict(res).items():
+        if isinstance(r, str):
+            if a.cards: print(f"{c}: {r}")
             continue
-        text = o["text"] + "".join("\n" + v.split(":", 1)[1].replace("\\n", "\n") for v in re.findall(r"^Oracle:.*$", forge.script(c), re.M)[1:])
-        faces = [n for n in re.findall(r"^Name:(.*)$", forge.script(c), re.M)[1:]]; kept[c] = (o, {**e, **{f: forge.new[f] for f in faces if f in forge.new}}, text)
-        for r, w in questions(c, text, e, forge.new | {k: v for k, v in forge.have.items() if "Card" not in v}, faces).items(): found[r][c] = w
+        e, o, text, q = r; n0 += not c.startswith("token: ")
+        if q: kept[c] = (o, e, text)
+        for r, w in q.items(): found[r][c] = w
     if a.accept:
-        KNOWN.write_text("{\n" + ",\n".join(f"{json.dumps(r)}: {json.dumps(sorted(l), ensure_ascii=False)}" for r, l in sorted(found.items())) + "\n}\n", encoding="utf-8"); print(sum(map(len, found.values())), "accepted"); return 0
-    new = {r: {c: w for c, w in l.items() if a.cards or a.rule or c not in known.get(r, ())} for r, l in found.items() if not a.rule or r == a.rule}
+        # (what isn't looked at now stays as it was)
+        for r in {*known, *found}:
+            keep = {c: v for c, v in known.get(r, {}).items() if a.new and c not in kept}; known[r] = keep | {c: forge_cards.print_of(kept[c][1]) for c in found.get(r, ())}
+        KNOWN.write_text("{\n" + ",\n".join(f"{json.dumps(r)}: {json.dumps(dict(sorted(l.items())), ensure_ascii=False)}" for r, l in sorted(known.items()) if l) + "\n}\n", encoding="utf-8"); print(sum(map(len, found.values())), "accepted"); return 0
+    # (what was settled holds for the entry that was looked at, not for a later one)
+    new = {r: {c: w for c, w in l.items() if a.cards or a.rule or known.get(r, {}).get(c) != forge_cards.print_of(kept[c][1])} for r, l in found.items() if not a.rule or r == a.rule}
     n = sum(map(len, new.values()))
     if a.count: [print(f"{len(l):5} {len(new.get(r, ())):5} new  {r}   ({'; '.join(list(l)[:3])})") for r, l in sorted(found.items(), key=lambda x: -len(x[1]))]
     else:
         for r, l in new.items():
             for c, w in list(l.items())[: None if a.cards else a.n]: o, e, text = kept[c]; print(f"[{r}: {w}] {c} | {o['type']} | {plain(text, c)}".replace("\n", " // ") + f"\n      {json.dumps(e, ensure_ascii=False)}")
-    print(f"{len(kept)} cards, {n} questions{'' if a.cards or a.rule else ' that are not known'} in {sum(bool(l) for l in new.values())} rules")
+    print(f"{n0} cards, {n} questions{'' if a.cards or a.rule else ' that are not known'} in {sum(bool(l) for l in new.values())} rules")
     return bool(n) and not a.cards
 
 

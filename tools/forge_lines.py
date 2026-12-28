@@ -2,7 +2,7 @@
 See tools/from_forge.py; what an ability does is in tools/forge_effects.py."""
 import re
 
-from from_forge import P, Num, Refuse, Ctx, KEYWORDS, TYPES, PLAIN, payable, braces, join, COLORS
+from from_forge import P, Num, Refuse, Ctx, KEYWORDS, TYPES, PLAIN, payable, braces, hues, join, COLORS
 from forge_worth import worth
 
 BASICS = dict(Plains="W", Island="U", Swamp="B", Mountain="R", Forest="G")
@@ -64,7 +64,7 @@ class Lines:
         if not token and not any(t in TYPES for t in self.types): raise Refuse("card type", self.head["Types"])
         if self.is_("Battle") or self.is_("World"): raise Refuse("card type", self.head["Types"])
         if "Colors" in self.head and not token and self.head.get("ManaCost", "no cost") != "no cost": raise Refuse("colour indicator")
-        if "Colors" in self.head and not token: e["colors"] = "".join(COLORS[x] for x in self.head["Colors"].replace(" ", "").split(",") if x in COLORS)
+        if "Colors" in self.head and not token: e["colors"] = hues(self.head["Colors"])
         if not token: payable(braces(self.head.get("ManaCost", ""))); self.free_x(braces(self.head.get("ManaCost", "")), "the card's cost")
         if "PT" in self.head and not re.fullmatch(r"\d+/\d+", self.head["PT"]):
             if token: raise Refuse("token of varying size", self.head["PT"])
@@ -151,7 +151,7 @@ class Lines:
             mv = sum(int(x) if x.isdigit() else 1 for x in self.head["ManaCost"].replace("no cost", "0").split())
             self.acts.append({"cost": self.mana_cost(a[0], l), "zone": "hand", "sorcery": True, "do": [{"do": "tutor", "f": f"mv>={mv} mv<={mv}"}]})
         elif w == "Overload": self.over = self.mana_cost(a[0], l)
-        elif w == "Miracle": self.trigs.append({"on": "miracle", "do": [{"do": "miracle"}]}); self.one("other", {"name": "miracle", "cost": self.mana_cost(a[0], l)})
+        elif w == "Miracle": self.trigs.append({"on": "miracle", "do": [{"do": "miracle"}]}); self.one("other", {"name": "miracle", "cost": self.mana_cost(a[0], l), "if": "miracle"})
         elif w in ("Morph", "Megamorph") and self.is_("Creature"):
             if w == "Megamorph": raise Refuse("keyword Megamorph", l)
             self.one("morph", ["Morphed 2/2", self.mana_cost(a[0], l)]); self.one("other", {"name": "face down", "cost": "{3}"})
@@ -364,6 +364,7 @@ class Lines:
         g = p.take("AddPower"), p.take("AddToughness")
         c = Ctx("static", itself=True)
         for k, v in zip("pt", g):
+            if v and v.startswith("Affected"): e[k] = self.of_each_affected(v, aff); continue
             if v and self.num(v, c) != 0: e[k] = self.num(v, c)
         if "SetPower" in p and "SetToughness" in p:
             a, b = p.take("SetPower"), p.take("SetToughness")
@@ -477,7 +478,7 @@ class Lines:
         p.need("ValidSA", "Spell")
         cond = self.conds(p)
         z = p.take("EffectZone")
-        if v == "Card.Self" and cond: self.one("flash_if", cond); return
+        if v == "Card.Self" and cond and who in (None, "You"): self.one("flash_if", cond); return
         if who != "You" or cond or z not in (None, "Battlefield"): raise Refuse("static CastWithFlash", p.line)
         self.one("give_flash", self.filt(v, stack=True))
     def s_CantGainLife(self, p): raise Refuse("static CantGainLife", p.line)
@@ -584,9 +585,11 @@ class Lines:
             if fx[0]["do"] == "attach_to_it" and e.get("f") and "you" not in e["f"].split(): e["f"] += " you"; self.says("never goes to an opponent's creature")
             if e not in self.trigs: self.trigs.append(e)
     def there(self, v, do):
-        """There is something to target (None: a number that is known only as the ability resolves decides what)."""
+        """There is something to target. A number that is known only later (X, what the event brings) isn't looked at: there has to be one of the kind at least."""
         c = self.there_(v, do)
-        return None if "{" in c else c
+        if not re.search(r"\{[^}]*(\bx\b|amount|charge|counters|it\.|that_|src\.)", c): return c
+        head, _, f = c.removesuffix(" >= 1").partition("#")
+        return f"{head}#" + " | ".join(" ".join(w for w in x.split() if "{" not in w or "x" not in re.findall(r"\w+", w) and not re.search(r"amount|charge|counters|it\.|that_|src\.", w)) or "any" for x in f.split(" | ")) + " >= 1"
     def there_(self, v, do):
         if do == "revive":
             own, opp = "YouOwn" in v or "YouCtrl" in v, re.search(r"\b(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)\b", v)
@@ -595,13 +598,45 @@ class Lines:
         return f"#{self.all(self.filt(v))} >= 1"
     def wants(self, p, t, low, fx):
         """What has to be there for a spell or an ability to have its first target (601.2c: without one it can't be cast or activated at all)."""
+        if (p.get("SP") or p.get("AB")) == "Charm" and fx[0]["do"] in ("choose", "choose_two", "choose_any"): return self.wants_modes(p, fx[0])
+        if not t and p.get("SP") and fx and p["SP"] != "Charm" and (more := self.wants_more(p)): return more.removeprefix(" and ")
+        if t and p.get("SP") and self.is_player(t) and (more := self.wants_more(p)): return more.removeprefix(" and ")
         if not t or t == "Any" or (p.get("SP") or p.get("AB")) in ("Counter", "CopySpellAbility", "ChangeTargets") or self.is_player(t) or "Player" in t or "Opponent" in t or p.get("TargetType") or low is not None and not low.isdigit() or low == "0": return None
         do = fx[0]["do"]; zone = p.get("Origin") or p.get("TgtZone") or "Battlefield"
         if do == "exile_from_graveyard": c = f"allgy#{self.filt(t, 'graveyard')} >= 1"
         elif do in ("raise", "raise_tapped", "recover", "regrow", "recall", "revive"): c = self.there(t, "raise" if do in ("raise_tapped", "recall") else do)
         elif zone == "Battlefield": c = self.there(t, do)
         else: return None
+        if do in ("fight", "bite") and c: c += self.second
+        elif c and (more := self.wants_more(p)) != f" and {c}": c += more
         return c and (c if low in (None, "1") else c.removesuffix("1") + low)
+    def wants_more(self, p):
+        """What the later parts aim at: the first of them that has a target of its own on the battlefield, if it comes in any case."""
+        q = p
+        while (x := q.get("SubAbility")) in self.svars:
+            q = P(self.svars[x]); t = q.get("ValidTgts")
+            if any(k.startswith("Condition") for k in q) or "UnlessCost" in q: return ""
+            if not t: continue
+            if q.get("TargetMin", "1") != "1" or q.get("Origin") or q.get("TgtZone") or q.get("TargetType") or re.search(r"\bAny\b|Player|Opponent", t):
+                if q.get("Origin") != "Battlefield" or q.get("TargetMin", "1") != "1": return ""
+            try: c = self.there(t, "remove")
+            except Refuse: return ""
+            return f" and {c}"
+        return ""
+    def of_each_affected(self, v, aff):
+        """A number that each creature has for itself. Only "for each other one like it" can be said here: one less than there are."""
+        m = re.fullmatch(r"Count\$Valid ([^$/]+)", self.svars.get(v, "")); words = lambda s: set(re.split(r"[.+]", s))
+        if m and "," not in m[1] + aff and "Other" in words(m[1]) and words(m[1]) - {"Other", "Creature"} == words(aff) - {"Creature"}: return "-1 + #" + self.filt(aff)
+        raise Refuse("number", f"{v}: another one for each creature")
+    def wants_modes(self, p, fx):
+        """The same for modes: as many as have to be chosen need something to aim at, or none."""
+        lo = int(p.get("MinCharmNum") or p.get("CharmNum") or 1); terms = []
+        for x, m in zip(p["Choices"].split(","), fx["of"]):
+            q = P(self.svars[x]); t = q.get("ValidTgts"); c = self.wants(q | {"AB": q.get("DB")}, t, q.get("TargetMin"), m) if m else None
+            if c and (k := re.fullmatch(r"([a-z]*#[^#]*) >= \d+", c.split(" and ")[-1])): terms.append(k[1])
+        left = lo - (len(fx["of"]) - len(terms))
+        if left <= 0: return None
+        return " + ".join(dict.fromkeys(terms) if left == 1 else ("most 1 " + t for t in terms)) + f" >= {left}"
     def alternatives(self, v):
         """Self and others apart: (about itself, filter for the rest)."""
         a = (v or "Card").split(",")
@@ -821,6 +856,10 @@ class Lines:
                 if x["do"] == "revive": x["not_src"] = True
         self.feeds(cost, fx)
         if may_self: self.feeds({"sac": True}, fx)
+        # (how often it has resolved: it counts itself)
+        if re.search(r"\bticks\b", str(fx)):
+            if any("tick" in str(x) for x in [*self.acts, *self.trigs]): raise Refuse("number", "Count$ResolvedThisTurn")
+            fx = [{"do": "tick"}] + fx
         self.acts.append(cost | a | {"do": fx})
         self.itself_too(cost, a, fx, may_self)
     def free_x(self, cost, l):
@@ -875,12 +914,22 @@ class Lines:
             else: raise Refuse("keyword Overload", p.line)
             self.e["needs"] = f"#{self.all(self.filt(t))} >= 1"
             fx = [{"do": "if", "c": "x >= 1", "then": every, "else": fx}]
+        fx = self.instead(fx)
         # (205.4e: a legendary instant or sorcery is for whoever has a legendary creature or planeswalker)
         lead = "#creature legendary you | planeswalker legendary you >= 1" if self.is_("Legendary") else None
-        if self.is_("Instant") and not lead and self.saves(fx): return
+        if self.is_("Instant") and not lead and self.saves(fx):
+            if "spell" in self.e and (c0 := self.wants(p, t, p.get("TargetMin"), fx)): self.e["needs"] = c0
+            return
         if "needs" not in self.e and (c0 := self.wants(p, t, p.get("TargetMin"), fx)): self.e["needs"] = c0
         if lead: self.e["needs"] = lead + (" and " + self.e["needs"] if "needs" in self.e else "")
         self.one("spell", fx)
+    def instead(self, fx):
+        """"2 damage to target creature; if you control a black permanent, destroy it instead": one target for both, whichever happens."""
+        if len(fx) < 2 or [x["do"] for x in fx[:2]] != ["if", "if"] or any("else" in x for x in fx[:2]): return fx
+        a, b = fx[:2]; m, n = (re.fullmatch(r"(.+) (<=|>=) (\d+)", x["c"]) for x in (a, b)); one, two = a["then"], b["then"]
+        if not m or not n or len(one) != 1 or one[0]["do"] not in ("damage", "remove") or not any(x.get("to") == "it" for x in two): return fx
+        if m[1] != n[1] or (m[2], n[2]) != ("<=", ">=") or int(n[3]) != int(m[3]) + 1 or two[0].get("to") != "it": raise Refuse("a later part", "about a target that may not be there")
+        return [{"do": "if", "c": a["c"], "then": one, "else": [dict(two[0], to=one[0]["to"]), *two[1:]]}, *fx[2:]]
     def saves(self, fx):
         """An instant that saves something of yours: the engine casts it in response."""
         x = fx[0]
@@ -903,6 +952,8 @@ class Lines:
             if x["f"] != "you" or not life: self.one("protect_f", "permanent you" if x["f"] == "you" else x["f"])
             if rest: self.one("protect_do", rest); self.one("spell", fx)
             elif fx[1:]: self.one("spell", fx[1:])
+            # (a person may cast it at any time: then it does what it says)
+            elif x["do"] == "aim_trick" or self.e.get("protect_f"): self.one("spell", fx)
             self.e.pop("trick", None)
             return True
         return False

@@ -417,8 +417,8 @@ impl Game {
                 self.to_bottom(me, rest);
                 if let Some(k) = found { self.join_attack(me, k, c.src.card, false, 0) }
             }
-            Fx::FightIt { f, may } => {
-                let it = c.it.id;
+            Fx::FightIt { f, may, own } => {
+                let it = if *own { c.src.id } else { c.it.id };
                 if self.idx(it).is_none() { return }
                 let w = self.weights(me);
                 let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].id != it && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
@@ -427,7 +427,7 @@ impl Game {
                 if !self.is_human(me) { all.truncate(if self.depth > 0 { 3 } else { 8 }) }
                 if all.is_empty() { return }
                 let n = all.len() + *may as usize;
-                let title = self.titled(me, || format!("{} fights which creature?", self.def(c.it.card).name));
+                let title = self.titled(me, || format!("{} fights which creature?", self.def(if *own { c.src.card } else { c.it.card }).name));
                 let go = |g: &mut Game, k: usize| if let Some(x) = all.get(k) { g.fight(it, x.1, 0, 0) };
                 let k = self.ask_by(me, &title, about, n, |_, k| or_none(all.get(k).map(|x| Pick::Perm(x.1))), |g| g.try_fight(me, n, go));
                 let Some(x) = all.get(k) else { return };

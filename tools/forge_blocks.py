@@ -863,6 +863,7 @@ class Blocks:
         if kind == "Spell" or by.startswith("Spell."): raise Refuse("trigger BecomesTarget", p.line)
         f = "this" if v in ("Card.Self", "Creature.Self", "Permanent.Self") else self.all(self.filt(v))
         if f != "this" and not all("you" in x.split() for x in f.split(" | ")): raise Refuse("trigger BecomesTarget", p.line)
+        if re.search(r"(^|,)Spell\b", v): self.e["note"] = join2(self.e.get("note", ""), "nothing for a spell of yours that is targeted, permanents only")
         return [{"on": "targeted", "f": f}]
     def t_ChangesZone(self, p):
         a, b, v = p.get("Origin"), p.get("Destination"), p.get("ValidCard")
