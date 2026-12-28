@@ -4,6 +4,8 @@ import json, pathlib, sys, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from library import about, blank, body, facts, identity, key, read, sides
+from brackets import OWNER, ROOT, SPEED, load, rules
+from shown import shown
 
 
 def face(**k): return dict(dict(Name="X", ManaCost="1 G", Types="Creature Bear", Oracle="", K=[]), **k)
@@ -76,6 +78,13 @@ class Library(unittest.TestCase):
         for f in (pathlib.Path(__file__).resolve().parent.parent / "data/cards").glob("*.json"): ours |= json.loads(f.read_text(encoding="utf-8"))["cards"]
         # what is made by hand goes first; after mapping a card: tools/library.py --forge DIR
         self.assertFalse([n for n in ours if n in blanks["cards"] or n in works["cards"] and works["cards"][n][6] != 0])
+    def test_no_deck_lost_its_measurement_in_a_merge(self):
+        self.assertEqual(sorted(json.loads(SPEED.read_text())["decks"]), shown(ROOT))
+    def test_a_bracket_above_the_rules_says_why(self):
+        """A deck that nobody has measured has its bracket from the rules or from its owner, and says so."""
+        done = json.loads(SPEED.read_text())["decks"]
+        for s in OWNER:
+            if s not in done and load(s)["bracket"] > rules(s)["floor"]: self.assertIn("owner's word", load(s)["bracket_why"], s)
 
 
 if __name__ == "__main__":
