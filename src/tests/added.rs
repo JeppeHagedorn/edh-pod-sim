@@ -81,9 +81,9 @@ fn the_page_can_change_its_decks() {
 /// Giada and Sai with a cycler and a Plains in place of two cards.
 fn filled() -> &'static Db {
     static D: std::sync::OnceLock<Db> = std::sync::OnceLock::new();
-    let deck = r#"{"commander": "Giada, Font of Hope", "cards": {"Plains": 35, "Lyra Dawnbringer": 20, "Youthful Valkyrie": 20, "Test Riddle (as cycler)": 23, "Test Ruin (as Plains)": 1}, "with": {
-      "oracle": {"Test Riddle (as cycler)": {"cost": "", "type": "Card", "text": "{1}, Discard this card: Draw a card."}, "Test Ruin (as Plains)": {"cost": "", "type": "Basic Land — Plains", "text": "{T}: Add {W}."}},
-      "cards": {"Test Riddle (as cycler)": {"blank": true, "filler": true, "needs": "no_cost", "cycle": "{1}", "cycle_do": [{"do": "draw"}], "note": "only cycling in place of Test Riddle"}, "Test Ruin (as Plains)": {"blank": true, "note": "a Plains in place of Test Ruin"}}}}"#;
+    let deck = r#"{"commander": "Giada, Font of Hope", "cards": {"Plains": 35, "Lyra Dawnbringer": 20, "Youthful Valkyrie": 20, "Cycler (for Test Riddle)": 23, "Plains (for Test Ruin)": 1}, "with": {
+      "oracle": {"Cycler (for Test Riddle)": {"cost": "", "type": "Card", "text": "{1}, Discard this card: Draw a card."}, "Plains (for Test Ruin)": {"cost": "", "type": "Basic Land — Plains", "text": "{T}: Add {W}."}},
+      "cards": {"Cycler (for Test Riddle)": {"blank": true, "filler": true, "needs": "no_cost", "cycle": "{1}", "cycle_do": [{"do": "draw"}], "note": "stands in for Test Riddle"}, "Plains (for Test Ruin)": {"blank": true, "note": "stands in for Test Ruin"}}}}"#;
     D.get_or_init(|| Db::load_with(".", &["giada".into(), "sai".into()], vec![("filled".into(), deck.into())]).unwrap())
 }
 /// Player 0 has `lands` Plains and these cards in hand.
@@ -97,13 +97,13 @@ fn holding(lands: usize, hand: &[&str]) -> T {
     for c in hand { t.0.pl[0].hand.push(filled().index[*c]) }
     t
 }
-const CYCLER: &str = "Test Riddle (as cycler)";
+const CYCLER: &str = "Cycler (for Test Riddle)";
 fn there(t: &T, n: &str) -> usize { t.0.bf.iter().filter(|m| m.ctrl == 0 && m.card == filled().index[n]).count() }
 fn grave(t: &T) -> usize { t.0.pl[0].gy.iter().filter(|&&c| c == filled().index[CYCLER]).count() }
 
 #[test]
 fn a_stand_in_basic_is_a_basic_that_says_what_it_stands_for() {
-    let c = &filled().cards[filled().index["Test Ruin (as Plains)"] as usize];
+    let c = &filled().cards[filled().index["Plains (for Test Ruin)"] as usize];
     assert!(c.types & BASIC != 0 && c.r.mana.len() == 1 && c.r.mana[0].c == "W" && c.r.blank && c.r.note.contains("Test Ruin"));
 }
 #[test]
@@ -161,7 +161,7 @@ fn games_with_stand_ins_end() {
         g.play();
         assert!(g.over, "seed {seed} never ends");
         let log = g.log.unwrap();
-        cycled += log.iter().filter(|l| l.contains("cycle Test Riddle (as cycler)")).count();
+        cycled += log.iter().filter(|l| l.contains("cycle Cycler (for Test Riddle)")).count();
         assert!(!log.iter().any(|l| l.contains("casts Test Riddle")));
     }
     assert!(cycled > 20, "{cycled}");

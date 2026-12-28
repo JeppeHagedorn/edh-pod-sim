@@ -1,7 +1,7 @@
 // Decks that somebody adds to the page: a pasted list, looked up in the library (web/deck.js), kept in this browser, shared as a link that holds the deck itself.
-export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, tile, pack, unpack, toast, bare, anyway, changed, open, shortOf }) {
-  const { Library, build, demands, file, listed, misleads, slug: slugOf, key } = deck;
-  let lib = null, loading = null, editing = null, now = null, chosen = null, timer = 0, bracket = 0;
+export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, tile, pack, unpack, toast, bare, anyway, pips, changed, open, shortOf }) {
+  const { FILL, FILLS, FILL_WORDS, Library, build, demands, drift, file, fillers, listed, misleads, missing, slug: slugOf, key, whole } = deck;
+  let lib = null, loading = null, editing = null, now = null, chosen = null, timer = 0, bracket = 0, fill = FILL;
   /** The library, loaded when it is first needed. */
   const load = () => loading ??= (async () => {
     const get = (n) => fetch(`library/${n}.json?v=${site.library}`).then((r) => { if (!r.ok) throw new Error(`library: ${r.status}`); return r.json(); });
@@ -21,9 +21,9 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   const keep = (l) => { if (!store.set("decks", l)) toast("This browser doesn’t let the page keep the deck: copy its link"); };
   /** Writes a deck into the store, in the place of `old` or of itself; `only`: just if it is still there. */
   function put(s, old = null, only = false) {
-    const { name, commander, partner, cards, bracket, images } = D[s], l = stored(), mine = (x) => isIn(x, s) || old !== null && isIn(x, old), at = l.findIndex(mine);
+    const { name, commander, partner, bracket, images } = D[s], one = { name, commander, partner, cards: whole(D[s]), bracket, images, ...D[s].fill === FILL ? {} : { fill: D[s].fill } }, l = stored(), mine = (x) => isIn(x, s) || old !== null && isIn(x, old), at = l.findIndex(mine);
     if (at < 0 && only) return;
-    keep([...l.slice(0, at < 0 ? l.length : at), { name, commander, partner, cards, bracket, images }, ...at < 0 ? [] : l.slice(at + 1).filter((x) => !mine(x))]); as.delete(s);
+    keep([...l.slice(0, at < 0 ? l.length : at), one, ...at < 0 ? [] : l.slice(at + 1).filter((x) => !mine(x))]); as.delete(s);
   }
   /** Takes in what is stored and not here yet, or is called otherwise there; true if there was something. */
   function revive() {
@@ -55,23 +55,24 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   }
   /** A deck as it was kept or came with a link -> a deck of the page. Null if nothing can be done with it. */
   function enter(r, guest = false) {
-    const d = build(lib, listed(r), { commander: [r.commander, r.partner], name: String(r.name || "").slice(0, 60) });
+    const d = build(lib, listed(r), { commander: [r.commander, r.partner], name: String(r.name || "").slice(0, 60), fill: r.fill });
     if (d.stop) return null;
     const f = file(lib, d), s = slugOf(d), rule = demands(lib, d), b = [1, 2, 3, 4, 5].includes(+r.bracket) ? +r.bracket : Math.max(2, rule.floor);
     const { with: own, ...plain } = f;
     for (const [n, o] of Object.entries(own.oracle)) oracle[n] ??= o;
     for (const [n, v] of Object.entries(r.images ?? {})) if (/^[0-9a-f-]{36}$/.test(v?.[0])) site.images[n] ??= [v[0], String(v[1] ?? "")];
     files.set(s, JSON.stringify(f));
-    D[s] = { ...plain, slug: s, added: true, guest: guest && !(D[s] && !D[s].guest), short: shortOf(plain), colors: [...(d.colors || "W")].map((c) => COLOR[c]), bracket: b, floor: rule.floor, images: r.images,
+    // (`cards`: the real ones, for links and the store; `deal`: what is shuffled, with the stand-ins)
+    D[s] = { ...plain, cards: d.cards, lost: d.lost, deal: plain.cards, fill: d.fill, slug: s, added: true, guest: guest && !(D[s] && !D[s].guest), short: shortOf(plain), colors: [...(d.colors || "W")].map((c) => COLOR[c]), bracket: b, floor: rule.floor, images: r.images,
       bracket_why: `${rule.floor > 1 ? `The rules alone demand bracket ${rule.floor}: ${rule.why.join("; ")}.` : "The rules alone allow any bracket."}${rule.ask.length ? ` To think about: ${rule.ask.join("; ")}.` : ""}`,
       size: d.size, works: d.exact.n, near: d.near, blanks: d.blank, hollow: d.hollow, problems: d.problems };
     call(); return s;
   }
-  const packed = (s) => { const d = D[s]; return pack({ n: d.name, c: [d.commander, d.partner].filter(Boolean), b: d.bracket, l: Object.entries(d.cards).map(([n, k]) => `${k} ${n}`).join("\n") }); };
+  const packed = (s) => { const d = D[s]; return pack({ n: d.name, c: [d.commander, d.partner].filter(Boolean), b: d.bracket, l: Object.entries(whole(d)).map(([n, k]) => `${k} ${n}`).join("\n"), ...d.fill === FILL ? {} : { f: d.fill[0] } }); };
   async function unpacked(x) {
     const o = await unpack(x), cards = {};
     for (const l of String(o.l).split("\n")) { const m = l.match(/^(\d{1,3}) (.+)$/); if (m) cards[m[2]] = +m[1]; }
-    return { name: String(o.n ?? ""), commander: String(o.c?.[0] ?? ""), partner: o.c?.[1] ? String(o.c[1]) : null, bracket: +o.b, cards };
+    return { name: String(o.n ?? ""), commander: String(o.c?.[0] ?? ""), partner: o.c?.[1] ? String(o.c[1]) : null, bracket: +o.b, cards, fill: FILLS.find((x) => x[0] === o.f) ?? FILL };
   }
   /** Pictures of the cards that the page doesn't know yet: Scryfall is asked for them by name. */
   async function pictures(s) {
@@ -90,7 +91,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   // ---- the form
   const box = () => $("#list"), form = $("#add");
   function start(text = "", old = null, r = null) {
-    editing = old; chosen = r ? [r.commander, r.partner] : null; bracket = r?.bracket || 0;
+    editing = old; chosen = r ? [r.commander, r.partner] : null; bracket = r?.bracket || 0; fill = r?.fill ?? FILL;
     box().value = text; $("#deckname").value = r?.name ?? "";
     $("#addtitle").textContent = old ? `Change ${D[old].name}` : "Add a deck";
     open("add"); look();
@@ -98,29 +99,39 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   }
   /** Which commanders are blanks, in words. */
   const hollow = (d) => d.hollow.length > 1 ? "Both commanders are blanks" : d.partner ? `One of the commanders, ${d.hollow[0]}, is a blank` : "The commander is one of the blanks";
+  /** The switch: what takes the place of the missing cards. Nothing if none is missing that something can stand in for. `id` keeps the one of the form and the one of a deck's page apart. */
+  const choice = (d, id) => { const k = missing(d).rest; return !k ? "" : `<fieldset class="fill"><legend>In place of the ${k > 1 ? `${k} missing cards` : "missing card"}</legend>${FILLS.map((f) => `<label><input type="radio" name="fill-${id}" value="${f}"${d.fill === f ? " checked" : ""}><span><b>${FILL_WORDS[f][0]}</b>${pips(FILL_WORDS[f][1])}</span></label>`).join("")}</fieldset>`; };
+  /** Which card becomes what, and why it is missing. */
+  const swaps = (d) => {
+    const l = fillers(lib, d), as = new Map(l.map((s) => [s.of, s.as])), row = (n, k, what, why, card = true) => `<li>${k > 1 ? `${k} ` : ""}<b${card ? ` data-card="${esc(n)}"` : ""}>${esc(n)}</b> → <b>${what}</b>${why ? `: <span>${esc(why)}</span>` : ""}</li>`;
+    return [...d.blank.cards.map((c) => row(c.name, d.cards[c.name] ?? 1, as.get(c.name) ?? "nothing stands in for a commander", c.why)), ...Object.entries(d.lost).map(([n, k]) => row(n, k, "Cycler", "a name we don’t know", false))].join("");
+  };
   const names = (l) => l.map((c) => `<li><b data-card="${esc(c.name)}">${esc(c.name)}</b>${c.why ? `: <span>${esc(c.why)}</span>` : ""}</li>`).join("");
   async function look() {
-    const el = $("#report"), text = box().value; now = null; $("#save").disabled = true;
+    const el = $("#report"), text = box().value, was = !!document.activeElement?.closest("#report .fill"); now = null; $("#save").disabled = true;
     if (!lib) { el.innerHTML = `<p class="dim">Getting the cards…</p>`; try { await load(); } catch { el.innerHTML = `<p class="wrong">The cards didn’t load. <button id="again2">Try again</button></p>`; $("#again2").onclick = look; return; } if (box().value !== text) return look(); }
-    if (!text.trim()) { el.innerHTML = `<p class="dim">${(Object.keys(lib.works).length).toLocaleString("en")} cards work here, most of them converted from <a href="https://github.com/Card-Forge/forge">Forge</a>’s (<a href="LICENSE">GPL-3.0</a>). Whatever doesn’t work yet plays as a blank: a land still makes mana, a creature is still a body.</p>
+    if (!text.trim()) { el.innerHTML = `<p class="dim">${(Object.keys(lib.works).length).toLocaleString("en")} cards work here, most of them converted from <a href="https://github.com/Card-Forge/forge">Forge</a>’s (<a href="LICENSE">GPL-3.0</a>). For whatever doesn’t work yet a basic land or a cycler stands in; you can choose.</p>
       <section><h2>Or start from one of these</h2><div class="row">${site.lists.map((l, i) => `<button data-list="${i}">${esc(l.name)}</button>`).join("")}</div><p class="dim">The four Bloomburrow precons as they were sold, and two more decks of the playgroup. You see how much of a deck works before you save it.</p></section>`; $("#leads").innerHTML = ""; return; }
-    const d = build(lib, text, { commander: chosen, name: $("#deckname").value.trim() }); now = d;
+    const d = build(lib, text, { commander: chosen, name: $("#deckname").value.trim(), fill }); now = d;
     $("#deckname").placeholder = d.name || "Name of the deck";
     // the commander, and a second one where that is allowed
     const lead = d.commander && lib.card(d.commander), two = lead?.about.p ? d.leads.filter((n) => n !== d.commander && lib.card(n).about.p) : [], opt = (l, v) => l.map((n) => `<option${n === v ? " selected" : ""}>${esc(n)}</option>`).join("");
     const html = !d.leads.length ? "" : `<label>Commander <select id="lead">${d.commander ? "" : `<option value="">choose one</option>`}${opt(d.leads, d.commander)}</select></label>${two.length || d.partner ? `<label>and <select id="lead2"><option value="">nobody</option>${opt([...new Set([d.partner, ...two].filter(Boolean))], d.partner)}</select></label>` : ""}${d.guess ? `<span class="dim">Our guess: the list doesn’t say.</span>` : ""}`;
     if ($("#leads").innerHTML !== html) $("#leads").innerHTML = html;
     if (!d.commander) { el.innerHTML = wrong(d); return; }
-    const r = demands(lib, d), n = d.exact.n + d.near.n + d.blank.n, pct = (x) => `${100 * x / n}%`, no = misleads(d), s = slugOf(d), tier = bracket || d.bracket || 2;
+    const r = demands(lib, d), gone = missing(d), n = gone.of, stay = d.fill === "blanks", third = !gone.n ? "0 missing" : stay ? `${gone.n} as blanks` : `${gone.n} don’t work yet`, pct = (x) => `${100 * x / n}%`, no = misleads(d), s = slugOf(d), tier = bracket || d.bracket || 2;
     el.innerHTML = `${wrong(d)}
-      <section><h2>${n - d.blank.n} of ${n} cards work</h2>
-      <div class="cover" role="img" aria-label="${d.exact.n} work exactly, ${d.near.n} nearly, ${d.blank.n} are blanks"><i style="width:${pct(d.exact.n)}"></i><i style="width:${pct(d.near.n)}"></i><i style="width:${pct(d.blank.n)}"></i></div>
-      <p class="key"><span><i></i>${d.exact.n} exactly</span><span><i></i>${d.near.n} nearly</span><span><i></i>${d.blank.n} as blanks</span></p>
+      <section><h2>${n - gone.n} of ${n} cards work</h2>
+      <div class="cover" role="img" aria-label="${d.exact.n} work exactly, ${d.near.n} nearly, ${third}"><i style="width:${pct(d.exact.n)}"></i><i style="width:${pct(d.near.n)}"></i><i style="width:${pct(gone.n)}"></i></div>
+      <p class="key"><span><i></i>${d.exact.n} exactly</span><span><i></i>${d.near.n} nearly</span><span><i></i>${third}</span></p>
+      ${choice(d, "add")}
       ${no && !bare.has(s) ? `<p class="why"><b>No win rate</b> for this deck, because it would mislead: ${esc(no)}. You can still watch it and play it. ${anyway(s)}</p>` : ""}
-      ${d.blank.n ? `<p>${no && !bare.has(s) ? "" : `${no ? "The lobby and Odds will show its win rate all the same. " : ""}${d.hollow.length ? `<b>${esc(hollow(d))}</b>, so this deck plays without its plan. ` : ""}`}Blanks keep their cost; lands and mana rocks make their mana, creatures are bodies with keywords and a size that fits their cost, everything else does nothing.${no && !bare.has(s) ? "" : " The deck is likely better than its results here."}</p><details${d.blank.cards.length < 9 ? " open" : ""}><summary>The blanks, and why</summary><ul>${names(d.blank.cards)}</ul></details>` : ""}
+      ${gone.n && !(no && !bare.has(s)) ? `<p>${no ? "The lobby and Odds will show its win rate all the same. " : ""}${d.hollow.length ? `<b>${esc(hollow(d))}</b>, so this deck plays without its plan. ` : ""}${drift(d)}</p>` : ""}
+      ${gone.n ? `<details${gone.n < 16 ? " open" : ""}><summary>${stay || !gone.rest ? "The blanks, and why" : "Which card becomes what, and why"}</summary><ul>${stay ? names([...d.blank.cards, ...Object.keys(d.lost).map((n) => ({ name: n, why: "a name we don’t know: left out" }))]) : swaps(d)}</ul></details>` : ""}
       ${d.near.n ? `<details><summary>Where the others differ</summary><ul>${names(d.near.cards)}</ul></details>` : ""}</section>
       <section><h2>Bracket</h2><p>${r.floor > 1 ? `The rules demand ${r.floor} or more: ${esc(r.why.join("; "))}.` : "The rules allow any."}${r.ask.length ? ` ${esc(`${r.ask[0][0].toUpperCase()}${r.ask.join("; ").slice(1)}`)}.` : ""}</p>
       <label>It plays in <select id="tierof">${Object.values(BR).map((b) => `<option value="${b.n}"${b.n < r.floor ? " disabled" : ""}${b.n === Math.max(tier, r.floor) ? " selected" : ""}>${b.n}, ${esc(b.name)}</option>`).join("")}</select></label>${d.bracket && !bracket ? `<p class="dim">The list itself says ${d.bracket}.</p>` : ""}</section>`;
+    if (was) $("#report .fill :checked")?.focus({ preventScroll: true });
     $("#save").disabled = d.stop;
   }
   function wrong(d) {
@@ -134,6 +145,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   form.addEventListener("change", (e) => {
     if (e.target.id === "lead") { chosen = [e.target.value]; look(); }
     if (e.target.id === "lead2") { chosen = [now.commander, e.target.value || null]; look(); }
+    if (e.target.name === "fill-add") { fill = e.target.value; look(); }
     if (e.target.id === "tierof") bracket = +e.target.value;
     if (e.target.id === "listfile" && e.target.files[0]) e.target.files[0].text().then((t) => { chosen = null; box().value = t; e.target.value = ""; look(); });
   });
@@ -154,16 +166,22 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
     await changed(s, old); toast(old ? "Changed" : had && !had.guest ? "This deck was here already" : "Added");
     done.then(() => changed(s, null, true));
   };
+  /** Something else takes the place of the missing cards of a deck that is here: another deck for the engine, in the place of this one. */
+  async function refill(s, to) {
+    const { guest } = D[s], n = enter({ ...D[s], cards: whole(D[s]), lost: null, fill: to }, guest); if (!n || n === s) return;
+    if (!guest) put(n, s);
+    delete D[s]; files.delete(s); as.delete(s); call(); await changed(n, s);
+  }
   $("#cancel").onclick = () => open(editing ? "decks" : "lobby", editing);
 
   return {
     load, all, pictures, packed, files: () => [...files],
     add: () => start(),
     edit: (s) => load().then(() => start(listed(D[s]), s, D[s])),
-    hollow, look, keep: (s) => { D[s].guest = false; put(s); pictures(s); },
+    hollow, look, choice, refill, keep: (s) => { D[s].guest = false; put(s); pictures(s); },
     remove: (s) => { keep(stored().filter((r) => !isIn(r, s))); delete D[s]; files.delete(s); as.delete(s); call(); },
     /** A link that holds a deck: the form with it, or the deck itself if it is here already. */
-    async offer(x) { await load(); const r = await unpacked(x), d = build(lib, listed(r), { commander: [r.commander, r.partner] }), s = slugOf(d); if (D[s]) return s; start(listed(r), null, r); return null; },
+    async offer(x) { await load(); const r = await unpacked(x), d = build(lib, listed(r), { commander: [r.commander, r.partner], fill: r.fill }), s = slugOf(d); if (D[s]) return s; start(listed(r), null, r); return null; },
     /** What was kept in this browser, and the decks that a game's link brings along. */
     async restore(links) {
       if (!stored().length && !links.length) return;

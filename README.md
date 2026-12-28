@@ -182,8 +182,10 @@ A blank keeps its type and cost: lands and mana rocks make their mana, a creatur
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
 its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
 
-Something else can stand in for them: `node tools/deck.mjs list.txt --fill cyclers` (each missing card has only "{1}, discard this: draw a card" and is never cast) or `--fill mix` (a missing land or what makes mana
-is a basic land, the rest cyclers). The default is still `--fill blanks`. A stand-in is called "Raging Ravine (as Forest)", and its note says why; a commander never gets one. Which is nearest to the truth: random cards of the 24 decks
+**Stand-ins.** Something else can take the place of the missing cards; the form and the page of an added deck have a switch for it, and it goes along with the deck when it is kept or sent as a link:
+"Basics and cyclers" (`mix`, the default: a missing land or what makes mana is a basic land, any other card has only "{1}, discard this: draw a card" and is never cast), "Cyclers only" (`cyclers`) or "Leave them blank" (`blanks`).
+On the command line: `node tools/deck.mjs list.txt --fill mix|cyclers|blanks`. A stand-in is called "Forest (for Raging Ravine)" or "Cycler (for Arcane Denial)", at the table, in the log and in the suggestions, and has a plain face
+instead of the real card's picture. Names that nobody knows count as missing cards and get cyclers, up to 100 cards. A commander never gets a stand-in. Which is nearest to the truth: random cards of the 24 decks
 were hidden (four draws for each deck and number, half of them first among cards that the converter can't read; for 5, 8 and 15 cards the first three columns have four more, drawn afresh as a check) and filled in, 51,000 games, against the full deck with the same pods and seeds. Points of win rate against the full deck, 95%:
 
 | cards hidden | blanks | cyclers | mix | left out (a smaller deck) | all basic lands |
@@ -196,7 +198,9 @@ were hidden (four draws for each deck and number, half of them first among cards
 
 So with three to five cards missing it makes no difference that these games show; from eight on blanks are too weak (cyclers are 2.2 ± 1.6 points better with 8 cards, 2.6 ± 1.6 with 15), and cyclers and the mix are about as good as each other. The commander was never among the hidden cards: a deck without its commander isn't measured by this.
 
-**No win rate for a deck that is mostly not there.** When its commander is a blank, or more than 10 of its cards are, the page gives no win rate for that deck by itself, in the form, on the deck's page, in
+A win rate of a deck with missing cards has its margin next to it: the noise of the games plus 1.5 points times the root of the number of missing cards (4 points for 8 cards; a careful judgement from these games, not an interval), and with blanks a word that it is about a third of a point per card too low.
+
+**No win rate for a deck that is mostly not there.** When its commander doesn't work, or more than 15 of its cards don't (more than 10 if they are left as blanks), the page gives no win rate for that deck by itself, in the form, on the deck's page, in
 the lobby (where it can't be backed for points either) and in Odds. It says why, and "Show it anyway" shows the number with the remark. Among the results such decks stand last, by name: their order would say what the number may not. Measured: decks whose unknown cards were made blanks fell from 24% to 6% of
 their games on average, and the order among them was lost, so such a number says nothing about the deck, not even whether it is better than another. The other decks of its pod or ranking keep their
 numbers with a word that they are off, too: they play against a deck that is weaker than the real one. Watching and playing such a deck is always possible.

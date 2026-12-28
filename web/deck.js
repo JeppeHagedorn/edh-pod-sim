@@ -136,8 +136,9 @@ const partners = (a, b) => {
 const and = (l) => l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0] ?? "";
 const some = (l, k = 6) => l.length > k ? `${l.slice(0, k).join(", ")} and ${l.length - k} more` : and(l);
 /** Reads a list: {name, commander, partner, cards: {name: n}, size, leads: [who could be the commander], problems: [{text, stop}], unknown, left, odd, colors, exact, near, blank, bracket: what the list itself says, or 0}.
+ *  `lost`: the names that nobody knows, as many as the deck has room for: they are kept with it, and something stands in for them (`fill`, one of FILLS; without anything missing it is the default). `size` counts them then.
  *  `commander`: ["name", "partner"] chosen by a person. A problem with `stop` has to be solved before the deck can play. */
-export function build(lib, text, { commander = null, name = "" } = {}) {
+export function build(lib, text, { commander = null, name = "", fill = FILL } = {}) {
   const r = read(text, (s) => lib.find(s)), problems = [], unknown = [], say = (text, stop = false) => problems.push({ text, stop });
   const all = r.lines.map((l) => ({ ...l, id: lib.find(l.name) }));
   let main = all.filter((l) => !l.out), leads = all.filter((l) => l.lead && !l.out);
@@ -167,9 +168,14 @@ export function build(lib, text, { commander = null, name = "" } = {}) {
   if (chosen.length > 2) say(`${chosen.length} commanders: ${and(chosen)}. Two at most.`, true);
   for (const n of chosen.slice(0, 2)) if (!can(n)) say(`${n} can’t be a commander.`);
   if (chosen.length === 2 && !partners(C(lead), C(second))) say(`${lead} and ${second} can’t be commanders together: they aren’t partners.`);
-  if (unknown.length) say(`${unknown.length === 1 ? "A name" : `${unknown.length} names`} we don’t know: ${some(unknown.map((u) => `“${u.name.length > 60 ? `${u.name.slice(0, 60)}…` : u.name}”`))}. ${unknown.length === 1 ? "It is" : "They are"} left out.`);
-  if (r.lines.length && size !== 100) say(size < 100 ? `${size} card${size === 1 ? "" : "s"}: ${100 - size} ${100 - size === 1 ? "is" : "are"} missing.` : `${size} cards: ${size - 100} too many.`, size < 40 || size > 250);
-  if (r.lines.length && size < 40) say("A deck needs at least 40 cards to play here.", true);
+  // (a name that would be read as another one the next time is left out)
+  const lost = {}; let room = 100 - size, gone = 0;
+  for (const u of unknown) { const n = u.name.slice(0, 60).trim(), k = Math.min(u.n, room); if (k > 0 && !Object.hasOwn(lost, n) && read(`Deck\n1 ${n}`).lines[0]?.name === n) { lost[n] = k; room -= k; gone += k; } }
+  if (!FILLS.includes(fill) || !gone && !names.some((n) => C(n).state === "blank" && !chosen.includes(n))) fill = FILL;
+  const total = size + (fill === "blanks" ? 0 : gone), all1 = gone === unknown.reduce((a, u) => a + u.n, 0);
+  if (unknown.length) say(`${unknown.length === 1 ? "A name" : `${unknown.length} names`} we don’t know: ${some(unknown.map((u) => `“${u.name.length > 60 ? `${u.name.slice(0, 60)}…` : u.name}”`))}. ${fill === "blanks" || !gone ? `${unknown.length === 1 ? "It is" : "They are"} left out.` : all1 ? gone === 1 ? "A cycler stands in for it." : "Cyclers stand in for them." : "Cyclers stand in for them, up to 100 cards."}`);
+  if (r.lines.length && total !== 100) say(total < 100 ? `${total} card${total === 1 ? "" : "s"}: ${100 - total} ${100 - total === 1 ? "is" : "are"} missing.` : `${total} cards: ${total - 100} too many.`, size < 40 || size > 250);
+  if (r.lines.length && size < 40) say(`A deck needs at least 40 cards${gone ? " that we know" : ""} to play here.`, true);
   if (size > 250) say("A deck can have 250 cards at most here.", true);
   const basic = (n) => C(n).type.startsWith("Basic "), many = Object.entries(cards).filter(([n, k]) => k + chosen.includes(n) > (basic(n) ? 1e9 : { 1: 1e9 }[C(n).about.n] ?? C(n).about.n ?? 1));
   if (many.length) say(`More than one copy of ${some(many.map(([n]) => n))}.`);
@@ -177,19 +183,59 @@ export function build(lib, text, { commander = null, name = "" } = {}) {
   if (out.length) say(`Outside the commander’s colours (${colors ? and([...colors].map((c) => COLORS[c])) : "none"}): ${some(out)}.`);
   const ban = names.filter((n) => lib.banned.has(n)); if (ban.length) say(`Banned in Commander: ${some(ban)}.`);
   const count = (s) => names.filter((n) => C(n).state === s), copies = (l) => l.reduce((a, n) => a + (cards[n] ?? 0) + (chosen.slice(0, 2).includes(n) ? 1 : 0), 0), list = (s) => { const l = count(s); return { n: copies(l), cards: l.map((n) => ({ name: n, why: C(n).why })) }; };
-  return { name: name || r.name || (lead ? chosen.slice(0, 2).map((n) => n.split(/, | of /)[0]).join(" & ") : ""), commander: lead, partner: second, guess, cards, size, leads: [...new Set([...chosen, ...names.filter(can)])], problems, unknown, left, odd: r.odd, colors, bracket: r.bracket ?? 0,
+  return { name: name || r.name || (lead ? chosen.slice(0, 2).map((n) => n.split(/, | of /)[0]).join(" & ") : ""), commander: lead, partner: second, guess, cards, lost, fill, size: total, leads: [...new Set([...chosen, ...names.filter(can)])], problems, unknown, left, odd: r.odd, colors, bracket: r.bracket ?? 0,
     hollow: chosen.slice(0, 2).filter((n) => C(n).state === "blank"), exact: list("exact"), near: list("near"), blank: list("blank"), stop: problems.some((p) => p.stop) };
 }
 
-/** More blanks than this, and a deck gets no win rate. */
-export const MOST_BLANKS = 10;
-/** Why the page gives no win rate for this deck by itself, in words, or "": its commander is a blank, or too many cards are. Such decks won 6% where the whole ones won 24%, and not even
- *  their order was the same. The only place that decides it. `d`: what `build` gives, or a deck of the page ({commander, partner, size, hollow, blanks}); one without blanks is never meant. */
+/** What can stand in for the cards that don't work here yet, the default first, with the words for it: a basic land for a land or what makes mana, and for the rest a card with nothing but cycling {1};
+ *  such a cycler for each; or they stay what is left of them. */
+export const FILLS = ["mix", "cyclers", "blanks"], FILL = FILLS[0];
+export const FILL_WORDS = {
+  mix: ["Basics and cyclers", "A missing land or mana source becomes a basic land, any other card a cycler: pay {1}, discard it, draw a card."],
+  cyclers: ["Cyclers only", "Every missing card becomes a cycler: pay {1}, discard it, draw a card."],
+  blanks: ["Leave them blank", "They stay in the deck at their cost: lands make mana, creatures are plain bodies, the rest does nothing."],
+};
+const way = (d) => FILLS.includes(d.fill) ? d.fill : FILL, count = (o) => Object.values(o ?? {}).reduce((a, b) => a + b, 0);
+
+// ---- what missing cards mean for a win rate: measured (README, "Any deck"), and decided only here.
+// `d` is what `build` gives, or a deck of the page ({commander, partner, size, hollow, blanks, lost, fill}).
+/** More missing cards than this, and a deck gets no win rate: more was never measured, and blanks are too weak by then. */
+export const MOST = { mix: 15, cyclers: 15, blanks: 10 };
+/** {n: cards that don't work here, lead: commanders among them, rest: those that something can stand in for, of: cards in all} */
+export function missing(d) {
+  const lost = count(d.lost), n = ((d.blanks ?? d.blank)?.n ?? 0) + lost, lead = d.hollow?.length ?? 0;
+  return { n, lead, rest: n - lead, of: d.size + (way(d) === "blanks" ? lost : 0) };
+}
+/** Why the page gives no win rate for this deck by itself, in words, or "": its commander doesn't work, or too many cards don't. Such decks won 6% where the whole ones won 24%, and not even
+ *  their order was the same. A deck without missing cards is never meant. */
 export function misleads(d) {
-  const n = (d.blanks ?? d.blank)?.n ?? 0, l = d.hollow ?? [], more = n - l.length;
-  if (!l.length && n <= MOST_BLANKS) return "";
-  if (!l.length) return `${n} of its ${d.size} cards don’t work here yet`;
-  return `${l.length > 1 ? `its commanders (${and(l)}) don’t` : `${d.partner ? "one of its commanders" : "its commander"} (${l[0]}) doesn’t`} work here yet${more > 0 ? `, and neither do${more > 1 ? "" : "es"} ${more} other card${more > 1 ? "s" : ""}` : ""}`;
+  const { n, of, rest } = missing(d), l = d.hollow ?? [];
+  if (!l.length && n <= MOST[way(d)]) return "";
+  if (!l.length) return `${n} of its ${of} cards don’t work here yet`;
+  return `${l.length > 1 ? `its commanders (${and(l)}) don’t` : `${d.partner ? "one of its commanders" : "its commander"} (${l[0]}) doesn’t`} work here yet${rest > 0 ? `, and neither do${rest > 1 ? "" : "es"} ${rest} other card${rest > 1 ? "s" : ""}` : ""}`;
+}
+/** How far the missing cards alone can put a win rate off, in points: {points: either way, low: too low by, measured}. */
+export function margin(d) {
+  const { n } = missing(d), measured = !misleads(d);
+  return { points: measured ? 1.5 * Math.sqrt(n) : 0, low: measured && way(d) === "blanks" ? n / 3 : 0, measured };
+}
+const round = (x) => x < 1 ? "less than a point" : `about ${Math.round(x)} point${Math.round(x) > 1 ? "s" : ""}`;
+/** The same next to a number: `noise` is the 95% interval of the games, in points. "" for a deck with everything. */
+export function doubt(d, noise) {
+  const { n } = missing(d), m = margin(d), blanks = way(d) === "blanks"; if (!n) return "";
+  const luck = `±${noise.toFixed(1)} for chance`;
+  return !m.measured ? `${luck}; how far the ${n} missing card${n > 1 ? "s" : ""} put${n > 1 ? "" : "s"} it off isn’t known` : `${luck}, ±${m.points.toFixed(1)} for ${n} ${blanks ? "blank" : "stand-in"}${n > 1 ? "s" : ""}${m.low ? `; ${round(m.low)} too low` : ""}`;
+}
+/** The same in a sentence. */
+export function drift(d) {
+  const { n } = missing(d), m = margin(d); if (!n) return "";
+  return !m.measured ? "The deck is likely better than its result." : m.low ? `That makes its win rate ${round(m.low)} too low, give or take ${Math.round(m.points)}.` : `That can put its win rate off by ${round(m.points)}, on top of chance.`;
+}
+/** How many cards of `who`'s deck are missing, what takes their place, and what that does to its win rate. */
+export function remark(d, who) {
+  const { n, lead, rest, of } = missing(d), one = n === 1, w = way(d); if (!n) return "";
+  const instead = !rest ? "" : w === "blanks" ? `${rest === n ? one ? " and stays blank" : " and stay blank" : ""}` : `; ${w === "mix" ? "basic lands and cyclers take" : "cyclers take"} ${rest < n ? "the place of the others" : one ? "its place" : "their place"}`;
+  return `${n} of ${who}’s ${of} cards${lead ? `, its commander${lead > 1 ? "s" : ""} among them,` : ""} ${one ? "doesn’t" : "don’t"} work here yet${instead}. ${drift(d)}`;
 }
 
 /** The creature type that most of the deck's creatures have: for cards that say "choose a creature type". */
@@ -199,14 +245,16 @@ function tribe(cards) {
   const best = [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
   return best && best[1] >= 5 ? best[0] : "";
 }
-/** What can stand in for the cards that don't work here yet: they stay blanks; each a card with nothing but cycling {1}; or a basic land for a land or what makes mana, and a cycler for the rest. */
-export const FILLS = ["blanks", "cyclers", "mix"];
 const BASICS = { W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest", C: "Wastes" };
-/** The stand-ins of a deck: [{name, of (the card), n, oracle, entry}]. Never for a commander; names that nobody knows get cyclers, up to 100 cards in all. */
-export function fillers(lib, d, fill = d.fill ?? "blanks") {
+/** (By name: in whatever order a list has them, the same cards get the same stand-ins, and the engine plays the same games.) */
+const byName = (cards) => Object.entries(cards).sort((a, b) => a[0] < b[0] ? -1 : 1);
+/** What a stand-in is and what it is for, by its name ("Forest (for Raging Ravine)", "Cycler (for ...)"): {as, of}; null for every other card. */
+export function standsIn(name) { const m = /^(Cycler|Plains|Island|Swamp|Mountain|Forest|Wastes) \(for (.+)\)$/.exec(name); return m && { as: m[1], of: m[2] }; }
+/** The stand-ins of a deck: [{name, as, of (the card), n, oracle, entry}]. Never for a commander; the names that nobody knows (`lost`) get cyclers. */
+export function fillers(lib, d, fill = way(d)) {
   if (!FILLS.includes(fill)) throw new Error(`fill: ${FILLS.join(", ")}`);
   if (fill === "blanks") return [];
-  const all = Object.entries(d.cards).map(([n, k]) => [lib.card(n), k]), lost = all.filter(([c]) => c.state === "blank"), land = (c) => /\bLand\b/.test(c.type), out = [];
+  const all = byName(d.cards).map(([n, k]) => [lib.card(n), k]), lost = all.filter(([c]) => c.state === "blank"), land = (c) => /\bLand\b/.test(c.type), out = [];
   // the colour that the spells ask for most, for each source that there is
   const own = [...(d.colors || "C")], asks = Object.fromEntries(own.map((c) => [c, .01])), has = Object.fromEntries(own.map((c) => [c, 1]));
   for (const [c, k] of [...all.filter((x) => !lost.includes(x)), ...[d.commander, d.partner].filter(Boolean).map((n) => [lib.card(n), 3])]) for (const x of own) {
@@ -214,22 +262,21 @@ export function fillers(lib, d, fill = d.fill ?? "blanks") {
     if (!land(c)) asks[x] += k * (c.cost.split(x).length - 1);
     if (makes.includes("any") || makes.includes(x) || c.type.split(" ").includes(BASICS[x])) has[x] += k;
   }
-  const add = (of, k, basic) => out.push({ name: `${of} (as ${basic ? BASICS[basic] : "cycler"})`, of, n: k, ...(basic
-    ? { oracle: { cost: "", type: `Basic Land${basic === "C" ? "" : ` — ${BASICS[basic]}`}`, text: `{T}: Add {${basic}}.` }, entry: { blank: true, note: `a ${BASICS[basic]} in place of ${of}, which doesn’t work here yet` } }
-    : { oracle: { cost: "", type: "Card", text: "{1}, Discard this card: Draw a card." }, entry: { blank: true, filler: true, needs: "no_cost", cycle: "{1}", cycle_do: [{ do: "draw" }], note: `only cycling in place of ${of}, which doesn’t work here yet` } }) });
+  const add = (of, k, basic) => out.push({ name: `${basic ? BASICS[basic] : "Cycler"} (for ${of})`, as: basic ? BASICS[basic] : "Cycler", of, n: k, ...(basic
+    ? { oracle: { cost: "", type: `Basic Land${basic === "C" ? "" : ` — ${BASICS[basic]}`}`, text: `{T}: Add {${basic}}.` }, entry: { blank: true, note: `stands in for ${of}, which doesn’t work here yet` } }
+    : { oracle: { cost: "", type: "Card", text: "{1}, Discard this card: Draw a card." }, entry: { blank: true, filler: true, needs: "no_cost", cycle: "{1}", cycle_do: [{ do: "draw" }], note: `stands in for ${of}, which doesn’t work here yet` } }) });
   for (const [c, k] of lost) {
     if (fill === "cyclers" || !land(c) && !c.entry?.mana?.length) { add(c.name, k); continue; }
     const best = own.reduce((a, b) => asks[b] / has[b] > asks[a] / has[a] ? b : a); has[best] += k; add(c.name, k, best);
   }
-  let room = 100 - all.reduce((a, [, k]) => a + k, 0) - [d.commander, d.partner].filter(Boolean).length;
-  for (const u of d.unknown ?? []) { const k = Math.min(u.n, room); if (k > 0) { add(u.name.slice(0, 60), k); room -= k; } }
+  for (const [n, k] of byName(d.lost ?? {})) add(n, k);
   return out;
 }
 /** The deck file for the engine: like data/decks, and under "with" everything about the cards that aren't in data/cards.
  *  `fill` (FILLS; else what the deck says): then "filled" has the name of the card behind each stand-in. */
-export function file(lib, d, fill = d.fill ?? "blanks") {
+export function file(lib, d, fill = way(d)) {
   const stand = fillers(lib, d, fill), gone = new Set(stand.map((s) => s.of));
-  const all = [d.commander, d.partner, ...Object.keys(d.cards)].filter(Boolean).map((n) => lib.card(n)), oracle = {}, cards = {}, tokens = {};
+  const all = [d.commander, d.partner, ...byName(d.cards).map((x) => x[0])].filter(Boolean).map((n) => lib.card(n)), oracle = {}, cards = {}, tokens = {};
   const walk = (x) => { if (typeof x === "string") { const t = Object.hasOwn(lib.tokens, x) && lib.tokens[x]; if (t && !Object.hasOwn(tokens, x)) { tokens[x] = t; walk(t); } } else if (x && typeof x === "object") Object.values(x).forEach(walk); };
   for (const c of all) if (!c.ours && !(gone.has(c.name) && Object.hasOwn(d.cards, c.name) && c.name !== d.commander && c.name !== d.partner)) {
     const [power, toughness] = c.pt.split("/");
@@ -267,12 +314,14 @@ export function demands(lib, d) {
   return { floor, why, ask: [...ask, ...names.filter((n) => about(n).l).map((n) => `mass land denial? ${n}`)], changers: gc };
 }
 
+/** All cards but the commanders, with the names that nobody knows: what is kept and sent. */
+export const whole = (d) => ({ ...d.cards, ...d.lost });
 /** The list as text, and as short as it can be for a link. */
-export const listed = (d) => ["Commander", ...[d.commander, d.partner].filter(Boolean).map((n) => `1 ${n}`), "", "Deck", ...Object.entries(d.cards).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([n, k]) => `${k} ${n}`)].join("\n");
-/** A name for the engine that is the same wherever the same list is added. */
+export const listed = (d) => ["Commander", ...[d.commander, d.partner].filter(Boolean).map((n) => `1 ${n}`), "", "Deck", ...byName(whole(d)).map(([n, k]) => `${k} ${n}`)].join("\n");
+/** A name for the engine that is the same wherever the same list is added; what stands in for its missing cards counts too, unless it is the default. */
 export function slug(d) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
-  for (const c of listed(d) + (d.fill && d.fill !== "blanks" ? `\n${d.fill}` : "")) { const x = c.codePointAt(0); a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677); }
+  for (const c of listed(d) + (way(d) === FILL ? "" : `\n${d.fill}`)) { const x = c.codePointAt(0); a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677); }
   a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
   return "my" + (4294967296 * (2097151 & b) + (a >>> 0)).toString(36).padStart(11, "0");
 }
