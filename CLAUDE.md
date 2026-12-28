@@ -591,3 +591,14 @@
   - A game that traps in the browser is left out of the odds (`Engine.sim`), more than 40 are an error. `tools/fuzz_library.mjs` found none in 11,500 cards.
   - Tried and dropped: `value` for converted cards from a regression on the hand-made values (1.1 off on average, the engine's default 1.45, but -0.7 +- 1.7 points on 1,800 paired games of six decks).
   - Tried and dropped: the average mulligan table of the five decks that have one for every deck without (+0.3 +- 1.8 points over eleven decks, 800 paired games each; Alexios -7). An added deck keeps by the plain land count.
+  - Stand-ins (`fillers` in `web/deck.js`; README has the table): the third argument of `file`, or `fill` of the deck, says which; the file then has `fill` and `filled` (stand-in -> card). They have names of their own ("X (as cycler)"), so that another deck at
+    the table can have the real X or a blank X. Names that nobody knows get cyclers too, up to 100 cards. `slug` counts `fill`. Default `blanks`: nothing changes until the page has a switch.
+    In the engine `Rules.filler`: worth `FILLER` in hand (discards, wheels), no reason to keep an opening hand, never cast, not even free; cycling is worth the same whatever a trial would draw (`trade_filler`): after better plays, before them when a land is
+    missing (`in_time`), else at the end step before its own turn (`own_turn_next`), and not from the last 8 cards.
+  - Measured (24 decks, 4 draws each of 3, 5, 8 and 15 hidden cards, 20 games a draw and way): cyclers against blanks -0.4 +- 1.5, +1.9 +- 1.8, +1.0 +- 1.9, +3.9 +- 1.8 points; mix against cyclers +0.1 +- 0.7, -0.3 +- 0.9, +0.3 +- 1.0, +0.8 +- 1.6.
+    How far a single draw is off beyond noise and bias, 8 cards: blanks and cyclers nothing to be seen (90% sure: under 2.0 and 3.0 points), mix 4.6 (1.7 to 6.3). It isn't known better than that; it was taken to grow with the root of the number.
+    The order of the decks suffers from none of them (rank correlation with the full decks on other seeds 0.80 to 0.92, the full decks themselves 0.82). A key card among the hidden (the five with most synergy partners, `seek`): no clear difference (8 cards, blanks
+    -3.1 +- 1.7 with, -2.1 +- 2.5 without; cyclers -1.8 +- 2.6, -1.4 +- 3.0). By deck, 40 games each and so mostly noise: Brago and Shigeki lose most with every kind of stand-in.
+  - So: cyclers as the default once the page has the switch, a win rate up to 15 missing cards (more wasn't measured; none with a blank commander), a margin of about 1.5 times the root of their number on top of the noise of the games (3: 3, 8: 4, 15: 6 points; careful, a judgement).
+    With blanks the win rate is some 0.4 points a card too low.
+  - Not repaired: one game with 15 blanks in Light-Paws (eleven of them Auras) ran for more than six minutes of CPU time. Of the games with other stand-ins none took so long.
