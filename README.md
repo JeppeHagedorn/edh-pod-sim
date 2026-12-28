@@ -13,6 +13,10 @@ Twelve precons and sixteen decks built by hand (a seventeenth, `xyris`, is in th
 | `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 18.3 ± 1.5 |
 | `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 12.7 ± 1.3 |
 | `borg` | the Borg (We Are the Borg, precon) | 18.6 ± 1.5 |
+| `bello` | Bello, Bard of the Brambles (Animated Army, precon) | 22.5 ± 1.7 |
+| `zinnia` | Zinnia, Valley's Voice (Family Matters, precon) | 19.8 ± 1.8 |
+| `bumbleflower` | Ms. Bumbleflower (Peace Offering, precon) | 14.9 ± 1.5 |
+| `hazel` | Hazel of the Rootbloom (Squirreled Away, precon) | 19.6 ± 1.8 |
 | `gornog` | Gornog, the Red Reaper (Warriors) | 33.1 ± 2.0 |
 | `hermes` | Hermes, Overseer of Elpis (Polymorph) | 21.7 ± 1.5 |
 | `wort` | Wort, Boggart Auntie (Goblins) | 19.6 ± 1.5 |
@@ -30,7 +34,9 @@ Twelve precons and sixteen decks built by hand (a seventeenth, `xyris`, is in th
 | `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.5 ± 2.2 |
 | `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
 
-Win rates: 20,016 games in 1,668 random pods of these 24 decks, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
+Win rates: 20,016 games in 1,668 random pods of the 24 decks without the four from Bloomburrow, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
+Those four (`bello`, `zinnia`, `bumbleflower`, `hazel`) were measured by themselves: 3,000 games each in 250 pods with three random others of all 28 decks. Against the eight other precons, every three of them equally often (3,136 games each):
+Bello 26.3 ± 2.4, Hazel 21.0 ± 1.8, Zinnia 20.7 ± 1.9, Ms. Bumbleflower 14.8 ± 2.0.
 Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The Regalia; no Farewell): about 23% on a smaller sample. Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
@@ -48,7 +54,7 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 | `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
 
-The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2, except their own.
+The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2, except their own, and before the four Bloomburrow precons came, which have none yet.
 
 Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
 
@@ -65,6 +71,10 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 2 Battlecruiser | `sephiroth` | 20.5 ± 1.4 | turn 6 / 8 | 23 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
 | 2 Battlecruiser | `zaffai` | 13.0 ± 1.8 | turn 8 / 10 | 15 | precon |
 | 2 Battlecruiser | `gisa` | 11.5 ± 1.7 | turn 8 / 9 | 14 | precon |
+| 2 Battlecruiser | `bello` | | turn 7 / 8 | 25 | precon |
+| 2 Battlecruiser | `hazel` | | turn 7 / 9 | 18 | precon |
+| 2 Battlecruiser | `zinnia` | | turn 7 / 9 | 16 | precon; Combat Celebrant and Helm of the Host (endless combats) are there by accident |
+| 2 Battlecruiser | `bumbleflower` | | turn 8 / 10 | 12 | precon |
 | 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 32 | the owner's word; fast attacks, extra combats; close to 4 by strength |
 | 3 Clash | `wort` | 26.9 ± 2.2 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
 | 3 Clash | `satya` | 19.9 ± 2.0 | turn 7 / 8 | 19 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
