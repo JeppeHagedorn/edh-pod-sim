@@ -132,7 +132,7 @@ const off = (s, e) => { const t = doubt(D[s], 100 * e); return t && `<p class="o
 function holes(slugs) {
   const all = [...new Set(slugs)].filter((s) => D[s]), weak = all.filter((s) => misleads(D[s])), and = (x) => x.join(", ").replace(/, ([^,]*)$/, " and $1");
   const own = all.filter((s) => !mute(s)).map((s) => remark(D[s], short(s))).filter(Boolean).join(" ");
-  const others = weak.length && all.length > weak.length ? `The other decks’ numbers are off too, most of them too high: they play against ${and(weak.map(short))}, much weaker here than in real life.` : "";
+  const others = weak.length && all.length > weak.length ? `The other decks’ numbers are off too, most of them likely too high: they play against ${and(weak.map(short))}, weaker here than in real life.` : "";
   return [own, others].filter(Boolean).join(" ");
 }
 let again = null;   // (draws the last result in Odds once more)
@@ -248,7 +248,7 @@ $("#others").onclick = () => {
 };
 /** The odds of the pod in the lobby, from the fortieth game on: after two or three games they would say 0% and 100%. */
 async function lobbyOdds() {
-  const me = ++lobbyRun; odds = null; oddsDone = false; drawLobby();
+  const me = ++lobbyRun; odds = null; oddsDone = false; $("#oddsnote").textContent = "Playing quick games for the odds…"; drawLobby();
   const n = 400, on = () => me === lobbyRun;
   const show = (g) => { if (g.length < 40) return; odds = Object.assign(pod.map((_, i) => share(g, i)), { n: g.length }); $$(".odds").forEach((e) => { const i = +e.dataset.i; e.firstChild.data = `${Math.round(100 * odds[i])}% `; e.lastElementChild.textContent = towin(pod[i], i); }); $("#oddsnote").textContent = `Odds from ${g.length} quick games`; };
   try { await simulate([...pod], 700000, n, show, on); if (on()) oddsDone = true; } catch (e) { toast(e.message); }
@@ -714,7 +714,7 @@ function drawDeck(s) {
   const gc = new Set(site.brackets.changers), changer = (n) => gc.has(n.split(" // ")[0]), all = [...both(s), ...Object.keys(d.cards)].filter(changer);
   const groups = [["creature", "Creatures"], ["artifact", "Artifacts"], ["enchantment", "Enchantments"], ["instant", "Instants"], ["sorcery", "Sorceries"], ["planeswalker", "Planeswalkers"], ["land", "Lands"]];
   const own = Object.entries(d.deal ?? d.cards), gone = d.added ? missing(d) : null, real = own.filter(([n]) => !standsIn(n)), subs = own.filter(([n]) => standsIn(n));
-  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${d.added ? `${gone.n ? esc(remark(d, short(s))) : `All ${d.size} cards work.`}${d.hollow.length && !mute(s) ? ` <b>${esc(Added.hollow(d))}</b>: the deck plays without its plan.` : ""}${misleads(d) && !mute(s) ? " The lobby and Odds show its win rate all the same." : ""}${d.problems.length ? ` ${d.problems.map((p) => esc(p.text)).join(" ")}` : ""}</p>` : `${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p>`}${mute(s) ? instead(s) : ""}
+  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${d.added ? `${gone.n ? esc(remark(d, short(s), !mute(s))) : `All ${d.size} cards work.`}${d.hollow.length && !mute(s) ? ` <b>${esc(Added.hollow(d))}</b>: the deck plays without its plan.` : ""}${misleads(d) && !mute(s) ? " The lobby and Odds show its win rate all the same." : ""}${d.problems.length ? ` ${d.problems.map((p) => esc(p.text)).join(" ")}` : ""}</p>` : `${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p>`}${mute(s) ? instead(s) : ""}
     <div class="row"><button data-do="play" class="main">Play it</button><button data-do="odds">Its odds</button>${d.added ? `${d.guest ? `<button data-do="keep">Keep this deck</button>` : `<button data-do="edit">Change</button>`}<button data-do="link">Copy link</button>${d.guest ? "" : `<button data-do="remove">Delete</button>`}` : ""}</div></div>${d.added ? Added.choice(d, "deck") : ""}` +
     groups.map(([k, t]) => { const l = real.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure${changer(n) ? ` class="changer"` : ""}><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${changer(n) ? "<em>Game Changer</em>" : ""}${x[7] ? `<em class="blank">Blank</em>` : ""}${c > 1 || x[4] || x[5] ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[4] ? `${x[7] ? "Does nothing, for" : "Differs:"} ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("") +
     (subs.length ? `<h2>Stand-ins (${subs.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${subs.map(([n, c]) => `<figure><img src="${img(n)}" alt="${esc(n)}">${c > 1 ? `<figcaption><b>${c} copies.</b></figcaption>` : ""}</figure>`).join("")}</div>` : "");
@@ -751,7 +751,11 @@ async function decksChanged(s, old = null, only = false) {
     if (old && old !== s) { again = null; redo($("#oddsout"), ""); $("#oddstitle").textContent = "Who wins this pod?"; }
     odds = null; oddsDone = false; drawPods(); menus();
   }
-  if (!only && s) { show("decks"); drawDeck(s); } else if (only && !$("#decks").hidden && decked === s) drawDeck(s);
+  if (!only && s) {
+    // (the switch of a deck's page stays under the finger; from the form the deck comes into view, on a phone it is far below the others)
+    const top = () => $("#decklist .fill")?.getBoundingClientRect().top, was = $("#decks").hidden ? null : top(), y = scrollY; show("decks"); drawDeck(s); const head = $("#decklist .deckhead");
+    if (was != null) { scrollTo(0, y); scrollBy(0, top() - was || 0); } else if (head.getBoundingClientRect().bottom > innerHeight) head.scrollIntoView({ block: "start" });
+  } else if (only && !$("#decks").hidden && decked === s) drawDeck(s);
   // decks came or went without anybody here asking for it: from another tab, or late
   if (!s && !old) { if (!$("#lobby").hidden) only ? drawLobby() : lobbyOdds(); if (!$("#decks").hidden) drawDeck(D[decked] ? decked : pod[0]); if (!$("#odds").hidden) drawFields(); }
 }

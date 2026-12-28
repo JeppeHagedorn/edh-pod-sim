@@ -20,7 +20,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     const r = demands(lib, d);
     console.log(`works exactly: ${d.exact.n}; nearly: ${d.near.n}; as blanks: ${d.blank.n} | bracket ${r.floor} or more by the rules alone${r.why.map((w) => `; ${w}`).join("")}`);
     if (d.bracket) console.log(`the list itself says bracket ${d.bracket}`);
-    if (misleads(d)) console.log(`the page gives no win rate, it would mislead: ${misleads(d)}`); else if (missing(d).n) console.log(drift(d));
+    if (misleads(d)) console.log(`the page gives no win rate, it would mislead: ${misleads(d)}`); else if (missing(d).n) console.log(drift(d, "What is missing"));
     for (const x of r.ask) console.log(`  ? ${x}`);
     if (!process.argv.includes("--short")) for (const [l, t] of [[d.near, "~"], [d.blank, "-"]]) for (const c of l.cards) console.log(`  ${t} ${c.name}: ${c.why}`);
   }

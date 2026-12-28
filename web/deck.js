@@ -211,7 +211,7 @@ export function missing(d) {
 export function misleads(d) {
   const { n, of, rest } = missing(d), l = d.hollow ?? [];
   if (!l.length && n <= MOST[way(d)]) return "";
-  if (!l.length) return `${n} of its ${of} cards don’t work here yet`;
+  if (!l.length) return `${n} of its ${of} cards don’t work here yet${n > MOST[FILL] ? "" : ", too many to leave them blank"}`;
   return `${l.length > 1 ? `its commanders (${and(l)}) don’t` : `${d.partner ? "one of its commanders" : "its commander"} (${l[0]}) doesn’t`} work here yet${rest > 0 ? `, and neither do${rest > 1 ? "" : "es"} ${rest} other card${rest > 1 ? "s" : ""}` : ""}`;
 }
 /** How far the missing cards alone can put a win rate off, in points: {points: either way, low: too low by, measured}. */
@@ -226,16 +226,19 @@ export function doubt(d, noise) {
   const luck = `±${noise.toFixed(1)} for chance`;
   return !m.measured ? `${luck}; how far the ${n} missing card${n > 1 ? "s" : ""} put${n > 1 ? "" : "s"} it off isn’t known` : `${luck}, ±${m.points.toFixed(1)} for ${n} ${blanks ? "blank" : "stand-in"}${n > 1 ? "s" : ""}${m.low ? `; ${round(m.low)} too low` : ""}`;
 }
-/** The same in a sentence. */
-export function drift(d) {
+/** The same in a sentence; `what`: who does it, where no sentence about the missing cards stands before it. */
+export function drift(d, what = "That") {
   const { n } = missing(d), m = margin(d); if (!n) return "";
-  return !m.measured ? "The deck is likely better than its result." : m.low ? `That makes its win rate ${round(m.low)} too low, give or take ${Math.round(m.points)}.` : `That can put its win rate off by ${round(m.points)}, on top of chance.`;
+  return !m.measured ? "The deck is likely better than its result." : m.low ? `${what} make${/s$/.test(what) ? "" : "s"} its win rate ${round(m.low)} too low, give or take ${Math.round(m.points)}.` : `${what} can put its win rate off by ${round(m.points)}, on top of chance.`;
 }
-/** How many cards of `who`'s deck are missing, what takes their place, and what that does to its win rate. */
-export function remark(d, who) {
-  const { n, lead, rest, of } = missing(d), one = n === 1, w = way(d); if (!n) return "";
-  const instead = !rest ? "" : w === "blanks" ? `${rest === n ? one ? " and stays blank" : " and stay blank" : ""}` : `; ${w === "mix" ? "basic lands and cyclers take" : "cyclers take"} ${rest < n ? "the place of the others" : one ? "its place" : "their place"}`;
-  return `${n} of ${who}’s ${of} cards${lead ? `, its commander${lead > 1 ? "s" : ""} among them,` : ""} ${one ? "doesn’t" : "don’t"} work here yet${instead}. ${drift(d)}`;
+/** The stand-ins that a deck of the page has (`deal`: what is shuffled). */
+const stands = (d) => Object.keys(d.deal ?? {}).map(standsIn).filter(Boolean);
+/** How many cards of `who`'s deck (one of the page) are missing, what takes their place, and what that does to its win rate (`rate`: if one is shown). */
+export function remark(d, who, rate = true) {
+  const { n, lead, rest, of } = missing(d), one = n === 1; if (!n) return "";
+  const l = stands(d), basics = l.filter((s) => s.as !== "Cycler").length, by = [basics && (rest === 1 ? "a basic land" : "basic lands"), basics < l.length && (rest === 1 ? "a cycler" : "cyclers")].filter(Boolean).join(" and ");
+  const instead = !rest ? "" : way(d) === "blanks" ? ` and stay${one ? "s" : ""} blank` : `; ${by} take${rest === 1 ? "s" : ""} ${rest < n ? `the place of the other${rest > 1 ? "s" : ""}` : one ? "its place" : "their place"}`;
+  return `${n} of ${who}’s ${of} cards${lead ? `, its commander${lead > 1 ? "s" : ""}${n > lead ? " among them" : ""},` : ""} ${one ? "doesn’t" : "don’t"} work here yet${instead}.${rate ? ` ${drift(d)}` : ""}`;
 }
 
 /** The creature type that most of the deck's creatures have: for cards that say "choose a creature type". */

@@ -100,11 +100,11 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   /** Which commanders are blanks, in words. */
   const hollow = (d) => d.hollow.length > 1 ? "Both commanders are blanks" : d.partner ? `One of the commanders, ${d.hollow[0]}, is a blank` : "The commander is one of the blanks";
   /** The switch: what takes the place of the missing cards. Nothing if none is missing that something can stand in for. `id` keeps the one of the form and the one of a deck's page apart. */
-  const choice = (d, id) => { const k = missing(d).rest; return !k ? "" : `<fieldset class="fill"><legend>In place of the ${k > 1 ? `${k} missing cards` : "missing card"}</legend>${FILLS.map((f) => `<label><input type="radio" name="fill-${id}" value="${f}"${d.fill === f ? " checked" : ""}><span><b>${FILL_WORDS[f][0]}</b>${pips(FILL_WORDS[f][1])}</span></label>`).join("")}</fieldset>`; };
+  const choice = (d, id) => { const { rest: k, lead } = missing(d); return !k ? "" : `<fieldset class="fill"><legend>In place of the ${lead ? "other " : ""}${k > 1 ? `${k} missing cards` : "missing card"}</legend>${FILLS.map((f) => `<label><input type="radio" name="fill-${id}" value="${f}"${d.fill === f ? " checked" : ""}><span><b>${FILL_WORDS[f][0]}</b>${pips(FILL_WORDS[f][1])}</span></label>`).join("")}</fieldset>`; };
   /** Which card becomes what, and why it is missing. */
   const swaps = (d) => {
     const l = fillers(lib, d), as = new Map(l.map((s) => [s.of, s.as])), row = (n, k, what, why, card = true) => `<li>${k > 1 ? `${k} ` : ""}<b${card ? ` data-card="${esc(n)}"` : ""}>${esc(n)}</b> → <b>${what}</b>${why ? `: <span>${esc(why)}</span>` : ""}</li>`;
-    return [...d.blank.cards.map((c) => row(c.name, d.cards[c.name] ?? 1, as.get(c.name) ?? "nothing stands in for a commander", c.why)), ...Object.entries(d.lost).map(([n, k]) => row(n, k, "Cycler", "a name we don’t know", false))].join("");
+    return [...d.blank.cards.map((c) => as.has(c.name) ? row(c.name, d.cards[c.name] ?? 1, as.get(c.name), c.why) : row(c.name, 1, "stays blank", `nothing stands in for a commander, and ${c.why}`)), ...Object.entries(d.lost).map(([n, k]) => row(n, k, "Cycler", "a name we don’t know", false))].join("");
   };
   const names = (l) => l.map((c) => `<li><b data-card="${esc(c.name)}">${esc(c.name)}</b>${c.why ? `: <span>${esc(c.why)}</span>` : ""}</li>`).join("");
   async function look() {
@@ -126,7 +126,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
       <p class="key"><span><i></i>${d.exact.n} exactly</span><span><i></i>${d.near.n} nearly</span><span><i></i>${third}</span></p>
       ${choice(d, "add")}
       ${no && !bare.has(s) ? `<p class="why"><b>No win rate</b> for this deck, because it would mislead: ${esc(no)}. You can still watch it and play it. ${anyway(s)}</p>` : ""}
-      ${gone.n && !(no && !bare.has(s)) ? `<p>${no ? "The lobby and Odds will show its win rate all the same. " : ""}${d.hollow.length ? `<b>${esc(hollow(d))}</b>, so this deck plays without its plan. ` : ""}${drift(d)}</p>` : ""}
+      ${gone.n && !(no && !bare.has(s)) ? `<p>${no ? "The lobby and Odds will show its win rate all the same. " : ""}${d.hollow.length ? `<b>${esc(hollow(d))}</b>, so this deck plays without its plan. ` : ""}${drift(d, gone.n === 1 ? "The missing card" : stay ? "The blanks" : "The missing cards")}</p>` : ""}
       ${gone.n ? `<details${gone.n < 16 ? " open" : ""}><summary>${stay || !gone.rest ? "The blanks, and why" : "Which card becomes what, and why"}</summary><ul>${stay ? names([...d.blank.cards, ...Object.keys(d.lost).map((n) => ({ name: n, why: "a name we don’t know: left out" }))]) : swaps(d)}</ul></details>` : ""}
       ${d.near.n ? `<details><summary>Where the others differ</summary><ul>${names(d.near.cards)}</ul></details>` : ""}</section>
       <section><h2>Bracket</h2><p>${r.floor > 1 ? `The rules demand ${r.floor} or more: ${esc(r.why.join("; "))}.` : "The rules allow any."}${r.ask.length ? ` ${esc(`${r.ask[0][0].toUpperCase()}${r.ask.join("; ").slice(1)}`)}.` : ""}</p>
@@ -145,7 +145,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   form.addEventListener("change", (e) => {
     if (e.target.id === "lead") { chosen = [e.target.value]; look(); }
     if (e.target.id === "lead2") { chosen = [now.commander, e.target.value || null]; look(); }
-    if (e.target.name === "fill-add") { fill = e.target.value; look(); }
+    if (e.target.name === "fill-add") { if (now && bare.has(slugOf(now))) bare.add(slugOf({ ...now, fill: e.target.value })); fill = e.target.value; look(); }   // (a number that was asked for is there with another choice, too)
     if (e.target.id === "tierof") bracket = +e.target.value;
     if (e.target.id === "listfile" && e.target.files[0]) e.target.files[0].text().then((t) => { chosen = null; box().value = t; e.target.value = ""; look(); });
   });
@@ -169,6 +169,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   /** Something else takes the place of the missing cards of a deck that is here: another deck for the engine, in the place of this one. */
   async function refill(s, to) {
     const { guest } = D[s], n = enter({ ...D[s], cards: whole(D[s]), lost: null, fill: to }, guest); if (!n || n === s) return;
+    if (bare.has(s)) bare.add(n);
     if (!guest) put(n, s);
     delete D[s]; files.delete(s); as.delete(s); call(); await changed(n, s);
   }

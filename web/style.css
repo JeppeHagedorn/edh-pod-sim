@@ -298,6 +298,7 @@ td.avg{font:800 21px var(--display)}
 .deckhead .row{padding-top:8px}
 /* one deck against a field */
 #one,#rank{display:grid;gap:14px;scroll-margin-top:12px}
+.deckhead{scroll-margin-top:12px}
 #fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .fieldof{display:grid;gap:10px;align-content:start;grid-template-rows:44px auto auto 1fr auto;padding:12px 16px 16px;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,#1a120d)}
 .fieldof h3{font-size:22px;align-self:center}
