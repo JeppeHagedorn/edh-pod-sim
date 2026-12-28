@@ -648,54 +648,18 @@ fn hint(t: &T) -> String {
     s[s.rfind("hint").unwrap()..].to_string()
 }
 #[test]
-fn the_number_tells_nothing_hidden() {
-    // creatures that lie face down
-    let down = |real: &str, seat: bool| {
-        let mut t = v(DUAL);
-        for p in 1..4 {
-            t.0.pl[p as usize].cmd_zone = false;
-            for _ in 0..4 {
-                let id = t.put(p, "Disguised 2/2", 1);
-                let (r, i) = (t.c(real), t.0.idx(id).unwrap());
-                t.0.bf[i].orig = Some(r);
-            }
-        }
-        if seat {
-            t.hand(0, TALION);
-            super::seat::seated(&mut t, &[]);
-            t.0.act(0, Action::Cast(From::Hand(0), 0));
-            t.0.settle();
-            return hint(&t);
-        }
-        play(&mut t, TALION, 0);
-        number(&t).to_string()
-    };
-    for seat in [false, true] {
-        let a = down("Coveted Falcon", seat);
-        for real in ["Scourge of Valkas", "Utvara Hellkite", "Mind Stone"] { assert_eq!(down(real, seat), a) }
-    }
-    // what Doomsday Excruciator exiled face down
-    let gone = |real: &str| {
-        let mut t = v(DUAL);
-        let r = t.c(real);
-        for p in 1..4 { t.0.pl[p].library = vec![r; 60]; }
-        t.0.active = 1;
-        t.put(1, "Swamp", 6);
-        t.hand(1, "Doomsday Excruciator");
-        t.0.act(1, Action::Cast(From::Hand(0), 0));
-        t.0.settle();
-        t.0.active = 0;
-        assert!(t.0.pl[2].gone.len() > 40);
-        play(&mut t, TALION, 0);
-        number(&t)
-    };
-    let a = gone("Mountain");
-    for real in ["Utvara Hellkite", "Scourge of Valkas"] { assert_eq!(gone(real), a) }
-    // but what everybody has seen counts
-    let mut t = v(DUAL);
-    for p in 1..4 { grave(&mut t, p, &["Utvara Hellkite"; 9]) }
+fn the_number_is_two() {
+    // whatever has been seen; and it is what a person is told
+    let set = || { let mut t = v(DUAL); for p in 1..4 { grave(&mut t, p, &["Utvara Hellkite"; 9]) } t };
+    let mut t = set();
     play(&mut t, TALION, 0);
-    assert!([6, 8].contains(&number(&t)));
+    assert_eq!(number(&t), 2);
+    let mut t = set();
+    t.hand(0, TALION);
+    super::seat::seated(&mut t, &[]);
+    t.0.act(0, Action::Cast(From::Hand(0), 0));
+    t.0.settle();
+    assert!(hint(&t).starts_with("hint: [1]"), "{}", hint(&t));
 }
 #[test]
 fn no_number_without_abilities() {
@@ -920,4 +884,636 @@ fn no_ritual_for_nothing() {
     for n in ["Accursed Marauder", "Dark Ritual", "Swamp"] { t.hand(0, n) }
     t.0.finish_turn();
     assert!(!t.0.pl[0].hand.contains(&t.c("Dark Ritual")));
+}
+
+// ---- creatures that make the others sacrifice, in their turns
+/// Vren and Fleshbag Marauder in hand, each opponent with one of these.
+fn tribute(theirs: &str, with: &[&str]) -> T {
+    let mut t = v(DUAL);
+    t.put(0, V, 1);
+    t.0.pl[0].cmd_zone = false;
+    for n in with { t.put(0, n, 1); }
+    for p in 1..4 { t.put(p, theirs, 1); }
+    t.hand(0, "Fleshbag Marauder");
+    t
+}
+/// Is the Marauder still in hand after the own turn, and after the next one?
+fn kept(mut t: T) -> (bool, bool, usize) {
+    t.0.finish_turn();
+    let own = t.0.pl[0].hand.contains(&t.c("Fleshbag Marauder"));
+    (t.0.active, t.0.turn) = (1, 2);
+    t.0.begin_turn();
+    t.0.end_turn();
+    let then = t.0.pl[0].hand.contains(&t.c("Fleshbag Marauder"));
+    (own, then, t.n(0, RAT))
+}
+#[test]
+fn an_edict_waits_for_the_others_turns() {
+    const SMALL: &str = "Squirrel 1/1";
+    // for next to nothing it can wait, with the mana for it, and Vren counts in the end step of an opponent
+    for by in ["Leyline of Anticipation", "Teferi, Mage of Zhalfir", "Final-Word Phantom"] { assert_eq!(kept(tribute(SMALL, &[by])), (true, false, 3), "{by}") }
+    // without a way to cast it then, or without Vren's trigger, it doesn't; nor when it takes something now
+    assert!(!kept(tribute(SMALL, &[])).0);
+    assert!(!kept(tribute("Scourge of Valkas", &["Leyline of Anticipation"])).0);
+    let a = Action::Cast(From::Hand(0), 0);
+    let mut t = tribute(SMALL, &["Leyline of Anticipation"]);
+    assert!(t.0.tribute_waits(0, a));
+    let i = t.0.bf.iter().position(|m| m.card == t.c(V)).unwrap();
+    t.0.bf.remove(i);
+    assert!(!t.0.tribute_waits(0, a));
+    // nor for somebody who could die before
+    let mut t = tribute(SMALL, &["Leyline of Anticipation"]);
+    t.0.pl[0].life = 2;
+    t.put(2, "Utvara Hellkite", 3);
+    assert!(!t.0.tribute_waits(0, a));
+}
+#[test]
+fn a_vial_waits_as_well() {
+    let mut t = tribute("Squirrel 1/1", &["Aether Vial"]);
+    let i = t.0.bf.iter().position(|m| m.card == t.c("Aether Vial")).unwrap();
+    let id = t.0.bf[i].id;
+    let a = Action::Ability(id, 0, 0);
+    t.0.bf[i].charge = 3;
+    assert!(t.0.tribute_waits(0, a));
+    t.0.bf[i].charge = 2;
+    assert!(!t.0.tribute_waits(0, a));
+}
+#[test]
+fn the_hint_waits_with_an_edict() {
+    let hint = |theirs: &str| { let mut t = tribute(theirs, &["Leyline of Anticipation"]); super::seat::seated(&mut t, &[]); let a = t.0.actions(0, false); (a.len(), t.0.main_hint(0, a)) };
+    // (it is offered all the same)
+    assert_eq!(hint("Squirrel 1/1"), (1, None));
+    assert!(matches!(hint("Scourge of Valkas"), (1, Some(Action::Cast(From::Hand(0), _)))));
+}
+
+// ---- Dress Down
+/// It is the turn of player 1; Vren's player holds Dress Down.
+fn dressed(with: &[&str]) -> T {
+    let mut t = v(DUAL);
+    t.hand(0, "Dress Down");
+    for n in with { t.put(1, n, 1); }
+    t.put(1, "Mountain", 12);
+    (t.0.active, t.0.turn) = (1, 2);
+    t
+}
+fn holds(t: &T) -> bool { t.0.pl[0].hand.contains(&t.c("Dress Down")) }
+fn casts(t: &mut T, name: &str) {
+    t.0.pl[1].hand.clear();
+    t.hand(1, name);
+    t.0.act(1, Action::Cast(From::Hand(0), 0));
+    t.0.settle();
+}
+#[test]
+fn dress_down_for_a_land_only() {
+    let mut t = v(DUAL);
+    t.hand(0, "Dress Down");
+    t.hand(0, "Island");
+    (t.0.active, t.0.turn) = (3, 4);
+    t.0.end_turn();
+    assert!(holds(&t));
+    // never in his own turn
+    let mut t = v(DUAL);
+    t.hand(0, "Dress Down");
+    t.0.finish_turn();
+    assert!(holds(&t));
+}
+#[test]
+fn dress_down_before_a_dragon_enters() {
+    // Lathliss and the Scourges would make a 5/5 and damage
+    let set = || dressed(&["Lathliss, Dragon Queen", "Scourge of Valkas", "Scourge of Valkas"]);
+    let mut t = set();
+    casts(&mut t, "Scourge of Valkas");
+    assert!(!holds(&t));
+    assert_eq!((t.n(1, "Dragon 5/5"), t.n(1, "Scourge of Valkas"), t.0.pl[0].hand.len()), (0, 3, 1));
+    // not for a creature that brings nothing
+    let mut t = set();
+    casts(&mut t, SERVANT);
+    assert!(holds(&t));
+    // nor without the mana, nor under an opposing Teferi
+    let mut t = set();
+    for m in t.0.bf.iter_mut().filter(|m| m.ctrl == 0) { m.tapped = true }
+    casts(&mut t, "Scourge of Valkas");
+    assert!(holds(&t) && t.n(1, "Dragon 5/5") == 1);
+    let mut t = set();
+    t.put(2, "Teferi, Mage of Zhalfir", 1);
+    casts(&mut t, "Scourge of Valkas");
+    assert!(holds(&t));
+}
+#[test]
+fn dress_down_before_the_attack_triggers() {
+    // each attacking Dragon would bring a 6/6
+    let mut t = dressed(&["Utvara Hellkite", "Utvara Hellkite"]);
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert_eq!((holds(&t), t.n(1, "Dragon 6/6")), (false, 0));
+    // nothing to stop
+    let mut t = dressed(&[SERVANT]);
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert!(holds(&t));
+}
+#[test]
+fn dress_down_before_the_damage() {
+    // Rankle in the air: a card, a life and a creature of everybody's
+    let mut t = dressed(&[]);
+    let ids: Vec<(u32, u8)> = (0..3).map(|_| (t.put(1, "Rankle, Master of Pranks", 1), 0)).collect();
+    for (k, &(id, _)) in ids.iter().enumerate() { let i = t.0.idx(id).unwrap(); t.0.bf[i].born = k as u32; }
+    for _ in 0..3 { t.put(0, "Grazilaxx, Illithid Scholar", 1); }
+    t.hit(&ids);
+    assert!(!holds(&t));
+}
+#[test]
+fn dress_down_breaks_a_combo() {
+    let k = db().combos.iter().position(|c| c.name.starts_with("Gravecrawler dies again and again, each")).unwrap();
+    let life = |held: bool| {
+        let mut t = dressed(&["Gravecrawler", "Carrion Feeder", "Vengeful Dead"]);
+        t.put(1, "Swamp", 1);
+        if !held { t.0.pl[0].hand.clear() }
+        t.0.act(1, Action::Combo(k));
+        (t.life(0), holds(&t))
+    };
+    assert!(life(false).0 < 40);
+    assert_eq!(life(true), (40, false));
+}
+#[test]
+fn a_person_is_asked_about_dress_down() {
+    use crate::human::{Ask, Move};
+    let set = |name: &str, moves: &[Move]| { let mut t = dressed(&["Lathliss, Dragon Queen", "Scourge of Valkas", "Scourge of Valkas"]); super::seat::seated(&mut t, moves); casts(&mut t, name); t };
+    let t = set("Scourge of Valkas", &[]);
+    let Some(Ask::Act { title, choices, hint, .. }) = t.0.human.as_ref().unwrap().ask.clone() else { panic!("{:?}", t.0.human.as_ref().unwrap().ask) };
+    assert!(title.contains("casts Scourge of Valkas"), "{title}");
+    assert_eq!((choices.len(), hint), (2, 1));
+    let t = set("Scourge of Valkas", &[Move::Act(1)]);
+    assert_eq!((holds(&t), t.n(1, "Dragon 5/5")), (false, 0));
+    let t = set("Scourge of Valkas", &[Move::Act(0)]);
+    assert_eq!((holds(&t), t.n(1, "Dragon 5/5")), (true, 1));
+    // not a word about what brings nothing
+    assert!(set(SERVANT, &[]).0.human.as_ref().unwrap().ask.is_none());
+    // before a combat
+    let mut t = dressed(&["Utvara Hellkite", "Utvara Hellkite"]);
+    super::seat::seated(&mut t, &[]);
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    let Some(Ask::Act { title, hint, .. }) = t.0.human.as_ref().unwrap().ask.clone() else { panic!() };
+    assert!(title.starts_with("Before the combat of") && hint == 1, "{title}");
+}
+
+// ---- the sideboard
+const HEAD: &str = "Head of the Hunt";
+const WOLF: &str = "Wolf 2/2";
+const HOPE: &str = "Hope of Ghirapur";
+const VOIDWALKER: &str = "Dauthi Voidwalker";
+/// Player 0 plays the list with the four cards of the sideboard in it.
+fn side(lands: &[(&str, usize)]) -> T {
+    let mut t = T::of("vren_side");
+    for &(l, n) in lands { t.put(0, l, n); }
+    for p in 0..4 { t.0.pl[p].hand.clear() }
+    t
+}
+fn tempted(t: &mut T, n: u8, id: u32) {
+    t.0.pl[0].ring = n;
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].ring = Some(0);
+    t.0.refresh();
+}
+#[test]
+fn head_alone_makes_a_wolf_for_each() {
+    let mut t = side(&[]);
+    t.put(0, HEAD, 1);
+    let (a, b, k) = (t.put(1, SERVANT, 1), t.put(2, SERVANT, 1), t.put(3, "Squirrel 1/1", 1));
+    kill(&mut t, a, How::Destroy);
+    kill(&mut t, b, How::Sacrifice);
+    // a token too
+    kill(&mut t, k, How::Destroy);
+    assert_eq!((t.n(0, WOLF), t.0.vanished(0)), (3, 3));
+    assert!(t.0.pl[1].gy.is_empty() && t.0.pl[1].gone.len() == 1);
+    // exiled or bounced it wouldn't have died, and his own creatures do
+    let (a, b, own) = (t.put(1, SERVANT, 1), t.put(1, SERVANT, 1), t.put(0, "Fleshbag Marauder", 1));
+    kill(&mut t, a, How::Exile);
+    kill(&mut t, b, How::Bounce);
+    kill(&mut t, own, How::Destroy);
+    assert_eq!((t.n(0, WOLF), t.0.pl[0].gy.len()), (3, 1));
+}
+#[test]
+fn head_goes_with_the_others() {
+    // it dies at the same time: they are still exiled, and there are Wolves
+    let mut t = side(&[]);
+    let mut all = vec![t.put(0, HEAD, 1)];
+    for p in 1..4 { all.push(t.put(p, SERVANT, 1)) }
+    t.0.leave_together(&all, How::Destroy);
+    t.0.settle();
+    assert_eq!((t.n(0, HEAD), t.n(0, WOLF), t.0.pl[0].gy.len()), (0, 3, 1));
+    // the same by damage
+    let mut t = side(&[]);
+    let mut all = vec![t.put(0, HEAD, 1)];
+    for p in 1..4 { all.push(t.put(p, SERVANT, 1)) }
+    for id in all { let i = t.0.idx(id).unwrap(); t.0.bf[i].dmg = 9 }
+    t.0.settle();
+    assert_eq!((t.n(0, HEAD), t.n(0, WOLF)), (0, 3));
+}
+#[test]
+fn with_vren_nobody_chooses_the_wolf() {
+    let mut t = side(&[]);
+    t.put(0, V, 1);
+    t.put(0, HEAD, 1);
+    let ids: Vec<u32> = (1..4).map(|p| t.put(p, SERVANT, 1)).collect();
+    kill(&mut t, ids[0], How::Destroy);
+    t.0.leave_together(&ids[1..], How::Sacrifice);
+    t.0.settle();
+    assert_eq!((t.n(0, WOLF), t.0.vanished(0)), (0, 3));
+    t.0.end_turn();
+    assert_eq!(t.n(0, RAT), 3);
+}
+#[test]
+fn void_counter_or_wolf() {
+    // a small card is no loss: the void; a big one that could be cast for free: rather a Wolf
+    for (card, wolves) in [(SERVANT, 0), ("Lathliss, Dragon Queen", 1), ("Utvara Hellkite", 1)] {
+        if !db().index.contains_key(card) { continue }
+        let mut t = side(&[]);
+        t.put(0, VOIDWALKER, 1);
+        t.put(0, HEAD, 1);
+        let a = t.put(1, card, 1);
+        let commander = t.0.is_commander(&t.0.bf[t.0.idx(a).unwrap()]);
+        kill(&mut t, a, How::Destroy);
+        if commander { assert_eq!(t.n(0, WOLF), 0); continue }
+        assert_eq!((t.n(0, WOLF), t.0.pl[1].void.len()), (wolves, 1 - wolves), "{card}");
+    }
+    // a token has no card for the void: a Wolf
+    let mut t = side(&[]);
+    t.put(0, VOIDWALKER, 1);
+    t.put(0, HEAD, 1);
+    let a = t.put(1, "Squirrel 1/1", 1);
+    kill(&mut t, a, How::Destroy);
+    assert_eq!(t.n(0, WOLF), 1);
+}
+#[test]
+fn a_person_chooses_void_or_wolf() {
+    let t = other("vren_side", "Which effect exiles it?", &["Wolf"], |t| {
+        t.put(1, VOIDWALKER, 1);
+        t.put(1, HEAD, 1);
+        let a = t.put(0, "Fleshbag Marauder", 1);
+        kill(t, a, How::Destroy);
+    });
+    assert_eq!((t.n(1, WOLF), t.0.pl[0].void.len()), (1, 0));
+}
+#[test]
+fn head_under_dress_down() {
+    let mut t = side(&[]);
+    t.put(0, HEAD, 1);
+    t.put(0, "Dress Down", 1);
+    let a = t.put(1, SERVANT, 1);
+    kill(&mut t, a, How::Destroy);
+    assert_eq!((t.n(0, WOLF), t.0.pl[1].gy.len()), (0, 1));
+}
+#[test]
+fn crafter_draws_for_rats() {
+    let mut t = side(&[]);
+    t.put(0, "Curiosity Crafter", 1);
+    let r: Vec<u32> = (0..3).map(|_| t.put(0, RAT, 1)).collect();
+    let m = t.put(0, "Fleshbag Marauder", 1);
+    // three tokens draw a card each, the card doesn't
+    t.hit(&[(r[0], 1), (r[1], 2), (r[2], 2), (m, 3)]);
+    assert_eq!(t.0.pl[0].hand.len(), 3);
+}
+#[test]
+fn crafter_sends_the_rats() {
+    // into creatures that would eat a Rat or two, which it doesn't risk for the damage alone
+    let sent = |with: bool| {
+        let mut t = side(DUAL);
+        if with { t.put(0, "Curiosity Crafter", 1); }
+        t.put(0, "Skitter's Rat 1/1", 4);
+        for p in 1..4 { t.put(p, SERVANT, 1); }
+        (t.0.active, t.0.phase) = (0, Phase::Main1);
+        let rat = t.c("Skitter's Rat 1/1");
+        t.0.choose_attacks().iter().filter(|a| t.0.bf[t.0.idx(a.0).unwrap()].card == rat).count()
+    };
+    let (with, without) = (sent(true), sent(false));
+    assert!(with == 4 && without < 4, "{with} {without}");
+}
+#[test]
+fn crafter_doesnt_draw_him_out() {
+    // ten Rats that nobody blocks, and six cards in the library: the draws are no choice, so some stay home
+    let mut t = side(DUAL);
+    t.put(0, "Curiosity Crafter", 1);
+    t.put(0, "Skitter's Rat 1/1", 10);
+    library(&mut t, 0, &["Island"; 6]);
+    (t.0.active, t.0.phase) = (0, Phase::Main1);
+    let a = t.0.choose_attacks();
+    let rat = t.c("Skitter's Rat 1/1");
+    let n = a.iter().filter(|a| t.0.bf[t.0.idx(a.0).unwrap()].card == rat).count();
+    assert!(n < 6, "{n} attack");
+}
+#[test]
+fn hope_silences_who_it_hit() {
+    let mut t = side(DUAL);
+    let h = t.put(0, HOPE, 1);
+    assert!(!t.0.legal(0, Action::Ability(h, 0, 0)));
+    t.hit(&[(h, 2)]);
+    assert!(t.0.legal(0, Action::Ability(h, 0, 0)));
+    t.0.phase = Phase::Main2;
+    t.0.act(0, Action::Ability(h, 0, 0));
+    t.0.settle();
+    assert_eq!(t.0.pl.iter().map(|q| q.hushed).collect::<Vec<_>>(), [0, 0, 1, 0]);
+    for p in [1, 2] {
+        t.put(p, "Mountain", 9);
+        t.put(p, "Island", 3);
+        for n in [SERVANT, "Sol Ring", "Counterspell"] { t.hand(p, n) }
+    }
+    let can = |t: &T, p: u8, k: usize| t.0.may_cast(p, t.0.pl[p as usize].hand[k], None);
+    // creature spells and lands still, nothing else, in his turn and in others'
+    assert!(can(&t, 2, 0) && !can(&t, 2, 1) && !can(&t, 2, 2) && can(&t, 1, 1));
+    t.0.finish_turn();
+    while t.0.active != 0 {
+        assert_eq!(t.0.pl[2].hushed, 1);
+        t.0.begin_turn();
+        t.0.finish_turn();
+    }
+    assert_eq!(t.0.pl[2].hushed, 1);
+    t.0.begin_turn();
+    assert_eq!(t.0.pl[2].hushed, 0);
+}
+#[test]
+fn hope_waits_for_the_turn_of_who_left() {
+    let mut t = side(&[]);
+    t.0.pl[2].hushed = 1;
+    t.0.active = 3;
+    t.0.pl[0].alive = false;
+    t.0.finish_turn();
+    assert_eq!((t.0.active, t.0.pl[2].hushed), (1, 0));
+}
+#[test]
+fn hope_goes_for_the_full_hand() {
+    // the one who is ahead and has seven cards, not those with an empty hand; and it is the first thing after combat
+    let mut t = side(DUAL);
+    let h = t.put(0, HOPE, 1);
+    for p in 1..4 { t.put(p, "Mountain", if p == 3 { 9 } else { 2 }); }
+    t.put(3, "Sol Ring", 1);
+    for _ in 0..7 { t.hand(3, "Mountain") }
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    assert_eq!(t.0.choose_attacks(), [(h, 3)]);
+    t.hit(&[(h, 3)]);
+    t.0.phase = Phase::Main2;
+    assert_eq!(t.0.silence_first(0), Some(Action::Ability(h, 0, 0)));
+    t.0.main_phase();
+    assert_eq!((t.n(0, HOPE), t.0.pl[3].hushed), (0, 1));
+}
+#[test]
+fn hope_looks_at_no_hidden_card() {
+    // what is in the hand makes no difference, only how many cards
+    let v = |card: &str| {
+        let mut t = side(DUAL);
+        let h = t.put(0, HOPE, 1);
+        for _ in 0..4 { t.hand(1, card) }
+        t.hit(&[(h, 1)]);
+        t.0.phase = Phase::Main2;
+        t.0.silence_first(0).is_some()
+    };
+    assert_eq!(v("Mountain"), v("Blasphemous Act"));
+}
+#[test]
+fn ringsight_finds_a_kindred_card() {
+    // Hope alone is legendary but colourless; the Ring makes another creature legendary, a black one: only black cards
+    let mut t = side(DUAL);
+    let r = t.put(0, "Fleshbag Marauder", 1);
+    library(&mut t, 0, &["Sol Ring", "Counterspell", "Gix, Yawgmoth Praetor", "Island"]);
+    play(&mut t, "Ringsight", 0);
+    let has = |t: &T, n: &str| t.0.pl[0].hand.contains(&t.c(n));
+    assert!(has(&t, "Gix, Yawgmoth Praetor") && t.0.pl[0].hand.len() == 1);
+    let i = t.0.idx(r).unwrap();
+    assert_eq!((t.0.bf[i].ring, t.0.pl[0].ring, t.0.view(i).legendary), (Some(0), 1, true));
+    // no creature: the Ring tempts all the same, nothing is found
+    let mut t = side(DUAL);
+    library(&mut t, 0, &["Counterspell", "Gix, Yawgmoth Praetor", "Sol Ring"]);
+    play(&mut t, "Ringsight", 0);
+    assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].ring, t.0.pl[0].library.len()), (0, 1, 3));
+    // a colourless bearer: nothing either
+    let mut t = side(DUAL);
+    t.put(0, HOPE, 1);
+    library(&mut t, 0, &["Counterspell", "Sol Ring"]);
+    play(&mut t, "Ringsight", 0);
+    assert_eq!(t.0.pl[0].hand.len(), 0);
+}
+#[test]
+fn a_person_chooses_the_bearer() {
+    let play = |t: &mut T| {
+        t.put(0, "Swamp", 4);
+        t.put(0, "Island", 4);
+        t.put(0, "Fleshbag Marauder", 1);
+        t.put(0, "Malevolent Hermit", 1);
+        t.0.pl[0].hand.clear();
+        library(t, 0, &["Counterspell", "Gix, Yawgmoth Praetor"]);
+        t.hand(0, "Ringsight");
+        t.cast(0);
+        t.0.settle();
+    };
+    let mut asked = 0;
+    for (who, card) in [("Marauder", "Gix, Yawgmoth Praetor"), ("Hermit", "Counterspell")] {
+        let r = std::panic::catch_unwind(|| other("vren_side", "Which creature becomes your Ring-bearer?", &[who], play));
+        // (the hint is one of the two)
+        let Ok(t) = r else { continue };
+        asked += 1;
+        assert!(t.0.pl[0].hand.contains(&t.c(card)));
+    }
+    assert_eq!(asked, 1);
+}
+#[test]
+fn ring_one_no_bigger_blocker() {
+    let mut t = side(&[]);
+    let r = t.put(0, "Fleshbag Marauder", 1);
+    let (big, small) = (t.put(1, "Lathliss, Dragon Queen", 1), t.put(1, SERVANT, 1));
+    tempted(&mut t, 1, r);
+    let may = |t: &T, b: u32, a: u32| t.0.may_block(&t.0.bf[t.0.idx(b).unwrap()], &t.0.bf[t.0.idx(a).unwrap()]);
+    assert!(!may(&t, big, r) && may(&t, small, r));
+    // power counts as it is now, and it is no ability: Dress Down doesn't change it
+    t.put(0, "Dress Down", 1);
+    assert!(!may(&t, big, r));
+    // under another player's control it is no Ring-bearer any more, nor when it comes back
+    let i = t.0.idx(r).unwrap();
+    t.0.bf[i].ctrl = 2;
+    t.0.refresh();
+    assert_eq!((t.0.bf[i].ring, t.0.bf[i].kw & BEARER), (None, 0));
+}
+#[test]
+fn ring_two_to_four() {
+    for n in 1..=4 {
+        let mut t = side(&[]);
+        let r = t.put(0, "Fleshbag Marauder", 1);
+        tempted(&mut t, n, r);
+        library(&mut t, 0, &["Island", "Swamp"]);
+        let lives: Vec<i32> = (0..4).map(|p| t.life(p)).collect();
+        t.hit(&[(r, 1)]);
+        // loot from two, three life of each opponent at four
+        assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (0, (n >= 2) as usize), "{n}");
+        let lost: Vec<i32> = (0..4).map(|p| lives[p] - t.life(p)).collect();
+        let k = if n == 4 { 3 } else { 0 };
+        assert_eq!(lost, [0, 3 + k, k, k], "{n}");
+    }
+}
+#[test]
+fn ring_three_takes_the_blocker() {
+    for (n, vren) in [(2, false), (3, false), (3, true)] {
+        let mut t = side(&[]);
+        let r = t.put(0, "Fleshbag Marauder", 1);
+        if vren { t.put(0, V, 1); }
+        // it must block, and would live
+        let b = t.put(1, SERVANT, 1);
+        let j = t.0.idx(b).unwrap();
+        (t.0.bf[j].tset, t.0.bf[j].tkw) = ([0, 20], MUST_BLOCK);
+        t.0.refresh();
+        tempted(&mut t, n, r);
+        library(&mut t, 0, &["Island", "Swamp"]);
+        t.hit(&[(r, 1)]);
+        assert_eq!(t.life(1), 40);
+        assert_eq!(t.0.idx(b).is_none(), n == 3);
+        if vren { assert_eq!(t.0.vanished(0), 1) }
+    }
+}
+#[test]
+fn the_ring_ends_at_four() {
+    let mut t = side(DUAL);
+    t.put(0, "Fleshbag Marauder", 1);
+    for k in 1..=5 {
+        for i in 0..t.0.bf.len() { t.0.bf[i].tapped = false }
+        play(&mut t, "Ringsight", 0);
+        assert_eq!(t.0.pl[0].ring, k.min(4));
+        assert_eq!(t.0.bf.iter().filter(|m| m.ring.is_some()).count(), 1);
+    }
+}
+#[test]
+fn games_with_the_sideboard_are_sound() {
+    conserved(["vren_side", "ghalta", "kastral", "sai"], 840..846);
+    conserved(["wort", "vren_side", "gisa", "sidisi"], 850..854);
+    conserved(["vren_side", "vren_side", "shigeki", "vren"], 860..864);
+    for (seed, pod, seat) in [(9200, ["vren_side", "gisa", "satya", "hapatra"], 0u8), (9210, ["vren", "vren_side", "alena", "giada"], 0), (9220, ["loki", "vren_side", "sephiroth", "magar"], 1)] {
+        super::seat::plays_in(pod, seat, seed, crate::human::Auto::Hints, 4);
+        super::seat::plays_in(pod, seat, seed + 1000, crate::human::Auto::Random(Rng(seed)), 4);
+    }
+}
+
+// ---- flash creatures in the others' fights
+const DOG: &str = "Long-Bodied Grey Dog";
+/// Player 3's turn, the last before player 0's, with these creatures of player 3 attacking him.
+fn attacked(t: &mut T, by: &[&str]) -> Vec<u32> {
+    let v: Vec<(u32, u8)> = by.iter().map(|n| (t.put(3, n, 1), 0)).collect();
+    (t.0.active, t.0.turn) = (3, 4);
+    t.hit(&v);
+    v.into_iter().map(|a| a.0).collect()
+}
+#[test]
+fn the_dog_brings_a_tapped_treasure() {
+    let mut t = side(DUAL);
+    play(&mut t, DOG, 0);
+    let tr = t.0.bf.iter().find(|m| m.card == t.c("Treasure")).unwrap();
+    assert!(tr.tapped);
+    let d = &t.0.bf[t.0.idx(t.0.bf.iter().find(|m| m.card == t.c(DOG)).unwrap().id).unwrap()];
+    assert!((d.p, d.t) == (2, 2) && d.kw & REACH != 0 && t.0.def(d.card).colors == 0 && t.0.def(d.card).kw & FLASH != 0);
+}
+#[test]
+fn the_dog_ambushes() {
+    // it eats a small attacker, a flyer too, and is exiled by Vren: a Rat at that end step
+    for (who, flies) in [("Vren's Rat 1/1", false), (HOPE, true)] {
+        let mut t = side(DUAL);
+        t.put(0, V, 1);
+        t.0.pl[0].cmd_zone = false;
+        for i in 0..t.0.bf.len() { if t.0.def(t.0.bf[i].card).types & CREATURE != 0 { t.0.bf[i].tapped = true } }
+        t.hand(0, DOG);
+        let a = attacked(&mut t, &[who])[0];
+        assert!(t.0.idx(a).is_none() && t.n(0, DOG) == 1 && t.life(0) == 40, "{who} {flies}");
+        assert_eq!(t.0.vanished(0), 1);
+        t.0.end_turn();
+        assert_eq!(t.n(0, RAT), 1);
+    }
+}
+#[test]
+fn the_dog_saves_its_player() {
+    // a flyer that would kill him: only reach helps, and it dies for him
+    let mut t = side(DUAL);
+    t.0.pl[0].life = 5;
+    t.hand(0, DOG);
+    attacked(&mut t, &["Lathliss, Dragon Queen"]);
+    assert!(t.0.pl[0].alive && t.life(0) == 5 && t.n(0, DOG) == 0 && t.n(0, "Treasure") == 1);
+    // the Phantom flies: the same
+    let mut t = v(DUAL);
+    t.0.pl[0].life = 5;
+    t.hand(0, "Final-Word Phantom");
+    attacked(&mut t, &["Lathliss, Dragon Queen"]);
+    assert!(t.0.pl[0].alive && t.life(0) == 5);
+}
+#[test]
+fn the_dog_waits_for_the_last_end_step() {
+    // nothing to win in this fight (a 6/6 that costs six life of forty) nor in his own turn
+    let mut t = side(DUAL);
+    t.hand(0, DOG);
+    t.0.main_phase();
+    assert_eq!(t.n(0, DOG), 0);
+    attacked(&mut t, &["Lathliss, Dragon Queen"]);
+    assert_eq!((t.n(0, DOG), t.life(0)), (0, 34));
+    // not in the end step of the first opponent, only in that of the last
+    for (p, n) in [(1, 0), (3, 1)] {
+        let mut t = side(DUAL);
+        t.hand(0, DOG);
+        (t.0.active, t.0.turn) = (p, 4);
+        t.0.end_turn();
+        assert_eq!(t.n(0, DOG), n, "{p}");
+    }
+}
+#[test]
+fn anything_with_flash_can_block_at_once() {
+    // Head of the Hunt by its own flash, an ordinary creature by Leyline or Teferi, one through the Vial
+    for (with, card) in [("", HEAD), ("Leyline of Anticipation", "Fleshbag Marauder"), ("Teferi, Mage of Zhalfir", "Lord Skitter, Sewer King"), ("Aether Vial", "Gix, Yawgmoth Praetor")] {
+        let mut t = side(if with == "Aether Vial" { &[] } else { DUAL });
+        if with != "" {
+            let i = t.put(0, with, 1);
+            let i = t.0.idx(i).unwrap();
+            if with == "Aether Vial" { t.0.bf[i].charge = 3 } else { t.0.bf[i].tapped = true }
+        }
+        t.0.pl[0].life = 3;
+        t.0.pl[0].cmd_zone = false;
+        t.hand(0, card);
+        attacked(&mut t, &["Fleshbag Marauder"]);
+        assert!(t.0.pl[0].alive && t.life(0) == 3, "{with} {card}");
+    }
+    // without any of them it is too late
+    let mut t = side(DUAL);
+    t.0.pl[0].life = 3;
+    t.0.pl[0].cmd_zone = false;
+    t.hand(0, "Lord Skitter, Sewer King");
+    attacked(&mut t, &["Fleshbag Marauder"]);
+    assert!(!t.0.pl[0].alive);
+}
+#[test]
+fn a_person_flashes_in_a_blocker() {
+    // the question comes before blocks, the hint is the Dog, and it can block then
+    let mut t = side(DUAL);
+    t.hand(0, DOG);
+    t.0.human = Some(Box::new(crate::human::Human::new(0, vec![])));
+    let a = t.put(3, HOPE, 1);
+    (t.0.active, t.0.turn) = (3, 4);
+    t.hit(&[(a, 0)]);
+    let Some(crate::human::Ask::Act { title, choices, hint, .. }) = t.0.human.as_ref().unwrap().ask.clone() else { panic!("not asked") };
+    assert!(title.contains("before blocks") && choices[hint].card == Some(t.c(DOG)), "{title} {choices:?}");
+}
+#[test]
+fn rats_crew_the_regalia() {
+    // a Rat that came this turn can't attack but crews; the attack finds the next land, tapped, the rest goes to the bottom
+    let mut t = side(DUAL);
+    let r = t.put(0, "Skitter's Rat 1/1", 1);
+    t.put(0, "The Regalia", 1);
+    let i = t.0.idx(r).unwrap();
+    t.0.bf[i].sick = true;
+    t.0.refresh();
+    library(&mut t, 0, &["Counterspell", "Negate", "Island", "Swamp"]);
+    (t.0.active, t.0.phase) = (0, Phase::Combat);
+    let n = t.n(0, "Island");
+    t.0.combats(None);
+    assert_eq!((t.n(0, "Island"), t.0.pl[0].library.len(), t.0.pl[0].library.last().copied()), (n + 1, 3, Some(t.c("Swamp"))));
+    assert!(t.0.bf[t.0.idx(r).unwrap()].tapped && t.0.pl.iter().any(|q| q.life == 36));
+    // a tapped one can't, and without a creature it stays where it is
+    let mut t = side(DUAL);
+    let r = t.put(0, "Skitter's Rat 1/1", 1);
+    let g = t.put(0, "The Regalia", 1);
+    let i = t.0.idx(r).unwrap();
+    t.0.bf[i].tapped = true;
+    assert!(!t.0.legal(0, Action::Crew(g)));
 }

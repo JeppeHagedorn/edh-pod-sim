@@ -255,6 +255,8 @@ impl Game {
     }
     /// The card this player's searches are for, until it is on the battlefield.
     pub fn sought(&self, p: u8) -> Option<CardId> {
+        // --- hermes (nothing big left in the library for a Polymorph: Mirrorform is the other way to win)
+        if let Some(k) = self.deck(p).mirror { if !self.pl[p as usize].library.iter().any(|&c| self.stashed(p, c)) { return Some(k) } }
         self.deck(p).seek.filter(|&k| !self.bf.iter().any(|m| m.ctrl == p && m.card == k))
     }
     /// What a search adds to a card's own value: the sought card, or else another search that finds it.
@@ -519,13 +521,15 @@ impl Game {
         let mut blk: Vec<&Perm> = self.bf.iter().filter(|m| m.ctrl == p && self.can_block(m, 0) && m.until.is_none() && !self.def(m.card).roams).collect();
         blk.extend(again);
         let (mut d, mut bites) = (0, 0);
+        // --- vren
+        let ring = if self.any.ring { self.bf.iter().find(|m| m.ring == Some(q)).map_or(0, |m| m.p) } else { 0 };
         for (pw, kw) in att {
-            match blk.iter().position(|b| self.can_block(b, kw)) {
+            match blk.iter().position(|b| self.can_block(b, kw) && (kw & BEARER == 0 || b.p <= ring)) {
                 Some(k) => {
                     let b = blk.remove(k);
                     if kw & TRAMPLE != 0 { d += (pw - b.t).max(0) }
                 }
-                None => { d += pw; if kw & DEATHTOUCH != 0 { bites += 1 } }
+                None => { d += pw; if kw & BEARER != 0 && self.pl[q as usize].ring >= 4 { d += RING_LOSS } if kw & DEATHTOUCH != 0 { bites += 1 } }
             }
         }
         (d, bites)
@@ -683,6 +687,8 @@ impl Game {
         if self.any.burn { if let Some(v) = self.dusk(p, w) { return v } }
         let others: f32 = self.opps(p).iter().map(|&q| w[q as usize] * (self.own(q) + self.graveyard(q) - self.pl[q as usize].masked.unwrap_or(0.0))).sum();
         self.own(p) + if self.any.voltron { self.guard_worth(p) } else { 0.0 } + if self.any.aims { self.loot_ahead(p) } else { 0.0 } + self.ambush(p) - others - self.danger(p)
+            // --- vren
+            + if self.any.vren { self.silence_worth(p, w) } else { 0.0 }
             // --- axonil
             - if self.any.burn { self.embers(p) } else { 0.0 }
     }
@@ -962,7 +968,7 @@ impl Game {
     /// Can b block a (evasion, and protection from b's colours)?
     pub fn may_block(&self, b: &Perm, a: &Perm) -> bool {
         let k = self.def(b.card).colors;
-        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b)
+        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b) && !self.too_big(b, a)
     }
     /// Pay life instead of discarding?
     pub fn rather_life(&self, p: u8, n: i32) -> bool {
@@ -1432,6 +1438,8 @@ impl Game {
                 o.coming();
                 return (g.score(p, &w) - o.score(p, &w), a, g);
             }
+            // --- hermes (with the attack that comes next)
+            if self.mirrors(p, a) { return (self.mirror_gain(p, &g, &w), a, g) }
             if self.pays_in_combat(p, a) {
                 // together with the attack, against attacking without it
                 let fight = |g: &mut Game| { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } };
@@ -1681,7 +1689,7 @@ impl Game {
         from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         for (f, c) in from {
             let v = value(c);
-            if v <= EPS || self.law != 0 && !self.may_cast(p, c, None) { continue }
+            if v <= EPS || (self.law != 0 || self.any.vren) && !self.may_cast(p, c, None) { continue }
             let k = self.spell_cost(p, c, f, self.def(c).plain_x()).mv() as usize;
             let one = self.law & ONE_SPELL != 0;
             for m in (k..=mana).rev() { best[m] = best[m].max(if one { v } else { best[m - k] + v }) }
@@ -1750,6 +1758,8 @@ impl Game {
         let mut worn: Vec<u32> = vec![];
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
+            // --- vren
+            if let Some(a) = self.silence_first(p) { self.act(p, a); continue }
             if let Some(f) = self.pick_land(p).filter(|_| !self.lands_wait(p)) {
                 if let Some(a) = self.before_land(p, f).or_else(|| self.before_bounce_land(p, f)) {
                     self.act(p, a);
@@ -1789,6 +1799,8 @@ impl Game {
             }
             if self.any.aims { self.keep_loot(p, &mut r) }
             self.save_for_end_step(p, &mut r, EPS);
+            // --- vren
+            if self.any.vren { r.retain(|x| !self.tribute_waits(p, x.1)) }
             // --- axonil
             if self.any.burn {
                 self.after_him(p, &mut r);
@@ -2217,7 +2229,8 @@ impl Game {
         let mut order: Vec<usize> = (0..blocks.len()).filter(|&k| blocks[k].1 == q).collect();
         order.sort_by_key(|&k| -hit(&self.bf[self.idx(blocks[k].0).unwrap()]));
         // what the player would lose to it
-        let hurts = |m: &Perm| if m.at != 0 { 0 } else { self.fells(q, m, hit(m)) };
+        let ring = |m: &Perm, n: u8| m.kw & BEARER != 0 && self.pl[m.ctrl as usize].ring >= n;
+        let hurts = |m: &Perm| if m.at != 0 { 0 } else { self.fells(q, m, hit(m)) + if ring(m, 4) && hit(m) > 0 { RING_LOSS } else { 0 } };
         // what comes through blockers of this toughness, if it tramples
         let over = |a: &Perm, t: i32| if a.kw & TRAMPLE == 0 || hurts(a) == 0 { 0 } else { self.fells(q, a, (hit(a) - if a.kw & DEATHTOUCH != 0 { 1 } else { t.max(0) }).max(0)) };
         let mut incoming: i32 = order.iter().map(|&k| hurts(&self.bf[self.idx(blocks[k].0).unwrap()])).sum();
@@ -2257,7 +2270,7 @@ impl Game {
                 for &b in &free {
                     let m = &self.bf[b];
                     if !self.may_block(m, a) { continue }
-                    let v = if a.kw & TRAMPLE != 0 { through(a, m.t - m.dmg) } else { saved } + if kills(m, a) { av } else if self.sends_home(m) { 0.5 * av } else { 0.0 } - if kills(a, m) || kills(m, a) && spite(a, m) { stake(b) + 0.3 } else if risk > 0.0 { risk * stake(b) } else { 0.0 };
+                    let v = if a.kw & TRAMPLE != 0 { through(a, m.t - m.dmg) } else { saved } + if kills(m, a) { av } else if self.sends_home(m) { 0.5 * av } else { 0.0 } - if kills(a, m) || kills(m, a) && spite(a, m) || ring(a, 3) { stake(b) + 0.3 } else if risk > 0.0 { risk * stake(b) } else { 0.0 };
                     if v > 0.0 && best.as_ref().map_or(true, |x| v > x.0) { best = Some((v, vec![b])) }
                 }
             }
@@ -2269,7 +2282,7 @@ impl Game {
                         let dead = x.p + y.p >= a.t - a.dmg || (x.kw | y.kw) & DEATHTOUCH != 0;
                         if !dead && a.kw & MENACE == 0 { continue }
                         let (vx, vy) = (stake(b) + 0.3, stake(c) + 0.3);
-                        let loss = if a.kw & DEATHTOUCH != 0 && a.p >= 2 || hit(a) >= x.t + y.t { vx + vy }
+                        let loss = if ring(a, 3) || a.kw & DEATHTOUCH != 0 && a.p >= 2 || hit(a) >= x.t + y.t { vx + vy }
                             // one power with deathtouch still kills one of them
                             else if a.kw & DEATHTOUCH != 0 && a.p > 0 { vx.max(vy) }
                             else if hit(a) >= x.t.min(y.t) { (if a.p >= x.t { vx } else { 0.0 }).max(if a.p >= y.t { vy } else { 0.0 }) } else { 0.0 };
@@ -2304,7 +2317,7 @@ impl Game {
             // what a pair is worth besides the damage it keeps off
             let pair = |a: &Perm, ai: usize, b: usize| {
                 let m = &self.bf[b];
-                (if kills(m, a) { 0.8 * stake(ai) } else { 0.0 }) - if kills(a, m) || kills(m, a) && spite(a, m) { stake(b) + 0.3 } else { 0.0 }
+                (if kills(m, a) { 0.8 * stake(ai) } else { 0.0 }) - if kills(a, m) || kills(m, a) && spite(a, m) || ring(a, 3) { stake(b) + 0.3 } else { 0.0 }
             };
             let real = self.pl[q as usize].life;
             if [life, real].into_iter().any(|l| (l == life || incoming >= l) && self.last_stand(q, blocks, &order, l, &hurts, &over, &stake, &pair)) { return self.forced_blocks(q, blocks) }
@@ -2420,7 +2433,7 @@ impl Game {
             let best = blocks.iter_mut().filter(|b| b.1 == q).filter_map(|b| {
                 let a = &self.bf[self.idx(b.0)?];
                 let full = a.kw & ONE_BLOCKER != 0 && !b.2.is_empty() || a.kw & MENACE != 0 && b.2.is_empty();
-                (!full && self.can_block(m, a.kw)).then_some(((a.p >= m.t, a.kw & DEATHTOUCH != 0, m.p < a.t, -a.p), b))
+                (!full && self.can_block(m, a.kw) && !self.too_big(m, a)).then_some(((a.p >= m.t, a.kw & DEATHTOUCH != 0, m.p < a.t, -a.p), b))
             }).min_by_key(|x| x.0);
             if let Some((_, b)) = best { b.2.push(m.id) }
         }
@@ -2467,6 +2480,8 @@ impl Game {
     pub fn combat_window(&mut self, q: u8, blocks: Option<&[(u32, u8, Vec<u32>)]>) {
         if self.is_human(q) { return self.human_tricks(q, blocks) }
         let p = self.active;
+        // --- vren
+        if self.any.vren && q != p { if let Some(a) = self.dress_in_fight(q, blocks) { say!(self, " {} during combat:", self.name(q)); self.act(q, a) } }
         for _ in 0..40 {
             if self.bf.len() > MOB { return }
             if self.depth > 0 || self.over || !self.pl[q as usize].alive || !self.bf.iter().any(|m| m.attacking.is_some()) { return }
@@ -2474,6 +2489,8 @@ impl Game {
             // before blocks it is too early for tricks
             if blocks.is_none() { v.retain(|&a| !matches!(a, Action::Cast(f, x) if x == HALF || self.from_card(q, f).is_some_and(|c| self.def(c).r.trick))) }
             if self.any.aims { v.retain(|&a| !self.too_early(q, a, blocks)) }
+            // --- vren
+            if self.any.vren && q == p { v.retain(|&a| !self.tribute_waits(q, a)) }
             if let Some(c) = self.awaits.filter(|c| q == p && self.pl[p as usize].hand.contains(c)) {
                 let pays = |g: &Game| { let k = g.spell_cost(p, c, From::Hand(0), 0); g.can_pay(p, &k, Some(&g.card_view(c, p)), 0) };
                 if pays(self) { v.retain(|&a| { let mut g = self.probe(); g.act(p, a); g.over || pays(&g) }) }
@@ -2588,6 +2605,8 @@ impl Game {
             None => after(a),
         };
         let mut r: Vec<(f32, Action)> = v.into_iter().map(|a| (early(a), a)).collect();
+        // --- vren (one that can come at the end of the turn as well: only for what it does in this fight)
+        for x in &mut r { if self.lurks(q, x.1) { x.0 = if q == p { base } else { self.ambushes(q, x.1, x.0, base, blocks, &w) } } }
         self.save_for_end_step(q, &mut r, base + EPS);
         (base, r)
     }

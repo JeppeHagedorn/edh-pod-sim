@@ -90,7 +90,7 @@ impl Game {
     /// Casts a card (already taken from its zone) without paying: X is 0.
     pub fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
-        if self.law != 0 && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
+        if (self.law != 0 || self.any.vren) && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         // (additional costs are paid all the same: x is the way to do it)
         // --- axonil
         self.unpaid = true;

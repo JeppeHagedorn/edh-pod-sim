@@ -76,7 +76,7 @@ const ROUNDS: u32 = 4;
 const STOPPED: f32 = 0.2;
 /// An effect that looks for a card, or makes mana.
 fn finds(f: &Fx) -> bool {
-    matches!(f, Fx::Fetch { .. } | Fx::Seek { .. } | Fx::StackLibrary { .. } | Fx::Search { .. } | Fx::Tutor { .. } | Fx::AddMana { .. })
+    matches!(f, Fx::Fetch { .. } | Fx::Seek { .. } | Fx::StackLibrary { .. } | Fx::Search { .. } | Fx::Tutor { .. } | Fx::AddMana { .. }) || matches!(f, Fx::Tempt { then } if then.iter().any(finds))
 }
 
 impl Game {
@@ -353,17 +353,17 @@ impl Game {
                 // an answer that failed has left the hand
                 let Some(&card) = self.pl[q as usize].hand.get(h) else { break };
                 let d = self.def(card);
-                if d.types & INSTANT == 0 || !self.legal(q, a) { continue }
+                if d.types & INSTANT == 0 && !(d.r.strips && self.dress(q).is_some()) || !self.legal(q, a) { continue }
                 if !wants(self, q) { break }
                 for &id in ids {
                     let Some(i) = self.idx(id) else { continue };
-                    if !self.targetable(i, q) { continue }
+                    if !d.r.strips && !self.targetable(i, q) { continue }
                     let mut g = self.probe();
-                    g.aim = Some(id);
+                    if !d.r.strips { g.aim = Some(id) }
                     g.act(q, a);
                     if g.idx(id).map_or(false, |i| g.bf[i].ctrl == p && !g.bf[i].blank) { continue }
                     say!(self, " {} in response:", self.name(q));
-                    self.aim = Some(id);
+                    if !d.r.strips { self.aim = Some(id) }
                     let tapped = self.bf[i].tapped;
                     self.act(q, a);
                     self.aim = None;

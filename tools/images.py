@@ -40,8 +40,8 @@ def second():
 if set(tokens) - set(out):
     for n, v in second():
         if n in tokens: out[n] = v
-# face-down cards: by the name of the card that covers them
-DOWN = {"Manifest 2/2": "/^manifest$/", "Morphed 2/2": "/^morph$/", "Noted Spell": "/^morph$/", "Disguised 2/2": '"a mysterious creature"'}
+# face-down cards: by the name of the card that covers them (and the Ring, an emblem)
+DOWN = {"Manifest 2/2": "/^manifest$/", "Morphed 2/2": "/^morph$/", "Noted Spell": "/^morph$/", "Disguised 2/2": '"a mysterious creature"', "The Ring": '"the ring"'}
 for n, t in tokens.items():
     if n in out: continue
     if n in DOWN: t = {"type": "Card"}

@@ -87,10 +87,13 @@ impl Game {
     pub(super) fn exchanged(&mut self, fx: &'static Fx, c: &Ctx) {
         for q in self.opps(c.ctrl) {
             if self.is_human(q) { continue }
+            // --- hermes
+            if self.any.mirror && self.mirror_respond(q, &|g| g.apply(fx, &mut Game::again(c))) { continue }
             let Some(k) = self.pl[q as usize].hand.iter().position(|&h| self.def(h).r.before_end) else { continue };
             let a = Action::Cast(From::Hand(k), 0);
             if !self.legal(q, a) { continue }
-            if self.exchange_gains(q, a, &|g| g.apply(fx, &mut Game::again(c))) {
+            let sweep = |g: &mut Game| g.apply(fx, &mut Game::again(c));
+            if if self.def(self.pl[q as usize].hand[k]).r.strips { self.dress(q) == Some(a) && self.dress_gain(q, a, &sweep) >= DRESS } else { self.exchange_gains(q, a, &sweep) } {
                 say!(self, "  {} responds:", self.name(q));
                 self.act(q, a);
             }

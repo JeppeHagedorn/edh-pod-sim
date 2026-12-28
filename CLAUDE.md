@@ -128,6 +128,23 @@
   - A card that goes to a graveyard: `to_gy` (Rest in Peace). One that enters from a library or graveyard: set `place` just before `enter` (Grafdigger's Cage).
   - What a cost sacrifices can't also make mana for it: `spared` / `alexios::spare` and `keeping`. An ability by number: `act_at` (copies, borrowed abilities).
   - Whoever holds a counterspell uses it on a spell that starts a combo (`in_combo`, `in_loop`; `wants_counter`).
+- Mirrorform (Hermes, `src/mirror.rs`; what has to be looked for goes by `any.mirror`): `Fx::AllBecome` turns every nonland permanent into a copy for good (`stays`, not `turned`; `orig` is the real card, so it leaves as itself
+  and a commander stays one: 21 damage, the word "commander" on the tile). Only what is printed is copied; counters, Auras, pumps, tapped and summoning-sick state stay. Loyalty and lore are no charge counters. The legend rule
+  asks one question for all of them, with what each really is. Left out: a creature of the caster's that lies face down stays as it is, also when it is turned up later.
+  - The pilot: `LEAST` = 60 is the gain, next attack counted, below which it isn't cast. Measured with the card in the opening hand of every game and paired with never casting it: 20 +3.1 +- 2.5,
+    35 +5.8 +- 2.4, 50 +7.5 +- 2.2, 80 +7.4 +- 2.1 points (1,200 games each in six pods); 6 did nothing on 900 other games (its comparison was flawed: the other side still cast it in combat). 60 on fresh seeds: +6.9 +- 1.9 (1,500 games).
+    One card of 99, so less in a real game: the list with it against the one with Insight +2.3 +- 2.1 (2,400 games, 23.8% to 26.0%; one block). Not worth it or neutral against 60: 110 (-0.8 +- 1.7), without `hold_mirror` (-0.6 +- 1.5), other `NOW` (1.0: -0.8 +- 0.7, 0.4: -0.2 +- 0.4), no answers (-0.1 +- 0.7).
+    It is cast at the end of the turn before one's own (`hold_mirror` keeps the mana), at once when that is worth `NOW` of it, after blocks if that is better, and in answer to removal or a sweeper (`mirror_answer`).
+  - In random pods of the shown decks (one block of 6,000 unless said otherwise, points of games won, 95%): Mirrorform for Insight +1.52 +- 0.59 (21.5% to 23.0%), +1.61 +- 0.53 on 8,000 others; against a card that does nothing Mirrorform
+    +1.88 +- 0.56, Insight +0.37 +- 0.37. Insight against nothing by green decks at the table: none +0.49 +- 0.48, one +0.04 +- 0.63, two +1.00 +- 0.49, three +1.07 +- 0.54; Mirrorform is no worse than it even there (two +0.42 +- 0.76, three +0.72 +- 0.74).
+    It resolved in 11% of games, on its own creature in 59% (half of all: Stormtide Leviathan, Sphinx of the Second Sun), 76% of those games won (56% of the same games with a blank), 62% by the end of its second own turn from then on.
+    On the others' creatures 61% against 37%.
+  - No giant left in library or on the battlefield: 4% of games, four in five of them with Sidisi at the table (her Doomsday Excruciator leaves six cards; 1% in pods without her), 13% won; Mirrorform was cast in 5 such games of 6,000 (against a blank +0.7 +- 2.1 there). It wins by coming on top of a giant, or from an opponent's.
+  - Another cut instead of Insight (2,000 paired games for each of 47 cards, the best six and Insight on 6,000 fresh ones): The Regalia +1.82 +- 0.65, Insight +1.72 +- 0.61, Dispel +1.48 +- 0.61, Filter Out +1.33 +- 0.62, Long-Term Plans +1.22 +- 0.57,
+    Scour for Scrap +1.18 +- 0.69, Meeting of Minds +0.75 +- 0.62. None is shown to be better or, but for Meeting of Minds, worse than Insight.
+  - Candlekeep Inspiration in the same slot, among the first eight draws of every game (3,000): +2.60 +- 0.96 against a blank, Mirrorform +5.23 +- 1.20, so +2.63 +- 1.24 for Mirrorform.
+  - `Deck.mirror`: searches look for it, not for `seek`, once the library has no `stash` creature left.
+  - Insight is out of the list and stays mapped and tested (`src/tests/hermes_cuts.json`: the owner's sideboard card against green pods).
 - Kastral (`src/kastral.rs`; what has to be looked for goes by `any.birds`): `snatch` + `Fx::Snatch` (Spell Queller, Aven Interrupter) sit where counterspells do and also stop a
   spell that can't be countered (`only_snatch`); whatever handles a countered card asks `caught` first. `aim_tax` is paid in `targeted` (only a spell: `by_spell`), `far_tax` in
   `spell_cost` and `cast_free`. `Player::aegis` (Perch Protection) holds the life total: `steady` puts it back before anybody is checked for 0.
@@ -143,7 +160,24 @@
     +3.0 +- 1.8, 0.2 instead of 0.4 +2.0 +- 1.7, 0 no different from 0.2. With more he spends an edict on three small tokens in the turn that Rankle or Talion could be cast.
     Vren's own `value` 10 instead of 6: -4.2 +- 1.9.
     Not shown either way, left alone: his `value` 3 instead of 6 (+1.1 +- 2.3). Before his tuning 37.5 +- 2.1% in random pods, after it 39.4 +- 2.0% on fresh seeds.
-  - Open: with Leyline, Teferi or the Phantom out he doesn't save edict creatures for the others' turns; Dress Down is only cast for its card; counterspells are stuck in hand at the end of 34 to 55% of the games they were
+  - How the owner plays it (removal held and nearly every Rat sent: as before). `tribute_waits`: with Vren out and a way to cast it then (Leyline, Teferi, the Phantom, a Vial), an edict creature waits for an opponent's turn if the others would give up
+    next to nothing now (`LITTLE`, the least creature of each). That is rare: an own turn with Vren, an enabler and an edict creature in hand came 53 times in 600 games, with a Vial 45 times. With Leyline and two of them put among the first cards (default
+    pilot): always waiting -3.20 +- 2.41 (1,000 games; the mana goes to counterspells, the creatures act for another turn, Vren may be gone), edict instants too -4.10 +- 2.54, waiting for little +0.73 +- 0.87 (1,500), -0.20 +- 0.66 on fresh ones (3,000):
+    neutral, kept as the owner's play. Waiting on in the others' turns for a better one: no gain.
+    Dress Down (`dress_gain`: the position after it against the one without, less the card, mean of three trials): before a combat, with the attackers declared, before a permanent resolves (not other spells: their targets are only chosen as they resolve, and
+    the pilot would seem to win by that), against combos and sweepers; from `DRESS` on, a person is asked from `DRESS_ASKS`. For the card alone only without a land in hand. Among the first cards: +1.07 +- 1.15 and +1.77 +- 1.24 (3,000 each; with 3
+    instead of 2 +0.53 and +1.67). Cast for its card a turn earlier while no Rats are due: no gain. Talion's number is 2: -0.17 +- 0.62 and -0.40 +- 0.74 (3,000 each, Talion among the first cards) against counting what was seen: not shown to be worse, so
+    the owner's word stands. All together in random pods +0.63 +- 0.62 and +0.33 +- 0.57 (3,000 each).
+  - His owner's sideboard (Curiosity Crafter, Head of the Hunt, Hope of Ghirapur, Ringsight) is mapped, but not in the list: `src/tests/vren_side.json` is the list with the four in it, for the tests. Crafter stays in Kastral's file.
+    `fate` is `exiled_instead` for a permanent that is really on its way: with Head of the Hunt (`hunts`) the creature's controller chooses which effect applies (616.1), so nobody lets him have a Wolf while Vren is there; against a
+    void counter or a Zombie it is a question, by the mana value (`void_harm`). The Wolf is a trigger of its own (`Ev::Hunted`, which nobody emits). New code that takes something to a graveyard goes through `leave` / `go_together`.
+    `Player::hushed` (Hope): by bit, whose next turn it waits for; `may_cast` and `no_spell` ask it. `silence_first` is the first thing in a second main phase, and only `quiet` says whom: hand size, mana, the deck's cards that nobody has seen.
+    The Ring (`any.ring`): `Player::ring` counts to four, `Perm::ring` marks the bearer, `BEARER` is set by `refresh`; `View::legendary` and `is_legend` count it as legendary. Its triggers are those of the card "The Ring", which is in no zone (`ring_event`).
+    `Fx::Tempt` tries every bearer together with the search that follows.
+  - Measured with eight copies of the card in the list, to see anything at all (paired, 20 random pods): a silenced opponent worth `MISSED_SPELL` 3 instead of nothing -0.25 +- 0.50 (4,000) and -0.23 +- 0.57 (3,000, fresh): no gain shown, kept because it is
+    what the card is for, and then only against somebody well ahead of the others; 6 costs -1.32 +- 1.21, a flier is worth more. The `RING` values instead of none: +6.50 +- 1.02 (4,000) and +5.40 +- 1.41 (2,000, fresh); three times as much +6.98 and +5.75, no
+    clear difference. None of that is about whether the cards belong in the list.
+  - Open: counterspells are stuck in hand at the end of 34 to 55% of the games they were
     drawn in; an attack with every Rat leaves no blockers. Karn's -2 is left out on the owner's word.
 - Ojer Axonil (`src/axonil.rs`; all of it goes by `any.burn`): every damage to a player passes `dmg_player`, and there `raise_for` makes it his power (after what doubles or adds: the player who is dealt it
   orders the replacements, so doubling first is worth less to him); `raised` is the same as a question, for the pilot. `burnt` counts noncombat damage (`scorched`: by player, `seared`: by red sources, for the Temple) and
@@ -566,8 +600,8 @@
   - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.
   - 60 random pods with one of the two or both x 40 games: no crash, none that hangs.
 - Vren and Sephiroth reviewed card by card, then repaired:
-  - Hidden hands: an effect that takes cards from a hand goes through `discard`, `discard_these` or `unseen`; `Player::masked` then keeps what they really were out of everybody else's score. What counts cards "seen" uses `shown(q)`, never
-    `gone` or `m.orig` directly. Windfall, wheels and Talion's number depended on hidden cards before.
+  - Hidden hands: an effect that takes cards from a hand goes through `discard`, `discard_these` or `unseen`; `Player::masked` then keeps what they really were out of everybody else's score. What counts cards "seen" must not look at
+    `gone` or `m.orig` directly (face-down cards). Windfall and wheels depended on hidden cards before.
   - Free casts during a resolution go through `ways` / `castable_free` (none under an opposing Teferi); `playable_free` is for "you may play it this turn".
   - `last_stand` (blocks, every deck): only when the player would die with the chosen blocks. 10,000 paired games in two blocks: no deck clearly better or worse.
   - A bounce land isn't played with no other land on the battlefield. A land that animated itself (`saved_land`, only `Fx::Animate`) isn't tapped for mana before it attacks: gornog +0.22 +- 0.17 (6,000).

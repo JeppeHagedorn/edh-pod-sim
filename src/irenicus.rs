@@ -11,7 +11,7 @@ pub struct Skin {
     pub card: CardId,
     orig: Option<CardId>,
     stays: bool,
-    imprint: Option<([i32; 2], u128)>,
+    pub(super) imprint: Option<([i32; 2], u128)>,
     csub: Option<u128>,
     csub_after: Option<u128>,
     /// the permanent that keeps the text boxes exchanged

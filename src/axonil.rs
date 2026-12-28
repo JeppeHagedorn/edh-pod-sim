@@ -197,7 +197,8 @@ impl Game {
                 self.mark(q, "temple");
             }
             Fx::TurnBack => if let Some(i) = self.idx(c.src.id) {
-                let Some(o) = self.bf[i].orig else { return };
+                // (what has become a copy of the Temple for good, by Mirrorform, stays one: it has no other face to turn to)
+                let Some(o) = self.bf[i].orig.filter(|_| !self.bf[i].stays) else { return };
                 say!(self, "    {} becomes {}", self.def(self.bf[i].card).name, self.def(o).name);
                 (self.bf[i].card, self.bf[i].orig, self.bf[i].turned) = (o, None, false);
                 self.refresh();

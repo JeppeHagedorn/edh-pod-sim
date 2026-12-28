@@ -423,20 +423,20 @@
     "games": 200,
     "win": 100.0,
     "win_turn": 8,
-    "won_by": { "5": 0.0, "6": 1.0, "7": 26.5, "8": 75.0, "10": 97.5 },
+    "won_by": { "5": 0.0, "6": 3.0, "7": 36.5, "8": 76.5, "10": 97.5 },
     "first_out": 6,
     "takes_one": 100.0,
-    "out_by": { "5": 3.0, "6": 51.0, "7": 87.0, "8": 97.5, "10": 100.0 },
+    "out_by": { "5": 7.0, "6": 60.0, "7": 92.0, "8": 97.0, "10": 99.5 },
     "half_out_by": 6
    },
    "field": {
     "games": 480,
-    "win": 15.0,
+    "win": 22.7,
     "win_turn": 9,
-    "won_by": { "5": 0.0, "6": 0.2, "7": 2.1, "8": 5.8, "10": 12.5 },
+    "won_by": { "5": 0.0, "6": 0.2, "7": 2.7, "8": 8.8, "10": 15.8 },
     "first_out": 7,
-    "takes_one": 36.0,
-    "out_by": { "5": 2.9, "6": 11.0, "7": 20.6, "8": 27.3, "10": 33.3 },
+    "takes_one": 42.7,
+    "out_by": { "5": 3.1, "6": 13.5, "7": 21.5, "8": 30.0, "10": 39.0 },
     "half_out_by": null
    }
   },
@@ -634,6 +634,14 @@
   "axonil": {
    "3": { "games": 3136, "win": 50.8, "field": "alena,gornog,hermes,irenicus,loki,satya,sephiroth,wort" },
    "4": { "games": 3080, "win": 25.0, "field": "alexios,brago,hapatra,lightpaws,magar,shigeki,vren" }
+  },
+  "hermes": {
+   "2": { "games": 3360, "win": 22.9, "field": "borg,ghalta,giada,gisa,kastral,lathliss,sai,sephiroth,sidisi,zaffai" },
+   "3": { "games": 3040, "win": 34.4, "field": "alena,gornog,irenicus,loki,satya,wort" }
+  },
+  "sephiroth": {
+   "2": { "games": 3360, "win": 20.5, "field": "borg,ghalta,giada,gisa,hermes,kastral,lathliss,sai,sidisi,zaffai" },
+   "3": { "games": 3040, "win": 31.5, "field": "alena,gornog,irenicus,loki,satya,wort" }
   }
  }
 }
