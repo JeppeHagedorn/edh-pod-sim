@@ -426,7 +426,8 @@ impl Game {
                 let mut opt: Vec<(u32, u32)> = vec![];
                 for y in theirs.iter().take(4) { opt.extend(mine.iter().map(|&x| (x, y.1))) }
                 if opt.is_empty() { return }
-                let none = p > 0 || t > 0;
+                // (without a second target only where the card says "up to one")
+                let none = (p > 0 || t > 0) && self.optional(c, "fight");
                 if none { opt.extend(mine.iter().map(|&x| (x, 0))) }
                 let own: Vec<u32> = self.or_all(me, vec![], |i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.bf[i].kw & SHROUD == 0);
                 let foe = |_: &Game, _: u32| theirs.iter().map(|x| x.1).chain(none.then_some(0)).collect::<Vec<u32>>();

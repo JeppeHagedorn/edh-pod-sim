@@ -176,6 +176,17 @@ matters for a deck. Of the hand-made cards that weren't looked at while it was w
 that differ in the other half are the same rule in other words, or nearer to the text than ours. What is refused most: triggers and replacements that
 last a turn, some triggers for spells, modal counterspells, votes, copies until end of turn; no single one of them opens many cards.
 
+**Checked by machine.** Reading finds little, so four checks look for wrong cards: `tools/forge_mutate.py` (does every word of a script change the entry?), `tools/forge_text.py` (words and numbers of the
+printed text against the entry), `tools/forge_check/` (a sample of converted cards, weighted by how much they are played, played in Forge itself and here from one position with every choice made at random: the sets
+of what can come of it have to be the same) and `tools/refuse.json` (cards whose script in Forge contradicts the card). Before the repairs 20 of
+the 520 (3.8%) were wrong: ten could be cast or used without a target, ten did something else than the card says (Marshal's Anthem was kicked for {2} instead of {1}{W}, Basri's Acolyte put both counters on
+one creature). All of that is mended at its cause, about 1,900 entries changed (nearly all only by asking for a target); in 160 cards drawn afterwards there were two more, both only about what a person may
+decline, mended too. 13 cards differ by known limits of the engine (`tools/forge_check/known.json`), and 9 of the 520 do nothing in the test position.
+```
+python3 tools/forge_mutate.py --forge ../forge; python3 tools/forge_text.py --forge ../forge        # a minute each
+python3 tools/forge_check/run.py --forge ../forge --work DIR --sample 520 --seed 7                  # needs a built Forge (its jar with all dependencies) and a JDK
+```
+
 ## Any deck
 On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
 many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`: four
@@ -190,8 +201,8 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
 | made by hand (they always go first) | 1,806 |
-| converted | 14,994 |
-| not yet: **blanks** | 17,055 |
+| converted | 14,985 |
+| not yet: **blanks** | 17,064 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than

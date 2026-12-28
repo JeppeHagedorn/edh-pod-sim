@@ -946,7 +946,7 @@ class Effects:
             f = self.filt(p.take("ChangeType"))
             p.need("ChangeNum", "1")
             if how != "bounce" or self.players(p.take("DefinedPlayer") or p.take("Defined"), c) != "you": return None
-            if f == "land you": return [{"do": "return_land"}]
+            if f == "land you": return [{"do": "return_land"}] if p.take("Mandatory") == "True" else [{"do": "may", "fx": [{"do": "return_land"}]}]
             return [{"do": "bounce_own", "f": f}]
         return self.remove(how, p, c)
     def z_Library(self, to, p, c):

@@ -21,6 +21,22 @@ def text_keywords(text):
     return out
 
 
+class Fields(list):
+    """The fields of a K: line after its keyword. A field that nobody has read refuses the card, as a parameter does (`P.done`): its cost may depend on
+    something, or it may hold only for some cards. (The words for the reader come last: "K:Equip:2:Creature.Legendary+YouCtrl:legendary creature".)"""
+    def __init__(self, a): super().__init__(a); self.used = set()
+    def __getitem__(self, k):
+        self.used |= set(range(*k.indices(len(self)))) if isinstance(k, slice) else {k % max(len(self), 1)}
+        return super().__getitem__(k)
+    def done(self, w, l):
+        left = [x for k, x in enumerate(self) if k not in self.used and x and not x.startswith("Flavor") and (w, x) != ("ETBReplacement", "Other") and not (k == len(self) - 1 and WORDS.get(w) == k)]
+        if left: raise Refuse(f"keyword {w}: a field", l)
+
+
+# in which field the words for the reader stand
+WORDS = {"Enchant": 1, "Protection": 1, "Landwalk": 1, "Affinity": 1, "Partner with": 1, "Partner": 0, "TypeCycling": 2, "Equip": 2, "etbCounter": 3}
+
+
 class Lines:
     level_costs = ()
     def proofread(self):
@@ -49,7 +65,7 @@ class Lines:
         if self.is_("Battle") or self.is_("World"): raise Refuse("card type", self.head["Types"])
         if "Colors" in self.head and not token and self.head.get("ManaCost", "no cost") != "no cost": raise Refuse("colour indicator")
         if "Colors" in self.head and not token: e["colors"] = "".join(COLORS[x] for x in self.head["Colors"].replace(" ", "").split(",") if x in COLORS)
-        if not token: payable(braces(self.head.get("ManaCost", "")))
+        if not token: payable(braces(self.head.get("ManaCost", ""))); self.free_x(braces(self.head.get("ManaCost", "")), "the card's cost")
         if "PT" in self.head and not re.fullmatch(r"\d+/\d+", self.head["PT"]):
             if token: raise Refuse("token of varying size", self.head["PT"])
             if "*" not in self.head["PT"]: raise Refuse("power and toughness", self.head["PT"])
@@ -121,6 +137,10 @@ class Lines:
     # ---- K:
     def keyword(self, l):
         w, *a = l.split(":")
+        a = Fields(a)
+        self.keyword_of(w, a, l)
+        a.done(w, l)
+    def keyword_of(self, w, a, l):
         k = w.replace(" ", "_").lower()
         if k in KEYWORDS and not a: self.kw.append(k)
         elif w in NOTHING: pass
@@ -156,7 +176,7 @@ class Lines:
         elif w == "Crew" and a[0].isdigit() and len(a) == 1: self.one("crew", int(a[0]))
         elif w == "Landwalk" and a[0] in WALKS: self.kw.append(WALKS[a[0]])
         elif w == "Umbra armor" and self.eq.get("aura"): self.eq["umbra"] = True
-        elif w == "Affinity": self.one("less_self", "#" + self.filt(a[0]) + " you")
+        elif w == "Affinity": self.one("less_self", "#" + " | ".join(join(x, "you") for x in self.filt(a[0]).split(" | ")))
         elif w == "Undaunted": self.one("less_self", "opps")
         elif re.fullmatch(r"Protection from (white|blue|black|red|green|artifacts|creatures|multicolored)", w) and not a: self.shield(w[16:].removesuffix("s"))
         elif w == "Protection" and a: self.shield(self.filt(a[0]))
@@ -177,6 +197,7 @@ class Lines:
         elif w == "Flashback":
             if not a: raise Refuse("keyword Flashback", l)
             self.one("flashback", self.mana_cost(a[0], l))
+            if a[1:] and (m := re.fullmatch(r"ReduceCost\$ (\w+)", a[1])): self.one("flashback_less", self.num(m[1], Ctx("static", itself=True))); a[2:]
         elif w == "Kicker" and len(a) == 1: self.one("kicker", self.mana_cost(a[0], l)); self.kicked = True
         elif w == "Multikicker": self.one("multikicker", self.mana_cost(a[0], l)); self.kicked = True
         elif w == "Suspend" and a[0].isdigit() and len(a) == 2:
@@ -201,7 +222,6 @@ class Lines:
         if set(a) - {"cost"} or "{X}" in a.get("cost", ""): raise Refuse("cost of a keyword", l)
         return a.get("cost", "{0}")
     def equip(self, a):
-        a = [x for x in a]
         if len(a) > 1 and a[1] and not a[1].startswith("Flavor"):
             if a[1] == "Creature.Legendary+YouCtrl" or a[1] == "Creature.YouCtrl+Legendary": self.eq["legend"] = self.mana_cost(a[0], a[0]); return
             raise Refuse("keyword Equip", ":".join(a))
@@ -573,6 +593,15 @@ class Lines:
             return ("gy#" if own else "oppgy#" if opp else "allgy#") + self.filt(re.sub(r"\+?\b(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)\b", "", v).replace(".+", ".").replace(".,", ",").rstrip("."), "graveyard") + " >= 1"
         if do in ("raise", "recover", "regrow"): return f"gy#{self.filt(v, 'graveyard')} >= 1"
         return f"#{self.all(self.filt(v))} >= 1"
+    def wants(self, p, t, low, fx):
+        """What has to be there for a spell or an ability to have its first target (601.2c: without one it can't be cast or activated at all)."""
+        if not t or t == "Any" or (p.get("SP") or p.get("AB")) in ("Counter", "CopySpellAbility", "ChangeTargets") or self.is_player(t) or "Player" in t or "Opponent" in t or p.get("TargetType") or low is not None and not low.isdigit() or low == "0": return None
+        do = fx[0]["do"]; zone = p.get("Origin") or p.get("TgtZone") or "Battlefield"
+        if do == "exile_from_graveyard": c = f"allgy#{self.filt(t, 'graveyard')} >= 1"
+        elif do in ("raise", "raise_tapped", "recover", "regrow", "recall", "revive"): c = self.there(t, "raise" if do in ("raise_tapped", "recall") else do)
+        elif zone == "Battlefield": c = self.there(t, do)
+        else: return None
+        return c and (c if low in (None, "1") else c.removesuffix("1") + low)
     def alternatives(self, v):
         """Self and others apart: (about itself, filter for the rest)."""
         a = (v or "Card").split(",")
@@ -757,6 +786,7 @@ class Lines:
             both = me[0]; p["IsPresent"] = ",".join(x for x in v if x not in me)
         cond = self.conds(p)
         if cond: a["if"] = cond
+        self.free_x(cost.get("cost", ""), p.line)
         if (r := p.take("ReduceCost")): a["less"] = self.num(r, Ctx("act", itself=True))
         if cost.pop("_discard_self", False):
             if zone != "Hand": raise Refuse("cost", p.line)
@@ -781,9 +811,8 @@ class Lines:
         if self.is_("Planeswalker"): a.pop("sorcery", None)
         fx = self.chain(p, c)
         if not fx: raise Refuse("ability without effect", p.line)
-        if t0 and many is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover", "regrow", "exile_from_graveyard", "revive") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any":
-            c0 = f"allgy#{self.filt(t0, 'graveyard')} >= 1" if fx[0]["do"] == "exile_from_graveyard" else self.there(t0, fx[0]["do"])
-            if c0: a["if"] = (a["if"] + " and " if "if" in a else "") + c0
+        # (the card itself is a permanent)
+        if (c0 := self.wants(p, t0, many, fx)) and (zone or c0 != "#permanent >= 1"): a["if"] = (a["if"] + " and " if "if" in a else "") + c0
         fight = len(fx) == 1 and fx[0]["do"] in ("pump",) and "to" not in fx[0] and not cost.get("tap") and "sorcery" not in a
         if fight: a["combat"] = True
         # (its target is chosen before it is sacrificed)
@@ -794,12 +823,17 @@ class Lines:
         if may_self: self.feeds({"sac": True}, fx)
         self.acts.append(cost | a | {"do": fx})
         self.itself_too(cost, a, fx, may_self)
+    def free_x(self, cost, l):
+        """{X} is what its player chooses, unless the card says what it is (Voodoo Doll: "X is the number of pin counters on it")."""
+        if "{X}" in cost and self.svars.get("X", "Count$xPaid") != "Count$xPaid": raise Refuse("cost", f"X is not free: {l}")
     def itself_too(self, cost, a, fx, may_self):
         """"Sacrifice a creature" can be the creature itself, which the engine has as a second ability."""
         if not may_self: return
+        # (what is said about a target isn't said about what was sacrificed)
+        own = lambda l: [{k: v for k, v in x.items() if not (k == "fx" and x["do"] in ("aim", "aim_trick"))} for x in l]
         # (nothing gained by a creature that grows by sacrificing itself)
         alone = all(x["do"] in ("pump", "counters", "regenerate", "untap") and x.get("to", x.get("f", "self")) in ("self", "this") for x in fx)
-        if alone or "n" in cost["sac_f"] or cost.get("sac_exile") or cost.get("sac_bounce") or "'it" in str(fx):
+        if alone or "n" in cost["sac_f"] or cost.get("sac_exile") or cost.get("sac_bounce") or "'it" in str(own(fx)):
             if not alone or any("Mode$ Sacrificed" in l or "Destination$ Graveyard" in l for l in self.t): self.says("never pays with itself for its own ability")
             self.acts[-1]["sac_f"] = dict(self.acts[-1]["sac_f"], f=" | ".join(join(x, "other") for x in self.acts[-1]["sac_f"]["f"].split(" | ")))
             return
@@ -841,9 +875,11 @@ class Lines:
             else: raise Refuse("keyword Overload", p.line)
             self.e["needs"] = f"#{self.all(self.filt(t))} >= 1"
             fx = [{"do": "if", "c": "x >= 1", "then": every, "else": fx}]
-        if self.is_("Instant") and self.saves(fx): return
-        if t and p.get("TargetMin") is None and len(fx) > 1 and not self.is_player(t) and "needs" not in self.e and fx[0]["do"] in ("remove", "damage") and "Any" != t and "Player" not in t and "{" not in self.filt(t):
-            self.e["needs"] = f"#{self.all(self.filt(t))} >= 1"
+        # (205.4e: a legendary instant or sorcery is for whoever has a legendary creature or planeswalker)
+        lead = "#creature legendary you | planeswalker legendary you >= 1" if self.is_("Legendary") else None
+        if self.is_("Instant") and not lead and self.saves(fx): return
+        if "needs" not in self.e and (c0 := self.wants(p, t, p.get("TargetMin"), fx)): self.e["needs"] = c0
+        if lead: self.e["needs"] = lead + (" and " + self.e["needs"] if "needs" in self.e else "")
         self.one("spell", fx)
     def saves(self, fx):
         """An instant that saves something of yours: the engine casts it in response."""

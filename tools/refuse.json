@@ -1,0 +1,8 @@
+{
+ "Baloth Packhunter": "Forge's script counts other players' Packhunters, the card only yours",
+ "Charmed Stray": "Forge's script counts other players' Strays, the card only yours",
+ "Evasive Maneuvers": "Forge's script takes any blocking creature, the card one of yours",
+ "Fire Servant": "Forge's script says any instant or sorcery, the card says a red one",
+ "Planequake": "for X of 10 or more it opens a booster, which the script leaves out",
+ "The Alright Henge": "Forge's script leaves out the 2 life"
+}

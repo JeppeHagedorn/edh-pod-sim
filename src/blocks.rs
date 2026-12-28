@@ -96,6 +96,12 @@ impl Game {
             Num::Past(ev, f) => self.past.iter().filter(|(e, v)| e == ev && self.fits(f, v, c.ctrl, c.src.id)).count() as i32,
             Num::ColorsOf(f) => of(f).into_iter().fold(0, |a, i| a | self.view(i).colors).count_ones() as i32,
             Num::Domain => { let k = ["Plains", "Island", "Swamp", "Mountain", "Forest"].map(|s| self.db.sub_bit(s)); k.iter().filter(|&&b| self.bf.iter().any(|m| m.ctrl == c.ctrl && m.types & LAND != 0 && m.subs & b != 0)).count() as i32 }
+            Num::CommanderMvHere => {
+                let (q, d) = (&self.pl[c.ctrl as usize], self.deck(c.ctrl));
+                let home = [q.cmd_zone.then_some(d.commander), d.partner.filter(|_| q.partner_zone)];
+                let out = self.bf.iter().filter(|m| m.owner == c.ctrl && self.is_commander(m)).map(|m| m.orig.unwrap_or(m.card));
+                home.into_iter().flatten().chain(out).map(|k| self.def(k).mv).max().unwrap_or(0)
+            }
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
             Num::Done => self.done,
             Num::Converge => self.hues,
@@ -491,6 +497,8 @@ impl Game {
                 let n = self.num(n, c);
                 let mut seen: Vec<CardId> = (0..n).filter_map(|_| self.pop_top(me)).collect();
                 let f = &*f.at(c.x);
+                // ("put all land cards" and "put one of those cards" leave no choice but which)
+                let free = self.is_human(me) && (self.optional(c, "put") || self.optional(c, "reveal") || self.optional(c, "choose") || self.rules_text(c.src.card).contains("any number"));
                 for _ in 0..(*take).min(n) {
                     let ok = |g: &Game, k: CardId| g.fits(f, &g.card_view(k, me), me, 0);
                     let title = if *to == To::Battlefield { "Put which of these cards onto the battlefield?" } else { "Take which of these cards?" };
@@ -498,7 +506,7 @@ impl Game {
                         let v = |k: usize| if *to == To::Hand { g.want(me, seen[k]) } else { let d = g.def(seen[k]); d.mv as f32 + 0.1 * g.card_worth(seen[k]) + if d.types & LAND != 0 { g.color_gain(me, d.r.mana.iter().fold(0, |k, a| k | g.makes(me, a))) } else { 0.0 } };
                         v(a).total_cmp(&v(b))
                     });
-                    let Some(k) = self.choose_seen(me, title, Some(c.src.card), true, &seen, ok, best) else { break };
+                    let Some(k) = self.choose_seen(me, title, Some(c.src.card), free, &seen, ok, best) else { break };
                     let card = seen.remove(k);
                     say!(self, "    finds {}", self.def(card).name);
                     if *to == To::Hand { self.pl[me as usize].hand.push(card); continue }

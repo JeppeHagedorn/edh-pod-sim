@@ -117,6 +117,19 @@ fn mixed_pod_is_sound() {
 mod answers;
 // --- blocks
 mod blocks;
+mod checks;
+// --- sets
+mod sets;
+// --- moves
+mod moves;
+// --- tally
+mod tally;
+// --- events
+mod events;
+// --- lasting
+mod lasting;
+// --- permits
+mod permits;
 mod bloom;
 mod combos;
 mod seat;

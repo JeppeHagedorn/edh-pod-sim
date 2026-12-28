@@ -1,0 +1,66 @@
+{
+ "Toils of Night and Day": {
+  "cast": "limit: untapping is offered for your own permanents only; a person may point at the same permanent twice"
+ },
+ "Painful Truths": {
+  "cast": "limit: the engine pays with as many colours as it can, nobody chooses fewer"
+ },
+ "Plow Through": {
+  "cast": "limit: a person can choose the mode for which there is no target; it does nothing"
+ },
+ "Deny Reality": {
+  "cast": "limit: the target is chosen when the spell resolves, after what cascade cast; in Forge that can take the target away"
+ },
+ "Reconstruct History": {
+  "cast": "card text: each is \"up to one target\", so none at all is right"
+ },
+ "Zealous Conscripts": {
+  "cast": "limit: your own permanents aren't offered (the untapping of your own)"
+ },
+ "Yavimaya Elder": {
+  "use": "limit: what triggers on a cost resolves after the ability, not before it: here the search and its shuffle come after the draw"
+ },
+ "Savage Gorilla": {
+  "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target; in Forge the ability then does nothing. Nobody loses a choice worth having"
+ },
+ "Ixalli's Keeper": {
+  "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target; in Forge the ability then does nothing. Nobody loses a choice worth having"
+ },
+ "Elvish Skysweeper": {
+  "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target; in Forge the ability then does nothing. Nobody loses a choice worth having"
+ },
+ "Krark-Clan Engineers": {
+  "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target; in Forge the ability then does nothing. Nobody loses a choice worth having"
+ },
+ "Dispersing Orb": {
+  "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target; in Forge the ability then does nothing. Nobody loses a choice worth having"
+ },
+ "Phyrexian Plaguelord": {
+  "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target; in Forge the ability then does nothing. Nobody loses a choice worth having"
+ },
+ "Ulvenwald Tracker": {
+  "use": "limit: never aimed at two creatures of your own (the entry's `play` says so)"
+ },
+ "Inspiring Statuary": {
+  "ally": "choice: improvise is paid with artifacts only where mana is short",
+  "sorcery": "choice: improvise is paid with artifacts only where mana is short"
+ },
+ "Down": {
+  "cast": "chance: hundreds of results, some came only once in 400 games; each has been read"
+ },
+ "Fiery Justice": {
+  "cast": "chance: hundreds of results, some came only once in 400 games; each has been read"
+ },
+ "Crush Contraband": {
+  "cast": "chance: 201 games in Forge, the one missing result is one of eleven equals"
+ },
+ "Niv-Mizzet, the Firemind": {
+  "sorcery": "chance: hundreds of results, some came only once in 400 games; each has been read"
+ },
+ "Wrangle": {
+  "cast": "limit: your own creatures aren't offered (the untapping and the haste of your own)"
+ },
+ "Thassa's Ire": {
+  "use": "limit: untapping is offered for your own creatures only"
+ }
+}

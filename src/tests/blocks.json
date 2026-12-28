@@ -392,6 +392,40 @@
    "cost": "{12}",
    "type": "Legendary Artifact — Equipment",
    "text": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)\nEquipped creature gets +10/+0 and has vigilance.\nEquip legendary creature {2}"
+  },
+  "Basri's Acolyte": {
+   "cost": "{2}{W}{W}",
+   "type": "Creature — Cat Cleric",
+   "power": "2",
+   "toughness": "3",
+   "text": "Lifelink (Damage dealt by this creature also causes you to gain that much life.)\nWhen Basri's Acolyte enters, put a +1/+1 counter on each of up to two other target creatures you control."
+  },
+  "Marshal's Anthem": {
+   "cost": "{2}{W}{W}",
+   "type": "Enchantment",
+   "text": "Multikicker {1}{W} (You may pay an additional {1}{W} any number of times as you cast this spell.)\nCreatures you control get +1/+1.\nWhen Marshal's Anthem enters, return up to X target creature cards from your graveyard to the battlefield, where X is the number of times Marshal's Anthem was kicked."
+  },
+  "Visions of Glory": {
+   "cost": "{4}{W}",
+   "type": "Sorcery",
+   "text": "Create a 1/1 white Human creature token for each creature you control.\nFlashback {8}{W}{W}. This spell costs {X} less to cast this way, where X is the greatest mana value of a commander you own on the battlefield or in the command zone. (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+  },
+  "Mage Duel": {
+   "cost": "{2}{G}",
+   "type": "Sorcery",
+   "text": "This spell costs {2} less to cast if you've cast another instant or sorcery spell this turn.\nTarget creature you control gets +1/+2 until end of turn. Then it fights target creature you don't control. (Each deals damage equal to its power to the other.)"
+  },
+  "Mulch": {
+   "cost": "{1}{G}",
+   "type": "Sorcery",
+   "text": "Reveal the top four cards of your library. Put all land cards revealed this way into your hand and the rest into your graveyard."
+  },
+  "Temur Sabertooth": {
+   "cost": "{2}{G}{G}",
+   "type": "Creature — Cat",
+   "power": "4",
+   "toughness": "3",
+   "text": "{1}{G}: You may return another creature you control to its owner's hand. If you do, Temur Sabertooth gains indestructible until end of turn."
   }
  },
  "tokens": {
@@ -1350,6 +1384,25 @@
       "f": "creature other"
      },
      "cost": "{1}",
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    },
+    {
+     "cost": "{1}",
+     "sac": true,
+     "if": "#creature >= 1",
      "do": [
       {
        "do": "aim",
@@ -1364,8 +1417,7 @@
       }
      ]
     }
-   ],
-   "play": "never pays with itself for its own ability"
+   ]
   },
   "Vow of Duty": {
    "equip": {
@@ -1437,6 +1489,7 @@
   },
   "Rise from the Grave": {
    "note": "the colour that it takes on isn't counted",
+   "needs": "allgy#creature >= 1",
    "spell": [
     {
      "do": "revive",
@@ -1895,6 +1948,7 @@
    "value": 4.2
   },
   "Beastie Beatdown": {
+   "needs": "#creature you >= 1",
    "spell": [
     {
      "do": "aim",
@@ -1923,6 +1977,7 @@
    ]
   },
   "Toxic Stench": {
+   "needs": "#creature nonblack >= 1",
    "spell": [
     {
      "do": "aim",
@@ -1965,6 +2020,132 @@
     "nobles": true
    },
    "less_self": "mv#legendary you | artifact you | Saga you"
+  },
+  "Basri's Acolyte": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "creature you other",
+         "own": true,
+         "fx": [
+          {
+           "do": "counters",
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "creature you other",
+         "own": true,
+         "fx": [
+          {
+           "do": "counters",
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Marshal's Anthem": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "revive",
+       "f": "creature",
+       "n": "x",
+       "may": true
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature you",
+     "p": 1,
+     "t": 1
+    }
+   ],
+   "multikicker": "{1}{W}",
+   "value": 3.0
+  },
+  "Visions of Glory": {
+   "spell": [
+    {
+     "do": "token",
+     "name": "Human 1/1",
+     "n": "#creature you"
+    }
+   ],
+   "flashback": "{8}{W}{W}",
+   "flashback_less": "commander_mv_here"
+  },
+  "Mage Duel": {
+   "needs": "#creature you >= 1",
+   "spell": [
+    {
+     "do": "fight",
+     "p": 1,
+     "t": 2
+    }
+   ],
+   "less_self": "2 if cast#instant you | sorcery you >= 1"
+  },
+  "Mulch": {
+   "spell": [
+    {
+     "do": "sight",
+     "n": 4,
+     "f": "land",
+     "take": 99,
+     "rest": "graveyard"
+    }
+   ]
+  },
+  "Temur Sabertooth": {
+   "act": [
+    {
+     "cost": "{1}{G}",
+     "do": [
+      {
+       "do": "watch",
+       "fx": [
+        {
+         "do": "bounce_own",
+         "f": "creature you other"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "did",
+       "then": [
+        {
+         "do": "pump",
+         "kw": "indestructible"
+        }
+       ]
+      }
+     ]
+    }
+   ]
   }
  },
  "deck": {
@@ -2052,7 +2233,13 @@
    "Zendikar's Roil": 1,
    "Beastie Beatdown": 1,
    "Toxic Stench": 1,
-   "Excalibur, Sword of Eden": 1
+   "Excalibur, Sword of Eden": 1,
+   "Basri's Acolyte": 1,
+   "Marshal's Anthem": 1,
+   "Visions of Glory": 1,
+   "Mage Duel": 1,
+   "Mulch": 1,
+   "Temur Sabertooth": 1
   }
  }
 }

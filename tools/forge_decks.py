@@ -37,11 +37,12 @@ def redo(slug, out, forge, oracle):
     print(f"{slug}: {len(done)} of {sum(not BASIC.match(n) for n in names)} cards converted")
 
 
+TESTS = ("blocks", "checks", "sets", "moves", "tally", "events", "lasting", "permits")
 def test_cards(root):
-    """The cards named in src/tests/blocks.rs that no file has, as the converter writes them."""
+    """The cards named in src/tests/blocks.rs and the files after it (after the line "---- the tests") that no file has, as the converter writes them."""
     forge, hand = Forge(root or "."), by_hand()
     oracle = json.loads((ROOT / "data/oracle.json").read_text(encoding="utf-8"))
-    named = dict.fromkeys(re.findall(r'"([A-Z][^"\\]*)"', (ROOT / "src/tests/blocks.rs").read_text(encoding="utf-8").split("// ---- the tests")[1]))
+    named = dict.fromkeys(re.findall(r'"([A-Z][^"\\]*)"', "\n".join("".join((ROOT / f"src/tests/{f}.rs").read_text(encoding="utf-8").split("// ---- the tests")[1:]) for f in TESTS)))
     cards, facts, tokens = {}, {}, set()
     for n in named:
         if n in hand or BASIC.match(n) or n in forge.have or n in forge.kinds or "=" in n: continue

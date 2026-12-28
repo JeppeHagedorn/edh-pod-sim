@@ -1233,7 +1233,7 @@ impl Game {
             if d.cost.x > 0 {
                 let m = self.max_x(p, c, f);
                 // (unkicked, for what triggers on a cast)
-                let zero = d.r.zero_x || d.r.multikicker.is_some() && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Cast));
+                let zero = d.r.zero_x || d.r.multikicker.is_some() && (full || d.types & CREATURE != 0) || d.r.multikicker.is_some() && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Cast));
                 if m < 1 && !zero { continue }
                 xs = if d.types & CREATURE != 0 && !full { vec![m] } else { (1 - zero as i32..=m.min(if full { MOST } else { 8 })).collect() };
                 if d.r.big_x || full && m > MOST { self.more_x(p, m, &mut xs) }

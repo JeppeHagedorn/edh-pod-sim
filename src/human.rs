@@ -169,7 +169,9 @@ pub struct Human {
 #[derive(Clone)]
 pub enum Auto { Hints, Random(Rng),
     /// plays lands only and says no to every instant: the most questions
-    Holds }
+    Holds,
+    /// (src/trial.rs) chooses at random among what it is asked, does nothing by itself and attacks as it was told: (creature, player)
+    Picks(Rng, Vec<(u32, u32)>) }
 impl Human {
     pub fn new(seat: u8, moves: Vec<Move>) -> Human {
         Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, made: false, moved: vec![], by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, hold: false, auto: None }
@@ -178,6 +180,20 @@ impl Human {
 impl Auto {
     fn answer(&mut self, a: &Ask) -> Move {
         if let (Auto::Holds, Ask::Act { choices, .. }) = (&*self, a) { return Move::Act(choices.iter().position(|c| c.kind == "land").unwrap_or(0)) }
+        if let Auto::Picks(r, go) = self {
+            return match a {
+                Ask::Pick { options, min, max, .. } => {
+                    let n = options.len() - (options.len() > 1 && options.last().and_then(|o| o.text.as_ref()).is_some_and(|t| t.starts_with("Let the pilot"))) as usize;
+                    let mut v: Vec<usize> = (0..n).collect();
+                    r.shuffle(&mut v);
+                    v.truncate(if r.below(3) > 0 { *max } else { min + r.below(max - min + 1) });
+                    Move::Pick(v)
+                }
+                Ask::Attack { can, .. } => Move::Attack(go.iter().copied().filter(|x| can.contains(&x.0)).collect()),
+                Ask::Block { .. } => Move::Block(vec![]),
+                _ => Move::Act(0),
+            };
+        }
         let Auto::Random(r) = self else { return a.hint() };
         match a {
             Ask::Act { choices, .. } => match r.below(40) { 0 => Move::Pass(Pause::Turn), 1 => Move::Pass(Pause::Mine), 2..=9 => Move::Act(0), _ => Move::Act(r.below(choices.len())) },
@@ -336,7 +352,8 @@ impl Game {
         // --- blocks (an ability that something else gives: that card)
         let shown = about.map(|c| self.def(c).giver.unwrap_or(c));
         let m = self.decide(|g| {
-            let mut h = hint.take().unwrap()(g);
+            // (nobody needs a hint for a choice at random)
+            let mut h = if g.human.as_ref().is_some_and(|h| matches!(h.auto, Some((Auto::Picks(..), _)))) { vec![] } else { hint.take().unwrap()(g) };
             // always an answer that would be taken
             let raw = h.clone();
             let mut seen = vec![];
@@ -450,7 +467,7 @@ impl Game {
         !self.choose_may(p, &title, Some(c.src.card), |_| true)
     }
     /// The text of this side of a card, in small letters and without the reminders in brackets.
-    fn rules_text(&self, c: CardId) -> String {
+    pub(crate) fn rules_text(&self, c: CardId) -> String {
         let mut deep = 0;
         self.def(c).text.split(" // ").next().unwrap_or("").chars().filter(|&k| { if k == '(' { deep += 1 } let out = deep == 0; if k == ')' { deep -= 1 } out }).collect::<String>().to_lowercase()
     }

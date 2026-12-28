@@ -681,3 +681,22 @@
   - A game that traps in the browser is left out of the odds (`Engine.sim`), more than 40 are an error. `tools/fuzz_library.mjs` found none in 13,838 of the 14,019 converted cards that aren't lands (700 games).
   - Tried and dropped: `value` for converted cards from a regression on the hand-made values (1.1 off on average, the engine's default 1.45, but -0.7 +- 1.7 points on 1,800 paired games of six decks).
   - Tried and dropped: the average mulligan table of the five decks that have one for every deck without (+0.3 +- 1.8 points over eleven decks, 800 paired games each; Alexios -7). An added deck keeps by the plain land count.
+- Covering more cards. The plan has eight steps: 1 checks and empty places (done), 2 named sets, numbers and conditions (`src/sets.rs`, `tools/forge_sets.py`), 3 targets, moves and choices (`moves`), 4 counters, costs and mana
+  (`src/tally.rs`, `tools/forge_costs.py`), 5 triggers, attack and block rules, replacements (`events`), 6 rules with a duration, layers, shapes (`lasting`), 7 permission to cast and keywords (`src/permits.rs`, `tools/forge_words.py`),
+  8 worth, faces, cards by name, the library again. Each step writes into its own engine file, converter file and `src/tests/<name>.rs`, and in db.rs and game.rs at the lines marked `// --- <name>`, behind `Any::<name>`.
+  - `General` in `tools/from_forge.py` holds the six new converter classes and is asked only after `Converter` has refused: what converts today keeps its entry. While all six are empty (`General.teaches`) nothing is tried twice.
+  - Four checks, all of them over every converted card or a fair draw of them, before a new part counts as done:
+    1. `tools/forge_mutate.py --forge DIR` (a minute): takes every parameter, every field of a K: line and every line out of each script; an entry that stays the same means a default or something dropped in silence.
+       What was read and is harmless stands in `tools/forge_allowed.json`; anything new is an error.
+    2. `tools/forge_text.py --forge DIR` (half a minute): words and numbers of the card's text against the entry, the plain mana abilities too. `tools/forge_text_known.json` holds what has been looked at; `--rule NAME` shows a rule's cards.
+       It finds mistakes in Forge's scripts, which nothing else does.
+    3. `tools/forge_check/run.py --forge DIR --work DIR --sample 500` (podsim's side ten seconds, Forge's 15 to 30 minutes, kept in DIR and resumable): Check.java plays a card in Forge without a screen, src/trial.rs
+       (`podsim trial`) in our engine, both from `position.txt`, every choice at random, and the two sets of results have to be the same. A person's seat makes podsim's choices (`Auto::Picks`), so it checks what a person is offered as well.
+       After a change of the converter or the engine: `--only podsim`. A difference is settled by the card's text; what is Forge's fault or a free choice goes into `known.json` with the reason.
+    4. `tools/refuse.json`: cards that `tools/library.py` leaves out although they convert, with the reason: mistakes in Forge's scripts, mostly.
+  - K: fields that nobody reads refuse the card (`Fields.done`), as parameters do.
+  - Found by them and mended: "each of up to N target creatures" could aim at one creature twice (`may` hands `used` on), a multikicker's colours weren't paid (`spell_cost`), spells and abilities could be used without a target
+    (`wants` in forge_lines.py asks for one with `needs` / `if`), a card that can be its own sacrifice, "you may return a land", X that the card itself gives (refused), affinity that counted opponents' permanents.
+  - What a sample can't tell: the target is chosen when the effect happens, not when it is announced; what triggers on a cost resolves after the ability; "tap or untap", "gain control" and fights offer a person fewer silly targets
+    than the rules do; "creature or planeswalker" is never aimed at a planeswalker. Some 2% of the cards do nothing in the test position (no scene fits). It compares what can happen, not whether the pilot plays well.
+  - Tests for new blocks: name the cards in src/tests/<name>.rs after the line `// ---- the tests`, then `tools/forge_decks.py --forge DIR --test` converts them into src/tests/blocks.json. What the checks found is in src/tests/checks.rs.

@@ -323,10 +323,16 @@ impl Game {
                 self.mays += 1;
                 if self.depth > 0 && self.mays > 40 { return }
                 let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
-                let go = |g: &mut Game, k: usize| if k == 0 { g.run(fx, &mut Ctx { ctrl: me, src, it, that, x, n, used: vec![], counting: false }) };
+                // ("up to two target creatures" are two of these: what one has aimed at isn't there for the next)
+                let used = c.used.clone();
+                let go = |g: &mut Game, k: usize| if k == 0 { g.run(fx, &mut Ctx { ctrl: me, src, it, that, x, n, used: used.clone(), counting: false }) };
                 let title = self.titled(me, || format!("You may: {}. Do it?", self.words_on(fx, &c.src, &c.it)));
                 let k = self.ask_each(me, &title, Some(src.card), 2, |_, k| yes_no(k), go);
-                go(self, k);
+                if k == 0 {
+                    let mut inner = Ctx { ctrl: me, src, it, that, x, n, used, counting: false };
+                    self.run(fx, &mut inner);
+                    c.used = inner.used;
+                }
             }
             Fx::As { who, fx } => for q in self.players(who, c) {
                 let mut k = Ctx { it: c.it, that: c.that, ..self.ctx(q, c.src) };

@@ -11,6 +11,7 @@
 //!       the default pilot's games, and what Monte Carlo would do otherwise in the first deck's seat (one deck: random others)
 //!   podsim split DECK[,DECK,DECK,DECK] --ways main,commander+hold@24/1,full [...]
 //!       the same games with Monte Carlo deciding only those kinds of things (src/lab.rs, src/second.rs; tools/second.py adds up what both write)
+//!   podsim trial FILE --position FILE                     single cards from a fixed position, for tools/forge_check (src/trial.rs)
 #[global_allocator]
 static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 mod lab;
@@ -39,6 +40,7 @@ fn real_main() -> Result<(), String> {
     let opt = |k: &str, d: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()).unwrap_or(d.to_string());
     let num = |k: &str, d: &str| opt(k, d).parse::<f64>().map_err(|_| format!("{k}: number expected"));
     if cmd == "differ" || cmd == "split" { return lab::run(cmd, list, &opt, &|k| args.iter().any(|a| a == k)) }
+    if cmd == "trial" { return podsim::trial::run(list, &opt("--position", "tools/forge_check/position.txt")) }
     // (a deck may be a file of its own from anywhere, "x/mydeck.json", as tools/deck.mjs writes it)
     let names: Vec<String> = list.split(',').map(String::from).collect();
     let mut slugs = names.clone();

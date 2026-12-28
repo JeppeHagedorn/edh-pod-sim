@@ -83,6 +83,18 @@ SCRIPTS = {
     "Test Walker": "ManaCost:4 W\nTypes:Legendary Planeswalker Bear\nLoyalty:4\nA:AB$ Effect | Cost$ SubCounter<7/LOYALTY> | Name$ Emblem | StaticAbilities$ S | Planeswalker$ True | Duration$ Permanent\n"
                    "SVar:S:Mode$ Continuous | EffectZone$ Command | Affected$ Creature.YouCtrl | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Flying\nOracle:−7: You get an emblem.",
     "Test Gift": "ManaCost:1 G\nTypes:Sorcery\nK:Gift\nSVar:GiftAbility:DB$ Draw | Defined$ Promised | GiftDescription$ a card\nA:SP$ GainLife | LifeAmount$ 4\nOracle:Gift a card\\nYou gain 4 life.",
+    # (found by tools/forge_mutate.py, forge_text.py and forge_check)
+    "Test Visions": "ManaCost:4 W\nTypes:Sorcery\nA:SP$ GainLife | LifeAmount$ 2\nK:Flashback:8 W W:ReduceCost$ X:This spell costs {X} less to cast this way.\n"
+                    "SVar:X:Count$ValidBattlefield,Command Card.IsCommander+YouOwn$GreatestCardManaCost\nOracle:You gain 2 life.\\nFlashback {8}{W}{W}. This spell costs {X} less to cast this way.",
+    "Test Odd Field": "ManaCost:4 W\nTypes:Creature Bear\nPT:2/2\nK:Dash:2 W:OnlyOnTuesdays$ True\nOracle:Dash {2}{W}",
+    "Test Serpent": "ManaCost:X R\nTypes:Creature Bear\nPT:2/1\nK:etbCounter:P1P0:X\nSVar:X:Count$xPaid\nOracle:It enters with X +1/+0 counters on it.",
+    "Test Doll": "ManaCost:6\nTypes:Artifact\nA:AB$ DealDamage | Cost$ X X T | ValidTgts$ Any | NumDmg$ X\nSVar:X:Count$CardCounters.PIN\nOracle:{X}{X}, {T}: X damage to any target. X is the number of pin counters on it.",
+    "Test Herd": "ManaCost:5 G\nTypes:Creature Bear\nPT:4/4\nK:Affinity:Goblin,Rat:Goblins and Rats\nOracle:Affinity for Goblins and Rats",
+    "Test Blast": "ManaCost:R\nTypes:Instant\nA:SP$ Destroy | ValidTgts$ Creature.attacking\nOracle:Destroy target attacking creature.",
+    "Test Plague Lord": "ManaCost:3 B\nTypes:Creature Bear\nPT:2/2\nA:AB$ Pump | Cost$ Sac<1/Creature> | ValidTgts$ Creature | NumAtt$ -1 | NumDef$ -1\nOracle:Sacrifice a creature: Target creature gets -1/-1 until end of turn.",
+    "Test Home": "ManaCost:3 U\nTypes:Creature Bear\nPT:2/2\nT:Mode$ ChangesZone | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ Go\nSVar:Go:DB$ ChangeZone | Origin$ Battlefield | Destination$ Hand | Hidden$ True | ChangeType$ Land.YouCtrl | ChangeNum$ 1\nOracle:When this creature enters, you may return a land you control to its owner's hand.",
+    "Test Two Down": "ManaCost:R\nTypes:Sorcery\nA:SP$ DealDamage | ValidTgts$ Any.!Goblin | NumDmg$ 2\nOracle:2 damage to any target that isn't a Goblin.",
+    "Test Legend": "ManaCost:X R\nTypes:Legendary Sorcery\nA:SP$ Draw | NumCards$ X\nSVar:X:Count$xPaid\nOracle:(You may cast a legendary sorcery only if you control a legendary creature or planeswalker.)\\nDraw X cards.",
     # the script forgets the {T} that the card's text has
     "Test Misprint": "ManaCost:2\nTypes:Artifact\nA:AB$ Draw | Cost$ 2 Sac<1/CARDNAME> | NumCards$ 1\nOracle:{2}, {T}, Sacrifice this artifact: Draw a card.",
 }
@@ -188,6 +200,43 @@ class Convert(unittest.TestCase):
     def test_equip_for_legendary_creatures_only(self): self.assertEqual(self.entry("Test Noble Sword")["equip"], {"cost": "", "legend": "{2}", "nobles": True, "p": 2})
     def test_script_against_text(self): self.refused("Test Misprint", "script and text differ")
     def test_the_mana_of_a_basic_land_type_beside_other_mana(self): self.assertEqual(self.entry("Test Bosk")["mana"], [{"n": 1, "c": "G"}, {"n": 1, "c": "WB", "life": 1}])
+    def test_a_flashback_that_costs_less(self): self.assertEqual(self.entry("Test Visions")["flashback_less"], "commander_mv_here")
+    def test_every_field_of_a_keyword_is_read(self): self.refused("Test Odd Field", "a field")
+    def test_counters_that_are_more_than_a_number(self): self.refused("Test Serpent", "counters")
+    def test_an_x_that_nobody_chooses(self): self.refused("Test Doll", "X is not free")
+    def test_affinity_for_several_types_counts_yours_only(self): self.assertEqual(self.entry("Test Herd")["less_self"], "#Goblin you | Rat you")
+    def test_no_target_no_spell(self): self.assertEqual(self.entry("Test Blast")["needs"], "#creature attacking >= 1")
+    def test_it_can_be_its_own_sacrifice(self): self.assertEqual([a.get("sac", a.get("sac_f")) for a in self.entry("Test Plague Lord")["act"]], [{"f": "creature other"}, True])
+    def test_you_may_return_a_land(self): self.assertEqual(self.entry("Test Home")["trig"][0]["do"], [{"do": "may", "fx": [{"do": "return_land"}]}])
+    def test_any_target_but_some(self): self.refused("Test Two Down", "target")
+    def test_a_legendary_sorcery(self): self.assertEqual(self.entry("Test Legend")["needs"], "#creature legendary you | planeswalker legendary you >= 1")
+    # ---- the checks themselves
+    def test_a_parameter_without_effect_is_found(self):
+        from forge_mutate import silent, allowed
+        found, n = silent(self.forge, "Test Dies")
+        self.assertIn(("Draw", "NumCards", "1"), found); self.assertNotIn(("ChangesZone", "ValidCard", "Card.Self"), found); self.assertGreater(n, 4)
+        self.assertEqual(allowed(("Draw", "NumCards", "1"), {"NumCards$ 1": "why"}), "why"); self.assertIsNone(allowed(("Draw", "NumCards", "2"), {"NumCards$ 1": "why"}))
+    def test_words_against_the_entry(self):
+        from forge_text import questions
+        ask = lambda text, e: set(questions("X", text, e, {}))
+        self.assertEqual(ask("Destroy target nontoken creature an opponent controls.", {"spell": [{"do": "remove", "how": "destroy", "to": "creature nontoken opp"}]}), set())
+        self.assertEqual(ask("Destroy target nontoken creature.", {"spell": [{"do": "remove", "how": "destroy", "to": "creature"}]}), {"nontoken"})
+        self.assertEqual(ask("Draw three cards.", {"spell": [{"do": "draw", "n": 2}]}), {"number in the text only"})
+        self.assertEqual(ask("{T}: Add {G}{G}.", {"mana": [{"n": 1, "c": "G"}]}), {"mana", "number in the text only"})
+    def test_two_sets_of_results(self):
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "forge_check"))
+        from run import compare
+        t = lambda life, table: f"life {life} | hand A,B | table {table} || life 20 | hand  | table C"
+        pod = lambda *l, n=900: {"out": {x: 1 for x in l}, "bad": {}, "n": n, "full": True}
+        forge = lambda *l, n=900, free=1: {"out": {x: [1, free] for x in l}, "bad": {}, "n": n, "full": True}
+        a, b, c = t(20, "X; Y"), t(18, "X; Y"), t(18, "X")
+        self.assertEqual(compare(pod(a, b), forge(a, b))[0], "same")
+        self.assertEqual(compare(pod(a, b), forge(a)), ("differs", ["only podsim (1 of 2): 0 life: 18 (nearest there: 20)"]))
+        self.assertEqual(compare(pod(a), forge(a, b))[0], "differs")
+        # somebody said no, or an opponent chose: podsim doesn't have to have it
+        self.assertEqual(compare(pod(a), {**forge(a, b), "out": {a: [1, 1], b: [1, 0]}})[0], "same")
+        # too few games in Forge to have seen all of it: no part of the result is new
+        self.assertEqual(compare(pod(a, b, c), forge(a, c, n=9))[0], "thin"); self.assertEqual(compare(pod(a), forge())[0], "differs"); self.assertEqual(compare(pod(), forge())[0], "none")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

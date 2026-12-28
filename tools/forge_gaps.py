@@ -7,7 +7,7 @@
 
 A card counts by where it is played: 3 for each of Forge's Commander precons that has it, 9 for each as its commander, 10 and 30 in the four Bloomburrow ones, 1 for being a card.
 """
-import argparse, collections, os, pathlib, re, statistics, sys
+import argparse, collections, json, os, pathlib, re, statistics, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import from_forge   # noqa: E402
@@ -95,6 +95,11 @@ def precons(forge):
     return out
 
 
+def digital():
+    """Cards that were never printed (tools/library.py --digital): in no paper deck, so they don't count."""
+    return set((pathlib.Path(__file__).with_name("digital.txt")).read_text(encoding="utf-8").split("\n")) - {""}
+
+
 BASIC = re.compile(r"(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest)$|Wastes$")
 
 
@@ -113,15 +118,17 @@ def main():
     ok, no = set(), {}
     names = set(weight)
     every = []
+    screen, wrong = digital(), set(json.loads(pathlib.Path(__file__).with_name("refuse.json").read_text(encoding="utf-8")))
     if not a.quick:
         for p in forge.cards.rglob("*.txt"):
             n = re.findall(r"^Name:(.*)$", p.read_text(encoding="utf-8"), re.M)
-            if n: every.append(n[0].strip())
+            if n and n[0].strip() not in screen and "rebalanced" not in p.parts: every.append(n[0].strip())
         for n in every:
             if n not in weight and not any(n == x.split(" // ")[0] for x in ()): names.add(n)
             weight[n] += 1
     for n in names:
         if n.split(" // ")[0] in hand or BASIC.match(n): ok.add(n); continue
+        if n.split(" // ")[0] in wrong: no[n] = {"wrong as it is converted": ""}; continue
         try: forge.convert(n); ok.add(n)
         except Refuse: no[n] = {k: v for k, v in gaps(forge, n)} or {"?": ""}
     if a.show:
@@ -138,7 +145,7 @@ def main():
                 for n in l:
                     if n in no: print("  ", n, "|", " ; ".join(no[n]))
         return
-    if every: print(f"all of Forge: {sum(n in ok for n in every)} of {len(every)} ({100 * sum(n in ok for n in every) / len(every):.1f} %)")
+    if every: print(f"all of Forge but {len(screen)} that were never printed: {sum(n in ok for n in every)} of {len(every)} ({100 * sum(n in ok for n in every) / len(every):.1f} %)")
     print(f"{len(decks)} precons: median share {100 * statistics.median(share.values()):.1f} %, median refused {statistics.median(left.values())}; commander works in {sum(lead.values())}, with at most 10 refusals too in {sum(lead[d] and left[d] <= 10 for d in decks)}")
     print("Bloomburrow:", "; ".join(f"{d.split(' [')[0]} {100 * share[d]:.0f} % ({left[d]} refused, commander {'works' if lead[d] else 'refused'})" for d in decks if "[BLC] [2024]" in d))
     if a.decks:

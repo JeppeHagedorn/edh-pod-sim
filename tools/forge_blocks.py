@@ -428,11 +428,10 @@ class Blocks:
         raise Refuse("effect Play", p.line)
 
     # ---- keywords
-    def keyword(self, l):
-        w, *a = l.split(":")
+    def keyword_of(self, w, a, l):
         fn = getattr(self, "k_" + re.sub(r"\W", "_", w), None)
         if fn: return fn(a, l)
-        return super().keyword(l)
+        return super().keyword_of(w, a, l)
     def way(self, name, cost, l):
         """Another cost that it can be cast for (X is then 1)."""
         if "X" in self.head.get("ManaCost", "") or self.kicked: raise Refuse("keyword " + name, l)
@@ -472,14 +471,14 @@ class Blocks:
         for on in ("block", "blocked"): self.trigs.append({"on": on, "f": "this", **({"once": True} if on == "blocked" else {}), "do": [{"do": "pump", "p": n, "t": n}]})
     def k_Intimidate(self, a, l): self.evade("this", "nonartifact strange")
     def k_Landwalk(self, a, l):
-        if a[0] in ("Swamp", "Island", "Land.nonBasic"): return super().keyword(l)
+        if a[0] in ("Swamp", "Island", "Land.nonBasic"): return super().keyword_of("Landwalk", a, l)
         self.evade("this", "beside:{" + self.filt(a[0] if a[0].split(".")[0] in TYPES or a[0] in LANDS else self.no("keyword Landwalk", l)).replace(" ", "~") + "}")
     def k_Skulk(self, a, l): self.evade("this", "power>={1~+~src.power}")
     def k_Horsemanship(self, a, l): self.evade("this", "any"); self.play.append("no other card with horsemanship is taken into account") if "no other card with horsemanship is taken into account" not in self.play else None
     def k_Prevent_all_combat_damage_that_would_be_dealt_to_and_dealt_by_CARDNAME_(self, a, l): self.kw.append("deals_no_combat_damage"); self.harm({"to": "this", "times": 0, "combat": True})
     def k_Prevent_all_combat_damage_that_would_be_dealt_by_CARDNAME_(self, a, l): self.kw.append("deals_no_combat_damage")
     def k_Flashback(self, a, l):
-        if not a or re.fullmatch(r"[\dWUBRGXC ]+", a[0]): return super().keyword(l)
+        if not a or re.fullmatch(r"[\dWUBRGXC ]+", a[0]): return super().keyword_of("Flashback", a, l)
         k = self.cost(a[0])
         self.one("flashback", k.pop("cost", "{0}"))
         price = {}
@@ -564,7 +563,7 @@ class Blocks:
         f = self.all(self.filt(aff if "AffectedDefined" not in p else (aff or "Creature") + ("+" if "." in (aff or "") else ".") + ("EquippedBy" if p["AffectedDefined"] == "Equipped" else "EnchantedBy")))
         for k in mine:
             was, self.trigs = self.trigs, []
-            try: super().keyword(k); got = self.trigs
+            try: self.keyword(k); got = self.trigs
             finally: self.trigs = was
             if not got: raise Refuse("keyword", k)
             self.e.setdefault("lend", []).append({"f": f, **({"if": cond} if cond else {}), "trig": got})

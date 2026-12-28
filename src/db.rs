@@ -125,6 +125,14 @@ fn an_army<'d, D: serde::Deserializer<'d>>(d: D) -> Result<String, D::Error> {
     sub_bit("Army");
     <String as serde::Deserialize>::deserialize(d)
 }
+/// The cards mapped by hand: common.json and one file per deck.
+pub fn maps_of(root: &str) -> Result<Vec<(String, String)>, String> {
+    let dir = std::fs::read_dir(format!("{root}/data/cards")).map_err(|e| format!("data/cards: {e}"))?;
+    let mut paths: Vec<String> = dir.filter_map(|e| Some(e.ok()?.path().to_str()?.to_string())).filter(|p| p.ends_with(".json")).collect();
+    paths.sort();
+    paths.into_iter().map(|p| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}")).map(|t| (p, t))).collect()
+}
+
 impl Db {
     /// The bit of a subtype; none for one that nothing asks for.
     pub fn sub_bit(&self, s: &str) -> u128 {
@@ -525,6 +533,8 @@ pub enum Num {
     // --- alexios
     /// how often you have cast a commander from the command zone
     CommanderCasts,
+    /// the greatest mana value of a commander you own on the battlefield or in the command zone
+    CommanderMvHere,
     // --- lightpaws
     // --- shigeki
     /// matching cards in your hand
@@ -610,6 +620,9 @@ pub enum Num {
     Scorched,
     Seared,
     OppsLost,
+    // --- sets
+    // --- moves
+    // --- tally
     // --- end
 }
 impl Default for Num {
@@ -663,7 +676,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- gisa
         "devotion_black" => Num::DevotionBlack, "nonbasic_discount" => Num::NonbasicDiscount,
         // --- ghalta
-        "attacking_you" => Num::AttackingYou, "removed" => Num::Removed, "commander_mv" => Num::CommanderMv,
+        "attacking_you" => Num::AttackingYou, "removed" => Num::Removed, "commander_mv" => Num::CommanderMv, "commander_mv_here" => Num::CommanderMvHere,
         // --- zaffai
         "opp_hand" => Num::OppHand, "it.mv" => Num::ItMv, "spells" => Num::Spells, "hidden_mv" => Num::HiddenMv, "target_mv" => Num::TargetMv,
         // --- borg
@@ -705,6 +718,9 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "level" => Num::Level, "ticks" => Num::Ticks, "golds" => Num::Golds, "that_hand" => Num::ThatHand, "attacked" => Num::Attacked,
         // --- axonil
         "scorched" => Num::Scorched, "seared" => Num::Seared, "opps_lost" => Num::OppsLost,
+        // --- sets
+        // --- moves
+        // --- tally
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -889,6 +905,9 @@ pub enum Cond {
     // --- axonil
     /// (a spell being cast) no mana was spent on it
     Unpaid,
+    // --- sets
+    // --- events
+    // --- permits
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -2030,6 +2049,12 @@ pub enum Fx {
     Parch,
     /// You may exile target land you control: lands with its name make one more (Extraplanar Lens).
     Imprison,
+    // --- sets
+    // --- moves
+    // --- tally
+    // --- events
+    // --- lasting
+    // --- permits
     // --- end
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
@@ -2228,6 +2253,7 @@ pub enum Ev {
     /// a source has dealt n noncombat damage to an opponent of its controller (it: the source) / a postcombat main phase of yours begins
     Burnt,
     Main2,
+    // --- events
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -2734,6 +2760,8 @@ pub struct Rules {
     pub attack_tax: i32,
     pub attack_tax_untapped: bool,
     pub flashback: Option<Cost>,
+    // --- blocks (the flashback costs this much less)
+    pub flashback_less: Option<Num>,
     /// castable from the graveyard for its cost
     pub gy_cast: Option<Cond>,
     /// optional extra cost; paid: X = 1 ("x >= 1" in conditions, on resolution and when it enters)
@@ -3223,6 +3251,11 @@ pub struct Rules {
     pub asks_modified: bool,
     /// for the pilot: how often in a round this deals damage to each opponent, as a rule
     pub burns: f32,
+    // --- moves
+    // --- tally
+    // --- events
+    // --- lasting
+    // --- permits
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -3584,6 +3617,18 @@ pub struct Any {
     pub burn: bool,
     /// something asks for modified creatures (`modify`)
     pub modified: bool,
+    // --- sets (one of the rules of src/sets.rs that has to be looked for: none yet)
+    pub sets: bool,
+    // --- moves (one of the rules of src/moves.rs that has to be looked for: none yet)
+    pub moves: bool,
+    // --- tally (one of the rules of src/tally.rs that has to be looked for: none yet)
+    pub tally: bool,
+    // --- events (one of the rules of src/events.rs that has to be looked for: none yet)
+    pub events: bool,
+    // --- lasting (one of the rules of src/lasting.rs that has to be looked for: none yet)
+    pub lasting: bool,
+    // --- permits (one of the rules of src/permits.rs that has to be looked for: none yet)
+    pub permits: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -3649,6 +3694,12 @@ impl std::ops::BitOrAssign for Any {
         // --- axonil
         self.burn |= o.burn;
         self.modified |= o.modified;
+        self.sets |= o.sets;
+        self.moves |= o.moves;
+        self.tally |= o.tally;
+        self.events |= o.events;
+        self.lasting |= o.lasting;
+        self.permits |= o.permits;
     }
 }
 impl Any {
@@ -3693,6 +3744,18 @@ impl Any {
             taps: c.r.trig.iter().any(|t| t.on == Ev::Tapped), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
             // --- axonil
             burn: burns(c), modified: c.r.asks_modified,
+            // --- sets
+            sets: false,
+            // --- moves
+            moves: false,
+            // --- tally
+            tally: false,
+            // --- events
+            events: false,
+            // --- lasting
+            lasting: false,
+            // --- permits
+            permits: false,
         }
     }
 }
@@ -3773,11 +3836,7 @@ impl Db {
         let read = |p: String| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"));
         // (a deck of its own file, from anywhere: "x/mydeck.json")
         let file = |s: &String| if s.ends_with(".json") { s.clone() } else { format!("{root}/data/decks/{s}.json") };
-        // common.json and one file per deck
-        let dir = std::fs::read_dir(format!("{root}/data/cards")).map_err(|e| format!("data/cards: {e}"))?;
-        let mut paths: Vec<String> = dir.filter_map(|e| Some(e.ok()?.path().to_str()?.to_string())).filter(|p| p.ends_with(".json")).collect();
-        paths.sort();
-        let maps = paths.into_iter().map(|p| Ok((p.clone(), read(p)?))).collect::<Result<Vec<_>, String>>()?;
+        let maps = maps_of(root)?;
         let mut decks = slugs.iter().map(|s| Ok((s.rsplit('/').next().unwrap().trim_end_matches(".json").to_string(), read(file(s))?))).collect::<Result<Vec<_>, String>>()?;
         decks.extend(more);
         Db::build(&read(format!("{root}/data/oracle.json"))?, &maps, &decks)

@@ -70,6 +70,24 @@ pub use blocks::{Shape, FORETOLD, FORETOLD_TURN, LENT};
 // --- axonil
 #[path = "axonil.rs"]
 pub(crate) mod axonil;
+// --- sets
+#[path = "sets.rs"]
+mod sets;
+// --- moves
+#[path = "moves.rs"]
+mod moves;
+// --- tally
+#[path = "tally.rs"]
+mod tally;
+// --- events
+#[path = "events.rs"]
+mod events;
+// --- lasting
+#[path = "lasting.rs"]
+mod lasting;
+// --- permits
+#[path = "permits.rs"]
+mod permits;
 
 /// marks a player in `Ctx::used`
 pub const PLAYER: u32 = 1 << 31;
@@ -332,6 +350,8 @@ pub struct Perm {
     // --- axonil
     /// the card exiled with it: lands with its name make one more mana
     pub lens: Option<CardId>,
+    // --- tally
+    // --- lasting
     // --- end
 }
 impl Perm {
@@ -585,6 +605,9 @@ pub struct Player {
     pub scorched: i32,
     pub seared: i32,
     pub parched: bool,
+    // --- tally
+    // --- events
+    // --- permits
     // --- end
 }
 
@@ -1020,6 +1043,9 @@ pub struct Game {
     unpaid: bool,
     /// Opal Palace's mana is in the commander that is being cast: so many counters more
     crown: i32,
+    // --- sets
+    // --- events
+    // --- lasting
     // --- end
 }
 
@@ -1495,12 +1521,15 @@ impl Game {
             // --- sephiroth
             Num::Raiders => self.pl[c.ctrl as usize].raiders,
             // --- blocks
-            Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::Done | Num::Converge => self.num_blocks(n, c),
+            Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::CommanderMvHere | Num::Done | Num::Converge => self.num_blocks(n, c),
             Num::Level | Num::Ticks | Num::Golds | Num::ThatHand | Num::Attacked => self.num_bloom(n, c),
             // --- axonil
             Num::Scorched => (0..self.pl.len()).filter(|&q| q != c.ctrl as usize).map(|q| self.pl[q].scorched).sum(),
             Num::Seared => self.pl[c.ctrl as usize].seared,
             Num::OppsLost => (0..self.pl.len()).filter(|&q| q != c.ctrl as usize).map(|q| self.life_lost(q)).sum(),
+            // --- sets
+            // --- moves
+            // --- tally
             // --- end
         }
     }
@@ -1645,6 +1674,9 @@ impl Game {
             Cond::SecondSpell => self.pl[c.that as usize].cast_all == 2,
             Cond::ThatMoreLands => self.lands(c.that) > self.lands(me),
             Cond::AfterCombat => self.active != me || self.phase == Phase::Main2 || self.pl[me as usize].attacked != 0 || !self.bf.iter().any(|m| self.can_attack(m)),
+            // --- sets
+            // --- events
+            // --- permits
             // --- end
         }
     }
@@ -1927,6 +1959,8 @@ impl Game {
         if self.any.cells || self.any.modified { self.modify() }
         // --- axonil
         if self.any.burn { self.look_for_barbs() }
+        // --- lasting
+        if self.any.lasting { self.refresh_lasting() }
         // --- end
     }
 
@@ -2467,6 +2501,8 @@ impl Game {
         if let (From::Gy(_), Some((k, _))) = (from, &d.r.escape) { cost = *k }
         if let (From::Exile(i), Some(k)) = (from, &d.r.foretell) { if self.pl[p as usize].exile.get(i).is_some_and(|e| e.by & !FORETOLD_TURN == FORETOLD) { cost = *k } }
         if let (From::Gy(_), Some(k)) = (from, &d.r.flashback) { cost = *k }
+        // --- blocks
+        if let (From::Gy(_), Some(n)) = (from, &d.r.flashback_less) { cost.g = (cost.g as i32 - self.num(n, &self.ctx(p, v))).max(0) as u8 }
         if let (From::Gy(_), Some((_, k))) = (from, &d.r.disturb) { cost = *k }
         if let (From::Gy(_), Some(_)) = (from, &d.r.flashback_tap) { cost = Cost::default() }
         if let (1, Some(k)) = (x, &d.r.alt) { cost = k.cost; }
@@ -2476,6 +2512,8 @@ impl Game {
             if k.h.1 > 0 { cost.h = (k.h.0, cost.h.1 + k.h.1) }
             cost.g += k.g;
         }
+        // --- blocks (each kick has its colours too: `cost.x` is only the rest of it)
+        if let Some(k) = &d.r.multikicker { for i in 0..5 { cost.c[i] = cost.c[i].saturating_add((k.c[i] as i32 * x.clamp(0, 60)) as u8) } }
         let mut g = cost.g as i32 + cost.x as i32 * x;
         if from == From::Cmd { g += self.pl[p as usize].tax }
         if from == From::Partner { g += self.pl[p as usize].partner_tax }
@@ -2535,6 +2573,8 @@ impl Game {
         // --- alena
         // --- kastral
         if self.any.birds { g += self.far_tax(p, from) - self.seal_less(p, card) }
+        // --- permits
+        if self.any.permits { g += self.permit_cost(p, card, from, x) }
         // --- end
         cost.g = g.clamp(0, 200) as u8;
         cost.x = 0;
@@ -3413,6 +3453,8 @@ impl Game {
         // --- xyris
         // --- alena
         // --- kastral
+        // --- events
+        if self.any.events { self.emit_events(ev, it, that, n) }
         // --- end
         if self.any.eminent { self.emit_home(ev, it, that, n) }
         if self.any.loans { self.emit_lent(ev, own, it, that, n) }
@@ -3518,7 +3560,6 @@ impl Game {
             last = Some((q.src.card, q.idx));
         }
     }
-    #[cfg(test)]
     pub fn drop_triggers(&mut self) {
         self.queue.clear();
     }
@@ -5211,9 +5252,11 @@ impl Game {
             }
             Fx::MillTake { n, f, take, mark } => {
                 let mut seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(me)).collect();
+                // ("put a creature card from among them into your hand" is no offer)
+                let may = self.is_human(me) && (self.optional(c, "put") || *take > 1);
                 for _ in 0..*take {
                     let ok = |g: &Game, k: CardId| g.fits(f, &g.card_view(k, me), me, 0);
-                    let Some(k) = self.choose_seen(me, "Put which of these cards into your hand? (the rest go to the graveyard)", Some(c.src.card), true, &seen, ok, |g| (0..seen.len()).filter(|&k| ok(g, seen[k])).max_by_key(|&k| g.def(seen[k]).mv)) else { break };
+                    let Some(k) = self.choose_seen(me, "Put which of these cards into your hand? (the rest go to the graveyard)", Some(c.src.card), may, &seen, ok, |g| (0..seen.len()).filter(|&k| ok(g, seen[k])).max_by_key(|&k| g.def(seen[k]).mv)) else { break };
                     let card = seen.remove(k);
                     say!(self, "    {} to hand", self.def(card).name);
                     self.pl[me as usize].hand.push(card);
@@ -5381,7 +5424,9 @@ impl Game {
                     say!(g, "    returns {} to hand", g.def(g.bf[i].card).name);
                     g.leave(i, How::Bounce)
                 };
-                let k = self.ask_each(me, "Return which # to your hand?", Some(c.src.card), all.len(), |_, k| Pick::Perm(all[k].1), &go);
+                // ("you may return another creature": Temur Sabertooth; the pilot takes the ability only for that)
+                let none = self.is_human(me) && self.optional(c, "return");
+                let k = self.ask_each(me, "Return which # to your hand?", Some(c.src.card), all.len() + none as usize, |_, k| or_none(all.get(k).map(|x| Pick::Perm(x.1))), &go);
                 go(self, k);
             }
             Fx::CastFromTop { n } => {
@@ -5690,6 +5735,12 @@ impl Game {
             | Fx::PayBolt | Fx::Prize | Fx::Gambit | Fx::Parley | Fx::Loyal { .. } | Fx::KeepCard | Fx::TokenMana { .. } | Fx::ExileSelfGy | Fx::TopIs { .. } | Fx::SureBeasts | Fx::Give { .. } | Fx::Tick | Fx::Anew => self.apply_bloom(fx, c),
             // --- axonil
             Fx::Reborn { .. } | Fx::TurnBack | Fx::Kindle | Fx::Stoke | Fx::Erupt | Fx::Sift { .. } | Fx::Bane | Fx::Brawl | Fx::Parch | Fx::Imprison => self.apply_axonil(fx, c),
+            // --- sets
+            // --- moves
+            // --- tally
+            // --- events
+            // --- lasting
+            // --- permits
             // --- end
         }
     }
