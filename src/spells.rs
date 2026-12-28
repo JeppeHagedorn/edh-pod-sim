@@ -82,11 +82,13 @@ impl Game {
         self.emit_n(Ev::Magecraft, v, p, x);
         let mut c = self.ctx(p, v);
         c.x = x;
-        self.run(&self.def(card).r.spell, &mut c);
+        if !(x > 0 && !self.def(card).r.or_modes.is_empty()) { self.run(&self.def(card).r.spell, &mut c) }
         self.run_modes(card, &mut c);
     }
     /// Casts a card (already taken from its zone) without paying: X is 0.
     pub fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
+        // --- brother
+        let aim = if self.any.ivy { self.aim_free(p, card) } else { None };
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
         if (self.law != 0 || self.any.vren) && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         // (additional costs are paid all the same: x is the way to do it)
@@ -98,15 +100,20 @@ impl Game {
         let v = self.spell_view(card, p, 0, from_hand);
         self.use_discounts(p, &v);
         let before = self.casts;
-        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None, warned: false });
+        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: aim, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
         let countered = (self.any.notes || self.any.vren || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0);
+        // --- brother
+        let echo = if self.any.ivy { self.on_aim(p) } else { None };
+        if echo.is_some() { self.settle() }
         self.on_cast_copies(p, card, x, before, 0);
+        if let Some(e) = echo { self.echo(p, card, x, e) }
         self.stack.pop();
         if self.over { return }
         if countered { return self.free_countered(p, card, owner, after) }
         self.from_hand = from_hand;
+        if let Some(t) = aim { return self.resolve_at(p, card, x, haste, owner, after, t) }
         self.resolve_to(p, card, x, haste, owner, after);
     }
     pub(super) fn resolve_to(&mut self, p: u8, card: CardId, x: i32, haste: bool, owner: u8, after: After) {
@@ -126,7 +133,7 @@ impl Game {
         let mut c = self.ctx(p, View { from_hand, ..self.card_view(card, p) });
         c.x = x;
         self.buries = d.r.buries;
-        self.run(&d.r.spell, &mut c);
+        if !(x > 0 && !d.r.or_modes.is_empty()) { self.run(&d.r.spell, &mut c) }
         self.buries = false;
         self.run_modes(card, &mut c);
         let d_back = d.r.shuffled_back;

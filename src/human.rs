@@ -245,10 +245,10 @@ impl Game {
             pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
             // (a noted card is shown by its name: everybody knows it)
-            bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, if m.number > 0 { m.number } else { m.charge },
+            bf: self.bf.iter().map(|m| (m.id, self.face(m.noted.unwrap_or(m.card)), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, if m.number > 0 { m.number } else { m.charge },
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg,
                 // (the type it has been given: a Coward, and no Goblin any more)
-                m.csub.map_or(String::new(), |k| crate::db::sub_names(k & !self.def(m.card).subs).join(" ")), Self::other_counters(m))).collect(),
+                m.csub.map_or(String::new(), |k| crate::db::sub_names(k & !self.def(m.card).subs).join(" ")), self.told_apart(m))).collect(),
         }
     }
     fn top_seen(&self, p: u8) -> Option<CardId> {
@@ -293,7 +293,7 @@ impl Game {
     fn tell(&self, k: &Pick) -> Opt {
         let o = Opt::default();
         match k {
-            Pick::Perm(id) => Opt { perm: Some(*id), card: self.idx(*id).map(|i| self.bf[i].card), ..o },
+            Pick::Perm(id) => Opt { perm: Some(*id), card: self.idx(*id).map(|i| self.face(self.bf[i].card)), ..o },
             Pick::Player(q) => Opt { player: Some(*q), ..o },
             Pick::Card(c) => Opt { card: Some(*c), ..o },
             Pick::Hand(c) => Opt { card: Some(*c), hand: true, ..o },
@@ -341,7 +341,7 @@ impl Game {
             for k in 0..n { if h.len() < min && !h.contains(&k) { h.push(k) } }
             if cfg!(test) && h != raw { println!("HINT {raw:?} of {n} ({min}-{max}): {title}") }
             plan = Some(h.clone());
-            Ask::Pick { title: title.into(), card: about, options: options.clone(), min, max, power, hint: h }
+            Ask::Pick { title: title.into(), card: about.map(|c| g.face(c)), options: options.clone(), min, max, power, hint: h }
         });
         let again = matches!(m, Some(Move::Same(_)));
         if rest { options.pop(); }
@@ -969,7 +969,7 @@ impl Game {
         if a.len() == 1 && !floats { return None }
         let m = self.decide(|g| {
             let h = hint(g, &a);
-            Ask::Act { when, title: title.into(), card: about, choices: a.iter().map(|&a| g.choice(p, a)).collect(), hint: a.iter().position(|x| *x == h || g.twins(p, *x, h)).unwrap_or(0) }
+            Ask::Act { when, title: title.into(), card: about.map(|c| g.face(c)), choices: a.iter().map(|&a| g.choice(p, a)).collect(), hint: a.iter().position(|x| *x == h || g.twins(p, *x, h)).unwrap_or(0) }
         });
         match m {
             Some(Move::Act(k)) => a.get(k).copied().filter(|a| *a != Action::Pass),
@@ -1076,6 +1076,8 @@ impl Game {
         // --- vren
         r.retain(|x| !self.tribute_waits(p, x.1));
         let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
+        // --- brother
+        let a = if self.any.ivy { self.body_first(p, a, &r).unwrap_or(a) } else { a };
         // (against the last opponent some decks' pilots look further ahead)
         let a = self.duel_hint(p).map_or(a, |s| self.main_by(p, s, false, &r, a));
         match a { Action::Pass => None, Action::Swift => self.swift_first(p), _ => Some(a) }
@@ -1147,7 +1149,7 @@ impl Game {
         }
     }
     fn choice(&self, p: u8, a: Action) -> Choice {
-        let new = |kind, card, on, cost, how| Choice { kind, card, on, to: 0, cost, how };
+        let new = |kind, card: Option<CardId>, on, cost, how| Choice { kind, card: card.map(|c| self.face(c)), on, to: 0, cost, how };
         match a {
             Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("crew {}", self.idx(id).and_then(|i| self.def(self.bf[i].card).r.crew).unwrap_or(0))),
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
@@ -1158,6 +1160,10 @@ impl Game {
             Action::Cast(f, HALF) => {
                 let h = self.from_card(p, f).and_then(|c| self.def(c).half);
                 new("cast", h, 0, h.map_or(0, |h| self.def(h).mv), "the card's other half".into())
+            }
+            Action::Cast(f, MUTATE) => {
+                let c = self.from_card(p, f).unwrap();
+                new("cast", Some(c), 0, self.spell_cost(p, c, f, MUTATE).mv(), "mutate".into())
             }
             Action::Cast(f, SNEAK) => {
                 let c = self.from_card(p, f).unwrap();
@@ -1171,6 +1177,7 @@ impl Game {
                     else if let Some(k) = &d.r.other { if x == 1 { k.name.clone() } else { String::new() } }
                     else if !d.r.spree.is_empty() { mode_words(d, x) }
                     else if let Some(s) = d.r.mode_words.get((x - 1).max(0) as usize) { s.clone() }
+                    else if !d.r.or_modes.is_empty() { bullets(&d.text).get(x.max(0) as usize).cloned().unwrap_or(format!("mode {x}")) }
                     else if !d.r.pick_one.is_empty() { Some(bullets(&d.text)).filter(|b| b.len() == d.r.pick_one.len()).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).filter(|_| x > 0).unwrap_or(format!("mode {x}")) }
                     else if d.r.sac_x { format!("sacrificing {x}") }
                     else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.which(x as u32)) }

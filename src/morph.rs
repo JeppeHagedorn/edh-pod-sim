@@ -102,7 +102,7 @@ impl Game {
                 all.sort_by_key(|&q| (q == me, q));
                 all.dedup();
                 let go = |g: &mut Game, k: usize| while let Some(i) = g.bf.iter().position(|m| m.ctrl == all[k] && g.is_commander(m)) {
-                    say!(g, "    {} returns to the command zone", g.def(g.bf[i].orig.unwrap_or(g.bf[i].card)).name);
+                    say!(g, "    {} returns to the command zone", g.def(g.bf[i].real()).name);
                     g.leave(i, How::Exile);
                 };
                 if all.is_empty() { return }

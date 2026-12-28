@@ -1,0 +1,1015 @@
+{
+ "themes": {
+  "copy": {
+   "name": "Copied for Ivy",
+   "why": "A spell with one creature as its target, and nothing else. Aim it at another creature and Ivy gets a copy: every one of these is two spells."
+  },
+  "body": {
+   "name": "Somebody else to aim at",
+   "why": "Ivy copies only what targets another creature. One more body on the battlefield turns each spell into two."
+  },
+  "clone": {
+   "name": "Makes copies of a creature",
+   "why": "Aimed at another creature it copies that one, and Ivy's copy of the spell makes another Ivy, merged cards and all. Her tokens stay if they aren't legendary."
+  },
+  "unlegend": {
+   "name": "More than one Ivy may stay",
+   "why": "The legend rule leaves one Ivy. A nonlegendary creature mutated on top of her, a copy that isn't legendary, or a turn with Hall of Echoes gets round it."
+  },
+  "mutate": {
+   "name": "Mutates",
+   "why": "Over or under a creature that isn't Human. On another creature it mutates a copy onto Ivy as well, and she keeps flying, her own ability and her commander damage wherever it lies."
+  },
+  "beast": {
+   "name": "Good underneath or on top",
+   "why": "A creature with an ability worth having twice: merged with it, Ivy has that ability too."
+  },
+  "aura": {
+   "name": "Aura",
+   "why": "Stays on the battlefield. A copy of an Aura spell is a token Aura."
+  },
+  "auracount": {
+   "name": "Counts or rewards Auras",
+   "why": "Grows with the number of enchantments, or draws for each one that enters."
+  },
+  "tall": {
+   "name": "Makes one creature huge",
+   "why": "Ivy flies: 21 commander damage is one or two of these away."
+  },
+  "through": {
+   "name": "Can't be blocked",
+   "why": "For the turn in which the big creature has to connect."
+  },
+  "hit": {
+   "name": "Rewards for connecting",
+   "why": "Does something each time combat damage reaches a player."
+  },
+  "guard": {
+   "name": "Keeps Ivy alive",
+   "why": "She is the whole deck. Aimed at another creature these protect both."
+  },
+  "draw": {
+   "name": "Draws a card on the way",
+   "why": "Two cards when Ivy copies it."
+  },
+  "aims": {
+   "name": "Watches targets",
+   "why": "Triggers whenever you cast a spell with a creature of yours as its target."
+  },
+  "mana": {
+   "name": "Mana",
+   "why": "Ivy on turn two at the latest, and enough for two spells a turn later."
+  },
+  "answer": {
+   "name": "Deals with their permanents",
+   "why": "Removal, or a counterspell."
+  },
+  "library": {
+   "name": "Finds an enchantment",
+   "why": "Fetches the Aura that wins."
+  },
+  "flash": {
+   "name": "At instant speed",
+   "why": "Any of these spells can wait for an opponent's turn."
+  },
+  "hand": {
+   "name": "Many cards in hand",
+   "why": "Wants a full hand, or lets you keep one."
+  }
+ },
+ "cards": {
+  "Ivy, Gleeful Spellthief": {
+   "feeds": [
+    "copy",
+    "body"
+   ],
+   "needs": [
+    "copy",
+    "body",
+    "clone",
+    "unlegend",
+    "mutate",
+    "tall",
+    "through",
+    "guard",
+    "draw",
+    "mana",
+    "aura",
+    "aims"
+   ]
+  },
+  "Alchemist's Refuge": {
+   "feeds": [
+    "flash",
+    "mana"
+   ]
+  },
+  "Ancestral Mask": {
+   "feeds": [
+    "aura",
+    "copy",
+    "tall"
+   ],
+   "needs": [
+    "aura",
+    "auracount"
+   ]
+  },
+  "Auramancer's Guise": {
+   "feeds": [
+    "aura",
+    "copy",
+    "tall"
+   ],
+   "needs": [
+    "aura"
+   ]
+  },
+  "Bear Umbra": {
+   "feeds": [
+    "aura",
+    "copy",
+    "tall",
+    "guard",
+    "mana"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Blast Zone": {
+   "feeds": [
+    "mana",
+    "answer"
+   ]
+  },
+  "Breeding Pool": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Bridgeworks Battle": {
+   "feeds": [
+    "answer",
+    "mana"
+   ],
+   "needs": [
+    "tall"
+   ]
+  },
+  "Charge Through": {
+   "feeds": [
+    "copy",
+    "through",
+    "draw"
+   ],
+   "needs": [
+    "body",
+    "tall"
+   ]
+  },
+  "Cold-Eyed Selkie": {
+   "feeds": [
+    "body",
+    "beast",
+    "hit"
+   ],
+   "needs": [
+    "tall",
+    "through"
+   ]
+  },
+  "Command Tower": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Corrupted Conscience": {
+   "feeds": [
+    "aura",
+    "copy",
+    "answer"
+   ],
+   "needs": [
+    "tall",
+    "through"
+   ]
+  },
+  "Dreamroot Cascade": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Echocasting Symposium": {
+   "feeds": [
+    "clone"
+   ],
+   "needs": [
+    "beast",
+    "unlegend"
+   ]
+  },
+  "Eel Umbra": {
+   "feeds": [
+    "aura",
+    "copy",
+    "guard"
+   ],
+   "needs": [
+    "body",
+    "flash"
+   ]
+  },
+  "Eldrazi Conscription": {
+   "feeds": [
+    "aura",
+    "copy",
+    "tall"
+   ],
+   "needs": [
+    "body",
+    "library",
+    "mana"
+   ]
+  },
+  "Elvish Mystic": {
+   "feeds": [
+    "mana",
+    "body"
+   ]
+  },
+  "Enter the Enigma": {
+   "feeds": [
+    "copy",
+    "through",
+    "draw"
+   ],
+   "needs": [
+    "body",
+    "tall",
+    "hit"
+   ]
+  },
+  "Errant, Street Artist": {
+   "feeds": [
+    "copy"
+   ],
+   "needs": [
+    "copy",
+    "clone",
+    "body"
+   ]
+  },
+  "Eutropia the Twice-Favored": {
+   "feeds": [
+    "body",
+    "through",
+    "auracount"
+   ],
+   "needs": [
+    "aura"
+   ]
+  },
+  "Exotic Orchard": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Fabled Passage": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Forest": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Gaea's Gift": {
+   "feeds": [
+    "copy",
+    "guard",
+    "tall"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Gemrazer": {
+   "feeds": [
+    "mutate",
+    "unlegend",
+    "answer"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Gift of the Viper": {
+   "feeds": [
+    "copy",
+    "tall"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Hall of Echoes": {
+   "feeds": [
+    "unlegend",
+    "mana"
+   ],
+   "needs": [
+    "beast",
+    "clone"
+   ]
+  },
+  "Hinterland Harbor": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Hunter's Insight": {
+   "feeds": [
+    "copy",
+    "hit"
+   ],
+   "needs": [
+    "body",
+    "tall",
+    "through"
+   ]
+  },
+  "Imprisoned in the Moon": {
+   "feeds": [
+    "aura",
+    "answer"
+   ]
+  },
+  "Indomitable Might": {
+   "feeds": [
+    "aura",
+    "copy",
+    "tall",
+    "through"
+   ],
+   "needs": [
+    "body",
+    "flash"
+   ]
+  },
+  "Island": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Kodama's Reach": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Legolas, Master Archer": {
+   "feeds": [
+    "body",
+    "aims",
+    "answer"
+   ],
+   "needs": [
+    "copy"
+   ]
+  },
+  "Lion Umbra": {
+   "feeds": [
+    "aura",
+    "copy",
+    "tall",
+    "guard"
+   ],
+   "needs": [
+    "aura",
+    "body"
+   ]
+  },
+  "Llanowar Elves": {
+   "feeds": [
+    "mana",
+    "body"
+   ]
+  },
+  "Mantle of the Wolf": {
+   "feeds": [
+    "aura",
+    "copy",
+    "tall",
+    "body"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Migratory Greathorn": {
+   "feeds": [
+    "mutate",
+    "unlegend",
+    "mana"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Ms. Marvel, Kamala Khan": {
+   "feeds": [
+    "body",
+    "aims",
+    "beast",
+    "hand"
+   ],
+   "needs": [
+    "copy",
+    "hand"
+   ]
+  },
+  "Multiversal Recruitment": {
+   "feeds": [
+    "clone",
+    "unlegend"
+   ],
+   "needs": [
+    "beast",
+    "body"
+   ]
+  },
+  "Myriad Landscape": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Nerd Rage": {
+   "feeds": [
+    "aura",
+    "copy",
+    "draw",
+    "tall",
+    "hand"
+   ],
+   "needs": [
+    "hand",
+    "body"
+   ]
+  },
+  "Octopus Umbra": {
+   "feeds": [
+    "aura",
+    "copy",
+    "tall",
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "One with Nature": {
+   "feeds": [
+    "aura",
+    "copy",
+    "hit",
+    "mana"
+   ],
+   "needs": [
+    "through",
+    "body"
+   ]
+  },
+  "Origin of Metalbending": {
+   "feeds": [
+    "copy",
+    "guard",
+    "answer"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Overprotect": {
+   "feeds": [
+    "copy",
+    "guard",
+    "tall",
+    "through"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Pia, Aether Ascetic": {
+   "feeds": [
+    "library",
+    "body"
+   ]
+  },
+  "Precursor Golem": {
+   "feeds": [
+    "body",
+    "copy"
+   ],
+   "needs": [
+    "copy",
+    "clone"
+   ]
+  },
+  "Pym Particles": {
+   "feeds": [
+    "copy",
+    "through",
+    "draw"
+   ],
+   "needs": [
+    "body",
+    "tall",
+    "hit"
+   ]
+  },
+  "Quandrix Charm": {
+   "feeds": [
+    "copy",
+    "answer",
+    "guard",
+    "tall"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Quantum Misalignment": {
+   "feeds": [
+    "clone",
+    "unlegend"
+   ],
+   "needs": [
+    "beast",
+    "body"
+   ]
+  },
+  "Rejuvenating Springs": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Reliquary Tower": {
+   "feeds": [
+    "mana",
+    "hand"
+   ]
+  },
+  "Repudiate": {
+   "feeds": [
+    "clone",
+    "answer"
+   ],
+   "needs": [
+    "beast",
+    "unlegend",
+    "body"
+   ]
+  },
+  "Rite of Replication": {
+   "feeds": [
+    "clone"
+   ],
+   "needs": [
+    "beast",
+    "unlegend",
+    "body",
+    "mana"
+   ]
+  },
+  "Rune of Might": {
+   "feeds": [
+    "aura",
+    "copy",
+    "draw",
+    "through"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Sawtusk Demolisher": {
+   "feeds": [
+    "mutate",
+    "unlegend",
+    "answer",
+    "tall"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Scale the Heights": {
+   "feeds": [
+    "copy",
+    "draw",
+    "mana"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Scavenger Grounds": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Sea-Dasher Octopus": {
+   "feeds": [
+    "mutate",
+    "unlegend",
+    "hit"
+   ],
+   "needs": [
+    "body",
+    "flash",
+    "through"
+   ]
+  },
+  "Shielding Plax": {
+   "feeds": [
+    "aura",
+    "copy",
+    "guard",
+    "draw"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Shore Up": {
+   "feeds": [
+    "copy",
+    "guard"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Simic Growth Chamber": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Snake Umbra": {
+   "feeds": [
+    "aura",
+    "copy",
+    "guard",
+    "hit"
+   ],
+   "needs": [
+    "through",
+    "body"
+   ]
+  },
+  "Soul-Guide Lantern": {
+   "feeds": [
+    "draw"
+   ]
+  },
+  "Souvenir Snatcher": {
+   "feeds": [
+    "mutate",
+    "unlegend",
+    "answer",
+    "through"
+   ],
+   "needs": [
+    "body",
+    "mana"
+   ]
+  },
+  "Spellwild Ouphe": {
+   "feeds": [
+    "body",
+    "beast",
+    "mana"
+   ],
+   "needs": [
+    "copy",
+    "aura"
+   ]
+  },
+  "Stark's Ingenuity": {
+   "feeds": [
+    "aura",
+    "copy",
+    "draw",
+    "tall"
+   ],
+   "needs": [
+    "draw",
+    "body",
+    "mana"
+   ]
+  },
+  "Stormchaser Drake": {
+   "feeds": [
+    "body",
+    "beast",
+    "aims",
+    "through"
+   ],
+   "needs": [
+    "copy"
+   ]
+  },
+  "Strong Back": {
+   "feeds": [
+    "aura",
+    "copy",
+    "tall",
+    "mana"
+   ],
+   "needs": [
+    "aura",
+    "body"
+   ]
+  },
+  "Stupefying Touch": {
+   "feeds": [
+    "aura",
+    "copy",
+    "draw",
+    "answer"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Super Intelligence": {
+   "feeds": [
+    "aura",
+    "copy",
+    "draw"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Tanglespan Lookout": {
+   "feeds": [
+    "body",
+    "beast",
+    "auracount"
+   ],
+   "needs": [
+    "aura"
+   ]
+  },
+  "Traveler's Cloak": {
+   "feeds": [
+    "aura",
+    "copy",
+    "draw",
+    "through"
+   ],
+   "needs": [
+    "tall",
+    "hit",
+    "body"
+   ]
+  },
+  "Triton Fortune Hunter": {
+   "feeds": [
+    "body",
+    "beast",
+    "aims"
+   ],
+   "needs": [
+    "copy"
+   ]
+  },
+  "Trygon Predator": {
+   "feeds": [
+    "body",
+    "beast",
+    "answer",
+    "hit"
+   ],
+   "needs": [
+    "tall"
+   ]
+  },
+  "Twisted Image": {
+   "feeds": [
+    "copy",
+    "draw"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Utopia Sprawl": {
+   "feeds": [
+    "mana",
+    "auracount"
+   ]
+  },
+  "Vesuvan Duplimancy": {
+   "feeds": [
+    "clone",
+    "unlegend",
+    "auracount"
+   ],
+   "needs": [
+    "copy",
+    "beast",
+    "body"
+   ]
+  },
+  "Vineglimmer Snarl": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Wild Growth": {
+   "feeds": [
+    "mana",
+    "auracount"
+   ]
+  },
+  "Yavimaya, Cradle of Growth": {
+   "feeds": [
+    "mana",
+    "through"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Ivy, Gleeful Spellthief",
+    "Trygon Predator",
+    "Eldrazi Conscription"
+   ],
+   "text": "Aim the Conscription at the Predator. Ivy's copy is a token Aura, so two fliers get +10/+10 and annihilator for one card."
+  },
+  {
+   "cards": [
+    "Gemrazer",
+    "Ivy, Gleeful Spellthief",
+    "Rite of Replication"
+   ],
+   "text": "Mutate Gemrazer on top of Ivy: she is a nonlegendary 4/4 with flying, reach, trample and her own ability. A kicked Rite on another creature then makes five more of her, and all of them stay."
+  },
+  {
+   "cards": [
+    "Migratory Greathorn",
+    "Ivy, Gleeful Spellthief",
+    "Stormchaser Drake"
+   ],
+   "text": "Mutate onto the Drake. A copy mutates onto Ivy first: two lands, and both creatures are bigger."
+  },
+  {
+   "cards": [
+    "Sea-Dasher Octopus",
+    "Ivy, Gleeful Spellthief",
+    "Pym Particles"
+   ],
+   "text": "With the Octopus under her Ivy keeps her name and flies: each hit draws a card, and Pym Particles gets another creature through as well."
+  },
+  {
+   "cards": [
+    "Vesuvan Duplimancy",
+    "Ivy, Gleeful Spellthief",
+    "Quandrix Charm"
+   ],
+   "text": "Aim anything at Ivy herself: Duplimancy makes a second Ivy that isn't legendary. From then on each of the two copies what is aimed at the other."
+  },
+  {
+   "cards": [
+    "Quantum Misalignment",
+    "Ivy, Gleeful Spellthief",
+    "Triton Fortune Hunter"
+   ],
+   "text": "Two more creatures now and two more in your next upkeep, when it rebounds, and none of the tokens is legendary. Heroic draws a card each time."
+  },
+  {
+   "cards": [
+    "Hall of Echoes",
+    "Ivy, Gleeful Spellthief",
+    "Rite of Replication"
+   ],
+   "text": "Five mana turn the legend rule off for a turn. Every Ivy that a spell makes afterwards may attack if it can, but only one is left when the turn ends."
+  },
+  {
+   "cards": [
+    "Precursor Golem",
+    "Overprotect",
+    "Ivy, Gleeful Spellthief"
+   ],
+   "text": "Aimed at one Golem it is copied for the two others, and once more for Ivy: four creatures for two mana."
+  },
+  {
+   "cards": [
+    "Errant, Street Artist",
+    "Ivy, Gleeful Spellthief",
+    "Charge Through"
+   ],
+   "text": "Ivy's copy wasn't cast, so Errant may copy it again for any creature: {1}{U} more for a third card and a third attacker with trample."
+  },
+  {
+   "cards": [
+    "Corrupted Conscience",
+    "Ivy, Gleeful Spellthief",
+    "Strong Back"
+   ],
+   "text": "Take their best creature, and Ivy has infect too. Then ten power is as good as forty."
+  },
+  {
+   "cards": [
+    "Twisted Image",
+    "Pym Particles",
+    "Ms. Marvel, Kamala Khan"
+   ],
+   "text": "One mana each, and every one draws for the spell, for Ivy's copy and for Kamala."
+  },
+  {
+   "cards": [
+    "Overprotect",
+    "Shore Up",
+    "Ivy, Gleeful Spellthief"
+   ],
+   "text": "Somebody wants to destroy Ivy: aim the shield at another creature. The copy resolves first and saves her, and both are hexproof."
+  },
+  {
+   "cards": [
+    "Yavimaya, Cradle of Growth",
+    "Traveler's Cloak"
+   ],
+   "text": "Yavimaya makes every land a Forest. With forestwalk nobody can block that creature any more."
+  },
+  {
+   "cards": [
+    "Strong Back",
+    "Spellwild Ouphe",
+    "Mantle of the Wolf"
+   ],
+   "text": "The next Auras on that creature cost {3} less, on the Ouphe {5} less, and each is +2/+2 more."
+  },
+  {
+   "cards": [
+    "Pia, Aether Ascetic",
+    "Eldrazi Conscription",
+    "Bear Umbra"
+   ],
+   "text": "Pia finds the enchantment. Bear Umbra untaps every land as the creature attacks, and the Conscription is paid for after combat."
+  },
+  {
+   "cards": [
+    "Bear Umbra",
+    "Hunter's Insight",
+    "Ivy, Gleeful Spellthief"
+   ],
+   "text": "Attack with both creatures enchanted, untap the lands twice, and draw for all the damage that gets through."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Ivy, Gleeful Spellthief",
+    "Echocasting Symposium"
+   ],
+   "text": "The Symposium targets a player as well as a creature, so Ivy never copies it."
+  },
+  {
+   "cards": [
+    "Ivy, Gleeful Spellthief",
+    "Repudiate",
+    "Rite of Replication"
+   ],
+   "text": "With her own card on top every copy of Ivy is legendary: all but one go to the graveyard at once. Mutate something on top first, or use the copies that say \"isn't legendary\"."
+  },
+  {
+   "cards": [
+    "Pia, Aether Ascetic",
+    "Eutropia the Twice-Favored",
+    "Errant, Street Artist"
+   ],
+   "text": "These are Humans. Nothing can mutate onto them."
+  },
+  {
+   "cards": [
+    "Octopus Umbra",
+    "Eldrazi Conscription"
+   ],
+   "text": "The Umbra sets the base to 8/8, however big the creature underneath was. What gives +N/+N still counts on top."
+  },
+  {
+   "cards": [
+    "Imprisoned in the Moon",
+    "Corrupted Conscience",
+    "Ivy, Gleeful Spellthief"
+   ],
+   "text": "Ivy may copy any spell, she doesn't have to. Turn the Moon's copy down, or she is a land."
+  }
+ ]
+}

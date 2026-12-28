@@ -72,7 +72,7 @@ impl Game {
         if second { &mut q.partner_dmg[o as usize] } else { &mut q.cmd_dmg[o as usize] }
     }
     pub(crate) fn led_so_far(&self, q: u8, m: &Perm) -> i32 {
-        let second = self.deck(m.owner).partner == Some(m.orig.unwrap_or(m.card));
+        let second = self.deck(m.owner).partner == Some(self.lead_of(m));
         let q = &self.pl[q as usize];
         if second { q.partner_dmg[m.owner as usize] } else { q.cmd_dmg[m.owner as usize] }
     }
@@ -252,7 +252,7 @@ impl Game {
     /// Does the blocked attacker at i assign its damage as though it weren't blocked? `by`: its blockers that are still there.
     pub(super) fn goes_past(&mut self, i: usize, q: u8, by: &[usize]) -> bool {
         let p = self.bf[i].ctrl;
-        if !self.bf.iter().any(|m| m.ctrl == p && m.attacking.is_some() && !m.blank && self.def(m.card).r.ram) { return false }
+        if !self.bf.iter().any(|m| m.ctrl == p && m.attacking.is_some() && !m.blank && self.def(m.card).r.ram) && self.bf[i].kw & PASSES == 0 { return false }
         let (n, kw) = (hits_for(&self.bf[i]).max(0), self.bf[i].kw);
         let title = if self.is_human(p) { format!("{} is blocked: assign its damage as though it weren't?", self.def(self.bf[i].card).name) } else { String::new() };
         let card = self.bf[i].card;

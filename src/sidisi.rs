@@ -589,7 +589,7 @@ impl Game {
                 let Some(i) = self.aim_removal(&Sel::Target(f.clone()), How::Bottom, c) else { return };
                 let Some(i) = self.targeted(i, me) else { return };
                 let x = 1 + self.rng.below(10);
-                let (o, card) = (self.bf[i].owner as usize, self.bf[i].orig.unwrap_or(self.bf[i].card));
+                let (o, card) = (self.bf[i].owner as usize, self.bf[i].real());
                 let had = self.pl[o].library.len();
                 say!(self, "    {} goes beneath the top {x} cards", self.def(card).name);
                 let known = self.pl[o].known_top;

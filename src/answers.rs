@@ -73,7 +73,7 @@ impl Game {
         self.stack.pop();
         if stopped { self.countered_by = None; return }
         let Some(i) = self.idx(id) else { return };
-        let it = self.bf[i].orig.unwrap_or(self.bf[i].card);
+        let it = self.bf[i].real();
         say!(self, "    {} {} ({}){}", if n > 0 { "Exile" } else { "Bounce" }, self.def(it).name, self.name(q), if n > 0 { ", suspended" } else { "" });
         self.leave(i, if n > 0 { How::Exile } else { How::Bounce });
         if n > 0 { if let Some(k) = self.pl[q as usize].gone.iter().rposition(|&x| x == it) { self.pl[q as usize].gone.remove(k); self.pl[q as usize].suspended.push((it, n)) } }

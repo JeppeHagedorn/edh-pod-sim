@@ -998,7 +998,7 @@ impl Game {
         if q.moon || q.land || !f.0.iter().all(|f| f.types & LAND != 0 || f.sub == self.db.forest) { return None }
         Some((0..self.bf.len()).filter(|&i| {
             let m = &self.bf[i];
-            m.ctrl == p && m.types & LAND != 0 && !m.moon && self.targetable(i, p) && self.def(m.card).r.mana.iter().any(|a| a.c == "G") && self.fits(f, &self.view(i), p, id)
+            m.ctrl == p && m.types & LAND != 0 && !m.moon && self.targetable(i, p) && self.def(m.card).r.mana.iter().any(|a| a.c == "G" || self.any.ivy && (a.c.contains('G') || a.c == "any")) && self.fits(f, &self.view(i), p, id)
         }).max_by_key(|&i| { let m = &self.bf[i]; (m.subs & self.db.forest != 0, m.types & BASIC != 0, !m.tapped, m.plus, std::cmp::Reverse(m.id)) }))
     }
 

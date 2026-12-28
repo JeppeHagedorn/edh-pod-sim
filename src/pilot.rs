@@ -85,9 +85,13 @@ impl Game {
         // tokens that go at the end of turn, a land that is a creature this turn, a card that returns to hand
         if m.until.is_some() && !m.copy { return if m.until == Some(How::Bounce) { 1.7 } else { 0.0 } }
         if m.crewed && m.types & LAND != 0 { return 0.0 }
+        // --- brother (Hall of Echoes as a creature this turn, a legend too many while it lasts)
+        if self.any.ivy && (m.echoing || self.spare_legend(i)) { return if self.attack_ahead() && m.ctrl == self.active && !m.tapped && !m.sick { 0.5 * m.p.max(0) as f32 } else { 0.0 } }
         // bonuses until end of turn are no lasting value
         let mut p = if k & TOUGH_HITS != 0 { (m.t - m.tt - m.tset[1]).max(0) as f32 } else { (m.p - m.tp - m.tset[0]).max(0) as f32 };
         if k & MUTE != 0 { p = 0.0 }
+        // --- brother (switched until end of turn)
+        let tough = if m.twist { p = (m.t - m.tp - m.tset[0]).max(0) as f32; (m.p - m.tt - m.tset[1]).max(0) as f32 } else { (m.t - m.tt - m.tset[1]).max(0) as f32 };
         // a commander that kills by itself: 21 is enough
         if self.any.voltron && self.def(m.card).r.voltron {
             let cap = if k & DOUBLE != 0 { 11.0 } else { 21.0 };
@@ -96,11 +100,11 @@ impl Game {
         let whole = p.max(0.5);
         if k & CANT_ATTACK != 0 { p *= 0.4 }
         if k & INFECT != 0 { p *= 1.3 }
-        if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & (UNBLOCKABLE | ONLY_WALLS) != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR | SWAMPWALK) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
+        if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & (UNBLOCKABLE | ONLY_WALLS) != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR | SWAMPWALK | PLAINSWALK | MOUNTAINWALK | FORESTWALK | PASSES) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
         if self.any.combat_times && m.p > 0 { p *= 1.0 + 0.6 * (self.combat_times(m.id, Some(m.owner)).max(self.combat_times(m.id, Some((m.owner + 1) % 4))) - 1) as f32 }
-        let mut v = p + 0.4 * (m.t - m.tt - m.tset[1]).max(0) as f32 + if m.blank { 0.0 } else { self.def(m.card).engine };
+        let mut v = p + 0.4 * tough + if m.blank { 0.0 } else { self.def(m.card).engine };
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
         if k & (HEXPROOF | SHROUD) != 0 { v += 0.8 }
@@ -148,7 +152,7 @@ impl Game {
     /// The mana of the permanent at i: an Aura can have taken it.
     pub(crate) fn mana_at(&self, i: usize) -> i32 {
         let m = &self.bf[i];
-        if m.gilded || self.law & STONY != 0 && m.types & ARTIFACT != 0 { return 0 }
+        if m.gilded || m.stilled || self.law & STONY != 0 && m.types & ARTIFACT != 0 { return 0 }
         if self.any.alena && !m.blank {
             let r = &self.def(m.card).r;
             // what every land makes besides
@@ -503,6 +507,8 @@ impl Game {
             && (self.no_block.is_empty() || self.idx(b.id).map_or(true, |i| !self.no_block.iter().any(|f| self.fits_at(f, i, b.ctrl, 0))))
             && !(a_kw & NONBASICWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.types & BASIC == 0))
             && !(a_kw & ISLANDWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.island != 0))
+            // --- brother
+            && !(a_kw & (PLAINSWALK | MOUNTAINWALK | FORESTWALK) != 0 && self.walked(b.ctrl, a_kw))
             && !(a_kw & SWAMPWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.swamp != 0))
     }
     /// What an attack of q with everything does to p past p's untapped creatures (and `again`, those that untap in time): damage, and unblocked creatures with deathtouch.
@@ -1185,6 +1191,8 @@ impl Game {
         let q = &self.pl[p as usize];
         let mut out: Vec<Action> = vec![];
         let watch = self.any.aims && self.watches(p);
+        // --- brother (Ivy's player, and every person once an Ivy is there, chooses a spell's one target as it is cast)
+        let (first, cheaper) = (self.aims_first(p, full), self.any.ivy && self.cheaper_aims());
         let mut seen: Vec<CardId> = vec![];
         let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
         from.extend(self.at_home(p));
@@ -1200,9 +1208,18 @@ impl Game {
             if d.types & LAND != 0 || seen.contains(&c) { continue }
             if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p)
                 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
-            if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) { let _ = h; if self.legal(p, Action::Cast(f, HALF)) { out.push(Action::Cast(f, HALF)) } }
+            if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) {
+                if self.legal(p, Action::Cast(f, HALF)) {
+                    match if first { self.ivy_options(p, h, 0, instant, full) } else { None } {
+                        Some(v) => out.extend(v.into_iter().map(|t| Action::At(f, HALF, t)).filter(|&a| self.legal(p, a))),
+                        None => out.push(Action::Cast(f, HALF)),
+                    }
+                }
+            }
             if instant && d.half.is_some() && d.types & INSTANT == 0 && !(self.any.vren && (q.flash || self.late_flash(p) || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))) { continue }
-            if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() || d.copier && !(full && d.types & CREATURE != 0) { continue }
+            if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() && d.r.or_modes.is_empty() || d.copier && !(full && d.types & CREATURE != 0) { continue }
+            // --- brother (only in answer to an ability)
+            if d.r.quash { continue }
             seen.push(c);
             if !self.time_for(p, c, instant) { continue }
             let mut xs = vec![1];
@@ -1235,6 +1252,8 @@ impl Game {
                 for id in self.victims(p, k) {
                     if (full || kinds.len() < 8) && !kinds.contains(&kind(id)) { kinds.push(kind(id)); xs.push(id as i32) }
                 }
+            } else if !d.r.or_modes.is_empty() {
+                xs = (1..=d.r.or_modes.len() as i32).collect();
             } else if !d.r.pick_one.is_empty() {
                 xs = (1..=d.r.pick_one.len() as i32).collect();
                 if d.r.or_discard { xs.push(0) }
@@ -1245,12 +1264,16 @@ impl Game {
             }
             for x in xs {
                 let a = Action::Cast(f, x);
-                if !self.legal(p, a) { continue }
-                match if watch { self.aim_options(p, c, x, instant, full) } else { None } {
+                if !self.legal(p, a) && !(first && cheaper) { continue }
+                match if watch && !(first && !self.seizes(p)) { self.aim_options(p, c, x, instant, full) } else if first { self.ivy_options(p, c, x, instant, full) } else { None } {
+                    // (up to one target: without any it is cast all the same)
+                    Some(v) if v.is_empty() && self.aims_none(c, x) => if self.legal(p, a) { out.push(a) },
                     Some(v) => out.extend(v.into_iter().map(|t| Action::At(f, x, t)).filter(|&a| self.legal(p, a))),
+                    None if first && cheaper && !self.legal(p, a) => {}
                     None => out.push(a),
                 }
             }
+            if d.r.mutate.is_some() { out.extend(self.mutate_options(p, c, full).into_iter().map(|t| Action::At(f, MUTATE, t)).filter(|&a| self.legal(p, a))) }
             if d.omen.is_some() && !instant { out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
         }
         let mut best: Vec<(f32, u32)> = vec![];
@@ -1511,6 +1534,8 @@ impl Game {
             Action::At(_, _, t) if self.is_loan_target(p, t) => return self.attack_ahead() && self.active == p,
             // (the same spell on a creature of p's own is judged in the same way as on one that it takes)
             Action::At(_, _, t) if self.seizes(p) && self.idx(t).is_some_and(|i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0) => return self.attack_ahead() && self.active == p,
+            // --- brother (whatever Ivy's player puts on a creature of their own may change this turn's attack)
+            Action::At(_, _, t) if self.any.ivy && self.aims_first(p, false) && self.idx(t).is_some_and(|i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0) => return self.attack_ahead() && self.active == p,
             Action::Cast(f, _) | Action::At(f, ..) => self.from_card(p, f),
             Action::Ability(id, _, _) => self.idx(id).map(|i| self.bf[i].card),
             Action::GyAbility(g, _) => self.pl[p as usize].gy.get(g).copied(),
@@ -1814,7 +1839,9 @@ impl Game {
             } else {
                 let a = self.stack_first(p, a, &r).unwrap_or(a);
                 let a = self.cast_first(p, a, &r).unwrap_or(a);
-                self.host_first(p, a, &r).unwrap_or(a)
+                let a = self.host_first(p, a, &r).unwrap_or(a);
+                // --- brother
+                if self.any.ivy { self.body_first(p, a, &r).unwrap_or(a) } else { a }
             };
             let a = self.second_main(p, &r, a);
             if a == Action::Pass { return }

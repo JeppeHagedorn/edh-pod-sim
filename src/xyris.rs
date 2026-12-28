@@ -57,13 +57,13 @@ impl Game {
     }
     /// The effects of this spell in this mode, if the one creature that they are for is all that it targets. (Both halves of a fused card can
     /// be for the same one: then these are the effects of the first.)
-    fn one_target(&self, card: CardId, x: i32) -> Option<(&'static Filter, &'static [Fx])> {
+    pub(super) fn one_target(&self, card: CardId, x: i32) -> Option<(&'static Filter, &'static [Fx])> {
         let r = &self.def(card).r;
         let mut found = None;
         let modes = r.spree.iter().enumerate().filter(|(k, _)| x >> k & 1 == 1).map(|(_, m)| &m.fx);
-        for fx in r.spell.iter().chain(modes.flatten()).chain(r.pick_one.get((x - 1).max(0) as usize).into_iter().flatten()) {
+        for fx in r.spell.iter().chain(modes.flatten()).chain(r.or_modes.get((x - 1).max(0) as usize).filter(|_| x > 0).into_iter().flatten()).chain(r.pick_one.get((x - 1).max(0) as usize).into_iter().flatten()) {
             match fx {
-                Fx::AimTrick { f, fx } => match found {
+                Fx::AimTrick { f, fx, .. } => match found {
                     None => found = Some((f, &fx[..])),
                     Some((g, _)) if format!("{f:?}") == format!("{g:?}") => {}
                     _ => return None,
@@ -156,7 +156,7 @@ impl Game {
         v.into_iter().map(|x| x.1).collect()
     }
     /// The pilot's target for an instant that helps one creature, or the person's.
-    fn pick_trick(&mut self, f: &'static Filter, fx: &'static [Fx], c: &Ctx) -> Option<usize> {
+    pub(super) fn pick_trick(&mut self, f: &'static Filter, fx: &'static [Fx], c: &Ctx) -> Option<usize> {
         let me = c.ctrl;
         if let Some(i) = self.force.and_then(|t| self.idx(t)) { return Some(i).filter(|&i| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id)) }
         let title = self.titled(me, || self.target_words(fx, c));
@@ -369,8 +369,8 @@ impl Game {
                 }
                 self.wondrous = false;
             }
-            Fx::AimTrick { f, fx } => {
-                let Some(i) = self.pick_trick(f, fx, c) else { self.pl[me as usize].no_target = true; return };
+            Fx::AimTrick { f, fx, may } => {
+                let Some(i) = self.pick_trick(f, fx, c) else { self.pl[me as usize].no_target = !may; return };
                 say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 let Some(i) = self.targeted(i, me) else { self.pl[me as usize].no_target = true; return };
                 c.it = self.view(i);
