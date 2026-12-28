@@ -265,3 +265,18 @@ fn who_fights_and_none_of_up_to_one() {
     t.cast("Of Herbs and Stewed Rabbit", 0);
     assert_eq!(t.n(0, "Food"), 1);
 }
+/// A land that comes back tapped is tapped.
+#[test]
+fn lands_come_back_tapped() {
+    let mut t = B::new();
+    t.lands(0, "Plains", 3);
+    t.grave(0, "Forest");
+    let id = t.put(1, "Runeclaw Bear");
+    t.0.idx(id).unwrap();
+    let fx: &'static Fx = Box::leak(Box::new(serde_json::from_str(r#"{"do": "raise_tapped", "f": "land"}"#).unwrap()));
+    let v = t.0.view(0);
+    let mut c = t.0.ctx(0, v);
+    t.0.run(std::slice::from_ref(fx), &mut c);
+    let f = t.c("Forest");
+    assert!(t.0.bf.iter().any(|m| m.card == f && m.tapped));
+}

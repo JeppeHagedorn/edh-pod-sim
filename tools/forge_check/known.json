@@ -81,5 +81,10 @@
  "Fire": {"entry": "cdbb3619", "cast": "chance: hundreds of results"},
  "Indestructibility": {"entry": "fadd1648", "cast": "limit: an Aura for any permanent isn't put on a land"},
  "Life of Toshiro Umezawa": {"entry": "3bef1cf7", "saga": "chance: hundreds of results"},
- "Angelic Purge": {"entry": "0eb656c5", "cast": "chance: hundreds of results"}
+ "Angelic Purge": {"entry": "0eb656c5", "cast": "chance: hundreds of results"},
+ "Call for Blood": {"entry": "c27a0f79", "cast": "limit: the target is chosen when the effect happens, after the cost: what was sacrificed can't have been the target"},
+ "Hyalopterous Lemure": {"entry": "7fb742b9", "use": "limit: a pump that costs nothing is offered in combat only"},
+ "Heroes' Podium": {"entry": "43c82ebe", "use": "card text: you may reveal, so nothing is right too"},
+ "Collateral Damage": {"entry": "33e22fd2", "cast": "limit: the target is chosen when the effect happens, after the cost: what was sacrificed can't have been the target"},
+ "Soul's Fire": {"entry": "e894c5d3", "cast": "chance: one of 31"}
 }

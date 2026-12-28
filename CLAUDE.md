@@ -722,4 +722,5 @@
     a person fewer silly targets than the rules do; "creature or planeswalker" is never aimed at a planeswalker; proliferate and myriad ask nobody; a search always finds; which creature is tapped for a price is the
     engine's choice; mana left over in an upkeep lasts until the main phase; "you both own and control" looks at control only; overload and X take what the rules forbid or the other way round when there is no target; the mana of the test position has no colours that converge counts.
     Of 519 cards played most (seed 7) 7 do nothing in any scene, of 47 nothing but the card itself is seen and of 42 one part isn't: 18% that the comparison doesn't vouch for.
+    Two fresh draws of 160 after the repairs: one wrong (`raise_tapped` left lands untapped, 7 cards in the library), then none. Another draw (`--sample 160 --seed N --deep`, 15 minutes) is the honest measure after each step.
   - Tests for new blocks: name the cards in src/tests/<name>.rs after the line `// ---- the tests`, then `tools/forge_decks.py --forge DIR --test` converts them into src/tests/blocks.json. What the checks found is in src/tests/checks.rs.

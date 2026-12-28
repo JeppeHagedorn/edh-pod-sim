@@ -416,7 +416,7 @@ impl Game {
                 let from = self.next_id;
                 let raise: &'static Fx = self.raiser(f, c);
                 let _ = raise;
-                for m in self.bf.iter_mut().filter(|m| m.id >= from && m.ctrl == me && m.types & CREATURE != 0) { m.tapped = true }
+                for m in self.bf.iter_mut().filter(|m| m.id >= from && m.ctrl == me && (m.types & CREATURE != 0 || m.id == from)) { m.tapped = true }
             }
             Fx::SuspendTarget { n } => {
                 let all = self.or_all(me, self.targets_for(me), |i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me));

@@ -184,7 +184,8 @@ one creature). All of that is mended at its cause, about 1,900 entries changed (
 decline, mended too. A second round with sharper checks (planted faults showed what slipped through) found 8 more among the 520, so 28 (5.4%) were wrong at first: seven were again castable or usable with
 nothing to aim at, now modal spells and fights. 259 entries changed in the whole library and 6 cards are refused again; most of these faults came to light when one card for each effect, selector,
 event, key and word of the library (about 1,000) was played in the same way. Today none of the 520 differs without a known reason; 19 differ by limits of the engine (`tools/forge_check/known.json`). For
-96 of them (18%) at least one ability was never seen at work in a test position: those are covered by the other checks only.
+96 of them (18%) at least one ability was never seen at work in a test position: those are covered by the other checks only. Two fresh draws of 160 cards after all repairs had one wrong card more (a land that came back
+untapped, mended) and none: expect a few wrong cards in a thousand still, and more among what a test position can't show.
 ```
 python3 tools/forge_mutate.py --forge ../forge; python3 tools/forge_text.py --forge ../forge        # a minute each
 python3 tools/forge_check/run.py --forge ../forge --work DIR --sample 520 --seed 7 --deep           # needs a built Forge (its jar with all dependencies) and a JDK
