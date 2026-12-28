@@ -14,7 +14,6 @@
 "Boros Signet": {"mana": [{"n": 2, "c": "RW", "each": true, "filter": "{1}"}]},
 "Boss's Chauffeur": {"counters": "1 + #creature you other", "trig": [{"on": "enter", "f": "creature other you", "do": [{"do": "counters"}]}, {"on": "die_self", "do": [{"do": "token", "name": "Citizen 1/1", "n": "src.counters"}]}]},
 "Calamity of Cinders": {"spell": [{"do": "damage", "n": 6, "to": "each creature untapped"}], "convoke": true},
-"Cascade Bluffs": {"mana": [{"n": 1, "c": "C"}, {"n": 2, "c": "UR", "filter": "{U/R}"}]},
 "Castle Ardenvale": {"tapped_unless": "#Plains you other >= 1", "act": [{"tap": true, "cost": "{2}{W}{W}", "do": [{"do": "token", "name": "Human 1/1"}]}], "mana": [{"n": 1, "c": "W"}]},
 "Chart a Course": {"spell": [{"do": "draw", "n": 2}, {"do": "if", "c": "raiders <= 0", "then": [{"do": "discard"}]}], "value": 1.2},
 "Circuit Mender": {"trig": [{"on": "enter_self", "do": [{"do": "life", "n": 2}]}, {"on": "leave", "f": "this", "do": [{"do": "draw"}]}]},

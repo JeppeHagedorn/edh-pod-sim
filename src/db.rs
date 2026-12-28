@@ -80,12 +80,15 @@ keywords! {
     // --- vren
     // the Ring-bearer (made by `refresh`): can't be blocked by creatures with greater power (`too_big`)
     EVADE_BIG "evade_big" 31, BEARER "ring_bearer" 34,
+    // --- brother
+    // can't be blocked while the defending player controls a land of that type / may assign its combat damage as though it weren't blocked
+    PLAINSWALK "plainswalk" 35, MOUNTAINWALK "mountainwalk" 37, FORESTWALK "forestwalk" 39, PASSES "passes_blockers" 40,
     // --- sephiroth
     // (made by `refresh`) equipped, enchanted by its controller, or with a counter of any kind on it
     MODIFIED "modified" 36,
     // --- blocks
     // it doesn't untap in its controller's untap step
-    CANT_UNTAP "cant_untap" 35,
+    CANT_UNTAP "cant_untap" 44,
     // --- end
 }
 
@@ -610,6 +613,11 @@ pub enum Num {
     Scorched,
     Seared,
     OppsLost,
+    // --- brother
+    /// Auras / Auras and Equipment attached to what the source is attached to; +1/+1 counters on it
+    AurasOn,
+    GearOn,
+    BearerCounters,
     // --- end
 }
 impl Default for Num {
@@ -705,6 +713,8 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "level" => Num::Level, "ticks" => Num::Ticks, "golds" => Num::Golds, "that_hand" => Num::ThatHand, "attacked" => Num::Attacked,
         // --- axonil
         "scorched" => Num::Scorched, "seared" => Num::Seared, "opps_lost" => Num::OppsLost,
+        // --- brother
+        "auras_on" => Num::AurasOn, "gear_on" => Num::GearOn, "bearer.counters" => Num::BearerCounters,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -1146,7 +1156,9 @@ pub enum Fx {
     /// player that the source attacks; `until`: what happens to them at the next end step
     CopyToken { of: Sel, #[serde(default)] n: Num, #[serde(default)] haste: bool, #[serde(default)] attacking: bool, #[serde(default)] until: Option<How>,
                 /// up to one; `until` doesn't happen if its controller pays energy equal to its mana value
-                #[serde(default)] ransom: bool },
+                #[serde(default)] ransom: bool,
+                /// --- brother: they aren't legendary
+                #[serde(default)] common: bool },
     // --- sai
     /// a matching card from hand onto the battlefield
     PutFromHand { f: Filter, #[serde(default)] tapped: bool },
@@ -1233,7 +1245,7 @@ pub enum Fx {
     /// goad an opponent's creature; it can't be blocked. Until your next turn
     Goad,
     /// a creature has this base power and toughness until end of turn
-    BasePt { pt: [i32; 2] },
+    BasePt { pt: [i32; 2], /* the creature chosen before */ #[serde(default)] it: bool },
     /// an opponent gains control of the source
     GiveAway,
     RegrowRandom { f: Filter },
@@ -1758,13 +1770,14 @@ pub enum Fx {
     ChooseTwo { of: Vec<Vec<Fx>> },
     // --- xyris
     /// each player discards their hand, then draws n cards (without n: the greatest number that a player discarded)
-    WheelAll { #[serde(default)] n: Option<Num> },
+    /// (`shuffle`: the hand goes into the library instead)
+    WheelAll { #[serde(default)] n: Option<Num>, #[serde(default)] shuffle: bool },
     /// that player puts their hand on the bottom of their library and draws as many cards
     HandUnder { #[serde(default = "that_player")] who: Sel },
     /// (for a "miracle" trigger) the card just drawn may be cast for its `other` cost
     Miracle,
     /// a spell or ability for one target creature, "it": in a fight the one that it helps most. Zada copies it for every other one.
-    AimTrick { f: Filter, #[serde(default)] fx: Vec<Fx> },
+    AimTrick { f: Filter, #[serde(default)] fx: Vec<Fx>, /* or none */ #[serde(default)] may: bool },
     /// tap a target permanent; it doesn't untap in its controller's next untap step
     Freeze { f: Filter },
     /// sacrifice this; if you do, each opponent of the event's player draws n cards
@@ -2030,6 +2043,24 @@ pub enum Fx {
     Parch,
     /// You may exile target land you control: lands with its name make one more (Extraplanar Lens).
     Imprison,
+    // --- brother
+    /// each player draws n cards, then discards n at random
+    Churn { n: i32 },
+    /// "that player" may draw up to two cards at the beginning of the next turn's upkeep
+    TheyDrawLater,
+    // (Ivy)
+    /// "it" and this creature: power and toughness are switched until end of turn
+    Twist,
+    /// whenever "it" deals combat damage to a player this turn, its controller draws that many cards
+    Insight,
+    /// until end of turn the source's base power is the number of cards in its controller's hand
+    Fist,
+    /// may pay {X} to draw X cards
+    PayDraw,
+    /// this land becomes a copy of a target creature you control until end of turn; no legend rule for you this turn
+    EchoHall,
+    /// (ability) copy a spell of yours that wasn't cast (`Game::echo_one`)
+    CopyUncast,
     // --- end
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
@@ -2228,6 +2259,13 @@ pub enum Ev {
     /// a source has dealt n noncombat damage to an opponent of its controller (it: the source) / a postcombat main phase of yours begins
     Burnt,
     Main2,
+    // --- brother
+    /// a player (`that`) casts a spell with this target ("it"; `amount` 1: its only one)
+    Aimed,
+    /// a permanent becomes the target of a player's (`that`) spell, copies included
+    Marked,
+    /// this creature mutates
+    Mutates,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -2554,6 +2592,19 @@ pub struct Equip {
     /// equip only once each turn
     #[serde(default)]
     pub once: bool,
+    // --- brother
+    /// you control the enchanted creature
+    #[serde(default)]
+    pub takes: bool,
+    /// a land type is chosen as it enters: landwalk
+    #[serde(default)]
+    pub walk: bool,
+    /// the creature's activated abilities can't be activated
+    #[serde(default)]
+    pub mutes: bool,
+    /// it can enchant any permanent
+    #[serde(default)]
+    pub any: bool,
     // --- magar
     /// what it is attached to can't be blocked as long as its power is this or less
     #[serde(default)]
@@ -3225,11 +3276,28 @@ pub struct Rules {
     pub asks_modified: bool,
     /// for the pilot: how often in a round this deals damage to each opponent, as a rule
     pub burns: f32,
+    // --- brother
+    /// cast for this it merges with a non-Human creature that its owner owns (702.140)
+    pub mutate: Option<Cost>,
+    /// a spell with a single creature as its target, not this one, may be copied for this one
+    pub echoes: bool,
+    /// an instant or sorcery with a single Golem as its target is copied for each other Golem
+    pub golems: bool,
+    /// spells that target this cost that much less / Auras you cast on what this is attached to, and equipping it
+    pub cheap_aim: i32,
+    pub cheap_auras: i32,
+    /// it has a second target besides the one that is chosen as it is cast
+    pub two_targets: bool,
+    /// counters an activated or triggered ability (`Game::quashed`)
+    pub quash: bool,
+    /// other modes of a counterspell, instead of `spell`: X = 1..
+    pub or_modes: Vec<Vec<Fx>>,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
 }
 
+#[derive(Clone)]
 pub struct Card {
     pub name: String,
     /// the oracle text (what a person reads at a choice)
@@ -3452,6 +3520,11 @@ pub struct Db {
     pub lizard: u128,
     pub forest: u128,
     pub keepable: u128,
+    // --- brother
+    pub plains: u128,
+    pub mountain: u128,
+    pub human: u128,
+    pub golem: u128,
 }
 /// What is asked of every permanent again and again, in one place (a `Card` is some thousand bytes).
 #[derive(Clone, Copy)]
@@ -3477,7 +3550,7 @@ pub struct Hot {
     pub rare: u16,
 }
 impl Hot {
-    fn of(c: &Card) -> Hot {
+    pub fn of(c: &Card) -> Hot {
         Hot { subs: c.subs, kw: c.kw, trig_mask: c.trig_mask, p: c.p, t: c.t, mv: c.mv, types: c.types, colors: c.colors, legendary: c.legendary, token: c.token, plain: c.plain, has_x: c.cost.x > 0,
               aura: c.r.equip.as_ref().is_some_and(|q| q.aura.is_some()), creature_if: c.r.creature_if.is_some(), gy_trig: c.r.trig.iter().any(|t| t.zone == Zone::Graveyard), rare: rare(&c.r) }
     }
@@ -3586,6 +3659,9 @@ pub struct Any {
     pub burn: bool,
     /// something asks for modified creatures (`modify`)
     pub modified: bool,
+    // --- brother
+    /// one of the rules of src/ivy.rs
+    pub ivy: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -3651,6 +3727,8 @@ impl std::ops::BitOrAssign for Any {
         // --- axonil
         self.burn |= o.burn;
         self.modified |= o.modified;
+        // --- brother
+        self.ivy |= o.ivy;
     }
 }
 impl Any {
@@ -3695,6 +3773,8 @@ impl Any {
             taps: c.r.trig.iter().any(|t| t.on == Ev::Tapped), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
             // --- axonil
             burn: burns(c), modified: c.r.asks_modified,
+            // --- brother
+            ivy: ivy(c),
         }
     }
 }
@@ -3706,11 +3786,23 @@ fn burns(c: &Card) -> bool {
         || r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Parch)))
 }
 
+// --- brother
+fn ivy(c: &Card) -> bool {
+    let r = &c.r;
+    let own = |fx: &Vec<Fx>| fx.iter().any(|f| match f {
+        Fx::Twist | Fx::Insight | Fx::Fist | Fx::PayDraw | Fx::EchoHall | Fx::CopyUncast => true,
+        Fx::AimTrick { fx, .. } => fx.iter().any(|f| matches!(f, Fx::Twist | Fx::Insight)),
+        _ => false,
+    });
+    r.mutate.is_some() || r.echoes || r.golems || r.cheap_aim > 0 || r.cheap_auras > 0 || r.two_targets || r.quash || !r.or_modes.is_empty() || c.kw & PASSES != 0
+        || r.equip.as_ref().is_some_and(|q| q.takes || q.walk || q.mutes || q.kw.0 & PASSES != 0) || r.trig.iter().any(|t| matches!(t.on, Ev::Aimed | Ev::Marked | Ev::Mutates) || own(&t.fx))
+        || own(&r.spell) || r.act.iter().any(|a| own(&a.fx))
+}
 // --- sephiroth
 fn cells(c: &Card) -> bool {
     let r = &c.r;
     let of = |f: &Filter| f.0.iter().any(|f| (f.kw | f.not_kw) & MODIFIED != 0);
-    r.rests || r.storied || r.hoards || r.trig.iter().any(|t| of(&t.f)) || r.act.iter().any(|a| a.sac_f.as_ref().is_some_and(|f| of(&f.f)))
+    r.rests || r.storied || r.hoards || r.equip.as_ref().is_some_and(|q| q.aura.as_ref().is_some_and(|f| of(f))) || r.trig.iter().any(|t| of(&t.f)) || r.act.iter().any(|a| a.sac_f.as_ref().is_some_and(|f| of(&f.f)))
         || r.spell.iter().chain(r.trig.iter().flat_map(|t| &t.fx)).chain(r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Cells { .. } | Fx::Palm | Fx::HandOn))
 }
 // --- irenicus
@@ -3744,7 +3836,7 @@ fn text_keywords(text: &str) -> u64 {
 impl Rules {
     /// X is a way to pay for it or what is sacrificed for it
     pub fn has_choice(&self) -> bool {
-        self.other.is_some() || self.sac_cost.is_some() || !self.spree.is_empty() || !self.pick_one.is_empty() || self.counter_or.is_some() || self.sac_x
+        !self.or_modes.is_empty() || self.other.is_some() || self.sac_cost.is_some() || !self.spree.is_empty() || !self.pick_one.is_empty() || self.counter_or.is_some() || self.sac_x
     }
 }
 impl Act {
@@ -3816,7 +3908,7 @@ impl Db {
         let map_tokens: std::collections::HashSet<String> = tokens.keys().cloned().collect();
         // ("the chosen type" of a deck, which no filter needs to name, and what the engine itself asks for)
         for (_, d) in files.iter().filter(|(_, d)| !d.tribe.is_empty()) { sub_bit(&d.tribe); }
-        for s in ["Island", "Swamp", "Mountain", "Plains", "Forest", "Borg", "Robot", "Coward", "Wall", "Lizard"] { sub_bit(s); }
+        for s in ["Island", "Swamp", "Mountain", "Plains", "Forest", "Borg", "Robot", "Coward", "Wall", "Lizard", "Human", "Golem"] { sub_bit(s); }
         if subs_over() { return Err(format!("these decks' cards ask for {} subtypes, more than 128: load fewer decks at once", SUBS.with_borrow(|v| v.len()))) }
         // Cards from elsewhere: what can't be read, or asks for a type more than there are bits, does nothing, and says so.
         let (mut guests, mut theirs, mut came) = (vec![], vec![], vec![]);
@@ -3842,7 +3934,7 @@ impl Db {
             let r = try_subs(|| read_rules(v).and_then(|r| lacks(&r, &|n| tokens.contains_key(n)).map_or(Ok(r), Err)));
             rules.insert(n, r.unwrap_or_else(|e| Rules { blank: true, note: e, ..Default::default() }));
         }
-        let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), sub_types: vec![], decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains") };
+        let mut db = Db { cards: vec![], hot: vec![], index: HashMap::new(), sub_types: vec![], decks: vec![], combos: vec![], treasure: 0, unmapped: vec![], island: sub_bit("Island"), swamp: sub_bit("Swamp"), borg: sub_bit("Borg"), robot: sub_bit("Robot"), coward: sub_bit("Coward"), wall: sub_bit("Wall"), other_types: 0, any: Any::default(), lizard: sub_bit("Lizard"), forest: sub_bit("Forest"), keepable: sub_bit("Forest") | sub_bit("Mountain") | sub_bit("Plains"), plains: sub_bit("Plains"), mountain: sub_bit("Mountain"), human: sub_bit("Human"), golem: sub_bit("Golem") };
         for (n, (t, r)) in &tokens {
             let colors = COLORS.iter().enumerate().filter(|(_, c)| t.colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
             db.add(n, t.cost, &t.ty, t.pt[0], t.pt[1], colors, 0, r.clone(), true);
@@ -4151,7 +4243,7 @@ fn lacks(r: &Rules, has: &dyn Fn(&str) -> bool) -> Option<String> {
     for l in &r.lend { if let Some(e) = lent_rules(l).map_or_else(Some, |r| lacks(&r, has)) { return Some(e) } }
     check_names(has, "", effects(r)).err().map(|e| e.trim_start_matches(": ").to_string())
 }
-fn effects(r: &Rules) -> Vec<&Vec<Fx>> {
+pub(crate) fn effects(r: &Rules) -> Vec<&Vec<Fx>> {
     let mut fxs: Vec<&Vec<Fx>> = vec![&r.spell];
     fxs.extend(r.trig.iter().map(|t| &t.fx));
     fxs.extend(r.act.iter().map(|t| &t.fx));
@@ -4159,6 +4251,7 @@ fn effects(r: &Rules) -> Vec<&Vec<Fx>> {
     fxs.push(&r.cycle_do);
     fxs.extend(r.spree.iter().map(|m| &m.fx));
     fxs.extend(&r.pick_one);
+    fxs.extend(&r.or_modes);
     fxs.extend([&r.turned_up, &r.protect_do]);
     fxs
 }

@@ -341,7 +341,7 @@
     end steps for little +0.9 +- 1.4; taking blockers as well when attacked 0.0 +- 0.8 (871); life, mana and creatures weighted by a regression over 18,000 positions -0.3 +- 2.4 to +1.1 +- 2.3 (1,001); thefts worth more with a sacrifice outlet
     out +0.2 +- 0.9 (2,470).
   - Where the rest is: no kind of card or play stood out when one decision in six was checked against playouts (`more`, `hold`, tricks, end steps, each within its error). It is foresight in every turn, and general playouts cost 5 to 50 times the time.
-- Hidden decks: `"hidden": true` in a deck file (xyris: 12 cards short and padded with lands) keeps the deck off the page and out of all tools that take
+- Hidden decks: `"hidden": true` in a deck file (none now; xyris was, as long as 12 cards were missing) keeps the deck off the page and out of all tools that take
   every deck (`tools/shown.py`); a deck named on the command line is taken all the same. `tools/images.py`
   looks up its cards all the same, and it has its synergy map and its place in `DECKS` (`src/tests/seat.rs`). To show it: take the line out, build the site, README.
 - xyris, loki, magar and irenicus were mapped side by side and merged. Where they touch (`src/tests/together.rs`):
@@ -603,6 +603,52 @@
   - WebAssembly against the command line, 480 games: 3 end otherwise, from choices that are worth the same but for the rounding (first difference in each: which creature gets the Equipment or is cast first). Pods of older decks have as many.
   - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.
   - 60 random pods with one of the two or both x 40 games: no crash, none that hangs.
+- Xyris, complete (29.8 +- 2.4% in 200 random pods x 10 games, before the critics 30.3 on other seeds; `src/xyris.rs`, the lines after "--- brother"; before, 12 of its cards were missing; the cards that are gone are tested through `src/tests/xyris_before.json`):
+  - `wheel_waits` (the owner's word: no wheel before Xyris is there): a deck whose commander `gorges` keeps wheels, Burning Inquiry, the Archivist, the Bell and Geier Reach until he is on the battlefield, miracles too, and Forced Fruition. Unless
+    the wheel kills an opponent (`wheel_kills`: Razorkin Needlehead, Scrawling Crawler, Cool but Rude), or from round 5 on two mana or more are missing and no land is in hand (`comes_late`). A person may do it all the same; the hint waits.
+    Paired, 95%, against wheeling whenever the score likes it: +1.8 +- 1.5 points (1,000 games), fresh +0.5 +- 1.4 (1,200). The exception for a commander who can't come: 2 games won, none lost of 870; kept because waiting is senseless then.
+  - Dropped although it wins: Xyris with a `value` of 1 instead of 5: +5.5 +- 2.7 (1,000 games), fresh +4.5 +- 2.5 (1,200); 3: +2.2 +- 2.0, 8: -4.4 +- 4.3. But the opponents then don't think him worth a removal spell, and his own player doesn't protect him
+    (`decisive_denial` fails). With the full 5 in everybody else's turn and 1 in his own (he is cast a little later) nothing is left of it: +1.7 +- 2.0 (1,000), fresh -0.9 +- 1.8 (1,130). Beware of such gains when tuning a value.
+  - `kill_line`: before the attack, up to two plays (a permanent or ability that makes every creature bigger) after which it kills a player who otherwise lives, if the pilot's own score agrees. 29 Snakes used to stay at home with Purphoros in hand.
+    +0.5 +- 0.9 (1,000 games, 16 won, 11 lost), fresh +0.3 +- 0.9 (1,200: 17 / 13): neutral, kept as plainly right.
+  - `tops_now`: Mystical Tutor in the end step before his own turn, once Xyris is there (+0.2 +- 0.6, 870 games: neutral; playouts liked it; it was never cast before).
+  - (The figures for waiting, `kill_line` fresh, `tops_now` and `comes_late` were taken with `value` 1.)
+  - Tried and dropped (1,000 paired games each unless said): wheels after combat -1.4 +- 1.6 (800; before it the new cards can still be played); pump only for 5 points more than nothing +0.4 +- 1.0; protective instants not used as pump 0.0 +- 2.1
+    (190); howling mines worth nothing before he is there -1.3 +- 2.4 (780); Shared Animosity and Beastmaster Ascension judged with the attack -0.1 +- 1.4 (800); danger counted 40% less +0.1 +- 1.2 (780); haste for him judged with the attack
+    3 lost, 0 won (780); no later than round 5 for `comes_late` nothing; the Tutor at every end step -0.1 +- 1.0.
+  - After two critics had read his games (paired, 95%; `guide_line`, `beacon_line`, `wheel_last` and `soars` together +0.25 +- 1.79 on 800 games, fresh +1.33 +- 2.08 on 1,200: 67 won, 51 lost; kept as plainly right, not as shown gains):
+    a Spirit Guide is exiled only together with a spell that its mana makes castable, and then both at once (`guide_line`; 27 of 94 were thrown away before; a trial of the Guide alone sees nothing); Command Beacon as the land, its ability, then
+    Xyris without the tax, when he can't be cast otherwise this turn (`beacon_line`, before the land is chosen); a permanent in hand comes before the wheel that would take it, if there is mana for both (`wheel_last`); an opponent's Beastmaster Ascension
+    that the next attack fills counts in `danger` and is destroyed when that saves its player (`soars`). `feast_waits`: Forced Fruition isn't suggested to a person either while he isn't there.
+  - Tried and dropped: Kindred Discovery worth more the more Snakes there are, and judged with the attack. With six more copies of it in the deck, 800 paired games: -1.50 +- 1.76, four times as much -2.38 +- 2.08. The draw isn't optional (65 Snakes attacking
+    empty the library), five mana buy no other card that turn, and more than seven cards are discarded. So it is still cast in only half of the turns in which it could be.
+  - Not played: Arcane Denial's cards aren't counted when it decides whether to counter; Kindred Discovery always names Snake. No two-card combo (Commander Spellbook knows none; Xyris + a wheel + Purphoros, Impact Tremors or Witty Roastmaster are three).
+- Ivy (`src/ivy.rs`, tests in `src/tests/ivy.rs`; what has to be looked for goes by `any.ivy`; the two sideboard cards are tested through `src/tests/ivy_side.json`):
+  - Whoever has such a card in the deck, and every person once an Ivy or a Precursor Golem is on the table, chooses a spell's one target as it is cast (`aims_first`: `Action::At`, with `ivy_options` for a pilot; `HALF` and X as before). What
+    a spell costs then depends on the target (`aimed_less`, `Game::aim_at` while a play is only judged). Other pilots' targets are fixed by `declare` for their real spells, not in their trials: they don't reckon with Ivy.
+    `on_aim` (right after the cast triggers) emits `Ev::Aimed` (a spell was cast with this target; `amount` 1: its only one) and `Ev::Marked` (it became a target, copies too), and notes who will copy it; `echo` makes the copies once those triggers have
+    resolved, before the spell and even if it was countered. A new targeted effect that Ivy should copy belongs in `clause` (loki.rs) and, if it is harmful, in `hurts`. `two_targets`: no copy (Echocasting Symposium). `aim_free`: rebound and paradigm.
+  - Mutate: `Action::At(from, MUTATE, creature)`. A merged permanent has `Perm::pile` (its cards and tokens, the top one first), and `Perm::card` is a number beyond the database: `Game::piles` says what card that is, everything of the topmost with the
+    abilities of all (`Card::merged`; the numbers belong to the game, so they don't depend on others). `def` and `hot` know such numbers, `db.cards[..]` doesn't: never index it with a permanent's card. `Perm::real` is the card itself (instead of
+    `orig.unwrap_or(card)`), `Perm::cards` all of them; what moves a permanent's card somewhere has to move all (`put_pile`, `flicker`, exile until something leaves). `Game::face` is the card to show: whatever goes to the page.
+    Token copies of a merged permanent simply have its number. The new rule of a creature card has to be named in `Card::merged`, or it is lost underneath.
+  - The legend rule goes by name for merged permanents; `Perm::common` (isn't legendary) is copied along; `many_legends`: Hall of Echoes. A pilot puts the bigger creature on top (`mutate_onto` tries both): then the pile isn't legendary and every copy stays.
+  - A crowd of Golems: a spell is copied at most `MANY` times for them, and nobody gets more than 150 permanents from copies (a kicked Rite of Replication with three Precursor Golems took minutes).
+  - Strength: 22.4 +- 2.2% in 200 random pods x 10 games, 20.8% in the common field (480), 25.5 +- 2.3% among the decks of bracket 2, 26.1 +- 2.7% of bracket 3 (before the critics 26.1 and 25.6: no difference, bracket 3 is a coin toss).
+  - Kept, as plainly right (`body_first`, paired, 95%): Ivy is cast before a spell that she could copy if there is the mana for both, and another creature before a spell that would only go to her: +0.5 +- 1.8 (600 games, 15 won, 12 lost);
+    the second half alone before that +1.4 +- 1.4 (500). Spells on one's own creatures are judged together with the attack (without: -2.2 +- 3.3 on 500).
+  - Tried and dropped (500 paired games each): spells wait for her as long as she could come this turn or the next -0.6 +- 3.0; a spell for her alone counts for less while there is nobody else to aim at +0.4 +- 2.0; `voltron`, as Light-Paws has it,
+    -12.0 +- 4.4 (probably since everybody then counts her damage towards 21; not looked into); only its parts, for her own player: how fast she kills -0.4 +- 2.5 (weight 8) and +0.8 +- 2.0 (3), how safe she is -0.4 +- 2.1; Ivy worth 6 more
+    in blocks and attacks +0.3 +- 1.0 (600). (All but the last, and the +1.4 and -2.2 above, were taken while Wild Growth and Utopia Sprawl were never cast with Ivy out: repaired since.)
+  - After two critics had read her games (paired, 95%, all together fresh -0.1 +- 0.5 on 1,200 games: 5 won, 6 lost: neutral, kept as plainly right): the mana for an instant that makes the attack kill somebody stays there (`pump_kills`, and the attack
+    goes where it kills: `pump_attack`; alone on the first block +0.9 +- 1.0, 10 won, 3 lost of 800); an opponent's Aura on her is destroyed first when that and the best play after it are worth more than the best two plays without (`freed_first`: `ranked`
+    guesses what the rest of the mana buys by the board as it is now); Hall of Echoes doesn't pay for itself and is still a land in the score (it is used about once in 80 games all the same).
+    A permanent that does something for each spell aimed at a creature comes before such a spell (`watcher_first`: Vesuvan Duplimancy, Season of Growth, Ms. Marvel): -0.1 +- 0.9 (800: 8 won, 9 lost), kept as plainly right.
+    Dropped: more than nine cards in hand worth next to nothing for her too -0.1 +- 0.8 (800).
+  - `Perm::sized`: a base power and toughness given by a spell (`base_pt` with `it`) and when; an Aura that enters later and sets them too wins (613.7). `only_solid`: a trigger with nothing but indestructible targets takes one, and the rest of it happens.
+    `protect_both` also runs for other players' protective instants while an Ivy is there, countered or not.
+  - Not exact: what `podsim cards ivy` lists. Abilities that an Aura gives are the Aura's. Only the uppermost card of a merged permanent is suspended, championed or put away by the few effects that do that with one card. An effect that makes a permanent a
+    copy for a turn (Hall of Echoes, a manifested card) can't be mutated onto. Bridgeworks Battle chooses its targets as it resolves, so nothing sees them.
 - Vren and Sephiroth reviewed card by card, then repaired:
   - Hidden hands: an effect that takes cards from a hand goes through `discard`, `discard_these` or `unseen`; `Player::masked` then keeps what they really were out of everybody else's score. What counts cards "seen" must not look at
     `gone` or `m.orig` directly (face-down cards). Windfall and wheels depended on hidden cards before.

@@ -112,7 +112,7 @@ impl Game {
     /// deck nobody has seen yet.
     fn quiet(&self, q: u8) -> f32 {
         let s = &self.pl[q as usize];
-        let mut seen: Vec<CardId> = self.bf.iter().filter(|m| m.owner == q).map(|m| m.orig.unwrap_or(m.card)).chain(s.gy.iter().copied()).chain(s.gone.iter().copied()).chain(s.void.iter().copied()).collect();
+        let mut seen: Vec<CardId> = self.bf.iter().filter(|m| m.owner == q).map(|m| m.real()).chain(s.gy.iter().copied()).chain(s.gone.iter().copied()).chain(s.void.iter().copied()).collect();
         let mana = self.lands(q) + 2;
         let (mut all, mut sum) = (0, 0.0);
         for &c in &self.deck(q).cards {
@@ -623,7 +623,7 @@ impl Game {
         let dies = m.kw & INDESTRUCTIBLE == 0 && there.iter().any(|b| b.p >= m.t - m.dmg || b.kw & DEATHTOUCH != 0);
         let kills: f32 = there.iter().filter(|b| b.kw & INDESTRUCTIBLE == 0 && (m.p >= b.t - b.dmg || m.kw & DEATHTOUCH != 0)).filter_map(|b| self.idx(b.id)).map(|j| self.creature_value(j)).fold(0.0, f32::max);
         if self.def(m.card).token || m.copy { return false }
-        let again = self.def(m.orig.unwrap_or(m.card)).r.trig.iter().any(|t| t.on == Ev::EnterSelf) && self.def(m.card).mv <= self.mana_available(m.ctrl);
+        let again = self.def(m.real()).r.trig.iter().any(|t| t.on == Ev::EnterSelf) && self.def(m.card).mv <= self.mana_available(m.ctrl);
         let lost = if dies { self.stake(i) } else { 0.0 };
         lost > kills * 0.5 + 0.5 || again && kills < 2.0
     }

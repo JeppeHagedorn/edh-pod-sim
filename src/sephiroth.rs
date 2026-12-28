@@ -283,7 +283,7 @@ impl Game {
     }
     fn seven(&mut self, me: u8, pt: [i32; 2], on: Option<u32>) {
         if let Some(i) = on.and_then(|x| self.idx(x)) { self.bf[i].cells += 1; self.refresh(); }
-        for m in self.bf.iter_mut().filter(|m| m.ctrl == me && m.types & CREATURE != 0 && m.kw & MODIFIED != 0) { m.tset = [pt[0] - m.base[0], pt[1] - m.base[1]] }
+        for m in self.bf.iter_mut().filter(|m| m.ctrl == me && m.types & CREATURE != 0 && m.kw & MODIFIED != 0) { (m.tset, m.sized) = ([pt[0] - m.base[0], pt[1] - m.base[1]], None) }
         self.refresh();
     }
     /// Lion Sash is worth more as a creature that eats graveyards and is modified by it: it is attached only if p has no modified creature and

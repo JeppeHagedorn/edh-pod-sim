@@ -273,11 +273,15 @@ impl Game {
         self.use_discounts(p, &v);
         say!(self, "  cast {} for {}", self.def(h).name, cost.mv());
         self.say_burnt(p);
-        self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: None, warned: false });
+        let aim = if self.any.ivy { self.aim.take().filter(|_| std::mem::take(&mut self.aimed)) } else { None };
+        self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: aim, warned: false });
         let countered = self.countered(p, h, 0);
         self.on_cast(v, p, 0, unpaid);
+        // --- brother
+        let echo = if self.any.ivy { self.on_aim(p) } else { None };
         self.own_window(p, true, !countered, false);
         self.settle();
+        if let Some(e) = echo { self.echo(p, h, 0, e) }
         if countered {
             let exile = self.countered_by.take().is_some_and(|b| b.1);
             // --- blocks
@@ -292,15 +296,16 @@ impl Game {
         self.copy_window();
         self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return }
+        let after = |g: &mut Game| if let Some(t) = aim { g.resolve_at(p, h, 0, false, p, After::Nowhere, t) } else { g.resolve_to(p, h, 0, false, p, After::Nowhere) };
         // --- blocks
         if self.def(h).types & PERMANENT != 0 {
             self.back_of = Some(card);
             self.from_hand = matches!(f, From::Hand(_));
-            self.resolve_to(p, h, 0, false, p, After::Nowhere);
+            after(self);
             self.back_of = None;
             return self.settle();
         }
-        self.resolve_to(p, h, 0, false, p, After::Nowhere);
+        after(self);
         // --- xyris
         if self.def(card).r.half_mode { self.to_gy(p, card); return self.settle() }
         self.pl[p as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: p, any: false, by: 0 });

@@ -79,7 +79,9 @@ impl Game {
                 let ids: Vec<u32> = self.bf.iter().filter(|m| m.card == card).map(|m| m.id).collect();
                 let mut back = vec![];
                 for m in self.bf.iter().filter(|m| ids.contains(&m.id)) {
-                    let real = m.orig.unwrap_or(m.card);
+                    // --- brother (each card of a merged permanent)
+                    if !m.pile.is_empty() { back.extend(m.cards().into_iter().filter(|&c| !self.deck(m.owner).leads(c)).map(|c| (c, m.owner))); continue }
+                    let real = m.real();
                     if !self.def(real).token && !m.copy && !m.myriad && !self.is_commander(m) { back.push((real, m.owner)) }
                 }
                 self.leave_together(&ids, How::ExileUntil);
@@ -185,7 +187,9 @@ impl Game {
             let Some(i) = self.idx(id) else { continue };
             let m = &self.bf[i];
             // a face-down card or the other side of one comes back as its front face
-            let card = m.orig.unwrap_or(m.card);
+            let card = m.real();
+            // --- brother (a merged permanent: each of its cards)
+            if !m.pile.is_empty() { back.extend(m.cards().into_iter().map(|c| (c, m.owner, if under_you { by } else { m.owner }))); continue }
             if self.def(card).token || m.copy || m.myriad || m.unearthed || self.def(card).types & PERMANENT == 0 { continue }
             back.push((card, m.owner, if under_you { by } else { m.owner }));
         }
@@ -378,7 +382,7 @@ impl Game {
     /// Roughly what leaving and returning is worth for a permanent, to its controller.
     pub fn flick_gain(&self, i: usize) -> f32 {
         let m = &self.bf[i];
-        let real = m.orig.unwrap_or(m.card);
+        let real = m.real();
         let r = self.def(real);
         if r.token || m.copy || m.myriad || self.bars(r) { return -9.0 }
         let p = m.ctrl;
@@ -431,7 +435,7 @@ impl Game {
     /// Grasp of Fate gives back the cards it holds, but not tokens, nor commanders (they are in the command zone): what one more flicker gains, if anything.
     fn regrasps(&self, i: usize) -> Option<f32> {
         let m = &self.bf[i];
-        let f = self.def(m.orig.unwrap_or(m.card)).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).find_map(|x| match x {
+        let f = self.def(m.real()).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).find_map(|x| match x {
             Fx::EachOpp { fx } => match fx.first() { Some(Fx::Remove { how: How::ExileUntil, to: Sel::Defending(f) }) => Some(f), _ => None },
             _ => None,
         })?;
@@ -450,7 +454,7 @@ impl Game {
     /// "Exile it until this leaves" takes it off the battlefield for good: a token, or a commander.
     pub(crate) fn stays_away(&self, i: usize) -> bool {
         let m = &self.bf[i];
-        self.def(m.orig.unwrap_or(m.card)).token || m.copy || m.myriad || self.is_commander(m)
+        self.def(m.real()).token || m.copy || m.myriad || self.is_commander(m)
     }
     /// A card as a permanent.
     pub(crate) fn card_worth(&self, card: CardId) -> f32 {
@@ -503,7 +507,7 @@ impl Game {
     pub(super) fn flicker_away(&mut self, id: u32) -> bool {
         let Some(i) = self.idx(id) else { return false };
         let q = self.bf[i].ctrl;
-        if self.sweeping || self.perm_value(i) < 5.0 || self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).token || self.bf[i].copy || !self.targetable(i, q) { return false }
+        if self.sweeping || self.perm_value(i) < 5.0 || self.def(self.bf[i].real()).token || self.bf[i].copy || !self.targetable(i, q) { return false }
         let v = self.view(i);
         let h = &self.pl[q as usize].hand;
         let k = (0..h.len()).filter(|&k| self.def(h[k]).types & INSTANT != 0 && self.def(h[k]).r.spell.iter().any(|x| matches!(x, Fx::Flicker { f, .. } if self.fits(f, &v, q, 0))))
@@ -539,7 +543,7 @@ impl Game {
     }
     fn aside_of(&self, q: u8, ids: &[u32]) -> Vec<u32> {
         ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == q && self.bf[i].types & CREATURE != 0 && self.bf[i].kw & INDESTRUCTIBLE == 0
-            && self.targetable(i, q) && !self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).token && !self.bf[i].copy)).collect()
+            && self.targetable(i, q) && !self.def(self.bf[i].real()).token && !self.bf[i].copy)).collect()
     }
     /// Card k in q's hand is Eerie Interlude.
     pub(super) fn aside(&mut self, q: u8, k: usize, ids: &[u32]) {
@@ -812,10 +816,10 @@ impl Game {
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
             if m.ctrl != p || !self.targetable(i, p) || !self.fits_at(f, i, p, src) { continue }
-            let d = self.def(m.orig.unwrap_or(m.card));
+            let d = self.def(m.real());
             if d.token || m.copy || m.myriad || self.bars(d) { continue }
             // (what holds others' cards would only give them back and take them again, but for a loop without end)
-            if !m.exiled.is_empty() && !(self.no_end == Some(p) && (self.exiles_for_good(m.orig.unwrap_or(m.card)) || self.regrasps(i).is_some())) { continue }
+            if !m.exiled.is_empty() && !(self.no_end == Some(p) && (self.exiles_for_good(m.real()) || self.regrasps(i).is_some())) { continue }
             let gain = self.flick_gain(i);
             // (Dour Port-Mage and what makes face-down creatures draw as well, but that is seen below)
             let mana = d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. })));
@@ -887,7 +891,7 @@ impl Game {
     /// What pays for the next copy, and what makes it.
     fn loop_core(&self, p: u8, set: &[u32], copier: u32) -> Vec<u32> {
         set.iter().copied().filter(|&x| x == copier || self.idx(x).is_some_and(|i| {
-            let d = self.def(self.bf[i].orig.unwrap_or(self.bf[i].card));
+            let d = self.def(self.bf[i].real());
             self.bf[i].ctrl == p && (d.r.mana.iter().any(|a| !a.sac) || d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|x| matches!(x, Fx::UntapLands { .. } | Fx::Token { .. }))))
         })).collect()
     }
@@ -901,7 +905,7 @@ impl Game {
     }
     /// Reality Acid gets nothing from what can't be sacrificed.
     fn can_take(&self, id: u32, p: u8, theirs: &[usize]) -> bool {
-        let doom = self.idx(id).is_some_and(|i| self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).r.equip.as_ref().is_some_and(|q| q.doom));
+        let doom = self.idx(id).is_some_and(|i| self.def(self.bf[i].real()).r.equip.as_ref().is_some_and(|q| q.doom));
         if doom { theirs.iter().any(|&j| self.sacrificable(j)) } else { self.preys(id, &|f| theirs.iter().any(|&j| self.fits_at(f, j, p, id))) }
     }
     /// Is one of the filters for what it takes as it enters `ok`? Always for Reality Acid.
@@ -916,7 +920,7 @@ impl Game {
                 _ => false,
             })
         }
-        self.idx(id).map(|i| &self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).r).is_some_and(|r| r.equip.as_ref().is_some_and(|q| q.doom) || r.trig.iter().any(|t| t.on == Ev::EnterSelf && any(&t.fx, ok)))
+        self.idx(id).map(|i| &self.def(self.bf[i].real()).r).is_some_and(|r| r.equip.as_ref().is_some_and(|q| q.doom) || r.trig.iter().any(|t| t.on == Ev::EnterSelf && any(&t.fx, ok)))
     }
     /// Draws whenever another creature of its controller leaves (Dour Port-Mage): in a loop it can't be left out.
     fn draws_for_others(&self, c: CardId) -> bool {
@@ -929,7 +933,7 @@ impl Game {
         let who = (0..self.bf.len()).find(|&i| self.bf[i].ctrl == p && !self.bf[i].blank && self.draws_for_others(self.bf[i].card) && self.targetable(i, p) && !self.is_commander(&self.bf[i]))?;
         (0..self.bf.len()).filter(|&i| i != who && self.bf[i].ctrl == p && self.targetable(i, p) && self.fits_at(f, i, p, src)).find_map(|i| {
             let m = &self.bf[i];
-            let card = m.orig.unwrap_or(m.card);
+            let card = m.real();
             if self.def(card).token || m.copy || m.myriad || self.bars(self.def(card)) || self.draws(i) { return None }
             let back = |fxs: &'static [Fx]| fxs.iter().find_map(|x| match x { Fx::Remove { how: How::Bounce, to: Sel::Target(f) } => Some(f), _ => None });
             let to = self.def(card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).find_map(|x| match x {
@@ -943,7 +947,7 @@ impl Game {
     /// Does it draw, whether its controller likes or not, as it is flickered?
     fn draws(&self, i: usize) -> bool {
         let m = &self.bf[i];
-        self.def(m.orig.unwrap_or(m.card)).r.trig.iter().any(|t| (t.on == Ev::EnterSelf || t.on == Ev::Leave && t.f.0.iter().any(|f| f.this))
+        self.def(m.real()).r.trig.iter().any(|t| (t.on == Ev::EnterSelf || t.on == Ev::Leave && t.f.0.iter().any(|f| f.this))
             && t.fx.iter().any(|x| matches!(x, Fx::Draw { .. } | Fx::ManifestDread { .. } | Fx::HideBest { .. })))
     }
     /// Mana in the pool, what the untapped sources make, Treasures included.
@@ -1033,7 +1037,7 @@ impl Game {
     /// How many lands these untap as they enter.
     fn untaps(&self, p: u8, set: &[u32]) -> usize {
         set.iter().filter_map(|&x| self.idx(x)).map(|i| {
-            let card = self.bf[i].orig.unwrap_or(self.bf[i].card);
+            let card = self.bf[i].real();
             let n: i32 = self.def(card).r.trig.iter().filter(|t| t.on == Ev::EnterSelf).flat_map(|t| &t.fx).map(|x| if let Fx::UntapLands { n: Num::Lit(n) } = x { *n } else { 0 }).sum();
             if n == 0 { return 0 }
             (n * (1 + self.enter_rules(&self.view(i)).0[p as usize])) as usize

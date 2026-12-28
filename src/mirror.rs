@@ -55,7 +55,7 @@ impl Game {
             if kind(was) != kind(d) { m.charge = 0 }
             // a creature isn't attached to anything, nor is what is neither Aura nor Equipment (704.5n, p)
             if d.types & CREATURE != 0 || d.r.equip.is_none() { m.attached = 0 }
-            if let Some(x) = set { let b = self.base_pt(i); self.bf[i].tset = [x[0] - b[0], x[1] - b[1]] }
+            if let Some(x) = set { let b = self.base_pt(i); (self.bf[i].tset, self.bf[i].sized) = ([x[0] - b[0], x[1] - b[1]], None) }
         }
         self.refresh();
         for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.types & CREATURE == 0) { (m.attacking, m.blocking, m.blocked) = (None, false, false) }
