@@ -62,7 +62,7 @@ impl Game {
     // ---- one target
     /// Does t fit as the target of this effect? None: it has no target (that this module knows).
     fn clause(&self, fx: &Fx, t: u32, p: u8, card: CardId) -> Option<bool> {
-        let perm = |f: &Filter| self.idx(t).is_some_and(|i| self.fits_at(&self.allowed(f, card), i, p, 0));
+        let perm = |f: &Filter| self.idx(t).is_some_and(|i| self.fits_at(f, i, p, 0));
         let kind = |k: u8| self.idx(t).is_some_and(|i| self.bf[i].types & k != 0);
         Some(match fx {
             Fx::Damage { to: Sel::AnyTarget, .. } => t & PLAYER != 0 || kind(CREATURE | PLANESWALKER),

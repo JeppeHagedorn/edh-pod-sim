@@ -387,7 +387,7 @@ impl Game {
         let me = c.ctrl;
         match fx {
             Fx::Exploit { then, gone } => {
-                let mut own: Vec<(f32, CardId, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0)
+                let mut own: Vec<(f32, CardId, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.sacrificable(i))
                     .map(|i| (self.perm_value(i), self.bf[i].card, self.bf[i].id)).collect();
                 own.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
                 let mut seen: Vec<CardId> = vec![];

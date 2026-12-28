@@ -579,7 +579,7 @@ impl Game {
     }
     /// X for a sorcery that exiles X creatures: no more than there are targets (for the pilot: opponents' creatures).
     pub(super) fn herd_max(&self, p: u8) -> i32 {
-        let all: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].types & CREATURE != 0 && (self.bf[i].ctrl != p || self.is_human(p)) && self.targetable(i, p)).collect();
+        let all: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].types & CREATURE != 0 && (self.is_human(p) || self.unwanted(i, p)) && self.targetable(i, p)).collect();
         // (one more ward than can be paid would counter the spell)
         let mana = self.mana_available(p) - 2;
         let mut wards: Vec<i32> = all.iter().map(|&i| self.ward_of(i).map_or(0, |w| w.mv())).collect();

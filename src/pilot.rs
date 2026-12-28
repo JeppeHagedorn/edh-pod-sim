@@ -741,7 +741,7 @@ impl Game {
         let mut offer = |v: f32, t: Target| if best.as_ref().map_or(true, |b| v > b.0) { best = Some((v, t)) };
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
-            if m.ctrl == c.ctrl || self.side(i) == c.ctrl || m.types & (CREATURE | PLANESWALKER) == 0 || c.used.contains(&m.id) || !self.targetable(i, c.ctrl) || m.tprot & c.src.colors != 0 { continue }
+            if !self.unwanted(i, c.ctrl) || m.types & (CREATURE | PLANESWALKER) == 0 || c.used.contains(&m.id) || !self.targetable(i, c.ctrl) || m.tprot & c.src.colors != 0 { continue }
             let ok = match to {
                 Sel::AnyTarget => true,
                 Sel::Target(f) => self.fits_at(f, i, c.ctrl, c.src.id),
@@ -750,8 +750,10 @@ impl Game {
             };
             if !ok { continue }
             let dies = if m.types & CREATURE == 0 { n >= m.charge } else { m.kw & INDESTRUCTIBLE == 0 && (dt || m.dmg + n >= m.t) && !m.deathtouched && m.dmg < m.t };
+            // (one that fights for us now only dies or is left alone)
+            if !dies && m.ctrl == c.ctrl { continue }
             // the threat it is to us counts on top of what its owner loses
-            offer(if dies { (w[self.side(i) as usize] + 0.15) * self.perm_value(i) } else { 0.0 }, Target::Perm(i));
+            offer(if dies { self.riddance(i, c.ctrl, &w) } else { 0.0 }, Target::Perm(i));
         }
         if matches!(to, Sel::AnyTarget) {
             for q in self.opps(c.ctrl) {
@@ -778,10 +780,11 @@ impl Game {
         let w = self.weights(c.ctrl);
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return None };
         let me = c.ctrl;
+        let mercy = self.last_mercy(me);
         let acid = self.bf.iter().any(|a| a.ctrl == me && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.doom)) || !self.doomed.is_empty();
         let v = |i: usize| {
             let m = &self.bf[i];
-            let mut v = (w[self.side(i) as usize] + 0.15) * self.perm_value(i);
+            let mut v = self.riddance(i, me, &w);
             // cards it holds come back
             for &(k, q) in &m.exiled { let x = self.card_worth(k); v += if q == me { x } else { -(w[q as usize] + 0.15) * x } }
             // it goes in any case (Reality Acid)
@@ -794,7 +797,7 @@ impl Game {
         };
         let may = |i: usize| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id) && (!matches!(to, Sel::Defending(_)) || self.bf[i].ctrl == c.that)
             && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0)
-            && !c.used.contains(&self.bf[i].id) && self.bf[i].tprot & c.src.colors == 0 && (self.side(i) != me || self.bf[i].ctrl == me)
+            && !c.used.contains(&self.bf[i].id) && self.bf[i].tprot & c.src.colors == 0 && self.unwanted(i, me) && mercy != Some(i)
             && !self.dear(i, me) && if how == How::ExileUntil { self.no_end != Some(me) || !self.acid_on(i, me) && (self.armed(i, me) >= 0.0 || !self.work_left(me)) } else { self.in_turn(i, me).is_some() }
             // (Grasp of Fate only holds a card until the next round: it isn't worth much life)
             && !(how == How::ExileUntil && self.copying && !self.is_human(me) && self.bite(i, me) > 0 && self.pl[me as usize].life - self.owing - self.bite(i, me) < 20);
@@ -810,8 +813,7 @@ impl Game {
         }
         if acid && how == How::Bounce && !self.copying {
             // its own Reality Acid back to hand: what it enchants is sacrificed
-            let f = self.allowed(f, c.src.card);
-            let own = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].owner == me && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|q| q.doom) && self.targetable(i, me) && self.fits_at(&f, i, me, c.src.id))
+            let own = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].owner == me && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|q| q.doom) && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
                 .filter_map(|i| { let j = self.idx(self.bf[i].attached).filter(|&j| self.bf[j].ctrl != me && !self.doomed.contains(&self.bf[j].id))?; Some((i, (w[self.bf[j].ctrl as usize] + 0.15) * self.perm_value(j) + 1.5)) })
                 .max_by(|a, b| a.1.total_cmp(&b.1));
             if let Some(o) = own { if best.is_none_or(|b| o.1 > b.1) { return Some(o.0) } }
@@ -1858,9 +1860,15 @@ impl Game {
     }
     /// This ability takes away many permanents at once.
     fn sweeps_by(&self, id: u32, k: u8) -> bool { self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Remove { to: Sel::Each(_), .. }))) }
+    /// It aims at one permanent and takes it away.
+    fn takes_by(&self, id: u32, k: u8) -> bool { self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Remove { to: Sel::Target(_), .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Aim { .. } | Fx::Choose { .. }))) }
+    /// The creatures that attack for p now or could, but work for somebody else (`side`).
+    fn borrowed(&self, p: u8) -> Vec<u32> {
+        (0..self.bf.len()).filter(|&i| { let m = &self.bf[i]; m.ctrl == p && m.p > 0 && m.types & CREATURE != 0 && self.side(i) != p && (m.attacking.is_some() || self.can_attack(m) && self.opps(p).into_iter().any(|q| self.may_attack(m, q))) }).map(|i| self.bf[i].id).collect()
+    }
     /// The same as `attack_first` for an ability (Nevinyrral's Disk, Aethersquall Ancient). The attack goes by what is left after it.
     fn attack_before(&self, p: u8, a: Action, id: u32, k: u8) -> bool {
-        if !self.sweeps_by(id, k) { return false }
+        if !self.sweeps_by(id, k) && !(self.takes_by(id, k) && !self.borrowed(p).is_empty()) { return false }
         let ready: Vec<u32> = self.bf.iter().filter(|m| m.p > 0 && self.can_attack(m)).map(|m| m.id).collect();
         if ready.is_empty() { return false }
         let mut now = self.probe();
@@ -1885,7 +1893,7 @@ impl Game {
         if let Action::Ability(id, k, _) = a { return self.attack_before(p, a, id, k) }
         let Some((From::Hand(k), x)) = a.cast() else { return false };
         let card = self.pl[p as usize].hand[k];
-        if self.def(card).types & (INSTANT | SORCERY) == 0 { return false }
+        if self.def(card).types & (INSTANT | SORCERY) == 0 && self.borrowed(p).is_empty() { return false }
         let ready: Vec<u32> = self.bf.iter().filter(|m| m.p > 0 && self.can_attack(m)).map(|m| m.id).collect();
         if ready.is_empty() { return false }
         let mut now = self.probe();
@@ -2538,10 +2546,24 @@ impl Game {
         let alive = |g: &Game| g.pl.iter().filter(|o| o.alive).count();
         let plain = std::cell::OnceCell::new();
         let fight = || *plain.get_or_init(|| { let mut g = self.probe(); g.fight_on(blocks); (g.score(q, &w) - self.score(q, &w), alive(&g), g.pl[q as usize].alive) });
+        // (what fights for q this turn only is better removed after it has fought, if that is still possible then)
+        let lent = if q == p && self.depth == 0 { self.borrowed(q) } else { vec![] };
         let after = |a: Action| {
             let mut g = self.probe();
             g.act(q, a);
             if g.over { return g.score(q, &w) }
+            if a != Action::Pass && lent.iter().any(|&id| g.idx(id).is_none()) {
+                let mut h = self.probe();
+                h.fight_on(blocks);
+                let fought = h.score(q, &w);
+                if h.over || !h.pl[q as usize].alive { return fought }
+                h.end_combat();
+                h.phase = Phase::Main2;
+                if h.legal(q, a) { h.act(q, a) }
+                if h.over || h.score(q, &w) > fought + EPS && { g.fight_on(blocks); h.score(q, &w) >= g.score(q, &w) - EPS } { return self.score(q, &w) + fight().0 - 1.0 }
+                g = self.probe();
+                g.act(q, a);
+            }
             // cheap removal on a mana creature: only if the fight goes much better for it (`removal_for_mana`)
             let small = self.takes_mana(q, a, &g).then(|| g.score(q, &w));
             g.fight_on(blocks);

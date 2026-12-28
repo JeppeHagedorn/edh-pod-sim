@@ -64,8 +64,8 @@ impl Game {
                 let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
                 let best = self.choose_perm(me, "Exile which #, with all others of its name?", Some(c.src.card), true, of, |g| {
                     let w = g.weights(me);
-                    let v = |i: usize| if g.bf[i].ctrl == me { -g.perm_value(i) } else { (w[g.bf[i].ctrl as usize] + 0.15) * g.perm_value(i) * if g.acid_on(i, me) { 0.05 } else { 1.0 } };
-                    of(g).into_iter().filter(|&i| g.bf[i].ctrl != me && !g.dear(i, me)).filter_map(|i| {
+                    let v = |i: usize| if g.side(i) == me { -g.perm_value(i) } else { (w[g.side(i) as usize] + 0.15) * g.perm_value(i) * if g.acid_on(i, me) { 0.05 } else { 1.0 } };
+                    of(g).into_iter().filter(|&i| g.side(i) != me && !g.dear(i, me)).filter_map(|i| {
                         let all = || (0..g.bf.len()).filter(|&j| name(g, j) == name(g, i));
                         if all().any(|j| g.bf[j].ctrl != me && g.in_turn(j, me).is_none()) { return None }
                         Some((i, all().map(v).sum::<f32>(), g.in_turn(i, me)?))
@@ -88,7 +88,7 @@ impl Game {
                     None => for (k, q) in back { self.pl[q as usize].gone.push(k) },
                 }
             }
-            Fx::Detain { to } => for id in self.aim_perms("Detain which #?", to, c) {
+            Fx::Detain { to } => for id in self.aim_perms(Some(0), "Detain which #?", to, c) {
                 let Some(mut i) = self.idx(id) else { continue };
                 if matches!(to, Sel::Target(_)) { match self.targeted(i, me) { Some(k) => i = k, None => continue } }
                 say!(self, "    detains {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -933,7 +933,7 @@ impl Game {
                 x => back(std::slice::from_ref(x)),
             })?;
             let theirs = (0..self.bf.len()).filter(|&j| self.bf[j].ctrl != p && self.targetable(j, p) && self.fits_at(to, j, p, m.id) && !self.dear(j, p)).count();
-            (theirs > 0 && self.pl[p as usize].library.len() < KEEP + theirs && self.fits_at(&self.allowed(to, card), who, p, m.id)).then_some((self.bf[who].id, m.id))
+            (theirs > 0 && self.pl[p as usize].library.len() < KEEP + theirs && self.fits_at(to, who, p, m.id)).then_some((self.bf[who].id, m.id))
         })
     }
     /// Does it draw, whether its controller likes or not, as it is flickered?

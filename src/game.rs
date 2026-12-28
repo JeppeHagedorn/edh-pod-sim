@@ -919,6 +919,8 @@ pub struct Game {
     freed: Vec<(CardId, u8)>,
     /// the spell on the stack was exiled by this permanent (`plot`: and is plotted)
     snatched: Option<(u32, bool)>,
+    /// a permanent is about to be taken for good, and its controller may still do something about it
+    pub(crate) for_good: bool,
     /// `Rules::aim_tax` for all targets of a spell is paid
     pub(crate) aim_covered: bool,
     /// only what exiles a spell is an answer now: it can't be countered
@@ -1122,7 +1124,7 @@ impl Game {
             // --- lightpaws
             law: 0, place: None, casting: false, aura_to: None, aura_color: None, src_of: None, doom: None, sweep: false, hurt: 0, peril: None,
             by_colors: 0, aiming: false, wane_to: None, infested: 0, oak_steps: 0,
-            freed: vec![], snatched: None, aim_covered: false, only_snatch: false,
+            freed: vec![], snatched: None, for_good: false, aim_covered: false, only_snatch: false,
             // --- sephiroth
             relic: None,
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
@@ -1172,7 +1174,7 @@ impl Game {
             by_colors: self.by_colors, aiming: false, wane_to: None, infested: self.infested, oak_steps: self.oak_steps,
             // --- xyris
             step_draw: self.step_draw, wondrous: self.wondrous, husk_now: false, aim_sel: None,
-            freed: self.freed.clone(), snatched: None, aim_covered: self.aim_covered, only_snatch: false,
+            freed: self.freed.clone(), snatched: None, for_good: false, aim_covered: self.aim_covered, only_snatch: false,
             // --- sephiroth
             relic: self.relic.clone(),
             doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: self.copying, sweeping: false, flicks: 0,
@@ -1240,6 +1242,8 @@ impl Game {
             && (!f.0.iter().any(|x| x.fighting) || self.idx(v.id).is_some_and(|i| self.bf[i].attacking.is_some() || self.bf[i].blocking))
             && (!f.0.iter().any(|x| x.snow) || self.def(v.card).snow)
             // --- kastral
+            && (!f.0.iter().any(|x| x.ours) || v.ctrl == me || self.is_human(me))
+            && (!f.0.iter().any(|x| x.foe) || self.is_human(me) || self.aim.is_some() || self.idx(v.id).is_some_and(|i| self.unwanted(i, me)))
             && (!f.0.iter().any(|x| x.blocking) || self.idx(v.id).is_some_and(|i| self.bf[i].blocking))
             && (!f.0.iter().any(|x| x.at_you) || self.idx(v.id).is_some_and(|i| self.bf[i].attacking == Some(me)))
             // --- vren
@@ -2499,7 +2503,11 @@ impl Game {
     /// p is about to gain control of permanent `id`: its controller may still do with it what they can (a sacrifice, Magar's noting). False: it is gone.
     pub(crate) fn before_theft(&mut self, id: u32, p: u8, eot: bool) -> bool {
         let Some(q) = self.idx(id).map(|i| self.bf[i].ctrl) else { return false };
-        if q != p { self.respond_sac(q, &[id], &|g: &mut Game| if let Some(i) = g.idx(id) { g.claim(i, p, eot) }) }
+        let take = |g: &mut Game| if let Some(i) = g.idx(id) { g.claim(i, p, eot) };
+        self.for_good = !eot;
+        if q != p { self.respond_sac(q, &[id], &take) }
+        self.for_good = false;
+        if q != p && !eot { self.denies(q, id, &take) }
         self.idx(id).is_some()
     }
     /// `by` targets permanent i to gain control of it: one question for a person, about both. Where it is then, or None.
@@ -3882,7 +3890,7 @@ impl Game {
                             if q != me && !self.is_human(q) && self.bf[i].types & CREATURE != 0 && self.bf[i].dmg + n >= self.bf[i].t { self.respond_sac(q, &[id], &|g| if let Some(i) = g.idx(id) { g.go(i, How::Destroy) }); self.save(q, id) }
                             if let Some(i) = self.idx(id).and_then(|i| { (self.doom, self.hurt) = (Some(How::Destroy), if from.kw & DEATHTOUCH != 0 { 999 } else { n }); self.aim_sel = Some(to); let k = self.targeted(i, me); self.aim_sel = None; (self.doom, self.hurt) = (None, 0); k }) { self.dmg_perm(i, n, &from) }
                         }
-                        None => {}
+                        None => if n > 0 && self.spares_own(to, c) { self.pl[me as usize].no_target = true },
                     },
                 }
             }
@@ -3891,10 +3899,14 @@ impl Game {
                     Sel::Src => vec![c.src.id],
                     Sel::It => vec![c.it.id],
                     Sel::Each(f) => self.each(f, c),
-                    Sel::Blocker => self.sel_perms(to, c),
+                    Sel::Blocker => self.sel_perms(None, to, c),
                     _ => self.aim_removal(to, *how, c).map(|i| self.bf[i].id).into_iter().collect(),
                 };
-                if ids.is_empty() && matches!(to, Sel::Target(_) | Sel::Defending(_)) { c.used.push(MISSED) }
+                if ids.is_empty() && matches!(to, Sel::Target(_) | Sel::Defending(_)) {
+                    c.used.push(MISSED);
+                    // (its own are left, and it won't aim at those: nothing else of this happens either)
+                    if self.spares_own(to, c) { self.pl[me as usize].no_target = true; return }
+                }
                 if self.depth == 0 && *how == How::Exile && matches!(to, Sel::Each(_)) { self.sweep_rescue(&ids, *how, 0, &c.src) }
                 // a sweeper: everyone may save their best creature
                 if self.any.birds && self.depth == 0 && matches!(to, Sel::Each(_)) {
@@ -4007,7 +4019,7 @@ impl Game {
             }
             Fx::Counters { n, to } => {
                 let n = self.num(n, c);
-                for id in self.aim_perms(if n < 0 { "Put -1/-1 counters on which #?" } else { "Put +1/+1 counters on which #?" }, to, c) {
+                for id in self.aim_perms((n < 0).then_some(-n), if n < 0 { "Put -1/-1 counters on which #?" } else { "Put +1/+1 counters on which #?" }, to, c) {
                     if let Some(i) = self.idx(id) { if n < 0 { self.put_minus(i, -n, me) } else { self.add_counters(i, n) } }
                 }
             }
@@ -4018,7 +4030,7 @@ impl Game {
             Fx::Pump { p, t, kw, to, brief } => {
                 let (p, t) = (self.num(p, c), self.num(t, c));
                 let title = self.titled(me, || if p == 0 && t == 0 { "Which # gets the ability until end of turn?".into() } else { format!("Which # gets {p:+}/{t:+}?") });
-                let ids = self.aim_perms(&title, to, c);
+                let ids = self.aim_perms((t < 0 || p < 0).then_some(-t), &title, to, c);
                 if t < 0 && matches!(to, Sel::Each(_)) && self.seated() {
                     let dies: Vec<u32> = ids.iter().copied().filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0 && self.bf[i].t + t <= self.bf[i].dmg)).collect();
                     self.hurt = -t;
@@ -4272,7 +4284,7 @@ impl Game {
                 let of = self.open_players(me, true);
                 if let Some(q) = self.choose_player(me, "Exile whose graveyard?", Some(c.src.card), &of, |g| g.prey.or_else(|| g.grave_prey(me).map(|x| x.1)).filter(|q| of.contains(q))) { self.exile_graveyard(q) }
             }
-            Fx::Tap { to } => for id in self.aim_perms("Tap which #?", to, c) {
+            Fx::Tap { to } => for id in self.aim_perms(Some(0), "Tap which #?", to, c) {
                 if let Some(i) = self.idx(id) { self.bf[i].tapped = true }
             },
             Fx::PeekTop { f } => if let Some(card) = self.pop_top(me) {
@@ -4701,9 +4713,9 @@ impl Game {
                     // the most value per point of damage
                     let best = (0..self.bf.len()).filter(|&i| {
                         let m = &self.bf[i];
-                        m.ctrl != me && m.types & CREATURE != 0 && self.targetable(i, me) && m.kw & INDESTRUCTIBLE == 0
+                        self.unwanted(i, me) && m.types & CREATURE != 0 && self.targetable(i, me) && m.kw & INDESTRUCTIBLE == 0
                             && !c.used.contains(&m.id) && m.t - m.dmg <= left && m.t > m.dmg
-                    }).map(|i| (i, (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i) / (self.bf[i].t - self.bf[i].dmg) as f32))
+                    }).map(|i| (i, self.riddance(i, me, &w) / (self.bf[i].t - self.bf[i].dmg) as f32))
                         .max_by(|a, b| a.1.total_cmp(&b.1));
                     let Some((i, _)) = best else { break };
                     c.used.push(self.bf[i].id);
@@ -4731,7 +4743,7 @@ impl Game {
                     self.dmg_perm(i, y.p, &y);
                 }
             }
-            Fx::Double { to } => for id in self.aim_perms("Double the power and toughness of which #?", to, c) {
+            Fx::Double { to } => for id in self.aim_perms(None, "Double the power and toughness of which #?", to, c) {
                 if let Some(i) = self.idx(id) {
                     let m = &mut self.bf[i];
                     // (Unnatural Growth and combats without end: doubling stops long before the numbers run out)
@@ -4743,14 +4755,14 @@ impl Game {
                 let (p, t) = (self.num(p, c), self.num(t, c));
                 let mine = |g: &Game| (0..g.bf.len()).filter(|&i| {
                     let m = &g.bf[i];
-                    m.ctrl == me && m.types & CREATURE != 0 && m.kw & SHROUD == 0 && g.fits_at(f, i, me, c.src.id)
+                    (m.ctrl == me || g.is_human(me) && g.targetable(i, me)) && m.types & CREATURE != 0 && m.kw & SHROUD == 0 && g.fits_at(f, i, me, c.src.id)
                 }).collect::<Vec<_>>();
                 let title = self.titled(me, || if p == 0 && t == 0 { "Which creature gets the ability until end of turn?".into() } else { format!("Which creature gets {p:+}/{t:+}?") });
                 let best = self.choose_perm(me, &title, Some(c.src.card), false, mine, |g| mine(g).into_iter().max_by_key(|&i| {
                     let m = &g.bf[i];
                     let can = if kw.0 & HASTE != 0 { m.sick && !m.tapped && m.kw & (HASTE | CANT_ATTACK) == 0 }
                         else { m.attacking.is_some() || g.can_attack(m) };
-                    (can, kw.0 == 0 || m.kw & kw.0 != kw.0, m.p)
+                    (m.ctrl == me, can, kw.0 == 0 || m.kw & kw.0 != kw.0, m.p)
                 }));
                 if let Some(i) = best {
                     say!(self, "    on {}", self.def(self.bf[i].card).name);
@@ -4760,8 +4772,8 @@ impl Game {
                 }
             }
             Fx::GrowByPower => {
-                let mine = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0).collect::<Vec<_>>();
-                if let Some(i) = self.choose_perm(me, "Put counters equal to its power on which creature?", Some(c.src.card), false, mine, |g| mine(g).into_iter().max_by_key(|&i| g.bf[i].p)) {
+                let mine = |g: &Game| (0..g.bf.len()).filter(|&i| (g.bf[i].ctrl == me || g.is_human(me) && g.targetable(i, me)) && g.bf[i].types & CREATURE != 0).collect::<Vec<_>>();
+                if let Some(i) = self.choose_perm(me, "Put counters equal to its power on which creature?", Some(c.src.card), false, mine, |g| mine(g).into_iter().max_by_key(|&i| (g.bf[i].ctrl == me, g.bf[i].p))) {
                     let n = self.bf[i].p.max(0);
                     say!(self, "    {n} counters on {}", self.def(self.bf[i].card).name);
                     self.add_counters(i, n);
@@ -4775,7 +4787,8 @@ impl Game {
                 v.sort();
                 let v: Vec<u32> = v.into_iter().map(|x| x.3).collect();
                 let title = self.titled(me, || format!("Put a +1/+1 counter on each of up to {n} creatures"));
-                for x in self.choose_perms(me, &title, Some(c.src.card), |_| v.clone(), 0, *n as usize, |_| v.iter().copied().take(*n as usize).collect()) {
+                let all = self.or_all(me, v.clone(), |i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me));
+                for x in self.choose_perms(me, &title, Some(c.src.card), |_| all.clone(), 0, *n as usize, |_| v.iter().copied().take(*n as usize).collect()) {
                     let i = self.idx(x).unwrap();
                     say!(self, "    a counter on {}", self.def(self.bf[i].card).name);
                     self.add_counters(i, 1);
@@ -5004,7 +5017,7 @@ impl Game {
                 }
             }
             Fx::Protection { to } => {
-                let ids = self.aim_perms("Which # gets protection from a colour?", to, c);
+                let ids = self.aim_perms(None, "Which # gets protection from a colour?", to, c);
                 let go = |g: &mut Game, k: usize| for &id in &ids { if let Some(i) = g.idx(id) { g.bf[i].tprot |= 1 << k } };
                 let k = self.ask_by(me, "Protection from which colour?", Some(c.src.card), 5, |_, k| Pick::Text(COLOUR_NAMES[k].into()), |g| if g.declaring { g.try_each(me, 5, |g, k| { go(g, k); g.refresh(); g.fight_on(None) }) } else {
                     // the colour with the most power against us, attackers first
@@ -5078,7 +5091,7 @@ impl Game {
                 if !gone { self.enter(card, owner, owner, 0, false, false, None); }
             },
             Fx::CrewSelf => if let Some(i) = self.idx(c.src.id) { self.bf[i].crewed = true },
-            Fx::Untap { to } => for id in self.aim_perms("Untap which #?", to, c) {
+            Fx::Untap { to } => for id in self.aim_perms(None, "Untap which #?", to, c) {
                 if let Some(i) = self.idx(id) { self.bf[i].tapped = false }
             },
             Fx::SizedToken { name, n } => {
@@ -5215,7 +5228,7 @@ impl Game {
             Fx::Steal { f } => {
                 let w = self.weights(me);
                 let have = self.pl[me as usize].energy;
-                let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.fits(f, &self.view(i), me, c.src.id) && self.bf[i].ctrl != me && self.targetable(i, me) && self.def(self.bf[i].card).mv <= have)
+                let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.fits(f, &self.view(i), me, c.src.id) && (self.bf[i].ctrl != me || self.is_human(me)) && self.targetable(i, me) && self.def(self.bf[i].card).mv <= have)
                     .map(|i| ((1.0 + w[self.bf[i].ctrl as usize]) * self.perm_value(i) + self.mana_of(self.def(self.bf[i].card)) as f32, self.bf[i].id)).collect();
                 all.sort_by(|a, b| b.0.total_cmp(&a.0));
                 if !self.is_human(me) { all.truncate(6) }
@@ -5425,7 +5438,9 @@ impl Game {
         // --- sephiroth
         if some { self.hoarded(p) }
     }
-    pub(crate) fn sel_perms(&self, s: &Sel, c: &Ctx) -> Vec<u32> {
+    /// `harm`: it is bad for the target, and this much toughness goes; None: it is good for it. The pilot then chooses among the others' or its own, whatever
+    /// else the card allows; one that only fights for it this turn is worth it if it dies.
+    pub(crate) fn sel_perms(&self, harm: Option<i32>, s: &Sel, c: &Ctx) -> Vec<u32> {
         match s {
             Sel::Src => vec![c.src.id],
             Sel::It => vec![c.it.id],
@@ -5434,7 +5449,10 @@ impl Game {
             Sel::Blocker => vec![c.n as u32],
             Sel::Defending(f) => (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == c.that && !self.bf[i].tapped && self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id))
                 .max_by(|&a, &b| self.creature_value(a).total_cmp(&self.creature_value(b))).map(|i| self.bf[i].id).into_iter().collect(),
-            Sel::Target(f) => (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id))
+            Sel::Target(f) => (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id) && (!f.wide() || { let m = &self.bf[i]; match harm {
+                    None => m.ctrl == c.ctrl,
+                    Some(n) => self.side(i) != c.ctrl && (m.ctrl != c.ctrl || n > 0 && m.types & CREATURE != 0 && m.t - m.dmg <= n),
+                } }))
                 .max_by(|&a, &b| self.creature_value(a).total_cmp(&self.creature_value(b))).map(|i| self.bf[i].id).into_iter().collect(),
             _ => vec![],
         }
@@ -5510,7 +5528,7 @@ impl Game {
                 if let (From::Gy(_), Some(k)) = (f, &d.r.flashback_tap) { if self.tappers(p, k, 0).len() < self.num(&k.n, &self.ctx(p, self.card_view(card, p))) as usize { return false } }
                 if x == 1 && !matches!(f, From::Hand(_)) && d.r.other.as_ref().is_some_and(|k| k.warp) { return false }
                 if !(self.active == p && self.phase != Phase::Combat && self.stack.is_empty()) && self.only_sorcery_timing(p) { return false }
-                if d.r.needs.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(p, self.card_view(card, p)))) && !self.frees_the_dead(p, card) { return false }
+                if d.r.needs.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(p, self.card_view(card, p)))) { return false }
                 let jump = matches!(f, From::Gy(_)) && self.pl[p as usize].jump.contains(&card);
                 let hand = self.pl[p as usize].hand.len() as i32 - matches!(f, From::Hand(_)) as i32 - jump as i32;
                 if let From::Exile(i) = f { let e = &self.pl[p as usize].exile[i]; if e.by == FOR_LIFE && self.pl[p as usize].life <= d.mv { return false } }

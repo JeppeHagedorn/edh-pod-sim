@@ -5,6 +5,9 @@ use super::*;
 use crate::pilot::life_value;
 use crate::say;
 
+/// So far below zero a permanent is worth to its controller before that player would spend removal on it.
+const BURDEN: f32 = -2.0;
+
 /// What a permanent was before it got another one's text box.
 #[derive(Clone, Debug)]
 pub struct Skin {
@@ -257,7 +260,11 @@ impl Game {
                 if let Some((a, b)) = pick {
                     for id in [a, b] {
                         let Some(q) = self.idx(id).map(|i| self.bf[i].ctrl).filter(|&q| q != me) else { continue };
-                        self.respond_sac(q, &[id], &|g: &mut Game| if let (Some(i), Some(j)) = (g.idx(a), g.idx(b)) { g.trade(i, j) });
+                        let take = |g: &mut Game| if let (Some(i), Some(j)) = (g.idx(a), g.idx(b)) { g.trade(i, j) };
+                        self.for_good = true;
+                        self.respond_sac(q, &[id], &take);
+                        self.for_good = false;
+                        self.denies(q, id, &take);
                     }
                 }
                 match pick { Some(x) => after(self, x), None => self.pl[me as usize].no_target = true }
@@ -659,16 +666,27 @@ impl Game {
         let (own, other) = (after(i), after(j));
         if own.0 != other.0 { own.0 } else { own.1 >= other.1 }
     }
-    /// Removal that the mapping aims at opponents only, turned on the player's own permanent i, where the card allows it.
+    /// Whoever controls it, permanent i works for somebody else than p (borrowed for the turn, or on its way round the table), or p would rather be rid of it:
+    /// what a pilot aims removal at. (Its own that goes round the table is nobody else's work.)
+    pub(crate) fn unwanted(&self, i: usize, p: u8) -> bool {
+        self.side(i) != p || self.bf[i].ctrl == p && self.any.gifts && (self.keeps_worth(i) < BURDEN || self.last_mercy(p) == Some(i))
+    }
+    /// What permanent i is worth to who has it, below zero if its burden is greater.
+    fn keeps_worth(&self, i: usize) -> f32 { self.perm_value(i) + if self.bf[i].types & CREATURE != 0 { self.below(i) } else { 0.0 } }
+    /// What p gains if permanent i goes: what its side loses (and p, whom it threatens); of its own, what is the burden.
+    pub(crate) fn riddance(&self, i: usize, p: u8, w: &[f32; 4]) -> f32 {
+        let q = self.side(i);
+        if q == p { -self.keeps_worth(i) } else { (w[q as usize] + 0.15) * self.perm_value(i) }
+    }
+    /// There are targets, but only p's own, at which its pilot doesn't aim.
+    pub(crate) fn spares_own(&self, to: &Sel, c: &Ctx) -> bool {
+        let Sel::Target(f) = to else { return false };
+        !self.is_human(c.ctrl) && f.wide() && (0..self.bf.len()).any(|i| self.bf[i].ctrl == c.ctrl && self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id))
+    }
+    /// Removal turned on the player's own permanent i, where the card allows it.
     pub(crate) fn takes_own(&self, f: &Filter, i: usize, how: How, c: &Ctx) -> bool {
         self.targetable(i, c.ctrl) && !c.used.contains(&self.bf[i].id) && self.bf[i].tprot & c.src.colors == 0
-            && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0) && self.fits_at(&self.allowed(f, c.src.card), i, c.ctrl, c.src.id)
-    }
-    /// No target that the mapping knows (`needs`), but this removal spell can take p's own Persecutor.
-    pub(crate) fn frees_the_dead(&self, p: u8, card: CardId) -> bool {
-        let Some(i) = self.last_mercy(p) else { return false };
-        let c = self.ctx(p, self.card_view(card, p));
-        self.def(card).r.spell.iter().any(|x| matches!(x, Fx::Remove { to: Sel::Target(f), how } if self.takes_own(f, i, *how, &c)))
+            && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0) && self.fits_at(f, i, c.ctrl, c.src.id)
     }
     /// The creature's value with its burden, below zero if that is greater (`creature_value` stops at 0.1).
     pub(crate) fn weighed(&self, i: usize, v: f32) -> f32 {

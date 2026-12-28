@@ -74,7 +74,7 @@ impl Game {
                 self.place = Some(Place::Library);
                 self.enter(self.db.index["Manifest 2/2"], q, q, 0, false, false, None);
             },
-            Fx::TurnInto { name, to } => for id in self.aim_perms("Change which #?", to, c) {
+            Fx::TurnInto { name, to } => for id in self.aim_perms(None, "Change which #?", to, c) {
                 let Some(i) = self.idx(id) else { continue };
                 let new = self.db.index[name];
                 say!(self, "    {} becomes {name}", self.def(self.bf[i].card).name);
@@ -88,7 +88,7 @@ impl Game {
                     say!(self, "    {} is turned face up", self.def(o).name);
                 }
             },
-            Fx::PhaseOut { to } => for id in self.aim_perms("Which # phases out?", to, c) {
+            Fx::PhaseOut { to } => for id in self.aim_perms(None, "Which # phases out?", to, c) {
                 let Some(i) = self.idx(id) else { continue };
                 let (ctrl, value) = (self.bf[i].ctrl, self.perm_value(i));
                 say!(self, "    {} phases out", self.def(self.bf[i].card).name);

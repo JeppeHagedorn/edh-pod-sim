@@ -139,7 +139,7 @@ impl Game {
     fn unmakes(&self, p: u8, card: CardId, i: usize) -> bool {
         let r = &self.def(card).r;
         let hits = |f: &Fx| match f {
-            Fx::Remove { to: Sel::Target(f), .. } => self.targetable(i, p) && self.fits_at(f, i, p, 0),
+            Fx::Remove { to: Sel::Target(f), .. } => self.targetable(i, p) && (!f.wide() || self.unwanted(i, p)) && self.fits_at(f, i, p, 0),
             Fx::Remove { to: Sel::Each(f), .. } => self.fits_at(f, i, p, 0),
             Fx::Aim { f, fx, .. } => matches!(fx.first(), Some(Fx::Remove { .. })) && self.targetable(i, p) && self.fits_at(f, i, p, 0),
             _ => false,

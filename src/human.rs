@@ -452,23 +452,11 @@ impl Game {
         let mut deep = 0;
         self.def(c).text.split(" // ").next().unwrap_or("").chars().filter(|&k| { if k == '(' { deep += 1 } let out = deep == 0; if k == ')' { deep -= 1 } out }).collect::<String>().to_lowercase()
     }
-    /// What the card allows as a target, where the mapping has only opponents' permanents (all that a pilot would aim it at).
-    pub fn allowed<'a>(&self, f: &'a Filter, card: CardId) -> std::borrow::Cow<'a, Filter> {
-        use std::borrow::Cow::*;
-        if !f.0.iter().any(|f| f.who == Who::Opp) { return Borrowed(f) }
-        let t = self.rules_text(card);
-        if t.is_empty() || t.contains("opponent") || t.contains("don't control") { return Borrowed(f) }
-        let other = t.contains("other target");
-        Owned(Filter(f.0.iter().map(|f| if f.who == Who::Opp { F { who: Who::Any, other, ..f.clone() } } else { f.clone() }).collect()))
-    }
-    /// The permanents that fit, those of the person's own too if the card allows them (`allowed`) and there is anything else.
+    /// The permanents that the card allows as a target, the person's own last.
     fn all_targets(&self, f: &Filter, c: &Ctx, ok: impl Fn(&Game, usize) -> bool) -> Vec<usize> {
-        let of = |f: &Filter| (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id) && ok(self, i)).collect::<Vec<_>>();
-        let few = of(f);
-        if few.is_empty() { return few }
-        let mut all = few;
-        if let std::borrow::Cow::Owned(f) = self.allowed(f, c.src.card) { for i in of(&f) { if !all.contains(&i) { all.push(i) } } }
-        all
+        let mut v: Vec<usize> = (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id) && ok(self, i)).collect();
+        v.sort_by_key(|&i| self.bf[i].ctrl == c.ctrl);
+        v
     }
     /// What the pilot would do with n damage divided as p likes among creatures (and players, if `any`).
     fn division(&self, p: u8, n: i32, any: bool, c: &Ctx) -> Vec<(Target, i32)> {
@@ -563,15 +551,16 @@ impl Game {
         if self.depth == 0 { if let Some(h) = &mut self.human { h.aimed.clear() } }
     }
     /// The permanents an effect is about; the target of the person's own is asked for (`title`), once for all effects of a spell.
-    pub fn aim_perms(&mut self, title: &str, to: &Sel, c: &Ctx) -> Vec<u32> {
-        let (Sel::Target(f) | Sel::Defending(f)) = to else { return self.sel_perms(to, c) };
-        if self.over || !self.is_human(c.ctrl) { return self.sel_perms(to, c) }
+    /// `harm`: see `sel_perms`.
+    pub fn aim_perms(&mut self, harm: Option<i32>, title: &str, to: &Sel, c: &Ctx) -> Vec<u32> {
+        let (Sel::Target(f) | Sel::Defending(f)) = to else { return self.sel_perms(harm, to, c) };
+        if self.over || !self.is_human(c.ctrl) { return self.sel_perms(harm, to, c) }
         // (one chosen before it was cast: the piece of a combo)
         if let Some(i) = self.force.and_then(|t| self.idx(t)).filter(|&i| self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id)) { return vec![self.bf[i].id] }
         let key = format!("{to:?}");
         if let Some(x) = self.human.as_ref().and_then(|h| h.aimed.iter().find(|x| x.0 == c.src.card && x.1 == key)) { return vec![x.2] }
         let of = |g: &Game| g.all_targets(f, c, |g, i| matches!(to, Sel::Target(_)) || g.bf[i].ctrl == c.that);
-        let Some(i) = self.choose_perm(c.ctrl, title, Some(c.src.card), false, of, |g| g.sel_perms(to, c).first().and_then(|&id| g.idx(id))) else { return vec![] };
+        let Some(i) = self.choose_perm(c.ctrl, title, Some(c.src.card), false, of, |g| g.sel_perms(harm, to, c).first().and_then(|&id| g.idx(id))) else { return vec![] };
         let id = self.bf[i].id;
         if let Some(h) = &mut self.human { h.aimed.push((c.src.card, key, id)) }
         vec![id]
@@ -890,7 +879,8 @@ impl Game {
             if let Some(i) = self.send_home.take().and_then(|id| self.idx(id)) { return Some(i) }
         }
         if !self.is_human(c.ctrl) || self.force.is_some() { return self.pick_removal_target(to, how, c) }
-        self.choose_perm(c.ctrl, how_title(how), Some(c.src.card), false, |g| g.removal_targets(to, c), |g| g.pick_removal_target(to, how, c))
+        let may = matches!(to, Sel::Target(_)) && c.src.id != 0 && self.optional(c, how_verb(how));
+        self.choose_perm(c.ctrl, how_title(how), Some(c.src.card), may, |g| g.removal_targets(to, c), |g| g.pick_removal_target(to, how, c))
     }
     /// What the rules allow as the target.
     fn removal_targets(&self, to: &Sel, c: &Ctx) -> Vec<usize> {
@@ -911,9 +901,11 @@ impl Game {
             _ => vec![],
         }.into_iter().map(Target::Perm));
         if of.is_empty() { return None }
-        let o: Vec<Pick> = of.iter().map(|t| match t { Target::Player(q) => Pick::Player(*q), Target::Perm(i) => Pick::Perm(self.bf[*i].id) }).collect();
-        let k = self.choose(c.ctrl, &format!("Deal {n} damage to which target?"), Some(c.src.card), &o, |g| g.pick_damage_target(to, n, dt, c).and_then(|t| of.iter().position(|x| *x == t)).unwrap_or(0));
-        Some(of[k])
+        let mut o: Vec<Pick> = of.iter().map(|t| match t { Target::Player(q) => Pick::Player(*q), Target::Perm(i) => Pick::Perm(self.bf[*i].id) }).collect();
+        if matches!(to, Sel::Target(_)) && c.src.id != 0 && self.optional(c, "damage") { o.push(Pick::Text("None".into())) }
+        let none = o.len() - 1;
+        let k = self.choose(c.ctrl, &format!("Deal {n} damage to which target?"), Some(c.src.card), &o, |g| g.pick_damage_target(to, n, dt, c).and_then(|t| of.iter().position(|x| *x == t)).unwrap_or(if none == of.len() { none } else { 0 }));
+        of.get(k).copied()
     }
     /// p discards n cards of its choice.
     /// Each of these players discards n cards at once: the person chooses before it sees what the others discard. How many cards it were.
@@ -1450,6 +1442,16 @@ pub fn cost_text(c: &Cost) -> String {
     if c.g > 0 { s += &format!("{{{}}}", c.g) }
     for k in 0..5 { for _ in 0..c.c[k] { s += ["{W}", "{U}", "{B}", "{R}", "{G}"][k] } }
     if s.is_empty() { "{0}".into() } else { s }
+}
+/// The verb in the card's text.
+fn how_verb(h: How) -> &'static str {
+    match h {
+        How::Destroy => "destroy",
+        How::Exile | How::ExileUntil => "exile",
+        How::Bounce => "return",
+        How::Sacrifice => "sacrifice",
+        How::Warp | How::TopOrBottom | How::Bottom | How::Third => "put",
+    }
 }
 pub fn how_words(h: How) -> &'static str {
     match h {

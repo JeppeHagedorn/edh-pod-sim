@@ -351,7 +351,7 @@ impl Game {
                 self.add_counters(i, 1);
             },
             Fx::Borrow { f } => {
-                let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != me && self.side(i) != me && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
+                let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| (self.is_human(me) || self.bf[i].ctrl != me && self.side(i) != me) && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
                     .map(|i| (-self.creature_value(i) - self.bf[i].p as f32, self.bf[i].id)).collect();
                 all.sort_by(|a, b| a.0.total_cmp(&b.0));
                 if !self.is_human(me) { all.truncate(5) }

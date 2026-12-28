@@ -203,6 +203,10 @@ pub struct F {
     /// blocking / attacking you or a planeswalker of yours (what asks)
     pub blocking: bool,
     pub at_you: bool,
+    /// worth aiming something bad at (`Game::unwanted`): whom it works for counts, not who controls it. For a person it says nothing: it may aim at anything
+    pub foe: bool,
+    /// its own, as far as the pilot is concerned; a person may help anybody
+    pub ours: bool,
     // --- vren
     /// it entered this turn / its mana value is at most the number of cards in its controller's graveyard
     pub fresh: bool,
@@ -229,8 +233,10 @@ impl TryFrom<String> for Filter {
     }
 }
 impl Filter {
-    /// The same, whoever controls it: "opp" is written where a pilot would never choose its own.
-    pub fn anyones(&self) -> Filter { Filter(self.0.iter().map(|f| F { who: Who::Any, ..f.clone() }).collect()) }
+    /// The same, whoever controls it.
+    pub fn anyones(&self) -> Filter { Filter(self.0.iter().map(|f| F { who: Who::Any, foe: false, ours: false, ..f.clone() }).collect()) }
+    /// It says nothing about whose it is.
+    pub fn wide(&self) -> bool { self.0.iter().all(|f| f.who == Who::Any) }
     /// With the X of "mv<=x" filled in.
     pub fn at(&self, x: i32) -> std::borrow::Cow<'_, Filter> {
         if !self.0.iter().any(|f| f.mv_x) { return std::borrow::Cow::Borrowed(self) }
@@ -285,6 +291,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             // --- kastral
             "blocking" => f.blocking = true,
             "at_you" => f.at_you = true,
+            "foe" => f.foe = true,
+            "ours" => f.ours = true,
             // --- vren
             "fresh" => f.fresh = true,
             "drowns" => f.drowns = true,

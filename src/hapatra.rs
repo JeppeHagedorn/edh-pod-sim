@@ -405,7 +405,7 @@ impl Game {
             Fx::Poison { n, who } => for q in self.players(who, c) { self.poison(q, *n) }
             Fx::DrainOne { n } => {
                 let n = self.num(n, c);
-                let (of, title) = (self.open_players(me, false), self.titled(me, || format!("Which opponent loses {n} life?")));
+                let (of, title) = (self.open_players(me, self.is_human(me)), self.titled(me, || format!("Which player loses {n} life?")));
                 let Some(q) = self.choose_player(me, &title, Some(c.src.card), &of, |g| g.drain_target(me, n)) else { return };
                 self.pl[q as usize].life -= n;
                 self.gain(me, n);
@@ -504,7 +504,7 @@ impl Game {
                     opt.extend(mine.iter().copied().filter(|&x| { let m = &self.bf[self.idx(x).unwrap()]; m.counters < 0 && self.def(m.card).r.mana.is_empty() }).last());
                     for x in mine.iter().rev().take(2) { if !opt.contains(x) { opt.push(*x) } }
                 }
-                let opt = self.or_all(me, opt, |i| mine.contains(&self.bf[i].id));
+                let opt = self.or_all(me, opt, |i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me) && !c.used.contains(&self.bf[i].id) && self.fits_at(f, i, me, c.src.id));
                 let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(opt[k]) { g.add_counters(i, 1) };
                 if opt.is_empty() { return }
                 let k = self.ask_each(me, "Put a +1/+1 counter on which creature?", Some(c.src.card), opt.len(), |_, k| Pick::Perm(opt[k]), go);

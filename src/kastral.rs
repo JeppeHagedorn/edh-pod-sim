@@ -115,7 +115,7 @@ impl Game {
     pub(super) fn escalates(&self, p: u8, card: CardId, x: i32) -> bool {
         let v = self.card_view(card, p);
         self.tappers(p, creature(), 0).len() + 1 >= x.count_ones() as usize && self.def(card).r.spree.iter().enumerate().filter(|(k, _)| x >> k & 1 == 1).all(|(_, m)| match m.fx.first() {
-            Some(Fx::Remove { to: Sel::Target(f), .. }) => (0..self.bf.len()).any(|i| self.targetable_as(i, p, Some((v.colors, v.types))) && self.fits_at(f, i, p, 0)),
+            Some(Fx::Remove { to: Sel::Target(f), .. }) => (0..self.bf.len()).any(|i| self.targetable_as(i, p, Some((v.colors, v.types))) && self.fits_at(f, i, p, 0) && (self.is_human(p) || !f.wide() || self.unwanted(i, p))),
             _ => true,
         })
     }

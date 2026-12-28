@@ -217,4 +217,47 @@ impl Game {
         if !self.opps(p).into_iter().any(|q| self.deck(q).recursion > 0.0 || self.deck(q).looper || self.noter(q)) { return None }
         Some(self.grave_prey(p).map_or(0.0, |x| x.0))
     }
+    /// q's instants that destroy or exile its own permanent `id`, which somebody is about to take for good.
+    pub(crate) fn deniers(&self, q: u8, id: u32) -> Vec<Action> {
+        let Some(i) = self.idx(id) else { return vec![] };
+        let takes = |c: CardId| {
+            let d = self.def(c);
+            let x = self.ctx(q, self.card_view(c, q));
+            d.types & INSTANT != 0 && matches!(d.r.spell.first(), Some(Fx::Remove { how: how @ (How::Destroy | How::Exile), to: Sel::Target(f) }) if self.targetable_as(i, q, Some((d.colors, d.types))) && self.takes_own(f, i, *how, &x))
+        };
+        let h = &self.pl[q as usize].hand;
+        let all: Vec<Action> = (0..h.len()).filter(|&k| takes(h[k])).map(|k| Action::Cast(From::Hand(k), 0)).collect();
+        if all.is_empty() { return all }
+        let mut g = self.shallow();
+        g.aim = Some(id);
+        all.into_iter().filter(|&a| g.legal(q, a)).collect()
+    }
+    /// The best of them, if q is better off with it than after the theft (`take`).
+    pub(crate) fn denial(&self, q: u8, id: u32, take: &dyn Fn(&mut Game)) -> Option<Action> {
+        if self.perm_value(self.idx(id)?) < 5.0 { return None }
+        let all = self.deniers(q, id);
+        if all.is_empty() { return None }
+        let w = self.weights(q);
+        let after = |a: Option<Action>| {
+            let mut g = self.probe();
+            if let Some(a) = a { g.aim = Some(id); g.act(q, a); g.aim = None }
+            if g.idx(id).is_some() { take(&mut g) }
+            g.settle();
+            g.score(q, &w)
+        };
+        let least = after(None) + 0.5;
+        all.into_iter().map(|a| (after(Some(a)), a)).filter(|x| x.0 > least).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+    }
+    /// Somebody is about to take permanent `id` of q's for good: rather than that q removes it.
+    pub(crate) fn denies(&mut self, q: u8, id: u32, take: &dyn Fn(&mut Game)) {
+        if self.depth > 0 || self.is_human(q) || self.split_second() { return }
+        let Some(a) = self.denial(q, id, take) else { return };
+        say!(self, "  {} responds:", self.name(q));
+        self.deny(q, id, a);
+    }
+    pub(crate) fn deny(&mut self, q: u8, id: u32, a: Action) {
+        self.aim = Some(id);
+        self.act(q, a);
+        self.aim = None;
+    }
 }

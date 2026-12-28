@@ -86,7 +86,7 @@ impl Game {
         if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
         if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) && (x < r.pick_one.len() as i32 || r.last_if.as_ref().is_none_or(|k| self.cond(k, &self.ctx(p, self.card_view(card, p))))) }
-        if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0)) }
+        if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0) && (self.is_human(p) || !f.wide() || self.unwanted(i, p))) }
         if x == 0 && r.blight_cost > 0 && !self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0) { return false }
         if r.sac_x { return x >= 0 && self.creatures_of(p).len() >= x as usize }
         let (1, Some(k)) = (x, &r.other) else { return true };
@@ -211,13 +211,14 @@ impl Game {
                 let bit = sub_bit(sub);
                 let ids = match to {
                     Sel::Defending(f) => self.blockers(me, c.src.id, f, i32::MAX, Some(c.that)),
-                    Sel::Target(f) if f.0.iter().any(|f| f.who == Who::You) => {
-                        let mut v: Vec<(i32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].subs & bit == 0 && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id) && self.can_attack(&self.bf[i])).map(|i| (-self.bf[i].p, self.bf[i].id)).collect();
+                    // (what isn't meant to keep it from blocking is for its own attackers)
+                    Sel::Target(f) if sub != "Coward" => {
+                        let mut v: Vec<(i32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].subs & bit == 0 && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id) && self.can_attack(&self.bf[i])).map(|i| (-self.bf[i].p, self.bf[i].id)).collect();
                         v.sort();
-                        v.into_iter().map(|x| x.1).collect()
+                        self.or_all(me, v.into_iter().map(|x| x.1).collect(), |i| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
                     }
-                    Sel::Target(f) => self.blockers(me, c.src.id, f, i32::MAX, None),
-                    _ => self.sel_perms(to, c),
+                    Sel::Target(f) => self.or_all(me, self.blockers(me, c.src.id, f, i32::MAX, None), |i| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id)),
+                    _ => self.sel_perms(None, to, c),
                 };
                 let title = self.titled(me, || format!("Which creature becomes a {sub}?"));
                 let k = self.ask_by(me, &title, Some(c.src.card), ids.len(), |_, k| Pick::Perm(ids[k]), |g| g.best_for_attack(me, ids.len().min(5), |g, k| g.set_type(ids[k], sub, *lasting)));
@@ -231,7 +232,7 @@ impl Game {
             Fx::NoBlock { f } => self.no_block.push(f),
             Fx::CantBlock { f, max } => {
                 let max = self.num(max, c);
-                let ids = self.blockers(me, c.src.id, f, max, None);
+                let ids = self.or_all(me, self.blockers(me, c.src.id, f, max, None), |i| self.bf[i].p <= max && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id));
                 let k = self.ask_by(me, "Which creature can't block this turn?", Some(c.src.card), ids.len(), |_, k| Pick::Perm(ids[k]), |g| g.best_for_attack(me, ids.len().min(5), |g, k| if let Some(i) = g.idx(ids[k]) { g.bf[i].tkw |= CANT_BLOCK }));
                 let Some(i) = ids.get(k).and_then(|&x| self.idx(x)) else { return };
                 say!(self, "    {} ({}) can't block", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -346,7 +347,7 @@ impl Game {
                     if *goad { g.bf[i].goaded |= 1 << me }
                 };
                 let Sel::Target(f) = to else {
-                    let ids = self.sel_perms(to, c);
+                    let ids = self.sel_perms(None, to, c);
                     return go(self, &ids);
                 };
                 // our best attackers, or an opponent's strongest creatures (for the goading)
@@ -365,10 +366,10 @@ impl Game {
                 if let Some(i) = self.targeted(i, me) { let id = self.bf[i].id; go(self, &[id]) }
             }
             Fx::DoublePower => {
-                let mine = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0 && g.targetable(i, me)).collect::<Vec<_>>();
+                let mine = |g: &Game| (0..g.bf.len()).filter(|&i| (g.bf[i].ctrl == me || g.is_human(me)) && g.bf[i].types & CREATURE != 0 && g.targetable(i, me)).collect::<Vec<_>>();
                 let best = self.choose_perm(me, "Double the power of which creature?", Some(c.src.card), false, mine, |g| mine(g).into_iter().max_by_key(|&i| {
                     let m = &g.bf[i];
-                    (m.attacking.is_some() || g.can_attack(m), !m.blocked || m.kw & TRAMPLE != 0, m.p * if m.kw & DOUBLE != 0 { 2 } else { 1 })
+                    (m.ctrl == me, m.attacking.is_some() || g.can_attack(m), !m.blocked || m.kw & TRAMPLE != 0, m.p * if m.kw & DOUBLE != 0 { 2 } else { 1 })
                 }));
                 if let Some(i) = best {
                     say!(self, "    {} has power {}", self.def(self.bf[i].card).name, 2 * self.bf[i].p);

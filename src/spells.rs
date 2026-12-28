@@ -265,7 +265,6 @@ impl Game {
             None => self.pick_damage_target(to, self.num(n?, &c), false, &c).map(|t| match t { Target::Player(q) => PLAYER | q as u32, Target::Perm(i) => self.bf[i].id }),
         }?;
         let first = s.target.unwrap_or(first);
-        // whose it is doesn't matter: the filters say "opp" where the pilot would never choose its own
         let mut out = match to {
             Sel::Target(f) => others(f, first),
             _ => others(&"creature | planeswalker".to_string().try_into().unwrap(), first),
@@ -577,14 +576,14 @@ impl Game {
             }
             Fx::BasePt { pt } => {
                 // the creature that gains most, first among those that attack or still can
-                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0 && g.bf[i].tset == [0, 0]).collect::<Vec<_>>();
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| (g.bf[i].ctrl == me || g.is_human(me) && g.targetable(i, me)) && g.bf[i].types & CREATURE != 0 && g.bf[i].tset == [0, 0]).collect::<Vec<_>>();
                 let title = self.titled(me, || format!("Which creature becomes {}/{}?", pt[0], pt[1]));
                 let best = self.choose_perm(me, &title, Some(c.src.card), false, of, |g| {
                     let main = g.active == me && g.phase == Phase::Main1;
                     of(g).into_iter().max_by_key(|&i| {
                         let (m, b) = (&g.bf[i], g.base_pt(i));
                         let gain = pt[0] - b[0];
-                        (gain > 0, m.attacking.is_some() || (main && g.can_attack(m)), gain, g.bf[i].kw & (FLYING | TRAMPLE | UNBLOCKABLE) != 0)
+                        (m.ctrl == me, gain > 0, m.attacking.is_some() || (main && g.can_attack(m)), gain, g.bf[i].kw & (FLYING | TRAMPLE | UNBLOCKABLE) != 0)
                     })
                 });
                 let Some(i) = best else { return };
@@ -703,11 +702,10 @@ impl Game {
                 go(self, k);
             }
             Fx::RemoveMany { how, f, n } => {
-                let f = if self.is_human(me) { self.allowed(f, c.src.card) } else { std::borrow::Cow::Borrowed(f) };
                 let w = self.weights(me);
-                let mut all: Vec<(bool, f32, u32)> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(&f, &self.view(i), me, c.src.id)).map(|i| {
-                    let (mine, v) = (self.bf[i].ctrl == me, self.perm_value(i));
-                    (mine, if mine { v } else { -(w[self.bf[i].ctrl as usize] + 0.15) * v }, self.bf[i].id)
+                let mut all: Vec<(bool, f32, u32)> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(f, &self.view(i), me, c.src.id)).map(|i| {
+                    let mine = !self.unwanted(i, me);
+                    (mine, if mine { self.perm_value(i) } else { -self.riddance(i, me, &w) }, self.bf[i].id)
                 }).collect();
                 all.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
                 let mut ids = vec![];

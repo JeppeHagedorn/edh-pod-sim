@@ -134,6 +134,7 @@ mod together;
 mod repairs;
 mod rules;
 mod minor;
+mod removal;
 mod second;
 mod lightpaws;
 mod alexios;
