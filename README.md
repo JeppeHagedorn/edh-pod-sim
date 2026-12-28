@@ -1,7 +1,7 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-Eight precons and seventeen decks built by hand.
+Eight precons and eighteen decks built by hand.
 
 | slug | commander | win % |
 |---|---|---|
@@ -30,16 +30,17 @@ Eight precons and seventeen decks built by hand.
 | `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.5 ± 2.2 |
 | `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
 | `xyris` | Xyris, the Writhing Storm (wheels; what the others draw becomes Snakes) | 30.3 ± 2.4 |
+| `ivy` | Ivy, Gleeful Spellthief (spells aimed at others are copied for her; mutate) | 22.4 ± 2.0 |
 
 Win rates: 20,016 games in 1,668 random pods of the first 24 decks, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
-Xyris is newer: 2,000 games in 200 random pods with the others, which weren't measured again with it.
+Xyris and Ivy are newer: 2,000 games each in 200 random pods with the others (Ivy's with Xyris among them), which weren't measured again with them.
 Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The Regalia; no Farewell): about 23% on a smaller sample. Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Ivy in 2 or 3, Sidisi 3 at most, Alexios and Brago 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -49,10 +50,11 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 | `vren` | | 52.9 ± 1.7 | 37.2 ± 1.7 | 4 |
 | `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
+| `ivy` | 26.1 ± 2.4 | 25.6 ± 2.7 | | 3 |
 
 The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2, except their own.
 
-Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
+Win % in 3,000 games or a few more in each field (Ivy: 1,000), against every three of its decks equally often, seats rotated (`--try`).
 
 | bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
 |---|---|---|---|---|---|
@@ -69,6 +71,7 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 2 Battlecruiser | `gisa` | 11.5 ± 1.7 | turn 8 / 9 | 14 | precon |
 | 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 32 | the owner's word; fast attacks, extra combats; close to 4 by strength |
 | 3 Clash | `wort` | 26.9 ± 2.2 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
+| 3 Clash | `ivy` | 25.6 ± 2.7 | turn 6 / 8 | 22 | the owner's word leaves 2 or 3; no Game Changer; an even share in both (26% in 2), 3 by a hair |
 | 3 Clash | `satya` | 19.9 ± 2.0 | turn 7 / 8 | 19 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
 | 3 Clash | `loki` | 17.8 ± 1.9 | turn 9 / 14 | 12 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
 | 3 Clash | `alena` | 15.5 ± 1.8 | turn 7 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
@@ -82,7 +85,7 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 35 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
 | 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 19 | the owner's word; huge spells for free; Savage Beating again and again |
 
-Inside the bracket: 3,000 games each, seats rotated (Xyris 1,120, and the others without him). Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
+Inside the bracket: 3,000 games each, seats rotated (Xyris 1,120, Ivy 1,040, and the others without them). Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
 Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago, Vren and Hapatra win late or all at once (Vren needs opponents with creatures), so their median turn says little about how a game with them feels;
 and nobody answers anything when nobody is in the way.
 ```
@@ -158,7 +161,7 @@ python3 tools/tune_values.py gisa # tries other values for the deck's engine car
 
 ## What the engine leaves out
 - No real stack: a spell can be countered once, then resolves; triggers resolve in order. Targets are picked on
-  resolution. Protective instants can answer targeting, sweepers and combat.
+  resolution, or as a spell is cast where something looks at them then (Loki, Zada, Ivy). Protective instants can answer targeting, sweepers and combat.
 - No politics or deals.
 
 ## Mulligans

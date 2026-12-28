@@ -242,6 +242,28 @@
     "half_out_by": null
    }
   },
+  "ivy": {
+   "alone": {
+    "games": 200,
+    "win": 99.0,
+    "win_turn": 8,
+    "won_by": { "5": 0.0, "6": 8.0, "7": 32.0, "8": 69.0, "10": 95.0 },
+    "first_out": 6,
+    "takes_one": 100.0,
+    "out_by": { "5": 19.0, "6": 60.5, "7": 86.5, "8": 97.5, "10": 99.0 },
+    "half_out_by": 6
+   },
+   "field": {
+    "games": 480,
+    "win": 21.5,
+    "win_turn": 9,
+    "won_by": { "5": 0.0, "6": 1.9, "7": 5.6, "8": 10.2, "10": 17.5 },
+    "first_out": 7,
+    "takes_one": 37.7,
+    "out_by": { "5": 7.1, "6": 18.1, "7": 25.8, "8": 30.4, "10": 36.0 },
+    "half_out_by": null
+   }
+  },
   "kastral": {
    "alone": {
     "games": 200,
@@ -642,6 +664,10 @@
   "xyris": {
    "4": { "games": 1120, "win": 17.4, "field": "alexios,brago,hapatra,lightpaws,magar,shigeki,vren" },
    "3": { "games": 1040, "win": 42.3, "field": "alena,gornog,irenicus,loki,satya,wort" }
+  },
+  "ivy": {
+   "2": { "games": 1320, "win": 26.1, "field": "borg,ghalta,giada,gisa,hermes,kastral,lathliss,sai,sephiroth,sidisi,zaffai" },
+   "3": { "games": 1040, "win": 25.6, "field": "alena,gornog,irenicus,loki,satya,wort" }
   }
  }
 }

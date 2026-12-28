@@ -1,8 +1,8 @@
 {
  "name": "Ivy",
  "commander": "Ivy, Gleeful Spellthief",
- "bracket": 2,
- "bracket_why": "to be measured",
+ "bracket": 3,
+ "bracket_why": "No Game Changer, no fast mana and no combo of two cards: the rules allow any bracket, and its owner expects 2 or 3. It wins an even share in both, 25.6% among the decks of bracket 3 and 26.1% among those of bracket 2, a difference within the noise; 3 is the nearer one by a hair, and 2 would do as well. With nobody in the way the first opponent is out in turn 6, and it wins in turn 8.",
  "tribe": "",
  "cards": {
   "Alchemist's Refuge": 1,

@@ -558,6 +558,25 @@
     (190); howling mines worth nothing before he is there -1.3 +- 2.4 (780); Shared Animosity and Beastmaster Ascension judged with the attack -0.1 +- 1.4 (800); danger counted 40% less +0.1 +- 1.2 (780); haste for him judged with the attack
     3 lost, 0 won (780); no later than round 5 for `comes_late` nothing; the Tutor at every end step -0.1 +- 1.0.
   - Not played: Arcane Denial's cards aren't counted when it decides whether to counter; Kindred Discovery always names Snake. No two-card combo (Commander Spellbook knows none; Xyris + a wheel + Purphoros, Impact Tremors or Witty Roastmaster are three).
+- Ivy (`src/ivy.rs`, tests in `src/tests/ivy.rs`; what has to be looked for goes by `any.ivy`; the two sideboard cards are tested through `src/tests/ivy_side.json`):
+  - Whoever has such a card in the deck, and every person once an Ivy or a Precursor Golem is on the table, chooses a spell's one target as it is cast (`aims_first`: `Action::At`, with `ivy_options` for a pilot; `HALF` and X as before). What
+    a spell costs then depends on the target (`aimed_less`, `Game::aim_at` while a play is only judged). Other pilots' targets are fixed by `declare` for their real spells, not in their trials: they don't reckon with Ivy.
+    `on_aim` (right after the cast triggers) emits `Ev::Aimed` (a spell was cast with this target; `amount` 1: its only one) and `Ev::Marked` (it became a target, copies too), and notes who will copy it; `echo` makes the copies once those triggers have
+    resolved, before the spell and even if it was countered. A new targeted effect that Ivy should copy belongs in `clause` (loki.rs) and, if it is harmful, in `hurts`. `two_targets`: no copy (Echocasting Symposium). `aim_free`: rebound and paradigm.
+  - Mutate: `Action::At(from, MUTATE, creature)`. A merged permanent has `Perm::pile` (its cards and tokens, the top one first), and `Perm::card` is a number beyond the database: `Game::piles` says what card that is, everything of the topmost with the
+    abilities of all (`Card::merged`; the numbers belong to the game, so they don't depend on others). `def` and `hot` know such numbers, `db.cards[..]` doesn't: never index it with a permanent's card. `Perm::real` is the card itself (instead of
+    `orig.unwrap_or(card)`), `Perm::cards` all of them; what moves a permanent's card somewhere has to move all (`put_pile`, `flicker`, exile until something leaves). `Game::face` is the card to show: whatever goes to the page.
+    Token copies of a merged permanent simply have its number. The new rule of a creature card has to be named in `Card::merged`, or it is lost underneath.
+  - The legend rule goes by name for merged permanents; `Perm::common` (isn't legendary) is copied along; `many_legends`: Hall of Echoes. A pilot puts the bigger creature on top (`mutate_onto` tries both): then the pile isn't legendary and every copy stays.
+  - A crowd of Golems: a spell is copied at most `MANY` times for them, and nobody gets more than 150 permanents from copies (a kicked Rite of Replication with three Precursor Golems took minutes).
+  - Strength: 22.4 +- 2.0% in 200 random pods x 10 games, 21.5% in the common field (480), 26.1 +- 2.4% among the decks of bracket 2, 25.6 +- 2.7% of bracket 3.
+  - Kept, as plainly right (`body_first`, paired, 95%): Ivy is cast before a spell that she could copy if there is the mana for both, and another creature before a spell that would only go to her: +0.5 +- 1.8 (600 games, 15 won, 12 lost);
+    the second half alone before that +1.4 +- 1.4 (500). Spells on one's own creatures are judged together with the attack (without: -2.2 +- 3.3 on 500).
+  - Tried and dropped (500 paired games each): spells wait for her as long as she could come this turn or the next -0.6 +- 3.0; a spell for her alone counts for less while there is nobody else to aim at +0.4 +- 2.0; `voltron`, as Light-Paws has it,
+    -12.0 +- 4.4 (probably since everybody then counts her damage towards 21; not looked into); only its parts, for her own player: how fast she kills -0.4 +- 2.5 (weight 8) and +0.8 +- 2.0 (3), how safe she is -0.4 +- 2.1; Ivy worth 6 more
+    in blocks and attacks +0.3 +- 1.0 (600). (All but the last, and the +1.4 and -2.2 above, were taken while Wild Growth and Utopia Sprawl were never cast with Ivy out: repaired since.)
+  - Not exact: what `podsim cards ivy` lists. Abilities that an Aura gives are the Aura's. Only the uppermost card of a merged permanent is suspended, championed or put away by the few effects that do that with one card. An effect that makes a permanent a
+    copy for a turn (Hall of Echoes, a manifested card) can't be mutated onto. Bridgeworks Battle chooses its targets as it resolves, so nothing sees them.
 - Vren and Sephiroth reviewed card by card, then repaired:
   - Hidden hands: an effect that takes cards from a hand goes through `discard`, `discard_these` or `unseen`; `Player::masked` then keeps what they really were out of everybody else's score. What counts cards "seen" must not look at
     `gone` or `m.orig` directly (face-down cards). Windfall and wheels depended on hidden cards before.
