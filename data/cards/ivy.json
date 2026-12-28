@@ -5,7 +5,7 @@
 },
 "cards": {
 "Ivy, Gleeful Spellthief": {"echoes": true, "value": 4, "play": "copies nothing harmful for herself, and of other players' spells only what makes her player's position better"},
-"Alchemist's Refuge": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{G}{U}", "tap": true, "do": [{"do": "flash_turn"}]}]},
+"Alchemist's Refuge": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{G}{U}", "tap": true, "do": [{"do": "flash_turn"}]}], "play": "the pilot never uses the ability (a person can)"},
 "Hall of Echoes": {"overrun": true, "mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{5}", "do": [{"do": "echo_hall"}]}]},
 "Cold-Eyed Selkie": {"trig": [{"on": "hit_self", "do": [{"do": "draw", "n": "amount"}]}], "value": 1.5},
 "Errant, Street Artist": {"kw": "haste cant_attack", "act": [{"cost": "{1}{U}", "tap": true, "do": [{"do": "copy_uncast"}]}], "value": 1.5, "note": "copies only the copies made by Ivy or Precursor Golem, right after they have resolved"},
@@ -55,7 +55,7 @@
 "Hunter's Insight": {"trick": true, "needs": "#creature you >= 1", "spell": [{"do": "aim_trick", "f": "creature you", "fx": [{"do": "insight"}]}], "value": 2, "note": "damage to planeswalkers doesn't count"},
 "Overprotect": {"trick": true, "protect": "hexproof indestructible trample", "protect_f": "creature you", "protect_do": [{"do": "pump", "p": 3, "t": 3, "to": "it"}], "needs": "#creature you >= 1", "spell": [{"do": "aim_trick", "f": "creature you", "fx": [{"do": "pump", "p": 3, "t": 3, "kw": "trample hexproof indestructible", "to": "it"}]}], "value": 1.8},
 "Shore Up": {"trick": true, "protect": "hexproof", "protect_f": "creature you", "protect_do": [{"do": "pump", "p": 1, "t": 1, "to": "it"}, {"do": "untap", "to": "it"}], "needs": "#creature you >= 1", "spell": [{"do": "aim_trick", "f": "creature you", "fx": [{"do": "pump", "p": 1, "t": 1, "kw": "hexproof", "to": "it"}, {"do": "untap", "to": "it"}]}], "value": 1.7},
-"Quandrix Charm": {"spell": [{"do": "counter", "f": "any", "answer": true, "unless": 2}], "or_modes": [[{"do": "remove", "how": "destroy", "to": "enchantment opp"}], [{"do": "aim_trick", "f": "creature", "fx": [{"do": "base_pt", "pt": [5, 5]}]}]], "value": 1.6, "play": "counters only when the spell's controller can't pay"},
+"Quandrix Charm": {"spell": [{"do": "counter", "f": "any", "answer": true, "unless": 2}], "or_modes": [[{"do": "remove", "how": "destroy", "to": "enchantment opp"}], [{"do": "aim_trick", "f": "creature", "fx": [{"do": "base_pt", "pt": [5, 5], "it": true}]}]], "value": 1.6, "play": "counters only when the spell's controller can't pay"},
 "Scale the Heights": {"spell": [{"do": "aim_trick", "f": "creature", "may": true, "fx": [{"do": "counters", "to": "it"}]}, {"do": "life", "n": 2}, {"do": "extra_land"}, {"do": "draw"}], "value": 1.5},
 "Echocasting Symposium": {"two_targets": true, "paradigm": true, "needs": "#creature you >= 1", "spell": [{"do": "aim_trick", "f": "creature you", "fx": [{"do": "copy_token", "of": "it"}]}], "value": 4, "play": "the token always goes to its own player"},
 "Multiversal Recruitment": {"flashback": "{5}{U}{U}", "needs": "#creature you >= 1", "spell": [{"do": "aim_trick", "f": "creature you", "fx": [{"do": "copy_token", "of": "it", "common": true}]}], "value": 3},

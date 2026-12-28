@@ -409,7 +409,16 @@ impl Game {
         let theirs = |i: usize| w[self.bf[i].ctrl as usize] + 0.15;
         let creature = |i: usize| self.bf[i].types & CREATURE != 0;
         if self.hurts(card, x) {
-            take(3, &|i| (self.side(i) != p).then(|| theirs(i) * self.perm_value(i)));
+            // (what lies on one's own creature is worth what the creature is without it)
+            let binds = |i: usize| {
+                let Some(j) = self.idx(self.bf[i].attached).filter(|&j| self.bf[i].attached != 0 && self.bf[j].ctrl == p && self.bf[j].types & CREATURE != 0) else { return 0.0 };
+                let id = self.bf[j].id;
+                let mut g = self.shallow();
+                g.bf.remove(i);
+                g.refresh();
+                (g.idx(id).map_or(0.0, |k| g.creature_value(k)) - self.creature_value(j)).max(0.0)
+            };
+            take(3, &|i| (self.side(i) != p).then(|| theirs(i) * self.perm_value(i) + binds(i)));
             return Some(out);
         }
         // what a copy is made of, whose activated abilities stop, who changes sides, what dies with its toughness at 0
@@ -418,6 +427,7 @@ impl Game {
             if q.takes { take(2, &|i| (self.side(i) != p && creature(i)).then(|| (1.0 + theirs(i)) * self.creature_value(i))) }
             if q.mutes { take(1, &|i| (self.bf[i].ctrl != p && creature(i) && (!self.acts(&self.bf[i]).is_empty() || self.mana_at(i) > 0)).then(|| theirs(i) * self.creature_value(i))) }
         }
+        if inner(&|f| matches!(f, Fx::BasePt { pt, .. } if pt[0] < 7)) { take(1, &|i| (self.bf[i].ctrl != p && creature(i) && self.bf[i].base[0] > 6).then(|| theirs(i) * self.creature_value(i))) }
         if inner(&|f| matches!(f, Fx::Twist)) { take(1, &|i| (self.bf[i].ctrl != p && creature(i) && self.bf[i].p <= self.bf[i].dmg).then(|| theirs(i) * self.creature_value(i))) }
         let fight = self.bf.iter().any(|m| m.attacking.is_some());
         let in_it = |i: usize| self.bf[i].attacking.is_some() || self.bf[i].blocking;
@@ -460,7 +470,8 @@ impl Game {
         (self.force, self.lone, self.aura_to) = (None, None, None);
     }
     /// A protective instant for permanent `id`, cast and not countered: rather for another creature, if a copy then saves Ivy too. False: not known here.
-    pub(super) fn protect_both(&mut self, q: u8, card: CardId, id: u32) -> bool {
+    /// (`lives`: it wasn't countered.)
+    pub(crate) fn protect_both(&mut self, q: u8, card: CardId, id: u32, lives: bool) -> bool {
         let r = &self.def(card).r;
         if r.protect_all || r.protect_perms || self.def(card).types & PERMANENT != 0 { return false }
         let Some(x) = (0..=r.pick_one.len().max(r.or_modes.len()) as i32).find(|&x| self.lone_targets(q, card, x).is_some_and(|v| v.contains(&id)) && !self.hurts(card, x)) else { return false };
@@ -474,7 +485,7 @@ impl Game {
         if let Some(e) = e { self.echo(q, card, x, e) }
         self.stack.pop();
         if self.over { return true }
-        self.resolve_at(q, card, x, false, q, After::Graveyard, t);
+        if lives { self.resolve_at(q, card, x, false, q, After::Graveyard, t) }
         self.settle();
         (self.doom, self.hurt, self.sweep, self.by_spell, self.by_colors, self.src_of) = was;
         true
@@ -537,10 +548,133 @@ impl Game {
             (matches!(f, From::Hand(_)) && g.legal(p, Action::At(From::Hand(k), x, g.bf[i].id))).then_some((v, b))
         }).max_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
+    /// Before a spell for a creature: a permanent that does something whenever such a spell is cast (Vesuvan Duplimancy, Season of Growth, Ms. Marvel), if there is
+    /// the mana for both and that order is better.
+    pub(crate) fn watcher_first(&self, p: u8, a: Action, r: &[(f32, Action)]) -> Option<Action> {
+        let Action::At(f @ From::Hand(_), x, t) = a else { return None };
+        if self.depth > 0 { return None }
+        let card = self.from_card(p, f)?;
+        let watches = |c: CardId| self.def(c).types & PERMANENT != 0 && self.def(c).r.trig.iter().any(|t| t.on == Ev::Aimed && t.f.0.iter().any(|f| f.types & CREATURE != 0));
+        let w = self.weights(p);
+        let mut best = (0.3, None);
+        for b in r.iter().map(|x| x.1) {
+            let Action::Cast(h @ From::Hand(_), y) = b else { continue };
+            let Some(c) = self.from_card(p, h).filter(|&c| c != card && watches(c)) else { continue };
+            let both = |one: Action, then: CardId, how: &dyn Fn(usize) -> Action| {
+                let mut g = self.probe();
+                g.act(p, one);
+                g.settle();
+                let next = g.pl[p as usize].hand.iter().position(|&k| k == then).map(how).filter(|&n| !g.over && g.legal(p, n));
+                if let Some(n) = next { g.act(p, n); g.settle() }
+                (g.score(p, &w), next.is_some())
+            };
+            let first = both(b, card, &|k| Action::At(From::Hand(k), x, t));
+            if !first.1 { continue }
+            let last = both(a, c, &|k| Action::Cast(From::Hand(k), y));
+            if first.0 - last.0 > best.0 { best = (first.0 - last.0, Some(b)) }
+        }
+        best.1
+    }
+    /// Instants in p's hand that make one creature stronger, and that can be paid for.
+    fn pumps(&self, p: u8) -> Vec<usize> {
+        let more = |n: &Num| !matches!(n, Num::Lit(n) if *n <= 0);
+        let pump = |c: CardId| self.def(c).types & INSTANT != 0 && !self.hurts(c, 0) && self.modes_of(c, 0).iter().any(|f| match f {
+            Fx::AimTrick { fx, .. } => fx.iter().any(|f| matches!(f, Fx::Pump { p, .. } if more(p))),
+            Fx::Pump { p, to: Sel::Target(_), .. } => more(p),
+            _ => false,
+        });
+        let hand = &self.pl[p as usize].hand;
+        (0..hand.len()).filter(|&k| pump(hand[k]) && self.can_pay(p, &self.spell_cost(p, hand[k], From::Hand(k), 0), Some(&self.card_view(hand[k], p)), 0)).collect()
+    }
+    /// Players left, or too many if p isn't among them.
+    fn left_with(&self, p: u8) -> usize { if self.pl[p as usize].alive { self.pl.iter().filter(|q| q.alive).count() } else { 9 } }
+    /// The attack (this one, or all that can on one player) that kills somebody with the help of an instant cast after blocks, and the score after it.
+    pub(crate) fn pump_attack(&self, p: u8, first: &[(u32, u8)]) -> Option<(usize, f32, Vec<(u32, u8)>)> {
+        if self.depth > 1 || self.playout || self.bf.len() > 160 || self.pumps(p).is_empty() { return None }
+        let w = self.weights(p);
+        let mut tries = vec![first.to_vec()];
+        for q in self.opps(p) {
+            let all: Vec<(u32, u8)> = self.bf.iter().filter(|m| m.ctrl == p && m.p > 0 && self.can_attack(m) && self.may_attack(m, q)).map(|m| (m.id, q)).collect();
+            let sum: i32 = all.iter().filter_map(|x| self.idx(x.0)).map(|i| self.bf[i].p).sum();
+            if self.life_left(q) <= 2 * sum + 8 { tries.push(all) }
+        }
+        let mut best: Option<(usize, f32, Vec<(u32, u8)>)> = None;
+        for att in tries.into_iter().filter(|a| !a.is_empty()) {
+            let mut g = self.probe();
+            g.phase = Phase::Combat;
+            let att = if g.any.limits { g.settled(att) } else { att };
+            for &(id, q) in &att { if let Some(i) = g.idx(id) { let m = &mut g.bf[i]; m.attacking = Some(q); if m.kw & VIGILANCE == 0 { m.tapped = true } } }
+            let mut b: Vec<(u32, u8, Vec<u32>)> = att.iter().map(|&(id, q)| (id, q, vec![])).collect();
+            for q in g.opps(p) { g.choose_blocks(q, &mut b) }
+            for k in g.pumps(p) {
+                let of = g.lone_targets(p, g.pl[p as usize].hand[k], 0).unwrap_or_default();
+                for x in b.iter().filter(|x| of.contains(&x.0)).take(6) {
+                    let t = Action::At(From::Hand(k), 0, x.0);
+                    if !g.legal(p, t) { continue }
+                    let mut h = g.probe();
+                    h.act(p, t);
+                    h.fight_on(Some(&b));
+                    let n = h.left_with(p);
+                    if n >= self.left_with(p) { continue }
+                    let v = h.score(p, &w);
+                    if best.as_ref().is_none_or(|y| v > y.1) { best = Some((n, v, att.clone())) }
+                }
+            }
+        }
+        best
+    }
+    /// This play would take the mana for an instant that makes the attack kill somebody who lives without it.
+    pub(crate) fn pump_kills(&self, p: u8, a: Action) -> bool {
+        if self.phase != Phase::Main1 || self.depth > 0 || self.playout || self.active != p || !self.attack_ahead() || self.bf.len() > 160 { return false }
+        let held: Vec<CardId> = self.pumps(p).into_iter().map(|k| self.pl[p as usize].hand[k]).collect();
+        if held.is_empty() { return false }
+        let mut now = self.probe();
+        now.act(p, a);
+        now.settle();
+        if now.over || now.pumps(p).into_iter().any(|k| held.contains(&now.pl[p as usize].hand[k])) { return false }
+        now.attack_now();
+        let mut g = self.probe();
+        g.phase = Phase::Combat;
+        let att = g.choose_attacks();
+        let Some(best) = self.pump_attack(p, &att) else { return false };
+        if !att.is_empty() { g.combat(&att) }
+        best.0 < g.left_with(p).min(now.left_with(p))
+    }
+    /// An opponent's Aura keeps Ivy from doing anything: without it the rest of the mana buys more than it seems to now.
+    pub(crate) fn freed_first(&self, p: u8, r: &[(f32, Action)]) -> Option<Action> {
+        if self.depth > 0 { return None }
+        let bound = |i: usize| self.bf[i].ctrl == p && self.bf[i].blank && self.def(self.bf[i].card).r.echoes;
+        let binds: Vec<u32> = self.bf.iter().filter(|m| m.ctrl != p && m.attached != 0 && self.idx(m.attached).is_some_and(bound)).map(|m| m.id).collect();
+        if binds.is_empty() { return None }
+        let w = self.weights(p);
+        let base = self.score(p, &w);
+        // each play together with the best one after it (`ranked` only guesses what the rest of the mana buys, by what it would buy without this play)
+        let two = |a: Action| {
+            let mut g = self.probe();
+            g.act(p, a);
+            g.settle();
+            if g.over { return (g.score(p, &w), false) }
+            let next = g.ranked(p, g.actions(p, false)).first().map_or(0.0, |x| x.0.max(0.0));
+            let free = g.bf.iter().any(|m| m.ctrl == p && !m.blank && g.def(m.card).r.echoes);
+            // what waits in hand to be copied
+            let more = g.pl[p as usize].hand.iter().filter(|&&c| { let r = &g.def(c).r; r.mutate.is_some() || !g.hurts(c, 0) && (r.equip.as_ref().is_some_and(|q| q.aura.is_some() && !q.land) || r.trick) }).count().min(4);
+            (g.score(p, &w) - base + next + if free { more as f32 } else { 0.0 }, free)
+        };
+        let (v, a) = r.iter().map(|x| x.1).filter(|a| matches!(a, Action::At(_, _, t) if binds.contains(t))).map(|a| (two(a), a)).filter(|x| x.0 .1).map(|x| (x.0 .0, x.1)).max_by(|a, b| a.0.total_cmp(&b.0))?;
+        (v > 0.05 && r.iter().take(3).filter(|x| x.1 != a && x.0 > 0.05).all(|x| v > two(x.1).0)).then_some(a)
+    }
     /// p's creatures that aren't Ivy.
     fn bodies(&self, p: u8) -> usize { (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0 && !self.is_echo(i)).count() }
 
     // ---- what the cards do
+    /// All that this could be aimed at is indestructible: the one whose controller is the least to be feared.
+    pub(super) fn only_solid(&self, to: &Sel, c: &Ctx) -> Option<usize> {
+        let Sel::Target(f) = to else { return None };
+        let fits: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != c.ctrl && self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id) && !c.used.contains(&self.bf[i].id)).collect();
+        if fits.iter().any(|&i| self.bf[i].kw & INDESTRUCTIBLE == 0) { return None }
+        let w = self.weights(c.ctrl);
+        fits.into_iter().min_by(|&a, &b| w[self.bf[a].ctrl as usize].total_cmp(&w[self.bf[b].ctrl as usize]))
+    }
     /// Auras (and Equipment) on what this is attached to.
     pub(super) fn worn_by(&self, id: u32, gear: bool) -> i32 {
         let Some(t) = self.idx(id).map(|i| self.bf[i].attached).filter(|&t| t != 0) else { return 0 };
@@ -555,6 +689,16 @@ impl Game {
             let mutes = self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|q| q.mutes);
             if walk == 0 && !mutes { continue }
             if let Some(j) = self.idx(to) { self.bf[j].kw |= walk; self.bf[j].stilled |= mutes }
+        }
+        // of several effects that set power and toughness the latest counts (613.7), and an Aura is as old as its number
+        for i in 0..self.bf.len() {
+            let Some((pt, since)) = self.bf[i].sized else { continue };
+            let id = self.bf[i].id;
+            let later = self.bf.iter().any(|a| a.attached == id && a.id >= since && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.base.is_some()));
+            let m = &mut self.bf[i];
+            let new = if later { [0, 0] } else { [pt[0] - m.base[0], pt[1] - m.base[1]] };
+            (m.p, m.t) = (m.p + new[0] - m.tset[0], m.t + new[1] - m.tset[1]);
+            m.tset = new;
         }
         for m in self.bf.iter_mut().filter(|m| m.twist) { (m.p, m.t) = (m.t, m.p) }
     }

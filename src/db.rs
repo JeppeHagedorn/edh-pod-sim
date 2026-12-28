@@ -1045,7 +1045,7 @@ pub enum Fx {
     /// goad an opponent's creature; it can't be blocked. Until your next turn
     Goad,
     /// a creature has this base power and toughness until end of turn
-    BasePt { pt: [i32; 2] },
+    BasePt { pt: [i32; 2], /* the creature chosen before */ #[serde(default)] it: bool },
     /// an opponent gains control of the source
     GiveAway,
     RegrowRandom { f: Filter },

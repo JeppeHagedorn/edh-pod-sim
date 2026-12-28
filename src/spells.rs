@@ -582,7 +582,12 @@ impl Game {
                 say!(self, "    goads {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 if let Some(i) = self.targeted(i, me) { (self.bf[i].goad, self.bf[i].goaded) = (Some(me), self.bf[i].goaded | 1 << me) }
             }
-            Fx::BasePt { pt } => {
+            // --- brother (one target, chosen as it was cast)
+            Fx::BasePt { pt, it: true } => if let Some(i) = self.idx(c.it.id) {
+                say!(self, "    {} is {}/{}", self.def(self.bf[i].card).name, pt[0], pt[1]);
+                self.bf[i].sized = Some((*pt, self.next_id));
+            },
+            Fx::BasePt { pt, .. } => {
                 // the creature that gains most, first among those that attack or still can
                 let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0 && g.bf[i].tset == [0, 0]).collect::<Vec<_>>();
                 let title = self.titled(me, || format!("Which creature becomes {}/{}?", pt[0], pt[1]));
@@ -598,7 +603,7 @@ impl Game {
                 let b = self.base_pt(i);
                 if b[0] >= pt[0] && !self.is_human(me) { return }
                 say!(self, "    {} is {}/{}", self.def(self.bf[i].card).name, pt[0], pt[1]);
-                self.bf[i].tset = [pt[0] - b[0], pt[1] - b[1]];
+                (self.bf[i].tset, self.bf[i].sized) = ([pt[0] - b[0], pt[1] - b[1]], None);
             }
             Fx::GiveAway => {
                 let o = self.opps(me);

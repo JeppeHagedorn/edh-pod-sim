@@ -134,6 +134,8 @@ pub struct Perm {
     /// added to its base power and toughness until end of turn (a new base P/T: no lasting value)
     pub tset: [i32; 2],
     pub tbase: Option<[i32; 2]>,
+    /// `tset` by a spell, and what entered since then (an Aura that sets them too)
+    pub sized: Option<([i32; 2], u32)>,
     pub tp: i32,
     pub tt: i32,
     /// it can't be blocked until this player's next turn
@@ -2709,7 +2711,7 @@ impl Game {
         let mut m = Perm {
             id, card, owner, ctrl, tapped: tapped || def.r.tapped, sick: true, counters: 0, charge: 0, dmg: 0,
             deathtouched: false, attached: 0, attacking, attacked: false, myriad, copy: as_copy.is_some(), until: as_copy.flatten(), hidden: None, hid_of: owner, orig: face_down, tp: 0,
-            tt: 0, tkw: if haste { HASTE } else { 0 }, tbase: None, tsub: 0, base: [0, 0], p: 0, t: 0, kw: 0, subs: 0, types: def.types, blank: false, x, used: 0, crewed: false, exiled: vec![],
+            tt: 0, tkw: if haste { HASTE } else { 0 }, tbase: None, sized: None, tsub: 0, base: [0, 0], p: 0, t: 0, kw: 0, subs: 0, types: def.types, blank: false, x, used: 0, crewed: false, exiled: vec![],
             // --- giada
             // --- sai
             imprint: self.token_pt.take().map(|b| (b, 0)), hit: 0,
@@ -3842,13 +3844,14 @@ impl Game {
         self.pay(q, &cost, Some(&v), 0);
         self.pl[q as usize].hand.remove(h);
         if self.countered(q, card, 0) {
-            if self.caught(card, q) { return }
-            if self.countered_by.take().is_some_and(|b| b.1) { self.pl[q as usize].gone.push(card) } else { self.to_gy(q, card) }
+            if !self.caught(card, q) { if self.countered_by.take().is_some_and(|b| b.1) { self.pl[q as usize].gone.push(card) } else { self.to_gy(q, card) } }
+            // --- brother (an Ivy, whoever has her, copies it all the same)
+            if self.any.ivy && self.mirrored() { self.protect_both(q, card, id, false); }
             return;
         }
         self.on_cast(v, q, 0);
         // --- brother (cast for somebody else, so that Ivy gets a copy)
-        if self.any.ivy && self.deck(q).any.ivy && self.protect_both(q, card, id) { return }
+        if self.any.ivy && (self.deck(q).any.ivy || self.mirrored()) && self.protect_both(q, card, id, true) { return }
         if self.def(card).types & PERMANENT != 0 { return self.protect_aura(q, card, id) }
         self.to_gy(q, card);
         if !r.veil.is_empty() { self.pl[q as usize].veiled = true; return }
@@ -3954,6 +3957,15 @@ impl Game {
                 }
             }
             Fx::Remove { how, to } => {
+                // --- brother (a trigger that has to have a target takes an indestructible one, and the rest of it happens)
+                if self.any.ivy && *how == How::Destroy && c.src.id != 0 && matches!(to, Sel::Target(_)) && !self.is_human(me) && self.force.is_none() {
+                    if let Some(i) = self.only_solid(to, c) {
+                        say!(self, "    {} ({}) is indestructible", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+                        c.it = self.view(i);
+                        c.used.push(c.it.id);
+                        return;
+                    }
+                }
                 let ids: Vec<u32> = match to {
                     Sel::Src => vec![c.src.id],
                     Sel::It => vec![c.it.id],
@@ -5901,7 +5913,9 @@ impl Game {
                 let cost = self.act_cost(p, ab, v, x);
                 let had = self.pl[p as usize].energy;
                 self.keep.set(if ab.sac_f.is_some() && !ab.cost.ex { x.max(0) as u32 } else { 0 });
-                self.pay(p, &cost, Some(&v), if ab.uses_source() { id } else if ab.sac_f.is_some() && !ab.cost.ex { alexios::spare(x as u32) } else { 0 });
+                // --- brother (Hall of Echoes attacks this turn: it pays for itself only if it must)
+                let rests = matches!(ab.fx.first(), Some(Fx::EchoHall)) && self.can_pay(p, &cost, Some(&v), id);
+                self.pay(p, &cost, Some(&v), if ab.uses_source() || rests { id } else if ab.sac_f.is_some() && !ab.cost.ex { alexios::spare(x as u32) } else { 0 });
                 self.keep.set(0);
                 say!(self, "  activate {}", self.def(v.card).name);
                 self.say_energy(p, had);
@@ -6350,7 +6364,7 @@ impl Game {
             m.dmg = 0;
             m.deathtouched = false;
             (m.tp, m.tt, m.tkw, m.tbase, m.tsub, m.crewed) = (0, 0, 0, None, 0, false);
-            m.tset = [0, 0];
+            (m.tset, m.sized) = ([0, 0], None);
             (m.rebound, m.spoiled) = (None, false);
             m.shield = 0;
             // (a merged permanent has no `orig` of its own: what its number stands for may be more than the database has)

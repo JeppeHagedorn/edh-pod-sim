@@ -557,6 +557,12 @@
   - Tried and dropped (1,000 paired games each unless said): wheels after combat -1.4 +- 1.6 (800; before it the new cards can still be played); pump only for 5 points more than nothing +0.4 +- 1.0; protective instants not used as pump 0.0 +- 2.1
     (190); howling mines worth nothing before he is there -1.3 +- 2.4 (780); Shared Animosity and Beastmaster Ascension judged with the attack -0.1 +- 1.4 (800); danger counted 40% less +0.1 +- 1.2 (780); haste for him judged with the attack
     3 lost, 0 won (780); no later than round 5 for `comes_late` nothing; the Tutor at every end step -0.1 +- 1.0.
+  - After two critics had read his games (paired, 95%; `guide_line`, `beacon_line`, `wheel_last` and `soars` together +0.25 +- 1.79 on 800 games, fresh +1.33 +- 2.08 on 1,200: 67 won, 51 lost; kept as plainly right, not as shown gains):
+    a Spirit Guide is exiled only together with a spell that its mana makes castable, and then both at once (`guide_line`; 27 of 94 were thrown away before; a trial of the Guide alone sees nothing); Command Beacon as the land, its ability, then
+    Xyris without the tax, when he can't be cast otherwise this turn (`beacon_line`, before the land is chosen); a permanent in hand comes before the wheel that would take it, if there is mana for both (`wheel_last`); an opponent's Beastmaster Ascension
+    that the next attack fills counts in `danger` and is destroyed when that saves its player (`soars`). `feast_waits`: Forced Fruition isn't suggested to a person either while he isn't there.
+  - Tried and dropped: Kindred Discovery worth more the more Snakes there are, and judged with the attack. With six more copies of it in the deck, 800 paired games: -1.50 +- 1.76, four times as much -2.38 +- 2.08. The draw isn't optional (65 Snakes attacking
+    empty the library), five mana buy no other card that turn, and more than seven cards are discarded. So it is still cast in only half of the turns in which it could be.
   - Not played: Arcane Denial's cards aren't counted when it decides whether to counter; Kindred Discovery always names Snake. No two-card combo (Commander Spellbook knows none; Xyris + a wheel + Purphoros, Impact Tremors or Witty Roastmaster are three).
 - Ivy (`src/ivy.rs`, tests in `src/tests/ivy.rs`; what has to be looked for goes by `any.ivy`; the two sideboard cards are tested through `src/tests/ivy_side.json`):
   - Whoever has such a card in the deck, and every person once an Ivy or a Precursor Golem is on the table, chooses a spell's one target as it is cast (`aims_first`: `Action::At`, with `ivy_options` for a pilot; `HALF` and X as before). What
@@ -575,6 +581,12 @@
   - Tried and dropped (500 paired games each): spells wait for her as long as she could come this turn or the next -0.6 +- 3.0; a spell for her alone counts for less while there is nobody else to aim at +0.4 +- 2.0; `voltron`, as Light-Paws has it,
     -12.0 +- 4.4 (probably since everybody then counts her damage towards 21; not looked into); only its parts, for her own player: how fast she kills -0.4 +- 2.5 (weight 8) and +0.8 +- 2.0 (3), how safe she is -0.4 +- 2.1; Ivy worth 6 more
     in blocks and attacks +0.3 +- 1.0 (600). (All but the last, and the +1.4 and -2.2 above, were taken while Wild Growth and Utopia Sprawl were never cast with Ivy out: repaired since.)
+  - After two critics had read her games (paired, 95%, all together fresh -0.1 +- 0.5 on 1,200 games: 5 won, 6 lost: neutral, kept as plainly right): the mana for an instant that makes the attack kill somebody stays there (`pump_kills`, and the attack
+    goes where it kills: `pump_attack`; alone on the first block +0.9 +- 1.0, 10 won, 3 lost of 800); an opponent's Aura on her is destroyed first when that and the best play after it are worth more than the best two plays without (`freed_first`: `ranked`
+    guesses what the rest of the mana buys by the board as it is now); Hall of Echoes doesn't pay for itself and is still a land in the score (it is used about once in 80 games all the same).
+    Dropped: more than nine cards in hand worth next to nothing for her too -0.1 +- 0.8 (800).
+  - `Perm::sized`: a base power and toughness given by a spell (`base_pt` with `it`) and when; an Aura that enters later and sets them too wins (613.7). `only_solid`: a trigger with nothing but indestructible targets takes one, and the rest of it happens.
+    `protect_both` also runs for other players' protective instants while an Ivy is there, countered or not.
   - Not exact: what `podsim cards ivy` lists. Abilities that an Aura gives are the Aura's. Only the uppermost card of a merged permanent is suspended, championed or put away by the few effects that do that with one card. An effect that makes a permanent a
     copy for a turn (Hall of Echoes, a manifested card) can't be mutated onto. Bridgeworks Battle chooses its targets as it resolves, so nothing sees them.
 - Vren and Sephiroth reviewed card by card, then repaired:

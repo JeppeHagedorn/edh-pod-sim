@@ -731,7 +731,7 @@ fn the_elf_in_hand_is_mana() {
     let mut t = x(&[("Mountain", 1)]);
     t.hand(0, "Elvish Spirit Guide");
     t.hand(0, BEAR);
-    let a = t.0.actions(0, false).into_iter().find(|a| !matches!(a, Action::Pass | Action::Cast(..))).expect("exile it");
+    let a = t.0.actions_of(0, false, true).into_iter().find(|a| matches!(a, Action::HandAbility(..))).expect("exile it");
     t.0.act(0, a);
     assert_eq!((t.0.pl[0].pool[4], t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (1, 1, 0));
     assert!(t.0.legal(0, Action::Cast(From::Hand(0), 0)));
@@ -904,6 +904,79 @@ fn the_forge_first_then_the_attack() {
     t.0.phase = Phase::Combat;
     t.0.combats(None);
     assert!(!t.0.pl[1].alive);
+}
+
+// ---- what two critics found
+/// What the person in the first seat is advised to do in this main phase.
+fn advice(t: &mut T) -> Option<Move> {
+    t.0.human = Some(Box::new(Human::new(0, vec![])));
+    t.0.main_phase();
+    t.0.human.as_ref().unwrap().ask.as_ref().map(|a| a.hint())
+}
+#[test]
+fn a_spirit_guide_only_with_something_to_cast() {
+    let hand = |t: &T, n: &str| t.0.pl[0].hand.contains(&t.c(n));
+    let mut t = x(&[("Mountain", 1), ("Island", 1)]);
+    t.0.pl[0].land_drops = 0;
+    for n in ["Simian Spirit Guide", "Elvish Spirit Guide", "Wheel of Fortune"] { t.hand(0, n) }
+    t.0.main_phase();
+    assert!(hand(&t, "Simian Spirit Guide") && hand(&t, "Elvish Spirit Guide"), "nothing to pay for");
+    let mut t = x(&[("Mountain", 1), ("Island", 1)]);
+    t.0.pl[0].land_drops = 0;
+    for n in ["Elvish Spirit Guide", "Rampant Growth"] { t.hand(0, n) }
+    t.0.main_phase();
+    assert!(!hand(&t, "Elvish Spirit Guide") && in_gy(&t, 0, "Rampant Growth"));
+    // the same as advice
+    let mut t = x(&[("Mountain", 1), ("Island", 1)]);
+    t.0.pl[0].land_drops = 0;
+    for n in ["Elvish Spirit Guide", "Rampant Growth"] { t.hand(0, n) }
+    assert!(!matches!(advice(&mut t), Some(Move::Act(0)) | None));
+}
+#[test]
+fn from_the_beacon_without_the_tax() {
+    for on_table in [false, true] {
+        let mut t = x(&[("Breeding Pool", 3), ("Steam Vents", 2)]);
+        t.0.pl[0].tax = 2;
+        if on_table { t.put(0, "Command Beacon", 1); t.0.pl[0].land_drops = 0; } else { t.hand(0, "Command Beacon"); t.hand(0, "Forest"); }
+        t.0.main_phase();
+        assert_eq!((t.n(0, XYRIS), t.n(0, "Command Beacon"), t.0.pl[0].tax), (1, 0, 2));
+    }
+    // not while he costs no more than he should
+    let mut t = x(&[("Breeding Pool", 3), ("Steam Vents", 2)]);
+    t.hand(0, "Command Beacon");
+    t.0.main_phase();
+    assert_eq!((t.n(0, XYRIS), t.n(0, "Command Beacon")), (1, 1));
+}
+#[test]
+fn nobody_is_advised_to_feed_the_others() {
+    let mut t = x(&[("Island", 6)]);
+    t.hand(0, "Forced Fruition");
+    assert_eq!(advice(&mut t), Some(Move::Act(0)));
+    let mut t = x(&[("Island", 6)]);
+    commander(&mut t);
+    t.hand(0, "Forced Fruition");
+    assert_ne!(advice(&mut t), Some(Move::Act(0)));
+}
+#[test]
+fn the_discovery_before_the_winds() {
+    let mut t = x(&[("Island", 6), ("Mountain", 1)]);
+    commander(&mut t);
+    t.put(0, "Snake", 9);
+    for q in 1..4 { fill(&mut t, q, 6) }
+    for n in ["Winds of Change", "Kindred Discovery"] { t.hand(0, n) }
+    t.0.main_phase();
+    assert_eq!(t.n(0, "Kindred Discovery"), 1);
+}
+#[test]
+fn nine_snakes_and_an_ascension_are_a_danger() {
+    let mut t = x(&[]);
+    t.put(1, "Snake", 9);
+    let before = t.0.danger(0);
+    let a = t.put(1, "Beastmaster Ascension", 1);
+    let i = t.0.idx(a).unwrap();
+    assert_eq!((t.0.soars(i, 6), t.0.soars(i, 7)), (0, 5));
+    assert!(t.0.danger(0) > before + 8.0);
+    assert!(at(&t, a).charge == 0);
 }
 
 // ---- a person has the deck

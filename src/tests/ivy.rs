@@ -792,3 +792,171 @@ fn a_person_plays_ivy() {
         super::seat::plays_in(pod, seat, seed, auto, 4);
     }
 }
+
+// ---- what two critics found
+#[test]
+fn the_charm_changes_the_creature_it_was_cast_for() {
+    let mut t = v(2);
+    let (e, g) = (t.put(0, ELF, 1), t.put(0, TRYGON, 1));
+    aim_x(&mut t, "Quandrix Charm", 2, g);
+    assert_eq!((t.pt(e), t.pt(g)), ((1, 1), (5, 5)));
+    // an opponent's as well, and Ivy gets a copy of her own
+    let mut t = v(2);
+    let (i, e, d) = (ivy(&mut t), t.put(0, ELF, 1), t.put(1, "Sawtusk Demolisher", 1));
+    aim_x(&mut t, "Quandrix Charm", 2, d);
+    assert_eq!((t.pt(i), t.pt(e), t.pt(d)), ((5, 5), (1, 1), (5, 5)));
+    t.0.end_turn();
+    assert_eq!((t.pt(i), t.pt(d)), ((2, 1), (6, 6)));
+}
+#[test]
+fn a_person_isnt_asked_twice_whom_the_charm_changes() {
+    let mut t = v(2);
+    let (e, g) = (t.put(0, ELF, 1), t.put(0, TRYGON, 1));
+    t.hand(0, "Quandrix Charm");
+    t.0.human = Some(Box::new(Human::new(0, vec![])));
+    t.0.act(0, Action::At(From::Hand(0), 2, g));
+    let ask = t.0.human.as_ref().unwrap().ask.clone();
+    assert!(!matches!(&ask, Some(Ask::Pick { title, .. }) if title.contains("5/5")), "{ask:?}");
+    t.0.human = None;
+    t.0.over = false;
+    assert_eq!(t.pt(e), (1, 1));
+}
+#[test]
+fn of_charm_and_umbra_the_later_one_counts() {
+    let mut t = v(9);
+    let g = t.put(0, TRYGON, 1);
+    aim(&mut t, "Octopus Umbra", g);
+    aim_x(&mut t, "Quandrix Charm", 2, g);
+    assert_eq!(t.pt(g), (5, 5));
+    t.0.end_turn();
+    assert_eq!(t.pt(g), (8, 8));
+    let mut t = v(9);
+    let g = t.put(0, TRYGON, 1);
+    aim_x(&mut t, "Quandrix Charm", 2, g);
+    aim(&mut t, "Octopus Umbra", g);
+    assert_eq!(t.pt(g), (8, 8));
+    // without the Umbra the Charm is still there
+    let u = t.0.bf.iter().position(|m| m.attached == g).unwrap();
+    t.0.leave(u, How::Exile);
+    t.0.settle();
+    assert_eq!(t.pt(g), (5, 5));
+}
+#[test]
+fn ivy_copies_what_an_opponent_casts_in_answer() {
+    let table = || {
+        let mut t = v(0);
+        let i = ivy(&mut t);
+        t.put(1, "Forest", 2);
+        let g = t.put(1, TRYGON, 1);
+        let k = t.0.idx(g).unwrap();
+        t.0.bf[k].counters = 12;
+        t.put(2, "Swamp", 2);
+        t.hand(1, "Snakeskin Veil");
+        (t, i, g)
+    };
+    let (mut t, i, g) = table();
+    theirs(&mut t, 2, "Go for the Throat");
+    assert_eq!((at(&t, g).counters, at(&t, i).counters), (13, 1), "both");
+    // countered: her copy resolves all the same
+    let (mut t, i, g) = table();
+    let c = t.0.pl[1].hand.pop().unwrap();
+    assert!(t.0.protect_both(1, c, g, false));
+    assert_eq!((at(&t, g).counters, at(&t, i).counters), (12, 1));
+}
+#[test]
+fn errant_waits_for_a_copy() {
+    let mut t = v(4);
+    ivy(&mut t);
+    let r = t.put(0, "Errant, Street Artist", 1);
+    assert!(t.0.actions(0, false).iter().chain(&t.0.actions(0, true)).all(|a| !matches!(a, Action::Ability(id, ..) if *id == r)));
+}
+#[test]
+fn an_indestructible_target_still_brings_its_beast() {
+    let mut t = v(4);
+    for q in 1..4 { t.0.pl[q].library.truncate(30) }
+    let g = t.put(0, TRYGON, 1);
+    let c = t.put(1, "Darksteel Citadel", 1);
+    merge(&mut t, g, "Sawtusk Demolisher", true);
+    assert!(t.0.idx(c).is_some());
+    assert_eq!(t.n(1, "Beast 3/3"), 1);
+}
+#[test]
+fn bridgeworks_battle_without_anybody_to_fight() {
+    let mut t = v(3);
+    let g = t.put(0, TRYGON, 1);
+    t.hand(0, "Bridgeworks Battle");
+    t.cast(0);
+    assert_eq!(t.pt(g), (4, 5));
+}
+#[test]
+fn scale_the_heights_without_a_target() {
+    let mut t = v(3);
+    let g = t.put(0, TRYGON, 1);
+    t.hand(0, "Scale the Heights");
+    t.0.human = Some(Box::new(Human::new(0, vec![])));
+    let a = Action::Cast(From::Hand(0), 0);
+    let all = t.0.actions_of(0, false, true);
+    assert!(all.iter().any(|&x| matches!(x, Action::Cast(From::Hand(0), _))) && all.iter().any(|&x| matches!(x, Action::At(From::Hand(0), _, id) if id == g)), "{all:?}");
+    let life = t.life(0);
+    t.0.act(0, *all.iter().find(|x| matches!(x, Action::Cast(From::Hand(0), _))).unwrap_or(&a));
+    assert!(t.0.human.as_ref().unwrap().ask.is_none());
+    assert_eq!((t.pt(g), t.life(0), hand(&t)), ((2, 3), life + 2, 1));
+}
+#[test]
+fn ivy_is_set_free_first() {
+    let mut t = v(6);
+    let i = ivy(&mut t);
+    let e = t.put(0, TRYGON, 1);
+    t.put(1, "Sol Ring", 1);
+    // (an opponent's Aura on her)
+    let m = t.put(1, "Darksteel Mutation", 1);
+    let k = t.0.idx(m).unwrap();
+    t.0.bf[k].attached = i;
+    t.0.refresh();
+    assert_eq!((t.pt(i), at(&t, i).blank), ((0, 1), true));
+    t.0.turn = 30;
+    for n in ["Origin of Metalbending", "Auramancer's Guise"] { t.hand(0, n) }
+    t.0.main_phase();
+    assert!(t.0.idx(m).is_none() && !at(&t, i).blank);
+    assert_eq!((auras(&t, i).len(), auras(&t, e).len()), (1, 1), "and then she gets a copy");
+}
+#[test]
+fn the_mana_for_the_last_points_is_kept() {
+    let mut t = v(4);
+    let g = t.put(0, TRYGON, 1);
+    t.0.pl[1].life = 5;
+    t.put(1, "Goblin Anarchomancer", 5);
+    t.0.turn = 30;
+    for n in ["Overprotect", TRITON, "Trygon Predator"] { t.hand(0, n) }
+    t.0.pl[0].cmd_zone = false;
+    t.0.main_phase();
+    assert!(t.0.can_pay(0, &Cost { g: 2, ..Cost::default() }, None, 0), "nothing cast yet");
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert!(!t.0.pl[1].alive && t.0.idx(g).is_some());
+}
+#[test]
+fn the_hall_as_one_more_attacker() {
+    // five mana with nothing else to pay for, and a creature as large as that
+    let mut t = v(5);
+    let g = t.put(0, "Sawtusk Demolisher", 1);
+    let h = t.put(0, "Hall of Echoes", 1);
+    t.0.pl[0].cmd_zone = false;
+    t.0.turn = 30;
+    let a = t.0.actions(0, false);
+    let r = t.0.ranked(0, a);
+    assert!(r.iter().any(|x| x.1 == Action::Ability(h, 0, 0) && x.0 > 0.05), "{r:?}");
+    t.0.main_phase();
+    assert_eq!(t.pt(h), t.pt(g));
+}
+#[test]
+fn the_duplimancy_comes_before_what_it_copies() {
+    // nine mana: the enchantment first, then the Aura on the Trygon, whose copy stays without being legendary
+    let mut t = v(9);
+    ivy(&mut t);
+    let g = t.put(0, TRYGON, 1);
+    t.0.turn = 30;
+    for n in ["Mantle of the Wolf", "Vesuvan Duplimancy"] { t.hand(0, n) }
+    t.0.main_phase();
+    assert_eq!((named(&t, 0, TRYGON), auras(&t, g).len()), (2, 1));
+}

@@ -370,6 +370,8 @@ impl Game {
                 self.wondrous = false;
             }
             Fx::AimTrick { f, fx, may } => {
+                // (cast without a target by somebody who chooses targets as they cast)
+                if *may && self.force.is_none() && c.src.id == 0 && self.human.as_ref().is_some_and(|h| h.seat == me) && self.aims_first(me, true) { return }
                 let Some(i) = self.pick_trick(f, fx, c) else { self.pl[me as usize].no_target = !may; return };
                 say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 let Some(i) = self.targeted(i, me) else { self.pl[me as usize].no_target = true; return };
@@ -463,13 +465,82 @@ impl Game {
         g.settle();
         g.pl[p as usize].alive && g.pl.iter().filter(|q| q.alive).count() < self.pl.iter().filter(|q| q.alive).count()
     }
+    /// Forced Fruition: seven cards for each spell of the others. Nobody else gains by that before the commander is there.
+    pub(crate) fn feast_waits(&self, p: u8, c: CardId) -> bool { self.def(c).r.feeds > 1 && self.lives_on_draws(p) && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.gorges) }
     pub(crate) fn lives_on_draws(&self, p: u8) -> bool { self.def(self.deck(p).commander).r.gorges }
     /// The same for a play (a person may make it all the same).
     pub(crate) fn waits_for_lead(&self, p: u8, a: Action) -> bool {
         match a {
             Action::Ability(id, k, _) => self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| self.wheel_waits(p, &a.fx)),
-            _ => a.cast().and_then(|(f, _)| self.from_card(p, f)).is_some_and(|c| self.wheel_waits(p, &self.def(c).r.spell)),
+            _ => a.cast().and_then(|(f, _)| self.from_card(p, f)).is_some_and(|c| self.wheel_waits(p, &self.def(c).r.spell) || self.feast_waits(p, c)),
         }
+    }
+    /// An Aura or the like that grows with the attacks: how much bigger each of q's creatures is once this attack has charged it (Beastmaster Ascension).
+    pub(crate) fn soars(&self, i: usize, attackers: i32) -> i32 {
+        let m = &self.bf[i];
+        if m.blank { return 0 }
+        let r = &self.def(m.card).r;
+        if !r.trig.iter().any(|t| t.on == Ev::Attack && matches!(t.fx.first(), Some(Fx::Charge { .. }))) { return 0 }
+        r.stat.iter().filter_map(|s| match (&s.f, &s.cond, &s.p) { (Some(_), Some(Cond::Ge(Num::Charge, n)), Num::Lit(p)) if m.charge < *n && m.charge + attackers >= *n => Some(*p), _ => None }).sum()
+    }
+    /// The commander from the command zone by way of the hand, without the tax (Command Beacon), when he can't be cast otherwise this turn: the next step.
+    pub(crate) fn beacon_line(&self, p: u8) -> Option<Action> {
+        if !self.any.feast || self.depth > 0 || self.playout || !self.lives_on_draws(p) || self.active != p { return None }
+        let q = &self.pl[p as usize];
+        let lead = self.deck(p).commander;
+        let x = self.def(lead).plain_x();
+        // (he is in hand by now)
+        if self.astray { if let Some(h) = self.held_lead(p).filter(|&h| self.legal(p, Action::Cast(From::Hand(h), x))) { return Some(Action::Cast(From::Hand(h), x)) } }
+        if !q.cmd_zone || q.tax == 0 || self.legal(p, Action::Cast(From::Cmd, x)) { return None }
+        let frees = |c: CardId| self.def(c).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::CommanderToHand)));
+        let use_it = |g: &Game| g.bf.iter().filter(|m| m.ctrl == p && !m.blank).find_map(|m| { let a = Action::Ability(m.id, frees(m.card)? as u8, 0); if !g.legal(p, a) { return None } let mut h = g.probe(); h.act(p, a); h.settle(); let k = h.held_lead(p)?; h.legal(p, Action::Cast(From::Hand(k), x)).then_some(a) });
+        // another land may do as well, or is played first in any case
+        if let Some(f) = self.pick_land(p) {
+            let mut g = self.probe();
+            g.act(p, Action::Land(f));
+            g.settle();
+            if g.legal(p, Action::Cast(From::Cmd, x)) || use_it(&g).is_some() { return Some(Action::Land(f)) }
+            let k = q.hand.iter().position(|&c| self.def(c).types & LAND != 0 && frees(c).is_some())?;
+            let mut g = self.probe();
+            g.act(p, Action::Land(From::Hand(k)));
+            g.settle();
+            return use_it(&g).map(|_| Action::Land(From::Hand(k)));
+        }
+        use_it(self)
+    }
+    /// A card in hand that is exiled for mana (the Spirit Guides) and what this mana makes castable: how much both together are worth. The card alone is wasted.
+    pub(crate) fn guide_line(&self, p: u8) -> Option<(f32, Action, Action)> {
+        if !self.any.feast || self.depth > 0 || self.playout || !self.lives_on_draws(p) || self.active != p { return None }
+        let hand = &self.pl[p as usize].hand;
+        let guides: Vec<usize> = (0..hand.len()).filter(|&k| !hand[..k].contains(&hand[k]) && self.legal(p, Action::HandAbility(k, 0)) && Self::is_guide(self.def(hand[k]), 0)).collect();
+        if guides.is_empty() { return None }
+        let (w, can) = (self.weights(p), self.castable(p));
+        let base = self.score(p, &w);
+        guides.into_iter().filter_map(|k| {
+            let mut g = self.probe();
+            g.act(p, Action::HandAbility(k, 0));
+            let new = g.castable(p);
+            if new.iter().all(|c| can.contains(c)) { return None }
+            let acts: Vec<Action> = g.actions(p, false).into_iter().filter(|a| a.cast().and_then(|(f, _)| g.from_card(p, f)).is_some_and(|c| !can.contains(&c)) && !g.waits(p, *a)).collect();
+            let (v, a) = g.ranked(p, acts).into_iter().next()?;
+            (v > 0.05).then(|| (v + g.score(p, &w) - base, Action::HandAbility(k, 0), a))
+        }).filter(|x| x.0 > 0.05).max_by(|a, b| a.0.total_cmp(&b.0))
+    }
+    /// Ability k of this card in hand: exile it for mana.
+    pub(crate) fn is_guide(d: &Card, k: usize) -> bool { d.r.act.get(k).is_some_and(|a| a.zone == Zone::Hand && a.exile_self && matches!(a.fx.first(), Some(Fx::AddMana { .. }))) }
+    /// Before a wheel that takes one's own hand: a permanent in it that is worth casting and leaves the mana for the wheel.
+    pub(crate) fn wheel_last(&self, p: u8, a: Action, r: &[(f32, Action)]) -> Option<Action> {
+        if !self.any.feast || self.depth > 0 || !self.lives_on_draws(p) { return None }
+        let card = self.from_card(p, a.cast()?.0)?;
+        if !matches!(self.def(card).r.spell.first(), Some(Fx::WheelAll { .. } | Fx::Churn { .. })) { return None }
+        r.iter().filter(|x| x.0 > 0.05).map(|x| x.1).find(|&b| {
+            let Some((From::Hand(_), _)) = b.cast() else { return false };
+            if !b.cast().and_then(|(f, _)| self.from_card(p, f)).is_some_and(|c| self.def(c).types & PERMANENT != 0) { return false }
+            let mut g = self.probe();
+            g.act(p, b);
+            g.settle();
+            !g.over && g.pl[p as usize].hand.iter().position(|&c| c == card).is_some_and(|k| g.actions(p, false).iter().any(|x| x.cast().is_some_and(|(f, _)| f == From::Hand(k))))
+        })
     }
     /// The first of up to two plays after which the attack kills a player who otherwise lives: a bonus for all, or a permanent that brings one.
     pub(crate) fn kill_line(&self, p: u8) -> Option<Action> {

@@ -1026,8 +1026,10 @@ impl Game {
         self.made_mana(false);
         if let Some(h) = &mut self.human { h.moved.clear() }
         while let Some(a) = self.human_act(p, when, "", None, |g| g.main_acts(p), |g, acts| {
-            let best = match g.pick_land(p) {
-                Some(f) => Action::Land(f),
+            // --- brother
+            let line = if g.any.feast { g.beacon_line(p) } else { None };
+            let best = match line.or_else(|| g.pick_land(p).map(Action::Land)) {
+                Some(a) => a,
                 None => {
                     // (the pilot's hint: of what it would try itself)
                     let few = g.actions_of(p, false, false);
@@ -1062,7 +1064,9 @@ impl Game {
         if self.any.feast { acts.retain(|&a| !self.waits_for_lead(p, a)) }
         // (an Equipment that costs nothing to move could go to and fro for ever)
         if let Some(h) = &self.human { acts.retain(|a| !matches!(a, Action::Equip(e, _) if h.moved.iter().filter(|x| *x == e).count() >= 3)) }
-        if acts.is_empty() { return None }
+        // --- brother
+        let guide = if self.any.feast { self.guide_line(p) } else { None };
+        if acts.is_empty() { return guide.map(|g| g.1) }
         // --- vren
         if let Some(a) = self.silence_first(p) { if acts.contains(&a) { return Some(a) } }
         // the last steps of a combo that wins
@@ -1077,7 +1081,10 @@ impl Game {
         r.retain(|x| !self.tribute_waits(p, x.1));
         let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
         // --- brother
-        let a = if self.any.ivy { self.body_first(p, a, &r).unwrap_or(a) } else { a };
+        if self.any.ivy { if let Some(a) = self.freed_first(p, &r) { return Some(a) } }
+        if let Some(g) = guide.filter(|g| r.first().is_none_or(|x| g.0 > x.0)) { return Some(g.1) }
+        let a = if self.any.feast { self.wheel_last(p, a, &r).unwrap_or(a) } else { a };
+        let a = if self.any.ivy && a != Action::Pass && self.pump_kills(p, a) { Action::Pass } else if self.any.ivy { self.watcher_first(p, a, &r).or_else(|| self.body_first(p, a, &r)).unwrap_or(a) } else { a };
         // (against the last opponent some decks' pilots look further ahead)
         let a = self.duel_hint(p).map_or(a, |s| self.main_by(p, s, false, &r, a));
         match a { Action::Pass => None, Action::Swift => self.swift_first(p), _ => Some(a) }

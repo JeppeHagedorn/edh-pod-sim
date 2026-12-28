@@ -102,7 +102,7 @@ impl Game {
     pub(crate) fn turn_into(&mut self, i: usize, new: CardId) {
         let (subs, pt) = { let d = self.def(new); (d.subs, [d.p, d.t]) };
         let m = &mut self.bf[i];
-        (m.turned, m.tbase, m.tset) = (true, None, [0, 0]);
+        (m.turned, m.tbase, m.tset, m.sized) = (true, None, [0, 0], None);
         if let Some(s) = &mut m.skin {
             (s.orig, s.card, s.imprint) = (Some(s.orig.unwrap_or(s.card)), new, None);
             (m.imprint, m.csub, m.csub_after) = (Some((pt, 0)), s.csub.or(Some(subs)), s.csub_after.or(Some(subs)));
