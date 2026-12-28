@@ -40,7 +40,7 @@ Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Ivy in 2 or 3, Sidisi 3 at most, Alexios and Brago 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes, Sephiroth (without Farewell) and Ivy in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -50,7 +50,7 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 | `vren` | | 52.9 ± 1.7 | 37.2 ± 1.7 | 4 |
 | `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
-| `ivy` | 25.5 ± 2.3 | 26.1 ± 2.7 | | 3 |
+| `ivy` | 25.5 ± 2.3 | 26.1 ± 2.7 | | 2 |
 
 The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2, except their own.
 
@@ -64,6 +64,7 @@ Win % in 3,000 games or a few more in each field (Ivy: 1,000), against every thr
 | 2 Battlecruiser | `sidisi` | 26.2 ± 2.4 | turn 9 / 11 | 24 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
 | 2 Battlecruiser | `kastral` | 24.9 ± 2.3 | turn 8 / 9 | 21 | counterspells and sweepers would do in 3 |
 | 2 Battlecruiser | `sai` | 23.5 ± 2.3 | turn 7 / 9 | 19 | precon |
+| 2 Battlecruiser | `ivy` | 25.5 ± 2.3 | turn 6 / 8 | 21 | the owner's word; no Game Changer; an even share among the decks of bracket 3 too (26%) |
 | 2 Battlecruiser | `borg` | 22.1 ± 2.2 | turn 8 / 9 | 18 | precon |
 | 2 Battlecruiser | `hermes` | 22.9 ± 1.4 | turn 9 / 11 | 20 | the owner's word; no Game Changer, slow; 34% among the decks of bracket 3 |
 | 2 Battlecruiser | `sephiroth` | 20.5 ± 1.4 | turn 6 / 8 | 23 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
@@ -71,7 +72,6 @@ Win % in 3,000 games or a few more in each field (Ivy: 1,000), against every thr
 | 2 Battlecruiser | `gisa` | 11.5 ± 1.7 | turn 8 / 9 | 14 | precon |
 | 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 32 | the owner's word; fast attacks, extra combats; close to 4 by strength |
 | 3 Clash | `wort` | 26.9 ± 2.2 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
-| 3 Clash | `ivy` | 26.1 ± 2.7 | turn 6 / 8 | 21 | the owner's word leaves 2 or 3; no Game Changer; an even share in both (26% in 2 as well), so either would do |
 | 3 Clash | `satya` | 19.9 ± 2.0 | turn 7 / 8 | 19 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
 | 3 Clash | `loki` | 17.8 ± 1.9 | turn 9 / 14 | 12 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
 | 3 Clash | `alena` | 15.5 ± 1.8 | turn 7 / 7 | 18 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
@@ -85,7 +85,7 @@ Win % in 3,000 games or a few more in each field (Ivy: 1,000), against every thr
 | 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 35 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
 | 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 19 | the owner's word; huge spells for free; Savage Beating again and again |
 
-Inside the bracket: 3,000 games each, seats rotated (Xyris 1,120, Ivy 1,040, and the others without them). Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
+Inside the bracket: 3,000 games each, seats rotated (Xyris 1,120, Ivy 1,320, and the others without them). Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
 Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago, Vren and Hapatra win late or all at once (Vren needs opponents with creatures), so their median turn says little about how a game with them feels;
 and nobody answers anything when nobody is in the way.
 ```
