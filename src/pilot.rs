@@ -306,7 +306,7 @@ impl Game {
                 v += mv.iter().take(3).map(|&x| 0.5 + 0.15 * x as f32).sum::<f32>();
             }
             if d.types & LAND != 0 { lands += 1 } else { fetch += d.fetches as i32 }
-            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { if d.once { loose += 1; 0.0 } else { 1.0 } } else { d.engine + self.loyalty(i) };
+            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { if d.once { loose += 1; 0.0 } else { d.r.value.unwrap_or(1.0) } } else { d.engine + self.loyalty(i) };
             if let Some(n) = d.r.toll.as_ref().filter(|_| !m.blank) {
                 // life lost at the next upkeep; deadly is as good as lost
                 let k = self.num(n, &self.ctx(p, self.view(i)));

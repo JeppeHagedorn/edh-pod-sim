@@ -3203,6 +3203,8 @@ pub struct Card {
     // --- blocks
     /// for each of `Rules::lend`: the card in the database that stands for the triggers
     pub loans: Vec<CardId>,
+    /// ... and of such a card: the one that gives them
+    pub giver: Option<CardId>,
     /// it asks what happened this turn / a filter of it compares with a number that varies
     pub asks: (bool, bool),
     /// (src/bloom.rs) for `Any`: it needs one of the rules there / asks for mana from Treasures / puts shield counters on others / forbids attacks for good
@@ -3740,6 +3742,7 @@ impl Db {
                 db.add(&name, Cost::default(), ty, 0, 0, 0, 0, r, true);
                 let id = db.cards.len() as CardId - 1;
                 db.cards[id as usize].text = text;
+                db.cards[id as usize].giver = Some(k as CardId);
                 db.cards[k].loans.push(id);
             }
         }
@@ -3909,7 +3912,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], asks, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, asks, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }

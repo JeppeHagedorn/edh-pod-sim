@@ -17,17 +17,17 @@
 "Calamity of Cinders": {"spell": [{"do": "damage", "n": 6, "to": "each creature untapped"}], "convoke": true},
 "Cascade Bluffs": {"mana": [{"n": 1, "c": "C"}, {"n": 2, "c": "UR", "filter": "{U/R}"}]},
 "Castle Ardenvale": {"tapped_unless": "#Plains you other >= 1", "act": [{"tap": true, "cost": "{2}{W}{W}", "do": [{"do": "token", "name": "Human 1/1"}]}], "mana": [{"n": 1, "c": "W"}]},
-"Chart a Course": {"spell": [{"do": "draw", "n": 2}, {"do": "if", "c": "raiders <= 0", "then": [{"do": "discard"}]}]},
+"Chart a Course": {"spell": [{"do": "draw", "n": 2}, {"do": "if", "c": "raiders <= 0", "then": [{"do": "discard"}]}], "value": 1.2},
 "Circuit Mender": {"trig": [{"on": "enter_self", "do": [{"do": "life", "n": 2}]}, {"on": "leave", "f": "this", "do": [{"do": "draw"}]}]},
 "Cloudblazer": {"trig": [{"on": "enter_self", "do": [{"do": "life", "n": 2}, {"do": "draw", "n": 2}]}]},
 "Devilish Valet": {"trig": [{"on": "enter", "f": "creature other you", "do": [{"do": "pump", "p": "src.power"}]}]},
 "Dusk": {"spell": [{"do": "remove", "how": "destroy", "to": "each creature power>=3"}], "disturb": ["Dawn", "{3}{W}{W}"], "note": "its mana value outside the stack is that of the first half"},
-"Echoing Assault": {"stat": [{"f": "creature token you", "kw": "menace"}], "trig": [{"on": "attack_player", "f": "creature you", "if": "not that_is_you", "do": [{"do": "copy_of", "of": "creature nontoken attacking at_that", "pt": [1, 1], "attacking": true, "until": "sacrifice"}]}], "value": 3.5},
-"Elspeth, Sun's Champion": {"loyalty": 4, "act": [{"loyalty": 1, "do": [{"do": "token", "name": "Soldier 1/1", "n": 3}]}, {"loyalty": -3, "do": [{"do": "remove", "how": "destroy", "to": "each creature power>=4"}]}, {"loyalty": -7, "do": [{"do": "emblem", "name": "Emblem of Elspeth"}]}], "value": 4},
+"Echoing Assault": {"stat": [{"f": "creature token you", "kw": "menace"}], "trig": [{"on": "attack_player", "f": "creature you", "if": "not that_is_you", "do": [{"do": "copy_of", "of": "creature nontoken attacking at_that", "pt": [1, 1], "attacking": true, "until": "sacrifice"}]}], "value": 5},
+"Elspeth, Sun's Champion": {"loyalty": 4, "act": [{"loyalty": 1, "do": [{"do": "token", "name": "Soldier 1/1", "n": 3}]}, {"loyalty": -3, "do": [{"do": "remove", "how": "destroy", "to": "each creature power>=4"}]}, {"loyalty": -7, "do": [{"do": "emblem", "name": "Emblem of Elspeth"}]}], "value": 6.5},
 "Ferrous Lake": {"mana": [{"n": 2, "c": "UR", "each": true, "filter": "{1}"}]},
 "Fortune Teller's Talent": {"from_top": "level >= 2 and spells_cast >= 1", "less": {"f": "elsewhere", "n": "2 if level >= 3"}, "act": [{"cost": "{3}{U}", "sorcery": true, "if": "level <= 1", "do": [{"do": "level_up"}]}, {"cost": "{2}{U}", "sorcery": true, "if": "level >= 2 and level <= 2", "do": [{"do": "level_up"}]}], "value": 1.2},
 "Hanged Executioner": {"trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Spirit 1/1"}]}], "act": [{"exile_self": true, "cost": "{3}{W}", "do": [{"do": "remove", "how": "exile", "to": "creature"}]}]},
-"Helm of the Host": {"trig": [{"on": "combat", "if": "your_turn", "do": [{"do": "copy_of", "of": "bearer", "common": true, "haste": true}]}], "equip": {"cost": "{5}"}, "value": 2.5},
+"Helm of the Host": {"trig": [{"on": "combat", "if": "your_turn", "do": [{"do": "copy_of", "of": "bearer", "common": true, "haste": true}]}], "equip": {"cost": "{5}"}, "value": 5},
 "Illusory Ambusher": {"trig": [{"on": "damaged", "f": "this", "do": [{"do": "draw", "n": "amount"}]}]},
 "Jacked Rabbit": {"counters": "x", "trig": [{"on": "enter_self", "if": "x >= 5", "do": [{"do": "draw"}]}, {"on": "attack_self", "do": [{"do": "token", "name": "Rabbit 1/1", "n": "src.power"}]}]},
 "Jazal Goldmane": {"act": [{"cost": "{3}{W}{W}", "do": [{"do": "pump", "p": "#creature attacking", "t": "#creature attacking", "to": "each creature you attacking"}]}]},
@@ -38,7 +38,7 @@
 "Rapid Augmenter": {"trig": [{"on": "enter", "f": "creature other you basepower>=1 basepower<=1", "do": [{"do": "pump", "kw": "haste", "to": "it"}]}, {"on": "enter", "f": "creature other you", "if": "not it_was_cast", "do": [{"do": "counters"}, {"do": "pump", "kw": "unblockable"}]}], "value": 2},
 "Restoration Angel": {"trig": [{"on": "enter_self", "do": [{"do": "may", "fx": [{"do": "flicker", "f": "creature non-Angel you", "under_you": true}]}]}]},
 "Rose Room Treasurer": {"trig": [{"on": "enter", "f": "creature other you", "do": [{"do": "tick"}, {"do": "if", "c": "ticks <= 2", "then": [{"do": "token", "name": "Treasure"}], "else": [{"do": "pay_bolt"}]}]}], "value": 2.5},
-"Rowdy Research": {"less_self": "attacked", "spell": [{"do": "draw", "n": 3}]},
+"Rowdy Research": {"less_self": "attacked", "spell": [{"do": "draw", "n": 3}], "value": 1.2},
 "Selfless Spirit": {"act": [{"sac": true, "do": [{"do": "pump", "kw": "indestructible", "to": "each creature you"}]}]},
 "Shield Broker": {"trig": [{"on": "enter_self", "do": [{"do": "hold", "f": "creature opp noncommander", "shield": true}]}]},
 "Siege-Gang Commander": {"trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Goblin 1/1", "n": 3}]}], "act": [{"sac_f": {"f": "Goblin other"}, "cost": "{1}{R}", "do": [{"do": "damage", "n": 2, "to": "any_target"}]}, {"cost": "{1}{R}", "sac": true, "do": [{"do": "damage", "n": 2, "to": "any_target"}]}]},
@@ -49,6 +49,6 @@
 "Thopter Engineer": {"trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Thopter"}]}], "stat": [{"f": "creature artifact you", "kw": "haste"}]},
 "Thriving Bluff": {"tapped": true, "mana": [{"n": 1, "c": "RH"}], "hue": "R"},
 "Time Wipe": {"spell": [{"do": "bounce_own", "f": "creature you"}, {"do": "remove", "how": "destroy", "to": "each creature"}]},
-"Zinnia, Valley's Voice": {"stat": [{"p": "#creature other you basepower>=1 basepower<=1"}], "lend_kid": "{2}", "lend": [{"f": "creature you", "trig": [{"on": "kid", "do": [{"do": "offspring", "it": true}]}]}], "value": 4, "note": "no offspring for creature spells that are cast without paying their mana cost"}
+"Zinnia, Valley's Voice": {"stat": [{"p": "#creature other you basepower>=1 basepower<=1"}], "lend_kid": "{2}", "lend": [{"f": "creature you", "trig": [{"on": "kid", "do": [{"do": "offspring", "it": true}]}]}], "value": 1, "note": "no offspring for creature spells that are cast without paying their mana cost"}
 }
 }

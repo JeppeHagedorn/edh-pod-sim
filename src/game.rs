@@ -3418,7 +3418,7 @@ impl Game {
                 if self.is_human(q.ctrl) && !self.choose_may(q.ctrl, &format!("Pay {} for: {}?", cost_text(cost), self.words_on(&t.fx, &q.src, &q.it)), Some(q.src.card), |_| true) { continue }
                 self.pay(q.ctrl, cost, None, 0);
             }
-            say!(self, "    {} triggers", self.def(q.src.card).name);
+            say!(self, "    {} triggers", self.def(self.def(q.src.card).giver.unwrap_or(q.src.card)).name);
             // Dozens of the same "creatures get +2/+2 until end of turn" (a crowd of copies attacks): the board needn't be worked out again after each.
             if let [Fx::Pump { p: Num::Lit(a), t: Num::Lit(b), to: Sel::Each(f), .. }] = &t.fx[..] {
                 let same = |r: &Pending| r.src.card == q.src.card && r.idx == q.idx && r.ctrl == q.ctrl;
@@ -6035,21 +6035,23 @@ impl Game {
                 self.keep.set(0);
                 say!(self, "  activate {}", self.def(v.card).name);
                 self.say_energy(p, had);
-                let i = self.idx(id).unwrap();
-                self.bf[i].tapped |= ab.tap;
-                self.bf[i].charge -= ab.charge;
-                self.bf[i].counters += ab.minus;
-                // --- sephiroth
-                self.bf[i].counters -= ab.plus;
-                if ab.once { self.bf[i].used |= 1 << (16 + k) }
-                if let Some(n) = ab.loyalty {
-                    self.bf[i].charge += n;
-                    self.bf[i].used |= 1 << (16 + k);
-                }
-                if ab.bounce { self.leave(i, How::Bounce) }
+                if let Some(i) = self.idx(id) {
+                    self.bf[i].tapped |= ab.tap;
+                    self.bf[i].charge -= ab.charge;
+                    self.bf[i].counters += ab.minus;
+                    // --- sephiroth
+                    self.bf[i].counters -= ab.plus;
+                    if ab.once { self.bf[i].used |= 1 << (16 + k) }
+                    if let Some(n) = ab.loyalty {
+                        self.bf[i].charge += n;
+                        self.bf[i].used |= 1 << (16 + k);
+                    }
+                    if ab.bounce { self.leave(i, How::Bounce) }
+                // --- blocks (paid for with the permanent itself, a Treasure with an ability from elsewhere: only what doesn't need it any more)
+                } else if ab.charge > 0 || ab.minus != 0 || ab.plus != 0 || ab.loyalty.is_some() || ab.bounce || ab.charge_x { return self.settle() }
                 let mut c = self.ctx(p, v);
                 c.x = if ab.cost.x > 0 || ab.cost.ex || ab.charge_x || ab.discard_x || ab.sac_many.is_some() { x } else { 0 };
-                if ab.charge_x { self.bf[i].charge -= x }
+                if let (true, Some(i)) = (ab.charge_x, self.idx(id)) { self.bf[i].charge -= x }
                 if !self.pay_extra(p, ab, v, if (ab.sac_f.is_some() || ab.station) && !ab.cost.ex { x } else { 0 }, &mut c) { return self.settle() }
                 // --- blocks
                 if let Some(f) = &ab.sac_many { self.sac_many(p, f, v, x) }

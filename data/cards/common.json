@@ -4,7 +4,7 @@
 "Phyrexian Germ": {"type": "Creature — Phyrexian Germ", "pt": [0, 0], "colors": "B"},
 "Clue": {"type": "Artifact — Clue", "act": [{"cost": "{2}", "sac": true, "do": [{"do": "draw"}]}]},
 "Cat 2/2": {"type": "Creature — Cat", "pt": [2, 2], "colors": "G"},
-"Food": {"type": "Artifact — Food", "act": [{"cost": "{2}", "tap": true, "sac": true, "do": [{"do": "life", "n": 3}]}]},
+"Food": {"type": "Artifact — Food", "act": [{"cost": "{2}", "tap": true, "sac": true, "do": [{"do": "life", "n": 3}]}], "value": 0.6},
 "Rabbit 1/1": {"type": "Creature — Rabbit", "pt": [1, 1], "colors": "W"}
 },
 "cards": {

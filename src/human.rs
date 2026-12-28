@@ -333,6 +333,8 @@ impl Game {
         if rest { options.push(Opt { text: Some("Let the pilot choose for the rest of this turn".into()), ..Opt::default() }) }
         let mut hint = Some(hint);
         let mut plan = None;
+        // --- blocks (an ability that something else gives: that card)
+        let shown = about.map(|c| self.def(c).giver.unwrap_or(c));
         let m = self.decide(|g| {
             let mut h = hint.take().unwrap()(g);
             // always an answer that would be taken
@@ -343,7 +345,7 @@ impl Game {
             for k in 0..n { if h.len() < min && !h.contains(&k) { h.push(k) } }
             if cfg!(test) && h != raw { println!("HINT {raw:?} of {n} ({min}-{max}): {title}") }
             plan = Some(h.clone());
-            Ask::Pick { title: title.into(), card: about, options: options.clone(), min, max, power, hint: h }
+            Ask::Pick { title: title.into(), card: shown, options: options.clone(), min, max, power, hint: h }
         });
         let again = matches!(m, Some(Move::Same(_)));
         if rest { options.pop(); }
@@ -651,7 +653,7 @@ impl Game {
     pub fn words_on(&self, fx: &[Fx], src: &View, it: &View) -> String {
         if src.id == it.id { self.words(fx) } else { self.raw_words(fx).replace(IT, &self.def(it.card).name) }
     }
-    fn raw_words(&self, fx: &[Fx]) -> String { fx.iter().map(|f| self.fx_words(f)).collect::<Vec<_>>().join(", ") }
+    fn raw_words(&self, fx: &[Fx]) -> String { fx.iter().map(|f| self.fx_words(f)).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(", ") }
     /// A double-faced land: is it played with its back up?
     pub fn back_up(&mut self, p: u8, front: CardId, back: CardId) -> bool {
         self.ask_by(p, "Play which side?", Some(front), 2, |_, k| Pick::Card([front, back][k]), |g| g.better_side(p, front, back) as usize) == 1
@@ -878,6 +880,23 @@ impl Game {
             Fx::Silence => "a player it dealt combat damage can't cast noncreature spells until your next turn".into(),
             Fx::Tempt { then } => format!("the Ring tempts you{}{}", if then.is_empty() { "" } else { ", then " }, self.raw_words(then)),
             Fx::RingBlock => "the blocking creature is sacrificed at end of combat".into(),
+            // --- blocks
+            Fx::LevelUp => "the next level".into(),
+            Fx::Offer { fx } => format!("{}, and so does each opponent who likes; again for each of them", self.raw_words(fx)),
+            Fx::Hold { .. } => "gain control of a target as long as this lasts".into(),
+            Fx::FightGiver => "fight it".into(),
+            Fx::CopyOf { .. } => "a token copy".into(),
+            Fx::PayBolt => "pay {X} for X damage to any target".into(),
+            Fx::VowAll => "each player keeps one creature, which can't attack you any more".into(),
+            Fx::Refeed { n, .. } => format!("exile {n} cards from your graveyard to repeat this"),
+            Fx::KeepCard => "exile a card from a graveyard".into(),
+            Fx::Namesakes => "and everything else of that name".into(),
+            Fx::Halves => "two copies with half its size".into(),
+            Fx::TokenMana { .. } => "tap tokens for mana".into(),
+            Fx::Give { fx } => format!("a gift: {}", self.raw_words(fx)),
+            Fx::TopIs { fx, .. } => format!("reveal the top card: {}", self.raw_words(fx)),
+            Fx::Prize => "draw a card whenever it deals combat damage until your next turn".into(),
+            Fx::Tick | Fx::Anew => String::new(),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }

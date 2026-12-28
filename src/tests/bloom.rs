@@ -755,6 +755,18 @@ fn foods_with_other_cards_abilities() {
     assert_eq!((t.there(food), t.cards(), t.0.pl[0].life), (false, 1, life + 1));
 }
 #[test]
+fn a_treasure_pays_for_its_own_ability() {
+    let mut t = table("hazel");
+    t.grave(1, "Chatterfang, Squirrel General");
+    t.enters(0, "Gourmand's Talent");
+    t.enters(0, "Hazel's Brewmaster");
+    let gold = t.put(0, "Treasure");
+    // {B}, sacrifice X Squirrels: Gourmand's Talent makes the Treasure a Food, and the Foods have what the Brewmaster exiled
+    let k = (LENT..LENT + 4).find(|&k| t.0.act_at(t.0.idx(gold).unwrap(), k).is_some_and(|a| !a.sac)).unwrap();
+    t.act(gold, k, 0);
+    assert!(!t.there(gold));
+}
+#[test]
 fn a_glutton_goes_on() {
     let mut t = table("hazel");
     for _ in 0..7 { t.grave(0, "Forest") }

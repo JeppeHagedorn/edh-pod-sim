@@ -4,8 +4,8 @@ what a card lends to others, doubles or prevents. A card that is worth no more o
 Rough on purpose: how often a round it happens, times what it does then, in the pilot's points (a card 1.5, a small creature 1.4)."""
 import re
 
-ROUNDS = 2.2     # rounds that count, the later ones less
-LEAST = 2.6      # more than any card in hand (2.0)
+ROUNDS = 3.0     # rounds that count, the later ones less
+LEAST = 3.0      # more than any card in hand (2.0), and enough to be cast before something small
 MOST = 7.0
 
 
@@ -94,12 +94,14 @@ def worth(e, types):
         return 1.0 if draws(fx) >= 1 and not set(e) & {"kicker", "other", "flashback", "protect", "trick", "wait"} else None
     more = lent(e)
     if "Creature" in types: return round(usual(e) + more, 1) if more >= 1 else None
-    if set(types) & {"Land", "Planeswalker"} or "chapters" in e or "crew" in e: return None
+    # (a planeswalker: the engine counts a point for each ability, and 0.4 for each loyalty counter)
+    if "Planeswalker" in types: return 6.0
+    if "Land" in types or "chapters" in e or "crew" in e: return None
     q = e.get("equip")
     if q and (not more or q.get("harm")): return None
     v = more + ROUNDS * sum(often(t) * gain(t["do"]) for t in e.get("trig", []) if "zone" not in t)
     v += sum(1.5 for a in e.get("act", []) if not a.get("sac") and "zone" not in a)
-    v += sum(2.6 + (0.4 if "kw" in s else 0) for s in e.get("stat", []) if "f" in s)
+    v += sum(3.0 + (0.4 if "kw" in s else 0) for s in e.get("stat", []) if "f" in s)
     if "less" in e: v += 1.7 * (e["less"]["n"] if isinstance(e["less"]["n"], int) else 1.5)
     if "enter_with" in e or "cast_top" in e: v += 2.6
     if "evade" in e: v += 1.5
