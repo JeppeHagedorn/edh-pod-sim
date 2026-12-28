@@ -91,6 +91,19 @@ fn alexios_attacks_first_and_then_he_is_removed() {
         assert_eq!((t.life(1), t.life(2) + t.life(3)), (40, 75), "{card}: {:#?}", t.0.log);
     }
 }
+/// An Aura that makes a creature useless goes on what is borrowed too, once it has fought.
+#[test]
+fn a_bad_aura_waits_for_his_attack() {
+    for (deck, card, land) in [("hermes", "Imprisoned in the Moon", "Island"), ("lightpaws", "Darksteel Mutation", "Plains"), ("ghalta", "Kenrith's Transformation", "Forest")] {
+        let (mut t, id) = visited(deck, &[land], 4);
+        t.0.pl[0].cmd_zone = false;
+        t.hand(0, card);
+        turn(&mut t);
+        let i = t.0.idx(id).unwrap();
+        assert!(t.0.bf.iter().any(|m| m.attached == id), "{card}: {:#?}", t.0.log);
+        assert_eq!((t.life(1), t.life(2) + t.life(3)), (40, 75), "{card} {}/{}: {:#?}", t.0.bf[i].p, t.0.bf[i].t, t.0.log);
+    }
+}
 /// Not for removal as such, but the same: exiled for a while, turned into something else.
 #[test]
 fn what_is_borrowed_is_a_target_for_these_too() {

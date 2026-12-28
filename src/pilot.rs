@@ -1956,6 +1956,7 @@ impl Game {
         let mut now = self.probe();
         now.act(p, a);
         if now.over || !ready.iter().any(|&id| self.spent(&now, id, &lent)) { return false }
+        let least = if lent.iter().any(|&id| self.spent(&now, id, &lent)) { -EPS } else { EPS };
         let w = self.weights(p);
         now.attack_now();
         // (both are looked at after combat: what is left in hand counts for less then)
@@ -1968,7 +1969,8 @@ impl Game {
         let a = if let Action::At(_, _, t) = a { Action::At(From::Hand(k), x, t) } else { Action::Cast(From::Hand(k), x) };
         if !first.legal(p, a) { return false }
         first.act(p, a);
-        first.score(p, &w) > now.score(p, &w) + EPS
+        // (a tie: what is borrowed fights, it is gone next turn; the life of somebody whom p's commander kills sooner may count for nothing)
+        first.score(p, &w) > now.score(p, &w) + least
     }
     /// At the end of a turn, everyone but its player may use instants they have the mana for.
     pub fn end_step_instants(&mut self) { self.end_step_but(None) }
