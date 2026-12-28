@@ -583,9 +583,14 @@
     large one), the same for abilities that do nothing for the attack too (Vren -1.0 +- 1.5).
   - `growth_stopped`: removal also counts what the creature's own triggers would add within a round (`growth`; `AURAS` for one that finds an Aura for each cast). In pods with Light-Paws: Giada +1.6 +- 1.4 (2,400), +1.8 +- 1.2 on fresh
     seeds (3,000); Vren +2.4 +- 2.3 and +2.8 +- 2.5, Ghalta +3.6 +- 2.0, Loki +1.4 +- 1.5. Only for spells of three mana or less: about half to three quarters of that.
-  - `free_dig`: Frantic Search first of all, while three lands are untapped. No difference in wins: Kastral 0.0 +- 0.5 (4,800), Hermes -0.3 +- 1.0 (1,600).
-  - `narrow_first`, `pays_after_attack`: mana for some spells only (Giada's) goes first; a creature's after the attack, and only if the lands then pay for something more. No difference in wins: +0.3 +- 0.9 (2,400), -0.3 +- 0.7 on fresh
-    seeds (4,000). Holding the Angel back whenever Giada would be tapped for it before her attack: no better (+0.3 +- 1.5).
+  - `free_dig`: Frantic Search first of all while lands alone pay for it (`first_to_pay`: a spell that untaps lands is paid with lands, a rock's mana would be lost); before it only what makes something of its cast, if there is mana
+    for both (`before_dig`: Hermes makes a Bird).
+  - `narrow_pays`: mana for some spells only (Giada's: `Game.lean`) pays for an Angel only for what the other mana then buys. Both orders are played out, attack and later plays included, so an Angel that makes the attackers bigger
+    comes first. No difference in wins (Giada 0.0 +- 1.6 on 1,400).
+  - A deck's own use of `walker_more`, `growth_stopped`, `free_dig` and `narrow_pays`, everybody else without them: Hermes -0.1 +- 0.8, Kastral 0.0 +- 0.7 (2,600 each).
   - All of it against the engine before, 5,000 games in 250 random pods: another winner in 350, Alexios +2.4 +- 1.7. Alena (-1.1 +- 0.9 there) and Kastral (-1.2 +- 1.8) on fresh seeds: -0.3 +- 0.6 (2,000) and +1.1 +- 0.8 (3,000).
-  - A goaded Alexios with only his owner left may attack a planeswalker of theirs (`attack_targets`; a person's attack stopped the game there: gornog, seed 1008 of `many_seats`).
+  - The final version, 3,400 games in 170 random pods, no crash and none endless: another winner in 327. Light-Paws -5.1 +- 2.4 (removal finds her sooner), Alexios +2.6 +- 2.6, Lathliss +2.1 +- 2.1, Giada +1.0 +- 2.6. Sephiroth
+    (-2.4 +- 1.8 there) and Irenicus (-1.6 +- 1.4) on fresh seeds: 0.0 +- 0.8 (1,600) and +0.4 +- 0.8 (1,200); Hermes -1.2 +- 1.4 (1,400), Kastral -1.1 +- 1.3 (1,000), not by their own play (above).
+  - Goaded, a creature goes for another player than who goaded it; if there is none whom it can attack without paying (Alexios can't attack his owner), for whom or whichever planeswalker it likes (`attack_targets`, `settled`;
+    gornog, seed 1008 of `many_seats`, stopped the game there).
   - Open, and older than these changes: alena,shigeki,irenicus,sai, seed 93006080, is not over after minutes.
