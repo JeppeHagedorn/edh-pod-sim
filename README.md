@@ -180,17 +180,17 @@ its mana value plus one in power (a 12/12 for one mana has a price that isn't kn
 
 Something else can stand in for them: `node tools/deck.mjs list.txt --fill cyclers` (each missing card has only "{1}, discard this: draw a card" and is never cast) or `--fill mix` (a missing land or what makes mana
 is a basic land, the rest cyclers). The default is still `--fill blanks`. A stand-in is called "Raging Ravine (as Forest)", and its note says why; a commander never gets one. Which is nearest to the truth: random cards of the 24 decks
-were hidden (four draws for each deck and number, half of them only among cards that the converter can't read) and filled in, 38,400 games against the full deck with the same pods and seeds. Points of win rate against the full deck, 95%:
+were hidden (four draws for each deck and number, half of them first among cards that the converter can't read; for 5, 8 and 15 cards the first three columns have four more, drawn afresh as a check) and filled in, 51,000 games, against the full deck with the same pods and seeds. Points of win rate against the full deck, 95%:
 
 | cards hidden | blanks | cyclers | mix | left out (a smaller deck) | all basic lands |
 |---|---|---|---|---|---|
-| 3 | -0.7 ± 1.2 | -1.2 ± 1.5 | -1.1 ± 1.6 | -2.5 ± 2.3 | |
-| 5 | -1.8 ± 1.3 | +0.1 ± 2.0 | -0.2 ± 1.8 | -0.5 ± 2.5 | |
-| 8 | -2.6 ± 1.5 | -1.6 ± 2.0 | -1.3 ± 2.0 | -1.5 ± 2.3 | -0.6 ± 2.0 |
-| 15 | -6.2 ± 1.6 | -2.3 ± 1.9 | -1.4 ± 2.3 | -1.6 ± 2.2 | -3.1 ± 2.1 |
-| a card | -0.39 ± 0.10 | -0.15 ± 0.13 | -0.11 ± 0.15 | -0.14 ± 0.15 | -0.18 ± 0.14 |
+| 3 | -0.7 ± 1.2 | -1.2 ± 1.5 | -1.1 ± 1.7 | -2.5 ± 3.0 | |
+| 5 | -1.0 ± 1.1 | +0.3 ± 1.5 | +0.3 ± 1.4 | -0.5 ± 3.1 | |
+| 8 | -2.7 ± 1.2 | -0.5 ± 1.6 | -0.1 ± 1.6 | -1.5 ± 2.3 | -0.6 ± 2.4 |
+| 15 | -5.2 ± 1.6 | -2.6 ± 1.7 | -1.5 ± 1.9 | -1.6 ± 2.3 | -3.1 ± 2.3 |
+| a card | -0.33 ± 0.10 | -0.13 ± 0.12 | -0.07 ± 0.13 | -0.14 ± 0.15 | -0.18 ± 0.14 |
 
-So with three cards missing it makes no difference that these games show, and with many of them blanks are too weak. The commander was never among the hidden cards: a deck without its commander isn't measured by this.
+So with three to five cards missing it makes no difference that these games show; from eight on blanks are too weak (cyclers are 2.2 ± 1.6 points better with 8 cards, 2.6 ± 1.6 with 15), and cyclers and the mix are about as good as each other. The commander was never among the hidden cards: a deck without its commander isn't measured by this.
 ```
 python3 tools/library.py --forge ../forge            # makes the library again (1-3 minutes); says what is new, changed or lost (--diff: only says it)
 node tools/fuzz_library.mjs                          # random decks of converted cards: does one stop the engine?
