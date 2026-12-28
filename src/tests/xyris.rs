@@ -587,6 +587,398 @@ fn xyris_games_are_sound() {
     conserved(["xyris"; 4], 40..50);
 }
 
+// ---- --- xyris and ivy: the cards of the whole list
+#[test]
+fn three_more_wheels() {
+    let mut t = x(&[("Mountain", 3)]);
+    commander(&mut t);
+    fill(&mut t, 2, 3);
+    play(&mut t, "Wheel of Fortune", 0);
+    assert_eq!((hands(&t), snakes(&t), t.0.pl[2].gy.len()), (vec![7; 4], 21, 3));
+    // Winds of Change: into the library, not the graveyard, and each as many as they had
+    let mut t = x(&[("Mountain", 1)]);
+    commander(&mut t);
+    for (q, n) in [(0, 2), (1, 4), (3, 1)] { fill(&mut t, q, n) }
+    play(&mut t, "Winds of Change", 0);
+    assert_eq!((hands(&t), snakes(&t)), (vec![2, 4, 0, 1], 5));
+    assert!(t.0.pl[1].gy.is_empty() && t.0.pl[1].library.len() == 60);
+    // Burning Inquiry: everybody discards three, whatever they had
+    let mut t = x(&[("Mountain", 1)]);
+    commander(&mut t);
+    fill(&mut t, 1, 2);
+    play(&mut t, "Burning Inquiry", 0);
+    assert_eq!((hands(&t), snakes(&t)), (vec![0, 2, 0, 0], 9));
+    assert_eq!((1..4).map(|q| t.0.pl[q].gy.len()).collect::<Vec<_>>(), [3, 3, 3]);
+}
+#[test]
+fn the_archivist_wheels_by_the_largest_hand() {
+    let mut t = x(&[("Island", 1)]);
+    commander(&mut t);
+    let a = t.put(0, "Jace's Archivist", 1);
+    fill(&mut t, 0, 1);
+    fill(&mut t, 3, 5);
+    t.0.act(0, Action::Ability(a, 0, 0));
+    t.0.settle();
+    assert_eq!((hands(&t), snakes(&t)), (vec![5; 4], 15));
+    assert!(at(&t, a).tapped && t.untapped(0) == 16, "the Island, the Archivist; Xyris and fifteen Snakes don't tap");
+}
+#[test]
+fn arcane_denial_gives_cards_in_the_next_upkeep() {
+    let mut t = x(&[("Island", 2)]);
+    t.0.pl[0].cmd_zone = false;
+    t.put(0, BEAR, 3);
+    t.put(1, "Mountain", 9);
+    t.0.active = 1;
+    t.hand(0, "Arcane Denial");
+    t.hand(1, "Blasphemous Act");
+    t.0.act(1, Action::Cast(From::Hand(0), 0));
+    t.0.settle();
+    assert_eq!((t.n(0, BEAR), hands(&t)), (3, vec![0; 4]));
+    begin(&mut t, 2);
+    assert_eq!(hands(&t), vec![1, 2, 1, 0]);
+    begin(&mut t, 3);
+    assert_eq!(hands(&t), vec![1, 2, 1, 1], "once only");
+}
+#[test]
+fn spell_snare_sees_two() {
+    let go = |card: &str| {
+        let mut t = x(&[("Island", 1)]);
+        t.put(0, BEAR, 1);
+        t.put(1, "Swamp", 4);
+        t.put(1, "Mountain", 9);
+        t.0.active = 1;
+        t.hand(0, "Spell Snare");
+        t.hand(1, card);
+        t.0.act(1, Action::Cast(From::Hand(0), 0));
+        (t.n(0, BEAR), t.0.pl[0].hand.len())
+    };
+    assert_eq!(go("Go for the Throat"), (1, 0));
+    assert_eq!(go("Blasphemous Act"), (0, 1));
+}
+#[test]
+fn seven_cards_for_a_spell() {
+    let mut t = x(&[]);
+    commander(&mut t);
+    t.put(0, "Forced Fruition", 1);
+    t.put(1, "Forest", 1);
+    t.hand(1, "Llanowar Elves");
+    t.0.active = 1;
+    t.0.act(1, Action::Cast(From::Hand(0), 0));
+    t.0.settle();
+    assert_eq!((t.0.pl[1].hand.len(), snakes(&t)), (7, 7));
+    t.put(0, "Forest", 1);
+    play(&mut t, "Giant Growth", 0);
+    assert_eq!(hands(&t)[0], 0, "not for its controller");
+}
+#[test]
+fn whoever_draws_is_hurt() {
+    let mut t = x(&[]);
+    let n = t.put(0, "Razorkin Needlehead", 1);
+    t.put(0, "Scrawling Crawler", 1);
+    let first = |t: &T| at(t, n).kw & FIRST != 0;
+    assert!(first(&t));
+    begin(&mut t, 1);
+    assert_eq!((t.life(1), t.life(2), first(&t)), (38, 40, false), "the draw of the turn as well");
+    begin(&mut t, 0);
+    assert_eq!((t.life(1), t.life(2), t.life(0), hands(&t)), (36, 38, 40, vec![2, 2, 1, 1]));
+    assert!(first(&t));
+}
+#[test]
+fn the_roastmaster_counts_creatures() {
+    let mut t = x(&[]);
+    commander(&mut t);
+    t.put(0, "Witty Roastmaster", 1);
+    t.0.draw(2, 2);
+    t.0.settle();
+    assert_eq!((t.life(1), t.life(2), t.life(0)), (38, 38, 40));
+    let c = t.c(BEAR);
+    t.0.enter(c, 1, 1, 0, false, false, None);
+    t.0.settle();
+    assert_eq!(t.life(1), 38, "theirs don't");
+}
+#[test]
+fn a_card_for_each_snake() {
+    let mut t = x(&[]);
+    commander(&mut t);
+    t.put(0, "Kindred Discovery", 1);
+    t.0.draw(1, 3);
+    t.0.settle();
+    assert_eq!((snakes(&t), t.0.pl[0].hand.len()), (3, 3));
+    let i = t.0.bf.iter().position(|m| m.card == t.c("Snake")).unwrap();
+    t.0.bf[i].sick = false;
+    let (s, b) = (t.0.bf[i].id, t.put(0, BEAR, 1));
+    t.hit(&[(s, 1), (b, 1)]);
+    assert_eq!(t.0.pl[0].hand.len(), 4, "the Goblin is no Snake");
+    // Lotus Cobra is
+    let c = t.c("Lotus Cobra");
+    t.0.enter(c, 0, 0, 0, false, false, None);
+    t.0.settle();
+    assert_eq!(t.0.pl[0].hand.len(), 5);
+}
+#[test]
+fn mana_for_a_land() {
+    let mut t = x(&[]);
+    t.put(0, "Lotus Cobra", 1);
+    t.hand(0, "Forest");
+    t.hand(0, "Goblin Anarchomancer");
+    t.0.act(0, Action::Land(From::Hand(0)));
+    t.0.settle();
+    assert_eq!(t.0.pl[0].pool.iter().sum::<i32>(), 1);
+    assert!(t.0.legal(0, Action::Cast(From::Hand(0), 0)), "a Forest and the red mana of the Cobra");
+}
+#[test]
+fn the_elf_in_hand_is_mana() {
+    let mut t = x(&[("Mountain", 1)]);
+    t.hand(0, "Elvish Spirit Guide");
+    t.hand(0, BEAR);
+    let a = t.0.actions_of(0, false, true).into_iter().find(|a| matches!(a, Action::HandAbility(..))).expect("exile it");
+    t.0.act(0, a);
+    assert_eq!((t.0.pl[0].pool[4], t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (1, 1, 0));
+    assert!(t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+}
+#[test]
+fn mystical_tutor_puts_it_on_top() {
+    let mut t = x(&[("Island", 4)]);
+    commander(&mut t);
+    for q in 1..4 { fill(&mut t, q, 6) }
+    let c = t.c("Windfall");
+    t.0.pl[0].library.insert(3, c);
+    t.0.pl[0].library.insert(9, db().index["Purphoros, God of the Forge"]);
+    play(&mut t, "Mystical Tutor", 0);
+    assert_eq!((t.0.pl[0].library.last(), t.0.pl[0].library.len(), t.0.pl[0].hand.len()), (Some(&c), 62, 0));
+}
+#[test]
+fn a_class_with_three_levels() {
+    let mut t = x(&[("Mountain", 6)]);
+    let c = t.put(0, "Cool but Rude", 1);
+    let s = t.put(0, "Snake", 1);
+    fill(&mut t, 0, 1);
+    t.hit(&[(s, 1)]);
+    assert_eq!((t.0.pl[0].gy.len(), t.life(2)), (1, 40), "a card for a card; no damage at level 1");
+    let mut t2 = x(&[("Mountain", 6)]);
+    let c2 = t2.put(0, "Cool but Rude", 1);
+    let up = |t: &mut T, c: u32, k: u8| { assert!(t.0.legal(0, Action::Ability(c, k, 0)), "level {}", k + 2); t.0.act(0, Action::Ability(c, k, 0)); t.0.settle() };
+    assert!(!t2.0.legal(0, Action::Ability(c2, 1, 0)), "one after the other");
+    up(&mut t2, c2, 0);
+    assert!(!t2.0.legal(0, Action::Ability(c2, 0, 0)));
+    fill(&mut t2, 0, 4);
+    play(&mut t2, "Burning Inquiry", 0);
+    assert_eq!((t2.life(1), t2.life(0)), (34, 40), "2 for each of three discards");
+    t2.put(0, "Mountain", 2);
+    let n = t2.0.pl[0].hand.len();
+    up(&mut t2, c2, 1);
+    assert_eq!((t2.0.pl[0].hand.len(), t2.life(1)), (n, 32), "a card found, one discarded at random");
+    assert!(!t2.0.legal(0, Action::Ability(c2, 0, 0)) && !t2.0.legal(0, Action::Ability(c2, 1, 0)));
+    let _ = c;
+}
+#[test]
+fn four_new_lands() {
+    let mut t = x(&[]);
+    let b = t.put(0, "Cascade Bluffs", 1);
+    assert!(can(&mut t, "Sol Ring", 0) && !can(&mut t, "Counterspell", 0), "{{C}}, and nothing to pay for the other ability with");
+    t.put(0, "Mountain", 1);
+    assert!(can(&mut t, "Counterspell", 0) && can(&mut t, "Impact Tremors", 0) && !can(&mut t, "Rampant Growth", 0));
+    let _ = b;
+    let mut t = x(&[("Flooded Grove", 1), ("Forest", 1)]);
+    t.put(0, "Forest", 1);
+    assert!(can(&mut t, "Counterspell", 0) && !can(&mut t, "Reforge the Soul", 0));
+    let enters = |name: &str, out: usize| {
+        let mut t = x(&[]);
+        for q in 1..=out { t.0.pl[q].alive = false }
+        t.hand(0, name);
+        t.hand(0, "Winds of Change");
+        t.0.act(0, Action::Land(From::Hand(0)));
+        (t.0.bf[0].tapped, t.0.pl[0].life)
+    };
+    assert_eq!((enters("Rejuvenating Springs", 0), enters("Rejuvenating Springs", 2)), ((false, 40), (true, 40)));
+    assert_eq!(enters("Steam Vents", 0), (false, 38));
+}
+
+// ---- when to wheel, when to strike
+/// What the pilot does with it in its main phases: was it cast?
+fn wheels(t: &mut T, name: &str) -> bool {
+    t.hand(0, name);
+    let c = t.c(name);
+    t.0.main_phase();
+    !t.0.pl[0].hand.contains(&c) && t.0.pl[0].gy.contains(&c)
+}
+#[test]
+fn a_wheel_waits_for_her() {
+    for (name, land) in [("Wheel of Fortune", "Mountain"), ("Windfall", "Island"), ("Winds of Change", "Mountain"), ("Burning Inquiry", "Mountain")] {
+        for there in [false, true] {
+            let mut t = x(&[(land, 4)]);
+            if there { commander(&mut t); }
+            for q in 1..4 { fill(&mut t, q, 5) }
+            assert_eq!(wheels(&mut t, name), there, "{name}");
+        }
+    }
+    // the abilities too, and the Bell
+    for name in ["Jace's Archivist", "Temple Bell"] {
+        for there in [false, true] {
+            let mut t = x(&[("Island", 3)]);
+            if there { commander(&mut t); }
+            let a = t.put(0, name, 1);
+            for q in 1..4 { fill(&mut t, q, 5) }
+            assert_eq!(t.0.actions(0, false).contains(&Action::Ability(a, 0, 0)), there, "{name}");
+        }
+    }
+    // drawn as the first card of the turn it stays in hand
+    let mut t = x(&[("Mountain", 2)]);
+    let c = t.c("Reforge the Soul");
+    t.0.pl[0].library.push(c);
+    begin(&mut t, 0);
+    assert_eq!((hands(&t), t.0.pl[0].hand[0]), (vec![1, 0, 0, 0], c));
+}
+#[test]
+fn a_wheel_that_kills_waits_for_nobody() {
+    let mut t = x(&[("Mountain", 3)]);
+    t.put(0, "Razorkin Needlehead", 1);
+    t.0.pl[2].life = 7;
+    t.put(2, BEAR, 6);
+    assert!(wheels(&mut t, "Wheel of Fortune") && !t.0.pl[2].alive);
+    let mut t = x(&[("Mountain", 3)]);
+    t.put(0, "Razorkin Needlehead", 1);
+    t.0.pl[2].life = 8;
+    t.put(2, BEAR, 6);
+    assert!(!wheels(&mut t, "Wheel of Fortune"));
+}
+#[test]
+fn a_wheel_waits_for_nobody_who_is_far_away() {
+    for (turn, tax, land, cast) in [(17, 2, false, true), (17, 2, true, false), (9, 2, false, false), (17, 0, false, false)] {
+        let mut t = x(&[("Mountain", if tax > 0 { 5 } else { 4 })]);
+        t.0.turn = turn;
+        t.0.pl[0].tax = tax;
+        t.0.pl[0].land_drops = 0;
+        for q in 1..4 { fill(&mut t, q, 6) }
+        let b = t.c(BEAR);
+        t.0.pl[0].library = vec![b; 60];
+        if land { t.hand(0, "Forest") }
+        assert_eq!(wheels(&mut t, "Wheel of Fortune"), cast, "turn {turn}, tax {tax}, a land in hand: {land}");
+    }
+}
+#[test]
+fn forced_fruition_waits_too() {
+    for there in [false, true] {
+        let mut t = x(&[("Island", 7)]);
+        if there { commander(&mut t); }
+        t.hand(0, "Forced Fruition");
+        t.0.main_phase();
+        assert_eq!(t.n(0, "Forced Fruition") == 1, there);
+    }
+}
+#[test]
+fn a_tutor_in_the_turn_before() {
+    for there in [false, true] {
+        let mut t = x(&[("Island", 4)]);
+        if there { commander(&mut t); }
+        for q in 1..4 { fill(&mut t, q, 6) }
+        let c = t.c("Windfall");
+        t.0.pl[0].library.insert(3, c);
+        t.hand(0, "Mystical Tutor");
+        t.0.active = 2;
+        t.0.end_step_instants();
+        assert_eq!(t.0.pl[0].hand.len(), 1, "not yet");
+        t.0.active = 3;
+        t.0.end_step_instants();
+        assert_eq!(t.0.pl[0].library.last() == Some(&c), there);
+    }
+}
+#[test]
+fn a_person_wheels_whenever_they_like() {
+    let mut t = x(&[("Mountain", 3)]);
+    t.0.human = Some(Box::new(Human::new(0, vec![])));
+    t.hand(0, "Wheel of Fortune");
+    t.0.main_phase();
+    let Some(Ask::Act { choices, hint, .. }) = t.0.human.as_ref().unwrap().ask.as_ref() else { panic!() };
+    assert_eq!((choices.len(), *hint), (2, 0), "it is offered, and the suggestion is to wait");
+}
+#[test]
+fn the_forge_first_then_the_attack() {
+    // 29 Snakes against 30 life and two blockers: the god and his ability make it enough
+    let mut t = x(&[("Mountain", 7)]);
+    t.put(0, "Snake", 29);
+    for q in 1..4 { t.put(q, BEAR, 2); }
+    t.0.pl[1].life = 30;
+    t.hand(0, PURPHOROS);
+    t.0.main_phase();
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert!(!t.0.pl[1].alive);
+}
+
+// ---- what two critics found
+/// What the person in the first seat is advised to do in this main phase.
+fn advice(t: &mut T) -> Option<Move> {
+    t.0.human = Some(Box::new(Human::new(0, vec![])));
+    t.0.main_phase();
+    t.0.human.as_ref().unwrap().ask.as_ref().map(|a| a.hint())
+}
+#[test]
+fn a_spirit_guide_only_with_something_to_cast() {
+    let hand = |t: &T, n: &str| t.0.pl[0].hand.contains(&t.c(n));
+    let mut t = x(&[("Mountain", 1), ("Island", 1)]);
+    t.0.pl[0].land_drops = 0;
+    for n in ["Simian Spirit Guide", "Elvish Spirit Guide", "Wheel of Fortune"] { t.hand(0, n) }
+    t.0.main_phase();
+    assert!(hand(&t, "Simian Spirit Guide") && hand(&t, "Elvish Spirit Guide"), "nothing to pay for");
+    let mut t = x(&[("Mountain", 1), ("Island", 1)]);
+    t.0.pl[0].land_drops = 0;
+    for n in ["Elvish Spirit Guide", "Rampant Growth"] { t.hand(0, n) }
+    t.0.main_phase();
+    assert!(!hand(&t, "Elvish Spirit Guide") && in_gy(&t, 0, "Rampant Growth"));
+    // the same as advice
+    let mut t = x(&[("Mountain", 1), ("Island", 1)]);
+    t.0.pl[0].land_drops = 0;
+    for n in ["Elvish Spirit Guide", "Rampant Growth"] { t.hand(0, n) }
+    assert!(!matches!(advice(&mut t), Some(Move::Act(0)) | None));
+}
+#[test]
+fn from_the_beacon_without_the_tax() {
+    for on_table in [false, true] {
+        let mut t = x(&[("Breeding Pool", 3), ("Steam Vents", 2)]);
+        t.0.pl[0].tax = 2;
+        if on_table { t.put(0, "Command Beacon", 1); t.0.pl[0].land_drops = 0; } else { t.hand(0, "Command Beacon"); t.hand(0, "Forest"); }
+        t.0.main_phase();
+        assert_eq!((t.n(0, XYRIS), t.n(0, "Command Beacon"), t.0.pl[0].tax), (1, 0, 2));
+    }
+    // not while he costs no more than he should
+    let mut t = x(&[("Breeding Pool", 3), ("Steam Vents", 2)]);
+    t.hand(0, "Command Beacon");
+    t.0.main_phase();
+    assert_eq!((t.n(0, XYRIS), t.n(0, "Command Beacon")), (1, 1));
+}
+#[test]
+fn nobody_is_advised_to_feed_the_others() {
+    let mut t = x(&[("Island", 6)]);
+    t.hand(0, "Forced Fruition");
+    assert_eq!(advice(&mut t), Some(Move::Act(0)));
+    let mut t = x(&[("Island", 6)]);
+    commander(&mut t);
+    t.hand(0, "Forced Fruition");
+    assert_ne!(advice(&mut t), Some(Move::Act(0)));
+}
+#[test]
+fn the_discovery_before_the_winds() {
+    let mut t = x(&[("Island", 6), ("Mountain", 1)]);
+    commander(&mut t);
+    t.put(0, "Snake", 9);
+    for q in 1..4 { fill(&mut t, q, 6) }
+    for n in ["Winds of Change", "Kindred Discovery"] { t.hand(0, n) }
+    t.0.main_phase();
+    assert_eq!(t.n(0, "Kindred Discovery"), 1);
+}
+#[test]
+fn nine_snakes_and_an_ascension_are_a_danger() {
+    let mut t = x(&[]);
+    t.put(1, "Snake", 9);
+    let before = t.0.danger(0);
+    let a = t.put(1, "Beastmaster Ascension", 1);
+    let i = t.0.idx(a).unwrap();
+    assert_eq!((t.0.soars(i, 6), t.0.soars(i, 7)), (0, 5));
+    assert!(t.0.danger(0) > before + 8.0);
+    assert!(at(&t, a).charge == 0);
+}
+
 // ---- a person has the deck
 const OTHERS: [&str; 17] = ["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki"];
 fn table(seed: u64, moves: Vec<Move>, auto: Option<Auto>) -> Game {

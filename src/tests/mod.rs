@@ -10,7 +10,10 @@ fn db() -> &'static Db {
     let side = include_str!("vren_side.json");
     // --- hermes (the same)
     let gone = include_str!("hermes_cuts.json");
-    D.get_or_init(|| Db::load_with(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "xyris", "loki", "magar", "irenicus", "alena", "kastral", "vren", "sephiroth", "axonil"].map(String::from), vec![("cuts".into(), cuts.into()), ("vren_side".into(), side.into()), ("hermes_cuts".into(), gone.into()), ("board".into(), include_str!("axonil_board.json").into())]).unwrap())
+    // --- xyris and ivy (the list of Xyris that was twelve cards short)
+    let before = include_str!("xyris_before.json");
+    let ivy_side = include_str!("ivy_side.json");
+    D.get_or_init(|| Db::load_with(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "xyris", "loki", "magar", "irenicus", "alena", "kastral", "vren", "sephiroth", "axonil", "ivy"].map(String::from), vec![("cuts".into(), cuts.into()), ("vren_side".into(), side.into()), ("hermes_cuts".into(), gone.into()), ("xyris_before".into(), before.into()), ("ivy_side".into(), ivy_side.into()), ("board".into(), include_str!("axonil_board.json").into())]).unwrap())
 }
 fn set() -> &'static Settings {
     static S: OnceLock<Settings> = OnceLock::new();
@@ -91,6 +94,8 @@ fn conserved(slugs: [&str; 4], seeds: std::ops::Range<u64>) {
                     let q = &g.pl[p as usize];
                     if !q.alive { continue }
                     let bf = g.bf.iter().filter(|m| m.owner == p && !g.def(m.orig.unwrap_or(m.card)).token && !m.myriad && !m.copy).count();
+                    // (a merged permanent is more than one card)
+                    let bf = bf + g.bf.iter().filter(|m| m.owner == p && !m.pile.is_empty()).map(|m| m.pile.iter().filter(|x| x.real.is_some()).count() as i32 - (!m.myriad && !m.copy) as i32).sum::<i32>() as usize;
                     let hid = g.bf.iter().filter(|m| m.hid_of == p && m.hidden.is_some()).count();
                     let known = bf + hid + q.hand.len() + q.library.len() + q.gy.len() + g.pl.iter().flat_map(|o| &o.exile).filter(|e| e.owner == p).count() + q.cmd_zone as usize + q.partner_zone as usize;
                     trail.push((known, q.life));
@@ -148,6 +153,7 @@ mod vren;
 mod crossed;
 mod together;
 mod repairs;
+mod gaps;
 mod rules;
 mod minor;
 mod second;
@@ -182,3 +188,6 @@ mod axonil_bends;
 mod axonil_taxes;
 mod axonil_meets;
 mod added;
+// --- xyris and ivy
+mod ivy;
+mod ivy_meets;

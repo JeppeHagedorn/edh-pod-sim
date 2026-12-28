@@ -77,6 +77,96 @@ fn the_page_can_change_its_decks() {
     assert!(sim(["sai", "mine"]).contains("games"));
 }
 
+// ---- what stands in for the cards that aren't mapped (web/deck.js, `fillers`)
+/// Giada and Sai with a cycler and a Plains in place of two cards.
+fn filled() -> &'static Db {
+    static D: std::sync::OnceLock<Db> = std::sync::OnceLock::new();
+    let deck = r#"{"commander": "Giada, Font of Hope", "cards": {"Plains": 35, "Lyra Dawnbringer": 20, "Youthful Valkyrie": 20, "Cycler (for Test Riddle)": 23, "Plains (for Test Ruin)": 1}, "with": {
+      "oracle": {"Cycler (for Test Riddle)": {"cost": "", "type": "Card", "text": "{1}, Discard this card: Draw a card."}, "Plains (for Test Ruin)": {"cost": "", "type": "Basic Land — Plains", "text": "{T}: Add {W}."}},
+      "cards": {"Cycler (for Test Riddle)": {"blank": true, "filler": true, "needs": "no_cost", "cycle": "{1}", "cycle_do": [{"do": "draw"}], "note": "stands in for Test Riddle"}, "Plains (for Test Ruin)": {"blank": true, "note": "stands in for Test Ruin"}}}}"#;
+    D.get_or_init(|| Db::load_with(".", &["giada".into(), "sai".into()], vec![("filled".into(), deck.into())]).unwrap())
+}
+/// Player 0 has `lands` Plains and these cards in hand.
+fn holding(lands: usize, hand: &[&str]) -> T {
+    let k = |s: &str| filled().decks.iter().position(|d| d.slug == s).unwrap();
+    let mut t = T(Game::new(filled(), set(), &[k("filled"), k("sai"), k("sai"), k("sai")], 7));
+    t.0.turn = 1;
+    t.0.pl[0].cmd_zone = false;
+    for _ in 0..lands { t.0.enter(filled().index["Plains"], 0, 0, 1, false, false, None); }
+    t.0.refresh();
+    for c in hand { t.0.pl[0].hand.push(filled().index[*c]) }
+    t
+}
+const CYCLER: &str = "Cycler (for Test Riddle)";
+fn there(t: &T, n: &str) -> usize { t.0.bf.iter().filter(|m| m.ctrl == 0 && m.card == filled().index[n]).count() }
+fn grave(t: &T) -> usize { t.0.pl[0].gy.iter().filter(|&&c| c == filled().index[CYCLER]).count() }
+
+#[test]
+fn a_stand_in_basic_is_a_basic_that_says_what_it_stands_for() {
+    let c = &filled().cards[filled().index["Plains (for Test Ruin)"] as usize];
+    assert!(c.types & BASIC != 0 && c.r.mana.len() == 1 && c.r.mana[0].c == "W" && c.r.blank && c.r.note.contains("Test Ruin"));
+}
+#[test]
+fn a_cycler_is_never_cast_not_even_for_free() {
+    let t = holding(9, &[CYCLER]);
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)) && !t.0.legal(0, Action::Cast(From::Hand(0), 1)));
+    assert!(!t.0.castable_now_free(0, filled().index[CYCLER]));
+}
+#[test]
+fn spare_mana_cycles_but_a_play_goes_first() {
+    // five mana: the Angel, no mana left for the cycler
+    let mut t = holding(5, &["Lyra Dawnbringer", CYCLER]);
+    t.0.main_phase();
+    assert_eq!((there(&t, "Lyra Dawnbringer"), grave(&t)), (1, 0));
+    // six: both
+    let mut t = holding(6, &["Lyra Dawnbringer", CYCLER]);
+    t.0.main_phase();
+    assert!(there(&t, "Lyra Dawnbringer") == 1 && grave(&t) >= 1);
+}
+#[test]
+fn a_missing_land_is_looked_for_first() {
+    // two lands, none in hand, nothing to cast yet: dig for one before the land drop is gone
+    let mut t = holding(2, &["Lyra Dawnbringer", CYCLER, CYCLER]);
+    t.0.pl[0].land_drops = 1;
+    t.0.main_phase();
+    assert!(grave(&t) >= 1);
+}
+#[test]
+fn it_waits_for_the_end_of_the_turn_before_its_own() {
+    let at = |active: u8| {
+        let mut t = holding(3, &[CYCLER]);
+        (t.0.active, t.0.end_step, t.0.rung) = (active, true, true);
+        t.0.end_step_instants();
+        grave(&t)
+    };
+    assert_eq!((at(1), at(2), at(3) >= 1), (0, 0, true));
+}
+#[test]
+fn it_is_no_card_when_it_comes_to_choosing() {
+    let t = holding(4, &["Lyra Dawnbringer", CYCLER, "Plains"]);
+    // discarded first, no reason to keep a hand, the first one under the library
+    assert_eq!(t.0.worst_card(0), Some(1));
+    let id = |n: &str| filled().index[n];
+    assert_eq!(t.0.hand_kind(&[id(CYCLER), id("Plains"), id("Youthful Valkyrie")]), (1, 1, 0));
+    assert_eq!(t.0.bottom_card(0, 2), 1);
+}
+#[test]
+fn games_with_stand_ins_end() {
+    let k = |s: &str| filled().decks.iter().position(|d| d.slug == s).unwrap();
+    let mut cycled = 0;
+    for seed in 0..6 {
+        let mut g = Game::new(filled(), set(), &[k("filled"), k("sai"), k("giada"), k("filled")], seed);
+        g.log = Some(vec![]);
+        g.mulligans();
+        g.play();
+        assert!(g.over, "seed {seed} never ends");
+        let log = g.log.unwrap();
+        cycled += log.iter().filter(|l| l.contains("cycle Cycler (for Test Riddle)")).count();
+        assert!(!log.iter().any(|l| l.contains("casts Test Riddle")));
+    }
+    assert!(cycled > 20, "{cycled}");
+}
+
 // ---- everything that the entries of data/ can do, a card from elsewhere can do too
 /// The log of a game of deck 0 against three of deck 1.
 fn log(db: &'static Db, seed: u64) -> Vec<String> {

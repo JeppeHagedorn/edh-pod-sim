@@ -229,7 +229,7 @@ impl Table<'_> {
         if n == "face-down" { return n }
         n + if self.is_token(m) { "~" } else { "" }
     }
-    fn is_token(&self, m: &Perm) -> bool { let c = m.orig.unwrap_or(m.card); m.copy || m.myriad || self.g.def(c).token && !self.front.contains_key(&c) }
+    fn is_token(&self, m: &Perm) -> bool { let c = m.real(); m.copy || m.myriad || self.g.def(c).token && !self.front.contains_key(&c) }
     fn dump(&self) -> String {
         let g = &self.g;
         let list = |l: &[CardId]| { let mut v: Vec<&str> = l.iter().map(|&c| g.def(c).name.as_str()).collect(); v.sort(); v.join(",") };
@@ -238,7 +238,7 @@ impl Table<'_> {
             if !q.alive { return "lost".into() }
             // exile: what is nowhere else
             let mut gone = self.had[p].clone();
-            let real = |m: &Perm| { let c = m.noted.unwrap_or(m.orig.unwrap_or(m.card)); self.front.get(&c).copied().unwrap_or(c) };
+            let real = |m: &Perm| { let c = m.noted.unwrap_or(m.real()); self.front.get(&c).copied().unwrap_or(c) };
             let mut odd = vec![];
             for c in q.hand.iter().chain(&q.library).chain(&q.gy).copied().chain(g.bf.iter().chain(g.phased.iter().flat_map(|x| &x.perms)).filter(|m| m.owner == p as u8 && !self.is_token(m)).map(real)) {
                 match gone.iter().position(|x| *x == c) { Some(k) => { gone.swap_remove(k); } None => odd.push(c) }

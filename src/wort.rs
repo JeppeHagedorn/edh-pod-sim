@@ -582,7 +582,7 @@ impl Game {
                 let go = |g: &mut Game, k: usize| match (ids.get(k).and_then(|&x| g.idx(x)), g.idx(src)) {
                     (Some(i), Some(s)) => {
                         let m = &g.bf[i];
-                        let (card, owner) = (m.orig.unwrap_or(m.card), m.owner);
+                        let (card, owner) = (m.real(), m.owner);
                         let back = !m.copy && !g.def(card).token && !g.is_commander(m);
                         say!(g, "    champions {}", g.def(g.bf[i].card).name);
                         // it doesn't go to exile for good: whatever leaves brings it back

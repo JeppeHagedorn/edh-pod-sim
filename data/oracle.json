@@ -175,6 +175,11 @@
   "type": "Instant",
   "text": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Creatures you control gain flying, vigilance, and double strike until end of turn.\n• Creatures you control gain lifelink, indestructible, and protection from each color until end of turn."
  },
+ "Alchemist's Refuge": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{G}{U}, {T}: You may cast spells this turn as though they had flash."
+ },
  "Alchemist's Talent": {
   "cost": "{3}{R}",
   "type": "Enchantment — Class",
@@ -259,6 +264,11 @@
   "cost": "{R}",
   "type": "Sorcery",
   "text": "Target creature gains trample and gets +X/+0 until end of turn, where X is 1 plus the number of cards named Ancestral Anger in your graveyard.\nDraw a card."
+ },
+ "Ancestral Mask": {
+  "cost": "{2}{G}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature gets +2/+2 for each other enchantment on the battlefield."
  },
  "Angel of Finality": {
   "cost": "{3}{W}",
@@ -527,6 +537,11 @@
   "type": "Land",
   "text": "As this land enters, you may reveal a Goblin card from your hand. If you don't, this land enters tapped.\n{T}: Add {B} or {R}."
  },
+ "Auramancer's Guise": {
+  "cost": "{2}{U}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature gets +2/+2 for each Aura attached to it and has vigilance."
+ },
  "Aurora Phoenix": {
   "cost": "{4}{R}{R}",
   "type": "Creature — Phoenix",
@@ -678,6 +693,11 @@
   "cost": "{R}",
   "type": "Artifact — Equipment",
   "text": "Equipped creature gets +1/+0 and has menace. (It can't be blocked except by two or more creatures.)\nWhenever equipped creature deals combat damage to a player or battle, create a Treasure token.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)"
+ },
+ "Bear Umbra": {
+  "cost": "{2}{G}{G}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature gets +2/+2 and has \"Whenever this creature attacks, untap all lands you control.\"\nUmbra armor (If enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.)"
  },
  "Beast Whisperer": {
   "cost": "{2}{G}{G}",
@@ -1247,6 +1267,11 @@
   "type": "Enchantment",
   "text": "Whenever a player taps a nonbasic land for mana, this enchantment deals 1 damage to that player."
  },
+ "Burning Inquiry": {
+  "cost": "{R}",
+  "type": "Sorcery",
+  "text": "Each player draws three cards, then discards three cards at random."
+ },
  "Burnished Hart": {
   "cost": "{3}",
   "type": "Artifact Creature — Elk",
@@ -1492,6 +1517,11 @@
   "type": "Artifact",
   "text": "This artifact enters tapped.\n{T}: Add {B}."
  },
+ "Charge Through": {
+  "cost": "{G}",
+  "type": "Instant",
+  "text": "Target creature gains trample until end of turn.\nDraw a card."
+ },
  "Charmbreaker Devils": {
   "cost": "{5}{R}",
   "type": "Creature — Devil",
@@ -1678,6 +1708,13 @@
   "toughness": "1",
   "text": "When this creature enters, reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put that card into your hand."
  },
+ "Cold-Eyed Selkie": {
+  "cost": "{1}{G/U}{G/U}",
+  "type": "Creature — Merfolk Rogue",
+  "power": "1",
+  "toughness": "1",
+  "text": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\nWhenever this creature deals combat damage to a player, you may draw that many cards."
+ },
  "Collective Effort": {
   "cost": "{1}{W}{W}",
   "type": "Sorcery",
@@ -1817,10 +1854,20 @@
   "type": "Artifact",
   "text": "{T}: Add {C}.\n{3}, {T}: You get {E}{E}{E} (three energy counters).\n{T}, Pay {E}{E}{E}: Add three mana in any combination of colors."
  },
+ "Cool but Rude": {
+  "cost": "{1}{R}",
+  "type": "Enchantment — Class",
+  "text": "(Gain the next level as a sorcery to add its ability.)\nWhenever you attack, you may discard a card. If you do, draw a card.\n{1}{R}: Level 2\nWhenever you discard a card, this Class deals 2 damage to each opponent.\n{1}{R}: Level 3\nWhen this Class becomes level 3, search your library for a card, put it into your hand, shuffle, then discard a card at random."
+ },
  "Copperline Gorge": {
   "cost": "",
   "type": "Land",
   "text": "This land enters tapped unless you control two or fewer other lands.\n{T}: Add {R} or {G}."
+ },
+ "Corrupted Conscience": {
+  "cost": "{3}{U}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nYou control enchanted creature.\nEnchanted creature has infect. (It deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)"
  },
  "Corrupted Conviction": {
   "cost": "{B}",
@@ -2563,6 +2610,11 @@
   "type": "Land",
   "text": "{T}: Add {C}.\n{1}, {T}: Put a storage counter on this land.\n{1}, Remove X storage counters from this land: Add X mana in any combination of {U} and/or {B}."
  },
+ "Dreamroot Cascade": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you control two or more other lands.\n{T}: Add {G} or {U}."
+ },
  "Dreamtide Whale": {
   "cost": "{2}{U}",
   "type": "Creature — Whale",
@@ -2671,6 +2723,11 @@
   "toughness": "1",
   "text": "Whenever this creature attacks, you lose half your life, rounded up.\nWhenever this creature deals combat damage to a player, that player loses half their life, rounded up.\nMorph {3}{B}{B} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)"
  },
+ "Echocasting Symposium": {
+  "cost": "{4}{U}{U}",
+  "type": "Sorcery — Lesson",
+  "text": "Target player creates a token that's a copy of target creature you control.\nParadigm (Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile without paying its mana cost at the beginning of each of your first main phases.)"
+ },
  "Echoing Assault": {
   "cost": "{4}{R}",
   "type": "Enchantment",
@@ -2680,6 +2737,11 @@
   "cost": "",
   "type": "Land — Plains Swamp",
   "text": "({T}: Add {W} or {B}.)\nThis land enters tapped unless you control two or more basic lands."
+ },
+ "Eel Umbra": {
+  "cost": "{1}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Flash (You may cast this spell any time you could cast an instant.)\nEnchant creature\nEnchanted creature gets +1/+1.\nUmbra armor (If enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.)"
  },
  "Eerie Interlude": {
   "cost": "{2}{W}",
@@ -2711,6 +2773,11 @@
   "power": "6",
   "toughness": "6",
   "text": "Reach, vigilance, trample\nWhenever this creature attacks or blocks, choose one —\n• Create a 3/3 green Beast creature token.\n• You gain 3 life.\n• Draw a card."
+ },
+ "Eldrazi Conscription": {
+  "cost": "{8}",
+  "type": "Kindred Enchantment — Eldrazi Aura",
+  "text": "Enchant creature\nEnchanted creature gets +10/+10 and has trample and annihilator 2. (Whenever it attacks, defending player sacrifices two permanents of their choice.)"
  },
  "Electro, Assaulting Battery": {
   "cost": "{1}{R}{R}",
@@ -2769,6 +2836,13 @@
   "power": "1",
   "toughness": "1",
   "text": "{T}: Add {G}."
+ },
+ "Elvish Spirit Guide": {
+  "cost": "{2}{G}",
+  "type": "Creature — Elf Spirit",
+  "power": "2",
+  "toughness": "2",
+  "text": "Exile this card from your hand: Add {G}."
  },
  "Emerald Medallion": {
   "cost": "{2}",
@@ -2859,6 +2933,11 @@
   "type": "Sorcery",
   "text": "Each opponent faces a villainous choice — They exile cards from the top of their library until they exile a nonland card, then you may cast that card without paying its mana cost, or that player exiles the top four cards of their library and Ensnared by the Mara deals damage equal to the total mana value of those exiled cards to that player."
  },
+ "Enter the Enigma": {
+  "cost": "{U}",
+  "type": "Sorcery",
+  "text": "Target creature can't be blocked this turn.\nDraw a card."
+ },
  "Entomb": {
   "cost": "{B}",
   "type": "Instant",
@@ -2883,6 +2962,13 @@
   "cost": "{W}",
   "type": "Instant",
   "text": "Destroy target creature or planeswalker. Its controller may search their library for a basic land card, put it onto the battlefield tapped, then shuffle."
+ },
+ "Errant, Street Artist": {
+  "cost": "{U}",
+  "type": "Legendary Creature — Human Rogue",
+  "power": "0",
+  "toughness": "3",
+  "text": "Flash\nDefender, haste\n{1}{U}, {T}: Copy target spell you control that wasn't cast. You may choose new targets for the copy."
  },
  "Errantry": {
   "cost": "{1}{R}",
@@ -2935,6 +3021,13 @@
   "power": "1",
   "toughness": "2",
   "text": "Artifact spells you cast cost {1} less to cast."
+ },
+ "Eutropia the Twice-Favored": {
+  "cost": "{1}{G}{U}",
+  "type": "Legendary Creature — Human Wizard",
+  "power": "2",
+  "toughness": "2",
+  "text": "Constellation — Whenever an enchantment you control enters, put a +1/+1 counter on target creature. That creature gains flying until end of turn."
  },
  "Eventide's Shadow": {
   "cost": "{4}{B}",
@@ -3388,6 +3481,11 @@
   "type": "Instant",
   "text": "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target spell."
  },
+ "Forced Fruition": {
+  "cost": "{4}{U}{U}",
+  "type": "Enchantment",
+  "text": "Whenever an opponent casts a spell, that player draws seven cards."
+ },
  "Foreboding Ruins": {
   "cost": "",
   "type": "Land",
@@ -3551,6 +3649,13 @@
   "toughness": "1",
   "text": "Cycling {1}{R} ({1}{R}, Discard this card: Draw a card.)\nWhen you cycle this card, you may have it deal X damage to target creature, where X is the number of Goblins on the battlefield."
  },
+ "Gemrazer": {
+  "cost": "{3}{G}",
+  "type": "Creature — Beast",
+  "power": "4",
+  "toughness": "4",
+  "text": "Mutate {1}{G}{G} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nReach, trample\nWhenever this creature mutates, destroy target artifact or enchantment an opponent controls."
+ },
  "General Kreat, the Boltbringer": {
   "cost": "{2}{R}",
   "type": "Legendary Creature — Goblin Soldier",
@@ -3647,6 +3752,11 @@
   "cost": "{4}{U}",
   "type": "Sorcery",
   "text": "Each opponent reveals cards from the top of their library until they reveal a creature card. Assimilate one of the creature cards revealed this way. Then each opponent puts the other cards they revealed this way on the bottom of their library in a random order. (To assimilate a card, put it onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact creature and loses all other creature types.)"
+ },
+ "Gift of the Viper": {
+  "cost": "{G}",
+  "type": "Instant",
+  "text": "Put a +1/+1 counter, a reach counter, and a deathtouch counter on target creature. Untap it."
  },
  "Gigantosaurus": {
   "cost": "{G}{G}{G}{G}{G}",
@@ -4196,6 +4306,11 @@
   "type": "Land",
   "text": "This land enters tapped.\nWhen this land enters, look at the top three cards of your library, then put them back in any order.\n{T}: Add {U}."
  },
+ "Hall of Echoes": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{5}: This land becomes a copy of target creature you control until end of turn. The \"legend rule\" doesn't apply to permanents you control this turn."
+ },
  "Hall of Heliod's Generosity": {
   "cost": "",
   "type": "Legendary Land",
@@ -4485,12 +4600,22 @@
   "toughness": "1",
   "text": "{T}: Draw two cards. Target opponent gains control of this creature. Activate only during your turn."
  },
+ "Hunter's Insight": {
+  "cost": "{2}{G}",
+  "type": "Instant",
+  "text": "Choose target creature you control. Whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards."
+ },
  "Hydra Omnivore": {
   "cost": "{4}{G}{G}",
   "type": "Creature — Hydra",
   "power": "8",
   "toughness": "8",
   "text": "Whenever this creature deals combat damage to an opponent, it deals that much damage to each other opponent."
+ },
+ "Hydra's Growth": {
+  "cost": "{2}{G}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nWhen this Aura enters, put a +1/+1 counter on enchanted creature.\nAt the beginning of your upkeep, double the number of +1/+1 counters on enchanted creature."
  },
  "Hyena Umbra": {
   "cost": "{W}",
@@ -4584,6 +4709,11 @@
   "cost": "{3}{B}{B}",
   "type": "Sorcery",
   "text": "Put a -1/-1 counter on target creature, two -1/-1 counters on another target creature, and three -1/-1 counters on a third target creature."
+ },
+ "Indomitable Might": {
+  "cost": "{3}{G}",
+  "type": "Enchantment — Aura",
+  "text": "Flash\nEnchant creature\nEnchanted creature gets +3/+3.\nEnchanted creature's controller may have it assign its combat damage as though it weren't blocked."
  },
  "Inevitable Betrayal": {
   "cost": "",
@@ -4734,6 +4864,13 @@
   "toughness": "3",
   "text": "Whenever another green creature you control enters, put a +1/+1 counter on target creature."
  },
+ "Ivy, Gleeful Spellthief": {
+  "cost": "{G}{U}",
+  "type": "Legendary Creature — Faerie Rogue",
+  "power": "2",
+  "toughness": "1",
+  "text": "Flying\nWhenever a player casts a spell that targets only a single creature other than Ivy, you may copy that spell. The copy targets Ivy. (A copy of an Aura spell becomes a token.)"
+ },
  "Izzet Boilerworks": {
   "cost": "",
   "type": "Land",
@@ -4755,6 +4892,13 @@
   "power": "2",
   "toughness": "3",
   "text": "If a triggered ability of a permanent you control but don't own triggers, that ability triggers an additional time."
+ },
+ "Jace's Archivist": {
+  "cost": "{1}{U}{U}",
+  "type": "Creature — Vedalken Wizard",
+  "power": "2",
+  "toughness": "2",
+  "text": "{U}, {T}: Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way."
  },
  "Jackdaw Savior": {
   "cost": "{2}{W}",
@@ -5020,6 +5164,11 @@
   "toughness": "1",
   "text": "When this creature enters, draw a card."
  },
+ "Kindred Discovery": {
+  "cost": "{3}{U}{U}",
+  "type": "Enchantment",
+  "text": "As this enchantment enters, choose a creature type.\nWhenever a creature you control of the chosen type enters or attacks, draw a card."
+ },
  "Knight of the White Orchid": {
   "cost": "{W}{W}",
   "type": "Creature — Human Knight",
@@ -5159,6 +5308,13 @@
   "type": "Enchantment",
   "text": "Creatures you control have myriad. (Whenever a creature with myriad attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)"
  },
+ "Legolas, Master Archer": {
+  "cost": "{1}{G}{G}",
+  "type": "Legendary Creature — Elf Archer",
+  "power": "1",
+  "toughness": "4",
+  "text": "Reach\nWhenever you cast a spell that targets Legolas, put a +1/+1 counter on Legolas.\nWhenever you cast a spell that targets a creature you don't control, Legolas deals damage equal to its power to up to one target creature."
+ },
  "Letter of Acceptance": {
   "cost": "{3}",
   "type": "Artifact",
@@ -5244,6 +5400,11 @@
   "power": "1",
   "toughness": "1",
   "text": "{W}: Exile target card from a graveyard. If it was a permanent card, put a +1/+1 counter on this permanent.\nEquipped creature gets +1/+1 for each +1/+1 counter on this Equipment.\nReconfigure {2} ({2}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.)"
+ },
+ "Lion Umbra": {
+  "cost": "{G}{G}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant modified creature (Equipment, Auras its controller controls, and counters are modifications.)\nEnchanted creature gets +3/+3 and has reach and vigilance.\nUmbra armor (If enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.)"
  },
  "Lively Dirge": {
   "cost": "{1}{B}",
@@ -5558,6 +5719,11 @@
   "type": "Artifact",
   "text": "Flash (You may cast this spell any time you could cast an instant.)\nWhen this artifact enters, target creature gains indestructible until end of turn. (Damage and effects that say \"destroy\" don't destroy it.)\n{2}, Sacrifice this artifact: Target player draws a card."
  },
+ "Mantle of the Wolf": {
+  "cost": "{3}{G}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature gets +4/+4.\nWhen this Aura is put into a graveyard from the battlefield, create two 2/2 green Wolf creature tokens."
+ },
  "Marble Diamond": {
   "cost": "{2}",
   "type": "Artifact",
@@ -5744,6 +5910,13 @@
   "cost": "{R}",
   "type": "Instant",
   "text": "Target creature gains trample until end of turn. It also gets +1/+0 until end of turn if you control a Mouse.\nDraw a card."
+ },
+ "Migratory Greathorn": {
+  "cost": "{3}{G}",
+  "type": "Creature — Beast",
+  "power": "3",
+  "toughness": "4",
+  "text": "Mutate {2}{G} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nWhenever this creature mutates, search your library for a basic land card, put it onto the battlefield tapped, then shuffle."
  },
  "Migratory Route": {
   "cost": "{3}{W}{U}",
@@ -5961,10 +6134,22 @@
   "toughness": "5",
   "text": "Vigilance\nWhenever you cast a spell, target opponent draws a card. Put a +1/+1 counter on target creature. It gains flying until end of turn. If this is the second time this ability has resolved this turn, you draw two cards."
  },
+ "Ms. Marvel, Kamala Khan": {
+  "cost": "{2}{U}",
+  "type": "Legendary Creature — Mutant Inhuman Hero",
+  "power": "1",
+  "toughness": "4",
+  "text": "Reach, vigilance\nYou have no maximum hand size.\nEmbiggen Fist — Whenever you cast a spell that targets a creature you control, draw a card. Until end of turn, Ms. Marvel gains \"Ms. Marvel's base power is equal to the number of cards in your hand.\""
+ },
  "Muddle the Mixture": {
   "cost": "{U}{U}",
   "type": "Instant",
   "text": "Counter target instant or sorcery spell.\nTransmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)"
+ },
+ "Multiversal Recruitment": {
+  "cost": "{3}{U}",
+  "type": "Sorcery",
+  "text": "Create a token that's a copy of target creature you control, except it isn't legendary.\nFlashback {5}{U}{U} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
  },
  "Munitions Expert": {
   "cost": "{B}{R}",
@@ -6039,6 +6224,11 @@
   "type": "Land — Island",
   "text": "({T}: Add {U}.)\nThis land enters tapped unless you control three or more other Islands.\nWhen this land enters untapped, you may put target instant or sorcery card from your graveyard on top of your library."
  },
+ "Mystical Tutor": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top."
+ },
  "Nadier's Nightblade": {
   "cost": "{2}{B}",
   "type": "Creature — Elf Warrior",
@@ -6095,6 +6285,11 @@
   "power": "4",
   "toughness": "6",
   "text": "Afflict 3 (Whenever this creature becomes blocked, defending player loses 3 life.)\nAt the beginning of each of your postcombat main phases, add {R} for each 1 life your opponents have lost this turn."
+ },
+ "Nerd Rage": {
+  "cost": "{2}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nWhen this Aura enters, draw two cards.\nEnchanted creature has \"You have no maximum hand size\" and \"Whenever this creature attacks, if you have ten or more cards in hand, it gets +10/+10 until end of turn.\""
  },
  "Nessian Wilds Ravager": {
   "cost": "{4}{G}{G}",
@@ -6224,6 +6419,11 @@
   "toughness": "3",
   "text": "Gift an Octopus (You may promise an opponent a gift as you cast this spell. If you do, when it enters, they create an 8/8 blue Octopus creature token.)\nAt the beginning of each end step, create a token that's a copy of target creature token that entered the battlefield this turn."
  },
+ "Octopus Umbra": {
+  "cost": "{3}{U}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature has base power and toughness 8/8 and has \"Whenever this creature attacks, you may tap target creature with power 8 or less.\"\nUmbra armor (If enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.)"
+ },
  "Ogre Battledriver": {
   "cost": "{2}{R}{R}",
   "type": "Creature — Ogre Warrior",
@@ -6266,6 +6466,11 @@
   "cost": "{W}",
   "type": "Snow Enchantment — Aura",
   "text": "Enchant snow land you control\nWhen this Aura enters, exile target creature an opponent controls until this Aura leaves the battlefield."
+ },
+ "One with Nature": {
+  "cost": "{G}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nWhenever enchanted creature deals combat damage to a player, you may search your library for a basic land card, put that card onto the battlefield tapped, then shuffle."
  },
  "One, Borg Evolved": {
   "cost": "{4}{W}{U}{B}",
@@ -6354,6 +6559,11 @@
   "cost": "{3}{R}{R}",
   "type": "Sorcery",
   "text": "Freerunning {2}{R} (You may cast this spell for its freerunning cost if you dealt combat damage to a player this turn with an Assassin or commander.)\nUntap all creatures you control that attacked this turn. If it's your main phase, there is an additional combat phase after this phase, followed by an additional main phase."
+ },
+ "Overprotect": {
+  "cost": "{1}{G}",
+  "type": "Instant",
+  "text": "Target creature you control gets +3/+3 and gains trample, hexproof, and indestructible until end of turn."
  },
  "Overrun": {
   "cost": "{2}{G}{G}{G}",
@@ -6520,6 +6730,13 @@
   "toughness": "5",
   "text": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nAt the beginning of your upkeep, you get a poison counter."
  },
+ "Pia, Aether Ascetic": {
+  "cost": "{2}{G}",
+  "type": "Legendary Creature — Human Druid",
+  "power": "2",
+  "toughness": "2",
+  "text": "When Pia enters, you may discard a card. If you do, search your library for an enchantment card, reveal it, put it into your hand, then shuffle."
+ },
  "Pinnacle Monk": {
   "cost": "{3}{R}{R}",
   "type": "Creature — Djinn Monk",
@@ -6651,6 +6868,13 @@
   "type": "Land — Plains Island",
   "text": "({T}: Add {W} or {U}.)\nThis land enters tapped unless you control two or more basic lands."
  },
+ "Precursor Golem": {
+  "cost": "{5}",
+  "type": "Artifact Creature — Golem",
+  "power": "3",
+  "toughness": "3",
+  "text": "When this creature enters, create two 3/3 colorless Golem artifact creature tokens.\nWhenever a player casts an instant or sorcery spell that targets only a single Golem, that player copies that spell for each other Golem that spell could target. Each copy targets a different one of those Golems."
+ },
  "Primal Surge": {
   "cost": "{8}{G}{G}",
   "type": "Sorcery",
@@ -6753,6 +6977,11 @@
   "type": "Instant",
   "text": "Destroy target artifact or creature. It can't be regenerated."
  },
+ "Pym Particles": {
+  "cost": "{U}",
+  "type": "Sorcery",
+  "text": "Target creature gains vigilance until end of turn and can't be blocked this turn.\nDraw a card."
+ },
  "Pyreswipe Hawk": {
   "cost": "{3}{R}{R}",
   "type": "Creature — Elemental Bird",
@@ -6791,6 +7020,16 @@
   "cost": "",
   "type": "Land",
   "text": "This land enters tapped unless you control two or more other lands.\nWhen this land enters untapped, choose one —\n• Target creature gets +1/+1 and gains vigilance until end of turn.\n• Surveil 1.\n{T}: Add {G}."
+ },
+ "Quandrix Charm": {
+  "cost": "{G}{U}",
+  "type": "Instant",
+  "text": "Choose one —\n• Counter target spell unless its controller pays {2}.\n• Destroy target enchantment.\n• Target creature has base power and toughness 5/5 until end of turn."
+ },
+ "Quantum Misalignment": {
+  "cost": "{4}{U}",
+  "type": "Sorcery",
+  "text": "Create a token that's a copy of target creature you control, except it isn't legendary.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)"
  },
  "Queen's Diamond": {
   "cost": "{4}",
@@ -7050,6 +7289,11 @@
   "type": "Instant",
   "text": "Counter target spell. You may cast a spell with equal or lesser mana value from your hand without paying its mana cost."
  },
+ "Rejuvenating Springs": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you have two or more opponents.\n{T}: Add {G} or {U}."
+ },
  "Relentless Assault": {
   "cost": "{2}{R}{R}",
   "type": "Sorcery",
@@ -7084,6 +7328,11 @@
   "cost": "{3}{W}",
   "type": "Sorcery",
   "text": "Return all enchantment cards from your graveyard to the battlefield. (Auras with nothing to enchant remain in your graveyard.)"
+ },
+ "Repudiate": {
+  "cost": "{G/U}{G/U}",
+  "type": "Instant",
+  "text": "Counter target activated or triggered ability. (Mana abilities can't be targeted.) // Replicate {1}{G}{U} (Sorcery): Create a token that's a copy of target creature you control."
  },
  "Requisition Raid": {
   "cost": "{W}",
@@ -7252,6 +7501,11 @@
   "toughness": "2",
   "text": "When Rishkar enters, put a +1/+1 counter on each of up to two target creatures.\nEach creature you control with a counter on it has \"{T}: Add {G}.\""
  },
+ "Rite of Replication": {
+  "cost": "{2}{U}{U}",
+  "type": "Sorcery",
+  "text": "Kicker {5} (You may pay an additional {5} as you cast this spell.)\nCreate a token that's a copy of target creature. If this spell was kicked, create five of those tokens instead."
+ },
  "Rites of Flourishing": {
   "cost": "{2}{G}",
   "type": "Enchantment",
@@ -7388,6 +7642,11 @@
   "type": "Enchantment",
   "text": "Each player can't cast more than one spell each turn."
  },
+ "Rune of Might": {
+  "cost": "{1}{G}",
+  "type": "Enchantment — Aura Rune",
+  "text": "Enchant permanent\nWhen this Aura enters, draw a card.\nAs long as enchanted permanent is a creature, it gets +1/+1 and has trample.\nAs long as enchanted permanent is an Equipment, it has \"Equipped creature gets +1/+1 and has trample.\""
+ },
  "Ruric Thar, the Unbowed": {
   "cost": "{4}{R}{G}",
   "type": "Legendary Creature — Ogre Warrior",
@@ -7500,6 +7759,13 @@
   "type": "Instant",
   "text": "Destroy target creature. If that creature dies this way, its controller creates two tokens that are copies of that creature, except their power is half that creature's power and their toughness is half that creature's toughness. Round up each time."
  },
+ "Sawtusk Demolisher": {
+  "cost": "{4}{G}{G}",
+  "type": "Creature — Beast",
+  "power": "6",
+  "toughness": "6",
+  "text": "Mutate {3}{G} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nTrample\nWhenever this creature mutates, destroy target noncreature permanent. Its controller creates a 3/3 green Beast creature token."
+ },
  "Say Its Name": {
   "cost": "{1}{G}",
   "type": "Sorcery",
@@ -7509,6 +7775,11 @@
   "cost": "{1}{R}",
   "type": "Instant",
   "text": "Gift a tapped Fish (You may promise an opponent a gift as you cast this spell. If you do, they create a tapped 1/1 blue Fish creature token before its other effects.)\nAs an additional cost to cast this spell, discard a card.\nTarget player draws two cards. If the gift was promised, target creature you control gets +2/+0 until end of turn."
+ },
+ "Scale the Heights": {
+  "cost": "{2}{G}",
+  "type": "Sorcery",
+  "text": "Put a +1/+1 counter on up to one target creature. You gain 2 life. You may play an additional land this turn.\nDraw a card."
  },
  "Scavenger Grounds": {
   "cost": "",
@@ -7612,6 +7883,13 @@
   "type": "Land",
   "text": "This land enters tapped unless you have two or more opponents.\n{T}: Add {W} or {U}."
  },
+ "Sea-Dasher Octopus": {
+  "cost": "{1}{U}{U}",
+  "type": "Creature — Octopus",
+  "power": "2",
+  "toughness": "2",
+  "text": "Mutate {1}{U} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nFlash\nWhenever this creature deals combat damage to a player, draw a card."
+ },
  "Seachrome Coast": {
   "cost": "",
   "type": "Land",
@@ -7631,6 +7909,11 @@
   "cost": "",
   "type": "Land",
   "text": "This land enters tapped.\n{T}: Add {G}, {W}, or {U}."
+ },
+ "Season of Growth": {
+  "cost": "{1}{G}",
+  "type": "Enchantment",
+  "text": "Whenever a creature you control enters, scry 1. (Look at the top card of your library. You may put that card on the bottom.)\nWhenever you cast a spell that targets a creature you control, draw a card."
  },
  "Secluded Steppe": {
   "cost": "",
@@ -7835,6 +8118,11 @@
   "type": "Enchantment — Aura",
   "text": "Enchant creature\nEnchanted creature has protection from green and from blue."
  },
+ "Shielding Plax": {
+  "cost": "{2}{G/U}",
+  "type": "Enchantment — Aura",
+  "text": "({G/U} can be paid with either {G} or {U}.)\nEnchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature can't be the target of spells or abilities your opponents control."
+ },
  "Shigeki, Jukai Visionary": {
   "cost": "{1}{G}",
   "type": "Legendary Enchantment Creature — Snake Druid",
@@ -7882,6 +8170,11 @@
   "cost": "",
   "type": "Land — Planet",
   "text": "This land enters tapped.\n{T}: Add {U}.\n{4}{U}: This land becomes a copy of target creature you control until end of turn, except it isn't legendary and it's a Robot artifact in addition to its other types."
+ },
+ "Shore Up": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Target creature you control gets +1/+1 and gains hexproof until end of turn. Untap it. (It can't be the target of spells or abilities your opponents control.)"
  },
  "Shoreline Looter": {
   "cost": "{1}{U}",
@@ -8137,6 +8430,11 @@
   "type": "Land — Swamp Mountain",
   "text": "({T}: Add {B} or {R}.)\nThis land enters tapped unless you control two or more basic lands."
  },
+ "Snake Umbra": {
+  "cost": "{2}{G}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature gets +1/+1 and has \"Whenever this creature deals damage to an opponent, you may draw a card.\"\nUmbra armor (If enchanted creature would be destroyed, instead remove all damage from it and destroy this Aura.)"
+ },
  "Snakeskin Veil": {
   "cost": "{G}",
   "type": "Instant",
@@ -8161,6 +8459,11 @@
   "cost": "",
   "type": "Basic Snow Land — Plains",
   "text": "({T}: Add {W}.)"
+ },
+ "Sodden Verdure": {
+  "cost": "",
+  "type": "Land — Forest Island",
+  "text": "({T}: Add {G} or {U}.)\nThis land enters tapped unless you control two or more basic lands."
  },
  "Sokenzan, Crucible of Defiance": {
   "cost": "",
@@ -8266,6 +8569,13 @@
   "toughness": "*",
   "text": "Soulless One's power and toughness are each equal to the number of Zombies on the battlefield plus the number of Zombie cards in all graveyards."
  },
+ "Souvenir Snatcher": {
+  "cost": "{4}{U}",
+  "type": "Creature — Bird",
+  "power": "4",
+  "toughness": "4",
+  "text": "Mutate {5}{U} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nFlying\nWhenever this creature mutates, gain control of target noncreature artifact."
+ },
  "Sower of Discord": {
   "cost": "{4}{B}{B}",
   "type": "Creature — Demon",
@@ -8309,6 +8619,11 @@
   "toughness": "3",
   "text": "Flash\nFlying\nWhen this creature enters, exile target spell with mana value 4 or less.\nWhen this creature leaves the battlefield, the exiled card's owner may cast that card without paying its mana cost."
  },
+ "Spell Snare": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Counter target spell with mana value 2."
+ },
  "Spellshock": {
   "cost": "{2}{R}",
   "type": "Enchantment",
@@ -8320,6 +8635,13 @@
   "power": "0",
   "toughness": "4",
   "text": "{U/P}: Change a target of target spell or ability to this creature. ({U/P} can be paid with either {U} or 2 life.)"
+ },
+ "Spellwild Ouphe": {
+  "cost": "{1}{G}",
+  "type": "Creature — Ouphe",
+  "power": "1",
+  "toughness": "3",
+  "text": "Spells that target this creature cost {2} less to cast."
  },
  "Sphinx of Enlightenment": {
   "cost": "{4}{U}{U}",
@@ -8446,6 +8768,11 @@
   "type": "Enchantment",
   "text": "When a player casts a spell, sacrifice this enchantment. If you do, each of that player's opponents draws three cards."
  },
+ "Stark's Ingenuity": {
+  "cost": "{2}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature you control\nWhen this Aura enters, you may pay {X}. If you do, draw X cards.\nWhenever you draw a card, put a +1/+1 counter on enchanted creature."
+ },
  "Starnheim Aspirant": {
   "cost": "{2}{W}",
   "type": "Creature — Human Cleric",
@@ -8462,6 +8789,11 @@
   "cost": "{2}{R}",
   "type": "Sorcery",
   "text": "Choose one or both —\n• Target player discards any number of cards, then draws that many cards.\n• Steal the Show deals damage equal to the number of instant and sorcery cards in your graveyard to target creature or planeswalker."
+ },
+ "Steam Vents": {
+  "cost": "",
+  "type": "Land — Island Mountain",
+  "text": "({T}: Add {U} or {R}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
  },
  "Steel Golem": {
   "cost": "{3}",
@@ -8552,6 +8884,13 @@
   "toughness": "2",
   "text": "This creature gets +1/+0 for each artifact you control.\nMagecraft — Whenever you cast or copy an instant or sorcery spell, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
  },
+ "Stormchaser Drake": {
+  "cost": "{1}{U}",
+  "type": "Creature — Drake",
+  "power": "2",
+  "toughness": "1",
+  "text": "Flying\nWhenever this creature becomes the target of a spell you control, draw a card."
+ },
  "Stormtide Leviathan": {
   "cost": "{5}{U}{U}{U}",
   "type": "Creature — Leviathan",
@@ -8586,10 +8925,20 @@
   "type": "Instant",
   "text": "Destroy target nonland permanent. Its controller creates a 1/1 white Human creature token."
  },
+ "Strong Back": {
+  "cost": "{2}{G}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEquip abilities you activate that target enchanted creature cost {3} less to activate.\nAura spells you cast that target enchanted creature cost {3} less to cast.\nEnchanted creature gets +2/+2 for each Aura and Equipment attached to it."
+ },
  "Study Hall": {
   "cost": "",
   "type": "Land",
   "text": "{T}: Add {C}.\n{1}, {T}: Add one mana of any color. When you spend this mana to cast your commander, scry X, where X is the number of times it's been cast from the command zone this game."
+ },
+ "Stupefying Touch": {
+  "cost": "{1}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature's activated abilities can't be activated."
  },
  "Sudden Breakthrough": {
   "cost": "{1}{R}",
@@ -8700,6 +9049,11 @@
   "power": "3",
   "toughness": "1",
   "text": "{T}: Add {R}.\n{2}{R}, {T}, Sacrifice this creature: It deals 6 damage to target creature with flying."
+ },
+ "Super Intelligence": {
+  "cost": "{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nAt the beginning of the upkeep of enchanted creature's controller, that player draws a card."
  },
  "Supplementation Node": {
   "cost": "{2}{W}",
@@ -8921,6 +9275,13 @@
   "cost": "{1}{G}{W}{U}",
   "type": "Legendary Planeswalker — Tamiyo",
   "text": "[+1]: Choose up to two target creatures. Until your next turn, whenever either of those creatures deals combat damage, you draw a card.\n[−2]: Tap up to two target nonland permanents. They don't untap during their controller's next untap step.\n[−7]: Draw three cards. You get an emblem with \"You may cast spells from your hand without paying their mana costs.\""
+ },
+ "Tanglespan Lookout": {
+  "cost": "{2}{G}",
+  "type": "Creature — Satyr",
+  "power": "2",
+  "toughness": "3",
+  "text": "Whenever an Aura you control enters, draw a card."
  },
  "Tangleweave Armor": {
   "cost": "{2}{G}{G}",
@@ -9510,6 +9871,11 @@
   "type": "Instant",
   "text": "Counter target spell.\nBasic landcycling {1}{U} ({1}{U}, Discard this card: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.)"
  },
+ "Traveler's Cloak": {
+  "cost": "{2}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nAs this Aura enters, choose a land type.\nWhen this Aura enters, draw a card.\nEnchanted creature has landwalk of the chosen type. (It can't be blocked as long as defending player controls a land of that type.)"
+ },
  "Traverse the Outlands": {
   "cost": "{4}{G}",
   "type": "Sorcery",
@@ -9551,6 +9917,13 @@
   "toughness": "3",
   "text": "You have no maximum hand size.\nAt the beginning of your upkeep, if you have exactly thirteen cards in your hand, you win the game.\n{3}{U}: Draw a card."
  },
+ "Triton Fortune Hunter": {
+  "cost": "{2}{U}",
+  "type": "Creature — Merfolk Soldier",
+  "power": "2",
+  "toughness": "2",
+  "text": "Heroic — Whenever you cast a spell that targets this creature, draw a card."
+ },
  "Troll of Khazad-dûm": {
   "cost": "{5}{B}",
   "type": "Creature — Troll",
@@ -9576,6 +9949,13 @@
   "power": "7",
   "toughness": "6",
   "text": "Trample\nWhen this creature enters, discover 5.\n{2}{R}, Discard this card: It deals 3 damage to target creature or planeswalker."
+ },
+ "Trygon Predator": {
+  "cost": "{1}{G}{U}",
+  "type": "Creature — Beast",
+  "power": "2",
+  "toughness": "3",
+  "text": "Flying\nWhenever this creature deals combat damage to a player, you may destroy target artifact or enchantment that player controls."
  },
  "Turbulent Crater": {
   "cost": "",
@@ -9608,6 +9988,11 @@
   "cost": "{1}{W}{W}",
   "type": "Enchantment — Aura",
   "text": "Flash (You may cast this spell any time you could cast an instant.)\nEnchant creature\nEnchanted creature has double strike. (It deals both first-strike and regular combat damage.)"
+ },
+ "Twisted Image": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Switch target creature's power and toughness until end of turn.\nDraw a card."
  },
  "Two-Handed Axe": {
   "cost": "{2}{R}",
@@ -9870,6 +10255,11 @@
   "type": "Land",
   "text": "You may have this land enter tapped as a copy of any land on the battlefield."
  },
+ "Vesuvan Duplimancy": {
+  "cost": "{3}{U}",
+  "type": "Enchantment",
+  "text": "Whenever you cast a spell that targets only a single artifact or creature you control, create a token that's a copy of that artifact or creature, except it's not legendary."
+ },
  "Veyran, Voice of Duality": {
   "cost": "{1}{U}{R}",
   "type": "Legendary Creature — Efreet Wizard",
@@ -9902,6 +10292,11 @@
   "power": "3",
   "toughness": "3",
   "text": "Menace\nWhenever one or more creatures you control deal combat damage to a player, put a +1/+1 counter on Vincent.\nChaos — Whenever Vincent deals combat damage to an opponent, it deals that much damage to each other opponent if Vincent's power is 7 or greater."
+ },
+ "Vineglimmer Snarl": {
+  "cost": "",
+  "type": "Land",
+  "text": "As this land enters, you may reveal a Forest or Island card from your hand. If you don't, this land enters tapped.\n{T}: Add {G} or {U}."
  },
  "Viridescent Bog": {
   "cost": "",
@@ -10081,6 +10476,11 @@
   "type": "Sorcery",
   "text": "Suspend 4—{1}{R} (Rather than cast this card from your hand, pay {1}{R} and exile it with four time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.)\nEach player discards their hand, then draws seven cards."
  },
+ "Wheel of Fortune": {
+  "cost": "{2}{R}",
+  "type": "Sorcery",
+  "text": "Each player discards their hand, then draws seven cards."
+ },
  "Whiptongue Hydra": {
   "cost": "{5}{G}",
   "type": "Creature — Lizard Hydra",
@@ -10186,6 +10586,11 @@
   "cost": "{1}{G}",
   "type": "Sorcery",
   "text": "Choose creature or land. Reveal the top four cards of your library. Put all cards of the chosen type revealed this way into your hand and the rest into your graveyard."
+ },
+ "Winds of Change": {
+  "cost": "{R}",
+  "type": "Sorcery",
+  "text": "Each player shuffles the cards from their hand into their library, then draws that many cards."
  },
  "Winged Words": {
   "cost": "{2}{U}",

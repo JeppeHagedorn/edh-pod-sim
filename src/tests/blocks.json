@@ -569,6 +569,54 @@
    "cost": "{2}{W}",
    "type": "Enchantment — Saga",
    "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Put a +1/+1 counter on up to one target creature. Create a Food token.\nII — Draw a card. Create a Food token.\nIII — Create a 1/1 white Halfling creature token for each Food you control."
+  },
+  "Phantom Wings": {
+   "cost": "{1}{U}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature has flying.\nSacrifice Phantom Wings: Return enchanted creature to its owner's hand."
+  },
+  "Briar Shield": {
+   "cost": "{G}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature gets +1/+1.\nSacrifice Briar Shield: Enchanted creature gets +3/+3 until end of turn."
+  },
+  "Scrapheap Scrounger": {
+   "cost": "{2}",
+   "type": "Artifact Creature — Construct",
+   "power": "3",
+   "toughness": "2",
+   "text": "Scrapheap Scrounger can't block.\n{1}{B}, Exile another creature card from your graveyard: Return Scrapheap Scrounger from your graveyard to the battlefield."
+  },
+  "Niambi, Esteemed Speaker": {
+   "cost": "{W}{U}",
+   "type": "Legendary Creature — Human Cleric",
+   "power": "2",
+   "toughness": "1",
+   "text": "Flash\nWhen Niambi, Esteemed Speaker enters, you may return another target creature you control to its owner's hand. If you do, you gain life equal to that creature's mana value.\n{1}{W}{U}, {T}, Discard a legendary card: Draw two cards."
+  },
+  "Mind Shatter": {
+   "cost": "{X}{B}{B}",
+   "type": "Sorcery",
+   "text": "Target player discards X cards at random."
+  },
+  "Olivia, Mobilized for War": {
+   "cost": "{1}{B}{R}",
+   "type": "Legendary Creature — Vampire Knight",
+   "power": "3",
+   "toughness": "3",
+   "text": "Flying\nWhenever another creature you control enters, you may discard a card. If you do, put a +1/+1 counter on that creature, it gains haste until end of turn, and it becomes a Vampire in addition to its other types."
+  },
+  "Alesha, Who Smiles at Death": {
+   "cost": "{2}{R}",
+   "type": "Legendary Creature — Human Warrior",
+   "power": "3",
+   "toughness": "2",
+   "text": "First strike\nWhenever Alesha, Who Smiles at Death attacks, you may pay {W/B}{W/B}. If you do, return target creature card with power 2 or less from your graveyard to the battlefield tapped and attacking."
+  },
+  "Viridian Harvest": {
+   "cost": "{G}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant artifact\nWhen enchanted artifact is put into a graveyard, you gain 6 life."
   }
  },
  "tokens": {
@@ -2694,6 +2742,187 @@
     ]
    ],
    "in_order": true
+  },
+  "Phantom Wings": {
+   "act": [
+    {
+     "sac": true,
+     "do": [
+      {
+       "do": "remove",
+       "how": "bounce",
+       "to": "each bearer"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "kw": "flying"
+   }
+  },
+  "Briar Shield": {
+   "act": [
+    {
+     "sac": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": 3,
+       "t": 3,
+       "to": "bearer"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "p": 1,
+    "t": 1
+   }
+  },
+  "Scrapheap Scrounger": {
+   "kw": "cant_block",
+   "act": [
+    {
+     "gy_exile": {
+      "f": "creature other",
+      "n": 1
+     },
+     "cost": "{1}{B}",
+     "zone": "graveyard",
+     "do": [
+      {
+       "do": "regrow_self",
+       "to": "battlefield"
+      }
+     ]
+    }
+   ]
+  },
+  "Niambi, Esteemed Speaker": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "bounce",
+         "to": "creature other you"
+        },
+        {
+         "do": "life",
+         "n": "it.mv"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "tap": true,
+     "pitch": "legendary",
+     "cost": "{1}{W}{U}",
+     "do": [
+      {
+       "do": "draw",
+       "n": 2
+      }
+     ]
+    }
+   ]
+  },
+  "Mind Shatter": {
+   "spell": [
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "as",
+       "who": "that_player",
+       "fx": [
+        {
+         "do": "discard_random",
+         "n": "x"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Olivia, Mobilized for War": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "may_pitch",
+       "then": [
+        {
+         "do": "counters",
+         "to": "it"
+        },
+        {
+         "do": "pump",
+         "kw": "haste",
+         "to": "it"
+        },
+        {
+         "do": "shape",
+         "to": "it",
+         "sub": "Vampire",
+         "lasting": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Alesha, Who Smiles at Death": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "pay": "{W/B}{W/B}",
+     "do": [
+      {
+       "do": "revive",
+       "f": "creature power<=2",
+       "tapped": true,
+       "attacking": true
+      }
+     ]
+    }
+   ]
+  },
+  "Viridian Harvest": {
+   "trig": [
+    {
+     "on": "grave",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "life",
+       "n": 6
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "artifact",
+    "any": true,
+    "helps": true,
+    "mine": true
+   }
   }
  },
  "deck": {
@@ -2810,7 +3039,15 @@
    "Heroes' Podium": 1,
    "Thorn Mammoth": 1,
    "Fugitive Wizard": 1,
-   "Of Herbs and Stewed Rabbit": 1
+   "Of Herbs and Stewed Rabbit": 1,
+   "Phantom Wings": 1,
+   "Briar Shield": 1,
+   "Scrapheap Scrounger": 1,
+   "Niambi, Esteemed Speaker": 1,
+   "Mind Shatter": 1,
+   "Olivia, Mobilized for War": 1,
+   "Alesha, Who Smiles at Death": 1,
+   "Viridian Harvest": 1
   }
  }
 }

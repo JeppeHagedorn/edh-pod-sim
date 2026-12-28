@@ -80,13 +80,15 @@ impl Game {
             let by = m.goaded | m.urged;
             let all: Vec<u8> = opps.iter().copied().filter(|&q| self.heads_for(m, q) && self.attack_tax(q) == 0).collect();
             if all.is_empty() { continue }
-            let good: Vec<u8> = all.iter().copied().filter(|&q| by >> q & 1 == 0).collect();
+            // (goaded: its owner's planeswalker is no other player)
+            let other = |q: u8| by >> q & 1 == 0 && (by == 0 || m.kw & NOT_ITS_OWNER == 0 || q != m.owner);
+            let good: Vec<u8> = all.iter().copied().filter(|&q| other(q)).collect();
             let n = (m.kw & MUST_ATTACK != 0) as u32 + by.count_ones() * if good.is_empty() { 1 } else { 2 };
             need.push((m.id, n));
             let of = if good.is_empty() { &all } else { &good };
             let q = first.filter(|q| of.contains(q)).unwrap_or_else(|| *of.iter().min_by_key(|&&q| (self.pl[q as usize].life, q)).unwrap());
             match a.iter_mut().find(|x| x.0 == m.id) {
-                Some(x) => if by >> x.1 & 1 == 1 && !good.is_empty() { x.1 = q },
+                Some(x) => if !other(x.1) && !good.is_empty() { x.1 = q },
                 None => more.push((m.id, q)),
             }
         }
@@ -273,11 +275,15 @@ impl Game {
         self.use_discounts(p, &v);
         say!(self, "  cast {} for {}", self.def(h).name, cost.mv());
         self.say_burnt(p);
-        self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: None, warned: false });
+        let aim = if self.any.ivy { self.aim.take().filter(|_| std::mem::take(&mut self.aimed)) } else { None };
+        self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: aim, warned: false });
         let countered = self.countered(p, h, 0);
         self.on_cast(v, p, 0, unpaid);
+        // --- xyris and ivy
+        let echo = if self.any.ivy { self.on_aim(p) } else { None };
         self.own_window(p, true, !countered, false);
         self.settle();
+        if let Some(e) = echo { self.echo(p, h, 0, e) }
         if countered {
             let exile = self.countered_by.take().is_some_and(|b| b.1);
             // --- blocks
@@ -292,15 +298,16 @@ impl Game {
         self.copy_window();
         self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return }
+        let after = |g: &mut Game| if let Some(t) = aim { g.resolve_at(p, h, 0, false, p, After::Nowhere, t) } else { g.resolve_to(p, h, 0, false, p, After::Nowhere) };
         // --- blocks
         if self.def(h).types & PERMANENT != 0 {
             self.back_of = Some(card);
             self.from_hand = matches!(f, From::Hand(_));
-            self.resolve_to(p, h, 0, false, p, After::Nowhere);
+            after(self);
             self.back_of = None;
             return self.settle();
         }
-        self.resolve_to(p, h, 0, false, p, After::Nowhere);
+        after(self);
         // --- xyris
         if self.def(card).r.half_mode { self.to_gy(p, card); return self.settle() }
         self.pl[p as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: p, any: false, by: 0 });

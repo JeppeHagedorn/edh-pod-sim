@@ -52,7 +52,7 @@ impl Game {
         if !matches_one(f, v, me, me_id, self.deck(me).tribe) { return false }
         let at = |id: u32| self.idx(id).map(|i| &self.bf[i]);
         // (what `fits` asks of the whole filter)
-        if f.bearer && at(me_id).is_none_or(|m| m.attached != v.id) || f.fighting && at(v.id).is_none_or(|m| m.attacking.is_none() && !m.blocking) || f.snow && !self.def(v.card).snow
+        if f.bearer && self.bearer_of(me_id) != Some(v.id) || f.fighting && at(v.id).is_none_or(|m| m.attacking.is_none() && !m.blocking) || f.snow && !self.def(v.card).snow
             || f.blocking && !at(v.id).is_some_and(|m| m.blocking) || f.at_you && at(v.id).is_none_or(|m| m.attacking != Some(me)) || f.fresh && at(v.id).is_none_or(|m| m.born != self.turn)
             || f.drowns && (self.pl[v.ctrl as usize].gy.len() as i32) < v.mv || f.kin && v.colors & self.legend_colours(me) == 0 { return false }
         let Some(k) = &f.more else { return true };
@@ -101,7 +101,7 @@ impl Game {
             Num::CommanderMvHere => {
                 let (q, d) = (&self.pl[c.ctrl as usize], self.deck(c.ctrl));
                 let home = [q.cmd_zone.then_some(d.commander), d.partner.filter(|_| q.partner_zone)];
-                let out = self.bf.iter().filter(|m| m.owner == c.ctrl && self.is_commander(m)).map(|m| m.orig.unwrap_or(m.card));
+                let out = self.bf.iter().filter(|m| m.owner == c.ctrl && self.is_commander(m)).map(|m| m.card);
                 home.into_iter().flatten().chain(out).map(|k| self.def(k).mv).max().unwrap_or(0)
             }
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
@@ -460,7 +460,7 @@ impl Game {
                     if !*lasting {
                         // (what a turn gives is no lasting value to the pilot)
                         self.bf[i].lend(kw.0, false);
-                        if let Some(b) = pt.filter(|_| self.bf[i].types & CREATURE != 0) { let was = self.base_pt(i); self.bf[i].tset = [b[0] - was[0], b[1] - was[1]]; s.pt = None }
+                        if let Some(b) = pt.filter(|_| self.bf[i].types & CREATURE != 0) { let was = self.base_pt(i); (self.bf[i].tset, self.bf[i].sized) = ([b[0] - was[0], b[1] - was[1]], None); s.pt = None }
                         if self.bf[i].types & CREATURE == 0 && bits & CREATURE != 0 { self.bf[i].crewed = true }
                     }
                     self.bf[i].shapes.push(s);
@@ -581,7 +581,9 @@ impl Game {
             }
             Fx::FlipOver { name } => {
                 let Some(i) = self.idx(c.src.id) else { return };
-                let (card, owner) = (self.bf[i].orig.unwrap_or(self.bf[i].card), self.bf[i].owner);
+                // (712.14a: of a merged permanent only the card that has another face comes back, the others stay in exile)
+                let turns = |c: CardId| crate::db::effects(&self.def(c).r).into_iter().flatten().any(|f| matches!(f, Fx::FlipOver { name: n } if n == name));
+                let (card, owner) = (self.bf[i].cards().into_iter().find(|&c| turns(c)).unwrap_or(self.bf[i].real()), self.bf[i].owner);
                 let gone = self.def(card).token || self.bf[i].copy || self.bf[i].myriad || self.bf[i].unearthed;
                 let boss = self.is_commander(&self.bf[i]);
                 say!(self, "    {} becomes {name}", self.def(card).name);

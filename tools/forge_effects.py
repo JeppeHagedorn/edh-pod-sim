@@ -3,7 +3,7 @@
 Each returns a list of effects and takes every parameter it understands from `p`; what it doesn't understand is refused by its caller (see
 tools/from_forge.py). `c` says what "it" and "that player" are at this point.
 """
-import re
+import json, re
 
 from from_forge import P, Num, Refuse, Card, KEYWORDS, TYPES, payable, braces, join, COLORS
 
@@ -417,6 +417,12 @@ class Effects:
         fx = make("that_player")
         c.was, c.that, c.hole = c.that, "target", fx
         return self.maybe([{"do": "target_player", **({"opp": True} if opp else {}), "fx": fx}], t)
+    def about_target(self, make):
+        """What is done to a target that is chosen now. Inside, "it" is that target: a number about what the parts before (or the event) had as "it" would be counted of the wrong thing."""
+        try: outer = make("self")
+        except Refuse: outer = []
+        if re.search(r'"(n|p|t)": "[^"]*\bit\.', json.dumps(outer)): raise Refuse("a later part about something else than its target", json.dumps(outer))
+        return make("it")
     def on_thing(self, p, c, make, harm):
         """An effect on permanents that isn't removal: `aim` tries each likely target, and what follows may speak of "it"."""
         t = self.target(p, each=True)
@@ -432,11 +438,11 @@ class Effects:
             return self.maybe(make(f), t)
         f = self.filt(t["f"])
         if t["max"] != 1:
-            inner = make("it")
+            inner = self.about_target(make)
             fx = self.times([{"do": "aim", "f": f, **({} if harm else {"own": True}), "fx": inner}], t)
             c.it, c.hole, c.each = "target", inner, True
             return fx
-        fx = make("it")
+        fx = self.about_target(make)
         trick = self.is_("Instant") and c.spell and not harm and "creature" in f.split()
         a = {"do": "aim_trick", "f": f, "fx": fx} if trick else {"do": "aim", "f": f, "fx": fx}
         if trick: self.e["trick"] = True
@@ -689,7 +695,7 @@ class Effects:
             # ("on a creature you control", which isn't targeted)
             p.need("ChoiceAmount", "1"); p.take("ChoiceOptional")
             if kind != "P1P1" or p.get("Defined") or p.get("ValidTgts"): raise Refuse("counters", p.line)
-            fx = [{"do": "counters", **({"n": n.out()} if n.out() != 1 else {}), "to": "it"}]
+            fx = self.about_target(lambda w: [{"do": "counters", **({"n": n.out()} if n.out() != 1 else {}), "to": w}])
             c.it, c.hole = "target", fx
             return [{"do": "aim", "f": self.filt(ch), "own": True, "fx": fx}]
         if kind in ("P1P1", "M1M1"):
@@ -1045,7 +1051,7 @@ class Effects:
             # (only `regrow` knows that "another" isn't the card itself)
             if "other" in f.split(): e["do"] = "regrow"
             return self.maybe([e], {"min": lo}) if hi == 1 else [e]
-        if to == "Battlefield" and ("n" in (t or {}) or hi != 1 or self.also): return self.revive(f, "you", t, hi, lo, tapped, ctr)
+        if to == "Battlefield" and ("n" in (t or {}) or hi != 1 or self.also or self.attacking): return self.revive(f, "you", t, hi, lo, tapped, ctr)
         if to == "Battlefield" and re.search(r"Targeted|ParentTarget|Remembered", self.rest_text(self.next_ or "")) and "other" not in f.split(): c.it = "target"; return self.revive(f, "you", t, hi, lo, tapped, ctr)
         if to == "Battlefield" and hi == 1:
             if "other" in f.split() and not ctr:

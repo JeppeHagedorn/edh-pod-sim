@@ -283,7 +283,7 @@ impl Game {
     }
     fn seven(&mut self, me: u8, pt: [i32; 2], on: Option<u32>) {
         if let Some(i) = on.and_then(|x| self.idx(x)) { self.bf[i].cells += 1; self.refresh(); }
-        for m in self.bf.iter_mut().filter(|m| m.ctrl == me && m.types & CREATURE != 0 && m.kw & MODIFIED != 0) { m.tset = [pt[0] - m.base[0], pt[1] - m.base[1]] }
+        for m in self.bf.iter_mut().filter(|m| m.ctrl == me && m.types & CREATURE != 0 && m.kw & MODIFIED != 0) { (m.tset, m.sized) = ([pt[0] - m.base[0], pt[1] - m.base[1]], None) }
         self.refresh();
     }
     /// Lion Sash is worth more as a creature that eats graveyards and is modified by it: it is attached only if p has no modified creature and
@@ -363,9 +363,9 @@ impl Game {
                 let hand = &self.pl[me as usize].hand;
                 if hand.is_empty() { return }
                 let all: Vec<usize> = if self.is_human(me) { (0..hand.len()).collect() } else { self.worst_card(me).into_iter().collect() };
-                let (src, that) = (c.src, c.that);
+                let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
                 let go = |g: &mut Game, k: usize| if let Some(&h) = all.get(k) {
-                    if g.discard_at(me, h).is_some() { g.run(then, &mut Ctx { that, ..g.ctx(me, src) }) }
+                    if g.discard_at(me, h).is_some() { g.run(then, &mut Ctx { it, that, x, n, ..g.ctx(me, src) }) }
                 };
                 let k = self.ask_by(me, "Discard a card?", about, all.len() + 1, |g, k| or_none(all.get(k).map(|&h| Pick::Hand(g.pl[me as usize].hand[h]))), |g| {
                     let worst = g.worst_card(me).and_then(|w| all.iter().position(|&x| x == w)).unwrap_or(0);

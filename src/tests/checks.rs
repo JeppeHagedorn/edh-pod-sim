@@ -280,3 +280,92 @@ fn lands_come_back_tapped() {
     let f = t.c("Forest");
     assert!(t.0.bf.iter().any(|m| m.card == f && m.tapped));
 }
+/// An Aura that is sacrificed to return the enchanted creature: what it was on, though the Aura has gone as the ability happens.
+#[test]
+fn the_bearer_of_a_sacrificed_aura() {
+    let mut t = B::new();
+    let (b, w) = (t.put(0, "Runeclaw Bear"), t.put(0, "Phantom Wings"));
+    let i = t.0.idx(w).unwrap();
+    t.0.bf[i].attached = b;
+    t.0.refresh();
+    t.act(w, 0, 0);
+    assert!(!t.there(w) && !t.there(b));
+    assert_eq!(t.cards(), 1);
+    let mut t = B::new();
+    let (b, w) = (t.put(0, "Runeclaw Bear"), t.put(0, "Briar Shield"));
+    let i = t.0.idx(w).unwrap();
+    t.0.bf[i].attached = b;
+    t.0.refresh();
+    t.act(w, 0, 0);
+    assert_eq!(t.pt(b), (5, 5));
+}
+/// Exile another creature card from your graveyard, used from the graveyard: not itself, and any other will do.
+#[test]
+fn other_cards_in_the_graveyard_pay() {
+    let mut t = B::new();
+    t.lands(0, "Swamp", 2);
+    t.grave(0, "Scrapheap Scrounger");
+    assert!(!t.0.legal(0, Action::GyAbility(0, 0)), "nothing but itself");
+    t.grave(0, "Runeclaw Bear");
+    assert!(t.0.legal(0, Action::GyAbility(0, 0)));
+    t.0.act(0, Action::GyAbility(0, 0));
+    assert_eq!((t.n(0, "Scrapheap Scrounger"), t.0.pl[0].gy.len()), (1, 0));
+}
+/// Return another creature, and if you do, gain life equal to its mana value: without one there is nothing, not its own mana value.
+#[test]
+fn nothing_returned_has_no_mana_value() {
+    for with in [false, true] {
+        for seed in 0..12 {
+            let mut t = B::new();
+            if with { t.put(0, "Runeclaw Bear"); }
+            person(&mut t, seed);
+            let had = t.0.pl[0].life;
+            t.enters(0, "Niambi, Esteemed Speaker");
+            let (bear, got) = (t.n(0, "Runeclaw Bear"), t.0.pl[0].life - had);
+            assert_eq!(got, if with && bear == 0 { 2 } else { 0 });
+        }
+    }
+}
+/// X and "that creature" are still known where another player acts, and after a discard that was offered.
+#[test]
+fn what_an_effect_inside_another_knows() {
+    let mut t = B::new();
+    t.lands(0, "Swamp", 6);
+    for p in 0..4 { let c = t.c("Swamp"); t.0.pl[p].hand = vec![c; 5]; }
+    let had: usize = (0..4).map(|p| t.0.pl[p].hand.len()).sum();
+    t.cast("Mind Shatter", 3);
+    let left: usize = (0..4).map(|p| t.0.pl[p].hand.len()).sum();
+    assert_eq!(had - left, 3);
+    let mut seen = false;
+    for seed in 0..20 {
+        let mut t = B::new();
+        t.hand("Swamp");
+        let o = t.put(0, "Olivia, Mobilized for War");
+        person(&mut t, seed);
+        let b = t.enters(0, "Runeclaw Bear");
+        let paid = t.cards() == 0;
+        assert_eq!((t.at(b).counters, t.at(o).counters), (paid as i32, 0));
+        seen |= paid;
+    }
+    assert!(seen);
+}
+/// What returns "tapped and attacking" attacks; an Aura for artifacts stays on one that is no creature.
+#[test]
+fn returned_attacking_and_worn_by_an_artifact() {
+    let mut t = B::new();
+    t.lands(0, "Swamp", 2);
+    let a = t.put(0, "Alesha, Who Smiles at Death");
+    t.grave(0, "Runeclaw Bear");
+    let had: i32 = t.0.pl[1..].iter().map(|q| q.life).sum();
+    t.hit(&[(a, 1)]);
+    assert_eq!(t.n(0, "Runeclaw Bear"), 1);
+    assert_eq!(had - t.0.pl[1..].iter().map(|q| q.life).sum::<i32>(), 5);
+    let mut t = B::new();
+    t.lands(0, "Forest", 1);
+    let r = t.put(0, "Sol Ring");
+    t.cast("Viridian Harvest", 0);
+    assert!(t.0.bf.iter().any(|m| m.attached == r));
+    let had = t.0.pl[0].life;
+    t.kill(r);
+    assert_eq!(t.0.pl[0].life, had + 6);
+}

@@ -50,7 +50,7 @@
 "Pull from Tomorrow": {"spell": [{"do": "draw", "n": "x"}, {"do": "discard"}]},
 "Remote Isle": {"tapped": true, "mana": [{"n": 1, "c": "U"}], "cycle": "{2}"},
 "Research Thief": {"trig": [{"on": "hit", "f": "artifact creature you", "do": [{"do": "draw"}]}]},
-"Scrawling Crawler": {"trig": [{"on": "upkeep", "do": [{"do": "draw", "who": "players"}]}, {"on": "draw", "if": "not that_is_you", "do": [{"do": "lose_life", "n": 1, "who": "that_player"}]}], "value": 2.5},
+"Scrawling Crawler": {"gorges": true, "trig": [{"on": "upkeep", "do": [{"do": "draw", "who": "players"}]}, {"on": "draw", "if": "not that_is_you", "do": [{"do": "lose_life", "n": 1, "who": "that_player"}]}], "value": 2.5},
 "Shimmer Dragon": {"stat": [{"if": "#artifact you >= 4", "kw": "hexproof"}], "act": [{"tap_f": {"f": "artifact", "n": 2}, "do": [{"do": "draw"}]}], "value": 4},
 "Shimmer Myr": {"give_flash": "artifact"},
 "Silver Myr": {"mana": [{"n": 1, "c": "U"}]},

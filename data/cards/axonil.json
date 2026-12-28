@@ -33,7 +33,6 @@
 "Opal Palace": {"palace": true, "mana": [{"n": 1, "c": "C"}], "note": "its second ability is only used for the commander from the command zone"},
 "Pyrohemia": {"act": [{"cost": "{R}", "do": [{"do": "damage", "n": 1, "to": "each creature"}, {"do": "damage", "n": 1, "to": "players"}]}], "trig": [{"on": "any_end", "if": "#creature <= 0", "do": [{"do": "remove", "how": "sacrifice", "to": "self"}]}], "burns": 2.5, "value": 3},
 "Rampaging Ferocidon": {"no_gain": true, "trig": [{"on": "enter", "f": "creature other", "do": [{"do": "damage", "n": 1, "to": "its_controller"}]}], "burns": 0.7, "value": 3},
-"Razorkin Needlehead": {"stat": [{"f": "this", "if": "your_turn", "kw": "first_strike"}], "trig": [{"on": "draw", "if": "not that_is_you", "do": [{"do": "damage", "n": 1, "to": "that_player"}]}], "burns": 1.3, "value": 3},
 "Redirect Lightning": {"surcharge": 2, "other": {"name": "5 life", "cost": "{R}", "life": 5}, "spell": [{"do": "retarget"}], "note": "not for spells and abilities whose target is chosen deep inside an effect (a fight, any number of modes), nor for a person's abilities that aim at something other than damage or removal does"},
 "Roiling Vortex": {"trig": [{"on": "any_upkeep", "do": [{"do": "damage", "n": 1, "to": "that_player"}]}, {"on": "cast", "if": "unpaid", "do": [{"do": "damage", "n": 5, "to": "that_player"}]}], "act": [{"cost": "{R}", "do": [{"do": "parch"}]}], "burns": 1, "value": 3, "play": "the pilot never pays {R} to stop life gain"},
 "Sabotender": {"trig": [{"on": "enter", "f": "land you", "do": [{"do": "damage", "n": 1, "to": "opps"}]}], "burns": 0.8, "value": 2.5},
@@ -51,7 +50,6 @@
 "Virtue of Courage": {"adventure_half": ["Embereth Blaze", "{1}{R}"], "trig": [{"on": "burnt", "f": "you", "do": [{"do": "kindle"}]}], "value": 5},
 "Volcanic Spray": {"spell": [{"do": "damage", "n": 1, "to": "each creature nonflying"}, {"do": "damage", "n": 1, "to": "players"}], "flashback": "{1}{R}", "value": 1.8},
 "Weftstalker Ardent": {"other": {"name": "warp", "cost": "{R}", "warp": true}, "trig": [{"on": "enter", "f": "creature you other | artifact you other", "do": [{"do": "damage", "n": 1, "to": "opps"}]}], "burns": 0.8, "value": 2.5},
-"Witty Roastmaster": {"trig": [{"on": "enter", "f": "creature you other", "do": [{"do": "damage", "n": 1, "to": "opps"}]}], "burns": 0.8, "value": 2.5},
 "Zo-Zu the Punisher": {"trig": [{"on": "enter", "f": "land", "do": [{"do": "damage", "n": 2, "to": "its_controller"}]}], "burns": 0.9, "value": 3.5}
 },
 "combos": []

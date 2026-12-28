@@ -144,7 +144,10 @@ class Lines:
         k = w.replace(" ", "_").lower()
         if k in KEYWORDS and not a: self.kw.append(k)
         elif w in NOTHING: pass
-        elif w in FLAGS and not a: self.one(FLAGS[w], True)
+        elif w in FLAGS and not a:
+            # (the copies are instants and sorceries only: `copy_spell`)
+            if w in ("Storm", "Demonstrate") and not (self.is_("Instant") or self.is_("Sorcery")): raise Refuse("keyword " + w, l)
+            self.one(FLAGS[w], True)
         elif w == "Defender": self.kw.append("cant_attack")
         elif w == "Prowess": self.trigs.append({"on": "cast", "f": "noncreature you", "do": [{"do": "pump", "p": 1, "t": 1}]})
         elif w == "Transmute":
@@ -187,6 +190,8 @@ class Lines:
             if v not in ("Creature", "Permanent", "Land", "Artifact") or "," in a[0]: raise Refuse("Aura on something else", a[0])
             self.eq["aura"] = "permanent" if f == "any" else f
             if v == "Land": self.eq["land"] = True
+            # (without it only creatures can wear it)
+            if v in ("Permanent", "Artifact"): self.eq["any"] = True
         elif w == "Ward":
             if a[0].startswith("PayLife<") and a[0][8:-1].isdigit(): self.one("ward_life", int(a[0][8:-1]))
             elif a[0] == "Discard<1/Card>": self.one("ward_discard", 1)
@@ -842,6 +847,8 @@ class Lines:
             self.one("arbor", True); return
         c = Ctx("act", itself=False)
         t0, many = p.get("ValidTgts"), p.get("TargetMin")
+        # (the engine has one number for an ability: X, or which permanent is sacrificed)
+        if set(cost) & {"sac_f", "sac_many"} and "{X}" in cost.get("cost", ""): raise Refuse("cost", "X and a sacrifice to choose")
         if "sac_f" in cost and "n" not in cost["sac_f"]: c.it = "sacrificed"
         if self.is_("Planeswalker"): a.pop("sorcery", None)
         fx = self.chain(p, c)
@@ -887,6 +894,7 @@ class Lines:
             if a.pop("cost", "") != payable(braces(self.head.get("ManaCost", ""))): raise Refuse("cost of a spell", cost)
             if "sac_f" in a:
                 f = a.pop("sac_f")
+                if "X" in self.head.get("ManaCost", ""): raise Refuse("cost of a spell", "X and a sacrifice to choose")
                 if "n" in f or a.pop("sac_exile", 0) or a.pop("sac_bounce", 0): raise Refuse("cost of a spell", cost)
                 self.one("sac_cost", f["f"])
             if "discard" in a: self.one("discard_cost", a.pop("discard"))

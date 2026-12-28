@@ -287,6 +287,14 @@ class Convert(unittest.TestCase):
         self.assertEqual(compare(pod(a), {**forge(a, b), "out": {a: [3, 3, 0], b: [2, 0, 2]}})[0], "forced"); self.assertEqual(compare(pod(a, b), {**forge(a, b), "out": {a: [3, 3, 0], b: [2, 0, 2]}})[0], "same")
         # too few games in Forge to have seen all of it: no part of the result is new
         self.assertEqual(compare(pod(a, b, c), forge(a, c, n=9))[0], "thin"); self.assertEqual(compare(pod(a), forge())[0], "differs"); self.assertEqual(compare(pod(), forge())[0], "none")
+    def test_a_number_about_something_else_than_the_target(self):
+        """"Whenever you cast a spell, target creature gets +X/+0, X its mana value": inside `aim` "it" is the creature, so the card is refused rather than counted wrong. And storm copies no permanents."""
+        head = "Name:Q\nManaCost:2 R\n%s\nOracle:q\n"
+        no = lambda s: self.assertRaises(Refuse, self.forge.convert_text, "Q", head % s)
+        cast = "Types:Enchantment\nT:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ You | Execute$ E | TriggerZones$ Battlefield\nSVar:E:DB$ Pump | ValidTgts$ Creature | NumAtt$ +X\nSVar:X:"
+        no(cast + "TriggeredSpellAbility$CardManaCostLKI"); self.forge.convert_text("Q", head % (cast + "Count$YourLifeTotal"))
+        no("Types:Sorcery\nA:SP$ ChangeZone | ValidTgts$ Creature | Origin$ Battlefield | Destination$ Exile | SubAbility$ C\nSVar:C:DB$ PutCounter | Choices$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ X\nSVar:X:Targeted$CardPower")
+        no("Types:Creature Dragon\nPT:4/4\nK:Storm"); self.assertTrue(self.forge.convert_text("Q", head % "Types:Sorcery\nK:Storm\nA:SP$ Draw")[0]["storm"])
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

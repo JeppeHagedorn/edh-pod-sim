@@ -6,7 +6,7 @@ use crate::human::When;
 use crate::say;
 
 /// Keywords that matter only while blockers are chosen.
-const EVASION: u64 = UNBLOCKABLE | ONLY_WALLS | FLYING | REACH | MENACE | EVADE_SMALL | EVADE_BIG | ONE_BLOCKER | THREE_BLOCKERS | ISLANDWALK | SWAMPWALK | NONBASICWALK | FEAR | SCARES | SHADOW | HASTE | VIGILANCE;
+const EVASION: u64 = UNBLOCKABLE | ONLY_WALLS | FLYING | REACH | MENACE | EVADE_SMALL | EVADE_BIG | ONE_BLOCKER | THREE_BLOCKERS | ISLANDWALK | SWAMPWALK | PLAINSWALK | MOUNTAINWALK | FORESTWALK | PASSES | NONBASICWALK | FEAR | SCARES | SHADOW | HASTE | VIGILANCE;
 
 /// A spell that is the same with x = 1 as with 0: no other cost, kicker or modes.
 fn plain(g: &Game, q: u8, f: From) -> bool {
@@ -39,13 +39,13 @@ impl Game {
     /// With a person at the table a spell's one target is chosen as it is cast, so that the question can name it and it stays.
     pub(super) fn declare(&mut self) {
         // --- moves (targets of a spell, named before it resolves)
-        if !self.seated() || self.depth > 0 { return }
+        if !self.seated() && !(self.any.ivy && self.mirrored()) || self.depth > 0 { return }
         let Some(s) = self.stack.last().copied() else { return };
         if s.target.is_some() || self.is_human(s.ctrl) { return }
         let d = self.def(s.card);
         let t = match d.r.equip.as_ref().filter(|q| q.aura.is_some()) {
             Some(q) => self.pick_aura_target(s.ctrl, q, 0).map(|i| self.bf[i].id),
-            None if d.types & (INSTANT | SORCERY) != 0 => self.other_targets(s.ctrl).map(|t| t.0),
+            None if d.types & (INSTANT | SORCERY) != 0 => match self.other_targets(s.ctrl) { None if self.any.ivy => self.trick_aim(&s), t => t.map(|t| t.0) },
             None => None,
         };
         if let Some(s) = self.stack.last_mut() { s.target = t }
@@ -271,7 +271,7 @@ impl Game {
         let none = ((vec![], None), None);
         let Some(t) = self.stack.last().and_then(|s| s.target).filter(|_| aimed) else { return none };
         let Some(i) = self.idx(t).filter(|&i| self.bf[i].ctrl == p) else { return none };
-        let (card, owner, creature) = (self.bf[i].orig.unwrap_or(self.bf[i].card), self.bf[i].owner, self.bf[i].types & CREATURE != 0);
+        let (card, owner, creature) = (self.bf[i].real(), self.bf[i].owner, self.bf[i].types & CREATURE != 0);
         let mut g = self.probe();
         g.parted = Some((t, None));
         g.carry_on(&[], true, true);
@@ -288,7 +288,7 @@ impl Game {
                 How::Destroy if creature => format!("kill {it}"),
                 How::Destroy => format!("destroy {it}"),
                 How::Sacrifice => format!("make you sacrifice {it}"),
-                How::Exile if g.bf.iter().any(|m| m.id >= self.next_id && m.owner == owner && m.orig.unwrap_or(m.card) == card) => format!("exile {it} and return it"),
+                How::Exile if g.bf.iter().any(|m| m.id >= self.next_id && m.owner == owner && m.real() == card) => format!("exile {it} and return it"),
                 How::Exile | How::ExileUntil => format!("exile {it}"),
                 How::Bounce => format!("return {it} to {}", if owner == p { "your hand" } else { "its owner's hand" }),
                 How::Warp => format!("shuffle {it} into {library}"),
@@ -392,7 +392,7 @@ impl Game {
     fn lifts(&self, q: u8, s: u32, a: &Act, x: u32) -> bool {
         let Some(i) = self.idx(x) else { return false };
         let m = &self.bf[i];
-        if self.def(m.orig.unwrap_or(m.card)).token || m.copy { return false }
+        if self.def(m.real()).token || m.copy { return false }
         let own = s == x;
         // (back to hand is no way out of being returned to hand)
         let hand = !(self.sweep && self.doom == Some(How::Bounce));
@@ -413,7 +413,7 @@ impl Game {
         if self.doom == Some(How::Destroy) && ids.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0 && !self.def(self.bf[i].card).token && self.bf[i].kw & INDESTRUCTIBLE == 0)) {
             out.extend(self.rebounders(q).into_iter().map(|k| Action::Cast(From::Hand(k), 0)));
         }
-        let real = |i: usize| !self.def(self.bf[i].orig.unwrap_or(self.bf[i].card)).token && !self.bf[i].copy;
+        let real = |i: usize| !self.def(self.bf[i].real()).token && !self.bf[i].copy;
         for (k, &c) in h.iter().enumerate() {
             let fits = |later: bool| self.def(c).r.spell.iter().any(|x| matches!(x, Fx::Flicker { f, later: l, .. } if (*l || !later) && ids.iter().any(|&x| self.idx(x).is_some_and(|i| real(i) && self.targetable(i, q) && self.fits(f, &self.view(i), q, 0)))));
             if self.def(c).types & INSTANT != 0 && fits(self.sweep) && self.legal(q, Action::Cast(From::Hand(k), 0)) { out.push(Action::Cast(From::Hand(k), 0)) }

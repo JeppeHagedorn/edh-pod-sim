@@ -88,12 +88,14 @@ impl Game {
         self.emit_n(Ev::Magecraft, v, p, x);
         let mut c = self.ctx(p, v);
         c.x = x;
-        self.run(&self.def(card).r.spell, &mut c);
+        if !(x > 0 && !self.def(card).r.or_modes.is_empty()) { self.run(&self.def(card).r.spell, &mut c) }
         self.run_modes(card, &mut c);
     }
     /// Casts a card (already taken from its zone) without paying: X is 0.
     pub fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
         // --- permits
+        // --- xyris and ivy
+        let aim = if self.any.ivy { self.aim_free(p, card) } else { None };
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
         if (self.law != 0 || self.any.vren) && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         // (additional costs are paid all the same: x is the way to do it)
@@ -110,15 +112,20 @@ impl Game {
         self.whence = None;
         self.use_discounts(p, &v);
         let before = self.casts;
-        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None, warned: false });
+        self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: aim, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
         let countered = (self.any.notes || self.any.vren || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0, unpaid);
+        // --- xyris and ivy
+        let echo = if self.any.ivy { self.on_aim(p) } else { None };
+        if echo.is_some() { self.settle() }
         self.on_cast_copies(p, card, x, before, 0);
+        if let Some(e) = echo { self.echo(p, card, x, e) }
         self.stack.pop();
         if self.over { return }
         if countered { return self.free_countered(p, card, owner, after) }
         self.from_hand = from_hand;
+        if let Some(t) = aim { return self.resolve_at(p, card, x, haste, owner, after, t) }
         self.resolve_to(p, card, x, haste, owner, after);
     }
     pub(super) fn resolve_to(&mut self, p: u8, card: CardId, x: i32, haste: bool, owner: u8, after: After) {
@@ -144,7 +151,7 @@ impl Game {
         if d.r.gift && x == 1 { let v = c.src; self.emit(Ev::Gift, v, p) }
         // --- axonil (a target that `copy_window` hasn't seen)
         self.bendable = self.any.burn && self.force.is_none() && !axonil::seen_before(&d.r.spell) && !d.r.split_second;
-        self.run(&d.r.spell, &mut c);
+        if !(x > 0 && !d.r.or_modes.is_empty()) { self.run(&d.r.spell, &mut c) }
         self.bendable = false;
         self.buries = false;
         self.run_modes(card, &mut c);
@@ -304,7 +311,7 @@ impl Game {
     /// The same for a card that p may cast for free later this turn, like a spell from hand.
     pub(super) fn playable_free(&self, p: u8, card: CardId) -> bool {
         let d = self.def(card);
-        d.types & LAND == 0 && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && !d.r.spell.iter().chain(d.r.spree.iter().flat_map(|m| &m.fx)).any(|x| matches!(x, Fx::Counter { .. }))
+        d.types & LAND == 0 && !d.r.filler && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && !d.r.spell.iter().chain(d.r.spree.iter().flat_map(|m| &m.fx)).any(|x| matches!(x, Fx::Counter { .. }))
             && d.r.needs.as_ref().map_or(true, |k| matches!(k, Cond::NoCost) || self.cond(k, &self.ctx(p, self.card_view(card, p))))
             && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
             && !self.ways_to_pay(p, card).is_empty()
@@ -563,7 +570,7 @@ impl Game {
                 for m in self.bf.iter_mut().filter(|m| m.ctrl == me && m.types & CREATURE != 0) { m.tp += n }
             }
             Fx::SacCastHidden => {
-                let Some(card) = self.idx(c.src.id).and_then(|i| self.bf[i].hidden) else { return };
+                let Some(card) = self.idx(c.src.id).filter(|&i| self.sacrificable(i)).and_then(|i| self.bf[i].hidden) else { return };
                 if !self.castable_free(me, card) { return }
                 let go = |g: &mut Game, k: usize| if let (0, Some(i)) = (k, g.idx(c.src.id)) {
                     let owner = g.bf[i].hid_of;
@@ -598,7 +605,12 @@ impl Game {
                 say!(self, "    goads {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 if let Some(i) = self.targeted(i, me) { (self.bf[i].goad, self.bf[i].goaded) = (Some(me), self.bf[i].goaded | 1 << me) }
             }
-            Fx::BasePt { pt } => {
+            // --- xyris and ivy (one target, chosen as it was cast)
+            Fx::BasePt { pt, it: true } => if let Some(i) = self.idx(c.it.id) {
+                say!(self, "    {} is {}/{}", self.def(self.bf[i].card).name, pt[0], pt[1]);
+                self.bf[i].sized = Some((*pt, self.next_id));
+            },
+            Fx::BasePt { pt, .. } => {
                 // the creature that gains most, first among those that attack or still can
                 let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0 && g.bf[i].tset == [0, 0]).collect::<Vec<_>>();
                 let title = self.titled(me, || format!("Which creature becomes {}/{}?", pt[0], pt[1]));
@@ -614,7 +626,7 @@ impl Game {
                 let b = self.base_pt(i);
                 if b[0] >= pt[0] && !self.is_human(me) { return }
                 say!(self, "    {} is {}/{}", self.def(self.bf[i].card).name, pt[0], pt[1]);
-                self.bf[i].tset = [pt[0] - b[0], pt[1] - b[1]];
+                (self.bf[i].tset, self.bf[i].sized) = ([pt[0] - b[0], pt[1] - b[1]], None);
             }
             Fx::GiveAway => {
                 let o = self.opps(me);

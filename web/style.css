@@ -19,6 +19,9 @@ button.main{background:var(--hot);color:#2a1c05;border-color:var(--hot);font-wei
 button.main:hover{background:#ffe0a0}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 header{display:flex;align-items:center;gap:20px;padding:8px max(16px,2vw);background:#17100c}
+.brand{display:flex;align-items:center;gap:14px;white-space:nowrap}
+.wouh{display:inline-flex;align-items:center;min-height:44px;padding-right:14px;border-right:1px solid var(--line);font-size:19px;color:var(--dim);text-decoration:none}
+.wouh:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 #home{font-size:27px;font-weight:800;color:var(--ink);text-decoration:none}
 nav{display:flex;gap:2px}
 nav button{background:none;border:0;color:var(--dim);border-radius:0;border-bottom:3px solid transparent}
@@ -280,12 +283,25 @@ td.avg{font:800 21px var(--display)}
 .seat .anyway,.bar .anyway{background:#17100ccc}
 .bar .why{grid-column:1/-1}
 .note{padding:10px 14px;border-radius:8px;background:#4a3413;color:#ffe3b0;max-width:76ch}
+.off{grid-column:1/-1;font-size:14.5px;line-height:1.35;color:#ffe3b0}
+.fieldof .off{display:block;margin-bottom:6px}
+/* what takes the place of missing cards */
+.fill{border:0;margin:0;padding:0;display:grid;gap:2px;max-width:76ch;min-width:0}
+.fill legend{padding:0;font-weight:700}
+.fill label{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;min-height:44px;cursor:pointer;color:var(--dim);line-height:1.35}
+.fill label:has(:checked){color:var(--ink)}
+.fill input{width:20px;height:20px;min-height:0;margin:1px 0 0;accent-color:var(--hot)}
+/* (on a phone the words stand over the whole picture) */
+@media(max-width:900px){.deckhead{background:linear-gradient(#120b0799,#120b07eb 35%),var(--art) center 25%/cover}}
+#decklist .fill{margin:0 0 26px}
+.fill b{display:block;color:var(--ink)}
 .plus{display:grid;place-content:center;width:38px;height:38px;border-radius:50%;border:2px dashed var(--dim);font:700 24px/1 var(--ui);font-style:normal}
 #roster .plus{width:58px;height:58px}
 .changer em.blank,.cards em.blank{justify-self:start;background:#6b5b4d;color:var(--ink);font:800 13px/1.5 var(--ui);padding:0 7px;border-radius:4px}
 .deckhead .row{padding-top:8px}
 /* one deck against a field */
 #one,#rank{display:grid;gap:14px;scroll-margin-top:12px}
+.deckhead{scroll-margin-top:12px}
 #fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .fieldof{display:grid;gap:10px;align-content:start;grid-template-rows:44px auto auto 1fr auto;padding:12px 16px 16px;border-radius:10px;background:color-mix(in srgb,var(--c) 14%,#1a120d)}
 .fieldof h3{font-size:22px;align-self:center}

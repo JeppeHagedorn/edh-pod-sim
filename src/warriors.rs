@@ -92,9 +92,10 @@ impl Game {
         if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
         if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) && (x < r.pick_one.len() as i32 || r.last_if.as_ref().is_none_or(|k| self.cond(k, &self.ctx(p, self.card_view(card, p))))) }
+        if !r.or_modes.is_empty() { return (0..=r.or_modes.len() as i32).contains(&x) && (x == 0 || self.lone_targets(p, card, x).is_none_or(|v| !v.is_empty())) }
         if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0)) }
         if x == 0 && r.blight_cost > 0 && !self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0) { return false }
-        if r.sac_x { return x >= 0 && self.creatures_of(p).len() >= x as usize }
+        if r.sac_x { return x >= 0 && self.givable(p).len() >= x as usize }
         let (1, Some(k)) = (x, &r.other) else { return true };
         let v = self.card_view(card, p);
         k.cond.as_ref().map_or(true, |c| self.cond(c, &self.ctx(p, v))) && (k.life == 0 || self.pl[p as usize].life > k.life)
@@ -112,7 +113,7 @@ impl Game {
             // (a Treasure spent for the mana may set off its death: then that was the sacrifice)
             let Some(i) = self.idx(x as u32) else { return 0 };
             let pw = if r.sac_mv { self.def(self.bf[i].card).mv } else { self.bf[i].p.max(0) };
-            self.sacked = Some(self.bf[i].orig.unwrap_or(self.bf[i].card));
+            self.sacked = Some(self.bf[i].real());
             say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
             self.leave(i, How::Sacrifice);
             return pw;
@@ -122,7 +123,7 @@ impl Game {
         if r.blight_cost > 0 && x == 0 { self.blight(p, r.blight_cost) }
         if r.sac_x {
             let n = x as usize;
-            for id in self.choose_perms(p, "Sacrifice which creatures?", Some(card), |g| g.creatures_of(p), n, n, |g| g.creatures_of(p).into_iter().take(n).collect()) {
+            for id in self.choose_perms(p, "Sacrifice which creatures?", Some(card), |g| g.givable(p), n, n, |g| g.givable(p).into_iter().take(n).collect()) {
                 let i = self.idx(id).unwrap();
                 say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
                 self.leave(i, How::Sacrifice);
@@ -156,6 +157,7 @@ impl Game {
     /// Spree: the chosen modes.
     pub(super) fn run_modes(&mut self, card: CardId, c: &mut Ctx) {
         for (k, m) in self.def(card).r.spree.iter().enumerate() { if c.x >> k & 1 == 1 { self.run(&m.fx, c) } }
+        if let (Some(m), true) = (self.def(card).r.or_modes.get((c.x - 1).max(0) as usize), c.x > 0) { self.run(m, c) }
         if let Some(m) = self.def(card).r.pick_one.get((c.x - 1).max(0) as usize) { self.run(m, c) }
     }
     /// A land that enters tapped unless its controller pays life: worth it if a spell in hand needs just this mana.
@@ -335,7 +337,7 @@ impl Game {
                 }
             }
             Fx::As { who, fx } => for q in self.players(who, c) {
-                let mut k = Ctx { it: c.it, that: c.that, ..self.ctx(q, c.src) };
+                let mut k = Ctx { it: c.it, that: c.that, x: c.x, n: c.n, ..self.ctx(q, c.src) };
                 self.run(fx, &mut k);
             },
             Fx::UnlessPays { cost, fx } => {

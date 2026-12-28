@@ -55,6 +55,12 @@ impl Game {
         self.pl[q as usize].poison += n;
         say!(self, "    {} has {} poison counters", self.name(q), self.pl[q as usize].poison);
     }
+    /// Those of them that can be sacrificed.
+    pub(crate) fn givable(&self, p: u8) -> Vec<u32> {
+        let mut v = self.creatures_of(p);
+        v.retain(|&x| self.sacrificable(self.idx(x).unwrap()));
+        v
+    }
     pub(super) fn creatures_of(&self, p: u8) -> Vec<u32> {
         let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0).map(|i| (self.perm_value(i), self.bf[i].id)).collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -425,9 +431,9 @@ impl Game {
                 theirs.sort_by(|a, b| b.0.total_cmp(&a.0));
                 let mut opt: Vec<(u32, u32)> = vec![];
                 for y in theirs.iter().take(4) { opt.extend(mine.iter().map(|&x| (x, y.1))) }
-                if opt.is_empty() { return }
                 // (without a second target only where the card says "up to one")
                 let none = (p > 0 || t > 0) && self.optional(c, "fight");
+                if opt.is_empty() && !none { return }
                 if none { opt.extend(mine.iter().map(|&x| (x, 0))) }
                 let own: Vec<u32> = self.or_all(me, vec![], |i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.bf[i].kw & SHROUD == 0);
                 let foe = |_: &Game, _: u32| theirs.iter().map(|x| x.1).chain(none.then_some(0)).collect::<Vec<u32>>();

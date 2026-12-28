@@ -1,7 +1,7 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-Twelve precons (`"kind": "precon"` in the deck file) and seventeen decks built by hand (`"playgroup"`) (an eighteenth, `xyris`, is in the repository but not on the page: its list is 12 cards short; the whole list is one of those under [Any deck](#any-deck)).
+Twelve precons (`"kind": "precon"` in the deck file) and nineteen decks built by hand (`"playgroup"`).
 
 | slug | commander | win % |
 |---|---|---|
@@ -34,9 +34,11 @@ Twelve precons (`"kind": "precon"` in the deck file) and seventeen decks built b
 | `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.5 ± 2.2 |
 | `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
 | `axonil` | Ojer Axonil, Deepest Might (burns all opponents out at once) | 41.1 ± 1.3 |
+| `xyris` | Xyris, the Writhing Storm (wheels; what the others draw becomes Snakes) | 29.8 ± 2.4 |
+| `ivy` | Ivy, Gleeful Spellthief (spells aimed at others are copied for her; mutate) | 22.4 ± 2.2 |
 
 Win rates: 20,016 games in 1,668 random pods of the 24 decks without `axonil` and the four from Bloomburrow, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
-Ojer Axonil came later: 12,000 games in 600 random pods with the others as they were then. So did the four precons `bello`, `zinnia`, `bumbleflower` and `hazel`: 3,000 games each in 250 pods with three random others of the 28 decks without `axonil`. The others haven't been measured again with any of the five at the table.
+Ojer Axonil came later: 12,000 games in 600 random pods with the others as they were then. So did the four precons `bello`, `zinnia`, `bumbleflower` and `hazel`: 3,000 games each in 250 pods with three random others of the 28 decks without `axonil`. `xyris` and `ivy` are the newest: 2,000 games each in 200 random pods with the first 24 (Ivy's with Xyris among them). The others haven't been measured again with any of these seven at the table.
 Against the eight other precons, every three of them equally often (3,136 games each): Bello 26.3 ± 2.4, Hazel 21.0 ± 1.8, Zinnia 20.7 ± 1.9, Ms. Bumbleflower 14.8 ± 2.0.
 Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The Regalia; no Farewell): about 23% on a smaller sample. Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
@@ -44,7 +46,7 @@ Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren, Ojer Axonil and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren, Ojer Axonil and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes, Sephiroth (without Farewell) and Ivy in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -55,10 +57,11 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 | `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
 | `axonil` | | 50.9 ± 1.8 | 25.8 ± 1.5 | 4 |
+| `ivy` | 25.5 ± 2.3 | 26.1 ± 2.7 | | 2 |
 
 The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2, before Ojer Axonil came to 4 and before the four Bloomburrow precons came to 2, except their own; those four have none yet.
 
-Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
+Win % in 3,000 games or a few more in each field (Ivy: 1,000), against every three of its decks equally often, seats rotated (`--try`).
 
 | bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
 |---|---|---|---|---|---|
@@ -68,6 +71,7 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 2 Battlecruiser | `sidisi` | 26.2 ± 2.4 | turn 9 / 11 | 19 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
 | 2 Battlecruiser | `kastral` | 24.9 ± 2.3 | turn 8 / 9 | 22 | counterspells and sweepers would do in 3 |
 | 2 Battlecruiser | `sai` | 23.5 ± 2.3 | turn 7 / 9 | 18 | precon |
+| 2 Battlecruiser | `ivy` | 25.5 ± 2.3 | turn 6 / 8 | 21 | the owner's word; no Game Changer; an even share among the decks of bracket 3 too (26%) |
 | 2 Battlecruiser | `borg` | 22.1 ± 2.2 | turn 8 / 9 | 17 | precon |
 | 2 Battlecruiser | `hermes` | 22.9 ± 1.4 | turn 8 / 11 | 25 | the owner's word; no Game Changer, slow; 34% among the decks of bracket 3 |
 | 2 Battlecruiser | `sephiroth` | 20.5 ± 1.4 | turn 6 / 8 | 20 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
@@ -89,10 +93,11 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 4 High-Power | `brago` | 25.8 ± 2.1 | turn 8 / 9 | 43 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
 | 4 High-Power | `axonil` | 25.8 ± 1.5 | turn 6 / 7 | 39 | the owner's word ("B4 seems right to me"); wins 51% among the decks of bracket 3; burns everybody out at once |
 | 4 High-Power | `hapatra` | 24.2 ± 2.0 | turn 7 / 8 | 34 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
+| 4 High-Power | `xyris` | 17.7 ± 2.2 | turn 7 / 7 | 27 | the owner's word; three Game Changers, no combo of two cards; wins 43% among the decks of bracket 3 |
 | 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 31 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
 | 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 20 | the owner's word; huge spells for free; Savage Beating again and again |
 
-Inside the bracket: 3,000 games each, seats rotated. Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
+Inside the bracket: 3,000 games each, seats rotated (Xyris 1,120, Ivy 1,320, and the others without them). Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
 Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago, Vren and Hapatra win late or all at once (Vren needs opponents with creatures), so their median turn says little about how a game with them feels;
 and nobody answers anything when nobody is in the way.
 ```
@@ -185,7 +190,9 @@ decline, mended too. A second round with sharper checks (planted faults showed w
 nothing to aim at, now modal spells and fights. 259 entries changed in the whole library and 6 cards are refused again; most of these faults came to light when one card for each effect, selector,
 event, key and word of the library (about 1,000) was played in the same way. Today none of the 520 differs without a known reason; 19 differ by limits of the engine (`tools/forge_check/known.json`). For
 96 of them (18%) at least one ability was never seen at work in a test position: those are covered by the other checks only. Two fresh draws of 160 cards after all repairs had one wrong card more (a land that came back
-untapped, mended) and none: expect a few wrong cards in a thousand still, and more among what a test position can't show.
+untapped, mended) and none. Larger ones after the next merge (two of 520, and two of about 1,000 with one card for each word) found nine more kinds, 34 cards in the whole library: Mind Shatter discarded nothing, Alesha's creature
+came back without attacking, Auras sacrificed for something about "enchanted creature" did nothing. Mended, or refused (nine). So about one in two hundred of the cards drawn was still wrong before that, none of 160 drawn after it; expect some all the same, above all where a
+test position shows nothing.
 ```
 python3 tools/forge_mutate.py --forge ../forge; python3 tools/forge_text.py --forge ../forge        # a minute each
 python3 tools/forge_check/run.py --forge ../forge --work DIR --sample 520 --seed 7 --deep           # needs a built Forge (its jar with all dependencies) and a JDK
@@ -193,8 +200,8 @@ python3 tools/forge_check/run.py --forge ../forge --work DIR --sample 520 --seed
 
 ## Any deck
 On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
-many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`: four
-Commander precons that nobody has gone through by hand, Xyris and Ivy). A list can name its bracket (`Bracket = 4` above it, as Xyris's does: the owner's word). The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
+many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`:
+Commander precons that nobody has gone through by hand). A list can name its bracket (`Bracket = 4` above it: the owner's word). The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
 pod, a game to watch, a seat. It stays in the browser (localStorage); a link holds the whole deck. There is no server.
 ```
 node tools/deck.mjs list.txt --out my.json           # the same on the command line
@@ -204,15 +211,33 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 1,806 |
-| converted | 14,985 |
-| not yet: **blanks** | 17,064 |
+| made by hand (they always go first) | 1,877 |
+| converted | 14,936 |
+| not yet: **blanks** | 17,042 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
 its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
 
-**No win rate for a deck that is mostly not there.** When its commander is a blank, or more than 10 of its cards are, the page gives no win rate for that deck by itself, in the form, on the deck's page, in
+**Stand-ins.** Something else can take the place of the missing cards; the form and the page of an added deck have a switch for it, and it goes along with the deck when it is kept or sent as a link:
+"Basics and cyclers" (`mix`, the default: a missing land or what makes mana is a basic land, any other card has only "{1}, discard this: draw a card" and is never cast), "Cyclers only" (`cyclers`) or "Leave them blank" (`blanks`).
+On the command line: `node tools/deck.mjs list.txt --fill mix|cyclers|blanks`. A stand-in is called "Forest (for Contested War Zone)" or "Cycler (for Fact or Fiction)", at the table, in the log and in the suggestions, and has a plain face
+instead of the real card's picture. Names that nobody knows count as missing cards and get cyclers, up to 100 cards. A commander never gets a stand-in. Which is nearest to the truth: random cards of the 24 decks
+were hidden (four draws for each deck and number, half of them first among cards that the converter can't read; for 5, 8 and 15 cards the first three columns have four more, drawn afresh as a check) and filled in, 51,000 games, against the full deck with the same pods and seeds. Points of win rate against the full deck, 95%:
+
+| cards hidden | blanks | cyclers | mix | left out (a smaller deck) | all basic lands |
+|---|---|---|---|---|---|
+| 3 | -0.7 ± 1.2 | -1.2 ± 1.5 | -1.1 ± 1.7 | -2.5 ± 3.0 | |
+| 5 | -1.0 ± 1.1 | +0.3 ± 1.5 | +0.3 ± 1.4 | -0.5 ± 3.1 | |
+| 8 | -2.7 ± 1.2 | -0.5 ± 1.6 | -0.1 ± 1.6 | -1.5 ± 2.3 | -0.6 ± 2.4 |
+| 15 | -5.2 ± 1.6 | -2.6 ± 1.7 | -1.5 ± 1.9 | -1.6 ± 2.3 | -3.1 ± 2.3 |
+| a card | -0.33 ± 0.10 | -0.13 ± 0.12 | -0.07 ± 0.13 | -0.14 ± 0.15 | -0.18 ± 0.14 |
+
+So with three to five cards missing it makes no difference that these games show; from eight on blanks are too weak (cyclers are 2.2 ± 1.6 points better with 8 cards, 2.6 ± 1.6 with 15), and cyclers and the mix are about as good as each other. The commander was never among the hidden cards: a deck without its commander isn't measured by this.
+
+A win rate of a deck with missing cards has its margin next to it: the noise of the games plus 1.5 points times the root of the number of missing cards (4 points for 8 cards; a careful judgement from these games, not an interval), and with blanks a word that it is about a third of a point per card too low.
+
+**No win rate for a deck that is mostly not there.** When its commander doesn't work, or more than 15 of its cards don't (more than 10 if they are left as blanks), the page gives no win rate for that deck by itself, in the form, on the deck's page, in
 the lobby (where it can't be backed for points either) and in Odds. It says why, and "Show it anyway" shows the number with the remark. Among the results such decks stand last, by name: their order would say what the number may not. Measured: decks whose unknown cards were made blanks fell from 24% to 6% of
 their games on average, and the order among them was lost, so such a number says nothing about the deck, not even whether it is better than another. The other decks of its pod or ranking keep their
 numbers with a word that they are off, too: they play against a deck that is weaker than the real one. Watching and playing such a deck is always possible.
@@ -226,12 +251,13 @@ The library is about 1.4 MB compressed and is loaded only when somebody adds a d
 
 | Forge's 184 Commander precons | decks |
 |---|---|
-| no blank at all: the twelve on the page | 12 |
-| the commander works, at most ten blanks: they get a win rate (First Flight 4 blanks, Token Triumph 5, Elven Empire 9) | 3 |
-| the commander works, more than ten blanks | 47 |
-| the commander is a blank | 122 |
+| no card missing: the twelve on the page | 12 |
+| the commander works, at most ten cards missing: they get a win rate whatever takes their place (First Flight 4, Token Triumph 5, Elven Empire 9) | 3 |
+| the commander works, 11 to 15 missing: a win rate with stand-ins, none if they are left blank | 9 |
+| the commander works, more than 15 missing | 38 |
+| the commander doesn't work | 122 |
 
-The median precon has 22 blanks. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
+The median precon has 22 cards missing. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
 Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
 Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
 
@@ -251,7 +277,7 @@ python3 tools/tune_values.py gisa # tries other values for the deck's engine car
 
 ## What the engine leaves out
 - No real stack: a spell can be countered once, then resolves; triggers resolve in order. Targets are picked on
-  resolution. Protective instants can answer targeting, sweepers and combat.
+  resolution, or as a spell is cast where something looks at them then (Loki, Zada, Ivy). Protective instants can answer targeting, sweepers and combat.
 - No politics or deals.
 
 ## Mulligans

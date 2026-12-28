@@ -1,6 +1,6 @@
 // node tools/test_deck.mjs: lists as people paste them, broken ones too, against the library (web/deck.js, data/library).
 import assert from "node:assert/strict"; import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath } from "node:url";
-import { library } from "./deck.mjs"; import { MOST_BLANKS, build, demands, file, key, listed, misleads, read, slug, tribe } from "../web/deck.js";
+import { library } from "./deck.mjs"; import { FILL, FILLS, FILL_WORDS, MOST, build, demands, doubt, drift, file, fillers, key, listed, margin, misleads, missing, read, remark, slug, standsIn, tribe } from "../web/deck.js";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), lib = library(), json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 let n = 0; const test = (name, f) => { f(); n++; };
 const SAI = json("data/decks/sai.json"), rest = Object.entries(SAI.cards), says = (d) => d.problems.map((p) => p.text).join(" | ");
@@ -110,25 +110,70 @@ test("pairs that may be a combo are asked about, never counted", () => { const d
 test("what the owners of the page's decks mean is not what a stranger means", () => { const d = build(lib, "Commander\n1 The Ur-Dragon\n\nDeck\n1 Repercussion\n1 Blasphemous Act\n97 Mountain"), r = demands(lib, d); assert.equal(r.floor, 1); assert.match(r.ask.join(), /if meant as a combo: Repercussion \+ Blasphemous Act/); });
 test("extra turns, also as a card's second paragraph", () => { for (const n of ["Temporal Trespass", "Temporal Extortion", "Alchemist's Gambit", "Seedtime", "Twice Upon a Time", "Time Warp"]) assert.equal(lib.card(n).about.x, 1, n); assert.equal(demands(lib, build(lib, "Commander\n1 The Ur-Dragon\n\nDeck\n1 Time Warp\n1 Temporal Trespass\n97 Island")).floor, 4); });
 test("the lists that the page offers", () => { const l = fs.readdirSync(path.join(root, "data/lists")); assert.equal(l.length, 6); for (const f of l) { const d = build(lib, fs.readFileSync(path.join(root, "data/lists", f), "utf8")); assert.equal(says(d), "", f); assert.equal(d.size, 100, f); assert.ok(d.name && !d.guess && !d.odd.length, f); } });
-test("a commander that is a blank, or more than ten blanks: no win rate", () => {
+test("what stands in for the cards that don't work yet", () => {
+  const text = "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n1 Chatterfang, Squirrel General\n1 Explore\n1 Contested War Zone\n1 Xqzzt the Unprinted\n40 Forest\n55 Swamp", of = (fill) => build(lib, text, { fill }), d = of(), lost = d.blank.cards.map((c) => c.name).filter((n) => n !== d.commander);
+  assert.equal(FILL, "mix"); assert.deepEqual(Object.keys(FILL_WORDS), FILLS); assert.equal(d.fill, FILL); assert.equal(of("nonsense").fill, FILL); assert.throws(() => file(lib, d, "nonsense"), /mix, cyclers, blanks/);
+  assert.ok(lost.includes("Contested War Zone")); assert.deepEqual(d.lost, { "Xqzzt the Unprinted": 1 }); assert.deepEqual(missing(d), { n: lost.length + 2, lead: 1, rest: lost.length + 1, of: 100 });
+  assert.deepEqual([d.size, of("blanks").size], [100, 99]); assert.match(says(d), /don’t know: “Xqzzt the Unprinted”\. A cycler stands in for it\./); assert.match(says(of("blanks")), /It is left out\. \| 99 cards: 1 is missing/); assert.ok(!JSON.stringify(file(lib, of("blanks"))).includes('"fill"'));
+  for (const fill of ["mix", "cyclers"]) {
+    const x = of(fill), f = file(lib, x), names = Object.keys(f.filled); assert.equal(f.fill, fill); assert.equal(JSON.stringify(f), JSON.stringify(file(lib, d, fill)));
+    // every one of them and the name that nobody knows, none of the others, never the commander
+    assert.deepEqual(Object.values(f.filled).sort(), [...lost, "Xqzzt the Unprinted"].sort()); assert.equal(f.commander, d.commander); assert.equal(Object.values(f.cards).reduce((a, b) => a + b, 0), 99);
+    for (const n of names) { assert.equal(standsIn(n)?.of, f.filled[n]); assert.ok(f.with.oracle[n] && f.with.cards[n].blank && f.with.cards[n].note.includes(f.filled[n]), n); assert.ok(!(f.filled[n] in f.cards) && !(f.filled[n] in f.with.cards)); }
+    // (black is asked for less than green by these spells and has more lands)
+    assert.equal(names.includes("Cycler (for Contested War Zone)"), fill === "cyclers"); assert.equal(names.includes("Forest (for Contested War Zone)"), fill === "mix"); assert.ok(names.includes("Cycler (for Xqzzt the Unprinted)"));
+  }
+  // no real card looks like a stand-in
+  for (const l of [lib.works, lib.blanks]) for (const n in l) assert.equal(standsIn(n), null, n);
+  // nothing missing: no choice, and the same deck whatever is asked for. A commander alone is nothing that could be filled
+  const whole = `Commander\n1 ${SAI.commander}\n\nDeck\n99 Island`; for (const fill of FILLS) { const x = build(lib, whole, { fill }); assert.deepEqual([x.fill, missing(x).n, fillers(lib, x).length, slug(x)], [FILL, 0, 0, slug(build(lib, whole))]); }
+  { const x = build(lib, "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n99 Forest", { fill: "blanks" }); assert.deepEqual([x.fill, missing(x).n, missing(x).rest, fillers(lib, x).length], [FILL, 1, 0, 0]); }
+  // a deck without colours gets Wastes; no more than 100 cards for the names that nobody knows
+  const w = build(lib, "Commander\n1 Kozilek, Butcher of Truth\n\nDeck\n1 Contested War Zone\n5 Xqzzt the Unprinted\n96 Wastes"); assert.deepEqual(fillers(lib, w).map((s) => [s.name, s.n]), [["Wastes (for Contested War Zone)", 1], ["Cycler (for Xqzzt the Unprinted)", 2]]); assert.match(says(w), /up to 100 cards/);
+});
+test("the choice makes another deck, a deck without the field has the default, and unknown names are kept", () => {
+  const text = "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n1 Contested War Zone\n2 Xqzzt the Unprinted, Unread\n1 Some Name (C21) 5\n40 Forest\n54 Swamp", d = build(lib, text), names = FILLS.map((fill) => slug(build(lib, text, { fill }))); assert.equal(new Set(names).size, 3); assert.equal(slug(d), names[0]);
+  for (const fill of FILLS) { const x = build(lib, text, { fill }), y = build(lib, listed(x), { fill }); assert.equal(slug(y), slug(x)); assert.deepEqual(y.lost, x.lost); assert.equal(JSON.stringify(file(lib, y)), JSON.stringify(file(lib, x))); }
+  // as it was kept before there was a choice
+  const old = { name: "x", commander: "Meren of Clan Nel Toth", partner: null, cards: { "Contested War Zone": 1, Forest: 98 } }; assert.equal(slug(old), slug({ ...old, fill: "mix" })); assert.notEqual(slug(old), slug({ ...old, fill: "blanks" }));
+  assert.equal(slug({ commander: "Sai, Master Thopterist", cards: { Island: 99 } }), "my2ghuziafmvy");
+});
+test("a commander that doesn't work, or too many cards: no win rate; else how far it may be off", () => {
   const dead = Object.keys(lib.blanks).filter((n) => !lib.blanks[n][4] && !/Land/.test(lib.blanks[n][1]) && !lib.blanks[n][5]?.c), lead = Object.keys(lib.blanks).find((n) => lib.card(n).about.c && !lib.card(n).about.p);
-  const d = (c, k) => build(lib, `Commander\n1 ${c}\n\nDeck\n${dead.slice(0, k).map((n) => `1 ${n}`).join("\n")}\n${99 - k} Wastes`), of = (c, k) => { const x = d(c, k); assert.equal(x.size, 100); return misleads(x); };
-  assert.equal(MOST_BLANKS, 10);
-  for (const k of [0, 1, 10]) assert.equal(of(SAI.commander, k), "", `${k} blanks`);
-  assert.equal(of(SAI.commander, 11), "11 of its 100 cards don’t work here yet");
+  const d = (c, k, fill) => build(lib, `Commander\n1 ${c}\n\nDeck\n${dead.slice(0, k).map((n) => `1 ${n}`).join("\n")}\n${99 - k} Wastes`, { fill }), of = (...x) => { const y = d(...x); assert.equal(y.size, 100); return misleads(y); };
+  assert.deepEqual(MOST, { mix: 15, cyclers: 15, blanks: 10 });
+  for (const fill of FILLS) { const m = MOST[fill]; for (const k of [0, 1, m]) assert.equal(of(SAI.commander, k, fill), "", `${k} ${fill}`); assert.equal(of(SAI.commander, m + 1, fill), `${m + 1} of its 100 cards don’t work here yet${fill === "blanks" ? ", too many to leave them blank" : ""}`); assert.equal(margin(d(SAI.commander, m + 1, fill)).measured, false); }
   assert.equal(of(lead, 0), `its commander (${lead}) doesn’t work here yet`); assert.equal(of(lead, 1), `its commander (${lead}) doesn’t work here yet, and neither does 1 other card`); assert.equal(of(lead, 12), `its commander (${lead}) doesn’t work here yet, and neither do 12 other cards`);
   // partners; the words are the same for a deck of the page, where the blanks have another name, and a deck without any is never meant
   const two = { commander: "A", partner: "B", size: 100 }; assert.equal(misleads({ ...two, hollow: ["B"], blanks: { n: 1 } }), "one of its commanders (B) doesn’t work here yet"); assert.equal(misleads({ ...two, hollow: ["A", "B"], blanks: { n: 5 } }), "its commanders (A and B) don’t work here yet, and neither do 3 other cards");
-  const x = d(SAI.commander, 11); assert.equal(misleads({ size: x.size, hollow: x.hollow, blanks: x.blank }), misleads(x)); assert.equal(misleads(SAI), "");
+  const x = d(SAI.commander, 16); assert.equal(misleads({ size: x.size, hollow: x.hollow, blanks: x.blank, fill: x.fill }), misleads(x)); assert.equal(misleads(SAI), "");
+  // 1.5 points times the root of their number; blanks also a third of a point a card too low
+  const m = margin(d(SAI.commander, 9)), b = margin(d(SAI.commander, 9, "blanks")); assert.deepEqual([m.points, m.low, b.points, b.low], [4.5, 0, 4.5, 3]); assert.deepEqual([margin(SAI).points, doubt(SAI, 2), drift(SAI), remark(SAI, "Sai")], [0, "", "", ""]);
+  assert.equal(doubt(d(SAI.commander, 9), 1.94), "±1.9 for chance, ±4.5 for 9 stand-ins"); assert.equal(doubt(d(SAI.commander, 9, "blanks"), 1.94), "±1.9 for chance, ±4.5 for 9 blanks; about 3 points too low"); assert.equal(doubt(d(SAI.commander, 1), 2), "±2.0 for chance, ±1.5 for 1 stand-in"); assert.match(doubt(d(lead, 3), 2), /isn’t known$/);
+  const paged = (x) => ({ ...x, deal: file(lib, x).cards });
+  assert.equal(remark(paged(d(SAI.commander, 9)), "Sai"), "9 of Sai’s 100 cards don’t work here yet; cyclers take their place. That can put its win rate off by about 5 points, on top of chance.");
+  assert.equal(remark(d(SAI.commander, 9, "blanks"), "Sai"), "9 of Sai’s 100 cards don’t work here yet and stay blank. That makes its win rate about 3 points too low, give or take 5."); assert.equal(remark(d(lead, 0), "X"), "1 of X’s 100 cards, its commander, doesn’t work here yet. The deck is likely better than its result.");
+  assert.equal(of(SAI.commander, 16, "blanks"), "16 of its 100 cards don’t work here yet"); assert.equal(remark(d(SAI.commander, 9, "blanks"), "Sai", false), "9 of Sai’s 100 cards don’t work here yet and stay blank.");
+  // what takes the place is what the deck really has
+  const land = (k, more = "", c = SAI.commander, fill) => remark(paged(build(lib, `Commander\n1 ${c}\n\nDeck\n${k} Contested War Zone\n${more}\n${more ? 98 - k : 99 - k} Wastes`, { fill })), "X");
+  assert.match(land(1), /^1 of X’s 100 cards doesn’t work here yet; a basic land takes its place\. That can/); assert.match(land(2), /yet; basic lands take their place\./); assert.match(land(1, `1 ${dead[0]}`), /^2 of .* don’t work here yet; basic lands and cyclers take their place\./);
+  assert.match(land(1, "", lead), /^2 of X’s 100 cards, its commander among them, don’t work here yet; a basic land takes the place of the other\./); assert.match(land(1, "", lead, "blanks"), /among them, don’t work here yet and stay blank\./); assert.match(remark(d(SAI.commander, 1, "blanks"), "X"), /^1 of X’s 100 cards doesn’t work here yet and stays blank\./);
+  assert.equal(drift(d(SAI.commander, 9, "blanks"), "The blanks"), "The blanks make its win rate about 3 points too low, give or take 5."); assert.match(drift(d(SAI.commander, 9), "The missing cards"), /^The missing cards can put its win rate off by about 5 points/);
+  // names that nobody knows are missing cards too
+  const u = build(lib, `Commander\n1 ${SAI.commander}\n\nDeck\n${Array.from({ length: 16 }, (_, i) => `1 Unbekannt ${"abcdefghijklmnop"[i]}`).join("\n")}\n83 Island`); assert.equal(misleads(u), "16 of its 100 cards don’t work here yet");
 });
-test("a list may name its bracket", () => { const b = (t) => build(lib, `Name = X\n${t}\n\nCommander\n1 ${SAI.commander}\n\nDeck\n99 Island`); assert.equal(b("Bracket = 4").bracket, 4); assert.equal(b("Bracket: 2").bracket, 2); assert.equal(b("").bracket, 0); assert.equal(b("Bracket = 9").bracket, 0); assert.equal(build(lib, fs.readFileSync(path.join(root, "data/lists/5-xyris.txt"), "utf8")).bracket, 4); });
+test("a list may name its bracket", () => { const b = (t) => build(lib, `Name = X\n${t}\n\nCommander\n1 ${SAI.commander}\n\nDeck\n99 Island`); assert.equal(b("Bracket = 4").bracket, 4); assert.equal(b("Bracket: 2").bracket, 2); assert.equal(b("").bracket, 0); assert.equal(b("Bracket = 9").bracket, 0); assert.equal(b("Name = Y\nBracket = 4").bracket, 4); });
 const exe = ["target/release/podsim", "target/quick/podsim"].map((x) => path.join(root, x)).find((x) => fs.existsSync(x));
 if (exe) test("an added deck plays, and the others' games stay the same with it loaded", () => {
-  const d = build(lib, "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n1 Chatterfang, Squirrel General\n1 Academy Manufactor\n1 Explore\n1 Massacre Wurm\n1 Kessig Cagebreakers\n1 Raging Ravine\n40 Forest\n53 Swamp"), t = JSON.stringify(file(lib, d));
+  const d = build(lib, "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n1 Chatterfang, Squirrel General\n1 Academy Manufactor\n1 Explore\n1 Massacre Wurm\n1 Kessig Cagebreakers\n1 Raging Ravine\n1 Contested War Zone\n40 Forest\n52 Swamp"), t = JSON.stringify(file(lib, d, "blanks"));
   const ask = (...r) => execFileSync(exe, ["json"], { input: r.map((x) => JSON.stringify(x)).join("\n") + "\n", maxBuffer: 1e9 }).toString().trim().split("\n").map((l) => { const o = JSON.parse(l); if (o.error) throw new Error(o.error); return o; });
+  const mix = JSON.stringify(file(lib, d, "mix"));
   const maps = fs.readdirSync(path.join(root, "data/cards")).map((f) => [f, fs.readFileSync(path.join(root, "data/cards", f), "utf8")]), oracle = fs.readFileSync(path.join(root, "data/oracle.json"), "utf8"), decks = ["sai", "wort", "giada", "vren"].map((s) => [s, fs.readFileSync(path.join(root, `data/decks/${s}.json`), "utf8")]);
   const sim = { sim: { decks: decks.map((x) => x[0]), seed: 1, n: 12 } }, [, a] = ask({ init: { oracle, maps, decks } }, sim), [i, b, c] = ask({ init: { oracle, maps, decks: [...decks, ["mine", t]] } }, sim, { sim: { decks: ["mine", "sai", "wort", "giada"], seed: 1, n: 12 } });
   assert.deepEqual(a, b); assert.equal(c.games.length, 12);
   assert.deepEqual(i.cards.filter((x) => x[7]).map((x) => x[0]).sort(), Object.keys(d.cards).concat(d.commander).filter((n) => lib.card(n).state === "blank").sort());
+  const [j, e, g] = ask({ init: { oracle, maps, decks: [...decks, ["mine", mix]] } }, sim, { sim: { decks: ["mine", "sai", "wort", "giada"], seed: 1, n: 12 } });
+  assert.deepEqual(a, e); assert.equal(g.games.length, 12);
+  assert.deepEqual(j.cards.filter((x) => x[7]).map((x) => x[0]).sort(), [...Object.keys(JSON.parse(mix).filled), ...[d.commander].filter((n) => lib.card(n).state === "blank")].sort());
 });
 console.log(`${n} tests of lists, names, commanders, brackets: all well${exe ? "" : " (no engine built: nothing played)"}`);
