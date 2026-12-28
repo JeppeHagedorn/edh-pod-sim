@@ -98,7 +98,9 @@ impl Game {
     /// A creature that is tapped to help cast this spell, not for mana.
     pub(super) fn convokes(&self, i: usize, spell: Option<&View>) -> bool {
         let m = &self.bf[i];
-        m.types & CREATURE != 0 && spell.is_some_and(|v| v.id == 0 && self.def(v.card).r.convoke) && (self.def(m.card).r.mana.is_empty() || m.sick)
+        let lent = |v: &View, of: fn(&Rules) -> &Option<Filter>| self.any.loans && self.lent_way(m.ctrl, v, of);
+        (self.def(m.card).r.mana.is_empty() || m.types & CREATURE != 0 && m.sick) && spell.is_some_and(|v| v.id == 0
+            && (m.types & CREATURE != 0 && (self.def(v.card).r.convoke || lent(v, |r| &r.lend_convoke)) || m.types & ARTIFACT != 0 && (self.def(v.card).r.improvise || lent(v, |r| &r.lend_improvise))))
     }
     /// p has died of the lands it tapped: what it paid for never happens.
     pub(super) fn dead_of_barbs(&mut self, p: u8) -> bool {
@@ -726,10 +728,16 @@ pub(super) fn aims(fx: &Fx) -> bool {
         Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { .. } | Fx::Wane { .. } | Fx::HitPlayer { .. } => true,
         Fx::Choose { of, .. } => of.iter().flatten().any(aims),
         Fx::If { then, other, .. } => then.iter().chain(other).any(aims),
+        // --- blocks
+        Fx::Watch { fx } => fx.iter().any(aims),
         _ => false,
     }
 }
-pub(crate) fn one_target(fxs: &[Fx]) -> bool { fxs.iter().filter(|f| aims(f)).count() == 1 }
+pub(crate) fn one_target(fxs: &[Fx]) -> bool {
+    // (--- blocks: these have targets of their own, which can't be told here)
+    let more = |f: &Fx| matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::PayBolt);
+    fxs.iter().filter(|f| aims(f)).count() == 1 && !fxs.iter().any(more)
+}
 /// Is this a spell whose target `other_targets` tells, so that `copy_window` has been open for it?
 pub(super) fn seen_before(fxs: &[Fx]) -> bool {
     fxs.iter().filter(|f| matches!(f, Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { may: false, .. })).count() == 1
@@ -800,7 +808,7 @@ impl Game {
     fn aim_it(&mut self, fx: &Fx, at: Option<u32>) { if let Fx::Wane { .. } = fx { self.wane_to = at } else { self.force = at } }
     /// The one effect of a spell or ability that has a target: who can change that target may do so, then it happens. Did it all end here?
     pub(super) fn run_bent(&mut self, fx: &'static Fx, c: &mut Ctx) -> bool {
-        let deep = matches!(fx, Fx::Choose { .. } | Fx::If { .. });
+        let deep = matches!(fx, Fx::Choose { .. } | Fx::If { .. } | Fx::Watch { .. });
         let at = if deep || self.depth > 0 || self.force.is_some() || self.split_second() { None } else { self.bend_window(fx, c) };
         if self.over || self.depth == 0 && !self.pl[c.ctrl as usize].alive { return true }
         if at.is_some() { self.aim_it(fx, at) }

@@ -144,6 +144,10 @@
     {"cards": ["Conspicuous Snoop", "Boggart Harbinger"], "spellbook": "618-1711-2240", "intended": true,
      "needs": "the same two cards in the library",
      "why": "the same; the last copy is one of the Harbinger, who finds the Lieutenant"}
+   ],
+   "zinnia": [
+    {"cards": ["Combat Celebrant", "Helm of the Host"], "spellbook": "1692-2105", "intended": false,
+     "why": "for the Helm's four mana and five to equip it: every combat brings another Celebrant, who brings another combat; in the precon as it was sold"}
    ]
   }
  }

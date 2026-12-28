@@ -7,10 +7,11 @@ A local .json path works in place of the file name. Card behaviour is hand-mappe
 """
 import argparse, json, pathlib, urllib.request
 from brackets import rules
+from from_forge import tribe_of
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
-ap.add_argument("slug"); ap.add_argument("source"); ap.add_argument("--tribe", default=""); ap.add_argument("--kind", default="precon", choices=["precon", "playgroup"])
+ap.add_argument("slug"); ap.add_argument("source"); ap.add_argument("--tribe", help="the creature type that \"the chosen type\" means (default: what most of its creatures are)"); ap.add_argument("--kind", default="precon", choices=["precon", "playgroup"])
 a = ap.parse_args()
 if a.source.endswith(".json"):
     raw = pathlib.Path(a.source).read_text()
@@ -23,13 +24,15 @@ cards = {}
 for c in d["commander"] + d["mainBoard"]:
     if c.get("side", "a") != "a":
         continue
+    # (a card with two halves goes by its first name, like its entry)
+    c["name"] = c["name"].split(" // ")[0]
     oracle[c["name"]] = {k: v for k, v in dict(cost=c.get("manaCost", ""), type=c["type"], power=c.get("power"),
                          toughness=c.get("toughness"), text=c.get("text", "")).items() if v is not None}
 for c in d["mainBoard"]:
     if c.get("side", "a") == "a":
         cards[c["name"]] = cards.get(c["name"], 0) + c["count"]
 lead = [c["name"] for c in d["commander"] if c.get("side", "a") == "a"]
-deck = dict(kind=a.kind, name=d["name"], commander=lead[0], **({"partner": lead[1]} if lead[1:] else {}), tribe=a.tribe, cards=dict(sorted(cards.items())))
+deck = dict(kind=a.kind, name=d["name"], commander=lead[0], **({"partner": lead[1]} if lead[1:] else {}), tribe=tribe_of(cards, lambda n: oracle[n]["type"], lead) if a.tribe is None else a.tribe, cards=dict(sorted(cards.items())))
 total = sum(cards.values()) + len(lead)
 assert total == 100, f"{total} cards"
 old = ROOT / f"data/decks/{a.slug}.json"

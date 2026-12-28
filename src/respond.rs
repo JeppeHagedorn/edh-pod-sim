@@ -77,8 +77,8 @@ impl Game {
             let d = self.def(c);
             if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
             seen.push(c);
-            if self.legal(q, Action::Cast(From::Hand(k), 0)) { out.push(Action::Cast(From::Hand(k), 0)) }
-            if self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
+            if self.legal(q, Action::Cast(From::Hand(k), 0)) && (!d.r.gift_counter || self.first_counter(&d.r, q, v)) { out.push(Action::Cast(From::Hand(k), 0)) }
+            if d.r.gift_counter && self.legal(q, Action::Cast(From::Hand(k), 1)) || self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
         }
         if !self.only_snatch { out.extend(self.counter_abilities(q, v)) }
         out

@@ -773,7 +773,9 @@ impl Game {
                 if self.hidden && !self.top_known(me) { self.top_unknown(me) }
                 let Some(&top) = self.pl[me as usize].library.last() else { return };
                 self.pl[me as usize].known_top = true;
-                if self.card_view(top, me).subs & c.src.subs == 0 { return }
+                // (by the names of the types too: one that no filter mentions has no bit)
+                let (a, b) = (self.def(top), self.def(c.src.card));
+                if a.subs & c.src.subs & !self.db.other_types == 0 && !a.kinds.iter().any(|t| b.kinds.contains(t)) { return }
                 let src = c.src;
                 let go = |g: &mut Game, k: usize| if k == 1 {
                     say!(g, "    reveals {}", g.def(top).name);

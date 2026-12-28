@@ -1,0 +1,763 @@
+{
+ "themes": {
+  "big": {
+   "name": "Artifacts and enchantments for four or more",
+   "why": "In your turn Bello turns each of them into a 4/4 with haste that can't be destroyed and draws a card for a hit."
+  },
+  "mana": {
+   "name": "Mana",
+   "why": "Bello wants to come on turn two or three, and a four- or five-drop after him."
+  },
+  "spend": {
+   "name": "Much mana in one turn",
+   "why": "Pays for having spent four, six or eight mana on spells in a turn."
+  },
+  "treasure": {
+   "name": "Treasures",
+   "why": "Mana for one big turn; two cards make more of a spell that a Treasure paid for."
+  },
+  "attack": {
+   "name": "Better attacks",
+   "why": "Bello's four-powered crowd comes with haste: double strike or double damage ends games."
+  },
+  "body": {
+   "name": "Big creatures",
+   "why": "Power four or more, for the cards that look at it."
+  },
+  "draw": {
+   "name": "Extra cards",
+   "why": "Ramp empties the hand: these fill it."
+  },
+  "tokens": {
+   "name": "Creature tokens",
+   "why": "Something for the Chariot to copy, and a crowd that grows."
+  },
+  "landfall": {
+   "name": "Lands that enter",
+   "why": "Each land does something here, the fetching ones twice."
+  },
+  "answer": {
+   "name": "Answers",
+   "why": "One threat for each; Bello's permanents survive the sweepers in your own turn."
+  },
+  "cascade": {
+   "name": "Free spells",
+   "why": "A second spell for one."
+  },
+  "ench": {
+   "name": "Enchantment spells from hand",
+   "why": "Wildsear gives each of them cascade."
+  },
+  "land": {
+   "name": "Lands",
+   "why": "The land drop."
+  }
+ },
+ "cards": {
+  "Bello, Bard of the Brambles": {
+   "needs": [
+    "big",
+    "mana",
+    "attack"
+   ],
+   "feeds": [
+    "body",
+    "draw"
+   ]
+  },
+  "Abrade": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Alchemist's Talent": {
+   "feeds": [
+    "big",
+    "spend",
+    "treasure",
+    "ench"
+   ],
+   "needs": [
+    "treasure"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Beast Within": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Berserkers' Onslaught": {
+   "feeds": [
+    "big",
+    "attack",
+    "ench"
+   ],
+   "needs": [
+    "tokens"
+   ]
+  },
+  "Big Score": {
+   "feeds": [
+    "mana",
+    "spend",
+    "treasure",
+    "draw"
+   ]
+  },
+  "Blasphemous Act": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Bootleggers' Stash": {
+   "feeds": [
+    "big",
+    "mana",
+    "spend",
+    "treasure"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Brightcap Badger": {
+   "feeds": [
+    "mana",
+    "tokens"
+   ],
+   "needs": [
+    "tokens"
+   ]
+  },
+  "Burnished Hart": {
+   "feeds": [
+    "mana",
+    "landfall"
+   ]
+  },
+  "Chaos Warp": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Cinder Glade": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Command Tower": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Copperline Gorge": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Cultivate": {
+   "feeds": [
+    "mana",
+    "landfall"
+   ]
+  },
+  "Decimate": {
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Domri, Anarch of Bolas": {
+   "feeds": [
+    "mana",
+    "attack",
+    "answer"
+   ],
+   "needs": [
+    "body",
+    "tokens"
+   ]
+  },
+  "Esika's Chariot": {
+   "feeds": [
+    "big",
+    "tokens"
+   ],
+   "needs": [
+    "attack",
+    "tokens"
+   ]
+  },
+  "Etali, Primal Storm": {
+   "needs": [
+    "mana",
+    "attack"
+   ],
+   "feeds": [
+    "body",
+    "cascade"
+   ]
+  },
+  "Evercoat Ursine": {
+   "needs": [
+    "attack"
+   ],
+   "feeds": [
+    "body",
+    "cascade"
+   ]
+  },
+  "Evolving Wilds": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Exotic Orchard": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Explore": {
+   "feeds": [
+    "mana",
+    "draw",
+    "landfall"
+   ]
+  },
+  "Farseek": {
+   "feeds": [
+    "mana",
+    "landfall"
+   ]
+  },
+  "Fellwar Stone": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Forest": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Forgotten Cave": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Game Trail": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Garruk's Packleader": {
+   "feeds": [
+    "body",
+    "draw"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Garruk's Uprising": {
+   "needs": [
+    "body"
+   ],
+   "feeds": [
+    "draw",
+    "ench"
+   ]
+  },
+  "Ghalta, Primal Hunger": {
+   "needs": [
+    "mana",
+    "attack",
+    "body"
+   ],
+   "feeds": [
+    "body"
+   ]
+  },
+  "Gilded Lotus": {
+   "feeds": [
+    "big",
+    "mana",
+    "spend"
+   ]
+  },
+  "Goreclaw, Terror of Qal Sisma": {
+   "feeds": [
+    "mana",
+    "attack",
+    "body"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Gratuitous Violence": {
+   "feeds": [
+    "big",
+    "attack",
+    "ench"
+   ]
+  },
+  "Greater Good": {
+   "feeds": [
+    "big",
+    "draw",
+    "ench"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Grothama, All-Devouring": {
+   "feeds": [
+    "body",
+    "draw"
+   ]
+  },
+  "Grumgully, the Generous": {
+   "needs": [
+    "body"
+   ]
+  },
+  "Gruul Signet": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Gruul Turf": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Harmonize": {
+   "feeds": [
+    "draw"
+   ]
+  },
+  "Hedron Archive": {
+   "feeds": [
+    "big",
+    "mana",
+    "spend",
+    "draw"
+   ]
+  },
+  "Karplusan Forest": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Kodama of the East Tree": {
+   "feeds": [
+    "body",
+    "landfall"
+   ],
+   "needs": [
+    "landfall"
+   ]
+  },
+  "Llanowar Loamspeaker": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Lotus Cobra": {
+   "feeds": [
+    "mana",
+    "spend"
+   ],
+   "needs": [
+    "landfall"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana",
+    "draw"
+   ]
+  },
+  "Mossfire Valley": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Mosswort Bridge": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Mountain": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Outpost Siege": {
+   "feeds": [
+    "big",
+    "draw",
+    "ench"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Path of Ancestry": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Path of Discovery": {
+   "feeds": [
+    "big",
+    "draw",
+    "ench"
+   ],
+   "needs": [
+    "body",
+    "tokens"
+   ]
+  },
+  "Primeval Bounty": {
+   "feeds": [
+    "big",
+    "body",
+    "tokens",
+    "ench"
+   ],
+   "needs": [
+    "mana",
+    "landfall"
+   ]
+  },
+  "Prosperous Bandit": {
+   "feeds": [
+    "mana",
+    "treasure"
+   ],
+   "needs": [
+    "spend",
+    "attack"
+   ]
+  },
+  "Pyreswipe Hawk": {
+   "needs": [
+    "big",
+    "spend",
+    "attack"
+   ],
+   "feeds": [
+    "body"
+   ]
+  },
+  "Raging Ravine": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Rain of Riches": {
+   "feeds": [
+    "big",
+    "spend",
+    "treasure",
+    "cascade",
+    "ench"
+   ],
+   "needs": [
+    "treasure"
+   ]
+  },
+  "Rampaging Baloths": {
+   "needs": [
+    "attack",
+    "landfall"
+   ],
+   "feeds": [
+    "body",
+    "tokens"
+   ]
+  },
+  "Rampant Growth": {
+   "feeds": [
+    "mana",
+    "landfall"
+   ]
+  },
+  "Reliquary Tower": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Rolling Hamsphere": {
+   "feeds": [
+    "big",
+    "tokens"
+   ],
+   "needs": [
+    "mana",
+    "attack"
+   ]
+  },
+  "Rootbound Crag": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Sakura-Tribe Elder": {
+   "feeds": [
+    "mana",
+    "landfall"
+   ]
+  },
+  "Sheltered Thicket": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana",
+    "spend"
+   ]
+  },
+  "Spine of Ish Sah": {
+   "feeds": [
+    "big",
+    "answer"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Starstorm": {
+   "needs": [
+    "mana"
+   ],
+   "feeds": [
+    "answer"
+   ]
+  },
+  "Sunbird's Invocation": {
+   "feeds": [
+    "big",
+    "draw",
+    "cascade",
+    "ench"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Talisman of Impulse": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Teapot Slinger": {
+   "needs": [
+    "spend"
+   ]
+  },
+  "Temple of Abandon": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Tendershoot Dryad": {
+   "feeds": [
+    "tokens"
+   ]
+  },
+  "Terramorphic Expanse": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Thickest in the Thicket": {
+   "feeds": [
+    "big",
+    "draw",
+    "ench"
+   ],
+   "needs": [
+    "body"
+   ]
+  },
+  "Thought Vessel": {
+   "feeds": [
+    "mana"
+   ]
+  },
+  "Thran Dynamo": {
+   "feeds": [
+    "big",
+    "mana",
+    "spend"
+   ]
+  },
+  "Trailtracker Scout": {
+   "feeds": [
+    "mana",
+    "draw"
+   ],
+   "needs": [
+    "spend"
+   ]
+  },
+  "Tranquil Thicket": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  },
+  "Unnatural Growth": {
+   "feeds": [
+    "big",
+    "attack",
+    "ench"
+   ],
+   "needs": [
+    "body",
+    "tokens"
+   ]
+  },
+  "Wandertale Mentor": {
+   "feeds": [
+    "mana"
+   ],
+   "needs": [
+    "spend"
+   ]
+  },
+  "Warstorm Surge": {
+   "feeds": [
+    "big",
+    "ench"
+   ],
+   "needs": [
+    "mana",
+    "body",
+    "tokens"
+   ]
+  },
+  "Wildsear, Scouring Maw": {
+   "needs": [
+    "attack",
+    "ench"
+   ],
+   "feeds": [
+    "body",
+    "cascade"
+   ]
+  },
+  "Wooded Ridgeline": {
+   "feeds": [
+    "landfall",
+    "land"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Bello, Bard of the Brambles",
+    "Gilded Lotus"
+   ],
+   "text": "A mana rock that can attack for four at once: tap it for mana or attack with it, not both."
+  },
+  {
+   "cards": [
+    "Bello, Bard of the Brambles",
+    "Blasphemous Act"
+   ],
+   "text": "In your own turn everything that Bello animates is indestructible: the sweeper takes the others' creatures and leaves yours."
+  },
+  {
+   "cards": [
+    "Bello, Bard of the Brambles",
+    "Berserkers' Onslaught",
+    "Gratuitous Violence"
+   ],
+   "text": "Both are 4/4s themselves in your turn; one gives the attack double strike, the other doubles its damage."
+  },
+  {
+   "cards": [
+    "Spine of Ish Sah",
+    "Greater Good"
+   ],
+   "text": "With Bello the Spine is a creature in your turn: sacrifice it for four cards, it comes back to hand and destroys the next permanent."
+  },
+  {
+   "cards": [
+    "Alchemist's Talent",
+    "Rain of Riches"
+   ],
+   "text": "Treasures for two mana each, and the first spell that one of them pays for cascades."
+  },
+  {
+   "cards": [
+    "Pyreswipe Hawk",
+    "Spine of Ish Sah",
+    "Rolling Hamsphere"
+   ],
+   "text": "Seven more power in the air for each attack."
+  },
+  {
+   "cards": [
+    "Tendershoot Dryad",
+    "Brightcap Badger"
+   ],
+   "text": "A Saproling in every upkeep, and each of them taps for green."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Bello, Bard of the Brambles",
+    "Decimate"
+   ],
+   "text": "Your own artifacts and enchantments are fair targets when nobody else has any. Look before you cast it."
+  },
+  {
+   "cards": [
+    "Bello, Bard of the Brambles",
+    "Starstorm"
+   ],
+   "text": "Cast it in your own turn: in the others' turns your permanents are no creatures, but Bello himself dies either way."
+  },
+  {
+   "cards": [
+    "Grothama, All-Devouring",
+    "Bello, Bard of the Brambles"
+   ],
+   "text": "Everybody may fight Grothama and draw from it. Attack it yourself first."
+  }
+ ]
+}

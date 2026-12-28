@@ -453,10 +453,11 @@ impl Game {
                 say!(self, "    on {}", self.def(self.bf[i].card).name);
                 hand(self, id, gear.get(e).copied());
             }
-            Fx::Offspring => {
-                say!(self, "    {} gets a 1/1 copy of {}", self.name(me), self.def(c.src.card).name);
+            Fx::Offspring { it } => {
+                let card = if *it { c.it.card } else { c.src.card };
+                say!(self, "    {} gets a 1/1 copy of {}", self.name(me), self.def(card).name);
                 (self.token_copy, self.token_pt) = (Some(None), Some([1, 1]));
-                self.enter(c.src.card, me, me, 0, false, false, None);
+                self.enter(card, me, me, 0, false, false, None);
             }
             Fx::TopLand => {
                 let Some(card) = self.pop_top(me) else { return };

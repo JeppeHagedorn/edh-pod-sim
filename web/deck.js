@@ -241,17 +241,18 @@ export function remark(d, who, rate = true) {
   return `${n} of ${who}’s ${of} cards${lead ? `, its commander${lead > 1 ? "s" : ""}${n > lead ? " among them" : ""},` : ""} ${one ? "doesn’t" : "don’t"} work here yet${instead}.${rate ? ` ${drift(d)}` : ""}`;
 }
 
-/** The creature type that most of the deck's creatures have: for cards that say "choose a creature type". */
-function tribe(cards) {
-  const n = new Map();
-  for (const [c, k] of cards) if (/\bCreature\b/.test(c.type)) for (const t of (c.type.split(" — ")[1] ?? "").split(" ").filter(Boolean)) n.set(t, (n.get(t) ?? 0) + k);
-  const best = [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
-  return best && best[1] >= 5 ? best[0] : "";
+/** The creature type that most of a deck's creatures have, a commander counted three times: for cards that say "choose a creature type". The same as `tribe_of` in tools/from_forge.py
+ *  (tools/test_deck.mjs compares them). `cards`: [type line, how many]. */
+export function tribe(cards) {
+  const n = new Map(); let best = "";
+  for (const [type, k] of cards) { const [l, subs = ""] = type.split(" — "); if (l.split(" ").includes("Creature")) for (const t of subs.split(" ").filter(Boolean)) n.set(t, (n.get(t) ?? 0) + k); }
+  for (const t of [...n.keys()].sort()) if (!best || n.get(t) > n.get(best)) best = t;
+  return best;
 }
 const BASICS = { W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest", C: "Wastes" };
 /** (By name: in whatever order a list has them, the same cards get the same stand-ins, and the engine plays the same games.) */
 const byName = (cards) => Object.entries(cards).sort((a, b) => a[0] < b[0] ? -1 : 1);
-/** What a stand-in is and what it is for, by its name ("Forest (for Raging Ravine)", "Cycler (for ...)"): {as, of}; null for every other card. */
+/** What a stand-in is and what it is for, by its name ("Forest (for Contested War Zone)", "Cycler (for ...)"): {as, of}; null for every other card. */
 export function standsIn(name) { const m = /^(Cycler|Plains|Island|Swamp|Mountain|Forest|Wastes) \(for (.+)\)$/.exec(name); return m && { as: m[1], of: m[2] }; }
 /** The stand-ins of a deck: [{name, as, of (the card), n, oracle, entry}]. Never for a commander; the names that nobody knows (`lost`) get cyclers. */
 export function fillers(lib, d, fill = way(d)) {
@@ -288,7 +289,7 @@ export function file(lib, d, fill = way(d)) {
   }
   for (const s of stand) { oracle[s.name] = s.oracle; cards[s.name] = s.entry; }
   const list = [...Object.entries(d.cards).filter(([n]) => !gone.has(n)), ...stand.map((s) => [s.name, s.n])];
-  return { name: d.name, commander: d.commander, ...(d.partner ? { partner: d.partner } : {}), kind: "added", tribe: tribe(all.map((c) => [c, d.cards[c.name] ?? 1])), identity: d.colors, cards: Object.fromEntries(list.sort((a, b) => a[0] < b[0] ? -1 : 1)), ...(stand.length ? { fill, filled: Object.fromEntries(stand.map((s) => [s.name, s.of])) } : {}), with: { oracle, tokens, cards } };
+  return { name: d.name, commander: d.commander, ...(d.partner ? { partner: d.partner } : {}), kind: "added", tribe: tribe([...Object.entries(d.cards).map(([n, k]) => [lib.card(n).type, k]), ...[d.commander, d.partner].filter(Boolean).map((n) => [lib.card(n).type, 3])]), identity: d.colors, cards: Object.fromEntries(list.sort((a, b) => a[0] < b[0] ? -1 : 1)), ...(stand.length ? { fill, filled: Object.fromEntries(stand.map((s) => [s.name, s.of])) } : {}), with: { oracle, tokens, cards } };
 }
 
 /** What the rules of the brackets demand (the same as `rules` of tools/brackets.py): {floor, why, ask, changers}. */

@@ -218,7 +218,7 @@ impl Game {
     }
     /// p's Rats, and how many of them grow with the others.
     pub(crate) fn rats(&self, p: u8) -> (i32, i32) {
-        let (rat, small) = (sub_bit("Rat"), self.db.index["Vren's Rat 1/1"]);
+        let (rat, small) = (self.db.sub_bit("Rat"), self.db.index["Vren's Rat 1/1"]);
         let mine = || self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0);
         (mine().filter(|m| m.subs & rat != 0).count() as i32, mine().filter(|m| m.card == small && !m.blank).count() as i32)
     }
@@ -226,7 +226,7 @@ impl Game {
     pub(crate) fn kin_loss(&self, i: usize) -> f32 {
         if !self.any.vren { return 0.0 }
         let m = &self.bf[i];
-        if m.types & CREATURE == 0 || m.subs & sub_bit("Rat") == 0 { return 0.0 }
+        if m.types & CREATURE == 0 || m.subs & self.db.sub_bit("Rat") == 0 { return 0.0 }
         let small = self.rats(m.ctrl).1 - (m.card == self.db.index["Vren's Rat 1/1"]) as i32;
         1.4 * small.max(0) as f32
     }

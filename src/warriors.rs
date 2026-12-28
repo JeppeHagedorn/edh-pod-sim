@@ -86,6 +86,8 @@ impl Game {
     pub(super) fn choice_ok(&self, p: u8, card: CardId, from: From, x: i32) -> bool {
         let r = &self.def(card).r;
         if !r.spree.is_empty() && !(1..1 << r.spree.len()).contains(&x) { return false }
+        // --- blocks
+        if r.one_half && x.count_ones() != 1 { return false }
         if r.escalate_tap && !self.escalates(p, card, x) { return false }
         if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
@@ -193,7 +195,7 @@ impl Game {
     fn set_type(&mut self, id: u32, sub: &str, lasting: bool) {
         let Some(i) = self.idx(id) else { return };
         let d = self.def(self.bf[i].card);
-        let k = sub_bit(sub) | if d.kw & CHANGELING != 0 { 0 } else { d.subs & self.db.other_types };
+        let k = self.db.sub_bit(sub) | if d.kw & CHANGELING != 0 { 0 } else { d.subs & self.db.other_types };
         self.bf[i].csub = Some(k);
         if lasting { self.bf[i].csub_after = Some(k) }
         self.bf[i].subs = k;
@@ -212,7 +214,7 @@ impl Game {
             }
             Fx::UntapEachCombat => self.throttle = true,
             Fx::BecomeType { sub, to, lasting } => {
-                let bit = sub_bit(sub);
+                let bit = self.db.sub_bit(sub);
                 let ids = match to {
                     Sel::Defending(f) => self.blockers(me, c.src.id, f, i32::MAX, Some(c.that)),
                     Sel::Target(f) if f.0.iter().any(|f| f.who == Who::You) => {
@@ -316,6 +318,10 @@ impl Game {
                 go(self, k);
             }
             Fx::May { fx } => {
+                // --- blocks
+                // (two Enduring Scalelords: each time is tried out with all that follow; so on a copy the loop ends some time)
+                self.mays += 1;
+                if self.depth > 0 && self.mays > 40 { return }
                 let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
                 let go = |g: &mut Game, k: usize| if k == 0 { g.run(fx, &mut Ctx { ctrl: me, src, it, that, x, n, used: vec![], counting: false }) };
                 let title = self.titled(me, || format!("You may: {}. Do it?", self.words_on(fx, &c.src, &c.it)));
@@ -465,7 +471,7 @@ impl Game {
             Fx::Animate { pt, sub, kw } => if let Some(i) = self.idx(c.src.id) {
                 self.bf[i].crewed = true;
                 self.bf[i].tbase = Some(*pt);
-                self.bf[i].tsub |= sub_bit(sub);
+                self.bf[i].tsub |= self.db.sub_bit(sub);
                 self.bf[i].tkw |= kw.0;
             },
             _ => unreachable!(),

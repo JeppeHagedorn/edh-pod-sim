@@ -89,7 +89,7 @@ impl Game {
             // what is untapped must have been used first
             if fees.iter().enumerate().any(|(k, f)| on(k) && f.again.is_some_and(|j| !self.bf[j].tapped && !fees.iter().enumerate().any(|(l, g)| on(l) && g.i == j))) { continue }
             let mut s: Vec<Source> = src.iter().filter(|s| !fees.iter().enumerate().any(|(k, f)| on(k) && f.i == s.i)).cloned().collect();
-            let mut all = Paid { used: vec![], pool, haste: false, life: 0, energy: 0 };
+            let mut all = Paid { used: vec![], pool, haste: false, life: 0, energy: 0, worn: vec![] };
             let pay = |s: &mut Vec<Source>, all: &mut Paid, k: &Cost| match self.plan_from(s.clone(), all.pool, k) {
                 Some(x) => {
                     s.retain(|o| !x.used.contains(&o.i));
@@ -188,11 +188,15 @@ impl Game {
     // ---- cards in odd places
     pub fn act_at(&self, i: usize, k: u8) -> Option<&'static Act> {
         let m = &self.bf[i];
+        // --- blocks
+        if (LENT..STAGE).contains(&k) { return self.lent_acts(i).get((k - LENT) as usize).map(|x| x.1) }
         if k >= STAGE { return m.orig.filter(|_| m.stage).and_then(|c| self.def(c).r.act.get((k - STAGE) as usize)) }
         self.acts(m).get(k as usize)
     }
     /// A plotted card can't be cast in the same turn, and only when its player could cast a sorcery.
     pub(super) fn can_play(&self, p: u8, e: &Playable) -> bool {
+        // --- blocks
+        if e.by & !FORETOLD_TURN == FORETOLD { return e.by != FORETOLD | self.turn }
         e.by == FOR_LIFE || e.by & PLOTTED == 0 || e.by != PLOTTED | self.turn && self.active == p && self.phase != Phase::Combat
     }
     pub(super) fn omen_legal(&self, p: u8, f: From, x: i32) -> bool {

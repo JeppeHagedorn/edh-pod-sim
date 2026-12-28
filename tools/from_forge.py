@@ -25,7 +25,7 @@ SAYS = {"SpellDescription", "StackDescription", "TriggerDescription", "Descripti
         "DamageMap", "ReferenceTokens", "ChoiceTitle", "DividedAsYouChooseDesc", "TriggerZonesDesc", "PumpZone", "IsPresentDesc", "OptionalAbilityPrompt",
         "PromptToSkipOptionalAbility", "ForceRevealToController", "SorcerySpeedDesc", "RestRandomOrder", "TargetsAtRandomDesc", "AILifeThreshold", "TypeDesc", "AddsCountersDesc",
         "StackDescriptionDesc", "Hidden", "UnlessAI", "AIPreference", "CounterTypeDesc", "NumDmgDesc", "ConditionCompareDesc", "InstantSpeed", "PresentDefinedDesc",
-        "TriggerController", "ValidDescription", "RevealDesc", "OptionalAbilityDesc", "NoReveal", "NoLooking", "TgtZone", "ActivationZoneDesc", "ChangesZoneTable", "TokenOwnerDesc", "AdditionalDesc", "PlaneswalkerDesc", "NonLethal", "ShowCurrentAmount"}
+        "TriggerController", "ValidDescription", "RevealDesc", "OptionalAbilityDesc", "NoReveal", "NoLooking", "TgtZone", "ActivationZoneDesc", "ChangesZoneTable", "TokenOwnerDesc", "AdditionalDesc", "PlaneswalkerDesc", "NonLethal", "ShowCurrentAmount", "AIManaPref", "ValidCardsDesc", "AITgtOwnCards", "ActivationPhasesDesc", "AILifeDrain"}
 
 
 class Refuse(Exception):
@@ -96,6 +96,10 @@ PLAIN = {"YouCtrl": "you", "YouDontCtrl": "opp", "OppCtrl": "opp", "Other": "oth
          "attacking": "attacking", "attackedThisTurn": "attacked", "blocking": "blocking", "Legendary": "legendary", "nonLegendary": "nonlegendary", "!Legendary": "nonlegendary", "Basic": "basic", "nonBasic": "nonbasic",
          "Colorless": "colorless", "nonColorless": "colored", "MultiColor": "multicolored", "IsCommander": "commander", "Self": "this", "EquippedBy": "bearer",
          "EnchantedBy": "bearer", "AttachedBy": "bearer", "hasXCost": "has_x", "Snow": "snow", "modified": "modified", "inZoneBattlefield": "", "nonToken": "nontoken",
+         "counters_GE1_P1P1": "grown", "nonWhite": "nonwhite", "nonBlue": "nonblue", "nonBlack": "nonblack", "nonRed": "nonred", "nonGreen": "nongreen",
+         "enchanted": "enchanted", "!enchanted": "unenchanted", "equipped": "equipped", "!equipped": "unequipped", "wasCastFromExile": "from:exile", "wasCastFromYourGraveyard": "from:graveyard",
+         "wasCastFromGraveyard": "from:graveyard", "!wasCastFromYourHand": "elsewhere", "wasCastFromYourHand": "from_hand", "wasCastFromYourHandByYou": "from_hand", "faceDown": "facedown",
+         "!wasCast": "uncast", "wasCast": "cast", "wasCastByYou": "cast", "!IsCommander": "noncommander", "cmcEven": "even", "cmcOdd": "odd", "tokenCreated": "token",
          "ThisTurnEntered": "fresh", "StrictlyOther": "other", "counters_GE1_M1M1": "waned", "HasCounters": "counters", "attackingYou": "at_you attacking", "inRealZoneBattlefield": "", "White": "white", "Blue": "blue", "Black": "black", "Red": "red", "Green": "green"}
 CMP = {"GE": (0, None), "GT": (1, None), "LE": (None, 0), "LT": (None, -1), "EQ": (0, 0)}
 
@@ -173,6 +177,8 @@ class Card:
         """"Creature.Black+Other+YouCtrl,Land.YouCtrl" -> "black creature other you | land you"."""
         out = []
         for a in s.split(","):
+            # (there are no battles among the cards that this converts)
+            if a.split(".")[0] == "Battle": out.append("battle"); continue
             # words for several kinds of cards
             m = re.search(r"\b(Historic|Outlaw)\b", a)
             if m:
@@ -180,12 +186,10 @@ class Card:
                 kinds = ["Legendary", "Artifact", "Saga"] if m[1] == "Historic" else ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"]
                 out += [self.alt("+".join([h if h != m[1] else k] + [x if x != m[1] else k for x in rest.split("+") if x]).replace("+", ".", 1), zone, stack) for k in kinds]
             else: out.append(self.alt(a, zone, stack))
-        out = list(dict.fromkeys(out))
+        out = list(dict.fromkeys(x for x in out if x != "battle")) or self.no("card type", s)
         if len(out) == 2 and {re.sub(r"\b(attacking|blocking)\b", "*", x) for x in out} == {out[0].replace("attacking", "*")}: out = [out[0].replace("attacking", "fighting")]
-        # (the engine looks at these for all alternatives at once)
-        if len(out) > 1:
-            for w in ("bearer", "snow", "fighting", "blocking", "at_you", "fresh"):
-                if 0 < sum(w in x.split() for x in out) < len(out): raise Refuse("filter", s)
+        # (the engine looks at these for all alternatives at once, unless it is told otherwise)
+        if len(out) > 1 and any(0 < sum(w in x.split() for x in out) < len(out) for w in ("bearer", "snow", "fighting", "blocking", "at_you", "fresh")): out[0] = join(out[0], "apart")
         return " | ".join(out)
     def alt(self, s, zone, stack=False):
         head, rest = (re.split(r"[.+]", s, maxsplit=1) + [""])[:2]
@@ -221,17 +225,30 @@ class Card:
                 k = {"cmc": "mv"}.get(m[1], m[1])
                 if not n.isdigit():
                     if k == "mv" and m[2] in ("LE", "EQ") and self.svars.get(n) == "Count$xPaid" and zone == "library" and m[2] == "LE": out.append("mv<=x"); continue
-                    v = self.expr(n)
-                    if v.terms: raise Refuse("filter with a number that varies", s)
+                    v = self.expr(n, self.about)
+                    if v.terms: out += self.varies(k, m[2], v, s); continue
                     n = v.k
                 lo, hi = CMP[m[2]]
-                if lo is not None and hi is not None and k != "mv": raise Refuse("filter", s)
                 if lo is not None: out.append(f"{k}>={int(n) + lo}")
                 if hi is not None: out.append(f"{k}<={int(n) + hi}")
             elif p in self.lib.kinds: out.append(p); subs += 1
+            elif (m := re.fullmatch(r"base(Power|Toughness)(GE|LE|EQ)(\d+)", p)): out += [f"base{m[1].lower()}{o}={m[3]}" for o in {"GE": ">", "LE": "<", "EQ": "><"}[m[2]]]
+            elif (m := re.fullmatch(r"named(.+)", p)): out.append("named:" + m[1].replace(";", ",").replace(" ", "~"))
+            elif p in ("attacking Opponent", "attacking Player.Opponent", "attacking Opponent.Player") and not cards: out += ["attacking", "at_opp"]
+            elif p == "!TriggeredAttacker" and self.about and self.about.it == "event" and self.about.event.startswith("attack"): out.append("notit")
+            elif p == "TargetedPlayerCtrl" and self.about and self.about.that == "target" or p == "RememberedPlayerCtrl" and self.about and self.about.that == "each" and zone == "battlefield": out.append("theirs")
+            elif re.fullmatch(r"ControlledBy (Player\.)?Triggered(Target|DefendingPlayer|AttackedTarget|Player)|DefenderCtrl", p) and self.about and self.about.that == "event" and self.about.event in ("attack", "attack_self", "hit", "hit_self", "hit_any", "hurt", "any_upkeep", "draw_step", "any_end", "attack_player"): out.append("theirs")
             else: raise Refuse("filter word", f"{p} ({s})")
         if subs > 1 or colors > 1: raise Refuse("filter", s)
         return join(*out) or "any"
+    def varies(self, k, cmp, v, s):
+        """power>={...}: a number that is worked out while the filter is used. X and what an event brings are known only to effects."""
+        lo, hi = CMP[cmp]
+        words = [v.plus(d).out() for d in (lo, hi) if d is not None]
+        if any(isinstance(w, str) and (re.search(r"[{}~]", w) or not self.about and re.search(r"\b(x|amount|it\.\w+|that_\w+)\b", w)) for w in words): raise Refuse("filter with a number that varies", s)
+        of = [(o, d) for o, d in ((">", lo), ("<", hi)) if d is not None]
+        return [f"{k}{o}={{{str(v.plus(d).out()).replace(' ', '~')}}}" for o, d in of]
+    about = None
     def says(self, s):
         if s not in self.play: self.play.append(s)
 
@@ -250,7 +267,7 @@ class Card:
         if v == "Number$0": raise Refuse("number", "set as the card is played")
         if v.startswith("Number$"): return self.expr(v[7:], c)
         mods = []
-        m = re.fullmatch(r"(.*?)((?:/(?:Times|Plus|Minus|Twice|Thrice|HalfDown|NMinus)[.\w]*)*)", v)
+        m = re.fullmatch(r"(.*?)((?:/(?:Times|Plus|Minus|Twice|Thrice|HalfDown|HalfUp|NMinus|LimitMax)[.\w]*)*)", v)
         v, mods = m[1], [x for x in m[2].split("/") if x]
         def base():
             if v == "Count$xPaid": return "x"
@@ -261,6 +278,22 @@ class Card:
             if v.startswith("SVar$"): return self.expr(v[5:], c)
             if (m := re.fullmatch(r"Count\$Valid ([^$]+)\$CardPower", v)): return "power#" + self.filt(m[1])
             if (m := re.fullmatch(r"Count\$Valid ([^$]+)\$CardToughness", v)): return "toughness#" + self.filt(m[1])
+            if (m := re.fullmatch(r"Count\$Valid ([^$]+)\$(GreatestCardManaCost|CardManaCost|DifferentCardNames|Colors)", v)): return {"G": "maxmv#", "C": "mv#", "D": "names#"}[m[2][0]] + self.filt(m[1]) if m[2] != "Colors" else "colors#" + self.filt(m[1])
+            if (m := re.fullmatch(r"Count\$ThisTurn(Cast|Entered_Battlefield|Entered_Graveyard_from_Battlefield)_([^$]+)", v)) and v not in ("Count$ThisTurnEntered_Battlefield_Creature.YouCtrl", "Count$ThisTurnEntered_Graveyard_from_Battlefield_Creature", "Count$ThisTurnCast_Card.YouCtrl"):
+                f = self.filt(m[2].replace("YouOwn", "YouCtrl"), stack=m[1] == "Cast")
+                # (what has left can't be asked whether it still is what it was)
+                if set(f.replace("|", " ").split()) & {"fresh", "bearer", "attacking", "tapped", "untapped", "equipped", "enchanted", "blocking"}: raise Refuse("number", v0)
+                return ("cast#" if m[1] == "Cast" else "entered#" if m[1][8:] == "Battlefield" else "died#" if all("creature" in x.split() or x[:1].isupper() for x in f.split(" | ")) else "graved#") + f
+            if v == "Count$LifeYouGainedThisTurn": return "life_gained"
+            if v == "Count$YourCountersExperience": return "experience"
+            if v == "Count$CastTotalManaSpent" and self.permanent: return "mana_spent"
+            if v == "Count$Domain": return "domain"
+            if v == "PlayerCountPropertywithAtLeast1MoreLandsThanYou$Amount": return "opps_more_lands"
+            if (m := re.fullmatch(r"Count\$Threshold\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "gy#any >= 7")
+            if (m := re.fullmatch(r"Count\$wasCastFrom(?:Your)?Graveyard\.(\d+)\.(\d+)", v)) and not self.permanent: return self.either(int(m[1]), int(m[2]), "from_graveyard")
+            if v in ("TriggeredCard$CardCounters.P1P1", "TriggeredCardLKICopy$CardCounters.P1P1") and c and (c.itself or c.it == "event"): return "src.counters" if c.itself else "it.plus"
+            if v in ("TriggeredTarget$LifeTotal", "TriggeredPlayer$LifeTotal", "TriggeredDefendingPlayer$LifeTotal") and c and c.that == "event": return "that_life"
+            if (m := re.fullmatch(r"Count\$ValidGraveyard ([^$]+)", v)) and all("OppOwn" in a or "OppCtrl" in a or "YouDontOwn" in a for a in m[1].split(",")): return "oppgy#" + self.filt(re.sub(r"\+?(OppOwn|OppCtrl|YouDontOwn)", "", m[1]).replace(".+", ".").replace(".,", ",").rstrip("."), "graveyard")
             if (m := re.fullmatch(r"Count\$Valid ([^$]+)\$GreatestCardPower", v)): return "maxpower#" + self.filt(m[1])
             if (m := re.fullmatch(r"Count\$Valid ([^$]+)", v)): return "#" + self.filt(m[1])
             if (m := re.fullmatch(r"Count\$ValidGraveyard ([^$]+)", v)):
@@ -291,13 +324,14 @@ class Card:
             if (m := re.fullmatch(r"Count\$Devotion\.(Black|Blue|Red)", v)): return "devotion_" + m[1].lower()
             if (m := re.fullmatch(r"Count\$Kicked\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "x >= 1")
             if (m := re.fullmatch(r"Count\$Compare (\w+) (\w\w\d+)\.(\d+)\.(\d+)", v)): return self.either(int(m[3]), int(m[4]), self.compare(self.expr(m[1], c), m[2]))
+            if (m := re.fullmatch(r"Count\$Blessing\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "blessed")
             if (m := re.fullmatch(r"Count\$Delirium\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "delirium")
             if (m := re.fullmatch(r"Count\$Metalcraft\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "#artifact you >= 3")
-            if (m := re.fullmatch(r"(Targeted|TriggeredCard|TriggeredCardLKICopy|TriggeredAttacker|TriggeredAttackerLKICopy|Sacrificed|TriggeredSource)\$(CardPower|CardToughness|CardManaCost|CardManaCostLKI)", v)):
-                who = "target" if m[1] == "Targeted" else "sacrificed" if m[1] == "Sacrificed" else "event"
+            if (m := re.fullmatch(r"(Targeted|ParentTargeted|Remembered|RememberedLKI|TriggeredCard|TriggeredCardLKICopy|TriggeredAttacker|TriggeredAttackerLKICopy|Sacrificed|TriggeredSource)\$(CardPower|CardToughness|CardManaCost|CardManaCostLKI)", v)):
+                who = ("target" if "Targeted" in m[1] or c and c.mem == "target" else "?") if "Targeted" in m[1] or "Remembered" in m[1] else "sacrificed" if m[1] == "Sacrificed" else "event"
                 if c and c.it == who: return {"CardPower": "it.power", "CardToughness": "it.toughness"}.get(m[2], "it.mv")
                 if who == "event" and c and c.itself: return {"CardPower": "src.power"}.get(m[2])
-            if v in ("TriggerCount$DamageAmount", "TriggerCount$LifeAmount") and c and c.event in ("hit", "hit_self", "damaged", "gain_life", "hurt"): return "amount"
+            if v in ("TriggerCount$DamageAmount", "TriggerCount$LifeAmount") and c and c.event in ("hit", "hit_self", "damaged", "gain_life", "hurt", "counters_put"): return "amount"
             return None
         b = base()
         if b is None: raise Refuse("number", v0)
@@ -306,6 +340,9 @@ class Card:
             w, _, n = m.partition(".")
             if w in ("Twice", "Thrice"): r = r.times(2 if w == "Twice" else 3)
             elif w == "HalfDown" and len(r.terms) == 1 and not r.k and r.terms[0][0] == 1: r = Num(0, [(1, "half " + r.terms[0][1])])
+            elif w == "HalfUp" and len(r.terms) == 1 and not r.k and r.terms[0][0] == 1: r = Num(0, [(1, "half_up " + r.terms[0][1])])
+            elif w == "LimitMax" and n.isdigit() and len(r.terms) == 1 and not r.k and r.terms[0][0] == 1 and " " not in r.terms[0][1].split("#")[0]: r = Num(0, [(1, f"most {n} {r.terms[0][1]}")])
+            elif w in ("Plus", "Minus") and n in self.svars: r = r.add(self.expr(n, c).times(1 if w == "Plus" else -1))
             elif w in ("Times", "Plus", "Minus") and n.isdigit():
                 r = r.times(int(n)) if w == "Times" else r.plus(int(n) * (1 if w == "Plus" else -1))
             else: raise Refuse("number", v0)
@@ -348,6 +385,7 @@ class Card:
                 out.append(self.compare(Num(0, [(1, "src.counters" if m[3] == "P1P1" else "charge")]), m[1] + m[2]))
             elif re.fullmatch(r"\w+\.(Self\+untapped|untapped\+Self)", pres) and not comp: out.append("src_untapped")
             elif re.fullmatch(r"\w+\.Self\+ThisTurnEntered", pres) and not comp: out.append("just_entered")
+            elif re.fullmatch(r"\w+\.(Self\+tapped|tapped\+Self)", pres) and not comp: out.append("not src_untapped")
             elif "Self" in pres: raise Refuse("condition", pres)
             elif zone in (None, "Battlefield"): out.append(self.compare(Num(0, [(1, "#" + self.filt(pres))]), comp or "GE1"))
             elif zone == "Graveyard" and all("YouOwn" in a or "YouCtrl" in a for a in pres.split(",")): out.append(self.compare(Num(0, [(1, "gy#" + self.filt(pres, "graveyard"))]), comp or "GE1"))
@@ -359,11 +397,11 @@ class Card:
         elif (m := re.fullmatch(r"(GT|LT)(\w+)", y or "")) and {(0, "GT"): 1, (1, "LT"): 1}.get((int(v == "Count$Valid Land.YouCtrl"), m[1])) and {v, self.svars.get(m[2])} == {"Count$Valid Land.YouCtrl", "PlayerCountOpponents$HighestValid Land.YouCtrl"}: out.append("opp_more_lands")
         elif x: out.append(self.compare(self.expr(x, c), y or "GE1"))
         named = p.take("Condition")
-        named2 = p.take("Activation")
+        named2 = None if pre else p.take("Activation")   # (asked once, as it is activated)
         for n in (named, named2):
             if not n: continue
             w = {"Kicked": "x >= 1", "Delirium": "delirium", "Metalcraft": "#artifact you >= 3", "Threshold": "gy#any >= 7", "PlayerTurn": "your_turn", "NotPlayerTurn": "not your_turn", "Hellbent": "hand <= 0",
-                 "Ferocious": "#creature you power>=4 >= 1", "Landfall": "landfall"}.get(n)
+                 "Ferocious": "#creature you power>=4 >= 1", "Landfall": "landfall", "Blessing": "blessed"}.get(n)
             if not w: raise Refuse("condition", n)
             out.append(w)
         if (t := p.take("PlayerTurn")): out.append("your_turn" if t == "True" else "not your_turn")
@@ -387,6 +425,7 @@ class Card:
                 continue
             w, n, of = m[1], m[2], m[3].split("/")[0]
             # ("remove a counter from a creature you control")
+            if w == "SubCounter" and n == "1" and of == "P1P1" and re.fullmatch(r"P1P1/(Creature|Permanent)\.YouCtrl(/.*)?", m[3]): a["plus_f"] = "creature you" if "Creature" in m[3] else "you"; continue
             if w in ("SubCounter", "AddCounter", "RemoveAnyCounter") and (m[3].split("/") + [""])[1] not in ("", "CARDNAME", "NICKNAME"): raise Refuse("cost", t)
             if w == "PayLife" and n.isdigit(): a["life"] = int(n)
             elif w == "PayEnergy" and n.isdigit(): mana += "{%sE}" % (n if n != "1" else "")
@@ -404,6 +443,7 @@ class Card:
             elif w == "SubCounter" and n.isdigit() and of == "LOYALTY": a["loyalty"] = -int(n)
             elif w == "AddCounter" and n.isdigit() and of == "LOYALTY": a["loyalty"] = int(n)
             elif w == "SubCounter" and n.isdigit() and of == "P1P1": a["plus"] = int(n)
+            elif w == "Tap": raise Refuse("cost", t)
             elif w == "SubCounter" and n.isdigit() and of == "M1M1": a["minus"] = int(n)
             elif w == "SubCounter" and n.isdigit(): self.charges(of); a["charge"] = int(n)
             elif w in ("Exile", "ExileFromGrave", "ExileFromHand") and of in ("CARDNAME", "NICKNAME"): a["exile_self"] = True
@@ -452,7 +492,7 @@ class Card:
         if cost.get("discard"): paid.append((set(), False))
         def back(l):
             for x in l:
-                if x.get("do") in ("recover", "raise", "raise_tapped", "recall", "exile_from_graveyard") or x.get("do") == "regrow" and ("counters" in x or "other" in x["f"].split()): yield x
+                if x.get("do") in ("recover", "raise", "raise_tapped", "recall", "exile_from_graveyard", "cast_freely") or x.get("do") == "revive" and not x.get("not_src") or x.get("do") == "regrow" and ("counters" in x or "other" in x["f"].split()): yield x
                 for v in x.values():
                     if isinstance(v, list) and v and isinstance(v[0], dict): yield from back(v)
                     elif isinstance(v, list) and v and isinstance(v[0], list):
@@ -470,11 +510,11 @@ class Card:
 class Ctx:
     """What "it" and "that player" mean at a point of an ability."""
     def __init__(self, event="", it=None, that=None, itself=False, spell=False):
-        self.tally, self.hole, self.was, self.granted = False, None, None, False
+        self.tally, self.hole, self.was, self.granted, self.mem, self.each, self.rolled = False, None, None, False, None, False, False
         self.event, self.it, self.that, self.itself, self.spell = event, it, that, itself, spell
     def but(self, **k):
         c = Ctx(self.event, self.it, self.that, self.itself, self.spell)
-        c.tally, c.granted = self.tally, self.granted
+        c.tally, c.granted, c.mem = self.tally, self.granted, self.mem
         for a, b in k.items(): setattr(c, a, b)
         return c
 
@@ -483,9 +523,11 @@ sys.modules.setdefault("from_forge", sys.modules[__name__])
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from forge_effects import Effects   # noqa: E402  (what abilities do)
 from forge_lines import Lines       # noqa: E402  (keywords, abilities, triggers, statics)
+from forge_lines import text_keywords   # noqa: E402
+from forge_blocks import Blocks     # noqa: E402  (building blocks for many cards; it looks first)
 
 
-class Converter(Lines, Effects, Card):
+class Converter(Blocks, Lines, Effects, Card):
     pass
 
 
@@ -533,6 +575,7 @@ class Forge:
         cols = "".join(COLORS[x] for x in c.head.get("Colors", "").replace(" ", "").split(",") if x in COLORS)
         if cols: t["colors"] = "".join(x for x in "WUBRG" if x in cols)
         t |= {k: v for k, v in e.items() if k not in ("value", "play")}
+        if isinstance(t.get("pt"), str): raise Refuse("token", f"{script}: its size varies")
         bare = lambda d: json.dumps({k: v for k, v in sorted(d.items()) if k not in ("value", "play", "note") and v not in ("", [])}, sort_keys=True)
         # (Food and Clues cost {T} only where the token says so)
         for n, d in [*self.have.items(), *self.new.items()]:
@@ -541,9 +584,8 @@ class Forge:
         name = base if "pt" not in t else f"{base} {c.head['PT']}"
         words = [t.get("kw", "").replace("_", " "), " and ".join(k for k, v in COLORS.items() if v in t.get("colors", "")) or "colorless", script]
         while name in self.have or name in self.new:
-            name += " " + words.pop(0)
-            name = name.strip()
             if not words: raise Refuse("token", script)
+            name = f"{name} {words.pop(0)}".strip()
         self.new[name] = t
         return name
     def sized(self, script):
@@ -564,10 +606,11 @@ class Forge:
             self.new = before
             raise Refuse("unexpected form", repr(x))
     def _convert(self, name, s):
-        sides = s.split("\nALTERNATE\n")
+        sides = [x.strip("\n") for x in re.split(r"\nALTERNATE\s*\n", s)]
         c = Converter(self, sides[0])
         mode = c.head.get("AlternateMode")
         if len(sides) == 1: return c.convert(), c.facts()
+        if len(sides) == 2 and mode in ("DoubleFaced", "Split") or mode == "Modal" and "Land" not in sides[1].split("Types:")[1].split("\n")[0]: return self.two_faces(c, Converter(self, sides[1]), mode)
         if mode == "Adventure" and len(sides) == 2:
             e = c.convert()
             h = Converter(self, sides[1])
@@ -582,13 +625,67 @@ class Forge:
             if not h.is_("Land"): raise Refuse("double-faced card", mode)
             e = c.convert()
             self.add_half(h.name, {"type": h.facts()["type"]} | h.convert())
-            if c.is_("Land"): raise Refuse("double-faced card", "two lands")
             e["back"] = h.name
             return e, c.facts()
         raise Refuse("double-faced card" if mode in ("DoubleFaced", "Modal") else "two halves", str(mode))
+    def two_faces(self, c, h, mode):
+        """Cards that transform, cards with another card on the back, split cards."""
+        mv = lambda x: sum(int(y) if y.isdigit() else y != "X" for y in re.findall(r"\{(\w+)(?:/\w)?\}", x))
+        if mode == "Split":
+            after = "Aftermath" in h.k
+            if after: h.k.remove("Aftermath")
+            fuse = "Fuse" in c.k or "Fuse" in h.k
+            for x in (c, h): x.k = [k for k in x.k if k != "Fuse"]
+            a, b = c.convert(), h.convert()
+            facts = c.facts()
+            if after:
+                if set(a) & {"disturb", "adventure_half"}: raise Refuse("two halves", mode)
+                cost = braces(h.head["ManaCost"])
+                if "{X}" in cost: raise Refuse("two halves", "aftermath with X")
+                self.add_half(h.name, {"type": h.facts()["type"], "colors": "".join(x for x in "WUBRG" if x in cost)} | {k: v for k, v in b.items() if k != "colors"})
+                a["disturb"] = [h.name, payable(cost)]
+                a["note"] = "; ".join(x for x in (a.get("note"), "its mana value outside the stack is that of the first half") if x)
+                return a, facts
+            if c.types != h.types: raise Refuse("two halves", "of different types")
+            costs = [braces(x.head["ManaCost"]) for x in (c, h)]
+            if any(re.search(r"X|/|C", x) for x in costs): raise Refuse("two halves", "their costs")
+            if any(set(x) - {"spell", "needs", "play", "trick", "note"} or "spell" not in x for x in (a, b)): raise Refuse("two halves", str(sorted(set(a) | set(b))))
+            if "'x" in str(a) + str(b) or "x >=" in str(a) + str(b): raise Refuse("two halves", "X")
+            n = [sum(int(x) for x in re.findall(r"\{(\d+)\}", y)) for y in costs]
+            facts["cost"] = (f"{{{sum(n)}}}" if sum(n) else "") + "".join("{%s}" % x for y in costs for x in re.findall(r"\{([WUBRG])\}", y))
+            facts["text"] = c.facts()["text"] + "\n" + h.facts()["text"]
+            e = {"split": True, **({} if fuse else {"one_half": True}), "spree": [{"cost": x, "do": y["spell"]} for x, y in zip(costs, (a, b))], "note": "each half has the colours of both"}
+            if a.get("play") or b.get("play"): e["play"] = "; ".join(dict.fromkeys(x for x in (a.get("play"), b.get("play")) if x))
+            return e, facts
+        c.other_face, h.other_face = h.name, c.name
+        dis = next((x for x in c.k if x.startswith("Disturb:")), None)
+        if dis: c.k.remove(dis)
+        e = c.convert()
+        b = h.convert()
+        f = h.facts()
+        # (the engine reads keywords from the text of cards, and this one is no card)
+        if (k := text_keywords(f["text"])): b["kw"] = join(b.get("kw", ""), " ".join(k))
+        d = {"type": f["type"]}
+        if "power" in f: d["pt"] = [int(x) if x.isdigit() else 0 for x in (f["power"], f["toughness"])]
+        if mode == "Modal":
+            cost = payable(braces(h.head["ManaCost"]))
+            if "{X}" in cost or b.get("kicker") or b.get("other"): raise Refuse("double-faced card", "the back's cost")
+            d["colors"] = "".join(x for x in "WUBRG" if x in cost)
+            e["adventure_half"] = [h.name, cost]
+            if not h.permanent: e["half_mode"] = True
+        else:
+            # (its mana value is that of the front)
+            if mv(c.facts()["cost"]): d["cost"] = "{%d}" % mv(c.facts()["cost"])
+        self.add_half(h.name, d | b)
+        if dis: e["disturb"] = [h.name, c.mana_cost(dis.split(":")[1], dis)]
+        elif mode != "Modal" and h.name not in str(e): raise Refuse("double-faced card", "nothing turns it")
+        return e, c.facts()
     def add_half(self, name, d):
-        d = {k: v for k, v in d.items() if k not in ("play",)}
-        if name not in self.have: self.new[name] = d
+        d = {k: v for k, v in d.items() if k not in ("play", "value")}
+        # (what isn't a card of its own has a size in two numbers)
+        if isinstance(d.get("pt"), str): raise Refuse("double-faced card", "a face whose size varies")
+        if name in self.have or name in self.new and self.new[name] != d: raise Refuse("double-faced card", f"another {name}")
+        self.new[name] = d
 
 
 def deck_list(text):
@@ -603,6 +700,16 @@ def deck_list(text):
             n = m[2].strip().rstrip("+")
             out[n] = out.get(n, 0) + int(m[1])
     return out
+
+
+def tribe_of(cards, facts, lead=()):
+    """The creature type that most of a deck's creatures have ("the chosen type" is the deck's own, one for all its cards). `facts`: the type line by name."""
+    n = {}
+    for c, k in [*cards.items(), *((c, 3) for c in lead)]:
+        l, _, subs = facts(c).partition(" — ")
+        if "Creature" in l.split():
+            for s in subs.split(): n[s] = n.get(s, 0) + k
+    return max(sorted(n), key=n.get) if n else ""
 
 
 def scryfall(names):

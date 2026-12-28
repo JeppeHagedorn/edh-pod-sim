@@ -49,7 +49,7 @@
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
   the list of moves and stops at the first open decision). `web.rs` keeps the game as it was before each turn (`SAVED`) and goes on from
   the last one that the moves agree with; `check_site.mjs` compares that with a replay from the start (`fresh`). After adding a deck run `tools/images.py`; then
-  `tools/build_site.py` and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).
+  `tools/build_site.py` (it takes the names of functions out of the engine: 1.3 of 10.6 MB) and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).
 - What binds an attack (must, goaded, can't, limits, taxes) is in `Ask::Attack`, from `attack_targets` and `forced_ids`; the engine still puts
   every answer through `settled` and says in the log what it changed. A planeswalker as a target is `WALKER` + its id. Vehicles: `Action::Crew`.
 - An ability's button says its line of the card (`act_line`; a test goes through every card). Removal mapped as `opp` for the pilot's sake is
@@ -616,9 +616,46 @@
   - Tried and dropped: Vren held for other players' turns with a flash enabler -1.17 +- 0.56; {3} kept for Sephiroth's return -0.33 +- 0.51; a value for attached gear -0.07 +- 0.86.
   - Open: Dark Ritual for Mind Stone instead of Vren in round 2 (vren,sai,alexios,zaffai, seed 53100); Village Rites in answer to one's own edict is offered to a person only; opponents answer Tragic Arrogance after the choices are known;
     Glimmer Lens is equipped in a third of the cases; instants (Deflecting Palm, Dawn Charm, Boros Charm, Return the Favor) and Legion Leadership are rarely cast.
+- Building blocks for converted cards (`src/blocks.rs`, marked `// --- blocks` elsewhere; tests `src/tests/blocks.rs`, whose cards `tools/forge_decks.py --test` writes from the names in it: run it after adding a card there):
+  delayed triggers (`Later`, `Soon`), what a permanent gives to others (`lend`: triggers and abilities, `LENT` onwards in the ability's number), eminence (`Zone::Command`, `less_home`), blocks forbidden by a filter (`evade`),
+  replacements for tokens, counters and damage (`token_times`, `growth`, `damage`), changed shapes (`Fx::Shape`), other faces (`FlipOver`), the chosen colour (`H`), what an earlier part did (`Watch`, then `done` / `did`), each behind its `Any` flag.
+  - Subtypes have bits per `Db`, for the decks that are loaded, and only those that some filter mentions: an effect that looks for a type by itself has to ask for it while it is parsed (`an_army`). In tests `db().sub_bit`.
+  - Spells and cards that aren't on the battlefield have the id 0: ask `fits` with `HOME`, not 0, for a card in the command zone, or "another" is never true.
+  - Attacks and combat damage as one event (`AttackWith`, `HitAny`...) don't go through `emit`: `emit_once` does the command zone and lent triggers for them.
+  - The filter word `more` things (`More`: equipped, grown, from:exile, beside:{...}) cost time in `fits`; a deck without them never gets there.
+  - `tools/forge_gaps.py` ranks what is missing by the cards it opens (its last line: what the median precon could reach with all of the list, at most). After this round 15 more parts give +2.6 points at most, 40 give +4.8.
+  - Kinds of mistake the readings found: a counterspell in a mode or a trigger (it has a window of its own); one target for each player; two targets that a later part means both; the size of "it" after "it" has become the target;
+    counters of what was sacrificed as a cost (`src.charge`); {T} and "tap an untapped ..." counting the source twice; keywords of a token that is another face (the engine reads keywords from card text only); "if you do" when nothing happened.
+- The four Bloomburrow precons (`bello`, `zinnia`, `bumbleflower`, `hazel`; engine `src/bloom.rs`, marked `// --- blocks` elsewhere; tests `src/tests/bloom.rs`): converted first (72 to 90% of the cards), the rest by hand;
+  `source` in `data/cards/<deck>.json` names the ones by hand.
+  - New parts: Classes (`level`, `level_up`), `tick` (how often an ability resolved this turn), `ascend` / `blessed`, `escape`, `gift`, `emblem`, `offer` (tempting offers), `hold` (control as long as the source stays), `lend_kid` (offspring for
+    every creature spell), `token_with` / `token_trio` / `swaps` (tokens that come with others), `lend_kept` (abilities of exiled cards), `free_hand`, `token_mana`. Behind `Any.bloom` / `kids` / `golds`...: old tables don't get there.
+  - Zinnia's offspring is the X of `Action::Cast`: `KID - x`, so it goes with a spell that has an X of its own. Lent abilities have a hidden card of their own; the log and the questions name the one that gives them (`Card.giver`).
+  - A Treasure that is a Food (Gourmand's Talent) has the abilities the Foods get, and may pay for its own by being sacrificed: after `pay` the source can be gone (`Action::Ability`).
+  - Effects without targets that ask twice use up `used`: `{"do": "anew"}` between them lets the second one choose the same again (Rootcast Apprenticeship).
+  - Pilot plans, in short. Bello: mana to round 3 or 4, then artifacts and enchantments of mana value 4 or more, which attack in his own turn (indestructible, a card for each hit) and don't block.
+    Zinnia: cheap creatures with an ability on entering, the 2 for the copy whenever it is there; many 1/1s make her hit hard. Bumbleflower: two spells in each turn that can have two, counters on what attacks (flying), cards given to whoever is no
+    threat. Hazel: tokens first, the best of them copied at each end step (a Squirrel twice), her mana from untapped tokens for one big turn; drains and Beastmaster Ascension finish. All of it is the ordinary pilot with values, no rules for one deck.
+  - A commander's `value` had better be low for three of the four (the likely reason, not tested by itself: the others at the table judge with the same number and attack who has it). 1,000 games in one or two fixed pods each (+-2.5 for each number):
+    Bello 8 / 5 / 2.5 / 0.5 won 14.5 / 19.7 / 24.0 / 29.6%, in another pod 5 / 0.5 won 15.1 / 24.5; Hazel 8 / 5 / 2.5 / 0.5 11.7 / 14.4 (other seeds 15.5) / 18.3 / 18.6, in another pod 21.3 / 21.4 / 20.0; Zinnia 4 / 2 / 0.3 13.1 / 15.7 / 16.5; Bumbleflower 4 / 2 / 0.3
+    17.0 / 14.6 / 14.0. So 0.5, 2.5, 1 (not played itself) and 4; only Bello's is beyond doubt, on two pods. Higher values for engine cards that stay in hand (Moldervine Reclamation 7, Berserkers' Onslaught 6.5 and a few others): nothing in 1,000 games each of Hazel and Bello.
+  - 3,136 games each against every three of the eight other precons: Bello 26.3 +- 2.4%, Hazel 21.0 +- 1.8, Zinnia 20.7 +- 1.9, Bumbleflower 14.8 +- 2.0; 3,000 games each in 250 random pods of all 28 decks: Bello 22.5 +- 1.7, Zinnia 19.8 +- 1.8, Hazel 19.6 +- 1.8, Bumbleflower 14.9 +- 1.5. Two games of Bello had no winner.
+  - Open: Moldervine Reclamation, Berserkers' Onslaught, Helm of the Host and Ghirapur Orrery are often still in hand at the end; Riot Control and Illusionist's Gambit are hardly ever cast. Not tuned beyond the commanders.
+- Any deck, Ojer Axonil and the building blocks brought together. What the merge taught:
+  - A merge of JSON by lines can leave a key twice (a card's facts in `oracle.json`) and the same card mapped in two decks' files (Agate Instigator): merge those files by key, and look for doubles.
+  - `Any` flags that are worked out from the words of a rule (`Db::add`, `words.contains`) also find a field of the same name: "shield: true" of Shigeki's switched Alena's rules on for her pods. `added.rs` checks what the older decks switch on.
+  - "Shares a creature type" must go by names (`kinds`), not by bits alone: a type that no filter of the loaded decks mentions has none (Celestial Reunion, kinship).
+  - Tokens that a guest brings switch rules on for that guest's tables only. Life gained is one field for both (`gained`: how much life was lost is worked out from it). Lent convoke is no mana spent either (`convokes`).
+  - A delayed trigger, a trigger that a card lends and an effect inside `Fx::Watch` can be answered by a Bend like any other; `Fx::TakeOver`, `Hold`, `Times` have targets that can't be told, so what has one of these beside another target isn't "one target".
+  - 800 games in eight pods of older decks against the release before (Ojer Axonil): 797 the same, in the same time; in the other three Celestial Reunion and Sensation Gorger see a type (Druid, Shaman) that they didn't before.
+- Converter, lessons of this round: `tools/forge_worth.py` derives `value` from what a permanent does (a deck by hand overrules it); a parameter of the script that nobody asks for must refuse the card (`StaticEffect$` was dropped silently), and so must
+  one that is used twice (dice with a result). An Aura whose bonus is computed can be a bad one (`harm`). `named:` goes by the printed name, tokens too. `tribe_of` guesses the deck's tribe when a list doesn't say it.
+  A `Condition$` belongs to its own part: where a later part is about the same target, it stands inside `aim` (Beastie Beatdown did nothing without delirium), while `Activation$` is asked once, as the ability is activated (`if` of the ability,
+  which the pilot looks at before it pays). "Equip legendary creature" alone is `legend` + `nobles`: without a plain cost any other creature could be equipped for nothing. To find such things compare words of the text with the entry over the whole library, not only by reading a sample.
+  Forge as a whole 16,865 of 34,491 cards (48.9%); 183 precons: median share 72.6%, 22 refused, commander ready in 62, with at most ten refusals in 15.
 - Any deck (README "Any deck"). `tools/library.py` makes `data/library/` from a Forge checkout; never edit those files by hand. Run it again after a change of `tools/from_forge.py`, a new
   Forge, or new hand-made entries (`tools/test_library.py` fails if a hand-made card isn't marked as ours). It needs a built `podsim`: the engine reads every entry (`{"check"}` in `src/web.rs`), and
-  what it can't read becomes a blank. `--names`, `--images`, `--combos` ask Scryfall and Commander Spellbook; the main run keeps what they wrote.
+  what it can't read becomes a blank. So build first: with a `podsim` from before a merge `--diff` says that thousands of cards are lost. The checks need cards that don't work yet (Contested War Zone, Winds of Change, Meren): choose others once these do. `--names`, `--images`, `--combos` ask Scryfall and Commander Spellbook; the main run keeps what they wrote.
   - `web/deck.js` has no page in it: list -> names -> checks -> deck file, and `demands` = `rules` of `tools/brackets.py` (`tools/test_deck.mjs` compares them for every deck: change both).
     `web/added.js` is the form, the storage and the links. A deck's slug is a hash of its list, so a link means the same deck everywhere.
   - The browser's store is the truth about kept decks: `put` / `remove` change one deck in what is stored at that moment, never write the page's own list over it (another tab, a library that didn't
@@ -628,14 +665,20 @@
     a percentage of a deck or pays by it has to ask `mute` first and put `instead(slug)` in its place. `holes` adds what such a deck does to the numbers of the others. `listing` sorts results (muted decks last, by name). What the
     lobby and Odds say about it doesn't use the word blank ("don’t work here yet"): whoever comes by a link has never read what a blank is. `again` draws the last result once more.
   - `demands`: combos that the owner of a shown deck means (`intended`) count for the shown decks only (`kind`), for an added one they are a question.
-  - `library.py` also guards against what the converter gets wrong: `lost_target` (Decimate would destroy only its last target: a blank), `mend_land` (a colour that stands only in reminder text). Both do nothing once it is right;
-    with the repaired converter they are still needed: Boom Box, Decimate, Hull Breach, Reign of Chaos, Spiteful Blow, Stomp and Howl for the first, Murmuring Bosk for the second.
+  - What the converter gets wrong is mended there, not in `library.py` (two guards were in it once; `test_library.py` now looks for both kinds in the whole library: a target chosen in the place of the first, the mana
+    of a basic land type that stands only in reminder text). `WHY` turns its refusals into a person's words: a new kind of refusal wants a line there.
     `PRICE`, `small_body`: a blank must never be better than the card. Who can be a commander agrees with Scryfall's `is:commander` (3,763 names, 27 of them not in Forge yet).
   - A deck file may bring its cards along: `"with": {oracle, tokens, cards}`, and `"identity"` for "any colour" mana. `Db::build` takes ours first; an entry it can't read is a blank with a note, never an
-    error. Filters have 128 bits for subtypes (`subtypes()`, printed by `check_site.mjs`); when they run out the cards that ask for more become blanks. `init` can come again with other decks; the page starts
-    new workers instead, because the old `Db` is leaked (`Engine.again`; two calls at once both answer when the last worker is ready).
+    error. Whatever an entry can name is asked for in `lacks` / `check_names` (other faces, `token_with`, `swaps`, what it `lend`s, every effect with effects inside): a new field or effect that names a token belongs there, or
+    `db.index[..]` stops the engine. `src/tests/added.rs` plays the decks of `blocks.json`, Bloomburrow and Axonil with their cards brought along and as ours, and wants the same games.
+  - Creature types have 128 bits for the decks that are loaded together (`sub_types`, printed by `check_site.mjs`), not for all cards that are mapped: our decks' cards, all tokens and the engine's own types come first
+    (one too many is an error), then the brought cards one by one; one that asks for a type more than there are bits is a blank that says so (`try_subs`). All types have to be asked for before the first card is added.
+    What isn't a creature type stands in `NO_CREATURES` (a changeling is no Saga).
+  - "The chosen type" is one for a deck. `tribe` in `web/deck.js` guesses it as `tribe_of` in `tools/from_forge.py` does (`test_deck.mjs` compares them).
+  - `init` can come again with other decks; the page starts new
+    workers instead, because the old `Db` is leaked (`Engine.again`; two calls at once both answer when the last worker is ready).
   - Other decks at hand must not change a game: `src/tests/added.rs` and `test_deck.mjs` check it.
-  - A game that traps in the browser is left out of the odds (`Engine.sim`), more than 40 are an error. `tools/fuzz_library.mjs` found none in 11,500 cards.
+  - A game that traps in the browser is left out of the odds (`Engine.sim`), more than 40 are an error. `tools/fuzz_library.mjs` found none in 13,838 of the 14,019 converted cards that aren't lands (700 games).
   - Tried and dropped: `value` for converted cards from a regression on the hand-made values (1.1 off on average, the engine's default 1.45, but -0.7 +- 1.7 points on 1,800 paired games of six decks).
   - Tried and dropped: the average mulligan table of the five decks that have one for every deck without (+0.3 +- 1.8 points over eleven decks, 800 paired games each; Alexios -7). An added deck keeps by the plain land count.
   - Stand-ins (`fillers` in `web/deck.js`; README has the table): the third argument of `file`, or `fill` of the deck, says which; the file then has `fill` and `filled` (stand-in -> card). They have names of their own ("Cycler (for X)", "Forest (for X)"), so that another deck at

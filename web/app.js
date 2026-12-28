@@ -202,7 +202,7 @@ const towin = (s, i) => odds && margin(D[s]).points ? `to win, ±${Math.round(10
 let mine = store.get("mine", 0);
 function drawLobby() {
   paint(pod); if (!(mine >= 0 && mine < 4)) mine = 0;
-  redo($("#roster"), byTier((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s))}</span></button>`, `<button data-add aria-label="Add a deck"><i class="plus">+</i><span>Add a deck</span></button>`));
+  redo($("#roster"), byTier((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s)).replace(/[A-Za-z]{12,}/g, (w) => `${w.slice(0, w.length / 2)}&shy;${w.slice(w.length / 2)}`)}</span></button>`, `<button data-add aria-label="Add a deck"><i class="plus">+</i><span>Add a deck</span></button>`));
   $("#sit").textContent = `Play as ${short(pod[mine])}`;
   redo($("#seats"), pod.map((s, i) => `<section class="seat${i === mine ? " mine" : ""}" style="${col(s)};${art(D[s].commander)}">
     ${i === mine ? `<b class="you">Your deck</b>` : `<button class="swap" data-swap="${i}">Change</button>`}

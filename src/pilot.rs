@@ -86,7 +86,11 @@ impl Game {
         let k = (m.kw | m.lost) & !m.brief;
         // tokens that go at the end of turn, a land that is a creature this turn, a card that returns to hand
         if m.until.is_some() && !m.copy { return if m.until == Some(How::Bounce) { 1.7 } else { 0.0 } }
-        if m.crewed && m.types & LAND != 0 { return 0.0 }
+        if m.crewed && m.types & LAND != 0 {
+            // --- blocks (made one by an effect that could have chosen another land: worth the attack that is still to come)
+            let ready = !m.shapes.is_empty() && m.ctrl == self.active && !m.tapped && (!m.sick || k & HASTE != 0) && k & CANT_ATTACK == 0 && (self.attack_ahead() || self.phase == Phase::Combat && m.attacking.is_none() && !m.attacked);
+            return if ready { (0.4 * m.p.max(0) as f32).min(4.0) } else { 0.0 }
+        }
         // bonuses until end of turn are no lasting value
         let mut p = if k & TOUGH_HITS != 0 { (m.t - m.tt - m.tset[1]).max(0) as f32 } else { (m.p - m.tp - m.tset[0]).max(0) as f32 };
         if k & MUTE != 0 { p = 0.0 }
@@ -119,6 +123,8 @@ impl Game {
         // goaded by somebody else: it fights for them
         if (m.goaded | m.urged) & !(1 << m.ctrl) != 0 && m.claims.is_empty() && !self.def(m.card).roams { v -= 0.35 * p + if k & FLYING == 0 { 0.5 * p } else { 0.0 } }
         if self.any.stay && m.tapped && self.stays_down(i) { v *= 0.4 }
+        // --- blocks
+        if k & CANT_UNTAP != 0 { v *= if m.tapped { 0.35 } else { 0.7 } }
         v.max(0.1)
     }
     /// Rounds that are left to profit, later ones counting less.
@@ -177,7 +183,7 @@ impl Game {
     }
     /// The colours a mana ability gives p.
     pub fn makes(&self, p: u8, a: &ManaAb) -> u8 {
-        match a.c.as_str() { "any" => self.deck(p).colors, "opp" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c => mask_of(c) }
+        match a.c.as_str() { "any" => self.deck(p).colors, "opp" | "own" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c if c.contains('H') => self.deck(p).colors, c => mask_of(c) }
     }
     /// How much p's hand and commander gain from one more source of these colours.
     pub fn color_gain(&self, p: u8, mask: u8) -> f32 {
@@ -306,7 +312,7 @@ impl Game {
                 v += mv.iter().take(3).map(|&x| 0.5 + 0.15 * x as f32).sum::<f32>();
             }
             if d.types & LAND != 0 { lands += 1 } else { fetch += d.fetches as i32 }
-            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { if d.once { loose += 1; 0.0 } else { 1.0 } } else { d.engine + self.loyalty(i) };
+            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { if d.once { loose += 1; 0.0 } else { d.r.value.unwrap_or(1.0) } } else { d.engine + self.loyalty(i) };
             if let Some(n) = d.r.toll.as_ref().filter(|_| !m.blank) {
                 // life lost at the next upkeep; deadly is as good as lost
                 let k = self.num(n, &self.ctx(p, self.view(i)));
@@ -399,6 +405,8 @@ impl Game {
         for &(c, _) in &q.suspended { if let Some(Fx::Betray { .. }) = self.def(c).r.spell.first() { v += self.def(c).r.value.unwrap_or(2.0) } }
         // --- alena
         // --- kastral
+        // --- blocks
+        if self.any.bloom { v += self.bloom_value(p) }
         // --- end
         v
     }
@@ -972,7 +980,7 @@ impl Game {
     /// Can b block a (evasion, and protection from b's colours)?
     pub fn may_block(&self, b: &Perm, a: &Perm) -> bool {
         let k = self.def(b.card).colors;
-        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b) && !self.too_big(b, a)
+        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b) && !self.too_big(b, a) && !(self.any.slips && self.slips(a, b))
     }
     /// Pay life instead of discarding?
     pub fn rather_life(&self, p: u8, n: i32) -> bool {
@@ -1099,6 +1107,8 @@ impl Game {
         if q.land_drops <= 0 { return None }
         let mut opts: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
         opts.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
+        // --- blocks
+        if let (true, Some(&c)) = (self.any.bloom && self.from_the_top(p), q.library.last()) { opts.push((From::Top, c)) }
         // one that returns a land as it enters has only itself while there is no other: for later
         if self.lands(p) == 0 { opts.retain(|(_, c)| !self.def(*c).r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::ReturnLand)))) }
         // a spell with a land on its back only while lands are short and there is no other
@@ -1208,7 +1218,7 @@ impl Game {
         from.extend(self.at_home(p));
         from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         if let Some(&top) = q.library.last() {
-            if self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |f| self.fits(f, &self.card_view(top, p), p, 0))) {
+            if self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |f| self.fits(f, &self.card_view(top, p), p, 0))) || self.any.bloom && self.from_the_top(p) {
                 from.push((From::Top, top));
             }
         }
@@ -1266,7 +1276,11 @@ impl Game {
                 if !self.legal(p, a) { continue }
                 match if watch { self.aim_options(p, c, x, instant, full) } else { None } {
                     Some(v) => out.extend(v.into_iter().map(|t| Action::At(f, x, t)).filter(|&a| self.legal(p, a))),
-                    None => out.push(a),
+                    None => {
+                        out.push(a);
+                        // --- blocks
+                        if self.any.kids && d.types & CREATURE != 0 { let b = Action::Cast(f, crate::game::KID - x); if self.legal(p, b) { out.push(b) } }
+                    }
                 }
             }
             if d.omen.is_some() && !instant { out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
@@ -1289,6 +1303,7 @@ impl Game {
                 if a.cost.x > 0 { xs = (0..=if full { MOST } else { 8 }).collect() }
                 if a.cost.ex { xs = (1..=q.energy.min(if full { 60 } else { 12 })).collect() }
                 // --- vren
+                if let Some(f) = &a.sac_many { xs = (1..=(self.many(p, f, m.id).len() as i32).min(if full { MOST } else { 8 })).collect() }
                 if a.discard_x { xs = (1..=q.hand.len() as i32).collect() }
                 if a.charge_x { xs = (1..=m.charge).collect() }
                 if let Some(f) = a.sac_f.as_ref().filter(|f| matches!(f.n, Num::Lit(1)) && !a.cost.ex) {
@@ -1314,6 +1329,8 @@ impl Game {
                     if self.legal(p, a) { out.push(a) }
                 }
             }
+            // --- blocks
+            if self.any.loans { for k in 0..self.lent_acts(i).len() { let a = Action::Ability(m.id, LENT + k as u8, 0); if !(instant && self.lent_acts(i)[k].1.sorcery) && self.legal(p, a) { out.push(a) } } }
             if m.stage && self.legal(p, Action::Ability(m.id, STAGE, 0)) { out.push(Action::Ability(m.id, STAGE, 0)) }
             if m.types & CREATURE != 0 { best.push((self.creature_value(i), m.id)) }
         }

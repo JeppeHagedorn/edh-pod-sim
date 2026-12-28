@@ -1219,8 +1219,11 @@ impl Game {
                 let q = &self.pl[me as usize];
                 let f = Filter::try_from(format!("creature mv<={}", c.x)).unwrap();
                 let v = self.picks(me, &q.library, &f, if self.is_human(me) { usize::MAX } else { 8 });
-                let subs: Vec<u128> = self.bf.iter().filter(|m| m.ctrl == me && m.types & CREATURE != 0).map(|m| m.subs).chain(q.hand.iter().map(|&k| self.def(k)).filter(|d| d.types & CREATURE != 0).map(|d| d.subs)).collect();
-                let kin = |k: CardId| (0..128).any(|b| self.def(k).subs >> b & 1 == 1 && subs.iter().filter(|s| *s >> b & 1 == 1).count() >= 2);
+                // (by the names of the types: a type that no filter mentions has no bit) every type, those of its card, what it has become
+                let shown: Vec<(bool, &[String], u128)> = self.bf.iter().filter(|m| m.ctrl == me && m.types & CREATURE != 0).map(|m| (m.kw & CHANGELING != 0, self.kinds_of(m), m.subs))
+                    .chain(q.hand.iter().map(|&k| self.def(k)).filter(|d| d.types & CREATURE != 0).map(|d| (d.kw & CHANGELING != 0, &d.kinds[..], d.subs))).collect();
+                let two = |t: &String| { let b = self.db.sub_bit(t); shown.iter().filter(|x| x.0 || x.1.contains(t) || x.2 & b != 0).count() >= 2 };
+                let kin = |k: CardId| if self.def(k).kw & CHANGELING != 0 { shown.iter().flat_map(|x| x.1).any(two) || shown.iter().filter(|x| x.0).count() >= 2 } else { self.def(k).kinds.iter().any(two) };
                 let v: Vec<(CardId, bool)> = v.into_iter().map(|k| (k, kin(k))).collect();
                 let go = |g: &mut Game, k: usize| {
                     let (card, field) = v[k];

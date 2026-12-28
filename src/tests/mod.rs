@@ -115,6 +115,9 @@ fn mixed_pod_is_sound() {
 }
 
 mod answers;
+// --- blocks
+mod blocks;
+mod bloom;
 mod combos;
 mod seat;
 mod seat_choices;

@@ -45,6 +45,9 @@ impl Game {
     /// (Its owner's planeswalkers it can attack.)
     pub fn may_attack(&self, m: &Perm, q: u8) -> bool {
         if self.suited_against(m, q) { return false }
+        // --- blocks
+        if self.any.limits && self.bf.iter().any(|a| a.attached == m.id && a.ctrl == q && !a.blank && self.def(a.card).r.vow) { return false }
+        if (m.vowed | m.shy) >> q & 1 == 1 { return false }
         m.kw & NOT_ITS_OWNER == 0 || q != m.owner || self.bf.iter().any(|w| w.ctrl == q && w.types & PLANESWALKER != 0)
     }
     /// Silent Arbiter.
@@ -246,7 +249,9 @@ impl Game {
 
     // ---- adventures
     pub(super) fn can_cast_half(&self, p: u8, f: From, card: CardId) -> bool {
-        let (From::Hand(_), Some(h)) = (f, self.def(card).half) else { return false };
+        let Some(h) = self.def(card).half else { return false };
+        // --- blocks (a commander with two faces can be cast as either)
+        if !(matches!(f, From::Hand(_)) || matches!(f, From::Cmd | From::Partner) && self.def(h).types & PERMANENT != 0) { return false }
         // --- vren
         if self.any.vren && self.no_spell(p, h) { return false }
         self.def(h).r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(h, p)))) && self.can_pay(p, &self.spell_cost(p, h, f, 0), Some(&self.card_view(h, p)), 0)
@@ -275,7 +280,8 @@ impl Game {
         self.settle();
         if countered {
             let exile = self.countered_by.take().is_some_and(|b| b.1);
-            if self.caught(card, p) {} else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
+            // --- blocks
+            if matches!(f, From::Cmd | From::Partner) { self.go_home(p, card) } else if self.caught(card, p) {} else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
             self.stack.pop();
             self.fizzled = true;
             return;
@@ -286,6 +292,14 @@ impl Game {
         self.copy_window();
         self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return }
+        // --- blocks
+        if self.def(h).types & PERMANENT != 0 {
+            self.back_of = Some(card);
+            self.from_hand = matches!(f, From::Hand(_));
+            self.resolve_to(p, h, 0, false, p, After::Nowhere);
+            self.back_of = None;
+            return self.settle();
+        }
         self.resolve_to(p, h, 0, false, p, After::Nowhere);
         // --- xyris
         if self.def(card).r.half_mode { self.to_gy(p, card); return self.settle() }

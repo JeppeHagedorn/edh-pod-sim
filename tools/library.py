@@ -38,6 +38,11 @@ WHY = [("double-faced", "it has two faces"), ("two halves", "it is two cards in 
        ("effect", "it does something that the engine can't"), ("mana", "its mana has a rule that the engine doesn't know"), ("cost", "its cost is of a kind the engine can't take"), ("unless", "it can be paid off in a way the engine doesn't know"),
        ("target", "its targets are of a kind the engine can't choose"), ("Aura", "it enchants something that the engine can't enchant"), ("token", "it makes a token that the engine doesn't have"),
        ("from ", "it moves cards in a way the engine can't"), ("dig", "it looks through the library in a way the engine can't"), ("pump that lasts", "its bonus lasts longer than the engine can remember"), ("counters", "it uses counters that the engine doesn't have"), ("two kinds", "it uses counters that the engine doesn't have"),
+       ("a later part", "its parts depend on each other in a way the engine can't follow"), ("modes", "it has modes of a kind the engine can't choose"), ("counter from", "it counters spells in a way the engine can't"), ("counter", "it uses counters in a way the engine can't"),
+       ("PutCounter", "it uses counters in a way the engine can't"), ("as it enters", "something is chosen as it enters that the engine doesn't know"), ("all from", "it moves cards in a way the engine can't"), ("ChangeZone", "it moves cards in a way the engine can't"),
+       ("flicker", "it moves cards in a way the engine can't"), ("exile from", "it moves cards in a way the engine can't"), ("Animate", "it changes what something is in a way the engine can't"), ("copy", "it makes a copy of a kind that the engine can't"),
+       ("Copy", "it makes a copy of a kind that the engine can't"), ("Clone", "it makes a copy of a kind that the engine can't"), ("card type", "it is a kind of card that the engine doesn't have"), ("discard", "it makes somebody discard in a way the engine can't"),
+       ("Discard", "it makes somebody discard in a way the engine can't"), ("damage", "it deals damage in a way the engine can't"), ("DealDamage", "it deals damage in a way the engine can't"), ("Pump", "its bonus is of a kind that the engine can't give"),
        ("engine", "the engine can't read it yet"), ("", "a part of its text isn't understood")]
 # what a mana rock or a mana creature costs besides its mana: it stays tapped, has to be paid for as it enters or later on, or needs something else on the table
 PRICE = re.compile(r"doesn't untap during|would enter|\bmana of any (one )?color among|^(At the beginning|When (?!you )|Whenever (?!you ))[^\n]*(\bsacrifice (it|this|[A-Z])|damage to you\b|you lose \d)", re.M)
@@ -163,20 +168,6 @@ def body(f):
     return f"{p}/{t}"
 
 
-def lost_target(x):
-    """A target that is chosen and then forgotten because the next one is chosen inside it ("destroy target artifact and target land" would destroy only the land)."""
-    if isinstance(x, list): return any(map(lost_target, x))
-    return isinstance(x, dict) and (x.get("do") == "aim" and [y.get("do") for y in x.get("fx", [])] == ["aim"] or any(map(lost_target, x.values())))
-
-
-def mend_land(e, o):
-    """The mana of a basic land type that stands only in the reminder text (Murmuring Bosk)."""
-    if "Land" not in o["type"] or o["type"].startswith("Basic ") or not e or not e.get("mana"): return
-    have = {c for a in e["mana"] if not a.get("life") and not a.get("cost") for c in ("WUBRG" if a.get("c") == "any" else a.get("c") or "")}
-    for t, c in zip(("Plains", "Island", "Swamp", "Mountain", "Forest"), "WUBRG"):
-        if t in o["type"].split() and c not in have: e["mana"].insert(0, {"n": 1, "c": c})
-
-
 def engine(req):
     exe = next((p for p in (ROOT / "target/release/podsim", ROOT / "target/quick/podsim") if p.exists()), None)
     if not exe: sys.exit("build the engine first: cargo build --release")
@@ -204,8 +195,6 @@ def make(root):
         if n in hand: works[n] = [*facts(f), f.get("Oracle", "").replace("\\n", "\n"), col, ab, 0]; continue
         try:
             e, o = forge.convert(n) if forge.script(n) == text else forge._convert(n, text)
-            if lost_target(e): raise Refuse("number of targets", "the first of them would be forgotten")
-            mend_land(e, o)
         except Refuse as x: no[n] = x
         except Exception as x: no[n] = Refuse("unexpected form", repr(x))
         else:
@@ -331,7 +320,11 @@ def write_combos(pairs):
 def images():
     """A picture for each token of the library: [Scryfall's id, artist]. Only new ones are looked up."""
     d = read("names"); have = d.get("tokens", {}); tokens = read("works")["tokens"]; ours = json.loads((ROOT / "data/images.json").read_text())
-    have = {n: v for n, v in have.items() if n in tokens}
+    # (other faces and halves of cards are pictures of those cards)
+    front = {n: d["faces"][n] for n in tokens if n in d.get("faces", {}) and n not in ours}; have = {n: v for n, v in have.items() if n in tokens and n not in front}; want = sorted(set(front.values()))
+    cards = {c["name"].split(" // ")[0]: c for k in range(0, len(want), 75) for c in ask("https://api.scryfall.com/cards/collection", {"identifiers": [{"name": n} for n in want[k:k + 75]]})["data"]}
+    for n, f in front.items():
+        if (c := cards.get(f)): have[n] = [c["id"], c.get("artist", ""), *(["back"] if "image_uris" not in c and [x["name"] for x in c["card_faces"]].index(n) else [])]
     for n, t in tokens.items():
         if n in have or n in ours or not any(k in t["type"] for k in ("Token", "Creature", "Artifact", "Enchantment", "Land")): continue
         kind = t["type"].split("— ")[-1].split() if "—" in t["type"] else [n.split()[0]]

@@ -3,7 +3,7 @@
 import json, pathlib, sys, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from library import about, blank, body, facts, identity, key, lost_target, mend_land, read, sides
+from library import about, blank, body, facts, identity, key, read, sides
 
 
 def face(**k): return dict(dict(Name="X", ManaCost="1 G", Types="Creature Bear", Oracle="", K=[]), **k)
@@ -48,14 +48,20 @@ class Library(unittest.TestCase):
         god = face(Types="Legendary Enchantment Creature God", PT="5/5", Oracle="Indestructible\\nAs long as your devotion to blue is less than five, X isn't a creature.")
         self.assertEqual(facts(god, True)[1:], ["Legendary Enchantment — God", ""]); self.assertEqual(facts(god)[2], "5/5")
         self.assertIn("Creature", facts(face(PT="5/5", Types="Enchantment Creature Avatar", Oracle="Impending 4 (It isn't a creature until the last is removed.)"), True)[1])
-    def test_what_the_converter_gets_wrong_is_no_exact_card(self):
-        go = {"do": "remove", "to": "it"}; aim = lambda *fx: {"do": "aim", "f": "land", "fx": list(fx)}
-        self.assertTrue(lost_target({"spell": [aim(aim(go))]})); self.assertFalse(lost_target({"spell": [aim(go), aim(go)]})); self.assertFalse(lost_target({"spell": [aim(go, aim(go))]}))
-        e = {"mana": [{"n": 1, "c": "WB", "life": 1}]}; mend_land(e, {"type": "Land — Forest"}); self.assertEqual(e["mana"], [{"n": 1, "c": "G"}, {"n": 1, "c": "WB", "life": 1}])
-        cards = read("works")["cards"]; self.assertEqual([n for n, c in cards.items() if lost_target(c[6])], [])
-        for n, c in cards.items():
-            if c[6] and "Land" in c[1] and not c[1].startswith("Basic ") and c[6].get("mana"):
-                had = json.dumps(c[6]["mana"]); mend_land(c[6], {"type": c[1]}); self.assertEqual(json.dumps(c[6]["mana"]), had, n)
+    def test_what_the_converter_once_got_wrong(self):
+        """On every converted card: a target chosen inside the first one's place (Decimate destroyed only its last), and a basic land type's mana that stands only in reminder text (Murmuring Bosk)."""
+        def lost(x):
+            if isinstance(x, list): return any(map(lost, x))
+            return isinstance(x, dict) and (x.get("do") == "aim" and [y.get("do") for y in x.get("fx", [])] == ["aim"] or any(map(lost, x.values())))
+        self.assertTrue(lost({"spell": [{"do": "aim", "f": "land", "fx": [{"do": "aim", "f": "land", "fx": []}]}]}))
+        lands = 0
+        for n, c in read("works")["cards"].items():
+            self.assertFalse(lost(c[6]), n)
+            if not c[6] or "Land" not in c[1] or c[1].startswith("Basic "): continue
+            has = {x for a in c[6].get("mana", []) for x in ("WUBRG" if a.get("c") == "any" else a.get("c") or "")}
+            for t, x in zip(("Plains", "Island", "Swamp", "Mountain", "Forest"), "WUBRG"):
+                if t in c[1].split(): self.assertIn(x, has, n); lands += 1
+        self.assertGreater(lands, 60)
     def test_sizes_that_vary(self):
         self.assertEqual([body(face(PT=x)) for x in ("2/3", "*/1+*", "0/0", "-1/4")], ["2/3", "2/2", "2/2", "-1/4"]); self.assertEqual(body(face()), "")
     def test_faces_of_a_script(self):

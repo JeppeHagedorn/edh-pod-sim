@@ -197,7 +197,7 @@ fn celebration() {
     t.0.pl[0].entered = 2;
     t.0.refresh();
     let m = &t.0.bf[t.0.idx(g).unwrap()];
-    assert_eq!((m.p, m.kw & FLYING, m.subs & sub_bit("Dragon") != 0), (4, FLYING, true));
+    assert_eq!((m.p, m.kw & FLYING, m.subs & db().sub_bit("Dragon") != 0), (4, FLYING, true));
 }
 #[test]
 fn cursed_mirror_copies_for_a_turn() {

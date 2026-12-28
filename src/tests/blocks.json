@@ -1,0 +1,2058 @@
+{
+ "source": "converted from the card scripts of Forge (https://github.com/Card-Forge/forge, GPL-3.0) by tools/from_forge.py",
+ "oracle": {
+  "Vivid Grove": {
+   "cost": "",
+   "type": "Land",
+   "text": "Vivid Grove enters tapped with two charge counters on it.\n{T}: Add {G}.\n{T}, Remove a charge counter from Vivid Grove: Add one mana of any color."
+  },
+  "Legion's Landing": {
+   "cost": "{W}",
+   "type": "Legendary Enchantment",
+   "text": "When Legion's Landing enters, create a 1/1 white Vampire creature token with lifelink.\nWhen you attack with three or more creatures, transform Legion's Landing."
+  },
+  "Mulldrifter": {
+   "cost": "{4}{U}",
+   "type": "Creature — Elemental",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nWhen Mulldrifter enters, draw two cards.\nEvoke {2}{U} (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters.)"
+  },
+  "Mogg War Marshal": {
+   "cost": "{1}{R}",
+   "type": "Creature — Goblin Warrior",
+   "power": "1",
+   "toughness": "1",
+   "text": "Echo {1}{R} (At the beginning of your upkeep, if this came under your control since the beginning of your last upkeep, sacrifice it unless you pay its echo cost.)\nWhen Mogg War Marshal enters or dies, create a 1/1 red Goblin creature token."
+  },
+  "Adrix and Nev, Twincasters": {
+   "cost": "{2}{G}{U}",
+   "type": "Legendary Creature — Merfolk Wizard",
+   "power": "2",
+   "toughness": "2",
+   "text": "Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nIf one or more tokens would be created under your control, twice that many of those tokens are created instead."
+  },
+  "Runeclaw Bear": {
+   "cost": "{1}{G}",
+   "type": "Creature — Bear",
+   "power": "2",
+   "toughness": "2",
+   "text": ""
+  },
+  "Hardened Scales": {
+   "cost": "{G}",
+   "type": "Enchantment",
+   "text": "If one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead."
+  },
+  "Corpsejack Menace": {
+   "cost": "{2}{B}{G}",
+   "type": "Creature — Fungus",
+   "power": "4",
+   "toughness": "4",
+   "text": "If one or more +1/+1 counters would be put on a creature you control, twice that many +1/+1 counters are put on it instead."
+  },
+  "Tireless Tracker": {
+   "cost": "{2}{G}",
+   "type": "Creature — Human Scout",
+   "power": "3",
+   "toughness": "2",
+   "text": "Landfall — Whenever a land you control enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhenever you sacrifice a Clue, put a +1/+1 counter on Tireless Tracker."
+  },
+  "Mayhem Devil": {
+   "cost": "{1}{B}{R}",
+   "type": "Creature — Devil",
+   "power": "3",
+   "toughness": "3",
+   "text": "Whenever a player sacrifices a permanent, Mayhem Devil deals 1 damage to any target."
+  },
+  "Edgar Markov": {
+   "cost": "{3}{R}{W}{B}",
+   "type": "Legendary Creature — Vampire Knight",
+   "power": "4",
+   "toughness": "4",
+   "text": "Eminence — Whenever you cast another Vampire spell, if Edgar Markov is in the command zone or on the battlefield, create a 1/1 black Vampire creature token.\nFirst strike, haste\nWhenever Edgar Markov attacks, put a +1/+1 counter on each Vampire you control."
+  },
+  "Vampire Nighthawk": {
+   "cost": "{1}{B}{B}",
+   "type": "Creature — Vampire Shaman",
+   "power": "2",
+   "toughness": "3",
+   "text": "Flying, deathtouch, lifelink"
+  },
+  "The Ur-Dragon": {
+   "cost": "{4}{W}{U}{B}{R}{G}",
+   "type": "Legendary Creature — Dragon Avatar",
+   "power": "10",
+   "toughness": "10",
+   "text": "Eminence — As long as The Ur-Dragon is in the command zone or on the battlefield, other Dragon spells you cast cost {1} less to cast.\nFlying\nWhenever one or more Dragons you control attack, draw that many cards, then you may put a permanent card from your hand onto the battlefield."
+  },
+  "Shivan Dragon": {
+   "cost": "{4}{R}{R}",
+   "type": "Creature — Dragon",
+   "power": "5",
+   "toughness": "5",
+   "text": "Flying (This creature can't be blocked except by creatures with flying or reach.)\n{R}: Shivan Dragon gets +1/+0 until end of turn."
+  },
+  "Screeching Bat": {
+   "cost": "{2}{B}",
+   "type": "Creature — Bat",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nAt the beginning of your upkeep, you may pay {2}{B}{B}. If you do, transform Screeching Bat."
+  },
+  "Enduring Scalelord": {
+   "cost": "{4}{G}{W}",
+   "type": "Creature — Dragon",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying\nWhenever one or more +1/+1 counters are put on another creature you control, you may put a +1/+1 counter on Enduring Scalelord."
+  },
+  "Sidar Jabari of Zhalfir": {
+   "cost": "{1}{W}{U}{B}",
+   "type": "Legendary Creature — Human Knight",
+   "power": "4",
+   "toughness": "3",
+   "text": "Eminence — Whenever you attack with one or more Knights, if Sidar Jabari of Zhalfir is in the command zone or on the battlefield, draw a card, then discard a card.\nFlying, first strike\nWhenever Sidar Jabari deals combat damage to a player, return target Knight creature card from your graveyard to the battlefield."
+  },
+  "White Knight": {
+   "cost": "{W}{W}",
+   "type": "Creature — Human Knight",
+   "power": "2",
+   "toughness": "2",
+   "text": "First strike (This creature deals combat damage before creatures without first strike.)\nProtection from black (This creature can't be blocked, targeted, dealt damage, or enchanted by anything black.)"
+  },
+  "Merfolk Branchwalker": {
+   "cost": "{1}{G}",
+   "type": "Creature — Merfolk Scout",
+   "power": "2",
+   "toughness": "1",
+   "text": "When Merfolk Branchwalker enters, it explores. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on this creature, then put the card back or put it into your graveyard.)"
+  },
+  "Herald of the Dreadhorde": {
+   "cost": "{3}{B}",
+   "type": "Creature — Zombie Warrior",
+   "power": "3",
+   "toughness": "2",
+   "text": "When Herald of the Dreadhorde dies, amass Zombies 2. (Put two +1/+1 counters on an Army you control. It's also a Zombie. If you don't control an Army, create a 0/0 black Zombie Army creature token first.)"
+  },
+  "Champion of Lambholt": {
+   "cost": "{1}{G}{G}",
+   "type": "Creature — Human Warrior",
+   "power": "1",
+   "toughness": "1",
+   "text": "Creatures with power less than Champion of Lambholt's power can't block creatures you control.\nWhenever another creature you control enters, put a +1/+1 counter on Champion of Lambholt."
+  },
+  "Bladetusk Boar": {
+   "cost": "{3}{R}",
+   "type": "Creature — Boar",
+   "power": "3",
+   "toughness": "2",
+   "text": "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)"
+  },
+  "Ornithopter": {
+   "cost": "{0}",
+   "type": "Artifact Creature — Thopter",
+   "power": "0",
+   "toughness": "2",
+   "text": "Flying"
+  },
+  "Somberwald Dryad": {
+   "cost": "{1}{G}",
+   "type": "Creature — Dryad",
+   "power": "2",
+   "toughness": "2",
+   "text": "Forestwalk (This creature can't be blocked as long as defending player controls a Forest.)"
+  },
+  "The Locust God": {
+   "cost": "{4}{U}{R}",
+   "type": "Legendary Creature — God",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying\nWhenever you draw a card, create a 1/1 blue and red Insect creature token with flying and haste.\n{2}{U}{R}: Draw a card, then discard a card.\nWhen The Locust God dies, return it to its owner's hand at the beginning of the next end step."
+  },
+  "Angrath's Marauders": {
+   "cost": "{5}{R}{R}",
+   "type": "Creature — Human Pirate",
+   "power": "4",
+   "toughness": "4",
+   "text": "If a source you control would deal damage to a permanent or player, it deals double that damage to that permanent or player instead."
+  },
+  "Fog Bank": {
+   "cost": "{1}{U}",
+   "type": "Creature — Wall",
+   "power": "0",
+   "toughness": "2",
+   "text": "Defender, flying\nPrevent all combat damage that would be dealt to and dealt by Fog Bank."
+  },
+  "Zhulodok, Void Gorger": {
+   "cost": "{5}{C}",
+   "type": "Legendary Creature — Eldrazi",
+   "power": "7",
+   "toughness": "4",
+   "text": "Colorless spells you cast from your hand with mana value 7 or greater have \"Cascade, cascade.\" (When you cast one, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order. Then do it again.)"
+  },
+  "Gaze of Granite": {
+   "cost": "{X}{B}{B}{G}",
+   "type": "Sorcery",
+   "text": "Destroy each nonland permanent with mana value X or less."
+  },
+  "Vulturous Zombie": {
+   "cost": "{3}{B}{G}",
+   "type": "Creature — Plant Zombie",
+   "power": "3",
+   "toughness": "3",
+   "text": "Flying\nWhenever a card is put into an opponent's graveyard from anywhere, put a +1/+1 counter on Vulturous Zombie."
+  },
+  "Emmara, Soul of the Accord": {
+   "cost": "{G}{W}",
+   "type": "Legendary Creature — Elf Cleric",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever Emmara, Soul of the Accord becomes tapped, create a 1/1 white Soldier creature token with lifelink."
+  },
+  "Rupture Spire": {
+   "cost": "",
+   "type": "Land",
+   "text": "Rupture Spire enters tapped.\nWhen Rupture Spire enters, sacrifice it unless you pay {1}.\n{T}: Add one mana of any color."
+  },
+  "Kalemne, Disciple of Iroas": {
+   "cost": "{2}{R}{W}",
+   "type": "Legendary Creature — Giant Soldier",
+   "power": "3",
+   "toughness": "3",
+   "text": "Double strike, vigilance\nWhenever you cast a creature spell with mana value 5 or greater, you get an experience counter.\nKalemne, Disciple of Iroas gets +1/+1 for each experience counter you have."
+  },
+  "Mirror Entity": {
+   "cost": "{2}{W}",
+   "type": "Creature — Shapeshifter",
+   "power": "1",
+   "toughness": "1",
+   "text": "Changeling (This card is every creature type.)\n{X}: Until end of turn, creatures you control have base power and toughness X/X and gain all creature types."
+  },
+  "Obuun, Mul Daya Ancestor": {
+   "cost": "{1}{R}{G}{W}",
+   "type": "Legendary Creature — Elf Spirit",
+   "power": "3",
+   "toughness": "3",
+   "text": "At the beginning of combat on your turn, up to one target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is Obuun's power. It's still a land.\nLandfall — Whenever a land you control enters, put a +1/+1 counter on target creature."
+  },
+  "Deep Analysis": {
+   "cost": "{3}{U}",
+   "type": "Sorcery",
+   "text": "Target player draws two cards.\nFlashback—{1}{U}, Pay 3 life. (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+  },
+  "Ghave, Guru of Spores": {
+   "cost": "{2}{W}{B}{G}",
+   "type": "Legendary Creature — Fungus Shaman",
+   "power": "0",
+   "toughness": "0",
+   "text": "Ghave, Guru of Spores enters with five +1/+1 counters on it.\n{1}, Remove a +1/+1 counter from a creature you control: Create a 1/1 green Saproling creature token.\n{1}, Sacrifice a creature: Put a +1/+1 counter on target creature."
+  },
+  "Vow of Duty": {
+   "cost": "{2}{W}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature gets +2/+2, has vigilance, and can't attack you or planeswalkers you control."
+  },
+  "Shiny Impetus": {
+   "cost": "{2}{R}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature gets +2/+2 and is goaded. (It attacks each combat if able and attacks a player other than you if able.)\nWhenever enchanted creature attacks, you create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+  },
+  "Basalt Monolith": {
+   "cost": "{3}",
+   "type": "Artifact",
+   "text": "This artifact doesn't untap during your untap step.\n{T}: Add {C}{C}{C}.\n{3}: Untap this artifact."
+  },
+  "Magus of the Wheel": {
+   "cost": "{2}{R}",
+   "type": "Creature — Human Wizard",
+   "power": "3",
+   "toughness": "3",
+   "text": "{1}{R}, {T}, Sacrifice Magus of the Wheel: Each player discards their hand, then draws seven cards."
+  },
+  "Rise from the Grave": {
+   "cost": "{4}{B}",
+   "type": "Sorcery",
+   "text": "Put target creature card from a graveyard onto the battlefield under your control. That creature is a black Zombie in addition to its other colors and types."
+  },
+  "Nissa, Vastwood Seer": {
+   "cost": "{2}{G}",
+   "type": "Legendary Creature — Elf Scout",
+   "power": "2",
+   "toughness": "2",
+   "text": "When Nissa, Vastwood Seer enters, you may search your library for a basic Forest card, reveal it, put it into your hand, then shuffle.\nWhenever a land you control enters, if you control seven or more lands, exile Nissa, then return her to the battlefield transformed under her owner's control."
+  },
+  "Kolvori, God of Kinship": {
+   "cost": "{2}{G}{G}",
+   "type": "Legendary Creature — God",
+   "power": "2",
+   "toughness": "4",
+   "text": "As long as you control three or more legendary creatures, Kolvori gets +4/+2 and has vigilance.\n{1}{G}, {T}: Look at the top six cards of your library. You may reveal a legendary creature card from among them and put it into your hand. Put the rest on the bottom of your library in a random order."
+  },
+  "Fire": {
+   "cost": "{2}{R}{U}",
+   "type": "Instant",
+   "text": "Fire deals 2 damage divided as you choose among one or two targets.\nTap target permanent.\nDraw a card."
+  },
+  "Behold the Multiverse": {
+   "cost": "{3}{U}",
+   "type": "Instant",
+   "text": "Scry 2, then draw two cards.\nForetell {1}{U} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)"
+  },
+  "Presence of Gond": {
+   "cost": "{2}{G}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature has \"{T}: Create a 1/1 green Elf Warrior creature token.\""
+  },
+  "Adriana, Captain of the Guard": {
+   "cost": "{3}{R}{W}",
+   "type": "Legendary Creature — Human Knight",
+   "power": "4",
+   "toughness": "4",
+   "text": "Melee (Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)\nOther creatures you control have melee. (If a creature has multiple instances of melee, each triggers separately.)"
+  },
+  "Interdimensional Web Watch": {
+   "cost": "{4}",
+   "type": "Artifact",
+   "text": "When this artifact enters, exile the top two cards of your library. Until the end of your next turn, you may play those cards.\n{T}: Add two mana in any combination of colors. Spend this mana only to cast spells from exile."
+  },
+  "Puppeteer Clique": {
+   "cost": "{3}{B}{B}",
+   "type": "Creature — Faerie Wizard",
+   "power": "3",
+   "toughness": "2",
+   "text": "Flying\nWhen Puppeteer Clique enters, put target creature card from an opponent's graveyard onto the battlefield under your control. It gains haste. At the beginning of your next end step, exile it.\nPersist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)"
+  },
+  "Acolyte Hybrid": {
+   "cost": "{2}{R}",
+   "type": "Creature — Tyranid Human",
+   "power": "2",
+   "toughness": "2",
+   "text": "Heavy Rock Cutter — Whenever Acolyte Hybrid attacks, destroy up to one target artifact. If an artifact is destroyed this way, its controller draws a card."
+  },
+  "Apprentice Necromancer": {
+   "cost": "{1}{B}",
+   "type": "Creature — Zombie Wizard",
+   "power": "1",
+   "toughness": "1",
+   "text": "{B}, {T}, Sacrifice Apprentice Necromancer: Return target creature card from your graveyard to the battlefield. That creature gains haste. At the beginning of the next end step, sacrifice it."
+  },
+  "Rufus Shinra": {
+   "cost": "{1}{W}{B}",
+   "type": "Legendary Creature — Human Noble",
+   "power": "2",
+   "toughness": "4",
+   "text": "Whenever Rufus Shinra attacks, if you don't control a creature named Darkstar, create Darkstar, a legendary 2/2 white and black Dog creature token."
+  },
+  "Ancient Copper Dragon": {
+   "cost": "{4}{R}{R}",
+   "type": "Creature — Elder Dragon",
+   "power": "6",
+   "toughness": "5",
+   "text": "Flying\nWhenever Ancient Copper Dragon deals combat damage to a player, roll a d20. You create a number of Treasure tokens equal to the result."
+  },
+  "Tymaret, the Murder King": {
+   "cost": "{B}{R}",
+   "type": "Legendary Creature — Zombie Warrior",
+   "power": "2",
+   "toughness": "2",
+   "text": "{1}{R}, Sacrifice another creature: Tymaret, the Murder King deals 2 damage to target player or planeswalker.\n{1}{B}, Sacrifice a creature: Return Tymaret from your graveyard to your hand."
+  },
+  "Valkyrie's Call": {
+   "cost": "{3}{W}{W}",
+   "type": "Enchantment",
+   "text": "Whenever a nontoken, non-Angel creature you control dies, return that card to the battlefield under its owner's control with a +1/+1 counter on it. It has flying and is an Angel in addition to its other types."
+  },
+  "Ensouled Scimitar": {
+   "cost": "{3}",
+   "type": "Artifact — Equipment",
+   "text": "{3}: Ensouled Scimitar becomes a 1/5 Spirit artifact creature with flying until end of turn. (Equipment that's a creature can't equip a creature.)\nEquipped creature gets +1/+5.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)"
+  },
+  "Patriarch's Desire": {
+   "cost": "{3}{B}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature gets +2/-2.\nThreshold — Enchanted creature gets an additional +2/-2 as long as there are seven or more cards in your graveyard."
+  },
+  "Zendikar's Roil": {
+   "cost": "{3}{G}{G}",
+   "type": "Enchantment",
+   "text": "Landfall — Whenever a land you control enters, create a 2/2 green Elemental creature token."
+  },
+  "Beastie Beatdown": {
+   "cost": "{R}{G}",
+   "type": "Sorcery",
+   "text": "Choose target creature you control and target creature an opponent controls.\nDelirium — If there are four or more card types among cards in your graveyard, put two +1/+1 counters on the creature you control.\nThe creature you control deals damage equal to its power to the creature an opponent controls."
+  },
+  "Toxic Stench": {
+   "cost": "{1}{B}",
+   "type": "Instant",
+   "text": "Target nonblack creature gets -1/-1 until end of turn.\nThreshold — If there are seven or more cards in your graveyard, instead destroy that creature. It can't be regenerated."
+  },
+  "Excalibur, Sword of Eden": {
+   "cost": "{12}",
+   "type": "Legendary Artifact — Equipment",
+   "text": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)\nEquipped creature gets +10/+0 and has vigilance.\nEquip legendary creature {2}"
+  }
+ },
+ "tokens": {
+  "Vampire 1/1": {
+   "type": "Creature — Vampire",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "W",
+   "kw": "lifelink"
+  },
+  "Adanto, the First Fort": {
+   "type": "Legendary Land",
+   "cost": "{1}",
+   "act": [
+    {
+     "tap": true,
+     "cost": "{2}{W}",
+     "do": [
+      {
+       "do": "token",
+       "name": "Vampire 1/1"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "W"
+    }
+   ]
+  },
+  "Vampire 1/1 black": {
+   "type": "Creature — Vampire",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "B"
+  },
+  "Stalking Vampire": {
+   "type": "Creature — Vampire",
+   "pt": [
+    5,
+    5
+   ],
+   "cost": "{3}",
+   "trig": [
+    {
+     "on": "upkeep",
+     "pay": "{2}{B}{B}",
+     "do": [
+      {
+       "do": "turn_into",
+       "name": "Screeching Bat"
+      }
+     ]
+    }
+   ],
+   "colors": "B"
+  },
+  "Zombie Army 0/0": {
+   "type": "Creature — Zombie Army",
+   "pt": [
+    0,
+    0
+   ],
+   "colors": "B"
+  },
+  "Insect 1/1 flying haste": {
+   "type": "Creature — Insect",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "UR",
+   "kw": "flying haste"
+  },
+  "Soldier 1/1 lifelink": {
+   "type": "Creature — Soldier",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "W",
+   "kw": "lifelink"
+  },
+  "Ashaya, the Awoken World 4/4": {
+   "type": "Legendary Creature — Elemental",
+   "pt": [
+    4,
+    4
+   ],
+   "colors": "G"
+  },
+  "Nissa, Sage Animist": {
+   "type": "Legendary Planeswalker — Nissa",
+   "cost": "{3}",
+   "act": [
+    {
+     "loyalty": 1,
+     "do": [
+      {
+       "do": "sight",
+       "n": 1,
+       "f": "land",
+       "take": 99,
+       "to": "battlefield",
+       "rest": "hand"
+      }
+     ]
+    },
+    {
+     "loyalty": -2,
+     "do": [
+      {
+       "do": "token",
+       "name": "Ashaya, the Awoken World 4/4"
+      }
+     ]
+    },
+    {
+     "loyalty": -7,
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "land",
+         "own": true,
+         "fx": [
+          {
+           "do": "untap",
+           "to": "it"
+          },
+          {
+           "do": "shape",
+           "to": "it",
+           "pt": [
+            6,
+            6
+           ],
+           "types": "creature",
+           "sub": "Elemental",
+           "lasting": true
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "colors": "G",
+   "loyalty": 3
+  },
+  "The Ringhart Crest": {
+   "type": "Legendary Artifact",
+   "colors": "G",
+   "mana": [
+    {
+     "n": 1,
+     "c": "G",
+     "only": "creature tribe | creature legendary"
+    }
+   ]
+  },
+  "Darkstar 2/2": {
+   "type": "Legendary Creature — Dog",
+   "pt": [
+    2,
+    2
+   ],
+   "colors": "WB"
+  },
+  "Elemental 2/2": {
+   "type": "Creature — Elemental",
+   "pt": [
+    2,
+    2
+   ],
+   "colors": "G"
+  }
+ },
+ "cards": {
+  "Vivid Grove": {
+   "tapped": true,
+   "charges": 2,
+   "mana": [
+    {
+     "n": 1,
+     "c": "G"
+    },
+    {
+     "n": 1,
+     "c": "any",
+     "wears": true
+    }
+   ]
+  },
+  "Legion's Landing": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Vampire 1/1"
+      }
+     ]
+    },
+    {
+     "on": "attack_group",
+     "f": "you",
+     "if": "attackers >= 3",
+     "do": [
+      {
+       "do": "turn_into",
+       "name": "Adanto, the First Fort"
+      }
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Mulldrifter": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "x >= 1",
+     "do": [
+      {
+       "do": "remove",
+       "how": "sacrifice",
+       "to": "self"
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "draw",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "other": {
+    "name": "evoke",
+    "cost": "{2}{U}"
+   }
+  },
+  "Mogg War Marshal": {
+   "trig": [
+    {
+     "on": "upkeep",
+     "if": "first_upkeep",
+     "do": [
+      {
+       "do": "keep_for",
+       "cost": "{1}{R}"
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Goblin 1/1"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Goblin 1/1"
+      }
+     ]
+    }
+   ]
+  },
+  "Adrix and Nev, Twincasters": {
+   "token_times": 2,
+   "value": 4.0,
+   "ward": "{2}"
+  },
+  "Runeclaw Bear": {},
+  "Hardened Scales": {
+   "growth": [
+    {
+     "f": "creature you",
+     "plus": 1
+    }
+   ],
+   "value": 3.0
+  },
+  "Corpsejack Menace": {
+   "growth": [
+    {
+     "f": "creature you",
+     "times": 2
+    }
+   ],
+   "value": 3.0
+  },
+  "Tireless Tracker": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "land you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Clue"
+      }
+     ]
+    },
+    {
+     "on": "sacrificed",
+     "f": "Clue you",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Mayhem Devil": {
+   "trig": [
+    {
+     "on": "sacrificed",
+     "f": "permanent",
+     "do": [
+      {
+       "do": "damage",
+       "n": 1,
+       "to": "any_target"
+      }
+     ]
+    }
+   ]
+  },
+  "Edgar Markov": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "Vampire other you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Vampire 1/1 black"
+      }
+     ],
+     "zone": "command"
+    },
+    {
+     "on": "cast",
+     "f": "Vampire other you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Vampire 1/1 black"
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "counters",
+       "to": "each Vampire you"
+      }
+     ]
+    }
+   ]
+  },
+  "Vampire Nighthawk": {},
+  "The Ur-Dragon": {
+   "trig": [
+    {
+     "on": "attack_with",
+     "f": "Dragon you",
+     "do": [
+      {
+       "do": "draw",
+       "n": "#Dragon you attacking"
+      },
+      {
+       "do": "put_from_hand",
+       "f": "noninstant nonsorcery"
+      }
+     ]
+    }
+   ],
+   "less": {
+    "f": "Dragon other",
+    "n": 1
+   },
+   "less_home": true
+  },
+  "Shivan Dragon": {
+   "act": [
+    {
+     "cost": "{R}",
+     "combat": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Screeching Bat": {
+   "trig": [
+    {
+     "on": "upkeep",
+     "pay": "{2}{B}{B}",
+     "do": [
+      {
+       "do": "turn_into",
+       "name": "Stalking Vampire"
+      }
+     ]
+    }
+   ]
+  },
+  "Enduring Scalelord": {
+   "trig": [
+    {
+     "on": "counters_put",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "counters"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Sidar Jabari of Zhalfir": {
+   "trig": [
+    {
+     "on": "attack_with",
+     "f": "Knight you",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "discard"
+      }
+     ],
+     "zone": "command"
+    },
+    {
+     "on": "attack_with",
+     "f": "Knight you",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "discard"
+      }
+     ]
+    },
+    {
+     "on": "hit_self",
+     "do": [
+      {
+       "do": "raise",
+       "f": "creature Knight",
+       "to": "battlefield"
+      }
+     ]
+    }
+   ]
+  },
+  "White Knight": {
+   "prot_from": "black"
+  },
+  "Merfolk Branchwalker": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "explore"
+      }
+     ]
+    }
+   ]
+  },
+  "Herald of the Dreadhorde": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "amass",
+       "n": 2,
+       "name": "Zombie Army 0/0",
+       "sub": "Zombie"
+      }
+     ]
+    }
+   ]
+  },
+  "Champion of Lambholt": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ],
+   "evade": [
+    [
+     "creature you",
+     "creature opp power<={-1~+~src.power}"
+    ]
+   ]
+  },
+  "Bladetusk Boar": {
+   "evade": [
+    [
+     "this",
+     "nonartifact strange"
+    ]
+   ]
+  },
+  "Ornithopter": {},
+  "Somberwald Dryad": {
+   "evade": [
+    [
+     "this",
+     "beside:{Forest}"
+    ]
+   ]
+  },
+  "The Locust God": {
+   "trig": [
+    {
+     "on": "draw",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Insect 1/1 flying haste"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "later",
+       "at": "end",
+       "fx": [
+        {
+         "do": "regrow_self"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{2}{U}{R}",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "discard"
+      }
+     ]
+    }
+   ]
+  },
+  "Angrath's Marauders": {
+   "damage": [
+    {
+     "times": 2,
+     "who": "players",
+     "to": "permanent",
+     "by": "you"
+    }
+   ],
+   "value": 3.5
+  },
+  "Fog Bank": {
+   "kw": "cant_attack flying deals_no_combat_damage",
+   "damage": [
+    {
+     "to": "this",
+     "times": 0,
+     "combat": true
+    }
+   ]
+  },
+  "Zhulodok, Void Gorger": {
+   "lend": [
+    {
+     "f": "colorless you from_hand mv>=7",
+     "trig": [
+      {
+       "on": "cast_self",
+       "do": [
+        {
+         "do": "cascade"
+        }
+       ]
+      },
+      {
+       "on": "cast_self",
+       "do": [
+        {
+         "do": "cascade"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 16.2
+  },
+  "Gaze of Granite": {
+   "spell": [
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "each nonland mv<={x}"
+    }
+   ]
+  },
+  "Vulturous Zombie": {
+   "trig": [
+    {
+     "on": "buried",
+     "f": "nontoken",
+     "if": "not that_is_you",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Emmara, Soul of the Accord": {
+   "trig": [
+    {
+     "on": "tapped",
+     "do": [
+      {
+       "do": "token",
+       "name": "Soldier 1/1 lifelink"
+      }
+     ]
+    }
+   ]
+  },
+  "Rupture Spire": {
+   "tapped": true,
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "keep_for",
+       "cost": "{1}"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "any"
+    }
+   ]
+  },
+  "Kalemne, Disciple of Iroas": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "creature mv>=5 you",
+     "do": [
+      {
+       "do": "experience"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "p": "experience",
+     "t": "experience"
+    }
+   ]
+  },
+  "Mirror Entity": {
+   "act": [
+    {
+     "cost": "{X}",
+     "do": [
+      {
+       "do": "shape",
+       "to": "each creature you",
+       "pt": [
+        "x",
+        "x"
+       ],
+       "every": true
+      }
+     ]
+    }
+   ]
+  },
+  "Obuun, Mul Daya Ancestor": {
+   "trig": [
+    {
+     "on": "combat",
+     "if": "your_turn",
+     "do": [
+      {
+       "do": "aim",
+       "f": "land you",
+       "fx": [
+        {
+         "do": "shape",
+         "to": "it",
+         "pt": [
+          "src.power",
+          "src.power"
+         ],
+         "types": "creature",
+         "sub": "Elemental",
+         "kw": "trample haste"
+        }
+       ],
+       "own": true,
+       "may": true
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "land you",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ]
+  },
+  "Deep Analysis": {
+   "spell": [
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "draw",
+       "n": 2,
+       "who": "that_player"
+      }
+     ]
+    }
+   ],
+   "flash_price": {
+    "life": 3
+   },
+   "flashback": "{1}{U}"
+  },
+  "Ghave, Guru of Spores": {
+   "counters": 5,
+   "act": [
+    {
+     "plus_f": "creature you",
+     "cost": "{1}",
+     "do": [
+      {
+       "do": "token",
+       "name": "Saproling 1/1"
+      }
+     ]
+    },
+    {
+     "sac_f": {
+      "f": "creature other"
+     },
+     "cost": "{1}",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ],
+   "play": "never pays with itself for its own ability"
+  },
+  "Vow of Duty": {
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "p": 2,
+    "t": 2,
+    "kw": "vigilance"
+   },
+   "vow": true
+  },
+  "Shiny Impetus": {
+   "trig": [
+    {
+     "on": "attack",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "token",
+       "name": "Treasure"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "harm": true,
+    "p": 2,
+    "t": 2
+   },
+   "goads": true
+  },
+  "Basalt Monolith": {
+   "kw": "cant_untap",
+   "act": [
+    {
+     "cost": "{3}",
+     "do": [
+      {
+       "do": "untap",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 3,
+     "c": "C"
+    }
+   ],
+   "value": 3.0
+  },
+  "Magus of the Wheel": {
+   "act": [
+    {
+     "tap": true,
+     "sac": true,
+     "cost": "{1}{R}",
+     "do": [
+      {
+       "do": "wheel_all",
+       "n": 7
+      }
+     ]
+    }
+   ]
+  },
+  "Rise from the Grave": {
+   "note": "the colour that it takes on isn't counted",
+   "spell": [
+    {
+     "do": "revive",
+     "f": "creature",
+     "whose": "players"
+    },
+    {
+     "do": "shape",
+     "to": "it",
+     "sub": "Zombie",
+     "lasting": true
+    }
+   ]
+  },
+  "Nissa, Vastwood Seer": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "search",
+         "f": "Forest basic",
+         "to": "hand"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "land you",
+     "if": "#land you >= 7",
+     "do": [
+      {
+       "do": "flip_over",
+       "name": "Nissa, Sage Animist"
+      }
+     ]
+    }
+   ]
+  },
+  "Kolvori, God of Kinship": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{1}{G}",
+     "do": [
+      {
+       "do": "dig",
+       "n": 6,
+       "f": "creature legendary"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "if": "#creature legendary you >= 3",
+     "p": 4,
+     "t": 2,
+     "kw": "vigilance"
+    }
+   ],
+   "adventure_half": [
+    "The Ringhart Crest",
+    "{1}{G}"
+   ]
+  },
+  "Fire": {
+   "split": true,
+   "one_half": true,
+   "spree": [
+    {
+     "cost": "{1}{R}",
+     "do": [
+      {
+       "do": "divide",
+       "n": 2,
+       "any": true
+      }
+     ]
+    },
+    {
+     "cost": "{1}{U}",
+     "do": [
+      {
+       "do": "aim",
+       "f": "any",
+       "fx": [
+        {
+         "do": "tap",
+         "to": "it"
+        }
+       ]
+      },
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "note": "each half has the colours of both"
+  },
+  "Behold the Multiverse": {
+   "spell": [
+    {
+     "do": "scry",
+     "n": 2
+    },
+    {
+     "do": "draw",
+     "n": 2
+    }
+   ],
+   "act": [
+    {
+     "cost": "{2}",
+     "zone": "hand",
+     "do": [
+      {
+       "do": "foretell"
+      }
+     ],
+     "if": "your_turn"
+    }
+   ],
+   "foretell": "{1}{U}",
+   "value": 1.0
+  },
+  "Presence of Gond": {
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "helps": true,
+    "mine": true
+   },
+   "lend": [
+    {
+     "f": "bearer",
+     "act": [
+      {
+       "tap": true,
+       "do": [
+        {
+         "do": "token",
+         "name": "Elf Warrior 1/1"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 4.2
+  },
+  "Adriana, Captain of the Guard": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "pump",
+       "p": "opps_attacked",
+       "t": "opps_attacked"
+      }
+     ]
+    }
+   ],
+   "lend": [
+    {
+     "f": "creature other you",
+     "trig": [
+      {
+       "on": "attack_self",
+       "do": [
+        {
+         "do": "pump",
+         "p": "opps_attacked",
+         "t": "opps_attacked"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.7
+  },
+  "Interdimensional Web Watch": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "impulse",
+       "n": 2,
+       "until": "next_turn"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 2,
+     "c": "any",
+     "only": "from:exile"
+    }
+   ]
+  },
+  "Puppeteer Clique": {
+   "trig": [
+    {
+     "on": "die_self",
+     "if": "src.counters >= 0",
+     "do": [
+      {
+       "do": "regrow_self",
+       "to": "battlefield",
+       "counters": -1
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "if": "oppgy#creature >= 1",
+     "do": [
+      {
+       "do": "revive",
+       "f": "creature",
+       "whose": "opps"
+      },
+      {
+       "do": "pump",
+       "kw": "haste",
+       "to": "it"
+      },
+      {
+       "do": "later",
+       "at": "my_end",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "exile",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Acolyte Hybrid": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "watch",
+         "fx": [
+          {
+           "do": "remove",
+           "how": "destroy",
+           "to": "artifact"
+          }
+         ]
+        },
+        {
+         "do": "if",
+         "c": "did",
+         "then": [
+          {
+           "do": "draw",
+           "who": "its_controller"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Apprentice Necromancer": {
+   "act": [
+    {
+     "tap": true,
+     "sac": true,
+     "cost": "{B}",
+     "if": "gy#creature >= 1",
+     "do": [
+      {
+       "do": "revive",
+       "f": "creature",
+       "not_src": true
+      },
+      {
+       "do": "pump",
+       "kw": "haste",
+       "to": "it"
+      },
+      {
+       "do": "at_end",
+       "how": "sacrifice",
+       "to": "it"
+      }
+     ]
+    }
+   ]
+  },
+  "Rufus Shinra": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "if": "#creature you named:Darkstar <= 0",
+     "do": [
+      {
+       "do": "token",
+       "name": "Darkstar 2/2"
+      }
+     ]
+    }
+   ]
+  },
+  "Ancient Copper Dragon": {
+   "trig": [
+    {
+     "on": "hit_self",
+     "do": [
+      {
+       "do": "roll",
+       "sides": 20,
+       "of": [
+        [
+         1,
+         [
+          {
+           "do": "token",
+           "name": "Treasure",
+           "n": "amount"
+          }
+         ]
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Tymaret, the Murder King": {
+   "act": [
+    {
+     "sac_f": {
+      "f": "creature other"
+     },
+     "cost": "{1}{R}",
+     "do": [
+      {
+       "do": "target_player",
+       "fx": [
+        {
+         "do": "damage",
+         "n": 2,
+         "to": "that_player"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "sac_f": {
+      "f": "creature"
+     },
+     "cost": "{1}{B}",
+     "zone": "graveyard",
+     "do": [
+      {
+       "do": "regrow_self"
+      }
+     ]
+    }
+   ],
+   "play": "never aimed at a planeswalker"
+  },
+  "Valkyrie's Call": {
+   "trig": [
+    {
+     "on": "die",
+     "f": "creature nontoken non-Angel you",
+     "do": [
+      {
+       "do": "return_dead",
+       "counters": 1
+      },
+      {
+       "do": "shape",
+       "to": "it",
+       "sub": "Angel",
+       "kw": "flying",
+       "lasting": true
+      }
+     ]
+    }
+   ],
+   "value": 7.0
+  },
+  "Ensouled Scimitar": {
+   "act": [
+    {
+     "cost": "{3}",
+     "do": [
+      {
+       "do": "shape",
+       "pt": [
+        1,
+        5
+       ],
+       "types": "artifact creature",
+       "sub": "Spirit",
+       "kw": "flying"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "{2}",
+    "p": 1,
+    "t": 5
+   }
+  },
+  "Patriarch's Desire": {
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "p": "2 + 2 if gy#any >= 7",
+    "t": "-2 + -2 if gy#any >= 7",
+    "harm": true
+   }
+  },
+  "Zendikar's Roil": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "land you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Elemental 2/2"
+      }
+     ]
+    }
+   ],
+   "value": 4.2
+  },
+  "Beastie Beatdown": {
+   "spell": [
+    {
+     "do": "aim",
+     "f": "creature you",
+     "fx": [
+      {
+       "do": "if",
+       "c": "delirium",
+       "then": [
+        {
+         "do": "counters",
+         "n": 2,
+         "to": "it"
+        }
+       ]
+      },
+      {
+       "do": "damage",
+       "n": "it.power",
+       "to": "creature opp",
+       "by_it": true
+      }
+     ],
+     "own": true
+    }
+   ]
+  },
+  "Toxic Stench": {
+   "spell": [
+    {
+     "do": "aim",
+     "f": "creature nonblack",
+     "fx": [
+      {
+       "do": "if",
+       "c": "gy#any <= 6",
+       "then": [
+        {
+         "do": "pump",
+         "p": -1,
+         "t": -1,
+         "to": "it"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "gy#any >= 7",
+       "then": [
+        {
+         "do": "remove",
+         "how": "destroy",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "buries": true
+  },
+  "Excalibur, Sword of Eden": {
+   "equip": {
+    "cost": "",
+    "legend": "{2}",
+    "p": 10,
+    "kw": "vigilance",
+    "nobles": true
+   },
+   "less_self": "mv#legendary you | artifact you | Saga you"
+  }
+ },
+ "deck": {
+  "name": "blocks",
+  "commander": "Edgar Markov",
+  "tribe": "",
+  "cards": {
+   "Forest": 8,
+   "Thriving Isle": 1,
+   "Mountain": 8,
+   "Llanowar Elves": 1,
+   "Island": 8,
+   "Kalonian Hydra": 1,
+   "Swamp": 8,
+   "Bello, Bard of the Brambles": 1,
+   "Gilded Lotus": 1,
+   "Sol Ring": 1,
+   "Meteor Golem": 1,
+   "Coiling Oracle": 1,
+   "Plains": 8,
+   "Rites of Flourishing": 1,
+   "Undead Warchief": 1,
+   "Luminous Broodmoth": 1,
+   "Wandertale Mentor": 1,
+   "Squirrel Nest": 1,
+   "Explore": 1,
+   "Lathliss, Dragon Queen": 1,
+   "Vivid Grove": 1,
+   "Legion's Landing": 1,
+   "Mulldrifter": 1,
+   "Mogg War Marshal": 1,
+   "Adrix and Nev, Twincasters": 1,
+   "Runeclaw Bear": 1,
+   "Hardened Scales": 1,
+   "Corpsejack Menace": 1,
+   "Tireless Tracker": 1,
+   "Mayhem Devil": 1,
+   "Vampire Nighthawk": 1,
+   "The Ur-Dragon": 1,
+   "Shivan Dragon": 1,
+   "Screeching Bat": 1,
+   "Enduring Scalelord": 1,
+   "Sidar Jabari of Zhalfir": 1,
+   "White Knight": 1,
+   "Merfolk Branchwalker": 1,
+   "Herald of the Dreadhorde": 1,
+   "Champion of Lambholt": 1,
+   "Bladetusk Boar": 1,
+   "Ornithopter": 1,
+   "Somberwald Dryad": 1,
+   "The Locust God": 1,
+   "Angrath's Marauders": 1,
+   "Fog Bank": 1,
+   "Zhulodok, Void Gorger": 1,
+   "Gaze of Granite": 1,
+   "Vulturous Zombie": 1,
+   "Emmara, Soul of the Accord": 1,
+   "Rupture Spire": 1,
+   "Kalemne, Disciple of Iroas": 1,
+   "Mirror Entity": 1,
+   "Obuun, Mul Daya Ancestor": 1,
+   "Deep Analysis": 1,
+   "Ghave, Guru of Spores": 1,
+   "Vow of Duty": 1,
+   "Shiny Impetus": 1,
+   "Basalt Monolith": 1,
+   "Magus of the Wheel": 1,
+   "Rise from the Grave": 1,
+   "Nissa, Vastwood Seer": 1,
+   "Kolvori, God of Kinship": 1,
+   "Fire": 1,
+   "Behold the Multiverse": 1,
+   "Presence of Gond": 1,
+   "Adriana, Captain of the Guard": 1,
+   "Interdimensional Web Watch": 1,
+   "Puppeteer Clique": 1,
+   "Acolyte Hybrid": 1,
+   "Apprentice Necromancer": 1,
+   "Rufus Shinra": 1,
+   "Ancient Copper Dragon": 1,
+   "Tymaret, the Murder King": 1,
+   "Valkyrie's Call": 1,
+   "Ensouled Scimitar": 1,
+   "Patriarch's Desire": 1,
+   "Zendikar's Roil": 1,
+   "Beastie Beatdown": 1,
+   "Toxic Stench": 1,
+   "Excalibur, Sword of Eden": 1
+  }
+ }
+}
