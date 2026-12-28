@@ -1,7 +1,7 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-Eight precons and sixteen decks built by hand (a seventeenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
+Twelve precons (`"kind": "precon"` in the deck file) and seventeen decks built by hand (`"playgroup"`) (an eighteenth, `xyris`, is in the repository but not on the page: its list is 12 cards short; the whole list is one of those under [Any deck](#any-deck)).
 
 | slug | commander | win % |
 |---|---|---|
@@ -13,6 +13,10 @@ Eight precons and sixteen decks built by hand (a seventeenth, `xyris`, is in the
 | `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 17.2 ± 1.4 |
 | `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 14.2 ± 1.3 |
 | `borg` | the Borg (We Are the Borg, precon) | 18.3 ± 1.4 |
+| `bello` | Bello, Bard of the Brambles (Animated Army, precon) | 22.5 ± 1.7 |
+| `zinnia` | Zinnia, Valley's Voice (Family Matters, precon) | 19.8 ± 1.8 |
+| `bumbleflower` | Ms. Bumbleflower (Peace Offering, precon) | 14.9 ± 1.5 |
+| `hazel` | Hazel of the Rootbloom (Squirreled Away, precon) | 19.6 ± 1.8 |
 | `gornog` | Gornog, the Red Reaper (Warriors) | 32.6 ± 2.0 |
 | `hermes` | Hermes, Overseer of Elpis (Polymorph) | 23.3 ± 1.7 |
 | `wort` | Wort, Boggart Auntie (Goblins) | 19.0 ± 1.5 |
@@ -29,15 +33,19 @@ Eight precons and sixteen decks built by hand (a seventeenth, `xyris`, is in the
 | `kastral` | Kastral, the Windcrested (Birds) | 21.7 ± 1.5 |
 | `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 44.6 ± 1.9 |
 | `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 20.9 ± 1.5 |
+| `axonil` | Ojer Axonil, Deepest Might (burns all opponents out at once) | 41.1 ± 1.3 |
 
-Win rates: 20,016 games in 1,668 random pods of these 24 decks, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
-Alexios had 42% while nobody could destroy him in their own turn (paired: -10.1 ± 1.0 points in 6,336 games). Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
+Win rates: 20,016 games in 1,668 random pods of the 24 decks without `axonil` and the four from Bloomburrow, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
+Measured before the five were at the table, but after removal had learned to aim at whatever a card allows: Alexios had 42% while nobody could destroy him in their own turn (paired: -10.1 ± 1.0 points in 6,336 games).
+The figures of the five are older than that and wait for the next measurement of all decks. Ojer Axonil: 12,000 games in 600 random pods with the 24. The precons `bello`, `zinnia`, `bumbleflower` and `hazel`: 3,000 games each in 250 pods with three random others of the 28 decks without `axonil`.
+Against the eight other precons, every three of them equally often (3,136 games each): Bello 26.3 ± 2.4, Hazel 21.0 ± 1.8, Zinnia 20.7 ± 1.9, Ms. Bumbleflower 14.8 ± 2.0.
+Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar and Vren in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren, Ojer Axonil and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -47,8 +55,10 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 | `vren` | | 52.9 ± 1.7 | 39.2 ± 1.7 | 4 |
 | `alexios` | | 57.9 ± 1.8 | 17.0 ± 1.3 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
+| `axonil` | | 50.9 ± 1.8 | 25.8 ± 1.5 | 4 |
 
-Brago's, Vren's and Sidisi's figures among the decks of bracket 3, and Sidisi's in 2, are from before Hermes and Sephiroth moved from 3 to 2.
+Brago's, Vren's and Sidisi's figures among the decks of bracket 3, and Sidisi's in 2, are from before Hermes and Sephiroth moved from 3 to 2. All of the 24 older decks were measured without the four Bloomburrow precons in 2 and Ojer Axonil in 4;
+his figures, and the turns and the common field of these five (60 other threes, with him in them), are from before removal could take a creature that is only borrowed. All of it waits for the next measurement.
 
 Win % in 3,000 games or a few more in each field, against every three of its decks equally often, seats rotated (`--try`).
 
@@ -65,6 +75,10 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 2 Battlecruiser | `sephiroth` | 19.9 ± 2.4 | turn 6 / 8 | 23 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
 | 2 Battlecruiser | `zaffai` | 16.4 ± 2.2 | turn 8 / 10 | 15 | precon |
 | 2 Battlecruiser | `gisa` | 13.8 ± 2.1 | turn 8 / 9 | 16 | precon |
+| 2 Battlecruiser | `bello` | | turn 7 / 8 | 21 | precon |
+| 2 Battlecruiser | `hazel` | | turn 7 / 9 | 18 | precon |
+| 2 Battlecruiser | `zinnia` | | turn 7 / 9 | 16 | precon; Combat Celebrant and Helm of the Host (endless combats) are there by accident |
+| 2 Battlecruiser | `bumbleflower` | | turn 8 / 10 | 15 | precon |
 | 3 Clash | `gornog` | 53.7 ± 2.2 | turn 7 / 9 | 34 | the owner's word; fast attacks, extra combats; close to 4 by strength |
 | 3 Clash | `wort` | 24.4 ± 1.8 | turn 7 / 8 | 19 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
 | 3 Clash | `satya` | 24.1 ± 1.9 | turn 7 / 8 | 18 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
@@ -74,6 +88,7 @@ Win % in 3,000 games or a few more in each field, against every three of its dec
 | 4 High-Power | `vren` | 41.1 ± 2.3 | turn 9 / 12 | 47 | strength: wins 53% among the decks of bracket 3; cheap removal and a growing army of Rats, no combo, no Game Changer |
 | 4 High-Power | `lightpaws` | 37.2 ± 2.3 | turn 4 / 6 | 46 | the owner's word; Serra's Sanctum (fast mana), speed |
 | 4 High-Power | `brago` | 28.6 ± 2.1 | turn 8 / 9 | 43 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
+| 4 High-Power | `axonil` | 25.8 ± 1.5 | turn 6 / 7 | 39 | the owner's word ("B4 seems right to me"); wins 51% among the decks of bracket 3; burns everybody out at once |
 | 4 High-Power | `hapatra` | 25.2 ± 2.1 | turn 7 / 8 | 31 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
 | 4 High-Power | `alexios` | 16.3 ± 1.8 | turn 5 / 6 | 32 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 58% among the decks of bracket 3, but only 17% here since the others may destroy him in their own turn |
 | 4 High-Power | `shigeki` | 16.2 ± 1.7 | turn 6 / 6 | 34 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
@@ -92,7 +107,7 @@ node tools/check_brackets.mjs # brackets on the built page (Playwright)
 
 ## Web page
 https://edh.wouh.me/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
-winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Every push publishes it (`.github/workflows/pages.yml`).
+winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Decks can be added by anyone, see [Any deck](#any-deck). Every push publishes it (`.github/workflows/pages.yml`).
 ```
 python3 tools/build_site.py && python3 -m http.server -d site    # local copy (needs the wasm32-unknown-unknown target)
 node tools/check_site.mjs                                         # the built engine against the command line
@@ -142,6 +157,74 @@ Keyword lines ("Flying, haste") and basic lands are read from the oracle text. T
 Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised) and say what the card says: `opp` only where the card
 means an opponent's. `foe` and `ours` in a condition are what the pilot waits for; a person may do otherwise. The full
 vocabulary is the enums in `src/db.rs`.
+
+### Entries from Forge
+`tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
+a deck list. Converted data comes from there, and the file it is written to says so (`source`); so this project is under the GPL-3.0, too
+([LICENSE](LICENSE)). A card is converted only if every parameter of its script is understood; the others are refused with the part that fails.
+```
+python3 tools/from_forge.py --forge ../forge --deck list.txt --out data/cards/mydeck.json --oracle   # what is refused goes to stderr
+python3 tools/forge_measure.py --forge ../forge            # against the entries made by hand, and on Forge's precon lists
+python3 tools/forge_gaps.py --forge ../forge               # what is missing, by how many cards it would open; --decks: how complete each precon is
+python3 tools/forge_decks.py --forge ../forge --out DIR    # the precons as decks to play (what is refused is a blank card)
+python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
+```
+What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
+Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 73% of the nonbasic cards of the
+median deck work (61% before the building blocks of `src/blocks.rs`), 22 of its cards are left to map, and the commander is ready in 62 of the 183 (34
+before). With the commander ready and at most ten cards left there are only 15 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 49% are converted.
+Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
+(some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what
+matters for a deck. Of the hand-made cards that weren't looked at while it was written the converter does 57%, 79% of these the same way; the entries
+that differ in the other half are the same rule in other words, or nearer to the text than ours. What is refused most: triggers and replacements that
+last a turn, some triggers for spells, modal counterspells, votes, copies until end of turn; no single one of them opens many cards.
+
+## Any deck
+On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
+many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`: four
+Commander precons that nobody has gone through by hand, Xyris and Ivy). A list can name its bracket (`Bracket = 4` above it, as Xyris's does: the owner's word). The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
+pod, a game to watch, a seat. It stays in the browser (localStorage); a link holds the whole deck. There is no server.
+```
+node tools/deck.mjs list.txt --out my.json           # the same on the command line
+target/release/podsim run my.json,sai,wort,giada     # a deck file from anywhere
+```
+The cards come from the **library**, `data/library/`: every card of a checkout of Forge, converted by `tools/from_forge.py`.
+
+| 33,855 cards of Forge (2026-12-27) | |
+|---|---|
+| made by hand (they always go first) | 1,806 |
+| converted | 14,994 |
+| not yet: **blanks** | 17,055 |
+
+A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
+nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
+its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
+
+**No win rate for a deck that is mostly not there.** When its commander is a blank, or more than 10 of its cards are, the page gives no win rate for that deck by itself, in the form, on the deck's page, in
+the lobby (where it can't be backed for points either) and in Odds. It says why, and "Show it anyway" shows the number with the remark. Among the results such decks stand last, by name: their order would say what the number may not. Measured: decks whose unknown cards were made blanks fell from 24% to 6% of
+their games on average, and the order among them was lost, so such a number says nothing about the deck, not even whether it is better than another. The other decks of its pod or ranking keep their
+numbers with a word that they are off, too: they play against a deck that is weaker than the real one. Watching and playing such a deck is always possible.
+```
+python3 tools/library.py --forge ../forge            # makes the library again (1-3 minutes); says what is new, changed or lost (--diff: only says it)
+node tools/fuzz_library.mjs                          # random decks of converted cards: does one stop the engine?
+node tools/test_deck.mjs; python3 tools/test_library.py
+node tools/check_added.mjs [--phone]                 # adding a deck on the built page (Playwright)
+```
+The library is about 1.4 MB compressed and is loaded only when somebody adds a deck or has one. How far it goes: the lists of all 184 Commander precons that Forge has, put in as they are.
+
+| Forge's 184 Commander precons | decks |
+|---|---|
+| no blank at all: the twelve on the page | 12 |
+| the commander works, at most ten blanks: they get a win rate (First Flight 4 blanks, Token Triumph 5, Elven Empire 9) | 3 |
+| the commander works, more than ten blanks | 47 |
+| the commander is a blank | 122 |
+
+The median precon has 22 blanks. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
+Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
+Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
+
+How much is lost when nobody has looked at a card: six decks made by hand, with every card that converts (about 70%) replaced by its conversion, won 22.1% of 1,800 games instead of 24.4%
+(-2.4 ± 2.0 points, same seeds).
 
 ## Synergies
 `data/synergy/*.json` tags every card by hand from its oracle text: the themes it `feeds` and those it

@@ -49,7 +49,7 @@
 - Web page: `web/` (page), `src/web.rs` (requests), `src/human.rs` (a person's seat: the game is replayed from the seed with
   the list of moves and stops at the first open decision). `web.rs` keeps the game as it was before each turn (`SAVED`) and goes on from
   the last one that the moves agree with; `check_site.mjs` compares that with a replay from the start (`fresh`). After adding a deck run `tools/images.py`; then
-  `tools/build_site.py` and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).
+  `tools/build_site.py` (it takes the names of functions out of the engine: 1.3 of 10.6 MB) and `tools/check_site.mjs`. The log's wording is parsed in `web/app.js` (`line`).
 - What binds an attack (must, goaded, can't, limits, taxes) is in `Ask::Attack`, from `attack_targets` and `forced_ids`; the engine still puts
   every answer through `settled` and says in the log what it changed. A planeswalker as a target is `WALKER` + its id. Vehicles: `Action::Crew`.
 - An ability's button says its line of the card (`act_line`; a test goes through every card). A filter says what the card says, about whose
@@ -85,6 +85,8 @@
   mapping a deck. `tools/pgo.sh` makes a build about 1.2-1.4 times as fast, for long measurements. A speed-up must not change any game (`--csv`, same seeds; `--threads 1` when several runs share the machine).
   `Perm` has what every look at the battlefield asks for in its first 64 bytes, `Db::hot` the same of the card; a rule that few cards have and many places look for gets a bit in
   `rare` (`Game::rare`). `plan_colors` only builds its lists for the answer: whether a cost can be paid is `fits` (tests compare the two; with hundreds of mana this was 98% of some games).
+- The stack: triggers within triggers go deep (`sephiroth,hapatra,wort,kastral --seed 6041003` needs between 2 and 3 MB; the release before Ojer Axonil passed it by a hair on the command line and failed on the page). Threads that play games get `STACK` (src/lib.rs),
+  the page's engine the same from `tools/build_site.py`. A new place that starts threads needs it too.
 - `score`: a win or a loss is worth 1e6, more than any board (at 1000 a pilot with 190 creatures would rather not attack).
 - Child modules of game.rs: `spells.rs` (casting from elsewhere, copies), `warriors.rs` (extra combats, cowards, dash, spree), `morph.rs` (reveal until,
   manifest, phasing, face-down cards). `Fx` and `Ev` are shared: look for an existing one before adding (Goad / GoadTheirs, BecomeCopy / BecomeCopyOf).
@@ -179,6 +181,46 @@
     clear difference. None of that is about whether the cards belong in the list.
   - Open: counterspells are stuck in hand at the end of 34 to 55% of the games they were
     drawn in; an attack with every Rat leaves no blockers. Karn's -2 is left out on the owner's word.
+- Ojer Axonil (`src/axonil.rs`; all of it goes by `any.burn`): every damage to a player passes `dmg_player`, and there `raise_for` makes it his power (after what doubles or adds: the player who is dealt it
+  orders the replacements, so doubling first is worth less to him); `raised` is the same as a question, for the pilot. `burnt` counts noncombat damage (`scorched`: by player, `seared`: by red sources, for the Temple) and
+  emits `Ev::Burnt`. Lands that hurt who taps them (`Rules::barbs`: Manabarbs, Burning Earth): `pricks` says how much, `prick` deals it; whatever taps a land for mana has to call it. The damage comes before the spell: who dies of it (`dead_of_barbs`) casts and
+  counters nothing. `dies_of_paying`: no pilot pays that, a person may; `toll_worth`, `answer_toll`: what the life is worth when it is about a counterspell or "unless he pays". `barbed` / `lensed` are set by `refresh`,
+  so that a table without them pays nothing. `Ev::Main2` comes at the start of one's own second main phase (Neheb).
+  `unpaid` (Roiling Vortex) belongs to the one spell that is being cast: `pay` clears it when mana was really spent (not by convoke), and the cast hands it to `on_cast`; every new way to cast has to do the same.
+  `any.modified`: a card asks for modified creatures although nobody at the table has `any.cells` (Thundering Raiju). `Rules::burns` is only a hint: damage events per round and opponent; it doesn't set `any.burn`.
+  - He dies: `as_temple` asks his owner; `Fx::Reborn` brings him back as the Temple of Power, `Fx::TurnBack` turns it. The owner of the deck: "I almost never return him as Temple of Power, but with multiple spot removals pointed at him
+    meaning the commander tax is 4-6+ it might be meaningful." So the command zone, and only from a tax of {4} (`TEMPLE_TAX`) the Temple (`temple_first`), if four damage without him and {2}{R} are in reach and he couldn't be cast again at once.
+  - Pilot: `fury` tries whole lines (first what raises his power, then the most damage for its mana) against its usual best play; `heat_first`: he and his Auras before the land that burns; pings last in the turn, without him in the last end step
+    (`ping_later`), in answer to his removal at once (`last_burns`); `dusk`: who dies in the next upkeep or draw step counts as out; `awaken`: four damage, then the Temple.
+    `fury` also starts from an engine in hand (`kindlers`: Pyrohemia, Virtue of Courage) and ends with the attack that takes out whom the burning hasn't (`last_blows`, `finish`, with Neheb's second main phase). `main_hint` goes the same way for a person.
+    In answer to edicts and sweepers he burns too (`sweep_answers`). `embers` (in `score`): 2 for each living opponent and 0.07 for each point of life, so that a Fiery Confluence burns and whoever can be finished is.
+  - 41.9 +- 1.8% in random pods (3,000 games, the interval by pods), before the review 38.7 on the same seeds: +3.2 +- 1.3; on 12,000 other games in 600 pods 39.3 +- 1.4 (the version before those: 39.2). Commander in round 4, wins in round 7 or 8. His power burns somebody in 86% of the games (wins 48% of those, 2% of the others);
+    it burns somebody out in 49% (wins 78%). 50.8 +- 1.7% among the threes, 25.0 +- 1.5% among the fours: 4, on the owner's word ("B4 seems right to me"). Measured again after the merge (all of `data/speed.json` with it in the field): 41.1 +- 1.3% in 600 other random pods (12,000 games), 50.9 +- 1.8% among the threes as they are now, 25.8 +- 1.5% among the fours.
+    Hardly cast: Darksteel Plate, Pyrohemia, Virtue of Courage, Tavern Brawler (a fifth to a third of the games they were drawn in).
+  - Bolt Bend and Redirect Lightning, only in his deck (`led_by_heat`; Gornog's Bolt Bend goes the old way, against spells alone): `copy_window` is for spells whose target `other_targets` tells; abilities and spells with a mode or an "if" are
+    caught where they happen. `bendable` marks what `run` gets next as a whole ability or spell; with exactly one effect that `aims`, `run_bent` asks everybody who can change the target (`bend_window`), and `aim_it` hands over the new one. A new way to use an
+    ability has to set `bendable`. A new effect with a target: `aims`, `first_target`, `elsewhere`. Not covered: fights, "any number of" modes or targets (Grasp of Fate), a person's own `Fx::Aim`, `Wane` and `HitPlayer` (their target isn't known before it happens).
+  - The mana for it: `hold_worth` says what it is worth until his next turn (chance of an answer from what everybody sees: cards in hand, mana, colours; more with his tax; nothing with hexproof), `hold_back` takes that off every play that spends it, `fury` off every
+    line that does and also tries the lines that keep it. So a kill, or burning that is worth more, still takes all the mana. Only when he is on the table already: nobody waits a turn with him for it.
+    Measured (6,000 paired games in each of two blocks): the abilities +0.09 +- 0.13; `HOLD` 3 against always tapping out -0.02 +- 0.21, 6: -0.19 +- 0.25, 12 and 25 -0.5 +- 0.4 (one block). Counting the turn he is cast in as well: -0.2 to -0.7 (one block), dropped.
+    Cast in so many of the games in which they were in hand in an own main phase: Bolt Bend 6 to 7% before, 13% with abilities, 16 to 18% with `HOLD` 3 (6: 18%); Redirect Lightning 9%, 17%, 19 to 20% (6: 20 to 21%). Games with a turn of his that ends with one in hand and its mana open: 15.8% (`HOLD` 0: 14.4%), without the mana 19.4% (19.9%).
+    Most of what they miss comes in the round after he was cast with the last land.
+  - Manabarbs, Burning Earth, Spellshock (`taxes`). The owner: "I'd play generally manabarbs and possibly burning earth after Axonil, since they're also 4 mana cards. Spellshock can be played on curve the turn before, provided nothing else more important
+    is needed." `after_him` takes them off the list while he can be cast now, the first two (Burning Earth unless `helps_already`) also when he can be cast next turn (`comes`; not when his tax is out of reach). `lays_on` is what casting one gains beyond its `value`:
+    the life that `ROUNDS` (3) rounds of it take from the others less p's own, with his power, and `ON_CURVE` (2) for Spellshock in the turn before him. Before that they were worth a flat 3 whether he was there or not, below almost any creature.
+    It counts for the cast alone (`ranked`, and `laid_on` for the lines of `fury`), not on the battlefield.
+    Measured (paired, 95%): 2 rounds with `ON_CURVE` +0.92 +- 0.64, without it +0.85 +- 0.59, half as much +0.65 +- 0.48, twice as much +1.12 +- 0.73, 3 rounds +1.15 +- 0.71, the owner's order alone -0.05 +- 0.17 (one block, 4,000); 3 rounds on a fresh block +0.91 +- 0.50 (8,000).
+    Cast in so many of the games in which they were in hand in an own main phase, before and after: Manabarbs 28 and 64%, Burning Earth 27 and 48%, Spellshock 38 and 74%; of those in which one could be cast with him there: 27 and 81%, 28 and 59%, 33 and 68%. Without him: Manabarbs 9 and 5%,
+    Burning Earth 8 and 6%, Spellshock 15 and 37% (3 and 20% before he was cast for the first time). `src/tests/axonil_taxes.rs`.
+  - Beside Mirrorform (`src/tests/axonil_meets.rs`): a copy of him burns like him; it doesn't come back as the Temple, and a permanent that has become a copy of the Temple for good (`stays`) doesn't turn back. Bolt Bend can change Mirrorform's target.
+    Merged with the version of Vren, Sephiroth and Mirrorform: 8 pods without him x 150 games, 39 games in the two with Hermes end otherwise, all of them by Heraldic Banner, which named white in every deck and now names the commander's colour (`led_color`); with the old line of the card none.
+  - `Rules::surcharge`: so much more generic mana unless the other cost is paid (Redirect Lightning).
+  - Measured (paired games in random pods, 95%): the command zone instead of the Temple +1.9 +- 1.0 (2,000; before it +3.0 +- 1.5 in 1,200), against a pilot that plays for the Temple (`awaken`) still +0.7 +- 0.9 (2,400);
+    `dusk` +0.7 +- 0.6 (2,400). `fury` weighed against the usual play and not only for a kill: +1.0 +- 1.7 and +0.4 (not shown, kept because it is the order one plays in). No difference: The Irencrag always as Everflame
+    (+0.1 +- 0.6), pings in the own turn instead of the last end step (0.0 +- 0.5). Dropped: a value for what his power adds to the engines, -2.9 +- 1.5.
+    Not shown either: `value` 6 or 9 instead of 3 for Pyrohemia (+0.2, +0.1 +- 0.5), more for Manabarbs, Burning Earth and Spellshock (+1.1 +- 0.8 on one block, -0.1 +- 0.7 on the next).
+    After the review: the Temple from a tax of {4} against 6, 8 or never: +0.08 +- 0.24 (4,800 games; it happens in 2 to 3% of them, from {6} on in 0.4%, and the last three win the same games), so the owner's lowest number stands. Only when he can't be cast again
+    at once: +0.10 +- 0.12 (kept, plainly right). `embers`: +1.0 +- 1.1 and -0.1 +- 1.1 (2,400 each), 0.07 alone +0.5 +- 0.7 (4,800): not shown, kept for what it plays. Dropped: the damage of the next lands counted in `danger` (-0.15 +- 0.19 for him).
 - Sephiroth (`src/sephiroth.rs`; what has to be looked for goes by `any.cells`): `MODIFIED` is a keyword bit that `refresh` sets last (`modify`: a counter of any kind, Equipment, an Aura of the controller's own), so a filter can ask for
   `modified`; `Fx::Cells` fixes the set of creatures as it resolves. With `any.cells` the triggers of an attack go by `attack_rank`: counters first, then what counts modified creatures, then his, then what untaps them.
   `Player::rests`: the commander lies in the graveyard by its owner's choice (`Rules::rests`); `strays_home` leaves it there, and `rises` / `last_rise` bring it back at the end of the turn before one's own, or when a modified creature
@@ -373,6 +415,10 @@
   - Brackets measured again: Alexios 58% among the threes and 17% among the fours (51 / 29 before, the threes with Hermes and Sephiroth then), so by strength he is between the two; he stays in 4 by the owner's word (3 or 4) and the combo.
   - Open: Bone Shards is only cast with a creature to sacrifice, never by discarding (`or_discard` is asked in the wrong branch of `actions_of`). Still narrower than the card: Steal the Show's wheel, Shriekhorn's mill and Early Harvest only for their own player,
     Tyrite Sanctum, Arbor Elf and the protective instants only for their own permanents (said in `play` or `note`).
+  - Brought together with Ojer Axonil, the building blocks, the Bloomburrow precons and the library: Fiery Confluence and Skred said `opp`; eight removal spells of the precons had no `needs`, or one that their pilot's own things met. The converter says what the script says,
+    and where the card says nothing about "you control" the card wins (four scripts are narrower than their card: Dueling Coach, Kenku Artificer, Konstrari Charm, Nori, and one ability of Spirit Bonds). It writes `needs` with `foe` for every removal spell with one target
+    (575 entries of the library), and `ours` where only the pilot stays with its own (graft). `fits_more` asks for `foe`, `ours` and `led_color` too: what `fits` asks of a whole filter has to be there as well, or "nonblack creature" loses it.
+    Control for good (`TakeOver`, `Hold`) also goes for what is only borrowed (`worth_keeping`; not for Alexios, who moves on all the same), bad Auras and counters go by `side`. The test about filters reads all entries of data/cards and the whole library as JSON.
   - A new effect that harms or helps a target: `aim_perms` / `sel_perms` take `harm`; a list made by hand asks `unwanted` or splits by `side`, never by `ctrl` (`targets_for_f`, `wane_targets`), and for a person `or_all`.
 - In somebody else's trial a player decides about a wheel by the number of its cards (`joins_wheel`), and its hand only gets longer, or the pilot would look into it. (Older and still so: `own` values an
   opponent's hand card by card. That cancels out as long as a play leaves the hand alone, but not when it changes what the hand can do: 2 to 8% of the attacks change with the hands of the others.)
@@ -589,3 +635,68 @@
   - Tried and dropped: Vren held for other players' turns with a flash enabler -1.17 +- 0.56; {3} kept for Sephiroth's return -0.33 +- 0.51; a value for attached gear -0.07 +- 0.86.
   - Open: Dark Ritual for Mind Stone instead of Vren in round 2 (vren,sai,alexios,zaffai, seed 53100); Village Rites in answer to one's own edict is offered to a person only; opponents answer Tragic Arrogance after the choices are known;
     Glimmer Lens is equipped in a third of the cases; instants (Deflecting Palm, Dawn Charm, Boros Charm, Return the Favor) and Legion Leadership are rarely cast.
+- Building blocks for converted cards (`src/blocks.rs`, marked `// --- blocks` elsewhere; tests `src/tests/blocks.rs`, whose cards `tools/forge_decks.py --test` writes from the names in it: run it after adding a card there):
+  delayed triggers (`Later`, `Soon`), what a permanent gives to others (`lend`: triggers and abilities, `LENT` onwards in the ability's number), eminence (`Zone::Command`, `less_home`), blocks forbidden by a filter (`evade`),
+  replacements for tokens, counters and damage (`token_times`, `growth`, `damage`), changed shapes (`Fx::Shape`), other faces (`FlipOver`), the chosen colour (`H`), what an earlier part did (`Watch`, then `done` / `did`), each behind its `Any` flag.
+  - Subtypes have bits per `Db`, for the decks that are loaded, and only those that some filter mentions: an effect that looks for a type by itself has to ask for it while it is parsed (`an_army`). In tests `db().sub_bit`.
+  - Spells and cards that aren't on the battlefield have the id 0: ask `fits` with `HOME`, not 0, for a card in the command zone, or "another" is never true.
+  - Attacks and combat damage as one event (`AttackWith`, `HitAny`...) don't go through `emit`: `emit_once` does the command zone and lent triggers for them.
+  - The filter word `more` things (`More`: equipped, grown, from:exile, beside:{...}) cost time in `fits`; a deck without them never gets there.
+  - `tools/forge_gaps.py` ranks what is missing by the cards it opens (its last line: what the median precon could reach with all of the list, at most). After this round 15 more parts give +2.6 points at most, 40 give +4.8.
+  - Kinds of mistake the readings found: a counterspell in a mode or a trigger (it has a window of its own); one target for each player; two targets that a later part means both; the size of "it" after "it" has become the target;
+    counters of what was sacrificed as a cost (`src.charge`); {T} and "tap an untapped ..." counting the source twice; keywords of a token that is another face (the engine reads keywords from card text only); "if you do" when nothing happened.
+- The four Bloomburrow precons (`bello`, `zinnia`, `bumbleflower`, `hazel`; engine `src/bloom.rs`, marked `// --- blocks` elsewhere; tests `src/tests/bloom.rs`): converted first (72 to 90% of the cards), the rest by hand;
+  `source` in `data/cards/<deck>.json` names the ones by hand.
+  - New parts: Classes (`level`, `level_up`), `tick` (how often an ability resolved this turn), `ascend` / `blessed`, `escape`, `gift`, `emblem`, `offer` (tempting offers), `hold` (control as long as the source stays), `lend_kid` (offspring for
+    every creature spell), `token_with` / `token_trio` / `swaps` (tokens that come with others), `lend_kept` (abilities of exiled cards), `free_hand`, `token_mana`. Behind `Any.bloom` / `kids` / `golds`...: old tables don't get there.
+  - Zinnia's offspring is the X of `Action::Cast`: `KID - x`, so it goes with a spell that has an X of its own. Lent abilities have a hidden card of their own; the log and the questions name the one that gives them (`Card.giver`).
+  - A Treasure that is a Food (Gourmand's Talent) has the abilities the Foods get, and may pay for its own by being sacrificed: after `pay` the source can be gone (`Action::Ability`).
+  - Effects without targets that ask twice use up `used`: `{"do": "anew"}` between them lets the second one choose the same again (Rootcast Apprenticeship).
+  - Pilot plans, in short. Bello: mana to round 3 or 4, then artifacts and enchantments of mana value 4 or more, which attack in his own turn (indestructible, a card for each hit) and don't block.
+    Zinnia: cheap creatures with an ability on entering, the 2 for the copy whenever it is there; many 1/1s make her hit hard. Bumbleflower: two spells in each turn that can have two, counters on what attacks (flying), cards given to whoever is no
+    threat. Hazel: tokens first, the best of them copied at each end step (a Squirrel twice), her mana from untapped tokens for one big turn; drains and Beastmaster Ascension finish. All of it is the ordinary pilot with values, no rules for one deck.
+  - A commander's `value` had better be low for three of the four (the likely reason, not tested by itself: the others at the table judge with the same number and attack who has it). 1,000 games in one or two fixed pods each (+-2.5 for each number):
+    Bello 8 / 5 / 2.5 / 0.5 won 14.5 / 19.7 / 24.0 / 29.6%, in another pod 5 / 0.5 won 15.1 / 24.5; Hazel 8 / 5 / 2.5 / 0.5 11.7 / 14.4 (other seeds 15.5) / 18.3 / 18.6, in another pod 21.3 / 21.4 / 20.0; Zinnia 4 / 2 / 0.3 13.1 / 15.7 / 16.5; Bumbleflower 4 / 2 / 0.3
+    17.0 / 14.6 / 14.0. So 0.5, 2.5, 1 (not played itself) and 4; only Bello's is beyond doubt, on two pods. Higher values for engine cards that stay in hand (Moldervine Reclamation 7, Berserkers' Onslaught 6.5 and a few others): nothing in 1,000 games each of Hazel and Bello.
+  - 3,136 games each against every three of the eight other precons: Bello 26.3 +- 2.4%, Hazel 21.0 +- 1.8, Zinnia 20.7 +- 1.9, Bumbleflower 14.8 +- 2.0; 3,000 games each in 250 random pods of all 28 decks: Bello 22.5 +- 1.7, Zinnia 19.8 +- 1.8, Hazel 19.6 +- 1.8, Bumbleflower 14.9 +- 1.5. Two games of Bello had no winner.
+  - Open: Moldervine Reclamation, Berserkers' Onslaught, Helm of the Host and Ghirapur Orrery are often still in hand at the end; Riot Control and Illusionist's Gambit are hardly ever cast. Not tuned beyond the commanders.
+- Any deck, Ojer Axonil and the building blocks brought together. What the merge taught:
+  - A merge of JSON by lines can leave a key twice (a card's facts in `oracle.json`) and the same card mapped in two decks' files (Agate Instigator): merge those files by key, and look for doubles.
+  - `Any` flags that are worked out from the words of a rule (`Db::add`, `words.contains`) also find a field of the same name: "shield: true" of Shigeki's switched Alena's rules on for her pods. `added.rs` checks what the older decks switch on.
+  - "Shares a creature type" must go by names (`kinds`), not by bits alone: a type that no filter of the loaded decks mentions has none (Celestial Reunion, kinship).
+  - Tokens that a guest brings switch rules on for that guest's tables only. Life gained is one field for both (`gained`: how much life was lost is worked out from it). Lent convoke is no mana spent either (`convokes`).
+  - A delayed trigger, a trigger that a card lends and an effect inside `Fx::Watch` can be answered by a Bend like any other; `Fx::TakeOver`, `Hold`, `Times` have targets that can't be told, so what has one of these beside another target isn't "one target".
+  - 800 games in eight pods of older decks against the release before (Ojer Axonil): 797 the same, in the same time; in the other three Celestial Reunion and Sensation Gorger see a type (Druid, Shaman) that they didn't before.
+- Converter, lessons of this round: `tools/forge_worth.py` derives `value` from what a permanent does (a deck by hand overrules it); a parameter of the script that nobody asks for must refuse the card (`StaticEffect$` was dropped silently), and so must
+  one that is used twice (dice with a result). An Aura whose bonus is computed can be a bad one (`harm`). `named:` goes by the printed name, tokens too. `tribe_of` guesses the deck's tribe when a list doesn't say it.
+  A `Condition$` belongs to its own part: where a later part is about the same target, it stands inside `aim` (Beastie Beatdown did nothing without delirium), while `Activation$` is asked once, as the ability is activated (`if` of the ability,
+  which the pilot looks at before it pays). "Equip legendary creature" alone is `legend` + `nobles`: without a plain cost any other creature could be equipped for nothing. To find such things compare words of the text with the entry over the whole library, not only by reading a sample.
+  Forge as a whole 16,865 of 34,491 cards (48.9%); 183 precons: median share 72.6%, 22 refused, commander ready in 62, with at most ten refusals in 15.
+- Any deck (README "Any deck"). `tools/library.py` makes `data/library/` from a Forge checkout; never edit those files by hand. Run it again after a change of `tools/from_forge.py`, a new
+  Forge, or new hand-made entries (`tools/test_library.py` fails if a hand-made card isn't marked as ours). It needs a built `podsim`: the engine reads every entry (`{"check"}` in `src/web.rs`), and
+  what it can't read becomes a blank. `--names`, `--images`, `--combos` ask Scryfall and Commander Spellbook; the main run keeps what they wrote.
+  - `web/deck.js` has no page in it: list -> names -> checks -> deck file, and `demands` = `rules` of `tools/brackets.py` (`tools/test_deck.mjs` compares them for every deck: change both).
+    `web/added.js` is the form, the storage and the links. A deck's slug is a hash of its list, so a link means the same deck everywhere.
+  - The browser's store is the truth about kept decks: `put` / `remove` change one deck in what is stored at that moment, never write the page's own list over it (another tab, a library that didn't
+    load and an entry that can't be read would all lose decks). `storage` events bring the other tabs along; a deck deleted elsewhere stays as a guest. `call`: names instead of commanders where two decks share one.
+  - No win rate when it would mislead: `misleads` in `web/deck.js` is the only place that decides it (a commander is a blank, or more than `MOST_BLANKS` = 10 cards are) and gives the reason in words. Why: with their
+    unknown cards as blanks decks fell from 24% to 6% on average and their order was lost. `mute(slug)` in `web/app.js` asks it and `bare` (what somebody wanted shown anyway, for this visit only); whatever shows
+    a percentage of a deck or pays by it has to ask `mute` first and put `instead(slug)` in its place. `holes` adds what such a deck does to the numbers of the others. `listing` sorts results (muted decks last, by name). What the
+    lobby and Odds say about it doesn't use the word blank ("don’t work here yet"): whoever comes by a link has never read what a blank is. `again` draws the last result once more.
+  - `demands`: combos that the owner of a shown deck means (`intended`) count for the shown decks only (`kind`), for an added one they are a question.
+  - What the converter gets wrong is mended there, not in `library.py` (two guards were in it once; `test_library.py` now looks for both kinds in the whole library: a target chosen in the place of the first, the mana
+    of a basic land type that stands only in reminder text). `WHY` turns its refusals into a person's words: a new kind of refusal wants a line there.
+    `PRICE`, `small_body`: a blank must never be better than the card. Who can be a commander agrees with Scryfall's `is:commander` (3,763 names, 27 of them not in Forge yet).
+  - A deck file may bring its cards along: `"with": {oracle, tokens, cards}`, and `"identity"` for "any colour" mana. `Db::build` takes ours first; an entry it can't read is a blank with a note, never an
+    error. Whatever an entry can name is asked for in `lacks` / `check_names` (other faces, `token_with`, `swaps`, what it `lend`s, every effect with effects inside): a new field or effect that names a token belongs there, or
+    `db.index[..]` stops the engine. `src/tests/added.rs` plays the decks of `blocks.json`, Bloomburrow and Axonil with their cards brought along and as ours, and wants the same games.
+  - Creature types have 128 bits for the decks that are loaded together (`sub_types`, printed by `check_site.mjs`), not for all cards that are mapped: our decks' cards, all tokens and the engine's own types come first
+    (one too many is an error), then the brought cards one by one; one that asks for a type more than there are bits is a blank that says so (`try_subs`). All types have to be asked for before the first card is added.
+    What isn't a creature type stands in `NO_CREATURES` (a changeling is no Saga).
+  - "The chosen type" is one for a deck. `tribe` in `web/deck.js` guesses it as `tribe_of` in `tools/from_forge.py` does (`test_deck.mjs` compares them).
+  - `init` can come again with other decks; the page starts new
+    workers instead, because the old `Db` is leaked (`Engine.again`; two calls at once both answer when the last worker is ready).
+  - Other decks at hand must not change a game: `src/tests/added.rs` and `test_deck.mjs` check it.
+  - A game that traps in the browser is left out of the odds (`Engine.sim`), more than 40 are an error. `tools/fuzz_library.mjs` found none in 13,838 of the 14,019 converted cards that aren't lands (700 games).
+  - Tried and dropped: `value` for converted cards from a regression on the hand-made values (1.1 off on average, the engine's default 1.45, but -0.7 +- 1.7 points on 1,800 paired games of six decks).
+  - Tried and dropped: the average mulligan table of the five decks that have one for every deck without (+0.3 +- 1.8 points over eleven decks, 800 paired games each; Alexios -7). An added deck keeps by the plain land count.

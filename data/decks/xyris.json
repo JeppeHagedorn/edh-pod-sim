@@ -1,8 +1,9 @@
 {
  "hidden": true,
+ "kind": "playgroup",
  "name": "Xyris",
  "commander": "Xyris, the Writhing Storm",
- "bracket": 3,
+ "bracket": 4,
  "bracket_why": "Two Game Changers, Crop Rotation and Force of Will. Provisional: 12 cards of the list are missing, and nothing is measured.",
  "tribe": "",
  "cards": {

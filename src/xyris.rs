@@ -235,6 +235,9 @@ impl Game {
     }
     /// How the pilot pays for a counterspell: with mana if it can.
     pub(super) fn counter_way(&self, q: u8, h: usize) -> i32 {
+        // --- blocks
+        let r = &self.def(self.pl[q as usize].hand[h]).r;
+        if let (true, Some(s)) = (r.gift_counter, self.stack.last()) { return !self.first_counter(r, q, &self.spell_view(s.card, s.ctrl, s.x, false)) as i32 }
         !self.legal(q, Action::Cast(From::Hand(h), 0)) as i32
     }
     /// An opponent of p's gains life for a cost: the weakest one, rather not one that is under attack.
@@ -327,7 +330,7 @@ impl Game {
                     of(g).into_iter().map(|i| {
                         let m = &g.bf[i];
                         let v = if m.types & CREATURE != 0 { g.creature_value(i) * if ahead && !m.tapped { 1.5 } else { 1.0 } } else { 0.0 } + 2.0 * g.mana_at(i) as f32;
-                        ((w[m.ctrl as usize] + 0.15) * v * if m.exerted && m.tapped { 0.0 } else if m.tapped { 0.6 } else { 1.0 }, i)
+                        ((w[g.side(i) as usize] + 0.15) * v * if m.exerted && m.tapped { 0.0 } else if m.tapped { 0.6 } else { 1.0 }, i)
                     }).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map(|x| x.1)
                 });
                 let Some(i) = best else { return };

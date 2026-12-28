@@ -11,10 +11,14 @@ impl Game {
         if !self.more.is_empty() {
             self.back.get_or_insert(self.phase);
             self.phase = self.more.remove(0);
+            // --- axonil
+            if self.any.burn && self.phase == Phase::Main2 { self.after_combat() }
             return true;
         }
         self.phase = match self.back.take().unwrap_or(self.phase) { Phase::Main1 => Phase::Combat, Phase::Combat => Phase::Main2, Phase::Main2 => return false };
         if self.phase == Phase::Main2 { self.sculpted(self.active) }
+        // --- axonil
+        if self.any.burn && self.phase == Phase::Main2 { self.after_combat() }
         true
     }
     /// Full Throttle, at the beginning of a combat.
@@ -82,6 +86,8 @@ impl Game {
     pub(super) fn choice_ok(&self, p: u8, card: CardId, from: From, x: i32) -> bool {
         let r = &self.def(card).r;
         if !r.spree.is_empty() && !(1..1 << r.spree.len()).contains(&x) { return false }
+        // --- blocks
+        if r.one_half && x.count_ones() != 1 { return false }
         if r.escalate_tap && !self.escalates(p, card, x) { return false }
         if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
@@ -189,7 +195,7 @@ impl Game {
     fn set_type(&mut self, id: u32, sub: &str, lasting: bool) {
         let Some(i) = self.idx(id) else { return };
         let d = self.def(self.bf[i].card);
-        let k = sub_bit(sub) | if d.kw & CHANGELING != 0 { 0 } else { d.subs & self.db.other_types };
+        let k = self.db.sub_bit(sub) | if d.kw & CHANGELING != 0 { 0 } else { d.subs & self.db.other_types };
         self.bf[i].csub = Some(k);
         if lasting { self.bf[i].csub_after = Some(k) }
         self.bf[i].subs = k;
@@ -208,7 +214,7 @@ impl Game {
             }
             Fx::UntapEachCombat => self.throttle = true,
             Fx::BecomeType { sub, to, lasting } => {
-                let bit = sub_bit(sub);
+                let bit = self.db.sub_bit(sub);
                 let ids = match to {
                     Sel::Defending(f) => self.blockers(me, c.src.id, f, i32::MAX, Some(c.that)),
                     // (what isn't meant to keep it from blocking is for its own attackers)
@@ -313,6 +319,10 @@ impl Game {
                 go(self, k);
             }
             Fx::May { fx } => {
+                // --- blocks
+                // (two Enduring Scalelords: each time is tried out with all that follow; so on a copy the loop ends some time)
+                self.mays += 1;
+                if self.depth > 0 && self.mays > 40 { return }
                 let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
                 let go = |g: &mut Game, k: usize| if k == 0 { g.run(fx, &mut Ctx { ctrl: me, src, it, that, x, n, used: vec![], counting: false }) };
                 let title = self.titled(me, || format!("You may: {}. Do it?", self.words_on(fx, &c.src, &c.it)));
@@ -328,7 +338,7 @@ impl Game {
                 if self.pl[q as usize].alive && self.can_pay(q, cost, None, 0) {
                     // it is paid if the mana has nothing better to do
                     let title = self.titled(q, || format!("Pay {}? If not: {}", cost_text(cost), self.words(fx)));
-                    if self.choose_may(q, &title, Some(c.src.card), |s| { let mut g = s.probe(); g.pay(q, cost, None, 0); s.prospects(q) - g.prospects(q) < 2.5 }) {
+                    if self.choose_may(q, &title, Some(c.src.card), |s| { let mut g = s.probe(); g.pay(q, cost, None, 0); s.prospects(q) - g.prospects(q) + s.toll_worth(q, cost, None) < 2.5 }) {
                         say!(self, "    {} pays {}", self.name(q), cost.mv());
                         self.pay(q, cost, None, 0);
                         return;
@@ -367,10 +377,10 @@ impl Game {
             }
             Fx::DoublePower => {
                 let mine = |g: &Game| (0..g.bf.len()).filter(|&i| (g.bf[i].ctrl == me || g.is_human(me)) && g.bf[i].types & CREATURE != 0 && g.targetable(i, me)).collect::<Vec<_>>();
-                let best = self.choose_perm(me, "Double the power of which creature?", Some(c.src.card), false, mine, |g| mine(g).into_iter().max_by_key(|&i| {
+                let best = self.choose_perm(me, "Double the power of which creature?", Some(c.src.card), false, mine, |g| mine(g).into_iter().find(|&i| g.fuels(me, i)).or_else(|| mine(g).into_iter().max_by_key(|&i| {
                     let m = &g.bf[i];
                     (m.ctrl == me, m.attacking.is_some() || g.can_attack(m), !m.blocked || m.kw & TRAMPLE != 0, m.p * if m.kw & DOUBLE != 0 { 2 } else { 1 })
-                }));
+                })));
                 if let Some(i) = best {
                     say!(self, "    {} has power {}", self.def(self.bf[i].card).name, 2 * self.bf[i].p);
                     if self.bf[i].p < HUGE { self.bf[i].tp += self.bf[i].p }
@@ -440,6 +450,8 @@ impl Game {
                 go(self, k);
             }
             Fx::Retarget => {
+                // --- axonil
+                if let Some(b) = self.bending.take() { return self.bend_to(me, b) }
                 let Some((_, mut all)) = self.other_targets(me) else { return };
                 let s = *self.stack.last().unwrap();
                 all.retain(|&x| x & PLAYER != 0 || self.idx(x).is_some_and(|i| self.targetable(i, s.ctrl)));
@@ -460,7 +472,7 @@ impl Game {
             Fx::Animate { pt, sub, kw } => if let Some(i) = self.idx(c.src.id) {
                 self.bf[i].crewed = true;
                 self.bf[i].tbase = Some(*pt);
-                self.bf[i].tsub |= sub_bit(sub);
+                self.bf[i].tsub |= self.db.sub_bit(sub);
                 self.bf[i].tkw |= kw.0;
             },
             _ => unreachable!(),

@@ -2,7 +2,10 @@
 "tokens": {"Fell Mire": {"type": "Land", "pay_untapped": 3, "mana": [{"n": 1, "c": "B"}]}, "Boggart Bog": {"type": "Land", "pay_untapped": 3, "mana": [{"n": 1, "c": "B"}]}, 
 "Treasure": {"type": "Artifact — Treasure", "mana": [{"n": 1, "c": "any", "sac": true}]},
 "Phyrexian Germ": {"type": "Creature — Phyrexian Germ", "pt": [0, 0], "colors": "B"},
-"Clue": {"type": "Artifact — Clue", "act": [{"cost": "{2}", "sac": true, "do": [{"do": "draw"}]}]}
+"Clue": {"type": "Artifact — Clue", "act": [{"cost": "{2}", "sac": true, "do": [{"do": "draw"}]}]},
+"Cat 2/2": {"type": "Creature — Cat", "pt": [2, 2], "colors": "G"},
+"Food": {"type": "Artifact — Food", "act": [{"cost": "{2}", "tap": true, "sac": true, "do": [{"do": "life", "n": 3}]}], "value": 0.6},
+"Rabbit 1/1": {"type": "Creature — Rabbit", "pt": [1, 1], "colors": "W"}
 },
 "cards": {
 "Boggart Trawler": {"back": "Boggart Bog", "trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard"}]}], "play": "the graveyard that is worth most among the opponents', never its controller's own; played as a land when there is no other land in hand and fewer than five on the battlefield"},
@@ -163,6 +166,8 @@
 "Augury Owl": {"trig": [{"on": "enter_self", "do": [{"do": "scry", "n": 3}]}]},
 "Gruul Turf": {"mana": [{"n": 2, "c": "RG", "each": true}], "tapped": true, "trig": [{"on": "enter_self", "do": [{"do": "return_land"}]}]},
 "Bender's Waterskin": {"mana": [{"n": 1, "c": "any"}], "untap_others": "this"},
-"Rootbound Crag": {"mana": [{"n": 1, "c": "RG"}], "tapped_unless": "#Mountain you | Forest you >= 1"}
+"Rootbound Crag": {"mana": [{"n": 1, "c": "RG"}], "tapped_unless": "#Mountain you | Forest you >= 1"},
+"Thriving Heath": {"tapped": true, "mana": [{"n": 1, "c": "WH"}], "hue": "W"},
+"Thriving Isle": {"tapped": true, "mana": [{"n": 1, "c": "UH"}], "hue": "U"}
 }
 }

@@ -25,40 +25,63 @@ fn visited(deck: &str, lands: &[&str], n: usize) -> (T, u32) {
 }
 fn turn(t: &mut T) { t.0.main_phase(); t.0.finish_turn() }
 
-/// Every filter that says "opp" is about a card that says so too.
+/// Every filter that says "opp" or "you" is about a target of which the card says so too: ours, and the 14,000 of the library that are converted.
 #[test]
 fn no_target_is_narrower_than_the_card() {
-    fn all<'a>(fx: &'a [Fx], out: &mut Vec<&'a Filter>) {
-        for f in fx {
-            match f {
-                Fx::Remove { to: Sel::Target(f), .. } | Fx::Damage { to: Sel::Target(f), .. } | Fx::Tap { to: Sel::Target(f) } | Fx::Pump { to: Sel::Target(f), .. } | Fx::RemoveMany { f, .. } | Fx::CantBlock { f, .. }
-                    | Fx::ShuffleAway { f } | Fx::Rift { f } | Fx::DiscardBolt { to: Sel::Target(f) } | Fx::BecomeType { to: Sel::Target(f), .. } | Fx::PumpAttacker { f, .. } | Fx::Regenerate { f } | Fx::GrowOne { f } | Fx::Untap { to: Sel::Target(f) }
-                    | Fx::Counters { to: Sel::Target(f), .. } | Fx::KeywordCounter { to: Sel::Target(f), .. } | Fx::Detain { to: Sel::Target(f) } | Fx::Double { to: Sel::Target(f) } | Fx::Protection { to: Sel::Target(f) } | Fx::ProtectionFrom { f, .. }
-                    | Fx::Steal { f } | Fx::Borrow { f } | Fx::Hostage { f } | Fx::Wane { f, .. } | Fx::Fasten { f } | Fx::Strip { f } | Fx::Freeze { f } | Fx::Shrink { f } | Fx::StunTarget { f } | Fx::Shelter { f, .. } | Fx::Duplicate { f, .. } => out.push(f),
-                Fx::Aim { f, fx, .. } | Fx::AimTrick { f, fx } | Fx::Mark { f, fx, .. } => { out.push(f); all(fx, out) }
-                Fx::If { then, other, .. } => { all(then, out); all(other, out) }
-                Fx::Choose { of, .. } | Fx::ChooseAny { of } | Fx::ChooseTwo { of } => for o in of { all(o, out) },
-                Fx::As { fx, .. } | Fx::May { fx } | Fx::SacSelfThen { then: fx } => all(fx, out),
-                _ => {}
+    use serde_json::Value;
+    /// Effects whose `f` is what they aim at.
+    const AIMED: &str = " remove_many cant_block shuffle_away rift pump_attacker regenerate grow_one steal borrow hostage wane fasten strip freeze shrink stun_target shelter duplicate aim aim_trick mark take_over hold \
+        shift_counters protection_from flicker fight_it destroy_mv exile_namesakes donate trade ";
+    /// What isn't one target.
+    const OTHERS: &str = " self it any_target you that_player opps players blocker its_controller its_owner weak_opp low_opp other_opps random_opp bearer theirs all each defending hand battlefield top graveyard bottom library ";
+    fn aims<'a>(x: &'a Value, out: &mut Vec<&'a str>) {
+        match x {
+            Value::Array(v) => v.iter().for_each(|y| aims(y, out)),
+            Value::Object(m) => {
+                if let Some(d) = m.get("do").and_then(Value::as_str) {
+                    let is = |list: &str, w: &str| list.contains(&format!(" {w} "));
+                    let to = ["to", "of"].iter().filter_map(|k| m.get(*k)?.as_str()).filter(|v| !is(OTHERS, v.split(' ').next().unwrap()));
+                    out.extend(to.chain(m.get("f").and_then(Value::as_str).filter(|_| is(AIMED, d))));
+                }
+                m.values().for_each(|y| aims(y, out))
             }
+            _ => {}
         }
     }
-    for c in db().cards.iter().filter(|c| !c.token && !c.text.is_empty()) {
-        let mut v = vec![];
-        let r = &c.r;
-        for fx in [&r.spell, &r.cycle_do].into_iter().chain(&r.pick_one).chain(r.spree.iter().map(|m| &m.fx)).chain(r.act.iter().map(|a| &a.fx)).chain(r.trig.iter().map(|t| &t.fx)) { all(fx, &mut v) }
-        let t = c.text.split(" // ").next().unwrap().to_lowercase();
-        for f in v.into_iter().flat_map(|f| &f.0) {
-            assert!(f.who != Who::Opp || ["opponent", "don't control", "attacking you"].iter().any(|w| t.contains(w)), "{}: opponents' only", c.name);
-            assert!(f.who != Who::You || t.contains("you control") || t.contains("return a land"), "{}: its own only", c.name);
+    // (in one sentence: something is chosen, and then whose it is)
+    let says = |text: &str, whose: &[&str]| text.to_lowercase().split(['.', '\n']).any(|s| {
+        let at = ["target", "choose", "another", "attach", "copy", "copies", "return", "exile", "populate", " on a "].iter().filter_map(|w| s.find(w)).min();
+        s.contains("populate") || at.is_some_and(|k| whose.iter().any(|w| s[k..].contains(w)))
+    });
+    let plain = |t: &str| { let mut deep = 0; t.chars().filter(|&k| { deep += (k == '(') as i32; let out = deep == 0; deep -= (k == ')') as i32; out }).collect::<String>() };
+    let read = |p: &std::path::Path| serde_json::from_str::<Value>(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let check = |name: &str, text: &str, entry: &Value| -> usize {
+        let (text, mut v) = (plain(text), vec![]);
+        aims(entry, &mut v);
+        for f in v.iter().flat_map(|f| f.split(" | ")) {
+            let has = |w: &str| f.split(' ').any(|x| x == w);
+            assert!(!has("opp") || says(&text, &["opponent", "don't control", "defending player", "that player", "attacking you", "they control"]), "{name}: opponents' only ({f})");
+            assert!(!has("you") || says(&text, &["you control", "you own"]), "{name}: its own only ({f})");
+            assert!(!has("foe"), "{name}: what the pilot wants is no target");
         }
+        v.len()
+    };
+    let facts = read("data/oracle.json".as_ref());
+    let mut n = 0;
+    for f in std::fs::read_dir("data/cards").unwrap() {
+        for (name, e) in read(&f.unwrap().path())["cards"].as_object().unwrap() { n += check(name, facts[name]["text"].as_str().unwrap_or("").split(" // ").next().unwrap(), e) }
     }
+    assert!(n > 300, "{n}");
+    let mut n = 0;
+    for (name, c) in read("data/library/works.json".as_ref())["cards"].as_object().unwrap() { n += check(name, c[3].as_str().unwrap_or(""), &c[6]) }
+    assert!(n > 3000, "{n}");
 }
 
 #[test]
 fn alexios_attacks_first_and_then_he_is_removed() {
     for (deck, card, lands) in [("sidisi", "Infernal Grasp", ["Swamp", "Swamp"]), ("giada", "Swords to Plowshares", ["Plains", "Plains"]), ("magar", "Terminate", ["Swamp", "Mountain"]), ("sephiroth", "Stroke of Midnight", ["Plains", "Plains"]),
-        ("sidisi", "Bone Shards", ["Swamp", "Swamp"]), ("magar", "Bedevil", ["Swamp", "Mountain"]), ("lathliss", "Chaos Warp", ["Mountain", "Mountain"]), ("hermes", "Rapid Hybridization", ["Island", "Island"])] {
+        ("sidisi", "Bone Shards", ["Swamp", "Swamp"]), ("magar", "Bedevil", ["Swamp", "Mountain"]), ("lathliss", "Chaos Warp", ["Mountain", "Mountain"]), ("hermes", "Rapid Hybridization", ["Island", "Island"]),
+        ("axonil", "Skred", ["Snow-Covered Mountain", "Snow-Covered Mountain"])] {
         let (mut t, id) = visited(deck, &lands, 3);
         t.0.pl[0].cmd_zone = false;
         t.hand(0, card);
@@ -193,7 +216,7 @@ fn his_owner_leaves_him_alone() {
 fn removal_is_not_spent_on_ones_own() {
     for card in ["Swords to Plowshares", "Path to Exile", "Terminate", "Bedevil", "Go for the Throat", "Infernal Grasp", "Withering Torment", "Tendrils of Corruption", "Consuming Corruption", "Anguished Unmaking", "Bitter Triumph", "Deliver from Chaos",
         "Return to Dust", "Beast Within", "Invoke the Divine", "Exorcise", "Fateful Absence", "Chaos Warp", "Spit Flame", "Abrade", "Pyrophobia", "Sundering Eruption", "Bogslither's Embrace", "Erode", "Generous Gift", "Stroke of Midnight", "Rip Apart",
-        "Thraben Charm", "Wear Down", "Bone Shards", "Dismember", "Long Goodbye", "Fiery Fall", "Fiery Encore", "Cast into the Fire", "Untimely Malfunction", "Siege Smash", "Destroy Evil", "Valorous Stance", "Crippling Fear"] {
+        "Thraben Charm", "Wear Down", "Bone Shards", "Dismember", "Long Goodbye", "Fiery Fall", "Fiery Encore", "Cast into the Fire", "Untimely Malfunction", "Siege Smash", "Destroy Evil", "Valorous Stance", "Crippling Fear", "Skred"] {
         let mut t = at("lathliss", &["Plains", "Island", "Swamp", "Mountain", "Forest"], 3);
         let mine: Vec<u32> = ["Scourge of Valkas", "Rotting Regisaur", "Sol Ring", "Boggart Shenanigans"].iter().map(|n| t.put(0, n, 1)).collect();
         t.0.pl[0].cmd_zone = false;
@@ -246,6 +269,40 @@ fn rather_gone_than_somebody_elses_for_good() {
         t.cast(0);
         t.0.settle();
         assert_eq!((t.0.idx(id).is_none(), t.n(0, "Ghalta, Primal Hunger")), (grasp, !grasp as usize), "{:#?}", t.0.log);
+    }
+}
+
+/// "Gain control of target creature" of the converted cards: also of one that is only borrowed, but not of one that goes on round the table.
+#[test]
+fn what_is_borrowed_can_be_kept() {
+    let fx: &'static [Fx] = Vec::leak(serde_json::from_str(r#"[{"do": "take_over", "f": "creature"}]"#).unwrap());
+    for name in ["Scourge of Valkas", ALEXIOS] {
+        let mut t = at("satya", &[], 0);
+        t.0.pl[1].cmd_zone = false;
+        let (id, small) = (t.put(1, name, 1), t.put(2, "Servo", 1));
+        let i = t.0.idx(id).unwrap();
+        t.0.claim(i, 0, true);
+        let mut c = t.0.ctx(0, t.0.card_view(t.c("Confiscation Coup"), 0));
+        t.0.run(fx, &mut c);
+        let side = |id| t.0.side(t.0.idx(id).unwrap());
+        assert_eq!((side(id), side(small)), if name == ALEXIOS { (1, 0) } else { (0, 2) }, "{:#?}", t.0.log);
+    }
+}
+/// What `aim` does to a target is as bad for a borrowed creature's owner, and as good.
+#[test]
+fn converted_effects_know_whose_creature_it_is() {
+    let harm: &'static [Fx] = Vec::leak(serde_json::from_str(r#"[{"do": "aim", "f": "creature", "fx": [{"do": "remove", "how": "exile", "to": "it"}]}]"#).unwrap());
+    let help: &'static [Fx] = Vec::leak(serde_json::from_str(r#"[{"do": "aim", "f": "creature", "own": true, "fx": [{"do": "counters", "n": 3, "to": "it"}]}]"#).unwrap());
+    for bad in [true, false] {
+        let mut t = at("satya", &[], 0);
+        let (id, mine) = (t.put(1, "Scourge of Valkas", 1), t.put(0, "Dragonlord's Servant", 1));
+        let i = t.0.idx(id).unwrap();
+        t.0.claim(i, 0, true);
+        t.0.phase = Phase::Main2;
+        let mut c = t.0.ctx(0, t.0.card_view(t.c("Confiscation Coup"), 0));
+        t.0.run(if bad { harm } else { help }, &mut c);
+        t.0.refresh();
+        assert_eq!((t.0.idx(id).is_none(), t.0.idx(mine).map(|i| t.0.bf[i].counters)), (bad, Some(if bad { 0 } else { 3 })), "{:#?}", t.0.log);
     }
 }
 

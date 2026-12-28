@@ -104,7 +104,7 @@ fn duplicant_takes_the_creature_types() {
     t.hand(0, "Duplicant");
     t.cast(0);
     let m = t.0.bf.iter().find(|m| m.card == t.c("Duplicant")).unwrap();
-    assert!(m.subs & sub_bit("Dragon") != 0);
+    assert!(m.subs & db().sub_bit("Dragon") != 0);
     assert_eq!((m.p, m.t), (6, 6));
 }
 #[test]

@@ -156,7 +156,7 @@ impl Game {
             } else if let Some(h) = self.counterspell(q, p, &v).filter(|_| self.wants_counter(q, p, card, x)) {
                 say!(self, "  {} responds:", self.name(q));
                 self.act(q, Action::Cast(From::Hand(h), 0));
-                if !self.fizzled { out = true; break }
+                if !self.fizzled && self.pl[q as usize].alive { out = true; break }
             }
         }
         self.only_snatch = false;
@@ -199,6 +199,8 @@ impl Game {
     pub(crate) fn buys_off(&mut self, p: u8, price: Option<u8>, by: Option<CardId>) -> bool {
         let Some(g) = price else { return false };
         let cost = Cost { g, ..Cost::default() };
+        // --- axonil
+        if self.barbed > 0 && !self.is_human(p) && self.toll_worth(p, &cost, None) > self.stack.last().map_or(0.0, |s| s.mv as f32 + 2.0) { return false }
         if self.over || !self.can_pay(p, &cost, None, 0) || !self.choose_may(p, &format!("Pay {g} so that your spell isn't countered?"), by, |_| true) { return false }
         say!(self, "    {} pays {g}", self.name(p));
         self.pay(p, &cost, None, 0);

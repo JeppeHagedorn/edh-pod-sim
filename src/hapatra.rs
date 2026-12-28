@@ -262,7 +262,7 @@ impl Game {
         q == me
     }
     /// The likely targets for n -1/-1 counters: what works for the opponents (`side`) and is killed or hurt most, then our own cheap ones and those it helps.
-    fn wane_targets(&self, me: u8, n: i32, f: &Filter, c: &Ctx) -> Vec<u32> {
+    pub(super) fn wane_targets(&self, me: u8, n: i32, f: &Filter, c: &Ctx) -> Vec<u32> {
         let w = self.weights(me);
         let ok = |i: &usize| self.fits_at(f, *i, me, c.src.id) && self.targetable(*i, me) && !self.safe_from(*i, &c.src) && !c.used.contains(&self.bf[*i].id) && self.bf[*i].tprot & c.src.colors == 0;
         let all: Vec<usize> = (0..self.bf.len()).filter(ok).collect();
@@ -321,6 +321,8 @@ impl Game {
                 self.place = Some(Place::Graveyard);
                 let id = self.enter(c.it.card, q, p, 0, *tapped, false, None);
                 if let (true, Some(i)) = (*counters > 0, self.idx(id)) { self.add_counters(i, *counters) }
+                // --- blocks
+                if let Some(i) = self.idx(id) { c.it = self.view(i) }
             }
             Fx::Unwane => if let Some(i) = self.idx(c.src.id) { if self.bf[i].counters < 0 { self.bf[i].counters = 0; say!(self, "    loses its -1/-1 counters") } }
             Fx::RemoveCounters { n } => {
@@ -587,6 +589,8 @@ impl Game {
         if self.any.notes && self.notes_later(a) { return true }
         // --- sephiroth (back from the graveyard, tapped)
         if self.rises(a) { return true }
+        // --- axonil
+        if self.any.burn && self.ping_later(a) { return true }
         let Action::Ability(id, k, _) = a else { return false };
         self.idx(id).and_then(|i| self.acts(&self.bf[i]).get(k as usize)).is_some_and(|a| !a.sorcery && matches!(a.fx.first(), Some(Fx::Token { tapped: true, .. })))
     }

@@ -1,0 +1,908 @@
+{
+ "themes": {
+  "power": {
+   "name": "His power",
+   "why": "Every noncombat damage event from a red source of yours deals damage equal to Ojer Axonil's current power to an opponent. Raise it first, then burn."
+  },
+  "burn": {
+   "name": "Burns everyone",
+   "why": "Damage to each opponent, or to whoever does something. Printed as 1 or 2, with Ojer Axonil at least 4 each time."
+  },
+  "tap": {
+   "name": "Pingers that tap",
+   "why": "Once between two of your untap steps, more often if something untaps them. Haste lets them ping at once."
+  },
+  "creature": {
+   "name": "Creatures entering",
+   "why": "Tremors, Roastmaster, Kreat, Gatekeeper, Instigator and Ardent each burn for every body."
+  },
+  "noncreature": {
+   "name": "Noncreature spells",
+   "why": "Archer, Flamebreather and Mage burn for each, the Gremlin untaps."
+  },
+  "instant": {
+   "name": "Instants and sorceries",
+   "why": "They untap Thermo-Alchemist and Unruly Catapult: ping, cast, ping again."
+  },
+  "land": {
+   "name": "Lands entering",
+   "why": "Sabotender, Valakut Exploration and Zo-Zu. The Temple of Power counts too, when he dies and comes back as a land."
+  },
+  "mana": {
+   "name": "Red mana",
+   "why": "For Pyrohemia, for several spells in one turn and to pay for him again."
+  },
+  "shield": {
+   "name": "Keeps him alive",
+   "why": "Hexproof, indestructible, or another target for their removal. Without him the engines deal only 1."
+  },
+  "damage": {
+   "name": "Damage dealt this turn",
+   "why": "Neheb makes mana of it, the Incinerator gets cheaper by it, the Virtue exiles cards, the Temple of Power may turn back after 4."
+  },
+  "legend": {
+   "name": "Legendary creatures",
+   "why": "For the Helm's hexproof, The Irencrag, the Sanctum and a cheaper channel."
+  },
+  "commander": {
+   "name": "The commander himself",
+   "why": "What only works for a commander or when he comes from the command zone."
+  },
+  "clear": {
+   "name": "Removal",
+   "why": "Answers what stops the burning."
+  },
+  "cards": {
+   "name": "Cards",
+   "why": "Fuel for the next turn."
+  },
+  "mountain": {
+   "name": "Mountains",
+   "why": "The snow basics are Mountains, snow permanents and all of the same name."
+  },
+  "hurt": {
+   "name": "Taxes in life",
+   "why": "Everyone pays, but you know when it is coming, and with Ojer Axonil the others pay more than you."
+  }
+ },
+ "cards": {
+  "Ojer Axonil, Deepest Might": {
+   "feeds": [
+    "power",
+    "legend",
+    "creature",
+    "commander"
+   ],
+   "needs": [
+    "power",
+    "burn",
+    "shield",
+    "mana",
+    "damage"
+   ]
+  },
+  "Agate Instigator": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "creature",
+    "mana"
+   ]
+  },
+  "Arcane Signet": {
+   "feeds": [
+    "mana",
+    "noncreature"
+   ]
+  },
+  "Mind Stone": {
+   "feeds": [
+    "mana",
+    "noncreature",
+    "cards"
+   ]
+  },
+  "Fire Diamond": {
+   "feeds": [
+    "mana",
+    "noncreature"
+   ]
+  },
+  "Sol Ring": {
+   "feeds": [
+    "mana",
+    "noncreature"
+   ]
+  },
+  "Blasphemous Act": {
+   "feeds": [
+    "clear",
+    "noncreature",
+    "instant"
+   ]
+  },
+  "Blisterspit Gremlin": {
+   "feeds": [
+    "burn",
+    "tap",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "noncreature",
+    "mana"
+   ]
+  },
+  "Bolt Bend": {
+   "feeds": [
+    "shield",
+    "noncreature",
+    "instant"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Redirect Lightning": {
+   "feeds": [
+    "shield",
+    "noncreature",
+    "instant"
+   ]
+  },
+  "Brimstone Trebuchet": {
+   "feeds": [
+    "burn",
+    "tap",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Lobber Crew": {
+   "feeds": [
+    "burn",
+    "tap",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Lightning-Rig Crew": {
+   "feeds": [
+    "burn",
+    "tap",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Bulk Up": {
+   "feeds": [
+    "power",
+    "noncreature",
+    "instant"
+   ],
+   "needs": [
+    "burn",
+    "mana"
+   ]
+  },
+  "Burning Earth": {
+   "feeds": [
+    "burn",
+    "noncreature",
+    "hurt",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Manabarbs": {
+   "feeds": [
+    "burn",
+    "noncreature",
+    "hurt",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Castle Embereth": {
+   "feeds": [
+    "power",
+    "mana"
+   ],
+   "needs": [
+    "mountain"
+   ]
+  },
+  "Champion's Helm": {
+   "feeds": [
+    "power",
+    "shield",
+    "noncreature"
+   ],
+   "needs": [
+    "legend"
+   ]
+  },
+  "Chandra's Incinerator": {
+   "feeds": [
+    "creature",
+    "clear"
+   ],
+   "needs": [
+    "damage",
+    "burn"
+   ]
+  },
+  "Chaos Warp": {
+   "feeds": [
+    "clear",
+    "noncreature",
+    "instant"
+   ]
+  },
+  "Claws of Valakut": {
+   "feeds": [
+    "power",
+    "noncreature"
+   ],
+   "needs": [
+    "mountain"
+   ]
+  },
+  "Coruscation Mage": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "noncreature",
+    "mana"
+   ]
+  },
+  "Darksteel Plate": {
+   "feeds": [
+    "shield",
+    "noncreature"
+   ]
+  },
+  "Swiftfoot Boots": {
+   "feeds": [
+    "shield",
+    "noncreature"
+   ],
+   "needs": [
+    "tap"
+   ]
+  },
+  "Lightning Greaves": {
+   "feeds": [
+    "shield",
+    "noncreature"
+   ],
+   "needs": [
+    "tap"
+   ]
+  },
+  "Draconic Destiny": {
+   "feeds": [
+    "power",
+    "noncreature"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Dragon Mantle": {
+   "feeds": [
+    "power",
+    "noncreature",
+    "cards"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Eidolon of the Great Revel": {
+   "feeds": [
+    "burn",
+    "hurt",
+    "damage",
+    "creature"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Spellshock": {
+   "feeds": [
+    "burn",
+    "hurt",
+    "damage",
+    "noncreature"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Extraplanar Lens": {
+   "feeds": [
+    "mana",
+    "noncreature"
+   ],
+   "needs": [
+    "mountain"
+   ]
+  },
+  "Fiery Confluence": {
+   "feeds": [
+    "burn",
+    "clear",
+    "noncreature",
+    "instant",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Firebrand Archer": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "noncreature"
+   ]
+  },
+  "Kessig Flamebreather": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "noncreature"
+   ]
+  },
+  "General Kreat, the Boltbringer": {
+   "feeds": [
+    "burn",
+    "creature",
+    "legend",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "creature"
+   ]
+  },
+  "Gleeful Arsonist": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Hammer of Nazahn": {
+   "feeds": [
+    "power",
+    "shield",
+    "noncreature"
+   ]
+  },
+  "Hazoret's Monument": {
+   "feeds": [
+    "mana",
+    "noncreature",
+    "cards"
+   ],
+   "needs": [
+    "creature"
+   ]
+  },
+  "Heraldic Banner": {
+   "feeds": [
+    "power",
+    "mana",
+    "noncreature"
+   ]
+  },
+  "Impact Tremors": {
+   "feeds": [
+    "burn",
+    "noncreature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "creature"
+   ]
+  },
+  "Molten Gatekeeper": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "creature"
+   ]
+  },
+  "Weftstalker Ardent": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "creature"
+   ]
+  },
+  "Neheb, the Eternal": {
+   "feeds": [
+    "mana",
+    "creature",
+    "legend"
+   ],
+   "needs": [
+    "damage",
+    "burn"
+   ]
+  },
+  "Opal Palace": {
+   "feeds": [
+    "power",
+    "mana"
+   ],
+   "needs": [
+    "commander"
+   ]
+  },
+  "Pyrohemia": {
+   "feeds": [
+    "burn",
+    "clear",
+    "noncreature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "mana",
+    "shield"
+   ]
+  },
+  "Rampaging Ferocidon": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Razorkin Needlehead": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Roiling Vortex": {
+   "feeds": [
+    "burn",
+    "noncreature",
+    "hurt",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Sulfuric Vortex": {
+   "feeds": [
+    "burn",
+    "noncreature",
+    "hurt",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Ruby Medallion": {
+   "feeds": [
+    "mana",
+    "noncreature"
+   ]
+  },
+  "Sabotender": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "land"
+   ]
+  },
+  "Seething Song": {
+   "feeds": [
+    "mana",
+    "noncreature",
+    "instant"
+   ]
+  },
+  "Skred": {
+   "feeds": [
+    "clear",
+    "noncreature",
+    "instant"
+   ],
+   "needs": [
+    "mountain"
+   ]
+  },
+  "Snow-Covered Mountain": {
+   "feeds": [
+    "land",
+    "mana",
+    "mountain"
+   ]
+  },
+  "Sokenzan, Crucible of Defiance": {
+   "feeds": [
+    "land",
+    "mana",
+    "creature"
+   ],
+   "needs": [
+    "legend"
+   ]
+  },
+  "Spear Spewer": {
+   "feeds": [
+    "burn",
+    "tap",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Spikefield Hazard": {
+   "feeds": [
+    "burn",
+    "clear",
+    "land",
+    "noncreature",
+    "instant",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Tavern Brawler": {
+   "feeds": [
+    "power",
+    "cards",
+    "noncreature"
+   ],
+   "needs": [
+    "commander"
+   ]
+  },
+  "Tectonic Giant": {
+   "feeds": [
+    "burn",
+    "creature",
+    "cards",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "The Irencrag": {
+   "feeds": [
+    "mana",
+    "power",
+    "noncreature"
+   ],
+   "needs": [
+    "legend"
+   ]
+  },
+  "Thermo-Alchemist": {
+   "feeds": [
+    "burn",
+    "tap",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "instant"
+   ]
+  },
+  "Unruly Catapult": {
+   "feeds": [
+    "burn",
+    "tap",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "instant"
+   ]
+  },
+  "Thundering Raiju": {
+   "feeds": [
+    "burn",
+    "creature",
+    "power",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "Tyrite Sanctum": {
+   "feeds": [
+    "power",
+    "shield",
+    "land"
+   ],
+   "needs": [
+    "legend"
+   ]
+  },
+  "Valakut Exploration": {
+   "feeds": [
+    "burn",
+    "cards",
+    "noncreature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "land"
+   ]
+  },
+  "Vandalblast": {
+   "feeds": [
+    "clear",
+    "noncreature",
+    "instant"
+   ]
+  },
+  "Virtue of Courage": {
+   "feeds": [
+    "cards",
+    "noncreature"
+   ],
+   "needs": [
+    "damage",
+    "burn"
+   ]
+  },
+  "Volcanic Spray": {
+   "feeds": [
+    "burn",
+    "clear",
+    "noncreature",
+    "instant",
+    "damage"
+   ],
+   "needs": [
+    "power"
+   ]
+  },
+  "War Room": {
+   "feeds": [
+    "cards",
+    "land"
+   ],
+   "needs": [
+    "mana"
+   ]
+  },
+  "Witty Roastmaster": {
+   "feeds": [
+    "burn",
+    "creature",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "creature"
+   ]
+  },
+  "Zo-Zu the Punisher": {
+   "feeds": [
+    "burn",
+    "creature",
+    "legend",
+    "hurt",
+    "damage"
+   ],
+   "needs": [
+    "power",
+    "land"
+   ]
+  }
+ },
+ "lines": [
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Pyrohemia"
+   ],
+   "text": "Each {R} is 4 damage to every opponent and 1 to you. The fourth activation also kills him at printed toughness, unless he is indestructible or has the Helm."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Fiery Confluence"
+   ],
+   "text": "Three times 2 damage to each opponent is three events: 12 each, 18 with the Helm."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Bulk Up"
+   ],
+   "text": "His power is 8 until end of turn, so cast it before the pings. Flashback does it again for six mana."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Neheb, the Eternal"
+   ],
+   "text": "One ping of everybody is 12 life lost and 12 red mana in the second main phase. Burn before combat is over, spend after it."
+  },
+  {
+   "cards": [
+    "Neheb, the Eternal",
+    "Pyrohemia",
+    "Ojer Axonil, Deepest Might"
+   ],
+   "text": "Burn before combat, then put all of Neheb's mana into Pyrohemia."
+  },
+  {
+   "cards": [
+    "Thermo-Alchemist",
+    "Unruly Catapult",
+    "Bulk Up"
+   ],
+   "text": "Ping with both, cast Bulk Up, let the untap triggers resolve while it is still on the stack: with Ojer Axonil the second pings are for 8 if you wait for it."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Claws of Valakut"
+   ],
+   "text": "+1 for each Mountain: usually 9 or more per event by turn five."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Virtue of Courage"
+   ],
+   "text": "Every event exiles 4 cards per opponent, playable this turn. It is a may: watch your library."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Chandra's Incinerator"
+   ],
+   "text": "One ping of everybody makes it cost {R}. Afterwards each burn also kills a creature."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Champion's Helm"
+   ],
+   "text": "Power 6, toughness 6, hexproof, for four mana."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Manabarbs"
+   ],
+   "text": "4 damage for each land an opponent taps, 1 for each of yours."
+  },
+  {
+   "cards": [
+    "Agate Instigator",
+    "Impact Tremors",
+    "Coruscation Mage"
+   ],
+   "text": "Offspring is two creatures entering: twice for every engine."
+  },
+  {
+   "cards": [
+    "Molten Gatekeeper",
+    "Witty Roastmaster",
+    "Weftstalker Ardent"
+   ],
+   "text": "Unearth and warp cost {R} each and trigger the others again."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Sabotender",
+    "Zo-Zu the Punisher"
+   ],
+   "text": "When he dies and comes back as the Temple of Power, that is a land entering under your control."
+  }
+ ],
+ "clashes": [
+  {
+   "cards": [
+    "Lightning Greaves",
+    "Claws of Valakut",
+    "Draconic Destiny",
+    "Dragon Mantle",
+    "Bulk Up"
+   ],
+   "text": "Shroud keeps your own Auras and Bulk Up away from him too. Move the Greaves to another creature first."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "The Irencrag"
+   ],
+   "text": "As Everflame it no longer makes mana. +3 power for {3}: worth it only if the burning is already there."
+  },
+  {
+   "cards": [
+    "Ojer Axonil, Deepest Might",
+    "Pyrohemia",
+    "Blasphemous Act"
+   ],
+   "text": "If he dies he may come back as the Temple of Power, or go to the command zone, not both. The Temple turns back only after 4 noncombat damage from red sources in the same turn."
+  },
+  {
+   "cards": [
+    "Extraplanar Lens",
+    "Snow-Covered Mountain"
+   ],
+   "text": "Anyone else with the same snow basic gets the mana too."
+  }
+ ]
+}

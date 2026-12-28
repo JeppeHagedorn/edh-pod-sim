@@ -14,7 +14,7 @@
  ],
  "decided": {
   "note": "What the owner of the decks has said (2026-12-24, about Vren and Sephiroth when their lists came) and what is only assumed. owner: the brackets the owner's word leaves open; the deck stays in one of them, whatever the measurements say. A conflict with the rules is printed, not solved.",
-  "owner": {"lightpaws": [4], "shigeki": [4], "hapatra": [4], "magar": [4], "wort": [3], "loki": [3], "gornog": [3], "irenicus": [3], "sidisi": [1, 2, 3], "alexios": [3, 4], "brago": [3, 4], "vren": [4], "sephiroth": [2], "hermes": [2]},
+  "owner": {"lightpaws": [4], "shigeki": [4], "hapatra": [4], "magar": [4], "wort": [3], "loki": [3], "gornog": [3], "irenicus": [3], "sidisi": [1, 2, 3], "alexios": [3, 4], "brago": [3, 4], "vren": [4], "sephiroth": [2], "hermes": [2], "axonil": [4], "xyris": [4]},
   "owner_why": {"loki": "the play patterns", "sephiroth": "bracket 2 without Farewell, which waits in the sideboard for bracket 3"},
   "combos": "The owner's rule: Brago with Strionic Resonator is no combo of two cards, since it also needs a Sol Ring, two other rocks or something that untaps lands. So every nonland card a combo can't do without counts; lands and ordinary mana don't. An entry with \"needs\" takes more than its two cards and demands nothing.",
   "assumed": {
@@ -144,6 +144,10 @@
     {"cards": ["Conspicuous Snoop", "Boggart Harbinger"], "spellbook": "618-1711-2240", "intended": true,
      "needs": "the same two cards in the library",
      "why": "the same; the last copy is one of the Harbinger, who finds the Lieutenant"}
+   ],
+   "zinnia": [
+    {"cards": ["Combat Celebrant", "Helm of the Host"], "spellbook": "1692-2105", "intended": false,
+     "why": "for the Helm's four mana and five to equip it: every combat brings another Celebrant, who brings another combat; in the precon as it was sold"}
    ]
   }
  }

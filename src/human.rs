@@ -248,14 +248,14 @@ impl Game {
             bf: self.bf.iter().map(|m| (m.id, m.noted.unwrap_or(m.card), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, if m.number > 0 { m.number } else { m.charge },
                 (m.types & CREATURE != 0) as u8, m.sick as u8, m.dmg,
                 // (the type it has been given: a Coward, and no Goblin any more)
-                m.csub.map_or(String::new(), |k| crate::db::sub_names(k & !self.def(m.card).subs).join(" ")),
+                m.csub.map_or(String::new(), |k| self.db.sub_names(k & !self.def(m.card).subs).join(" ")),
                 // --- hermes (a commander that has become something else for good)
                 { let mut s = Self::other_counters(m); if m.stays && m.orig.is_some() && self.is_commander(m) { s = if s.is_empty() { "commander".into() } else { format!("{s}, commander") } } s })).collect(),
         }
     }
     fn top_seen(&self, p: u8) -> Option<CardId> {
         let watches = self.human.as_ref().is_none_or(|h| h.seat == p);
-        let seen = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| &self.def(m.card).r).any(|r| r.cast_top.is_some() && (r.top_acts || watches));
+        let seen = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| &self.def(m.card).r).any(|r| r.cast_top.is_some() && (r.top_acts || watches) || r.from_top.is_some() && watches);
         if seen { self.pl[p as usize].library.last().copied() } else { None }
     }
     pub fn is_human(&self, p: u8) -> bool {
@@ -333,6 +333,8 @@ impl Game {
         if rest { options.push(Opt { text: Some("Let the pilot choose for the rest of this turn".into()), ..Opt::default() }) }
         let mut hint = Some(hint);
         let mut plan = None;
+        // --- blocks (an ability that something else gives: that card)
+        let shown = about.map(|c| self.def(c).giver.unwrap_or(c));
         let m = self.decide(|g| {
             let mut h = hint.take().unwrap()(g);
             // always an answer that would be taken
@@ -343,7 +345,7 @@ impl Game {
             for k in 0..n { if h.len() < min && !h.contains(&k) { h.push(k) } }
             if cfg!(test) && h != raw { println!("HINT {raw:?} of {n} ({min}-{max}): {title}") }
             plan = Some(h.clone());
-            Ask::Pick { title: title.into(), card: about, options: options.clone(), min, max, power, hint: h }
+            Ask::Pick { title: title.into(), card: shown, options: options.clone(), min, max, power, hint: h }
         });
         let again = matches!(m, Some(Move::Same(_)));
         if rest { options.pop(); }
@@ -640,7 +642,7 @@ impl Game {
     pub fn words_on(&self, fx: &[Fx], src: &View, it: &View) -> String {
         if src.id == it.id { self.words(fx) } else { self.raw_words(fx).replace(IT, &self.def(it.card).name) }
     }
-    fn raw_words(&self, fx: &[Fx]) -> String { fx.iter().map(|f| self.fx_words(f)).collect::<Vec<_>>().join(", ") }
+    fn raw_words(&self, fx: &[Fx]) -> String { fx.iter().map(|f| self.fx_words(f)).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(", ") }
     /// A double-faced land: is it played with its back up?
     pub fn back_up(&mut self, p: u8, front: CardId, back: CardId) -> bool {
         self.ask_by(p, "Play which side?", Some(front), 2, |_, k| Pick::Card([front, back][k]), |g| g.better_side(p, front, back) as usize) == 1
@@ -830,7 +832,7 @@ impl Game {
             Fx::Rise => "return it from your graveyard to the battlefield tapped".into(),
             Fx::Palm => "prevent the next damage of a source to you and deal it to its controller".into(),
             Fx::HandOn => "a creature of yours gets its counters and an Equipment and is indestructible".into(),
-            Fx::Offspring => "create a 1/1 copy of it".into(),
+            Fx::Offspring { .. } => "create a 1/1 copy of it".into(),
             Fx::TopLand => "look at the top card, a land may enter tapped".into(),
             Fx::EatCard => "exile a card from a graveyard".into(),
             Fx::Reclaim { .. } => "exile a card from your graveyard, you may cast it".into(),
@@ -838,6 +840,17 @@ impl Game {
             Fx::Chain => "exile the top card, you may play it".into(),
             Fx::NextHaste => "your next creature spell this turn has haste".into(),
             Fx::EmptyGraves => "exile graveyards".into(),
+            // --- axonil
+            Fx::Reborn { name } => format!("return it to the battlefield tapped as {name}"),
+            Fx::TurnBack => "transform it".into(),
+            Fx::Kindle => "you may exile that many cards from the top of your library and play them this turn".into(),
+            Fx::Stoke => "exile the top card of your library, you may play it".into(),
+            Fx::Erupt => "the cards exiled with it go to the graveyard, and it deals that much damage to each opponent".into(),
+            Fx::Sift { n } => format!("exile the top {n} cards and choose one to play"),
+            Fx::Bane => "an enchantment hurts its controller, unless it is sacrificed".into(),
+            Fx::Brawl => "exile the top card, your commander gets its mana value as power".into(),
+            Fx::Parch => "your opponents can't gain life this turn".into(),
+            Fx::Imprison => "exile a land of yours: lands with its name make one more mana".into(),
             Fx::TwoDraw => "two players draw a card".into(),
             Fx::LookAndSteal { .. } => "look at the top cards and take one".into(),
             Fx::StealCards { .. } => "take cards from the library".into(),
@@ -867,6 +880,23 @@ impl Game {
             Fx::Silence => "a player it dealt combat damage can't cast noncreature spells until your next turn".into(),
             Fx::Tempt { then } => format!("the Ring tempts you{}{}", if then.is_empty() { "" } else { ", then " }, self.raw_words(then)),
             Fx::RingBlock => "the blocking creature is sacrificed at end of combat".into(),
+            // --- blocks
+            Fx::LevelUp => "the next level".into(),
+            Fx::Offer { fx } => format!("{}, and so does each opponent who likes; again for each of them", self.raw_words(fx)),
+            Fx::Hold { .. } => "gain control of a target as long as this lasts".into(),
+            Fx::FightGiver => "fight it".into(),
+            Fx::CopyOf { .. } => "a token copy".into(),
+            Fx::PayBolt => "pay {X} for X damage to any target".into(),
+            Fx::VowAll => "each player keeps one creature, which can't attack you any more".into(),
+            Fx::Refeed { n, .. } => format!("exile {n} cards from your graveyard to repeat this"),
+            Fx::KeepCard => "exile a card from a graveyard".into(),
+            Fx::Namesakes => "and everything else of that name".into(),
+            Fx::Halves => "two copies with half its size".into(),
+            Fx::TokenMana { .. } => "tap tokens for mana".into(),
+            Fx::Give { fx } => format!("a gift: {}", self.raw_words(fx)),
+            Fx::TopIs { fx, .. } => format!("reveal the top card: {}", self.raw_words(fx)),
+            Fx::Prize => "draw a card whenever it deals combat damage until your next turn".into(),
+            Fx::Tick | Fx::Anew => String::new(),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }
@@ -1023,7 +1053,8 @@ impl Game {
         if let Some(h) = &mut self.human { h.moved.clear() }
         while let Some(a) = self.human_act(p, when, "", None, |g| g.main_acts(p), |g, acts| {
             let best = match g.pick_land(p) {
-                Some(f) => Action::Land(f),
+                // --- axonil
+                Some(f) => g.heat_first(p, f).filter(|h| acts.iter().any(|a| a == h || a.cast().zip(h.cast()).is_some_and(|(x, y)| x.0 == y.0))).unwrap_or(Action::Land(f)),
                 None => {
                     // (the pilot's hint: of what it would try itself)
                     let few = g.actions_of(p, false, false);
@@ -1061,12 +1092,24 @@ impl Game {
         if let Some(a) = self.silence_first(p) { if acts.contains(&a) { return Some(a) } }
         // the last steps of a combo that wins
         if let Some((a, true)) = self.last_steps(p) { if acts.contains(&a) { return Some(a) } }
+        // --- axonil (the deck's own plan: him before the land that burns, whole lines of burning, the Temple turned back)
+        let burns = self.any.burn && self.led_by_heat(p);
+        let all = if burns { self.main_acts(p) } else { vec![] };
+        let offered = |acts: &[Action], a: Action| acts.iter().copied().find(|&b| b == a || a.cast().zip(b.cast()).is_some_and(|(x, y)| x.0 == y.0 && self.from_card(p, x.0).is_some_and(|c| !self.def(c).r.has_choice() && self.def(c).r.kicker.is_none())));
+        if burns { if let Some(a) = self.awaken(p).and_then(|a| offered(&all, a)) { return Some(a) } }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
         if self.any.aims { self.keep_loot(p, &mut r) }
         self.save_for_end_step(p, &mut r, 0.05);
         // --- vren
         r.retain(|x| !self.tribute_waits(p, x.1));
+        // --- axonil
+        if burns {
+            self.after_him(p, &mut r);
+            self.hold_back(p, &mut r);
+            self.pings_last(p, &mut r, 0.05);
+            if let Some(a) = self.fury(p, &r).and_then(|a| offered(&all, a)) { return Some(a) }
+        }
         let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
         // (against the last opponent some decks' pilots look further ahead)
         let a = self.duel_hint(p).map_or(a, |s| self.main_by(p, s, false, &r, a));
@@ -1082,7 +1125,7 @@ impl Game {
                 let Some(c) = self.from_card(p, f) else { continue };
                 if seen.contains(&c) || !self.legal(p, Action::Land(f)) { continue }
                 if let From::Exile(k) = f { if q.exile[k].until < self.turn { continue } }
-                if f == From::Top && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |x| self.fits(x, &self.card_view(c, p), p, 0))) { continue }
+                if f == From::Top && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |x| self.fits(x, &self.card_view(c, p), p, 0))) && !(self.any.bloom && self.from_the_top(p)) { continue }
                 seen.push(c);
                 acts.push(Action::Land(f));
             }
@@ -1105,6 +1148,8 @@ impl Game {
     pub fn act_text(&self, i: usize, k: u8) -> Option<String> {
         let m = &self.bf[i];
         let d = self.def(m.card);
+        // --- blocks
+        if (LENT..STAGE).contains(&k) { let (c, a) = *self.lent_acts(i).get((k - LENT) as usize)?; return Some(format!("{}: {}", self.def(c).name, self.words(&a.fx))) }
         let (card, acts, k) = if k >= STAGE { let c = m.orig?; (c, &self.def(c).r.act[..], (k - STAGE) as usize) } else {
             let a = self.acts(m);
             (if d.r.top_acts && a.as_ptr() != d.r.act.as_ptr() { *self.pl[m.ctrl as usize].library.last()? } else { m.card }, a, k as usize)
@@ -1147,6 +1192,12 @@ impl Game {
                 let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();
                 new("cast", Some(c), 0, self.spell_cost(p, c, f, x - OMEN).mv(), format!("X = {}", x - OMEN))
             }
+            // --- blocks
+            Action::Cast(f, x) if x <= KID => {
+                let c = self.choice(p, Action::Cast(f, KID - x));
+                let k = self.kid_of(p).map_or(0, |k| k.1.mv());
+                Choice { cost: c.cost + k, how: if c.how.is_empty() { "with offspring".into() } else { format!("{}, with offspring", c.how) }, ..c }
+            }
             Action::Cast(f, HALF) => {
                 let h = self.from_card(p, f).and_then(|c| self.def(c).half);
                 new("cast", h, 0, h.map_or(0, |h| self.def(h).mv), "the card's other half".into())
@@ -1181,7 +1232,7 @@ impl Game {
                 if d.r.act.len() > 1 || d.r.top_acts {
                     how.push(self.act_text(i, k).unwrap_or_default());
                 }
-                if ab.cost.x > 0 || ab.cost.ex || ab.charge_x || ab.discard_x { how.push(format!("X = {x}")) }
+                if ab.cost.x > 0 || ab.cost.ex || ab.charge_x || ab.discard_x || ab.sac_many.is_some() { how.push(format!("X = {x}")) }
                 if ab.sac_f.is_some() && x > 0 && !ab.cost.ex { how.push(format!("{} {}", if ab.sac_bounce { "returning" } else { "sacrificing" }, self.which(x as u32))) }
                 if ab.station { how.push(format!("tapping {}", self.which(x as u32))) }
                 let to = if (ab.sac_f.is_some() || ab.station) && !ab.cost.ex { x.max(0) as u32 } else { 0 };

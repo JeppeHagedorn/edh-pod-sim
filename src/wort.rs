@@ -640,7 +640,9 @@ impl Game {
                 let n = self.num(n, c);
                 let of: Vec<u8> = self.opps(me).into_iter().filter(|&q| !self.has(q, |r| r.player_hexproof) && self.volley_at.is_none_or(|v| v == (me, q))).chain(self.is_human(me).then_some(me)).collect();
                 let title = self.titled(me, || if *loss { format!("Which player loses {n} life?") } else { format!("Deal {n} damage to which player?") });
-                let best = self.choose_player(me, &title, Some(c.src.card), &of, |g| {
+                // --- axonil (Bolt Bend has chosen)
+                let given = self.force.filter(|t| t & PLAYER != 0).map(|t| (t & !PLAYER) as u8);
+                let best = if given.is_some() { given } else { self.choose_player(me, &title, Some(c.src.card), &of, |g| {
                     let w = g.weights(me);
                     let worth = |q: u8| {
                         let l = g.pl[q as usize].life;
@@ -648,7 +650,7 @@ impl Game {
                         v + w[q as usize] * (100.0 / (l.max(1) as f32).sqrt())
                     };
                     of.iter().copied().max_by(|&a, &b| worth(a).total_cmp(&worth(b)))
-                });
+                }) };
                 match best {
                     Some(q) => {
                         say!(self, "    {n} {} {}", if *loss { "life lost by" } else { "damage to" }, self.name(q));
@@ -771,7 +773,9 @@ impl Game {
                 if self.hidden && !self.top_known(me) { self.top_unknown(me) }
                 let Some(&top) = self.pl[me as usize].library.last() else { return };
                 self.pl[me as usize].known_top = true;
-                if self.card_view(top, me).subs & c.src.subs == 0 { return }
+                // (by the names of the types too: one that no filter mentions has no bit)
+                let (a, b) = (self.def(top), self.def(c.src.card));
+                if a.subs & c.src.subs & !self.db.other_types == 0 && !a.kinds.iter().any(|t| b.kinds.contains(t)) { return }
                 let src = c.src;
                 let go = |g: &mut Game, k: usize| if k == 1 {
                     say!(g, "    reveals {}", g.def(top).name);

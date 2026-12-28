@@ -98,6 +98,8 @@ def measure(slugs, n, jobs):
     """Two measurements: against opponents with nothing but lands, and against the common field: the same threes of random decks for every deck."""
     res = json.loads(SPEED.read_text()) if SPEED.exists() else dict(decks={})
     r = random.Random(20261214); field = [r.sample(shown(ROOT), 3) for _ in range(60)]
+    # (only some decks: against what the others in the file were measured with, also when there are more decks by now)
+    if res.get("field") and set(res["decks"]) - set(slugs): field = [f.split(",") for f in res["field"]]
     res.update(note="tools/brackets.py --measure. Turns are the deck's own turns. alone: three opponents with nothing but lands. field: 60 threes of random decks, the same for every deck. "
                "win_turn, first_out: the median of the games in which it happens; won_by, out_by: % of all games", field=[",".join(f) for f in field])
     for s in slugs:
