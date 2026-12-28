@@ -91,12 +91,12 @@ impl Game {
             let ready = !m.shapes.is_empty() && m.ctrl == self.active && !m.tapped && (!m.sick || k & HASTE != 0) && k & CANT_ATTACK == 0 && (self.attack_ahead() || self.phase == Phase::Combat && m.attacking.is_none() && !m.attacked);
             return if ready { (0.4 * m.p.max(0) as f32).min(4.0) } else { 0.0 }
         }
-        // --- brother (Hall of Echoes as a creature this turn, a legend too many while it lasts)
+        // --- xyris and ivy (Hall of Echoes as a creature this turn, a legend too many while it lasts)
         if self.any.ivy && (m.echoing || self.spare_legend(i)) { return m.orig.filter(|_| m.echoing).map_or(0.0, |c| self.def(c).engine) + if self.attack_ahead() && m.ctrl == self.active && !m.tapped && !m.sick { 0.5 * m.p.max(0) as f32 } else { 0.0 } }
         // bonuses until end of turn are no lasting value
         let mut p = if k & TOUGH_HITS != 0 { (m.t - m.tt - m.tset[1]).max(0) as f32 } else { (m.p - m.tp - m.tset[0]).max(0) as f32 };
         if k & MUTE != 0 { p = 0.0 }
-        // --- brother (switched until end of turn)
+        // --- xyris and ivy (switched until end of turn)
         let tough = if m.twist { p = (m.t - m.tp - m.tset[0]).max(0) as f32; (m.p - m.tt - m.tset[1]).max(0) as f32 } else { (m.t - m.tt - m.tset[1]).max(0) as f32 };
         // a commander that kills by itself: 21 is enough
         if self.any.voltron && self.def(m.card).r.voltron {
@@ -160,7 +160,7 @@ impl Game {
     /// The mana of the permanent at i: an Aura can have taken it.
     pub(crate) fn mana_at(&self, i: usize) -> i32 {
         let m = &self.bf[i];
-        // --- brother (Hall of Echoes: a land again after this turn)
+        // --- xyris and ivy (Hall of Echoes: a land again after this turn)
         if m.echoing { return 1 }
         if m.gilded || m.stilled || self.law & STONY != 0 && m.types & ARTIFACT != 0 { return 0 }
         if self.any.alena && !m.blank {
@@ -525,7 +525,7 @@ impl Game {
             && (self.no_block.is_empty() || self.idx(b.id).map_or(true, |i| !self.no_block.iter().any(|f| self.fits_at(f, i, b.ctrl, 0))))
             && !(a_kw & NONBASICWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.types & BASIC == 0))
             && !(a_kw & ISLANDWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.island != 0))
-            // --- brother
+            // --- xyris and ivy
             && !(a_kw & (PLAINSWALK | MOUNTAINWALK | FORESTWALK) != 0 && self.walked(b.ctrl, a_kw))
             && !(a_kw & SWAMPWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.swamp != 0))
     }
@@ -537,7 +537,7 @@ impl Game {
             .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(grass && self.kept_off(self.idx(m.id).unwrap(), p)) && !(m.goaded >> p & 1 == 1 && self.opps(q).len() > 1))
             .map(|m| (self.fells(p, m, hits_for(m) * strength * if m.kw & DOUBLE != 0 { 2 } else { 1 }), m.kw)).collect() };
         if self.any.wear { for a in &mut att { if a.1 & MUTE != 0 { a.0 = 0 } } }
-        // --- brother
+        // --- xyris and ivy
         if self.any.feast {
             let n: i32 = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q).map(|i| self.soars(i, att.len() as i32)).sum();
             if n > 0 { for a in &mut att { a.0 += n } }
@@ -1226,7 +1226,7 @@ impl Game {
         let q = &self.pl[p as usize];
         let mut out: Vec<Action> = vec![];
         let watch = self.any.aims && self.watches(p);
-        // --- brother (Ivy's player, and every person once an Ivy is there, chooses a spell's one target as it is cast)
+        // --- xyris and ivy (Ivy's player, and every person once an Ivy is there, chooses a spell's one target as it is cast)
         let (first, cheaper) = (self.aims_first(p, full), self.any.ivy && self.cheaper_aims());
         let mut seen: Vec<CardId> = vec![];
         let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
@@ -1253,7 +1253,7 @@ impl Game {
             }
             if instant && d.half.is_some() && d.types & INSTANT == 0 && !(self.any.vren && (q.flash || self.late_flash(p) || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))) { continue }
             if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() && d.r.or_modes.is_empty() || d.copier && !(full && d.types & CREATURE != 0) { continue }
-            // --- brother (only in answer to an ability)
+            // --- xyris and ivy (only in answer to an ability)
             if d.r.quash { continue }
             seen.push(c);
             if !self.time_for(p, c, instant) { continue }
@@ -1332,7 +1332,7 @@ impl Game {
                     Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(), _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
                 if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0)) || !useful || (instant && a.sorcery) { continue }
-                // --- brother
+                // --- xyris and ivy
                 if self.any.feast && !full && self.wheel_waits(p, &a.fx) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=if full { MOST } else { 8 }).collect() }
@@ -1391,7 +1391,7 @@ impl Game {
                     continue;
                 }
                 let h = Action::HandAbility(i, k as u8);
-                // --- brother (`guide_line`: only together with what the mana is for)
+                // --- xyris and ivy (`guide_line`: only together with what the mana is for)
                 if self.any.feast && !full && self.lives_on_draws(p) && Self::is_guide(self.def(c), k) { continue }
                 // (a card is suspended whenever it could be cast)
                 let fast = matches!(a.fx.first(), Some(Fx::Suspend { .. })) && self.quick(p, c) && !self.only_sorcery_timing(p);
@@ -1637,7 +1637,7 @@ impl Game {
             Action::At(_, _, t) if self.is_loan_target(p, t) => return self.attack_ahead() && self.active == p,
             // (the same spell on a creature of p's own is judged in the same way as on one that it takes)
             Action::At(_, _, t) if self.seizes(p) && self.idx(t).is_some_and(|i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0) => return self.attack_ahead() && self.active == p,
-            // --- brother (whatever Ivy's player puts on a creature of their own may change this turn's attack)
+            // --- xyris and ivy (whatever Ivy's player puts on a creature of their own may change this turn's attack)
             Action::At(_, _, t) if self.any.ivy && self.aims_first(p, false) && self.idx(t).is_some_and(|i| self.bf[i].ctrl == p && self.bf[i].types & CREATURE != 0) => return self.attack_ahead() && self.active == p,
             Action::Cast(f, _) | Action::At(f, ..) => self.from_card(p, f),
             Action::Ability(id, _, _) => self.idx(id).map(|i| self.bf[i].card),
@@ -1872,7 +1872,7 @@ impl Game {
             if self.over || !self.pl[p as usize].alive { return }
             // --- vren
             if let Some(a) = self.silence_first(p) { self.act(p, a); continue }
-            // --- brother
+            // --- xyris and ivy
             if self.any.feast { if let Some(a) = self.beacon_line(p) { self.act(p, a); continue } }
             if let Some(f) = self.pick_land(p).filter(|_| !self.lands_wait(p)) {
                 if let Some(a) = self.before_land(p, f).or_else(|| self.before_bounce_land(p, f)) {
@@ -1894,7 +1894,7 @@ impl Game {
             self.keep_for_loop(p, &mut acts);
             if self.any.voltron { acts.retain(|&a| !self.strips(p, a)) }
             if self.phase == Phase::Main1 { acts.retain(|a| !self.is_station(a)) }
-            // --- brother
+            // --- xyris and ivy
             let guide = if self.any.feast { self.guide_line(p) } else { None };
             if acts.is_empty() && guide.is_none() {
                 let Some(b) = self.station_first(p) else { return };
@@ -1907,7 +1907,7 @@ impl Game {
                 self.act(p, a);
                 continue;
             }
-            // --- brother
+            // --- xyris and ivy
             if self.any.feast { if let Some(a) = self.kill_line(p) { self.act(p, a); continue } }
             if self.any.notes && !searches { if let Some(a) = self.strike_line(p) { self.act(p, a); continue } }
             let mut r = self.ranked(p, acts);
@@ -1928,7 +1928,7 @@ impl Game {
                 if let Some(a) = self.fury(p, &r) { self.act(p, a); continue }
             }
             while r.first().is_some_and(|x| self.idle_ritual(p, x.0, x.1)) { r.remove(0); }
-            // --- brother
+            // --- xyris and ivy
             if self.any.ivy && !searches { if let Some(a) = self.freed_first(p, &r) { self.act(p, a); continue } }
             if let Some((_, a, b)) = guide.filter(|g| r.first().is_none_or(|x| g.0 > x.0)) {
                 self.act(p, a);
@@ -1969,7 +1969,7 @@ impl Game {
                 let a = self.stack_first(p, a, &r).unwrap_or(a);
                 let a = self.cast_first(p, a, &r).unwrap_or(a);
                 let a = self.host_first(p, a, &r).unwrap_or(a);
-                // --- brother
+                // --- xyris and ivy
                 let a = if self.any.feast { self.wheel_last(p, a, &r).unwrap_or(a) } else { a };
                 if self.any.ivy && a != Action::Pass && !searches && self.pump_kills(p, a) { Action::Pass } else if self.any.ivy { self.watcher_first(p, a, &r).or_else(|| self.body_first(p, a, &r)).unwrap_or(a) } else { a }
             };
@@ -2163,7 +2163,7 @@ impl Game {
                 if self.any.voltron { acts.retain(|&a| self.patience(p, a).is_none()) }
                 acts.retain(|&a| !self.grave_waits(p, a));
                 let mut r = self.ranked(p, acts);
-                // --- brother
+                // --- xyris and ivy
                 if self.any.feast { for x in &mut r { x.0 += self.tops_now(p, x.1) } r.sort_by(|a, b| b.0.total_cmp(&a.0)) }
                 if self.opps(self.active).first() != Some(&p) { self.save_for_end_step(p, &mut r, EPS); self.hold_back(p, &mut r) }
                 let a = r.first().filter(|x| x.0 > EPS).map_or(Action::Pass, |x| x.1);
@@ -2324,7 +2324,7 @@ impl Game {
         }
         r.sort_by(|a, b| b.0.total_cmp(&a.0));
         if let Some(mc) = self.mc.filter(|m| m.seats >> p & 1 == 1) { return self.mc_attack(p, r, mc) }
-        // --- brother
+        // --- xyris and ivy
         if self.any.ivy && self.depth == 0 { if let Some(x) = self.pump_attack(p, &r[0].1).filter(|x| x.1 > r[0].0 + 0.05) { return x.2 } }
         self.second_attack(p, r)
     }

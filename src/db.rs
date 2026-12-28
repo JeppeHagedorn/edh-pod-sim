@@ -80,7 +80,7 @@ keywords! {
     // --- vren
     // the Ring-bearer (made by `refresh`): can't be blocked by creatures with greater power (`too_big`)
     EVADE_BIG "evade_big" 31, BEARER "ring_bearer" 34,
-    // --- brother
+    // --- xyris and ivy
     // can't be blocked while the defending player controls a land of that type / may assign its combat damage as though it weren't blocked
     PLAINSWALK "plainswalk" 35, MOUNTAINWALK "mountainwalk" 37, FORESTWALK "forestwalk" 39, PASSES "passes_blockers" 40,
     // --- sephiroth
@@ -613,7 +613,7 @@ pub enum Num {
     Scorched,
     Seared,
     OppsLost,
-    // --- brother
+    // --- xyris and ivy
     /// Auras / Auras and Equipment attached to what the source is attached to; +1/+1 counters on it
     AurasOn,
     GearOn,
@@ -713,7 +713,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "level" => Num::Level, "ticks" => Num::Ticks, "golds" => Num::Golds, "that_hand" => Num::ThatHand, "attacked" => Num::Attacked,
         // --- axonil
         "scorched" => Num::Scorched, "seared" => Num::Seared, "opps_lost" => Num::OppsLost,
-        // --- brother
+        // --- xyris and ivy
         "auras_on" => Num::AurasOn, "gear_on" => Num::GearOn, "bearer.counters" => Num::BearerCounters,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
@@ -1157,7 +1157,7 @@ pub enum Fx {
     CopyToken { of: Sel, #[serde(default)] n: Num, #[serde(default)] haste: bool, #[serde(default)] attacking: bool, #[serde(default)] until: Option<How>,
                 /// up to one; `until` doesn't happen if its controller pays energy equal to its mana value
                 #[serde(default)] ransom: bool,
-                /// --- brother: they aren't legendary
+                /// --- xyris and ivy: they aren't legendary
                 #[serde(default)] common: bool },
     // --- sai
     /// a matching card from hand onto the battlefield
@@ -2043,7 +2043,7 @@ pub enum Fx {
     Parch,
     /// You may exile target land you control: lands with its name make one more (Extraplanar Lens).
     Imprison,
-    // --- brother
+    // --- xyris and ivy
     /// each player draws n cards, then discards n at random
     Churn { n: i32 },
     /// "that player" may draw up to two cards at the beginning of the next turn's upkeep
@@ -2259,7 +2259,7 @@ pub enum Ev {
     /// a source has dealt n noncombat damage to an opponent of its controller (it: the source) / a postcombat main phase of yours begins
     Burnt,
     Main2,
-    // --- brother
+    // --- xyris and ivy
     /// a player (`that`) casts a spell with this target ("it"; `amount` 1: its only one)
     Aimed,
     /// a permanent becomes the target of a player's (`that`) spell, copies included
@@ -2592,7 +2592,7 @@ pub struct Equip {
     /// equip only once each turn
     #[serde(default)]
     pub once: bool,
-    // --- brother
+    // --- xyris and ivy
     /// you control the enchanted creature
     #[serde(default)]
     pub takes: bool,
@@ -3276,7 +3276,7 @@ pub struct Rules {
     pub asks_modified: bool,
     /// for the pilot: how often in a round this deals damage to each opponent, as a rule
     pub burns: f32,
-    // --- brother
+    // --- xyris and ivy
     /// cast for this it merges with a non-Human creature that its owner owns (702.140)
     pub mutate: Option<Cost>,
     /// a spell with a single creature as its target, not this one, may be copied for this one
@@ -3520,7 +3520,7 @@ pub struct Db {
     pub lizard: u128,
     pub forest: u128,
     pub keepable: u128,
-    // --- brother
+    // --- xyris and ivy
     pub plains: u128,
     pub mountain: u128,
     pub human: u128,
@@ -3659,7 +3659,7 @@ pub struct Any {
     pub burn: bool,
     /// something asks for modified creatures (`modify`)
     pub modified: bool,
-    // --- brother
+    // --- xyris and ivy
     /// one of the rules of src/ivy.rs
     pub ivy: bool,
 }
@@ -3727,7 +3727,7 @@ impl std::ops::BitOrAssign for Any {
         // --- axonil
         self.burn |= o.burn;
         self.modified |= o.modified;
-        // --- brother
+        // --- xyris and ivy
         self.ivy |= o.ivy;
     }
 }
@@ -3773,7 +3773,7 @@ impl Any {
             taps: c.r.trig.iter().any(|t| t.on == Ev::Tapped), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
             // --- axonil
             burn: burns(c), modified: c.r.asks_modified,
-            // --- brother
+            // --- xyris and ivy
             ivy: ivy(c),
         }
     }
@@ -3786,7 +3786,7 @@ fn burns(c: &Card) -> bool {
         || r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Parch)))
 }
 
-// --- brother
+// --- xyris and ivy
 fn ivy(c: &Card) -> bool {
     let r = &c.r;
     let own = |fx: &Vec<Fx>| fx.iter().any(|f| match f {

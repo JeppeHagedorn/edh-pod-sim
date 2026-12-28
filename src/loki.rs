@@ -78,7 +78,7 @@ impl Game {
             // --- blocks (what a converted spell does under a condition, or with an eye on what came of it)
             Fx::If { then: fx, other, .. } if self.any.ivy && other.is_empty() => return self.clause_in(fx, t, p, card),
             Fx::Watch { fx } if self.any.ivy => return self.clause_in(fx, t, p, card),
-            // --- brother
+            // --- xyris and ivy
             Fx::Aim { f, may: false, .. } | Fx::Counters { to: Sel::Target(f), .. } | Fx::Tap { to: Sel::Target(f) } if self.any.ivy => perm(f),
             _ => return None,
         })
@@ -96,12 +96,12 @@ impl Game {
         let src = Some((d.colors, d.types));
         let of = || (0..self.bf.len()).filter(|&i| self.targetable_by(i, p, src, true));
         if let Some(q) = d.r.equip.as_ref().filter(|q| q.aura.is_some()) {
-            // --- brother (Wild Growth: nobody looks at what enchants a land)
+            // --- xyris and ivy (Wild Growth: nobody looks at what enchants a land)
             if self.any.ivy && self.pick_land_aura(p, q, 0).is_some() { return None }
             return Some(of().filter(|&i| self.wearable(q, i, p)).map(|i| self.bf[i].id).collect());
         }
         let mode: &[Fx] = d.r.pick_one.get((x - 1).max(0) as usize).map_or(&[], |m| m);
-        // --- brother (halves of split cards, other modes of a counterspell)
+        // --- xyris and ivy (halves of split cards, other modes of a counterspell)
         let modes = if self.any.ivy { self.modes_of(card, x) } else { d.r.spell.iter().chain(mode).collect() };
         if self.any.ivy && modes.iter().any(|f| ivy::aims_unseen(f) || self.clause(f, 0, p, card).is_none() && ivy::aims_within(f)) { return None }
         let mut one = modes.into_iter().filter(|f| self.clause(f, 0, p, card).is_some());
@@ -113,7 +113,7 @@ impl Game {
         Some(out)
     }
     pub(super) fn can_aim(&self, p: u8, f: From, x: i32, t: u32) -> bool {
-        // --- brother (the other half of a card)
+        // --- xyris and ivy (the other half of a card)
         if x == HALF { return self.legal_at(p, f, x, t) && self.from_card(p, f).and_then(|c| self.def(c).half).and_then(|h| self.lone_targets(p, h, 0)).is_some_and(|v| v.contains(&t)) }
         self.legal_at(p, f, x, t) && self.from_card(p, f).is_some_and(|c| !(self.def(c).r.sac_cost.is_some() && x as u32 == t) && self.lone_targets(p, c, x).is_some_and(|v| v.contains(&t)))
     }

@@ -79,7 +79,7 @@ impl Game {
                 let ids: Vec<u32> = self.bf.iter().filter(|m| m.card == card).map(|m| m.id).collect();
                 let mut back = vec![];
                 for m in self.bf.iter().filter(|m| ids.contains(&m.id)) {
-                    // --- brother (each card of a merged permanent)
+                    // --- xyris and ivy (each card of a merged permanent)
                     if !m.pile.is_empty() { back.extend(m.cards().into_iter().filter(|&c| !self.deck(m.owner).leads(c)).map(|c| (c, m.owner))); continue }
                     let real = m.real();
                     if !self.def(real).token && !m.copy && !m.myriad && !self.is_commander(m) { back.push((real, m.owner)) }
@@ -188,7 +188,7 @@ impl Game {
             let m = &self.bf[i];
             // a face-down card or the other side of one comes back as its front face
             let card = m.real();
-            // --- brother (a merged permanent: each of its cards)
+            // --- xyris and ivy (a merged permanent: each of its cards)
             if !m.pile.is_empty() { back.extend(m.cards().into_iter().map(|c| (c, m.owner, if under_you { by } else { m.owner }))); continue }
             if self.def(card).token || m.copy || m.myriad || m.unearthed || self.def(card).types & PERMANENT == 0 { continue }
             back.push((card, m.owner, if under_you { by } else { m.owner }));

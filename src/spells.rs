@@ -92,7 +92,7 @@ impl Game {
     }
     /// Casts a card (already taken from its zone) without paying: X is 0.
     pub fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
-        // --- brother
+        // --- xyris and ivy
         let aim = if self.any.ivy { self.aim_free(p, card) } else { None };
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
         if (self.law != 0 || self.any.vren) && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
@@ -114,7 +114,7 @@ impl Game {
         // (a suspended card without a mana cost: this is how it is always cast)
         let countered = (self.any.notes || self.any.vren || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0, unpaid);
-        // --- brother
+        // --- xyris and ivy
         let echo = if self.any.ivy { self.on_aim(p) } else { None };
         if echo.is_some() { self.settle() }
         self.on_cast_copies(p, card, x, before, 0);
@@ -602,7 +602,7 @@ impl Game {
                 say!(self, "    goads {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 if let Some(i) = self.targeted(i, me) { (self.bf[i].goad, self.bf[i].goaded) = (Some(me), self.bf[i].goaded | 1 << me) }
             }
-            // --- brother (one target, chosen as it was cast)
+            // --- xyris and ivy (one target, chosen as it was cast)
             Fx::BasePt { pt, it: true } => if let Some(i) = self.idx(c.it.id) {
                 say!(self, "    {} is {}/{}", self.def(self.bf[i].card).name, pt[0], pt[1]);
                 self.bf[i].sized = Some((*pt, self.next_id));

@@ -432,7 +432,7 @@ impl Game {
     }
 
     // ---- the pilot
-    // --- brother
+    // --- xyris and ivy
     /// Everybody draws at once: a wheel, or a card for each player.
     pub(crate) fn is_wheel(fx: &[Fx]) -> bool { matches!(fx.first(), Some(Fx::WheelAll { .. } | Fx::Churn { .. } | Fx::Draw { who: Sel::Players, .. })) }
     /// A player whose commander lives on what the others draw keeps such a play until the commander is there: before, it only helps them.

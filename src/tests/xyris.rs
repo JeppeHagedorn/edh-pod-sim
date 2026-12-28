@@ -587,7 +587,7 @@ fn xyris_games_are_sound() {
     conserved(["xyris"; 4], 40..50);
 }
 
-// ---- --- brother: the cards of the whole list
+// ---- --- xyris and ivy: the cards of the whole list
 #[test]
 fn three_more_wheels() {
     let mut t = x(&[("Mountain", 3)]);

@@ -39,7 +39,7 @@ mod sidisi;
 // --- xyris
 #[path = "xyris.rs"]
 mod xyris;
-// --- brother
+// --- xyris and ivy
 #[path = "ivy.rs"]
 mod ivy;
 pub use ivy::{Piece, MUTATE};
@@ -338,7 +338,7 @@ pub struct Perm {
     // --- axonil
     /// the card exiled with it: lands with its name make one more mana
     pub lens: Option<CardId>,
-    // --- brother
+    // --- xyris and ivy
     /// a merged permanent (mutate): what it is made of, the top one first; `card` then stands for all of them together (`Game::piles`)
     pub pile: Vec<Piece>,
     /// Auras that give its control to somebody: the Aura, whose
@@ -356,7 +356,7 @@ pub struct Perm {
     // --- end
 }
 impl Perm {
-    // --- brother
+    // --- xyris and ivy
     /// The card itself, whatever it is a copy of or shows; of a merged permanent the uppermost one.
     pub fn real(&self) -> CardId {
         if self.pile.is_empty() { self.orig.unwrap_or(self.card) } else { self.pile.iter().find_map(|x| x.real).unwrap_or(self.card) }
@@ -611,7 +611,7 @@ pub struct Player {
     pub scorched: i32,
     pub seared: i32,
     pub parched: bool,
-    // --- brother
+    // --- xyris and ivy
     /// the "legend rule" doesn't apply to this player's permanents this turn
     pub many_legends: bool,
     // --- end
@@ -628,7 +628,7 @@ struct Pending {
     x: i32,
 }
 
-// --- brother
+// --- xyris and ivy
 impl Pending {
     fn trig(&self, db: &'static Db, piles: &[ivy::Pile]) -> &'static Trig {
         &ivy::card_in(db, piles, self.src.card).r.trig[self.idx as usize]
@@ -1057,7 +1057,7 @@ pub struct Game {
     unpaid: bool,
     /// Opal Palace's mana is in the commander that is being cast: so many counters more
     crown: i32,
-    // --- brother
+    // --- xyris and ivy
     /// merged permanents: what cards they are made of, as one card each (their numbers go on where the database ends)
     piles: std::sync::Arc<Vec<ivy::Pile>>,
     /// while a play is judged: the target it would have (0: none), for what it costs
@@ -1252,7 +1252,7 @@ impl Game {
                 rests: false, story: false, raiders: 0, haste_next: false, palms: vec![], chained: vec![],
                 // --- axonil
                 woke_at: 40, gained: 0, scorched: 0, seared: 0, parched: false,
-                // --- brother
+                // --- xyris and ivy
                 many_legends: false,
                 // --- end
             }
@@ -1275,7 +1275,7 @@ impl Game {
             relic: None,
             // --- blocks
             now: None, later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, hues: 0,
-            // --- brother
+            // --- xyris and ivy
             piles: Default::default(), aim_at: Default::default(),
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![], palm_at: None, seated: None,
@@ -1332,7 +1332,7 @@ impl Game {
             freed: self.freed.clone(), snatched: None, aim_covered: self.aim_covered, only_snatch: false,
             // --- sephiroth
             relic: self.relic.clone(),
-            // --- brother
+            // --- xyris and ivy
             piles: self.piles.clone(), aim_at: self.aim_at.clone(),
             doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(), palm_at: self.palm_at, seated: self.human.as_ref().map(|h| h.seat).or(self.seated),
@@ -1550,7 +1550,7 @@ impl Game {
             Num::Scorched => (0..self.pl.len()).filter(|&q| q != c.ctrl as usize).map(|q| self.pl[q].scorched).sum(),
             Num::Seared => self.pl[c.ctrl as usize].seared,
             Num::OppsLost => (0..self.pl.len()).filter(|&q| q != c.ctrl as usize).map(|q| self.life_lost(q)).sum(),
-            // --- brother
+            // --- xyris and ivy
             Num::AurasOn => self.worn_by(c.src.id, false),
             Num::GearOn => self.worn_by(c.src.id, true),
             Num::BearerCounters => self.idx(c.src.id).and_then(|i| self.idx(self.bf[i].attached)).map_or(0, |i| self.bf[i].counters.max(0)),
@@ -1836,7 +1836,7 @@ impl Game {
                 }
             }
             if let Some(b) = tbase { base = b }
-            // --- brother
+            // --- xyris and ivy
             if self.bf[i].fist { base[0] = self.pl[ctrl as usize].hand.len() as i32 }
             // --- borg
             if d.r.station.as_ref().is_some_and(|s| !s.never_creature && self.bf[i].charge >= s.n) { types |= CREATURE }
@@ -1982,7 +1982,7 @@ impl Game {
         if self.any.cells || self.any.modified { self.modify() }
         // --- axonil
         if self.any.burn { self.look_for_barbs() }
-        // --- brother
+        // --- xyris and ivy
         if self.any.ivy { self.refresh_ivy() }
         // --- end
     }
@@ -2547,7 +2547,7 @@ impl Game {
         if let (From::Gy(_), Some(_)) = (from, &d.r.flashback_tap) { cost = Cost::default() }
         if let (1, Some(k)) = (x, &d.r.alt) { cost = k.cost; }
         if let (SNEAK, Some(k)) = (x, &d.r.sneak) { return *k }
-        // --- brother
+        // --- xyris and ivy
         if let (MUTATE, Some(k)) = (x, &d.r.mutate) { cost = *k }
         if let (1, Some(k)) = (x, &d.r.kicker) {
             for i in 0..5 { cost.c[i] += k.c[i] }
@@ -2613,7 +2613,7 @@ impl Game {
         // --- alena
         // --- kastral
         if self.any.birds { g += self.far_tax(p, from) - self.seal_less(p, card) }
-        // --- brother
+        // --- xyris and ivy
         if self.any.ivy { g -= self.aimed_less(p, card) }
         // --- end
         cost.g = g.clamp(0, 200) as u8;
@@ -2994,7 +2994,7 @@ impl Game {
             shapes: vec![], was_tapped: false, paid: 0, level: 0, ticks: 0, vowed: 0, shy: 0, prized: 0, mark: None,
             // --- axonil
             lens: None,
-            // --- brother
+            // --- xyris and ivy
             pile: vec![], leashes: vec![], fist: false, twist: false, insight: 0, walk: 0, echoing: false, stilled: false,
             // --- end
         };
@@ -3114,7 +3114,7 @@ impl Game {
         // --- lightpaws
         if let (Some(q), true) = (&def.r.equip, self.bf[i].attached != 0) { if q.prot_choice { self.choose_guard(id) } }
         let i = self.idx(id).unwrap();
-        // --- brother
+        // --- xyris and ivy
         if let (Some(q), true) = (&def.r.equip, self.bf[i].attached != 0) { if q.walk { self.choose_walk(id) } if q.takes { self.leash(id) } }
         let Some(i) = self.idx(id) else { return id };
         // --- shigeki
@@ -3605,7 +3605,7 @@ impl Game {
                     continue;
                 }
             }
-            // --- brother
+            // --- xyris and ivy
             if self.any.ivy && self.quashed(q.ctrl, &t.fx, &c) { continue }
             self.copy_trigger_window(&q, &t.fx);
             if self.seated() && self.turns_down(&t.fx, &c) { continue }
@@ -3632,7 +3632,7 @@ impl Game {
         if self.any.gifts && self.bf.iter().any(|m| m.skin.is_some()) { self.unskin() }
         // --- sephiroth
         if self.any.cells { self.stories() }
-        // --- brother
+        // --- xyris and ivy
         if self.any.ivy { self.slip_leashes() }
         for i in (0..self.bf.len()).rev() {
             let m = &self.bf[i];
@@ -4132,12 +4132,12 @@ impl Game {
         let unpaid = self.unpaid;
         if self.countered(q, card, 0) {
             if !self.caught(card, q) { if self.countered_by.take().is_some_and(|b| b.1) { self.pl[q as usize].gone.push(card) } else { self.to_gy(q, card) } }
-            // --- brother (an Ivy, whoever has her, copies it all the same)
+            // --- xyris and ivy (an Ivy, whoever has her, copies it all the same)
             if self.any.ivy && self.mirrored() { self.protect_both(q, card, id, false); }
             return;
         }
         self.on_cast(v, q, 0, unpaid);
-        // --- brother (cast for somebody else, so that Ivy gets a copy)
+        // --- xyris and ivy (cast for somebody else, so that Ivy gets a copy)
         if self.any.ivy && (self.deck(q).any.ivy || self.mirrored()) && self.protect_both(q, card, id, true) { return }
         if self.def(card).types & PERMANENT != 0 { return self.protect_aura(q, card, id) }
         self.to_gy(q, card);
@@ -4257,7 +4257,7 @@ impl Game {
                 }
             }
             Fx::Remove { how, to } => {
-                // --- brother (a trigger that has to have a target takes an indestructible one, and the rest of it happens)
+                // --- xyris and ivy (a trigger that has to have a target takes an indestructible one, and the rest of it happens)
                 if self.any.ivy && *how == How::Destroy && c.src.id != 0 && matches!(to, Sel::Target(_)) && !self.is_human(me) && self.force.is_none() {
                     if let Some(i) = self.only_solid(to, c) {
                         say!(self, "    {} ({}) is indestructible", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -4800,7 +4800,7 @@ impl Game {
                 };
                 let to = self.idx(c.src.id).and_then(|i| self.bf[i].attacking);
                 let new = self.next_id;
-                // --- brother (a kicked Rite of Replication for a dozen Golems; gone by now: as it last was)
+                // --- xyris and ivy (a kicked Rite of Replication for a dozen Golems; gone by now: as it last was)
                 let n = if self.any.ivy { n.min(150 - self.bf.iter().filter(|m| m.ctrl == me).count() as i32).max(0) } else { n };
                 if self.any.ivy && matches!(of, Sel::It) && self.idx(c.it.id).is_none() { self.copy_gone(&c.it, me, n) }
                 for id in ids { self.copy_token(id, me, n, *haste, if *attacking { to } else { None }, *until) }
@@ -5567,7 +5567,7 @@ impl Game {
             }
             Fx::AddAny { n } => {
                 let n = self.num(n, c);
-                // --- brother
+                // --- xyris and ivy
                 if n == 1 { return self.one_mana(me, c.src.card) }
                 let mask = self.deck(me).colors;
                 if n > 0 { say!(self, "    adds {n} mana of any colour") }
@@ -5796,7 +5796,7 @@ impl Game {
             | Fx::Bury { .. } | Fx::PartCards | Fx::SacrificeStrongest | Fx::DiscardOrBleed { .. } | Fx::SyphonHands | Fx::Rouse | Fx::SwipeFrom { .. } | Fx::ChooseTwo { .. } => self.apply_magar(fx, c),
             // --- xyris
             Fx::WheelAll { .. } | Fx::HandUnder { .. } | Fx::Miracle | Fx::AimTrick { .. } | Fx::Freeze { .. } | Fx::BreakStandstill { .. } | Fx::TwoSlip | Fx::ReturnHusk | Fx::Fuel { .. } => self.apply_xyris(fx, c),
-            // --- brother
+            // --- xyris and ivy
             Fx::Churn { .. } | Fx::TheyDrawLater => self.apply_xyris(fx, c),
             Fx::Twist | Fx::Insight | Fx::Fist | Fx::PayDraw | Fx::EchoHall | Fx::CopyUncast => self.apply_ivy(fx, c),
             // --- alena
@@ -5968,7 +5968,7 @@ impl Game {
     /// Reconfigure: with mana, or with energy if the mana isn't there.
     fn equip_cost(&self, p: u8, q: &Equip, t: u32) -> Cost {
         if let Some(k) = q.legend { if self.idx(t).is_some_and(|j| self.is_legend(&self.bf[j])) { return k } }
-        // --- brother
+        // --- xyris and ivy
         let less = if self.any.ivy { self.strong_backs(p, t) } else { 0 };
         if less > 0 { return Cost { g: (q.cost.g as i32 - less).max(0) as u8, ..q.cost } }
         q.reconfigure.filter(|_| !self.can_pay(p, &q.cost, None, 0)).unwrap_or(q.cost)
@@ -6089,7 +6089,7 @@ impl Game {
     pub fn act(&mut self, p: u8, a: Action) {
         self.aims_anew();
         match a {
-            // --- brother
+            // --- xyris and ivy
             Action::At(f, MUTATE, t) => return self.cast_mutate(p, f, t),
             Action::At(f, x, t) => { (self.aim, self.aimed) = (Some(t), true); return self.act(p, Action::Cast(f, x)) }
             Action::Hasten(k, id) => self.hasten(p, k, id),
@@ -6269,7 +6269,7 @@ impl Game {
                 let cost = self.act_cost(p, ab, v, x);
                 let had = self.pl[p as usize].energy;
                 self.keep.set(if ab.sac_f.is_some() && !ab.cost.ex { x.max(0) as u32 } else { 0 });
-                // --- brother (Hall of Echoes attacks this turn: it pays for itself only if it must)
+                // --- xyris and ivy (Hall of Echoes attacks this turn: it pays for itself only if it must)
                 let rests = matches!(ab.fx.first(), Some(Fx::EchoHall)) && self.can_pay(p, &cost, Some(&v), id);
                 self.pay(p, &cost, Some(&v), if ab.uses_source() || rests { id } else if ab.sac_f.is_some() && !ab.cost.ex { alexios::spare(x as u32) } else { 0 });
                 self.keep.set(0);
@@ -6301,7 +6301,7 @@ impl Game {
                 if ab.sac { if let Some(i) = self.idx(id) { self.leave(i, How::Sacrifice) } }
                 // --- blocks
                 if ab.exile_self { if let Some(i) = self.idx(id) { self.leave(i, How::Exile) } }
-                // --- brother
+                // --- xyris and ivy
                 if self.any.ivy && self.quashed(p, &ab.fx, &c) { return self.settle() }
                 // --- axonil
                 self.bendable = self.any.burn;
@@ -6767,7 +6767,7 @@ impl Game {
             m.shield = 0;
             // (a merged permanent has no `orig` of its own: what its number stands for may be more than the database has)
             if !m.stays && !m.turned { if let Some(o) = m.orig.filter(|&o| self.db.cards.get(o as usize).is_none_or(|c| c.back != Some(m.card))) { (m.card, m.orig) = (o, None) } }
-            // --- brother
+            // --- xyris and ivy
             (m.fist, m.twist, m.insight) = (false, false, 0);
             if std::mem::take(&mut m.echoing) { (m.common, m.imprint) = (false, None) }
             (m.tprot, m.tsafe, m.brief, m.robot, m.tshun, m.ttoxic) = (0, 0, 0, false, 0, 0);
@@ -6780,7 +6780,7 @@ impl Game {
             (m.ticks, m.shy) = (0, 0);
             // (a double-faced card stays the land it was played as)
         }
-        // --- brother
+        // --- xyris and ivy
         for q in &mut self.pl { q.many_legends = false }
         self.claims_end(|c| c.1);
         self.settle();
@@ -7132,7 +7132,7 @@ impl Game {
                 self.emit_n(Ev::Hit, *v, *q, n);
                 // --- vren
                 if self.any.ring { self.ring_event(v, Ev::HitSelf, *q, n) }
-                // --- brother
+                // --- xyris and ivy
                 if self.any.ivy { self.insight(v, n) }
             }
             for q in 0..self.pl.len() as u8 { self.emit_batch(&hits, q, Ev::HitAny) }

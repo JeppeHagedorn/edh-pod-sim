@@ -10,7 +10,7 @@ fn db() -> &'static Db {
     let side = include_str!("vren_side.json");
     // --- hermes (the same)
     let gone = include_str!("hermes_cuts.json");
-    // --- brother (the list of Xyris that was twelve cards short)
+    // --- xyris and ivy (the list of Xyris that was twelve cards short)
     let before = include_str!("xyris_before.json");
     let ivy_side = include_str!("ivy_side.json");
     D.get_or_init(|| Db::load_with(".", &["ghalta", "giada", "gisa", "lathliss", "sai", "zaffai", "borg", "satya", "gornog", "hermes", "wort", "sidisi", "brago", "hapatra", "alexios", "lightpaws", "shigeki", "xyris", "loki", "magar", "irenicus", "alena", "kastral", "vren", "sephiroth", "axonil", "ivy"].map(String::from), vec![("cuts".into(), cuts.into()), ("vren_side".into(), side.into()), ("hermes_cuts".into(), gone.into()), ("xyris_before".into(), before.into()), ("ivy_side".into(), ivy_side.into()), ("board".into(), include_str!("axonil_board.json").into())]).unwrap())
@@ -175,6 +175,6 @@ mod axonil_bends;
 mod axonil_taxes;
 mod axonil_meets;
 mod added;
-// --- brother
+// --- xyris and ivy
 mod ivy;
 mod ivy_meets;

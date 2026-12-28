@@ -603,7 +603,7 @@
   - WebAssembly against the command line, 480 games: 3 end otherwise, from choices that are worth the same but for the rounding (first difference in each: which creature gets the Equipment or is cast first). Pods of older decks have as many.
   - `tools/images.py`: Scryfall answers 429 when asked too fast; it waits a minute and goes on.
   - 60 random pods with one of the two or both x 40 games: no crash, none that hangs.
-- Xyris, complete (29.8 +- 2.4% in 200 random pods x 10 games, before the critics 30.3 on other seeds; `src/xyris.rs`, the lines after "--- brother"; before, 12 of its cards were missing; the cards that are gone are tested through `src/tests/xyris_before.json`):
+- Xyris, complete (29.8 +- 2.4% in 200 random pods x 10 games, before the critics 30.3 on other seeds; `src/xyris.rs`, the lines after "--- xyris and ivy"; before, 12 of its cards were missing; the cards that are gone are tested through `src/tests/xyris_before.json`):
   - `wheel_waits` (the owner's word: no wheel before Xyris is there): a deck whose commander `gorges` keeps wheels, Burning Inquiry, the Archivist, the Bell and Geier Reach until he is on the battlefield, miracles too, and Forced Fruition. Unless
     the wheel kills an opponent (`wheel_kills`: Razorkin Needlehead, Scrawling Crawler, Cool but Rude), or from round 5 on two mana or more are missing and no land is in hand (`comes_late`). A person may do it all the same; the hint waits.
     Paired, 95%, against wheeling whenever the score likes it: +1.8 +- 1.5 points (1,000 games), fresh +0.5 +- 1.4 (1,200). The exception for a commander who can't come: 2 games won, none lost of 870; kept because waiting is senseless then.

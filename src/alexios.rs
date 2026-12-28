@@ -279,7 +279,7 @@ impl Game {
         self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: aim, warned: false });
         let countered = self.countered(p, h, 0);
         self.on_cast(v, p, 0, unpaid);
-        // --- brother
+        // --- xyris and ivy
         let echo = if self.any.ivy { self.on_aim(p) } else { None };
         self.own_window(p, true, !countered, false);
         self.settle();

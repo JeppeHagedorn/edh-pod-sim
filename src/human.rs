@@ -1060,7 +1060,7 @@ impl Game {
         self.made_mana(false);
         if let Some(h) = &mut self.human { h.moved.clear() }
         while let Some(a) = self.human_act(p, when, "", None, |g| g.main_acts(p), |g, acts| {
-            // --- brother
+            // --- xyris and ivy
             let line = if g.any.feast { g.beacon_line(p) } else { None };
             // --- axonil
             let land = |g: &Game| g.pick_land(p).map(|f| g.heat_first(p, f).filter(|h| acts.iter().any(|a| a == h || a.cast().zip(h.cast()).is_some_and(|(x, y)| x.0 == y.0))).unwrap_or(Action::Land(f)));
@@ -1096,11 +1096,11 @@ impl Game {
         self.keep_for_loop(p, &mut acts);
         self.no_idle_gift(p, &mut acts);
         self.sash_stays_free(p, &mut acts);
-        // --- brother
+        // --- xyris and ivy
         if self.any.feast { acts.retain(|&a| !self.waits_for_lead(p, a)) }
         // (an Equipment that costs nothing to move could go to and fro for ever)
         if let Some(h) = &self.human { acts.retain(|a| !matches!(a, Action::Equip(e, _) if h.moved.iter().filter(|x| *x == e).count() >= 3)) }
-        // --- brother
+        // --- xyris and ivy
         let guide = if self.any.feast { self.guide_line(p) } else { None };
         if acts.is_empty() { return guide.map(|g| g.1) }
         // --- vren
@@ -1112,7 +1112,7 @@ impl Game {
         let all = if burns { self.main_acts(p) } else { vec![] };
         let offered = |acts: &[Action], a: Action| acts.iter().copied().find(|&b| b == a || a.cast().zip(b.cast()).is_some_and(|(x, y)| x.0 == y.0 && self.from_card(p, x.0).is_some_and(|c| !self.def(c).r.has_choice() && self.def(c).r.kicker.is_none())));
         if burns { if let Some(a) = self.awaken(p).and_then(|a| offered(&all, a)) { return Some(a) } }
-        // --- brother
+        // --- xyris and ivy
         if self.any.feast { if let Some(a) = self.kill_line(p).filter(|a| acts.contains(a)) { return Some(a) } }
         let mut r = self.ranked(p, acts);
         while r.first().is_some_and(|x| x.0 > 0.05 && self.keep_for_later(p, x.0, x.1)) { r.remove(0); }
@@ -1128,7 +1128,7 @@ impl Game {
             if let Some(a) = self.fury(p, &r).and_then(|a| offered(&all, a)) { return Some(a) }
         }
         let a = r.first().filter(|r| r.0 > 0.05).map(|x| x.1).filter(|&a| !self.attack_first(p, a)).unwrap_or(Action::Pass);
-        // --- brother
+        // --- xyris and ivy
         if self.any.ivy { if let Some(a) = self.freed_first(p, &r) { return Some(a) } }
         if let Some(g) = guide.filter(|g| r.first().is_none_or(|x| g.0 > x.0)) { return Some(g.1) }
         let a = if self.any.feast { self.wheel_last(p, a, &r).unwrap_or(a) } else { a };

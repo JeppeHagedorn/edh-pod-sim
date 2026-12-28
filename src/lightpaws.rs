@@ -74,7 +74,7 @@ impl Game {
     /// May this Aura be attached to permanent j (targeting aside)?
     pub fn wearable(&self, q: &Equip, j: usize, p: u8) -> bool {
         let m = &self.bf[j];
-        // (--- brother: Wild Growth and Utopia Sprawl, whose target may be chosen before they resolve)
+        // (--- xyris and ivy: Wild Growth and Utopia Sprawl, whose target may be chosen before they resolve)
         let ground = m.types & LAND != 0 && q.aura.as_ref().unwrap().0.iter().all(|f| f.types & LAND != 0 || f.sub == self.db.forest);
         (m.types & CREATURE != 0 || q.moon || q.land || q.gild || q.any || ground) && self.fits_at(q.aura.as_ref().unwrap(), j, p, 0) && !self.guarded(j, q.colors, ENCHANTMENT)
             && (!q.needs_aura || self.other_aura(m.id, 0))

@@ -314,7 +314,7 @@ impl Game {
     }
     pub(super) fn draw_later(&mut self) {
         for p in std::mem::take(&mut self.draws) {
-            // --- brother
+            // --- xyris and ivy
             if p & xyris::UP_TO_TWO != 0 { self.draw_two(p & !xyris::UP_TO_TWO); continue }
             if self.pl[p as usize].alive { self.draw(p, 1) }
         }
@@ -496,7 +496,7 @@ impl Game {
         if r.strips && self.ending && !self.lacks_land(p) { return false }
         if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
         if r.snatch.is_some() && !self.snatcher_time(p, instant) { return false }
-        // --- brother
+        // --- xyris and ivy
         if self.any.feast && (self.wheel_waits(p, &r.spell) || self.feast_waits(p, c)) { return false }
         if let Some(k) = &r.wait { if !self.cond(k, &self.ctx(p, self.card_view(c, p))) { return false } }
         true
