@@ -462,6 +462,18 @@ fn the_one_ring() {
     assert_eq!(t.life(0), 35);
 }
 
+#[test]
+fn the_pilot_stops_drawing_before_the_ring_kills_it() {
+    for (life, draws) in [(40, true), (8, false)] {
+        let mut t = start();
+        on(&mut t, 0, "The One Ring");
+        t.0.bf[0].charge = 2;
+        t.0.pl[0].life = life;
+        t.0.finish_turn();
+        assert_eq!(said(&t, "activate The One Ring"), draws, "{:?}", t.0.log);
+    }
+}
+
 // ---- mana
 #[test]
 fn added_land_types_make_their_mana() {

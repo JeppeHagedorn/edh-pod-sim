@@ -787,5 +787,6 @@
     Whether no mana was spent is known before anybody answers (`freeloads`), in trials too: the pilot sees Boromir.
   - `Fx::Retarget` works for every deck at such a table (`bends`), abilities included. `Fx::Tax` takes what else waits for the same player along: seven cards drawn are one question.
   - Silence and Ranger-Captain of Eos wait for `hush_first` (a combo or an attack that wins, while somebody could answer) and `hush_upkeep`.
-  - Read in 100 games of random pasted decks with 24 of the cards each: every card is used; a Pact for a three-drop, protection against a -1/-1 counter and Teferi's Protection for a single creature came up and are repaired. Not measured: what the cards win.
+  - The One Ring: `toll` is the next upkeep, `staples_value` the two after it, and `DOOMED` keeps a pilot from drawing once three rounds of its counters would kill. It still died of the Ring in 9 of 60 games (mostly after attacks had brought it low); the weight isn't measured.
+  - Read in 100 games of random pasted decks with 24 of the cards each (1,500 more without a crash): every card is used, The World Tree only in tests; a Pact for a three-drop, protection against a -1/-1 counter and Teferi's Protection for a single creature came up and are repaired. Not measured: what the cards win.
   - Converter (`tools/forge_staples.py`): other costs, `bans`, added basic land types: 31 cards more. The clause "X = 1 is the other cost" excludes kickers, modes and chapters.

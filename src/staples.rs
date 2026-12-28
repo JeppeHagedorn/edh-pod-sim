@@ -11,6 +11,8 @@ const DEAR: f32 = 4.0;
 const PITCHED: f32 = 2.0;
 /// The same for a Pact, which takes most of the next turn's mana.
 const OWED: f32 = 5.0;
+/// The One Ring kills its player within three rounds.
+const DOOMED: f32 = 14.0;
 /// A spell from this mana value on is made safe first, if somebody could counter it.
 const BIG_SPELL: i32 = 4;
 static PERCH: Fx = Fx::Perch;
@@ -174,9 +176,17 @@ impl Game {
             if some == 0 { 0 } else { a.count.as_ref().map_or(a.n, |k| a.n * self.num(k, &self.ctx(p, self.view(i)))) }
         }).max().unwrap_or(0))
     }
-    /// What `own` counts besides: a Mana Vault that is ready (three mana for once, and it doesn't hurt).
+    /// What `own` counts besides: a Mana Vault that is ready (three mana for once, and it doesn't hurt), and what The One Ring will cost in the rounds after the
+    /// next one (`toll` is that): its counters stay.
     pub(crate) fn staples_value(&self, p: u8) -> f32 {
-        self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && !m.blank && m.kw & CANT_UNTAP != 0 && m.types & CREATURE == 0 && self.def(m.card).odd).count() as f32
+        let life = self.pl[p as usize].life;
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank && m.types & CREATURE == 0).map(|m| {
+            let d = self.def(m.card);
+            let ready = d.odd && !m.tapped && m.kw & CANT_UNTAP != 0;
+            let burden = if matches!(d.r.toll, Some(Num::Charge)) { m.charge } else { 0 };
+            let v = |n: i32| crate::pilot::life_value(life - n * burden);
+            ready as i32 as f32 - if burden > 0 { 0.7 * (v(1) - v(2)) + 0.5 * (v(2) - v(3)) + if 3 * burden >= life && burden < life { DOOMED } else { 0.0 } } else { 0.0 }
+        }).sum()
     }
     /// Its mana cost is {0} or {1} (a card without a mana cost has none).
     pub(super) fn costs_little(&self, card: CardId) -> bool {
