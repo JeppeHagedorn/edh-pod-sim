@@ -149,3 +149,19 @@ fn mana_for_angels_pays_for_the_angel_after_the_attack() {
     t.cast(0);
     assert!(!t.0.bf[t.0.idx(g).unwrap()].tapped);
 }
+#[test]
+fn a_goaded_alexios_may_attack_a_planeswalker_of_his_owner() {
+    // seed 1008 with random answers: only his owner is left, and has one
+    let mut t = of("alexios", "Mountain", 0);
+    for p in [2, 3] { t.0.pl[p].alive = false }
+    let a = t.0.enter(t.c(ALEXIOS), 1, 0, 1, false, false, None);
+    let j = t.put(1, "Karn, the Great Creator", 1);
+    t.0.drop_triggers();
+    let i = t.0.idx(a).unwrap();
+    (t.0.bf[i].sick, t.0.bf[i].goaded) = (false, 2);
+    let k = t.0.idx(j).unwrap();
+    t.0.bf[k].charge = 3;
+    t.0.refresh();
+    let m = &t.0.bf[t.0.idx(a).unwrap()];
+    assert_eq!(t.0.attack_targets(m), [crate::human::WALKER + j]);
+}

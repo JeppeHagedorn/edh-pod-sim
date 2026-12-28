@@ -587,4 +587,5 @@
   - `narrow_first`, `pays_after_attack`: mana for some spells only (Giada's) goes first; a creature's after the attack, and only if the lands then pay for something more. No difference in wins: +0.3 +- 0.9 (2,400), -0.3 +- 0.7 on fresh
     seeds (4,000). Holding the Angel back whenever Giada would be tapped for it before her attack: no better (+0.3 +- 1.5).
   - All of it against the engine before, 5,000 games in 250 random pods: another winner in 350, Alexios +2.4 +- 1.7. Alena (-1.1 +- 0.9 there) and Kastral (-1.2 +- 1.8) on fresh seeds: -0.3 +- 0.6 (2,000) and +1.1 +- 0.8 (3,000).
+  - A goaded Alexios with only his owner left may attack a planeswalker of theirs (`attack_targets`; a person's attack stopped the game there: gornog, seed 1008 of `many_seats`).
   - Open, and older than these changes: alena,shigeki,irenicus,sai, seed 93006080, is not over after minutes.
