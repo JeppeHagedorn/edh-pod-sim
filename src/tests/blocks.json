@@ -105,6 +105,20 @@
    "toughness": "5",
    "text": "Flying (This creature can't be blocked except by creatures with flying or reach.)\n{R}: Shivan Dragon gets +1/+0 until end of turn."
   },
+  "Screeching Bat": {
+   "cost": "{2}{B}",
+   "type": "Creature — Bat",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nAt the beginning of your upkeep, you may pay {2}{B}{B}. If you do, transform Screeching Bat."
+  },
+  "Enduring Scalelord": {
+   "cost": "{4}{G}{W}",
+   "type": "Creature — Dragon",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying\nWhenever one or more +1/+1 counters are put on another creature you control, you may put a +1/+1 counter on Enduring Scalelord."
+  },
   "Sidar Jabari of Zhalfir": {
    "cost": "{1}{W}{U}{B}",
    "type": "Legendary Creature — Human Knight",
@@ -411,6 +425,27 @@
    "pt": [
     1,
     1
+   ],
+   "colors": "B"
+  },
+  "Stalking Vampire": {
+   "type": "Creature — Vampire",
+   "pt": [
+    5,
+    5
+   ],
+   "cost": "{3}",
+   "trig": [
+    {
+     "on": "upkeep",
+     "pay": "{2}{B}{B}",
+     "do": [
+      {
+       "do": "turn_into",
+       "name": "Screeching Bat"
+      }
+     ]
+    }
    ],
    "colors": "B"
   },
@@ -916,6 +951,38 @@
       {
        "do": "pump",
        "p": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Screeching Bat": {
+   "trig": [
+    {
+     "on": "upkeep",
+     "pay": "{2}{B}{B}",
+     "do": [
+      {
+       "do": "turn_into",
+       "name": "Stalking Vampire"
+      }
+     ]
+    }
+   ]
+  },
+  "Enduring Scalelord": {
+   "trig": [
+    {
+     "on": "counters_put",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "counters"
+        }
+       ]
       }
      ]
     }
@@ -1821,6 +1888,8 @@
    "Vampire Nighthawk": 1,
    "The Ur-Dragon": 1,
    "Shivan Dragon": 1,
+   "Screeching Bat": 1,
+   "Enduring Scalelord": 1,
    "Sidar Jabari of Zhalfir": 1,
    "White Knight": 1,
    "Merfolk Branchwalker": 1,

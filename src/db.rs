@@ -3632,7 +3632,8 @@ impl Db {
             fxs.push(&c.r.cycle_do);
             fxs.extend(c.r.spree.iter().map(|m| &m.fx));
             fxs.extend(&c.r.pick_one);
-            check_tokens(&db, &c.name, fxs)?;
+            // (a face that turns back into its card is always here, the card only with its deck)
+            check_tokens(&db, &c.name, fxs).or_else(|e| if c.token && map.cards.keys().any(|n| e.ends_with(&format!("no token '{n}'"))) { Ok(()) } else { Err(e) })?;
         }
         for (slug, d) in files {
             let mut cards = vec![];

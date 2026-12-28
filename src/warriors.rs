@@ -314,6 +314,10 @@ impl Game {
                 go(self, k);
             }
             Fx::May { fx } => {
+                // --- blocks
+                // (two Enduring Scalelords: each time is tried out with all that follow; so on a copy the loop ends some time)
+                self.mays += 1;
+                if self.depth > 0 && self.mays > 40 { return }
                 let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
                 let go = |g: &mut Game, k: usize| if k == 0 { g.run(fx, &mut Ctx { ctrl: me, src, it, that, x, n, used: vec![], counting: false }) };
                 let title = self.titled(me, || format!("You may: {}. Do it?", self.words_on(fx, &c.src, &c.it)));

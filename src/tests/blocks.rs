@@ -3,19 +3,23 @@ use crate::db::*;
 use crate::game::*;
 use std::sync::OnceLock;
 
+/// With the decks of these tests, or without any of their cards.
+fn load(ours: bool) -> Db {
+    let read = |p: &str| std::fs::read_to_string(p).unwrap();
+    let mine: serde_json::Value = serde_json::from_str(include_str!("blocks.json")).unwrap();
+    let mut oracle: serde_json::Value = serde_json::from_str(&read("data/oracle.json")).unwrap();
+    for (k, v) in mine["oracle"].as_object().unwrap() { oracle[k] = v.clone() }
+    let mut maps: Vec<(String, String)> = std::fs::read_dir("data/cards").unwrap().map(|e| e.unwrap().path().to_str().unwrap().to_string()).filter(|p| p.ends_with(".json")).map(|p| (p.clone(), read(&p))).collect();
+    maps.push(("blocks".into(), serde_json::json!({ "tokens": mine["tokens"], "cards": mine["cards"] }).to_string()));
+    maps.sort();
+    let others = [("lathliss".to_string(), read("data/decks/lathliss.json"))];
+    if !ours { return Db::build(&oracle.to_string(), &maps, &others).unwrap() }
+    Db::build(&oracle.to_string(), &maps, &[("blocks".into(), mine["deck"].to_string()), ("lathliss".into(), read("data/decks/lathliss.json")), ("ur".into(), serde_json::json!({ "name": "ur", "commander": "The Ur-Dragon", "tribe": "", "cards": { "Mountain": 98, "Shivan Dragon": 1 } }).to_string()),
+        ("knights".into(), serde_json::json!({ "name": "knights", "commander": "Sidar Jabari of Zhalfir", "tribe": "", "cards": { "Plains": 98, "White Knight": 1 } }).to_string())]).unwrap()
+}
 fn db() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
-    D.get_or_init(|| {
-        let read = |p: &str| std::fs::read_to_string(p).unwrap();
-        let mine: serde_json::Value = serde_json::from_str(include_str!("blocks.json")).unwrap();
-        let mut oracle: serde_json::Value = serde_json::from_str(&read("data/oracle.json")).unwrap();
-        for (k, v) in mine["oracle"].as_object().unwrap() { oracle[k] = v.clone() }
-        let mut maps: Vec<(String, String)> = std::fs::read_dir("data/cards").unwrap().map(|e| e.unwrap().path().to_str().unwrap().to_string()).filter(|p| p.ends_with(".json")).map(|p| (p.clone(), read(&p))).collect();
-        maps.push(("blocks".into(), serde_json::json!({ "tokens": mine["tokens"], "cards": mine["cards"] }).to_string()));
-        maps.sort();
-        Db::build(&oracle.to_string(), &maps, &[("blocks".into(), mine["deck"].to_string()), ("lathliss".into(), read("data/decks/lathliss.json")), ("ur".into(), serde_json::json!({ "name": "ur", "commander": "The Ur-Dragon", "tribe": "", "cards": { "Mountain": 98, "Shivan Dragon": 1 } }).to_string()),
-            ("knights".into(), serde_json::json!({ "name": "knights", "commander": "Sidar Jabari of Zhalfir", "tribe": "", "cards": { "Plains": 98, "White Knight": 1 } }).to_string())]).unwrap()
-    })
+    D.get_or_init(|| load(true))
 }
 static SET: Settings = Settings { focus: 1.5, max_turns: 200 };
 struct B(Game);
@@ -215,6 +219,22 @@ fn less_for_others_from_the_command_zone() {
     assert!(t.0.legal(0, c), "one less");
     t.0.pl[0].cmd_zone = false;
     assert!(!t.0.legal(0, c), "not from anywhere else");
+}
+#[test]
+fn a_face_that_turns_back_needs_its_card_only_in_play() {
+    // the other face is among the tokens, which every pod has; its card isn't
+    let d = load(false);
+    assert!(d.index.contains_key("Stalking Vampire") && !d.index.contains_key("Screeching Bat"));
+    assert!(db().index.contains_key("Screeching Bat"));
+}
+#[test]
+fn a_loop_of_choices_ends() {
+    let mut t = B::new();
+    let (a, b) = (t.put(0, "Enduring Scalelord"), t.put(0, "Enduring Scalelord"));
+    let i = t.0.idx(a).unwrap();
+    t.0.add_counters(i, 1);
+    t.0.settle();
+    assert!(t.at(a).counters > 40 && t.at(b).counters > 40, "it goes on as long as it is allowed to: {} {}", t.at(a).counters, t.at(b).counters);
 }
 #[test]
 fn an_attack_is_seen_from_the_command_zone_once() {

@@ -573,6 +573,7 @@ class Forge:
         cols = "".join(COLORS[x] for x in c.head.get("Colors", "").replace(" ", "").split(",") if x in COLORS)
         if cols: t["colors"] = "".join(x for x in "WUBRG" if x in cols)
         t |= {k: v for k, v in e.items() if k not in ("value", "play")}
+        if isinstance(t.get("pt"), str): raise Refuse("token", f"{script}: its size varies")
         bare = lambda d: json.dumps({k: v for k, v in sorted(d.items()) if k not in ("value", "play", "note") and v not in ("", [])}, sort_keys=True)
         # (Food and Clues cost {T} only where the token says so)
         for n, d in [*self.have.items(), *self.new.items()]:
@@ -679,6 +680,8 @@ class Forge:
         return e, c.facts()
     def add_half(self, name, d):
         d = {k: v for k, v in d.items() if k not in ("play",)}
+        # (what isn't a card of its own has a size in two numbers)
+        if isinstance(d.get("pt"), str): raise Refuse("double-faced card", "a face whose size varies")
         if name in self.have or name in self.new and self.new[name] != d: raise Refuse("double-faced card", f"another {name}")
         self.new[name] = d
 

@@ -61,8 +61,8 @@ fn the_queen_assimilates_from_the_library() {
     assert_eq!((m.ctrl, m.counters, t.pt(s)), (0, 1, (7, 7)));
     assert_ne!((m.types & ARTIFACT, m.owner), (0, 0));
     // a Borg and no Dragon any more
-    let f = |s: &str| Filter::try_from(s.to_string()).unwrap();
-    assert_eq!((t.0.count(&f("Borg you"), 0, 0), t.0.count(&f("Dragon"), 0, 0)), (2, 0));
+    let of = |s: &str| t.0.bf.iter().filter(|m| m.subs & db().sub_bit(s) != 0).count();
+    assert_eq!((of("Borg"), of("Dragon")), (2, 0));
     // the skipped cards are at the bottom
     let o = m.owner as usize;
     assert_eq!((t.0.pl[o].library.len(), t.0.pl[o].library[2]), (3, t.c("Mountain")));

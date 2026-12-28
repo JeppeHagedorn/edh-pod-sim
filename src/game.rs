@@ -878,6 +878,9 @@ pub struct Game {
     // --- loki
     /// the next cast's target was chosen with it (`Action::At`)
     aimed: bool,
+    // --- blocks
+    /// how many "you may" have come up since triggers began to resolve
+    mays: u32,
     /// the spell that resolves and its only target
     lone: Option<(CardId, u32)>,
     /// opponents answer only with what takes the target away
@@ -1178,7 +1181,7 @@ impl Game {
             // --- xyris
             step_draw: None, wondrous: false, husk_now: false, aim_sel: None,
             // --- loki
-            aimed: false, lone: None, snatch: false, burnt: vec![], parted: None, hitting: false,
+            aimed: false, mays: 0, lone: None, snatch: false, burnt: vec![], parted: None, hitting: false,
             // --- magar
             searched: (0, 0), tried: 0, deaths: 0, tossed: None, buries: false,
             // --- irenicus
@@ -1205,7 +1208,7 @@ impl Game {
         Game {
             now: self.now, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, hues: self.hues,
             fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, held: None, astray: self.astray, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
-            aimed: false, lone: self.lone, snatch: false, burnt: vec![], parted: None, hitting: self.hitting,
+            aimed: false, mays: self.mays, lone: self.lone, snatch: false, burnt: vec![], parted: None, hitting: self.hitting,
             assimilating: false,
             db: self.db, any: self.any, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
@@ -3313,6 +3316,7 @@ impl Game {
     /// State-based actions and triggers until nothing is left to do.
     pub fn settle(&mut self) {
         let mut n = 0;
+        if self.depth == 0 { self.mays = 0 }
         let (own, mut last, mut asked) = (self.between.take(), None, 0);
         loop {
             self.refresh();

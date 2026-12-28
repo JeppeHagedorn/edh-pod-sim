@@ -58,6 +58,9 @@ SCRIPTS = {
     "Test If You Do": "ManaCost:no cost\nTypes:Land\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ A\nSVar:A:DB$ Sacrifice | RememberSacrificed$ True | SubAbility$ B\n"
                       "SVar:B:DB$ ImmediateTrigger | ConditionDefined$ Remembered | ConditionPresent$ Card | Execute$ C | SubAbility$ D\nSVar:C:DB$ GainLife | Defined$ You | LifeAmount$ 1\nSVar:D:DB$ Cleanup | ClearRemembered$ True\nA:AB$ Mana | Cost$ T | Produced$ C\nOracle:When this land enters, sacrifice it. When you do, you gain 1 life.\\n{T}: Add {C}.",
     "Test Front": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nA:AB$ SetState | Cost$ 5 G | Defined$ Self | Mode$ Transform\nAlternateMode:DoubleFaced\nOracle:{5}{G}: Transform this creature.\n\nALTERNATE\n\nName:Test Back\nManaCost:no cost\nColors:green\nTypes:Creature Bear\nPT:4/4\nOracle:",
+    "Test Grower": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nA:AB$ SetState | Cost$ 5 G | Defined$ Self | Mode$ Transform\nAlternateMode:DoubleFaced\nOracle:{5}{G}: Transform this creature.\n\nALTERNATE\n\nName:Test Grown\nManaCost:no cost\nColors:green\nTypes:Creature Bear\nPT:*/*\nS:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X\nSVar:X:Count$Valid Creature.YouCtrl\nOracle:Power and toughness each equal to the number of creatures you control.",
+    "Test Birds": "ManaCost:2 U\nTypes:Creature Bear\nPT:1/2\nA:AB$ Draw | Cost$ T tapXType<2/Bear>\nOracle:{T}, Tap two untapped Bears you control: Draw a card.",
+    "Test Codex": "ManaCost:2\nTypes:Artifact\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ P\nSVar:P:DB$ PutCounter | Defined$ Self | CounterType$ PAGE | CounterNum$ 1\nA:AB$ Draw | Cost$ 4 T Sac<1/CARDNAME> | NumCards$ X\nSVar:X:Count$CardCounters.PAGE\nOracle:At the beginning of your upkeep, put a page counter on this artifact.\\n{4}, {T}, Sacrifice this artifact: Draw a card for each page counter on this artifact.",
     "Test Altisaur": "ManaCost:4 W\nTypes:Creature Bear\nPT:3/4\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidTarget$ Creature.Other+YouCtrl | ReplaceWith$ M | PreventionEffect$ True\nSVar:M:DB$ ReplaceDamage | Amount$ X\nSVar:X:ReplaceCount$DamageAmount/Minus.1\nOracle:Prevent all but 1 of that damage.",
     "Test Snake": "ManaCost:1 G U\nTypes:Creature Bear\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ C\nSVar:C:DB$ Counter | ValidTgts$ Card | TargetType$ Spell\nOracle:When this creature enters, counter target spell.",
     # the script forgets the {T} that the card's text has
@@ -136,6 +139,9 @@ class Convert(unittest.TestCase):
         e = self.entry("Test Front")
         self.assertEqual(e["act"][0]["do"], [{"do": "turn_into", "name": "Test Back"}])
         self.assertEqual(self.forge.new["Test Back"], {"type": "Creature — Bear", "pt": [4, 4], "cost": "{2}", "colors": "G"})
+    def test_other_face_of_a_size_that_varies(self): self.refused("Test Grower", "double-faced card")
+    def test_tapping_others_with_itself_tapped(self): self.assertEqual(self.entry("Test Birds")["act"][0]["tap_f"], {"f": "Bear other", "n": 2})
+    def test_counters_of_what_is_gone(self): self.assertEqual(self.entry("Test Codex")["act"][0]["do"], [{"do": "draw", "n": "src.charge"}])
     def test_prevented_damage(self): self.assertEqual(self.entry("Test Altisaur")["damage"], [{"most": 1, "to": "creature other you"}])
     def test_counterspell_on_a_creature(self): self.refused("Test Snake", "counter from a trigger")
     def test_script_against_text(self): self.refused("Test Misprint", "script and text differ")
