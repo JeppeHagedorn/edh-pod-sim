@@ -3,10 +3,10 @@ const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [..
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem("podsim." + k)) ?? d; } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem("podsim." + k, JSON.stringify(v)); } catch { /* private window */ } },
+  set: (k, v) => { try { localStorage.setItem("podsim." + k, JSON.stringify(v)); return true; } catch { return false; /* private window, or full */ } },
 };
 const COLOR = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
-let site, BR = {}, cards, oracle = {}, pool = [], D = {}, Seat;
+let site, BR = {}, cards, oracle = {}, pool = [], D = {}, Seat, Added;
 // Browsers keep the page for ten minutes: every file carries the build's version, and an old page loads the new one.
 const V = new URL(import.meta.url).search;
 fetch("version.txt", { cache: "no-store" }).then((r) => r.ok ? r.text() : "").then((v) => {
@@ -15,12 +15,14 @@ fetch("version.txt", { cache: "no-store" }).then((r) => r.ok ? r.text() : "").th
 let pod = store.get("pod", null), seed = 1, G = null;
 
 // ---- engine
+let broken = 0;
 class Engine {
-  constructor(boot) { this.boot = boot; this.n = 0; this.pace = 500; this.start(); }
+  constructor(boot) { this.boot = boot; this.n = 0; this.pace = 500; this.ups = []; this.start(); }
   start() {
     this.w = new Worker("worker.js" + V); this.wait = new Map(); this.slow = false;
     this.w.onmessage = ({ data }) => { const p = this.wait.get(data.id); this.wait.delete(data.id); data.err ? p[1](new Error(data.err)) : p[0](data.out); };
     this.ready = this.send({ boot: this.boot });
+    this.ready.then((r) => this.ups.splice(0).forEach(([ok]) => ok(r)), (e) => this.ups.splice(0).forEach(([, no]) => no(e)));
   }
   send(m) { return new Promise((a, b) => { this.wait.set(++this.n, [a, b]); this.w.postMessage({ id: this.n, ...m }); }); }
   ask(req) { return this.send({ req }); }
@@ -28,11 +30,19 @@ class Engine {
   batch(most) { return Math.max(1, Math.min(most, Math.round(500 / this.pace))); }
   async sim(req) {
     const t = performance.now(); this.slow = !!req.mc || this.pace * req.n > 1500;
-    const r = await this.ask({ sim: req }); this.slow = false;
+    let r; try { r = await this.ask({ sim: req }); } catch (e) {
+      // a game that the engine can't finish is left out (converted cards that nobody has tried together); many of them are an error
+      if (req.n === 1) { if (++broken > 40) throw e; return { games: [] }; }
+      const games = []; for (let k = 0; k < req.n; k++) games.push(...(await this.sim({ ...req, seed: req.seed + k, n: 1 })).games);
+      return { games };
+    }
+    this.slow = false;
     if (!req.mc) this.pace += ((performance.now() - t) / req.n - this.pace) / 2;
     return r;
   }
   /** A simulation nobody waits for any more: a Monte Carlo game would hold the engine for up to minutes, a quick one on a slow phone for some seconds. Its promise stays open. */
+  /** Starts anew with the decks that are there now. (Asked again before it is ready, it answers both when the last one is.) */
+  again() { const up = new Promise((...f) => this.ups.push(f)); this.w.terminate(); this.start(); return up; }
   drop() { if (this.slow) { this.w.terminate(); this.start(); } }
 }
 const dropOld = () => pool.forEach((e) => e.drop());
@@ -65,12 +75,17 @@ const share = (games, i) => games.filter((g) => g[1] === i).length / (games.leng
 // ---- cards
 const img = (name, kind = "normal") => {
   const id = site.images[name]?.[0];
-  return id ? `https://cards.scryfall.io/${kind}/${site.images[name][2] || "front"}/${id[0]}/${id[1]}/${id}.jpg` : "";
+  return id ? `https://cards.scryfall.io/${kind}/${site.images[name][2] || "front"}/${id[0]}/${id[1]}/${id}.jpg` : name && kind === "normal" ? plate(name) : "";
+};
+/** A card without a picture: its name on a plate. */
+const plate = (name) => {
+  const l = [""]; for (const w of name.split(" ")) (l.at(-1) + w).length > 15 ? l.push(w) : l[l.length - 1] += `${l.at(-1) && " "}${w}`;
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 680"><rect width="488" height="680" rx="22" fill="#3a2b21"/><g font-family="system-ui,sans-serif" font-size="46" font-weight="700" fill="#f6ecdd" text-anchor="middle">${l.map((x, i) => `<text x="244" y="${320 + (i - (l.length - 1) / 2) * 56}">${esc(x)}</text>`).join("")}</g></svg>`)}`.replace(/[()']/g, (c) => `%${c.charCodeAt(0).toString(16)}`);
 };
 const art = (name) => `background-image:url(${img(name, "art_crop")})`;
 const short = (slug) => D[slug].short;
 const both = (slug) => [D[slug].commander, D[slug].partner].filter(Boolean), lead = (slug) => both(slug).join(" and ");
-const face = (slug) => `<img src="${img(D[slug].commander, "art_crop")}" alt="">`;
+const face = (slug) => { const u = img(D[slug].commander, "art_crop"); return u ? `<img src="${u}" alt="">` : `<img src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#6a5342"/><text x="5" y="7.2" font-size="6" font-family="system-ui" font-weight="700" fill="#f6ecdd" text-anchor="middle">${esc(D[slug].short[0])}</text></svg>`)}" alt="">`; };
 /** Colours for the four decks of a pod: their own, and where two have the same, the free one that looks least like the rest. */
 let tint = {};
 const lab = (name) => {
@@ -90,15 +105,41 @@ const tile = (b) => `<i class="br b${b}">${b}</i>`;
 const badge = (slug, full) => { const b = D[slug].bracket; return !b ? "" : full ? `<span class="tier" title="Bracket ${b}: ${esc(BR[b].about)}">${tile(b)}<span class="sr">Bracket ${b}, </span>${BR[b].name}</span>` : `<span title="Bracket ${b}: ${BR[b].name}"><span class="sr">, bracket </span>${tile(b)}</span>`; };
 /** The decks under the names of their brackets, `one` draws each. */
 const tiers = () => [...new Set(Object.values(D).map((d) => d.bracket ?? 0))].sort();
-const inTier = (b) => Object.keys(D).filter((s) => (D[s].bracket ?? 0) === b).sort((a, b) => short(a).localeCompare(short(b)));
-const byTier = (one) => tiers().map((b) => `<section class="tiers"><h2${b ? ` title="${esc(BR[b].about)}"` : ""}>${b ? `${tile(b)}<span class="sr">Bracket ${b}, </span>${BR[b].name}` : "No bracket yet"}</h2><div>${inTier(b).map(one).join("")}</div></section>`).join("");
+const ships = () => Object.keys(D).filter((s) => !D[s].added), added = () => Object.keys(D).filter((s) => D[s].added);
+const inTier = (b, of = Object.keys(D)) => of.filter((s) => (D[s].bracket ?? 0) === b).sort((a, b) => short(a).localeCompare(short(b)));
+const byTier = (one, more = "") => tiers().filter((b) => inTier(b, ships()).length).map((b) => `<section class="tiers"><h2${b ? ` title="${esc(BR[b].about)}"` : ""}>${b ? `${tile(b)}<span class="sr">Bracket ${b}, </span>${BR[b].name}` : "No bracket yet"}</h2><div>${inTier(b, ships()).map(one).join("")}</div></section>`).join("") + (more || added().length ? `<section class="tiers"><h2>Your decks</h2><div>${added().map(one).join("")}${more}</div></section>` : "");
+/** Decks whose blanks make a win rate misleading (`misleads` in web/deck.js) show none until somebody asks for it: `bare` are those that it was asked for. */
+let misleads = () => ""; const bare = new Set(), mute = (s) => !bare.has(s) && !!D[s] && misleads(D[s]) !== "";
+const anyway = (s) => `<button class="anyway" data-anyway="${s}">Show it anyway</button>`;
+/** Rows of results: decks without a win rate stand last, by name, because their order would say what the number may not. */
+const listing = (a, b) => mute(a.s) - mute(b.s) || (mute(a.s) ? short(a.s).localeCompare(short(b.s)) : 0);
+/** Instead of a deck's number: why there is none. */
+const instead = (s, tag = "p") => `<${tag} class="why"><b>No win rate</b>, because it would mislead: ${esc(misleads(D[s]))}. ${anyway(s)}</${tag}>`;
+/** What blanks mean for the numbers that are shown: a word for each deck of these that has some, and what a deck without a win rate does to the others. */
+function holes(slugs) {
+  const all = [...new Set(slugs)].filter((s) => D[s]), l = all.filter((s) => D[s].blanks?.n && !mute(s)), weak = all.filter((s) => misleads(D[s])), and = (x) => x.join(", ").replace(/, ([^,]*)$/, " and $1");
+  const own = l.length ? `${l.map((s) => `${D[s].blanks.n} of ${short(s)}’s ${D[s].size} cards${D[s].hollow?.length ? ", its commander among them," : ""}`).join(" and ")} ${l.length > 1 || D[l[0]].blanks.n > 1 ? "don’t" : "doesn’t"} work here yet: ${l.length > 1 ? "these decks are" : "the deck is"} likely better than ${l.length > 1 ? "their" : "its"} result.` : "";
+  const others = weak.length && all.length > weak.length ? `The other decks’ numbers are off too, most of them too high: they play against ${and(weak.map(short))}, much weaker here than in real life.` : "";
+  return [own, others].filter(Boolean).join(" ");
+}
+let again = null;   // (draws the last result in Odds once more)
+/** Is a button among the results held down? They aren't drawn anew then: the click would be lost. */
+const pressed = () => !!$("#oddsout:active");
+document.addEventListener("click", (e) => {
+  const s = e.target.closest?.("[data-anyway]")?.dataset.anyway; if (!s) return;
+  bare.add(s);
+  if (!$("#lobby").hidden) drawLobby();
+  if (!$("#odds").hidden) { again?.(); drawFields(); }
+  if (!$("#decks").hidden) drawDeck(decked);
+  if (!$("#add").hidden) Added.look();
+});
 const hue = (slug) => tint[slug] || D[slug].colors[0];
 const col = (slug) => `--c:var(--${hue(slug)})`;
 const cname = (i) => cards[i][0];
 
 const zoom = $("#zoom");
 function showZoom(name, x, y) {
-  const u = img(name); if (!u) return;
+  const u = img(name); if (!u || !site) return;
   zoom.src = u; zoom.hidden = false;
   const w = Math.min(300, innerWidth * .44), h = w * 1.394;
   zoom.style.left = `${x + 24 + w > innerWidth ? Math.max(8, x - w - 24) : x + 24}px`;
@@ -121,7 +162,7 @@ function showCards(title, names) {
 function read(name) {
   const c = cards.find((c) => c[0] === name), o = oracle[name];
   zoom.hidden = true;
-  dlg.innerHTML = head(name) + `<div class="read">${img(name) ? `<img src="${img(name)}" alt="">` : ""}<div>${o ? `<p><b>${esc(o.type)}</b> ${pips(esc(o.cost))}</p>${o.text.split("\n").map((l) => `<p>${pips(esc(l))}</p>`).join("")}` : ""}${c?.[4] ? `<p class="dim">Differs here: ${esc(c[4])}.</p>` : ""}</div></div>`;
+  dlg.innerHTML = head(name) + `<div class="read">${img(name) ? `<img src="${img(name)}" alt="">` : ""}<div>${o ? `<p><b>${esc(o.type)}</b> ${pips(esc(o.cost))}</p>${o.text.split("\n").map((l) => `<p>${pips(esc(l))}</p>`).join("")}` : ""}${c?.[7] ? `<p class="dim">A blank here, only its cost, its size and its mana count: ${esc(c[4])}.</p>` : c?.[4] ? `<p class="dim">Differs here: ${esc(c[4])}.</p>` : ""}</div></div>`;
   dlg.open || dlg.showModal();
 }
 const pips = (h) => h.replace(/\{([^{}]{1,3})\}/g, (_, x) => `<i class="pip p${x.replace(/\W/g, "")}">${x === "T" ? "↷" : x}</i>`);
@@ -146,13 +187,13 @@ const purse = () => { $("#purse").textContent = `${store.get("purse", 1000).toLo
 let mine = store.get("mine", 0);
 function drawLobby() {
   paint(pod); if (!(mine >= 0 && mine < 4)) mine = 0;
-  redo($("#roster"), byTier((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s))}</span></button>`));
+  redo($("#roster"), byTier((s) => `<button data-s="${s}" aria-pressed="${s === pod[mine]}" title="${esc(D[s].name)}">${face(s)}<span>${esc(short(s))}</span></button>`, `<button data-add aria-label="Add a deck"><i class="plus">+</i><span>Add a deck</span></button>`));
   $("#sit").textContent = `Play as ${short(pod[mine])}`;
   redo($("#seats"), pod.map((s, i) => `<section class="seat${i === mine ? " mine" : ""}" style="${col(s)};${art(D[s].commander)}">
     ${i === mine ? `<b class="you">Your deck</b>` : `<button class="swap" data-swap="${i}">Change</button>`}
     <div>${badge(s, true)}<h2>${esc(lead(s))}</h2><span>${esc(D[s].name)}</span>
-    <span class="odds">${odds ? Math.round(100 * odds[i]) + "%" : "…"} <small>to win</small></span>
-    <span class="two"><button data-back="${i}">Back it</button><button data-sit="${i}">Play it</button></span></div></section>`).join(""));
+    ${mute(s) ? instead(s, "span") : `<span class="odds" data-i="${i}">${odds ? Math.round(100 * odds[i]) + "%" : "…"} <small>to win</small></span>`}
+    <span class="two">${mute(s) ? "" : `<button data-back="${i}">Back it</button>`}<button data-sit="${i}">Play it</button></span></div></section>`).join(""));
   $("#seed").value = seed;
   purse(); mixed();
 }
@@ -161,12 +202,16 @@ function mixed() {
   const b = pod.map((s) => D[s].bracket).filter(Boolean), lo = Math.min(...b), hi = Math.max(...b), who = (x) => [...new Set(pod.filter((s) => D[s].bracket === x).map(short))].join(", ").replace(/, ([^,]*)$/, " and $1");
   const t = hi - lo > 1 ? `This pod mixes brackets ${lo} and ${hi}: ${who(hi)} ${/ and /.test(who(hi)) ? "are" : "is"} built for stronger tables than ${who(lo)}.` : "";
   for (const e of $$(".mixed")) { e.hidden = !t; if (e.textContent !== t) e.textContent = t; }
+  const h = holes(pod); for (const e of $$(".holes")) { e.hidden = !h; if (e.textContent !== h) e.textContent = h; }
 }
+const KINDS = { precon: "the precons", playgroup: "the playgroup", added: "your decks" };
 const shuffled = (l) => l.map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 /** Decks for a random pod by the choice in the lobby: any bracket, one, two neighbours, or a certain one. `me`: the deck they are to meet. */
 function draw(k, me = null) {
-  const v = $("#from").value, all = shuffled(Object.keys(D).filter((s) => s !== me));
+  const v = $("#from").value, all = shuffled(ships().filter((s) => s !== me));
   if (!v) return all.slice(0, k);
+  // precons, the playgroup, or what somebody has added (with others if those are too few)
+  if (KINDS[v]) { const l = v === "added" ? shuffled(added().filter((s) => s !== me)) : all.filter((s) => D[s].kind === v); return [...l, ...all.filter((s) => !l.includes(s))].slice(0, k); }
   const b = +v || D[me ?? all[0]].bracket, far = (s) => Math.abs(D[s].bracket - b);
   const next = v === "near" ? shuffled([...new Set(all.filter((s) => far(s) === 1).map((s) => D[s].bracket))])[0] : b;
   const l = all.filter((s) => D[s].bracket === b || D[s].bracket === next);
@@ -175,6 +220,7 @@ function draw(k, me = null) {
   return l.slice(0, k);
 }
 $("#roster").onclick = (e) => {
+  if (e.target.closest("[data-add]")) return Added.add();
   const s = e.target.closest("button")?.dataset.s; if (!s) return;
   // a deck that is at the table already keeps its place
   if (pod.includes(s)) mine = pod.indexOf(s); else { pod[mine] = s; }
@@ -185,10 +231,11 @@ $("#others").onclick = () => {
   const l = draw(3, pod[mine]);
   pod = pod.map((s, i) => i === mine ? s : l.pop()); newSeed(); podChanged();
 };
+/** The odds of the pod in the lobby, from the fortieth game on: after two or three games they would say 0% and 100%. */
 async function lobbyOdds() {
   const me = ++lobbyRun; odds = null; oddsDone = false; drawLobby();
   const n = 400, on = () => me === lobbyRun;
-  const show = (g) => { odds = pod.map((_, i) => share(g, i)); $$(".odds").forEach((e, i) => { e.firstChild.data = `${Math.round(100 * odds[i])}% `; }); $("#oddsnote").textContent = `Odds from ${g.length} quick games`; };
+  const show = (g) => { if (g.length < 40) return; odds = pod.map((_, i) => share(g, i)); $$(".odds").forEach((e) => { e.firstChild.data = `${Math.round(100 * odds[e.dataset.i])}% `; }); $("#oddsnote").textContent = `Odds from ${g.length} quick games`; };
   try { await simulate([...pod], 700000, n, show, on); if (on()) oddsDone = true; } catch (e) { toast(e.message); }
 }
 $("#seats").addEventListener("click", (e) => {
@@ -216,6 +263,8 @@ async function deal({ back = null, seat = null, at = 0, saved = null, mc = $("#p
   try { await fetchGame(); } catch (e) { return toast(e.message); }
   if (saved) at = Infinity;
   G.link = `pod=${G.pod}&seed=${seed}${seat === null ? "" : `&seat=${seat}`}${mc ? `&mc=${mc.decks.map(Number).join("")}${mc.rollouts === 12 ? "&r=12" : ""}` : ""}`;
+  const own = [...new Set(G.pod)].filter((s) => D[s].added);
+  if (own.length) { const g = G, l = await Promise.all(own.map(Added.packed)).catch(() => []); if (G !== g) return; G.link += `&with=${l.join(".")}`; }
   location.hash = G.link; remember();
   paint(G.pod);
   show("table");
@@ -475,7 +524,7 @@ function drawEnd(s) {
   if ($("#more")) { $("#more").onclick = () => { newSeed(); deal({ seat: G.seat, mc: G.mc }); }; $("#regret").onclick = undo; }
   if ($("#look")) $("#look").onclick = () => { G.peek = true; el.hidden = true; };
 }
-const leave = () => { stop(); history.replaceState(null, "", location.pathname); G = null; show("lobby"); oddsDone ? drawLobby() : lobbyOdds(); };
+const leave = () => { stop(); G = null; history.replaceState(null, "", location.pathname); show("lobby"); oddsDone ? drawLobby() : lobbyOdds(); };
 $("#leave").onclick = $("#leave2").onclick = leave;
 $("#share2").onclick = () => $("#share").click();
 $("#home").onclick = (e) => { e.preventDefault(); leave(); };
@@ -514,11 +563,12 @@ $("#simpilot").onchange = gameCounts;
 /** Says how long is left; `done()` when the run is over. */
 function watchRun(total) {
   const t = performance.now(), el = $("#simnote");
-  $("#run").disabled = $("#every").disabled = true; $("#halt").hidden = false;
+  const all = (v) => { $("#run").disabled = $("#every").disabled = v; $$("#fields [data-field]").forEach((b) => { b.disabled = v; }); };
+  all(true); $("#halt").hidden = false;
   el.hidden = false; el.textContent = "Playing the first games…";
   return {
     at: (n) => { const s = (performance.now() - t) / n * (total - n) / 1000; el.hidden = n >= total; el.textContent = `${n} of ${total.toLocaleString("en")} games, about ${s > 90 ? `${Math.round(s / 60)} minutes` : `${Math.ceil(s)} seconds`} left`; },
-    done: () => { $("#run").disabled = $("#every").disabled = false; $("#halt").hidden = true; el.hidden = true; },
+    done: () => { all(false); $("#halt").hidden = true; el.hidden = true; },
   };
 }
 $("#halt").onclick = () => { run++; halted?.(); dropOld(); };
@@ -529,31 +579,84 @@ async function runPod() {
   const lab = p.map((s, i) => short(s) + (p.filter((x) => x === s).length > 1 ? ` ${i + 1}` : ""));
   const draw = (g, end) => {
     const N = g.length, rows = p.map((s, i) => { const w = share(g, i); return { s, i, w, g: N, ...spread(w * N, N) }; }).sort((a, b) => b.w - a.w);
-    const top = rows[0]; $("#oddstitle").textContent = end || leads(rows) ? `${lab[top.i]} wins ${Math.round(100 * top.w)}% of this pod` : "No clear leader yet in this pod";
+    // (the first one is named with its number only if that may be shown; decks without one stand last)
+    const top = rows[0]; $("#oddstitle").textContent = end || leads(rows) ? mute(top.s) ? `No win rate for ${lab[top.i]}` : `${lab[top.i]} wins ${Math.round(100 * top.w)}% of this pod` : "No clear leader yet in this pod";
+    rows.sort(listing);
     const max = 60, pct = (x) => Math.min(100, Math.max(0, x * 100 / max * 100));
     const r = new Map(); g.forEach((x) => r.set(x[2], (r.get(x[2]) || 0) + 1));
     const lo = Math.min(...r.keys()), hi = Math.max(...r.keys()), most = Math.max(...r.values());
     const cols = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k), won = g.filter((x) => x[1] >= 0), first = won.filter((x) => x[3] === 0).length / (won.length || 1);
-    const quick = won.reduce((a, b) => b[2] < a[2] ? b : a, won[0]), long = won.reduce((a, b) => b[2] > a[2] ? b : a, won[0]), dog = rows.at(-1), upset = won.find((x) => x[1] === dog.i);
-    const link = (x, t) => x ? `<button data-seed="${x[0]}">${t}</button>` : "";
-    $("#oddsout").innerHTML = `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(lab[x.i])}</b><output>${(100 * x.w).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small></output>
-      <div class="track"><div style="width:${pct(x.w)}%"></div><i style="left:${pct(x.lo)}%;width:${pct(x.hi) - pct(x.lo)}%"></i></div></div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games.</p></div>
+    const quick = won.reduce((a, b) => b[2] < a[2] ? b : a, won[0]), long = won.reduce((a, b) => b[2] > a[2] ? b : a, won[0]), dog = rows.findLast((x) => !mute(x.s)) ?? rows[0], upset = won.find((x) => x[1] === dog.i);
+    const odd = holes(p), link = (x, t) => x ? `<button data-seed="${x[0]}">${t}</button>` : "";
+    redo($("#oddsout"), `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(lab[x.i])}</b>${mute(x.s) ? instead(x.s) : `<output>${(100 * x.w).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small></output>
+      <div class="track"><div style="width:${pct(x.w)}%"></div><i style="left:${pct(x.lo)}%;width:${pct(x.hi) - pct(x.lo)}%"></i></div>`}</div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games.</p>${odd ? `<p class="note">${esc(odd)}</p>` : ""}</div>
       <div class="block"><h2>When the game ends</h2><div><div class="hist">${cols.map((k) => `<div style="height:${100 * (r.get(k) || 0) / most}%" title="Round ${k}: ${r.get(k) || 0} games (${(100 * (r.get(k) || 0) / N).toFixed(1)}%)"></div>`).join("")}</div><div class="axis">${cols.map((k) => `<span>${cols.length < 14 || k % 2 === 0 ? k : ""}</span>`).join("")}</div></div>
       <p>Last round of the game. The player going first won ${Math.round(100 * first)}%.</p>
-      <h2>Watch one of these</h2><div class="row">${link(quick, `Quickest: round ${quick?.[2]}`)}${link(long, `Longest: round ${long?.[2]}`)}${link(upset, `${esc(lab[dog.i])} wins`)}</div></div>`;
+      <h2>Watch one of these</h2><div class="row">${link(quick, `Quickest: round ${quick?.[2]}`)}${link(long, `Longest: round ${long?.[2]}`)}${link(upset, `${esc(lab[dog.i])} wins`)}</div></div>`);
   };
   const w = watchRun(n); simMc = mc; halted = w.done;
-  try { let t = 0; const g = await simulate(p, from, n, (x) => { if (performance.now() - t > 120) { t = performance.now(); draw(x); w.at(x.length); } }, () => me === run, mc); if (me === run) draw(g, true); } catch (e) { toast(e.message); }
+  try { let t = 0; const g = await simulate(p, from, n, (x) => { if (performance.now() - t > 120 && !pressed()) { t = performance.now(); (again = () => draw(x))(); w.at(x.length); } }, () => me === run, mc); if (me === run) (again = () => draw(g, true))(); } catch (e) { toast(e.message); }
   if (me === run) w.done();
 }
 $("#run").onclick = runPod;
 $("#oddsout").onclick = (e) => { const s = e.target.dataset.seed; if (s) { seed = +s; odds = null; deal({ mc: simMc && { ...simMc } }); } };
+// ---- one deck against a field: random threes of the precons, of the playgroup, of a bracket, of all; the results stay next to each other
+let fd = null, fields = {};
+const FIELD = { precon: ["The precons", (s) => D[s].kind === "precon"], playgroup: ["The playgroup", (s) => D[s].kind === "playgroup"], tier: ["Bracket", (s) => D[s].bracket === +ftier], any: ["Any random pod", () => true] };
+let ftier = null;
+/** Who is in it; the decks of the nearest brackets join a bracket that has too few. */
+function crowd(k) {
+  const l = ships().filter((s) => s !== fd), own = l.filter(FIELD[k][1]);
+  return own.length >= 3 ? own : [...own, ...l.filter((s) => !own.includes(s)).sort((a, b) => Math.abs(D[a].bracket - ftier) - Math.abs(D[b].bracket - ftier))].slice(0, 3);
+}
+function drawFields() {
+  if (!fd || !D[fd]) fd = pod[mine];
+  ftier ??= D[fd].bracket;
+  const box = $("#fields"), going = $("#run").disabled;
+  $("#fielddeck").innerHTML = `<button style="--c:var(--${D[fd].colors[0]})">${face(fd)}${esc(short(fd))}${badge(fd)}</button>`;
+  // (a deck without a win rate has nothing to run here: the reason stands in its place)
+  box.hidden = mute(fd);
+  redo(box, mute(fd) ? "" : Object.entries(FIELD).map(([k, [t]]) => {
+    const id = k === "tier" ? `tier${ftier}` : k, x = fields[id], n = x?.g || 0, v = n ? x.w / n : 0, e = spread(x?.w || 0, n), pct = (y) => Math.min(100, y / .6 * 100), l = crowd(k);
+    const foes = n && !x.on ? Object.entries(x.by).filter(([, a]) => a[1] >= n / 40).sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1]) : [];
+    return `<section class="fieldof" style="--c:var(--${D[fd].colors[0]})"><h3>${k === "tier" ? `<label>Bracket <select id="ftier" aria-label="Bracket">${tiers().filter((b) => b && ships().some((s) => D[s].bracket === b)).map((b) => `<option${b === ftier ? " selected" : ""}>${b}</option>`).join("")}</select></label>` : t}</h3>
+      <output>${n ? `${(100 * v).toFixed(1)}% <small>±${(100 * e.e).toFixed(1)}</small>` : `<small>${l.length} decks</small>`}</output>
+      <div class="track">${n ? `<div style="width:${pct(v)}%"></div><i style="left:${pct(e.lo)}%;width:${pct(e.hi) - pct(e.lo)}%"></i>` : ""}</div>
+      <p class="dim">${n ? `${n.toLocaleString("en")} games against three of ${l.length} decks.${foes.length > 3 ? ` Hardest: ${esc(foes.slice(0, 2).map(([s]) => short(s)).join(", "))}. Easiest: ${esc(foes.slice(-2).map(([s]) => short(s)).join(", "))}.` : ""}` : k === "precon" ? "Out of the box, as they were sold." : k === "playgroup" ? "Decks built by hand." : k === "tier" ? `${esc(BR[ftier].name)}: its decks here.` : "Precons and playgroup, every bracket."}</p>
+      ${x?.on ? `<button data-halt>Stop</button>` : `<button data-field="${k}"${going ? " disabled" : ""}>${n ? "Play more" : "Run"}</button>`}</section>`;
+  }).join(""));
+  const h = mute(fd) ? instead(fd, "span") : esc(holes([fd])); $("#fieldnote").hidden = !h; $("#fieldnote").innerHTML = h;
+}
+async function runField(k) {
+  dropOld();
+  const me = ++run, n = +$("#games").value, mc = simPilot() ? mcFor((i) => $("#simpilot").value === "all" || i === 0, 12) : null, s = fd, id = k === "tier" ? `tier${ftier}` : k, l = crowd(k), from = 1 + Math.floor(Math.random() * 1e6);
+  const x = fields[id] ??= { w: 0, g: 0, by: {} }, w = watchRun(n); halted = w.done; x.on = true; drawFields();
+  let asked = 0, N = 0, last = 0;
+  try {
+    await Promise.all(pool.map(async (e) => {
+      while (asked < n && me === run) {
+        const foes = shuffled(l).slice(0, 3), a = asked, size = Math.min(mc ? 1 : e.batch(12), n - a); asked += size;
+        const r = await e.sim({ decks: [s, ...foes], seed: from + a, n: size, mc });
+        if (me !== run) return;
+        for (const g of r.games) { x.g++; if (g[1] === 0) x.w++; foes.forEach((f, i) => { const b = x.by[f] ??= [0, 0]; b[1]++; if (g[1] === i + 1) b[0]++; }); }
+        N += size; w.at(N);
+        if (performance.now() - last > 200) { last = performance.now(); drawFields(); }
+      }
+    }));
+  } catch (e) { toast(e.message); }
+  x.on = false; if (me === run) w.done(); drawFields();
+}
+const against = (s) => { if (fd !== s) { fd = s; fields = {}; ftier = D[s].bracket; } drawFields(); };
+$("#fielddeck").onclick = () => pickDeck((s) => { run++; halted?.(); against(s); });
+$("#fields").onclick = (e) => { const k = e.target.dataset.field; if (k) runField(k); if (e.target.dataset.halt != null) { $("#halt").click(); Object.values(fields).forEach((x) => { x.on = false; }); drawFields(); } };
+$("#fields").onchange = (e) => { if (e.target.id === "ftier") { ftier = +e.target.value; drawFields(); $("#ftier").focus({ preventScroll: true }); } };
+
 /** Every deck against random others, of all brackets or of one: they are shuffled and dealt into fours, again and again, so that each plays as often.
  *  A bracket with fewer than four decks sits together, and its neighbours take the other seats; they aren't ranked. */
 $("#every").onclick = async () => {
   dropOld();
   const me = ++run, n = +$("#games").value, mc = $("#simpilot").value === "" ? null : mcFor(() => true, 12), w = watchRun(n);
-  const b = +$("#tier").value, all = b ? inTier(b) : Object.keys(D), fill = all.length < 4 ? Object.keys(D).filter((s) => Math.abs(D[s].bracket - b) === 1) : [], got = new Map(all.map((s) => [s, [0, 0]])), from = 1 + Math.floor(Math.random() * 1e6);
+  const b = +$("#tier").value, all = b ? inTier(b) : Object.keys(D), fill = all.length < 4 ? ships().filter((s) => Math.abs(D[s].bracket - b) === 1) : [], got = new Map(all.map((s) => [s, [0, 0]])), from = 1 + Math.floor(Math.random() * 1e6);
   let left = [], size = 1, asked = 0, N = 0, last = 0; halted = w.done;
   const next = () => {
     if (all.length < 4) size = mc ? 1 : Math.min(...pool.map((e) => e.batch(10)));
@@ -565,9 +668,10 @@ $("#every").onclick = async () => {
   const draw = (end) => {
     const rows = all.map((s) => { const [won, g] = got.get(s), v = won / (g || 1); return { s, g, v, ...spread(won, g) }; }).sort((a, b) => !a.g - !b.g || b.v - a.v);
     const pct = (x) => Math.min(100, Math.max(0, x / 0.6 * 100));
-    $("#oddstitle").textContent = `${end || leads(rows) ? `${short(rows[0].s)} wins ${Math.round(100 * rows[0].v)}%` : "No clear leader yet"} ${b ? `in bracket ${b}, ${BR[b].name}` : "against random decks"}`;
-    $("#oddsout").innerHTML = `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(short(x.s))} ${b ? "" : badge(x.s)}</b><output>${x.g ? `${(100 * x.v).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small>` : `–<span class="sr"> no games yet</span>`}</output>
-      <div class="track">${x.g ? `<div style="width:${pct(x.v)}%"></div><i style="left:${pct(x.lo)}%;width:${pct(x.hi) - pct(x.lo)}%"></i>` : ""}</div></div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games in random pods${b ? " of this bracket" : ""}, about ${Math.round(rows.reduce((a, x) => a + x.g, 0) / all.length).toLocaleString("en")} for each deck.${fill.length ? ` Only ${all.length} decks are in it: decks of the neighbouring brackets took the other seats.` : ""}</p></div>`;
+    $("#oddstitle").textContent = `${end || leads(rows) ? mute(rows[0].s) ? `No win rate for ${short(rows[0].s)}` : `${short(rows[0].s)} wins ${Math.round(100 * rows[0].v)}%` : "No clear leader yet"} ${b ? `in bracket ${b}, ${BR[b].name}` : "against random decks"}`;
+    rows.sort(listing);
+    redo($("#oddsout"), `<div class="bars">${rows.map((x) => `<div class="bar" style="${col(x.s)}">${face(x.s)}<b>${esc(short(x.s))} ${b ? "" : badge(x.s)}</b>${mute(x.s) ? instead(x.s) : `<output>${x.g ? `${(100 * x.v).toFixed(1)}% <small>±${(100 * x.e).toFixed(1)}</small>` : `–<span class="sr"> no games yet</span>`}</output>
+      <div class="track">${x.g ? `<div style="width:${pct(x.v)}%"></div><i style="left:${pct(x.lo)}%;width:${pct(x.hi) - pct(x.lo)}%"></i>` : ""}</div>`}</div>`).join("")}<p class="dim">Dashed line: an even 25%. ${N.toLocaleString("en")} of ${n.toLocaleString("en")} games in random pods${b ? " of this bracket" : ""}, about ${Math.round(rows.reduce((a, x) => a + x.g, 0) / all.length).toLocaleString("en")} for each deck.${fill.length ? ` Only ${all.length} decks are in it: decks of the neighbouring brackets took the other seats.` : ""}</p>${holes(all) ? `<p class="note">${esc(holes(all))}</p>` : ""}</div>`);
   };
   try {
     await Promise.all(pool.map(async (e) => {
@@ -577,25 +681,58 @@ $("#every").onclick = async () => {
         if (me !== run) return;
         decks.forEach((s, i) => { const x = got.get(s); if (!x) return; x[0] += r.games.filter((g) => g[1] === i).length; x[1] += r.games.length; });
         N += r.games.length; w.at(N);
-        if (performance.now() - last > 200) { last = performance.now(); draw(); }
+        if (performance.now() - last > 200 && !pressed()) { last = performance.now(); (again = draw)(); }
       }
     }));
-    if (me === run) draw(true);
+    if (me === run) (again = () => draw(true))();
   } catch (e) { toast(e.message); }
   if (me === run) w.done();
 };
 
 // ---- decks
+let decked = null;
 function drawDeck(s) {
   const d = D[s], info = new Map(cards.map((c) => [c[0], c]));
-  redo($("#deckpick"), byTier((k) => `<button data-s="${k}" aria-pressed="${k === s}" style="${col(k)}">${face(k)}${esc(short(k))}</button>`));
+  redo($("#deckpick"), byTier((k) => `<button data-s="${k}" aria-pressed="${k === s}" style="${col(k)}">${face(k)}${esc(short(k))}</button>`, `<button data-add><i class="plus">+</i>Add a deck</button>`));
+  decked = s;
   const gc = new Set(site.brackets.changers), changer = (n) => gc.has(n.split(" // ")[0]), all = [...both(s), ...Object.keys(d.cards)].filter(changer);
-  const groups = [["creature", "Creatures"], ["artifact", "Artifacts"], ["enchantment", "Enchantments"], ["instant", "Instants"], ["sorcery", "Sorceries"], ["land", "Lands"]];
+  const groups = [["creature", "Creatures"], ["artifact", "Artifacts"], ["enchantment", "Enchantments"], ["instant", "Instants"], ["sorcery", "Sorceries"], ["planeswalker", "Planeswalkers"], ["land", "Lands"]];
   const own = Object.entries(d.cards);
-  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p></div>` +
-    groups.map(([k, t]) => { const l = own.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure${changer(n) ? ` class="changer"` : ""}><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${changer(n) ? "<em>Game Changer</em>" : ""}${c > 1 || x[4] || x[5] ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[4] ? `Differs: ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("");
+  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${d.added ? `${d.size - d.blanks.n} of ${d.size} cards work${d.blanks.n ? `, the other ${d.blanks.n > 1 ? `${d.blanks.n} are blanks that do` : "one is a blank that does"} little or nothing` : ""}.${d.hollow.length && !mute(s) ? ` <b>${esc(Added.hollow(d))}</b>: the deck plays without its plan.` : ""}${misleads(d) && !mute(s) ? " The lobby and Odds show its win rate all the same; the deck is likely better than that." : ""}${d.problems.length ? ` ${d.problems.map((p) => esc(p.text)).join(" ")}` : ""}</p>` : `${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p>`}${mute(s) ? instead(s) : ""}
+    <div class="row"><button data-do="play" class="main">Play it</button><button data-do="odds">Its odds</button>${d.added ? `${d.guest ? `<button data-do="keep">Keep this deck</button>` : `<button data-do="edit">Change</button>`}<button data-do="link">Copy link</button>${d.guest ? "" : `<button data-do="remove">Delete</button>`}` : ""}</div></div>` +
+    groups.map(([k, t]) => { const l = own.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure${changer(n) ? ` class="changer"` : ""}><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${changer(n) ? "<em>Game Changer</em>" : ""}${x[7] ? `<em class="blank">Blank</em>` : ""}${c > 1 || x[4] || x[5] ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[4] ? `${x[7] ? "Does nothing, for" : "Differs:"} ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("");
 }
-$("#deckpick").onclick = (e) => { const b = e.target.closest("button"); if (b) drawDeck(b.dataset.s); };
+$("#deckpick").onclick = (e) => { const b = e.target.closest("button"); if (b) b.dataset.s ? drawDeck(b.dataset.s) : Added.add(); };
+$("#decklist").onclick = async (e) => {
+  const k = e.target.dataset.do, s = decked; if (!k) return;
+  if (k === "play" || k === "odds") {
+    if (!pod.includes(s)) { pod[mine] = s; podChanged(); } else mine = pod.indexOf(s);
+    store.set("mine", mine);
+    if (k === "play") { history.replaceState(null, "", location.pathname); G = null; show("lobby"); drawLobby(); } else { lobbyRun++; dropOld(); against(s); show("odds"); $("#one").scrollIntoView({ block: "start" }); }
+  }
+  if (k === "edit") Added.edit(s);
+  if (k === "keep") { Added.keep(s); drawDeck(s); toast("Kept in this browser"); }
+  if (k === "link") { const u = `${location.origin}${location.pathname}#deck=${await Added.packed(s)}`; try { await navigator.clipboard.writeText(u); toast("Link copied: it holds the whole deck"); } catch { prompt("Copy this link:", u); } }
+  if (k === "remove" && confirm(`Delete ${D[s].name}? It is only kept in this browser.`)) { Added.remove(s); await decksChanged(null, s); drawDeck(pod[0]); toast("Deleted"); }
+};
+/** The decks are others now: the engines start again with them. `old`: the one that was replaced by `s` or is gone; `only`: just the pictures are new. */
+async function decksChanged(s, old = null, only = false) {
+  if (!boot) return;   // (the page is only starting)
+  if (!only) {
+    boot.init.decks = [...site.decks, ...Added.files()];
+    if (old && old !== s) { pod = pod.map((x) => x === old ? s ?? shuffled(ships().filter((y) => !pod.includes(y)))[0] : x); if (G?.pod.includes(old)) { G = null; history.replaceState(null, "", location.pathname); } if (fd === old) { fd = null; fields = {}; } }
+    store.set("pod", pod); run++; halted?.(); lobbyRun++;
+    cards = (await Promise.all(pool.map((e) => e.again())))[0].cards;
+    // a game at the table: its cards have other numbers now
+    if (G) { stop(); try { await fetchGame(); G.i = Math.min(G.i, G.log.length); G.prev = null; G.logged = 0; $("#log").innerHTML = ""; } catch { G = null; } }
+    // (results with a deck that is gone: they can’t be drawn anew, so its "Show it anyway" would do nothing)
+    if (old && old !== s) { again = null; redo($("#oddsout"), ""); $("#oddstitle").textContent = "Who wins this pod?"; }
+    odds = null; oddsDone = false; drawPods(); menus();
+  }
+  if (!only && s) { show("decks"); drawDeck(s); } else if (only && !$("#decks").hidden && decked === s) drawDeck(s);
+  // decks came or went without anybody here asking for it: from another tab, or late
+  if (!s && !old) { if (!$("#lobby").hidden) only ? drawLobby() : lobbyOdds(); if (!$("#decks").hidden) drawDeck(D[decked] ? decked : pod[0]); if (!$("#odds").hidden) drawFields(); }
+}
 
 // ---- synergies
 let S = null;
@@ -665,48 +802,64 @@ $("#synside").onclick = (e) => { const b = e.target.closest("button"); if (b) pi
 // ---- sections
 function show(v) {
   for (const m of $$(".view")) m.hidden = m.id !== v;
-  const tab = v === "lobby" ? "table" : v;
+  const tab = v === "lobby" ? "table" : v === "add" ? "decks" : v;
   $$("nav button").forEach((b) => b.dataset.tab === tab ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   document.body.classList.toggle("playing", v === "table");
   if (v !== "table") { stop(); scrollTo(0, 0); }
 }
 $("nav").onclick = (e) => {
   const t = e.target.dataset.tab; if (!t) return;
-  if (t === "table") { paint(G ? G.pod : pod); show(G ? "table" : "lobby"); if (G) render(); }
-  if (t === "odds") { paint(pod); show("odds"); if (!$("#oddsout").innerHTML) runPod(); }
+  if (t === "table") { paint(G ? G.pod : pod); show(G ? "table" : "lobby"); if (G) render(); else oddsDone ? drawLobby() : lobbyOdds(); }
+  if (t === "odds") { paint(pod); show("odds"); drawFields(); if (!$("#oddsout").innerHTML) runPod(); }
   if (t === "synergy") { show("synergy"); if (!S) drawWeb(pod.find((s) => site.synergy[s]) || Object.keys(site.synergy)[0]); }
-  if (t === "decks") { show("decks"); if (!$("#decklist").innerHTML) drawDeck(pod[0]); }
+  if (t === "decks") { show("decks"); if (!$("#decklist").innerHTML || !D[decked]) drawDeck(pod[0]); }
 };
 
+// a deck's link opened where the page is already
+addEventListener("hashchange", () => { if (/[#&]deck=/.test(location.hash)) location.reload(); });
+
 // ---- start
+const shortOf = (d) => [d.commander, d.partner].filter(Boolean).map((n) => n.split(/, | of /)[0]).join(" & ").replace(/^Ghoulcaller /, "");
+let boot;
+/** The choices that depend on which decks there are. */
+function menus() {
+  const each = tiers().filter((b) => b && inTier(b, ships()).length).map((b) => `<option value="${b}">bracket ${b}, ${BR[b].name}</option>`).join(""), was = $("#from").value || store.get("from", ""), tier = $("#tier").value;
+  $("#from").innerHTML = `<option value="">any bracket</option><option value="precon">the precons</option><option value="playgroup">the playgroup</option>${added().length ? `<option value="added">your decks</option>` : ""}<option value="one">one bracket</option><option value="near">neighbouring brackets</option>${each}`;
+  $("#from").value = was; if ($("#from").selectedIndex < 0) $("#from").value = "";
+  $("#tier").innerHTML = `<option value="">every bracket</option>${each}`; $("#tier").value = tier; if ($("#tier").selectedIndex < 0) $("#tier").value = "";
+}
 try {
   const [s, b] = await Promise.all([fetch("site.json" + V).then((r) => r.json()), fetch("engine.wasm" + V).then((r) => { if (!r.ok) throw new Error(`engine: ${r.status}`); return r.arrayBuffer(); })]);
   site = s; oracle = JSON.parse(s.oracle); BR = Object.fromEntries(s.brackets.brackets.map((b) => [b.n, b]));
   for (const [slug, text] of s.decks) {
     const d = JSON.parse(text), cost = oracle[d.commander].cost + (d.partner ? oracle[d.partner].cost : "");
-    D[slug] = { ...d, slug, short: [d.commander, d.partner].filter(Boolean).map((n) => n.split(/, | of /)[0]).join(" & ").replace(/^Ghoulcaller /, ""), colors: [...new Set(cost.match(/[WUBRG]/g) || ["W"])].map((c) => COLOR[c]) };
+    D[slug] = { ...d, slug, short: shortOf(d), colors: [...new Set(cost.match(/[WUBRG]/g) || ["W"])].map((c) => COLOR[c]) };
   }
-  const h = new URLSearchParams(location.hash.slice(1)), want = h.get("pod")?.split(",");
+  const h = new URLSearchParams(location.hash.slice(1)), links = (h.get("with") || "").split(".").filter(Boolean).slice(0, 4);
+  const [a, deck] = await Promise.all([import("./added.js" + V), import("./deck.js" + V)]);
+  misleads = deck.misleads;
+  Added = a.makeAdded({ bare, anyway, $, esc, store, D, site, oracle, deck, COLOR, BR, tile, pack, unpack, toast, shortOf, changed: decksChanged, open: (v, s) => { if (v === "decks" && s) drawDeck(s); show(v); if (v === "lobby") oddsDone ? drawLobby() : lobbyOdds(); } });
+  if (links.length || store.get("decks", []).length) try { await Added.restore(links); } catch (e) { toast(`Your own decks didn’t load: ${e.message}`); }
+  const want = h.get("pod")?.split(",");
   if (want?.length === 4 && want.every((x) => D[x])) pod = want;
   if (!Array.isArray(pod) || pod.length !== 4 || !pod.every((x) => D[x])) pod = Object.keys(D).slice(0, 4);
   seed = parseInt(h.get("seed")) || 1 + Math.floor(Math.random() * 999999);
-  const boot = { mod: await WebAssembly.compile(b), init: { oracle: s.oracle, maps: s.maps, decks: s.decks } };
-  const each = tiers().filter(Boolean).map((b) => `<option value="${b}">bracket ${b}, ${BR[b].name}</option>`).join("");
-  $("#from").innerHTML = `<option value="">any bracket</option><option value="one">one bracket</option><option value="near">neighbouring brackets</option>${each}`;
-  $("#from").value = store.get("from", ""); if ($("#from").selectedIndex < 0) $("#from").value = "";
+  boot = { mod: await WebAssembly.compile(b), init: { oracle: s.oracle, maps: s.maps, decks: [...s.decks, ...Added.files()] } };
+  menus();
   $("#from").onchange = (e) => store.set("from", e.target.value);
-  $("#tier").innerHTML = `<option value="">every bracket</option>${each}`;
   $("#tier").onchange = (e) => { $("#every").textContent = e.target.value ? "Rank decks" : "Rank all decks"; };
   $("#tiers").innerHTML = `<summary>What the brackets mean</summary><dl>${s.brackets.brackets.map((b) => `<dt class="tier">${tile(b.n)}${b.name}</dt><dd>${esc(b.about)}</dd>`).join("")}</dl><p class="dim">They describe what kind of game to expect; decks of neighbouring brackets can play together. Each deck here has its place by its cards, its combos, how it plays and how it does in thousands of simulated games; where its owner has named a bracket, that one counts. Game Changers are a list of especially strong cards.</p><p class="dim">A combo of two cards that is meant as a way to win belongs in bracket 4. Every nonland card it can’t do without counts, mana rocks too: Brago with Strionic Resonator also needs a Sol Ring or the like, so it is no combo of two cards. We count the commander as one of the cards; the official text doesn’t say.</p><p class="dim"> From <a href="${esc(s.brackets.source.url)}">${esc(s.brackets.source.title)}</a>, ${esc(s.brackets.source.date)}.</p>`;
   drawPods();
   $("#seats").innerHTML = "";
   pool = Array.from({ length: Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)) }, () => new Engine(boot));
   cards = (await pool[0].ready).cards;
-  show("lobby"); want ? drawLobby() : lobbyOdds();
+  let shared = null; if (h.get("deck")) try { shared = await Added.offer(h.get("deck")); history.replaceState(null, "", location.pathname); } catch { toast("The deck in this link can’t be read"); h.delete("deck"); }
+  if (!h.get("deck")) { show("lobby"); want ? drawLobby() : lobbyOdds(); } else if (shared) { show("decks"); drawDeck(shared); }
   $("#pilot").value = store.get("pilot", ""); $("#pilot").onchange = (e) => store.set("pilot", e.target.value);
   gameCounts();
   const m = h.get("mc"), r12 = h.get("r");
-  if (want) {
+  if (want && !want.every((x) => D[x])) toast("This link has a deck that isn’t here: another pod instead");
+  else if (want) {
     const k = parseInt(h.get("seat"));
     let saved = null;
     if (h.get("moves")) try { saved = await unpack(h.get("moves")); } catch { toast("The moves in this link can't be read: here is the start of the game"); }

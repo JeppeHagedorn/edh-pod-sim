@@ -1,7 +1,7 @@
 # edh-pod-sim
 
 Simulates four-player Commander games between real decklists, to test a deck against a pod of precons.
-Eight precons and seventeen decks built by hand (an eighteenth, `xyris`, is in the repository but not on the page: its list is 12 cards short).
+Eight precons (`"kind": "precon"` in the deck file) and seventeen decks built by hand (`"playgroup"`) (an eighteenth, `xyris`, is in the repository but not on the page: its list is 12 cards short; the whole list is one of those under [Any deck](#any-deck)).
 
 | slug | commander | win % |
 |---|---|---|
@@ -39,7 +39,7 @@ Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
 rules demand (Game Changers, fast mana, two-card combos that are meant), the plan of the deck and its measured speed. The page shows it on every deck, deals random pods by bracket and ranks the decks inside one.
 
-What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren and Ojer Axonil in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
+What the owner of the decks has said stands above rules and measurements (`"decided"` in `data/brackets.json`): Light-Paws, Shigeki, Hapatra, Magar, Vren, Ojer Axonil and Xyris in 4, Wort, Loki, Gornog and Jon Irenicus in 3, Hermes and Sephiroth (without Farewell) in 2, Sidisi 3 at most, Alexios and Brago 3 or 4.
 Two-card combos are counted by the owner's rule: every nonland card that a combo can't do without counts, mana rocks and cards that untap lands too; lands and ordinary mana don't. So Brago with Strionic Resonator, which also needs
 a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander counts as one of the cards, that Alexios means Repercussion + Blasphemous Act as a way to win, and that Satya's Lightning Runner is not the plan.
 
@@ -96,7 +96,7 @@ node tools/check_brackets.mjs # brackets on the built page (Playwright)
 
 ## Web page
 https://edh.wouh.me/ runs the engine in the browser (WebAssembly, no server): watch a game, back a
-winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Every push publishes it (`.github/workflows/pages.yml`).
+winner, take a seat yourself, simulate a pod, browse the decks, explore what works together in them. Decks can be added by anyone, see [Any deck](#any-deck). Every push publishes it (`.github/workflows/pages.yml`).
 ```
 python3 tools/build_site.py && python3 -m http.server -d site    # local copy (needs the wasm32-unknown-unknown target)
 node tools/check_site.mjs                                         # the built engine against the command line
@@ -145,6 +145,60 @@ Keyword lines ("Flying, haste") and basic lands are read from the oracle text. T
 ```
 Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised). The full
 vocabulary is the enums in `src/db.rs`.
+
+### Entries from Forge
+`tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
+a deck list. Converted data comes from there, and the file it is written to says so (`source`); so this project is under the GPL-3.0, too
+([LICENSE](LICENSE)). A card is converted only if every parameter of its script is understood; the others are refused with the part that fails.
+```
+python3 tools/from_forge.py --forge ../forge --deck list.txt --out data/cards/mydeck.json --oracle   # what is refused goes to stderr
+python3 tools/forge_measure.py --forge ../forge            # against the entries made by hand, and on Forge's precon lists
+python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
+```
+Tested: of the hand-made cards that weren't looked at while it was written it converts 51%, and of the unmapped cards of 175 decks new to the
+project 41% in the median deck. With the cards mapped already that makes 61% of such a deck (half of the decks: 56-67%); none is complete,
+about 31 of its 82 nonbasic cards are left to map, and its commander is ready in 26 of the 175. 120 converted cards drawn at random and read
+against their printed text had no mistake, after the ones found in two earlier readings were repaired (95% interval: up to 3% wrong). What is
+refused most: numbers that the engine doesn't count, conditions on filters, effects that last a turn, cards with two faces.
+
+## Any deck
+On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
+many of its cards work, and which bracket the rules demand. Tables (`.csv`) with a column for the name are read too. Six lists are there to start from (`data/lists/`: the four Bloomburrow
+Commander precons, Xyris and Ivy); they aren't among the decks of the page, because five of the six commanders are still blanks. A list can name its bracket (`Bracket = 4` above it, as Xyris's does: the owner's word). The deck can then do what the others can: odds against the precons, the playgroup, a bracket or any random
+pod, a game to watch, a seat. It stays in the browser (localStorage); a link holds the whole deck. There is no server.
+```
+node tools/deck.mjs list.txt --out my.json           # the same on the command line
+target/release/podsim run my.json,sai,wort,giada     # a deck file from anywhere
+```
+The cards come from the **library**, `data/library/`: every card of a checkout of Forge, converted by `tools/from_forge.py`.
+
+| 33,855 cards of Forge (2026-12-27) | |
+|---|---|
+| made by hand (they always go first) | 1,629 |
+| converted | 12,311 |
+| not yet: **blanks** | 19,915 |
+
+A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
+nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
+its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
+
+**No win rate for a deck that is mostly not there.** When its commander is a blank, or more than 10 of its cards are, the page gives no win rate for that deck by itself, in the form, on the deck's page, in
+the lobby (where it can't be backed for points either) and in Odds. It says why, and "Show it anyway" shows the number with the remark. Among the results such decks stand last, by name: their order would say what the number may not. Measured: decks whose unknown cards were made blanks fell from 24% to 6% of
+their games on average, and the order among them was lost, so such a number says nothing about the deck, not even whether it is better than another. The other decks of its pod or ranking keep their
+numbers with a word that they are off, too: they play against a deck that is weaker than the real one. Watching and playing such a deck is always possible.
+```
+python3 tools/library.py --forge ../forge            # makes the library again (1-3 minutes); says what is new, changed or lost (--diff: only says it)
+node tools/fuzz_library.mjs                          # random decks of converted cards: does one stop the engine?
+node tools/test_deck.mjs; python3 tools/test_library.py
+node tools/check_added.mjs [--phone]                 # adding a deck on the built page (Playwright)
+```
+The library is about 1.1 MB compressed and is loaded only when somebody adds a deck or has one. How far it goes (cards of 100, blanks last): Forge's four Bloomburrow
+Commander precons: Animated Army 81 exactly, 1 nearly, 18 blank; Family Matters 74, 2, 24; Squirreled Away 74, 2, 24; Peace Offering 64, 1, 35. In all four the commander is
+one of the blanks. Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
+Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
+
+How much is lost when nobody has looked at a card: six decks made by hand, with every card that converts (about 70%) replaced by its conversion, won 22.1% of 1,800 games instead of 24.4%
+(-2.4 ± 2.0 points, same seeds).
 
 ## Synergies
 `data/synergy/*.json` tags every card by hand from its oracle text: the themes it `feeds` and those it

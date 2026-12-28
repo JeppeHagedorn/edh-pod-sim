@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Tests of tools/library.py on small faces written for this, and of data/library as it is: python3 tools/test_library.py (no checkout of Forge needed)."""
+import json, pathlib, sys, unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from library import about, blank, body, facts, identity, key, lost_target, mend_land, read, sides
+
+
+def face(**k): return dict(dict(Name="X", ManaCost="1 G", Types="Creature Bear", Oracle="", K=[]), **k)
+
+
+class Library(unittest.TestCase):
+    def test_names(self):
+        self.assertEqual(key("Lim-Dûl's Vault"), key("lim dul's  vault")); self.assertEqual(key("Æther Vial"), "aethervial")
+    def test_identity_counts_costs_rules_and_other_faces_but_no_reminders(self):
+        self.assertEqual(identity([face(Oracle="{W/P}, {T}: Draw a card. (Then add {R}.)"), face(ManaCost="no cost", Types="Land Island", Oracle="")]), "WUG")
+        self.assertEqual(identity([face(ManaCost="3", Types="Artifact", Oracle="{T}: Add {C}.")]), "")
+        self.assertEqual(identity([face(ManaCost="no cost", Colors="red")]), "R")
+    def test_who_can_be_a_commander(self):
+        self.assertEqual(about([face(Types="Legendary Creature Bear", K=["Partner with:Toothy, Imaginary Friend:Toothy"])]), {"c": 1, "p": "with Toothy, Imaginary Friend"})
+        self.assertEqual(about([face()]), 0)
+        self.assertEqual(about([face(Types="Legendary Planeswalker Teferi", Oracle="Teferi can be your commander.")]), {"c": 1})
+        self.assertEqual(about([face(Oracle="A deck can have up to seven cards named X.")]), {"n": 7})
+        self.assertEqual(about([face(Oracle="Take an extra turn after this one.")]), {"x": 1})
+        self.assertEqual(about([face(Oracle="Delve (It pays.)\\nTake an extra turn after this one.")]), {"x": 1})
+        craft = lambda s: about([dict(face(Types="Legendary Artifact Spacecraft"), S=[s])])
+        self.assertEqual(craft("Mode$ Continuous | Station$ 8 | AddType$ Creature | SetPower$ 5 | SetToughness$ 5"), {"c": 1}); self.assertEqual(craft("Mode$ Continuous | Station$ 20 | AddAbility$ X"), 0)
+        self.assertEqual(about([dict(face(Types="Legendary Planeswalker Grist"), S=["Mode$ Continuous | ExcludeZone$ Battlefield | SetPower$ 1 | AddType$ Creature & Insect"])]), {"c": 1})
+    def test_a_blank_land_makes_its_mana_and_a_creature_is_a_body(self):
+        f = lambda t, o: blank(face(ManaCost="no cost", Types=t, Oracle=o), None)
+        self.assertEqual(f("Land", "X enters tapped.\\n{T}: Add {G} or {W}.\\nSomething else."), {"blank": True, "mana": [{"n": 1, "c": "GW"}], "tapped": True})
+        self.assertEqual(f("Land Swamp", "({T}: Add {B}.)"), {"blank": True, "mana": [{"n": 1, "c": "B"}]})
+        self.assertEqual(f("Land", "{T}: Tap target creature."), {"blank": True})
+        self.assertEqual(blank(face(K=["Flying", "Ward:2", "Defender"]), None), {"blank": True, "kw": "flying cant_attack"})
+        # a rule about what its mana is for: none at all
+        self.assertEqual(blank(face(Oracle="{T}: Add {G}{G}. Spend this mana only on Bears."), None), {"blank": True})
+        # no cost: nobody can cast it, it isn't free
+        self.assertEqual(blank(face(ManaCost="no cost", Types="Sorcery"), None), {"blank": True, "needs": "no_cost"})
+    def test_a_blank_is_never_more_than_the_card(self):
+        rock = lambda o: blank(face(ManaCost="1", Types="Artifact", Oracle=o), None).get("mana")
+        for o in ("X doesn't untap during your untap step.\\n{T}: Add {C}{C}{C}.", "If X would enter, you may discard a land card instead.\\n{T}: Add one mana of any color.", "{T}: Add one mana of any color among legendary creatures you control.",
+                  "At the beginning of your upkeep, flip a coin. If you lose the flip, X deals 3 damage to you.\\n{T}: Add {C}{C}."): self.assertIsNone(rock(o), o)
+        self.assertEqual(rock("{T}: Add {C}{C}.\\n{2}, {T}, Sacrifice X: Draw a card."), [{"n": 2, "c": "C"}])
+        self.assertEqual(blank(face(Types="Artifact", Oracle="X enters tapped.\\n{T}: Add {G}."), None), {"blank": True, "mana": [{"n": 1, "c": "G"}], "tapped": True})
+        self.assertEqual(blank(face(ManaCost="no cost", Types="Land", Oracle="When you play another land, sacrifice X.\\n{T}: Add {C}{C}."), None)["mana"], [{"n": 1, "c": "C"}])
+        size = lambda pt, cost: facts(face(PT=pt, ManaCost=cost), True)[2]
+        self.assertEqual([size("12/12", "1"), size("7/7", "B B"), size("3/3", "1 G"), size("0/7", "1 W"), size("*/*", "3 G")], ["2/2", "3/3", "3/3", "0/7", "4/4"])
+        god = face(Types="Legendary Enchantment Creature God", PT="5/5", Oracle="Indestructible\\nAs long as your devotion to blue is less than five, X isn't a creature.")
+        self.assertEqual(facts(god, True)[1:], ["Legendary Enchantment — God", ""]); self.assertEqual(facts(god)[2], "5/5")
+        self.assertIn("Creature", facts(face(PT="5/5", Types="Enchantment Creature Avatar", Oracle="Impending 4 (It isn't a creature until the last is removed.)"), True)[1])
+    def test_what_the_converter_gets_wrong_is_no_exact_card(self):
+        go = {"do": "remove", "to": "it"}; aim = lambda *fx: {"do": "aim", "f": "land", "fx": list(fx)}
+        self.assertTrue(lost_target({"spell": [aim(aim(go))]})); self.assertFalse(lost_target({"spell": [aim(go), aim(go)]})); self.assertFalse(lost_target({"spell": [aim(go, aim(go))]}))
+        e = {"mana": [{"n": 1, "c": "WB", "life": 1}]}; mend_land(e, {"type": "Land — Forest"}); self.assertEqual(e["mana"], [{"n": 1, "c": "G"}, {"n": 1, "c": "WB", "life": 1}])
+        cards = read("works")["cards"]; self.assertEqual([n for n, c in cards.items() if lost_target(c[6])], [])
+        for n, c in cards.items():
+            if c[6] and "Land" in c[1] and not c[1].startswith("Basic ") and c[6].get("mana"):
+                had = json.dumps(c[6]["mana"]); mend_land(c[6], {"type": c[1]}); self.assertEqual(json.dumps(c[6]["mana"]), had, n)
+    def test_sizes_that_vary(self):
+        self.assertEqual([body(face(PT=x)) for x in ("2/3", "*/1+*", "0/0", "-1/4")], ["2/3", "2/2", "2/2", "-1/4"]); self.assertEqual(body(face()), "")
+    def test_faces_of_a_script(self):
+        self.assertEqual([f["Name"] for f in sides("Name:A\nManaCost:1\nTypes:Artifact\nK:Flash\nOracle:Flash\n\nALTERNATE\n\nName:B\nTypes:Land\nOracle:x")], ["A", "B"])
+    def test_the_library_as_it_is(self):
+        works, blanks, names = read("works"), read("blanks"), read("names")
+        cards = works["cards"] | blanks["cards"]
+        self.assertGreater(len(works["cards"]), 12000); self.assertEqual(len(cards), len(works["cards"]) + len(blanks["cards"])); self.assertEqual(works["forge"], blanks["forge"])
+        self.assertEqual([n for n in [*names["faces"].values(), *names["worlds"].values()] if n not in cards], [])
+        self.assertFalse([n for n in names["banned"] if n not in cards]); self.assertIn("Black Lotus", names["banned"])
+        ours = {}
+        for f in (pathlib.Path(__file__).resolve().parent.parent / "data/cards").glob("*.json"): ours |= json.loads(f.read_text(encoding="utf-8"))["cards"]
+        # what is made by hand goes first; after mapping a card: tools/library.py --forge DIR
+        self.assertFalse([n for n in ours if n in blanks["cards"] or n in works["cards"] and works["cards"][n][6] != 0])
+
+
+if __name__ == "__main__":
+    unittest.main()

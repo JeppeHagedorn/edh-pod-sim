@@ -1,4 +1,5 @@
 //! podsim: four Commander decks, one table.
+//! DECK: a slug of data/decks, or a deck file from anywhere ("x/mydeck.json", tools/deck.mjs).
 //!   podsim run DECK,DECK,DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS] [--oldmull SEATS]
 //!       [--swap SEAT --cut 'CARD|CARD' --add 'CARD|CARD' --k N]   turns N random cards of the first kind into the second
 //!       [--idle SEATS]   these have only lands and no commander: how fast the others are with nobody in the way
@@ -38,11 +39,14 @@ fn real_main() -> Result<(), String> {
     let opt = |k: &str, d: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()).unwrap_or(d.to_string());
     let num = |k: &str, d: &str| opt(k, d).parse::<f64>().map_err(|_| format!("{k}: number expected"));
     if cmd == "differ" || cmd == "split" { return lab::run(cmd, list, &opt, &|k| args.iter().any(|a| a == k)) }
+    // (a deck may be a file of its own from anywhere, "x/mydeck.json", as tools/deck.mjs writes it)
     let names: Vec<String> = list.split(',').map(String::from).collect();
     let mut slugs = names.clone();
     slugs.sort();
     slugs.dedup();
     let root = opt("--root", ".");
+    // (what a deck from elsewhere is called in the tables)
+    let titles: Vec<&str> = names.iter().map(|n| n.rsplit('/').next().unwrap().trim_end_matches(".json")).collect();
     let db: &'static Db = Box::leak(Box::new(Db::load(&root, &slugs)?));
     if cmd == "cards" { return report(db) }
     if cmd == "kinds" {
@@ -170,7 +174,7 @@ fn real_main() -> Result<(), String> {
             }
         }
         let m = n as f64;
-        println!("{:<4}{:<14}{:>8.1}{:>8.1}{:>10.2}{:>10.1}{:>10.1}{:>12.2}", e + 1, names[e], 100.0 * w, 196.0 * (w * (1.0 - w) / m).sqrt(), mana / m, drawn / m, dmg / m, cast / f64::max(casts, 1.0));
+        println!("{:<4}{:<14}{:>8.1}{:>8.1}{:>10.2}{:>10.1}{:>10.1}{:>12.2}", e + 1, titles[e], 100.0 * w, 196.0 * (w * (1.0 - w) / m).sqrt(), mana / m, drawn / m, dmg / m, cast / f64::max(casts, 1.0));
     }
     // the second commander, and what a deck counts (`Game::marks`): in how many games, when first, and who wins
     for e in 0..k {
@@ -189,7 +193,7 @@ fn real_main() -> Result<(), String> {
         for (what, mut l) in first {
             l.sort();
             let won = l.iter().filter(|x| x.1).count();
-            println!("{} {what}: in {:.1}% of games, first in round {} (median; 10-90% {}-{}), wins {:.1}% with it, {:.1}% without", names[e], 100.0 * l.len() as f64 / n as f64, l[l.len() / 2].0, l[l.len() / 10].0, l[l.len() * 9 / 10].0,
+            println!("{} {what}: in {:.1}% of games, first in round {} (median; 10-90% {}-{}), wins {:.1}% with it, {:.1}% without", titles[e], 100.0 * l.len() as f64 / n as f64, l[l.len() / 2].0, l[l.len() / 10].0, l[l.len() * 9 / 10].0,
                 100.0 * won as f64 / l.len() as f64, 100.0 * (all - won) as f64 / (n as f64 - l.len() as f64).max(1.0));
         }
     }
@@ -201,7 +205,7 @@ fn real_main() -> Result<(), String> {
         t.sort();
         let (share, won) = (l.len() as f64 / n as f64, l.iter().filter(|x| x.2).count() as f64);
         let rest = res.iter().filter(|r| r.1 == Some(e)).count() as f64 - won;
-        println!("{} loop: in {:.1}% of games, median round {} (10-90% {}-{}), mean {:.2}; drawn out {}, milled {}, only mana {}; wins {:.1}% with it, {:.1}% without", names[e], 100.0 * share, t[t.len() / 2], t[t.len() / 10], t[t.len() * 9 / 10],
+        println!("{} loop: in {:.1}% of games, median round {} (10-90% {}-{}), mean {:.2}; drawn out {}, milled {}, only mana {}; wins {:.1}% with it, {:.1}% without", titles[e], 100.0 * share, t[t.len() / 2], t[t.len() / 10], t[t.len() * 9 / 10],
             t.iter().sum::<u32>() as f64 / t.len() as f64, l.iter().filter(|x| x.1 == 3).count(), l.iter().filter(|x| x.1 == 2).count(), l.iter().filter(|x| x.1 == 1).count(), 100.0 * won / l.len() as f64, 100.0 * rest / (n as f64 - l.len() as f64).max(1.0));
     }
     let seat: Vec<String> = (0..k).map(|s| format!("{:.1}", 100.0 * res.iter().filter(|r| r.2 == s).count() as f64 / n as f64)).collect();

@@ -23,6 +23,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --profile quick
       - run: cargo build --release
+      - run: node tools/test_deck.mjs
       - run: python3 tools/build_site.py
       - run: node tools/check_site.mjs
       - uses: actions/upload-pages-artifact@v3

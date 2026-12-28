@@ -616,3 +616,25 @@
   - Tried and dropped: Vren held for other players' turns with a flash enabler -1.17 +- 0.56; {3} kept for Sephiroth's return -0.33 +- 0.51; a value for attached gear -0.07 +- 0.86.
   - Open: Dark Ritual for Mind Stone instead of Vren in round 2 (vren,sai,alexios,zaffai, seed 53100); Village Rites in answer to one's own edict is offered to a person only; opponents answer Tragic Arrogance after the choices are known;
     Glimmer Lens is equipped in a third of the cases; instants (Deflecting Palm, Dawn Charm, Boros Charm, Return the Favor) and Legion Leadership are rarely cast.
+- Any deck (README "Any deck"). `tools/library.py` makes `data/library/` from a Forge checkout; never edit those files by hand. Run it again after a change of `tools/from_forge.py`, a new
+  Forge, or new hand-made entries (`tools/test_library.py` fails if a hand-made card isn't marked as ours). It needs a built `podsim`: the engine reads every entry (`{"check"}` in `src/web.rs`), and
+  what it can't read becomes a blank. `--names`, `--images`, `--combos` ask Scryfall and Commander Spellbook; the main run keeps what they wrote.
+  - `web/deck.js` has no page in it: list -> names -> checks -> deck file, and `demands` = `rules` of `tools/brackets.py` (`tools/test_deck.mjs` compares them for every deck: change both).
+    `web/added.js` is the form, the storage and the links. A deck's slug is a hash of its list, so a link means the same deck everywhere.
+  - The browser's store is the truth about kept decks: `put` / `remove` change one deck in what is stored at that moment, never write the page's own list over it (another tab, a library that didn't
+    load and an entry that can't be read would all lose decks). `storage` events bring the other tabs along; a deck deleted elsewhere stays as a guest. `call`: names instead of commanders where two decks share one.
+  - No win rate when it would mislead: `misleads` in `web/deck.js` is the only place that decides it (a commander is a blank, or more than `MOST_BLANKS` = 10 cards are) and gives the reason in words. Why: with their
+    unknown cards as blanks decks fell from 24% to 6% on average and their order was lost. `mute(slug)` in `web/app.js` asks it and `bare` (what somebody wanted shown anyway, for this visit only); whatever shows
+    a percentage of a deck or pays by it has to ask `mute` first and put `instead(slug)` in its place. `holes` adds what such a deck does to the numbers of the others. `listing` sorts results (muted decks last, by name). What the
+    lobby and Odds say about it doesn't use the word blank ("don’t work here yet"): whoever comes by a link has never read what a blank is. `again` draws the last result once more.
+  - `demands`: combos that the owner of a shown deck means (`intended`) count for the shown decks only (`kind`), for an added one they are a question.
+  - `library.py` also guards against what the converter gets wrong: `lost_target` (Decimate would destroy only its last target: a blank), `mend_land` (a colour that stands only in reminder text). Both do nothing once it is right;
+    with the repaired converter they are still needed: Boom Box, Decimate, Hull Breach, Reign of Chaos, Spiteful Blow, Stomp and Howl for the first, Murmuring Bosk for the second.
+    `PRICE`, `small_body`: a blank must never be better than the card. Who can be a commander agrees with Scryfall's `is:commander` (3,763 names, 27 of them not in Forge yet).
+  - A deck file may bring its cards along: `"with": {oracle, tokens, cards}`, and `"identity"` for "any colour" mana. `Db::build` takes ours first; an entry it can't read is a blank with a note, never an
+    error. Filters have 128 bits for subtypes (`subtypes()`, printed by `check_site.mjs`); when they run out the cards that ask for more become blanks. `init` can come again with other decks; the page starts
+    new workers instead, because the old `Db` is leaked (`Engine.again`; two calls at once both answer when the last worker is ready).
+  - Other decks at hand must not change a game: `src/tests/added.rs` and `test_deck.mjs` check it.
+  - A game that traps in the browser is left out of the odds (`Engine.sim`), more than 40 are an error. `tools/fuzz_library.mjs` found none in 11,500 cards.
+  - Tried and dropped: `value` for converted cards from a regression on the hand-made values (1.1 off on average, the engine's default 1.45, but -0.7 +- 1.7 points on 1,800 paired games of six decks).
+  - Tried and dropped: the average mulligan table of the five decks that have one for every deck without (+0.3 +- 1.8 points over eleven decks, 800 paired games each; Alexios -7). An added deck keeps by the plain land count.
