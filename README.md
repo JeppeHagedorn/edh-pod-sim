@@ -163,6 +163,80 @@ An effect can say what it moved: `{"do": "track", "to": "graveyard", "fx": [{"do
 power, `each moved` they themselves (`to`: graveyard, hand, exile, battlefield; `left` for what has left the battlefield, `excess` for damage beyond what was lethal). Numbers of others stand in braces: `that{hand}` (the
 player it is about), `opps_max{#land you}`, `opps_if{life_lost >= 1}`; two numbers are compared as `that{#creature you} > #creature you`; `src_is equipped` asks about the source itself.
 
+Cards that many decks play are in `data/cards/common.json`, whether one of the decks here has them or not. The parts made for the most played ones (`src/staples.rs`):
+```json
+"other": {"name": "for a blue card", "cost": "", "if": "not your_turn", "exile": {"f": "blue", "n": 1}}      another cost instead of the mana cost ("a_commander": you control one)
+"bans": [{"mine": true, "acts": true}]                       opponents can't cast spells (`f`: these, `far`: not from hand), `mine`: in your turn, `acts`: nor use abilities
+"mana": [{"n": 1, "c": "devotion", "burst": "{2}"}]          mana that costs mana; `c` may be "lands" (any type your lands could make), "among" (colours of what `among` names)
+"guard": true                                                what the card does saves things: the pilot keeps it for an answer or a fight
+{"do": "tax", "cost": "{2}", "fx": [...]}                    unless that player pays; several at once are one question
+{"do": "forbid", "f": "noncreature"}                         opponents can't cast these this turn
+```
+
+What replaces an event, what watches it, and triggers that happen once more (the second half of the same file):
+```json
+"twice": [{"f": "creature legendary you"}, {"on": "die"}]    triggered abilities of these permanents happen once more; `on`: only those that "attack"ing or "die"ing creatures or a "land" that enters cause
+{"on": "lost_life", "f": "opp", "do": [...]}                 a player loses life, by damage and by paying too ("amount"); also "searched", "any_tapped", "cards_left" and "card_left" (a graveyard), "pinged" (exactly 1 damage)
+"draw_times": 2, "gain_times": 2, "lose_times": 2            so many times as much; `draw_cap`: opponents draw one card each turn, `wins_empty`: an empty library wins
+"mints": [{"f": "creature", "times": 3}, {"name": "Food"}]   these tokens three times; one Food more with all that is created together
+"growth": [{"f": "you", "times": 2, "all": true}]            counters of every kind; `costs`: those of costs and of the rules as well
+"tap_more": ["creature you", "G"]                            one mana more for tapping these ("=": of a type it made, "H": of the chosen colour, if it made that)
+"stat": [{"p": "#creature you", "star": true}]              a printed */4: base power, not a bonus
+"fed": ["creature does:trigger", 0.4, 6]                     for the pilot: worth 0.4 for each such card of the deck, up to 6 (`Db::does`)
+"springs": "search"                                          a creature with flash that waits for an opponent's search (or "draw")
+```
+
+What is played from the library and the graveyard, searches and returns (the last part of the same file):
+```json
+"permits": [{"lands": true}]                                 lands from the graveyard. `f`: spells that match, `top`: from the top of the library (which its player then knows)
+"permits": [{"top": true, "lands": true, "f": "nonland", "life": true}]      ... for life instead of mana; `exile`: n other cards of the graveyard as well, `land`: a land card discarded
+"permits": [{"lands": true, "f": "nonland noninstant nonsorcery", "each": true, "mine": true}]      one of each permanent type each turn (`once`: one card), only in its player's turn
+"dredge": 3, "dredge_lands": 2                               instead of a draw; the second one for every land card in the graveyard
+"harmonize": "{X}{G}{G}{G}{G}"                               from the graveyard for this, less the power of a creature that is tapped for it
+"equip": {"aura": "creature", "grave": true, "doom": true}   an Aura that enters without a creature; its trigger {"do": "haunt", "f": "creature"} brings one from any graveyard
+"ghost": true                                                (Aura) what it enchants returns when it dies or is exiled
+"other": {"name": "bargained", "cost": "...", "besides": true, "sac": "..."}       a cost on top of the card's own
+{"do": "raise_some", "f": "creature", "n": 2, "exact": true, "sac": "creature you"}    several from the graveyard, chosen first (`apart`: each with another mana value)
+{"do": "summon", "f": "creature mv<=x", "gy": true}          from the library (or the graveyard) onto the battlefield
+{"do": "once_may", "fx": [...]}, {"do": "may_sac", "f": "creature you other", "then": [...]}, {"do": "reveal_for", "f": "creature"}
+```
+
+The stack, combat, equipment, artifacts and copies (the end of the same file):
+```json
+"clone": "creature | artifact", "besides": {"types": "artifact"}      enters as a copy of one of these, whoever controls it, and is this as well: `sub`, `kw`, `counters` (so many more), `common` (not legendary), `spent` (only up to the mana spent on it)
+"attack_tax_by": "#enchantment you"                          creatures can't attack you unless so much is paid for each; `spellbound`: not at all if an Aura of yours is on them
+"walls_walk": "creature you"                                 these attack as though they didn't have defender (a filter may ask for "defender")
+"taps_for": "artifact you", "taps_color": "U"                these can be tapped for {U}
+"mana": [{"n": 2, "c": "G", "gain": 2}, {"n": 2, "c": "G", "wanes": true}]      2 life as well; or for a -1/-1 counter
+"equip": {"cost": "{5}", "leader": "{3}", "alien": true, "loses": "flying"}     "equip commander", protection from the colours the deck doesn't have, a keyword less
+"equip_free": "#artifact you >= 3"                           your Equipment has equip {0} while this holds
+"equip": {"cost": "", "p": 1, "t": 1, "bestow": true}, "other": {"name": "bestowed", "cost": "{1}{G}"}      a creature, or an Aura as long as it is attached
+"aim_life": 3                                                opponents' spells that target it cost so much life
+"barren": true                                               a land without mana: none for an opening hand
+{"do": "repel"}                                              (on "cast") a spell or a nonland permanent goes back to its owner's hand: any instant answers a spell then
+{"do": "cull", "how": "destroy"}                             a creature type is named, all other creatures go
+{"do": "gather"}, {"do": "decant"}                           counters of every kind stay behind when a creature leaves, and move to another
+{"do": "more_combats", "main": true}                         (in an ability, too) another combat, and a main phase; the condition "first_combat" for "if it's the first combat phase"
+```
+
+Commanders with rules of their own (`any.leaders`, the last part of the same file):
+```json
+"pips": true                                                 for each {B} in any cost its controller may pay 2 life (the pilot only for what mana doesn't pay)
+"offer": {"name": "evoke", "f": "Elemental noninstant nonsorcery", "cost": "{4}", "hand": true}      these spells may be cast for this instead; what then triggers is the first `lend`, on "kid"
+"offer": {"name": "blitz", "f": "creature mv>=4", "less": "commander_casts", "blitz": true}          for their own mana cost, less so much: haste, sacrificed at the end step, and the triggers of the first `lend` are theirs
+"ward_sac": "Food"                                           ward: sacrifice one of these
+"sneak": "{U}{B}", "ninjutsu": true, "home_ninja": true      commander ninjutsu: from the command zone, without tax
+"pair_mana": "token you"                                     two of these, tapped, make one mana of any colour
+"crews": 2                                                   crews Vehicles as though its power were 2 greater
+"less_acts": {"f": "Food you", "n": 1}                       their activated abilities cost {1} less
+"one_free": "Elf you | Faerie you", {"do": "glean", "n": 2}  cards from an opponent's library, one of which may be cast for nothing each turn, up to so much mana value
+"permits": [{"f": "nonland", "tossed": true}]                mayhem: from the graveyard, if it was discarded this turn
+{"do": "rad", "who": "players"}                              a rad counter each; {"on": "milled"}: nonland cards were milled ("amount")
+{"on": "rolled"}, {"on": "tempted"}, {"on": "chapter_done"}, {"on": "bent"}      a die ("amount"), the Ring, the last chapter of a Saga, earthbending and firebending
+{"do": "fire", "n": 2}                                       firebending: {R}{R} until the end of combat
+{"do": "turn_into", "name": "..."}, {"do": "emblem", "name": "..."}              another face; an emblem may have triggers now
+```
+
 ### Entries from Forge
 `tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
 a deck list. Converted data comes from there, and the file it is written to says so (`source`); so this project is under the GPL-3.0, too
@@ -223,12 +297,12 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 1,877 |
-| converted | 15,759 |
-| not yet: **blanks** | 16,219 |
+| made by hand (they always go first) | 2,143 |
+| converted | 15,915 |
+| not yet: **blanks** | 15,797 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
-nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
+nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise, one mana from a land, no body of more than
 its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
 
 **Stand-ins.** Something else can take the place of the missing cards; the form and the page of an added deck have a switch for it, and it goes along with the deck when it is kept or sent as a link:

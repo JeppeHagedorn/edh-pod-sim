@@ -3,7 +3,7 @@
 "Bird 1/1": {"type": "Creature — Bird", "pt": [1, 1], "colors": "U", "kw": "flying vigilance"},
 "Frog Lizard 3/3": {"type": "Creature — Frog Lizard", "pt": [3, 3], "colors": "G"},
 "Fish 1/1": {"type": "Creature — Fish", "pt": [1, 1], "colors": "U"},
-"Plant 0/2": {"type": "Creature — Plant", "pt": [0, 2], "colors": "G", "kw": "cant_attack"},
+"Plant 0/2": {"type": "Creature — Plant", "pt": [0, 2], "colors": "G", "kw": "defender cant_attack"},
 "Lander": {"type": "Artifact — Lander", "act": [{"cost": "{2}", "tap": true, "sac": true, "do": [{"do": "search", "f": "basic land", "to": "battlefield", "tapped": true}]}]},
 "Cyberman 2/2": {"type": "Artifact Creature — Cyberman", "pt": [2, 2]},
 "Manifest 2/2": {"type": "Creature", "pt": [2, 2], "act": [{"do": [{"do": "turn_up"}]}], "value": 0},

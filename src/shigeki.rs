@@ -1004,9 +1004,11 @@ impl Game {
     }
 
     // ---- defence
-    pub(crate) fn shielded(&self, p: u8) -> bool { self.pl[p as usize].calm || self.pl[p as usize].aegis.is_some() || self.any.shigeki && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.shield) }
+    pub(crate) fn shielded(&self, p: u8) -> bool { self.pl[p as usize].calm || self.pl[p as usize].aegis.is_some() || self.pl[p as usize].haven || self.any.shigeki && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.shield) }
     pub(crate) fn kept_off(&self, i: usize, q: u8) -> bool {
         self.bf.iter().any(|m| m.ctrl == q && !m.blank && self.def(m.card).r.no_attack.as_ref().is_some_and(|f| self.fits_at(f, i, q, 0)))
+            // --- staples
+            || self.any.arms && self.spellbound(i, q)
     }
     /// Could the next attacks kill?
     pub(crate) fn in_danger(&self, p: u8) -> bool { self.danger(p) >= 8.0 }
@@ -1025,15 +1027,8 @@ impl Game {
         self.pl[p as usize].veil
     }
     pub(super) fn upkeep_costs(&mut self, p: u8) {
-        for k in std::mem::take(&mut self.pl[p as usize].owes) {
-            if self.can_pay(p, &k, None, 0) { self.pay(p, &k, None, 0); say!(self, "  pays {} it owes", k.mv()) }
-            else if !self.has(p, |r| r.cant_lose) {
-                say!(self, "  can't pay {} it owes", k.mv());
-                self.pl[p as usize].life = -999;
-                self.settle();
-                return;
-            }
-        }
+        self.upkeep_debts(p);
+        if !self.pl[p as usize].alive { return }
         let ids: Vec<u32> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && (self.def(m.card).r.cumulative.is_some() || self.def(m.card).r.cumulative_life > 0)).map(|m| m.id).collect();
         for id in ids {
             let Some(i) = self.idx(id) else { continue };
@@ -1053,7 +1048,7 @@ impl Game {
             let able = self.pl[p as usize].life > life && self.can_pay(p, &k, None, 0);
             if able && self.choose_may(p, &title, Some(about), |_| want) {
                 self.pay(p, &k, None, 0);
-                self.pl[p as usize].life -= life;
+                self.lose_life(p, life);
                 say!(self, "  keeps {} for {}", self.def(self.bf[i].card).name, if life > 0 { format!("{life} life") } else { format!("{} mana", k.mv()) });
             } else {
                 say!(self, "  gives up {}", self.def(self.bf[i].card).name);
@@ -1061,6 +1056,18 @@ impl Game {
             }
         }
         self.settle();
+    }
+    /// What a Pact asks for at this upkeep: paid, or the game is lost.
+    pub(super) fn upkeep_debts(&mut self, p: u8) {
+        for k in std::mem::take(&mut self.pl[p as usize].owes) {
+            if self.can_pay(p, &k, None, 0) { self.pay(p, &k, None, 0); say!(self, "  pays {} it owes", k.mv()) }
+            else if !self.has(p, |r| r.cant_lose) {
+                say!(self, "  can't pay {} it owes", k.mv());
+                self.pl[p as usize].life = -999;
+                self.settle();
+                return;
+            }
+        }
     }
 
     // ---- effects

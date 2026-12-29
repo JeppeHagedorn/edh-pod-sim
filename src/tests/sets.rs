@@ -285,13 +285,16 @@ fn another_card_in_the_graveyard() {
 /// (This or another Dinosaur ... only once each turn): one ability, though the engine has two triggers for it.
 #[test]
 fn two_triggers_of_one_ability_share_its_limit() {
+    // (Pantlaza is mapped by hand: one trigger that notes that it was used; the pilot leaves its last cards alone)
     let mut t = B::new();
+    for _ in 0..12 { t.top("Forest"); }
     for _ in 0..3 { t.top("Forest"); t.top("Ranging Raptors"); }
     t.enters(0, "Pantlaza, Sun-Favored");
     assert_eq!(t.n(0, "Ranging Raptors"), 1, "what it finds doesn't find another one");
     t.enters(0, "Ranging Raptors");
     assert_eq!(t.n(0, "Ranging Raptors"), 2);
     // the next turn it does it again
+    t.0.end_turn();
     t.my_upkeep();
     t.top("Ranging Raptors");
     t.enters(0, "Ranging Raptors");

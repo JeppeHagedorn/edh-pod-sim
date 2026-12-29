@@ -95,17 +95,7 @@ impl Game {
                 }
             },
             Fx::PhaseOut { to } => for id in self.aim_perms(None, "Which # phases out?", to, c) {
-                let Some(i) = self.idx(id) else { continue };
-                let (ctrl, side) = (self.bf[i].ctrl, self.side(i));
-                // (without what it could still do in this turn's attack)
-                let phase = std::mem::replace(&mut self.phase, Phase::Main2);
-                let value = self.perm_value(i);
-                self.phase = phase;
-                say!(self, "    {} phases out", self.def(self.bf[i].card).name);
-                let (mut perms, rest): (Vec<Perm>, Vec<Perm>) = std::mem::take(&mut self.bf).into_iter().partition(|m| m.id == id || m.attached == id);
-                self.bf = rest;
-                for m in &mut perms { m.attacking = None }
-                self.phased.push(Phased { ctrl, side, perms, value });
+                self.phase_out(id);
             },
             Fx::Uncommand => {
                 let mut all: Vec<u8> = self.bf.iter().filter(|m| self.is_commander(m)).map(|m| m.ctrl).collect();
@@ -302,7 +292,7 @@ impl Game {
     }
     /// p reveals cards until n of them are `ok`; those enter, the rest is shuffled in or goes to the bottom. A pilot's trial knows what
     /// is in the library but not the order: it gets typical ones, neither the best nor the worst.
-    fn reveal_until(&mut self, p: u8, n: usize, bottom: bool, ok: impl Fn(&Card) -> bool) {
+    pub(super) fn reveal_until(&mut self, p: u8, n: usize, bottom: bool, ok: impl Fn(&Card) -> bool) {
         let mut found: Vec<CardId> = vec![];
         let mut rest = vec![];
         if self.depth > 0 {
@@ -366,6 +356,8 @@ impl Game {
         self.tick_suspended();
         self.draw_later();
         if self.over || !self.pl[p as usize].alive { return }
+        // --- staples
+        if self.any.zones && self.no_draw_step(p) { return }
         self.step_draw = Some(p);
         self.draw(p, 1);
         self.step_draw = None;
@@ -407,16 +399,33 @@ impl Game {
         v
     }
 
+    /// It phases out with what is attached to it.
+    pub(super) fn phase_out(&mut self, id: u32) {
+        let Some(i) = self.idx(id) else { return };
+        let (ctrl, side) = (self.bf[i].ctrl, self.side(i));
+        // (without what it could still do in this turn's attack)
+        let phase = std::mem::replace(&mut self.phase, Phase::Main2);
+        let value = self.perm_value(i);
+        self.phase = phase;
+        say!(self, "    {} phases out", self.def(self.bf[i].card).name);
+        let (mut perms, rest): (Vec<Perm>, Vec<Perm>) = std::mem::take(&mut self.bf).into_iter().partition(|m| m.id == id || m.attached == id);
+        self.bf = rest;
+        for m in &mut perms { m.attacking = None }
+        self.phased.push(Phased { ctrl, side, perms, value });
+    }
+
     // ---- counterspells
     /// The counterspell q would use on this spell of p's: soft and narrow ones first. Soft ones only if p can't pay.
     pub(super) fn counterspell(&self, q: u8, p: u8, v: &View) -> Option<usize> {
         let h = &self.pl[q as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).hold && (self.legal(q, Action::Cast(From::Hand(k), 0)) || self.other_way(q, k))).filter_map(|k| {
             let d = self.def(h[k]);
-            if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((98, k)) }
-            if self.only_snatch { return None }
+            if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((0, 98, k)) }
+            if self.only_snatch && !d.r.banishes { return None }
+            // --- staples
+            if self.any.staples && !self.answer_ok(q, k) { return None }
             // --- sets
-            if d.cost.x > 0 { return self.dear_enough(q, p, v, k).map(|_| (99, k)) }
+            if d.cost.x > 0 { return self.dear_enough(q, p, v, k).map(|_| (if self.any.staples { self.answer_tier(q, p, v, k) } else { 0 }, 99, k)) }
             let (unless, answer) = d.r.spell.iter().find_map(|fx| match fx { Fx::Counter { f, unless, answer, .. } if self.fits(f, v, q, 0) => Some((unless, *answer)), _ => None })?;
             if let Some(n) = unless {
                 // casting it can change the price (a Bird for a noncreature spell)
@@ -425,8 +434,8 @@ impl Game {
                 g.settle();
                 if self.can_pay(p, &g.tax(q, h[k], n, 0), None, 0) { return None }
             }
-            Some((if answer { d.mv } else { 99 }, k))
-        }).min().map(|x| x.1)
+            Some((if self.any.staples { self.answer_tier(q, p, v, k) } else { 0 }, if answer { d.mv } else { 99 }, k))
+        }).min().map(|x| x.2)
     }
     pub(super) fn tax(&self, q: u8, card: CardId, n: &Num, x: i32) -> Cost {
         Cost { g: self.num(n, &Ctx { x, ..self.ctx(q, self.card_view(card, q)) }).clamp(0, 255) as u8, ..Cost::default() }
@@ -500,7 +509,8 @@ impl Game {
                 // --- sephiroth ("triggers only once each turn")
                 if t.once && self.bf[i].used >> sets::ability(&d.r.trig, k) & 1 == 1 { continue }
                 if let Some(v) = att.iter().filter_map(|a| self.idx(a.0)).map(|j| self.view(j)).find(|v| self.fits(&t.f, v, ctrl, id)) {
-                    self.queue.push(Pending { src: self.view(i), ctrl, idx: k as u8, it: v, that: p, n: att.len() as i32, x: 0 });
+                    let src = self.view(i);
+                    for _ in 0..1 + self.again_by(Ev::AttackWith, &v, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it: v, that: p, n: att.len() as i32, x: 0 }) }
                     if t.once { self.bf[i].used |= 1 << sets::ability(&d.r.trig, k) }
                 }
             }
@@ -528,6 +538,8 @@ impl Game {
         let r = &self.def(c).r;
         // --- vren
         if r.strips && self.ending && !self.lacks_land(p) { return false }
+        // --- staples
+        if self.any.staples && !self.staple_time(p, c) { return false }
         if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
         if r.snatch.is_some() && !self.snatcher_time(p, instant) { return false }
         // --- xyris and ivy

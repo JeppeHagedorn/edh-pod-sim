@@ -22,6 +22,9 @@ struct Fee {
     again: Option<usize>,
 }
 
+/// `Perm::rebound`: it returns with neither a counter nor a Role.
+const PLAIN: CardId = CardId::MAX;
+
 impl Game {
     // ---- lands
     /// How much more mana the permanent at i makes when it is tapped for mana (Crypt Ghast).
@@ -195,13 +198,15 @@ impl Game {
     }
     /// A plotted card can't be cast in the same turn, and only when its player could cast a sorcery.
     pub(super) fn can_play(&self, p: u8, e: &Playable) -> bool {
+        // --- staples
+        if e.by & !staples::GLEANED_BY == staples::GLEANED { return self.may_glean(p, e) }
         // --- blocks
         if e.by & !FORETOLD_TURN == FORETOLD { return e.by != FORETOLD | self.turn }
         e.by == FOR_LIFE || e.by & PLOTTED == 0 || e.by != PLOTTED | self.turn && self.active == p && self.phase != Phase::Combat
     }
     pub(super) fn omen_legal(&self, p: u8, f: From, x: i32) -> bool {
         let Some(c) = self.from_card(p, f).and_then(|c| self.def(c).omen) else { return false };
-        x > 0 && !(self.any.vren && self.no_spell(p, c)) && matches!(f, From::Hand(_)) && self.can_pay(p, &self.spell_cost(p, c, f, x), Some(&self.card_view(c, p)), 0)
+        x > 0 && !(self.any.vren && self.no_spell(p, c)) && !(self.any.staples && self.banned(p, c, None)) && matches!(f, From::Hand(_)) && self.can_pay(p, &self.spell_cost(p, c, f, x), Some(&self.card_view(c, p)), 0)
     }
     /// Casts the Omen: for as long as it takes the card is that spell.
     pub(super) fn cast_omen(&mut self, p: u8, f: From, x: i32) {
@@ -329,6 +334,8 @@ impl Game {
         let id = self.enter(card, o, o, 0, true, false, None);
         match role {
             None => if let Some(i) = self.idx(id) { self.add_counters(i, 1) },
+            // --- staples (nothing comes with it)
+            Some(PLAIN) => {}
             Some(r) => {
                 let a = self.enter(r, m.ctrl, m.ctrl, 0, false, false, None);
                 if let (Some(k), true) = (self.idx(a), self.idx(id).is_some()) { self.bf[k].attached = id }
@@ -464,8 +471,8 @@ impl Game {
                     }
                 }
             }
-            Fx::Rebound { role } => {
-                let role = role.as_ref().map(|r| self.db.index[r]);
+            Fx::Rebound { role, plain } => {
+                let role = role.as_ref().map(|r| self.db.index[r]).or(plain.then_some(PLAIN));
                 let mut own: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.targetable(i, me)).map(|i| (-self.perm_value(i), self.bf[i].id)).collect();
                 own.sort_by(|a, b| a.0.total_cmp(&b.0));
                 let id = match self.force { Some(t) => t, None => {
@@ -499,7 +506,7 @@ impl Game {
                     if let Some(i) = g.idx(id) { g.bf[i].finality = true }
                 };
                 let go = |g: &mut Game, k: usize| {
-                    if k == 1 { say!(g, "    {} pays {life} life", g.name(q)); g.pl[q as usize].life -= life }
+                    if k == 1 { say!(g, "    {} pays {life} life", g.name(q)); g.lose_life(q, *life) }
                     if (k == 1) == (q == me) { back(g) }
                 };
                 let show = |_: &Game, k: usize| Pick::Text(if k == 1 { format!("Pay {life} life") } else { "Don't pay".into() });
@@ -617,6 +624,8 @@ impl Game {
                 if self.depth > 0 { return }
                 let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words_on(fx, &src, &it)));
                 if self.choose_may(me, &title, Some(src.card), |s| {
+                    // --- staples (never with the mana that a Pact asks for in this upkeep)
+                    if !s.pl[me as usize].owes.is_empty() && s.active == me && !s.can_pay(me, &s.debts(me, *cost), None, 0) { return false }
                     let w = s.weights(me);
                     let mut g = s.probe();
                     go(&mut g);

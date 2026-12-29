@@ -34,7 +34,7 @@ impl T {
         T(g)
     }
     fn c(&self, n: &str) -> CardId {
-        *db().index.get(n).unwrap_or_else(|| panic!("{n}"))
+        *self.0.db.index.get(n).unwrap_or_else(|| panic!("{n}"))
     }
     /// n permanents, no longer summoning sick, enter triggers dropped
     fn put(&mut self, p: u8, name: &str, n: usize) -> u32 {
@@ -192,3 +192,5 @@ mod added;
 // --- xyris and ivy
 mod ivy;
 mod ivy_meets;
+// --- staples
+mod staples;

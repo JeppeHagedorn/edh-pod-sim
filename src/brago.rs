@@ -163,7 +163,7 @@ impl Game {
                 let best = self.choose_perm(me, "Put a stun counter on which #?", Some(c.src.card), may, of, |g| of(g).into_iter().filter(|&i| g.bf[i].ctrl != me).max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b))));
                 if let Some(i) = best.and_then(|i| self.targeted(i, me)) {
                     say!(self, "    a stun counter on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
-                    self.bf[i].stun += 1;
+                    self.bf[i].stun += self.swelled(i, false);
                 }
             }
             Fx::Encore => {
@@ -204,7 +204,9 @@ impl Game {
         back.sort_by_key(|b| { let r = &self.def(b.0).r; (r.equip.as_ref().is_some_and(|q| q.aura.is_some()), !(r.enter_double.is_some() || r.enter_mute), !r.trig.iter().any(|t| t.on == Ev::Enter), r.clone.is_some()) });
         // (a pilot's trial looks at once at what comes back)
         if later && self.depth == 0 { self.comeback.extend(back); return }
-        for (card, owner, ctrl) in back { self.enter(card, owner, ctrl, 0, false, false, None); }
+        // --- staples
+        self.arms.flicked.clear();
+        for (card, owner, ctrl) in back { let id = self.enter(card, owner, ctrl, 0, false, false, None); if self.any.arms { self.arms.flicked.push(id) } }
     }
     /// Eerie Interlude's second half.
     pub(super) fn cards_come_back(&mut self) {
@@ -296,7 +298,7 @@ impl Game {
         self.bf.iter().filter(|m| m.ctrl == q && !m.blank).flat_map(|m| self.def(m.card).r.trig.iter().filter(|t| t.on == Ev::Targeted).map(move |t| (m, t))).map(|(m, t)| match t.fx.first() {
             Some(Fx::Damage { n, to: Sel::ThatPlayer, .. } | Fx::LoseLife { n, who: Sel::ThatPlayer }) if self.fits_at(&t.f, i, q, m.id) => self.num(n, &self.ctx(q, self.view(i))).max(0),
             _ => 0,
-        }).sum::<i32>() + self.last_shot(i)
+        }).sum::<i32>() + self.last_shot(i) + if self.any.arms && !self.bf[i].blank { self.def(self.bf[i].card).r.aim_life } else { 0 }
     }
     /// Electro, Assaulting Battery: as he leaves, all the mana of his controller may become damage.
     fn last_shot(&self, i: usize) -> i32 {
@@ -598,7 +600,8 @@ impl Game {
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != Ev::LeftAlive { continue }
                 if let Some(v) = gone.iter().find(|v| self.fits(&t.f, v, ctrl, id)) {
-                    self.queue.push(Pending { src: self.view(i), ctrl, idx: k as u8, it: *v, that: v.ctrl, n: gone.len() as i32, x: 0 });
+                    let src = self.view(i);
+                    for _ in 0..1 + self.again_by(Ev::LeftAlive, v, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it: *v, that: v.ctrl, n: gone.len() as i32, x: 0 }) }
                 }
             }
         }
@@ -1199,6 +1202,8 @@ impl Game {
     }
     pub(super) fn counter_abilities(&self, q: u8, v: &View) -> Vec<Action> {
         self.bf.iter().filter(|m| m.ctrl == q && !m.blank).filter_map(|m| {
+            // --- staples
+            if let Some(a) = self.engraved_answer(q, m, v) { return Some(a) }
             let k = self.def(m.card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Counter { f, .. }) if self.fits(f, v, q, m.id)))?;
             Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(q, a))
         }).collect()
@@ -1214,7 +1219,10 @@ impl Game {
         if !(if back { self.wants_back(q) } else { self.wants_counter(q, p, card, x) }) { return false }
         say!(self, "  {} responds:", self.name(q));
         let (price, by) = (self.price(a), self.source_card(a));
+        self.struck = false;
         self.act(q, a);
+        // --- staples (a copy of a counterspell can be countered itself)
+        if self.casts_engraved(a) && !self.struck { return false }
         // --- axonil
         if self.over || !self.pl[q as usize].alive { return false }
         !self.buys_off(p, price, by)

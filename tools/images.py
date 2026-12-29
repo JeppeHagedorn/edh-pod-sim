@@ -19,10 +19,11 @@ def call(url, body=None, again=4):
             return call(url, body, again - 1)
         raise
 
-names, tokens = set(), {}
+names, tokens, mapped = set(), {}, {}
 for f in (ROOT / "data/decks").glob("*.json"):  # (hidden decks as well: they are ready to be shown)
     d = json.loads(f.read_text()); names |= set(d["cards"]) | {d[k] for k in ("commander", "partner") if d.get(k)}
-for f in (ROOT / "data/cards").glob("*.json"): tokens.update(json.loads(f.read_text()).get("tokens", {}))
+for f in (ROOT / "data/cards").glob("*.json"):
+    d = json.loads(f.read_text()); tokens.update(d.get("tokens", {})); mapped.update(d["cards"])
 for extra in ({"set": "fdc"}, {}):
     todo = sorted(n for n in names if n not in out)
     for i in range(0, len(todo), 75):
@@ -32,8 +33,11 @@ for extra in ({"set": "fdc"}, {}):
             out[n] = [c["id"], c.get("artist", "")]
 def second():
     """The other faces of double-faced cards."""
-    for i in range(0, len(names), 75):
-        r = call("https://api.scryfall.com/cards/collection", {"identifiers": [{"name": n} for n in sorted(names)[i:i + 75]]})
+    # (also of cards that no deck here has, only pasted ones)
+    words = {n: json.dumps(e, ensure_ascii=False) for n, e in mapped.items()}
+    fronts = sorted(names | {n for n, w in words.items() if any(json.dumps(t, ensure_ascii=False) in w for t in set(tokens) - set(out))})
+    for i in range(0, len(fronts), 75):
+        r = call("https://api.scryfall.com/cards/collection", {"identifiers": [{"name": n} for n in fronts[i:i + 75]]})
         for c in r["data"]:
             for k in c.get("card_faces", [])[1:]:
                 if "image_uris" in k: yield k["name"], [c["id"], k.get("artist", ""), "back"]

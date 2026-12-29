@@ -781,13 +781,6 @@
    "toughness": "3",
    "text": "Enrage — Whenever Ranging Raptors is dealt damage, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle."
   },
-  "Pantlaza, Sun-Favored": {
-   "cost": "{2}{R}{G}{W}",
-   "type": "Legendary Creature — Dinosaur",
-   "power": "4",
-   "toughness": "4",
-   "text": "Whenever Pantlaza, Sun-Favored or another Dinosaur you control enters, you may discover X, where X is that creature's toughness. Do this only once each turn. (Exile cards from the top of your library until you exile a nonland card with that mana value or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)"
-  },
   "MACH-1, Swooping Scoundrel": {
    "cost": "{1}{B}",
    "type": "Legendary Artifact Creature — Human Villain",
@@ -2715,7 +2708,9 @@
    ]
   },
   "Clone": {
-   "clone": "creature"
+   "besides": {},
+   "clone": "creature",
+   "value": 0
   },
   "Active Volcano": {
    "needs": "#blue foe + #Island foe >= 1",
@@ -3825,43 +3820,6 @@
     }
    ]
   },
-  "Pantlaza, Sun-Favored": {
-   "trig": [
-    {
-     "on": "enter_self",
-     "once": true,
-     "do": [
-      {
-       "do": "may",
-       "fx": [
-        {
-         "do": "discover",
-         "n": "src.toughness"
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "on": "enter",
-     "f": "Dinosaur you other",
-     "once": true,
-     "same": true,
-     "do": [
-      {
-       "do": "may",
-       "fx": [
-        {
-         "do": "discover",
-         "n": "it.toughness"
-        }
-       ]
-      }
-     ]
-    }
-   ],
-   "play": "does what it may do once each turn the first time"
-  },
   "MACH-1, Swooping Scoundrel": {
    "trig": [
     {
@@ -4486,6 +4444,7 @@
    "Squirrel Nest": 1,
    "Explore": 1,
    "Lathliss, Dragon Queen": 1,
+   "Pantlaza, Sun-Favored": 1,
    "Vivid Grove": 1,
    "Legion's Landing": 1,
    "Mulldrifter": 1,
@@ -4611,7 +4570,6 @@
    "Corpse Hauler": 1,
    "Bonebind Orator": 1,
    "Ranging Raptors": 1,
-   "Pantlaza, Sun-Favored": 1,
    "MACH-1, Swooping Scoundrel": 1,
    "Chittering Skitterling": 1,
    "Mikaeus, the Unhallowed": 1,

@@ -31,7 +31,7 @@ fn no_target_is_narrower_than_the_card() {
     use serde_json::Value;
     /// Effects whose `f` is what they aim at.
     const AIMED: &str = " remove_many cant_block shuffle_away rift pump_attacker regenerate grow_one steal borrow hostage wane fasten strip freeze shrink stun_target shelter duplicate aim aim_trick mark take_over hold \
-        shift_counters protection_from flicker fight_it destroy_mv exile_namesakes donate trade ";
+        shift_counters protection_from flicker fight_it destroy_mv exile_namesakes donate trade echo_mine ";
     /// What isn't one target.
     const OTHERS: &str = " self it any_target you that_player opps players blocker its_controller its_owner weak_opp low_opp other_opps random_opp bearer theirs all each defending hand battlefield top graveyard bottom library ";
     fn aims<'a>(x: &'a Value, out: &mut Vec<&'a str>) {
@@ -486,4 +486,76 @@ fn what_waits_is_known_with_its_target() {
     t.0.phase = Phase::Main1;
     t.0.main_phase();
     assert!(t.0.awaits == Some(c) && t.0.pl[0].hand.len() == 1, "{:#?}", t.0.log);
+}
+
+// ---- the most played cards (src/staples.rs), which were mapped before this rule
+/// Player 0 plays the cards of a file of the staples; Alexios is player 1's and visits.
+fn visited_there(file: &str, lands: &[&str], n: usize) -> (T, u32) {
+    static D: std::sync::OnceLock<Vec<(&str, Db)>> = std::sync::OnceLock::new();
+    let load = |name: &'static str, text: &str| (name, Db::load_with(".", &["alexios".into(), "sai".into(), "gisa".into()], vec![("staples".into(), text.into())]).unwrap());
+    let all = D.get_or_init(|| vec![load("guest", include_str!("staples_guest.json")), load("arms", include_str!("staples_arms.json")), load("events", include_str!("staples_events.json"))]);
+    let db = &all.iter().find(|x| x.0 == file).unwrap().1;
+    let k = |s: &str| db.decks.iter().position(|d| d.slug == s).unwrap();
+    let mut t = T(Game::new(db, set(), &[k("staples"), k("alexios"), k("sai"), k("gisa")], 7));
+    for q in &mut t.0.pl { q.hand.clear(); q.cmd_zone = false }
+    for q in 0..4 { t.0.pl[q].library = vec![t.c("Mountain"); 30] }
+    for l in lands { t.put(0, l, n); }
+    t.0.log = Some(vec![]);
+    let id = t.put(1, ALEXIOS, 1);
+    t.0.active = 0;
+    t.0.begin_turn();
+    assert_eq!(t.0.side(t.0.idx(id).unwrap()), 1);
+    (t, id)
+}
+#[test]
+fn staples_remove_him_after_his_attack() {
+    for (file, card, lands) in [("guest", "Deadly Rollick", ["Swamp", "Swamp"]), ("guest", "Snuff Out", ["Swamp", "Swamp"]), ("arms", "Chain of Vapor", ["Island", "Island"]), ("events", "Grim Hireling", ["Swamp", "Swamp"])] {
+        let (mut t, id) = visited_there(file, &lands, 2);
+        if card == "Grim Hireling" { let h = t.put(0, card, 1); let i = t.0.idx(h).unwrap(); t.0.bf[i].tapped = true; t.put(0, "Treasure", 6); } else { t.hand(0, card) }
+        turn(&mut t);
+        assert!(t.0.idx(id).is_none(), "{card}: {:#?}", t.0.log);
+        assert_eq!((t.life(1), t.life(2) + t.life(3)), (40, 75), "{card}: {:#?}", t.0.log);
+    }
+}
+/// With only one's own there none of them is cast; a person may.
+#[test]
+fn staples_spare_ones_own() {
+    for (file, card, own, lands) in [("guest", "Deadly Rollick", "Llanowar Elves", ["Swamp", "Swamp"]), ("guest", "Snuff Out", "Llanowar Elves", ["Swamp", "Swamp"]), ("guest", "Force of Vigor", "Sol Ring", ["Forest", "Forest"]), ("arms", "Chain of Vapor", "Sol Ring", ["Island", "Island"])] {
+        let (mut t, id) = visited_there(file, &lands, 2);
+        let i = t.0.idx(id).unwrap();
+        t.0.bf.remove(i);
+        t.put(0, own, 1);
+        t.hand(0, card);
+        assert!(!t.0.actions_of(0, false, true).iter().any(|a| a.cast().is_some()), "{card}");
+        turn(&mut t);
+        assert_eq!((t.n(0, own), t.0.pl[0].hand.len() > 0), (1, true), "{card}: {:#?}", t.0.log);
+        t.0.human = Some(Box::new(Human::new(0, vec![])));
+        t.0.active = 0;
+        for m in &mut t.0.bf { m.tapped = false }
+        assert!(t.0.actions_of(0, false, true).iter().any(|a| a.cast().is_some()), "{card}: a person may aim at its own");
+    }
+}
+/// Hullbreaker Horror returns what is borrowed only once it has fought, and rather that than one's own.
+#[test]
+fn the_horror_returns_him_after_the_attack() {
+    for (phase, gone) in [(Phase::Main1, false), (Phase::Main2, true)] {
+        let (mut t, id) = visited_there("arms", &["Island"], 3);
+        t.put(0, "Hullbreaker Horror", 1);
+        t.0.phase = phase;
+        t.hand(0, "Sol Ring");
+        let k = t.0.pl[0].hand.iter().position(|&c| t.0.def(c).name == "Sol Ring").unwrap();
+        t.0.act(0, Action::Cast(From::Hand(k), 0));
+        assert_eq!((t.0.idx(id).is_none(), t.n(0, "Hullbreaker Horror")), (gone, 1), "{:#?}", t.0.log);
+    }
+}
+/// A creature type is named: a borrowed Human counts among the others' creatures.
+#[test]
+fn a_type_that_stays_isnt_his() {
+    let (mut t, id) = visited_there("arms", &["Swamp"], 8);
+    t.put(0, "Serra Angel", 1);
+    t.0.phase = Phase::Main2;
+    t.hand(0, "Kindred Dominance");
+    let k = t.0.pl[0].hand.iter().position(|&c| t.0.def(c).name == "Kindred Dominance").unwrap();
+    t.0.act(0, Action::Cast(From::Hand(k), 0));
+    assert_eq!((t.0.idx(id).is_none(), t.n(0, "Serra Angel")), (true, 1), "{:#?}", t.0.log);
 }

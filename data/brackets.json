@@ -101,6 +101,20 @@
     {"cards": ["Repercussion", "Blasphemous Act"], "spellbook": "2484-4083", "intended": true,
      "why": "13 damage to a player for each of their creatures, so whoever has four is dead from 40 life; the deck has little other use for Repercussion"}
    ],
+   "common": [
+    {"cards": ["Thassa's Oracle", "Demonic Consultation"], "intended": null,
+     "why": "the Consultation names a card that isn't there while the Oracle's trigger waits: the library is gone and she wins, for three mana"},
+    {"cards": ["Thassa's Oracle", "Tainted Pact"], "intended": null, "needs": "no two cards of the same name in the library",
+     "why": "the same, with a deck that is built for it"},
+    {"cards": ["Laboratory Maniac", "Demonic Consultation"], "intended": null,
+     "why": "the library is gone, and the next draw wins"},
+    {"cards": ["Isochron Scepter", "Dramatic Reversal"], "intended": null, "needs": "three mana from permanents that aren't lands",
+     "why": "endless mana"},
+    {"cards": ["Aggravated Assault", "Sword of Feast and Famine"], "intended": null, "needs": "five lands, and a creature that gets through",
+     "why": "each hit untaps the lands that pay for the next combat"},
+    {"cards": ["Aurelia, the Warleader", "Sword of Hearth and Home"], "intended": null,
+     "why": "she hits, leaves and comes back as a creature that hasn't attacked yet this turn, and each time another combat follows"}
+   ],
    "brago": [
     {"cards": ["Brago, King Eternal", "Strionic Resonator"], "spellbook": "2751-3557", "intended": true,
      "needs": "two mana that come back with every round: Sol Ring, The Mightstone and Weakstone, two smaller rocks, Cloud of Faeries or Peregrine Drake",

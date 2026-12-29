@@ -190,6 +190,8 @@ impl Game {
         let (card, also) = (self.bf[i].card, self.bf[i].also);
         let size = pt.or(self.bf[i].imprint.filter(|_| self.def(card).token || self.bf[i].copy).map(|x| x.0));
         for _ in 0..n.min(60) {
+            // --- staples (as many as for other tokens)
+            if self.bf.iter().filter(|m| m.ctrl == me).count() >= 150 { break }
             say!(self, "    {} gets a copy of {}", self.name(me), self.def(card).name);
             (self.token_copy, self.token_pt) = (Some(until), size);
             let new = self.next_id;
@@ -269,12 +271,15 @@ impl Game {
                 let all = self.by_turn((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect());
                 for q in all { if w[q as usize] > 0 { say!(self, "    {} draws {}", self.name(q), w[q as usize]); self.draw(q, w[q as usize]) } }
             }
-            Fx::CopyOf { of, n, pt, common, haste, attacking, until, twice, may } => {
+            Fx::CopyOf { lore, of, n, pt, common, haste, attacking, until, twice, may } => {
                 let n = self.num(n, c);
                 let to = attacking.then_some(c.that);
                 let go = |g: &mut Game, id: u32| {
                     let k = if twice.as_ref().zip(g.idx(id)).is_some_and(|(f, i)| g.fits_at(f, i, me, c.src.id)) { 2 } else { 1 };
+                    let new = g.next_id;
                     g.copies(id, me, k * n, *pt, *common, *haste, to, *until);
+                    // --- staples
+                    if *lore > 0 { g.more_lore(new, *lore) }
                 };
                 let ids = match of {
                     Sel::Target(f) => {
@@ -386,7 +391,7 @@ impl Game {
                 self.gain(me, n);
                 for q in all { self.draw(q, 1) }
             }
-            Fx::Loyal { n, f } => { let n = self.num(n, c); for id in self.each(f, c) { if let Some(i) = self.idx(id) { if self.bf[i].types & PLANESWALKER != 0 { self.bf[i].charge += n } } } }
+            Fx::Loyal { n, f } => { let n = self.num(n, c); for id in self.each(f, c) { if let Some(i) = self.idx(id) { if self.bf[i].types & PLANESWALKER != 0 { self.bf[i].charge += n * self.swelled(i, false) } } } }
             Fx::KeepCard => {
                 let Some(i) = self.idx(c.src.id) else { return };
                 let mut all: Vec<(u8, CardId)> = (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).flat_map(|q| self.pl[q as usize].gy.iter().map(move |&k| (q, k))).collect();

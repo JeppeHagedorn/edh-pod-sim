@@ -494,7 +494,8 @@ impl Game {
     // ---- ways to cast
     /// Ninjutsu: an ability, so nothing that counters or forbids spells stops it.
     pub(super) fn ninja_legal(&self, p: u8, f: From, card: CardId) -> bool {
-        matches!(f, From::Hand(_)) && self.returnable(p).is_some() && self.can_pay(p, self.def(card).r.sneak.as_ref().unwrap(), None, 0)
+        // --- staples (commander ninjutsu)
+        (matches!(f, From::Hand(_)) || self.any.leaders && matches!(f, From::Cmd | From::Partner) && self.def(card).r.home_ninja) && self.returnable(p).is_some() && self.can_pay(p, self.def(card).r.sneak.as_ref().unwrap(), None, 0)
     }
     pub(super) fn ninja(&mut self, p: u8, f: From) {
         let card = self.from_card(p, f).unwrap();
@@ -505,6 +506,8 @@ impl Game {
         say!(self, "  ninjutsu: {} returns to hand for {}", self.def(self.bf[i].card).name, self.def(card).name);
         // (the hand's order changes with the card that comes back: this one is found by its place first)
         self.take(p, f);
+        // --- staples (it isn't cast: no tax now, nor for this later)
+        match f { From::Cmd => self.pl[p as usize].tax -= 2, From::Partner => self.pl[p as usize].partner_tax -= 2, _ => {} }
         self.leave(i, How::Bounce);
         let id = self.enter(card, p, p, 0, true, false, q);
         if let Some(i) = self.idx(id) { self.bf[i].at = at; self.unblocked.push(id) }
@@ -538,6 +541,7 @@ impl Game {
     /// p's spells of this kind can't be countered (Benevolent Geist).
     pub(super) fn kept_safe(&self, p: u8, card: CardId) -> bool {
         self.any.vren && self.def(card).types & CREATURE == 0 && self.has(p, |r| r.sure_noncreature)
+            || self.any.watches && self.has(p, |r| r.sure_f.as_ref().is_some_and(|f| self.fits(f, &self.card_view(card, p), p, 0)))
     }
     /// Perplex: does p discard their hand so that the spell on the stack isn't countered?
     pub(super) fn hand_for_it(&mut self, p: u8, by: CardId) -> bool {
@@ -692,6 +696,8 @@ impl Game {
                     say!(self, "    {} is the Ring-bearer of {}", self.def(self.bf[self.idx(all[k]).unwrap()].card).name, self.name(me));
                 }
                 self.run(then, c);
+                // --- staples
+                if self.any.leaders { let v = self.plain_view(self.deck(me).commander, me); self.emit(Ev::Tempted, v, me) }
             }
             Fx::RingBlock => if let Some(i) = self.idx(c.n as u32) { self.bf[i].fated = true },
             Fx::Strip { f } => {
@@ -799,7 +805,7 @@ impl Game {
                 let p = c.it.ctrl;
                 if !self.pl[p as usize].alive || self.pl[p as usize].life < 1 { return }
                 if !self.choose_may(p, "Pay 1 life to draw a card?", about, |g| g.pl[p as usize].life > 2 && g.pl[p as usize].library.len() > 3) { return }
-                self.pl[p as usize].life -= 1;
+                self.lose_life(p, 1);
                 say!(self, "    {} pays 1 life and draws a card", self.name(p));
                 self.draw(p, 1);
             }
@@ -944,7 +950,7 @@ impl Game {
         self.go_together(&gone, How::Sacrifice, true);
         for q in spared {
             say!(self, "    {} loses 2 life, {} draws a card", self.name(q), self.name(me));
-            self.pl[q as usize].life -= 2;
+            self.lose_life(q, 2);
             self.draw(me, 1);
         }
     }

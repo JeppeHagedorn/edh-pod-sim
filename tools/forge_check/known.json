@@ -23,7 +23,7 @@
  "Tolarian Kraken": {"entry": "83e3eb44", "sorcery": "limit: untapping is offered for your own permanents only; a person may point at the same permanent twice"},
  "Profane Command": {"entry": "5fc61054", "cast@bare": "limit: with fewer than two modes that have a target a person can still choose two; those do nothing"},
  "Scion of Calamity": {"entry": "1a099038", "attack": "limit: the copies of myriad are always made (\"you may\")"},
- "Sumala Rumblers": {"entry": "71cbb2b3", "attack": "limit: the copies of myriad are always made (\"you may\")"},
+ "Sumala Rumblers": {"entry": "9e2e09f6", "attack": "limit: myriad always makes its copies, a person isn't asked"},
  "Flux Channeler": {"entry": "873b5688", "sorcery": "limit: proliferate always counts up whatever is good for you, a person isn't asked", "gain": "limit: proliferate always counts up whatever is good for you, a person isn't asked"},
  "Dwarven Bloodboiler": {"entry": "2bef2e04", "use": "limit: which of several creatures is tapped for the price is chosen by the engine"},
  "Azami, Lady of Scrolls": {"entry": "ac0b5513", "use": "limit: which of several creatures is tapped for the price is chosen by the engine"},
@@ -164,7 +164,7 @@
  "Cosmos Elixir": {"entry": "be601906", "cast": "limit: the test position starts at 40 life here and at 20 in Forge", "attack": "limit: the test position starts at 40 life here and at 20 in Forge"},
  "Path of Bravery": {"entry": "8b61836a", "cast": "limit: the test position starts at 40 life here and at 20 in Forge", "attack": "limit: the test position starts at 40 life here and at 20 in Forge", "ally": "limit: the test position starts at 40 life here and at 20 in Forge", "sorcery": "limit: the test position starts at 40 life here and at 20 in Forge"},
  "Canoptek Scarab Swarm": {"entry": "9a350bc9", "cast": "limit: the token bears the name of one that was there already, with the same type, size and keywords"},
- "Wingmantle Chaplain": {"entry": "c2c646c8", "cast": "limit: the token bears the name of one that was there already, with the same type, size and keywords"},
+ "Wingmantle Chaplain": {"entry": "2b8fbb7a", "cast": "limit: the token bears the name of one that was there already, with the same type, size and keywords"},
  "Stampede Surfer": {"entry": "3af46726", "attack": "limit: the token bears the name of one that was there already, with the same type, size and keywords"},
  "Heartfire Immolator": {"entry": "8aa85ed5", "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target; in Forge the ability then does nothing. Nobody loses a choice worth having"},
  "Denethor, Stone Seer": {"entry": "f25d91d8", "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target; in Forge the ability then does nothing. Nobody loses a choice worth having"},
@@ -184,7 +184,7 @@
  "Stalking Yeti": {"entry": "002d3004", "use": "limit: snow mana is any mana"},
  "Toil": {"entry": "2f4abcbe", "cast": "card text: the damage is that of the one player's hand; Forge adds up the hands of both halves' targets"},
  "Battle Angels of Tyr": {"entry": "84d37164", "attack": "limit: myriad always makes its copies, a person isn't asked"},
- "Polygoyf": {"entry": "e9da2e67", "attack": "limit: myriad always makes its copies, a person isn't asked"},
+ "Polygoyf": {"entry": "a1bfa170", "attack": "limit: myriad always makes its copies, a person isn't asked"},
  "Archaic's Agony": {"entry": "a26a0f2c", "cast": "limit: the mana of the test position has no colours that converge counts"},
  "Ghalta and Mavren": {"entry": "13b528e0", "attack": "limit: a token that enters attacking attacks the player that its source attacks"},
  "Bloom Hulk": {"entry": "d6741d72", "cast": "limit: proliferate asks nobody"},
@@ -208,5 +208,8 @@
  "Twigwalker": {"entry": "e43ad78f", "use": "limit: a card that is sacrificed for the price isn't offered as a target"},
  "Magus of the Candelabra": {"entry": "3f696c1c", "use": "limit: only lands of its own"},
  "Viscid Lemures": {"entry": "59c21779", "use": "limit: a pump of itself is offered in combat only"},
- "Konstrari Charm": {"entry": "dabd2d1d", "cast": "card text: any creature can be the target; Forge's script takes only yours"}
+ "Konstrari Charm": {"entry": "dabd2d1d", "cast": "card text: any creature can be the target; Forge's script takes only yours"},
+ "Szarel, Genesis Shepherd": {"entry": "84a928ce", "allysac": "Forge: its script aims only at creatures you control; the card says \"other target creature\""},
+ "Shambling Shell": {"entry": "d536d093", "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target; in Forge the ability then does nothing. Nobody loses a choice worth having"},
+ "Flare of Cultivation": {"entry": "17ce7893", "cast": "limit: two searches, one after the other: whoever declines the first still finds the card for the hand (as Cultivate is mapped)"}
 }

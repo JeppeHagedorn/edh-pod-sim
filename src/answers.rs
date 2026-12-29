@@ -51,6 +51,8 @@ impl Game {
             let n = match self.def(h[k]).r.spell.first() {
                 Some(Fx::Aim { f, fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) && self.fits_at(f, i, q, 0) => 0,
                 Some(Fx::SuspendTarget { n }) => *n,
+                // --- staples
+                Some(Fx::Ricochet { .. }) => 0,
                 _ => return None,
             };
             self.legal(q, Action::Cast(From::Hand(k), 0)).then_some((k, n))
@@ -144,7 +146,9 @@ impl Game {
     }
     /// Does this get something from a graveyard?
     pub(super) fn raises(fx: &Fx) -> bool {
-        matches!(fx, Fx::Raise { .. } | Fx::RaiseTapped { .. } | Fx::RaiseEverything { .. } | Fx::Reanimate | Fx::ReturnDead { .. } | Fx::RegrowAll { .. } | Fx::ReturnTotal { .. } | Fx::NoteDown)
+        matches!(fx, Fx::Raise { .. } | Fx::RaiseTapped { .. } | Fx::RaiseEverything { .. } | Fx::Reanimate | Fx::ReturnDead { .. } | Fx::RegrowAll { .. } | Fx::ReturnTotal { .. } | Fx::NoteDown
+            // --- staples
+            | Fx::RaiseSome { .. } | Fx::Haunt { .. } | Fx::LivingDeath | Fx::ExperiencedReturn)
     }
     /// It is about to: an opponent may exile a graveyard in response.
     pub(super) fn grave_window(&mut self, fx: &'static Fx, c: &Ctx) {

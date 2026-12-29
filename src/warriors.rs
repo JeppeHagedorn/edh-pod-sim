@@ -156,7 +156,7 @@ impl Game {
             }
         }
         // --- xyris
-        if k.life > 0 { self.pl[p as usize].life -= k.life }
+        if k.life > 0 { self.lose_life(p, k.life) }
         if k.gift_life > 0 { self.gift_life(p, card, k.gift_life) }
         x
     }
@@ -177,7 +177,7 @@ impl Game {
         let title = self.titled(p, || format!("Pay {life} life so that it enters untapped?"));
         if if enough { self.choose_may(p, &title, Some(card), |_| need) } else { need } {
             say!(self, "    pays {life} life");
-            self.pl[p as usize].life -= life;
+            self.lose_life(p, life);
         } else { self.bf[i].tapped = true }
     }
 

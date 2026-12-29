@@ -213,7 +213,7 @@ impl Game {
     }
 
     // ---- creature types
-    fn kin(&self, a: &Perm, b: &Perm) -> bool {
+    pub(super) fn kin(&self, a: &Perm, b: &Perm) -> bool {
         if a.kw & CHANGELING != 0 || b.kw & CHANGELING != 0 { return a.types & b.types & CREATURE != 0 }
         if a.subs & b.subs & !self.db.other_types != 0 { return true }
         self.kinds_of(a).iter().any(|k| self.kinds_of(b).contains(k))
@@ -254,6 +254,8 @@ impl Game {
         if let (true, Some(s)) = (r.gift_counter, self.stack.last()) { return !self.first_counter(r, q, &self.spell_view(s.card, s.ctrl, s.x, false)) as i32 }
         // --- sets
         if let Some(x) = self.dear_enough(q, p, v, h) { return x }
+        // --- staples (for nothing, if it can be had for nothing)
+        if self.any.staples && self.free_way(q, h) { return 1 }
         !self.legal(q, Action::Cast(From::Hand(h), 0)) as i32
     }
     /// An opponent of p's gains life for a cost: the weakest one, rather not one that is under attack.

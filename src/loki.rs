@@ -95,6 +95,7 @@ impl Game {
         let d = self.def(card);
         let src = Some((d.colors, d.types));
         let of = || (0..self.bf.len()).filter(|&i| self.targetable_by(i, p, src, true));
+        if d.r.equip.as_ref().is_some_and(|q| q.grave) { return None }
         if let Some(q) = d.r.equip.as_ref().filter(|q| q.aura.is_some()) {
             // --- xyris and ivy (Wild Growth: nobody looks at what enchants a land)
             if self.any.ivy && self.pick_land_aura(p, q, 0).is_some() { return None }

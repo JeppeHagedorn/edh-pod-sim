@@ -654,7 +654,7 @@ impl Game {
                 match best {
                     Some(q) => {
                         say!(self, "    {n} {} {}", if *loss { "life lost by" } else { "damage to" }, self.name(q));
-                        if *loss { self.pl[q as usize].life -= n } else { let from = c.src; self.dmg_player(q, n, &from, false) }
+                        if *loss { self.lose_life(q, n) } else { let from = c.src; self.dmg_player(q, n, &from, false) }
                     }
                     None => self.pl[me as usize].no_target = true,
                 }

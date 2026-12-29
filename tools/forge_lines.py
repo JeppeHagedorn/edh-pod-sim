@@ -197,6 +197,7 @@ class Lines:
         elif w == "Ward":
             if a[0].startswith("PayLife<") and a[0][8:-1].isdigit(): self.one("ward_life", int(a[0][8:-1]))
             elif a[0] == "Discard<1/Card>": self.one("ward_discard", 1)
+            elif len(a) == 1 and (m := re.fullmatch(r"Sac<1/([^/>]+)(/[^>]*)?>", a[0])): self.one("ward_sac", self.filt(m[1].replace(";", ",")))
             elif re.fullmatch(r"[\dWUBRG ]+", a[0]): self.one("ward", braces(a[0]))
             else: raise Refuse("keyword Ward", l)
         elif w == "Cycling": self.one("cycle", self.mana_cost(a[0], l))
@@ -346,13 +347,13 @@ class Lines:
             # */*
             a, b = p.take("SetPower"), p.take("SetToughness")
             n = self.num(a or b)
-            if self.star and a and b and self.num(a) != self.num(b) and not cond and re.fullmatch(r"\*\+?\d*/(\d+\+)?\*(\+\d+)?", self.star): self.stats.append({"p": self.num(a), "t": self.num(b)}); self.star = None; return
+            if self.star and a and b and self.num(a) != self.num(b) and not cond and re.fullmatch(r"\*\+?\d*/(\d+\+)?\*(\+\d+)?", self.star): self.stats.append({"p": self.num(a), "t": self.num(b), "star": True}); self.star = None; return
             if not self.star or (a and b and self.num(a) != self.num(b)) or cond: raise Refuse("power and toughness", p.line)
             if self.star == "*/*" and a and b: self.one("pt", n)
             else:
                 m = re.fullmatch(r"(\*|\d+)/(\*|\d+)", self.star)
                 if not m: raise Refuse("power and toughness", self.star)
-                self.stats.append({k: n for k, v in (("p", a), ("t", b)) if v})
+                self.stats.append({**{k: n for k, v in (("p", a), ("t", b)) if v}, "star": True})
                 # (the engine counts "*" as 0)
             self.star = None
             return

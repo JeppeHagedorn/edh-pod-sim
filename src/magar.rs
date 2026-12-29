@@ -77,7 +77,7 @@ impl Game {
             let short = self.pl[p as usize].hand.len() < r.discard_cost as usize;
             let life = r.or_life > 0 && (short || self.pl[p as usize].life > r.or_life
                 && self.ask_by(p, "Pay life or discard?", Some(card), 2, |_, k| Pick::Text(if k == 0 { format!("Pay {} life", r.or_life) } else { "Discard".into() }), |g| !g.rather_life(p, r.or_life) as usize) == 0);
-            if life { self.pl[p as usize].life -= r.or_life } else { for _ in 0..r.discard_cost { self.discard_worst(p); } }
+            if life { self.lose_life(p, r.or_life) } else { for _ in 0..r.discard_cost { self.discard_worst(p); } }
         }
         if let (1, Some(k)) = (x, &r.kicker) {
             let v = self.card_view(card, p);
@@ -88,6 +88,8 @@ impl Game {
     }
     /// A spell that was cast for free has been countered.
     pub(super) fn free_countered(&mut self, p: u8, card: CardId, owner: u8, after: After) {
+        // --- staples (whatever countered it has resolved, this one hasn't)
+        self.struck = false;
         let (by, exile) = self.countered_by.take().unwrap_or((p, false));
         let home = std::mem::take(&mut self.rebuffed);
         let late = std::mem::take(&mut self.delayed);
@@ -99,11 +101,15 @@ impl Game {
             else if home && after != After::Exile { self.pl[owner as usize].hand.push(card) }
             else if exile || after == After::Exile { self.pl[owner as usize].gone.push(card) } else { self.to_gy(owner, card) }
         }
+        // --- staples
+        if self.arms.reverted.is_some() { self.copy_reverted() }
         self.settle();
     }
     /// Every discard comes through here.
     pub(super) fn discarded(&mut self, p: u8, card: CardId) {
         self.tossed = Some(card);
+        // --- staples
+        if self.any.leaders { self.pl[p as usize].pitched.push(card) }
         self.emit(Ev::Discards, self.plain_view(card, p), p);
     }
     /// An Equipment that hides only what is small (Thieves' Tools).
@@ -313,7 +319,7 @@ impl Game {
         if let Some(k) = gy.iter().rposition(|&x| x == card) { gy.remove(k); }
     }
     /// Exiles cards from the top of q's library until a nonland card. The lands stay in exile.
-    fn exile_to_spell(&mut self, q: u8) -> Option<CardId> {
+    pub(super) fn exile_to_spell(&mut self, q: u8) -> Option<CardId> {
         while let Some(k) = self.pop_top(q) {
             say!(self, "    {} exiles {}", self.name(q), self.def(k).name);
             if self.def(k).types & LAND == 0 { return Some(k) }
@@ -486,7 +492,7 @@ impl Game {
             Fx::DiscardOrBleed { n, times } => for _ in 0..*times {
                 for q in self.opps(me) {
                     let hand = !self.pl[q as usize].hand.is_empty();
-                    if hand && self.choose_may(q, &format!("Discard a card? (else you lose {n} life)"), Some(c.src.card), |g| if g.depth > 0 { let l = g.pl[q as usize].life; l <= *n || crate::pilot::life_value(l) - crate::pilot::life_value(l - n) >= Game::blind_loss(1, g.pl[q as usize].hand.len()) } else { !g.rather_life(q, *n) }) { self.discard(q, 1); } else { self.pl[q as usize].life -= n }
+                    if hand && self.choose_may(q, &format!("Discard a card? (else you lose {n} life)"), Some(c.src.card), |g| if g.depth > 0 { let l = g.pl[q as usize].life; l <= *n || crate::pilot::life_value(l) - crate::pilot::life_value(l - n) >= Game::blind_loss(1, g.pl[q as usize].hand.len()) } else { !g.rather_life(q, *n) }) { self.discard(q, 1); } else { self.lose_life(q, *n) }
                 }
             },
             Fx::SyphonHands => {

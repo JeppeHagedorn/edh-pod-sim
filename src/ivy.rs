@@ -39,7 +39,9 @@ pub(super) fn aims_unseen(f: &Fx) -> bool {
     // (what is done to the target may have a target of its own: "it deals damage equal to its power to target creature")
     if let Fx::Aim { fx, .. } | Fx::AimTrick { fx, .. } = f { if fx.iter().any(|f| axonil::aims(f) || aims_unseen(f) || aims_within(f)) { return true } }
     matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::TargetPlayers { .. } | Fx::PayBolt | Fx::Fight { .. } | Fx::Bite { .. } | Fx::Borrow { .. } | Fx::Divide { .. } | Fx::TargetPlayer { .. } | Fx::HitPlayer { .. } | Fx::DrainOne { .. }
-        | Fx::ExileFromGraveyard { .. } | Fx::ExileGraveyard | Fx::ExileGraveyardCard | Fx::Recover { .. } | Fx::Raise { .. } | Fx::Wane { .. } | Fx::Aim { may: true, .. })
+        | Fx::ExileFromGraveyard { .. } | Fx::ExileGraveyard | Fx::ExileGraveyardCard | Fx::Recover { .. } | Fx::Raise { .. } | Fx::Wane { .. } | Fx::Aim { may: true, .. }
+        // --- staples
+        | Fx::Earthbend { .. } | Fx::GrowSome { .. } | Fx::HearthHome)
 }
 /// ... or one of the effects inside it?
 pub(super) fn aims_within(f: &Fx) -> bool {
@@ -73,6 +75,8 @@ impl Card {
             r.damage.extend(o.damage.iter().cloned());
             r.evade.extend(o.evade.iter().cloned());
             r.swaps.extend(o.swaps.iter().cloned());
+            // --- staples
+            r.bans.extend(o.bans.iter().cloned());
             let at = if r.lend_kid.is_none() && o.lend_kid.is_some() { 0 } else { r.lend.len() };
             r.lend.splice(at..at, o.lend.iter().cloned());
             c.loans.splice(at..at, u.loans.iter().copied());
@@ -81,11 +85,15 @@ impl Card {
             if o.token_times > 1 { r.token_times = r.token_times.max(1) * o.token_times }
             r.max_hand = r.max_hand.max(o.max_hand);
             r.burns += o.burns;
+            // --- staples
+            r.permits.extend(o.permits.iter().cloned());
+            r.dredge_lands = r.dredge_lands.max(o.dredge_lands);
+            r.no_draw_step |= o.no_draw_step;
             macro_rules! first { ($($f:ident)*) => { $(if r.$f.is_none() { r.$f = o.$f.clone() })* } }
-            first!(less enter_with counters cast_top ward mana_grant mana_lend grant_ward untap_others enter_double lend_any prot_from give_flash lend_ward_life tap_extra takes_aim aim_tax no_attack level_grant dearer
+            first!(taps_for less enter_with counters cast_top ward mana_grant mana_lend grant_ward untap_others enter_double lend_any prot_from give_flash lend_ward_life tap_extra takes_aim aim_tax no_attack level_grant dearer
                    vex tap_bonus heavy_stay charges lend_convoke lend_improvise from_top lend_kid token_with lend_kept barbs);
             macro_rules! any { ($($f:ident)*) => { $(r.$f |= o.$f;)* } }
-            any!(keep_red no_max_hand cant_lose player_hexproof extra_c exile_dying echo energy_double treasure_two rush double_damage totem grounded second_beginning steal_countered sure_spells safe_block enter_mute
+            any!(guard no_free keep_red no_max_hand cant_lose player_hexproof extra_c exile_dying echo energy_double treasure_two rush double_damage totem grounded second_beginning steal_countered sure_spells safe_block enter_mute
                  sorcery_timing null_rod no_sacrifice one_fighter one_untap quiet_entries activation_haste own_turn_spells shield arbor keeper mercy no_creatures pierce mock cast_tapped copies_solo draw_twice opp_double
                  strike_bonus ram vigor moat exile_theirs hunts void strips rods_theirs flash_end sure_noncreature voltron echoes golems gorges
                  ascend token_trio nexus amplify no_gain asks_modified);
@@ -226,7 +234,7 @@ impl Game {
     pub(super) fn can_mutate(&self, p: u8, f: From, t: u32) -> bool {
         let Some(card) = self.from_card(p, f).filter(|&c| self.def(c).r.mutate.is_some()) else { return false };
         if !self.idx(t).is_some_and(|i| self.mergeable(i, p, card)) || self.golem(p) { return false }
-        if (self.law != 0 || self.any.vren) && !self.may_cast(p, card, match f { From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), _ => None }) { return false }
+        if (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast(p, card, match f { From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), From::Cmd | From::Partner => Some(Place::Command), From::Hand(_) => None }) { return false }
         if !(self.active == p && self.phase != Phase::Combat && self.stack.is_empty()) && self.only_sorcery_timing(p) { return false }
         if self.any.shigeki && p != self.active && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.own_turn_spells) { return false }
         self.aiming_at(t, || self.can_pay(p, &self.spell_cost(p, card, f, MUTATE), Some(&self.card_view(card, p)), 0))
@@ -413,7 +421,7 @@ impl Game {
         if let Some(q) = &r.equip { return q.harm || q.moon || q.blank || q.gild || q.doom || q.pariah || r.frozen }
         fn bad(f: &Fx) -> bool {
             match f {
-                Fx::Damage { .. } | Fx::Remove { .. } | Fx::Detain { .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::CantBlock { .. } | Fx::Freeze { .. } | Fx::Shrink { .. } | Fx::Wane { .. } | Fx::StunTarget { .. } | Fx::Borrow { .. } | Fx::Tap { .. } | Fx::Lizard | Fx::Spoil => true,
+                Fx::Damage { .. } | Fx::Remove { .. } | Fx::Detain { .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::CantBlock { .. } | Fx::Freeze { .. } | Fx::Shrink { .. } | Fx::Wane { .. } | Fx::StunTarget { .. } | Fx::Borrow { .. } | Fx::Tap { .. } | Fx::Lizard | Fx::Spoil | Fx::Ricochet { .. } => true,
                 Fx::Pump { t: Num::Lit(n), .. } | Fx::Counters { n: Num::Lit(n), .. } if *n < 0 => true,
                 // (whatever is chosen)
                 Fx::Choose { of, .. } => !of.is_empty() && of.iter().all(|m| m.iter().any(bad)),

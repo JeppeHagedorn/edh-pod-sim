@@ -227,8 +227,8 @@ class Card:
             elif p.startswith("non") and p[3:] in self.lib.kinds: out.append("non-" + p[3:])
             elif p.startswith("with") and p[4:].replace("out", "", 1).replace(" ", "_").lower() in KEYWORDS and p.startswith("without"): out.append("non" + p[7:].replace(" ", "_").lower())
             elif p.startswith("with") and p[4:].replace(" ", "_").lower() in KEYWORDS: out.append(p[4:].replace(" ", "_").lower())
-            # (defender is `cant_attack` here, but so is a creature under a Pacifism)
-            elif p == "withDefender": raise Refuse("filter word", f"{p} ({s})")
+            # (what defender does is `cant_attack`, but so is a creature under a Pacifism)
+            elif p == "withDefender": out.append("defender")
             elif p == "ChosenType": out.append("tribe"); self.says("the creature type is always the deck's own")
             elif (m := re.fullmatch(r"(power|toughness|cmc)(GE|GT|LE|LT|EQ)(\w+)", p)):
                 n = m[3]
@@ -342,7 +342,7 @@ class Card:
                 who = ("target" if "Targeted" in m[1] or c and c.mem == "target" else "?") if "Targeted" in m[1] or "Remembered" in m[1] else "sacrificed" if m[1] == "Sacrificed" else "event"
                 if c and c.it == who: return {"CardPower": "it.power", "CardToughness": "it.toughness"}.get(m[2], "it.mv")
                 if who == "event" and c and c.itself: return {"CardPower": "src.power"}.get(m[2])
-            if v in ("TriggerCount$DamageAmount", "TriggerCount$LifeAmount") and c and c.event in ("hit", "hit_self", "damaged", "gain_life", "hurt", "counters_put"): return "amount"
+            if v in ("TriggerCount$DamageAmount", "TriggerCount$LifeAmount") and c and c.event in ("hit", "hit_self", "damaged", "gain_life", "lost_life", "hurt", "counters_put"): return "amount"
             return None
         b = base()
         if b is None: raise Refuse("number", v0)
@@ -541,6 +541,8 @@ from forge_effects import Effects   # noqa: E402  (what abilities do)
 from forge_lines import Lines       # noqa: E402  (keywords, abilities, triggers, statics)
 from forge_lines import text_keywords   # noqa: E402
 from forge_blocks import Blocks     # noqa: E402  (building blocks for many cards; it looks first)
+# --- staples
+from forge_staples import Staples   # noqa: E402  (other costs, bans on casting, added land types; before all of them)
 
 
 from forge_sets import Sets         # noqa: E402  (these six are for what the others refuse)
@@ -551,7 +553,7 @@ from forge_lasting import Lasting   # noqa: E402
 from forge_words import Words       # noqa: E402
 
 
-class Converter(Blocks, Lines, Effects, Card):
+class Converter(Staples, Blocks, Lines, Effects, Card):
     pass
 
 
@@ -582,8 +584,10 @@ class Forge:
         self.said = {}
     @staticmethod
     def bare(t):
-        """What makes a token what it is, to find one like it."""
-        return json.dumps({k: v for k, v in sorted(t.items()) if k not in ("value", "play", "note") and v not in ("", [])}, sort_keys=True)
+        """What makes a token what it is, to find one like it. (Words that came into the entries later than the names don't count: defender beside `cant_attack`, `star`.)"""
+        t = {k: v for k, v in t.items() if k not in ("value", "play", "note") and v not in ("", [])}
+        if "cant_attack" in t.get("kw", "").split(): t["kw"] = " ".join(w for w in t["kw"].split() if w != "defender")
+        return json.dumps(t, sort_keys=True).replace(', "star": true', "")
     def make(self, *a):
         """A converter for a script, or for one side of it, or a token."""
         return (self.cls or Converter)(self, *a)
