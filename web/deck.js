@@ -252,7 +252,7 @@ export function tribe(cards) {
 const BASICS = { W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest", C: "Wastes" };
 /** (By name: in whatever order a list has them, the same cards get the same stand-ins, and the engine plays the same games.) */
 const byName = (cards) => Object.entries(cards).sort((a, b) => a[0] < b[0] ? -1 : 1);
-/** What a stand-in is and what it is for, by its name ("Forest (for Contested War Zone)", "Cycler (for ...)"): {as, of}; null for every other card. */
+/** What a stand-in is and what it is for, by its name ("Forest (for Cascading Cataracts)", "Cycler (for ...)"): {as, of}; null for every other card. */
 export function standsIn(name) { const m = /^(Cycler|Plains|Island|Swamp|Mountain|Forest|Wastes) \(for (.+)\)$/.exec(name); return m && { as: m[1], of: m[2] }; }
 /** The stand-ins of a deck: [{name, as, of (the card), n, oracle, entry}]. Never for a commander; the names that nobody knows (`lost`) get cyclers. */
 export function fillers(lib, d, fill = way(d)) {
