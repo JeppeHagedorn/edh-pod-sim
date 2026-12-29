@@ -325,6 +325,16 @@ pub struct More {
     pub calm: bool,
     /// "historic" / "unhistoric"
     pub historic: Option<bool>,
+    // --- moves
+    /// "picked" / "unpicked": is it among what `Fx::Elect` chose?
+    pub picked: Option<bool>,
+    /// "strongest", "weakest", "dearest": no creature that its controller has is stronger (weaker) / no permanent of the kinds that are asked for has a greater mana value
+    pub strongest: bool,
+    pub weakest: bool,
+    pub dearest: bool,
+    /// "goaded" / "namesake": it has the name of what the effect calls "it"
+    pub goaded: bool,
+    pub namesake: bool,
     /// "power<={#Goblin~you}": power (0), toughness (1), mana value (2) or the number of +1/+1 counters (3) is at most (or at least) a number that varies
     pub by: Vec<(u8, bool, Num)>,
 }
@@ -453,6 +463,14 @@ fn parse_f(s: &str) -> Result<F, String> {
             "calm" => f.more.get_or_insert_default().calm = true,
             "historic" => f.more.get_or_insert_default().historic = Some(true),
             "unhistoric" => f.more.get_or_insert_default().historic = Some(false),
+            // --- moves
+            "picked" => f.more.get_or_insert_default().picked = Some(true),
+            "unpicked" => f.more.get_or_insert_default().picked = Some(false),
+            "strongest" => f.more.get_or_insert_default().strongest = true,
+            "weakest" => f.more.get_or_insert_default().weakest = true,
+            "dearest" => f.more.get_or_insert_default().dearest = true,
+            "goaded" => f.more.get_or_insert_default().goaded = true,
+            "namesake" => f.more.get_or_insert_default().namesake = true,
             "from:library" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Library),
             // --- axonil
             "led_color" => f.led_color = true,
@@ -1228,6 +1246,10 @@ pub enum How {
     Bottom,
     /// third from the top of its owner's library
     Third,
+    // --- moves
+    /// on top of its owner's library / shuffled into it
+    Top,
+    Tuck,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -1242,6 +1264,34 @@ pub enum Until {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Way { Graveyard, Hand, Exile, Battlefield, Left, /** what was dealt beyond lethal damage: `excess` */ Excess }
+
+// --- moves
+/// Where cards are that aren't on the battlefield: "graveyard hand exile library", one or several, or "kept": exiled with the source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Zones(pub u8);
+impl Zones {
+    pub const GRAVEYARD: u8 = 1;
+    pub const HAND: u8 = 2;
+    pub const EXILE: u8 = 4;
+    pub const LIBRARY: u8 = 8;
+    /// exiled with the source ("kept")
+    pub const KEPT: u8 = 32;
+}
+impl<'de> Deserialize<'de> for Zones {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        let bit = |w: &str| Some(match w { "graveyard" => Zones::GRAVEYARD, "hand" => Zones::HAND, "exile" => Zones::EXILE, "library" => Zones::LIBRARY, "kept" => Zones::KEPT, _ => return None });
+        s.split_whitespace().try_fold(0, |a, w| bit(w).map(|b| a | b)).filter(|&k| k != 0).map(Zones).ok_or_else(|| serde::de::Error::custom(format!("zones '{s}'")))
+    }
+}
+/// How long `Fx::Control` lasts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Span { Eot, Gone }
+/// Where `Fx::Move` puts a card (`Discard`: from hand to the graveyard, as a discard; `Stay`: it is only chosen; `Kept`: into exile, and the source knows it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Goal { Battlefield, Hand, Exile, Graveyard, Discard, Top, Bottom, Third, Shuffle, Stay, Kept }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
@@ -2223,6 +2273,36 @@ pub enum Fx {
     /// for each of any number (or up to `max`) of target players, as "that player"
     TargetPlayers { #[serde(default)] opp: bool, #[serde(default)] max: Option<Num>, fx: Vec<Fx> },
     // --- moves
+    /// Cards that aren't on the battlefield go from `from` ("graveyard hand exile library") of these players to `to`. Which ones: up to `n` that match (`every`: all of them,
+    /// `random`: at random; `sum`: with this total mana value at most; `unlike`: with different names), chosen by `by` (you), `may`: or none, `each`: that many of each of these players (who are then "that player");
+    /// or `card`: the source ("self"), "it", what the last `Fx::Track` moved ("each moved ..."). `aim`: they are targets, `old`: they were there before it was paid for and before the effects in front of this one.
+    /// `single`: all of them from one player's zone.
+    /// `top`: only that many cards from the top of each library, looked at; then the others of these go to `rest` (without it they stay where they are).
+    /// Onto the battlefield under your control or (`theirs`) their owner's; `until`: what happens at the next end step. `fx` for each of them, as "it"
+    Move { from: Zones, #[serde(default = "you")] whose: Sel, #[serde(default)] by: Option<Sel>, #[serde(default)] card: Option<Sel>, #[serde(default)] f: Filter, #[serde(default)] n: Num, #[serde(default)] every: bool,
+           #[serde(default)] may: bool, #[serde(default)] random: bool, #[serde(default)] each: bool, #[serde(default)] sum: Option<Num>, #[serde(default)] aim: bool, #[serde(default)] old: bool, #[serde(default)] unlike: bool, #[serde(default)] single: bool, #[serde(default)] top: Option<Num>, #[serde(default)] rest: Option<Goal>, to: Goal,
+           #[serde(default)] theirs: bool, #[serde(default)] tapped: bool, #[serde(default)] haste: bool, #[serde(default)] attacking: bool, #[serde(default)] counters: Option<Num>, #[serde(default)] until: Option<How>,
+           #[serde(default)] finality: bool, #[serde(default)] fx: Vec<Fx> },
+    /// Each of these players in turn order chooses up to `n` matching permanents (`least`: that many at least; `own`: which they control; `random`), then `fx` ("picked", "unpicked").
+    /// `keep`: what is chosen is spared, else it is what suffers
+    Elect { #[serde(default = "you")] who: Sel, f: Filter, #[serde(default)] n: Num, #[serde(default)] least: Num, #[serde(default)] own: bool, #[serde(default)] random: bool, #[serde(default)] keep: bool, fx: Vec<Fx> },
+    /// `by` (you) gains control of it until end of turn, for as long as you control the source ("gone") or for good; it untaps, gets these keywords, and `fx` for it as "it"
+    Control { to: Sel, #[serde(default)] by: Option<Sel>, #[serde(default)] until: Option<Span>, #[serde(default)] untap: bool, #[serde(default)] kw: Kw, #[serde(default)] may: bool, #[serde(default)] fx: Vec<Fx> },
+    /// an Equipment or Aura (what a filter of yours finds, "it", the source) is attached to something else, both chosen together
+    Fix { what: Sel, to: Sel, #[serde(default)] may: bool },
+    /// these players turn over cards until `n` of them match: those go to `to`, the others to `rest`; `fx` for each of the first, as "it". `may`: they needn't go there (then they go with the others)
+    Until { #[serde(default = "you")] whose: Sel, f: Filter, #[serde(default)] n: Num, to: Goal, rest: Goal, #[serde(default)] theirs: bool, #[serde(default)] tapped: bool, #[serde(default)] may: bool, #[serde(default)] fx: Vec<Fx> },
+    /// n +1/+1 counters divided among up to `most` matching creatures
+    /// (`may`: none of them; `some`: also fewer counters). They are `picked` afterwards.
+    Portion { n: Num, f: Filter, #[serde(default)] most: Option<Num>, #[serde(default)] may: bool, #[serde(default)] some: bool },
+    /// Search for up to `n` matching cards (`unlike`: with different names); an opponent (`mine`: you) chooses `take` of them, which go to `first`, the others to `rest`
+    Parcel { f: Filter, n: Num, #[serde(default)] unlike: bool, #[serde(default)] mine: bool, take: usize, first: Goal, rest: Goal, #[serde(default)] tapped: bool },
+    /// it is goaded
+    Goads { to: Sel },
+    /// an Aura token (a Role) attached to it
+    Dress { name: String, to: Sel },
+    /// from `least` to `most` different modes; `ever`: none that the source has chosen before
+    Modes { of: Vec<Vec<Fx>>, least: Num, most: Num, #[serde(default)] ever: bool },
     // --- tally
     // --- events
     // --- lasting
@@ -2520,6 +2600,8 @@ pub struct Act {
     pub cond: Option<Cond>,
     /// only worth using after blocks (firebreathing)
     pub combat: bool,
+    /// evasion for a turn: worth using before the attack (weighed together with it) or before blocks
+    pub before: bool,
     /// returns itself to hand as a cost
     pub bounce: bool,
     /// a planeswalker's ability: loyalty counters added or (negative) removed
@@ -2600,8 +2682,6 @@ pub struct ManaAb {
     /// that many times `n` (Serra's Sanctum)
     pub count: Option<Num>,
     /// with `haste`: costs {R} and an exert of the land besides, so it makes no more mana
-    /// evasion for a turn: worth using before the attack (weighed together with it) or before blocks
-    pub before: bool,
     pub exert: bool,
     /// using it removes a -1/-1 counter from it
     pub minus: bool,
@@ -3508,6 +3588,9 @@ pub struct Card {
     pub text: String,
     /// it asks what an effect or a cost has moved
     pub asks_moved: bool,
+    // --- moves
+    /// an effect asks what lay in the graveyards before its price was paid, or which cards were exiled with the source
+    pub looks_back: bool,
     /// it has defender (which is `cant_attack` in the game, as is much else)
     pub defends: bool,
     pub cost: Cost,
@@ -3869,7 +3952,7 @@ pub struct Any {
     pub modified: bool,
     // --- sets (something asks which cards were moved: also for what a cost sacrifices)
     pub sets: bool,
-    // --- moves (one of the rules of src/moves.rs that has to be looked for: none yet)
+    // --- moves (an ability chooses its target before it is paid for: `Game::before`)
     pub moves: bool,
     // --- tally (one of the rules of src/tally.rs that has to be looked for: none yet)
     pub tally: bool,
@@ -4002,7 +4085,7 @@ impl Any {
             // --- sets
             sets: c.asks_moved,
             // --- moves
-            moves: false,
+            moves: c.looks_back,
             // --- tally
             tally: false,
             // --- events
@@ -4079,6 +4162,8 @@ impl Rules {
 }
 impl Act {
     /// paying for it can't tap the source for mana
+    /// it does nothing outside a fight
+    pub fn fights(&self) -> bool { self.combat || self.before }
     pub fn uses_source(&self) -> bool {
         self.tap || self.sac || self.untapped || self.exile_self || matches!(self.fx.first(), Some(Fx::Animate { .. } | Fx::Shape { to: Sel::Src, .. }))
     }
@@ -4162,8 +4247,6 @@ impl Db {
             for (n, v) in w.cards { if !map.cards.contains_key(&n) { theirs.push((n, v)) } }
         }
         // (a token that needs one that isn't there; it may name a card, which it turns back into)
-    /// it does nothing outside a fight
-    pub fn fights(&self) -> bool { self.combat || self.before }
         loop {
             let has = |n: &str| tokens.contains_key(n) || theirs.iter().any(|c| c.0 == n) || map.cards.contains_key(n);
             let Some(k) = guests.iter().position(|n| lacks(&tokens[n].1, &has).is_some()) else { break };
@@ -4365,7 +4448,7 @@ impl Db {
         // --- blocks
         for s in &mut r.stat { s.type_bits = s.types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b) }
         let words = format!("{r:?}");
-        let asks = (words.contains("Past(") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("at_that: true") || words.contains("notit: true"));
+        let asks = (words.contains("Past(") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("at_that: true") || words.contains("notit: true") || words.contains("namesake: true"));
         let blooms = r.from_top.is_some() || r.gold_level > 0 || r.free_hand || r.ascend || r.max_hand > 0 || r.lend_kept.is_some() || r.marks || ["LevelUp", "Emblem {", "Hold {", "Prize", "SureBeasts", "VowAll", "Gambit", "Tick"].iter().any(|w| words.contains(w));
         // (`shield` of `Fx::Hold`, not that of the rules: Shigeki's deck played by Alena's rules for it)
         let (golden, shielding, walls_off) = (r.gold_level > 0 || words.contains("Golden") || words.contains("Golds"), format!("{:?}", effects(&r)).contains("shield: true"), words.contains("VowAll") || words.contains("Gambit"));
@@ -4411,7 +4494,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), defends: token && kw & CANT_ATTACK != 0, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), looks_back: words.contains("old: true") || words.contains("to: Kept"), defends: token && kw & CANT_ATTACK != 0, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -4438,6 +4521,8 @@ fn returns(fx: &Vec<Fx>) -> bool {
         Fx::RaiseX { .. } => true,
         // --- blocks
         Fx::Revive { whose: Sel::You, .. } => true,
+        // --- moves
+        Fx::Move { from, whose: Sel::You, card: None, to: Goal::Battlefield | Goal::Hand | Goal::Top, .. } => from.0 & Zones::GRAVEYARD != 0,
         _ => false,
     })
 }
@@ -4523,6 +4608,10 @@ fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Re
             Fx::FlipOver { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
             // --- sets
             Fx::Track { fx, .. } | Fx::ForEach { fx, .. } | Fx::ForAll { fx, .. } | Fx::TargetPlayers { fx, .. } => check_names(has, card, vec![fx])?,
+            // --- moves
+            Fx::Move { fx, .. } | Fx::Elect { fx, .. } | Fx::Control { fx, .. } | Fx::Until { fx, .. } => check_names(has, card, vec![fx])?,
+            Fx::Dress { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
+            Fx::Modes { of, .. } => check_names(has, card, of.iter().collect())?,
             // --- blocks
             Fx::Later { fx, .. } | Fx::Times { fx, .. } | Fx::Watch { fx } => check_names(has, card, vec![fx])?,
             Fx::Emblem { name } if !has(name) => return Err(format!("{card}: no '{name}'")),

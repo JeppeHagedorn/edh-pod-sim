@@ -780,6 +780,8 @@ impl Game {
         let told = |f: &Filter| f.0.iter().all(|f| f.more.as_ref().is_none_or(|m| m.by.is_empty()));
         let dead = |fx: &Vec<Fx>| match fx.first() {
             Some(Fx::Remove { to: Sel::Target(f), .. } | Fx::Damage { to: Sel::Target(f), .. } | Fx::Aim { f, may: false, .. } | Fx::AimTrick { f, may: false, .. } | Fx::FightIt { f, may: false, .. }) => told(f) && self.targets_of(f, p, c).is_empty(),
+            // --- moves
+            Some(Fx::Portion { f, may: false, .. } | Fx::Control { to: Sel::Target(f), may: false, .. }) => told(f) && !(0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, c.src.id)),
             Some(Fx::Recover { f, .. } | Fx::Raise { f, .. }) => told(f) && !self.pl[p as usize].gy.iter().any(|&k| self.fits(f, &self.card_view(k, p), p, c.src.id)),
             _ => false,
         };
@@ -925,6 +927,18 @@ impl Game {
             Fx::Silence => "a player it dealt combat damage can't cast noncreature spells until your next turn".into(),
             Fx::Tempt { then } => format!("the Ring tempts you{}{}", if then.is_empty() { "" } else { ", then " }, self.raw_words(then)),
             Fx::RingBlock => "the blocking creature is sacrificed at end of combat".into(),
+            // --- moves
+            Fx::Elect { fx, .. } => format!("choose, then: {}", self.raw_words(fx)),
+            Fx::Control { to, until, .. } => format!("gain control of {}{}", sel_words(to), if until.is_some() { " for a while" } else { "" }),
+            Fx::Fix { .. } => "attach an Equipment or Aura".into(),
+            Fx::Until { .. } => "turn over cards until one fits".into(),
+            Fx::Portion { n: k, .. } => format!("{} +1/+1 counters divided", n(k)),
+            Fx::Modes { .. } => "choose modes".into(),
+            Fx::Move { from, to, every, .. } => {
+                let w: Vec<&str> = [(1, "graveyard"), (2, "hand"), (4, "exile"), (8, "library"), (32, "exile")].into_iter().filter(|z| from.0 & z.0 != 0).map(|z| z.1).collect();
+                format!("{} from {} {}", if *every { "cards" } else { "a card" }, w.join(" or "), match to { Goal::Battlefield => "onto the battlefield", Goal::Hand => "to hand", Goal::Exile => "into exile", Goal::Graveyard | Goal::Discard => "to the graveyard",
+                    Goal::Top => "on top of the library", Goal::Bottom => "on the bottom of the library", Goal::Third => "third from the top of the library", Goal::Shuffle => "into the library", Goal::Stay => "is chosen", Goal::Kept => "and stays with this" })
+            }
             // --- blocks
             Fx::LevelUp => "the next level".into(),
             Fx::Offer { fx } => format!("{}, and so does each opponent who likes; again for each of them", self.raw_words(fx)),
@@ -1542,6 +1556,8 @@ fn how_title(h: How) -> &'static str {
         How::TopOrBottom => "Put which # on the top or bottom of its owner's library?",
         How::Bottom => "Put which # into its owner's library?",
         How::Third => "Put which # third from the top of its owner's library?",
+        How::Top => "Put which # on top of its owner's library?",
+        How::Tuck => "Shuffle which # into its owner's library?",
     }
 }
 pub fn yes_no(k: usize) -> Pick { Pick::Text(["Yes", "No"][k].into()) }
@@ -1567,5 +1583,7 @@ pub fn how_words(h: How) -> &'static str {
         How::TopOrBottom => "Put on the top or bottom of the library",
         How::Bottom => "Put on the bottom of the library",
         How::Third => "Put third from the top of the library",
+        How::Top => "Put on top of the library",
+        How::Tuck => "Shuffle into the library",
     }
 }

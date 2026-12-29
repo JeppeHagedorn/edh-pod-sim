@@ -31,7 +31,7 @@ impl Game {
     pub(super) fn whisked(&mut self, q: u8, id: u32) -> bool {
         let Some(i) = self.idx(id) else { return false };
         let m = &self.bf[i];
-        if !matches!(self.doom, Some(How::Destroy | How::Exile | How::ExileUntil | How::Sacrifice | How::Bottom | How::TopOrBottom | How::Third)) { return false }
+        if !matches!(self.doom, Some(How::Destroy | How::Exile | How::ExileUntil | How::Sacrifice | How::Bottom | How::TopOrBottom | How::Third | How::Top | How::Tuck)) { return false }
         // it comes to no harm
         if self.doom == Some(How::Destroy) && (m.kw & INDESTRUCTIBLE != 0 || self.hurt > 0 && m.dmg + self.hurt < m.t) { return false }
         // (suspended it is gone for two turns)

@@ -356,6 +356,11 @@ pub struct Perm {
     // --- axonil
     /// the card exiled with it: lands with its name make one more mana
     pub lens: Option<CardId>,
+    // --- moves
+    /// modes that `Fx::Modes` has chosen for it (bits)
+    pub taken: u32,
+    /// where it was cast from, if not from hand
+    pub cast_from: Option<Place>,
     // --- tally
     // --- lasting
     // --- xyris and ivy
@@ -1090,6 +1095,17 @@ pub struct Game {
     // --- sets
     /// what the last `Fx::Track` moved, as it was
     moved: Vec<View>,
+    // --- moves
+    /// the graveyards as they were before what resolves now was paid for, or triggered (`Any::moves`)
+    before: Option<Vec<Vec<CardId>>>,
+    /// cards from the top of a library that somebody is looking at, the top one last, and whose
+    seen: Vec<(u8, CardId)>,
+    /// what `Fx::Elect` chose
+    picked: Vec<u32>,
+    /// the card that was looked at on top of a library (`Goal::Stay`) has gone somewhere since
+    looked: bool,
+    /// the last permanent that left with cards exiled with it, and those (they are in exile now)
+    was_kept: (u32, Vec<(CardId, u8)>),
     /// damage beyond what was lethal, since the last `Fx::Track` of that kind began
     excess: i32,
     // --- events
@@ -1312,7 +1328,7 @@ impl Game {
             // --- sephiroth
             relic: None,
             // --- blocks
-            now: None, was_on: (0, 0), later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, moved: vec![], excess: 0, hues: 0,
+            now: None, was_on: (0, 0), later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, moved: vec![], before: None, seen: vec![], picked: vec![], looked: false, was_kept: (0, vec![]), excess: 0, hues: 0,
             // --- xyris and ivy
             piles: Default::default(), aim_at: Default::default(),
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
@@ -1349,7 +1365,7 @@ impl Game {
     pub fn shallow(&self) -> Game {
         Game {
             holds: self.holds.clone(), wounds: self.wounds.clone(), golden: self.golden, gold_now: self.gold_now, kid: None,
-            now: self.now, was_on: self.was_on, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, moved: self.moved.clone(), excess: self.excess, hues: self.hues,
+            now: self.now, was_on: self.was_on, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, moved: self.moved.clone(), before: self.before.clone(), seen: self.seen.clone(), picked: self.picked.clone(), looked: self.looked, was_kept: self.was_kept.clone(), excess: self.excess, hues: self.hues,
             fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, held: None, astray: self.astray, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, mays: self.mays, lone: self.lone, snatch: false, burnt: vec![], parted: None, hitting: self.hitting,
             assimilating: false,
@@ -1496,7 +1512,7 @@ impl Game {
             Num::Amount => c.n,
             Num::ItCounters => self.idx(c.it.id).map_or(c.it.counters, |i| self.bf[i].counters),
             Num::SrcCounters => self.idx(c.src.id).map_or(c.src.counters, |i| self.bf[i].counters),
-            Num::Charge => self.idx(c.src.id).map_or(0, |i| self.bf[i].charge),
+            Num::Charge => self.idx(c.src.id).map_or(c.src.charge, |i| self.bf[i].charge),
             Num::Attackers => self.bf.iter().filter(|m| m.attacking.is_some()).count() as i32,
             Num::Drawn => self.pl[c.that as usize].drawn,
             Num::Opps => self.opps(c.ctrl).len() as i32,
@@ -1633,7 +1649,7 @@ impl Game {
             Cond::ThatIsYou => c.that == me,
             Cond::YourTurn => self.active == me,
             // --- giada
-            Cond::ItIs(f) => self.fits(f, &self.idx(c.it.id).map_or(c.it, |i| self.view(i)), me, c.src.id),
+            Cond::ItIs(f) => c.it.id != crate::game::blocks::NOTHING && self.fits(f, &self.idx(c.it.id).map_or(c.it, |i| self.view(i)), me, c.src.id),
             Cond::ItIsSelf => c.it.id == c.src.id,
             Cond::OppMoreLife => self.opps(me).iter().any(|&q| self.pl[q as usize].life > self.pl[me as usize].life),
             Cond::OppMoreCreatures => {
@@ -3064,6 +3080,8 @@ impl Game {
             shapes: vec![], was_tapped: false, paid: 0, level: 0, ticks: 0, vowed: 0, shy: 0, prized: 0, mark: None,
             // --- axonil
             lens: None,
+            // --- moves
+            taken: 0, cast_from: None,
             // --- xyris and ivy
             pile: vec![], leashes: vec![], fist: false, twist: false, insight: 0, walk: 0, echoing: false, stilled: false,
             // --- end
@@ -3096,6 +3114,8 @@ impl Game {
         }
         if let (1, Some(b)) = (x, def.r.prototype) { m.imprint = Some((b, 0)) }
         if borg { m.counters = 1 }
+        // --- moves
+        if m.was_cast { m.cast_from = self.came }
         // the first look at the top card: a copy must not see the real one
         if self.hidden && def.r.cast_top.is_some() && !self.top_known(ctrl) { self.top_unknown(ctrl) }
         self.bf.push(m);
@@ -3371,6 +3391,8 @@ impl Game {
             How::TopOrBottom => format!("Put {it} on the top or bottom of the library"),
             How::Bottom => format!("Put {it} on the bottom of the library"),
             How::Third => format!("Put {it} third from the top of the library"),
+            How::Top => format!("Put {it} on top of the library"),
+            How::Tuck => format!("Shuffle {it} into the library"),
         }
     }
     /// `said`: the log names them already.
@@ -3444,6 +3466,10 @@ impl Game {
     fn put(&mut self, m: &Perm, how: How) {
         if m.attached != 0 { self.was_on = (m.id, m.attached) }
         // --- moves
+        if self.any.moves && !m.kept.is_empty() && self.def(m.card).looks_back {
+            for &(k, q) in &m.kept { self.pl[q as usize].gone.push(k) }
+            self.was_kept = (m.id, m.kept.clone());
+        }
         // --- events
         if !m.pile.is_empty() { return self.put_pile(m, how) }
         let card = m.real();
@@ -3487,7 +3513,7 @@ impl Game {
             let rests = self.def(card).r.rests && matches!(how, How::Destroy | How::Sacrifice) && self.rests(o as u8, card);
             // --- axonil
             let rests = rests || self.any.burn && matches!(how, How::Destroy | How::Sacrifice) && self.as_temple(m, o as u8, card);
-            if !rests && !matches!(how, How::Bounce | How::Bottom | How::TopOrBottom | How::Third | How::Warp) { return self.go_home(o as u8, card) }
+            if !rests && !matches!(how, How::Bounce | How::Bottom | How::TopOrBottom | How::Third | How::Warp | How::Top | How::Tuck) { return self.go_home(o as u8, card) }
             if !rests && self.homeward(o as u8, card, how == How::Bounce) { return }
         }
         if self.def(card).r.library_third && how != How::Bounce && how != How::Warp && how != How::Bottom {
@@ -3502,6 +3528,8 @@ impl Game {
             }
             How::Bounce => self.pl[o].hand.push(card),
             How::Bottom => self.to_bottom(m.owner, vec![card]),
+            How::Top => { self.pl[o].library.push(card); self.pl[o].known_top = true }
+            How::Tuck => { self.pl[o].library.push(card); self.shuffle_library(m.owner) }
             How::Exile if m.warped == 2 => self.pl[o].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: m.owner, any: false, by: 0 }),
             How::Third => {
                 let k = self.pl[o].library.len().saturating_sub(2);
@@ -3695,7 +3723,11 @@ impl Game {
             // --- axonil
             self.bendable = self.any.burn;
             let kept = self.kept();
+            // --- moves
+            let before = self.before.take();
+            if self.any.moves { self.before = Some(self.pl.iter().map(|q| q.gy.clone()).collect()) }
             self.run(&t.fx, &mut c);
+            self.before = before;
             self.keep_on(kept);
             // (the targets of a trigger that was copied without end: for that trigger only)
             self.flick_only = None;
@@ -4602,6 +4634,8 @@ impl Game {
                     self.place = Some(Place::Graveyard);
                     let id = self.enter(c.src.card, me, me, 0, false, false, None);
                     if let (true, Some(i)) = (*counters != 0, self.idx(id)) { self.add_counters(i, *counters) }
+                    // --- moves (what follows is about the new object)
+                    if let Some(i) = self.idx(id) { c.src = self.view(i) }
                 } else {
                     self.pl[me as usize].hand.push(c.src.card);
                 }
@@ -5941,6 +5975,7 @@ impl Game {
             // --- sets
             Fx::Track { .. } | Fx::ForEach { .. } | Fx::ForAll { .. } | Fx::TargetPlayers { .. } => self.apply_sets(fx, c),
             // --- moves
+            Fx::Move { .. } | Fx::Elect { .. } | Fx::Control { .. } | Fx::Fix { .. } | Fx::Until { .. } | Fx::Portion { .. } | Fx::Modes { .. } | Fx::Parcel { .. } | Fx::Goads { .. } | Fx::Dress { .. } => self.apply_moves(fx, c),
             // --- tally
             // --- events
             // --- lasting
@@ -6220,7 +6255,11 @@ impl Game {
     }
     pub fn act(&mut self, p: u8, a: Action) {
         let kept = self.kept();
+        // --- moves
+        let before = self.before.take();
+        if self.any.moves { self.before = Some(self.pl.iter().map(|q| q.gy.clone()).collect()) }
         self.act_now(p, a);
+        self.before = before;
         self.keep_on(kept);
     }
     fn act_now(&mut self, p: u8, a: Action) {

@@ -223,6 +223,14 @@ impl Game {
                 if !ready.is_empty() { few = ready }
             }
         }
+        // --- moves (there and back: what gains by entering again, not the cheapest; a Role: the best of its own)
+        let back = matches!(fx, [Fx::Remove { how: How::Exile, to: Sel::It }, Fx::Move { .. } | Fx::Later { .. }, ..]);
+        if own && (back || matches!(fx.first(), Some(Fx::Dress { .. }))) {
+            let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == c.ctrl && self.fits_at(f, i, c.ctrl, c.src.id) && self.targetable(i, c.ctrl) && !c.used.contains(&self.bf[i].id) && !few.contains(&self.bf[i].id))
+                .map(|i| (if back { self.flick_gain(i) } else { self.creature_value(i) }, self.bf[i].id)).collect();
+            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            few.extend(v.into_iter().take(3).map(|x| x.1));
+        }
         let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(c.ctrl, f, c) } else { None };
         if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
         (few, again)

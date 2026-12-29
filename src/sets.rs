@@ -112,7 +112,7 @@ impl Game {
                 let (a, b) = (self.num(a, c), self.num(b, c));
                 match op { 0 => a >= b, 1 => a <= b, 2 => a != b, 3 => a > b, _ => a < b }
             }
-            Cond::SrcIs(f) => self.fits(f, &self.idx(c.src.id).map_or(c.src, |i| View { whence: c.src.whence, from_hand: c.src.from_hand, ..self.view(i) }), c.ctrl, c.src.id),
+            Cond::SrcIs(f) => self.fits(f, &self.idx(c.src.id).map_or(c.src, |i| View { whence: c.src.whence.or(self.bf[i].cast_from), from_hand: c.src.from_hand, ..self.view(i) }), c.ctrl, c.src.id),
             Cond::FromExile => c.src.whence == Some(Place::Exile),
             _ => unreachable!(),
         }
@@ -162,7 +162,7 @@ impl Game {
                 };
                 let field: Vec<View> = if matches!(to, Way::Left | Way::Battlefield) { (0..self.bf.len()).map(|i| self.view(i)).collect() } else { vec![] };
                 let mut was = pile(self);
-                self.moved.clear();
+                // (what is in it may still ask for what was moved before)
                 self.run(fx, c);
                 if self.over { return }
                 let mut out = vec![];

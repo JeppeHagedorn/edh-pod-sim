@@ -8,7 +8,7 @@ use crate::say;
 pub const FORETOLD: u32 = 1 << 29;
 pub const FORETOLD_TURN: u32 = (1 << 16) - 1;
 /// The id of what isn't there.
-const NOTHING: u32 = u32::MAX - 7;
+pub(super) const NOTHING: u32 = u32::MAX - 7;
 /// A card in the command zone, as the one that asks: spells and cards have the id 0, and are "another" to it.
 const HOME: u32 = u32::MAX - 8;
 /// The numbers of abilities that others gave a permanent begin here.
@@ -73,6 +73,8 @@ impl Game {
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             // --- sets
             && self.fits_sets(k, v, me, me_id)
+            // --- moves
+            && self.fits_moves(k, f, v)
             && k.by.iter().all(|(what, most, n)| {
                 let a = [v.p, v.t, v.mv, v.counters.max(0) + v.pairs][*what as usize];
                 let b = self.num(n, &self.asker(me, me_id));
@@ -556,7 +558,7 @@ impl Game {
                     if let Some(i) = self.idx(id) { (c.it, any) = (self.view(i), true) }
                 }
                 // (nothing returned: the rest isn't about the source)
-                if !any { c.it.id = NOTHING; if !*may { self.pl[me as usize].no_target = true } }
+                if !any { c.it = self.nothing(c.it); if !*may { self.pl[me as usize].no_target = true } }
             }
             Fx::KeepFor { cost } => {
                 let Some(i) = self.idx(c.src.id) else { return };
@@ -593,8 +595,10 @@ impl Game {
                 self.leave(i, How::Exile);
                 if gone { return }
                 if boss { self.call_out(owner, card); } else if let Some(k) = self.pl[owner as usize].gone.iter().rposition(|&x| x == card) { self.pl[owner as usize].gone.remove(k); } else { return }
-                self.back_of = Some(card);
-                self.enter(self.db.index[name], owner, me, 0, false, false, None);
+                // (the back that returns with its front has none behind it)
+                let new = self.db.index[name];
+                if new != card { self.back_of = Some(card) }
+                self.enter(new, owner, me, 0, false, false, None);
             }
             Fx::Foretell => {} // in `act`
             Fx::CastFreely { f, from, mv } => {

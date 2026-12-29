@@ -890,6 +890,175 @@
    "cost": "{1}{W}",
    "type": "Artifact — Equipment",
    "text": "Equipped creature gets +1/+1 for each creature you control.\nEquip {3}"
+  },
+  "Persist": {
+   "cost": "{1}{B}",
+   "type": "Sorcery",
+   "text": "Return target nonlegendary creature card from your graveyard to the battlefield with a -1/-1 counter on it."
+  },
+  "Goblin Engineer": {
+   "cost": "{1}{R}",
+   "type": "Creature — Goblin Artificer",
+   "power": "1",
+   "toughness": "2",
+   "text": "When Goblin Engineer enters, you may search your library for an artifact card, put it into your graveyard, then shuffle.\n{R}, {T}, Sacrifice an artifact: Return target artifact card with mana value 3 or less from your graveyard to the battlefield."
+  },
+  "Bonesplitter": {
+   "cost": "{1}",
+   "type": "Artifact — Equipment",
+   "text": "Equipped creature gets +2/+0.\nEquip {1}"
+  },
+  "Stitch Together": {
+   "cost": "{B}{B}",
+   "type": "Sorcery",
+   "text": "Return target creature card from your graveyard to your hand.\nThreshold — Return that card from your graveyard to the battlefield instead if there are seven or more cards in your graveyard."
+  },
+  "Exhume": {
+   "cost": "{1}{B}",
+   "type": "Sorcery",
+   "text": "Each player puts a creature card from their graveyard onto the battlefield."
+  },
+  "Timetwister": {
+   "cost": "{2}{U}",
+   "type": "Sorcery",
+   "text": "Each player shuffles their hand and graveyard into their library, then draws seven cards. (Then put Timetwister into its owner's graveyard.)"
+  },
+  "Congregation at Dawn": {
+   "cost": "{G}{G}{W}",
+   "type": "Instant",
+   "text": "Search your library for up to three creature cards, reveal them, then shuffle and put those cards on top in any order."
+  },
+  "Gifts Ungiven": {
+   "cost": "{3}{U}",
+   "type": "Instant",
+   "text": "Search your library for up to four cards with different names and reveal them. Target opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest into your hand. Then shuffle."
+  },
+  "Intuition": {
+   "cost": "{2}{U}",
+   "type": "Instant",
+   "text": "Search your library for three cards and reveal them. Target opponent chooses one. Put that card into your hand and the rest into your graveyard. Then shuffle."
+  },
+  "Risen Reef": {
+   "cost": "{1}{G}{U}",
+   "type": "Creature — Elemental",
+   "power": "1",
+   "toughness": "1",
+   "text": "Whenever Risen Reef or another Elemental you control enters, look at the top card of your library. If it's a land card, you may put it onto the battlefield tapped. If you don't put the card onto the battlefield, put it into your hand."
+  },
+  "Fiend Hunter": {
+   "cost": "{1}{W}{W}",
+   "type": "Creature — Human Cleric",
+   "power": "1",
+   "toughness": "3",
+   "text": "When Fiend Hunter enters, you may exile another target creature.\nWhen Fiend Hunter leaves the battlefield, return the exiled card to the battlefield under its owner's control."
+  },
+  "Planar Incision": {
+   "cost": "{1}{U}",
+   "type": "Instant",
+   "text": "Exile target artifact or creature, then return it to the battlefield under its owner's control with a +1/+1 counter on it."
+  },
+  "Divine Reckoning": {
+   "cost": "{2}{W}{W}",
+   "type": "Sorcery",
+   "text": "Each player chooses a creature they control. Destroy the rest.\nFlashback {5}{W}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+  },
+  "Duneblast": {
+   "cost": "{4}{W}{B}{G}",
+   "type": "Sorcery",
+   "text": "Choose up to one creature. Destroy the rest."
+  },
+  "Insurrection": {
+   "cost": "{5}{R}{R}{R}",
+   "type": "Sorcery",
+   "text": "Untap all creatures and gain control of them until end of turn. They gain haste until end of turn."
+  },
+  "Sower of Temptation": {
+   "cost": "{2}{U}{U}",
+   "type": "Creature — Faerie Wizard",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nWhen Sower of Temptation enters, gain control of target creature for as long as Sower of Temptation remains on the battlefield."
+  },
+  "Brass Squire": {
+   "cost": "{3}",
+   "type": "Artifact Creature — Myr",
+   "power": "1",
+   "toughness": "3",
+   "text": "{T}: Attach target Equipment you control to target creature you control."
+  },
+  "Hermit Druid": {
+   "cost": "{1}{G}",
+   "type": "Creature — Human Druid",
+   "power": "1",
+   "toughness": "1",
+   "text": "{G}, {T}: Reveal cards from the top of your library until you reveal a basic land card. Put that card into your hand and all other cards revealed this way into your graveyard."
+  },
+  "Verdurous Gearhulk": {
+   "cost": "{3}{G}{G}",
+   "type": "Artifact Creature — Construct",
+   "power": "4",
+   "toughness": "4",
+   "text": "Trample\nWhen Verdurous Gearhulk enters, distribute four +1/+1 counters among any number of target creatures you control."
+  },
+  "Gandalf the Grey": {
+   "cost": "{3}{U}{R}",
+   "type": "Legendary Creature — Avatar Wizard",
+   "power": "3",
+   "toughness": "4",
+   "text": "Whenever you cast an instant or sorcery spell, choose one that hasn't been chosen —\n• You may tap or untap target permanent.\n• Gandalf the Grey deals 3 damage to each opponent.\n• Copy target instant or sorcery spell you control. You may choose new targets for the copy.\n• Put Gandalf on top of its owner's library."
+  },
+  "Monstrous Rage": {
+   "cost": "{R}",
+   "type": "Instant",
+   "text": "Target creature gets +2/+0 until end of turn. Create a Monster Role token attached to it. (If you control another Role on it, put that one into the graveyard. Enchanted creature gets +1/+1 and has trample.)"
+  },
+  "Sword of the Meek": {
+   "cost": "{2}",
+   "type": "Artifact — Equipment",
+   "text": "Equipped creature gets +1/+2.\nEquip {2}\nWhenever a 1/1 creature you control enters, you may return Sword of the Meek from your graveyard to the battlefield, then attach it to that creature."
+  },
+  "Bogardan Phoenix": {
+   "cost": "{2}{R}{R}{R}",
+   "type": "Creature — Phoenix",
+   "power": "3",
+   "toughness": "3",
+   "text": "Flying\nWhen Bogardan Phoenix dies, exile it if it had a death counter on it. Otherwise, return it to the battlefield under your control and put a death counter on it."
+  },
+  "Vengeful Ancestor": {
+   "cost": "{2}{R}{R}",
+   "type": "Creature — Spirit Dragon",
+   "power": "3",
+   "toughness": "4",
+   "text": "Flying\nWhenever Vengeful Ancestor enters or attacks, goad target creature. (Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)\nWhenever a goaded creature attacks, it deals 1 damage to its controller."
+  },
+  "Duress": {
+   "cost": "{B}",
+   "type": "Sorcery",
+   "text": "Target opponent reveals their hand. You choose a noncreature, nonland card from it. That player discards that card."
+  },
+  "Elixir of Immortality": {
+   "cost": "{1}",
+   "type": "Artifact",
+   "text": "{2}, {T}: You gain 5 life. Shuffle Elixir of Immortality and your graveyard into their owner's library."
+  },
+  "Cryptic Command": {
+   "cost": "{1}{U}{U}{U}",
+   "type": "Instant",
+   "text": "Choose two —\n• Counter target spell.\n• Return target permanent to its owner's hand.\n• Tap all creatures your opponents control.\n• Draw a card."
+  },
+  "Gearseeker Serpent": {
+   "cost": "{5}{U}{U}",
+   "type": "Creature — Serpent",
+   "power": "5",
+   "toughness": "6",
+   "text": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\n{5}{U}: Gearseeker Serpent can't be blocked this turn."
+  },
+  "Darksteel Myr": {
+   "cost": "{3}",
+   "type": "Artifact Creature — Myr",
+   "power": "0",
+   "toughness": "1",
+   "text": "Indestructible (Damage and effects that say \"destroy\" don't destroy this creature. If its toughness is 0 or less, it still dies.)"
   }
  },
  "tokens": {
@@ -1260,6 +1429,16 @@
     }
    ],
    "colors": "W"
+  },
+  "Monster": {
+   "type": "Enchantment — Aura Role",
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "p": 1,
+    "t": 1,
+    "kw": "trample"
+   }
   }
  },
  "cards": {
@@ -4140,7 +4319,737 @@
     "Ysgard's Call",
     "{X}{W}{W}"
    ]
-  }
+  },
+  "Persist": {
+   "needs": "gy#creature nonlegendary >= 1",
+   "spell": [
+    {
+     "do": "move",
+     "from": "graveyard",
+     "f": "creature nonlegendary",
+     "aim": true,
+     "to": "battlefield",
+     "counters": -1
+    }
+   ]
+  },
+  "Goblin Engineer": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "bury",
+         "f": "artifact"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "tap": true,
+     "sac_f": {
+      "f": "artifact"
+     },
+     "cost": "{R}",
+     "if": "gy#artifact mv<=3 >= 1",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "aim": true,
+       "f": "artifact mv<=3",
+       "to": "battlefield",
+       "old": true
+      }
+     ]
+    }
+   ]
+  },
+  "Bonesplitter": {
+   "equip": {
+    "cost": "{1}",
+    "p": 2
+   }
+  },
+  "Stitch Together": {
+   "needs": "gy#creature >= 1",
+   "spell": [
+    {
+     "do": "move",
+     "from": "graveyard",
+     "f": "creature",
+     "aim": true,
+     "to": "stay",
+     "fx": [
+      {
+       "do": "if",
+       "c": "gy#any <= 6",
+       "then": [
+        {
+         "do": "move",
+         "from": "graveyard",
+         "card": "it",
+         "to": "hand"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "gy#any >= 7",
+       "then": [
+        {
+         "do": "move",
+         "from": "graveyard",
+         "card": "it",
+         "theirs": true,
+         "to": "battlefield"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Exhume": {
+   "spell": [
+    {
+     "do": "move",
+     "from": "graveyard",
+     "f": "creature",
+     "whose": "players",
+     "each": true,
+     "by": "that_player",
+     "theirs": true,
+     "to": "battlefield"
+    }
+   ]
+  },
+  "Timetwister": {
+   "spell": [
+    {
+     "do": "move",
+     "from": "hand graveyard",
+     "every": true,
+     "whose": "players",
+     "to": "shuffle"
+    },
+    {
+     "do": "draw",
+     "n": 7,
+     "who": "players"
+    }
+   ]
+  },
+  "Congregation at Dawn": {
+   "spell": [
+    {
+     "do": "move",
+     "from": "library",
+     "f": "creature",
+     "n": 3,
+     "may": true,
+     "to": "top"
+    }
+   ]
+  },
+  "Gifts Ungiven": {
+   "spell": [
+    {
+     "do": "parcel",
+     "f": "any",
+     "n": 4,
+     "unlike": true,
+     "take": 2,
+     "first": "graveyard",
+     "rest": "hand"
+    }
+   ]
+  },
+  "Intuition": {
+   "spell": [
+    {
+     "do": "parcel",
+     "f": "any",
+     "n": 3,
+     "take": 1,
+     "first": "hand",
+     "rest": "graveyard"
+    }
+   ]
+  },
+  "Risen Reef": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "move",
+       "from": "library",
+       "top": 1,
+       "to": "stay"
+      },
+      {
+       "do": "if",
+       "c": "it_is land",
+       "then": [
+        {
+         "do": "may",
+         "fx": [
+          {
+           "do": "move",
+           "from": "library",
+           "card": "it",
+           "theirs": true,
+           "to": "battlefield",
+           "tapped": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "move",
+       "from": "library",
+       "card": "it",
+       "to": "hand"
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "Elemental other you",
+     "do": [
+      {
+       "do": "move",
+       "from": "library",
+       "top": 1,
+       "to": "stay"
+      },
+      {
+       "do": "if",
+       "c": "it_is land",
+       "then": [
+        {
+         "do": "may",
+         "fx": [
+          {
+           "do": "move",
+           "from": "library",
+           "card": "it",
+           "theirs": true,
+           "to": "battlefield",
+           "tapped": true
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "move",
+       "from": "library",
+       "card": "it",
+       "to": "hand"
+      }
+     ]
+    }
+   ]
+  },
+  "Fiend Hunter": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "#creature other >= 1",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "exile",
+         "to": "creature other"
+        },
+        {
+         "do": "move",
+         "from": "exile",
+         "card": "it",
+         "to": "kept"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "leave",
+     "f": "this",
+     "do": [
+      {
+       "do": "move",
+       "from": "kept",
+       "every": true,
+       "whose": "players",
+       "theirs": true,
+       "to": "battlefield"
+      }
+     ]
+    }
+   ]
+  },
+  "Planar Incision": {
+   "needs": "#artifact | creature >= 1",
+   "spell": [
+    {
+     "do": "aim",
+     "f": "artifact | creature",
+     "own": true,
+     "fx": [
+      {
+       "do": "remove",
+       "how": "exile",
+       "to": "it"
+      },
+      {
+       "do": "move",
+       "from": "exile",
+       "card": "it",
+       "theirs": true,
+       "to": "battlefield",
+       "counters": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Divine Reckoning": {
+   "spell": [
+    {
+     "do": "elect",
+     "f": "creature",
+     "who": "players",
+     "least": 1,
+     "own": true,
+     "keep": true,
+     "fx": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "each creature unpicked"
+      }
+     ]
+    }
+   ],
+   "flashback": "{5}{W}{W}"
+  },
+  "Duneblast": {
+   "spell": [
+    {
+     "do": "elect",
+     "f": "creature",
+     "least": 0,
+     "keep": true,
+     "fx": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "each creature unpicked"
+      }
+     ]
+    }
+   ]
+  },
+  "Insurrection": {
+   "spell": [
+    {
+     "do": "untap",
+     "to": "each creature"
+    },
+    {
+     "do": "control",
+     "until": "eot",
+     "kw": "haste",
+     "to": "each creature"
+    }
+   ],
+   "overrun": true
+  },
+  "Sower of Temptation": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "control",
+       "until": "gone",
+       "to": "creature"
+      }
+     ]
+    }
+   ]
+  },
+  "Brass Squire": {
+   "act": [
+    {
+     "tap": true,
+     "if": "#Equipment you >= 1 and #creature you >= 1",
+     "do": [
+      {
+       "do": "fix",
+       "what": "Equipment you",
+       "to": "creature you"
+      }
+     ]
+    }
+   ]
+  },
+  "Hermit Druid": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{G}",
+     "do": [
+      {
+       "do": "until",
+       "f": "land basic",
+       "to": "hand",
+       "rest": "graveyard"
+      }
+     ]
+    }
+   ]
+  },
+  "Verdurous Gearhulk": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "portion",
+       "n": 4,
+       "f": "creature you",
+       "may": true
+      }
+     ]
+    }
+   ]
+  },
+  "Gandalf the Grey": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "instant you | sorcery you",
+     "do": [
+      {
+       "do": "modes",
+       "least": 1,
+       "most": 1,
+       "ever": true,
+       "of": [
+        [
+         {
+          "do": "choose",
+          "of": [
+           [
+            {
+             "do": "aim",
+             "f": "any",
+             "fx": [
+              {
+               "do": "tap",
+               "to": "it"
+              }
+             ]
+            }
+           ],
+           [
+            {
+             "do": "aim",
+             "f": "any",
+             "fx": [
+              {
+               "do": "untap",
+               "to": "it"
+              }
+             ],
+             "own": true
+            }
+           ]
+          ]
+         }
+        ],
+        [
+         {
+          "do": "damage",
+          "n": 3,
+          "to": "opps"
+         }
+        ],
+        [
+         {
+          "do": "copy_spell",
+          "f": "instant you | sorcery you"
+         }
+        ],
+        [
+         {
+          "do": "remove",
+          "how": "top",
+          "to": "self"
+         }
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Monstrous Rage": {
+   "needs": "#creature >= 1",
+   "spell": [
+    {
+     "do": "aim_trick",
+     "f": "creature",
+     "fx": [
+      {
+       "do": "pump",
+       "p": 2,
+       "to": "it"
+      },
+      {
+       "do": "dress",
+       "name": "Monster",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "trick": true
+  },
+  "Sword of the Meek": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "creature power>=1 power<=1 toughness>=1 toughness<=1 you",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "regrow_self",
+         "to": "battlefield"
+        },
+        {
+         "do": "attach_to_it"
+        }
+       ]
+      }
+     ],
+     "zone": "graveyard"
+    }
+   ],
+   "equip": {
+    "cost": "{2}",
+    "p": 1,
+    "t": 2
+   }
+  },
+  "Bogardan Phoenix": {
+   "trig": [
+    {
+     "on": "die_self",
+     "if": "charge <= 0",
+     "do": [
+      {
+       "do": "regrow_self",
+       "to": "battlefield"
+      },
+      {
+       "do": "charge"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "if": "charge >= 1",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "card": "self",
+       "to": "exile"
+      }
+     ]
+    }
+   ]
+  },
+  "Vengeful Ancestor": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "goads",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "goads",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "attack",
+     "f": "creature goaded",
+     "do": [
+      {
+       "do": "damage",
+       "n": 1,
+       "to": "its_controller",
+       "by_it": true
+      }
+     ]
+    }
+   ]
+  },
+  "Duress": {
+   "spell": [
+    {
+     "do": "target_player",
+     "opp": true,
+     "fx": [
+      {
+       "do": "move",
+       "from": "hand",
+       "f": "noncreature nonland",
+       "whose": "that_player",
+       "to": "discard"
+      }
+     ]
+    }
+   ]
+  },
+  "Elixir of Immortality": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{2}",
+     "do": [
+      {
+       "do": "life",
+       "n": 5
+      },
+      {
+       "do": "remove",
+       "how": "tuck",
+       "to": "self"
+      },
+      {
+       "do": "move",
+       "from": "graveyard",
+       "every": true,
+       "to": "shuffle"
+      }
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Cryptic Command": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any"
+    },
+    {
+     "do": "choose",
+     "of": [
+      [
+       {
+        "do": "remove",
+        "how": "bounce",
+        "to": "permanent"
+       }
+      ],
+      [
+       {
+        "do": "tap",
+        "to": "each creature opp"
+       }
+      ],
+      [
+       {
+        "do": "draw"
+       }
+      ]
+     ]
+    }
+   ],
+   "or_modes": [
+    [
+     {
+      "do": "choose_two",
+      "of": [
+       [
+        {
+         "do": "remove",
+         "how": "bounce",
+         "to": "permanent"
+        }
+       ],
+       [
+        {
+         "do": "tap",
+         "to": "each creature opp"
+        }
+       ],
+       [
+        {
+         "do": "draw"
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "Gearseeker Serpent": {
+   "act": [
+    {
+     "cost": "{5}{U}",
+     "before": true,
+     "do": [
+      {
+       "do": "pump",
+       "kw": "unblockable",
+       "brief": true
+      }
+     ]
+    }
+   ],
+   "less_self": "#artifact you"
+  },
+  "Darksteel Myr": {}
  },
  "deck": {
   "name": "blocks",
@@ -4167,6 +5076,9 @@
    "Squirrel Nest": 1,
    "Explore": 1,
    "Lathliss, Dragon Queen": 1,
+   "Mind Stone": 1,
+   "Wall of Omens": 1,
+   "Giant Growth": 1,
    "Vivid Grove": 1,
    "Legion's Landing": 1,
    "Mulldrifter": 1,
@@ -4309,7 +5221,36 @@
    "Logic Knot": 1,
    "Mindswipe": 1,
    "Spell Blast": 1,
-   "Horn of Valhalla": 1
+   "Horn of Valhalla": 1,
+   "Persist": 1,
+   "Goblin Engineer": 1,
+   "Bonesplitter": 1,
+   "Stitch Together": 1,
+   "Exhume": 1,
+   "Timetwister": 1,
+   "Congregation at Dawn": 1,
+   "Gifts Ungiven": 1,
+   "Intuition": 1,
+   "Risen Reef": 1,
+   "Fiend Hunter": 1,
+   "Planar Incision": 1,
+   "Divine Reckoning": 1,
+   "Duneblast": 1,
+   "Insurrection": 1,
+   "Sower of Temptation": 1,
+   "Brass Squire": 1,
+   "Hermit Druid": 1,
+   "Verdurous Gearhulk": 1,
+   "Gandalf the Grey": 1,
+   "Monstrous Rage": 1,
+   "Sword of the Meek": 1,
+   "Bogardan Phoenix": 1,
+   "Vengeful Ancestor": 1,
+   "Duress": 1,
+   "Elixir of Immortality": 1,
+   "Cryptic Command": 1,
+   "Gearseeker Serpent": 1,
+   "Darksteel Myr": 1
   }
  }
 }

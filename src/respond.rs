@@ -297,6 +297,8 @@ impl Game {
                 How::TopOrBottom => format!("put {it} on the top or bottom of {library}"),
                 How::Bottom => format!("put {it} on the bottom of {library}"),
                 How::Third => format!("put {it} third from the top of {library}"),
+                How::Top => format!("put {it} on top of {library}"),
+                How::Tuck => format!("shuffle {it} into {library}"),
             },
             // (phased out)
             (None, None) => format!("make {it} phase out"),
