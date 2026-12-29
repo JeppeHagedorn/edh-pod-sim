@@ -952,6 +952,8 @@ impl Game {
     /// Auras that help go on our best creature, the others on the best one of an opponent.
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
         if let Some(i) = self.pick_land_aura(p, q, id) { return i }
+        // --- staples
+        if self.any.zones && q.any && q.mine { if let Some(i) = self.other_bearer(p, q, id) { return Some(i) } }
         if q.doom {
             return (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != p && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id) && !self.is_doomed(i))
                 .map(|i| (i, (self.weights(p)[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i) + if self.no_end == Some(p) { self.armed(i, p) - if self.bf[i].types & LAND != 0 { 100.0 } else { 0.0 } - if self.costly_end(i, p) { 250.0 } else { 0.0 } }

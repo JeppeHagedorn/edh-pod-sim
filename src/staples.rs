@@ -1280,6 +1280,17 @@ impl Game {
         for _ in 0..best.1 { if self.over || !self.legal(p, Action::Ability(id, k, 0)) { return } self.act(p, Action::Ability(id, k, 0)) }
     }
 
+    /// Drawing so many cards doesn't cost p too much life (Sheoldred on the other side).
+    fn draws_safely(&self, p: u8, n: i32) -> bool {
+        if self.depth > 1 { return true }
+        let life = self.pl[p as usize].life;
+        let mut g = self.probe();
+        g.draw(p, n);
+        g.settle();
+        let q = &g.pl[p as usize];
+        q.alive && (q.life >= life || q.life > 12 && life - q.life < 4)
+    }
+
     // ---- dredge
     /// Instead of drawing a card p may mill some and take another one back.
     pub(super) fn dredged(&mut self, p: u8) -> bool {
@@ -1317,6 +1328,13 @@ impl Game {
     fn opens_grave(&self, p: u8) -> bool { self.permits(p, false).next().is_some() || self.pl[p as usize].hand.iter().any(|&c| self.def(c).raiser) }
 
     // ---- Auras on creatures from the graveyard, and those that bring one back
+    /// "Enchant creature or planeswalker you control" without a creature to enchant: the best other permanent.
+    pub(crate) fn other_bearer(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
+        let of = |t: u8| (0..self.bf.len()).filter(move |&i| (self.bf[i].types & CREATURE != 0) == (t != 0) && self.targetable(i, p) && self.bf[i].id != id && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id));
+        if of(1).next().is_some() { return None }
+        let best = of(0).max_by(|&a, &b| self.perm_value(a).total_cmp(&self.perm_value(b)));
+        best
+    }
     /// Its trigger is still to resolve: it stays without anything to enchant.
     pub(super) fn still_haunts(&self, i: usize) -> bool { !self.bf[i].zoned.held && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|q| q.grave) }
     pub(super) fn mark_ghosts(&mut self, ids: &[u32]) {
@@ -1528,7 +1546,8 @@ impl Game {
                     if *apart { left.retain(|&x| self.def(x).mv != self.def(card).mv) }
                     picked.push(card);
                 }
-                if picked.is_empty() || *exact && picked.len() < n { self.pl[q].no_target = true; return }
+                // (one of two targets may have gone meanwhile: the other one still returns)
+                if picked.is_empty() { self.pl[q].no_target = true; return }
                 if let Some(s) = sac {
                     let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.sacrificable(i) && g.fits_at(s, i, me, c.src.id)).collect::<Vec<_>>();
                     let least = |g: &Game| of(g).into_iter().min_by(|&a, &b| { let v = |i: usize| g.perm_value(i) - g.bf[i].until.is_some() as i32 as f32; v(a).total_cmp(&v(b)) });
@@ -1636,7 +1655,7 @@ impl Game {
                 if let Some(i) = self.idx(c.src.id) { say!(self, "    {} on top of the library", self.def(c.src.card).name); self.leave(i, How::Top) }
             }
             Fx::TwoMore => {
-                if !self.choose_may(me, "Draw two additional cards? (Then 4 life for each of two cards, or it goes back on top.)", about, |g| g.pl[q].library.len() > 5) { return }
+                if !self.choose_may(me, "Draw two additional cards? (Then 4 life for each of two cards, or it goes back on top.)", about, |g| g.pl[q].library.len() > 5 && g.draws_safely(me, 2)) { return }
                 self.draw(me, 2);
                 if self.over || !self.pl[q].alive { return }
                 let mut fresh = self.pl[q].fresh.clone();

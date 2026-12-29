@@ -2621,6 +2621,14 @@ fn ghostform_brings_it_back() {
     t.0.leave(i, How::Bounce);
     t.0.settle();
     assert_eq!((there(&t, 0, "Craw Wurm"), in_hand(&t, 0, "Craw Wurm")), (0, 1));
+    // a planeswalker alone
+    let mut t = vault();
+    let e = on(&mut t, 0, "Elspeth, Sun's Champion");
+    cast(&mut t, 0, "Kaya's Ghostform", 0);
+    let i = t.0.idx(e).unwrap();
+    t.0.bf[i].charge = 0;
+    t.0.settle();
+    assert_eq!(t.0.bf.iter().find(|m| m.card == id(&t, "Elspeth, Sun's Champion")).map(|m| (m.ctrl, m.charge)), Some((0, 4)));
     // a commander stays in the graveyard for it
     let mut t = vault();
     let m = on(&mut t, 0, "Meren of Clan Nel Toth");
@@ -2700,6 +2708,13 @@ fn sylvan_library_asks_for_life() {
     assert_eq!(there(&t, 1, "Treasure"), 3);
     let kept = t.0.pl[0].hand.len() as i32;
     assert_eq!(t.life(0), 40 - 4 * (kept - 1));
+    // not if each card costs life that isn't there
+    let mut t = vault();
+    on(&mut t, 0, "Sylvan Library");
+    for _ in 0..3 { on(&mut t, 1, "Orcish Bowmasters"); }
+    t.0.pl[0].life = 4;
+    next_turn(&mut t, 0);
+    assert_eq!((t.life(0), t.0.pl[0].hand.len()), (4, 1), "{:?}", t.0.log);
 }
 #[test]
 fn necropotence_skips_and_lays_aside() {
