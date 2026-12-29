@@ -47,6 +47,8 @@ class Rules(unittest.TestCase):
     def test_what_it_is_played_for_is_never_left_out(self):
         for w in ("If you tap a permanent for mana, you add three times as much, add {G}{G}.", "You may cast spells from your hand without paying their mana costs.", "Whenever you cast a spell, you gain 1 life.", "Creature spells you cast cost {2} less to cast.", "Search your library for a card."): self.refused(beast("K:Trample\n" + DRAWS + odd(w, "S"), f"Trample\\n{ENTERS}\\n{w}"), "main|harm")
         self.refused(beast("K:Trample\n" + odd("Whenever Test Beast sings, you gain 1 life."), "Trample\\nWhenever Test Beast sings, you gain 1 life."), "nothing but keywords")
+        # strive is a price: without it any number of targets would cost nothing
+        w = "Strive — This spell costs {2} more to cast for each target beyond the first."; self.refused(beast("A:SP$ Draw | NumCards$ 2 | SpellDescription$ Draw two cards.\nK:Strive:2\n", f"{w}\\nDraw two cards.", "Sorcery", ""), "keyword|harm|a spell")
         # an instant or a sorcery: only one more way to cast it
         spell = "A:SP$ Draw | NumCards$ 2 | SpellDescription$ Draw two cards.\n"
         self.assertEqual(self.half(beast(spell + "K:Spectacle:U\n", "Spectacle {U}\\nDraw two cards.", "Sorcery", ""))["missing"], ["Spectacle {U}"])
@@ -95,7 +97,7 @@ class Library(unittest.TestCase):
     def test_known_cards(self):
         f = Forge(os.environ["FORGE"]); half = lambda n: partial(f, n, f.script(n))[0]
         self.assertEqual(half("Sword of Fire and Ice")["missing"], ["Protection from red and from blue"]); self.assertEqual(len(half("Kozilek, Butcher of Truth")["trig"]), 2)
-        for n in ("Nyxbloom Ancient", "Omniscience", "Mogis, God of Slaughter", "Grafted Exoskeleton", "Fury", "Cloudform", "Phyrexian Metamorph", "Quark, Humble Proprietor"):
+        for n in ("Nyxbloom Ancient", "Omniscience", "Mogis, God of Slaughter", "Grafted Exoskeleton", "Fury", "Cloudform", "Phyrexian Metamorph", "Quark, Humble Proprietor", "Harness by Force", "Ajani's Presence", "Spectra Ward", "Surge Mare", "Unwilling Vessel", "Domesticated Watercourse", "Shape of the Wiitigo"):
             with self.assertRaises(Refuse, msg=n): half(n)
         h = Half(os.environ["FORGE"]); self.assertNotIn("rotection", h.script("Sword of Fire and Ice").split("Oracle:")[1]); self.assertEqual(h.convert("Sword of Fire and Ice")[0], {k: v for k, v in half("Sword of Fire and Ice").items() if k != "missing"})
         self.assertEqual(h.script("Sol Ring"), f.script("Sol Ring"))

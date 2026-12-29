@@ -179,6 +179,27 @@ await a.click('[data-do="remove"]'); await a.waitForFunction(() => JSON.parse(lo
   // kept before there was a choice: the default
   const y = await visitor(); await y.goto(base); await ready(y); await y.evaluate(() => localStorage.setItem("podsim.decks", JSON.stringify([{ name: "From before", commander: "Sai, Master Thopterist", partner: null, cards: { "Amonkhet Raceway": 1, Island: 98 }, bracket: 2 }]))); await y.reload(); await ready(y); await y.click("#tab-decks"); await y.click("#deckpick .tiers:last-child [data-s]"); assert.equal(await y.locator(`${D} :checked`).inputValue(), "mix"); assert.match(await y.locator("#decklist").innerText(), /Stand-ins \(1\)/); await y.context().close(); await x.context().close();
 }
+// cards that work but for a line: told apart from both, and the line is named in the form, on the deck's page and at the table
+{
+  const x = await visitor(), LINE = "Protection from red and from blue", HALF = { "Absorb": "Fierce Guardianship", "Aetherize": "Sword of Fire and Ice", "Angler Turtle": "Akroma's Memorial", "Condemn": "Thwart" }; await x.goto(base); await ready(x); await x.click("#roster [data-add]");
+  await x.fill("#list", FEW.split("\n").map((l) => HALF[l.slice(2)] ? `1 ${HALF[l.slice(2)]}` : l).join("\n").replace("Name = Flock", "Name = Half and half")); await says(x, /94 of 100 cards work, 4 more but for a line/);
+  { const t = await report(x); assert.match(t, /4 but for a line/); assert.match(t, /2 don’t work yet/); assert.match(t, /Which line is missing/); assert.match(t, /Sword of Fire and Ice works without: Protection from red and from blue/i); assert.match(t, /If you control a commander, you may cast this spell without paying its mana cost/); assert.match(t, /What is missing can put its win rate off by about \d points?/); assert.doesNotMatch(t, /No win rate/); assert.match(t, /In place of the 2 missing cards/); }
+  await shot(x, "but-for-a-line", true); await x.click("#save"); await x.waitForFunction(() => /Half and half/.test(document.querySelector("#decklist h1")?.textContent ?? "") && !document.querySelector("#decks").hidden, null, { timeout: 120000 });
+  assert.match(await x.locator("#decklist").innerText(), /2 of Isperia’s 100 cards don’t work here yet; cyclers take their place\. 4 more work but for a line\./); assert.equal(await x.locator("#decklist em.blank", { hasText: "Lacks a line" }).count(), 4);
+  assert.match(await x.locator("#decklist figure", { hasText: LINE }).innerText(), /Works without: Protection from red and from blue/); await x.locator("#decklist figure", { hasText: LINE }).scrollIntoViewIfNeeded(); await shot(x, "but-for-a-line-deck");
+  const mine = await x.evaluate(() => document.querySelector("#deckpick [aria-pressed=true]").dataset.s);
+  // watched: the card is marked, over it the line is named, opened the line is crossed out and the others aren't
+  let seen = null; for (let seed = 1; seed < 12 && !seen; seed++) {
+    await x.goto("about:blank"); await x.goto(`${base}#pod=${mine},sai,giada,gisa&seed=${seed}`); await x.waitForFunction(() => document.querySelectorAll("#log li").length > 3, null, { timeout: 120000 });
+    for (let k = 0; k < 60 && !seen; k++) { await x.evaluate(() => document.querySelector("#nextturn").click()); seen = await x.evaluate(() => [...document.querySelectorAll("#mats .perm")].find((p) => /^(Sword of Fire and Ice|Akroma)/.test(p.dataset.card))?.dataset.card ?? null); }
+  }
+  assert.ok(seen, "no such card came onto the table"); const it = x.locator(`#mats .perm[data-card="${seen}"]`).first(); assert.equal(await it.locator(".cut").count(), 1); assert.match(await it.getAttribute("aria-label"), /lacks a line/); assert.equal(await x.locator('#mats .perm[data-card="Island"] .cut').count(), 0);
+  if (!phone && shots) { await it.hover(); assert.match(await x.locator("#without").innerText(), /^Works without: Protection from/); await shot(x, "but-for-a-line-over"); }
+  await it.click(); await x.waitForFunction(() => document.querySelector("#dlg").open); assert.match(await x.locator("#dlg s.gone").innerText(), /^protection from/i); assert.match(await x.locator("#dlg .lack").innerText(), /doesn’t work here yet\. The rest of the card does\./); assert.equal(await x.locator("#dlg p:has(s.gone)").count(), 1); await shot(x, "but-for-a-line-card");
+  await x.click("#dlg .close");
+  // a commander that lacks a line has no win rate, one that somebody has read has one
+  await x.goto(base); await ready(x); await x.click("#roster [data-add]"); await x.fill("#list", "Commander\n1 Aryel, Knight of Windgrace\n\nDeck\n99 Swamp"); await says(x, /No win rate.*its commander \(Aryel, Knight of Windgrace\) lacks a line here/); await x.fill("#list", "Commander\n1 Alela, Artful Provocateur\n\nDeck\n99 Swamp"); await says(x, /99 of 100 cards work, 1 more but for a line/); assert.doesNotMatch(await report(x), /No win rate/);
+}
 // old links go on working
 const d = await visitor(); await d.goto(`${base}#pod=sai,wort,brago,giada&seed=5`); await d.waitForFunction(() => document.querySelectorAll("#log li").length > 3, null, { timeout: 120000 }); assert.ok(!d.asked.some((u) => /library\//.test(u)));
 await browser.close(); server.close();

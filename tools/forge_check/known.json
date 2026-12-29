@@ -354,5 +354,6 @@
  "Skyreach Manta": {"entry": "6253f566", "cast": "limit: the mana of the test position has no colours that converge counts"},
  "Etched Oracle": {"entry": "56501c0a", "cast": "limit: the mana of the test position has no colours that converge counts"},
  "Arcbound Ravager": {"entry": "6991becf", "use": "limit: it never pays with itself for its own ability"},
- "Xavier Sal, Infested Captain": {"entry": "d8db077b", "use": "limit: Forge's side makes fewer of the free choices (which creature is blighted, whether to pay, which X)"}
+ "Xavier Sal, Infested Captain": {"entry": "d8db077b", "use": "limit: Forge's side makes fewer of the free choices (which creature is blighted, whether to pay, which X)"},
+ "Korozda Guildmage": {"entry": "0a648147", "use": "limit: a creature never pays with itself for its own ability"}
 }

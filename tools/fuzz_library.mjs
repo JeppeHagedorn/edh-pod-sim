@@ -1,5 +1,6 @@
 // node tools/fuzz_library.mjs [--pods 50] [--games 8] [--seed 1] [--exe target/release/podsim] [--slow 20000]
 // Random decks from the library at one table: does a converted card stop the engine? Names the pod, the seed and the message; exit 1 if any does.
+// --partial: decks of the cards that work but for a line (data/library/parts.json), as many as there are in their colours, commanders too.
 // Each deck has 63 different cards that nobody has mapped by hand, so 50 pods try all of them once.
 import { spawn } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url"; import readline from "node:readline";
 import { library } from "./deck.mjs"; import { file } from "../web/deck.js";
@@ -7,9 +8,10 @@ const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ?
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), lib = library(), pods = +arg("pods", 50), games = +arg("games", 8), slow = +arg("slow", 20000);
 let dice = +arg("seed", 1) * 7919 + 1; const rnd = (n) => (dice = dice * 48271 % 2147483647) % n;
 const text = (p) => fs.readFileSync(path.join(root, p), "utf8"), maps = fs.readdirSync(path.join(root, "data/cards")).map((f) => [f, text(`data/cards/${f}`)]), oracle = text("data/oracle.json");
-const works = Object.keys(lib.works).filter((n) => lib.works[n][6] && !/Land/.test(lib.works[n][1])), leads = works.filter((n) => lib.works[n][5]?.c && lib.works[n][4].length > 1), used = new Set();
+const of = process.argv.includes("--partial") ? lib.parts : lib.works, works = Object.keys(of).filter((n) => of[n][6] && !/Land/.test(of[n][1])), whole = Object.keys(lib.works).filter((n) => lib.works[n][6] && !/Land/.test(lib.works[n][1])), leads = works.filter((n) => of[n][5]?.c && of[n][4].length > 1), used = new Set();
 function deck(k) {
-  const commander = leads[rnd(leads.length)], own = lib.works[commander][4], fits = (n) => n !== commander && [...lib.works[n][4]].every((c) => own.includes(c)), all = works.filter(fits), cards = {};
+  const commander = leads[rnd(leads.length)], own = of[commander][4], fits = (n) => n !== commander && [...lib.at(n)[4]].every((c) => own.includes(c)), all = works.filter(fits), cards = {};
+  if (all.length < 80) all.push(...whole.filter(fits));
   // cards that no deck has had yet go first
   const fresh = all.filter((n) => !used.has(n));
   while (Object.keys(cards).length < 63) { const l = fresh.length ? fresh : all, [n] = l.splice(rnd(l.length), 1); cards[n] = 1; used.add(n); }
