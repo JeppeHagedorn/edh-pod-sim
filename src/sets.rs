@@ -141,7 +141,7 @@ impl Game {
         let other = f.0.iter().any(|f| f.other);
         let of = |k: CardId| self.fits(f, &self.plain_view(k, q), c.ctrl, if other { u32::MAX } else { 0 });
         let gy = &self.pl[q as usize].gy;
-        let own = other && self.idx(c.src.id).is_none() && gy.contains(&c.src.card) && of(c.src.card);
+        let own = other && self.idx(c.src.id).is_none() && gy.contains(&c.src.real) && of(c.src.real);
         gy.iter().filter(|&&k| of(k)).count() as i32 - own as i32
     }
     pub(super) fn apply_sets(&mut self, fx: &'static Fx, c: &mut Ctx) {

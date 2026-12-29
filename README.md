@@ -205,6 +205,9 @@ Skitterling), what a spell's price sets off no longer changes what the spell rem
 counterspells with {X} (Syncopate and seven others), which it never did before. In a fresh draw of 160 cards none did anything that its text doesn't say, but adventures with {X} were always cast for 0 (Horn of Valhalla, An Unexpected Party):
 mended. 26 of the 160 showed nothing but the card itself, 11 had parts that never showed.
 One card more for each word of the library (1,188) showed four older ones that could never be used ("another creature card in your graveyard" found none, Corpse Hauler), mended.
+Of the 1,145 cards that came with moves, choices and control (`src/moves.rs`) 60 were drawn in the same way: every entry said what its card says, but four (7%, 95% interval 3 to 16%) went wrong beside a clone, a token copy or a creature with shroud: a clone that
+was exiled to return was lost, a token brought back the real card of its name. Two more of some 300 read besides were wrong by themselves (Puppet Master, String Puller; Scavenged Brawler). All mended at the cause, also in the older effects that shared it, and the pilot no longer
+knows which opponent holds the card that Duress can take. The machine checks don't see such faults: the test positions have no clones and no second card of the kind.
 ```
 python3 tools/forge_mutate.py --forge ../forge; python3 tools/forge_text.py --forge ../forge        # a minute each
 python3 tools/forge_check/run.py --forge ../forge --work DIR --sample 520 --seed 7 --deep           # needs a built Forge (its jar with all dependencies) and a JDK

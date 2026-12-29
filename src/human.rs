@@ -782,7 +782,7 @@ impl Game {
             Some(Fx::Remove { to: Sel::Target(f), .. } | Fx::Damage { to: Sel::Target(f), .. } | Fx::Aim { f, may: false, .. } | Fx::AimTrick { f, may: false, .. } | Fx::FightIt { f, may: false, .. }) => told(f) && self.targets_of(f, p, c).is_empty(),
             // --- moves
             Some(Fx::Portion { f, may: false, .. } | Fx::Control { to: Sel::Target(f), may: false, .. }) => told(f) && !(0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, c.src.id)),
-            Some(Fx::Recover { f, .. } | Fx::Raise { f, .. }) => told(f) && !self.pl[p as usize].gy.iter().any(|&k| self.fits(f, &self.card_view(k, p), p, c.src.id)),
+            _ if self.nothing_lies(fx, p) => true,
             _ => false,
         };
         let out = of.iter().enumerate().filter(|x| dead(x.1)).fold(0, |a, (k, _)| a | 1 << k);

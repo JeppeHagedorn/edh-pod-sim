@@ -276,5 +276,7 @@
  "Nimbleclaw Adept": {"entry": "676fddc5", "use": "limit: only in the search of one side, which is by chance", "twice": "limit: only in the search of one side, which is by chance"},
  "Pia and Kiran Nalaar": {"entry": "d4ea2a01", "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target"},
  "Shock Troops": {"entry": "06340a2b", "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was sacrificed can't have been the target"},
- "Synapse Sliver": {"entry": "eeeb32a9", "attack": "limit: everybody draws who may, a person isn't asked"}
+ "Synapse Sliver": {"entry": "eeeb32a9", "attack": "limit: everybody draws who may, a person isn't asked"},
+ "Invoke Justice": {"entry": "074976e6", "cast": "chance: four counters divided at random, some divisions didn't come up in Forge"},
+ "Wake of Vultures": {"entry": "a77f2451", "use": "limit: a creature isn't sacrificed to its own ability"}
 }

@@ -272,7 +272,7 @@ impl Game {
         let mut aim = None;
         for fx in &self.def(s.card).r.spell {
             let (to, how, n) = match fx {
-                Fx::Aim { f, own, may: false, fx } => {
+                Fx::Aim { f, own, may: false, free: false, fx } => {
                     if one.is_some() || aim.is_some() { return None }
                     aim = Some((f, *own, fx));
                     continue;

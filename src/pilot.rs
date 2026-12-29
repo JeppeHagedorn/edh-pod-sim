@@ -242,6 +242,8 @@ impl Game {
         if d.r.stat.iter().any(|s| s.zone == Zone::Graveyard) { return 0.6 }
         // --- vren (Dress Down: no more than the card it draws)
         if d.r.strips { return 0.6 }
+        // --- moves
+        if d.nags { return 0.1 }
         if d.back.is_some() && lands < 4 { return 2.0 }
         if d.types & LAND != 0 { return if lands < 5 { 2.0 } else if lands < 8 { 0.9 } else { 0.3 } + self.big_land(p, c) }
         if mana + 1 < d.mv && self.stashed(p, c) { return 0.3 }
@@ -694,6 +696,46 @@ impl Game {
         }
         r
     }
+    /// The same for cards that move out of hands with `Fx::Move`. Who picks one from another hand picks the best (`pick_loss`), and whether there is one is unknown as well.
+    pub(super) fn unseen_moves(&mut self, of: &[u8], pick: Option<&Filter>, me: u8, field: bool, mine: bool, go: impl FnOnce(&mut Game)) {
+        let worth = |g: &Game, q: u8| g.own(q) + g.graveyard(q);
+        let was: Vec<(usize, f32, f32, f32)> = of.iter().map(|&q| {
+            let k = self.pl[q as usize].hand.len();
+            (k, worth(self, q), pick.map_or(0.0, |f| self.pick_worth(q, f, k, me, false)), if field { pick.map_or(0.0, |f| self.pick_worth(q, f, k, me, true)) } else { 0.0 })
+        }).collect();
+        let (own, w) = (self.own(me), self.weights(me));
+        self.veiling = true;
+        go(self);
+        self.veiling = false;
+        if self.over { return }
+        for (&q, (k, was, loss, gain)) in of.iter().zip(was) {
+            if !self.pl[q as usize].alive { continue }
+            let n = k.saturating_sub(self.pl[q as usize].hand.len());
+            let loss = if pick.is_some() { loss } else { Game::blind_loss(n, k) };
+            let more = worth(self, q) - was + loss - if mine { 0.0 } else { gain };
+            *self.pl[q as usize].masked.get_or_insert(0.0) += more;
+        }
+        // (and what the card brings whoever took it: it goes in with the first of them)
+        if let (true, Some(&q)) = (mine, of.first()) {
+            let gain: f32 = if field { of.iter().map(|&q| self.pick_worth(q, pick.unwrap_or(&Filter::default()), self.pl[q as usize].hand.len() + 1, me, true)).sum() } else { 0.0 };
+            *self.pl[q as usize].masked.get_or_insert(0.0) += (gain - (self.own(me) - own)) / w[q as usize].max(0.05);
+        }
+    }
+    /// What the best matching one of k cards that nobody has seen is worth to q in hand (`field`: on the battlefield), as q's deck has them.
+    fn pick_worth(&self, q: u8, f: &Filter, k: usize, me: u8, field: bool) -> f32 {
+        let (lands, mana) = (self.lands(q), self.mana_available(q).max(self.lands(q)));
+        let mut v: Vec<f32> = self.deck(q).cards.iter().filter(|&&c| self.fits(f, &self.card_view(c, q), me, u32::MAX)).map(|&c| if field { self.card_worth(c) } else { self.hand_value(q, c, lands, mana) }).collect();
+        v.sort_by(|a, b| b.total_cmp(a));
+        let n = self.deck(q).cards.len();
+        let (mut none, mut sum) = (1.0, 0.0);
+        for (i, v) in v.into_iter().enumerate() {
+            // (none of the better ones is there, but this one)
+            let next = none * n.saturating_sub(i + k) as f32 / (n - i) as f32;
+            sum += (none - next) * v;
+            none = next;
+        }
+        sum
+    }
     /// The same for the card that q has just drawn after that: what it is worth depends on the rest of the hand.
     pub(crate) fn unseen_draw(&mut self, q: u8) {
         if self.depth == 0 || self.pl[q as usize].masked.is_none() { return }
@@ -761,6 +803,7 @@ impl Game {
     pub fn targetable_as(&self, i: usize, by: u8, src: Option<(u8, u8)>) -> bool { self.targetable_by(i, by, src, self.by_spell) }
     /// ... and as said, for a spell or an ability.
     pub(crate) fn targetable_by(&self, i: usize, by: u8, src: Option<(u8, u8)>, spell: bool) -> bool {
+        if self.no_aim { return true }
         self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0))
             && (!self.any.birds || self.aim_tax_ok(i, by, spell)))

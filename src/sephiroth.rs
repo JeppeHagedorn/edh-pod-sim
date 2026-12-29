@@ -352,11 +352,11 @@ impl Game {
                 self.mark(me, "cells");
             }
             Fx::Rise => {
-                let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.card) else { return };
+                let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.real) else { return };
                 self.pl[me as usize].gy.remove(k);
                 self.pl[me as usize].rests = false;
                 self.place = Some(Place::Graveyard);
-                self.enter(c.src.card, me, me, 0, true, false, None);
+                self.enter(c.src.real, me, me, 0, true, false, None);
                 self.mark(me, "rise");
             }
             Fx::MayPitch { then } => {

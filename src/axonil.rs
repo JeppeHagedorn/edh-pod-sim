@@ -186,7 +186,8 @@ impl Game {
         let about = Some(c.src.card);
         match fx {
             Fx::Reborn { name } => {
-                if c.src.token { return }
+                // (a clone has no other side: it stays where it is, 701.28c)
+                if c.src.real != c.src.card { return }
                 let card = c.src.card;
                 let at = |g: &Game, q: u8| g.pl[q as usize].gy.iter().rposition(|&x| x == card);
                 let Some((q, k)) = (0..self.pl.len() as u8).map(|k| (me + k) % self.pl.len() as u8).find_map(|q| Some((q, at(self, q)?))) else { return };
@@ -725,7 +726,7 @@ pub struct Bend {
 /// Has this effect a target that can be told and changed (alone, or in one of its modes)?
 pub(super) fn aims(fx: &Fx) -> bool {
     match fx {
-        Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { .. } | Fx::Wane { .. } | Fx::HitPlayer { .. } => true,
+        Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { free: false, .. } | Fx::Wane { .. } | Fx::HitPlayer { .. } => true,
         Fx::Choose { of, .. } => of.iter().flatten().any(aims),
         Fx::If { then, other, .. } => then.iter().chain(other).any(aims),
         // --- blocks
@@ -740,7 +741,7 @@ pub(crate) fn one_target(fxs: &[Fx]) -> bool {
 }
 /// Is this a spell whose target `other_targets` tells, so that `copy_window` has been open for it?
 pub(super) fn seen_before(fxs: &[Fx]) -> bool {
-    fxs.iter().filter(|f| matches!(f, Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { may: false, .. })).count() == 1
+    fxs.iter().filter(|f| matches!(f, Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { may: false, free: false, .. })).count() == 1
 }
 /// What the mana for a Bend is worth to the pilot, in points, if an answer to Ojer Axonil is sure to come before its next turn.
 const HOLD: f32 = 3.0;
@@ -775,7 +776,7 @@ impl Game {
                 g.apply(fx, &mut Game::again(c));
                 (0..life.len()).find(|&q| g.pl[q].life < life[q]).map(|q| PLAYER | q as u32)
             }
-            Fx::Aim { f, own, may, fx } => {
+            Fx::Aim { f, own, may, fx, free: false } => {
                 let (few, again) = self.aims_again(f, *own, fx, c);
                 few.get(self.try_each(me, few.len() + *may as usize, |g, k| if let Some(&x) = few.get(k) { g.aim_trial(x, fx, c, again) })).copied()
             }

@@ -325,6 +325,17 @@ fn modes_beside_a_counterspell() {
     let of = &t.0.def(t.c("Cryptic Command")).r;
     assert!(matches!(of.spell[0], Fx::Counter { .. }) && of.or_modes.len() == 1);
 }
+/// A mode for a card in the graveyard can't be chosen while none is there.
+#[test]
+fn a_mode_with_nothing_there() {
+    for (spell, land) in [("Obscura Charm", ["Plains", "Island", "Swamp"]), ("Soul Manipulation", ["Island", "Swamp", "Swamp"])] {
+        let mut t = B::new();
+        for l in land { t.lands(0, l, 1) }
+        assert!(!t.can_cast(spell, 1), "{spell}");
+        t.grave(0, "Edgar Markov"); t.grave(0, "Baleful Strix");
+        assert!(t.can_cast(spell, 1), "{spell}");
+    }
+}
 /// Evasion for a turn is used before the attack, not when nobody can block any more; and not where it brings nothing.
 #[test]
 fn it_flies_before_the_attack() {
@@ -342,6 +353,312 @@ fn it_flies_before_the_attack() {
     for q in 1..4 { t.put(q, "Darksteel Myr"); }
     t.0.main_phase();
     assert!(t.at(id).kw & UNBLOCKABLE == 0);
+}
+
+/// A token that is a copy of this permanent, there for a while.
+fn copied(t: &mut B, id: u32, p: u8) -> u32 {
+    t.0.copy_token(id, p, 1, false, None, None);
+    t.0.drop_triggers();
+    t.0.refresh();
+    let k = t.0.bf.last_mut().unwrap();
+    (k.sick, k.tapped, k.born) = (false, false, 0);
+    k.id
+}
+fn away(t: &mut B, id: u32) { let i = t.0.idx(id).unwrap(); t.0.bf.remove(i); }
+/// A clone is its own card wherever it goes, not what it copies.
+#[test]
+fn a_clone_moves_as_itself() {
+    for spell in ["Splash Portal", "Justiciar's Portal"] {
+        let mut t = B::new();
+        t.lands(0, "Plains", 2); t.lands(0, "Island", 1);
+        t.put(1, "Craw Wurm");
+        let id = t.enters(0, "Clone");
+        assert_eq!(t.at(id).card, t.c("Craw Wurm"));
+        t.cast(spell, 0);
+        let new = t.0.bf.iter().find(|m| m.ctrl == 0 && m.types & CREATURE != 0).unwrap_or_else(|| panic!("{spell}: it is gone"));
+        assert!(new.id != id && new.card == t.c("Craw Wurm") && new.orig == Some(t.c("Clone")));
+    }
+    // taken and given back
+    let mut t = B::new();
+    let wurm = t.put(1, "Craw Wurm");
+    let id = t.enters(1, "Clone");
+    away(&mut t, wurm);
+    let hunter = t.enters(0, "Fiend Hunter");
+    assert!(!t.there(id));
+    t.put(2, "Hill Giant");
+    t.kill(hunter);
+    assert!(t.0.bf.iter().any(|m| m.ctrl == 1 && m.orig == Some(t.c("Clone"))), "back, as a copy of what is there now");
+    // out of the graveyard: to hand, to somebody else, to the bottom of the library
+    let mut t = B::new();
+    t.put(0, "Craw Wurm");
+    let id = t.enters(0, "Clone");
+    t.put(0, "Ares, God of War");
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].attacking = Some(1);
+    t.kill(id);
+    assert_eq!((t.holds(0, "Clone"), t.lies(0, "Clone")), (1, 0));
+    let mut t = B::new();
+    t.put(1, "Craw Wurm");
+    let id = t.enters(1, "Clone");
+    t.put(0, "It That Betrays");
+    t.sac(id);
+    assert_eq!((t.0.bf.iter().filter(|m| m.ctrl == 0 && m.orig == Some(t.c("Clone"))).count(), t.lies(1, "Clone")), (1, 0));
+    let mut t = B::new();
+    t.put(0, "Murderous Rider");
+    let id = t.enters(0, "Clone");
+    t.kill(id);
+    assert_eq!((t.lies(0, "Clone"), t.0.pl[0].library[0]), (0, t.c("Clone")));
+    // (the older effects as well: "return it to its owner's hand", undying)
+    for (of, field) in [("Weatherseed Treefolk", false), ("Young Wolf", true)] {
+        let mut t = B::new();
+        t.put(0, of);
+        let id = t.enters(0, "Clone");
+        t.kill(id);
+        assert_eq!((t.lies(0, "Clone"), t.holds(0, "Clone"), t.0.bf.iter().filter(|m| m.orig == Some(t.c("Clone"))).count()), (0, !field as usize, field as usize), "{of}");
+    }
+}
+/// A token has no card: a real one of the same name stays where it is.
+#[test]
+fn a_token_moves_no_card() {
+    let mut t = B::new();
+    t.lands(0, "Plains", 2);
+    let bear = t.put(0, "Grizzly Bears");
+    copied(&mut t, bear, 0);
+    away(&mut t, bear);
+    let c = t.c("Grizzly Bears");
+    t.0.pl[0].gone.push(c);
+    t.cast("Justiciar's Portal", 0);
+    assert_eq!((t.n(0, "Grizzly Bears"), t.0.pl[0].gone.len()), (0, 1));
+    // a stolen one dies, and a real one is in its owner's library
+    let mut t = B::new();
+    t.put(0, "Edea, Possessed Sorceress");
+    let wurm = t.put(1, "Craw Wurm");
+    let id = copied(&mut t, wurm, 1);
+    away(&mut t, wurm);
+    let c = t.c("Craw Wurm");
+    t.0.pl[1].library.push(c);
+    let i = t.0.idx(id).unwrap();
+    t.0.claim(i, 0, false);
+    t.0.refresh();
+    let n = t.0.pl[1].library.len();
+    t.kill(id);
+    assert_eq!((t.n(1, "Craw Wurm"), t.0.pl[1].library.len()), (0, n));
+    // (the card itself does come back)
+    let wurm = t.put(1, "Craw Wurm");
+    let i = t.0.idx(wurm).unwrap();
+    t.0.claim(i, 0, false);
+    t.kill(wurm);
+    assert_eq!(t.n(1, "Craw Wurm"), 1);
+    // the source itself: exiled and returned, or put on the bottom
+    let mut t = B::new();
+    let beads = t.put(0, "Kimoyo Beads");
+    let id = copied(&mut t, beads, 0);
+    away(&mut t, beads);
+    t.top("Kimoyo Beads");
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].taken = 3;
+    t.0.end_turn();
+    assert_eq!(t.n(0, "Kimoyo Beads"), 0);
+    for (n, back) in [("Murderous Rider", 1), ("Weatherseed Treefolk", 1), ("Young Wolf", 1)] {
+        let mut t = B::new();
+        let of = t.put(0, n);
+        let id = copied(&mut t, of, 0);
+        t.grave(0, n);
+        t.kill(id);
+        assert_eq!((t.lies(0, n), t.n(0, n)), (back, 1), "{n}");
+    }
+    let mut t = B::new();
+    t.put(0, "Ares, God of War");
+    let wurm = t.put(0, "Craw Wurm");
+    let id = copied(&mut t, wurm, 0);
+    t.grave(0, "Craw Wurm");
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].attacking = Some(1);
+    t.kill(id);
+    assert_eq!((t.holds(0, "Craw Wurm"), t.lies(0, "Craw Wurm")), (0, 1));
+    // taken by something that gives back what it took
+    for n in ["Fiend Hunter", "Banishing Light"] {
+        let mut t = B::new();
+        let wurm = t.put(1, "Craw Wurm");
+        let id = copied(&mut t, wurm, 1);
+        away(&mut t, wurm);
+        let c = t.c("Craw Wurm");
+        t.0.pl[1].gone.push(c);
+        let hunter = t.enters(0, n);
+        assert!(!t.there(id));
+        t.kill(hunter);
+        assert_eq!((t.n(1, "Craw Wurm"), t.0.pl[1].gone.len()), (0, 1), "{n}");
+    }
+}
+/// What was a merged permanent is all of its cards, wherever they go.
+#[test]
+fn every_card_of_a_merged_one() {
+    let both = |t: &mut B, p: u8| {
+        let id = t.put(p, "Craw Wurm");
+        let c = t.c("Hill Giant");
+        t.0.merge(id, c, true, true);
+        t.0.settle();
+        id
+    };
+    let mut t = B::new();
+    t.put(0, "Ares, God of War");
+    let id = both(&mut t, 0);
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].attacking = Some(1);
+    t.kill(id);
+    assert_eq!((t.holds(0, "Craw Wurm"), t.holds(0, "Hill Giant"), t.0.pl[0].gy.len()), (1, 1, 0));
+    let mut t = B::new();
+    both(&mut t, 1);
+    let hunter = t.enters(0, "Fiend Hunter");
+    assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 1).count(), 0);
+    t.kill(hunter);
+    assert_eq!((t.n(1, "Craw Wurm"), t.n(1, "Hill Giant"), t.0.pl[1].gone.len()), (1, 1, 0));
+}
+/// (Another): the source's own card isn't meant, one of the same name is.
+#[test]
+fn another_of_the_same_name() {
+    let mut t = B::new();
+    let id = t.put(0, "Junk Diver");
+    t.kill(id);
+    assert_eq!((t.holds(0, "Junk Diver"), t.lies(0, "Junk Diver")), (0, 1));
+    let mut t = B::new();
+    t.grave(0, "Junk Diver");
+    let id = t.put(0, "Junk Diver");
+    t.kill(id);
+    assert_eq!((t.holds(0, "Junk Diver"), t.lies(0, "Junk Diver")), (1, 1));
+    let mut t = B::new();
+    let id = t.put(0, "Junk Diver");
+    let id = copied(&mut t, id, 0);
+    t.grave(0, "Junk Diver");
+    t.kill(id);
+    assert_eq!((t.holds(0, "Junk Diver"), t.lies(0, "Junk Diver")), (1, 0));
+}
+/// Two that exiled something leave together: each gives back its own.
+#[test]
+fn two_of_them_leave_together() {
+    let mut t = B::new();
+    t.lands(0, "Plains", 4);
+    t.put(1, "Craw Wurm"); t.put(2, "Hill Giant");
+    t.enters(0, "Fiend Hunter"); t.enters(0, "Fiend Hunter");
+    assert_eq!((t.n(1, "Craw Wurm"), t.n(2, "Hill Giant")), (0, 0));
+    t.cast("Wrath of God", 0);
+    assert_eq!((t.n(1, "Craw Wurm"), t.n(2, "Hill Giant")), (1, 1));
+    assert!(t.0.pl.iter().all(|q| q.gone.is_empty()));
+}
+/// Several counters at once, and one more for all of them together.
+#[test]
+fn counters_at_once() {
+    let mut t = B::new();
+    t.lands(0, "Forest", 5);
+    t.put(0, "Hardened Scales");
+    let bear = t.put(0, "Grizzly Bears");
+    t.grave(0, "Scavenged Brawler");
+    let a = Action::GyAbility(0, 0);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert_eq!(t.at(bear).counters, 5);
+    let t = person(&["counter:Grizzly Bears", "counter:Grizzly Bears", "counter:Hill Giant", "counter:Grizzly Bears"], |t| {
+        t.put(0, "Hardened Scales"); t.put(0, "Grizzly Bears"); t.put(0, "Hill Giant");
+        t.enters(0, "Verdurous Gearhulk");
+    });
+    let of = |n: &str| t.0.bf.iter().find(|m| m.ctrl == 0 && m.card == t.c(n)).unwrap().counters;
+    assert_eq!((of("Grizzly Bears"), of("Hill Giant")), (4, 2));
+}
+/// What is chosen and not a target may have shroud.
+#[test]
+fn chosen_and_no_target() {
+    let shrouded = |t: &mut B| {
+        let wurm = t.put(0, "Craw Wurm");
+        let greaves = t.put(0, "Lightning Greaves");
+        let i = t.0.idx(greaves).unwrap();
+        t.0.bf[i].attached = wurm;
+        t.0.refresh();
+        assert!(t.at(wurm).kw & SHROUD != 0);
+        wurm
+    };
+    let mut t = B::new();
+    t.lands(0, "Mountain", 1); t.lands(0, "Plains", 1);
+    let wurm = shrouded(&mut t);
+    let axe = t.put(0, "Bonesplitter");
+    t.cast("Inventory Management", 0);
+    assert_eq!(t.at(axe).attached, wurm);
+    // (its own creature with shroud, or itself; and a target still can't be one)
+    let t = person(&["library:Craw Wurm"], |t| { shrouded(t); t.enters(0, "Nulltread Gargantuan"); });
+    assert_eq!((t.n(0, "Craw Wurm"), t.n(0, "Nulltread Gargantuan")), (0, 1));
+    let mut t = B::new();
+    t.lands(0, "Plains", 2);
+    shrouded(&mut t);
+    let c = t.c("Justiciar's Portal");
+    t.0.pl[0].hand.push(c);
+    t.cast("Justiciar's Portal", 0);
+    assert_eq!(t.0.pl[0].gone.len(), 0);
+}
+/// (To one of your opponents.)
+#[test]
+fn a_goaded_creature_hits_you() {
+    for (whom, treasures) in [(0, 0), (2, 1)] {
+        let mut t = B::new();
+        t.put(0, "Puppet Master, String Puller");
+        let wurm = t.put(1, "Craw Wurm");
+        let i = t.0.idx(wurm).unwrap();
+        t.0.bf[i].goaded = 1;
+        t.0.active = 1;
+        t.hit(&[(wurm, whom)]);
+        assert_eq!(t.tokens(0, "Treasure") + t.n(0, "Treasure"), treasures);
+    }
+}
+/// The pilot doesn't know what others hold: it aims at whoever has the most to lose by what everybody can see, not at the one with a card to take.
+#[test]
+fn hands_are_hidden() {
+    for spell in ["Duress", "Thoughtseize", "Tidehollow Sculler", "Yarok's Fenlurker"] {
+        let mut hit = vec![];
+        for who in 1..4 {
+            let mut t = B::new();
+            t.lands(0, "Swamp", 2); t.lands(0, "Plains", 1);
+            for q in 1..4 {
+                let (a, b) = (t.c("Forest"), t.c("Bonesplitter"));
+                t.0.pl[q].hand.extend([a, if q == who { b } else { a }, a]);
+            }
+            let was: Vec<usize> = (1..4).map(|q| t.0.pl[q].hand.len()).collect();
+            if spell == "Yarok's Fenlurker" {
+                // (each of them chooses one: what they are left with tells the pilot nothing either)
+                let w = t.0.weights(0);
+                let mut g = t.0.probe();
+                let c = t.c(spell);
+                g.enter(c, 0, 0, 0, false, false, None);
+                g.settle();
+                hit.push((g.score(0, &w) * 1000.0).round() as i32);
+                continue;
+            }
+            t.cast(spell, 0);
+            let v: Vec<usize> = (1..4).filter(|&q| t.0.pl[q].hand.len() < was[q - 1]).collect();
+            hit.push((v == [who]) as i32);
+        }
+        if spell == "Yarok's Fenlurker" { assert!(hit.iter().all(|x| (x - hit[0]).abs() <= 1), "{hit:?}") } else { assert!(hit.iter().sum::<i32>() <= 1, "{spell} finds the card each time: {hit:?}") }
+    }
+}
+/// (Choose a creature type) in a deck whose file doesn't name one: what most of its creatures are.
+#[test]
+fn the_type_of_most() {
+    let mut t = B::new();
+    t.lands(0, "Swamp", 8);
+    let kind = t.0.db.cards.iter().position(|c| c.types & CREATURE != 0 && !c.token && c.subs & t.0.deck(0).tribe != 0 && c.r.trig.is_empty()).expect("a type that nobody is of") as CardId;
+    t.0.pl[0].gy.extend([kind, kind]);
+    t.cast("Bloodline Bidding", 0);
+    assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 0 && m.card == kind).count(), 2);
+}
+/// A card of another hand is worth taking when there is nothing better to do.
+#[test]
+fn it_is_cast() {
+    for spell in ["Duress", "Thoughtseize"] {
+        let mut t = B::new();
+        t.lands(0, "Swamp", 5);
+        t.0.pl[0].land_drops = 0;
+        for q in 1..4 { let (a, b) = (t.c("Craw Wurm"), t.c("Bonesplitter")); t.0.pl[q].hand.extend([a, b, a, b]); t.lands(q as u8, "Mountain", 5); }
+        t.hand(spell);
+        t.0.main_phase();
+        assert_eq!(t.lies(0, spell), 1, "{spell}");
+    }
 }
 
 // what a person is asked

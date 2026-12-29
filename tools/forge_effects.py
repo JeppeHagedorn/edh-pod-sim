@@ -721,7 +721,7 @@ class Effects:
             if kind != "P1P1" or p.get("Defined") or p.get("ValidTgts"): raise Refuse("counters", p.line)
             fx = self.about_target(lambda w: [{"do": "counters", **({"n": n.out()} if n.out() != 1 else {}), "to": w}])
             c.it, c.hole = "target", fx
-            return [{"do": "aim", "f": self.filt(ch), "own": True, "fx": fx}]
+            return [{"do": "aim", "f": self.filt(ch), "own": True, "free": True, "fx": fx}]
         if kind in ("P1P1", "M1M1"):
             n = n.times(1 if kind == "P1P1" else -1).out()
             def make(w): return [{"do": "counters", **({"n": n} if n != 1 else {}), **({"to": w} if w != "self" else {})}]

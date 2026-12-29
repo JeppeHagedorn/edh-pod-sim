@@ -464,7 +464,7 @@ class Moves:
         if n != "1" or w != "you" or "you" not in f.split() or " | " in f:
             f = " | ".join(" ".join(x for x in a.split() if x != "you") or "permanent" for a in f.split(" | ")); m = self.num(n, c)
             return [{"do": "elect", "f": f, **({"who": w} if w != "you" else {}), **({"n": m} if m != 1 else {}), "least": m if must else 0, "own": True, "fx": [{"do": "remove", "how": how, "to": "each picked"}]}]
-        fx = [{"do": "aim", "f": f, "own": True, "fx": [{"do": "remove", "how": how, "to": "it"}], **({} if must else {"may": True})}]
+        fx = [{"do": "aim", "f": f, "own": True, "free": True, "fx": [{"do": "remove", "how": how, "to": "it"}], **({} if must else {"may": True})}]
         return fx if w == "you" else [{"do": "as", "who": w, "fx": fx}]
 
     def x_ChangeZoneAll(self, p, c):
@@ -547,7 +547,9 @@ class Moves:
         ob, d, ch = p.take("Object"), p.take("Defined"), p.take("Choices")
         t = self.target(p)
         # ("attach an Equipment you control to it", or "attach it to a creature you control": what isn't named is chosen)
-        if ch and d and not ob: return [{"do": "fix", "what": self.filt(ch), "to": self.thing(d, c)}]
+        if ch and d and not ob: return [{"do": "fix", "what": self.filt(ch), "to": self.thing(d, c), "free": True}]
+        # (what the text calls a target is one, whatever is chosen is not)
+        free = {"free": True} if ch and not t else {}
         if ch: t = {"f": ch, "min": 1, "max": 1}
         if t and (t["max"] != 1 or self.is_player(t["f"])): raise Refuse("effect Attach", p.line)
         def what(x):
@@ -559,12 +561,12 @@ class Moves:
         f = self.filt(t["f"]) if t else None
         if t and ob in ("ParentTarget",) and self.gear:
             # (the Equipment was chosen before it: both together)
-            return [{"do": "fix", "what": self.gear, "to": f, **may}]
+            return [{"do": "fix", "what": self.gear, "to": f, **may, **free}]
         a, b = what(ob), what(d) if d else "target" if t else "self"
         if a == "target": a = f
         if b == "target": b = f
         if a.startswith("each ") and a != "each moved" or b.startswith("each ") and b != "each moved": raise Refuse("effect Attach", p.line)
-        return [{"do": "fix", "what": a, "to": b, **may}]
+        return [{"do": "fix", "what": a, "to": b, **may, **free}]
     gear = None
     def of_each(self, t): return super().of_each(t) or "permanent"
     def other_words(self, api, p, v, d, c):
@@ -658,7 +660,9 @@ class Moves:
         if e["to"] == "battlefield" and p.take("Tapped") == "True": e["tapped"] = True
         if e["to"] == "battlefield" and p.take("GainControl") == "True": pass
         elif e["to"] == "battlefield" and who != "you": e["theirs"] = True
-        if e["rest"] == "top": del e["rest"]; self.says("the others stay in the order they are in")
+        if e["rest"] == "top":
+            del e["rest"]
+            if not self.svars.get(p.get("SubAbility") or "", "").startswith("DB$ Shuffle"): self.says("the others stay in the order they are in")
         if v:
             f = self.cards(v, ["library"])[0].get("f")
             if f: e["f"] = f.replace("mv<=x", "mv<={x}")
@@ -733,7 +737,7 @@ class Moves:
         if not asked:
             # (what is only looked at tells nobody anything here)
             if "ValidTgts" in p: self.target(p)
-            p.take("Defined"); self.says("what is only looked at tells the pilot nothing")
+            p.take("Defined"); self.says("what is only looked at is shown to nobody: neither the pilot nor a person learns it")
             return []
         if n != "1" or self.players(p.take("Defined"), c) != "you" or "ValidTgts" in p: raise Refuse("effect PeekAndReveal", p.line)
         e = {"do": "move", "from": "library", "top": 1, "to": "stay"}
@@ -807,18 +811,20 @@ class Moves:
         if r is not None: return r
         div = p.take("DividedAsYouChoose"); kind = p.take("CounterType") or "P1P1"
         if div and kind == "P1P1":
-            up = p.take("DividedUpTo"); p.take("CounterNum"); n = self.num(div, c)
+            up = p.take("DividedUpTo"); p.take("CounterNum"); n = self.num(div, c); ch = None
             if (ch := p.take("Choices")): f, hi, lo = self.filt(ch), p.take("ChoiceAmount") or "1", p.take("MinChoiceAmount") or "0"; p.take("ChoiceOptional")
             else: f, hi, lo = self.filt(p.take("ValidTgts")), p.take("TargetMax") or "1", p.take("TargetMin") or "1"
             m = self.num(hi, c)
             # ("they gain trample": those that got some)
             if re.search(r"Defined\$ (Parent)?Target(ed)?\b", self.rest_text(p.get("SubAbility") or "")): self.chosen = True; c.it = None; p["SubAbility"] = self.renamed(p["SubAbility"])
-            return [{"do": "portion", "n": n, "f": f, **({"most": m} if m != n else {}), **({"may": True} if lo == "0" or up else {}), **({"some": True} if up else {})}]
+            return [{"do": "portion", "n": n, "f": f, **({"most": m} if m != n else {}), **({"may": True} if lo == "0" or up else {}), **({"some": True} if up else {}), **({"free": True} if ch else {})}]
         many = p.take("CounterTypes")
         if many and "CounterType" not in p:
             ks = [k.strip() for k in many.split(",")]; n = p.take("CounterNum") or "1"
             if n != "1" or any(k.replace(" ", "_").lower() not in KEYWORDS and k != "P1P1" for k in ks): raise Refuse("counters", p.line)
-            return self.on_thing(p, c, lambda w: [{"do": "keyword_counter", "kw": k.replace(" ", "_").lower(), "to": w} if k != "P1P1" else {"do": "counters", **({"to": w} if w != "self" else {})} for k in ks], False)
+            # (several +1/+1 counters are put there at once)
+            m = ks.count("P1P1")
+            return self.on_thing(p, c, lambda w: [{"do": "keyword_counter", "kw": k.replace(" ", "_").lower(), "to": w} if k != "P1P1" else {"do": "counters", **({"n": m} if m != 1 else {}), **({"to": w} if w != "self" else {})} for k in dict.fromkeys(ks)], False)
         if (a := p.take("Adapt")) and kind == "P1P1":
             if p.take("CounterNum"): raise Refuse("counters", p.line)
             n = self.num(a, c)

@@ -21,7 +21,9 @@ impl Game {
     pub(super) fn apply_morph(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
         match fx {
-            Fx::Aim { f, own, may, fx } => {
+            // --- moves
+            Fx::Aim { f, own, may, free: true, fx } => self.aim_chosen(f, *own, *may, fx, c),
+            Fx::Aim { f, own, may, fx, .. } => {
                 // chosen as it was cast, or for a copy: whose it is doesn't matter then
                 let given = self.force.take_if(|t| *t & PLAYER == 0);
                 let (few, again) = if given.is_some() { (vec![], None) } else { self.aims_again(f, *own, fx, c) };

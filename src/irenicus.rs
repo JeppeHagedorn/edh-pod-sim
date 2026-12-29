@@ -367,8 +367,8 @@ impl Game {
             }
             Fx::MovesOn => {
                 let opps = self.opps(me);
-                let (card, owner) = (c.src.card, self.pl.iter().position(|q| q.gy.last() == Some(&c.src.card)).map_or(me, |q| q as u8));
-                if opps.is_empty() || self.def(card).token { return }
+                let (card, owner) = (c.src.real, self.pl.iter().position(|q| q.gy.last() == Some(&c.src.real)).map_or(me, |q| q as u8));
+                if opps.is_empty() || card == NO_CARD { return }
                 // (a trial doesn't wait for the upkeep: as if it were there)
                 let go = |g: &mut Game, k: usize| if g.depth > 0 {
                     if let Some(n) = g.pl[owner as usize].gy.iter().rposition(|&x| x == card) { g.pl[owner as usize].gy.remove(n); g.enter(card, owner, opps[k], 0, false, false, None); }

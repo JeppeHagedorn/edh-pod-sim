@@ -1046,6 +1046,16 @@
    "type": "Instant",
    "text": "Choose two —\n• Counter target spell.\n• Return target permanent to its owner's hand.\n• Tap all creatures your opponents control.\n• Draw a card."
   },
+  "Obscura Charm": {
+   "cost": "{W}{U}{B}",
+   "type": "Instant",
+   "text": "Choose one —\n• Return target multicolored permanent card with mana value 3 or less from your graveyard to the battlefield tapped.\n• Counter target instant or sorcery spell.\n• Destroy target creature or planeswalker with mana value 3 or less."
+  },
+  "Soul Manipulation": {
+   "cost": "{1}{U}{B}",
+   "type": "Instant",
+   "text": "Choose one or both —\n• Counter target creature spell.\n• Return target creature card from your graveyard to your hand."
+  },
   "Gearseeker Serpent": {
    "cost": "{5}{U}{U}",
    "type": "Creature — Serpent",
@@ -1059,6 +1069,118 @@
    "power": "0",
    "toughness": "1",
    "text": "Indestructible (Damage and effects that say \"destroy\" don't destroy this creature. If its toughness is 0 or less, it still dies.)"
+  },
+  "Splash Portal": {
+   "cost": "{U}",
+   "type": "Sorcery",
+   "text": "Exile target creature you control, then return it to the battlefield under its owner's control. If that creature is a Bird, Frog, Otter, or Rat, draw a card."
+  },
+  "Justiciar's Portal": {
+   "cost": "{1}{W}",
+   "type": "Instant",
+   "text": "Exile target creature you control, then return that card to the battlefield under its owner's control. It gains first strike until end of turn."
+  },
+  "Ares, God of War": {
+   "cost": "{1}{B}{R}",
+   "type": "Legendary Creature — God Warrior Villain",
+   "power": "4",
+   "toughness": "3",
+   "text": "Ares attacks each combat if able.\nWhenever an attacking creature you control dies, return that card to its owner's hand."
+  },
+  "It That Betrays": {
+   "cost": "{12}",
+   "type": "Creature — Eldrazi",
+   "power": "11",
+   "toughness": "11",
+   "text": "Annihilator 2 (Whenever this creature attacks, defending player sacrifices two permanents.)\nWhenever an opponent sacrifices a nontoken permanent, put that card onto the battlefield under your control."
+  },
+  "Murderous Rider": {
+   "cost": "{1}{B}{B}",
+   "type": "Creature — Zombie Knight",
+   "power": "2",
+   "toughness": "3",
+   "text": "Lifelink\nWhen Murderous Rider dies, put it on the bottom of its owner's library."
+  },
+  "Weatherseed Treefolk": {
+   "cost": "{2}{G}{G}{G}",
+   "type": "Creature — Treefolk",
+   "power": "5",
+   "toughness": "3",
+   "text": "Trample\nWhen Weatherseed Treefolk dies, return it to its owner's hand."
+  },
+  "Edea, Possessed Sorceress": {
+   "cost": "{2}{U}{B}{R}",
+   "type": "Legendary Creature — Human Warlock",
+   "power": "2",
+   "toughness": "5",
+   "text": "Ward {2}\nAt the beginning of combat on your turn, gain control of target creature an opponent controls until end of turn. Untap that creature. It gains haste until end of turn.\nWhenever a creature you control but don't own dies, return it to the battlefield under its owner's control and you draw a card."
+  },
+  "Kimoyo Beads": {
+   "cost": "{4}",
+   "type": "Artifact",
+   "text": "At the beginning of your end step, choose one that hasn't been chosen —\n• AV Bead — Draw a card.\n• Communication Bead — Create two 1/1 white Soldier creature tokens.\n• Prime Bead — You gain 3 life. Exile this artifact, then return it to the battlefield under its owner's control."
+  },
+  "Banishing Light": {
+   "cost": "{2}{W}",
+   "type": "Enchantment",
+   "text": "When Banishing Light enters, exile target nonland permanent an opponent controls until Banishing Light leaves the battlefield."
+  },
+  "Junk Diver": {
+   "cost": "{3}",
+   "type": "Artifact Creature — Bird",
+   "power": "1",
+   "toughness": "1",
+   "text": "Flying\nWhen Junk Diver dies, return another target artifact card from your graveyard to your hand."
+  },
+  "Scavenged Brawler": {
+   "cost": "{6}",
+   "type": "Artifact Creature — Construct",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying, vigilance, trample, lifelink\n{5}, Exile Scavenged Brawler from your graveyard: Choose target creature. Put four +1/+1 counters, a flying counter, a vigilance counter, a trample counter, and a lifelink counter on that creature. Activate only as a sorcery."
+  },
+  "Inventory Management": {
+   "cost": "{R}{W}",
+   "type": "Instant",
+   "text": "Split second (As long as this spell is on the stack, players can't cast spells or activate abilities that aren't mana abilities.)\nFor each Aura and Equipment you control, you may attach it to a creature you control."
+  },
+  "Nulltread Gargantuan": {
+   "cost": "{1}{G}{U}",
+   "type": "Creature — Beast",
+   "power": "5",
+   "toughness": "6",
+   "text": "When Nulltread Gargantuan enters, put a creature you control on top of its owner's library."
+  },
+  "Puppet Master, String Puller": {
+   "cost": "{2}{R}",
+   "type": "Legendary Creature — Human Artificer Villain",
+   "power": "2",
+   "toughness": "4",
+   "text": "Whenever you attack, goad target creature an opponent controls. It can't block this turn. (Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)\nWhenever one or more goaded creatures deal combat damage to one of your opponents, create a Treasure token."
+  },
+  "Thoughtseize": {
+   "cost": "{B}",
+   "type": "Sorcery",
+   "text": "Target player reveals their hand. You choose a nonland card from it. That player discards that card. You lose 2 life."
+  },
+  "Tidehollow Sculler": {
+   "cost": "{W}{B}",
+   "type": "Artifact Creature — Zombie",
+   "power": "2",
+   "toughness": "2",
+   "text": "When Tidehollow Sculler enters, target opponent reveals their hand and you choose a nonland card from it. Exile that card.\nWhen Tidehollow Sculler leaves the battlefield, return the exiled card to its owner's hand."
+  },
+  "Yarok's Fenlurker": {
+   "cost": "{B}{B}",
+   "type": "Creature — Horror",
+   "power": "1",
+   "toughness": "1",
+   "text": "When Yarok's Fenlurker enters, each opponent exiles a card from their hand.\n{2}{B}: Yarok's Fenlurker gets +1/+1 until end of turn."
+  },
+  "Bloodline Bidding": {
+   "cost": "{6}{B}{B}",
+   "type": "Sorcery",
+   "text": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nChoose a creature type. Return all creature cards of the chosen type from your graveyard to the battlefield."
   }
  },
  "tokens": {
@@ -1439,6 +1561,23 @@
     "t": 1,
     "kw": "trample"
    }
+  },
+  "Swift End": {
+   "type": "Instant",
+   "needs": "#creature | planeswalker >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "creature | planeswalker"
+    },
+    {
+     "do": "lose_life",
+     "n": 2,
+     "who": "you"
+    }
+   ],
+   "colors": "B"
   }
  },
  "cards": {
@@ -5033,6 +5172,67 @@
     ]
    ]
   },
+  "Obscura Charm": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "instant | sorcery"
+    }
+   ],
+   "or_modes": [
+    [
+     {
+      "do": "raise_tapped",
+      "f": "noninstant nonsorcery mv<=3 multicolored"
+     }
+    ],
+    [
+     {
+      "do": "remove",
+      "how": "destroy",
+      "to": "creature mv<=3 | planeswalker mv<=3"
+     }
+    ]
+   ]
+  },
+  "Soul Manipulation": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "creature"
+    },
+    {
+     "do": "modes",
+     "least": 0,
+     "most": 1,
+     "of": [
+      [
+       {
+        "do": "recover",
+        "f": "creature"
+       }
+      ]
+     ]
+    }
+   ],
+   "or_modes": [
+    [
+     {
+      "do": "modes",
+      "least": 1,
+      "most": 1,
+      "of": [
+       [
+        {
+         "do": "recover",
+         "f": "creature"
+        }
+       ]
+      ]
+     }
+    ]
+   ]
+  },
   "Gearseeker Serpent": {
    "act": [
     {
@@ -5049,7 +5249,490 @@
    ],
    "less_self": "#artifact you"
   },
-  "Darksteel Myr": {}
+  "Darksteel Myr": {},
+  "Splash Portal": {
+   "needs": "#creature you >= 1",
+   "spell": [
+    {
+     "do": "aim",
+     "f": "creature you",
+     "own": true,
+     "fx": [
+      {
+       "do": "remove",
+       "how": "exile",
+       "to": "it"
+      },
+      {
+       "do": "move",
+       "from": "exile",
+       "card": "it",
+       "theirs": true,
+       "to": "battlefield"
+      },
+      {
+       "do": "if",
+       "c": "it_is Bird | Frog | Otter | Rat",
+       "then": [
+        {
+         "do": "draw"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Justiciar's Portal": {
+   "needs": "#creature you >= 1",
+   "spell": [
+    {
+     "do": "aim",
+     "f": "creature you",
+     "own": true,
+     "fx": [
+      {
+       "do": "remove",
+       "how": "exile",
+       "to": "it"
+      },
+      {
+       "do": "move",
+       "from": "exile",
+       "card": "it",
+       "theirs": true,
+       "to": "battlefield"
+      },
+      {
+       "do": "pump",
+       "kw": "first_strike",
+       "to": "it"
+      }
+     ]
+    }
+   ]
+  },
+  "Ares, God of War": {
+   "kw": "must_attack",
+   "trig": [
+    {
+     "on": "die",
+     "f": "creature attacking you",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "card": "it",
+       "to": "hand"
+      }
+     ]
+    }
+   ]
+  },
+  "It That Betrays": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "sacrifice",
+       "n": 2,
+       "f": "permanent",
+       "who": "that_player"
+      }
+     ]
+    },
+    {
+     "on": "sacrificed",
+     "f": "nontoken opp",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "card": "it",
+       "to": "battlefield"
+      }
+     ]
+    }
+   ]
+  },
+  "Murderous Rider": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "card": "self",
+       "to": "bottom"
+      }
+     ]
+    }
+   ],
+   "adventure_half": [
+    "Swift End",
+    "{1}{B}{B}"
+   ]
+  },
+  "Weatherseed Treefolk": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "regrow_self"
+      }
+     ]
+    }
+   ]
+  },
+  "Edea, Possessed Sorceress": {
+   "trig": [
+    {
+     "on": "combat",
+     "if": "your_turn",
+     "do": [
+      {
+       "do": "control",
+       "until": "eot",
+       "untap": true,
+       "kw": "haste",
+       "to": "creature opp"
+      }
+     ]
+    },
+    {
+     "on": "die",
+     "f": "creature you foreign",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard exile hand library",
+       "card": "it",
+       "theirs": true,
+       "to": "battlefield"
+      },
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "ward": "{2}"
+  },
+  "Kimoyo Beads": {
+   "trig": [
+    {
+     "on": "end",
+     "do": [
+      {
+       "do": "modes",
+       "least": 1,
+       "most": 1,
+       "ever": true,
+       "of": [
+        [
+         {
+          "do": "draw"
+         }
+        ],
+        [
+         {
+          "do": "token",
+          "name": "Soldier 1/1",
+          "n": 2
+         }
+        ],
+        [
+         {
+          "do": "life",
+          "n": 3
+         },
+         {
+          "do": "track",
+          "to": "left",
+          "fx": [
+           {
+            "do": "remove",
+            "how": "exile",
+            "to": "self"
+           }
+          ]
+         },
+         {
+          "do": "move",
+          "from": "graveyard exile hand library",
+          "card": "each moved",
+          "theirs": true,
+          "to": "battlefield"
+         }
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Banishing Light": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "remove",
+       "how": "exile_until",
+       "to": "nonland opp"
+      }
+     ]
+    }
+   ]
+  },
+  "Junk Diver": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "f": "artifact other",
+       "aim": true,
+       "to": "hand"
+      }
+     ]
+    }
+   ]
+  },
+  "Scavenged Brawler": {
+   "act": [
+    {
+     "exile_self": true,
+     "cost": "{5}",
+     "sorcery": true,
+     "zone": "graveyard",
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "n": 4,
+         "to": "it"
+        },
+        {
+         "do": "keyword_counter",
+         "kw": "flying",
+         "to": "it"
+        },
+        {
+         "do": "keyword_counter",
+         "kw": "vigilance",
+         "to": "it"
+        },
+        {
+         "do": "keyword_counter",
+         "kw": "trample",
+         "to": "it"
+        },
+        {
+         "do": "keyword_counter",
+         "kw": "lifelink",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ]
+  },
+  "Inventory Management": {
+   "spell": [
+    {
+     "do": "for_all",
+     "f": "Aura you | Equipment you",
+     "fx": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "fix",
+         "what": "it",
+         "to": "creature you",
+         "free": true
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "split_second": true
+  },
+  "Nulltread Gargantuan": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature you",
+       "own": true,
+       "free": true,
+       "fx": [
+        {
+         "do": "remove",
+         "how": "top",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Puppet Master, String Puller": {
+   "trig": [
+    {
+     "on": "attack_with",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature opp",
+       "fx": [
+        {
+         "do": "goads",
+         "to": "it"
+        },
+        {
+         "do": "pump",
+         "kw": "cant_block",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "hit_any",
+     "f": "creature goaded",
+     "if": "not that_is_you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Treasure"
+      }
+     ]
+    }
+   ]
+  },
+  "Thoughtseize": {
+   "spell": [
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "move",
+       "from": "hand",
+       "f": "nonland",
+       "whose": "that_player",
+       "to": "discard"
+      }
+     ]
+    },
+    {
+     "do": "lose_life",
+     "n": 2,
+     "who": "you"
+    }
+   ]
+  },
+  "Tidehollow Sculler": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "target_player",
+       "opp": true,
+       "fx": [
+        {
+         "do": "move",
+         "from": "hand",
+         "f": "nonland",
+         "whose": "that_player",
+         "to": "kept"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "leave",
+     "f": "this",
+     "do": [
+      {
+       "do": "move",
+       "from": "kept",
+       "every": true,
+       "whose": "players",
+       "to": "hand"
+      }
+     ]
+    }
+   ]
+  },
+  "Yarok's Fenlurker": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "move",
+       "from": "hand",
+       "whose": "opps",
+       "each": true,
+       "by": "that_player",
+       "to": "exile"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{2}{B}",
+     "combat": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": 1,
+       "t": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Bloodline Bidding": {
+   "note": "the cards enter one after the other",
+   "spell": [
+    {
+     "do": "times",
+     "n": "gy#creature tribe",
+     "fx": [
+      {
+       "do": "revive",
+       "f": "creature tribe"
+      }
+     ]
+    }
+   ],
+   "convoke": true,
+   "play": "the creature type is always the deck's own"
+  }
  },
  "deck": {
   "name": "blocks",
@@ -5079,6 +5762,10 @@
    "Mind Stone": 1,
    "Wall of Omens": 1,
    "Giant Growth": 1,
+   "Baleful Strix": 1,
+   "Young Wolf": 1,
+   "Wrath of God": 1,
+   "Lightning Greaves": 1,
    "Vivid Grove": 1,
    "Legion's Landing": 1,
    "Mulldrifter": 1,
@@ -5249,8 +5936,28 @@
    "Duress": 1,
    "Elixir of Immortality": 1,
    "Cryptic Command": 1,
+   "Obscura Charm": 1,
+   "Soul Manipulation": 1,
    "Gearseeker Serpent": 1,
-   "Darksteel Myr": 1
+   "Darksteel Myr": 1,
+   "Splash Portal": 1,
+   "Justiciar's Portal": 1,
+   "Ares, God of War": 1,
+   "It That Betrays": 1,
+   "Murderous Rider": 1,
+   "Weatherseed Treefolk": 1,
+   "Edea, Possessed Sorceress": 1,
+   "Kimoyo Beads": 1,
+   "Banishing Light": 1,
+   "Junk Diver": 1,
+   "Scavenged Brawler": 1,
+   "Inventory Management": 1,
+   "Nulltread Gargantuan": 1,
+   "Puppet Master, String Puller": 1,
+   "Thoughtseize": 1,
+   "Tidehollow Sculler": 1,
+   "Yarok's Fenlurker": 1,
+   "Bloodline Bidding": 1
   }
  }
 }

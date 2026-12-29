@@ -293,7 +293,7 @@ impl Game {
             Fx::Halves => {
                 let v = c.it;
                 // (not if it is still there, or went elsewhere than into a graveyard)
-                if self.idx(v.id).is_some() || !v.token && !self.parts(v.card).iter().any(|c| self.pl.iter().any(|q| q.gy.contains(c))) || self.done == 0 { return }
+                if self.idx(v.id).is_some() || !v.token && !self.parts(v.real).iter().any(|c| self.pl.iter().any(|q| q.gy.contains(c))) || self.done == 0 { return }
                 let half = |n: i32| (n + 1).div_euclid(2);
                 for _ in 0..2 {
                     say!(self, "    {} gets half of {}", self.name(v.ctrl), self.def(v.card).name);
@@ -416,7 +416,7 @@ impl Game {
                 say!(self, "    taps {n} tokens for mana");
                 self.mana_as_needed(me, n as i32);
             }
-            Fx::ExileSelfGy => if let Some(k) = self.pl[c.src.ctrl as usize].gy.iter().rposition(|&x| x == c.src.card) {
+            Fx::ExileSelfGy => if let Some(k) = self.pl[c.src.ctrl as usize].gy.iter().rposition(|&x| x == c.src.real) {
                 let card = self.pl[c.src.ctrl as usize].gy.remove(k);
                 self.pl[c.src.ctrl as usize].gone.push(card);
                 self.hoarded(c.src.ctrl);

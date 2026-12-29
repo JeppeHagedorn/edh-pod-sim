@@ -52,7 +52,7 @@ impl Game {
     fn held(&self, from: Zones, whose: &[u8], src: u32) -> Vec<Held> {
         let mut out: Vec<Held> = vec![];
         if from.0 & KEPT != 0 {
-            let all = self.idx(src).map(|i| &self.bf[i].kept).or(Some(&self.was_kept.1).filter(|_| self.was_kept.0 == src && src != 0));
+            let all = self.idx(src).map(|i| &self.bf[i].kept).or(self.was_kept.iter().rev().find(|x| x.0 == src && src != 0).map(|x| &x.1));
             out.extend(all.into_iter().flatten().filter(|x| whose.contains(&x.1)).map(|x| (x.1, KEPT, x.0)));
         }
         if from.0 & SEEN != 0 { out.extend(self.seen.iter().rev().filter(|x| whose.contains(&x.0)).map(|x| (x.0, SEEN, x.1))) }
@@ -72,7 +72,11 @@ impl Game {
     fn lift(&mut self, (q, z, card): Held, src: u32) -> bool {
         if z == KEPT {
             if let Some(i) = self.idx(src) { return self.bf[i].kept.iter().rposition(|&x| x == (card, q)).map(|k| self.bf[i].kept.remove(k)).is_some() }
-            if let Some(k) = self.was_kept.1.iter().position(|&x| x == (card, q)) { self.was_kept.1.remove(k); }
+            if let Some(j) = self.was_kept.iter().rposition(|x| x.0 == src) {
+                let of = &mut self.was_kept[j].1;
+                if let Some(k) = of.iter().position(|&x| x == (card, q)) { of.remove(k); }
+                if of.is_empty() { self.was_kept.remove(j); }
+            }
             return self.lift((q, EXILE, card), src);
         }
         if z == EXILE {
@@ -85,6 +89,20 @@ impl Game {
         of.remove(k);
         if z == LIBRARY && k == p.library.len() { p.known_top = false }
         true
+    }
+    /// "Another card" from a graveyard: is the only one of the source's name there the source itself?
+    pub(super) fn lies_alone(&self, v: &View, q: u8) -> bool {
+        v.real != NO_CARD && self.idx(v.id).is_none() && self.pl[q as usize].gy.iter().filter(|&&k| k == v.real).count() == 1
+    }
+    /// This mode needs a card in p's graveyard, and none that fits is there.
+    pub(crate) fn nothing_lies(&self, fx: &[Fx], p: u8) -> bool {
+        let (f, may) = match fx.first() {
+            Some(Fx::Recover { f, .. } | Fx::Raise { f, .. } | Fx::RaiseTapped { f }) => (f, false),
+            Some(Fx::Move { from: Zones(Zones::GRAVEYARD), whose: Sel::You, card: None, aim: true, may, f, .. }) => (f, *may),
+            Some(Fx::Modes { of, least: Num::Lit(1..), .. }) => return of.iter().all(|x| self.nothing_lies(x, p)),
+            _ => return false,
+        };
+        !may && f.0.iter().all(|f| f.more.as_ref().is_none_or(|m| m.by.is_empty())) && !self.pl[p as usize].gy.iter().any(|&k| self.fits(f, &self.card_view(k, p), p, u32::MAX))
     }
     /// How much p wants that card to make this move: what it brings p, or takes from somebody else.
     fn pull(&self, p: u8, (q, z, k): Held, to: Goal, own: bool, w: &[f32; 4]) -> f32 {
@@ -153,13 +171,12 @@ impl Game {
         let f = f.at(c.x);
         // (what a cost has just put there wasn't there when the target was chosen)
         let before = self.before.as_ref().filter(|_| *old);
-        let gone = self.idx(c.src.id).is_none();
-        let other = !f.0.is_empty() && f.0.iter().all(|f| f.other);
+        let own = !f.0.is_empty() && f.0.iter().all(|f| f.other) && self.lies_alone(&c.src, c.src.owner);
         let mut all = self.held(*from, whose, c.src.id);
         all.retain(|&(q, z, k)| {
             if z == GRAVE && before.is_some_and(|b| !b[q as usize].contains(&k)) { return false }
             let d = self.def(k);
-            (*to != Goal::Battlefield || d.types & PERMANENT != 0) && d.mv <= left && !(other && gone && k == c.src.card && q == c.src.owner) && self.fits(&f, &self.card_view(k, q), c.ctrl, u32::MAX)
+            (*to != Goal::Battlefield || d.types & PERMANENT != 0) && d.mv <= left && !(own && k == c.src.real && q == c.src.owner) && self.fits(&f, &self.card_view(k, q), c.ctrl, u32::MAX)
         });
         all.sort();
         all.dedup();
@@ -194,16 +211,18 @@ impl Game {
         if let Some(s) = card {
             // a card that is known: the source, "it", what was moved before
             let of: Vec<(u8, CardId)> = match s {
-                Sel::Src => vec![(c.src.owner, c.src.card)],
-                Sel::Each(f) => self.moved.iter().filter(|v| self.fits(f, v, me, c.src.id)).map(|v| (v.owner, v.card)).collect(),
-                _ => if c.it.id == NOTHING { vec![] } else { vec![(c.it.owner, c.it.card)] },
+                Sel::Src => vec![(c.src.owner, c.src.real)],
+                Sel::Each(f) => self.moved.iter().filter(|v| self.fits(f, v, me, c.src.id)).map(|v| (v.owner, v.real)).collect(),
+                _ => if c.it.id == NOTHING { vec![] } else { vec![(c.it.owner, c.it.real)] },
             };
+            // (not what a clone copies; a token has no card anywhere; what was a merged permanent is all of its cards)
+            let of: Vec<(u8, CardId)> = of.into_iter().filter(|x| x.1 != NO_CARD).flat_map(|(q, k)| self.parts(k).into_iter().map(move |k| (q, k))).collect();
             for (q, k) in of {
                 if *to == Goal::Battlefield && self.def(k).types & PERMANENT == 0 { continue }
                 // ("if you don't": another card of that name isn't meant)
                 if from.0 == LIBRARY && matches!(s, Sel::It) && self.looked { continue }
                 if !matches!(s, Sel::Each(_)) && self.idx(if matches!(s, Sel::Src) { c.src.id } else { c.it.id }).is_some() { continue }
-                // (what is still on the battlefield, or was only a token or a copy, has no card there)
+                // (what is still on the battlefield has no card there)
                 let mut x = self.held(*from, &[q], c.src.id).into_iter().find(|x| x.2 == k);
                 // (a commander that was exiled to return at once: it went to the command zone, which its owner wouldn't have chosen)
                 if x.is_none() && from.0 & EXILE != 0 && *to == Goal::Battlefield && self.at_home(q).any(|h| h.1 == k) && self.call_out(q, k) { self.pl[q as usize].gone.push(k); x = Some((q, EXILE, k)) }
@@ -327,9 +346,38 @@ impl Game {
             None => { c.it = self.nothing(c.it); if *aim && !*may { self.pl[me as usize].no_target = true } }
         }
     }
+    /// `Fx::Aim` where the card says "choose" and not "target": shroud and ward don't matter.
+    pub(super) fn aim_chosen(&mut self, f: &'static Filter, own: bool, may: bool, fx: &'static [Fx], c: &mut Ctx) {
+        let me = c.ctrl;
+        self.no_aim = true;
+        let few = self.aims_again(f, own, fx, c).0;
+        let all = self.or_all(me, few, |i| self.fits_at(f, i, me, c.src.id) && !c.used.contains(&self.bf[i].id));
+        self.no_aim = false;
+        if all.is_empty() { return }
+        let at = Ctx { used: vec![], ..Game::again(c) };
+        let title = self.titled(me, || self.target_words(fx, c));
+        let k = self.ask_each(me, &title, Some(c.src.card), all.len() + may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), |g, k| if let Some(&id) = all.get(k) { g.aim_trial(id, fx, &at, None) });
+        let Some(&id) = all.get(k) else { return };
+        let i = self.idx(id).unwrap();
+        say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+        c.it = self.view(i);
+        c.used.push(id);
+        self.run(fx, c);
+    }
     pub(super) fn apply_moves(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
         match fx {
+            // (in a trial nobody knows what other players hold)
+            Fx::Move { from, whose, by, card: None, to, theirs, every, random, f, fx: then, .. } if self.depth > 0 && !self.veiling && from.0 & HAND != 0 && !matches!(whose, Sel::You) => {
+                let of: Vec<u8> = self.players(whose, c).into_iter().filter(|&q| q != me && !self.pl[q as usize].hand.is_empty()).collect();
+                if of.is_empty() { return self.move_cards(fx, c) }
+                let own = by.is_none();
+                let field = *to == Goal::Battlefield;
+                let f = f.at(c.x).into_owned();
+                let pick = (!*every && !*random && (own || field)).then_some(&f);
+                let mine = then.is_empty() && own && (field && !*theirs || *to == Goal::Kept);
+                self.unseen_moves(&of, pick, me, field, mine, |g| g.move_cards(fx, c));
+            }
             Fx::Move { .. } => self.move_cards(fx, c),
             Fx::Elect { who, f, n, least, own, random, keep, fx } => {
                 self.picked.clear();
@@ -406,10 +454,10 @@ impl Game {
                 if let (true, Some(i)) = (*until == Some(Span::Eot), self.idx(id)) { say!(self, "    {} takes {} ({}) for the turn", self.name(p), self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl)) }
                 give(self, id, c);
             }
-            Fx::Fix { what, to, may } => {
+            Fx::Fix { what, to, may, free } => {
                 let gear = |g: &Game, i: usize| g.def(g.bf[i].card).r.equip.is_some() && !g.bf[i].blank && (g.bf[i].types & CREATURE == 0 || g.bf[i].attached != 0 && g.def(g.bf[i].card).r.equip.as_ref().is_some_and(|q| q.aura.is_some() || q.reconfigure.is_some()));
                 let pick = |s: &Sel| -> Vec<u32> { match s {
-                    Sel::Target(f) => { let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id)).map(|i| (self.perm_value(i) * if self.bf[i].ctrl == me { 1.0 } else { -1.0 }, self.bf[i].id)).collect(); v.sort_by(|a, b| b.0.total_cmp(&a.0)); v.into_iter().map(|x| x.1).collect() }
+                    Sel::Target(f) => { let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| (*free || self.targetable(i, me)) && self.fits_at(f, i, me, c.src.id)).map(|i| (self.perm_value(i) * if self.bf[i].ctrl == me { 1.0 } else { -1.0 }, self.bf[i].id)).collect(); v.sort_by(|a, b| b.0.total_cmp(&a.0)); v.into_iter().map(|x| x.1).collect() }
                     s => self.sel_perms(s, c),
                 } };
                 let es: Vec<u32> = pick(what).into_iter().filter(|&e| self.idx(e).is_some_and(|i| gear(self, i))).collect();
@@ -418,7 +466,7 @@ impl Game {
                 let fits = |g: &Game, e: u32, t: u32| e != t && g.idx(e).zip(g.idx(t)).is_some_and(|(i, j)| g.bf[i].attached != t && { let q = g.def(g.bf[i].card).r.equip.as_ref().unwrap(); if q.aura.is_some() { g.wearable(q, j, g.bf[i].ctrl) } else { g.bf[j].types & CREATURE != 0 } });
                 let mut all: Vec<(u32, u32)> = es.iter().flat_map(|&e| ts.iter().map(move |&t| (e, t))).filter(|&(e, t)| fits(self, e, t)).collect();
                 if !self.is_human(me) { all.truncate(12) }
-                if all.is_empty() { if !*may && matches!((what, to), (Sel::Target(_), _) | (_, Sel::Target(_))) { self.pl[me as usize].no_target = true } return }
+                if all.is_empty() { if !*may && !*free && matches!((what, to), (Sel::Target(_), _) | (_, Sel::Target(_))) { self.pl[me as usize].no_target = true } return }
                 let go = |g: &mut Game, k: usize| if let Some(&(e, t)) = all.get(k) { if let Some(i) = g.idx(e) { g.bf[i].attached = t; g.refresh() } };
                 let n = all.len() + *may as usize;
                 let show = |g: &Game, k: usize| or_none(all.get(k).map(|&(e, t)| Pick::Perm(e).with(g.idx(t).map_or(String::new(), |j| format!("onto {}", g.def(g.bf[j].card).name)))));
@@ -465,26 +513,28 @@ impl Game {
                 (self.seen, c.that) = (was, that);
                 match last { Some(v) => c.it = self.idx(v.id).map_or(v, |i| self.view(i)), None => c.it = self.nothing(c.it) }
             }
-            Fx::Portion { n, f, most, may, some } => {
+            Fx::Portion { n, f, most, may, some, free } => {
                 let n = self.num(n, c).max(0);
                 let most = most.as_ref().map_or(n, |m| self.num(m, c)).min(n).max(0) as usize;
                 if n == 0 || most == 0 { return }
-                let ok = |g: &Game| -> Vec<u32> { (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).map(|i| g.bf[i].id).collect() };
+                let ok = |g: &Game| -> Vec<u32> { (0..g.bf.len()).filter(|&i| (*free || g.targetable(i, me)) && g.fits_at(f, i, me, c.src.id)).map(|i| g.bf[i].id).collect() };
                 let mut all = ok(self);
                 self.picked.clear();
-                if all.is_empty() { if !*may { self.pl[me as usize].no_target = true } return }
+                if all.is_empty() { if !*may && !*free { self.pl[me as usize].no_target = true } return }
                 if self.is_human(me) {
-                    let mut on: Vec<u32> = vec![];
+                    let mut on: Vec<(u32, i32)> = vec![];
                     for left in (1..=n).rev() {
-                        let of: Vec<u32> = if on.len() >= most { on.clone() } else { ok(self) };
+                        let of: Vec<u32> = if on.len() >= most { on.iter().map(|x| x.0).collect() } else { ok(self) };
                         if of.is_empty() { break }
                         let title = format!("Put a +1/+1 counter on which #? ({left} left)");
                         let hint = |g: &Game| if g.is_human(me) { (0..of.len()).filter(|&k| g.idx(of[k]).is_some_and(|i| g.bf[i].ctrl == me)).max_by(|&a, &b| g.perm_value(g.idx(of[a]).unwrap()).total_cmp(&g.perm_value(g.idx(of[b]).unwrap()))).unwrap_or(0) } else { 0 };
                         let k = self.ask_by(me, &title, Some(c.src.card), of.len() + (*some || *may && on.is_empty()) as usize, |_, k| or_none(of.get(k).map(|&id| Pick::Perm(id))), hint);
                         let Some(&id) = of.get(k) else { break };
-                        if !on.contains(&id) { on.push(id); self.picked.push(id) }
-                        if let Some(i) = self.idx(id) { self.add_counters(i, 1) }
+                        match on.iter_mut().find(|x| x.0 == id) { Some(x) => x.1 += 1, None => on.push((id, 1)) }
                     }
+                    // (all at once: what adds one more, or triggers on counters, does so once for each creature)
+                    self.picked = on.iter().map(|x| x.0).collect();
+                    for (id, n) in on { if let Some(i) = self.idx(id) { self.add_counters(i, n) } }
                     return;
                 }
                 all.retain(|&id| self.idx(id).is_some_and(|i| self.bf[i].ctrl == me));
@@ -575,7 +625,7 @@ impl Game {
         }
     }
     /// "It" when there is none: whatever is asked about it is answered with no.
-    pub(super) fn nothing(&self, v: View) -> View { View { id: NOTHING, types: 0, subs: 0, kw: 0, colors: 0, p: 0, t: 0, mv: 0, counters: 0, pairs: 0, charge: 0, token: false, commander: false, legendary: false, ..v } }
+    pub(super) fn nothing(&self, v: View) -> View { View { id: NOTHING, types: 0, subs: 0, kw: 0, colors: 0, p: 0, t: 0, mv: 0, counters: 0, pairs: 0, charge: 0, token: false, commander: false, legendary: false, real: NO_CARD, ..v } }
     /// The words of filters that belong here.
     pub(super) fn fits_moves(&self, k: &More, f: &F, v: &View) -> bool {
         let at = || self.idx(v.id).map(|i| &self.bf[i]);

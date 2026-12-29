@@ -1619,8 +1619,8 @@ pub enum Fx {
     /// a land becomes a creature until end of turn
     Animate { pt: [i32; 2], sub: String, #[serde(default)] kw: Kw },
     // --- hermes
-    /// one matching target, each likely one tried: `fx` with it as "it". `own`: usually one of your own; `may`: or none
-    Aim { f: Filter, #[serde(default)] own: bool, #[serde(default)] may: bool, fx: Vec<Fx> },
+    /// one matching target, each likely one tried: `fx` with it as "it". `own`: usually one of your own; `may`: or none; `free`: chosen, not a target
+    Aim { f: Filter, #[serde(default)] own: bool, #[serde(default)] may: bool, #[serde(default)] free: bool, fx: Vec<Fx> },
     /// this player reveals cards until a creature card (`alike`: a permanent card that shares a card type with "it"): it enters.
     /// The others are shuffled in, or go to the `bottom`
     RevealUntil { who: Sel, #[serde(default)] alike: bool, #[serde(default)] bottom: bool },
@@ -2288,13 +2288,13 @@ pub enum Fx {
     Elect { #[serde(default = "you")] who: Sel, f: Filter, #[serde(default)] n: Num, #[serde(default)] least: Num, #[serde(default)] own: bool, #[serde(default)] random: bool, #[serde(default)] keep: bool, fx: Vec<Fx> },
     /// `by` (you) gains control of it until end of turn, for as long as you control the source ("gone") or for good; it untaps, gets these keywords, and `fx` for it as "it"
     Control { to: Sel, #[serde(default)] by: Option<Sel>, #[serde(default)] until: Option<Span>, #[serde(default)] untap: bool, #[serde(default)] kw: Kw, #[serde(default)] may: bool, #[serde(default)] fx: Vec<Fx> },
-    /// an Equipment or Aura (what a filter of yours finds, "it", the source) is attached to something else, both chosen together
-    Fix { what: Sel, to: Sel, #[serde(default)] may: bool },
+    /// an Equipment or Aura (what a filter of yours finds, "it", the source) is attached to something else, both chosen together (`free`: they aren't targets)
+    Fix { what: Sel, to: Sel, #[serde(default)] may: bool, #[serde(default)] free: bool },
     /// these players turn over cards until `n` of them match: those go to `to`, the others to `rest`; `fx` for each of the first, as "it". `may`: they needn't go there (then they go with the others)
     Until { #[serde(default = "you")] whose: Sel, f: Filter, #[serde(default)] n: Num, to: Goal, rest: Goal, #[serde(default)] theirs: bool, #[serde(default)] tapped: bool, #[serde(default)] may: bool, #[serde(default)] fx: Vec<Fx> },
     /// n +1/+1 counters divided among up to `most` matching creatures
-    /// (`may`: none of them; `some`: also fewer counters). They are `picked` afterwards.
-    Portion { n: Num, f: Filter, #[serde(default)] most: Option<Num>, #[serde(default)] may: bool, #[serde(default)] some: bool },
+    /// (`may`: none of them; `some`: also fewer counters; `free`: they aren't targets). They are `picked` afterwards.
+    Portion { n: Num, f: Filter, #[serde(default)] most: Option<Num>, #[serde(default)] may: bool, #[serde(default)] some: bool, #[serde(default)] free: bool },
     /// Search for up to `n` matching cards (`unlike`: with different names); an opponent (`mine`: you) chooses `take` of them, which go to `first`, the others to `rest`
     Parcel { f: Filter, n: Num, #[serde(default)] unlike: bool, #[serde(default)] mine: bool, take: usize, first: Goal, rest: Goal, #[serde(default)] tapped: bool },
     /// it is goaded
@@ -3613,6 +3613,9 @@ pub struct Card {
     pub fetches: u8,
     /// a permanent that does nothing as it enters and can't come at instant speed: nothing to wait for
     pub simple: bool,
+    // --- moves
+    /// a spell that takes one card out of another hand, and nothing more: one of three opponents has a card less
+    pub nags: bool,
     /// a spell that only draws cards
     pub draws: bool,
     /// makes mana once (a Treasure)
@@ -4139,6 +4142,21 @@ fn gifts(c: &Card) -> bool {
         || r.spell.iter().any(|f| matches!(f, Fx::Sculpt | Fx::Duplicate { .. } | Fx::TaintedStrike | Fx::SlipOut)) || r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::GoHome)))
 }
 
+impl DeckFile {
+    /// Its cards and how many, a commander counted three times.
+    fn names(&self) -> impl Iterator<Item = (&String, u32)> { self.cards.iter().map(|(n, k)| (n, *k)).chain([(&self.commander, 3)]).chain(self.partner.iter().map(|n| (n, 3))) }
+}
+/// The creature type that most of a deck's creatures have, as `tribe_of` in tools/from_forge.py and `tribe` in web/deck.js find it.
+fn most_common_type<'a>(d: &DeckFile, ty: impl Fn(&String) -> Option<&'a str>) -> String {
+    let mut n: BTreeMap<&str, u32> = BTreeMap::new();
+    for (c, k) in d.names() {
+        let Some((left, right)) = ty(c).and_then(|t| t.split_once(" — ")) else { continue };
+        if left.split(' ').any(|w| w == "Creature") { for s in right.split_whitespace() { *n.entry(s).or_default() += k } }
+    }
+    let most = n.values().max().copied().unwrap_or(0);
+    n.into_iter().find(|x| x.1 == most).map_or(String::new(), |x| x.0.to_string())
+}
+
 /// "Basic Land", "Basic Snow Land"
 fn basic(ty: &str) -> bool { ty.starts_with("Basic ") && ty.split(' ').any(|w| w == "Land") }
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
@@ -4213,6 +4231,12 @@ impl Db {
         for (s, text) in decks {
             let mut d: DeckFile = serde_json::from_str(text).map_err(|e| format!("{s}: {e}"))?;
             if d.mulligan.as_ref().is_some_and(|h| !h.check()) { return Err(format!("{s}: the mulligan table has the wrong size")) }
+            // --- moves (a deck that doesn't name its creature type, with a card that asks for one)
+            if d.tribe.is_empty() {
+                let more = d.with.as_ref();
+                let asks = |n: &String| map.cards.get(n).or_else(|| more?.cards.get(n)).is_some_and(|v| v.to_string().contains("tribe"));
+                if d.names().any(|x| asks(x.0)) { d.tribe = most_common_type(&d, |n| oracle.get(n).or_else(|| more?.oracle.get(n)).map(|o| o.ty.as_str())) }
+            }
             if let Some(w) = d.with.take() { brought.push((files.len(), w)) }
             files.push((s.clone(), d));
         }
@@ -4494,7 +4518,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), looks_back: words.contains("old: true") || words.contains("to: Kept"), defends: token && kw & CANT_ATTACK != 0, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, nags: matches!(&r.spell[..], [Fx::TargetPlayer { fx, .. }, rest @ ..] if matches!(&fx[..], [Fx::Move { from: Zones(Zones::HAND), to: Goal::Discard | Goal::Exile | Goal::Top | Goal::Third, every: false, .. }]) && rest.iter().all(|f| matches!(f, Fx::LoseLife { .. }))), draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), looks_back: words.contains("old: true") || words.contains("to: Kept"), defends: token && kw & CANT_ATTACK != 0, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }

@@ -92,7 +92,7 @@ impl Game {
         if r.or_discard && x == 0 { return self.pl[p as usize].hand.len() > matches!(from, From::Hand(_)) as usize }
         if let Some(f) = &r.sac_cost { if !self.victims(p, f).contains(&(x as u32)) { return false } }
         if !r.pick_one.is_empty() { return (1..=r.pick_one.len() as i32).contains(&x) && (x < r.pick_one.len() as i32 || r.last_if.as_ref().is_none_or(|k| self.cond(k, &self.ctx(p, self.card_view(card, p))))) }
-        if !r.or_modes.is_empty() { return (0..=r.or_modes.len() as i32).contains(&x) && (x == 0 || self.lone_targets(p, card, x).is_none_or(|v| !v.is_empty())) }
+        if !r.or_modes.is_empty() { return (0..=r.or_modes.len() as i32).contains(&x) && (x == 0 || self.lone_targets(p, card, x).is_none_or(|v| !v.is_empty()) && !self.nothing_lies(&r.or_modes[(x - 1) as usize], p)) }
         if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0)) }
         if x == 0 && r.blight_cost > 0 && !self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0) { return false }
         if r.sac_x { return x >= 0 && self.givable(p).len() >= x as usize }

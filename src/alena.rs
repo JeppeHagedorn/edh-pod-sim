@@ -572,9 +572,9 @@ impl Game {
                 say!(self, "    the shield counter moves to {}", self.def(self.bf[i].card).name);
             }
             Fx::FoeKnown => if let Some(i) = self.idx(c.src.id) { self.bf[i].foe = None },
-            Fx::ShuffleSelf => if let Some(k) = self.pl[me as usize].gy.iter().position(|&k| k == c.src.card) {
+            Fx::ShuffleSelf => if let Some(k) = self.pl[me as usize].gy.iter().position(|&k| k == c.src.real) {
                 self.pl[me as usize].gy.remove(k);
-                self.pl[me as usize].library.push(c.src.card);
+                self.pl[me as usize].library.push(c.src.real);
                 self.shuffle_library(me);
             },
             _ => unreachable!(),

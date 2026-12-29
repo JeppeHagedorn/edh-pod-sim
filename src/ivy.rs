@@ -188,11 +188,11 @@ impl Game {
     /// "Return it from the graveyard" and the like, for what was a merged permanent: every card that it was made of (731.3c).
     pub(super) fn each_of_pile(&mut self, fx: &'static Fx, c: &mut Ctx) -> bool {
         let n = self.db.cards.len();
-        let (src, it) = (matches!(fx, Fx::RegrowSelf { .. } | Fx::ShuffleSelf | Fx::ExileSelfGy | Fx::Rise) && c.src.card as usize >= n, matches!(fx, Fx::ReturnDead { .. }) && c.it.card as usize >= n);
+        let (src, it) = (matches!(fx, Fx::RegrowSelf { .. } | Fx::ShuffleSelf | Fx::ExileSelfGy | Fx::Rise) && c.src.real != NO_CARD && c.src.real as usize >= n, matches!(fx, Fx::ReturnDead { .. }) && c.it.real != NO_CARD && c.it.real as usize >= n);
         if !src && !it { return false }
-        for card in self.parts(if src { c.src.card } else { c.it.card }) {
+        for card in self.parts(if src { c.src.real } else { c.it.real }) {
             let mut one = Game::again(c);
-            if src { one.src.card = card } else { one.it.card = card }
+            if src { (one.src.card, one.src.real) = (card, card) } else { (one.it.card, one.it.real) = (card, card) }
             self.apply(fx, &mut one);
             if it { c.it = one.it }
         }

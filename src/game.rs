@@ -425,7 +425,12 @@ pub struct View {
     // --- blocks
     /// where the spell was cast from, if not from hand or the command zone
     pub whence: Option<Place>,
+    // --- moves
+    /// the card itself, for whoever looks for it in a zone: of a clone not what it copies, of a token `NO_CARD`
+    pub real: CardId,
 }
+/// (No card has this number.)
+pub const NO_CARD: CardId = CardId::MAX;
 
 #[derive(Clone)]
 pub struct Playable {
@@ -1035,6 +1040,9 @@ pub struct Game {
     pub in_end: bool,
     /// a discard is being tried (`unseen`)
     pub(crate) veiling: bool,
+    // --- moves
+    /// what is being chosen isn't a target (`Fx::Aim` with `free`)
+    pub(super) no_aim: bool,
     /// time counters for the spell that was just countered
     delayed: i32,
     // --- kastral
@@ -1053,7 +1061,7 @@ pub struct Game {
     /// what the effect that happens knows: X, the event's amount and "it", for filters with a number that varies
     now: Option<(i32, i32, View, u8, View)>,
     /// the last attached permanent that left the battlefield, and what it was on
-    was_on: (u32, u32),
+    was_on: Vec<(u32, u32)>,
     /// abilities that wait for a step
     later: Vec<blocks::Later>,
     /// what happened this turn (kept if some card asks: `Any::past`)
@@ -1104,8 +1112,8 @@ pub struct Game {
     picked: Vec<u32>,
     /// the card that was looked at on top of a library (`Goal::Stay`) has gone somewhere since
     looked: bool,
-    /// the last permanent that left with cards exiled with it, and those (they are in exile now)
-    was_kept: (u32, Vec<(CardId, u8)>),
+    /// the permanents that left with cards exiled with them, and those (they are in exile now)
+    was_kept: Vec<(u32, Vec<(CardId, u8)>)>,
     /// damage beyond what was lethal, since the last `Fx::Track` of that kind began
     excess: i32,
     // --- events
@@ -1328,7 +1336,7 @@ impl Game {
             // --- sephiroth
             relic: None,
             // --- blocks
-            now: None, was_on: (0, 0), later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, moved: vec![], before: None, seen: vec![], picked: vec![], looked: false, was_kept: (0, vec![]), excess: 0, hues: 0,
+            now: None, was_on: vec![], later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, moved: vec![], before: None, seen: vec![], picked: vec![], looked: false, was_kept: vec![], excess: 0, hues: 0,
             // --- xyris and ivy
             piles: Default::default(), aim_at: Default::default(),
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
@@ -1343,7 +1351,7 @@ impl Game {
             // --- irenicus
             back_to: vec![], spent: vec![], rebuffed: false,
             // --- vren
-            vanish: [0; 4], leaving: [0; 4], leaves_late: false, bare: false, rung: false, dresser: None, in_end: false, veiling: false, delayed: 0,
+            vanish: [0; 4], leaving: [0; 4], leaves_late: false, bare: false, rung: false, dresser: None, in_end: false, veiling: false, no_aim: false, delayed: 0,
             // --- axonil
             barbed: 0, lensed: false, unpaid: false, crown: 0, bendable: false, bending: None, bent: None,
         }
@@ -1365,7 +1373,7 @@ impl Game {
     pub fn shallow(&self) -> Game {
         Game {
             holds: self.holds.clone(), wounds: self.wounds.clone(), golden: self.golden, gold_now: self.gold_now, kid: None,
-            now: self.now, was_on: self.was_on, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, moved: self.moved.clone(), before: self.before.clone(), seen: self.seen.clone(), picked: self.picked.clone(), looked: self.looked, was_kept: self.was_kept.clone(), excess: self.excess, hues: self.hues,
+            now: self.now, was_on: self.was_on.clone(), later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, moved: self.moved.clone(), before: self.before.clone(), seen: self.seen.clone(), picked: self.picked.clone(), looked: self.looked, was_kept: self.was_kept.clone(), excess: self.excess, hues: self.hues,
             fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, held: None, astray: self.astray, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, mays: self.mays, lone: self.lone, snatch: false, burnt: vec![], parted: None, hitting: self.hitting,
             assimilating: false,
@@ -1395,7 +1403,7 @@ impl Game {
             // --- irenicus
             back_to: self.back_to.clone(), spent: self.spent.clone(), rebuffed: self.rebuffed,
             // --- vren
-            vanish: self.vanish, leaving: self.leaving, leaves_late: self.leaves_late, bare: self.bare, rung: self.rung, dresser: self.dresser, in_end: self.in_end, veiling: self.veiling, delayed: 0,
+            vanish: self.vanish, leaving: self.leaving, leaves_late: self.leaves_late, bare: self.bare, rung: self.rung, dresser: self.dresser, in_end: self.in_end, veiling: self.veiling, no_aim: self.no_aim, delayed: 0,
             // --- axonil
             barbed: self.barbed, lensed: self.lensed, unpaid: self.unpaid, crown: 0, bendable: false, bending: None, bent: None,
         }
@@ -1426,13 +1434,19 @@ impl Game {
         let d = self.hot(self.looks(m));
         View { id: m.id, card: m.card, ctrl: m.ctrl, owner: m.owner, types: m.types, subs: m.subs, kw: m.kw, colors: if let Some(k) = m.shapes.iter().rev().find_map(|s| s.colors) { k } else if m.moon { 0 } else if m.lizard { 16 } else { d.colors }, p: m.p,
                t: m.t, mv: d.mv, token: self.hot(m.real()).token || m.myriad || m.copy, tapped: m.tapped, attacking: m.attacking.is_some(), attacked: m.attacked,
-               counters: m.counters, charge: m.charge, commander: self.is_commander(m), from_hand: m.from_hand, has_x: d.has_x, pairs: m.pairs, legendary: d.legendary && !m.common || m.ring.is_some(), noted: m.noted, whence: None }
+               counters: m.counters, charge: m.charge, commander: self.is_commander(m), from_hand: m.from_hand, has_x: d.has_x, pairs: m.pairs, legendary: d.legendary && !m.common || m.ring.is_some(), noted: m.noted, whence: None, real: self.card_of(m) }
+    }
+    /// See `View::real`; of a merged permanent all of it, as one card (`parts`).
+    fn card_of(&self, m: &Perm) -> CardId {
+        if !m.pile.is_empty() { return if m.pile.iter().any(|x| x.real.is_some()) { m.card } else { NO_CARD } }
+        let k = m.real();
+        if m.myriad || m.copy || self.hot(k).token { NO_CARD } else { k }
     }
     /// A card that isn't on the battlefield, its */* not counted.
     pub(crate) fn plain_view(&self, c: CardId, p: u8) -> View {
         let d = self.def(c);
         View { id: 0, card: c, ctrl: p, owner: p, types: d.types, subs: d.subs, kw: d.kw, colors: d.colors, p: d.p, t: d.t,
-               mv: d.mv, token: false, tapped: false, attacking: false, attacked: false, counters: 0, charge: 0, commander: self.deck(p).leads(c), from_hand: false, has_x: d.cost.x > 0, pairs: 0, legendary: d.legendary, noted: None, whence: None }
+               mv: d.mv, token: false, tapped: false, attacking: false, attacked: false, counters: 0, charge: 0, commander: self.deck(p).leads(c), from_hand: false, has_x: d.cost.x > 0, pairs: 0, legendary: d.legendary, noted: None, whence: None, real: if d.token { NO_CARD } else { c } }
     }
     pub fn card_view(&self, c: CardId, p: u8) -> View {
         let mut v = self.plain_view(c, p);
@@ -1757,7 +1771,7 @@ impl Game {
             // --- kastral
             Cond::NoCost => false,
             Cond::SecondCard => self.pl[c.that as usize].drawn == 2,
-            Cond::IntoYours => if c.it.token || self.deck(c.it.ctrl).leads(c.it.card) { c.it.ctrl == me } else { self.pl[me as usize].gy.contains(&c.it.card) },
+            Cond::IntoYours => if c.it.token || self.deck(c.it.ctrl).leads(c.it.real) { c.it.ctrl == me } else { self.pl[me as usize].gy.contains(&c.it.real) },
             Cond::SecondSpell => self.pl[c.that as usize].cast_all == 2,
             Cond::ThatMoreLands => self.lands(c.that) > self.lands(me),
             Cond::AfterCombat => self.active != me || self.phase == Phase::Main2 || self.pl[me as usize].attacked != 0 || !self.bf.iter().any(|m| self.can_attack(m)),
@@ -3461,14 +3475,18 @@ impl Game {
     }
     /// What permanent `id` is attached to, or was when it left ("sacrifice this Aura: exile enchanted creature").
     pub(super) fn bearer_of(&self, id: u32) -> Option<u32> {
-        match self.idx(id) { Some(i) => Some(self.bf[i].attached), None => Some(self.was_on.1).filter(|_| id != 0 && self.was_on.0 == id) }
+        match self.idx(id) { Some(i) => Some(self.bf[i].attached), None => self.was_on.iter().rev().find(|x| id != 0 && x.0 == id).map(|x| x.1) }
     }
     fn put(&mut self, m: &Perm, how: How) {
-        if m.attached != 0 { self.was_on = (m.id, m.attached) }
+        if m.attached != 0 {
+            // (several can leave together, and their triggers ask later)
+            if self.was_on.len() > 40 { self.was_on.drain(..20); }
+            self.was_on.push((m.id, m.attached));
+        }
         // --- moves
         if self.any.moves && !m.kept.is_empty() && self.def(m.card).looks_back {
             for &(k, q) in &m.kept { self.pl[q as usize].gone.push(k) }
-            self.was_kept = (m.id, m.kept.clone());
+            self.was_kept.push((m.id, m.kept.clone()));
         }
         // --- events
         if !m.pile.is_empty() { return self.put_pile(m, how) }
@@ -4469,7 +4487,7 @@ impl Game {
                         let com = self.is_commander(&self.bf[i]);
                         if let Some(k) = self.idx(c.src.id) {
                             if !self.bf[i].pile.is_empty() { let v: Vec<CardId> = self.bf[i].cards().into_iter().filter(|&c| !self.deck(owner).leads(c)).collect(); for c in v { self.bf[k].exiled.push((c, owner)) } } else
-                            if !self.def(card).token && !com { self.bf[k].exiled.push((card, owner)) }
+                            if self.view(i).real != NO_CARD && !com { self.bf[k].exiled.push((card, owner)) }
                         }
                     }
                     if let (Some((_, v)), Sel::Defending(_)) = (self.held.as_mut().filter(|h| h.0 == c.src.id), to) { v.push(id); continue }
@@ -4608,7 +4626,8 @@ impl Game {
                     let gy = self.pl[me as usize].gy.clone();
                     // "other": not the source's own card, which may be there already
                     let other = f.0.iter().any(|f| f.other);
-                    let ok = |g: &Game, k: CardId| !(other && k == c.src.card) && g.fits(f, &g.card_view(k, me), me, u32::MAX);
+                    let own = other && self.lies_alone(&c.src, me);
+                    let ok = |g: &Game, k: CardId| !(own && k == c.src.real) && g.fits(f, &g.card_view(k, me), me, u32::MAX);
                     let title = if *to == To::Battlefield { "Return which card to the battlefield?" } else { "Return which card to your hand?" };
                     let best = self.choose_seen(me, title, Some(c.src.card), may, &gy, ok, |g| (0..gy.len()).filter(|&k| ok(g, gy[k])).max_by_key(|&k| g.def(gy[k]).mv));
                     let Some(k) = best else { break };
@@ -4628,16 +4647,16 @@ impl Game {
                     }
                 }
             }
-            Fx::RegrowSelf { to, counters } => if let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.card) {
+            Fx::RegrowSelf { to, counters } => if let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.real) {
                 self.pl[me as usize].gy.remove(k);
                 if *to == To::Battlefield {
                     self.place = Some(Place::Graveyard);
-                    let id = self.enter(c.src.card, me, me, 0, false, false, None);
+                    let id = self.enter(c.src.real, me, me, 0, false, false, None);
                     if let (true, Some(i)) = (*counters != 0, self.idx(id)) { self.add_counters(i, *counters) }
                     // --- moves (what follows is about the new object)
                     if let Some(i) = self.idx(id) { c.src = self.view(i) }
                 } else {
-                    self.pl[me as usize].hand.push(c.src.card);
+                    self.pl[me as usize].hand.push(c.src.real);
                 }
             },
             Fx::Monarch => self.set_monarch(me),
@@ -5129,7 +5148,7 @@ impl Game {
             }
             Fx::ExileSelfRegrow { f } => {
                 let gy = self.pl[me as usize].gy.clone();
-                let Some(k) = gy.iter().rposition(|&x| x == c.src.card) else { return };
+                let Some(k) = gy.iter().rposition(|&x| x == c.src.real) else { return };
                 let mut rest = gy.clone();
                 rest.remove(k);
                 let ok = |g: &Game, k: CardId| g.fits(f, &g.card_view(k, me), me, 0);
@@ -5868,10 +5887,10 @@ impl Game {
                 self.pl[me as usize].library = l;
                 self.draw(me, *n);
             }
-            Fx::Unearth => if let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.card) {
+            Fx::Unearth => if let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.real) {
                 self.pl[me as usize].gy.remove(k);
                 self.place = Some(Place::Graveyard);
-                let id = self.enter(c.src.card, me, me, 0, false, true, None);
+                let id = self.enter(c.src.real, me, me, 0, false, true, None);
                 if let Some(i) = self.idx(id) { (self.bf[i].until, self.bf[i].unearthed) = (Some(How::Exile), true) }
             },
             Fx::Demonstrate => {

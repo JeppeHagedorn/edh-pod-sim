@@ -533,7 +533,7 @@ impl Game {
                 let mut any = false;
                 for _ in 0..self.num(n, c) {
                     let of: Vec<u8> = if matches!(whose, Sel::You) { vec![me] } else { self.players(whose, c) };
-                    let mut all: Vec<(u8, CardId)> = of.iter().flat_map(|&q| self.pl[q as usize].gy.iter().map(move |&k| (q, k))).filter(|&(q, k)| !(*not_src && k == c.src.card) && self.fits(f, &View { ctrl: q, ..self.card_view(k, q) }, me, u32::MAX)).collect();
+                    let mut all: Vec<(u8, CardId)> = of.iter().flat_map(|&q| self.pl[q as usize].gy.iter().map(move |&k| (q, k))).filter(|&(q, k)| !(*not_src && k == c.src.real && q == c.src.owner && self.lies_alone(&c.src, q)) && self.fits(f, &View { ctrl: q, ..self.card_view(k, q) }, me, u32::MAX)).collect();
                     all.sort_by(|a, b| self.card_worth(b.1).total_cmp(&self.card_worth(a.1)).then(a.cmp(b)));
                     all.dedup();
                     if !self.is_human(me) { all.truncate(6) }

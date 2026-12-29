@@ -768,7 +768,10 @@ class Lines:
         s, t, combat = p.take("ValidSource"), p.take("ValidTarget"), p.take("CombatDamage")
         if t in ("Card.Self", "Creature.Self") and not s and not combat: return [{"on": "damaged", "f": "this"}]
         if t in ("Creature.EquippedBy", "Creature.EnchantedBy") and not s and not combat: return [{"on": "damaged", "f": "bearer"}]
-        if combat == "True" and t in ("Player", "Opponent") and s and "Self" not in s: return [{"on": "hit_any", "f": self.filt(s)}]
+        if combat == "True" and t in ("Player", "Opponent") and s and "Self" not in s:
+            # (creatures that others control may hit their own opponents: you among them)
+            f = self.filt(s)
+            return [{"on": "hit_any", "f": f, **({"if": "not that_is_you"} if t == "Opponent" and any("you" not in x.split() for x in f.split(" | ")) else {})}]
         raise Refuse("trigger DamageDoneOnce", p.line)
     def t_SpellCast(self, p):
         v, who, no = p.take("ValidCard"), p.take("ValidActivatingPlayer"), p.take("ActivatorThisTurnCast")

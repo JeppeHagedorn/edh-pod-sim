@@ -167,7 +167,7 @@ impl Game {
                 }
             }
             Fx::Encore => {
-                let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.card) else { return };
+                let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.real) else { return };
                 let card = self.pl[me as usize].gy.remove(k);
                 self.pl[me as usize].gone.push(card);
                 for _ in self.opps(me) {

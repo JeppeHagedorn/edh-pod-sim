@@ -479,23 +479,23 @@ impl Game {
             }
             Fx::Tithe { life } => {
                 let v = c.it;
-                if v.token { return }
+                if v.real == NO_CARD { return }
                 let q = v.ctrl;
                 // the card, in its owner's graveyard; a commander of ours may stay there for this
-                let owner = std::iter::once(q).chain(0..self.pl.len() as u8).find(|&o| self.pl[o as usize].gy.contains(&v.card));
-                let cmd = owner.is_none() && v.commander && self.at_home(me).any(|x| x.1 == v.card);
+                let owner = std::iter::once(q).chain(0..self.pl.len() as u8).find(|&o| self.pl[o as usize].gy.contains(&v.real));
+                let cmd = owner.is_none() && v.commander && self.at_home(me).any(|x| x.1 == v.real);
                 if owner.is_none() && !cmd { return }
                 let owner = owner.unwrap_or(me);
                 let can = self.pl[q as usize].life > *life;
                 let back = |g: &mut Game| {
-                    if cmd { g.call_out(me, v.card); } else {
+                    if cmd { g.call_out(me, v.real); } else {
                         let gy = &mut g.pl[owner as usize].gy;
-                        let Some(k) = gy.iter().rposition(|&x| x == v.card) else { return };
+                        let Some(k) = gy.iter().rposition(|&x| x == v.real) else { return };
                         gy.remove(k);
                     }
-                    say!(g, "    {} returns under the control of {}", g.def(v.card).name, g.name(me));
+                    say!(g, "    {} returns under the control of {}", g.def(v.real).name, g.name(me));
                     g.place = if cmd { None } else { Some(Place::Graveyard) };
-                    let id = g.enter(v.card, owner, me, 0, false, false, None);
+                    let id = g.enter(v.real, owner, me, 0, false, false, None);
                     if let Some(i) = g.idx(id) { g.bf[i].finality = true }
                 };
                 let go = |g: &mut Game, k: usize| {
@@ -503,7 +503,7 @@ impl Game {
                     if (k == 1) == (q == me) { back(g) }
                 };
                 let show = |_: &Game, k: usize| Pick::Text(if k == 1 { format!("Pay {life} life") } else { "Don't pay".into() });
-                let title = self.titled(q, || format!("{} returns to the battlefield under {}'s control {} {life} life is paid", self.def(v.card).name, self.name(me), if q == me { "if" } else { "unless" }));
+                let title = self.titled(q, || format!("{} returns to the battlefield under {}'s control {} {life} life is paid", self.def(v.real).name, self.name(me), if q == me { "if" } else { "unless" }));
                 let k = if can { self.ask_each(q, &title, Some(c.src.card), 2, show, go) } else { 0 };
                 go(self, k);
             }

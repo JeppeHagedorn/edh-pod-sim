@@ -336,7 +336,7 @@ impl Game {
             Fx::RaiseLess { f } => {
                 let mut l = self.pl[me as usize].gy.clone();
                 // "another": not the one that died
-                if !c.it.token { if let Some(k) = l.iter().rposition(|&k| k == c.it.card) { l.remove(k); } }
+                if !c.it.token { if let Some(k) = l.iter().rposition(|&k| k == c.it.real) { l.remove(k); } }
                 l.retain(|&k| self.def(k).mv < c.it.mv && self.fits(f, &self.card_view(k, me), me, 0));
                 l.sort_by_key(|&k| (-self.def(k).mv, k));
                 l.dedup();

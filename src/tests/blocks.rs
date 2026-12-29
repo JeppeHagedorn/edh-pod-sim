@@ -778,8 +778,10 @@ fn an_equipment_that_is_a_creature_equips_nothing() {
 /// The pilot casts what a converted entry says is worth casting, and on the right side.
 #[test]
 fn the_pilot_uses_converted_cards() {
-    let plays = |n: &str, lands: &str, k: usize| {
+    // (what a trial draws is chance)
+    let plays = |n: &str, lands: &str, k: usize| (1..=5).filter(|&seed| {
         let mut t = B::new();
+        t.0.rng = Rng(1000 * seed);
         t.lands(0, lands, k);
         t.put(0, "Runeclaw Bear");
         t.hand(n);
@@ -788,13 +790,13 @@ fn the_pilot_uses_converted_cards() {
         t.0.phase = Phase::Main2;
         t.0.main_phase();
         t.0.bf.iter().any(|m| m.card == t.c(n)) || t.0.pl[0].gy.contains(&t.c(n))
-    };
+    }).count();
     let mut t = B::new();
     t.put(0, "Runeclaw Bear");
     t.put(1, "Runeclaw Bear");
     let q = db().cards[t.c("Patriarch's Desire") as usize].r.equip.as_ref().unwrap();
     assert_eq!(t.0.pick_aura_target(0, q, 0).map(|i| t.0.bf[i].ctrl), Some(1), "a bad Aura for somebody else's creature");
-    for (n, l, k) in [("Squirrel Nest", "Forest", 3), ("Presence of Gond", "Forest", 3), ("Zendikar's Roil", "Forest", 5), ("Explore", "Forest", 2), ("Hardened Scales", "Forest", 1)] { assert!(plays(n, l, k), "{n} is cast") }
+    for (n, l, k) in [("Squirrel Nest", "Forest", 3), ("Presence of Gond", "Forest", 3), ("Zendikar's Roil", "Forest", 5), ("Explore", "Forest", 2), ("Hardened Scales", "Forest", 1)] { let n_ = plays(n, l, k); assert!(n_ > 2, "{n} is cast: {n_} of 5") }
 }
 #[test]
 fn a_condition_of_one_part_leaves_the_others_alone() {

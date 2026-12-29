@@ -318,14 +318,15 @@ impl Game {
             }
             Fx::BlightN { n } => { let n = self.num(n, c); self.blight(me, n) }
             Fx::ReturnDead { mine, tapped, counters } => {
-                if c.it.token { return }
-                let Some(q) = (0..self.pl.len() as u8).map(|k| (c.it.ctrl + k) % self.pl.len() as u8).find(|&q| self.pl[q as usize].gy.contains(&c.it.card)) else { return };
-                let k = self.pl[q as usize].gy.iter().rposition(|&x| x == c.it.card).unwrap();
+                if c.it.real == NO_CARD { return }
+                let card = c.it.real;
+                let Some(q) = (0..self.pl.len() as u8).map(|k| (c.it.ctrl + k) % self.pl.len() as u8).find(|&q| self.pl[q as usize].gy.contains(&card)) else { return };
+                let k = self.pl[q as usize].gy.iter().rposition(|&x| x == card).unwrap();
                 self.pl[q as usize].gy.remove(k);
-                say!(self, "    {} returns to the battlefield", self.def(c.it.card).name);
+                say!(self, "    {} returns to the battlefield", self.def(card).name);
                 let p = if *mine { me } else { q };
                 self.place = Some(Place::Graveyard);
-                let id = self.enter(c.it.card, q, p, 0, *tapped, false, None);
+                let id = self.enter(card, q, p, 0, *tapped, false, None);
                 if let (true, Some(i)) = (*counters > 0, self.idx(id)) { self.add_counters(i, *counters) }
                 // --- blocks
                 if let Some(i) = self.idx(id) { c.it = self.view(i) }
@@ -482,10 +483,10 @@ impl Game {
             Fx::Reanimate => {
                 let gy = &self.pl[me as usize].gy;
                 let mut seen = vec![];
-                let mut skip = !c.it.token && c.it.id != 0;
+                let mut skip = c.it.id != 0;
                 let mut v: Vec<(f32, CardId)> = vec![];
                 for &k in gy.iter().rev() {
-                    if skip && k == c.it.card { skip = false; continue }
+                    if skip && k == c.it.real { skip = false; continue }
                     let d = self.def(k);
                     if d.types & CREATURE == 0 || seen.contains(&k) { continue }
                     seen.push(k);

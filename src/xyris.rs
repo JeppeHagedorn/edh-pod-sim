@@ -408,7 +408,7 @@ impl Game {
                 go(self, x);
             }
             Fx::ReturnHusk => {
-                let card = c.src.card;
+                let card = c.src.real;
                 let Some(q) = std::iter::once(me).chain(0..self.pl.len() as u8).find(|&q| self.pl[q as usize].gy.contains(&card)) else { return };
                 let k = self.pl[q as usize].gy.iter().rposition(|&x| x == card).unwrap();
                 self.pl[q as usize].gy.remove(k);
