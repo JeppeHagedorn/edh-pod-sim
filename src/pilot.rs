@@ -1973,7 +1973,7 @@ impl Game {
             if self.over { return }
             let a = if a == Action::Pass || !searches && (self.better_after_combat(p, a) || self.better_kept(p, a) || self.better_copied(p, a) || self.kept_for_attack(p, a)) { Action::Pass }
             else if !searches && self.attack_first(p, a) {
-                self.awaits = match a { Action::Cast(From::Hand(k), _) => Some(self.pl[p as usize].hand[k]), _ => None };
+                self.awaits = match a.cast() { Some((From::Hand(k), _)) => Some(self.pl[p as usize].hand[k]), _ => None };
                 if let Action::Ability(..) = a { self.awaits_use = Some(a) }
                 Action::Pass
             } else {
@@ -1987,7 +1987,7 @@ impl Game {
             let a = self.second_main(p, &r, a);
             let (later, lean) = if searches || a == Action::Pass { (false, false) } else { self.narrow_pays(p, a) };
             if later {
-                self.awaits = match a { Action::Cast(From::Hand(k), _) => Some(self.pl[p as usize].hand[k]), _ => None };
+                self.awaits = match a.cast() { Some((From::Hand(k), _)) => Some(self.pl[p as usize].hand[k]), _ => None };
                 return
             }
             if a == Action::Pass { return }
@@ -2122,7 +2122,7 @@ impl Game {
         fn takes(f: Option<&Fx>) -> bool {
             match f {
                 Some(Fx::As { fx, .. } | Fx::Watch { fx } | Fx::May { fx } | Fx::If { then: fx, .. }) => takes(fx.first()),
-                _ => matches!(f, Some(Fx::Remove { to: Sel::Target(_), .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::Wane { .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Aim { .. } | Fx::Choose { .. })),
+                _ => matches!(f, Some(Fx::Remove { to: Sel::Target(_), .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::Wane { .. } | Fx::BounceOwn { .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Aim { .. } | Fx::Choose { .. })),
             }
         }
         self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| takes(a.fx.first()))

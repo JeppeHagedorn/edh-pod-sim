@@ -465,3 +465,25 @@ fn a_planeswalker_waits_for_his_attack() {
     assert_eq!((t.life(1), t.life(2) + t.life(3), t.n(0, "Teferi, Time Raveler")), (40, 75, 1), "{:#?}", t.0.log);
     assert!(t.0.idx(id).is_none(), "{:#?}", t.0.log);
 }
+/// The same for an ability that returns one's own creature (that is, the one that is borrowed) to its owner's hand.
+#[test]
+fn a_return_waits_for_his_attack() {
+    let (mut t, id) = visited("brago", &["Plains", "Island"], 2);
+    t.0.pl[0].cmd_zone = false;
+    let k = t.put(0, "Dour Port-Mage", 1);
+    turn(&mut t);
+    assert_eq!((t.life(1), t.life(2) + t.life(3)), (40, 75), "{:#?}", t.0.log);
+    assert!(t.0.idx(id).is_none() && t.0.idx(k).is_some(), "{:#?}", t.0.log);
+}
+/// A spell whose target is chosen as it is cast is kept for after the attack like any other.
+#[test]
+fn what_waits_is_known_with_its_target() {
+    let (mut t, _) = visited("ivy", &["Island"], 3);
+    t.0.pl[0].cmd_zone = false;
+    t.hand(0, "Imprisoned in the Moon");
+    let c = *t.0.pl[0].hand.last().unwrap();
+    assert!(t.0.aims_first(0, false));
+    t.0.phase = Phase::Main1;
+    t.0.main_phase();
+    assert!(t.0.awaits == Some(c) && t.0.pl[0].hand.len() == 1, "{:#?}", t.0.log);
+}
