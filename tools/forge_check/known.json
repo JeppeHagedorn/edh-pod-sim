@@ -186,5 +186,16 @@
  "Battle Angels of Tyr": {"entry": "84d37164", "attack": "limit: myriad always makes its copies, a person isn't asked"},
  "Polygoyf": {"entry": "e9da2e67", "attack": "limit: myriad always makes its copies, a person isn't asked"},
  "Archaic's Agony": {"entry": "a26a0f2c", "cast": "limit: the mana of the test position has no colours that converge counts"},
- "Ghalta and Mavren": {"entry": "13b528e0", "attack": "limit: a token that enters attacking attacks the player that its source attacks"}
+ "Ghalta and Mavren": {"entry": "13b528e0", "attack": "limit: a token that enters attacking attacks the player that its source attacks"},
+ "Bloom Hulk": {"entry": "d6741d72", "cast": "limit: proliferate asks nobody"},
+ "Storvald, Frost Giant Jarl": {"entry": "c5e3d4d6", "attack": "limit: only in the search of one side, which is by chance"},
+ "Eriette's Tempting Apple": {"entry": "aa2efbc0", "cast": "limit: your own permanents aren't offered"},
+ "Spreading Insurrection": {"entry": "69cdeb7f", "after": "limit: your own permanents aren't offered"},
+ "Infuse with the Elements": {"entry": "4d8b125d", "cast": "limit: the mana of the test position has no colours that converge counts"},
+ "Grateful Apparition": {"entry": "52b67521", "attack": "limit: proliferate asks nobody"},
+ "Arcade Cabinet": {"entry": "94fb6175", "cast": "limit: only in the search of one side, which is by chance"},
+ "Subtle Strike": {"entry": "9f88b4f0", "cast": "limit: only in the search of one side, which is by chance"},
+ "Hero of Bladehold": {"entry": "a3bb88f6", "attack": "limit: tokens that enter attacking attack the player their source attacks, and come before battle cry"},
+ "Kuldotha Forgemaster": {"entry": "c6d68645", "use": "limit: a permanent isn't sacrificed to its own ability"},
+ "Dead Drop": {"entry": "795f478e", "cast": "limit: delve uses as many cards as it can"}
 }

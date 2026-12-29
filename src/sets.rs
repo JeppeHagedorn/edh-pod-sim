@@ -99,6 +99,14 @@ impl Game {
             && (!k.toxic || d.r.toxic > 0)
             && k.historic.is_none_or(|x| x == (v.types & ARTIFACT != 0 || v.legendary || v.subs & self.db.sub_bit("Saga") != 0 || d.kind_of("Saga")))
     }
+    /// How many cards like that lie in q's graveyard. "Another": the source's own card isn't counted if it lies there, anything else is another one.
+    pub(super) fn lying(&self, f: &Filter, q: u8, c: &Ctx) -> i32 {
+        let other = f.0.iter().any(|f| f.other);
+        let of = |k: CardId| self.fits(f, &self.plain_view(k, q), c.ctrl, if other { u32::MAX } else { 0 });
+        let gy = &self.pl[q as usize].gy;
+        let own = other && self.idx(c.src.id).is_none() && gy.contains(&c.src.card) && of(c.src.card);
+        gy.iter().filter(|&&k| of(k)).count() as i32 - own as i32
+    }
     pub(super) fn apply_sets(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
         match fx {

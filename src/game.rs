@@ -1478,7 +1478,7 @@ impl Game {
             Num::X => c.x,
             Num::Count(f) => self.count(f, c.ctrl, c.src.id)
                 - c.used.iter().filter(|&&u| self.idx(u).map_or(false, |i| (c.src.id != u && c.x == 0 || c.n == BEFORE) && c.counting && self.fits_at(f, i, c.ctrl, c.src.id))).count() as i32,
-            Num::GyCount(f) => self.pl[c.ctrl as usize].gy.iter().filter(|&&k| self.fits(f, &self.plain_view(k, c.ctrl), c.ctrl, 0)).count() as i32,
+            Num::GyCount(f) => self.lying(f, c.ctrl, c),
             Num::MaxPower => self.bf.iter().filter(|m| m.ctrl == c.ctrl && m.types & CREATURE != 0).map(|m| m.p).max().unwrap_or(0).max(0),
             // (a removal found no target: there is no "it")
             Num::ItPower | Num::ItTough | Num::ItMv if c.used.last() == Some(&MISSED) => 0,
@@ -1508,8 +1508,8 @@ impl Game {
             }
             // --- sai
             // --- gisa
-            Num::AllGyCount(f) => (0..self.pl.len() as u8).map(|q| self.pl[q as usize].gy.iter().filter(|&&k| self.fits(f, &self.plain_view(k, q), c.ctrl, 0)).count() as i32).sum(),
-            Num::OppGyCount(f) => self.opps(c.ctrl).iter().map(|&q| self.pl[q as usize].gy.iter().filter(|&&k| self.fits(f, &self.plain_view(k, q), c.ctrl, 0)).count() as i32).sum(),
+            Num::AllGyCount(f) => (0..self.pl.len() as u8).map(|q| self.lying(f, q, c)).sum(),
+            Num::OppGyCount(f) => self.opps(c.ctrl).iter().map(|&q| self.lying(f, q, c)).sum(),
             Num::DevotionBlack => self.bf.iter().filter(|m| m.ctrl == c.ctrl).map(|m| self.def(m.card).cost.c[2] as i32).sum(),
             Num::NonbasicDiscount => {
                 let basic = |m: &Perm| self.def(m.card).types & BASIC != 0;

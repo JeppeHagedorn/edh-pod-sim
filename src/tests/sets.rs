@@ -1,6 +1,7 @@
 //! Tests of src/sets.rs, on cards as the converter writes them: `B` of blocks.rs sets up the table.
 use super::blocks::B;
 use crate::db::*;
+use crate::game::*;
 
 // ---- the tests
 /// What was sacrificed for the cost, as it last was: with its counters.
@@ -261,4 +262,22 @@ fn the_card_that_was_exiled() {
         t.act(e, 0, 0);
         assert_eq!((t.tokens(0, "Pest"), t.0.pl[1].gy.len()), (new, 0));
     }
+}
+/// (another target creature card from your graveyard): any card there is another one than a permanent, but not the card itself once it lies there.
+#[test]
+fn another_card_in_the_graveyard() {
+    let mut t = B::new();
+    let h = t.put(0, "Corpse Hauler");
+    t.lands(0, "Swamp", 3);
+    assert!(!t.0.legal(0, Action::Ability(h, 0, 0)), "nothing to return");
+    t.grave(0, "Grizzly Bears");
+    t.act(h, 0, 0);
+    assert_eq!((t.cards(), t.0.pl[0].gy.len()), (1, 1));
+    let mut t = B::new();
+    t.lands(0, "Swamp", 5);
+    t.grave(0, "Bonebind Orator");
+    let use_it = |t: &B| t.0.actions_of(0, false, true).into_iter().any(|a| !matches!(a, Action::Land(_) | Action::Pass));
+    assert!(!use_it(&t), "only itself");
+    t.grave(0, "Grizzly Bears");
+    assert!(use_it(&t));
 }
