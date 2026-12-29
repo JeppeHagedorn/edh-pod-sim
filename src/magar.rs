@@ -348,14 +348,14 @@ impl Game {
                     for m in self.bf.iter_mut().filter(mine) { m.tkw |= DOUBLE }
                 }
                 if k != 0 {
-                    for m in self.bf.iter_mut().filter(mine) { m.tapped = false }
+                    for m in self.bf.iter_mut().filter(mine) { m.wake() }
                     self.more_combat();
                 }
             }
             Fx::Rouse => {
                 let all = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].types & CREATURE != 0 && g.targetable(i, me)).collect::<Vec<_>>();
                 let Some(i) = self.choose_perm(me, "Untap which creature?", Some(c.src.card), false, all, |g| g.best_rouse(me)) else { return };
-                self.bf[i].tapped = false;
+                self.bf[i].wake();
                 say!(self, "    untaps {}", self.def(self.bf[i].card).name);
                 self.more_combat();
             }

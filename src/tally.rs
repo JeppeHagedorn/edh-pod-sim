@@ -1,4 +1,532 @@
-//! Counters of every kind, costs in parts, mana: a list of kind -> number beside `counters` and `charge`, only made when it is used.
-//! Empty as yet: the place for step 4 of the plan in CLAUDE.md ("Covering more cards"). A child module of game.rs. Its variants of `Fx`, `Num`, `Cond` and `Ev`,
-//! its fields and its arms go to the lines marked `// --- tally` in db.rs and game.rs, one arm for all of its effects (`=> self.apply_tally(fx, c)`), and
-//! what has to be looked for goes by `Any::tally`: old tables never get here. Tests: src/tests/tally.rs; converter: the class in tools/forge_costs.py.
+//! Counters of every kind, costs in parts, mana. Step 4 of the plan in CLAUDE.md ("Covering more cards"). A child module of game.rs. Its variants of `Fx`, `Num`, `Cond`
+//! and `Ev`, its fields and its arms stand at the lines marked `// --- tally` in db.rs and game.rs, one arm for all of its effects (`=> self.apply_tally(fx, c)`); what
+//! has to be looked for goes by `Any::tally`. Tests: src/tests/tally.rs; converter: the class in tools/forge_costs.py.
+//!
+//! Counters: those with a meaning in the rules have a field of their own in `Perm` (`counters`, `stun`, `shields`, `ckw`...), the one kind that a card's text is about is
+//! `Perm::charge` (`Card::kind` says what it is called, loyalty and lore are there too), and all others lie in `Perm::marks`, a list that is empty as long as nobody
+//! puts any there. Whoever asks for a kind asks `kind_on`, whoever puts some `put_kind`, whoever takes some `take_kind`: these know where each kind is.
+//! Costs: an `Act` is the list of what is to be paid, for abilities, spells (`Rules::price`), "you may pay" (`Fx::Pays`) and "unless" (`Fx::Unless`).
+use super::*;
+use crate::db::{Counted, Unmark};
+use crate::say;
+
+pub(crate) const PLUS: Counted = Counted("+1/+1");
+pub(crate) const MINUS: Counted = Counted("-1/-1");
+/// What a permanent was like when it left: its id, its counters.
+pub(crate) type Marked = (u32, Vec<(Counted, i32)>);
+
+/// A keyword counter (none: another kind).
+fn keyword_bits(s: &str) -> u64 { crate::db::keyword(s).unwrap_or(0) }
+/// Would its controller rather not have it there?
+fn burden(k: Counted) -> bool { matches!(k.0, "-1/-1" | "stun" | "finality" | "age") }
+
+impl Game {
+    // ---- counters
+    /// What the counters are called that `charge` counts on this permanent.
+    fn own_kind(&self, m: &Perm) -> Counted {
+        let d = self.def(m.card);
+        if m.types & PLANESWALKER != 0 { Counted("loyalty") } else if !d.r.chapters.is_empty() { Counted("lore") } else { d.kind.unwrap_or(Counted("charge")) }
+    }
+    /// All counters on it, kind by kind.
+    pub(crate) fn kinds_on(&self, m: &Perm) -> Vec<(Counted, i32)> {
+        let mut out = vec![(PLUS, m.counters.max(0) + m.pairs), (MINUS, (-m.counters).max(0) + m.pairs), (self.own_kind(m), m.charge), (Counted("stun"), m.stun), (Counted("shield"), m.shields),
+            (Counted("finality"), m.finality as i32), (Counted("age"), m.age), (Counted("cell"), m.cells)];
+        out.extend((0..64).filter(|k| m.ckw >> k & 1 == 1).map(|k| (Counted::of(crate::db::keyword_name(1 << k)), 1)));
+        out.extend(m.marks.iter().copied());
+        out.retain(|x| x.1 > 0);
+        out
+    }
+    /// The same for something that may have left: as it last was.
+    fn kinds_of_it(&self, v: &View) -> Vec<(Counted, i32)> {
+        if let Some(i) = self.idx(v.id) { return self.kinds_on(&self.bf[i]) }
+        if let Some(x) = self.was_marked.iter().rev().find(|x| x.0 == v.id && v.id != 0) { return x.1.clone() }
+        let mut out = vec![(PLUS, v.counters.max(0) + v.pairs), (MINUS, (-v.counters).max(0) + v.pairs), (self.def(v.card).kind.unwrap_or(Counted("charge")), v.charge)];
+        out.retain(|x| x.1 > 0);
+        out
+    }
+    pub(crate) fn kind_on(&self, m: &Perm, k: Counted) -> i32 {
+        match k.0 {
+            "+1/+1" => m.counters.max(0) + m.pairs, "-1/-1" => (-m.counters).max(0) + m.pairs, "stun" => m.stun, "shield" => m.shields, "finality" => m.finality as i32, "age" => m.age, "cell" => m.cells,
+            _ => {
+                let kw = keyword_bits(k.0);
+                if kw != 0 { (m.ckw & kw != 0) as i32 } else { m.marks.iter().filter(|x| x.0 == k).map(|x| x.1).sum::<i32>() + if self.own_kind(m) == k { m.charge.max(0) } else { 0 } }
+            }
+        }
+    }
+    /// n counters of this kind are put on permanent i by `by`.
+    pub(crate) fn put_kind(&mut self, i: usize, k: Counted, n: i32, by: u8) {
+        if n <= 0 { return }
+        match k.0 {
+            "+1/+1" => self.add_counters(i, n),
+            "-1/-1" => self.put_minus(i, n, by),
+            "stun" => self.bf[i].stun += n,
+            "shield" => self.bf[i].shields += n,
+            "finality" => self.bf[i].finality = true,
+            "age" => self.bf[i].age += n,
+            "cell" => self.bf[i].cells += n,
+            "loyalty" if self.bf[i].types & PLANESWALKER != 0 => self.bf[i].charge += n,
+            "lore" if !self.def(self.bf[i].card).r.chapters.is_empty() => {
+                let id = self.bf[i].id;
+                for _ in 0..n { if let Some(i) = self.idx(id) { self.bf[i].charge += 1; self.chapter(id) } }
+            }
+            _ => {
+                let kw = keyword_bits(k.0);
+                if kw != 0 { self.bf[i].ckw |= kw } else if self.own_kind(&self.bf[i]) == k { self.add_charge(i, n) } else {
+                    let m = &mut self.bf[i];
+                    match m.marks.iter_mut().find(|x| x.0 == k) { Some(x) => x.1 += n, None => m.marks.push((k, n)) }
+                }
+            }
+        }
+    }
+    /// Up to n counters of this kind come off permanent i. How many did?
+    pub(crate) fn take_kind(&mut self, i: usize, k: Counted, n: i32) -> i32 {
+        let n = n.min(self.kind_on(&self.bf[i], k)).max(0);
+        if n == 0 { return 0 }
+        let own = self.own_kind(&self.bf[i]) == k;
+        let m = &mut self.bf[i];
+        // (both kinds lie on it until the next state-based action: `pairs`)
+        let mut off = |up: i32| { let free = (m.counters * up).max(0).min(n); m.pairs -= n - free; m.counters -= up * n };
+        match k.0 {
+            "+1/+1" => off(1), "-1/-1" => off(-1), "stun" => m.stun -= n, "shield" => m.shields -= n, "finality" => m.finality = false, "age" => m.age -= n, "cell" => m.cells -= n,
+            _ => {
+                let kw = keyword_bits(k.0);
+                if kw != 0 { m.ckw &= !kw } else if own { m.charge -= n } else if let Some(x) = m.marks.iter_mut().find(|x| x.0 == k) { x.1 -= n; m.marks.retain(|x| x.1 > 0) }
+            }
+        }
+        n
+    }
+    /// It leaves: what lay on it, for whoever asks later.
+    pub(super) fn marked_as_it_left(&mut self, m: &Perm) {
+        let of = self.kinds_on(m);
+        if of.is_empty() { return }
+        if self.was_marked.len() > 40 { self.was_marked.drain(..20); }
+        self.was_marked.push((m.id, of));
+    }
+    /// "with a slime counter on it" (`More::tallied`).
+    pub(super) fn fits_tally(&self, of: &[(Counted, i32, i32)], v: &View) -> bool {
+        of.iter().all(|&(k, lo, hi)| {
+            let n = self.idx(v.id).map_or_else(|| self.kinds_of_it(v).iter().filter(|x| x.0 == k).map(|x| x.1).sum(), |i| self.kind_on(&self.bf[i], k));
+            (lo..=hi).contains(&n)
+        })
+    }
+    pub(super) fn num_tally(&self, n: &Num, c: &Ctx) -> i32 {
+        let of = |v: &View, k: Counted| self.kinds_of_it(v).iter().filter(|x| x.0 == k).map(|x| x.1).sum();
+        match n {
+            Num::SrcMark(k) => of(&c.src, *k),
+            Num::ItMark(k) => of(&c.it, *k),
+            Num::MarksOn(plus, f) => (0..self.bf.len()).filter(|&i| self.fits_at(f, i, c.ctrl, c.src.id))
+                .map(|i| if *plus { self.kind_on(&self.bf[i], PLUS) } else { self.kinds_on(&self.bf[i]).iter().map(|x| x.1).sum() }).sum(),
+            _ => unreachable!(),
+        }
+    }
+    /// The counter of i that `by` takes off first: from what is its own a burden, from others what helps them. None: better none at all.
+    fn first_off(&self, i: usize, by: u8, up_to: bool) -> Option<Counted> {
+        let m = &self.bf[i];
+        let of = self.kinds_on(m);
+        let mine = m.ctrl == by;
+        let rank = |k: Counted| match k.0 { "+1/+1" | "loyalty" => 0, "shield" => 1, _ if keyword_bits(k.0) != 0 => 2, _ => 3 };
+        let good = of.iter().filter(|x| burden(x.0) == mine).map(|x| x.0).min_by_key(|&k| rank(k));
+        good.or_else(|| if up_to { None } else { of.iter().map(|x| x.0).max_by_key(|&k| rank(k)) })
+    }
+    // ---- costs
+    /// Permanents of p that this cost can take a counter from, those first that lose least by it.
+    fn unmarkable(&self, p: u8, u: &Unmark, id: u32) -> Vec<u32> {
+        let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.fits_at(&u.f, i, p, id)).filter_map(|i| {
+            let m = &self.bf[i];
+            let of = self.kinds_on(m);
+            let worst = |k: Counted| if burden(k) { -5.0 } else { match k.0 {
+                "+1/+1" => if m.types & CREATURE != 0 && m.t <= 1 { 50.0 } else { 1.0 },
+                "loyalty" => if m.charge <= 1 { 50.0 } else { 3.0 }, "lore" => 0.1, "shield" => 1.5, _ if keyword_bits(k.0) != 0 => 1.2, _ => 0.7f32 } };
+            let v = match u.kind { Some(k) => of.iter().find(|x| x.0 == k).map(|x| worst(x.0)), None => of.iter().map(|x| worst(x.0)).min_by(|a, b| a.total_cmp(b)) }?;
+            Some((v, m.id))
+        }).collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.into_iter().map(|x| x.1).collect()
+    }
+    /// Can the parts of this cost that only this file knows be paid? (`Game::can_use` asks.)
+    pub(super) fn can_tally(&self, p: u8, a: &Act, v: &View, x: i32) -> bool {
+        (!a.some_x || x >= 1) && self.pl[p as usize].library.len() as i32 >= a.mill
+            && (a.blight == 0 || self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0))
+            && a.unmark.as_ref().is_none_or(|u| {
+                let all: i32 = self.unmarkable(p, u, v.id).into_iter().filter_map(|id| self.idx(id)).map(|i| { let m = &self.bf[i]; match u.kind { Some(k) => self.kind_on(m, k), None => self.kinds_on(m).iter().map(|x| x.1).sum() } }).sum();
+                all >= self.num(&u.n, &self.ctx(p, *v))
+            })
+            && a.also.as_ref().is_none_or(|b| self.can_meet(p, b, v))
+    }
+    pub(super) fn pay_tally(&mut self, p: u8, a: &Act, v: View, c: &mut Ctx) {
+        if let Some(u) = &a.unmark {
+            for _ in 0..self.num(&u.n, c) {
+                let i = self.choose_perm(p, "Remove a counter from which #?", Some(v.card), false, |g| g.unmarkable(p, u, v.id).into_iter().filter_map(|id| g.idx(id)).collect(), |g| g.unmarkable(p, u, v.id).first().and_then(|&id| g.idx(id)));
+                let Some(i) = i else { break };
+                match u.kind { Some(k) => { say!(self, "    a {} counter off {}", k.0, self.def(self.bf[i].card).name); self.take_kind(i, k, 1); } None => self.uncount(p, i) }
+            }
+            self.refresh();
+        }
+        if a.wither > 0 { if let Some(i) = self.idx(v.id) { self.put_minus(i, a.wither, p) } }
+        if a.mill > 0 { self.mill(p, a.mill) }
+        if a.blight > 0 { self.blight(p, a.blight) }
+        if let Some(b) = &a.also { self.meet(p, b, v, c); }
+    }
+    pub(super) fn mill(&mut self, p: u8, n: i32) { for _ in 0..n { if let Some(k) = self.pop_top(p) { say!(self, "    mills {}", self.def(k).name); self.to_gy(p, k) } } }
+    /// What p would sacrifice for a price without being asked: never what the mana for it comes from.
+    fn price_fodder(&self, p: u8, a: &Act, f: &FNum, id: u32) -> Vec<u32> {
+        let mut v = self.fodder_of(p, a, f, id);
+        // ("sacrifice a creature", in what follows as it dies or enters: itself as well, but last)
+        if let Some(i) = self.idx(id) { if self.bf[i].ctrl == p && self.fits_at(&f.f, i, p, id) && self.sacrificable(i) && !f.f.0.iter().any(|f| f.other) { v.push(id) } }
+        if a.cost.mv() > 0 { v.retain(|&k| self.idx(k).is_some_and(|i| !self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac))) }
+        v
+    }
+    /// Can p pay all of this now? The source is v: "sacrifice this", "exile this card from your graveyard", counters from it.
+    pub(crate) fn can_meet(&self, p: u8, a: &Act, v: &View) -> bool {
+        let i = self.idx(v.id);
+        let own = |ok: &dyn Fn(usize) -> bool| i.is_some_and(|i| self.bf[i].ctrl == p && ok(i));
+        // (what is sacrificed isn't chosen by the engine's X here: it is asked for below)
+        let rest = Act { sac_f: None, ..a.clone() };
+        self.can_use(p, &rest, *v, 0) && self.pl[p as usize].library.len() as i32 >= a.draw
+            && (!a.sac || own(&|i| self.sacrificable(i))) && (!a.bounce || own(&|_| true)) && (!a.tap || own(&|i| !self.bf[i].tapped))
+            && (a.charge == 0 || own(&|i| self.bf[i].charge >= a.charge)) && (a.minus == 0 || own(&|i| -self.bf[i].counters >= a.minus))
+            && (!a.exile_self || i.is_some() || v.real != NO_CARD && self.pl[v.owner as usize].gy.contains(&v.real))
+            && a.sac_f.as_ref().is_none_or(|f| self.price_fodder(p, a, f, v.id).len() as i32 >= self.num(&f.n, &self.ctx(p, *v)))
+            && self.can_pay(p, &self.act_cost(p, a, *v, 0), None, 0)
+    }
+    /// Pays it (`can_meet` says whether it can be). What was sacrificed is "it".
+    pub(crate) fn meet(&mut self, p: u8, a: &Act, v: View, c: &mut Ctx) -> bool {
+        let cost = self.act_cost(p, a, v, 0);
+        if cost.mv() > 0 || cost.e > 0 { self.pay(p, &cost, None, 0); }
+        if let Some(i) = self.idx(v.id) {
+            let m = &mut self.bf[i];
+            m.tapped |= a.tap; m.charge -= a.charge; m.counters += a.minus; m.counters -= a.plus;
+        }
+        self.pay_extra(p, &Act { sac_f: None, ..a.clone() }, v, 0, c);
+        if a.draw > 0 { self.draw(p, a.draw) }
+        if let Some(f) = &a.sac_f {
+            let n = self.num(&f.n, c).max(0) as usize;
+            let of = |g: &Game| g.price_fodder(p, a, f, v.id);
+            let title = if a.sac_bounce { "Return which # to hand?" } else if a.sac_exile { "Exile which #?" } else { "Sacrifice which #?" };
+            let ids = self.choose_perms(p, title, Some(v.card), of, n, n, |g| of(g).into_iter().take(n).collect());
+            for &id in &ids { if let Some(i) = self.idx(id) { c.it = self.view(i); say!(self, "    {} {}", if a.sac_bounce { "returns" } else if a.sac_exile { "exiles" } else { "sacrifices" }, self.def(self.bf[i].card).name) } }
+            if self.any.sets { self.moved = ids.iter().filter_map(|&id| self.idx(id)).map(|i| self.view(i)).collect() }
+            self.leave_together(&ids, if a.sac_bounce { How::Bounce } else if a.sac_exile { How::Exile } else { How::Sacrifice });
+        }
+        if a.bounce { if let Some(i) = self.idx(v.id) { self.leave(i, How::Bounce) } }
+        if a.sac { if let Some(i) = self.idx(v.id) { say!(self, "    sacrifices {}", self.def(v.card).name); self.leave(i, How::Sacrifice) } }
+        if a.exile_self {
+            if let Some(i) = self.idx(v.id) { self.leave(i, How::Exile) } else if let Some(k) = self.pl[v.owner as usize].gy.iter().rposition(|&x| x == v.real) {
+                self.pl[v.owner as usize].gy.remove(k);
+                self.pl[v.owner as usize].gone.push(v.real);
+                say!(self, "    exiles {} from the graveyard", self.def(v.real).name);
+                self.hoarded(v.owner);
+            }
+        }
+        true
+    }
+    /// The price of `Fx::Pays`; with `keep` "it" stays what it was, not what is sacrificed.
+    pub(crate) fn meets(&mut self, p: u8, a: &Act, keep: bool, c: &mut Ctx) -> bool {
+        let it = c.it;
+        let done = self.meet(p, a, c.src, c);
+        if keep { c.it = it }
+        done
+    }
+    /// The price in words, for a person.
+    fn price_words(&self, a: &Act) -> String {
+        let mut v = vec![];
+        let n = |n: &Num| match n { Num::Lit(1) => "one".to_string(), Num::Lit(n) => n.to_string(), _ => "some".into() };
+        if a.cost.mv() > 0 || a.cost.e > 0 { v.push(format!("pay {}", cost_text(&a.cost))) }
+        if a.life > 0 { v.push(format!("pay {} life", a.life)) }
+        if a.life_by.is_some() { v.push("pay that much life".into()) }
+        if a.discard > 0 { v.push(if a.discard == 1 { "discard a card".into() } else { format!("discard {} cards", a.discard) }) }
+        if a.pitch.is_some() { v.push("discard a card of that kind".into()) }
+        if a.draw > 0 { v.push(if a.draw == 1 { "draw a card".into() } else { format!("draw {} cards", a.draw) }) }
+        if let Some(f) = &a.sac_f { v.push(format!("{} {} of what the card says", if a.sac_bounce { "return" } else if a.sac_exile { "exile" } else { "sacrifice" }, n(&f.n))) }
+        if let Some(f) = &a.tap_f { v.push(format!("tap {} of what the card says", n(&f.n))) }
+        if let Some(f) = &a.gy_exile { v.push(format!("exile {} from your graveyard", n(&f.n))) }
+        if a.sac { v.push("sacrifice it".into()) }
+        if a.exile_self { v.push("exile it".into()) }
+        if a.bounce { v.push("return it to hand".into()) }
+        if a.mill > 0 { v.push(format!("mill {}", a.mill)) }
+        if a.plus > 0 || a.charge > 0 || a.unmark.is_some() || a.plus_f.is_some() || a.any_counter { v.push("remove counters".into()) }
+        if v.is_empty() { "pay".into() } else { v.join(" and ") }
+    }
+    /// Power-up: in the turn it entered it costs less by the permanent's own mana cost, colour by colour (117.7c: what is left over of a colour comes off the generic mana).
+    pub(crate) fn newly(&self, v: &View, mut k: Cost) -> Cost {
+        let Some(i) = self.idx(v.id).filter(|&i| self.bf[i].born == self.turn) else { return k };
+        let own = self.def(self.bf[i].card).cost;
+        let mut g = own.g as i32;
+        // (a hybrid symbol stands for either of its halves, on both sides)
+        let both = if k.h.0 == own.h.0 { k.h.1.min(own.h.1) } else { 0 };
+        k.h.1 -= both;
+        let mut mine = own.h.1 - both;
+        for c in 0..5 {
+            let n = k.c[c].min(own.c[c]);
+            k.c[c] -= n;
+            let half = |h: u8, a: u8, b: u8| if h >> c & 1 == 1 { a.min(b) } else { 0 };
+            let (a, b) = (half(own.h.0, mine, k.c[c]), half(k.h.0, k.h.1, own.c[c] - n));
+            (mine, k.c[c], k.h.1) = (mine - a, k.c[c] - a, k.h.1 - b);
+            g += (own.c[c] - n - b) as i32;
+        }
+        g += mine as i32;
+        k.g = (k.g as i32 - g).max(0) as u8;
+        k
+    }
+    /// (mana) So much less do abilities of this permanent cost.
+    pub(super) fn thrift(&self, v: &View, mut k: Cost) -> Cost {
+        let Some(i) = self.idx(v.id) else { return k };
+        let less: i32 = self.bf.iter().filter(|m| !m.blank).filter_map(|m| self.def(m.card).r.thrift.as_ref().map(|t| (m, t)))
+            .filter(|(m, t)| self.fits_at(&t.f, i, m.ctrl, m.id)).map(|(m, t)| self.num(&t.n, &self.ctx(m.ctrl, *v))).sum();
+        // ("this effect can't reduce the mana in that cost to less than one mana")
+        let rest = k.mv() - k.g as i32;
+        if less > 0 && k.g > 0 { k.g = (k.g as i32 - less).max((rest == 0) as i32) as u8 }
+        k
+    }
+    /// Devour: what p gives as it enters, and how many counters that makes. The pilot gives what is worth less than the counters.
+    pub(super) fn devours(&mut self, p: u8, card: CardId, f: &FNum, bare: bool) -> i32 {
+        let n = self.num(&f.n, &self.ctx(p, self.card_view(card, p)));
+        let of = self.victims(p, &f.f);
+        if of.is_empty() || n <= 0 { return 0 }
+        // (counters alone are worth little: more for a card that counts them)
+        let few = if self.def(card).text.contains("for each +1/+1 counter on") || self.def(card).text.contains("number of +1/+1 counters on") { 1.0 } else { 0.4 };
+        let hint = |g: &Game| {
+            let mut v: Vec<u32> = of.iter().copied().filter(|&id| g.idx(id).is_some_and(|i| g.perm_value(i) + g.kin_loss(i) < few * n as f32)).collect();
+            // (a 0/0 has to eat something)
+            if v.is_empty() && bare { v.extend(of.first()) }
+            v
+        };
+        let ids = self.choose_perms(p, "Sacrifice which? It gets counters for each", Some(card), |_| of.clone(), 0, of.len(), hint);
+        for &id in &ids { if let Some(i) = self.idx(id) { say!(self, "    {} devours {}", self.def(card).name, self.def(self.bf[i].card).name) } }
+        self.leave_together(&ids, How::Sacrifice);
+        ids.len() as i32 * n
+    }
+    /// A land that was made a creature for good comes back when it dies or is exiled.
+    pub(super) fn comes_back(&mut self, m: &Perm, card: CardId, how: How) -> bool {
+        if !m.rooted || self.def(card).token || m.copy || m.myriad || self.is_commander(m) || !matches!(how, How::Destroy | How::Sacrifice | How::Exile) { return false }
+        say!(self, "    {} returns", self.def(card).name);
+        self.place = Some(if how == How::Exile { Place::Exile } else { Place::Graveyard });
+        self.enter(card, m.owner, m.ctrl, 0, true, false, None);
+        self.refresh();
+        true
+    }
+    /// Counters go from permanent a to permanent b (`Fx::Carry`).
+    fn carry(&mut self, a: u32, b: u32, kind: Option<&Counted>, n: Option<&Num>, all: bool, c: &Ctx) {
+        let (me, about) = (c.ctrl, Some(c.src.card));
+        let (Some(i), Some(_)) = (self.idx(a), self.idx(b)) else { return };
+        if a == b { return }
+        let mut of = self.kinds_on(&self.bf[i]);
+        if let Some(k) = kind { of.retain(|x| x.0 == *k) }
+        if of.is_empty() { return }
+        let mv = |g: &mut Game, k: Counted, n: i32| { let Some(i) = g.idx(a) else { return }; let n = g.take_kind(i, k, n); g.refresh(); if let Some(j) = g.idx(b) { g.put_kind(j, k, n, me) } };
+        if all { for (k, n) in of { mv(self, k, n) } return self.refresh() }
+        if let Some(n) = n {
+            for _ in 0..self.num(n, c) {
+                let Some(i) = self.idx(a) else { break };
+                let now: Vec<Counted> = self.kinds_on(&self.bf[i]).into_iter().map(|x| x.0).filter(|k| kind.is_none_or(|x| x == k)).collect();
+                if now.is_empty() { break }
+                let k = self.ask_each(me, "Move which counter?", about, now.len(), |_, k| Pick::Text(format!("a {} counter", now[k].0)), |g, k| mv(g, now[k], 1));
+                mv(self, now[k], 1);
+            }
+            return self.refresh();
+        }
+        // (any number: none, half or all of each kind; a person says how many)
+        for (kind, have) in of {
+            let ways: Vec<i32> = if self.is_human(me) { (0..=have).collect() } else { let mut v = vec![0, have / 2, have]; v.dedup(); v };
+            let k = self.ask_each(me, &format!("Move how many {} counters?", kind.0), about, ways.len(), |_, k| Pick::Text(ways[k].to_string()), |g, k| mv(g, kind, ways[k]));
+            mv(self, kind, ways[k]);
+        }
+        self.refresh();
+    }
+    /// The two permanents of `Fx::Carry`; a filter stands for one that is chosen here: from where the counters do least, to where they do most.
+    fn both_ends(&mut self, from: &Sel, to: &Sel, kind: Option<&Counted>, c: &Ctx) -> (Option<u32>, Option<u32>) {
+        let me = c.ctrl;
+        let end = |g: &mut Game, s: &Sel, not: Option<u32>, give: bool| -> Option<u32> {
+            let Sel::Target(f) = s else { return g.sel_perms(s, c).first().copied() };
+            let of = |g: &Game| (0..g.bf.len()).filter(|&i| Some(g.bf[i].id) != not && g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
+            let has = |g: &Game, i: usize| match kind { Some(k) => g.kind_on(&g.bf[i], *k), None => g.kinds_on(&g.bf[i]).iter().filter(|x| !burden(x.0)).map(|x| x.1).sum::<i32>() };
+            let hint = |g: &Game| {
+                let all = of(g);
+                if give { all.iter().copied().filter(|&i| has(g, i) > 0).max_by(|&a, &b| { let v = |i: usize| if g.bf[i].ctrl != me { 5.0 } else { 0.0 } - g.perm_value(i) + has(g, i) as f32; v(a).total_cmp(&v(b)) }).or(all.first().copied()) }
+                else { all.into_iter().filter(|&i| g.bf[i].ctrl == me).max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b))) }
+            };
+            let i = g.choose_perm(me, if give { "Move counters from which #?" } else { "Move them onto which #?" }, Some(c.src.card), false, of, hint)?;
+            g.targeted(i, me).map(|i| g.bf[i].id)
+        };
+        let a = end(self, from, match to { Sel::It => Some(c.it.id), _ => None }, true);
+        if a.is_none() { return (None, None) }
+        let b = end(self, to, a, false);
+        (a, b)
+    }
+    // ---- effects
+    pub(super) fn apply_tally(&mut self, fx: &'static Fx, c: &mut Ctx) {
+        let me = c.ctrl;
+        let about = Some(c.src.card);
+        match fx {
+            Fx::Put { kind, n, to } => {
+                let n = self.num(n, c);
+                if n <= 0 { return }
+                for id in self.sel_perms(to, c) {
+                    let Some(i) = self.idx(id) else { continue };
+                    say!(self, "    {n} {} on {} ({})", kind.0, self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+                    self.put_kind(i, *kind, n, me);
+                }
+                self.refresh();
+            }
+            Fx::Heir { f, it, plus, may, free } => {
+                let mut of = self.kinds_of_it(if *it { &c.it } else { &c.src });
+                if *plus { of.retain(|x| x.0 == PLUS) }
+                self.no_aim = *free;
+                let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id)).map(|i| (if self.bf[i].ctrl == me { self.perm_value(i) } else { -self.perm_value(i) }, self.bf[i].id)).collect();
+                v.sort_by(|a, b| b.0.total_cmp(&a.0));
+                let few: Vec<u32> = v.into_iter().take(4).map(|x| x.1).collect();
+                let all = self.or_all(me, few, |i| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id));
+                self.no_aim = false;
+                if all.is_empty() { self.pl[me as usize].no_target = true; return }
+                let go = |g: &mut Game, id: u32| for &(k, n) in &of { if let Some(i) = g.idx(id) { g.put_kind(i, k, n, me) } };
+                let k = self.ask_each(me, "Put its counters on which #?", about, all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), |g, k| if let Some(&id) = all.get(k) { go(g, id) });
+                let Some(i) = all.get(k).and_then(|&id| self.idx(id)) else { return };
+                say!(self, "    its counters on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
+                let Some(i) = (if *free { Some(i) } else { self.targeted(i, me) }) else { return };
+                let id = self.bf[i].id;
+                go(self, id);
+                self.refresh();
+            }
+            Fx::Uncount { kind, n, all, up_to, to } => {
+                let n = if *all { i32::MAX } else { self.num(n, c) };
+                let mut sum = 0;
+                for id in self.sel_perms(to, c) {
+                    if let Some(k) = kind { if let Some(i) = self.idx(id) { sum += self.take_kind(i, *k, n) } continue }
+                    for _ in 0..n.min(60) {
+                        let Some(i) = self.idx(id) else { break };
+                        let of = self.kinds_on(&self.bf[i]);
+                        if of.is_empty() { break }
+                        let best = |g: &Game| g.first_off(i, me, *up_to).and_then(|k| of.iter().position(|x| x.0 == k)).unwrap_or(of.len());
+                        let k = self.ask_by(me, "Remove which counter?", about, of.len() + *up_to as usize, |_, k| of.get(k).map_or(Pick::Text("None".into()), |x| Pick::Text(format!("a {} counter", x.0.0))), best);
+                        let Some(x) = of.get(k) else { break };
+                        sum += self.take_kind(i, x.0, 1);
+                    }
+                }
+                if sum > 0 { say!(self, "    {sum} counters removed") }
+                c.n = sum;
+                self.refresh();
+            }
+            // (from each of them)
+            Fx::Carry { kind, n, all, from: Sel::Each(f), to } => {
+                let Some(b) = self.both_ends(&Sel::It, to, kind.as_ref(), c).1 else { return };
+                for a in self.each(f, c) { self.carry(a, b, kind.as_ref(), n.as_ref(), *all, c) }
+                self.refresh();
+            }
+            Fx::Carry { kind, n, all, from, to } => {
+                let (Some(a), Some(b)) = self.both_ends(from, to, kind.as_ref(), c) else { return };
+                self.carry(a, b, kind.as_ref(), n.as_ref(), *all, c);
+            }
+            Fx::Earthbend { n } => {
+                let n = self.num(n, c);
+                let lands = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & LAND != 0 && g.targetable(i, me)).collect::<Vec<_>>();
+                let mut few: Vec<(bool, i32, i32, u32)> = lands(self).into_iter().map(|i| { let m = &self.bf[i]; let d = self.def(m.card);
+                    // (one that is a creature already, or the plainest land)
+                    (!m.rooted, d.r.act.len() as i32 + d.r.mana.iter().map(|a| a.n + (a.c.len() as i32 - 1).min(3)).sum::<i32>(), m.p, m.id) }).collect();
+                few.sort();
+                let mut v: Vec<u32> = few.iter().take(1).map(|x| x.3).collect();
+                v.extend(few.iter().filter(|x| x.0 && self.idx(x.3).is_some_and(|i| !self.bf[i].tapped)).take(1).map(|x| x.3));
+                v.extend(few.iter().filter(|x| x.0 && self.idx(x.3).is_some_and(|i| self.bf[i].tapped)).take(1).map(|x| x.3));
+                v.dedup();
+                let all = self.or_all(me, v, |i| lands(self).contains(&i));
+                if all.is_empty() { self.pl[me as usize].no_target = true; return }
+                let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(all[k]) {
+                    if !g.bf[i].rooted { g.bf[i].shapes.push(blocks::Shape { types: CREATURE, kw: HASTE, pt: Some([0, 0]), lasting: true, ..Default::default() }); g.bf[i].rooted = true }
+                    g.add_counters(i, n);
+                    g.refresh();
+                };
+                let k = self.ask_each(me, "Earthbend which land?", about, all.len(), |_, k| Pick::Perm(all[k]), go);
+                if let Some(i) = self.idx(all[k]) { say!(self, "    earthbends {n}: {}", self.def(self.bf[i].card).name); c.it = self.view(i) }
+                go(self, k);
+            }
+            Fx::Mummy { big } => {
+                let card = c.src.real;
+                if card == NO_CARD { return }
+                say!(self, "    {} makes a token copy of {}", self.name(me), self.def(card).name);
+                self.token_copy = Some(None);
+                if *big { self.token_pt = Some([4, 4]) }
+                let id = self.enter(card, me, me, 0, false, false, None);
+                let Some(i) = self.idx(id) else { return };
+                self.bf[i].shapes.push(blocks::Shape { subs: self.db.sub_bit("Zombie"), colors: Some(if *big { 4 } else { 1 }), lasting: true, ..Default::default() });
+                self.refresh();
+            }
+            Fx::Monstrous { n } => {
+                let n = self.num(n, c);
+                let Some(i) = self.idx(c.src.id).filter(|&i| self.bf[i].worn_out >> 63 == 0) else { return };
+                say!(self, "    {} becomes monstrous", self.def(self.bf[i].card).name);
+                self.bf[i].worn_out |= 1 << 63;
+                self.add_counters(i, n);
+                self.refresh();
+            }
+            Fx::Bolster { n } => {
+                let n = self.num(n, c);
+                if n <= 0 { return }
+                let of = |g: &Game| {
+                    let all: Vec<usize> = (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0).collect();
+                    let least = all.iter().map(|&i| g.bf[i].t).min().unwrap_or(0);
+                    all.into_iter().filter(|&i| g.bf[i].t == least).collect::<Vec<_>>()
+                };
+                let i = self.choose_perm(me, "Put +1/+1 counters on which #?", about, false, of, |g| of(g).into_iter().max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b))));
+                if let Some(i) = i { say!(self, "    bolsters {} ({n})", self.def(self.bf[i].card).name); self.add_counters(i, n); self.refresh() }
+            }
+            Fx::Incubate { name, n } => {
+                let (n, had): (i32, Vec<u32>) = (self.num(n, c), self.bf.iter().map(|m| m.id).collect());
+                let card = self.db.index[name];
+                if self.bf.iter().filter(|m| m.ctrl == me).count() >= 150 { return }
+                say!(self, "    {} makes {name} ({n})", self.name(me));
+                let id = self.enter(card, me, me, 0, false, false, None);
+                if let Some(i) = self.idx(id) { c.it = self.view(i) }
+                for i in 0..self.bf.len() { if self.bf[i].card == card && !had.contains(&self.bf[i].id) { self.add_counters(i, n) } }
+                self.refresh();
+            }
+            Fx::TurnToken { name } => if let Some(i) = self.idx(c.src.id) {
+                say!(self, "    {} becomes {name}", self.def(self.bf[i].card).name);
+                self.bf[i].card = self.db.index[name];
+                self.refresh();
+            },
+            Fx::Pays { price, fx, keep } => {
+                let life = price.life_by.as_ref().map_or(0, |n| self.num(n, c).max(0));
+                if !self.can_meet(me, price, &c.src) || life > 0 && self.pl[me as usize].life - price.life <= life { return }
+                let at = Ctx { used: vec![], ..Game::again(c) };
+                let go = |g: &mut Game, k: usize, c: &mut Ctx| if k == 1 && g.meets(me, price, *keep, c) { if life > 0 { g.pl[me as usize].life -= life; c.n = life } g.run(fx, c) };
+                let title = self.titled(me, || format!("You may {}. If you do: {}. Do it?", self.price_words(price), self.words_on(fx, &c.src, &c.it)));
+                let k = self.ask_each(me, &title, about, 2, |_, k| no_yes(k), |g, k| go(g, k, &mut Game::again(&at)));
+                if k == 1 { say!(self, "    {}: {}", self.name(me), self.price_words(price)) }
+                go(self, k, c);
+            }
+            Fx::Unless { price, who, fx } => {
+                // ("unless any player pays": they are asked in turn, and one is enough)
+                let of: Vec<u8> = self.by_turn(self.players(who, c)).into_iter().filter(|&q| self.pl[q as usize].alive).collect();
+                for q in of {
+                let at = Ctx { used: vec![], ..Game::again(c) };
+                let go = |g: &mut Game, k: usize| { let mut c = Game::again(&at); if k == 0 { g.meet(q, price, View { ctrl: q, ..c.src }, &mut c); } else { g.run(fx, &mut c) } };
+                if !self.can_meet(q, price, &View { ctrl: q, ..c.src }) { continue }
+                let title = self.titled(q, || format!("{}? If not: {}", self.price_words(price), self.words_on(fx, &c.src, &c.it)));
+                let k = self.ask_each(q, &title, about, 2, |_, k| yes_no(k), go);
+                if k == 0 { say!(self, "    {}: {}", self.name(q), self.price_words(price)); go(self, 0); return }
+                }
+                self.run(fx, &mut Ctx { used: vec![], ..Game::again(c) });
+            }
+            Fx::AddOf { n, of, unlike, same, stays } => {
+                let n = self.num(n, c);
+                let id = if of == "any" { self.deck(me).colors } else { mask_of(of) };
+                let mut left: Vec<usize> = (0..6).filter(|k| id >> k & 1 == 1).collect();
+                if left.is_empty() { left.push(5) }
+                let need = |g: &Game, k: usize| -> i32 { let q = &g.pl[me as usize]; if k == 5 { return -1 } q.hand.iter().copied().chain(g.at_home(me).map(|x| x.1)).map(|h| (g.def(h).cost.c[k] as i32 - q.pool[k]).max(0)).sum::<i32>() * 10 - q.pool[k] };
+                let mut last = None;
+                for _ in 0..n.min(200) {
+                    if left.is_empty() { break }
+                    let k = match last.filter(|_| *same) { Some(k) => k, None => {
+                        let k = self.ask_by(me, "Add mana of which colour?", about, left.len(), |_, k| Pick::Text(COLOUR_NAMES.get(left[k]).copied().unwrap_or("Colourless").into()), |g| (0..left.len()).max_by_key(|&k| (need(g, left[k]), -(k as i32))).unwrap_or(0));
+                        if *unlike { left.remove(k) } else { left[k] }
+                    } };
+                    last = Some(k);
+                    let q = &mut self.pl[me as usize];
+                    q.pool[k] += 1;
+                    if *stays { q.pool_keeps[k] += 1 }
+                }
+                if n > 0 { say!(self, "    adds {n} mana") }
+            }
+            _ => unreachable!(),
+        }
+    }
+}

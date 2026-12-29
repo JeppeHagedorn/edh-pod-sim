@@ -363,7 +363,7 @@ impl Game {
                 let Some(j) = self.idx(c.src.id).map(|i| self.bf[i].attached).and_then(|t| self.idx(t)) else { return };
                 say!(self, "    {} has {} this turn", self.name(q), self.def(card).name);
                 self.claim(j, q, true);
-                self.bf[j].tapped = false;
+                self.bf[j].wake();
             }
             Fx::MovesOn => {
                 let opps = self.opps(me);

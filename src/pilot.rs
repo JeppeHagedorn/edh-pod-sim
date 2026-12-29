@@ -1394,6 +1394,9 @@ impl Game {
                 if let Some(f) = &a.sac_many { xs = (1..=(self.many(p, f, m.id).len() as i32).min(if full { MOST } else { 8 })).collect() }
                 if a.discard_x { xs = (1..=q.hand.len() as i32).collect() }
                 if a.charge_x { xs = (1..=m.charge).collect() }
+                // --- tally
+                if a.loyalty_x { xs = (0..=m.charge).collect() }
+                if a.some_x { xs.retain(|&x| x > 0) }
                 if let Some(f) = a.sac_f.as_ref().filter(|f| matches!(f.n, Num::Lit(1)) && !a.cost.ex) {
                     // each different creature that could be sacrificed, up to six
                     let mut kinds = vec![];

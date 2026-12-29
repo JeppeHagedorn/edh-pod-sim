@@ -165,7 +165,7 @@ impl Game {
                 all.sort();
                 let ids: Vec<u32> = all.into_iter().map(|x| x.1).collect();
                 let ids = if ids.len() > n && self.is_human(me) { self.choose_perms(me, "Untap which lands?", Some(c.src.card), |_| ids.clone(), 0, n, |_| ids[..n].to_vec()) } else { ids };
-                for id in ids.into_iter().take(n) { let i = self.idx(id).unwrap(); self.bf[i].tapped = false }
+                for id in ids.into_iter().take(n) { let i = self.idx(id).unwrap(); self.bf[i].wake() }
             }
             Fx::SacrificeUnless { cost, who } => for q in self.players(who, c) {
                 // pay, or one of the cheapest few

@@ -29,23 +29,24 @@ impl Game {
         }
     }
     /// A counter of any kind.
-    fn marked(m: &Perm) -> bool {
-        m.counters != 0 || m.charge > 0 || m.pairs > 0 || m.cells > 0 || m.stun > 0 || m.shields > 0 || m.age > 0 || m.ckw != 0 && !m.common || m.finality
+    pub(super) fn marked(m: &Perm) -> bool {
+        m.counters != 0 || m.charge > 0 || m.pairs > 0 || m.cells > 0 || m.stun > 0 || m.shields > 0 || m.age > 0 || m.ckw != 0 && !m.common || m.finality || !m.marks.is_empty()
     }
     /// The counters that a snapshot has no number for: "cell, shield".
     pub(crate) fn other_counters(m: &Perm) -> String {
         let mut v: Vec<String> = vec![];
         for (n, what) in [(m.cells, "cell"), (m.shields, "shield"), (m.stun, "stun"), (m.finality as i32, "finality")] { if n > 0 { v.push(if n > 1 { format!("{n} {what}") } else { what.into() }) } }
         if m.ckw != 0 && !m.common { v.extend((0..64).filter(|k| m.ckw >> k & 1 == 1).map(|k| keyword_name(1 << k).replace('_', " "))) }
+        for (k, n) in &m.marks { v.push(if *n > 1 { format!("{n} {}", k.0) } else { k.0.into() }) }
         // --- vren
         if m.ring.is_some() { v.push("Ring-bearer".into()) }
         v.join(", ")
     }
     /// A counter of p's choice comes off this permanent.
-    fn uncount(&mut self, p: u8, i: usize) {
+    pub(super) fn uncount(&mut self, p: u8, i: usize) {
         let m = &self.bf[i];
         let of: Vec<(&str, bool)> = vec![("a -1/-1 counter", m.counters < 0 || m.pairs > 0), ("a stun counter", m.stun > 0), ("a cell counter", m.cells > 0), ("a +1/+1 counter", m.counters > 0),
-            ("another counter", m.charge > 0), ("a shield counter", m.shields > 0), ("a keyword counter", m.ckw != 0)];
+            ("another counter", m.charge > 0), ("a shield counter", m.shields > 0), ("a keyword counter", m.ckw != 0), ("one more counter", !m.marks.is_empty())];
         let of: Vec<&str> = of.into_iter().filter(|x| x.1).map(|x| x.0).collect();
         // (a cell counter does nothing but modify: it goes first, unless it is the only one)
         let k = self.ask_by(p, "Remove which counter?", Some(m.card), of.len(), |_, k| Pick::Text(of[k].into()), |_| 0);
@@ -59,6 +60,7 @@ impl Game {
             "a +1/+1 counter" => m.counters -= 1,
             "another counter" => m.charge -= 1,
             "a shield counter" => m.shields -= 1,
+            "one more counter" => { m.marks[0].1 -= 1; m.marks.retain(|x| x.1 > 0) }
             _ => m.ckw &= m.ckw - 1,
         }
     }

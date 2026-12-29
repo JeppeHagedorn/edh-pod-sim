@@ -377,7 +377,7 @@ impl Game {
         match fx {
             Fx::PassAround => if let (Some(i), true) = (self.idx(c.src.id), self.pl[c.that as usize].alive) {
                 if self.bf[i].ctrl != c.that { self.take_control(i, c.that) } else { self.claim(i, c.that, false) }
-                self.bf[i].tapped = false;
+                self.bf[i].wake();
                 self.bf[i].tkw |= HASTE;
                 self.add_counters(i, 1);
             },
@@ -388,7 +388,7 @@ impl Game {
                 if !self.is_human(me) { all.truncate(5) }
                 let go = |g: &mut Game, i: usize| {
                     g.claim(i, me, true);
-                    g.bf[i].tapped = false;
+                    g.bf[i].wake();
                     g.bf[i].tkw |= HASTE;
                 };
                 let k = self.ask_by(me, "Take control of which # until end of turn?", Some(c.src.card), all.len(), |_, k| Pick::Perm(all[k].1), |g| g.best_for_attack(me, all.len().min(5), |g, k| if let Some(i) = g.idx(all[k].1) { go(g, i) }));

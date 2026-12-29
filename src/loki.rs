@@ -363,7 +363,7 @@ impl Game {
                     self.claim(i, me, true);
                 }
                 if self.active == me {
-                    self.bf[i].tapped = false;
+                    self.bf[i].wake();
                     self.bf[i].tkw |= HASTE;
                 }
             }

@@ -89,11 +89,12 @@ impl Game {
             // what is untapped must have been used first
             if fees.iter().enumerate().any(|(k, f)| on(k) && f.again.is_some_and(|j| !self.bf[j].tapped && !fees.iter().enumerate().any(|(l, g)| on(l) && g.i == j))) { continue }
             let mut s: Vec<Source> = src.iter().filter(|s| !fees.iter().enumerate().any(|(k, f)| on(k) && f.i == s.i)).cloned().collect();
-            let mut all = Paid { used: vec![], pool, haste: false, life: 0, energy: 0, worn: vec![] };
+            let mut all = Paid { used: vec![], pool, haste: false, life: 0, energy: 0, worn: vec![], gave: 0 };
             let pay = |s: &mut Vec<Source>, all: &mut Paid, k: &Cost| match self.plan_from(s.clone(), all.pool, k) {
                 Some(x) => {
                     s.retain(|o| !x.used.contains(&o.i));
                     (all.pool, all.haste, all.life) = (x.pool, all.haste | x.haste, all.life + x.life);
+                    all.gave += x.gave;
                     all.used.extend(x.used);
                     true
                 }

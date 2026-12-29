@@ -23,7 +23,7 @@ impl Game {
     }
     /// Full Throttle, at the beginning of a combat.
     pub fn untap_attackers(&mut self) {
-        if self.throttle { for m in &mut self.bf { if m.attacked && m.types & CREATURE != 0 { m.tapped = false } } }
+        if self.throttle { for m in &mut self.bf { if m.attacked && m.types & CREATURE != 0 { m.wake() } } }
     }
     /// Does this attack without being ready? `q`: against this player.
     pub(crate) fn rushes(&self, m: &Perm, q: Option<u8>) -> bool {
@@ -343,6 +343,8 @@ impl Game {
                 self.run(fx, &mut k);
             },
             Fx::UnlessPays { cost, fx } => {
+                // --- tally ({X}: what was chosen for the spell)
+                let cost = &Cost { g: (cost.g as i32 + cost.x as i32 * c.x).clamp(0, 250) as u8, x: 0, ..*cost };
                 let q = c.it.ctrl;
                 if self.pl[q as usize].alive && self.can_pay(q, cost, None, 0) {
                     // it is paid if the mana has nothing better to do

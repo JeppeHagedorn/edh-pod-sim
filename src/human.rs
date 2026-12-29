@@ -325,7 +325,7 @@ impl Game {
             return match (a, b) { (Pick::With(a, s), Pick::With(b, t)) => s == t && self.alike(a, b), _ => a == b };
         };
         let (Some(i), Some(j)) = (self.idx(*a), self.idx(*b)) else { return a == b };
-        let k = |m: &Perm| (m.card, m.orig, (m.owner, m.ctrl, m.tapped, m.sick && m.types & CREATURE != 0, m.blank, m.copy, m.until, m.attached), (m.p, m.t, m.kw, m.dmg, m.counters, m.charge, m.stun), (m.attacking, m.used, m.exiled.len(), m.kept.len()));
+        let k = |m: &Perm| (m.card, m.orig, (m.owner, m.ctrl, m.tapped, m.sick && m.types & CREATURE != 0, m.blank, m.copy, m.until, m.attached), (m.p, m.t, m.kw, m.dmg, m.counters, m.charge, m.stun), (m.attacking, m.used, m.exiled.len(), m.kept.len(), m.shields, m.marks.clone()));
         a == b || k(&self.bf[i]) == k(&self.bf[j]) && !self.bf.iter().any(|m| m.attached == *a || m.attached == *b)
     }
     /// `min` to `max` of these, by their places and in the order picked. Not asked when there is nothing to decide.

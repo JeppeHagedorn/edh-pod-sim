@@ -413,7 +413,7 @@ impl Game {
                     let Some(i) = g.idx(id) else { return };
                     if *until == Some(Span::Eot) { g.claim(i, p, true) } else if g.bf[i].ctrl != p { g.take_control(i, p) }
                     if *until == Some(Span::Gone) { g.holds.push((id, c.src.id, me, false)) }
-                    if *untap { g.bf[i].tapped = false }
+                    if *untap { g.bf[i].wake() }
                     g.bf[i].lend(kw.0, false);
                     g.refresh();
                     if let Some(i) = g.idx(id) { c.it = g.view(i) }

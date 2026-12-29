@@ -75,6 +75,8 @@ impl Game {
             && self.fits_sets(k, v, me, me_id)
             // --- moves
             && self.fits_moves(k, f, v)
+            // --- tally
+            && (k.tallied.is_empty() || self.fits_tally(&k.tallied, v))
             && k.by.iter().all(|(what, most, n)| {
                 let a = [v.p, v.t, v.mv, v.counters.max(0) + v.pairs][*what as usize];
                 let b = self.num(n, &self.asker(me, me_id));

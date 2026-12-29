@@ -281,7 +281,7 @@ impl Game {
     pub(super) fn wake_up(&mut self) {
         self.wake -= 1;
         let p = self.active;
-        for m in &mut self.bf { if m.ctrl == p && m.types & CREATURE != 0 { m.tapped = false } }
+        for m in &mut self.bf { if m.ctrl == p && m.types & CREATURE != 0 { m.wake() } }
     }
     /// An opponent chosen in secret: the strongest one.
     pub(super) fn choose_foe(&mut self, id: u32) {

@@ -258,7 +258,7 @@ impl Table<'_> {
         }
         if m.tapped { s += " T" }
         if m.counters != 0 { s += &format!(" +{}", m.counters) }
-        let other = m.charge + m.stun + m.shields + m.cells + m.age + m.finality as i32;
+        let other = m.charge + m.stun + m.shields + m.cells + m.age + m.finality as i32 + m.marks.iter().map(|x| x.1).sum::<i32>();
         if other != 0 { s += &format!(" #{other}") }
         if m.attached != 0 { s += &self.g.idx(m.attached).map_or(" on player".into(), |i| format!(" on {}/{}", self.perm_name(&self.g.bf[i]), self.g.bf[i].ctrl)) }
         if m.owner != m.ctrl { s += &format!(" of {}", m.owner) }

@@ -104,7 +104,7 @@ impl Game {
     fn ctx_of(&self, c: &Ctx, q: u8) -> Ctx { Ctx { it: c.it, x: c.x, n: c.n, that: q, used: c.used.last().filter(|&&u| u == MISSED).copied().into_iter().collect(), ..self.ctx(q, c.src) } }
     /// Counters of every kind on it. (A permanent that has left: those that a view keeps.)
     fn marks_on(&self, v: &View) -> i32 {
-        v.counters.abs() + 2 * v.pairs + v.charge.max(0) + self.idx(v.id).map_or(0, |i| { let m = &self.bf[i]; m.stun + m.age + m.shield + m.ckw.count_ones() as i32 })
+        v.counters.abs() + 2 * v.pairs + v.charge.max(0) + self.idx(v.id).map_or(0, |i| { let m = &self.bf[i]; m.stun + m.age + m.shields + m.cells + m.finality as i32 + m.ckw.count_ones() as i32 + m.marks.iter().map(|x| x.1).sum::<i32>() })
     }
     pub(super) fn cond_sets(&self, k: &Cond, c: &Ctx) -> bool {
         match k {

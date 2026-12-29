@@ -1149,7 +1149,7 @@ impl Game {
             }
             Fx::UntapAll { f } => {
                 if self.active == me && self.phase != Phase::Combat { self.float_lands(me, f, c) }
-                for i in 0..self.bf.len() { if self.fits_at(f, i, me, c.src.id) { self.bf[i].tapped = false } }
+                for i in 0..self.bf.len() { if self.fits_at(f, i, me, c.src.id) { self.bf[i].wake() } }
             }
             Fx::AnimateLands => for m in self.bf.iter_mut().filter(|m| m.ctrl == me && m.types & LAND != 0) {
                 m.crewed = true;

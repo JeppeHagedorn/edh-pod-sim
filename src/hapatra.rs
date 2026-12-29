@@ -255,7 +255,7 @@ impl Game {
 
     // ---- effects
     /// Runs `go` for the target that is best; the opponents may answer. Is it one of our own?
-    fn aim_at(&mut self, me: u8, title: &str, about: CardId, ids: &[u32], may: bool, go: &dyn Fn(&mut Game, u32)) -> bool {
+    pub(super) fn aim_at(&mut self, me: u8, title: &str, about: CardId, ids: &[u32], may: bool, go: &dyn Fn(&mut Game, u32)) -> bool {
         if ids.is_empty() { return false }
         let k = self.ask_each(me, title, Some(about), ids.len() + may as usize, |_, k| or_none(ids.get(k).map(|&id| Pick::Perm(id))), |g, k| if let Some(&id) = ids.get(k) { go(g, id) });
         let Some(&id) = ids.get(k) else { return false };

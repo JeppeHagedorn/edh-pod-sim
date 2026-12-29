@@ -621,6 +621,8 @@ impl Game {
                 for m in &mut self.bf { if m.id == c.src.id || m.ctrl == me && m.id >= from && m.id != last && m.card == c.src.card { m.tapped = true } }
             }
             Fx::Fetch { f } => {
+                // --- tally ("mana value X or less")
+                let f = &*f.at(c.x);
                 let mut all: Vec<(f32, CardId)> = self.found(me, f).into_iter().map(|k| (self.def(k).mv as f32 + 0.5 * self.def(k).engine + 3.0 * self.combo_gain(me, k), k)).collect();
                 all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
                 if !self.is_human(me) { all.truncate(if self.quest.is_some() { usize::MAX } else if self.depth > 0 { 5 } else { 16 }) }
