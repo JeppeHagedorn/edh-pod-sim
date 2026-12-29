@@ -1,0 +1,158 @@
+{
+ "name": "checked",
+ "commander": "Kenrith, the Returned King",
+ "tribe": "Elf",
+ "identity": "WUBRG",
+ "cards": {
+  "Mizzix's Mastery": 1,
+  "Ojer Taq, Deepest Foundation": 1,
+  "Terra, Magical Adept": 1,
+  "Kefka, Court Mage": 1,
+  "Etali, Primal Conqueror": 1,
+  "Sephiroth, Fabled SOLDIER": 1,
+  "Avatar Aang": 1,
+  "Atla Palani, Nest Tender": 1,
+  "Arcades, the Strategist": 1,
+  "Felothar the Steadfast": 1,
+  "Bloodletter of Aclazotz": 1,
+  "Exsanguinate": 1,
+  "Gray Merchant of Asphodel": 1,
+  "Blood Artist": 1,
+  "Ragavan, Nimble Pilferer": 1,
+  "Kutzil, Malamet Exemplar": 1,
+  "Adeline, Resplendent Cathar": 1,
+  "Living Death": 1,
+  "Teval, the Balanced Scale": 1,
+  "Syr Konrad, the Grim": 1,
+  "Soul Warden": 1,
+  "Henzie \"Toolbox\" Torre": 1,
+  "Muldrotha, the Gravetide": 1,
+  "Underworld Breach": 1,
+  "Bolas's Citadel": 1,
+  "The Wise Mothman": 1,
+  "Pact of Negation": 1,
+  "Mana Vault": 1,
+  "Hullbreaker Horror": 1,
+  "Mental Misstep": 1,
+  "Force of Negation": 1,
+  "Swan Song": 1,
+  "Narset's Reversal": 1,
+  "Teferi's Protection": 1,
+  "Flawless Maneuver": 1,
+  "Silence": 1,
+  "Mox Diamond": 1,
+  "Wishclaw Talisman": 1,
+  "Phyrexian Metamorph": 1,
+  "Doubling Season": 1,
+  "Elspeth, Storm Slayer": 1,
+  "Peregrin Took": 1,
+  "Culling Ritual": 1,
+  "Phyrexian Arena": 1,
+  "Divination": 1,
+  "Lightning Bolt": 1,
+  "Counterspell": 1,
+  "Sol Ring": 1,
+  "Grizzly Bears": 1,
+  "Craw Wurm": 1,
+  "Command Tower": 1,
+  "Arcane Signet": 1,
+  "Victimize": 1,
+  "Mystic Remora": 1,
+  "Kenrith, the Returned King": 1,
+  "Grafdigger's Cage": 1,
+  "Rhystic Study": 1,
+  "Forest": 1,
+  "Island": 1,
+  "Swamp": 1,
+  "Mountain": 1,
+  "Plains": 1,
+  "Sylvan Library": 1,
+  "Narset, Parter of Veils": 1
+ },
+ "with": {
+  "oracle": {
+   "Soul Warden": {
+    "cost": "{W}",
+    "type": "Creature — Human Cleric",
+    "text": "Whenever another creature enters, you gain 1 life.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Divination": {
+    "cost": "{2}{U}",
+    "type": "Sorcery",
+    "text": "Draw two cards."
+   },
+   "Grizzly Bears": {
+    "cost": "{1}{G}",
+    "type": "Creature — Bear",
+    "text": "",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Craw Wurm": {
+    "cost": "{4}{G}{G}",
+    "type": "Creature — Wurm",
+    "text": "",
+    "power": "6",
+    "toughness": "4"
+   },
+   "Rhystic Study": {
+    "cost": "{2}{U}",
+    "type": "Enchantment",
+    "text": "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}."
+   }
+  },
+  "cards": {
+   "Soul Warden": {
+    "trig": [
+     {
+      "on": "enter",
+      "f": "creature other",
+      "do": [
+       {
+        "do": "life",
+        "n": 1
+       }
+      ]
+     }
+    ]
+   },
+   "Divination": {
+    "spell": [
+     {
+      "do": "draw",
+      "n": 2
+     }
+    ],
+    "value": 1.0
+   },
+   "Rhystic Study": {
+    "trig": [
+     {
+      "on": "cast",
+      "f": "opp",
+      "do": [
+       {
+        "do": "may",
+        "fx": [
+         {
+          "do": "unless_pays",
+          "cost": "{1}",
+          "fx": [
+           {
+            "do": "draw"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "value": 7.0
+   }
+  },
+  "tokens": {}
+ }
+}

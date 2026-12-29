@@ -3135,12 +3135,12 @@ fn wishclaw_goes_round() {
     turn_of(&mut t, 0);
     use_it(&mut t, 0, w, 0, 0);
     assert_eq!((t.0.pl[0].hand.len(), perm(&t, w).charge, perm(&t, w).ctrl != 0), (1, 2, true));
-    // the pilot doesn't give it away for just a card
+    // the pilot takes the card, although somebody else gets one, too (measured: better than to sit on it)
     let mut t = vault();
     on(&mut t, 0, "Wishclaw Talisman");
     lands(&mut t, 0, "Swamp", 1);
     t.0.main_phase();
-    assert_eq!(there(&t, 0, "Wishclaw Talisman"), 1);
+    assert_eq!((there(&t, 0, "Wishclaw Talisman"), said(&t, "gets Wishclaw Talisman")), (0, true));
 }
 #[test]
 fn diamond_costs_the_hand() {
@@ -5213,3 +5213,7 @@ fn a_person_and_pilots_play_with_the_court() {
         for a in &g.human.as_ref().unwrap().auto.as_ref().unwrap().1 { super::seat::sound(a) }
     }
 }
+
+// --- the second look
+#[path = "staples_checked.rs"]
+mod checked;

@@ -1933,8 +1933,8 @@ impl Game {
                     if s.f.is_some() {
                         statics.push((ctrl, id, s, sp, st));
                     } else {
-                        p += sp;
-                        t += st;
+                        // --- staples (a printed */4: that is the base, not a bonus)
+                        if s.star { base = [base[0] + sp, base[1] + st] } else { p += sp; t += st }
                         kw |= s.kw.0;
                         if let Some(b) = s.base { base = b }
                         if !s.sub.is_empty() { subs |= self.db.sub_bit(&s.sub) }
@@ -2335,6 +2335,7 @@ impl Game {
         if spell.is_some_and(|v| v.id == 0 && v.types & (INSTANT | SORCERY) != 0) { pool[3] += self.pl[p as usize].pool_spells }
         if self.deck(p).colors.count_ones() > 1 || cost.h.1 > 0 || self.any.alena && self.land_bonus(p) != (0, 0) || self.any.pours && self.poured(p) {
             let mut src = self.sources(p, spell, skip);
+            self.widen(p, cost, spell, &mut src);
             if let (true, Some(v)) = (best, spell) { self.first_to_pay(v, &mut src) }
             return self.plan_colors(p, src, pool, cost, best)
         }
@@ -2362,6 +2363,7 @@ impl Game {
             }
         }
         let mut src = self.sources(p, spell, skip);
+        self.widen(p, cost, spell, &mut src);
         if let (true, Some(v)) = (best, spell) { self.first_to_pay(v, &mut src) }
         let gated = src.iter().any(|s| s.gate.is_some() || self.any.arms && s.wear > 0 || (self.any.staples || self.any.pours) && s.energy.is_some_and(|e| e.2 == 0 && s.wear == 0));
         if self.pl[p as usize].fees { return self.plan_fees(p, src, pool, cost, skip, best) }
@@ -3148,7 +3150,7 @@ impl Game {
         // --- blocks
         let back_of = self.back_of.take();
         let (place, cast) = (self.place.take(), std::mem::take(&mut self.casting));
-        if self.law & (CAGED | JAILED | PRIEST) != 0 && as_copy.is_none() && !myriad && self.barred(card, face_down, owner, place, cast) { self.from_hand = false; return id }
+        if self.law & (CAGED | JAILED | PRIEST) != 0 && as_copy.is_none() && !myriad && self.barred(card, face_down, back_of, owner, place, cast) { self.from_hand = false; return id }
         // an instant or sorcery card (one that was face down) can't enter: it stays in exile
         if face_down.is_none() && as_copy.is_none() && !def.token && !myriad && def.types & PERMANENT == 0 { self.pl[owner as usize].gone.push(card); return id }
         let tapped = tapped || self.law_taps(ctrl, def.types) || self.any.guile && cast && def.types & CREATURE != 0 && self.bf.iter().any(|m| m.ctrl != ctrl && !m.blank && self.def(m.card).r.cast_tapped);
@@ -3238,6 +3240,10 @@ impl Game {
             if let Some(j) = was.and_then(|t| self.idx(t)).or_else(|| self.aim_besides(ctrl, card, f, b, x)) {
                 self.enter_besides(&mut m, j, b);
                 def = self.def(m.card);
+                if def.r.pitch_in.is_some() && !self.pitch_in(ctrl, m.card) {
+                    if !m.copy && !self.def(card).token && !myriad { self.to_gy(owner, card) }
+                    return id;
+                }
                 extra = b.counters;
             }
         } else if let Some(f) = &def.r.clone {
@@ -5265,8 +5271,11 @@ impl Game {
                 let n = self.num(n, c);
                 let o = self.opps(me);
                 say!(self, "    each opponent loses {n}");
+                // --- staples (what they lose, which may be more than n)
+                let was: i32 = o.iter().map(|&q| self.pl[q as usize].life).sum();
                 for &q in &o { self.lose_life(q, n) }
-                self.gain(me, n * o.len() as i32);
+                let lost = if self.any.bleeds { was - o.iter().map(|&q| self.pl[q as usize].life).sum::<i32>() } else { n * o.len() as i32 };
+                self.gain(me, lost);
             }
             Fx::CastFromGraveyard { f } => {
                 self.pl[me as usize].gy_open = true;
@@ -6819,7 +6828,7 @@ impl Game {
         for q in self.opps(p) {
             if self.is_human(q) { if let Some(x) = self.human_counter(q, p, card, x, &v) { return x } continue }
             // --- staples
-            if self.any.arms && self.repels(q, p, card, x) { return true }
+            if self.any.arms && self.repels(q, p, card, x, &v) { return true }
             while let Some(h) = self.counterspell(q, p, &v) {
                 let k = self.pl[q as usize].hand[h];
                 let back = v.types & INSTANT != 0 && self.def(card).r.spell.iter().any(|f| matches!(f, Fx::Counter { .. })) && self.def(k).r.spell.iter().any(|f| matches!(f, Fx::Counter { answer: true, .. }));
@@ -7033,6 +7042,8 @@ impl Game {
         if self.any.gifts { self.come_over(p) }
         self.emit(Ev::Upkeep, v, p);
         self.emit(Ev::AnyUpkeep, v, p);
+        // --- staples (its player puts the Pact's trigger first, before a Mystic Remora or a Mana Vault asks for mana)
+        if self.any.staples && !self.pl[p as usize].owes.is_empty() && self.can_pay(p, &self.debts(p, Cost::default()), None, 0) { self.upkeep_debts(p) }
         self.settle();
         if self.any.shigeki || self.any.staples { self.upkeep_costs(p) }
         // --- staples

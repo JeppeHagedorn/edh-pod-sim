@@ -237,7 +237,7 @@ impl Game {
         if self.bf[i].moon { return mana }
         // --- staples (a land again after this turn)
         if self.any.arms && self.bf[i].echoing && self.bf[i].types & CREATURE == 0 { return mana }
-        mana + self.station_worth(i) + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { 1.0 } else { d.engine + self.loyalty(i) + if self.any.events { self.fed(i) } else { 0.0 } }
+        mana + self.station_worth(i) + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token || d.face { 1.0 } else { d.engine + self.loyalty(i) + if self.any.events { self.fed(i) } else { 0.0 } }
     }
     fn loyalty(&self, i: usize) -> f32 {
         if self.bf[i].types & PLANESWALKER != 0 { 0.4 * self.bf[i].charge as f32 } else { 0.0 }
@@ -329,7 +329,7 @@ impl Game {
                 v += mv.iter().take(3).map(|&x| 0.5 + 0.15 * x as f32).sum::<f32>();
             }
             if d.types & LAND != 0 || m.echoing { lands += 1 } else { fetch += d.fetches as i32 }
-            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { if d.once { loose += 1; 0.0 } else { d.r.value.unwrap_or(1.0) } } else { d.engine + self.loyalty(i) + if self.any.events { self.fed(i) } else { 0.0 } };
+            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token || d.face { if d.once { loose += 1; 0.0 } else { d.r.value.unwrap_or(1.0) } } else { d.engine + self.loyalty(i) + if self.any.events { self.fed(i) } else { 0.0 } };
             if let Some(n) = d.r.toll.as_ref().filter(|_| !m.blank) {
                 // life lost at the next upkeep; deadly is as good as lost
                 let k = self.num(n, &self.ctx(p, self.view(i)));
@@ -1229,6 +1229,7 @@ impl Game {
         // (62 copies of one Sphinx, each with every X: 766 trials for each play)
         if self.bf.len() > HEAP && !self.is_human(p) { self.one_of_each(&mut v) }
         // --- staples
+        if self.any.staples && !self.is_human(p) { v.retain(|&a| !self.idles(p, a)) }
         if self.any.zones && !self.is_human(p) { v.retain(|&a| !self.zones_waits(p, a)) }
         if self.any.leaders && !self.is_human(p) { self.court_picks(p, instant, &mut v) }
         if !self.is_human(p) { self.no_idle_gift(p, &mut v); self.sash_stays_free(p, &mut v) }
@@ -1358,7 +1359,7 @@ impl Game {
                 }
             }
             // --- staples
-            if self.any.leaders && !matches!(f, From::Gy(_)) { let a = Action::Cast(f, crate::game::OFFERED); if self.legal(p, a) { out.push(a) } }
+            if self.any.leaders { let a = Action::Cast(f, crate::game::OFFERED); if self.legal(p, a) { out.push(a) } }
             if d.r.mutate.is_some() { out.extend(self.mutate_options(p, c, full).into_iter().map(|t| Action::At(f, MUTATE, t)).filter(|&a| self.legal(p, a))) }
             if d.omen.is_some() && !instant { out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
         }

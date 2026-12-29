@@ -15,6 +15,8 @@ const PITCHED: f32 = 2.0;
 const OWED: f32 = 5.0;
 /// The One Ring kills its player within three rounds.
 const DOOMED: f32 = 14.0;
+/// A pilot pays no life for a card down to less than this.
+const BRINK: i32 = 5;
 /// Three mana that are there once (Mana Vault, untapped).
 const READY: f32 = 2.2;
 /// A spell from this mana value on is made safe first, if somebody could counter it.
@@ -165,6 +167,22 @@ impl Game {
         }
         None
     }
+    /// "Any color" stands for the deck's own colours, all it needs as a rule. A cost with another colour (somebody else's card) can be paid with it, too, unless the
+    /// source says "in your commander's color identity".
+    pub(super) fn widen(&self, p: u8, cost: &Cost, spell: Option<&View>, src: &mut [Source]) {
+        // (older decks that steal, Loki's and Vren's, would play other games)
+        if !(self.any.staples || self.any.events || self.any.zones || self.any.arms || self.any.leaders) { return }
+        let id = self.deck(p).colors;
+        if !(0..5).any(|c| id >> c & 1 == 0 && (cost.c[c] > 0 || cost.h.1 > 0 && cost.h.0 >> c & 1 == 1)) { return }
+        for s in src {
+            let m = &self.bf[s.i];
+            let d = self.def(m.card);
+            let any = |a: &ManaAb| a.c == "any" && !a.abil_only && a.only.as_ref().is_none_or(|f| spell.is_some_and(|v| (v.id == 0 || a.abil) && self.fits(f, v, p, m.id))) && a.cond.as_ref().is_none_or(|k| self.cond(k, &self.ctx(p, self.view(s.i))));
+            if !m.gilded && (m.blank || !d.r.mana.iter().any(any) || d.text.contains("color identity")) { continue }
+            if s.mask & 31 == id && s.mask & 64 == 0 { s.mask |= 31 }
+            if let Some(e) = &mut s.energy { if e.0 == id { e.0 = 31 } }
+        }
+    }
     /// The mana of the permanent at i where that depends on what else is there. None: as its card says.
     pub(crate) fn odd_mana(&self, i: usize) -> Option<i32> {
         let m = &self.bf[i];
@@ -222,6 +240,19 @@ impl Game {
         say!(self, "    {} doesn't enter", self.def(card).name);
         false
     }
+    /// Casts that come to nothing, whatever small thing they set off: a Mox Diamond without a land for it, an Underworld Breach with nothing to bring back this turn;
+    /// and the last life for a card (Bolas's Citadel).
+    pub(crate) fn idles(&self, p: u8, a: Action) -> bool {
+        let (Action::Cast(f, x) | Action::At(f, x, _)) = a else { return false };
+        let Some(card) = self.from_card(p, f) else { return false };
+        let (d, q) = (self.def(card), &self.pl[p as usize]);
+        if let Some(k) = &d.r.pitch_in { if !q.hand.iter().any(|&c| self.fits(k, &self.plain_view(c, p), p, 0)) { return true } }
+        if let Some(r) = d.r.permits.iter().find(|r| r.exile > 0).filter(|_| d.r.trig.iter().any(|t| t.on == Ev::AnyEnd)) {
+            let left = self.mana_available(p) - self.spell_cost(p, card, f, x).mv();
+            return q.gy.len() as i32 <= r.exile || !q.gy.iter().any(|&c| { let k = self.def(c); k.types & LAND == 0 && !k.hold && !k.copier && k.mv <= left });
+        }
+        self.any.zones && f == From::Top && q.life - d.mv < BRINK && self.way(p, card, f, x).and_then(|w| w.rule).is_some_and(|r| r.life)
+    }
     /// The game begins: Gemstone Caverns for everybody but the starting player.
     pub(crate) fn lucky(&mut self) {
         for p in self.opps(self.active) {
@@ -269,6 +300,10 @@ impl Game {
         k.cost.mv() == 0 && k.exile.is_none() && k.sac.is_none() && k.life == 0 && k.gift_life == 0 && !self.no_free(q) && self.legal(q, Action::Cast(From::Hand(h), 1))
     }
     fn is_pact(&self, card: CardId) -> bool { self.def(card).r.spell.iter().any(|f| matches!(f, Fx::Owe { .. })) }
+    /// All that q owes at its next upkeep, and this.
+    pub(super) fn debts(&self, q: u8, more: Cost) -> Cost {
+        self.pl[q as usize].owes.iter().fold(more, |mut all, k| { for c in 0..5 { all.c[c] += k.c[c] } all.g += k.g; all })
+    }
     /// Can q pay at its next upkeep what it owes and this as well, with lands and what else stays?
     fn pays_later(&self, q: u8, card: CardId) -> bool {
         let mut g = self.probe();
@@ -679,6 +714,28 @@ impl Game {
             let n = gone.len() as i32;
             for &c in &gone { let v = self.plain_view(c, q as u8); self.emit(Ev::CardLeft, v, q as u8) }
             if let Some(&c) = gone.first() { let v = self.plain_view(c, q as u8); self.emit_n(Ev::CardsLeft, v, q as u8, n) }
+        }
+    }
+    /// These entered at the same time, but one after the other here: those that came later see the earlier ones enter as well.
+    fn greet(&mut self, ids: &[u32]) {
+        if ids.len() < 2 { return }
+        for (n, &late) in ids.iter().enumerate() {
+            for &early in &ids[..n] {
+                let (Some(i), Some(j)) = (self.idx(late), self.idx(early)) else { continue };
+                if self.bf[i].blank || self.hot(self.bf[i].card).trig_mask & 1 << Ev::Enter as u32 == 0 { continue }
+                let (it, src, ctrl) = (self.view(j), self.view(i), self.bf[i].ctrl);
+                if self.law & QUIET != 0 && it.types & (ARTIFACT | CREATURE) != 0 { continue }
+                let (more, mute) = self.enter_rules(&it);
+                if mute >> ctrl & 1 == 1 { continue }
+                for (k, t) in self.def(src.card).r.trig.iter().enumerate() {
+                    if t.on != Ev::Enter || t.zone != Zone::Battlefield || !self.fits(&t.f, &it, ctrl, late) || t.once && self.bf[i].used >> k & 1 == 1 { continue }
+                    let x = self.bf[i].x;
+                    if t.cond.as_ref().is_some_and(|c| !self.cond(c, &Ctx { it, that: it.ctrl, x, ..self.ctx(ctrl, src) })) { continue }
+                    if t.once { self.bf[i].used |= 1 << k }
+                    if t.batch && self.queue.iter().any(|q| q.src.id == late && q.idx == k as u8) { continue }
+                    for _ in 0..1 + more[ctrl as usize] as usize + if self.any.mock { self.mocked(i) } else { 0 } + self.again_by(Ev::Enter, &it, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it, that: it.ctrl, n: 0, x }) }
+                }
+            }
         }
     }
     /// "It" shares its name with no other creature of c's player and no creature card in their graveyard. A face-down one has no name.
@@ -1130,7 +1187,7 @@ impl Game {
         let v = self.view_from(card, p, f);
         // (X counts for the mana value of a spell)
         let more = if d.cost.x == 0 { 0 } else { x.map_or(40, |x| x.max(0)) * d.cost.x as i32 };
-        let other = x.is_some_and(|x| x == 1 && d.r.other.as_ref().is_some_and(|k| !k.besides) || x == SNEAK || x == MUTATE);
+        let other = x.is_some_and(|x| x == 1 && d.r.other.as_ref().is_some_and(|k| !k.besides) || x == SNEAK || x == MUTATE) || self.any.leaders && (self.court.price.get().is_some() || self.court.offered.is_some());
         for (m, r) in self.permits(p, top) {
             let Some(g) = &r.f else { continue };
             if r.tossed && !q.pitched.contains(&card) { continue }
@@ -1572,13 +1629,15 @@ impl Game {
                     let Some(i) = self.choose_perm(me, "Sacrifice which #?", about, false, of, least) else { say!(self, "    nothing to sacrifice"); return };
                     if !self.sacrificed(i) { return }
                 }
+                let mut came = vec![];
                 for card in picked {
                     let Some(k) = self.pl[q].gy.iter().position(|&x| x == card) else { continue };
                     self.pl[q].gy.remove(k);
                     say!(self, "    returns {}", self.def(card).name);
                     self.place = Some(Place::Graveyard);
-                    self.enter(card, me, me, 0, *tapped, false, None);
+                    came.push(self.enter(card, me, me, 0, *tapped, false, None));
                 }
+                self.greet(&came);
             }
             Fx::LivingDeath => {
                 let mut back: Vec<(u8, CardId)> = vec![];
@@ -1588,15 +1647,19 @@ impl Game {
                     if !beasts.is_empty() { self.hoarded(p) }
                     back.extend(beasts.into_iter().map(|k| (p, k)));
                 }
+                // (they have left the graveyards before anything is sacrificed)
+                if self.any.exhumes { self.watch_piles() }
                 let all: Vec<u32> = (0..self.bf.len()).filter(|&i| self.bf[i].types & CREATURE != 0 && self.sacrificable(i)).map(|i| self.bf[i].id).collect();
                 if self.seated() { self.human_wipe(me, &all, Some(How::Sacrifice), &|g| g.go_together(&all, How::Sacrifice, true)) }
                 say!(self, "    all creatures are sacrificed");
                 self.go_together(&all, How::Sacrifice, true);
+                let mut came = vec![];
                 for (p, k) in back {
                     say!(self, "    {} returns ({})", self.def(k).name, self.name(p));
                     self.place = Some(Place::Exile);
-                    self.enter(k, p, p, 0, false, false, None);
+                    came.push(self.enter(k, p, p, 0, false, false, None));
                 }
+                self.greet(&came);
             }
             Fx::Haunt { f } => {
                 let src = c.src.id;
@@ -1691,6 +1754,8 @@ impl Game {
                 if person {
                     for _ in 0..2 {
                         let of = held.clone();
+                        // (something kept two of the cards from being drawn)
+                        if of.is_empty() { break }
                         let Some(k) = self.choose_card(me, "Choose a card drawn this turn: 4 life for it, or it goes on top of your library", about, false, &of, |_| Some(0)) else { break };
                         held.remove(k);
                         let title = self.titled(me, || format!("Pay 4 life to keep {}?", self.def(of[k]).name));
@@ -1937,12 +2002,14 @@ impl Game {
                 let of: Vec<usize> = (0..hand.len()).filter(|&k| self.fits(f, &self.card_view(hand[k], me), me, 0)).collect();
                 let show: Vec<Pick> = of.iter().map(|&k| Pick::Hand(hand[k])).collect();
                 let v = if person { self.choose_some(me, "Put which cards onto the battlefield?", about, &show, 0, of.len(), |_| (0..of.len()).collect()) } else { (0..of.len()).collect() };
+                let mut came = vec![];
                 for card in v.into_iter().map(|k| hand[of[k]]) {
                     let Some(k) = self.pl[q].hand.iter().position(|&x| x == card) else { continue };
                     self.pl[q].hand.remove(k);
                     say!(self, "    puts {} onto the battlefield", self.def(card).name);
-                    self.enter(card, me, me, 0, false, false, None);
+                    came.push(self.enter(card, me, me, 0, false, false, None));
                 }
+                self.greet(&came);
             }
             Fx::ExperiencedReturn => {
                 let n = self.pl[q].experience;
@@ -2164,7 +2231,8 @@ impl Game {
                 let m = &g.bf[i];
                 // (the legend rule: one of the two would go)
                 let ours = g.def(m.card).legendary && !b.common && g.bf.iter().any(|o| o.ctrl == p && o.card == m.card && !o.common);
-                if ours || m.blank && m.moon || kinds.iter().any(|x| g.bf[g.idx(ids[x.1]).unwrap()].card == m.card && g.bf[g.idx(ids[x.1]).unwrap()].imprint == m.imprint) { continue }
+                // (a copy of a Mox Diamond wants a land card, too)
+                if ours || g.def(m.card).r.pitch_in.is_some() || m.blank && m.moon || kinds.iter().any(|x| g.bf[g.idx(ids[x.1]).unwrap()].card == m.card && g.bf[g.idx(ids[x.1]).unwrap()].imprint == m.imprint) { continue }
                 // (counters and Auras don't come along: a creature as its card says)
                 let d = g.def(m.card);
                 kinds.push((if m.types & CREATURE != 0 { d.engine + m.base[0] as f32 + 0.4 * m.base[1] as f32 } else { g.perm_value(i) }, k));
@@ -2223,17 +2291,32 @@ impl Game {
     // ---- the stack
     fn gambles(&self, card: CardId) -> bool { self.any.arms && self.def(card).r.spell.iter().any(|f| matches!(f, Fx::Trickery)) }
     /// q has a trigger that returns a spell to its owner's hand whenever q casts one: what q can cast for that.
-    pub(super) fn repel_casts(&self, q: u8) -> Vec<Action> {
+    pub(crate) fn repel_casts(&self, q: u8, v: &View) -> Vec<Action> {
         if !self.bf.iter().any(|m| m.ctrl == q && !m.blank && repels(self.def(m.card))) || self.split_second() { return vec![] }
         let h = &self.pl[q as usize].hand;
         (0..h.len()).filter(|&k| { let d = self.def(h[k]); !h[..k].contains(&h[k]) && d.cost.x == 0 && (d.types & INSTANT != 0 || d.kw & FLASH != 0) }).flat_map(|k| [0, 1].map(|x| (k, x)))
-            .filter(|&(k, x)| x == 0 || self.def(h[k]).r.other.is_some() || !self.def(h[k]).r.pick_one.is_empty()).map(|(k, x)| Action::Cast(From::Hand(k), x)).filter(|&a| self.legal(q, a)).collect()
+            .filter(|&(k, x)| x == 0 || self.def(h[k]).r.other.is_some() || !self.def(h[k]).r.pick_one.is_empty()).map(|(k, x)| Action::Cast(From::Hand(k), x)).filter(|&a| self.legal(q, a) && self.has_target(q, a, v)).collect()
     }
+    /// The spell v is on top of the stack: is there anything that q's instant could be aimed at, where it needs a target? (`legal` doesn't look at that.)
+    fn has_target(&self, q: u8, a: Action, v: &View) -> bool {
+        let (f, x) = a.cast().unwrap();
+        let card = self.from_card(q, f).unwrap();
+        let r = &self.def(card).r;
+        if r.snatch.is_some() { return self.fits(r.snatch.as_ref().unwrap(), v, q, 0) || self.def(card).types & PERMANENT != 0 }
+        if let Some(Fx::Counter { f, .. }) = r.spell.iter().find(|f| matches!(f, Fx::Counter { .. })) { return self.fits(f, v, q, 0) }
+        if r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(_) } | Fx::CopyForOthers)) { return self.copiers(q).contains(&a) }
+        self.lone_targets(q, card, x).is_none_or(|t| !t.is_empty())
+    }
+    /// Teferi's Protection, Silence and the like: too good to be cast only for a trigger.
+    fn too_good(&self, card: CardId) -> bool { let r = &self.def(card).r; r.guard || r.spell.iter().any(|f| matches!(f, Fx::Forbid { .. })) }
     /// This card has nothing to counter a spell with.
     pub(super) fn only_casts(&self, card: CardId) -> bool { let r = &self.def(card).r; r.snatch.is_none() && !r.spell.iter().any(|f| matches!(f, Fx::Counter { .. })) }
     /// The pilot's answer to p's spell by such a trigger. True: the spell is gone from the stack.
-    pub(super) fn repels(&mut self, q: u8, p: u8, card: CardId, x: i32) -> bool {
-        let acts = self.repel_casts(q);
+    pub(super) fn repels(&mut self, q: u8, p: u8, card: CardId, x: i32, v: &View) -> bool {
+        let mut acts = self.repel_casts(q, v);
+        // (a Pact only if it can be paid; what protects everything, or forbids spells for a turn, only for a spell that wins)
+        let dire = (self.in_combo || self.in_loop) && self.active == p || self.any.zones && self.about_to_win(p, card);
+        acts.retain(|a| { let (From::Hand(k), _) = a.cast().unwrap() else { return true }; self.answer_ok(q, k) && (dire || !self.too_good(self.pl[q as usize].hand[k])) });
         // (the cheapest; a counterspell only if there is nothing else)
         let dear = |a: &Action| { let (f, x) = a.cast().unwrap(); let c = self.from_card(q, f).unwrap(); (!self.only_casts(c), self.spell_cost(q, c, f, x).mv(), self.def(c).mv) };
         let Some(a) = acts.into_iter().min_by_key(dear) else { return false };
@@ -2699,8 +2782,15 @@ impl Game {
         if d.types & LAND != 0 || d.cost.x > 0 || !(d.r.sac_cost.is_none() && d.r.spree.is_empty() && d.r.pick_one.is_empty() && d.r.or_modes.is_empty() && !d.r.sac_x && d.r.blight_cost == 0) { return None }
         if let From::Exile(i) = f { if self.pl[p as usize].exile.get(i).is_none_or(|e| e.free || e.by >= GLEANED) { return None } }
         let v = self.view_from(card, p, f);
-        let (o, giver) = self.rare(OFFERS).filter(|m| m.ctrl == p).find_map(|m| { let o = self.def(m.card).r.offer.as_ref()?; (matches!(f, From::Hand(_)) || !o.hand && !matches!(f, From::Gy(_))).then_some(())?; self.fits(&o.f, &v, p, m.id).then_some((o, m.card)) })?;
+        let (o, giver) = self.rare(OFFERS).filter(|m| m.ctrl == p).find_map(|m| { let o = self.def(m.card).r.offer.as_ref()?; (matches!(f, From::Hand(_)) || !o.hand).then_some(())?; self.fits(&o.f, &v, p, m.id).then_some((o, m.card)) })?;
+        // (from the graveyard or the library only where that has no other price of its own)
+        let was = self.via.get();
+        if self.any.zones && matches!(f, From::Gy(_) | From::Top) {
+            let ways = self.roads(p, card, f, Some(0));
+            self.via.set(Some(ways.into_iter().find(|w| w.rule.map_or(f == From::Top, |r| !r.life && r.exile == 0))?));
+        } else if matches!(f, From::Gy(_)) { return None }
         let plain = self.spell_cost(p, card, f, 0);
+        self.via.set(was);
         let less = o.less.as_ref().map_or(0, |n| self.num(n, &self.ctx(p, v)));
         let k = match o.cost {
             // (what makes the spell cheaper or dearer counts for this cost, too)
@@ -2826,7 +2916,16 @@ impl Game {
         self.end_mill(was, p);
         self.settle();
     }
-    pub(super) fn more_rads(&mut self, p: u8) { for q in self.opps(p) { if self.pl[q as usize].rad > 0 { self.pl[q as usize].rad += self.swells(p) } } }
+    /// Proliferate: rad counters, too. A pilot gives them only to its opponents, a person says to whom.
+    pub(super) fn more_rads(&mut self, p: u8) {
+        let mut of: Vec<u8> = self.opps(p).into_iter().chain([p]).filter(|&q| self.pl[q as usize].rad > 0).collect();
+        if !self.is_human(p) { of.retain(|&q| q != p) } else if !of.is_empty() {
+            let show: Vec<Pick> = of.iter().map(|&q| Pick::Player(q)).collect();
+            let v = self.choose_some(p, "Proliferate: another rad counter for which players?", None, &show, 0, of.len(), |_| (0..of.len()).filter(|&k| of[k] != p).collect());
+            of = v.into_iter().map(|k| of[k]).collect();
+        }
+        for q in of { self.pl[q as usize].rad += self.swells(p) }
+    }
     /// Tokens that have entered since then: a Saga among them gets up to n lore counters.
     pub(super) fn more_lore(&mut self, from: u32, n: i32) {
         for id in self.bf.iter().filter(|m| m.id >= from).map(|m| m.id).collect::<Vec<_>>() {

@@ -156,7 +156,7 @@ impl Game {
             if self.is_human(q) {
                 if let Some(x) = self.human_counter(q, p, card, x, &v) { out = x; break }
             // --- staples
-            } else if self.any.arms && self.repels(q, p, card, x) { out = true; break
+            } else if self.any.arms && self.repels(q, p, card, x, &v) { out = true; break
             } else if let Some(h) = self.counterspell(q, p, &v).filter(|_| self.wants_counter(q, p, card, x)) {
                 say!(self, "  {} responds:", self.name(q));
                 // --- staples

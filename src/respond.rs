@@ -81,7 +81,7 @@ impl Game {
             if d.r.gift_counter && self.legal(q, Action::Cast(From::Hand(k), 1)) || self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
         }
         // --- staples
-        if self.any.arms { for a in self.repel_casts(q) { if !out.contains(&a) { out.push(a) } } }
+        if self.any.arms { for a in self.repel_casts(q, v) { if !out.contains(&a) { out.push(a) } } }
         if !self.only_snatch { out.extend(self.counter_abilities(q, v)) }
         out
     }

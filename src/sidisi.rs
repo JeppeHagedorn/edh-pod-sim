@@ -624,6 +624,8 @@ impl Game {
                 if self.depth > 0 { return }
                 let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words_on(fx, &src, &it)));
                 if self.choose_may(me, &title, Some(src.card), |s| {
+                    // --- staples (never with the mana that a Pact asks for in this upkeep)
+                    if !s.pl[me as usize].owes.is_empty() && s.active == me && !s.can_pay(me, &s.debts(me, *cost), None, 0) { return false }
                     let w = s.weights(me);
                     let mut g = s.probe();
                     go(&mut g);

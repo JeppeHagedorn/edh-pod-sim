@@ -974,6 +974,7 @@ impl Game {
             Fx::HearthHome => "exile a creature you own, search for a basic land, and put both onto the battlefield".into(),
             Fx::CopyCast => "copy that spell".into(),
             Fx::Reaim => "change the target of a spell to this creature".into(),
+            Fx::UnlessPays { cost, fx } => format!("{} unless that player pays {}", self.raw_words(fx), cost_text(cost)),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }

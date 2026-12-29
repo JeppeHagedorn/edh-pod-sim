@@ -320,13 +320,13 @@ class Lines:
             # */*
             a, b = p.take("SetPower"), p.take("SetToughness")
             n = self.num(a or b)
-            if self.star and a and b and self.num(a) != self.num(b) and not cond and re.fullmatch(r"\*\+?\d*/(\d+\+)?\*(\+\d+)?", self.star): self.stats.append({"p": self.num(a), "t": self.num(b)}); self.star = None; return
+            if self.star and a and b and self.num(a) != self.num(b) and not cond and re.fullmatch(r"\*\+?\d*/(\d+\+)?\*(\+\d+)?", self.star): self.stats.append({"p": self.num(a), "t": self.num(b), "star": True}); self.star = None; return
             if not self.star or (a and b and self.num(a) != self.num(b)) or cond: raise Refuse("power and toughness", p.line)
             if self.star == "*/*" and a and b: self.one("pt", n)
             else:
                 m = re.fullmatch(r"(\*|\d+)/(\*|\d+)", self.star)
                 if not m: raise Refuse("power and toughness", self.star)
-                self.stats.append({k: n for k, v in (("p", a), ("t", b)) if v})
+                self.stats.append({**{k: n for k, v in (("p", a), ("t", b)) if v}, "star": True})
                 # (the engine counts "*" as 0)
             self.star = None
             return

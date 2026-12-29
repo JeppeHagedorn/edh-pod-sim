@@ -196,6 +196,7 @@ impl Game {
                 self.pl[q as usize].rests = false;
                 say!(self, "    {} returns as {name}", self.def(card).name);
                 self.place = Some(Place::Graveyard);
+                self.back_of = Some(card);
                 let id = self.enter(self.db.index[name], q, q, 0, true, false, None);
                 if let Some(i) = self.idx(id) { (self.bf[i].orig, self.bf[i].turned) = (Some(card), true) }
                 self.mark(q, "temple");

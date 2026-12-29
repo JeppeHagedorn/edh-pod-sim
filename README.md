@@ -178,6 +178,7 @@ What replaces an event, what watches it, and triggers that happen once more (the
 "mints": [{"f": "creature", "times": 3}, {"name": "Food"}]   these tokens three times; one Food more with all that is created together
 "growth": [{"f": "you", "times": 2, "all": true}]            counters of every kind; `costs`: those of costs and of the rules as well
 "tap_more": ["creature you", "G"]                            one mana more for tapping these ("=": of a type it made, "H": of the chosen colour, if it made that)
+"stat": [{"p": "#creature you", "star": true}]              a printed */4: base power, not a bonus
 "fed": ["creature does:trigger", 0.4, 6]                     for the pilot: worth 0.4 for each such card of the deck, up to 6 (`Db::does`)
 "springs": "search"                                          a creature with flash that waits for an opponent's search (or "draw")
 ```

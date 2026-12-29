@@ -2772,6 +2772,9 @@ pub struct Static {
     /// card types it adds ("creature"), every creature type
     pub types: String,
     pub every: bool,
+    // --- staples
+    /// a printed */4 or */1+*: `p` and `t` are its base power and toughness, not a bonus
+    pub star: bool,
     #[serde(skip)]
     pub type_bits: u8,
 }
@@ -3868,6 +3871,9 @@ pub struct Card {
     pub loans: Vec<CardId>,
     /// ... and of such a card: the one that gives them
     pub giver: Option<CardId>,
+    // --- staples
+    /// the other side of a card (Lost Vale): no token, but the pilot has no more than its `value` to go by
+    pub face: bool,
     /// it asks what happened this turn / a filter of it compares with a number that varies
     pub asks: (bool, bool),
     /// (src/bloom.rs) for `Any`: it needs one of the rules there / asks for mana from Treasures / puts shield counters on others / forbids attacks for good
@@ -4716,6 +4722,20 @@ impl Db {
             }
             db.combos.push(c);
         }
+        // --- staples (the back of a card is no token, and has the mana value of the front)
+        for k in 0..db.cards.len() {
+            // (an Incubator token has a token on its other side)
+            if db.cards[k].token { continue }
+            let mv = db.cards[k].mv;
+            let mut of = vec![];
+            faces(effects(&db.cards[k].r), &mut of);
+            let of: Vec<CardId> = of.iter().filter_map(|n| db.index.get(*n).copied()).collect();
+            for b in of {
+                let c = &mut db.cards[b as usize];
+                if c.mv == 0 { c.mv = mv }
+                (c.token, c.face) = (false, true);
+            }
+        }
         db.hot = db.cards.iter().map(Hot::of).collect();
         db.sub_types = SUBS.with_borrow_mut(std::mem::take);
         debug_assert!(db.sub_types.len() <= 128, "a type that was first asked for after the cards were read: {:?}", &db.sub_types[128..]);
@@ -4851,7 +4871,7 @@ impl Db {
         let raiser = effects(&r).into_iter().any(raises_beasts);
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, asks, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, odd, raiser, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, face: false, asks, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, odd, raiser, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -4953,40 +4973,50 @@ pub(crate) fn effects(r: &Rules) -> Vec<&Vec<Fx>> {
     fxs
 }
 fn check_tokens(db: &Db, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> { check_names(&|n| db.index.contains_key(n), card, fxs) }
+/// The lists of effects that an effect contains.
+fn inner(fx: &Fx) -> Vec<&Vec<Fx>> {
+    match fx {
+        Fx::Choose { of, .. } => of.iter().collect(),
+        Fx::EachOpp { fx } | Fx::AimTrick { fx, .. } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => vec![fx],
+        Fx::PayEnergy { then, .. } | Fx::Spare { then } => vec![then],
+        Fx::SacSelfThen { then } | Fx::Expend { then } | Fx::PayFor { then, .. } => vec![then],
+        Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => vec![fx],
+        Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => vec![fx],
+        Fx::MayGive { then, .. } => vec![then],
+        Fx::OppChooses { of } | Fx::ChooseTwo { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => of.iter().collect(),
+        Fx::AsPlayer { fx } => vec![fx],
+        Fx::HomeThen { then } => vec![then],
+        Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => vec![fx],
+        Fx::Later { fx, .. } | Fx::Times { fx, .. } | Fx::Watch { fx } => vec![fx],
+        Fx::Tempt { then: fx } | Fx::Tribute { fx, .. } | Fx::Offer { fx } | Fx::Refeed { fx, .. } | Fx::TopIs { fx, .. } | Fx::Give { fx } => vec![fx],
+        Fx::Flip { win, lose } => vec![win, lose],
+        Fx::Roll { of, .. } => of.iter().map(|x| &x.1).collect(),
+        Fx::Tax { fx, .. } | Fx::ToWeak { fx } | Fx::OnceMay { fx } | Fx::MaySac { then: fx, .. } => vec![fx],
+        Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => vec![then, other],
+        _ => vec![],
+    }
+}
+/// The other faces of a card that its permanent turns into or returns as.
+fn faces<'a>(fxs: Vec<&'a Vec<Fx>>, out: &mut Vec<&'a str>) {
+    for fx in fxs.into_iter().flatten() {
+        if let Fx::TurnInto { name, to: Sel::Src } | Fx::FlipOver { name } | Fx::Reborn { name } = fx { out.push(name) }
+        faces(inner(fx), out);
+    }
+}
 fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
+        check_names(has, card, inner(fx))?;
         match fx {
             Fx::Token { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::TokenX { name, .. } | Fx::LivingWeapon { token: name } | Fx::Predation { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Choose { of, .. } => check_names(has, card, of.iter().collect())?,
-            Fx::EachOpp { fx } | Fx::AimTrick { fx, .. } | Fx::AimFighter { fx } | Fx::Aim { fx, .. } | Fx::Counter { paid: fx, .. } | Fx::May { fx } | Fx::As { fx, .. } | Fx::UnlessPays { fx, .. } | Fx::Tally { fx, .. } | Fx::DiscardThen { then: fx, .. } => check_names(has, card, vec![fx])?,
             Fx::AttackingToken { name, .. } | Fx::Rally { name } | Fx::SizedToken { name, .. } | Fx::TurnInto { name, .. } | Fx::OweToken { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::PayEnergy { then, .. } | Fx::Spare { then } => check_names(has, card, vec![then])?,
-            Fx::SacSelfThen { then } | Fx::Expend { then } | Fx::PayFor { then, .. } => check_names(has, card, vec![then])?,
             Fx::Herd { name } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Swarm { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Exploit { then: fx, .. } | Fx::TargetPlayer { fx, .. } | Fx::PaySpare { fx, .. } => check_names(has, card, vec![fx])?,
             Fx::Rebound { role: Some(name), .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::Blight { then: fx } | Fx::MayPay { fx, .. } | Fx::Kinship { fx } => check_names(has, card, vec![fx])?,
-            Fx::MayGive { then, .. } => check_names(has, card, vec![then])?,
-            Fx::OppChooses { of } | Fx::ChooseTwo { of } | Fx::ChooseAny { of } | Fx::ChooseFight { of } => check_names(has, card, of.iter().collect())?,
-            Fx::AsPlayer { fx } => check_names(has, card, vec![fx])?,
-            Fx::HomeThen { then } => check_names(has, card, vec![then])?,
-            // --- sephiroth
-            Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => check_names(has, card, vec![fx])?,
-            // --- blocks
             Fx::Amass { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::FlipOver { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
-            Fx::Later { fx, .. } | Fx::Times { fx, .. } | Fx::Watch { fx } => check_names(has, card, vec![fx])?,
             Fx::Emblem { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
-            Fx::Tempt { then: fx } | Fx::Tribute { fx, .. } | Fx::Offer { fx } | Fx::Refeed { fx, .. } | Fx::TopIs { fx, .. } | Fx::Give { fx } => check_names(has, card, vec![fx])?,
-            Fx::Flip { win, lose } => check_names(has, card, vec![win, lose])?,
-            Fx::Roll { of, .. } => check_names(has, card, of.iter().map(|x| &x.1).collect())?,
-            // --- axonil
-            // --- staples
-            Fx::Tax { fx, .. } | Fx::ToWeak { fx } | Fx::OnceMay { fx } | Fx::MaySac { then: fx, .. } => check_names(has, card, vec![fx])?,
             Fx::Reborn { name } | Fx::Inkshield { name } | Fx::Sprout { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => check_names(has, card, vec![then, other])?,
             _ => {}
         }
     }

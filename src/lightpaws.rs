@@ -156,11 +156,12 @@ impl Game {
         }
     }
     /// The card can't enter: it stays where it was, or is exiled (Containment Priest).
-    pub(super) fn barred(&mut self, card: CardId, face_down: Option<CardId>, owner: u8, from: Option<Place>, cast: bool) -> bool {
-        let real = self.def(face_down.unwrap_or(card));
+    pub(super) fn barred(&mut self, card: CardId, face_down: Option<CardId>, back_of: Option<CardId>, owner: u8, from: Option<Place>, cast: bool) -> bool {
+        // (what counts where it comes from is the front of a card that enters with its back up)
+        let creature = face_down.is_some() || self.def(card).types & CREATURE != 0;
+        let card = face_down.or(back_of).unwrap_or(card);
+        let real = self.def(card);
         if real.token { return false }
-        let card = face_down.unwrap_or(card);
-        let creature = face_down.is_some() || real.types & CREATURE != 0;
         let caged = self.law & CAGED != 0 && real.types & CREATURE != 0 && matches!(from, Some(Place::Library | Place::Graveyard));
         if caged || self.law & JAILED != 0 && from == Some(Place::Graveyard) {
             say!(self, "    {} can't enter", real.name);
