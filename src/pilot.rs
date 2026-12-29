@@ -417,6 +417,8 @@ impl Game {
         // --- kastral
         // --- blocks
         if self.any.bloom { v += self.bloom_value(p) }
+        // --- tally
+        if self.any.tally { v += self.thrift_value(p) }
         // --- end
         v
     }

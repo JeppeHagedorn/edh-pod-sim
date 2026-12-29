@@ -4627,8 +4627,6 @@ impl Db {
         }
         e += r.act.iter().filter(|a| !a.sac && !a.fights() && a.zone == Zone::Battlefield).count() as f32;
         if let Some(l) = &r.less { e += 1.5 * if let Num::Lit(n) = l.n { n as f32 } else { 1.0 } }
-        // --- tally (abilities that cost less, as spells)
-        if let Some(l) = &r.thrift { e += 1.5 * if let Num::Lit(n) = l.n { n as f32 } else { 1.0 } }
         if r.enter_with.is_some() || r.cast_top.is_some() || r.from_top.is_some() { e += 1.5 }
         // an anthem pays for what isn't on the battlefield yet
         e += r.stat.iter().filter(|s| s.f.is_some() && s.zone == Zone::Battlefield).count() as f32 * 2.0;

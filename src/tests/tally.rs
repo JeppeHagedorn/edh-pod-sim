@@ -265,6 +265,12 @@ fn cheaper_abilities() {
     assert!(!t.usable(u, last, 0));
     t.put(0, "Training Grounds");
     assert!(t.usable(u, last, 0));
+    // (worth something to the pilot as long as there is such an ability)
+    let worth = t.0.thrift_value(0);
+    let i = t.0.idx(u).unwrap();
+    t.0.bf[i].blank = true;
+    assert!(worth > 1.0 && t.0.thrift_value(0) < worth);
+    t.0.bf[i].blank = false;
     t.put(0, "Heartstone");
     let cost = t.0.act_cost(0, &t.0.def(t.c("Fain, the Broker")).r.act[last as usize], t.0.view(t.0.idx(u).unwrap()), 0);
     assert_eq!((cost.g, cost.c[2]), (0, 1));

@@ -395,6 +395,13 @@ impl Game {
         if less > 0 && k.g > 0 { k.g = (k.g as i32 - less).max((rest == 0) as i32) as u8 }
         k
     }
+    /// (for the pilot) What it is worth that abilities cost less: by how many permanents have one with generic mana in its cost.
+    pub(crate) fn thrift_value(&self, p: u8) -> f32 {
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.thrift.as_ref().map(|t| (m.id, t))).map(|(id, t)| {
+            let k = (0..self.bf.len()).filter(|&i| self.fits_at(&t.f, i, p, id) && { let m = &self.bf[i]; !m.blank && self.acts(m).iter().any(|a| a.zone == Zone::Battlefield && (a.cost.g > 0 || a.cost.x > 0)) || self.def(m.card).r.equip.as_ref().is_some_and(|q| q.cost.g > 0) }).count();
+            1.6 * k.min(3) as f32
+        }).sum()
+    }
     /// Devour: what p gives as it enters, and how many counters that makes. The pilot gives what is worth less than the counters.
     pub(super) fn devours(&mut self, p: u8, card: CardId, f: &FNum, bare: bool) -> i32 {
         let n = self.num(&f.n, &self.ctx(p, self.card_view(card, p)));
