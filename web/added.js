@@ -5,9 +5,9 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   /** The library, loaded when it is first needed. */
   const load = () => loading ??= (async () => {
     const get = (n) => fetch(`library/${n}.json?v=${site.library}`).then((r) => { if (!r.ok) throw new Error(`library: ${r.status}`); return r.json(); });
-    const [works, blanks, names, combos] = await Promise.all(["works", "blanks", "names", "combos"].map(get));
+    const [works, parts, blanks, names, combos] = await Promise.all(["works", "parts", "blanks", "names", "combos"].map(get));
     for (const [n, v] of Object.entries(names.tokens)) site.images[n] ??= v;
-    lib = new Library({ works, blanks, names, combos, oracle: JSON.parse(site.oracle), hand: Object.assign({}, ...site.maps.map(([, t]) => JSON.parse(t).cards)), brackets: site.brackets.rules });
+    lib = new Library({ works, parts, blanks, names, combos, oracle: JSON.parse(site.oracle), hand: Object.assign({}, ...site.maps.map(([, t]) => JSON.parse(t).cards)), brackets: site.brackets.rules });
     if (revive()) await changed(null);   // (they didn't load with the page)
     return lib;
   })().catch((e) => { loading = null; throw e; });
@@ -65,7 +65,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
     // (`cards`: the real ones, for links and the store; `deal`: what is shuffled, with the stand-ins)
     D[s] = { ...plain, cards: d.cards, lost: d.lost, deal: plain.cards, fill: d.fill, slug: s, added: true, guest: guest && !(D[s] && !D[s].guest), short: shortOf(plain), colors: [...(d.colors || "W")].map((c) => COLOR[c]), bracket: b, floor: rule.floor, images: r.images,
       bracket_why: `${rule.floor > 1 ? `The rules alone demand bracket ${rule.floor}: ${rule.why.join("; ")}.` : "The rules alone allow any bracket."}${rule.ask.length ? ` To think about: ${rule.ask.join("; ")}.` : ""}`,
-      size: d.size, works: d.exact.n, near: d.near, blanks: d.blank, hollow: d.hollow, problems: d.problems };
+      size: d.size, works: d.exact.n, near: d.near, part: d.part, blanks: d.blank, hollow: d.hollow, halved: d.halved, problems: d.problems };
     call(); return s;
   }
   const packed = (s) => { const d = D[s]; return pack({ n: d.name, c: [d.commander, d.partner].filter(Boolean), b: d.bracket, l: Object.entries(whole(d)).map(([n, k]) => `${k} ${n}`).join("\n"), ...d.fill === FILL ? {} : { f: d.fill[0] } }); };
@@ -98,7 +98,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
     if (!text) box().focus({ preventScroll: true });
   }
   /** Which commanders are blanks, in words. */
-  const hollow = (d) => d.hollow.length > 1 ? "Both commanders are blanks" : d.partner ? `One of the commanders, ${d.hollow[0]}, is a blank` : "The commander is one of the blanks";
+  const hollow = (d) => d.halved.length ? d.halved.length < d.hollow.length ? "One commander is a blank and the other lacks a line" : d.halved.length > 1 ? "Both commanders lack a line" : `The commander ${d.partner ? `${d.halved[0]} ` : ""}lacks a line` : d.hollow.length > 1 ? "Both commanders are blanks" : d.partner ? `One of the commanders, ${d.hollow[0]}, is a blank` : "The commander is one of the blanks";
   /** The switch: what takes the place of the missing cards. Nothing if none is missing that something can stand in for. `id` keeps the one of the form and the one of a deck's page apart. */
   const choice = (d, id) => { const { rest: k, lead } = missing(d); return !k ? "" : `<fieldset class="fill"><legend>In place of the ${lead ? "other " : ""}${k > 1 ? `${k} missing cards` : "missing card"}</legend>${FILLS.map((f) => `<label><input type="radio" name="fill-${id}" value="${f}"${d.fill === f ? " checked" : ""}><span><b>${FILL_WORDS[f][0]}</b>${pips(FILL_WORDS[f][1])}</span></label>`).join("")}</fieldset>`; };
   /** Which card becomes what, and why it is missing. */
@@ -110,7 +110,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
   async function look() {
     const el = $("#report"), text = box().value, was = !!document.activeElement?.closest("#report .fill"); now = null; $("#save").disabled = true;
     if (!lib) { el.innerHTML = `<p class="dim">Getting the cards…</p>`; try { await load(); } catch { el.innerHTML = `<p class="wrong">The cards didn’t load. <button id="again2">Try again</button></p>`; $("#again2").onclick = look; return; } if (box().value !== text) return look(); }
-    if (!text.trim()) { el.innerHTML = `<p class="dim">${(Object.keys(lib.works).length).toLocaleString("en")} cards work here, most of them converted from <a href="https://github.com/Card-Forge/forge">Forge</a>’s (<a href="LICENSE">GPL-3.0</a>). For whatever doesn’t work yet a basic land or a cycler stands in; you can choose.</p>
+    if (!text.trim()) { el.innerHTML = `<p class="dim">${(Object.keys(lib.works).length).toLocaleString("en")} cards work here and ${Object.keys(lib.parts).length.toLocaleString("en")} more but for a line, most of them converted from <a href="https://github.com/Card-Forge/forge">Forge</a>’s (<a href="LICENSE">GPL-3.0</a>). For whatever doesn’t work yet a basic land or a cycler stands in; you can choose.</p>
       <section><h2>Or start from one of these</h2><div class="row">${site.lists.map((l, i) => `<button data-list="${i}">${esc(l.name)}</button>`).join("")}</div><p class="dim">Six Commander precons as they were sold. You see how much of a deck works before you save it.</p></section>`; $("#leads").innerHTML = ""; return; }
     const d = build(lib, text, { commander: chosen, name: $("#deckname").value.trim(), fill }); now = d;
     $("#deckname").placeholder = d.name || "Name of the deck";
@@ -121,13 +121,14 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
     if (!d.commander) { el.innerHTML = wrong(d); return; }
     const r = demands(lib, d), gone = missing(d), n = gone.of, stay = d.fill === "blanks", third = !gone.n ? "0 missing" : stay ? `${gone.n} as blanks` : `${gone.n} don’t work yet`, pct = (x) => `${100 * x / n}%`, no = misleads(d), s = slugOf(d), tier = bracket || d.bracket || 2;
     el.innerHTML = `${wrong(d)}
-      <section><h2>${n - gone.n} of ${n} cards work</h2>
-      <div class="cover" role="img" aria-label="${d.exact.n} work exactly, ${d.near.n} nearly, ${third}"><i style="width:${pct(d.exact.n)}"></i><i style="width:${pct(d.near.n)}"></i><i style="width:${pct(gone.n)}"></i></div>
-      <p class="key"><span><i></i>${d.exact.n} exactly</span><span><i></i>${d.near.n} nearly</span><span><i></i>${third}</span></p>
+      <section><h2>${n - gone.n - gone.part} of ${n} cards work${gone.part ? `, ${gone.part} more but for a line` : ""}</h2>
+      <div class="cover" role="img" aria-label="${d.exact.n} work exactly, ${d.near.n} nearly, ${gone.part} but for a line, ${third}"><i style="width:${pct(d.exact.n)}"></i><i style="width:${pct(d.near.n)}"></i><i style="width:${pct(gone.part)}"></i><i style="width:${pct(gone.n)}"></i></div>
+      <p class="key"><span><i></i>${d.exact.n} exactly</span><span><i></i>${d.near.n} nearly</span><span><i></i>${gone.part} but for a line</span><span><i></i>${third}</span></p>
       ${choice(d, "add")}
       ${no && !bare.has(s) ? `<p class="why"><b>No win rate</b> for this deck, because it would mislead: ${esc(no)}. You can still watch it and play it. ${anyway(s)}</p>` : ""}
-      ${gone.n && !(no && !bare.has(s)) ? `<p>${no ? "The lobby and Odds will show its win rate all the same. " : ""}${d.hollow.length ? `<b>${esc(hollow(d))}</b>, so this deck plays without its plan. ` : ""}${drift(d, gone.n === 1 ? "The missing card" : stay ? "The blanks" : "The missing cards")}</p>` : ""}
+      ${gone.much && !(no && !bare.has(s)) ? `<p>${no ? "The lobby and Odds will show its win rate all the same. " : ""}${d.hollow.length ? `<b>${esc(hollow(d))}</b>, so this deck ${d.halved.length === d.hollow.length ? "may play without its plan" : "plays without its plan"}. ` : ""}${drift(d, !gone.n ? gone.part > 1 ? "The missing lines" : "The missing line" : gone.part ? "What is missing" : gone.n === 1 ? "The missing card" : stay ? "The blanks" : "The missing cards")}</p>` : ""}
       ${gone.n ? `<details${gone.n < 16 ? " open" : ""}><summary>${stay || !gone.rest ? "The blanks, and why" : "Which card becomes what, and why"}</summary><ul>${stay ? names([...d.blank.cards, ...Object.keys(d.lost).map((n) => ({ name: n, why: "a name we don’t know: left out" }))]) : swaps(d)}</ul></details>` : ""}
+      ${gone.part ? `<details${gone.part < 16 ? " open" : ""}><summary>Which line is missing</summary><ul class="lines">${d.part.cards.map((c) => `<li><b data-card="${esc(c.name)}">${esc(c.name)}</b> works without: ${c.missing.map((l) => `<q>${pips(esc(l))}</q>`).join(" and ")}</li>`).join("")}</ul></details>` : ""}
       ${d.near.n ? `<details><summary>Where the others differ</summary><ul>${names(d.near.cards)}</ul></details>` : ""}</section>
       <section><h2>Bracket</h2><p>${r.floor > 1 ? `The rules demand ${r.floor} or more: ${esc(r.why.join("; "))}.` : "The rules allow any."}${r.ask.length ? ` ${esc(`${r.ask[0][0].toUpperCase()}${r.ask.join("; ").slice(1)}`)}.` : ""}</p>
       <label>It plays in <select id="tierof">${Object.values(BR).map((b) => `<option value="${b.n}"${b.n < r.floor ? " disabled" : ""}${b.n === Math.max(tier, r.floor) ? " selected" : ""}>${b.n}, ${esc(b.name)}</option>`).join("")}</select></label>${d.bracket && !bracket ? `<p class="dim">The list itself says ${d.bracket}.</p>` : ""}</section>`;

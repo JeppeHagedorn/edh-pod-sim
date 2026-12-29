@@ -3139,6 +3139,8 @@ pub struct Rules {
     pub note: String,
     /// a play the pilot never considers, or a choice it always makes the same way (the card's rules are all there)
     pub play: String,
+    /// the printed lines that don't work here, word for word; the rest does (tools/forge_partial.py)
+    pub missing: Vec<String>,
     /// the card does nothing here
     pub blank: bool,
     /// stands in for a card that isn't mapped: nothing but cycling, never cast (web/deck.js, `fillers`)
