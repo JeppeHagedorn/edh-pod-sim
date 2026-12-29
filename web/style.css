@@ -19,6 +19,9 @@ button.main{background:var(--hot);color:#2a1c05;border-color:var(--hot);font-wei
 button.main:hover{background:#ffe0a0}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 header{display:flex;align-items:center;gap:20px;padding:8px max(16px,2vw);background:#17100c}
+.brand{display:flex;align-items:center;gap:14px;white-space:nowrap}
+.wouh{display:inline-flex;align-items:center;min-height:44px;padding-right:14px;border-right:1px solid var(--line);font-size:19px;color:var(--dim);text-decoration:none}
+.wouh:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 #home{font-size:27px;font-weight:800;color:var(--ink);text-decoration:none}
 nav{display:flex;gap:2px}
 nav button{background:none;border:0;color:var(--dim);border-radius:0;border-bottom:3px solid transparent}
