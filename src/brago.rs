@@ -1198,6 +1198,8 @@ impl Game {
     }
     pub(super) fn counter_abilities(&self, q: u8, v: &View) -> Vec<Action> {
         self.bf.iter().filter(|m| m.ctrl == q && !m.blank).filter_map(|m| {
+            // --- staples
+            if let Some(a) = self.engraved_answer(q, m, v) { return Some(a) }
             let k = self.def(m.card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Counter { f, .. }) if self.fits(f, v, q, m.id)))?;
             Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(q, a))
         }).collect()
@@ -1213,7 +1215,10 @@ impl Game {
         if !(if back { self.wants_back(q) } else { self.wants_counter(q, p, card, x) }) { return false }
         say!(self, "  {} responds:", self.name(q));
         let (price, by) = (self.price(a), self.source_card(a));
+        self.struck = false;
         self.act(q, a);
+        // --- staples (a copy of a counterspell can be countered itself)
+        if self.casts_engraved(a) && !self.struck { return false }
         // --- axonil
         if self.over || !self.pl[q as usize].alive { return false }
         !self.buys_off(p, price, by)

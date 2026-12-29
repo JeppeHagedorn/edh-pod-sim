@@ -423,6 +423,7 @@ impl Game {
         // --- staples
         if self.any.staples { v += self.staples_value(p) }
         if self.any.events { v += self.events_value(p) }
+        if self.any.zones { v += self.zones_value(p) }
         // --- end
         v
     }
@@ -936,7 +937,10 @@ impl Game {
         // the last chance: a combo that isn't stopped wins the game, whatever this spell does by itself
         if (self.in_combo || self.in_loop) && self.active == p && q != p { return true }
         let w = self.weights(q);
+        // --- staples
+        if self.any.zones && self.about_to_win(p, card) { return true }
         let mut g = self.probe();
+        g.pl[p as usize].unread = true;
         g.resolve_spell_inner(p, card, x, false);
         g.settle();
         // --- staples (what the card in hand is worth that it costs)
@@ -1137,7 +1141,11 @@ impl Game {
         // --- blocks
         if let (true, Some(&c)) = (self.any.bloom && self.from_the_top(p), q.library.last()) { opts.push((From::Top, c)) }
         // --- staples
-        if self.any.events { opts.extend((0..q.gy.len()).filter(|&k| self.dug_up(p, q.gy[k])).map(|k| (From::Gy(k), q.gy[k]))) }
+        if self.any.zones {
+            let land = |c: CardId| self.def(c).types & LAND != 0 || self.def(c).back.is_some();
+            opts.extend((0..q.gy.len()).filter(|&k| land(q.gy[k]) && self.land_way(p, q.gy[k], From::Gy(k)).is_some()).map(|k| (From::Gy(k), q.gy[k])));
+            if let Some(&c) = q.library.last().filter(|&&c| self.top_known(p) && land(c) && self.land_way(p, c, From::Top).is_some()) { if !opts.iter().any(|x| x.0 == From::Top) { opts.push((From::Top, c)) } }
+        }
         // one that returns a land as it enters has only itself while there is no other: for later
         if self.lands(p) == 0 { opts.retain(|(_, c)| !self.def(*c).r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::ReturnLand)))) }
         // a spell with a land on its back only while lands are short and there is no other
@@ -1191,6 +1199,8 @@ impl Game {
             if matches!(f, From::Exile(_)) { v += 10.0 }
             // --- staples (what lies in the graveyard first: the hand keeps its lands)
             if matches!(f, From::Gy(_)) { v += 2.5 }
+            // (and what lies on top makes room for the next card)
+            if self.any.zones && matches!(f, From::Top) { v += 3.5 }
             if d.r.refuge { v += 30.0 }
             if let Some(b) = bog.filter(|_| self.is_bog(c)) { v += if b > 0.5 { b.min(4.0) } else { -6.0 } }
             if self.deck(p).looper && d.types & BASIC != 0 { v += 6.0 }
@@ -1207,6 +1217,8 @@ impl Game {
         let mut v = self.actions_of(p, instant, self.is_human(p));
         // (62 copies of one Sphinx, each with every X: 766 trials for each play)
         if self.bf.len() > HEAP && !self.is_human(p) { self.one_of_each(&mut v) }
+        // --- staples
+        if self.any.zones && !self.is_human(p) { v.retain(|&a| !self.zones_waits(p, a)) }
         if !self.is_human(p) { self.no_idle_gift(p, &mut v); self.sash_stays_free(p, &mut v) }
         v
     }
@@ -1251,11 +1263,11 @@ impl Game {
         from.extend(self.at_home(p));
         from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         if let Some(&top) = q.library.last() {
-            if self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |f| self.fits(f, &self.card_view(top, p), p, 0))) || self.any.bloom && self.from_the_top(p) {
+            if self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |f| self.fits(f, &self.card_view(top, p), p, 0))) || self.any.bloom && self.from_the_top(p) || self.any.zones && !self.roads(p, top, From::Top, None).is_empty() {
                 from.push((From::Top, top));
             }
         }
-        if q.gy_cards || !q.jump.is_empty() || !q.flashy.is_empty() { from.extend((0..q.gy.len()).map(|i| (From::Gy(i), q.gy[i])).filter(|&(f, _)| self.from_card(p, f).is_some())) }
+        if q.gy_cards || !q.jump.is_empty() || !q.flashy.is_empty() || self.any.zones { from.extend((0..q.gy.len()).map(|i| (From::Gy(i), q.gy[i])).filter(|&(f, _)| self.from_card(p, f).is_some())) }
         for (f, c) in from {
             let d = self.def(c);
             if d.types & LAND != 0 || seen.contains(&c) { continue }
@@ -1476,7 +1488,7 @@ impl Game {
         })
     }
     /// The end step of the turn before p's own.
-    fn own_turn_next(&self, p: u8) -> bool { self.end_step && self.rung && self.opps(self.active).first() == Some(&p) }
+    pub(crate) fn own_turn_next(&self, p: u8) -> bool { self.end_step && self.rung && self.opps(self.active).first() == Some(&p) }
     /// (nobody draws from the last cards of a library without need)
     fn trades(&self, p: u8) -> bool { self.pl[p as usize].library.len() >= 8 }
     /// Cycling a card that only stands in for another one (`Rules::filler`): worth the same whatever a trial would draw, so the copy draws nothing.
@@ -1813,7 +1825,7 @@ impl Game {
     /// The most value that the mana still available pays for, among the cards in hand and the commander.
     pub(crate) fn still_buys(&self, p: u8, value: &dyn Fn(CardId) -> f32) -> f32 {
         let mana = self.mana_available(p).min(24) as usize;
-        if mana == 0 { return 0.0 }
+        if mana == 0 || self.pl[p as usize].sealed { return 0.0 }
         let q = &self.pl[p as usize];
         let mut best = [0.0f32; 25];
         let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();

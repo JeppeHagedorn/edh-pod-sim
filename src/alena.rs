@@ -84,7 +84,7 @@ impl Game {
     // ---- rules asked for in game.rs
     /// p casts this card for free as part of what is resolving now: what waits on the stack goes on waiting below it. The card has left
     /// its zone. False: the law doesn't let p cast it (the caller puts it somewhere).
-    fn cast_inside(&mut self, p: u8, card: CardId, from: Place) -> bool {
+    pub(super) fn cast_inside(&mut self, p: u8, card: CardId, from: Place) -> bool {
         if (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast(p, card, Some(from)) || self.def(card).types & CREATURE != 0 && self.golem(p) { return false }
         // --- axonil
         self.unpaid = true;
@@ -146,7 +146,7 @@ impl Game {
         } else { self.to_bottom(p, vec![card]) }
     }
     /// Does p cast this for free? One that hurts whoever casts it (Ruric Thar) is judged by what the casting does as well.
-    fn takes_free(&mut self, p: u8, card: CardId) -> bool {
+    pub(super) fn takes_free(&mut self, p: u8, card: CardId) -> bool {
         // (by itself: what else is waiting to happen, a second cascade, isn't its doing)
         let waiting = std::mem::take(&mut self.queue);
         let yes = self.worth_free(p, card);

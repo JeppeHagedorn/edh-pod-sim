@@ -182,6 +182,21 @@ What replaces an event, what watches it, and triggers that happen once more (the
 "springs": "search"                                          a creature with flash that waits for an opponent's search (or "draw")
 ```
 
+What is played from the library and the graveyard, searches and returns (the last part of the same file):
+```json
+"permits": [{"lands": true}]                                 lands from the graveyard. `f`: spells that match, `top`: from the top of the library (which its player then knows)
+"permits": [{"top": true, "lands": true, "f": "nonland", "life": true}]      ... for life instead of mana; `exile`: n other cards of the graveyard as well, `land`: a land card discarded
+"permits": [{"lands": true, "f": "nonland noninstant nonsorcery", "each": true, "mine": true}]      one of each permanent type each turn (`once`: one card), only in its player's turn
+"dredge": 3, "dredge_lands": 2                               instead of a draw; the second one for every land card in the graveyard
+"harmonize": "{X}{G}{G}{G}{G}"                               from the graveyard for this, less the power of a creature that is tapped for it
+"equip": {"aura": "creature", "grave": true, "doom": true}   an Aura that enters without a creature; its trigger {"do": "haunt", "f": "creature"} brings one from any graveyard
+"ghost": true                                                (Aura) what it enchants returns when it dies or is exiled
+"other": {"name": "bargained", "cost": "...", "besides": true, "sac": "..."}       a cost on top of the card's own
+{"do": "raise_some", "f": "creature", "n": 2, "exact": true, "sac": "creature you"}    several from the graveyard, chosen first (`apart`: each with another mana value)
+{"do": "summon", "f": "creature mv<=x", "gy": true}          from the library (or the graveyard) onto the battlefield
+{"do": "once_may", "fx": [...]}, {"do": "may_sac", "f": "creature you other", "then": [...]}, {"do": "reveal_for", "f": "creature"}
+```
+
 ### Entries from Forge
 `tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
 a deck list. Converted data comes from there, and the file it is written to says so (`source`); so this project is under the GPL-3.0, too
@@ -216,12 +231,12 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 1,994 |
-| converted | 15,011 |
-| not yet: **blanks** | 16,850 |
+| made by hand (they always go first) | 2,055 |
+| converted | 15,044 |
+| not yet: **blanks** | 16,756 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
-nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Lion's Eye Diamond), one mana from a land, no body of more than
+nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise, one mana from a land, no body of more than
 its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
 
 **Stand-ins.** Something else can take the place of the missing cards; the form and the page of an added deck have a switch for it, and it goes along with the deck when it is kept or sent as a link:

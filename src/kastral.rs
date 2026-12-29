@@ -195,6 +195,8 @@ impl Game {
     pub(crate) fn price(&self, a: Action) -> Option<u8> {
         let Action::Ability(id, k, _) = a else { return None };
         let i = self.idx(id)?;
+        // --- staples (a counterspell on an Isochron Scepter)
+        if self.casts_engraved(a) { return self.engraved_counter(&self.bf[i]).and_then(|c| match c { Fx::Counter { unless: Some(n), .. } => Some(self.num(n, &self.ctx(self.bf[i].ctrl, self.view(i))).max(0) as u8), _ => None }) }
         match self.act_at(i, k)?.fx.first() { Some(Fx::Counter { unless: Some(n), .. }) => Some(self.num(n, &self.ctx(self.bf[i].ctrl, self.view(i))).max(0) as u8), _ => None }
     }
     pub(super) fn source_card(&self, a: Action) -> Option<CardId> {

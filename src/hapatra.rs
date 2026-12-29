@@ -608,6 +608,8 @@ impl Game {
         let mut g = self.probe();
         let there = g.opps(p).len();
         g.act(p, a);
+        // --- staples (one that costs mana)
+        if !g.can_pay(p, &self.db.combos[c].cost, None, 0) { return false }
         g.act(p, Action::Combo(c));
         g.over && g.pl[p as usize].alive || g.opps(p).len() < there
     }

@@ -255,7 +255,7 @@ impl Game {
     }
     fn top_seen(&self, p: u8) -> Option<CardId> {
         let watches = self.human.as_ref().is_none_or(|h| h.seat == p);
-        let seen = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| &self.def(m.card).r).any(|r| r.cast_top.is_some() && (r.top_acts || watches) || r.from_top.is_some() && watches);
+        let seen = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| &self.def(m.card).r).any(|r| r.cast_top.is_some() && (r.top_acts || watches) || r.from_top.is_some() && watches || r.permits.iter().any(|k| k.top));
         if seen { self.pl[p as usize].library.last().copied() } else { None }
     }
     pub fn is_human(&self, p: u8) -> bool {
@@ -927,6 +927,20 @@ impl Game {
             Fx::Harvest { .. } => "draw that many cards".into(),
             Fx::Tide => "Islands make {U} more this turn".into(),
             Fx::AddMix { n: k, .. } => format!("add {} mana", n(k)),
+            Fx::RaiseSome { .. } => "return cards from your graveyard to the battlefield".into(),
+            Fx::Haunt { .. } => "return a creature from a graveyard under your control".into(),
+            Fx::Summon { .. } => "search for a creature, onto the battlefield".into(),
+            Fx::TopOff => "draw a card, then put this on top of your library".into(),
+            Fx::LookOver { n } => format!("put the top {n} cards of your library back in any order"),
+            Fx::ExileTop => "exile the top card of your library".into(),
+            Fx::Lay => "exile the top card of your library; it comes to your hand at the beginning of your next end step".into(),
+            Fx::OpenGrave { .. } => "a card in your graveyard may be cast this turn".into(),
+            Fx::CastEngraved => "cast a copy of the exiled card".into(),
+            Fx::Harness => "harness it".into(),
+            Fx::Seal => "no more spells this turn".into(),
+            Fx::ExperiencedReturn => "return a creature card from your graveyard".into(),
+            Fx::OnceMay { fx } | Fx::MaySac { then: fx, .. } => self.raw_words(fx),
+            Fx::RevealFor { .. } => "reveal cards until one enters".into(),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }
@@ -1162,13 +1176,13 @@ impl Game {
         let mut acts = vec![];
         if self.pl[p as usize].land_drops > 0 {
             let q = &self.pl[p as usize];
-            let from = (0..q.hand.len()).map(From::Hand).chain((0..q.exile.len()).map(From::Exile)).chain((0..if self.any.events { q.gy.len() } else { 0 }).map(From::Gy)).chain([From::Top]);
+            let from = (0..q.hand.len()).map(From::Hand).chain((0..q.exile.len()).map(From::Exile)).chain((0..if self.any.zones { q.gy.len() } else { 0 }).map(From::Gy)).chain([From::Top]);
             let mut seen: Vec<CardId> = vec![];
             for f in from {
                 let Some(c) = self.from_card(p, f) else { continue };
                 if seen.contains(&c) || !self.legal(p, Action::Land(f)) { continue }
                 if let From::Exile(k) = f { if q.exile[k].until < self.turn { continue } }
-                if f == From::Top && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |x| self.fits(x, &self.card_view(c, p), p, 0))) && !(self.any.bloom && self.from_the_top(p)) { continue }
+                if f == From::Top && !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |x| self.fits(x, &self.card_view(c, p), p, 0))) && !(self.any.bloom && self.from_the_top(p)) && !(self.any.zones && self.land_way(p, c, f).is_some()) { continue }
                 seen.push(c);
                 acts.push(Action::Land(f));
             }
@@ -1529,6 +1543,7 @@ fn how_title(h: How) -> &'static str {
         How::TopOrBottom => "Put which # on the top or bottom of its owner's library?",
         How::Bottom => "Put which # into its owner's library?",
         How::Third => "Put which # third from the top of its owner's library?",
+        How::Top => "Put which # on top of its owner's library?",
     }
 }
 pub fn yes_no(k: usize) -> Pick { Pick::Text(["Yes", "No"][k].into()) }
@@ -1554,5 +1569,6 @@ pub fn how_words(h: How) -> &'static str {
         How::TopOrBottom => "Put on the top or bottom of the library",
         How::Bottom => "Put on the bottom of the library",
         How::Third => "Put third from the top of the library",
+        How::Top => "Put on top of the library",
     }
 }

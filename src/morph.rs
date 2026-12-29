@@ -271,7 +271,7 @@ impl Game {
     }
     /// p reveals cards until n of them are `ok`; those enter, the rest is shuffled in or goes to the bottom. A pilot's trial knows what
     /// is in the library but not the order: it gets typical ones, neither the best nor the worst.
-    fn reveal_until(&mut self, p: u8, n: usize, bottom: bool, ok: impl Fn(&Card) -> bool) {
+    pub(super) fn reveal_until(&mut self, p: u8, n: usize, bottom: bool, ok: impl Fn(&Card) -> bool) {
         let mut found: Vec<CardId> = vec![];
         let mut rest = vec![];
         if self.depth > 0 {
@@ -335,6 +335,8 @@ impl Game {
         self.tick_suspended();
         self.draw_later();
         if self.over || !self.pl[p as usize].alive { return }
+        // --- staples
+        if self.any.zones && self.no_draw_step(p) { return }
         self.step_draw = Some(p);
         self.draw(p, 1);
         self.step_draw = None;

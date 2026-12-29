@@ -41,8 +41,9 @@ class Staples:
         self.alternative = True
     def convert(self, token=False):
         """X = 1 says that the other cost was paid, so nothing else may use it."""
-        self.alternative = False
+        self.alternative = self.looks = False
         r = super().convert(token)
+        if self.looks != any(x.get("top") for x in self.e.get("permits", [])): raise Refuse("static Continuous", "looks at the top card")
         clash = {"kicker", "alt", "spree", "sac_cost", "or_modes", "pick_one", "morph", "multikicker", "modes", "chapters", "sac_x", "life_x", "discard_cost", "counter_or", "gift", "blight_cost", "or_discard", "protect"} & set(self.e)
         if self.alternative and (clash or "x >= " in str(self.e.get("spell"))): raise Refuse("static AlternativeCost", ", ".join(sorted(clash)))
         return r
@@ -74,9 +75,56 @@ class Staples:
             return
         # (and lands from the graveyard)
         if p.get("Affected") in ("Land.YouOwn", "Land.YouCtrl") and p.get("AffectedZone") == "Graveyard" and p.get("MayPlay") == "True" and set(p) <= {"Mode", "Affected", "AffectedZone", "MayPlay", "Description"}:
-            self.one("land_grave", True); self.e.setdefault("value", 2.5)
+            self.permit({"lands": True}); self.e.setdefault("value", 2.5)
+            p.used |= set(p)
             return
+        # (the parameters are all known there: nothing is left out)
+        if self.permitted(p): p.used |= set(p); return
         return super().s_Continuous(p)
+
+    # ---- cards played from the library and the graveyard
+    def permit(self, r): self.e.setdefault("permits", []).append(r)
+    def permitted(self, p):
+        """ "You may play lands and cast ... spells from the top of your library / from your graveyard", as `permits`."""
+        zone, aff = p.get("AffectedZone"), p.get("Affected") or ""
+        top = zone == "Library" and all("TopLibrary" in a for a in aff.split(","))
+        if not top and zone != "Graveyard": return False
+        known = {"Mode", "Affected", "AffectedZone", "MayPlay", "MayLookAt", "EffectZone", "Condition", "MayPlayLimit", "MayPlayText", "Description"}
+        if set(p) - known or p.get("EffectZone") not in (None, "Battlefield") or p.get("Condition") not in (None, "PlayerTurn") or p.get("MayPlayLimit") not in (None, "1"): return False
+        if p.get("MayPlay") != "True":
+            # (only to look at the card, for what another line allows)
+            if not (top and "MayLookAt" in p): return False
+            self.looks = True
+            return True
+        # (each of Muldrotha's lines is one card a turn, and one of several types counts for one line only)
+        if p.get("MayPlayText"): return False
+        r, spells = {"top": True} if top else {}, []
+        for a in aff.split(","):
+            w = [x for x in re.split(r"[.+]", a) if x not in ("TopLibrary", "YouCtrl", "YouOwn", "nonLand")]
+            # (what asks for more than the card shows: when it got there, a number that varies)
+            if any(re.search(r"ThisTurn|milled|cmc|X$|power|Exiled|Entered|shares|Chosen|Historic|counters", x) for x in w): return False
+            if w == ["Land"]: r["lands"] = True; continue
+            if w == ["Card"]:
+                if "nonLand" not in a: r["lands"] = True
+                spells.append("nonland"); continue
+            # (lands of one kind)
+            if "nonLand" not in a and w[0] in ("Card", "Permanent", *LAND_TYPES): return False
+            f = self.filt(".".join([w[0], "+".join(w[1:])]).rstrip("."), "library" if top else "graveyard")
+            if "Permanent" in w: f = "noninstant nonsorcery " + f.replace("permanent", "").strip()
+            spells += [" ".join(dict.fromkeys(f"{x.strip()} nonland".split())) for x in f.split("|")]
+        if spells: r["f"] = " | ".join(spells)
+        # (the top card is known all the time here, not only if it can be cast)
+        if top and "MayLookAt" in p and spells == ["nonland"] and r.get("lands"): self.looks = True
+        if p.get("Condition"): r["mine"] = True
+        if p.get("MayPlayLimit"): r["once"] = True
+        self.permit(r)
+        return True
+    def k_Dredge(self, a, l):
+        if not a[0].isdigit(): raise Refuse("keyword Dredge", l)
+        self.one("dredge", int(a[0]))
+    def k_Harmonize(self, a, l):
+        if not re.fullmatch(r"(X |\d+ )?[WUBRG]( [WUBRG])*", a[0]): raise Refuse("keyword Harmonize", l)
+        self.one("harmonize", braces(a[0]))
 
     # ---- triggers that happen once more
     def s_Panharmonicon(self, p):

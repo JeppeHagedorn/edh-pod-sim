@@ -22,6 +22,9 @@ struct Fee {
     again: Option<usize>,
 }
 
+/// `Perm::rebound`: it returns with neither a counter nor a Role.
+const PLAIN: CardId = CardId::MAX;
+
 impl Game {
     // ---- lands
     /// How much more mana the permanent at i makes when it is tapped for mana (Crypt Ghast).
@@ -329,6 +332,8 @@ impl Game {
         let id = self.enter(card, o, o, 0, true, false, None);
         match role {
             None => if let Some(i) = self.idx(id) { self.add_counters(i, 1) },
+            // --- staples (nothing comes with it)
+            Some(PLAIN) => {}
             Some(r) => {
                 let a = self.enter(r, m.ctrl, m.ctrl, 0, false, false, None);
                 if let (Some(k), true) = (self.idx(a), self.idx(id).is_some()) { self.bf[k].attached = id }
@@ -464,8 +469,8 @@ impl Game {
                     }
                 }
             }
-            Fx::Rebound { role } => {
-                let role = role.as_ref().map(|r| self.db.index[r]);
+            Fx::Rebound { role, plain } => {
+                let role = role.as_ref().map(|r| self.db.index[r]).or(plain.then_some(PLAIN));
                 let mut own: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.targetable(i, me)).map(|i| (-self.perm_value(i), self.bf[i].id)).collect();
                 own.sort_by(|a, b| a.0.total_cmp(&b.0));
                 let id = match self.force { Some(t) => t, None => {

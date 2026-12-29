@@ -1,0 +1,241 @@
+{
+ "name": "Playing from the library and the graveyard",
+ "commander": "Meren of Clan Nel Toth",
+ "tribe": "Elf",
+ "identity": "WUBRG",
+ "cards": {
+  "Victimize": 1,
+  "Animate Dead": 1,
+  "Sensei's Divining Top": 1,
+  "Malakir Rebirth": 1,
+  "Sylvan Library": 1,
+  "Bolas's Citadel": 1,
+  "Finale of Devastation": 1,
+  "Sevinne's Reclamation": 1,
+  "Buried Alive": 1,
+  "Underworld Breach": 1,
+  "Mystic Forge": 1,
+  "Living Death": 1,
+  "Disciple of Freyalise": 1,
+  "Thassa's Oracle": 1,
+  "Ramunap Excavator": 1,
+  "Oracle of Mul Daya": 1,
+  "Necropotence": 1,
+  "Green Sun's Zenith": 1,
+  "Valakut Awakening": 1,
+  "Wishclaw Talisman": 1,
+  "Ripples of Undeath": 1,
+  "Icetill Explorer": 1,
+  "Conduit of Worlds": 1,
+  "Six": 1,
+  "Crucible of Worlds": 1,
+  "Emry, Lurker of the Loch": 1,
+  "Realmwalker": 1,
+  "Sea Gate Restoration": 1,
+  "Fact or Fiction": 1,
+  "Life from the Loam": 1,
+  "Whip of Erebos": 1,
+  "Lion's Eye Diamond": 1,
+  "The Soul Stone": 1,
+  "Kaya's Ghostform": 1,
+  "Isochron Scepter": 1,
+  "Nature's Rhythm": 1,
+  "Etali, Primal Conqueror": 1,
+  "Mizzix's Mastery": 1,
+  "Beseech the Mirror": 1,
+  "Scrap Trawler": 1,
+  "Tainted Pact": 1,
+  "Demonic Consultation": 1,
+  "Approach of the Second Sun": 1,
+  "Agadeem's Awakening": 1,
+  "Evolution Witness": 1,
+  "Bloodghast": 1,
+  "Last March of the Ents": 1,
+  "Necromancy": 1,
+  "Muldrotha, the Gravetide": 1,
+  "Pantlaza, Sun-Favored": 1,
+  "Esika, God of the Tree": 1,
+  "Jodah, the Unifier": 1,
+  "Glarb, Calamity's Augur": 1,
+  "The Necrobloom": 1,
+  "Atla Palani, Nest Tender": 1,
+  "Kotis, the Fangkeeper": 1,
+  "Choco, Seeker of Paradise": 1,
+  "Laboratory Maniac": 1,
+  "Dramatic Reversal": 1,
+  "Sol Ring": 1,
+  "Lightning Bolt": 1,
+  "Ponder": 1,
+  "Counterspell": 1,
+  "Llanowar Elves": 1,
+  "Birds of Paradise": 1,
+  "Craw Wurm": 1,
+  "Ornithopter": 1,
+  "Memnite": 1,
+  "Mind Stone": 1,
+  "Bala Ged Recovery": 1,
+  "Evolving Wilds": 1,
+  "Cultivate": 1,
+  "Rest in Peace": 1,
+  "Grafdigger's Cage": 1,
+  "Blood Artist": 1,
+  "Wrath of God": 1,
+  "Swords to Plowshares": 1,
+  "Smothering Tithe": 1,
+  "Orcish Bowmasters": 1,
+  "Opposition Agent": 1,
+  "Brain Freeze": 1,
+  "Aetherflux Reservoir": 1,
+  "Rampaging Baloths": 1,
+  "Isshin, Two Heavens as One": 1,
+  "Talrand, Sky Summoner": 1,
+  "Rule of Law": 1,
+  "Phyrexian Arena": 1,
+  "Torpor Orb": 1,
+  "Disenchant": 1,
+  "Colossal Dreadmaw": 1,
+  "Regisaur Alpha": 1,
+  "Elspeth, Sun's Champion": 1,
+  "Doomed Traveler": 1,
+  "Night's Whisper": 1,
+  "Zuran Orb": 1,
+  "Expedition Map": 1,
+  "Palladium Myr": 1,
+  "Forest": 4,
+  "Island": 4,
+  "Swamp": 4,
+  "Mountain": 4,
+  "Plains": 4,
+  "Mana Drain": 1
+ },
+ "with": {
+  "oracle": {
+   "Craw Wurm": {
+    "cost": "{4}{G}{G}",
+    "type": "Creature — Wurm",
+    "text": "",
+    "power": "6",
+    "toughness": "4"
+   },
+   "Ornithopter": {
+    "cost": "{0}",
+    "type": "Artifact Creature — Thopter",
+    "text": "Flying",
+    "power": "0",
+    "toughness": "2"
+   },
+   "Memnite": {
+    "cost": "{0}",
+    "type": "Artifact Creature — Construct",
+    "text": "",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Disenchant": {
+    "cost": "{1}{W}",
+    "type": "Instant",
+    "text": "Destroy target artifact or enchantment."
+   },
+   "Colossal Dreadmaw": {
+    "cost": "{4}{G}{G}",
+    "type": "Creature — Dinosaur",
+    "text": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)",
+    "power": "6",
+    "toughness": "6"
+   },
+   "Regisaur Alpha": {
+    "cost": "{3}{R}{G}",
+    "type": "Creature — Dinosaur",
+    "text": "Other Dinosaurs you control have haste.\nWhen Regisaur Alpha enters, create a 3/3 green Dinosaur creature token with trample.",
+    "power": "4",
+    "toughness": "4"
+   },
+   "Doomed Traveler": {
+    "cost": "{W}",
+    "type": "Creature — Human Soldier",
+    "text": "When Doomed Traveler dies, create a 1/1 white Spirit creature token with flying.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Zuran Orb": {
+    "cost": "{0}",
+    "type": "Artifact",
+    "text": "Sacrifice a land: You gain 2 life."
+   }
+  },
+  "tokens": {
+   "Dinosaur 3/3": {
+    "type": "Creature — Dinosaur",
+    "pt": [
+     3,
+     3
+    ],
+    "colors": "G",
+    "kw": "trample"
+   }
+  },
+  "cards": {
+   "Craw Wurm": null,
+   "Ornithopter": {},
+   "Memnite": null,
+   "Disenchant": {
+    "spell": [
+     {
+      "do": "remove",
+      "how": "destroy",
+      "to": "artifact | enchantment"
+     }
+    ]
+   },
+   "Colossal Dreadmaw": {},
+   "Regisaur Alpha": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "token",
+        "name": "Dinosaur 3/3"
+       }
+      ]
+     }
+    ],
+    "stat": [
+     {
+      "f": "creature Dinosaur other you",
+      "kw": "haste"
+     }
+    ]
+   },
+   "Doomed Traveler": {
+    "trig": [
+     {
+      "on": "die_self",
+      "do": [
+       {
+        "do": "token",
+        "name": "Spirit 1/1"
+       }
+      ]
+     }
+    ]
+   },
+   "Zuran Orb": {
+    "act": [
+     {
+      "sac_f": {
+       "f": "land"
+      },
+      "do": [
+       {
+        "do": "life",
+        "n": 2
+       }
+      ]
+     }
+    ],
+    "value": 3.0
+   }
+  }
+ }
+}

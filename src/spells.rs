@@ -44,6 +44,7 @@ impl Game {
         if self.any.golds { self.gold_now = std::mem::take(&mut self.golden); self.pl[p as usize].golds += self.gold_now as i32 }
         self.pl[p as usize].cast_all += 1;
         self.pl[p as usize].cast_mv += v.mv;
+        if self.any.zones && self.def(v.card).r.seventh { self.pl[p as usize].approaches += 1 }
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         self.pl[p as usize].cast_colors |= v.colors;
         // --- staples (it was the next one)
@@ -171,6 +172,8 @@ impl Game {
                 say!(self, "    {} is exiled with {n} time counters", d.name);
             }
             (After::Exile, _) | (_, Some(_)) => o.gone.push(card),
+            // --- staples
+            (After::Graveyard, None) if d.r.seventh => { let k = o.library.len().saturating_sub(6); o.library.insert(k, card) }
             (After::Graveyard, None) if d_back => { o.library.push(card); self.shuffle_library(owner) }
             (After::Graveyard, None) => self.to_gy(owner, card),
         }
@@ -312,7 +315,7 @@ impl Game {
         let d = self.def(card);
         d.types & LAND == 0 && !d.r.filler && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && !d.r.spell.iter().chain(d.r.spree.iter().flat_map(|m| &m.fx)).any(|x| matches!(x, Fx::Counter { .. }))
             && d.r.needs.as_ref().map_or(true, |k| matches!(k, Cond::NoCost) || self.cond(k, &self.ctx(p, self.card_view(card, p))))
-            && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
+            && d.r.equip.as_ref().filter(|q| q.aura.is_some() && !q.grave).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
             && !self.ways_to_pay(p, card).is_empty()
     }
     #[cfg(test)]

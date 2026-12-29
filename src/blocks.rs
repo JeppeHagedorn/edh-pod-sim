@@ -526,7 +526,7 @@ impl Game {
                     Pile::Exile => self.pl[me as usize].gone.extend(seen),
                 }
             }
-            Fx::Revive { f, n, whose, tapped, haste, counters, until, may, attacking, not_src } => {
+            Fx::Revive { f, n, whose, tapped, haste, counters, until, may, attacking, not_src, fleeting } => {
                 let that = c.that;
                 let mut any = false;
                 for _ in 0..self.num(n, c) {
@@ -546,6 +546,8 @@ impl Game {
                         if let Some(i) = g.idx(id) {
                             if *counters != 0 { g.add_counters(i, *counters) }
                             g.bf[i].until = *until;
+                            // --- staples
+                            if *fleeting { g.bf[i].unearthed = true }
                         }
                         id
                     };

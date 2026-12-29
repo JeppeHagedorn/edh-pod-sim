@@ -88,6 +88,8 @@ impl Game {
     }
     /// A spell that was cast for free has been countered.
     pub(super) fn free_countered(&mut self, p: u8, card: CardId, owner: u8, after: After) {
+        // --- staples (whatever countered it has resolved, this one hasn't)
+        self.struck = false;
         let (by, exile) = self.countered_by.take().unwrap_or((p, false));
         let home = std::mem::take(&mut self.rebuffed);
         let late = std::mem::take(&mut self.delayed);
@@ -313,7 +315,7 @@ impl Game {
         if let Some(k) = gy.iter().rposition(|&x| x == card) { gy.remove(k); }
     }
     /// Exiles cards from the top of q's library until a nonland card. The lands stay in exile.
-    fn exile_to_spell(&mut self, q: u8) -> Option<CardId> {
+    pub(super) fn exile_to_spell(&mut self, q: u8) -> Option<CardId> {
         while let Some(k) = self.pop_top(q) {
             say!(self, "    {} exiles {}", self.name(q), self.def(k).name);
             if self.def(k).types & LAND == 0 { return Some(k) }

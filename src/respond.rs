@@ -42,7 +42,7 @@ impl Game {
         let Some(s) = self.stack.last().copied() else { return };
         if s.target.is_some() || self.is_human(s.ctrl) { return }
         let d = self.def(s.card);
-        let t = match d.r.equip.as_ref().filter(|q| q.aura.is_some()) {
+        let t = match d.r.equip.as_ref().filter(|q| q.aura.is_some() && !q.grave) {
             Some(q) => self.pick_aura_target(s.ctrl, q, 0).map(|i| self.bf[i].id),
             None if d.types & (INSTANT | SORCERY) != 0 => match self.other_targets(s.ctrl) { None if self.any.ivy => self.trick_aim(&s), t => t.map(|t| t.0) },
             None => None,
@@ -100,8 +100,11 @@ impl Game {
             say!(self, "  {} responds:", self.name(q));
             let Action::Cast(From::Hand(h), _) = a else {
                 let (price, by) = (self.price(a), self.source_card(a));
+                self.struck = false;
                 self.act(q, a);
                 if self.over || !self.pl[q as usize].alive { return None }
+                // --- staples
+                if self.casts_engraved(a) && !self.struck { continue }
                 if self.buys_off(p, price, by) { continue }
                 return Some(true)
             };
@@ -293,6 +296,7 @@ impl Game {
                 How::TopOrBottom => format!("put {it} on the top or bottom of {library}"),
                 How::Bottom => format!("put {it} on the bottom of {library}"),
                 How::Third => format!("put {it} third from the top of {library}"),
+                How::Top => format!("put {it} on top of {library}"),
             },
             // (phased out)
             (None, None) => format!("make {it} phase out"),

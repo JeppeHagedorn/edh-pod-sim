@@ -83,6 +83,10 @@ impl Card {
             if o.token_times > 1 { r.token_times = r.token_times.max(1) * o.token_times }
             r.max_hand = r.max_hand.max(o.max_hand);
             r.burns += o.burns;
+            // --- staples
+            r.permits.extend(o.permits.iter().cloned());
+            r.dredge_lands = r.dredge_lands.max(o.dredge_lands);
+            r.no_draw_step |= o.no_draw_step;
             macro_rules! first { ($($f:ident)*) => { $(if r.$f.is_none() { r.$f = o.$f.clone() })* } }
             first!(taps_for less enter_with counters cast_top ward mana_grant mana_lend grant_ward untap_others enter_double lend_any prot_from give_flash lend_ward_life tap_extra takes_aim aim_tax no_attack level_grant dearer
                    vex tap_bonus heavy_stay charges lend_convoke lend_improvise from_top lend_kid token_with lend_kept barbs);

@@ -68,7 +68,7 @@ def lent(e):
     v += 2.2 * e.get("extra_lands", 0) + 1.5 * e.get("all_lands", 0)
     if "untap_others" in e: v += 3.0
     # (what replaces life gained or cards drawn, and what makes triggers happen once more)
-    v += 3.0 * ("gain_times" in e) + 4.0 * ("draw_times" in e) + 3.0 * len(e.get("twice", [])) + 2.0 * ("land_grave" in e)
+    v += 3.0 * ("gain_times" in e) + 4.0 * ("draw_times" in e) + 3.0 * len(e.get("twice", [])) + 2.0 * sum((1.0 if p.get("lands") else 0) + (1.5 if p.get("f") else 0) for p in e.get("permits", []))
     if "lend_any" in e or "lend_convoke" in e or "lend_improvise" in e: v += 2.0
     return v
 

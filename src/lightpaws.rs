@@ -143,7 +143,7 @@ impl Game {
             // --- vren
             || q.hushed != 0 && !creature
             // --- staples
-            || self.any.staples && self.banned(p, card, from))
+            || self.any.staples && self.banned(p, card, from) || q.sealed)
     }
     /// A card that an effect would cast for free but can't: it stays where it was.
     pub(super) fn not_cast(&mut self, p: u8, card: CardId, owner: u8, after: After, from: Option<Place>) {
