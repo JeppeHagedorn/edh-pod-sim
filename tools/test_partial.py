@@ -96,7 +96,7 @@ class Library(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("FORGE"), "FORGE=DIR: a checkout of Forge")
     def test_known_cards(self):
         f = Forge(os.environ["FORGE"]); half = lambda n: partial(f, n, f.script(n))[0]
-        self.assertEqual(half("Sword of Fire and Ice")["missing"], ["Protection from red and from blue"]); self.assertEqual(len(half("Kozilek, Butcher of Truth")["trig"]), 2)
+        self.assertEqual(half("Sword of Fire and Ice")["missing"], ["Protection from red and from blue"])
         for n in ("Nyxbloom Ancient", "Omniscience", "Mogis, God of Slaughter", "Grafted Exoskeleton", "Fury", "Cloudform", "Phyrexian Metamorph", "Quark, Humble Proprietor", "Harness by Force", "Ajani's Presence", "Spectra Ward", "Surge Mare", "Unwilling Vessel", "Domesticated Watercourse", "Shape of the Wiitigo"):
             with self.assertRaises(Refuse, msg=n): half(n)
         h = Half(os.environ["FORGE"]); self.assertNotIn("rotection", h.script("Sword of Fire and Ice").split("Oracle:")[1]); self.assertEqual(h.convert("Sword of Fire and Ice")[0], {k: v for k, v in half("Sword of Fire and Ice").items() if k != "missing"})

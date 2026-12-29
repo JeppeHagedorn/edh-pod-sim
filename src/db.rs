@@ -3328,6 +3328,8 @@ pub struct Rules {
     pub steal_countered: bool,
     /// goes from the graveyard into the library
     pub reshuffle: bool,
+    /// the same, but all of its owner's graveyard goes with it (Kozilek, Butcher of Truth)
+    pub reshuffle_all: bool,
     // --- wort
     /// it has the activated abilities of the top card of the library while that matches `cast_top` (whose spells gain no haste)
     pub top_acts: bool,

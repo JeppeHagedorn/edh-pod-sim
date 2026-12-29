@@ -21,13 +21,12 @@ fn load(names: &[&str]) -> &'static Db {
 
 #[test]
 fn a_partial_card_is_no_blank_and_keeps_the_words_of_what_is_missing() {
-    let names = ["Sword of Fire and Ice", "Kozilek, Butcher of Truth", "Fierce Guardianship", "Akroma's Memorial"];
+    let names = ["Sword of Fire and Ice", "Fierce Guardianship", "Akroma's Memorial"];
     let db = load(&names);
     assert!(db.unmapped.is_empty());
     for n in names { let c = &db.cards[db.index[n] as usize]; assert!(!c.r.blank && c.r.note.is_empty() && !c.r.missing.is_empty(), "{n}: {}", c.r.note) }
     let c = |n: &str| &db.cards[db.index[n] as usize];
     assert_eq!(c("Sword of Fire and Ice").r.missing, ["Protection from red and from blue"]);
-    assert!(c("Kozilek, Butcher of Truth").r.missing[0].contains("shuffles their graveyard into their library"));
     // a card of ours lacks nothing
     assert!(c("Sol Ring").r.missing.is_empty());
 }

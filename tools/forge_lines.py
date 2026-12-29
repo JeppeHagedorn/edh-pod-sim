@@ -519,9 +519,22 @@ class Lines:
         q.need("Amount", "1"); q.done("Mana")
         if api != "Mana" or v != "Land" or c not in ("W", "U", "B", "R", "G", "Any"): raise Refuse("trigger TapsForMana", q.line)
         self.one("tap_bonus", "*" if c == "Any" else c)
+    def no_rest(self, p):
+        """"When this is put into a graveyard from anywhere, shuffle it (its owner shuffles their graveyard) into the library": a rule of the engine, wherever the card comes from."""
+        for k in ("Origin", "Destination", "ValidCard"): p.take(k)
+        q = P(self.svars[p.take("Execute")]); p.done("trigger ChangesZone")
+        api = q.take("DB")
+        for k, v in (("Origin", "Graveyard"), ("Destination", "Library"), ("Shuffle", "True")):
+            if q.take(k) != v: raise Refuse("trigger from Any to Graveyard", q.line)
+        who = q.take("Defined")
+        if api == "ChangeZoneAll" and who == "TriggeredCardOwner" and q.take("ChangeType") == "Card": kind = "reshuffle_all"
+        elif api == "ChangeZone" and who == "TriggeredCardLKICopy": kind = "reshuffle"
+        else: raise Refuse("trigger from Any to Graveyard", q.line)
+        q.done("trigger ChangesZone"); self.one(kind, True)
     def trigger(self, p, granted=False):
         mode = p.take("Mode")
         if mode == "Cycled": return self.when_cycled(p)
+        if mode == "ChangesZone" and p.get("Origin") == "Any" and p.get("Destination") == "Graveyard" and p.get("ValidCard") == "Card.Self" and not granted: return self.no_rest(p)
         if mode == "TapsForMana": return self.more_mana(p)
         fn = getattr(self, "t_" + mode, None)
         if not fn: raise Refuse("trigger " + mode, p.line)

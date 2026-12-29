@@ -1357,7 +1357,7 @@ impl Game {
                 // --- gornog
                 times: 1, loot: vec![], hits: vec![],
                 // --- hermes
-                plan: None, reshuffle: dk.cards.iter().any(|&c| db.cards[c as usize].r.reshuffle),
+                plan: None, reshuffle: dk.cards.iter().any(|&c| db.cards[c as usize].r.reshuffle || db.cards[c as usize].r.reshuffle_all),
                 // --- wort
                 stacked: vec![],
                 // --- sidisi

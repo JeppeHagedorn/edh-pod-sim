@@ -227,14 +227,13 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
 | made by hand (they always go first) | 1,877 |
-| converted whole | 17,819 |
-| converted but for a line or two: they play without it, and say so | 973 |
-| not yet: **blanks** | 13,186 |
+| converted whole | 17,825 |
+| converted but for a line or two: they play without it, and say so | 970 |
+| not yet: **blanks** | 13,183 |
 
 **But for a line.** A card that the converter refuses only for a line or two works without them: Sword of Fire and Ice without its protection, Force of Vigor at its full price only (`tools/forge_partial.py`, `data/library/parts.json`). It never counts as one that works whole. In the form, on the
 deck's page and at the table it is marked (✂), with the missing line in the card's own words; opened, the card has that line crossed out. It stays refused when what is missing is a price, a drawback or a restriction (it would be better than the card), when the card is played for that line, when another line needs
-it, and an instant or a sorcery may lack only one more way to cast it. The 500 most played of them were read by eye, and the verdicts are in `tools/partial.json`. As a commander such a card counts as one that doesn't work, but for the 35 that somebody has read and found fine there. Known and left: the
-three Eldrazi that shuffle themselves out of the graveyard (Kozilek, Ulamog, Emrakul) can be brought back from it here.
+it, and an instant or a sorcery may lack only one more way to cast it. The 500 most played of them were read by eye, and the verdicts are in `tools/partial.json`. As a commander such a card counts as one that doesn't work, but for the 33 that somebody has read and found fine there.
 What a missing line costs: cards that work whole lost one line that this rule would let go. Three such cards, four copies each, went into decks of the page in the place of twelve of their nonland cards; same shuffles, same opponents, 600 games a deck and way. Points of win rate against the whole cards, 95% over the decks:
 
 | twelve cards | first seeds (28 decks, 84 cards) | other seeds (16 decks, 48 cards) | together (26,400 games a way) |
