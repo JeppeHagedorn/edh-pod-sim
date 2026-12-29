@@ -173,6 +173,8 @@ impl Game {
         if let Some((a, k)) = self.def(m.card).r.mana.first().and_then(|a| Some((a, a.count.as_ref()?))) { return if m.blank { 0 } else { a.n * self.num(k, &self.ctx(m.ctrl, self.view(i))) } }
         if m.moon { return 1 }
         let n = self.perm_mana(m);
+        // --- tally
+        let n = if self.any.lends { n.max(self.lent_mana(i)) } else { n };
         let n = if self.any.land_mana || self.any.shigeki { self.mana_with(i, n) } else { n };
         // --- axonil
         let n = if self.lensed && n > 0 { n + self.lens_mana(i) } else { n };
@@ -415,6 +417,8 @@ impl Game {
         // --- kastral
         // --- blocks
         if self.any.bloom { v += self.bloom_value(p) }
+        // --- tally
+        if self.any.tally { v += self.thrift_value(p) }
         // --- end
         v
     }

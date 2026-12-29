@@ -4092,6 +4092,8 @@ pub struct Any {
     pub moves: bool,
     // --- tally (something asks which counters a permanent had, or abilities cost less)
     pub tally: bool,
+    /// (something gives others a mana ability)
+    pub lends: bool,
     // --- events (one of the rules of src/events.rs that has to be looked for: none yet)
     pub events: bool,
     // --- lasting (one of the rules of src/lasting.rs that has to be looked for: none yet)
@@ -4169,6 +4171,7 @@ impl std::ops::BitOrAssign for Any {
         self.sets |= o.sets;
         self.moves |= o.moves;
         self.tally |= o.tally;
+        self.lends |= o.lends;
         self.events |= o.events;
         self.lasting |= o.lasting;
         self.permits |= o.permits;
@@ -4224,6 +4227,7 @@ impl Any {
             moves: c.looks_back,
             // --- tally
             tally: c.tallies,
+            lends: c.r.lend_mana.is_some(),
             // --- events
             events: false,
             // --- lasting
