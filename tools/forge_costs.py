@@ -37,6 +37,8 @@ class Costs:
                 if isinstance(x, list): one(x)
                 elif isinstance(x, dict):
                     while x.get("do") == "if" and "else" not in x and k + 1 < len(l) and isinstance(l[k + 1], dict) and l[k + 1].get("do") == "if" and l[k + 1].get("c") == x["c"] and "else" not in l[k + 1] and "charge" in x["c"]: x["then"] = x["then"] + l.pop(k + 1)["then"]
+                    # ("you may ... If you do, ...": judged and asked as one)
+                    if x.get("do") == "may" and k + 1 < len(l) and isinstance(l[k + 1], dict) and l[k + 1].get("do") == "if" and "else" not in l[k + 1] and l[k + 1]["c"] in ("did", "amount >= 1"): x["fx"] = x["fx"] + [l.pop(k + 1)]
                     for v in x.values():
                         if isinstance(v, list): one(v)
                 k += 1
@@ -249,7 +251,7 @@ class Costs:
         if (m := re.fullmatch(r"TriggeredCard(LKICopy)?\$CardCounters\.(\w+)", v)) and m[2] not in ("P1P1", "ALL", "M1M1") and c and (c.itself or c.it == "event"):
             if c.itself: self.charges(m[2]); return "src.charge"
             return "it.mark:" + self.kind(m[2])
-        if v == "Count$CardCounters.ALL" and c and c.event in ("act", "die_self", "leave_self") and self.charge and not re.search(r"P1P1|M1M1", self.text): return "src.charge" if c.selfsac or c.event != "act" else "charge"
+        if v == "Count$CardCounters.ALL" and c and c.event in ("act", "die_self", "leave_self") and self.charge and not re.search(r"P1P1|M1M1", self.text): return "src.marks"
         if v in ("Count$RememberedNumber", "Count$RememberedSize", "Remembered$Amount") and c and c.counted: return "amount"
         return super().known(v, c)
     def enters_with(self, a, l):
