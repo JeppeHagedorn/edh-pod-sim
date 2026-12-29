@@ -18,7 +18,7 @@ pub(crate) type Marked = (u32, Vec<(Counted, i32)>);
 /// A keyword counter (none: another kind).
 pub(super) fn keyword_bits(s: &str) -> u64 { crate::db::keyword(s).unwrap_or(0) }
 /// Would its controller rather not have it there?
-pub(super) fn burden(k: Counted) -> bool { matches!(k.0, "-1/-1" | "stun" | "finality" | "age") }
+pub(super) fn burden(k: Counted) -> bool { matches!(k.0, "-1/-1" | "stun" | "finality" | "age" | "decayed") }
 
 impl Game {
     // ---- counters

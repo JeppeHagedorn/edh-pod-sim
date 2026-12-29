@@ -2065,6 +2065,8 @@ impl Game {
             if let Some(k) = m.csub { subs = k | m.tsub }
             if let Some(s) = &m.skin { types = self.def(s.card).types | if m.crewed { CREATURE } else { 0 } }
             kw |= m.ckw;
+            // (a decayed counter: it can't block either)
+            if m.ckw & DECAYED != 0 { kw |= CANT_BLOCK }
             let (mut blank, mut moon) = (m.spoiled, false);
             if self.bf[i].lizard { (blank, kw, subs, base, types) = (true, 0, self.db.lizard, [4, 4], types | CREATURE) }
             if m.spoiled { kw = 0 }
@@ -2518,7 +2520,11 @@ impl Game {
     pub fn mana_available(&self, p: u8) -> i32 {
         let fees = if self.pl[p as usize].fees { self.fee_mana(p) } else { 0 };
         let fees = fees + if self.any.staples { self.burst_gain(p) } else { 0 };
-        fees + self.sources(p, None, 0).iter().map(|s| (s.all() - s.asks()).max(0)).sum::<i32>() + self.pl[p as usize].pool.iter().sum::<i32>() + self.pl[p as usize].pool_spells
+        let src = self.sources(p, None, 0);
+        let plain = src.iter().map(|s| (s.all() - s.asks()).max(0)).sum::<i32>();
+        // --- tally (what costs mana and brings more, if the rest pays for it: Crypt of Agadeem)
+        let tolls: i32 = src.iter().filter(|s| s.gate.is_some_and(|g| g.toll > 1 && plain - s.all() >= g.toll as i32)).map(|s| s.gated()).sum();
+        fees + plain + tolls + self.pl[p as usize].pool.iter().sum::<i32>() + self.pl[p as usize].pool_spells
     }
     /// Which sources pay `cost`, and the pool afterwards.
     pub(crate) fn plan(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32, best: bool) -> Option<Paid> {

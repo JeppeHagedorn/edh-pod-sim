@@ -2272,7 +2272,8 @@ impl Game {
         }
         let Some((i, a)) = self.idx(id).and_then(|i| Some((i, self.act_at(i, k)?))) else { return false };
         let up = self.bf[i].orig.filter(|_| matches!(a.fx.first(), Some(Fx::Unmask))).map_or(&[][..], |c| &self.def(c).r.turned_up[..]);
-        a.fx.iter().chain(up).any(|f| takes(Some(f)))
+        // (or its price is counters, which may come off what is borrowed)
+        a.unmark.is_some() || a.fx.iter().chain(up).any(|f| takes(Some(f)))
     }
     /// The creatures that attack for p now or could, but work for somebody else (`side`).
     pub(crate) fn borrowed(&self, p: u8) -> Vec<u32> {

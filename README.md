@@ -249,10 +249,10 @@ python3 tools/forge_decks.py --forge ../forge --out DIR    # the precons as deck
 python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
-Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 79% of the nonbasic cards of the
-median deck work (61% before the building blocks of `src/blocks.rs`), 17 of its cards are left to map, and the commander is ready in 81 of the 183 (34
-before). With the commander ready and at most ten cards left there are only 24 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 59% work.
-Counted by how much they are played, 74.9% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
+Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 81% of the nonbasic cards of the
+median deck work (61% before the building blocks of `src/blocks.rs`), 15 of its cards are left to map, and the commander is ready in 101 of the 183 (34
+before). With the commander ready and at most ten cards left there are 34 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 60% work.
+Counted by how much they are played, 81.9% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
 here that the entry says what the card does and the engine does it, not that the pilot makes good use of it: it sees no use in milling opponents, for one (Maddening Cacophony).
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
 (some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what
@@ -301,8 +301,8 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
 | made by hand (they always go first) | 2,143 |
-| converted | 15,915 |
-| not yet: **blanks** | 15,797 |
+| converted | 17,964 |
+| not yet: **blanks** | 13,748 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise, one mana from a land, no body of more than
@@ -336,17 +336,17 @@ node tools/fuzz_library.mjs                          # random decks of converted
 node tools/test_deck.mjs; python3 tools/test_library.py
 node tools/check_added.mjs [--phone]                 # adding a deck on the built page (Playwright)
 ```
-The library is about 1.4 MB compressed and is loaded only when somebody adds a deck or has one. How far it goes: the lists of all 184 Commander precons that Forge has, put in as they are.
+The library is about 1.4 MB compressed and is loaded only when somebody adds a deck or has one. How far it goes: the lists of the 183 Commander precons that Forge has, put in as they are.
 
-| Forge's 184 Commander precons | decks |
+| Forge's 183 Commander precons | decks |
 |---|---|
 | no card missing: the twelve on the page | 12 |
-| the commander works, at most ten cards missing: they get a win rate whatever takes their place (First Flight 4, Token Triumph 5, Elven Empire 7) | 3 |
-| the commander works, 11 to 15 missing: a win rate with stand-ins, none if they are left blank | 12 |
-| the commander works, more than 15 missing | 40 |
-| the commander doesn't work | 117 |
+| the commander works, at most ten cards missing: they get a win rate whatever takes their place (Token Triumph 3, First Flight 4, Elven Empire 5, Land's Wrath 6 and others) | 22 |
+| the commander works, 11 to 15 missing: a win rate with stand-ins, none if they are left blank | 29 |
+| the commander works, more than 15 missing | 38 |
+| the commander doesn't work | 82 |
 
-The median precon has 20 cards missing. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
+The median precon has 15 cards missing. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
 Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
 Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
 

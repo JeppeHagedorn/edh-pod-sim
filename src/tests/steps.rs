@@ -304,3 +304,35 @@ fn a_wrath_with_ozolith_and_heirs() {
     t.cast("Wrath of God", 0);
     assert_eq!(kind(&t, o, "+1/+1"), 3, "{:#?}", t.0.log);
 }
+/// What the pilot counts as its mana: Crypt of Agadeem's too, once there is mana to pay for it.
+#[test]
+fn mana_that_costs_mana_is_counted() {
+    for (swamps, all) in [(1, 2), (2, 6)] {
+        let mut t = at(&[("Swamp", swamps), ("Crypt of Agadeem", 1)]);
+        for _ in 0..6 { t.grave(0, "Gravecrawler") }
+        assert_eq!(t.0.mana_available(0), all, "{swamps}");
+    }
+}
+/// A decayed counter: the creature can't block, and goes at the end of the combat in which it attacks.
+#[test]
+fn decayed_by_a_counter() {
+    let mut t = at(&[("Swamp", 3)]);
+    let (w, own) = (t.put(1, "Craw Wurm"), t.put(0, "Llanowar Elves"));
+    t.grave(0, "Rot-Curse Rakshasa");
+    assert!(t.blocks(w, own));
+    let i = t.0.pl[0].gy.len() - 1;
+    let c = t.0.pl[0].gy[i];
+    static P: OnceLock<Vec<Fx>> = OnceLock::new();
+    let fx = P.get_or_init(|| serde_json::from_str(r#"[{"do": "times", "n": "x", "fx": [{"do": "aim", "f": "creature", "fx": [{"do": "put", "kind": "decayed", "to": "it"}]}]}]"#).unwrap());
+    let mut x = t.0.ctx(0, t.0.card_view(c, 0));
+    x.x = 1;
+    t.0.run(fx, &mut x);
+    assert!(!t.blocks(w, own) && t.blocks(own, w), "{:#?}", t.0.log);
+    let e = t.put(1, "Serra Angel");
+    let i = t.0.idx(e).unwrap();
+    t.0.put_kind(i, Counted::of("decayed"), 1, 0);
+    t.0.refresh();
+    t.0.active = 1;
+    t.hit(&[(e, 2)]);
+    assert!(!t.there(e), "{:#?}", t.0.log);
+}
