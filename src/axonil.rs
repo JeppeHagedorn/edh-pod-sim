@@ -775,7 +775,7 @@ impl Game {
                 (0..life.len()).find(|&q| g.pl[q].life < life[q]).map(|q| PLAYER | q as u32)
             }
             Fx::Aim { f, own, may, fx } => {
-                let (few, again) = self.aims_again(f, *own, fx, c);
+                let (few, again) = self.aims_again(f, *own, *may, fx, c);
                 few.get(self.try_each(me, few.len() + *may as usize, |g, k| if let Some(&x) = few.get(k) { g.aim_trial(x, fx, c, again) })).copied()
             }
             Fx::Wane { n, f, may } if self.wane_to.is_none() => {

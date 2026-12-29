@@ -2130,14 +2130,16 @@ impl Game {
     fn sweeps_by(&self, id: u32, k: u8) -> bool { self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Remove { to: Sel::Each(_), .. }))) }
     /// It aims at one permanent and takes it away.
     fn takes_by(&self, id: u32, k: u8) -> bool {
-        // (also as part of something bigger: Teferi's return, what a converted ability does under a condition)
+        // (also as part of something bigger: Teferi's return, what a converted ability does under a condition or after something else, a card turned face up)
         fn takes(f: Option<&Fx>) -> bool {
             match f {
-                Some(Fx::As { fx, .. } | Fx::Watch { fx } | Fx::Track { fx, .. } | Fx::May { fx } | Fx::If { then: fx, .. }) => takes(fx.first()),
+                Some(Fx::As { fx, .. } | Fx::Watch { fx } | Fx::Track { fx, .. } | Fx::May { fx } | Fx::Times { fx, .. } | Fx::If { then: fx, .. }) => takes(fx.first()),
                 _ => matches!(f, Some(Fx::Remove { to: Sel::Target(_), .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::Wane { .. } | Fx::BounceOwn { .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Aim { .. } | Fx::Choose { .. })),
             }
         }
-        self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| takes(a.fx.first()))
+        let Some((i, a)) = self.idx(id).and_then(|i| Some((i, self.act_at(i, k)?))) else { return false };
+        let up = self.bf[i].orig.filter(|_| matches!(a.fx.first(), Some(Fx::Unmask))).map_or(&[][..], |c| &self.def(c).r.turned_up[..]);
+        a.fx.iter().chain(up).any(|f| takes(Some(f)))
     }
     /// The creatures that attack for p now or could, but work for somebody else (`side`).
     fn borrowed(&self, p: u8) -> Vec<u32> {

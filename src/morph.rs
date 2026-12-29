@@ -26,7 +26,7 @@ impl Game {
             Fx::Aim { f, own, may, fx } => {
                 // chosen as it was cast, or for a copy: whose it is doesn't matter then
                 let given = self.force.take_if(|t| *t & PLAYER == 0);
-                let (few, again) = if given.is_some() { (vec![], None) } else { self.aims_again(f, *own, fx, c) };
+                let (few, again) = if given.is_some() { (vec![], None) } else { self.aims_again(f, *own, *may, fx, c) };
                 let all = match given {
                     Some(t) => self.idx(t).filter(|&i| self.targetable(i, me) && self.fits(&f.anyones(), &self.view(i), me, c.src.id)).map(|_| t).into_iter().collect(),
                     None => self.or_all(me, few, |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id)),
@@ -39,7 +39,10 @@ impl Game {
                 let at = Ctx { used: vec![], ..Game::again(c) };
                 let go = |g: &mut Game, k: usize| if let Some(&id) = all.get(k) { g.aim_trial(id, fx, &at, again) };
                 let title = self.titled(me, || self.target_words(fx, c));
-                let k = if given.is_some() { 0 } else { self.ask_each(me, &title, Some(c.src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go) };
+                let k = if given.is_some() { 0 } else if *may && !own && self.only_harms_own(f, fx, c).is_some() {
+                    let (none, few) = (all.len(), all.len().min(3));
+                    self.ask_by(me, &title, Some(c.src.card), none + 1, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), |g| match g.try_each(me, few + 1, |g, k| if k > 0 { go(g, k - 1) }) { 0 => none, k => k - 1 })
+                } else { self.ask_each(me, &title, Some(c.src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go) };
                 let Some(&id) = all.get(k) else { return };
                 let i = self.idx(id).unwrap();
                 say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -212,7 +215,7 @@ impl Game {
         }
     }
     /// The targets a pilot tries (`aims`), and its own best enter trigger once more, if the mana for casting it again is there.
-    pub(super) fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
+    pub(super) fn aims_again(&self, f: &Filter, own: bool, may: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
         if matches!(fx[..], [Fx::AllBecome]) { return (self.reflections(c.ctrl), None) }
         let mut few = self.aims(f, own, c);
         // --- blocks (something good: the best of its own as well, not only the three cheapest kinds)
@@ -229,9 +232,30 @@ impl Game {
                 if !ready.is_empty() { few = ready }
             }
         }
+        // (to tap what is borrowed for this turn only keeps it from attacking somebody else)
+        if !own && few.iter().any(|&id| self.idx(id).is_some_and(|i| self.idle_tap(i, fx, c.ctrl))) {
+            let rest: Vec<u32> = few.iter().copied().filter(|&id| self.idx(id).is_some_and(|i| !self.idle_tap(i, fx, c.ctrl))).collect();
+            if may || !rest.is_empty() { few = rest }
+        }
         let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(c.ctrl, f, c) } else { None };
         if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
         (few, again)
+    }
+    /// A creature that p has borrowed and that can still attack for it this turn: this only taps it.
+    fn idle_tap(&self, i: usize, fx: &[Fx], p: u8) -> bool {
+        let m = &self.bf[i];
+        m.ctrl == p && self.active == p && self.phase != Phase::Main2 && m.attacking.is_none() && self.side(i) != p && matches!(fx.first(), Some(Fx::Tap { .. })) && self.can_attack(m)
+    }
+    /// Something bad ("you may", "up to one target"), and nothing there for it that isn't the pilot's own: does it do without? Some(true): at once,
+    /// Some(false): unless one of its own is clearly better as a target (a tie is no reason to weaken or tap them).
+    pub(super) fn only_harms_own(&self, f: &Filter, fx: &[Fx], c: &Ctx) -> Option<bool> {
+        let mut idle = false;
+        for i in 0..self.bf.len() {
+            if c.used.contains(&self.bf[i].id) || !self.unwanted(i, c.ctrl) || !self.targetable(i, c.ctrl) || !self.fits_at(f, i, c.ctrl, c.src.id) { continue }
+            if !self.idle_tap(i, fx, c.ctrl) { return None }
+            idle = true;
+        }
+        Some(idle)
     }
     /// A trial of `Fx::Aim` with this target.
     pub(super) fn aim_trial(&mut self, id: u32, fx: &'static [Fx], c: &Ctx, again: Option<(u32, CardId)>) {
@@ -247,7 +271,7 @@ impl Game {
     }
     /// What the pilot who casts a spell with `Fx::Aim` would aim it at.
     pub(super) fn aim_first(&self, f: &Filter, own: bool, fx: &'static [Fx], c: &Ctx) -> Option<u32> {
-        let (few, again) = self.aims_again(f, own, fx, c);
+        let (few, again) = self.aims_again(f, own, false, fx, c);
         few.get(self.try_each(c.ctrl, few.len(), |g, k| g.aim_trial(few[k], fx, c, again))).copied()
     }
     /// The permanent of p's with the best enter trigger that p can cast again this turn after a bounce. Real games only.

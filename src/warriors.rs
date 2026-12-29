@@ -336,7 +336,12 @@ impl Game {
                 let used = c.used.clone();
                 let go = |g: &mut Game, k: usize| if k == 0 { g.run(fx, &mut Ctx { ctrl: me, src, it, that, x, n, used: used.clone(), counting: false }) };
                 let title = self.titled(me, || format!("You may: {}. Do it?", self.words_on(fx, &c.src, &c.it)));
-                let k = self.ask_each(me, &title, Some(src.card), 2, |_, k| yes_no(k), go);
+                // (nothing there for something bad but its own: not at a tie)
+                let spare = match fx.first() { Some(Fx::Aim { f, own: false, fx, .. }) => self.only_harms_own(f, fx, c), _ => None };
+                let k = match spare {
+                    Some(idle) => self.ask_by(me, &title, Some(src.card), 2, |_, k| yes_no(k), |g| if idle { 1 } else { 1 - g.try_each(me, 2, |g, k| go(g, 1 - k)) }),
+                    None => self.ask_each(me, &title, Some(src.card), 2, |_, k| yes_no(k), go),
+                };
                 if k == 0 {
                     let mut inner = Ctx { ctrl: me, src, it, that, x, n, used, counting: false };
                     self.run(fx, &mut inner);
