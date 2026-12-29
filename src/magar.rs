@@ -101,6 +101,8 @@ impl Game {
             else if home && after != After::Exile { self.pl[owner as usize].hand.push(card) }
             else if exile || after == After::Exile { self.pl[owner as usize].gone.push(card) } else { self.to_gy(owner, card) }
         }
+        // --- staples
+        if self.arms.reverted.is_some() { self.copy_reverted() }
         self.settle();
     }
     /// Every discard comes through here.

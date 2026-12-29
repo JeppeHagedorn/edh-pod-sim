@@ -233,6 +233,8 @@ impl Game {
         let d = self.def(self.bf[i].card);
         let mana = if d.types & LAND != 0 { 2.0 } else { 1.6 } * self.mana_at(i) as f32;
         if self.bf[i].moon { return mana }
+        // --- staples (a land again after this turn)
+        if self.any.arms && self.bf[i].echoing && self.bf[i].types & CREATURE == 0 { return mana }
         mana + self.station_worth(i) + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { 1.0 } else { d.engine + self.loyalty(i) + if self.any.events { self.fed(i) } else { 0.0 } }
     }
     fn loyalty(&self, i: usize) -> f32 {
@@ -542,7 +544,7 @@ impl Game {
     }
     /// What an attack of q with everything does to p past p's untapped creatures (and `again`, those that untap in time): damage, and unblocked creatures with deathtouch.
     fn onslaught(&self, q: u8, p: u8, again: &[Perm]) -> (i32, i32) {
-        let grass = self.any.shigeki && self.has(p, |r| r.no_attack.is_some());
+        let grass = (self.any.shigeki || self.any.arms) && self.has(p, |r| r.no_attack.is_some() || r.spellbound);
         let strength = self.strength(q);
         let mut att: Vec<(i32, u64)> = if self.any.limits { self.threats(q, p) } else { self.bf.iter()
             .filter(|m| m.ctrl == q && m.types & CREATURE != 0 && m.kw & CANT_ATTACK == 0 && m.p > 0 && m.until.is_none() && !(grass && self.kept_off(self.idx(m.id).unwrap(), p)) && !(m.goaded >> p & 1 == 1 && self.opps(q).len() > 1))
@@ -1204,6 +1206,7 @@ impl Game {
             // (and what lies on top makes room for the next card)
             if self.any.zones && matches!(f, From::Top) { v += 3.5 }
             if d.r.refuge { v += 30.0 }
+            if d.r.barren { v -= if need || lands < 4 { 20.0 } else { 6.0 } }
             if let Some(b) = bog.filter(|_| self.is_bog(c)) { v += if b > 0.5 { b.min(4.0) } else { -6.0 } }
             if self.deck(p).looper && d.types & BASIC != 0 { v += 6.0 }
             v
@@ -1363,7 +1366,12 @@ impl Game {
                     // a shield: for a fight, or in answer to removal
                     Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(),
                     // --- staples (mana for nothing but what is cast right after it)
-                    Some(Fx::AddMix { .. }) => full || self.phase != Phase::Combat, _ => true };
+                    Some(Fx::AddMix { .. }) => full || self.phase != Phase::Combat,
+                    // (what it costs is paid as the mana is needed: `ManaAb::wanes`)
+                    _ if a.wane > 0 => full,
+                    Some(Fx::NextImprovise) => full || self.tinkers(p, m.id),
+                    // (a copy for this turn: while there is something to do with it)
+                    Some(Fx::EchoGrave | Fx::EchoMine { .. }) => full || self.active == p && self.phase != Phase::Combat, _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
                 if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0)) || !useful || (instant && a.sorcery) { continue }
                 // --- xyris and ivy
@@ -1407,6 +1415,8 @@ impl Game {
             for (i, &c) in q.gy.iter().enumerate() {
                 for k in 0..self.def(c).r.act.len() {
                     let a = Action::GyAbility(i, k as u8);
+                    // --- staples
+                    if instant && self.any.arms && self.def(c).r.act[k].sorcery { continue }
                     if self.legal(p, a) { out.push(a) }
                 }
             }
@@ -1700,7 +1710,7 @@ impl Game {
         self.phase == Phase::Main1 || self.more.contains(&Phase::Combat) || self.back == Some(Phase::Main1)
     }
     fn adds_combat(&self, p: u8, a: Action) -> bool {
-        matches!(a, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| self.brings_combat(p, c)))
+        matches!(a, Action::Cast(f, _) if self.from_card(p, f).is_some_and(|c| self.brings_combat(p, c))) || self.any.arms && self.battles(a)
     }
     /// A card that adds a combat: by itself, or as lands onto the battlefield with Moraug there.
     fn brings_combat(&self, p: u8, c: CardId) -> bool {
@@ -1714,6 +1724,8 @@ impl Game {
             if m.attached != 0 && self.def(m.card).r.act.get(k as usize).is_some_and(|a| a.bounce) && !self.search_again(p, m.card) { return true }
         }
         if self.any.aims && self.loan_waits(p, a) { return true }
+        // --- staples (another combat: once the creatures have attacked)
+        if self.any.arms && self.phase == Phase::Main1 && self.battles(a) { return true }
         if self.any.notes && self.law & ONE_SPELL != 0 && a.cast().is_some() && self.copy_first(p) { return true }
         let taken = matches!(a, Action::At(_, _, t) if self.seizes(p) && self.is_loan_target(p, t));
         a.cast().is_some_and(|(f, _)| self.from_card(p, f).is_some_and(|c| {
@@ -1762,6 +1774,8 @@ impl Game {
     }
     /// A card in p's hand adds a combat, and there is mana for it.
     pub(crate) fn pays_combat(&self, p: u8) -> bool {
+        // --- staples
+        if self.any.arms && self.can_battle(p) { return true }
         (0..self.pl[p as usize].hand.len()).any(|k| {
             let (f, c) = (From::Hand(k), self.pl[p as usize].hand[k]);
             let r = &self.def(c).r;
@@ -1802,7 +1816,7 @@ impl Game {
     }
     /// Is this play worse than keeping its mana for a card that adds a combat once the creatures have attacked?
     fn better_kept(&self, p: u8, a: Action) -> bool {
-        if self.phase != Phase::Main1 || self.depth > 0 || !self.pl[p as usize].hand.iter().any(|&c| self.brings_combat(p, c)) { return false }
+        if self.phase != Phase::Main1 || self.depth > 0 || !self.pl[p as usize].hand.iter().any(|&c| self.brings_combat(p, c)) && !(self.any.arms && self.can_battle(p)) { return false }
         let pays = |g: &Game| g.pays_combat(p);
         if !pays(self) || !self.bf.iter().any(|m| self.can_attack(m)) { return false }
         let w = self.weights(p);
@@ -3010,7 +3024,7 @@ impl Game {
     pub fn hand_kind(&self, hand: &[CardId]) -> (usize, usize, usize) {
         hand.iter().fold((0, 0, 0), |(l, c, r), &x| {
             let d = self.def(x);
-            if d.types & LAND != 0 || d.back.is_some() { (l + 1, c, r) } else if d.mv > 3 || d.r.filler { (l, c, r) } else if !d.r.mana.is_empty() { (l, c, r + 1) } else { (l, c + 1, r) }
+            if d.r.barren { (l, c, r) } else if d.types & LAND != 0 || d.back.is_some() { (l + 1, c, r) } else if d.mv > 3 || d.r.filler { (l, c, r) } else if !d.r.mana.is_empty() { (l, c, r + 1) } else { (l, c + 1, r) }
         })
     }
     /// The card to put on the bottom when keeping `size` cards.

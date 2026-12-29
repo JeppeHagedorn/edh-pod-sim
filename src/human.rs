@@ -941,6 +941,18 @@ impl Game {
             Fx::ExperiencedReturn => "return a creature card from your graveyard".into(),
             Fx::OnceMay { fx } | Fx::MaySac { then: fx, .. } => self.raw_words(fx),
             Fx::RevealFor { .. } => "reveal cards until one enters".into(),
+            Fx::StealCast => "exile the top card of their library; you may cast it this turn".into(),
+            Fx::Decant => "move all counters from this onto a creature".into(),
+            Fx::Backbite => "each creature deals 1 damage to its controller".into(),
+            Fx::EchoGrave => "this becomes a copy of a permanent card in your graveyard until end of turn".into(),
+            Fx::EchoMine { .. } => "this becomes a copy of an artifact".into(),
+            Fx::Maze => "untap an attacking creature; it deals and is dealt no combat damage this turn".into(),
+            Fx::Inkshield { .. } => "prevent all combat damage to you this turn, and create a token for each 1".into(),
+            Fx::Ripples => "proliferate; permanents that got a counter may phase out".into(),
+            Fx::NextImprovise => "the next spell you cast this turn has improvise".into(),
+            Fx::HearthHome => "exile a creature you own, search for a basic land, and put both onto the battlefield".into(),
+            Fx::CopyCast => "copy that spell".into(),
+            Fx::Reaim => "change the target of a spell to this creature".into(),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }
@@ -1345,7 +1357,7 @@ impl Game {
         self.may_attack(m, q) && (!self.is_human(self.active) || self.gets_at(m, q))
     }
     fn gets_at(&self, m: &Perm, q: u8) -> bool {
-        (!m.sick || m.kw & HASTE != 0 || self.rushes(m, Some(q))) && !(self.any.shigeki && self.idx(m.id).is_some_and(|i| self.kept_off(i, q)))
+        (!m.sick || m.kw & HASTE != 0 || self.rushes(m, Some(q))) && !((self.any.shigeki || self.any.arms) && self.idx(m.id).is_some_and(|i| self.kept_off(i, q)))
     }
     /// What it can attack, as in `Move::Attack`.
     pub(crate) fn attack_targets(&self, m: &Perm) -> Vec<u32> {

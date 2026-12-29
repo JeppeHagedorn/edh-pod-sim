@@ -19,7 +19,7 @@ impl Game {
     }
     /// The colours this Aura protects from.
     fn guards(&self, i: usize) -> u8 {
-        self.wear(i).map_or(0, |e| e.guards | self.bf[i].chosen)
+        self.wear(i).map_or(0, |e| e.guards | self.bf[i].chosen | if e.alien { !self.deck(self.bf[i].ctrl).colors & 31 } else { 0 })
     }
     /// Does the protection that Aura s gives let Aura or Equipment a stay?
     fn keeps(&self, s: usize, a: usize) -> bool {
@@ -382,6 +382,14 @@ impl Game {
                 let act = Action::Ability(m.id, k as u8, 0);
                 if let Some(color) = color.filter(|_| self.legal(q, act)) { return Some((act, color)) }
             }
+        }
+        // --- staples (a card in hand, for what is worth one)
+        if !self.any.arms || self.perm_value(i) < 4.0 && !self.is_commander(&self.bf[i]) || self.bf[i].kw & SHROUD != 0 || colors == 0 { return None }
+        for (k, &c) in self.pl[q as usize].hand.iter().enumerate() {
+            let Some(Fx::Shelter { f, .. }) = self.def(c).r.spell.first() else { continue };
+            let act = Action::Cast(From::Hand(k), 0);
+            if !self.fits(f, &self.view(i), q, 0) || !self.legal(q, act) { continue }
+            if let Some(color) = self.guard_for(i, "", at_any_cost) { return Some((act, color)) }
         }
         None
     }

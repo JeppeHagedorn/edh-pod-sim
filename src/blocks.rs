@@ -24,6 +24,10 @@ pub struct Shape {
     pub colors: Option<u8>,
     /// for good, not until end of turn
     pub lasting: bool,
+    // --- staples
+    /// a part of what is copied (`Rules::besides`) / worked out anew each time (`Game::mark_grounds`)
+    pub copied: bool,
+    pub ground: bool,
 }
 /// A delayed triggered ability.
 #[derive(Clone)]
@@ -71,6 +75,7 @@ impl Game {
             && k.base.is_none_or(|b| { let s = at(v.id).map_or([v.p, v.t], |m| [m.base[0] + m.tset[0], m.base[1] + m.tset[1]]); (b[0].0..=b[0].1).contains(&s[0]) && (b[1].0..=b[1].1).contains(&s[1]) })
             // --- staples
             && (!k.hued || at(me_id).is_some_and(|m| m.chosen & v.colors != 0))
+            && (!k.mono || v.colors.count_ones() == 1) && (!k.laden || at(v.id).is_some_and(staples::laden))
             && (!k.bigger || at(v.id).is_some_and(|m| m.p > m.base[0] + m.tset[0])) && (!k.cheap || self.costs_little(v.card))
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             && k.by.iter().all(|(what, most, n)| {
@@ -461,7 +466,7 @@ impl Game {
                 let pt = pt.as_ref().map(|p| [self.num(&p[0], c), self.num(&p[1], c)]);
                 for id in self.aim_perms("Which # changes?", to, c) {
                     let Some(i) = self.idx(id) else { continue };
-                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting };
+                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, ..Default::default() };
                     if !*lasting {
                         // (what a turn gives is no lasting value to the pilot)
                         self.bf[i].lend(kw.0, false);

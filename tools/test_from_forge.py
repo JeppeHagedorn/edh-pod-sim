@@ -44,6 +44,11 @@ SCRIPTS = {
     "Test Fed By Its Cost": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nA:AB$ ChangeZone | Cost$ 1 Sac<1/Creature> | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Creature.YouOwn\n"
                             "Oracle:{1}, Sacrifice a creature: Return target creature card from your graveyard to your hand.",
     "Test Fliers": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Creature.withFlying+YouCtrl | AddPower$ 1\nOracle:Creatures you control with flying get +1/+0.",
+    "Test Double": "ManaCost:3 U\nTypes:Creature Shapeshifter\nPT:0/0\nK:ETBReplacement:Copy:DBCopy:Optional\nSVar:DBCopy:DB$ Clone | Choices$ Creature.Other,Artifact.Other | AddTypes$ Artifact | AddKeywords$ Haste | NonLegendary$ True\nOracle:Enter as a copy.",
+    "Test Mirror": "ManaCost:3 U\nTypes:Creature Shapeshifter\nPT:0/0\nK:ETBReplacement:Copy:DBCopy:Optional\nSVar:DBCopy:DB$ Clone | Choices$ Creature.Other | AddTriggers$ Trig\nOracle:Enter as a copy with a trigger.",
+    "Test March": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ CanAttackDefender | ValidCard$ Creature.YouCtrl\nOracle:Creatures you control can attack as though they didn't have defender.",
+    "Test Fury": "ManaCost:3 R\nTypes:Sorcery\nA:SP$ UntapAll | ValidCards$ Creature.YouCtrl | SubAbility$ DBAddCombat\nSVar:DBAddCombat:DB$ AddPhase | ExtraPhase$ Combat | FollowedBy$ Main2 | ConditionPhases$ Main1,Main2\nOracle:Untap your creatures, another combat.",
+    "Test Moat": "ManaCost:3 W\nTypes:Enchantment\nS:Mode$ CantAttackUnless | ValidCard$ Creature | Target$ You | Cost$ X\nSVar:X:Count$Valid Enchantment.YouCtrl\nOracle:Creatures can't attack you unless their controller pays X.",
     "Test Walls": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Creature.withDefender+YouCtrl | AddToughness$ 1\nOracle:Creatures you control with defender get +0/+1.",
     "Test Stun": "ManaCost:1 U\nTypes:Sorcery\nA:SP$ PutCounter | ValidTgts$ Creature | CounterType$ STUN | CounterNum$ 1\nOracle:Put a stun counter on target creature.",
     "Test Chains": "ManaCost:1 W\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ CantAttack,CantBlock | ValidCard$ Creature.EnchantedBy\nOracle:Enchant creature\\nEnchanted creature can't attack or block.",
@@ -163,7 +168,7 @@ class Convert(unittest.TestCase):
         self.assertNotIn("creature", self.entry("Test Growth")["lend_any"])
     def test_shapes_that_were_wrong_are_refused(self):
         for n, why in (("Test Twice Paid", "cost"), ("Test Rile", "damage to a creature of its own"), ("Test Fed By Its Cost", "a target that the cost supplies"), ("Test Fliers", "keyword or size"),
-                       ("Test Walls", "filter word"), ("Test Bane", "whose trigger"), ("Test Twice As Big", "number")):
+                       ("Test Bane", "whose trigger"), ("Test Twice As Big", "number")):
             with self.subTest(n): self.refused(n, why)
     # ---- building blocks (tools/forge_blocks.py)
     def test_a_counter_of_any_creature_as_a_cost(self): self.assertEqual(self.entry("Test Far Counters")["act"], [{"plus_f": "creature you", "cost": "{1}", "do": [{"do": "draw"}]}])
@@ -228,6 +233,13 @@ class Convert(unittest.TestCase):
         self.refused("Test Onlooker", "static Continuous")
         self.refused("Test Forester", "static Continuous")
         self.assertEqual((self.entry("Test Digger")["dredge"], self.entry("Test Chant")["harmonize"]), (3, "{X}{G}{G}"))
+    def test_copies_combats_and_walls(self):
+        e = self.entry("Test Double")
+        self.assertEqual((e["clone"], e["besides"]), ("creature | artifact", {"types": "artifact", "kw": "haste", "common": True}))
+        self.refused("Test Mirror", "Clone")
+        self.assertEqual((self.entry("Test Walls")["stat"], self.entry("Test March")["walls_walk"]), ([{"f": "creature defender you", "t": 1}], "creature you"))
+        self.assertEqual(self.entry("Test Fury")["spell"], [{"do": "untap", "to": "each creature you"}, {"do": "more_combats", "main": True}])
+        self.assertEqual(self.entry("Test Moat")["attack_tax_by"], "#enchantment you")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

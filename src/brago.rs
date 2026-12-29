@@ -204,7 +204,9 @@ impl Game {
         back.sort_by_key(|b| { let r = &self.def(b.0).r; (r.equip.as_ref().is_some_and(|q| q.aura.is_some()), !(r.enter_double.is_some() || r.enter_mute), !r.trig.iter().any(|t| t.on == Ev::Enter), r.clone.is_some()) });
         // (a pilot's trial looks at once at what comes back)
         if later && self.depth == 0 { self.comeback.extend(back); return }
-        for (card, owner, ctrl) in back { self.enter(card, owner, ctrl, 0, false, false, None); }
+        // --- staples
+        self.arms.flicked.clear();
+        for (card, owner, ctrl) in back { let id = self.enter(card, owner, ctrl, 0, false, false, None); if self.any.arms { self.arms.flicked.push(id) } }
     }
     /// Eerie Interlude's second half.
     pub(super) fn cards_come_back(&mut self) {
@@ -296,7 +298,7 @@ impl Game {
         self.bf.iter().filter(|m| m.ctrl == q && !m.blank).flat_map(|m| self.def(m.card).r.trig.iter().filter(|t| t.on == Ev::Targeted).map(move |t| (m, t))).map(|(m, t)| match t.fx.first() {
             Some(Fx::Damage { n, to: Sel::ThatPlayer, .. } | Fx::LoseLife { n, who: Sel::ThatPlayer }) if self.fits_at(&t.f, i, q, m.id) => self.num(n, &self.ctx(q, self.view(i))).max(0),
             _ => 0,
-        }).sum::<i32>() + self.last_shot(i)
+        }).sum::<i32>() + self.last_shot(i) + if self.any.arms && !self.bf[i].blank { self.def(self.bf[i].card).r.aim_life } else { 0 }
     }
     /// Electro, Assaulting Battery: as he leaves, all the mana of his controller may become damage.
     fn last_shot(&self, i: usize) -> i32 {

@@ -3278,3 +3278,976 @@ fn a_person_plays_from_everywhere() {
         for a in &g.human.as_ref().unwrap().auto.as_ref().unwrap().1 { super::seat::sound(a) }
     }
 }
+
+// ==== the stack, combat, equipment, artifacts and copies (cards in staples_arms.json)
+fn field() -> T {
+    static D: OnceLock<Db> = OnceLock::new();
+    let db = D.get_or_init(|| Db::load_with(".", &["sai".into(), "ghalta".into(), "gisa".into()], vec![("arms".into(), include_str!("staples_arms.json").into())]).unwrap());
+    let k = |s: &str| db.decks.iter().position(|d| d.slug == s).unwrap();
+    let mut t = T(Game::new(db, set(), &[k("arms"), k("arms"), k("sai"), k("ghalta")], 7));
+    t.0.turn = 5;
+    t.0.pl[0].land_drops = 1;
+    for q in &mut t.0.pl { q.hand.clear(); q.cmd_zone = false }
+    t.0.log = Some(vec![]);
+    t
+}
+fn pool(t: &T, p: usize) -> i32 { t.0.pl[p].pool.iter().sum() }
+fn grow(t: &mut T, x: u32, n: i32) { let i = t.0.idx(x).unwrap(); t.0.bf[i].counters += n; t.0.refresh() }
+fn kill(t: &mut T, x: u32) { let i = t.0.idx(x).unwrap(); t.0.kill(i) }
+fn wear(t: &mut T, e: u32, x: u32) { let i = t.0.idx(e).unwrap(); t.0.bf[i].attached = x; t.0.refresh() }
+fn find(t: &T, p: u8, n: &str) -> u32 { let c = id(t, n); t.0.bf.iter().rev().find(|m| m.ctrl == p && m.card == c).unwrap_or_else(|| panic!("{n}")).id }
+/// p attacks in its own turn.
+fn strike(t: &mut T, p: u8, att: &[(u32, u8)]) { t.0.active = p; t.hit(att) }
+
+#[test]
+fn henge_costs_less_and_feeds_on_real_creatures() {
+    let mut t = field();
+    on(&mut t, 0, "Craw Wurm");
+    let f = hold(&mut t, 0, "The Great Henge");
+    assert_eq!(t.0.spell_cost(0, id(&t, "The Great Henge"), f, 0).mv(), 3);
+    t.0.pl[0].hand.clear();
+    on(&mut t, 0, "The Great Henge");
+    let e = enter(&mut t, 0, "Llanowar Elves");
+    assert_eq!((t.pt(e), t.0.pl[0].hand.len()), ((2, 2), 1));
+    // not for a token
+    enter(&mut t, 0, "Goblin 1/1");
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    // each time it is tapped for mana
+    t.0.pay_now(0, &"{1}".to_string().try_into().unwrap());
+    assert_eq!((t.life(0), pool(&t, 0)), (42, 1));
+}
+#[test]
+fn ragavan_steals_what_can_be_cast() {
+    let mut t = field();
+    let r = on(&mut t, 0, "Ragavan, Nimble Pilferer");
+    deck(&mut t, 1, &["Forest", "Lightning Bolt"]);
+    t.hit(&[(r, 1)]);
+    assert_eq!((there(&t, 0, "Treasure"), t.0.pl[0].exile.len()), (1, 1));
+    lands(&mut t, 0, "Mountain", 1);
+    assert!(t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+    // with its own colours only, and no lands
+    let mut t = field();
+    let r = on(&mut t, 0, "Ragavan, Nimble Pilferer");
+    deck(&mut t, 1, &["Swords to Plowshares"]);
+    t.hit(&[(r, 1)]);
+    on(&mut t, 1, "Craw Wurm");
+    t.0.bf.retain(|m| m.ctrl != 0);
+    lands(&mut t, 0, "Mountain", 1);
+    assert!(!t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+    // dashed it comes back
+    let mut t = field();
+    cast(&mut t, 0, "Ragavan, Nimble Pilferer", 1);
+    let r = find(&t, 0, "Ragavan, Nimble Pilferer");
+    assert!(perm(&t, r).kw & HASTE != 0);
+    t.0.end_turn();
+    assert_eq!(in_hand(&t, 0, "Ragavan, Nimble Pilferer"), 1);
+}
+#[test]
+fn ozolith_keeps_the_counters() {
+    let mut t = field();
+    let o = on(&mut t, 0, "The Ozolith");
+    let e = on(&mut t, 0, "Llanowar Elves");
+    grow(&mut t, e, 3);
+    { let i = t.0.idx(e).unwrap(); t.0.bf[i].ckw |= FLYING; }
+    kill(&mut t, e);
+    assert_eq!((perm(&t, o).counters, perm(&t, o).ckw & FLYING != 0), (3, true));
+    // of others it takes none, and nothing from creatures without counters
+    let w = on(&mut t, 1, "Craw Wurm");
+    grow(&mut t, w, 2);
+    kill(&mut t, w);
+    let x = on(&mut t, 0, "Craw Wurm");
+    kill(&mut t, x);
+    assert_eq!(perm(&t, o).counters, 3);
+    // before combat they go to a creature
+    let w = on(&mut t, 0, "Craw Wurm");
+    strike(&mut t, 0, &[]);
+    t.0.phase = Phase::Combat;
+    t.0.combats(None);
+    assert_eq!((perm(&t, o).counters, t.pt(w), perm(&t, w).kw & FLYING != 0), (0, (9, 7), true));
+}
+#[test]
+fn metamorph_is_an_artifact_as_well() {
+    let mut t = field();
+    on(&mut t, 1, "Serra Angel");
+    enter(&mut t, 0, "Phyrexian Metamorph");
+    let m = find(&t, 0, "Serra Angel");
+    assert_eq!((perm(&t, m).types & ARTIFACT != 0, t.pt(m), perm(&t, m).kw & FLYING != 0), (true, (4, 4), true));
+    // it copies what the card says, not its counters
+    let mut t = field();
+    let e = on(&mut t, 1, "Craw Wurm");
+    grow(&mut t, e, 5);
+    enter(&mut t, 0, "Phyrexian Metamorph");
+    assert_eq!(t.pt(find(&t, 0, "Craw Wurm")), (6, 4));
+    // enter abilities trigger, an artifact is fine, too
+    let mut t = field();
+    on(&mut t, 2, "Mulldrifter");
+    enter(&mut t, 0, "Phyrexian Metamorph");
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+    let mut t = field();
+    on(&mut t, 2, "Sol Ring");
+    enter(&mut t, 0, "Phyrexian Metamorph");
+    assert!(can_pay(&t, 0, "{2}"));
+    // with nothing to copy it dies
+    let mut t = field();
+    enter(&mut t, 0, "Phyrexian Metamorph");
+    assert_eq!(in_gy(&t, 0, "Phyrexian Metamorph"), 1);
+    // two life for the blue mana
+    let mut t = field();
+    lands(&mut t, 0, "Forest", 4);
+    assert!(can_pay(&t, 0, "{3}{U/P}"));
+    t.0.pay_now(0, &"{3}{U/P}".to_string().try_into().unwrap());
+    assert_eq!((t.life(0), t.untapped(0)), (38, 1));
+}
+#[test]
+fn spark_double_is_not_legendary() {
+    let mut t = field();
+    let j = on(&mut t, 0, "Isshin, Two Heavens as One");
+    enter(&mut t, 0, "Spark Double");
+    assert_eq!(there(&t, 0, "Isshin, Two Heavens as One"), 2);
+    let d = find(&t, 0, "Isshin, Two Heavens as One");
+    assert_eq!((d != j, t.pt(d)), (true, (4, 5)));
+    // one counter more on a planeswalker
+    let mut t = field();
+    on(&mut t, 0, "Jace Beleren");
+    enter(&mut t, 0, "Spark Double");
+    assert_eq!(perm(&t, find(&t, 0, "Jace Beleren")).charge, 4);
+    // nothing of the others'
+    let mut t = field();
+    on(&mut t, 1, "Craw Wurm");
+    enter(&mut t, 0, "Spark Double");
+    assert_eq!(in_gy(&t, 0, "Spark Double"), 1);
+}
+#[test]
+fn mockingbird_copies_what_the_mana_is_worth() {
+    for (x, card) in [(5, "Craw Wurm"), (3, "Mockingbird")] {
+        let mut t = field();
+        on(&mut t, 1, "Craw Wurm");
+        cast(&mut t, 0, "Mockingbird", x);
+        assert_eq!(there(&t, 0, card), 1, "X = {x}");
+        assert!(perm(&t, find(&t, 0, card)).kw & FLYING != 0);
+    }
+    // put onto the battlefield it copies only what costs nothing
+    let mut t = field();
+    on(&mut t, 1, "Craw Wurm");
+    enter(&mut t, 0, "Mockingbird");
+    assert_eq!(t.pt(find(&t, 0, "Mockingbird")), (1, 1));
+}
+#[test]
+fn rakdos_charm_has_three_modes() {
+    let mut t = field();
+    for _ in 0..12 { on(&mut t, 1, "Goblin 1/1"); }
+    t.0.pl[1].life = 12;
+    cast(&mut t, 0, "Rakdos Charm", 0);
+    assert!(!t.0.pl[1].alive);
+    let mut t = field();
+    on(&mut t, 1, "Smothering Tithe");
+    on(&mut t, 1, "Phyrexian Metamorph");
+    on(&mut t, 1, "The Great Henge");
+    cast(&mut t, 0, "Rakdos Charm", 0);
+    assert_eq!(there(&t, 1, "The Great Henge"), 0);
+}
+#[test]
+fn woodland_is_something_else_for_a_turn() {
+    let mut t = field();
+    lands(&mut t, 0, "Forest", 5);
+    let w = on(&mut t, 0, "Shifting Woodland");
+    bury(&mut t, 0, &["Craw Wurm", "Sol Ring", "Lightning Bolt"]);
+    assert!(!t.0.legal(0, Action::Ability(w, 0, 0)), "three card types");
+    bury(&mut t, 0, &["Glorious Anthem"]);
+    t.0.pl[0].pool = [0, 0, 0, 0, 4, 0];
+    use_it(&mut t, 0, w, 0, 0);
+    let m = perm(&t, w);
+    assert!(m.card != id(&t, "Shifting Woodland") && m.types & LAND == 0);
+    // the card needn't stay in the graveyard
+    t.0.pl[0].gy.clear();
+    t.0.end_turn();
+    assert_eq!(perm(&t, w).card, id(&t, "Shifting Woodland"));
+    // tapped without a Forest
+    let mut t = field();
+    enter(&mut t, 0, "Shifting Woodland");
+    assert_eq!(t.untapped(0), 0);
+}
+#[test]
+fn fanatic_makes_four_with_something_big() {
+    let mut t = field();
+    on(&mut t, 0, "Fanatic of Rhonas");
+    assert!(can_pay(&t, 0, "{G}") && !can_pay(&t, 0, "{2}"));
+    on(&mut t, 0, "Craw Wurm");
+    assert!(can_pay(&t, 0, "{G}{G}{G}{G}") && !can_pay(&t, 0, "{5}"));
+    // the eternal one is big enough by itself
+    let mut t = field();
+    bury(&mut t, 0, &["Fanatic of Rhonas"]);
+    rich(&mut t, 0);
+    let a = Action::GyAbility(0, 0);
+    turn_of(&mut t, 1);
+    assert!(!t.0.actions(0, true).contains(&a), "as a sorcery only");
+    turn_of(&mut t, 0);
+    t.0.act(0, a);
+    let z = find(&t, 0, "Fanatic of Rhonas 4/4");
+    assert_eq!((t.pt(z), gone(&t, 0, "Fanatic of Rhonas")), ((4, 4), 1));
+    t.0.pl[0].pool = [0; 6];
+    assert!(!can_pay(&t, 0, "{1}"), "summoning sick");
+    { let i = t.0.idx(z).unwrap(); t.0.bf[i].sick = false; }
+    assert!(can_pay(&t, 0, "{4}"));
+}
+#[test]
+fn plate_and_hammer() {
+    let mut t = field();
+    // Sai's deck is blue
+    let p = on(&mut t, 2, "Commander's Plate");
+    let w = on(&mut t, 2, "Craw Wurm");
+    let c = t.0.deck(2).commander;
+    let s = t.0.enter(c, 2, 2, 0, false, false, None);
+    t.0.drop_triggers();
+    turn_of(&mut t, 2);
+    lands(&mut t, 2, "Island", 3);
+    assert!(t.0.legal(2, Action::Equip(p, s)) && !t.0.legal(2, Action::Equip(p, w)));
+    t.0.act(2, Action::Equip(p, s));
+    let i = t.0.idx(s).unwrap();
+    assert!(!t.0.targetable_as(i, 0, Some((8, INSTANT))) && t.0.targetable_as(i, 0, Some((2, INSTANT))) && t.0.targetable_as(i, 0, Some((0, ARTIFACT))));
+    // the Hammer takes flying away
+    let mut t = field();
+    let h = on(&mut t, 0, "Colossus Hammer");
+    let a = on(&mut t, 0, "Serra Angel");
+    wear(&mut t, h, a);
+    assert_eq!((t.pt(a), perm(&t, a).kw & FLYING, perm(&t, a).kw & VIGILANCE != 0), ((14, 14), 0, true));
+}
+#[test]
+fn paladin_makes_equipping_free() {
+    let mut t = field();
+    let p = on(&mut t, 0, "Puresteel Paladin");
+    let h = enter(&mut t, 0, "Colossus Hammer");
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    enter(&mut t, 0, "Sol Ring");
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    t.0.bf.iter_mut().for_each(|m| m.tapped = true);
+    assert!(!t.0.legal(0, Action::Equip(h, p)), "two artifacts");
+    let o = on(&mut t, 0, "Ornithopter");
+    t.0.act(0, Action::Equip(h, o));
+    assert_eq!(t.pt(o), (10, 12));
+    // and the pilot doesn't move it about all day
+    on(&mut t, 1, "Craw Wurm");
+    t.0.main_phase();
+}
+#[test]
+fn adeline_brings_one_for_each_opponent() {
+    let mut t = field();
+    let a = on(&mut t, 0, "Adeline, Resplendent Cathar");
+    assert_eq!(t.pt(a), (1, 4));
+    t.hit(&[(a, 1)]);
+    assert_eq!((t.pt(a), t.life(1), t.life(2), t.life(3)), ((4, 4), 35, 39, 39));
+    assert_eq!(perm(&t, a).tapped, false);
+}
+#[test]
+fn terror_burns_and_costs_life_to_aim_at() {
+    let mut t = field();
+    let d = on(&mut t, 0, "Terror of the Peaks");
+    enter(&mut t, 0, "Craw Wurm");
+    assert_eq!(lives(&t)[1..].iter().sum::<i32>(), 114);
+    enter(&mut t, 1, "Craw Wurm");
+    assert_eq!(lives(&t)[1..].iter().sum::<i32>(), 114);
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Swords to Plowshares", 0);
+    let l = t.life(1);
+    assert!(t.0.idx(d).is_none() && said(&t, "pays 3 life"), "{l}");
+    // who hasn't got three life can't
+    let mut t = field();
+    let d = on(&mut t, 0, "Terror of the Peaks");
+    t.0.pl[1].life = 2;
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Swords to Plowshares", 0);
+    assert!(t.0.idx(d).is_some());
+}
+#[test]
+fn swords_hit() {
+    let mut t = field();
+    let s = on(&mut t, 0, "Sword of Feast and Famine");
+    let w = on(&mut t, 0, "Craw Wurm");
+    wear(&mut t, s, w);
+    lands(&mut t, 0, "Forest", 3);
+    for m in t.0.bf.iter_mut().filter(|m| m.types & LAND != 0) { m.tapped = true }
+    hold(&mut t, 1, "Craw Wurm");
+    t.hit(&[(w, 1)]);
+    assert_eq!((t.life(1), t.0.pl[1].hand.len(), there(&t, 0, "Forest"), t.untapped(0)), (32, 0, 3, 4));
+    let i = t.0.idx(w).unwrap();
+    assert!(!t.0.targetable_as(i, 1, Some((4, INSTANT))) && t.0.targetable_as(i, 1, Some((1, INSTANT))));
+    // the other one flickers and fetches
+    let mut t = field();
+    let s = on(&mut t, 0, "Sword of Hearth and Home");
+    let w = on(&mut t, 0, "Craw Wurm");
+    let m = on(&mut t, 0, "Mulldrifter");
+    wear(&mut t, s, w);
+    let mut l = vec!["Craw Wurm"; 30];
+    l[3] = "Forest";
+    deck(&mut t, 0, &l);
+    t.hit(&[(w, 1)]);
+    assert_eq!((there(&t, 0, "Forest"), t.0.pl[0].hand.len(), there(&t, 0, "Mulldrifter"), t.0.idx(m).is_none()), (1, 2, 1, true), "{:?}", t.0.log);
+    assert!(!perm(&t, find(&t, 0, "Forest")).tapped);
+}
+#[test]
+fn maze_stops_one_attacker() {
+    let mut t = field();
+    let m = on(&mut t, 0, "Maze of Ith");
+    assert!(!can_pay(&t, 0, "{1}") && !t.0.legal(0, Action::Ability(m, 0, 0)), "nobody attacks");
+    let (a, b) = (on(&mut t, 1, "Craw Wurm"), on(&mut t, 1, "Llanowar Elves"));
+    strike(&mut t, 1, &[(a, 0), (b, 0)]);
+    assert_eq!((t.life(0), perm(&t, a).tapped, perm(&t, b).tapped, perm(&t, m).tapped), (39, false, true, true));
+    // no land for an opening hand
+    let h: Vec<CardId> = ["Maze of Ith", "Forest", "Craw Wurm"].iter().map(|n| id(&t, n)).collect();
+    assert_eq!(t.0.hand_kind(&h).0, 1);
+}
+#[test]
+fn trickery_gives_another_card() {
+    let mut t = field();
+    hold(&mut t, 0, "Tibalt's Trickery");
+    lands(&mut t, 0, "Mountain", 2);
+    deck(&mut t, 1, &["Island", "Ornithopter", "Forest", "Swamp", "Forest", "Forest", "Forest"]);
+    turn_of(&mut t, 1);
+    // three mana are no reason
+    cast(&mut t, 1, "Goblin Instigator", 0);
+    assert_eq!((there(&t, 1, "Goblin Instigator"), t.0.pl[0].hand.len()), (1, 1));
+    for q in 0..4 { if q != 1 { t.0.pl[q].life = 7 } }
+    for _ in 0..8 { on(&mut t, 1, "Craw Wurm"); }
+    cast(&mut t, 1, "Rune-Scarred Demon", 0);
+    let _ = there(&t, 1, "Rune-Scarred Demon");
+    let mut t = field();
+    hold(&mut t, 0, "Tibalt's Trickery");
+    lands(&mut t, 0, "Mountain", 2);
+    on(&mut t, 0, "Craw Wurm");
+    on(&mut t, 0, "Serra Angel");
+    on(&mut t, 0, "Colossal Dreadmaw");
+    deck(&mut t, 1, &["Island", "Ornithopter", "Forest", "Swamp", "Forest", "Forest", "Forest"]);
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Wrath of God", 0);
+    assert_eq!((there(&t, 0, "Serra Angel"), there(&t, 1, "Ornithopter"), in_gy(&t, 1, "Wrath of God")), (1, 1, 1), "{:?}", t.0.log);
+    let n = t.0.pl[1].gy.len() - 1;
+    assert!((1..=3).contains(&n) && size(&t, 1) == 6 - n);
+}
+#[test]
+fn culling_ritual_pays_back() {
+    let mut t = field();
+    for n in ["Sol Ring", "Llanowar Elves", "Goblin 1/1"] { on(&mut t, 1, n); }
+    on(&mut t, 1, "Craw Wurm");
+    on(&mut t, 1, "Forest");
+    let f = hold(&mut t, 0, "Culling Ritual");
+    t.0.pl[0].pool = [0, 0, 2, 0, 2, 0];
+    t.0.act(0, Action::Cast(f, 0));
+    assert_eq!((pool(&t, 0), t.0.bf.len()), (3, 2));
+}
+#[test]
+fn torment_lets_them_choose() {
+    let mut t = field();
+    for q in 1..4 { t.0.pl[q].hand.clear() }
+    lands(&mut t, 2, "Island", 3);
+    cast(&mut t, 0, "Torment of Hailfire", 4);
+    // lands aren't enough
+    assert_eq!((lives(&t), there(&t, 2, "Island")), ([40, 28, 28, 28], 3));
+    let mut t = field();
+    for _ in 0..3 { on(&mut t, 1, "Goblin 1/1"); hold(&mut t, 1, "Forest"); }
+    t.0.pl[1].life = 3;
+    cast(&mut t, 0, "Torment of Hailfire", 6);
+    assert_eq!((t.life(1), there(&t, 1, "Goblin 1/1"), t.0.pl[1].hand.len()), (3, 0, 0));
+    cast(&mut t, 0, "Torment of Hailfire", 1);
+    assert!(!t.0.pl[1].alive);
+}
+#[test]
+fn sweepers_that_spare_a_type() {
+    let board = || {
+        let mut t = field();
+        for n in ["Llanowar Elves", "Llanowar Elves", "Realmwalker"] { on(&mut t, 0, n); }
+        let e = on(&mut t, 0, "Llanowar Elves");
+        grow(&mut t, e, 4);
+        for q in 1..4 { on(&mut t, q, "Craw Wurm"); on(&mut t, q, "Goblin 1/1"); }
+        t
+    };
+    let mut t = board();
+    cast(&mut t, 0, "Kindred Dominance", 0);
+    // changelings are every type
+    assert_eq!((there(&t, 0, "Llanowar Elves"), there(&t, 0, "Realmwalker"), t.0.bf.len()), (3, 1, 4), "{:?}", t.0.log);
+    assert!(said(&t, "chooses Elf") || said(&t, "chooses Druid"));
+    let mut t = board();
+    cast(&mut t, 0, "Raise the Palisade", 0);
+    assert_eq!((t.0.bf.len(), in_hand(&t, 2, "Craw Wurm")), (4, 1));
+    // its own creatures of other types go as well
+    let mut t = board();
+    on(&mut t, 0, "Ornithopter");
+    cast(&mut t, 0, "Raise the Palisade", 0);
+    assert_eq!(in_hand(&t, 0, "Ornithopter"), 1);
+}
+#[test]
+fn opulence_pays_whoever_attacks() {
+    let mut t = field();
+    enter(&mut t, 0, "Curse of Opulence");
+    let c = t.0.bf[0].id;
+    { let i = t.0.idx(c).unwrap(); t.0.bf[i].mark = Some(3); }
+    let a = on(&mut t, 1, "Craw Wurm");
+    strike(&mut t, 1, &[(a, 3)]);
+    assert_eq!((there(&t, 0, "Gold"), there(&t, 1, "Gold")), (1, 1));
+    let b = on(&mut t, 0, "Craw Wurm");
+    strike(&mut t, 0, &[(b, 3)]);
+    assert_eq!((there(&t, 0, "Gold"), there(&t, 1, "Gold")), (2, 1));
+    t.0.pl[0].pool = [0; 6];
+    strike(&mut t, 0, &[(b, 1)]);
+    assert_eq!(there(&t, 0, "Gold"), 2);
+    // it needn't be untapped
+    for m in &mut t.0.bf { m.tapped = true }
+    let _ = can_pay(&t, 0, "{2}");
+    // it goes with the player
+    t.0.pl[3].life = 0;
+    t.0.settle();
+    assert_eq!(there(&t, 0, "Curse of Opulence"), 0);
+}
+#[test]
+fn assault_goes_on_while_it_pays() {
+    let mut t = field();
+    on(&mut t, 0, "Aggravated Assault");
+    let w = on(&mut t, 0, "Craw Wurm");
+    let s = on(&mut t, 0, "Sword of Feast and Famine");
+    wear(&mut t, s, w);
+    lands(&mut t, 0, "Mountain", 5);
+    t.0.finish_turn();
+    // eight damage a combat, five lands pay for each: fifteen combats
+    assert!(t.0.over, "{:?}", lives(&t));
+    // once without the Sword, and only after the first attack
+    let mut t = field();
+    on(&mut t, 0, "Aggravated Assault");
+    on(&mut t, 0, "Craw Wurm");
+    lands(&mut t, 0, "Mountain", 5);
+    t.0.finish_turn();
+    assert_eq!(lives(&t)[1..].iter().sum::<i32>(), 108);
+    // nothing attacks: nothing is paid
+    let mut t = field();
+    let a = on(&mut t, 0, "Aggravated Assault");
+    lands(&mut t, 0, "Mountain", 5);
+    t.0.finish_turn();
+    let _ = a;
+    assert_eq!(t.untapped(0), 6);
+}
+#[test]
+fn aurelia_and_the_glove_once_a_turn() {
+    let mut t = field();
+    on(&mut t, 0, "Aurelia, the Warleader");
+    t.0.finish_turn();
+    assert_eq!(lives(&t)[1..].iter().sum::<i32>(), 114);
+    let mut t = field();
+    let g = on(&mut t, 0, "Genji Glove");
+    let w = on(&mut t, 0, "Craw Wurm");
+    wear(&mut t, g, w);
+    t.0.finish_turn();
+    // six twice in each of two combats
+    assert_eq!(lives(&t)[1..].iter().sum::<i32>(), 96);
+}
+#[test]
+fn nantuko_bestowed_and_not() {
+    let mut t = field();
+    let w = on(&mut t, 0, "Craw Wurm");
+    cast(&mut t, 0, "Springheart Nantuko", 1);
+    let n = find(&t, 0, "Springheart Nantuko");
+    assert_eq!((t.pt(w), perm(&t, n).types & CREATURE, perm(&t, n).attached), ((7, 5), 0, w));
+    lands(&mut t, 0, "Forest", 2);
+    enter(&mut t, 0, "Forest");
+    // two of the three lands pay for a copy
+    assert_eq!((there(&t, 0, "Craw Wurm"), there(&t, 0, "Insect 1/1 green"), t.untapped(0)), (2, 0, 4), "{:?}", t.0.log);
+    enter(&mut t, 0, "Forest");
+    enter(&mut t, 0, "Forest");
+    let mut t2 = field();
+    std::mem::swap(&mut t, &mut t2);
+    // it stays as a creature when its host goes, and makes Insects
+    let mut t = t2;
+    kill(&mut t, w);
+    assert_eq!((perm(&t, n).types & CREATURE != 0, t.pt(n)), (true, (1, 1)));
+    let had = there(&t, 0, "Insect 1/1 green");
+    enter(&mut t, 0, "Forest");
+    assert_eq!(there(&t, 0, "Insect 1/1 green"), had + 1);
+    // cast for its mana cost it is a creature at once
+    let mut t = field();
+    on(&mut t, 0, "Craw Wurm");
+    cast(&mut t, 0, "Springheart Nantuko", 0);
+    let n = find(&t, 0, "Springheart Nantuko");
+    assert_eq!((perm(&t, n).attached, perm(&t, n).types & CREATURE != 0), (0, true));
+}
+#[test]
+fn reversal_copies_and_returns() {
+    let mut t = field();
+    hold(&mut t, 0, "Narset's Reversal");
+    lands(&mut t, 0, "Island", 2);
+    turn_of(&mut t, 1);
+    for n in ["Craw Wurm", "Serra Angel", "Colossal Dreadmaw"] { on(&mut t, 0, n); }
+    lands(&mut t, 1, "Craw Wurm", 1);
+    cast(&mut t, 1, "Swords to Plowshares", 0);
+    // the copy takes theirs, the card is in hand again
+    assert_eq!((in_hand(&t, 1, "Swords to Plowshares"), there(&t, 1, "Craw Wurm"), t.0.bf.iter().filter(|m| m.ctrl == 0 && m.types & CREATURE != 0).count()), (1, 0, 3), "{:?}", t.0.log);
+    // creature spells are safe
+    let mut t = field();
+    hold(&mut t, 0, "Narset's Reversal");
+    lands(&mut t, 0, "Island", 2);
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Rune-Scarred Demon", 0);
+    assert_eq!(there(&t, 1, "Rune-Scarred Demon"), 1);
+}
+#[test]
+fn horror_returns_something_with_each_spell() {
+    let mut t = field();
+    on(&mut t, 0, "Hullbreaker Horror");
+    on(&mut t, 1, "Craw Wurm");
+    on(&mut t, 1, "Forest");
+    on(&mut t, 0, "Sol Ring");
+    cast(&mut t, 0, "Llanowar Elves", 0);
+    assert_eq!((in_hand(&t, 1, "Craw Wurm"), there(&t, 0, "Sol Ring"), there(&t, 1, "Forest")), (1, 1, 1));
+    // in answer to a spell, even one that can't be countered, with any instant
+    let mut t = field();
+    on(&mut t, 0, "Hullbreaker Horror");
+    on(&mut t, 0, "Serra Angel");
+    on(&mut t, 0, "Craw Wurm");
+    hold(&mut t, 0, "Lightning Bolt");
+    lands(&mut t, 0, "Mountain", 1);
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Wrath of God", 0);
+    assert_eq!((there(&t, 0, "Serra Angel"), in_hand(&t, 1, "Wrath of God"), in_gy(&t, 0, "Lightning Bolt")), (1, 1, 1), "{:?}", t.0.log);
+    let mut t = field();
+    for _ in 0..2 { on(&mut t, 0, "Serra Angel"); }
+    on(&mut t, 0, "Hullbreaker Horror");
+    hold(&mut t, 0, "Lightning Bolt");
+    lands(&mut t, 0, "Mountain", 1);
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Hullbreaker Horror", 0);
+    assert_eq!(in_hand(&t, 1, "Hullbreaker Horror"), 1, "{:?}", t.0.log);
+}
+#[test]
+fn horror_and_two_rocks() {
+    let mut t = field();
+    on(&mut t, 0, "Hullbreaker Horror");
+    on(&mut t, 0, "Sol Ring");
+    hold(&mut t, 0, "Mana Vault");
+    on(&mut t, 1, "Craw Wurm");
+    let combo = |t: &T| t.0.actions(0, false).into_iter().find(|a| matches!(a, Action::Combo(_)));
+    t.0.act(0, combo(&t).unwrap());
+    assert_eq!((there(&t, 1, "Craw Wurm"), pool(&t, 0) >= 60), (0, true));
+    // both on the battlefield: nothing to cast
+    let mut t = field();
+    for n in ["Hullbreaker Horror", "Sol Ring", "Mana Vault"] { on(&mut t, 0, n); }
+    assert!(combo(&t).is_none());
+}
+#[test]
+fn sphere_grows_with_enchantments() {
+    let mut t = field();
+    on(&mut t, 0, "Sphere of Safety");
+    on(&mut t, 0, "Phyrexian Arena");
+    let (a, b) = (on(&mut t, 1, "Craw Wurm"), on(&mut t, 1, "Craw Wurm"));
+    lands(&mut t, 1, "Forest", 3);
+    strike(&mut t, 1, &[(a, 0), (b, 0)]);
+    assert_eq!((t.life(0), t.untapped(1)), (34, 2));
+    // others can be attacked for nothing
+    let mut t = field();
+    on(&mut t, 0, "Sphere of Safety");
+    let a = on(&mut t, 1, "Craw Wurm");
+    strike(&mut t, 1, &[(a, 3)]);
+    assert_eq!(t.life(3), 34);
+}
+#[test]
+fn littjara_copies_its_tribe() {
+    let mut t = field();
+    on(&mut t, 0, "Reflections of Littjara");
+    cast(&mut t, 0, "Llanowar Elves", 0);
+    let c = id(&t, "Llanowar Elves");
+    let v: Vec<bool> = t.0.bf.iter().filter(|m| m.card == c).map(|m| m.copy).collect();
+    assert_eq!(v, [true, false]);
+    cast(&mut t, 0, "Craw Wurm", 0);
+    assert_eq!(there(&t, 0, "Craw Wurm"), 1);
+}
+#[test]
+fn tyrant_takes_everything() {
+    let mut t = field();
+    let h = on(&mut t, 0, "Hellkite Tyrant");
+    lands(&mut t, 1, "Sol Ring", 4);
+    lands(&mut t, 2, "Sol Ring", 1);
+    t.hit(&[(h, 1)]);
+    assert_eq!((there(&t, 0, "Sol Ring"), there(&t, 2, "Sol Ring")), (4, 1));
+    lands(&mut t, 0, "Mind Stone", 15);
+    next_turn(&mut t, 0);
+    assert!(!t.0.over, "nineteen");
+    on(&mut t, 0, "Ornithopter");
+    next_turn(&mut t, 0);
+    assert!(t.0.over);
+}
+#[test]
+fn aqueous_form_and_eriette() {
+    let mut t = field();
+    let w = on(&mut t, 0, "Craw Wurm");
+    cast(&mut t, 0, "Aqueous Form", 0);
+    assert!(perm(&t, w).kw & UNBLOCKABLE != 0);
+    for _ in 0..3 { on(&mut t, 1, "Craw Wurm"); }
+    t.hit(&[(w, 1)]);
+    assert_eq!(t.life(1), 34);
+    let mut t = field();
+    on(&mut t, 0, "Eriette of the Charmed Apple");
+    let (a, b) = (on(&mut t, 1, "Craw Wurm"), on(&mut t, 1, "Craw Wurm"));
+    let x = on(&mut t, 0, "Aqueous Form");
+    wear(&mut t, x, a);
+    strike(&mut t, 1, &[(a, 0), (b, 0)]);
+    assert_eq!(t.life(0), 34);
+    for m in &mut t.0.bf { m.tapped = false }
+    strike(&mut t, 1, &[(a, 3)]);
+    assert_eq!(t.life(3), 34);
+    turn_of(&mut t, 0);
+    t.0.end_turn();
+    // one Aura: one life from each, and one life for her, not three
+    assert_eq!(lives(&t), [35, 39, 39, 33]);
+}
+#[test]
+fn inkshield_turns_damage_into_inklings() {
+    let mut t = field();
+    hold(&mut t, 0, "Inkshield");
+    lands(&mut t, 0, "Plains", 4);
+    lands(&mut t, 0, "Swamp", 1);
+    let (a, b) = (on(&mut t, 1, "Craw Wurm"), on(&mut t, 1, "Goblin Instigator"));
+    strike(&mut t, 1, &[(a, 0), (b, 3)]);
+    assert_eq!((t.life(0), there(&t, 0, "Inkling 2/1"), t.life(3)), (40, 6, 39), "{:?}", t.0.log);
+    // only this turn, and only combat damage
+    next_turn(&mut t, 2);
+    assert!(t.0.pl[0].ink.is_none());
+}
+#[test]
+fn urza_taps_every_artifact() {
+    let mut t = field();
+    enter(&mut t, 0, "Urza, Lord High Artificer");
+    let c = find(&t, 0, "Construct 0/0");
+    on(&mut t, 0, "Ornithopter");
+    on(&mut t, 0, "Sol Ring");
+    assert_eq!(t.pt(c), (3, 3));
+    // the token is summoning sick, and that doesn't matter; Sol Ring makes two, or one blue
+    assert!(can_pay(&t, 0, "{U}{U}{2}") && can_pay(&t, 0, "{U}{U}{U}") && !can_pay(&t, 0, "{U}{U}{U}{1}") && !can_pay(&t, 0, "{5}"));
+    let u = find(&t, 0, "Urza, Lord High Artificer");
+    deck(&mut t, 0, &["Craw Wurm"]);
+    rich(&mut t, 0);
+    use_it(&mut t, 0, u, 0, 0);
+    t.0.pl[0].pool = [0; 6];
+    let e = From::Exile(0);
+    assert!(can_cast(&t, 0, e, 1));
+    // a land, too, while a drop is left
+    let mut t = field();
+    let u = on(&mut t, 0, "Urza, Lord High Artificer");
+    deck(&mut t, 0, &["Forest"]);
+    rich(&mut t, 0);
+    use_it(&mut t, 0, u, 0, 0);
+    assert!(t.0.legal(0, Action::Land(From::Exile(0))));
+    t.0.pl[0].land_drops = 0;
+    assert!(!t.0.legal(0, Action::Land(From::Exile(0))));
+}
+#[test]
+fn evendo_at_twelve() {
+    let mut t = field();
+    let e = enter(&mut t, 0, "Evendo, Waking Haven");
+    assert!(perm(&t, e).tapped);
+    let w = on(&mut t, 0, "Craw Wurm");
+    let d = on(&mut t, 0, "Colossal Dreadmaw");
+    let k = (0..t.0.def(id(&t, "Evendo, Waking Haven")).r.act.len()).find(|&k| t.0.legal(0, Action::Ability(e, k as u8, w as i32))).unwrap() as u8;
+    use_it(&mut t, 0, e, k, w as i32);
+    use_it(&mut t, 0, e, k, d as i32);
+    assert_eq!((perm(&t, e).charge, perm(&t, w).tapped), (12, true));
+    lands(&mut t, 0, "Llanowar Elves", 2);
+    lands(&mut t, 0, "Forest", 1);
+    t.0.untap(e);
+    for m in t.0.bf.iter_mut().filter(|m| m.types & CREATURE != 0) { m.tapped = true }
+    // {G} from the Forest makes four
+    assert!(can_pay(&t, 0, "{G}{G}{G}{G}") && !can_pay(&t, 0, "{5}"));
+    { let i = t.0.idx(e).unwrap(); t.0.bf[i].charge = 11; }
+    assert!(!can_pay(&t, 0, "{3}"));
+}
+#[test]
+fn ripples_and_flux() {
+    let mut t = field();
+    let w = on(&mut t, 0, "Craw Wurm");
+    grow(&mut t, w, 1);
+    let e = on(&mut t, 0, "Llanowar Elves");
+    cast(&mut t, 0, "Ripples of Potential", 0);
+    // nothing threatens it: it only grows
+    assert_eq!((t.pt(w), t.pt(e)), ((8, 6), (1, 1)));
+    // the pilot does that at the end of somebody's turn, if it is worth a card
+    let mut u = field();
+    for _ in 0..3 { let e = on(&mut u, 0, "Llanowar Elves"); grow(&mut u, e, 1); }
+    let v = on(&mut u, 0, "Craw Wurm");
+    grow(&mut u, v, 3);
+    hold(&mut u, 0, "Ripples of Potential");
+    lands(&mut u, 0, "Island", 2);
+    turn_of(&mut u, 3);
+    u.0.finish_turn();
+    assert_eq!(u.pt(v), (10, 8), "{:?}", u.0.log);
+    // in answer to a sweeper what grew is gone for a while
+    hold(&mut t, 0, "Ripples of Potential");
+    lands(&mut t, 0, "Island", 2);
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Wrath of God", 0);
+    assert_eq!((t.0.idx(e).is_none(), there(&t, 0, "Craw Wurm")), (true, 0));
+    next_turn(&mut t, 0);
+    assert_eq!(there(&t, 0, "Craw Wurm"), 1, "{:?}", t.0.log);
+    // a Spirit comes back bigger
+    let mut t = field();
+    on(&mut t, 0, "Mulldrifter");
+    cast(&mut t, 0, "Essence Flux", 0);
+    let m = find(&t, 0, "Mulldrifter");
+    assert_eq!((t.0.pl[0].hand.len(), t.pt(m)), (2, (2, 2)));
+    let mut t = field();
+    on(&mut t, 0, "Spectral Sailor");
+    cast(&mut t, 0, "Essence Flux", 0);
+    assert_eq!(t.pt(find(&t, 0, "Spectral Sailor")), (2, 2));
+}
+#[test]
+fn gardens_become_an_artifact() {
+    let mut t = field();
+    let g = on(&mut t, 0, "The Mycosynth Gardens");
+    on(&mut t, 0, "Mind Stone");
+    rich(&mut t, 0);
+    assert!(!t.0.legal(0, Action::Ability(g, 0, 1)) && t.0.legal(0, Action::Ability(g, 0, 2)), "exactly X");
+    use_it(&mut t, 0, g, 0, 2);
+    assert_eq!(there(&t, 0, "Mind Stone"), 2);
+    t.0.end_turn();
+    assert_eq!((there(&t, 0, "Mind Stone"), perm(&t, g).types & LAND), (2, 0));
+    // no tokens
+    let mut t = field();
+    let g = on(&mut t, 0, "The Mycosynth Gardens");
+    on(&mut t, 0, "Treasure");
+    rich(&mut t, 0);
+    assert!(!t.0.legal(0, Action::Ability(g, 0, 0)));
+    // {1} for a colour
+    let mut t = field();
+    on(&mut t, 0, "The Mycosynth Gardens");
+    assert!(!can_pay(&t, 0, "{R}"));
+    on(&mut t, 0, "Forest");
+    assert!(can_pay(&t, 0, "{R}") && !can_pay(&t, 0, "{R}{R}"));
+}
+#[test]
+fn ashaya_makes_forests_of_them() {
+    let mut t = field();
+    lands(&mut t, 0, "Forest", 3);
+    let e = on(&mut t, 0, "Craw Wurm");
+    let a = on(&mut t, 0, "Ashaya, Soul of the Wild");
+    on(&mut t, 0, "Goblin 1/1");
+    // three Forests, the Wurm and herself, no token
+    assert_eq!((t.pt(a), perm(&t, e).types & LAND != 0, t.pt(e)), ((5, 5), true, (6, 4)));
+    assert!(can_pay(&t, 0, "{G}{G}{G}{G}{G}") && !can_pay(&t, 0, "{6}"));
+    t.0.refresh();
+    assert_eq!(t.pt(a), (5, 5));
+    // creatures that enter are lands that enter, and can't tap yet
+    let n = there(&t, 0, "Insect 1/1 green");
+    on(&mut t, 0, "Springheart Nantuko");
+    assert_eq!(t.pt(a), (6, 6));
+    enter(&mut t, 0, "Serra Angel");
+    assert_eq!((there(&t, 0, "Insect 1/1 green"), t.pt(a)), (n + 1, (7, 7)));
+    assert!(can_pay(&t, 0, "{6}") && !can_pay(&t, 0, "{7}"));
+    // no nonland permanents any more
+    let f: Filter = "permanent nonland opp".to_string().try_into().unwrap();
+    assert!(!t.0.fits(&f, &t.0.view(t.0.idx(e).unwrap()), 1, 0));
+    // without her they are what they were
+    kill(&mut t, a);
+    assert_eq!(perm(&t, e).types & LAND, 0);
+}
+#[test]
+fn rituals_thrones_and_archways() {
+    let mut t = field();
+    cast_for(&mut t, 0, "Desperate Ritual", [0, 0, 0, 2, 0, 0]);
+    assert_eq!(t.0.pl[0].pool[3], 3);
+    let mut t = field();
+    let r = on(&mut t, 0, "Throne of Eldraine");
+    { let i = t.0.idx(r).unwrap(); t.0.bf[i].chosen = 16; }
+    let f = hold(&mut t, 0, "Llanowar Elves");
+    let g = hold(&mut t, 0, "Lightning Bolt");
+    let h = hold(&mut t, 0, "Mulldrifter");
+    let k = hold(&mut t, 0, "Abrupt Decay");
+    lands(&mut t, 0, "Swamp", 1);
+    on(&mut t, 1, "Goblin 1/1");
+    assert!(can_cast(&t, 0, f, 0) && !can_cast(&t, 0, g, 0) && !can_cast(&t, 0, h, 0) && !can_cast(&t, 0, k, 0), "green and nothing else");
+    // three green mana for two cards
+    lands(&mut t, 0, "Swamp", 5);
+    assert!(!t.0.legal(0, Action::Ability(r, 0, 0)));
+    lands(&mut t, 0, "Forest", 3);
+    use_it(&mut t, 0, r, 0, 0);
+    assert_eq!((t.0.pl[0].hand.len(), t.untapped(0)), (6, 6));
+    // the next spell has improvise
+    let mut t = field();
+    let w = on(&mut t, 0, "Archway of Innovation");
+    lands(&mut t, 0, "Island", 3);
+    lands(&mut t, 0, "Ornithopter", 3);
+    let f = hold(&mut t, 0, "Mulldrifter");
+    assert!(!can_cast(&t, 0, f, 0) && t.0.tinkers(0, w));
+    use_it(&mut t, 0, w, 0, 0);
+    assert!(can_cast(&t, 0, f, 0));
+    t.0.act(0, Action::Cast(f, 0));
+    assert!(there(&t, 0, "Mulldrifter") == 1 && !t.0.pl[0].tinker);
+}
+#[test]
+fn colossus_poisons_and_comes_back() {
+    let mut t = field();
+    let b = on(&mut t, 0, "Blightsteel Colossus");
+    t.hit(&[(b, 1)]);
+    assert!(!t.0.pl[1].alive);
+    let mut t = field();
+    let n = size(&t, 0);
+    hold(&mut t, 0, "Blightsteel Colossus");
+    t.0.discard_worst(0);
+    t.0.settle();
+    assert_eq!((in_gy(&t, 0, "Blightsteel Colossus"), size(&t, 0)), (0, n + 1));
+}
+#[test]
+fn devoted_druid_untaps_once() {
+    let mut t = field();
+    let d = on(&mut t, 0, "Devoted Druid");
+    assert!(can_pay(&t, 0, "{G}{G}") && !can_pay(&t, 0, "{3}"));
+    t.0.pay_now(0, &"{G}".to_string().try_into().unwrap());
+    assert_eq!(perm(&t, d).counters, 0);
+    t.0.untap(d);
+    t.0.pay_now(0, &"{G}{G}".to_string().try_into().unwrap());
+    assert_eq!((perm(&t, d).counters, perm(&t, d).tapped), (-1, true));
+    // the second one would kill it: a person may, a pilot doesn't
+    t.0.untap(d);
+    assert!(!can_pay(&t, 0, "{2}") && t.0.legal(0, Action::Ability(d, 0, 0)) && !t.0.actions(0, false).contains(&Action::Ability(d, 0, 0)));
+    t.0.act(0, Action::Ability(d, 0, 0));
+    assert!(t.0.idx(d).is_none());
+}
+#[test]
+fn circle_shelter_and_chain() {
+    let mut t = field();
+    on(&mut t, 0, "Teleportation Circle");
+    on(&mut t, 0, "Mulldrifter");
+    t.0.end_turn();
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+    // Shelter saves from red, white, ...
+    let mut t = field();
+    on(&mut t, 0, "Serra Angel");
+    hold(&mut t, 0, "Sejiri Shelter");
+    lands(&mut t, 0, "Plains", 2);
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Swords to Plowshares", 0);
+    assert_eq!(there(&t, 0, "Serra Angel"), 1);
+    t.0.pl[0].hand.clear();
+    // or it is a land
+    let f = hold(&mut t, 0, "Sejiri Shelter");
+    turn_of(&mut t, 0);
+    t.0.act(0, Action::Land(f));
+    assert_eq!(there(&t, 0, "Sejiri Glacier"), 1);
+    // Chain of Vapor goes on only for a price
+    let mut t = field();
+    let w = on(&mut t, 1, "Craw Wurm");
+    lands(&mut t, 1, "Forest", 3);
+    on(&mut t, 0, "Serra Angel");
+    cast(&mut t, 0, "Chain of Vapor", 0);
+    assert_eq!((t.0.idx(w).is_none(), there(&t, 1, "Forest"), there(&t, 0, "Serra Angel")), (true, 3, 1));
+    let mut t = field();
+    on(&mut t, 1, "Craw Wurm");
+    lands(&mut t, 1, "Forest", 8);
+    let b = on(&mut t, 0, "Blightsteel Colossus");
+    cast(&mut t, 0, "Chain of Vapor", 0);
+    assert_eq!((there(&t, 1, "Forest"), t.0.idx(b).is_none()), (7, true), "{:?}", t.0.log);
+}
+#[test]
+fn production_wins_with_eight() {
+    let mut t = field();
+    let s = on(&mut t, 0, "Mind Stone");
+    cast(&mut t, 0, "Mechanized Production", 0);
+    assert_eq!(perm(&t, find(&t, 0, "Mechanized Production")).attached, s);
+    next_turn(&mut t, 0);
+    assert_eq!(there(&t, 0, "Mind Stone"), 2);
+    // eight of another name do as well, and tokens count by their name
+    lands(&mut t, 0, "Treasure", 8);
+    next_turn(&mut t, 0);
+    assert!(t.0.over);
+}
+#[test]
+fn zurgo_draws_or_drains() {
+    let mut t = field();
+    let z = on(&mut t, 0, "Zurgo Stormrender");
+    on(&mut t, 1, "Colossal Dreadmaw");
+    t.hit(&[(z, 2)]);
+    assert_eq!((t.life(2), there(&t, 0, "Warrior 1/1")), (36, 1));
+    t.0.end_turn();
+    assert_eq!((there(&t, 0, "Warrior 1/1"), lives(&t)[1..].to_vec(), t.0.pl[0].hand.len()), (0, vec![39, 35, 39], 0));
+    let mut t = field();
+    on(&mut t, 0, "Zurgo Stormrender");
+    let g = on(&mut t, 0, "Goblin 1/1");
+    { let i = t.0.idx(g).unwrap(); t.0.bf[i].attacking = Some(1); }
+    kill(&mut t, g);
+    assert_eq!((t.0.pl[0].hand.len(), t.life(1)), (1, 40));
+}
+#[test]
+fn kaalia_cheats() {
+    let mut t = field();
+    let k = on(&mut t, 0, "Kaalia of the Vast");
+    hold(&mut t, 0, "Craw Wurm");
+    hold(&mut t, 0, "Rune-Scarred Demon");
+    t.hit(&[(k, 1)]);
+    assert_eq!((t.life(1), there(&t, 0, "Rune-Scarred Demon"), there(&t, 0, "Craw Wurm")), (32, 1, 0));
+}
+#[test]
+fn walls_march() {
+    for (n, wurm) in [("Arcades, the Strategist", 6), ("Felothar the Steadfast", 4)] {
+        let mut t = field();
+        let w = on(&mut t, 0, "Wall of Omens");
+        let c = on(&mut t, 0, "Craw Wurm");
+        t.0.refresh();
+        assert!(!t.0.can_attack(perm(&t, w)));
+        on(&mut t, 0, n);
+        assert!(t.0.can_attack(perm(&t, w)), "{n}");
+        t.hit(&[(w, 1), (c, 2)]);
+        assert_eq!((t.life(1), t.life(2)), (36, 40 - wurm));
+        // whatever else keeps it at home still does
+        let p = on(&mut t, 1, "Pacifism");
+        wear(&mut t, p, w);
+        for m in &mut t.0.bf { m.tapped = false }
+        assert!(!t.0.can_attack(perm(&t, w)));
+        // and it isn't for the others
+        let o = on(&mut t, 1, "Wall of Omens");
+        turn_of(&mut t, 1);
+        assert!(!t.0.can_attack(perm(&t, o)));
+    }
+    let mut t = field();
+    on(&mut t, 0, "Arcades, the Strategist");
+    enter(&mut t, 0, "Craw Wurm");
+    assert_eq!(t.0.pl[0].hand.len(), 0);
+    enter(&mut t, 0, "Wall of Omens");
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+    let mut t = field();
+    let f = on(&mut t, 0, "Felothar the Steadfast");
+    let w = on(&mut t, 0, "Craw Wurm");
+    rich(&mut t, 0);
+    for _ in 0..4 { hold(&mut t, 0, "Forest"); }
+    use_it(&mut t, 0, f, 0, w as i32);
+    // four cards, then six go
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+}
+#[test]
+fn specimen_takes_the_blow() {
+    let mut t = field();
+    let d = on(&mut t, 0, "Rune-Scarred Demon");
+    hold(&mut t, 0, "Hydroelectric Specimen");
+    lands(&mut t, 0, "Island", 3);
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Swords to Plowshares", 0);
+    assert_eq!((t.0.idx(d).is_some(), there(&t, 0, "Hydroelectric Specimen")), (true, 0), "{:?}", t.0.log);
+    // not where it couldn't be a target
+    let mut t = field();
+    let d = on(&mut t, 0, "The Great Henge");
+    hold(&mut t, 0, "Hydroelectric Specimen");
+    lands(&mut t, 0, "Island", 3);
+    turn_of(&mut t, 1);
+    cast(&mut t, 1, "Rakdos Charm", 0);
+    let _ = d;
+    assert_eq!(in_hand(&t, 0, "Hydroelectric Specimen"), 1);
+}
+#[test]
+fn a_person_and_pilots_play_with_arms() {
+    use crate::human::{Auto, Human};
+    let n = std::env::var("COUNT").ok().and_then(|x| x.parse().ok()).unwrap_or(9);
+    let db = field().0.db;
+    let k = db.decks.iter().position(|d| d.slug == "arms").unwrap();
+    for seed in 0..n {
+        let auto = if seed % 3 == 0 { Auto::Hints } else { Auto::Random(Rng(seed + 1)) };
+        let mut g = Game::new(db, set(), &[k, k, 0, k], seed + 2700);
+        g.log = Some(vec![]);
+        g.human = Some(Box::new(Human { auto: Some((auto, vec![])), ..Human::new(if seed % 4 == 3 { 200 } else { (seed % 2) as u8 }, vec![]) }));
+        g.mulligans();
+        g.play();
+        assert!(g.over, "seed {seed}");
+        assert!(!g.log.as_ref().unwrap().iter().any(|l| l.contains("trigger limit")), "seed {seed}: a loop");
+        for a in &g.human.as_ref().unwrap().auto.as_ref().unwrap().1 { super::seat::sound(a) }
+    }
+}

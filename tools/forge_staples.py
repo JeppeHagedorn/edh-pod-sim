@@ -1,9 +1,9 @@
 """What src/staples.rs opens for cards of Forge: another cost instead of the mana cost, bans on casting, added basic land types, triggers that happen once more,
-life lost and gained, cards drawn, searches. A part of
+life lost and gained, cards drawn, searches, clones, other combats. A part of
 tools/from_forge.py (class Converter), asked before the others."""
 import re
 
-from from_forge import P, Refuse, braces, join
+from from_forge import KEYWORDS, P, Refuse, braces, join
 
 LAND_TYPES = ("Plains", "Island", "Swamp", "Mountain", "Forest")
 WORDS = {"white", "blue", "black", "red", "green"}
@@ -43,6 +43,8 @@ class Staples:
         """X = 1 says that the other cost was paid, so nothing else may use it."""
         self.alternative = self.looks = False
         r = super().convert(token)
+        # (a card's text says it, a token has none: `Rules::walls_walk`)
+        if token and "cant_attack" in r.get("kw", "").split() and re.search(r"^K:Defender", self.text, re.M): r["kw"] += " defender"
         if self.looks != any(x.get("top") for x in self.e.get("permits", [])): raise Refuse("static Continuous", "looks at the top card")
         clash = {"kicker", "alt", "spree", "sac_cost", "or_modes", "pick_one", "morph", "multikicker", "modes", "chapters", "sac_x", "life_x", "discard_cost", "counter_or", "gift", "blight_cost", "or_discard", "protect"} & set(self.e)
         if self.alternative and (clash or "x >= " in str(self.e.get("spell"))): raise Refuse("static AlternativeCost", ", ".join(sorted(clash)))
@@ -174,3 +176,53 @@ class Staples:
         if p.get("ValidPlayer") != "Opponent" or p.get("ExtraTurn") != "True" or p.get("Skip") != "True" or set(p) - {"Event", "ActiveZones", "ValidPlayer", "ExtraTurn", "Skip", "Description"}: return False
         self.one("no_extra", True)
         return True
+
+    # ---- copies, other combats, walls (the last part of src/staples.rs)
+    def as_enters(self, a, l):
+        """A clone: what it copies, and what it is besides."""
+        q = P(self.svars[a[1]])
+        if a[0] != "Copy" or q.get("DB") != "Clone" or a[2:] not in ([], ["Optional"]): return super().as_enters(a, l)
+        no = Refuse("as it enters: Clone", self.svars[a[1]])
+        q.take("DB"); q.take("ChoiceTitle"); q.take("AILogic"); q.take("AiChoiceLogic")
+        f, b = self.filt(q.take("Choices")), {}
+        types, subs, kws = [], [], []
+        for t in (q.take("AddTypes") or "").split(" & "):
+            if t in ("Artifact", "Enchantment", "Creature"): types.append(t.lower())
+            elif t and t in self.lib.kinds: subs.append(t)
+            elif t: raise no
+        for k in (q.take("AddKeywords") or "").split(" & "):
+            w = k.replace(" ", "_").lower()
+            # (every creature type is no keyword here, and defender is two)
+            if k and (w not in KEYWORDS or w in ("changeling", "defender")): raise no
+            if k: kws.append(w)
+        if types: b["types"] = " ".join(types)
+        if subs: b["sub"] = " ".join(subs)
+        if kws: b["kw"] = " ".join(kws)
+        if q.take("NonLegendary"): b["common"] = True
+        q.done("Clone")
+        self.one("clone", " | ".join(join(*[w for w in x.split() if w != "other"]) or "permanent" for x in f.split(" | ")))
+        self.one("besides", b)
+        self.e.setdefault("value", 0)
+    def x_AddPhase(self, p, c):
+        """ "After this phase, there is an additional combat phase", perhaps followed by a main phase."""
+        no = Refuse("effect AddPhase", p.line)
+        if p.take("ExtraPhase") != "Combat" or p.take("AfterPhase") not in (None, "EndCombat"): raise no
+        main, first = p.take("FollowedBy"), p.take("ConditionFirstCombat")
+        if main not in (None, "Main2") or p.take("ConditionPhases") not in (None, "Main1,Main2"): raise no
+        n = p.take("NumPhases")
+        e = {"do": "more_combats", **({"n": self.num(n, c)} if n else {}), **({"main": True} if main else {})}
+        return [{"do": "if", "c": "first_combat", "then": [e]}] if first else [e]
+    def s_CantAttackUnless(self, p):
+        """Creatures can't attack you unless their controller pays {X} for each, where X counts something."""
+        n = p.get("Cost") or ""
+        if n != "X" or p.get("ValidCard") != "Creature" or p.get("Target") not in ("You", "You,Planeswalker.YouCtrl") or set(p) - {"Mode", "ValidCard", "Target", "Cost", "Description"}: return super().s_CantAttackUnless(p)
+        k = self.num("X")
+        if k == "x": raise Refuse("static CantAttackUnless", p.line)
+        p.used |= set(p); self.one("attack_tax_by", k)
+    def s_CanAttackDefender(self, p):
+        v = p.take("ValidCard") or ""
+        if self.conds(p): raise Refuse("static CanAttackDefender", p.line)
+        p.take("Secondary")
+        # (power and what others give is looked at only later)
+        if not re.fullmatch(r"Creature\.(YouCtrl|withDefender\+YouCtrl|Wall|EnchantedBy|Wall\+YouCtrl)|Card\.Self\+counters_GE1_P1P1", v): raise Refuse("static CanAttackDefender", p.line)
+        self.one("walls_walk", self.filt(v).replace("counters>=1", "grown"))

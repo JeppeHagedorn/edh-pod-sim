@@ -48,7 +48,7 @@ impl Game {
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         self.pl[p as usize].cast_colors |= v.colors;
         // --- staples (it was the next one)
-        self.pl[p as usize].sure_next = false;
+        (self.pl[p as usize].sure_next, self.pl[p as usize].tinker) = (false, false);
         self.emit_n(Ev::Cast, v, p, x);
         self.pl[p as usize].cast_peak = self.pl[p as usize].cast_peak.max(v.mv);
         if self.any.loans { self.lent_as_cast(v, p, x) }
@@ -204,6 +204,8 @@ impl Game {
     pub(super) fn copiers(&self, q: u8) -> Vec<Action> {
         let ok = |fx: &Fx| match fx {
             Fx::CopySpell { f: Some(f) } => self.waiting(f, q).is_some(),
+            // --- staples
+            Fx::Reaim => self.stack.last().is_some_and(|s| s.ctrl != q && self.def(s.card).types & SPELL != 0) && self.other_targets(q).is_some(),
             Fx::CopyForOthers => self.other_targets(q).is_some_and(|t| !t.1.is_empty()),
             Fx::Retarget => self.stack.last().is_some_and(|s| s.ctrl != q) && self.other_targets(q).is_some_and(|t| !t.1.is_empty()),
             _ => false,

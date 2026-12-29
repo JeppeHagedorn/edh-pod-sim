@@ -197,6 +197,24 @@ What is played from the library and the graveyard, searches and returns (the las
 {"do": "once_may", "fx": [...]}, {"do": "may_sac", "f": "creature you other", "then": [...]}, {"do": "reveal_for", "f": "creature"}
 ```
 
+The stack, combat, equipment, artifacts and copies (the end of the same file):
+```json
+"clone": "creature | artifact", "besides": {"types": "artifact"}      enters as a copy of one of these, whoever controls it, and is this as well: `sub`, `kw`, `counters` (so many more), `common` (not legendary), `spent` (only up to the mana spent on it)
+"attack_tax_by": "#enchantment you"                          creatures can't attack you unless so much is paid for each; `spellbound`: not at all if an Aura of yours is on them
+"walls_walk": "creature you"                                 these attack as though they didn't have defender (a filter may ask for "defender")
+"taps_for": "artifact you", "taps_color": "U"                these can be tapped for {U}
+"mana": [{"n": 2, "c": "G", "gain": 2}, {"n": 2, "c": "G", "wanes": true}]      2 life as well; or for a -1/-1 counter
+"equip": {"cost": "{5}", "leader": "{3}", "alien": true, "loses": "flying"}     "equip commander", protection from the colours the deck doesn't have, a keyword less
+"equip_free": "#artifact you >= 3"                           your Equipment has equip {0} while this holds
+"equip": {"cost": "", "p": 1, "t": 1, "bestow": true}, "other": {"name": "bestowed", "cost": "{1}{G}"}      a creature, or an Aura as long as it is attached
+"aim_life": 3                                                opponents' spells that target it cost so much life
+"barren": true                                               a land without mana: none for an opening hand
+{"do": "repel"}                                              (on "cast") a spell or a nonland permanent goes back to its owner's hand: any instant answers a spell then
+{"do": "cull", "how": "destroy"}                             a creature type is named, all other creatures go
+{"do": "gather"}, {"do": "decant"}                           counters of every kind stay behind when a creature leaves, and move to another
+{"do": "more_combats", "main": true}                         (in an ability, too) another combat, and a main phase; the condition "first_combat" for "if it's the first combat phase"
+```
+
 ### Entries from Forge
 `tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
 a deck list. Converted data comes from there, and the file it is written to says so (`source`); so this project is under the GPL-3.0, too

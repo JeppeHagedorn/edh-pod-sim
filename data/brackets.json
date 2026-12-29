@@ -109,7 +109,11 @@
     {"cards": ["Laboratory Maniac", "Demonic Consultation"], "intended": null,
      "why": "the library is gone, and the next draw wins"},
     {"cards": ["Isochron Scepter", "Dramatic Reversal"], "intended": null, "needs": "three mana from permanents that aren't lands",
-     "why": "endless mana"}
+     "why": "endless mana"},
+    {"cards": ["Aggravated Assault", "Sword of Feast and Famine"], "intended": null, "needs": "five lands, and a creature that gets through",
+     "why": "each hit untaps the lands that pay for the next combat"},
+    {"cards": ["Aurelia, the Warleader", "Sword of Hearth and Home"], "intended": null,
+     "why": "she hits, leaves and comes back as a creature that hasn't attacked yet this turn, and each time another combat follows"}
    ],
    "brago": [
     {"cards": ["Brago, King Eternal", "Strionic Resonator"], "spellbook": "2751-3557", "intended": true,

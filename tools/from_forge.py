@@ -217,8 +217,8 @@ class Card:
             elif p.startswith("non") and p[3:] in self.lib.kinds: out.append("non-" + p[3:])
             elif p.startswith("with") and p[4:].replace("out", "", 1).replace(" ", "_").lower() in KEYWORDS and p.startswith("without"): out.append("non" + p[7:].replace(" ", "_").lower())
             elif p.startswith("with") and p[4:].replace(" ", "_").lower() in KEYWORDS: out.append(p[4:].replace(" ", "_").lower())
-            # (defender is `cant_attack` here, but so is a creature under a Pacifism)
-            elif p == "withDefender": raise Refuse("filter word", f"{p} ({s})")
+            # (what defender does is `cant_attack`, but so is a creature under a Pacifism)
+            elif p == "withDefender": out.append("defender")
             elif p == "ChosenType": out.append("tribe"); self.says("the creature type is always the deck's own")
             elif (m := re.fullmatch(r"(power|toughness|cmc)(GE|GT|LE|LT|EQ)(\w+)", p)):
                 n = m[3]

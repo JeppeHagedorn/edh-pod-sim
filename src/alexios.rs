@@ -110,7 +110,7 @@ impl Game {
     }
     /// Mana that each creature attacking q costs.
     pub(crate) fn attack_tax(&self, q: u8) -> i32 {
-        self.rare(ATTACK_TAX).filter(|m| m.ctrl == q).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(_, r)| r.attack_tax).sum()
+        self.rare(ATTACK_TAX).filter(|m| m.ctrl == q).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(m, r)| r.attack_tax + r.attack_tax_by.as_ref().map_or(0, |n| self.num(n, &self.ctx(q, self.view(self.idx(m.id).unwrap()))))).sum()
     }
     /// The ways to attack when only one creature may, each creature with each player.
     pub(crate) fn single_attacks(&self) -> Vec<Vec<(u32, u8)>> {

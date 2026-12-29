@@ -51,6 +51,8 @@ impl Game {
             let n = match self.def(h[k]).r.spell.first() {
                 Some(Fx::Aim { f, fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) && self.fits_at(f, i, q, 0) => 0,
                 Some(Fx::SuspendTarget { n }) => *n,
+                // --- staples
+                Some(Fx::Ricochet { .. }) => 0,
                 _ => return None,
             };
             self.legal(q, Action::Cast(From::Hand(k), 0)).then_some((k, n))

@@ -722,7 +722,7 @@ pub struct Bend {
     of: Vec<u32>,
     /// the pilot's choice
     best: u32,
-    about: CardId,
+    pub(super) about: CardId,
 }
 /// Has this effect a target that can be told and changed (alone, or in one of its modes)?
 pub(super) fn aims(fx: &Fx) -> bool {
@@ -754,7 +754,9 @@ impl Game {
         let h = &self.pl[p as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).types & INSTANT != 0 && matches!(self.def(h[k]).r.spell.first(), Some(Fx::Retarget)))
             .flat_map(|k| [0, 1].map(|x| Action::Cast(From::Hand(k), x)))
-            .filter(|&a| (a.cast().is_some_and(|c| c.1 == 0) || a.cast().and_then(|c| self.from_card(p, c.0)).is_some_and(|c| self.def(c).r.other.is_some())) && self.legal(p, a)).collect()
+            .filter(|&a| (a.cast().is_some_and(|c| c.1 == 0) || a.cast().and_then(|c| self.from_card(p, c.0)).is_some_and(|c| self.def(c).r.other.is_some())) && self.legal(p, a))
+            // --- staples (a creature that takes the spell on itself)
+            .chain((0..h.len()).filter(|&k| self.any.arms && self.reaims(h[k])).map(|k| Action::Cast(From::Hand(k), 0)).filter(|&a| self.legal(p, a))).collect()
     }
     pub(crate) fn can_bend(&self, p: u8) -> bool { !self.bends(p).is_empty() }
     /// Permanents that a spell or ability of `by`'s with this filter may target.
@@ -830,7 +832,9 @@ impl Game {
         let first = self.first_target(fx, c)?;
         let mut at = first;
         for q in who {
-            let (acts, of) = (self.bends(q), self.elsewhere(fx, c, at));
+            let (mut acts, mut of) = (self.bends(q), self.elsewhere(fx, c, at));
+            // --- staples
+            if self.any.arms { self.only_takers(q, fx, c, &mut acts, &mut of) }
             if acts.is_empty() || of.is_empty() || self.over { continue }
             let found = self.best_bend(q, fx, c, at, &of, &acts);
             let a = if self.is_human(q) {
@@ -871,7 +875,10 @@ impl Game {
         let base = ends(self.probe(), at);
         let best = acts.iter().flat_map(|&a| {
             let mut g = self.probe();
+            let next = g.next_id;
             g.act(q, a);
+            // --- staples
+            if self.any.arms && self.takes_it(q, a) { return vec![(ends(g.probe(), next), a, next)] }
             few.iter().map(|&t| (ends(g.probe(), t), a, t)).collect::<Vec<_>>()
         }).max_by(|a, b| a.0.total_cmp(&b.0))?;
         Some((best.0 > base + 0.05, best.1, best.2))

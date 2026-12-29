@@ -822,3 +822,19 @@
   - All 620 games of the 31 decks are the same as before. 80 and 60 games of random pasted decks with up to 26 of the cards each were watched, some 5,000 more played without a crash. What the cards win isn't measured, and the weights (`zones_value`, `dredged`, the values) are guesses.
   - Converter: `permits`, dredge, harmonize: 36 cards more, read once against their text, without played tests. The branch for lands from the graveyard in batch 2 never worked (it left its parameters untaken), so Crucible-like cards came only now. Refused: lands of one kind (Forests),
     spells that enter tapped or are exiled later, cards that count only since this turn.
+  Batch 4: 55 cards of the stack, combat, equipment, artifacts and copies (tests: the end of `src/tests/staples.rs`, deck `staples_arms.json`; what has to be looked for goes by `any.arms`, and what it remembers is in `Game::arms`).
+  - Copies: `clone` with `besides` goes a way of its own (`aim_besides`, `enter_besides`): permanents of every player, tokens with their size, and what the copy is besides lies in `Perm::shapes` with `copied`, so a token copy has it, too. The older `clone` alone (Glasspool Mimic) copies
+    only its player's own. In a trial `Arms::copy_id` says which one.
+  - Hullbreaker Horror: `repels` makes every instant and flash card an answer to a spell, `Arms::repelled` tells `after_answers` that the spell is gone (it wasn't countered, so `only_snatched` asks as well). The pilot never returns its own permanents; two rocks that return each other are combos.
+  - Narset's Reversal: a counterspell with `banishes` and `rebuffs`; the copy waits in `Arms::reverted` until the card is back in its owner's hand (a Windfall would discard it otherwise).
+  - Tibalt's Trickery costs the pilot `GAMBLE` points more than another counterspell.
+  - Lands: with `any.grounds` (Ashaya) `refresh` works twice: which permanents are lands is noted as a `Shape` with `ground` first, so that */* counts them. `soil` gives them their {G}.
+  - Defender is a keyword bit now, `DEFENDER`, but what keeps the creature at home is still `cant_attack` in its entry. A line like "Defender, reach" gives only `DEFENDER`: the entries repeat the rest, all but Brimstone Trebuchet's (it has no reach here; with it Axonil's games change).
+  - Abilities that add a combat (`battles`): only after the first attack, judged with the combat they add (`adds_combat`), and mana is kept for them (`better_kept`). With a Sword of Feast and Famine the turn goes on like that until somebody blocks.
+  - `Game::arms.combats` counts the combat phases of a turn ("first_combat").
+  - Devoted Druid is a source of one {G} or, for a -1/-1 counter, of two (`wear` of a `Source`); the ability itself is for people. Urza's artifacts: what makes mana by itself makes that or one {U}.
+  - An ability in the graveyard that says "as a sorcery" is held back at instant speed only with `any.arms`: Axonil's, Brago's and Satya's decks have one each that their pilots use at any time. Mending that changes their games.
+  - A token's rules never switch on `any.staples` or `any.arms` (the Fanatic's token did, for every pod).
+  - All 620 games of the 31 decks are the same as before, as fast as before. 68 games of random pasted decks with 18 to 26 of the cards each were searched for silly play, some 2,700 more played without a crash; Hydroelectric Specimen came up there only as a land and the Archway of Innovation's
+    ability not at all (both have played tests). Two players at 1 life with a Maze each and a crowd of tokens took 40 seconds. What the cards win isn't measured; the weights are guesses.
+  - The converter knows clones, other combats, taxes on attacks that count something, and defender: 33 cards more, and Clone, Stunt Double and the like copy everybody's creatures now. Read once against their text, no played tests.

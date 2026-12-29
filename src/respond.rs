@@ -80,6 +80,8 @@ impl Game {
             if self.legal(q, Action::Cast(From::Hand(k), 0)) && (!d.r.gift_counter || self.first_counter(&d.r, q, v)) { out.push(Action::Cast(From::Hand(k), 0)) }
             if d.r.gift_counter && self.legal(q, Action::Cast(From::Hand(k), 1)) || self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
         }
+        // --- staples
+        if self.any.arms { for a in self.repel_casts(q) { if !out.contains(&a) { out.push(a) } } }
         if !self.only_snatch { out.extend(self.counter_abilities(q, v)) }
         out
     }
@@ -111,6 +113,8 @@ impl Game {
             let k = self.pl[q as usize].hand[h];
             self.act(q, a);
             if self.over || !self.pl[q as usize].alive { return None }
+            // --- staples (any instant, for Hullbreaker Horror's trigger)
+            if self.any.arms { if self.arms.repelled.is_some() { return Some(true) } if self.only_casts(k) { continue } }
             if !self.fizzled && self.veil_answers(p, k) { continue }
             if !self.fizzled && self.summer_answers(p) { return Some(false) }
             if !self.fizzled && !self.pays_off(q, k, p) { return Some(true) }
@@ -388,7 +392,7 @@ impl Game {
         v.into_iter().map(|x| x.1).collect()
     }
     fn flickers(&self, card: CardId) -> bool { self.def(card).r.spell.iter().any(|x| matches!(x, Fx::Flicker { .. })) }
-    fn whisks(&self, card: CardId) -> bool { matches!(self.def(card).r.spell.first(), Some(Fx::SuspendTarget { .. })) || matches!(self.def(card).r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }])) }
+    fn whisks(&self, card: CardId) -> bool { matches!(self.def(card).r.spell.first(), Some(Fx::SuspendTarget { .. } | Fx::Ricochet { .. })) || matches!(self.def(card).r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }])) }
     pub(super) fn exchanges(&self, card: CardId) -> bool { self.def(card).r.before_end && self.def(card).r.spell.iter().any(|x| matches!(x, Fx::MassPolymorph { .. })) }
     /// Does ability `a` of q's permanent s take permanent x of q's off the battlefield, to come back or to hand?
     fn lifts(&self, q: u8, s: u32, a: &Act, x: u32) -> bool {
@@ -529,6 +533,8 @@ impl Game {
                 if let Some(i) = i { let id = self.bf[i].id; self.whisk(q, k, id) }
             }
             Action::Cast(From::Hand(k), _) if self.exchanges(self.pl[q as usize].hand[k]) => { say!(self, "  {} responds:", self.name(q)); self.act(q, a) }
+            // --- staples
+            Action::Cast(From::Hand(k), _) if matches!(self.def(self.pl[q as usize].hand[k]).r.spell.first(), Some(Fx::Shelter { .. })) => { self.shelter(best, true); }
             // --- hermes
             Action::Cast(..) if self.mirrors(q, a) => { say!(self, "  {} responds:", self.name(q)); self.mirror_at(q, a, None) }
             Action::Cast(..) => {
