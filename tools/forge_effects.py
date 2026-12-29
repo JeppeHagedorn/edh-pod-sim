@@ -148,6 +148,11 @@ class Effects:
         except Refuse: return
         if w != "you": p.pop("Optional", None); p.pop("OptionalDecider", None)
     def unless(self, fx, cost, payer, switched, c):
+        # (who pays is, or has, the target: it is chosen first)
+        if payer in ("Targeted", "TargetedPlayer", "TargetedController") and not switched and len(fx) == 1:
+            x = fx[0]
+            if x["do"] == "remove" and set(x) == {"do", "how", "to"} and c.it == "target" and not re.match(r"it$|self$|each |defending ", x["to"]): x = {"do": "aim", "f": x["to"], "fx": [dict(x, to="it")]}
+            if x["do"] in ("aim", "aim_trick", "target_player"): return [{**x, "fx": self.unless(x["fx"], cost, payer, switched, c)}]
         a = self.cost(cost)
         if set(a) != {"cost"}: raise Refuse("unless cost", cost)
         if switched and payer == "You" and "{X}" not in a["cost"]: return [{"do": "may_pay", "cost": a["cost"], "fx": fx}]

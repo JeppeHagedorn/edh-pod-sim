@@ -1181,6 +1181,275 @@
    "cost": "{6}{B}{B}",
    "type": "Sorcery",
    "text": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nChoose a creature type. Return all creature cards of the chosen type from your graveyard to the battlefield."
+  },
+  "Protection Magic": {
+   "cost": "{1}{W}",
+   "type": "Instant",
+   "text": "Put a shield counter on each of up to three target creatures. (If a creature with a shield counter would be dealt damage or destroyed, remove a shield counter from it instead.)"
+  },
+  "Baloth Prime": {
+   "cost": "{3}{G}",
+   "type": "Creature — Beast",
+   "power": "10",
+   "toughness": "10",
+   "text": "This creature enters tapped with six stun counters on it. (If a permanent with a stun counter would become untapped, remove one from it instead.)\nWhenever you sacrifice a land, create a tapped 4/4 green Beast creature token and untap this creature.\n{4}, Sacrifice a land: You gain 2 life."
+  },
+  "Toxrill, the Corrosive": {
+   "cost": "{5}{B}{B}",
+   "type": "Legendary Creature — Slug Horror",
+   "power": "7",
+   "toughness": "7",
+   "text": "At the beginning of each end step, put a slime counter on each creature you don't control.\nCreatures you don't control get -1/-1 for each slime counter on them.\nWhenever a creature you don't control with a slime counter on it dies, create a 1/1 black Slug creature token.\n{U}{B}, Sacrifice a Slug: Draw a card."
+  },
+  "Resourceful Defense": {
+   "cost": "{2}{W}",
+   "type": "Enchantment",
+   "text": "Whenever a permanent you control leaves the battlefield, if it had counters on it, put those counters on target permanent you control.\n{4}{W}: Move any number of counters from target permanent you control to another target permanent you control."
+  },
+  "Essence Channeler": {
+   "cost": "{1}{W}",
+   "type": "Creature — Bat Cleric",
+   "power": "2",
+   "toughness": "1",
+   "text": "As long as you've lost life this turn, Essence Channeler has flying and vigilance.\nWhenever you gain life, put a +1/+1 counter on Essence Channeler.\nWhen Essence Channeler dies, put its counters on target creature you control."
+  },
+  "Slippery Bogbonder": {
+   "cost": "{3}{G}",
+   "type": "Creature — Human Druid",
+   "power": "3",
+   "toughness": "3",
+   "text": "Flash\nHexproof\nWhen Slippery Bogbonder enters, put a hexproof counter on target creature. Then move any number of counters from among creatures you control onto that creature."
+  },
+  "Dawn of a New Age": {
+   "cost": "{1}{W}",
+   "type": "Enchantment",
+   "text": "Dawn of a New Age enters with a hope counter on it for each creature you control.\nAt the beginning of your end step, remove a hope counter from Dawn of a New Age. If you do, draw a card. Then if Dawn of a New Age has no hope counters on it, sacrifice it and you gain 4 life."
+  },
+  "Prize Pig": {
+   "cost": "{1}{G}",
+   "type": "Creature — Boar",
+   "power": "0",
+   "toughness": "3",
+   "text": "Whenever you gain life, put that many ribbon counters on Prize Pig. Then if there are three or more ribbon counters on Prize Pig, remove those counters and untap it.\n{T}: Add one mana of any color."
+  },
+  "Devoted Druid": {
+   "cost": "{1}{G}",
+   "type": "Creature — Elf Druid",
+   "power": "0",
+   "toughness": "2",
+   "text": "{T}: Add {G}.\nPut a -1/-1 counter on Devoted Druid: Untap Devoted Druid."
+  },
+  "Iron Spider, Stark Upgrade": {
+   "cost": "{3}",
+   "type": "Legendary Artifact Creature — Spider Hero",
+   "power": "2",
+   "toughness": "3",
+   "text": "Vigilance\n{T}: Put a +1/+1 counter on each artifact creature and/or Vehicle you control.\n{2}, Remove two +1/+1 counters from among artifacts you control: Draw a card."
+  },
+  "Power Conduit": {
+   "cost": "{2}",
+   "type": "Artifact",
+   "text": "{T}, Remove a counter from a permanent you control: Choose one —\n• Put a charge counter on target artifact.\n• Put a +1/+1 counter on target creature."
+  },
+  "Ugin, the Spirit Dragon": {
+   "cost": "{8}",
+   "type": "Legendary Planeswalker — Ugin",
+   "text": "[+2]: Ugin, the Spirit Dragon deals 3 damage to any target.\n[-X]: Exile each permanent with mana value X or less that's one or more colors.\n[-10]: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield."
+  },
+  "Painful Quandary": {
+   "cost": "{3}{B}{B}",
+   "type": "Enchantment",
+   "text": "Whenever an opponent casts a spell, that player loses 5 life unless they discard a card."
+  },
+  "Abandon Attachments": {
+   "cost": "{1}{U/R}",
+   "type": "Instant — Lesson",
+   "text": "You may discard a card. If you do, draw two cards."
+  },
+  "Command Bridge": {
+   "cost": "",
+   "type": "Land",
+   "text": "This land enters tapped.\nWhen this land enters, sacrifice it unless you tap an untapped permanent you control.\n{T}: Add one mana of any color."
+  },
+  "Eaten Alive": {
+   "cost": "{B}",
+   "type": "Sorcery",
+   "text": "As an additional cost to cast this spell, sacrifice a creature or pay {3}{B}.\nExile target creature or planeswalker."
+  },
+  "Reshape": {
+   "cost": "{X}{U}{U}",
+   "type": "Sorcery",
+   "text": "As an additional cost to cast this spell, sacrifice an artifact.\nSearch your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle."
+  },
+  "Treasonous Ogre": {
+   "cost": "{3}{R}",
+   "type": "Creature — Ogre Shaman",
+   "power": "2",
+   "toughness": "3",
+   "text": "Dethrone (Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)\nPay 3 life: Add {R}."
+  },
+  "Fain, the Broker": {
+   "cost": "{2}{B}",
+   "type": "Legendary Creature — Human Warlock",
+   "power": "3",
+   "toughness": "3",
+   "text": "{T}, Sacrifice a creature: Put two +1/+1 counters on target creature.\n{T}, Remove a counter from a creature you control: Create a Treasure token.\n{T}, Sacrifice an artifact: Create a 2/1 white and black Inkling creature token with flying.\n{3}{B}: Untap Fain, the Broker."
+  },
+  "Training Grounds": {
+   "cost": "{U}",
+   "type": "Enchantment",
+   "text": "Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana."
+  },
+  "Heartstone": {
+   "cost": "{3}",
+   "type": "Artifact",
+   "text": "Activated abilities of creatures cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana."
+  },
+  "Forensic Gadgeteer": {
+   "cost": "{2}{U}",
+   "type": "Creature — Vedalken Artificer Detective",
+   "power": "2",
+   "toughness": "3",
+   "text": "Whenever you cast an artifact spell, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nActivated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana."
+  },
+  "Bitter Work": {
+   "cost": "{1}{R}{G}",
+   "type": "Enchantment",
+   "text": "Whenever you attack a player with one or more creatures with power 4 or greater, draw a card.\nExhaust — {4}: Earthbend 4. Activate only during your turn. (Target land you control becomes a 0/0 creature with haste that's still a land. Put four +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped. Activate each exhaust ability only once.)"
+  },
+  "Serpent Specialist": {
+   "cost": "{G}",
+   "type": "Creature — Human Snake Villain",
+   "power": "1",
+   "toughness": "1",
+   "text": "Deathtouch\nPower-up — {3}{G}: Put two +1/+1 counters on this creature. (Activate each power-up ability only once. Reduce the cost by its mana cost if it entered this turn.)"
+  },
+  "Earthbending Lesson": {
+   "cost": "{3}{G}",
+   "type": "Sorcery — Lesson",
+   "text": "Earthbend 4. (Target land you control becomes a 0/0 creature with haste that's still a land. Put four +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)"
+  },
+  "Sunfall": {
+   "cost": "{3}{W}{W}",
+   "type": "Sorcery",
+   "text": "Exile all creatures. Incubate X, where X is the number of creatures exiled this way. (Create an Incubator token with X +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)"
+  },
+  "Arcbound Ravager": {
+   "cost": "{2}",
+   "type": "Artifact Creature — Beast",
+   "power": "0",
+   "toughness": "0",
+   "text": "Sacrifice an artifact: Put a +1/+1 counter on Arcbound Ravager.\nModular 1 (This creature enters with a +1/+1 counter on it. When it dies, you may put its +1/+1 counters on target artifact creature.)"
+  },
+  "Millikin": {
+   "cost": "{2}",
+   "type": "Artifact Creature — Construct",
+   "power": "0",
+   "toughness": "1",
+   "text": "{T}, Mill a card: Add {C}. (To mill a card, put the top card of your library into your graveyard.)"
+  },
+  "Mycoloth": {
+   "cost": "{3}{G}{G}",
+   "type": "Creature — Fungus",
+   "power": "4",
+   "toughness": "4",
+   "text": "Devour 2 (As this enters, you may sacrifice any number of creatures. This creature enters with twice that many +1/+1 counters on it.)\nAt the beginning of your upkeep, create a 1/1 green Saproling creature token for each +1/+1 counter on Mycoloth."
+  },
+  "Adorned Pouncer": {
+   "cost": "{1}{W}",
+   "type": "Creature — Cat",
+   "power": "1",
+   "toughness": "1",
+   "text": "Double strike\nEternalize {3}{W}{W} ({3}{W}{W}, Exile this card from your graveyard: Create a token that's a copy of it, except it's a 4/4 black Zombie Cat with no mana cost. Eternalize only as a sorcery.)"
+  },
+  "Solitude": {
+   "cost": "{3}{W}{W}",
+   "type": "Creature — Elemental Incarnation",
+   "power": "3",
+   "toughness": "2",
+   "text": "Flash\nLifelink\nWhen Solitude enters, exile up to one other target creature. That creature's controller gains life equal to its power.\nEvoke—Exile a white card from your hand."
+  },
+  "Cascading Cataracts": {
+   "cost": "",
+   "type": "Land",
+   "text": "Indestructible\n{T}: Add {C}.\n{5}, {T}: Add five mana in any combination of colors."
+  },
+  "Magus of the Coffers": {
+   "cost": "{4}{B}",
+   "type": "Creature — Human Wizard",
+   "power": "4",
+   "toughness": "4",
+   "text": "{2}, {T}: Add {B} for each Swamp you control."
+  },
+  "Crypt of Agadeem": {
+   "cost": "",
+   "type": "Land",
+   "text": "Crypt of Agadeem enters tapped.\n{T}: Add {B}.\n{2}, {T}: Add {B} for each black creature card in your graveyard."
+  },
+  "Pristine Talisman": {
+   "cost": "{3}",
+   "type": "Artifact",
+   "text": "{T}: Add {C}. You gain 1 life."
+  },
+  "Grove of the Burnwillows": {
+   "cost": "",
+   "type": "Land",
+   "text": "{T}: Add {C}.\n{T}: Add {R} or {G}. Each opponent gains 1 life."
+  },
+  "Gemstone Mine": {
+   "cost": "",
+   "type": "Land",
+   "text": "Gemstone Mine enters with three mining counters on it.\n{T}, Remove a mining counter from Gemstone Mine: Add one mana of any color. If there are no mining counters on Gemstone Mine, sacrifice it."
+  },
+  "Cityscape Leveler": {
+   "cost": "{8}",
+   "type": "Artifact Creature — Construct",
+   "power": "8",
+   "toughness": "8",
+   "text": "Trample\nWhen you cast this spell and whenever Cityscape Leveler attacks, destroy up to one target nonland permanent. Its controller creates a tapped Powerstone token.\nUnearth {8}"
+  },
+  "Resonating Lute": {
+   "cost": "{2}{U}{R}",
+   "type": "Artifact",
+   "text": "Lands you control have \"{T}: Add two mana of any one color. Spend this mana only to cast instant and sorcery spells.\"\n{T}: Draw a card. Activate only if you have seven or more cards in your hand."
+  },
+  "Savage Ventmaw": {
+   "cost": "{4}{R}{G}",
+   "type": "Creature — Dragon",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying\nWhenever Savage Ventmaw attacks, add {R}{R}{R}{G}{G}{G}. Until end of turn, you don't lose this mana as steps and phases end."
+  },
+  "Coldsteel Heart": {
+   "cost": "{2}",
+   "type": "Snow Artifact",
+   "text": "Coldsteel Heart enters tapped.\nAs Coldsteel Heart enters, choose a color.\n{T}: Add one mana of the chosen color."
+  },
+  "Brawn, Amadeus Cho": {
+   "cost": "{1}{G/U}",
+   "type": "Legendary Creature — Gamma Scientist Hero",
+   "power": "1",
+   "toughness": "1",
+   "text": "When Brawn enters, draw a card.\nPower-up — {4}{G/U}: Put a +1/+1 counter on Brawn for each card in your hand. (Activate each power-up ability only once. Reduce the cost by his mana cost if he entered this turn.)"
+  },
+  "Chrome Host Seedshark": {
+   "cost": "{2}{U}",
+   "type": "Creature — Phyrexian Shark",
+   "power": "2",
+   "toughness": "4",
+   "text": "Flying\nWhenever you cast a noncreature spell, incubate X, where X is that spell's mana value. (Create an Incubator token with X +1/+1 counters on it and \"{2}: Transform this token.\" It transforms into a 0/0 Phyrexian artifact creature.)"
+  },
+  "Vengeful Villagers": {
+   "cost": "{3}{W}",
+   "type": "Creature — Human Citizen",
+   "power": "3",
+   "toughness": "3",
+   "text": "Whenever this creature attacks, choose target creature an opponent controls. Tap it, then you may sacrifice an artifact or creature. If you do, put a stun counter on the chosen creature. (If a permanent with a stun counter would become untapped, remove one from it instead.)"
+  },
+  "Celestial Prism": {
+   "cost": "{3}",
+   "type": "Artifact",
+   "text": "{2}, {T}: Add one mana of any color."
   }
  },
  "tokens": {
@@ -1578,6 +1847,56 @@
     }
    ],
    "colors": "B"
+  },
+  "Slug 1/1": {
+   "type": "Creature — Slug",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "B"
+  },
+  "Inkling 2/1": {
+   "type": "Creature — Inkling",
+   "pt": [
+    2,
+    1
+   ],
+   "colors": "WB",
+   "kw": "flying"
+  },
+  "Phyrexian Token": {
+   "type": "Artifact Creature — Phyrexian",
+   "pt": [
+    0,
+    0
+   ]
+  },
+  "Incubator": {
+   "type": "Artifact — Incubator",
+   "act": [
+    {
+     "cost": "{2}",
+     "do": [
+      {
+       "do": "turn_token",
+       "name": "Phyrexian Token"
+      }
+     ]
+    }
+   ],
+   "value": 2.0
+  },
+  "Powerstone": {
+   "type": "Artifact — Powerstone",
+   "mana": [
+    {
+     "n": 1,
+     "c": "C",
+     "only": "artifact",
+     "any_abil": true
+    }
+   ]
   }
  },
  "cards": {
@@ -5732,6 +6051,1145 @@
    ],
    "convoke": true,
    "play": "the creature type is always the deck's own"
+  },
+  "Protection Magic": {
+   "spell": [
+    {
+     "do": "may",
+     "fx": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "own": true,
+       "fx": [
+        {
+         "do": "put",
+         "kind": "shield",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "do": "may",
+     "fx": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "own": true,
+       "fx": [
+        {
+         "do": "put",
+         "kind": "shield",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "do": "may",
+     "fx": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "own": true,
+       "fx": [
+        {
+         "do": "put",
+         "kind": "shield",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Baloth Prime": {
+   "tapped": true,
+   "trig": [
+    {
+     "on": "sacrificed",
+     "f": "land",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Beast 4/4",
+       "tapped": true
+      },
+      {
+       "do": "untap",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac_f": {
+      "f": "land"
+     },
+     "cost": "{4}",
+     "do": [
+      {
+       "do": "life",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "enters": [
+    [
+     "stun",
+     6
+    ]
+   ]
+  },
+  "Toxrill, the Corrosive": {
+   "trig": [
+    {
+     "on": "any_end",
+     "do": [
+      {
+       "do": "put",
+       "kind": "slime",
+       "to": "each creature opp"
+      }
+     ]
+    },
+    {
+     "on": "die",
+     "f": "creature opp mark:slime",
+     "do": [
+      {
+       "do": "token",
+       "name": "Slug 1/1"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac_f": {
+      "f": "Slug other"
+     },
+     "cost": "{U}{B}",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    },
+    {
+     "cost": "{U}{B}",
+     "sac": true,
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature opp",
+     "p": -1,
+     "t": -1,
+     "by_mark": "slime"
+    }
+   ]
+  },
+  "Resourceful Defense": {
+   "trig": [
+    {
+     "on": "leave",
+     "f": "you counters",
+     "do": [
+      {
+       "do": "heir",
+       "f": "you",
+       "it": true
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{4}{W}",
+     "if": "#you >= 2",
+     "do": [
+      {
+       "do": "carry",
+       "from": "you",
+       "to": "you"
+      }
+     ]
+    }
+   ]
+  },
+  "Essence Channeler": {
+   "trig": [
+    {
+     "on": "gain_life",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "heir",
+       "f": "creature you"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "if": "life_lost >= 1",
+     "kw": "flying vigilance"
+    }
+   ]
+  },
+  "Slippery Bogbonder": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "keyword_counter",
+         "kw": "hexproof",
+         "to": "it"
+        },
+        {
+         "do": "carry",
+         "all": true,
+         "from": "each creature you",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ]
+  },
+  "Dawn of a New Age": {
+   "charges": "#creature you",
+   "trig": [
+    {
+     "on": "end",
+     "do": [
+      {
+       "do": "uncount",
+       "kind": "hope"
+      },
+      {
+       "do": "if",
+       "c": "amount >= 1",
+       "then": [
+        {
+         "do": "draw"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "charge <= 0",
+       "then": [
+        {
+         "do": "remove",
+         "how": "sacrifice",
+         "to": "self"
+        },
+        {
+         "do": "life",
+         "n": 4
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 7.0
+  },
+  "Prize Pig": {
+   "trig": [
+    {
+     "on": "gain_life",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "charge",
+       "n": "amount"
+      },
+      {
+       "do": "uncount",
+       "n": 0
+      },
+      {
+       "do": "if",
+       "c": "charge >= 3",
+       "then": [
+        {
+         "do": "uncount",
+         "kind": "ribbon",
+         "all": true
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "amount >= 1",
+       "then": [
+        {
+         "do": "untap",
+         "to": "self"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "any"
+    }
+   ]
+  },
+  "Devoted Druid": {
+   "act": [
+    {
+     "wither": 1,
+     "do": [
+      {
+       "do": "untap",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "G"
+    }
+   ]
+  },
+  "Iron Spider, Stark Upgrade": {
+   "act": [
+    {
+     "tap": true,
+     "do": [
+      {
+       "do": "counters",
+       "to": "each artifact creature you | Vehicle you"
+      }
+     ]
+    },
+    {
+     "cost": "{2}",
+     "unmark": {
+      "kind": "+1/+1",
+      "n": 2,
+      "f": "artifact you"
+     },
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Power Conduit": {
+   "act": [
+    {
+     "tap": true,
+     "unmark": {
+      "f": "any you"
+     },
+     "if": "#artifact + #creature >= 1",
+     "do": [
+      {
+       "do": "choose",
+       "of": [
+        [
+         {
+          "do": "aim",
+          "f": "artifact",
+          "fx": [
+           {
+            "do": "put",
+            "kind": "charge",
+            "to": "it"
+           }
+          ],
+          "own": true
+         }
+        ],
+        [
+         {
+          "do": "aim",
+          "f": "creature",
+          "fx": [
+           {
+            "do": "counters",
+            "to": "it"
+           }
+          ],
+          "own": true
+         }
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Ugin, the Spirit Dragon": {
+   "act": [
+    {
+     "loyalty": 2,
+     "do": [
+      {
+       "do": "damage",
+       "n": 3,
+       "to": "any_target"
+      }
+     ]
+    },
+    {
+     "loyalty": 0,
+     "loyalty_x": true,
+     "do": [
+      {
+       "do": "remove",
+       "how": "exile",
+       "to": "each colored mv<={x}"
+      }
+     ]
+    },
+    {
+     "loyalty": -10,
+     "do": [
+      {
+       "do": "life",
+       "n": 7
+      },
+      {
+       "do": "draw",
+       "n": 7
+      },
+      {
+       "do": "move",
+       "from": "hand",
+       "f": "noninstant nonsorcery",
+       "n": 7,
+       "may": true,
+       "to": "battlefield"
+      }
+     ]
+    }
+   ],
+   "loyalty": 7,
+   "value": 6.0
+  },
+  "Painful Quandary": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "opp",
+     "do": [
+      {
+       "do": "unless",
+       "price": {
+        "discard": 1
+       },
+       "fx": [
+        {
+         "do": "lose_life",
+         "n": 5,
+         "who": "that_player"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 6.2
+  },
+  "Abandon Attachments": {
+   "spell": [
+    {
+     "do": "pays",
+     "price": {
+      "discard": 1
+     },
+     "fx": [
+      {
+       "do": "draw",
+       "n": 2
+      }
+     ]
+    }
+   ]
+  },
+  "Command Bridge": {
+   "tapped": true,
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "unless",
+       "price": {
+        "tap_f": {
+         "f": "any",
+         "n": 1
+        }
+       },
+       "who": "you",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "sacrifice",
+         "to": "self"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "any"
+    }
+   ]
+  },
+  "Eaten Alive": {
+   "needs": "#creature | planeswalker >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "exile",
+     "to": "creature | planeswalker"
+    }
+   ],
+   "kicker": "{3}{B}",
+   "or_kick": true,
+   "price": {
+    "sac_f": {
+     "f": "creature"
+    }
+   }
+  },
+  "Reshape": {
+   "spell": [
+    {
+     "do": "fetch",
+     "f": "artifact mv<=x"
+    }
+   ],
+   "price": {
+    "sac_f": {
+     "f": "artifact you"
+    }
+   }
+  },
+  "Treasonous Ogre": {
+   "act": [
+    {
+     "life": 3,
+     "do": [
+      {
+       "do": "add_mana",
+       "n": 1,
+       "c": "R"
+      }
+     ]
+    }
+   ]
+  },
+  "Fain, the Broker": {
+   "act": [
+    {
+     "tap": true,
+     "sac_f": {
+      "f": "creature other"
+     },
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "n": 2,
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    },
+    {
+     "tap": true,
+     "sac": true,
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "n": 2,
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    },
+    {
+     "tap": true,
+     "unmark": {
+      "f": "creature you"
+     },
+     "do": [
+      {
+       "do": "token",
+       "name": "Treasure"
+      }
+     ]
+    },
+    {
+     "tap": true,
+     "sac_f": {
+      "f": "artifact"
+     },
+     "do": [
+      {
+       "do": "token",
+       "name": "Inkling 2/1"
+      }
+     ]
+    },
+    {
+     "cost": "{3}{B}",
+     "do": [
+      {
+       "do": "untap",
+       "to": "self"
+      }
+     ]
+    }
+   ]
+  },
+  "Training Grounds": {
+   "thrift": {
+    "f": "creature you",
+    "n": 2
+   },
+   "play": "mana that a mana ability of theirs costs stays as it is"
+  },
+  "Heartstone": {
+   "thrift": {
+    "f": "creature"
+   },
+   "play": "mana that a mana ability of theirs costs stays as it is"
+  },
+  "Forensic Gadgeteer": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "artifact you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Clue"
+      }
+     ]
+    }
+   ],
+   "thrift": {
+    "f": "artifact you"
+   },
+   "play": "mana that a mana ability of theirs costs stays as it is"
+  },
+  "Bitter Work": {
+   "trig": [
+    {
+     "on": "attack_player",
+     "f": "creature you power>=4",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{4}",
+     "if": "your_turn",
+     "do": [
+      {
+       "do": "if",
+       "c": "your_turn",
+       "then": [
+        {
+         "do": "earthbend",
+         "n": 4
+        }
+       ]
+      }
+     ],
+     "ever": true
+    }
+   ],
+   "value": 6.0
+  },
+  "Serpent Specialist": {
+   "act": [
+    {
+     "cost": "{3}{G}",
+     "do": [
+      {
+       "do": "counters",
+       "n": 2
+      }
+     ],
+     "ever": true,
+     "newly": true
+    }
+   ]
+  },
+  "Earthbending Lesson": {
+   "spell": [
+    {
+     "do": "earthbend",
+     "n": 4
+    }
+   ]
+  },
+  "Sunfall": {
+   "spell": [
+    {
+     "do": "tally",
+     "fx": [
+      {
+       "do": "remove",
+       "how": "exile",
+       "to": "each creature"
+      }
+     ],
+     "count": "creature"
+    },
+    {
+     "do": "incubate",
+     "name": "Incubator",
+     "n": "amount"
+    }
+   ]
+  },
+  "Arcbound Ravager": {
+   "counters": 1,
+   "trig": [
+    {
+     "on": "die_self",
+     "if": "src.counters >= 1",
+     "do": [
+      {
+       "do": "heir",
+       "f": "creature artifact",
+       "plus": true,
+       "may": true
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac_f": {
+      "f": "artifact other"
+     },
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Millikin": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "C",
+     "mill": 1
+    }
+   ]
+  },
+  "Mycoloth": {
+   "trig": [
+    {
+     "on": "upkeep",
+     "do": [
+      {
+       "do": "token",
+       "name": "Saproling 1/1",
+       "n": "src.counters"
+      }
+     ]
+    }
+   ],
+   "devour": {
+    "f": "creature you",
+    "n": 2
+   }
+  },
+  "Adorned Pouncer": {
+   "note": "the token has the card's mana value, not 0",
+   "act": [
+    {
+     "cost": "{3}{W}{W}",
+     "zone": "graveyard",
+     "exile_self": true,
+     "sorcery": true,
+     "do": [
+      {
+       "do": "mummy",
+       "big": true
+      }
+     ]
+    }
+   ]
+  },
+  "Solitude": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "x >= 1",
+     "do": [
+      {
+       "do": "remove",
+       "how": "sacrifice",
+       "to": "self"
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "exile",
+         "to": "creature other"
+        },
+        {
+         "do": "life",
+         "n": "it.power",
+         "who": "its_controller"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "other": {
+    "name": "evoke",
+    "cost": "{0}",
+    "exile": {
+     "f": "white",
+     "n": 1
+    }
+   }
+  },
+  "Cascading Cataracts": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "C"
+    },
+    {
+     "n": 5,
+     "c": "any",
+     "toll": 5
+    }
+   ]
+  },
+  "Magus of the Coffers": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "B",
+     "count": "#Swamp you",
+     "toll": 2
+    }
+   ]
+  },
+  "Crypt of Agadeem": {
+   "tapped": true,
+   "mana": [
+    {
+     "n": 1,
+     "c": "B"
+    },
+    {
+     "n": 1,
+     "c": "B",
+     "count": "gy#creature black",
+     "toll": 2
+    }
+   ]
+  },
+  "Pristine Talisman": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "C",
+     "gain": 1
+    }
+   ]
+  },
+  "Grove of the Burnwillows": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "C"
+    },
+    {
+     "n": 1,
+     "c": "RG",
+     "gift": 1
+    }
+   ]
+  },
+  "Gemstone Mine": {
+   "charges": 3,
+   "mana": [
+    {
+     "n": 1,
+     "c": "any",
+     "charge": -1
+    }
+   ]
+  },
+  "Cityscape Leveler": {
+   "trig": [
+    {
+     "on": "cast_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "destroy",
+         "to": "nonland"
+        },
+        {
+         "do": "token",
+         "name": "Powerstone",
+         "tapped": true,
+         "who": "its_controller"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "destroy",
+         "to": "nonland"
+        },
+        {
+         "do": "token",
+         "name": "Powerstone",
+         "tapped": true,
+         "who": "its_controller"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{8}",
+     "zone": "graveyard",
+     "sorcery": true,
+     "do": [
+      {
+       "do": "unearth"
+      }
+     ]
+    }
+   ]
+  },
+  "Resonating Lute": {
+   "act": [
+    {
+     "tap": true,
+     "if": "hand >= 7",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "lend_mana": [
+    "land you",
+    {
+     "n": 2,
+     "c": "any",
+     "same": true,
+     "only": "instant | sorcery"
+    }
+   ],
+   "value": 3.0
+  },
+  "Savage Ventmaw": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "add_of",
+       "n": 3,
+       "of": "R",
+       "stays": true
+      },
+      {
+       "do": "add_of",
+       "n": 3,
+       "of": "G",
+       "stays": true
+      }
+     ]
+    }
+   ]
+  },
+  "Coldsteel Heart": {
+   "tapped": true,
+   "mana": [
+    {
+     "n": 1,
+     "c": "H"
+    }
+   ],
+   "hue": ""
+  },
+  "Brawn, Amadeus Cho": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{4}{G/U}",
+     "do": [
+      {
+       "do": "counters",
+       "n": "hand"
+      }
+     ],
+     "ever": true,
+     "newly": true
+    }
+   ]
+  },
+  "Chrome Host Seedshark": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "noncreature you",
+     "do": [
+      {
+       "do": "incubate",
+       "name": "Incubator",
+       "n": "it.mv"
+      }
+     ]
+    }
+   ]
+  },
+  "Vengeful Villagers": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature opp",
+       "fx": [
+        {
+         "do": "tap",
+         "to": "it"
+        },
+        {
+         "do": "pays",
+         "price": {
+          "sac_f": {
+           "f": "artifact | creature"
+          }
+         },
+         "fx": [
+          {
+           "do": "put",
+           "kind": "stun",
+           "to": "it"
+          }
+         ],
+         "keep": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Celestial Prism": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "any",
+     "toll": 2
+    }
+   ]
   }
  },
  "deck": {
@@ -5957,7 +7415,52 @@
    "Thoughtseize": 1,
    "Tidehollow Sculler": 1,
    "Yarok's Fenlurker": 1,
-   "Bloodline Bidding": 1
+   "Bloodline Bidding": 1,
+   "Protection Magic": 1,
+   "Baloth Prime": 1,
+   "Toxrill, the Corrosive": 1,
+   "Resourceful Defense": 1,
+   "Essence Channeler": 1,
+   "Slippery Bogbonder": 1,
+   "Dawn of a New Age": 1,
+   "Prize Pig": 1,
+   "Devoted Druid": 1,
+   "Iron Spider, Stark Upgrade": 1,
+   "Power Conduit": 1,
+   "Ugin, the Spirit Dragon": 1,
+   "Painful Quandary": 1,
+   "Abandon Attachments": 1,
+   "Command Bridge": 1,
+   "Eaten Alive": 1,
+   "Reshape": 1,
+   "Treasonous Ogre": 1,
+   "Fain, the Broker": 1,
+   "Training Grounds": 1,
+   "Heartstone": 1,
+   "Forensic Gadgeteer": 1,
+   "Bitter Work": 1,
+   "Serpent Specialist": 1,
+   "Earthbending Lesson": 1,
+   "Sunfall": 1,
+   "Arcbound Ravager": 1,
+   "Millikin": 1,
+   "Mycoloth": 1,
+   "Adorned Pouncer": 1,
+   "Solitude": 1,
+   "Cascading Cataracts": 1,
+   "Magus of the Coffers": 1,
+   "Crypt of Agadeem": 1,
+   "Pristine Talisman": 1,
+   "Grove of the Burnwillows": 1,
+   "Gemstone Mine": 1,
+   "Cityscape Leveler": 1,
+   "Resonating Lute": 1,
+   "Savage Ventmaw": 1,
+   "Coldsteel Heart": 1,
+   "Brawn, Amadeus Cho": 1,
+   "Chrome Host Seedshark": 1,
+   "Vengeful Villagers": 1,
+   "Celestial Prism": 1
   }
  }
 }

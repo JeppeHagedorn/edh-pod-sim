@@ -34,6 +34,7 @@ def costs(raw, t, e, script):
     if re.search(r"\b(Food|Clue|Blood|Map|[Ii]nvestigates?|Lander|Junk|[Mm]orph|[Mm]anifest|[Cc]loak|face down|Incubator|[Ii]ncubates?|Young Hero|Mutagen|[Ff]oretell|Splice|Partner)\b", raw): raw += "\n{2}{1}\n{2}\n{1}\n{3}"
     have = {symbols(v) for k, v, _ in every(e) if k not in ("c", "colors", "f") and isinstance(v, str) and re.fullmatch(r"(\{[^}]*\})+", v)} | {"{%d}" % v for k, v, _ in every(e) if k in ("ward", "unless", "cycle", "equip", "attack_tax", "ward_pay") and type(v) is int}
     have |= {symbols(x) for k, v, _ in every(e) if isinstance(v, str) for x in re.findall(r"(?:\{(?:\d+|[WUBRGCXSE]|\w/\w)\})+", v)}
+    have |= {"{%d}" % v for k, v, _ in every(e) if k == "toll"}
     runs = lambda s: [(symbols(m[0]), s[max(0, m.start() - 40): m.start()], s[m.end(): m.end() + 30]) for m in re.finditer(r"(?:\{[^}]*\})+", s)]
     said = {c for c, _, _ in runs(raw)}; out = []
     work = [str(v) for k, v, _ in every(e) if k == "unless"]; have |= {"{X}"} if any(not w.isdigit() for w in work) else set(); have |= {"{1}"} if "cumulative_upkeep" in str(e) else set()
@@ -60,6 +61,7 @@ def mana(raw, e):
         if (m := {a["n"] for a in have if a["n"] not in size}): out.append(f"the entry makes {sorted(m)}, the text {sorted(size)}")
     pain = [l for l in lines if re.search(r"Add .*(deals \d damage to you|lose \d life)|[Pp]ay \d+ life[^:]*: Add", l)]
     lives = sorted(a["life"] for x in (e, *e.get("faces", [])) for a in x.get("mana", []) if a.get("life"))
+    lives = sorted(lives + [a["life"] for a in e.get("act", []) if a.get("life") and '"add_' in json_of(a)] + [v for k, v, _ in every(e.get("lend_mana", [])) if k == "life"])
     if pain and not lives: out.append("the price in life is missing")
     if lives and not pain: out.append("a price in life that isn't there")
     if pain and lives and {int(x) for l in pain for x in re.findall(r"deals (\d+) damage|lose (\d+) life|ay (\d+) life", l) for x in x if x} - set(lives): out.append("another price in life")
@@ -83,7 +85,7 @@ def counters(t, e):
     def sign(n): return "-" if isinstance(n, int) and n < 0 or isinstance(n, str) and re.match(r"-", n) else "+"
     have = {sign(x.get("n", 1)) for x, _ in effects(e) if x["do"] == "counters"} | ({"+"} if "bolster" in str(e) else set()); out = []
     if "-" in have and not re.search(r"minus one|-1/-1 counter|remove [^.]*\+1/\+1 counter", t, re.I): out.append("-1/-1 counters that aren't there")
-    if "+" in have and not re.search(r"\+1/\+1 counters?|remove [^.]*-1/-1|another counter|counters? of|of each kind|[Aa]dapt|[Bb]olster|[Mm]onstro|[Mm]entor|[Ee]volve|[Tt]raining|[Rr]enown|[Mm]odular|[Oo]utlast|[Ee]xploit|[Rr]einforce|[Tt]ribute|[Ss]cavenge|[Bb]loodthirst|[Gg]raft|[Uu]nleash|[Rr]iot|[Ss]upport|[Ff]abricate|[Dd]ethrone|[Pp]roliferate|[Ff]orestry|earthbend|[Rr]avenous|[Bb]lood", t, re.I): out.append("+1/+1 counters that aren't there")
+    if "+" in have and not re.search(r"\+1/\+1 counters?|remove [^.]*-1/-1|another counter|counters? of|of each kind|[Aa]dapt|[Bb]olster|[Mm]onstro|[Mm]entor|[Ee]volve|[Tt]raining|[Rr]enown|[Mm]odular|[Oo]utlast|[Ee]xploit|[Rr]einforce|[Tt]ribute|[Ss]cavenge|[Bb]loodthirst|[Gg]raft|[Uu]nleash|[Rr]iot|[Ss]upport|[Ff]abricate|[Dd]ethrone|[Pp]roliferate|[Ff]orestry|earthbend|[Rr]avenous|[Bb]lood|incubate|endures", t, re.I): out.append("+1/+1 counters that aren't there")
     if re.search(r"put[^.]*-1/-1 counter", t) and have and "-" not in have and "-1/-1" not in str(e) and "wither" not in str(e): out.append("-1/-1 counters are missing")
     return out
 
@@ -187,8 +189,9 @@ def costs_other(t, e):
     out = []; q = re.sub(r"\"[^\"]*\"", "", t)
     heads = [m[1] for l in q.split("\n") for m in [re.match(r"^(?:[^:.]*— )?([^:.]*): ", l)] if m and re.search(r"\{|[Ss]acrifice|[Dd]iscard|[Pp]ay|[Tt]ap|[Rr]emove|[Ee]xile|[Rr]eturn|[Pp]ut", m[1])]
     acts = [x for x in [*e.get("act", []), *e.get("mana", []), *[y for f in e.get("faces", []) for y in [*f.get("act", []), *f.get("mana", [])]]] if isinstance(x, dict)]
+    acts = [{**a, **a.get("also", {})} for a in acts]
     n = lambda w: sum(bool(re.search(w, h)) for h in heads); k = lambda *w: sum(any(a.get(x) for x in w) for a in acts)
-    for what, w, ks in (("a sacrifice", r"[Ss]acrifice", ("sac", "sac_f", "sac_bounce", "sac_exile", "feed", "sac_n", "sac_all")), ("a discard", r"[Dd]iscard", ("discard", "pitch", "zone", "hand")), ("life", r"[Pp]ay (\d+|X|half)[^:]* life", ("life",)), ("tapping", r"\{T\}|[Tt]ap ", ("tap", "tap_f", "n", "zone", "crew", "taps_creature"))):
+    for what, w, ks in (("a sacrifice", r"[Ss]acrifice", ("sac", "sac_f", "sac_many", "sac_bounce", "sac_exile", "feed", "sac_n", "sac_all")), ("a discard", r"[Dd]iscard", ("discard", "pitch", "zone", "hand")), ("life", r"[Pp]ay (\d+|X|half)[^:]* life", ("life",)), ("tapping", r"\{T\}|[Tt]ap ", ("tap", "tap_f", "n", "zone", "crew", "taps_creature"))):
         if n(w) > k(*ks): out.append(f"{what} as a cost: {n(w)} in the text, {k(*ks)} in the entry")
     if sum(bool({"sac", "sac_f"} & set(a)) and not {"sac_bounce", "sac_exile"} & set(a) for a in acts) and not n(r"[Ss]acrifice"): out.append("a sacrifice in the entry only")
     return out
@@ -240,7 +243,7 @@ def events(t, e):
 def choices(t, e):
     """ "You may": the entry leaves the choice, or the effect is one that always does (looking for a card, choosing one of several)."""
     s = json_of(e); q = re.sub(r"\"[^\"]*\"", "", t)
-    a = len(re.findall(r"\byou may (?!cast|play|look|choose new|spend|activate|have ~ enter|reveal|exile it from)", q)); b = len(re.findall(r'"do": "(may|may_pitch|sac_self_then|unless_pays|rummage|choose_any|dig|mill_take|take|sight|reveal_take|search|tutor|fetch|copy_spell|put_from_hand|cast_from_hand|cast_freely|fight_it|suspend|miracle|explore|connive|flicker|bounce_own|exert|dig_up_to|return_dead|revive|raise|cheat_attacking|impulse|look_keep)"|"may": true|"pay": |"exert"|"other": \{|"discard_cost"|"lend_any"|"sac_cost"|"flash_price"|"pay_untapped"|"no_untap"', s)) + ("clone" in e)
+    a = len(re.findall(r"\byou may (?!cast|play|look|choose new|spend|activate|have ~ enter|reveal|exile it from)", q)); b = len(re.findall(r'"do": "(may|pays|may_pitch|sac_self_then|unless_pays|rummage|choose_any|dig|mill_take|take|sight|reveal_take|search|tutor|fetch|copy_spell|put_from_hand|cast_from_hand|cast_freely|fight_it|suspend|miracle|explore|connive|flicker|bounce_own|exert|dig_up_to|return_dead|revive|raise|cheat_attacking|impulse|look_keep)"|"may": true|"pay": |"exert"|"other": \{|"discard_cost"|"lend_any"|"sac_cost"|"flash_price"|"pay_untapped"|"no_untap"', s)) + ("clone" in e)
     return [f'"you may" {a} times, nothing in the entry can be declined'] if a and not b else []
 
 
@@ -287,7 +290,7 @@ PLURAL = {"Elves": "Elf", "Wolves": "Wolf", "Werewolves": "Werewolf", "Dwarves":
 def phrases(t, e):
     """What is aimed at, waited for or made stronger: every type, colour, state and owner that such a phrase of the text names stands in ONE filter of the entry."""
     out = []; js = json_of(e); q = re.sub(r"\"[^\"]*\"|\([^)]*\)", "", t)
-    have = [(x, set(re.findall(r"[\w-]+", x))) for k, v, _ in every(e) if isinstance(v, str) and k in ("f", "to", "of", "what", "land", "c", "if", "needs", "protect_f", "aura", "counter", "by", "n", "p", "no_attack", "evade", "damage", "mana_grant", "grant_ward", "lend_any", "lend_convoke") for x in [v]]
+    have = [(x, set(re.findall(r"[\w-]+", x))) for k, v, _ in every(e) if isinstance(v, str) and k in ("f", "to", "of", "what", "land", "c", "if", "needs", "protect_f", "aura", "counter", "by", "n", "p", "no_attack", "evade", "damage", "mana_grant", "grant_ward", "lend_any", "lend_convoke", "lend_mana", "from") for x in [v]]
     of = {"creature", "artifact", "enchantment", "land"}
     kinds = [(r"\b((?:[Aa]nother |other )?)target ((?:[\w'/-]+,? ){0,5}?" + NOUN + r")((?:,? (?:and/or|or|and) (?!target)(?:[\w-]+ ){0,2}" + NOUN + r")*)" + WHOSE, "target"),
              (r"\b[Ww]henever (a |an |another |one or more (?:other )?)((?:[\w'/-]+,? ){0,4}?" + NOUN + r")((?: (?:and/or|or|and) (?:another |an? )?(?:[\w-]+ ){0,2}" + NOUN + r")*)" + WHOSE + r" (?:enter|die|attack|block|leave|is put|are put|become|deal)", "whenever"),

@@ -9,8 +9,11 @@
  "Growth Cycle": "Forge's script counts the cards of that name in all graveyards, the card only those in yours",
  "Harness Infinity": "cards of one name in both piles stay where they are",
  "Heart-Shaped Herb": "Forge returns the sacrificed creature under your control, the card under its owner's",
+ "Medicine Runner": "Forge's script removes a counter in any case, the card only if you want",
  "Part Water": "its X targets are different creatures; here one could be chosen twice",
  "Planequake": "for X of 10 or more it opens a booster, which the script leaves out",
  "Rulik Mons, Warren Chief": "Forge's land enters untapped, the card's tapped",
- "The Alright Henge": "Forge's script leaves out the 2 life"
+ "Shimmering Citadel": "Forge's script draws one card, the card two",
+ "The Alright Henge": "Forge's script leaves out the 2 life",
+ "Tidal Terror": "Forge's script may tap the creature itself, the card two others"
 }

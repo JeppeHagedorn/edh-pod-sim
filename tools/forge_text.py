@@ -68,13 +68,13 @@ def numbers_in_entry(e, tokens):
 # name: (what the text says, what the entry has to have then); "<": also the other way round
 RULES = {
     "another": (r"\b(another|other)\b(?! than)", r"\bother\b|others_max|\bnotit\b|\"do\": \"(aim|fight|bite)|beside|rest|opp|look|each_other|not_src", ""),
-    "other without the word": (r"\b(devour|another|others?|each other|except|it|~|this|exalted|battle cry|evolve|mentor)\b|[Uu]nless you control", r"\bother\b", "only back"),
+    "other without the word": (r"\b(devour|another|others?|each other|except|it|~|this|exalted|battle cry|evolve|mentor|training|graft)\b|[Uu]nless you control", r"\bother\b", "only back"),
     "nontoken": (r"\bnontoken\b|\bcard is put into|except for [^.]*tokens", r"\bnontoken\b", "<"),
     "token only": (r"\btokens?\b|populate", r"(?<!non)\btoken\b(?!\")", "only back"),
     "an opponent's": (r"\b(an opponent controls|your opponents control|you don't control|defending player controls|that player controls)\b", r"\b(opp|theirs|at_opp|that_player|opps?|defending|targeted)\b|bite|fight|goad|not that_is_you|<= 0|opp_|harm|target_opp|each_opp|opps_|\"land_opp|evade", ""),
     "opponents without the word": (r"opponent|you don't control|defending player|don't own|player|another|other", r"\bopp\b", "only back"),
     "you control": (r"\byou control\b", r"tap_f|sac_f|sac_cost|\byou\b|\"who\"|mine|tribe|creatures|lands|legend|artifacts|domain|devotion|newcomers|enter_with|raiders|protect|bearer|delirium|affinity|opps_more", ""),
-    "yours without the word": (r"\b(you|your|exalted|evolve|prowess|extort|graft|affinity|sacrifice|populate|devour|cascade|training|mentor|soulshift|melee|squad)\b", r"\byou\b", "only back"),
+    "yours without the word": (r"\b(you|your|exalted|evolve|prowess|extort|graft|affinity|sacrifice|populate|devour|cascade|training|modular|mentor|soulshift|melee|squad)\b", r"\byou\b", "only back"),
     "once each turn": (r"only once each turn|triggers only once", r"\bonce\b|limit", ""),
     "once without the word": (r"bushido|once (each|a) turn|only once|first time|becomes blocked|{T}|for the first|one or more|the (first|second)", r"\"once\"", "only back"),
     "as a sorcery": (r"only as a sorcery|[Aa]ctivate only during your turn|any time you could cast a sorcery", r"\bsorcery\b|your_turn|loyalty|level|stage", ""),
@@ -90,7 +90,7 @@ RULES = {
     "untap": (r"\buntap\b", r"borrow|untap|arbor|wake|seedborn", ""),
     "tap": (r"\btap (target|up to|all|each|it|that)\b", r"\btap", ""),
     "enters tapped": (r"~ enters tapped", r"tapped|pay_untapped", ""),
-    "until end of turn": (r"until end of turn|this turn", r"pump|shape|eot|animate|until|turn|temp|grant|steal|take|impulse|prevent|fog|unblockable|kw|double|cast|play|wear|regenerate|landfall|haste|gain_control|evade|lend|later|soon|died|deaths|entered|drawn|life_gained|graved|copy|become|mana|raid|newcomers|gained|attacked|expend|protect|no_untap|flashback|second|hush|calm|veil|magecraft|delay|swap|it_is|ability|triple|burn|exert|fight|trick|storm|spells|life_lost|hurt|settled|calm|left#|no_block|ticks", ""),
+    "until end of turn": (r"until end of turn|this turn", r"pump|stays|shape|eot|animate|until|turn|temp|grant|steal|take|impulse|prevent|fog|unblockable|kw|double|cast|play|wear|regenerate|landfall|haste|gain_control|evade|lend|later|soon|died|deaths|entered|drawn|life_gained|graved|copy|become|mana|raid|newcomers|gained|attacked|expend|protect|no_untap|flashback|second|hush|calm|veil|magecraft|delay|swap|it_is|ability|triple|burn|exert|fight|trick|storm|spells|life_lost|hurt|settled|calm|left#|no_block|ticks", ""),
     "next turn": (r"until your next turn|next turn", r"next|until|goad|guise|detain|stun|exert|later|soon|impulse|turn|tap|freeze|suspect|lock|frozen|awake|numb|hold|hush|extra", ""),
     "each opponent": (r"\beach opponent\b", r"not your_turn|exile_graveyards|opp|each|foes|drain", ""),
     "each player": (r"\beach player\b", r"each|all|every|any_|player|wheel|everyone", ""),
@@ -137,6 +137,8 @@ def questions(name, text, e, tokens, faces=()):
         a, b = re.search(said, low), re.search(has, s) or re.search(said.replace("(?<!\\w)", ""), low) and re.search(has, given)
         # (tokens and shapes have colours of their own)
         if a and not b and not (c in COLOURS and re.search(rf"\b{c}\b[^.]*\b(tokens?|becomes|in addition)\b|(becomes|is|are) (a )?[^.]*\b{c}\b|all colors", low)) and not (c in ("legendary", "artifact", "enchantment") and (given or re.search(rf"\b{c}\b[^.]*\btokens?\b", low))): out[c] = a[0]
+        if c == "attacking" and re.search(r"mentor|training|attacks?\b", low) or c == "artifact" and "modular" in low: continue
+        if c == "nonartifact" and "any_abil" in s: continue
         if c in ("enchanted", "equipped", "attacking"): b = re.search(rf"\b{c}\b", s)
         if b and not a and not (c == "sorcery" and re.search(r"sorcery|during your turn|noncreature|outlast|unearth|suspend|encore|transmute|class|level|scavenge|eternalize|embalm", t.lower())) and not (c in ("legendary", "artifact") and re.search("historic", t.lower())) and not (c in ("artifact", "enchantment", "noncreature", "nonartifact", "planeswalker") and re.search("permanent|affinity|intimidate|fear|prowess|noncreature|spell|card|except by|historic", low)): out[c + " without the word"] = b[0]
     if (m := mana(text.replace(name, "~"), e)): out["mana"] = m

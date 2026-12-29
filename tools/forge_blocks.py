@@ -896,6 +896,6 @@ class Blocks:
 def had_charges(x):
     """The same effects with the counters that it had."""
     if isinstance(x, list): return [had_charges(y) for y in x]
-    if isinstance(x, dict): return {k: had_charges(v) if k not in ("do", "name", "kw") else v for k, v in x.items()}
+    if isinstance(x, dict): return {k: had_charges(v) if k not in ("do", "name", "kw", "kind") else v for k, v in x.items()}
     return re.sub(r"(?<![\w.#])charge(?![\w.])", "src.charge", x) if isinstance(x, str) else x
 def join2(a, b): return b if not a else a if b in a else a + "; " + b

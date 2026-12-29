@@ -50,7 +50,7 @@ class Lines:
             if m: said.add(tuple(sorted(x for x in re.findall(r"\{([^}]+)\}", m[1]) if x != "E")))
         for l in self.a:
             if not l.startswith("AB$"): continue
-            c = re.sub(r"\w+<[^>]*>", "", P(l).get("Cost", "")).split()
+            c = re.sub(r"\w+<[^>]*>|\bXMin1\b", "", P(l).get("Cost", "")).split()
             done.add(tuple(sorted(x if len(x) == 1 or x.isdigit() else "/".join(x) for x in c)))
         for k in self.level_costs: done.add(tuple(sorted(re.findall(r"\{([^}]+)\}", k))))
         said.discard(()); done.discard(())
@@ -836,7 +836,7 @@ class Lines:
         may_self = cost.pop("_self", False)
         a = {}
         # (one script says it in words only: Mindwhip Sliver)
-        if p.take("SorcerySpeed") or "ctivate only as a sorcery" in p.line: a["sorcery"] = True
+        if p.take("SorcerySpeed") or "ctivate only as a sorcery" in re.sub(r'"[^"]*"', "", p.line): a["sorcery"] = True
         lim = p.take("ActivationLimit")
         if lim == "1": a["once"] = True
         elif lim: raise Refuse("ability", f"ActivationLimit$ {lim}")

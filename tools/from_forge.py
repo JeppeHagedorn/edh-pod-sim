@@ -422,6 +422,8 @@ class Card:
         """Counters of every other kind lie on a permanent as one number, so one card can have only one kind."""
         # (+1/+0 counters change its size, and each kind apart from +1/+1 is only a number here)
         if re.fullmatch(r"[PM]\d+[PM]\d+", kind): raise Refuse("counters", kind)
+        # (these are counted apart: tools/forge_costs.py)
+        if kind in ("STUN", "SHIELD", "AGE", "FINALITY"): raise Refuse("counters", kind)
         if self.charge not in (None, kind): raise Refuse("two kinds of counters", f"{self.charge}, {kind}")
         self.charge = kind
 
@@ -528,9 +530,11 @@ class Ctx:
         # (tools/forge_sets.py) where the cards went that "Remembered" means; the cost of the ability sacrifices its source
         # `paid`: what a cost has sacrificed is asked for as a set; `phase`: "that player" of a phase that is always one's own
         self.moved, self.selfsac, self.paid = None, False, None
+        # (tools/forge_costs.py) how many counters came off is known
+        self.counted = False
     def but(self, **k):
         c = Ctx(self.event, self.it, self.that, self.itself, self.spell)
-        c.tally, c.granted, c.mem, c.moved, c.selfsac, c.paid = self.tally, self.granted, self.mem, self.moved, self.selfsac, self.paid
+        c.tally, c.granted, c.mem, c.moved, c.selfsac, c.paid, c.counted = self.tally, self.granted, self.mem, self.moved, self.selfsac, self.paid, self.counted
         for a, b in k.items(): setattr(c, a, b)
         return c
 
