@@ -201,8 +201,8 @@ const way = (d) => FILLS.includes(d.fill) ? d.fill : FILL, count = (o) => Object
 
 // ---- what missing cards mean for a win rate: measured (README, "Any deck"), and decided only here.
 // `d` is what `build` gives, or a deck of the page ({commander, partner, size, hollow, halved, blanks, part, lost, fill}).
-/** So much of a missing card is one that lacks only a line (tools/partial_cost.py, README). */
-export const PART = 1 / 2;
+/** So much of a missing card is one that lacks only a line. Measured 0.13 (-0.02 to 0.27) of how far a stand-in puts the deck off, on cards that lost a line on purpose; more, to be careful (tools/partial_cost.py, README). */
+export const PART = 1 / 3;
 /** More missing cards than this, and a deck gets no win rate: more was never measured, and blanks are too weak by then. */
 export const MOST = { mix: 15, cyclers: 15, blanks: 10 };
 /** {n: cards that don't work here, lead: commanders among them, rest: those that something can stand in for, of: cards in all, part: cards that lack only a line, much: what all of it counts together} */

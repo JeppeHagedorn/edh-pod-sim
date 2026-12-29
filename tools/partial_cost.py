@@ -64,9 +64,9 @@ def show(runs):
     n = sum(len(r["whole"]) for r in runs); k = len({c for r in runs for c in r["cards"]})
     print(f"{len(runs)} decks, {k} cards, {n} games a way; whole {100 * sum(sum(r['whole']) for r in runs) / n:.1f}%")
     for w, v in rows.items(): m, s = statistics.mean(v), 1.96 * statistics.stdev(v) / len(v) ** .5; print(f"  {w:9} {m:+.2f} +- {s:.2f} for twelve cards, {m / 12:+.3f} +- {s / 12:.3f} a card")
-    # the share of the loss, with an interval from drawing the decks again
+    # how far one is off against the other, with an interval from drawing the decks again (a stand-in may be better than a card that somebody else would never play: what counts is the distance)
     rnd = random.Random(1); share = lambda i: sum(rows["partial"][k] for k in i) / (sum(rows["stand-in"][k] for k in i) or 1)
-    b = sorted(share([rnd.randrange(len(runs)) for _ in runs]) for _ in range(4000)); print(f"  a missing line costs {share(range(len(runs))):.2f} of a missing card ({b[100]:.2f} to {b[-100]:.2f})")
+    b = sorted(share([rnd.randrange(len(runs)) for _ in runs]) for _ in range(4000)); print(f"  without a line the deck is {share(range(len(runs))):.2f} times as far off as with a stand-in ({b[100]:.2f} to {b[-100]:.2f})")
 
 
 def main():
