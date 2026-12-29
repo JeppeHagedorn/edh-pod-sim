@@ -986,6 +986,14 @@ fn blood_and_tenacity_drain_everybody() {
     t.0.settle();
     assert!(t.0.over && t.0.pl[0].alive, "{:?}", lives(&t));
     assert!(!said(&t, "trigger limit"));
+    // however much life there is
+    let mut t = begin();
+    on(&mut t, 0, "Exquisite Blood");
+    on(&mut t, 0, "Enduring Tenacity");
+    for q in &mut t.0.pl[1..] { q.life = 5000 }
+    t.0.gain(0, 1);
+    t.0.settle();
+    assert!(t.0.over && !said(&t, "trigger limit"));
 }
 #[test]
 fn a_player_who_cannot_lose_ends_the_drain_quietly() {

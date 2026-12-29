@@ -585,6 +585,8 @@ impl Game {
 // ------------------------------------------------------------------ what replaces an event, what watches it, triggers that happen once more
 /// A player who can't lose and is this far below zero: nothing watches any more how that goes on (Exquisite Blood with Enduring Tenacity).
 const BOTTOMLESS: i32 = -400;
+/// So many losses of life within one play are a circle.
+const RUNS: i32 = 100;
 /// No more tokens at once than this many times as many.
 const TIMES: i32 = 16;
 /// What each Treasure is worth on top while something waits for five of them.
@@ -599,6 +601,9 @@ impl Game {
         if !self.any.bleeds || n <= 0 { self.pl[q as usize].life -= n; return }
         let p = self.active;
         let n = if p == q { n } else { self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| self.def(m.card).r.lose_times).filter(|&k| k > 1).fold(n, |a, k| a.saturating_mul(k).min(HUGE)) };
+        // (a drain that feeds itself and won't end before the player is out: the rest of it at once)
+        self.bleeding += 1;
+        let n = if self.bleeding > RUNS && self.drained_by_itself(q) { n.max(self.pl[q as usize].life) } else { n };
         let o = &mut self.pl[q as usize];
         let was = o.life;
         o.life -= n;
@@ -606,6 +611,12 @@ impl Game {
         if o.fixed.is_some() || o.aegis.is_some() || was < BOTTOMLESS { return }
         let v = self.card_view(self.deck(q).commander, q);
         self.emit_n(Ev::LostLife, v, q, n);
+    }
+    /// Somebody gains what q loses and makes q lose what they gain, and nothing keeps q from losing.
+    fn drained_by_itself(&self, q: u8) -> bool {
+        let has = |p: u8, on: Ev, ok: &dyn Fn(&Fx) -> bool| self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == on && t.fx.first().is_some_and(ok)));
+        !self.unlosing(q) && !self.rare(CANT_LOSE).any(|m| m.ctrl == q)
+            && self.opps(q).into_iter().any(|p| has(p, Ev::LostLife, &|f| matches!(f, Fx::Life { n: Num::Amount, .. })) && has(p, Ev::GainLife, &|f| matches!(f, Fx::LoseLife { n: Num::Amount, .. })))
     }
     /// Whom a loss of n life with one target is for: somebody it kills, else the biggest threat; nobody who can't lose while there are others.
     pub(super) fn bleeds_best(&self, p: u8, n: i32) -> Option<u8> {

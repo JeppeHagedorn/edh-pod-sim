@@ -1088,6 +1088,8 @@ pub struct Game {
     earthed: Vec<(CardId, u8, u8)>,
     /// a Saga that got several lore counters at once: the chapter that is read
     reading: Option<i32>,
+    /// losses of life since the last play or turn began
+    bleeding: i32,
     // --- end
 }
 
@@ -1311,7 +1313,7 @@ impl Game {
             // --- xyris and ivy
             piles: Default::default(), aim_at: Default::default(),
             // --- staples
-            forbidden: vec![], tides: 0, minted: vec![], last_dead: 0, falling: None, earthed: vec![], reading: None,
+            forbidden: vec![], tides: 0, minted: vec![], last_dead: 0, falling: None, earthed: vec![], reading: None, bleeding: 0,
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![], palm_at: None, seated: None,
             holds: vec![], wounds: vec![], golden: false, gold_now: false, kid: None,
@@ -1370,7 +1372,7 @@ impl Game {
             // --- xyris and ivy
             piles: self.piles.clone(), aim_at: self.aim_at.clone(),
             // --- staples
-            forbidden: self.forbidden.clone(), tides: self.tides, minted: self.minted.clone(), last_dead: self.last_dead, falling: self.falling, earthed: self.earthed.clone(), reading: self.reading,
+            forbidden: self.forbidden.clone(), tides: self.tides, minted: self.minted.clone(), last_dead: self.last_dead, falling: self.falling, earthed: self.earthed.clone(), reading: self.reading, bleeding: self.bleeding,
             doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(), palm_at: self.palm_at, seated: self.human.as_ref().map(|h| h.seat).or(self.seated),
             // --- magar
@@ -3281,6 +3283,8 @@ impl Game {
         let common = self.bf[i].common;
         let (also, pt) = (self.bf[i].also, self.bf[i].imprint.filter(|_| self.def(card).token).map(|x| x.0));
         for _ in 0..n {
+            // --- staples (as many as for other tokens: Scute Swarm doubles with every land)
+            if self.bf.iter().filter(|m| m.ctrl == p).count() >= 150 { break }
             say!(self, "    {} gets a copy of {}", self.name(p), self.def(card).name);
             self.token_copy = Some(until);
             self.token_pt = pt;
@@ -6246,6 +6250,7 @@ impl Game {
     }
     pub fn act(&mut self, p: u8, a: Action) {
         self.aims_anew();
+        self.bleeding = 0;
         match a {
             // --- xyris and ivy
             Action::At(f, MUTATE, t) => return self.cast_mutate(p, f, t),
@@ -6736,6 +6741,7 @@ impl Game {
         self.more.clear();
         self.no_block.clear();
         (self.back, self.throttle, self.died, self.deaths) = (None, false, false, 0);
+        self.bleeding = 0;
         self.pl[p as usize].land_drops = 1;
         self.pl[p as usize].levy = 0;
         for q in &mut self.pl { q.flash = false }

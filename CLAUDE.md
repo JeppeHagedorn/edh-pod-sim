@@ -791,8 +791,9 @@
   - Read in 100 games of random pasted decks with 24 of the cards each (1,500 more without a crash): every card is used, The World Tree only in tests; a Pact for a three-drop, protection against a -1/-1 counter and Teferi's Protection for a single creature came up and are repaired. Not measured: what the cards win.
   - Converter (`tools/forge_staples.py`): other costs, `bans`, added basic land types: 31 cards more. The clause "X = 1 is the other cost" excludes kickers, modes and chapters.
   Batch 2: 63 cards that replace an event, watch it, or make triggers happen once more (tests: the second half of `src/tests/staples.rs`, deck `staples_events.json`).
+  All 620 games of the 31 decks are the same as before, as fast as before. Read in 90 games of random pasted decks with 11 to 26 of the cards each, some 10,000 more without a crash; Rhythm of the Wild and Annie came up once or not at all there, and what the cards win isn't measured.
   - All life lost goes through `lose_life` (damage, costs, wards, effects): never write `life -=`. It emits `Ev::LostLife` and asks for `lose_times`, both only with `any.bleeds`. Paying life is losing it, so Bloodletter doubles that too (rule 119.4, and Forge does the same).
-    Exquisite Blood with Enduring Tenacity ends by itself; below `BOTTOMLESS` nothing is emitted any more, for a player who can't lose. `Sel::LowOpp` then avoids those (`bleeds_best`).
+    Exquisite Blood with Enduring Tenacity ends by itself; after `RUNS` losses within one play the rest of a drain that feeds itself comes at once (somebody had 2,400 life), and below `BOTTOMLESS` nothing is emitted any more, for a player who can't lose. `Sel::LowOpp` then avoids those (`bleeds_best`).
   - Triggers once more: `again_by`, asked wherever something is pushed onto `queue` (also triggers that are lent, `also`, once per attack or hit; not what works in a graveyard or the command zone: those are no permanents). New code that pushes a trigger has to ask it. Myriad and dethrone ask it, too.
     "Dying" for "leaves" and "put into a graveyard" is `last_dead` and `falling`. Not asked: ward, chapters, delayed triggers.
   - Cards drawn: `drawn_out` counts first (each card but the first of the own draw step), `no_more` stops afterwards, so Narset allows one of the two that an Archive makes.
@@ -803,5 +804,5 @@
   - Mana: `pour` (Caged Sun, Badgermole Cub, Kinnan, High Tide): more mana of a `Source`, never a trigger. A land with other colours than the chosen one makes either two of that or one of another (the `energy` with the price 0 again).
   - `Rules::fed`: what does nothing alone is worth a little for each card of the deck it works with, worked out as the deck is loaded (`Deck::fed`). The weights are guesses.
   - `spring`: Bowmasters, the Agent and the Archivist come in answer to a draw or a search, before it resolves. Otherwise they lurk. Vivi's mana is made only outside combat and only if something is cast with it (`idle_ritual`).
-  - Slow: Scute Swarm with doubled landfall makes hundreds of copies (one game of 5,400 took two minutes); not looked into.
+  - Copies of permanents stop at 150 permanents of a player, as other tokens do: Scute Swarm with doubled landfall took minutes.
   - Converter: `twice`, life lost, searches, life and cards doubled, lands from the graveyard, extra turns skipped: 20 cards more, read once against their text, without played tests.
