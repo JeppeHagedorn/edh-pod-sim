@@ -773,6 +773,123 @@
    "power": "2",
    "toughness": "2",
    "text": "{3}{B}, Exile Bonebind Orator from your graveyard: Return another target creature card from your graveyard to your hand."
+  },
+  "Ranging Raptors": {
+   "cost": "{2}{G}",
+   "type": "Creature — Dinosaur",
+   "power": "2",
+   "toughness": "3",
+   "text": "Enrage — Whenever Ranging Raptors is dealt damage, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle."
+  },
+  "Pantlaza, Sun-Favored": {
+   "cost": "{2}{R}{G}{W}",
+   "type": "Legendary Creature — Dinosaur",
+   "power": "4",
+   "toughness": "4",
+   "text": "Whenever Pantlaza, Sun-Favored or another Dinosaur you control enters, you may discover X, where X is that creature's toughness. Do this only once each turn. (Exile cards from the top of your library until you exile a nonland card with that mana value or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)"
+  },
+  "MACH-1, Swooping Scoundrel": {
+   "cost": "{1}{B}",
+   "type": "Legendary Artifact Creature — Human Villain",
+   "power": "1",
+   "toughness": "3",
+   "text": "Flying\nWhen MACH-1 enters and whenever you gain life, surveil 1. This ability triggers only once each turn. (To surveil 1, look at the top card of your library. You may put it into your graveyard.)"
+  },
+  "Chittering Skitterling": {
+   "cost": "{2}{B}",
+   "type": "Creature — Phyrexian Rat",
+   "power": "1",
+   "toughness": "4",
+   "text": "Corrupted — Sacrifice an artifact or creature: Draw a card. Activate only if an opponent has three or more poison counters and only once each turn."
+  },
+  "Mikaeus, the Unhallowed": {
+   "cost": "{3}{B}{B}{B}",
+   "type": "Legendary Creature — Zombie Cleric",
+   "power": "5",
+   "toughness": "5",
+   "text": "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nWhenever a Human deals damage to you, destroy it.\nOther non-Human creatures you control get +1/+1 and have undying. (When a creature with undying dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)"
+  },
+  "Noxious Gearhulk": {
+   "cost": "{4}{B}{B}",
+   "type": "Artifact Creature — Construct",
+   "power": "5",
+   "toughness": "4",
+   "text": "Menace\nWhen Noxious Gearhulk enters, you may destroy another target creature. If a creature is destroyed this way, you gain life equal to its toughness."
+  },
+  "Serra Angel": {
+   "cost": "{3}{W}{W}",
+   "type": "Creature — Angel",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying, vigilance"
+  },
+  "Foundry Helix": {
+   "cost": "{1}{R}{W}",
+   "type": "Instant",
+   "text": "As an additional cost to cast this spell, sacrifice a permanent.\nFoundry Helix deals 4 damage to any target. If the sacrificed permanent was an artifact, you gain 4 life."
+  },
+  "Armored Scrapgorger": {
+   "cost": "{1}{G}",
+   "type": "Creature — Phyrexian Beast",
+   "power": "0",
+   "toughness": "3",
+   "text": "Armored Scrapgorger gets +3/+0 as long as it has three or more oil counters on it.\n{T}: Add one mana of any color.\nWhen Armored Scrapgorger becomes tapped, exile target card from a graveyard and put an oil counter on Armored Scrapgorger."
+  },
+  "Grimgrin, Corpse-Born": {
+   "cost": "{3}{U}{B}",
+   "type": "Legendary Creature — Zombie Warrior",
+   "power": "5",
+   "toughness": "5",
+   "text": "Grimgrin enters tapped and doesn't untap during your untap step.\nSacrifice another creature: Untap Grimgrin and put a +1/+1 counter on it.\nWhenever Grimgrin attacks, destroy target creature defending player controls, then put a +1/+1 counter on Grimgrin."
+  },
+  "Stockpiling Celebrant": {
+   "cost": "{2}{W}",
+   "type": "Creature — Dwarf Knight",
+   "power": "3",
+   "toughness": "2",
+   "text": "When Stockpiling Celebrant enters, you may return another target nonland permanent you control to its owner's hand. If you do, scry 2."
+  },
+  "Giant Space Amoeba": {
+   "cost": "{4}{U}",
+   "type": "Creature — Germ",
+   "power": "3",
+   "toughness": "3",
+   "text": "Flying\nWhenever this creature attacks, target creature defending player controls gets -3/-0 until end of turn, then create a token that's a copy of this creature."
+  },
+  "Syncopate": {
+   "cost": "{X}{U}",
+   "type": "Instant",
+   "text": "Counter target spell unless its controller pays {X}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard."
+  },
+  "Clash of Wills": {
+   "cost": "{X}{U}",
+   "type": "Instant",
+   "text": "Counter target spell unless its controller pays {X}."
+  },
+  "Condescend": {
+   "cost": "{X}{U}",
+   "type": "Instant",
+   "text": "Counter target spell unless its controller pays {X}. Scry 2. (Look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)"
+  },
+  "Logic Knot": {
+   "cost": "{X}{U}{U}",
+   "type": "Instant",
+   "text": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)\nCounter target spell unless its controller pays {X}."
+  },
+  "Mindswipe": {
+   "cost": "{X}{U}{R}",
+   "type": "Instant",
+   "text": "Counter target spell unless its controller pays {X}. Mindswipe deals X damage to that spell's controller."
+  },
+  "Spell Blast": {
+   "cost": "{X}{U}",
+   "type": "Instant",
+   "text": "Counter target spell with mana value X. (For example, if that spell's mana cost is {3}{U}{U}, X is 5.)"
+  },
+  "Horn of Valhalla": {
+   "cost": "{1}{W}",
+   "type": "Artifact — Equipment",
+   "text": "Equipped creature gets +1/+1 for each creature you control.\nEquip {3}"
   }
  },
  "tokens": {
@@ -1132,6 +1249,17 @@
      "t": "gy#creature"
     }
    ]
+  },
+  "Ysgard's Call": {
+   "type": "Sorcery",
+   "spell": [
+    {
+     "do": "token",
+     "name": "Soldier 1/1",
+     "n": "x"
+    }
+   ],
+   "colors": "W"
   }
  },
  "cards": {
@@ -2985,6 +3113,7 @@
    "trig": [
     {
      "on": "enter_self",
+     "if": "#creature other you >= 1",
      "do": [
       {
        "do": "may",
@@ -3621,6 +3750,396 @@
      ]
     }
    ]
+  },
+  "Ranging Raptors": {
+   "trig": [
+    {
+     "on": "damaged",
+     "f": "this",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "search",
+         "f": "land basic",
+         "to": "battlefield",
+         "tapped": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Pantlaza, Sun-Favored": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "once": true,
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "discover",
+         "n": "src.toughness"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "Dinosaur you other",
+     "once": true,
+     "same": true,
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "discover",
+         "n": "it.toughness"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "play": "does what it may do once each turn the first time"
+  },
+  "MACH-1, Swooping Scoundrel": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "once": true,
+     "do": [
+      {
+       "do": "surveil",
+       "n": 1
+      }
+     ]
+    },
+    {
+     "on": "gain_life",
+     "if": "that_is_you",
+     "once": true,
+     "same": true,
+     "do": [
+      {
+       "do": "surveil",
+       "n": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Chittering Skitterling": {
+   "act": [
+    {
+     "sac_f": {
+      "f": "artifact other | creature other"
+     },
+     "once": true,
+     "if": "opps_max{poison} >= 3",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    },
+    {
+     "sac": true,
+     "once": true,
+     "if": "opps_max{poison} >= 3",
+     "same": true,
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Mikaeus, the Unhallowed": {
+   "trig": [
+    {
+     "on": "hurt",
+     "f": "Human",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature non-Human other you",
+     "p": 1,
+     "t": 1
+    }
+   ],
+   "evade": [
+    [
+     "this",
+     "nonartifact strange"
+    ]
+   ],
+   "lend": [
+    {
+     "f": "creature non-Human other you",
+     "trig": [
+      {
+       "on": "die_self",
+       "if": "it.plus <= 0",
+       "do": [
+        {
+         "do": "return_dead",
+         "counters": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 8.9
+  },
+  "Noxious Gearhulk": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "track",
+         "to": "left",
+         "fx": [
+          {
+           "do": "remove",
+           "how": "destroy",
+           "to": "creature other"
+          }
+         ]
+        },
+        {
+         "do": "life",
+         "n": "movedtoughness#any"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Serra Angel": {},
+  "Foundry Helix": {
+   "spell": [
+    {
+     "do": "damage",
+     "n": 4,
+     "to": "any_target"
+    },
+    {
+     "do": "if",
+     "c": "moved#artifact >= 1",
+     "then": [
+      {
+       "do": "life",
+       "n": 4
+      }
+     ]
+    }
+   ],
+   "sac_cost": "any"
+  },
+  "Armored Scrapgorger": {
+   "trig": [
+    {
+     "on": "tapped",
+     "do": [
+      {
+       "do": "exile_from_graveyard",
+       "f": "any"
+      },
+      {
+       "do": "charge"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "any"
+    }
+   ],
+   "stat": [
+    {
+     "if": "charge >= 3",
+     "p": 3
+    }
+   ]
+  },
+  "Grimgrin, Corpse-Born": {
+   "kw": "cant_untap",
+   "tapped": true,
+   "trig": [
+    {
+     "on": "attack_self",
+     "if": "that{#creature you} >= 1",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "defending creature"
+      },
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac_f": {
+      "f": "creature other"
+     },
+     "do": [
+      {
+       "do": "untap",
+       "to": "self"
+      },
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Stockpiling Celebrant": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "#nonland other you >= 1",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "bounce",
+         "to": "nonland other you"
+        },
+        {
+         "do": "scry",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Giant Space Amoeba": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "if": "that{#creature you} >= 1",
+     "do": [
+      {
+       "do": "pump",
+       "p": -3,
+       "to": "defending creature"
+      },
+      {
+       "do": "copy_token",
+       "of": "self"
+      }
+     ]
+    }
+   ]
+  },
+  "Syncopate": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x",
+     "exile": true
+    }
+   ]
+  },
+  "Clash of Wills": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x"
+    }
+   ]
+  },
+  "Condescend": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x"
+    },
+    {
+     "do": "scry",
+     "n": 2
+    }
+   ]
+  },
+  "Logic Knot": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x"
+    }
+   ],
+   "delve": true
+  },
+  "Mindswipe": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x"
+    },
+    {
+     "do": "damage",
+     "n": "x",
+     "to": "that_player"
+    }
+   ]
+  },
+  "Spell Blast": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "mv>={x} mv<={x}"
+    }
+   ]
+  },
+  "Horn of Valhalla": {
+   "equip": {
+    "cost": "{3}",
+    "p": "#creature you",
+    "t": "#creature you"
+   },
+   "adventure_half": [
+    "Ysgard's Call",
+    "{X}{W}{W}"
+   ]
   }
  },
  "deck": {
@@ -3771,7 +4290,26 @@
    "Elephant Resurgence": 1,
    "Feral Appetite": 1,
    "Corpse Hauler": 1,
-   "Bonebind Orator": 1
+   "Bonebind Orator": 1,
+   "Ranging Raptors": 1,
+   "Pantlaza, Sun-Favored": 1,
+   "MACH-1, Swooping Scoundrel": 1,
+   "Chittering Skitterling": 1,
+   "Mikaeus, the Unhallowed": 1,
+   "Noxious Gearhulk": 1,
+   "Serra Angel": 1,
+   "Foundry Helix": 1,
+   "Armored Scrapgorger": 1,
+   "Grimgrin, Corpse-Born": 1,
+   "Stockpiling Celebrant": 1,
+   "Giant Space Amoeba": 1,
+   "Syncopate": 1,
+   "Clash of Wills": 1,
+   "Condescend": 1,
+   "Logic Knot": 1,
+   "Mindswipe": 1,
+   "Spell Blast": 1,
+   "Horn of Valhalla": 1
   }
  }
 }

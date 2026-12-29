@@ -178,6 +178,8 @@ What a permanent is worth to the pilot while it stays (`value`) is worked out fr
 Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 75% of the nonbasic cards of the
 median deck work (61% before the building blocks of `src/blocks.rs`), 20 of its cards are left to map, and the commander is ready in 67 of the 183 (34
 before). With the commander ready and at most ten cards left there are only 15 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 52% work.
+Counted by how much they are played, 70.6% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
+here that the entry says what the card does and the engine does it, not that the pilot makes good use of it: it sees no use in milling opponents, for one (Maddening Cacophony).
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
 (some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what
 matters for a deck. Of the hand-made cards that weren't looked at while it was written the converter does 57%, 79% of these the same way; the entries
@@ -197,6 +199,11 @@ untapped, mended) and none. Larger ones after the next merge (two of 520, and tw
 came back without attacking, Auras sacrificed for something about "enchanted creature" did nothing. Mended, or refused (nine). So about one in two hundred of the cards drawn was still wrong before that, none of 160 drawn after it; expect some all the same, above all where a
 test position shows nothing. The 823 cards that came with named sets, numbers and conditions (`src/sets.rs`) were all read and all played in both programs (a fifth of them show nothing there but the card itself): about a dozen kinds of mistakes came out and were mended or
 refused before they got into the library, 27 that had been made by hand before say the same as the hand's entries, and a fresh draw of 160 cards of the whole library had no wrong one.
+That doesn't make them right: of 60 drawn from these 823 afterwards (by how much they are played) and played in positions made for them three were wrong (5%, 95% interval 1 to 14%), Pantlaza among them, who discovered twice a turn.
+The checks are blind to rules across two triggers and to several cards together. The three and nine more cards with the same causes are mended: two triggers or prices of one ability share "only once each turn" (Pantlaza, MACH-1, Chittering
+Skitterling), what a spell's price sets off no longer changes what the spell remembers (Momentous Fall and four others), and nothing happens without a target (Armored Scrapgorger, Grimgrin, Stockpiling Celebrant). The pilot now also casts
+counterspells with {X} (Syncopate and seven others), which it never did before. In a fresh draw of 160 cards none did anything that its text doesn't say, but adventures with {X} were always cast for 0 (Horn of Valhalla, An Unexpected Party):
+mended. 26 of the 160 showed nothing but the card itself, 11 had parts that never showed.
 One card more for each word of the library (1,188) showed four older ones that could never be used ("another creature card in your graveyard" found none, Corpse Hauler), mended.
 ```
 python3 tools/forge_mutate.py --forge ../forge; python3 tools/forge_text.py --forge ../forge        # a minute each

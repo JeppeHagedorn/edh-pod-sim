@@ -197,5 +197,15 @@
  "Subtle Strike": {"entry": "9f88b4f0", "cast": "limit: only in the search of one side, which is by chance"},
  "Hero of Bladehold": {"entry": "a3bb88f6", "attack": "limit: tokens that enter attacking attack the player their source attacks, and come before battle cry"},
  "Kuldotha Forgemaster": {"entry": "c6d68645", "use": "limit: a permanent isn't sacrificed to its own ability"},
- "Dead Drop": {"entry": "795f478e", "cast": "limit: delve uses as many cards as it can"}
+ "Dead Drop": {"entry": "795f478e", "cast": "limit: delve uses as many cards as it can"},
+ "MACH-1, Swooping Scoundrel": {"entry": "bde66e70", "gain": "limit: the scene puts it onto the battlefield in this turn, and in Forge that has used up the one trigger of the turn (the two are one ability there, too)"},
+ "Horn of Valhalla": {"entry": "d86190be", "cast": "limit: Forge's side tries X up to 3 only, here it is asked for as the adventure is cast"},
+ "An Unexpected Party": {"entry": "5b1cf031", "cast": "limit: Forge's side tries X up to 3 only, here it is asked for as the adventure is cast"},
+ "Drown in Ichor": {"entry": "9c0f8afd", "cast": "limit: proliferate asks nobody"},
+ "Genesis Device": {"entry": "89e80ddf", "use": "limit: \"any number\" is all of them or none"},
+ "Fallen Angel": {"entry": "debca071", "use": "limit: never pays with itself for its own ability"},
+ "Vibrant Outburst": {"entry": "ddd1e633", "cast": "limit: a later target is another one than the first"},
+ "Twigwalker": {"entry": "e43ad78f", "use": "limit: a card that is sacrificed for the price isn't offered as a target"},
+ "Magus of the Candelabra": {"entry": "3f696c1c", "use": "limit: only lands of its own"},
+ "Viscid Lemures": {"entry": "59c21779", "use": "limit: a pump of itself is offered in combat only"}
 }

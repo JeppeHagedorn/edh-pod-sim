@@ -39,7 +39,7 @@ impl B {
         self.0.drop_triggers();
         self.0.refresh();
         let i = self.0.idx(id).unwrap_or_else(|| panic!("{n} is not there"));
-        (self.0.bf[i].sick, self.0.bf[i].tapped, self.0.bf[i].born) = (false, false, 0);
+        (self.0.bf[i].sick, self.0.bf[i].tapped, self.0.bf[i].born, self.0.bf[i].used) = (false, false, 0, 0);
         self.0.refresh();
         id
     }

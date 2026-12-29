@@ -248,10 +248,12 @@ impl Game {
         self.def(self.pl[q as usize].hand[h]).r.other.is_some() && self.legal(q, Action::Cast(From::Hand(h), 1))
     }
     /// How the pilot pays for a counterspell: with mana if it can.
-    pub(super) fn counter_way(&self, q: u8, h: usize) -> i32 {
+    pub(super) fn counter_way(&self, q: u8, p: u8, v: &View, h: usize) -> i32 {
         // --- blocks
         let r = &self.def(self.pl[q as usize].hand[h]).r;
         if let (true, Some(s)) = (r.gift_counter, self.stack.last()) { return !self.first_counter(r, q, &self.spell_view(s.card, s.ctrl, s.x, false)) as i32 }
+        // --- sets
+        if let Some(x) = self.dear_enough(q, p, v, h) { return x }
         !self.legal(q, Action::Cast(From::Hand(h), 0)) as i32
     }
     /// An opponent of p's gains life for a cost: the weakest one, rather not one that is under attack.

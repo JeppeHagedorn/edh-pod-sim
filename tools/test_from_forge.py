@@ -276,6 +276,9 @@ class Convert(unittest.TestCase):
         self.assertEqual(ask("At the beginning of your end step, draw a card.", {"trig": [{"on": "any_end", "do": [{"do": "draw"}]}]}), {"whose turn"}); self.assertEqual(ask("When X enters, draw a card.", {"trig": [{"on": "enter", "do": [{"do": "draw"}]}]}), {"shape"})
         self.assertEqual(ask("You draw half your library, rounded up.", one({"do": "draw", "n": "half library"})), {"rounding"}); self.assertEqual(ask("Target creature gets +2/+1 until end of turn.", one({"do": "pump", "p": 2, "t": 2, "to": "creature"})), {"size"})
         self.assertEqual(ask("{2}: Draw a card. Activate only as a sorcery.", {"act": [{"cost": "{2}", "do": [{"do": "draw"}]}]}), {"timing"}); self.assertEqual(ask("When X enters, you may destroy target artifact.", {"trig": [{"on": "enter_self", "do": [{"do": "remove", "how": "destroy", "to": "artifact"}]}]}), {"choice"})
+        two = lambda **k: {"trig": [{"on": "enter_self", "once": True, "do": [{"do": "draw"}]}, {"on": "gain_life", "if": "that_is_you", "once": True, **k, "do": [{"do": "draw"}]}]}
+        text = "When X enters and whenever you gain life, draw a card. This ability triggers only once each turn."
+        self.assertIn("timing", ask(text, two())); self.assertNotIn("timing", ask(text, two(same=True)))
     def test_one_part_at_a_time(self):
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "forge_check"))
         from run import parts_of, words_of
@@ -318,6 +321,20 @@ class Convert(unittest.TestCase):
         no(cast + "TriggeredSpellAbility$CardManaCostLKI"); self.forge.convert_text("Q", head % (cast + "Count$YourLifeTotal"))
         no("Types:Sorcery\nA:SP$ ChangeZone | ValidTgts$ Creature | Origin$ Battlefield | Destination$ Exile | SubAbility$ C\nSVar:C:DB$ PutCounter | Choices$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ X\nSVar:X:Targeted$CardPower")
         no("Types:Creature Dragon\nPT:4/4\nK:Storm"); self.assertTrue(self.forge.convert_text("Q", head % "Types:Sorcery\nK:Storm\nA:SP$ Draw")[0]["storm"])
+    def test_parts_of_one_ability_share_its_limit(self):
+        """"This or another ... only once each turn" is one ability, and so is one with two events or two prices."""
+        head = "Name:Q\nManaCost:2 R\nTypes:Creature Goblin\nPT:1/1\n%s\nSVar:D:DB$ Draw\nOracle:q\n"
+        of = lambda s, k: [(x.get("once"), x.get("same")) for x in self.forge.convert_text("Q", head % s)[0][k]]
+        enters = "T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ %s | ActivationLimit$ 1 | Execute$ D"
+        self.assertEqual(of(enters % "Card.Self,Goblin.YouCtrl+Other", "trig"), [(True, None), (True, True)])
+        self.assertEqual(of(enters % "Card.Self" + "\nT:Mode$ LifeGained | ValidPlayer$ You | ActivationLimit$ 1 | Secondary$ True | Execute$ D", "trig"), [(True, None), (True, True)])
+        self.assertEqual(of(enters % "Card.Self" + "\nT:Mode$ LifeGained | ValidPlayer$ You | ActivationLimit$ 1 | Execute$ D", "trig"), [(True, None), (True, None)])
+        self.assertEqual(of("A:AB$ Draw | Cost$ Sac<1/Creature> | ActivationLimit$ 1", "act"), [(True, None), (True, True)])
+    def test_a_trigger_without_its_target_does_nothing_more(self):
+        head = "Name:Q\nManaCost:2 R\nTypes:Creature Goblin\nPT:1/1\nT:Mode$ Attacks | ValidCard$ Card.Self | Execute$ E%s\nSVar:E:DB$ Destroy | ValidTgts$ %s | SubAbility$ C\nSVar:C:DB$ PutCounter | CounterType$ P1P1 | CounterNum$ 1\nOracle:q\n"
+        cond = lambda *x: self.forge.convert_text("Q", head % x)[0]["trig"][0].get("if")
+        self.assertEqual(cond("", "Creature.ControlledBy TriggeredDefendingPlayer"), "that{#creature you} >= 1")
+        self.assertEqual(cond(" | OptionalDecider$ You", "Creature.YouCtrl+Other"), "#creature you other >= 1")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

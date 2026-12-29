@@ -385,22 +385,24 @@ impl Game {
             let d = self.def(h[k]);
             if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((98, k)) }
             if self.only_snatch { return None }
+            // --- sets
+            if d.cost.x > 0 { return self.dear_enough(q, p, v, k).map(|_| (99, k)) }
             let (unless, answer) = d.r.spell.iter().find_map(|fx| match fx { Fx::Counter { f, unless, answer, .. } if self.fits(f, v, q, 0) => Some((unless, *answer)), _ => None })?;
             if let Some(n) = unless {
                 // casting it can change the price (a Bird for a noncreature spell)
                 let mut g = self.probe();
                 g.on_cast(g.card_view(h[k], q), q, 0, false);
                 g.settle();
-                if self.can_pay(p, &g.tax(q, h[k], n), None, 0) { return None }
+                if self.can_pay(p, &g.tax(q, h[k], n, 0), None, 0) { return None }
             }
             Some((if answer { d.mv } else { 99 }, k))
         }).min().map(|x| x.1)
     }
-    fn tax(&self, q: u8, card: CardId, n: &Num) -> Cost {
-        Cost { g: self.num(n, &self.ctx(q, self.card_view(card, q))).max(0) as u8, ..Cost::default() }
+    pub(super) fn tax(&self, q: u8, card: CardId, n: &Num, x: i32) -> Cost {
+        Cost { g: self.num(n, &Ctx { x, ..self.ctx(q, self.card_view(card, q)) }).clamp(0, 255) as u8, ..Cost::default() }
     }
-    /// q's counterspell `k` resolved against a spell of p's: does p pay for it?
-    pub(super) fn pays_off(&mut self, q: u8, k: CardId, p: u8) -> bool {
+    /// q's counterspell `k`, cast for x, resolved against a spell of p's: does p pay for it?
+    pub(super) fn pays_off(&mut self, q: u8, k: CardId, p: u8, x: i32) -> bool {
         for fx in &self.def(k).r.spell {
             let Fx::Counter { unless, exile, paid, .. } = fx else { continue };
             self.countered_by = Some((q, *exile));
@@ -409,7 +411,7 @@ impl Game {
             self.delayed = self.def(k).r.delays;
             if self.def(k).r.or_hand && self.hand_for_it(p, k) { (self.countered_by, self.rebuffed, self.delayed) = (None, false, 0); return true }
             let Some(n) = unless else { return false };
-            let cost = self.tax(q, k, n);
+            let cost = self.tax(q, k, n, x);
             // --- axonil (lands that hurt: not for more life than the spell is worth)
             if self.barbed > 0 && !self.is_human(p) && self.toll_worth(p, &cost, None) > self.stack.last().map_or(0.0, |s| s.mv as f32 + 2.0) { return false }
             if !self.can_pay(p, &cost, None, 0) || self.is_human(p) && !self.choose_may(p, &format!("Pay {} so that your spell isn't countered?", cost.g), Some(k), |_| true) { return false }
@@ -418,6 +420,7 @@ impl Game {
             self.countered_by = None;
             self.rebuffed = false;
             let mut c = self.ctx(q, self.card_view(k, q));
+            c.x = x;
             self.run(paid, &mut c);
             self.settle();
             return true;
@@ -465,10 +468,10 @@ impl Game {
                 // --- blocks (eminence: the same trigger once for each zone)
                 if t.zone != Zone::Battlefield { continue }
                 // --- sephiroth ("triggers only once each turn")
-                if t.once && self.bf[i].used >> k & 1 == 1 { continue }
+                if t.once && self.bf[i].used >> sets::ability(&d.r.trig, k) & 1 == 1 { continue }
                 if let Some(v) = att.iter().filter_map(|a| self.idx(a.0)).map(|j| self.view(j)).find(|v| self.fits(&t.f, v, ctrl, id)) {
                     self.queue.push(Pending { src: self.view(i), ctrl, idx: k as u8, it: v, that: p, n: att.len() as i32, x: 0 });
-                    if t.once { self.bf[i].used |= 1 << k }
+                    if t.once { self.bf[i].used |= 1 << sets::ability(&d.r.trig, k) }
                 }
             }
         }

@@ -88,11 +88,18 @@ impl Game {
         self.emit_n(Ev::Magecraft, v, p, x);
         let mut c = self.ctx(p, v);
         c.x = x;
+        let kept = self.kept();
         if !(x > 0 && !self.def(card).r.or_modes.is_empty()) { self.run(&self.def(card).r.spell, &mut c) }
         self.run_modes(card, &mut c);
+        self.keep_on(kept);
     }
     /// Casts a card (already taken from its zone) without paying: X is 0.
     pub fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
+        let kept = self.kept();
+        self.cast_free_now(p, card, owner, after, from_hand, haste);
+        self.keep_on(kept);
+    }
+    fn cast_free_now(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
         // --- permits
         // --- xyris and ivy
         let aim = if self.any.ivy { self.aim_free(p, card) } else { None };

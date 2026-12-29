@@ -86,7 +86,7 @@ impl Game {
         let v = self.spell_view(card, p, x, false);
         let Some(h) = self.counterspell(q, p, &v) else { return 0.0 };
         let c = self.pl[q as usize].hand[h];
-        self.toll_worth(q, &self.spell_cost(q, c, From::Hand(h), 0), Some(&self.card_view(c, q)))
+        self.toll_worth(q, &self.spell_cost(q, c, From::Hand(h), self.dear_enough(q, p, &v, h).unwrap_or(0)), Some(&self.card_view(c, q)))
     }
     /// It would never get what it pays for: the damage comes first. No pilot does that; a person may.
     pub(super) fn dies_of_paying(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {

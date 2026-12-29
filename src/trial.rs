@@ -23,7 +23,7 @@ impl Table<'_> {
         self.g.settle();
         self.g.drop_triggers();
         self.g.refresh();
-        if let Some(i) = self.g.idx(id) { let m = &mut self.g.bf[i]; (m.sick, m.tapped, m.born) = (false, false, 0) }
+        if let Some(i) = self.g.idx(id) { let m = &mut self.g.bf[i]; (m.sick, m.tapped, m.born, m.used) = (false, false, 0, 0) }
         id
     }
     fn set_up(&mut self) -> Result<(), String> {

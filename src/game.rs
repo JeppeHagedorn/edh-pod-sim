@@ -3549,14 +3549,14 @@ impl Game {
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != ev || t.zone != Zone::Battlefield || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
                 let src = self.view(i);
-                if t.once && self.bf[i].used >> k & 1 == 1 { continue }
+                if t.once && self.bf[i].used >> sets::ability(&d.r.trig, k) & 1 == 1 { continue }
                 // "attacks for the first time" is only true now
                 if let Some(c) = &t.cond {
                     let mut x = self.ctx(ctrl, src);
                     (x.it, x.that, x.n, x.x) = (it, that, n, self.bf[i].x);
                     if !self.cond(c, &x) { continue }
                 }
-                if t.once { self.bf[i].used |= 1 << k }
+                if t.once { self.bf[i].used |= 1 << sets::ability(&d.r.trig, k) }
                 // --- sephiroth
                 if t.batch && self.queue.iter().any(|q| q.src.id == id && q.idx == k as u8) { continue }
                 let x = self.bf[i].x;
@@ -3694,7 +3694,9 @@ impl Game {
             if self.seated() && self.turns_down(&t.fx, &c) { continue }
             // --- axonil
             self.bendable = self.any.burn;
+            let kept = self.kept();
             self.run(&t.fx, &mut c);
+            self.keep_on(kept);
             // (the targets of a trigger that was copied without end: for that trigger only)
             self.flick_only = None;
             last = Some((q.src.card, q.idx));
@@ -5008,7 +5010,7 @@ impl Game {
                     self.pl[q as usize].gone.push(card);
                     say!(self, "    exiles {} from {}'s graveyard", self.def(card).name, self.name(q));
                     self.hoarded(q);
-                }
+                } else { self.pl[me as usize].no_target = true }
             }
             Fx::SacrificeAnyDraw => {
                 // cheapest first; lands beyond the eighth mana are cheap
@@ -6058,7 +6060,7 @@ impl Game {
                 if m.types & CREATURE != 0 && self.totem() || self.law & STONY != 0 && m.types & ARTIFACT != 0 || m.types & ARTIFACT != 0 && self.rodded(p) || a.minus > 0 && -m.counters < a.minus { return false }
                 let ready = !m.tapped && !(m.types & CREATURE != 0 && m.sick && m.kw & HASTE == 0 && !m.swift);
                 m.ctrl == p && !m.blank && m.detained.is_none() && !m.stilled && !(a.sac && !self.sacrificable(i)) && a.zone == Zone::Battlefield && (!a.tap || ready) && m.charge >= a.charge + if a.charge_x { x } else { 0 }
-                    && !(a.once && m.used >> (16 + k) & 1 == 1)
+                    && !(a.once && m.used >> (16 + k - a.same as u8) & 1 == 1)
                     && a.loyalty.map_or(true, |n| m.charge + n >= 0 && m.used >> 16 == 0)
                     && self.can_use(p, a, self.view(i), x)
                     && self.keeping(if a.sac_f.is_some() && !a.cost.ex { x } else { 0 }, || self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else if a.sac_f.is_some() && !a.cost.ex { alexios::spare(x as u32) } else { 0 }))
@@ -6217,6 +6219,11 @@ impl Game {
         true
     }
     pub fn act(&mut self, p: u8, a: Action) {
+        let kept = self.kept();
+        self.act_now(p, a);
+        self.keep_on(kept);
+    }
+    fn act_now(&mut self, p: u8, a: Action) {
         self.aims_anew();
         match a {
             // --- xyris and ivy
@@ -6413,7 +6420,7 @@ impl Game {
                     self.bf[i].counters += ab.minus;
                     // --- sephiroth
                     self.bf[i].counters -= ab.plus;
-                    if ab.once { self.bf[i].used |= 1 << (16 + k) }
+                    if ab.once { self.bf[i].used |= 1 << (16 + k - ab.same as u8) }
                     if let Some(n) = ab.loyalty {
                         self.bf[i].charge += n;
                         self.bf[i].used |= 1 << (16 + k);
@@ -6574,14 +6581,14 @@ impl Game {
                 if self.pl[p as usize].veiled && self.def(k).colors & 6 != 0 { break }
                 if !(if back { self.wants_back(q) } else { self.wants_counter(q, p, card, x) }) { break }
                 say!(self, "  {} responds:", self.name(q));
-                let x = self.counter_way(q, h);
+                let x = self.counter_way(q, p, &v, h);
                 self.act(q, Action::Cast(From::Hand(h), x));
                 // (who has died of casting it takes it along)
                 if self.over { return false }
                 if !self.pl[q as usize].alive { break }
                 if !self.fizzled && self.veil_answers(p, k) { continue }
                 if !self.fizzled && self.summer_answers(p) { return false }
-                if !self.fizzled && !self.pays_off(q, k, p) { return true }
+                if !self.fizzled && !self.pays_off(q, k, p, x) { return true }
             }
             if self.counter_by_ability(q, p, card, x, &v) { return true }
         }

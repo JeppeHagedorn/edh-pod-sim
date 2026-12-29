@@ -2,6 +2,7 @@
 use super::blocks::B;
 use crate::db::*;
 use crate::game::*;
+use crate::human::*;
 
 // ---- the tests
 /// What was sacrificed for the cost, as it last was: with its counters.
@@ -280,4 +281,167 @@ fn another_card_in_the_graveyard() {
     assert!(!use_it(&t), "only itself");
     t.grave(0, "Grizzly Bears");
     assert!(use_it(&t));
+}
+/// (This or another Dinosaur ... only once each turn): one ability, though the engine has two triggers for it.
+#[test]
+fn two_triggers_of_one_ability_share_its_limit() {
+    let mut t = B::new();
+    for _ in 0..3 { t.top("Forest"); t.top("Ranging Raptors"); }
+    t.enters(0, "Pantlaza, Sun-Favored");
+    assert_eq!(t.n(0, "Ranging Raptors"), 1, "what it finds doesn't find another one");
+    t.enters(0, "Ranging Raptors");
+    assert_eq!(t.n(0, "Ranging Raptors"), 2);
+    // the next turn it does it again
+    t.my_upkeep();
+    t.top("Ranging Raptors");
+    t.enters(0, "Ranging Raptors");
+    assert_eq!(t.n(0, "Ranging Raptors"), 4);
+    let mut t = B::new();
+    let m = t.put(0, "MACH-1, Swooping Scoundrel");
+    t.0.gain(0, 1);
+    t.0.settle();
+    let once = t.at(m).used;
+    t.0.gain(0, 1);
+    t.0.settle();
+    assert_eq!((once, t.at(m).used), (1, 1), "the bit of the first one");
+}
+/// (Sacrifice an artifact or creature ... only once each turn): itself or another, but not both.
+#[test]
+fn two_prices_of_one_ability_share_its_limit() {
+    let mut t = B::new();
+    let s = t.put(0, "Chittering Skitterling");
+    let bear = t.put(0, "Grizzly Bears");
+    t.0.pl[1].poison = 3;
+    assert!(t.0.legal(0, Action::Ability(s, 1, 0)));
+    t.act(s, 0, bear as i32);
+    assert_eq!(t.cards(), 1);
+    assert!(!t.0.legal(0, Action::Ability(s, 1, 0)));
+}
+/// What a sacrifice for the price sets off remembers other things: the spell still knows its own.
+#[test]
+fn the_price_outlives_what_it_sets_off() {
+    for (mikaeus, more) in [(false, (5, 4)), (true, (6, 5))] {
+        let mut t = B::new();
+        t.lands(0, "Forest", 6);
+        if mikaeus { t.put(0, "Mikaeus, the Unhallowed"); }
+        let g = t.put(0, "Noxious Gearhulk");
+        let angel = t.put(1, "Serra Angel");
+        let (hand, life) = (t.cards(), t.0.pl[0].life);
+        t.cast("Momentous Fall", g as i32);
+        assert_eq!(t.there(angel), !mikaeus, "it comes back and destroys something");
+        assert_eq!((t.cards() - hand, t.0.pl[0].life - life), (more.0, more.1 + if mikaeus { 4 } else { 0 }));
+    }
+    // an artifact that is sacrificed, with the same in between
+    for (mikaeus, food) in [(true, "Noxious Gearhulk"), (true, "Craw Wurm"), (false, "Noxious Gearhulk")] {
+        let mut t = B::new();
+        t.lands(0, "Plains", 1); t.lands(0, "Mountain", 5);
+        if mikaeus { t.put(0, "Mikaeus, the Unhallowed"); }
+        let g = t.put(0, food);
+        t.put(1, "Serra Angel");
+        let life = t.0.pl[0].life;
+        t.cast("Foundry Helix", g as i32);
+        let back = mikaeus && food == "Noxious Gearhulk";
+        assert_eq!(t.0.pl[0].life - life, if food == "Noxious Gearhulk" { 4 } else { 0 } + if back { 4 } else { 0 }, "{food}");
+    }
+}
+/// (Exile target card from a graveyard and ...): nothing at all without one.
+#[test]
+fn nothing_to_exile_nothing_more() {
+    for n in 0..2 {
+        let mut t = B::new();
+        let s = t.put(0, "Armored Scrapgorger");
+        for _ in 0..n { t.grave(1, "Hill Giant"); }
+        t.lands(0, "Forest", 1);
+        t.cast("Grizzly Bears", 0);
+        assert_eq!((t.at(s).tapped, t.at(s).charge, t.0.pl[1].gy.len()), (true, n, 0));
+    }
+}
+/// (Destroy target creature defending player controls, then a counter): the counter only if there was one to aim at.
+#[test]
+fn nobody_there_to_aim_at() {
+    for there in [false, true] {
+        let mut t = B::new();
+        let g = t.put(0, "Grimgrin, Corpse-Born");
+        if there { t.put(1, "Hill Giant"); }
+        t.put(2, "Hill Giant");
+        t.hit(&[(g, 1)]);
+        assert_eq!((t.at(g).counters, t.n(1, "Hill Giant"), t.n(2, "Hill Giant")), (there as i32, 0, 1));
+        let mut t = B::new();
+        if there { t.put(0, "Grizzly Bears"); }
+        t.0.log = Some(vec![]);
+        t.enters(0, "Stockpiling Celebrant");
+        assert_eq!(t.0.log.as_ref().unwrap().iter().any(|l| l.contains("ing Celebrant triggers")), there);
+        let mut t = B::new();
+        let a = t.put(0, "Giant Space Amoeba");
+        if there { t.put(1, "Hill Giant"); }
+        t.hit(&[(a, 1)]);
+        assert_eq!(t.n(0, "Giant Space Amoeba"), 1 + there as usize);
+    }
+}
+/// Player 1 casts Craw Wurm with `spare` lands to pay with; player 0 has this counterspell and ten lands. The lands it has left.
+fn against(card: &str, spare: usize) -> (B, usize) {
+    let mut t = B::new();
+    t.lands(0, "Island", 5); t.lands(0, "Mountain", 5);
+    t.lands(1, "Forest", 6 + spare);
+    t.hand(card);
+    let c = t.c("Craw Wurm");
+    t.0.pl[1].hand.push(c);
+    t.0.active = 1;
+    t.0.act(1, Action::Cast(From::Hand(0), 0));
+    let left = t.0.bf.iter().filter(|m| m.ctrl == 0 && !m.tapped).count();
+    (t, left)
+}
+/// A counterspell with {X}: just more than its victim can pay; all there is where X does more; not at all if they can pay anything.
+#[test]
+fn counterspells_with_x() {
+    for (card, fixed) in [("Syncopate", 1), ("Clash of Wills", 1), ("Condescend", 1), ("Logic Knot", 2)] {
+        for spare in [0, 3] {
+            let (t, left) = against(card, spare);
+            assert_eq!((t.n(1, "Craw Wurm"), t.cards(), left), (0, 0, 10 - fixed - spare - 1), "{card} against {spare}");
+        }
+        let (t, left) = against(card, 10);
+        assert_eq!((t.n(1, "Craw Wurm"), t.cards(), left), (1, 1, 10), "{card}: they could pay");
+    }
+    let (t, left) = against("Mindswipe", 2);
+    assert_eq!((t.n(1, "Craw Wurm"), t.0.pl[1].life, left), (0, t.0.pl[2].life - 8, 0));
+    // (with mana value X: exactly that)
+    let (t, left) = against("Spell Blast", 0);
+    assert_eq!((t.n(1, "Craw Wurm"), left), (0, 3));
+}
+/// A person is asked for each X, and an X that can be paid doesn't counter it.
+#[test]
+fn a_person_chooses_x() {
+    let play = |moves: Vec<Move>| {
+        let mut t = B::new();
+        t.lands(0, "Island", 5);
+        t.lands(1, "Forest", 8);
+        t.0.human = Some(Box::new(Human::new(0, moves)));
+        t.hand("Syncopate");
+        let c = t.c("Craw Wurm");
+        t.0.pl[1].hand.push(c);
+        t.0.active = 1;
+        t.0.act(1, Action::Cast(From::Hand(0), 0));
+        t
+    };
+    let t = play(vec![]);
+    let Some(Ask::Act { choices, hint, .. }) = t.0.human.as_ref().unwrap().ask.clone() else { panic!("no question") };
+    assert_eq!((choices.iter().map(|c| c.how.as_str()).collect::<Vec<_>>(), hint), (vec!["", "X = 1", "X = 2", "X = 3", "X = 4"], 3));
+    assert_eq!(play(vec![Move::Act(3)]).n(1, "Craw Wurm"), 0);
+    let t = play(vec![Move::Act(1)]);
+    assert_eq!((t.n(1, "Craw Wurm"), t.cards()), (1, 0));
+}
+/// An adventure with {X} (Ysgard's Call): as many as can be paid for, or what a person says; then the card waits in exile.
+#[test]
+fn an_adventure_with_x() {
+    let play = |moves: Option<Vec<Move>>| {
+        let mut t = B::new();
+        t.lands(0, "Plains", 6);
+        if let Some(m) = moves { t.0.human = Some(Box::new(Human::new(0, m))) }
+        t.cast("Horn of Valhalla", HALF);
+        t
+    };
+    let t = play(None);
+    assert_eq!((t.tokens(0, "Soldier"), t.0.pl[0].exile.len()), (4, 1));
+    let t = play(Some(vec![Move::Pick(vec![2])]));
+    assert_eq!((t.tokens(0, "Soldier"), t.0.bf.iter().filter(|m| m.ctrl == 0 && m.types & LAND != 0 && !m.tapped).count()), (2, 2));
 }

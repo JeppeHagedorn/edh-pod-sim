@@ -5,7 +5,44 @@
 use super::*;
 use crate::say;
 
+/// Which trigger's bit in `Perm::used` this one has: triggers of one ability (`Trig::same`) have the first one's.
+pub(super) fn ability(all: &[Trig], mut k: usize) -> usize {
+    while k > 0 && all[k].same { k -= 1 }
+    k
+}
+
 impl Game {
+    /// What effects have moved belongs to the spell or ability that did it. Whatever resolves or is cast in between (triggers of the
+    /// price, answers, a spell that is cast for free) begins with it and leaves it as it was: `kept` before, `keep_on` after it.
+    pub(super) fn kept(&self) -> (Vec<View>, i32, i32) { (self.moved.clone(), self.done, self.excess) }
+    pub(super) fn keep_on(&mut self, k: (Vec<View>, i32, i32)) { (self.moved, self.done, self.excess) = k }
+    /// What q could pay as X for its counterspell (card h of its hand) against this spell. Empty: none, or no {X} in its price.
+    pub(super) fn counter_xs(&self, q: u8, v: &View, h: usize) -> Vec<i32> {
+        let card = self.pl[q as usize].hand[h];
+        let d = self.def(card);
+        if d.cost.x == 0 { return vec![] }
+        let Some((f, soft)) = d.r.spell.iter().find_map(|x| match x { Fx::Counter { f, unless, .. } => Some((f, unless.is_some())), _ => None }) else { return vec![] };
+        // ("with mana value X": Spell Blast)
+        let mut g = self.probe();
+        let src = self.card_view(card, q);
+        (soft as i32..=self.mana_available(q)).take_while(|&x| self.legal(q, Action::Cast(From::Hand(h), x)))
+            .filter(|&x| { g.now = Some((x, 0, src, q, src)); g.fits(f, v, q, 0) }).collect()
+    }
+    /// The one that the pilot takes, against p's spell: the least that p can't pay. All it can where X does something more.
+    pub(super) fn dear_enough(&self, q: u8, p: u8, v: &View, h: usize) -> Option<i32> {
+        let all = self.counter_xs(q, v, h);
+        if all.is_empty() { return None }
+        let card = self.pl[q as usize].hand[h];
+        let r = &self.def(card).r;
+        let Some(n) = r.spell.iter().find_map(|f| match f { Fx::Counter { unless, .. } => unless.as_ref(), _ => None }) else { return all.first().copied() };
+        let more = r.spell.iter().any(|f| matches!(f, Fx::Damage { n: Num::X, .. } | Fx::Life { n: Num::X, .. }));
+        // (what casting it changes: `counterspell`)
+        let mut g = self.probe();
+        g.on_cast(g.card_view(card, q), q, 0, false);
+        g.settle();
+        let mut can = all.into_iter().filter(|&x| !g.can_pay(p, &g.tax(q, card, n, x), None, 0));
+        if more { can.last() } else { can.next() }
+    }
     pub(super) fn num_sets(&self, n: &Num, c: &Ctx) -> i32 {
         let me = c.ctrl as usize;
         match n {

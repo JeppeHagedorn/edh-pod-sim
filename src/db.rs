@@ -2479,6 +2479,10 @@ pub struct Trig {
     /// only once each turn
     #[serde(default)]
     pub once: bool,
+    // --- sets
+    /// it is the same ability as the trigger before it in the list ("this or another"): both together only once each turn
+    #[serde(default)]
+    pub same: bool,
     // --- sephiroth
     /// "one or more": what happens again before this one resolves is part of it
     #[serde(default)]
@@ -2510,6 +2514,8 @@ pub struct Act {
     pub zone: Zone,
     pub sorcery: bool,
     pub once: bool,
+    /// it is the ability before it in the list, paid for in another way ("sacrifice a creature": this one): both together only once each turn
+    pub same: bool,
     #[serde(rename = "if")]
     pub cond: Option<Cond>,
     /// only worth using after blocks (firebreathing)

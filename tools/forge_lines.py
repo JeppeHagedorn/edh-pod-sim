@@ -532,6 +532,8 @@ class Lines:
         run = p.take("Execute")
         if p.take("Static"): raise Refuse("trigger " + mode, "Static$ True")
         got = fn(p)
+        # (two events of one ability, written as two triggers: what comes after the first shares its limit)
+        shares = p.get("Secondary") == "True"
         p.done("trigger " + mode)
         if zones not in (None, "Battlefield", "Stack") and not (zones == "Graveyard" and all(g["on"] in ("upkeep", "end") for g in got)): raise Refuse("trigger from a zone", zones)
         if may not in (None, "You"): raise Refuse("trigger", f"OptionalDecider$ {may}")
@@ -554,7 +556,10 @@ class Lines:
             conds = [x for x in (t.get("if"), cond) if x]
             if conds: e["if"] = " and ".join(conds)
             if zones == "Graveyard": e["zone"] = "graveyard"
-            if once: e["once"] = True
+            if once:
+                e["once"] = True
+                if shares and not (self.trigs and self.trigs[-1].get("once")): raise Refuse("trigger", "Secondary$ without the first one")
+                if shares or t is not got[0]: e["same"] = True
             if cost:
                 a = self.cost(cost)
                 self_ = a.pop("_self", False)
@@ -589,11 +594,16 @@ class Lines:
                 self.one("turned_up", fx); continue
             # an effect without its target: the whole ability does nothing
             t0 = q.get("ValidTgts")
-            if t0 and q.get("TargetMin") is None and len(fx) > 1 and fx[0]["do"] in ("remove", "damage", "raise", "recover", "regrow", "revive") and not self.is_player(t0) and "Player" not in t0 and t0 != "Any" and "defending" not in str(fx[0]):
-                if (c0 := self.there(t0, fx[0]["do"])): e["if"] = (e["if"] + " and " if "if" in e else "") + c0
+            # ("you may": what comes with it inside)
+            f0 = fx[0]["fx"] if may and len(fx) == 1 and fx[0]["do"] == "may" else fx
+            if t0 and q.get("TargetMin") is None and len(f0) > 1 and f0[0]["do"] in ("remove", "pump", "damage", "raise", "recover", "regrow", "revive") and not self.is_player(t0) and "Player" not in t0.replace("TriggeredDefendingPlayer", "") and t0 != "Any":
+                c0 = f"that{{#{self.of_theirs(f0[0]['to'])}}} >= 1" if "defending" in str(f0[0].get("to")) else self.there(t0, f0[0]["do"])
+                if c0: e["if"] = (e["if"] + " and " if "if" in e else "") + c0
             e["do"] = fx
             if fx[0]["do"] == "attach_to_it" and e.get("f") and "you" not in e["f"].split(): e["f"] += " you"; self.says("never goes to an opponent's creature")
             if e not in self.trigs: self.trigs.append(e)
+    @staticmethod
+    def of_theirs(to): return " | ".join(x + " you" for x in to.removeprefix("defending ").split(" | "))
     def there(self, v, do):
         """There is something to target. A number that is known only later (X, what the event brings) isn't looked at: there has to be one of the kind at least."""
         c = self.there_(v, do)
@@ -890,7 +900,7 @@ class Lines:
             if not alone or any("Mode$ Sacrificed" in l or "Destination$ Graveyard" in l for l in self.t): self.says("never pays with itself for its own ability")
             self.acts[-1]["sac_f"] = dict(self.acts[-1]["sac_f"], f=" | ".join(join(x, "other") for x in self.acts[-1]["sac_f"]["f"].split(" | ")))
             return
-        self.acts.append({k: v for k, v in cost.items() if k != "sac_f"} | {"sac": True} | a | {"do": fx})
+        self.acts.append({k: v for k, v in cost.items() if k != "sac_f"} | {"sac": True} | a | ({"same": True} if a.get("once") else {}) | {"do": fx})
         f = self.acts[-2]["sac_f"]["f"]
         self.acts[-2]["sac_f"] = {"f": " | ".join(join(x, "other") for x in f.split(" | "))}
     def spell(self, p):
