@@ -235,7 +235,15 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 deck's page and at the table it is marked (✂), with the missing line in the card's own words; opened, the card has that line crossed out. It stays refused when what is missing is a price, a drawback or a restriction (it would be better than the card), when the card is played for that line, when another line needs
 it, and an instant or a sorcery may lack only one more way to cast it. The 500 most played of them were read by eye, and the verdicts are in `tools/partial.json`. As a commander such a card counts as one that doesn't work, but for the 35 that somebody has read and found fine there. Known and left: the
 three Eldrazi that shuffle themselves out of the graveyard (Kozilek, Ulamog, Emrakul) can be brought back from it here.
-{{COST}}
+What a missing line costs: cards that work whole lost one line that this rule would let go. Three such cards, four copies each, went into decks of the page in the place of twelve of their nonland cards; same shuffles, same opponents, 600 games a deck and way. Points of win rate against the whole cards, 95% over the decks:
+
+| twelve cards | first seeds (28 decks, 84 cards) | other seeds (16 decks, 48 cards) | together (26,400 games a way) |
+|---|---|---|---|
+| without a line | +0.5 ± 0.6 | +0.2 ± 1.3 | +0.4 ± 0.6 |
+| stand-ins instead | +3.8 ± 1.3 | +4.4 ± 1.7 | +4.0 ± 1.0 |
+
+So no loss is to be seen, and more than 0.02 points a card is unlikely on average. (The stand-ins win more than the whole cards because these were drawn at random and don't belong to the deck: what counts is how far off it is.) A single deck was off by about 1.6 points beyond the noise, with stand-ins by 5.
+A card without a line counts as a third of a missing one: chosen on the first seeds, where it was 0.13 (-0.02 to 0.27) of the way, and careful on the others, too (0.05, -0.29 to 0.28).
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
