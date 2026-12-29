@@ -101,6 +101,8 @@ mod permits;
 pub const PLAYER: u32 = 1 << 31;
 /// X in `Action::Cast`: the instant or sorcery half of an adventurer card
 pub const HALF: i32 = -77;
+/// So many copies of one permanent, on a board of 150, are enough (`swarms`).
+const SWARM: usize = 20;
 
 #[derive(Clone)]
 pub struct Rng(pub u64);
@@ -1134,6 +1136,9 @@ pub struct Game {
     moved: Vec<View>,
     /// damage beyond what was lethal, since the last `Fx::Track` of that kind began
     excess: i32,
+    // --- staples
+    /// while something gives lands a basic land type: what each of them (by its place in `bf`) is besides (`refresh`)
+    sown: Vec<u128>,
     // --- events
     // --- lasting
     // --- xyris and ivy
@@ -1386,7 +1391,7 @@ impl Game {
             // --- sephiroth
             relic: None,
             // --- blocks
-            now: None, was_on: (0, 0), later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, slain: 0, moved: vec![], excess: 0, hues: 0,
+            now: None, was_on: (0, 0), later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, slain: 0, moved: vec![], excess: 0, sown: vec![], hues: 0,
             // --- xyris and ivy
             piles: Default::default(), aim_at: Default::default(),
             // --- staples
@@ -1425,7 +1430,7 @@ impl Game {
     pub fn shallow(&self) -> Game {
         Game {
             holds: self.holds.clone(), wounds: self.wounds.clone(), golden: self.golden, gold_now: self.gold_now, kid: None,
-            now: self.now, was_on: self.was_on, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, slain: self.slain, moved: self.moved.clone(), excess: self.excess, hues: self.hues,
+            now: self.now, was_on: self.was_on, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, slain: self.slain, moved: self.moved.clone(), excess: self.excess, sown: self.sown.clone(), hues: self.hues,
             fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, held: None, astray: self.astray, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, mays: self.mays, lone: self.lone, snatch: false, burnt: vec![], parted: None, hitting: self.hitting,
             assimilating: false,
@@ -1891,7 +1896,14 @@ impl Game {
     // ---- derived characteristics
     pub fn refresh(&mut self) {
         // --- staples (what counts lands has to know which creatures are lands)
-        if self.any.grounds { self.clear_grounds(); self.refresh_now(); self.mark_grounds() }
+        if self.any.grounds { self.clear_grounds() }
+        let sows = self.any.sows && self.any.reaps && self.bf.iter().any(|m| self.def(m.card).sows);
+        if self.any.grounds || sows || !self.sown.is_empty() {
+            self.sown.clear();
+            self.refresh_now();
+            if self.any.grounds { self.mark_grounds() }
+            if sows { self.sown = self.bf.iter().map(|m| if m.types & LAND != 0 { m.subs & self.db.basics() } else { 0 }).collect() }
+        }
         self.refresh_now()
     }
     fn refresh_now(&mut self) {
@@ -1926,7 +1938,7 @@ impl Game {
                 m.base = base;
                 (m.p, m.t) = (base[0] + m.counters + m.tp + m.tset[0], base[1] + m.counters + m.tt + m.tset[1]);
                 m.kw = d.kw | m.tkw | m.tsafe | m.guise.0;
-                m.subs = d.subs | m.tsub;
+                m.subs = d.subs | m.tsub | self.sown.get(i).unwrap_or(&0);
                 m.types = d.types | if m.crewed { CREATURE } else { 0 };
                 (m.blank, m.moon) = (false, false);
                 if !cfg!(test) { continue }
@@ -1934,7 +1946,7 @@ impl Game {
             let d = self.def(card);
             let m = &self.bf[i];
             let was = (m.base, m.p, m.t, m.kw, m.subs, m.types, m.blank, m.moon);
-            let (mut base, mut subs, mut kw) = ([d.p, d.t], d.subs | m.tsub, d.kw);
+            let (mut base, mut subs, mut kw) = ([d.p, d.t], d.subs | m.tsub | self.sown.get(i).unwrap_or(&0), d.kw);
             let (mut p, mut t) = (m.counters + m.tp + m.tset[0], m.counters + m.tt + m.tset[1]);
             if d.r.is_tribe { subs |= self.deck(ctrl).tribe }
             let mut types = d.types | if m.crewed { CREATURE } else { 0 };
@@ -3477,6 +3489,10 @@ impl Game {
         self.copy_choice = Some(of);
         self.enter(mirror, p, p, 0, false, false, None)
     }
+    /// Has p so many permanents, and so many of this card among them, that one more copy is one too many?
+    pub(super) fn swarms(&self, p: u8, card: CardId) -> bool {
+        self.bf.iter().filter(|m| m.ctrl == p).count() >= 150 && self.bf.iter().filter(|m| m.ctrl == p && m.card == card).count() >= SWARM
+    }
     /// n tokens that are copies of a permanent.
     pub fn copy_token(&mut self, id: u32, p: u8, n: i32, haste: bool, attacking: Option<u8>, until: Option<How>) {
         let Some(i) = self.idx(id) else { return };
@@ -3487,8 +3503,8 @@ impl Game {
         let besides: Vec<blocks::Shape> = if self.any.arms { self.bf[i].shapes.iter().filter(|s| s.copied).cloned().collect() } else { vec![] };
         let (also, pt) = (self.bf[i].also.filter(|&k| self.def(k).giver.is_none()), self.bf[i].imprint.filter(|_| self.def(card).token || self.bf[i].copy && self.bf[i].csub_after.is_some()).map(|x| x.0));
         for _ in 0..n {
-            // --- staples (as many as for other tokens: Scute Swarm doubles with every land)
-            if self.bf.iter().filter(|m| m.ctrl == p).count() >= 150 { break }
+            // --- staples (what doubles again and again stops, as other tokens do: Scute Swarm with every land; one copy more on a large board is no such thing)
+            if self.swarms(p, card) { break }
             say!(self, "    {} gets a copy of {}", self.name(p), self.def(card).name);
             self.token_copy = Some(until);
             self.token_pt = pt;
@@ -6354,6 +6370,8 @@ impl Game {
             Action::Land(f) => self.pl[p as usize].land_drops > 0 && self.from_card(p, f).map_or(false, |c| (self.def(c).types & LAND != 0 || self.def(c).back.is_some()) && !(self.any.zones && matches!(f, From::Gy(_) | From::Top) && self.land_way(p, c, f).is_none())),
             Action::Cast(f, x) => {
                 let Some(card) = self.from_card(p, f) else { return false };
+                // --- vren (disturb, aftermath: it is cast as its other half, with that one's colours, timing and needs)
+                let card = if self.any.vren { self.night_of(p, f).unwrap_or(card) } else { card };
                 let d = self.def(card);
                 if x == HALF { return self.can_cast_half(p, f, card) }
                 // --- vren

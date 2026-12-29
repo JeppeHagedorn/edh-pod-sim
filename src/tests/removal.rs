@@ -559,3 +559,14 @@ fn a_type_that_stays_isnt_his() {
     t.0.act(0, Action::Cast(From::Hand(k), 0));
     assert_eq!((t.0.idx(id).is_none(), t.n(0, "Serra Angel")), (true, 1), "{:#?}", t.0.log);
 }
+/// Equipment that protects for nothing stays with one's own at the end of the turn, not with him, who goes on to the next player with it.
+#[test]
+fn greaves_arent_left_on_him() {
+    let (mut t, id) = visited("shigeki", &["Forest"], 1);
+    let elf = t.put(0, "Llanowar Elves", 1);
+    let g = t.put(0, "Lightning Greaves", 1);
+    t.0.phase = Phase::Main2;
+    turn(&mut t);
+    let on = t.0.bf[t.0.idx(g).unwrap()].attached;
+    assert_eq!((on, t.0.idx(id).is_some()), (elf, true), "{:#?}", t.0.log);
+}

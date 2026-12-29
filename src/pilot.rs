@@ -1937,7 +1937,7 @@ impl Game {
             let worth = |i: usize| self.stake(i) + if self.is_commander(&self.bf[i]) { 2.0 } else { 0.0 } - if self.bf[i].id == now { 0.8 } else { 0.0 };
             let best = (0..self.bf.len()).filter(|&i| {
                 let m = &self.bf[i];
-                m.ctrl == p && m.types & CREATURE != 0 && m.until.is_none() && !m.crewed && (m.id == now || m.kw & kw == 0 && self.free_equip(p, e, m.id))
+                m.ctrl == p && self.side(i) == p && m.types & CREATURE != 0 && m.until.is_none() && !m.crewed && (m.id == now || m.kw & kw == 0 && self.free_equip(p, e, m.id))
             }).map(|i| (worth(i), self.bf[i].id)).fold(None, |b: Option<(f32, u32)>, x| if b.is_none_or(|b| x.0 > b.0 + EPS || x.1 == now && x.0 > b.0 - EPS) { Some(x) } else { b });
             if let Some((_, t)) = best.filter(|b| b.1 != now) { self.act(p, Action::Equip(e, t)) }
         }

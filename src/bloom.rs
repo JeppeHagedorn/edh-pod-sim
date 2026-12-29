@@ -190,8 +190,8 @@ impl Game {
         let (card, also) = (self.bf[i].card, self.bf[i].also);
         let size = pt.or(self.bf[i].imprint.filter(|_| self.def(card).token || self.bf[i].copy).map(|x| x.0));
         for _ in 0..n.min(60) {
-            // --- staples (as many as for other tokens)
-            if self.bf.iter().filter(|m| m.ctrl == me).count() >= 150 { break }
+            // --- staples
+            if self.swarms(me, card) { break }
             say!(self, "    {} gets a copy of {}", self.name(me), self.def(card).name);
             (self.token_copy, self.token_pt) = (Some(until), size);
             let new = self.next_id;

@@ -142,6 +142,8 @@ pub fn maps_of(root: &str) -> Result<Vec<(String, String)>, String> {
 }
 
 impl Db {
+    /// The five basic land types.
+    pub fn basics(&self) -> u128 { self.plains | self.island | self.swamp | self.mountain | self.forest }
     /// The bit of a subtype; none for one that nothing asks for.
     pub fn sub_bit(&self, s: &str) -> u128 {
         self.sub_types.iter().position(|x| x == s).map_or(0, |i| 1 << i)
@@ -4015,6 +4017,9 @@ pub struct Card {
     pub text: String,
     /// it asks what an effect or a cost has moved
     pub asks_moved: bool,
+    /// it gives other lands a basic land type / its size or a condition of its statics counts lands of such a type
+    pub sows: bool,
+    pub reaps: bool,
     pub cost: Cost,
     pub mv: i32,
     pub types: u8,
@@ -4417,6 +4422,9 @@ pub struct Any {
     /// one of the rules of src/staples.rs / something gives lands other types
     pub staples: bool,
     pub soils: bool,
+    /// something gives lands a basic land type, and something is as big (or as good) as there are lands of one: `Game::refresh` looks twice
+    pub sows: bool,
+    pub reaps: bool,
     /// something watches or changes how players lose life / draw cards / create tokens / search / tap permanents for mana; cards that leave a graveyard; one of
     /// the other rules of src/staples.rs
     pub bleeds: bool,
@@ -4510,6 +4518,8 @@ impl std::ops::BitOrAssign for Any {
         // --- staples
         self.staples |= o.staples;
         self.soils |= o.soils;
+        self.sows |= o.sows;
+        self.reaps |= o.reaps;
         self.bleeds |= o.bleeds;
         self.draws |= o.draws;
         self.mints |= o.mints;
@@ -4581,7 +4591,7 @@ impl Any {
             // --- xyris and ivy
             ivy: ivy(c),
             // --- staples
-            staples: staples(c), soils: soils(c),
+            staples: staples(c), soils: soils(c), sows: c.sows, reaps: c.reaps,
             bleeds: c.r.lose_times > 1 || c.r.trig.iter().any(|t| t.on == Ev::LostLife), draws: c.r.draw_times > 1 || c.r.wins_empty || c.r.draw_cap, mints: !c.r.mints.is_empty(),
             seeks: c.r.agent || c.r.trig.iter().any(|t| t.on == Ev::Searched), pours: c.r.tap_more.is_some() || c.r.spell.iter().any(|f| matches!(f, Fx::Tide)),
             exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), watches: watches(c), zones: zones(c), leaders: leaders(c), mills: mills(c), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
@@ -4598,11 +4608,11 @@ fn staples(c: &Card) -> bool {
         || r.trig.iter().any(|t| t.on == Ev::TapMana) || matches!(r.other, Some(Other { cond: Some(Cond::ACommander), .. })) || counters && r.spell.iter().any(|f| matches!(f, Fx::Owe { .. }))
         || every(r).into_iter().any(own)
 }
-/// One of the rules of src/staples.rs that has to be looked for.
+/// One of the rules of src/staples.rs that has to be looked for. (Ojer Axonil's return goes by `any.burn`: he alone doesn't change what a table does, see `widen`.)
 fn watches(c: &Card) -> bool {
     let r = &c.r;
     r.agent || r.lands_ready || r.no_extra || r.riot.is_some() || r.less_type > 0 || r.sure_f.is_some() || r.coats || r.ward_blight > 0 || r.ward_if.is_some() || !r.springs.is_empty() || r.fed.is_some()
-        || r.growth.iter().any(|g| g.all) || r.trig.iter().any(|t| matches!(t.on, Ev::Pinged)) || every(r).into_iter().any(|f| matches!(f, Fx::Earthbend { .. } | Fx::Harvest { .. } | Fx::Reborn { .. } | Fx::AddMix { .. }))
+        || r.growth.iter().any(|g| g.all) || r.trig.iter().any(|t| matches!(t.on, Ev::Pinged)) || every(r).into_iter().any(|f| matches!(f, Fx::Earthbend { .. } | Fx::Harvest { .. } | Fx::AddMix { .. }) || matches!(f, Fx::Reborn { .. }) && !r.amplify)
 }
 /// The same for what is played from the library and the graveyard.
 fn zones(c: &Card) -> bool {
@@ -5097,10 +5107,13 @@ impl Db {
         // --- staples
         let odd = kw & CANT_UNTAP != 0 && !r.mana.is_empty() && types & CREATURE == 0 || r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Etch { .. })))
             || r.mana.iter().any(|a| a.among.is_some() || a.burst.is_some() || a.c == "lands") || r.mana.iter().any(|a| a.n >= 4 && a.cond.is_some()) || right.starts_with("Urza's ") && r.mana.len() > 1;
+        let basics = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+        let sows = r.stat.iter().any(|s| s.f.is_some() && basics.contains(&s.sub.as_str()));
+        let reaps = { let k = basics.iter().fold(0, |k, b| k | sub_bit(b)); let mut w = format!("{:?}", r.pt); for s in &r.stat { w += &format!("{:?}{:?}{:?}", s.p, s.t, s.cond) } w.contains("Domain") || w.split("sub: ").skip(1).any(|x| x[..x.find(|c: char| !c.is_ascii_digit()).unwrap_or(x.len())].parse::<u128>().is_ok_and(|n| n & k != 0)) };
         let raiser = effects(&r).into_iter().any(raises_beasts);
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, face: false, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, odd, raiser, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, face: false, sows, reaps, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, odd, raiser, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
