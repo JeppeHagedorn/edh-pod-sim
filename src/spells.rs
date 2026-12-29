@@ -45,8 +45,11 @@ impl Game {
         if self.any.golds { self.gold_now = std::mem::take(&mut self.golden); self.pl[p as usize].golds += self.gold_now as i32 }
         self.pl[p as usize].cast_all += 1;
         self.pl[p as usize].cast_mv += v.mv;
+        if self.any.zones && self.def(v.card).r.seventh { self.pl[p as usize].approaches += 1 }
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         self.pl[p as usize].cast_colors |= v.colors;
+        // --- staples (it was the next one)
+        (self.pl[p as usize].sure_next, self.pl[p as usize].tinker) = (false, false);
         self.emit_n(Ev::Cast, v, p, x);
         self.pl[p as usize].cast_peak = self.pl[p as usize].cast_peak.max(v.mv);
         if self.any.loans { self.lent_as_cast(v, p, x) }
@@ -104,7 +107,7 @@ impl Game {
         // --- xyris and ivy
         let aim = if self.any.ivy { self.aim_free(p, card) } else { None };
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
-        if (self.law != 0 || self.any.vren) && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
+        if (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         // (additional costs are paid all the same: x is the way to do it)
         // --- axonil
         self.unpaid = true;
@@ -121,7 +124,7 @@ impl Game {
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: aim, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
-        let countered = (self.any.notes || self.any.vren || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
+        let countered = (self.any.notes || self.any.vren || self.any.staples || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         self.on_cast(v, p, 0, unpaid);
         // --- xyris and ivy
         let echo = if self.any.ivy { self.on_aim(p) } else { None };
@@ -157,7 +160,7 @@ impl Game {
         // --- blocks
         if d.r.gift && x == 1 { let v = c.src; self.emit(Ev::Gift, v, p) }
         // --- axonil (a target that `copy_window` hasn't seen)
-        self.bendable = self.any.burn && self.force.is_none() && !axonil::seen_before(&d.r.spell) && !d.r.split_second;
+        self.bendable = (self.any.burn || self.any.staples) && self.force.is_none() && !axonil::seen_before(&d.r.spell) && !d.r.split_second;
         if !(x > 0 && !d.r.or_modes.is_empty()) { self.run(&d.r.spell, &mut c) }
         self.bendable = false;
         self.buries = false;
@@ -179,6 +182,8 @@ impl Game {
                 say!(self, "    {} is exiled with {n} time counters", d.name);
             }
             (After::Exile, _) | (_, Some(_)) => o.gone.push(card),
+            // --- staples
+            (After::Graveyard, None) if d.r.seventh => { let k = o.library.len().saturating_sub(6); o.library.insert(k, card) }
             (After::Graveyard, None) if d_back => { o.library.push(card); self.shuffle_library(owner) }
             (After::Graveyard, None) => self.to_gy(owner, card),
         }
@@ -209,6 +214,8 @@ impl Game {
     pub(super) fn copiers(&self, q: u8) -> Vec<Action> {
         let ok = |fx: &Fx| match fx {
             Fx::CopySpell { f: Some(f) } => self.waiting(f, q).is_some(),
+            // --- staples
+            Fx::Reaim => self.stack.last().is_some_and(|s| s.ctrl != q && self.def(s.card).types & SPELL != 0) && self.other_targets(q).is_some(),
             Fx::CopyForOthers => self.other_targets(q).is_some_and(|t| !t.1.is_empty()),
             Fx::Retarget => self.stack.last().is_some_and(|s| s.ctrl != q) && self.other_targets(q).is_some_and(|t| !t.1.is_empty()),
             _ => false,
@@ -289,7 +296,7 @@ impl Game {
         c.x = s.x;
         let others = |f: &Filter, first: u32| -> Vec<u32> {
             // --- axonil (what the spell itself allows)
-            if self.led_by_heat(me) { return self.targets_of(f, s.ctrl, &c).into_iter().filter(|&x| x != first).collect() }
+            if self.led_by_heat(me) || self.any.staples { return self.targets_of(f, s.ctrl, &c).into_iter().filter(|&x| x != first).collect() }
             let all = f.anyones(); (0..self.bf.len()).filter(|&i| self.bf[i].id != first && self.targetable(i, me) && self.fits(&all, &self.view(i), me, 0)).map(|i| self.bf[i].id).collect()
         };
         if let Some((f, own, fx)) = aim {
@@ -302,7 +309,6 @@ impl Game {
             None => self.pick_damage_target(to, self.num(n?, &c), false, &c).map(|t| match t { Target::Player(q) => PLAYER | q as u32, Target::Perm(i) => self.bf[i].id }),
         }?;
         let first = s.target.unwrap_or(first);
-        // whose it is doesn't matter: the filters say "opp" where the pilot would never choose its own
         let mut out = match to {
             Sel::Target(f) => others(f, first),
             _ => others(&"creature | planeswalker".to_string().try_into().unwrap(), first),
@@ -320,7 +326,7 @@ impl Game {
         let d = self.def(card);
         d.types & LAND == 0 && !d.r.filler && d.cost.x == 0 && !(d.copier && d.types & SPELL != 0) && !d.r.spell.iter().chain(d.r.spree.iter().flat_map(|m| &m.fx)).any(|x| matches!(x, Fx::Counter { .. }))
             && d.r.needs.as_ref().map_or(true, |k| matches!(k, Cond::NoCost) || self.cond(k, &self.ctx(p, self.card_view(card, p))))
-            && d.r.equip.as_ref().filter(|q| q.aura.is_some()).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
+            && d.r.equip.as_ref().filter(|q| q.aura.is_some() && !q.grave).map_or(true, |q| self.pick_aura_target(p, q, 0).is_some())
             && !self.ways_to_pay(p, card).is_empty()
     }
     #[cfg(test)]
@@ -399,7 +405,7 @@ impl Game {
         }
         if !self.bf.iter().any(|m| m.types & PLANESWALKER != 0) { return }
         let w = self.weights(self.active);
-        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && m.ctrl != self.active).map(|m| m.id).collect();
+        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && m.ctrl != self.active && m.court.shun != self.turn).map(|m| m.id).collect();
         for id in walkers {
             let i = self.idx(id).unwrap();
             let (q, need) = (self.bf[i].ctrl, self.bf[i].charge);
@@ -619,14 +625,14 @@ impl Game {
             },
             Fx::BasePt { pt, .. } => {
                 // the creature that gains most, first among those that attack or still can
-                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0 && g.bf[i].tset == [0, 0]).collect::<Vec<_>>();
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| (g.bf[i].ctrl == me || g.is_human(me) && g.targetable(i, me)) && g.bf[i].types & CREATURE != 0 && g.bf[i].tset == [0, 0]).collect::<Vec<_>>();
                 let title = self.titled(me, || format!("Which creature becomes {}/{}?", pt[0], pt[1]));
                 let best = self.choose_perm(me, &title, Some(c.src.card), false, of, |g| {
                     let main = g.active == me && g.phase == Phase::Main1;
                     of(g).into_iter().max_by_key(|&i| {
                         let (m, b) = (&g.bf[i], g.base_pt(i));
                         let gain = pt[0] - b[0];
-                        (gain > 0, m.attacking.is_some() || (main && g.can_attack(m)), gain, g.bf[i].kw & (FLYING | TRAMPLE | UNBLOCKABLE) != 0)
+                        (m.ctrl == me, gain > 0, m.attacking.is_some() || (main && g.can_attack(m)), gain, g.bf[i].kw & (FLYING | TRAMPLE | UNBLOCKABLE) != 0)
                     })
                 });
                 let Some(i) = best else { return };
@@ -745,11 +751,10 @@ impl Game {
                 go(self, k);
             }
             Fx::RemoveMany { how, f, n } => {
-                let f = if self.is_human(me) { self.allowed(f, c.src.card) } else { std::borrow::Cow::Borrowed(f) };
                 let w = self.weights(me);
-                let mut all: Vec<(bool, f32, u32)> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(&f, &self.view(i), me, c.src.id)).map(|i| {
-                    let (mine, v) = (self.bf[i].ctrl == me, self.perm_value(i));
-                    (mine, if mine { v } else { -(w[self.bf[i].ctrl as usize] + 0.15) * v }, self.bf[i].id)
+                let mut all: Vec<(bool, f32, u32)> = (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(f, &self.view(i), me, c.src.id)).map(|i| {
+                    let mine = !self.unwanted(i, me);
+                    (mine, if mine { self.perm_value(i) } else { -self.riddance(i, me, &w) }, self.bf[i].id)
                 }).collect();
                 all.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
                 let mut ids = vec![];

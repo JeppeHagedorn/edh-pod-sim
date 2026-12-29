@@ -454,10 +454,8 @@ class Blocks:
         self.says("finds its partner for itself")
     def k_Graft(self, a, l):
         self.one("counters", int(a[0]))
-        self.trigs.append({"on": "enter", "f": "creature other", "if": "src.counters >= 1", "do": [{"do": "graft"}]})
-        self.says("moves counters onto its own creatures" if False else "whose creature it is makes no difference to it")
-        self.play.pop()
-        self.trigs[-1]["f"] = "creature other you"; self.says("never moves a counter onto an opponent's creature")
+        self.trigs.append({"on": "enter", "f": "creature other ours", "if": "src.counters >= 1", "do": [{"do": "graft"}]})
+        self.says("never moves a counter onto an opponent's creature")
     def k_Ravenous(self, a, l):
         self.one("counters", "x"); self.trigs.append({"on": "enter_self", "if": "x >= 5", "do": [{"do": "draw"}]})
     def k_Vanishing(self, a, l):

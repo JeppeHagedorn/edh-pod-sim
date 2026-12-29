@@ -563,7 +563,7 @@ impl Game {
                     let fighting = |m: &Perm| g.fights.iter().any(|x| x.0 == m.id || x.1.contains(&m.id));
                     (0..g.bf.len()).filter(|&i| {
                         let m = &g.bf[i];
-                        m.ctrl == me && m.shield == 0 && m.kw & INDESTRUCTIBLE == 0 && g.fits_at(f, i, me, c.src.id) && if g.dying.is_empty() { fighting(m) } else { g.dying.contains(&m.id) }
+                        m.ctrl == me && m.shield == 0 && m.kw & INDESTRUCTIBLE == 0 && g.targetable(i, me) && g.fits_at(f, i, me, c.src.id) && if g.dying.is_empty() { fighting(m) } else { g.dying.contains(&m.id) }
                     }).max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b)))
                 });
                 match best {
@@ -640,7 +640,7 @@ impl Game {
             }
             Fx::HitPlayer { n, loss } => {
                 let n = self.num(n, c);
-                let of: Vec<u8> = self.opps(me).into_iter().filter(|&q| !self.has(q, |r| r.player_hexproof) && self.volley_at.is_none_or(|v| v == (me, q))).collect();
+                let of: Vec<u8> = self.opps(me).into_iter().filter(|&q| !self.has(q, |r| r.player_hexproof) && self.volley_at.is_none_or(|v| v == (me, q))).chain(self.is_human(me).then_some(me)).collect();
                 let title = self.titled(me, || if *loss { format!("Which player loses {n} life?") } else { format!("Deal {n} damage to which player?") });
                 // --- axonil (Bolt Bend has chosen)
                 let given = self.force.filter(|t| t & PLAYER != 0).map(|t| (t & !PLAYER) as u8);
@@ -656,7 +656,7 @@ impl Game {
                 match best {
                     Some(q) => {
                         say!(self, "    {n} {} {}", if *loss { "life lost by" } else { "damage to" }, self.name(q));
-                        if *loss { self.pl[q as usize].life -= n } else { let from = c.src; self.dmg_player(q, n, &from, false) }
+                        if *loss { self.lose_life(q, n) } else { let from = c.src; self.dmg_player(q, n, &from, false) }
                     }
                     None => self.pl[me as usize].no_target = true,
                 }

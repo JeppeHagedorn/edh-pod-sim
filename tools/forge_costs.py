@@ -188,7 +188,9 @@ class Costs:
         two = p.get("TargetMin") == p.get("TargetMax") == "2"
         if two and not (src or vs or d or "TargetsWithSameController" in p):
             # (from one to the other)
-            p.take("TargetMin"); p.take("TargetMax"); f = self.filt(p.take("ValidTgts"))
+            p.take("TargetMin"); p.take("TargetMax"); f = self.all(self.filt(p.take("ValidTgts")))
+            # ("you" alone is the player)
+            if f == "you": f = "permanent you"
             self.e.setdefault("needs", f"#{f} >= 2") if c.spell else None
             return [e | {"from": f, "to": f}]
         if vs:

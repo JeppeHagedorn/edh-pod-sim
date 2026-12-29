@@ -213,7 +213,7 @@ impl Game {
     }
 
     // ---- creature types
-    fn kin(&self, a: &Perm, b: &Perm) -> bool {
+    pub(super) fn kin(&self, a: &Perm, b: &Perm) -> bool {
         if a.kw & CHANGELING != 0 || b.kw & CHANGELING != 0 { return a.types & b.types & CREATURE != 0 }
         if a.subs & b.subs & !self.db.other_types != 0 { return true }
         self.kinds_of(a).iter().any(|k| self.kinds_of(b).contains(k))
@@ -254,6 +254,8 @@ impl Game {
         if let (true, Some(s)) = (r.gift_counter, self.stack.last()) { return !self.first_counter(r, q, &self.spell_view(s.card, s.ctrl, s.x, false)) as i32 }
         // --- sets
         if let Some(x) = self.dear_enough(q, p, v, h) { return x }
+        // --- staples (for nothing, if it can be had for nothing)
+        if self.any.staples && self.free_way(q, h) { return 1 }
         !self.legal(q, Action::Cast(From::Hand(h), 0)) as i32
     }
     /// An opponent of p's gains life for a cost: the weakest one, rather not one that is under attack.
@@ -377,7 +379,7 @@ impl Game {
                     of(g).into_iter().map(|i| {
                         let m = &g.bf[i];
                         let v = if m.types & CREATURE != 0 { g.creature_value(i) * if ahead && !m.tapped { 1.5 } else { 1.0 } } else { 0.0 } + 2.0 * g.mana_at(i) as f32;
-                        ((w[m.ctrl as usize] + 0.15) * v * if m.exerted && m.tapped { 0.0 } else if m.tapped { 0.6 } else { 1.0 }, i)
+                        ((w[g.side(i) as usize] + 0.15) * v * if m.exerted && m.tapped { 0.0 } else if m.tapped { 0.6 } else { 1.0 }, i)
                     }).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map(|x| x.1)
                 });
                 let Some(i) = best else { return };

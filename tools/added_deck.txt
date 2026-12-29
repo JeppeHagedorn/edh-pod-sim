@@ -1,5 +1,5 @@
 [Commander]
-1 Meren of Clan Nel Toth+
+1 Thelon of Havenwood+
 [Main]
 1 Sakura-Tribe Elder
 1 Satyr Wayfinder

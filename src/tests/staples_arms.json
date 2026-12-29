@@ -1,0 +1,386 @@
+{
+ "name": "The stack, combat, equipment and copies",
+ "commander": "Adeline, Resplendent Cathar",
+ "tribe": "Elf",
+ "identity": "WUBRG",
+ "cards": {
+  "The Great Henge": 1,
+  "Hullbreaker Horror": 1,
+  "Ragavan, Nimble Pilferer": 1,
+  "The Ozolith": 1,
+  "Phyrexian Metamorph": 1,
+  "Rakdos Charm": 1,
+  "Spark Double": 1,
+  "Shifting Woodland": 1,
+  "Fanatic of Rhonas": 1,
+  "Commander's Plate": 1,
+  "Adeline, Resplendent Cathar": 1,
+  "Terror of the Peaks": 1,
+  "Sword of Feast and Famine": 1,
+  "Maze of Ith": 1,
+  "Puresteel Paladin": 1,
+  "Tibalt's Trickery": 1,
+  "Culling Ritual": 1,
+  "Hydroelectric Specimen": 1,
+  "Torment of Hailfire": 1,
+  "Kindred Dominance": 1,
+  "Curse of Opulence": 1,
+  "Aggravated Assault": 1,
+  "Springheart Nantuko": 1,
+  "Narset's Reversal": 1,
+  "Sphere of Safety": 1,
+  "Reflections of Littjara": 1,
+  "Hellkite Tyrant": 1,
+  "Mockingbird": 1,
+  "Aqueous Form": 1,
+  "Inkshield": 1,
+  "Urza, Lord High Artificer": 1,
+  "Aurelia, the Warleader": 1,
+  "Colossus Hammer": 1,
+  "Evendo, Waking Haven": 1,
+  "Ripples of Potential": 1,
+  "Raise the Palisade": 1,
+  "The Mycosynth Gardens": 1,
+  "Ashaya, Soul of the Wild": 1,
+  "Essence Flux": 1,
+  "Sword of Hearth and Home": 1,
+  "Desperate Ritual": 1,
+  "Throne of Eldraine": 1,
+  "Archway of Innovation": 1,
+  "Blightsteel Colossus": 1,
+  "Genji Glove": 1,
+  "Devoted Druid": 1,
+  "Teleportation Circle": 1,
+  "Sejiri Shelter": 1,
+  "Chain of Vapor": 1,
+  "Mechanized Production": 1,
+  "Zurgo Stormrender": 1,
+  "Kaalia of the Vast": 1,
+  "Felothar the Steadfast": 1,
+  "Eriette of the Charmed Apple": 1,
+  "Arcades, the Strategist": 1,
+  "Craw Wurm": 1,
+  "Llanowar Elves": 1,
+  "Sol Ring": 1,
+  "Mana Vault": 1,
+  "Mind Stone": 1,
+  "Counterspell": 1,
+  "Lightning Bolt": 1,
+  "Wall of Omens": 1,
+  "Serra Angel": 1,
+  "Ornithopter": 1,
+  "Memnite": 1,
+  "Night's Whisper": 1,
+  "Phyrexian Arena": 1,
+  "Swords to Plowshares": 1,
+  "Murder": 1,
+  "Glorious Anthem": 1,
+  "Pacifism": 1,
+  "Isshin, Two Heavens as One": 1,
+  "Forest": 1,
+  "Island": 1,
+  "Swamp": 1,
+  "Mountain": 1,
+  "Plains": 1,
+  "Goblin Instigator": 1,
+  "Lightning Greaves": 1,
+  "Mulldrifter": 1,
+  "Realmwalker": 1,
+  "Jace Beleren": 1,
+  "Rune-Scarred Demon": 1,
+  "Wrath of God": 1,
+  "Blood Artist": 1,
+  "Colossal Dreadmaw": 1,
+  "Brainstorm": 1,
+  "Cultivate": 1,
+  "Smothering Tithe": 1,
+  "Mox Amber": 1,
+  "Spectral Sailor": 1,
+  "Reassembling Skeleton": 1,
+  "Propaganda": 1,
+  "Rule of Law": 1,
+  "Abrupt Decay": 1,
+  "Divination": 1
+ },
+ "with": {
+  "oracle": {
+   "Craw Wurm": {
+    "cost": "{4}{G}{G}",
+    "type": "Creature — Wurm",
+    "text": "",
+    "power": "6",
+    "toughness": "4"
+   },
+   "Serra Angel": {
+    "cost": "{3}{W}{W}",
+    "type": "Creature — Angel",
+    "text": "Flying, vigilance",
+    "power": "4",
+    "toughness": "4"
+   },
+   "Ornithopter": {
+    "cost": "{0}",
+    "type": "Artifact Creature — Thopter",
+    "text": "Flying",
+    "power": "0",
+    "toughness": "2"
+   },
+   "Memnite": {
+    "cost": "{0}",
+    "type": "Artifact Creature — Construct",
+    "text": "",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Murder": {
+    "cost": "{1}{B}{B}",
+    "type": "Instant",
+    "text": "Destroy target creature."
+   },
+   "Glorious Anthem": {
+    "cost": "{1}{W}{W}",
+    "type": "Enchantment",
+    "text": "Creatures you control get +1/+1."
+   },
+   "Pacifism": {
+    "cost": "{1}{W}",
+    "type": "Enchantment — Aura",
+    "text": "Enchant creature\nEnchanted creature can't attack or block."
+   },
+   "Goblin Instigator": {
+    "cost": "{1}{R}",
+    "type": "Creature — Goblin Rogue",
+    "text": "When Goblin Instigator enters, create a 1/1 red Goblin creature token.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Mulldrifter": {
+    "cost": "{4}{U}",
+    "type": "Creature — Elemental",
+    "text": "Flying\nWhen Mulldrifter enters, draw two cards.\nEvoke {2}{U} (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters.)",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Jace Beleren": {
+    "cost": "{1}{U}{U}",
+    "type": "Legendary Planeswalker — Jace",
+    "text": "[+2]: Each player draws a card.\n[-1]: Target player draws a card.\n[-10]: Target player mills twenty cards."
+   },
+   "Rune-Scarred Demon": {
+    "cost": "{5}{B}{B}",
+    "type": "Creature — Demon",
+    "text": "Flying\nWhen Rune-Scarred Demon enters, search your library for a card, put it into your hand, then shuffle.",
+    "power": "6",
+    "toughness": "6"
+   },
+   "Colossal Dreadmaw": {
+    "cost": "{4}{G}{G}",
+    "type": "Creature — Dinosaur",
+    "text": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)",
+    "power": "6",
+    "toughness": "6"
+   },
+   "Spectral Sailor": {
+    "cost": "{U}",
+    "type": "Creature — Spirit Pirate",
+    "text": "Flash (You may cast this spell any time you could cast an instant.)\nFlying\n{3}{U}: Draw a card.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Reassembling Skeleton": {
+    "cost": "{1}{B}",
+    "type": "Creature — Skeleton Warrior",
+    "text": "{1}{B}: Return Reassembling Skeleton from your graveyard to the battlefield tapped.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Abrupt Decay": {
+    "cost": "{B}{G}",
+    "type": "Instant",
+    "text": "This spell can't be countered.\nDestroy target nonland permanent with mana value 3 or less."
+   },
+   "Divination": {
+    "cost": "{2}{U}",
+    "type": "Sorcery",
+    "text": "Draw two cards."
+   }
+  },
+  "tokens": {},
+  "cards": {
+   "Craw Wurm": null,
+   "Serra Angel": {},
+   "Ornithopter": {},
+   "Memnite": null,
+   "Murder": {
+    "spell": [
+     {
+      "do": "remove",
+      "how": "destroy",
+      "to": "creature"
+     }
+    ]
+   },
+   "Glorious Anthem": {
+    "stat": [
+     {
+      "f": "creature you",
+      "p": 1,
+      "t": 1
+     }
+    ],
+    "value": 3.0
+   },
+   "Pacifism": {
+    "equip": {
+     "cost": "",
+     "aura": "creature",
+     "kw": "cant_attack cant_block",
+     "harm": true
+    }
+   },
+   "Goblin Instigator": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "token",
+        "name": "Goblin 1/1"
+       }
+      ]
+     }
+    ]
+   },
+   "Mulldrifter": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "if": "x >= 1",
+      "do": [
+       {
+        "do": "remove",
+        "how": "sacrifice",
+        "to": "self"
+       }
+      ]
+     },
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "draw",
+        "n": 2
+       }
+      ]
+     }
+    ],
+    "other": {
+     "name": "evoke",
+     "cost": "{2}{U}"
+    }
+   },
+   "Jace Beleren": {
+    "act": [
+     {
+      "loyalty": 2,
+      "do": [
+       {
+        "do": "draw",
+        "who": "players"
+       }
+      ]
+     },
+     {
+      "loyalty": -1,
+      "do": [
+       {
+        "do": "target_player",
+        "fx": [
+         {
+          "do": "draw",
+          "who": "that_player"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "loyalty": -10,
+      "do": [
+       {
+        "do": "target_player",
+        "fx": [
+         {
+          "do": "mill",
+          "n": 20,
+          "who": "that_player"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "loyalty": 3,
+    "value": 6.0
+   },
+   "Rune-Scarred Demon": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "tutor",
+        "f": "any"
+       }
+      ]
+     }
+    ]
+   },
+   "Colossal Dreadmaw": {},
+   "Spectral Sailor": {
+    "act": [
+     {
+      "cost": "{3}{U}",
+      "do": [
+       {
+        "do": "draw"
+       }
+      ]
+     }
+    ]
+   },
+   "Reassembling Skeleton": {
+    "act": [
+     {
+      "cost": "{1}{B}",
+      "zone": "graveyard",
+      "do": [
+       {
+        "do": "rise"
+       }
+      ]
+     }
+    ]
+   },
+   "Abrupt Decay": {
+    "kw": "uncounterable",
+    "spell": [
+     {
+      "do": "remove",
+      "how": "destroy",
+      "to": "nonland mv<=3"
+     }
+    ]
+   },
+   "Divination": {
+    "spell": [
+     {
+      "do": "draw",
+      "n": 2
+     }
+    ],
+    "value": 1.0
+   }
+  }
+ }
+}

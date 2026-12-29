@@ -111,7 +111,7 @@ test("what the owners of the page's decks mean is not what a stranger means", ()
 test("extra turns, also as a card's second paragraph", () => { for (const n of ["Temporal Trespass", "Temporal Extortion", "Alchemist's Gambit", "Seedtime", "Twice Upon a Time", "Time Warp"]) assert.equal(lib.card(n).about.x, 1, n); assert.equal(demands(lib, build(lib, "Commander\n1 The Ur-Dragon\n\nDeck\n1 Time Warp\n1 Temporal Trespass\n97 Island")).floor, 4); });
 test("the lists that the page offers", () => { const l = fs.readdirSync(path.join(root, "data/lists")); assert.equal(l.length, 6); for (const f of l) { const d = build(lib, fs.readFileSync(path.join(root, "data/lists", f), "utf8")); assert.equal(says(d), "", f); assert.equal(d.size, 100, f); assert.ok(d.name && !d.guess && !d.odd.length, f); } });
 test("what stands in for the cards that don't work yet", () => {
-  const text = "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n1 Chatterfang, Squirrel General\n1 Explore\n1 Amonkhet Raceway\n1 Xqzzt the Unprinted\n40 Forest\n55 Swamp", of = (fill) => build(lib, text, { fill }), d = of(), lost = d.blank.cards.map((c) => c.name).filter((n) => n !== d.commander);
+  const text = "Commander\n1 Thelon of Havenwood\n\nDeck\n1 Chatterfang, Squirrel General\n1 Explore\n1 Amonkhet Raceway\n1 Xqzzt the Unprinted\n40 Forest\n55 Swamp", of = (fill) => build(lib, text, { fill }), d = of(), lost = d.blank.cards.map((c) => c.name).filter((n) => n !== d.commander);
   assert.equal(FILL, "mix"); assert.deepEqual(Object.keys(FILL_WORDS), FILLS); assert.equal(d.fill, FILL); assert.equal(of("nonsense").fill, FILL); assert.throws(() => file(lib, d, "nonsense"), /mix, cyclers, blanks/);
   assert.ok(lost.includes("Amonkhet Raceway")); assert.deepEqual(d.lost, { "Xqzzt the Unprinted": 1 }); assert.deepEqual(missing(d), { n: lost.length + 2, lead: 1, rest: lost.length + 1, of: 100 });
   assert.deepEqual([d.size, of("blanks").size], [100, 99]); assert.match(says(d), /don’t know: “Xqzzt the Unprinted”\. A cycler stands in for it\./); assert.match(says(of("blanks")), /It is left out\. \| 99 cards: 1 is missing/); assert.ok(!JSON.stringify(file(lib, of("blanks"))).includes('"fill"'));
@@ -127,15 +127,15 @@ test("what stands in for the cards that don't work yet", () => {
   for (const l of [lib.works, lib.blanks]) for (const n in l) assert.equal(standsIn(n), null, n);
   // nothing missing: no choice, and the same deck whatever is asked for. A commander alone is nothing that could be filled
   const whole = `Commander\n1 ${SAI.commander}\n\nDeck\n99 Island`; for (const fill of FILLS) { const x = build(lib, whole, { fill }); assert.deepEqual([x.fill, missing(x).n, fillers(lib, x).length, slug(x)], [FILL, 0, 0, slug(build(lib, whole))]); }
-  { const x = build(lib, "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n99 Forest", { fill: "blanks" }); assert.deepEqual([x.fill, missing(x).n, missing(x).rest, fillers(lib, x).length], [FILL, 1, 0, 0]); }
+  { const x = build(lib, "Commander\n1 Thelon of Havenwood\n\nDeck\n99 Forest", { fill: "blanks" }); assert.deepEqual([x.fill, missing(x).n, missing(x).rest, fillers(lib, x).length], [FILL, 1, 0, 0]); }
   // a deck without colours gets Wastes; no more than 100 cards for the names that nobody knows
   const w = build(lib, "Commander\n1 Kozilek, Butcher of Truth\n\nDeck\n1 Amonkhet Raceway\n5 Xqzzt the Unprinted\n96 Wastes"); assert.deepEqual(fillers(lib, w).map((s) => [s.name, s.n]), [["Wastes (for Amonkhet Raceway)", 1], ["Cycler (for Xqzzt the Unprinted)", 2]]); assert.match(says(w), /up to 100 cards/);
 });
 test("the choice makes another deck, a deck without the field has the default, and unknown names are kept", () => {
-  const text = "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n1 Amonkhet Raceway\n2 Xqzzt the Unprinted, Unread\n1 Some Name (C21) 5\n40 Forest\n54 Swamp", d = build(lib, text), names = FILLS.map((fill) => slug(build(lib, text, { fill }))); assert.equal(new Set(names).size, 3); assert.equal(slug(d), names[0]);
+  const text = "Commander\n1 Thelon of Havenwood\n\nDeck\n1 Amonkhet Raceway\n2 Xqzzt the Unprinted, Unread\n1 Some Name (C21) 5\n40 Forest\n54 Swamp", d = build(lib, text), names = FILLS.map((fill) => slug(build(lib, text, { fill }))); assert.equal(new Set(names).size, 3); assert.equal(slug(d), names[0]);
   for (const fill of FILLS) { const x = build(lib, text, { fill }), y = build(lib, listed(x), { fill }); assert.equal(slug(y), slug(x)); assert.deepEqual(y.lost, x.lost); assert.equal(JSON.stringify(file(lib, y)), JSON.stringify(file(lib, x))); }
   // as it was kept before there was a choice
-  const old = { name: "x", commander: "Meren of Clan Nel Toth", partner: null, cards: { "Amonkhet Raceway": 1, Forest: 98 } }; assert.equal(slug(old), slug({ ...old, fill: "mix" })); assert.notEqual(slug(old), slug({ ...old, fill: "blanks" }));
+  const old = { name: "x", commander: "Thelon of Havenwood", partner: null, cards: { "Amonkhet Raceway": 1, Forest: 98 } }; assert.equal(slug(old), slug({ ...old, fill: "mix" })); assert.notEqual(slug(old), slug({ ...old, fill: "blanks" }));
   assert.equal(slug({ commander: "Sai, Master Thopterist", cards: { Island: 99 } }), "my2ghuziafmvy");
 });
 test("a commander that doesn't work, or too many cards: no win rate; else how far it may be off", () => {
@@ -165,7 +165,7 @@ test("a commander that doesn't work, or too many cards: no win rate; else how fa
 test("a list may name its bracket", () => { const b = (t) => build(lib, `Name = X\n${t}\n\nCommander\n1 ${SAI.commander}\n\nDeck\n99 Island`); assert.equal(b("Bracket = 4").bracket, 4); assert.equal(b("Bracket: 2").bracket, 2); assert.equal(b("").bracket, 0); assert.equal(b("Bracket = 9").bracket, 0); assert.equal(b("Name = Y\nBracket = 4").bracket, 4); });
 const exe = ["target/release/podsim", "target/quick/podsim"].map((x) => path.join(root, x)).find((x) => fs.existsSync(x));
 if (exe) test("an added deck plays, and the others' games stay the same with it loaded", () => {
-  const d = build(lib, "Commander\n1 Meren of Clan Nel Toth\n\nDeck\n1 Chatterfang, Squirrel General\n1 Academy Manufactor\n1 Explore\n1 Massacre Wurm\n1 Kessig Cagebreakers\n1 Raging Ravine\n1 Amonkhet Raceway\n40 Forest\n52 Swamp"), t = JSON.stringify(file(lib, d, "blanks"));
+  const d = build(lib, "Commander\n1 Thelon of Havenwood\n\nDeck\n1 Chatterfang, Squirrel General\n1 Academy Manufactor\n1 Explore\n1 Massacre Wurm\n1 Kessig Cagebreakers\n1 Raging Ravine\n1 Amonkhet Raceway\n40 Forest\n52 Swamp"), t = JSON.stringify(file(lib, d, "blanks"));
   const ask = (...r) => execFileSync(exe, ["json"], { input: r.map((x) => JSON.stringify(x)).join("\n") + "\n", maxBuffer: 1e9 }).toString().trim().split("\n").map((l) => { const o = JSON.parse(l); if (o.error) throw new Error(o.error); return o; });
   const mix = JSON.stringify(file(lib, d, "mix"));
   const maps = fs.readdirSync(path.join(root, "data/cards")).map((f) => [f, fs.readFileSync(path.join(root, "data/cards", f), "utf8")]), oracle = fs.readFileSync(path.join(root, "data/oracle.json"), "utf8"), decks = ["sai", "wort", "giada", "vren"].map((s) => [s, fs.readFileSync(path.join(root, `data/decks/${s}.json`), "utf8")]);

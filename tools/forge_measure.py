@@ -32,7 +32,7 @@ class Same:
             if len(subs) > 1 and len(w) == len(subs):
                 for x in subs: out.add(x)
                 continue
-            w -= {"any", "permanent"}
+            w -= {"any", "permanent", "foe", "ours"}
             if zone: w -= {"you"}
             if harm: w -= {"opp", "you"}
             if "fighting" in w: out |= {" ".join(sorted(w - {"fighting"} | {x})) for x in ("attacking", "blocking")}; continue

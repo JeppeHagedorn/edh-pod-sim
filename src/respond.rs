@@ -43,7 +43,7 @@ impl Game {
         let Some(s) = self.stack.last().copied() else { return };
         if s.target.is_some() || self.is_human(s.ctrl) { return }
         let d = self.def(s.card);
-        let t = match d.r.equip.as_ref().filter(|q| q.aura.is_some()) {
+        let t = match d.r.equip.as_ref().filter(|q| q.aura.is_some() && !q.grave) {
             Some(q) => self.pick_aura_target(s.ctrl, q, 0).map(|i| self.bf[i].id),
             None if d.types & (INSTANT | SORCERY) != 0 => match self.other_targets(s.ctrl) { None if self.any.ivy => self.trick_aim(&s), t => t.map(|t| t.0) },
             None => None,
@@ -78,12 +78,14 @@ impl Game {
         for (k, &c) in h.iter().enumerate() {
             let d = self.def(c);
             // --- sets
-            if d.cost.x > 0 && !self.only_snatch && !seen.contains(&c) && !(self.pl[p as usize].veiled && d.colors & 6 != 0) { seen.push(c); out.extend(self.counter_xs(q, v, k).into_iter().map(|x| Action::Cast(From::Hand(k), x))); continue }
-            if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
+            if d.cost.x > 0 && (!self.only_snatch || d.r.banishes) && !seen.contains(&c) && !(self.pl[p as usize].veiled && d.colors & 6 != 0) { seen.push(c); out.extend(self.counter_xs(q, v, k).into_iter().map(|x| Action::Cast(From::Hand(k), x))); continue }
+            if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() && !d.r.banishes || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
             seen.push(c);
             if self.legal(q, Action::Cast(From::Hand(k), 0)) && (!d.r.gift_counter || self.first_counter(&d.r, q, v)) { out.push(Action::Cast(From::Hand(k), 0)) }
             if d.r.gift_counter && self.legal(q, Action::Cast(From::Hand(k), 1)) || self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
         }
+        // --- staples
+        if self.any.arms { for a in self.repel_casts(q, v) { if !out.contains(&a) { out.push(a) } } }
         if !self.only_snatch { out.extend(self.counter_abilities(q, v)) }
         out
     }
@@ -104,14 +106,19 @@ impl Game {
             say!(self, "  {} responds:", self.name(q));
             let Action::Cast(From::Hand(h), way) = a else {
                 let (price, by) = (self.price(a), self.source_card(a));
+                self.struck = false;
                 self.act(q, a);
                 if self.over || !self.pl[q as usize].alive { return None }
+                // --- staples
+                if self.casts_engraved(a) && !self.struck { continue }
                 if self.buys_off(p, price, by) { continue }
                 return Some(true)
             };
             let k = self.pl[q as usize].hand[h];
             self.act(q, a);
             if self.over || !self.pl[q as usize].alive { return None }
+            // --- staples (any instant, for Hullbreaker Horror's trigger)
+            if self.any.arms { if self.arms.repelled.is_some() { return Some(true) } if self.only_casts(k) { continue } }
             if !self.fizzled && self.veil_answers(p, k) { continue }
             if !self.fizzled && self.summer_answers(p) { return Some(false) }
             if !self.fizzled && !self.pays_off(q, k, p, way) { return Some(true) }
@@ -390,7 +397,7 @@ impl Game {
         v.into_iter().map(|x| x.1).collect()
     }
     fn flickers(&self, card: CardId) -> bool { self.def(card).r.spell.iter().any(|x| matches!(x, Fx::Flicker { .. })) }
-    fn whisks(&self, card: CardId) -> bool { matches!(self.def(card).r.spell.first(), Some(Fx::SuspendTarget { .. })) || matches!(self.def(card).r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }])) }
+    fn whisks(&self, card: CardId) -> bool { matches!(self.def(card).r.spell.first(), Some(Fx::SuspendTarget { .. } | Fx::Ricochet { .. })) || matches!(self.def(card).r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }])) }
     pub(super) fn exchanges(&self, card: CardId) -> bool { self.def(card).r.before_end && self.def(card).r.spell.iter().any(|x| matches!(x, Fx::MassPolymorph { .. })) }
     /// Does ability `a` of q's permanent s take permanent x of q's off the battlefield, to come back or to hand?
     fn lifts(&self, q: u8, s: u32, a: &Act, x: u32) -> bool {
@@ -404,8 +411,7 @@ impl Game {
             Some(Fx::Blink) => own,
             Some(Fx::Remove { how: How::Bounce, to: Sel::Src }) => own && hand,
             Some(Fx::BounceOwn { f }) => !own && hand && self.fits(f, &self.view(i), q, s),
-            // (mapped as an opponent's, for the pilot's sake)
-            Some(Fx::Remove { how: How::Bounce, to: Sel::Target(f) }) => !own && hand && a.sac && self.targetable(i, q) && self.fits(&self.allowed(f, self.bf[self.idx(s).unwrap()].card), &self.view(i), q, s),
+            Some(Fx::Remove { how: How::Bounce, to: Sel::Target(f) }) => !own && hand && a.sac && self.targetable(i, q) && self.fits(f, &self.view(i), q, s),
             _ => false,
         }
     }
@@ -441,6 +447,8 @@ impl Game {
         if ids.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0)) {
             out.extend((0..h.len()).filter(|&k| self.exchanges(h[k])).map(|k| Action::Cast(From::Hand(k), 0)).filter(|&a| self.legal(q, a)));
         }
+        // rather gone than somebody else's
+        if let (true, &[id]) = (self.for_good, ids) { out.extend(self.deniers(q, id)) }
         // --- hermes
         if self.any.mirror { out.extend(self.mirror_ready(q).map(|x| x.0)) }
         if let ([id], false, true) = (ids, self.sweep, self.any.wear) { out.extend(self.sheltered(*id, true).map(|x| x.0)) }
@@ -471,6 +479,8 @@ impl Game {
     }
     /// What the pilot does: a sacrifice or an ability if that gains something, else the first thing that saves the best of them.
     fn best_rescue(&self, q: u8, ids: &[u32], acts: &[Action], kill: Option<&dyn Fn(&mut Game)>) -> Action {
+        // --- staples
+        if self.any.staples { if let Some(a) = self.guard_pick(q, ids, kill).filter(|a| acts.contains(a)) { return a } }
         let uses: Vec<Action> = acts.iter().copied().filter(|&a| self.is_last_use(a)).collect();
         if let Some(a) = kill.filter(|_| !uses.is_empty()).and_then(|k| self.last_use(q, ids, k, uses)) { return a }
         // (Perch Protection: only against many)
@@ -499,6 +509,7 @@ impl Game {
                     (None, Some(how)) => self.mirror_answer(q, &|g| if let Some(i) = g.idx(best) { g.go(i, how) }).is_some(),
                     _ => false,
                 },
+                Action::Cast(..) if self.for_good && kill.is_some_and(|k| self.denial(q, best, k) == Some(a)) => true,
                 Action::Cast(..) => ids.iter().any(|&x| self.worth_rebound(q, x, a)),
                 // (from a sweeper only the best is worth it, as for the pilot)
                 Action::Ability(id, k, _) if self.sweep => value >= 5.0 && self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| self.lifts(q, id, a, best)),
@@ -518,6 +529,8 @@ impl Game {
     }
     fn rescue_with(&mut self, q: u8, a: Action, ids: &[u32], best: u32) {
         match a {
+            // --- staples
+            _ if self.any.staples && self.rescuers(q).contains(&a) => { say!(self, "  {} responds:", self.name(q)); self.guard_act(q, a, best) }
             Action::Protect(..) => self.act(q, a),
             Action::Cast(From::Hand(k), 1) if self.def(self.pl[q as usize].hand[k]).r.spell.iter().any(|x| matches!(x, Fx::Perch)) => { say!(self, "  {} responds:", self.name(q)); self.act(q, a) }
             Action::Cast(From::Hand(k), _) if self.flickers(self.pl[q as usize].hand[k]) => if self.sweep { self.aside(q, k, ids) } else { self.flick_out(q, k, best); },
@@ -527,8 +540,11 @@ impl Game {
                 if let Some(i) = i { let id = self.bf[i].id; self.whisk(q, k, id) }
             }
             Action::Cast(From::Hand(k), _) if self.exchanges(self.pl[q as usize].hand[k]) => { say!(self, "  {} responds:", self.name(q)); self.act(q, a) }
+            // --- staples
+            Action::Cast(From::Hand(k), _) if matches!(self.def(self.pl[q as usize].hand[k]).r.spell.first(), Some(Fx::Shelter { .. })) => { self.shelter(best, true); }
             // --- hermes
             Action::Cast(..) if self.mirrors(q, a) => { say!(self, "  {} responds:", self.name(q)); self.mirror_at(q, a, None) }
+            Action::Cast(..) if self.for_good && self.deniers(q, best).contains(&a) => { say!(self, "  {} responds:", self.name(q)); self.deny(q, best, a) }
             Action::Cast(..) => {
                 // the one that comes back
                 let of: Vec<usize> = ids.iter().filter_map(|&x| self.idx(x)).filter(|&i| self.bf[i].types & CREATURE != 0 && !self.def(self.bf[i].card).token).collect();

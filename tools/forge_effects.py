@@ -371,10 +371,16 @@ class Effects:
         raise Refuse("counters", q.line)
 
     # ---- who and what
+    def anybodys(self, v):
+        """Some scripts aim only at your own what the card aims at anybody's (Dueling Coach, Konstrari Charm): the card's text decides."""
+        text = re.sub(r"\([^)]*\)", "", self.head.get("Oracle", "").replace("\\n", ". "))
+        if "YouCtrl" not in v or not re.search(r"\btarget\b", text, re.I) or re.search(r"\btarget\b[^.]*\b(you (control|own)|your)\b", text, re.I): return v
+        return ",".join(re.sub(r"\.$", "", re.sub(r"\+?\bYouCtrl\b\+?", lambda m: "+" if m[0].startswith("+") and m[0].endswith("+") else "", x)) for x in v.split(","))
     def target(self, p, each=False):
         v = p.take("ValidTgts")
         if not each and "TargetsForEachPlayer" in p: raise Refuse("number of targets", "one for each player")
         if v is None: return None
+        if p.get("Origin", "Battlefield") == "Battlefield": v = self.anybodys(v)
         lo, hi = p.take("TargetMin") or "1", p.take("TargetMax") or "1"
         if hi == "OneEach" and p.get("TargetsForEachPlayer") == "True" and self.svars.get(hi) == "PlayerCountOpponents$Amount" and lo in ("0", "OneEach") and re.fullmatch(r"\w+(\.[\w+]+)?", v) and re.search(r"\b(OppCtrl|YouDontCtrl)\b", v):
             p.take("TargetsForEachPlayer")

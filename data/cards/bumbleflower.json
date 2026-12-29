@@ -12,7 +12,7 @@
 "Baird, Steward of Argive": {"attack_tax": 1},
 "Bloodroot Apothecary": {"toxic": 2, "trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Treasure"}, {"do": "target_player", "opp": true, "fx": [{"do": "token", "name": "Treasure", "who": "that_player"}]}]}, {"on": "sacrificed", "f": "token noncreature", "if": "not that_is_you", "do": [{"do": "poison", "n": 2, "who": "that_player"}]}]},
 "Body of Knowledge": {"trig": [{"on": "damaged", "f": "this", "do": [{"do": "draw", "n": "amount"}]}], "no_max_hand": true, "pt": "hand"},
-"Broken Wings": {"spell": [{"do": "remove", "how": "destroy", "to": "artifact | enchantment | creature flying"}]},
+"Broken Wings": {"needs": "#artifact foe | enchantment foe | creature foe flying >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "artifact | enchantment | creature flying"}], "play": "aimed at its own permanents only when they are borrowed or a burden"},
 "Chasm Skulker": {"trig": [{"on": "draw", "if": "that_is_you", "do": [{"do": "counters"}]}, {"on": "die_self", "do": [{"do": "token", "name": "Squid 1/1", "n": "src.counters"}]}]},
 "Coiling Oracle": {"trig": [{"on": "enter_self", "do": [{"do": "sight", "n": 1, "f": "land", "take": 99, "to": "battlefield", "rest": "hand"}]}]},
 "Communal Brewing": {"trig": [{"on": "enter_self", "do": [{"do": "each_opp", "fx": [{"do": "may", "fx": [{"do": "draw", "who": "that_player"}, {"do": "charge"}]}]}, {"do": "charge"}]}], "enter_with": {"f": "creature cast", "n": "charge"}, "value": 3.5, "note": "the creature enters with the counters that are on this then, not as many as there were when its trigger resolved"},

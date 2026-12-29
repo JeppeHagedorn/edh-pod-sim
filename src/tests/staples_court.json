@@ -1,0 +1,726 @@
+{
+ "name": "Commanders with rules of their own",
+ "commander": "Kenrith, the Returned King",
+ "tribe": "Elf",
+ "identity": "WUBRG",
+ "cards": {
+  "K'rrik, Son of Yawgmoth": 1,
+  "Sephiroth, Fabled SOLDIER": 1,
+  "Shorikai, Genesis Engine": 1,
+  "Yuriko, the Tiger's Shadow": 1,
+  "Kefka, Court Mage": 1,
+  "Wilhelt, the Rotcleaver": 1,
+  "Baylen, the Haymaker": 1,
+  "Ygra, Eater of All": 1,
+  "Toph, the First Metalbender": 1,
+  "Kenrith, the Returned King": 1,
+  "Sauron, the Dark Lord": 1,
+  "Hearthhull, the Worldseed": 1,
+  "Hashaton, Scarab's Fist": 1,
+  "Tidus, Yuna's Guardian": 1,
+  "Fire Lord Azula": 1,
+  "Alela, Cunning Conqueror": 1,
+  "The Wise Mothman": 1,
+  "Cloud, Ex-SOLDIER": 1,
+  "Norman Osborn": 1,
+  "Captain N'ghathrod": 1,
+  "Terra, Magical Adept": 1,
+  "Witherbloom, the Balancer": 1,
+  "Ashling, the Limitless": 1,
+  "Ragost, Deft Gastronaut": 1,
+  "Maralen, Fae Ascendant": 1,
+  "Tom Bombadil": 1,
+  "Jace, Multiverse Architect": 1,
+  "Mr. House, President and CEO": 1,
+  "Avatar Aang": 1,
+  "Jin Sakai, Ghost of Tsushima": 1,
+  "Henzie \"Toolbox\" Torre": 1,
+  "Frodo, Adventurous Hobbit": 1,
+  "Sam, Loyal Attendant": 1,
+  "Ponder": 1,
+  "Craw Wurm": 1,
+  "Llanowar Elves": 1,
+  "Sol Ring": 1,
+  "Mind Stone": 1,
+  "Counterspell": 1,
+  "Lightning Bolt": 1,
+  "Serra Angel": 1,
+  "Ornithopter": 1,
+  "Swords to Plowshares": 1,
+  "Murder": 1,
+  "Forest": 1,
+  "Island": 1,
+  "Swamp": 1,
+  "Mountain": 1,
+  "Plains": 1,
+  "Goblin Instigator": 1,
+  "Mulldrifter": 1,
+  "Jace Beleren": 1,
+  "Wrath of God": 1,
+  "Blood Artist": 1,
+  "Divination": 1,
+  "Opt": 1,
+  "Night's Whisper": 1,
+  "Phyrexian Arena": 1,
+  "Glorious Anthem": 1,
+  "History of Benalia": 1,
+  "The Eldest Reborn": 1,
+  "Bonesplitter": 1,
+  "Diregraf Ghoul": 1,
+  "Phantom Ninja": 1,
+  "Stitcher's Supplier": 1,
+  "Faithless Looting": 1,
+  "Glory Seeker": 1,
+  "Walking Corpse": 1,
+  "Air Elemental": 1,
+  "Rampaging Baloths": 1,
+  "Contentious Plan": 1,
+  "Evolving Wilds": 1,
+  "Hill Giant": 1,
+  "Mind Rot": 1,
+  "Vampire Nighthawk": 1,
+  "Tome Scour": 1,
+  "Abyssal Horror": 1,
+  "Lightning Greaves": 1,
+  "Raise the Alarm": 1,
+  "Dragon Fodder": 1,
+  "Colossal Dreadmaw": 1,
+  "Elvish Visionary": 1,
+  "Faerie Miscreant": 1,
+  "Skyshroud Falcon": 1,
+  "Memnite": 1,
+  "Hardened Scales": 1,
+  "Cathartic Reunion": 1,
+  "Krosan Tusker": 1,
+  "Harmonize": 1,
+  "Angel's Mercy": 1,
+  "Giant Growth": 1,
+  "Dread Return": 1,
+  "Spined Wurm": 1,
+  "Snapping Gnarlid": 1
+ },
+ "with": {
+  "oracle": {
+   "Craw Wurm": {
+    "cost": "{4}{G}{G}",
+    "type": "Creature — Wurm",
+    "text": "",
+    "power": "6",
+    "toughness": "4"
+   },
+   "Serra Angel": {
+    "cost": "{3}{W}{W}",
+    "type": "Creature — Angel",
+    "text": "Flying, vigilance",
+    "power": "4",
+    "toughness": "4"
+   },
+   "Ornithopter": {
+    "cost": "{0}",
+    "type": "Artifact Creature — Thopter",
+    "text": "Flying",
+    "power": "0",
+    "toughness": "2"
+   },
+   "Murder": {
+    "cost": "{1}{B}{B}",
+    "type": "Instant",
+    "text": "Destroy target creature."
+   },
+   "Goblin Instigator": {
+    "cost": "{1}{R}",
+    "type": "Creature — Goblin Rogue",
+    "text": "When Goblin Instigator enters, create a 1/1 red Goblin creature token.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Mulldrifter": {
+    "cost": "{4}{U}",
+    "type": "Creature — Elemental",
+    "text": "Flying\nWhen Mulldrifter enters, draw two cards.\nEvoke {2}{U} (You may cast this spell for its evoke cost. If you do, it's sacrificed when it enters.)",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Jace Beleren": {
+    "cost": "{1}{U}{U}",
+    "type": "Legendary Planeswalker — Jace",
+    "text": "[+2]: Each player draws a card.\n[-1]: Target player draws a card.\n[-10]: Target player mills twenty cards."
+   },
+   "Divination": {
+    "cost": "{2}{U}",
+    "type": "Sorcery",
+    "text": "Draw two cards."
+   },
+   "Glorious Anthem": {
+    "cost": "{1}{W}{W}",
+    "type": "Enchantment",
+    "text": "Creatures you control get +1/+1."
+   },
+   "History of Benalia": {
+    "cost": "{1}{W}{W}",
+    "type": "Enchantment — Saga",
+    "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI, II — Create a 2/2 white Knight creature token with vigilance.\nIII — Knights you control get +2/+1 until end of turn."
+   },
+   "The Eldest Reborn": {
+    "cost": "{4}{B}",
+    "type": "Enchantment — Saga",
+    "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Each opponent sacrifices a creature or planeswalker.\nII — Each opponent discards a card.\nIII — Put target creature or planeswalker card from a graveyard onto the battlefield under your control."
+   },
+   "Bonesplitter": {
+    "cost": "{1}",
+    "type": "Artifact — Equipment",
+    "text": "Equipped creature gets +2/+0.\nEquip {1}"
+   },
+   "Diregraf Ghoul": {
+    "cost": "{B}",
+    "type": "Creature — Zombie",
+    "text": "Diregraf Ghoul enters tapped.",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Phantom Ninja": {
+    "cost": "{1}{U}{U}",
+    "type": "Creature — Illusion Ninja",
+    "text": "Phantom Ninja can't be blocked.",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Stitcher's Supplier": {
+    "cost": "{B}",
+    "type": "Creature — Zombie",
+    "text": "When Stitcher's Supplier enters or dies, mill three cards.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Glory Seeker": {
+    "cost": "{1}{W}",
+    "type": "Creature — Human Soldier",
+    "text": "",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Walking Corpse": {
+    "cost": "{1}{B}",
+    "type": "Creature — Zombie",
+    "text": "",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Air Elemental": {
+    "cost": "{3}{U}{U}",
+    "type": "Creature — Elemental",
+    "text": "Flying",
+    "power": "4",
+    "toughness": "4"
+   },
+   "Contentious Plan": {
+    "cost": "{1}{U}",
+    "type": "Sorcery",
+    "text": "Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)\nDraw a card."
+   },
+   "Hill Giant": {
+    "cost": "{3}{R}",
+    "type": "Creature — Giant",
+    "text": "",
+    "power": "3",
+    "toughness": "3"
+   },
+   "Mind Rot": {
+    "cost": "{2}{B}",
+    "type": "Sorcery",
+    "text": "Target player discards two cards."
+   },
+   "Vampire Nighthawk": {
+    "cost": "{1}{B}{B}",
+    "type": "Creature — Vampire Shaman",
+    "text": "Flying, deathtouch, lifelink",
+    "power": "2",
+    "toughness": "3"
+   },
+   "Tome Scour": {
+    "cost": "{U}",
+    "type": "Sorcery",
+    "text": "Target player mills five cards."
+   },
+   "Abyssal Horror": {
+    "cost": "{4}{B}{B}",
+    "type": "Creature — Horror",
+    "text": "Flying\nWhen Abyssal Horror enters, target player discards two cards.",
+    "power": "2",
+    "toughness": "2"
+   },
+   "Raise the Alarm": {
+    "cost": "{1}{W}",
+    "type": "Instant",
+    "text": "Create two 1/1 white Soldier creature tokens."
+   },
+   "Dragon Fodder": {
+    "cost": "{1}{R}",
+    "type": "Sorcery",
+    "text": "Create two 1/1 red Goblin creature tokens."
+   },
+   "Colossal Dreadmaw": {
+    "cost": "{4}{G}{G}",
+    "type": "Creature — Dinosaur",
+    "text": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)",
+    "power": "6",
+    "toughness": "6"
+   },
+   "Elvish Visionary": {
+    "cost": "{1}{G}",
+    "type": "Creature — Elf Shaman",
+    "text": "When Elvish Visionary enters, draw a card.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Faerie Miscreant": {
+    "cost": "{U}",
+    "type": "Creature — Faerie Rogue",
+    "text": "Flying\nWhen Faerie Miscreant enters, if you control another creature named Faerie Miscreant, draw a card.",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Skyshroud Falcon": {
+    "cost": "{1}{W}",
+    "type": "Creature — Bird",
+    "text": "Flying, vigilance",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Memnite": {
+    "cost": "{0}",
+    "type": "Artifact Creature — Construct",
+    "text": "",
+    "power": "1",
+    "toughness": "1"
+   },
+   "Hardened Scales": {
+    "cost": "{G}",
+    "type": "Enchantment",
+    "text": "If one or more +1/+1 counters would be put on a creature you control, that many plus one +1/+1 counters are put on it instead."
+   },
+   "Cathartic Reunion": {
+    "cost": "{1}{R}",
+    "type": "Sorcery",
+    "text": "As an additional cost to cast this spell, discard two cards.\nDraw three cards."
+   },
+   "Krosan Tusker": {
+    "cost": "{5}{G}{G}",
+    "type": "Creature — Boar Beast",
+    "text": "Cycling {2}{G} ({2}{G}, Discard this card: Draw a card.)\nWhen you cycle Krosan Tusker, you may search your library for a basic land card, reveal that card, put it into your hand, then shuffle. (Do this before you draw.)",
+    "power": "6",
+    "toughness": "5"
+   },
+   "Angel's Mercy": {
+    "cost": "{2}{W}{W}",
+    "type": "Instant",
+    "text": "You gain 7 life."
+   },
+   "Dread Return": {
+    "cost": "{2}{B}{B}",
+    "type": "Sorcery",
+    "text": "Return target creature card from your graveyard to the battlefield.\nFlashback—Sacrifice three creatures. (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+   },
+   "Spined Wurm": {
+    "cost": "{4}{G}",
+    "type": "Creature — Wurm",
+    "text": "",
+    "power": "5",
+    "toughness": "4"
+   },
+   "Snapping Gnarlid": {
+    "cost": "{1}{G}",
+    "type": "Creature — Beast",
+    "text": "Landfall — Whenever a land you control enters, Snapping Gnarlid gets +1/+1 until end of turn.",
+    "power": "2",
+    "toughness": "2"
+   }
+  },
+  "tokens": {
+   "Knight 2/2 vigilance": {
+    "type": "Creature — Knight",
+    "pt": [
+     2,
+     2
+    ],
+    "colors": "W",
+    "kw": "vigilance"
+   }
+  },
+  "cards": {
+   "Murder": {
+    "spell": [
+     {
+      "do": "remove",
+      "how": "destroy",
+      "to": "creature"
+     }
+    ]
+   },
+   "Goblin Instigator": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "token",
+        "name": "Goblin 1/1"
+       }
+      ]
+     }
+    ]
+   },
+   "Mulldrifter": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "if": "x >= 1",
+      "do": [
+       {
+        "do": "remove",
+        "how": "sacrifice",
+        "to": "self"
+       }
+      ]
+     },
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "draw",
+        "n": 2
+       }
+      ]
+     }
+    ],
+    "other": {
+     "name": "evoke",
+     "cost": "{2}{U}"
+    }
+   },
+   "Jace Beleren": {
+    "act": [
+     {
+      "loyalty": 2,
+      "do": [
+       {
+        "do": "draw",
+        "who": "players"
+       }
+      ]
+     },
+     {
+      "loyalty": -1,
+      "do": [
+       {
+        "do": "target_player",
+        "fx": [
+         {
+          "do": "draw",
+          "who": "that_player"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "loyalty": -10,
+      "do": [
+       {
+        "do": "target_player",
+        "fx": [
+         {
+          "do": "mill",
+          "n": 20,
+          "who": "that_player"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "loyalty": 3,
+    "value": 6.0
+   },
+   "Divination": {
+    "spell": [
+     {
+      "do": "draw",
+      "n": 2
+     }
+    ],
+    "value": 1.0
+   },
+   "Glorious Anthem": {
+    "stat": [
+     {
+      "f": "creature you",
+      "p": 1,
+      "t": 1
+     }
+    ],
+    "value": 3.0
+   },
+   "History of Benalia": {
+    "chapters": [
+     [
+      {
+       "do": "token",
+       "name": "Knight 2/2 vigilance"
+      }
+     ],
+     [
+      {
+       "do": "token",
+       "name": "Knight 2/2 vigilance"
+      }
+     ],
+     [
+      {
+       "do": "pump",
+       "p": 2,
+       "t": 1,
+       "to": "each Knight you"
+      }
+     ]
+    ],
+    "in_order": true
+   },
+   "The Eldest Reborn": {
+    "chapters": [
+     [
+      {
+       "do": "sacrifice",
+       "f": "creature | planeswalker",
+       "who": "opps"
+      }
+     ],
+     [
+      {
+       "do": "discard",
+       "who": "opps"
+      }
+     ],
+     [
+      {
+       "do": "revive",
+       "f": "creature | planeswalker",
+       "whose": "players"
+      }
+     ]
+    ],
+    "in_order": true
+   },
+   "Bonesplitter": {
+    "equip": {
+     "cost": "{1}",
+     "p": 2
+    }
+   },
+   "Diregraf Ghoul": {
+    "tapped": true
+   },
+   "Phantom Ninja": {
+    "kw": "unblockable"
+   },
+   "Stitcher's Supplier": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "mill",
+        "n": 3
+       }
+      ]
+     },
+     {
+      "on": "die_self",
+      "do": [
+       {
+        "do": "mill",
+        "n": 3
+       }
+      ]
+     }
+    ]
+   },
+   "Contentious Plan": {
+    "spell": [
+     {
+      "do": "proliferate"
+     },
+     {
+      "do": "draw"
+     }
+    ]
+   },
+   "Mind Rot": {
+    "spell": [
+     {
+      "do": "target_player",
+      "fx": [
+       {
+        "do": "discard",
+        "n": 2,
+        "who": "that_player"
+       }
+      ]
+     }
+    ]
+   },
+   "Tome Scour": {
+    "spell": [
+     {
+      "do": "target_player",
+      "fx": [
+       {
+        "do": "mill",
+        "n": 5,
+        "who": "that_player"
+       }
+      ]
+     }
+    ]
+   },
+   "Abyssal Horror": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "target_player",
+        "fx": [
+         {
+          "do": "discard",
+          "n": 2,
+          "who": "that_player"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "Raise the Alarm": {
+    "spell": [
+     {
+      "do": "token",
+      "name": "Soldier 1/1",
+      "n": 2
+     }
+    ]
+   },
+   "Dragon Fodder": {
+    "spell": [
+     {
+      "do": "token",
+      "name": "Goblin 1/1",
+      "n": 2
+     }
+    ]
+   },
+   "Elvish Visionary": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "do": [
+       {
+        "do": "draw"
+       }
+      ]
+     }
+    ]
+   },
+   "Faerie Miscreant": {
+    "trig": [
+     {
+      "on": "enter_self",
+      "if": "#creature you other named:Faerie~Miscreant >= 1",
+      "do": [
+       {
+        "do": "draw"
+       }
+      ]
+     }
+    ]
+   },
+   "Hardened Scales": {
+    "growth": [
+     {
+      "f": "creature you",
+      "plus": 1
+     }
+    ],
+    "value": 3.0
+   },
+   "Cathartic Reunion": {
+    "spell": [
+     {
+      "do": "draw",
+      "n": 3
+     }
+    ],
+    "discard_cost": 2,
+    "value": 1.0
+   },
+   "Krosan Tusker": {
+    "cycle": "{2}{G}",
+    "cycle_do": [
+     {
+      "do": "may",
+      "fx": [
+       {
+        "do": "search",
+        "f": "land basic",
+        "to": "hand"
+       }
+      ]
+     },
+     {
+      "do": "draw"
+     }
+    ]
+   },
+   "Angel's Mercy": {
+    "spell": [
+     {
+      "do": "life",
+      "n": 7
+     }
+    ]
+   },
+   "Dread Return": {
+    "spell": [
+     {
+      "do": "raise",
+      "f": "creature",
+      "to": "battlefield"
+     }
+    ],
+    "flash_price": {
+     "sac": {
+      "f": "creature",
+      "n": 3
+     }
+    },
+    "flashback": "{0}"
+   },
+   "Snapping Gnarlid": {
+    "trig": [
+     {
+      "on": "enter",
+      "f": "land you",
+      "do": [
+       {
+        "do": "pump",
+        "p": 1,
+        "t": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

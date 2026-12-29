@@ -190,6 +190,8 @@ impl Game {
         let (card, also) = (self.bf[i].card, self.bf[i].also);
         let size = pt.or(self.bf[i].imprint.filter(|_| self.def(card).token || self.bf[i].copy).map(|x| x.0));
         for _ in 0..n.min(60) {
+            // --- staples
+            if self.swarms(me, card) { break }
             say!(self, "    {} gets a copy of {}", self.name(me), self.def(card).name);
             (self.token_copy, self.token_pt) = (Some(until), size);
             let new = self.next_id;
@@ -220,10 +222,10 @@ impl Game {
             }
             Fx::Hold { f, may, shield } => {
                 let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
-                let best = |g: &Game| { let w = g.weights(me); of(g).into_iter().filter(|&i| g.bf[i].ctrl != me).max_by(|&a, &b| { let v = |i: usize| (1.0 + w[g.bf[i].ctrl as usize]) * g.perm_value(i); v(a).total_cmp(&v(b)) }) };
+                let best = |g: &Game| { let w = g.weights(me); of(g).into_iter().filter(|&i| g.worth_keeping(i, me)).max_by(|&a, &b| { let v = |i: usize| (1.0 + w[g.side(i) as usize]) * g.perm_value(i); v(a).total_cmp(&v(b)) }) };
                 let given = self.force.take_if(|t| *t & PLAYER == 0).and_then(|t| self.idx(t));
                 let Some(i) = given.or_else(|| self.choose_perm(me, "Gain control of which #?", about, *may, of, best)) else { self.pl[me as usize].no_target = true; return };
-                if self.bf[i].ctrl == me && !*shield { return }
+                if self.side(i) == me && !*shield { return }
                 let Some(i) = self.aim_theft(i, me, false) else { self.pl[me as usize].no_target = true; return };
                 if *shield { self.bf[i].shields += 1 }
                 // (it is only controlled while the source is there and still its controller's)
@@ -269,12 +271,15 @@ impl Game {
                 let all = self.by_turn((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect());
                 for q in all { if w[q as usize] > 0 { say!(self, "    {} draws {}", self.name(q), w[q as usize]); self.draw(q, w[q as usize]) } }
             }
-            Fx::CopyOf { of, n, pt, common, haste, attacking, until, twice, may } => {
+            Fx::CopyOf { lore, of, n, pt, common, haste, attacking, until, twice, may } => {
                 let n = self.num(n, c);
                 let to = attacking.then_some(c.that);
                 let go = |g: &mut Game, id: u32| {
                     let k = if twice.as_ref().zip(g.idx(id)).is_some_and(|(f, i)| g.fits_at(f, i, me, c.src.id)) { 2 } else { 1 };
+                    let new = g.next_id;
                     g.copies(id, me, k * n, *pt, *common, *haste, to, *until);
+                    // --- staples
+                    if *lore > 0 { g.more_lore(new, *lore) }
                 };
                 let ids = match of {
                     Sel::Target(f) => {
@@ -286,14 +291,14 @@ impl Game {
                         let k = self.ask_by(me, "Copy which #?", about, m, |_, k| or_none(all.get(k).map(|x| Pick::Perm(x.2))), |g| g.try_fight(me, m, |g, k| if let Some(x) = all.get(k) { go(g, x.2) }));
                         all.get(k).map(|x| x.2).into_iter().collect()
                     }
-                    s => self.sel_perms(s, c),
+                    s => self.sel_perms(None, s, c),
                 };
                 for id in ids { go(self, id) }
             }
             Fx::Halves => {
                 let v = c.it;
-                // (not if it is still there, or went elsewhere than into a graveyard)
-                if self.idx(v.id).is_some() || !v.token && !self.parts(v.real).iter().any(|c| self.pl.iter().any(|q| q.gy.contains(c))) || self.done == 0 { return }
+                // (not if it is still there, or was exiled instead)
+                if self.idx(v.id).is_some() || self.slain == 0 { return }
                 let half = |n: i32| (n + 1).div_euclid(2);
                 for _ in 0..2 {
                     say!(self, "    {} gets half of {}", self.name(v.ctrl), self.def(v.card).name);
@@ -338,7 +343,7 @@ impl Game {
                 let person = self.is_human(me);
                 // nothing, everything, or what kills something
                 let mut of: Vec<i32> = if person { (0..=n as i32).collect() } else {
-                    [0, n as i32].into_iter().chain(self.bf.iter().filter(|m| m.ctrl != me && m.types & CREATURE != 0).map(|m| m.t - m.dmg).filter(|k| (1..n as i32).contains(k))).collect()
+                    [0, n as i32].into_iter().chain((0..self.bf.len()).filter(|&i| self.unwanted(i, me) && self.bf[i].types & CREATURE != 0).map(|i| self.bf[i].t - self.bf[i].dmg).filter(|k| (1..n as i32).contains(k))).collect()
                 };
                 of.sort();
                 of.dedup();
@@ -386,7 +391,7 @@ impl Game {
                 self.gain(me, n);
                 for q in all { self.draw(q, 1) }
             }
-            Fx::Loyal { n, f } => { let n = self.num(n, c); for id in self.each(f, c) { if let Some(i) = self.idx(id) { if self.bf[i].types & PLANESWALKER != 0 { self.bf[i].charge += n } } } }
+            Fx::Loyal { n, f } => { let n = self.num(n, c); for id in self.each(f, c) { if let Some(i) = self.idx(id) { if self.bf[i].types & PLANESWALKER != 0 { self.bf[i].charge += n * self.swelled(i, false) } } } }
             Fx::KeepCard => {
                 let Some(i) = self.idx(c.src.id) else { return };
                 let mut all: Vec<(u8, CardId)> = (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).flat_map(|q| self.pl[q as usize].gy.iter().map(move |&k| (q, k))).collect();

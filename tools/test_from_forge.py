@@ -25,6 +25,16 @@ SCRIPTS = {
     "Test Sword": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:3\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip {3}",
     "Test Dies": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Draw | NumCards$ 1\nOracle:When this creature dies, draw a card.",
     "Test Kicker": "ManaCost:1 U\nTypes:Sorcery\nK:Kicker:2\nA:SP$ Draw | NumCards$ 1 | SubAbility$ S\nSVar:S:DB$ GainLife | LifeAmount$ 4 | Condition$ Kicked\nOracle:Kicker {2}\\nDraw a card. If this spell was kicked, you gain 4 life.",
+    # cards played from the library and the graveyard
+    "Test Trail": "ManaCost:3\nTypes:Artifact\nS:Mode$ Continuous | Affected$ Land.YouOwn | MayPlay$ True | AffectedZone$ Graveyard\nOracle:You may play lands from your graveyard.",
+    "Test Seer": "ManaCost:2 G\nTypes:Creature Elf\nPT:2/2\nS:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl | AffectedZone$ Library | MayLookAt$ You\n"
+                 "S:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl,Creature.TopLibrary+nonLand+YouCtrl | AffectedZone$ Library | MayPlay$ True\n"
+                 "S:Mode$ Continuous | Affected$ Creature.nonLand+YouCtrl | Condition$ PlayerTurn | MayPlay$ True | MayPlayLimit$ 1 | EffectZone$ Battlefield | AffectedZone$ Graveyard\n"
+                 "Oracle:You may look at the top card of your library any time.\\nYou may play lands and cast spells from the top of your library.\\nOnce during each of your turns, you may cast a creature spell from your graveyard.",
+    "Test Onlooker": "ManaCost:2 G\nTypes:Creature Elf\nPT:2/2\nS:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl | AffectedZone$ Library | MayLookAt$ You\nOracle:You may look at the top card of your library any time.",
+    "Test Forester": "ManaCost:2 G\nTypes:Creature Elf\nPT:2/2\nS:Mode$ Continuous | Affected$ Forest.YouOwn | MayPlay$ True | AffectedZone$ Graveyard\nOracle:You may play Forests from your graveyard.",
+    "Test Digger": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nK:Dredge:3\nOracle:Dredge 3",
+    "Test Chant": "ManaCost:1 G\nTypes:Sorcery\nK:Harmonize:X G G\nA:SP$ Draw | NumCards$ 1\nOracle:Draw a card.\\nHarmonize {X}{G}{G}",
     # wrong once: what two people who checked the converter found, and what was found while repairing it
     "Test Twice Paid": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nA:AB$ Draw | Cost$ Sac<1/Artifact> Sac<1/Creature> | NumCards$ 1\nOracle:Sacrifice an artifact and a creature: Draw a card.",
     "Test Rile": "ManaCost:R\nTypes:Sorcery\nA:SP$ DealDamage | ValidTgts$ Creature.YouCtrl | NumDmg$ 1\nOracle:1 damage to target creature you control.",
@@ -38,6 +48,14 @@ SCRIPTS = {
     "Test Fed By Its Cost": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nA:AB$ ChangeZone | Cost$ 1 Sac<1/Creature> | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Creature.YouOwn\n"
                             "Oracle:{1}, Sacrifice a creature: Return target creature card from your graveyard to your hand.",
     "Test Fliers": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Creature.withFlying+YouCtrl | AddPower$ 1\nOracle:Creatures you control with flying get +1/+0.",
+    "Test Double": "ManaCost:3 U\nTypes:Creature Shapeshifter\nPT:0/0\nK:ETBReplacement:Copy:DBCopy:Optional\nSVar:DBCopy:DB$ Clone | Choices$ Creature.Other,Artifact.Other | AddTypes$ Artifact | AddKeywords$ Haste | NonLegendary$ True\nOracle:Enter as a copy.",
+    "Test Mirror": "ManaCost:3 U\nTypes:Creature Shapeshifter\nPT:0/0\nK:ETBReplacement:Copy:DBCopy:Optional\nSVar:DBCopy:DB$ Clone | Choices$ Creature.Other | AddTriggers$ Trig\nOracle:Enter as a copy with a trigger.",
+    "Test March": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ CanAttackDefender | ValidCard$ Creature.YouCtrl\nOracle:Creatures you control can attack as though they didn't have defender.",
+    "Test Fury": "ManaCost:3 R\nTypes:Sorcery\nA:SP$ UntapAll | ValidCards$ Creature.YouCtrl | SubAbility$ DBAddCombat\nSVar:DBAddCombat:DB$ AddPhase | ExtraPhase$ Combat | FollowedBy$ Main2 | ConditionPhases$ Main1,Main2\nOracle:Untap your creatures, another combat.",
+    "Test Moat": "ManaCost:3 W\nTypes:Enchantment\nS:Mode$ CantAttackUnless | ValidCard$ Creature | Target$ You | Cost$ X\nSVar:X:Count$Valid Enchantment.YouCtrl\nOracle:Creatures can't attack you unless their controller pays X.",
+    "Test Fire Ninja": "ManaCost:2 R\nTypes:Creature Ninja\nPT:2/2\nK:Firebending:2\nK:Commander ninjutsu:U B\nK:Ward:Sac<1/Artifact.Legendary;Creature.Legendary/legendary artifact or legendary creature>\nOracle:Firebending 2, commander ninjutsu, ward.",
+    "Test Fallout": "ManaCost:2 B\nTypes:Creature Mutant\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigRad\nSVar:TrigRad:DB$ Radiation | ValidTgts$ Player | Num$ 2\nT:Mode$ MilledAll | ValidPlayer$ Player | ValidCard$ Card.nonLand | TriggerZones$ Battlefield | Execute$ TrigDraw\nSVar:TrigDraw:DB$ Draw\nOracle:Rad counters.",
+    "Test Pricey Ward": "ManaCost:2 B\nTypes:Creature Mutant\nPT:2/2\nK:Ward:Sac<2/Permanent>\nOracle:Ward: sacrifice two permanents.",
     "Test Walls": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Creature.withDefender+YouCtrl | AddToughness$ 1\nOracle:Creatures you control with defender get +0/+1.",
     "Test Stun": "ManaCost:1 U\nTypes:Sorcery\nA:SP$ PutCounter | ValidTgts$ Creature | CounterType$ STUN | CounterNum$ 1\nOracle:Put a stun counter on target creature.",
     "Test Chains": "ManaCost:1 W\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ CantAttack,CantBlock | ValidCard$ Creature.EnchantedBy\nOracle:Enchant creature\\nEnchanted creature can't attack or block.",
@@ -53,6 +71,17 @@ SCRIPTS = {
     "Test Whip": "ManaCost:2 B\nTypes:Creature Goblin\nPT:2/2\nS:Mode$ Continuous | Affected$ Goblin | AddAbility$ D\nSVar:D:AB$ Draw | Cost$ 2 | NumCards$ 1 | SpellDescription$ Draw a card. Activate only as a sorcery.\n"
                    "Oracle:All Goblins have \"{2}: Draw a card. Activate only as a sorcery.\"",
     "Test Noble Sword": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:2:Creature.YouCtrl+Legendary:legendary creature\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip legendary creature {2}",
+    # other costs, bans on casting, added land types (tools/forge_staples.py)
+    "Test Free Bolt": "ManaCost:2 R\nTypes:Instant\nS:Mode$ AlternativeCost | ValidSA$ Spell.Self | EffectZone$ All | Cost$ PayLife<1> ExileFromHand<1/Card.Red+Other> | Condition$ NotPlayerTurn\n"
+                      "A:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3\nOracle:If it's not your turn, you may pay 1 life and exile a red card from your hand rather than pay this spell's mana cost.\\n3 damage to any target.",
+    "Test Free Rider": "ManaCost:2 R\nTypes:Instant\nK:Kicker:2\nS:Mode$ AlternativeCost | ValidSA$ Spell.Self | EffectZone$ All | Cost$ 0 | IsPresent$ Card.IsCommander+YouCtrl\nA:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3\n"
+                       "Oracle:Kicker {2}\\nIf you control a commander, you may cast this spell without paying its mana cost.\\n3 damage to any target.",
+    "Test Hush": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ CantBeCast | ValidCard$ Card.nonCreature | Condition$ PlayerTurn | Caster$ Opponent\nOracle:Your opponents can't cast noncreature spells during your turn.",
+    "Test Limit": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ CantBeCast | ValidCard$ Card | Caster$ Opponent | NumLimitEachTurn$ 1\nOracle:Each opponent can't cast more than one spell each turn.",
+    "Test Echo": "ManaCost:2 B\nTypes:Enchantment\nS:Mode$ Panharmonicon | ValidMode$ ChangesZone,ChangesZoneAll | ValidCard$ Permanent.YouCtrl | ValidCause$ Creature | Origin$ Battlefield | Destination$ Graveyard | Description$ ...\nS:Mode$ Panharmonicon | ValidCard$ Bear.Other+YouCtrl | Description$ ...\nOracle:?",
+    "Test Echo Of Damage": "ManaCost:2 B\nTypes:Enchantment\nS:Mode$ Panharmonicon | ValidMode$ DamageDone | ValidCard$ Permanent.YouCtrl | ValidTarget$ Creature.YouCtrl | Description$ ...\nOracle:?",
+    "Test Ledger": "ManaCost:2 B\nTypes:Enchantment\nT:Mode$ LifeLost | ValidPlayer$ You | FirstTime$ True | TriggerZones$ Battlefield | Execute$ D | TriggerDescription$ ...\nSVar:D:DB$ Draw | NumCards$ X\nSVar:X:TriggerCount$LifeAmount\nR:Event$ GainLife | ActiveZones$ Battlefield | ValidPlayer$ You | ReplaceWith$ G | Description$ ...\nSVar:G:DB$ ReplaceEffect | VarName$ LifeGained | VarValue$ Y\nSVar:Y:ReplaceCount$LifeGained/Twice\nOracle:?",
+    "Test Mire": "ManaCost:2 B\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Land | AddType$ Swamp\nOracle:Each land is a Swamp in addition to its other land types.",
     # refused: a parameter, an effect, a keyword that nobody has told the converter about; counters of other permanents
     "Test Unknown Word": "ManaCost:R\nTypes:Instant\nA:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3 | OnlyOnTuesdays$ True\nOracle:3 damage to any target.",
     "Test Unknown Effect": "ManaCost:R\nTypes:Instant\nA:SP$ FlipTheTable | Defined$ You\nOracle:Flip the table.",
@@ -87,6 +116,19 @@ SCRIPTS = {
     "Test Walker": "ManaCost:4 W\nTypes:Legendary Planeswalker Bear\nLoyalty:4\nA:AB$ Effect | Cost$ SubCounter<7/LOYALTY> | Name$ Emblem | StaticAbilities$ S | Planeswalker$ True | Duration$ Permanent\n"
                    "SVar:S:Mode$ Continuous | EffectZone$ Command | Affected$ Creature.YouCtrl | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Flying\nOracle:−7: You get an emblem.",
     "Test Gift": "ManaCost:1 G\nTypes:Sorcery\nK:Gift\nSVar:GiftAbility:DB$ Draw | Defined$ Promised | GiftDescription$ a card\nA:SP$ GainLife | LifeAmount$ 4\nOracle:Gift a card\\nYou gain 4 life.",
+    # whose permanent it may be
+    "Test Murder": "ManaCost:1 B\nTypes:Instant\nA:SP$ Destroy | ValidTgts$ Creature,Planeswalker\nOracle:Destroy target creature or planeswalker.",
+    "Test Theirs": "ManaCost:1 B\nTypes:Instant\nA:SP$ Destroy | ValidTgts$ Creature.OppCtrl\nOracle:Destroy target creature an opponent controls.",
+    "Test Coach": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ PutCounter | ValidTgts$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ 1\n"
+                  "Oracle:When this creature enters, put a +1/+1 counter on target creature.\\nCreatures you control have trample.",
+    "Test Own Coach": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ PutCounter | ValidTgts$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ 1\n"
+                      "Oracle:When this creature enters, put a +1/+1 counter on target creature you control.",
+    "Test Two Harms": "ManaCost:1 R\nTypes:Instant\nA:SP$ Charm | Choices$ A,B\nSVar:A:DB$ Destroy | ValidTgts$ Artifact\nSVar:B:DB$ DealDamage | ValidTgts$ Creature | NumDmg$ 2\nOracle:Choose one —\\n• Destroy target artifact.\\n• 2 damage to target creature.",
+    "Test Harm Later": "ManaCost:3 B\nTypes:Sorcery\nA:SP$ GainLife | LifeAmount$ 3 | SubAbility$ D\nSVar:D:DB$ Destroy | ValidTgts$ Creature.nonBlack\nOracle:You gain 3 life. Destroy target nonblack creature.",
+    "Test Weakness": "ManaCost:B\nTypes:Sorcery\nA:SP$ Pump | ValidTgts$ Creature | NumAtt$ -2 | NumDef$ -2\nOracle:Target creature gets -2/-2 until end of turn.",
+    "Test Strength": "ManaCost:G\nTypes:Sorcery\nA:SP$ Pump | ValidTgts$ Creature | NumAtt$ +2 | NumDef$ +2\nOracle:Target creature gets +2/+2 until end of turn.",
+    "Test Wide Shield": "ManaCost:1 W\nTypes:Creature Bear\nPT:2/2\nA:AB$ Pump | Cost$ 1 | ValidTgts$ Creature.nonBear+YouCtrl | KW$ Indestructible\nOracle:{1}: Target non-Bear creature gains indestructible until end of turn.",
+    "Test Graft": "ManaCost:1 G\nTypes:Creature Bear\nPT:0/0\nK:Graft:2\nOracle:Graft 2",
     # (found by tools/forge_mutate.py, forge_text.py and forge_check)
     "Test Visions": "ManaCost:4 W\nTypes:Sorcery\nA:SP$ GainLife | LifeAmount$ 2\nK:Flashback:8 W W:ReduceCost$ X:This spell costs {X} less to cast this way.\n"
                     "SVar:X:Count$ValidBattlefield,Command Card.IsCommander+YouOwn$GreatestCardManaCost\nOracle:You gain 2 life.\\nFlashback {8}{W}{W}. This spell costs {X} less to cast this way.",
@@ -146,7 +188,16 @@ class Convert(unittest.TestCase):
         e = self.entry("Test Path")
         self.assertEqual(e["spell"][0], {"do": "remove", "how": "exile", "to": "creature"})
         self.assertEqual(e["spell"][1], {"do": "as", "who": "its_controller", "fx": [{"do": "search", "f": "land basic", "to": "battlefield", "tapped": True}]})
-        self.assertEqual(e["needs"], "#creature >= 1")
+        self.assertEqual(e["needs"], "#creature foe >= 1")
+    def test_whose_permanent(self):
+        """The filter says what the card says, whatever a pilot would aim at; `needs` is what the pilot waits for."""
+        e = self.entry("Test Murder")
+        self.assertEqual((e["needs"], e["spell"]), ("#creature foe | planeswalker foe >= 1", [{"do": "remove", "how": "destroy", "to": "creature | planeswalker"}]))
+        self.assertEqual(self.entry("Test Theirs")["needs"], "#creature opp >= 1")
+        # (the script says "you control", the card doesn't)
+        self.assertEqual(self.entry("Test Coach")["trig"][0]["do"][0]["f"], "creature")
+        self.assertEqual(self.entry("Test Own Coach")["trig"][0]["do"][0]["f"], "creature you")
+        self.assertEqual(self.entry("Test Graft")["trig"][0]["f"], "creature other ours")
     def test_lord(self): self.assertEqual(self.entry("Test Lord")["stat"], [{"f": "creature Goblin other you", "p": 1, "t": 1, "kw": "haste"}])
     def test_equipment(self): self.assertEqual(self.entry("Test Sword")["equip"], {"cost": "{3}", "p": 2})
     def test_dies(self): self.assertEqual(self.entry("Test Dies")["trig"], [{"on": "die_self", "do": [{"do": "draw"}]}])
@@ -173,7 +224,6 @@ class Convert(unittest.TestCase):
                        ("Test Bane", "whose trigger"), ("Test Twice As Big", "number")):
             with self.subTest(n): self.refused(n, why)
     # ---- named sets, numbers, conditions, filters (tools/forge_sets.py)
-    def test_a_filter_for_defenders(self): self.assertEqual(self.entry("Test Walls")["stat"], [{"f": "creature you defender", "t": 1}])
     def test_the_cards_that_were_moved(self): self.assertEqual(self.entry("Test Those Milled")["spell"], [{"do": "track", "to": "graveyard", "fx": [{"do": "mill", "n": 4}]}, {"do": "life", "n": "moved#creature"}])
     def test_a_number_of_the_target_player(self): self.assertEqual(self.entry("Test Their Hand")["spell"], [{"do": "target_player", "fx": [{"do": "damage", "n": "that{hand}", "to": "that_player"}]}])
     def test_the_player_is_chosen_before_the_condition(self):
@@ -232,7 +282,13 @@ class Convert(unittest.TestCase):
     def test_counters_that_are_more_than_a_number(self): self.refused("Test Serpent", "counters")
     def test_an_x_that_nobody_chooses(self): self.refused("Test Doll", "X is not free")
     def test_affinity_for_several_types_counts_yours_only(self): self.assertEqual(self.entry("Test Herd")["less_self"], "#Goblin you | Rat you")
-    def test_no_target_no_spell(self): self.assertEqual(self.entry("Test Blast")["needs"], "#creature attacking >= 1")
+    def test_no_target_no_spell(self): self.assertEqual(self.entry("Test Blast")["needs"], "#creature attacking foe >= 1")
+    def test_what_the_pilot_waits_for(self):
+        """`foe` for whatever is bad for its target, in modes and later parts too; an ability asks only for what the card says."""
+        needs = lambda n: self.entry(n).get("needs")
+        self.assertEqual(needs("Test Two Harms"), "#artifact foe + #creature foe >= 1"); self.assertEqual(needs("Test Harm Later"), "#creature nonblack foe >= 1")
+        self.assertEqual(needs("Test Weakness"), "#creature foe >= 1"); self.assertEqual(needs("Test Strength"), "#creature >= 1")
+        self.assertEqual(self.entry("Test Wide Shield")["act"][0]["if"], "#creature non-Bear >= 1")
     def test_it_can_be_its_own_sacrifice(self): self.assertEqual([a.get("sac", a.get("sac_f")) for a in self.entry("Test Plague Lord")["act"]], [{"f": "creature other"}, True])
     def test_you_may_return_a_land(self): self.assertEqual(self.entry("Test Home")["trig"][0]["do"], [{"do": "may", "fx": [{"do": "return_land"}]}])
     def test_any_target_but_some(self): self.refused("Test Two Down", "target")
@@ -350,6 +406,37 @@ class Convert(unittest.TestCase):
         self.assertEqual((e["spell"][0]["fx"][0]["to"], e["spell"][0]["fx"][0]["may"]), ("bottom", True))
         e = of("Types:Sorcery\nA:SP$ PutCounter | ValidTgts$ Creature | CounterType$ P1P1 | CounterNum$ 4 | TargetMin$ 0 | TargetMax$ 4 | DividedAsYouChoose$ 4")
         self.assertEqual(e["spell"], [{"do": "portion", "n": 4, "f": "creature", "may": True}])
+    def test_another_cost(self):
+        self.assertEqual(self.entry("Test Free Bolt")["other"], {"name": "for 1 life and a red card from hand", "if": "not your_turn", "life": 1, "exile": {"f": "red", "n": 1}, "cost": ""})
+        self.refused("Test Free Rider", "static AlternativeCost")
+    def test_bans(self):
+        self.assertEqual(self.entry("Test Hush")["bans"], [{"mine": True, "f": "noncreature"}])
+        self.refused("Test Limit", "static CantBeCast")
+    def test_added_land_types(self): self.assertEqual(self.entry("Test Mire")["stat"], [{"f": "land", "sub": "Swamp"}])
+    def test_triggers_once_more(self):
+        self.assertEqual(self.entry("Test Echo")["twice"], [{"on": "die"}, {"f": "Bear other you"}])
+        self.refused("Test Echo Of Damage", "static Panharmonicon")
+    def test_life_lost_and_gained(self):
+        e = self.entry("Test Ledger")
+        self.assertEqual((e["trig"], e["gain_times"]), ([{"on": "lost_life", "if": "that_is_you and first_loss", "do": [{"do": "draw", "n": "amount"}]}], 2))
+    def test_cards_from_elsewhere(self):
+        self.assertEqual(self.entry("Test Trail")["permits"], [{"lands": True}])
+        self.assertEqual(self.entry("Test Seer")["permits"], [{"top": True, "lands": True, "f": "nonland | creature nonland"}, {"f": "creature nonland", "mine": True, "once": True}])
+        self.refused("Test Onlooker", "static Continuous")
+        self.refused("Test Forester", "static Continuous")
+        self.assertEqual((self.entry("Test Digger")["dredge"], self.entry("Test Chant")["harmonize"]), (3, "{X}{G}{G}"))
+    def test_copies_combats_and_walls(self):
+        e = self.entry("Test Double")
+        self.assertEqual((e["clone"], e["besides"]), ("creature | artifact", {"types": "artifact", "kw": "haste", "common": True}))
+        self.refused("Test Mirror", "Clone")
+        self.assertEqual((self.entry("Test Walls")["stat"], self.entry("Test March")["walls_walk"]), ([{"f": "creature defender you", "t": 1}], "creature you"))
+        self.assertEqual(self.entry("Test Fury")["spell"], [{"do": "untap", "to": "each creature you"}, {"do": "more_combats", "main": True}])
+        self.assertEqual(self.entry("Test Moat")["attack_tax_by"], "#enchantment you")
+    def test_what_the_commanders_brought(self):
+        e = self.entry("Test Fire Ninja")
+        self.assertEqual((e["trig"], e["sneak"], e["ninjutsu"], e["home_ninja"], e["ward_sac"]), ([{"on": "attack_self", "do": [{"do": "fire", "n": 2}]}], "{U}{B}", True, True, "artifact legendary | creature legendary"))
+        self.assertEqual(self.entry("Test Fallout")["trig"], [{"on": "enter_self", "do": [{"do": "target_player", "fx": [{"do": "rad", "n": 2, "who": "that_player"}]}]}, {"on": "milled", "do": [{"do": "draw"}]}])
+        self.refused("Test Pricey Ward", "keyword Ward")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

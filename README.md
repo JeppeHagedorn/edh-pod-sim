@@ -5,42 +5,41 @@ Twelve precons (`"kind": "precon"` in the deck file) and nineteen decks built by
 
 | slug | commander | win % |
 |---|---|---|
-| `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | 29.5 ± 1.9 |
-| `giada` | Giada, Font of Hope (Calling All Angels) | 26.9 ± 1.9 |
-| `sai` | Sai, Master Thopterist (Keen Engineering) | 20.7 ± 1.6 |
-| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | 13.4 ± 1.3 |
-| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | 28.7 ± 1.8 |
-| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 18.3 ± 1.5 |
-| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 12.7 ± 1.3 |
-| `borg` | the Borg (We Are the Borg, precon) | 18.6 ± 1.5 |
-| `bello` | Bello, Bard of the Brambles (Animated Army, precon) | 22.5 ± 1.7 |
-| `zinnia` | Zinnia, Valley's Voice (Family Matters, precon) | 19.8 ± 1.8 |
-| `bumbleflower` | Ms. Bumbleflower (Peace Offering, precon) | 14.9 ± 1.5 |
-| `hazel` | Hazel of the Rootbloom (Squirreled Away, precon) | 19.6 ± 1.8 |
-| `gornog` | Gornog, the Red Reaper (Warriors) | 33.1 ± 2.0 |
-| `hermes` | Hermes, Overseer of Elpis (Polymorph) | 21.7 ± 1.5 |
-| `wort` | Wort, Boggart Auntie (Goblins) | 19.6 ± 1.5 |
-| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | 20.8 ± 1.6 |
-| `brago` | Brago, King Eternal (flicker) | 45.4 ± 2.1 |
-| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | 34.1 ± 2.0 |
-| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | 40.8 ± 2.1 |
-| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | 45.8 ± 2.0 |
-| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | 30.4 ± 2.1 |
-| `loki` | Loki, God of Lies (spells that steal their target) | 13.7 ± 1.4 |
-| `magar` | Magar of the Magic Strings (spells that are creatures) | 18.2 ± 1.4 |
-| `irenicus` | Jon Irenicus, Shattered One (gives its creatures away) | 9.0 ± 1.0 |
-| `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | 17.7 ± 1.4 |
-| `kastral` | Kastral, the Windcrested (Birds) | 21.4 ± 1.5 |
-| `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.5 ± 2.2 |
-| `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 16.7 ± 1.5 |
-| `axonil` | Ojer Axonil, Deepest Might (burns all opponents out at once) | 41.1 ± 1.3 |
-| `xyris` | Xyris, the Writhing Storm (wheels; what the others draw becomes Snakes) | 29.8 ± 2.4 |
-| `ivy` | Ivy, Gleeful Spellthief (spells aimed at others are copied for her; mutate) | 22.4 ± 2.2 |
+| `lathliss` | Lathliss, Dragon Queen (Reign of Dragons) | 29.4 ± 1.8 |
+| `giada` | Giada, Font of Hope (Calling All Angels) | 28.3 ± 1.9 |
+| `sai` | Sai, Master Thopterist (Keen Engineering) | 20.6 ± 1.8 |
+| `gisa` | Ghoulcaller Gisa (Wretched Ranks) | 13.0 ± 1.3 |
+| `ghalta` | Ghalta, Primal Hunger (Tramplesaurus Rex) | 28.1 ± 1.8 |
+| `satya` | Satya, Aetherflux Genius (Creative Energy, precon) | 17.3 ± 1.4 |
+| `zaffai` | Zaffai, Thunder Conductor (Prismari Performance, precon) | 14.3 ± 1.4 |
+| `borg` | the Borg (We Are the Borg, precon) | 17.7 ± 1.4 |
+| `bello` | Bello, Bard of the Brambles (Animated Army, precon) | 22.6 ± 1.6 |
+| `zinnia` | Zinnia, Valley's Voice (Family Matters, precon) | 18.5 ± 1.6 |
+| `bumbleflower` | Ms. Bumbleflower (Peace Offering, precon) | 13.2 ± 1.3 |
+| `hazel` | Hazel of the Rootbloom (Squirreled Away, precon) | 18.5 ± 1.6 |
+| `gornog` | Gornog, the Red Reaper (Warriors) | 34.7 ± 2.1 |
+| `hermes` | Hermes, Overseer of Elpis (Polymorph) | 22.8 ± 1.7 |
+| `wort` | Wort, Boggart Auntie (Goblins) | 18.8 ± 1.5 |
+| `sidisi` | Sidisi, Undead Vizier (Doomsday Excruciator) | 18.4 ± 1.7 |
+| `brago` | Brago, King Eternal (flicker) | 48.4 ± 2.2 |
+| `hapatra` | Hapatra, Vizier of Poisons (-1/-1 counters, Yawgmoth) | 34.2 ± 2.0 |
+| `alexios` | Alexios, Deimos of Kosmos (goes round the table) | 33.4 ± 2.1 |
+| `lightpaws` | Light-Paws, Emperor's Voice (Auras) | 44.6 ± 2.3 |
+| `shigeki` | Shigeki, Jukai Visionary (endless Channel loop) | 30.5 ± 2.1 |
+| `loki` | Loki, God of Lies (spells that steal their target) | 12.7 ± 1.3 |
+| `magar` | Magar of the Magic Strings (spells that are creatures) | 18.9 ± 1.6 |
+| `irenicus` | Jon Irenicus, Shattered One (gives its creatures away) | 9.2 ± 1.1 |
+| `alena` | Alena, Kessig Trapper and Gilanra, Caller of Wirewood (partners; mana, then cascade and discover) | 17.3 ± 1.5 |
+| `kastral` | Kastral, the Windcrested (Birds) | 24.4 ± 1.8 |
+| `vren` | Vren, the Relentless (removal; what dies becomes Rats) | 42.1 ± 2.1 |
+| `sephiroth` | Sephiroth, Fallen Hero (modified creatures attack as 7/5) | 20.3 ± 1.6 |
+| `axonil` | Ojer Axonil, Deepest Might (burns all opponents out at once) | 45.5 ± 2.2 |
+| `xyris` | Xyris, the Writhing Storm (wheels; what the others draw becomes Snakes) | 34.9 ± 2.0 |
+| `ivy` | Ivy, Gleeful Spellthief (spells aimed at others are copied for her; mutate) | 21.8 ± 1.8 |
 
-Win rates: 20,016 games in 1,668 random pods of the 24 decks without `axonil` and the four from Bloomburrow, default pilot (25% is even; about 3,300 games per deck, 95% intervals that count which opponents a deck happened to get).
-Ojer Axonil came later: 12,000 games in 600 random pods with the others as they were then. So did the four precons `bello`, `zinnia`, `bumbleflower` and `hazel`: 3,000 games each in 250 pods with three random others of the 28 decks without `axonil`. `xyris` and `ivy` are the newest: 2,000 games each in 200 random pods with the first 24 (Ivy's with Xyris among them). The others haven't been measured again with any of these seven at the table.
+Win rates: 24,180 games in 2,015 random pods of all 31 decks, default pilot, every deck equally often (25% is even; about 3,100 games per deck, 95% intervals that count which opponents a deck happened to get). All of them were measured together, with the version of December 29, 2026. Five games had no winner.
 Against the eight other precons, every three of them equally often (3,136 games each): Bello 26.3 ± 2.4, Hazel 21.0 ± 1.8, Zinnia 20.7 ± 1.9, Ms. Bumbleflower 14.8 ± 2.0.
-Sephiroth's list has changed since (Long-Bodied Grey Dog, Lightning Greaves, The Regalia; no Farewell): about 23% on a smaller sample. Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
+Vren and Sephiroth are new here, Loki, Magar, Jon Irenicus, Alena and Kastral nearly so: the pilot probably plays most of them below their real strength.
 
 ## Brackets
 Every deck has its Commander bracket (the system of [December 14, 2026](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)) in its file, with the reason: `"bracket"`, `"bracket_why"`. It is a judgement from what the
@@ -52,52 +51,52 @@ a Sol Ring or the like, is none. Assumed, not the owner's word: that a commander
 
 | in doubt | among the decks of bracket 2 | of bracket 3 | of bracket 4 | so |
 |---|---|---|---|---|
-| `brago` | | 55.4 ± 1.7 | 23.8 ± 1.5 | 4 |
-| `vren` | | 52.9 ± 1.7 | 37.2 ± 1.7 | 4 |
-| `alexios` | | 51.2 ± 1.7 | 28.6 ± 1.6 | 4 |
+| `brago` | | 55.4 ± 1.7 | 26.0 ± 1.6 | 4 |
+| `vren` | | 52.9 ± 1.7 | 39.2 ± 1.7 | 4 |
+| `alexios` | | 57.9 ± 1.8 | 17.0 ± 1.3 | 4 |
 | `sidisi` | 24.1 ± 1.5 | 21.7 ± 1.4 | | 2 |
 | `axonil` | | 50.9 ± 1.8 | 25.8 ± 1.5 | 4 |
 | `ivy` | 25.5 ± 2.3 | 26.1 ± 2.7 | | 2 |
 
-The percentages inside a bracket were measured before Hermes and Sephiroth moved from 3 to 2, before Ojer Axonil came to 4 and before the four Bloomburrow precons came to 2, except their own; those four have none yet.
+These trials are older than the measurement of all 31 decks below: they were made before the four Bloomburrow precons were in bracket 2 and before removal could take a creature that is only borrowed (Brago's, Vren's and Sidisi's among the decks of bracket 3, and Sidisi's in 2, also before Hermes and Sephiroth moved from 3 to 2).
 
 Win % in 3,000 games or a few more in each field (Ivy: 1,000), against every three of its decks equally often, seats rotated (`--try`).
 
 | bracket | deck | win % inside the bracket | first opponent out / win, nobody in the way | win %, common field | what sets it |
 |---|---|---|---|---|---|
-| 2 Battlecruiser | `ghalta` | 35.3 ± 2.6 | turn 6 / 8 | 27 | precon |
-| 2 Battlecruiser | `giada` | 34.3 ± 2.6 | turn 7 / 9 | 28 | precon |
-| 2 Battlecruiser | `lathliss` | 33.7 ± 2.5 | turn 7 / 9 | 25 | precon |
-| 2 Battlecruiser | `sidisi` | 26.2 ± 2.4 | turn 9 / 11 | 19 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
-| 2 Battlecruiser | `kastral` | 24.9 ± 2.3 | turn 8 / 9 | 22 | counterspells and sweepers would do in 3 |
-| 2 Battlecruiser | `sai` | 23.5 ± 2.3 | turn 7 / 9 | 18 | precon |
-| 2 Battlecruiser | `ivy` | 25.5 ± 2.3 | turn 6 / 8 | 21 | the owner's word; no Game Changer; an even share among the decks of bracket 3 too (26%) |
-| 2 Battlecruiser | `borg` | 22.1 ± 2.2 | turn 8 / 9 | 17 | precon |
-| 2 Battlecruiser | `hermes` | 22.9 ± 1.4 | turn 8 / 11 | 25 | the owner's word; no Game Changer, slow; 34% among the decks of bracket 3 |
-| 2 Battlecruiser | `sephiroth` | 20.5 ± 1.4 | turn 6 / 8 | 20 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
-| 2 Battlecruiser | `zaffai` | 13.0 ± 1.8 | turn 8 / 10 | 16 | precon |
-| 2 Battlecruiser | `gisa` | 11.5 ± 1.7 | turn 8 / 9 | 14 | precon |
-| 2 Battlecruiser | `bello` | | turn 7 / 8 | 21 | precon |
-| 2 Battlecruiser | `hazel` | | turn 7 / 9 | 18 | precon |
-| 2 Battlecruiser | `zinnia` | | turn 7 / 9 | 16 | precon; Combat Celebrant and Helm of the Host (endless combats) are there by accident |
-| 2 Battlecruiser | `bumbleflower` | | turn 8 / 10 | 15 | precon |
-| 3 Clash | `gornog` | 49.3 ± 2.5 | turn 7 / 9 | 33 | the owner's word; fast attacks, extra combats; close to 4 by strength |
-| 3 Clash | `wort` | 26.9 ± 2.2 | turn 7 / 8 | 20 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
-| 3 Clash | `satya` | 19.9 ± 2.0 | turn 7 / 8 | 17 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
-| 3 Clash | `loki` | 17.8 ± 1.9 | turn 9 / 14 | 11 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
-| 3 Clash | `alena` | 15.5 ± 1.8 | turn 6 / 7 | 17 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
-| 3 Clash | `irenicus` | 10.9 ± 1.6 | turn 9 / 10 | 8 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
-| 4 High-Power | `vren` | 38.3 ± 2.3 | turn 9 / 12 | 43 | strength: wins 53% among the decks of bracket 3; cheap removal and a growing army of Rats, no combo, no Game Changer |
-| 4 High-Power | `lightpaws` | 36.5 ± 2.3 | turn 4 / 6 | 45 | the owner's word; Serra's Sanctum (fast mana), speed |
-| 4 High-Power | `alexios` | 26.3 ± 2.1 | turn 5 / 6 | 43 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 51% among the decks of bracket 3 |
-| 4 High-Power | `brago` | 25.8 ± 2.1 | turn 8 / 9 | 43 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
-| 4 High-Power | `axonil` | 25.8 ± 1.5 | turn 6 / 7 | 39 | the owner's word ("B4 seems right to me"); wins 51% among the decks of bracket 3; burns everybody out at once |
-| 4 High-Power | `hapatra` | 24.2 ± 2.0 | turn 7 / 8 | 34 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
-| 4 High-Power | `xyris` | 17.7 ± 2.2 | turn 7 / 7 | 27 | the owner's word; three Game Changers, no combo of two cards; wins 43% among the decks of bracket 3 |
-| 4 High-Power | `shigeki` | 15.4 ± 1.7 | turn 6 / 6 | 31 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
-| 4 High-Power | `magar` | 9.2 ± 1.4 | turn 7 / 8 | 20 | the owner's word; huge spells for free; Savage Beating again and again |
+| 2 Battlecruiser | `lathliss` | 37.8 ± 3.5 | turn 7 / 9 | 29 | precon |
+| 2 Battlecruiser | `giada` | 34.4 ± 3.4 | turn 7 / 9 | 28 | precon |
+| 2 Battlecruiser | `ghalta` | 33.9 ± 3.4 | turn 6 / 8 | 25 | precon |
+| 2 Battlecruiser | `ivy` | 31.0 ± 3.3 | turn 6 / 8 | 22 | the owner's word; no Game Changer; an even share among the decks of bracket 3 too (26%) |
+| 2 Battlecruiser | `bello` | 26.3 ± 3.1 | turn 7 / 8 | 24 | precon |
+| 2 Battlecruiser | `sidisi` | 25.8 ± 3.1 | turn 9 / 11 | 22 | Doomsday Excruciator, slow; 22% among the decks of bracket 3 |
+| 2 Battlecruiser | `sai` | 25.7 ± 3.1 | turn 7 / 9 | 20 | precon |
+| 2 Battlecruiser | `kastral` | 25.5 ± 3.1 | turn 8 / 9 | 20 | counterspells and sweepers would do in 3 |
+| 2 Battlecruiser | `hermes` | 24.3 ± 3.1 | turn 8 / 11 | 23 | the owner's word; no Game Changer, slow; 34% among the decks of bracket 3 |
+| 2 Battlecruiser | `borg` | 24.2 ± 3.1 | turn 8 / 9 | 17 | precon |
+| 2 Battlecruiser | `sephiroth` | 22.2 ± 3.0 | turn 6 / 8 | 17 | no Game Changer since Farewell is in the sideboard; 32% among the decks of bracket 3 |
+| 2 Battlecruiser | `hazel` | 21.9 ± 3.0 | turn 7 / 9 | 18 | precon |
+| 2 Battlecruiser | `zinnia` | 21.5 ± 2.9 | turn 7 / 9 | 19 | precon; Combat Celebrant and Helm of the Host (endless combats) are there by accident |
+| 2 Battlecruiser | `zaffai` | 16.6 ± 2.7 | turn 8 / 10 | 15 | precon |
+| 2 Battlecruiser | `bumbleflower` | 14.5 ± 2.5 | turn 8 / 10 | 14 | precon |
+| 2 Battlecruiser | `gisa` | 14.2 ± 2.5 | turn 8 / 9 | 13 | precon |
+| 3 Clash | `gornog` | 53.5 ± 2.2 | turn 7 / 9 | 31 | the owner's word; fast attacks, extra combats; close to 4 by strength |
+| 3 Clash | `wort` | 24.6 ± 1.8 | turn 7 / 8 | 18 | the owner's word; Entomb, combos of three cards or more (Conspicuous Snoop and Goblin Recruiter fetch their other two themselves) |
+| 3 Clash | `satya` | 24.0 ± 1.9 | turn 7 / 8 | 17 | Farewell (a Game Changer) in a precon; Lightning Runner taken as a strong card, not the plan |
+| 3 Clash | `loki` | 17.2 ± 1.7 | turn 9 / 14 | 12 | the owner's word, for its play patterns: steals the big threats in anybody's turn, table talk |
+| 3 Clash | `alena` | 16.6 ± 1.6 | turn 6 / 7 | 16 | much mana early; 4 if Hellkite Charger + Shriekwood Devourer is meant as a combo |
+| 3 Clash | `irenicus` | 13.7 ± 1.5 | turn 9 / 10 | 6 | the owner's word; gives its creatures away, slow; 4 if Exchange of Words + Archfiend of the Dross is meant as a combo |
+| 4 High-Power | `lightpaws` | 37.8 ± 2.6 | turn 4 / 6 | 45 | the owner's word; Serra's Sanctum (fast mana), speed |
+| 4 High-Power | `vren` | 37.4 ± 2.6 | turn 9 / 12 | 44 | strength: wins 53% among the decks of bracket 3; cheap removal and a growing army of Rats, no combo, no Game Changer |
+| 4 High-Power | `brago` | 30.1 ± 2.4 | turn 8 / 9 | 47 | strength: wins 55% among the decks of bracket 3; loops of three cards or more |
+| 4 High-Power | `axonil` | 29.6 ± 2.4 | turn 6 / 7 | 45 | the owner's word ("B4 seems right to me"); wins 51% among the decks of bracket 3; burns everybody out at once |
+| 4 High-Power | `hapatra` | 23.7 ± 2.3 | turn 7 / 8 | 32 | the owner's word; Scurry Oak + Ivy Lane Denizen, Blowfly Infestation + Hapatra |
+| 4 High-Power | `alexios` | 20.1 ± 2.2 | turn 5 / 6 | 35 | Repercussion + Blasphemous Act (taken as meant), Gamble; wins 58% among the decks of bracket 3, but only 20% here since the others may destroy him in their own turn |
+| 4 High-Power | `shigeki` | 19.3 ± 2.1 | turn 6 / 6 | 29 | the owner's word; an endless loop is the whole deck; 3 Game Changers |
+| 4 High-Power | `xyris` | 16.8 ± 2.1 | turn 7 / 7 | 32 | the owner's word; three Game Changers, no combo of two cards; wins 43% among the decks of bracket 3 |
+| 4 High-Power | `magar` | 10.2 ± 1.6 | turn 7 / 8 | 18 | the owner's word; huge spells for free; Savage Beating again and again |
 
-Inside the bracket: 3,000 games each, seats rotated (Xyris 1,120, Ivy 1,320, and the others without them). Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
+Inside the bracket: 3,000 games for each bracket, each deck equally often (about 750 games per deck in bracket 2, 2,000 in 3 and 1,300 in 4; "among the decks of bracket 3" in the last column is from the older trials above). Turns are medians of the deck's own turns against three players with nothing but lands (200 games). Common field: 480 games per deck (± 4) against the same 60 threes of random decks.
 Read the figures with care: the pilot is no person. It plays Loki, Magar and Jon Irenicus below their strength; Brago, Vren and Hapatra win late or all at once (Vren needs opponents with creatures), so their median turn says little about how a game with them feels;
 and nobody answers anything when nobody is in the way.
 ```
@@ -157,11 +156,86 @@ Keyword lines ("Flying, haste") and basic lands are read from the oracle text. T
  "trig": [{"on": "enter", "f": "Dragon creature you other nontoken", "do": [{"do": "token", "name": "Dragon 5/5"}]}],
  "act": [{"cost": "{1}{R}", "combat": true, "do": [{"do": "pump", "p": 1, "to": "each Dragon creature you"}]}]}
 ```
-Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised). The full
+Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised) and say what the card says: `opp` only where the card
+means an opponent's. `foe` and `ours` in a condition are what the pilot waits for; a person may do otherwise. The full
 vocabulary is the enums in `src/db.rs`.
 An effect can say what it moved: `{"do": "track", "to": "graveyard", "fx": [{"do": "mill", "n": 4}]}`, and then `moved#creature` is how many of these were creature cards, `movedpower#any` their
 power, `each moved` they themselves (`to`: graveyard, hand, exile, battlefield; `left` for what has left the battlefield, `excess` for damage beyond what was lethal). Numbers of others stand in braces: `that{hand}` (the
 player it is about), `opps_max{#land you}`, `opps_if{life_lost >= 1}`; two numbers are compared as `that{#creature you} > #creature you`; `src_is equipped` asks about the source itself.
+
+Cards that many decks play are in `data/cards/common.json`, whether one of the decks here has them or not. The parts made for the most played ones (`src/staples.rs`):
+```json
+"other": {"name": "for a blue card", "cost": "", "if": "not your_turn", "exile": {"f": "blue", "n": 1}}      another cost instead of the mana cost ("a_commander": you control one)
+"bans": [{"mine": true, "acts": true}]                       opponents can't cast spells (`f`: these, `far`: not from hand), `mine`: in your turn, `acts`: nor use abilities
+"mana": [{"n": 1, "c": "devotion", "burst": "{2}"}]          mana that costs mana; `c` may be "lands" (any type your lands could make), "among" (colours of what `among` names)
+"guard": true                                                what the card does saves things: the pilot keeps it for an answer or a fight
+{"do": "tax", "cost": "{2}", "fx": [...]}                    unless that player pays; several at once are one question
+{"do": "forbid", "f": "noncreature"}                         opponents can't cast these this turn
+```
+
+What replaces an event, what watches it, and triggers that happen once more (the second half of the same file):
+```json
+"twice": [{"f": "creature legendary you"}, {"on": "die"}]    triggered abilities of these permanents happen once more; `on`: only those that "attack"ing or "die"ing creatures or a "land" that enters cause
+{"on": "lost_life", "f": "opp", "do": [...]}                 a player loses life, by damage and by paying too ("amount"); also "searched", "any_tapped", "cards_left" and "card_left" (a graveyard), "pinged" (exactly 1 damage)
+"draw_times": 2, "gain_times": 2, "lose_times": 2            so many times as much; `draw_cap`: opponents draw one card each turn, `wins_empty`: an empty library wins
+"mints": [{"f": "creature", "times": 3}, {"name": "Food"}]   these tokens three times; one Food more with all that is created together
+"growth": [{"f": "you", "times": 2, "all": true}]            counters of every kind; `costs`: those of costs and of the rules as well
+"tap_more": ["creature you", "G"]                            one mana more for tapping these ("=": of a type it made, "H": of the chosen colour, if it made that)
+"stat": [{"p": "#creature you", "star": true}]              a printed */4: base power, not a bonus
+"fed": ["creature does:trigger", 0.4, 6]                     for the pilot: worth 0.4 for each such card of the deck, up to 6 (`Db::does`)
+"springs": "search"                                          a creature with flash that waits for an opponent's search (or "draw")
+```
+
+What is played from the library and the graveyard, searches and returns (the last part of the same file):
+```json
+"permits": [{"lands": true}]                                 lands from the graveyard. `f`: spells that match, `top`: from the top of the library (which its player then knows)
+"permits": [{"top": true, "lands": true, "f": "nonland", "life": true}]      ... for life instead of mana; `exile`: n other cards of the graveyard as well, `land`: a land card discarded
+"permits": [{"lands": true, "f": "nonland noninstant nonsorcery", "each": true, "mine": true}]      one of each permanent type each turn (`once`: one card), only in its player's turn
+"dredge": 3, "dredge_lands": 2                               instead of a draw; the second one for every land card in the graveyard
+"harmonize": "{X}{G}{G}{G}{G}"                               from the graveyard for this, less the power of a creature that is tapped for it
+"equip": {"aura": "creature", "grave": true, "doom": true}   an Aura that enters without a creature; its trigger {"do": "haunt", "f": "creature"} brings one from any graveyard
+"ghost": true                                                (Aura) what it enchants returns when it dies or is exiled
+"other": {"name": "bargained", "cost": "...", "besides": true, "sac": "..."}       a cost on top of the card's own
+{"do": "raise_some", "f": "creature", "n": 2, "exact": true, "sac": "creature you"}    several from the graveyard, chosen first (`apart`: each with another mana value)
+{"do": "summon", "f": "creature mv<=x", "gy": true}          from the library (or the graveyard) onto the battlefield
+{"do": "once_may", "fx": [...]}, {"do": "may_sac", "f": "creature you other", "then": [...]}, {"do": "reveal_for", "f": "creature"}
+```
+
+The stack, combat, equipment, artifacts and copies (the end of the same file):
+```json
+"clone": "creature | artifact", "besides": {"types": "artifact"}      enters as a copy of one of these, whoever controls it, and is this as well: `sub`, `kw`, `counters` (so many more), `common` (not legendary), `spent` (only up to the mana spent on it)
+"attack_tax_by": "#enchantment you"                          creatures can't attack you unless so much is paid for each; `spellbound`: not at all if an Aura of yours is on them
+"walls_walk": "creature you"                                 these attack as though they didn't have defender (a filter may ask for "defender")
+"taps_for": "artifact you", "taps_color": "U"                these can be tapped for {U}
+"mana": [{"n": 2, "c": "G", "gain": 2}, {"n": 2, "c": "G", "wanes": true}]      2 life as well; or for a -1/-1 counter
+"equip": {"cost": "{5}", "leader": "{3}", "alien": true, "loses": "flying"}     "equip commander", protection from the colours the deck doesn't have, a keyword less
+"equip_free": "#artifact you >= 3"                           your Equipment has equip {0} while this holds
+"equip": {"cost": "", "p": 1, "t": 1, "bestow": true}, "other": {"name": "bestowed", "cost": "{1}{G}"}      a creature, or an Aura as long as it is attached
+"aim_life": 3                                                opponents' spells that target it cost so much life
+"barren": true                                               a land without mana: none for an opening hand
+{"do": "repel"}                                              (on "cast") a spell or a nonland permanent goes back to its owner's hand: any instant answers a spell then
+{"do": "cull", "how": "destroy"}                             a creature type is named, all other creatures go
+{"do": "gather"}, {"do": "decant"}                           counters of every kind stay behind when a creature leaves, and move to another
+{"do": "more_combats", "main": true}                         (in an ability, too) another combat, and a main phase; the condition "first_combat" for "if it's the first combat phase"
+```
+
+Commanders with rules of their own (`any.leaders`, the last part of the same file):
+```json
+"pips": true                                                 for each {B} in any cost its controller may pay 2 life (the pilot only for what mana doesn't pay)
+"offer": {"name": "evoke", "f": "Elemental noninstant nonsorcery", "cost": "{4}", "hand": true}      these spells may be cast for this instead; what then triggers is the first `lend`, on "kid"
+"offer": {"name": "blitz", "f": "creature mv>=4", "less": "commander_casts", "blitz": true}          for their own mana cost, less so much: haste, sacrificed at the end step, and the triggers of the first `lend` are theirs
+"ward_sac": "Food"                                           ward: sacrifice one of these
+"sneak": "{U}{B}", "ninjutsu": true, "home_ninja": true      commander ninjutsu: from the command zone, without tax
+"pair_mana": "token you"                                     two of these, tapped, make one mana of any colour
+"crews": 2                                                   crews Vehicles as though its power were 2 greater
+"less_acts": {"f": "Food you", "n": 1}                       their activated abilities cost {1} less
+"one_free": "Elf you | Faerie you", {"do": "glean", "n": 2}  cards from an opponent's library, one of which may be cast for nothing each turn, up to so much mana value
+"permits": [{"f": "nonland", "tossed": true}]                mayhem: from the graveyard, if it was discarded this turn
+{"do": "rad", "who": "players"}                              a rad counter each; {"on": "milled"}: nonland cards were milled ("amount")
+{"on": "rolled"}, {"on": "tempted"}, {"on": "chapter_done"}, {"on": "bent"}      a die ("amount"), the Ring, the last chapter of a Saga, earthbending and firebending
+{"do": "fire", "n": 2}                                       firebending: {R}{R} until the end of combat
+{"do": "turn_into", "name": "..."}, {"do": "emblem", "name": "..."}              another face; an emblem may have triggers now
+```
 
 ### Entries from Forge
 `tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
@@ -226,12 +300,12 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 1,877 |
-| converted | 17,819 |
-| not yet: **blanks** | 14,159 |
+| made by hand (they always go first) | 2,143 |
+| converted | 15,915 |
+| not yet: **blanks** | 15,797 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
-nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
+nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise, one mana from a land, no body of more than
 its mana value plus one in power (a 12/12 for one mana has a price that isn't known), and a God is no creature. Blanks are counted and named wherever the deck or a result of it is shown: such a deck is likely better than its result.
 
 **Stand-ins.** Something else can take the place of the missing cards; the form and the page of an added deck have a switch for it, and it goes along with the deck when it is kept or sent as a link:

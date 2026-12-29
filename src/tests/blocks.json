@@ -781,13 +781,6 @@
    "toughness": "3",
    "text": "Enrage — Whenever Ranging Raptors is dealt damage, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle."
   },
-  "Pantlaza, Sun-Favored": {
-   "cost": "{2}{R}{G}{W}",
-   "type": "Legendary Creature — Dinosaur",
-   "power": "4",
-   "toughness": "4",
-   "text": "Whenever Pantlaza, Sun-Favored or another Dinosaur you control enters, you may discover X, where X is that creature's toughness. Do this only once each turn. (Exile cards from the top of your library until you exile a nonland card with that mana value or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)"
-  },
   "MACH-1, Swooping Scoundrel": {
    "cost": "{1}{B}",
    "type": "Legendary Artifact Creature — Human Villain",
@@ -890,6 +883,51 @@
    "cost": "{1}{W}",
    "type": "Artifact — Equipment",
    "text": "Equipped creature gets +1/+1 for each creature you control.\nEquip {3}"
+  },
+  "Kalitas, Bloodchief of Ghet": {
+   "cost": "{5}{B}{B}",
+   "type": "Legendary Creature — Vampire Warrior",
+   "power": "5",
+   "toughness": "5",
+   "text": "{B}{B}{B}, {T}: Destroy target creature. If that creature dies this way, create a black Vampire creature token. Its power is equal to that creature's power and its toughness is equal to that creature's toughness."
+  },
+  "Cinder Cloud": {
+   "cost": "{3}{R}{R}",
+   "type": "Instant",
+   "text": "Destroy target creature. If a white creature dies this way, Cinder Cloud deals damage to that creature's controller equal to the creature's power."
+  },
+  "Nefashu": {
+   "cost": "{4}{B}{B}",
+   "type": "Creature — Zombie Mutant",
+   "power": "5",
+   "toughness": "3",
+   "text": "Whenever Nefashu attacks, up to five target creatures each get -1/-1 until end of turn."
+  },
+  "Master Decoy": {
+   "cost": "{1}{W}",
+   "type": "Creature — Human Soldier",
+   "power": "1",
+   "toughness": "2",
+   "text": "{W}, {T}: Tap target creature."
+  },
+  "Timin, Youthful Geist": {
+   "cost": "{4}{U}",
+   "type": "Legendary Creature — Spirit",
+   "power": "3",
+   "toughness": "4",
+   "text": "Partner with Rhoda, Geist Avenger (When this creature enters, target player may put Rhoda, Geist Avenger into their hand from their library, then shuffle.)\nFlying\nAt the beginning of each combat, tap up to one target creature."
+  },
+  "Vile Requiem": {
+   "cost": "{2}{B}{B}",
+   "type": "Enchantment",
+   "text": "At the beginning of your upkeep, you may put a verse counter on Vile Requiem.\n{1}{B}, Sacrifice Vile Requiem: Destroy up to X target nonblack creatures, where X is the number of verse counters on Vile Requiem. They can't be regenerated."
+  },
+  "Skinthinner": {
+   "cost": "{1}{B}",
+   "type": "Creature — Zombie",
+   "power": "2",
+   "toughness": "1",
+   "text": "Morph {3}{B}{B} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen Skinthinner is turned face up, destroy target nonblack creature. It can't be regenerated."
   },
   "Persist": {
    "cost": "{1}{B}",
@@ -1232,13 +1270,6 @@
    "toughness": "3",
    "text": "Whenever you gain life, put that many ribbon counters on Prize Pig. Then if there are three or more ribbon counters on Prize Pig, remove those counters and untap it.\n{T}: Add one mana of any color."
   },
-  "Devoted Druid": {
-   "cost": "{1}{G}",
-   "type": "Creature — Elf Druid",
-   "power": "0",
-   "toughness": "2",
-   "text": "{T}: Add {G}.\nPut a -1/-1 counter on Devoted Druid: Untap Devoted Druid."
-  },
   "Iron Spider, Stark Upgrade": {
    "cost": "{3}",
    "type": "Legendary Artifact Creature — Spider Hero",
@@ -1455,13 +1486,6 @@
    "cost": "{B}",
    "type": "Sorcery",
    "text": "As an additional cost to cast this spell, pay {4} or sacrifice an artifact or creature.\nDestroy target creature or planeswalker."
-  },
-  "Grim Hireling": {
-   "cost": "{3}{B}",
-   "type": "Creature — Tiefling Rogue",
-   "power": "3",
-   "toughness": "2",
-   "text": "Whenever one or more creatures you control deal combat damage to a player, create two Treasure tokens.\n{B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn. Activate only as a sorcery."
   },
   "Ruthless Technomancer": {
    "cost": "{3}{B}",
@@ -1945,6 +1969,14 @@
    ],
    "colors": "W"
   },
+  "Vampire 0/0": {
+   "type": "Creature — Vampire",
+   "pt": [
+    0,
+    0
+   ],
+   "colors": "B"
+  },
   "Monster": {
    "type": "Enchantment — Aura Role",
    "equip": {
@@ -1957,7 +1989,7 @@
   },
   "Swift End": {
    "type": "Instant",
-   "needs": "#creature | planeswalker >= 1",
+   "needs": "#creature foe | planeswalker foe >= 1",
    "spell": [
     {
      "do": "remove",
@@ -1979,15 +2011,6 @@
     1
    ],
    "colors": "B"
-  },
-  "Inkling 2/1": {
-   "type": "Creature — Inkling",
-   "pt": [
-    2,
-    1
-   ],
-   "colors": "WB",
-   "kw": "flying"
   },
   "Phyrexian Token": {
    "type": "Artifact Creature — Phyrexian",
@@ -3282,7 +3305,7 @@
    ]
   },
   "Toxic Stench": {
-   "needs": "#creature nonblack >= 1",
+   "needs": "#creature nonblack foe >= 1",
    "spell": [
     {
      "do": "aim",
@@ -3453,10 +3476,12 @@
    ]
   },
   "Clone": {
-   "clone": "creature"
+   "besides": {},
+   "clone": "creature",
+   "value": 0
   },
   "Active Volcano": {
-   "needs": "#blue + #Island >= 1",
+   "needs": "#blue foe + #Island foe >= 1",
    "spell": [
     {
      "do": "choose",
@@ -3671,7 +3696,7 @@
    ]
   },
   "Misfortune's Gain": {
-   "needs": "#creature >= 1",
+   "needs": "#creature foe >= 1",
    "spell": [
     {
      "do": "remove",
@@ -4413,7 +4438,7 @@
    ]
   },
   "Goblin Negotiation": {
-   "needs": "#creature >= 1",
+   "needs": "#creature foe >= 1",
    "spell": [
     {
      "do": "track",
@@ -4562,43 +4587,6 @@
      ]
     }
    ]
-  },
-  "Pantlaza, Sun-Favored": {
-   "trig": [
-    {
-     "on": "enter_self",
-     "once": true,
-     "do": [
-      {
-       "do": "may",
-       "fx": [
-        {
-         "do": "discover",
-         "n": "src.toughness"
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "on": "enter",
-     "f": "Dinosaur you other",
-     "once": true,
-     "same": true,
-     "do": [
-      {
-       "do": "may",
-       "fx": [
-        {
-         "do": "discover",
-         "n": "it.toughness"
-        }
-       ]
-      }
-     ]
-    }
-   ],
-   "play": "does what it may do once each turn the first time"
   },
   "MACH-1, Swooping Scoundrel": {
    "trig": [
@@ -4930,6 +4918,272 @@
    "adventure_half": [
     "Ysgard's Call",
     "{X}{W}{W}"
+   ]
+  },
+  "Kalitas, Bloodchief of Ghet": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{B}{B}{B}",
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "track",
+       "to": "left",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "destroy",
+         "to": "creature"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "moved#any >= 1",
+       "then": [
+        {
+         "do": "sized_token",
+         "name": "Vampire 0/0",
+         "n": "movedpower#any",
+         "t": "movedtoughness#any"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Cinder Cloud": {
+   "needs": "#creature foe >= 1",
+   "spell": [
+    {
+     "do": "track",
+     "to": "left",
+     "fx": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "creature"
+      }
+     ]
+    },
+    {
+     "do": "if",
+     "c": "moved#creature white >= 1",
+     "then": [
+      {
+       "do": "damage",
+       "n": "movedpower#any",
+       "to": "its_controller"
+      }
+     ]
+    }
+   ]
+  },
+  "Nefashu": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "creature",
+         "fx": [
+          {
+           "do": "pump",
+           "p": -1,
+           "t": -1,
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "creature",
+         "fx": [
+          {
+           "do": "pump",
+           "p": -1,
+           "t": -1,
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "creature",
+         "fx": [
+          {
+           "do": "pump",
+           "p": -1,
+           "t": -1,
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "creature",
+         "fx": [
+          {
+           "do": "pump",
+           "p": -1,
+           "t": -1,
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "creature",
+         "fx": [
+          {
+           "do": "pump",
+           "p": -1,
+           "t": -1,
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Master Decoy": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{W}",
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "tap",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Timin, Youthful Geist": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "tutor",
+       "f": "named:Rhoda,~Geist~Avenger"
+      }
+     ]
+    },
+    {
+     "on": "combat",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "tap",
+         "to": "it"
+        }
+       ],
+       "may": true
+      }
+     ]
+    }
+   ],
+   "play": "finds its partner for itself"
+  },
+  "Vile Requiem": {
+   "trig": [
+    {
+     "on": "upkeep",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "charge"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac": true,
+     "cost": "{1}{B}",
+     "do": [
+      {
+       "do": "times",
+       "n": "src.charge",
+       "fx": [
+        {
+         "do": "may",
+         "fx": [
+          {
+           "do": "remove",
+           "how": "destroy",
+           "to": "creature nonblack"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "buries": true
+  },
+  "Skinthinner": {
+   "buries": true,
+   "morph": [
+    "Morphed 2/2",
+    "{3}{B}{B}"
+   ],
+   "other": {
+    "name": "face down",
+    "cost": "{3}"
+   },
+   "turned_up": [
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "creature nonblack"
+    }
    ]
   },
   "Persist": {
@@ -6373,12 +6627,12 @@
    "act": [
     {
      "cost": "{4}{W}",
-     "if": "#you >= 2",
+     "if": "#permanent you >= 2",
      "do": [
       {
        "do": "carry",
-       "from": "you",
-       "to": "you"
+       "from": "permanent you",
+       "to": "permanent you"
       }
      ]
     }
@@ -6520,25 +6774,6 @@
     {
      "n": 1,
      "c": "any"
-    }
-   ]
-  },
-  "Devoted Druid": {
-   "act": [
-    {
-     "wither": 1,
-     "do": [
-      {
-       "do": "untap",
-       "to": "self"
-      }
-     ]
-    }
-   ],
-   "mana": [
-    {
-     "n": 1,
-     "c": "G"
     }
    ]
   },
@@ -6736,7 +6971,7 @@
    ]
   },
   "Eaten Alive": {
-   "needs": "#creature | planeswalker >= 1",
+   "needs": "#creature foe | planeswalker foe >= 1",
    "spell": [
     {
      "do": "remove",
@@ -7346,7 +7581,7 @@
    ]
   },
   "Annihilating Glare": {
-   "needs": "#creature | planeswalker >= 1",
+   "needs": "#creature foe | planeswalker foe >= 1",
    "spell": [
     {
      "do": "remove",
@@ -7361,43 +7596,6 @@
      "f": "creature | artifact"
     }
    }
-  },
-  "Grim Hireling": {
-   "trig": [
-    {
-     "on": "hit_any",
-     "f": "creature you",
-     "do": [
-      {
-       "do": "token",
-       "name": "Treasure",
-       "n": 2
-      }
-     ]
-    }
-   ],
-   "act": [
-    {
-     "cost": "{B}",
-     "sac_many": "Treasure you",
-     "sorcery": true,
-     "if": "#creature >= 1",
-     "do": [
-      {
-       "do": "aim",
-       "f": "creature",
-       "fx": [
-        {
-         "do": "pump",
-         "p": "-1 * x",
-         "t": "-1 * x",
-         "to": "it"
-        }
-       ]
-      }
-     ]
-    }
-   ]
   },
   "Ruthless Technomancer": {
    "trig": [
@@ -7446,7 +7644,7 @@
    ]
   },
   "Lightning Axe": {
-   "needs": "#creature >= 1",
+   "needs": "#creature foe >= 1",
    "spell": [
     {
      "do": "damage",
@@ -7789,6 +7987,7 @@
    "Squirrel Nest": 1,
    "Explore": 1,
    "Lathliss, Dragon Queen": 1,
+   "Pantlaza, Sun-Favored": 1,
    "Mind Stone": 1,
    "Wall of Omens": 1,
    "Giant Growth": 1,
@@ -7796,6 +7995,8 @@
    "Young Wolf": 1,
    "Wrath of God": 1,
    "Lightning Greaves": 1,
+   "Devoted Druid": 1,
+   "Grim Hireling": 1,
    "Karn's Bastion": 1,
    "Cloudshift": 1,
    "Vivid Grove": 1,
@@ -7923,7 +8124,6 @@
    "Corpse Hauler": 1,
    "Bonebind Orator": 1,
    "Ranging Raptors": 1,
-   "Pantlaza, Sun-Favored": 1,
    "MACH-1, Swooping Scoundrel": 1,
    "Chittering Skitterling": 1,
    "Mikaeus, the Unhallowed": 1,
@@ -7941,6 +8141,13 @@
    "Mindswipe": 1,
    "Spell Blast": 1,
    "Horn of Valhalla": 1,
+   "Kalitas, Bloodchief of Ghet": 1,
+   "Cinder Cloud": 1,
+   "Nefashu": 1,
+   "Master Decoy": 1,
+   "Timin, Youthful Geist": 1,
+   "Vile Requiem": 1,
+   "Skinthinner": 1,
    "Persist": 1,
    "Goblin Engineer": 1,
    "Bonesplitter": 1,
@@ -7998,7 +8205,6 @@
    "Slippery Bogbonder": 1,
    "Dawn of a New Age": 1,
    "Prize Pig": 1,
-   "Devoted Druid": 1,
    "Iron Spider, Stark Upgrade": 1,
    "Power Conduit": 1,
    "Ugin, the Spirit Dragon": 1,
@@ -8036,7 +8242,6 @@
    "Vengeful Villagers": 1,
    "Celestial Prism": 1,
    "Annihilating Glare": 1,
-   "Grim Hireling": 1,
    "Ruthless Technomancer": 1,
    "Lightning Axe": 1,
    "Surge of Strength": 1,

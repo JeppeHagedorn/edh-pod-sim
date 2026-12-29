@@ -197,6 +197,7 @@ class Lines:
         elif w == "Ward":
             if a[0].startswith("PayLife<") and a[0][8:-1].isdigit(): self.one("ward_life", int(a[0][8:-1]))
             elif a[0] == "Discard<1/Card>": self.one("ward_discard", 1)
+            elif len(a) == 1 and (m := re.fullmatch(r"Sac<1/([^/>]+)(/[^>]*)?>", a[0])): self.one("ward_sac", self.filt(m[1].replace(";", ",")))
             elif re.fullmatch(r"[\dWUBRG ]+", a[0]): self.one("ward", braces(a[0]))
             else: raise Refuse("keyword Ward", l)
         elif w == "Cycling": self.one("cycle", self.mana_cost(a[0], l))
@@ -346,13 +347,13 @@ class Lines:
             # */*
             a, b = p.take("SetPower"), p.take("SetToughness")
             n = self.num(a or b)
-            if self.star and a and b and self.num(a) != self.num(b) and not cond and re.fullmatch(r"\*\+?\d*/(\d+\+)?\*(\+\d+)?", self.star): self.stats.append({"p": self.num(a), "t": self.num(b)}); self.star = None; return
+            if self.star and a and b and self.num(a) != self.num(b) and not cond and re.fullmatch(r"\*\+?\d*/(\d+\+)?\*(\+\d+)?", self.star): self.stats.append({"p": self.num(a), "t": self.num(b), "star": True}); self.star = None; return
             if not self.star or (a and b and self.num(a) != self.num(b)) or cond: raise Refuse("power and toughness", p.line)
             if self.star == "*/*" and a and b: self.one("pt", n)
             else:
                 m = re.fullmatch(r"(\*|\d+)/(\*|\d+)", self.star)
                 if not m: raise Refuse("power and toughness", self.star)
-                self.stats.append({k: n for k, v in (("p", a), ("t", b)) if v})
+                self.stats.append({**{k: n for k, v in (("p", a), ("t", b)) if v}, "star": True})
                 # (the engine counts "*" as 0)
             self.star = None
             return
@@ -600,7 +601,7 @@ class Lines:
                 c0 = f"that{{#{self.of_theirs(f0[0]['to'])}}} >= 1" if "defending" in str(f0[0].get("to")) else self.there(t0, f0[0]["do"])
                 if c0: e["if"] = (e["if"] + " and " if "if" in e else "") + c0
             e["do"] = fx
-            if fx[0]["do"] == "attach_to_it" and e.get("f") and "you" not in e["f"].split(): e["f"] += " you"; self.says("never goes to an opponent's creature")
+            if fx[0]["do"] == "attach_to_it" and e.get("f") and "you" not in e["f"].split(): e["f"] += " ours"; self.says("never goes to an opponent's creature")
             if e not in self.trigs: self.trigs.append(e)
     @staticmethod
     def of_theirs(to): return " | ".join(x + " you" for x in to.removeprefix("defending ").split(" | "))
@@ -615,10 +616,10 @@ class Lines:
             own, opp = "YouOwn" in v or "YouCtrl" in v, re.search(r"\b(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)\b", v)
             return ("gy#" if own else "oppgy#" if opp else "allgy#") + self.filt(re.sub(r"\+?\b(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)\b", "", v).replace(".+", ".").replace(".,", ",").rstrip("."), "graveyard") + " >= 1"
         if do in ("raise", "recover", "regrow"): return f"gy#{self.filt(v, 'graveyard')} >= 1"
-        return f"#{self.all(self.filt(v))} >= 1"
+        return f"#{self.all(self.filt(self.anybodys(v)))} >= 1"
     def wants(self, p, t, low, fx):
         """What has to be there for a spell or an ability to have its first target (601.2c: without one it can't be cast or activated at all)."""
-        if (p.get("SP") or p.get("AB")) == "Charm" and fx[0]["do"] in ("choose", "choose_two", "choose_any"): return self.wants_modes(p, fx[0])
+        if (p.get("SP") or p.get("AB")) == "Charm" and fx[0]["do"] in ("choose", "choose_two", "choose_any", "modes"): return self.wants_modes(p, fx[0])
         # (which cards it moved is only watched; what an opponent is promised comes first)
         while fx and (fx[0]["do"] == "track" or fx[0]["do"] == "if" and fx[0]["then"] and fx[0]["then"][0]["do"] == "give" and fx[1:]): fx = fx[0]["fx"] if fx[0]["do"] == "track" else fx[1:]
         if not t and p.get("SP") and fx and p["SP"] != "Charm" and (more := self.wants_more(p)): return more.removeprefix(" and ")
@@ -629,6 +630,8 @@ class Lines:
         elif do in ("raise", "raise_tapped", "recover", "regrow", "recall", "revive"): c = self.there(t, "raise" if do in ("raise_tapped", "recall") else do)
         elif zone == "Battlefield": c = self.there(t, do)
         else: return None
+        # (only a spell: what an ability aims at is left to the engine, which spares the pilot's own)
+        if c and p.get("SP") and self.hurts(fx[0]): c = self.bad(c)
         if do in ("fight", "bite") and c: c += self.second
         elif c and (more := self.wants_more(p)) != f" and {c}": c += more
         return c and (c if low in (None, "1") else c.removesuffix("1") + low)
@@ -643,7 +646,7 @@ class Lines:
                 if q.get("Origin") != "Battlefield" or q.get("TargetMin", "1") != "1": return ""
             try: c = self.there(t, "remove")
             except Refuse: return ""
-            return f" and {c}"
+            return f" and {self.bad(c) if p.get('SP') and self.hurts_(q) else c}"
         return ""
     def of_each_affected(self, v, aff):
         """A number that each creature has for itself. Only "for each other one like it" can be said here: one less than there are."""
@@ -652,9 +655,12 @@ class Lines:
         raise Refuse("number", f"{v}: another one for each creature")
     def wants_modes(self, p, fx):
         """The same for modes: as many as have to be chosen need something to aim at, or none."""
-        lo = int(p.get("MinCharmNum") or p.get("CharmNum") or 1); terms = []
+        lo = p.get("MinCharmNum") or p.get("CharmNum") or "1"; terms = []
+        # (as many as a number says, or as it was kicked)
+        if not lo.isdigit(): return None
+        lo = int(lo)
         for x, m in zip(p["Choices"].split(","), fx["of"]):
-            q = P(self.svars[x]); t = q.get("ValidTgts"); c = self.wants(q | {"AB": q.get("DB")}, t, q.get("TargetMin"), m) if m else None
+            q = P(self.svars[x]); t = q.get("ValidTgts"); c = self.wants(q | {"SP" if p.get("SP") else "AB": q.get("DB")}, t, q.get("TargetMin"), m) if m else None
             if c and (k := re.fullmatch(r"([a-z]*#[^#]*) >= \d+", c.split(" and ")[-1])): terms.append(k[1])
         left = lo - (len(fx["of"]) - len(terms))
         if left <= 0: return None
@@ -942,7 +948,7 @@ class Lines:
                 if len(every) != len(fx[0]["fx"]): raise Refuse("keyword Overload", p.line)
             elif fx[0]["do"] in ("remove", "damage") and "any_target" not in str(fx): every = [dict(fx[0], to="each " + fx[0]["to"])]
             else: raise Refuse("keyword Overload", p.line)
-            self.e["needs"] = f"#{self.all(self.filt(t))} >= 1"
+            self.e["needs"] = self.worth_it(t)
             fx = [{"do": "if", "c": "x >= 1", "then": every, "else": fx}]
         fx = self.instead(fx)
         # (205.4e: a legendary instant or sorcery is for whoever has a legendary creature or planeswalker)
@@ -953,6 +959,30 @@ class Lines:
         if "needs" not in self.e and (c0 := self.wants(p, t, p.get("TargetMin"), fx)): self.e["needs"] = c0
         if lead: self.e["needs"] = lead + (" and " + self.e["needs"] if "needs" in self.e else "")
         self.one("spell", fx)
+    def worth_it(self, t): return self.bad(f"#{self.all(self.filt(t))} >= 1")
+    def bad(self, c):
+        """There is a target for something bad: `foe` where the card doesn't say whose (for the pilot it has to work for somebody else)."""
+        if not c.startswith("#"): return c
+        f, _, n = c[1:].rpartition(" >= ")
+        return "#" + " | ".join(x if {"opp", "you"} & set(x.split()) else self.all(x) + " foe" for x in f.split(" | ")) + " >= " + n
+    def hurts(self, x):
+        """Is this effect bad for its target?"""
+        do, low = x["do"], lambda n: isinstance(n, (int, str)) and str(n).startswith("-")
+        if do in ("watch", "track", "times", "pays", "unless"): return bool(x["fx"]) and self.hurts(x["fx"][0])
+        if do == "if": return bool(x["then"]) and self.hurts(x["then"][0])
+        # ("untap target creature and gain control of it")
+        if do in ("aim", "aim_trick") and any(y["do"] == "control" and "by" not in y for y in x["fx"]): return True
+        if do == "aim": return not x.get("own")
+        if do == "aim_trick": return any(self.hurts(y) for y in x["fx"])
+        if do == "pump": return low(x.get("t")) or low(x.get("p")) and "t" not in x
+        return (do == "counters" and low(x.get("n")) or do in ("remove", "damage", "tap", "detain", "freeze", "stun_target", "wane", "cant_block", "shrink", "borrow", "take_over", "hold", "control", "goads", "uncount") or do == "put" and x.get("kind") in ("stun", "-1/-1", "finality", "age")
+            or do == "carry" and isinstance(x.get("from"), str) and x["from"] not in ("it", "self"))
+    def hurts_(self, q):
+        """The same for a line of a script."""
+        api = q.get("DB")
+        if api == "ChangeZone": return q.get("Origin") == "Battlefield" and q.get("Destination") != "Battlefield" and "Destination$ Battlefield" not in self.rest_text(q.get("SubAbility") or "")
+        if api == "Pump": return any((q.get(k) or "").startswith("-") for k in ("NumAtt", "NumDef"))
+        return api in ("Destroy", "DealDamage", "Tap", "GainControl", "Goad", "RemoveCounter") or api == "PutCounter" and q.get("CounterType") in ("M1M1", "STUN")
     def instead(self, fx):
         """"2 damage to target creature; if you control a black permanent, destroy it instead": one target for both, whichever happens."""
         if len(fx) < 2 or [x["do"] for x in fx[:2]] != ["if", "if"] or any("else" in x for x in fx[:2]): return fx

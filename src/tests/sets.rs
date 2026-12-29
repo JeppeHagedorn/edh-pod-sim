@@ -285,13 +285,16 @@ fn another_card_in_the_graveyard() {
 /// (This or another Dinosaur ... only once each turn): one ability, though the engine has two triggers for it.
 #[test]
 fn two_triggers_of_one_ability_share_its_limit() {
+    // (Pantlaza is mapped by hand: one trigger that notes that it was used; the pilot leaves its last cards alone)
     let mut t = B::new();
+    for _ in 0..12 { t.top("Forest"); }
     for _ in 0..3 { t.top("Forest"); t.top("Ranging Raptors"); }
     t.enters(0, "Pantlaza, Sun-Favored");
     assert_eq!(t.n(0, "Ranging Raptors"), 1, "what it finds doesn't find another one");
     t.enters(0, "Ranging Raptors");
     assert_eq!(t.n(0, "Ranging Raptors"), 2);
     // the next turn it does it again
+    t.0.end_turn();
     t.my_upkeep();
     t.top("Ranging Raptors");
     t.enters(0, "Ranging Raptors");
@@ -444,4 +447,125 @@ fn an_adventure_with_x() {
     assert_eq!((t.tokens(0, "Soldier"), t.0.pl[0].exile.len()), (4, 1));
     let t = play(Some(vec![Move::Pick(vec![2])]));
     assert_eq!((t.tokens(0, "Soldier"), t.0.bf.iter().filter(|m| m.ctrl == 0 && m.types & LAND != 0 && !m.tapped).count()), (2, 2));
+}
+
+// ---- whose creature (src/tests/removal.rs), for what watches what it moves
+/// Kalitas makes a Vampire of what is destroyed: a creature borrowed for the turn fights first.
+#[test]
+fn what_is_borrowed_attacks_before_the_ability_that_counts_it() {
+    let mut t = B::new();
+    t.0.log = Some(vec![]);
+    t.lands(0, "Swamp", 3);
+    t.0.pl[0].cmd_zone = false;
+    // (he stays at home: once he has attacked he is tapped, and the ability can't wait)
+    let k = t.put(0, "Kalitas, Bloodchief of Ghet");
+    let k = t.0.idx(k).unwrap();
+    t.0.bf[k].tkw |= CANT_ATTACK;
+    t.0.refresh();
+    let id = t.put(1, "Shivan Dragon");
+    let i = t.0.idx(id).unwrap();
+    t.0.claim(i, 0, true);
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].sick = false;
+    let life = |t: &B| (1..4).map(|q| t.0.pl[q].life).sum::<i32>();
+    let was = life(&t);
+    t.0.main_phase();
+    t.0.finish_turn();
+    assert!(!t.there(id) && t.tokens(0, "Vampire") == 1 && life(&t) <= was - 5, "{:#?}", t.0.log);
+}
+/// With only its own creatures there the pilot doesn't cast it; a person may.
+#[test]
+fn a_spell_that_counts_what_it_destroys_spares_ones_own() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 6);
+    t.put(0, "Runeclaw Bear");
+    t.hand("Cinder Cloud");
+    let a = Action::Cast(From::Hand(0), 0);
+    assert!(!t.0.legal(0, a));
+    t.0.human = Some(Box::new(Human::new(0, vec![])));
+    assert!(t.0.legal(0, a));
+    t.0.human = None;
+    t.put(1, "Shivan Dragon");
+    assert!(t.0.legal(0, a));
+}
+/// A creature of player 1's that player 0 has for this turn, ready to attack.
+fn lent(t: &mut B, n: &str) -> u32 {
+    let id = t.put(1, n);
+    let i = t.0.idx(id).unwrap();
+    t.0.claim(i, 0, true);
+    let i = t.0.idx(id).unwrap();
+    t.0.bf[i].sick = false;
+    id
+}
+/// Up to five target creatures get -1/-1: with nobody else's there it is for none of one's own, though nothing would die of it.
+#[test]
+fn up_to_five_are_none_of_ones_own() {
+    let mut t = B::new();
+    t.0.log = Some(vec![]);
+    t.0.pl[0].cmd_zone = false;
+    let (a, own) = (t.put(0, "Nefashu"), t.put(0, "Shivan Dragon"));
+    let i = t.0.idx(own).unwrap();
+    t.0.bf[i].tapped = true;
+    t.0.phase = Phase::Combat;
+    t.0.combats(Some(vec![(a, 1)]));
+    let p = |t: &B, id| t.0.bf[t.0.idx(id).unwrap()].p;
+    assert_eq!((p(&t, a), p(&t, own)), (5, 5), "{:#?}", t.0.log);
+    // (one of theirs: that one, and still none of its own)
+    let mut t = B::new();
+    t.0.pl[0].cmd_zone = false;
+    let (a, theirs) = (t.put(0, "Nefashu"), t.put(1, "Runeclaw Bear"));
+    let i = t.0.idx(theirs).unwrap();
+    t.0.bf[i].tapped = true;
+    t.0.phase = Phase::Combat;
+    t.0.combats(Some(vec![(a, 1)]));
+    assert_eq!((p(&t, a), p(&t, theirs)), (5, 1));
+}
+/// What taps "target creature" doesn't tap the one that is borrowed: it attacks somebody else instead.
+#[test]
+fn what_is_borrowed_is_not_tapped_before_it_attacks() {
+    for n in ["Master Decoy", "Timin, Youthful Geist"] {
+        let mut t = B::new();
+        t.0.log = Some(vec![]);
+        t.lands(0, "Plains", 2);
+        t.0.pl[0].cmd_zone = false;
+        let k = t.put(0, n);
+        let k = t.0.idx(k).unwrap();
+        t.0.bf[k].tkw |= CANT_ATTACK;
+        t.0.refresh();
+        lent(&mut t, "Shivan Dragon");
+        let was = (1..4).map(|q| t.0.pl[q].life).sum::<i32>();
+        t.0.main_phase();
+        t.0.finish_turn();
+        assert!((1..4).map(|q| t.0.pl[q].life).sum::<i32>() <= was - 5, "{n}: {:#?}", t.0.log);
+        // (somebody else's is tapped as ever)
+        if n == "Master Decoy" { continue }
+        let mut t = B::new();
+        t.lands(0, "Plains", 2);
+        t.0.pl[0].cmd_zone = false;
+        t.put(0, n);
+        let (own, id) = (t.put(0, "Shivan Dragon"), t.put(1, "Shivan Dragon"));
+        t.0.main_phase();
+        t.0.combats(None);
+        assert!(t.0.bf[t.0.idx(id).unwrap()].tapped && t.there(own), "{n}");
+    }
+}
+/// Removal that is part of something bigger waits for the attack too: under a number, or as a card is turned face up.
+#[test]
+fn removal_within_something_else_waits_for_the_attack() {
+    for n in ["Vile Requiem", "Skinthinner"] {
+        let mut t = B::new();
+        t.0.log = Some(vec![]);
+        t.lands(0, "Swamp", 8);
+        t.0.pl[0].cmd_zone = false;
+        if n == "Vile Requiem" {
+            let k = t.put(0, n);
+            let k = t.0.idx(k).unwrap();
+            t.0.bf[k].charge = 1;
+        } else { t.cast(n, 1) }
+        let id = lent(&mut t, "Shivan Dragon");
+        let was = (1..4).map(|q| t.0.pl[q].life).sum::<i32>();
+        t.0.main_phase();
+        t.0.finish_turn();
+        assert!(!t.there(id) && (1..4).map(|q| t.0.pl[q].life).sum::<i32>() <= was - 5, "{n}: {:#?}", t.0.log);
+    }
 }

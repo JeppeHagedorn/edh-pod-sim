@@ -1,0 +1,549 @@
+{
+ "name": "Hand-made cards beside moves, counters and prices",
+ "commander": "Kenrith, the Returned King",
+ "kind": "added",
+ "tribe": "Human",
+ "identity": "WUBRG",
+ "cards": {
+  "Forest": 6,
+  "Alexios, Deimos of Kosmos": 1,
+  "Oblation": 1,
+  "Plains": 6,
+  "Eaten Alive": 1,
+  "Swamp": 6,
+  "Abzan Charm": 1,
+  "Vraska's Contempt": 1,
+  "Heartless Act": 1,
+  "Besmirch": 1,
+  "Mountain": 6,
+  "Threaten": 1,
+  "Craw Wurm": 1,
+  "Llanowar Elves": 1,
+  "Divine Reckoning": 1,
+  "Hopeful Initiate": 1,
+  "Sol Ring": 1,
+  "Resourceful Defense": 1,
+  "Gene Pollinator": 1,
+  "Island": 6,
+  "Mass Manipulation": 1,
+  "Serra Angel": 1,
+  "Mox Diamond": 1,
+  "Chrome Mox": 1,
+  "Reshape": 1,
+  "Ancient Tomb": 1,
+  "Urborg, Tomb of Yawgmoth": 1,
+  "K'rrik, Son of Yawgmoth": 1,
+  "Dismember": 1,
+  "Bloodletter of Aclazotz": 1,
+  "Phyrexian Metamorph": 1,
+  "Eldrazi Displacer": 1,
+  "The Ozolith": 1,
+  "Doubling Season": 1,
+  "Gifts Ungiven": 1,
+  "Opposition Agent": 1,
+  "Captain N'ghathrod": 1,
+  "Millikin": 1,
+  "Endless Sands": 1,
+  "Teferi's Protection": 1,
+  "Wrath of God": 1
+ },
+ "with": {
+  "oracle": {
+   "Oblation": {
+    "cost": "{2}{W}",
+    "type": "Instant",
+    "text": "The owner of target nonland permanent shuffles it into their library, then draws two cards."
+   },
+   "Eaten Alive": {
+    "cost": "{B}",
+    "type": "Sorcery",
+    "text": "As an additional cost to cast this spell, sacrifice a creature or pay {3}{B}.\nExile target creature or planeswalker."
+   },
+   "Abzan Charm": {
+    "cost": "{W}{B}{G}",
+    "type": "Instant",
+    "text": "Choose one —\n• Exile target creature with power 3 or greater.\n• You draw two cards and you lose 2 life.\n• Distribute two +1/+1 counters among one or two target creatures."
+   },
+   "Vraska's Contempt": {
+    "cost": "{2}{B}{B}",
+    "type": "Instant",
+    "text": "Exile target creature or planeswalker. You gain 2 life."
+   },
+   "Heartless Act": {
+    "cost": "{1}{B}",
+    "type": "Instant",
+    "text": "Choose one —\n• Destroy target creature with no counters on it.\n• Remove up to three counters from target creature."
+   },
+   "Besmirch": {
+    "cost": "{1}{R}{R}",
+    "type": "Sorcery",
+    "text": "Until end of turn, gain control of target creature and it gains haste. Untap and goad that creature. (Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)"
+   },
+   "Threaten": {
+    "cost": "{2}{R}",
+    "type": "Sorcery",
+    "text": "Untap target creature and gain control of it until end of turn. That creature gains haste until end of turn. (It can attack and {T} this turn.)"
+   },
+   "Craw Wurm": {
+    "cost": "{4}{G}{G}",
+    "type": "Creature — Wurm",
+    "text": "",
+    "power": "6",
+    "toughness": "4"
+   },
+   "Divine Reckoning": {
+    "cost": "{2}{W}{W}",
+    "type": "Sorcery",
+    "text": "Each player chooses a creature they control. Destroy the rest.\nFlashback {5}{W}{W} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+   },
+   "Hopeful Initiate": {
+    "cost": "{W}",
+    "type": "Creature — Human Warlock",
+    "text": "Training (Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.)\n{2}{W}, Remove two +1/+1 counters from among creatures you control: Destroy target artifact or enchantment.",
+    "power": "1",
+    "toughness": "2"
+   },
+   "Resourceful Defense": {
+    "cost": "{2}{W}",
+    "type": "Enchantment",
+    "text": "Whenever a permanent you control leaves the battlefield, if it had counters on it, put those counters on target permanent you control.\n{4}{W}: Move any number of counters from target permanent you control to another target permanent you control."
+   },
+   "Gene Pollinator": {
+    "cost": "{G}",
+    "type": "Artifact Creature — Robot Insect",
+    "text": "{T}, Tap an untapped permanent you control: Add one mana of any color.",
+    "power": "1",
+    "toughness": "2"
+   },
+   "Mass Manipulation": {
+    "cost": "{X}{X}{U}{U}{U}{U}",
+    "type": "Sorcery",
+    "text": "Gain control of X target creatures and/or planeswalkers."
+   },
+   "Serra Angel": {
+    "cost": "{3}{W}{W}",
+    "type": "Creature — Angel",
+    "text": "Flying, vigilance",
+    "power": "4",
+    "toughness": "4"
+   },
+   "Reshape": {
+    "cost": "{X}{U}{U}",
+    "type": "Sorcery",
+    "text": "As an additional cost to cast this spell, sacrifice an artifact.\nSearch your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle."
+   },
+   "Ancient Tomb": {
+    "cost": "",
+    "type": "Land",
+    "text": "{T}: Add {C}{C}. Ancient Tomb deals 2 damage to you."
+   },
+   "Eldrazi Displacer": {
+    "cost": "{2}{W}",
+    "type": "Creature — Eldrazi",
+    "text": "Devoid (This card has no color.)\n{2}{C}: Exile another target creature, then return it to the battlefield tapped under its owner's control. ({C} represents colorless mana.)",
+    "power": "3",
+    "toughness": "3"
+   },
+   "Gifts Ungiven": {
+    "cost": "{3}{U}",
+    "type": "Instant",
+    "text": "Search your library for up to four cards with different names and reveal them. Target opponent chooses two of those cards. Put the chosen cards into your graveyard and the rest into your hand. Then shuffle."
+   },
+   "Millikin": {
+    "cost": "{2}",
+    "type": "Artifact Creature — Construct",
+    "text": "{T}, Mill a card: Add {C}. (To mill a card, put the top card of your library into your graveyard.)",
+    "power": "0",
+    "toughness": "1"
+   },
+   "Endless Sands": {
+    "cost": "",
+    "type": "Land — Desert",
+    "text": "{T}: Add {C}.\n{2}, {T}: Exile target creature you control.\n{4}, {T}, Sacrifice Endless Sands: Return each creature card exiled with Endless Sands to the battlefield under its owner's control."
+   }
+  },
+  "tokens": {},
+  "cards": {
+   "Oblation": {
+    "needs": "#nonland foe >= 1",
+    "spell": [
+     {
+      "do": "remove",
+      "how": "tuck",
+      "to": "nonland"
+     },
+     {
+      "do": "draw",
+      "n": 2,
+      "who": "its_owner"
+     }
+    ]
+   },
+   "Eaten Alive": {
+    "needs": "#creature foe | planeswalker foe >= 1",
+    "spell": [
+     {
+      "do": "remove",
+      "how": "exile",
+      "to": "creature | planeswalker"
+     }
+    ],
+    "kicker": "{3}{B}",
+    "or_kick": true,
+    "price": {
+     "sac_f": {
+      "f": "creature"
+     }
+    }
+   },
+   "Abzan Charm": {
+    "spell": [
+     {
+      "do": "choose",
+      "of": [
+       [
+        {
+         "do": "remove",
+         "how": "exile",
+         "to": "creature power>=3"
+        }
+       ],
+       [
+        {
+         "do": "draw",
+         "n": 2
+        },
+        {
+         "do": "lose_life",
+         "n": 2,
+         "who": "you"
+        }
+       ],
+       [
+        {
+         "do": "portion",
+         "n": 2,
+         "f": "creature"
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   "Vraska's Contempt": {
+    "needs": "#creature foe | planeswalker foe >= 1",
+    "spell": [
+     {
+      "do": "remove",
+      "how": "exile",
+      "to": "creature | planeswalker"
+     },
+     {
+      "do": "life",
+      "n": 2
+     }
+    ]
+   },
+   "Heartless Act": {
+    "needs": "#creature unmarked foe + #creature foe >= 1",
+    "spell": [
+     {
+      "do": "choose",
+      "of": [
+       [
+        {
+         "do": "remove",
+         "how": "destroy",
+         "to": "creature unmarked"
+        }
+       ],
+       [
+        {
+         "do": "aim",
+         "f": "creature",
+         "fx": [
+          {
+           "do": "uncount",
+           "n": 3,
+           "up_to": true,
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ]
+   },
+   "Besmirch": {
+    "needs": "#creature foe >= 1",
+    "spell": [
+     {
+      "do": "control",
+      "until": "eot",
+      "untap": true,
+      "kw": "haste",
+      "fx": [
+       {
+        "do": "goads",
+        "to": "it"
+       }
+      ],
+      "to": "creature"
+     }
+    ]
+   },
+   "Threaten": {
+    "needs": "#creature foe >= 1",
+    "spell": [
+     {
+      "do": "aim",
+      "f": "creature",
+      "fx": [
+       {
+        "do": "untap",
+        "to": "it"
+       },
+       {
+        "do": "control",
+        "until": "eot",
+        "kw": "haste",
+        "to": "it"
+       }
+      ]
+     }
+    ]
+   },
+   "Craw Wurm": {},
+   "Divine Reckoning": {
+    "spell": [
+     {
+      "do": "elect",
+      "f": "creature",
+      "who": "players",
+      "least": 1,
+      "own": true,
+      "keep": true,
+      "fx": [
+       {
+        "do": "remove",
+        "how": "destroy",
+        "to": "each creature unpicked"
+       }
+      ]
+     }
+    ],
+    "flashback": "{5}{W}{W}"
+   },
+   "Hopeful Initiate": {
+    "trig": [
+     {
+      "on": "attack_self",
+      "if": "#creature attacking other you power>={1~+~src.power} >= 1",
+      "do": [
+       {
+        "do": "counters"
+       }
+      ]
+     }
+    ],
+    "act": [
+     {
+      "cost": "{2}{W}",
+      "unmark": {
+       "kind": "+1/+1",
+       "n": 2,
+       "f": "creature you"
+      },
+      "if": "#artifact | enchantment >= 1",
+      "do": [
+       {
+        "do": "remove",
+        "how": "destroy",
+        "to": "artifact | enchantment"
+       }
+      ]
+     }
+    ]
+   },
+   "Resourceful Defense": {
+    "trig": [
+     {
+      "on": "leave",
+      "f": "you counters",
+      "do": [
+       {
+        "do": "heir",
+        "f": "you",
+        "it": true
+       }
+      ]
+     }
+    ],
+    "act": [
+     {
+      "cost": "{4}{W}",
+      "if": "#permanent you >= 2",
+      "do": [
+       {
+        "do": "carry",
+        "from": "permanent you",
+        "to": "permanent you"
+       }
+      ]
+     }
+    ]
+   },
+   "Gene Pollinator": {
+    "act": [
+     {
+      "tap": true,
+      "tap_f": {
+       "f": "any other",
+       "n": 1
+      },
+      "do": [
+       {
+        "do": "add_any",
+        "n": 1
+       }
+      ]
+     }
+    ]
+   },
+   "Mass Manipulation": {
+    "spell": [
+     {
+      "do": "times",
+      "n": "x",
+      "fx": [
+       {
+        "do": "control",
+        "to": "creature | planeswalker"
+       }
+      ]
+     }
+    ]
+   },
+   "Serra Angel": {},
+   "Reshape": {
+    "spell": [
+     {
+      "do": "fetch",
+      "f": "artifact mv<=x"
+     }
+    ],
+    "price": {
+     "sac_f": {
+      "f": "artifact you"
+     }
+    }
+   },
+   "Ancient Tomb": {
+    "mana": [
+     {
+      "n": 2,
+      "c": "C",
+      "life": 2
+     }
+    ]
+   },
+   "Eldrazi Displacer": {
+    "act": [
+     {
+      "cost": "{2}{C}",
+      "if": "#creature other >= 1",
+      "do": [
+       {
+        "do": "aim",
+        "f": "creature other",
+        "own": true,
+        "fx": [
+         {
+          "do": "remove",
+          "how": "exile",
+          "to": "it"
+         },
+         {
+          "do": "move",
+          "from": "exile",
+          "card": "it",
+          "theirs": true,
+          "to": "battlefield",
+          "tapped": true
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "Gifts Ungiven": {
+    "spell": [
+     {
+      "do": "parcel",
+      "f": "any",
+      "n": 4,
+      "unlike": true,
+      "take": 2,
+      "first": "graveyard",
+      "rest": "hand"
+     }
+    ]
+   },
+   "Millikin": {
+    "mana": [
+     {
+      "n": 1,
+      "c": "C",
+      "mill": 1
+     }
+    ]
+   },
+   "Endless Sands": {
+    "act": [
+     {
+      "tap": true,
+      "cost": "{2}",
+      "if": "#creature you >= 1",
+      "do": [
+       {
+        "do": "remove",
+        "how": "exile",
+        "to": "creature you"
+       },
+       {
+        "do": "move",
+        "from": "exile",
+        "card": "it",
+        "to": "kept"
+       }
+      ]
+     },
+     {
+      "tap": true,
+      "sac": true,
+      "cost": "{4}",
+      "do": [
+       {
+        "do": "move",
+        "from": "kept",
+        "f": "creature",
+        "every": true,
+        "whose": "players",
+        "theirs": true,
+        "to": "battlefield"
+       }
+      ]
+     }
+    ],
+    "mana": [
+     {
+      "n": 1,
+      "c": "C"
+     }
+    ]
+   }
+  }
+ }
+}

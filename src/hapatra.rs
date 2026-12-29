@@ -15,6 +15,8 @@ impl Game {
     /// `by` puts n -1/-1 counters on permanent i.
     pub fn put_minus(&mut self, i: usize, n: i32, by: u8) {
         if n <= 0 { return }
+        // --- staples (damage in combat isn't an effect)
+        let n = if self.any.watches { n * self.swelled(i, self.hitting) * if self.bf[i].ctrl != by { self.swells(by) } else { 1 } } else { n };
         let m = &mut self.bf[i];
         if m.counters > 0 { m.pairs += n.min(m.counters) }
         m.counters -= n;
@@ -40,7 +42,7 @@ impl Game {
         for q in self.opps(p) { if self.pl[q as usize].poison > 0 { self.poison(q, 1) } }
         if !self.bf.iter().any(|m| m.counters < 0) { return }
         let makes = self.makers(p) > 0;
-        let ids: Vec<u32> = self.bf.iter().filter(|m| m.counters < 0 && m.types & CREATURE != 0 && (m.ctrl != p || makes && (m.t > 1 || self.def(m.card).token))).map(|m| m.id).collect();
+        let ids: Vec<u32> = self.bf.iter().enumerate().filter(|(i, m)| m.counters < 0 && m.types & CREATURE != 0 && (self.side(*i) != p || makes && (m.t > 1 || self.def(m.card).token))).map(|(_, m)| m.id).collect();
         for id in ids { if let Some(i) = self.idx(id) { self.put_minus(i, 1, p) } }
     }
     /// -1/-1 counters that p's permanents can use up, or that draw cards later.
@@ -75,6 +77,9 @@ impl Game {
         add(ids.iter().copied().max_by_key(|&x| self.bf[self.idx(x).unwrap()].t));
         add(ids.iter().copied().find(|&x| { let i = self.idx(x).unwrap(); self.undying(i) && self.bf[i].counters > 0 }));
         add(ids.iter().copied().find(|&x| self.def(self.bf[self.idx(x).unwrap()].card).r.act.iter().any(|a| a.minus > 0)));
+        let mut opt = opt;
+        // (what is only borrowed)
+        if let Some(&x) = ids.iter().find(|&&x| self.on_loan(self.idx(x).unwrap(), p)) { if !opt.contains(&x) { opt.push(x) } }
         let opt = self.or_all(p, opt, |i| ids.contains(&self.bf[i].id));
         let title = self.titled(p, || format!("Put {} on which of your creatures?", minus(n)));
         let k = self.ask_each(p, &title, None, opt.len(), |_, k| Pick::Perm(opt[k]), |g, k| if let Some(i) = g.idx(opt[k]) { g.put_minus(i, n, p) });
@@ -267,18 +272,18 @@ impl Game {
         go(self, id);
         q == me
     }
-    /// The likely targets for n -1/-1 counters: what of the opponents' it kills or hurts most, then our own cheap ones and those it helps.
+    /// The likely targets for n -1/-1 counters: what works for the opponents (`side`) and is killed or hurt most, then our own cheap ones and those it helps.
     pub(super) fn wane_targets(&self, me: u8, n: i32, f: &Filter, c: &Ctx) -> Vec<u32> {
         let w = self.weights(me);
         let ok = |i: &usize| self.fits_at(f, *i, me, c.src.id) && self.targetable(*i, me) && !self.safe_from(*i, &c.src) && !c.used.contains(&self.bf[*i].id) && self.bf[*i].tprot & c.src.colors == 0;
         let all: Vec<usize> = (0..self.bf.len()).filter(ok).collect();
-        let mut theirs: Vec<(f32, u32)> = all.iter().filter(|&&i| self.bf[i].ctrl != me).map(|&i| {
+        let mut theirs: Vec<(f32, u32)> = all.iter().filter(|&&i| self.side(i) != me).map(|&i| {
             let v = self.creature_value(i);
-            ((w[self.bf[i].ctrl as usize] + 0.15) * if self.bf[i].t - self.bf[i].dmg <= n { v } else { v.min(1.4 * n as f32) }, self.bf[i].id)
+            ((w[self.side(i) as usize] + 0.15) * if self.bf[i].t - self.bf[i].dmg <= n { v } else { v.min(1.4 * n as f32) }, self.bf[i].id)
         }).collect();
         theirs.sort_by(|a, b| b.0.total_cmp(&a.0));
         let mut out: Vec<u32> = theirs.into_iter().take(3).map(|x| x.1).collect();
-        let mut mine: Vec<(f32, u32)> = all.iter().filter(|&&i| self.bf[i].ctrl == me).map(|&i| (self.creature_value(i), self.bf[i].id)).collect();
+        let mut mine: Vec<(f32, u32)> = all.iter().filter(|&&i| self.side(i) == me).map(|&i| (self.creature_value(i), self.bf[i].id)).collect();
         mine.sort_by(|a, b| a.0.total_cmp(&b.0));
         if let Some(x) = mine.first() { out.push(x.1) }
         let likes = |i: usize| self.undying(i) && self.bf[i].counters > 0 || self.def(self.bf[i].card).r.mana.iter().any(|a| a.minus) || self.def(self.bf[i].card).r.act.iter().any(|a| a.minus > 0);
@@ -381,7 +386,7 @@ impl Game {
                         if m.counters < 0 { m.counters += n } else if m.counters > 0 { m.counters -= n.min(m.counters) } else { m.charge -= n.min(m.charge) }
                     }
                     g.draw(me, opt[k]);
-                    g.pl[me as usize].life -= opt[k];
+                    g.lose_life(me, opt[k]);
                 };
                 let k = self.ask_each(me, "Remove how many counters? You draw a card and lose 1 life for each", Some(c.src.card), opt.len(), |_, k| Pick::Text(opt[k].to_string()), go);
                 say!(self, "    removes {} counters", opt[k]);
@@ -414,9 +419,9 @@ impl Game {
             Fx::Poison { n, who } => for q in self.players(who, c) { self.poison(q, *n) }
             Fx::DrainOne { n } => {
                 let n = self.num(n, c);
-                let (of, title) = (self.open_players(me, false), self.titled(me, || format!("Which opponent loses {n} life?")));
+                let (of, title) = (self.open_players(me, self.is_human(me)), self.titled(me, || format!("Which player loses {n} life?")));
                 let Some(q) = self.choose_player(me, &title, Some(c.src.card), &of, |g| g.drain_target(me, n)) else { return };
-                self.pl[q as usize].life -= n;
+                self.lose_life(q, n);
                 self.gain(me, n);
             }
             Fx::Fight { p, t } => {
@@ -514,7 +519,7 @@ impl Game {
                     opt.extend(mine.iter().copied().filter(|&x| { let m = &self.bf[self.idx(x).unwrap()]; m.counters < 0 && self.def(m.card).r.mana.is_empty() }).last());
                     for x in mine.iter().rev().take(2) { if !opt.contains(x) { opt.push(*x) } }
                 }
-                let opt = self.or_all(me, opt, |i| mine.contains(&self.bf[i].id));
+                let opt = self.or_all(me, opt, |i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me) && !c.used.contains(&self.bf[i].id) && self.fits_at(f, i, me, c.src.id));
                 let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(opt[k]) { g.add_counters(i, 1) };
                 if opt.is_empty() { return }
                 let k = self.ask_each(me, "Put a +1/+1 counter on which creature?", Some(c.src.card), opt.len(), |_, k| Pick::Perm(opt[k]), go);
@@ -608,6 +613,8 @@ impl Game {
         let mut g = self.probe();
         let there = g.opps(p).len();
         g.act(p, a);
+        // --- staples (one that costs mana)
+        if !g.can_pay(p, &self.db.combos[c].cost, None, 0) { return false }
         g.act(p, Action::Combo(c));
         g.over && g.pl[p as usize].alive || g.opps(p).len() < there
     }

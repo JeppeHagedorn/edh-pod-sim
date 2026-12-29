@@ -6,7 +6,7 @@ use crate::say;
 use serde::Deserialize;
 
 /// "Card / Another card @ zone, zone": one of these cards in one of these zones. Zones: battlefield (default), ready (untapped, able to use {T}
-/// abilities), able (its activated abilities can be used, whether it is tapped or not: not detained), untapped, fresh (entered this turn), hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it). "2x Card / ...": two different ones.
+/// abilities), able (its activated abilities can be used, whether it is tapped or not: not detained), untapped, fresh (entered this turn), hand, graveyard, command, top (of the library), library, owned (on the battlefield, whoever controls it), held (exiled with a permanent of the player's: Isochron Scepter). "2x Card / ...": two different ones.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "String")]
 pub struct Need {
@@ -17,14 +17,14 @@ pub struct Need {
     pub count: usize,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Spot_ { Field, Ready, Able, Untapped, Fresh, Hand, Grave, Command, Top, Library, Owned }
+pub enum Spot_ { Field, Ready, Able, Untapped, Fresh, Hand, Grave, Command, Top, Library, Owned, Held }
 impl TryFrom<String> for Need {
     type Error = String;
     fn try_from(s: String) -> Result<Need, String> {
         let (n, z) = s.split_once(" @ ").unwrap_or((&s, "battlefield"));
         let zones = z.split(',').map(|z| Ok(match z.trim() {
             "battlefield" => Spot_::Field, "ready" => Spot_::Ready, "able" => Spot_::Able, "untapped" => Spot_::Untapped, "fresh" => Spot_::Fresh, "hand" => Spot_::Hand, "graveyard" => Spot_::Grave,
-            "command" => Spot_::Command, "top" => Spot_::Top, "library" => Spot_::Library, "owned" => Spot_::Owned, z => return Err(format!("no zone '{z}'")),
+            "command" => Spot_::Command, "top" => Spot_::Top, "library" => Spot_::Library, "held" => Spot_::Held, "owned" => Spot_::Owned, z => return Err(format!("no zone '{z}'")),
         })).collect::<Result<_, String>>()?;
         let (n, count) = n.strip_prefix("2x ").map_or((n, 1), |r| (r, 2));
         Ok(Need { count, names: n.split(" / ").map(|x| x.trim().to_string()).collect(), cards: vec![], zones })
@@ -76,7 +76,7 @@ const ROUNDS: u32 = 4;
 const STOPPED: f32 = 0.2;
 /// An effect that looks for a card, or makes mana.
 fn finds(f: &Fx) -> bool {
-    matches!(f, Fx::Fetch { .. } | Fx::Seek { .. } | Fx::StackLibrary { .. } | Fx::Search { .. } | Fx::Tutor { .. } | Fx::AddMana { .. }) || matches!(f, Fx::Tempt { then } if then.iter().any(finds))
+    matches!(f, Fx::Summon { .. } | Fx::SeekCast { .. } | Fx::Fetch { .. } | Fx::Seek { .. } | Fx::StackLibrary { .. } | Fx::Search { .. } | Fx::Tutor { .. } | Fx::AddMana { .. }) || matches!(f, Fx::Tempt { then } if then.iter().any(finds))
 }
 
 impl Game {
@@ -105,7 +105,9 @@ impl Game {
         // (one card or two nearly always, and this is asked for every card of a library)
         let is = |c: &CardId| match *cards { [a] => *c == a, [a, b] => *c == a || *c == b, _ => cards.contains(c) };
         let has = |z: Spot_| zones.contains(&z);
-        let field = has(Spot_::Field) || has(Spot_::Ready) || has(Spot_::Able) || has(Spot_::Untapped);
+        let held = has(Spot_::Held);
+        if held { if let Some(m) = self.bf.iter().find(|m| m.ctrl == p && !m.blank && m.hidden.as_ref().is_some_and(is)) { see(&mut best, 1.0, Some(m.id)) } }
+        let field = has(Spot_::Field) || has(Spot_::Ready) || has(Spot_::Able) || has(Spot_::Untapped) || held;
         for m in there.iter().filter(|m| m.ctrl == p && !m.blank && is(&m.card)) {
             let able = m.detained.is_none();
             let ready = able && !m.tapped && (m.types & CREATURE == 0 || !m.sick || m.kw & HASTE != 0);
@@ -139,7 +141,7 @@ impl Game {
     fn unmakes(&self, p: u8, card: CardId, i: usize) -> bool {
         let r = &self.def(card).r;
         let hits = |f: &Fx| match f {
-            Fx::Remove { to: Sel::Target(f), .. } => self.targetable(i, p) && self.fits_at(f, i, p, 0),
+            Fx::Remove { to: Sel::Target(f), .. } => self.targetable(i, p) && (!f.wide() || self.unwanted(i, p)) && self.fits_at(f, i, p, 0),
             Fx::Remove { to: Sel::Each(f), .. } => self.fits_at(f, i, p, 0),
             Fx::Aim { f, fx, .. } => matches!(fx.first(), Some(Fx::Remove { .. })) && self.targetable(i, p) && self.fits_at(f, i, p, 0),
             _ => false,
@@ -388,7 +390,7 @@ impl Game {
         if self.depth > 0 || self.playout || self.over || self.active != p || self.deck(p).combos.is_empty() { return None }
         self.steps_ahead(p)
     }
-    fn steps_ahead(&self, p: u8) -> Option<(Action, bool)> {
+    pub(super) fn steps_ahead(&self, p: u8) -> Option<(Action, bool)> {
         let there = self.pieces_of(p);
         // a round of a loop that costs mana, as often as it can be paid for
         for &k in &self.deck(p).combos {

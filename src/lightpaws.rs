@@ -19,7 +19,7 @@ impl Game {
     }
     /// The colours this Aura protects from.
     fn guards(&self, i: usize) -> u8 {
-        self.wear(i).map_or(0, |e| e.guards | self.bf[i].chosen)
+        self.wear(i).map_or(0, |e| e.guards | self.bf[i].chosen | if e.alien { !self.deck(self.bf[i].ctrl).colors & 31 } else { 0 })
     }
     /// Does the protection that Aura s gives let Aura or Equipment a stay?
     fn keeps(&self, s: usize, a: usize) -> bool {
@@ -141,7 +141,9 @@ impl Game {
         !(l & ONE_SPELL != 0 && q.cast_all > 0 || l & ONE_NONCREATURE != 0 && !creature && q.cast_non > 0
             || l & CAGED != 0 && matches!(from, Some(Place::Graveyard | Place::Library)) || l & JAILED != 0 && !creature && matches!(from, Some(Place::Graveyard | Place::Exile))
             // --- vren
-            || q.hushed != 0 && !creature)
+            || q.hushed != 0 && !creature
+            // --- staples
+            || self.any.staples && self.banned(p, card, from) || q.sealed)
     }
     /// A card that an effect would cast for free but can't: it stays where it was.
     pub(super) fn not_cast(&mut self, p: u8, card: CardId, owner: u8, after: After, from: Option<Place>) {
@@ -154,11 +156,12 @@ impl Game {
         }
     }
     /// The card can't enter: it stays where it was, or is exiled (Containment Priest).
-    pub(super) fn barred(&mut self, card: CardId, face_down: Option<CardId>, owner: u8, from: Option<Place>, cast: bool) -> bool {
-        let real = self.def(face_down.unwrap_or(card));
+    pub(super) fn barred(&mut self, card: CardId, face_down: Option<CardId>, back_of: Option<CardId>, owner: u8, from: Option<Place>, cast: bool) -> bool {
+        // (what counts where it comes from is the front of a card that enters with its back up)
+        let creature = face_down.is_some() || self.def(card).types & CREATURE != 0;
+        let card = face_down.or(back_of).unwrap_or(card);
+        let real = self.def(card);
         if real.token { return false }
-        let card = face_down.unwrap_or(card);
-        let creature = face_down.is_some() || real.types & CREATURE != 0;
         let caged = self.law & CAGED != 0 && real.types & CREATURE != 0 && matches!(from, Some(Place::Library | Place::Graveyard));
         if caged || self.law & JAILED != 0 && from == Some(Place::Graveyard) {
             say!(self, "    {} can't enter", real.name);
@@ -174,11 +177,13 @@ impl Game {
     }
     pub(super) fn law_taps(&self, p: u8, types: u8) -> bool {
         let l = self.pl[p as usize].law;
-        l & OPP_TAPPED != 0 && types & (ARTIFACT | CREATURE) != 0 || l & OPP_LANDS_TAPPED != 0 && types & LAND != 0 && types & BASIC == 0
+        l & OPP_CREATURES_TAPPED != 0 && types & CREATURE != 0 || l & OPP_TAPPED != 0 && types & (ARTIFACT | CREATURE) != 0 || l & OPP_LANDS_TAPPED != 0 && types & LAND != 0 && types & BASIC == 0
     }
     /// To a player's graveyard, or into exile.
     pub(super) fn to_gy(&mut self, q: u8, card: CardId) {
         let owner = q;
+        // --- staples
+        if self.any.mills { self.sinks(q, card) }
         // --- vren
         if self.law & NO_GRAVEYARD == 0 && self.voids(q) {
             let veiling = self.veiling;
@@ -211,7 +216,7 @@ impl Game {
     }
     /// Spells and abilities of opponents can't target this player.
     pub fn veiled(&self, q: u8) -> bool {
-        self.pl[q as usize].hexed || self.pl[q as usize].aegis.is_some() || self.has(q, |r| r.player_hexproof)
+        self.pl[q as usize].hexed || self.pl[q as usize].aegis.is_some() || self.pl[q as usize].haven || self.has(q, |r| r.player_hexproof)
     }
     pub(crate) fn toxic(&self, v: &View) -> i32 {
         let own = |blank: bool| if blank { 0 } else { self.def(v.card).r.toxic };
@@ -380,6 +385,14 @@ impl Game {
                 let act = Action::Ability(m.id, k as u8, 0);
                 if let Some(color) = color.filter(|_| self.legal(q, act)) { return Some((act, color)) }
             }
+        }
+        // --- staples (a card in hand, for what is worth one)
+        if !self.any.arms || self.side(i) != q || self.perm_value(i) < 4.0 && !self.is_commander(&self.bf[i]) || self.bf[i].kw & SHROUD != 0 || colors == 0 { return None }
+        for (k, &c) in self.pl[q as usize].hand.iter().enumerate() {
+            let Some(Fx::Shelter { f, .. }) = self.def(c).r.spell.first() else { continue };
+            let act = Action::Cast(From::Hand(k), 0);
+            if !self.fits(f, &self.view(i), q, 0) || !self.legal(q, act) { continue }
+            if let Some(color) = self.guard_for(i, "", at_any_cost) { return Some((act, color)) }
         }
         None
     }
@@ -599,7 +612,7 @@ impl Game {
                 let go = |g: &mut Game, k: usize| if k == 1 {
                     g.pay(me, cost, None, 0);
                     let mut n = 0;
-                    for q in g.opps(me) { g.pl[q as usize].life -= 1; n += 1 }
+                    for q in g.opps(me) { g.lose_life(q, 1); n += 1 }
                     g.gain(me, n);
                 };
                 let pays = self.choose_may(me, "Pay for extort? (each opponent loses 1 life, you gain as much)", Some(c.src.card), |s| s.depth < 3 && s.active == me && {

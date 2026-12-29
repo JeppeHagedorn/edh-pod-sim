@@ -89,7 +89,7 @@ fn answer(r: Req) -> Result<Value, String> {
             let db = db()?;
             let kind = |c: &Card| if c.types & LAND != 0 { "land" } else if c.types & CREATURE != 0 { "creature" } else if c.types & ARTIFACT != 0 { "artifact" }
                 else if c.types & ENCHANTMENT != 0 { "enchantment" } else if c.types & PLANESWALKER != 0 { "planeswalker" } else if c.types & INSTANT != 0 { "instant" } else { "sorcery" };
-            Ok(json!({ "subtypes": db.sub_types.len(), "cards": db.cards.iter().map(|c| json!([c.name, kind(c), c.mv, c.token as u8, c.r.note, c.r.play, c.engine, c.r.blank as u8])).collect::<Vec<_>>() }))
+            Ok(json!({ "subtypes": db.sub_types.len(), "cards": db.cards.iter().map(|c| json!([c.name, kind(c), c.mv, (c.token || c.face) as u8, c.r.note, c.r.play, c.engine, c.r.blank as u8])).collect::<Vec<_>>() }))
         }
         Req::Check { maps, with } => Ok(json!({ "refused": Db::check(&maps, &with)? })),
         Req::Sim { decks, seed, n, mc } => {

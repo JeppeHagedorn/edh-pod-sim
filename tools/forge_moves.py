@@ -813,7 +813,7 @@ class Moves:
         if div and kind == "P1P1":
             up = p.take("DividedUpTo"); p.take("CounterNum"); n = self.num(div, c); ch = None
             if (ch := p.take("Choices")): f, hi, lo = self.filt(ch), p.take("ChoiceAmount") or "1", p.take("MinChoiceAmount") or "0"; p.take("ChoiceOptional")
-            else: f, hi, lo = self.filt(p.take("ValidTgts")), p.take("TargetMax") or "1", p.take("TargetMin") or "1"
+            else: f, hi, lo = self.filt(self.anybodys(p.take("ValidTgts"))), p.take("TargetMax") or "1", p.take("TargetMin") or "1"
             m = self.num(hi, c)
             # ("they gain trample": those that got some)
             if re.search(r"Defined\$ (Parent)?Target(ed)?\b", self.rest_text(p.get("SubAbility") or "")): self.chosen = True; c.it = None; p["SubAbility"] = self.renamed(p["SubAbility"])

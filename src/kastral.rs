@@ -18,6 +18,8 @@ impl Game {
     }
     /// A life total that can't change is what it was. (-999: a loss that has nothing to do with life, the empty library.)
     pub(super) fn steady(&mut self) {
+        // --- staples
+        for q in &mut self.pl { if let (Some(l), true) = (q.fixed, q.alive && q.life != -999) { q.life = l } }
         for q in &mut self.pl { if let (Some(l), true) = (q.aegis, q.alive && q.life != -999) { q.life = l } }
     }
     /// The colours among legendary creature cards in p's graveyard.
@@ -115,7 +117,7 @@ impl Game {
     pub(super) fn escalates(&self, p: u8, card: CardId, x: i32) -> bool {
         let v = self.card_view(card, p);
         self.tappers(p, creature(), 0).len() + 1 >= x.count_ones() as usize && self.def(card).r.spree.iter().enumerate().filter(|(k, _)| x >> k & 1 == 1).all(|(_, m)| match m.fx.first() {
-            Some(Fx::Remove { to: Sel::Target(f), .. }) => (0..self.bf.len()).any(|i| self.targetable_as(i, p, Some((v.colors, v.types))) && self.fits_at(f, i, p, 0)),
+            Some(Fx::Remove { to: Sel::Target(f), .. }) => (0..self.bf.len()).any(|i| self.targetable_as(i, p, Some((v.colors, v.types))) && self.fits_at(f, i, p, 0) && (self.is_human(p) || !f.wide() || self.unwanted(i, p))),
             _ => true,
         })
     }
@@ -158,9 +160,14 @@ impl Game {
         for q in self.opps(p) {
             if self.is_human(q) {
                 if let Some(x) = self.human_counter(q, p, card, x, &v) { out = x; break }
+            // --- staples
+            } else if self.any.arms && self.repels(q, p, card, x, &v) { out = true; break
             } else if let Some(h) = self.counterspell(q, p, &v).filter(|_| self.wants_counter(q, p, card, x)) {
                 say!(self, "  {} responds:", self.name(q));
-                self.act(q, Action::Cast(From::Hand(h), 0));
+                // --- staples
+                let (k, way) = (self.pl[q as usize].hand[h], if self.any.staples { self.counter_way(q, p, &v, h) } else { 0 });
+                self.act(q, Action::Cast(From::Hand(h), way));
+                if self.any.staples && !self.fizzled && self.def(k).r.banishes { self.pays_off(q, k, p, way); }
                 if !self.fizzled && self.pl[q as usize].alive { out = true; break }
             }
         }
@@ -195,6 +202,8 @@ impl Game {
     pub(crate) fn price(&self, a: Action) -> Option<u8> {
         let Action::Ability(id, k, _) = a else { return None };
         let i = self.idx(id)?;
+        // --- staples (a counterspell on an Isochron Scepter)
+        if self.casts_engraved(a) { return self.engraved_counter(&self.bf[i]).and_then(|c| match c { Fx::Counter { unless: Some(n), .. } => Some(self.num(n, &self.ctx(self.bf[i].ctrl, self.view(i))).max(0) as u8), _ => None }) }
         match self.act_at(i, k)?.fx.first() { Some(Fx::Counter { unless: Some(n), .. }) => Some(self.num(n, &self.ctx(self.bf[i].ctrl, self.view(i))).max(0) as u8), _ => None }
     }
     pub(super) fn source_card(&self, a: Action) -> Option<CardId> {
@@ -214,13 +223,18 @@ impl Game {
 
     /// Perch Protection with the gift in q's hand, if it can be cast.
     pub(super) fn perches(&self, q: u8) -> Vec<Action> {
-        if !self.any.birds { return vec![] }
+        if !self.any.birds && !self.any.staples { return vec![] }
         let h = &self.pl[q as usize].hand;
-        (0..h.len()).filter(|&k| self.def(h[k]).r.spell.iter().any(|x| matches!(x, Fx::Perch))).map(|k| Action::Cast(From::Hand(k), 1)).filter(|&a| self.legal(q, a)).collect()
+        let mut v: Vec<Action> = (0..h.len()).filter(|&k| self.def(h[k]).r.spell.iter().any(|x| matches!(x, Fx::Perch))).map(|k| Action::Cast(From::Hand(k), 1)).filter(|&a| self.legal(q, a)).collect();
+        // --- staples
+        if self.any.staples { v.extend(self.rescuers(q)) }
+        v
     }
     /// Many of q's permanents are about to go: does everything phase out instead?
     pub(super) fn perch_answer(&mut self, q: u8, kill: &dyn Fn(&mut Game)) {
         if self.depth > 0 || self.over || self.is_human(q) { return }
+        // --- staples
+        if self.any.staples { return self.guard_all(q, kill) }
         let Some(&a) = self.perches(q).first() else { return };
         let w = self.weights(q);
         let after = |a: Option<Action>| {
@@ -445,7 +459,7 @@ impl Game {
                 for m in &mut perms { (m.attacking, m.blocking) = (None, false) }
                 say!(self, "    all permanents of {} phase out; nothing touches {} until their next turn", self.name(me), self.name(me));
                 let value = (before - self.own(me)).max(0.0) * 1.08;
-                self.phased.push(Phased { ctrl: me, perms, value });
+                self.phased.push(Phased { ctrl: me, side: me, perms, value });
                 self.pl[me as usize].aegis = Some(self.pl[me as usize].life);
             }
             _ => unreachable!(),

@@ -140,8 +140,10 @@ impl Game {
     /// Ojer Axonil has died: does he stay in the graveyard, for his own trigger to return him as a land? (Else he goes to the command zone.)
     pub(super) fn as_temple(&mut self, m: &Perm, o: u8, card: CardId) -> bool {
         if m.blank || m.copy || m.card != card || !self.def(card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Reborn { .. }))) { return false }
-        let title = self.titled(o, || format!("Let {} return as a land, the Temple of Power? (Else the command zone.)", self.def(card).name));
-        let stays = self.choose_may(o, &title, Some(card), |g| g.temple_first(o));
+        let title = self.titled(o, || format!("Let {} return as a land, the {}? (Else the command zone.)", self.def(card).name, self.other_side(card)));
+        // --- staples (Ojer Taq: three creatures have to attack before it turns back)
+        let hint = |g: &Game| if g.def(card).r.amplify { g.temple_first(o) } else { g.pl[o as usize].tax >= TEMPLE_TAX && g.creatures_of(o).len() >= 4 };
+        let stays = self.choose_may(o, &title, Some(card), hint);
         if stays { (self.pl[o as usize].rests, self.astray) = (true, true) }
         stays
     }
@@ -195,6 +197,7 @@ impl Game {
                 self.pl[q as usize].rests = false;
                 say!(self, "    {} returns as {name}", self.def(card).name);
                 self.place = Some(Place::Graveyard);
+                self.back_of = Some(card);
                 let id = self.enter(self.db.index[name], q, q, 0, true, false, None);
                 if let Some(i) = self.idx(id) { (self.bf[i].orig, self.bf[i].turned) = (Some(card), true) }
                 self.mark(q, "temple");
@@ -721,7 +724,7 @@ pub struct Bend {
     of: Vec<u32>,
     /// the pilot's choice
     best: u32,
-    about: CardId,
+    pub(super) about: CardId,
 }
 /// Has this effect a target that can be told and changed (alone, or in one of its modes)?
 pub(super) fn aims(fx: &Fx) -> bool {
@@ -736,7 +739,8 @@ pub(super) fn aims(fx: &Fx) -> bool {
 }
 pub(crate) fn one_target(fxs: &[Fx]) -> bool {
     // (--- blocks: these have targets of their own, which can't be told here)
-    let more = |f: &Fx| matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::PayBolt | Fx::TargetPlayers { .. });
+    let more = |f: &Fx| matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::PayBolt | Fx::TargetPlayers { .. }
+        | Fx::Modes { .. } | Fx::Control { to: Sel::Target(_), .. } | Fx::Fix { free: false, .. } | Fx::Portion { free: false, .. } | Fx::Heir { free: false, .. } | Fx::Carry { .. });
     fxs.iter().filter(|f| aims(f)).count() == 1 && !fxs.iter().any(more)
 }
 /// Is this a spell whose target `other_targets` tells, so that `copy_window` has been open for it?
@@ -749,17 +753,18 @@ const HOLD: f32 = 3.0;
 impl Game {
     /// p's ways to change a target now.
     pub(super) fn bends(&self, p: u8) -> Vec<Action> {
-        if !self.led_by_heat(p) { return vec![] }
+        if !self.led_by_heat(p) && !self.any.staples { return vec![] }
         let h = &self.pl[p as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).types & INSTANT != 0 && matches!(self.def(h[k]).r.spell.first(), Some(Fx::Retarget)))
             .flat_map(|k| [0, 1].map(|x| Action::Cast(From::Hand(k), x)))
-            .filter(|&a| (a.cast().is_some_and(|c| c.1 == 0) || a.cast().and_then(|c| self.from_card(p, c.0)).is_some_and(|c| self.def(c).r.other.is_some())) && self.legal(p, a)).collect()
+            .filter(|&a| (a.cast().is_some_and(|c| c.1 == 0) || a.cast().and_then(|c| self.from_card(p, c.0)).is_some_and(|c| self.def(c).r.other.is_some())) && self.legal(p, a))
+            // --- staples (a creature that takes the spell on itself)
+            .chain((0..h.len()).filter(|&k| self.any.arms && self.reaims(h[k])).map(|k| Action::Cast(From::Hand(k), 0)).filter(|&a| self.legal(p, a))).collect()
     }
     pub(crate) fn can_bend(&self, p: u8) -> bool { !self.bends(p).is_empty() }
     /// Permanents that a spell or ability of `by`'s with this filter may target.
     pub(crate) fn targets_of(&self, f: &Filter, by: u8, c: &Ctx) -> Vec<u32> {
-        let f = self.allowed(f, c.src.card);
-        (0..self.bf.len()).filter(|&i| self.bf[i].tprot & c.src.colors == 0 && !c.used.contains(&self.bf[i].id) && self.targetable(i, by) && self.fits_at(&f, i, by, c.src.id)).map(|i| self.bf[i].id).collect()
+        (0..self.bf.len()).filter(|&i| self.bf[i].tprot & c.src.colors == 0 && !c.used.contains(&self.bf[i].id) && self.targetable(i, by) && self.fits_at(f, i, by, c.src.id)).map(|i| self.bf[i].id).collect()
     }
     /// The target that this effect's controller chooses, None if it has none (or it can't be told before it happens).
     fn first_target(&mut self, fx: &'static Fx, c: &Ctx) -> Option<u32> {
@@ -777,7 +782,7 @@ impl Game {
                 (0..life.len()).find(|&q| g.pl[q].life < life[q]).map(|q| PLAYER | q as u32)
             }
             Fx::Aim { f, own, may, fx, free: false } => {
-                let (few, again) = self.aims_again(f, *own, fx, c);
+                let (few, again) = self.aims_again(f, *own, *may, fx, c);
                 few.get(self.try_each(me, few.len() + *may as usize, |g, k| if let Some(&x) = few.get(k) { g.aim_trial(x, fx, c, again) })).copied()
             }
             Fx::Wane { n, f, may } if self.wane_to.is_none() => {
@@ -829,7 +834,9 @@ impl Game {
         let first = self.first_target(fx, c)?;
         let mut at = first;
         for q in who {
-            let (acts, of) = (self.bends(q), self.elsewhere(fx, c, at));
+            let (mut acts, mut of) = (self.bends(q), self.elsewhere(fx, c, at));
+            // --- staples
+            if self.any.arms { self.only_takers(q, fx, c, &mut acts, &mut of) }
             if acts.is_empty() || of.is_empty() || self.over { continue }
             let found = self.best_bend(q, fx, c, at, &of, &acts);
             let a = if self.is_human(q) {
@@ -870,7 +877,10 @@ impl Game {
         let base = ends(self.probe(), at);
         let best = acts.iter().flat_map(|&a| {
             let mut g = self.probe();
+            let next = g.next_id;
             g.act(q, a);
+            // --- staples
+            if self.any.arms && self.takes_it(q, a) { return vec![(ends(g.probe(), next), a, next)] }
             few.iter().map(|&t| (ends(g.probe(), t), a, t)).collect::<Vec<_>>()
         }).max_by(|a, b| a.0.total_cmp(&b.0))?;
         Some((best.0 > base + 0.05, best.1, best.2))

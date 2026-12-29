@@ -110,7 +110,7 @@ impl Game {
     }
     /// Mana that each creature attacking q costs.
     pub(crate) fn attack_tax(&self, q: u8) -> i32 {
-        self.rare(ATTACK_TAX).filter(|m| m.ctrl == q).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(_, r)| r.attack_tax).sum()
+        self.rare(ATTACK_TAX).filter(|m| m.ctrl == q).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(m, r)| r.attack_tax + r.attack_tax_by.as_ref().map_or(0, |n| self.num(n, &self.ctx(q, self.view(self.idx(m.id).unwrap()))))).sum()
     }
     /// The ways to attack when only one creature may, each creature with each player.
     pub(crate) fn single_attacks(&self) -> Vec<Vec<(u32, u8)>> {
@@ -256,6 +256,8 @@ impl Game {
         if !(matches!(f, From::Hand(_)) || matches!(f, From::Cmd | From::Partner) && self.def(h).types & PERMANENT != 0) { return false }
         // --- vren
         if self.any.vren && self.no_spell(p, h) { return false }
+        // --- staples
+        if self.any.staples && self.banned(p, h, if matches!(f, From::Hand(_)) { None } else { Some(Place::Command) }) { return false }
         self.def(h).r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(h, p)))) && self.can_pay(p, &self.spell_cost(p, h, f, 0), Some(&self.card_view(h, p)), 0)
     }
     /// The card goes on an adventure: afterwards it waits in exile to be cast.
@@ -382,7 +384,7 @@ impl Game {
                 self.add_counters(i, 1);
             },
             Fx::Borrow { f } => {
-                let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != me && self.side(i) != me && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
+                let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| (self.is_human(me) || self.bf[i].ctrl != me && self.side(i) != me) && self.targetable(i, me) && self.fits_at(f, i, me, c.src.id))
                     .map(|i| (-self.creature_value(i) - self.bf[i].p as f32, self.bf[i].id)).collect();
                 all.sort_by(|a, b| a.0.total_cmp(&b.0));
                 if !self.is_human(me) { all.truncate(5) }

@@ -14,8 +14,8 @@ pub(super) fn ability(all: &[Trig], mut k: usize) -> usize {
 impl Game {
     /// What effects have moved belongs to the spell or ability that did it. Whatever resolves or is cast in between (triggers of the
     /// price, answers, a spell that is cast for free) begins with it and leaves it as it was: `kept` before, `keep_on` after it.
-    pub(super) fn kept(&self) -> (Vec<View>, i32, i32) { (self.moved.clone(), self.done, self.excess) }
-    pub(super) fn keep_on(&mut self, k: (Vec<View>, i32, i32)) { (self.moved, self.done, self.excess) = k }
+    pub(super) fn kept(&self) -> (Vec<View>, i32, i32, i32) { (self.moved.clone(), self.done, self.excess, self.slain) }
+    pub(super) fn keep_on(&mut self, k: (Vec<View>, i32, i32, i32)) { (self.moved, self.done, self.excess, self.slain) = k }
     /// What q could pay as X for its counterspell (card h of its hand) against this spell. Empty: none, or no {X} in its price.
     pub(super) fn counter_xs(&self, q: u8, v: &View, h: usize) -> Vec<i32> {
         let card = self.pl[q as usize].hand[h];
@@ -124,7 +124,6 @@ impl Game {
         k.moved.is_none_or(|x| x == self.moved.iter().any(|m| if v.id != 0 && m.id != 0 { m.id == v.id } else { m.card == v.card && m.owner == v.owner }))
             && (!k.unmarked || self.marks_on(v) == 0) && (!k.marked || self.marks_on(v) > 0)
             && (!k.ungrown || v.counters.max(0) + v.pairs == 0)
-            && (!k.defender || d.defends)
             && (!k.yours || v.owner == me) && (!k.foreign || v.owner != me)
             && (!k.on_src || at(v.id).is_some_and(|m| m.attached == me_id && me_id != 0))
             && k.worn.as_ref().is_none_or(|f| at(v.id).is_some_and(|m| m.attached != 0 && self.idx(m.attached).is_some_and(|i| self.fits_at(f, i, me, me_id))))

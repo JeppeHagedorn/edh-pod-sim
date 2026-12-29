@@ -80,12 +80,46 @@ fn decimate_needs_all_four() {
     t.lands(0, "Forest", 2);
     let all = ["Sol Ring", "Rampaging Baloths", "Rain of Riches"].map(|n| t.put(1, n));
     t.hand("Decimate");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)), "only its own lands are there: a pilot leaves it");
+    t.lands(1, "Mountain", 1);
     t.cast("Decimate", 0);
     assert!(all.iter().all(|&x| !t.there(x)));
-    assert_eq!(t.n(0, "Mountain") + t.n(0, "Forest"), 3, "somebody's land: only its own are there");
+    assert_eq!((t.n(0, "Mountain") + t.n(0, "Forest"), t.n(1, "Mountain")), (4, 0));
     t.hand("Decimate");
     t.untap();
     assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+}
+/// (src/tests/removal.rs has the other decks')
+#[test]
+fn removal_is_for_what_works_for_others() {
+    for (deck, card) in [("bello", "Decimate"), ("zinnia", "Stolen by the Fae"), ("bumbleflower", "Broken Wings"), ("hazel", "Putrefy"), ("hazel", "Casualties of War"), ("hazel", "Maelstrom Pulse"), ("hazel", "Tear Asunder"), ("hazel", "Windgrace's Judgment")] {
+        let mut t = table(deck);
+        t.0.pl[0].cmd_zone = false;
+        for l in ["Plains", "Island", "Swamp", "Mountain", "Forest"] { t.lands(0, l, 3) }
+        let mine = ["Sol Ring", "Rampaging Baloths", "Rain of Riches"].map(|n| t.put(0, n));
+        t.hand(card);
+        t.logs();
+        t.0.phase = Phase::Main2;
+        t.0.main_phase();
+        assert!(mine.iter().all(|&x| t.there(x)) && t.cards() == 1, "{card}: {:#?}", t.0.log);
+    }
+    // borrowed for the turn: it attacks first
+    for card in ["Putrefy", "Maelstrom Pulse"] {
+        let mut t = table("hazel");
+        t.0.pl[0].cmd_zone = false;
+        t.lands(0, "Swamp", 2);
+        t.lands(0, "Forest", 2);
+        let id = t.put(1, "Rampaging Baloths");
+        let i = t.0.idx(id).unwrap();
+        t.0.claim(i, 0, true);
+        t.0.bf[i].sick = false;
+        t.hand(card);
+        t.logs();
+        t.0.main_phase();
+        t.0.finish_turn();
+        assert!(!t.there(id), "{card}: {:#?}", t.0.log);
+        assert_eq!((1..4).map(|q| t.0.pl[q].life).sum::<i32>(), 114, "{card}: {:#?}", t.0.log);
+    }
 }
 #[test]
 fn domri() {
@@ -813,6 +847,28 @@ fn three_modes_and_two_halves() {
     assert!(!t.there(c));
     let l: Vec<(i32, i32)> = t.0.bf.iter().filter(|m| m.copy).map(|m| (m.p, m.t)).collect();
     assert!(l.len() == 2 && l.iter().all(|x| x.0 >= 4 && x.0 <= 6), "half of 7, rounded up (and +2 from the other): {l:?}");
+}
+/// A commander dies too before it goes to the command zone, and whoever controls it then gets the halves; what is exiled instead of dying leaves none.
+#[test]
+fn half_a_commander() {
+    let db: &'static Db = Box::leak(Box::new(Db::load(".", &["hazel", "alexios", "lightpaws"].map(String::from)).unwrap()));
+    for exiled in [false, true] {
+        let mut t = B(Game::new(db, &SET, &[0, 1, 2, 2], 7));
+        (t.0.turn, t.0.pl[1].cmd_zone) = (5, false);
+        t.0.pl[0].hand.clear();
+        t.lands(0, "Swamp", 3);
+        let id = t.put(1, "Alexios, Deimos of Kosmos");
+        if exiled { t.put(3, "Rest in Peace"); }
+        let i = t.0.idx(id).unwrap();
+        t.0.claim(i, 0, true);
+        t.logs();
+        t.cast("Saw in Half", 0);
+        t.0.settle();
+        assert!(!t.there(id) && t.0.pl[1].cmd_zone, "{:#?}", t.0.log);
+        // (two of them, the legend rule leaves one)
+        let l: Vec<(u8, i32, i32)> = t.0.bf.iter().filter(|m| m.copy).map(|m| (m.ctrl, m.p, m.t)).collect();
+        assert_eq!(l, vec![(0, 2, 2); !exiled as usize], "{:#?}", t.0.log);
+    }
 }
 #[test]
 fn a_spider_that_eats() {

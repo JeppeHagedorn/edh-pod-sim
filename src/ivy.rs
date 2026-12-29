@@ -39,14 +39,20 @@ pub(super) fn aims_unseen(f: &Fx) -> bool {
     // (what is done to the target may have a target of its own: "it deals damage equal to its power to target creature")
     if let Fx::Aim { fx, .. } | Fx::AimTrick { fx, .. } = f { if fx.iter().any(|f| axonil::aims(f) || aims_unseen(f) || aims_within(f)) { return true } }
     matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::TargetPlayers { .. } | Fx::PayBolt | Fx::Fight { .. } | Fx::Bite { .. } | Fx::Borrow { .. } | Fx::Divide { .. } | Fx::TargetPlayer { .. } | Fx::HitPlayer { .. } | Fx::DrainOne { .. }
-        | Fx::ExileFromGraveyard { .. } | Fx::ExileGraveyard | Fx::ExileGraveyardCard | Fx::Recover { .. } | Fx::Raise { .. } | Fx::Wane { .. } | Fx::Aim { may: true, .. })
+        | Fx::ExileFromGraveyard { .. } | Fx::ExileGraveyard | Fx::ExileGraveyardCard | Fx::Recover { .. } | Fx::Raise { .. } | Fx::Wane { .. } | Fx::Aim { may: true, .. }
+        // --- staples
+        | Fx::Earthbend { .. } | Fx::GrowSome { .. } | Fx::HearthHome
+        // --- moves and tally
+        | Fx::Control { to: Sel::Target(_), .. } | Fx::Fix { free: false, .. } | Fx::Portion { free: false, .. } | Fx::Goads { to: Sel::Target(_) } | Fx::Dress { to: Sel::Target(_), .. } | Fx::Move { aim: true, .. }
+        | Fx::Put { to: Sel::Target(_), .. } | Fx::Uncount { to: Sel::Target(_), .. } | Fx::Heir { free: false, .. } | Fx::Carry { .. })
 }
 /// ... or one of the effects inside it?
 pub(super) fn aims_within(f: &Fx) -> bool {
     match f {
         Fx::If { then, other, .. } => then.iter().chain(other).any(|f| axonil::aims(f) || aims_unseen(f)),
         Fx::Watch { fx } | Fx::Track { fx, .. } | Fx::May { fx } => fx.iter().any(|f| axonil::aims(f) || aims_unseen(f)),
-        Fx::Choose { of, .. } => of.iter().flatten().any(|f| axonil::aims(f) || aims_unseen(f)),
+        Fx::Choose { of, .. } | Fx::Modes { of, .. } => of.iter().flatten().any(|f| axonil::aims(f) || aims_unseen(f)),
+        Fx::Elect { fx, .. } | Fx::Control { fx, .. } | Fx::Move { fx, .. } | Fx::Until { fx, .. } | Fx::Pays { fx, .. } | Fx::Unless { fx, .. } => fx.iter().any(|f| axonil::aims(f) || aims_unseen(f)),
         _ => false,
     }
 }
@@ -73,6 +79,8 @@ impl Card {
             r.damage.extend(o.damage.iter().cloned());
             r.evade.extend(o.evade.iter().cloned());
             r.swaps.extend(o.swaps.iter().cloned());
+            // --- staples
+            r.bans.extend(o.bans.iter().cloned());
             let at = if r.lend_kid.is_none() && o.lend_kid.is_some() { 0 } else { r.lend.len() };
             r.lend.splice(at..at, o.lend.iter().cloned());
             c.loans.splice(at..at, u.loans.iter().copied());
@@ -81,11 +89,15 @@ impl Card {
             if o.token_times > 1 { r.token_times = r.token_times.max(1) * o.token_times }
             r.max_hand = r.max_hand.max(o.max_hand);
             r.burns += o.burns;
+            // --- staples
+            r.permits.extend(o.permits.iter().cloned());
+            r.dredge_lands = r.dredge_lands.max(o.dredge_lands);
+            r.no_draw_step |= o.no_draw_step;
             macro_rules! first { ($($f:ident)*) => { $(if r.$f.is_none() { r.$f = o.$f.clone() })* } }
-            first!(less enter_with counters cast_top ward mana_grant mana_lend grant_ward untap_others enter_double lend_any prot_from give_flash lend_ward_life tap_extra takes_aim aim_tax no_attack level_grant dearer
+            first!(taps_for less enter_with counters cast_top ward mana_grant mana_lend grant_ward untap_others enter_double lend_any prot_from give_flash lend_ward_life tap_extra takes_aim aim_tax no_attack level_grant dearer
                    vex tap_bonus heavy_stay charges lend_convoke lend_improvise from_top lend_kid token_with lend_kept barbs thrift lend_mana);
             macro_rules! any { ($($f:ident)*) => { $(r.$f |= o.$f;)* } }
-            any!(keep_red no_max_hand cant_lose player_hexproof extra_c exile_dying echo energy_double treasure_two rush double_damage totem grounded second_beginning steal_countered sure_spells safe_block enter_mute
+            any!(guard no_free keep_red no_max_hand cant_lose player_hexproof extra_c exile_dying echo energy_double treasure_two rush double_damage totem grounded second_beginning steal_countered sure_spells safe_block enter_mute
                  sorcery_timing null_rod no_sacrifice one_fighter one_untap quiet_entries activation_haste own_turn_spells shield arbor keeper mercy no_creatures pierce mock cast_tapped copies_solo draw_twice opp_double
                  strike_bonus ram vigor moat exile_theirs hunts void strips rods_theirs flash_end sure_noncreature voltron echoes golems gorges
                  ascend token_trio nexus amplify no_gain asks_modified);
@@ -226,7 +238,7 @@ impl Game {
     pub(super) fn can_mutate(&self, p: u8, f: From, t: u32) -> bool {
         let Some(card) = self.from_card(p, f).filter(|&c| self.def(c).r.mutate.is_some()) else { return false };
         if !self.idx(t).is_some_and(|i| self.mergeable(i, p, card)) || self.golem(p) { return false }
-        if (self.law != 0 || self.any.vren) && !self.may_cast(p, card, match f { From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), _ => None }) { return false }
+        if (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast(p, card, match f { From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), From::Cmd | From::Partner => Some(Place::Command), From::Hand(_) => None }) { return false }
         if !(self.active == p && self.phase != Phase::Combat && self.stack.is_empty()) && self.only_sorcery_timing(p) { return false }
         if self.any.shigeki && p != self.active && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.own_turn_spells) { return false }
         self.aiming_at(t, || self.can_pay(p, &self.spell_cost(p, card, f, MUTATE), Some(&self.card_view(card, p)), 0))
@@ -413,14 +425,21 @@ impl Game {
         if let Some(q) = &r.equip { return q.harm || q.moon || q.blank || q.gild || q.doom || q.pariah || r.frozen }
         fn bad(f: &Fx) -> bool {
             match f {
-                Fx::Damage { .. } | Fx::Remove { .. } | Fx::CantBlock { .. } | Fx::Freeze { .. } | Fx::Shrink { .. } | Fx::Wane { .. } | Fx::StunTarget { .. } | Fx::Borrow { .. } | Fx::Tap { .. } | Fx::Lizard | Fx::Spoil => true,
-                Fx::Pump { t: Num::Lit(n), .. } if *n < 0 => true,
+                Fx::Damage { .. } | Fx::Remove { .. } | Fx::Detain { .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::CantBlock { .. } | Fx::Freeze { .. } | Fx::Shrink { .. } | Fx::Wane { .. } | Fx::StunTarget { .. } | Fx::Borrow { .. } | Fx::Tap { .. } | Fx::Lizard | Fx::Spoil | Fx::Ricochet { .. } => true,
+                Fx::Pump { t: Num::Lit(n), .. } | Fx::Counters { n: Num::Lit(n), .. } if *n < 0 => true,
+                // (whatever is chosen)
+                Fx::Choose { of, .. } => !of.is_empty() && of.iter().all(|m| m.iter().any(bad)),
                 Fx::Pump { p: Num::Lit(n), t: Num::Lit(k), kw, .. } => *n < 0 && *k <= 0 || kw.0 & (CANT_ATTACK | CANT_BLOCK | CANT_UNTAP | MUTE) != 0,
                 Fx::AimTrick { fx, .. } | Fx::Aim { fx, .. } | Fx::AimFighter { fx } => fx.iter().any(bad),
                 // --- blocks
                 Fx::Watch { fx } | Fx::Track { fx, .. } => fx.iter().any(bad),
                 Fx::If { then, other, .. } => then.iter().chain(other).any(bad),
                 Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::AtEnd { .. } => true,
+                // --- moves and tally
+                Fx::Control { .. } | Fx::Goads { .. } | Fx::Uncount { .. } | Fx::Carry { from: Sel::Target(_), .. } => true,
+                Fx::Put { kind, .. } => tally::burden(*kind),
+                Fx::Modes { of, .. } => !of.is_empty() && of.iter().all(|m| m.iter().any(bad)),
+                Fx::Pays { fx, .. } | Fx::Unless { fx, .. } => fx.iter().any(bad),
                 _ => false,
             }
         }
@@ -436,14 +455,19 @@ impl Game {
     }
     /// The pilot's answer to "you may copy it" (q's Ivy, p's spell).
     fn wants_echo(&self, q: u8, p: u8, card: CardId, x: i32, id: u32) -> bool {
-        if self.hurts(card, x) { return false }
-        let Some(m) = self.idx(id).map(|i| &self.bf[i]) else { return false };
+        let Some(i) = self.idx(id) else { return false };
+        let better = || self.try_each(q, 2, |g, k| if k == 1 { g.echo_one(q, card, x, id) }) == 1;
+        // (only for one that is borrowed, or a burden)
+        if self.hurts(card, x) { return self.unwanted(i, q) && (self.depth > 0 || better()) }
+        let m = &self.bf[i];
+        let lent = self.side(i) != q;
+        if lent && self.depth > 0 && self.def(card).types & PERMANENT != 0 { return false }
         // new base power and toughness, or both switched: only for the better
         let base = self.def(card).r.equip.as_ref().and_then(|e| e.base);
         let swaps = self.modes_of(card, x).iter().any(|f| matches!(f, Fx::AimTrick { fx, .. } if fx.iter().any(|f| matches!(f, Fx::Twist | Fx::BasePt { .. }))));
         // --- blocks (another shape, or whatever else a converted spell does: a trial says it)
-        let shapes = self.modes_of(card, x).iter().any(|f| matches!(f, Fx::Aim { .. } | Fx::Watch { .. } | Fx::Track { .. } | Fx::If { .. }) || matches!(f, Fx::AimTrick { fx, .. } if fx.iter().any(|f| matches!(f, Fx::Shape { .. } | Fx::If { .. }))));
-        if (base.is_some() || swaps || shapes || p != q) && self.depth == 0 { return self.try_each(q, 2, |g, k| if k == 1 { g.echo_one(q, card, x, id) }) == 1 }
+        let shapes = self.modes_of(card, x).iter().any(|f| matches!(f, Fx::Aim { .. } | Fx::Watch { .. } | Fx::Track { .. } | Fx::If { .. } | Fx::Choose { .. }) || matches!(f, Fx::AimTrick { fx, .. } if fx.iter().any(|f| matches!(f, Fx::Shape { .. } | Fx::If { .. }))));
+        if (base.is_some() || swaps || shapes || p != q || lent) && self.depth == 0 { return better() }
         if swaps { return if self.modes_of(card, x).iter().any(|f| matches!(f, Fx::AimTrick { fx, .. } if fx.iter().any(|f| matches!(f, Fx::Twist)))) { m.p > m.dmg } else { m.base[0] < 5 } }
         base.is_none_or(|b| b[0] > m.base[0])
     }
@@ -472,7 +496,7 @@ impl Game {
             }
         };
         let w = self.weights(p);
-        let theirs = |i: usize| w[self.bf[i].ctrl as usize] + 0.15;
+        let theirs = |i: usize| w[self.side(i) as usize] + 0.15;
         let creature = |i: usize| self.bf[i].types & CREATURE != 0;
         if self.hurts(card, x) {
             // (what lies on one's own creature is worth what the creature is without it)
@@ -484,17 +508,17 @@ impl Game {
                 g.refresh();
                 (g.idx(id).map_or(0.0, |k| g.creature_value(k)) - self.creature_value(j)).max(0.0)
             };
-            take(3, &|i| (self.side(i) != p).then(|| theirs(i) * self.perm_value(i) + binds(i)));
+            take(3, &|i| self.unwanted(i, p).then(|| self.riddance(i, p, &w) + binds(i)));
             return Some(out);
         }
         // what a copy is made of, whose activated abilities stop, who changes sides, what dies with its toughness at 0
         if inner(&|f| matches!(f, Fx::CopyToken { .. })) { take(2, &|i| (self.bf[i].ctrl != p && creature(i)).then(|| self.creature_worth(i))) }
         if let Some(q) = &d.r.equip {
-            if q.takes { take(2, &|i| (self.side(i) != p && creature(i)).then(|| (1.0 + theirs(i)) * self.creature_value(i))) }
-            if q.mutes { take(1, &|i| (self.bf[i].ctrl != p && creature(i) && (!self.acts(&self.bf[i]).is_empty() || self.mana_at(i) > 0)).then(|| theirs(i) * self.creature_value(i))) }
+            if q.takes { take(2, &|i| (self.worth_keeping(i, p) && creature(i)).then(|| (1.0 + theirs(i)) * self.creature_value(i))) }
+            if q.mutes { take(1, &|i| (self.side(i) != p && creature(i) && (!self.acts(&self.bf[i]).is_empty() || self.mana_at(i) > 0)).then(|| theirs(i) * self.creature_value(i))) }
         }
-        if inner(&|f| matches!(f, Fx::BasePt { pt, .. } if pt[0] < 7)) { take(1, &|i| (self.bf[i].ctrl != p && creature(i) && self.bf[i].base[0] > 6).then(|| theirs(i) * self.creature_value(i))) }
-        if inner(&|f| matches!(f, Fx::Twist)) { take(1, &|i| (self.bf[i].ctrl != p && creature(i) && self.bf[i].p <= self.bf[i].dmg).then(|| theirs(i) * self.creature_value(i))) }
+        if inner(&|f| matches!(f, Fx::BasePt { pt, .. } if pt[0] < 7)) { take(1, &|i| (self.side(i) != p && creature(i) && self.bf[i].base[0] > 6).then(|| theirs(i) * self.creature_value(i))) }
+        if inner(&|f| matches!(f, Fx::Twist)) { take(1, &|i| (self.side(i) != p && creature(i) && self.bf[i].p <= self.bf[i].dmg).then(|| theirs(i) * self.creature_value(i))) }
         let fight = self.bf.iter().any(|m| m.attacking.is_some());
         let in_it = |i: usize| self.bf[i].attacking.is_some() || self.bf[i].blocking;
         // (Ivy fights: anybody else will do as the target)
@@ -736,10 +760,10 @@ impl Game {
     /// All that this could be aimed at is indestructible: the one whose controller is the least to be feared.
     pub(super) fn only_solid(&self, to: &Sel, c: &Ctx) -> Option<usize> {
         let Sel::Target(f) = to else { return None };
-        let fits: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl != c.ctrl && self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id) && !c.used.contains(&self.bf[i].id)).collect();
+        let fits: Vec<usize> = (0..self.bf.len()).filter(|&i| self.side(i) != c.ctrl && self.targetable(i, c.ctrl) && self.fits_at(f, i, c.ctrl, c.src.id) && !c.used.contains(&self.bf[i].id)).collect();
         if fits.iter().any(|&i| self.bf[i].kw & INDESTRUCTIBLE == 0) { return None }
         let w = self.weights(c.ctrl);
-        fits.into_iter().min_by(|&a, &b| w[self.bf[a].ctrl as usize].total_cmp(&w[self.bf[b].ctrl as usize]))
+        fits.into_iter().min_by(|&a, &b| w[self.side(a) as usize].total_cmp(&w[self.side(b) as usize]))
     }
     /// Auras (and Equipment) on what this is attached to.
     pub(super) fn worn_by(&self, id: u32, gear: bool) -> i32 {

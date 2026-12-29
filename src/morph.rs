@@ -12,6 +12,8 @@ const RARE: f32 = 25.0;
 #[derive(Clone)]
 pub struct Phased {
     pub ctrl: u8,
+    /// for whom it works (`Game::side`): a borrowed creature that is out of the way is nobody's gain but its owner's
+    pub(super) side: u8,
     pub(crate) perms: Vec<Perm>,
     /// what it was worth
     pub value: f32,
@@ -26,7 +28,7 @@ impl Game {
             Fx::Aim { f, own, may, fx, .. } => {
                 // chosen as it was cast, or for a copy: whose it is doesn't matter then
                 let given = self.force.take_if(|t| *t & PLAYER == 0);
-                let (few, again) = if given.is_some() { (vec![], None) } else { self.aims_again(f, *own, fx, c) };
+                let (few, again) = if given.is_some() { (vec![], None) } else { self.aims_again(f, *own, *may, fx, c) };
                 let all = match given {
                     Some(t) => self.idx(t).filter(|&i| self.targetable(i, me) && self.fits(&f.anyones(), &self.view(i), me, c.src.id)).map(|_| t).into_iter().collect(),
                     None => self.or_all(me, few, |i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me) && !c.used.contains(&self.bf[i].id)),
@@ -39,7 +41,10 @@ impl Game {
                 let at = Ctx { used: vec![], ..Game::again(c) };
                 let go = |g: &mut Game, k: usize| if let Some(&id) = all.get(k) { g.aim_trial(id, fx, &at, again) };
                 let title = self.titled(me, || self.target_words(fx, c));
-                let k = if given.is_some() { 0 } else { self.ask_each(me, &title, Some(c.src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go) };
+                let k = if given.is_some() { 0 } else if *may && !own && self.only_harms_own(f, fx, c).is_some() {
+                    let (none, few) = (all.len(), all.len().min(3));
+                    self.ask_by(me, &title, Some(c.src.card), none + 1, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), |g| match g.try_each(me, few + 1, |g, k| if k > 0 { go(g, k - 1) }) { 0 => none, k => k - 1 })
+                } else { self.ask_each(me, &title, Some(c.src.card), all.len() + *may as usize, |_, k| or_none(all.get(k).map(|&id| Pick::Perm(id))), go) };
                 let Some(&id) = all.get(k) else { return };
                 let i = self.idx(id).unwrap();
                 say!(self, "    on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -77,7 +82,7 @@ impl Game {
                 self.place = Some(Place::Library);
                 self.enter(self.db.index["Manifest 2/2"], q, q, 0, false, false, None);
             },
-            Fx::TurnInto { name, to } => for id in self.aim_perms("Change which #?", to, c) {
+            Fx::TurnInto { name, to } => for id in self.aim_perms(None, "Change which #?", to, c) {
                 let Some(i) = self.idx(id) else { continue };
                 let new = self.db.index[name];
                 say!(self, "    {} becomes {name}", self.def(self.bf[i].card).name);
@@ -91,14 +96,8 @@ impl Game {
                     say!(self, "    {} is turned face up", self.def(o).name);
                 }
             },
-            Fx::PhaseOut { to } => for id in self.aim_perms("Which # phases out?", to, c) {
-                let Some(i) = self.idx(id) else { continue };
-                let (ctrl, value) = (self.bf[i].ctrl, self.perm_value(i));
-                say!(self, "    {} phases out", self.def(self.bf[i].card).name);
-                let (mut perms, rest): (Vec<Perm>, Vec<Perm>) = std::mem::take(&mut self.bf).into_iter().partition(|m| m.id == id || m.attached == id);
-                self.bf = rest;
-                for m in &mut perms { m.attacking = None }
-                self.phased.push(Phased { ctrl, perms, value });
+            Fx::PhaseOut { to } => for id in self.aim_perms(None, "Which # phases out?", to, c) {
+                self.phase_out(id);
             },
             Fx::Uncommand => {
                 let mut all: Vec<u8> = self.bf.iter().filter(|m| self.is_commander(m)).map(|m| m.ctrl).collect();
@@ -208,12 +207,12 @@ impl Game {
         }
     }
     /// The targets a pilot tries (`aims`), and its own best enter trigger once more, if the mana for casting it again is there.
-    pub(super) fn aims_again(&self, f: &Filter, own: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
+    pub(super) fn aims_again(&self, f: &Filter, own: bool, may: bool, fx: &[Fx], c: &Ctx) -> (Vec<u32>, Option<(u32, CardId)>) {
         if matches!(fx[..], [Fx::AllBecome]) { return (self.reflections(c.ctrl), None) }
         let mut few = self.aims(f, own, c);
         // --- blocks (something good: the best of its own as well, not only the three cheapest kinds)
         if own && self.any.bloom && matches!(fx.first(), Some(Fx::Counters { .. } | Fx::Pump { .. } | Fx::Prize)) {
-            let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == c.ctrl && self.fits_at(f, i, c.ctrl, c.src.id) && self.targetable(i, c.ctrl) && !c.used.contains(&self.bf[i].id) && !few.contains(&self.bf[i].id)).map(|i| (-self.perm_value(i), self.bf[i].id)).collect();
+            let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.side(i) == c.ctrl && self.fits_at(f, i, c.ctrl, c.src.id) && self.targetable(i, c.ctrl) && !c.used.contains(&self.bf[i].id) && !few.contains(&self.bf[i].id)).map(|i| (-self.perm_value(i), self.bf[i].id)).collect();
             v.sort_by(|a, b| a.0.total_cmp(&b.0));
             few.extend(v.into_iter().take(3).map(|x| x.1));
         }
@@ -233,9 +232,30 @@ impl Game {
             v.sort_by(|a, b| b.0.total_cmp(&a.0));
             few.extend(v.into_iter().take(3).map(|x| x.1));
         }
+        // (to tap what is borrowed for this turn only keeps it from attacking somebody else)
+        if !own && few.iter().any(|&id| self.idx(id).is_some_and(|i| self.idle_tap(i, fx, c.ctrl))) {
+            let rest: Vec<u32> = few.iter().copied().filter(|&id| self.idx(id).is_some_and(|i| !self.idle_tap(i, fx, c.ctrl))).collect();
+            if may || !rest.is_empty() { few = rest }
+        }
         let again = if matches!(fx[..], [Fx::Remove { how: How::Bounce, .. }]) { self.cast_again(c.ctrl, f, c) } else { None };
         if let Some(x) = again { if !few.contains(&x.0) { few.push(x.0) } }
         (few, again)
+    }
+    /// A creature that p has borrowed and that can still attack for it this turn: this only taps it.
+    fn idle_tap(&self, i: usize, fx: &[Fx], p: u8) -> bool {
+        let m = &self.bf[i];
+        m.ctrl == p && self.active == p && self.phase != Phase::Main2 && m.attacking.is_none() && self.side(i) != p && matches!(fx.first(), Some(Fx::Tap { .. })) && self.can_attack(m)
+    }
+    /// Something bad ("you may", "up to one target"), and nothing there for it that isn't the pilot's own: does it do without? Some(true): at once,
+    /// Some(false): unless one of its own is clearly better as a target (a tie is no reason to weaken or tap them).
+    pub(super) fn only_harms_own(&self, f: &Filter, fx: &[Fx], c: &Ctx) -> Option<bool> {
+        let mut idle = false;
+        for i in 0..self.bf.len() {
+            if c.used.contains(&self.bf[i].id) || !self.unwanted(i, c.ctrl) || !self.targetable(i, c.ctrl) || !self.fits_at(f, i, c.ctrl, c.src.id) { continue }
+            if !self.idle_tap(i, fx, c.ctrl) { return None }
+            idle = true;
+        }
+        Some(idle)
     }
     /// A trial of `Fx::Aim` with this target.
     pub(super) fn aim_trial(&mut self, id: u32, fx: &'static [Fx], c: &Ctx, again: Option<(u32, CardId)>) {
@@ -251,7 +271,7 @@ impl Game {
     }
     /// What the pilot who casts a spell with `Fx::Aim` would aim it at.
     pub(super) fn aim_first(&self, f: &Filter, own: bool, fx: &'static [Fx], c: &Ctx) -> Option<u32> {
-        let (few, again) = self.aims_again(f, own, fx, c);
+        let (few, again) = self.aims_again(f, own, false, fx, c);
         few.get(self.try_each(c.ctrl, few.len(), |g, k| g.aim_trial(few[k], fx, c, again))).copied()
     }
     /// The permanent of p's with the best enter trigger that p can cast again this turn after a bounce. Real games only.
@@ -282,7 +302,7 @@ impl Game {
     }
     /// p reveals cards until n of them are `ok`; those enter, the rest is shuffled in or goes to the bottom. A pilot's trial knows what
     /// is in the library but not the order: it gets typical ones, neither the best nor the worst.
-    fn reveal_until(&mut self, p: u8, n: usize, bottom: bool, ok: impl Fn(&Card) -> bool) {
+    pub(super) fn reveal_until(&mut self, p: u8, n: usize, bottom: bool, ok: impl Fn(&Card) -> bool) {
         let mut found: Vec<CardId> = vec![];
         let mut rest = vec![];
         if self.depth > 0 {
@@ -346,6 +366,8 @@ impl Game {
         self.tick_suspended();
         self.draw_later();
         if self.over || !self.pl[p as usize].alive { return }
+        // --- staples
+        if self.any.zones && self.no_draw_step(p) { return }
         self.step_draw = Some(p);
         self.draw(p, 1);
         self.step_draw = None;
@@ -378,7 +400,7 @@ impl Game {
             // the hand counts it once it is there; a drawn card replaces another one
             if let Some(k) = self.planned(p) { v += 1.7 - 0.2 * k as f32 }
         }
-        if !self.phased.is_empty() { v += self.phased.iter().filter(|x| x.ctrl == p).map(|x| 0.9 * x.value).sum::<f32>() }
+        if !self.phased.is_empty() { v += self.phased.iter().filter(|x| x.side == p).map(|x| 0.9 * x.value).sum::<f32>() }
         if !self.draws.is_empty() { v += 1.9 * self.draws.iter().filter(|&&q| q == p).count() as f32 }
         if !self.returns.is_empty() {
             let left = self.pl[p as usize].library.iter().filter(|&&k| self.def(k).types & CREATURE != 0).count() as i32;
@@ -387,16 +409,33 @@ impl Game {
         v
     }
 
+    /// It phases out with what is attached to it.
+    pub(super) fn phase_out(&mut self, id: u32) {
+        let Some(i) = self.idx(id) else { return };
+        let (ctrl, side) = (self.bf[i].ctrl, self.side(i));
+        // (without what it could still do in this turn's attack)
+        let phase = std::mem::replace(&mut self.phase, Phase::Main2);
+        let value = self.perm_value(i);
+        self.phase = phase;
+        say!(self, "    {} phases out", self.def(self.bf[i].card).name);
+        let (mut perms, rest): (Vec<Perm>, Vec<Perm>) = std::mem::take(&mut self.bf).into_iter().partition(|m| m.id == id || m.attached == id);
+        self.bf = rest;
+        for m in &mut perms { m.attacking = None }
+        self.phased.push(Phased { ctrl, side, perms, value });
+    }
+
     // ---- counterspells
     /// The counterspell q would use on this spell of p's: soft and narrow ones first. Soft ones only if p can't pay.
     pub(super) fn counterspell(&self, q: u8, p: u8, v: &View) -> Option<usize> {
         let h = &self.pl[q as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).hold && (self.legal(q, Action::Cast(From::Hand(k), 0)) || self.other_way(q, k))).filter_map(|k| {
             let d = self.def(h[k]);
-            if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((98, k)) }
-            if self.only_snatch { return None }
+            if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((0, 98, k)) }
+            if self.only_snatch && !d.r.banishes { return None }
+            // --- staples
+            if self.any.staples && !self.answer_ok(q, k) { return None }
             // --- sets
-            if d.cost.x > 0 { return self.dear_enough(q, p, v, k).map(|_| (99, k)) }
+            if d.cost.x > 0 { return self.dear_enough(q, p, v, k).map(|_| (if self.any.staples { self.answer_tier(q, p, v, k) } else { 0 }, 99, k)) }
             let (unless, answer) = d.r.spell.iter().find_map(|fx| match fx { Fx::Counter { f, unless, answer, .. } if self.fits(f, v, q, 0) => Some((unless, *answer)), _ => None })?;
             if let Some(n) = unless {
                 // casting it can change the price (a Bird for a noncreature spell)
@@ -405,8 +444,8 @@ impl Game {
                 g.settle();
                 if self.can_pay(p, &g.tax(q, h[k], n, 0), None, 0) { return None }
             }
-            Some((if answer { d.mv } else { 99 }, k))
-        }).min().map(|x| x.1)
+            Some((if self.any.staples { self.answer_tier(q, p, v, k) } else { 0 }, if answer { d.mv } else { 99 }, k))
+        }).min().map(|x| x.2)
     }
     pub(super) fn tax(&self, q: u8, card: CardId, n: &Num, x: i32) -> Cost {
         Cost { g: self.num(n, &Ctx { x, ..self.ctx(q, self.card_view(card, q)) }).clamp(0, 255) as u8, ..Cost::default() }
@@ -480,7 +519,8 @@ impl Game {
                 // --- sephiroth ("triggers only once each turn")
                 if t.once && self.bf[i].used >> sets::ability(&d.r.trig, k) & 1 == 1 { continue }
                 if let Some(v) = att.iter().filter_map(|a| self.idx(a.0)).map(|j| self.view(j)).find(|v| self.fits(&t.f, v, ctrl, id)) {
-                    self.queue.push(Pending { src: self.view(i), ctrl, idx: k as u8, it: v, that: p, n: att.len() as i32, x: 0 });
+                    let src = self.view(i);
+                    for _ in 0..1 + self.again_by(Ev::AttackWith, &v, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it: v, that: p, n: att.len() as i32, x: 0 }) }
                     if t.once { self.bf[i].used |= 1 << sets::ability(&d.r.trig, k) }
                 }
             }
@@ -508,6 +548,8 @@ impl Game {
         let r = &self.def(c).r;
         // --- vren
         if r.strips && self.ending && !self.lacks_land(p) { return false }
+        // --- staples
+        if self.any.staples && !self.staple_time(p, c) { return false }
         if self.ending || (instant && r.before_end) { return self.ending && r.before_end && r.wait.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) }
         if r.snatch.is_some() && !self.snatcher_time(p, instant) { return false }
         // --- xyris and ivy

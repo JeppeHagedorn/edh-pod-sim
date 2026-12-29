@@ -67,19 +67,19 @@ def numbers_in_entry(e, tokens):
 
 # name: (what the text says, what the entry has to have then); "<": also the other way round
 RULES = {
-    "another": (r"\b(another|other)\b(?! than)", r"\bother\b|others_max|\bnotit\b|\"do\": \"(aim|fight|bite)|beside|rest|opp|look|each_other|not_src", ""),
+    "another": (r"\b(another|other)\b(?! than| types\b| land types\b)", r"\bother\b|others_max|\bnotit\b|\"do\": \"(aim|fight|bite)|beside|rest|opp|look|each_other|not_src", ""),
     "other without the word": (r"\b(devour|another|others?|each other|except|it|~|this|exalted|battle cry|evolve|mentor|training|graft)\b|[Uu]nless you control", r"\bother\b", "only back"),
     "nontoken": (r"\bnontoken\b|\bcard is put into|except for [^.]*tokens", r"\bnontoken\b", "<"),
     "token only": (r"\btokens?\b|populate", r"(?<!non)\btoken\b(?!\")", "only back"),
     "an opponent's": (r"\b(an opponent controls|your opponents control|you don't control|defending player controls|that player controls)\b", r"\b(opp|theirs|at_opp|that_player|opps?|defending|targeted)\b|bite|fight|goad|not that_is_you|<= 0|opp_|harm|target_opp|each_opp|opps_|\"land_opp|evade", ""),
     "opponents without the word": (r"opponent|you don't control|defending player|don't own|player|another|other", r"\bopp\b", "only back"),
-    "you control": (r"\byou control\b", r"tap_f|sac_f|sac_cost|\byou\b|\"who\"|mine|tribe|creatures|lands|legend|artifacts|domain|devotion|newcomers|enter_with|raiders|protect|bearer|delirium|affinity|opps_more", ""),
+    "you control": (r"\byou control\b", r"tap_f|sac_f|sac_cost|\byou\b|\"who\"|mine|tribe|creatures|lands|legend|artifacts|domain|devotion|newcomers|enter_with|raiders|protect|bearer|delirium|affinity|opps_more|twice", ""),
     "yours without the word": (r"\b(you|your|exalted|evolve|prowess|extort|graft|affinity|sacrifice|populate|devour|cascade|training|modular|mentor|soulshift|melee|squad)\b", r"\byou\b", "only back"),
     "once each turn": (r"only once each turn|triggers only once", r"\bonce\b|limit", ""),
     "once without the word": (r"bushido|once (each|a) turn|only once|first time|becomes blocked|{T}|for the first|one or more|the (first|second)", r"\"once\"", "only back"),
     "as a sorcery": (r"only as a sorcery|[Aa]ctivate only during your turn|any time you could cast a sorcery", r"\bsorcery\b|your_turn|loyalty|level|stage", ""),
     "combat damage": (r"deals combat damage", r"hit|combat|dealt|damaged|damage", ""),
-    "from a graveyard": (r"\bfrom (your|a|their|an opponent's|target player's|any|all) graveyards?\b", r"regrow|raise|recover|recall|revive|graveyard|return_dead|cast_freely|gy|flashback|unearth|encore|exile_from|disturb|escape|embalm|eternal|retrace|scavenge|from_gy|jump|aftermath|reanimate|come_back", ""),
+    "from a graveyard": (r"\bfrom (your|a|their|an opponent's|target player's|any|all) graveyards?\b", r"regrow|raise|recover|recall|revive|graveyard|return_dead|cast_freely|gy|flashback|unearth|encore|exile_from|disturb|escape|embalm|eternal|retrace|scavenge|from_gy|jump|aftermath|reanimate|come_back|permits", ""),
     "search": (r"\bsearch(es)? (your|their|that|his|target)", r"bury|tutor|fetch|search|find|cycle_to|ramp|land_from", ""),
     "library": (r"\blibrary\b", r"\"take|sight|rearrange|recall|bury|tutor|fetch|search|look|mill|top|library|scry|surveil|dig|reveal|impulse|exile|shuffle|cascade|discover|cycle_to|draw|tuck|hideaway|explore|find|under|learn|bottom|connive|manifest|sift|gather|turn_over|until|foretell|deck|goes|flip|miracle", ""),
     "discard": (r"\bdiscards?\b", r"discard|pitch|loot|rummage|wheel|connive|hand", ""),
@@ -98,8 +98,8 @@ RULES = {
     "target opponent": (r"\btarget opponent\b", r"opp", ""),
     "opponent only": (r"opponent|player", r"\b(target_opponent|each_opponent|opponents|each_opp|target_opp)\b", "only back"),
     "any target": (r"\bany target\b", r"any_target|divide|split|any", ""),
-    "may": (r"\byou may (?!cast|play|pay|look|choose|spend|activate|put a land card|have a |have up|only)|\bup to one\b", r"may|\"pay\"|opt|rummage|pitch|copy_spell|clone|draw|sight|dig|mill_take|_unless|pay_untapped|exert|token|counters|sac_self_then|enter_with|unless|cycle_do|life|choose|search|tutor|put_from_hand", ""),
-    "if": (r"(?!if it's black)(?<!only )\bif (you|a|an|it|that|there|no|the|~)\b", r"\"if\"|\"c\"|needs|did|unless|may|pay|if |kicker|less|instead|watch|x >=|evoke|other|until|then|clash|flashback|escape|return_dead|die|impulse|it_is|_unless|discover|cascade|damage|times|exile|sorcery|once|replace|trick|flash|\"rest\"", ""),
+    "may": (r"\byou may (?!cast|play|pay|look|choose|spend|activate|put a land card|have a |have up|only)|\bup to one\b", r"may|\"pay\"|opt|rummage|pitch|copy_spell|clone|draw|sight|dig|mill_take|_unless|pay_untapped|exert|token|counters|sac_self_then|enter_with|unless|cycle_do|life|choose|search|tutor|put_from_hand|\"other\": \{", ""),
+    "if": (r"(?!if it's black)(?<!only )\bif (you|a|an|it|that|there|no|the|~)\b", r"\"if\"|\"c\"|needs|did|unless|may|pay|if |kicker|less|instead|watch|x >=|evoke|other|until|then|clash|flashback|escape|return_dead|die|impulse|it_is|_unless|discover|cascade|damage|times|exile|sorcery|once|replace|trick|flash|\"rest\"|life_bonus|gain_times|twice", ""),
     "unless": (r"\bunless\b", r"unless|pay|tax|counter|if|less|cumulative|keep_for|ward|echo", ""),
     "counter target": (r"\bcounter target\b", r"counter", ""),
     "copy": (r"\bcop(y|ies)\b", r"cop|clone|mirror|storm|replicate|populate|demonstrate|token|magecraft|embalm|eternal|myriad|squad|offspring|encore|conspire|twin|casualty|double", ""),
@@ -125,6 +125,7 @@ def questions(name, text, e, tokens, faces=()):
     s = json.dumps({k: v for k, v in e.items() if k not in ("note", "play", "value")}, ensure_ascii=False)
     for k in tokens: s = s.replace(f'"{k}"', '"TOKEN"')
     # (a cost never asks for the card itself: that is an ability of its own; a second cost is called "other")
+    s = re.sub(r'"permits": \[[^]]*\]', lambda m: re.sub(r" ?\bnonland\b", "", m[0]).replace('"once": true', '"each turn"'), s)
     bare = re.sub(r'"(sac_f|tap_f)": \{[^}]*\}|"other": \{|"on": "(block|buried)"[^]]*', "", s); given = " ".join(json.dumps(tokens[k]) for k in tokens if f'"{k}"' in json.dumps(e, ensure_ascii=False))
     for r, (said, has, how) in RULES.items():
         a, b = re.search(said, t, re.I), re.search(has, bare if how == "only back" else s)

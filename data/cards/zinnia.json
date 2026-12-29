@@ -40,7 +40,7 @@
 "Selfless Spirit": {"act": [{"sac": true, "do": [{"do": "pump", "kw": "indestructible", "to": "each creature you"}]}]},
 "Shield Broker": {"trig": [{"on": "enter_self", "do": [{"do": "hold", "f": "creature opp noncommander", "shield": true}]}]},
 "Siege-Gang Commander": {"trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Goblin 1/1", "n": 3}]}], "act": [{"sac_f": {"f": "Goblin other"}, "cost": "{1}{R}", "do": [{"do": "damage", "n": 2, "to": "any_target"}]}, {"cost": "{1}{R}", "sac": true, "do": [{"do": "damage", "n": 2, "to": "any_target"}]}]},
-"Stolen by the Fae": {"spell": [{"do": "aim", "f": "creature mv>={x} mv<={x}", "fx": [{"do": "remove", "how": "bounce", "to": "it"}, {"do": "token", "name": "Faerie 1/1", "n": "x"}]}]},
+"Stolen by the Fae": {"needs": "#creature foe >= 1", "spell": [{"do": "aim", "f": "creature mv>={x} mv<={x}", "fx": [{"do": "remove", "how": "bounce", "to": "it"}, {"do": "token", "name": "Faerie 1/1", "n": "x"}]}]},
 "Storm of Souls": {"needs": "gy#creature >= 1", "exile_after": 0, "spell": [{"do": "times", "n": "gy#creature", "fx": [{"do": "revive", "f": "creature"}, {"do": "shape", "to": "it", "pt": [1, 1], "sub": "Spirit", "kw": "flying", "lasting": true}]}], "value": 3, "note": "the creatures enter one after the other"},
 "Sun Titan": {"trig": [{"on": "enter_self", "do": [{"do": "may", "fx": [{"do": "raise", "f": "noninstant nonsorcery mv<=3", "to": "battlefield"}]}]}, {"on": "attack_self", "do": [{"do": "may", "fx": [{"do": "raise", "f": "noninstant nonsorcery mv<=3", "to": "battlefield"}]}]}]},
 "Tetsuko Umezawa, Fugitive": {"evade": [["creature you power<=1 | creature you toughness<=1", "creature"]]},

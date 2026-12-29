@@ -190,9 +190,12 @@ impl Game {
         let that = c.that;
         let mut owners: Vec<u8> = vec![];
         let mut last = None;
+        let depth = self.depth;
+        let new = std::cell::RefCell::new(vec![]);
         // one card, and what follows about it
         let one = |g: &mut Game, x: Held, c: &Ctx| -> Option<View> {
             let v = g.shift(x, &m, me, c)?;
+            if *to == Goal::Battlefield && g.depth == depth { new.borrow_mut().push(v.id) }
             if !then.is_empty() && !g.over { let mut c = Ctx { it: v, ..Game::again(c) }; g.run(then, &mut c) }
             Some(v)
         };
@@ -332,6 +335,8 @@ impl Game {
                 if *to == Goal::Top { p.library.extend(up); p.known_top = true } else { let at = p.library.len().saturating_sub(2); p.library.insert(at, up[0]) }
             }
         }
+        // --- staples (they entered at the same time)
+        self.greet(&new.borrow());
         // whose library was searched, or got cards: it is shuffled
         let searched = from.0 & LIBRARY != 0 && card.is_none() && (!matches!(to, Goal::Top | Goal::Third) || last.is_none());
         let mut of = if *to == Goal::Shuffle || *rest == Some(Goal::Shuffle) || searched { whose_all } else { vec![] };
@@ -350,7 +355,7 @@ impl Game {
     pub(super) fn aim_chosen(&mut self, f: &'static Filter, own: bool, may: bool, fx: &'static [Fx], c: &mut Ctx) {
         let me = c.ctrl;
         self.no_aim = true;
-        let few = self.aims_again(f, own, fx, c).0;
+        let few = self.aims_again(f, own, may, fx, c).0;
         let all = self.or_all(me, few, |i| self.fits_at(f, i, me, c.src.id) && !c.used.contains(&self.bf[i].id));
         self.no_aim = false;
         if all.is_empty() { return }
@@ -393,7 +398,7 @@ impl Game {
                     }
                     let w = self.weights(q);
                     // (what q wants to stay comes first, or what q wants gone)
-                    let worth = |g: &Game, id: u32| { let i = g.idx(id).unwrap(); g.perm_value(i) * if g.bf[i].ctrl == q { 1.0 } else { -w[g.bf[i].ctrl as usize] - 0.05 } * if *keep { 1.0 } else { -1.0 } };
+                    let worth = |g: &Game, id: u32| { let i = g.idx(id).unwrap(); let s = g.side(i); (if s == q { g.keeps_worth(i) } else { g.perm_value(i) * (-w[s as usize] - 0.05) }) * if *keep { 1.0 } else { -1.0 } };
                     let hint = |g: &Game| {
                         let mut v: Vec<(f32, u32)> = ok(g).into_iter().map(|id| (worth(g, id), id)).collect();
                         v.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -411,7 +416,7 @@ impl Game {
                 let p = by.as_ref().and_then(|s| self.players(s, c).first().copied()).unwrap_or(me);
                 let give = |g: &mut Game, id: u32, c: &mut Ctx| {
                     let Some(i) = g.idx(id) else { return };
-                    if *until == Some(Span::Eot) { g.claim(i, p, true) } else if g.bf[i].ctrl != p { g.take_control(i, p) }
+                    if *until == Some(Span::Eot) { g.claim(i, p, true) } else if g.bf[i].ctrl != p || g.worth_keeping(i, p) { g.take_control(i, p) }
                     if *until == Some(Span::Gone) { g.holds.push((id, c.src.id, me, false)) }
                     if *untap { g.bf[i].wake() }
                     g.bf[i].lend(kw.0, false);
@@ -422,7 +427,7 @@ impl Game {
                 // (it is only controlled while the source is there and still its controller's)
                 if *until == Some(Span::Gone) && self.idx(c.src.id).is_none_or(|j| self.bf[j].ctrl != me) { return }
                 let (Sel::Target(f) | Sel::Defending(f)) = to else {
-                    let ids = self.sel_perms(to, c);
+                    let ids = self.sel_perms(Some(0), to, c);
                     if ids.len() > 1 { say!(self, "    {} gains control of {} permanents{}", self.name(p), ids.len(), if *until == Some(Span::Eot) { " until end of turn" } else { "" }) }
                     for id in ids {
                         if self.idx(id).is_none() || self.idx(id).is_some_and(|i| self.bf[i].ctrl != p) && !self.before_theft(id, p, *until == Some(Span::Eot)) { continue }
@@ -437,7 +442,9 @@ impl Game {
                 let mut all: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| ok(self, i)).map(|i| {
                     let v = self.perm_value(i) + if *until == Some(Span::Eot) { self.bf[i].p as f32 } else { 0.0 };
                     let from = self.bf[i].ctrl;
-                    (if from == p { -100.0 } else if p == me { v * (1.0 + w[from as usize]) } else { -v }, self.bf[i].id)
+                    // (for good also what is only borrowed; what is given away is no loss if it works for somebody else)
+                    let side = self.side(i);
+                    (if from == p && (*until == Some(Span::Eot) || !self.worth_keeping(i, p)) { -100.0 } else if p == me { v * (1.0 + w[side as usize]) } else if side == me { -self.keeps_worth(i) } else { 0.0 }, self.bf[i].id)
                 }).collect();
                 all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
                 if !self.is_human(me) { all.truncate(FEW); if *may { all.retain(|x| x.0 > -100.0) } }
@@ -457,8 +464,8 @@ impl Game {
             Fx::Fix { what, to, may, free } => {
                 let gear = |g: &Game, i: usize| g.def(g.bf[i].card).r.equip.is_some() && !g.bf[i].blank && (g.bf[i].types & CREATURE == 0 || g.bf[i].attached != 0 && g.def(g.bf[i].card).r.equip.as_ref().is_some_and(|q| q.aura.is_some() || q.reconfigure.is_some()));
                 let pick = |s: &Sel| -> Vec<u32> { match s {
-                    Sel::Target(f) => { let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| (*free || self.targetable(i, me)) && self.fits_at(f, i, me, c.src.id)).map(|i| (self.perm_value(i) * if self.bf[i].ctrl == me { 1.0 } else { -1.0 }, self.bf[i].id)).collect(); v.sort_by(|a, b| b.0.total_cmp(&a.0)); v.into_iter().map(|x| x.1).collect() }
-                    s => self.sel_perms(s, c),
+                    Sel::Target(f) => { let mut v: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| (*free || self.targetable(i, me)) && self.fits_at(f, i, me, c.src.id)).map(|i| (self.perm_value(i) * if self.side(i) == me { 1.0 } else { -1.0 }, self.bf[i].id)).collect(); v.sort_by(|a, b| b.0.total_cmp(&a.0)); v.into_iter().map(|x| x.1).collect() }
+                    s => self.sel_perms(None, s, c),
                 } };
                 let es: Vec<u32> = pick(what).into_iter().filter(|&e| self.idx(e).is_some_and(|i| gear(self, i))).collect();
                 let ts = pick(to);
@@ -527,7 +534,7 @@ impl Game {
                         let of: Vec<u32> = if on.len() >= most { on.iter().map(|x| x.0).collect() } else { ok(self) };
                         if of.is_empty() { break }
                         let title = format!("Put a +1/+1 counter on which #? ({left} left)");
-                        let hint = |g: &Game| if g.is_human(me) { (0..of.len()).filter(|&k| g.idx(of[k]).is_some_and(|i| g.bf[i].ctrl == me)).max_by(|&a, &b| g.perm_value(g.idx(of[a]).unwrap()).total_cmp(&g.perm_value(g.idx(of[b]).unwrap()))).unwrap_or(0) } else { 0 };
+                        let hint = |g: &Game| if g.is_human(me) { (0..of.len()).filter(|&k| g.idx(of[k]).is_some_and(|i| g.side(i) == me)).max_by(|&a, &b| g.perm_value(g.idx(of[a]).unwrap()).total_cmp(&g.perm_value(g.idx(of[b]).unwrap()))).unwrap_or(0) } else { 0 };
                         let k = self.ask_by(me, &title, Some(c.src.card), of.len() + (*some || *may && on.is_empty()) as usize, |_, k| or_none(of.get(k).map(|&id| Pick::Perm(id))), hint);
                         let Some(&id) = of.get(k) else { break };
                         match on.iter_mut().find(|x| x.0 == id) { Some(x) => x.1 += 1, None => on.push((id, 1)) }
@@ -537,7 +544,7 @@ impl Game {
                     for (id, n) in on { if let Some(i) = self.idx(id) { self.add_counters(i, n) } }
                     return;
                 }
-                all.retain(|&id| self.idx(id).is_some_and(|i| self.bf[i].ctrl == me));
+                all.retain(|&id| self.idx(id).is_some_and(|i| self.side(i) == me));
                 if all.is_empty() { return }
                 all.sort_by(|&a, &b| self.perm_value(self.idx(b).unwrap()).total_cmp(&self.perm_value(self.idx(a).unwrap())));
                 // all of them on one, or evenly on the first few
@@ -585,12 +592,12 @@ impl Game {
                 }
                 self.seen = was;
             }
-            Fx::Goads { to } => for id in self.sel_perms(to, c) {
+            Fx::Goads { to } => for id in self.sel_perms(Some(0), to, c) {
                 let Some(i) = self.idx(id) else { continue };
                 self.bf[i].goaded |= 1 << me;
                 say!(self, "    {} is goaded", self.def(self.bf[i].card).name);
             },
-            Fx::Dress { name, to } => for id in self.sel_perms(to, c) {
+            Fx::Dress { name, to } => for id in self.sel_perms(self.hurts(self.db.index[name], 0).then_some(0), to, c) {
                 if self.idx(id).is_none() { continue }
                 let card = self.db.index[name];
                 // (a second Role of the same player's on it: the older one goes)

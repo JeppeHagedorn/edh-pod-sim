@@ -598,6 +598,7 @@ fn not_its_own_discard() {
     t.lands(0, "Mountain", 1);
     t.lands(0, "Forest", 1);
     t.put(0, "Craw Wurm");
+    t.put(1, "Craw Wurm");
     assert!(!t.castable("Lightning Axe", 0) && !t.castable("Surge of Strength", 0));
     t.hand("Forest");
     assert!(t.castable("Lightning Axe", 0) && !t.castable("Surge of Strength", 0), "a land is a card, but neither red nor green");

@@ -64,8 +64,8 @@ impl Game {
                 let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.targetable(i, me) && g.fits_at(f, i, me, c.src.id)).collect::<Vec<_>>();
                 let best = self.choose_perm(me, "Exile which #, with all others of its name?", Some(c.src.card), true, of, |g| {
                     let w = g.weights(me);
-                    let v = |i: usize| if g.bf[i].ctrl == me { -g.perm_value(i) } else { (w[g.bf[i].ctrl as usize] + 0.15) * g.perm_value(i) * if g.acid_on(i, me) { 0.05 } else { 1.0 } };
-                    of(g).into_iter().filter(|&i| g.bf[i].ctrl != me && !g.dear(i, me)).filter_map(|i| {
+                    let v = |i: usize| if g.side(i) == me { -g.perm_value(i) } else { (w[g.side(i) as usize] + 0.15) * g.perm_value(i) * if g.acid_on(i, me) { 0.05 } else { 1.0 } };
+                    of(g).into_iter().filter(|&i| g.side(i) != me && !g.dear(i, me)).filter_map(|i| {
                         let all = || (0..g.bf.len()).filter(|&j| name(g, j) == name(g, i));
                         if all().any(|j| g.bf[j].ctrl != me && g.in_turn(j, me).is_none()) { return None }
                         Some((i, all().map(v).sum::<f32>(), g.in_turn(i, me)?))
@@ -90,7 +90,7 @@ impl Game {
                     None => for (k, q) in back { self.pl[q as usize].gone.push(k) },
                 }
             }
-            Fx::Detain { to } => for id in self.aim_perms("Detain which #?", to, c) {
+            Fx::Detain { to } => for id in self.aim_perms(Some(0), "Detain which #?", to, c) {
                 let Some(mut i) = self.idx(id) else { continue };
                 if matches!(to, Sel::Target(_)) { match self.targeted(i, me) { Some(k) => i = k, None => continue } }
                 say!(self, "    detains {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
@@ -163,7 +163,7 @@ impl Game {
                 let best = self.choose_perm(me, "Put a stun counter on which #?", Some(c.src.card), may, of, |g| of(g).into_iter().filter(|&i| g.bf[i].ctrl != me).max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b))));
                 if let Some(i) = best.and_then(|i| self.targeted(i, me)) {
                     say!(self, "    a stun counter on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
-                    self.bf[i].stun += 1;
+                    self.bf[i].stun += self.swelled(i, false);
                 }
             }
             Fx::Encore => {
@@ -206,7 +206,9 @@ impl Game {
         back.sort_by_key(|b| { let r = &self.def(b.0).r; (r.equip.as_ref().is_some_and(|q| q.aura.is_some()), !(r.enter_double.is_some() || r.enter_mute), !r.trig.iter().any(|t| t.on == Ev::Enter), r.clone.is_some()) });
         // (a pilot's trial looks at once at what comes back)
         if later && self.depth == 0 { self.comeback.extend(back); return }
-        for (card, owner, ctrl) in back { self.enter(card, owner, ctrl, 0, false, false, None); }
+        // --- staples
+        self.arms.flicked.clear();
+        for (card, owner, ctrl) in back { let id = self.enter(card, owner, ctrl, 0, false, false, None); if self.any.arms { self.arms.flicked.push(id) } }
     }
     /// Eerie Interlude's second half.
     pub(super) fn cards_come_back(&mut self) {
@@ -298,7 +300,7 @@ impl Game {
         self.bf.iter().filter(|m| m.ctrl == q && !m.blank).flat_map(|m| self.def(m.card).r.trig.iter().filter(|t| t.on == Ev::Targeted).map(move |t| (m, t))).map(|(m, t)| match t.fx.first() {
             Some(Fx::Damage { n, to: Sel::ThatPlayer, .. } | Fx::LoseLife { n, who: Sel::ThatPlayer }) if self.fits_at(&t.f, i, q, m.id) => self.num(n, &self.ctx(q, self.view(i))).max(0),
             _ => 0,
-        }).sum::<i32>() + self.last_shot(i)
+        }).sum::<i32>() + self.last_shot(i) + if self.any.arms && !self.bf[i].blank { self.def(self.bf[i].card).r.aim_life } else { 0 }
     }
     /// Electro, Assaulting Battery: as he leaves, all the mana of his controller may become damage.
     fn last_shot(&self, i: usize) -> i32 {
@@ -600,7 +602,8 @@ impl Game {
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != Ev::LeftAlive { continue }
                 if let Some(v) = gone.iter().find(|v| self.fits(&t.f, v, ctrl, id)) {
-                    self.queue.push(Pending { src: self.view(i), ctrl, idx: k as u8, it: *v, that: v.ctrl, n: gone.len() as i32, x: 0 });
+                    let src = self.view(i);
+                    for _ in 0..1 + self.again_by(Ev::LeftAlive, v, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it: *v, that: v.ctrl, n: gone.len() as i32, x: 0 }) }
                 }
             }
         }
@@ -943,7 +946,7 @@ impl Game {
                 x => back(std::slice::from_ref(x)),
             })?;
             let theirs = (0..self.bf.len()).filter(|&j| self.bf[j].ctrl != p && self.targetable(j, p) && self.fits_at(to, j, p, m.id) && !self.dear(j, p)).count();
-            (theirs > 0 && self.pl[p as usize].library.len() < KEEP + theirs && self.fits_at(&self.allowed(to, card), who, p, m.id)).then_some((self.bf[who].id, m.id))
+            (theirs > 0 && self.pl[p as usize].library.len() < KEEP + theirs && self.fits_at(to, who, p, m.id)).then_some((self.bf[who].id, m.id))
         })
     }
     /// Does it draw, whether its controller likes or not, as it is flickered?
@@ -1201,6 +1204,8 @@ impl Game {
     }
     pub(super) fn counter_abilities(&self, q: u8, v: &View) -> Vec<Action> {
         self.bf.iter().filter(|m| m.ctrl == q && !m.blank).filter_map(|m| {
+            // --- staples
+            if let Some(a) = self.engraved_answer(q, m, v) { return Some(a) }
             let k = self.def(m.card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Counter { f, .. }) if self.fits(f, v, q, m.id)))?;
             Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(q, a))
         }).collect()
@@ -1216,7 +1221,10 @@ impl Game {
         if !(if back { self.wants_back(q) } else { self.wants_counter(q, p, card, x) }) { return false }
         say!(self, "  {} responds:", self.name(q));
         let (price, by) = (self.price(a), self.source_card(a));
+        self.struck = false;
         self.act(q, a);
+        // --- staples (a copy of a counterspell can be countered itself)
+        if self.casts_engraved(a) && !self.struck { return false }
         // --- axonil
         if self.over || !self.pl[q as usize].alive { return false }
         !self.buys_off(p, price, by)

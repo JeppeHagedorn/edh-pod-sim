@@ -7,7 +7,7 @@
 "Sai, Master Thopterist": {"trig": [{"on": "cast", "f": "artifact you", "do": [{"do": "token", "name": "Thopter"}]}],
  "act": [{"cost": "{1}{U}", "sac_f": {"f": "artifact", "n": 2}, "do": [{"do": "draw"}]}], "value": 4},
 "Adaptive Omnitool": {"equip": {"cost": "{3}", "p": "#artifact you", "t": "#artifact you"}, "trig": [{"on": "attack", "f": "bearer", "do": [{"do": "dig", "n": 6, "f": "artifact"}]}]},
-"Aether Spellbomb": {"act": [{"cost": "{U}", "sac": true, "do": [{"do": "remove", "how": "bounce", "to": "creature opp"}]}, {"cost": "{1}", "sac": true, "do": [{"do": "draw"}]}], "value": 1.8, "play": "its own creatures are only bounced in response to a spell, an ability or a sweeper"},
+"Aether Spellbomb": {"act": [{"cost": "{U}", "sac": true, "do": [{"do": "remove", "how": "bounce", "to": "creature"}]}, {"cost": "{1}", "sac": true, "do": [{"do": "draw"}]}], "value": 1.8, "play": "its own creatures are only bounced in response to a spell, an ability or a sweeper"},
 "Aetherize": {"spell": [{"do": "remove", "how": "bounce", "to": "each creature attacking"}]},
 "All Is Dust": {"spell": [{"do": "remove", "how": "sacrifice", "to": "each colored"}]},
 "Broodstar": {"less_self": "#artifact you", "pt": "#artifact you"},
@@ -17,7 +17,7 @@
 "Cultivator's Caravan": {"mana": [{"n": 1, "c": "any"}], "crew": 3},
 "Darksteel Citadel": {"mana": [{"n": 1, "c": "C"}]},
 "Darksteel Juggernaut": {"kw": "must_attack", "pt": "#artifact you"},
-"Duplicant": {"trig": [{"on": "enter_self", "do": [{"do": "remove", "how": "exile", "to": "creature nontoken opp"}, {"do": "imprint"}]}], "value": -2.0},
+"Duplicant": {"trig": [{"on": "enter_self", "do": [{"do": "remove", "how": "exile", "to": "creature nontoken"}, {"do": "imprint"}]}], "value": -2.0},
 "Etherium Sculptor": {"less": {"f": "artifact", "n": 1}},
 "Fall from Favor": {"equip": {"cost": "", "aura": "creature"}, "frozen": true, "trig": [{"on": "enter_self", "do": [{"do": "tap", "to": "each bearer"}, {"do": "monarch"}]}]},
 "Forsaken Monument": {"stat": [{"f": "colorless creature you", "p": 2, "t": 2}], "extra_c": true, "trig": [{"on": "cast", "f": "colorless you", "do": [{"do": "life", "n": 2}]}], "value": 5},
@@ -54,7 +54,7 @@
 "Shimmer Dragon": {"stat": [{"if": "#artifact you >= 4", "kw": "hexproof"}], "act": [{"tap_f": {"f": "artifact", "n": 2}, "do": [{"do": "draw"}]}], "value": 4},
 "Shimmer Myr": {"give_flash": "artifact"},
 "Silver Myr": {"mana": [{"n": 1, "c": "U"}]},
-"Skysovereign, Consul Flagship": {"crew": 3, "trig": [{"on": "enter_self", "do": [{"do": "damage", "n": 3, "to": "creature opp"}]}, {"on": "attack_self", "do": [{"do": "damage", "n": 3, "to": "creature opp"}]}]},
+"Skysovereign, Consul Flagship": {"crew": 3, "trig": [{"on": "enter_self", "do": [{"do": "damage", "n": 3, "to": "creature opp | planeswalker opp"}]}, {"on": "attack_self", "do": [{"do": "damage", "n": 3, "to": "creature opp | planeswalker opp"}]}]},
 "Soul-Guide Lantern": {"trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard_card"}]}], "act": [{"tap": true, "sac": true, "do": [{"do": "exile_graveyards"}]}, {"cost": "{1}", "tap": true, "sac": true, "do": [{"do": "draw"}]}], "value": 1.6},
 "Spire Golem": {"less_self": "#Island you", "value": -2.0},
 "Steel Hellkite": {"act": [{"cost": "{2}", "combat": true, "do": [{"do": "pump", "p": 1}]}, {"cost": "{X}", "once": true, "if": "hit_someone", "do": [{"do": "hellkite_blast"}]}]},
@@ -67,6 +67,6 @@
 "Thought Vessel": {"mana": [{"n": 1, "c": "C"}], "no_max_hand": true},
 "Thoughtcast": {"less_self": "#artifact you", "spell": [{"do": "draw", "n": 2}]},
 "Vedalken Archmage": {"trig": [{"on": "cast", "f": "artifact you", "do": [{"do": "draw"}]}], "value": 4},
-"Whirler Rogue": {"trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Thopter", "n": 2}]}], "act": [{"tap_f": {"f": "artifact", "n": 2}, "if": "before_combat", "do": [{"do": "pump_attacker", "f": "creature you untapped nonunblockable", "kw": "unblockable"}]}], "overrun": true, "value": 2, "play": "only before its own combat, on the strongest creature that can attack"}
+"Whirler Rogue": {"trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Thopter", "n": 2}]}], "act": [{"tap_f": {"f": "artifact", "n": 2}, "if": "before_combat", "do": [{"do": "pump_attacker", "f": "creature untapped nonunblockable", "kw": "unblockable"}]}], "overrun": true, "value": 2, "play": "only before its own combat, on the strongest creature that can attack"}
 }
 }
