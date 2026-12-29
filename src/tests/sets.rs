@@ -1,1 +1,264 @@
-//! Tests of src/sets.rs (none yet), on cards as the converter writes them: `B` of blocks.rs sets up the table.
+//! Tests of src/sets.rs, on cards as the converter writes them: `B` of blocks.rs sets up the table.
+use super::blocks::B;
+use crate::db::*;
+
+// ---- the tests
+/// What was sacrificed for the cost, as it last was: with its counters.
+#[test]
+fn the_price_is_remembered() {
+    let mut t = B::new();
+    t.lands(0, "Forest", 4);
+    let bear = t.put(0, "Grizzly Bears");
+    let i = t.0.idx(bear).unwrap();
+    t.0.bf[i].counters = 1;
+    t.0.refresh();
+    let (hand, life) = (t.cards(), t.0.pl[0].life);
+    t.cast("Momentous Fall", bear as i32);
+    assert!(!t.there(bear));
+    assert_eq!((t.cards(), t.0.pl[0].life), (hand + 3, life + 3));
+}
+/// (Any number of target players): those for whom it is worth it, the rest of the ability once.
+#[test]
+fn target_players_and_what_follows_once() {
+    let mut t = B::new();
+    let priest = t.put(0, "Priest of Forgotten Gods");
+    t.lands(0, "Forest", 1);
+    t.put(0, "Grizzly Bears"); t.put(0, "Grizzly Bears");
+    let theirs = [t.put(1, "Grizzly Bears"), t.put(2, "Grizzly Bears")];
+    let (hand, life) = (t.cards(), t.0.pl.iter().map(|q| q.life).collect::<Vec<_>>());
+    t.act(priest, 0, 0);
+    assert_eq!(t.cards(), hand + 1, "one card, not one for each player");
+    assert_eq!((0..4).map(|q| life[q] - t.0.pl[q].life).collect::<Vec<_>>(), [0, 2, 2, 2]);
+    assert!(theirs.iter().all(|&id| !t.there(id)));
+    assert_eq!(t.n(0, "Grizzly Bears"), 0);
+}
+/// What each player has: "each player who controls a creature with power 4 or greater".
+#[test]
+fn each_player_who_has_one() {
+    let mut t = B::new();
+    t.lands(0, "Plains", 4);
+    t.put(0, "Hill Giant"); t.put(1, "Craw Wurm"); t.put(1, "Craw Wurm"); t.put(2, "Hill Giant");
+    let hands: Vec<usize> = t.0.pl.iter().map(|q| q.hand.len()).collect();
+    t.cast("Shatter the Sky", 0);
+    assert_eq!((0..4).map(|q| t.0.pl[q].hand.len() - hands[q]).collect::<Vec<_>>(), [0, 1, 0, 0]);
+    assert!(!t.0.bf.iter().any(|m| m.types & CREATURE != 0));
+}
+/// Each creature by its own power, not all of them by the first one's; and nothing happens where there is none.
+#[test]
+fn for_each_creature_its_own_power() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 5);
+    t.cast("Double Trouble", 0);
+    let mut t = B::new();
+    t.lands(0, "Mountain", 5);
+    let (a, b, c) = (t.put(0, "Grizzly Bears"), t.put(0, "Craw Wurm"), t.put(1, "Grizzly Bears"));
+    t.cast("Double Trouble", 0);
+    assert_eq!((t.pt(a), t.pt(b), t.pt(c)), ((4, 2), (12, 4), (2, 2)));
+}
+/// (If that player controls more creatures than you): the one whose end step it is.
+#[test]
+fn more_than_you() {
+    for (mine, theirs, other, new) in [(1, 2, 0, 1), (1, 1, 5, 0), (2, 1, 0, 0)] {
+        let mut t = B::new();
+        t.put(0, "Keeper of the Accord");
+        for _ in 1..mine { t.put(0, "Grizzly Bears"); }
+        for _ in 0..theirs { t.put(1, "Grizzly Bears"); }
+        for _ in 0..other { t.put(2, "Grizzly Bears"); }
+        t.0.active = 1;
+        t.0.end_turn();
+        t.0.settle();
+        assert_eq!(t.tokens(0, "Soldier"), new, "{mine} against {theirs}");
+    }
+}
+/// Which cards went to the graveyard just now, not which lie there.
+#[test]
+fn the_cards_that_were_milled() {
+    let mut t = B::new();
+    t.lands(0, "Swamp", 6);
+    for _ in 0..3 { t.grave(0, "Grizzly Bears"); }
+    t.top("Forest"); t.top("Grizzly Bears"); t.top("Hill Giant"); t.top("Forest");
+    let life: i32 = t.0.pl[1..].iter().map(|q| q.life).sum();
+    t.cast("Liliana's Indignation", 4);
+    assert_eq!(t.0.pl[1..].iter().map(|q| q.life).sum::<i32>(), life - 4, "two creature cards, two life each");
+}
+/// Every card of the hand, the spell itself not among them; an empty hand draws nothing.
+#[test]
+fn as_many_as_were_discarded() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 4);
+    for _ in 0..3 { t.hand("Forest"); }
+    let gy = t.0.pl[0].gy.len();
+    t.cast("Fateful Showdown", 0);
+    assert_eq!((t.cards(), t.0.pl[0].gy.len()), (3, gy + 4));
+    let mut t = B::new();
+    t.lands(0, "Mountain", 4);
+    t.cast("Fateful Showdown", 0);
+    assert_eq!(t.cards(), 0);
+}
+/// (Lesser mana value) than what was sacrificed, once each turn.
+#[test]
+fn lesser_than_what_died() {
+    let mut t = B::new();
+    t.put(0, "Riveteers Ascendancy");
+    t.grave(0, "Hill Giant");
+    let bear = t.put(0, "Grizzly Bears");
+    t.sac(bear);
+    assert_eq!(t.n(0, "Hill Giant"), 0, "four isn't less than two");
+    let mut t = B::new();
+    t.put(0, "Riveteers Ascendancy");
+    t.grave(0, "Hill Giant"); t.grave(0, "Grizzly Bears");
+    let (a, b) = (t.put(0, "Craw Wurm"), t.put(0, "Craw Wurm"));
+    t.sac(a); t.sac(b);
+    assert_eq!(t.n(0, "Hill Giant") + t.n(0, "Grizzly Bears"), 1);
+    assert!(t.0.bf.iter().filter(|m| t.0.def(m.card).name == "Hill Giant").all(|m| m.tapped));
+}
+/// A token that is a copy of something with a trigger "if it isn't a token" makes no more of them.
+#[test]
+fn two_tokens_and_no_more() {
+    let mut t = B::new();
+    let first = t.enters(0, "Gruff Triplets");
+    assert_eq!(t.n(0, "Gruff Triplets"), 3);
+    t.kill(first);
+    let sizes: Vec<_> = t.0.bf.iter().filter(|m| t.0.def(m.card).name == "Gruff Triplets").map(|m| (m.p, m.counters)).collect();
+    assert_eq!(sizes, [(6, 3), (6, 3)]);
+}
+/// (As long as it's equipped), and what the ability does to the creature that the Equipment has just been attached to.
+#[test]
+fn equipped() {
+    let mut t = B::new();
+    let kor = t.put(0, "Kor Duelist");
+    assert_eq!(t.at(kor).kw & DOUBLE, 0);
+    let sword = t.enters(0, "Coral Sword");
+    assert_eq!(t.at(sword).attached, kor);
+    assert!(t.at(kor).kw & DOUBLE != 0 && t.at(kor).kw & FIRST != 0);
+    assert_eq!(t.pt(kor), (2, 1));
+    // (with nothing to go on)
+    let mut t = B::new();
+    let sword = t.enters(0, "Coral Sword");
+    assert_eq!(t.at(sword).attached, 0);
+}
+/// As many mana as there are different powers.
+#[test]
+fn different_powers() {
+    let mut t = B::new();
+    t.put(0, "Loot, the Nexus");
+    assert!(t.pays("{R}") && !t.pays("{R}{R}{R}{R}"));
+    let was = (1..9).filter(|&g| t.0.can_pay(0, &Cost { g, ..Cost::default() }, None, 0)).count();
+    t.put(0, "Craw Wurm"); t.put(0, "Craw Wurm"); t.put(1, "Hill Giant");
+    let now = (1..9).filter(|&g| t.0.can_pay(0, &Cost { g, ..Cost::default() }, None, 0)).count();
+    assert_eq!(now, was + 1);
+}
+/// Life lost this turn, whatever was gained since.
+#[test]
+fn life_lost_this_turn() {
+    let mut t = B::new();
+    let greven = t.put(0, "Greven, Predator Captain");
+    let was = t.pt(greven).0;
+    t.0.pl[0].life -= 3;
+    t.0.gain(0, 5);
+    t.0.refresh();
+    assert_eq!(t.pt(greven).0, was + 3);
+}
+/// Everyone sacrifices; the card that comes back is another one, and only where you had something to give.
+#[test]
+fn another_card_than_that() {
+    let mut t = B::new();
+    t.lands(0, "Swamp", 3); t.lands(0, "Forest", 1);
+    t.grave(0, "Hill Giant");
+    let theirs = t.put(1, "Grizzly Bears");
+    t.cast("Rise of the Witch-king", 0);
+    assert!(!t.there(theirs) && t.n(0, "Hill Giant") == 0);
+    let mut t = B::new();
+    t.lands(0, "Swamp", 3); t.lands(0, "Forest", 1);
+    t.put(0, "Craw Wurm");
+    t.cast("Rise of the Witch-king", 0);
+    assert_eq!(t.n(0, "Craw Wurm"), 0, "the same card");
+    t.grave(0, "Hill Giant");
+    t.lands(0, "Swamp", 3); t.lands(0, "Forest", 1);
+    t.put(0, "Grizzly Bears");
+    t.cast("Rise of the Witch-king", 0);
+    assert_eq!(t.n(0, "Hill Giant") + t.n(0, "Craw Wurm"), 1);
+}
+/// (Sacrifice it. If you do, return that card): the card that died, not the source.
+#[test]
+fn the_card_of_the_event_stays_it() {
+    let mut t = B::new();
+    let e = t.put(0, "Angelic Renewal");
+    let wurm = t.put(0, "Craw Wurm");
+    t.kill(wurm);
+    assert!(!t.there(e) && t.n(0, "Craw Wurm") == 1);
+}
+/// (If target player has exactly 10 life): the player is chosen before anyone looks.
+#[test]
+fn a_condition_on_the_target_player() {
+    for (life, left) in [(10, 0), (11, 11)] {
+        let mut t = B::new();
+        t.lands(0, "Mountain", 4);
+        t.0.pl[2].life = life;
+        t.cast("Hidetsugu's Second Rite", 0);
+        t.0.settle();
+        assert_eq!(t.0.pl[2].life, left);
+    }
+}
+/// A copy of what has died, as it last was; the copy is a token and makes no other.
+#[test]
+fn a_copy_of_what_has_gone() {
+    let mut t = B::new();
+    let s = t.put(0, "Sphinx of False Conclusions");
+    t.kill(s);
+    assert_eq!(t.n(0, "Sphinx of False Conclusions"), 1);
+    let s = t.0.bf.iter().find(|m| t.0.def(m.card).name == "Sphinx of False Conclusions").unwrap().id;
+    t.kill(s);
+    assert_eq!(t.n(0, "Sphinx of False Conclusions"), 0);
+}
+/// What was dealt beyond lethal damage: by toughness, by damage that it had already, and nothing where it isn't lethal.
+#[test]
+fn excess_damage() {
+    for (their, dealt, x, new) in [("Hill Giant", 0, 5, 2), ("Hill Giant", 2, 5, 4), ("Hill Giant", 0, 2, 0)] {
+        let mut t = B::new();
+        t.lands(0, "Mountain", x + 2);
+        let giant = t.put(1, their);
+        let i = t.0.idx(giant).unwrap();
+        t.0.bf[i].dmg = dealt;
+        t.cast("Goblin Negotiation", x as i32);
+        t.0.settle();
+        assert_eq!((t.tokens(0, "Goblin"), t.there(giant)), (new, x < 3), "{dealt} and {x}");
+    }
+}
+/// A token as large as the greatest of the other attackers, attacking the same player; and its size stays.
+#[test]
+fn an_attacking_token_of_a_size() {
+    let mut t = B::new();
+    let (lead, wurm) = (t.put(0, "Ghalta and Mavren"), t.put(0, "Craw Wurm"));
+    let life = t.0.pl[2].life;
+    t.hit(&[(lead, 2), (wurm, 2)]);
+    let n = t.tokens(0, "Dinosaur") + t.tokens(0, "Vampire");
+    assert_eq!(n, 1);
+    if t.tokens(0, "Dinosaur") > 0 { assert_eq!((life - t.0.pl[2].life, t.0.pl[0].life), (24, 40)) }
+}
+/// A token that counts for itself, for whoever has it.
+#[test]
+fn a_token_that_says_how_large_it_is() {
+    let mut t = B::new();
+    t.grave(0, "Grizzly Bears"); t.grave(0, "Grizzly Bears"); t.grave(1, "Hill Giant");
+    t.lands(0, "Forest", 6);
+    t.cast("Elephant Resurgence", 0);
+    t.0.settle();
+    let sizes: Vec<(u8, i32, i32)> = t.0.bf.iter().filter(|m| t.0.def(m.card).token).map(|m| (m.ctrl, m.p, m.t)).collect();
+    assert_eq!(sizes, [(0, 2, 2), (1, 1, 1)], "those of the other players die at once");
+    t.grave(0, "Hill Giant");
+    t.0.refresh();
+    assert_eq!(t.0.bf.iter().find(|m| m.ctrl == 0 && t.0.def(m.card).token).unwrap().p, 3);
+}
+/// A card exiled from a graveyard: only a creature card brings the token.
+#[test]
+fn the_card_that_was_exiled() {
+    for (card, new) in [("Grizzly Bears", 1), ("Forest", 0)] {
+        let mut t = B::new();
+        let e = t.put(0, "Feral Appetite");
+        t.lands(0, "Forest", 2);
+        t.grave(1, card);
+        t.act(e, 0, 0);
+        assert_eq!((t.tokens(0, "Pest"), t.0.pl[1].gy.len()), (new, 0));
+    }
+}

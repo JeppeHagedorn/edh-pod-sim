@@ -77,7 +77,7 @@ impl Game {
             }
             // --- blocks (what a converted spell does under a condition, or with an eye on what came of it)
             Fx::If { then: fx, other, .. } if self.any.ivy && other.is_empty() => return self.clause_in(fx, t, p, card),
-            Fx::Watch { fx } if self.any.ivy => return self.clause_in(fx, t, p, card),
+            Fx::Watch { fx } | Fx::Track { fx, .. } if self.any.ivy => return self.clause_in(fx, t, p, card),
             // --- xyris and ivy
             Fx::Aim { f, may: false, .. } | Fx::Counters { to: Sel::Target(f), .. } | Fx::Tap { to: Sel::Target(f) } if self.any.ivy => perm(f),
             _ => return None,

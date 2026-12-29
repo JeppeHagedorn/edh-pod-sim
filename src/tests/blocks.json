@@ -617,6 +617,148 @@
    "cost": "{G}",
    "type": "Enchantment — Aura",
    "text": "Enchant artifact\nWhen enchanted artifact is put into a graveyard, you gain 6 life."
+  },
+  "Grizzly Bears": {
+   "cost": "{1}{G}",
+   "type": "Creature — Bear",
+   "power": "2",
+   "toughness": "2",
+   "text": ""
+  },
+  "Momentous Fall": {
+   "cost": "{2}{G}{G}",
+   "type": "Instant",
+   "text": "As an additional cost to cast this spell, sacrifice a creature.\nYou draw cards equal to the sacrificed creature's power, then you gain life equal to its toughness."
+  },
+  "Priest of Forgotten Gods": {
+   "cost": "{1}{B}",
+   "type": "Creature — Human Cleric",
+   "power": "1",
+   "toughness": "2",
+   "text": "{T}, Sacrifice two other creatures: Any number of target players each lose 2 life and sacrifice a creature. You add {B}{B} and draw a card."
+  },
+  "Hill Giant": {
+   "cost": "{3}{R}",
+   "type": "Creature — Giant",
+   "power": "3",
+   "toughness": "3",
+   "text": ""
+  },
+  "Craw Wurm": {
+   "cost": "{4}{G}{G}",
+   "type": "Creature — Wurm",
+   "power": "6",
+   "toughness": "4",
+   "text": ""
+  },
+  "Shatter the Sky": {
+   "cost": "{2}{W}{W}",
+   "type": "Sorcery",
+   "text": "Each player who controls a creature with power 4 or greater draws a card. Then destroy all creatures."
+  },
+  "Double Trouble": {
+   "cost": "{4}{R}",
+   "type": "Instant",
+   "text": "Double the power of each creature you control until end of turn."
+  },
+  "Keeper of the Accord": {
+   "cost": "{3}{W}",
+   "type": "Creature — Human Soldier",
+   "power": "3",
+   "toughness": "4",
+   "text": "At the beginning of each opponent's end step, if that player controls more creatures than you, create a 1/1 white Soldier creature token.\nAt the beginning of each opponent's end step, if that player controls more lands than you, you may search your library for a basic Plains card, put it onto the battlefield tapped, then shuffle."
+  },
+  "Liliana's Indignation": {
+   "cost": "{X}{B}",
+   "type": "Sorcery",
+   "text": "Mill X cards. Target player loses 2 life for each creature card put into your graveyard this way."
+  },
+  "Fateful Showdown": {
+   "cost": "{2}{R}{R}",
+   "type": "Instant",
+   "text": "Fateful Showdown deals damage to any target equal to the number of cards in your hand. Discard all the cards in your hand, then draw that many cards."
+  },
+  "Riveteers Ascendancy": {
+   "cost": "{B}{R}{G}",
+   "type": "Enchantment",
+   "text": "Whenever you sacrifice a creature, you may return target creature card with lesser mana value from your graveyard to the battlefield tapped. Do this only once each turn."
+  },
+  "Gruff Triplets": {
+   "cost": "{3}{G}{G}{G}",
+   "type": "Creature — Satyr Warrior",
+   "power": "3",
+   "toughness": "3",
+   "text": "Trample\nWhen Gruff Triplets enters, if it isn't a token, create two tokens that are copies of it.\nWhen Gruff Triplets dies, put a number of +1/+1 counters equal to its power on each creature you control named Gruff Triplets."
+  },
+  "Kor Duelist": {
+   "cost": "{W}",
+   "type": "Creature — Kor Soldier",
+   "power": "1",
+   "toughness": "1",
+   "text": "As long as Kor Duelist is equipped, it has double strike. (It deals both first-strike and regular combat damage.)"
+  },
+  "Coral Sword": {
+   "cost": "{R}",
+   "type": "Artifact — Equipment",
+   "text": "Flash\nWhen this Equipment enters, attach it to target creature you control. That creature gains first strike until end of turn.\nEquipped creature gets +1/+0.\nEquip {1}"
+  },
+  "Loot, the Nexus": {
+   "cost": "{2}{G}",
+   "type": "Legendary Creature — Beast Noble",
+   "power": "2",
+   "toughness": "1",
+   "text": "{T}: Choose a color. Add one mana of that color for each different power among creatures you control."
+  },
+  "Greven, Predator Captain": {
+   "cost": "{3}{B}{R}",
+   "type": "Legendary Creature — Phyrexian Human Warrior",
+   "power": "5",
+   "toughness": "5",
+   "text": "Menace\nGreven, Predator Captain gets +X/+0, where X is the amount of life you've lost this turn.\nWhenever Greven attacks, you may sacrifice another creature. If you do, you draw cards equal to that creature's power and you lose life equal to that creature's toughness."
+  },
+  "Rise of the Witch-king": {
+   "cost": "{2}{B}{G}",
+   "type": "Sorcery",
+   "text": "Each player sacrifices a creature. If you sacrificed a creature this way, you may return another permanent card from your graveyard to the battlefield."
+  },
+  "Angelic Renewal": {
+   "cost": "{1}{W}",
+   "type": "Enchantment",
+   "text": "Whenever a creature is put into your graveyard from the battlefield, you may sacrifice Angelic Renewal. If you do, return that card to the battlefield."
+  },
+  "Hidetsugu's Second Rite": {
+   "cost": "{3}{R}",
+   "type": "Instant",
+   "text": "If target player has exactly 10 life, Hidetsugu's Second Rite deals 10 damage to that player."
+  },
+  "Sphinx of False Conclusions": {
+   "cost": "{2}{U}{U}",
+   "type": "Creature — Sphinx Illusion",
+   "power": "4",
+   "toughness": "2",
+   "text": "Flash\nFlying\nWhenever this creature attacks, draw a card, then discard a card.\nWhen this creature dies, if it isn't a token, create a token that's a copy of it."
+  },
+  "Goblin Negotiation": {
+   "cost": "{X}{R}{R}",
+   "type": "Sorcery",
+   "text": "Goblin Negotiation deals X damage to target creature. Create a number of 1/1 red Goblin creature tokens equal to the amount of excess damage dealt to that creature this way."
+  },
+  "Ghalta and Mavren": {
+   "cost": "{3}{G}{G}{W}{W}",
+   "type": "Legendary Creature — Dinosaur Vampire",
+   "power": "12",
+   "toughness": "12",
+   "text": "Trample\nWhenever you attack, choose one —\n• Create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures.\n• Create X 1/1 white Vampire creature tokens with lifelink, where X is the number of other attacking creatures."
+  },
+  "Elephant Resurgence": {
+   "cost": "{1}{G}",
+   "type": "Sorcery",
+   "text": "Each player creates a green Elephant creature token. Those creatures have \"This token's power and toughness are each equal to the number of creature cards in its controller's graveyard.\""
+  },
+  "Feral Appetite": {
+   "cost": "{2}{G}",
+   "type": "Enchantment",
+   "text": "Attacking Pests you control get +1/+0 and have deathtouch.\n{1}{G}: Exile target card from a graveyard. If a creature card is exiled this way, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\""
   }
  },
  "tokens": {
@@ -953,6 +1095,29 @@
     1
    ],
    "colors": "W"
+  },
+  "Dinosaur 0/0": {
+   "type": "Creature — Dinosaur",
+   "pt": [
+    0,
+    0
+   ],
+   "colors": "G",
+   "kw": "trample"
+  },
+  "Elephant X/X": {
+   "type": "Creature — Elephant",
+   "pt": [
+    0,
+    0
+   ],
+   "colors": "G",
+   "stat": [
+    {
+     "p": "gy#creature",
+     "t": "gy#creature"
+    }
+   ]
   }
  },
  "cards": {
@@ -2923,6 +3088,494 @@
     "helps": true,
     "mine": true
    }
+  },
+  "Grizzly Bears": {},
+  "Momentous Fall": {
+   "spell": [
+    {
+     "do": "draw",
+     "n": "movedpower#any"
+    },
+    {
+     "do": "life",
+     "n": "movedtoughness#any"
+    }
+   ],
+   "sac_cost": "creature",
+   "value": 1.0
+  },
+  "Priest of Forgotten Gods": {
+   "act": [
+    {
+     "tap": true,
+     "sac_f": {
+      "f": "creature other",
+      "n": 2
+     },
+     "do": [
+      {
+       "do": "target_players",
+       "fx": [
+        {
+         "do": "lose_life",
+         "n": 2,
+         "who": "that_player"
+        },
+        {
+         "do": "sacrifice",
+         "f": "creature",
+         "who": "that_player"
+        }
+       ]
+      },
+      {
+       "do": "add_mana",
+       "n": 2,
+       "c": "B"
+      },
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Hill Giant": {},
+  "Craw Wurm": {},
+  "Shatter the Sky": {
+   "spell": [
+    {
+     "do": "for_each",
+     "who": "players",
+     "fx": [
+      {
+       "do": "if",
+       "c": "that{#creature you power>=4} >= 1",
+       "then": [
+        {
+         "do": "draw",
+         "who": "that_player"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "each creature"
+    }
+   ]
+  },
+  "Double Trouble": {
+   "spell": [
+    {
+     "do": "for_all",
+     "f": "creature you",
+     "fx": [
+      {
+       "do": "pump",
+       "p": "it.power",
+       "to": "it"
+      }
+     ]
+    }
+   ]
+  },
+  "Keeper of the Accord": {
+   "trig": [
+    {
+     "on": "any_end",
+     "if": "not your_turn and that{#creature you} > #creature you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Soldier 1/1"
+      }
+     ]
+    },
+    {
+     "on": "any_end",
+     "if": "not your_turn and that{#land you} > #land you",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "search",
+         "f": "land Plains basic",
+         "to": "battlefield",
+         "tapped": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Liliana's Indignation": {
+   "spell": [
+    {
+     "do": "track",
+     "to": "graveyard",
+     "fx": [
+      {
+       "do": "mill",
+       "n": "x"
+      }
+     ]
+    },
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "lose_life",
+       "n": "2 * moved#creature",
+       "who": "that_player"
+      }
+     ]
+    }
+   ]
+  },
+  "Fateful Showdown": {
+   "spell": [
+    {
+     "do": "damage",
+     "n": "hand",
+     "to": "any_target"
+    },
+    {
+     "do": "track",
+     "to": "graveyard",
+     "fx": [
+      {
+       "do": "discard",
+       "n": "hand"
+      }
+     ]
+    },
+    {
+     "do": "draw",
+     "n": "moved#any"
+    }
+   ]
+  },
+  "Riveteers Ascendancy": {
+   "trig": [
+    {
+     "on": "sacrificed",
+     "f": "creature you",
+     "if": "that_is_you",
+     "once": true,
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "raise_tapped",
+         "f": "creature mv<={-1~+~it.mv}"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.0,
+   "play": "does what it may do once each turn the first time"
+  },
+  "Gruff Triplets": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "src_is nontoken",
+     "do": [
+      {
+       "do": "copy_token",
+       "of": "self",
+       "n": 2
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "counters",
+       "n": "src.power",
+       "to": "each creature you named:Gruff~Triplets"
+      }
+     ]
+    }
+   ]
+  },
+  "Kor Duelist": {
+   "stat": [
+    {
+     "if": "src_is equipped",
+     "kw": "double_strike"
+    }
+   ]
+  },
+  "Coral Sword": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "fasten",
+       "f": "creature you"
+      },
+      {
+       "do": "pump",
+       "kw": "first_strike",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "{1}",
+    "p": 1
+   }
+  },
+  "Loot, the Nexus": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "any",
+     "same": true,
+     "count": "powers#creature you"
+    }
+   ]
+  },
+  "Greven, Predator Captain": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "if": "#creature other you >= 1",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "track",
+         "to": "left",
+         "fx": [
+          {
+           "do": "sacrifice",
+           "f": "creature other you",
+           "who": "you"
+          }
+         ]
+        },
+        {
+         "do": "draw",
+         "n": "movedpower#any"
+        },
+        {
+         "do": "lose_life",
+         "n": "movedtoughness#any",
+         "who": "you"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "p": "life_lost"
+    }
+   ]
+  },
+  "Rise of the Witch-king": {
+   "spell": [
+    {
+     "do": "track",
+     "to": "left",
+     "fx": [
+      {
+       "do": "sacrifice",
+       "f": "creature",
+       "who": "players"
+      }
+     ]
+    },
+    {
+     "do": "if",
+     "c": "moved#noninstant nonsorcery you >= 1",
+     "then": [
+      {
+       "do": "revive",
+       "f": "noninstant nonsorcery unmoved",
+       "may": true
+      }
+     ]
+    }
+   ]
+  },
+  "Angelic Renewal": {
+   "trig": [
+    {
+     "on": "die",
+     "f": "creature yours",
+     "do": [
+      {
+       "do": "sac_self_then",
+       "then": [
+        {
+         "do": "return_dead"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.1
+  },
+  "Hidetsugu's Second Rite": {
+   "spell": [
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "if",
+       "c": "that{life} >= 10 and that{life} <= 10",
+       "then": [
+        {
+         "do": "damage",
+         "n": 10,
+         "to": "that_player"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Sphinx of False Conclusions": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "discard"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "if": "src_is nontoken",
+     "do": [
+      {
+       "do": "copy_token",
+       "of": "self"
+      }
+     ]
+    }
+   ]
+  },
+  "Goblin Negotiation": {
+   "needs": "#creature >= 1",
+   "spell": [
+    {
+     "do": "track",
+     "to": "excess",
+     "fx": [
+      {
+       "do": "damage",
+       "n": "x",
+       "to": "creature"
+      }
+     ]
+    },
+    {
+     "do": "token",
+     "name": "Goblin 1/1",
+     "n": "excess"
+    }
+   ]
+  },
+  "Ghalta and Mavren": {
+   "trig": [
+    {
+     "on": "attack_with",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "choose",
+       "of": [
+        [
+         {
+          "do": "sized_token",
+          "name": "Dinosaur 0/0",
+          "n": "maxpower#creature you other attacking",
+          "tapped": true,
+          "attacking": true
+         }
+        ],
+        [
+         {
+          "do": "token",
+          "name": "Vampire 1/1",
+          "n": "#creature attacking other"
+         }
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Elephant Resurgence": {
+   "spell": [
+    {
+     "do": "token",
+     "name": "Elephant X/X",
+     "who": "players"
+    }
+   ]
+  },
+  "Feral Appetite": {
+   "act": [
+    {
+     "cost": "{1}{G}",
+     "if": "allgy#any >= 1",
+     "do": [
+      {
+       "do": "track",
+       "to": "exile",
+       "fx": [
+        {
+         "do": "exile_from_graveyard",
+         "f": "any"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "moved#creature >= 1",
+       "then": [
+        {
+         "do": "token",
+         "name": "Pest 1/1"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "Pest attacking you",
+     "p": 1,
+     "kw": "deathtouch"
+    }
+   ],
+   "value": 4.9
   }
  },
  "deck": {
@@ -3047,7 +3700,31 @@
    "Mind Shatter": 1,
    "Olivia, Mobilized for War": 1,
    "Alesha, Who Smiles at Death": 1,
-   "Viridian Harvest": 1
+   "Viridian Harvest": 1,
+   "Grizzly Bears": 1,
+   "Momentous Fall": 1,
+   "Priest of Forgotten Gods": 1,
+   "Hill Giant": 1,
+   "Craw Wurm": 1,
+   "Shatter the Sky": 1,
+   "Double Trouble": 1,
+   "Keeper of the Accord": 1,
+   "Liliana's Indignation": 1,
+   "Fateful Showdown": 1,
+   "Riveteers Ascendancy": 1,
+   "Gruff Triplets": 1,
+   "Kor Duelist": 1,
+   "Coral Sword": 1,
+   "Loot, the Nexus": 1,
+   "Greven, Predator Captain": 1,
+   "Rise of the Witch-king": 1,
+   "Angelic Renewal": 1,
+   "Hidetsugu's Second Rite": 1,
+   "Sphinx of False Conclusions": 1,
+   "Goblin Negotiation": 1,
+   "Ghalta and Mavren": 1,
+   "Elephant Resurgence": 1,
+   "Feral Appetite": 1
   }
  }
 }

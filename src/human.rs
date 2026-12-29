@@ -813,7 +813,10 @@ impl Game {
         let b = bullets(&self.def(about).text);
         if b.len() == of.len() { return b }
         let one = of.len() == 2 && of.iter().any(|o| o.is_empty());
-        of.iter().map(|o| if o.is_empty() { "Don't".into() } else if one { "Do it".into() } else { self.words(o) }).collect()
+        let mut out: Vec<String> = of.iter().map(|o| if o.is_empty() { "Don't".into() } else if one { "Do it".into() } else { self.words(o) }).collect();
+        // --- sets (in the same words, but not the same: in the card's order)
+        for k in (0..out.len()).rev() { if out.iter().filter(|w| **w == out[k]).count() > 1 { out[k] += [" (the first)", " (the second)", " (the third)"].get(k).copied().unwrap_or(" (the last)") } }
+        out
     }
     fn fx_words(&self, f: &Fx) -> String {
         let n = |n: &Num| if let Num::Lit(n) = n { n.to_string() } else { "some".into() };

@@ -38,14 +38,14 @@ pub(super) fn card_in(db: &'static Db, piles: &[Pile], c: CardId) -> &'static Ca
 pub(super) fn aims_unseen(f: &Fx) -> bool {
     // (what is done to the target may have a target of its own: "it deals damage equal to its power to target creature")
     if let Fx::Aim { fx, .. } | Fx::AimTrick { fx, .. } = f { if fx.iter().any(|f| axonil::aims(f) || aims_unseen(f) || aims_within(f)) { return true } }
-    matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::PayBolt | Fx::Fight { .. } | Fx::Bite { .. } | Fx::Borrow { .. } | Fx::Divide { .. } | Fx::TargetPlayer { .. } | Fx::HitPlayer { .. } | Fx::DrainOne { .. }
+    matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::TargetPlayers { .. } | Fx::PayBolt | Fx::Fight { .. } | Fx::Bite { .. } | Fx::Borrow { .. } | Fx::Divide { .. } | Fx::TargetPlayer { .. } | Fx::HitPlayer { .. } | Fx::DrainOne { .. }
         | Fx::ExileFromGraveyard { .. } | Fx::ExileGraveyard | Fx::ExileGraveyardCard | Fx::Recover { .. } | Fx::Raise { .. } | Fx::Wane { .. } | Fx::Aim { may: true, .. })
 }
 /// ... or one of the effects inside it?
 pub(super) fn aims_within(f: &Fx) -> bool {
     match f {
         Fx::If { then, other, .. } => then.iter().chain(other).any(|f| axonil::aims(f) || aims_unseen(f)),
-        Fx::Watch { fx } | Fx::May { fx } => fx.iter().any(|f| axonil::aims(f) || aims_unseen(f)),
+        Fx::Watch { fx } | Fx::Track { fx, .. } | Fx::May { fx } => fx.iter().any(|f| axonil::aims(f) || aims_unseen(f)),
         Fx::Choose { of, .. } => of.iter().flatten().any(|f| axonil::aims(f) || aims_unseen(f)),
         _ => false,
     }
@@ -337,7 +337,7 @@ impl Game {
     /// It has another target besides the one that `clause` finds.
     pub(super) fn aims_more(&self, card: CardId, x: i32) -> bool {
         let all = self.modes_of(card, x);
-        let seen = |f: &Fx| matches!(f, Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { .. } | Fx::AimTrick { .. } | Fx::Choose { .. } | Fx::Watch { .. } | Fx::If { .. });
+        let seen = |f: &Fx| matches!(f, Fx::Damage { to: Sel::AnyTarget | Sel::Target(_), .. } | Fx::Remove { to: Sel::Target(_), .. } | Fx::Aim { .. } | Fx::AimTrick { .. } | Fx::Choose { .. } | Fx::Watch { .. } | Fx::Track { .. } | Fx::If { .. });
         all.iter().any(|f| aims_unseen(f) || !seen(f) && aims_within(f))
     }
     /// Could a copy of this spell under p's control have that target?
@@ -418,7 +418,7 @@ impl Game {
                 Fx::Pump { p: Num::Lit(n), t: Num::Lit(k), kw, .. } => *n < 0 && *k <= 0 || kw.0 & (CANT_ATTACK | CANT_BLOCK | CANT_UNTAP | MUTE) != 0,
                 Fx::AimTrick { fx, .. } | Fx::Aim { fx, .. } | Fx::AimFighter { fx } => fx.iter().any(bad),
                 // --- blocks
-                Fx::Watch { fx } => fx.iter().any(bad),
+                Fx::Watch { fx } | Fx::Track { fx, .. } => fx.iter().any(bad),
                 Fx::If { then, other, .. } => then.iter().chain(other).any(bad),
                 Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::AtEnd { .. } => true,
                 _ => false,
@@ -442,7 +442,7 @@ impl Game {
         let base = self.def(card).r.equip.as_ref().and_then(|e| e.base);
         let swaps = self.modes_of(card, x).iter().any(|f| matches!(f, Fx::AimTrick { fx, .. } if fx.iter().any(|f| matches!(f, Fx::Twist | Fx::BasePt { .. }))));
         // --- blocks (another shape, or whatever else a converted spell does: a trial says it)
-        let shapes = self.modes_of(card, x).iter().any(|f| matches!(f, Fx::Aim { .. } | Fx::Watch { .. } | Fx::If { .. }) || matches!(f, Fx::AimTrick { fx, .. } if fx.iter().any(|f| matches!(f, Fx::Shape { .. } | Fx::If { .. }))));
+        let shapes = self.modes_of(card, x).iter().any(|f| matches!(f, Fx::Aim { .. } | Fx::Watch { .. } | Fx::Track { .. } | Fx::If { .. }) || matches!(f, Fx::AimTrick { fx, .. } if fx.iter().any(|f| matches!(f, Fx::Shape { .. } | Fx::If { .. }))));
         if (base.is_some() || swaps || shapes || p != q) && self.depth == 0 { return self.try_each(q, 2, |g, k| if k == 1 { g.echo_one(q, card, x, id) }) == 1 }
         if swaps { return if self.modes_of(card, x).iter().any(|f| matches!(f, Fx::AimTrick { fx, .. } if fx.iter().any(|f| matches!(f, Fx::Twist)))) { m.p > m.dmg } else { m.base[0] < 5 } }
         base.is_none_or(|b| b[0] > m.base[0])

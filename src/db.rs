@@ -297,7 +297,35 @@ pub struct More {
     pub at_opp: bool,
     pub cast: Option<bool>,
     pub common: bool,
-    /// "power<={#Goblin~you}": power (0), toughness (1) or mana value (2) is at most (or at least) a number that varies
+    // --- sets
+    /// "moved" / "unmoved": is it among what the last `Fx::Track` moved?
+    pub moved: Option<bool>,
+    /// "unmarked": no counter of any kind on it / "ungrown": no +1/+1 counter / "marked": any counter
+    pub unmarked: bool,
+    pub ungrown: bool,
+    pub marked: bool,
+    /// "defender": its text says so / "yours": you own it / "borrowed": its controller doesn't own it / "foreign": you don't own it
+    pub defender: bool,
+    pub yours: bool,
+    pub foreign: bool,
+    /// "on_src": attached to the source / "worn:{creature}": attached to one of these / "loose": attached to nothing
+    pub on_src: bool,
+    pub worn: Option<Filter>,
+    /// "makes_mana": it has a mana ability / "taps": an activated ability with {T} in its cost
+    pub makes_mana: bool,
+    pub taps: bool,
+    /// "stout": toughness greater than power / "swollen": power greater than its base power / "toxic"
+    pub stout: bool,
+    pub swollen: bool,
+    pub toxic: bool,
+    /// "mono": exactly one colour / "hurt": it was dealt damage this turn / "settled": it didn't enter this turn / "calm": it hasn't attacked this turn
+    pub mono: bool,
+    pub hurt: bool,
+    pub settled: bool,
+    pub calm: bool,
+    /// "historic" / "unhistoric"
+    pub historic: Option<bool>,
+    /// "power<={#Goblin~you}": power (0), toughness (1), mana value (2) or the number of +1/+1 counters (3) is at most (or at least) a number that varies
     pub by: Vec<(u8, bool, Num)>,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
@@ -313,7 +341,11 @@ pub struct Filter(pub Vec<F>);
 impl TryFrom<String> for Filter {
     type Error = String;
     fn try_from(s: String) -> Result<Filter, String> {
-        s.split('|').map(parse_f).collect::<Result<_, _>>().map(Filter)
+        // (a bar inside braces belongs to the number there)
+        let (mut out, mut rest) = (vec![], &s[..]);
+        while let Some((a, b)) = split_at(rest, "|") { out.push(parse_f(a)?); rest = b }
+        out.push(parse_f(rest)?);
+        Ok(Filter(out))
     }
 }
 impl Filter {
@@ -400,6 +432,27 @@ fn parse_f(s: &str) -> Result<F, String> {
             "even" => f.more.get_or_insert_default().parity = Some(0),
             "from:graveyard" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Graveyard),
             "from:exile" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Exile),
+            // --- sets
+            "moved" => f.more.get_or_insert_default().moved = Some(true),
+            "unmoved" => f.more.get_or_insert_default().moved = Some(false),
+            "unmarked" => f.more.get_or_insert_default().unmarked = true,
+            "ungrown" => f.more.get_or_insert_default().ungrown = true,
+            "marked" => f.more.get_or_insert_default().marked = true,
+            "defender" => f.more.get_or_insert_default().defender = true,
+            "yours" => f.more.get_or_insert_default().yours = true,
+            "foreign" => f.more.get_or_insert_default().foreign = true,
+            "on_src" => f.more.get_or_insert_default().on_src = true,
+            "makes_mana" => f.more.get_or_insert_default().makes_mana = true,
+            "taps" => f.more.get_or_insert_default().taps = true,
+            "stout" => f.more.get_or_insert_default().stout = true,
+            "swollen" => f.more.get_or_insert_default().swollen = true,
+            "toxic" => f.more.get_or_insert_default().toxic = true,
+            "mono" => f.more.get_or_insert_default().mono = true,
+            "hurt" => f.more.get_or_insert_default().hurt = true,
+            "settled" => f.more.get_or_insert_default().settled = true,
+            "calm" => f.more.get_or_insert_default().calm = true,
+            "historic" => f.more.get_or_insert_default().historic = Some(true),
+            "unhistoric" => f.more.get_or_insert_default().historic = Some(false),
             "from:library" => f.more.get_or_insert_default().whence = Some(crate::game::Place::Library),
             // --- axonil
             "led_color" => f.led_color = true,
@@ -412,9 +465,10 @@ fn parse_f(s: &str) -> Result<F, String> {
                 }
                 if let Some(b) = non.and_then(color_bit) { f.more.get_or_insert_default().not_colors |= b; continue }
                 if let Some(x) = t.strip_prefix("named:") { f.more.get_or_insert_default().named = x.replace('~', " "); continue }
+                if let Some(x) = t.strip_prefix("worn:{").and_then(|x| x.strip_suffix('}')) { f.more.get_or_insert_default().worn = Some(x.replace('~', " ").try_into()?); continue }
                 if let Some(x) = t.strip_prefix("beside:{").and_then(|x| x.strip_suffix('}')) { f.more.get_or_insert_default().beside = Some(x.replace('~', " ").try_into()?); continue }
                 if let Some((l, x)) = t.split_once("={").and_then(|(l, x)| Some((l, x.strip_suffix('}')?))) {
-                    let k = match l.trim_end_matches(['<', '>']) { "power" => 0, "toughness" => 1, "mv" => 2, _ => return Err(format!("comparison {t}")) };
+                    let k = match l.trim_end_matches(['<', '>']) { "power" => 0, "toughness" => 1, "mv" => 2, "plus" => 3, _ => return Err(format!("comparison {t}")) };
                     let n = parse_num(&x.replace('~', " "))?;
                     f.more.get_or_insert_default().by.push((k, l.ends_with('<'), n));
                     continue;
@@ -444,6 +498,10 @@ fn parse_f(s: &str) -> Result<F, String> {
     f.plain = format!("{more:?}") == format!("{:?}", F { pow: ANY, tough: ANY, mv: ANY, ..F::default() });
     Ok(f)
 }
+
+/// Who is asked in `Num::Of`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whose { You, That, OppsMax, OppsMin, OppsSum, PlayersMax, PlayersMin, OthersMax }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(try_from = "serde_json::Value")]
@@ -627,6 +685,35 @@ pub enum Num {
     Seared,
     OppsLost,
     // --- sets
+    /// a number as another player would count it: "that{life}", "opps_max{#artifact you}", "opps_min{..}", "opps_sum{..}", "players_max{..}", "players_min{..}", "others_max{..}"
+    /// (everybody but "that player")
+    Of(Whose, Box<Num>),
+    /// "opps_if{life <= 10}": for how many opponents it is true, asked as if they were you
+    OppsIf(Box<Cond>),
+    /// "pick{life >= 30 ? 7 : x}"
+    Pick(Box<(Cond, Num, Num)>),
+    /// "devotion:WG" / cards in your library / your poison counters / the life you lost this turn
+    Devotion(String),
+    Library,
+    Poison,
+    LifeLost,
+    /// the source's toughness; how many counters of any kind lie on the source / on "it"
+    SrcTough,
+    SrcMarks,
+    ItMarks,
+    /// the greatest toughness among matching permanents / card types among matching cards in your graveyard
+    MaxTough(Filter),
+    GyTypes(Filter),
+    AllGyTypes(Filter),
+    /// different powers (0) or mana values (1) among matching permanents / the colours of "it"
+    Kinds(u8, Filter),
+    ItColors,
+    /// "party": creatures you control as Cleric, Rogue, Warrior and Wizard, one for each at most
+    Party,
+    /// "excess": the damage beyond what was lethal, of the last `Fx::Track` of that kind
+    Excess,
+    /// of what the last `Fx::Track` moved, what matches: how many (0), their power (1), toughness (2), mana value (3) together, the greatest power (4), toughness (5), mana value (6)
+    Moved(u8, Filter),
     // --- moves
     // --- tally
     // --- xyris and ivy
@@ -641,16 +728,51 @@ impl Default for Num {
         Num::Lit(1)
     }
 }
+/// The part before and the part after a separator that doesn't stand inside braces ("that{life + 1} + 2").
+fn split_at<'a>(s: &'a str, sep: &str) -> Option<(&'a str, &'a str)> {
+    if !s.contains('{') { return s.split_once(sep) }
+    let mut deep = 0;
+    for (i, c) in s.char_indices() {
+        match c { '{' => deep += 1, '}' => deep -= 1, _ => if deep == 0 && s[i..].starts_with(sep) { return Some((&s[..i], &s[i + sep.len()..])) } }
+    }
+    None
+}
+// --- sets
+/// "that{..}" and the others, if all of it is one of them.
+fn parse_of(s: &str) -> Option<Result<Num, String>> {
+    let (w, r) = s.split_once('{')?;
+    let r = r.strip_suffix('}')?;
+    let mut deep = 0;
+    for c in r.chars() { match c { '{' => deep += 1, '}' => { deep -= 1; if deep < 0 { return None } } _ => {} } }
+    if w == "opps_if" { return Some(r.to_string().try_into().map(|k| Num::OppsIf(Box::new(k)))) }
+    if w == "pick" {
+        let (k, r) = split_at(r, " ? ")?;
+        let (a, b) = split_at(r, " : ")?;
+        return Some((|| Ok(Num::Pick(Box::new((k.to_string().try_into()?, parse_num(a)?, parse_num(b)?)))))());
+    }
+    let who = match w { "you" => Whose::You, "that" => Whose::That, "opps_max" => Whose::OppsMax, "opps_min" => Whose::OppsMin, "opps_sum" => Whose::OppsSum, "players_max" => Whose::PlayersMax, "players_min" => Whose::PlayersMin, "others_max" => Whose::OthersMax, _ => return None };
+    Some(parse_num(r).map(|n| Num::Of(who, Box::new(n))))
+}
 fn parse_num(s: &str) -> Result<Num, String> {
     let s = s.trim();
     if let Ok(n) = s.parse() { return Ok(Num::Lit(n)) }
+    if let Some(r) = parse_of(s) { return r }
     // "2 + 2 if ..." is a sum
-    if let Some((n, c)) = s.split_once(" if ").filter(|_| !s.starts_with("most ") && !s.starts_with("half")).and_then(|(n, c)| Some((n.trim().parse().ok()?, c))) {
+    if let Some((n, c)) = split_at(s, " if ").filter(|_| !s.starts_with("most ") && !s.starts_with("half")).and_then(|(n, c)| Some((n.trim().parse().ok()?, c))) {
         return Ok(Num::When(n, Box::new(c.to_string().try_into()?)));
     }
-    if let Some((l, r)) = s.split_once(" + ") { return Ok(Num::Plus(Box::new(parse_num(l)?), Box::new(parse_num(r)?))) }
-    if let Some((l, r)) = s.split_once(" * ") {
+    if let Some((l, r)) = split_at(s, " + ") { return Ok(Num::Plus(Box::new(parse_num(l)?), Box::new(parse_num(r)?))) }
+    if let Some((l, r)) = split_at(s, " * ") {
         return Ok(Num::Times(l.trim().parse().map_err(|_| format!("number in '{s}'"))?, Box::new(parse_num(r)?)));
+    }
+    // --- sets
+    if let Some(r) = s.strip_prefix("devotion:") { return Ok(Num::Devotion(r.to_string())) }
+    if let Some(r) = s.strip_prefix("maxtoughness#") { return Ok(Num::MaxTough(r.to_string().try_into()?)) }
+    for (k, w) in ["powers#", "mvs#"].into_iter().enumerate() { if let Some(r) = s.strip_prefix(w) { return Ok(Num::Kinds(k as u8, r.to_string().try_into()?)) } }
+    if let Some(r) = s.strip_prefix("allgytypes#") { return Ok(Num::AllGyTypes(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("gytypes#") { return Ok(Num::GyTypes(r.to_string().try_into()?)) }
+    for (k, w) in ["moved#", "movedpower#", "movedtoughness#", "movedmv#", "movedmaxpower#", "movedmaxtoughness#", "movedmaxmv#"].into_iter().enumerate() {
+        if let Some(r) = s.strip_prefix(w) { return Ok(Num::Moved(k as u8, r.to_string().try_into()?)) }
     }
     // --- blocks
     if let Some(r) = s.strip_prefix("most ") { let (n, r) = r.split_once(' ').ok_or("most")?; return Ok(Num::Most(n.parse().map_err(|_| format!("number in '{s}'"))?, Box::new(parse_num(r)?))) }
@@ -660,7 +782,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
     if let Some(r) = s.strip_prefix("names#") { return Ok(Num::Names(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("colors#") { return Ok(Num::ColorsOf(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("opps_with#") { return Ok(Num::OppsWith(r.to_string().try_into()?)) }
-    for (w, ev) in [("cast#", Ev::Cast), ("entered#", Ev::Enter), ("died#", Ev::Die), ("graved#", Ev::Grave), ("sacrificed#", Ev::Sacrificed), ("buried#", Ev::Buried)] {
+    for (w, ev) in [("cast#", Ev::Cast), ("entered#", Ev::Enter), ("died#", Ev::Die), ("graved#", Ev::Grave), ("sacrificed#", Ev::Sacrificed), ("buried#", Ev::Buried), ("left#", Ev::Leave), ("discarded#", Ev::Discards)] {
         if let Some(r) = s.strip_prefix(w) { return Ok(Num::Past(ev, r.to_string().try_into()?)) }
     }
     if let Some(r) = s.strip_prefix("gymv#") { return Ok(Num::GyMv(r.to_string().try_into()?)) }
@@ -730,6 +852,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- axonil
         "scorched" => Num::Scorched, "seared" => Num::Seared, "opps_lost" => Num::OppsLost,
         // --- sets
+        "party" => { for w in ["Cleric", "Rogue", "Warrior", "Wizard"] { sub_bit(w); } Num::Party } "it.colors" => Num::ItColors, "excess" => Num::Excess, "library" => Num::Library, "poison" => Num::Poison, "life_lost" => Num::LifeLost, "src.toughness" => Num::SrcTough, "src.marks" => Num::SrcMarks, "it.marks" => Num::ItMarks,
         // --- moves
         // --- tally
         // --- xyris and ivy
@@ -919,6 +1042,12 @@ pub enum Cond {
     /// (a spell being cast) no mana was spent on it
     Unpaid,
     // --- sets
+    /// two numbers compared: "life > hand", "#land you != 2" (>= 0, <= 1, != 2, > 3, < 4)
+    Cmp(Num, u8, Num),
+    /// the source is (or was, as it left) one of these
+    SrcIs(Filter),
+    /// the spell was cast from exile
+    FromExile,
     // --- events
     // --- permits
     // --- end
@@ -926,7 +1055,7 @@ pub enum Cond {
 impl TryFrom<String> for Cond {
     type Error = String;
     fn try_from(s: String) -> Result<Cond, String> {
-        if let Some((l, r)) = s.split_once(" and ") {
+        if let Some((l, r)) = split_at(&s, " and ") {
             return Ok(Cond::And(Box::new(l.to_string().try_into()?), Box::new(r.to_string().try_into()?)));
         }
         if let Some((a, b)) = s.split_once(" and ") { return Ok(Cond::Both(Box::new([a.to_string().try_into()?, b.to_string().try_into()?]))) }
@@ -940,8 +1069,16 @@ impl TryFrom<String> for Cond {
         // --- xyris
         if let Some(r) = s.strip_prefix("nth_draw ") { return Ok(Cond::NthDraw(int(r)?)) }
         if let Some(r) = s.strip_prefix("opp_damaged ") { return Ok(Cond::OppDamaged(int(r)?)) }
-        if let Some((l, r)) = s.split_once(" >= ") { return Ok(Cond::Ge(parse_num(l)?, int(r)?)) }
-        if let Some((l, r)) = s.split_once(" <= ") { return Ok(Cond::Le(parse_num(l)?, int(r)?)) }
+        // --- sets
+        if let Some(r) = s.strip_prefix("src_is ") { return Ok(Cond::SrcIs(r.to_string().try_into()?)) }
+        for (k, op) in [" >= ", " <= ", " != ", " > ", " < "].into_iter().enumerate() {
+            let Some((l, r)) = split_at(&s, op) else { continue };
+            return match r.trim().parse::<i32>() {
+                Ok(n) if k == 0 => Ok(Cond::Ge(parse_num(l)?, n)),
+                Ok(n) if k == 1 => Ok(Cond::Le(parse_num(l)?, n)),
+                _ => Ok(Cond::Cmp(parse_num(l)?, k as u8, parse_num(r)?)),
+            };
+        }
         Ok(match s.as_str() {
             "monarch" => Cond::Monarch, "commander" => Cond::Commander, "celebration" => Cond::Celebration,
             "most_life" => Cond::MostLife, "first_attack" => Cond::FirstAttack,
@@ -999,6 +1136,8 @@ impl TryFrom<String> for Cond {
             "blessed" => Cond::Blessed, "golden" => Cond::Golden, "first_gain" => Cond::FirstGain, "that_is_marked" => Cond::ThatIsMarked, "it_is_marked" => Cond::ItIsMarked, "after_blocks" => Cond::AfterBlocks,
             // --- axonil
             "unpaid" => Cond::Unpaid,
+            // --- sets
+            "from_exile" => Cond::FromExile,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1098,6 +1237,11 @@ pub enum Until {
     /// your next end step (this turn's, on your turn)
     MyEnd,
 }
+
+/// Where what an effect moved has gone ("left": off the battlefield, tokens too).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Way { Graveyard, Hand, Exile, Battlefield, Left, /** what was dealt beyond lethal damage: `excess` */ Excess }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
@@ -1330,8 +1474,8 @@ pub enum Fx {
     /// this Vehicle becomes a creature until end of turn
     CrewSelf,
     Untap { to: Sel },
-    /// an n/n token
-    SizedToken { name: String, n: Num },
+    /// an n/n token; `t`: its toughness, if it isn't the power; `count`: how many of them; then it is "it"
+    SizedToken { name: String, n: Num, #[serde(default)] t: Option<Num>, #[serde(default)] count: Num, #[serde(default)] tapped: bool, #[serde(default)] attacking: bool },
     /// n +1/+1 counters on it, or n Servos
     Fabricate { #[serde(default)] n: Num, #[serde(default)] to: Sel },
     /// return a matching permanent of yours to hand (the pilot's choice)
@@ -2070,6 +2214,14 @@ pub enum Fx {
     /// You may exile target land you control: lands with its name make one more (Extraplanar Lens).
     Imprison,
     // --- sets
+    /// `fx`, and which cards it put there: `Num::Moved`, the filter words "moved" and "unmoved" ("left": permanents that left the battlefield, as they were)
+    Track { to: Way, fx: Vec<Fx> },
+    /// for each of these players in turn order, as "that player"
+    ForEach { who: Sel, fx: Vec<Fx> },
+    /// for each matching permanent, as "it"; `moved`: for each of what the last `Fx::Track` moved, wherever it is
+    ForAll { f: Filter, #[serde(default)] moved: bool, fx: Vec<Fx> },
+    /// for each of any number (or up to `max`) of target players, as "that player"
+    TargetPlayers { #[serde(default)] opp: bool, #[serde(default)] max: Option<Num>, fx: Vec<Fx> },
     // --- moves
     // --- tally
     // --- events
@@ -3346,6 +3498,10 @@ pub struct Card {
     pub name: String,
     /// the oracle text (what a person reads at a choice)
     pub text: String,
+    /// it asks what an effect or a cost has moved
+    pub asks_moved: bool,
+    /// it has defender (which is `cant_attack` in the game, as is much else)
+    pub defends: bool,
     pub cost: Cost,
     pub mv: i32,
     pub types: u8,
@@ -3703,7 +3859,7 @@ pub struct Any {
     pub burn: bool,
     /// something asks for modified creatures (`modify`)
     pub modified: bool,
-    // --- sets (one of the rules of src/sets.rs that has to be looked for: none yet)
+    // --- sets (something asks which cards were moved: also for what a cost sacrifices)
     pub sets: bool,
     // --- moves (one of the rules of src/moves.rs that has to be looked for: none yet)
     pub moves: bool,
@@ -3836,7 +3992,7 @@ impl Any {
             // --- axonil
             burn: burns(c), modified: c.r.asks_modified,
             // --- sets
-            sets: false,
+            sets: c.asks_moved,
             // --- moves
             moves: false,
             // --- tally
@@ -3920,10 +4076,14 @@ impl Act {
     }
 }
 impl Card {
+    /// It has a mana ability.
+    pub fn makes_mana(&self) -> bool {
+        !self.r.mana.is_empty() || self.types & BASIC != 0 || self.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::AddMana { .. } | Fx::AddAny { .. })))
+    }
     pub fn kind_of(&self, s: &str) -> bool { self.others.iter().any(|x| x == s) }
     /// Its name in the game: ours for a token goes on with its size ("Squirrel 1/1").
     pub fn called(&self) -> &str {
-        let size = |w: &str| w.split_once('/').is_some_and(|(a, b)| a.parse::<i32>().is_ok() && b.parse::<i32>().is_ok());
+        let size = |w: &str| w.split_once('/').is_some_and(|(a, b)| a.parse::<i32>().is_ok() && b.parse::<i32>().is_ok() || a == "X" && b.starts_with('X'));
         if !self.token { return &self.name }
         self.name.match_indices(' ').find(|(i, _)| self.name[i + 1..].split(' ').next().is_some_and(size)).map_or(&self.name, |(i, _)| &self.name[..i])
     }
@@ -4035,7 +4195,7 @@ impl Db {
             let colors = if o.text.starts_with("Devoid") { 0 } else { colors };
             db.add(name, cost, &o.ty, pt(&o.power), pt(&o.toughness), colors, text_keywords(&o.text),
                    r.unwrap_or_default(), false);
-            if let Some(c) = db.cards.last_mut() { c.text = o.text.clone() }
+            if let Some(c) = db.cards.last_mut() { c.text = o.text.clone(); c.defends = o.text.lines().any(|l| l.split(" (").next().unwrap().split(", ").any(|w| w.trim().eq_ignore_ascii_case("defender"))) }
         }
         // each basic land once more, entering tapped (for experiments: `--swap`)
         let mut basics: Vec<String> = db.index.keys().filter(|&n| oracle.get(n).is_some_and(|o| basic(&o.ty)) && !db.cards[db.index[n] as usize].r.blank).cloned().collect();
@@ -4241,7 +4401,7 @@ impl Db {
         }
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, asks, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), defends: token && kw & CANT_ATTACK != 0, others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -4351,6 +4511,9 @@ fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Re
             // --- blocks
             Fx::Amass { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::FlipOver { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
+            // --- sets
+            Fx::Track { fx, .. } | Fx::ForEach { fx, .. } | Fx::ForAll { fx, .. } | Fx::TargetPlayers { fx, .. } => check_names(has, card, vec![fx])?,
+            // --- blocks
             Fx::Later { fx, .. } | Fx::Times { fx, .. } | Fx::Watch { fx } => check_names(has, card, vec![fx])?,
             Fx::Emblem { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
             Fx::Tempt { then: fx } | Fx::Tribute { fx, .. } | Fx::Offer { fx } | Fx::Refeed { fx, .. } | Fx::TopIs { fx, .. } | Fx::Give { fx } => check_names(has, card, vec![fx])?,

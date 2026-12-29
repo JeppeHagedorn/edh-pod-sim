@@ -729,13 +729,13 @@ pub(super) fn aims(fx: &Fx) -> bool {
         Fx::Choose { of, .. } => of.iter().flatten().any(aims),
         Fx::If { then, other, .. } => then.iter().chain(other).any(aims),
         // --- blocks
-        Fx::Watch { fx } => fx.iter().any(aims),
+        Fx::Watch { fx } | Fx::Track { fx, .. } => fx.iter().any(aims),
         _ => false,
     }
 }
 pub(crate) fn one_target(fxs: &[Fx]) -> bool {
     // (--- blocks: these have targets of their own, which can't be told here)
-    let more = |f: &Fx| matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::PayBolt);
+    let more = |f: &Fx| matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::PayBolt | Fx::TargetPlayers { .. });
     fxs.iter().filter(|f| aims(f)).count() == 1 && !fxs.iter().any(more)
 }
 /// Is this a spell whose target `other_targets` tells, so that `copy_window` has been open for it?
@@ -808,7 +808,7 @@ impl Game {
     fn aim_it(&mut self, fx: &Fx, at: Option<u32>) { if let Fx::Wane { .. } = fx { self.wane_to = at } else { self.force = at } }
     /// The one effect of a spell or ability that has a target: who can change that target may do so, then it happens. Did it all end here?
     pub(super) fn run_bent(&mut self, fx: &'static Fx, c: &mut Ctx) -> bool {
-        let deep = matches!(fx, Fx::Choose { .. } | Fx::If { .. } | Fx::Watch { .. });
+        let deep = matches!(fx, Fx::Choose { .. } | Fx::If { .. } | Fx::Watch { .. } | Fx::Track { .. });
         let at = if deep || self.depth > 0 || self.force.is_some() || self.split_second() { None } else { self.bend_window(fx, c) };
         if self.over || self.depth == 0 && !self.pl[c.ctrl as usize].alive { return true }
         if at.is_some() { self.aim_it(fx, at) }

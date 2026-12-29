@@ -218,7 +218,7 @@ impl Table<'_> {
         if !d.token { return d.name.clone() }
         // ("Soldier 1/1 white" is a Soldier, "Lander colorless" a Lander)
         let w: Vec<&str> = d.name.split(' ').collect();
-        let n = w.iter().position(|x| x.split_once('/').is_some_and(|(a, b)| a.parse::<i32>().is_ok() && b.parse::<i32>().is_ok())).unwrap_or(w.len());
+        let n = w.iter().position(|x| x.split_once('/').is_some_and(|(a, b)| a.parse::<i32>().is_ok() && b.parse::<i32>().is_ok() || a == "X" && b.starts_with('X'))).unwrap_or(w.len());
         if w[0] == "Morphed" { return "face-down".into() }
         let n = w[..n].iter().position(|x| x.contains('_') || ["colorless", "white", "blue", "black", "red", "green"].contains(x)).unwrap_or(n);
         w[..n].join(" ")

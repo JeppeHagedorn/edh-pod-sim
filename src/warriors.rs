@@ -114,6 +114,8 @@ impl Game {
             let Some(i) = self.idx(x as u32) else { return 0 };
             let pw = if r.sac_mv { self.def(self.bf[i].card).mv } else { self.bf[i].p.max(0) };
             self.sacked = Some(self.bf[i].real());
+            // --- sets
+            if self.any.sets { self.moved = vec![self.view(i)] }
             say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
             self.leave(i, How::Sacrifice);
             return pw;

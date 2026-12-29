@@ -61,7 +61,8 @@ impl Game {
             && k.equipped.is_none_or(|x| x == worn(false)) && k.enchanted.is_none_or(|x| x == worn(true))
             && (!k.grown || v.counters.max(0) + v.pairs > 0)
             && k.whence.is_none_or(|p| v.whence == Some(p))
-            && (!k.elsewhere || v.whence.is_some())
+            // (a permanent only knows whether it was cast from hand)
+            && (!k.elsewhere || v.whence.is_some() || at(v.id).is_some_and(|m| !m.from_hand))
             && k.parity.is_none_or(|p| v.mv.rem_euclid(2) == p)
             && (!k.facedown || at(v.id).is_some_and(|m| m.turned && self.def(m.card).token))
             && (!k.strange || at(me_id).is_none_or(|_| v.colors & self.view(self.idx(me_id).unwrap()).colors == 0))
@@ -70,8 +71,10 @@ impl Game {
             && (!k.theirs || self.now.is_some_and(|n| n.3 == v.ctrl)) && (!k.notit || self.now.is_none_or(|n| n.2.id != v.id))
             && k.base.is_none_or(|b| { let s = at(v.id).map_or([v.p, v.t], |m| [m.base[0] + m.tset[0], m.base[1] + m.tset[1]]); (b[0].0..=b[0].1).contains(&s[0]) && (b[1].0..=b[1].1).contains(&s[1]) })
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
+            // --- sets
+            && self.fits_sets(k, v, me, me_id)
             && k.by.iter().all(|(what, most, n)| {
-                let a = [v.p, v.t, v.mv][*what as usize];
+                let a = [v.p, v.t, v.mv, v.counters.max(0) + v.pairs][*what as usize];
                 let b = self.num(n, &self.asker(me, me_id));
                 if *most { a <= b } else { a >= b }
             })

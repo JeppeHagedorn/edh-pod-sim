@@ -1088,6 +1088,10 @@ pub struct Game {
     /// Opal Palace's mana is in the commander that is being cast: so many counters more
     crown: i32,
     // --- sets
+    /// what the last `Fx::Track` moved, as it was
+    moved: Vec<View>,
+    /// damage beyond what was lethal, since the last `Fx::Track` of that kind began
+    excess: i32,
     // --- events
     // --- lasting
     // --- xyris and ivy
@@ -1308,7 +1312,7 @@ impl Game {
             // --- sephiroth
             relic: None,
             // --- blocks
-            now: None, was_on: (0, 0), later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, hues: 0,
+            now: None, was_on: (0, 0), later: vec![], past: vec![], whence: None, came: None, twin: false, spent_now: 0, back_of: None, done: 0, moved: vec![], excess: 0, hues: 0,
             // --- xyris and ivy
             piles: Default::default(), aim_at: Default::default(),
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
@@ -1345,7 +1349,7 @@ impl Game {
     pub fn shallow(&self) -> Game {
         Game {
             holds: self.holds.clone(), wounds: self.wounds.clone(), golden: self.golden, gold_now: self.gold_now, kid: None,
-            now: self.now, was_on: self.was_on, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, hues: self.hues,
+            now: self.now, was_on: self.was_on, later: self.later.clone(), past: self.past.clone(), whence: self.whence, came: self.came, twin: self.twin, spent_now: self.spent_now, back_of: self.back_of, done: self.done, moved: self.moved.clone(), excess: self.excess, hues: self.hues,
             fog: self.fog, chosen: vec![], no_end: self.no_end, endless_from: self.endless_from, owing: self.owing, in_loop: false, crowd: 0, in_combo: false, held: None, astray: self.astray, silent: None, quest: self.quest, chain: self.chain, sure: false, followed: vec![], wake: self.wake, aside: self.aside, entering: self.entering, marks: vec![],
             aimed: false, mays: self.mays, lone: self.lone, snatch: false, burnt: vec![], parted: None, hitting: self.hitting,
             assimilating: false,
@@ -1587,6 +1591,7 @@ impl Game {
             Num::Seared => self.pl[c.ctrl as usize].seared,
             Num::OppsLost => (0..self.pl.len()).filter(|&q| q != c.ctrl as usize).map(|q| self.life_lost(q)).sum(),
             // --- sets
+            Num::Of(..) | Num::OppsIf(_) | Num::Pick(_) | Num::Devotion(_) | Num::Library | Num::Poison | Num::LifeLost | Num::SrcTough | Num::SrcMarks | Num::ItMarks | Num::MaxTough(_) | Num::GyTypes(_) | Num::AllGyTypes(_) | Num::Kinds(..) | Num::ItColors | Num::Party | Num::Excess | Num::Moved(..) => self.num_sets(n, c),
             // --- moves
             // --- tally
             // --- xyris and ivy
@@ -1602,6 +1607,9 @@ impl Game {
         match k {
             Cond::And(a, b) => self.still(a, c) && self.still(b, c),
             Cond::Not(a) if once(a) => true,
+            // --- sets (what the source was as it left isn't asked again: nothing is attached to it any more)
+            Cond::SrcIs(_) if c.src.id != 0 && self.idx(c.src.id).is_none() => true,
+            Cond::Not(a) if matches!(**a, Cond::SrcIs(_)) && c.src.id != 0 && self.idx(c.src.id).is_none() => true,
             _ => once(k) || self.cond(k, c),
         }
     }
@@ -1738,6 +1746,7 @@ impl Game {
             Cond::ThatMoreLands => self.lands(c.that) > self.lands(me),
             Cond::AfterCombat => self.active != me || self.phase == Phase::Main2 || self.pl[me as usize].attacked != 0 || !self.bf.iter().any(|m| self.can_attack(m)),
             // --- sets
+            Cond::Cmp(..) | Cond::SrcIs(_) | Cond::FromExile => self.cond_sets(k, c),
             // --- events
             // --- permits
             // --- end
@@ -3518,7 +3527,7 @@ impl Game {
     pub fn emit_n(&mut self, ev: Ev, it: View, that: u8, n: i32) {
         if ev == Ev::Die { (self.died, self.deaths) = (true, self.deaths + 1) }
         // --- blocks
-        if self.any.past && matches!(ev, Ev::Cast | Ev::Enter | Ev::Die | Ev::Grave | Ev::Sacrificed | Ev::Buried) { self.past.push((ev, it)) }
+        if self.any.past && matches!(ev, Ev::Cast | Ev::Enter | Ev::Die | Ev::Grave | Ev::Sacrificed | Ev::Buried | Ev::Leave | Ev::Discards) { self.past.push((ev, it)) }
         // --- lightpaws
         if self.law & QUIET != 0 && matches!(ev, Ev::Enter | Ev::EnterSelf) && it.types & (ARTIFACT | CREATURE) != 0 { return }
         let bit = 1u128 << ev as u32;
@@ -3879,6 +3888,8 @@ impl Game {
         if self.any.alena && self.prevented(i, n) { return }
         // --- axonil
         if self.any.burn && !self.hitting { self.burnt(src, n, None) }
+        // --- sets
+        if self.any.sets { let m = &self.bf[i]; self.excess += (n - if m.types & PLANESWALKER != 0 { m.charge.max(0) } else if m.deathtouched { 0 } else { (m.t - m.dmg).clamp(0, if src.kw & DEATHTOUCH != 0 { 1 } else { i32::MAX }) }).max(0) }
         if self.bf[i].types & PLANESWALKER != 0 {
             self.bf[i].charge -= n;
             if self.bf[i].types & CREATURE == 0 {
@@ -4548,7 +4559,9 @@ impl Game {
                 let best = |g: &Game| (0..seen.len()).filter(|&k| g.fits(f, &g.card_view(seen[k], me), me, 0))
                     .max_by_key(|&k| g.def(seen[k]).mv);
                 let title = if *to == To::Battlefield { "Put which of these cards onto the battlefield?" } else { "Take which of these cards?" };
-                if let Some(k) = self.choose_seen(me, title, Some(c.src.card), true, &seen, |g, k| g.fits(f, &g.card_view(k, me), me, 0), best) {
+                // --- sets ("put a land card from among them into your hand": not "you may")
+                let may = self.is_human(me) && (self.optional(c, "put") || self.optional(c, "reveal"));
+                if let Some(k) = self.choose_seen(me, title, Some(c.src.card), may, &seen, |g, k| g.fits(f, &g.card_view(k, me), me, 0), best) {
                     let card = seen.remove(k);
                     say!(self, "    finds {}", self.def(card).name);
                     if *to == To::Battlefield { self.place = Some(Place::Library); self.enter(card, me, me, 0, false, false, None); } else { self.pl[me as usize].hand.push(card) }
@@ -4886,7 +4899,12 @@ impl Game {
                 let new = self.next_id;
                 // --- xyris and ivy (a kicked Rite of Replication for a dozen Golems; gone by now: as it last was)
                 let n = if self.any.ivy { n.min(150 - self.bf.iter().filter(|m| m.ctrl == me).count() as i32).max(0) } else { n };
-                if self.any.ivy && matches!(of, Sel::It) && self.idx(c.it.id).is_none() { self.copy_gone(&c.it, me, n) }
+                // --- sets (what has died is copied as it last was, too)
+                let gone = match of { Sel::It => Some(c.it), Sel::Src => Some(c.src), _ => None }.filter(|v| v.id != 0 && self.idx(v.id).is_none());
+                if let Some(v) = gone {
+                    self.copy_gone(&v, me, n);
+                    for m in self.bf.iter_mut().filter(|m| m.id >= new && m.copy && m.ctrl == me) { m.until = *until; if *haste { m.sick = false } }
+                }
                 for id in ids { self.copy_token(id, me, n, *haste, if *attacking { to } else { None }, *until) }
                 if *common { for m in self.bf.iter_mut().filter(|m| m.id >= new && m.copy && m.ctrl == me) { m.common = true } }
                 if *ransom { for m in self.bf.iter_mut().filter(|m| m.id >= new && m.until.is_some()) { m.ransom = true } }
@@ -5557,11 +5575,17 @@ impl Game {
             Fx::Untap { to } => for id in self.aim_perms("Untap which #?", to, c) {
                 if let Some(i) = self.idx(id) { self.bf[i].tapped = false }
             },
-            Fx::SizedToken { name, n } => {
+            Fx::SizedToken { name, n, t, count, tapped, attacking } => {
                 let n = self.num(n, c);
-                say!(self, "    {} makes a {n}/{n} {name}", self.name(me));
-                self.token_pt = Some([n, n]);
-                self.enter(self.db.index[name], me, me, 0, false, false, None);
+                // --- sets (several of them, tapped and attacking ones, with another toughness)
+                let (t, k) = (t.as_ref().map_or(n, |t| self.num(t, c)), self.num(count, c).min(60));
+                let to = if *attacking { self.idx(c.src.id).and_then(|i| self.bf[i].attacking).or(Some(c.that)).filter(|&q| q != me).or_else(|| self.idx(c.it.id).and_then(|i| self.bf[i].attacking)) } else { None };
+                for _ in 0..k {
+                    say!(self, "    {} makes a {n}/{t} {name}", self.name(me));
+                    self.token_pt = Some([n, t]);
+                    let id = self.enter(self.db.index[name], me, me, 0, *tapped, false, to);
+                    if let Some(i) = self.idx(id) { c.it = self.view(i) }
+                }
             }
             Fx::Fabricate { n, to } => {
                 let n = self.num(n, c);
@@ -5913,6 +5937,7 @@ impl Game {
             // --- axonil
             Fx::Reborn { .. } | Fx::TurnBack | Fx::Kindle | Fx::Stoke | Fx::Erupt | Fx::Sift { .. } | Fx::Bane | Fx::Brawl | Fx::Parch | Fx::Imprison => self.apply_axonil(fx, c),
             // --- sets
+            Fx::Track { .. } | Fx::ForEach { .. } | Fx::ForAll { .. } | Fx::TargetPlayers { .. } => self.apply_sets(fx, c),
             // --- moves
             // --- tally
             // --- events
