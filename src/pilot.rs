@@ -1341,7 +1341,7 @@ impl Game {
                     // a shield: for a fight, or in answer to removal
                     Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(), _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
-                if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0 || a.sac_f.is_some() || a.tap_f.is_some() || a.discard > 0 || a.pitch.is_some() || a.life > 0)) || !useful || (instant && a.sorcery) { continue }
+                if (a.combat || a.before && !self.opens_way(p, i, a, instant)) && !(full && (a.sac || a.tap || a.cost.mv() > 0 || a.sac_f.is_some() || a.tap_f.is_some() || a.discard > 0 || a.pitch.is_some() || a.life > 0)) || !useful || (instant && a.sorcery) { continue }
                 // --- xyris and ivy
                 if self.any.feast && !full && self.wheel_waits(p, &a.fx) { continue }
                 let mut xs = vec![0];
@@ -1642,6 +1642,13 @@ impl Game {
         let acts: Vec<Action> = g.actions(p, false).into_iter().filter(|a| matches!(a, Action::Ability(id, ..) if ids.contains(id))).take(8).collect();
         acts.into_iter().map(|a| { let mut h = g.probe(); h.act(p, a); (h.score(p, w), h) }).filter(|x| x.0 > v + EPS).max_by(|a, b| a.0.total_cmp(&b.0))
     }
+    /// Evasion for a turn (`Act::before`): before p's attack with it, if it hasn't got it yet; at instant speed only once somebody attacks (`tricks`).
+    fn opens_way(&self, p: u8, i: usize, a: &Act, instant: bool) -> bool {
+        let m = &self.bf[i];
+        let new = a.fx.iter().any(|f| matches!(f, Fx::Pump { kw, .. } if kw.0 & !m.kw != 0));
+        let hastens = a.fx.iter().any(|f| matches!(f, Fx::Pump { kw, .. } if kw.0 & HASTE != 0)) && m.types & CREATURE != 0 && m.sick && !m.tapped && m.kw & CANT_ATTACK == 0;
+        new && !instant && self.active == p && self.attack_ahead() && (self.can_attack(m) || hastens)
+    }
     fn pays_in_combat(&self, p: u8, a: Action) -> bool {
         let card = match a {
             Action::At(_, _, t) if self.is_loan_target(p, t) => return self.attack_ahead() && self.active == p,
@@ -1660,6 +1667,8 @@ impl Game {
         if let Action::Ability(id, k, _) = a {
             let m = &self.bf[self.idx(id).unwrap()];
             if m.p > 0 && self.can_attack(m) && self.acts(m).get(k as usize).map_or(false, |a| a.or_attack) { return true }
+            // --- moves
+            if self.acts(m).get(k as usize).is_some_and(|a| a.before) { return true }
         }
         // (magar.rs) a spell that is a creature, with haste for it or something to wear
         if self.any.notes && self.notes_now(p, a) { return true }
@@ -2760,6 +2769,15 @@ impl Game {
                 for (k, a) in self.acts(m).iter().enumerate() {
                     let a_ = Action::Ability(m.id, k as u8, 0);
                     if a.combat && self.legal(q, a_) { v.push(a_) }
+                }
+            }
+        }
+        // (evasion, or a flying creature that can block one)
+        if blocks.is_none() {
+            for m in self.bf.iter().filter(|m| m.ctrl == q && if q == p { m.attacking.is_some() } else { m.types & CREATURE != 0 && !m.tapped }) {
+                for (k, a) in self.acts(m).iter().enumerate().filter(|x| x.1.before) {
+                    let a_ = Action::Ability(m.id, k as u8, 0);
+                    if a.sac_f.is_none() && a.cost.x == 0 && a.fx.iter().any(|f| matches!(f, Fx::Pump { kw, .. } if kw.0 & !m.kw & if q == p { u64::MAX } else { FLYING | REACH | SHADOW } != 0)) && self.legal(q, a_) { v.push(a_) }
                 }
             }
         }

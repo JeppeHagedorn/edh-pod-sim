@@ -320,7 +320,7 @@ impl Game {
         for m in mine() {
             for (k, a) in self.acts(m).iter().enumerate() {
                 let n = a.fx.iter().map(hits).sum::<i32>();
-                if a.tap || a.sorcery || a.combat || a.cost.mv() > 0 || a.sac_f.is_none() || a.sac_bounce || n + each == 0 || matches!(a.fx.first(), Some(Fx::Regenerate { .. })) { continue }
+                if a.tap || a.sorcery || a.fights() || a.cost.mv() > 0 || a.sac_f.is_none() || a.sac_bounce || n + each == 0 || matches!(a.fx.first(), Some(Fx::Regenerate { .. })) { continue }
                 let f = a.sac_f.as_ref().unwrap();
                 // (a creature can go itself, last; Goblin Bombardment can't)
                 let left = self.fodder(p, f, m.id).len() as i32 + self.idx(m.id).is_some_and(|i| self.fits_at(&f.f, i, p, m.id)) as i32;

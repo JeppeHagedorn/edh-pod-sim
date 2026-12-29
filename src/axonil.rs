@@ -309,7 +309,7 @@ impl Game {
     /// An ability of a red permanent that deals damage to players, for mana or by being tapped and nothing else.
     pub(crate) fn burner(&self, m: &Perm, a: &Act) -> bool { self.burns_by(m.card, a) }
     fn burns_by(&self, card: CardId, a: &Act) -> bool {
-        a.zone == Zone::Battlefield && !a.sac && a.sac_f.is_none() && !a.sorcery && a.discard == 0 && !a.combat && self.def(card).colors & 8 != 0
+        a.zone == Zone::Battlefield && !a.sac && a.sac_f.is_none() && !a.sorcery && a.discard == 0 && !a.fights() && self.def(card).colors & 8 != 0
             && a.fx.iter().any(|f| matches!(f, Fx::Damage { to: Sel::Opps | Sel::Players, .. } | Fx::HitPlayer { .. }))
     }
     /// The same as a play, tapped for.

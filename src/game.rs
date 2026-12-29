@@ -4084,7 +4084,7 @@ impl Game {
                 let own = doomed.contains(&m.id);
                 // --- sephiroth (Zack Fair: for another one of the doomed too, which is indestructible then)
                 let hands_on = matches!(a.fx.first(), Some(Fx::HandOn)) && !own && doomed.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].types & CREATURE != 0 && self.bf[i].kw & INDESTRUCTIBLE == 0));
-                if a.sorcery || a.combat && !(self.any.cells && (own || hands_on) && a.sac) || a.cost.x > 0 { continue }
+                if a.sorcery || a.fights() && !(self.any.cells && (own || hands_on) && a.sac) || a.cost.x > 0 { continue }
                 let mut xs = vec![];
                 // (Master Transmuter returns itself)
                 if own && a.sac_bounce { xs.push(m.id as i32) }
@@ -4188,7 +4188,7 @@ impl Game {
         let mut all: Vec<(bool, Action)> = vec![];
         for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
             for (k, a) in self.acts(m).iter().enumerate() {
-                if a.sorcery || a.combat || a.tap || a.cost.mv() > 0 || a.cost.x > 0 { continue }
+                if a.sorcery || a.fights() || a.tap || a.cost.mv() > 0 || a.cost.x > 0 { continue }
                 let outlet = |x: u32| self.idx(x).is_some_and(|i| self.acts(&self.bf[i]).iter().any(|a| a.sac_f.is_some()));
                 match &a.sac_f {
                     Some(f) => all.extend(self.fodder_of(q, a, f, m.id).into_iter().filter(|x| doomed.contains(x)).map(|x| (outlet(x), Action::Ability(m.id, k as u8, x as i32)))),

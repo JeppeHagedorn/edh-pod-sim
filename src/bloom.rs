@@ -396,7 +396,7 @@ impl Game {
                 // (abilities that a Food could use, else what an opponent could still use)
                 let v = |g: &Game, (q, k): (u8, CardId)| {
                     let d = g.def(k);
-                    let acts = d.r.act.iter().filter(|a| lent && d.types & CREATURE != 0 && a.zone == Zone::Battlefield && !a.combat).count() as f32;
+                    let acts = d.r.act.iter().filter(|a| lent && d.types & CREATURE != 0 && a.zone == Zone::Battlefield && !a.fights()).count() as f32;
                     2.0 * acts.min(2.0) + if q == me { -0.8 - 0.1 * d.mv as f32 - d.gy as u8 as f32 } else { 0.1 * d.mv as f32 + d.gy as u8 as f32 }
                 };
                 let k = self.ask_by(me, "Exile which card from a graveyard?", about, all.len() + 1, |_, k| or_none(all.get(k).map(|x| Pick::Card(x.1))), |g| (0..all.len()).filter(|&k| v(g, all[k]) > 0.0).max_by(|&a, &b| v(g, all[a]).total_cmp(&v(g, all[b]))).unwrap_or(all.len()));

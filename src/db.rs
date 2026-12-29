@@ -2600,6 +2600,8 @@ pub struct ManaAb {
     /// that many times `n` (Serra's Sanctum)
     pub count: Option<Num>,
     /// with `haste`: costs {R} and an exert of the land besides, so it makes no more mana
+    /// evasion for a turn: worth using before the attack (weighed together with it) or before blocks
+    pub before: bool,
     pub exert: bool,
     /// using it removes a -1/-1 counter from it
     pub minus: bool,
@@ -4160,6 +4162,8 @@ impl Db {
             for (n, v) in w.cards { if !map.cards.contains_key(&n) { theirs.push((n, v)) } }
         }
         // (a token that needs one that isn't there; it may name a card, which it turns back into)
+    /// it does nothing outside a fight
+    pub fn fights(&self) -> bool { self.combat || self.before }
         loop {
             let has = |n: &str| tokens.contains_key(n) || theirs.iter().any(|c| c.0 == n) || map.cards.contains_key(n);
             let Some(k) = guests.iter().position(|n| lacks(&tokens[n].1, &has).is_some()) else { break };
@@ -4378,7 +4382,7 @@ impl Db {
                 _ => 2.0,
             }
         }
-        e += r.act.iter().filter(|a| !a.sac && !a.combat && a.zone == Zone::Battlefield).count() as f32;
+        e += r.act.iter().filter(|a| !a.sac && !a.fights() && a.zone == Zone::Battlefield).count() as f32;
         if let Some(l) = &r.less { e += 1.5 * if let Num::Lit(n) = l.n { n as f32 } else { 1.0 } }
         if r.enter_with.is_some() || r.cast_top.is_some() || r.from_top.is_some() { e += 1.5 }
         // an anthem pays for what isn't on the battlefield yet

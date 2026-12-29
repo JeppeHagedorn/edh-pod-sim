@@ -608,7 +608,7 @@ impl Game {
     }
 
     /// An ability that is meant for combat ("combat" in the data): the pilot looks at it only there.
-    pub(crate) fn for_combat(&self, a: Action) -> bool { matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.combat)) }
+    pub(crate) fn for_combat(&self, a: Action) -> bool { matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| a.fights())) }
 
     // ---- combat
     /// Does this play change the fight? (Tried on a copy: other players' creatures, the person's own fighters, a new blocker.)
@@ -694,7 +694,7 @@ impl Game {
                 v.retain(|&a| !g.only_gives(a, !0));
                 let opens = |a: &Action| match *a {
                     Action::Cast(f, _) => g.from_card(p, f).is_some_and(|c| g.def(c).r.protect.0 == 0),
-                    Action::Ability(id, k, _) => last && g.idx(id).and_then(|i| g.act_at(i, k)).is_some_and(|a| a.sac_f.is_none() && !a.combat),
+                    Action::Ability(id, k, _) => last && g.idx(id).and_then(|i| g.act_at(i, k)).is_some_and(|a| a.sac_f.is_none() && !a.fights()),
                     _ => true,
                 };
                 if v.iter().any(opens) { v } else { vec![] }

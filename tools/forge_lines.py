@@ -873,7 +873,9 @@ class Lines:
         # (the card itself is a permanent)
         if (c0 := self.wants(p, t0, many, fx)) and (zone or c0 != "#permanent >= 1"): a["if"] = (a["if"] + " and " if "if" in a else "") + c0
         fight = len(fx) == 1 and fx[0]["do"] in ("pump",) and "to" not in fx[0] and not cost.get("tap") and "sorcery" not in a
-        if fight: a["combat"] = True
+        # (evasion: before the attack or before blocks)
+        if fight and set(fx[0].get("kw", "").split()) & {"flying", "menace", "unblockable", "fear", "shadow", "swampwalk", "islandwalk", "vigilance", "haste", "reach"}: a["before"] = fx[0]["brief"] = True
+        elif fight: a["combat"] = True
         # (its target is chosen before it is sacrificed)
         if cost.get("sac") or cost.get("exile_self"):
             for x in fx:
