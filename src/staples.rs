@@ -1287,16 +1287,19 @@ impl Game {
     }
     /// Harmonize: the creature that is tapped, and how much less the spell costs. `g`: its generic mana.
     pub(super) fn harmonizer(&self, p: u8, g: i32) -> Option<(u32, i32)> {
-        // the smallest that is enough, else the biggest; one that can't attack any more this turn before one that can
+        // the smallest that is enough, else the biggest; one that makes no mana first, then one that can't attack any more this turn
+        let idle = |m: &Perm| m.blank || self.def(m.card).r.mana.is_empty() || m.sick && m.kw & HASTE == 0;
         let home = |m: &Perm| !(self.active == p && self.attack_ahead() && self.can_attack(m));
-        self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0 && !m.tapped && m.p > 0).map(|m| (m.p.min(g), home(m), -m.p, m.id)).max().filter(|m| m.0 > 0).map(|m| (m.3, m.0))
+        self.bf.iter().filter(|m| m.ctrl == p && m.types & CREATURE != 0 && !m.tapped && m.p > 0).map(|m| (m.p.min(g), idle(m), home(m), -m.p, m.id)).max().filter(|m| m.0 > 0).map(|m| (m.4, m.0))
     }
     /// ... for a spell that is cast for this.
     pub(super) fn harmony(&mut self, p: u8, card: CardId, x: i32, cost: &Cost) -> Option<u32> {
         let k = self.def(card).r.harmonize?;
         let (id, n) = self.harmonizer(p, k.g as i32 + k.x as i32 * x)?;
         if !self.is_human(p) || cost.g > 0 && n == 0 { return Some(id) }
-        let of = |g: &Game| (0..g.bf.len()).filter(|&i| { let m = &g.bf[i]; m.ctrl == p && m.types & CREATURE != 0 && !m.tapped && m.p >= n }).collect::<Vec<_>>();
+        // (not one whose mana the rest of the cost needs)
+        let v = self.card_view(card, p);
+        let of = |g: &Game| (0..g.bf.len()).filter(|&i| { let m = &g.bf[i]; m.ctrl == p && m.types & CREATURE != 0 && !m.tapped && m.p >= n && (m.id == id || g.can_pay(p, cost, Some(&v), m.id)) }).collect::<Vec<_>>();
         self.choose_perm(p, "Harmonize: tap which creature?", Some(card), false, of, |g| g.idx(id)).map(|i| self.bf[i].id)
     }
     /// What can't pay for this spell, because it is used for it otherwise.

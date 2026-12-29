@@ -325,6 +325,22 @@ fn a_person_with_one_card_drawn_and_a_sylvan_library() {
     assert_eq!((t.life(0), t.0.pl[0].hand.len()), (36, 1), "{:?}", t.0.log);
 }
 #[test]
+fn harmonize_leaves_the_creature_whose_mana_is_needed() {
+    let mut t = table();
+    let (b, e) = (on(&mut t, 0, "Grizzly Bears"), on(&mut t, 0, "Llanowar Elves"));
+    let i = t.0.idx(b).unwrap();
+    t.0.bf[i].tapped = true;
+    let c = on(&mut t, 0, "Craw Wurm");
+    lands(&mut t, 0, "Forest", 3);
+    bury(&mut t, 0, &["Nature's Rhythm"]);
+    // {X}{G}{G}{G}{G} with X = 1: three Forests and the Elves, so only the Wurm can be tapped for it
+    t.0.human = Some(Box::new(crate::human::Human::new(0, vec![])));
+    assert!(can_cast(&t, 0, From::Gy(0), 1));
+    t.0.act(0, Action::Cast(From::Gy(0), 1));
+    assert!(perm(&t, c).tapped && perm(&t, e).tapped, "{:?}", t.0.log);
+    assert!(!matches!(&t.0.human.as_ref().unwrap().ask, Some(Ask::Pick { title, .. }) if title.starts_with("Harmonize")));
+}
+#[test]
 fn the_question_of_the_remora_can_be_read() {
     let t = table();
     let fx: Vec<Fx> = serde_json::from_str(r#"[{"do": "unless_pays", "cost": "{4}", "fx": [{"do": "draw"}]}]"#).unwrap();
