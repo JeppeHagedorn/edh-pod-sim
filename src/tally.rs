@@ -128,6 +128,23 @@ impl Game {
         let good = of.iter().filter(|x| burden(x.0) == mine).map(|x| x.0).min_by_key(|&k| rank(k));
         good.or_else(|| if up_to { None } else { of.iter().map(|x| x.0).max_by_key(|&k| rank(k)) })
     }
+    /// Proliferate, for the kinds that game.rs doesn't look at itself: one more wherever that serves p. A counter without a meaning in the rules means what the
+    /// cards on the table say about it: on an opponent's permanent it is p's if a card of p's speaks of it (slime, bounty), on p's own likewise.
+    pub(super) fn proliferate_marks(&mut self, p: u8) {
+        if self.bf.iter().all(|m| m.marks.is_empty() && m.shields == 0 && m.age == 0 && m.cells == 0) { return }
+        let mut to = vec![];
+        for (i, m) in self.bf.iter().enumerate() {
+            for (k, _) in self.kinds_on(m) {
+                if matches!(k.0, "+1/+1" | "-1/-1" | "stun" | "finality") || keyword_bits(k.0) != 0 || k == self.own_kind(m) { continue }
+                let words = format!("{} counter", k.0);
+                let speaks = |o: &Perm| !o.blank && self.def(o.card).text.contains(&words);
+                let by = |mine: bool| self.bf.iter().any(|o| o.id != m.id && (o.ctrl == p) == mine && speaks(o));
+                let good = if burden(k) { m.ctrl != p } else if k.0 == "shield" { m.ctrl == p } else if m.ctrl == p { speaks(m) || by(true) || !by(false) } else { !speaks(m) && by(true) };
+                if good { to.push((i, k)) }
+            }
+        }
+        for (i, k) in to { self.put_kind(i, k, 1, p) }
+    }
     // ---- costs
     /// Permanents of p that this cost can take a counter from, those first that lose least by it.
     fn unmarkable(&self, p: u8, u: &Unmark, id: u32) -> Vec<u32> {
@@ -151,9 +168,9 @@ impl Game {
                 let all: i32 = self.unmarkable(p, u, v.id).into_iter().filter_map(|id| self.idx(id)).map(|i| { let m = &self.bf[i]; match u.kind { Some(k) => self.kind_on(m, k), None => self.kinds_on(m).iter().map(|x| x.1).sum() } }).sum();
                 all >= self.num(&u.n, &self.ctx(p, *v))
             })
-            && a.also.as_ref().is_none_or(|b| self.can_meet(p, b, v))
+            && a.also.as_ref().is_none_or(|b| self.can_meet(p, b, v) && self.set_apart(p, a, v, x).is_some())
     }
-    pub(super) fn pay_tally(&mut self, p: u8, a: &Act, v: View, c: &mut Ctx) {
+    pub(super) fn pay_tally(&mut self, p: u8, a: &Act, v: View, x: i32, c: &mut Ctx) {
         if let Some(u) = &a.unmark {
             for _ in 0..self.num(&u.n, c) {
                 let i = self.choose_perm(p, "Remove a counter from which #?", Some(v.card), false, |g| g.unmarkable(p, u, v.id).into_iter().filter_map(|id| g.idx(id)).collect(), |g| g.unmarkable(p, u, v.id).first().and_then(|&id| g.idx(id)));
@@ -165,15 +182,110 @@ impl Game {
         if a.wither > 0 { if let Some(i) = self.idx(v.id) { self.put_minus(i, a.wither, p) } }
         if a.mill > 0 { self.mill(p, a.mill) }
         if a.blight > 0 { self.blight(p, a.blight) }
-        if let Some(b) = &a.also { self.meet(p, b, v, c); }
+        if let Some(b) = &a.also {
+            // (two permanents: what the other part needs isn't for this one)
+            let kept: Vec<u32> = match &a.sac_f {
+                Some(_) if x > 0 => vec![x as u32],
+                Some(f) => { let of = self.price_fodder(p, a, f, v.id); if of.len() as i32 > self.num(&f.n, c) { vec![] } else { of } }
+                None => vec![],
+            };
+            self.meet_but(p, b, v, c, &kept);
+        }
     }
     pub(super) fn mill(&mut self, p: u8, n: i32) { for _ in 0..n { if let Some(k) = self.pop_top(p) { say!(self, "    mills {}", self.def(k).name); self.to_gy(p, k) } } }
-    /// What p would sacrifice for a price without being asked: never what the mana for it comes from.
+    /// Which permanents the parts of this price need, so that its mana doesn't come from them: what is to be sacrificed isn't sacrificed for mana
+    /// (it may be tapped for mana first), what is to be tapped isn't tapped. None: there aren't enough of them, or one would have to do for two.
+    pub(super) fn set_apart(&self, p: u8, a: &Act, v: &View, x: i32) -> Option<Vec<(u32, bool)>> {
+        let also = a.also.as_ref().and_then(|b| b.sac_f.as_ref().map(|f| (b, f)));
+        if a.sac_many.is_none() && a.tap_f.is_none() && also.is_none() && a.sac_f.is_none() { return Some(vec![]) }
+        let n = |f: &FNum| self.num(&f.n, &self.ctx(p, *v)).max(0) as usize;
+        let burns = |id: u32| self.idx(id).is_some_and(|i| self.bf[i].gilded || self.burns(i));
+        let mut out: Vec<(u32, bool)> = vec![];
+        let mut take = |mut of: Vec<u32>, n: usize, later: &[u32]| -> bool {
+            of.retain(|k| out.iter().all(|o| o.0 != *k));
+            of.sort_by_key(|k| (later.contains(k), burns(*k)));
+            out.extend(of.iter().take(n).map(|&k| (k, false)));
+            of.len() >= n
+        };
+        // (X can be what is sacrificed)
+        let chosen = a.sac_f.is_some() && a.sac_many.is_none() && !a.cost.ex && x > 0;
+        let first: Vec<u32> = match &a.sac_f { Some(_) if chosen => vec![x as u32], Some(f) => self.price_fodder(p, a, f, v.id), None => vec![] };
+        if let Some((b, f)) = also { if !take(self.price_fodder(p, b, f, v.id), n(f), &first) { return None } }
+        if let Some(f) = &a.sac_f { if !take(first, if chosen { 1 } else { n(f) }, &[]) { return None } }
+        if let Some(f) = &a.sac_many { if !take(self.many(p, f, v.id), x.max(0) as usize, &[]) { return None } }
+        if let Some(f) = &a.tap_f {
+            let of = self.tappers(p, f, v.id);
+            if of.len() < n(f) { return None }
+            out.extend(of.into_iter().take(n(f)).map(|k| (k, true)));
+        }
+        Some(out)
+    }
+    /// Does permanent i give mana only once?
+    fn burns(&self, i: usize) -> bool { let m = &self.bf[i]; self.def(m.card).r.mana.iter().any(|a| a.sac || a.charge < 0 && m.charge <= 1) }
+    /// What the additional cost of a spell needs (`set_apart`).
+    pub(super) fn priced(&self, p: u8, card: CardId, from: From, x: i32) -> Option<Vec<(u32, bool)>> {
+        let r = &self.def(card).r;
+        match &r.price { Some(a) if !(r.or_kick && x == 1) => self.set_apart(p, a, &View { id: 0, ..self.view_from(card, p, from) }, 0), _ => Some(vec![]) }
+    }
+    /// What f says with these permanents set apart; false if there aren't enough.
+    pub(super) fn saving_for(&self, of: Option<Vec<(u32, bool)>>, f: impl FnOnce() -> bool) -> bool {
+        let Some(of) = of else { return false };
+        if of.is_empty() { return f() }
+        let was = self.apart.replace(of);
+        let r = f();
+        self.apart.replace(was);
+        r
+    }
+    /// The cards that a spell cast from here asks for as well: never itself. `hand`: how many others there are.
+    pub(super) fn hand_meets(&self, p: u8, a: &Act, from: From, hand: i32) -> bool {
+        let own = |k: usize| from == From::Hand(k);
+        hand >= a.discard + a.pitch.is_some() as i32
+            && a.pitch.as_ref().is_none_or(|f| self.pl[p as usize].hand.iter().enumerate().any(|(k, &c)| !own(k) && self.fits(f, &self.card_view(c, p), p, 0)))
+            && a.gy_exile.as_ref().is_none_or(|f| match from {
+                From::Gy(g) => { let q = &self.pl[p as usize].gy; (0..q.len()).filter(|&k| k != g && self.burns_for(p, f, q[k], NO_CARD)).count() as i32 >= self.num(&f.n, &self.ctx(p, self.view_from(q[g], p, from))) }
+                _ => true,
+            })
+    }
+    // ---- mana
+    /// May mana of this ability pay for that (`Game::sources`)?
+    pub(super) fn serves(&self, a: &ManaAb, spell: Option<&View>, p: u8) -> bool {
+        a.only.as_ref().is_none_or(|f| a.any_abil && spell.is_none_or(|v| v.id != 0) || spell.is_some_and(|v| (v.id == 0 || a.abil) && self.fits(f, v, p, 0)))
+    }
+    /// What an ability that another permanent gives to i makes (for the pilot; what is only for something doesn't count).
+    pub(crate) fn lent_mana(&self, i: usize) -> i32 {
+        let p = self.bf[i].ctrl;
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.lend_mana.as_ref().map(|l| (m.id, l)))
+            .filter(|(id, l)| l.1.only.is_none() && self.fits_at(&l.0, i, p, *id)).map(|(_, l)| l.1.n).max().unwrap_or(0)
+    }
+    /// Life that is paid for mana has to be there, for all of it together. (Damage from a land is taken for the same: nobody dies of his own land.)
+    pub(super) fn outlives(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
+        let life = self.pl[p as usize].life;
+        if life > 12 || cost.h.0 & 64 == 0 && !self.bf.iter().any(|m| m.ctrl == p && !m.tapped && self.def(m.card).r.mana.iter().any(|a| a.life > 0)) { return true }
+        self.plan(p, cost, spell, skip, true).is_none_or(|x| x.life == 0 || x.life < life)
+    }
+    /// What is left of mana that is only for something doesn't join the pool: `left` of it comes from what was tapped now.
+    pub(super) fn untie(&mut self, p: u8, pool: &mut [i32; 6], left: Vec<Tied>, spell: Option<&View>) {
+        let mut out: Vec<Tied> = vec![];
+        for (c, n, a) in left {
+            let n = n.min(pool[c as usize]);
+            pool[c as usize] -= n;
+            if n > 0 { out.push((c, n, a)) }
+        }
+        for (c, n, a) in std::mem::take(&mut self.pl[p as usize].tied) {
+            if !self.serves(a, spell, p) { out.push((c, n, a)); continue }
+            // (it went first)
+            let n = (pool[c as usize] - self.pl[p as usize].pool[c as usize]).clamp(0, n);
+            pool[c as usize] -= n;
+            if n > 0 { out.push((c, n, a)) }
+        }
+        self.pl[p as usize].tied = out;
+    }
+    // ---- costs, again
+    /// What p would sacrifice for a price without being asked.
     fn price_fodder(&self, p: u8, a: &Act, f: &FNum, id: u32) -> Vec<u32> {
         let mut v = self.fodder_of(p, a, f, id);
         // ("sacrifice a creature", in what follows as it dies or enters: itself as well, but last)
         if let Some(i) = self.idx(id) { if self.bf[i].ctrl == p && self.fits_at(&f.f, i, p, id) && self.sacrificable(i) && !f.f.0.iter().any(|f| f.other) { v.push(id) } }
-        if a.cost.mv() > 0 { v.retain(|&k| self.idx(k).is_some_and(|i| !self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac))) }
         v
     }
     /// Can p pay all of this now? The source is v: "sacrifice this", "exile this card from your graveyard", counters from it.
@@ -186,13 +298,18 @@ impl Game {
             && (!a.sac || own(&|i| self.sacrificable(i))) && (!a.bounce || own(&|_| true)) && (!a.tap || own(&|i| !self.bf[i].tapped))
             && (a.charge == 0 || own(&|i| self.bf[i].charge >= a.charge)) && (a.minus == 0 || own(&|i| -self.bf[i].counters >= a.minus))
             && (!a.exile_self || i.is_some() || v.real != NO_CARD && self.pl[v.owner as usize].gy.contains(&v.real))
-            && a.sac_f.as_ref().is_none_or(|f| self.price_fodder(p, a, f, v.id).len() as i32 >= self.num(&f.n, &self.ctx(p, *v)))
-            && self.can_pay(p, &self.act_cost(p, a, *v, 0), None, 0)
+            && self.saving_for(self.set_apart(p, a, v, 0), || self.can_pay(p, &self.act_cost(p, a, *v, 0), None, 0))
     }
     /// Pays it (`can_meet` says whether it can be). What was sacrificed is "it".
-    pub(crate) fn meet(&mut self, p: u8, a: &Act, v: View, c: &mut Ctx) -> bool {
+    pub(crate) fn meet(&mut self, p: u8, a: &Act, v: View, c: &mut Ctx) -> bool { self.meet_but(p, a, v, c, &[]) }
+    /// The same without sacrificing any of `kept`.
+    fn meet_but(&mut self, p: u8, a: &Act, v: View, c: &mut Ctx, kept: &[u32]) -> bool {
         let cost = self.act_cost(p, a, v, 0);
-        if cost.mv() > 0 || cost.e > 0 { self.pay(p, &cost, None, 0); }
+        if cost.mv() > 0 || cost.e > 0 {
+            *self.apart.borrow_mut() = self.set_apart(p, a, &v, 0).unwrap_or_default();
+            self.pay(p, &cost, None, 0);
+            self.apart.borrow_mut().clear();
+        }
         if let Some(i) = self.idx(v.id) {
             let m = &mut self.bf[i];
             m.tapped |= a.tap; m.charge -= a.charge; m.counters += a.minus; m.counters -= a.plus;
@@ -201,7 +318,7 @@ impl Game {
         if a.draw > 0 { self.draw(p, a.draw) }
         if let Some(f) = &a.sac_f {
             let n = self.num(&f.n, c).max(0) as usize;
-            let of = |g: &Game| g.price_fodder(p, a, f, v.id);
+            let of = |g: &Game| { let mut v = g.price_fodder(p, a, f, v.id); v.retain(|k| !kept.contains(k)); v };
             let title = if a.sac_bounce { "Return which # to hand?" } else if a.sac_exile { "Exile which #?" } else { "Sacrifice which #?" };
             let ids = self.choose_perms(p, title, Some(v.card), of, n, n, |g| of(g).into_iter().take(n).collect());
             for &id in &ids { if let Some(i) = self.idx(id) { c.it = self.view(i); say!(self, "    {} {}", if a.sac_bounce { "returns" } else if a.sac_exile { "exiles" } else { "sacrifices" }, self.def(self.bf[i].card).name) } }
@@ -296,12 +413,16 @@ impl Game {
         self.leave_together(&ids, How::Sacrifice);
         ids.len() as i32 * n
     }
+    /// Is it such a land, and a card that can come back?
+    pub(super) fn uproots(&self, m: &Perm, card: CardId) -> bool { m.rooted.is_some_and(|q| self.pl[q as usize].alive) && !self.def(card).token && !m.copy && !m.myriad && !self.is_commander(m) }
     /// A land that was made a creature for good comes back when it dies or is exiled.
     pub(super) fn comes_back(&mut self, m: &Perm, card: CardId, how: How) -> bool {
-        if !m.rooted || self.def(card).token || m.copy || m.myriad || self.is_commander(m) || !matches!(how, How::Destroy | How::Sacrifice | How::Exile) { return false }
+        let Some(by) = m.rooted.filter(|_| self.uproots(m, card)) else { return false };
+        // (a flicker returns it itself, before the trigger could)
+        if !matches!(how, How::Destroy | How::Sacrifice | How::Exile | How::ExileUntil) || how == How::Exile && self.flicked { return false }
         say!(self, "    {} returns", self.def(card).name);
-        self.place = Some(if how == How::Exile { Place::Exile } else { Place::Graveyard });
-        self.enter(card, m.owner, m.ctrl, 0, true, false, None);
+        self.place = Some(if matches!(how, How::Exile | How::ExileUntil) { Place::Exile } else { Place::Graveyard });
+        self.enter(card, m.owner, by, 0, true, false, None);
         self.refresh();
         true
     }
@@ -421,7 +542,7 @@ impl Game {
                 let lands = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & LAND != 0 && g.targetable(i, me)).collect::<Vec<_>>();
                 let mut few: Vec<(bool, i32, i32, u32)> = lands(self).into_iter().map(|i| { let m = &self.bf[i]; let d = self.def(m.card);
                     // (one that is a creature already, or the plainest land)
-                    (!m.rooted, d.r.act.len() as i32 + d.r.mana.iter().map(|a| a.n + (a.c.len() as i32 - 1).min(3)).sum::<i32>(), m.p, m.id) }).collect();
+                    (m.rooted.is_none(), d.r.act.len() as i32 + d.r.mana.iter().map(|a| a.n + (a.c.len() as i32 - 1).min(3)).sum::<i32>(), m.p, m.id) }).collect();
                 few.sort();
                 let mut v: Vec<u32> = few.iter().take(1).map(|x| x.3).collect();
                 v.extend(few.iter().filter(|x| x.0 && self.idx(x.3).is_some_and(|i| !self.bf[i].tapped)).take(1).map(|x| x.3));
@@ -430,7 +551,8 @@ impl Game {
                 let all = self.or_all(me, v, |i| lands(self).contains(&i));
                 if all.is_empty() { self.pl[me as usize].no_target = true; return }
                 let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(all[k]) {
-                    if !g.bf[i].rooted { g.bf[i].shapes.push(blocks::Shape { types: CREATURE, kw: HASTE, pt: Some([0, 0]), lasting: true, ..Default::default() }); g.bf[i].rooted = true }
+                    if g.bf[i].rooted.is_none() { g.bf[i].shapes.push(blocks::Shape { types: CREATURE, kw: HASTE, pt: Some([0, 0]), lasting: true, ..Default::default() }); }
+                    g.bf[i].rooted = Some(me);
                     g.add_counters(i, n);
                     g.refresh();
                 };

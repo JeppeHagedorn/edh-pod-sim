@@ -1450,6 +1450,130 @@
    "cost": "{3}",
    "type": "Artifact",
    "text": "{2}, {T}: Add one mana of any color."
+  },
+  "Annihilating Glare": {
+   "cost": "{B}",
+   "type": "Sorcery",
+   "text": "As an additional cost to cast this spell, pay {4} or sacrifice an artifact or creature.\nDestroy target creature or planeswalker."
+  },
+  "Grim Hireling": {
+   "cost": "{3}{B}",
+   "type": "Creature — Tiefling Rogue",
+   "power": "3",
+   "toughness": "2",
+   "text": "Whenever one or more creatures you control deal combat damage to a player, create two Treasure tokens.\n{B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn. Activate only as a sorcery."
+  },
+  "Ruthless Technomancer": {
+   "cost": "{3}{B}",
+   "type": "Creature — Human Wizard",
+   "power": "2",
+   "toughness": "4",
+   "text": "When Ruthless Technomancer enters, you may sacrifice another creature you control. If you do, create a number of Treasure tokens equal to that creature's power.\n{2}{B}, Sacrifice X artifacts: Return target creature card with power X or less from your graveyard to the battlefield. X can't be 0."
+  },
+  "Lightning Axe": {
+   "cost": "{R}",
+   "type": "Instant",
+   "text": "As an additional cost to cast this spell, discard a card or pay {5}.\nLightning Axe deals 5 damage to target creature."
+  },
+  "Surge of Strength": {
+   "cost": "{R}{G}",
+   "type": "Instant",
+   "text": "As an additional cost to cast this spell, discard a red or green card.\nTarget creature gains trample and gets +X/+0 until end of turn, where X is that creature's mana value."
+  },
+  "Overgrown Tomb": {
+   "cost": "",
+   "type": "Land — Swamp Forest",
+   "text": "({T}: Add {B} or {G}.)\nAs Overgrown Tomb enters, you may pay 2 life. If you don't, it enters tapped."
+  },
+  "Jarad, Golgari Lich Lord": {
+   "cost": "{B}{B}{G}{G}",
+   "type": "Legendary Creature — Zombie Elf",
+   "power": "2",
+   "toughness": "2",
+   "text": "Jarad, Golgari Lich Lord gets +1/+1 for each creature card in your graveyard.\n{1}{B}{G}, Sacrifice another creature: Each opponent loses life equal to the sacrificed creature's power.\nSacrifice a Swamp and a Forest: Return Jarad from your graveyard to your hand."
+  },
+  "Ancient Tomb": {
+   "cost": "",
+   "type": "Land",
+   "text": "{T}: Add {C}{C}. Ancient Tomb deals 2 damage to you."
+  },
+  "Boseiju, Who Shelters All": {
+   "cost": "",
+   "type": "Legendary Land",
+   "text": "Boseiju, Who Shelters All enters tapped.\n{T}, Pay 2 life: Add {C}. If that mana is spent on an instant or sorcery spell, that spell can't be countered."
+  },
+  "Hall of the Bandit Lord": {
+   "cost": "",
+   "type": "Legendary Land",
+   "text": "Hall of the Bandit Lord enters tapped.\n{T}, Pay 3 life: Add {C}. If that mana is spent on a creature spell, it gains haste."
+  },
+  "Tarnished Citadel": {
+   "cost": "",
+   "type": "Land",
+   "text": "{T}: Add {C}.\n{T}: Add one mana of any color. Tarnished Citadel deals 3 damage to you."
+  },
+  "Shock": {
+   "cost": "{R}",
+   "type": "Instant",
+   "text": "Shock deals 2 damage to any target."
+  },
+  "Crystal Quarry": {
+   "cost": "",
+   "type": "Land",
+   "text": "{T}: Add {C}.\n{5}, {T}: Add {W}{U}{B}{R}{G}."
+  },
+  "Crystal Vein": {
+   "cost": "",
+   "type": "Land",
+   "text": "{T}: Add {C}.\n{T}, Sacrifice Crystal Vein: Add {C}{C}."
+  },
+  "Survivors' Encampment": {
+   "cost": "",
+   "type": "Land — Desert",
+   "text": "{T}: Add {C}.\n{T}, Tap an untapped creature you control: Add one mana of any color."
+  },
+  "Peat Bog": {
+   "cost": "",
+   "type": "Land",
+   "text": "Peat Bog enters tapped with two depletion counters on it.\n{T}, Remove a depletion counter from Peat Bog: Add {B}{B}. If there are no depletion counters on Peat Bog, sacrifice it."
+  },
+  "Weirding Wood": {
+   "cost": "{2}{G}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant land\nWhen Weirding Wood enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nEnchanted land has \"{T}: Add two mana of any one color.\""
+  },
+  "Colossal Dreadmaw": {
+   "cost": "{4}{G}{G}",
+   "type": "Creature — Dinosaur",
+   "power": "6",
+   "toughness": "6",
+   "text": "Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)"
+  },
+  "Twitching Doll": {
+   "cost": "{1}{G}",
+   "type": "Artifact Creature — Spider Toy",
+   "power": "2",
+   "toughness": "2",
+   "text": "{T}: Add one mana of any color. Put a nest counter on Twitching Doll.\n{T}, Sacrifice Twitching Doll: Create a 2/2 green Spider creature token with reach for each counter on Twitching Doll. Activate only as a sorcery."
+  },
+  "Badgermole": {
+   "cost": "{4}{G}",
+   "type": "Creature — Badger Mole",
+   "power": "4",
+   "toughness": "4",
+   "text": "When this creature enters, earthbend 2. (Target land you control becomes a 0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)\nCreatures you control with +1/+1 counters on them have trample."
+  },
+  "Banisher Priest": {
+   "cost": "{1}{W}{W}",
+   "type": "Creature — Human Cleric",
+   "power": "2",
+   "toughness": "2",
+   "text": "When Banisher Priest enters, exile target creature an opponent controls until Banisher Priest leaves the battlefield. (That creature returns under its owner's control.)"
+  },
+  "Primal Amulet": {
+   "cost": "{4}",
+   "type": "Artifact",
+   "text": "Instant and sorcery spells you cast cost {1} less to cast.\nWhenever you cast an instant or sorcery spell, put a charge counter on Primal Amulet. Then if there are four or more charge counters on it, you may remove those counters and transform it."
   }
  },
  "tokens": {
@@ -1895,6 +2019,36 @@
      "c": "C",
      "only": "artifact",
      "any_abil": true
+    }
+   ]
+  },
+  "Spider 2/2": {
+   "type": "Creature — Spider",
+   "pt": [
+    2,
+    2
+   ],
+   "colors": "G",
+   "kw": "reach"
+  },
+  "Primal Wellspring": {
+   "type": "Land",
+   "cost": "{4}",
+   "trig": [
+    {
+     "on": "mana_spent",
+     "f": "instant | sorcery",
+     "do": [
+      {
+       "do": "copy_spell"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "any"
     }
    ]
   }
@@ -7190,6 +7344,424 @@
      "toll": 2
     }
    ]
+  },
+  "Annihilating Glare": {
+   "needs": "#creature | planeswalker >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "creature | planeswalker"
+    }
+   ],
+   "kicker": "{4}",
+   "or_kick": true,
+   "price": {
+    "sac_f": {
+     "f": "creature | artifact"
+    }
+   }
+  },
+  "Grim Hireling": {
+   "trig": [
+    {
+     "on": "hit_any",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Treasure",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{B}",
+     "sac_many": "Treasure you",
+     "sorcery": true,
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "pump",
+         "p": "-1 * x",
+         "t": "-1 * x",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Ruthless Technomancer": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "#creature other you >= 1",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "track",
+         "to": "left",
+         "fx": [
+          {
+           "do": "sacrifice",
+           "f": "creature other you",
+           "who": "you"
+          }
+         ]
+        },
+        {
+         "do": "token",
+         "name": "Treasure",
+         "n": "movedpower#any"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{2}{B}",
+     "some_x": true,
+     "sac_many": "artifact you",
+     "if": "gy#creature >= 1",
+     "do": [
+      {
+       "do": "raise",
+       "f": "creature power<={x}",
+       "to": "battlefield"
+      }
+     ]
+    }
+   ]
+  },
+  "Lightning Axe": {
+   "needs": "#creature >= 1",
+   "spell": [
+    {
+     "do": "damage",
+     "n": 5,
+     "to": "creature"
+    }
+   ],
+   "kicker": "{5}",
+   "or_kick": true,
+   "price": {
+    "discard": 1
+   }
+  },
+  "Surge of Strength": {
+   "needs": "#creature >= 1",
+   "spell": [
+    {
+     "do": "aim_trick",
+     "f": "creature",
+     "fx": [
+      {
+       "do": "pump",
+       "p": "it.mv",
+       "kw": "trample",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "price": {
+    "pitch": "green | red"
+   },
+   "trick": true
+  },
+  "Overgrown Tomb": {
+   "pay_untapped": 2,
+   "mana": [
+    {
+     "n": 1,
+     "c": "BG"
+    }
+   ]
+  },
+  "Jarad, Golgari Lich Lord": {
+   "act": [
+    {
+     "sac_f": {
+      "f": "creature other"
+     },
+     "cost": "{1}{B}{G}",
+     "do": [
+      {
+       "do": "lose_life",
+       "n": "it.power",
+       "who": "opps"
+      }
+     ]
+    },
+    {
+     "sac_f": {
+      "f": "Swamp"
+     },
+     "also": {
+      "sac_f": {
+       "f": "Forest you"
+      }
+     },
+     "zone": "graveyard",
+     "do": [
+      {
+       "do": "regrow_self"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "p": "gy#creature",
+     "t": "gy#creature"
+    }
+   ]
+  },
+  "Ancient Tomb": {
+   "mana": [
+    {
+     "n": 2,
+     "c": "C",
+     "life": 2
+    }
+   ]
+  },
+  "Boseiju, Who Shelters All": {
+   "tapped": true,
+   "mana": [
+    {
+     "n": 1,
+     "c": "C",
+     "life": 2,
+     "sure": true,
+     "sure_f": "instant | sorcery"
+    }
+   ]
+  },
+  "Hall of the Bandit Lord": {
+   "tapped": true,
+   "mana": [
+    {
+     "n": 1,
+     "c": "C",
+     "life": 3,
+     "haste": "creature"
+    }
+   ]
+  },
+  "Tarnished Citadel": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "C"
+    },
+    {
+     "n": 1,
+     "c": "any",
+     "life": 3
+    }
+   ]
+  },
+  "Shock": {
+   "spell": [
+    {
+     "do": "damage",
+     "n": 2,
+     "to": "any_target"
+    }
+   ]
+  },
+  "Crystal Quarry": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "C"
+    },
+    {
+     "n": 5,
+     "c": "WUBRG",
+     "each": true,
+     "toll": 5
+    }
+   ]
+  },
+  "Crystal Vein": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "C"
+    },
+    {
+     "n": 2,
+     "c": "C",
+     "sac": true
+    }
+   ]
+  },
+  "Survivors' Encampment": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "C"
+    },
+    {
+     "n": 1,
+     "c": "any",
+     "taps_creature": true
+    }
+   ]
+  },
+  "Peat Bog": {
+   "tapped": true,
+   "charges": 2,
+   "mana": [
+    {
+     "n": 2,
+     "c": "B",
+     "charge": -1
+    }
+   ]
+  },
+  "Weirding Wood": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Clue"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "land",
+    "land": true,
+    "helps": true,
+    "mine": true
+   },
+   "lend_mana": [
+    "bearer",
+    {
+     "n": 2,
+     "c": "any",
+     "same": true
+    }
+   ],
+   "play": "always on a land of its own"
+  },
+  "Colossal Dreadmaw": {},
+  "Twitching Doll": {
+   "act": [
+    {
+     "tap": true,
+     "sac": true,
+     "sorcery": true,
+     "do": [
+      {
+       "do": "token",
+       "name": "Spider 2/2",
+       "n": "src.marks"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "any",
+     "charge": 1
+    }
+   ]
+  },
+  "Badgermole": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "earthbend",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature you grown",
+     "kw": "trample"
+    }
+   ]
+  },
+  "Banisher Priest": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "remove",
+       "how": "exile_until",
+       "to": "creature opp"
+      }
+     ]
+    }
+   ]
+  },
+  "Primal Amulet": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "instant you | sorcery you",
+     "do": [
+      {
+       "do": "charge"
+      },
+      {
+       "do": "if",
+       "c": "#this mark:charge>=4 >= 1",
+       "then": [
+        {
+         "do": "may",
+         "fx": [
+          {
+           "do": "uncount",
+           "kind": "charge",
+           "all": true
+          },
+          {
+           "do": "if",
+           "c": "amount >= 1",
+           "then": [
+            {
+             "do": "turn_into",
+             "name": "Primal Wellspring"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "less": {
+    "f": "instant | sorcery",
+    "n": 1
+   }
   }
  },
  "deck": {
@@ -7224,6 +7796,8 @@
    "Young Wolf": 1,
    "Wrath of God": 1,
    "Lightning Greaves": 1,
+   "Karn's Bastion": 1,
+   "Cloudshift": 1,
    "Vivid Grove": 1,
    "Legion's Landing": 1,
    "Mulldrifter": 1,
@@ -7460,7 +8034,29 @@
    "Brawn, Amadeus Cho": 1,
    "Chrome Host Seedshark": 1,
    "Vengeful Villagers": 1,
-   "Celestial Prism": 1
+   "Celestial Prism": 1,
+   "Annihilating Glare": 1,
+   "Grim Hireling": 1,
+   "Ruthless Technomancer": 1,
+   "Lightning Axe": 1,
+   "Surge of Strength": 1,
+   "Overgrown Tomb": 1,
+   "Jarad, Golgari Lich Lord": 1,
+   "Ancient Tomb": 1,
+   "Boseiju, Who Shelters All": 1,
+   "Hall of the Bandit Lord": 1,
+   "Tarnished Citadel": 1,
+   "Shock": 1,
+   "Crystal Quarry": 1,
+   "Crystal Vein": 1,
+   "Survivors' Encampment": 1,
+   "Peat Bog": 1,
+   "Weirding Wood": 1,
+   "Colossal Dreadmaw": 1,
+   "Twitching Doll": 1,
+   "Badgermole": 1,
+   "Banisher Priest": 1,
+   "Primal Amulet": 1
   }
  }
 }

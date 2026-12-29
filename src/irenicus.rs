@@ -489,7 +489,7 @@ impl Game {
                     let (card, owner) = (g.bf[i].real(), g.bf[i].owner);
                     // the source left already: nothing is exiled
                     let Some(s) = g.idx(src) else { return };
-                    let gone = g.def(card).token || g.bf[i].copy || g.bf[i].myriad || g.is_commander(&g.bf[i]);
+                    let gone = g.uproots(&g.bf[i], card) || g.def(card).token || g.bf[i].copy || g.bf[i].myriad || g.is_commander(&g.bf[i]);
                     say!(g, "    Exile {} ({})", g.def(card).name, g.name(owner));
                     if gone { return g.leave(i, How::Exile) }
                     g.bf[s].hostage = Some((card, owner, me));

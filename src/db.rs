@@ -4090,6 +4090,8 @@ pub struct Any {
     pub moves: bool,
     // --- tally (something asks which counters a permanent had, or abilities cost less)
     pub tally: bool,
+    /// (something gives others a mana ability)
+    pub lends: bool,
     // --- events (one of the rules of src/events.rs that has to be looked for: none yet)
     pub events: bool,
     // --- lasting (one of the rules of src/lasting.rs that has to be looked for: none yet)
@@ -4167,6 +4169,7 @@ impl std::ops::BitOrAssign for Any {
         self.sets |= o.sets;
         self.moves |= o.moves;
         self.tally |= o.tally;
+        self.lends |= o.lends;
         self.events |= o.events;
         self.lasting |= o.lasting;
         self.permits |= o.permits;
@@ -4222,6 +4225,7 @@ impl Any {
             moves: c.looks_back,
             // --- tally
             tally: c.tallies,
+            lends: c.r.lend_mana.is_some(),
             // --- events
             events: false,
             // --- lasting
@@ -4623,6 +4627,8 @@ impl Db {
         }
         e += r.act.iter().filter(|a| !a.sac && !a.fights() && a.zone == Zone::Battlefield).count() as f32;
         if let Some(l) = &r.less { e += 1.5 * if let Num::Lit(n) = l.n { n as f32 } else { 1.0 } }
+        // --- tally (abilities that cost less, as spells)
+        if let Some(l) = &r.thrift { e += 1.5 * if let Num::Lit(n) = l.n { n as f32 } else { 1.0 } }
         if r.enter_with.is_some() || r.cast_top.is_some() || r.from_top.is_some() { e += 1.5 }
         // an anthem pays for what isn't on the battlefield yet
         e += r.stat.iter().filter(|s| s.f.is_some() && s.zone == Zone::Battlefield).count() as f32 * 2.0;

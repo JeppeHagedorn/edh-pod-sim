@@ -82,7 +82,7 @@ impl Game {
                     // --- xyris and ivy (each card of a merged permanent)
                     if !m.pile.is_empty() { back.extend(m.cards().into_iter().filter(|&c| !self.deck(m.owner).leads(c)).map(|c| (c, m.owner))); continue }
                     let real = m.real();
-                    if !self.def(real).token && !m.copy && !m.myriad && !self.is_commander(m) { back.push((real, m.owner)) }
+                    if !self.def(real).token && !m.copy && !m.myriad && !self.is_commander(m) && !self.uproots(m, real) { back.push((real, m.owner)) }
                 }
                 self.leave_together(&ids, How::ExileUntil);
                 match self.idx(c.src.id) {
@@ -193,7 +193,9 @@ impl Game {
             if self.def(card).token || m.copy || m.myriad || m.unearthed || self.def(card).types & PERMANENT == 0 { continue }
             back.push((card, m.owner, if under_you { by } else { m.owner }));
         }
+        self.flicked = !later;
         self.leave_together(ids, How::Exile);
+        self.flicked = false;
         // they are in exile, a commander in the command zone: take them back out
         back.retain(|&(card, owner, _)| {
             if self.call_out(owner, card) { return true }

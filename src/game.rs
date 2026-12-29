@@ -365,7 +365,7 @@ pub struct Perm {
     /// counters of other kinds (src/tally.rs: `kind_on`)
     pub marks: Vec<(crate::db::Counted, i32)>,
     /// a land that was made a creature for good: it comes back tapped when it dies or is exiled
-    pub rooted: bool,
+    pub rooted: Option<u8>,
     /// abilities that can be used only once have been (bits)
     pub worn_out: u64,
     // --- lasting
@@ -657,6 +657,8 @@ pub struct Player {
     // --- tally
     /// so much of the pool stays until the turn ends
     pub pool_keeps: [i32; 6],
+    /// mana left over that is only for something, besides `pool`
+    pub(crate) tied: Vec<Tied>,
     // --- events
     // --- permits
     // --- xyris and ivy
@@ -848,6 +850,10 @@ pub struct Game {
     pub aim: Option<u32>,
     /// the permanent about to be sacrificed as a cost: it can't also be sacrificed for mana
     keep: std::cell::Cell<u32>,
+    /// (tally) what other parts of the price that is being paid need: not to be sacrificed for mana, or (true) not to be tapped either
+    /// (tally) what is exiled now comes straight back
+    pub(crate) flicked: bool,
+    pub(crate) apart: std::cell::RefCell<Vec<(u32, bool)>>,
     /// what is cast now is paid for with a creature's mana for some spells only, if it can be
     pub(crate) lean: bool,
     // --- borg
@@ -1195,12 +1201,12 @@ pub(crate) struct Source {
     each: bool,
     /// one mana of these kinds has to be paid for it from elsewhere
     filter: Option<u8>,
-    /// what it can do instead, for `filter` mana: mask, n, filter
-    gate: Option<(u8, i32, u8, u8)>,
-    /// life it costs to use it for a colour
+    /// what it can do instead, for `filter` mana
+    gate: Option<Gate>,
+    /// life it costs to use it for a kind of mana that isn't in `soft`
     life: i32,
-    /// what it makes for energy instead: mask, n, energy
-    energy: Option<(u8, i32, i32)>,
+    /// what it makes instead for energy or another price
+    alt: Option<Other>,
     spent: i32,
     /// all of it one colour
     same: bool,
@@ -1210,18 +1216,53 @@ pub(crate) struct Source {
     /// what tapping the land adds: green mana, mana of any colour
     more: (i32, i32),
     // --- blocks
-    /// `energy` is a charge counter from it instead (2: it is used)
+    /// the price of `alt` is a charge counter from it (2: it is used)
     wear: u8,
     // --- tally
     /// how much mana `filter` asks for (0 stands for one), life for each opponent when it is used for a colour
     toll: u8,
     gift: i32,
+    /// what it makes without paying life or giving any away
+    soft: u8,
+    /// what using it does to it and to its controller
+    due: Due,
+    /// what is left over of its mana is for this only
+    tied: Option<&'static ManaAb>,
+}
+/// Another ability of a permanent that makes mana: used if the plain one won't do.
+#[derive(Clone, Copy)]
+struct Other { mask: u8, n: i32, each: bool, energy: i32, due: Due }
+/// An ability that costs mana (`filter`, `toll` as in `Source`).
+#[derive(Clone, Copy)]
+struct Gate { mask: u8, n: i32, filter: u8, toll: u8, each: bool, due: Due }
+/// What a mana ability costs or does besides its mana.
+#[derive(Clone, Copy, Default)]
+struct Due { sac: bool, drum: bool, minus: bool, charge: i32, gain: i32, mill: i32 }
+impl Due {
+    fn of(a: &ManaAb) -> Due { Due { sac: a.sac, drum: a.taps_creature, minus: a.minus, charge: a.charge, gain: a.gain, mill: a.mill } }
+    fn and(self, o: Due) -> Due { Due { sac: self.sac | o.sac, drum: self.drum | o.drum, minus: self.minus | o.minus, charge: self.charge + o.charge, gain: self.gain + o.gain, mill: self.mill + o.mill } }
+}
+/// Mana that is only for something: its colour, how much, for what (`only`).
+pub(crate) type Tied = (u8, i32, &'static ManaAb);
+fn spend_tied(t: &mut Vec<Tied>, c: usize, mut n: i32) {
+    for x in t.iter_mut().filter(|x| x.0 as usize == c) { let k = x.1.min(n); x.1 -= k; n -= k }
+    t.retain(|x| x.1 > 0);
 }
 impl Source {
+    /// One that makes this and costs nothing else.
+    fn plain(i: usize, mask: u8) -> Source {
+        Source { i, mask, n: 1, sac: false, creature: false, haste: false, keep: false, each: false, filter: None, gate: None, life: 0, alt: None, spent: 0, same: false, first: false, more: (0, 0), wear: 0, toll: 0, gift: 0, soft: 63, due: Due::default(), tied: None }
+    }
+    /// It is used in the other way. How it was used before comes back.
+    fn switch(&mut self, w: Other) -> Other {
+        let was = Other { mask: self.mask, n: self.n, each: self.each, energy: self.spent, due: self.due };
+        (self.mask, self.n, self.each, self.spent, self.due) = (w.mask, w.n, w.each, w.energy, w.due);
+        was
+    }
     /// Mana that has to be paid for its own.
     fn asks(&self) -> i32 { if self.filter.is_some() { self.toll.max(1) as i32 } else { 0 } }
     /// What it can make more than that if it is used for its `gate`.
-    fn gated(&self) -> i32 { self.gate.filter(|g| g.3 > 1).map_or(0, |g| (g.1 - g.3 as i32 - self.all()).max(0)) }
+    fn gated(&self) -> i32 { self.gate.filter(|g| g.toll > 1).map_or(0, |g| (g.n - g.toll as i32 - self.all()).max(0)) }
 }
 impl Source {
     fn all(&self) -> i32 { self.n + self.more.0 + self.more.1 }
@@ -1243,6 +1284,10 @@ pub(crate) struct Paid {
     // --- tally
     /// life that each opponent gains
     gave: i32,
+    /// what comes with the mana of those that `used` names, where it isn't what the card says
+    due: Vec<(usize, Due)>,
+    /// (part of `pool`)
+    tied: Vec<Tied>,
 }
 /// A power or toughness that nothing needs to double any more.
 pub(crate) const HUGE: i32 = 500_000;
@@ -1304,7 +1349,7 @@ impl Game {
                 gy_open: false,
                 // --- ghalta
                 // --- zaffai
-                pool_spells: 0, pool_stays: 0, pool_keeps: [0; 6], spells: 0, suspended: vec![], gone: vec![], surge: vec![], emblem: false,
+                pool_spells: 0, pool_stays: 0, pool_keeps: [0; 6], tied: vec![], spells: 0, suspended: vec![], gone: vec![], surge: vec![], emblem: false,
                 // --- borg
                 fallen: vec![], next_less: vec![], attacked: 0, topped: false,
                 // --- satya
@@ -1354,7 +1399,7 @@ impl Game {
             assimilating: false,
             db, any, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, tape: None, playout: false, queue: vec![], between: None, log: None, stats: Stats::default(), mc: None, second: None, over: false, passed: false, fizzled: false, copy_choice: None, token_copy: None, declaring: false, snaps: None, human: None,
-            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: None, breaking: false, aim: None, keep: Default::default(), lean: false,
+            stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: None, breaking: false, aim: None, keep: Default::default(), apart: Default::default(), flicked: false, lean: false,
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
             cast_now: false, sacked: None, land_choice: None, more_mana: false,
@@ -1411,7 +1456,7 @@ impl Game {
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), between: None, log: None, stats: self.stats.clone(), mc: self.mc, second: None,
             tape: None, playout: self.playout, over: self.over, passed: self.passed, fizzled: self.fizzled, copy_choice: None, token_copy: None, declaring: self.declaring, snaps: None, human: None,
-            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: self.hunt, breaking: self.breaking, aim: None, keep: Default::default(), lean: false,
+            stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: self.hunt, breaking: self.breaking, aim: None, keep: Default::default(), apart: Default::default(), flicked: false, lean: false,
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
             cast_now: false, sacked: self.sacked, land_choice: None, more_mana: self.more_mana,
@@ -2128,6 +2173,8 @@ impl Game {
             .filter(|(_, l)| l.1.only.as_ref().is_none_or(|f| spell.is_some_and(|v| v.id == 0 && self.fits(f, v, p, 0)))).collect() } else { vec![] };
         // (asked once, not for every Treasure)
         let (mut drums, mut two) = (usize::MAX, None);
+        let apart = self.apart.borrow();
+        let mut deep = self.pl[p as usize].library.len() as i32;
         let stony = self.law & STONY != 0;
         for (i, m) in self.bf.iter().enumerate() {
             if m.ctrl != p || self.skipped(m, skip) || m.detained.is_some() || m.stilled { continue }
@@ -2135,7 +2182,7 @@ impl Game {
             let idle = self.any.shigeki && !m.blank && d.r.mana.iter().any(|a| a.no_tap);
             if m.tapped && !idle { continue }
             if improvise && m.types & ARTIFACT != 0 && d.r.mana.iter().all(|a| a.only.is_some()) {
-                out.push(Source { i, mask: 32, n: 1, sac: false, creature: m.types & CREATURE != 0, haste: false, keep: false, each: false, filter: None, gate: None, life: 0, energy: None, spent: 0, same: false, first: false, more: (0, 0), wear: 0, toll: 0, gift: 0 });
+                out.push(Source { creature: m.types & CREATURE != 0, ..Source::plain(i, 32) });
                 continue;
             }
             if rod && m.types & ARTIFACT != 0 { continue }
@@ -2147,14 +2194,14 @@ impl Game {
             // --- xyris
             let forest = m.types & LAND != 0 && !m.moon && self.any.forests && m.subs & self.db.forest != 0 && self.def(m.card).subs & self.db.forest == 0;
             if m.moon {
-                out.push(Source { i, mask: if island { 34 } else { 32 }, n: 1, sac: false, creature: false, haste: false, keep: false, each: false, filter: None, gate: None, life: 0, energy: None, spent: 0, same: false, first: false, more: (0, 0), wear: 0, toll: 0, gift: 0 });
+                out.push(Source::plain(i, if island { 34 } else { 32 }));
                 continue;
             }
             if convoke && m.types & CREATURE != 0 && (d.r.mana.is_empty() || m.sick) {
                 let k = self.view(i).colors;
                 // in someone else's turn creatures before lands, which may still pay for something
                 let own = self.active == p;
-                out.push(Source { i, mask: if k == 0 { 32 } else { k }, n: 1, sac: false, creature: own, haste: !own, keep: false, each: false, filter: None, gate: None, life: 0, energy: None, spent: 0, same: false, first: false, more: (0, 0), wear: 0, toll: 0, gift: 0 });
+                out.push(Source { creature: own, haste: !own, ..Source::plain(i, if k == 0 { 32 } else { k }) });
                 continue;
             }
             let more = if self.any.shigeki { self.level_mana(i) } else { 0 };
@@ -2162,7 +2209,7 @@ impl Game {
             let elf = if d.r.arbor && !m.blank { self.best_forest(p) } else { 0 };
             if stony && m.types & ARTIFACT != 0 { continue }
             if m.gilded {
-                out.push(Source { i, mask: id_mask, n: 1, sac: true, creature: false, haste: false, keep: false, each: false, filter: None, gate: None, life: 0, energy: None, spent: 0, same: false, first: false, more: (0, 0), wear: 0, toll: 0, gift: 0 });
+                out.push(Source { sac: true, ..Source::plain(i, id_mask) });
                 continue;
             }
             if grant.is_none() && lend.is_none() && !any && gift_of.is_none() && !island && !forest && more == 0 && elf == 0 && (d.r.mana.is_empty() || m.blank) { continue }
@@ -2173,15 +2220,18 @@ impl Game {
             let (mut mask, mut n, mut sac, mut haste, mut keep) = (0u8, 0, false, false, false);
             let (mut each, mut filter, mut life) = (false, None, 0);
             let mut gate = None;
-            let (mut energy, mut same) = (None, false);
+            let (mut alt, mut same): (Option<Other>, bool) = (None, false);
             let mut wear = 0;
-            let (mut toll, mut gift) = (0, 0);
+            let (mut toll, mut gift, mut soft, mut due, mut tied) = (0, 0, 0u8, Due::default(), None);
             for a in d.r.mana.iter().filter(|_| !m.blank) {
                 // --- blocks
-                if a.wears { if m.charge > 0 { (energy, wear) = (Some((if a.c == "any" { id_mask } else { mask_of(&a.c) }, a.n, 0)), 1) } continue }
+                let hues = |c: &str| if c == "any" { id_mask } else { mask_of(c) };
+                if a.wears { if m.charge > 0 { (alt, wear) = (Some(Other { mask: hues(&a.c), n: a.n, each: a.each, energy: 0, due: Due::default() }), 1) } continue }
                 if a.exert { haste |= self.exert_for(p, i, a, spell); continue }
                 // --- tally
-                if a.mill > self.pl[p as usize].library.len() as i32 { continue }
+                if a.mill > deep || m.tapped && !a.no_tap { continue }
+                // (it would be the last of it: `can_pay` looks at the sum)
+                if a.life > 0 && a.life >= self.pl[p as usize].life { continue }
                 if a.feed || a.fee > 0 || a.charge < 0 && m.charge <= 0 || a.minus && m.counters >= 0 { continue }
                 if a.taps_creature {
                     if drums == usize::MAX { drums = self.drummers(p).len() }
@@ -2197,7 +2247,12 @@ impl Game {
                     if !self.cond(k, &self.ctx(p, self.view(i))) { continue }
                 }
                 if a.energy > 0 {
-                    energy = Some((if a.c == "any" { id_mask } else { mask_of(&a.c) }, a.n, a.energy));
+                    alt = Some(Other { mask: hues(&a.c), n: a.n, each: a.each, energy: a.energy, due: Due::of(a) });
+                    continue;
+                }
+                // --- tally (it makes mana without this price, too)
+                if (a.sac || a.taps_creature) && a.count.is_none() && !a.per_charge && d.r.mana.iter().any(|b| !b.sac && !b.taps_creature && !b.feed && !b.exert && !b.abil_only) {
+                    (alt, wear) = (Some(Other { mask: hues(&a.c), n: a.n, each: a.each, energy: 0, due: Due::of(a) }), 0);
                     continue;
                 }
                 // one of several abilities: used when it makes more than the others
@@ -2209,7 +2264,7 @@ impl Game {
                 let an = a.count.as_ref().map_or(a.n, |k| a.n * self.num(k, &self.ctx(p, self.view(i))));
                 if an <= 0 { continue }
                 let was = mask;
-                mask |= match a.c.as_str() {
+                let hue = match a.c.as_str() {
                     "any" => id_mask,
                     "C" => 32,
                     "fallen" => { let k = self.fallen_colors(p); if k == 0 { continue } k }
@@ -2221,22 +2276,26 @@ impl Game {
                     "own" => { let k = self.hues_here(p); if k == 0 { continue } k }
                     c => mask_of(c) | if c.contains('H') { m.chosen } else { 0 },
                 };
+                mask |= hue;
+                if a.life == 0 && a.gift == 0 { soft |= hue }
                 let pay = if a.toll > 0 { Some(63) } else { a.filter.map(|k| if k.h.1 > 0 { k.h.0 } else { 63 }) };
                 if a.toll > 0 {
                     // (with more than one such ability: the one that brings more)
                     let own = match a.c.as_str() { "any" => id_mask, "C" => 32, c => mask_of(c) };
                     same |= a.same;
-                    if was != 0 { if gate.is_none_or(|g: (u8, i32, u8, u8)| an - a.toll as i32 > g.1 - g.3 as i32) { gate = Some((own, an, 63, a.toll)) } mask = was; continue }
+                    if was != 0 { if gate.is_none_or(|g: Gate| an - a.toll as i32 > g.n - g.toll as i32) { gate = Some(Gate { mask: own, n: an, filter: 63, toll: a.toll, each: a.each, due: Due::of(a) }) } mask = was; continue }
                     toll = a.toll;
                 }
                 if let (Some(f), true) = (pay, was != 0) {
-                    gate = Some((mask & !was, a.n, f, 1));
+                    gate = Some(Gate { mask: mask & !was, n: a.n, filter: f, toll: 1, each: a.each, due: Due::of(a) });
                     mask = was;
                     continue;
                 }
                 (each, filter, life) = (a.each, pay, life.max(a.life));
                 gift = gift.max(a.gift);
-                n = n.max(if a.per_charge { a.n * m.charge } else { an });
+                let most = if a.per_charge { a.n * m.charge } else { an };
+                if most > n { (n, tied) = (most, a.only.is_some().then_some(a)) }
+                due = due.and(Due::of(a));
                 same |= a.same;
                 sac = a.sac;
                 haste |= a.haste.as_ref().map_or(false, |f| spell.map_or(false, |v| v.id == 0 && self.fits(f, v, p, 0)));
@@ -2245,6 +2304,7 @@ impl Game {
                 haste |= a.copy.as_ref().map_or(false, |f| spell.map_or(false, |v| v.id == 0 && self.fits(f, v, p, 0)));
                 keep |= a.copy.is_some();
             }
+            if mask == 0 { if let Some(w) = alt.filter(|w| w.energy == 0 && wear == 0) { (mask, n, each, due, sac, soft, alt) = (w.mask, w.n, w.each, w.due, w.due.sac, w.mask, None) } }
             if let (Some(g), true) = (grant, mask == 0) {
                 mask = 1 << COLORS.iter().position(|x| *x == g).unwrap();
                 n = 1;
@@ -2253,7 +2313,12 @@ impl Game {
             if let (Some(k), true) = (lend, mask == 0) { (mask, n) = (mask_of(k.encode_utf8(&mut [0; 4])), 1) }
             if island && filter.is_none() && n <= 1 { (mask, n) = (mask | 2, 1) }
             if forest && filter.is_none() && n <= 1 { (mask, n) = (mask | 16, 1) }
-            if let Some(a) = gift_of.filter(|a| a.n > n || mask == 0 || sac) { (mask, n, each, filter, gate, same, sac) = (if a.c == "any" { id_mask } else { mask_of(&a.c) }, a.n, false, None, None, a.same, false); life = life.max(a.life) }
+            if let Some(a) = gift_of.filter(|a| a.n > n || mask == 0 || sac || a.n == n && (due.charge < 0 || life > a.life) && a.c == "any") { 
+                // (its own abilities and what they cost are not used)
+                (mask, n, each, filter, gate, same, sac) = (if a.c == "any" { id_mask } else { mask_of(&a.c) }, a.n, a.each, None, None, a.same, a.sac);
+                (life, gift, toll, alt, wear, due, tied) = (a.life, a.gift, 0, None, 0, Due::of(a), a.only.is_some().then_some(a));
+                soft = if a.life == 0 && a.gift == 0 { mask } else { 0 };
+            }
             if mask == 32 { n += extra_c }
             if elf > 0 { (mask, n) = (16, elf) }
             if more > n { (mask, n) = (mask | 16, more) }
@@ -2262,10 +2327,18 @@ impl Game {
             // --- axonil
             if self.lensed && mask != 0 { n += self.lens_mana(i) }
             if sac && m.card == self.db.treasure && *two.get_or_insert_with(|| self.has(p, |r| r.treasure_two) || self.any.golds && self.gold_twice(p)) { (n, same) = (2, true) }
-            if sac && m.id == self.keep.get() { continue }
+            if m.id == self.keep.get() { if sac { continue } alt = alt.filter(|w| !w.due.sac) }
             // (Sandstone Needle wears out: used last, like what is sacrificed)
-            sac |= m.charge > 0 && !m.blank && d.r.mana.iter().any(|a| a.charge < 0);
-            if mask != 0 { out.push(Source { i, mask, n, sac, creature, haste, keep: keep && !haste, each, filter, gate, life, energy, spent: 0, same, first: false, more: (0, 0), wear, toll, gift }) }
+            sac |= due.charge < 0;
+            deep -= due.mill;
+            // --- tally (what is given or tapped for another part of the price)
+            if let Some(h) = apart.iter().find(|h| h.0 == m.id) {
+                if h.1 || due.sac || due.charge < 0 && m.charge + due.charge <= 0 { continue }
+                alt = alt.filter(|w| !w.due.sac);
+            }
+            // (nothing but what its own abilities say costs life)
+            if life == 0 && gift == 0 { soft = 63 } else { soft |= mask & !d.r.mana.iter().fold(0, |k, a| k | if a.c == "any" { id_mask } else { mask_of(&a.c) }) & if gift_of.is_some() { 0 } else { 63 } }
+            if mask != 0 { out.push(Source { i, mask, n, sac, creature, haste, keep: keep && !haste, each, filter, gate, life, alt, spent: 0, same, first: false, more: (0, 0), wear, toll, gift, soft, due, tied }) }
         }
         if self.any.alena { self.source_extras(p, spell, &mut out) }
         out
@@ -2312,6 +2385,8 @@ impl Game {
         let mut pool = self.pl[p as usize].pool;
         if cost.e as i32 > self.pl[p as usize].energy { return None }
         if spell.is_some_and(|v| v.id == 0 && v.types & (INSTANT | SORCERY) != 0) { pool[3] += self.pl[p as usize].pool_spells }
+        // --- tally
+        for t in &self.pl[p as usize].tied { if self.serves(t.2, spell, p) { pool[t.0 as usize] += t.1 } }
         if self.deck(p).colors.count_ones() > 1 || cost.h.1 > 0 || self.any.alena && self.land_bonus(p) != (0, 0) {
             let mut src = self.sources(p, spell, skip);
             if let (true, Some(v)) = (best, spell) { self.first_to_pay(v, &mut src) }
@@ -2323,7 +2398,7 @@ impl Game {
                 .any(|a| a.feed && self.law & STONY == 0 && (v.id == 0 || a.abil) && a.only.as_ref().map_or(true, |f| self.fits(f, v, p, 0))));
             if let Some(o) = orb {
                 let one = Cost { g: 1, ..Cost::default() };
-                if let Some(Paid { mut used, pool, .. }) = self.plan_from(self.sources(p, None, skip), pool, &one) {
+                if let Some(Paid { mut used, pool, life: l, mut due, .. }) = self.plan_from(self.sources(p, None, skip), pool, &one) {
                     let (mut rest, mut two) = (*cost, 2);
                     let id = self.deck(p).colors;
                     for c in 0..5 {
@@ -2332,10 +2407,11 @@ impl Game {
                     rest.g = rest.g.saturating_sub(two);
                     let mut src = self.sources(p, spell, skip);
                     src.retain(|s| !used.contains(&s.i));
-                    if let Some(Paid { used: more, pool, haste, .. }) = self.plan_from(src, pool, &rest) {
+                    if let Some(Paid { used: more, pool, haste, life, due: d, tied, .. }) = self.plan_from(src, pool, &rest) {
                         used.push(o);
+                        due.extend(d);
                         used.extend(more);
-                        return Some(Paid { used, pool, haste, life: 0, energy: 0, worn: vec![], gave: 0 });
+                        return Some(Paid { used, pool, haste, life: life + l, energy: 0, worn: vec![], gave: 0, due, tied });
                     }
                 }
             }
@@ -2343,7 +2419,7 @@ impl Game {
         let mut src = self.sources(p, spell, skip);
         if let (true, Some(v)) = (best, spell) { self.first_to_pay(v, &mut src) }
         let gated = src.iter().any(|s| s.gate.is_some());
-        let tolls = src.iter().any(|s| s.toll > 0);
+        let tolls = src.iter().any(|s| s.toll > 0 || s.alt.is_some());
         if self.pl[p as usize].fees { return self.plan_fees(p, src, pool, cost, skip, best) }
         let r = self.plan_from(src, pool, cost);
         // Prismatic Lens: {1} for a colour, only if there is no other way
@@ -2359,20 +2435,23 @@ impl Game {
         let mut haste = false;
         // (life only for sources without another way to give mana)
         let mut life = 0;
-        let hurts = |s: &Source| if s.mask & 32 == 0 { s.life } else { 0 };
+        let hurts = |s: &Source| if s.mask & s.soft == 0 { s.life } else { 0 };
         let mut gave = 0;
+        let (mut due, mut tied): (Vec<(usize, Due)>, Vec<Tied>) = (vec![], vec![]);
         for c in 0..5 {
             for _ in 0..cost.c[c] {
                 if pool[c] > 0 {
                     pool[c] -= 1;
+                    if !tied.is_empty() { spend_tied(&mut tied, c, 1) }
                     continue;
                 }
                 let k = src.iter().position(|s| s.mask >> c & 1 == 1)?;
                 let s = src.remove(k);
                 pool[c] += s.n - 1;
                 haste |= s.haste;
-                life += s.life;
-                gave += s.gift;
+                if s.soft >> c & 1 == 0 { life += s.life; gave += s.gift }
+                due.push((s.i, s.due));
+                if let (Some(a), true) = (s.tied, s.n > 1) { tied.push((c as u8, s.n - 1, a)) }
                 used.push(s.i);
             }
         }
@@ -2381,26 +2460,29 @@ impl Game {
             let k = pool[c].min(g);
             pool[c] -= k;
             g -= k;
+            if !tied.is_empty() { spend_tied(&mut tied, c, k) }
         }
         src.sort_by_key(|s| (s.sac, self.pricks(s.i), !s.first, s.mask & 31 != 0, s.creature, hurts(s), -s.n, s.keep, !s.haste));
         for s in src {
             if g <= 0 { break }
             haste |= s.haste;
             life += hurts(&s);
-            if s.mask & 32 == 0 { gave += s.gift }
+            if s.mask & s.soft == 0 { gave += s.gift }
+            due.push((s.i, s.due));
             used.push(s.i);
             let c = if s.mask & 31 == 0 { 5 } else { s.mask.trailing_zeros() as usize };
             pool[c] += (s.n - g).max(0);
+            if let (Some(a), true) = (s.tied, s.n > g) { tied.push((c as u8, s.n - g, a)) }
             g -= s.n;
         }
-        (g <= 0).then_some(Paid { used, pool, haste, life, energy: 0, worn: vec![], gave })
+        (g <= 0).then_some(Paid { used, pool, haste, life, energy: 0, worn: vec![], gave, due, tied })
     }
     /// The same with several colours: exact, and it keeps what the hand needs most. `best` false: any way to pay will do.
     fn plan_colors(&self, p: u8, mut src: Vec<Source>, pool: [i32; 6], cost: &Cost, best: bool) -> Option<Paid> {
         let mut have = pool.iter().sum::<i32>();
         have += src.iter().map(|s| (s.all() - s.asks()).max(0) + s.gated()).sum::<i32>();
         let bank = self.pl[p as usize].energy - cost.e as i32;
-        if bank > 0 { have += src.iter().filter_map(|s| s.energy.map(|e| (e.1 - s.n).max(0))).sum::<i32>() }
+        have += src.iter().filter_map(|s| s.alt.filter(|w| w.energy == 0 || bank > 0).map(|w| (w.n - s.n).max(0))).sum::<i32>();
         let or_life = cost.h.0 & 64 != 0;
         if have + if or_life { cost.h.1 as i32 } else { 0 } < cost.mv() { return None }
         let pips: Vec<(u8, u8)> = (0..5).flat_map(|c| std::iter::repeat((1u8 << c, 255)).take(cost.c[c] as usize)).collect();
@@ -2485,36 +2567,36 @@ impl Game {
         let mut life = fed(&mut src);
         // --- tally (lands that cost mana: some of them, not all)
         if life.is_none() {
-            let gates: Vec<usize> = (0..src.len()).filter(|&k| src[k].gate.is_some_and(|g| g.3 > 1)).take(4).collect();
+            let gates: Vec<usize> = (0..src.len()).filter(|&k| src[k].gate.is_some_and(|g| g.toll > 1)).take(4).collect();
             let mut sets: Vec<u32> = (1..1u32 << gates.len()).collect();
             sets.sort_by_key(|x| x.count_ones());
             for set in sets {
                 let mut with = src.clone();
-                for (j, &k) in gates.iter().enumerate() { if set >> j & 1 == 1 { let g = with[k].gate.unwrap(); (with[k].mask, with[k].n, with[k].filter, with[k].toll, with[k].gate) = (g.0, g.1, Some(g.2), g.3, None) } }
+                for (j, &k) in gates.iter().enumerate() { if set >> j & 1 == 1 { let s = &mut with[k]; let g = s.gate.unwrap(); (s.mask, s.n, s.filter, s.toll, s.each, s.due, s.gate) = (g.mask, g.n, Some(g.filter), g.toll, g.each, g.due, None) } }
                 life = fed(&mut with);
                 if life.is_some() { src = with; break }
             }
         }
         for k in 0..src.len() {
             if life.is_some() { break }
-            if let Some((mask, n, f, _)) = src[k].gate.filter(|g| g.3 <= 1) {
-                (src[k].mask, src[k].n, src[k].filter) = (mask, n, Some(f));
+            if let Some(g) = src[k].gate.filter(|g| g.toll <= 1) {
+                (src[k].mask, src[k].n, src[k].filter, src[k].each, src[k].due) = (g.mask, g.n, Some(g.filter), g.each, g.due);
                 life = any(&src);
             }
         }
         if life.is_none() { life = fed(&mut src) }
         // mana for energy: only if nothing else will do, the cheapest first
-        let mut base = vec![];
-        if life.is_none() && (bank > 0 || src.iter().any(|s| s.wear > 0)) {
+        let mut base: Vec<(usize, Other)> = vec![];
+        if life.is_none() && src.iter().any(|s| s.alt.is_some_and(|w| w.energy == 0 || bank > 0)) {
             let mut left = bank;
-            let mut ks: Vec<usize> = (0..src.len()).filter(|&k| src[k].energy.is_some()).collect();
-            ks.sort_by_key(|&k| src[k].energy.unwrap().2);
+            let mut ks: Vec<usize> = (0..src.len()).filter(|&k| src[k].alt.is_some()).collect();
+            ks.sort_by_key(|&k| { let w = src[k].alt.unwrap(); (w.energy, w.due.sac) });
             for k in ks {
-                let (mask, n, e) = src[k].energy.unwrap();
-                if life.is_some() || e > left { break }
-                left -= e;
-                base.push((src[k].i, src[k].mask, src[k].n));
-                (src[k].mask, src[k].n, src[k].spent) = (mask, n, e);
+                let w = src[k].alt.unwrap();
+                if life.is_some() || w.energy > left.max(0) { break }
+                left -= w.energy;
+                let i = src[k].i;
+                base.push((i, src[k].switch(w)));
                 if src[k].wear > 0 { src[k].wear = 2 }
                 life = any(&src);
             }
@@ -2535,7 +2617,7 @@ impl Game {
             });
             if !all { return None }
         }
-        if !best { return Some(Paid { used: vec![], pool, haste: false, life: 0, energy: 0, worn: vec![], gave: 0 }) }
+        if !best { return Some(Paid { used: vec![], pool, haste: false, life: 0, energy: 0, worn: vec![], gave: 0, due: vec![], tied: vec![] }) }
         // what the rest of the hand wants of each colour, against what there is of it
         let mut want = [0.1f32; 6];
         let q = &self.pl[p as usize];
@@ -2567,26 +2649,32 @@ impl Game {
                 if !fits(&src, life) { src.insert(k, s) }
             }
         }
-        for (i, mask, n) in base {
+        for (i, way) in base {
             let Some(k) = src.iter().position(|s| s.i == i) else { continue };
-            let was = (src[k].mask, src[k].n, src[k].spent);
-            (src[k].mask, src[k].n, src[k].spent) = (mask, n, 0);
-            if !fits(&src, life) { (src[k].mask, src[k].n, src[k].spent) = was } else if src[k].wear > 0 { src[k].wear = 1 }
+            let was = src[k].switch(way);
+            if !fits(&src, life) { src[k].switch(was); } else if src[k].wear > 0 { src[k].wear = 1 }
         }
-        let (paid, units, of, demands) = try_(&src, life).unwrap();
+        let (mut paid, units, of, demands) = try_(&src, life).unwrap();
+        // --- tally (mana that is only for this goes before mana in the pool that is for anything)
+        for u in (0..of.len()).filter(|&u| of[u] != usize::MAX && src[of[u]].tied.is_some()) {
+            if paid.contains(&u) { continue }
+            if let Some(d) = (0..demands.len()).find(|&d| of[paid[d]] == usize::MAX && demands[d].1 == 255 && demands[d].0 & units[u].0 != 0) { paid[d] = u }
+        }
+        let (mut paid_life, mut tied) = (vec![false; src.len()], vec![]);
         let mut left = [0; 6];
         let mut hurt = 2 * life as i32;
         let mut gave = 0;
         for (u, &k) in of.iter().enumerate() {
             match paid.iter().position(|&x| x == u) {
-                Some(d) => if k != usize::MAX && (src[k].life > 0 || src[k].gift > 0) && demands[d].0 & units[u].0 & 32 == 0 { hurt += src[k].life; gave += src[k].gift },
+                Some(d) => if k != usize::MAX && (src[k].life > 0 || src[k].gift > 0) && demands[d].0 & units[u].0 & src[k].soft == 0 && !std::mem::replace(&mut paid_life[k], true) { hurt += src[k].life; gave += src[k].gift },
                 None => {
                     let c = (0..6).filter(|c| units[u].0 >> c & 1 == 1).max_by(|&a, &b| want[a].total_cmp(&want[b])).unwrap();
                     left[c] += 1;
+                    if let Some(a) = (k != usize::MAX).then(|| src[k].tied).flatten() { tied.push((c as u8, 1, a)) }
                 }
             }
         }
-        Some(Paid { haste: src.iter().any(|s| s.haste), used: src.iter().map(|s| s.i).collect(), pool: left, life: hurt, energy: src.iter().map(|s| s.spent).sum(), worn: src.iter().filter(|s| s.wear == 2).map(|s| self.bf[s.i].id).collect(), gave })
+        Some(Paid { haste: src.iter().any(|s| s.haste), used: src.iter().map(|s| s.i).collect(), pool: left, life: hurt, energy: src.iter().map(|s| s.spent).sum(), worn: src.iter().filter(|s| s.wear == 2).map(|s| self.bf[s.i].id).collect(), gave, due: src.iter().map(|s| (s.i, s.due)).collect(), tied })
     }
     /// Untapped creatures that make no mana themselves, the ones best tapped for Springleaf Drum first: in one's own turn those that can't attack.
     fn drummers(&self, p: u8) -> Vec<usize> {
@@ -2609,13 +2697,15 @@ impl Game {
     pub fn can_pay(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
         // --- tally
         // --- permits
-        self.plan(p, cost, spell, skip, false).is_some() && (self.barbed == 0 || !self.dies_of_paying(p, cost, spell, skip))
+        self.plan(p, cost, spell, skip, false).is_some() && self.outlives(p, cost, spell, skip) && (self.barbed == 0 || !self.dies_of_paying(p, cost, spell, skip))
     }
     /// Pays (panics if it can't); true if the spell gains haste from the mana.
     pub(crate) fn pay(&mut self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
-        let Paid { used, pool, haste, life, energy, worn, gave } = self.plan(p, cost, spell, skip, true).expect("pay: checked by can_pay");
+        let Paid { used, mut pool, haste, life, energy, worn, gave, due, tied } = self.plan(p, cost, spell, skip, true).expect("pay: checked by can_pay");
         self.stats.mana_spent[p as usize] += cost.mv();
         let had = self.pl[p as usize].pool[3];
+        // --- tally
+        if !tied.is_empty() || !self.pl[p as usize].tied.is_empty() { self.untie(p, &mut pool, tied, spell) }
         // --- axonil
         if self.unpaid && (cost.mv() > 0 && (pool != self.pl[p as usize].pool || used.iter().any(|&i| !self.convokes(i, spell)))) { self.unpaid = false }
         self.pl[p as usize].pool = pool;
@@ -2643,7 +2733,8 @@ impl Game {
         self.pl[p as usize].life -= life;
         // --- tally
         if gave > 0 { for q in self.opps(p) { self.gain(q, gave) } }
-        let (gain, mill) = used.iter().filter(|&&i| !self.bf[i].blank).flat_map(|&i| &self.def(self.bf[i].card).r.mana).fold((0, 0), |s, a| (s.0 + a.gain, s.1 + a.mill));
+        let due: Vec<Due> = used.iter().map(|&i| due.iter().find(|x| x.0 == i).map_or_else(|| self.def(self.bf[i].card).r.mana.iter().fold(Due::default(), |d, a| d.and(Due::of(a))), |x| x.1)).collect();
+        let (gain, mill) = due.iter().fold((0, 0), |s, d| (s.0 + d.gain, s.1 + d.mill));
         // --- axonil
         let pricks = if self.barbed > 0 { self.pricks_of(&used) } else { vec![] };
         self.pl[p as usize].energy -= cost.e as i32 + energy;
@@ -2653,28 +2744,20 @@ impl Game {
         // --- blocks
         for id in worn { if let Some(i) = self.idx(id) { self.bf[i].charge -= 1 } }
         let (mut gone, mut drums) = (vec![], 0);
-        for i in used {
+        for (i, d) in used.into_iter().zip(due) {
             self.bf[i].tapped = true;
-            self.bf[i].charge += self.def(self.bf[i].card).r.mana.iter().map(|a| a.charge).sum::<i32>();
+            self.bf[i].charge += d.charge;
             if self.bf[i].gilded { gone.push(self.bf[i].id); continue }
-            if self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac || a.charge < 0 && self.bf[i].charge <= 0) { gone.push(self.bf[i].id) }
-            if self.def(self.bf[i].card).r.mana.iter().any(|a| a.taps_creature) { drums += 1 }
-            if self.def(self.bf[i].card).r.mana.iter().any(|a| a.minus) { self.bf[i].counters += 1 }
+            if d.sac || d.charge < 0 && self.bf[i].charge <= 0 { gone.push(self.bf[i].id) }
+            if d.drum { drums += 1 }
+            if d.minus { self.bf[i].counters += 1 }
         }
         // --- blocks
         if self.any.golds { self.golden = spell.is_some_and(|v| v.id == 0) && gone.iter().filter_map(|&id| self.idx(id)).any(|i| self.bf[i].gilded || self.def(self.bf[i].card).kind_of("Treasure")) }
         if self.log.is_some() { self.burnt = gone.iter().filter_map(|&id| self.idx(id)).map(|i| self.bf[i].card).collect() }
         for _ in 0..drums { if let Some(&i) = self.drummers(p).first() { self.bf[i].tapped = true } }
-        for &id in &gone {
-            let v = self.view(self.idx(id).unwrap());
-            if self.bf[self.idx(id).unwrap()].gilded { let i = self.idx(id).unwrap(); self.leave(i, How::Sacrifice); continue }
-            // --- vren
-            if v.types & CREATURE != 0 && (self.law & NO_GRAVEYARD != 0 || { let way = self.exiled_by_vren(&v); way == Some(NOBODY) || self.goes_to_head(&v, way) }) { self.creature_exiled(v.ctrl) } else
-            if self.law & NO_GRAVEYARD == 0 { self.emit(Ev::Grave, v, p) }
-            if v.token { self.emit(Ev::TokenSacrificed, v, p) }
-            if self.any.past { self.emit(Ev::Sacrificed, v, p) }
-        }
-        self.bf.retain(|m| !gone.contains(&m.id));
+        // (like any other sacrifice: what isn't a token lies in the graveyard then)
+        if !gone.is_empty() { self.go_together(&gone, How::Sacrifice, true) }
         // --- axonil
         for v in pricks { self.dmg_player(p, 1, &v, false) }
         // --- tally
@@ -3172,7 +3255,7 @@ impl Game {
             // --- moves
             taken: 0, cast_from: None,
             // --- tally
-            marks: vec![], rooted: false, worn_out: 0,
+            marks: vec![], rooted: None, worn_out: 0,
             // --- xyris and ivy
             pile: vec![], leashes: vec![], fist: false, twist: false, insight: 0, walk: 0, echoing: false, stilled: false,
             // --- end
@@ -3582,7 +3665,7 @@ impl Game {
         // --- sidisi
         if m.rebound.is_some() && matches!(how, How::Destroy | How::Sacrifice) && self.rebounds(m, card) { return }
         // --- tally
-        if m.rooted && self.comes_back(m, card, how) { return }
+        if m.rooted.is_some() && self.comes_back(m, card, how) { return }
         // --- brago
         if let (Some(k), true) = (m.hidden, self.def(card).r.hidden_to_hand) {
             say!(self, "    {} to hand", self.def(k).name);
@@ -4572,7 +4655,7 @@ impl Game {
                         let com = self.is_commander(&self.bf[i]);
                         if let Some(k) = self.idx(c.src.id) {
                             if !self.bf[i].pile.is_empty() { let v: Vec<CardId> = self.bf[i].cards().into_iter().filter(|&c| !self.deck(owner).leads(c)).collect(); for c in v { self.bf[k].exiled.push((c, owner)) } } else
-                            if self.view(i).real != NO_CARD && !com { self.bf[k].exiled.push((card, owner)) }
+                            if self.view(i).real != NO_CARD && !com && !self.uproots(&self.bf[i], card) { self.bf[k].exiled.push((card, owner)) }
                         }
                     }
                     if let (Some((_, v)), Sel::Defending(_)) = (self.held.as_mut().filter(|h| h.0 == c.src.id), to) { v.push(id); continue }
@@ -4940,7 +5023,7 @@ impl Game {
                 if self.bf[i].ctrl != me { continue }
                 if self.bf[i].counters > 0 && !self.undying(i) { self.add_counters(i, 1) }
                 if self.bf[i].charge > 0 && self.def(self.bf[i].card).r.chapters.is_empty() { self.add_charge(i, 1) }
-            } },
+            } self.proliferate_marks(me); },
             Fx::Surveil { n } if self.is_human(me) => {
                 let seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(me)).collect();
                 let (go, stay) = self.sift(me, "Put which of the top cards into your graveyard?", Some(c.src.card), seen.clone(), |g| (0..seen.len()).take_while(|&k| !g.wants_on_top(me, seen[k])).collect());
@@ -6191,8 +6274,8 @@ impl Game {
                 if let From::Exile(i) = f { let e = &self.pl[p as usize].exile[i]; if e.by == FOR_LIFE && self.pl[p as usize].life <= d.mv { return false } }
                 if self.any.shigeki && p != self.active && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.own_turn_spells) { return false }
                 d.types & LAND == 0 && (hand >= d.r.discard_cost || d.r.sac_instead && x == 1 || d.r.or_life > 0 && self.pl[p as usize].life > d.r.or_life)
-                    && d.r.price.as_ref().is_none_or(|a| d.r.or_kick && x == 1 || self.can_meet(p, &Act { cost: Cost::default(), ..(**a).clone() }, &View { id: 0, ..self.view_from(card, p, f) }))
-                    && self.keeping(if d.r.sac_cost.is_some() { x } else { 0 }, || self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.view_from(card, p, f)), self.spared(p, card, x)))
+                    && d.r.price.as_ref().is_none_or(|a| d.r.or_kick && x == 1 || self.can_meet(p, a, &View { id: 0, ..self.view_from(card, p, f) }) && self.hand_meets(p, a, f, hand - if d.r.sac_instead && x == 1 { 0 } else { d.r.discard_cost }))
+                    && self.keeping(if d.r.sac_cost.is_some() { x } else { 0 }, || self.saving_for(self.priced(p, card, f, x), || self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.view_from(card, p, f)), self.spared(p, card, x))))
             }
             Action::Ability(id, k, x) => {
                 let Some(i) = self.idx(id) else { return false };
@@ -6205,16 +6288,16 @@ impl Game {
                     && !(a.ever && m.worn_out >> k.min(63) & 1 == 1)
                     && a.loyalty.map_or(true, |n| m.charge + n - if a.loyalty_x { x } else { 0 } >= 0 && m.used >> 16 == 0)
                     && self.can_use(p, a, self.view(i), x)
-                    && self.keeping(if a.sac_f.is_some() && !a.cost.ex { x } else { 0 }, || self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else if a.sac_f.is_some() && !a.cost.ex { alexios::spare(x as u32) } else { 0 }))
+                    && self.keeping(if a.sac_f.is_some() && !a.cost.ex { x } else { 0 }, || self.saving_for(self.set_apart(p, a, &self.view(i), x), || self.can_pay(p, &self.act_cost(p, a, self.view(i), x), Some(&self.view(i)), if a.uses_source() { id } else if a.sac_f.is_some() && !a.cost.ex { alexios::spare(x as u32) } else { 0 })))
                     && (!a.untapped || !m.tapped)
             }
             Action::GyAbility(g, k) => self.pl[p as usize].gy.get(g).map_or(false, |&c| self.def(c).r.act.get(k as usize).map_or(false, |a| {
                 let v = self.card_view(c, p);
-                a.zone == Zone::Graveyard && self.can_use(p, a, v, 0) && self.can_pay(p, &self.act_cost(p, a, v, 0), None, 0)
+                a.zone == Zone::Graveyard && self.can_use(p, a, v, 0) && self.saving_for(self.set_apart(p, a, &v, 0), || self.can_pay(p, &self.act_cost(p, a, v, 0), None, 0))
             })),
             Action::HandAbility(h, k) => self.pl[p as usize].hand.get(h).map_or(false, |&c| self.def(c).r.act.get(k as usize).map_or(false, |a| {
                 let v = self.card_view(c, p);
-                a.zone == Zone::Hand && self.can_use(p, a, v, 0) && self.can_pay(p, &self.act_cost(p, a, v, 0), None, 0)
+                a.zone == Zone::Hand && self.can_use(p, a, v, 0) && self.saving_for(self.set_apart(p, a, &v, 0), || self.can_pay(p, &self.act_cost(p, a, v, 0), None, 0))
             })),
             Action::Equip(e, _) if self.law & STONY != 0 && self.idx(e).is_some_and(|i| self.bf[i].types & ARTIFACT != 0) => false,
             Action::Equip(e, _) if self.rodded(p) && self.idx(e).is_some_and(|i| self.bf[i].types & ARTIFACT != 0) => false,
@@ -6323,7 +6406,7 @@ impl Game {
     fn pay_extra(&mut self, p: u8, a: &Act, v: View, x: i32, c: &mut Ctx) -> bool {
         // --- moves (targets that are chosen before the cost)
         // --- tally
-        if a.unmark.is_some() || a.wither > 0 || a.mill > 0 || a.blight > 0 || a.also.is_some() { self.pay_tally(p, a, v, c) }
+        if a.unmark.is_some() || a.wither > 0 || a.mill > 0 || a.blight > 0 || a.also.is_some() { self.pay_tally(p, a, v, x, c) }
         self.pl[p as usize].life -= self.life_cost(p, a);
         for _ in 0..a.discard { self.discard_worst(p); }
         if a.discard_x { self.discard(p, c.x as usize) }
@@ -6431,7 +6514,9 @@ impl Game {
                 // --- axonil
                 let palace = if self.any.burn && matches!(f, From::Cmd | From::Partner) { self.palace_for(p, &cost, &v) } else { None };
                 self.unpaid = true;
+                *self.apart.borrow_mut() = self.priced(p, card, f, x).unwrap_or_default();
                 let mut haste = self.pay(p, &cost, Some(&v), palace.unwrap_or(spared));
+                self.apart.borrow_mut().clear();
                 self.keep.set(0);
                 if let Some(id) = palace { self.tap_palace(p, id) }
                 if self.dead_of_barbs(p) { return }
@@ -6565,8 +6650,10 @@ impl Game {
                 self.keep.set(if ab.sac_f.is_some() && !ab.cost.ex { x.max(0) as u32 } else { 0 });
                 // --- xyris and ivy (Hall of Echoes attacks this turn: it pays for itself only if it must)
                 let rests = matches!(ab.fx.first(), Some(Fx::EchoHall)) && self.can_pay(p, &cost, Some(&v), id);
+                *self.apart.borrow_mut() = self.set_apart(p, ab, &v, x).unwrap_or_default();
                 self.pay(p, &cost, Some(&v), if ab.uses_source() || rests { id } else if ab.sac_f.is_some() && !ab.cost.ex { alexios::spare(x as u32) } else { 0 });
                 self.keep.set(0);
+                self.apart.borrow_mut().clear();
                 if self.dead_of_barbs(p) { return }
                 say!(self, "  activate {}", self.def(v.card).name);
                 self.say_energy(p, had);
@@ -6608,7 +6695,9 @@ impl Game {
                 let ab = &self.def(card).r.act[k as usize];
                 let cost = self.act_cost(p, ab, v, 0);
                 let had = self.pl[p as usize].energy;
+                *self.apart.borrow_mut() = self.set_apart(p, ab, &v, 0).unwrap_or_default();
                 self.pay(p, &cost, None, 0);
+                self.apart.borrow_mut().clear();
                 if self.dead_of_barbs(p) { return }
                 say!(self, "  activate {} in the graveyard", self.def(card).name);
                 self.say_energy(p, had);
@@ -7030,7 +7119,7 @@ impl Game {
             let red = if keep { self.pl[i].pool[3] } else { 0 };
             self.pl[i].pool = [0, 0, 0, red, 0, 0];
             // --- tally
-            if self.pl[i].pool_keeps != [0; 6] { for k in 0..6 { self.pl[i].pool[k] = self.pl[i].pool[k].max(self.pl[i].pool_keeps[k]) } }
+            self.pl[i].tied.clear();
             if keep && i as u8 == p {
                 let s: Vec<(usize, i32)> = self.sources(p, None, 0).iter().filter(|s| s.mask & 8 != 0 && !s.sac).map(|s| (s.i, s.n)).collect();
                 for (k, n) in s {
@@ -7196,6 +7285,7 @@ impl Game {
             let red = if keep { self.pl[i].pool[3] } else { self.pl[i].pool_stays };
             self.pl[i].pool = [0, 0, 0, red, 0, 0];
             // --- tally
+            self.pl[i].tied.clear();
             if self.pl[i].pool_keeps != [0; 6] { for k in 0..6 { self.pl[i].pool[k] = self.pl[i].pool[k].max(self.pl[i].pool_keeps[k]) } }
             self.pl[i].pool_spells = 0;
         }

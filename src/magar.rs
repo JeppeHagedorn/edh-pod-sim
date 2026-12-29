@@ -28,10 +28,13 @@ impl Game {
         }
         let q = &self.pl[p as usize];
         let mut v = vec![];
-        if q.hand.len() >= r.discard_cost as usize || r.or_life > 0 && q.life > r.or_life { v.push(0) }
+        // (tally: an additional cost is paid for a free spell, too; `or_kick`: or mana)
+        let own = self.card_view(card, p);
+        let priced = r.price.as_ref().is_none_or(|a| self.can_meet(p, a, &View { id: 0, ..own }));
+        if r.or_kick && r.kicker.as_ref().is_some_and(|k| self.can_pay(p, k, Some(&own), 0)) { v.push(1) }
+        if priced && (q.hand.len() >= r.discard_cost as usize || r.or_life > 0 && q.life > r.or_life) { v.push(0) }
         if r.sac_instead && r.other.as_ref().and_then(|k| k.sac.as_ref()).is_some_and(|f| !self.victims(p, f).is_empty()) { v.push(1) }
         if let (true, Some(k), Some(0)) = (self.any.notes, &r.kicker, v.first()) {
-            let own = self.card_view(card, p);
             if r.kick_if.as_ref().is_none_or(|c| self.cond(c, &self.ctx(p, own))) && self.can_pay(p, k, Some(&own), 0) { v.push(1) }
         }
         v
@@ -79,6 +82,8 @@ impl Game {
                 && self.ask_by(p, "Pay life or discard?", Some(card), 2, |_, k| Pick::Text(if k == 0 { format!("Pay {} life", r.or_life) } else { "Discard".into() }), |g| !g.rather_life(p, r.or_life) as usize) == 0);
             if life { self.pl[p as usize].life -= r.or_life } else { for _ in 0..r.discard_cost { self.discard_worst(p); } }
         }
+        // --- tally
+        if let Some(a) = r.price.as_ref().filter(|_| !(r.or_kick && x == 1)) { let v = View { id: 0, ..self.card_view(card, p) }; let mut k = self.ctx(p, v); self.meet(p, a, v, &mut k); if k.it.id != 0 { self.sacked = Some(k.it.real).filter(|&x| x != NO_CARD) } }
         if let (1, Some(k)) = (x, &r.kicker) {
             let v = self.card_view(card, p);
             say!(self, "    and pays {}", cost_text(k));
