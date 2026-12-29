@@ -262,8 +262,14 @@ impl Game {
     pub(super) fn cast_half(&mut self, p: u8, f: From) {
         let card = self.from_card(p, f).unwrap();
         let h = self.def(card).half.unwrap();
-        let cost = self.spell_cost(p, h, f, 0);
-        let v = self.spell_view(h, p, 0, true);
+        // --- sets (an adventure with {X}: the pilot's is as large as it can be, a person is asked)
+        let x = if self.def(h).cost.x == 0 { 0 } else {
+            let v = self.card_view(h, p);
+            let all: Vec<i32> = (0..=self.mana_available(p)).take_while(|&x| self.can_pay(p, &self.spell_cost(p, h, f, x), Some(&v), 0)).collect();
+            all[self.choose_number(p, "X for the adventure?", Some(card), &all, |_| all.len() - 1)]
+        };
+        let cost = self.spell_cost(p, h, f, x);
+        let v = self.spell_view(h, p, x, true);
         self.fizzled = false;
         let before = self.casts;
         // --- axonil
@@ -276,14 +282,14 @@ impl Game {
         say!(self, "  cast {} for {}", self.def(h).name, cost.mv());
         self.say_burnt(p);
         let aim = if self.any.ivy { self.aim.take().filter(|_| std::mem::take(&mut self.aimed)) } else { None };
-        self.stack.push(OnStack { card: h, ctrl: p, x: 0, mv: v.mv, target: aim, warned: false });
-        let countered = self.countered(p, h, 0);
-        self.on_cast(v, p, 0, unpaid);
+        self.stack.push(OnStack { card: h, ctrl: p, x, mv: v.mv, target: aim, warned: false });
+        let countered = self.countered(p, h, x);
+        self.on_cast(v, p, x, unpaid);
         // --- xyris and ivy
         let echo = if self.any.ivy { self.on_aim(p) } else { None };
         self.own_window(p, true, !countered, false);
         self.settle();
-        if let Some(e) = echo { self.echo(p, h, 0, e) }
+        if let Some(e) = echo { self.echo(p, h, x, e) }
         if countered {
             let exile = self.countered_by.take().is_some_and(|b| b.1);
             // --- blocks
@@ -293,12 +299,12 @@ impl Game {
             return;
         }
         if self.over || !self.pl[p as usize].alive { self.stack.pop(); return }
-        self.on_cast_copies(p, h, 0, before, 0);
+        self.on_cast_copies(p, h, x, before, 0);
         self.own_window(p, false, true, false);
         self.copy_window();
         self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return }
-        let after = |g: &mut Game| if let Some(t) = aim { g.resolve_at(p, h, 0, false, p, After::Nowhere, t) } else { g.resolve_to(p, h, 0, false, p, After::Nowhere) };
+        let after = |g: &mut Game| if let Some(t) = aim { g.resolve_at(p, h, x, false, p, After::Nowhere, t) } else { g.resolve_to(p, h, x, false, p, After::Nowhere) };
         // --- blocks
         if self.def(h).types & PERMANENT != 0 {
             self.back_of = Some(card);

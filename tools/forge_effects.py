@@ -3,7 +3,7 @@
 Each returns a list of effects and takes every parameter it understands from `p`; what it doesn't understand is refused by its caller (see
 tools/from_forge.py). `c` says what "it" and "that player" are at this point.
 """
-import re
+import json, re
 
 from from_forge import P, Num, Refuse, Card, KEYWORDS, TYPES, payable, braces, join, COLORS
 
@@ -20,8 +20,16 @@ MEMORY = {"ChangeZone": {"RememberChanged", "RememberTargets", "RememberLKI"}, "
           "Untap": {"RememberTargets"}, "DealDamage": {"RememberTargets"}, "Animate": {"RememberTargets"}, "Dig": {"RememberChanged"}}
 
 
+def join_other(f): return f + ("+" if "." in f else ".") + "Other"
+
+
 class Effects:
     watching = False
+    # (a chain ends before this part: tools/forge_sets.py)
+    stop = None
+    def apart_from(self, sub, c): return None
+    def own_target(self, sub, c): return False
+    def moves(self, api, books, p, sub, c): return None
     # ---- chains
     def rest_text(self, name, seen=None):
         """Every script line that an SVar leads to."""
@@ -38,6 +46,7 @@ class Effects:
         api = p.take("DB") or p.take("AB") or p.take("SP") or p.take("ST")
         if not api: raise Refuse("script", p.line)
         sub = p.take("SubAbility")
+        if sub and sub == self.stop: sub = None
         self.about = c
         books = {k for k in p if k in BOOKS and not k.startswith("Clear")}
         for k in list(p):
@@ -48,7 +57,9 @@ class Effects:
         if api == "ChangeZone" and p.get("Origin") == "Library": self.others_choice(p, c)
         if not fn: raise Refuse("effect " + api, p.line)
         cond = self.conds(p, "Condition", c)
-        may = p.take("Optional") == "True" or p.take("OptionalDecider") == "You"
+        # ("defending player may draw a card": whoever may does)
+        who = p.take("OptionalDecider")
+        may = p.take("Optional") == "True" or who == "You" or who == "True" and p.get("Defined", "You") == "You"
         # (looking at the cards, or milling them, isn't optional; the engine's effects take nothing where nothing fits)
         if api in ("Dig", "Play"): may = False
         cost, payer, switched = p.take("UnlessCost") if api != "Counter" else None, p.take("UnlessPayer") if api != "Counter" else None, p.take("UnlessSwitched")
@@ -60,9 +71,12 @@ class Effects:
         # (what the card that returns is besides itself: whoever makes the effect has to have said it)
         if self.also: raise Refuse("StaticEffect", self.svars.get(self.also, self.also))
         if self.skip: sub = self.skip if isinstance(self.skip, str) else None
+        # which cards did it move? (only src/sets.rs keeps them: tools/forge_sets.py)
+        to = self.moves(api, books, p, sub, c) if sub and fx else None
         # "if you do": did anything move?
         hole_ = c.hole if fx and c.hole is not None else None
-        if sub and books & {"RememberChanged", "RememberSacrificed", "RememberDiscarded", "RememberDestroyed", "RememberTapped", "RememberMilled"} and api in ("ChangeZone", "Sacrifice", "Discard", "Destroy", "SacrificeAll", "DestroyAll", "ChangeZoneAll", "Mill") and self.asks_whether(sub) and fx:
+        if to: pass
+        elif sub and books & {"RememberChanged", "RememberSacrificed", "RememberDiscarded", "RememberDestroyed", "RememberTapped", "RememberMilled"} and api in ("ChangeZone", "Sacrifice", "Discard", "Destroy", "SacrificeAll", "DestroyAll", "ChangeZoneAll", "Mill") and self.asks_whether(sub) and fx:
             c.watched = True
             # (what follows about the target happens inside: so does the watching)
             if hole_ is not None: hole_[:] = [{"do": "watch", "fx": list(hole_)}]
@@ -79,22 +93,35 @@ class Effects:
         # ("two counters on it if ..., then it deals damage": the condition is for this part only, what follows about the target happens anyway;
         # so the target is chosen, and the part of it that has the condition stands inside)
         if cond and sub and hole and self.with_or_without(sub): hole[:] = [{"do": "if", "c": cond, "then": list(hole)}]
+        # ("if target player has exactly 10 life": the player is chosen, and then looked at)
+        elif cond and "that{" in cond and hole and "Targeted" in self.svars.get(p.get("ConditionCheckSVar"), ""): hole[:] = [{"do": "if", "c": cond, "then": list(hole)}]
         elif cond: fx = [{"do": "if", "c": cond, "then": fx}]
+        # (around "you may" and conditions: where nothing happened, nothing has moved)
+        if to: fx = self.track(to, fx, hole, sub, c, p)
+        if api == "Cleanup" and "ClearRemembered" in p: c.moved = None
         if sub:
             # (what is said about the card that was destroyed or moved happens only if one was)
             rest = re.sub(r"ConditionDefined\$ Remembered|(Clear|Forget)\w+\$ \w+", "", self.rest_text(sub))
-            if c.mem == "target" and books & {"RememberDestroyed", "RememberChanged"} and api in ("Destroy", "ChangeZone") and re.search(r"\bRemembered(LKI|Controller|Owner|Card)?\b", rest) and not re.search(r"\b(Targeted|ParentTarget)\w*", rest) and hole is not None:
+            if not to and c.mem == "target" and books & {"RememberDestroyed", "RememberChanged"} and api in ("Destroy", "ChangeZone") and re.search(r"\bRemembered(LKI|Controller|Owner|Card)?\b", rest) and not re.search(r"\b(Targeted|ParentTarget)\w*", rest) and hole is not None:
                 if not self.all_about(sub, r"\bRemembered"): raise Refuse("a later part about the target", p.line)
                 if hole[-1:] and hole[-1]["do"] != "watch": hole[:] = [{"do": "watch", "fx": list(hole)}]
                 hole.append({"do": "if", "c": "did", "then": self.run(sub, c)})
                 return fx
             uses = re.search(r"Targeted|ParentTarget", self.rest_text(sub))
-            if uses and hole is None and c.it != "target" and c.that != "target": raise Refuse("a later part about the target", p.line)
+            if uses and hole is None and c.it != "target" and c.that != "target" and not self.own_target(sub, c): raise Refuse("a later part about the target", p.line)
             if uses and cost: raise Refuse("a later part about the target", p.line)
-            if uses and may and hole is None:
+            # ("you may discard a card. When you do, target ...": what has a target of its own isn't part of what may be declined)
+            if uses and may and hole is None and not (c.it != "target" and c.that != "target" and self.own_target(sub, c)):
                 fx[0]["fx"] += self.run(sub, c)
                 return fx
-            if uses and hole is not None:
+            if uses and hole is not None and c.each and (cut := self.apart_from(sub, c)):
+                # (what isn't about the targets any more happens once, whoever was chosen)
+                was, self.stop = self.stop, cut
+                try: hole += self.run(sub, c)
+                finally: self.stop = was
+                c.it = None if c.it == "target" else c.it; c.that = c.was if c.that == "target" else c.that; c.each = False
+                fx = fx + self.run(cut, c)
+            elif uses and hole is not None:
                 # (several targets: what follows happens for each of them, so all of it must be about them)
                 if c.each and not self.all_about(sub): raise Refuse("a later part about the targets", p.line)
                 hole += self.run(sub, c)
@@ -222,12 +249,16 @@ class Effects:
         elif q.get("ValidTgts") not in ("Creature.YouDontCtrl", "Creature.OppCtrl", "Creature.YouDontCtrl,Planeswalker.YouDontCtrl", "Creature.OppCtrl,Planeswalker.OppCtrl"): return None
         api = q.take("DB")
         q.take("ValidTgts")
+        # (without the second creature it can't be cast or used either, unless that one is "up to one")
+        self.second = "" if q.get("TargetMin") == "0" else " and #creature opp >= 1"
         t = self.target(p)
         if not t or t["f"] != "Creature.YouCtrl" or t["max"] != 1 or t["min"] != 1 or q.take("TargetMin") == "0" and api != "Fight": return None
         a, b = p.take("NumAtt"), p.take("NumDef")
         if api == "Fight":
             q.need("Defined", "ParentTarget", "Targeted"); q.need("TargetMax", "1")
             e = {"do": "fight", **({"p": self.num(a, c)} if a and a != "0" else {}), **({"t": self.num(b, c)} if b and b != "0" else {})}
+            # ("fights up to one": nobody has to; where the bonus comes either way only the whole could be left out)
+            if not self.second and len(e) == 1: e = {"do": "may", "fx": [e]}
         else:
             if a or b: return None
             q.need("DamageSource", "ParentTarget", "Targeted")
@@ -239,7 +270,7 @@ class Effects:
         if p.take("KW"): return None
         p.done("fight"); q.done("fight")
         if own: self.says("never aimed at two creatures of its own")
-        if c.spell: self.e["needs"] = "#creature you >= 1"
+        if c.spell: self.e["needs"] = "#creature you >= 1" + self.second
         return [e] + self.after(nxt, c)
     def tally(self, p, sub, api, c):
         """A sweeper that counts what it hit."""
@@ -248,6 +279,8 @@ class Effects:
         fx = getattr(self, "x_" + api)(p, c)
         p.done(api)
         c.tally = True
+        # (what is counted leaves the battlefield)
+        if fx[0]["do"] != "remove": raise Refuse("a later part", "how many cards it were")
         return [{"do": "tally", "fx": fx, "count": self.all(self.filt(f))}] + self.run(sub, c)
     def borrow(self, p, sub, c):
         """Until end of turn, untapped and with haste."""
@@ -333,14 +366,16 @@ class Effects:
         raise Refuse("counters", q.line)
 
     # ---- who and what
+    def anybodys(self, v):
+        """Some scripts aim only at your own what the card aims at anybody's (Dueling Coach, Konstrari Charm): the card's text decides."""
+        text = re.sub(r"\([^)]*\)", "", self.head.get("Oracle", "").replace("\\n", ". "))
+        if "YouCtrl" not in v or not re.search(r"\btarget\b", text, re.I) or re.search(r"\btarget\b[^.]*\b(you (control|own)|your)\b", text, re.I): return v
+        return ",".join(re.sub(r"\.$", "", re.sub(r"\+?\bYouCtrl\b\+?", lambda m: "+" if m[0].startswith("+") and m[0].endswith("+") else "", x)) for x in v.split(","))
     def target(self, p, each=False):
         v = p.take("ValidTgts")
         if not each and "TargetsForEachPlayer" in p: raise Refuse("number of targets", "one for each player")
         if v is None: return None
-        # (some scripts aim only at your own what the card aims at anybody's: Dueling Coach, Konstrari Charm)
-        text = re.sub(r"\([^)]*\)", "", self.head.get("Oracle", "").replace("\\n", ". "))
-        if "YouCtrl" in v and p.get("Origin", "Battlefield") == "Battlefield" and re.search(r"\btarget\b", text, re.I) and not re.search(r"\btarget\b[^.]*\b(you (control|own)|your)\b", text, re.I):
-            v = ",".join(re.sub(r"\.$", "", re.sub(r"\+?\bYouCtrl\b\+?", lambda m: "+" if m[0].startswith("+") and m[0].endswith("+") else "", x)) for x in v.split(","))
+        if p.get("Origin", "Battlefield") == "Battlefield": v = self.anybodys(v)
         lo, hi = p.take("TargetMin") or "1", p.take("TargetMax") or "1"
         if hi == "OneEach" and p.get("TargetsForEachPlayer") == "True" and self.svars.get(hi) == "PlayerCountOpponents$Amount" and lo in ("0", "OneEach") and re.fullmatch(r"\w+(\.[\w+]+)?", v) and re.search(r"\b(OppCtrl|YouDontCtrl)\b", v):
             p.take("TargetsForEachPlayer")
@@ -412,6 +447,12 @@ class Effects:
         fx = make("that_player")
         c.was, c.that, c.hole = c.that, "target", fx
         return self.maybe([{"do": "target_player", **({"opp": True} if opp else {}), "fx": fx}], t)
+    def about_target(self, make):
+        """What is done to a target that is chosen now. Inside, "it" is that target: a number about what the parts before (or the event) had as "it" would be counted of the wrong thing."""
+        try: outer = make("self")
+        except Refuse: outer = []
+        if re.search(r'"(n|p|t)": "[^"]*\bit\.', json.dumps(outer)): raise Refuse("a later part about something else than its target", json.dumps(outer))
+        return make("it")
     def on_thing(self, p, c, make, harm):
         """An effect on permanents that isn't removal: `aim` tries each likely target, and what follows may speak of "it"."""
         t = self.target(p, each=True)
@@ -427,11 +468,11 @@ class Effects:
             return self.maybe(make(f), t)
         f = self.filt(t["f"])
         if t["max"] != 1:
-            inner = make("it")
+            inner = self.about_target(make)
             fx = self.times([{"do": "aim", "f": f, **({} if harm else {"own": True}), "fx": inner}], t)
             c.it, c.hole, c.each = "target", inner, True
             return fx
-        fx = make("it")
+        fx = self.about_target(make)
         trick = self.is_("Instant") and c.spell and not harm and "creature" in f.split()
         a = {"do": "aim_trick", "f": f, "fx": fx} if trick else {"do": "aim", "f": f, "fx": fx}
         if trick: self.e["trick"] = True
@@ -487,6 +528,8 @@ class Effects:
             e = {"do": "discard" if mode == "TgtChoose" else "discard_random"}
             if n != 1: e["n"] = n
             if mode == "Random":
+                # (inside "as" every number is the other player's)
+                if w != "you" and isinstance(n, str) and n != "x": raise Refuse("discard", "a number of yours, at random")
                 if w != "you": e = {"do": "as", "who": w, "fx": [e]}
             elif w != "you": e["who"] = w
             return [e]
@@ -545,7 +588,7 @@ class Effects:
             c.it = "many"
             return [{"do": "each_opp", "fx": self.maybe([{"do": "remove", "how": how, "to": "defending " + self.of_each(t)}], t)}]
         f = self.theirs(t["f"], c) or self.filt(t["f"])
-        inner = [{"do": "remove", "how": how, "to": "permanent" if f == "any" else f}]
+        inner = [{"do": "remove", "how": how, "to": "permanent" if f == "any" else "permanent you" if f == "you" else f}]   # ("you" alone is the player)
         fx = self.times(inner, t) if t["max"] != 1 else self.maybe(inner, t)
         c.it = "target"
         if t["max"] != 1: c.hole, c.each = inner, True
@@ -682,7 +725,7 @@ class Effects:
             # ("on a creature you control", which isn't targeted)
             p.need("ChoiceAmount", "1"); p.take("ChoiceOptional")
             if kind != "P1P1" or p.get("Defined") or p.get("ValidTgts"): raise Refuse("counters", p.line)
-            fx = [{"do": "counters", **({"n": n.out()} if n.out() != 1 else {}), "to": "it"}]
+            fx = self.about_target(lambda w: [{"do": "counters", **({"n": n.out()} if n.out() != 1 else {}), "to": w}])
             c.it, c.hole = "target", fx
             return [{"do": "aim", "f": self.filt(ch), "own": True, "fx": fx}]
         if kind in ("P1P1", "M1M1"):
@@ -743,6 +786,7 @@ class Effects:
             p.need("Defined", "Self")
             return [{"do": "remove", "how": "sacrifice", "to": "self"}]
         f = self.all(self.filt(v))
+        if isinstance(n, str) and "#" in n and p.get("Optional") == "True": self.says("\"any number\" is all of them or none")
         return self.on_player(p, c, lambda w: [{"do": "sacrifice", **({"n": n} if n != 1 else {}), "f": f, "who": w}])
     def x_SacrificeAll(self, p, c):
         d = p.take("Defined")
@@ -771,12 +815,15 @@ class Effects:
         names = p.take("Choices").split(",")
         n, lo = p.take("CharmNum") or "1", p.take("MinCharmNum")
         lo = lo or n
-        of = []
+        of, needs = [], self.e.get("needs")
         for x in names:
             q = P(self.svars[x])
             of.append(self.chain(q, c.but()))
+            # (what one mode needs isn't what the whole needs: `wants_modes`)
+            self.e.pop("needs", None)
             # (counterspells have a window of their own, which looks at the whole spell)
             if "'do': 'counter'" in str(of[-1]): raise Refuse("modes", "one that counters")
+        if needs: self.e["needs"] = needs
         if (n, lo) == ("1", "1"): do = "choose"
         elif (n, lo) == ("2", "2") and len(of) > 2: do = "choose_two"
         elif lo == "1" and n == str(len(of)): do = "choose_any"
@@ -789,7 +836,8 @@ class Effects:
         t = self.target(p)
         d = p.take("Defined")
         if t and d in ("Self", "TriggeredCardLKICopy") and t["max"] == 1 and self.thing(d, c) == "self":
-            return [{"do": "fight_it", "f": self.filt(t["f"]), **({"may": True} if t["min"] == 0 else {})}]
+            # ("it" is what entered, died or was discarded in these: this creature is the one that fights)
+            return [{"do": "fight_it", "f": self.filt(t["f"]), **({"may": True} if t["min"] == 0 else {}), **({} if c.itself or c.event in ("", "act", "spell", "chapter") else {"self": True})}]
         raise Refuse("effect Fight", p.line)
     def x_GainControl(self, p, c):
         t = self.target(p)
@@ -832,6 +880,8 @@ class Effects:
         if t:
             if t["max"] != 1: raise Refuse("copy", p.line)
             of = self.filt(t["f"])
+            # ("you" alone is the player)
+            if of == "you": of = "permanent you"
         else:
             w = self.thing(p.take("Defined"), c)
             if w == "bearer": raise Refuse("copy", p.line)
@@ -950,7 +1000,7 @@ class Effects:
             f = self.filt(p.take("ChangeType"))
             p.need("ChangeNum", "1")
             if how != "bounce" or self.players(p.take("DefinedPlayer") or p.take("Defined"), c) != "you": return None
-            if f == "land you": return [{"do": "return_land"}]
+            if f == "land you": return [{"do": "return_land"}] if p.take("Mandatory") == "True" else [{"do": "may", "fx": [{"do": "return_land"}]}]
             return [{"do": "bounce_own", "f": f}]
         return self.remove(how, p, c)
     def z_Library(self, to, p, c):
@@ -1006,7 +1056,7 @@ class Effects:
         if self.word: return None
         if t: v, lo, hi = t["f"], t["min"], t["max"]
         else:
-            v, lo, hi = p.take("ChangeType"), 0, p.take("ChangeNum") or "1"
+            v, lo, hi = p.take("ChangeType"), int(p.get("Mandatory") == "True"), p.take("ChangeNum") or "1"
             if not hi.isdigit(): t = {"n": self.num(hi, c), "min": 0}; hi = "99"
             if self.players(d, c) != "you": return None
             hi = int(hi)
@@ -1020,7 +1070,7 @@ class Effects:
         if to == "Battlefield" and not mine and not mine_now: raise Refuse("from Graveyard to Battlefield", "under its owner's control")
         if own and to == "Battlefield": return self.revive(self.filt(re.sub(r"\+?(OppOwn|OppCtrl|YouDontOwn|YouDontCtrl)", "", v).replace(".+", ".").replace(".,", ",").rstrip("."), "graveyard"), "opps", t, hi, lo, tapped, ctr)
         f = self.filt(v, "graveyard")
-        if to == "Exile": return [{"do": "exile_from_graveyard", "f": f}] if hi == 1 and not mine and "Opp" not in v else None
+        if to == "Exile": return ([{"do": "exile_from_graveyard", "f": f}] if lo else [{"do": "may", "fx": [{"do": "exile_from_graveyard", "f": f}]}]) if hi == 1 and not mine and "Opp" not in v else None
         if to == "Battlefield" and not mine and "Opp" not in v and "Dont" not in v: return self.revive(f, "players", t, hi, lo, tapped, ctr)
         if not mine: return None
         if to == "Hand" and not ctr and hi == 1 and lo == 1 and t and re.search(r"Targeted|ParentTarget", self.rest_text(self.next_ or "")): c.it = "target"; return [{"do": "regrow", "f": f}]
@@ -1031,7 +1081,7 @@ class Effects:
             # (only `regrow` knows that "another" isn't the card itself)
             if "other" in f.split(): e["do"] = "regrow"
             return self.maybe([e], {"min": lo}) if hi == 1 else [e]
-        if to == "Battlefield" and ("n" in (t or {}) or hi != 1 or self.also): return self.revive(f, "you", t, hi, lo, tapped, ctr)
+        if to == "Battlefield" and ("n" in (t or {}) or hi != 1 or self.also or self.attacking): return self.revive(f, "you", t, hi, lo, tapped, ctr)
         if to == "Battlefield" and re.search(r"Targeted|ParentTarget|Remembered", self.rest_text(self.next_ or "")) and "other" not in f.split(): c.it = "target"; return self.revive(f, "you", t, hi, lo, tapped, ctr)
         if to == "Battlefield" and hi == 1:
             if "other" in f.split() and not ctr:
@@ -1080,6 +1130,11 @@ class Effects:
             f = self.filt(who or "Creature")
             if m == "CantBlock": return [{"do": "no_block", "f": f}]
             return [{"do": "pump", "kw": kw, "to": "each " + f}]
-        if "ValidTgts" in p: return self.on_thing(p, c, lambda w: [{"do": "pump", "kw": kw, "to": w}], m == "CantBlock")
+        if "ValidTgts" in p:
+            also = []
+            # ("this and up to one other target creature")
+            if rem == "Self & Targeted" and p["ValidTgts"].startswith("Creature"): also = [{"do": "pump", "kw": kw}]; p["ValidTgts"] = p["ValidTgts"] if "Other" in p["ValidTgts"] else join_other(p["ValidTgts"])
+            elif rem not in (None, "Targeted"): raise Refuse("effect Effect", p.line)
+            return also + self.on_thing(p, c, lambda w: [{"do": "pump", "kw": kw, "to": w}], m == "CantBlock")
         w = self.thing(rem, c)
         return [{"do": "pump", "kw": kw, **({"to": w} if w != "self" else {})}]

@@ -119,9 +119,14 @@ impl Game {
             _ => true,
         })
     }
+    /// Card k in p's graveyard can be exiled for a cost of `about`. ("Other": not itself, where it lies there; no card in a graveyard has a number of its own.)
+    pub(super) fn burns_for(&self, p: u8, f: &FNum, k: CardId, about: CardId) -> bool {
+        let other = f.f.0.iter().any(|x| x.other);
+        !(other && k == about) && self.fits(&f.f, &self.card_view(k, p), p, if other { u32::MAX } else { 0 })
+    }
     /// Exiles n matching cards from p's graveyard for a cost, what p wants back least.
     pub(super) fn exile_from_gy(&mut self, p: u8, f: &FNum, n: usize, about: CardId) {
-        let ok = |g: &Game, k: CardId| g.fits(&f.f, &g.card_view(k, p), p, 0);
+        let ok = |g: &Game, k: CardId| g.burns_for(p, f, k, about);
         let l = self.choose_back(p, "Exile which card from your graveyard?", Some(about), ok, n, n, |g| {
             let mut l: Vec<CardId> = g.pl[p as usize].gy.iter().copied().filter(|&k| ok(g, k)).collect();
             let worth = |k: CardId| { let d = g.def(k); if d.r.outrider { return -1.0 } d.engine + d.p as f32 + 0.5 * d.mv as f32 };

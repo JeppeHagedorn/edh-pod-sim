@@ -6,7 +6,11 @@
   python3 tools/library.py --names               asks Scryfall again for the names that cards are printed under in other worlds
   python3 tools/library.py --images              asks Scryfall for pictures of new tokens
   python3 tools/library.py --combos              asks Commander Spellbook for its combos of two cards (40 requests)
+  python3 tools/library.py --digital             asks Scryfall for the cards that were never printed (tools/digital.txt: they don't count in tools/forge_gaps.py)
   python3 tools/library.py --card "Sol Ring"     what is in there about a card
+
+tools/refuse.json: cards that the converter would take but that are known to come out wrong, {name: why}: they stay blanks. For what can't be mended at its cause,
+above all mistakes in Forge's own scripts.
 
 After a new version of Forge or of tools/from_forge.py: run the first one, then `cargo test`, `node tools/test_deck.mjs`, commit.
 Entries made by hand (data/cards) always go first: those cards are in here only with their colours and what a deck builder has to know.
@@ -23,12 +27,12 @@ import argparse, collections, json, os, pathlib, re, subprocess, sys, time, unic
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from from_forge import COLORS, KEYWORDS, Converter, Forge, Refuse, ROOT, braces, by_hand   # noqa: E402
+from forge_cards import NO_CARDS, refused   # noqa: E402
 from brackets import LANDS   # noqa: E402
 
 OUT = ROOT / "data/library"
 SOURCE = "converted from the card scripts of Forge (https://github.com/Card-Forge/forge, GPL-3.0) by tools/from_forge.py"
 NAMES = "names and banned cards from Forge (https://github.com/Card-Forge/forge, GPL-3.0); names in other worlds and pictures of tokens from Scryfall (https://scryfall.com)"
-NO_CARDS = {"Plane", "Phenomenon", "Scheme", "Vanguard", "Conspiracy", "Dungeon", "Emblem", "Ongoing"}
 EXTRA = re.compile(r"(?<!they )\btakes? (an|two|three|x) extra turn", re.I)
 # what the converter says -> a person's words
 WHY = [("double-faced", "it has two faces"), ("two halves", "it is two cards in one"), ("keyword Partner", "a kind of partner that the engine doesn't have"), ("keyword", "the engine doesn't have its keyword"),
@@ -43,7 +47,7 @@ WHY = [("double-faced", "it has two faces"), ("two halves", "it is two cards in 
        ("flicker", "it moves cards in a way the engine can't"), ("exile from", "it moves cards in a way the engine can't"), ("Animate", "it changes what something is in a way the engine can't"), ("copy", "it makes a copy of a kind that the engine can't"),
        ("Copy", "it makes a copy of a kind that the engine can't"), ("Clone", "it makes a copy of a kind that the engine can't"), ("card type", "it is a kind of card that the engine doesn't have"), ("discard", "it makes somebody discard in a way the engine can't"),
        ("Discard", "it makes somebody discard in a way the engine can't"), ("damage", "it deals damage in a way the engine can't"), ("DealDamage", "it deals damage in a way the engine can't"), ("Pump", "its bonus is of a kind that the engine can't give"),
-       ("engine", "the engine can't read it yet"), ("", "a part of its text isn't understood")]
+       ("wrong", "a check found that it would do something else than it says"), ("engine", "the engine can't read it yet"), ("", "a part of its text isn't understood")]
 # what a mana rock or a mana creature costs besides its mana: it stays tapped, has to be paid for as it enters or later on, or needs something else on the table
 PRICE = re.compile(r"doesn't untap during|would enter|\bmana of any (one )?color among|^(At the beginning|When (?!you )|Whenever (?!you ))[^\n]*(\bsacrifice (it|this|[A-Z])|damage to you\b|you lose \d)", re.M)
 ZONES = ("Library", "Hand", "Graveyard", "Battlefield", "Exile")
@@ -178,7 +182,7 @@ def make(root):
     forge, hand = Forge(root), by_hand()
     ours = json.loads((ROOT / "data/oracle.json").read_text(encoding="utf-8"))
     ours = {n: o for n, o in ours.items() if n in hand or not o.get("text") or o["type"].startswith("Basic ")}
-    works, blanks, other, no = {}, {}, {}, {}
+    works, blanks, other, no, wrong = {}, {}, {}, {}, refused()
     for p in sorted(forge.cards.rglob("*.txt")):
         if "rebalanced" in p.parts: continue   # (cards of a digital format)
         text = p.read_text(encoding="utf-8")
@@ -194,12 +198,13 @@ def make(root):
         # (made by hand, but no deck here has had it: the facts are Forge's)
         if n in hand: works[n] = [*facts(f), f.get("Oracle", "").replace("\\n", "\n"), col, ab, 0]; continue
         try:
-            e, o = forge.convert(n) if forge.script(n) == text else forge._convert(n, text)
+            if n in wrong: raise Refuse("wrong", wrong[n])
+            e, o = forge.convert(n) if forge.script(n) == text else forge.convert_text(n, text)
         except Refuse as x: no[n] = x
         except Exception as x: no[n] = Refuse("unexpected form", repr(x))
         else:
             pt = f'{o["power"]}/{o["toughness"]}' if "power" in o else ""
-            works[n] = [o["cost"], o["type"], pt, o["text"], col, ab, None if o["type"].startswith("Basic ") or not o["text"] else e]
+            works[n] = [o["cost"], o["type"], pt, o["text"], col, ab, None if o["type"].startswith("Basic ") or not o["text"] and not set(e) & {"adventure_half", "back"} else e]
             continue
         blanks[n] = (f, col, ab)
     # what the engine can't read after all
@@ -224,6 +229,7 @@ def make(root):
         elif isinstance(x, list): [walk(v) for v in x]
         elif isinstance(x, str) and x in tokens and x not in used: used.add(x); walk(tokens[x])
     walk([c[6] for c in works.values()])
+    if (gone := [n for n in wrong if n in works or n not in blanks]): sys.exit(f"tools/refuse.json names cards that aren't refused: {gone}")
     commit = subprocess.run(["git", "-C", root, "log", "-1", "--format=%H %cs"], capture_output=True, text=True).stdout.split()
     banned = re.search(r"^Banned:(.*)$", (forge.root / "forge-gui/res/formats/Casual/Commander.txt").read_text(encoding="utf-8"), re.M)[1].split("; ")
     keys = {key(n) for n in [*works, *out]}
@@ -300,6 +306,14 @@ def worlds():
     write_names(read("names") | dict(worlds=dict(sorted(out.items())))); print(len(out), "names")
 
 
+def digital():
+    """Cards that exist on screens only."""
+    url, out = "https://api.scryfall.com/cards/search?" + urllib.parse.urlencode({"q": "-in:paper -t:token -legal:commander", "unique": "cards"}), set()
+    while url: d = ask(url); out |= {c["name"].split(" // ")[0] for c in d["data"]}; url = d.get("next_page")
+    if len(out) < 300: sys.exit(f"only {len(out)} cards: not taken over")
+    (ROOT / "tools/digital.txt").write_text("\n".join(sorted(out)) + "\n", encoding="utf-8"); print(len(out), "cards")
+
+
 def combos():
     url, out = "https://backend.commanderspellbook.com/variants/?" + urllib.parse.urlencode({"limit": 100, "q": "cards=2 legal:commander"}), set()
     cards = read("works")["cards"] | read("blanks")["cards"]
@@ -339,11 +353,12 @@ def images():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--card")
-    for k in ("diff", "all", "names", "images", "combos"): ap.add_argument("--" + k, action="store_true")
+    for k in ("diff", "all", "names", "images", "combos", "digital"): ap.add_argument("--" + k, action="store_true")
     a = ap.parse_args()
     if a.names: return worlds()
     if a.images: return images()
     if a.combos: return combos()
+    if a.digital: return digital()
     if a.card:
         for k in ("works", "blanks"):
             if (c := read(k)["cards"].get(a.card)): return print(k, json.dumps(c, ensure_ascii=False, indent=1))

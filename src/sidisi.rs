@@ -378,10 +378,10 @@ impl Game {
         kinds.into_iter().map(|k| own.iter().filter(|m| m.kw & CHANGELING != 0 || self.def(m.card).kinds.iter().any(|x| x == k)).count()).max().unwrap_or(0).max(every) as i32
     }
     /// Cards in p's graveyard that match, one of each, but not the one just sacrificed for this spell.
-    pub(super) fn raisable(&self, p: u8, f: &Filter) -> Vec<CardId> {
+    pub(super) fn raisable(&self, p: u8, f: &Filter, src: u32) -> Vec<CardId> {
         let mut l = self.pl[p as usize].gy.clone();
         if let Some(k) = self.sacked.and_then(|s| l.iter().rposition(|&c| c == s)) { l.remove(k); }
-        l.retain(|&c| self.fits(f, &self.card_view(c, p), p, 0));
+        l.retain(|&c| self.fits(f, &self.card_view(c, p), p, src));
         l.sort();
         l.dedup();
         l
@@ -551,7 +551,7 @@ impl Game {
                 if let Some(i) = self.idx(id) { self.bf[i].unearthed = true }
             }
             Fx::Raise { f, to } => {
-                let l = self.raisable(me, f);
+                let l = self.raisable(me, f, c.src.id);
                 if l.is_empty() { return }
                 let back = |g: &mut Game, k: usize| {
                     let gy = &mut g.pl[me as usize].gy;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests of tools/library.py on small faces written for this, and of data/library as it is: python3 tools/test_library.py (no checkout of Forge needed)."""
-import json, pathlib, sys, unittest
+import json, os, pathlib, sys, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from library import about, blank, body, facts, identity, key, read, sides
@@ -85,6 +85,15 @@ class Library(unittest.TestCase):
         done = json.loads(SPEED.read_text())["decks"]
         for s in OWNER:
             if s not in done and load(s)["bracket"] > rules(s)["floor"]: self.assertIn("owner's word", load(s)["bracket_why"], s)
+    @unittest.skipUnless(os.environ.get("FORGE"), "FORGE=DIR: a checkout of Forge")
+    def test_the_order_of_conversion_changes_nothing(self):
+        """Every entry stands in the library as the converter makes it, tokens and halves of cards included, whichever card comes first."""
+        from forge_cards import converted
+        from from_forge import Forge
+        f = Forge(os.environ["FORGE"]); works = read("works"); now = converted(f, 5)
+        same = lambda e, l: json.loads(json.dumps(e)) == l or l is None and not set(e) & {"adventure_half", "back", "trig", "act", "stat", "spell"}
+        self.assertEqual([n for n, (e, _) in now.items() if n not in works["cards"] or works["cards"][n][6] != 0 and not same(e, works["cards"][n][6])], [])
+        self.assertEqual({n for n, c in works["cards"].items() if c[6] != 0} - set(now), set()); self.assertEqual([n for n, t in works["tokens"].items() if json.loads(json.dumps(f.new.get(n))) != t], [])
 
 
 if __name__ == "__main__":

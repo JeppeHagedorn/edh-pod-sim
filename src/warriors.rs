@@ -118,6 +118,8 @@ impl Game {
             let Some(i) = self.idx(x as u32) else { return 0 };
             let pw = if r.sac_mv { self.def(self.bf[i].card).mv } else { self.bf[i].p.max(0) };
             self.sacked = Some(self.bf[i].real());
+            // --- sets
+            if self.any.sets { self.moved = vec![self.view(i)] }
             say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
             self.leave(i, How::Sacrifice);
             return pw;
@@ -330,13 +332,19 @@ impl Game {
                 self.mays += 1;
                 if self.depth > 0 && self.mays > 40 { return }
                 let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
-                let go = |g: &mut Game, k: usize| if k == 0 { g.run(fx, &mut Ctx { ctrl: me, src, it, that, x, n, used: vec![], counting: false }) };
+                // ("up to two target creatures" are two of these: what one has aimed at isn't there for the next)
+                let used = c.used.clone();
+                let go = |g: &mut Game, k: usize| if k == 0 { g.run(fx, &mut Ctx { ctrl: me, src, it, that, x, n, used: used.clone(), counting: false }) };
                 let title = self.titled(me, || format!("You may: {}. Do it?", self.words_on(fx, &c.src, &c.it)));
                 let k = self.ask_each(me, &title, Some(src.card), 2, |_, k| yes_no(k), go);
-                go(self, k);
+                if k == 0 {
+                    let mut inner = Ctx { ctrl: me, src, it, that, x, n, used, counting: false };
+                    self.run(fx, &mut inner);
+                    c.used = inner.used;
+                }
             }
             Fx::As { who, fx } => for q in self.players(who, c) {
-                let mut k = Ctx { it: c.it, that: c.that, ..self.ctx(q, c.src) };
+                let mut k = Ctx { it: c.it, that: c.that, x: c.x, n: c.n, ..self.ctx(q, c.src) };
                 self.run(fx, &mut k);
             },
             Fx::UnlessPays { cost, fx } => {
@@ -451,7 +459,8 @@ impl Game {
                 let (src, it) = (c.src.id, c.it.id);
                 let go = |g: &mut Game, k: usize| if let (0, Some(i), Some(_)) = (k, g.idx(src), g.idx(it)) { g.bf[i].attached = it };
                 let title = self.titled(me, || format!("Attach it to {}?", self.def(c.it.card).name));
-                let k = self.ask_each(me, &title, Some(c.src.card), 2, |_, k| yes_no(k), go);
+                // (a person has the choice only where the card gives one)
+                let k = if self.is_human(me) && !self.optional(c, "attach") { 0 } else { self.ask_each(me, &title, Some(c.src.card), 2, |_, k| yes_no(k), go) };
                 if k == 0 { say!(self, "    attached to {}", self.def(c.it.card).name) }
                 go(self, k);
             }

@@ -84,6 +84,14 @@ def braces(cost):
     return out
 
 
+def hues(s):
+    """"white,blue" or "all" as letters."""
+    w = [x for x in s.replace(" ", "").lower().split(",") if x]
+    if w == ["all"]: return "WUBRG"
+    if any(x not in COLORS and x != "colorless" for x in w): raise Refuse("colour", s)
+    return "".join(COLORS[x] for x in w if x in COLORS)
+
+
 def payable(c):
     """Costs that the engine's `Cost` takes: one kind of hybrid mana, no {2/W}."""
     h = set(re.findall(r"\{(\w/\w)\}", c))
@@ -196,6 +204,8 @@ class Card:
         out, subs, colors = [], 0, 0
         cards = zone != "battlefield" or stack
         if head in TYPES: out.append(TYPES[head])
+        # ("any target" that isn't a commander can be a player, too: no filter for permanents says that)
+        elif head == "Any" and rest: raise Refuse("target", s)
         elif head in ("Card", "Spell", "Any"): pass
         elif head == "Permanent": out += ["noninstant", "nonsorcery"] if cards else []
         elif head in ("Legendary",): out.append("legendary")
@@ -233,7 +243,7 @@ class Card:
                 if hi is not None: out.append(f"{k}<={int(n) + hi}")
             elif p in self.lib.kinds: out.append(p); subs += 1
             elif (m := re.fullmatch(r"base(Power|Toughness)(GE|LE|EQ)(\d+)", p)): out += [f"base{m[1].lower()}{o}={m[3]}" for o in {"GE": ">", "LE": "<", "EQ": "><"}[m[2]]]
-            elif (m := re.fullmatch(r"named(.+)", p)): out.append("named:" + m[1].replace(";", ",").replace(" ", "~"))
+            elif (m := re.fullmatch(r"named(.+)", p)): out.append("named:" + m[1].replace(";", ",").replace("_", "~").replace(" ", "~"))
             elif p in ("attacking Opponent", "attacking Player.Opponent", "attacking Opponent.Player") and not cards: out += ["attacking", "at_opp"]
             elif p == "!TriggeredAttacker" and self.about and self.about.it == "event" and self.about.event.startswith("attack"): out.append("notit")
             elif p == "TargetedPlayerCtrl" and self.about and self.about.that == "target" or p == "RememberedPlayerCtrl" and self.about and self.about.that == "each" and zone == "battlefield": out.append("theirs")
@@ -321,6 +331,7 @@ class Card:
             if v == "Count$ThisTurnCast_Card.YouCtrl": return "spells_cast"
             if v == "Count$AttackersDeclared": return "raiders"
             if v == "Count$TotalCommanderCastFromCommandZone": return "commander_casts"
+            if v == "Count$ValidBattlefield,Command Card.IsCommander+YouOwn$GreatestCardManaCost": return "commander_mv_here"
             if (m := re.fullmatch(r"Count\$Devotion\.(Black|Blue|Red)", v)): return "devotion_" + m[1].lower()
             if (m := re.fullmatch(r"Count\$Kicked\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "x >= 1")
             if (m := re.fullmatch(r"Count\$Compare (\w+) (\w\w\d+)\.(\d+)\.(\d+)", v)): return self.either(int(m[3]), int(m[4]), self.compare(self.expr(m[1], c), m[2]))
@@ -404,11 +415,13 @@ class Card:
                  "Ferocious": "#creature you power>=4 >= 1", "Landfall": "landfall", "Blessing": "blessed"}.get(n)
             if not w: raise Refuse("condition", n)
             out.append(w)
-        if (t := p.take("PlayerTurn")): out.append("your_turn" if t == "True" else "not your_turn")
+        if (t := p.take("PlayerTurn")): out.append({"True": "your_turn", "You": "your_turn", "NotPlayerTurn": "not your_turn", "False": "not your_turn", "Opponent": "not your_turn", "Player.Opponent": "not your_turn"}.get(t) or self.no("condition", f"PlayerTurn$ {t}"))
         if p.take("NotPlayerTurn"): out.append("not your_turn")
         return " and ".join(out) or None
     def charges(self, kind):
         """Counters of every other kind lie on a permanent as one number, so one card can have only one kind."""
+        # (+1/+0 counters change its size, and each kind apart from +1/+1 is only a number here)
+        if re.fullmatch(r"[PM]\d+[PM]\d+", kind): raise Refuse("counters", kind)
         if self.charge not in (None, kind): raise Refuse("two kinds of counters", f"{self.charge}, {kind}")
         self.charge = kind
 
@@ -512,9 +525,12 @@ class Ctx:
     def __init__(self, event="", it=None, that=None, itself=False, spell=False):
         self.tally, self.hole, self.was, self.granted, self.mem, self.each, self.rolled = False, None, None, False, None, False, False
         self.event, self.it, self.that, self.itself, self.spell = event, it, that, itself, spell
+        # (tools/forge_sets.py) where the cards went that "Remembered" means; the cost of the ability sacrifices its source
+        # `paid`: what a cost has sacrificed is asked for as a set; `phase`: "that player" of a phase that is always one's own
+        self.moved, self.selfsac, self.paid = None, False, None
     def but(self, **k):
         c = Ctx(self.event, self.it, self.that, self.itself, self.spell)
-        c.tally, c.granted, c.mem = self.tally, self.granted, self.mem
+        c.tally, c.granted, c.mem, c.moved, c.selfsac, c.paid = self.tally, self.granted, self.mem, self.moved, self.selfsac, self.paid
         for a, b in k.items(): setattr(c, a, b)
         return c
 
@@ -527,8 +543,21 @@ from forge_lines import text_keywords   # noqa: E402
 from forge_blocks import Blocks     # noqa: E402  (building blocks for many cards; it looks first)
 
 
+from forge_sets import Sets         # noqa: E402  (these six are for what the others refuse)
+from forge_moves import Moves       # noqa: E402
+from forge_costs import Costs       # noqa: E402
+from forge_events import Events     # noqa: E402
+from forge_lasting import Lasting   # noqa: E402
+from forge_words import Words       # noqa: E402
+
+
 class Converter(Blocks, Lines, Effects, Card):
     pass
+
+
+class General(Words, Lasting, Events, Costs, Moves, Sets, Converter):
+    """The second try, for cards that `Converter` refuses. Empty as long as none of the six has anything in it."""
+    teaches = any(not n.startswith("__") for c in (Words, Lasting, Events, Costs, Moves, Sets) for n in vars(c))
 
 
 class Forge:
@@ -544,6 +573,20 @@ class Forge:
         for f in sorted((ROOT / "data/cards").glob("*.json")):
             for n, t in json.loads(f.read_text(encoding="utf-8")).get("tokens", {}).items(): self.have[n] = t
         self.new = {}
+        self.cls = None
+        # what the library calls its tokens: they keep their names, whatever is converted first and whatever comes in later
+        lib = ROOT / "data/library/works.json"
+        self.named = json.loads(lib.read_text(encoding="utf-8"))["tokens"] if lib.exists() else {}
+        self.called = {self.bare(t): n for n, t in self.named.items()}
+        # what stands on a token (tools/forge_text.py)
+        self.said = {}
+    @staticmethod
+    def bare(t):
+        """What makes a token what it is, to find one like it."""
+        return json.dumps({k: v for k, v in sorted(t.items()) if k not in ("value", "play", "note") and v not in ("", [])}, sort_keys=True)
+    def make(self, *a):
+        """A converter for a script, or for one side of it, or a token."""
+        return (self.cls or Converter)(self, *a)
     @staticmethod
     def slug(name):
         s = unicodedata.normalize("NFD", name.lower().replace(" // ", " "))
@@ -565,37 +608,57 @@ class Forge:
         """A token script as one of our tokens: its name (the definition goes to `new` unless there is one like it)."""
         p = self.root / f"forge-gui/res/tokenscripts/{script}.txt"
         if not p.exists(): raise Refuse("token", script)
-        c = Converter(self, p.read_text(encoding="utf-8"))
+        c = self.make(p.read_text(encoding="utf-8"))
         if sized: c.head["PT"] = "0/0"
         e = c.convert(token=True)
         t = {"type": c.facts()["type"]}
         if "PT" in c.head:
             pt = c.head["PT"].split("/")
             t["pt"] = [int(x) if x.isdigit() else 0 for x in pt]
-        cols = "".join(COLORS[x] for x in c.head.get("Colors", "").replace(" ", "").split(",") if x in COLORS)
+        cols = hues(c.head.get("Colors", ""))
         if cols: t["colors"] = "".join(x for x in "WUBRG" if x in cols)
         t |= {k: v for k, v in e.items() if k not in ("value", "play")}
-        if isinstance(t.get("pt"), str): raise Refuse("token", f"{script}: its size varies")
-        bare = lambda d: json.dumps({k: v for k, v in sorted(d.items()) if k not in ("value", "play", "note") and v not in ("", [])}, sort_keys=True)
+        # (one that says itself how large it is)
+        if isinstance(t.get("pt"), str): t["stat"] = [{"p": t["pt"], "t": t["pt"]}, *t.get("stat", [])]; t["pt"] = [0, 0]
         # (Food and Clues cost {T} only where the token says so)
+        bare = self.bare(t)
         for n, d in [*self.have.items(), *self.new.items()]:
-            if bare(d) == bare(t): return n
+            if self.bare(d) == bare: return n
+        said = c.head.get("Oracle", "").replace("\\n", "\n").replace(c.name, "this token")
+        if (n := self.called.get(bare)) and n not in self.have and n not in self.new: self.new[n] = t; self.said[n] = said; return n
         base = c.name.removesuffix(" Token")
-        name = base if "pt" not in t else f"{base} {c.head['PT']}"
+        name = base if "pt" not in t else f"{base} {c.head['PT'].replace('*', 'X')}"
         words = [t.get("kw", "").replace("_", " "), " and ".join(k for k, v in COLORS.items() if v in t.get("colors", "")) or "colorless", script]
-        while name in self.have or name in self.new:
+        while name in self.have or name in self.new or name in self.named:
             if not words: raise Refuse("token", script)
             name = f"{name} {words.pop(0)}".strip()
-        self.new[name] = t
+        self.new[name] = t; self.said[name] = said
         return name
     def sized(self, script):
         """Is its size given by the effect that makes it?"""
         m = re.search(r"^PT:(.*)$", (self.root / f"forge-gui/res/tokenscripts/{script}.txt").read_text(encoding="utf-8"), re.M)
-        return bool(m and not re.fullmatch(r"\d+/\d+", m[1].strip()))
+        # (one that says itself what its size is counts for itself)
+        return bool(m and not re.fullmatch(r"\d+/\d+", m[1].strip())) and "CharacteristicDefining$ True" not in (self.root / f"forge-gui/res/tokenscripts/{script}.txt").read_text(encoding="utf-8")
+    def sizes(self, script):
+        """[power, toughness] of a token script, None where it doesn't say."""
+        m = re.search(r"^PT:(.*)/(.*)$", (self.root / f"forge-gui/res/tokenscripts/{script}.txt").read_text(encoding="utf-8"), re.M)
+        return [int(x) if x.strip().isdigit() else None for x in m.groups()] if m else [None, None]
     def convert(self, name):
         """(entry, facts) of a card; raises Refuse."""
         s = self.script(name)
         if s is None: raise Refuse("no script", name)
+        return self.convert_text(name, s)
+    def convert_text(self, name, s):
+        """The same for a script that is at hand. What the plain converter refuses, `General` may know."""
+        try: return self.attempt(name, s)
+        except Refuse as x:
+            if not General.teaches or self.cls: raise
+            self.cls = General
+            try: return self.attempt(name, s)
+            # (the first reason is the one that is told: the part that is missing)
+            except Refuse: raise x from None
+            finally: self.cls = None
+    def attempt(self, name, s):
         before = dict(self.new)
         try: return self._convert(name, s)
         except Refuse:
@@ -607,13 +670,13 @@ class Forge:
             raise Refuse("unexpected form", repr(x))
     def _convert(self, name, s):
         sides = [x.strip("\n") for x in re.split(r"\nALTERNATE\s*\n", s)]
-        c = Converter(self, sides[0])
+        c = self.make(sides[0])
         mode = c.head.get("AlternateMode")
         if len(sides) == 1: return c.convert(), c.facts()
-        if len(sides) == 2 and mode in ("DoubleFaced", "Split") or mode == "Modal" and "Land" not in sides[1].split("Types:")[1].split("\n")[0]: return self.two_faces(c, Converter(self, sides[1]), mode)
+        if len(sides) == 2 and mode in ("DoubleFaced", "Split") or mode == "Modal" and "Land" not in sides[1].split("Types:")[1].split("\n")[0]: return self.two_faces(c, self.make(sides[1]), mode)
         if mode == "Adventure" and len(sides) == 2:
             e = c.convert()
-            h = Converter(self, sides[1])
+            h = self.make(sides[1])
             d = {"type": h.facts()["type"].split(" — ")[0]} | h.convert()
             cost = payable(braces(h.head["ManaCost"]))
             d["colors"] = "".join(x for x in "WUBRG" if x in cost)
@@ -621,7 +684,7 @@ class Forge:
             e["adventure_half"] = [h.name, cost]
             return e, c.facts()
         if mode == "Modal" and len(sides) == 2:
-            h = Converter(self, sides[1])
+            h = self.make(sides[1])
             if not h.is_("Land"): raise Refuse("double-faced card", mode)
             e = c.convert()
             self.add_half(h.name, {"type": h.facts()["type"]} | h.convert())

@@ -1175,7 +1175,9 @@ impl Game {
         let mut kinds: Vec<(f32, CardId)> = vec![];
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
-            if m.ctrl != p || self.def(m.card).legendary || m.turned || kinds.iter().any(|k| k.1 == m.card) || !self.fits_at(f, i, p, 0) { continue }
+            // (the filter says whose; a legend of somebody else's can be there twice)
+            let ours = self.def(m.card).legendary && self.bf.iter().any(|o| o.ctrl == p && o.card == m.card);
+            if ours || m.turned || kinds.iter().any(|k| k.1 == m.card) || !self.fits_at(f, i, p, 0) { continue }
             kinds.push((self.creature_value(i), m.card));
         }
         kinds.sort_by(|a, b| b.0.total_cmp(&a.0));

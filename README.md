@@ -159,6 +159,9 @@ Keyword lines ("Flying, haste") and basic lands are read from the oracle text. T
 Filters are words (`creature you power>=4`, `non-Dragon`, alternatives with `|`; subtypes capitalised) and say what the card says: `opp` only where the card
 means an opponent's. `foe` and `ours` in a condition are what the pilot waits for; a person may do otherwise. The full
 vocabulary is the enums in `src/db.rs`.
+An effect can say what it moved: `{"do": "track", "to": "graveyard", "fx": [{"do": "mill", "n": 4}]}`, and then `moved#creature` is how many of these were creature cards, `movedpower#any` their
+power, `each moved` they themselves (`to`: graveyard, hand, exile, battlefield; `left` for what has left the battlefield, `excess` for damage beyond what was lethal). Numbers of others stand in braces: `that{hand}` (the
+player it is about), `opps_max{#land you}`, `opps_if{life_lost >= 1}`; two numbers are compared as `that{#creature you} > #creature you`; `src_is equipped` asks about the source itself.
 
 ### Entries from Forge
 `tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
@@ -172,14 +175,40 @@ python3 tools/forge_decks.py --forge ../forge --out DIR    # the precons as deck
 python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
-Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 73% of the nonbasic cards of the
-median deck work (61% before the building blocks of `src/blocks.rs`), 22 of its cards are left to map, and the commander is ready in 62 of the 183 (34
-before). With the commander ready and at most ten cards left there are only 15 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 49% are converted.
+Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 75% of the nonbasic cards of the
+median deck work (61% before the building blocks of `src/blocks.rs`), 20 of its cards are left to map, and the commander is ready in 67 of the 183 (34
+before). With the commander ready and at most ten cards left there are only 15 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 52% work.
+Counted by how much they are played, 70.6% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
+here that the entry says what the card does and the engine does it, not that the pilot makes good use of it: it sees no use in milling opponents, for one (Maddening Cacophony).
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
 (some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what
 matters for a deck. Of the hand-made cards that weren't looked at while it was written the converter does 57%, 79% of these the same way; the entries
 that differ in the other half are the same rule in other words, or nearer to the text than ours. What is refused most: triggers and replacements that
 last a turn, some triggers for spells, modal counterspells, votes, copies until end of turn; no single one of them opens many cards.
+
+**Checked by machine.** Reading finds little, so four checks look for wrong cards: `tools/forge_mutate.py` (does every word of a script change the entry, also inside the values?), `tools/forge_text.py` (words, numbers,
+costs, verbs, targets and timing of the printed text against the entry), `tools/forge_check/` (a sample of converted cards, weighted by how much they are played, played in Forge itself and here from one position with every choice made at random: the sets
+of what can come of it have to be the same) and `tools/refuse.json` (cards whose script in Forge contradicts the card). Before the repairs 20 of
+the 520 (3.8%) were wrong: ten could be cast or used without a target, ten did something else than the card says (Marshal's Anthem was kicked for {2} instead of {1}{W}, Basri's Acolyte put both counters on
+one creature). All of that is mended at its cause, about 1,900 entries changed (nearly all only by asking for a target); in 160 cards drawn afterwards there were two more, both only about what a person may
+decline, mended too. A second round with sharper checks (planted faults showed what slipped through) found 8 more among the 520, so 28 (5.4%) were wrong at first: seven were again castable or usable with
+nothing to aim at, now modal spells and fights. 259 entries changed in the whole library and 6 cards are refused again; most of these faults came to light when one card for each effect, selector,
+event, key and word of the library (about 1,000) was played in the same way. Today none of the 520 differs without a known reason; 19 differ by limits of the engine (`tools/forge_check/known.json`). For
+96 of them (18%) at least one ability was never seen at work in a test position: those are covered by the other checks only. Two fresh draws of 160 cards after all repairs had one wrong card more (a land that came back
+untapped, mended) and none. Larger ones after the next merge (two of 520, and two of about 1,000 with one card for each word) found nine more kinds, 34 cards in the whole library: Mind Shatter discarded nothing, Alesha's creature
+came back without attacking, Auras sacrificed for something about "enchanted creature" did nothing. Mended, or refused (nine). So about one in two hundred of the cards drawn was still wrong before that, none of 160 drawn after it; expect some all the same, above all where a
+test position shows nothing. The 823 cards that came with named sets, numbers and conditions (`src/sets.rs`) were all read and all played in both programs (a fifth of them show nothing there but the card itself): about a dozen kinds of mistakes came out and were mended or
+refused before they got into the library, 27 that had been made by hand before say the same as the hand's entries, and a fresh draw of 160 cards of the whole library had no wrong one.
+That doesn't make them right: of 60 drawn from these 823 afterwards (by how much they are played) and played in positions made for them three were wrong (5%, 95% interval 1 to 14%), Pantlaza among them, who discovered twice a turn.
+The checks are blind to rules across two triggers and to several cards together. The three and nine more cards with the same causes are mended: two triggers or prices of one ability share "only once each turn" (Pantlaza, MACH-1, Chittering
+Skitterling), what a spell's price sets off no longer changes what the spell remembers (Momentous Fall and four others), and nothing happens without a target (Armored Scrapgorger, Grimgrin, Stockpiling Celebrant). The pilot now also casts
+counterspells with {X} (Syncopate and seven others), which it never did before. In a fresh draw of 160 cards none did anything that its text doesn't say, but adventures with {X} were always cast for 0 (Horn of Valhalla, An Unexpected Party):
+mended. 26 of the 160 showed nothing but the card itself, 11 had parts that never showed.
+One card more for each word of the library (1,188) showed four older ones that could never be used ("another creature card in your graveyard" found none, Corpse Hauler), mended.
+```
+python3 tools/forge_mutate.py --forge ../forge; python3 tools/forge_text.py --forge ../forge        # a minute each
+python3 tools/forge_check/run.py --forge ../forge --work DIR --sample 520 --seed 7 --deep           # needs a built Forge (its jar with all dependencies) and a JDK
+```
 
 ## Any deck
 On the page, "Add a deck" takes a pasted list (Moxfield, Archidekt, Magic Online, Arena, Forge, plain text) and says at once what is wrong with it, how
@@ -195,8 +224,8 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
 | made by hand (they always go first) | 1,877 |
-| converted | 14,960 |
-| not yet: **blanks** | 17,018 |
+| converted | 15,759 |
+| not yet: **blanks** | 16,219 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Mana Vault, Mox Diamond), one mana from a land, no body of more than
@@ -235,12 +264,12 @@ The library is about 1.4 MB compressed and is loaded only when somebody adds a d
 | Forge's 184 Commander precons | decks |
 |---|---|
 | no card missing: the twelve on the page | 12 |
-| the commander works, at most ten cards missing: they get a win rate whatever takes their place (First Flight 4, Token Triumph 5, Elven Empire 9) | 3 |
-| the commander works, 11 to 15 missing: a win rate with stand-ins, none if they are left blank | 9 |
-| the commander works, more than 15 missing | 38 |
-| the commander doesn't work | 122 |
+| the commander works, at most ten cards missing: they get a win rate whatever takes their place (First Flight 4, Token Triumph 5, Elven Empire 7) | 3 |
+| the commander works, 11 to 15 missing: a win rate with stand-ins, none if they are left blank | 12 |
+| the commander works, more than 15 missing | 40 |
+| the commander doesn't work | 117 |
 
-The median precon has 22 cards missing. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
+The median precon has 20 cards missing. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
 Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
 Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
 

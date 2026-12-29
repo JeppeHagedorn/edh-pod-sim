@@ -428,11 +428,10 @@ class Blocks:
         raise Refuse("effect Play", p.line)
 
     # ---- keywords
-    def keyword(self, l):
-        w, *a = l.split(":")
+    def keyword_of(self, w, a, l):
         fn = getattr(self, "k_" + re.sub(r"\W", "_", w), None)
         if fn: return fn(a, l)
-        return super().keyword(l)
+        return super().keyword_of(w, a, l)
     def way(self, name, cost, l):
         """Another cost that it can be cast for (X is then 1)."""
         if "X" in self.head.get("ManaCost", "") or self.kicked: raise Refuse("keyword " + name, l)
@@ -470,14 +469,14 @@ class Blocks:
         for on in ("block", "blocked"): self.trigs.append({"on": on, "f": "this", **({"once": True} if on == "blocked" else {}), "do": [{"do": "pump", "p": n, "t": n}]})
     def k_Intimidate(self, a, l): self.evade("this", "nonartifact strange")
     def k_Landwalk(self, a, l):
-        if a[0] in ("Swamp", "Island", "Land.nonBasic"): return super().keyword(l)
+        if a[0] in ("Swamp", "Island", "Land.nonBasic"): return super().keyword_of("Landwalk", a, l)
         self.evade("this", "beside:{" + self.filt(a[0] if a[0].split(".")[0] in TYPES or a[0] in LANDS else self.no("keyword Landwalk", l)).replace(" ", "~") + "}")
     def k_Skulk(self, a, l): self.evade("this", "power>={1~+~src.power}")
     def k_Horsemanship(self, a, l): self.evade("this", "any"); self.play.append("no other card with horsemanship is taken into account") if "no other card with horsemanship is taken into account" not in self.play else None
     def k_Prevent_all_combat_damage_that_would_be_dealt_to_and_dealt_by_CARDNAME_(self, a, l): self.kw.append("deals_no_combat_damage"); self.harm({"to": "this", "times": 0, "combat": True})
     def k_Prevent_all_combat_damage_that_would_be_dealt_by_CARDNAME_(self, a, l): self.kw.append("deals_no_combat_damage")
     def k_Flashback(self, a, l):
-        if not a or re.fullmatch(r"[\dWUBRGXC ]+", a[0]): return super().keyword(l)
+        if not a or re.fullmatch(r"[\dWUBRGXC ]+", a[0]): return super().keyword_of("Flashback", a, l)
         k = self.cost(a[0])
         self.one("flashback", k.pop("cost", "{0}"))
         price = {}
@@ -526,6 +525,7 @@ class Blocks:
             p.pop("AffectedDefined", None); p.take("AddSVar"); p["Affected"] = "Card.Self"; self.svars["CountersOnIt"] = "Count$CardCounters.P1P1"
             if "CheckSVar" in p: raise Refuse("static Continuous", p.line)
             p["CheckSVar"], p["SVarCompare"] = "CountersOnIt", f"GE{n}"
+            aff = p["Affected"]
         elif p.get("AffectedDefined") in ("Equipped", "Enchanted") and aff and "." in aff and "Self" not in aff:
             k = "EquippedBy" if p["AffectedDefined"] == "Equipped" else "EnchantedBy"
             p.pop("AffectedDefined", None); p["Affected"] = aff + "+" + k
@@ -562,7 +562,7 @@ class Blocks:
         f = self.all(self.filt(aff if "AffectedDefined" not in p else (aff or "Creature") + ("+" if "." in (aff or "") else ".") + ("EquippedBy" if p["AffectedDefined"] == "Equipped" else "EnchantedBy")))
         for k in mine:
             was, self.trigs = self.trigs, []
-            try: super().keyword(k); got = self.trigs
+            try: self.keyword(k); got = self.trigs
             finally: self.trigs = was
             if not got: raise Refuse("keyword", k)
             self.e.setdefault("lend", []).append({"f": f, **({"if": cond} if cond else {}), "trig": got})
@@ -862,6 +862,7 @@ class Blocks:
         if kind == "Spell" or by.startswith("Spell."): raise Refuse("trigger BecomesTarget", p.line)
         f = "this" if v in ("Card.Self", "Creature.Self", "Permanent.Self") else self.all(self.filt(v))
         if f != "this" and not all("you" in x.split() for x in f.split(" | ")): raise Refuse("trigger BecomesTarget", p.line)
+        if re.search(r"(^|,)Spell\b", v): self.e["note"] = join2(self.e.get("note", ""), "nothing for a spell of yours that is targeted, permanents only")
         return [{"on": "targeted", "f": f}]
     def t_ChangesZone(self, p):
         a, b, v = p.get("Origin"), p.get("Destination"), p.get("ValidCard")

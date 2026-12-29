@@ -517,6 +517,7 @@ impl Game {
         w
     }
     pub fn can_block(&self, b: &Perm, a_kw: u64) -> bool {
+        // --- events
         b.types & CREATURE != 0 && !b.tapped && a_kw & PRO_CREATURES == 0 && (a_kw ^ b.kw) & SHADOW == 0 && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0 && !(a_kw & PROTECTION != 0 && self.def(b.card).colors != 0)
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2) && !(a_kw & EVADE_BIG != 0 && b.p >= 2)
             && (a_kw & ONLY_WALLS == 0 || b.subs & self.db.wall != 0)
@@ -816,6 +817,8 @@ impl Game {
         let (Sel::Target(f) | Sel::Defending(f)) = to else { return None };
         let me = c.ctrl;
         let mercy = self.last_mercy(me);
+        // ("a creature you control": one of these it has to be, the one that is missed least)
+        let own_only = matches!(to, Sel::Target(_)) && f.0.iter().all(|f| f.who == Who::You);
         let acid = self.bf.iter().any(|a| a.ctrl == me && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.doom)) || !self.doomed.is_empty();
         let v = |i: usize| {
             let m = &self.bf[i];
@@ -832,7 +835,7 @@ impl Game {
         };
         let may = |i: usize| self.targetable(i, me) && self.fits_at(f, i, me, c.src.id) && (!matches!(to, Sel::Defending(_)) || self.bf[i].ctrl == c.that)
             && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0)
-            && !c.used.contains(&self.bf[i].id) && self.bf[i].tprot & c.src.colors == 0 && self.unwanted(i, me) && mercy != Some(i)
+            && !c.used.contains(&self.bf[i].id) && self.bf[i].tprot & c.src.colors == 0 && (own_only || self.unwanted(i, me) && mercy != Some(i))
             && !self.dear(i, me) && if how == How::ExileUntil { self.no_end != Some(me) || !self.acid_on(i, me) && (self.armed(i, me) >= 0.0 || !self.work_left(me)) } else { self.in_turn(i, me).is_some() }
             // (Grasp of Fate only holds a card until the next round: it isn't worth much life)
             && !(how == How::ExileUntil && self.copying && !self.is_human(me) && self.bite(i, me) > 0 && self.pl[me as usize].life - self.owing - self.bite(i, me) < 20);
@@ -949,6 +952,12 @@ impl Game {
             let w = self.weights(p);
             return (0..self.bf.len()).filter(|&i| self.worth_keeping(i, p) && self.targetable(i, p) && self.fits(q.aura.as_ref().unwrap(), &self.view(i), p, id))
                 .map(|i| (i, (1.0 + w[self.side(i) as usize]) * self.perm_value(i))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        }
+        // (for artifacts: the best one, creature or not)
+        if q.any && q.aura.as_ref().is_some_and(|f| f.0.iter().all(|f| f.types & ARTIFACT != 0 && f.types & CREATURE == 0)) {
+            let (w, own) = (self.weights(p), !q.harm);
+            return (0..self.bf.len()).filter(|&i| self.bf[i].id != id && (self.side(i) == p) == own && self.wearable(q, i, p) && self.targetable(i, p))
+                .map(|i| (i, self.perm_value(i) * if own { 1.0 } else { w[self.side(i) as usize] + 0.15 })).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
         }
         if self.any.wear { return self.aura_target(p, q, id) }
         let help = q.mine || q.kw.0 != 0 || !matches!(q.p, Num::Lit(n) if n <= 0);
@@ -1229,6 +1238,7 @@ impl Game {
     }
     /// What p can do now. `full`: everything for a person, not only what is worth a pilot's trial.
     pub fn actions_of(&self, p: u8, instant: bool, full: bool) -> Vec<Action> {
+        // --- permits
         const MOST: i32 = 20;
         let kind = |id: u32| { let m = &self.bf[self.idx(id).unwrap()]; (m.card, m.p, if full { (m.t, m.tapped, m.sick && m.types & CREATURE != 0, m.counters, m.charge, m.dmg, self.bf.iter().any(|a| a.attached == id).then_some(id)) } else { Default::default() }) };
         let q = &self.pl[p as usize];
@@ -1248,7 +1258,8 @@ impl Game {
         if q.gy_cards || !q.jump.is_empty() || !q.flashy.is_empty() { from.extend((0..q.gy.len()).map(|i| (From::Gy(i), q.gy[i])).filter(|&(f, _)| self.from_card(p, f).is_some())) }
         for (f, c) in from {
             let d = self.def(c);
-            if d.types & LAND != 0 || seen.contains(&c) { continue }
+            // --- sets (a land with an adventure: its other half is a spell)
+            if d.types & LAND != 0 && d.half.is_none() || seen.contains(&c) { continue }
             if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p)
                 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) {
@@ -1259,6 +1270,7 @@ impl Game {
                     }
                 }
             }
+            if d.types & LAND != 0 { seen.push(c); continue }
             if instant && d.half.is_some() && d.types & INSTANT == 0 && !(self.any.vren && (q.flash || self.late_flash(p) || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))) { continue }
             if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() && d.r.or_modes.is_empty() || d.copier && !(full && d.types & CREATURE != 0) { continue }
             // --- xyris and ivy (only in answer to an ability)
@@ -1269,7 +1281,7 @@ impl Game {
             if d.cost.x > 0 {
                 let m = self.max_x(p, c, f);
                 // (unkicked, for what triggers on a cast)
-                let zero = d.r.zero_x || d.r.multikicker.is_some() && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Cast));
+                let zero = d.r.zero_x || d.r.multikicker.is_some() && (full || d.types & CREATURE != 0) || d.r.multikicker.is_some() && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Cast));
                 if m < 1 && !zero { continue }
                 xs = if d.types & CREATURE != 0 && !full { vec![m] } else { (1 - zero as i32..=m.min(if full { MOST } else { 8 })).collect() };
                 if d.r.big_x || full && m > MOST { self.more_x(p, m, &mut xs) }
@@ -1339,7 +1351,7 @@ impl Game {
                     // a shield: for a fight, or in answer to removal
                     Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(), _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
-                if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0)) || !useful || (instant && a.sorcery) { continue }
+                if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0 || a.sac_f.is_some() || a.tap_f.is_some() || a.discard > 0 || a.pitch.is_some() || a.life > 0)) || !useful || (instant && a.sorcery) { continue }
                 // --- xyris and ivy
                 if self.any.feast && !full && self.wheel_waits(p, &a.fx) { continue }
                 let mut xs = vec![0];
@@ -2121,7 +2133,7 @@ impl Game {
         // (also as part of something bigger: Teferi's return, what a converted ability does under a condition)
         fn takes(f: Option<&Fx>) -> bool {
             match f {
-                Some(Fx::As { fx, .. } | Fx::Watch { fx } | Fx::May { fx } | Fx::If { then: fx, .. }) => takes(fx.first()),
+                Some(Fx::As { fx, .. } | Fx::Watch { fx } | Fx::Track { fx, .. } | Fx::May { fx } | Fx::If { then: fx, .. }) => takes(fx.first()),
                 _ => matches!(f, Some(Fx::Remove { to: Sel::Target(_), .. } | Fx::ShuffleAway { .. } | Fx::Rift { .. } | Fx::Wane { .. } | Fx::BounceOwn { .. } | Fx::Damage { to: Sel::Target(_) | Sel::AnyTarget, .. } | Fx::Aim { .. } | Fx::Choose { .. })),
             }
         }

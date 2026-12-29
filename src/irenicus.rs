@@ -304,13 +304,15 @@ impl Game {
                 let ok = |g: &Game, i: usize| g.fits_at(f, i, me, src) && g.targetable(i, me);
                 let few = self.targets_for_f(me, ok);
                 let all = self.or_all(me, few, |i| ok(self, i));
-                if all.is_empty() { return }
+                if all.is_empty() { self.pl[me as usize].no_target = true; return }
                 let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(all[k]).and_then(|i| g.targeted(i, me)) {
                     let id = g.bf[i].id;
                     if let Some(s) = g.idx(src) { g.bf[s].attached = id; g.refresh() }
                 };
                 let k = self.ask_each(me, "Attach it to which #?", about, all.len(), |_, k| Pick::Perm(all[k]), go);
                 go(self, k);
+                // --- sets (what follows may be about it)
+                if let Some(i) = self.idx(all[k]) { c.it = self.view(i) }
                 if let Some(i) = self.idx(all[k]) { say!(self, "    {} is attached to {}", self.def(c.src.card).name, self.def(self.bf[i].card).name) }
             }
             Fx::GoHome => {
@@ -423,7 +425,7 @@ impl Game {
                 let from = self.next_id;
                 let raise: &'static Fx = self.raiser(f, c);
                 let _ = raise;
-                for m in self.bf.iter_mut().filter(|m| m.id >= from && m.ctrl == me && m.types & CREATURE != 0) { m.tapped = true }
+                for m in self.bf.iter_mut().filter(|m| m.id >= from && m.ctrl == me && (m.types & CREATURE != 0 || m.id == from)) { m.tapped = true }
             }
             Fx::SuspendTarget { n } => {
                 let all = self.or_all(me, self.targets_for(me), |i| self.bf[i].types & CREATURE != 0 && self.targetable(i, me));

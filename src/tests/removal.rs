@@ -50,7 +50,7 @@ fn no_target_is_narrower_than_the_card() {
     }
     // (in one sentence: something is chosen, and then whose it is)
     let says = |text: &str, whose: &[&str]| text.to_lowercase().split(['.', '\n']).any(|s| {
-        let at = ["target", "choose", "another", "attach", "copy", "copies", "return", "exile", "populate", " on a "].iter().filter_map(|w| s.find(w)).min();
+        let at = ["target", "choose", "another", "attach", "copy", "copies", "return", "exile", "populate", " on a ", " on up to one "].iter().filter_map(|w| s.find(w)).min();
         s.contains("populate") || at.is_some_and(|k| whose.iter().any(|w| s[k..].contains(w)))
     });
     let plain = |t: &str| { let mut deep = 0; t.chars().filter(|&k| { deep += (k == '(') as i32; let out = deep == 0; deep -= (k == ')') as i32; out }).collect::<String>() };
@@ -61,7 +61,7 @@ fn no_target_is_narrower_than_the_card() {
         for f in v.iter().flat_map(|f| f.split(" | ")) {
             let has = |w: &str| f.split(' ').any(|x| x == w);
             assert!(!has("opp") || says(&text, &["opponent", "don't control", "defending player", "that player", "attacking you", "they control"]), "{name}: opponents' only ({f})");
-            assert!(!has("you") || says(&text, &["you control", "you own"]), "{name}: its own only ({f})");
+            assert!(!has("you") || says(&text, &["you control", "you own", "you both own and control"]), "{name}: its own only ({f})");
             assert!(!has("foe"), "{name}: what the pilot wants is no target");
         }
         v.len()

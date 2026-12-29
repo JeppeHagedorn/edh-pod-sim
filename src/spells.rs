@@ -38,6 +38,7 @@ impl Game {
     }
     /// `unpaid`: no mana was spent to cast it (`pay` says so if `Game::unpaid` was set before the first payment).
     pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32, unpaid: bool) {
+        // --- permits
         self.unpaid = unpaid;
         self.casts += 1;
         // --- blocks
@@ -87,11 +88,19 @@ impl Game {
         self.emit_n(Ev::Magecraft, v, p, x);
         let mut c = self.ctx(p, v);
         c.x = x;
+        let kept = self.kept();
         if !(x > 0 && !self.def(card).r.or_modes.is_empty()) { self.run(&self.def(card).r.spell, &mut c) }
         self.run_modes(card, &mut c);
+        self.keep_on(kept);
     }
     /// Casts a card (already taken from its zone) without paying: X is 0.
     pub fn cast_free(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
+        let kept = self.kept();
+        self.cast_free_now(p, card, owner, after, from_hand, haste);
+        self.keep_on(kept);
+    }
+    fn cast_free_now(&mut self, p: u8, card: CardId, owner: u8, after: After, from_hand: bool, haste: bool) {
+        // --- permits
         // --- xyris and ivy
         let aim = if self.any.ivy { self.aim_free(p, card) } else { None };
         let place = self.place.take().or(if from_hand { None } else { Some(Place::Exile) });
@@ -139,6 +148,7 @@ impl Game {
             if let (true, Some(i)) = (warp, self.idx(id)) { (self.bf[i].until, self.bf[i].warped) = (Some(How::Exile), 1) }
             return;
         }
+        if d.r.ascend { self.ascends(p) }
         let from_hand = std::mem::take(&mut self.from_hand);
         let whence = self.came.take();
         let mut c = self.ctx(p, View { from_hand, whence, ..self.card_view(card, p) });

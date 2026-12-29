@@ -805,3 +805,79 @@
   - Goaded, a creature goes for another player than who goaded it; if there is none whom it can attack without paying (Alexios can't attack his owner), for whom or whichever planeswalker it likes (`attack_targets`, `settled`;
     gornog, seed 1008 of `many_seats`, stopped the game there).
   - Open, and older than these changes: alena,shigeki,irenicus,sai, seed 93006080, is not over after minutes.
+- Covering more cards. The plan has eight steps: 1 checks and empty places (done), 2 named sets, numbers and conditions (`src/sets.rs`, `tools/forge_sets.py`; done), 3 targets, moves and choices (`moves`), 4 counters, costs and mana
+  (`src/tally.rs`, `tools/forge_costs.py`), 5 triggers, attack and block rules, replacements (`events`), 6 rules with a duration, layers, shapes (`lasting`), 7 permission to cast and keywords (`src/permits.rs`, `tools/forge_words.py`),
+  8 worth, faces, cards by name, the library again. Each step writes into its own engine file, converter file and `src/tests/<name>.rs`, and in db.rs and game.rs (and spells.rs, respond.rs, pilot.rs) at the lines marked `// --- <name>`, behind `Any::<name>`: effects, numbers, conditions, events, also the memory in `Ctx`, filters (`F`, `parse_f`, `matches_one`),
+  selectors (`Sel`), costs (`Cost`, `Act`, `act_cost`, `pay_extra`, `can_pay`), triggers and statics, and where damage, draws, life and entering happen. Two steps that need the same place have a line each.
+  - The order of the parts goes by how much their cards are played, not by how many there are: each card counts as many decks as play it (from its EDHREC rank). After step 2 the library works for 70.6% of all cards in decks (basic lands left out; an estimate from EDHREC ranks; 68.8% before),
+    53.3% of all printed cards, 75.0% of the median precon, the commanders of 67 of 183 precons and 39 of the 100 most popular commanders. "Works" says nothing about how well the pilot uses it. The 197 missing ones of the 1,000 most played cards are mapped by hand, elsewhere.
+  - `General` in `tools/from_forge.py` holds the six new converter classes and is asked only after `Converter` has refused: what converts today keeps its entry. Tokens keep the names that the library has for them
+    (`Forge.named`), whatever is converted first. While all six are empty (`General.teaches`) nothing is tried twice.
+  - How a new part is checked. After each block (a converter method with its engine part), before the commit, with `F="--forge DIR"`; `--new` means: cards that convert now and didn't in the library of HEAD, or have
+    another entry there (`tools/forge_cards.py`; `--new COMMIT` for another starting point). The list comes from the converter, not from data/library, so `library.py` needn't have run.
+    1. `tools/forge_mutate.py $F --new`, and without `--new` once at the end of a step (a minute): takes out every parameter, field and line of a script, and inside the values every word ("+Other", one of several
+       kinds, "/Twice"), makes every number one greater, swaps words (yours - an opponent's, GE - GT, exile - hand, half up - down, +1/+1 - -1/-1). An entry that stays the same means a default or something dropped
+       in silence. What was read and is harmless stands in `tools/forge_allowed.json`, "you may" and most changes of words only for the cards that were looked at: a new card is asked about again. `--accept KIND --why`.
+    2. `tools/forge_text.py $F --new`, and without `--new` at the end (a minute): the card's text against the entry. The rules in the file itself ask for words; those in `tools/forge_exact.py` compare exactly: mana costs
+       with their colours, mana made, prices, verbs (destroy, exile, sacrifice), amounts, +N/+N, sign of counters, rounding, tapped, whose turn, timing, whom, whose graveyard, triggers, targets that have to be there.
+       It alone finds mistakes in Forge's scripts. READ each question against the card; `--accept` (with `--new`: for those only) settles it for this entry: `tools/forge_text_known.json` holds a fingerprint, so a later
+       change of the entry asks again. A new `do`, `on` or key usually wants a line in a rule: teach the rule what the words are, don't accept fifty cards.
+    3. `tools/forge_check/run.py $F --work DIR --new --each 10 --sample 40 --deep`: up to ten cards for every effect, event, key and word that no entry had before (the most played first), and 40 of the others, played
+       here (`podsim trial`, src/trial.rs) and in Forge (Check.java), every choice at random; the sets of results have to be the same. About two scenes a second in Forge, kept in DIR and resumable; podsim's side
+       takes seconds (`--only podsim` after a change here). A card gets others of the kind it asks for (`fitted`), and scenes by its script (`scenes`): add one there if a new part needs a situation that none has.
+       - "differs": the card's text decides. What is Forge's fault, a free choice or a limit of the engine: `--accept "limit: ..."` with the card's name and `--scene` (`known.json`, by fingerprint too).
+       - "forced": you can't say no here, or take less, where Forge can. - "unseen": this trigger, ability or effect could be taken out and nothing changed: the comparison says NOTHING about it. Read those cards,
+         or give them a scene; "the same" counts only for what isn't listed.
+    4. `tools/refuse.json`: cards that `tools/library.py` leaves out although they convert, with the reason: mistakes in Forge's scripts, mostly.
+       `run.py $F --work DIR --cover 1 --fast` (about 1,000 cards, half an hour): one card for every effect, selector, number in a filter, event, key and word of the WHOLE library. After a change of the engine's shared code.
+    5. A played test in src/tests/<name>.rs for each new engine part, with nothing, one and several things to aim at; `--csv` on the same seeds identical for today's decks; `FORGE=DIR tools/test_library.py`.
+    How much gets through (measured by planting faults): of 39 faults in the converter each gives alarms from 1 or 2, most of them on nearly every card they touch; of 7,068 entries of sample cards that were changed by machine 1,316 slip (19%;
+    before these rules 2,879), many of them because the change means nothing in the game. What nothing sees: the order of two effects, "another" and
+    whose it is where the text says it twice, a condition that the position fulfils anyway, a filter word that another alternative still has, rules between several converted cards, and whether the pilot plays the card well. So still read ten new entries of
+    each block with their text.
+  - K: fields that nobody reads refuse the card (`Fields.done`), as parameters do.
+  - Found by them and mended: "each of up to N target creatures" could aim at one creature twice (`may` hands `used` on), a multikicker's colours weren't paid (`spell_cost`), spells and abilities could be used without a target
+    (`wants` in forge_lines.py asks for one with `needs` / `if`), a card that can be its own sacrifice, "you may return a land", X that the card itself gives (refused), affinity that counted opponents' permanents.
+    Found by the second round, which asked the same of modes, clones, selectors and the words inside values: about 150 spells and abilities could be used with nothing to aim at (modes: `wants_modes`, `dead_modes` for a person;
+    later targets: `wants_more`; X), miracles had their price at any time, "a copy of any creature" copied only your own, damage to "it" / "self" / "bearer" did nothing (21 cards), "to": "you" is the player and never
+    "a permanent you control", `its_owner` was nobody once the thing had gone, numbers in filters asked a card in a graveyard for its power (`asker`), a multikicker of colours only was never paid, "noncombat" damage
+    triggered in combat, `ticks` never ticked in abilities, spells with ascend gave no blessing, statics about modified creatures saw none, `mana_spent` was 0 as something enters.
+    "this creature fights" was done by what had entered or died (`fight_it` with `self`), "up to one target" without a target ended the whole ability, "for each other" counted for the lord and not for each creature.
+    The lesson: an effect, selector, event or number that exists can still do nothing in the one place where a card uses it, in silence. `run.py --cover 1` plays one card at least for each that there is.
+  - Limits that stay (`known.json` has those of the sample): the target is chosen when the effect happens, not when it is announced; what triggers on a cost resolves after the ability; "tap or untap", "gain control" and fights offer
+    a person fewer silly targets than the rules do; "creature or planeswalker" is never aimed at a planeswalker; proliferate and myriad ask nobody; a search always finds; which creature is tapped for a price is the
+    engine's choice; mana left over in an upkeep lasts until the main phase; "you both own and control" looks at control only; overload and X take what the rules forbid or the other way round when there is no target; the mana of the test position has no colours that converge counts.
+    Of 519 cards played most (seed 7) 7 do nothing in any scene, of 47 nothing but the card itself is seen and of 42 one part isn't: 18% that the comparison doesn't vouch for.
+    Two fresh draws of 160 after the repairs: one wrong (`raise_tapped` left lands untapped, 7 cards in the library), then none. Another draw (`--sample 160 --seed N --deep`, 15 minutes) is the honest measure after each step.
+  - Merged with Xyris, Ivy, the repairs and the stand-ins. What that taught:
+    - The library of a merge starts from the one of the branch whose converter is newer (put its files back, then run `tools/library.py`): tokens are found again by what they do, so from the other one
+      seven of them came out under new names ("Map colorless").
+    - Who counts targets has to know new fields: a mode of `aim_trick` with `may` (Scale the Heights) isn't dead without one (`dead_modes`). A merged permanent's mana value is the one of its `card`, not of `real()`.
+    - The two fight repairs were the same one: without a second target it pumps only where the card says "up to one".
+  - Fresh draws after the merge (two of 520 cards, two with one card for each word of the whole library, about 1,000 each) found what the first ones hadn't, all older than the merge, mended at the cause and looked for in the whole library:
+    Auras that are sacrificed for something about "enchanted creature" did nothing (8 cards: `bearer_of` remembers what the last one that left was on); "exile another card from your graveyard", used from the graveyard, could never be paid
+    (3: `burns_for`); X and "it" were forgotten in `as` and in what follows `may_pitch` (Mind Shatter discarded nothing, Olivia put her counter on herself; 6); a number about "it" after a removal without a target was the source's own
+    (Niambi gained 2 life); what returns "tapped and attacking" didn't attack (Alesha, Yore-Tiller Nephilim); an Aura for artifacts or any permanent only stayed on creatures (5: `equip.any`). Refused now: a number about the spell or the exiled card
+    that was counted of the creature aimed at (3: `about_target`), storm on a permanent (3), X together with a sacrifice to choose (3: the engine has one number for both, and paid the permanent's id as mana).
+    So about one card in two hundred was wrong in these draws; each new draw still finds a kind. After a finding ask the library for the same pattern: most came in groups.
+  - Step 2, what a reader of 60 of its 823 cards still found (three wrong), and the same causes elsewhere:
+    - "Only once each turn" belongs to the ability: where the engine needs two triggers or two abilities for it ("this or another", "enters and whenever", "sacrifice a creature": itself) the later one says `same` and shares the bit
+      (`sets::ability`). `forge_exact.py` now counts both ways.
+    - What effects moved (`moved`, `done`, `excess`) belongs to what resolves. Whatever resolves in between leaves it as it was: `Game::kept` / `keep_on` around triggers (`settle`), `act`, `cast_free` and `copy_spell`. A new way to resolve something needs them too.
+    - An effect with a target that finds none sets `no_target`, or the converter asks for one (`if`, in `trigger` of forge_lines.py: also under "you may" and for "defending player controls", as `that{..}`; `theirs` doesn't work in a trigger's condition).
+    - {X} that nobody chooses is 0: counterspells (`dear_enough`, `counter_xs`) and adventures (`cast_half`). So look where a new place casts something with X = 0.
+    - Known and left: `combat` abilities that give evasion (flying, menace, unblockable: some 85 cards) are used by the pilot after blocks only, when it is too late.
+  - `forge_text.py --accept` with single cards throws away what is settled for all others: accept over the whole library, or put the file back first.
+  - Limit: tokens that are made together enter one after the other, so "whenever a creature token enters" of the tokens themselves counts too few (Securitron Squadron with squad: 2 and 3 counters for 3 and 3).
+  - Tests for new blocks: name the cards in src/tests/<name>.rs after the line `// ---- the tests`, then `tools/forge_decks.py --forge DIR --test` converts them into src/tests/blocks.json. What the checks found is in src/tests/checks.rs.
+  - Brought together with the rule for removal ("Whose creature"), steps 1 and 2:
+    - `wants` writes `foe` into the `needs` of every spell whose target gets something bad (`hurts`, for a later part `hurts_`): removal and damage as before, now also what comes under `track`, -N/-N, tapping, taking control, each harmful mode of a choice, and the first later
+      part with a target of its own. 809 entries have it. A new effect that is bad for its target belongs into both lists. The `if` of an ability stays what the card says: there `spares_own` looks after the pilot's own.
+    - Where the script says "you control" and the card doesn't (`anybodys`), what has to be there follows the card too (Spirit Bonds).
+    - A target that has to be one's own is no removal: "return target creature you control" found nothing to return with the rule (`unwanted`; Rescue, Chulane and some 45 more of the library, none in our decks). `pick_threat` takes the one that is missed least (`own_only`).
+    - `Fx::Track` is looked through wherever `Fx::Watch` is (`takes_by`: Kalitas waits until what is borrowed has fought), `kept` / `keep_on` keep `slain` too, `FightIt` goes by `side`, an Aura that takes an artifact goes by `worth_keeping` before the rule for artifacts.
+    - `print_of` leaves `foe` out: it is no rule of the card, so what `forge_text.py` and `run.py` have settled stays settled.
+    - Library made again from the one of the converter branch: 17,636 cards as there, no token under another name; 822 entries differ from it, 803 of them only in `foe`, the rest graft (`ours`), scripts narrower than their card, and modes. 26 cards that the live
+      version had are refused, all with their reason (nine in `tools/refuse.json`, the others by the converter: X together with a sacrifice, storm on a permanent, a number about something else than the target).
+    - The 31 decks, 2,000 games in 200 pods on the same seeds: 4 end otherwise, each from the same play on: Tamiyo, Field Researcher's "up to two target creatures" could be the same one twice, and are two now.
+    - Open: an ability with {T} of a creature that attacks itself can't wait for the attack (`attack_before` then removes what is borrowed first).

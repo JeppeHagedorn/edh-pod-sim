@@ -86,7 +86,7 @@ impl Game {
         let v = self.spell_view(card, p, x, false);
         let Some(h) = self.counterspell(q, p, &v) else { return 0.0 };
         let c = self.pl[q as usize].hand[h];
-        self.toll_worth(q, &self.spell_cost(q, c, From::Hand(h), 0), Some(&self.card_view(c, q)))
+        self.toll_worth(q, &self.spell_cost(q, c, From::Hand(h), self.dear_enough(q, p, &v, h).unwrap_or(0)), Some(&self.card_view(c, q)))
     }
     /// It would never get what it pays for: the damage comes first. No pilot does that; a person may.
     pub(super) fn dies_of_paying(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
@@ -729,13 +729,13 @@ pub(super) fn aims(fx: &Fx) -> bool {
         Fx::Choose { of, .. } => of.iter().flatten().any(aims),
         Fx::If { then, other, .. } => then.iter().chain(other).any(aims),
         // --- blocks
-        Fx::Watch { fx } => fx.iter().any(aims),
+        Fx::Watch { fx } | Fx::Track { fx, .. } => fx.iter().any(aims),
         _ => false,
     }
 }
 pub(crate) fn one_target(fxs: &[Fx]) -> bool {
     // (--- blocks: these have targets of their own, which can't be told here)
-    let more = |f: &Fx| matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::PayBolt);
+    let more = |f: &Fx| matches!(f, Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::Times { .. } | Fx::PayBolt | Fx::TargetPlayers { .. });
     fxs.iter().filter(|f| aims(f)).count() == 1 && !fxs.iter().any(more)
 }
 /// Is this a spell whose target `other_targets` tells, so that `copy_window` has been open for it?
@@ -756,7 +756,7 @@ impl Game {
     }
     pub(crate) fn can_bend(&self, p: u8) -> bool { !self.bends(p).is_empty() }
     /// Permanents that a spell or ability of `by`'s with this filter may target.
-    pub(super) fn targets_of(&self, f: &Filter, by: u8, c: &Ctx) -> Vec<u32> {
+    pub(crate) fn targets_of(&self, f: &Filter, by: u8, c: &Ctx) -> Vec<u32> {
         (0..self.bf.len()).filter(|&i| self.bf[i].tprot & c.src.colors == 0 && !c.used.contains(&self.bf[i].id) && self.targetable(i, by) && self.fits_at(f, i, by, c.src.id)).map(|i| self.bf[i].id).collect()
     }
     /// The target that this effect's controller chooses, None if it has none (or it can't be told before it happens).
@@ -807,7 +807,7 @@ impl Game {
     fn aim_it(&mut self, fx: &Fx, at: Option<u32>) { if let Fx::Wane { .. } = fx { self.wane_to = at } else { self.force = at } }
     /// The one effect of a spell or ability that has a target: who can change that target may do so, then it happens. Did it all end here?
     pub(super) fn run_bent(&mut self, fx: &'static Fx, c: &mut Ctx) -> bool {
-        let deep = matches!(fx, Fx::Choose { .. } | Fx::If { .. } | Fx::Watch { .. });
+        let deep = matches!(fx, Fx::Choose { .. } | Fx::If { .. } | Fx::Watch { .. } | Fx::Track { .. });
         let at = if deep || self.depth > 0 || self.force.is_some() || self.split_second() { None } else { self.bend_window(fx, c) };
         if self.over || self.depth == 0 && !self.pl[c.ctrl as usize].alive { return true }
         if at.is_some() { self.aim_it(fx, at) }

@@ -1,0 +1,12 @@
+{
+ "Baloth Packhunter": "Forge's script counts other players' Packhunters, the card only yours",
+ "Charmed Stray": "Forge's script counts other players' Strays, the card only yours",
+ "Compound Fracture": "Forge's script counts the cards of that name in all graveyards, the card only those in yours",
+ "Evasive Maneuvers": "Forge's script takes any blocking creature, the card one of yours",
+ "Boarded Window": "Forge's script counts the life lost, the card the damage dealt",
+ "Fire Servant": "Forge's script says any instant or sorcery, the card says a red one",
+ "Growth Cycle": "Forge's script counts the cards of that name in all graveyards, the card only those in yours",
+ "Part Water": "its X targets are different creatures; here one could be chosen twice",
+ "Planequake": "for X of 10 or more it opens a booster, which the script leaves out",
+ "The Alright Henge": "Forge's script leaves out the 2 life"
+}

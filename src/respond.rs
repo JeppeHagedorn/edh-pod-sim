@@ -38,6 +38,7 @@ impl Game {
     // ---- spells on the stack
     /// With a person at the table a spell's one target is chosen as it is cast, so that the question can name it and it stays.
     pub(super) fn declare(&mut self) {
+        // --- moves (targets of a spell, named before it resolves)
         if !self.seated() && !(self.any.ivy && self.mirrored()) || self.depth > 0 { return }
         let Some(s) = self.stack.last().copied() else { return };
         if s.target.is_some() || self.is_human(s.ctrl) { return }
@@ -70,11 +71,14 @@ impl Game {
     }
     /// Everything of q's that counters this spell of p's.
     fn answers(&self, q: u8, p: u8, v: &View) -> Vec<Action> {
+        // --- permits
         let h = &self.pl[q as usize].hand;
         let mut seen: Vec<CardId> = vec![];
         let mut out: Vec<Action> = vec![];
         for (k, &c) in h.iter().enumerate() {
             let d = self.def(c);
+            // --- sets
+            if d.cost.x > 0 && !self.only_snatch && !seen.contains(&c) && !(self.pl[p as usize].veiled && d.colors & 6 != 0) { seen.push(c); out.extend(self.counter_xs(q, v, k).into_iter().map(|x| Action::Cast(From::Hand(k), x))); continue }
             if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
             seen.push(c);
             if self.legal(q, Action::Cast(From::Hand(k), 0)) && (!d.r.gift_counter || self.first_counter(&d.r, q, v)) { out.push(Action::Cast(From::Hand(k), 0)) }
@@ -93,12 +97,12 @@ impl Game {
                 let wants = |b: bool| if b { g.wants_back(q) } else { g.wants_counter(q, p, card, x) };
                 if let Some(h) = g.counterspell(q, p, v) {
                     let k = g.pl[q as usize].hand[h];
-                    if !(g.pl[p as usize].veiled && g.def(k).colors & 6 != 0) && wants(back(counter(k) == Some(true))) { return Action::Cast(From::Hand(h), g.counter_way(q, h)) }
+                    if !(g.pl[p as usize].veiled && g.def(k).colors & 6 != 0) && wants(back(counter(k) == Some(true))) { return Action::Cast(From::Hand(h), g.counter_way(q, p, v, h)) }
                 }
                 g.counter_ability(q, p, v).filter(|_| wants(back(true))).unwrap_or(Action::Pass)
             })?;
             say!(self, "  {} responds:", self.name(q));
-            let Action::Cast(From::Hand(h), _) = a else {
+            let Action::Cast(From::Hand(h), way) = a else {
                 let (price, by) = (self.price(a), self.source_card(a));
                 self.act(q, a);
                 if self.over || !self.pl[q as usize].alive { return None }
@@ -110,7 +114,7 @@ impl Game {
             if self.over || !self.pl[q as usize].alive { return None }
             if !self.fizzled && self.veil_answers(p, k) { continue }
             if !self.fizzled && self.summer_answers(p) { return Some(false) }
-            if !self.fizzled && !self.pays_off(q, k, p) { return Some(true) }
+            if !self.fizzled && !self.pays_off(q, k, p, way) { return Some(true) }
         }
         None
     }

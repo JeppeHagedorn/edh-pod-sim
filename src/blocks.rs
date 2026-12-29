@@ -52,7 +52,7 @@ impl Game {
         if !matches_one(f, v, me, me_id, self.deck(me).tribe) { return false }
         let at = |id: u32| self.idx(id).map(|i| &self.bf[i]);
         // (what `fits` asks of the whole filter)
-        if f.bearer && at(me_id).is_none_or(|m| m.attached != v.id) || f.fighting && at(v.id).is_none_or(|m| m.attacking.is_none() && !m.blocking) || f.snow && !self.def(v.card).snow
+        if f.bearer && self.bearer_of(me_id) != Some(v.id) || f.fighting && at(v.id).is_none_or(|m| m.attacking.is_none() && !m.blocking) || f.snow && !self.def(v.card).snow
             || f.blocking && !at(v.id).is_some_and(|m| m.blocking) || f.at_you && at(v.id).is_none_or(|m| m.attacking != Some(me)) || f.fresh && at(v.id).is_none_or(|m| m.born != self.turn)
             || f.drowns && (self.pl[v.ctrl as usize].gy.len() as i32) < v.mv || f.kin && v.colors & self.legend_colours(me) == 0
             || f.led_color && v.colors & self.deck(me).colors == 0 || f.ours && v.ctrl != me && !self.is_human(me)
@@ -63,7 +63,8 @@ impl Game {
             && k.equipped.is_none_or(|x| x == worn(false)) && k.enchanted.is_none_or(|x| x == worn(true))
             && (!k.grown || v.counters.max(0) + v.pairs > 0)
             && k.whence.is_none_or(|p| v.whence == Some(p))
-            && (!k.elsewhere || v.whence.is_some())
+            // (a permanent only knows whether it was cast from hand)
+            && (!k.elsewhere || v.whence.is_some() || at(v.id).is_some_and(|m| !m.from_hand))
             && k.parity.is_none_or(|p| v.mv.rem_euclid(2) == p)
             && (!k.facedown || at(v.id).is_some_and(|m| m.turned && self.def(m.card).token))
             && (!k.strange || at(me_id).is_none_or(|_| v.colors & self.view(self.idx(me_id).unwrap()).colors == 0))
@@ -72,8 +73,10 @@ impl Game {
             && (!k.theirs || self.now.is_some_and(|n| n.3 == v.ctrl)) && (!k.notit || self.now.is_none_or(|n| n.2.id != v.id))
             && k.base.is_none_or(|b| { let s = at(v.id).map_or([v.p, v.t], |m| [m.base[0] + m.tset[0], m.base[1] + m.tset[1]]); (b[0].0..=b[0].1).contains(&s[0]) && (b[1].0..=b[1].1).contains(&s[1]) })
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
+            // --- sets
+            && self.fits_sets(k, v, me, me_id)
             && k.by.iter().all(|(what, most, n)| {
-                let a = [v.p, v.t, v.mv][*what as usize];
+                let a = [v.p, v.t, v.mv, v.counters.max(0) + v.pairs][*what as usize];
                 let b = self.num(n, &self.asker(me, me_id));
                 if *most { a <= b } else { a >= b }
             })
@@ -81,8 +84,10 @@ impl Game {
     /// Who compares: the source, with what the effect that happens knows.
     fn asker(&self, me: u8, id: u32) -> Ctx {
         let src = self.idx(id).map_or_else(|| View { id, ..self.card_view_of_nothing(me) }, |i| self.view(i));
+        // (what has left asks as it was; where nobody is named, for cards in a hand or a graveyard, the source of the effect asks)
+        let src = match self.now { Some(n) if id == 0 || n.4.id == id && self.idx(id).is_none() => self.idx(n.4.id).map_or(n.4, |i| self.view(i)), _ => src };
         let mut c = self.ctx(me, src);
-        if let Some((x, n, it, that)) = self.now { (c.x, c.n, c.it, c.that) = (x, n, it, that) }
+        if let Some((x, n, it, that, _)) = self.now { (c.x, c.n, c.it, c.that) = (x, n, it, that) }
         c
     }
     fn card_view_of_nothing(&self, me: u8) -> View { View { counters: 0, charge: 0, p: 0, t: 0, ..self.plain_view(self.deck(me).commander, me) } }
@@ -98,6 +103,12 @@ impl Game {
             Num::Past(ev, f) => self.past.iter().filter(|(e, v)| e == ev && self.fits(f, v, c.ctrl, c.src.id)).count() as i32,
             Num::ColorsOf(f) => of(f).into_iter().fold(0, |a, i| a | self.view(i).colors).count_ones() as i32,
             Num::Domain => { let k = ["Plains", "Island", "Swamp", "Mountain", "Forest"].map(|s| self.db.sub_bit(s)); k.iter().filter(|&&b| self.bf.iter().any(|m| m.ctrl == c.ctrl && m.types & LAND != 0 && m.subs & b != 0)).count() as i32 }
+            Num::CommanderMvHere => {
+                let (q, d) = (&self.pl[c.ctrl as usize], self.deck(c.ctrl));
+                let home = [q.cmd_zone.then_some(d.commander), d.partner.filter(|_| q.partner_zone)];
+                let out = self.bf.iter().filter(|m| m.owner == c.ctrl && self.is_commander(m)).map(|m| m.card);
+                home.into_iter().flatten().chain(out).map(|k| self.def(k).mv).max().unwrap_or(0)
+            }
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
             Num::Done => self.done,
             Num::Converge => self.hues,
@@ -498,6 +509,8 @@ impl Game {
                 let n = self.num(n, c);
                 let mut seen: Vec<CardId> = (0..n).filter_map(|_| self.pop_top(me)).collect();
                 let f = &*f.at(c.x);
+                // ("put all land cards" and "put one of those cards" leave no choice but which)
+                let free = self.is_human(me) && (self.optional(c, "put") || self.optional(c, "reveal") || self.optional(c, "choose") || self.rules_text(c.src.card).contains("any number"));
                 for _ in 0..(*take).min(n) {
                     let ok = |g: &Game, k: CardId| g.fits(f, &g.card_view(k, me), me, 0);
                     let title = if *to == To::Battlefield { "Put which of these cards onto the battlefield?" } else { "Take which of these cards?" };
@@ -505,7 +518,7 @@ impl Game {
                         let v = |k: usize| if *to == To::Hand { g.want(me, seen[k]) } else { let d = g.def(seen[k]); d.mv as f32 + 0.1 * g.card_worth(seen[k]) + if d.types & LAND != 0 { g.color_gain(me, d.r.mana.iter().fold(0, |k, a| k | g.makes(me, a))) } else { 0.0 } };
                         v(a).total_cmp(&v(b))
                     });
-                    let Some(k) = self.choose_seen(me, title, Some(c.src.card), true, &seen, ok, best) else { break };
+                    let Some(k) = self.choose_seen(me, title, Some(c.src.card), free, &seen, ok, best) else { break };
                     let card = seen.remove(k);
                     say!(self, "    finds {}", self.def(card).name);
                     if *to == To::Hand { self.pl[me as usize].hand.push(card); continue }

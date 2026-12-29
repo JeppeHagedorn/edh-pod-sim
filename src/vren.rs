@@ -727,7 +727,7 @@ impl Game {
                 go(self, k);
             }
             Fx::RaiseX { f } => {
-                let mut l = self.raisable(me, f);
+                let mut l = self.raisable(me, f, c.src.id);
                 self.sacked = None;
                 l.retain(|&k| self.def(k).mv == c.x);
                 if l.is_empty() { return }

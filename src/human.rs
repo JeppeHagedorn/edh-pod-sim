@@ -169,7 +169,9 @@ pub struct Human {
 #[derive(Clone)]
 pub enum Auto { Hints, Random(Rng),
     /// plays lands only and says no to every instant: the most questions
-    Holds }
+    Holds,
+    /// (src/trial.rs) chooses at random among what it is asked, does nothing by itself and attacks as it was told: (creature, player)
+    Picks(Rng, Vec<(u32, u32)>) }
 impl Human {
     pub fn new(seat: u8, moves: Vec<Move>) -> Human {
         Human { seat, moves, next: 0, ask: None, log: vec![], snaps: vec![], fights: vec![], skip: None, same: vec![], crowd: vec![], aimed: vec![], busy: false, deaf: 0, made: false, moved: vec![], by: None, heard: vec![], let_go: vec![], walkers: vec![], power: 0, hold: false, auto: None }
@@ -178,6 +180,20 @@ impl Human {
 impl Auto {
     fn answer(&mut self, a: &Ask) -> Move {
         if let (Auto::Holds, Ask::Act { choices, .. }) = (&*self, a) { return Move::Act(choices.iter().position(|c| c.kind == "land").unwrap_or(0)) }
+        if let Auto::Picks(r, go) = self {
+            return match a {
+                Ask::Pick { options, min, max, .. } => {
+                    let n = options.len() - (options.len() > 1 && options.last().and_then(|o| o.text.as_ref()).is_some_and(|t| t.starts_with("Let the pilot"))) as usize;
+                    let mut v: Vec<usize> = (0..n).collect();
+                    r.shuffle(&mut v);
+                    v.truncate(if r.below(3) > 0 { *max } else { min + r.below(max - min + 1) });
+                    Move::Pick(v)
+                }
+                Ask::Attack { can, .. } => Move::Attack(go.iter().copied().filter(|x| can.contains(&x.0)).collect()),
+                Ask::Block { .. } => Move::Block(vec![]),
+                _ => Move::Act(0),
+            };
+        }
         let Auto::Random(r) = self else { return a.hint() };
         match a {
             Ask::Act { choices, .. } => match r.below(40) { 0 => Move::Pass(Pause::Turn), 1 => Move::Pass(Pause::Mine), 2..=9 => Move::Act(0), _ => Move::Act(r.below(choices.len())) },
@@ -336,7 +352,8 @@ impl Game {
         // --- blocks (an ability that something else gives: that card)
         let shown = about.map(|c| self.def(c).giver.unwrap_or(c));
         let m = self.decide(|g| {
-            let mut h = hint.take().unwrap()(g);
+            // (nobody needs a hint for a choice at random)
+            let mut h = if g.human.as_ref().is_some_and(|h| matches!(h.auto, Some((Auto::Picks(..), _)))) { vec![] } else { hint.take().unwrap()(g) };
             // always an answer that would be taken
             let raw = h.clone();
             let mut seen = vec![];
@@ -450,7 +467,7 @@ impl Game {
         !self.choose_may(p, &title, Some(c.src.card), |_| true)
     }
     /// The text of this side of a card, in small letters and without the reminders in brackets.
-    fn rules_text(&self, c: CardId) -> String {
+    pub(crate) fn rules_text(&self, c: CardId) -> String {
         let mut deep = 0;
         self.def(c).text.split(" // ").next().unwrap_or("").chars().filter(|&k| { if k == '(' { deep += 1 } let out = deep == 0; if k == ')' { deep -= 1 } out }).collect::<String>().to_lowercase()
     }
@@ -688,7 +705,7 @@ impl Game {
         of.get(k).map(|x| x.1)
     }
     pub fn aim_clone(&mut self, p: u8, card: CardId, f: &Filter) -> Option<CardId> {
-        self.aim_copied(p, card, |g| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == p && !g.bf[i].turned && g.fits_at(f, i, p, 0)).collect(), |g| g.pick_clone(p, card, f))
+        self.aim_copied(p, card, |g| (0..g.bf.len()).filter(|&i| !g.bf[i].turned && g.fits_at(f, i, p, 0)).collect(), |g| g.pick_clone(p, card, f))
     }
     pub fn aim_copy(&mut self, p: u8, mirror: CardId) -> Option<CardId> {
         self.aim_copied(p, mirror, |g| (0..g.bf.len()).filter(|&i| g.bf[i].types & CREATURE != 0).collect(), |g| g.pick_copy(p, mirror))
@@ -744,6 +761,20 @@ impl Game {
         let k = self.choose(p, "Choose one", Some(about), &o, |g| hint(g).and_then(|h| free.iter().position(|&k| k == h)).unwrap_or(0));
         Some(free[k])
     }
+    /// The modes that a person can't choose, as bits: they need a target and there is none (601.2c, 603.3c). None if that is all of them. The pilot
+    /// is asked about every mode as before: one that does nothing is seldom its best.
+    pub(crate) fn dead_modes(&self, p: u8, of: &[Vec<Fx>], c: &Ctx) -> u32 {
+        if !self.is_human(p) { return 0 }
+        // (a number that is only known as it happens decides: not looked at)
+        let told = |f: &Filter| f.0.iter().all(|f| f.more.as_ref().is_none_or(|m| m.by.is_empty()));
+        let dead = |fx: &Vec<Fx>| match fx.first() {
+            Some(Fx::Remove { to: Sel::Target(f), .. } | Fx::Damage { to: Sel::Target(f), .. } | Fx::Aim { f, may: false, .. } | Fx::AimTrick { f, may: false, .. } | Fx::FightIt { f, may: false, .. }) => told(f) && self.targets_of(f, p, c).is_empty(),
+            Some(Fx::Recover { f, .. } | Fx::Raise { f, .. }) => told(f) && !self.pl[p as usize].gy.iter().any(|&k| self.fits(f, &self.card_view(k, p), p, c.src.id)),
+            _ => false,
+        };
+        let out = of.iter().enumerate().filter(|x| dead(x.1)).fold(0, |a, (k, _)| a | 1 << k);
+        if out + 1 == 1 << of.len() { 0 } else { out }
+    }
     /// `try_each` for whoever decides: the pilot tries every option on a copy, a person is asked (`show`: option k in the
     /// words of the page) and has what the pilot would do as the hint.
     #[allow(clippy::too_many_arguments)]
@@ -771,7 +802,10 @@ impl Game {
         let b = bullets(&self.def(about).text);
         if b.len() == of.len() { return b }
         let one = of.len() == 2 && of.iter().any(|o| o.is_empty());
-        of.iter().map(|o| if o.is_empty() { "Don't".into() } else if one { "Do it".into() } else { self.words(o) }).collect()
+        let mut out: Vec<String> = of.iter().map(|o| if o.is_empty() { "Don't".into() } else if one { "Do it".into() } else { self.words(o) }).collect();
+        // --- sets (in the same words, but not the same: in the card's order)
+        for k in (0..out.len()).rev() { if out.iter().filter(|w| **w == out[k]).count() > 1 { out[k] += [" (the first)", " (the second)", " (the third)"].get(k).copied().unwrap_or(" (the last)") } }
+        out
     }
     fn fx_words(&self, f: &Fx) -> String {
         let n = |n: &Num| if let Num::Lit(n) = n { n.to_string() } else { "some".into() };

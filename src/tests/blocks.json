@@ -392,6 +392,516 @@
    "cost": "{12}",
    "type": "Legendary Artifact — Equipment",
    "text": "This spell costs {X} less to cast, where X is the total mana value of historic permanents you control. (Artifacts, legendaries, and Sagas are historic.)\nEquipped creature gets +10/+0 and has vigilance.\nEquip legendary creature {2}"
+  },
+  "Basri's Acolyte": {
+   "cost": "{2}{W}{W}",
+   "type": "Creature — Cat Cleric",
+   "power": "2",
+   "toughness": "3",
+   "text": "Lifelink (Damage dealt by this creature also causes you to gain that much life.)\nWhen Basri's Acolyte enters, put a +1/+1 counter on each of up to two other target creatures you control."
+  },
+  "Marshal's Anthem": {
+   "cost": "{2}{W}{W}",
+   "type": "Enchantment",
+   "text": "Multikicker {1}{W} (You may pay an additional {1}{W} any number of times as you cast this spell.)\nCreatures you control get +1/+1.\nWhen Marshal's Anthem enters, return up to X target creature cards from your graveyard to the battlefield, where X is the number of times Marshal's Anthem was kicked."
+  },
+  "Visions of Glory": {
+   "cost": "{4}{W}",
+   "type": "Sorcery",
+   "text": "Create a 1/1 white Human creature token for each creature you control.\nFlashback {8}{W}{W}. This spell costs {X} less to cast this way, where X is the greatest mana value of a commander you own on the battlefield or in the command zone. (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+  },
+  "Mage Duel": {
+   "cost": "{2}{G}",
+   "type": "Sorcery",
+   "text": "This spell costs {2} less to cast if you've cast another instant or sorcery spell this turn.\nTarget creature you control gets +1/+2 until end of turn. Then it fights target creature you don't control. (Each deals damage equal to its power to the other.)"
+  },
+  "Mulch": {
+   "cost": "{1}{G}",
+   "type": "Sorcery",
+   "text": "Reveal the top four cards of your library. Put all land cards revealed this way into your hand and the rest into your graveyard."
+  },
+  "Temur Sabertooth": {
+   "cost": "{2}{G}{G}",
+   "type": "Creature — Cat",
+   "power": "4",
+   "toughness": "3",
+   "text": "{1}{G}: You may return another creature you control to its owner's hand. If you do, Temur Sabertooth gains indestructible until end of turn."
+  },
+  "Clone": {
+   "cost": "{3}{U}",
+   "type": "Creature — Shapeshifter",
+   "power": "0",
+   "toughness": "0",
+   "text": "You may have Clone enter as a copy of any creature on the battlefield."
+  },
+  "Active Volcano": {
+   "cost": "{R}",
+   "type": "Instant",
+   "text": "Choose one —\n• Destroy target blue permanent.\n• Return target Island to its owner's hand."
+  },
+  "Ulvenwald Tracker": {
+   "cost": "{G}",
+   "type": "Creature — Human Shaman",
+   "power": "1",
+   "toughness": "1",
+   "text": "{1}{G}, {T}: Target creature you control fights another target creature."
+  },
+  "Martha Jones": {
+   "cost": "{2}{U}",
+   "type": "Legendary Creature — Human Cleric",
+   "power": "3",
+   "toughness": "2",
+   "text": "Woman Who Walked the Earth — When Martha Jones enters, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nWhenever you sacrifice a Clue, Martha Jones and up to one other target creature can't be blocked this turn.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+  },
+  "Caltrops": {
+   "cost": "{3}",
+   "type": "Artifact",
+   "text": "Whenever a creature attacks, Caltrops deals 1 damage to it."
+  },
+  "Goblin Piker": {
+   "cost": "{1}{R}",
+   "type": "Creature — Goblin Warrior",
+   "power": "2",
+   "toughness": "1",
+   "text": ""
+  },
+  "Temporal Mastery": {
+   "cost": "{5}{U}{U}",
+   "type": "Sorcery",
+   "text": "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)"
+  },
+  "Rescue": {
+   "cost": "{U}",
+   "type": "Instant",
+   "text": "Return target permanent you control to its owner's hand."
+  },
+  "Chandra's Spitfire": {
+   "cost": "{2}{R}",
+   "type": "Creature — Elemental",
+   "power": "1",
+   "toughness": "3",
+   "text": "Flying\nWhenever an opponent is dealt noncombat damage, Chandra's Spitfire gets +3/+0 until end of turn."
+  },
+  "Carmen, Cruel Skymarcher": {
+   "cost": "{3}{W}{B}",
+   "type": "Legendary Creature — Vampire Soldier",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nWhenever a player sacrifices a permanent, put a +1/+1 counter on Carmen, Cruel Skymarcher and you gain 1 life.\nWhenever Carmen attacks, return up to one target permanent card with mana value less than or equal to Carmen's power from your graveyard to the battlefield."
+  },
+  "Lightkeeper of Emeria": {
+   "cost": "{3}{W}",
+   "type": "Creature — Angel",
+   "power": "2",
+   "toughness": "4",
+   "text": "Multikicker {W} (You may pay an additional {W} any number of times as you cast this spell.)\nFlying\nWhen Lightkeeper of Emeria enters, you gain 2 life for each time it was kicked."
+  },
+  "Prossh, Skyraider of Kher": {
+   "cost": "{3}{B}{R}{G}",
+   "type": "Legendary Creature — Dragon",
+   "power": "5",
+   "toughness": "5",
+   "text": "When you cast this spell, create X 0/1 red Kobold creature tokens named Kobolds of Kher Keep, where X is the amount of mana spent to cast it.\nFlying\nSacrifice another creature: Prossh, Skyraider of Kher gets +1/+0 until end of turn."
+  },
+  "Misfortune's Gain": {
+   "cost": "{3}{W}",
+   "type": "Sorcery",
+   "text": "Destroy target creature. Its owner gains 4 life."
+  },
+  "The Spike Cactus": {
+   "cost": "{1}{G}{G}",
+   "type": "Legendary Creature — Spike",
+   "power": "0",
+   "toughness": "0",
+   "text": "The Spike Cactus enters the battlefield with +1/+1 counters on it equal to the amount of mana spent to cast it.\n{2}, Remove a +1/+1 counter from The Spike Cactus: Put a +1/+1 counter on target creature."
+  },
+  "Isamaru, Hound of Konda": {
+   "cost": "{W}",
+   "type": "Legendary Creature — Dog",
+   "power": "2",
+   "toughness": "2",
+   "text": ""
+  },
+  "Hamlet Vanguard": {
+   "cost": "{2}{G}",
+   "type": "Creature — Human Warrior",
+   "power": "1",
+   "toughness": "1",
+   "text": "Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nHamlet Vanguard enters with two +1/+1 counters on it for each other nontoken Human you control."
+  },
+  "Pride of Conquerors": {
+   "cost": "{1}{W}",
+   "type": "Instant",
+   "text": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nCreatures you control get +1/+1 until end of turn. If you have the city's blessing, those creatures get +2/+2 until end of turn instead."
+  },
+  "Upriser Renegade": {
+   "cost": "{1}{R}",
+   "type": "Creature — Human Samurai",
+   "power": "1",
+   "toughness": "3",
+   "text": "Upriser Renegade gets +2/+0 for each other modified creature you control. (Equipment, Auras you control, and counters are modifications.)"
+  },
+  "Bronze Cudgels": {
+   "cost": "{1}",
+   "type": "Artifact — Equipment",
+   "text": "{2}: Until end of turn, equipped creature gets +X/+0, where X is the number of times this ability has resolved this turn.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)"
+  },
+  "Heroes' Podium": {
+   "cost": "{5}",
+   "type": "Legendary Artifact",
+   "text": "Each legendary creature you control gets +1/+1 for each other legendary creature you control.\n{X}, {T}: Look at the top X cards of your library. You may reveal a legendary creature card from among them and put it into your hand. Put the rest on the bottom of your library in a random order."
+  },
+  "Thorn Mammoth": {
+   "cost": "{5}{G}{G}",
+   "type": "Creature — Elephant",
+   "power": "6",
+   "toughness": "6",
+   "text": "Trample\nWhenever Thorn Mammoth or another creature you control enters, Thorn Mammoth fights up to one target creature you don't control."
+  },
+  "Fugitive Wizard": {
+   "cost": "{U}",
+   "type": "Creature — Human Wizard",
+   "power": "1",
+   "toughness": "1",
+   "text": ""
+  },
+  "Of Herbs and Stewed Rabbit": {
+   "cost": "{2}{W}",
+   "type": "Enchantment — Saga",
+   "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Put a +1/+1 counter on up to one target creature. Create a Food token.\nII — Draw a card. Create a Food token.\nIII — Create a 1/1 white Halfling creature token for each Food you control."
+  },
+  "Phantom Wings": {
+   "cost": "{1}{U}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature has flying.\nSacrifice Phantom Wings: Return enchanted creature to its owner's hand."
+  },
+  "Briar Shield": {
+   "cost": "{G}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature gets +1/+1.\nSacrifice Briar Shield: Enchanted creature gets +3/+3 until end of turn."
+  },
+  "Scrapheap Scrounger": {
+   "cost": "{2}",
+   "type": "Artifact Creature — Construct",
+   "power": "3",
+   "toughness": "2",
+   "text": "Scrapheap Scrounger can't block.\n{1}{B}, Exile another creature card from your graveyard: Return Scrapheap Scrounger from your graveyard to the battlefield."
+  },
+  "Niambi, Esteemed Speaker": {
+   "cost": "{W}{U}",
+   "type": "Legendary Creature — Human Cleric",
+   "power": "2",
+   "toughness": "1",
+   "text": "Flash\nWhen Niambi, Esteemed Speaker enters, you may return another target creature you control to its owner's hand. If you do, you gain life equal to that creature's mana value.\n{1}{W}{U}, {T}, Discard a legendary card: Draw two cards."
+  },
+  "Mind Shatter": {
+   "cost": "{X}{B}{B}",
+   "type": "Sorcery",
+   "text": "Target player discards X cards at random."
+  },
+  "Olivia, Mobilized for War": {
+   "cost": "{1}{B}{R}",
+   "type": "Legendary Creature — Vampire Knight",
+   "power": "3",
+   "toughness": "3",
+   "text": "Flying\nWhenever another creature you control enters, you may discard a card. If you do, put a +1/+1 counter on that creature, it gains haste until end of turn, and it becomes a Vampire in addition to its other types."
+  },
+  "Alesha, Who Smiles at Death": {
+   "cost": "{2}{R}",
+   "type": "Legendary Creature — Human Warrior",
+   "power": "3",
+   "toughness": "2",
+   "text": "First strike\nWhenever Alesha, Who Smiles at Death attacks, you may pay {W/B}{W/B}. If you do, return target creature card with power 2 or less from your graveyard to the battlefield tapped and attacking."
+  },
+  "Viridian Harvest": {
+   "cost": "{G}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant artifact\nWhen enchanted artifact is put into a graveyard, you gain 6 life."
+  },
+  "Grizzly Bears": {
+   "cost": "{1}{G}",
+   "type": "Creature — Bear",
+   "power": "2",
+   "toughness": "2",
+   "text": ""
+  },
+  "Momentous Fall": {
+   "cost": "{2}{G}{G}",
+   "type": "Instant",
+   "text": "As an additional cost to cast this spell, sacrifice a creature.\nYou draw cards equal to the sacrificed creature's power, then you gain life equal to its toughness."
+  },
+  "Priest of Forgotten Gods": {
+   "cost": "{1}{B}",
+   "type": "Creature — Human Cleric",
+   "power": "1",
+   "toughness": "2",
+   "text": "{T}, Sacrifice two other creatures: Any number of target players each lose 2 life and sacrifice a creature. You add {B}{B} and draw a card."
+  },
+  "Hill Giant": {
+   "cost": "{3}{R}",
+   "type": "Creature — Giant",
+   "power": "3",
+   "toughness": "3",
+   "text": ""
+  },
+  "Craw Wurm": {
+   "cost": "{4}{G}{G}",
+   "type": "Creature — Wurm",
+   "power": "6",
+   "toughness": "4",
+   "text": ""
+  },
+  "Shatter the Sky": {
+   "cost": "{2}{W}{W}",
+   "type": "Sorcery",
+   "text": "Each player who controls a creature with power 4 or greater draws a card. Then destroy all creatures."
+  },
+  "Double Trouble": {
+   "cost": "{4}{R}",
+   "type": "Instant",
+   "text": "Double the power of each creature you control until end of turn."
+  },
+  "Keeper of the Accord": {
+   "cost": "{3}{W}",
+   "type": "Creature — Human Soldier",
+   "power": "3",
+   "toughness": "4",
+   "text": "At the beginning of each opponent's end step, if that player controls more creatures than you, create a 1/1 white Soldier creature token.\nAt the beginning of each opponent's end step, if that player controls more lands than you, you may search your library for a basic Plains card, put it onto the battlefield tapped, then shuffle."
+  },
+  "Liliana's Indignation": {
+   "cost": "{X}{B}",
+   "type": "Sorcery",
+   "text": "Mill X cards. Target player loses 2 life for each creature card put into your graveyard this way."
+  },
+  "Fateful Showdown": {
+   "cost": "{2}{R}{R}",
+   "type": "Instant",
+   "text": "Fateful Showdown deals damage to any target equal to the number of cards in your hand. Discard all the cards in your hand, then draw that many cards."
+  },
+  "Riveteers Ascendancy": {
+   "cost": "{B}{R}{G}",
+   "type": "Enchantment",
+   "text": "Whenever you sacrifice a creature, you may return target creature card with lesser mana value from your graveyard to the battlefield tapped. Do this only once each turn."
+  },
+  "Gruff Triplets": {
+   "cost": "{3}{G}{G}{G}",
+   "type": "Creature — Satyr Warrior",
+   "power": "3",
+   "toughness": "3",
+   "text": "Trample\nWhen Gruff Triplets enters, if it isn't a token, create two tokens that are copies of it.\nWhen Gruff Triplets dies, put a number of +1/+1 counters equal to its power on each creature you control named Gruff Triplets."
+  },
+  "Kor Duelist": {
+   "cost": "{W}",
+   "type": "Creature — Kor Soldier",
+   "power": "1",
+   "toughness": "1",
+   "text": "As long as Kor Duelist is equipped, it has double strike. (It deals both first-strike and regular combat damage.)"
+  },
+  "Coral Sword": {
+   "cost": "{R}",
+   "type": "Artifact — Equipment",
+   "text": "Flash\nWhen this Equipment enters, attach it to target creature you control. That creature gains first strike until end of turn.\nEquipped creature gets +1/+0.\nEquip {1}"
+  },
+  "Loot, the Nexus": {
+   "cost": "{2}{G}",
+   "type": "Legendary Creature — Beast Noble",
+   "power": "2",
+   "toughness": "1",
+   "text": "{T}: Choose a color. Add one mana of that color for each different power among creatures you control."
+  },
+  "Greven, Predator Captain": {
+   "cost": "{3}{B}{R}",
+   "type": "Legendary Creature — Phyrexian Human Warrior",
+   "power": "5",
+   "toughness": "5",
+   "text": "Menace\nGreven, Predator Captain gets +X/+0, where X is the amount of life you've lost this turn.\nWhenever Greven attacks, you may sacrifice another creature. If you do, you draw cards equal to that creature's power and you lose life equal to that creature's toughness."
+  },
+  "Rise of the Witch-king": {
+   "cost": "{2}{B}{G}",
+   "type": "Sorcery",
+   "text": "Each player sacrifices a creature. If you sacrificed a creature this way, you may return another permanent card from your graveyard to the battlefield."
+  },
+  "Angelic Renewal": {
+   "cost": "{1}{W}",
+   "type": "Enchantment",
+   "text": "Whenever a creature is put into your graveyard from the battlefield, you may sacrifice Angelic Renewal. If you do, return that card to the battlefield."
+  },
+  "Hidetsugu's Second Rite": {
+   "cost": "{3}{R}",
+   "type": "Instant",
+   "text": "If target player has exactly 10 life, Hidetsugu's Second Rite deals 10 damage to that player."
+  },
+  "Sphinx of False Conclusions": {
+   "cost": "{2}{U}{U}",
+   "type": "Creature — Sphinx Illusion",
+   "power": "4",
+   "toughness": "2",
+   "text": "Flash\nFlying\nWhenever this creature attacks, draw a card, then discard a card.\nWhen this creature dies, if it isn't a token, create a token that's a copy of it."
+  },
+  "Goblin Negotiation": {
+   "cost": "{X}{R}{R}",
+   "type": "Sorcery",
+   "text": "Goblin Negotiation deals X damage to target creature. Create a number of 1/1 red Goblin creature tokens equal to the amount of excess damage dealt to that creature this way."
+  },
+  "Ghalta and Mavren": {
+   "cost": "{3}{G}{G}{W}{W}",
+   "type": "Legendary Creature — Dinosaur Vampire",
+   "power": "12",
+   "toughness": "12",
+   "text": "Trample\nWhenever you attack, choose one —\n• Create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures.\n• Create X 1/1 white Vampire creature tokens with lifelink, where X is the number of other attacking creatures."
+  },
+  "Elephant Resurgence": {
+   "cost": "{1}{G}",
+   "type": "Sorcery",
+   "text": "Each player creates a green Elephant creature token. Those creatures have \"This token's power and toughness are each equal to the number of creature cards in its controller's graveyard.\""
+  },
+  "Feral Appetite": {
+   "cost": "{2}{G}",
+   "type": "Enchantment",
+   "text": "Attacking Pests you control get +1/+0 and have deathtouch.\n{1}{G}: Exile target card from a graveyard. If a creature card is exiled this way, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\""
+  },
+  "Corpse Hauler": {
+   "cost": "{1}{B}",
+   "type": "Creature — Human Rogue",
+   "power": "2",
+   "toughness": "1",
+   "text": "{2}{B}, Sacrifice Corpse Hauler: Return another target creature card from your graveyard to your hand."
+  },
+  "Bonebind Orator": {
+   "cost": "{1}{B}",
+   "type": "Creature — Squirrel Warlock Bard",
+   "power": "2",
+   "toughness": "2",
+   "text": "{3}{B}, Exile Bonebind Orator from your graveyard: Return another target creature card from your graveyard to your hand."
+  },
+  "Ranging Raptors": {
+   "cost": "{2}{G}",
+   "type": "Creature — Dinosaur",
+   "power": "2",
+   "toughness": "3",
+   "text": "Enrage — Whenever Ranging Raptors is dealt damage, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle."
+  },
+  "Pantlaza, Sun-Favored": {
+   "cost": "{2}{R}{G}{W}",
+   "type": "Legendary Creature — Dinosaur",
+   "power": "4",
+   "toughness": "4",
+   "text": "Whenever Pantlaza, Sun-Favored or another Dinosaur you control enters, you may discover X, where X is that creature's toughness. Do this only once each turn. (Exile cards from the top of your library until you exile a nonland card with that mana value or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)"
+  },
+  "MACH-1, Swooping Scoundrel": {
+   "cost": "{1}{B}",
+   "type": "Legendary Artifact Creature — Human Villain",
+   "power": "1",
+   "toughness": "3",
+   "text": "Flying\nWhen MACH-1 enters and whenever you gain life, surveil 1. This ability triggers only once each turn. (To surveil 1, look at the top card of your library. You may put it into your graveyard.)"
+  },
+  "Chittering Skitterling": {
+   "cost": "{2}{B}",
+   "type": "Creature — Phyrexian Rat",
+   "power": "1",
+   "toughness": "4",
+   "text": "Corrupted — Sacrifice an artifact or creature: Draw a card. Activate only if an opponent has three or more poison counters and only once each turn."
+  },
+  "Mikaeus, the Unhallowed": {
+   "cost": "{3}{B}{B}{B}",
+   "type": "Legendary Creature — Zombie Cleric",
+   "power": "5",
+   "toughness": "5",
+   "text": "Intimidate (This creature can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nWhenever a Human deals damage to you, destroy it.\nOther non-Human creatures you control get +1/+1 and have undying. (When a creature with undying dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)"
+  },
+  "Noxious Gearhulk": {
+   "cost": "{4}{B}{B}",
+   "type": "Artifact Creature — Construct",
+   "power": "5",
+   "toughness": "4",
+   "text": "Menace\nWhen Noxious Gearhulk enters, you may destroy another target creature. If a creature is destroyed this way, you gain life equal to its toughness."
+  },
+  "Serra Angel": {
+   "cost": "{3}{W}{W}",
+   "type": "Creature — Angel",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying, vigilance"
+  },
+  "Foundry Helix": {
+   "cost": "{1}{R}{W}",
+   "type": "Instant",
+   "text": "As an additional cost to cast this spell, sacrifice a permanent.\nFoundry Helix deals 4 damage to any target. If the sacrificed permanent was an artifact, you gain 4 life."
+  },
+  "Armored Scrapgorger": {
+   "cost": "{1}{G}",
+   "type": "Creature — Phyrexian Beast",
+   "power": "0",
+   "toughness": "3",
+   "text": "Armored Scrapgorger gets +3/+0 as long as it has three or more oil counters on it.\n{T}: Add one mana of any color.\nWhen Armored Scrapgorger becomes tapped, exile target card from a graveyard and put an oil counter on Armored Scrapgorger."
+  },
+  "Grimgrin, Corpse-Born": {
+   "cost": "{3}{U}{B}",
+   "type": "Legendary Creature — Zombie Warrior",
+   "power": "5",
+   "toughness": "5",
+   "text": "Grimgrin enters tapped and doesn't untap during your untap step.\nSacrifice another creature: Untap Grimgrin and put a +1/+1 counter on it.\nWhenever Grimgrin attacks, destroy target creature defending player controls, then put a +1/+1 counter on Grimgrin."
+  },
+  "Stockpiling Celebrant": {
+   "cost": "{2}{W}",
+   "type": "Creature — Dwarf Knight",
+   "power": "3",
+   "toughness": "2",
+   "text": "When Stockpiling Celebrant enters, you may return another target nonland permanent you control to its owner's hand. If you do, scry 2."
+  },
+  "Giant Space Amoeba": {
+   "cost": "{4}{U}",
+   "type": "Creature — Germ",
+   "power": "3",
+   "toughness": "3",
+   "text": "Flying\nWhenever this creature attacks, target creature defending player controls gets -3/-0 until end of turn, then create a token that's a copy of this creature."
+  },
+  "Syncopate": {
+   "cost": "{X}{U}",
+   "type": "Instant",
+   "text": "Counter target spell unless its controller pays {X}. If that spell is countered this way, exile it instead of putting it into its owner's graveyard."
+  },
+  "Clash of Wills": {
+   "cost": "{X}{U}",
+   "type": "Instant",
+   "text": "Counter target spell unless its controller pays {X}."
+  },
+  "Condescend": {
+   "cost": "{X}{U}",
+   "type": "Instant",
+   "text": "Counter target spell unless its controller pays {X}. Scry 2. (Look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)"
+  },
+  "Logic Knot": {
+   "cost": "{X}{U}{U}",
+   "type": "Instant",
+   "text": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)\nCounter target spell unless its controller pays {X}."
+  },
+  "Mindswipe": {
+   "cost": "{X}{U}{R}",
+   "type": "Instant",
+   "text": "Counter target spell unless its controller pays {X}. Mindswipe deals X damage to that spell's controller."
+  },
+  "Spell Blast": {
+   "cost": "{X}{U}",
+   "type": "Instant",
+   "text": "Counter target spell with mana value X. (For example, if that spell's mana cost is {3}{U}{U}, X is 5.)"
+  },
+  "Horn of Valhalla": {
+   "cost": "{1}{W}",
+   "type": "Artifact — Equipment",
+   "text": "Equipped creature gets +1/+1 for each creature you control.\nEquip {3}"
+  },
+  "Kalitas, Bloodchief of Ghet": {
+   "cost": "{5}{B}{B}",
+   "type": "Legendary Creature — Vampire Warrior",
+   "power": "5",
+   "toughness": "5",
+   "text": "{B}{B}{B}, {T}: Destroy target creature. If that creature dies this way, create a black Vampire creature token. Its power is equal to that creature's power and its toughness is equal to that creature's toughness."
+  },
+  "Cinder Cloud": {
+   "cost": "{3}{R}{R}",
+   "type": "Instant",
+   "text": "Destroy target creature. If a white creature dies this way, Cinder Cloud deals damage to that creature's controller equal to the creature's power."
   }
  },
  "tokens": {
@@ -705,13 +1215,71 @@
    ],
    "colors": "WB"
   },
-  "Elemental 2/2": {
+  "Elemental 2/2 green": {
    "type": "Creature — Elemental",
    "pt": [
     2,
     2
    ],
    "colors": "G"
+  },
+  "Kobolds of Kher Keep 0/1": {
+   "type": "Creature — Kobold",
+   "pt": [
+    0,
+    1
+   ],
+   "colors": "R"
+  },
+  "Halfling 1/1": {
+   "type": "Creature — Halfling",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "W"
+  },
+  "Dinosaur 0/0": {
+   "type": "Creature — Dinosaur",
+   "pt": [
+    0,
+    0
+   ],
+   "colors": "G",
+   "kw": "trample"
+  },
+  "Elephant X/X": {
+   "type": "Creature — Elephant",
+   "pt": [
+    0,
+    0
+   ],
+   "colors": "G",
+   "stat": [
+    {
+     "p": "gy#creature",
+     "t": "gy#creature"
+    }
+   ]
+  },
+  "Ysgard's Call": {
+   "type": "Sorcery",
+   "spell": [
+    {
+     "do": "token",
+     "name": "Soldier 1/1",
+     "n": "x"
+    }
+   ],
+   "colors": "W"
+  },
+  "Vampire 0/0": {
+   "type": "Creature — Vampire",
+   "pt": [
+    0,
+    0
+   ],
+   "colors": "B"
   }
  },
  "cards": {
@@ -1350,6 +1918,25 @@
       "f": "creature other"
      },
      "cost": "{1}",
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    },
+    {
+     "cost": "{1}",
+     "sac": true,
+     "if": "#creature >= 1",
      "do": [
       {
        "do": "aim",
@@ -1364,8 +1951,7 @@
       }
      ]
     }
-   ],
-   "play": "never pays with itself for its own ability"
+   ]
   },
   "Vow of Duty": {
    "equip": {
@@ -1437,6 +2023,7 @@
   },
   "Rise from the Grave": {
    "note": "the colour that it takes on isn't counted",
+   "needs": "allgy#creature >= 1",
    "spell": [
     {
      "do": "revive",
@@ -1887,7 +2474,7 @@
      "do": [
       {
        "do": "token",
-       "name": "Elemental 2/2"
+       "name": "Elemental 2/2 green"
       }
      ]
     }
@@ -1895,6 +2482,7 @@
    "value": 4.2
   },
   "Beastie Beatdown": {
+   "needs": "#creature you >= 1 and #creature opp >= 1",
    "spell": [
     {
      "do": "aim",
@@ -1923,6 +2511,7 @@
    ]
   },
   "Toxic Stench": {
+   "needs": "#creature nonblack foe >= 1",
    "spell": [
     {
      "do": "aim",
@@ -1965,6 +2554,1673 @@
     "nobles": true
    },
    "less_self": "mv#legendary you | artifact you | Saga you"
+  },
+  "Basri's Acolyte": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "creature you other",
+         "own": true,
+         "fx": [
+          {
+           "do": "counters",
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "aim",
+         "f": "creature you other",
+         "own": true,
+         "fx": [
+          {
+           "do": "counters",
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Marshal's Anthem": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "revive",
+       "f": "creature",
+       "n": "x",
+       "may": true
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature you",
+     "p": 1,
+     "t": 1
+    }
+   ],
+   "multikicker": "{1}{W}",
+   "value": 3.0
+  },
+  "Visions of Glory": {
+   "spell": [
+    {
+     "do": "token",
+     "name": "Human 1/1",
+     "n": "#creature you"
+    }
+   ],
+   "flashback": "{8}{W}{W}",
+   "flashback_less": "commander_mv_here"
+  },
+  "Mage Duel": {
+   "needs": "#creature you >= 1 and #creature opp >= 1",
+   "spell": [
+    {
+     "do": "fight",
+     "p": 1,
+     "t": 2
+    }
+   ],
+   "less_self": "2 if cast#instant you | sorcery you >= 1"
+  },
+  "Mulch": {
+   "spell": [
+    {
+     "do": "sight",
+     "n": 4,
+     "f": "land",
+     "take": 99,
+     "rest": "graveyard"
+    }
+   ]
+  },
+  "Temur Sabertooth": {
+   "act": [
+    {
+     "cost": "{1}{G}",
+     "do": [
+      {
+       "do": "watch",
+       "fx": [
+        {
+         "do": "bounce_own",
+         "f": "creature you other"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "did",
+       "then": [
+        {
+         "do": "pump",
+         "kw": "indestructible"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Clone": {
+   "clone": "creature"
+  },
+  "Active Volcano": {
+   "needs": "#blue foe + #Island foe >= 1",
+   "spell": [
+    {
+     "do": "choose",
+     "of": [
+      [
+       {
+        "do": "remove",
+        "how": "destroy",
+        "to": "blue"
+       }
+      ],
+      [
+       {
+        "do": "remove",
+        "how": "bounce",
+        "to": "Island"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  "Ulvenwald Tracker": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{1}{G}",
+     "if": "#creature you >= 1 and #creature opp >= 1",
+     "do": [
+      {
+       "do": "fight"
+      }
+     ]
+    }
+   ],
+   "play": "never aimed at two creatures of its own"
+  },
+  "Martha Jones": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Clue"
+      }
+     ]
+    },
+    {
+     "on": "sacrificed",
+     "f": "Clue",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "pump",
+       "kw": "unblockable"
+      },
+      {
+       "do": "aim",
+       "f": "creature other",
+       "fx": [
+        {
+         "do": "pump",
+         "kw": "unblockable",
+         "to": "it"
+        }
+       ],
+       "own": true,
+       "may": true
+      }
+     ]
+    }
+   ]
+  },
+  "Caltrops": {
+   "trig": [
+    {
+     "on": "attack",
+     "f": "creature",
+     "do": [
+      {
+       "do": "damage",
+       "n": 1,
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Goblin Piker": {},
+  "Temporal Mastery": {
+   "spell": [
+    {
+     "do": "extra_turn"
+    }
+   ],
+   "trig": [
+    {
+     "on": "miracle",
+     "do": [
+      {
+       "do": "miracle"
+      }
+     ]
+    }
+   ],
+   "exile_after": 0,
+   "other": {
+    "name": "miracle",
+    "cost": "{1}{U}",
+    "if": "miracle"
+   }
+  },
+  "Rescue": {
+   "needs": "#you >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "bounce",
+     "to": "permanent you"
+    }
+   ]
+  },
+  "Chandra's Spitfire": {
+   "trig": [
+    {
+     "on": "hurt",
+     "f": "permanent",
+     "if": "not that_is_you and not combat_damage",
+     "do": [
+      {
+       "do": "pump",
+       "p": 3
+      }
+     ]
+    }
+   ]
+  },
+  "Carmen, Cruel Skymarcher": {
+   "trig": [
+    {
+     "on": "sacrificed",
+     "f": "permanent",
+     "do": [
+      {
+       "do": "counters"
+      },
+      {
+       "do": "life",
+       "n": 1
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "raise",
+         "f": "noninstant nonsorcery mv<={src.power}",
+         "to": "battlefield"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Lightkeeper of Emeria": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "life",
+       "n": "2 * x"
+      }
+     ]
+    }
+   ],
+   "multikicker": "{W}"
+  },
+  "Prossh, Skyraider of Kher": {
+   "trig": [
+    {
+     "on": "cast_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Kobolds of Kher Keep 0/1",
+       "n": "mana_spent"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac_f": {
+      "f": "creature other"
+     },
+     "combat": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Misfortune's Gain": {
+   "needs": "#creature foe >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "creature"
+    },
+    {
+     "do": "life",
+     "n": 4,
+     "who": "its_owner"
+    }
+   ]
+  },
+  "The Spike Cactus": {
+   "counters": "mana_spent",
+   "act": [
+    {
+     "plus": 1,
+     "cost": "{2}",
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ]
+  },
+  "Isamaru, Hound of Konda": {},
+  "Hamlet Vanguard": {
+   "counters": "2 * #Human nontoken you",
+   "ward": "{2}"
+  },
+  "Pride of Conquerors": {
+   "spell": [
+    {
+     "do": "pump",
+     "p": "1 + 1 if blessed",
+     "t": "1 + 1 if blessed",
+     "to": "each creature you"
+    }
+   ],
+   "ascend": true
+  },
+  "Upriser Renegade": {
+   "stat": [
+    {
+     "p": "2 * #creature modified other you"
+    }
+   ]
+  },
+  "Bronze Cudgels": {
+   "act": [
+    {
+     "cost": "{2}",
+     "do": [
+      {
+       "do": "tick"
+      },
+      {
+       "do": "pump",
+       "p": "ticks",
+       "to": "bearer"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "{1}"
+   }
+  },
+  "Heroes' Podium": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{X}",
+     "do": [
+      {
+       "do": "sight",
+       "n": "x",
+       "f": "creature legendary",
+       "rest": "bottom"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature legendary you",
+     "p": "-1 + #creature legendary you",
+     "t": "-1 + #creature legendary you"
+    }
+   ],
+   "value": 4.5
+  },
+  "Thorn Mammoth": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "fight_it",
+       "f": "creature opp",
+       "may": true
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "fight_it",
+       "f": "creature opp",
+       "may": true,
+       "self": true
+      }
+     ]
+    }
+   ]
+  },
+  "Fugitive Wizard": {},
+  "Of Herbs and Stewed Rabbit": {
+   "chapters": [
+    [
+     {
+      "do": "aim",
+      "f": "creature",
+      "fx": [
+       {
+        "do": "counters",
+        "to": "it"
+       }
+      ],
+      "own": true,
+      "may": true
+     },
+     {
+      "do": "token",
+      "name": "Food"
+     }
+    ],
+    [
+     {
+      "do": "draw"
+     },
+     {
+      "do": "token",
+      "name": "Food"
+     }
+    ],
+    [
+     {
+      "do": "token",
+      "name": "Halfling 1/1",
+      "n": "#Food you"
+     }
+    ]
+   ],
+   "in_order": true
+  },
+  "Phantom Wings": {
+   "act": [
+    {
+     "sac": true,
+     "do": [
+      {
+       "do": "remove",
+       "how": "bounce",
+       "to": "each bearer"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "kw": "flying"
+   }
+  },
+  "Briar Shield": {
+   "act": [
+    {
+     "sac": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": 3,
+       "t": 3,
+       "to": "bearer"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "p": 1,
+    "t": 1
+   }
+  },
+  "Scrapheap Scrounger": {
+   "kw": "cant_block",
+   "act": [
+    {
+     "gy_exile": {
+      "f": "creature other",
+      "n": 1
+     },
+     "cost": "{1}{B}",
+     "zone": "graveyard",
+     "do": [
+      {
+       "do": "regrow_self",
+       "to": "battlefield"
+      }
+     ]
+    }
+   ]
+  },
+  "Niambi, Esteemed Speaker": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "#creature other you >= 1",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "bounce",
+         "to": "creature other you"
+        },
+        {
+         "do": "life",
+         "n": "it.mv"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "tap": true,
+     "pitch": "legendary",
+     "cost": "{1}{W}{U}",
+     "do": [
+      {
+       "do": "draw",
+       "n": 2
+      }
+     ]
+    }
+   ]
+  },
+  "Mind Shatter": {
+   "spell": [
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "as",
+       "who": "that_player",
+       "fx": [
+        {
+         "do": "discard_random",
+         "n": "x"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Olivia, Mobilized for War": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "may_pitch",
+       "then": [
+        {
+         "do": "counters",
+         "to": "it"
+        },
+        {
+         "do": "pump",
+         "kw": "haste",
+         "to": "it"
+        },
+        {
+         "do": "shape",
+         "to": "it",
+         "sub": "Vampire",
+         "lasting": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Alesha, Who Smiles at Death": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "pay": "{W/B}{W/B}",
+     "do": [
+      {
+       "do": "revive",
+       "f": "creature power<=2",
+       "tapped": true,
+       "attacking": true
+      }
+     ]
+    }
+   ]
+  },
+  "Viridian Harvest": {
+   "trig": [
+    {
+     "on": "grave",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "life",
+       "n": 6
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "artifact",
+    "any": true,
+    "helps": true,
+    "mine": true
+   }
+  },
+  "Grizzly Bears": {},
+  "Momentous Fall": {
+   "spell": [
+    {
+     "do": "draw",
+     "n": "movedpower#any"
+    },
+    {
+     "do": "life",
+     "n": "movedtoughness#any"
+    }
+   ],
+   "sac_cost": "creature",
+   "value": 1.0
+  },
+  "Priest of Forgotten Gods": {
+   "act": [
+    {
+     "tap": true,
+     "sac_f": {
+      "f": "creature other",
+      "n": 2
+     },
+     "do": [
+      {
+       "do": "target_players",
+       "fx": [
+        {
+         "do": "lose_life",
+         "n": 2,
+         "who": "that_player"
+        },
+        {
+         "do": "sacrifice",
+         "f": "creature",
+         "who": "that_player"
+        }
+       ]
+      },
+      {
+       "do": "add_mana",
+       "n": 2,
+       "c": "B"
+      },
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Hill Giant": {},
+  "Craw Wurm": {},
+  "Shatter the Sky": {
+   "spell": [
+    {
+     "do": "for_each",
+     "who": "players",
+     "fx": [
+      {
+       "do": "if",
+       "c": "that{#creature you power>=4} >= 1",
+       "then": [
+        {
+         "do": "draw",
+         "who": "that_player"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "each creature"
+    }
+   ]
+  },
+  "Double Trouble": {
+   "spell": [
+    {
+     "do": "for_all",
+     "f": "creature you",
+     "fx": [
+      {
+       "do": "pump",
+       "p": "it.power",
+       "to": "it"
+      }
+     ]
+    }
+   ]
+  },
+  "Keeper of the Accord": {
+   "trig": [
+    {
+     "on": "any_end",
+     "if": "not your_turn and that{#creature you} > #creature you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Soldier 1/1"
+      }
+     ]
+    },
+    {
+     "on": "any_end",
+     "if": "not your_turn and that{#land you} > #land you",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "search",
+         "f": "land Plains basic",
+         "to": "battlefield",
+         "tapped": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Liliana's Indignation": {
+   "spell": [
+    {
+     "do": "track",
+     "to": "graveyard",
+     "fx": [
+      {
+       "do": "mill",
+       "n": "x"
+      }
+     ]
+    },
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "lose_life",
+       "n": "2 * moved#creature",
+       "who": "that_player"
+      }
+     ]
+    }
+   ]
+  },
+  "Fateful Showdown": {
+   "spell": [
+    {
+     "do": "damage",
+     "n": "hand",
+     "to": "any_target"
+    },
+    {
+     "do": "track",
+     "to": "graveyard",
+     "fx": [
+      {
+       "do": "discard",
+       "n": "hand"
+      }
+     ]
+    },
+    {
+     "do": "draw",
+     "n": "moved#any"
+    }
+   ]
+  },
+  "Riveteers Ascendancy": {
+   "trig": [
+    {
+     "on": "sacrificed",
+     "f": "creature you",
+     "if": "that_is_you",
+     "once": true,
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "raise_tapped",
+         "f": "creature mv<={-1~+~it.mv}"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.0,
+   "play": "does what it may do once each turn the first time"
+  },
+  "Gruff Triplets": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "src_is nontoken",
+     "do": [
+      {
+       "do": "copy_token",
+       "of": "self",
+       "n": 2
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "counters",
+       "n": "src.power",
+       "to": "each creature you named:Gruff~Triplets"
+      }
+     ]
+    }
+   ]
+  },
+  "Kor Duelist": {
+   "stat": [
+    {
+     "if": "src_is equipped",
+     "kw": "double_strike"
+    }
+   ]
+  },
+  "Coral Sword": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "fasten",
+       "f": "creature you"
+      },
+      {
+       "do": "pump",
+       "kw": "first_strike",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "{1}",
+    "p": 1
+   }
+  },
+  "Loot, the Nexus": {
+   "mana": [
+    {
+     "n": 1,
+     "c": "any",
+     "same": true,
+     "count": "powers#creature you"
+    }
+   ]
+  },
+  "Greven, Predator Captain": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "if": "#creature other you >= 1",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "track",
+         "to": "left",
+         "fx": [
+          {
+           "do": "sacrifice",
+           "f": "creature other you",
+           "who": "you"
+          }
+         ]
+        },
+        {
+         "do": "draw",
+         "n": "movedpower#any"
+        },
+        {
+         "do": "lose_life",
+         "n": "movedtoughness#any",
+         "who": "you"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "p": "life_lost"
+    }
+   ]
+  },
+  "Rise of the Witch-king": {
+   "spell": [
+    {
+     "do": "track",
+     "to": "left",
+     "fx": [
+      {
+       "do": "sacrifice",
+       "f": "creature",
+       "who": "players"
+      }
+     ]
+    },
+    {
+     "do": "if",
+     "c": "moved#noninstant nonsorcery you >= 1",
+     "then": [
+      {
+       "do": "revive",
+       "f": "noninstant nonsorcery unmoved",
+       "may": true
+      }
+     ]
+    }
+   ]
+  },
+  "Angelic Renewal": {
+   "trig": [
+    {
+     "on": "die",
+     "f": "creature yours",
+     "do": [
+      {
+       "do": "sac_self_then",
+       "then": [
+        {
+         "do": "return_dead"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.1
+  },
+  "Hidetsugu's Second Rite": {
+   "spell": [
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "if",
+       "c": "that{life} >= 10 and that{life} <= 10",
+       "then": [
+        {
+         "do": "damage",
+         "n": 10,
+         "to": "that_player"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Sphinx of False Conclusions": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "discard"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "if": "src_is nontoken",
+     "do": [
+      {
+       "do": "copy_token",
+       "of": "self"
+      }
+     ]
+    }
+   ]
+  },
+  "Goblin Negotiation": {
+   "needs": "#creature foe >= 1",
+   "spell": [
+    {
+     "do": "track",
+     "to": "excess",
+     "fx": [
+      {
+       "do": "damage",
+       "n": "x",
+       "to": "creature"
+      }
+     ]
+    },
+    {
+     "do": "token",
+     "name": "Goblin 1/1",
+     "n": "excess"
+    }
+   ]
+  },
+  "Ghalta and Mavren": {
+   "trig": [
+    {
+     "on": "attack_with",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "choose",
+       "of": [
+        [
+         {
+          "do": "sized_token",
+          "name": "Dinosaur 0/0",
+          "n": "maxpower#creature you other attacking",
+          "tapped": true,
+          "attacking": true
+         }
+        ],
+        [
+         {
+          "do": "token",
+          "name": "Vampire 1/1",
+          "n": "#creature attacking other"
+         }
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Elephant Resurgence": {
+   "spell": [
+    {
+     "do": "token",
+     "name": "Elephant X/X",
+     "who": "players"
+    }
+   ]
+  },
+  "Feral Appetite": {
+   "act": [
+    {
+     "cost": "{1}{G}",
+     "if": "allgy#any >= 1",
+     "do": [
+      {
+       "do": "track",
+       "to": "exile",
+       "fx": [
+        {
+         "do": "exile_from_graveyard",
+         "f": "any"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "moved#creature >= 1",
+       "then": [
+        {
+         "do": "token",
+         "name": "Pest 1/1"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "Pest attacking you",
+     "p": 1,
+     "kw": "deathtouch"
+    }
+   ],
+   "value": 4.9
+  },
+  "Corpse Hauler": {
+   "act": [
+    {
+     "sac": true,
+     "cost": "{2}{B}",
+     "if": "gy#creature other >= 1",
+     "do": [
+      {
+       "do": "regrow",
+       "f": "creature other"
+      }
+     ]
+    }
+   ]
+  },
+  "Bonebind Orator": {
+   "act": [
+    {
+     "exile_self": true,
+     "cost": "{3}{B}",
+     "zone": "graveyard",
+     "if": "gy#creature other >= 1",
+     "do": [
+      {
+       "do": "regrow",
+       "f": "creature other"
+      }
+     ]
+    }
+   ]
+  },
+  "Ranging Raptors": {
+   "trig": [
+    {
+     "on": "damaged",
+     "f": "this",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "search",
+         "f": "land basic",
+         "to": "battlefield",
+         "tapped": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Pantlaza, Sun-Favored": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "once": true,
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "discover",
+         "n": "src.toughness"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "Dinosaur you other",
+     "once": true,
+     "same": true,
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "discover",
+         "n": "it.toughness"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "play": "does what it may do once each turn the first time"
+  },
+  "MACH-1, Swooping Scoundrel": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "once": true,
+     "do": [
+      {
+       "do": "surveil",
+       "n": 1
+      }
+     ]
+    },
+    {
+     "on": "gain_life",
+     "if": "that_is_you",
+     "once": true,
+     "same": true,
+     "do": [
+      {
+       "do": "surveil",
+       "n": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Chittering Skitterling": {
+   "act": [
+    {
+     "sac_f": {
+      "f": "artifact other | creature other"
+     },
+     "once": true,
+     "if": "opps_max{poison} >= 3",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    },
+    {
+     "sac": true,
+     "once": true,
+     "if": "opps_max{poison} >= 3",
+     "same": true,
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Mikaeus, the Unhallowed": {
+   "trig": [
+    {
+     "on": "hurt",
+     "f": "Human",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature non-Human other you",
+     "p": 1,
+     "t": 1
+    }
+   ],
+   "evade": [
+    [
+     "this",
+     "nonartifact strange"
+    ]
+   ],
+   "lend": [
+    {
+     "f": "creature non-Human other you",
+     "trig": [
+      {
+       "on": "die_self",
+       "if": "it.plus <= 0",
+       "do": [
+        {
+         "do": "return_dead",
+         "counters": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 8.9
+  },
+  "Noxious Gearhulk": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "track",
+         "to": "left",
+         "fx": [
+          {
+           "do": "remove",
+           "how": "destroy",
+           "to": "creature other"
+          }
+         ]
+        },
+        {
+         "do": "life",
+         "n": "movedtoughness#any"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Serra Angel": {},
+  "Foundry Helix": {
+   "spell": [
+    {
+     "do": "damage",
+     "n": 4,
+     "to": "any_target"
+    },
+    {
+     "do": "if",
+     "c": "moved#artifact >= 1",
+     "then": [
+      {
+       "do": "life",
+       "n": 4
+      }
+     ]
+    }
+   ],
+   "sac_cost": "any"
+  },
+  "Armored Scrapgorger": {
+   "trig": [
+    {
+     "on": "tapped",
+     "do": [
+      {
+       "do": "exile_from_graveyard",
+       "f": "any"
+      },
+      {
+       "do": "charge"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "any"
+    }
+   ],
+   "stat": [
+    {
+     "if": "charge >= 3",
+     "p": 3
+    }
+   ]
+  },
+  "Grimgrin, Corpse-Born": {
+   "kw": "cant_untap",
+   "tapped": true,
+   "trig": [
+    {
+     "on": "attack_self",
+     "if": "that{#creature you} >= 1",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "defending creature"
+      },
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac_f": {
+      "f": "creature other"
+     },
+     "do": [
+      {
+       "do": "untap",
+       "to": "self"
+      },
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Stockpiling Celebrant": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "#nonland other you >= 1",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "bounce",
+         "to": "nonland other you"
+        },
+        {
+         "do": "scry",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Giant Space Amoeba": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "if": "that{#creature you} >= 1",
+     "do": [
+      {
+       "do": "pump",
+       "p": -3,
+       "to": "defending creature"
+      },
+      {
+       "do": "copy_token",
+       "of": "self"
+      }
+     ]
+    }
+   ]
+  },
+  "Syncopate": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x",
+     "exile": true
+    }
+   ]
+  },
+  "Clash of Wills": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x"
+    }
+   ]
+  },
+  "Condescend": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x"
+    },
+    {
+     "do": "scry",
+     "n": 2
+    }
+   ]
+  },
+  "Logic Knot": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x"
+    }
+   ],
+   "delve": true
+  },
+  "Mindswipe": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "any",
+     "unless": "x"
+    },
+    {
+     "do": "damage",
+     "n": "x",
+     "to": "that_player"
+    }
+   ]
+  },
+  "Spell Blast": {
+   "spell": [
+    {
+     "do": "counter",
+     "f": "mv>={x} mv<={x}"
+    }
+   ]
+  },
+  "Horn of Valhalla": {
+   "equip": {
+    "cost": "{3}",
+    "p": "#creature you",
+    "t": "#creature you"
+   },
+   "adventure_half": [
+    "Ysgard's Call",
+    "{X}{W}{W}"
+   ]
+  },
+  "Kalitas, Bloodchief of Ghet": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{B}{B}{B}",
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "track",
+       "to": "left",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "destroy",
+         "to": "creature"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "moved#any >= 1",
+       "then": [
+        {
+         "do": "sized_token",
+         "name": "Vampire 0/0",
+         "n": "movedpower#any",
+         "t": "movedtoughness#any"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Cinder Cloud": {
+   "needs": "#creature foe >= 1",
+   "spell": [
+    {
+     "do": "track",
+     "to": "left",
+     "fx": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "creature"
+      }
+     ]
+    },
+    {
+     "do": "if",
+     "c": "moved#creature white >= 1",
+     "then": [
+      {
+       "do": "damage",
+       "n": "movedpower#any",
+       "to": "its_controller"
+      }
+     ]
+    }
+   ]
   }
  },
  "deck": {
@@ -2052,7 +4308,91 @@
    "Zendikar's Roil": 1,
    "Beastie Beatdown": 1,
    "Toxic Stench": 1,
-   "Excalibur, Sword of Eden": 1
+   "Excalibur, Sword of Eden": 1,
+   "Basri's Acolyte": 1,
+   "Marshal's Anthem": 1,
+   "Visions of Glory": 1,
+   "Mage Duel": 1,
+   "Mulch": 1,
+   "Temur Sabertooth": 1,
+   "Clone": 1,
+   "Active Volcano": 1,
+   "Ulvenwald Tracker": 1,
+   "Martha Jones": 1,
+   "Caltrops": 1,
+   "Goblin Piker": 1,
+   "Temporal Mastery": 1,
+   "Rescue": 1,
+   "Chandra's Spitfire": 1,
+   "Carmen, Cruel Skymarcher": 1,
+   "Lightkeeper of Emeria": 1,
+   "Prossh, Skyraider of Kher": 1,
+   "Misfortune's Gain": 1,
+   "The Spike Cactus": 1,
+   "Isamaru, Hound of Konda": 1,
+   "Hamlet Vanguard": 1,
+   "Pride of Conquerors": 1,
+   "Upriser Renegade": 1,
+   "Bronze Cudgels": 1,
+   "Heroes' Podium": 1,
+   "Thorn Mammoth": 1,
+   "Fugitive Wizard": 1,
+   "Of Herbs and Stewed Rabbit": 1,
+   "Phantom Wings": 1,
+   "Briar Shield": 1,
+   "Scrapheap Scrounger": 1,
+   "Niambi, Esteemed Speaker": 1,
+   "Mind Shatter": 1,
+   "Olivia, Mobilized for War": 1,
+   "Alesha, Who Smiles at Death": 1,
+   "Viridian Harvest": 1,
+   "Grizzly Bears": 1,
+   "Momentous Fall": 1,
+   "Priest of Forgotten Gods": 1,
+   "Hill Giant": 1,
+   "Craw Wurm": 1,
+   "Shatter the Sky": 1,
+   "Double Trouble": 1,
+   "Keeper of the Accord": 1,
+   "Liliana's Indignation": 1,
+   "Fateful Showdown": 1,
+   "Riveteers Ascendancy": 1,
+   "Gruff Triplets": 1,
+   "Kor Duelist": 1,
+   "Coral Sword": 1,
+   "Loot, the Nexus": 1,
+   "Greven, Predator Captain": 1,
+   "Rise of the Witch-king": 1,
+   "Angelic Renewal": 1,
+   "Hidetsugu's Second Rite": 1,
+   "Sphinx of False Conclusions": 1,
+   "Goblin Negotiation": 1,
+   "Ghalta and Mavren": 1,
+   "Elephant Resurgence": 1,
+   "Feral Appetite": 1,
+   "Corpse Hauler": 1,
+   "Bonebind Orator": 1,
+   "Ranging Raptors": 1,
+   "Pantlaza, Sun-Favored": 1,
+   "MACH-1, Swooping Scoundrel": 1,
+   "Chittering Skitterling": 1,
+   "Mikaeus, the Unhallowed": 1,
+   "Noxious Gearhulk": 1,
+   "Serra Angel": 1,
+   "Foundry Helix": 1,
+   "Armored Scrapgorger": 1,
+   "Grimgrin, Corpse-Born": 1,
+   "Stockpiling Celebrant": 1,
+   "Giant Space Amoeba": 1,
+   "Syncopate": 1,
+   "Clash of Wills": 1,
+   "Condescend": 1,
+   "Logic Knot": 1,
+   "Mindswipe": 1,
+   "Spell Blast": 1,
+   "Horn of Valhalla": 1,
+   "Kalitas, Bloodchief of Ghet": 1,
+   "Cinder Cloud": 1
   }
  }
 }

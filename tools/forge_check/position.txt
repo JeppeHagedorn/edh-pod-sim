@@ -1,0 +1,85 @@
+# The positions that Check.java (Forge) and src/trial.rs (podsim) both set up: seat|zone|card or value|flags (tapped, +1: a +1/+1 counter, on: attached to that
+# seat's Grizzly Bears, raid: attacks where yours do). run.py adds a few lines for each card that needs others of its kind. "= bare": a second one, with next to nothing to aim at.
+# You are seat 0. Libraries: the top card first. Opponents' things that could pay for something are tapped, their creatures aren't.
+# Nobody holds an instant: the only choices are those of the card that is looked at.
+0|life|23
+1|life|20
+2|life|17
+0|battlefield|Grizzly Bears
+0|battlefield|Wind Drake|+1
+0|battlefield|Bronze Sable
+0|battlefield|Sol Ring
+0|battlefield|token:w_1_1_soldier:Soldier 1/1
+0|battlefield|Ghostly Prison
+0|battlefield|Plains
+0|battlefield|Island
+0|battlefield|Swamp
+0|battlefield|Mountain
+0|battlefield|Forest
+1|battlefield|Hill Giant
+1|battlefield|Serra Angel
+1|battlefield|Darksteel Myr
+1|battlefield|token:w_1_1_soldier:Soldier 1/1
+1|battlefield|Sol Ring|tapped
+1|battlefield|Mountain|tapped
+1|battlefield|Plains|tapped
+2|battlefield|Craw Wurm|tapped
+2|battlefield|Grizzly Bears
+2|battlefield|Ghostly Prison
+2|battlefield|Forest|tapped
+2|battlefield|Forest|tapped
+0|hand|Hill Giant
+0|hand|Divination
+0|hand|Island
+1|hand|Craw Wurm
+1|hand|Plains
+2|hand|Divination
+2|hand|Wind Drake
+0|graveyard|Serra Angel
+0|graveyard|Divination
+0|graveyard|Mountain
+0|graveyard|Sol Ring
+1|graveyard|Hill Giant
+1|graveyard|Shock
+2|graveyard|Craw Wurm
+2|graveyard|Forest
+0|library|Shock
+0|library|Forest
+0|library|Grizzly Bears
+0|library|Divination
+0|library|Sol Ring
+0|library|Craw Wurm
+0|library|Pacifism
+0|library|Plains
+1|library|Mountain
+1|library|Serra Angel
+1|library|Shock
+1|library|Plains
+1|library|Hill Giant
+2|library|Forest
+2|library|Grizzly Bears
+2|library|Divination
+2|library|Forest
+2|library|Craw Wurm
+= bare
+0|life|23
+1|life|20
+2|life|17
+0|battlefield|Plains
+0|battlefield|Island
+0|battlefield|Swamp
+0|battlefield|Mountain
+0|battlefield|Forest
+0|hand|Island
+0|library|Shock
+0|library|Forest
+0|library|Grizzly Bears
+0|library|Divination
+0|library|Plains
+0|library|Sol Ring
+1|library|Mountain
+1|library|Serra Angel
+1|library|Plains
+2|library|Forest
+2|library|Grizzly Bears
+2|library|Divination

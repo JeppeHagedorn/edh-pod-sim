@@ -689,11 +689,12 @@ impl Game {
                 go(self, k);
             }
             Fx::SacSelfThen { then } => {
-                let src = c.src;
+                let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
                 if self.idx(src.id).is_none_or(|i| !self.sacrificable(i)) { return }
                 let go = |g: &mut Game, k: usize| if let (1, Some(i)) = (k, g.idx(src.id)) {
                     if !g.sacrificed(i) { return }
-                    let mut c = g.ctx(me, src);
+                    // --- sets (what the event was about is still "it")
+                    let mut c = Ctx { it, that, x, n, ..g.ctx(me, src) };
                     g.run(then, &mut c);
                 };
                 let title = self.titled(me, || format!("Sacrifice {} for: {}?", self.def(src.card).name, self.words(then)));
