@@ -267,12 +267,15 @@ impl Game {
                 let all = self.by_turn((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect());
                 for q in all { if w[q as usize] > 0 { say!(self, "    {} draws {}", self.name(q), w[q as usize]); self.draw(q, w[q as usize]) } }
             }
-            Fx::CopyOf { of, n, pt, common, haste, attacking, until, twice, may } => {
+            Fx::CopyOf { lore, of, n, pt, common, haste, attacking, until, twice, may } => {
                 let n = self.num(n, c);
                 let to = attacking.then_some(c.that);
                 let go = |g: &mut Game, id: u32| {
                     let k = if twice.as_ref().zip(g.idx(id)).is_some_and(|(f, i)| g.fits_at(f, i, me, c.src.id)) { 2 } else { 1 };
+                    let new = g.next_id;
                     g.copies(id, me, k * n, *pt, *common, *haste, to, *until);
+                    // --- staples
+                    if *lore > 0 { g.more_lore(new, *lore) }
                 };
                 let ids = match of {
                     Sel::Target(f) => {

@@ -198,6 +198,8 @@ impl Game {
     }
     /// A plotted card can't be cast in the same turn, and only when its player could cast a sorcery.
     pub(super) fn can_play(&self, p: u8, e: &Playable) -> bool {
+        // --- staples
+        if e.by & !staples::GLEANED_BY == staples::GLEANED { return self.may_glean(p, e) }
         // --- blocks
         if e.by & !FORETOLD_TURN == FORETOLD { return e.by != FORETOLD | self.turn }
         e.by == FOR_LIFE || e.by & PLOTTED == 0 || e.by != PLOTTED | self.turn && self.active == p && self.phase != Phase::Combat

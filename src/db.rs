@@ -92,6 +92,8 @@ keywords! {
     // --- staples
     // it has the ability called that (what keeps it from attacking is CANT_ATTACK): `Rules::walls_walk`
     DEFENDER "defender" 45,
+    // when it attacks, it is sacrificed at end of combat (that it can't block is CANT_BLOCK)
+    DECAYED "decayed" 55,
     // --- end
 }
 
@@ -654,6 +656,9 @@ pub enum Num {
     Library,
     /// the most matching permanents that have the same name
     Twins(Filter),
+    /// lore counters among matching Sagas / how often the Ring has tempted you (four times at most)
+    Lore(Filter),
+    Tempted,
     // --- end
 }
 impl Default for Num {
@@ -691,6 +696,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
     if let Some(r) = s.strip_prefix("power#") { return Ok(Num::PowerSum(r.to_string().try_into()?)) }
     // --- xyris
     // --- staples
+    if let Some(r) = s.strip_prefix("lore#") { return Ok(Num::Lore(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("twins#") { return Ok(Num::Twins(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("maxtoughness#") { return Ok(Num::MaxToughOf(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix("maxpower#") { return Ok(Num::MaxPowerOf(r.to_string().try_into()?)) }
@@ -755,6 +761,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- xyris and ivy
         "auras_on" => Num::AurasOn, "gear_on" => Num::GearOn, "bearer.counters" => Num::BearerCounters,
         // --- staples
+        "tempted" => Num::Tempted,
         "my_turns" => Num::MyTurns, "opp_casts" => Num::OppCasts,
         "devotion_white" => Num::Devotion(0), "devotion_green" => Num::Devotion(4), "opp_lost" => Num::OppLost, "most_lost" => Num::MostLost, "life_lost" => Num::LifeLost, "rock_mana" => Num::RockMana, "library" => Num::Library, "devotion_u" => Num::Devotion(1),
         // --- end
@@ -959,6 +966,11 @@ pub enum Cond {
     NoTwins,
     /// it is the first combat phase of the turn
     FirstCombat,
+    /// (as it triggers only) it is the first spell of who cast it this turn / no other creature than "it" attacks "that player"
+    FirstSpell,
+    LoneAttacker,
+    /// (as it triggers only) the source is attacking
+    SrcAttacking,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -1041,7 +1053,7 @@ impl TryFrom<String> for Cond {
             "unpaid" => Cond::Unpaid,
             // --- staples
             "a_commander" => Cond::ACommander, "first_noncreature" => Cond::FirstNoncreature,
-            "new_name" => Cond::NewName, "opp_monarch" => Cond::OppMonarch, "their_turn" => Cond::TheirTurn, "first_loss" => Cond::FirstLoss, "from_elsewhere" => Cond::FromElsewhere, "no_twins" => Cond::NoTwins, "first_combat" => Cond::FirstCombat,
+            "new_name" => Cond::NewName, "opp_monarch" => Cond::OppMonarch, "their_turn" => Cond::TheirTurn, "first_loss" => Cond::FirstLoss, "from_elsewhere" => Cond::FromElsewhere, "no_twins" => Cond::NoTwins, "first_combat" => Cond::FirstCombat, "first_spell" => Cond::FirstSpell, "lone_attacker" => Cond::LoneAttacker, "src_attacking" => Cond::SrcAttacking,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1246,7 +1258,8 @@ pub enum Fx {
     /// one matching card, from an opponent's graveyard if possible
     ExileFromGraveyard { f: Filter },
     /// God-Eternal Bontu: sacrifice any number of other permanents, draw that many
-    SacrificeAnyDraw,
+    /// (`f`: only of these)
+    SacrificeAnyDraw { #[serde(default)] f: Option<Filter> },
     /// a target opponent sacrifices the creature with the greatest power
     SacrificeGreatest,
     /// each opponent loses n, you gain the total
@@ -2057,7 +2070,8 @@ pub enum Fx {
     /// each player draws as many cards as damage was dealt to the source this turn by what they controlled
     WoundDraw,
     /// n token copies of a permanent (`twice`: twice as many of one that matches), with other base P/T, not legendary, attacking "that player"
-    CopyOf { of: Sel, #[serde(default)] n: Num, #[serde(default)] pt: Option<[i32; 2]>, #[serde(default)] common: bool, #[serde(default)] haste: bool, #[serde(default)] attacking: bool, #[serde(default)] until: Option<How>, #[serde(default)] twice: Option<Filter>, #[serde(default)] may: bool },
+    /// (`lore`: a Saga gets up to so many lore counters)
+    CopyOf { #[serde(default)] lore: i32, of: Sel, #[serde(default)] n: Num, #[serde(default)] pt: Option<[i32; 2]>, #[serde(default)] common: bool, #[serde(default)] haste: bool, #[serde(default)] attacking: bool, #[serde(default)] until: Option<How>, #[serde(default)] twice: Option<Filter>, #[serde(default)] may: bool },
     /// "it" died: its controller gets two copies of it with half its power and toughness, rounded up
     Halves,
     /// each player keeps one creature and sacrifices the others; those kept can't attack you any more
@@ -2291,6 +2305,39 @@ pub enum Fx {
     Sprout { cost: Cost, name: String },
     /// what the flicker before this has brought back gets a +1/+1 counter if it is of this type
     Haunted { sub: String },
+    // (commanders with rules of their own)
+    /// these players get a rad counter
+    Rad { #[serde(default)] n: Num, who: Sel },
+    /// a +1/+1 counter on each of up to n target creatures
+    GrowSome { n: Num },
+    /// each player discards a card, then you draw a card for each card type among those
+    DiscardTypes,
+    /// a token copy of "it", a card, tapped, that is this instead of its own size, creature types and colours
+    CopyCard { pt: [i32; 2], sub: String, colors: String },
+    /// a creature card from any graveyard onto the battlefield under its owner's control
+    Exhume { f: Filter },
+    /// attach up to one Equipment you control to the source
+    TakeUp,
+    /// a matching card in an opponent's graveyard that was put there from their library this turn, onto the battlefield under your control
+    Salvage { f: Filter },
+    /// a token copy of "it" with haste; at your next end step it is sacrificed unless you pay this
+    SecondLife { cost: Cost },
+    /// exile the top n cards of a target opponent's library: `one_free` may let you cast one
+    Glean { n: i32 },
+    /// put n cards from hand on the bottom of the library
+    Tuck { n: i32 },
+    /// the active player pays this, or their creatures can't attack planeswalkers of the source's kind that you control this turn
+    Shun { cost: Cost },
+    /// roll a six-sided die, and another one for each mana from a Treasure that paid for this
+    Dice,
+    /// move a counter from a creature you control onto another one
+    MoveOne,
+    /// the top card of your library goes to your hand ("amount": its mana value)
+    TopToHand,
+    /// firebending n: that much {R}, which stays until end of combat
+    Fire { n: i32 },
+    /// the source is exiled and returns with its front face up, under its owner's control
+    FrontAgain,
     // --- end
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
@@ -2511,6 +2558,14 @@ pub enum Ev {
     CardLeft,
     /// another source of its controller deals exactly 1 damage: "it" is the permanent (`amount`: its number), or "that player" was dealt it (`amount` 0)
     Pinged,
+    /// one or more nonland cards are milled, by whomever (`amount`: how many)
+    Milled,
+    /// a die is rolled (`that`: by whom, `amount`: the result) / the Ring tempts a player (`that`) / the last chapter ability of a Saga has resolved
+    Rolled,
+    Tempted,
+    ChapterDone,
+    /// a player (`that`) earthbends or firebends (nothing here waterbends or airbends yet)
+    Bent,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -2795,6 +2850,25 @@ pub struct Permit {
     pub once: bool,
     /// only during its controller's turn
     pub mine: bool,
+    /// only cards that were discarded this turn (mayhem)
+    pub tossed: bool,
+}
+/// Another cost that matching spells may be cast for (`OFFERED`): what it costs (None: the card's own mana cost), what that costs less.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Offer {
+    pub name: String,
+    pub f: Filter,
+    #[serde(default)]
+    pub cost: Option<Cost>,
+    #[serde(default)]
+    pub less: Option<Num>,
+    /// only from hand
+    #[serde(default)]
+    pub hand: bool,
+    /// blitz: haste, sacrificed at the next end step, and it has the triggers of the first `lend`. Else (evoke) those are "kid" triggers
+    #[serde(default)]
+    pub blitz: bool,
 }
 /// What a copy is besides (`Rules::clone`): these card types, this creature type, keywords, so many counters more, not legendary. `spent`: only of what
 /// has at most the mana spent on it as its mana value.
@@ -3714,6 +3788,22 @@ pub struct Rules {
     pub barren: bool,
     /// for the pilot: its worth is this for each card of the deck that matches, up to so much
     pub fed: Option<(Filter, f32, f32)>,
+    // (commanders with rules of their own)
+    /// for each {B} in a cost its controller may pay 2 life
+    pub pips: bool,
+    /// its ninjutsu works from the command zone, too
+    pub home_ninja: bool,
+    pub offer: Option<Offer>,
+    /// ward: sacrifice one of these
+    pub ward_sac: Option<Filter>,
+    /// it crews as though its power were so much greater
+    pub crews: i32,
+    /// two of these, tapped, make one mana of any colour
+    pub pair_mana: Option<Filter>,
+    /// activated abilities of matching permanents of its controller cost so much less
+    pub less_acts: Option<FNum>,
+    /// once each turn: a spell exiled with it this turn may be cast for nothing, if its mana value is at most the number of these
+    pub one_free: Option<Filter>,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -4003,8 +4093,13 @@ pub const HUSHES: u32 = 1 << 13;
 pub const TWICE: u32 = 1 << 14;
 pub const PERMITS: u32 = 1 << 15;
 pub const EQUIP_FREE: u32 = 1 << 16;
+pub const PIPS: u32 = 1 << 17;
+pub const OFFERS: u32 = 1 << 18;
+pub const PAIRS: u32 = 1 << 19;
+pub const LESS_ACTS: u32 = 1 << 20;
 fn rare(r: &Rules) -> u32 {
     [(PERMITS, !r.permits.is_empty()), (TWICE, !r.twice.is_empty()), (CANT_LOSE, r.cant_lose), (KEEP_RED, r.keep_red), (MANA_GRANT, r.mana_grant.is_some()), (EXTRA_C, r.extra_c), (MANA_LEND, r.mana_lend.is_some()), (ENTERS, r.enter_double.is_some() || r.enter_mute),
+     (PIPS, r.pips), (OFFERS, r.offer.is_some()), (PAIRS, r.pair_mana.is_some()), (LESS_ACTS, r.less_acts.is_some()),
      (EQUIP_FREE, r.equip_free.is_some()), (ATTACK_TAX, r.attack_tax != 0 || r.attack_tax_by.is_some()), (CAST_TOP, r.cast_top.is_some()), (ECHO, r.echo),
      (BANS, !r.bans.is_empty()), (TAPS_FOR, r.taps_for.is_some()), (NO_FREE, r.no_free), (LENDS_IF, r.lend_any_if.is_some()),
      (HUSHES, r.act.iter().any(|a| a.fx.iter().any(|f| matches!(f, Fx::Forbid { .. } | Fx::NextSure))))].iter().filter(|x| x.1).fold(0, |a, x| a | x.0)
@@ -4120,6 +4215,9 @@ pub struct Any {
     pub grounds: bool,
     /// cards played from the graveyard or the library, dredge, Auras that bring creatures back and the like
     pub zones: bool,
+    /// one of the rules of commanders with rules of their own / something asks about cards that come from a library
+    pub leaders: bool,
+    pub mills: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -4200,6 +4298,8 @@ impl std::ops::BitOrAssign for Any {
         self.zones |= o.zones;
         self.arms |= o.arms;
         self.grounds |= o.grounds;
+        self.leaders |= o.leaders;
+        self.mills |= o.mills;
     }
 }
 impl Any {
@@ -4250,7 +4350,7 @@ impl Any {
             staples: staples(c), soils: soils(c),
             bleeds: c.r.lose_times > 1 || c.r.trig.iter().any(|t| t.on == Ev::LostLife), draws: c.r.draw_times > 1 || c.r.wins_empty || c.r.draw_cap, mints: !c.r.mints.is_empty(),
             seeks: c.r.agent || c.r.trig.iter().any(|t| t.on == Ev::Searched), pours: c.r.tap_more.is_some() || c.r.spell.iter().any(|f| matches!(f, Fx::Tide)),
-            exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), events: events(c), zones: zones(c), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
+            exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), events: events(c), zones: zones(c), leaders: leaders(c), mills: mills(c), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
         }
     }
 }
@@ -4286,6 +4386,16 @@ fn arms(c: &Card) -> bool {
         || r.equip.as_ref().is_some_and(|q| q.leader.is_some() || q.alien || q.loses.0 != 0 || q.bestow) || r.mana.iter().any(|a| a.gain > 0 || a.wanes || a.only.as_ref().is_some_and(|f| f.0.iter().any(|f| f.more.as_ref().is_some_and(|m| m.hued))))
         || r.act.iter().any(|a| a.wane > 0 || a.hued || a.fx.iter().any(|f| matches!(f, Fx::MoreCombats { .. }))) || r.spell.iter().any(|f| matches!(f, Fx::Shelter { .. })) || effects(r).into_iter().flatten().any(own)
 }
+/// Commanders with rules of their own.
+fn leaders(c: &Card) -> bool {
+    let r = &c.r;
+    let own = |f: &Fx| matches!(f, Fx::SecondLife { .. } | Fx::Shun { .. } | Fx::Dice | Fx::Rad { .. } | Fx::MoveOne | Fx::Fire { .. } | Fx::Exhume { .. } | Fx::Salvage { .. } | Fx::CopyCard { .. });
+    let copies = |f: &Fx| matches!(f, Fx::CopyCast);
+    r.pips || r.home_ninja || r.offer.is_some() || r.ward_sac.is_some() || r.crews > 0 || r.pair_mana.is_some() || r.less_acts.is_some() || r.one_free.is_some() || r.permits.iter().any(|k| k.tossed)
+        || c.token && (c.kw & DECAYED != 0 || r.trig.iter().any(|t| t.on == Ev::LostLife)) || r.trig.iter().any(|t| matches!(t.on, Ev::Rolled | Ev::Tempted | Ev::ChapterDone | Ev::Bent) || t.fx.iter().any(copies) || matches!(t.cond, Some(Cond::LoneAttacker))) || r.act.iter().any(|a| a.sac_f.is_some()) && r.lend.iter().any(|l| l.act.iter().any(|a| a.to_string().contains("\"sac\":true")))
+        || c.token && r.trig.iter().any(|t| t.on == Ev::Die) && c.types & PERMANENT == ENCHANTMENT || effects(r).into_iter().flatten().any(own)
+}
+fn mills(c: &Card) -> bool { c.r.trig.iter().any(|t| t.on == Ev::Milled) || effects(&c.r).into_iter().flatten().any(|f| matches!(f, Fx::Salvage { .. })) }
 /// It gives lands a basic land type (Island and Forest had their rules before).
 fn soils(c: &Card) -> bool {
     c.r.stat.iter().any(|s| ["Plains", "Swamp", "Mountain"].contains(&s.sub.as_str()) || s.types.contains("land"))
@@ -4572,6 +4682,14 @@ impl Db {
             }
             // (what a token of its own asks for is its own business, too)
             for h in came.iter().filter(|x| x.0 == k).filter_map(|x| db.index.get(&x.1)) { any |= Any::of(&db.cards[*h as usize]); nowhere[*h as usize] = false }
+            // --- staples (other faces and tokens with rules of their own count for the decks whose cards name them)
+            let mut open: Vec<CardId> = db.decks[k].cards.iter().chain([&db.decks[k].commander]).chain(&db.decks[k].partner).copied().collect();
+            open.sort();
+            open.dedup();
+            let mut done = open.clone();
+            while let Some(c) = open.pop() {
+                for h in db.named(c) { if !done.contains(&h) { done.push(h); open.push(h); let x = &db.cards[h as usize]; if x.token && leaders(x) { any |= Any::of(x) } } }
+            }
             db.decks[k].any = any;
             // --- staples
             if any.events { let v = db.fed_by(k); db.decks[k].fed = v }
@@ -4579,6 +4697,7 @@ impl Db {
         // (a spell among the tokens is the other half of some deck's card, which may not be loaded)
         for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1 && x.0.types & PERMANENT != 0) {
             // --- staples (whoever makes such a token has the card with these rules in the deck: Fanatic of Rhonas)
+            if c.token && leaders(c) { continue }
             db.any |= Any { staples: false, arms: false, ..Any::of(c) }
         }
         let known: Vec<String> = map.cards.keys().chain(tokens.keys()).cloned().collect();
@@ -4603,6 +4722,13 @@ impl Db {
         Ok(db)
     }
     // --- staples
+    /// The tokens and other faces that this card names.
+    fn named(&self, c: CardId) -> Vec<CardId> {
+        let names = RefCell::new(vec![]);
+        let r = &self.cards[c as usize].r;
+        let _ = check_names(&|n| { names.borrow_mut().push(n.to_string()); true }, "", effects(r));
+        names.into_inner().into_iter().chain(r.adventure_half.iter().map(|h| h.0.clone())).filter_map(|n| self.index.get(&n).copied()).collect()
+    }
     /// What the permanents that do nothing by themselves are worth in deck k: by how many of its cards they work with. The commander, always at hand, counts for eight.
     fn fed_by(&self, k: usize) -> Vec<f32> {
         let d = &self.decks[k];

@@ -215,6 +215,24 @@ The stack, combat, equipment, artifacts and copies (the end of the same file):
 {"do": "more_combats", "main": true}                         (in an ability, too) another combat, and a main phase; the condition "first_combat" for "if it's the first combat phase"
 ```
 
+Commanders with rules of their own (`any.leaders`, the last part of the same file):
+```json
+"pips": true                                                 for each {B} in any cost its controller may pay 2 life (the pilot only for what mana doesn't pay)
+"offer": {"name": "evoke", "f": "Elemental noninstant nonsorcery", "cost": "{4}", "hand": true}      these spells may be cast for this instead; what then triggers is the first `lend`, on "kid"
+"offer": {"name": "blitz", "f": "creature mv>=4", "less": "commander_casts", "blitz": true}          for their own mana cost, less so much: haste, sacrificed at the end step, and the triggers of the first `lend` are theirs
+"ward_sac": "Food"                                           ward: sacrifice one of these
+"sneak": "{U}{B}", "ninjutsu": true, "home_ninja": true      commander ninjutsu: from the command zone, without tax
+"pair_mana": "token you"                                     two of these, tapped, make one mana of any colour
+"crews": 2                                                   crews Vehicles as though its power were 2 greater
+"less_acts": {"f": "Food you", "n": 1}                       their activated abilities cost {1} less
+"one_free": "Elf you | Faerie you", {"do": "glean", "n": 2}  cards from an opponent's library, one of which may be cast for nothing each turn, up to so much mana value
+"permits": [{"f": "nonland", "tossed": true}]                mayhem: from the graveyard, if it was discarded this turn
+{"do": "rad", "who": "players"}                              a rad counter each; {"on": "milled"}: nonland cards were milled ("amount")
+{"on": "rolled"}, {"on": "tempted"}, {"on": "chapter_done"}, {"on": "bent"}      a die ("amount"), the Ring, the last chapter of a Saga, earthbending and firebending
+{"do": "fire", "n": 2}                                       firebending: {R}{R} until the end of combat
+{"do": "turn_into", "name": "..."}, {"do": "emblem", "name": "..."}              another face; an emblem may have triggers now
+```
+
 ### Entries from Forge
 `tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
 a deck list. Converted data comes from there, and the file it is written to says so (`source`); so this project is under the GPL-3.0, too
@@ -249,9 +267,9 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 2,055 |
-| converted | 15,044 |
-| not yet: **blanks** | 16,756 |
+| made by hand (they always go first) | 2,143 |
+| converted | 15,129 |
+| not yet: **blanks** | 16,583 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise, one mana from a land, no body of more than

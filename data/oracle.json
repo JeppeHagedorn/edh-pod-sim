@@ -207,6 +207,13 @@
   "type": "Enchantment — Class",
   "text": "(Gain the next level as a sorcery to add its ability.)\nWhen this Class enters, create two tapped Treasure tokens.\n{1}{R}: Level 2\nTreasures you control have \"{T}, Sacrifice this artifact: Add two mana of any one color.\"\n{4}{R}: Level 3\nWhenever you cast a spell, if mana from a Treasure was spent to cast it, this Class deals damage equal to that spell's mana value to each opponent."
  },
+ "Alela, Cunning Conqueror": {
+  "cost": "{2}{U}{B}",
+  "type": "Legendary Creature — Faerie Warlock",
+  "power": "2",
+  "toughness": "4",
+  "text": "Flying\nWhenever you cast your first spell during each opponent's turn, create a 1/1 black Faerie Rogue creature token with flying.\nWhenever one or more Faeries you control deal combat damage to a player, goad target creature that player controls."
+ },
  "Alena, Kessig Trapper": {
   "cost": "{4}{R}",
   "type": "Legendary Creature — Human Scout",
@@ -566,6 +573,13 @@
   "toughness": "*",
   "text": "Ashaya's power and toughness are each equal to the number of lands you control.\nNontoken creatures you control are Forest lands in addition to their other types. (They're still affected by summoning sickness.)"
  },
+ "Ashling, the Limitless": {
+  "cost": "{2}{R}",
+  "type": "Legendary Creature — Elemental Sorcerer",
+  "power": "2",
+  "toughness": "3",
+  "text": "Elemental permanent spells you cast from your hand gain evoke {4} as you cast them. (If you cast a spell for its evoke cost, it's sacrificed when it enters.)\nWhenever you sacrifice a nontoken Elemental, create a token that's a copy of it. The token gains haste until end of turn. At the beginning of your next end step, sacrifice it unless you pay {W}{U}{B}{R}{G}."
+ },
  "Ashnod's Altar": {
   "cost": "{3}",
   "type": "Artifact",
@@ -676,6 +690,13 @@
   "cost": "{G}",
   "type": "Instant",
   "text": "Spells you control can't be countered by blue or black spells this turn, and creatures you control can't be the targets of blue or black spells this turn."
+ },
+ "Avatar Aang": {
+  "cost": "{R}{G}{W}{U}",
+  "type": "Legendary Creature — Human Avatar Ally",
+  "power": "4",
+  "toughness": "4",
+  "text": "Flying, firebending 2\nWhenever you waterbend, earthbend, firebend, or airbend, draw a card. Then if you've done all four this turn, transform Avatar Aang. // Aang, Master of Elements  (Legendary Creature — Avatar Ally): Flying\nSpells you cast cost {W}{U}{B}{R}{G} less to cast. (This can reduce generic costs.)\nAt the beginning of each upkeep, you may transform Aang, Master of Elements. If you do, you gain 4 life, draw four cards, put four +1/+1 counters on him, and he deals 4 damage to each opponent."
  },
  "Aven Interrupter": {
   "cost": "{1}{W}{W}",
@@ -797,6 +818,13 @@
   "cost": "",
   "type": "Land",
   "text": "{T}: Add {C}.\n{T}: Add {R} or {W}. This land deals 1 damage to you."
+ },
+ "Baylen, the Haymaker": {
+  "cost": "{R}{G}{W}",
+  "type": "Legendary Creature — Rabbit Warrior",
+  "power": "4",
+  "toughness": "3",
+  "text": "Tap two untapped tokens you control: Add one mana of any color.\nTap three untapped tokens you control: Draw a card.\nTap four untapped tokens you control: Put three +1/+1 counters on Baylen. It gains trample until end of turn."
  },
  "Bazaar Trader": {
   "cost": "{1}{R}",
@@ -1564,6 +1592,13 @@
   "toughness": "2",
   "text": "Haste\nWhenever Captain Lannery Storm attacks, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nWhenever you sacrifice a Treasure, Captain Lannery Storm gets +1/+0 until end of turn."
  },
+ "Captain N'ghathrod": {
+  "cost": "{3}{U}{B}",
+  "type": "Legendary Creature — Horror Pirate",
+  "power": "3",
+  "toughness": "6",
+  "text": "Horrors you control have menace.\nWhenever a Horror you control deals combat damage to a player, that player mills that many cards.\nAt the beginning of your end step, choose target artifact or creature card in an opponent's graveyard that was put there from their library this turn. Put it onto the battlefield under your control."
+ },
  "Carnage Tyrant": {
   "cost": "{4}{G}{G}",
   "type": "Creature — Dinosaur",
@@ -1917,6 +1952,13 @@
   "power": "1",
   "toughness": "1",
   "text": "Flying\nWhen this creature enters, untap up to two lands.\nCycling {2} ({2}, Discard this card: Draw a card.)"
+ },
+ "Cloud, Ex-SOLDIER": {
+  "cost": "{2}{R}{G}{W}",
+  "type": "Legendary Creature — Human Soldier Mercenary",
+  "power": "4",
+  "toughness": "4",
+  "text": "Haste\nWhen Cloud enters, attach up to one target Equipment you control to it.\nWhenever Cloud attacks, draw a card for each equipped attacking creature you control. Then if Cloud has power 7 or greater, create two Treasure tokens."
  },
  "Cloudblazer": {
   "cost": "{3}{W}{U}",
@@ -3816,6 +3858,13 @@
   "type": "Artifact",
   "text": "This artifact enters tapped.\n{T}: Add {R}."
  },
+ "Fire Lord Azula": {
+  "cost": "{1}{U}{B}{R}",
+  "type": "Legendary Creature — Human Noble",
+  "power": "4",
+  "toughness": "4",
+  "text": "Firebending 2 (Whenever this creature attacks, add {R}{R}. This mana lasts until end of combat.)\nWhenever you cast a spell while Fire Lord Azula is attacking, copy that spell. You may choose new targets for the copy. (A copy of a permanent spell becomes a token.)"
+ },
  "Fire Nation Palace": {
   "cost": "",
   "type": "Land",
@@ -4027,6 +4076,13 @@
   "power": "5",
   "toughness": "4",
   "text": "Haste\nAll creatures can attack your opponents and planeswalkers your opponents control as though those creatures had haste."
+ },
+ "Frodo, Adventurous Hobbit": {
+  "cost": "{W}{B}",
+  "type": "Legendary Creature — Halfling Scout",
+  "power": "1",
+  "toughness": "3",
+  "text": "Partner with Sam, Loyal Attendant\nVigilance\nWhenever Frodo attacks, if you gained 3 or more life this turn, the Ring tempts you. Then if Frodo is your Ring-bearer and the Ring has tempted you two or more times this game, draw a card."
  },
  "Frogtosser Banneret": {
   "cost": "{1}{B}",
@@ -4903,6 +4959,13 @@
   "toughness": "1",
   "text": "Flying\nWhen this creature enters, tap target permanent.\n{2}{U}: Draw a card, then discard a card."
  },
+ "Hashaton, Scarab's Fist": {
+  "cost": "{W}{B}",
+  "type": "Legendary Creature — Zombie Wizard",
+  "power": "1",
+  "toughness": "3",
+  "text": "Whenever you discard a creature card, you may pay {2}{U}. If you do, create a tapped token that's a copy of that card, except it's a 4/4 black Zombie."
+ },
  "Hasran Ogress": {
   "cost": "{B}{B}",
   "type": "Creature — Ogre",
@@ -4965,6 +5028,13 @@
   "toughness": "1",
   "text": "Whenever this creature or another nontoken Zombie you control dies, create a 2/2 black Zombie creature token."
  },
+ "Hearthhull, the Worldseed": {
+  "cost": "{1}{B}{R}{G}",
+  "type": "Legendary Artifact — Spacecraft",
+  "power": "6",
+  "toughness": "7",
+  "text": "Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 8+.)\n2+ | {1}, {T}, Sacrifice a land: Draw two cards. You may play an additional land this turn.\n8+ | Flying, vigilance, haste\nWhenever you sacrifice a land, each opponent loses 2 life."
+ },
  "Heartless Summoning": {
   "cost": "{1}{B}",
   "type": "Enchantment",
@@ -5012,6 +5082,13 @@
   "cost": "",
   "type": "Land",
   "text": "{T}: Add {W}. // Mistgate Pathway  (Land): {T}: Add {U}."
+ },
+ "Henzie \"Toolbox\" Torre": {
+  "cost": "{B}{R}{G}",
+  "type": "Legendary Creature — Devil Rogue",
+  "power": "3",
+  "toughness": "3",
+  "text": "Each creature spell you cast with mana value 4 or greater has blitz. The blitz cost is equal to its mana cost. (You may choose to cast that spell for its blitz cost. If you do, it gains haste and \"When this creature dies, draw a card.\" Sacrifice it at the beginning of the next end step.)\nBlitz costs you pay cost {1} less for each time you've cast your commander from the command zone this game."
  },
  "Herald of Eternal Dawn": {
   "cost": "{4}{W}{W}{W}",
@@ -5522,6 +5599,11 @@
   "toughness": "2",
   "text": "{U}, {T}: Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way."
  },
+ "Jace, Multiverse Architect": {
+  "cost": "{1}{W}{U}{B}{R}",
+  "type": "Legendary Planeswalker — Jace",
+  "text": "At the beginning of combat on each opponent's turn, they may pay {2}. If they don't, creatures they control can't attack Jaces you control this turn.\n+1: Draw two cards, then put a card from your hand on the bottom of your library.\n−3: Exile another target planeswalker or creature you control. Reveal cards from the top of your library until you reveal a creature or planeswalker card. Put that card onto the battlefield and the rest on the bottom of your library in a random order.\nJace, Multiverse Architect can be your commander."
+ },
  "Jackdaw Savior": {
   "cost": "{2}{W}",
   "type": "Creature — Bird Cleric",
@@ -5562,6 +5644,13 @@
   "cost": "{2}",
   "type": "Artifact",
   "text": "Black spells you cast cost {1} less to cast."
+ },
+ "Jin Sakai, Ghost of Tsushima": {
+  "cost": "{1}{W}{U}{B}",
+  "type": "Legendary Creature — Human Samurai",
+  "power": "2",
+  "toughness": "4",
+  "text": "Whenever Jin Sakai deals combat damage to a player, draw a card.\nWhenever a creature you control attacks a player, if no other creatures are attacking that player, choose one —\n• Standoff — It gains double strike until end of turn.\n• Ghost — It can't be blocked this turn."
  },
  "Jodah, the Unifier": {
   "cost": "{W}{U}{B}{R}{G}",
@@ -5659,6 +5748,13 @@
   "power": "4",
   "toughness": "6",
   "text": "Haste\nJurin must be blocked if able.\nWhenever Jurin attacks, each creature you control attacking a player gets +1/+0 until end of turn for each creature that player controls."
+ },
+ "K'rrik, Son of Yawgmoth": {
+  "cost": "{4}{B/P}{B/P}{B/P}",
+  "type": "Legendary Creature — Phyrexian Horror Minion",
+  "power": "2",
+  "toughness": "2",
+  "text": "({B/P} can be paid with either {B} or 2 life.)\nLifelink\nFor each {B} in a cost, you may pay 2 life rather than pay that mana.\nWhenever you cast a black spell, put a +1/+1 counter on K'rrik."
  },
  "Kaalia of the Vast": {
   "cost": "{1}{R}{W}{B}",
@@ -5769,10 +5865,24 @@
   "toughness": "2",
   "text": "Flying\n{T}, Tap two untapped Birds you control: Return target permanent to its owner's hand."
  },
+ "Kefka, Court Mage": {
+  "cost": "{2}{U}{B}{R}",
+  "type": "Legendary Creature — Human Wizard",
+  "power": "4",
+  "toughness": "5",
+  "text": "Whenever Kefka enters or attacks, each player discards a card. Then you draw a card for each card type among cards discarded this way.\n{8}: Each opponent sacrifices a permanent of their choice. Transform Kefka. Activate only as a sorcery. // Kefka, Ruler of Ruin  (Legendary Creature — Avatar Wizard): Flying\nWhenever an opponent loses life during your turn, you draw that many cards."
+ },
  "Kenrith's Transformation": {
   "cost": "{1}{G}",
   "type": "Enchantment — Aura",
   "text": "Enchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature loses all abilities and is a green Elk creature with base power and toughness 3/3. (It loses all other card types and creature types.)"
+ },
+ "Kenrith, the Returned King": {
+  "cost": "{4}{W}",
+  "type": "Legendary Creature — Human Noble",
+  "power": "5",
+  "toughness": "5",
+  "text": "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control."
  },
  "Kessig Flamebreather": {
   "cost": "{1}{R}",
@@ -6450,6 +6560,13 @@
   "type": "Enchantment — Aura",
   "text": "Enchant creature\nEnchanted creature gets +4/+4.\nWhen this Aura is put into a graveyard from the battlefield, create two 2/2 green Wolf creature tokens."
  },
+ "Maralen, Fae Ascendant": {
+  "cost": "{2}{B}{G}{U}",
+  "type": "Legendary Creature — Elf Faerie Noble",
+  "power": "4",
+  "toughness": "5",
+  "text": "Flying\nWhenever Maralen or another Elf or Faerie you control enters, exile the top two cards of target opponent's library.\nOnce each turn, you may cast a spell with mana value less than or equal to the number of Elves and Faeries you control from among cards exiled with Maralen this turn without paying its mana cost."
+ },
  "Marble Diamond": {
   "cost": "{2}",
   "type": "Artifact",
@@ -6912,6 +7029,13 @@
   "toughness": "5",
   "text": "Lifelink\nWhenever Mr. Foxglove attacks, draw cards equal to the number of cards in defending player's hand minus the number of cards in your hand. If you didn't draw cards this way, you may put a creature card from your hand onto the battlefield."
  },
+ "Mr. House, President and CEO": {
+  "cost": "{R}{W}{B}",
+  "type": "Legendary Artifact Creature — Human",
+  "power": "0",
+  "toughness": "4",
+  "text": "Whenever you roll a 4 or higher, create a 3/3 colorless Robot artifact creature token. If you rolled 6 or higher, instead create that token and a Treasure token.\n{4}, {T}: Roll a six-sided die plus an additional six-sided die for each mana from Treasures spent to activate this ability."
+ },
  "Ms. Bumbleflower": {
   "cost": "{1}{G}{W}{U}",
   "type": "Legendary Creature — Rabbit Citizen",
@@ -7173,6 +7297,13 @@
   "power": "3",
   "toughness": "3",
   "text": "Dragon spells you cast cost {1} less to cast.\nWhenever Nogi attacks, if you control three or more Dragons, until end of turn, Nogi becomes a Dragon with base power and toughness 5/5 and gains flying."
+ },
+ "Norman Osborn": {
+  "cost": "{1}{U}",
+  "type": "Legendary Creature — Human Scientist Villain",
+  "power": "1",
+  "toughness": "1",
+  "text": "Norman Osborn can't be blocked.\nWhenever Norman Osborn deals combat damage to a player, he connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on this creature.)\n{1}{U}{B}{R}: Transform Norman Osborn. Activate only as a sorcery. // Green Goblin {1}{U}{B}{R} (Legendary Creature — Goblin Human Villain): Flying, menace\nSpells you cast from your graveyard cost {2} less to cast.\nGoblin Formula — Each nonland card in your graveyard has mayhem. The mayhem cost is equal to its mana cost. (You may cast a card from your graveyard for its mayhem cost if you discarded it this turn. Timing rules still apply.)"
  },
  "Norn's Choirmaster": {
   "cost": "{3}{W}{W}",
@@ -7967,6 +8098,13 @@
   "type": "Land",
   "text": "This land enters tapped.\n{T}: Add {R} or {G}.\n{2}{R}{G}: Until end of turn, this land becomes a 3/3 red and green Elemental creature with \"Whenever this creature attacks, put a +1/+1 counter on it.\" It's still a land."
  },
+ "Ragost, Deft Gastronaut": {
+  "cost": "{R}{W}",
+  "type": "Legendary Creature — Lobster Citizen",
+  "power": "2",
+  "toughness": "2",
+  "text": "Artifacts you control are Foods in addition to their other types and have \"{2}, {T}, Sacrifice this artifact: You gain 3 life.\"\n{1}, {T}, Sacrifice a Food: Ragost deals 3 damage to each opponent.\nAt the beginning of each end step, if you gained life this turn, untap Ragost."
+ },
  "Rain of Riches": {
   "cost": "{3}{R}{R}",
   "type": "Enchantment",
@@ -8691,6 +8829,13 @@
   "toughness": "9",
   "text": "Flying, vigilance, trample\nWhenever you attack, other creatures you control get +2/+2 and gain indestructible until end of turn.\nUnearth—Pay eight {E}. (Pay eight energy counters: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)"
  },
+ "Sam, Loyal Attendant": {
+  "cost": "{1}{G}{W}",
+  "type": "Legendary Creature — Halfling Peasant",
+  "power": "2",
+  "toughness": "4",
+  "text": "Partner with Frodo, Adventurous Hobbit (When this creature enters, target player may put Frodo into their hand from their library, then shuffle.)\nAt the beginning of combat on your turn, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nActivated abilities of Foods you control cost {1} less to activate."
+ },
  "Samut, Hazoret's Champion": {
   "cost": "{1}{R}",
   "type": "Legendary Creature — Human Warrior Cleric",
@@ -8728,6 +8873,13 @@
   "power": "3",
   "toughness": "5",
   "text": "Menace, haste\nWhenever Satya attacks, create a tapped and attacking token that's a copy of up to one other target nontoken creature you control. You get {E}{E} (two energy counters). At the beginning of the next end step, sacrifice that token unless you pay an amount of {E} equal to its mana value."
+ },
+ "Sauron, the Dark Lord": {
+  "cost": "{3}{U}{B}{R}",
+  "type": "Legendary Creature — Avatar Horror",
+  "power": "7",
+  "toughness": "6",
+  "text": "Ward—Sacrifice a legendary artifact or legendary creature.\nWhenever an opponent casts a spell, amass Orcs 1.\nWhenever an Army you control deals combat damage to a player, the Ring tempts you.\nWhenever the Ring tempts you, you may discard your hand. If you do, draw four cards."
  },
  "Savage Beating": {
   "cost": "{3}{R}{R}",
@@ -9018,6 +9170,13 @@
   "toughness": "7",
   "text": "You may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost.\nFlying, lifelink\nOther creatures you control with flying have indestructible. (Damage and effects that say \"destroy\" don't destroy them.)"
  },
+ "Sephiroth, Fabled SOLDIER": {
+  "cost": "{2}{B}",
+  "type": "Legendary Creature — Human Avatar Soldier",
+  "power": "3",
+  "toughness": "3",
+  "text": "Whenever Sephiroth enters or attacks, you may sacrifice another creature. If you do, draw a card.\nWhenever another creature dies, target opponent loses 1 life and you gain 1 life. If this is the fourth time this ability has resolved this turn, transform Sephiroth. // Sephiroth, One-Winged Angel  (Legendary Creature — Angel Nightmare Avatar): Flying\nSuper Nova — As this creature transforms into Sephiroth, One-Winged Angel, you get an emblem with \"Whenever a creature dies, target opponent loses 1 life and you gain 1 life.\"\nWhenever Sephiroth attacks, you may sacrifice any number of other creatures. If you do, draw that many cards."
+ },
  "Sephiroth, Fallen Hero": {
   "cost": "{3}{R}{W}",
   "type": "Legendary Creature — Human Avatar Soldier",
@@ -9199,6 +9358,13 @@
   "power": "1",
   "toughness": "1",
   "text": "This creature can't be blocked.\nThreshold — Whenever this creature deals combat damage to a player, draw a card. Then discard a card unless there are seven or more cards in your graveyard."
+ },
+ "Shorikai, Genesis Engine": {
+  "cost": "{2}{W}{U}",
+  "type": "Legendary Artifact — Vehicle",
+  "power": "8",
+  "toughness": "8",
+  "text": "{1}, {T}: Draw two cards, then discard a card. Create a 1/1 colorless Pilot creature token with \"This token crews Vehicles as though its power were 2 greater.\"\nCrew 8 (Tap any number of creatures you control with total power 8 or more: This Vehicle becomes an artifact creature until end of turn.)"
  },
  "Shriekhorn": {
   "cost": "{1}",
@@ -10564,6 +10730,13 @@
   "type": "Instant",
   "text": "Destroy target creature. It can't be regenerated."
  },
+ "Terra, Magical Adept": {
+  "cost": "{1}{R}{G}",
+  "type": "Legendary Creature — Human Wizard Warrior",
+  "power": "4",
+  "toughness": "2",
+  "text": "When Terra enters, mill five cards. Put up to one enchantment card milled this way into your hand.\nTrance — {4}{R}{G}, {T}: Exile Terra, then return it to the battlefield transformed under its owner's control. Activate only as a sorcery. // Esper Terra  (Legendary Enchantment Creature — Saga Wizard): (As this Saga enters and after your draw step, add a lore counter.)\nI, II, III — Create a token that's a copy of target nonlegendary enchantment you control. It gains haste. If it's a Saga, put up to three lore counters on it. Sacrifice it at the beginning of your next end step.\nIV — Add {W}{W}, {U}{U}, {B}{B}, {R}{R}, and {G}{G}. Exile Esper Terra, then return it to the battlefield (front face up).\nFlying"
+ },
  "Terramorphic Expanse": {
   "cost": "",
   "type": "Land",
@@ -10781,6 +10954,13 @@
   "type": "Legendary Artifact",
   "text": "White spells you cast cost {1} less to cast.\nIf you would gain life, you gain twice that much life instead.\n{4}{W}{W}, {T}: Creatures you control gain flying and lifelink until end of turn."
  },
+ "The Wise Mothman": {
+  "cost": "{1}{B}{G}{U}",
+  "type": "Legendary Creature — Insect Mutant",
+  "power": "3",
+  "toughness": "3",
+  "text": "Flying\nWhenever The Wise Mothman enters or attacks, each player gets a rad counter.\nWhenever one or more nonland cards are milled, put a +1/+1 counter on each of up to X target creatures, where X is the number of nonland cards milled this way."
+ },
  "The World Tree": {
   "cost": "",
   "type": "Land",
@@ -10982,6 +11162,13 @@
   "toughness": "5",
   "text": "Flying\nWhenever you cast a spell, return target permanent to its owner's hand."
  },
+ "Tidus, Yuna's Guardian": {
+  "cost": "{G}{W}{U}",
+  "type": "Legendary Creature — Human Warrior",
+  "power": "3",
+  "toughness": "3",
+  "text": "At the beginning of combat on your turn, you may move a counter from target creature you control onto a second target creature you control.\nCheer — Whenever one or more creatures you control with counters on them deal combat damage to a player, you may draw a card and proliferate. Do this only once each turn."
+ },
  "Time Wipe": {
   "cost": "{2}{W}{W}{U}",
   "type": "Sorcery",
@@ -11014,10 +11201,24 @@
   "type": "Land",
   "text": "This land enters tapped.\n{T}: Add {U}.\nTransmute {1}{U}{U} ({1}{U}{U}, Discard this card: Search your library for a card with mana value 0, reveal it, put it into your hand, then shuffle. Transmute only as a sorcery.)"
  },
+ "Tom Bombadil": {
+  "cost": "{W}{U}{B}{R}{G}",
+  "type": "Legendary Creature — God Bard",
+  "power": "4",
+  "toughness": "4",
+  "text": "As long as there are four or more lore counters among Sagas you control, Tom Bombadil has hexproof and indestructible.\nWhenever the final chapter ability of a Saga you control resolves, reveal cards from the top of your library until you reveal a Saga card. Put that card onto the battlefield and the rest on the bottom of your library in a random order. This ability triggers only once each turn."
+ },
  "Tome of Legends": {
   "cost": "{2}",
   "type": "Artifact — Book",
   "text": "This artifact enters with a page counter on it.\nWhenever your commander enters or attacks, put a page counter on this artifact.\n{1}, {T}, Remove a page counter from this artifact: Draw a card."
+ },
+ "Toph, the First Metalbender": {
+  "cost": "{1}{R}{G}{W}",
+  "type": "Legendary Creature — Human Warrior Ally",
+  "power": "3",
+  "toughness": "3",
+  "text": "Nontoken artifacts you control are lands in addition to their other types. (They don't gain the ability to {T} for mana.)\nAt the beginning of your end step, earthbend 2. (Target land you control becomes a 0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)"
  },
  "Torbran, Thane of Red Fell": {
   "cost": "{1}{R}{R}{R}",
@@ -11883,6 +12084,13 @@
   "toughness": "6",
   "text": "Trample\nEnchantment spells you cast from your hand have cascade. (Whenever you cast an enchantment spell from your hand, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)"
  },
+ "Wilhelt, the Rotcleaver": {
+  "cost": "{2}{U}{B}",
+  "type": "Legendary Creature — Zombie Warrior",
+  "power": "3",
+  "toughness": "3",
+  "text": "Whenever another Zombie you control dies, if it didn't have decayed, create a 2/2 black Zombie creature token with decayed. (It can't block. When it attacks, sacrifice it at end of combat.)\nAt the beginning of your end step, you may sacrifice a Zombie. If you do, draw a card."
+ },
  "Will of the Jeskai": {
   "cost": "{3}{R}",
   "type": "Sorcery",
@@ -11951,6 +12159,13 @@
   "cost": "",
   "type": "Land — Swamp",
   "text": "({T}: Add {B}.)\nThis land enters tapped unless you control three or more other Swamps.\nWhen this land enters untapped, you may put target creature card from your graveyard on top of your library."
+ },
+ "Witherbloom, the Balancer": {
+  "cost": "{6}{B}{G}",
+  "type": "Legendary Creature — Elder Dragon",
+  "power": "5",
+  "toughness": "5",
+  "text": "Affinity for creatures (This spell costs {1} less to cast for each creature you control.)\nFlying, deathtouch\nInstant and sorcery spells you cast have affinity for creatures."
  },
  "Withering Torment": {
   "cost": "{2}{B}",
@@ -12077,6 +12292,13 @@
   "toughness": "4",
   "text": "Flash (You may cast this spell any time you could cast an instant.)\nYou may cast green creature spells as though they had flash."
  },
+ "Ygra, Eater of All": {
+  "cost": "{3}{B}{G}",
+  "type": "Legendary Creature — Elemental Cat",
+  "power": "6",
+  "toughness": "6",
+  "text": "Ward—Sacrifice a Food.\nOther creatures are Food artifacts in addition to their other types and have \"{2}, {T}, Sacrifice this permanent: You gain 3 life.\"\nWhenever a Food is put into a graveyard from the battlefield, put two +1/+1 counters on Ygra."
+ },
  "Young Wolf": {
   "cost": "{G}",
   "type": "Creature — Wolf",
@@ -12090,6 +12312,13 @@
   "power": "1",
   "toughness": "3",
   "text": "Flying\nWhenever another Angel you control enters, put a +1/+1 counter on this creature."
+ },
+ "Yuriko, the Tiger's Shadow": {
+  "cost": "{1}{U}{B}",
+  "type": "Legendary Creature — Human Ninja",
+  "power": "1",
+  "toughness": "3",
+  "text": "Commander ninjutsu {U}{B} ({U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand or the command zone tapped and attacking.)\nWhenever a Ninja you control deals combat damage to a player, reveal the top card of your library and put that card into your hand. Each opponent loses life equal to that card's mana value."
  },
  "Zack Fair": {
   "cost": "{W}",

@@ -11,7 +11,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
   const whose = (p) => p === me ? "yours" : `${label(p)}'s`;
   const kbd = (k) => `<kbd>${k}</kbd>`;
   const one = () => A.max === 1 && !A.power;
-  const power = () => U.on.reduce((n, i) => n + (perm(A.options[i].perm)?.[4] ?? 0), 0), enough = () => !A.power || power() >= A.power;
+  const power = () => U.on.reduce((n, i) => n + (perm(A.options[i].perm)?.[4] ?? 0) + (A.options[i].crews ?? 0), 0), enough = () => !A.power || power() >= A.power;
 
   // ---- plays of one card or permanent belong together
   const ZONE = [[/^command zone(, )?/, "Command zone"], [/^from exile(, )?/, "Exile"], [/^from the graveyard(, )?|^in the graveyard$/, "Graveyard"], [/^top of the library(, )?/, "Library"]];

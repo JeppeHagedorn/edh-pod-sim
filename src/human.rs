@@ -84,7 +84,11 @@ pub struct Opt {
     pub hand: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// (where power counts together) so much more than its power
+    #[serde(skip_serializing_if = "none_of_it")]
+    pub crews: i32,
 }
+fn none_of_it(n: &i32) -> bool { *n == 0 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum When { Main1, Main2, Tricks, End, Respond }
@@ -321,6 +325,7 @@ impl Game {
         let power = self.human.as_mut().map_or(0, |h| std::mem::take(&mut h.power));
         if self.over || !self.is_human(p) || max == 0 || min == max && (min == n || of.iter().all(|x| self.alike(x, &of[0]))) { return hint(self) }
         let mut options: Vec<Opt> = of.iter().map(|x| self.tell(x)).collect();
+        if power > 0 { for o in &mut options { if let Some(i) = o.perm.and_then(|x| self.idx(x)) { o.crews = self.crew_power(&self.bf[i]) - self.bf[i].p } } }
         let (turn, title) = (self.turn, &title.replace('#', self.noun(of))[..]);
         if let Some(s) = self.human.as_ref().and_then(|h| h.same.iter().find(|s| s.0 == turn && s.1 == title && s.2 == about && s.3[..] == options[..] && (min..=max).contains(&s.4.len()))) { return s.4.clone() }
         // triggers that come by the dozen
@@ -910,6 +915,22 @@ impl Game {
             Fx::Tick | Fx::Anew => String::new(),
             // --- staples
             Fx::Tax { fx, .. } | Fx::ToWeak { fx } => self.raw_words(fx),
+            Fx::Rad { .. } => "a rad counter".into(),
+            Fx::GrowSome { .. } => "+1/+1 counters on your creatures".into(),
+            Fx::DiscardTypes => "each player discards a card; you draw one for each card type among them".into(),
+            Fx::CopyCard { pt, .. } => format!("a {}/{} token copy of it", pt[0], pt[1]),
+            Fx::Exhume { .. } => "return a creature from a graveyard".into(),
+            Fx::TakeUp => "attach an Equipment to it".into(),
+            Fx::Salvage { .. } => "take a card that was milled this turn".into(),
+            Fx::SecondLife { .. } => "a token copy of it".into(),
+            Fx::Glean { n } => format!("exile the top {n} cards of an opponent's library"),
+            Fx::Tuck { .. } => "put a card from your hand on the bottom of your library".into(),
+            Fx::Shun { cost } => format!("pay {}, or your creatures can't attack that planeswalker", cost_text(cost)),
+            Fx::Dice => "roll dice".into(),
+            Fx::MoveOne => "move a counter".into(),
+            Fx::TopToHand => "put the top card of your library into your hand".into(),
+            Fx::Fire { n } => format!("add {n} red mana"),
+            Fx::FrontAgain => "it returns with its front face up".into(),
             Fx::Haven => "you have protection from everything until your next turn".into(),
             Fx::Fade => "your permanents phase out, your life total can't change and nothing touches you until your next turn".into(),
             Fx::Steady => "your life total can't change this turn".into(),
@@ -1089,13 +1110,13 @@ impl Game {
     pub fn human_crew(&mut self, p: u8, id: u32) {
         let (Some((mut use_, _)), Some(i)) = (self.crew_plan(id), self.idx(id)) else { return };
         let (card, n) = (self.bf[i].card, self.def(self.bf[i].card).r.crew.unwrap_or(0));
-        let of: Vec<u32> = self.bf.iter().filter(|c| c.ctrl == p && c.id != id && !c.tapped && c.types & CREATURE != 0 && c.p > 0).map(|c| c.id).collect();
+        let of: Vec<u32> = self.bf.iter().filter(|c| c.ctrl == p && c.id != id && !c.tapped && c.types & CREATURE != 0 && self.crew_power(c) > 0).map(|c| c.id).collect();
         let title = self.titled(p, || format!("Tap creatures with total power {n} or more to crew {}", self.def(card).name));
         if let Some(h) = self.human.as_mut().filter(|h| h.seat == p) { h.power = n }
         let mut v = self.choose_perms(p, &title, Some(card), |_| of.clone(), 1, of.len(), |_| use_.clone());
         if self.over { return }
         // (not enough: the cheapest others as well)
-        let power = |g: &Game, v: &[u32]| v.iter().filter_map(|&x| g.idx(x)).map(|i| g.bf[i].p).sum::<i32>();
+        let power = |g: &Game, v: &[u32]| v.iter().filter_map(|&x| g.idx(x)).map(|i| g.crew_power(&g.bf[i])).sum::<i32>();
         while power(self, &v) < n { match use_.iter().position(|x| !v.contains(x)) { Some(k) => v.push(use_.remove(k)), None => break } }
         say!(self, "  crew {} with {}", self.def(card).name, v.iter().filter_map(|&x| self.idx(x)).map(|i| self.def(self.bf[i].card).name.as_str()).collect::<Vec<_>>().join(", "));
         for x in v { if let Some(k) = self.idx(x) { self.bf[k].tapped = true } }
@@ -1207,7 +1228,7 @@ impl Game {
     }
     pub fn crews(&self, p: u8) -> Vec<Action> { self.bf.iter().map(|m| Action::Crew(m.id)).filter(|&a| self.legal(p, a)).collect() }
     /// Which one: "Forest, tapped, with Wild Growth".
-    fn which(&self, id: u32) -> String {
+    pub(crate) fn which(&self, id: u32) -> String {
         let Some(i) = self.idx(id) else { return "?".into() };
         let on: Vec<&str> = self.bf.iter().filter(|m| m.attached == id).map(|m| self.def(m.card).name.as_str()).collect();
         format!("{}{}{}", self.def(self.bf[i].card).name, if self.bf[i].tapped { ", tapped" } else { "" }, if on.is_empty() { String::new() } else { format!(", with {}", on.join(" and ")) })
@@ -1266,6 +1287,13 @@ impl Game {
                 let c = self.choice(p, Action::Cast(f, KID - x));
                 let k = self.kid_of(p).map_or(0, |k| k.1.mv());
                 Choice { cost: c.cost + k, how: if c.how.is_empty() { "with offspring".into() } else { format!("{}, with offspring", c.how) }, ..c }
+            }
+            // --- staples
+            Action::Cast(f, OFFERED) => {
+                let c = self.from_card(p, f).unwrap();
+                let o = self.offer_for(p, c, f);
+                let name = o.and_then(|o| self.def(o.0).r.offer.as_ref()).map_or(String::new(), |x| x.name.clone());
+                new("cast", Some(c), 0, o.map_or(0, |o| o.1.mv()), if matches!(f, From::Hand(_)) { name } else { format!("{name}, from elsewhere") })
             }
             Action::Cast(f, HALF) => {
                 let h = self.from_card(p, f).and_then(|c| self.def(c).half);
@@ -1370,7 +1398,7 @@ impl Game {
         for &q in &opps {
             if kind && by >> q & 1 == 1 { continue }
             if whole(q) { out.push(q as u32) }
-            if !kind { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0).map(|w| WALKER + w.id)) }
+            if !kind { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0 && w.court.shun != self.turn).map(|w| WALKER + w.id)) }
         }
         out
     }

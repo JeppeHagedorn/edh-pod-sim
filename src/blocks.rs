@@ -502,6 +502,7 @@ impl Game {
                 let n = 1 + self.rng.below(*sides as usize) as i32;
                 say!(self, "    rolls {n} (d{sides})");
                 c.n = n;
+                if self.any.leaders { self.rolled(me, n) }
                 if let Some((_, fx)) = of.iter().rev().find(|x| x.0 <= n) { self.run(fx, c) }
             }
             Fx::Experience { n } => { let n = self.num(n, c); self.pl[me as usize].experience += n * self.swells(me) }

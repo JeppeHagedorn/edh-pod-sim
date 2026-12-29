@@ -170,6 +170,7 @@ class Lines:
         elif w == "Ward":
             if a[0].startswith("PayLife<") and a[0][8:-1].isdigit(): self.one("ward_life", int(a[0][8:-1]))
             elif a[0] == "Discard<1/Card>": self.one("ward_discard", 1)
+            elif len(a) == 1 and (m := re.fullmatch(r"Sac<1/([^/>]+)(/[^>]*)?>", a[0])): self.one("ward_sac", self.filt(m[1].replace(";", ",")))
             elif re.fullmatch(r"[\dWUBRG ]+", a[0]): self.one("ward", braces(a[0]))
             else: raise Refuse("keyword Ward", l)
         elif w == "Cycling": self.one("cycle", self.mana_cost(a[0], l))

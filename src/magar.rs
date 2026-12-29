@@ -108,6 +108,8 @@ impl Game {
     /// Every discard comes through here.
     pub(super) fn discarded(&mut self, p: u8, card: CardId) {
         self.tossed = Some(card);
+        // --- staples
+        if self.any.leaders { self.pl[p as usize].pitched.push(card) }
         self.emit(Ev::Discards, self.plain_view(card, p), p);
     }
     /// An Equipment that hides only what is small (Thieves' Tools).

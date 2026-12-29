@@ -49,6 +49,9 @@ SCRIPTS = {
     "Test March": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ CanAttackDefender | ValidCard$ Creature.YouCtrl\nOracle:Creatures you control can attack as though they didn't have defender.",
     "Test Fury": "ManaCost:3 R\nTypes:Sorcery\nA:SP$ UntapAll | ValidCards$ Creature.YouCtrl | SubAbility$ DBAddCombat\nSVar:DBAddCombat:DB$ AddPhase | ExtraPhase$ Combat | FollowedBy$ Main2 | ConditionPhases$ Main1,Main2\nOracle:Untap your creatures, another combat.",
     "Test Moat": "ManaCost:3 W\nTypes:Enchantment\nS:Mode$ CantAttackUnless | ValidCard$ Creature | Target$ You | Cost$ X\nSVar:X:Count$Valid Enchantment.YouCtrl\nOracle:Creatures can't attack you unless their controller pays X.",
+    "Test Fire Ninja": "ManaCost:2 R\nTypes:Creature Ninja\nPT:2/2\nK:Firebending:2\nK:Commander ninjutsu:U B\nK:Ward:Sac<1/Artifact.Legendary;Creature.Legendary/legendary artifact or legendary creature>\nOracle:Firebending 2, commander ninjutsu, ward.",
+    "Test Fallout": "ManaCost:2 B\nTypes:Creature Mutant\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigRad\nSVar:TrigRad:DB$ Radiation | ValidTgts$ Player | Num$ 2\nT:Mode$ MilledAll | ValidPlayer$ Player | ValidCard$ Card.nonLand | TriggerZones$ Battlefield | Execute$ TrigDraw\nSVar:TrigDraw:DB$ Draw\nOracle:Rad counters.",
+    "Test Pricey Ward": "ManaCost:2 B\nTypes:Creature Mutant\nPT:2/2\nK:Ward:Sac<2/Permanent>\nOracle:Ward: sacrifice two permanents.",
     "Test Walls": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Creature.withDefender+YouCtrl | AddToughness$ 1\nOracle:Creatures you control with defender get +0/+1.",
     "Test Stun": "ManaCost:1 U\nTypes:Sorcery\nA:SP$ PutCounter | ValidTgts$ Creature | CounterType$ STUN | CounterNum$ 1\nOracle:Put a stun counter on target creature.",
     "Test Chains": "ManaCost:1 W\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ CantAttack,CantBlock | ValidCard$ Creature.EnchantedBy\nOracle:Enchant creature\\nEnchanted creature can't attack or block.",
@@ -240,6 +243,11 @@ class Convert(unittest.TestCase):
         self.assertEqual((self.entry("Test Walls")["stat"], self.entry("Test March")["walls_walk"]), ([{"f": "creature defender you", "t": 1}], "creature you"))
         self.assertEqual(self.entry("Test Fury")["spell"], [{"do": "untap", "to": "each creature you"}, {"do": "more_combats", "main": True}])
         self.assertEqual(self.entry("Test Moat")["attack_tax_by"], "#enchantment you")
+    def test_what_the_commanders_brought(self):
+        e = self.entry("Test Fire Ninja")
+        self.assertEqual((e["trig"], e["sneak"], e["ninjutsu"], e["home_ninja"], e["ward_sac"]), ([{"on": "attack_self", "do": [{"do": "fire", "n": 2}]}], "{U}{B}", True, True, "artifact legendary | creature legendary"))
+        self.assertEqual(self.entry("Test Fallout")["trig"], [{"on": "enter_self", "do": [{"do": "target_player", "fx": [{"do": "rad", "n": 2, "who": "that_player"}]}]}, {"on": "milled", "do": [{"do": "draw"}]}])
+        self.refused("Test Pricey Ward", "keyword Ward")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

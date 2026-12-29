@@ -104,6 +104,8 @@ impl Game {
             if p > cap { p = cap + 0.2 * (p - cap) }
         }
         let whole = p.max(0.5);
+        // --- staples (it hits once)
+        if k & DECAYED != 0 { return 0.45 * p + 0.1 }
         if k & CANT_ATTACK != 0 { p *= 0.4 }
         if k & INFECT != 0 { p *= 1.3 }
         if k & (PRO_CREATURES | SHADOW) != 0 { p *= 1.5 } else if k & FLYING != 0 { p *= 1.3 } else if k & (UNBLOCKABLE | ONLY_WALLS) != 0 { p *= 1.5 } else if k & (ISLANDWALK | THREE_BLOCKERS | NONBASICWALK | FEAR | SWAMPWALK | PLAINSWALK | MOUNTAINWALK | FORESTWALK | PASSES) != 0 { p *= 1.3 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
@@ -357,6 +359,8 @@ impl Game {
         let pays = || *there.get_or_init(|| self.mana_available(p));
         for e in &q.exile {
             let d = self.def(e.card);
+            // --- staples (one of them a turn: `court_value`)
+            if self.any.leaders && e.by & !crate::game::GLEANED_BY == crate::game::GLEANED { continue }
             let now = if d.types & LAND != 0 { q.land_drops > 0 } else { !d.copier && d.mv <= pays() };
             if e.free && d.types & LAND == 0 && self.active == p { v += 1.5 + 0.2 * d.mv as f32 } else if e.until > self.turn && !self.smoulders(e) { v += 1.3 } else if now && self.active == p { v += 1.2 }
         }
@@ -426,6 +430,7 @@ impl Game {
         if self.any.staples { v += self.staples_value(p) }
         if self.any.events { v += self.events_value(p) }
         if self.any.zones { v += self.zones_value(p) }
+        if self.any.leaders { v += self.court_value(p) }
         // --- end
         v
     }
@@ -775,6 +780,7 @@ impl Game {
     pub(crate) fn targetable_by(&self, i: usize, by: u8, src: Option<(u8, u8)>, spell: bool) -> bool {
         // --- staples
         if self.any.events && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_blight > 0 && !self.bf.iter().any(|m| m.ctrl == by && m.types & CREATURE != 0) { return false }
+        if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).is_empty()) { return false }
         self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0))
             && (!self.any.birds || self.aim_tax_ok(i, by, spell)))
@@ -1224,6 +1230,7 @@ impl Game {
         if self.bf.len() > HEAP && !self.is_human(p) { self.one_of_each(&mut v) }
         // --- staples
         if self.any.zones && !self.is_human(p) { v.retain(|&a| !self.zones_waits(p, a)) }
+        if self.any.leaders && !self.is_human(p) { self.court_picks(p, instant, &mut v) }
         if !self.is_human(p) { self.no_idle_gift(p, &mut v); self.sash_stays_free(p, &mut v) }
         v
     }
@@ -1350,6 +1357,8 @@ impl Game {
                     }
                 }
             }
+            // --- staples
+            if self.any.leaders && !matches!(f, From::Gy(_)) { let a = Action::Cast(f, crate::game::OFFERED); if self.legal(p, a) { out.push(a) } }
             if d.r.mutate.is_some() { out.extend(self.mutate_options(p, c, full).into_iter().map(|t| Action::At(f, MUTATE, t)).filter(|&a| self.legal(p, a))) }
             if d.omen.is_some() && !instant { out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
         }
@@ -1703,6 +1712,8 @@ impl Game {
             _ => self.def(c).r.overrun || self.awaited(p, c) || matches!(a, Action::Cast(..)) && self.starts_loop(p, c),
         };
         let dash = |c: CardId| matches!(a, Action::Cast(_, 1)) && self.def(c).r.other.as_ref().is_some_and(|k| k.dash);
+        // --- staples (blitz; haste for everybody)
+        if self.any.leaders && self.rushes_in(p, a) { return true }
         card.map_or(false, |c| good(c) || dash(c))
     }
     /// The active player still has a combat this turn.
@@ -1858,6 +1869,8 @@ impl Game {
     }
     /// Surveil: leave it on top?
     pub fn wants_on_top(&self, p: u8, c: CardId) -> bool {
+        // --- staples (Yuriko: each opponent loses its mana value)
+        if self.any.leaders && self.def(c).mv >= 4 && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::TopToHand)))) { return true }
         self.hand_value(p, c, self.lands(p), self.mana_available(p).max(self.lands(p))) >= 1.0
     }
     /// A landfall card that is worth casting before this turn's land.
@@ -2809,6 +2822,8 @@ impl Game {
         }
         if q == p && blocks.is_some() {
             v.extend((0..self.pl[q as usize].hand.len()).map(|k| Action::Cast(From::Hand(k), SNEAK)).filter(|&a| self.legal(q, a)));
+            // --- staples
+            if self.any.leaders { v.extend([From::Cmd, From::Partner].map(|f| Action::Cast(f, SNEAK)).into_iter().filter(|&a| a.cast().is_some_and(|(f, _)| self.from_card(q, f).is_some()) && self.legal(q, a))) }
         }
         if let Some(b) = blocks {
             // a creature in the fight that is worth saving

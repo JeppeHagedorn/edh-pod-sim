@@ -226,3 +226,30 @@ class Staples:
         # (power and what others give is looked at only later)
         if not re.fullmatch(r"Creature\.(YouCtrl|withDefender\+YouCtrl|Wall|EnchantedBy|Wall\+YouCtrl)|Card\.Self\+counters_GE1_P1P1", v): raise Refuse("static CanAttackDefender", p.line)
         self.one("walls_walk", self.filt(v).replace("counters>=1", "grown"))
+
+    # ---- what the commanders with rules of their own brought
+    def k_Firebending(self, a, l):
+        if not a[0].isdigit(): raise Refuse("keyword Firebending", l)
+        self.trigs.append({"on": "attack_self", "do": [{"do": "fire", "n": int(a[0])}]})
+    def k_Decayed(self, a, l): self.kw += ["decayed", "cant_block"]
+    def k_Ninjutsu(self, a, l): self.one("sneak", self.mana_cost(a[0], l)); self.one("ninjutsu", True)
+    def k_Commander_ninjutsu(self, a, l): self.k_Ninjutsu(a, l); self.one("home_ninja", True)
+    def s_TapPowerValue(self, p):
+        """A token that crews as though it were stronger."""
+        if p.take("ValidSA") not in ("Activated.Crew+Vehicle", "Activated.Crew") or p.take("ValidCard") != "Card.Self" or not (n := p.take("Value") or "").isdigit() or self.conds(p): raise Refuse("static TapPowerValue", p.line)
+        self.one("crews", int(n))
+    def x_Radiation(self, p, c):
+        n, to = self.num(p.take("Num") or "1", c), p.take("ValidTgts")
+        r = {"do": "rad", **({"n": n} if n != 1 else {})}
+        if to:
+            if to not in ("Player", "Opponent") or p.take("Defined"): raise Refuse("effect Radiation", p.line)
+            return [{"do": "target_player", **({"opp": True} if to == "Opponent" else {}), "fx": [{**r, "who": "that_player"}]}]
+        who = {"Player": "players", "You": "you", "Player.Opponent": "opps", "Opponent": "opps", "TriggeredTarget": "that_player"}.get(p.take("Defined"))
+        if not who: raise Refuse("effect Radiation", p.line)
+        return [{**r, "who": who}]
+    def t_MilledAll(self, p):
+        if p.take("ValidPlayer") != "Player" or p.take("ValidCard") != "Card.nonLand": raise Refuse("trigger MilledAll", p.line)
+        return [{"on": "milled"}]
+    def t_RingTemptsYou(self, p):
+        if p.take("ValidPlayer") not in (None, "You") or p.take("ValidCard"): raise Refuse("trigger RingTemptsYou", p.line)
+        return [{"on": "tempted", "if": "that_is_you"}]

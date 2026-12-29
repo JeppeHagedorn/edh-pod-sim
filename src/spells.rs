@@ -396,7 +396,7 @@ impl Game {
         }
         if !self.bf.iter().any(|m| m.types & PLANESWALKER != 0) { return }
         let w = self.weights(self.active);
-        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && m.ctrl != self.active).map(|m| m.id).collect();
+        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && m.ctrl != self.active && m.court.shun != self.turn).map(|m| m.id).collect();
         for id in walkers {
             let i = self.idx(id).unwrap();
             let (q, need) = (self.bf[i].ctrl, self.bf[i].charge);

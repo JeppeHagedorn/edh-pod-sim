@@ -494,7 +494,8 @@ impl Game {
     // ---- ways to cast
     /// Ninjutsu: an ability, so nothing that counters or forbids spells stops it.
     pub(super) fn ninja_legal(&self, p: u8, f: From, card: CardId) -> bool {
-        matches!(f, From::Hand(_)) && self.returnable(p).is_some() && self.can_pay(p, self.def(card).r.sneak.as_ref().unwrap(), None, 0)
+        // --- staples (commander ninjutsu)
+        (matches!(f, From::Hand(_)) || self.any.leaders && matches!(f, From::Cmd | From::Partner) && self.def(card).r.home_ninja) && self.returnable(p).is_some() && self.can_pay(p, self.def(card).r.sneak.as_ref().unwrap(), None, 0)
     }
     pub(super) fn ninja(&mut self, p: u8, f: From) {
         let card = self.from_card(p, f).unwrap();
@@ -505,6 +506,8 @@ impl Game {
         say!(self, "  ninjutsu: {} returns to hand for {}", self.def(self.bf[i].card).name, self.def(card).name);
         // (the hand's order changes with the card that comes back: this one is found by its place first)
         self.take(p, f);
+        // --- staples (it isn't cast: no tax now, nor for this later)
+        match f { From::Cmd => self.pl[p as usize].tax -= 2, From::Partner => self.pl[p as usize].partner_tax -= 2, _ => {} }
         self.leave(i, How::Bounce);
         let id = self.enter(card, p, p, 0, true, false, q);
         if let Some(i) = self.idx(id) { self.bf[i].at = at; self.unblocked.push(id) }
@@ -693,6 +696,8 @@ impl Game {
                     say!(self, "    {} is the Ring-bearer of {}", self.def(self.bf[self.idx(all[k]).unwrap()].card).name, self.name(me));
                 }
                 self.run(then, c);
+                // --- staples
+                if self.any.leaders { let v = self.plain_view(self.deck(me).commander, me); self.emit(Ev::Tempted, v, me) }
             }
             Fx::RingBlock => if let Some(i) = self.idx(c.n as u32) { self.bf[i].fated = true },
             Fx::Strip { f } => {

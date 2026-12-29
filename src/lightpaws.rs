@@ -181,6 +181,8 @@ impl Game {
     /// To a player's graveyard, or into exile.
     pub(super) fn to_gy(&mut self, q: u8, card: CardId) {
         let owner = q;
+        // --- staples
+        if self.any.mills { self.sinks(q, card) }
         // --- vren
         if self.law & NO_GRAVEYARD == 0 && self.voids(q) {
             let veiling = self.veiling;
