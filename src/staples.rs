@@ -15,6 +15,8 @@ const PITCHED: f32 = 2.0;
 const OWED: f32 = 5.0;
 /// The One Ring kills its player within three rounds.
 const DOOMED: f32 = 14.0;
+/// Three mana that are there once (Mana Vault, untapped).
+const READY: f32 = 2.2;
 /// A spell from this mana value on is made safe first, if somebody could counter it.
 const BIG_SPELL: i32 = 4;
 static PERCH: Fx = Fx::Perch;
@@ -168,8 +170,8 @@ impl Game {
         let m = &self.bf[i];
         let d = self.def(m.card);
         if !d.odd || m.blank { return None }
-        // (three mana once, or for four)
-        if m.kw & CANT_UNTAP != 0 && m.types & CREATURE == 0 { return Some(1) }
+        // (three mana once, or for four: `staples_value`. As a mana a turn it was spent at once, and cost more games than it won: two in the deck -5.5 +- 2.3 against blanks)
+        if m.kw & CANT_UNTAP != 0 && m.types & CREATURE == 0 { return Some(0) }
         let p = m.ctrl;
         Some(d.r.mana.iter().filter(|a| !a.sac && !a.abil_only).map(|a| {
             if let Some(k) = &a.burst { return self.burst_outs(p, i, a).iter().map(|x| x.1 - k.mv()).max().unwrap_or(0) }
@@ -178,16 +180,19 @@ impl Game {
             if some == 0 { 0 } else { a.count.as_ref().map_or(a.n, |k| a.n * self.num(k, &self.ctx(p, self.view(i)))) }
         }).max().unwrap_or(0))
     }
-    /// What `own` counts besides: a Mana Vault that is ready (three mana for once, and it doesn't hurt), and what The One Ring will cost in the rounds after the
+    /// What `own` counts besides: a Mana Vault that is ready (three mana for once) or that hurts, and what The One Ring will cost in the rounds after the
     /// next one (`toll` is that): its counters stay.
     pub(crate) fn staples_value(&self, p: u8) -> f32 {
         let life = self.pl[p as usize].life;
         self.bf.iter().filter(|m| m.ctrl == p && !m.blank && m.types & CREATURE == 0).map(|m| {
             let d = self.def(m.card);
-            let ready = d.odd && !m.tapped && m.kw & CANT_UNTAP != 0;
+            let ready = if !d.odd || m.kw & CANT_UNTAP == 0 { 0.0 } else if !m.tapped { READY } else if d.r.trig.iter().any(|t| t.on == Ev::DrawStep && matches!(t.fx.first(), Some(Fx::Damage { .. }))) {
+                // (a life every turn from now on)
+                -self.left() * (crate::pilot::life_value(life) - crate::pilot::life_value(life - 1))
+            } else { 0.0 };
             let burden = if matches!(d.r.toll, Some(Num::Charge)) { m.charge } else { 0 };
             let v = |n: i32| crate::pilot::life_value(life - n * burden);
-            0.6 * (self.any.arms && laden(m) && d.r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Decant)))) as i32 as f32 * m.counters.max(0) as f32 + ready as i32 as f32 - if burden > 0 { 0.7 * (v(1) - v(2)) + 0.5 * (v(2) - v(3)) + if 3 * burden >= life && burden < life { DOOMED } else { 0.0 } } else { 0.0 }
+            0.6 * (self.any.arms && laden(m) && d.r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Decant)))) as i32 as f32 * m.counters.max(0) as f32 + ready - if burden > 0 { 0.7 * (v(1) - v(2)) + 0.5 * (v(2) - v(3)) + if 3 * burden >= life && burden < life { DOOMED } else { 0.0 } } else { 0.0 }
         }).sum()
     }
     /// Its mana cost is {0} or {1} (a card without a mana cost has none).
@@ -2859,6 +2864,14 @@ impl Game {
         if self.active == p { v += q.exile.iter().filter(|e| e.by & !GLEANED_BY == GLEANED && self.may_glean(p, e)).map(|e| 1.5 + 0.3 * self.def(e.card).mv as f32).fold(0.0, f32::max) }
         v
     }
+    /// The creature card in hand that p discards best, if a copy of it comes back for mana that is there (Hashaton).
+    pub(super) fn best_embalmed(&self, p: u8) -> Option<usize> {
+        if !self.any.leaders { return None }
+        let pays = |m: &Perm| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Discards && matches!(t.fx.first(), Some(Fx::CopyCard { .. })) && t.pay.as_ref().is_none_or(|k| self.can_pay(p, k, None, 0)));
+        if !self.bf.iter().any(pays) { return None }
+        let h = &self.pl[p as usize].hand;
+        (0..h.len()).filter(|&k| self.def(h[k]).types & CREATURE != 0).max_by(|&a, &b| { let v = |k: usize| { let d = self.def(h[k]); d.engine + self.mana_of(d) as f32 + 0.1 * d.mv as f32 }; v(a).total_cmp(&v(b)) })
+    }
     /// It copies what is cast while it attacks (Fire Lord Azula), and it can still do so.
     fn casts_in_combat(&self, p: u8) -> bool {
         self.active == p && self.phase == Phase::Main1 && self.attack_ahead() && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.can_attack(m) && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Cast && t.cond.is_some() && matches!(t.fx.first(), Some(Fx::CopyCast))))
@@ -2872,6 +2885,9 @@ impl Game {
         // the attack first, then the instants: what else is cast could take their mana
         if !instant && self.casts_in_combat(p) && v.iter().any(|&a| spell(a).is_some_and(|c| quick(c) && !self.def(c).hold)) { v.retain(|&a| spell(a).is_none()) }
         if !instant && self.active == p && self.casts_abroad(p) { v.retain(|&a| !spell(a).is_some_and(quick)) }
+        // evoked only for what entering or dying does: a body is worth more than one attack
+        v.retain(|&a| !matches!(a, Action::Cast(f, OFFERED) if self.from_card(p, f).is_some_and(|c| self.offer_for(p, c, f).is_some_and(|o| self.def(o.0).r.offer.as_ref().is_some_and(|x| !x.blitz))
+            && !self.def(c).r.trig.iter().any(|t| matches!(t.on, Ev::EnterSelf | Ev::DieSelf | Ev::GraveSelf | Ev::CastSelf)))));
         // a Ninja in the command zone waits for the attack, and its mana with it, if somebody can't block an attacker
         if !instant && self.active == p && self.phase == Phase::Main1 {
             let ninja = self.at_home(p).find(|x| self.def(x.1).r.home_ninja).and_then(|x| self.def(x.1).r.sneak.map(|k| (x.0, k)));
@@ -2898,6 +2914,11 @@ impl Game {
         }
         // the mana of two tokens is taken as it is needed
         v.retain(|&a| !matches!(a, Action::Ability(id, k, _) if self.idx(id).is_some_and(|i| self.hot(self.bf[i].card).rare & PAIRS != 0 && self.act_at(i, k).is_some_and(|x| matches!(x.fx.first(), Some(Fx::AddAny { .. }))))));
+    }
+    /// A creature cast for its blitz cost isn't there any more next turn, when it could have been cast to stay.
+    pub(crate) fn blitz_regret(&self, p: u8, a: Action) -> f32 {
+        let Action::Cast(f, OFFERED) = a else { return 0.0 };
+        self.from_card(p, f).filter(|&c| self.offer_for(p, c, f).is_some_and(|o| self.def(o.0).r.offer.as_ref().is_some_and(|x| x.blitz))).map_or(0.0, |c| { let d = self.def(c); 0.5 * d.p as f32 + 0.2 * d.t as f32 + 0.5 * d.engine.max(0.0) })
     }
     /// It pays off in this turn's attack: a creature cast for its blitz cost, haste for all creatures.
     pub(crate) fn rushes_in(&self, p: u8, a: Action) -> bool {

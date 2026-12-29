@@ -3114,7 +3114,7 @@ impl Game {
             }))
     }
     pub fn discard_worst(&mut self, p: u8) -> Option<CardId> {
-        let i = self.choose_hand(p, "Discard a card", None, false, |_, _| true, |g| g.worst_card(p))?;
+        let i = self.choose_hand(p, "Discard a card", None, false, |_, _| true, |g| g.best_embalmed(p).or_else(|| g.worst_card(p)))?;
         self.discard_at(p, i)
     }
     pub(crate) fn discard_at(&mut self, p: u8, i: usize) -> Option<CardId> {
@@ -4228,7 +4228,9 @@ impl Game {
         let (v, sv) = (self.view(self.idx(id).unwrap()), self.view(self.idx(s).unwrap()));
         say!(self, "  {} saves {} with {}", self.name(q), self.def(v.card).name, self.def(sv.card).name);
         let cost = self.act_cost(q, a, sv, 0);
-        self.pay(q, &cost, Some(&sv), s);
+        // (with its own mana if there is no other way, and the ability leaves it that)
+        let own = !a.uses_source() && !self.can_pay(q, &cost, Some(&sv), s);
+        self.pay(q, &cost, Some(&sv), if own { 0 } else { s });
         if self.dead_of_barbs(q) { return }
         if let Some(j) = self.idx(s) { self.bf[j].tapped |= a.tap; if a.sac { self.leave(j, How::Sacrifice) } }
         if let Some(i) = self.idx(id) { self.leave(i, How::Bounce) }

@@ -4649,6 +4649,11 @@ fn hashaton_makes_zombies_of_what_is_discarded() {
     let (z, elf) = (t.0.db.sub_bit("Zombie"), t.0.db.sub_bit("Elf"));
     assert_eq!((t.pt(e), v.colors, v.subs & z != 0, v.subs & elf != 0, v.token, v.tapped), ((4, 4), 4, true, false, true, true));
     assert_eq!((t.0.pl[0].hand.len(), t.untapped(0)), (1, 4));
+    // of several cards the pilot discards the creature
+    let mut u = T(t.0.shallow());
+    for n in ["Forest", "Craw Wurm", "Sol Ring"] { hold(&mut u, 0, n); }
+    run(&mut u, 0, r#"[{"do":"discard"}]"#);
+    assert_eq!(there(&u, 0, "Craw Wurm"), 1);
     // no creature card: nothing; no mana: nothing
     t.0.pl[0].hand.clear();
     hold(&mut t, 0, "Opt");
@@ -4914,6 +4919,16 @@ fn ashling_evokes_elementals() {
     kill(&mut t, e);
     t.0.settle();
     assert_eq!(there(&t, 0, "Air Elemental"), 0);
+}
+#[test]
+fn the_pilot_evokes_only_for_what_happens_then() {
+    let mut t = court();
+    on(&mut t, 0, "Ashling, the Limitless");
+    hold(&mut t, 0, "Air Elemental");
+    hold(&mut t, 0, "Mulldrifter");
+    lands(&mut t, 0, "Mountain", 4);
+    let v: Vec<usize> = t.0.actions(0, false).into_iter().filter_map(|a| if let Action::Cast(From::Hand(k), OFFERED) = a { Some(k) } else { None }).collect();
+    assert_eq!(v, [1]);
 }
 #[test]
 fn ragost_cooks_artifacts() {

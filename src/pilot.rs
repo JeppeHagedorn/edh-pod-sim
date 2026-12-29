@@ -1566,7 +1566,7 @@ impl Game {
             }
             // --- hermes (with the attack that comes next)
             if self.mirrors(p, a) { return (self.mirror_gain(p, &g, &w), a, g) }
-            let more = self.walker_more(p, a, &g, &w);
+            let more = self.walker_more(p, a, &g, &w) - if self.any.leaders { self.blitz_regret(p, a) } else { 0.0 };
             if self.pays_in_combat(p, a) {
                 // together with the attack, against attacking without it
                 let fight = |g: &mut Game| { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } };
