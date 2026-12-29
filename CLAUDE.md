@@ -848,7 +848,9 @@
     - `Dig` without a LibraryPosition puts the card on the bottom, not on top (Jace, the Mind Sculptor).
     - `track` clears what was moved before only when it is done: its own effects may ask for it ("put a land card from among them into your hand. If you don't, ...").
     - An upper limit that is divided ("distribute four counters among any number") may be none at all, but not some of them; only "up to that many" may leave counters over (`some`).
-    - What a reader and the comparison with Forge found is in the list above; of the last 132 entries that were read before the end one was wrong.
+    - A number about the source's charge counters after it has gone is what it had (`Num::Charge`), "it is ..." is false for nothing (`Cond::ItIs`), `regrow_self` hands on the new object (Sword of the Meek was never attached).
+    - How it was checked: about 500 of the 1,145 new entries read; the last three random sets (62, 70, 60) had one wrong (`Dig` above, 3 cards). In Forge 678 cards (every new word ten times, and 160 of the others): the first round
+      found some 15 causes, all mended at the root; the last draw of 160 over the whole library (seed 303) none, and today's decks play the same 660 games. The pilot: 25 new cards watched and played against a blank, each is cast and used.
     - Limits: `or_modes` has the engine's X for the mode, so another mode with X is refused; who chooses two modes isn't told that fewer than two have a target; what enters attacking attacks the player its source attacks; abilities are never countered (Sublime Epiphany); triggers that ask for targets by different players are refused.
   - `forge_text.py --accept` with single cards throws away what is settled for all others: accept over the whole library, or put the file back first.
   - Limit: tokens that are made together enter one after the other, so "whenever a creature token enters" of the tokens themselves counts too few (Securitron Squadron with squad: 2 and 3 counters for 3 and 3).

@@ -774,7 +774,7 @@ class Moves:
         least = n if (must or rand) and not lo else self.num(lo, c) if lo else 0
         e = {"do": "elect", "f": f, **({"who": who} if who != "you" else {}), **({"n": n} if n != 1 else {}), "least": least, **({"own": True} if own else {}), **({"random": True} if rand else {}), **({"keep": True} if nots else {}), "fx": fx}
         # (something good happens to what is chosen)
-        if yes and not re.search(r"DB\$ (Destroy|Sacrifice|DealDamage|Tap\b|Goad)|Destination\$ (Exile|Hand|Library)", rest): e["keep"] = True
+        if yes and not re.search(r"DB\$ (Destroy|Sacrifice|DealDamage|Tap\b|Goad|GainControl)|Destination\$ (Exile|Hand|Library)", rest): e["keep"] = True
         return [e]
     chosen = False
     def one_word(self, w, words, zone, stack, s):
