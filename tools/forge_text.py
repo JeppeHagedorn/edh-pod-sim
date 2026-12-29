@@ -28,6 +28,7 @@ TIMES = {"twice": 2, "three times": 3, "double": 2, "triple": 3, "second": 2, "t
 def plain(text, name):
     """The rules without reminders, and without the card's name."""
     t = re.sub(r"\([^)]*\)", "", text).replace("ouble strike", "oublestrike")
+    t = re.sub(r"the player or planeswalker (it|that creature)( is|'s) attacking", "that player", t)
     t = re.sub(r"\b([Tt])his (enchantment|artifact|creature|land|Aura|Equipment|Vehicle)\b", "~", t)
     for n in sorted({name, name.split(",")[0], name.split(" // ")[0]}, key=len, reverse=True): t = t.replace(n, "~")
     return t
@@ -173,9 +174,38 @@ def facts(forge, c, tokens=None):
     return e, o, text, ask(c, text, e, tokens, script)
 
 
+def as_read(x):
+    """What src/moves.rs does, in the words that the rules know."""
+    do = x.get("do")
+    if do == "move":
+        x = dict(x); z, to = x["from"], x["to"]
+        said = ["regrow" if "graveyard" in z else "", "graveyard" if "graveyard" in z else "", {"hand": "return recover hand", "exile": "exile", "kept": "exile", "battlefield": "revive", "discard": "discard", "graveyard": "bury"}.get(to, "library"), "exile" if x.get("rest") == "exile" else ""]
+        if "library" in z:
+            said += ["look mill library reveal"] if "top" in x else ["search library"]
+            # (who searches needn't find anything)
+            if "top" not in x: x.pop("may", None)
+            elif "f" in x or x.get("may"): x["if"] = "the card"
+        x["as"] = " ".join(filter(None, said))
+        if x.get("n") == 99: x["n"] = "any number"; x["may"] = True
+    elif do == "until": x = {**x, "as": "library reveal"}
+    elif do == "parcel": x = {**x, "as": "search library", **({} if x.get("mine") else {"who": "opp"})}
+    elif do == "elect": x = {**x, "f": " | ".join(f + (" you" if x.get("own") and x.get("who", "you") == "you" else "") for f in x["f"].split(" | ")), "as": "aim each_player", **({"may": True} if x.get("least", 1) != x.get("n", 1) else {})}
+    elif do == "modes": x = {**x, "do": "choose_any", "as": "may"}
+    elif do == "dress": x = {k: v for k, v in x.items() if k != "name"} | {"name": "a Role"}
+    elif do == "go_home": x = {**x, "as": "every player"}
+    elif do == "control": x = {**x, "as": "borrow"} if x.get("until") == "eot" else x
+    elif do == "flip_over": x = {**x, "as": "exile"}
+    elif do == "loot": x = {**x, "may": True}
+    return x
+
+
 def told(x, start):
     """The entry in the words that the rules know: what src/sets.rs asks about other players ("opps_max{#land you}") as a person reads it. `start`: the text speaks of the starting life total."""
-    if isinstance(x, dict): return {k: told(v, start) for k, v in x.items() if not (k == "to" and x.get("do") == "track")}
+    if isinstance(x, dict):
+        if "do" in x: x = as_read(x)
+        # (boast: the reminder says how often)
+        if x.get("once") and "src_is attacked" in str(x.get("if")): x = {k: v for k, v in x.items() if k != "once"} | {"boast": "one time"}
+        return {k: told(v, start) for k, v in x.items() if not (k == "to" and x.get("do") == "track")}
     if isinstance(x, list): return [told(v, start) for v in x]
     if not isinstance(x, str) or not re.search(r"[{#<>]|party|foreign|mono", x): return x
     x = re.sub(r"\b(opps_\w+|others_max|players_\w+|that)\{([^{}]*)\}", lambda m: m[1] + "{" + re.sub(r"\byou\b", "theirs" if m[1] == "that" else "opp", m[2]).replace("gy#", "oppgy#" if m[1] == "opps_max" else "allgy#") + "}", x)

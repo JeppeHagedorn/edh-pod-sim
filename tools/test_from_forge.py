@@ -169,7 +169,7 @@ class Convert(unittest.TestCase):
         self.assertTrue(self.entry("Test Chains")["equip"]["harm"])
         self.assertNotIn("creature", self.entry("Test Growth")["lend_any"])
     def test_shapes_that_were_wrong_are_refused(self):
-        for n, why in (("Test Twice Paid", "cost"), ("Test Rile", "damage to a creature of its own"), ("Test Fed By Its Cost", "a target that the cost supplies"), ("Test Fliers", "keyword or size"),
+        for n, why in (("Test Twice Paid", "cost"), ("Test Rile", "damage to a creature of its own"), ("Test Fliers", "keyword or size"),
                        ("Test Bane", "whose trigger"), ("Test Twice As Big", "number")):
             with self.subTest(n): self.refused(n, why)
     # ---- named sets, numbers, conditions, filters (tools/forge_sets.py)
@@ -335,6 +335,21 @@ class Convert(unittest.TestCase):
         cond = lambda *x: self.forge.convert_text("Q", head % x)[0]["trig"][0].get("if")
         self.assertEqual(cond("", "Creature.ControlledBy TriggeredDefendingPlayer"), "that{#creature you} >= 1")
         self.assertEqual(cond(" | OptionalDecider$ You", "Creature.YouCtrl+Other"), "#creature you other >= 1")
+    def test_moves(self):
+        """What a move needs around it: a target from before the price, "it" inside the part that moves it, "a permanent you control", the bottom of a library, as many to aim at as it says."""
+        of = lambda s, text="q": self.forge.convert_text("Q", f"Name:Q\nManaCost:2 B\n{s}\nOracle:{text}\n")[0]
+        back = "ValidTgts$ Artifact.YouOwn | Origin$ Graveyard | Destination$ Battlefield"
+        e = of(f"Types:Artifact\nA:AB$ ChangeZone | Cost$ T Sac<1/Artifact> | {back}", "{T}, Sacrifice an artifact: Return target artifact card from your graveyard to the battlefield.")
+        self.assertEqual((e["act"][0]["if"], e["act"][0]["do"][0]["old"]), ("gy#artifact >= 1", True))
+        e = of("Types:Sorcery\nA:SP$ ChangeZone | ValidTgts$ Opponent | Origin$ Hand | Destination$ Exile | DefinedPlayer$ Targeted | Chooser$ You | ChangeType$ Card.nonLand | ChangeNum$ 1 | RememberChanged$ True | SubAbility$ S\n"
+               "SVar:S:DB$ GainLife | LifeAmount$ 2 | ConditionDefined$ Remembered | ConditionPresent$ Creature")
+        self.assertEqual([(x["do"], [y["do"] for y in x["fx"]]) for x in e["spell"]], [("target_player", ["move", "if"])])
+        e = of("Types:Sorcery\nA:SP$ Pump | ValidTgts$ Opponent | SubAbility$ G\nSVar:G:DB$ GainControl | ValidTgts$ Permanent.YouCtrl | NewController$ ParentTarget")
+        self.assertEqual((e["needs"], e["spell"][0]["fx"][0]["to"]), ("#permanent you >= 1", "permanent you"))
+        e = of("Types:Sorcery\nA:SP$ Dig | ValidTgts$ Opponent | DigNum$ 1 | ChangeNum$ Any | DestinationZone$ Library | LibraryPosition2$ 0")
+        self.assertEqual((e["spell"][0]["fx"][0]["to"], e["spell"][0]["fx"][0]["may"]), ("bottom", True))
+        e = of("Types:Sorcery\nA:SP$ PutCounter | ValidTgts$ Creature | CounterType$ P1P1 | CounterNum$ 4 | TargetMin$ 0 | TargetMax$ 4 | DividedAsYouChoose$ 4")
+        self.assertEqual(e["spell"], [{"do": "portion", "n": 4, "f": "creature", "may": True}])
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

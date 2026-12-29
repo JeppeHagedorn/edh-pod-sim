@@ -208,6 +208,8 @@ def aims(script, e):
         # (there is always a permanent: the one that asks, or a land that paid)
         if not v or v.split(",")[0] == "Permanent" or p.get("TargetMin") in ("0",) or p.get("TargetMin", "1")[:1].isalpha() or re.search(r"Any\b|Player|Opponent|^You$", v) or p.get("SP", p.get("AB")) in ("Counter", "CopySpellAbility", "ChangeTargets", "Charm") or p.get("TargetType"): continue
         if "SP" in p:
+            # (a counterspell with other modes: its window looks for a target, and the other modes are looked at one by one)
+            if "or_modes" in e: continue
             if "needs" not in e and ("protect" not in e or "spell" in e) and "split" not in e: out.append("a spell that needs no target")
         else: out.append(v)
     acts = [x for x in out if x != "a spell that needs no target"]; n = sum(bool(x.get("if")) or "'may'" in str(x.get("do")) for x in e.get("act", []))
@@ -285,7 +287,7 @@ PLURAL = {"Elves": "Elf", "Wolves": "Wolf", "Werewolves": "Werewolf", "Dwarves":
 def phrases(t, e):
     """What is aimed at, waited for or made stronger: every type, colour, state and owner that such a phrase of the text names stands in ONE filter of the entry."""
     out = []; js = json_of(e); q = re.sub(r"\"[^\"]*\"|\([^)]*\)", "", t)
-    have = [(x, set(re.findall(r"[\w-]+", x))) for k, v, _ in every(e) if isinstance(v, str) and k in ("f", "to", "of", "land", "c", "if", "needs", "protect_f", "aura", "counter", "by", "n", "p", "no_attack", "evade", "damage", "mana_grant", "grant_ward", "lend_any", "lend_convoke") for x in [v]]
+    have = [(x, set(re.findall(r"[\w-]+", x))) for k, v, _ in every(e) if isinstance(v, str) and k in ("f", "to", "of", "what", "land", "c", "if", "needs", "protect_f", "aura", "counter", "by", "n", "p", "no_attack", "evade", "damage", "mana_grant", "grant_ward", "lend_any", "lend_convoke") for x in [v]]
     of = {"creature", "artifact", "enchantment", "land"}
     kinds = [(r"\b((?:[Aa]nother |other )?)target ((?:[\w'/-]+,? ){0,5}?" + NOUN + r")((?:,? (?:and/or|or|and) (?!target)(?:[\w-]+ ){0,2}" + NOUN + r")*)" + WHOSE, "target"),
              (r"\b[Ww]henever (a |an |another |one or more (?:other )?)((?:[\w'/-]+,? ){0,4}?" + NOUN + r")((?: (?:and/or|or|and) (?:another |an? )?(?:[\w-]+ ){0,2}" + NOUN + r")*)" + WHOSE + r" (?:enter|die|attack|block|leave|is put|are put|become|deal)", "whenever"),
@@ -369,7 +371,7 @@ def json_of(x):
     return json.dumps(x, ensure_ascii=False)
 
 
-AIMS = {"aim", "aim_trick", "remove", "damage", "tap", "untap", "counters", "borrow", "take_over", "hold", "raise", "revive", "recover", "regrow", "recall", "fight", "bite", "copy_token", "token", "sacrifice", "counter", "put_from_hand", "search", "tutor", "fetch", "exile_from_graveyard", "flicker", "bounce_own", "attacking_token", "copy_of", "sized_token", "amass", "living_weapon", "fight_it", "raise_tapped", "impulse", "dig", "sight", "reveal_take", "turn_over", "mill", "explore", "return_land", "cast_freely", "discard", "each_opp", "target_player", "draw", "reveal_until", "manifest"}
+AIMS = {"move", "control", "until", "elect", "aim", "aim_trick", "remove", "damage", "tap", "untap", "counters", "borrow", "take_over", "hold", "raise", "revive", "recover", "regrow", "recall", "fight", "bite", "copy_token", "token", "sacrifice", "counter", "put_from_hand", "search", "tutor", "fetch", "exile_from_graveyard", "flicker", "bounce_own", "attacking_token", "copy_of", "sized_token", "amass", "living_weapon", "fight_it", "raise_tapped", "impulse", "dig", "sight", "reveal_take", "turn_over", "mill", "explore", "return_land", "cast_freely", "discard", "each_opp", "target_player", "draw", "reveal_until", "manifest"}
 def known(e):
     """ "It" in a spell or an ability of its own: something before it has to have said what (a target of one branch isn't there in the next)."""
     out = []; it = lambda x: "it" in (x.get("to"), x.get("of")) or x.get("who") in ("its_controller", "its_owner")
@@ -378,7 +380,7 @@ def known(e):
             if not isinstance(x, dict): continue
             if it(x) and not had: out.append(f"{x.get('do')} of what?")
             for k in ("fx", "then", "else"):
-                if isinstance(x.get(k), list): walk(x[k], had or x.get("do") in ("aim", "aim_trick", "watch", "times", "target_player", "later"))
+                if isinstance(x.get(k), list): walk(x[k], had or x.get("do") in ("aim", "aim_trick", "watch", "times", "target_player", "later", "move", "control", "until"))
             for m in x.get("of") if isinstance(x.get("of"), list) else (): walk(m if isinstance(m, list) else [], had)
             # (in both branches, or here)
             t, o = json_of(x.get("then", "")), json_of(x.get("else", ""))
@@ -391,7 +393,7 @@ def known(e):
 def fighter(t, e):
     """ "Whenever another creature enters, this creature fights": what entered isn't what fights."""
     if re.search(r"\b(it|that creature) fights", t): return []
-    return ["it fights"] if any('"fight_it"' in json_of(x.get("do")) and '"self": true' not in json_of(x.get("do")) and not x["on"].endswith("_self") for x in e.get("trig", [])) else []
+    return ["it fights"] if any('"fight_it"' in json_of(x.get("do")) and '"self": true' not in json_of(x.get("do")) and '"aim' not in json_of(x.get("do")) and not x["on"].endswith("_self") for x in e.get("trig", [])) else []
 
 
 def exact(name, raw, t, e, given, script=None):
