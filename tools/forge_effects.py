@@ -25,6 +25,11 @@ def join_other(f): return f + ("+" if "." in f else ".") + "Other"
 
 class Effects:
     watching = False
+    # (a chain ends before this part: tools/forge_sets.py)
+    stop = None
+    def apart_from(self, sub, c): return None
+    def own_target(self, sub, c): return False
+    def moves(self, api, books, p, sub, c): return None
     # ---- chains
     def rest_text(self, name, seen=None):
         """Every script line that an SVar leads to."""
@@ -41,6 +46,7 @@ class Effects:
         api = p.take("DB") or p.take("AB") or p.take("SP") or p.take("ST")
         if not api: raise Refuse("script", p.line)
         sub = p.take("SubAbility")
+        if sub and sub == self.stop: sub = None
         self.about = c
         books = {k for k in p if k in BOOKS and not k.startswith("Clear")}
         for k in list(p):
@@ -51,7 +57,9 @@ class Effects:
         if api == "ChangeZone" and p.get("Origin") == "Library": self.others_choice(p, c)
         if not fn: raise Refuse("effect " + api, p.line)
         cond = self.conds(p, "Condition", c)
-        may = p.take("Optional") == "True" or p.take("OptionalDecider") == "You"
+        # ("defending player may draw a card": whoever may does)
+        who = p.take("OptionalDecider")
+        may = p.take("Optional") == "True" or who == "You" or who == "True" and p.get("Defined", "You") == "You"
         # (looking at the cards, or milling them, isn't optional; the engine's effects take nothing where nothing fits)
         if api in ("Dig", "Play"): may = False
         cost, payer, switched = p.take("UnlessCost") if api != "Counter" else None, p.take("UnlessPayer") if api != "Counter" else None, p.take("UnlessSwitched")
@@ -63,9 +71,12 @@ class Effects:
         # (what the card that returns is besides itself: whoever makes the effect has to have said it)
         if self.also: raise Refuse("StaticEffect", self.svars.get(self.also, self.also))
         if self.skip: sub = self.skip if isinstance(self.skip, str) else None
+        # which cards did it move? (only src/sets.rs keeps them: tools/forge_sets.py)
+        to = self.moves(api, books, p, sub, c) if sub and fx else None
         # "if you do": did anything move?
         hole_ = c.hole if fx and c.hole is not None else None
-        if sub and books & {"RememberChanged", "RememberSacrificed", "RememberDiscarded", "RememberDestroyed", "RememberTapped", "RememberMilled"} and api in ("ChangeZone", "Sacrifice", "Discard", "Destroy", "SacrificeAll", "DestroyAll", "ChangeZoneAll", "Mill") and self.asks_whether(sub) and fx:
+        if to: pass
+        elif sub and books & {"RememberChanged", "RememberSacrificed", "RememberDiscarded", "RememberDestroyed", "RememberTapped", "RememberMilled"} and api in ("ChangeZone", "Sacrifice", "Discard", "Destroy", "SacrificeAll", "DestroyAll", "ChangeZoneAll", "Mill") and self.asks_whether(sub) and fx:
             c.watched = True
             # (what follows about the target happens inside: so does the watching)
             if hole_ is not None: hole_[:] = [{"do": "watch", "fx": list(hole_)}]
@@ -82,22 +93,35 @@ class Effects:
         # ("two counters on it if ..., then it deals damage": the condition is for this part only, what follows about the target happens anyway;
         # so the target is chosen, and the part of it that has the condition stands inside)
         if cond and sub and hole and self.with_or_without(sub): hole[:] = [{"do": "if", "c": cond, "then": list(hole)}]
+        # ("if target player has exactly 10 life": the player is chosen, and then looked at)
+        elif cond and "that{" in cond and hole and "Targeted" in self.svars.get(p.get("ConditionCheckSVar"), ""): hole[:] = [{"do": "if", "c": cond, "then": list(hole)}]
         elif cond: fx = [{"do": "if", "c": cond, "then": fx}]
+        # (around "you may" and conditions: where nothing happened, nothing has moved)
+        if to: fx = self.track(to, fx, hole, sub, c, p)
+        if api == "Cleanup" and "ClearRemembered" in p: c.moved = None
         if sub:
             # (what is said about the card that was destroyed or moved happens only if one was)
             rest = re.sub(r"ConditionDefined\$ Remembered|(Clear|Forget)\w+\$ \w+", "", self.rest_text(sub))
-            if c.mem == "target" and books & {"RememberDestroyed", "RememberChanged"} and api in ("Destroy", "ChangeZone") and re.search(r"\bRemembered(LKI|Controller|Owner|Card)?\b", rest) and not re.search(r"\b(Targeted|ParentTarget)\w*", rest) and hole is not None:
+            if not to and c.mem == "target" and books & {"RememberDestroyed", "RememberChanged"} and api in ("Destroy", "ChangeZone") and re.search(r"\bRemembered(LKI|Controller|Owner|Card)?\b", rest) and not re.search(r"\b(Targeted|ParentTarget)\w*", rest) and hole is not None:
                 if not self.all_about(sub, r"\bRemembered"): raise Refuse("a later part about the target", p.line)
                 if hole[-1:] and hole[-1]["do"] != "watch": hole[:] = [{"do": "watch", "fx": list(hole)}]
                 hole.append({"do": "if", "c": "did", "then": self.run(sub, c)})
                 return fx
             uses = re.search(r"Targeted|ParentTarget", self.rest_text(sub))
-            if uses and hole is None and c.it != "target" and c.that != "target": raise Refuse("a later part about the target", p.line)
+            if uses and hole is None and c.it != "target" and c.that != "target" and not self.own_target(sub, c): raise Refuse("a later part about the target", p.line)
             if uses and cost: raise Refuse("a later part about the target", p.line)
-            if uses and may and hole is None:
+            # ("you may discard a card. When you do, target ...": what has a target of its own isn't part of what may be declined)
+            if uses and may and hole is None and not (c.it != "target" and c.that != "target" and self.own_target(sub, c)):
                 fx[0]["fx"] += self.run(sub, c)
                 return fx
-            if uses and hole is not None:
+            if uses and hole is not None and c.each and (cut := self.apart_from(sub, c)):
+                # (what isn't about the targets any more happens once, whoever was chosen)
+                was, self.stop = self.stop, cut
+                try: hole += self.run(sub, c)
+                finally: self.stop = was
+                c.it = None if c.it == "target" else c.it; c.that = c.was if c.that == "target" else c.that; c.each = False
+                fx = fx + self.run(cut, c)
+            elif uses and hole is not None:
                 # (several targets: what follows happens for each of them, so all of it must be about them)
                 if c.each and not self.all_about(sub): raise Refuse("a later part about the targets", p.line)
                 hole += self.run(sub, c)

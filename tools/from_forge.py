@@ -243,7 +243,7 @@ class Card:
                 if hi is not None: out.append(f"{k}<={int(n) + hi}")
             elif p in self.lib.kinds: out.append(p); subs += 1
             elif (m := re.fullmatch(r"base(Power|Toughness)(GE|LE|EQ)(\d+)", p)): out += [f"base{m[1].lower()}{o}={m[3]}" for o in {"GE": ">", "LE": "<", "EQ": "><"}[m[2]]]
-            elif (m := re.fullmatch(r"named(.+)", p)): out.append("named:" + m[1].replace(";", ",").replace(" ", "~"))
+            elif (m := re.fullmatch(r"named(.+)", p)): out.append("named:" + m[1].replace(";", ",").replace("_", "~").replace(" ", "~"))
             elif p in ("attacking Opponent", "attacking Player.Opponent", "attacking Opponent.Player") and not cards: out += ["attacking", "at_opp"]
             elif p == "!TriggeredAttacker" and self.about and self.about.it == "event" and self.about.event.startswith("attack"): out.append("notit")
             elif p == "TargetedPlayerCtrl" and self.about and self.about.that == "target" or p == "RememberedPlayerCtrl" and self.about and self.about.that == "each" and zone == "battlefield": out.append("theirs")
@@ -525,9 +525,12 @@ class Ctx:
     def __init__(self, event="", it=None, that=None, itself=False, spell=False):
         self.tally, self.hole, self.was, self.granted, self.mem, self.each, self.rolled = False, None, None, False, None, False, False
         self.event, self.it, self.that, self.itself, self.spell = event, it, that, itself, spell
+        # (tools/forge_sets.py) where the cards went that "Remembered" means; the cost of the ability sacrifices its source
+        # `paid`: what a cost has sacrificed is asked for as a set; `phase`: "that player" of a phase that is always one's own
+        self.moved, self.selfsac, self.paid = None, False, None
     def but(self, **k):
         c = Ctx(self.event, self.it, self.that, self.itself, self.spell)
-        c.tally, c.granted, c.mem = self.tally, self.granted, self.mem
+        c.tally, c.granted, c.mem, c.moved, c.selfsac, c.paid = self.tally, self.granted, self.mem, self.moved, self.selfsac, self.paid
         for a, b in k.items(): setattr(c, a, b)
         return c
 
@@ -615,7 +618,8 @@ class Forge:
         cols = hues(c.head.get("Colors", ""))
         if cols: t["colors"] = "".join(x for x in "WUBRG" if x in cols)
         t |= {k: v for k, v in e.items() if k not in ("value", "play")}
-        if isinstance(t.get("pt"), str): raise Refuse("token", f"{script}: its size varies")
+        # (one that says itself how large it is)
+        if isinstance(t.get("pt"), str): t["stat"] = [{"p": t["pt"], "t": t["pt"]}, *t.get("stat", [])]; t["pt"] = [0, 0]
         # (Food and Clues cost {T} only where the token says so)
         bare = self.bare(t)
         for n, d in [*self.have.items(), *self.new.items()]:
@@ -623,7 +627,7 @@ class Forge:
         said = c.head.get("Oracle", "").replace("\\n", "\n").replace(c.name, "this token")
         if (n := self.called.get(bare)) and n not in self.have and n not in self.new: self.new[n] = t; self.said[n] = said; return n
         base = c.name.removesuffix(" Token")
-        name = base if "pt" not in t else f"{base} {c.head['PT']}"
+        name = base if "pt" not in t else f"{base} {c.head['PT'].replace('*', 'X')}"
         words = [t.get("kw", "").replace("_", " "), " and ".join(k for k, v in COLORS.items() if v in t.get("colors", "")) or "colorless", script]
         while name in self.have or name in self.new or name in self.named:
             if not words: raise Refuse("token", script)
@@ -633,7 +637,12 @@ class Forge:
     def sized(self, script):
         """Is its size given by the effect that makes it?"""
         m = re.search(r"^PT:(.*)$", (self.root / f"forge-gui/res/tokenscripts/{script}.txt").read_text(encoding="utf-8"), re.M)
-        return bool(m and not re.fullmatch(r"\d+/\d+", m[1].strip()))
+        # (one that says itself what its size is counts for itself)
+        return bool(m and not re.fullmatch(r"\d+/\d+", m[1].strip())) and "CharacteristicDefining$ True" not in (self.root / f"forge-gui/res/tokenscripts/{script}.txt").read_text(encoding="utf-8")
+    def sizes(self, script):
+        """[power, toughness] of a token script, None where it doesn't say."""
+        m = re.search(r"^PT:(.*)/(.*)$", (self.root / f"forge-gui/res/tokenscripts/{script}.txt").read_text(encoding="utf-8"), re.M)
+        return [int(x) if x.strip().isdigit() else None for x in m.groups()] if m else [None, None]
     def convert(self, name):
         """(entry, facts) of a card; raises Refuse."""
         s = self.script(name)

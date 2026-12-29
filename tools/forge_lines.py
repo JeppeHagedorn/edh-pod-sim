@@ -39,6 +39,8 @@ WORDS = {"Enchant": 1, "Protection": 1, "Landwalk": 1, "Affinity": 1, "Partner w
 
 class Lines:
     level_costs = ()
+    its = ()   # (events with an "it" that only src/sets.rs asks for)
+    asks_paid = False
     def proofread(self):
         """Scripts have mistakes too: the costs of the abilities have to be those that the card's text shows."""
         text = re.sub(r'\([^)]*\)|"[^"]*"', "", self.head.get("Oracle", ""))
@@ -67,7 +69,7 @@ class Lines:
         if "Colors" in self.head and not token: e["colors"] = hues(self.head["Colors"])
         if not token: payable(braces(self.head.get("ManaCost", ""))); self.free_x(braces(self.head.get("ManaCost", "")), "the card's cost")
         if "PT" in self.head and not re.fullmatch(r"\d+/\d+", self.head["PT"]):
-            if token: raise Refuse("token of varying size", self.head["PT"])
+            if token and not any("CharacteristicDefining" in l for l in self.s): raise Refuse("token of varying size", self.head["PT"])
             if "*" not in self.head["PT"]: raise Refuse("power and toughness", self.head["PT"])
             self.star = self.head["PT"]
         else: self.star = None
@@ -539,7 +541,7 @@ class Lines:
             itself = t["on"].endswith("_self")
             on = t["on"]
             event = {"upkeep": "", "end": "", "main": "", "combat": "", "enter_self": "enter_self"}.get(on, on)
-            named = on in ("enter", "die", "attack", "hit", "leave", "grave", "damaged", "blocked", "counters_put", "minus_put", "attack_group") and not (t.get("f") == "this")
+            named = on in self.its or on in ("enter", "die", "attack", "hit", "leave", "grave", "damaged", "blocked", "counters_put", "minus_put", "attack_group") and not (t.get("f") == "this")
             if granted and t.get("f") != "bearer" and on not in ("gain_life", "upkeep", "end", "draw"): raise Refuse("static AddTrigger", p.line)
             c = Ctx(event, it="event" if named else None, that="event", itself=itself or t.get("f") == "this")
             c.granted = granted
@@ -565,9 +567,12 @@ class Lines:
                     # (nobody can pay with what they don't have: the trigger asks for it)
                     f, n = a["sac_f"]["f"], a["sac_f"].get("n", 1)
                     f = f if "you" in f.split() else " | ".join(join(x, "you") for x in f.split(" | "))
+                    c.paid, self.asks_paid = "left", False
                     fx = self.chain(q, c)
                     if "'it" in str(fx): raise Refuse("trigger cost", cost)
-                    fx = [{"do": "may", "fx": [{"do": "sacrifice", **({"n": n} if n > 1 else {}), "f": f, "who": "you"}] + fx}]
+                    price = [{"do": "sacrifice", **({"n": n} if n > 1 else {}), "f": f, "who": "you"}]
+                    if self.asks_paid: price = [{"do": "track", "to": "left", "fx": price}]
+                    fx = [{"do": "may", "fx": price + fx}]
                     e["if"] = " and ".join([e["if"]] if "if" in e else []) + (" and " if "if" in e else "") + f"#{f} >= {n}"
                 elif a == {"discard": 1}:
                     fx = self.chain(q, c)
@@ -604,6 +609,8 @@ class Lines:
     def wants(self, p, t, low, fx):
         """What has to be there for a spell or an ability to have its first target (601.2c: without one it can't be cast or activated at all)."""
         if (p.get("SP") or p.get("AB")) == "Charm" and fx[0]["do"] in ("choose", "choose_two", "choose_any"): return self.wants_modes(p, fx[0])
+        # (which cards it moved is only watched; what an opponent is promised comes first)
+        while fx and (fx[0]["do"] == "track" or fx[0]["do"] == "if" and fx[0]["then"] and fx[0]["then"][0]["do"] == "give" and fx[1:]): fx = fx[0]["fx"] if fx[0]["do"] == "track" else fx[1:]
         if not t and p.get("SP") and fx and p["SP"] != "Charm" and (more := self.wants_more(p)): return more.removeprefix(" and ")
         if t and p.get("SP") and self.is_player(t) and (more := self.wants_more(p)): return more.removeprefix(" and ")
         if not t or t == "Any" or (p.get("SP") or p.get("AB")) in ("Counter", "CopySpellAbility", "ChangeTargets") or self.is_player(t) or "Player" in t or "Opponent" in t or p.get("TargetType") or low is not None and not low.isdigit() or low == "0": return None
@@ -845,7 +852,7 @@ class Lines:
             return
         if p["AB"] == "Untap" and p.get("ValidTgts") == "Forest" and cost == {"tap": True} and not a and not zone and set(p) - p.used - {"AB", "ValidTgts", "SpellDescription", "TgtPrompt", "AILogic"} == set():
             self.one("arbor", True); return
-        c = Ctx("act", itself=False)
+        c = Ctx("act", itself=False); c.selfsac = bool(cost.get("sac"))
         t0, many = p.get("ValidTgts"), p.get("TargetMin")
         # (the engine has one number for an ability: X, or which permanent is sacrificed)
         if set(cost) & {"sac_f", "sac_many"} and "{X}" in cost.get("cost", ""): raise Refuse("cost", "X and a sacrifice to choose")

@@ -99,6 +99,18 @@ SCRIPTS = {
     "Test Home": "ManaCost:3 U\nTypes:Creature Bear\nPT:2/2\nT:Mode$ ChangesZone | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ Go\nSVar:Go:DB$ ChangeZone | Origin$ Battlefield | Destination$ Hand | Hidden$ True | ChangeType$ Land.YouCtrl | ChangeNum$ 1\nOracle:When this creature enters, you may return a land you control to its owner's hand.",
     "Test Two Down": "ManaCost:R\nTypes:Sorcery\nA:SP$ DealDamage | ValidTgts$ Any.!Goblin | NumDmg$ 2\nOracle:2 damage to any target that isn't a Goblin.",
     "Test Legend": "ManaCost:X R\nTypes:Legendary Sorcery\nA:SP$ Draw | NumCards$ X\nSVar:X:Count$xPaid\nOracle:(You may cast a legendary sorcery only if you control a legendary creature or planeswalker.)\\nDraw X cards.",
+    # --- sets (tools/forge_sets.py)
+    "Test Those Milled": "ManaCost:3 B\nTypes:Sorcery\nA:SP$ Mill | NumCards$ 4 | RememberMilled$ True | SubAbility$ L\nSVar:L:DB$ GainLife | LifeAmount$ X | SubAbility$ C\nSVar:C:DB$ Cleanup | ClearRemembered$ True\n"
+                         "SVar:X:Remembered$Valid Creature\nOracle:Mill four cards. You gain life equal to the number of creature cards milled this way.",
+    "Test Their Hand": "ManaCost:2 R\nTypes:Sorcery\nA:SP$ DealDamage | ValidTgts$ Player | NumDmg$ X\nSVar:X:TargetedPlayer$CardsInHand\nOracle:Test Their Hand deals damage to target player equal to the number of cards in that player's hand.",
+    "Test Exactly Ten": "ManaCost:3 R\nTypes:Instant\nA:SP$ DealDamage | ValidTgts$ Player | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ10 | NumDmg$ 10\nSVar:X:TargetedPlayer$LifeTotal\nOracle:If target player has exactly 10 life, Test Exactly Ten deals 10 damage to that player.",
+    "Test More Than You": "ManaCost:2 W\nTypes:Creature Bear\nPT:2/2\nT:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ Opponent | TriggerZones$ Battlefield | CheckSVar$ X | SVarCompare$ GTY | Execute$ D\nSVar:D:DB$ Draw | NumCards$ 1\n"
+                          "SVar:X:Count$Valid Creature.ControlledBy TriggeredPlayer\nSVar:Y:Count$Valid Creature.YouCtrl\nOracle:At the beginning of each opponent's end step, if that player controls more creatures than you, draw a card.",
+    "Test Equipped": "ManaCost:1 W\nTypes:Creature Bear\nPT:2/2\nS:Mode$ Continuous | Affected$ Card.Self | IsPresent$ Card.Self+equipped | AddPower$ 1\nOracle:As long as this creature is equipped, it gets +1/+0.",
+    "Test Excess": "ManaCost:X R\nTypes:Sorcery\nA:SP$ DealDamage | ValidTgts$ Creature | NumDmg$ X | ExcessSVar$ E | SubAbility$ L\nSVar:L:DB$ GainLife | LifeAmount$ E\nSVar:X:Count$xPaid\nOracle:Test Excess deals X damage to target creature. You gain life equal to the excess damage.",
+    "Test Any Number Of Them": "ManaCost:3 B\nTypes:Sorcery\nA:SP$ Dig | DigNum$ 5 | ChangeNum$ Any | Optional$ True | DestinationZone2$ Graveyard | RememberChanged$ True | SubAbility$ L\nSVar:L:DB$ LoseLife | LifeAmount$ X\nSVar:X:Remembered$Amount\n"
+                               "Oracle:Look at the top five cards of your library. You may put any number of them into your hand and the rest into your graveyard. You lose 1 life for each card put into your hand this way.",
+    "Test Two Words": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Creature.namedTest_Bear+YouCtrl | AddPower$ 1\nOracle:Creatures you control named Test Bear get +1/+0.",
     # the script forgets the {T} that the card's text has
     "Test Misprint": "ManaCost:2\nTypes:Artifact\nA:AB$ Draw | Cost$ 2 Sac<1/CARDNAME> | NumCards$ 1\nOracle:{2}, {T}, Sacrifice this artifact: Draw a card.",
 }
@@ -158,8 +170,19 @@ class Convert(unittest.TestCase):
         self.assertNotIn("creature", self.entry("Test Growth")["lend_any"])
     def test_shapes_that_were_wrong_are_refused(self):
         for n, why in (("Test Twice Paid", "cost"), ("Test Rile", "damage to a creature of its own"), ("Test Fed By Its Cost", "a target that the cost supplies"), ("Test Fliers", "keyword or size"),
-                       ("Test Walls", "filter word"), ("Test Bane", "whose trigger"), ("Test Twice As Big", "number")):
+                       ("Test Bane", "whose trigger"), ("Test Twice As Big", "number")):
             with self.subTest(n): self.refused(n, why)
+    # ---- named sets, numbers, conditions, filters (tools/forge_sets.py)
+    def test_a_filter_for_defenders(self): self.assertEqual(self.entry("Test Walls")["stat"], [{"f": "creature you defender", "t": 1}])
+    def test_the_cards_that_were_moved(self): self.assertEqual(self.entry("Test Those Milled")["spell"], [{"do": "track", "to": "graveyard", "fx": [{"do": "mill", "n": 4}]}, {"do": "life", "n": "moved#creature"}])
+    def test_a_number_of_the_target_player(self): self.assertEqual(self.entry("Test Their Hand")["spell"], [{"do": "target_player", "fx": [{"do": "damage", "n": "that{hand}", "to": "that_player"}]}])
+    def test_the_player_is_chosen_before_the_condition(self):
+        self.assertEqual(self.entry("Test Exactly Ten")["spell"], [{"do": "target_player", "fx": [{"do": "if", "c": "that{life} >= 10 and that{life} <= 10", "then": [{"do": "damage", "n": 10, "to": "that_player"}]}]}])
+    def test_two_numbers_compared(self): self.assertEqual(self.entry("Test More Than You")["trig"][0]["if"], "not your_turn and that{#creature you} > #creature you")
+    def test_as_long_as_it_is_equipped(self): self.assertEqual(self.entry("Test Equipped")["stat"], [{"if": "src_is equipped", "p": 1}])
+    def test_excess_damage(self): self.assertEqual(self.entry("Test Excess")["spell"], [{"do": "track", "to": "excess", "fx": [{"do": "damage", "n": "x", "to": "creature"}]}, {"do": "life", "n": "excess"}])
+    def test_any_number_of_them_is_refused(self): self.refused("Test Any Number Of Them", "number")
+    def test_a_name_with_an_underscore(self): self.assertEqual(self.entry("Test Two Words")["stat"], [{"f": "creature named:Test~Bear you", "p": 1}])
     # ---- building blocks (tools/forge_blocks.py)
     def test_a_counter_of_any_creature_as_a_cost(self): self.assertEqual(self.entry("Test Far Counters")["act"], [{"plus_f": "creature you", "cost": "{1}", "do": [{"do": "draw"}]}])
     def test_any_graveyard(self): self.assertEqual(self.entry("Test Any Graveyard")["spell"], [{"do": "revive", "f": "creature", "whose": "players"}])   # (Mandatory$: no "may")

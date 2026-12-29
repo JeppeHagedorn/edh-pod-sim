@@ -66,11 +66,11 @@ def numbers_in_entry(e, tokens):
 
 # name: (what the text says, what the entry has to have then); "<": also the other way round
 RULES = {
-    "another": (r"\b(another|other)\b(?! than)", r"\bother\b|\bnotit\b|\"do\": \"(aim|fight|bite)|beside|rest|opp|look|each_other|not_src", ""),
+    "another": (r"\b(another|other)\b(?! than)", r"\bother\b|others_max|\bnotit\b|\"do\": \"(aim|fight|bite)|beside|rest|opp|look|each_other|not_src", ""),
     "other without the word": (r"\b(devour|another|others?|each other|except|it|~|this|exalted|battle cry|evolve|mentor)\b|[Uu]nless you control", r"\bother\b", "only back"),
     "nontoken": (r"\bnontoken\b|\bcard is put into|except for [^.]*tokens", r"\bnontoken\b", "<"),
     "token only": (r"\btokens?\b|populate", r"(?<!non)\btoken\b(?!\")", "only back"),
-    "an opponent's": (r"\b(an opponent controls|your opponents control|you don't control|defending player controls|that player controls)\b", r"\b(opp|theirs|at_opp|that_player|opps?|defending|targeted)\b|bite|fight|goad|not that_is_you|<= 0|opp_|harm|target_opp|each_opp|\"land_opp|evade", ""),
+    "an opponent's": (r"\b(an opponent controls|your opponents control|you don't control|defending player controls|that player controls)\b", r"\b(opp|theirs|at_opp|that_player|opps?|defending|targeted)\b|bite|fight|goad|not that_is_you|<= 0|opp_|harm|target_opp|each_opp|opps_|\"land_opp|evade", ""),
     "opponents without the word": (r"opponent|you don't control|defending player|don't own|player|another|other", r"\bopp\b", "only back"),
     "you control": (r"\byou control\b", r"tap_f|sac_f|sac_cost|\byou\b|\"who\"|mine|tribe|creatures|lands|legend|artifacts|domain|devotion|newcomers|enter_with|raiders|protect|bearer|delirium|affinity|opps_more", ""),
     "yours without the word": (r"\b(you|your|exalted|evolve|prowess|extort|graft|affinity|sacrifice|populate|devour|cascade|training|mentor|soulshift|melee|squad)\b", r"\byou\b", "only back"),
@@ -89,7 +89,7 @@ RULES = {
     "untap": (r"\buntap\b", r"borrow|untap|arbor|wake|seedborn", ""),
     "tap": (r"\btap (target|up to|all|each|it|that)\b", r"\btap", ""),
     "enters tapped": (r"~ enters tapped", r"tapped|pay_untapped", ""),
-    "until end of turn": (r"until end of turn|this turn", r"pump|shape|eot|animate|until|turn|temp|grant|steal|take|impulse|prevent|fog|unblockable|kw|double|cast|play|wear|regenerate|landfall|haste|gain_control|evade|lend|later|soon|died|deaths|entered|drawn|life_gained|graved|copy|become|mana|raid|newcomers|gained|attacked|expend|protect|no_untap|flashback|second|hush|calm|veil|magecraft|delay|swap|it_is|ability|triple|burn|exert|fight|trick|storm|spells", ""),
+    "until end of turn": (r"until end of turn|this turn", r"pump|shape|eot|animate|until|turn|temp|grant|steal|take|impulse|prevent|fog|unblockable|kw|double|cast|play|wear|regenerate|landfall|haste|gain_control|evade|lend|later|soon|died|deaths|entered|drawn|life_gained|graved|copy|become|mana|raid|newcomers|gained|attacked|expend|protect|no_untap|flashback|second|hush|calm|veil|magecraft|delay|swap|it_is|ability|triple|burn|exert|fight|trick|storm|spells|life_lost|hurt|settled|calm|left#|no_block|ticks", ""),
     "next turn": (r"until your next turn|next turn", r"next|until|goad|guise|detain|stun|exert|later|soon|impulse|turn|tap|freeze|suspect|lock|frozen|awake|numb|hold|hush|extra", ""),
     "each opponent": (r"\beach opponent\b", r"not your_turn|exile_graveyards|opp|each|foes|drain", ""),
     "each player": (r"\beach player\b", r"each|all|every|any_|player|wheel|everyone", ""),
@@ -97,12 +97,12 @@ RULES = {
     "target opponent": (r"\btarget opponent\b", r"opp", ""),
     "opponent only": (r"opponent|player", r"\b(target_opponent|each_opponent|opponents|each_opp|target_opp)\b", "only back"),
     "any target": (r"\bany target\b", r"any_target|divide|split|any", ""),
-    "may": (r"\byou may (?!cast|play|pay|look|choose|spend|activate|put a land card|have a |have up|only)|\bup to one\b", r"may|\"pay\"|opt|rummage|pitch|copy_spell|clone|draw|sight|dig|mill_take|_unless|pay_untapped|exert|token|counters|sac_self_then|enter_with|unless|cycle_do|life|choose|search|tutor", ""),
-    "if": (r"(?!if it's black)(?<!only )\bif (you|a|an|it|that|there|no|the|~)\b", r"\"if\"|\"c\"|needs|did|unless|may|pay|if |kicker|less|instead|watch|x >=|evoke|other|until|then|clash|flashback|escape|return_dead|die|impulse|it_is|_unless|discover|cascade|damage|times|exile|sorcery|once|replace|trick|flash", ""),
+    "may": (r"\byou may (?!cast|play|pay|look|choose|spend|activate|put a land card|have a |have up|only)|\bup to one\b", r"may|\"pay\"|opt|rummage|pitch|copy_spell|clone|draw|sight|dig|mill_take|_unless|pay_untapped|exert|token|counters|sac_self_then|enter_with|unless|cycle_do|life|choose|search|tutor|put_from_hand", ""),
+    "if": (r"(?!if it's black)(?<!only )\bif (you|a|an|it|that|there|no|the|~)\b", r"\"if\"|\"c\"|needs|did|unless|may|pay|if |kicker|less|instead|watch|x >=|evoke|other|until|then|clash|flashback|escape|return_dead|die|impulse|it_is|_unless|discover|cascade|damage|times|exile|sorcery|once|replace|trick|flash|\"rest\"", ""),
     "unless": (r"\bunless\b", r"unless|pay|tax|counter|if|less|cumulative|keep_for|ward|echo", ""),
     "counter target": (r"\bcounter target\b", r"counter", ""),
     "copy": (r"\bcop(y|ies)\b", r"cop|clone|mirror|storm|replicate|populate|demonstrate|token|magecraft|embalm|eternal|myriad|squad|offspring|encore|conspire|twin|casualty|double", ""),
-    "for each": (r"\bfor each\b|\bequal to\b|where X is|\bX is\b", r"attack_tax|drain|ticks|same_type|bite|fight|#|\bx\b|per|count|half|amount|life|hand|each|\.|charge|devotion|domain|deaths|_mv|drawn|opps|energy|experience|less|landed|raiders|counters|converge|remove|damage|cast|done|did|commander|draw|sac|spells|mana_spent|grown|newcomers|double|kicked", ""),
+    "for each": (r"\bfor each\b|\bequal to\b|where X is|\bX is\b", r"attack_tax|drain|ticks|same_type|bite|fight|#|\bx\b|per|count|half|amount|life|hand|each|\.|charge|devotion|domain|deaths|_mv|drawn|opps|energy|experience|less|landed|raiders|counters|converge|party|remove|damage|cast|done|did|commander|draw|sac|spells|mana_spent|grown|newcomers|double|kicked", ""),
     "protection": (r"\bprotection from\b", r"prot", ""),
     "draw": (r"\bdraws? (a|two|three|four|five|six|seven|that many|X|cards)\b", r"draw|wheel|loot|connive|explore|investigate|cycle|learn|rummage|keep|clue", ""),
     "gain life": (r"\bgains? (\d+|X|that much|life|half) ?(life)?\b", r"life|drain|gain|extort|lifelink", ""),
@@ -173,9 +173,22 @@ def facts(forge, c, tokens=None):
     return e, o, text, ask(c, text, e, tokens, script)
 
 
+def told(x, start):
+    """The entry in the words that the rules know: what src/sets.rs asks about other players ("opps_max{#land you}") as a person reads it. `start`: the text speaks of the starting life total."""
+    if isinstance(x, dict): return {k: told(v, start) for k, v in x.items() if not (k == "to" and x.get("do") == "track")}
+    if isinstance(x, list): return [told(v, start) for v in x]
+    if not isinstance(x, str) or not re.search(r"[{#<>]|party|foreign|mono", x): return x
+    x = re.sub(r"\b(opps_\w+|others_max|players_\w+|that)\{([^{}]*)\}", lambda m: m[1] + "{" + re.sub(r"\byou\b", "theirs" if m[1] == "that" else "opp", m[2]).replace("gy#", "oppgy#" if m[1] == "opps_max" else "allgy#") + "}", x)
+    # (exactly so many)
+    x = re.sub(r"(\S[^<>]*) >= (-?\d+) and \1 <= \2\b", r"\1 >= \2", x).replace("party >= 4", "party is full")
+    if start: x = re.sub(r"\blife (>=|<=) (\d+)", lambda m: f"life {m[1]} start + {int(m[2]) - 40}", x)
+    return x.replace("foreign", "foreign opp")
+
+
 def ask(c, text, e, tokens, script):
     """Both kinds of rules: words that have to be on both sides, and the exact ones of tools/forge_exact.py."""
     if not text: return {}
+    e = told(e, "starting life total" in text)
     faces = re.findall(r"^Name:(.*)$", script, re.M)[1:]; used, seen = [], set()
     def walk(x):
         if isinstance(x, dict): [walk(v) for v in x.values()]

@@ -527,6 +527,7 @@ class Blocks:
             p.pop("AffectedDefined", None); p.take("AddSVar"); p["Affected"] = "Card.Self"; self.svars["CountersOnIt"] = "Count$CardCounters.P1P1"
             if "CheckSVar" in p: raise Refuse("static Continuous", p.line)
             p["CheckSVar"], p["SVarCompare"] = "CountersOnIt", f"GE{n}"
+            aff = p["Affected"]
         elif p.get("AffectedDefined") in ("Equipped", "Enchanted") and aff and "." in aff and "Self" not in aff:
             k = "EquippedBy" if p["AffectedDefined"] == "Equipped" else "EnchantedBy"
             p.pop("AffectedDefined", None); p["Affected"] = aff + "+" + k
