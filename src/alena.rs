@@ -212,7 +212,7 @@ impl Game {
             for (k, t) in self.def(card).r.trig.iter().enumerate() {
                 if t.on == Ev::ManaSpent && self.fits(&t.f, v, p, self.bf[i].id) {
                     let src = self.view(i);
-                    self.queue.push(Pending { src, ctrl: p, idx: k as u8, it: *v, that: p, n: 1, x: 0 });
+                    for _ in 0..1 + self.again_by(Ev::ManaSpent, v, &src, p) { self.queue.push(Pending { src, ctrl: p, idx: k as u8, it: *v, that: p, n: 1, x: 0 }) }
                 }
             }
         }

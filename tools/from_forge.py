@@ -331,7 +331,7 @@ class Card:
                 who = ("target" if "Targeted" in m[1] or c and c.mem == "target" else "?") if "Targeted" in m[1] or "Remembered" in m[1] else "sacrificed" if m[1] == "Sacrificed" else "event"
                 if c and c.it == who: return {"CardPower": "it.power", "CardToughness": "it.toughness"}.get(m[2], "it.mv")
                 if who == "event" and c and c.itself: return {"CardPower": "src.power"}.get(m[2])
-            if v in ("TriggerCount$DamageAmount", "TriggerCount$LifeAmount") and c and c.event in ("hit", "hit_self", "damaged", "gain_life", "hurt", "counters_put"): return "amount"
+            if v in ("TriggerCount$DamageAmount", "TriggerCount$LifeAmount") and c and c.event in ("hit", "hit_self", "damaged", "gain_life", "lost_life", "hurt", "counters_put"): return "amount"
             return None
         b = base()
         if b is None: raise Refuse("number", v0)

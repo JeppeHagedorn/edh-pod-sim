@@ -15,6 +15,8 @@ impl Game {
     /// `by` puts n -1/-1 counters on permanent i.
     pub fn put_minus(&mut self, i: usize, n: i32, by: u8) {
         if n <= 0 { return }
+        // --- staples (damage in combat isn't an effect)
+        let n = if self.any.events { n * self.swelled(i, self.hitting) * if self.bf[i].ctrl != by { self.swells(by) } else { 1 } } else { n };
         let m = &mut self.bf[i];
         if m.counters > 0 { m.pairs += n.min(m.counters) }
         m.counters -= n;
@@ -380,7 +382,7 @@ impl Game {
                         if m.counters < 0 { m.counters += n } else if m.counters > 0 { m.counters -= n.min(m.counters) } else { m.charge -= n.min(m.charge) }
                     }
                     g.draw(me, opt[k]);
-                    g.pl[me as usize].life -= opt[k];
+                    g.lose_life(me, opt[k]);
                 };
                 let k = self.ask_each(me, "Remove how many counters? You draw a card and lose 1 life for each", Some(c.src.card), opt.len(), |_, k| Pick::Text(opt[k].to_string()), go);
                 say!(self, "    removes {} counters", opt[k]);
@@ -415,7 +417,7 @@ impl Game {
                 let n = self.num(n, c);
                 let (of, title) = (self.open_players(me, false), self.titled(me, || format!("Which opponent loses {n} life?")));
                 let Some(q) = self.choose_player(me, &title, Some(c.src.card), &of, |g| g.drain_target(me, n)) else { return };
-                self.pl[q as usize].life -= n;
+                self.lose_life(q, n);
                 self.gain(me, n);
             }
             Fx::Fight { p, t } => {

@@ -176,7 +176,7 @@ impl Game {
     }
     pub(super) fn law_taps(&self, p: u8, types: u8) -> bool {
         let l = self.pl[p as usize].law;
-        l & OPP_TAPPED != 0 && types & (ARTIFACT | CREATURE) != 0 || l & OPP_LANDS_TAPPED != 0 && types & LAND != 0 && types & BASIC == 0
+        l & OPP_CREATURES_TAPPED != 0 && types & CREATURE != 0 || l & OPP_TAPPED != 0 && types & (ARTIFACT | CREATURE) != 0 || l & OPP_LANDS_TAPPED != 0 && types & LAND != 0 && types & BASIC == 0
     }
     /// To a player's graveyard, or into exile.
     pub(super) fn to_gy(&mut self, q: u8, card: CardId) {
@@ -601,7 +601,7 @@ impl Game {
                 let go = |g: &mut Game, k: usize| if k == 1 {
                     g.pay(me, cost, None, 0);
                     let mut n = 0;
-                    for q in g.opps(me) { g.pl[q as usize].life -= 1; n += 1 }
+                    for q in g.opps(me) { g.lose_life(q, 1); n += 1 }
                     g.gain(me, n);
                 };
                 let pays = self.choose_may(me, "Pay for extort? (each opponent loses 1 life, you gain as much)", Some(c.src.card), |s| s.depth < 3 && s.active == me && {

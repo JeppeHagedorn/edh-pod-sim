@@ -110,7 +110,7 @@ impl Game {
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
         if self.any.combat_times && m.p > 0 { p *= 1.0 + 0.6 * (self.combat_times(m.id, Some(m.owner)).max(self.combat_times(m.id, Some((m.owner + 1) % 4))) - 1) as f32 }
-        let mut v = p + 0.4 * tough + if m.blank { 0.0 } else { self.def(m.card).engine };
+        let mut v = p + 0.4 * tough + if m.blank { 0.0 } else { self.def(m.card).engine + if self.any.events { self.fed(i) } else { 0.0 } };
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
         if k & (HEXPROOF | SHROUD) != 0 { v += 0.8 }
@@ -159,6 +159,11 @@ impl Game {
     }
     /// The mana of the permanent at i: an Aura can have taken it.
     pub(crate) fn mana_at(&self, i: usize) -> i32 {
+        let n = self.mana_alone(i);
+        // --- staples
+        if self.any.pours && n > 0 { n + self.pours_at(i) } else { n }
+    }
+    fn mana_alone(&self, i: usize) -> i32 {
         let m = &self.bf[i];
         // --- xyris and ivy (Hall of Echoes: a land again after this turn)
         if m.echoing { return 1 }
@@ -228,7 +233,7 @@ impl Game {
         let d = self.def(self.bf[i].card);
         let mana = if d.types & LAND != 0 { 2.0 } else { 1.6 } * self.mana_at(i) as f32;
         if self.bf[i].moon { return mana }
-        mana + self.station_worth(i) + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { 1.0 } else { d.engine + self.loyalty(i) }
+        mana + self.station_worth(i) + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { 1.0 } else { d.engine + self.loyalty(i) + if self.any.events { self.fed(i) } else { 0.0 } }
     }
     fn loyalty(&self, i: usize) -> f32 {
         if self.bf[i].types & PLANESWALKER != 0 { 0.4 * self.bf[i].charge as f32 } else { 0.0 }
@@ -320,7 +325,7 @@ impl Game {
                 v += mv.iter().take(3).map(|&x| 0.5 + 0.15 * x as f32).sum::<f32>();
             }
             if d.types & LAND != 0 || m.echoing { lands += 1 } else { fetch += d.fetches as i32 }
-            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { if d.once { loose += 1; 0.0 } else { d.r.value.unwrap_or(1.0) } } else { d.engine + self.loyalty(i) };
+            v += if m.until.is_some() || m.moon { 0.0 } else if m.types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token { if d.once { loose += 1; 0.0 } else { d.r.value.unwrap_or(1.0) } } else { d.engine + self.loyalty(i) + if self.any.events { self.fed(i) } else { 0.0 } };
             if let Some(n) = d.r.toll.as_ref().filter(|_| !m.blank) {
                 // life lost at the next upkeep; deadly is as good as lost
                 let k = self.num(n, &self.ctx(p, self.view(i)));
@@ -417,6 +422,7 @@ impl Game {
         if self.any.bloom { v += self.bloom_value(p) }
         // --- staples
         if self.any.staples { v += self.staples_value(p) }
+        if self.any.events { v += self.events_value(p) }
         // --- end
         v
     }
@@ -764,6 +770,8 @@ impl Game {
     pub fn targetable_as(&self, i: usize, by: u8, src: Option<(u8, u8)>) -> bool { self.targetable_by(i, by, src, self.by_spell) }
     /// ... and as said, for a spell or an ability.
     pub(crate) fn targetable_by(&self, i: usize, by: u8, src: Option<(u8, u8)>, spell: bool) -> bool {
+        // --- staples
+        if self.any.events && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_blight > 0 && !self.bf.iter().any(|m| m.ctrl == by && m.types & CREATURE != 0) { return false }
         self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0))
             && (!self.any.birds || self.aim_tax_ok(i, by, spell)))
@@ -1128,6 +1136,8 @@ impl Game {
         opts.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         // --- blocks
         if let (true, Some(&c)) = (self.any.bloom && self.from_the_top(p), q.library.last()) { opts.push((From::Top, c)) }
+        // --- staples
+        if self.any.events { opts.extend((0..q.gy.len()).filter(|&k| self.dug_up(p, q.gy[k])).map(|k| (From::Gy(k), q.gy[k]))) }
         // one that returns a land as it enters has only itself while there is no other: for later
         if self.lands(p) == 0 { opts.retain(|(_, c)| !self.def(*c).r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::ReturnLand)))) }
         // a spell with a land on its back only while lands are short and there is no other
@@ -1179,6 +1189,8 @@ impl Game {
             if self.mana_of(d) > 1 { v += if lands >= 4 { 4.0 } else { -8.0 } }
             if q.fees { v += self.land_order(p, c) }
             if matches!(f, From::Exile(_)) { v += 10.0 }
+            // --- staples (what lies in the graveyard first: the hand keeps its lands)
+            if matches!(f, From::Gy(_)) { v += 2.5 }
             if d.r.refuge { v += 30.0 }
             if let Some(b) = bog.filter(|_| self.is_bog(c)) { v += if b > 0.5 { b.min(4.0) } else { -6.0 } }
             if self.deck(p).looper && d.types & BASIC != 0 { v += 6.0 }
@@ -1335,7 +1347,9 @@ impl Game {
                     // a token for one turn: rather at the last end step, so that it stays for this player's turn
                     Some(Fx::Mirror) => full || !self.end_step || self.opps(self.active).first() == Some(&p),
                     // a shield: for a fight, or in answer to removal
-                    Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(), _ => true };
+                    Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(),
+                    // --- staples (mana for nothing but what is cast right after it)
+                    Some(Fx::AddMix { .. }) => full || self.phase != Phase::Combat, _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
                 if a.combat && !(full && (a.sac || a.tap || a.cost.mv() > 0)) || !useful || (instant && a.sorcery) { continue }
                 // --- xyris and ivy
@@ -2084,8 +2098,10 @@ impl Game {
     /// A ritual that looks worth a little by itself (v), but whose mana then pays for nothing.
     fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
         if v <= EPS || self.depth > 0 { return false }
-        let Some((f, _)) = a.cast() else { return false };
-        if !self.from_card(p, f).is_some_and(|c| self.def(c).types & (INSTANT | SORCERY) != 0 && self.def(c).r.spell.iter().any(|f| matches!(f, Fx::AddMana { .. }))) { return false }
+        // --- staples (or an ability that makes mana without tapping: Vivi Ornitier)
+        let act = self.any.events && matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|x| matches!(x.fx.first(), Some(Fx::AddMix { .. }))));
+        let Some((f, _)) = a.cast().or(act.then_some((From::Top, 0))) else { return false };
+        if !act && !self.from_card(p, f).is_some_and(|c| self.def(c).types & (INSTANT | SORCERY) != 0 && self.def(c).r.spell.iter().any(|f| matches!(f, Fx::AddMana { .. }))) { return false }
         let mut g = self.probe();
         g.act(p, a);
         let more = g.pl[p as usize].pool.iter().sum::<i32>() - self.pl[p as usize].pool.iter().sum::<i32>();

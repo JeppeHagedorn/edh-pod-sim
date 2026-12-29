@@ -919,6 +919,14 @@ impl Game {
             Fx::Etch { .. } => "exile a card from your hand for its colours".into(),
             Fx::OnTop => "a card from a graveyard on top of its owner's library".into(),
             Fx::Peek => "look at a hand".into(),
+            Fx::Earthbend { n: k } => format!("a land becomes a creature with {} +1/+1 counters", n(k)),
+            Fx::Guise { kw, to } => format!("{} to {} until your next turn", boost(&Num::Lit(0), &Num::Lit(0), kw), sel_words(to)),
+            Fx::KeepKinds => "each opponent keeps one permanent of each type and sacrifices the rest".into(),
+            Fx::Forfeit { f } => format!("sacrifice it unless you sacrifice a {}", filter_words(f)),
+            Fx::Ping { n: k } => format!("{} damage to it", n(k)),
+            Fx::Harvest { .. } => "draw that many cards".into(),
+            Fx::Tide => "Islands make {U} more this turn".into(),
+            Fx::AddMix { n: k, .. } => format!("add {} mana", n(k)),
             // the mapping's own name: "UntapLands" is "untap lands"
             _ => format!("{f:?}").chars().take_while(|c| c.is_alphanumeric()).flat_map(|c| [' ', c.to_ascii_lowercase()].into_iter().skip(!c.is_uppercase() as usize)).collect::<String>().trim().into(),
         }
@@ -1154,7 +1162,7 @@ impl Game {
         let mut acts = vec![];
         if self.pl[p as usize].land_drops > 0 {
             let q = &self.pl[p as usize];
-            let from = (0..q.hand.len()).map(From::Hand).chain((0..q.exile.len()).map(From::Exile)).chain([From::Top]);
+            let from = (0..q.hand.len()).map(From::Hand).chain((0..q.exile.len()).map(From::Exile)).chain((0..if self.any.events { q.gy.len() } else { 0 }).map(From::Gy)).chain([From::Top]);
             let mut seen: Vec<CardId> = vec![];
             for f in from {
                 let Some(c) = self.from_card(p, f) else { continue };

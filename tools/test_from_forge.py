@@ -56,6 +56,9 @@ SCRIPTS = {
                        "Oracle:Kicker {2}\\nIf you control a commander, you may cast this spell without paying its mana cost.\\n3 damage to any target.",
     "Test Hush": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ CantBeCast | ValidCard$ Card.nonCreature | Condition$ PlayerTurn | Caster$ Opponent\nOracle:Your opponents can't cast noncreature spells during your turn.",
     "Test Limit": "ManaCost:1 W\nTypes:Enchantment\nS:Mode$ CantBeCast | ValidCard$ Card | Caster$ Opponent | NumLimitEachTurn$ 1\nOracle:Each opponent can't cast more than one spell each turn.",
+    "Test Echo": "ManaCost:2 B\nTypes:Enchantment\nS:Mode$ Panharmonicon | ValidMode$ ChangesZone,ChangesZoneAll | ValidCard$ Permanent.YouCtrl | ValidCause$ Creature | Origin$ Battlefield | Destination$ Graveyard | Description$ ...\nS:Mode$ Panharmonicon | ValidCard$ Bear.Other+YouCtrl | Description$ ...\nOracle:?",
+    "Test Echo Of Damage": "ManaCost:2 B\nTypes:Enchantment\nS:Mode$ Panharmonicon | ValidMode$ DamageDone | ValidCard$ Permanent.YouCtrl | ValidTarget$ Creature.YouCtrl | Description$ ...\nOracle:?",
+    "Test Ledger": "ManaCost:2 B\nTypes:Enchantment\nT:Mode$ LifeLost | ValidPlayer$ You | FirstTime$ True | TriggerZones$ Battlefield | Execute$ D | TriggerDescription$ ...\nSVar:D:DB$ Draw | NumCards$ X\nSVar:X:TriggerCount$LifeAmount\nR:Event$ GainLife | ActiveZones$ Battlefield | ValidPlayer$ You | ReplaceWith$ G | Description$ ...\nSVar:G:DB$ ReplaceEffect | VarName$ LifeGained | VarValue$ Y\nSVar:Y:ReplaceCount$LifeGained/Twice\nOracle:?",
     "Test Mire": "ManaCost:2 B\nTypes:Enchantment\nS:Mode$ Continuous | Affected$ Land | AddType$ Swamp\nOracle:Each land is a Swamp in addition to its other land types.",
     # refused: a parameter, an effect, a keyword that nobody has told the converter about; counters of other permanents
     "Test Unknown Word": "ManaCost:R\nTypes:Instant\nA:SP$ DealDamage | ValidTgts$ Any | NumDmg$ 3 | OnlyOnTuesdays$ True\nOracle:3 damage to any target.",
@@ -203,6 +206,12 @@ class Convert(unittest.TestCase):
         self.assertEqual(self.entry("Test Hush")["bans"], [{"mine": True, "f": "noncreature"}])
         self.refused("Test Limit", "static CantBeCast")
     def test_added_land_types(self): self.assertEqual(self.entry("Test Mire")["stat"], [{"f": "land", "sub": "Swamp"}])
+    def test_triggers_once_more(self):
+        self.assertEqual(self.entry("Test Echo")["twice"], [{"on": "die"}, {"f": "Bear other you"}])
+        self.refused("Test Echo Of Damage", "static Panharmonicon")
+    def test_life_lost_and_gained(self):
+        e = self.entry("Test Ledger")
+        self.assertEqual((e["trig"], e["gain_times"]), ([{"on": "lost_life", "if": "that_is_you and first_loss", "do": [{"do": "draw", "n": "amount"}]}], 2))
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

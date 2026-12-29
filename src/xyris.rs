@@ -213,7 +213,7 @@ impl Game {
     }
 
     // ---- creature types
-    fn kin(&self, a: &Perm, b: &Perm) -> bool {
+    pub(super) fn kin(&self, a: &Perm, b: &Perm) -> bool {
         if a.kw & CHANGELING != 0 || b.kw & CHANGELING != 0 { return a.types & b.types & CREATURE != 0 }
         if a.subs & b.subs & !self.db.other_types != 0 { return true }
         self.kinds_of(a).iter().any(|k| self.kinds_of(b).contains(k))

@@ -293,6 +293,10 @@ pub struct More {
     pub cheap: bool,
     /// "power<={#Goblin~you}": power (0), toughness (1) or mana value (2) is at most (or at least) a number that varies
     pub by: Vec<(u8, bool, Num)>,
+    /// "hued": it has the colour chosen for what asks
+    pub hued: bool,
+    /// "does:trigger"... (only for `Rules::fed`: `Db::does`)
+    pub does: Vec<String>,
 }
 /// "dragon you other nontoken", "creature power>=4", alternatives with " | ".
 impl F {
@@ -397,6 +401,7 @@ fn parse_f(s: &str) -> Result<F, String> {
             // --- staples
             "bigger" => f.more.get_or_insert_default().bigger = true,
             "cheap" => f.more.get_or_insert_default().cheap = true,
+            "hued" => f.more.get_or_insert_default().hued = true,
             // --- axonil
             "led_color" => f.led_color = true,
             _ => {
@@ -407,6 +412,7 @@ fn parse_f(s: &str) -> Result<F, String> {
                     continue;
                 }
                 if let Some(b) = non.and_then(color_bit) { f.more.get_or_insert_default().not_colors |= b; continue }
+                if let Some(x) = t.strip_prefix("does:") { f.more.get_or_insert_default().does.push(x.to_string()); continue }
                 if let Some(x) = t.strip_prefix("named:") { f.more.get_or_insert_default().named = x.replace('~', " "); continue }
                 if let Some(x) = t.strip_prefix("beside:{").and_then(|x| x.strip_suffix('}')) { f.more.get_or_insert_default().beside = Some(x.replace('~', " ").try_into()?); continue }
                 if let Some((l, x)) = t.split_once("={").and_then(|(l, x)| Some((l, x.strip_suffix('}')?))) {
@@ -629,6 +635,11 @@ pub enum Num {
     /// your turns so far, this one included / the most spells that one opponent has cast this turn
     MyTurns,
     OppCasts,
+    /// your devotion to a colour (0: white ...) / this turn: the most life that one opponent has lost, that any player has lost, that you have lost
+    Devotion(u8),
+    OppLost,
+    MostLost,
+    LifeLost,
     // --- end
 }
 impl Default for Num {
@@ -728,6 +739,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         "auras_on" => Num::AurasOn, "gear_on" => Num::GearOn, "bearer.counters" => Num::BearerCounters,
         // --- staples
         "my_turns" => Num::MyTurns, "opp_casts" => Num::OppCasts,
+        "devotion_white" => Num::Devotion(0), "devotion_green" => Num::Devotion(4), "opp_lost" => Num::OppLost, "most_lost" => Num::MostLost, "life_lost" => Num::LifeLost,
         // --- end
         _ => return Err(format!("unknown number '{s}'")),
     })
@@ -917,6 +929,14 @@ pub enum Cond {
     ACommander,
     /// (as it triggers only) it is that player's first noncreature spell this turn
     FirstNoncreature,
+    /// "it" has another name than your other creatures and the creature cards in your graveyard
+    NewName,
+    /// an opponent is the monarch / it is "that player"'s turn / (as it triggers only) the life just lost is the first this turn / (a card put into a
+    /// graveyard) it wasn't on the battlefield
+    OppMonarch,
+    TheirTurn,
+    FirstLoss,
+    FromElsewhere,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -997,6 +1017,7 @@ impl TryFrom<String> for Cond {
             "unpaid" => Cond::Unpaid,
             // --- staples
             "a_commander" => Cond::ACommander, "first_noncreature" => Cond::FirstNoncreature,
+            "new_name" => Cond::NewName, "opp_monarch" => Cond::OppMonarch, "their_turn" => Cond::TheirTurn, "first_loss" => Cond::FirstLoss, "from_elsewhere" => Cond::FromElsewhere,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -2105,6 +2126,22 @@ pub enum Fx {
     Peek,
     /// `fx` with a target opponent as "that player": for the pilot the one it minds least
     ToWeak { fx: Vec<Fx> },
+    /// target land you control becomes a 0/0 creature with haste that's still a land, with n +1/+1 counters; it returns tapped when it dies or is exiled
+    Earthbend { #[serde(default)] n: Num },
+    /// keywords until your next turn
+    Guise { kw: Kw, #[serde(default)] to: Sel },
+    /// each opponent chooses a permanent of each type that they control and sacrifices the rest
+    KeepKinds,
+    /// sacrifice the source unless you sacrifice a matching permanent
+    Forfeit { f: Filter },
+    /// n damage to what has just been dealt 1 damage (`Ev::Pinged`)
+    Ping { #[serde(default)] n: Num },
+    /// you may draw that many cards; only once each turn (it waits for more if more is sure to come)
+    Harvest { n: Num },
+    /// until end of turn an Island that is tapped for mana makes {U} more, whoever's it is
+    Tide,
+    /// n mana, each in one of these colours ("UR")
+    AddMix { n: Num, c: String },
     // --- end
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
@@ -2313,6 +2350,17 @@ pub enum Ev {
     // --- staples
     /// this land is tapped for mana
     TapMana,
+    /// a player (`that`) loses life, by damage and by paying too (`amount`)
+    LostLife,
+    /// a player (`that`) searches their library
+    Searched,
+    /// a permanent becomes tapped (`tapped`: this one)
+    AnyTapped,
+    /// one or more cards leave a graveyard (`that`: whose) / each card that does ("it")
+    CardsLeft,
+    CardLeft,
+    /// another source of its controller deals exactly 1 damage: "it" is the permanent (`amount`: its number), or "that player" was dealt it (`amount` 0)
+    Pinged,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -2552,6 +2600,30 @@ pub struct Growth {
     pub plus: i32,
     #[serde(default = "one")]
     pub times: i32,
+    // --- staples
+    /// counters of every kind, not only +1/+1 / `costs`: those of costs and of the rules too, and what goes to a player
+    #[serde(default)]
+    pub all: bool,
+    #[serde(default)]
+    pub costs: bool,
+    #[serde(rename = "if", default)]
+    pub cond: Option<Cond>,
+}
+/// Triggered abilities of matching permanents of yours that trigger once more.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Twice {
+    pub f: Filter,
+    /// only those that "attack"ing creatures ("attack_own": creatures of yours), "die"ing creatures or a "land" that enters cause
+    pub on: String,
+}
+/// Matching tokens created under your control: so many times as many, or (`name`) one of these more each time.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Mint {
+    pub f: Filter,
+    pub times: i32,
+    pub name: Option<String>,
 }
 /// What flashback costs besides mana.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -2763,6 +2835,8 @@ pub const STONY: u32 = 32;
 pub const PRIEST: u32 = 64;
 /// artifacts and creatures entering don't cause abilities to trigger
 pub const QUIET: u32 = 128;
+/// creatures of opponents enter tapped
+pub const OPP_CREATURES_TAPPED: u32 = 4096;
 /// artifacts and creatures enter tapped / nonbasic lands do / libraries are searched only four cards deep
 pub const OPP_TAPPED: u32 = 256;
 pub const OPP_LANDS_TAPPED: u32 = 512;
@@ -2777,7 +2851,7 @@ impl<'de> Deserialize<'de> for Laws {
             k |= match w {
                 "one_spell" => ONE_SPELL, "one_noncreature" => ONE_NONCREATURE, "caged" => CAGED, "jailed" => JAILED, "no_graveyard" => NO_GRAVEYARD,
                 "stony" => STONY, "priest" => PRIEST, "quiet" => QUIET, "opp_tapped" => OPP_TAPPED, "opp_lands_tapped" => OPP_LANDS_TAPPED,
-                "opp_top_four" => OPP_TOP_FOUR, "totem" => TOTEM, _ => return Err(serde::de::Error::custom(format!("unknown law '{w}'"))),
+                "opp_top_four" => OPP_TOP_FOUR, "opp_creatures_tapped" => OPP_CREATURES_TAPPED, "totem" => TOTEM, _ => return Err(serde::de::Error::custom(format!("unknown law '{w}'"))),
             }
         }
         Ok(Laws(k))
@@ -3372,6 +3446,42 @@ pub struct Rules {
     pub taps_for: Option<Filter>,
     /// matching permanents may be tapped for one mana of any colour, too, while this holds
     pub lend_any_if: Option<(Filter, Cond)>,
+    pub twice: Vec<Twice>,
+    pub mints: Vec<Mint>,
+    /// cards you draw except the first one of your own draw step / life you gain: so many times as many
+    pub draw_times: i32,
+    pub gain_times: i32,
+    /// in your turn opponents lose so many times as much life
+    pub lose_times: i32,
+    /// a card drawn from an empty library wins the game
+    pub wins_empty: bool,
+    /// each opponent draws no more than one card each turn
+    pub draw_cap: bool,
+    /// opponents' searches are yours: what they find is exiled, and you may play it
+    pub agent: bool,
+    /// lands you control enter untapped / your opponents skip extra turns
+    pub lands_ready: bool,
+    pub no_extra: bool,
+    /// matching permanents enter with a +1/+1 counter or haste
+    pub riot: Option<Filter>,
+    /// a card type is chosen as it enters: spells of that type cost so much less
+    pub less_type: i32,
+    /// matching spells you cast can't be countered
+    pub sure_f: Option<Filter>,
+    /// you may play lands from your graveyard
+    pub land_grave: bool,
+    /// each creature gets +1/+1 for each other one with which it shares a creature type
+    pub coats: bool,
+    /// ward: blight this many
+    pub ward_blight: i32,
+    /// `grant_ward` counts while this holds
+    pub ward_if: Option<Cond>,
+    /// whenever you tap a matching permanent for mana, one mana more: of this colour, of the chosen one if it made that ('H'), or of a type that it made ('=')
+    pub tap_more: Option<(Filter, char)>,
+    /// (a creature with flash) the pilot holds it for an opponent's "search" or "draw"
+    pub springs: String,
+    /// for the pilot: its worth is this for each card of the deck that matches, up to so much
+    pub fed: Option<(Filter, f32, f32)>,
     // --- end
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
@@ -3567,6 +3677,9 @@ pub struct Deck {
     pub duel: bool,
     /// its commander is Shigeki: it looks for the loop (src/shigeki.rs)
     pub looper: bool,
+    // --- staples
+    /// by card: what `Rules::fed` makes of it in this deck (empty: no such card)
+    pub fed: Vec<f32>,
 }
 impl Deck {
     /// Is this card a commander of the deck?
@@ -3654,8 +3767,9 @@ pub const TAPS_FOR: u16 = 1 << 10;
 pub const NO_FREE: u16 = 1 << 11;
 pub const LENDS_IF: u16 = 1 << 12;
 pub const HUSHES: u16 = 1 << 13;
+pub const TWICE: u16 = 1 << 14;
 fn rare(r: &Rules) -> u16 {
-    [(CANT_LOSE, r.cant_lose), (KEEP_RED, r.keep_red), (MANA_GRANT, r.mana_grant.is_some()), (EXTRA_C, r.extra_c), (MANA_LEND, r.mana_lend.is_some()), (ENTERS, r.enter_double.is_some() || r.enter_mute),
+    [(TWICE, !r.twice.is_empty()), (CANT_LOSE, r.cant_lose), (KEEP_RED, r.keep_red), (MANA_GRANT, r.mana_grant.is_some()), (EXTRA_C, r.extra_c), (MANA_LEND, r.mana_lend.is_some()), (ENTERS, r.enter_double.is_some() || r.enter_mute),
      (ATTACK_TAX, r.attack_tax != 0), (CAST_TOP, r.cast_top.is_some()), (ECHO, r.echo),
      (BANS, !r.bans.is_empty()), (TAPS_FOR, r.taps_for.is_some()), (NO_FREE, r.no_free), (LENDS_IF, r.lend_any_if.is_some()),
      (HUSHES, r.act.iter().any(|a| a.fx.iter().any(|f| matches!(f, Fx::Forbid { .. } | Fx::NextSure))))].iter().filter(|x| x.1).fold(0, |a, x| a | x.0)
@@ -3757,6 +3871,15 @@ pub struct Any {
     /// one of the rules of src/staples.rs / something gives lands other types
     pub staples: bool,
     pub soils: bool,
+    /// something watches or changes how players lose life / draw cards / create tokens / search / tap permanents for mana; cards that leave a graveyard; one of
+    /// the other rules of src/staples.rs
+    pub bleeds: bool,
+    pub draws: bool,
+    pub mints: bool,
+    pub seeks: bool,
+    pub pours: bool,
+    pub exhumes: bool,
+    pub events: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -3827,6 +3950,13 @@ impl std::ops::BitOrAssign for Any {
         // --- staples
         self.staples |= o.staples;
         self.soils |= o.soils;
+        self.bleeds |= o.bleeds;
+        self.draws |= o.draws;
+        self.mints |= o.mints;
+        self.seeks |= o.seeks;
+        self.pours |= o.pours;
+        self.exhumes |= o.exhumes;
+        self.events |= o.events;
     }
 }
 impl Any {
@@ -3865,16 +3995,19 @@ impl Any {
             // --- hermes
             mirror: matches!(c.r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::AllBecome])),
             // --- blocks
-            past: c.asks.0, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty(), grows: !c.r.growth.is_empty() || c.r.token_times > 1 || c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
+            past: c.asks.0, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty(), grows: !c.r.growth.is_empty() || !c.r.mints.is_empty() || c.r.token_times > 1 || c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
             bloom: c.blooms, golds: c.golden, kids: c.r.lend_kid.is_some(), wounds: c.r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WoundDraw))), nexus: c.r.nexus, others: c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
             loans: !c.r.lend.is_empty() || c.r.lend_kept.is_some() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
-            taps: c.r.trig.iter().any(|t| t.on == Ev::Tapped), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
+            taps: c.r.trig.iter().any(|t| matches!(t.on, Ev::Tapped | Ev::AnyTapped)), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
             // --- axonil
             burn: burns(c), modified: c.r.asks_modified,
             // --- xyris and ivy
             ivy: ivy(c),
             // --- staples
             staples: staples(c), soils: soils(c),
+            bleeds: c.r.lose_times > 1 || c.r.trig.iter().any(|t| t.on == Ev::LostLife), draws: c.r.draw_times > 1 || c.r.wins_empty || c.r.draw_cap, mints: !c.r.mints.is_empty(),
+            seeks: c.r.agent || c.r.trig.iter().any(|t| t.on == Ev::Searched), pours: c.r.tap_more.is_some() || c.r.spell.iter().any(|f| matches!(f, Fx::Tide)),
+            exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), events: events(c),
         }
     }
 }
@@ -3887,6 +4020,12 @@ fn staples(c: &Card) -> bool {
     c.odd || !r.bans.is_empty() || r.guard || r.banishes || r.no_free || r.pitch_in.is_some() || r.luck || r.taps_for.is_some() || r.lend_any_if.is_some() || soils(c)
         || r.trig.iter().any(|t| t.on == Ev::TapMana) || matches!(r.other, Some(Other { cond: Some(Cond::ACommander), .. })) || counters && r.spell.iter().any(|f| matches!(f, Fx::Owe { .. }))
         || effects(r).into_iter().any(own)
+}
+/// One of the rules of src/staples.rs that has to be looked for.
+fn events(c: &Card) -> bool {
+    let r = &c.r;
+    r.agent || r.lands_ready || r.no_extra || r.riot.is_some() || r.less_type > 0 || r.sure_f.is_some() || r.land_grave || r.coats || r.ward_blight > 0 || r.ward_if.is_some() || !r.springs.is_empty() || r.fed.is_some()
+        || r.growth.iter().any(|g| g.all) || r.trig.iter().any(|t| matches!(t.on, Ev::Pinged)) || effects(r).into_iter().flatten().any(|f| matches!(f, Fx::Earthbend { .. } | Fx::Harvest { .. } | Fx::Reborn { .. } | Fx::AddMix { .. }))
 }
 /// It gives lands a basic land type (Island and Forest had their rules before).
 fn soils(c: &Card) -> bool {
@@ -4155,7 +4294,7 @@ impl Db {
                 let r = &db.cards[c as usize].r;
                 r.trig.iter().map(|t| &t.fx).chain(r.act.iter().map(|a| &a.fx)).chain([&r.spell]).any(returns)
             }).count();
-            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, mirror: cards.iter().copied().find(|&c| d.stash > 0 && Any::of(&db.cards[c as usize]).mirror), spare_blockers: d.spare_blockers, duel: d.duel, looper: db.cards[commander as usize].r.free_commander, slug, commander, partner, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, mirror: cards.iter().copied().find(|&c| d.stash > 0 && Any::of(&db.cards[c as usize]).mirror), spare_blockers: d.spare_blockers, duel: d.duel, looper: db.cards[commander as usize].r.free_commander, fed: vec![], slug, commander, partner, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let mut nowhere = vec![true; db.cards.len()];
         for k in 0..db.decks.len() {
@@ -4173,6 +4312,8 @@ impl Db {
             // (what a token of its own asks for is its own business, too)
             for h in came.iter().filter(|x| x.0 == k).filter_map(|x| db.index.get(&x.1)) { any |= Any::of(&db.cards[*h as usize]); nowhere[*h as usize] = false }
             db.decks[k].any = any;
+            // --- staples
+            if any.events { let v = db.fed_by(k); db.decks[k].fed = v }
         }
         // (a spell among the tokens is the other half of some deck's card, which may not be loaded)
         for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1 && x.0.types & PERMANENT != 0) { db.any |= Any::of(c) }
@@ -4196,6 +4337,37 @@ impl Db {
         db.sub_types = SUBS.with_borrow_mut(std::mem::take);
         debug_assert!(db.sub_types.len() <= 128, "a type that was first asked for after the cards were read: {:?}", &db.sub_types[128..]);
         Ok(db)
+    }
+    // --- staples
+    /// What the permanents that do nothing by themselves are worth in deck k: by how many of its cards they work with. The commander, always at hand, counts for eight.
+    fn fed_by(&self, k: usize) -> Vec<f32> {
+        let d = &self.decks[k];
+        let count = |f: &Filter| {
+            let view = |c: CardId| { let x = &self.cards[c as usize]; crate::game::View { id: 0, card: c, ctrl: 0, types: x.types, subs: x.subs, kw: x.kw, colors: x.colors, p: x.p, t: x.t, mv: x.mv, token: false, tapped: false, attacking: false, attacked: false, counters: 0, charge: 0, commander: d.leads(c), from_hand: false, has_x: x.cost.x > 0, pairs: 0, legendary: x.legendary, noted: None, whence: None } };
+            let ok = |c: CardId| f.0.iter().any(|f| crate::game::matches_one(f, &view(c), 0, u32::MAX, d.tribe) && f.more.as_ref().is_none_or(|m| m.does.is_empty() || m.does.iter().any(|w| self.does(c, w))));
+            d.cards.iter().filter(|&&c| ok(c)).count() as f32 + 8.0 * d.both().filter(|&c| ok(c)).count() as f32
+        };
+        self.cards.iter().map(|c| c.r.fed.as_ref().map_or(0.0, |(f, each, most)| (each * count(f)).min(*most))).collect()
+    }
+    /// Does the card do this ("does:draw"...)?
+    fn does(&self, c: CardId, w: &str) -> bool {
+        let c = &self.cards[c as usize];
+        let has = |w: &str| format!("{:?}", effects(&c.r)).contains(w);
+        match w {
+            "trigger" => !c.r.trig.is_empty(),
+            "enter" => c.r.trig.iter().any(|t| matches!(t.on, Ev::Enter | Ev::EnterSelf)),
+            "land" => c.r.trig.iter().any(|t| t.on == Ev::Enter && t.f.0.iter().any(|f| f.types & LAND != 0)),
+            "die" => c.r.trig.iter().any(|t| matches!(t.on, Ev::Die | Ev::DieSelf | Ev::Grave | Ev::GraveSelf)),
+            "attack" => c.r.trig.iter().any(|t| matches!(t.on, Ev::Attack | Ev::AttackSelf | Ev::AttackGroup | Ev::AttackPlayer | Ev::AttackWith)),
+            "draw" => has("Draw") || !c.r.trig.is_empty() && has("Connive"),
+            "gain" => has("Life {") || has("Drain") || c.kw & LIFELINK != 0,
+            "counters" => has("Counters {") || has("Amass") || has("Charge {") || c.r.counters.is_some() || c.r.charges.is_some() || c.r.loyalty > 0 || c.r.enter_with.is_some() || has("Proliferate"),
+            "token" => has("Token {") || has("CopyOf") || has("Amass"),
+            "treasure" => has("\"Treasure\""),
+            "bleed" => has("LoseLife") || has("Drain") || has("Damage {"),
+            "mana" => !c.r.mana.is_empty(),
+            _ => false,
+        }
     }
     /// What the engine can't read in a library of cards from elsewhere (tools/library.py): (name, why).
     pub fn check(maps: &[(String, String)], with: &str) -> Result<Vec<(String, String)>, String> {
@@ -4357,6 +4529,7 @@ fn lacks(r: &Rules, has: &dyn Fn(&str) -> bool) -> Option<String> {
     let faces = r.back.iter().chain(&r.omen).cloned().chain(two(&r.disturb)).chain(two(&r.adventure_half)).chain(two(&r.morph));
     for n in faces { if !has(&n) { return Some(format!("no other face '{n}'")) } }
     for n in r.token_with.iter().chain(r.swaps.iter().flat_map(|x| [&x.0, &x.1])) { if !has(n) { return Some(format!("no token '{n}'")) } }
+    for n in r.mints.iter().filter_map(|m| m.name.as_ref()) { if !has(n) { return Some(format!("no token '{n}'")) } }
     for l in &r.lend { if let Some(e) = lent_rules(l).map_or_else(Some, |r| lacks(&r, has)) { return Some(e) } }
     check_names(has, "", effects(r)).err().map(|e| e.trim_start_matches(": ").to_string())
 }

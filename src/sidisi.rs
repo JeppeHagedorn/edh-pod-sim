@@ -499,7 +499,7 @@ impl Game {
                     if let Some(i) = g.idx(id) { g.bf[i].finality = true }
                 };
                 let go = |g: &mut Game, k: usize| {
-                    if k == 1 { say!(g, "    {} pays {life} life", g.name(q)); g.pl[q as usize].life -= life }
+                    if k == 1 { say!(g, "    {} pays {life} life", g.name(q)); g.lose_life(q, *life) }
                     if (k == 1) == (q == me) { back(g) }
                 };
                 let show = |_: &Game, k: usize| Pick::Text(if k == 1 { format!("Pay {life} life") } else { "Don't pay".into() });

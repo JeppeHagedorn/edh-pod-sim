@@ -199,7 +199,7 @@ impl Game {
             }
             Fx::HalveLife { who } => for q in self.players(who, c) {
                 let n = (self.pl[q as usize].life + 1).max(0) / 2;
-                self.pl[q as usize].life -= n;
+                self.lose_life(q, n);
                 say!(self, "    {} loses {n} life ({})", self.name(q), self.pl[q as usize].life);
             },
             Fx::Donate { f, itself, may, counters, tap, goad, bind } => {
@@ -400,7 +400,7 @@ impl Game {
                 if pair >> c.that & 1 == 0 { return }
                 for q in 0..self.pl.len() as u8 {
                     if q == c.that || pair >> q & 1 == 0 || !self.pl[q as usize].alive { continue }
-                    self.pl[q as usize].life -= c.n;
+                    self.lose_life(q, c.n);
                     say!(self, "    {} loses {} life ({})", self.name(q), c.n, self.pl[q as usize].life);
                 }
             }

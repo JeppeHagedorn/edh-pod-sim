@@ -77,7 +77,7 @@ impl Game {
             let short = self.pl[p as usize].hand.len() < r.discard_cost as usize;
             let life = r.or_life > 0 && (short || self.pl[p as usize].life > r.or_life
                 && self.ask_by(p, "Pay life or discard?", Some(card), 2, |_, k| Pick::Text(if k == 0 { format!("Pay {} life", r.or_life) } else { "Discard".into() }), |g| !g.rather_life(p, r.or_life) as usize) == 0);
-            if life { self.pl[p as usize].life -= r.or_life } else { for _ in 0..r.discard_cost { self.discard_worst(p); } }
+            if life { self.lose_life(p, r.or_life) } else { for _ in 0..r.discard_cost { self.discard_worst(p); } }
         }
         if let (1, Some(k)) = (x, &r.kicker) {
             let v = self.card_view(card, p);
@@ -486,7 +486,7 @@ impl Game {
             Fx::DiscardOrBleed { n, times } => for _ in 0..*times {
                 for q in self.opps(me) {
                     let hand = !self.pl[q as usize].hand.is_empty();
-                    if hand && self.choose_may(q, &format!("Discard a card? (else you lose {n} life)"), Some(c.src.card), |g| if g.depth > 0 { let l = g.pl[q as usize].life; l <= *n || crate::pilot::life_value(l) - crate::pilot::life_value(l - n) >= Game::blind_loss(1, g.pl[q as usize].hand.len()) } else { !g.rather_life(q, *n) }) { self.discard(q, 1); } else { self.pl[q as usize].life -= n }
+                    if hand && self.choose_may(q, &format!("Discard a card? (else you lose {n} life)"), Some(c.src.card), |g| if g.depth > 0 { let l = g.pl[q as usize].life; l <= *n || crate::pilot::life_value(l) - crate::pilot::life_value(l - n) >= Game::blind_loss(1, g.pl[q as usize].hand.len()) } else { !g.rather_life(q, *n) }) { self.discard(q, 1); } else { self.lose_life(q, *n) }
                 }
             },
             Fx::SyphonHands => {

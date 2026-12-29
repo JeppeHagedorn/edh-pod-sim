@@ -1,8 +1,9 @@
-"""What src/staples.rs opens for cards of Forge: another cost instead of the mana cost, bans on casting, added basic land types. A part of
+"""What src/staples.rs opens for cards of Forge: another cost instead of the mana cost, bans on casting, added basic land types, triggers that happen once more,
+life lost and gained, cards drawn, searches. A part of
 tools/from_forge.py (class Converter), asked before the others."""
 import re
 
-from from_forge import Refuse, braces, join
+from from_forge import P, Refuse, braces, join
 
 LAND_TYPES = ("Plains", "Island", "Swamp", "Mountain", "Forest")
 WORDS = {"white", "blue", "black", "red", "green"}
@@ -71,4 +72,57 @@ class Staples:
             self.e["value"] = 2.0 if len(types) > 1 else 0.5
             self.stats += [{"f": f, "sub": x} for x in types]
             return
+        # (and lands from the graveyard)
+        if p.get("Affected") in ("Land.YouOwn", "Land.YouCtrl") and p.get("AffectedZone") == "Graveyard" and p.get("MayPlay") == "True" and set(p) <= {"Mode", "Affected", "AffectedZone", "MayPlay", "Description"}:
+            self.one("land_grave", True); self.e.setdefault("value", 2.5)
+            return
         return super().s_Continuous(p)
+
+    # ---- triggers that happen once more
+    def s_Panharmonicon(self, p):
+        no = Refuse("static Panharmonicon", p.line)
+        mode, v, cause, to, out = p.take("ValidMode"), p.take("ValidCard"), p.take("ValidCause"), p.take("Destination"), p.take("Origin")
+        t = {}
+        if not mode and not cause and v and not re.search(r"Self|Equip|Attached|Enchanted|Battle\b", v): t["f"] = self.all(self.filt(v))
+        elif v != "Permanent.YouCtrl": raise no
+        elif mode == "ChangesZone,ChangesZoneAll" and (cause, out, to) == ("Creature", "Battlefield", "Graveyard"): t["on"] = "die"
+        elif mode == "ChangesZone,ChangesZoneAll" and (cause, out, to) == ("Land", None, "Battlefield"): t["on"] = "land"
+        elif mode == "Attacks,AttackersDeclared,AttackersDeclaredOneTarget" and cause in ("Creature", "Creature.YouCtrl") and not to and not out: t["on"] = "attack" if cause == "Creature" else "attack_own"
+        else: raise no
+        p.done("static Panharmonicon")
+        self.e.setdefault("twice", []).append(t)
+        self.e.setdefault("value", 3.0)
+
+    # ---- life lost
+    def t_LifeLost(self, p):
+        c = {"You": ["that_is_you"], "Opponent": [], "Opponent.Active": ["their_turn"], "Player": []}.get(who := p.take("ValidPlayer"))
+        if c is None: raise Refuse("trigger LifeLost", p.line)
+        # ("gain or lose life", once each turn: two triggers here, one on the card)
+        if p.get("Secondary") and p.get("ActivationLimit"): raise Refuse("trigger LifeLost", p.line)
+        if p.take("FirstTime"): c.append("first_loss")
+        return [{"on": "lost_life", **({"f": "opp"} if who.startswith("Opponent") else {}), **({"if": " and ".join(c)} if c else {})}]
+
+    # ---- searches
+    def t_SearchedLibrary(self, p):
+        if p.take("ValidPlayer") not in ("Player.Opponent", "Opponent") or p.take("SearchOwnLibrary") != "True": raise Refuse("trigger SearchedLibrary", p.line)
+        return [{"on": "searched", "f": "opp"}]
+
+    # ---- replacements
+    def r_GainLife(self, p):
+        w = P(self.svars.get(p.get("ReplaceWith") or "", ""))
+        m = re.fullmatch(r"ReplaceCount\$LifeGained/(Twice|Plus\.(\d+))", self.svars.get(w.get("VarValue") or "", ""))
+        if p.get("ValidPlayer") != "You" or "CheckSVar" in p or not m or w.get("DB") != "ReplaceEffect" or w.get("VarName") != "LifeGained" or set(p) - {"Event", "ActiveZones", "ValidPlayer", "ReplaceWith", "AILogic", "Description"}: return False
+        self.one("life_bonus", int(m[2])) if m[2] else self.one("gain_times", 2)
+        return True
+    def r_Draw(self, p):
+        w = P(self.svars.get(p.get("ReplaceWith") or "", ""))
+        if p.get("ValidPlayer") != "You": return False
+        if p.get("NotFirstCardInDrawStep") == "True" and w.get("DB") == "Draw" and w.get("NumCards") == "2" and w.get("Defined") in ("You", None) and "SubAbility" not in w and not set(p) - {"Event", "ActiveZones", "ValidPlayer", "ReplaceWith", "NotFirstCardInDrawStep", "Description"}:
+            self.one("draw_times", 2); return True
+        if (p.get("IsPresent"), p.get("PresentZone"), p.get("PresentCompare")) == ("Card.YouOwn", "Library", "EQ0") and w.get("DB") == "WinsGame" and not set(p) - {"Event", "ActiveZones", "ValidPlayer", "ReplaceWith", "IsPresent", "PresentZone", "PresentCompare", "Description"}:
+            self.one("wins_empty", True); return True
+        return False
+    def r_BeginTurn(self, p):
+        if p.get("ValidPlayer") != "Opponent" or p.get("ExtraTurn") != "True" or p.get("Skip") != "True" or set(p) - {"Event", "ActiveZones", "ValidPlayer", "ExtraTurn", "Skip", "Description"}: return False
+        self.one("no_extra", True)
+        return True

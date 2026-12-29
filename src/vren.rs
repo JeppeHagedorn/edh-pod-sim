@@ -538,6 +538,7 @@ impl Game {
     /// p's spells of this kind can't be countered (Benevolent Geist).
     pub(super) fn kept_safe(&self, p: u8, card: CardId) -> bool {
         self.any.vren && self.def(card).types & CREATURE == 0 && self.has(p, |r| r.sure_noncreature)
+            || self.any.events && self.has(p, |r| r.sure_f.as_ref().is_some_and(|f| self.fits(f, &self.card_view(card, p), p, 0)))
     }
     /// Perplex: does p discard their hand so that the spell on the stack isn't countered?
     pub(super) fn hand_for_it(&mut self, p: u8, by: CardId) -> bool {
@@ -799,7 +800,7 @@ impl Game {
                 let p = c.it.ctrl;
                 if !self.pl[p as usize].alive || self.pl[p as usize].life < 1 { return }
                 if !self.choose_may(p, "Pay 1 life to draw a card?", about, |g| g.pl[p as usize].life > 2 && g.pl[p as usize].library.len() > 3) { return }
-                self.pl[p as usize].life -= 1;
+                self.lose_life(p, 1);
                 say!(self, "    {} pays 1 life and draws a card", self.name(p));
                 self.draw(p, 1);
             }
@@ -944,7 +945,7 @@ impl Game {
         self.go_together(&gone, How::Sacrifice, true);
         for q in spared {
             say!(self, "    {} loses 2 life, {} draws a card", self.name(q), self.name(me));
-            self.pl[q as usize].life -= 2;
+            self.lose_life(q, 2);
             self.draw(me, 1);
         }
     }

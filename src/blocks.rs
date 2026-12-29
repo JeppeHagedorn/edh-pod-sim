@@ -70,6 +70,7 @@ impl Game {
             && (!k.theirs || self.now.is_some_and(|n| n.3 == v.ctrl)) && (!k.notit || self.now.is_none_or(|n| n.2.id != v.id))
             && k.base.is_none_or(|b| { let s = at(v.id).map_or([v.p, v.t], |m| [m.base[0] + m.tset[0], m.base[1] + m.tset[1]]); (b[0].0..=b[0].1).contains(&s[0]) && (b[1].0..=b[1].1).contains(&s[1]) })
             // --- staples
+            && (!k.hued || at(me_id).is_some_and(|m| m.chosen & v.colors != 0))
             && (!k.bigger || at(v.id).is_some_and(|m| m.p > m.base[0] + m.tset[0])) && (!k.cheap || self.costs_little(v.card))
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             && k.by.iter().all(|(what, most, n)| {
@@ -128,9 +129,10 @@ impl Game {
             self.fits(g, &self.view(j), m.ctrl, by)
         }))
     }
-    /// How much damage is dealt after what replaces it.
-    pub(super) fn harmed(&self, n: i32, src: &View, i: Option<usize>, q: u8, combat: bool) -> i32 {
-        let mut n = n;
+    /// How much damage is dealt after what replaces it, and how much is added once everything else has been counted. Whoever is dealt it, or controls what is, puts
+    /// that in order (616.1): first what makes it less, then what multiplies it, and last what adds to it.
+    pub(super) fn harmed(&self, n: i32, src: &View, i: Option<usize>, q: u8, combat: bool) -> (i32, i32) {
+        let (mut n, mut less, mut times, mut more, mut most) = (n, 0, 1, 0, i32::MAX);
         for m in self.bf.iter().filter(|m| !m.blank) {
             for h in &self.def(m.card).r.damage {
                 if h.combat.is_some_and(|c| c != combat) || n <= 0 { continue }
@@ -140,16 +142,20 @@ impl Game {
                 };
                 if !hits || h.by.as_ref().is_some_and(|f| !self.fits(f, src, m.ctrl, m.id)) { continue }
                 if h.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(m.ctrl, self.view(self.idx(m.id).unwrap())))) { continue }
-                n = n * h.times + h.plus;
-                if let Some(k) = h.most { n = n.min(k) }
+                times *= h.times;
+                if h.plus < 0 { less += h.plus } else { more += h.plus }
+                if let Some(k) = h.most { most = most.min(k) }
             }
         }
-        n
+        n = (n + less).max(0) * times;
+        if n == 0 { more = 0 }
+        if most < i32::MAX { (n, more) = ((n + more).min(most), 0) }
+        (n, more)
     }
     /// n +1/+1 counters are put on the permanent at i: how many it gets.
     pub(super) fn grown(&self, i: usize, n: i32) -> i32 {
         if n <= 0 { return n }
-        let of = || self.bf.iter().filter(|m| m.ctrl == self.bf[i].ctrl && !m.blank).flat_map(|m| self.def(m.card).r.growth.iter().filter(move |g| self.fits_at(&g.f, i, m.ctrl, m.id)));
+        let of = || self.bf.iter().filter(|m| m.ctrl == self.bf[i].ctrl && !m.blank).flat_map(|m| self.def(m.card).r.growth.iter().filter(move |g| self.fits_at(&g.f, i, m.ctrl, m.id) && self.grows_now(g, m)));
         // (their controller chooses the order: first what adds)
         let sum = n + of().map(|g| g.plus).sum::<i32>();
         of().map(|g| g.times).fold(sum, |a, b| a.saturating_mul(b).min(HUGE))
@@ -158,6 +164,8 @@ impl Game {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn enter_more(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>) -> u32 {
         let k: i32 = self.bf.iter().filter(|m| m.ctrl == ctrl && !m.blank).map(|m| self.def(m.card).r.token_times.max(1)).fold(1, |a, b| (a * b).min(16));
+        // --- staples (what comes with it)
+        let k = if self.any.mints { self.mint(card, ctrl, tapped, k) } else { k };
         if self.any.bloom_tokens() { return self.enter_with_more(card, owner, ctrl, x, tapped, haste, attacking, k) }
         let (copy, pt) = (self.token_copy, self.token_pt);
         let first = self.enter_as(card, owner, ctrl, x, tapped, haste, attacking, false);
@@ -175,7 +183,10 @@ impl Game {
         let of: Vec<usize> = (0..5).filter(|&c| !not.contains(COLORS[c])).collect();
         let have = self.def(card).r.mana.iter().fold(0, |k, a| k | mask_of(&a.c)) & 31;
         let k = self.ask_by(p, "Choose a colour", Some(card), of.len(), |_, k| Pick::Text(["White", "Blue", "Black", "Red", "Green"][of[k]].into()), |g| {
-            let v = |k: usize| g.color_gain(p, 1 << of[k] | have) + (g.deck(p).colors >> of[k] & 1) as f32;
+            // --- staples (Caged Sun: the colour of most creatures and lands)
+            let sun = g.def(card).r.tap_more.is_some();
+            let much = |c: usize| g.deck(p).cards.iter().filter(|&&x| { let d = g.def(x); d.types & CREATURE != 0 && d.colors >> c & 1 == 1 || d.types & LAND != 0 && d.r.mana.iter().any(|a| mask_of(&a.c) >> c & 1 == 1) }).count() as f32;
+            let v = |k: usize| g.color_gain(p, 1 << of[k] | have) + (g.deck(p).colors >> of[k] & 1) as f32 + if sun { much(of[k]) } else { 0.0 };
             (0..of.len()).max_by(|&a, &b| v(a).total_cmp(&v(b)).then(b.cmp(&a))).unwrap_or(0)
         });
         if let Some(i) = self.idx(id) { self.bf[i].chosen = 1 << of[k] }
@@ -185,13 +196,13 @@ impl Game {
         for i in 0..self.bf.len() {
             if self.bf[i].tapped == self.bf[i].was_tapped { continue }
             self.bf[i].was_tapped = self.bf[i].tapped;
-            if self.bf[i].tapped { let v = self.view(i); self.emit(Ev::Tapped, v, v.ctrl) }
+            if self.bf[i].tapped { let v = self.view(i); self.emit(Ev::Tapped, v, v.ctrl); self.emit(Ev::AnyTapped, v, v.ctrl) }
         }
     }
     /// A card was put into q's graveyard.
     pub(super) fn buried(&mut self, q: u8, card: CardId) {
         let v = self.card_view(card, q);
-        self.emit(Ev::Buried, v, q);
+        self.emit_n(Ev::Buried, v, q, self.falling.is_some() as i32);
     }
 
     // ---- triggers and spells of others
@@ -227,7 +238,7 @@ impl Game {
                         if t.on != ev || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
                         let c = Ctx { it, that, n, ..self.ctx(ctrl, src) };
                         if t.cond.as_ref().is_some_and(|x| !self.cond(x, &c)) { continue }
-                        self.queue.push(Pending { src, ctrl, idx: k as u8, it, that, n, x: 0 });
+                        for _ in 0..1 + self.again_by(ev, &it, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it, that, n, x: 0 }) }
                     }
                 }
             }
@@ -298,7 +309,7 @@ impl Game {
                     for (k, t) in self.def(card).r.trig.iter().enumerate().filter(|(_, t)| t.on == ev) {
                         let Some(&it) = of.iter().find(|v| self.fits(&t.f, v, ctrl, id)) else { continue };
                         if t.cond.as_ref().is_some_and(|x| !self.cond(x, &Ctx { it, that, n, ..self.ctx(ctrl, src) })) { continue }
-                        self.queue.push(Pending { src, ctrl, idx: k as u8, it, that, n, x: 0 });
+                        for _ in 0..1 + self.again_by(ev, &it, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it, that, n, x: 0 }) }
                     }
                 }
             }
@@ -350,7 +361,7 @@ impl Game {
         q.life > k.life && q.hand.len() as i32 >= k.discard && k.sac.as_ref().is_none_or(|f| self.fodder(p, f, 0).len() as i32 >= self.num(&f.n, &self.ctx(p, self.card_view(card, p))))
     }
     pub(super) fn pay_price(&mut self, p: u8, k: &'static Price, card: CardId) {
-        self.pl[p as usize].life -= k.life;
+        self.lose_life(p, k.life);
         for _ in 0..k.discard { self.discard_worst(p); }
         if let Some(f) = &k.sac {
             let n = self.num(&f.n, &self.ctx(p, self.card_view(card, p))).max(0) as usize;
@@ -488,7 +499,7 @@ impl Game {
                 c.n = n;
                 if let Some((_, fx)) = of.iter().rev().find(|x| x.0 <= n) { self.run(fx, c) }
             }
-            Fx::Experience { n } => { let n = self.num(n, c); self.pl[me as usize].experience += n }
+            Fx::Experience { n } => { let n = self.num(n, c); self.pl[me as usize].experience += n * self.swells(me) }
             Fx::Sight { n, f, take, to, tapped, rest, attacking } => {
                 let n = self.num(n, c);
                 let mut seen: Vec<CardId> = (0..n).filter_map(|_| self.pop_top(me)).collect();

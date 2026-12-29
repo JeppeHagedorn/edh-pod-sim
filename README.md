@@ -170,6 +170,18 @@ Cards that many decks play are in `data/cards/common.json`, whether one of the d
 {"do": "forbid", "f": "noncreature"}                         opponents can't cast these this turn
 ```
 
+What replaces an event, what watches it, and triggers that happen once more (the second half of the same file):
+```json
+"twice": [{"f": "creature legendary you"}, {"on": "die"}]    triggered abilities of these permanents happen once more; `on`: only those that "attack"ing or "die"ing creatures or a "land" that enters cause
+{"on": "lost_life", "f": "opp", "do": [...]}                 a player loses life, by damage and by paying too ("amount"); also "searched", "any_tapped", "cards_left" and "card_left" (a graveyard), "pinged" (exactly 1 damage)
+"draw_times": 2, "gain_times": 2, "lose_times": 2            so many times as much; `draw_cap`: opponents draw one card each turn, `wins_empty`: an empty library wins
+"mints": [{"f": "creature", "times": 3}, {"name": "Food"}]   these tokens three times; one Food more with all that is created together
+"growth": [{"f": "you", "times": 2, "all": true}]            counters of every kind; `costs`: those of costs and of the rules as well
+"tap_more": ["creature you", "G"]                            one mana more for tapping these ("=": of a type it made, "H": of the chosen colour, if it made that)
+"fed": ["creature does:trigger", 0.4, 6]                     for the pilot: worth 0.4 for each such card of the deck, up to 6 (`Db::does`)
+"springs": "search"                                          a creature with flash that waits for an opponent's search (or "draw")
+```
+
 ### Entries from Forge
 `tools/from_forge.py` converts the card scripts of [Forge](https://github.com/Card-Forge/forge) (GPL-3.0) into such entries, from card names or
 a deck list. Converted data comes from there, and the file it is written to says so (`source`); so this project is under the GPL-3.0, too
@@ -204,9 +216,9 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 1,931 |
-| converted | 14,991 |
-| not yet: **blanks** | 16,933 |
+| made by hand (they always go first) | 1,994 |
+| converted | 15,011 |
+| not yet: **blanks** | 16,850 |
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise (Lion's Eye Diamond), one mana from a land, no body of more than

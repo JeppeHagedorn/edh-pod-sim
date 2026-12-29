@@ -1053,7 +1053,7 @@ impl Game {
             let able = self.pl[p as usize].life > life && self.can_pay(p, &k, None, 0);
             if able && self.choose_may(p, &title, Some(about), |_| want) {
                 self.pay(p, &k, None, 0);
-                self.pl[p as usize].life -= life;
+                self.lose_life(p, life);
                 say!(self, "  keeps {} for {}", self.def(self.bf[i].card).name, if life > 0 { format!("{life} life") } else { format!("{} mana", k.mv()) });
             } else {
                 say!(self, "  gives up {}", self.def(self.bf[i].card).name);

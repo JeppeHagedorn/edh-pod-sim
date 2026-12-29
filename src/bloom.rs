@@ -382,7 +382,7 @@ impl Game {
                 self.gain(me, n);
                 for q in all { self.draw(q, 1) }
             }
-            Fx::Loyal { n, f } => { let n = self.num(n, c); for id in self.each(f, c) { if let Some(i) = self.idx(id) { if self.bf[i].types & PLANESWALKER != 0 { self.bf[i].charge += n } } } }
+            Fx::Loyal { n, f } => { let n = self.num(n, c); for id in self.each(f, c) { if let Some(i) = self.idx(id) { if self.bf[i].types & PLANESWALKER != 0 { self.bf[i].charge += n * self.swelled(i, false) } } } }
             Fx::KeepCard => {
                 let Some(i) = self.idx(c.src.id) else { return };
                 let mut all: Vec<(u8, CardId)> = (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).flat_map(|q| self.pl[q as usize].gy.iter().map(move |&k| (q, k))).collect();

@@ -47,7 +47,7 @@ def often(t):
     on, f = t["on"], t.get("f", "").split()
     if on in ("enter_self", "cast_self", "leave", "turned_up"): return 0
     k = {"upkeep": 1, "end": 1, "main": 1, "combat": 1, "any_upkeep": 3, "any_end": 3, "draw_step": 3, "attack_with": 0.9, "attack_group": 0.8, "attack": 1.4, "attack_player": 1, "hit": 1, "hit_any": 0.9, "play_land": 0.9, "draw": 1.3,
-         "cast": 1.3, "enter": 1, "die": 0.7, "expend": 0.5, "magecraft": 0.5}.get(on, 0.6)
+         "cast": 1.3, "enter": 1, "die": 0.7, "lost_life": 2, "searched": 0.6, "expend": 0.5, "magecraft": 0.5}.get(on, 0.6)
     if on == "enter" and "land" not in f: k = 0.8
     if on == "cast" and set(f) & {"creature", "noncreature", "artifact", "enchantment"}: k = 0.7
     if on == "cast" and set(f) & {"instant", "sorcery"}: k = 0.5
@@ -67,6 +67,8 @@ def lent(e):
     for d in e.get("damage", []): v += 0.0 if d.get("to") == "this" else 3.5 if d.get("times", 1) > 1 or d.get("plus", 0) > 0 else 2.5
     v += 2.2 * e.get("extra_lands", 0) + 1.5 * e.get("all_lands", 0)
     if "untap_others" in e: v += 3.0
+    # (what replaces life gained or cards drawn, and what makes triggers happen once more)
+    v += 3.0 * ("gain_times" in e) + 4.0 * ("draw_times" in e) + 3.0 * len(e.get("twice", [])) + 2.0 * ("land_grave" in e)
     if "lend_any" in e or "lend_convoke" in e or "lend_improvise" in e: v += 2.0
     return v
 
