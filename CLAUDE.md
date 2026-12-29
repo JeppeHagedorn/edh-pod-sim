@@ -775,12 +775,12 @@
   - Goaded, a creature goes for another player than who goaded it; if there is none whom it can attack without paying (Alexios can't attack his owner), for whom or whichever planeswalker it likes (`attack_targets`, `settled`;
     gornog, seed 1008 of `many_seats`, stopped the game there).
   - Open, and older than these changes: alena,shigeki,irenicus,sai, seed 93006080, is not over after minutes.
-- Covering more cards. The plan has eight steps: 1 checks and empty places (done), 2 named sets, numbers and conditions (`src/sets.rs`, `tools/forge_sets.py`), 3 targets, moves and choices (`moves`), 4 counters, costs and mana
+- Covering more cards. The plan has eight steps: 1 checks and empty places (done), 2 named sets, numbers and conditions (`src/sets.rs`, `tools/forge_sets.py`; done), 3 targets, moves and choices (`moves`), 4 counters, costs and mana
   (`src/tally.rs`, `tools/forge_costs.py`), 5 triggers, attack and block rules, replacements (`events`), 6 rules with a duration, layers, shapes (`lasting`), 7 permission to cast and keywords (`src/permits.rs`, `tools/forge_words.py`),
   8 worth, faces, cards by name, the library again. Each step writes into its own engine file, converter file and `src/tests/<name>.rs`, and in db.rs and game.rs (and spells.rs, respond.rs, pilot.rs) at the lines marked `// --- <name>`, behind `Any::<name>`: effects, numbers, conditions, events, also the memory in `Ctx`, filters (`F`, `parse_f`, `matches_one`),
   selectors (`Sel`), costs (`Cost`, `Act`, `act_cost`, `pay_extra`, `can_pay`), triggers and statics, and where damage, draws, life and entering happen. Two steps that need the same place have a line each.
-  - The order of the parts goes by how much their cards are played, not by how many there are: each card counts as many decks as play it (from its EDHREC rank). After this merge the library works for 68.8% of all cards in decks (basic lands left out),
-    50.8% of all printed cards, 73.6% of the median precon, the commanders of 62 of 183 precons and 37 of the 100 most popular commanders. The 201 missing ones of the 1,000 most played cards are mapped by hand, elsewhere.
+  - The order of the parts goes by how much their cards are played, not by how many there are: each card counts as many decks as play it (from its EDHREC rank). After step 2 the library works for 70.6% of all cards in decks (basic lands left out; an estimate from EDHREC ranks; 68.8% before),
+    53.3% of all printed cards, 75.0% of the median precon, the commanders of 67 of 183 precons and 39 of the 100 most popular commanders. "Works" says nothing about how well the pilot uses it. The 197 missing ones of the 1,000 most played cards are mapped by hand, elsewhere.
   - `General` in `tools/from_forge.py` holds the six new converter classes and is asked only after `Converter` has refused: what converts today keeps its entry. Tokens keep the names that the library has for them
     (`Forge.named`), whatever is converted first. While all six are empty (`General.teaches`) nothing is tried twice.
   - How a new part is checked. After each block (a converter method with its engine part), before the commit, with `F="--forge DIR"`; `--new` means: cards that convert now and didn't in the library of HEAD, or have
@@ -830,6 +830,13 @@
     (Niambi gained 2 life); what returns "tapped and attacking" didn't attack (Alesha, Yore-Tiller Nephilim); an Aura for artifacts or any permanent only stayed on creatures (5: `equip.any`). Refused now: a number about the spell or the exiled card
     that was counted of the creature aimed at (3: `about_target`), storm on a permanent (3), X together with a sacrifice to choose (3: the engine has one number for both, and paid the permanent's id as mana).
     So about one card in two hundred was wrong in these draws; each new draw still finds a kind. After a finding ask the library for the same pattern: most came in groups.
+  - Step 2, what a reader of 60 of its 823 cards still found (three wrong), and the same causes elsewhere:
+    - "Only once each turn" belongs to the ability: where the engine needs two triggers or two abilities for it ("this or another", "enters and whenever", "sacrifice a creature": itself) the later one says `same` and shares the bit
+      (`sets::ability`). `forge_exact.py` now counts both ways.
+    - What effects moved (`moved`, `done`, `excess`) belongs to what resolves. Whatever resolves in between leaves it as it was: `Game::kept` / `keep_on` around triggers (`settle`), `act`, `cast_free` and `copy_spell`. A new way to resolve something needs them too.
+    - An effect with a target that finds none sets `no_target`, or the converter asks for one (`if`, in `trigger` of forge_lines.py: also under "you may" and for "defending player controls", as `that{..}`; `theirs` doesn't work in a trigger's condition).
+    - {X} that nobody chooses is 0: counterspells (`dear_enough`, `counter_xs`) and adventures (`cast_half`). So look where a new place casts something with X = 0.
+    - Known and left: `combat` abilities that give evasion (flying, menace, unblockable: some 85 cards) are used by the pilot after blocks only, when it is too late.
   - `forge_text.py --accept` with single cards throws away what is settled for all others: accept over the whole library, or put the file back first.
   - Limit: tokens that are made together enter one after the other, so "whenever a creature token enters" of the tokens themselves counts too few (Securitron Squadron with squad: 2 and 3 counters for 3 and 3).
   - Tests for new blocks: name the cards in src/tests/<name>.rs after the line `// ---- the tests`, then `tools/forge_decks.py --forge DIR --test` converts them into src/tests/blocks.json. What the checks found is in src/tests/checks.rs.
