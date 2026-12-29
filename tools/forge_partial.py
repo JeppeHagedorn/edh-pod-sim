@@ -39,7 +39,7 @@ BAD = long(r"""\benters? (the battlefield )?(tapped|with [^.]*\b(stun|time|fade|
     |\bcan't (attack|block|be (cast|enchanted|equipped|regenerated|the target|tapped|untapped|activated|sacrificed|put|copied|turned)|cast|play|gain|draw|win|activate|have|untap|pay|crew|transform|search)|\bdo(es)?n't (untap|cause|get|have|deal)|\bskip\b|\binstead\b|\bif you do(n't| not)\b|\bwhen you control no|\b(isn't|aren't|is not|not) (a |an )?creatures?\b|\bloses? (its|all) abilities|\bdon't\b
     |\b(sacrifice|exile|destroy|return|tap|discard|remove|shuffle|counter) (thiscard|it|this|itself|him|her|them)\b|\byou (lose|sacrifice|discard|mill|exile|skip|don't|get [^.]*(poison|rad))|\bto (you|yourself|its controller|thiscard|each (creature|player|permanent)|itself)\b(?! deals)
     |\b(each|an|that|target|any|chosen|defending|another) (player|opponent)s?( may| each)? (may )?(draws?|gains?|creates?|searches|untaps?|puts?|casts?|plays?|chooses?|returns?|adds?|takes?|copy|copies)|\b(gains?|gain) control of thiscard|\bloses? (the game|\w+ life|life|all|control)\b|\bmust\b|\beach (combat|turn) if able|\bif able\b|\bany (player|opponent) may|\bforce
-    |\bat the beginning of [^,]*,? ?(sacrifice|thiscard deals|you lose|discard|exile|return|tap|remove|put an? [^.]*counter on thiscard)|\bpay\b|\bplayers can't|\ball (creatures|permanents|lands|artifacts|players)\b|\beach (creature|player|land|permanent|other creature)\b(?! you)|\brandom\b|\bcoin\b|\ba player\b|\bplayers\b|\b(thiscard|it) gets -|\byou can't|\benters? [^.]*under\b|\bstill lands|\byour life total (becomes|is)\b|\b(destroy|exile|sacrifice|tap) (that|enchanted|equipped)\b|\bcan block only\b|\bsacrifice (that|a|an|all|two|three|any|half)\b|\bante\b|\bown(s|er)?\b[^.]*\bopponent""")
+    |\bat the beginning of [^,]*,? ?(sacrifice|thiscard deals|you lose|discard|exile|return|tap|remove|put an? [^.]*counter on thiscard)|\bpay\b|\bplayers can't|\ball (creatures|permanents|lands|artifacts|players)\b|\beach (creature|player|land|permanent|other creature)\b(?! you)|\brandom\b|\bcoin\b|\ba player\b|\bplayers\b|\b(thiscard|it) gets -|\byou can't|\benters? [^.]*under\b|\bstill lands|\byour life total (becomes|is)\b|\b(destroy|exile|sacrifice|tap) (that|enchanted|equipped)\b|\bcan block only\b|\bsuspect it\b|\bsacrifice (that|a|an|all|two|three|any|half)\b|\bante\b|\bown(s|er)?\b[^.]*\bopponent""")
 # (what is printed there, and isn't bad for its player)
 FINE = [re.compile(x, re.I) for x in (r"(each|target|that|an|defending) opponents? (loses|discards|sacrifices|mills|can't|exiles|skips|gets)[^.]*", r"\bactivate (this ability )?(only )?(as a sorcery|only as a sorcery|only once each turn|only during your turn|no more than \w+ each turn)\b", r"this ability triggers only once each turn", r"do this only once each turn",
          r"you may pay [^.]*\. (if|when) you do", r"you may (sacrifice|discard|exile|tap|return|remove|reveal|mill|cast|play)[^.]*\. (if|when) you do", r"can't be (blocked|countered|the target of [^.]*opponents? control|regenerated|prevented)[^.]*", r"without paying (its|their) mana costs?", r"(it|they|that creature|those creatures) can't be regenerated",
@@ -51,6 +51,11 @@ GREAT = long(r"""without paying|\b(twice|double|triple)\b|\bcosts? (\{?\w\}?|\w+
 
 # another price for a spell ("If you control a commander, you may cast this spell without paying its mana cost.")
 FREE = re.compile(r"^(If [^.]*, )?you may (cast this spell without paying its mana cost|[^.]* rather than pay this spell's mana cost)\.$", re.I)
+
+
+def word(x):
+    """Is this a keyword, with what belongs to it ("protection from red", "swampcycling {2}")?"""
+    x = re.sub(r"( from | \{| \d|—).*", "", x.strip()); return x[:1].upper() + x[1:] in EXTRA or x.lower().replace(" ", "_") in KEYWORDS or bool(re.search(r"(cycling|walk)$", x))
 
 
 def words(s): return set(re.findall(r"[a-z0-9+/{}]+", re.sub(r"\([^)]*\)", "", s.lower())))
@@ -83,13 +88,17 @@ class Script:
                 items = [x.strip() for x in re.split(r"[,;]", bare(p))]
                 hits = [x for x in items if x.lower().startswith(said) or w == "Landwalk" and said in x.lower()]
                 if w == "Protection" and a: hits = [x for x in hits if words(a[-1]) & words(x) or len(hits) == 1]
-                if hits: return i, hits[0] if w not in ("etbCounter", "ETBReplacement") and len(items) > 1 and "—" not in bare(p) and all(len(x.split()) < 9 for x in items) else None
+                if hits: return i, hits[0] if w not in ("etbCounter", "ETBReplacement") and len(items) > 1 and all(map(word, items)) else None
+            if w == "ETBReplacement" and len(a) > 1 and (d := re.search(r"SpellDescription\$ ([^|]*)", self.svars.get(a[1], ""))): return self.nearest(d[1])
+            if w == "ETBReplacement": said = "enters"
             if w in ("etbCounter", "ETBReplacement"): return next(((i, None) for i, p in enumerate(self.oracle) if said in p.lower()), None)
             return None
         try: p = P(body)
         except Refuse: return None
         d = p.get({"T": "TriggerDescription", "R": "Description", "S": "Description", "A": "SpellDescription"}[k]) or p.get("Description") or ""
-        if not d: return None
+        return self.nearest(d) if d else None
+    def nearest(self, d):
+        """The printed line that a description means."""
         want = words(self.tilde(d).replace("{", " {")); best = (0, None)
         for i, o in enumerate(self.oracle):
             have = words(self.tilde(o).replace("{", " {")); s = len(want & have) / max(1, len(want)) + len(want & have) / max(1, len(want | have))
@@ -100,7 +109,9 @@ class Script:
         out, todo, seen = [], list(lines), set()
         while todo:
             x = todo.pop(); out.append(x)
-            for n in set(re.findall(r"\w+", x)) & set(self.svars) - seen: seen.add(n); todo.append(self.svars[n])
+            # (a number may hang on a word: "powerLTX")
+            for n in set(self.svars) - seen:
+                if re.search(rf"(?<![A-Za-z0-9_]){re.escape(n)}\b|(?:[LG][TE]|EQ|NE){re.escape(n)}\b", x): seen.add(n); todo.append(self.svars[n])
         return "\n".join(out), seen
 
 
@@ -147,8 +158,8 @@ def lighter(forge, s, l):
         if k in ok: continue
         n = k.split(":")[0]; n = re.sub(r" from .*", "", n).lower()
         if n not in ("protection", "ward", "hexproof", "landwalk"): return None
-        n = "walk" if n == "landwalk" else n
-        x = re.search(rf"\w*{n}\b(?:(?! and gets| and has| and gains|, and )[^.\"])*", bare(s.oracle[w[0]]), re.I)
+        n = r"(?:(?:nonbasic|artifact|legendary|snow|desert|artifact) )?\w*walk" if n == "landwalk" else rf"\w*{n}"
+        x = re.search(rf"{n}\b(?:(?! and gets| and has| and gains|, and (?!from|white|blue|black|red|green))[^.\"])*", bare(s.oracle[w[0]]), re.I)
         if not x: return None
         # (up to the next of the keywords that stay)
         t = re.split(r"(?:,| and)? (?:and )?(?=" + "|".join(re.escape(y.split(":")[0].lower()) for y in ok if y.split(":")[0].lower() != n) + r"\b)", x[0], flags=re.I)[0] if ok and any(y.split(":")[0].lower() != n for y in ok) else x[0]
@@ -170,13 +181,14 @@ def tied(s, out, kept):
     if re.search(r"\+1/\+1 counter|\b(increment|riot|training|evolve|outlast|mentor|renown|adapt)\b", was, re.I) and re.search(r"counters? (are|is|would be) put|remove (a|one|two|three|x|any number of|all) [^.]*\+1/\+1 counter|counters? (on (it|them)|from)\b(?!.*enters)|(with|has|have|had) (a|one|two|three|four|five|\w+ or more) (\+1/\+1 )?counters?|move ", now, re.I) and not re.search(r"\bputs? [^.]*\+1/\+1 counter|enters? with [^.]*\+1/\+1 counter|\bcounters equal", now, re.I): return "+1/+1 counters that nothing else brings"
     puts = {k for k in re.findall(r"\bputs? [^.]*?\b(\w+) counters? on", was, re.I)} - {"1", "that", "many", "those", "additional", "more", "the"}
     if any(re.search(rf"\b{k} counter", now, re.I) and not re.search(rf"\bputs? [^.]*\b{k} counter|enters? with [^.]*\b{k} counter", now, re.I) for k in puts): return "counters that nothing else brings"
+    if re.search(r"with [^.]*\bcounters?\b|puts? [^.]*\bcounters?\b", was, re.I) and re.search(r"remove \w+ counters from among", now, re.I): return "counters that hardly anything else brings"
     if "{E}" in was and "{E}" in now: return "energy"
     if re.search(r"\b(morph|megamorph|disguise|manifest|cloak|face.down)\b", was, re.I) and re.search(r"face.(up|down)\b", now, re.I): return "face down"
     if WRITES.search(a) and READS.search(b) or READS.search(a) and WRITES.search(b): return "what one of them remembers"
     if (v := [n for n in va & vb if not re.match(r"(Count\$|Number\$|\d)", s.svars[n])]): return f"a shared part: {sorted(v)[0]}"
     lost = " ".join(s.oracle[i] for i in {s.place(l)[0] for l in out}); rest = "\n".join(p for i, p in enumerate(s.oracle) if i not in {s.place(l)[0] for l in out})
     # (a number that is chosen or paid for in the other line)
-    if re.search(r"\b(exiled with|the chosen|the noted|the named|last chosen|exiled this way|was kicked|were kicked|was cast for|(evoke|dash|blitz|prowl|surge|spectacle|escape|madness|bargain|gift|entwine|overload|mutate)\w*( cost)? was paid|was bargained|gift was promised|if it was|escaped|was unearthed|was foretold|times it was kicked)\b", rest, re.I) and re.search(r"\b(exile|choose|note|name|kicker|multikicker|evoke|dash|blitz|prowl|surge|spectacle|escape|madness|bargain|gift|mutate|unearth|foretell)\b", lost, re.I): return "what is said of it elsewhere"
+    if re.search(r"\b(exiled with|the exiled cards?|the chosen|the noted|the named|last chosen|exiled this way|was kicked|were kicked|was cast for|(evoke|dash|blitz|prowl|surge|spectacle|escape|madness|bargain|gift|entwine|overload|mutate)\w*( cost)? was paid|was bargained|gift was promised|if it was|escaped|was unearthed|was foretold|times it was kicked)\b", rest, re.I) and re.search(r"\b(exile|choose|note|name|kicker|multikicker|evoke|dash|blitz|prowl|surge|spectacle|escape|madness|bargain|gift|mutate|unearth|foretell)\b", lost, re.I): return "what is said of it elsewhere"
     if re.search(r"\b(exiled with|the chosen|the noted|the named|last chosen)\b", lost, re.I) and re.search(r"\b(exile|choose|note|name)\b", rest, re.I): return "what is said of it elsewhere"
     return ""
 
@@ -200,7 +212,7 @@ def main_line(s, out, gone):
     left = [s.tilde(p) for i, p in enumerate(s.oracle) if i not in gone and p]
     # (what is only a burden isn't what it is played for)
     real = [p for p in left if not simple(p) and not harm(p) and not re.match(r"\(|[^.]*\benters tapped|(as|when) thiscard enters, (you may pay|sacrifice)|LEVEL|STATION|\d+/\d+$", p, re.I)]
-    lost = [s.tilde(s.oracle[i]) for i in gone if not all(keyword(l) for l in out if s.place(l)[0] == i)]
+    lost = [s.tilde(s.oracle[i]) for i in gone if not all(keyword(l) for l in out if s.place(l)[0] == i) and not (s.oracle[i].startswith("Enchanted creature") and "Aura" not in s.types)]
     if {"Instant", "Sorcery"} & set(s.types): return "" if all(keyword(l) in CASTS or FREE.search(s.oracle[s.place(l)[0]]) for l in out) else "a spell without a part of its effect"
     if "Land" in s.types:
         hues = {c for p in left for m in re.findall(r"\bAdd ([^.]*)", p) for c in ("WU" if "any" in m else re.findall(r"\{([WUBRG])", m))}
@@ -237,10 +249,19 @@ def partial(forge, name, text, read=READ, without=()):
         if l in out: continue
         if where[l] is None and l[0] != "K" and whole: raise Refuse("partial", "a line whose printed line isn't found")
         if where[l] is not None and where[l][0] in whole and where[l][1] is None: out.append(l)
+    # (what an Aura does for its creature means nothing without the bestow that makes it one)
+    if any(keyword(l) == "Bestow" for l in out): out += [l for l in s.tops if l not in out and where[l] and s.oracle[where[l][0]].startswith("Enchanted creature")]; whole |= {where[l][0] for l in out if where[l][1] is None}
     missing = less + list(dict.fromkeys(where[l][1] and where[l][1][0].upper() + where[l][1][1:] or s.oracle[where[l][0]] for l in sorted(out, key=lambda l: where[l][0])))
     if len(missing) > MOST: raise Refuse("partial", "too many lines")
+    # every printed line that stays has something behind it (haunt lies in a keyword that has just gone, with what it does)
+    for i, p in enumerate(s.oracle):
+        if i in whole or not bare(p) or p.startswith("(") or simple(p): continue
+        want = words(s.tilde(p)); have = [words(s.tilde(" ".join(re.findall(r"Description\$ ([^|\n]*)", s.reach([l])[0])))) for l in s.tops if l not in out]
+        if not any(where[l] and where[l][0] == i for l in s.tops if l not in out) and not any(len(want & h) >= .7 * len(want) for h in have): raise Refuse("partial", f"tied: nothing is left behind “{bare(p)[:60]}”")
     lines = [l for l in s.lines if l not in out]
     lines = ["Oracle:" + "\\n".join(p.replace("\n", "\\n") for i, p in enumerate(s.oracle) if i not in whole) if l.startswith("Oracle:") else l for l in lines]
+    # (what only the missing lines used goes with them: a line that can't do without it is refused by the converter)
+    used = s.reach([l for l in s.tops if l not in out])[1]; lines = [l for l in lines if not l.startswith("SVar:") or l[5:].split(":", 1)[0] in used]
     e, _ = forge.convert_text(name, "\n".join(lines))
     facts = whole_facts
     if name in read["no"]: raise Refuse("partial", "read: " + read["no"][name])
@@ -254,7 +275,33 @@ def partial(forge, name, text, read=READ, without=()):
             if (h := harm(s.tilde(m))): raise Refuse("partial", f"harm: “{h}”")
         if out and (why := main_line(s, out, whole | {where[l][0] for l in out if where[l][1] is None})): raise Refuse("partial", "main: " + why)
     if not set(e) - {"value", "note", "play", "missing"} and not [k for k in facts.get("text", "").split("\n")[0].split(",") if k.strip().lower().replace(" ", "_") in KEYWORDS]: raise Refuse("partial", "main: nothing else is there")
+    # (the converter writes down what an Equipment or an Aura does for its creature; nothing else may have that)
+    if "equip" in e and not {"Equipment", "Aura"} & set(s.types): raise Refuse("partial", "tied: what it is attached to")
+    # (what is left of it as a script of its own, the printed words gone as well: for the checks)
+    rest = "\n".join(lines)
+    for m in missing:
+        # (the same words may stand in a line that is gone and in one that stays)
+        if m in s.oracle and not (m in less): continue
+        rest = re.sub(rf"(?im)^(Oracle:.*?)(?:(?:,? and (?:has |have |gains? )?|, | has | have ))?{re.escape(m)}(?: \([^)]*\))?(?:, (?=\w+(?:\\n|$)))?", r"\1", rest, count=1)
+    forge.rest = re.sub(r"(?m)^(Oracle:|Oracle:.*\\n)(?:, | and )", r"\1", rest)
     return {"missing": missing} | e, facts
+
+
+class Half(X.Forge):
+    """The converter for the checks (tools/forge_mutate.py, forge_text.py, forge_check): of a partial card it knows only what is left, script and text, as if the card had been printed like that."""
+    def __init__(self, root): super().__init__(root); self.short = {}; self.busy = False
+    def script(self, name):
+        s = super().script(name)
+        if self.busy or s is None: return s
+        if name not in self.short:
+            self.busy, self.short[name], before = True, s, dict(self.new)
+            try: self.convert_text(name, s)
+            except Refuse:
+                self.new = dict(before)
+                try: partial(self, name, s); self.short[name] = self.rest
+                except Refuse: pass
+            finally: self.new, self.busy = before, False
+        return self.short[name]
 
 
 def every(forge, no=()):

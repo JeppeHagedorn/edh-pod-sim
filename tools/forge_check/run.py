@@ -30,7 +30,7 @@ All but the beginnings go on to the end of the turn. A card that asks for others
 "bare": a position with nothing to aim at but players, for what has a target.
 Not compared: which colours of mana were made or paid, the order of a library, choices of an opponent, and what is only seen with more turns or permanents.
 """
-import argparse, collections, hashlib, json, os, pathlib, random, re, subprocess, sys, threading
+import argparse, collections, hashlib, json, os, pathlib, random, re, shutil, subprocess, sys, threading
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -159,7 +159,7 @@ def group(s):
 class Work:
     def __init__(self, a):
         self.dir = pathlib.Path(a.work); self.dir.mkdir(parents=True, exist_ok=True)
-        self.forge, self.most, self.many = Forge(a.forge), a.most, a.jobs
+        self.forge, self.most, self.many = forge_cards.half(a), a.most, a.jobs
         self.lib = json.loads(pathlib.Path(a.entries).read_text(encoding="utf-8")) if a.entries else None
         self.deck, self.entry, self.facts, self.no, self.jobs, self.with_ = {}, {}, {}, {}, [], {}
         self.fit = not a.plain; self.pool = Pool(self.forge) if self.fit else None; self.wrong = forge_cards.refused()
@@ -269,6 +269,14 @@ class Work:
         # (an Aura for something else than a bear: Forge doesn't let it stay)
         if p and f and j[2] and p["out"] and not f["out"] and not f["bad"]: return "none", []
         return p and f and compare(tidy(p), tidy(f), bool(j[0] and re.search(r"Origin\$ Library", self.forge.script(j[0]) or "")))
+    def halves(self, res):
+        """Forge's folder with the scripts of the partial cards as they are without the missing lines, so that both play the same card."""
+        real = (self.forge.root / "forge-gui/res").resolve(); (res / "cardsfolder").mkdir(parents=True, exist_ok=True)
+        for p in real.iterdir():
+            if p.name != "cardsfolder" and not (res / p.name).exists(): (res / p.name).symlink_to(p)
+        for p in (real / "cardsfolder").iterdir():
+            if not (res / "cardsfolder" / p.name).exists(): shutil.copytree(p, res / "cardsfolder" / p.name) if p.is_dir() else shutil.copy(p, res / "cardsfolder" / p.name)
+        for n in self.entry: s = self.forge.slug(n); (res / "cardsfolder" / s[:1] / f"{s}.txt").write_text(self.forge.script(n), encoding="utf-8")
     def forge_side(self, jobs=None):
         jobs = list(jobs) if jobs else self.need("forge")
         if not jobs: return
@@ -276,7 +284,8 @@ class Work:
         if not jar: sys.exit("build Forge first (forge-gui-desktop, with dependencies)")
         # (a home and a working directory of its own: nothing is written into the checkout)
         out = self.dir / "java"; (out / "run").mkdir(parents=True, exist_ok=True); (out / "home").mkdir(exist_ok=True); res = out / "run/res"
-        if not res.exists(): res.symlink_to((self.forge.root / "forge-gui/res").resolve())
+        if not res.exists() and not getattr(self.forge, "short", None): res.symlink_to((self.forge.root / "forge-gui/res").resolve())
+        elif getattr(self.forge, "short", None) is not None: self.halves(res)
         subprocess.run(["nice", "javac", "-nowarn", "-cp", str(jar), "-d", str(out / "classes"), str(HERE / "Check.java")], check=True, stderr=subprocess.DEVNULL)
         cmd = ["nice", "java", f"-Duser.home={(out / 'home').resolve()}", "-Djava.awt.headless=true", "-Xmx1500m", "-XX:+UseSerialGC", "-cp", f"{(out / 'classes').resolve()}:{jar.resolve()}", "Check", str(HERE / "position.txt")]
         ts = [threading.Thread(target=self.feed, args=("forge", cmd, jobs, self.most), kwargs={"cwd": out / "run"}) for _ in range(self.many)]
@@ -359,7 +368,8 @@ def main():
     a = ap.parse_args()
     w = Work(a); w.base = w.props_deck()
     names = list(a.cards) + (pathlib.Path(a.names).read_text(encoding="utf-8").split("\n") if a.names else [])
-    if a.cover: names += fresh(w.forge, "", a.cover, a.sample or 0, a.seed)
+    if a.partial: r = random.Random(a.seed); names += r.sample(forge_cards.parts(), a.sample) if a.sample else []
+    elif a.cover: names += fresh(w.forge, "", a.cover, a.sample or 0, a.seed)
     elif a.new is not None: names += fresh(w.forge, a.new, a.each, a.sample or 0, a.seed)
     elif a.sample: names += sample(w.forge, a.sample, a.seed)
     # (the position without any card: both have to agree on that first)

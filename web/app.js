@@ -180,8 +180,11 @@ function showCards(title, names) {
 }
 /** The rules of a card, the lines that don't work here (`gone`, as they are printed) crossed out. */
 const struck = (text, gone = []) => {
-  let t = esc(text); gone.map(esc).sort((a, b) => b.length - a.length).forEach((g) => { const i = t.toLowerCase().indexOf(g.toLowerCase()); if (i >= 0) t = `${t.slice(0, i)}${t.slice(i, i + g.length).split("\n").map((l) => `\u0001${l}\u0002`).join("\n")}${t.slice(i + g.length)}`; });
-  return t.split("\n").map((l) => `<p>${pips(l).replace(/\u0001/g, `<s class="gone">`).replace(/\u0002/g, "</s>")}</p>`).join("");
+  // (a whole ability, its modes with it, or some words of a line wherever they stand but in a reminder)
+  const L = text.split("\n"), off = L.map(() => false), few = [];
+  for (const g of gone) { const l = g.split("\n"), i = L.findIndex((_, k) => l.every((x, n) => L[k + n] === x)); if (i >= 0) l.forEach((_, n) => { off[i + n] = true; }); few.push(g); }
+  const cross = (s) => few.reduce((s, g) => { const at = s.toLowerCase().indexOf(g.toLowerCase()); return at < 0 || s.includes("\u0001") ? s : `${s.slice(0, at)}\u0001${s.slice(at, at + g.length)}\u0002${s.slice(at + g.length)}`; }, s);
+  return L.map((l, i) => off[i] ? `<p><s class="gone">${pips(esc(l))}</s></p>` : `<p>${pips(esc(l.split(/(\([^)]*\))/).map((s, k) => k % 2 ? s : cross(s)).join(""))).replace(/\u0001/g, `<s class="gone">`).replace(/\u0002/g, "</s>")}</p>`).join("");
 };
 /** One card, large, with its rules and what the engine does differently. */
 function read(name) {
