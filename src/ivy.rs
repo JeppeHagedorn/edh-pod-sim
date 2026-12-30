@@ -772,7 +772,7 @@ impl Game {
     }
     /// The part of `refresh` for these rules; switching power and toughness comes after everything else (613.4d).
     pub(super) fn refresh_ivy(&mut self) {
-        for m in &mut self.bf { m.stilled = false }
+        for m in &mut self.bf { m.stilled = m.quiet }
         for i in 0..self.bf.len() {
             let (to, walk) = (self.bf[i].attached, self.bf[i].walk);
             if to == 0 || self.bf[i].blank { continue }

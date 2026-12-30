@@ -38,20 +38,20 @@ impl Game {
     // ---- bans
     /// The types of permanents whose abilities p can't activate now (Grand Abolisher).
     pub(crate) fn acts_banned(&self, p: u8) -> u8 {
-        let on = self.rare(BANS).any(|m| m.ctrl != p && self.def(m.card).r.bans.iter().any(|b| b.acts && (!b.mine || self.active == m.ctrl)));
+        let on = self.rare(BANS).any(|m| m.ctrl != p && self.def(m.card).r.bans.iter().any(|b| b.acts && (!b.mine || self.active == m.ctrl) && self.holds_for(m, &b.cond)));
         if on { ARTIFACT | CREATURE | ENCHANTMENT } else { 0 }
     }
     /// An opponent keeps p from casting this card. `from`: None is from hand.
     pub(super) fn banned(&self, p: u8, card: CardId, from: Option<Place>) -> bool {
         let fits = |f: &Filter, q: u8| f.0.is_empty() || self.fits(f, &self.card_view(card, p), q, 0);
         self.forbidden.iter().any(|&(q, f)| q != p && fits(f, q))
-            || self.rare(BANS).any(|m| m.ctrl != p && self.def(m.card).r.bans.iter().any(|b| (!b.mine || self.active == m.ctrl) && (!b.far || from.is_some()) && fits(&b.f, m.ctrl)))
+            || self.rare(BANS).any(|m| m.ctrl != p && self.def(m.card).r.bans.iter().any(|b| (!b.mine || self.active == m.ctrl) && (!b.far || from.is_some()) && fits(&b.f, m.ctrl) && self.holds_for(m, &b.cond)))
     }
     /// Is there somebody whose permanent counters what p casts for nothing?
-    fn no_free(&self, p: u8) -> bool { self.rare(NO_FREE).any(|m| m.ctrl != p) }
+    fn no_free(&self, p: u8) -> bool { self.rare(NO_FREE).any(|m| m.ctrl != p || self.def(m.card).r.no_free_all) }
     /// No mana was spent on p's spell, and that is why it is countered (Boromir).
     pub(super) fn freeloads(&mut self, p: u8, card: CardId) -> bool {
-        let Some((by, q)) = self.rare(NO_FREE).find(|m| m.ctrl != p).map(|m| (m.card, m.ctrl)) else { return false };
+        let Some((by, q)) = self.rare(NO_FREE).find(|m| m.ctrl != p || self.def(m.card).r.no_free_all).map(|m| (m.card, m.ctrl)) else { return false };
         say!(self, "    {} counters {}: no mana was spent on it", self.def(by).name, self.def(card).name);
         (self.countered_by, self.rebuffed, self.delayed) = (Some((q, false)), false, 0);
         true
@@ -1168,7 +1168,7 @@ pub(crate) struct Way {
     pub(super) rule: Option<&'static Permit>,
 }
 /// An effect allows it for this turn, at its usual cost.
-static OPEN: Permit = Permit { top: false, lands: false, f: None, life: false, exile: 0, land: false, each: false, once: false, mine: false, tossed: false };
+static OPEN: Permit = Permit { top: false, lands: false, f: None, life: false, exile: 0, land: false, each: false, once: false, mine: false, tossed: false, cond: None, shut: false };
 static WIN: Fx = Fx::WinGame;
 /// So many cards have to stay in the library for whoever mills or lays cards aside without need.
 const RESERVE: usize = 15;
@@ -1178,10 +1178,10 @@ const FLOOR: i32 = 6;
 impl Game {
     // ---- which cards, and how
     fn permits(&self, p: u8, top: bool) -> impl Iterator<Item = (&Perm, &'static Permit)> {
-        self.rare(PERMITS).filter(move |m| m.ctrl == p).flat_map(|m| self.def(m.card).r.permits.iter().enumerate().filter(|(k, r)| !(r.once && m.zoned.done >> k & 1 == 1)).map(move |(_, r)| (m, r))).filter(move |(_, r)| r.top == top && (!r.mine || self.active == p))
+        self.rare(PERMITS).filter(move |m| m.ctrl == p).flat_map(|m| self.def(m.card).r.permits.iter().enumerate().filter(|(k, r)| !(r.once && m.zoned.done >> k & 1 == 1)).map(move |(_, r)| (m, r))).filter(move |(m, r)| r.top == top && (!r.mine || self.active == p) && self.holds_for(m, &r.cond))
     }
     /// p knows the top card of the library, or everybody does.
-    pub(super) fn sees_top(&self, p: u8) -> bool { self.rare(PERMITS).any(|m| m.ctrl == p && self.def(m.card).r.permits.iter().any(|r| r.top)) }
+    pub(super) fn sees_top(&self, p: u8) -> bool { self.rare(PERMITS).any(|m| m.ctrl == p && self.def(m.card).r.permits.iter().any(|r| r.top && (!r.shut || self.holds_for(m, &r.cond)))) }
     /// (rules from before) it may be played from the top of the library
     fn old_top(&self, p: u8, card: CardId) -> bool {
         self.rare(CAST_TOP).any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().is_some_and(|f| self.fits(f, &self.card_view(card, p), p, 0))) || self.any.bloom && self.from_the_top(p)
@@ -2265,13 +2265,13 @@ impl Game {
         let types = b.types.split_whitespace().filter_map(crate::db::type_bit).fold(0, |a, t| a | t);
         // (what that copy was besides is copied, too)
         m.shapes = o.shapes.iter().filter(|s| s.copied).cloned().collect();
-        if types != 0 || !b.sub.is_empty() || b.kw.0 != 0 { m.shapes.push(blocks::Shape { types, subs: b.sub.split_whitespace().fold(0, |k, x| k | self.db.sub_bit(x)), kw: b.kw.0, lasting: true, copied: true, ..Default::default() }) }
+        if types != 0 || !b.sub.is_empty() || b.kw.0 != 0 || b.frail { m.shapes.push(blocks::Shape { types, subs: b.sub.split_whitespace().fold(0, |k, x| k | self.db.sub_bit(x)), kw: b.kw.0, lasting: true, copied: true, frail: b.frail, ..Default::default() }) }
         m.types = d.types | m.shapes.iter().fold(0, |a, s| a | s.types);
         m.tapped |= d.r.tapped;
         say!(self, "    {} copies {}", self.def(was).name, d.name);
     }
     /// The source becomes a copy of a card or permanent: until end of turn (`eot`), or for good.
-    fn becomes(&mut self, id: u32, card: CardId, common: bool, imprint: Option<([i32; 2], u128)>, eot: bool) {
+    pub(super) fn becomes(&mut self, id: u32, card: CardId, common: bool, imprint: Option<([i32; 2], u128)>, eot: bool) {
         let Some(i) = self.idx(id) else { return };
         say!(self, "    {} becomes a copy of {}{}", self.def(self.bf[i].card).name, self.def(card).name, if eot { " this turn" } else { "" });
         let m = &mut self.bf[i];
@@ -3043,13 +3043,13 @@ impl Game {
                 }
                 self.draw(me, kinds.count_ones() as i32 + others as i32);
             }
-            Fx::CopyCard { pt, sub, colors } => {
+            Fx::CopyCard { pt, sub, colors, ready } => {
                 let k = COLORS.iter().enumerate().filter(|(_, c)| colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
                 if self.bf.iter().filter(|m| m.ctrl == me).count() >= 150 { return }
                 say!(self, "    {} gets a {}/{} copy of {}", self.name(me), pt[0], pt[1], self.def(c.it.card).name);
                 let garb = events::Garb { sub: Some(self.db.sub_bit(sub)), shapes: vec![blocks::Shape { colors: Some(k), lasting: true, copied: true, ..Default::default() }], ..Default::default() };
                 (self.token_copy, self.token_pt, self.garb) = (Some(None), Some(*pt), Some(Box::new(garb)));
-                self.enter(c.it.card, me, me, 0, true, false, None);
+                self.enter(c.it.card, me, me, 0, !*ready, false, None);
             }
             Fx::Exhume { f } | Fx::Salvage { f } => {
                 let own = matches!(fx, Fx::Exhume { .. });

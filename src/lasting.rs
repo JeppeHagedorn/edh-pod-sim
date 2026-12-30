@@ -46,10 +46,10 @@ impl Game {
                     say!(self, "    {} has another ability", self.def(self.bf[i].card).name);
                 }
             }
-            Fx::CopyAs { of, n, types, sub, pt, colors, kw, tapped, common, haste, until, may } => {
+            Fx::CopyAs { of, n, types, sub, pt, colors, kw, tapped, common, haste, until, may, noble } => {
                 let n = self.num(n, c);
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
-                let shape = blocks::Shape { types: bits, subs: sub.split_whitespace().fold(0, |a, w| a | self.db.sub_bit(w)), kw: kw.0, pt: *pt, colors: (!colors.is_empty()).then(|| mask_of(colors) & 31), lasting: true, copied: true, ..Default::default() };
+                let shape = blocks::Shape { types: bits, subs: sub.split_whitespace().fold(0, |a, w| a | self.db.sub_bit(w)), kw: kw.0, pt: *pt, colors: (!colors.is_empty()).then(|| mask_of(colors) & 31), lasting: true, copied: true, noble: *noble, ..Default::default() };
                 let go = |g: &mut Game, card: CardId, plain: bool| g.as_one(|g| for _ in 0..n {
                     if g.swarms(me, card) { break }
                     // (its own colours stay: "in addition to its other colors")

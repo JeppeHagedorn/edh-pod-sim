@@ -330,7 +330,7 @@ impl Game {
     pub(super) fn twin_of(&self, i: usize, twin: &dyn Fn(usize) -> bool, rank: &dyn Fn(&Perm) -> u8) -> Option<usize> {
         (i + 1..self.bf.len()).filter(|&j| twin(j) && !self.no_legend_rule(j)).max_by_key(|&j| rank(&self.bf[j]))
     }
-    pub(super) fn no_legend_rule(&self, i: usize) -> bool { self.bf.iter().any(|m| m.ctrl == self.bf[i].ctrl && !m.blank && self.def(m.card).r.many.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id))) }
+    pub(super) fn no_legend_rule(&self, i: usize) -> bool { self.any.named && self.keeps_many(i) || self.bf.iter().any(|m| m.ctrl == self.bf[i].ctrl && !m.blank && self.def(m.card).r.many.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id))) }
     pub(super) fn cond_events(&self, k: &Cond, c: &Ctx) -> bool {
         match k {
             Cond::AsItWas(k) => self.cond(k, c),

@@ -388,7 +388,11 @@ class Lines:
             if not (a.isdigit() and b.isdigit()): raise Refuse("base power and toughness", p.line)
             e["base"] = [int(a), int(b)]
         if (k := p.take("AddKeyword")):
-            try: e["kw"] = self.keywords(k)
+            # --- named (Equipment that protects from colours: `prot`)
+            hue = [w for w in k.split(" & ") if re.fullmatch(r"Protection from (white|blue|black|red|green)", w)]
+            if hue and re.fullmatch(r"(Creature|Card)\.EquippedBy", aff) and not cond and "prot" not in self.eq:
+                self.eq["prot"] = "".join(sorted({"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}[w[16:]] for w in hue)); k = " & ".join(w for w in k.split(" & ") if w not in hue)
+            try: e |= {"kw": self.keywords(k)} if k else {}
             except Refuse:
                 m = re.fullmatch(r"(?:(.*) & )?Ward:([\dWUBRG ]+)", k)
                 if m and re.fullmatch(r"(Creature|Card)\.(EquippedBy|EnchantedBy)", aff) and not cond:
@@ -405,11 +409,11 @@ class Lines:
             e["sub"] = t
         if (ab := p.take("AddAbility")): return self.granted(p, ab, aff, e, cond)
         if "AddTrigger" in p: return self.granted_trigger(p, aff, e, cond)
-        if not e: raise Refuse("static Continuous", p.line)
+        if not e and "prot" not in self.eq: raise Refuse("static Continuous", p.line)
         if zone == "Graveyard": st = {"zone": "graveyard"}
         elif zone in (None, "Battlefield"): st = {}
         else: raise Refuse("static Continuous", f"EffectZone$ {zone}")
-        self.put_static(aff, e, cond, st)
+        if e: self.put_static(aff, e, cond, st)
     def put_static(self, aff, e, cond, st={}):
         bearer = re.fullmatch(r"(Creature|Card|Permanent|Land)\.(EquippedBy|EnchantedBy|AttachedBy)", aff)
         if bearer and cond is None and "kw" in e and "kw" in self.eq and len(e) == 1: self.eq["kw"] = join(self.eq["kw"], e["kw"]); return
@@ -459,7 +463,10 @@ class Lines:
             self.one("less_self", x); return
         if who != "You": raise Refuse("static ReduceCost", p.line)
         if zone not in (None, "Battlefield") or p.take("Color"): raise Refuse("static ReduceCost", p.line)
-        self.one("less", {"f": self.filt(v or "Card", stack=True), "n": x})
+        l = {"f": self.filt(v or "Card", stack=True), "n": x}
+        # --- named (a second one)
+        if "less" in self.e: self.e.setdefault("less_also", []).append(l)
+        else: self.one("less", l)
     def s_CantBlockBy(self, p):
         a, b = p.take("ValidAttacker"), p.take("ValidBlocker")
         kw = {None: "unblockable", "Creature.powerLE2": "evade_small", "Creature.powerGTX": None, "Coward": "scares_cowards", "Creature.Coward": "scares_cowards", "Creature.nonWall": "blocked_only_by_walls"}.get(b)

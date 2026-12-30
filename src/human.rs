@@ -1010,6 +1010,13 @@ impl Game {
             Fx::NextImprovise => "the next spell you cast this turn has improvise".into(),
             Fx::HearthHome => "exile a creature you own, search for a basic land, and put both onto the battlefield".into(),
             Fx::CopyCast => "copy that spell".into(),
+            // --- named
+            Fx::Rampage => "until your next turn opponents' creatures attack somebody else than you each combat".into(),
+            Fx::Mirage { .. } => "become a copy of another permanent".into(),
+            Fx::Nauseam => "take cards from the top of your library for life".into(),
+            Fx::Rack => "exchange cards of your hand with the top of your library".into(),
+            Fx::Quiet { .. } => "its abilities can't be activated this turn".into(),
+            Fx::ForCame { fx, .. } | Fx::PayUpTo { fx, .. } | Fx::Repeat { fx } => self.raw_words(fx),
             Fx::Reaim => "change the target of a spell to this creature".into(),
             Fx::UnlessPays { cost, fx } => format!("{} unless that player pays {}", self.raw_words(fx), cost_text(cost)),
             // the mapping's own name: "UntapLands" is "untap lands"

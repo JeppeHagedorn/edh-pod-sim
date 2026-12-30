@@ -1,7 +1,6 @@
 {
  "no": {
   "Aang, the Last Airbender": "played for the airbend",
-  "Allosaurus Shepherd": "played for spells that can't be countered",
   "Ambush Commander": "played for the Forests that become Elves",
   "Appa, Steadfast Guardian": "played for what he takes along as he enters",
   "Avatar Kyoshi, Earthbender": "played for earthbend 8",
@@ -17,7 +16,6 @@
   "Carrion Grub": "played for its size",
   "Champion of Stray Souls": "played for the first ability",
   "Conductive Machete": "played for the creature it brings",
-  "Conqueror's Flail": "played for the quiet turn it gives",
   "Constant Mists": "played for coming back again and again",
   "Countryside Crusher": "it grows by the missing line",
   "Crown of Doom": "without its ability it only hurts its owner",
@@ -26,7 +24,6 @@
   "Death Is Irrelevant": "played for the creatures it takes",
   "Delver's Torch": "played for the dungeon",
   "Denry Klin, Editor in Chief": "played for passing its counters on",
-  "Destiny Spinner": "played for spells that can't be countered",
   "Detritivore": "played for the lands it destroys",
   "Dimension X Pizzasaur": "played for what it does as it enters",
   "Displacer Beast": "played for the dungeon",
@@ -100,7 +97,6 @@
   "Uncivil Unrest": "the counters come from the missing line",
   "Unquestioned Authority": "played for the protection",
   "Vexing Shusher": "played for the missing ability",
-  "Void Winnower": "played for the spells it forbids",
   "Way of the Mentor": "the planeswalker comes from the missing line",
   "Way of the Necromancer": "the planeswalker comes from the missing line",
   "Way of the Paradox": "played for Jace",
@@ -110,17 +106,13 @@
   "Zombie Trailblazer": "the two abilities need each other"
  },
  "yes": {
-  "Baral, Chief of Compliance": "played for the cheaper spells",
-  "Chromatic Orrery": "played for five mana",
-  "Ghoulish Impetus": "the goad stays; it only doesn't come back",
-  "Liberator, Urza's Battlethopter": "played for flash; a flyer that doesn't grow"
+  "Ghoulish Impetus": "the goad stays; it only doesn't come back"
  },
  "lead": {
   "Abomination, World Ravager": "the missing keyword works from the graveyard only, where a commander hardly ever lies",
   "Alela, Artful Provocateur": "the Faeries are there, only one power smaller",
   "Arno Dorian": "played face up; the disguise is one more way to cast it",
   "Aveline de Grandpré": "played face up; the disguise is one more way to cast it",
-  "Baral, Chief of Compliance": "the cheaper spells are what the deck is made for",
   "Bayek of Siwa": "played face up; the disguise is one more way to cast it",
   "Commander Mustard": "the missing ability is one more use for mana",
   "Doctor Octopus, Master Planner": "a hand of eight instead of seven",

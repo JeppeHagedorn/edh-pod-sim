@@ -96,6 +96,8 @@ impl Game {
         // --- staples (whatever countered it has resolved, this one hasn't)
         self.struck = false;
         let (by, exile) = self.countered_by.take().unwrap_or((p, false));
+        // --- named
+        if self.any.named { self.foiled(by, p) }
         let home = std::mem::take(&mut self.rebuffed);
         let late = std::mem::take(&mut self.delayed);
         // (exiled from the stack: a copy is just gone)

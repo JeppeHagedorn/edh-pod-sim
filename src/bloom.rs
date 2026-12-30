@@ -59,7 +59,7 @@ impl Game {
     /// An emblem lets p cast this from hand for nothing (its X would be 0, and it can't be cast for another alternative cost: such spells are paid for).
     pub(super) fn plays_free(&self, p: u8, card: CardId, x: i32) -> bool {
         let d = self.def(card);
-        d.cost.x == 0 && !(x == 1 && d.r.other.is_some()) && self.pl[p as usize].emblems.iter().any(|&k| self.def(k).r.free_hand)
+        d.cost.x == 0 && !(x == 1 && d.r.other.is_some()) && (self.pl[p as usize].emblems.iter().any(|&k| self.def(k).r.free_hand) || self.has(p, |r| r.free_hand))
     }
     /// The card that stands for the offspring that p's creature spells have, and its cost.
     pub(crate) fn kid_of(&self, p: u8) -> Option<(CardId, Cost)> {

@@ -28,6 +28,10 @@ pub struct Shape {
     /// a part of what is copied (`Rules::besides`) / worked out anew each time (`Game::mark_grounds`)
     pub copied: bool,
     pub ground: bool,
+    // --- named
+    /// it is sacrificed when it becomes the target of a spell or ability / it is legendary
+    pub frail: bool,
+    pub noble: bool,
 }
 /// A delayed triggered ability.
 #[derive(Clone)]
@@ -122,6 +126,8 @@ impl Game {
             }
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
             Num::Done => self.done,
+            // --- named
+            Num::Came(..) | Num::BeforePast(_) | Num::Spent => self.named_num(n, c),
             Num::Converge => self.hues,
             Num::LifeGained => self.pl[me].gained,
             Num::Experience => self.pl[me].experience,
@@ -275,10 +281,12 @@ impl Game {
     /// The activated abilities that others give the permanent at i, with the card that stands for them.
     pub fn lent_acts(&self, i: usize) -> Vec<(CardId, &'static Act)> {
         let mut out = vec![];
-        if !self.any.loans || self.bf[i].blank { return out }
+        if !(self.any.loans || self.any.named) || self.bf[i].blank { return out }
         for m in self.bf.iter().filter(|m| !m.blank) {
             let d = self.def(m.card);
             // (the activated abilities of the cards exiled with it)
+            // --- named (the abilities of others with another name)
+            if m.id == self.bf[i].id && d.r.apes.is_some() { out.extend(self.aped(i)) }
             if d.r.lend_kept.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)) {
                 for &(k, _) in m.kept.iter().filter(|k| self.def(k.0).types & CREATURE != 0) { out.extend(self.def(k).r.act.iter().filter(|a| a.zone == Zone::Battlefield && a.loyalty.is_none()).map(|a| (k, a))) }
             }

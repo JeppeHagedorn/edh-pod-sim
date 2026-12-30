@@ -440,6 +440,8 @@ class Blocks:
         self.way("evoke", self.mana_cost(a[0], l), l)
         self.trigs.append({"on": "enter_self", "if": "x >= 1", "do": [{"do": "remove", "how": "sacrifice", "to": "self"}]})
         self.evoked = True
+    def k_Spectacle(self, a, l):
+        self.way("spectacle", self.mana_cost(a[0], l), l); self.e["other"]["if"] = "opps_lost >= 1"
     def k_Outlast(self, a, l): self.acts.append({"tap": True, "cost": self.mana_cost(a[0], l), "sorcery": True, "do": [{"do": "counters"}]})
     def k_Foretell(self, a, l):
         self.one("foretell", self.mana_cost(a[0], l)); self.acts.append({"cost": "{2}", "zone": "hand", "do": [{"do": "foretell"}]})
