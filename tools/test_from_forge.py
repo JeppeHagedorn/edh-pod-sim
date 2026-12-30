@@ -33,6 +33,8 @@ SCRIPTS = {
                  "Oracle:You may look at the top card of your library any time.\\nYou may play lands and cast spells from the top of your library.\\nOnce during each of your turns, you may cast a creature spell from your graveyard.",
     "Test Onlooker": "ManaCost:2 G\nTypes:Creature Elf\nPT:2/2\nS:Mode$ Continuous | Affected$ Card.TopLibrary+YouCtrl | AffectedZone$ Library | MayLookAt$ You\nOracle:You may look at the top card of your library any time.",
     "Test Forester": "ManaCost:2 G\nTypes:Creature Elf\nPT:2/2\nS:Mode$ Continuous | Affected$ Forest.YouOwn | MayPlay$ True | AffectedZone$ Graveyard\nOracle:You may play Forests from your graveyard.",
+    "Test Nomad": "ManaCost:2 G\nTypes:Creature Elf\nPT:2/2\nS:Mode$ Continuous | Affected$ Desert.YouOwn | MayPlay$ True | AffectedZone$ Graveyard\nOracle:You may play Desert lands from your graveyard.",
+    "Test Quaker": "ManaCost:2 G\nTypes:Creature Elf\nPT:2/2\nT:Mode$ AttackerBlocked | ValidCard$ Card.Self | Execute$ U | TriggerDescription$ x\nSVar:U:DB$ UntapAll | ValidCards$ Creature.YouCtrl | SubAbility$ C\nSVar:C:DB$ AddPhase | ExtraPhase$ Combat | AfterPhase$ EndCombat\nOracle:Whenever Test Quaker becomes blocked, untap each creature you control. After this combat phase, there is an additional combat phase.",
     "Test Digger": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nK:Dredge:3\nOracle:Dredge 3",
     "Test Chant": "ManaCost:1 G\nTypes:Sorcery\nK:Harmonize:X G G\nA:SP$ Draw | NumCards$ 1\nOracle:Draw a card.\\nHarmonize {X}{G}{G}",
     # wrong once: what two people who checked the converter found, and what was found while repairing it
@@ -431,7 +433,7 @@ class Convert(unittest.TestCase):
         self.assertEqual(self.entry("Test Trail")["permits"], [{"lands": True}])
         self.assertEqual(self.entry("Test Seer")["permits"], [{"top": True, "lands": True, "f": "nonland | creature nonland"}, {"f": "creature nonland", "mine": True, "once": True}])
         self.refused("Test Onlooker", "static Continuous")
-        self.refused("Test Forester", "static Continuous")
+        self.refused("Test Forester", "static Continuous"); self.refused("Test Nomad", "static Continuous"); self.refused("Test Quaker", "AttackerBlocked")
         self.assertEqual((self.entry("Test Digger")["dredge"], self.entry("Test Chant")["harmonize"]), (3, "{X}{G}{G}"))
     def test_copies_combats_and_walls(self):
         e = self.entry("Test Double")

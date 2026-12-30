@@ -150,20 +150,27 @@ const hue = (slug) => tint[slug] || D[slug].colors[0];
 const col = (slug) => `--c:var(--${hue(slug)})`;
 const cname = (i) => cards[i][0];
 
-const zoom = $("#zoom");
+const zoom = $("#zoom"), without = $("#without");
+/** The printed lines of a card that don't work here, [] for nearly every card. */
+let lacking = null; const lacks = (name) => { if (lacking?.of !== cards) { lacking = new Map(cards.filter((c) => c[8]?.length).map((c) => [c[0], c[8]])); lacking.of = cards; } return lacking.get(name) ?? []; };
+/** The mark of such a card at the table, and what a screen reader says. */
+const cut = (name) => lacks(name).length ? `<b class="cut" title="Lacks a line">✂</b>` : "", cutSays = (name) => lacks(name).length ? ", lacks a line" : "";
+const quoted = (l) => l.map((x) => `<q>${pips(esc(x))}</q>`).join(" and ");
 function showZoom(name, x, y) {
+  without.hidden = true;
   const u = img(name); if (!u || !site) return;
   zoom.src = u; zoom.hidden = false;
   const w = Math.min(300, innerWidth * .44), h = w * 1.394;
   zoom.style.left = `${x + 24 + w > innerWidth ? Math.max(8, x - w - 24) : x + 24}px`;
   zoom.style.top = `${Math.max(8, Math.min(y - h / 2, innerHeight - h - 8))}px`;
+  const l = lacks(name); if (l.length) { without.innerHTML = `Works without: ${quoted(l)}`; without.hidden = false; Object.assign(without.style, { left: zoom.style.left, width: `${w}px`, bottom: `${innerHeight - parseFloat(zoom.style.top) - h}px` }); }
 }
 addEventListener("pointermove", (e) => {
   if (e.pointerType === "touch") return;
   const c = e.target.closest?.("[data-card]");
-  if (c) showZoom(c.dataset.card, e.clientX, e.clientY); else zoom.hidden = true;
+  if (c) showZoom(c.dataset.card, e.clientX, e.clientY); else zoom.hidden = without.hidden = true;
 });
-addEventListener("pointerdown", () => { zoom.hidden = true; });
+addEventListener("pointerdown", () => { zoom.hidden = without.hidden = true; });
 const dlg = $("#dlg");
 dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest(".close")) dlg.close(); });
 const head = (t) => `<div class="head"><h2>${esc(t)}</h2><button class="close">Close</button></div>`;
@@ -171,11 +178,19 @@ function showCards(title, names) {
   dlg.innerHTML = head(title) + (names.length ? `<div class="cards">${names.map((n) => `<figure><img loading="lazy" src="${img(n)}" alt="${esc(n)}"></figure>`).join("")}</div>` : `<p class="dim">No cards here.</p>`);
   dlg.showModal();
 }
+/** The rules of a card, the lines that don't work here (`gone`, as they are printed) crossed out. */
+const struck = (text, gone = []) => {
+  // (a whole ability, its modes with it, or some words of a line wherever they stand but in a reminder)
+  const L = text.split("\n"), off = L.map(() => false), few = [];
+  for (const g of gone) { const l = g.split("\n"), i = L.findIndex((_, k) => l.every((x, n) => L[k + n] === x)); if (i >= 0) l.forEach((_, n) => { off[i + n] = true; }); few.push(g); }
+  const cross = (s) => few.reduce((s, g) => { const at = s.toLowerCase().indexOf(g.toLowerCase()); return at < 0 || s.includes("\u0001") ? s : `${s.slice(0, at)}\u0001${s.slice(at, at + g.length)}\u0002${s.slice(at + g.length)}`; }, s);
+  return L.map((l, i) => off[i] ? `<p><s class="gone">${pips(esc(l))}</s></p>` : `<p>${pips(esc(l.split(/(\([^)]*\))/).map((s, k) => k % 2 ? s : cross(s)).join(""))).replace(/\u0001/g, `<s class="gone">`).replace(/\u0002/g, "</s>")}</p>`).join("");
+};
 /** One card, large, with its rules and what the engine does differently. */
 function read(name) {
   const c = cards.find((c) => c[0] === name), o = oracle[name];
-  zoom.hidden = true;
-  dlg.innerHTML = head(name) + `<div class="read">${img(name) ? `<img src="${img(name)}" alt="">` : ""}<div>${o ? `<p><b>${esc(o.type)}</b> ${pips(esc(o.cost))}</p>${o.text.split("\n").map((l) => `<p>${pips(esc(l))}</p>`).join("")}` : ""}${standsIn(name) ? `<p class="dim">This card ${esc(c?.[4] || "stands in for another one")}.</p>` : c?.[7] ? `<p class="dim">A blank here, only its cost, its size and its mana count: ${esc(c[4])}.</p>` : c?.[4] ? `<p class="dim">Differs here: ${esc(c[4])}.</p>` : ""}</div></div>`;
+  zoom.hidden = without.hidden = true;
+  dlg.innerHTML = head(name) + `<div class="read">${img(name) ? `<img src="${img(name)}" alt="">` : ""}<div>${o ? `<p><b>${esc(o.type)}</b> ${pips(esc(o.cost))}</p>${struck(o.text, c?.[8])}` : ""}${c?.[8]?.length ? `<p class="lack"><b>${c[8].length > 1 ? "The crossed-out lines don’t" : "The crossed-out line doesn’t"} work here yet.</b> The rest of the card does.</p>` : ""}${standsIn(name) ? `<p class="dim">This card ${esc(c?.[4] || "stands in for another one")}.</p>` : c?.[7] ? `<p class="dim">A blank here, only its cost, its size and its mana count: ${esc(c[4])}.</p>` : c?.[4] ? `<p class="dim">Differs here: ${esc(c[4])}.</p>` : ""}</div></div>`;
   dlg.open || dlg.showModal();
 }
 const pips = (h) => h.replace(/\{([^{}]{1,3})\}/g, (_, x) => `<i class="pip p${x.replace(/\W/g, "")}">${x === "T" ? "↷" : x}</i>`);
@@ -390,8 +405,8 @@ function tiles(s, list, key) {
   return [...group.values()].map((g) => {
     const m = g[0], n = cname(m[1]), [lit = "", says = ""] = Seat.tile(m[0]) ?? [], to = m[7] && s.bf.find((x) => x[0] === m[7]);
     const mark = g.length > 1 ? `×${g.length}` : m[9] ? `${m[9]}●` : m[8] ? `${m[8] > 0 ? "+" : ""}${m[8]}` : "";
-    return `<button class="perm${m[3] ? " tapped" : ""}${m[6] >= 0 ? " attack" : ""}${old.has(m[0]) ? "" : " new"}${lit && ` lit ${lit}`}" data-card="${esc(n)}" data-ids="${g.map((x) => x[0])}"${m[6] >= 0 ? ` data-to="${m[6]}"` : ""} style="${art(n)}" aria-label="${esc(n)}${m[13] ? `, now a ${esc(m[13])}` : ""}${m[14] ? `, counters: ${esc(m[14])}` : ""}${m[3] ? ", tapped" : ""}${lit ? `, ${{ can: "can be used", target: "can be chosen", chosen: "chosen", foe: "attacks you" }[lit]}` : ""}">
-      <em>${says ? esc(says) : to ? `on ${esc(cname(to[1]))}` : esc((m[14] ? `${m[14]} · ` : "") + (m[13] ? `${m[13]}: ${n}` : n))}</em>${m[10] ? `<u>${m[4]}/${m[5]}</u>` : ""}${mark ? `<s>${mark}</s>` : ""}</button>`;
+    return `<button class="perm${m[3] ? " tapped" : ""}${m[6] >= 0 ? " attack" : ""}${old.has(m[0]) ? "" : " new"}${lit && ` lit ${lit}`}" data-card="${esc(n)}" data-ids="${g.map((x) => x[0])}"${m[6] >= 0 ? ` data-to="${m[6]}"` : ""} style="${art(n)}" aria-label="${esc(n)}${cutSays(n)}${m[13] ? `, now a ${esc(m[13])}` : ""}${m[14] ? `, counters: ${esc(m[14])}` : ""}${m[3] ? ", tapped" : ""}${lit ? `, ${{ can: "can be used", target: "can be chosen", chosen: "chosen", foe: "attacks you" }[lit]}` : ""}">
+      <em>${says ? esc(says) : to ? `on ${esc(cname(to[1]))}` : esc((m[14] ? `${m[14]} · ` : "") + (m[13] ? `${m[13]}: ${n}` : n))}</em>${m[10] ? `<u>${m[4]}/${m[5]}</u>` : ""}${mark ? `<s>${mark}</s>` : ""}${cut(n)}</button>`;
   }).join("");
 }
 const pool6 = (l) => pips(l.map((n, k) => n > 0 ? n > 6 ? `${n} {${"WUBRGC"[k]}}` : `{${"WUBRGC"[k]}}`.repeat(n) : "").join(""));
@@ -513,7 +528,7 @@ async function undo() {
   G.tape = G.tape.filter((t) => t[0] <= n);
   try { await fetchGame(); G.logged = 0; $("#log").innerHTML = ""; G.prev = null; go(G.log.length); thinkOn(); } catch (e) { toast(e.message); } finally { G.busy = false; }
 }
-Seat = (await import("./seat.js" + V)).makeSeat({
+Seat = (await import("./seat.js" + V)).makeSeat({ cut, cutSays,
   $, $$, esc, img, art, face, cname, say, plain, redraw, undo, read, send: move, held, fights: () => G.fights,
   label: (p) => G.label[p],
   deckArt: Object.assign((p) => art(D[G.slug[p]].commander), { waiting: (p, q) => [q.cmd && D[G.slug[p]].commander, q.partner && D[G.slug[p]].partner].filter(Boolean) }),
@@ -714,9 +729,9 @@ function drawDeck(s) {
   const gc = new Set(site.brackets.changers), changer = (n) => gc.has(n.split(" // ")[0]), all = [...both(s), ...Object.keys(d.cards)].filter(changer);
   const groups = [["creature", "Creatures"], ["artifact", "Artifacts"], ["enchantment", "Enchantments"], ["instant", "Instants"], ["sorcery", "Sorceries"], ["planeswalker", "Planeswalkers"], ["land", "Lands"]];
   const own = Object.entries(d.deal ?? d.cards), gone = d.added ? missing(d) : null, real = own.filter(([n]) => !standsIn(n)), subs = own.filter(([n]) => standsIn(n));
-  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${d.added ? `${gone.n ? esc(remark(d, short(s), !mute(s))) : `All ${d.size} cards work.`}${d.hollow.length && !mute(s) ? ` <b>${esc(Added.hollow(d))}</b>: the deck plays without its plan.` : ""}${misleads(d) && !mute(s) ? " The lobby and Odds show its win rate all the same." : ""}${d.problems.length ? ` ${d.problems.map((p) => esc(p.text)).join(" ")}` : ""}</p>` : `${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p>`}${mute(s) ? instead(s) : ""}
+  $("#decklist").innerHTML = `<div class="deckhead" style="--art:url(${img(d.commander, "art_crop")})">${badge(s, true)}<h1>${esc(d.name)}</h1>${d.bracket_why ? `<p>${esc(d.bracket_why)}${all.length ? ` <span class="dim">Game Changers: ${all.map(esc).join(", ")}.</span>` : ""}</p>` : ""}<p class="dim">${esc(lead(s))}. ${d.added ? `${gone.much ? esc(remark(d, short(s), !mute(s))) : `All ${d.size} cards work.`}${d.hollow.length && !mute(s) ? ` <b>${esc(Added.hollow(d))}</b>: the deck plays without its plan.` : ""}${misleads(d) && !mute(s) ? " The lobby and Odds show its win rate all the same." : ""}${d.problems.length ? ` ${d.problems.map((p) => esc(p.text)).join(" ")}` : ""}</p>` : `${own.filter(([n]) => !info.get(n)?.[4]).length} of ${own.length} different cards follow their rules exactly; a line under a card says where the engine differs.</p>`}${mute(s) ? instead(s) : ""}
     <div class="row"><button data-do="play" class="main">Play it</button><button data-do="odds">Its odds</button>${d.added ? `${d.guest ? `<button data-do="keep">Keep this deck</button>` : `<button data-do="edit">Change</button>`}<button data-do="link">Copy link</button>${d.guest ? "" : `<button data-do="remove">Delete</button>`}` : ""}</div></div>${d.added ? Added.choice(d, "deck") : ""}` +
-    groups.map(([k, t]) => { const l = real.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure${changer(n) ? ` class="changer"` : ""}><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${changer(n) ? "<em>Game Changer</em>" : ""}${x[7] ? `<em class="blank">Blank</em>` : ""}${c > 1 || x[4] || x[5] ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[4] ? `${x[7] ? "Does nothing, for" : "Differs:"} ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("") +
+    groups.map(([k, t]) => { const l = real.filter(([n]) => info.get(n)?.[1] === k).sort((a, b) => info.get(a[0])[2] - info.get(b[0])[2] || a[0].localeCompare(b[0])); return l.length ? `<h2>${t} (${l.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${l.map(([n, c]) => { const x = info.get(n); return `<figure${changer(n) ? ` class="changer"` : ""}><img loading="lazy" src="${img(n)}" alt="${esc(n)}">${changer(n) ? "<em>Game Changer</em>" : ""}${x[7] ? `<em class="blank">Blank</em>` : x[8]?.length ? `<em class="blank">Lacks a line</em>` : ""}${c > 1 || x[4] || x[5] || x[8]?.length ? `<figcaption>${c > 1 ? `<b>${c} copies.</b> ` : ""}${x[8]?.length ? `Works without: ${quoted(x[8])}. ` : ""}${x[4] ? `${x[7] ? "Does nothing, for" : "Differs:"} ${esc(x[4])}. ` : ""}${x[5] ? `The pilot: ${esc(x[5])}.` : ""}</figcaption>` : ""}</figure>`; }).join("")}</div>` : ""; }).join("") +
     (subs.length ? `<h2>Stand-ins (${subs.reduce((a, b) => a + b[1], 0)})</h2><div class="cards">${subs.map(([n, c]) => `<figure><img src="${img(n)}" alt="${esc(n)}">${c > 1 ? `<figcaption><b>${c} copies.</b></figcaption>` : ""}</figure>`).join("")}</div>` : "");
 }
 $("#deckpick").onclick = (e) => { const b = e.target.closest("button"); if (b) b.dataset.s ? drawDeck(b.dataset.s) : Added.add(); };

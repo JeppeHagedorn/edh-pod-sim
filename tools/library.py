@@ -17,6 +17,8 @@ Entries made by hand (data/cards) always go first: those cards are in here only 
 
 data/library/works.json   cards that tools/from_forge.py converts and the engine reads: [cost, type, "power/toughness", text, colour identity, about, entry];
                           entry 0: made by hand, facts in data/oracle.json if they are there; null: needs none. And the tokens they make.
+data/library/parts.json   cards that work but for a line or two (tools/forge_partial.py): the same as in works.json, the missing lines in the entry ("missing": as they are printed), and as in blanks.json the reason;
+                          never one that works whole, and never counted as one. "lead": those that are fine as commanders all the same. And the tokens that only they make.
 data/library/blanks.json  the others: [cost, type, "power/toughness", 0, colour identity, about, entry, reason]; the entry says what is left of it (`blank`)
 data/library/names.json   other names -> name (other faces, names in other worlds), the banned cards, pictures of tokens
 data/library/combos.json  pairs of cards that can win or run on without end (https://commanderspellbook.com): only a hint, the page asks whether they are meant
@@ -28,6 +30,7 @@ import argparse, collections, json, os, pathlib, re, subprocess, sys, time, unic
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from from_forge import COLORS, KEYWORDS, Converter, Forge, Refuse, ROOT, braces, by_hand   # noqa: E402
 from forge_cards import NO_CARDS, refused   # noqa: E402
+from forge_partial import READ, partial   # noqa: E402
 from brackets import LANDS   # noqa: E402
 
 OUT = ROOT / "data/library"
@@ -173,7 +176,7 @@ def body(f):
 
 
 def engine(req):
-    exe = next((p for p in (ROOT / "target/release/podsim", ROOT / "target/quick/podsim") if p.exists()), None)
+    exe = max((p for p in (ROOT / "target/release/podsim", ROOT / "target/quick/podsim") if p.exists()), key=lambda p: p.stat().st_mtime, default=None)   # (the newest)
     if not exe: sys.exit("build the engine first: cargo build --release")
     return json.loads(subprocess.run([exe, "json"], input=json.dumps(req) + "\n", capture_output=True, text=True, check=True).stdout)
 
@@ -182,7 +185,7 @@ def make(root):
     forge, hand = Forge(root), by_hand()
     ours = json.loads((ROOT / "data/oracle.json").read_text(encoding="utf-8"))
     ours = {n: o for n, o in ours.items() if n in hand or not o.get("text") or o["type"].startswith("Basic ")}
-    works, blanks, other, no, wrong = {}, {}, {}, {}, refused()
+    works, parts, blanks, other, no, wrong, texts = {}, {}, {}, {}, {}, refused(), {}
     for p in sorted(forge.cards.rglob("*.txt")):
         if "rebalanced" in p.parts: continue   # (cards of a digital format)
         text = p.read_text(encoding="utf-8")
@@ -200,20 +203,28 @@ def make(root):
         try:
             if n in wrong: raise Refuse("wrong", wrong[n])
             e, o = forge.convert(n) if forge.script(n) == text else forge.convert_text(n, text)
-        except Refuse as x: no[n] = x
+        except Refuse as x: no[n] = x; texts[n] = text
         except Exception as x: no[n] = Refuse("unexpected form", repr(x))
         else:
             pt = f'{o["power"]}/{o["toughness"]}' if "power" in o else ""
             works[n] = [o["cost"], o["type"], pt, o["text"], col, ab, None if o["type"].startswith("Basic ") or not o["text"] and not set(e) & {"adventure_half", "back"} else e]
             continue
         blanks[n] = (f, col, ab)
+    # those that lack only a line or two. After all others: their tokens keep their names
+    for n, text in texts.items():
+        if n in wrong: continue
+        try: e, o = partial(forge, n, text)
+        except Refuse: continue
+        f, col, ab = blanks.pop(n); parts[n] = [o["cost"], o["type"], f'{o["power"]}/{o["toughness"]}' if "power" in o else "", o["text"], col, ab, e, why(no[n])]
+    if (odd := [n for l in ("no", "yes", "lead") for n in READ[l] if n in works or n not in parts and (l != "no" or n not in texts)]): sys.exit(f"tools/partial.json names cards that work whole now, or aren't partial: {odd}")
     # what the engine can't read after all
     maps = [[p.stem, p.read_text(encoding="utf-8")] for p in sorted((ROOT / "data/cards").glob("*.json"))]
-    r = engine({"check": {"maps": maps, "with": json.dumps({"tokens": forge.new, "cards": {n: c[6] for n, c in works.items() if c[6]}})}})
+    r = engine({"check": {"maps": maps, "with": json.dumps({"tokens": forge.new, "cards": {n: c[6] for n, c in [*works.items(), *parts.items()] if c[6]}})}})
     if "error" in r: sys.exit(r["error"])
     bad = dict(r["refused"])
     by_file = {n: sides(forge.script(n)) for n in bad if n in works}
     for n, faces in by_file.items(): blanks[n] = (faces[0], works[n][4], works[n][5]); no[n] = Refuse("engine", bad[n]); del works[n]
+    for n in [n for n in bad if n in parts]: blanks[n] = (sides(forge.script(n))[0], *parts.pop(n)[4:6])
     tokens = {n: t for n, t in forge.new.items() if n not in bad}
     out = {}
     for n, (f, col, ab) in sorted(blanks.items()):
@@ -228,13 +239,13 @@ def make(root):
         if isinstance(x, dict): [walk(v) for v in x.values()]
         elif isinstance(x, list): [walk(v) for v in x]
         elif isinstance(x, str) and x in tokens and x not in used: used.add(x); walk(tokens[x])
-    walk([c[6] for c in works.values()])
+    walk([c[6] for c in works.values()]); mine = set(used); walk([c[6] for c in parts.values()])
     if (gone := [n for n in wrong if n in works or n not in blanks]): sys.exit(f"tools/refuse.json names cards that aren't refused: {gone}")
     commit = subprocess.run(["git", "-C", root, "log", "-1", "--format=%H %cs"], capture_output=True, text=True).stdout.split()
     banned = re.search(r"^Banned:(.*)$", (forge.root / "forge-gui/res/formats/Casual/Commander.txt").read_text(encoding="utf-8"), re.M)[1].split("; ")
-    keys = {key(n) for n in [*works, *out]}
+    keys = {key(n) for n in [*works, *parts, *out]}
     names = {k: v for k, v in other.items() if key(k) not in keys}
-    return dict(sorted(works.items())), out, {n: tokens[n] for n in sorted(used)}, dict(sorted(names.items())), sorted(b.strip() for b in banned if b.strip() in works or b.strip() in out), commit   # (conspiracies are no cards of a deck)
+    return dict(sorted(works.items())), dict(sorted(parts.items())), out, {n: tokens[n] for n in sorted(mine)}, {n: tokens[n] for n in sorted(used - mine)}, dict(sorted(names.items())), sorted(b.strip() for b in banned if b.strip() in works or b.strip() in parts or b.strip() in out), commit   # (conspiracies are no cards of a deck)
 
 
 def engine_cost(c):
@@ -254,10 +265,11 @@ def read(name):
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
-def write(works, blanks, tokens, faces, banned, commit):
+def write(works, parts, blanks, tokens, others, faces, banned, commit):
     OUT.mkdir(exist_ok=True)
     j = json.dumps
     (OUT / "works.json").write_text(f'{{"source":{j(SOURCE)},"forge":{j(commit)},\n"tokens":{lines(tokens)},\n"cards":{lines(works)}}}\n', encoding="utf-8")
+    (OUT / "parts.json").write_text(f'{{"source":{j(SOURCE)},"forge":{j(commit)},\n"lead":{j(sorted(READ["lead"]), ensure_ascii=False)},\n"tokens":{lines(others)},\n"cards":{lines(parts)}}}\n', encoding="utf-8")
     (OUT / "blanks.json").write_text(f'{{"source":{j(SOURCE)},"forge":{j(commit)},\n"why":{j([w for _, w in WHY], ensure_ascii=False)},\n"cards":{lines(blanks)}}}\n', encoding="utf-8")
     write_names(read("names") | dict(faces=faces, banned=banned))
 
@@ -266,14 +278,14 @@ def write_names(d):
     (OUT / "names.json").write_text("{" + f'"source":{json.dumps(NAMES)},\n' + ",\n".join(f'"{k}":{lines(d.get(k, {})) if k != "banned" else json.dumps(d.get(k, []), ensure_ascii=False)}' for k in ("faces", "worlds", "banned", "tokens")) + "}\n", encoding="utf-8")
 
 
-def diff(works, blanks, tokens, every):
+def diff(works, parts, blanks, tokens, every):
     """Against the library that is there."""
-    a, b = read("works").get("cards", {}), read("blanks").get("cards", {})
+    a, p, b = (read(k).get("cards", {}) for k in ("works", "parts", "blanks")); b = p | b; blanks = parts | blanks
     if not a: return
     old_tokens = read("works").get("tokens", {})
     told = {"new cards that work": [n for n in works if n not in a and n not in b], "new cards that don't": [n for n in blanks if n not in a and n not in b],
-            "now they work": [n for n in works if n in b], "LOST, they no longer work": [n for n in blanks if n in a], "gone": [n for n in [*a, *b] if n not in works and n not in blanks],
-            "changed": [n for n in works if n in a and json.loads(json.dumps(works[n])) != a[n]], "changed among those that don't": [n for n in blanks if n in b and json.loads(json.dumps(blanks[n])) != b[n]], "tokens new or changed": [n for n in tokens if json.loads(json.dumps(tokens[n])) != old_tokens.get(n)]}
+            "now they work": [n for n in works if n in b], "now they work but for a line": [n for n in parts if n not in p and n in b], "no longer even partly": [n for n in p if n in blanks and n not in parts], "LOST, they no longer work": [n for n in blanks if n in a], "gone": [n for n in [*a, *b] if n not in works and n not in blanks],
+            "changed": [n for n in works if n in a and json.loads(json.dumps(works[n])) != a[n]], "changed among those that don't": [n for n in blanks if n in b and (n in p) == (n in parts) and json.loads(json.dumps(blanks[n])) != b[n]], "tokens new or changed": [n for n in tokens if json.loads(json.dumps(tokens[n])) != old_tokens.get(n)]}
     for k, l in told.items():
         if l: print(f"{k}: {len(l)}\n  {'; '.join(l if every else l[:12])}{'' if every or len(l) < 13 else ' ...'}")
     if not any(told.values()): print("nothing has changed")
@@ -300,7 +312,7 @@ def worlds():
             for f in (c, *c.get("card_faces", [])[:1]):
                 if f.get("flavor_name"): out[f["flavor_name"].split(" // ")[0]] = n
         url = d.get("next_page")
-    cards = read("works").get("cards", {}) | read("blanks").get("cards", {})
+    cards = read("works").get("cards", {}) | read("parts").get("cards", {}) | read("blanks").get("cards", {})
     if cards: out = {k: n for k, n in out.items() if n in cards}   # (tokens have such names, too)
     if len(out) < 100: sys.exit(f"only {len(out)} names: not taken over")
     write_names(read("names") | dict(worlds=dict(sorted(out.items())))); print(len(out), "names")
@@ -316,7 +328,7 @@ def digital():
 
 def combos():
     url, out = "https://backend.commanderspellbook.com/variants/?" + urllib.parse.urlencode({"limit": 100, "q": "cards=2 legal:commander"}), set()
-    cards = read("works")["cards"] | read("blanks")["cards"]
+    cards = read("works")["cards"] | read("parts")["cards"] | read("blanks")["cards"]
     while url:
         d = ask(url); time.sleep(0.7)
         for v in d["results"]:
@@ -333,7 +345,7 @@ def write_combos(pairs):
 
 def images():
     """A picture for each token of the library: [Scryfall's id, artist]. Only new ones are looked up."""
-    d = read("names"); have = d.get("tokens", {}); tokens = read("works")["tokens"]; ours = json.loads((ROOT / "data/images.json").read_text())
+    d = read("names"); have = d.get("tokens", {}); tokens = read("works")["tokens"] | read("parts")["tokens"]; ours = json.loads((ROOT / "data/images.json").read_text())
     # (other faces and halves of cards are pictures of those cards)
     front = {n: d["faces"][n] for n in tokens if n in d.get("faces", {}) and n not in ours}; have = {n: v for n, v in have.items() if n in tokens and n not in front}; want = sorted(set(front.values()))
     cards = {c["name"].split(" // ")[0]: c for k in range(0, len(want), 75) for c in ask("https://api.scryfall.com/cards/collection", {"identifiers": [{"name": n} for n in want[k:k + 75]]})["data"]}
@@ -360,15 +372,15 @@ def main():
     if a.combos: return combos()
     if a.digital: return digital()
     if a.card:
-        for k in ("works", "blanks"):
+        for k in ("works", "parts", "blanks"):
             if (c := read(k)["cards"].get(a.card)): return print(k, json.dumps(c, ensure_ascii=False, indent=1))
         return print("not in the library")
     if not a.forge: ap.error("--forge DIR: a checkout of Forge")
-    works, blanks, tokens, faces, banned, commit = make(a.forge)
+    works, parts, blanks, tokens, others, faces, banned, commit = make(a.forge)
     mine = sum(c[6] == 0 for c in works.values())
-    print(f"Forge {commit[0][:10]} of {commit[1]}: {len(works) + len(blanks)} cards; {len(works) - mine} converted, {mine} made by hand, {len(blanks)} don't work yet; {len(tokens)} tokens")
-    diff(works, blanks, tokens, a.all)
-    if not a.diff: write(works, blanks, tokens, faces, banned, commit); print({p.name: f"{p.stat().st_size // 1024} KB" for p in sorted(OUT.iterdir())})
+    print(f"Forge {commit[0][:10]} of {commit[1]}: {len(works) + len(parts) + len(blanks)} cards; {len(works) - mine} converted whole, {mine} made by hand, {len(parts)} but for a line or two, {len(blanks)} don't work yet; {len(tokens)} tokens, {len(others)} only of partial cards")
+    diff(works, parts, blanks, tokens, a.all)
+    if not a.diff: write(works, parts, blanks, tokens, others, faces, banned, commit); print({p.name: f"{p.stat().st_size // 1024} KB" for p in sorted(OUT.iterdir())})
 
 
 if __name__ == "__main__":

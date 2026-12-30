@@ -1,7 +1,7 @@
 // A person's seat: every question of the engine (`Ask` in src/human.rs) at the table. What can be chosen is lit on the
 // battlefield, in the hand or in a sheet of cards, and the panel below has the question, its buttons and the pilot's suggestion.
 // The answer is one move: {act}, {pick} or {same}, {attack}, {block}, {pass}; {hold} answers nothing: it is the switch for one's own spells.
-export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules, label, deckArt, send, undo, read, redraw, fights, held }) {
+export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules, label, deckArt, send, undo, read, redraw, fights, held, cut, cutSays }) {
   const dock = $("#dock"), sheet = $("#sheet");
   let A = null, S = null, me = 0, U = {}, at = 0, past = [], tiles = new Map(), mats = new Map(), N = 0, touch = false, nav = false;
   const count = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -282,7 +282,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     const l = A.options.map((o, i) => [o, i]).filter(([o]) => o.hand && o.card === h[k]), n = h.slice(0, k).filter((c) => c === h[k]).length;
     return (l[n] ?? l.at(-1))?.[1];
   }
-  const pic = (name, d, cls, tag = "") => `<button ${d} class="${cls}" data-card="${esc(name)}" aria-label="${esc(name)}"><span>${esc(name)}</span><img src="${img(name, "small")}" alt="">${tag ? `<em>${tag}</em>` : ""}</button>`;
+  const pic = (name, d, cls, tag = "") => `<button ${d} class="${cls}" data-card="${esc(name)}" aria-label="${esc(name)}${cutSays(name)}"><span>${esc(name)}</span><img src="${img(name, "small")}" alt="">${cut(name)}${tag ? `<em>${tag}</em>` : ""}</button>`;
   function hand(s, p) {
     const h = s.pl[p].hand, g = A?.ask === "act" ? groups() : new Map(), extra = [...g].filter(([k]) => k[0] === "z");
     let out = h.map((c, k) => {
@@ -303,8 +303,8 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
     sheet.hidden = off; if (off) return;
     const big = start || l.length < 9, figs = l.length ? l.map(([o, i]) => {
       const n = U.on.indexOf(i), name = cname(o.card);
-      return `<button data-opt="${i}" class="${n >= 0 ? "on" : ""}" data-card="${esc(name)}" aria-label="${esc(name)}"><span>${esc(name)}</span><img src="${img(name)}" alt="">${n >= 0 && !one() ? `<em>${n + 1}</em>` : ""}${o.text ? `<small>${rules(plain(o.text))}</small>` : ""}</button>`;
-    }) : S.pl[me].hand.map((c) => `<button data-read="${esc(cname(c))}" data-card="${esc(cname(c))}" aria-label="${esc(cname(c))}"><span>${esc(cname(c))}</span><img src="${img(cname(c))}" alt=""></button>`);
+      return `<button data-opt="${i}" class="${n >= 0 ? "on" : ""}" data-card="${esc(name)}" aria-label="${esc(name)}${cutSays(name)}"><span>${esc(name)}</span><img src="${img(name)}" alt="">${cut(name)}${n >= 0 && !one() ? `<em>${n + 1}</em>` : ""}${o.text ? `<small>${rules(plain(o.text))}</small>` : ""}</button>`;
+    }) : S.pl[me].hand.map((c) => `<button data-read="${esc(cname(c))}" data-card="${esc(cname(c))}" aria-label="${esc(cname(c))}${cutSays(cname(c))}"><span>${esc(cname(c))}</span><img src="${img(cname(c))}" alt="">${cut(cname(c))}</button>`);
     const key = JSON.stringify([N, A.title, l.length]), h = `<div class="fan${big ? " big" : ""}">${figs.join("")}</div>`;
     if (sheet.key !== key) { sheet.innerHTML = `${l.length > 12 ? `<input type="search" placeholder="Find a card (${l.length})" aria-label="Find a card">` : ""}<div class="body"></div>`; sheet.key = key; sheet.html = ""; }
     if (sheet.html !== h) { const y = sheet.scrollTop; $(".body", sheet).innerHTML = h; sheet.html = h; sheet.scrollTop = y; filter(); }

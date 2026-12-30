@@ -334,3 +334,18 @@ fn decayed_by_a_counter() {
     t.hit(&[(e, 2)]);
     assert!(!t.there(e), "{:#?}", t.0.log);
 }
+/// One rule for what doesn't stay in a graveyard: Blightsteel Colossus goes alone and is never seen leaving it, Kozilek takes all of it along and is.
+#[test]
+fn nobody_stays_buried() {
+    for (card, left, hits) in [("Kozilek, Butcher of Truth", 0, 3), ("Blightsteel Colossus", 1, 1)] {
+        let mut t = at(&[]);
+        t.put(0, "Syr Konrad, the Grim");
+        let k = t.put(0, card);
+        t.grave(0, "Craw Wurm");
+        t.0.settle();
+        let n = t.0.pl[0].library.len();
+        t.kill(k);
+        assert_eq!((t.0.pl[0].gy.len(), t.0.pl[0].library.len(), 40 - life(&t, 1)), (left, n + 2 - left, hits), "{card}: {:#?}", t.0.log);
+        assert!(t.0.pl[0].library.contains(&t.c(card)));
+    }
+}

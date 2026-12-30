@@ -64,5 +64,22 @@ def cards(forge, new=None):
     return [n for n, (e, o) in now.items() if n not in had or had[n][6] not in (0, None) and told(e, forge.new) != told(had[n][6], tokens) or had[n][6] is None and o["text"] and not o["type"].startswith("Basic ") and plain(e) is not None]
 
 
+def open_(root):
+    """The converter; "half:DIR": of the partial cards (tools/forge_partial.py) only what is left of them."""
+    if not root.startswith("half:"): return X.Forge(root)
+    from forge_partial import Half
+    return Half(root[5:])
+
+
+def half(a):
+    """Reads --partial: the checks then look at the partial cards of the library, without the missing lines."""
+    if not a.partial: return X.Forge(a.forge or ".")
+    a.forge = "half:" + a.forge; return open_(a.forge)
+
+
+def parts(): return list(json.loads((X.ROOT / "data/library/parts.json").read_text(encoding="utf-8"))["cards"])
+
+
 def options(ap):
+    ap.add_argument("--partial", action="store_true", help="the cards that work but for a line (data/library/parts.json), as if they were printed without it")
     ap.add_argument("--new", metavar="COMMIT", nargs="?", const="HEAD", help="only cards that are new or have another entry than in the library of this commit (HEAD)")

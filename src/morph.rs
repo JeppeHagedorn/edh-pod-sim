@@ -374,6 +374,8 @@ impl Game {
         self.emit(Ev::DrawStep, v, p);
         self.settle();
     }
+    /// Cards that don't stay in a graveyard: however one got there, its owner shuffles it, or all of the graveyard, into the library before anybody acts again.
+    /// (By the rules that is a trigger for most, so an instant could still take it out in response: not here. For Blightsteel Colossus it is what happens instead, and nobody sees it lie there.)
     pub(super) fn reshuffle(&mut self) {
         for p in 0..self.pl.len() {
             if !self.pl[p].reshuffle { continue }
@@ -381,6 +383,15 @@ impl Game {
                 let card = self.pl[p].gy.remove(k);
                 say!(self, "    {} is shuffled into the library", self.def(card).name);
                 self.pl[p].library.push(card);
+                self.shuffle_library(p as u8);
+            }
+            if let Some(&card) = self.pl[p].gy.iter().find(|&&k| self.def(k).r.reshuffle_all) {
+                say!(self, "    {}: the whole graveyard of {} is shuffled into the library", self.def(card).name, self.name(p as u8));
+                // (it lay there itself, for whoever sees cards leave a graveyard; a commander left there may go home instead)
+                if self.any.exhumes { self.watch_piles() }
+                let mut all = std::mem::take(&mut self.pl[p].gy);
+                self.call_home(p as u8, &mut all);
+                self.pl[p].library.extend(all);
                 self.shuffle_library(p as u8);
             }
         }

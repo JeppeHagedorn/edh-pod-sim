@@ -3561,6 +3561,8 @@ pub struct Rules {
     pub note: String,
     /// a play the pilot never considers, or a choice it always makes the same way (the card's rules are all there)
     pub play: String,
+    /// the printed lines that don't work here, word for word; the rest does (tools/forge_partial.py)
+    pub missing: Vec<String>,
     /// the card does nothing here
     pub blank: bool,
     /// stands in for a card that isn't mapped: nothing but cycling, never cast (web/deck.js, `fillers`)
@@ -3748,6 +3750,8 @@ pub struct Rules {
     pub steal_countered: bool,
     /// goes from the graveyard into the library
     pub reshuffle: bool,
+    /// the same, but all of its owner's graveyard goes with it (Kozilek, Butcher of Truth)
+    pub reshuffle_all: bool,
     // --- wort
     /// it has the activated abilities of the top card of the library while that matches `cast_top` (whose spells gain no haste)
     pub top_acts: bool,

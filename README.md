@@ -252,7 +252,7 @@ What a permanent is worth to the pilot while it stays (`value`) is worked out fr
 Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 81% of the nonbasic cards of the
 median deck work (61% before the building blocks of `src/blocks.rs`), 15 of its cards are left to map, and the commander is ready in 101 of the 183 (34
 before). With the commander ready and at most ten cards left there are 34 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 60% work.
-Counted by how much they are played, 81.9% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
+Another 2.6% of the printed cards work but for a line (60.8% whole); counted by how much they are played 1.2% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, 81.9% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
 here that the entry says what the card does and the engine does it, not that the pilot makes good use of it: it sees no use in milling opponents, for one (Maddening Cacophony).
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
 (some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what
@@ -301,8 +301,22 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
 | made by hand (they always go first) | 2,143 |
-| converted | 17,963 |
-| not yet: **blanks** | 13,749 |
+| converted whole | 17,969 |
+| converted but for a line or two: they play without it, and say so | 893 |
+| not yet: **blanks** | 12,850 |
+
+**But for a line.** A card that the converter refuses only for a line or two works without them: Sword of Fire and Ice without its protection, Daze at its full price only (`tools/forge_partial.py`, `data/library/parts.json`). It never counts as one that works whole. In the form, on the
+deck's page and at the table it is marked (✂), with the missing line in the card's own words; opened, the card has that line crossed out. It stays refused when what is missing is a price, a drawback or a restriction (it would be better than the card), when the card is played for that line, when another line needs
+it, and an instant or a sorcery may lack only one more way to cast it. The 500 most played of them were read by eye, and the verdicts are in `tools/partial.json`. As a commander such a card counts as one that doesn't work, but for the 30 that somebody has read and found fine there.
+What a missing line costs: cards that work whole lost one line that this rule would let go. Three such cards, four copies each, went into decks of the page in the place of twelve of their nonland cards; same shuffles, same opponents, 600 games a deck and way. Points of win rate against the whole cards, 95% over the decks:
+
+| twelve cards | first seeds (28 decks, 84 cards) | other seeds (16 decks, 48 cards) | together (26,400 games a way) |
+|---|---|---|---|
+| without a line | +0.5 ± 0.6 | +0.2 ± 1.3 | +0.4 ± 0.6 |
+| stand-ins instead | +3.8 ± 1.3 | +4.4 ± 1.7 | +4.0 ± 1.0 |
+
+So no loss is to be seen, and more than 0.02 points a card is unlikely on average. (The stand-ins win more than the whole cards because these were drawn at random and don't belong to the deck: what counts is how far off it is.) A single deck was off by about 1.6 points beyond the noise, with stand-ins by 5.
+A card without a line counts as a third of a missing one: chosen on the first seeds, where it was 0.13 (-0.02 to 0.27) of the way, and careful on the others, too (0.05, -0.29 to 0.28).
 
 A blank keeps its type and cost: lands and mana rocks make their mana, a creature is a body with its size (its mana value where the size varies) and keywords, everything else does
 nothing. It is kept from being more than the card itself: no mana from a rock that stays tapped or has to be paid for otherwise, one mana from a land, no body of more than
@@ -324,13 +338,15 @@ were hidden (four draws for each deck and number, half of them first among cards
 
 So with three to five cards missing it makes no difference that these games show; from eight on blanks are too weak (cyclers are 2.2 ± 1.6 points better with 8 cards, 2.6 ± 1.6 with 15), and cyclers and the mix are about as good as each other. The commander was never among the hidden cards: a deck without its commander isn't measured by this.
 
-A win rate of a deck with missing cards has its margin next to it: the noise of the games plus 1.5 points times the root of the number of missing cards (4 points for 8 cards; a careful judgement from these games, not an interval), and with blanks a word that it is about a third of a point per card too low.
+A win rate of a deck with missing cards has its margin next to it: the noise of the games plus 1.5 points times the root of the number of missing cards (4 points for 8 cards; a careful judgement from these games, not an interval), and with blanks a word that it is about a third of a point per card too low. A card that lacks only a line counts as a third of a missing one, there and in the limit below.
 
 **No win rate for a deck that is mostly not there.** When its commander doesn't work, or more than 15 of its cards don't (more than 10 if they are left as blanks), the page gives no win rate for that deck by itself, in the form, on the deck's page, in
 the lobby (where it can't be backed for points either) and in Odds. It says why, and "Show it anyway" shows the number with the remark. Among the results such decks stand last, by name: their order would say what the number may not. Measured: decks whose unknown cards were made blanks fell from 24% to 6% of
 their games on average, and the order among them was lost, so such a number says nothing about the deck, not even whether it is better than another. The other decks of its pod or ranking keep their
 numbers with a word that they are off, too: they play against a deck that is weaker than the real one. Watching and playing such a deck is always possible.
 ```
+python3 tools/forge_partial.py --forge ../forge "Sword of Fire and Ice"   # what is missing, or why a card stays refused
+python3 tools/partial_cost.py --forge ../forge --rank FILE   # what a missing line costs, in games
 python3 tools/library.py --forge ../forge            # makes the library again (1-3 minutes); says what is new, changed or lost (--diff: only says it)
 node tools/fuzz_library.mjs                          # random decks of converted cards: does one stop the engine?
 node tools/test_deck.mjs; python3 tools/test_library.py
@@ -341,12 +357,12 @@ The library is about 1.4 MB compressed and is loaded only when somebody adds a d
 | Forge's 183 Commander precons | decks |
 |---|---|
 | no card missing: the twelve on the page | 12 |
-| the commander works, at most ten cards missing: they get a win rate whatever takes their place (Token Triumph 3, First Flight 4, Elven Empire 5, Land's Wrath 6 and others) | 22 |
-| the commander works, 11 to 15 missing: a win rate with stand-ins, none if they are left blank | 29 |
-| the commander works, more than 15 missing | 38 |
-| the commander doesn't work | 82 |
+| the commander works, at most ten cards missing: they get a win rate whatever takes their place (Token Triumph 3, First Flight 4, Elven Empire 5, Land's Wrath 5⅓ and others) | 22 |
+| the commander works, 11 to 15 missing: a win rate with stand-ins, none if they are left blank | 32 |
+| the commander works, more than 15 missing | 36 |
+| the commander doesn't work (one of them lacks only a line) | 81 |
 
-The median precon has 15 cards missing. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
+(A card without a line is a third of a missing one here. In all 183 there are 141 of them; as missing cards the counts would be 22, 30, 37 and 82.) The median precon has 15 cards missing. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
 Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
 Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
 

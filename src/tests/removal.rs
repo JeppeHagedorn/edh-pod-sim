@@ -78,7 +78,7 @@ fn no_target_is_narrower_than_the_card() {
         for (name, e) in d["with"]["cards"].as_object().unwrap() { check(name, d["with"]["oracle"][name]["text"].as_str().or(facts[name]["text"].as_str()).unwrap(), e); }
     }
     let mut n = 0;
-    for (name, c) in read("data/library/works.json".as_ref())["cards"].as_object().unwrap() { n += check(name, c[3].as_str().unwrap_or(""), &c[6]) }
+    for f in ["works", "parts"] { for (name, c) in read(format!("data/library/{f}.json").as_ref())["cards"].as_object().unwrap() { n += check(name, c[3].as_str().unwrap_or(""), &c[6]) } }
     assert!(n > 3000, "{n}");
 }
 

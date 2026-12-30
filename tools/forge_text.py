@@ -236,7 +236,7 @@ FORGE = None
 
 def work(x):
     global FORGE
-    root, names = x; FORGE = FORGE or X.Forge(root); out = []
+    root, names = x; FORGE = FORGE or forge_cards.open_(root); out = []
     for c in names:
         try: out.append((c, facts(FORGE, c)))
         except X.Refuse as w: out.append((c, str(w))); continue
@@ -251,9 +251,9 @@ def work(x):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cards", nargs="*"); ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--rule"); ap.add_argument("--count", action="store_true"); ap.add_argument("--accept", action="store_true"); ap.add_argument("--n", type=int, default=30); ap.add_argument("--jobs", type=int, default=2); forge_cards.options(ap)
-    a = ap.parse_args(); forge = X.Forge(a.forge or "."); known = json.loads(KNOWN.read_text(encoding="utf-8")) if KNOWN.exists() else {}
+    a = ap.parse_args(); forge = forge_cards.half(a); known = json.loads(KNOWN.read_text(encoding="utf-8")) if KNOWN.exists() else {}
     found, kept, n0 = collections.defaultdict(dict), {}, 0
-    names = a.cards or forge_cards.cards(forge, a.new); some = [(a.forge or ".", names[k:k + 200]) for k in range(0, len(names), 200)]
+    names = a.cards or (forge_cards.parts() if a.partial else forge_cards.cards(forge, a.new)); some = [(a.forge or ".", names[k:k + 200]) for k in range(0, len(names), 200)]
     with multiprocessing.Pool(min(a.jobs, len(some)) or 1) as pool: res = [x for l in pool.imap(work, some) for x in l]
     for c, r in dict(res).items():
         if isinstance(r, str):
@@ -264,8 +264,9 @@ def main():
         for r, w in q.items(): found[r][c] = w
     if a.accept:
         # (what isn't looked at now stays as it was)
+        half = set(forge_cards.parts())
         for r in {*known, *found}:
-            keep = {c: v for c, v in known.get(r, {}).items() if a.new and c not in kept}; known[r] = keep | {c: forge_cards.print_of(kept[c][1]) for c in found.get(r, ())}
+            keep = {c: v for c, v in known.get(r, {}).items() if (a.new or a.partial or c in half) and c not in kept}; known[r] = keep | {c: forge_cards.print_of(kept[c][1]) for c in found.get(r, ())}
         KNOWN.write_text("{\n" + ",\n".join(f"{json.dumps(r)}: {json.dumps(dict(sorted(l.items())), ensure_ascii=False)}" for r, l in sorted(known.items()) if l) + "\n}\n", encoding="utf-8"); print(sum(map(len, found.values())), "accepted"); return 0
     # (what was settled holds for the entry that was looked at, not for a later one)
     new = {r: {c: w for c, w in l.items() if a.cards or a.rule or known.get(r, {}).get(c) != forge_cards.print_of(kept[c][1])} for r, l in found.items() if not a.rule or r == a.rule}

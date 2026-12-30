@@ -1,6 +1,6 @@
 // node tools/test_deck.mjs: lists as people paste them, broken ones too, against the library (web/deck.js, data/library).
 import assert from "node:assert/strict"; import fs from "node:fs"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { fileURLToPath } from "node:url";
-import { library } from "./deck.mjs"; import { FILL, FILLS, FILL_WORDS, MOST, build, demands, doubt, drift, file, fillers, key, listed, margin, misleads, missing, read, remark, slug, standsIn, tribe } from "../web/deck.js";
+import { library } from "./deck.mjs"; import { FILL, FILLS, FILL_WORDS, MOST, PART, build, demands, doubt, drift, file, fillers, key, listed, margin, misleads, missing, read, remark, slug, standsIn, tribe } from "../web/deck.js";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), lib = library(), json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 let n = 0; const test = (name, f) => { f(); n++; };
 const SAI = json("data/decks/sai.json"), rest = Object.entries(SAI.cards), says = (d) => d.problems.map((p) => p.text).join(" | ");
@@ -43,7 +43,7 @@ test("other names of cards", () => {
   assert.equal(lib.find("No Such Card At All"), undefined);
 });
 test("an apostrophe as word processors write it", () => assert.equal(build(lib, "1 Sai, Master Thopterist\n1 Urza’s Saga").cards["Urza's Saga"], 1));
-test("two names never share a key by accident", () => { const k = new Map(); let l = []; for (const n of [...Object.keys(lib.works), ...Object.keys(lib.blanks)]) { if (k.has(key(n))) l.push([k.get(key(n)), n]); k.set(key(n), n); } assert.deepEqual(l.map((x) => x.join()), ["Wasteland,Waste Land"]); assert.equal(lib.find("Wasteland"), "Wasteland"); });
+test("two names never share a key by accident", () => { const k = new Map(); let l = []; for (const n of [...Object.keys(lib.works), ...Object.keys(lib.parts), ...Object.keys(lib.blanks)]) { if (k.has(key(n))) l.push([k.get(key(n)), n]); k.set(key(n), n); } assert.deepEqual(l.map((x) => x.join()), ["Wasteland,Waste Land"]); assert.equal(lib.find("Wasteland"), "Wasteland"); });
 
 test("words of the language are no cards", () => { for (const w of ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"]) { assert.equal(lib.find(w), undefined, w); assert.match(says(build(lib, `Commander\n1 ${SAI.commander}\n\nDeck\n1 ${w}\n98 Island`)), /A name we don’t know/, w); } });
 test("a list in another language, or a whole file in one line, holds nobody up", () => {
@@ -113,7 +113,7 @@ test("the lists that the page offers", () => { const l = fs.readdirSync(path.joi
 test("what stands in for the cards that don't work yet", () => {
   const text = "Commander\n1 Thelon of Havenwood\n\nDeck\n1 Chatterfang, Squirrel General\n1 Explore\n1 Amonkhet Raceway\n1 Xqzzt the Unprinted\n40 Forest\n55 Swamp", of = (fill) => build(lib, text, { fill }), d = of(), lost = d.blank.cards.map((c) => c.name).filter((n) => n !== d.commander);
   assert.equal(FILL, "mix"); assert.deepEqual(Object.keys(FILL_WORDS), FILLS); assert.equal(d.fill, FILL); assert.equal(of("nonsense").fill, FILL); assert.throws(() => file(lib, d, "nonsense"), /mix, cyclers, blanks/);
-  assert.ok(lost.includes("Amonkhet Raceway")); assert.deepEqual(d.lost, { "Xqzzt the Unprinted": 1 }); assert.deepEqual(missing(d), { n: lost.length + 2, lead: 1, rest: lost.length + 1, of: 100 });
+  assert.ok(lost.includes("Amonkhet Raceway")); assert.deepEqual(d.lost, { "Xqzzt the Unprinted": 1 }); assert.deepEqual(missing(d), { n: lost.length + 2, lead: 1, rest: lost.length + 1, of: 100, part: 0, much: lost.length + 2 });
   assert.deepEqual([d.size, of("blanks").size], [100, 99]); assert.match(says(d), /don’t know: “Xqzzt the Unprinted”\. A cycler stands in for it\./); assert.match(says(of("blanks")), /It is left out\. \| 99 cards: 1 is missing/); assert.ok(!JSON.stringify(file(lib, of("blanks"))).includes('"fill"'));
   for (const fill of ["mix", "cyclers"]) {
     const x = of(fill), f = file(lib, x), names = Object.keys(f.filled); assert.equal(f.fill, fill); assert.equal(JSON.stringify(f), JSON.stringify(file(lib, d, fill)));
@@ -124,7 +124,7 @@ test("what stands in for the cards that don't work yet", () => {
     assert.equal(names.includes("Cycler (for Amonkhet Raceway)"), fill === "cyclers"); assert.equal(names.includes("Forest (for Amonkhet Raceway)"), fill === "mix"); assert.ok(names.includes("Cycler (for Xqzzt the Unprinted)"));
   }
   // no real card looks like a stand-in
-  for (const l of [lib.works, lib.blanks]) for (const n in l) assert.equal(standsIn(n), null, n);
+  for (const l of [lib.works, lib.parts, lib.blanks]) for (const n in l) assert.equal(standsIn(n), null, n);
   // nothing missing: no choice, and the same deck whatever is asked for. A commander alone is nothing that could be filled
   const whole = `Commander\n1 ${SAI.commander}\n\nDeck\n99 Island`; for (const fill of FILLS) { const x = build(lib, whole, { fill }); assert.deepEqual([x.fill, missing(x).n, fillers(lib, x).length, slug(x)], [FILL, 0, 0, slug(build(lib, whole))]); }
   { const x = build(lib, "Commander\n1 Thelon of Havenwood\n\nDeck\n99 Forest", { fill: "blanks" }); assert.deepEqual([x.fill, missing(x).n, missing(x).rest, fillers(lib, x).length], [FILL, 1, 0, 0]); }
@@ -162,6 +162,26 @@ test("a commander that doesn't work, or too many cards: no win rate; else how fa
   // names that nobody knows are missing cards too
   const u = build(lib, `Commander\n1 ${SAI.commander}\n\nDeck\n${Array.from({ length: 16 }, (_, i) => `1 Unbekannt ${"abcdefghijklmnop"[i]}`).join("\n")}\n83 Island`); assert.equal(misleads(u), "16 of its 100 cards don’t work here yet");
 });
+test("cards that work but for a line: told apart, a third of a missing card each, and no commander unless it was read", () => {
+  const plain = Object.keys(lib.parts).filter((n) => !lib.parts[n][4] && !lib.parts[n][5]?.c), blank = Object.keys(lib.blanks).filter((n) => !lib.blanks[n][4] && !/Land/.test(lib.blanks[n][1]) && !lib.blanks[n][5]?.c), white = Object.keys(lib.parts).filter((n) => !lib.parts[n][5]?.c && !/Land/.test(lib.parts[n][1]));
+  const d = (k, b = 0, fill, c = "Sai, Master Thopterist") => build(lib, `Commander\n1 ${c}\n\nDeck\n${[...white.slice(0, k), ...blank.slice(0, b)].map((n) => `1 ${n}`).join("\n")}\n${99 - k - b} Wastes`, { fill });
+  assert.ok(plain.length > 20 && plain.includes("Sword of Fire and Ice"));
+  const c = lib.card("Sword of Fire and Ice"); assert.deepEqual([c.state, c.missing, c.able], ["part", ["Protection from red and from blue"], false]); assert.deepEqual([lib.card("Sol Ring").missing, lib.card("Sol Ring").able], [[], true]);
+  const x = d(4, 3); assert.deepEqual([x.part.n, x.blank.n, x.exact.n + x.near.n, x.size], [4, 3, 93, 100]); assert.deepEqual(x.part.cards.map((y) => y.missing.length > 0), [true, true, true, true]); assert.deepEqual(missing(x), { n: 3, lead: 0, rest: 3, of: 100, part: 4, much: 3 + 4 * PART });
+  // they play: nothing stands in for them, and the words go along
+  const f = file(lib, x); assert.equal(Object.keys(f.filled).length, 3); for (const n of white.slice(0, 4)) { assert.equal(f.cards[n], 1); assert.ok(f.with.cards[n].missing.length && !f.with.cards[n].blank && f.with.oracle[n]); }
+  // the win rate: they count for a part of a missing card, in the limit and in the margin
+  const most = Math.floor(MOST.mix / PART); assert.equal(misleads(d(most)), ""); assert.equal(misleads(d(most + 1)), `${most + 1} of its 100 cards lack a line`); assert.match(misleads(d(3, 15)), /^15 of its 100 cards don’t work here yet and 3 more lack a line$/); assert.equal(misleads(d(0, 15)), "");
+  assert.match(misleads(d(3, 10, "blanks")), /and 3 more lack a line, too many to leave them blank$/); assert.equal(margin(d(4)).points, 1.5 * Math.sqrt(4 * PART)); assert.equal(margin(d(4, 0, "blanks")).low, 0);
+  assert.match(doubt(d(1), 2), /^±2\.0 for chance, ±\d\.\d for 1 card without a line$/); assert.match(doubt(d(4, 3), 2), /for 3 stand-ins and 4 cards without a line$/); assert.match(remark(d(1), "X"), /^1 of X’s 100 cards works but for a line\. That can put/); assert.match(remark({ ...x, deal: f.cards }, "X"), /^3 of X’s 100 cards don’t work here yet; cyclers take their place\. 4 more work but for a line\. That can/);
+  // only partial cards: nothing to choose a stand-in for
+  assert.equal(fillers(lib, d(4)).length, 0); assert.equal(slug(d(4)), slug(d(4, 0, "blanks")));
+  // a commander that lacks a line doesn't count as working, one that was read does
+  const lead = Object.keys(lib.parts).find((n) => lib.parts[n][5]?.c && !lib.parts[n][5].p && !lib.able.has(n)), good = [...lib.able].find((n) => !lib.parts[n][5].p), a = d(0, 0, undefined, lead), b = d(0, 0, undefined, good);
+  assert.deepEqual([a.hollow, a.halved], [[lead], [lead]]); assert.equal(misleads(a), `its commander (${lead}) lacks a line here`); assert.match(misleads(d(0, 2, undefined, lead)), /lacks a line here, and 2 other cards don’t work yet$/); assert.match(remark(a, "X"), /^1 of X’s 100 cards works but for a line, its commander\. The deck is likely better/);
+  assert.deepEqual([b.hollow, b.halved, misleads(b), b.part.n], [[], [], "", 1]); assert.equal(file(lib, a).with.cards[lead].missing.length > 0, true);
+});
+test("the page's own decks have no partial card", () => { for (const f of fs.readdirSync(path.join(root, "data/decks"))) { const x = json(`data/decks/${f}`); for (const n of [x.commander, x.partner, ...Object.keys(x.cards)].filter(Boolean)) assert.ok(!lib.parts[n], n); } });
 test("a list may name its bracket", () => { const b = (t) => build(lib, `Name = X\n${t}\n\nCommander\n1 ${SAI.commander}\n\nDeck\n99 Island`); assert.equal(b("Bracket = 4").bracket, 4); assert.equal(b("Bracket: 2").bracket, 2); assert.equal(b("").bracket, 0); assert.equal(b("Bracket = 9").bracket, 0); assert.equal(b("Name = Y\nBracket = 4").bracket, 4); });
 const exe = ["target/release/podsim", "target/quick/podsim"].map((x) => path.join(root, x)).find((x) => fs.existsSync(x));
 if (exe) test("an added deck plays, and the others' games stay the same with it loaded", () => {

@@ -57,7 +57,7 @@ class Library(unittest.TestCase):
             return isinstance(x, dict) and (x.get("do") == "aim" and [y.get("do") for y in x.get("fx", [])] == ["aim"] or any(map(lost, x.values())))
         self.assertTrue(lost({"spell": [{"do": "aim", "f": "land", "fx": [{"do": "aim", "f": "land", "fx": []}]}]}))
         lands = 0
-        for n, c in read("works")["cards"].items():
+        for n, c in (read("works")["cards"] | read("parts")["cards"]).items():
             self.assertFalse(lost(c[6]), n)
             if not c[6] or "Land" not in c[1] or c[1].startswith("Basic "): continue
             has = {x for a in c[6].get("mana", []) for x in ("WUBRG" if a.get("c") == "any" else a.get("c") or "")}
@@ -69,15 +69,15 @@ class Library(unittest.TestCase):
     def test_faces_of_a_script(self):
         self.assertEqual([f["Name"] for f in sides("Name:A\nManaCost:1\nTypes:Artifact\nK:Flash\nOracle:Flash\n\nALTERNATE\n\nName:B\nTypes:Land\nOracle:x")], ["A", "B"])
     def test_the_library_as_it_is(self):
-        works, blanks, names = read("works"), read("blanks"), read("names")
-        cards = works["cards"] | blanks["cards"]
-        self.assertGreater(len(works["cards"]), 12000); self.assertEqual(len(cards), len(works["cards"]) + len(blanks["cards"])); self.assertEqual(works["forge"], blanks["forge"])
+        works, parts, blanks, names = read("works"), read("parts"), read("blanks"), read("names")
+        cards = works["cards"] | parts["cards"] | blanks["cards"]
+        self.assertGreater(len(works["cards"]), 12000); self.assertEqual(len(cards), len(works["cards"]) + len(parts["cards"]) + len(blanks["cards"])); self.assertEqual(works["forge"], blanks["forge"])
         self.assertEqual([n for n in [*names["faces"].values(), *names["worlds"].values()] if n not in cards], [])
         self.assertFalse([n for n in names["banned"] if n not in cards]); self.assertIn("Black Lotus", names["banned"])
         ours = {}
         for f in (pathlib.Path(__file__).resolve().parent.parent / "data/cards").glob("*.json"): ours |= json.loads(f.read_text(encoding="utf-8"))["cards"]
         # what is made by hand goes first; after mapping a card: tools/library.py --forge DIR
-        self.assertFalse([n for n in ours if n in blanks["cards"] or n in works["cards"] and works["cards"][n][6] != 0])
+        self.assertFalse([n for n in ours if n in blanks["cards"] or n in parts["cards"] or n in works["cards"] and works["cards"][n][6] != 0])
     def test_no_deck_lost_its_measurement_in_a_merge(self):
         self.assertEqual(sorted(json.loads(SPEED.read_text())["decks"]), shown(ROOT))
     def test_a_bracket_above_the_rules_says_why(self):
@@ -94,6 +94,10 @@ class Library(unittest.TestCase):
         same = lambda e, l: json.loads(json.dumps(e)) == l or l is None and not set(e) & {"adventure_half", "back", "trig", "act", "stat", "spell"}
         self.assertEqual([n for n, (e, _) in now.items() if n not in works["cards"] or works["cards"][n][6] != 0 and not same(e, works["cards"][n][6])], [])
         self.assertEqual({n for n, c in works["cards"].items() if c[6] != 0} - set(now), set()); self.assertEqual([n for n, t in works["tokens"].items() if json.loads(json.dumps(f.new.get(n))) != t], [])
+        # and the partial ones after them, each out of its script again
+        from forge_partial import partial
+        parts = read("parts"); again = {n: partial(f, n, f.script(n))[0] for n in reversed(parts["cards"])}
+        self.assertEqual([n for n, e in again.items() if json.loads(json.dumps(e)) != parts["cards"][n][6]], []); self.assertEqual([n for n, t in parts["tokens"].items() if json.loads(json.dumps(f.new.get(n))) != t], [])
 
 
 if __name__ == "__main__":

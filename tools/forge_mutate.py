@@ -128,7 +128,7 @@ FORGE = None
 
 def work(x):
     global FORGE
-    root, names, ok = x; FORGE = FORGE or X.Forge(root)
+    root, names, ok = x; FORGE = FORGE or forge_cards.open_(root)
     return [(c, silent(FORGE, c, ok)) for c in names]
 
 
@@ -139,9 +139,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cards", nargs="*"); ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--list", action="store_true"); ap.add_argument("--jobs", type=int, default=2); ap.add_argument("--json")
     ap.add_argument("--accept", nargs="+"); ap.add_argument("--why"); ap.add_argument("--all", action="store_true"); forge_cards.options(ap)
-    a = ap.parse_args(); forge = X.Forge(a.forge or "."); ok = json.loads(ALLOWED.read_text(encoding="utf-8")) if ALLOWED.exists() else {}
+    a = ap.parse_args(); forge = forge_cards.half(a); ok = json.loads(ALLOWED.read_text(encoding="utf-8")) if ALLOWED.exists() else {}
     t = time.time(); tried = done = 0; found = collections.defaultdict(list); told = {}
-    names = a.cards or forge_cards.cards(forge, a.new); some = [names[k:k + 200] for k in range(0, len(names), 200)]; skip = None if a.list or a.cards else ok
+    names = a.cards or (forge_cards.parts() if a.partial else forge_cards.cards(forge, a.new)); some = [names[k:k + 200] for k in range(0, len(names), 200)]; skip = None if a.list or a.cards else ok
     jobs = [(a.forge or ".", x, skip) for x in some]
     with multiprocessing.Pool(a.jobs) if len(jobs) > 1 and a.jobs > 1 else multiprocessing.Pool(1) as pool:
         for r in pool.imap(work, jobs):

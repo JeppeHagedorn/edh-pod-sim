@@ -6,6 +6,7 @@ import re
 from from_forge import KEYWORDS, P, Refuse, braces, join
 
 LAND_TYPES = ("Plains", "Island", "Swamp", "Mountain", "Forest")
+LANDS_BESIDES = ("Cave", "Desert", "Gate", "Lair", "Locus", "Mine", "Planet", "Power-Plant", "Sphere", "Tower", "Town", "Urza's")
 WORDS = {"white", "blue", "black", "red", "green"}
 
 
@@ -112,7 +113,7 @@ class Staples:
                 if "nonLand" not in a: r["lands"] = True
                 spells.append("nonland"); continue
             # (lands of one kind)
-            if "nonLand" not in a and w[0] in ("Card", "Permanent", *LAND_TYPES): return False
+            if "nonLand" not in a and w[0] in ("Card", "Permanent", *LAND_TYPES, *LANDS_BESIDES): return False
             f = self.filt(".".join([w[0], "+".join(w[1:])]).rstrip("."), "library" if top else "graveyard")
             # (Gisa and Geralf: "a Zombie creature spell", where the script says Zombie)
             if "creature" not in f.split() and re.search(rf"\b{w[0]} creature spells?\b", self.head.get("Oracle", "")): f = join(f, "creature")

@@ -763,7 +763,7 @@ class Effects:
         out = []
         for s in p.take("TokenScript").split(","):
             if (a := p.take("TokenPower")) or p.get("TokenToughness"):
-                if a != p.take("TokenToughness") or n != 1 or tapped or attack or who not in (None, "You"): raise Refuse("token of varying size", s)
+                if a != p.take("TokenToughness") or n != 1 or tapped or attack or kw or end or who not in (None, "You"): raise Refuse("token of varying size", s)
                 out.append({"do": "sized_token", "name": self.lib.token(s, sized=True), "n": self.num(a, c)}); continue
             if self.lib.sized(s): raise Refuse("token of varying size", s)
             name = self.lib.token(s)

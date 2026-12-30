@@ -370,5 +370,9 @@
  "Redcap Raiders": {"entry": "88f54afb", "attack": "limit: which creature is tapped for a price is the engine's choice"},
  "Ovinomancer": {"entry": "5fe5be84", "use": "limit: the target is chosen when the effect happens, after the cost is paid, so what was returned can't have been the target"},
  "Skyshroud Elf": {"entry": "4e3b933a", "use": "limit: Forge's side doesn't offer mana abilities by themselves"},
- "Photon, Mighty Marvel": {"entry": "88be68eb", "attack": "limit: the second look is after the end of the turn, where mana that stays for the turn is gone"}
+ "Photon, Mighty Marvel": {"entry": "88be68eb", "attack": "limit: the second look is after the end of the turn, where mana that stays for the turn is gone"},
+ "Korozda Guildmage": {"entry": "0a648147", "use": "limit: a creature never pays with itself for its own ability"},
+ "Sword of Truth and Justice": {"entry": "6f4e2cb7", "attack": "limit: proliferate asks nobody"},
+ "Tattoo Ward": {"entry": "b96138b2", "use": "limit: the source of an ability that sacrifices itself is no target of it here"},
+ "Lazotep Quarry": {"entry": "bad16753", "use": "limit: mana for a sacrificed creature is an ability here, which Forge's scene doesn't use"}
 }

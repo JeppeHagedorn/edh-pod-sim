@@ -5,27 +5,29 @@ export const key = (s) => s.toLowerCase().replace(/æ/g, "ae").replace(/œ/g, "o
 const WUBRG = "WUBRG";
 export const COLORS = { W: "white", U: "blue", B: "black", R: "red", G: "green" };
 
-/** The library: `works`, `blanks`, `names` as in data/library; `oracle`: facts of the cards made by hand, `hand`: their entries, `brackets`: data/brackets.json. */
+/** The library: `works`, `parts`, `blanks`, `names` as in data/library; `oracle`: facts of the cards made by hand, `hand`: their entries, `brackets`: data/brackets.json. */
 export class Library {
-  constructor({ works, blanks, names, combos, oracle, hand, brackets }) {
-    Object.assign(this, { works: works.cards, tokens: works.tokens, blanks: blanks.cards, why: blanks.why, names, oracle, hand, brackets, forge: works.forge, pairs: combos.pairs });
-    for (const o of [this.works, this.blanks, this.tokens, this.oracle, this.hand]) Object.setPrototypeOf(o, null);   // ("constructor" is no card)
+  constructor({ works, parts, blanks, names, combos, oracle, hand, brackets }) {
+    Object.assign(this, { works: works.cards, parts: parts.cards, able: new Set(parts.lead), tokens: { ...works.tokens, ...parts.tokens }, blanks: blanks.cards, why: blanks.why, names, oracle, hand, brackets, forge: works.forge, pairs: combos.pairs });
+    for (const o of [this.works, this.parts, this.blanks, this.tokens, this.oracle, this.hand]) Object.setPrototypeOf(o, null);   // ("constructor" is no card)
     this.index = new Map(); this.liked = new Map();
-    for (const l of [names.worlds, names.faces]) for (const [a, n] of Object.entries(l)) if (this.works[n] ?? this.blanks[n]) this.index.set(key(a), n);
-    for (const l of [this.blanks, this.works]) for (const n in l) this.index.set(key(n), n);
+    for (const l of [names.worlds, names.faces]) for (const [a, n] of Object.entries(l)) if (this.at(n)) this.index.set(key(a), n);
+    for (const l of [this.blanks, this.parts, this.works]) for (const n in l) this.index.set(key(n), n);
     this.banned = new Set(names.banned);
   }
+  /** What the library has of a card. */
+  at(n) { return this.works[n] ?? this.parts[n] ?? this.blanks[n]; }
   /** The name of a card here, whatever it was called in a list; or undefined. */
   find(s) {
     const get = (x) => { const k = key(x); return k ? this.index.get(k) : undefined; };
-    return (this.works[s] ?? this.blanks[s] ? s : undefined) ?? get(s) ?? get(s.replace(/^A-/, "")) ?? (s.includes("/") ? s.split(/\s*\/+\s*/).map(get).find(Boolean) : undefined);
+    return (this.at(s) ? s : undefined) ?? get(s) ?? get(s.replace(/^A-/, "")) ?? (s.includes("/") ? s.split(/\s*\/+\s*/).map(get).find(Boolean) : undefined);
   }
-  /** {name, cost, type, pt, text, colors: identity, about, entry, note, state: "exact" | "near" | "blank", why} */
+  /** {name, cost, type, pt, text, colors: identity, about, entry, note, state: "exact" | "near" | "part" | "blank", why, missing} `part`: it works but for the printed lines in `missing`; `able`: as a commander, too. */
   card(n) {
-    const c = this.works[n] ?? this.blanks[n], o = c[6] === 0 ? this.oracle[n] : null, e = c[6] === 0 ? this.hand[n] : c[6];
-    const blank = !this.works[n] || !!e?.blank;
+    const c = this.at(n), o = c[6] === 0 ? this.oracle[n] : null, e = c[6] === 0 ? this.hand[n] : c[6];
+    const blank = !!e?.blank, missing = e?.missing ?? [];
     return { name: n, cost: o ? o.cost ?? "" : c[0], type: o ? o.type : c[1], pt: o ? (o.power != null ? `${o.power}/${o.toughness}` : "") : c[2], text: (o ? o.text : c[3]) || "", colors: c[4], about: c[5] || {}, entry: e, ours: !!o,
-      state: blank ? "blank" : e?.note ? "near" : "exact", why: blank ? c[7] != null ? this.why[c[7]] : e?.note : e?.note ?? "" };
+      missing, able: !blank && (!missing.length || this.able.has(n)), state: blank ? "blank" : missing.length ? "part" : e?.note ? "near" : "exact", why: blank ? c[7] != null ? this.why[c[7]] : e?.note : e?.note ?? "" };
   }
   /** Names that look like this one, the nearest first. */
   like(s) {
@@ -182,9 +184,9 @@ export function build(lib, text, { commander = null, name = "", fill = FILL } = 
   const out = lead ? names.filter((n) => [...C(n).colors].some((c) => !colors.includes(c))) : [];
   if (out.length) say(`Outside the commander’s colours (${colors ? and([...colors].map((c) => COLORS[c])) : "none"}): ${some(out)}.`);
   const ban = names.filter((n) => lib.banned.has(n)); if (ban.length) say(`Banned in Commander: ${some(ban)}.`);
-  const count = (s) => names.filter((n) => C(n).state === s), copies = (l) => l.reduce((a, n) => a + (cards[n] ?? 0) + (chosen.slice(0, 2).includes(n) ? 1 : 0), 0), list = (s) => { const l = count(s); return { n: copies(l), cards: l.map((n) => ({ name: n, why: C(n).why })) }; };
+  const count = (s) => names.filter((n) => C(n).state === s), copies = (l) => l.reduce((a, n) => a + (cards[n] ?? 0) + (chosen.slice(0, 2).includes(n) ? 1 : 0), 0), list = (s) => { const l = count(s); return { n: copies(l), cards: l.map((n) => ({ name: n, why: C(n).why, ...(s === "part" ? { missing: C(n).missing } : {}) })) }; };
   return { name: name || r.name || (lead ? chosen.slice(0, 2).map((n) => n.split(/, | of /)[0]).join(" & ") : ""), commander: lead, partner: second, guess, cards, lost, fill, size: total, leads: [...new Set([...chosen, ...names.filter(can)])], problems, unknown, left, odd: r.odd, colors, bracket: r.bracket ?? 0,
-    hollow: chosen.slice(0, 2).filter((n) => C(n).state === "blank"), exact: list("exact"), near: list("near"), blank: list("blank"), stop: problems.some((p) => p.stop) };
+    hollow: chosen.slice(0, 2).filter((n) => !C(n).able), halved: chosen.slice(0, 2).filter((n) => !C(n).able && C(n).state === "part"), exact: list("exact"), near: list("near"), part: list("part"), blank: list("blank"), stop: problems.some((p) => p.stop) };
 }
 
 /** What can stand in for the cards that don't work here yet, the default first, with the words for it: a basic land for a land or what makes mana, and for the rest a card with nothing but cycling {1};
@@ -198,47 +200,53 @@ export const FILL_WORDS = {
 const way = (d) => FILLS.includes(d.fill) ? d.fill : FILL, count = (o) => Object.values(o ?? {}).reduce((a, b) => a + b, 0);
 
 // ---- what missing cards mean for a win rate: measured (README, "Any deck"), and decided only here.
-// `d` is what `build` gives, or a deck of the page ({commander, partner, size, hollow, blanks, lost, fill}).
+// `d` is what `build` gives, or a deck of the page ({commander, partner, size, hollow, halved, blanks, part, lost, fill}).
+/** So much of a missing card is one that lacks only a line. Measured 0.10 (-0.05 to 0.23) of how far a stand-in puts the deck off, on cards that lost a line on purpose, and a third by how much single decks differ (tools/partial_cost.py, README). */
+export const PART = 1 / 3;
 /** More missing cards than this, and a deck gets no win rate: more was never measured, and blanks are too weak by then. */
 export const MOST = { mix: 15, cyclers: 15, blanks: 10 };
-/** {n: cards that don't work here, lead: commanders among them, rest: those that something can stand in for, of: cards in all} */
+/** {n: cards that don't work here, lead: commanders among them, rest: those that something can stand in for, of: cards in all, part: cards that lack only a line, much: what all of it counts together} */
 export function missing(d) {
-  const lost = count(d.lost), n = ((d.blanks ?? d.blank)?.n ?? 0) + lost, lead = d.hollow?.length ?? 0;
-  return { n, lead, rest: n - lead, of: d.size + (way(d) === "blanks" ? lost : 0) };
+  const lost = count(d.lost), n = ((d.blanks ?? d.blank)?.n ?? 0) + lost, lead = (d.hollow?.length ?? 0) - (d.halved?.length ?? 0), part = d.part?.n ?? 0;
+  return { n, lead, rest: n - lead, of: d.size + (way(d) === "blanks" ? lost : 0), part, much: n + PART * part };
 }
 /** Why the page gives no win rate for this deck by itself, in words, or "": its commander doesn't work, or too many cards don't. Such decks won 6% where the whole ones won 24%, and not even
  *  their order was the same. A deck without missing cards is never meant. */
 export function misleads(d) {
-  const { n, of, rest } = missing(d), l = d.hollow ?? [];
-  if (!l.length && n <= MOST[way(d)]) return "";
-  if (!l.length) return `${n} of its ${of} cards don’t work here yet${n > MOST[FILL] ? "" : ", too many to leave them blank"}`;
-  return `${l.length > 1 ? `its commanders (${and(l)}) don’t` : `${d.partner ? "one of its commanders" : "its commander"} (${l[0]}) doesn’t`} work here yet${rest > 0 ? `, and neither do${rest > 1 ? "" : "es"} ${rest} other card${rest > 1 ? "s" : ""}` : ""}`;
+  const { n, of, rest, part, much } = missing(d), l = d.hollow ?? [], half = d.halved ?? [], most = MOST[way(d)], lines = part ? `${n ? " and " : ""}${part} ${n ? "more " : `of its ${of} cards `}lack${part > 1 ? "" : "s"} a line` : "";
+  if (!l.length && much <= most) return "";
+  if (!l.length) return `${n ? `${n} of its ${of} cards don’t work here yet`.replace(/^1 (.*) don’t/, "1 $1 doesn’t") : ""}${lines}${much > MOST[FILL] ? "" : ", too many to leave them blank"}`;
+  const which = l.length > 1 ? `its commanders (${and(l)})` : `${d.partner ? "one of its commanders" : "its commander"} (${l[0]})`, others = rest > 0 ? `neither do${rest > 1 ? "" : "es"} ${rest} other card${rest > 1 ? "s" : ""}` : "";
+  // (a commander that lacks a line isn't the one that the deck was made for)
+  if (half.length === l.length) return `${which} lack${l.length > 1 ? "" : "s"} a line here${rest > 0 ? `, and ${rest} other card${rest > 1 ? "s don’t" : " doesn’t"} work yet` : ""}`;
+  return `${which} do${l.length > 1 ? "" : "es"}n’t ${half.length ? "fully " : ""}work here yet${others ? `, and ${others}` : ""}`;
 }
 /** How far the missing cards alone can put a win rate off, in points: {points: either way, low: too low by, measured}. */
 export function margin(d) {
-  const { n } = missing(d), measured = !misleads(d);
-  return { points: measured ? 1.5 * Math.sqrt(n) : 0, low: measured && way(d) === "blanks" ? n / 3 : 0, measured };
+  const { n, much } = missing(d), measured = !misleads(d);
+  return { points: measured ? 1.5 * Math.sqrt(much) : 0, low: measured && way(d) === "blanks" ? n / 3 : 0, measured };
 }
 const round = (x) => x < 1 ? "less than a point" : `about ${Math.round(x)} point${Math.round(x) > 1 ? "s" : ""}`;
 /** The same next to a number: `noise` is the 95% interval of the games, in points. "" for a deck with everything. */
 export function doubt(d, noise) {
-  const { n } = missing(d), m = margin(d), blanks = way(d) === "blanks"; if (!n) return "";
-  const luck = `±${noise.toFixed(1)} for chance`;
-  return !m.measured ? `${luck}; how far the ${n} missing card${n > 1 ? "s" : ""} put${n > 1 ? "" : "s"} it off isn’t known` : `${luck}, ±${m.points.toFixed(1)} for ${n} ${blanks ? "blank" : "stand-in"}${n > 1 ? "s" : ""}${m.low ? `; ${round(m.low)} too low` : ""}`;
+  const { n, part } = missing(d), m = margin(d), blanks = way(d) === "blanks"; if (!n && !part) return "";
+  const luck = `±${noise.toFixed(1)} for chance`, s = (k) => k > 1 ? "s" : "", lines = part ? `${part} card${s(part)} without a line` : "";
+  return !m.measured ? `${luck}; how far ${[n && `the ${n} missing card${s(n)}`, lines && `the ${lines}`].filter(Boolean).join(" and ")} put${n + part > 1 ? "" : "s"} it off isn’t known` : `${luck}, ±${m.points.toFixed(1)} for ${[n && `${n} ${blanks ? "blank" : "stand-in"}${s(n)}`, lines].filter(Boolean).join(" and ")}${m.low ? `; ${round(m.low)} too low` : ""}`;
 }
 /** The same in a sentence; `what`: who does it, where no sentence about the missing cards stands before it. */
 export function drift(d, what = "That") {
-  const { n } = missing(d), m = margin(d); if (!n) return "";
+  const { n, part } = missing(d), m = margin(d); if (!n && !part) return "";
   return !m.measured ? "The deck is likely better than its result." : m.low ? `${what} make${/s$/.test(what) ? "" : "s"} its win rate ${round(m.low)} too low, give or take ${Math.round(m.points)}.` : `${what} can put its win rate off by ${round(m.points)}, on top of chance.`;
 }
 /** The stand-ins that a deck of the page has (`deal`: what is shuffled). */
 const stands = (d) => Object.keys(d.deal ?? {}).map(standsIn).filter(Boolean);
 /** How many cards of `who`'s deck (one of the page) are missing, what takes their place, and what that does to its win rate (`rate`: if one is shown). */
 export function remark(d, who, rate = true) {
-  const { n, lead, rest, of } = missing(d), one = n === 1; if (!n) return "";
+  const { n, lead, rest, of, part } = missing(d), one = n === 1; if (!n && !part) return "";
+  const lines = part ? `${n ? `${part} more` : `${part} of ${who}’s ${of} cards`} work${part > 1 ? "" : "s"} but for a line${d.halved?.length ? `, its commander${d.halved.length > 1 ? "s" : ""}${part > d.halved.length ? " among them" : ""}` : ""}.` : "", end = rate ? ` ${drift(d)}` : ""; if (!n) return lines + end;
   const l = stands(d), basics = l.filter((s) => s.as !== "Cycler").length, by = [basics && (rest === 1 ? "a basic land" : "basic lands"), basics < l.length && (rest === 1 ? "a cycler" : "cyclers")].filter(Boolean).join(" and ");
   const instead = !rest ? "" : way(d) === "blanks" ? ` and stay${one ? "s" : ""} blank` : `; ${by} take${rest === 1 ? "s" : ""} ${rest < n ? `the place of the other${rest > 1 ? "s" : ""}` : one ? "its place" : "their place"}`;
-  return `${n} of ${who}’s ${of} cards${lead ? `, its commander${lead > 1 ? "s" : ""}${n > lead ? " among them" : ""},` : ""} ${one ? "doesn’t" : "don’t"} work here yet${instead}.${rate ? ` ${drift(d)}` : ""}`;
+  return `${n} of ${who}’s ${of} cards${lead ? `, its commander${lead > 1 ? "s" : ""}${n > lead ? " among them" : ""},` : ""} ${one ? "doesn’t" : "don’t"} work here yet${instead}.${lines && ` ${lines}`}${end}`;
 }
 
 /** The creature type that most of a deck's creatures have, a commander counted three times: for cards that say "choose a creature type". The same as `tribe_of` in tools/from_forge.py
@@ -295,7 +303,7 @@ export function file(lib, d, fill = way(d)) {
 /** What the rules of the brackets demand (the same as `rules` of tools/brackets.py): {floor, why, ask, changers}. */
 export function demands(lib, d) {
   const b = lib.brackets, front = (n) => n.split(" // ")[0], kind = Object.fromEntries(Object.entries(b.game_changers.cards).map(([n, k]) => [front(n), k]));
-  const names = [d.commander, d.partner, ...Object.keys(d.cards)].filter(Boolean), about = (n) => (lib.works[n] ?? lib.blanks[n])[5] || {};
+  const names = [d.commander, d.partner, ...Object.keys(d.cards)].filter(Boolean), about = (n) => lib.at(n)[5] || {};
   const gc = names.filter((n) => kind[front(n)]), fast = gc.filter((n) => kind[front(n)] === "fast mana"), extra = names.filter((n) => about(n).x);
   const combos = Object.values(b.combos.decks).flat().filter((c, i, l) => !c.needs && c.cards.every((n) => names.includes(n)) && l.findIndex((x) => x.cards.join() === c.cards.join()) === i);
   // whether a combo is meant is its owner's word, and only the decks of the page have one: of an added deck it is asked

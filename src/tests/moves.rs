@@ -743,3 +743,37 @@ fn a_person_searches() {
     assert_eq!((t.cards(), t.0.pl[0].library.len()), (1, 3));
     assert!(t.lies(0, "Grizzly Bears") + t.lies(0, "Swamp") + t.lies(0, "Mind Stone") == 0);
 }
+/// Put into a graveyard from anywhere: Kozilek's owner shuffles all of it into the library, Worldspine Wurm goes there alone; nobody raises them afterwards.
+#[test]
+fn no_rest_in_the_graveyard() {
+    // it dies: the whole graveyard goes back, the others' stays
+    let mut t = B::new();
+    let k = t.put(0, "Kozilek, Butcher of Truth");
+    t.grave(0, "Hill Giant"); t.grave(0, "Swamp"); t.grave(1, "Craw Wurm");
+    let n = t.0.pl[0].library.len();
+    t.kill(k);
+    assert_eq!((t.0.pl[0].gy.len(), t.0.pl[0].library.len(), t.lies(1, "Craw Wurm")), (0, n + 3, 1));
+    assert!(t.0.pl[0].library.contains(&t.c("Kozilek, Butcher of Truth")));
+    // under somebody else's control it is still its owner's graveyard
+    let mut t = B::new();
+    let c = t.c("Ulamog, the Infinite Gyre");
+    let id = t.0.enter(c, 0, 1, 1, false, false, None);
+    t.0.drop_triggers();
+    t.grave(0, "Hill Giant"); t.grave(1, "Craw Wurm");
+    t.sac(id);
+    assert_eq!((t.0.pl[0].gy.len(), t.lies(1, "Craw Wurm")), (0, 1));
+    // discarded, milled or countered: nobody can raise it afterwards
+    let mut t = B::new();
+    t.lands(0, "Swamp", 4);
+    t.grave(0, "Emrakul, the Aeons Torn");
+    assert!(t.can_cast("Zombify", 0));
+    t.0.settle();
+    assert!(!t.can_cast("Zombify", 0) && t.0.pl[0].gy.is_empty());
+    // the card alone; what it does as it dies happens as well
+    let mut t = B::new();
+    let w = t.put(0, "Worldspine Wurm");
+    t.grave(0, "Hill Giant");
+    let n = t.0.pl[0].library.len();
+    t.kill(w);
+    assert_eq!((t.lies(0, "Hill Giant"), t.lies(0, "Worldspine Wurm"), t.0.pl[0].library.len(), t.0.bf.iter().filter(|m| m.ctrl == 0).count()), (1, 0, n + 1, 3));
+}

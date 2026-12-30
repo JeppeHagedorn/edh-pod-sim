@@ -191,6 +191,7 @@ mod axonil_meets;
 mod added;
 mod both_sides;
 mod steps;
+mod partial;
 // --- xyris and ivy
 mod ivy;
 mod ivy_meets;
