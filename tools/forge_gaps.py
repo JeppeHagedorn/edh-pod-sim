@@ -11,7 +11,7 @@ import argparse, collections, json, os, pathlib, re, statistics, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import from_forge   # noqa: E402
-from from_forge import Converter, Forge, General, Num, P, Refuse, by_hand   # noqa: E402
+from from_forge import Converter, Forge, General, Latest, Num, P, Refuse, by_hand   # noqa: E402
 
 GAPS = None
 
@@ -60,7 +60,7 @@ def soft(cls):
 
 
 # (what is missing after the second try: `General` knows all that `Converter` does)
-class Soft(soft(General)):
+class Soft(soft(Latest)):
     def chain(self, p, c):
         api = p.get("DB") or p.get("AB") or p.get("SP")
         if api and not hasattr(self, "x_" + api):

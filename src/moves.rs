@@ -486,6 +486,8 @@ impl Game {
                 let Some(&(e, t)) = all.get(k) else { return };
                 // --- named (an illusion that becomes a target is gone)
                 if self.any.named && !*free { for (s, x) in [(what, e), (to, t)] { if matches!(s, Sel::Target(_)) && self.idx(x).is_some_and(|i| self.shatters(i)) { return } } }
+                // --- late
+                if (self.any.tells || self.any.late) && !*free { for (s, x) in [(what, e), (to, t)] { if matches!(s, Sel::Target(_)) && self.idx(x).is_some_and(|i| self.bf[i].ctrl == me) && self.idx(x).and_then(|i| self.touched(i, me, self.by_spell as i32)).is_none() { return } } }
                 if let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) { say!(self, "    {} on {}", self.def(self.bf[i].card).name, self.def(self.bf[j].card).name); }
                 go(self, k);
             }

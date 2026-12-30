@@ -1378,7 +1378,7 @@ impl Game {
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
             Action::Cast(f, x) if x >= OMEN => {
                 let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();
-                new("cast", Some(c), 0, self.spell_cost(p, c, f, x - OMEN).mv(), format!("X = {}", x - OMEN))
+                new("cast", Some(c), 0, self.spell_cost(p, c, f, x - OMEN).mv(), /* --- late */ if self.def(c).cost.x > 0 { format!("X = {}", x - OMEN) } else { String::new() })
             }
             // --- blocks
             Action::Cast(f, x) if x <= KID => {

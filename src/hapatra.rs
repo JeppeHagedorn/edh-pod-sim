@@ -105,10 +105,14 @@ impl Game {
         let m = &self.bf[i];
         self.warded_off(m, src) || m.types & CREATURE != 0 && self.shuns_kind(m.ctrl, src.types) ||
         !m.blank && self.def(m.card).r.prot_from.as_ref().is_some_and(|f| self.fits(f, src, m.ctrl, m.id))
+            // --- late
+            || self.any.late && self.lent_prot(m).any(|f| self.fits(f, src, m.ctrl, m.id))
     }
     /// a has protection from b: b can't block it.
     pub fn shuns(&self, a: &Perm, b: &Perm) -> bool {
         !a.blank && self.def(a.card).r.prot_from.as_ref().is_some_and(|f| self.idx(b.id).is_some_and(|i| self.fits(f, &self.view(i), a.ctrl, a.id)))
+            // --- late
+            || self.any.late && self.lent_prot(a).any(|f| self.idx(b.id).is_some_and(|i| self.fits(f, &self.view(i), a.ctrl, a.id)))
     }
     /// p's spell is about to be countered by this card: Autumn's Veil in response?
     pub(super) fn veil_answers(&mut self, p: u8, by: CardId) -> bool {
@@ -340,7 +344,7 @@ impl Game {
                 let p = if *mine { me } else { q };
                 self.place = Some(Place::Graveyard);
                 let id = self.enter(card, q, p, 0, *tapped, false, None);
-                if let (true, Some(i)) = (*counters > 0, self.idx(id)) { self.add_counters(i, *counters) }
+                if let (true, Some(i)) = (*counters != 0, self.idx(id)) { self.add_counters(i, *counters) }
                 // --- blocks
                 if let Some(i) = self.idx(id) { c.it = self.view(i) }
             }
@@ -452,6 +456,8 @@ impl Game {
                 let own: Vec<u32> = self.or_all(me, vec![], |i| self.bf[i].ctrl == me && self.bf[i].types & CREATURE != 0 && self.bf[i].kw & SHROUD == 0);
                 let foe = |_: &Game, _: u32| theirs.iter().map(|x| x.1).chain(none.then_some(0)).collect::<Vec<u32>>();
                 let Some((a, b)) = self.ask_pair(me, ["Which of your creatures fights?", "It fights which creature?"], Some(c.src.card), &opt, own, foe, |g, x| g.fight(x.0, x.1, p, t)) else { return };
+                // --- late
+                if (self.any.tells || self.any.late) && self.idx(a).and_then(|i| self.touched(i, me, self.by_spell as i32)).is_none() { return }
                 if self.idx(b).is_some() {
                     say!(self, "    {} fights {}", self.def(self.bf[self.idx(a).unwrap()].card).name, self.def(self.bf[self.idx(b).unwrap()].card).name);
                     self.respond_sac(self.bf[self.idx(b).unwrap()].ctrl, &[b], &|g| g.fight(a, b, p, t));

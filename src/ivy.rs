@@ -805,7 +805,7 @@ impl Game {
     /// Auras (and Equipment) on what this is attached to.
     pub(super) fn worn_by(&self, id: u32, gear: bool) -> i32 {
         let Some(t) = self.idx(id).map(|i| self.bf[i].attached).filter(|&t| t != 0) else { return 0 };
-        self.bf.iter().filter(|m| m.attached == t && (gear || self.hot(m.card).aura)).count() as i32
+        self.bf.iter().filter(|m| m.attached == t && (gear || self.hot(m.card).aura || /* --- late */ self.def(m.card).r.equip.as_ref().is_some_and(|q| q.bestow))).count() as i32
     }
     /// The part of `refresh` for these rules; switching power and toughness comes after everything else (613.4d).
     pub(super) fn refresh_ivy(&mut self) {

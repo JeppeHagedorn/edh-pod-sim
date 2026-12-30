@@ -188,6 +188,8 @@ impl Game {
             say!(self, "    {} stays in exile (paradigm)", d.name);
             return self.pl[p as usize].paradigm.push(card);
         }
+        // --- late (encoded on a creature)
+        if self.late.encoded.take().is_some_and(|k| k == card) && after != After::Nowhere { return self.pl[owner as usize].gone.push(card) }
         let o = &mut self.pl[owner as usize];
         if d.r.rebound && from_hand && after == After::Graveyard {
             o.suspended.push((card, 1));

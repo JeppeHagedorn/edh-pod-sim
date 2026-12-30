@@ -1197,6 +1197,12 @@ pub enum Cond {
     TheirTurn,
     FirstLoss,
     FromElsewhere,
+    // --- late
+    /// this creature is renowned / monstrous
+    Renowned,
+    IsMonstrous,
+    /// what enters now comes from a graveyard (and wasn't cast)
+    FromTheGrave,
     /// an opponent has at most this much life / no two cards of your library have the same name
     OppLifeAt(i32),
     NoTwins,
@@ -1316,6 +1322,8 @@ impl TryFrom<String> for Cond {
             "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
             "a_commander" => Cond::ACommander, "first_noncreature" => Cond::FirstNoncreature,
             "new_name" => Cond::NewName, "opp_monarch" => Cond::OppMonarch, "their_turn" => Cond::TheirTurn, "first_loss" => Cond::FirstLoss, "from_elsewhere" => Cond::FromElsewhere, "no_twins" => Cond::NoTwins, "first_combat" => Cond::FirstCombat, "first_spell" => Cond::FirstSpell, "lone_attacker" => Cond::LoneAttacker, "src_attacking" => Cond::SrcAttacking,
+            // --- late
+            "from_the_grave" => Cond::FromTheGrave, "renowned" => Cond::Renowned, "monstrous" => Cond::IsMonstrous,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -2924,6 +2932,14 @@ pub enum Fx {
     /// each of these regenerates: the next time it would be destroyed this turn it is tapped instead
     RegenAll { to: Sel },
     // --- end
+    // --- late
+    /// flanking: what blocks this creature ("blocker") gets -1/-1, unless it has flanking itself
+    Flank,
+    /// this creature becomes renowned, with n +1/+1 counters, unless it is
+    Renown { #[serde(default = "one")] n: i32 },
+    /// cipher: the spell may be exiled encoded on a creature of its player's, which then has the abilities of the entry `name` / a copy of the spell `name` is cast for nothing
+    Encode { name: String },
+    CastCipher { name: String },
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -3181,6 +3197,26 @@ pub enum Ev {
     Averted,
     /// a door of a Room is unlocked (`amount`: 1 the left one, 2 the right one, 3: and now both are)
     Opened,
+    // --- late
+    /// a creature ("it") attacks a player (`that`) and isn't blocked / combat ends (`that`: whose turn)
+    Slips,
+    CombatEnd,
+    /// a permanent becomes the target of a player's (`that`) spell or ability (`amount` 1: of an instant or a sorcery, 2: of another spell, 0: of an ability)
+    Touched,
+    /// a player (`that`) cycles a card ("it") / scries / surveils (`amount`: how many cards) / proliferates
+    Cycled,
+    Scried,
+    Surveiled,
+    Spread,
+    /// a creature has explored (`amount` 1: a land) / become monstrous (`amount`: how many counters) / been transformed / a permanent has been turned face up
+    Explored,
+    Swollen,
+    Transformed,
+    Unmasked,
+    /// a permanent has left the battlefield without going to a graveyard (`amount` 1: to exile, 2: to its owner's hand, 3: into the library)
+    Gone,
+    /// a permanent has become tapped, by a spell or an ability of a player (`that`)
+    TapBy,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -3878,6 +3914,9 @@ pub struct Equip {
     /// protection from spells that are these (Sword of Wealth and Power)
     #[serde(default)]
     pub wards: Option<Filter>,
+    // --- late (with `bestow`: the subtype that it has while it is attached)
+    #[serde(skip)]
+    pub aura_sub: u128,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -4838,6 +4877,18 @@ pub struct Rules {
     pub stashes: bool,
     /// its instant half (`adventure_half`) copies an ability and waits for one
     pub half_copies: bool,
+    // --- late
+    /// riot of its own (`riot`: of others)
+    pub riots: bool,
+    /// the first spell or ability each turn that aims at one of these is countered (here: does nothing to it)
+    pub first_aim: Option<Filter>,
+    /// it may enter with a +1/+1 counter, and can't block while it has one
+    pub unleash: bool,
+    /// hexproof from sources of these colours ("WUBRG") and card types
+    pub hex_from: Option<(String, String)>,
+    /// matching permanents have protection from what fits this
+    #[serde(default)]
+    pub prot_lend: Vec<(Filter, Filter)>,
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
 }
@@ -5296,6 +5347,12 @@ pub struct Any {
     /// one of the rules of commanders with rules of their own / something asks about cards that come from a library
     pub leaders: bool,
     pub mills: bool,
+    // --- late (one of the rules of src/late.rs that has to be looked for)
+    pub late: bool,
+    /// some trigger is on an event of src/late.rs
+    pub tells: bool,
+    /// some trigger works from the graveyard and has a condition
+    pub buried: bool,
 }
 impl std::ops::BitOrAssign for Any {
     fn bitor_assign(&mut self, o: Any) {
@@ -5394,6 +5451,10 @@ impl std::ops::BitOrAssign for Any {
         self.puts |= o.puts;
         self.leaders |= o.leaders;
         self.mills |= o.mills;
+        // --- late
+        self.late |= o.late;
+        self.tells |= o.tells;
+        self.buried |= o.buried;
     }
 }
 impl Any {
@@ -5412,7 +5473,7 @@ impl Any {
             land_mana: c.r.keeper || c.r.land_mana > 0,
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
-            alena: c.r.tap_bonus.is_some() || c.r.opp_double || c.r.shields > 0 || c.shielding || c.r.strike_bonus || c.r.ram || c.r.vigor || c.r.foe || c.kw & LURES != 0
+            alena: c.r.tap_bonus.is_some() || c.r.opp_double || c.r.shields > 0 || c.shielding || c.r.strike_bonus || c.r.ram || c.r.vigor || c.r.foe || c.kw & LURES != 0 || /* late */ lures(c)
                 || c.r.trig.iter().any(|t| t.on == Ev::ManaSpent || matches!(t.fx.first(), Some(Fx::AttackingTop { .. } | Fx::Follow | Fx::WakeCombat))),
             // --- xyris
             solo: c.r.copies_solo, draw_twice: c.r.draw_twice, takes_aim: c.r.takes_aim.is_some(), feast: c.r.feeds != 0, forests: c.r.stat.iter().any(|s| s.sub == "Forest"),
@@ -5436,7 +5497,7 @@ impl Any {
             past: c.asks.0, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty(), grows: !c.r.growth.is_empty() || !c.r.mints.is_empty() || c.r.token_times > 1 || c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
             bloom: c.blooms, golds: c.golden, kids: c.r.lend_kid.is_some(), wounds: c.r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WoundDraw))), nexus: c.r.nexus, others: c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
             loans: !c.r.lend.is_empty() || c.r.lend_kept.is_some() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
-            taps: c.r.trig.iter().any(|t| matches!(t.on, Ev::Tapped | Ev::AnyTapped)), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
+            taps: c.r.trig.iter().any(|t| matches!(t.on, Ev::Tapped | Ev::AnyTapped | Ev::TapBy)), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
             // --- axonil
             burn: burns(c), modified: c.r.asks_modified,
             // --- sets
@@ -5451,7 +5512,7 @@ impl Any {
             // --- named
             named: named(c), worlds: c.world, wakes: c.r.trig.iter().any(|t| t.on == Ev::Woke), puts: c.r.trig.iter().any(|t| t.on == Ev::Puts),
             // --- lasting
-            lasting: every(&c.r).into_iter().any(|f| matches!(f, Fx::Rule { .. } | Fx::Brand { .. } | Fx::Grant { .. } | Fx::Emblem { .. } | Fx::Prepare { .. } | Fx::CastCopy { .. } | Fx::CopyAs { .. })) || c.r.prepared,
+            lasting: every(&c.r).into_iter().any(|f| matches!(f, Fx::Rule { .. } | Fx::Brand { .. } | Fx::Grant { .. } | Fx::Emblem { .. } | Fx::Prepare { .. } | Fx::CastCopy { .. } | Fx::CopyAs { .. } | Fx::Encode { .. })) || c.r.prepared,
             // --- permits
             permits: false,
             // --- xyris and ivy
@@ -5460,9 +5521,24 @@ impl Any {
             staples: staples(c), soils: soils(c), sows: c.sows, reaps: c.reaps,
             bleeds: c.r.lose_times > 1 || c.r.trig.iter().any(|t| t.on == Ev::LostLife), draws: c.r.draw_times > 1 || c.r.wins_empty || c.r.draw_cap, mints: !c.r.mints.is_empty(),
             seeks: c.r.agent || c.r.trig.iter().any(|t| t.on == Ev::Searched), pours: c.r.tap_more.is_some() || c.r.tap_times.is_some() || c.r.tap_all.is_some() || c.r.spell.iter().any(|f| matches!(f, Fx::Tide | Fx::Muck)),
-            exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), watches: watches(c), zones: zones(c), leaders: leaders(c), mills: mills(c), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
+            exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), watches: watches(c) || /* late */ c.r.riots || c.r.unleash, zones: zones(c), leaders: leaders(c), mills: mills(c), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
+            // --- late
+            late: late(c), tells: c.r.trig.iter().any(|t| tells(t.on)), buried: c.r.trig.iter().any(|t| t.zone == Zone::Graveyard && t.cond.is_some() && t.on != Ev::Upkeep && t.on != Ev::End),
         }
     }
+}
+// --- late
+/// Some rule of it is in src/late.rs and has to be looked for.
+fn late(c: &Card) -> bool {
+    let r = &c.r;
+    r.first_aim.is_some() || r.hex_from.is_some() || !r.prot_lend.is_empty() || c.legendary && r.sneak.is_some() && !r.ninjutsu
+}
+/// It makes something that must be blocked.
+fn lures(c: &Card) -> bool {
+    c.r.stat.iter().any(|s| s.kw.0 & LURES != 0) || c.r.equip.as_ref().is_some_and(|q| q.kw.0 & LURES != 0) || every(&c.r).into_iter().any(|f| matches!(f, Fx::Pump { kw, .. } if kw.0 & LURES != 0))
+}
+fn tells(e: Ev) -> bool {
+    matches!(e, Ev::Slips | Ev::CombatEnd | Ev::Touched | Ev::Cycled | Ev::Scried | Ev::Surveiled | Ev::Spread | Ev::Explored | Ev::Swollen | Ev::Transformed | Ev::Unmasked | Ev::Gone | Ev::TapBy)
 }
 // --- named
 /// Some rule of it is in src/named.rs and has to be looked for.
@@ -5985,7 +6061,7 @@ impl Db {
         // --- blocks
         for s in &mut r.stat { s.type_bits = s.types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b) }
         let words = format!("{r:?}");
-        let asks = (words.contains("Past(") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("at_that: true") || words.contains("notit: true") || words.contains("namesake: true") || words.contains("YouPut") || r.growth.iter().any(|g| g.by != ""));
+        let asks = (words.contains("Past(") || words.contains("Stormed") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("at_that: true") || words.contains("notit: true") || words.contains("namesake: true") || words.contains("YouPut") || r.growth.iter().any(|g| g.by != ""));
         let blooms = r.from_top.is_some() || r.gold_level > 0 || r.free_hand || r.ascend || r.max_hand > 0 || r.lend_kept.is_some() || r.marks || ["LevelUp", "Emblem {", "Hold {", "Prize", "SureBeasts", "VowAll", "Gambit", "Tick"].iter().any(|w| words.contains(w));
         // (`shield` of `Fx::Hold`, not that of the rules: Shigeki's deck played by Alena's rules for it)
         let (golden, shielding, walls_off) = (r.gold_level > 0 || words.contains("Golden") || words.contains("Golds"), format!("{:?}", effects(&r)).contains("shield: true") || words.contains("Counted(\"shield\")"), words.contains("VowAll") || words.contains("Gambit"));
@@ -6028,6 +6104,8 @@ impl Db {
         if let Some(e) = &mut r.equip {
             e.colors = colors;
             e.guards = COLORS.iter().enumerate().filter(|(_, c)| e.prot.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
+            // --- late
+            if e.bestow { e.aura_sub = sub_bit("Aura") }
             e.yours = e.aura.as_ref().is_some_and(|f| f.0.iter().all(|f| f.who == Who::You));
         }
         // --- staples
@@ -6207,7 +6285,7 @@ fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Re
             // --- moves and tally (what is inside others: `inner`)
             Fx::Dress { name, .. } | Fx::TurnToken { name } | Fx::Incubate { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             // --- lasting
-            Fx::Rule { name, .. } | Fx::Grant { name, .. } | Fx::CastCopy { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
+            Fx::Rule { name, .. } | Fx::Grant { name, .. } | Fx::CastCopy { name } | Fx::Encode { name } | Fx::CastCipher { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
             // --- names2
             Fx::Glimpse { name, .. } | Fx::Brand { name } | Fx::Meld { name, .. } | Fx::LikeCard { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
             Fx::Unlock { name, .. } if !has(name) => return Err(format!("{card}: no '{name}'")),

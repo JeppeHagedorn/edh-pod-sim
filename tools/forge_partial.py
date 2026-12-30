@@ -119,14 +119,14 @@ def guarded():
     """The converter with the most to say, which notes the lines it refuses and goes on."""
     d = {}
     for n in ("keyword", "ability", "trigger", "static", "replacement"):
-        def f(self, x, *a, _old=getattr(X.General, n), _k=n[0].upper(), **k):
+        def f(self, x, *a, _old=getattr(X.Latest, n), _k=n[0].upper(), **k):
             if a or k or self.inside: return _old(self, x, *a, **k)
             self.inside = True
             try: return _old(self, x)
             except ERRORS as e: self.lib.failed.append((_k + ":" + (x if isinstance(x, str) else x.line), e))
             finally: self.inside = False
         d[n] = f
-    return type("Guarded", (X.General,), d | {"inside": False})
+    return type("Guarded", (X.Latest,), d | {"inside": False})
 
 
 GUARDED = guarded()

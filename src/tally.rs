@@ -605,6 +605,8 @@ impl Game {
                 self.bf[i].worn_out |= 1 << 63;
                 self.add_counters(i, n);
                 self.refresh();
+                // --- late
+                if let Some(i) = self.idx(c.src.id) { self.tell_it(Ev::Swollen, i, me, n) }
             }
             Fx::Bolster { n } => {
                 let n = self.num(n, c);

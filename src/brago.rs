@@ -594,6 +594,8 @@ impl Game {
     pub(super) fn emit_left(&mut self, gone: &[View], how: How) {
         if matches!(how, How::Destroy | How::Sacrifice) || gone.is_empty() { return }
         if matches!(how, How::Exile | How::ExileUntil) { for v in gone { if v.types & CREATURE != 0 { self.emit(Ev::ExiledFromField, *v, v.ctrl) } } }
+        // --- late
+        if self.any.tells { for v in gone { self.emit_n(Ev::Gone, *v, v.ctrl, match how { How::Exile | How::ExileUntil => 1, How::Bounce => 2, _ => 3 }) } }
         let bit = 1u128 << Ev::LeftAlive as u32;
         for i in 0..self.bf.len() {
             let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);

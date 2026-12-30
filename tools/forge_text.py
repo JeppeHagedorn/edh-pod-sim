@@ -111,7 +111,7 @@ RULES = {
 }
 COLOURS = {c: (rf"(?<!\w)(non)?{c}\b(?! mana)", rf"\b(non)?{c}\b") for c in ("white", "blue", "black", "red", "green", "colorless", "multicolored")}
 KINDS = {k: (rf"\b{k}s?\b", rf"\b{k}\b") for k in ("noncreature", "nonland", "nonartifact", "nonbasic", "legendary", "planeswalker", "instant", "sorcery", "artifact", "enchantment", "attacking", "blocking", "equipped", "enchanted", "commander", "modified")}
-KINDS["legendary"] = (KINDS["legendary"][0], r"\blegendary\b|\"legend|common"); KINDS["commander"] = (r"(?<!color in your )(?<!~ can be your )\bcommanders?\b(?!'s color)", r"commander"); KINDS["nonbasic"] = (KINDS["nonbasic"][0], r"nonbasic|not it_is land basic")
+KINDS["legendary"] = (KINDS["legendary"][0], r"\blegendary\b|\"legend|common"); KINDS["commander"] = (r"(?<!color in your )(?<!~ can be your )\bcommanders?\b(?!'s color)", r"commander|\"leader"); KINDS["nonbasic"] = (KINDS["nonbasic"][0], r"nonbasic|not it_is land basic")
 KINDS["enchanted"] = (KINDS["enchanted"][0], r"\benchanted\b|equip|bearer|aura"); KINDS["equipped"] = (KINDS["equipped"][0], r"\bequipped\b|equip|bearer")
 KINDS["attacking"] = (KINDS["attacking"][0], r"\battacking\b|fighting|raise_tapped|raiders|on\": \"attack|hit|attackers"); KINDS["blocking"] = (KINDS["blocking"][0], r"\bblocking\b|fighting")
 KINDS["planeswalker"] = (r"\btarget planeswalkers?\b|\bplaneswalkers? (spell|card|you)", r"\bplaneswalker\b"); KINDS["sorcery"] = (KINDS["sorcery"][0], r"\bsorcery\b|magecraft")
@@ -221,6 +221,35 @@ def told(x, start):
     return x.replace("foreign", "foreign opp")
 
 
+def late_words(e, text):
+    """The same for the keywords of tools/forge_late.py: what each of them stands for is written here once more, exactly, and only that is left out."""
+    has = lambda w: re.search(rf"^(.*, |—)?{w}\b", text, re.M); e = dict(e); trig, act = list(e.get("trig", [])), list(e.get("act", []))
+    def away(l, ok): l[:] = [x for x in l if not ok(x)]
+    if has("Plot"): act = [{"cost": x["cost"], "do": [{"do": "plot"}]} if set(x) == {"cost", "zone", "sorcery", "do"} and x["zone"] == "hand" and x["do"] == [{"do": "plot"}] else x for x in act]
+    if has("Increment"): away(trig, lambda x: x == {"on": "cast", "f": "you", "if": "then{spent > pick{src.power <= src.toughness ? src.power : src.toughness}}", "do": [{"do": "counters"}]})
+    if (m := has(r"Casualty (\d+)")):
+        away(trig, lambda x: x == {"on": "cast_self", "if": "x >= 1", "do": [{"do": "copy_times", "n": 1}]})
+        if e.get("other", {}).get("sac") == f"creature power>={m[2]}": e.pop("other")
+    if has("Replicate"): away(trig, lambda x: x == {"on": "cast_self", "if": "x >= 1", "do": [{"do": "copy_times", "n": "x"}]})
+    if has("Storm"): away(trig, lambda x: x == {"on": "cast_self", "do": [{"do": "copy_times", "n": "stormed"}]})
+    if has("Freerunning") and e.get("other", {}).get("if") == "hit_with Assassin you | commander you": e["other"] = {k: v for k, v in e["other"].items() if k != "if"}
+    if has("[Jj]ump-start") and e.get("flash_price") == {"discard": 1}: e.pop("flash_price"); e.pop("flashback")
+    if has("Megamorph") and e.get("turned_up", [{}])[0] == {"do": "counters"}: e["turned_up"] = e["turned_up"][1:]
+    if has("(Disguise|Morph|Megamorph)") and e.get("other") in ({"name": "disguised", "cost": "{3}"}, {"name": "face down", "cost": "{3}"}): e.pop("other"); e["morph"] = e["morph"][1]
+    if has("Afflict"): away(trig, lambda x: x["on"] == "stopped" and x["do"][0]["do"] == "lose_life" and x["do"][0]["who"] == "that_player" and re.search(rf"Afflict {x['do'][0]['n']}\\b", text))
+    if (m := has(r"Mobilize (\d+|X)")): away(trig, lambda x: x["on"] == "attack_self" and x["do"][0].get("name") == "Warrior 1/1" and x["do"][0].get("until") == "sacrifice" and m[2] in ("X", str(x["do"][0].get("n", 1))))
+    if (m := has(r"Backup (\d+)")):
+        def back(x): f = x["do"][0].get("fx", [{}]); return x["on"] == "enter_self" and len(x["do"]) == 1 and x["do"][0]["do"] == "aim" and x["do"][0]["f"] == "creature" and f[0] == {"do": "counters", **({"n": int(m[2])} if m[2] != "1" else {}), "to": "it"} and f[1]["c"] == "not it_is_self" and len(f) == 2
+        away(trig, back)
+    # (their numbers)
+    e["said"] = [int(n) for n in re.findall(r"^(?:.*, |—)?(?:Casualty|Mobilize|Backup) (\d+)", text, re.M)]
+    if (m := re.search(r"can have up to (\w+) cards named", text)): e["said"].append(WORDS.get(m[1], 0))
+    if not e["said"]: e.pop("said")
+    if has("Job select"): away(trig, lambda x: x == {"on": "enter_self", "do": [{"do": "living_weapon", "token": "Hero 1/1"}]})
+    for k, v in (("trig", trig), ("act", act)):
+        if v: e[k] = v
+        else: e.pop(k, None)
+    return e
 def by_keyword(e, text):
     """Without what a keyword says only in its reminder text: soulbond pairs, impending counts down; and "max speed" is a condition with a number of its own."""
     if e.get("soulbond"):
@@ -237,7 +266,8 @@ def by_keyword(e, text):
                 if not x["if"]: del x["if"]
             return x
         e = slow(e)
-    return e
+    # --- late
+    return late_words(e, text)
 def ask(c, text, e, tokens, script):
     e = by_keyword(e, text)
     """Both kinds of rules: words that have to be on both sides, and the exact ones of tools/forge_exact.py."""

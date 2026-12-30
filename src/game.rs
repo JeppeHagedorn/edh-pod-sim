@@ -105,6 +105,9 @@ mod lasting;
 // --- permits
 #[path = "permits.rs"]
 mod permits;
+// --- late
+#[path = "late.rs"]
+mod late;
 
 /// marks a player in `Ctx::used`
 pub const PLAYER: u32 = 1 << 31;
@@ -1258,6 +1261,8 @@ pub struct Game {
     court: staples::Court,
     // --- named
     pub(crate) named: named::State,
+    // --- late
+    pub(crate) late: late::State,
     // --- end
 }
 
@@ -1534,7 +1539,7 @@ impl Game {
             // --- xyris and ivy
             piles: Default::default(), aim_at: Default::default(),
             // --- staples
-            blows: vec![], prepaid: false, garb: None, arriving: false, meanwhile: vec![], shunning: vec![], replacing: vec![], forbidden: vec![], tides: 0, minted: vec![], last_dead: 0, falling: None, reading: None, bleeding: 0, via: Default::default(), ghosts: vec![], struck: false, arms: Default::default(), court: Default::default(), named: Default::default(),
+            blows: vec![], prepaid: false, garb: None, arriving: false, meanwhile: vec![], shunning: vec![], replacing: vec![], forbidden: vec![], tides: 0, minted: vec![], last_dead: 0, falling: None, reading: None, bleeding: 0, via: Default::default(), ghosts: vec![], struck: false, arms: Default::default(), court: Default::default(), named: Default::default(), late: Default::default(),
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![], palm_at: None, seated: None,
             holds: vec![], wounds: vec![], golden: false, gold_now: false, kid: None,
@@ -1593,7 +1598,7 @@ impl Game {
             // --- xyris and ivy
             piles: self.piles.clone(), aim_at: self.aim_at.clone(),
             // --- staples
-            blows: self.blows.clone(), prepaid: false, garb: None, arriving: false, meanwhile: self.meanwhile.clone(), shunning: vec![], replacing: self.replacing.clone(), forbidden: self.forbidden.clone(), tides: self.tides, minted: self.minted.clone(), last_dead: self.last_dead, falling: self.falling, reading: self.reading, bleeding: self.bleeding, via: Default::default(), ghosts: self.ghosts.clone(), struck: false, arms: self.arms.clone(), court: self.court.clone(), named: self.named.clone(),
+            blows: self.blows.clone(), prepaid: false, garb: None, arriving: false, meanwhile: self.meanwhile.clone(), shunning: vec![], replacing: self.replacing.clone(), forbidden: self.forbidden.clone(), tides: self.tides, minted: self.minted.clone(), last_dead: self.last_dead, falling: self.falling, reading: self.reading, bleeding: self.bleeding, via: Default::default(), ghosts: self.ghosts.clone(), struck: false, arms: self.arms.clone(), court: self.court.clone(), named: self.named.clone(), late: self.late.clone(),
             doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(), palm_at: self.palm_at, seated: self.human.as_ref().map(|h| h.seat).or(self.seated),
             // --- magar
@@ -1989,6 +1994,10 @@ impl Game {
             Cond::TheirTurn => self.active == c.that,
             Cond::FirstLoss => self.life_lost(c.that as usize) == c.n,
             Cond::FromElsewhere => c.n == 0,
+            // --- late
+            Cond::Renowned => self.idx(c.src.id).is_some_and(|i| self.bf[i].worn_out >> 62 & 1 == 1),
+            Cond::IsMonstrous => self.idx(c.src.id).is_some_and(|i| self.bf[i].worn_out >> 63 == 1),
+            Cond::FromTheGrave => self.late.place == Some(Place::Graveyard),
             Cond::OppLifeAt(n) => self.opps(c.ctrl).into_iter().any(|q| self.pl[q as usize].life <= *n),
             Cond::FirstCombat => self.arms.combats <= 1,
             Cond::SrcAttacking => self.idx(c.src.id).is_some_and(|i| self.bf[i].attacking.is_some()),
@@ -2119,7 +2128,7 @@ impl Game {
                 let k = self.num(k, &self.ctx(ctrl, self.view(i)));
                 base = [k, k];
             }
-            if d.r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some() || q.bestow) && worn.iter().any(|w| w.0 == i) { types &= !CREATURE }
+            if d.r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some() || q.bestow) && worn.iter().any(|w| w.0 == i) { types &= !CREATURE; /* --- late */ subs |= d.r.equip.as_ref().map_or(0, |q| q.aura_sub) }
             // --- names3
             if d.r.hatched { types &= !CREATURE; subs &= self.db.other_types }
             if let Some((b, s)) = m.imprint { (base, subs) = (b, subs | s) }
@@ -3099,6 +3108,8 @@ impl Game {
         if let (From::Gy(_), Some((_, k)), false) = (from, &d.r.disturb, ruled) { cost = *k }
         if let (From::Gy(_), Some(_), false) = (from, &d.r.flashback_tap, ruled) { cost = Cost::default() }
         if let (1, Some(k)) = (x, &d.r.alt) { cost = k.cost; }
+        // --- late (a commander, too, for its tax)
+        if let (SNEAK, Some(k), From::Cmd | From::Partner, false) = (x, &d.r.sneak, from, d.r.ninjutsu) { let q = &self.pl[p as usize]; return Cost { g: k.g + if from == From::Cmd { q.tax } else { q.partner_tax } as u8, ..*k } }
         if let (SNEAK, Some(k)) = (x, &d.r.sneak) { return *k }
         // --- xyris and ivy
         if let (MUTATE, Some(k)) = (x, &d.r.mutate) { cost = *k }
@@ -3531,6 +3542,8 @@ impl Game {
     }
     #[allow(clippy::too_many_arguments)]
     fn enter_as(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>, myriad: bool) -> u32 {
+        // --- late (cast for its sneak cost: tapped and attacking)
+        let (tapped, attacking) = match self.late.sneaks.take() { Some((q, _)) if self.phase == Phase::Combat && self.pl[q as usize].alive => (true, Some(q)), _ => (tapped, attacking) };
         // --- moves
         let id = self.next_id;
         self.next_id += 1;
@@ -3715,6 +3728,8 @@ impl Game {
             let on = match self.aura_to.take() { None => self.aim_aura(ctrl, card, q, id), Some(t) => self.idx(t).filter(|&j| self.wearable(q, j, ctrl)) };
             // --- named (an Aura that is cast aims at it: an illusion is gone before that)
             let on = if self.any.named && self.bf[i].was_cast { on.filter(|&j| !self.shatters(j)) } else { on };
+            // --- late
+            let on = if (self.any.tells || self.any.late) && self.bf[i].was_cast { on.and_then(|j| self.touched(j, ctrl, 2)) } else { on };
             let Some(i) = self.idx(id) else { return id };
             match on {
                 Some(j) => {
@@ -3808,6 +3823,8 @@ impl Game {
         // --- end
         self.refresh();
         let v = self.view(i);
+        // --- late
+        self.late.place = place;
         // --- names2 ("entered or was cast from a graveyard")
         let v = if self.any.named { View { whence: place.or(if cast { self.came } else { None }), ..v } } else { v };
         let from = self.queue.len();
@@ -4251,6 +4268,8 @@ impl Game {
                 if !self.hot(c).gy_trig { continue }
                 for (k, t) in self.def(c).r.trig.iter().enumerate() {
                     if t.zone == Zone::Graveyard && t.on == ev && self.fits(&t.f, &it, q as u8, 0) {
+                        // --- late (what is only true now is asked now)
+                        if self.any.buried && t.cond.as_ref().is_some_and(|k| !self.cond(k, &Ctx { it, that, n, ..self.ctx(q as u8, self.card_view(c, q as u8)) })) { continue }
                         self.queue.push(Pending { src: self.card_view(c, q as u8), ctrl: q as u8, idx: k as u8, it, that, n, x: 0 });
                     }
                 }
@@ -4663,12 +4682,15 @@ impl Game {
         // --- named
         if let Some(l) = &mut self.named.aims { l.push(id) }
         if self.any.named && self.shatters(i) { return None }
-        if q == by { return Some(i) }
+        // --- late
+        if q == by { return if self.any.tells || self.any.late { self.touched(i, by, self.by_spell as i32) } else { Some(i) } }
         // --- staples
         if self.any.leaders && !self.pays_ward_sac(i, by) { return None }
         let i = self.idx(id)?;
         // --- xyris
         if self.any.takes_aim { if let Some(k) = self.lightning_rod(i, by) { self.aim_sel = None; return self.targeted_by(k, by) } }
+        // --- late
+        let i = if self.any.tells || self.any.late { self.touched(i, by, self.by_spell as i32)? } else { i };
         let dark = self.by_spell && self.by_colors & 6 != 0;
         let v = self.view(i);
         let veil = |g: &Game| dark && g.pl[q as usize].veiled && v.types & CREATURE != 0;
@@ -4710,6 +4732,8 @@ impl Game {
         self.aiming = false;
         if veil(self) { return None }
         let i = self.idx(id)?;
+        // --- late
+        if self.any.late && self.src_of.is_some_and(|(k, t)| self.hidden_from(i, k, t)) { return None }
         ((self.bf[i].kw & HEXPROOF == 0 || self.any.guile && self.pierces(by)) && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && !self.by_spell) && self.src_of.map_or(true, |(k, t)| self.bf[i].tshun & k == 0 && !self.guarded(i, k, t))).then_some(i)
     }
     /// Its controller saves it with an instant, if there is one and it is worth it. Only in real games and playouts:
@@ -5503,6 +5527,8 @@ impl Game {
                 if let Some(q) = self.choose_player(me, "Exile whose graveyard?", Some(c.src.card), &of, |g| g.prey.or_else(|| g.grave_prey(me).map(|x| x.1)).filter(|q| of.contains(q))) { self.exile_graveyard(q) }
             }
             Fx::Tap { to } => for id in self.aim_perms(Some(0), "Tap which #?", to, c) {
+                // --- late
+                if self.any.tells && self.idx(id).is_some_and(|i| !self.bf[i].tapped) { self.late.tapped.push((id, me)) }
                 if let Some(i) = self.idx(id) { self.bf[i].tapped = true }
             },
             Fx::PeekTop { f } => if let Some(card) = self.pop_top(me) {
@@ -5560,7 +5586,7 @@ impl Game {
                 if self.bf[i].ctrl != me { continue }
                 if self.bf[i].counters > 0 && !self.undying(i) { self.add_counters(i, 1) }
                 if self.bf[i].charge > 0 && self.def(self.bf[i].card).r.chapters.is_empty() { self.add_charge(i, 1) }
-            } self.proliferate_marks(me); },
+            } self.proliferate_marks(me); /* late */ self.tell_of(Ev::Spread, me, 0) },
             Fx::Surveil { n } if self.is_human(me) => {
                 let seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(me)).collect();
                 let (go, stay) = self.sift(me, "Put which of the top cards into your graveyard?", Some(c.src.card), seen.clone(), |g| (0..seen.len()).take_while(|&k| !g.wants_on_top(me, seen[k])).collect());
@@ -5569,13 +5595,15 @@ impl Game {
                     say!(self, "    puts {} into the graveyard", self.def(k).name);
                     self.to_gy(me, k);
                 }
+                // --- late
+                self.tell_of(Ev::Surveiled, me, *n)
             }
-            Fx::Surveil { n } => for _ in 0..*n {
+            Fx::Surveil { n } => { for _ in 0..*n {
                 let Some(k) = self.pop_top(me) else { break };
                 if self.wants_on_top(me, k) { self.pl[me as usize].library.push(k); break }
                 say!(self, "    puts {} into the graveyard", self.def(k).name);
                 self.to_gy(me, k);
-            },
+            } /* late */ self.tell_of(Ev::Surveiled, me, *n) },
             // --- colours
             Fx::Scry { n } => self.scry(me, *n, c.src.card),
             Fx::Search { f, n, to, tapped, alike } => {
@@ -5906,6 +5934,10 @@ impl Game {
                         .and_then(|i| self.choose_perm(me, "Damage which creature?", Some(c.src.card), false, theirs, |g| best(g, Some(i)).map(|x| x.1)).map(|j| (i, j)))
                 } else { best(self, None) };
                 if let Some((i, j)) = pair {
+                    // --- late
+                    let j = self.bf[j].id;
+                    let i = if self.any.tells || self.any.late { let Some(i) = self.touched(i, me, self.by_spell as i32) else { return }; i } else { i };
+                    let Some(j) = self.idx(j) else { return };
                     let a = self.view(i);
                     c.it = self.view(j);
                     say!(self, "    {} deals {} to {} ({})", self.def(a.card).name, a.p, self.def(c.it.card).name, self.name(c.it.ctrl));
@@ -6669,6 +6701,8 @@ impl Game {
             | Fx::Bury { .. } | Fx::PartCards | Fx::SacrificeStrongest | Fx::DiscardOrBleed { .. } | Fx::SyphonHands | Fx::Rouse | Fx::SwipeFrom { .. } | Fx::ChooseTwo { .. } => self.apply_magar(fx, c),
             // --- xyris
             Fx::WheelAll { .. } | Fx::HandUnder { .. } | Fx::Miracle | Fx::AimTrick { .. } | Fx::Freeze { .. } | Fx::BreakStandstill { .. } | Fx::TwoSlip | Fx::ReturnHusk | Fx::Fuel { .. } => self.apply_xyris(fx, c),
+            // --- late
+            Fx::Flank | Fx::Renown { .. } | Fx::Encode { .. } | Fx::CastCipher { .. } => self.apply_late(fx, c),
             // --- xyris and ivy
             Fx::Churn { .. } | Fx::TheyDrawLater => self.apply_xyris(fx, c),
             Fx::Twist | Fx::Insight | Fx::Fist | Fx::PayDraw | Fx::EchoHall | Fx::CopyUncast => self.apply_ivy(fx, c),
@@ -7184,6 +7218,8 @@ impl Game {
                 if sneak {
                     let i = self.choose_perm(p, "Return which unblocked attacker to hand?", Some(card), false, |g| g.unblocked_of(p), |g| g.returnable(p)).unwrap();
                     say!(self, "    sneak: {} returns to hand", self.def(self.bf[i].card).name);
+                    // --- late
+                    if d.types & PERMANENT != 0 { self.late.sneaks = self.bf[i].attacking.map(|q| (q, self.bf[i].at)) }
                     self.leave(i, How::Bounce);
                 }
                 let emblem = self.pl[p as usize].emblem && d.types & (INSTANT | SORCERY) != 0;
@@ -7279,7 +7315,10 @@ impl Game {
                     let id = self.next_id;
                     // --- axonil
                     if palace.is_some() { self.crowned(p, card) }
+                    // --- late
+                    let to = self.late.sneaks;
                     self.resolve_to(p, card, x, haste, owner, After::Graveyard);
+                    if let Some(to) = to { self.late.sneaks = None; self.sneaked(id, to) }
                     if let Some(k) = kid { self.kid_comes(k, id, p) }
                     if let Some(o) = offered { self.offer_comes(o.0, id, p) }
                     // --- staples (Necromancy as an instant)
@@ -7451,6 +7490,9 @@ impl Game {
                 self.say_energy(p, had);
                 // --- named (it has become a target: an illusion is gone before that)
                 if self.any.named && self.shatters(j) { return self.settle() }
+                // --- late
+                if self.any.tells || self.any.late { if self.touched(j, p, 0).is_none() { return self.settle() } }
+                let Some(i) = self.idx(e) else { return self.settle() };
                 self.bf[i].attached = t;
             }
             Action::Cycle(h) => {
@@ -7459,6 +7501,8 @@ impl Game {
                 say!(self, "  cycle {}", self.def(card).name);
                 self.to_gy(p, card);
                 self.discarded(p, card);
+                // --- late
+                if self.any.tells { self.cycled(p, card) }
                 let own = &self.def(card).r.cycle_do;
                 match &self.def(card).r.cycle_to {
                     _ if !own.is_empty() => {
@@ -7606,6 +7650,8 @@ impl Game {
         if self.any.leaders || self.any.mills { self.court_turn() }
         // --- named
         if self.any.named { self.named_turn(p) }
+        // --- late
+        if self.any.tells || self.any.late { self.late_turn() }
         for m in &mut self.bf { if m.goad.is_some_and(|q| q == p || !self.pl[q as usize].alive) { m.goad = None } }
         for q in 0..self.pl.len() as u8 { if !self.pl[q as usize].alive { for m in &mut self.bf { m.goaded &= !(1 << q) } } }
         self.infested = 0;
@@ -8191,6 +8237,8 @@ impl Game {
             for (a, _, b) in &blocks { if let (false, Some(i)) = (b.is_empty(), self.idx(*a)) { self.bf[i].blocked = true } }
             // --- events
             if self.any.events { for (a, q, b) in &blocks { if let (false, Some(i)) = (b.is_empty(), self.idx(*a)) { let v = self.view(i); self.emit_n(Ev::Stopped, v, *q, b.len() as i32) } } }
+            // --- late
+            if self.any.tells { for (a, q, b) in &blocks { if let (true, Some(i)) = (b.is_empty(), self.idx(*a)) { self.tell_it(Ev::Slips, i, *q, 0) } } }
             if self.any.vren { self.fights = blocks.iter().filter(|b| !b.2.is_empty()).map(|b| (b.0, b.2.clone())).collect() }
             for (_, _, b) in &blocks { for &k in b { if let Some(i) = self.idx(k) { self.bf[i].blocking = true } } }
             self.settle();
@@ -8209,6 +8257,8 @@ impl Game {
     }
     fn pays_energy(&self, q: &Pending) -> bool { self.def(q.src.card).r.trig.get(q.idx as usize).is_some_and(|t| t.fx.iter().any(|f| matches!(f, Fx::PayEnergy { .. }))) }
     pub fn end_combat(&mut self) {
+        // --- late
+        if self.any.tells { self.tell_of(Ev::CombatEnd, self.active, 0); self.settle() }
         while let Some(i) = self.bf.iter().position(|m| m.myriad) { self.leave(i, How::Exile) }
         while let Some(i) = self.bf.iter().position(|m| m.bounced) {
             self.bf[i].bounced = false;

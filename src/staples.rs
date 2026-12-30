@@ -856,7 +856,13 @@ impl Game {
         }
         // (riot: "they enter with your choice", once for each such permanent)
         let v = self.view(self.idx(id).unwrap());
-        let n = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && m.id != id && self.def(m.card).r.riot.as_ref().is_some_and(|f| self.fits(f, &v, p, m.id))).count();
+        let n = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && m.id != id && self.def(m.card).r.riot.as_ref().is_some_and(|f| self.fits(f, &v, p, m.id))).count()
+            // --- late
+            + self.def(card).r.riots as usize;
+        // --- late (unleash: no blocks as long as the counter is there)
+        if self.def(card).r.unleash && self.choose_may(p, "Unleash: with a +1/+1 counter?", Some(card), |g| g.danger(p) < 8.0) {
+            if let Some(i) = self.idx(id) { self.bf[i].counters += self.grown(i, 1); self.refresh() }
+        }
         for _ in 0..n {
             let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(id) { if k == 0 { g.bf[i].counters += g.grown(i, 1) } else { g.bf[i].ckw |= HASTE } g.refresh() };
             let strike = self.active == p && self.phase == Phase::Main1 && self.attack_ahead() && v.kw & HASTE == 0;

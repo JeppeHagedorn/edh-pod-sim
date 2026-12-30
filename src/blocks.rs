@@ -73,7 +73,7 @@ impl Game {
             || f.led_color && v.colors & self.deck(me).colors == 0 || f.ours && v.ctrl != me && !self.is_human(me)
             || f.foe && !self.is_human(me) && self.aim.is_none() && !self.idx(v.id).is_some_and(|i| self.unwanted(i, me)) { return false }
         let Some(k) = &f.more else { return true };
-        let worn = |aura: bool| v.id != 0 && self.bf.iter().any(|a| a.attached == v.id && self.hot(a.card).aura == aura);
+        let worn = |aura: bool| v.id != 0 && self.bf.iter().any(|a| a.attached == v.id && (self.hot(a.card).aura || /* --- late */ self.def(a.card).r.equip.as_ref().is_some_and(|q| q.bestow)) == aura);
         v.colors & k.not_colors == 0 && (k.named.is_empty() || self.def(v.card).called() == k.named)
             && k.equipped.is_none_or(|x| x == worn(false)) && k.enchanted.is_none_or(|x| x == worn(true))
             // --- named
@@ -247,7 +247,7 @@ impl Game {
         for i in 0..self.bf.len() {
             if self.bf[i].tapped == self.bf[i].was_tapped { continue }
             self.bf[i].was_tapped = self.bf[i].tapped;
-            if self.bf[i].tapped { let v = self.view(i); self.emit(Ev::Tapped, v, v.ctrl); self.emit(Ev::AnyTapped, v, v.ctrl) }
+            if self.bf[i].tapped { let v = self.view(i); self.emit(Ev::Tapped, v, v.ctrl); self.emit(Ev::AnyTapped, v, v.ctrl); /* late */ if self.any.tells { self.tapped_by(v) } }
         }
     }
     /// A card was put into q's graveyard.
@@ -477,12 +477,16 @@ impl Game {
                         if self.def(card).types & LAND != 0 {
                             say!(self, "    explores: {} to hand", self.def(card).name);
                             self.pl[q as usize].hand.push(card);
+                            // --- late
+                            if let Some(i) = self.idx(id) { self.tell_it(Ev::Explored, i, q, 1) }
                             continue;
                         }
                         say!(self, "    explores: {}", self.def(card).name);
                         if let Some(i) = self.idx(id) { self.add_counters(i, 1) }
                         let k = self.ask_by(q, "Where does it go?", Some(card), 2, |_, k| Pick::Text(["Back on top", "Into your graveyard"][k].into()), |g| !g.wants_on_top(q, card) as usize);
                         if k == 0 { self.pl[q as usize].library.push(card); self.pl[q as usize].known_top = true } else { self.to_gy(q, card) }
+                        // --- late
+                        if let Some(i) = self.idx(id) { self.tell_it(Ev::Explored, i, q, 0) }
                     }
                 }
             }

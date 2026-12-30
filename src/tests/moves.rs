@@ -663,7 +663,7 @@ fn it_is_cast() {
 
 // what a person is asked
 /// The position is played, each question answered with the option that says `want` where there is one (once each, in this order), else as proposed.
-fn person(want: &[&str], play: impl Fn(&mut B)) -> B {
+pub(super) fn person(want: &[&str], play: impl Fn(&mut B)) -> B {
     let (mut moves, mut left, mut seen): (Vec<Move>, Vec<&str>, Vec<String>) = (vec![], want.to_vec(), vec![]);
     for _ in 0..80 {
         let mut t = B::new();

@@ -213,7 +213,8 @@ impl Game {
     }
     pub(super) fn omen_legal(&self, p: u8, f: From, x: i32) -> bool {
         let Some(c) = self.from_card(p, f).and_then(|c| self.def(c).omen) else { return false };
-        x > 0 && !(self.any.vren && self.no_spell(p, c)) && !(self.any.staples && self.banned(p, c, None, x)) && matches!(f, From::Hand(_)) && self.can_pay(p, &self.spell_cost(p, c, f, x), Some(&self.card_view(c, p)), 0)
+        // --- late
+        x > 0 && self.omen_fits(p, c, x) && !(self.any.vren && self.no_spell(p, c)) && !(self.any.staples && self.banned(p, c, None, x)) && matches!(f, From::Hand(_)) && self.can_pay(p, &self.spell_cost(p, c, f, x), Some(&self.card_view(c, p)), 0)
     }
     /// Casts the Omen: for as long as it takes the card is that spell.
     pub(super) fn cast_omen(&mut self, p: u8, f: From, x: i32) {

@@ -37,7 +37,7 @@ def redo(slug, out, forge, oracle):
     print(f"{slug}: {len(done)} of {sum(not BASIC.match(n) for n in names)} cards converted")
 
 
-TESTS = ("blocks", "checks", "sets", "moves", "tally", "events", "lasting", "permits")
+TESTS = ("blocks", "checks", "sets", "moves", "tally", "events", "lasting", "permits", "late")
 def test_cards(root):
     """The cards named in src/tests/blocks.rs and the files after it (after the line "---- the tests") that no file has, as the converter writes them."""
     forge, hand = Forge(root or "."), by_hand()

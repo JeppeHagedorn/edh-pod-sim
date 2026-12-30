@@ -135,6 +135,8 @@ mod events;
 mod lasting;
 // --- permits
 mod permits;
+// --- late
+mod late;
 mod bloom;
 mod combos;
 mod seat;

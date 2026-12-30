@@ -2220,6 +2220,500 @@
    "cost": "{3}{G}{G}",
    "type": "Sorcery",
    "text": "Creatures you control get +3/+3 until end of turn. Each creature your opponents control blocks this turn if able."
+  },
+  "Raphael, the Nightwatcher": {
+   "cost": "{2}{R}{R}",
+   "type": "Legendary Creature — Mutant Ninja Turtle",
+   "power": "2",
+   "toughness": "3",
+   "text": "Sneak {1}{R}{R} (You may cast this spell for {1}{R}{R} if you also return an unblocked attacker you control to hand during the declare blockers step. He enters tapped and attacking.)\nAttacking creatures you control have double strike."
+  },
+  "Railway Brawler": {
+   "cost": "{3}{G}{G}",
+   "type": "Creature — Rhino Warrior",
+   "power": "5",
+   "toughness": "5",
+   "text": "Reach, trample\nWhenever another creature you control enters, put X +1/+1 counters on it, where X is its power.\nPlot {3}{G} (You may pay {3}{G} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)"
+  },
+  "Goblin War Party": {
+   "cost": "{3}{R}",
+   "type": "Sorcery",
+   "text": "Choose one —\n• Create three 1/1 red Goblin creature tokens.\n• Creatures you control get +1/+1 and gain haste until end of turn.\nEntwine {2}{R} (Choose both if you pay the entwine cost.)"
+  },
+  "Mirage Mockery": {
+   "cost": "{2}{U}",
+   "type": "Sorcery",
+   "text": "Choose one —\n• Create a token that's a copy of target artifact creature you control.\n• Create a token that's a copy of target nonartifact creature you control.\nEntwine {2}{U} (Choose both if you pay the entwine cost.)"
+  },
+  "Conclave Sledge-Captain": {
+   "cost": "{5}{G}",
+   "type": "Creature — Elephant Soldier",
+   "power": "4",
+   "toughness": "4",
+   "text": "Backup 1, backup 1, backup 1 (When this creature enters, put a +1/+1 counter on target creature. If that's another creature, it gains the following abilities until end of turn. Each backup ability triggers separately.)\nTrample\nWhenever this creature deals combat damage to a player, put that many +1/+1 counters on it."
+  },
+  "Emergent Woodwurm": {
+   "cost": "{6}{G}",
+   "type": "Creature — Wurm",
+   "power": "4",
+   "toughness": "4",
+   "text": "Backup 3 (When this creature enters, put three +1/+1 counters on target creature. If that's another creature, it gains the following abilities until end of turn.)\nWhenever this creature attacks, look at the top X cards of your library, where X is its power. You may put a permanent card with mana value X or less from among them onto the battlefield. Put the rest on the bottom of your library in a random order."
+  },
+  "Avenger of the Fallen": {
+   "cost": "{2}{B}",
+   "type": "Creature — Human Warrior",
+   "power": "2",
+   "toughness": "4",
+   "text": "Deathtouch\nMobilize X, where X is the number of creature cards in your graveyard. (Whenever this creature attacks, create X tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)"
+  },
+  "Eidolon of Countless Battles": {
+   "cost": "{1}{W}{W}",
+   "type": "Enchantment Creature — Spirit",
+   "power": "0",
+   "toughness": "0",
+   "text": "Bestow {2}{W}{W} (If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It becomes a creature again if it's not attached.)\nEidolon of Countless Battles and enchanted creature each get +1/+1 for each creature you control and +1/+1 for each Aura you control."
+  },
+  "Cradle Clearcutter": {
+   "cost": "{6}",
+   "type": "Artifact Creature — Golem",
+   "power": "3",
+   "toughness": "6",
+   "text": "Prototype {2}{G} — 1/3 (You may cast this spell with different mana cost, color, and size. It keeps its abilities and types.)\n{T}: Add an amount of {G} equal to Cradle Clearcutter's power."
+  },
+  "Den Protector": {
+   "cost": "{1}{G}",
+   "type": "Creature — Human Warrior",
+   "power": "2",
+   "toughness": "1",
+   "text": "Creatures with power less than Den Protector's power can't block it.\nMegamorph {1}{G} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its megamorph cost and put a +1/+1 counter on it.)\nWhen Den Protector is turned face up, return target card from your graveyard to your hand."
+  },
+  "Sagu Wildling": {
+   "cost": "{4}{G}",
+   "type": "Creature — Dragon",
+   "power": "3",
+   "toughness": "3",
+   "text": "Flying\nWhen this creature enters, you gain 3 life."
+  },
+  "Whirlwing Stormbrood": {
+   "cost": "{4}{U}",
+   "type": "Creature — Dragon",
+   "power": "4",
+   "toughness": "3",
+   "text": "Flash\nFlying\nYou may cast sorcery spells and Dragon spells as though they had flash."
+  },
+  "Shattering Spree": {
+   "cost": "{R}",
+   "type": "Sorcery",
+   "text": "Replicate {R} (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)\nDestroy target artifact."
+  },
+  "Cut Your Losses": {
+   "cost": "{4}{U}{U}",
+   "type": "Sorcery",
+   "text": "Casualty 2 (As you cast this spell, you may sacrifice a creature with power 2 or greater. When you do, copy this spell and you may choose new targets for the copy.)\nTarget player mills half their library, rounded down."
+  },
+  "Topiary Lecturer": {
+   "cost": "{2}{G}",
+   "type": "Creature — Elf Druid",
+   "power": "1",
+   "toughness": "2",
+   "text": "Increment (Whenever you cast a spell, if the amount of mana you spent is greater than this creature's power or toughness, put a +1/+1 counter on this creature.)\n{T}: Add an amount of {G} equal to this creature's power."
+  },
+  "Zhur-Taa Goblin": {
+   "cost": "{R}{G}",
+   "type": "Creature — Goblin Berserker",
+   "power": "2",
+   "toughness": "2",
+   "text": "Riot (This creature enters with your choice of a +1/+1 counter or haste.)"
+  },
+  "Pirate Hat": {
+   "cost": "{1}{U}",
+   "type": "Artifact — Equipment",
+   "text": "Equipped creature gets +1/+1 and has \"Whenever this creature attacks, draw a card, then discard a card.\"\nEquip Pirate {1}\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)"
+  },
+  "Heartfire Hero": {
+   "cost": "{R}",
+   "type": "Creature — Mouse Soldier",
+   "power": "1",
+   "toughness": "1",
+   "text": "Valiant — Whenever Heartfire Hero becomes the target of a spell or ability you control for the first time each turn, put a +1/+1 counter on it.\nWhen Heartfire Hero dies, it deals damage equal to its power to each opponent."
+  },
+  "Phantasmal Dragon": {
+   "cost": "{2}{U}{U}",
+   "type": "Creature — Dragon Illusion",
+   "power": "5",
+   "toughness": "5",
+   "text": "Flying\nWhen Phantasmal Dragon becomes the target of a spell or ability, sacrifice it."
+  },
+  "Horobi, Death's Wail": {
+   "cost": "{2}{B}{B}",
+   "type": "Legendary Creature — Spirit",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying\nWhenever a creature becomes the target of a spell or ability, destroy that creature."
+  },
+  "Willbreaker": {
+   "cost": "{3}{U}{U}",
+   "type": "Creature — Human Wizard",
+   "power": "2",
+   "toughness": "3",
+   "text": "Whenever a creature an opponent controls becomes the target of a spell or ability you control, gain control of that creature for as long as you control Willbreaker."
+  },
+  "Crystalline Nautilus": {
+   "cost": "{2}{U}",
+   "type": "Enchantment Creature — Nautilus",
+   "power": "4",
+   "toughness": "4",
+   "text": "Bestow {3}{U}{U} (If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It becomes a creature again if it's not attached.)\nWhen Crystalline Nautilus becomes the target of a spell or ability, sacrifice it.\nEnchanted creature gets +4/+4 and has \"When this creature becomes the target of a spell or ability, sacrifice it.\""
+  },
+  "Drannith Stinger": {
+   "cost": "{1}{R}",
+   "type": "Creature — Human Wizard",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever you cycle another card, Drannith Stinger deals 1 damage to each opponent.\nCycling {1} ({1}, Discard this card: Draw a card.)"
+  },
+  "Drannith Healer": {
+   "cost": "{1}{W}",
+   "type": "Creature — Human Cleric",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever you cycle another card, you gain 1 life.\nCycling {1} ({1}, Discard this card: Draw a card.)"
+  },
+  "Wildgrowth Walker": {
+   "cost": "{1}{G}",
+   "type": "Creature — Elemental",
+   "power": "1",
+   "toughness": "3",
+   "text": "Whenever a creature you control explores, put a +1/+1 counter on Wildgrowth Walker and you gain 3 life."
+  },
+  "Nicanzil, Current Conductor": {
+   "cost": "{G}{U}",
+   "type": "Legendary Creature — Merfolk Scout",
+   "power": "2",
+   "toughness": "3",
+   "text": "Whenever a creature you control explores a land card, you may put a land card from your hand onto the battlefield tapped.\nWhenever a creature you control explores a nonland card, put a +1/+1 counter on Nicanzil, Current Conductor."
+  },
+  "Flamespeaker Adept": {
+   "cost": "{2}{R}",
+   "type": "Creature — Human Shaman",
+   "power": "2",
+   "toughness": "3",
+   "text": "Whenever you scry, Flamespeaker Adept gets +2/+0 and gains first strike until end of turn."
+  },
+  "Dimir Spybug": {
+   "cost": "{U}{B}",
+   "type": "Creature — Insect",
+   "power": "1",
+   "toughness": "1",
+   "text": "Flying\nMenace (This creature can't be blocked except by two or more creatures.)\nWhenever you surveil, put a +1/+1 counter on Dimir Spybug."
+  },
+  "Notion Rain": {
+   "cost": "{1}{U}{B}",
+   "type": "Sorcery",
+   "text": "Surveil 2, then draw two cards. Notion Rain deals 2 damage to you. (To surveil 2, look at the top two cards of your library, then put any number of them into your graveyard and the rest on top of your library in any order.)"
+  },
+  "Splitting Slime": {
+   "cost": "{3}{G}{G}",
+   "type": "Creature — Ooze",
+   "power": "3",
+   "toughness": "3",
+   "text": "{4}{G}{G}: Monstrosity 3. (If this creature isn't monstrous, put three +1/+1 counters on it and it becomes monstrous.)\nWhen Splitting Slime becomes monstrous, create a token that's a copy of Splitting Slime. (The token has no counters and isn't monstrous.)"
+  },
+  "Thing in the Ice": {
+   "cost": "{1}{U}",
+   "type": "Creature — Horror",
+   "power": "0",
+   "toughness": "4",
+   "text": "Defender\nThing in the Ice enters with four ice counters on it.\nWhenever you cast an instant or sorcery spell, remove an ice counter from Thing in the Ice. Then if it has no ice counters on it, transform it."
+  },
+  "Secret Plans": {
+   "cost": "{G}{U}",
+   "type": "Enchantment",
+   "text": "Face-down creatures you control get +0/+1.\nWhenever a permanent you control is turned face up, draw a card."
+  },
+  "Aphetto Runecaster": {
+   "cost": "{3}{U}",
+   "type": "Creature — Human Wizard",
+   "power": "2",
+   "toughness": "3",
+   "text": "Whenever a permanent is turned face up, you may draw a card."
+  },
+  "Unblinking Bleb": {
+   "cost": "{3}{U}",
+   "type": "Creature — Illusion",
+   "power": "1",
+   "toughness": "3",
+   "text": "Morph {2}{U} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhenever Unblinking Bleb or another permanent is turned face up, you may scry 2. (Look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)"
+  },
+  "Three Tree Scribe": {
+   "cost": "{1}{G}",
+   "type": "Creature — Frog Druid",
+   "power": "2",
+   "toughness": "3",
+   "text": "Whenever Three Tree Scribe or another creature you control leaves the battlefield without dying, put a +1/+1 counter on target creature you control."
+  },
+  "Athreos, Shroud-Veiled": {
+   "cost": "{4}{W}{B}",
+   "type": "Legendary Enchantment Creature — God",
+   "power": "4",
+   "toughness": "7",
+   "text": "Indestructible\nAs long as your devotion to white and black is less than seven, Athreos isn't a creature.\nAt the beginning of your end step, put a coin counter on another target creature.\nWhenever a creature with a coin counter on it dies or is put into exile, return that card to the battlefield under your control."
+  },
+  "Eternal of Harsh Truths": {
+   "cost": "{2}{U}",
+   "type": "Creature — Zombie Cleric",
+   "power": "1",
+   "toughness": "3",
+   "text": "Afflict 2 (Whenever this creature becomes blocked, defending player loses 2 life.)\nWhenever Eternal of Harsh Truths attacks and isn't blocked, draw a card."
+  },
+  "Verity Circle": {
+   "cost": "{2}{U}",
+   "type": "Enchantment",
+   "text": "Whenever a creature an opponent controls becomes tapped, if it isn't being declared as an attacker, you may draw a card.\n{4}{U}: Tap target creature without flying."
+  },
+  "Sharae of Numbing Depths": {
+   "cost": "{2}{W}{U}",
+   "type": "Legendary Creature — Merfolk Wizard",
+   "power": "2",
+   "toughness": "3",
+   "text": "When Sharae of Numbing Depths enters, tap target creature an opponent controls and put a stun counter on it. (If a permanent with a stun counter would become untapped, remove one from it instead.)\nWhenever you tap one or more untapped creatures your opponents control, draw a card. This ability triggers only once each turn."
+  },
+  "Triarch Praetorian": {
+   "cost": "{1}{B}",
+   "type": "Artifact Creature — Necron",
+   "power": "2",
+   "toughness": "1",
+   "text": "Flying\nDynastic Codes — When Triarch Praetorian enters from a graveyard, you draw two cards and you lose 2 life.\nUnearth {4}{B} ({4}{B}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)"
+  },
+  "River Kelpie": {
+   "cost": "{3}{U}{U}",
+   "type": "Creature — Beast",
+   "power": "3",
+   "toughness": "3",
+   "text": "Whenever River Kelpie or another permanent enters from a graveyard, draw a card.\nWhenever a player casts a spell from a graveyard, draw a card.\nPersist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)"
+  },
+  "Crawling Sensation": {
+   "cost": "{2}{G}",
+   "type": "Enchantment",
+   "text": "At the beginning of your upkeep, you may mill two cards.\nWhenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
+  },
+  "Turntimber Sower": {
+   "cost": "{2}{G}",
+   "type": "Creature — Elf Druid",
+   "power": "3",
+   "toughness": "3",
+   "text": "Whenever one or more land cards are put into your graveyard from anywhere, create a 0/1 green Plant creature token.\n{G}, Sacrifice three creatures: Return target land card from your graveyard to your hand."
+  },
+  "Enterprising Scallywag": {
+   "cost": "{1}{R}",
+   "type": "Creature — Goblin Pirate",
+   "power": "2",
+   "toughness": "2",
+   "text": "At the beginning of your end step, if you descended this turn, create a Treasure token. (You descended if a permanent card was put into your graveyard from anywhere.)"
+  },
+  "Stab Wound": {
+   "cost": "{2}{B}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature gets -2/-2.\nAt the beginning of the upkeep of enchanted creature's controller, that player loses 2 life."
+  },
+  "Shang-Chi and the Ten Rings": {
+   "cost": "{1}{W}{U}",
+   "type": "Legendary Creature — Human Warrior Hero",
+   "power": "2",
+   "toughness": "2",
+   "text": "First strike\nWhenever you draw a card, put a +1/+1 counter on Shang-Chi.\nWhen the tenth +1/+1 counter is put on Shang-Chi, you draw five cards and gain 5 life."
+  },
+  "Blight": {
+   "cost": "{B}{B}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant land\nWhen enchanted land becomes tapped, destroy it."
+  },
+  "Clamor Shaman": {
+   "cost": "{2}{R}",
+   "type": "Creature — Goblin Shaman",
+   "power": "1",
+   "toughness": "1",
+   "text": "Riot (This creature enters with your choice of a +1/+1 counter or haste.)\nWhenever Clamor Shaman attacks, target creature an opponent controls can't block this turn."
+  },
+  "Tempest Technique": {
+   "cost": "{3}{W}",
+   "type": "Enchantment — Aura",
+   "text": "Storm (When you cast this spell, copy it for each spell cast before it this turn. You may choose new targets for the copies. Copies become tokens.)\nEnchant creature you control\nEnchanted creature gets +1/+1 for each enchantment you control."
+  },
+  "Dismiss into Dream": {
+   "cost": "{6}{U}",
+   "type": "Enchantment",
+   "text": "Each creature your opponents control is an Illusion in addition to its other types and has \"When this creature becomes the target of a spell or ability, sacrifice it.\""
+  },
+  "Frenzy Sliver": {
+   "cost": "{1}{B}",
+   "type": "Creature — Sliver",
+   "power": "1",
+   "toughness": "1",
+   "text": "All Sliver creatures have frenzy 1. (Whenever a Sliver attacks and isn't blocked, it gets +1/+0 until end of turn.)"
+  },
+  "Proft, Consulting Detective": {
+   "cost": "{1}{U}",
+   "type": "Legendary Creature — Human Detective",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever you scry or surveil, you may pay {2}. If you do, put a +1/+1 counter on Proft and draw a card. (Draw after you scry or surveil.)"
+  },
+  "Progenitus": {
+   "cost": "{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}",
+   "type": "Legendary Creature — Hydra Avatar",
+   "power": "10",
+   "toughness": "10",
+   "text": "Protection from everything\nIf Progenitus would be put into a graveyard from anywhere, reveal Progenitus and shuffle it into its owner's library instead."
+  },
+  "Absolute Grace": {
+   "cost": "{1}{W}",
+   "type": "Enchantment",
+   "text": "All creatures have protection from black."
+  },
+  "Knight of Grace": {
+   "cost": "{1}{W}",
+   "type": "Creature — Human Knight",
+   "power": "2",
+   "toughness": "2",
+   "text": "First strike\nHexproof from black (This creature can't be the target of black spells or abilities your opponents control.)\nKnight of Grace gets +1/+0 as long as any player controls a black permanent."
+  },
+  "Typhoid Rats": {
+   "cost": "{B}",
+   "type": "Creature — Rat",
+   "power": "1",
+   "toughness": "1",
+   "text": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)"
+  },
+  "Hungry Lynx": {
+   "cost": "{1}{G}",
+   "type": "Creature — Cat",
+   "power": "2",
+   "toughness": "2",
+   "text": "Cats you control have protection from Rats. (They can't be blocked, targeted, or dealt damage by Rats.)\nAt the beginning of your end step, target opponent creates a 1/1 black Rat creature token with deathtouch.\nWhenever a Rat dies, put a +1/+1 counter on each Cat you control."
+  },
+  "K-9, Mark I": {
+   "cost": "{U}",
+   "type": "Legendary Artifact Creature — Robot Dog",
+   "power": "1",
+   "toughness": "1",
+   "text": "Negative — As long as K-9, Mark I is untapped, other legendary creatures you control have ward {1}.\nAffirmative — {1}{U}, {T}: Target legendary creature can't be blocked this turn.\nDoctor's companion (You can have two commanders if the other is the Doctor.)"
+  },
+  "Anzrag, the Quake-Mole": {
+   "cost": "{2}{R}{G}",
+   "type": "Legendary Creature — Mole God",
+   "power": "8",
+   "toughness": "4",
+   "text": "Whenever Anzrag, the Quake-Mole becomes blocked, untap each creature you control. After this combat phase, there is an additional combat phase.\n{3}{R}{R}{G}{G}: Anzrag must be blocked each combat this turn if able."
+  },
+  "Undying Evil": {
+   "cost": "{B}",
+   "type": "Instant",
+   "text": "Target creature gains undying until end of turn. (When it dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)"
+  },
+  "Cauldron of Souls": {
+   "cost": "{5}",
+   "type": "Artifact",
+   "text": "{T}: Choose any number of target creatures. Each of those creatures gains persist until end of turn. (When it dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)"
+  },
+  "Wind Drake": {
+   "cost": "{2}{U}",
+   "type": "Creature — Drake",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying"
+  },
+  "Last Thoughts": {
+   "cost": "{3}{U}",
+   "type": "Sorcery",
+   "text": "Draw a card.\nCipher (Then you may exile this spell card encoded on a creature you control. Whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost.)"
+  },
+  "Fire Magic": {
+   "cost": "{R}",
+   "type": "Instant",
+   "text": "Tiered (Choose one additional cost.)\n• Fire — {0} — Fire Magic deals 1 damage to each creature.\n• Fira — {2} — Fire Magic deals 2 damage to each creature.\n• Firaga — {5} — Fire Magic deals 3 damage to each creature."
+  },
+  "Outland Colossus": {
+   "cost": "{3}{G}{G}",
+   "type": "Creature — Giant",
+   "power": "6",
+   "toughness": "6",
+   "text": "Renown 6 (When this creature deals combat damage to a player, if it isn't renowned, put six +1/+1 counters on it and it becomes renowned.)\nOutland Colossus can't be blocked by more than one creature."
+  },
+  "Stormblood Berserker": {
+   "cost": "{1}{R}",
+   "type": "Creature — Human Berserker",
+   "power": "1",
+   "toughness": "1",
+   "text": "Bloodthirst 2 (If an opponent was dealt damage this turn, this creature enters with two +1/+1 counters on it.)\nMenace (This creature can't be blocked except by two or more creatures.)"
+  },
+  "Rakdos Cackler": {
+   "cost": "{B/R}",
+   "type": "Creature — Devil",
+   "power": "1",
+   "toughness": "1",
+   "text": "Unleash (You may have this creature enter with a +1/+1 counter on it. It can't block as long as it has a +1/+1 counter on it.)"
+  },
+  "Flatman": {
+   "cost": "{3}{G}",
+   "type": "Legendary Creature — Mutant Hero",
+   "power": "1",
+   "toughness": "10",
+   "text": "Origami-Fu — {2}{G}: Switch Flatman's power and toughness until end of turn."
+  },
+  "Deadbridge Goliath": {
+   "cost": "{2}{G}{G}",
+   "type": "Creature — Insect",
+   "power": "5",
+   "toughness": "5",
+   "text": "Scavenge {4}{G}{G} ({4}{G}{G}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Scavenge only as a sorcery.)"
+  },
+  "Thief of Hope": {
+   "cost": "{2}{B}",
+   "type": "Creature — Spirit",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever you cast a Spirit or Arcane spell, target opponent loses 1 life and you gain 1 life.\nSoulshift 2 (When this creature dies, you may return target Spirit card with mana value 2 or less from your graveyard to your hand.)"
+  },
+  "Elder Pine of Jukai": {
+   "cost": "{2}{G}",
+   "type": "Creature — Spirit",
+   "power": "2",
+   "toughness": "1",
+   "text": "Whenever you cast a Spirit or Arcane spell, reveal the top three cards of your library. Put all land cards revealed this way into your hand and the rest on the bottom of your library in any order.\nSoulshift 2 (When this creature dies, you may return target Spirit card with mana value 2 or less from your graveyard to your hand.)"
+  },
+  "Kami of Lunacy": {
+   "cost": "{4}{B}{B}",
+   "type": "Creature — Spirit",
+   "power": "4",
+   "toughness": "1",
+   "text": "Flying\nSoulshift 5 (When this creature dies, you may return target Spirit card with mana value 5 or less from your graveyard to your hand.)"
+  },
+  "Promised Kannushi": {
+   "cost": "{G}",
+   "type": "Creature — Human Druid",
+   "power": "1",
+   "toughness": "1",
+   "text": "Soulshift 7 (When this creature dies, you may return target Spirit card with mana value 7 or less from your graveyard to your hand.)"
+  },
+  "Benalish Cavalry": {
+   "cost": "{1}{W}",
+   "type": "Creature — Human Knight",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.)"
+  },
+  "Mtenda Herder": {
+   "cost": "{W}",
+   "type": "Creature — Human Scout",
+   "power": "1",
+   "toughness": "1",
+   "text": "Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.)"
+  },
+  "Irresistible Prey": {
+   "cost": "{G}",
+   "type": "Sorcery",
+   "text": "Target creature must be blocked this turn if able.\nDraw a card."
   }
  },
  "tokens": {
@@ -2925,6 +3419,163 @@
     }
    ],
    "value": 0.2
+  },
+  "Gift of Conclave Sledge-Captain": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "hit_self",
+     "do": [
+      {
+       "do": "counters",
+       "n": "amount"
+      }
+     ]
+    }
+   ]
+  },
+  "Gift of Emergent Woodwurm": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "sight",
+       "n": "src.power",
+       "f": "noninstant nonsorcery mv<={src.power}",
+       "to": "battlefield",
+       "rest": "bottom"
+      }
+     ]
+    }
+   ]
+  },
+  "Roost Seek": {
+   "type": "Sorcery — Omen",
+   "cost": "{G}",
+   "colors": "G",
+   "omen_of": "Sagu Wildling",
+   "shuffled_back": true,
+   "spell": [
+    {
+     "do": "search",
+     "f": "land basic",
+     "to": "hand"
+    }
+   ]
+  },
+  "Dynamic Soar": {
+   "type": "Sorcery — Omen",
+   "cost": "{2}{G}",
+   "colors": "G",
+   "omen_of": "Whirlwing Stormbrood",
+   "shuffled_back": true,
+   "needs": "#creature you >= 1",
+   "spell": [
+    {
+     "do": "aim",
+     "f": "creature you",
+     "fx": [
+      {
+       "do": "counters",
+       "n": 3,
+       "to": "it"
+      }
+     ],
+     "own": true
+    }
+   ]
+  },
+  "Awoken Horror": {
+   "type": "Creature — Kraken Horror",
+   "pt": [
+    7,
+    8
+   ],
+   "cost": "{2}",
+   "trig": [
+    {
+     "on": "transformed",
+     "f": "this",
+     "do": [
+      {
+       "do": "remove",
+       "how": "bounce",
+       "to": "each creature non-Horror"
+      }
+     ]
+    }
+   ],
+   "colors": "U"
+  },
+  "Rat 1/1 deathtouch": {
+   "type": "Creature — Rat",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "B",
+   "kw": "deathtouch"
+  },
+  "Gift of undying": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "die_self",
+     "if": "it.plus <= 0",
+     "do": [
+      {
+       "do": "return_dead",
+       "counters": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Gift of persist": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "die_self",
+     "if": "it.counters >= 0",
+     "do": [
+      {
+       "do": "return_dead",
+       "counters": -1
+      }
+     ]
+    }
+   ]
+  },
+  "Last Thoughts (copy)": {
+   "type": "Sorcery",
+   "colors": "U",
+   "cost": "{3}{U}",
+   "spell": [
+    {
+     "do": "draw"
+    }
+   ]
+  },
+  "Gift of Last Thoughts": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "hit_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "cast_cipher",
+         "name": "Last Thoughts (copy)"
+        }
+       ]
+      }
+     ]
+    }
+   ]
   }
  },
  "cards": {
@@ -4715,7 +5366,8 @@
      }
     ]
    ],
-   "in_order": true
+   "in_order": true,
+   "value": 4.6
   },
   "Phantom Wings": {
    "act": [
@@ -10718,6 +11370,1783 @@
      "name": "Rule of Predatory Rampage"
     }
    ]
+  },
+  "Raphael, the Nightwatcher": {
+   "stat": [
+    {
+     "f": "creature attacking you",
+     "kw": "double_strike"
+    }
+   ],
+   "sneak": "{1}{R}{R}"
+  },
+  "Railway Brawler": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "counters",
+       "n": "it.power",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{3}{G}",
+     "zone": "hand",
+     "sorcery": true,
+     "do": [
+      {
+       "do": "plot"
+      }
+     ]
+    }
+   ]
+  },
+  "Goblin War Party": {
+   "spell": [
+    {
+     "do": "if",
+     "c": "x >= 1",
+     "then": [
+      {
+       "do": "token",
+       "name": "Goblin 1/1",
+       "n": 3
+      },
+      {
+       "do": "anew"
+      },
+      {
+       "do": "pump",
+       "p": 1,
+       "t": 1,
+       "kw": "haste",
+       "to": "each creature you"
+      }
+     ],
+     "else": [
+      {
+       "do": "choose",
+       "of": [
+        [
+         {
+          "do": "token",
+          "name": "Goblin 1/1",
+          "n": 3
+         }
+        ],
+        [
+         {
+          "do": "pump",
+          "p": 1,
+          "t": 1,
+          "kw": "haste",
+          "to": "each creature you"
+         }
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "kicker": "{2}{R}"
+  },
+  "Mirage Mockery": {
+   "needs": "#artifact creature you + #creature nonartifact you >= 1",
+   "spell": [
+    {
+     "do": "if",
+     "c": "x >= 1",
+     "then": [
+      {
+       "do": "copy_token",
+       "of": "artifact creature you"
+      },
+      {
+       "do": "anew"
+      },
+      {
+       "do": "copy_token",
+       "of": "creature nonartifact you"
+      }
+     ],
+     "else": [
+      {
+       "do": "choose",
+       "of": [
+        [
+         {
+          "do": "copy_token",
+          "of": "artifact creature you"
+         }
+        ],
+        [
+         {
+          "do": "copy_token",
+          "of": "creature nonartifact you"
+         }
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "kick_if": "#artifact creature you >= 1 and #creature nonartifact you >= 1",
+   "kicker": "{2}{U}"
+  },
+  "Conclave Sledge-Captain": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "own": true,
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        },
+        {
+         "do": "if",
+         "c": "not it_is_self",
+         "then": [
+          {
+           "do": "pump",
+           "kw": "trample",
+           "to": "it"
+          },
+          {
+           "do": "grant",
+           "name": "Gift of Conclave Sledge-Captain",
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "own": true,
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        },
+        {
+         "do": "if",
+         "c": "not it_is_self",
+         "then": [
+          {
+           "do": "pump",
+           "kw": "trample",
+           "to": "it"
+          },
+          {
+           "do": "grant",
+           "name": "Gift of Conclave Sledge-Captain",
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "own": true,
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        },
+        {
+         "do": "if",
+         "c": "not it_is_self",
+         "then": [
+          {
+           "do": "pump",
+           "kw": "trample",
+           "to": "it"
+          },
+          {
+           "do": "grant",
+           "name": "Gift of Conclave Sledge-Captain",
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "hit_self",
+     "do": [
+      {
+       "do": "counters",
+       "n": "amount"
+      }
+     ]
+    }
+   ]
+  },
+  "Emergent Woodwurm": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "own": true,
+       "fx": [
+        {
+         "do": "counters",
+         "n": 3,
+         "to": "it"
+        },
+        {
+         "do": "if",
+         "c": "not it_is_self",
+         "then": [
+          {
+           "do": "grant",
+           "name": "Gift of Emergent Woodwurm",
+           "to": "it"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "sight",
+       "n": "src.power",
+       "f": "noninstant nonsorcery mv<={src.power}",
+       "to": "battlefield",
+       "rest": "bottom"
+      }
+     ]
+    }
+   ]
+  },
+  "Avenger of the Fallen": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "attacking_token",
+       "name": "Warrior 1/1",
+       "n": "gy#creature",
+       "until": "sacrifice"
+      }
+     ]
+    }
+   ]
+  },
+  "Eidolon of Countless Battles": {
+   "stat": [
+    {
+     "p": "#creature you | Aura you",
+     "t": "#creature you | Aura you"
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "bestow": true,
+    "p": "#creature you | Aura you",
+    "t": "#creature you | Aura you"
+   },
+   "other": {
+    "name": "bestowed",
+    "cost": "{2}{W}{W}"
+   },
+   "note": "bestowed, it is still cast as a creature spell"
+  },
+  "Cradle Clearcutter": {
+   "note": "cast as a prototype it has the colours and, as a spell, the mana value of the printed cost",
+   "mana": [
+    {
+     "n": 1,
+     "c": "G",
+     "count": "src.power"
+    }
+   ],
+   "other": {
+    "name": "prototype",
+    "cost": "{2}{G}"
+   },
+   "prototype": [
+    1,
+    3
+   ]
+  },
+  "Den Protector": {
+   "evade": [
+    [
+     "this",
+     "creature power<={-1~+~src.power}"
+    ]
+   ],
+   "morph": [
+    "Morphed 2/2",
+    "{1}{G}"
+   ],
+   "other": {
+    "name": "face down",
+    "cost": "{3}"
+   },
+   "turned_up": [
+    {
+     "do": "counters"
+    },
+    {
+     "do": "recover",
+     "f": "any"
+    }
+   ]
+  },
+  "Sagu Wildling": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "life",
+       "n": 3
+      }
+     ]
+    }
+   ],
+   "omen": "Roost Seek"
+  },
+  "Whirlwing Stormbrood": {
+   "give_flash": "sorcery | Dragon",
+   "omen": "Dynamic Soar"
+  },
+  "Shattering Spree": {
+   "needs": "#artifact foe >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "artifact"
+    }
+   ],
+   "trig": [
+    {
+     "on": "cast_self",
+     "if": "x >= 1",
+     "do": [
+      {
+       "do": "copy_times",
+       "n": "x"
+      }
+     ]
+    }
+   ],
+   "multikicker": "{R}"
+  },
+  "Cut Your Losses": {
+   "spell": [
+    {
+     "do": "target_player",
+     "fx": [
+      {
+       "do": "mill",
+       "n": "half that{library}",
+       "who": "that_player"
+      }
+     ]
+    }
+   ],
+   "trig": [
+    {
+     "on": "cast_self",
+     "if": "x >= 1",
+     "do": [
+      {
+       "do": "copy_times",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "other": {
+    "name": "casualty 2",
+    "besides": true,
+    "cost": "{4}{U}{U}",
+    "sac": "creature power>=2"
+   }
+  },
+  "Topiary Lecturer": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "you",
+     "if": "then{spent > pick{src.power <= src.toughness ? src.power : src.toughness}}",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "G",
+     "count": "src.power"
+    }
+   ]
+  },
+  "Zhur-Taa Goblin": {
+   "riots": true
+  },
+  "Pirate Hat": {
+   "trig": [
+    {
+     "on": "attack",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "discard"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "{2}",
+    "kind": [
+     "Pirate",
+     "{1}"
+    ],
+    "p": 1,
+    "t": 1
+   }
+  },
+  "Heartfire Hero": {
+   "trig": [
+    {
+     "on": "touched",
+     "f": "this",
+     "if": "that_is_you",
+     "once": true,
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "damage",
+       "n": "src.power",
+       "to": "opps"
+      }
+     ]
+    }
+   ]
+  },
+  "Phantasmal Dragon": {
+   "trig": [
+    {
+     "on": "touched",
+     "f": "this",
+     "do": [
+      {
+       "do": "remove",
+       "how": "sacrifice",
+       "to": "self"
+      }
+     ]
+    }
+   ]
+  },
+  "Horobi, Death's Wail": {
+   "trig": [
+    {
+     "on": "touched",
+     "f": "creature",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "it"
+      }
+     ]
+    }
+   ]
+  },
+  "Willbreaker": {
+   "trig": [
+    {
+     "on": "touched",
+     "f": "creature opp",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "control",
+       "until": "gone",
+       "to": "it"
+      }
+     ]
+    }
+   ]
+  },
+  "Crystalline Nautilus": {
+   "trig": [
+    {
+     "on": "touched",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "remove",
+       "how": "sacrifice",
+       "to": "each bearer"
+      }
+     ]
+    },
+    {
+     "on": "touched",
+     "f": "this",
+     "do": [
+      {
+       "do": "remove",
+       "how": "sacrifice",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "bestow": true,
+    "p": 4,
+    "t": 4
+   },
+   "other": {
+    "name": "bestowed",
+    "cost": "{3}{U}{U}"
+   },
+   "note": "bestowed, it is still cast as a creature spell"
+  },
+  "Drannith Stinger": {
+   "trig": [
+    {
+     "on": "cycled",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "damage",
+       "n": 1,
+       "to": "opps"
+      }
+     ]
+    }
+   ],
+   "cycle": "{1}"
+  },
+  "Drannith Healer": {
+   "trig": [
+    {
+     "on": "cycled",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "life",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "cycle": "{1}"
+  },
+  "Wildgrowth Walker": {
+   "trig": [
+    {
+     "on": "explored",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "counters"
+      },
+      {
+       "do": "life",
+       "n": 3
+      }
+     ]
+    }
+   ]
+  },
+  "Nicanzil, Current Conductor": {
+   "trig": [
+    {
+     "on": "explored",
+     "f": "creature you",
+     "if": "amount >= 1",
+     "do": [
+      {
+       "do": "put_from_hand",
+       "f": "land",
+       "tapped": true
+      }
+     ]
+    },
+    {
+     "on": "explored",
+     "f": "creature you",
+     "if": "amount <= 0",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Flamespeaker Adept": {
+   "trig": [
+    {
+     "on": "scried",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "pump",
+       "p": 2,
+       "kw": "first_strike"
+      }
+     ]
+    }
+   ]
+  },
+  "Dimir Spybug": {
+   "trig": [
+    {
+     "on": "surveiled",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Notion Rain": {
+   "spell": [
+    {
+     "do": "surveil",
+     "n": 2
+    },
+    {
+     "do": "draw",
+     "n": 2
+    },
+    {
+     "do": "damage",
+     "n": 2,
+     "to": "you"
+    }
+   ]
+  },
+  "Splitting Slime": {
+   "trig": [
+    {
+     "on": "swollen",
+     "f": "this",
+     "do": [
+      {
+       "do": "copy_token",
+       "of": "self"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{4}{G}{G}",
+     "do": [
+      {
+       "do": "monstrous",
+       "n": 3
+      }
+     ]
+    }
+   ]
+  },
+  "Thing in the Ice": {
+   "kw": "cant_attack",
+   "charges": 4,
+   "trig": [
+    {
+     "on": "cast",
+     "f": "instant you | sorcery you",
+     "do": [
+      {
+       "do": "if",
+       "c": "charge >= 1",
+       "then": [
+        {
+         "do": "charge",
+         "n": -1
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "charge <= 0",
+       "then": [
+        {
+         "do": "turn_into",
+         "name": "Awoken Horror"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Secret Plans": {
+   "trig": [
+    {
+     "on": "unmasked",
+     "f": "you",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature facedown you",
+     "t": 1
+    }
+   ],
+   "value": 5.7
+  },
+  "Aphetto Runecaster": {
+   "trig": [
+    {
+     "on": "unmasked",
+     "f": "permanent",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "draw"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Unblinking Bleb": {
+   "trig": [
+    {
+     "on": "unmasked",
+     "f": "this | permanent",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "scry",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "morph": [
+    "Morphed 2/2",
+    "{2}{U}"
+   ],
+   "other": {
+    "name": "face down",
+    "cost": "{3}"
+   }
+  },
+  "Three Tree Scribe": {
+   "trig": [
+    {
+     "on": "gone",
+     "f": "this",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature you",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    },
+    {
+     "on": "gone",
+     "f": "creature other you",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature you",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ]
+  },
+  "Athreos, Shroud-Veiled": {
+   "trig": [
+    {
+     "on": "end",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature other",
+       "fx": [
+        {
+         "do": "put",
+         "kind": "coin",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "grave",
+     "f": "creature mark:coin",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard exile",
+       "card": "it",
+       "to": "battlefield"
+      }
+     ]
+    },
+    {
+     "on": "gone",
+     "f": "creature mark:coin",
+     "if": "amount >= 1 and amount <= 1",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard exile",
+       "card": "it",
+       "to": "battlefield"
+      }
+     ]
+    }
+   ],
+   "creature_if": "devotion:WB >= 7"
+  },
+  "Eternal of Harsh Truths": {
+   "trig": [
+    {
+     "on": "stopped",
+     "f": "this",
+     "do": [
+      {
+       "do": "lose_life",
+       "n": 2,
+       "who": "that_player"
+      }
+     ]
+    },
+    {
+     "on": "slips",
+     "f": "this",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Verity Circle": {
+   "trig": [
+    {
+     "on": "any_tapped",
+     "f": "creature opp",
+     "if": "then{not it_is attacking}",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "draw"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{4}{U}",
+     "if": "#creature nonflying >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature nonflying",
+       "fx": [
+        {
+         "do": "tap",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 4.2
+  },
+  "Sharae of Numbing Depths": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature opp",
+       "fx": [
+        {
+         "do": "tap",
+         "to": "it"
+        },
+        {
+         "do": "put",
+         "kind": "stun",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "tap_by",
+     "f": "creature opp",
+     "if": "that_is_you",
+     "once": true,
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Triarch Praetorian": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "then{from_the_grave}",
+     "do": [
+      {
+       "do": "draw",
+       "n": 2
+      },
+      {
+       "do": "lose_life",
+       "n": 2,
+       "who": "you"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{4}{B}",
+     "zone": "graveyard",
+     "sorcery": true,
+     "do": [
+      {
+       "do": "unearth"
+      }
+     ]
+    }
+   ]
+  },
+  "River Kelpie": {
+   "trig": [
+    {
+     "on": "die_self",
+     "if": "src.counters >= 0",
+     "do": [
+      {
+       "do": "regrow_self",
+       "to": "battlefield",
+       "counters": -1
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "permanent",
+     "if": "then{from_the_grave}",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    },
+    {
+     "on": "cast",
+     "f": "from:graveyard",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Crawling Sensation": {
+   "trig": [
+    {
+     "on": "upkeep",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "mill",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "buried",
+     "f": "land",
+     "if": "that_is_you",
+     "batch": true,
+     "once": true,
+     "do": [
+      {
+       "do": "token",
+       "name": "Insect 1/1 green"
+      }
+     ]
+    }
+   ]
+  },
+  "Turntimber Sower": {
+   "trig": [
+    {
+     "on": "buried",
+     "f": "land",
+     "if": "that_is_you",
+     "batch": true,
+     "do": [
+      {
+       "do": "token",
+       "name": "Plant 0/1"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac_f": {
+      "f": "creature other",
+      "n": 3
+     },
+     "cost": "{G}",
+     "if": "gy#land >= 1",
+     "do": [
+      {
+       "do": "recover",
+       "f": "land"
+      }
+     ]
+    }
+   ],
+   "play": "never pays with itself for its own ability"
+  },
+  "Enterprising Scallywag": {
+   "trig": [
+    {
+     "on": "end",
+     "if": "buried#noninstant nonsorcery you >= 1",
+     "do": [
+      {
+       "do": "token",
+       "name": "Treasure"
+      }
+     ]
+    }
+   ]
+  },
+  "Stab Wound": {
+   "trig": [
+    {
+     "on": "any_upkeep",
+     "if": "that{#bearer you} >= 1",
+     "do": [
+      {
+       "do": "lose_life",
+       "n": 2,
+       "who": "that_player"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "p": -2,
+    "t": -2,
+    "harm": true
+   }
+  },
+  "Shang-Chi and the Ten Rings": {
+   "trig": [
+    {
+     "on": "draw",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    },
+    {
+     "on": "puts",
+     "f": "this",
+     "if": "then{src.counters >= 10 and src.counters + -1 * amount <= 9}",
+     "do": [
+      {
+       "do": "draw",
+       "n": 5
+      },
+      {
+       "do": "life",
+       "n": 5
+      }
+     ]
+    }
+   ]
+  },
+  "Blight": {
+   "trig": [
+    {
+     "on": "any_tapped",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "land",
+    "land": true,
+    "harm": true
+   }
+  },
+  "Clamor Shaman": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature opp",
+       "fx": [
+        {
+         "do": "pump",
+         "kw": "cant_block",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "riots": true
+  },
+  "Tempest Technique": {
+   "trig": [
+    {
+     "on": "cast_self",
+     "do": [
+      {
+       "do": "copy_times",
+       "n": "stormed"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature you",
+    "p": "#enchantment you",
+    "t": "#enchantment you",
+    "helps": true,
+    "mine": true
+   }
+  },
+  "Dismiss into Dream": {
+   "stat": [
+    {
+     "f": "creature opp",
+     "sub": "Illusion"
+    }
+   ],
+   "lend": [
+    {
+     "f": "creature opp",
+     "trig": [
+      {
+       "on": "touched",
+       "f": "this",
+       "do": [
+        {
+         "do": "remove",
+         "how": "sacrifice",
+         "to": "self"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 4.1
+  },
+  "Frenzy Sliver": {
+   "lend": [
+    {
+     "f": "creature Sliver",
+     "trig": [
+      {
+       "on": "slips",
+       "f": "this",
+       "do": [
+        {
+         "do": "pump",
+         "p": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 2.2
+  },
+  "Proft, Consulting Detective": {
+   "trig": [
+    {
+     "on": "scried",
+     "if": "that_is_you",
+     "pay": "{2}",
+     "do": [
+      {
+       "do": "counters"
+      },
+      {
+       "do": "draw"
+      }
+     ]
+    },
+    {
+     "on": "surveiled",
+     "if": "that_is_you",
+     "pay": "{2}",
+     "do": [
+      {
+       "do": "counters"
+      },
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Progenitus": {
+   "prot_from": "any",
+   "shuns": "tuck"
+  },
+  "Absolute Grace": {
+   "prot_lend": [
+    [
+     "creature",
+     "black"
+    ]
+   ]
+  },
+  "Knight of Grace": {
+   "stat": [
+    {
+     "if": "#black >= 1",
+     "p": 1
+    }
+   ],
+   "hex_from": [
+    "B",
+    ""
+   ]
+  },
+  "Typhoid Rats": {},
+  "Hungry Lynx": {
+   "trig": [
+    {
+     "on": "end",
+     "do": [
+      {
+       "do": "target_player",
+       "opp": true,
+       "fx": [
+        {
+         "do": "token",
+         "name": "Rat 1/1 deathtouch",
+         "who": "that_player"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "die",
+     "f": "Rat",
+     "do": [
+      {
+       "do": "counters",
+       "to": "each Cat you"
+      }
+     ]
+    }
+   ],
+   "prot_lend": [
+    [
+     "creature Cat you",
+     "Rat"
+    ]
+   ]
+  },
+  "K-9, Mark I": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{1}{U}",
+     "if": "#creature legendary >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature legendary",
+       "fx": [
+        {
+         "do": "pump",
+         "kw": "unblockable",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ],
+   "grant_ward": [
+    "creature other legendary you",
+    "{1}"
+   ],
+   "ward_if": "src_untapped"
+  },
+  "Anzrag, the Quake-Mole": {
+   "trig": [
+    {
+     "on": "stopped",
+     "f": "this",
+     "do": [
+      {
+       "do": "untap",
+       "to": "each creature you"
+      },
+      {
+       "do": "more_combats"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{3}{R}{R}{G}{G}",
+     "do": [
+      {
+       "do": "pump",
+       "kw": "must_be_blocked"
+      }
+     ],
+     "before": true
+    }
+   ]
+  },
+  "Undying Evil": {
+   "needs": "#creature >= 1",
+   "spell": [
+    {
+     "do": "aim_trick",
+     "f": "creature",
+     "fx": [
+      {
+       "do": "grant",
+       "name": "Gift of undying",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "trick": true
+  },
+  "Cauldron of Souls": {
+   "act": [
+    {
+     "tap": true,
+     "do": [
+      {
+       "do": "times",
+       "n": "#creature",
+       "fx": [
+        {
+         "do": "may",
+         "fx": [
+          {
+           "do": "aim",
+           "f": "creature",
+           "own": true,
+           "fx": [
+            {
+             "do": "grant",
+             "name": "Gift of persist",
+             "to": "it"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Wind Drake": {},
+  "Last Thoughts": {
+   "spell": [
+    {
+     "do": "draw"
+    },
+    {
+     "do": "encode",
+     "name": "Gift of Last Thoughts"
+    }
+   ],
+   "value": 1.0
+  },
+  "Fire Magic": {
+   "one_half": true,
+   "spree": [
+    {
+     "cost": "{0}",
+     "do": [
+      {
+       "do": "damage",
+       "n": 1,
+       "to": "each creature"
+      }
+     ]
+    },
+    {
+     "cost": "{2}",
+     "do": [
+      {
+       "do": "damage",
+       "n": 2,
+       "to": "each creature"
+      }
+     ]
+    },
+    {
+     "cost": "{5}",
+     "do": [
+      {
+       "do": "damage",
+       "n": 3,
+       "to": "each creature"
+      }
+     ]
+    }
+   ]
+  },
+  "Outland Colossus": {
+   "kw": "one_blocker",
+   "trig": [
+    {
+     "on": "hit_self",
+     "do": [
+      {
+       "do": "renown",
+       "n": 6
+      }
+     ]
+    }
+   ]
+  },
+  "Stormblood Berserker": {
+   "counters": "2 if opp_damaged 1"
+  },
+  "Rakdos Cackler": {
+   "stat": [
+    {
+     "if": "src.counters >= 1",
+     "kw": "cant_block"
+    }
+   ],
+   "unleash": true
+  },
+  "Flatman": {
+   "note": "what changes its power or toughness later this turn isn't switched any more",
+   "act": [
+    {
+     "cost": "{2}{G}",
+     "combat": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": "src.toughness + -1 * src.power",
+       "t": "src.power + -1 * src.toughness"
+      }
+     ]
+    }
+   ]
+  },
+  "Deadbridge Goliath": {
+   "act": [
+    {
+     "cost": "{4}{G}{G}",
+     "exile_self": true,
+     "zone": "graveyard",
+     "sorcery": true,
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "own": true,
+       "fx": [
+        {
+         "do": "counters",
+         "n": "src.power",
+         "to": "it"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Thief of Hope": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "recover",
+         "f": "Spirit mv<=2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "cast",
+     "f": "Spirit you | Arcane you",
+     "do": [
+      {
+       "do": "target_player",
+       "opp": true,
+       "fx": [
+        {
+         "do": "lose_life",
+         "n": 1,
+         "who": "that_player"
+        }
+       ]
+      },
+      {
+       "do": "life",
+       "n": 1
+      }
+     ]
+    }
+   ]
+  },
+  "Elder Pine of Jukai": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "recover",
+         "f": "Spirit mv<=2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "cast",
+     "f": "Spirit you | Arcane you",
+     "do": [
+      {
+       "do": "reveal_take",
+       "n": 3,
+       "f": "land",
+       "to": "hand"
+      }
+     ]
+    }
+   ]
+  },
+  "Kami of Lunacy": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "recover",
+         "f": "Spirit mv<=5"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Promised Kannushi": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "recover",
+         "f": "Spirit mv<=7"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Benalish Cavalry": {
+   "trig": [
+    {
+     "on": "blocked",
+     "f": "this",
+     "do": [
+      {
+       "do": "flank"
+      }
+     ]
+    }
+   ]
+  },
+  "Mtenda Herder": {
+   "trig": [
+    {
+     "on": "blocked",
+     "f": "this",
+     "do": [
+      {
+       "do": "flank"
+      }
+     ]
+    }
+   ]
+  },
+  "Irresistible Prey": {
+   "needs": "#creature >= 1",
+   "spell": [
+    {
+     "do": "aim",
+     "f": "creature",
+     "fx": [
+      {
+       "do": "pump",
+       "kw": "must_be_blocked",
+       "to": "it"
+      }
+     ],
+     "own": true
+    },
+    {
+     "do": "draw"
+    }
+   ]
   }
  },
  "deck": {
@@ -10759,6 +13188,8 @@
    "Cloudshift": 1,
    "Blood Artist": 1,
    "Breeding Pool": 1,
+   "Rhythm of the Wild": 1,
+   "Opt": 1,
    "Vivid Grove": 1,
    "Legion's Landing": 1,
    "Mulldrifter": 1,
@@ -11121,7 +13552,83 @@
    "Past in Flames": 1,
    "Supernatural Stamina": 1,
    "Kitchen Finks": 1,
-   "Predatory Rampage": 1
+   "Predatory Rampage": 1,
+   "Raphael, the Nightwatcher": 1,
+   "Railway Brawler": 1,
+   "Goblin War Party": 1,
+   "Mirage Mockery": 1,
+   "Conclave Sledge-Captain": 1,
+   "Emergent Woodwurm": 1,
+   "Avenger of the Fallen": 1,
+   "Eidolon of Countless Battles": 1,
+   "Cradle Clearcutter": 1,
+   "Den Protector": 1,
+   "Sagu Wildling": 1,
+   "Whirlwing Stormbrood": 1,
+   "Shattering Spree": 1,
+   "Cut Your Losses": 1,
+   "Topiary Lecturer": 1,
+   "Zhur-Taa Goblin": 1,
+   "Pirate Hat": 1,
+   "Heartfire Hero": 1,
+   "Phantasmal Dragon": 1,
+   "Horobi, Death's Wail": 1,
+   "Willbreaker": 1,
+   "Crystalline Nautilus": 1,
+   "Drannith Stinger": 1,
+   "Drannith Healer": 1,
+   "Wildgrowth Walker": 1,
+   "Nicanzil, Current Conductor": 1,
+   "Flamespeaker Adept": 1,
+   "Dimir Spybug": 1,
+   "Notion Rain": 1,
+   "Splitting Slime": 1,
+   "Thing in the Ice": 1,
+   "Secret Plans": 1,
+   "Aphetto Runecaster": 1,
+   "Unblinking Bleb": 1,
+   "Three Tree Scribe": 1,
+   "Athreos, Shroud-Veiled": 1,
+   "Eternal of Harsh Truths": 1,
+   "Verity Circle": 1,
+   "Sharae of Numbing Depths": 1,
+   "Triarch Praetorian": 1,
+   "River Kelpie": 1,
+   "Crawling Sensation": 1,
+   "Turntimber Sower": 1,
+   "Enterprising Scallywag": 1,
+   "Stab Wound": 1,
+   "Shang-Chi and the Ten Rings": 1,
+   "Blight": 1,
+   "Clamor Shaman": 1,
+   "Tempest Technique": 1,
+   "Dismiss into Dream": 1,
+   "Frenzy Sliver": 1,
+   "Proft, Consulting Detective": 1,
+   "Progenitus": 1,
+   "Absolute Grace": 1,
+   "Knight of Grace": 1,
+   "Typhoid Rats": 1,
+   "Hungry Lynx": 1,
+   "K-9, Mark I": 1,
+   "Anzrag, the Quake-Mole": 1,
+   "Undying Evil": 1,
+   "Cauldron of Souls": 1,
+   "Wind Drake": 1,
+   "Last Thoughts": 1,
+   "Fire Magic": 1,
+   "Outland Colossus": 1,
+   "Stormblood Berserker": 1,
+   "Rakdos Cackler": 1,
+   "Flatman": 1,
+   "Deadbridge Goliath": 1,
+   "Thief of Hope": 1,
+   "Elder Pine of Jukai": 1,
+   "Kami of Lunacy": 1,
+   "Promised Kannushi": 1,
+   "Benalish Cavalry": 1,
+   "Mtenda Herder": 1,
+   "Irresistible Prey": 1
   }
  }
 }
