@@ -269,6 +269,7 @@ impl Game {
         // --- blocks
         self.whence = Game::whence(f);
         let v = self.spell_view(card, p, 0, matches!(f, From::Hand(_)));
+        self.named.third.from = self.whence;
         self.whence = None;
         self.stack.push(OnStack { card, ctrl: p, x: 0, mv: v.mv, target: Some(t), warned: false });
         if self.any.gifts { self.spent.push((card, p, cost.mv())) }
@@ -604,6 +605,8 @@ impl Game {
             if self.over { return true }
             if self.fizzled { self.fizzled = false; continue }
             say!(self, "    the ability of {} is countered", self.def(c.src.card).name);
+            // --- named3
+            if self.def(card).types & CREATURE != 0 { self.tied_down(card, q, c.src.id) }
             return true;
         }
         false

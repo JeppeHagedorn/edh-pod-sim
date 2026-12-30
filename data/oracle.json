@@ -15276,5 +15276,192 @@
   "power": "6",
   "toughness": "6",
   "text": "As an additional cost to cast this spell, you may sacrifice any number of nonland permanents. This spell costs {1} less to cast for each permanent sacrificed this way.\nWhenever this creature enters or attacks, put a blight counter on it. Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of their choice or discards a card."
+ },
+ "Flesh Duplicate": {
+  "cost": "{U}{U}",
+  "type": "Creature — Shapeshifter Rebel",
+  "power": "0",
+  "toughness": "0",
+  "text": "You may have this creature enter as a copy of any creature on the battlefield, except it has vanishing 3 if that creature doesn't have vanishing. (A permanent with vanishing 3 enters with three time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)"
+ },
+ "Machine God's Effigy": {
+  "cost": "{4}",
+  "type": "Artifact",
+  "text": "You may have this artifact enter as a copy of any creature on the battlefield, except it's an artifact and it has \"{T}: Add {U}.\" (It's not a creature.)\n{T}: Add {U}."
+ },
+ "Fire Covenant": {
+  "cost": "{1}{B}{R}",
+  "type": "Instant",
+  "text": "As an additional cost to cast this spell, pay X life.\nFire Covenant deals X damage divided as you choose among any number of target creatures."
+ },
+ "Wrenn and Realmbreaker": {
+  "cost": "{1}{G}{G}",
+  "type": "Legendary Planeswalker — Wrenn",
+  "text": "Lands you control have \"{T}: Add one mana of any color.\"\n+1: Up to one target land you control becomes a 3/3 Elemental creature with vigilance, hexproof, and haste until your next turn. It's still a land.\n−2: Mill three cards. You may put a permanent card from among the milled cards into your hand.\n−7: You get an emblem with \"You may play lands and cast permanent spells from your graveyard.\""
+ },
+ "Teferi's Time Twist": {
+  "cost": "{1}{U}",
+  "type": "Instant",
+  "text": "Exile target permanent you control. Return that card to the battlefield under its owner's control at the beginning of the next end step. If it enters as a creature, it enters with an additional +1/+1 counter on it."
+ },
+ "Semester's End": {
+  "cost": "{3}{W}",
+  "type": "Instant",
+  "text": "Exile any number of target creatures and/or planeswalkers you control. At the beginning of the next end step, return each of them to the battlefield under its owner's control. Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker."
+ },
+ "Lae'zel's Acrobatics": {
+  "cost": "{3}{W}",
+  "type": "Instant",
+  "text": "Exile all nontoken creatures you control, then roll a d20.\n1—9 | Return those cards to the battlefield under their owner's control at the beginning of the next end step.\n10—20 | Return those cards to the battlefield under their owner's control, then exile them again. Return those cards to the battlefield under their owner's control at the beginning of the next end step."
+ },
+ "Gauntlet of Power": {
+  "cost": "{5}",
+  "type": "Artifact",
+  "text": "As this artifact enters, choose a color.\nCreatures of the chosen color get +1/+1.\nWhenever a basic land is tapped for mana of the chosen color, its controller adds an additional one mana of that color."
+ },
+ "Gond Gate": {
+  "cost": "",
+  "type": "Land — Gate",
+  "text": "Gates you control enter untapped.\n{T}: Add {C}.\n{T}: Add one mana of any color that a Gate you control could produce."
+ },
+ "Bloodsoaked Insight": {
+  "cost": "{5}{B/R}{B/R}",
+  "type": "Sorcery",
+  "text": "This spell costs {1} less to cast for each 1 life your opponents have lost this turn.\nTarget opponent exiles the top three cards of their library. Until the end of your next turn, you may play those cards. If you cast a spell this way, mana of any type can be spent to cast it."
+ },
+ "Sundial of the Infinite": {
+  "cost": "{2}",
+  "type": "Artifact",
+  "text": "{1}, {T}: End the turn. Activate only during your turn. (Exile all spells and abilities from the stack. Discard down to your maximum hand size. Damage wears off, and \"this turn\" and \"until end of turn\" effects end.)"
+ },
+ "Witch-king of Angmar": {
+  "cost": "{3}{B}{B}",
+  "type": "Legendary Creature — Wraith Noble",
+  "power": "5",
+  "toughness": "3",
+  "text": "Flying\nWhenever one or more creatures deal combat damage to you, each opponent sacrifices a creature of their choice that dealt combat damage to you this turn. The Ring tempts you.\nDiscard a card: Witch-king of Angmar gains indestructible until end of turn. Tap him."
+ },
+ "Ethersworn Canonist": {
+  "cost": "{1}{W}",
+  "type": "Artifact Creature — Human Cleric",
+  "power": "2",
+  "toughness": "2",
+  "text": "Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells."
+ },
+ "Thousand-Faced Shadow": {
+  "cost": "{U}",
+  "type": "Creature — Human Ninja",
+  "power": "1",
+  "toughness": "1",
+  "text": "Ninjutsu {2}{U}{U} ({2}{U}{U}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nFlying\nWhen this creature enters from your hand, if it's attacking, create a token that's a copy of another target attacking creature. The token enters tapped and attacking."
+ },
+ "Emet-Selch of the Third Seat": {
+  "cost": "{2}{U}{B}",
+  "type": "Legendary Creature — Elder Wizard",
+  "power": "3",
+  "toughness": "4",
+  "text": "Spells you cast from your graveyard cost {2} less to cast.\nWhenever one or more opponents lose life, you may cast target instant or sorcery card from your graveyard. If that spell would be put into your graveyard, exile it instead. Do this only once each turn."
+ },
+ "Tishana's Tidebinder": {
+  "cost": "{2}{U}",
+  "type": "Creature — Merfolk Wizard",
+  "power": "3",
+  "toughness": "2",
+  "text": "Flash\nWhen this creature enters, counter up to one target activated or triggered ability. If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses all abilities for as long as this creature remains on the battlefield. (Mana abilities can't be targeted.)"
+ },
+ "Paradox Haze": {
+  "cost": "{2}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant player\nAt the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step."
+ },
+ "Wash Away": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Cleave {1}{U}{U} (You may cast this spell for its cleave cost. If you do, remove the words in square brackets.)\nCounter target spell [that wasn't cast from its owner's hand]."
+ },
+ "Tooth and Nail": {
+  "cost": "{5}{G}{G}",
+  "type": "Sorcery",
+  "text": "Choose one —\n• Search your library for up to two creature cards, reveal them, put them into your hand, then shuffle.\n• Put up to two creature cards from your hand onto the battlefield.\nEntwine {2} (Choose both if you pay the entwine cost.)"
+ },
+ "Library of Leng": {
+  "cost": "{1}",
+  "type": "Artifact",
+  "text": "You have no maximum hand size.\nIf an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard."
+ },
+ "Comeuppance": {
+  "cost": "{3}{W}",
+  "type": "Instant",
+  "text": "Prevent all damage that would be dealt to you and planeswalkers you control this turn by sources you don't control. If damage from a creature source is prevented this way, Comeuppance deals that much damage to that creature. If damage from a noncreature source is prevented this way, Comeuppance deals that much damage to the source's controller."
+ },
+ "Biomancer's Familiar": {
+  "cost": "{G}{U}",
+  "type": "Creature — Mutant",
+  "power": "2",
+  "toughness": "2",
+  "text": "Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.\n{T}: The next time target creature adapts this turn, it adapts as though it had no +1/+1 counters on it."
+ },
+ "Rain of Filth": {
+  "cost": "{B}",
+  "type": "Instant",
+  "text": "Until end of turn, lands you control gain \"Sacrifice this land: Add {B}.\""
+ },
+ "Xantcha, Sleeper Agent": {
+  "cost": "{1}{B}{R}",
+  "type": "Legendary Creature — Phyrexian Minion",
+  "power": "5",
+  "toughness": "5",
+  "text": "Xantcha enters under the control of an opponent of your choice.\nXantcha attacks each combat if able and can't attack its owner or planeswalkers its owner controls.\n{3}: Xantcha's controller loses 2 life and you draw a card. Any player may activate this ability."
+ },
+ "Biophagus": {
+  "cost": "{1}{G}",
+  "type": "Creature — Human Tyranid Wizard",
+  "power": "1",
+  "toughness": "3",
+  "text": "Genomic Enhancement — {T}: Add one mana of any color. If this mana is spent to cast a creature spell, that creature enters with an additional +1/+1 counter on it."
+ },
+ "Mirror Room": {
+  "cost": "{2}{U}",
+  "type": "Enchantment — Room",
+  "text": "When you unlock this door, create a token that's a copy of target creature you control, except it's a Reflection in addition to its other creature types.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"
+ },
+ "Render Silent": {
+  "cost": "{W}{U}{U}",
+  "type": "Instant",
+  "text": "Counter target spell. Its controller can't cast spells this turn."
+ },
+ "Bilbo's Gambit": {
+  "cost": "{1}{W}",
+  "type": "Instant",
+  "text": "Gift a Treasure (You may promise an opponent a gift as you cast this spell. If you do, they create a Treasure token before its other effects. It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nReturn target spell to its owner's hand. If the gift was promised, players can't cast spells this turn."
+ },
+ "Oscorp Industries": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped.\nWhen this land enters from a graveyard, you lose 2 life.\n{T}: Add {U}, {B}, or {R}.\nMayhem (You may play this card from your graveyard if you discarded it this turn. Timing rules still apply.)"
+ },
+ "Double Major": {
+  "cost": "{G}{U}",
+  "type": "Instant",
+  "text": "Copy target creature spell you control, except it isn't legendary if the spell is legendary. (A copy of a creature spell becomes a token.)"
+ },
+ "Thornvault Forager": {
+  "cost": "{1}{G}",
+  "type": "Creature — Squirrel Ranger",
+  "power": "2",
+  "toughness": "2",
+  "text": "{T}: Add {G}.\n{T}, Forage: Add two mana in any combination of colors. (To forage, exile three cards from your graveyard or sacrifice a Food.)\n{3}{G}, {T}: Search your library for a Squirrel card, reveal it, put it into your hand, then shuffle."
+ },
+ "Hanweir Battlements": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{R}, {T}: Target creature gains haste until end of turn.\n{3}{R}{R}, {T}: If you both own and control this land and a creature named Hanweir Garrison, exile them, then meld them into Hanweir, the Writhing Township."
+ },
+ "Hanweir Garrison": {
+  "cost": "{2}{R}",
+  "type": "Creature — Human Soldier",
+  "power": "2",
+  "toughness": "3",
+  "text": "Whenever this creature attacks, create two 1/1 red Human creature tokens that are tapped and attacking.\n(Melds with Hanweir Battlements.)"
  }
 }

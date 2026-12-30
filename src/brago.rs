@@ -19,7 +19,12 @@ impl Game {
     pub(super) fn apply_brago(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
         match fx {
-            Fx::Flicker { f, n, may, under_you, later, exact } => {
+            Fx::Flicker { f, n, may, under_you, later, exact, plus, every } => {
+                // --- named3
+                if *every {
+                    let ids: Vec<u32> = (0..self.bf.len()).filter(|&i| self.fits_at(f, i, me, c.src.id)).map(|i| self.bf[i].id).collect();
+                    return self.flick(&ids, me, *under_you, *later, *plus);
+                }
                 // (Dualcaster Mage copying a flicker of itself never ends: a trial needn't see all of it)
                 if self.depth > 0 { self.flicks += 1; if self.flicks > 12 { return } }
                 if self.is_human(me) {
@@ -32,14 +37,14 @@ impl Game {
                     let v = self.choose_perms(me, title, Some(c.src.card), of, least, most, |g| {
                         let sets = g.saving(saves, g.flick_options(me, f, *n, *may, *exact, c.src.id));
                         if sets.is_empty() { return vec![] }
-                        sets[g.try_each(me, sets.len(), |g, k| { g.flicker(&sets[k], me, *under_you, *later); })].clone()
+                        sets[g.try_each(me, sets.len(), |g, k| { g.flick(&sets[k], me, *under_you, *later, *plus); })].clone()
                     });
-                    return self.flicker(&v, me, *under_you, *later);
+                    return self.flick(&v, me, *under_you, *later, *plus);
                 }
                 let saves = self.flick_saves.take();
                 let sets = self.saving(saves, self.flick_options(me, f, *n, *may, *exact, c.src.id));
                 if sets.is_empty() { self.pl[me as usize].no_target = true; return }
-                let go = |g: &mut Game, k: usize| { g.flicker(&sets[k], me, *under_you, *later); };
+                let go = |g: &mut Game, k: usize| { g.flick(&sets[k], me, *under_you, *later, *plus); };
                 // (no trials within trials: these triggers come in dozens)
                 let k = if self.depth > 0 {
                     let some = sets[0].iter().any(|&id| self.flick_gain(self.idx(id).unwrap()) > 0.0);
@@ -55,7 +60,7 @@ impl Game {
                     let v = |k: usize| { let mut g = self.probe(); go(&mut g, k); g.settle(); g.score(me, &w) + if g.over { 0.0 } else { g.prospects(me) } };
                     if sets.len() < 2 { 0 } else { (0..sets.len()).map(|k| (k, v(k))).fold((0, f32::MIN), |a, b| if b.1 > a.1 + 0.01 { b } else { a }).0 }
                 };
-                self.flicker(&sets[k], me, *under_you, *later);
+                self.flick(&sets[k], me, *under_you, *later, *plus);
             }
             // only while a trigger waits to resolve (`copy_trigger_window`)
             Fx::CopyTrigger => {}
@@ -193,6 +198,8 @@ impl Game {
             if self.def(card).token || m.copy || m.myriad || m.unearthed || self.def(card).types & PERMANENT == 0 { continue }
             back.push((card, m.owner, if under_you { by } else { m.owner }));
         }
+        // --- named3
+        let plus = std::mem::take(&mut self.named.third.plus);
         self.flicked = !later;
         self.leave_together(ids, How::Exile);
         self.flicked = false;
@@ -205,17 +212,19 @@ impl Game {
         // together: what counts the others entering is there first, Auras last
         back.sort_by_key(|b| { let r = &self.def(b.0).r; (r.equip.as_ref().is_some_and(|q| q.aura.is_some()), !(r.enter_double.is_some() || r.enter_mute), !r.trig.iter().any(|t| t.on == Ev::Enter), r.clone.is_some()) });
         // (a pilot's trial looks at once at what comes back)
-        if later && self.depth == 0 { self.comeback.extend(back); return }
+        if later && self.depth == 0 { if plus { self.named.third.grown.extend(back.iter().map(|b| b.0)) } self.comeback.extend(back); return }
         // --- staples
         self.arms.flicked.clear();
-        self.as_one(|g| for (card, owner, ctrl) in back { let id = g.enter(card, owner, ctrl, 0, false, false, None); if g.any.arms { g.arms.flicked.push(id) } });
+        self.as_one(|g| for (card, owner, ctrl) in back { let id = g.enter(card, owner, ctrl, 0, false, false, None); if plus { g.plussed(id) } if g.any.arms { g.arms.flicked.push(id) } });
     }
     /// Eerie Interlude's second half.
     pub(super) fn cards_come_back(&mut self) {
         for (card, owner, ctrl) in std::mem::take(&mut self.comeback) {
             if !self.pl[owner as usize].alive || !self.pl[ctrl as usize].alive { continue }
             say!(self, "    {} returns", self.def(card).name);
-            self.enter(card, owner, ctrl, 0, false, false, None);
+            let id = self.enter(card, owner, ctrl, 0, false, false, None);
+            // --- named3
+            if let Some(k) = self.named.third.grown.iter().position(|&k| k == card) { self.named.third.grown.remove(k); self.plussed(id) }
         }
     }
     /// The same if the flicker is cast to save a permanent: that one goes in any case (no trial of the flicker sees what is aimed at it).

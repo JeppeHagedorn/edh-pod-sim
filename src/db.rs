@@ -1633,7 +1633,7 @@ pub enum Fx {
     Stun,
     // --- zaffai
     /// copy "it", the spell just cast; with `f`: a matching spell that is waiting to resolve (`Game::stack`)
-    CopySpell { f: Option<Filter> },
+    CopySpell { f: Option<Filter>, /** (--- named3) the token it becomes isn't legendary */ #[serde(default)] common: bool },
     /// copy a spell with a single target for each other possible target
     CopyForOthers,
     /// the top n cards: cast one of those matching with mana value <= mv for free (`all`: any number); where the other
@@ -1895,7 +1895,9 @@ pub enum Fx {
     KeepBottom { n: usize },
     /// exile the top n cards of this player's library; you may play them with mana of any colour (`life`: for life equal to their mana
     /// value instead) this turn or (`keep`) as long as they stay exiled. `free`: without paying / `spells`: no lands, and with mana of their own colours
-    StealCards { #[serde(default)] n: Num, #[serde(default = "that_player")] who: Sel, #[serde(default)] keep: bool, #[serde(default)] life: bool, #[serde(default)] free: bool, #[serde(default)] spells: bool },
+    StealCards { #[serde(default)] n: Num, #[serde(default = "that_player")] who: Sel, #[serde(default)] keep: bool, #[serde(default)] life: bool, #[serde(default)] free: bool, #[serde(default)] spells: bool,
+                 /// (--- named3) until the end of your next turn
+                 #[serde(default)] next: bool },
     /// a target creature of yours: when it dies this turn it returns tapped under its owner's control, with a +1/+1 counter or with this Role
     /// (`plain`: with neither)
     Rebound { #[serde(default)] role: Option<String>, #[serde(default)] plain: bool },
@@ -1925,7 +1927,9 @@ pub enum Fx {
     // --- brago
     /// exile up to n matching permanents of yours (99: any number), then return them. `under_you`: under your control, else under their
     /// owner's; `later`: at the beginning of the next end step; `exact`: n targets, no fewer
-    Flicker { f: Filter, #[serde(default = "one")] n: i32, #[serde(default)] may: bool, #[serde(default)] under_you: bool, #[serde(default)] later: bool, #[serde(default)] exact: bool },
+    Flicker { f: Filter, #[serde(default = "one")] n: i32, #[serde(default)] may: bool, #[serde(default)] under_you: bool, #[serde(default)] later: bool, #[serde(default)] exact: bool,
+              /// (--- named3) what comes back has a +1/+1 counter more if it is a creature, a loyalty counter if it is a planeswalker / all of them, nobody chooses
+              #[serde(default)] plus: bool, #[serde(default)] every: bool },
     /// (ability) copy a triggered ability of yours that waits to resolve, with new targets
     CopyTrigger,
     /// exile a target and everything with its name until the source leaves
@@ -2359,7 +2363,9 @@ pub enum Fx {
     MoreLands { #[serde(default)] n: Num },
     /// it is this as well: card types, a creature type (`every`: all of them), base P/T, colours ("BR"), keywords, until end of turn or (`lasting`) for good
     Shape { #[serde(default)] to: Sel, #[serde(default)] pt: Option<[Num; 2]>, #[serde(default)] types: String, #[serde(default)] sub: String, #[serde(default)] every: bool, #[serde(default)] colors: Option<String>,
-            #[serde(default)] kw: Kw, #[serde(default)] lasting: bool },
+            #[serde(default)] kw: Kw, #[serde(default)] lasting: bool,
+            /// (--- named3) until your next turn
+            #[serde(default)] next: bool },
     /// gain control of a target for good
     TakeOver { f: Filter },
     Flip { win: Vec<Fx>, #[serde(default)] lose: Vec<Fx> },
@@ -2840,7 +2846,7 @@ pub enum Fx {
     /// "it" doesn't untap during its controller's next untap step
     Stiffen,
     /// n damage divided among up to `most` target creatures and planeswalkers
-    Split { n: Num, #[serde(default)] most: Num },
+    Split { n: Num, #[serde(default)] most: Num, #[serde(default)] f: Option<Filter> },
     /// X mana spent on X and on more targets: that much less damage to each of one target more
     Comet,
     /// the power and toughness of "it", a land that was made a creature, are the number of lands its controller has
@@ -2993,6 +2999,10 @@ pub enum Fx {
     Smog { n: i32 },
     /// the spell that resolves is exiled, encoded on a creature of yours, with the entry `name` / its copy may be cast
     Encode { name: String },
+    /// the damage that was prevented is dealt to its source instead: "it" if that is a creature, else whoever controls it
+    Comeuppance,
+    /// you may cast an instant or sorcery card from your graveyard, paying for it; it is exiled afterwards. Once each turn for the source
+    CastOld,
     Decode { card: String },
     /// that much {R}, which stays until end of combat
     FireBy { n: Num },
@@ -3417,6 +3427,10 @@ pub struct Act {
     pub unmark: Option<Unmark>,
     /// loyalty counters: X of them removed
     pub loyalty_x: bool,
+    // --- named3
+    /// any player may activate it
+    #[serde(default)]
+    pub anyone: bool,
     /// {X}, but X can't be 0
     pub some_x: bool,
     /// put n -1/-1 counters on it / the top n cards of your library go to the graveyard
@@ -3634,6 +3648,9 @@ pub struct Harm {
     /// all of it is prevented, and this happens instead ("amount"; "it": the permanent it was for; "that player": the player, or who controls that permanent)
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
+    // --- named3
+    /// ... and "it" is the source of the damage
+    pub back: bool,
 }
 /// Counters put on matching permanents of yours: that many more, then so many times.
 #[derive(Clone, Debug, Deserialize)]
@@ -3761,6 +3778,10 @@ pub struct Besides {
     pub noble: bool,
     #[serde(default)]
     pub mech: bool,
+    // --- named3
+    /// it is of these card types and no other / it has vanishing with so many time counters, unless what it copies has vanishing
+    pub lone: bool,
+    pub vanish: i32,
 }
 /// Matching tokens created under your control: so many times as many, or (`name`) one of these more each time.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -4967,6 +4988,12 @@ pub struct Rules {
     pub land_cap: bool,
     /// these spells have flash while that holds
     pub give_flash_if: Option<(Filter, Cond)>,
+    /// who has cast a spell that is no artifact this turn casts no other one
+    pub one_nonartifact: bool,
+    /// (an Aura on a player, `marks`) that player has another upkeep after the first one
+    pub haze: bool,
+    /// it enters under the control of an opponent whom its player chooses
+    pub sent: bool,
     /// matching permanents enter as this creature type as well
     #[serde(deserialize_with = "as_type")]
     pub enter_sub: Option<(Filter, String)>,
@@ -5617,11 +5644,11 @@ fn named(c: &Card) -> bool {
         | Fx::Convoked { .. } | Fx::Gate | Fx::Brisk { .. } | Fx::Nab | Fx::Airbend | Fx::Chant | Fx::Guarded { .. } | Fx::Gild | Fx::Blitzed { .. } | Fx::Acres
         | Fx::Vault | Fx::AddFor { .. } | Fx::NextGrown { .. } | Fx::VeilMore | Fx::Elk { .. } | Fx::StripAll { .. } | Fx::Glimpse { .. } | Fx::EndAgain | Fx::Marshal | Fx::Boneyard | Fx::Meld { .. } | Fx::LikeCard { .. } | Fx::LikeIt | Fx::GraveTurn | Fx::Compel | Fx::WalkOut | Fx::Liken { .. } | Fx::Vouch
         // --- named3
-        | Fx::Pry | Fx::Betrayal | Fx::Will | Fx::HitMark | Fx::Collect { .. } | Fx::AirbendMany { .. } | Fx::Destiny | Fx::PreventNext { .. } | Fx::Encode { .. } | Fx::Reflect { .. } | Fx::BlockingToken { .. } | Fx::LateCombat | Fx::EndTurn | Fx::Muzzle { .. } | Fx::TopFree | Fx::Scar { .. }
+        | Fx::Pry | Fx::Betrayal | Fx::Will | Fx::HitMark | Fx::Collect { .. } | Fx::AirbendMany { .. } | Fx::Destiny | Fx::PreventNext { .. } | Fx::Encode { .. } | Fx::Comeuppance | Fx::CastOld | Fx::Reflect { .. } | Fx::BlockingToken { .. } | Fx::LateCombat | Fx::EndTurn | Fx::Muzzle { .. } | Fx::TopFree | Fx::Scar { .. }
         | Fx::Lasts { .. } | Fx::NextCopies { .. } | Fx::AirbendOne { .. } | Fx::AllLive | Fx::CallOver | Fx::Unlock { .. } | Fx::Cellar);
 
     // --- named3
-    r.floods || r.permits.iter().any(|k| k.gone) || r.no_max_all || r.one_block || r.crawl_if.is_some() || r.raw_own || r.raw_all || r.no_search || r.exposes || r.lapses || r.less_ninja > 0 || r.less_unlock > 0 || r.winter || r.land_cap || r.give_flash_if.is_some() || r.enter_sub.is_some() || r.lets_with.is_some() || r.draw_two_if.is_some() || r.grudge || r.cleave
+    r.floods || r.permits.iter().any(|k| k.gone) || r.no_max_all || r.one_block || r.crawl_if.is_some() || r.raw_own || r.raw_all || r.no_search || r.exposes || r.lapses || r.less_ninja > 0 || r.less_unlock > 0 || r.winter || r.land_cap || r.give_flash_if.is_some() || r.enter_sub.is_some() || r.one_nonartifact || r.haze || r.sent || r.act.iter().any(|a| a.anyone) || r.mana.iter().any(|a| a.c == "gates") || r.lets_with.is_some() || r.draw_two_if.is_some() || r.grudge || r.cleave
         || r.stat.iter().any(|s| s.base_num.is_some()) || ["PlayedLand", "stung: true", "singular: true", "sunk: true"].iter().any(|w| words.contains(w)) || r.trig.iter().any(|t| matches!(t.on, Ev::Scried | Ev::Bloomed))
     ||
     // --- names3
@@ -5665,7 +5692,7 @@ fn zones(c: &Card) -> bool {
     let r = &c.r;
     let own = |f: &Fx| matches!(f, Fx::Chant | Fx::Muzzle { .. } | Fx::Haunt { .. } | Fx::TwoMore | Fx::Devout | Fx::Lay | Fx::ExileTossed | Fx::Seal | Fx::LookOver { .. } | Fx::OpenGrave { .. } | Fx::Boundless | Fx::Harness | Fx::CastEngraved | Fx::TaintedPact | Fx::Consult | Fx::Approach | Fx::TopOff
         | Fx::Refresh | Fx::BuryMany { .. } | Fx::OnceMay { .. } | Fx::RaiseSome { .. } | Fx::LivingDeath);
-    !r.permits.is_empty() || r.dredge > 0 || r.dredge_lands > 0 || r.no_draw_step || r.ghost || r.seventh || r.harmonize.is_some() || r.equip.as_ref().is_some_and(|q| q.grave) || r.act.iter().any(|a| a.discard_hand)
+    !r.permits.is_empty() || r.mayhem.is_some() && c.types & LAND != 0 || r.dredge > 0 || r.dredge_lands > 0 || r.no_draw_step || r.ghost || r.seventh || r.harmonize.is_some() || r.equip.as_ref().is_some_and(|q| q.grave) || r.act.iter().any(|a| a.discard_hand)
         || every(r).into_iter().any(own)
 }
 /// The stack, combat, equipment and copies.
@@ -6174,7 +6201,7 @@ impl Db {
         let hold = r.protect.0 != 0 && r.equip.is_none() || r.summer || r.guard && types & PERMANENT == 0 || r.snatch.is_some() || r.spell.iter().any(|f| matches!(f, Fx::Counter { .. } | Fx::Retarget));
         let plain = !r.hatched && r.pt.is_none() && r.station.is_none() && r.equip.as_ref().map_or(true, |e| e.reconfigure.is_none() && !e.bestow) && !r.is_tribe && !r.stat.iter().any(|s| s.zone == Zone::Battlefield);
         let copier = r.trig.iter().any(|t| t.on == Ev::EnterSelf && t.fx.iter().any(|f| matches!(f, Fx::CopySpell { .. } | Fx::CopyForOthers | Fx::Reaim)))
-            || r.spell.iter().chain(r.spree.iter().flat_map(|m| &m.fx)).any(|f| matches!(f, Fx::CopySpell { f: Some(_) } | Fx::Retarget));
+            || r.spell.iter().chain(r.spree.iter().flat_map(|m| &m.fx)).any(|f| matches!(f, Fx::CopySpell { f: Some(_), .. } | Fx::Retarget));
         let extra = adds_combat(&r.spell) || r.spree.iter().any(|m| adds_combat(&m.fx)) || r.trig.iter().any(|t| t.on == Ev::EnterSelf && adds_combat(&t.fx));
         // --- lightpaws
         if let Some(e) = &mut r.equip {

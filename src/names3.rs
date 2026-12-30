@@ -250,7 +250,7 @@ impl Game {
         for (_, card, q) in gone {
             // (both were hers: where Gisela lies now)
             let first = q as usize;
-            let up = |k: &CardId| self.def(*k).r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::Meld { .. })));
+            let up = |k: &CardId| self.def(*k).r.trig.iter().flat_map(|t| &t.fx).chain(self.def(*k).r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Meld { .. }));
             let l = &self.pl[first];
             if l.gy.iter().any(up) { self.to_gy(q, card) } else if l.hand.iter().any(up) { self.pl[q as usize].hand.push(card) } else if l.gone.iter().any(up) { self.pl[q as usize].gone.push(card) } else { self.to_bottom(q, vec![card]) }
         }

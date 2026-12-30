@@ -445,6 +445,8 @@ impl Game {
             if self.only_snatch && !d.r.banishes { return None }
             // --- staples
             if self.any.staples && !self.answer_ok(q, k) { return None }
+            // --- named3 (what it fits only for its other cost has to be paid so)
+            if d.r.gift_counter && !self.first_counter(&d.r, q, v) && !self.legal(q, Action::Cast(From::Hand(k), 1)) { return None }
             // --- sets
             if d.cost.x > 0 { return self.dear_enough(q, p, v, k).map(|_| (if self.any.staples { self.answer_tier(q, p, v, k) } else { 0 }, 99, k)) }
             let (unless, answer) = d.r.spell.iter().find_map(|fx| match fx { Fx::Counter { f, unless, answer, .. } if self.fits(f, v, q, 0) => Some((unless, *answer)), _ => None })?;

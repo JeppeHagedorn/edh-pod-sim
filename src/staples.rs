@@ -103,7 +103,7 @@ impl Game {
                 if a.cond.as_ref().is_some_and(|c| !self.cond(c, &self.ctx(p, self.view(i)))) { continue }
                 k |= match a.c.as_str() {
                     "any" => self.deck(p).colors,
-                    "lands" => 0,
+                    "lands" | "gates" => 0,
                     "opp" => if orchards { self.opp_colors(p) } else { 0 },
                     "own" => self.hues_here(p),
                     "fallen" => self.fallen_colors(p),
@@ -1226,6 +1226,8 @@ impl Game {
             if r.sac.as_ref().is_some_and(|f| self.many(p, f, m.id).is_empty()) { continue }
             out.push(Way { by: m.id, rule: Some(r) });
         }
+        // --- named3 (an emblem says so)
+        if !top && self.any.named { for &k in &q.emblems { for r in &self.def(k).r.permits { if r.f.as_ref().is_some_and(|g| self.fits(g, &v, p, 0)) { out.push(Way { by: 0, rule: Some(r) }) } } } }
         // what costs nothing special first, life last
         if out.len() > 1 { out.sort_by_key(|w| w.rule.map_or(2 * d.r.flashback.is_some() as i32, |r| r.each as i32 + 2 * r.once as i32 + 3 * r.land as i32 + 4 * (r.exile > 0) as i32 + 8 * r.life as i32)) }
         out
@@ -1273,6 +1275,7 @@ impl Game {
         let top = f == From::Top;
         if top && self.old_top(p, card) { return Some(Way { by: 0, rule: None }) }
         // --- named3
+        if !top && self.any.named && self.def(card).r.mayhem.is_some() && self.pl[p as usize].pitched.contains(&card) { return Some(Way { by: 0, rule: None }) }
         if !top && self.any.named && self.lands_out(p) { return Some(Way { by: 0, rule: None }) }
         self.permits(p, top).filter(|(m, r)| r.lands && r.only_lands.as_ref().is_none_or(|g| self.fits(g, &self.card_view(card, p), p, m.id)) && !(r.each && m.zoned.spent & LAND != 0)).min_by_key(|x| x.1.each as u8 + 2 * x.1.once as u8).map(|(m, r)| Way { by: m.id, rule: Some(r) })
     }
@@ -2288,9 +2291,12 @@ impl Game {
         let types = b.types.split_whitespace().filter_map(crate::db::type_bit).fold(0, |a, t| a | t);
         // (what that copy was besides is copied, too)
         m.shapes = o.shapes.iter().filter(|s| s.copied).cloned().collect();
-        if types != 0 || !b.sub.is_empty() || b.kw.0 != 0 || b.frail || b.noble || b.mech { m.shapes.push(blocks::Shape { noble: b.noble, only: b.mech, types, subs: b.sub.split_whitespace().fold(0, |k, x| k | self.db.sub_bit(x)), kw: b.kw.0, lasting: true, copied: true, frail: b.frail, ..Default::default() }) }
+        if types != 0 || !b.sub.is_empty() || b.kw.0 != 0 || b.frail || b.noble || b.mech || b.lone { m.shapes.push(blocks::Shape { noble: b.noble, only: b.mech || b.lone, types, subs: b.sub.split_whitespace().fold(0, |k, x| k | self.db.sub_bit(x)), kw: b.kw.0, lasting: true, copied: true, frail: b.frail, ..Default::default() }) }
         // --- names3
-        if !b.also.is_empty() { m.also = Some(self.db.index[&b.also]) }
+        // --- named3
+        let fades = b.vanish > 0 && d.text.contains("Vanishing");
+        if b.vanish > 0 && !fades { self.named.third.vanish = Some(("time", b.vanish)) }
+        if !b.also.is_empty() && !fades { m.also = Some(self.db.index[&b.also]) }
         m.types = d.types | m.shapes.iter().fold(0, |a, s| a | s.types);
         m.tapped |= d.r.tapped;
         say!(self, "    {} copies {}", self.def(was).name, d.name);
@@ -2321,7 +2327,7 @@ impl Game {
         let r = &self.def(card).r;
         if r.snatch.is_some() { return self.fits(r.snatch.as_ref().unwrap(), v, q, 0) || self.def(card).types & PERMANENT != 0 }
         if let Some(Fx::Counter { f, .. }) = r.spell.iter().find(|f| matches!(f, Fx::Counter { .. })) { return self.fits(f, v, q, 0) }
-        if r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(_) } | Fx::CopyForOthers)) { return self.copiers(q).contains(&a) }
+        if r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(_), .. } | Fx::CopyForOthers)) { return self.copiers(q).contains(&a) }
         self.lone_targets(q, card, x).is_none_or(|t| !t.is_empty())
     }
     /// Teferi's Protection, Silence and the like: too good to be cast only for a trigger.

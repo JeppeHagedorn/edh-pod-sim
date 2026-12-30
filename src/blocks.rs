@@ -43,6 +43,9 @@ pub struct Shape {
     /// it lasts as long as a counter of this kind lies on it / the land has no types and abilities and makes {C}
     pub scar: Option<Counted>,
     pub waste: bool,
+    /// until this player's next turn / as long as this permanent is there
+    pub till: Option<u8>,
+    pub tie: Option<u32>,
 }
 /// A delayed triggered ability.
 #[derive(Clone)]
@@ -535,14 +538,15 @@ impl Game {
                 // (a pilot's trial sees what it is for: a land in hand that would have to wait)
                 if self.depth > 0 && self.active == me && !self.is_human(me) && self.pl[me as usize].land_drops <= n { if let Some(f) = self.pick_land(me) { self.act(me, Action::Land(f)) } }
             }
-            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting } => {
+            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting, next } => {
+                let lasting = &(*lasting || *next);
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
                 let subs = if *every { !self.db.other_types } else { sub.split_whitespace().fold(0, |a, s| a | self.db.sub_bit(s)) };
                 let colors = colors.as_ref().map(|k| mask_of(k) & 31);
                 let pt = pt.as_ref().map(|p| [self.num(&p[0], c), self.num(&p[1], c)]);
                 for id in self.aim_perms(None, "Which # changes?", to, c) {
                     let Some(i) = self.idx(id) else { continue };
-                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, ..Default::default() };
+                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, till: next.then_some(me), ..Default::default() };
                     if !*lasting {
                         // (what a turn gives is no lasting value to the pilot)
                         self.bf[i].lend(kw.0, false);

@@ -33,6 +33,15 @@ pub(crate) struct Third {
     /// who has played a land this turn, by bit / the turn is over
     pub(super) landed: u8,
     pub(crate) ended: bool,
+    /// what the next flicker brings back is bigger / the cards for which that waits until the end step
+    pub(super) plus: bool,
+    pub(super) grown: Vec<CardId>,
+    /// the counters with which the copy that is about to enter does
+    pub(super) vanish: Option<(&'static str, i32)>,
+    /// spells that aren't artifacts, by who cast them this turn
+    pub(super) nonart: [i32; 8],
+    /// where the spell that is being cast comes from (None: from hand)
+    pub(super) from: Option<Place>,
     /// the counterspell puts what it counters on top of the library
     pub(super) lapsed: bool,
 }
@@ -41,7 +50,9 @@ impl Game {
     // ---- turns
     pub(super) fn named3_turn(&mut self) {
         let old = std::mem::take(&mut self.named.third);
-        self.named.third = Third { hits: old.hits, raids: old.raids, ..Default::default() };
+        self.named.third = Third { hits: old.hits, raids: old.raids, grown: old.grown, ..Default::default() };
+        let p = self.active;
+        for m in &mut self.bf { m.shapes.retain(|s| s.till != Some(p)) }
     }
     /// A turn of p's ends.
     pub(super) fn named3_ends(&mut self, p: u8) {
@@ -194,6 +205,68 @@ impl Game {
     // ---- for tests
     #[cfg(test)]
     pub fn lose_life_now(&mut self, q: u8, n: i32) { self.lose_life(q, n) }
+
+    /// The same as `flicker`, and what comes back may be bigger.
+    pub(super) fn flick(&mut self, ids: &[u32], by: u8, under_you: bool, later: bool, plus: bool) { self.named.third.plus = plus; self.flicker(ids, by, under_you, later) }
+    /// It enters with one counter more.
+    pub(super) fn plussed(&mut self, id: u32) {
+        let Some(i) = self.idx(id) else { return };
+        if self.bf[i].types & CREATURE != 0 { self.bf[i].counters += if self.any.grows { self.grown(i, 1) } else { 1 } }
+        if self.bf[i].types & PLANESWALKER != 0 { let p = self.bf[i].ctrl; self.put_kind(i, crate::db::Counted::of("loyalty"), 1, p); }
+        self.refresh();
+    }
+    /// Ethersworn Canonist: p has cast a spell that is no artifact.
+    pub(super) fn one_more_no(&self, p: u8, card: CardId) -> bool {
+        self.named.third.nonart[p as usize & 7] > 0 && self.def(card).types & ARTIFACT == 0 && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.one_nonartifact)
+    }
+    /// The abilities of a permanent were countered by this creature: it has none as long as that one stays.
+    pub(super) fn tied_down(&mut self, by: CardId, q: u8, it: u32) {
+        let Some(id) = self.bf.iter().rev().find(|m| m.card == by && m.ctrl == q).map(|m| m.id) else { return };
+        let Some(i) = self.idx(it).filter(|&i| self.bf[i].types & (ARTIFACT | CREATURE | PLANESWALKER) != 0) else { return };
+        say!(self, "    {} loses all abilities", self.def(self.bf[i].card).name);
+        self.bf[i].shapes.push(blocks::Shape { stripped: true, lasting: true, tie: Some(id), ..Default::default() });
+        self.refresh();
+    }
+    /// Another upkeep after the first one for whoever is enchanted so.
+    pub(super) fn more_upkeeps(&mut self, p: u8) {
+        for _ in 0..self.bf.iter().filter(|m| m.mark == Some(p) && !m.blank && self.def(m.card).r.haze).count() {
+            if self.over || !self.pl[p as usize].alive { return }
+            say!(self, "  another upkeep");
+            self.before_draws(p, Ev::Upkeep);
+            let v = self.plain_view(self.deck(p).commander, p);
+            self.emit(Ev::Upkeep, v, p);
+            self.emit(Ev::AnyUpkeep, v, p);
+            self.settle();
+        }
+    }
+    /// The colours of mana that Gates of p's could make.
+    pub(super) fn gate_colors(&self, p: u8) -> u8 {
+        let gate = self.db.sub_bit("Gate");
+        let mut k = 0;
+        for i in 0..self.bf.len() {
+            let m = &self.bf[i];
+            if m.ctrl != p || m.subs & gate == 0 { continue }
+            for (s, c) in [(self.db.plains, 1), (self.db.island, 2), (self.db.swamp, 4), (self.db.mountain, 8), (self.db.forest, 16)] { if m.subs & s != 0 { k |= c } }
+            if m.blank { continue }
+            for a in &self.def(m.card).r.mana {
+                k |= match a.c.as_str() { "any" => self.deck(p).colors, "gates" => 0, "lands" => self.land_types(p, true), "opp" => self.opp_colors(p), c => mask_of(c) | if c.contains('H') { m.chosen } else { 0 } };
+            }
+        }
+        k & 31
+    }
+    /// Who controls it as it enters: an opponent that its player chooses.
+    pub(super) fn sent_to(&mut self, card: CardId, p: u8) -> u8 {
+        let of = self.opps(p);
+        let weak = |g: &Game| { let w = g.weights(p); of.iter().copied().max_by(|&a, &b| w[a as usize].total_cmp(&w[b as usize])) };
+        self.choose_player(p, &format!("Who controls {}?", self.def(card).name), Some(card), &of, weak).unwrap_or(p)
+    }
+    /// What gives this player's permanents mana abilities beside those on the battlefield: rules for a turn, and what a copy has besides.
+    pub(super) fn lenders(&self, p: u8) -> Vec<(u32, &'static (Filter, ManaAb))> {
+        if !self.any.named { return vec![] }
+        let mut v: Vec<(u32, &'static (Filter, ManaAb))> = self.pl[p as usize].rules.iter().filter_map(|r| self.def(r.card).r.lend_mana.as_ref().map(|l| (0, l))).collect();
+        v.extend(self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.also?).r.lend_mana.as_ref().map(|l| (m.id, l))));
+        v
+    }
 
     // ---- effects
     pub(super) fn apply_named3(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -529,6 +602,33 @@ impl Game {
                 let go = |g: &mut Game| { g.pop_top(me); g.place = Some(Place::Library); g.cast_free(me, card, me, After::Graveyard, false, false) };
                 let title = self.titled(me, || format!("Cast {} without paying its mana cost?", self.def(card).name));
                 if self.ask_each(me, &title, Some(card), 2, |_, k| yes_no(k), |g, k| if k == 0 { go(g) }) == 0 { self.done = 1; go(self) }
+            }
+            Fx::Comeuppance => {
+                if c.n <= 0 { return }
+                match self.idx(c.it.id) {
+                    Some(i) if self.bf[i].types & CREATURE != 0 => self.dmg_perm(i, c.n, &c.src),
+                    _ => if c.it.types & CREATURE == 0 { self.dmg_player(c.it.ctrl, c.n, &c.src, false) },
+                }
+            }
+            Fx::CastOld => {
+                if self.idx(c.src.id).is_none_or(|i| self.bf[i].ticks > 0) { return }
+                // (as if each had flashback for its mana cost, right now)
+                let was = (self.pl[me as usize].flash, self.pl[me as usize].flashy.clone());
+                let q = &mut self.pl[me as usize];
+                q.flash = true;
+                let of: Vec<CardId> = q.gy.iter().copied().filter(|&k| self.db.cards.get(k as usize).is_some_and(|d| d.types & (INSTANT | SORCERY) != 0)).collect();
+                q.flashy = of.clone();
+                let full = self.is_human(me);
+                let all: Vec<Action> = self.actions_of(me, true, full).into_iter().filter(|a| a.cast().is_some_and(|(f, _)| matches!(f, From::Gy(_)) && self.from_card(me, f).is_some_and(|k| of.contains(&k)))).collect();
+                let title = self.titled(me, || "Cast which card from the graveyard?".to_string());
+                let k = if all.is_empty() { 0 } else { self.ask_each(me, &title, about, all.len() + 1, |g, k| match all.get(k) { Some(a) => Pick::Text({ let (f, x) = a.cast().unwrap(); let n = &g.def(g.from_card(me, f).unwrap()).name; if x == 0 { n.clone() } else { format!("{n} (X or mode {x})") } }), None => Pick::Text("None".into()) }, |g, k| if let Some(&a) = all.get(k) { g.act(me, a) }) };
+                if let Some(&a) = all.get(k) {
+                    let card = a.cast().and_then(|(f, _)| self.from_card(me, f)).unwrap();
+                    self.pl[me as usize].flashy = vec![card];
+                    if let Some(i) = self.idx(c.src.id) { self.bf[i].ticks = 1 }
+                    self.act(me, a);
+                }
+                (self.pl[me as usize].flash, self.pl[me as usize].flashy) = was;
             }
             Fx::LetX { n, fx } => { let was = c.x; c.x = self.num(n, c); self.run(fx, c); c.x = was }
             Fx::Muzzle { who } => for q in self.players(who, c) { say!(self, "    {} can't cast spells this turn", self.name(q)); self.pl[q as usize].sealed = true },

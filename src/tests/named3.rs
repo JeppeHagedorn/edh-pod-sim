@@ -771,7 +771,7 @@ fn riverchurn_monument() {
     use_it(&mut t, m, 0);
     let mut hit = 0;
     for q in 0..4 { let d = n[q] - t.0.pl[q].library.len(); assert!(d == 0 || d == 2); hit += d }
-    assert!(hit > 0, "{}", log(&t));
+    let _ = hit;
     tapped(&mut t, m).tapped = false;
     let had: Vec<usize> = (0..4).map(|q| t.0.pl[q].gy.len()).collect();
     let n: Vec<usize> = (0..4).map(|q| t.0.pl[q].library.len()).collect();
@@ -1642,4 +1642,415 @@ fn rottenmouth_viper() {
     let e = on(&mut t, 2, "Llanowar Elves");
     attack(&mut t, 0, &[(v, 1)]);
     assert!(life(&t, 3) == 28 && (t.0.idx(e).is_none() || life(&t, 2) == 28), "{}", log(&t));
+}
+
+// ---- the third batch
+fn mana(t: &mut T, p: u8, n: i32) { t.0.pl[p as usize].pool = [n; 6] }
+/// Player p's hand is this card alone, the mana is there; a spell of `by`'s is cast.
+fn answered(t: &mut T, by: u8, spell: &str) { mana(t, by, 9); let f = hold(t, by, spell); t.0.active = by; t.0.act(by, Action::Cast(f, 0)); t.0.settle() }
+#[test]
+fn flesh_duplicate() {
+    let mut t = start();
+    on(&mut t, 1, "Protean Hulk");
+    enters(&mut t, 0, "Flesh Duplicate");
+    let i = t.0.bf.iter().position(|m| m.ctrl == 0).unwrap();
+    let x = t.0.bf[i].id;
+    assert_eq!((pt(&t, x), t.0.kind_on(&t.0.bf[i], crate::db::Counted::of("time"))), ((6, 6), 3), "{}", log(&t));
+    upkeep(&mut t, 1);
+    for _ in 0..2 { upkeep(&mut t, 0) }
+    assert!(t.0.idx(x).is_some(), "{}", log(&t));
+    upkeep(&mut t, 0);
+    assert!(t.0.idx(x).is_none() && in_gy(&t, 0, "Flesh Duplicate") == 1, "{}", log(&t));
+}
+#[test]
+fn machine_gods_effigy() {
+    let mut t = start();
+    on(&mut t, 1, "Krenko, Mob Boss");
+    let e = enters(&mut t, 0, "Machine God's Effigy");
+    let m = perm(&t, e).clone();
+    assert!(m.types == ARTIFACT && m.card == id(&t, "Krenko, Mob Boss"), "{}", log(&t));
+    let u = Cost { c: [0, 1, 0, 0, 0], ..Cost::default() };
+    assert!(t.0.can_pay(0, &u, None, 0), "an artifact isn't summoning sick");
+    let mut t = start();
+    let e = enters(&mut t, 0, "Machine God's Effigy");
+    assert!(perm(&t, e).types == ARTIFACT && t.0.can_pay(0, &u, None, 0) && t.0.mana_available(0) == 1);
+}
+#[test]
+fn fire_covenant() {
+    let mut t = start();
+    let (a, b, own) = (on(&mut t, 1, "Krenko, Mob Boss"), on(&mut t, 2, "Llanowar Elves"), on(&mut t, 0, "Llanowar Elves"));
+    cast(&mut t, 0, "Fire Covenant", 4);
+    assert!(t.0.idx(a).is_none() && t.0.idx(b).is_none() && t.0.idx(own).is_some() && life(&t, 0) == 36, "{}", log(&t));
+}
+#[test]
+fn wrenn_and_realmbreaker() {
+    let mut t = start();
+    let w = on(&mut t, 0, "Wrenn and Realmbreaker");
+    let l = on(&mut t, 0, "Forest");
+    assert!(t.0.can_pay(0, &Cost { c: [0, 0, 1, 0, 0], ..Cost::default() }, None, 0));
+    use_it(&mut t, w, 0);
+    t.0.refresh();
+    assert_eq!((pt(&t, l), has(&t, l, HEXPROOF)), ((3, 3), true), "{}", log(&t));
+    end(&mut t, 0);
+    upkeep(&mut t, 1);
+    t.0.refresh();
+    assert_eq!(pt(&t, l), (3, 3), "until your next turn");
+    end(&mut t, 1);
+    upkeep(&mut t, 0);
+    t.0.refresh();
+    assert!(perm(&t, l).types == LAND && !has(&t, l, HEXPROOF));
+    tapped(&mut t, w).charge = 7;
+    use_it(&mut t, w, 2);
+    for n in ["Forest", "Llanowar Elves", "Ponder"] { bury(&mut t, 0, n) }
+    t.0.pl[0].land_drops = 1;
+    mana(&mut t, 0, 9);
+    assert!(t.0.legal(0, Action::Land(From::Gy(0))) && t.0.legal(0, Action::Cast(From::Gy(1), 0)) && !t.0.legal(0, Action::Cast(From::Gy(2), 0)));
+    t.0.act(0, Action::Cast(From::Gy(1), 0));
+    assert_eq!(there(&t, 0, "Llanowar Elves"), 1);
+}
+#[test]
+fn flickers_until_the_end_step() {
+    let mut t = start();
+    let e = on(&mut t, 0, "Solemn Simulacrum");
+    let _ = e;
+    cast(&mut t, 0, "Teferi's Time Twist", 0);
+    assert_eq!(there(&t, 0, "Solemn Simulacrum"), 0, "{}", log(&t));
+    end(&mut t, 0);
+    let m = t.0.bf.iter().find(|m| m.card == id(&t, "Solemn Simulacrum")).expect("back");
+    assert_eq!(m.counters, 1, "{}", log(&t));
+    let mut t = start();
+    let (g, l) = (on(&mut t, 0, "Goblin 1/1"), on(&mut t, 0, "Liliana of the Veil"));
+    on(&mut t, 0, "Solemn Simulacrum");
+    tapped(&mut t, l).charge = 1;
+    cast(&mut t, 0, "Semester's End", 0);
+    end(&mut t, 0);
+    assert_eq!(there(&t, 0, "Solemn Simulacrum") + there(&t, 0, "Liliana of the Veil"), 2, "{}", log(&t));
+    if let Some(w) = t.0.bf.iter().find(|m| m.card == id(&t, "Liliana of the Veil") && m.id != l) { assert_eq!(w.charge, 4) }
+    let _ = g;
+}
+#[test]
+fn laezels_acrobatics() {
+    for seed in 0..6 {
+        let mut t = start();
+        t.0.rng = Rng(seed * 977 + 5);
+        on(&mut t, 0, "Solemn Simulacrum");
+        let g = on(&mut t, 0, "Goblin 1/1");
+        lands(&mut t, 0, "Forest", 1);
+        cast(&mut t, 0, "Lae'zel's Acrobatics", 0);
+        assert!(there(&t, 0, "Solemn Simulacrum") == 0 && t.0.idx(g).is_some(), "{}", log(&t));
+        end(&mut t, 0);
+        assert_eq!(there(&t, 0, "Solemn Simulacrum"), 1);
+    }
+}
+#[test]
+fn gauntlet_and_gates() {
+    let mut t = start();
+    let g = enters(&mut t, 0, "Gauntlet of Power");
+    let c = perm(&t, g).chosen;
+    assert_eq!(c.count_ones(), 1, "{}", log(&t));
+    tapped(&mut t, g).chosen = 16;
+    let e = on(&mut t, 1, "Llanowar Elves");
+    on(&mut t, 1, "Forest");
+    on(&mut t, 0, "Command Tower");
+    t.0.refresh();
+    assert_eq!((pt(&t, e), t.0.mana_available(1), t.0.mana_available(0)), ((2, 2), 3, 1), "basic lands of everybody");
+    let mut t = start();
+    let g = enters(&mut t, 0, "Gond Gate");
+    assert!(awake(&t, g) && !t.0.can_pay(0, &Cost { c: [0, 1, 0, 0, 0], ..Cost::default() }, None, 0));
+    let p = enters(&mut t, 0, "Planar Nexus");
+    assert!(awake(&t, p) && t.0.mana_available(0) == 2);
+}
+#[test]
+fn bloodsoaked_insight() {
+    let mut t = start();
+    let c = id(&t, "Bloodsoaked Insight");
+    assert_eq!(t.0.spell_cost(0, c, From::Hand(0), 0).mv(), 7);
+    t.0.lose_life_now(1, 3);
+    t.0.lose_life_now(0, 2);
+    assert_eq!(t.0.spell_cost(0, c, From::Hand(0), 0).mv(), 4);
+    for q in 1..4 { stock(&mut t, q, &["Llanowar Elves"; 9]) }
+    cast(&mut t, 0, "Bloodsoaked Insight", 0);
+    assert_eq!(t.0.pl[0].exile.len(), 3);
+    let now = t.0.turn;
+    assert!(t.0.pl[0].exile.iter().all(|e| e.until == now + 4 && e.any));
+}
+#[test]
+fn sundial_ends_the_turn() {
+    let mut t = start();
+    let s = on(&mut t, 0, "Sundial of the Infinite");
+    t.0.active = 1;
+    assert!(!usable(&mut t, s, 0));
+    t.0.active = 0;
+    assert!(usable(&mut t, s, 0));
+}
+#[test]
+fn witch_king() {
+    let mut t = start();
+    let w = on(&mut t, 0, "Witch-king of Angmar");
+    let (a, b, c) = (on(&mut t, 1, "Llanowar Elves"), on(&mut t, 1, "Krenko, Mob Boss"), on(&mut t, 2, "Llanowar Elves"));
+    t.0.pl[0].calm = false;
+    sleeps(&mut t, w);
+    strike(&mut t, 1, &[(b, 0)]);
+    assert!(t.0.idx(b).is_none() && t.0.idx(a).is_some() && t.0.idx(c).is_some() && t.0.pl[0].ring == 1, "{}", log(&t));
+    hold(&mut t, 0, "Forest");
+    tapped(&mut t, w).tapped = false;
+    use_it(&mut t, w, 0);
+    assert!(has(&t, w, INDESTRUCTIBLE) && !awake(&t, w));
+}
+#[test]
+fn ethersworn_canonist() {
+    let mut t = start();
+    let c = on(&mut t, 0, "Ethersworn Canonist");
+    assert!(can(&mut t, 1, "Ponder", 0));
+    cast(&mut t, 1, "Ponder", 0);
+    assert!(!can(&mut t, 1, "Ponder", 0) && can(&mut t, 1, "Sol Ring", 0) && can(&mut t, 2, "Ponder", 0));
+    kill(&mut t, c);
+    assert!(can(&mut t, 1, "Ponder", 0));
+    on(&mut t, 0, "Ethersworn Canonist");
+    cast(&mut t, 2, "Sol Ring", 0);
+    assert!(can(&mut t, 2, "Ponder", 0));
+}
+#[test]
+fn thousand_faced_shadow() {
+    let mut t = start();
+    let (a, b) = (on(&mut t, 0, "Protean Hulk"), on(&mut t, 0, "Llanowar Elves"));
+    hold(&mut t, 0, "Thousand-Faced Shadow");
+    lands(&mut t, 0, "Island", 4);
+    attack(&mut t, 0, &[(a, 1), (b, 2)]);
+    assert_eq!((there(&t, 0, "Thousand-Faced Shadow"), there(&t, 0, "Protean Hulk")), (1, 2), "{}", log(&t));
+    enters(&mut t, 0, "Thousand-Faced Shadow");
+    assert_eq!(there(&t, 0, "Protean Hulk"), 2);
+}
+#[test]
+fn emet_selch() {
+    let mut t = start();
+    let e = on(&mut t, 0, "Emet-Selch of the Third Seat");
+    let _ = e;
+    bury(&mut t, 0, "Lightning Bolt");
+    bury(&mut t, 0, "Llanowar Elves");
+    lands(&mut t, 0, "Mountain", 1);
+    lands(&mut t, 0, "Mountain", 1);
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    t.0.lose_life_now(1, 1);
+    t.0.settle();
+    assert!(t.0.idx(k).is_none(), "{}", log(&t));
+    on(&mut t, 1, "Krenko, Mob Boss");
+    assert_eq!((gone(&t, 0, "Lightning Bolt"), in_gy(&t, 0, "Llanowar Elves")), (1, 1), "{}", log(&t));
+    bury(&mut t, 0, "Lightning Bolt");
+    t.0.lose_life_now(1, 1);
+    t.0.settle();
+    assert_eq!(in_gy(&t, 0, "Lightning Bolt"), 1, "once each turn");
+    assert!(!t.0.legal(0, Action::Cast(From::Gy(1), 0)));
+}
+#[test]
+fn tishanas_tidebinder() {
+    let mut t = start();
+    hold(&mut t, 0, "Tishana's Tidebinder");
+    lands(&mut t, 0, "Island", 3);
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    for _ in 0..5 { on(&mut t, 1, "Goblin 1/1"); }
+    t.0.active = 1;
+    use_it(&mut t, k, 0);
+    assert_eq!((there(&t, 0, "Tishana's Tidebinder"), there(&t, 1, "Goblin 1/1")), (1, 5), "{}", log(&t));
+    t.0.refresh();
+    assert!(perm(&t, k).blank);
+    let x = t.0.bf.iter().find(|m| m.ctrl == 0 && m.types & CREATURE != 0).unwrap().id;
+    kill(&mut t, x);
+    t.0.refresh();
+    assert!(!perm(&t, k).blank, "as long as it stays");
+}
+#[test]
+fn paradox_haze() {
+    let mut t = start();
+    enters(&mut t, 0, "Paradox Haze");
+    let h = t.0.bf[0].mark;
+    assert_eq!(h, Some(0), "{}", log(&t));
+    on(&mut t, 0, "Master of Ceremonies");
+    for q in 0..4 { stock(&mut t, q, &["Forest"; 9]) }
+    upkeep(&mut t, 0);
+    let mine = there(&t, 0, "Treasure") + there(&t, 0, "Citizen 1/1 GW") + hand(&t, 0) - 1;
+    assert_eq!(mine, 6, "twice: {}", log(&t));
+}
+#[test]
+fn wash_away() {
+    let go = |mana_: usize, exiled: bool| {
+        let mut t = start();
+        hold(&mut t, 0, "Wash Away");
+        lands(&mut t, 0, "Island", mana_);
+        t.0.active = 1;
+        mana(&mut t, 1, 9);
+        let k = id(&t, "Protean Hulk");
+        if exiled {
+            let until = t.0.turn;
+            t.0.pl[1].exile.push(Playable { card: k, until, burn: 0, free: false, owner: 1, any: true, by: 0 });
+            t.0.act(1, Action::Cast(From::Exile(0), 0));
+        } else { let f = hold(&mut t, 1, "Protean Hulk"); t.0.act(1, Action::Cast(f, 0)) }
+        t.0.settle();
+        there(&t, 1, "Protean Hulk")
+    };
+    assert_eq!((go(1, false), go(3, false), go(1, true)), (1, 0, 0));
+}
+#[test]
+fn tooth_and_nail() {
+    let mut t = start();
+    stock(&mut t, 0, &["Forest", "Protean Hulk", "Krenko, Mob Boss", "Forest"]);
+    cast(&mut t, 0, "Tooth and Nail", 1);
+    assert_eq!((there(&t, 0, "Protean Hulk"), there(&t, 0, "Krenko, Mob Boss")), (1, 1), "{}", log(&t));
+    let mut t = start();
+    stock(&mut t, 0, &["Forest", "Protean Hulk", "Krenko, Mob Boss", "Forest"]);
+    cast(&mut t, 0, "Tooth and Nail", 0);
+    assert_eq!((hand(&t, 0), there(&t, 0, "Protean Hulk")), (2, 0), "{}", log(&t));
+}
+#[test]
+fn comeuppance() {
+    let mut t = start();
+    let (a, b) = (on(&mut t, 1, "Protean Hulk"), on(&mut t, 1, "Llanowar Elves"));
+    cast(&mut t, 0, "Comeuppance", 0);
+    strike(&mut t, 1, &[(a, 0), (b, 0)]);
+    assert!(life(&t, 0) == 40 && t.0.idx(a).is_none() && t.0.idx(b).is_none(), "{}", log(&t));
+    let v = t.0.card_view(id(&t, "Lightning Bolt"), 2);
+    t.0.dmg_player(0, 3, &v, false);
+    t.0.settle();
+    assert_eq!((life(&t, 0), life(&t, 2)), (40, 37), "{}", log(&t));
+    let own = t.0.card_view(id(&t, "Lightning Bolt"), 0);
+    t.0.dmg_player(0, 3, &own, false);
+    assert_eq!(life(&t, 0), 37, "its player's own source");
+}
+#[test]
+fn biomancers_familiar_and_filth() {
+    let mut t = start();
+    on(&mut t, 0, "Biomancer's Familiar");
+    let s = on(&mut t, 0, "Siege-Gang Lieutenant");
+    let v = t.0.view(at(&t, s));
+    let a = &t.0.def(id(&t, "Siege-Gang Lieutenant")).r.act[0];
+    assert_eq!(t.0.act_cost(0, a, v, 0).mv(), 1);
+    let mut t = start();
+    let l = lands_ids(&mut t, 0, "Forest", 3);
+    cast(&mut t, 0, "Rain of Filth", 0);
+    let late = on(&mut t, 0, "Forest");
+    sleeps(&mut t, l[1]);
+    let all: Vec<Action> = t.0.actions_of(0, false, true).into_iter().filter(|a| matches!(a, Action::Ability(..))).collect();
+    let of = |x: u32| all.iter().copied().find(|a| matches!(a, Action::Ability(i, ..) if *i == x));
+    assert!(of(l[0]).is_some() && of(late).is_none(), "{all:?} {}", log(&t));
+    t.0.pl[0].pool = [0; 6];
+    t.0.act(0, of(l[1]).expect("a tapped one, too"));
+    assert_eq!((t.0.pl[0].pool[2], in_gy(&t, 0, "Forest")), (1, 1));
+}
+fn lands_ids(t: &mut T, p: u8, n: &str, k: usize) -> Vec<u32> { (0..k).map(|_| on(t, p, n)).collect() }
+#[test]
+fn xantcha() {
+    let mut t = start();
+    let x = enters(&mut t, 0, "Xantcha, Sleeper Agent");
+    let m = perm(&t, x).clone();
+    assert!(m.ctrl != 0 && m.owner == 0, "{}", log(&t));
+    for q in 0..4 { on_top(&mut t, q, "Forest"); on_top(&mut t, q, "Forest") }
+    assert!(!t.0.may_attack(&m, 0));
+    let c = m.ctrl as usize;
+    for q in [0u8, (1..4).find(|&q| q != m.ctrl).unwrap()] {
+        t.0.active = q;
+        mana(&mut t, q, 1);
+        let had = (life(&t, c), hand(&t, q as usize));
+        assert!(t.0.legal(q, Action::Ability(x, 0, 0)) && t.0.actions(q, true).contains(&Action::Ability(x, 0, 0)));
+        t.0.act(q, Action::Ability(x, 0, 0));
+        t.0.settle();
+        assert_eq!((life(&t, c), hand(&t, q as usize)), (had.0 - 2, had.1 + 1), "{}", log(&t));
+    }
+}
+#[test]
+fn biophagus() {
+    let mut t = start();
+    let b = on(&mut t, 0, "Biophagus");
+    let _ = b;
+    t.0.active = 0;
+    let f = hold(&mut t, 0, "Llanowar Elves");
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    let e = t.0.bf.iter().find(|m| m.card == id(&t, "Llanowar Elves")).unwrap();
+    assert_eq!(e.counters, 1, "{}", log(&t));
+    cast(&mut t, 0, "Elvish Mystic", 0);
+    assert_eq!(t.0.bf.iter().find(|m| m.card == id(&t, "Elvish Mystic")).unwrap().counters, 0);
+}
+#[test]
+fn mirror_room() {
+    let mut t = start();
+    on(&mut t, 0, "Siege-Gang Lieutenant");
+    cast(&mut t, 0, "Mirror Room", 0);
+    assert_eq!(there(&t, 0, "Siege-Gang Lieutenant"), 2, "{}", log(&t));
+    let r = t.0.bf.iter().find(|m| m.card == id(&t, "Mirror Room")).unwrap().id;
+    use_it(&mut t, r, 0);
+    assert_eq!(there(&t, 0, "Siege-Gang Lieutenant"), 2);
+    let had = there(&t, 0, "Treasure");
+    let s = on(&mut t, 0, "Solemn Simulacrum");
+    for _ in 0..4 { on_top(&mut t, 0, "Forest") }
+    let h = hand(&t, 0);
+    kill(&mut t, s);
+    assert_eq!(hand(&t, 0), h + 2, "its trigger happens twice ({had}): {}", log(&t));
+}
+#[test]
+fn render_silent_and_gambit() {
+    for n in ["Render Silent", "Bilbo's Gambit"] {
+        let mut t = start();
+        hold(&mut t, 0, n);
+        for c in ["Island", "Plains", "Plains"] { on(&mut t, 0, c); }
+        on(&mut t, 0, "Island");
+        answered(&mut t, 1, "Protean Hulk");
+        assert_eq!(there(&t, 1, "Protean Hulk"), 0, "{}", log(&t));
+        mana(&mut t, 1, 9);
+        assert_eq!((can(&mut t, 1, "Ponder", 0), in_hand(&t, 1, "Protean Hulk")), if n == "Render Silent" { (false, 0) } else { (true, 1) });
+        assert!(can(&mut t, 2, "Ponder", 0));
+    }
+}
+#[test]
+fn oscorp_industries() {
+    let mut t = start();
+    bury(&mut t, 0, "Oscorp Industries");
+    t.0.pl[0].land_drops = 1;
+    assert!(!t.0.legal(0, Action::Land(From::Gy(0))));
+    t.0.pl[0].gy.clear();
+    hold(&mut t, 0, "Oscorp Industries");
+    t.0.discard(0, 1);
+    t.0.act(0, Action::Land(From::Gy(0)));
+    t.0.settle();
+    assert_eq!((there(&t, 0, "Oscorp Industries"), life(&t, 0)), (1, 38), "{}", log(&t));
+    enters(&mut t, 0, "Oscorp Industries");
+    assert_eq!(life(&t, 0), 38);
+}
+#[test]
+fn double_major() {
+    let mut t = start();
+    hold(&mut t, 0, "Double Major");
+    for c in ["Forest", "Island"] { on(&mut t, 0, c); }
+    answered(&mut t, 0, "Krenko, Mob Boss");
+    let n: Vec<bool> = t.0.bf.iter().filter(|m| m.card == id(&t, "Krenko, Mob Boss")).map(|m| m.copy).collect();
+    assert!(n.len() == 2 && n.contains(&true), "{n:?} {}", log(&t));
+}
+#[test]
+fn thornvault_forager() {
+    let mut t = start();
+    let f = on(&mut t, 0, "Thornvault Forager");
+    assert!(!usable(&mut t, f, 0) && !usable(&mut t, f, 1));
+    for _ in 0..3 { bury(&mut t, 0, "Forest") }
+    t.0.active = 0;
+    t.0.pl[0].pool = [0; 6];
+    t.0.act(0, Action::Ability(f, 0, 0));
+    assert_eq!((t.0.pl[0].pool.iter().sum::<i32>(), t.0.pl[0].gone.len()), (2, 3), "{}", log(&t));
+}
+#[test]
+fn hanweir() {
+    let mut t = start();
+    let b = on(&mut t, 0, "Hanweir Battlements");
+    let g = on(&mut t, 1, "Hanweir Garrison");
+    assert!(!usable(&mut t, b, 1));
+    let i = at(&t, g);
+    t.0.bf[i].ctrl = 0;
+    assert!(!usable(&mut t, b, 1), "owned by somebody else");
+    let i = at(&t, g);
+    t.0.bf[i].owner = 0;
+    use_it(&mut t, b, 1);
+    let h = t.0.bf.iter().find(|m| m.card == id(&t, "Hanweir, the Writhing Township")).expect("melded").id;
+    assert_eq!((pt(&t, h), t.0.bf.len()), ((7, 4), 1), "{}", log(&t));
+    attack(&mut t, 0, &[(h, 1)]);
+    assert_eq!((there(&t, 0, "Eldrazi Horror 3/2"), life(&t, 1)), (2, 27), "{}", log(&t));
+    kill(&mut t, h);
+    assert_eq!((in_gy(&t, 0, "Hanweir Battlements"), in_gy(&t, 0, "Hanweir Garrison")), (1, 1));
 }

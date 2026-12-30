@@ -49,6 +49,8 @@ impl Game {
         self.pl[p as usize].cast_mv += v.mv;
         if self.any.zones && self.def(v.card).r.seventh { self.pl[p as usize].approaches += 1 }
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
+        // --- named3
+        self.named.third.nonart[p as usize & 7] += (v.types & ARTIFACT == 0) as i32;
         self.pl[p as usize].cast_colors |= v.colors;
         // --- staples (it was the next one)
         (self.pl[p as usize].sure_next, self.pl[p as usize].tinker) = (false, false);
@@ -131,6 +133,7 @@ impl Game {
         let v = self.spell_view(card, p, 0, from_hand);
         // --- names3 (whose card it is)
         let v = if self.any.named { View { owner, ..v } } else { v };
+        self.named.third.from = self.whence;
         self.whence = None;
         self.use_discounts(p, &v);
         let before = self.casts;
@@ -229,12 +232,12 @@ impl Game {
         let s = *self.stack.last()?;
         let v = self.spell_view(s.card, s.ctrl, s.x, false);
         // --- named (a filter that says "noninstant nonsorcery" is for permanent spells)
-        ((v.types & SPELL != 0 || self.any.named && f.0.iter().any(|x| x.not_types & SPELL != 0)) && self.fits(f, &v, me, 0)).then_some(s)
+        ((v.types & SPELL != 0 || self.any.named && f.0.iter().any(|x| x.not_types & SPELL != 0 || x.types & PERMANENT != 0)) && self.fits(f, &v, me, 0)).then_some(s)
     }
     /// What copies the spell on top of the stack: flash creatures in hand and abilities.
     pub(super) fn copiers(&self, q: u8) -> Vec<Action> {
         let ok = |fx: &Fx| match fx {
-            Fx::CopySpell { f: Some(f) } => self.waiting(f, q).is_some(),
+            Fx::CopySpell { f: Some(f), .. } => self.waiting(f, q).is_some(),
             // --- staples
             Fx::Reaim => self.stack.last().is_some_and(|s| s.ctrl != q && self.def(s.card).types & SPELL != 0) && self.other_targets(q).is_some(),
             Fx::CopyForOthers => self.other_targets(q).is_some_and(|t| !t.1.is_empty()),
@@ -510,7 +513,7 @@ impl Game {
     pub(super) fn apply_spells(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
         match fx {
-            Fx::CopySpell { f } => {
+            Fx::CopySpell { f, common } => {
                 let s = match f {
                     None => Some((c.it.card, c.n)),
                     Some(f) => self.waiting(f, me).map(|s| (s.card, s.x)),
@@ -520,7 +523,10 @@ impl Game {
                 let no = f.is_none() && self.pl[me as usize].library.len() < 15 && self.ask_each(me, "Copy it?", Some(card), 2, |_, k| yes_no(k), |g, k| if k == 0 { g.copy_spell(me, card, x) }) == 1;
                 // a copy of a spell that copies or redirects is about the spell under it
                 let own = if f.is_some() && self.def(card).copier { self.stack.pop() } else { None };
+                let new = self.next_id;
                 if !no { self.copy_spell(me, card, x) }
+                // --- named3
+                if *common { for m in self.bf.iter_mut().filter(|m| m.id >= new && m.card == card) { m.common = true } }
                 self.stack.extend(own);
             }
             Fx::CopyForOthers => {

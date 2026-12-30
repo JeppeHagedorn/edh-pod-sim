@@ -146,6 +146,8 @@ impl Game {
             || l & CAGED != 0 && matches!(from, Some(Place::Graveyard | Place::Library)) || l & JAILED != 0 && !creature && matches!(from, Some(Place::Graveyard | Place::Exile))
             // --- vren
             || q.hushed != 0 && !creature
+            // --- named3
+            || self.any.named && self.one_more_no(p, card)
             // --- staples
             || self.any.staples && self.banned(p, card, from, x) || q.sealed)
     }

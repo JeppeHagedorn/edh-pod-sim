@@ -1060,6 +1060,8 @@ impl Game {
             Fx::ExchangeLife => "exchange your life total with its toughness".into(),
             Fx::PreventNext { n, .. } => format!("prevent the next {n} damage to it"),
             Fx::Smog { n } => format!("a player discards {n} cards"),
+            Fx::Comeuppance => "that much damage to its source instead".into(),
+            Fx::CastOld => "cast an instant or sorcery card from your graveyard".into(),
             Fx::Encode { .. } => "encode it on a creature".into(),
             Fx::Decode { card } => format!("cast a copy of {card}"),
             Fx::FireBy { .. } => "add red mana".into(),

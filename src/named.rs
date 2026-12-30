@@ -266,7 +266,7 @@ impl Game {
             if r.mana_too && r.lend_kept.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)) { of.extend(m.kept.iter().map(|k| k.0).filter(|&k| self.def(k).types & CREATURE != 0)) }
         }
         let plain = |a: &&ManaAb| !(a.sac || a.feed || a.exert || a.abil_only || a.taps_creature || a.per_charge || a.wears || a.wanes || a.minus || a.each) && a.filter.is_none() && a.burst.is_none() && a.count.is_none() && a.per.is_none() && a.cond.is_none() && a.among.is_none()
-            && a.toll == 0 && a.energy == 0 && a.charge == 0 && a.fee == 0 && a.life == 0 && a.mill == 0 && a.only.is_none() && !["opp", "own", "lands", "fallen", "devotion", "H"].contains(&a.c.as_str());
+            && a.toll == 0 && a.energy == 0 && a.charge == 0 && a.fee == 0 && a.life == 0 && a.mill == 0 && a.only.is_none() && !["opp", "own", "lands", "gates", "fallen", "devotion", "H"].contains(&a.c.as_str());
         of.into_iter().flat_map(|k| self.def(k).r.mana.iter()).filter(plain).max_by_key(|a| (a.n, a.c == "any", a.c.len()))
     }
 
@@ -834,10 +834,10 @@ impl Game {
                 self.shuffle_library(me);
             }
             Fx::Stiffen => if let Some(i) = self.idx(c.it.id) { self.bf[i].exerted = true },
-            Fx::Split { n, most } => {
+            Fx::Split { n, most, f } => {
                 let (n, most) = (self.num(n, c), self.num(most, c).max(1) as usize);
                 if n <= 0 { return }
-                let ok = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].types & (CREATURE | PLANESWALKER) != 0 && g.targetable(i, me)).collect::<Vec<_>>();
+                let ok = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].types & (CREATURE | PLANESWALKER) != 0 && g.targetable(i, me) && f.as_ref().is_none_or(|f| g.fits_at(f, i, me, c.src.id))).collect::<Vec<_>>();
                 let need = |g: &Game, i: usize| if g.bf[i].types & CREATURE != 0 { (g.bf[i].t - g.bf[i].dmg).max(1) } else { g.bf[i].charge.max(1) };
                 let hint = |g: &Game| -> Vec<u32> {
                     // (the best that die of it together)

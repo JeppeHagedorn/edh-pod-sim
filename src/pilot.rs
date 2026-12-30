@@ -200,7 +200,7 @@ impl Game {
     }
     /// The colours a mana ability gives p.
     pub fn makes(&self, p: u8, a: &ManaAb) -> u8 {
-        match a.c.as_str() { "any" => self.deck(p).colors, "opp" | "own" | "lands" | "among" | "devotion" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c if c.contains('H') => self.deck(p).colors, c => mask_of(c) }
+        match a.c.as_str() { "any" => self.deck(p).colors, "opp" | "own" | "lands" | "gates" | "among" | "devotion" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c if c.contains('H') => self.deck(p).colors, c => mask_of(c) }
     }
     /// How much p's hand and commander gain from one more source of these colours.
     pub fn color_gain(&self, p: u8, mask: u8) -> f32 {
@@ -1449,11 +1449,13 @@ impl Game {
         }
         let mut best: Vec<(f32, u32)> = vec![];
         for (i, m) in self.bf.iter().enumerate() {
-            if m.ctrl != p { continue }
+            // --- named3 (what any player may activate)
+            if m.ctrl != p && !(self.any.named && !m.blank && self.def(m.card).r.act.iter().any(|a| a.anyone)) { continue }
             let d = self.def(m.card);
             // equal copies of a permanent with borrowed abilities: one of them will do
             if d.r.top_acts && self.bf[..i].iter().any(|o| o.ctrl == p && o.card == m.card && self.fresh(o) == self.fresh(m)) { continue }
             for (k, a) in self.acts(m).iter().enumerate() {
+                if m.ctrl != p && !a.anyone { continue }
                 let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::FromVoid) => full || !instant, Some(Fx::CopySpell { .. } | Fx::CopyTrigger | Fx::CopyUncast | Fx::Counter { .. }) => false,
                     // a token for one turn: rather at the last end step, so that it stays for this player's turn
                     Some(Fx::Mirror) => full || !self.end_step || self.opps(self.active).first() == Some(&p),
