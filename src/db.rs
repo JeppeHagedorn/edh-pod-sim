@@ -1783,7 +1783,7 @@ pub enum Fx {
     /// a target creature with power <= max can't block this turn
     CantBlock { f: Filter, max: Num },
     /// n tokens, tapped and attacking the event's player; `until`: what happens to them at the next end step
-    AttackingToken { name: String, #[serde(default)] n: Num, #[serde(default)] until: Option<How> },
+    AttackingToken { name: String, #[serde(default)] n: Num, #[serde(default)] until: Option<How>, /** (--- named3) it enters untapped */ #[serde(default)] upright: bool },
     /// a token copy of another attacking creature, attacking too; exiled at end of combat
     CopyAttacker,
     /// the source may become a copy of another creature of yours until end of turn; both get +2/+0 and haste and attack

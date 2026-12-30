@@ -1361,6 +1361,8 @@ impl Game {
             let d = self.def(c);
             // --- sets (a land with an adventure: its other half is a spell)
             if d.types & LAND != 0 && d.half.is_none() || seen.contains(&c) { continue }
+            // --- named3 (the other half is an instant)
+            if instant && self.any.named && d.omen.is_some_and(|o| self.def(o).types & INSTANT != 0 && self.def(o).cost.x == 0) && self.legal(p, Action::Cast(f, OMEN + 1)) { seen.push(c); out.push(Action::Cast(f, OMEN + 1)) }
             if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p) && !self.flashes_by(p, c)
                 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) {
@@ -1375,7 +1377,7 @@ impl Game {
             if instant && d.half.is_some() && d.types & INSTANT == 0 && !(self.any.vren && (q.flash || self.late_flash(p) || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))) { continue }
             if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() && d.r.or_modes.is_empty() || d.copier && !(full && d.types & CREATURE != 0) { continue }
             // --- xyris and ivy (only in answer to an ability)
-            if d.r.quash { continue }
+            if d.r.quash && d.types & CREATURE == 0 { continue }
             seen.push(c);
             if !self.time_for(p, c, instant) { continue }
             let mut xs = vec![1];
@@ -1445,7 +1447,8 @@ impl Game {
             // --- staples
             if self.any.leaders { let a = Action::Cast(f, crate::game::OFFERED); if self.legal(p, a) { out.push(a) } }
             if d.r.mutate.is_some() { out.extend(self.mutate_options(p, c, full).into_iter().map(|t| Action::At(f, MUTATE, t)).filter(|&a| self.legal(p, a))) }
-            if d.omen.is_some() && !instant { out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
+            // --- named3 (an instant; and without X there is one way)
+            if let Some(o) = d.omen.filter(|_| !instant) { out.extend((1..=if self.any.named && self.def(o).cost.x == 0 { 1 } else if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
         }
         let mut best: Vec<(f32, u32)> = vec![];
         for (i, m) in self.bf.iter().enumerate() {

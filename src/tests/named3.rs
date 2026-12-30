@@ -2159,3 +2159,42 @@ fn the_pilot_casts_world_at_war() {
     let n = t.0.log.as_ref().unwrap().iter().filter(|l| l.contains("attack ") && l.contains("Protean Hulk")).count();
     assert!(n >= 2, "{}", log(&t));
 }
+#[test]
+fn coil_and_catch() {
+    let mut t = start();
+    for _ in 0..5 { on_top(&mut t, 0, "Forest") }
+    let f = hold(&mut t, 0, "Marang River Regent");
+    t.0.active = 1;
+    lands(&mut t, 0, "Island", 3);
+    let omen = crate::game::OMEN + 1;
+    assert!(!t.0.legal(0, Action::Cast(f, omen)), "{{3}}{{U}}");
+    on(&mut t, 0, "Island");
+    assert!(t.0.legal(0, Action::Cast(f, omen)) && t.0.actions(0, true).contains(&Action::Cast(f, omen)), "an instant");
+    let n = t.0.pl[0].library.len();
+    t.0.act(0, Action::Cast(f, omen));
+    t.0.settle();
+    assert_eq!((hand(&t, 0), t.0.pl[0].library.len(), in_gy(&t, 0, "Marang River Regent")), (2, n - 2, 0), "{}", log(&t));
+}
+#[test]
+fn elspeth_chooses_the_counter_and_sentinels_keep_their_words() {
+    let mut t = start();
+    let s = on(&mut t, 0, "Weathered Sentinels");
+    assert!([REACH, VIGILANCE, TRAMPLE].iter().all(|&k| has(&t, s, k)));
+    let mut t = start();
+    bury(&mut t, 0, "Liliana of the Veil");
+    let e = on(&mut t, 0, "Elspeth Conquers Death");
+    chapter(&mut t, e, 3);
+    let l = t.0.bf.iter().find(|m| m.card == id(&t, "Liliana of the Veil")).expect("back");
+    assert_eq!(l.charge, 4, "{}", log(&t));
+    let mut t = start();
+    let b = on(&mut t, 0, "Brimaz, King of Oreskos");
+    attack(&mut t, 0, &[(b, 1)]);
+    let c = t.0.bf.iter().find(|m| m.card == id(&t, "Cat Soldier 1/1")).unwrap();
+    assert!(!c.tapped, "it enters attacking, not tapped");
+    // as a creature with flash
+    let mut t = start();
+    lands(&mut t, 0, "Island", 3);
+    let f = hold(&mut t, 0, "Tishana's Tidebinder");
+    let has = |v: Vec<Action>| v.iter().any(|a| matches!(a, Action::Cast(g, _) if *g == f));
+    assert!(has(t.0.actions_of(0, false, true)) && has(t.0.actions_of(0, true, true)));
+}
