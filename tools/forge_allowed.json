@@ -230,6 +230,7 @@
  "DamageDoneOnce ValidTarget$ ~Player>Opponent": "a creature of yours never deals combat damage to its controller, and \"to a player\" of all sources is told apart",
  "DealDamage ConditionZone$ Stack": ["where it is looked for is said by the rest of the line, or a spell's own card is on the stack", "Blooming Blast"],
  "DealDamage DamageSource$ ParentTarget": "the card that the ability is about already",
+ "DealDamage DamageSource$ TriggeredAttackerLKICopy": ["the attacker is the equipped creature: it deals the damage either way (by_it)", "Lothlórien Blade"],
  "DealDamage DamageSource$ TriggeredTarget": ["the text says \"equipped/enchanted creature ..., it deals\": read from there as well (forge_effects.py)", "Spiteful Shadows"],
  "DealDamage DamageSource$ TriggeredTargetLKICopy": ["the text says \"equipped/enchanted creature ..., it deals\": read from there as well (forge_effects.py)", "Blazing Sunsteel"],
  "DealDamage Defined$ ~-TriggeredDefender": ["read on these cards: the card, or the player, is known from the part before", "Cavalcade of Calamity", "Fathom Fleet Swordjack", "Hellrider", "Raid Bombardment", "Rakdos Roustabout", "Scorch Spitter"],

@@ -7330,7 +7330,7 @@ impl Game {
                         self.bf[i].charge += n;
                         // --- named
                         if self.any.puts { self.puts(i, n, Some(p)) }
-                        if k < 16 { self.bf[i].used |= 1 << (16 + k) }
+                        self.bf[i].used |= 1 << (16 + k.min(14));
                         // --- names3
                         self.was_loyal(p, id);
                     }

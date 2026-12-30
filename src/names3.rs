@@ -103,7 +103,8 @@ impl Game {
         if !self.any.named { return m.used >> 16 == 0 }
         let n = |l: &[(u32, u8)]| l.iter().filter(|x| x.0 == m.id).map(|x| x.1).sum::<u8>();
         let twice = self.bf.iter().any(|o| o.ctrl == m.ctrl && !o.blank && self.def(o.card).r.loyal_twice) as u8;
-        (n(&self.named.more.loyal).max((m.used >> 16 != 0) as u8)) < 1 + twice + n(&self.named.more.veil)
+        // (`used` says whether there was one at all: what comes under somebody else's control is new)
+        (if m.used >> 16 == 0 { 0 } else { n(&self.named.more.loyal).max(1) }) < 1 + twice + n(&self.named.more.veil)
     }
     pub(super) fn was_loyal(&mut self, p: u8, id: u32) {
         self.named.more.used |= 1 << (p & 7);
@@ -258,7 +259,7 @@ impl Game {
     /// (a vote) q would rather have one of its permanents taken than let an extra turn happen.
     fn sells(&self, q: u8) -> bool {
         let best = (0..self.bf.len()).filter(|&i| self.bf[i].owner == q).map(|i| self.perm_value(i)).fold(0.0, f32::max);
-        best < 7.0
+        best < 10.0
     }
 
     // ---- for tests
