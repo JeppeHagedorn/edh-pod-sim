@@ -82,6 +82,8 @@ impl Game {
             if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() && !d.r.banishes || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
             seen.push(c);
             if self.legal(q, Action::Cast(From::Hand(k), 0)) && (!d.r.gift_counter || self.first_counter(&d.r, q, v)) { out.push(Action::Cast(From::Hand(k), 0)) }
+            // --- named
+            if d.r.counter_modes > 0 { out.extend((d.r.counter_modes..=d.r.or_modes.len() as i32).map(|x| Action::Cast(From::Hand(k), x)).filter(|&a| self.legal(q, a))) }
             if d.r.gift_counter && self.legal(q, Action::Cast(From::Hand(k), 1)) || self.other_way(q, k) { out.push(Action::Cast(From::Hand(k), 1)) }
         }
         // --- staples

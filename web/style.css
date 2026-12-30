@@ -15,6 +15,10 @@ button,input,select{font:500 16px var(--ui);color:var(--ink);background:#3a2b21;
 button{cursor:pointer}
 button:hover{background:#4a382c}
 button:disabled{opacity:.45;cursor:default}
+a.button{display:inline-flex;align-items:center;font:500 16px var(--ui);color:var(--ink);background:#3a2b21;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;text-decoration:none}
+a.button:hover{background:#4a382c}
+.wish{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.wish .dim{flex:1 1 260px}
 button.main{background:var(--hot);color:#2a1c05;border-color:var(--hot);font-weight:800}
 button.main:hover{background:#ffe0a0}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}

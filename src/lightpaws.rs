@@ -186,6 +186,8 @@ impl Game {
         if self.any.events && self.kept_out(q, card) { return }
         // --- staples
         if self.any.mills { self.sinks(q, card) }
+        // --- named
+        if self.any.named && self.law & NO_GRAVEYARD == 0 { if let Some((p, id)) = self.devourer(q, q) { return self.devour_card(p, id, q, card) } }
         // --- vren
         if self.law & NO_GRAVEYARD == 0 && self.voids(q) {
             let veiling = self.veiling;

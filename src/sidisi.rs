@@ -205,6 +205,8 @@ impl Game {
         if e.by & !staples::GLEANED_BY == staples::GLEANED { return self.may_glean(p, e) }
         // --- blocks
         if e.by & !FORETOLD_TURN == FORETOLD { return e.by != FORETOLD | self.turn }
+        // --- named
+        if self.any.named && named::hoarded_by(e.by).is_some() { return self.active == p && named::hoarded_by(e.by).and_then(|x| self.idx(x)).is_some_and(|i| self.bf[i].ctrl == p && !self.bf[i].blank && self.def(self.bf[i].card).r.devours) }
         e.by == FOR_LIFE || e.by & PLOTTED == 0 || e.by != PLOTTED | self.turn && self.active == p && self.phase != Phase::Combat
     }
     pub(super) fn omen_legal(&self, p: u8, f: From, x: i32) -> bool {

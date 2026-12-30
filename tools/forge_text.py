@@ -221,7 +221,25 @@ def told(x, start):
     return x.replace("foreign", "foreign opp")
 
 
+def by_keyword(e, text):
+    """Without what a keyword says only in its reminder text: soulbond pairs, impending counts down; and "max speed" is a condition with a number of its own."""
+    if e.get("soulbond"):
+        e = {**e, "trig": [x for x in e["trig"] if x["do"][0]["do"] != "bond"], "stat": [{**x, "f": "creature other", "if": "paired"} if x.get("f") == "creature paired" else x for x in e.get("stat", [])]}
+        e = {k: v for k, v in e.items() if v}
+    if e.get("other", {}).get("name") == "impending": e = {k: v for k, v in e.items() if k != "creature_if"} | {"trig": [x for x in e["trig"] if x["do"] != [{"do": "uncount", "kind": "time"}]]}
+    if "Max speed" in text:
+        def slow(x):
+            if isinstance(x, list): return [slow(y) for y in x]
+            if not isinstance(x, dict): return x
+            x = {k: slow(v) for k, v in x.items()}
+            if isinstance(x.get("if"), str) and x["if"].startswith("speed >= 4"):
+                x["if"] = x["if"][15:]
+                if not x["if"]: del x["if"]
+            return x
+        e = slow(e)
+    return e
 def ask(c, text, e, tokens, script):
+    e = by_keyword(e, text)
     """Both kinds of rules: words that have to be on both sides, and the exact ones of tools/forge_exact.py."""
     if not text: return {}
     # (a spell that is cast as a copy: its text without its cost and its type)

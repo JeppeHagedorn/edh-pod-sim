@@ -252,6 +252,8 @@ impl Game {
         // --- blocks
         let r = &self.def(self.pl[q as usize].hand[h]).r;
         if let (true, Some(s)) = (r.gift_counter, self.stack.last()) { return !self.first_counter(r, q, &self.spell_view(s.card, s.ctrl, s.x, false)) as i32 }
+        // --- named (whatever else it can do for the mana)
+        if r.counter_modes > 0 { return (r.counter_modes..=r.or_modes.len() as i32).rev().find(|&x| self.legal(q, Action::Cast(From::Hand(h), x))).unwrap_or(0) }
         // --- sets
         if let Some(x) = self.dear_enough(q, p, v, h) { return x }
         // --- staples (for nothing, if it can be had for nothing)

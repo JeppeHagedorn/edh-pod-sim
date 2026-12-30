@@ -466,6 +466,8 @@ impl Game {
         for fx in &self.def(k).r.spell {
             let Fx::Counter { unless, exile, paid, .. } = fx else { continue };
             self.countered_by = Some((q, *exile));
+            // --- named
+            self.named.seized = self.def(k).r.commandeers;
             self.rebuffed = self.def(k).r.rebuffs;
             // --- vren
             self.delayed = self.def(k).r.delays;

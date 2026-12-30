@@ -1,6 +1,6 @@
 // Decks that somebody adds to the page: a pasted list, looked up in the library (web/deck.js), kept in this browser, shared as a link that holds the deck itself.
 export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, tile, pack, unpack, toast, bare, anyway, pips, changed, open, shortOf }) {
-  const { FILL, FILLS, FILL_WORDS, Library, build, demands, drift, file, fillers, listed, misleads, missing, slug: slugOf, key, whole } = deck;
+  const { FILL, FILLS, FILL_WORDS, Library, build, demands, drift, file, fillers, listed, misleads, missing, slug: slugOf, key, whole, wish } = deck;
   let lib = null, loading = null, editing = null, now = null, chosen = null, timer = 0, bracket = 0, fill = FILL;
   /** The library, loaded when it is first needed. */
   const load = () => loading ??= (async () => {
@@ -129,6 +129,7 @@ export function makeAdded({ $, esc, store, D, site, oracle, deck, COLOR, BR, til
       ${gone.much && !(no && !bare.has(s)) ? `<p>${no ? "The lobby and Odds will show its win rate all the same. " : ""}${d.hollow.length ? `<b>${esc(hollow(d))}</b>, so this deck ${d.halved.length === d.hollow.length ? "may play without its plan" : "plays without its plan"}. ` : ""}${drift(d, !gone.n ? gone.part > 1 ? "The missing lines" : "The missing line" : gone.part ? "What is missing" : gone.n === 1 ? "The missing card" : stay ? "The blanks" : "The missing cards")}</p>` : ""}
       ${gone.n ? `<details${gone.n < 16 ? " open" : ""}><summary>${stay || !gone.rest ? "The blanks, and why" : "Which card becomes what, and why"}</summary><ul>${stay ? names([...d.blank.cards, ...Object.keys(d.lost).map((n) => ({ name: n, why: "a name we don’t know: left out" }))]) : swaps(d)}</ul></details>` : ""}
       ${gone.part ? `<details${gone.part < 16 ? " open" : ""}><summary>Which line is missing</summary><ul class="lines">${d.part.cards.map((c) => `<li><b data-card="${esc(c.name)}">${esc(c.name)}</b> works without: ${c.missing.map((l) => `<q>${pips(esc(l))}</q>`).join(" and ")}</li>`).join("")}</ul></details>` : ""}
+      ${wish(d) ? `<p class="wish"><a class="button" href="${esc(wish(d))}" target="_blank" rel="noopener noreferrer">Ask for these cards</a> <span class="dim">Opens GitHub in a new tab with the names of these cards filled in, and nothing else about your deck or you. You send it there yourself.</span></p>` : ""}
       ${d.near.n ? `<details><summary>Where the others differ</summary><ul>${names(d.near.cards)}</ul></details>` : ""}</section>
       <section><h2>Bracket</h2><p>${r.floor > 1 ? `The rules demand ${r.floor} or more: ${esc(r.why.join("; "))}.` : "The rules allow any."}${r.ask.length ? ` ${esc(`${r.ask[0][0].toUpperCase()}${r.ask.join("; ").slice(1)}`)}.` : ""}</p>
       <label>It plays in <select id="tierof">${Object.values(BR).map((b) => `<option value="${b.n}"${b.n < r.floor ? " disabled" : ""}${b.n === Math.max(tier, r.floor) ? " selected" : ""}>${b.n}, ${esc(b.name)}</option>`).join("")}</select></label>${d.bracket && !bracket ? `<p class="dim">The list itself says ${d.bracket}.</p>` : ""}</section>`;

@@ -559,7 +559,7 @@ impl Game {
             && !(a_kw & SWAMPWALK != 0 && self.bf.iter().any(|m| m.ctrl == b.ctrl && m.types & LAND != 0 && m.subs & self.db.swamp != 0))
     }
     /// What an attack of q with everything does to p past p's untapped creatures (and `again`, those that untap in time): damage, and unblocked creatures with deathtouch.
-    fn onslaught(&self, q: u8, p: u8, again: &[Perm]) -> (i32, i32) {
+    pub(super) fn onslaught(&self, q: u8, p: u8, again: &[Perm]) -> (i32, i32) {
         let grass = (self.any.shigeki || self.any.arms) && self.has(p, |r| r.no_attack.is_some() || r.spellbound);
         let strength = self.strength(q);
         let mut att: Vec<(i32, u64)> = if self.any.limits { self.threats(q, p) } else { self.bf.iter()
@@ -832,7 +832,7 @@ impl Game {
         if self.no_aim { return true }
         // --- staples
         if self.any.watches && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_blight > 0 && !self.bf.iter().any(|m| m.ctrl == by && m.types & CREATURE != 0) { return false }
-        if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).is_empty()) { return false }
+        if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).len() < self.def(self.bf[i].card).r.ward_sacs.max(1) as usize) { return false }
         self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0))
             && (!self.any.birds || self.aim_tax_ok(i, by, spell)))
@@ -966,7 +966,8 @@ impl Game {
         let mut kinds: Vec<(f32, CardId)> = vec![];
         for i in 0..self.bf.len() {
             let (m, d) = (&self.bf[i], self.def(self.bf[i].card));
-            let ours = d.legendary && self.bf.iter().any(|o| o.ctrl == p && o.card == m.card);
+            // (--- named: one that keeps its own name stands beside it)
+            let ours = d.legendary && !self.def(mirror).r.own_name && self.bf.iter().any(|o| o.ctrl == p && o.card == m.card);
             if d.types & CREATURE == 0 || ours || kinds.iter().any(|k| k.1 == m.card) { continue }
             kinds.push((self.creature_value(i), m.card));
         }
@@ -1011,7 +1012,9 @@ impl Game {
         let dear = if self.any.staples { self.dear_answer(q, p, card, x) } else { 0.0 };
         // --- axonil (what the lands do to q that pay for it)
         let price = if self.barbed > 0 { self.answer_toll(q, p, card, x) } else { 0.0 };
-        self.score(q, &w) - g.score(q, &w) > 2.0 + price + dear
+        // --- named (what it brings q as its own)
+        let gain = if self.any.named { self.commandeer_gain(q, p, card, x, &w) } else { 0.0 };
+        self.score(q, &w) - g.score(q, &w) + gain > 2.0 + price + dear
     }
     /// Auras that help go on our best creature, the others on the best one of an opponent.
     pub fn pick_aura_target(&self, p: u8, q: &Equip, id: u32) -> Option<usize> {
@@ -1090,6 +1093,8 @@ impl Game {
     pub fn may_block(&self, b: &Perm, a: &Perm) -> bool {
         let k = self.def(b.card).colors;
         self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b) && !self.too_big(b, a) && !(self.any.slips && self.slips(a, b))
+            // --- named
+            && a.past >> (b.ctrl & 7) & 1 == 0 && !(a.brisk && b.kw & HASTE == 0)
     }
     /// Pay life instead of discarding?
     pub fn rather_life(&self, p: u8, n: i32) -> bool {
@@ -1515,7 +1520,7 @@ impl Game {
         for (i, &c) in q.hand.iter().enumerate() {
             for (k, a) in self.def(c).r.act.iter().enumerate() {
                 if a.zone == Zone::Hand && a.cost.x > 0 {
-                    out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::HandAbilityX(i, k as u8, x)).take_while(|&h| self.legal(p, h)));
+                    out.extend((matches!(a.fx.first(), Some(Fx::Recover { .. })) as i32..=if full { MOST } else { 8 }).map(|x| Action::HandAbilityX(i, k as u8, x)).take_while(|&h| self.legal(p, h)));
                     continue;
                 }
                 let h = Action::HandAbility(i, k as u8);
@@ -1527,7 +1532,8 @@ impl Game {
             }
             if instant && !self.def(c).r.cycle_do.is_empty() && (full || !self.def(c).r.filler || self.own_turn_next(p) && self.trades(p)) && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
         }
-        if !instant {
+        // --- named (Forge Anew: equip in one's own turn whenever one likes)
+        if !instant || self.any.named && self.active == p && self.has(p, |r| r.equip_fast) {
             best.sort_by(|a, b| b.0.total_cmp(&a.0));
             for m in self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.equip.is_some()) {
                 // --- sephiroth (and the best that aren't modified yet)
@@ -1546,7 +1552,7 @@ impl Game {
                     }
                 }
             }
-            for (i, &c) in q.hand.iter().enumerate() {
+            for (i, &c) in q.hand.iter().enumerate().filter(|_| !instant) {
                 if self.def(c).r.cycle.is_some() && (full || !self.def(c).r.filler || self.trades(p)) && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
             }
         }
@@ -1641,7 +1647,7 @@ impl Game {
             }
             // --- hermes (with the attack that comes next)
             if self.mirrors(p, a) { return (self.mirror_gain(p, &g, &w), a, g) }
-            let more = self.walker_more(p, a, &g, &w) - if self.any.leaders { self.blitz_regret(p, a) } else { 0.0 };
+            let more = self.walker_more(p, a, &g, &w) - if self.any.leaders || self.any.named { self.blitz_regret(p, a) } else { 0.0 };
             if self.pays_in_combat(p, a) {
                 // together with the attack, against attacking without it
                 let fight = |g: &mut Game| { g.attack_now(); if g.bf.iter().any(|m| m.robot) { g.end_copies() } };
@@ -1765,6 +1771,9 @@ impl Game {
         let m = &self.bf[i];
         let new = a.fx.iter().any(|f| matches!(f, Fx::Pump { kw, .. } if kw.0 & !m.kw != 0));
         let hastens = a.fx.iter().any(|f| matches!(f, Fx::Pump { kw, .. } if kw.0 & HASTE != 0)) && m.types & CREATURE != 0 && m.sick && !m.tapped && m.kw & CANT_ATTACK == 0;
+        // --- named
+        let new = new || a.fx.iter().any(|f| matches!(f, Fx::Brisk { .. })) && !m.brisk;
+        if matches!(a.fx.first(), Some(Fx::Gate)) { return !instant && self.active == p && self.attack_ahead() && self.bf.iter().any(|m| m.ctrl == p && m.p > 0 && m.past == 0 && self.can_attack(m)) }
         new && !instant && self.active == p && self.attack_ahead() && (self.can_attack(m) || hastens)
     }
     fn pays_in_combat(&self, p: u8, a: Action) -> bool {
@@ -1795,7 +1804,7 @@ impl Game {
             Action::Equip(..) => self.bf.len() <= BIG && (self.def(c).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some()) || self.any.cells && self.arms(p, c)),
             _ => self.def(c).r.overrun || self.awaited(p, c) || matches!(a, Action::Cast(..)) && self.starts_loop(p, c),
         };
-        let dash = |c: CardId| matches!(a, Action::Cast(_, 1)) && self.def(c).r.other.as_ref().is_some_and(|k| k.dash);
+        let dash = |c: CardId| matches!(a, Action::Cast(_, 1)) && self.def(c).r.other.as_ref().is_some_and(|k| k.dash || k.blitz);
         // --- staples (blitz; haste for everybody)
         if self.any.leaders && self.rushes_in(p, a) { return true }
         card.map_or(false, |c| good(c) || dash(c))

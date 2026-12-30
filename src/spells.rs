@@ -64,7 +64,8 @@ impl Game {
         let r = &self.def(card).r;
         let n = paid + if r.storm { before } else { 0 };
         if n == 0 && !r.demonstrate { return }
-        for _ in 0..n { self.copy_spell(p, card, x) }
+        // --- named (the copies of a permanent spell are tokens; and one copy more: Twinning Staff)
+        self.spell_copies(p, card, x, n);
         if r.demonstrate {
             let c = self.ctx(p, self.card_view(card, p));
             if self.is_human(p) {
@@ -82,6 +83,8 @@ impl Game {
     }
     /// p copies an instant or sorcery spell; the copy resolves now.
     pub fn copy_spell(&mut self, p: u8, card: CardId, x: i32) {
+        // --- named
+        if self.any.named && !self.named.several && (self.copies_more(p) > 0 || self.def(card).types & PERMANENT != 0) { return self.spell_copies(p, card, x, 1) }
         if self.over || !self.pl[p as usize].alive { return }
         // Naru Meha copies Irenicus's Vile Duplication, which makes another Naru Meha, and so on without end: as many as win any fight will do
         let again = |m: &&Perm| m.ctrl == p && m.copy && m.born == self.turn && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::EnterSelf && matches!(t.fx.first(), Some(Fx::CopySpell { .. })));
@@ -143,11 +146,15 @@ impl Game {
         let d = self.def(card);
         if d.types & PERMANENT != 0 {
             let dash = x == 1 && d.r.other.as_ref().is_some_and(|k| k.dash);
+            // --- named
+            let blitz = x == 1 && d.r.other.as_ref().is_some_and(|k| k.blitz);
+            let haste = haste || blitz;
             self.casting = true;
             self.cast_now = self.token_copy.is_none();
             let id = self.enter(card, owner, p, x, false, haste || dash, None);
             self.cast_now = false;
             if let (true, Some(i)) = (dash, self.idx(id)) { self.bf[i].until = Some(How::Bounce) }
+            if let (true, Some(i)) = (blitz, self.idx(id)) { (self.bf[i].until, self.bf[i].blitzed) = (Some(How::Sacrifice), true) }
             let warp = x == 1 && d.r.other.as_ref().is_some_and(|k| k.warp);
             if let (true, Some(i)) = (warp, self.idx(id)) { (self.bf[i].until, self.bf[i].warped) = (Some(How::Exile), 1) }
             return;
@@ -211,7 +218,8 @@ impl Game {
     fn waiting(&self, f: &Filter, me: u8) -> Option<OnStack> {
         let s = *self.stack.last()?;
         let v = self.spell_view(s.card, s.ctrl, s.x, false);
-        (v.types & SPELL != 0 && self.fits(f, &v, me, 0)).then_some(s)
+        // --- named (a filter that says "noninstant nonsorcery" is for permanent spells)
+        ((v.types & SPELL != 0 || self.any.named && f.0.iter().any(|x| x.not_types & SPELL != 0)) && self.fits(f, &v, me, 0)).then_some(s)
     }
     /// What copies the spell on top of the stack: flash creatures in hand and abilities.
     pub(super) fn copiers(&self, q: u8) -> Vec<Action> {
@@ -401,6 +409,8 @@ impl Game {
             for (a, w) in self.human.as_mut().map(|h| std::mem::take(&mut h.walkers)).unwrap_or_default() {
                 let (Some(i), Some(k)) = (self.idx(a), self.idx(w)) else { continue };
                 if self.bf[i].attacking != Some(self.bf[k].ctrl) { continue }
+                // --- named
+                if self.def(self.bf[k].card).r.alone_at && !self.bf[k].blank && self.bf.iter().any(|m| m.at == w) { continue }
                 say!(self, "  {} attacked by {}", self.def(self.bf[k].card).name, self.def(self.bf[i].card).name);
                 self.bf[i].at = w;
             }
@@ -408,13 +418,15 @@ impl Game {
         }
         if !self.bf.iter().any(|m| m.types & PLANESWALKER != 0) { return }
         let w = self.weights(self.active);
-        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && m.ctrl != self.active && m.court.shun != self.turn).map(|m| m.id).collect();
+        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && m.ctrl != self.active && m.court.shun != self.turn && !self.sheathed(m)).map(|m| m.id).collect();
         for id in walkers {
             let i = self.idx(id).unwrap();
             let (q, need) = (self.bf[i].ctrl, self.bf[i].charge);
             let mut att: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.attacking == Some(q) && m.at == 0 && m.p > 0).map(|m| (m.p, m.id)).collect();
             att.sort();
             let all: i32 = att.iter().map(|a| a.0).sum();
+            // --- named (nothing but one creature)
+            if self.def(self.bf[i].card).r.alone_at && !self.bf[i].blank && att.len() > 1 { att.drain(..att.len() - 1); }
             // one that is enough alone, else the strongest together
             let mut go: Vec<(i32, u32)> = vec![];
             if let Some(&a) = att.iter().find(|a| a.0 >= need) { go.push(a) } else {

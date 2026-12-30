@@ -60,6 +60,8 @@ impl Game {
         let n = if !self.any.watches || matches!(k.0, "+1/+1" | "-1/-1") || k == self.own_kind(&self.bf[i]) && !matches!(k.0, "loyalty" | "lore") { n } else {
             self.swollen(i, n, false, by)
         };
+        // --- named (the others say it themselves)
+        if self.any.puts && !matches!(k.0, "+1/+1" | "-1/-1") && !(keyword_bits(k.0) == 0 && !matches!(k.0, "stun" | "shield" | "finality" | "age" | "cell" | "loyalty" | "lore") && k == self.own_kind(&self.bf[i])) { self.puts(i, n, Some(by)) }
         match k.0 {
             "+1/+1" => self.add_counters(i, n),
             "-1/-1" => self.put_minus(i, n, by),

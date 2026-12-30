@@ -99,7 +99,7 @@ impl Game {
             _ => unreachable!(),
         }
     }
-    fn alive(&self) -> Vec<u8> { (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect() }
+    pub(super) fn alive(&self) -> Vec<u8> { (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect() }
     /// The same moment, with q in the place of "you" and "that player".
     fn ctx_of(&self, c: &Ctx, q: u8) -> Ctx { Ctx { it: c.it, x: c.x, n: c.n, that: q, used: c.used.last().filter(|&&u| u == MISSED).copied().into_iter().collect(), ..self.ctx(q, c.src) } }
     /// Counters of every kind on it. (A permanent that has left: those that a view keeps.)

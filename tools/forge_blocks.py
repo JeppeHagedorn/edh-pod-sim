@@ -442,6 +442,35 @@ class Blocks:
         self.evoked = True
     def k_Spectacle(self, a, l):
         self.way("spectacle", self.mana_cost(a[0], l), l); self.e["other"]["if"] = "opps_lost >= 1"
+    # --- named
+    def k_Blitz(self, a, l):
+        self.way("blitz", self.mana_cost(a[0], l), l); self.e["other"]["blitz"] = True
+    def k_Impending(self, a, l):
+        n = int(a[0])
+        self.way("impending", self.mana_cost(a[1], l), l)
+        self.one("enters", [["time", f"{n} if x >= 1"]]); self.one("creature_if", "src.mark:time <= 0")
+        self.trigs.append({"on": "end", "if": "x >= 1 and src.mark:time >= 1", "do": [{"do": "uncount", "kind": "time"}]})
+    def k_Soulbond(self, a, l):
+        self.one("soulbond", True)
+        self.trigs += [{"on": "enter_self", "do": [{"do": "bond"}]}, {"on": "enter", "f": "creature you other", "do": [{"do": "bond", "it": True}]}]
+    def k_Mayhem(self, a, l): self.one("mayhem", self.mana_cost(a[0], l))
+    def k_Start_your_engines(self, a, l): self.one("engines", True)
+    def max_speed(self, p):
+        """What it has while its controller has max speed."""
+        k = next((k for k in ("AddAbility", "AddTrigger", "AddStaticAbility") if k in p), None)
+        if not k or " & " in p[k] or set(p) - {"Mode", "AffectedDefined", "Condition", "Description", k}: raise Refuse("condition MaxSpeed", p.line)
+        of = (self.trigs, self.acts, self.manas, self.stats)
+        had = [len(x) for x in of]
+        eq = dict(self.eq)
+        q = P(self.svars[p[k]])
+        for x in ("Secondary", "PrecostDesc"): q.pop(x, None)
+        if k == "AddAbility": self.ability(q)
+        elif k == "AddTrigger": self.trigger(q)
+        else: q["Affected"] = "Card.Self"; q.pop("AffectedDefined", None); q.take("Mode"); self.s_Continuous(q)
+        if self.eq != eq or sum(len(x) for x in of) != sum(had) + 1: raise Refuse("condition MaxSpeed", p.line)
+        for x, n in zip(of, had):
+            for e in x[n:]: e["if"] = "speed >= 4" + (" and " + e["if"] if "if" in e else "")
+        [p.take(x) for x in list(p)]
     def k_Outlast(self, a, l): self.acts.append({"tap": True, "cost": self.mana_cost(a[0], l), "sorcery": True, "do": [{"do": "counters"}]})
     def k_Foretell(self, a, l):
         self.one("foretell", self.mana_cost(a[0], l)); self.acts.append({"cost": "{2}", "zone": "hand", "do": [{"do": "foretell"}]})
@@ -518,6 +547,8 @@ class Blocks:
         if v in ("Card.Self", "Creature.Self"): self.kw.append("damage_by_toughness")
         else: self.put_static(v, {"kw": "damage_by_toughness"}, None)
     def s_Continuous(self, p):
+        # --- named
+        if p.get("Condition") == "MaxSpeed" and p.get("AffectedDefined") == "Self": return self.max_speed(p)
         if p.get("IsPresent") == "Card.Self" and p.get("EffectZone") in (None, "Battlefield") and "PresentCompare" not in p and "PresentZone" not in p: p.pop("IsPresent")
         if p.get("AffectedDefined") == "AttachedBy Self": p["AffectedDefined"] = "Equipped" if "Equipment" in self.head["Types"] else "Enchanted"
         aff, az = p.get("Affected"), p.get("AffectedZone")

@@ -33,6 +33,16 @@ impl Game {
             say!(self, "    {} controls {} again", self.name(q), self.def(self.bf[i].card).name);
         }
     }
+    /// One control effect of q's on this permanent ends.
+    pub(super) fn claim_ends(&mut self, id: u32, q: u8) {
+        let Some(i) = self.idx(id) else { return };
+        let m = &mut self.bf[i];
+        m.claims.retain(|c| *c != (q, false));
+        let p = m.claims.last().map_or(m.owner, |c| c.0);
+        if p == m.ctrl { return }
+        (m.ctrl, m.stolen, m.sick, m.attacking, m.blocking) = (p, p != m.owner, true, None, false);
+        say!(self, "    {} controls {} again", self.name(p), self.def(self.bf[i].card).name);
+    }
     /// Whom permanent i works for in the long run: its owner if it goes round the table, not who has it for a turn.
     pub fn side(&self, i: usize) -> u8 {
         let m = &self.bf[i];

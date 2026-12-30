@@ -186,6 +186,8 @@ class Card:
     # ---- filters
     def filt(self, s, zone="battlefield", stack=False):
         """"Creature.Black+Other+YouCtrl,Land.YouCtrl" -> "black creature other you | land you"."""
+        # --- named (soulbond: it and the one it is paired with)
+        if s in ("Creature.PairedWith,Creature.Self+Paired", "Creature.PairedWith,Card.Self+Paired"): return "creature paired"
         out = []
         for a in s.split(","):
             # (there are no battles among the cards that this converts)

@@ -607,6 +607,41 @@ impl Game {
         false
     }
 
+    // --- named
+    /// The same by the ability of a permanent (Siren Stormtamer), for what aims at a creature of its player's.
+    pub(super) fn warded(&mut self, p: u8, fx: &'static [Fx], c: &Ctx) -> bool {
+        if self.depth > 0 || self.over || fx.is_empty() || self.split_second() { return false }
+        for q in self.opps(p) {
+            let Some((id, k)) = self.bf.iter().filter(|m| m.ctrl == q && !m.blank && self.def(m.card).r.wards_acts).find_map(|m| Some((m.id, self.def(m.card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Counter { .. })))? as u8))) else { continue };
+            // (the spell that the ability asks for isn't there: its cost is what counts)
+            let a = self.act_at(self.idx(id).unwrap(), k).unwrap();
+            if !self.can_pay(q, &a.cost, None, 0) { continue }
+            let mut g = self.probe();
+            g.named.aims = Some(vec![]);
+            g.run(fx, &mut Ctx { used: c.used.clone(), ..Self::again(c) });
+            let hit = g.named.aims.take().unwrap_or_default();
+            if !hit.iter().any(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == q && self.bf[i].types & CREATURE != 0)) { continue }
+            let title = self.titled(q, || format!("Counter the ability of {} ({})?", self.def(c.src.card).name, self.name(p)));
+            let about = self.bf[self.idx(id).unwrap()].card;
+            if !self.choose_may(q, &title, Some(about), |g| {
+                let w = g.weights(q);
+                let (mut a, mut b) = (g.probe(), g.probe());
+                a.run(fx, &mut Ctx { used: c.used.clone(), ..Self::again(c) });
+                a.settle();
+                if let Some(i) = b.idx(id) { b.leave(i, How::Sacrifice) }
+                b.settle();
+                b.score(q, &w) - a.score(q, &w) > 1.0
+            }) { continue }
+            let cost = a.cost;
+            self.pay(q, &cost, None, 0);
+            let Some(i) = self.idx(id) else { continue };
+            say!(self, "  {} sacrifices {}: the ability of {} is countered", self.name(q), self.def(about).name, self.def(c.src.card).name);
+            self.leave(i, How::Sacrifice);
+            return true;
+        }
+        false
+    }
+
     // ---- the pilot
     /// What can be cast first with the mana for both: Ivy herself, or else a creature, so that the spell has somebody else to aim at. Then she gets a copy.
     pub(crate) fn body_first(&self, p: u8, a: Action, r: &[(f32, Action)]) -> Option<Action> {

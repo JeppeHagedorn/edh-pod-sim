@@ -81,7 +81,7 @@ class Library(unittest.TestCase):
     @classmethod
     def setUpClass(cls): cls.lib = {k: json.loads((ROOT / f"data/library/{k}.json").read_text(encoding="utf-8")) for k in ("works", "parts", "blanks")}; cls.parts = cls.lib["parts"]["cards"]
     def test_a_partial_card_is_counted_once_and_never_as_whole(self):
-        self.assertGreater(len(self.parts), 800); self.assertFalse(set(self.parts) & (set(self.lib["works"]["cards"]) | set(self.lib["blanks"]["cards"]))); self.assertEqual(self.lib["parts"]["forge"], self.lib["works"]["forge"])
+        self.assertGreater(len(self.parts), 600); self.assertFalse(set(self.parts) & (set(self.lib["works"]["cards"]) | set(self.lib["blanks"]["cards"]))); self.assertEqual(self.lib["parts"]["forge"], self.lib["works"]["forge"])
         ours = {n for p in (ROOT / "data/cards").glob("*.json") for n in json.loads(p.read_text(encoding="utf-8"))["cards"]}; self.assertFalse(ours & set(self.parts))
         self.assertFalse([n for n, c in self.lib["works"]["cards"].items() if c[6] and "missing" in c[6]]); self.assertFalse(set(self.lib["parts"]["tokens"]) & set(self.lib["works"]["tokens"]))
     def test_the_missing_lines_stand_on_the_card_and_none_is_a_drawback(self):

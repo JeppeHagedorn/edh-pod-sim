@@ -20,6 +20,9 @@ impl Game {
         let m = &mut self.bf[i];
         if m.counters > 0 { m.pairs += n.min(m.counters) }
         m.counters -= n;
+        // --- named
+        if self.any.puts { self.puts(i, n, Some(by)) }
+        let m = &self.bf[i];
         if m.types & CREATURE == 0 { return }
         let v = self.view(i);
         self.emit_n(Ev::MinusPut, v, by, n);
@@ -57,6 +60,8 @@ impl Game {
         // --- events
         let n = if self.any.events { self.swells(self.putter(q), q, n) } else { n };
         self.pl[q as usize].poison += n;
+        // --- named
+        if self.any.puts { self.puts_on(q, n) }
         say!(self, "    {} has {} poison counters", self.name(q), self.pl[q as usize].poison);
     }
     /// Those of them that can be sacrificed.

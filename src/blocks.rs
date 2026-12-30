@@ -32,6 +32,8 @@ pub struct Shape {
     /// it is sacrificed when it becomes the target of a spell or ability / it is legendary
     pub frail: bool,
     pub noble: bool,
+    /// it is a Treasure and nothing else
+    pub gild: bool,
 }
 /// A delayed triggered ability.
 #[derive(Clone)]
@@ -69,6 +71,8 @@ impl Game {
         let worn = |aura: bool| v.id != 0 && self.bf.iter().any(|a| a.attached == v.id && self.hot(a.card).aura == aura);
         v.colors & k.not_colors == 0 && (k.named.is_empty() || self.def(v.card).called() == k.named)
             && k.equipped.is_none_or(|x| x == worn(false)) && k.enchanted.is_none_or(|x| x == worn(true))
+            // --- named
+            && (!k.paired || me_id != 0 && at(me_id).is_some_and(|m| m.mate != 0 && (v.id == me_id || v.id == m.mate)))
             && (!k.grown || v.counters.max(0) + v.pairs > 0)
             && k.whence.is_none_or(|p| v.whence == Some(p))
             // (a permanent only knows whether it was cast from hand)
@@ -127,7 +131,7 @@ impl Game {
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
             Num::Done => self.done,
             // --- named
-            Num::Came(..) | Num::BeforePast(_) | Num::Spent => self.named_num(n, c),
+            Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
             Num::Converge => self.hues,
             Num::LifeGained => self.pl[me].gained,
             Num::Experience => self.pl[me].experience,
@@ -552,7 +556,7 @@ impl Game {
                 if self.any.leaders { self.rolled(me, n) }
                 if let Some((_, fx)) = of.iter().rev().find(|x| x.0 <= n) { self.run(fx, c) }
             }
-            Fx::Experience { n } => { let n = self.num(n, c); self.pl[me as usize].experience += self.swells(me, me, n) }
+            Fx::Experience { n } => { let n = self.num(n, c); let n = self.swells(me, me, n); self.pl[me as usize].experience += n; if self.any.puts { self.puts_on(me, n) } }
             Fx::Sight { n, f, take, to, tapped, rest, attacking } => {
                 let n = self.num(n, c);
                 let mut seen: Vec<CardId> = (0..n).filter_map(|_| self.pop_top(me)).collect();

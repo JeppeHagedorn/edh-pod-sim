@@ -174,6 +174,7 @@
  "Continuous AffectedDefined$ Self": "what lies on or belongs to the bearer is told by the kind of card",
  "Continuous AffectedZone$ Battlefield": "the zone that is meant anyway",
  "Continuous AffectedZone$ Exile": "cards played from exile: the converter knows the effect as a whole",
+ "Continuous EffectZone$ Command": ["where the rule itself stands: the card says only that it may be played", "Endrider Spikespitter"],
  "Continuous IsPresent$ ~-YouCtrl": ["\"your commander\" that is yours", "Skyhunter Strike Force", "Thunderfoot Baloth"],
  "Continuous IsPresent$ ~-YouOwn": ["cards in a hand, a library or a graveyard are their owner's, a spell is no land, a commander is its owner's", "Skyhunter Strike Force", "Thunderfoot Baloth"],
  "Continuous MayPlay$ True": "cards played from exile: the converter knows the effect as a whole",

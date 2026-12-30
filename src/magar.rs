@@ -97,6 +97,7 @@ impl Game {
         self.struck = false;
         let (by, exile) = self.countered_by.take().unwrap_or((p, false));
         // --- named
+        if std::mem::take(&mut self.named.seized) { self.aims_anew(); self.resolve_to(by, card, 0, false, owner, after); return self.settle() }
         if self.any.named { self.foiled(by, p) }
         let home = std::mem::take(&mut self.rebuffed);
         let late = std::mem::take(&mut self.delayed);

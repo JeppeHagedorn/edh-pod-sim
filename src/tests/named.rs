@@ -12,8 +12,8 @@ fn start() -> T {
     t.0.log = Some(vec![]);
     t
 }
-fn id(t: &T, n: &str) -> CardId { *t.0.db.index.get(n).unwrap_or_else(|| panic!("{n}")) }
-fn on(t: &mut T, p: u8, n: &str) -> u32 {
+pub(super) fn id(t: &T, n: &str) -> CardId { *t.0.db.index.get(n).unwrap_or_else(|| panic!("{n}")) }
+pub(super) fn on(t: &mut T, p: u8, n: &str) -> u32 {
     let c = id(t, n);
     let x = t.0.enter(c, p, p, 0, false, false, None);
     t.0.drop_triggers();
@@ -21,15 +21,15 @@ fn on(t: &mut T, p: u8, n: &str) -> u32 {
     t.0.refresh();
     x
 }
-fn lands(t: &mut T, p: u8, n: &str, k: usize) { for _ in 0..k { on(t, p, n); } }
-fn hold(t: &mut T, p: u8, n: &str) -> From { let c = id(t, n); t.0.pl[p as usize].hand.push(c); From::Hand(t.0.pl[p as usize].hand.len() - 1) }
-fn bury(t: &mut T, p: u8, n: &str) { let c = id(t, n); t.0.pl[p as usize].gy.push(c) }
-fn on_top(t: &mut T, p: u8, n: &str) { let c = id(t, n); t.0.pl[p as usize].library.push(c) }
-fn there(t: &T, p: u8, n: &str) -> usize { let c = id(t, n); t.0.bf.iter().filter(|m| m.ctrl == p && m.card == c).count() }
-fn in_hand(t: &T, p: u8, n: &str) -> usize { let c = id(t, n); t.0.pl[p as usize].hand.iter().filter(|&&x| x == c).count() }
-fn in_gy(t: &T, p: u8, n: &str) -> usize { let c = id(t, n); t.0.pl[p as usize].gy.iter().filter(|&&x| x == c).count() }
-fn gone(t: &T, p: u8, n: &str) -> usize { let c = id(t, n); t.0.pl[p as usize].gone.iter().filter(|&&x| x == c).count() }
-fn cast(t: &mut T, p: u8, n: &str, x: i32) {
+pub(super) fn lands(t: &mut T, p: u8, n: &str, k: usize) { for _ in 0..k { on(t, p, n); } }
+pub(super) fn hold(t: &mut T, p: u8, n: &str) -> From { let c = id(t, n); t.0.pl[p as usize].hand.push(c); From::Hand(t.0.pl[p as usize].hand.len() - 1) }
+pub(super) fn bury(t: &mut T, p: u8, n: &str) { let c = id(t, n); t.0.pl[p as usize].gy.push(c) }
+pub(super) fn on_top(t: &mut T, p: u8, n: &str) { let c = id(t, n); t.0.pl[p as usize].library.push(c) }
+pub(super) fn there(t: &T, p: u8, n: &str) -> usize { let c = id(t, n); t.0.bf.iter().filter(|m| m.ctrl == p && m.card == c).count() }
+pub(super) fn in_hand(t: &T, p: u8, n: &str) -> usize { let c = id(t, n); t.0.pl[p as usize].hand.iter().filter(|&&x| x == c).count() }
+pub(super) fn in_gy(t: &T, p: u8, n: &str) -> usize { let c = id(t, n); t.0.pl[p as usize].gy.iter().filter(|&&x| x == c).count() }
+pub(super) fn gone(t: &T, p: u8, n: &str) -> usize { let c = id(t, n); t.0.pl[p as usize].gone.iter().filter(|&&x| x == c).count() }
+pub(super) fn cast(t: &mut T, p: u8, n: &str, x: i32) {
     let f = hold(t, p, n);
     t.0.pl[p as usize].pool = [9; 6];
     assert!(t.0.legal(p, Action::Cast(f, x)), "{n} is not castable");
@@ -37,7 +37,7 @@ fn cast(t: &mut T, p: u8, n: &str, x: i32) {
     t.0.settle();
     t.0.pl[p as usize].pool = [0; 6];
 }
-fn can(t: &mut T, p: u8, n: &str, x: i32) -> bool {
+pub(super) fn can(t: &mut T, p: u8, n: &str, x: i32) -> bool {
     let f = hold(t, p, n);
     t.0.pl[p as usize].pool = [9; 6];
     let ok = t.0.legal(p, Action::Cast(f, x));
@@ -46,14 +46,14 @@ fn can(t: &mut T, p: u8, n: &str, x: i32) -> bool {
     ok
 }
 /// The k-th ability of a permanent, with all the mana there is.
-fn usable(t: &mut T, x: u32, k: usize) -> bool {
+pub(super) fn usable(t: &mut T, x: u32, k: usize) -> bool {
     let p = perm(t, x).ctrl;
     t.0.pl[p as usize].pool = [9; 6];
     let ok = t.0.legal(p, Action::Ability(x, k as u8, 0));
     t.0.pl[p as usize].pool = [0; 6];
     ok
 }
-fn use_it(t: &mut T, x: u32, k: usize) {
+pub(super) fn use_it(t: &mut T, x: u32, k: usize) {
     let p = perm(t, x).ctrl;
     t.0.pl[p as usize].pool = [9; 6];
     assert!(t.0.legal(p, Action::Ability(x, k as u8, 0)), "ability {k}");
@@ -61,16 +61,16 @@ fn use_it(t: &mut T, x: u32, k: usize) {
     t.0.settle();
     t.0.pl[p as usize].pool = [0; 6];
 }
-fn perm(t: &T, x: u32) -> &Perm { &t.0.bf[t.0.idx(x).unwrap()] }
-fn has(t: &T, x: u32, k: u64) -> bool { perm(t, x).kw & k != 0 }
-fn said(t: &T, s: &str) -> bool { t.0.log.as_ref().unwrap().iter().any(|l| l.contains(s)) }
-fn log(t: &T) -> String { t.0.log.as_ref().unwrap().join("\n") }
-fn kill(t: &mut T, x: u32) { let i = t.0.idx(x).unwrap(); t.0.leave(i, How::Destroy); t.0.settle() }
-fn strike(t: &mut T, p: u8, att: &[(u32, u8)]) { t.0.active = p; t.hit(att); t.0.phase = Phase::Main2; t.0.settle() }
-fn upkeep(t: &mut T, p: u8) { t.0.active = p; t.0.begin_turn() }
+pub(super) fn perm(t: &T, x: u32) -> &Perm { &t.0.bf[t.0.idx(x).unwrap()] }
+pub(super) fn has(t: &T, x: u32, k: u64) -> bool { perm(t, x).kw & k != 0 }
+pub(super) fn said(t: &T, s: &str) -> bool { t.0.log.as_ref().unwrap().iter().any(|l| l.contains(s)) }
+pub(super) fn log(t: &T) -> String { t.0.log.as_ref().unwrap().join("\n") }
+pub(super) fn kill(t: &mut T, x: u32) { let i = t.0.idx(x).unwrap(); t.0.leave(i, How::Destroy); t.0.settle() }
+pub(super) fn strike(t: &mut T, p: u8, att: &[(u32, u8)]) { t.0.active = p; t.hit(att); t.0.phase = Phase::Main2; t.0.settle() }
+pub(super) fn upkeep(t: &mut T, p: u8) { t.0.active = p; t.0.begin_turn() }
 /// What happens at the end of p's turn, without anything played before.
-fn end(t: &mut T, p: u8) { t.0.active = p; t.0.end_turn() }
-fn enters(t: &mut T, p: u8, n: &str) -> u32 { let c = id(t, n); let x = t.0.enter(c, p, p, 0, false, false, None); t.0.settle(); t.0.refresh(); x }
+pub(super) fn end(t: &mut T, p: u8) { t.0.active = p; t.0.end_turn() }
+pub(super) fn enters(t: &mut T, p: u8, n: &str) -> u32 { let c = id(t, n); let x = t.0.enter(c, p, p, 0, false, false, None); t.0.settle(); t.0.refresh(); x }
 /// Whole games of this deck against itself and others, by the pilot and from a seat with random answers.
 #[test]
 fn games_with_them_end() {

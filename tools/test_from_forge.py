@@ -24,6 +24,9 @@ SCRIPTS = {
     "Test Lord": "ManaCost:2 R\nTypes:Creature Goblin\nPT:2/2\nS:Mode$ Continuous | Affected$ Creature.Goblin+Other+YouCtrl | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Haste\nOracle:Other Goblins you control get +1/+1 and have haste.",
     "Test Guard Sword": "ManaCost:3\nTypes:Artifact Equipment\nK:Equip:2\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Trample & Protection from red & Protection from blue\nOracle:Equipped creature gets +2/+2 and has trample and protection from red and from blue.\\nEquip {2}",
     "Test Stage": "ManaCost:2 R\nTypes:Sorcery\nK:Spectacle:R\nA:SP$ Draw | NumCards$ 2\nOracle:Spectacle {R}\\nDraw two cards.",
+    "Test Pair": "ManaCost:2 U\nTypes:Creature Spirit\nPT:2/2\nK:Soulbond\nS:Mode$ Continuous | Affected$ Creature.PairedWith,Creature.Self+Paired | AddKeyword$ Flying\nOracle:Soulbond\\nAs long as this creature is paired with another creature, both creatures have flying.",
+    "Test Racer": "ManaCost:1 R\nTypes:Creature Goblin\nPT:2/1\nK:Start your engines\nK:Blitz:R\nS:Mode$ Continuous | AffectedDefined$ Self | Condition$ MaxSpeed | AddStaticAbility$ M\nSVar:M:Mode$ Continuous | Secondary$ True | AffectedDefined$ Self | AddPower$ 2\nOracle:Start your engines!\\nMax speed — This creature gets +2/+0.\\nBlitz {R}",
+    "Test Overlord": "ManaCost:3 G G\nTypes:Enchantment Creature Avatar\nPT:6/6\nK:Impending:4:1 G\nOracle:Impending 4—{1}{G}",
     "Test Arbiter": "ManaCost:2 W U\nTypes:Creature Human\nPT:2/3\nS:Mode$ ReduceCost | ValidCard$ Card.White | Type$ Spell | Activator$ You | Amount$ 1\nS:Mode$ ReduceCost | ValidCard$ Card.Blue | Type$ Spell | Activator$ You | Amount$ 1\nOracle:White spells you cast cost {1} less to cast.\\nBlue spells you cast cost {1} less to cast.",
     "Test Sword": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:3\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip {3}",
     "Test Dies": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Draw | NumCards$ 1\nOracle:When this creature dies, draw a card.",
@@ -466,6 +469,10 @@ class Convert(unittest.TestCase):
         self.assertEqual(self.entry("Test Guard Sword")["equip"], {"cost": "{2}", "prot": "RU", "p": 2, "t": 2, "kw": "trample"})
         self.assertEqual(self.entry("Test Stage")["other"], {"name": "spectacle", "cost": "{R}", "if": "opps_lost >= 1"})
         e = self.entry("Test Arbiter"); self.assertEqual((e["less"], e["less_also"]), ({"f": "white", "n": 1}, [{"f": "blue", "n": 1}]))
+    def test_and_its_second_half(self):
+        e = self.entry("Test Pair"); self.assertEqual((e["soulbond"], e["stat"]), (True, [{"f": "creature paired", "kw": "flying"}])); self.assertEqual([t["do"] for t in e["trig"]], [[{"do": "bond"}], [{"do": "bond", "it": True}]])
+        e = self.entry("Test Racer"); self.assertEqual((e["engines"], e["stat"], e["other"]), (True, [{"p": 2, "if": "speed >= 4"}], {"name": "blitz", "cost": "{R}", "blitz": True}))
+        e = self.entry("Test Overlord"); self.assertEqual((e["enters"], e["creature_if"], e["other"]), ([["time", "4 if x >= 1"]], "src.mark:time <= 0", {"name": "impending", "cost": "{1}{G}"})); self.assertEqual(e["trig"][0]["on"], "end")
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

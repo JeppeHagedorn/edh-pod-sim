@@ -199,6 +199,25 @@ export const FILL_WORDS = {
 };
 const way = (d) => FILLS.includes(d.fill) ? d.fill : FILL, count = (o) => Object.values(o ?? {}).reduce((a, b) => a + b, 0);
 
+// ---- asking for missing cards
+/** Where an issue is opened, and how long the address may get (GitHub answers 414 from some 8,000 characters on). */
+const ISSUES = "https://github.com/JeppeHagedorn/edh-pod-sim/issues/new", LONGEST = 6000;
+/** A new issue with the names of a deck's missing cards filled in, and of those that lack a line: nothing else about the deck, and no name that we don't know (it may be anything). "" if there is none.
+ *  What doesn't fit is only counted. */
+export function wish(d) {
+  const blank = d.blank.cards.map((c) => c.name), part = d.part.cards.map((c) => c.name), all = [...blank, ...part];
+  if (!all.length) return "";
+  const url = (k) => {
+    const l = all.slice(0, k), a = l.filter((n) => blank.includes(n)), b = l.filter((n) => !blank.includes(n)), list = (t, x) => x.length ? `${t}\n\n${x.map((n) => `- ${n}`).join("\n")}\n` : "";
+    const title = `Cards wanted: ${all.slice(0, 3).join(", ")}${all.length > 3 ? ` and ${all.length - 3} more` : ""}`;
+    const body = [list("These cards don’t work yet:", a), list("These work but for a line:", b), k < all.length ? `And ${all.length - k} more.\n` : ""].filter(Boolean).join("\n");
+    return `${ISSUES}?${new URLSearchParams({ title, body })}`;
+  };
+  let k = all.length;
+  while (k > 1 && url(k).length > LONGEST) k--;
+  return url(k);
+}
+
 // ---- what missing cards mean for a win rate: measured (README, "Any deck"), and decided only here.
 // `d` is what `build` gives, or a deck of the page ({commander, partner, size, hollow, halved, blanks, part, lost, fill}).
 /** So much of a missing card is one that lacks only a line. Measured 0.10 (-0.05 to 0.23) of how far a stand-in puts the deck off, on cards that lost a line on purpose, and a third by how much single decks differ (tools/partial_cost.py, README). */

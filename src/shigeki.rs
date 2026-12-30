@@ -906,7 +906,9 @@ impl Game {
         let Some(&c) = q.hand.get(h) else { return false };
         let Some(a) = self.def(c).r.act.get(k as usize).filter(|a| a.zone == Zone::Hand && a.cost.x > 0) else { return false };
         let v = View { id: IN_HAND, ..self.card_view(c, p) };
-        x >= 1 && q.gy.iter().filter(|&&c| !self.def(c).legendary).count() as i32 >= x && self.can_pay(p, &self.act_cost(p, a, v, x), Some(&v), 0)
+        // --- named (X is no number of targets: Shark Typhoon)
+        let deep = matches!(a.fx.first(), Some(Fx::Recover { .. }));
+        x >= deep as i32 && (!deep || q.gy.iter().filter(|&&c| !self.def(c).legendary).count() as i32 >= x) && self.can_pay(p, &self.act_cost(p, a, v, x), Some(&v), 0)
     }
     pub(super) fn channel(&mut self, p: u8, h: usize, k: u8, x: i32) {
         let card = self.pl[p as usize].hand[h];
@@ -918,6 +920,13 @@ impl Game {
         // it is discarded as a cost, the targets are chosen before: it can't be one (and is legendary)
         let mut c = self.ctx(p, v);
         c.x = x;
+        // --- named (nothing that could aim at it: it is discarded first)
+        if !matches!(a.fx.first(), Some(Fx::Recover { .. })) {
+            self.to_gy(p, card);
+            self.discarded(p, card);
+            self.run(&a.fx, &mut c);
+            return self.settle();
+        }
         self.run(&a.fx, &mut c);
         self.to_gy(p, card);
         self.discarded(p, card);

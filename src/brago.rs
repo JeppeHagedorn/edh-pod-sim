@@ -1182,7 +1182,7 @@ impl Game {
             let m = &self.bf[i];
             // (the filter says whose; a legend of somebody else's can be there twice)
             // --- named (one that keeps saying that the legend rule doesn't apply)
-            let ours = self.def(m.card).legendary && !self.def(card).r.keeps_many && self.bf.iter().any(|o| o.ctrl == p && o.card == m.card);
+            let ours = self.def(m.card).legendary && !self.def(card).r.keeps_many && !self.def(card).r.own_name && self.bf.iter().any(|o| o.ctrl == p && o.card == m.card);
             if ours || m.turned || kinds.iter().any(|k| k.1 == m.card) || !self.fits_at(f, i, p, 0) { continue }
             kinds.push((self.creature_value(i), m.card));
         }

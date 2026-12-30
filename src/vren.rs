@@ -54,6 +54,8 @@ impl Game {
         let i = self.idx(v.id)?;
         if self.def(v.card).r.no_grave { return Some(NOBODY) }
         if v.types & CREATURE != 0 && self.bf.iter().any(|m| m.ctrl != v.ctrl && !m.blank && self.def(m.card).r.exile_theirs) { return Some(NOBODY) }
+        // --- named
+        if !v.token && self.any.named && self.devourer(self.bf[i].owner, v.ctrl).is_some() { return Some(VOID) }
         (!v.token && self.voids(self.bf[i].owner)).then_some(VOID)
     }
     /// `exiled_instead` for a permanent that is on its way: a creature that goes the way of Head of the Hunt leaves a Wolf.
@@ -205,6 +207,8 @@ impl Game {
     }
     /// The card has just been exiled with `VOID` for a reason.
     pub(super) fn into_void(&mut self, q: u8, card: CardId) {
+        // --- named
+        if self.any.named { if let Some((p, id)) = self.devourer(q, q) { return self.devour_card(p, id, q, card) } }
         let q = &mut self.pl[q as usize];
         if let Some(k) = q.gone.iter().rposition(|&c| c == card) { q.gone.remove(k); q.void.push(card) }
     }

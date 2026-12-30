@@ -45,6 +45,8 @@ impl Game {
     pub(super) fn banned(&self, p: u8, card: CardId, from: Option<Place>) -> bool {
         let fits = |f: &Filter, q: u8| f.0.is_empty() || self.fits(f, &self.card_view(card, p), q, 0);
         self.forbidden.iter().any(|&(q, f)| q != p && fits(f, q))
+            // --- named
+            || from.is_some() && self.named.barred.iter().any(|&q| q != p)
             || self.rare(BANS).any(|m| m.ctrl != p && self.def(m.card).r.bans.iter().any(|b| (!b.mine || self.active == m.ctrl) && (!b.far || from.is_some()) && fits(&b.f, m.ctrl) && self.holds_for(m, &b.cond)))
     }
     /// Is there somebody whose permanent counters what p casts for nothing?
@@ -440,7 +442,7 @@ impl Game {
             if r.spell.iter().any(|f| matches!(f, Fx::Fade | Fx::Steady)) { return self.active != p && hits >= self.pl[p as usize].life }
             return self.active == p || hits > 0;
         }
-        if r.spell.iter().any(|f| matches!(f, Fx::Forbid { .. })) { return false }
+        if r.spell.iter().any(|f| matches!(f, Fx::Forbid { .. } | Fx::Chant)) { return false }
         // a card for the next draw
         if let Some(Fx::OnTop) = r.spell.first() { return self.end_step && self.opps(self.active).first() == Some(&p) && self.best_back(p).is_some() }
         true
@@ -458,7 +460,7 @@ impl Game {
     /// (Mistrise Village).
     pub(crate) fn hush_first(&self, p: u8) -> Option<Action> {
         if self.depth > 0 || self.playout || self.active != p || self.phase == Phase::Combat { return None }
-        let forbids = |fx: &[Fx]| fx.iter().any(|f| matches!(f, Fx::Forbid { .. }));
+        let forbids = |fx: &[Fx]| fx.iter().any(|f| matches!(f, Fx::Forbid { .. } | Fx::Chant));
         let h = &self.pl[p as usize].hand;
         let mut acts: Vec<Action> = (0..h.len()).filter(|&k| forbids(&self.def(h[k]).r.spell)).map(|k| Action::Cast(From::Hand(k), 0)).collect();
         let mut sure = None;
@@ -645,6 +647,8 @@ impl Game {
     // ---- life
     /// q loses n life: by damage, as a price or by an effect.
     pub(crate) fn lose_life(&mut self, q: u8, n: i32) {
+        // --- named
+        if self.any.named && n > 0 { self.rev_up(q) }
         if !self.any.bleeds || n <= 0 { self.pl[q as usize].life -= n; return }
         let p = self.active;
         let n = if p == q { n } else { self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| self.def(m.card).r.lose_times).filter(|&k| k > 1).fold(n, |a, k| a.saturating_mul(k).min(HUGE)) };
@@ -1168,7 +1172,7 @@ pub(crate) struct Way {
     pub(super) rule: Option<&'static Permit>,
 }
 /// An effect allows it for this turn, at its usual cost.
-static OPEN: Permit = Permit { top: false, lands: false, f: None, life: false, exile: 0, land: false, each: false, once: false, mine: false, tossed: false, cond: None, shut: false };
+static OPEN: Permit = Permit { top: false, lands: false, f: None, life: false, exile: 0, land: false, sac: None, each: false, once: false, mine: false, tossed: false, cond: None, shut: false };
 static WIN: Fx = Fx::WinGame;
 /// So many cards have to stay in the library for whoever mills or lays cards aside without need.
 const RESERVE: usize = 15;
@@ -1205,6 +1209,8 @@ impl Game {
             // (another cost than the mana cost: no other one besides)
             if (r.life || r.exile > 0) && other || r.life && (q.life < d.mv || d.mv > 0 && (q.fixed.is_some() || q.aegis.is_some())) { continue }
             if r.exile > 0 && q.gy.len() as i32 <= r.exile || r.land && (q.hand.len() as i32 <= d.r.discard_cost || !q.hand.iter().any(|&h| self.def(h).types & LAND != 0)) { continue }
+            // --- named
+            if r.sac.as_ref().is_some_and(|f| self.many(p, f, m.id).is_empty()) { continue }
             out.push(Way { by: m.id, rule: Some(r) });
         }
         // what costs nothing special first, life last
@@ -1292,6 +1298,8 @@ impl Game {
             say!(self, "    {} pays {n} life", self.name(p));
             self.lose_life(p, n);
         }
+        // --- named
+        if let Some(f) = &r.sac { let v = self.view_from(card, p, From::Hand(0)); self.sac_many(p, f, v, 1) }
         if r.exile > 0 { self.exile_from_gy(p, &FNum { f: Filter::default(), n: Num::Lit(r.exile) }, r.exile as usize, card) }
     }
     /// Harmonize: the creature that is tapped, and how much less the spell costs. `g`: its generic mana.
@@ -2300,7 +2308,7 @@ impl Game {
         self.lone_targets(q, card, x).is_none_or(|t| !t.is_empty())
     }
     /// Teferi's Protection, Silence and the like: too good to be cast only for a trigger.
-    fn too_good(&self, card: CardId) -> bool { let r = &self.def(card).r; r.guard || r.spell.iter().any(|f| matches!(f, Fx::Forbid { .. })) }
+    fn too_good(&self, card: CardId) -> bool { let r = &self.def(card).r; r.guard || r.spell.iter().any(|f| matches!(f, Fx::Forbid { .. } | Fx::Chant)) }
     /// This card has nothing to counter a spell with.
     pub(super) fn only_casts(&self, card: CardId) -> bool { let r = &self.def(card).r; r.snatch.is_none() && !r.spell.iter().any(|f| matches!(f, Fx::Counter { .. })) }
     /// The pilot's answer to p's spell by such a trigger. True: the spell is gone from the stack.
@@ -2614,6 +2622,7 @@ impl Game {
                 let (card, x) = (c.it.card, c.n);
                 if self.def(card).types & PERMANENT == 0 { return self.copy_spell(me, card, x) }
                 if self.bf.iter().filter(|m| m.ctrl == me).count() >= 150 { return }
+                if self.any.named && !self.named.several && self.copies_more(me) > 0 { return self.spell_copies(me, card, x, 1) }
                 say!(self, "    {} copies {}: a token", self.name(me), self.def(card).name);
                 self.token_copy = Some(None);
                 self.enter(card, me, me, x, false, false, None);
@@ -2795,6 +2804,8 @@ impl Game {
         if self.bf[i].blank { return true }
         let card = self.bf[i].card;
         let Some(f) = &self.def(card).r.ward_sac else { return true };
+        // --- named
+        if self.def(card).r.ward_sacs > 1 { return self.pays_ward_sacs(card, by, f, self.def(card).r.ward_sacs as usize) }
         let of = self.victims(by, f);
         let Some(&first) = of.first() else { say!(self, "    {} has nothing to sacrifice for the ward of {}", self.name(by), self.def(card).name); return false };
         let at = self.choose_perm(by, "Ward: sacrifice which #?", Some(card), true, |g| of.iter().filter_map(|&x| g.idx(x)).collect(), |g| g.idx(first));
@@ -2999,6 +3010,8 @@ impl Game {
     }
     /// A creature cast for its blitz cost isn't there any more next turn, when it could have been cast to stay.
     pub(crate) fn blitz_regret(&self, p: u8, a: Action) -> f32 {
+        // --- named (its own blitz cost)
+        if let Action::Cast(f, 1) = a { return self.from_card(p, f).filter(|&c| self.def(c).r.other.as_ref().is_some_and(|k| k.blitz)).map_or(0.0, |c| { let d = self.def(c); 0.5 * d.p as f32 + 0.2 * d.t as f32 + 0.5 * d.engine.max(0.0) }) }
         let Action::Cast(f, OFFERED) = a else { return 0.0 };
         self.from_card(p, f).filter(|&c| self.offer_for(p, c, f).is_some_and(|o| self.def(o.0).r.offer.as_ref().is_some_and(|x| x.blitz))).map_or(0.0, |c| { let d = self.def(c); 0.5 * d.p as f32 + 0.2 * d.t as f32 + 0.5 * d.engine.max(0.0) })
     }
