@@ -249,10 +249,10 @@ python3 tools/forge_decks.py --forge ../forge --out DIR    # the precons as deck
 python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
-Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 81% of the nonbasic cards of the
-median deck work (61% before the building blocks of `src/blocks.rs`), 15 of its cards are left to map, and the commander is ready in 101 of the 183 (34
-before). With the commander ready and at most ten cards left there are 34 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 60% work.
-Another 2.6% of the printed cards work but for a line (60.8% whole); counted by how much they are played 1.2% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, 81.9% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
+Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 83% of the nonbasic cards of the
+median deck work (61% before the building blocks of `src/blocks.rs`), 14 of its cards are left to map, and the commander is ready in 104 of the 183 (34
+before). With the commander ready and at most ten cards left there are 39 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 62% work.
+Another 2.4% of the printed cards work but for a line (63.5% whole); counted by how much they are played 1.1% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, 84.0% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
 here that the entry says what the card does and the engine does it, not that the pilot makes good use of it: it sees no use in milling opponents, for one (Maddening Cacophony).
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
 (some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what
@@ -357,12 +357,12 @@ The library is about 1.4 MB compressed and is loaded only when somebody adds a d
 | Forge's 183 Commander precons | decks |
 |---|---|
 | no card missing: the twelve on the page | 12 |
-| the commander works, at most ten cards missing: they get a win rate whatever takes their place (Token Triumph 3, First Flight 4, Elven Empire 5, Land's Wrath 5⅓ and others) | 22 |
-| the commander works, 11 to 15 missing: a win rate with stand-ins, none if they are left blank | 32 |
-| the commander works, more than 15 missing | 36 |
-| the commander doesn't work (one of them lacks only a line) | 81 |
+| the commander works, at most ten cards missing: they get a win rate whatever takes their place (Token Triumph 3, First Flight 4, Land's Wrath 4⅓, Elven Empire 5 and others) | 27 |
+| the commander works, 11 to 15 missing: a win rate with stand-ins, none if they are left blank | 41 |
+| the commander works, more than 15 missing | 24 |
+| the commander doesn't work | 79 |
 
-(A card without a line is a third of a missing one here. In all 183 there are 141 of them; as missing cards the counts would be 22, 30, 37 and 82.) The median precon has 15 cards missing. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
+(A card without a line is a third of a missing one here. In all 183 there are 132 of them; as missing cards the counts would be 27, 39, 26 and 79.) The median precon has 14 cards missing. Before the building blocks of `src/blocks.rs` and `src/bloom.rs` the four from Bloomburrow had 18 to 35 blanks each, their commanders among them.
 Two-card combos of an added deck are only asked about (those that this page's own decks are judged by, and pairs from [Commander Spellbook](https://commanderspellbook.com)), never counted.
 Forge's data and what is made from it are under GPL-3.0, like this repository; the page links to the licence.
 

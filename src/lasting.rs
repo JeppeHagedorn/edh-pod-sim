@@ -14,6 +14,11 @@ pub struct Rule {
     pub(super) made: u32,
 }
 
+impl Perm {
+    /// The triggers that it has been given: their entries, and whether they stay.
+    pub(crate) fn gifts(&self) -> &[(CardId, bool)] { self.given.as_ref().map_or(&[], |v| &v[..]) }
+}
+
 impl Game {
     /// Every emblem and every rule: whose, its entry, the permanent it came from.
     pub(super) fn rulings(&self) -> Vec<(u8, CardId, u32)> {
@@ -37,7 +42,7 @@ impl Game {
                 let card = self.db.index[name];
                 for id in self.sel_perms(None, to, c) {
                     let Some(i) = self.idx(id) else { continue };
-                    self.bf[i].given.push((card, *ever));
+                    self.bf[i].given.get_or_insert_default().push((card, *ever));
                     say!(self, "    {} has another ability", self.def(self.bf[i].card).name);
                 }
             }
@@ -49,7 +54,7 @@ impl Game {
                     if g.swarms(me, card) { break }
                     // (its own colours stay: "in addition to its other colors")
                     let shape = blocks::Shape { colors: shape.colors.map(|k| k | g.def(card).colors), ..shape.clone() };
-                    (g.garb, g.token_copy) = (Some((shape, *common || plain)), Some(*until));
+                    (g.garb, g.token_copy) = (Some(Box::new((shape, *common || plain))), Some(*until));
                     g.enter(card, me, me, 0, *tapped, *haste, None);
                     g.garb = None;
                 };

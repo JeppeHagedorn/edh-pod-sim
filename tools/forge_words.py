@@ -11,6 +11,8 @@ class Words:
     def proofread(self):
         # (after its own abilities, before the entry is put together)
         if self.preparing: self.prepares(self.preparing)
+        # (the engine has one number for whether it was bought back and for what else is chosen as it is cast)
+        if self.e.get("buyback") and set(self.e) & {"sac_cost", "price", "sac_x", "life_x", "or_modes", "pick_one", "spree", "alt", "other", "modes"}: raise Refuse("keyword Buyback", "with another price")
         super().proofread()
     def k_Warp(self, a, l):
         c = self.mana_cost(a[0], l)

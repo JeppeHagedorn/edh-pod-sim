@@ -264,7 +264,7 @@ impl Game {
     pub(super) fn look_at_states(&mut self, done: &mut Vec<(u32, CardId, u8)>) -> bool {
         let bit = 1u128 << Ev::State as u32;
         let n = self.queue.len();
-        for (i, own) in (0..self.bf.len()).flat_map(|i| std::iter::once((i, None)).chain(self.bf[i].given.iter().map(move |g| (i, Some(g.0))))).collect::<Vec<_>>() {
+        for (i, own) in (0..self.bf.len()).flat_map(|i| std::iter::once((i, None)).chain(self.bf[i].gifts().iter().map(move |g| (i, Some(g.0))))).collect::<Vec<_>>() {
             let (id, p) = (self.bf[i].id, self.bf[i].ctrl);
             let card = own.unwrap_or(self.bf[i].card);
             if self.hot(card).trig_mask & bit == 0 || self.bf[i].blank { continue }
@@ -276,6 +276,10 @@ impl Game {
             }
         }
         self.queue.len() > n
+    }
+    /// `state_based`: the other legend of i's name, without those that don't count.
+    pub(super) fn twin_of(&self, i: usize, twin: &dyn Fn(usize) -> bool, rank: &dyn Fn(&Perm) -> u8) -> Option<usize> {
+        (i + 1..self.bf.len()).filter(|&j| twin(j) && !self.no_legend_rule(j)).max_by_key(|&j| rank(&self.bf[j]))
     }
     pub(super) fn no_legend_rule(&self, i: usize) -> bool { self.bf.iter().any(|m| m.ctrl == self.bf[i].ctrl && !m.blank && self.def(m.card).r.many.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id))) }
     pub(super) fn cond_events(&self, k: &Cond, c: &Ctx) -> bool {

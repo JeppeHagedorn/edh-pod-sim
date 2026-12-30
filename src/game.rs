@@ -209,7 +209,7 @@ pub struct Perm {
     pub pairs: i32,
     pub also: Option<CardId>,
     // --- lasting (triggers from elsewhere, as cards of their own; for good)
-    pub given: Vec<(CardId, bool)>,
+    pub given: Option<Box<Vec<(CardId, bool)>>>,
     /// (permits) it is prepared
     pub ready: bool,
     /// what happens to it at the next end step
@@ -1196,7 +1196,7 @@ pub struct Game {
     /// damage as it was dealt, until everything that comes at once has been
     blows: Vec<events::Blow>,
     /// what the token copy that enters now is besides, and whether it isn't legendary
-    garb: Option<(blocks::Shape, bool)>,
+    garb: Option<Box<(blocks::Shape, bool)>>,
     /// the copy that is cast now has been paid for
     prepaid: bool,
     shunning: Vec<u32>,
@@ -3478,7 +3478,7 @@ impl Game {
             // --- borg
             borg, stolen: false, linked: 0, kept: vec![], tprot: 0, tsafe: 0, brief: 0, robot: false,
             // --- satya
-            ransom: false, stays: false, also: None, given: vec![], ready: def.r.prepared, goaded: 0, owed: vec![], unearthed: false,
+            ransom: false, stays: false, also: None, given: None, ready: def.r.prepared, goaded: 0, owed: vec![], unearthed: false,
             // --- gornog
             csub: None, csub_after: None, ckw: 0, exerted: false, blocked: false,
             // --- hermes
@@ -4102,7 +4102,8 @@ impl Game {
         // --- satya
         for i in 0..self.bf.len() {
             // --- lasting (and what was given to it)
-            for card in self.bf[i].also.into_iter().chain((0..self.bf[i].given.len()).map(|k| self.bf[i].given[k].0).collect::<Vec<_>>()) {
+            if self.bf[i].also.is_none() && self.bf[i].given.is_none() { continue }
+            for card in self.bf[i].also.into_iter().chain(self.bf[i].gifts().iter().map(|g| g.0).collect::<Vec<_>>()) {
             let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
             if self.def(card).trig_mask & bit == 0 || (own && id != it.id) || self.bf[i].blank || ev == Ev::Main2 && ctrl != that { continue }
             let src = View { card, ..self.view(i) };
@@ -4277,7 +4278,8 @@ impl Game {
             if self.hot(m.card).legendary && !(self.any.events && self.no_legend_rule(i)) && !(self.any.ivy && self.pl[m.ctrl as usize].many_legends) && (!m.common || m.ring.is_some()) && m.skin.is_none() && !m.myriad && !m.robot && !self.renamed(m) {
                 // first a token that goes away at the end of turn, then another copy, then the older one
                 let rank = |m: &Perm| 2 * m.until.is_some() as u8 + (m.copy || m.stays) as u8;
-                let later = (i + 1..self.bf.len()).filter(|&j| { let o = &self.bf[j]; (o.card == m.card || self.any.ivy && self.same_name(o.card, m.card)) && o.ctrl == m.ctrl && (!o.common || o.ring.is_some()) && o.skin.is_none() && !o.myriad && !o.robot && !self.renamed(o) && !(self.any.events && self.no_legend_rule(j)) }).max_by_key(|&j| rank(&self.bf[j]));
+                let twin = |j: usize| { let o = &self.bf[j]; (o.card == m.card || self.any.ivy && self.same_name(o.card, m.card)) && o.ctrl == m.ctrl && (!o.common || o.ring.is_some()) && o.skin.is_none() && !o.myriad && !o.robot && !self.renamed(o) };
+                let later = if self.any.events { self.twin_of(i, &twin, &rank) } else { (i + 1..self.bf.len()).filter(|&j| twin(j)).max_by_key(|&j| rank(&self.bf[j])) };
                 let Some(j) = later else { continue };
                 let goes = if rank(&self.bf[j]) > rank(m) { j } else { i };
                 let kept = self.choose_perm(m.ctrl, "Two legends of the same name: which one stays?", Some(m.card), false, |_| vec![i, j], |_| Some(i + j - goes)).unwrap();
@@ -7669,7 +7671,7 @@ impl Game {
             (m.rebound, m.spoiled) = (None, false);
             m.shield = 0;
             // --- lasting
-            m.given.retain(|g| g.1);
+            if let Some(v) = &mut m.given { v.retain(|g| g.1); if v.is_empty() { m.given = None } }
             // (a merged permanent has no `orig` of its own: what its number stands for may be more than the database has)
             if !m.stays && !m.turned { if let Some(o) = m.orig.filter(|&o| self.db.cards.get(o as usize).is_none_or(|c| c.back != Some(m.card))) { (m.card, m.orig) = (o, None) } }
             // --- xyris and ivy
