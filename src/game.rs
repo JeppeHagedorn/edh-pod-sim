@@ -3067,7 +3067,7 @@ impl Game {
             }
         }
         // --- gornog
-        if let (1, Some(k)) = (x, &d.r.other) { g += k.cost.g as i32 - d.cost.g as i32; cost.c = k.cost.c }
+        if let (1, Some(k)) = (x, &d.r.other) { g += k.cost.g as i32 - d.cost.g as i32; (cost.c, cost.h) = (k.cost.c, k.cost.h) }
         // --- axonil
         if x != 1 { g += d.r.surcharge }
         for (k, m) in d.r.spree.iter().enumerate() {

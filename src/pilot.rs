@@ -3304,7 +3304,7 @@ impl Game {
         if q.moon || q.gild { return best(all(&|i| self.side(i) != p), &|i| theirs(i) * (self.perm_value(i) - if q.moon { 2.0 } else { 1.0 })) }
         if q.pariah {
             // on something that survives it, or that someone else loses
-            return best(all(&|i| self.side(i) != p || self.bf[i].kw & (INDESTRUCTIBLE | PRO_CREATURES) != 0), &|i| if self.side(i) == p { 9.0 } else { theirs(i) * self.creature_value(i) + 0.3 * self.bf[i].t as f32 + if self.bf[i].kw & INDESTRUCTIBLE != 0 { 9.0 } else { 0.0 } });
+            return best(all(&|i| self.side(i) != p || q.mine || self.bf[i].kw & (INDESTRUCTIBLE | PRO_CREATURES) != 0), &|i| if self.side(i) == p { if self.bf[i].kw & (INDESTRUCTIBLE | PRO_CREATURES) != 0 { 9.0 } else { 0.1 * self.bf[i].t as f32 } } else { theirs(i) * self.creature_value(i) + 0.3 * self.bf[i].t as f32 + if self.bf[i].kw & INDESTRUCTIBLE != 0 { 9.0 } else { 0.0 } });
         }
         if let Some(b) = q.base.filter(|_| q.blank) {
             let b = b[0] as f32 + 0.4 * b[1] as f32 + if q.kw.0 & INDESTRUCTIBLE != 0 { 2.0 } else { 0.0 };

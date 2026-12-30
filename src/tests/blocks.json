@@ -1950,6 +1950,25 @@
    "toughness": "2",
    "text": "When this creature enters, earthbend 2. (Target land you control becomes a 0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)\nWhenever you put one or more +1/+1 counters on a creature, you may gain that much life. Do this only once each turn."
   },
+  "Flame Channeler": {
+   "cost": "{1}{R}",
+   "type": "Creature — Human Wizard",
+   "power": "2",
+   "toughness": "2",
+   "text": "When a spell you control deals damage, transform Flame Channeler."
+  },
+  "With Great Power . . .": {
+   "cost": "{3}{W}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature you control\nEnchanted creature gets +2/+2 for each Aura and Equipment attached to it.\nAll damage that would be dealt to you is dealt to enchanted creature instead."
+  },
+  "Pinnacle Emissary": {
+   "cost": "{1}{U}{R}",
+   "type": "Artifact Creature — Robot",
+   "power": "3",
+   "toughness": "3",
+   "text": "Whenever you cast an artifact spell, create a 1/1 colorless Drone artifact creature token with flying and \"This token can block only creatures with flying.\"\nWarp {U/R} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)"
+  },
   "Thalia, Guardian of Thraben": {
    "cost": "{1}{W}",
    "type": "Legendary Creature — Human Soldier",
@@ -2628,6 +2647,52 @@
    "pt": [
     2,
     2
+   ]
+  },
+  "Embodiment of Flame": {
+   "type": "Creature — Elemental Wizard",
+   "pt": [
+    3,
+    3
+   ],
+   "cost": "{2}",
+   "trig": [
+    {
+     "on": "deals",
+     "f": "instant you | sorcery you",
+     "do": [
+      {
+       "do": "charge"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "charge": 1,
+     "cost": "{1}",
+     "do": [
+      {
+       "do": "impulse",
+       "until": "eot"
+      }
+     ]
+    }
+   ],
+   "colors": "R"
+  },
+  "Drone 1/1": {
+   "type": "Artifact Creature — Drone",
+   "pt": [
+    1,
+    1
+   ],
+   "kw": "flying",
+   "evade": [
+    [
+     "creature nonflying",
+     "creature this"
+    ]
    ]
   },
   "Gift of Undying Malice": {
@@ -9694,6 +9759,50 @@
    ],
    "play": "does what it may do once each turn the first time"
   },
+  "Flame Channeler": {
+   "trig": [
+    {
+     "on": "deals",
+     "f": "instant you | sorcery you",
+     "do": [
+      {
+       "do": "turn_into",
+       "name": "Embodiment of Flame"
+      }
+     ]
+    }
+   ]
+  },
+  "With Great Power . . .": {
+   "equip": {
+    "cost": "",
+    "aura": "creature you",
+    "pariah": true,
+    "p": "2 * #Aura worn:{bearer} | Equipment worn:{bearer}",
+    "t": "2 * #Aura worn:{bearer} | Equipment worn:{bearer}",
+    "helps": true,
+    "mine": true
+   }
+  },
+  "Pinnacle Emissary": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "artifact you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Drone 1/1"
+      }
+     ]
+    }
+   ],
+   "other": {
+    "name": "warp",
+    "cost": "{U/R}",
+    "warp": true
+   }
+  },
   "Thalia, Guardian of Thraben": {
    "dues": [
     {
@@ -10461,6 +10570,9 @@
    "Godo, Bandit Warlord": 1,
    "Ajani Unrelenting": 1,
    "Earth Kingdom General": 1,
+   "Flame Channeler": 1,
+   "With Great Power . . .": 1,
+   "Pinnacle Emissary": 1,
    "Thalia, Guardian of Thraben": 1,
    "Aura of Silence": 1,
    "Defense Grid": 1,

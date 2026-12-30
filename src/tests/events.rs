@@ -343,6 +343,28 @@ fn small_things() {
     t.enters(0, "Earth Kingdom General");
     assert_eq!(t.0.pl[0].life - life, 4);
 }
+/// What a spell deals isn't what a creature deals; an Aura that takes the damage, on one's own creature; a hybrid price.
+#[test]
+fn spells_that_deal_damage() {
+    let mut t = B::new();
+    let f = t.put(0, "Flame Channeler");
+    t.hit(&[(f, 1)]);
+    assert_eq!(t.at(f).card, t.c("Flame Channeler"));
+    t.0.phase = Phase::Main2;
+    t.put(1, "Craw Wurm");
+    t.lands(0, "Mountain", 1);
+    t.cast("Shock", 0);
+    assert_eq!(t.at(f).card, t.c("Embodiment of Flame"));
+    let mut t = B::new();
+    let b = t.put(0, "Grizzly Bears");
+    t.lands(0, "Plains", 4);
+    t.cast("With Great Power . . .", 0);
+    assert_eq!(t.pt(b), (4, 4));
+    let mut t = B::new();
+    t.lands(0, "Mountain", 1);
+    t.cast("Pinnacle Emissary", 1);
+    assert_eq!(t.n(0, "Pinnacle Emissary"), 1);
+}
 /// Spells that cost more: for opponents, for whoever's turn it isn't; and on one's own turn only.
 #[test]
 fn dearer_spells() {

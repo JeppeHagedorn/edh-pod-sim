@@ -155,6 +155,9 @@ class Card:
             m = re.match(r"([A-Za-z]+):(.*)$", l)
             if not m: raise Refuse("script", l)
             k, v = m[1], m[2]
+            # (what deals damage as a spell is an instant or a sorcery)
+            if "Spell" in v and re.search(r"\bDamage(Done|DealtOnce|DoneOnce)\b", v):
+                v = re.sub(r"(ValidSource\$ )([^|]*)", lambda x: x[1] + ",".join(y for z in x[2].strip().split(",") for y in ([re.sub(r"^Spell\b", w, z) for w in ("Instant", "Sorcery")] if re.match(r"Spell\b", z) else [z])) + (" " if x[2].endswith(" ") else ""), v)
             if k == "SVar":
                 n, _, x = v.partition(":")
                 self.svars[n] = x
