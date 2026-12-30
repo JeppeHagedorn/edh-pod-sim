@@ -1088,3 +1088,156 @@ fn a_worn_planeswalker_is_safe() {
     t.0.bf[i].attached = k;
     assert_eq!(t.0.attack_targets(perm(&t, e)).len(), n - 1);
 }
+// ---- what a review found
+/// Both test decks at one table, so that the cards of both halves meet.
+fn mixed() -> T {
+    static D: OnceLock<Db> = OnceLock::new();
+    let f = |s: &str| (s.to_string(), std::fs::read_to_string(format!("src/tests/{s}.json")).unwrap());
+    let db = D.get_or_init(|| Db::load_with(".", &["sai".into(), "ghalta".into()], vec![f("names"), f("named")]).unwrap());
+    let k = |s: &str| db.decks.iter().position(|d| d.slug == s).unwrap();
+    let mut t = T(Game::new(db, set(), &[k("names"), k("named"), k("sai"), k("ghalta")], 7));
+    t.0.turn = 5;
+    t.0.pl[0].land_drops = 1;
+    for q in &mut t.0.pl { q.hand.clear(); q.cmd_zone = false }
+    t.0.log = Some(vec![]);
+    t
+}
+#[test]
+fn a_printed_mountain_under_the_moon() {
+    let mut t = mixed();
+    let of: Vec<u32> = ["Stomping Ground", "Everywhere", "Command Tower", "Mountain", "Forest"].map(|n| on(&mut t, 0, n)).to_vec();
+    let m = on(&mut t, 1, "Blood Moon");
+    t.0.refresh();
+    assert_eq!(of.iter().map(|&x| t.0.hues_from(0, x)).collect::<Vec<_>>(), [Some(8), Some(8), Some(8), Some(8), Some(16)]);
+    // and what enters now has no counters (it has lost that ability)
+    let d = enters(&mut t, 0, "Dark Depths");
+    assert_eq!((perm(&t, d).charge, t.0.hues_from(0, d)), (0, Some(8)));
+    kill(&mut t, m);
+    assert!(t.0.idx(d).is_none() && there(&t, 0, "Marit Lage") == 1 && t.0.hues_from(0, of[0]) == Some(8 | 16), "{}", log(&t));
+}
+#[test]
+fn an_x_counts_for_the_winnower() {
+    let mut t = mixed();
+    on(&mut t, 1, "Void Winnower");
+    t.0.active = 0;
+    // {X}{G}{G}: odd with X = 1; {X}{U}: even with X = 1
+    assert!(can(&mut t, 0, "Open the Way", 1) && !can(&mut t, 0, "Open the Way", 2));
+    assert!(can(&mut t, 0, "March of Swirling Mist", 2) && !can(&mut t, 0, "March of Swirling Mist", 1));
+    // (further targets are no part of the mana value)
+    on(&mut t, 0, "Llanowar Elves");
+    let v = |x| t.0.spell_view(id(&t, "Twinflame"), 0, x, true).mv;
+    assert_eq!((v(0), v(1), v(2)), (2, 2, 2));
+    let c = id(&t, "Comet Storm");
+    assert_eq!(t.0.spell_view(c, 0, 3, true).mv, t.0.def(c).mv + 3);
+}
+#[test]
+fn nobody_wins_against_an_angel() {
+    let mut t = mixed();
+    let a = on(&mut t, 0, "Platinum Angel");
+    on(&mut t, 1, "Felidar Sovereign");
+    t.0.pl[1].life = 60;
+    upkeep(&mut t, 1);
+    assert!(!t.0.over && t.0.pl.iter().all(|q| q.alive) && [t.life(0), t.life(2), t.life(3)] == [40; 3], "{}", log(&t));
+    assert!(said(&t, "can't win the game"));
+    kill(&mut t, a);
+    upkeep(&mut t, 1);
+    assert!(t.0.over);
+}
+#[test]
+fn what_has_no_equip_ability() {
+    let mut t = mixed();
+    let k = on(&mut t, 0, "Krenko, Mob Boss");
+    on(&mut t, 0, "Forge Anew");
+    let (a, b, g) = (on(&mut t, 0, "The Aetherspark"), on(&mut t, 0, "Bloodthirsty Blade"), on(&mut t, 0, "Conqueror's Flail"));
+    t.0.active = 0;
+    t.0.pl[0].pool = [99; 6];
+    assert!(!t.0.legal(0, Action::Equip(a, k)) && !t.0.legal(0, Action::Equip(b, k)) && t.0.legal(0, Action::Equip(g, k)));
+}
+#[test]
+fn an_illusion_is_equipped() {
+    let mut t = mixed();
+    on(&mut t, 1, "Krenko, Mob Boss");
+    let g = on(&mut t, 0, "Lightning Greaves");
+    let i = enters(&mut t, 0, "Phantasmal Image");
+    let e = on(&mut t, 0, "Llanowar Elves");
+    t.0.active = 0;
+    t.0.act(0, Action::Equip(g, i));
+    t.0.settle();
+    assert!(t.0.idx(i).is_none() && in_gy(&t, 0, "Phantasmal Image") == 1 && perm(&t, g).attached == 0, "{}", log(&t));
+    t.0.act(0, Action::Equip(g, e));
+    assert_eq!(perm(&t, g).attached, e);
+}
+#[test]
+fn an_illusion_is_enchanted() {
+    let mut t = mixed();
+    on(&mut t, 1, "Krenko, Mob Boss");
+    let i = enters(&mut t, 0, "Phantasmal Image");
+    lands(&mut t, 0, "Plains", 1);
+    // (the only creature that could wear it)
+    let k = t.0.bf.iter().find(|m| m.ctrl == 1 && m.types & CREATURE != 0).unwrap().id;
+    kill(&mut t, k);
+    t.0.attach_next(i);
+    cast(&mut t, 0, "Pariah", 0);
+    assert!(t.0.idx(i).is_none() && said(&t, "became a target") && in_gy(&t, 0, "Pariah") == 1, "{}", log(&t));
+}
+#[test]
+fn omniscience_and_what_is_paid_besides() {
+    let mut t = mixed();
+    on(&mut t, 0, "Omniscience");
+    for n in ["Krenko, Mob Boss", "Llanowar Elves"] { on(&mut t, 0, n); }
+    let c = |t: &T, n: &str, x: i32| { let c = t.0.spell_cost(0, id(t, n), From::Hand(0), x); (c.g, c.c[0], c.c[3]) };
+    assert_eq!((c(&t, "Twinflame", 0), c(&t, "Twinflame", 1), c(&t, "Twinflame", 2)), ((0, 0, 0), (2, 0, 1), (4, 0, 2)));
+    assert_eq!((c(&t, "Call the Coppercoats", 0), c(&t, "Call the Coppercoats", 1)), ((0, 0, 0), (1, 1, 0)));
+    assert_eq!((c(&t, "Comet Storm", 0), c(&t, "Comet Storm", 1).2), ((0, 0, 0), 2));
+}
+#[test]
+fn four_cards_of_another_library() {
+    let mut t = mixed();
+    on(&mut t, 1, "Aven Mindcensor");
+    for q in 1..4 { t.0.pl[q].library.clear(); on_top(&mut t, q as u8, "Sol Ring"); for _ in 0..5 { on_top(&mut t, q as u8, "Forest") } }
+    lands(&mut t, 0, "Swamp", 3);
+    cast(&mut t, 0, "Praetor's Grasp", 0);
+    let e: Vec<CardId> = t.0.pl[0].exile.iter().map(|e| e.card).collect();
+    assert_eq!(e, [id(&t, "Forest")], "{}", log(&t));
+}
+#[test]
+fn one_world_at_a_time() {
+    let mut t = mixed();
+    on(&mut t, 0, "Concordant Crossroads");
+    enters(&mut t, 1, "Concordant Crossroads");
+    assert_eq!((there(&t, 0, "Concordant Crossroads"), there(&t, 1, "Concordant Crossroads"), in_gy(&t, 0, "Concordant Crossroads")), (0, 1, 1));
+}
+#[test]
+fn modes_of_a_season_in_words() {
+    let mut t = mixed();
+    on(&mut t, 0, "Llanowar Elves");
+    for n in ["Season of Gathering", "Season of Weaving"] { cast(&mut t, 0, n, 0); }
+    println!("{}", log(&t));
+    assert!(said(&t, "times: a +1/+1 counter") && said(&t, "a token copy"), "{}", log(&t));
+}
+#[test]
+fn nezahal_steps_out_only_in_answer() {
+    let mut t = mixed();
+    let n = on(&mut t, 0, "Nezahal, Primal Tide");
+    for _ in 0..5 { hold(&mut t, 0, "Forest"); }
+    t.0.pl[0].land_drops = 0;
+    t.0.active = 0;
+    t.0.finish_turn();
+    assert!(t.0.idx(n).is_some() && !said(&t, "activate Nezahal"), "{}", log(&t));
+    t.0.phase = Phase::Main1;
+    cast(&mut t, 1, "Swords to Plowshares", 0);
+    assert!(t.0.idx(n).is_none() && t.0.pl[0].hand.len() == 3, "{}", log(&t));
+    end(&mut t, 1);
+    assert!(there(&t, 0, "Nezahal, Primal Tide") == 1, "{}", log(&t));
+}
+#[test]
+fn a_shepherds_elves_grow_for_an_attack() {
+    let mut t = mixed();
+    let s = on(&mut t, 0, "Allosaurus Shepherd");
+    for _ in 0..5 { on(&mut t, 0, "Llanowar Elves"); }
+    lands(&mut t, 0, "Forest", 6);
+    t.0.active = 0;
+    t.0.finish_turn();
+    assert!(said(&t, "activate Allosaurus Shepherd"), "{}", log(&t));
+    let _ = s;
+}

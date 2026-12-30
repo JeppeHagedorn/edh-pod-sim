@@ -259,6 +259,7 @@ Cards mapped by name, one after the other (`src/named.rs`):
 "apes": "creature you"                                       it has their activated abilities; `mana_too`: and the best plain mana ability
 "prot_all": ["creature you", "BR"]                           protection from these colours; on Equipment "prot": "BR"
 "less_also": [{"f": "blue", "n": 1}]                         a second reduction beside `less`
+"equip": {"cost": "{99}"}                                    an Equipment without an equip ability: it is attached in other ways only
 "echo_acts": ["any", "{2}"]                                  activated abilities of what matches are copied, for this cost if there is one
 "soulbond": true, {"f": "creature paired", ...}              it can be paired; "paired" is it and that one, as long as those two are
 "other": {"name": "blitz", "cost": "{1}{R}", "blitz": true}  another cost: haste, sacrificed at the end, and a card when it dies

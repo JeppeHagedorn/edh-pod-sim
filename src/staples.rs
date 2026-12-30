@@ -42,8 +42,9 @@ impl Game {
         if on { ARTIFACT | CREATURE | ENCHANTMENT } else { 0 }
     }
     /// An opponent keeps p from casting this card. `from`: None is from hand.
-    pub(super) fn banned(&self, p: u8, card: CardId, from: Option<Place>) -> bool {
-        let fits = |f: &Filter, q: u8| f.0.is_empty() || self.fits(f, &self.card_view(card, p), q, 0);
+    /// `x`: as a spell with this X (its mana value counts it, 202.3e).
+    pub(crate) fn banned(&self, p: u8, card: CardId, from: Option<Place>, x: i32) -> bool {
+        let fits = |f: &Filter, q: u8| f.0.is_empty() || self.fits(f, &self.spell_view(card, p, x, false), q, 0);
         self.forbidden.iter().any(|&(q, f)| q != p && fits(f, q))
             // --- named
             || from.is_some() && self.named.barred.iter().any(|&q| q != p)
@@ -74,7 +75,8 @@ impl Game {
     pub(super) fn soil(&self, i: usize) -> u8 {
         let m = &self.bf[i];
         if m.moon { return 0 }
-        let (mut k, own) = (0, self.def(m.card).subs);
+        // (a Mountain by Blood Moon has lost its own mana ability and has the one of the type, 305.7: a printed Mountain as well)
+        let (mut k, own) = (0, if m.blank && self.any.named && self.reddened(i, m.types) { 0 } else { self.def(m.card).subs });
         if self.any.soils {
             for (c, s) in [self.db.plains, self.db.island, self.db.swamp, self.db.mountain, self.db.forest].into_iter().enumerate() { if m.subs & s != 0 && own & s == 0 { k |= 1 << c } }
         }
@@ -771,7 +773,7 @@ impl Game {
     pub(super) fn no_more(&self, p: u8) -> bool { self.pl[p as usize].drawn >= 1 && self.bf.iter().any(|m| m.ctrl != p && !m.blank && self.def(m.card).r.draw_cap) }
     /// p would draw from an empty library, and wins instead (Laboratory Maniac).
     pub(super) fn wins_by_drawing(&mut self, p: u8) {
-        if self.any.gifts && self.has(p, |r| r.mercy) || self.opps(p).into_iter().any(|q| self.rare(CANT_LOSE).any(|m| m.ctrl == q)) { say!(self, "    {} can't win the game", self.name(p)); return }
+        if self.cant_win(p) { say!(self, "    {} can't win the game", self.name(p)); return }
         say!(self, "    {} draws from an empty library and wins the game", self.name(p));
         for q in self.opps(p) { self.pl[q as usize].beaten = true }
     }

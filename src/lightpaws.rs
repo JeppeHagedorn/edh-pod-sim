@@ -136,14 +136,16 @@ impl Game {
             if theirs != 0 { for q in 0..self.pl.len() { if q as u8 != self.bf[i].ctrl { self.pl[q].law |= theirs } } }
         }
     }
-    pub fn may_cast(&self, p: u8, card: CardId, from: Option<Place>) -> bool {
+    pub fn may_cast(&self, p: u8, card: CardId, from: Option<Place>) -> bool { self.may_cast_for(p, card, from, 0) }
+    /// The same with this X.
+    pub(crate) fn may_cast_for(&self, p: u8, card: CardId, from: Option<Place>, x: i32) -> bool {
         let (l, q, creature) = (self.law, &self.pl[p as usize], self.def(card).types & CREATURE != 0);
         !(l & ONE_SPELL != 0 && q.cast_all > 0 || l & ONE_NONCREATURE != 0 && !creature && q.cast_non > 0
             || l & CAGED != 0 && matches!(from, Some(Place::Graveyard | Place::Library)) || l & JAILED != 0 && !creature && matches!(from, Some(Place::Graveyard | Place::Exile))
             // --- vren
             || q.hushed != 0 && !creature
             // --- staples
-            || self.any.staples && self.banned(p, card, from) || q.sealed)
+            || self.any.staples && self.banned(p, card, from, x) || q.sealed)
     }
     /// A card that an effect would cast for free but can't: it stays where it was.
     pub(super) fn not_cast(&mut self, p: u8, card: CardId, owner: u8, after: After, from: Option<Place>) {
@@ -201,13 +203,13 @@ impl Game {
         if self.any.past && self.law & NO_GRAVEYARD == 0 { self.buried(owner, card) }
     }
     /// The part of the library that p may search (Aven Mindcensor: the top four).
-    pub(super) fn search_from(&self, p: u8) -> usize {
-        let q = &self.pl[p as usize];
-        if q.law & OPP_TOP_FOUR != 0 { q.library.len().saturating_sub(4) } else { 0 }
-    }
+    pub(super) fn search_from(&self, p: u8) -> usize { self.search_in(p, p) }
+    /// The part of q's library that p may search.
+    pub(super) fn search_in(&self, p: u8, q: u8) -> usize { if self.pl[p as usize].law & OPP_TOP_FOUR != 0 { self.pl[q as usize].library.len().saturating_sub(4) } else { 0 } }
     /// A pilot's trial doesn't know which four these are.
-    pub(super) fn before_search(&mut self, p: u8) {
-        if self.hidden && self.pl[p as usize].law & OPP_TOP_FOUR != 0 && !self.top_known(p) { self.shuffle_library(p) }
+    pub(super) fn before_search(&mut self, p: u8) { self.before_search_in(p, p) }
+    pub(super) fn before_search_in(&mut self, p: u8, q: u8) {
+        if self.hidden && self.pl[p as usize].law & OPP_TOP_FOUR != 0 && !self.top_known(q) { self.shuffle_library(q) }
     }
     pub(crate) fn law_stops(&self, p: u8, c: &Combo) -> bool {
         let s = c.stopped_by.0;

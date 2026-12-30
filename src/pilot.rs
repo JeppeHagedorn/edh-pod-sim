@@ -1384,7 +1384,7 @@ impl Game {
                 // (unkicked, for what triggers on a cast)
                 let zero = d.r.zero_x || d.r.multikicker.is_some() && (full || d.types & CREATURE != 0) || d.r.multikicker.is_some() && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::Cast));
                 if m < 1 && !zero { continue }
-                xs = if d.types & CREATURE != 0 && !full { vec![m] } else { (1 - zero as i32..=m.min(if full { MOST } else { 8 })).collect() };
+                xs = if d.types & CREATURE != 0 && !full { vec![if m > 1 && self.any.staples && self.banned(p, c, None, m) { m - 1 } else { m }] } else { (1 - zero as i32..=m.min(if full { MOST } else { 8 })).collect() };
                 if d.r.big_x || full && m > MOST { self.more_x(p, m, &mut xs) }
             } else if d.r.life_x {
                 // only what kills something more
@@ -1458,6 +1458,8 @@ impl Game {
                     // (what it costs is paid as the mana is needed: `ManaAb::wanes`)
                     _ if a.wither > 0 && self.def(m.card).r.mana.iter().any(|a| a.wanes) => full,
                     Some(Fx::NextImprovise) => full || self.tinkers(p, m.id),
+                    // --- named (in answer to something, `escape`)
+                    _ if a.discard > 0 && Game::steps_out(a) => full,
                     // (a copy for this turn: while there is something to do with it)
                     Some(Fx::EchoGrave | Fx::EchoMine { .. }) => full || self.active == p && self.phase != Phase::Combat, _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
@@ -1479,6 +1481,8 @@ impl Game {
                     let mut kinds = vec![];
                     xs = vec![];
                     for id in self.fodder_of(p, a, f, m.id) {
+                        // --- named (a commander for one mana)
+                        if !full && a.tap && matches!(a.fx[..], [Fx::AddAny { n: Num::Lit(1) }]) && self.idx(id).is_some_and(|i| self.is_commander(&self.bf[i])) { continue }
                         if (full || kinds.len() < if a.sac_bounce { 16 } else { 6 }) && !kinds.contains(&kind(id)) {
                             kinds.push(kind(id));
                             xs.push(id as i32);
@@ -1775,7 +1779,9 @@ impl Game {
         let hastens = a.fx.iter().any(|f| matches!(f, Fx::Pump { kw, .. } if kw.0 & HASTE != 0)) && m.types & CREATURE != 0 && m.sick && !m.tapped && m.kw & CANT_ATTACK == 0;
         // --- named
         let new = new || a.fx.iter().any(|f| matches!(f, Fx::Brisk { .. })) && !m.brisk;
-        if matches!(a.fx.first(), Some(Fx::Gate)) { return !instant && self.active == p && self.attack_ahead() && self.bf.iter().any(|m| m.ctrl == p && m.p > 0 && m.past == 0 && self.can_attack(m)) }
+        // (what makes a crowd greater: with somebody to attack)
+        if matches!(a.fx.first(), Some(Fx::Shape { pt: Some(_), to: Sel::Each(_), .. })) { return !instant && self.active == p && self.attack_ahead() && self.bf.iter().any(|m| m.ctrl == p && self.can_attack(m)) }
+        if matches!(a.fx.first(), Some(Fx::Gate)) { return !instant && self.active == p && self.attack_ahead() && self.opps(p).into_iter().any(|q| self.alive().into_iter().all(|r| self.pl[r as usize].life <= self.pl[q as usize].life)) && self.bf.iter().any(|m| m.ctrl == p && m.p > 0 && m.past == 0 && self.can_attack(m)) }
         new && !instant && self.active == p && self.attack_ahead() && (self.can_attack(m) || hastens)
     }
     fn pays_in_combat(&self, p: u8, a: Action) -> bool {
@@ -1955,7 +1961,7 @@ impl Game {
         from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         for (f, c) in from {
             let v = value(c);
-            if v <= EPS || (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast(p, c, None) { continue }
+            if v <= EPS || (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast_for(p, c, None, self.def(c).plain_x()) { continue }
             let k = self.spell_cost(p, c, f, self.def(c).plain_x()).mv() as usize;
             let one = self.law & ONE_SPELL != 0;
             for m in (k..=mana).rev() { best[m] = best[m].max(if one { v } else { best[m - k] + v }) }

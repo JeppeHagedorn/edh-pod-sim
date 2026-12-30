@@ -56,10 +56,11 @@ impl Game {
     pub(crate) fn from_the_top(&self, p: u8) -> bool {
         self.bf.iter().filter(|m| m.ctrl == p && !m.blank).any(|m| self.def(m.card).r.from_top.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.view(self.idx(m.id).unwrap())))))
     }
-    /// An emblem lets p cast this from hand for nothing (its X would be 0, and it can't be cast for another alternative cost: such spells are paid for).
+    /// An emblem lets p cast this from hand for nothing (its X is 0 then, and it can't be cast for another alternative cost: such spells are paid for).
     pub(super) fn plays_free(&self, p: u8, card: CardId, x: i32) -> bool {
         let d = self.def(card);
-        d.cost.x == 0 && !(x == 1 && d.r.other.is_some()) && (self.pl[p as usize].emblems.iter().any(|&k| self.def(k).r.free_hand) || self.has(p, |r| r.free_hand))
+        // (with an X only for X = 0; what is paid for further targets or kicks is paid all the same)
+        (d.cost.x == 0 || x == 0 || d.r.multikicker.is_some()) && !(x == 1 && d.r.other.is_some()) && (self.pl[p as usize].emblems.iter().any(|&k| self.def(k).r.free_hand) || self.has(p, |r| r.free_hand))
     }
     /// The card that stands for the offspring that p's creature spells have, and its cost.
     pub(crate) fn kid_of(&self, p: u8) -> Option<(CardId, Cost)> {

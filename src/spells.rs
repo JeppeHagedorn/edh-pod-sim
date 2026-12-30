@@ -34,7 +34,9 @@ impl Game {
     /// A spell as cast triggers see it: X counts for its mana value.
     pub fn spell_view(&self, card: CardId, p: u8, x: i32, from_hand: bool) -> View {
         let v = self.card_view(card, p);
-        View { mv: v.mv + x * self.def(card).cost.x as i32, from_hand, whence: self.whence, ..v }
+        // (how often it is kicked, or its further targets, are no part of it: `Rules::multikicker`)
+        let n = if self.def(card).r.multikicker.is_some() { 0 } else { self.def(card).cost.x as i32 };
+        View { mv: v.mv + x * n, from_hand, whence: self.whence, ..v }
     }
     /// `unpaid`: no mana was spent to cast it (`pay` says so if `Game::unpaid` was set before the first payment).
     pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32, unpaid: bool) {

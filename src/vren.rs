@@ -838,7 +838,7 @@ impl Game {
             Fx::Betray { f } => {
                 let of = self.open_players(me, false);
                 let Some(q) = self.choose_player(me, "Search whose library?", about, &of, |g| of.iter().copied().max_by_key(|&q| (!g.pl[q as usize].library.is_empty(), g.deep(q, 3)))) else { return };
-                let from = if self.pl[me as usize].law & OPP_TOP_FOUR != 0 { self.pl[q as usize].library.len().saturating_sub(4) } else { 0 };
+                let from = self.search_in(me, q);
                 if self.hidden && from > 0 { self.shuffle_library(q) }
                 // (on a copy: whoever tries this doesn't know which cards are in the hand instead)
                 let blind = self.depth > 0 && self.hidden && from == 0;

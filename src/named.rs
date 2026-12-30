@@ -632,10 +632,10 @@ impl Game {
                 let of = self.open_players(me, false);
                 self.choose_player(me, "Whose library?", about, &of, |_| of.iter().copied().max_by(|&a, &b| w[a as usize].total_cmp(&w[b as usize]))).into_iter().collect()
             } else { self.players(whose, c) } {
-                self.before_search(me);
+                self.before_search_in(me, q);
                 let own = q == me;
                 if own && self.any.seeks && self.searched(me, ANYTHING.get_or_init(Filter::default), 1, about) { continue }
-                let from = if own { self.search_from(me) } else { 0 };
+                let from = self.search_in(me, q);
                 let mut all: Vec<CardId> = self.pl[q as usize].library[from..].to_vec();
                 all.sort_by_key(|&k| (&self.def(k).name, k));
                 all.dedup();
@@ -726,10 +726,12 @@ impl Game {
                 ways.retain(|w| if person { spent(w) > 0 } else { spent(w) + 1 >= *n });
                 ways.sort_by_key(|w| (-spent(w), w.iter().rev().map(|k| -k).collect::<Vec<_>>()));
                 let go = |g: &mut Game, w: &Vec<i32>, c: &mut Ctx| for (k, m) in w.iter().zip(of) { for _ in 0..*k { g.run(&m.1, c); g.settle() } };
-                let show = |_: &Game, k: usize| { Pick::Text(ways[k].iter().enumerate().filter(|x| *x.1 > 0).map(|(i, k)| format!("{k} x mode {}", i + 1)).collect::<Vec<_>>().join(", ")) };
+                let words: Vec<String> = of.iter().map(|m| self.words(&m.1)).collect();
+                let told = |w: &Vec<i32>| w.iter().zip(&words).filter(|x| *x.0 > 0).map(|(k, m)| if *k == 1 { m.clone() } else { format!("{k} times: {m}") }).collect::<Vec<_>>().join("; ");
+                let show = |_: &Game, k: usize| Pick::Text(told(&ways[k]));
                 let base = Game::again(c);
                 let k = self.ask_each(me, "Which modes?", about, ways.len(), show, |g, k| go(g, &ways[k], &mut Game::again(&base)));
-                say!(self, "    modes: {}", ways[k].iter().enumerate().filter(|x| *x.1 > 0).map(|(i, k)| format!("{k} x {}", i + 1)).collect::<Vec<_>>().join(", "));
+                say!(self, "    modes: {}", told(&ways[k]));
                 let way = ways[k].clone();
                 for (k, m) in way.iter().zip(of) { for _ in 0..*k { self.run(&m.1, c); if self.over { return } } }
             }
@@ -1099,6 +1101,21 @@ impl Game {
             if let Some(mut r) = self.plan_mana(p, &k, spell, skip, true) { r.life += l; return Some((r.life < q.life).then_some(r)) }
         }
         Some(None)
+    }
+    // ---- winning and losing
+    /// Something says that p can't win the game: a rule of its own (Abyssal Persecutor), or an opponent's (Platinum Angel).
+    pub(super) fn cant_win(&self, p: u8) -> bool {
+        self.any.gifts && self.has(p, |r| r.mercy) || self.opps(p).into_iter().any(|q| self.has(q, |r| r.cant_lose))
+    }
+    /// The world rule (704.5k): only the newest one stays.
+    pub(super) fn one_world(&mut self) {
+        let of: Vec<u32> = self.bf.iter().filter(|m| self.def(m.card).world).map(|m| m.id).collect();
+        let Some(&new) = of.iter().max() else { return };
+        for id in of.into_iter().filter(|&id| id != new) { if let Some(i) = self.idx(id) { say!(self, "    {} goes: there is a newer world", self.def(self.bf[i].card).name); self.leave(i, How::Destroy) } }
+    }
+    /// It exiles itself and comes back (Nezahal): for the pilot a way out of harm.
+    pub(crate) fn steps_out(a: &Act) -> bool {
+        matches!(&a.fx[..], [Fx::Remove { how: How::Exile, to: Sel::Src }, Fx::Later { fx, .. }] if matches!(&fx[..], [Fx::Move { card: Some(Sel::Src), to: Goal::Battlefield, .. }]))
     }
     // ---- lands
     /// A land of this type is a Mountain and nothing else (Blood Moon).

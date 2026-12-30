@@ -857,7 +857,7 @@ impl Game {
             Fx::Tutor { to: Spot::Graveyard, .. } => "search for a card, into the graveyard".into(),
             Fx::Tutor { .. } => "search for a card, onto the library".into(),
             Fx::Sacrifice { .. } => "sacrifice a permanent".into(),
-            Fx::Counters { .. } => "counters".into(),
+            Fx::Counters { n: k, .. } => if matches!(k, Num::Lit(1)) { "a +1/+1 counter".into() } else { format!("{} +1/+1 counters", n(k)) },
             Fx::Choose { .. } => "choose one".into(),
             Fx::TakeLand => "take a land".into(),
             Fx::MillToLand => "mill until a land".into(),
@@ -1026,6 +1026,8 @@ impl Game {
             Fx::Rack => "exchange cards of your hand with the top of your library".into(),
             Fx::Quiet { .. } => "its abilities can't be activated this turn".into(),
             Fx::ForCame { fx, .. } | Fx::PayUpTo { fx, .. } | Fx::Repeat { fx } => self.raw_words(fx),
+            Fx::Aim { fx, .. } => self.raw_words(fx),
+            Fx::CopyAs { .. } => "a token copy".into(),
             Fx::Reaim => "change the target of a spell to this creature".into(),
             Fx::UnlessPays { cost, fx } => format!("{} unless that player pays {}", self.raw_words(fx), cost_text(cost)),
             // the mapping's own name: "UntapLands" is "untap lands"

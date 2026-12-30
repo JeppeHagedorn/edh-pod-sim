@@ -166,14 +166,18 @@ impl Game {
     }
     /// What `Fx::Move` could take now, each kind of card once.
     fn movable(&self, fx: &Fx, whose: &[u8], left: i32, c: &Ctx) -> Vec<Held> {
-        let Fx::Move { from, f, to, old, top, .. } = fx else { return vec![] };
+        let Fx::Move { from, f, to, old, top, by, .. } = fx else { return vec![] };
         let from = &if top.is_some() { Zones(from.0 & !LIBRARY | SEEN) } else { *from };
         let f = f.at(c.x);
         // (what a cost has just put there wasn't there when the target was chosen)
         let before = self.before.as_ref().filter(|_| *old);
         let own = !f.0.is_empty() && f.0.iter().all(|f| f.other) && self.lies_alone(&c.src, c.src.owner);
         let mut all = self.held(*from, whose, c.src.id);
+        // (a search, and somebody has an Aven Mindcensor)
+        let who = if from.0 & LIBRARY != 0 { by.as_ref().and_then(|s| self.players(s, c).first().copied()).unwrap_or(c.ctrl) } else { c.ctrl };
+        let few = from.0 & LIBRARY != 0 && whose.iter().any(|&q| self.search_in(who, q) > 0);
         all.retain(|&(q, z, k)| {
+            if few && z == LIBRARY && !self.pl[q as usize].library[self.search_in(who, q)..].contains(&k) { return false }
             if z == GRAVE && before.is_some_and(|b| !b[q as usize].contains(&k)) { return false }
             let d = self.def(k);
             (*to != Goal::Battlefield || d.types & PERMANENT != 0) && d.mv <= left && !(own && k == c.src.real && q == c.src.owner) && self.fits(&f, &self.card_view(k, q), c.ctrl, u32::MAX)
@@ -249,6 +253,7 @@ impl Game {
                 if of.is_empty() { continue }
                 if *each { c.that = of[0] }
                 let who = by.as_ref().and_then(|s| self.players(s, c).first().copied()).unwrap_or(me);
+                if from.0 & LIBRARY != 0 { for &q in &of { self.before_search_in(who, q) } }
                 if *every {
                     let list = self.movable(fx, &of, i32::MAX, c);
                     let all: Vec<Held> = self.held(*from, &of, c.src.id).into_iter().filter(|x| list.contains(x)).collect();
@@ -479,6 +484,8 @@ impl Game {
                 let show = |g: &Game, k: usize| or_none(all.get(k).map(|&(e, t)| Pick::Perm(e).with(g.idx(t).map_or(String::new(), |j| format!("onto {}", g.def(g.bf[j].card).name)))));
                 let k = self.ask_by(me, "Attach which # to what?", Some(c.src.card), n, show, |g| if g.active == me && g.attack_ahead() { g.best_for_attack(me, n, go) } else { g.try_each(me, n, go) });
                 let Some(&(e, t)) = all.get(k) else { return };
+                // --- named (an illusion that becomes a target is gone)
+                if self.any.named && !*free { for (s, x) in [(what, e), (to, t)] { if matches!(s, Sel::Target(_)) && self.idx(x).is_some_and(|i| self.shatters(i)) { return } } }
                 if let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) { say!(self, "    {} on {}", self.def(self.bf[i].card).name, self.def(self.bf[j].card).name); }
                 go(self, k);
             }

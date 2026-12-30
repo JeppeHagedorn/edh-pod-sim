@@ -391,7 +391,7 @@ impl Game {
         // (Sephiroth's return from the graveyard is one too)
         if self.rises(a) { return true }
         let Action::Ability(id, k, _) = a else { return false };
-        !self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Blink | Fx::BounceOwn { .. } | Fx::Remove { how: How::Bounce, .. } | Fx::Shelter { .. })))
+        !self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|a| matches!(a.fx.first(), Some(Fx::Blink | Fx::BounceOwn { .. } | Fx::Remove { how: How::Bounce, .. } | Fx::Shelter { .. })) || Game::steps_out(a))
     }
     fn worth_most(&self, ids: &[u32]) -> Vec<u32> {
         let mut v: Vec<(f32, u32)> = ids.iter().filter_map(|&x| Some((self.perm_value(self.idx(x)?), x))).collect();
@@ -411,6 +411,8 @@ impl Game {
         let hand = !(self.sweep && self.doom == Some(How::Bounce));
         match a.fx.first() {
             Some(Fx::Blink) => own,
+            // --- named
+            _ if Game::steps_out(a) => own,
             Some(Fx::Remove { how: How::Bounce, to: Sel::Src }) => own && hand,
             Some(Fx::BounceOwn { f }) => !own && hand && self.fits(f, &self.view(i), q, s),
             Some(Fx::Remove { how: How::Bounce, to: Sel::Target(f) }) => !own && hand && a.sac && self.targetable(i, q) && self.fits(f, &self.view(i), q, s),

@@ -267,7 +267,7 @@ impl Game {
         // --- vren
         if self.any.vren && self.no_spell(p, h) { return false }
         // --- staples
-        if self.any.staples && self.banned(p, h, if matches!(f, From::Hand(_)) { None } else { Some(Place::Command) }) { return false }
+        if self.any.staples && self.banned(p, h, if matches!(f, From::Hand(_)) { None } else { Some(Place::Command) }, 0) { return false }
         self.def(h).r.needs.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.card_view(h, p)))) && self.can_pay(p, &self.spell_cost(p, h, f, 0), Some(&self.card_view(h, p)), 0)
     }
     /// The card goes on an adventure: afterwards it waits in exile to be cast.

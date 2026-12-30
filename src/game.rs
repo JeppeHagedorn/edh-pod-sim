@@ -3064,7 +3064,7 @@ impl Game {
         // --- named
         if let From::Exile(i) = from { if self.any.named && self.pl[p as usize].exile.get(i).is_some_and(|e| e.by == named::AIRBENT) { cost = Cost { g: 2, ..Cost::default() } } }
         // --- blocks
-        if let From::Hand(_) = from { if self.any.bloom && self.plays_free(p, card, x) { cost = Cost::default() } }
+        if let From::Hand(_) = from { if self.any.bloom && self.plays_free(p, card, x) { cost = Cost { x: if d.r.multikicker.is_some() { cost.x } else { 0 }, ..Cost::default() } } }
         // --- staples (an effect lets p play it from there: not for the card's own price)
         let way = if self.any.zones && matches!(from, From::Gy(_) | From::Top) { self.way(p, card, from, x) } else { None };
         let ruled = way.is_some_and(|w| w.rule.is_some());
@@ -3691,6 +3691,9 @@ impl Game {
         if !def.r.chapters.is_empty() { self.bf[i].charge = self.swelled(i, x.max(1), false) }
         if let Some(q) = def.r.equip.as_ref().filter(|q| q.aura.is_some() && !q.grave) {
             let on = match self.aura_to.take() { None => self.aim_aura(ctrl, card, q, id), Some(t) => self.idx(t).filter(|&j| self.wearable(q, j, ctrl)) };
+            // --- named (an Aura that is cast aims at it: an illusion is gone before that)
+            let on = if self.any.named && self.bf[i].was_cast { on.filter(|&j| !self.shatters(j)) } else { on };
+            let Some(i) = self.idx(id) else { return id };
             match on {
                 Some(j) => {
                     say!(self, "    {} enchants {} ({})", def.name, self.def(self.bf[j].card).name, self.name(self.bf[j].ctrl));
@@ -3729,13 +3732,13 @@ impl Game {
             }
         }
         // --- borg
-        if let Some(n) = &def.r.charges {
+        if let Some(n) = def.r.charges.as_ref().filter(|_| !red) {
             let v = self.view(i);
             let n = self.num(n, &Ctx { x, ..self.ctx(ctrl, v) });
             self.add_charge(i, n);
         }
         // --- tally
-        for (k, n) in &def.r.enters { let v = self.view(i); let n = self.num(n, &Ctx { x, ..self.ctx(ctrl, v) }); self.put_kind(i, *k, n, ctrl) }
+        for (k, n) in def.r.enters.iter().filter(|_| !red) { let v = self.view(i); let n = self.num(n, &Ctx { x, ..self.ctx(ctrl, v) }); self.put_kind(i, *k, n, ctrl) }
         // --- satya
         // --- gornog
         // --- staples
@@ -4350,6 +4353,8 @@ impl Game {
         if self.queue.len() > 25 { self.queue.clear() }
     }
     pub(crate) fn state_based(&mut self) {
+        // --- named
+        if self.any.worlds { self.one_world() }
         // legend rule: keep the newest
         if self.any.shigeki { self.commander_up() }
         if self.astray { self.strays_home() }
@@ -4732,9 +4737,9 @@ impl Game {
     fn escape(&mut self, i: usize) -> bool {
         let (id, q) = (self.bf[i].id, self.bf[i].ctrl);
         if self.def(self.bf[i].card).token || self.bf[i].copy { return false }
-        let own = self.def(self.bf[i].card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Blink | Fx::Remove { how: How::Bounce, to: Sel::Src })));
+        let own = self.def(self.bf[i].card).r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::Blink | Fx::Remove { how: How::Bounce, to: Sel::Src })) || Game::steps_out(a));
         // (back to hand is no way out of being returned to hand)
-        let own = own.filter(|&k| self.doom != Some(How::Bounce) || matches!(self.def(self.bf[i].card).r.act[k].fx.first(), Some(Fx::Blink)));
+        let own = own.filter(|&k| self.doom != Some(How::Bounce) || matches!(self.def(self.bf[i].card).r.act[k].fx.first(), Some(Fx::Blink | Fx::Remove { how: How::Exile, .. })));
         if let Some(k) = own.map(|k| Action::Ability(id, k as u8, 0)).filter(|&a| self.legal(q, a)) {
             say!(self, "  {} responds:", self.name(q));
             self.act(q, k);
@@ -5478,7 +5483,7 @@ impl Game {
             }
             // --- giada
             Fx::Combo { name } => if let Some(k) = self.db.combos.iter().position(|x| x.name == *name) { if self.combo_ready(me, k) { let was = self.runs_itself(me, true); self.start_combo(me, k); self.runs_itself(me, was); } },
-            Fx::WinGame if self.any.gifts && self.has(me, |r| r.mercy) => say!(self, "    {} can't win the game", self.name(me)),
+            Fx::WinGame if self.cant_win(me) => say!(self, "    {} can't win the game", self.name(me)),
             Fx::WinGame => for q in self.opps(me) { self.pl[q as usize].life = self.pl[q as usize].life.min(0) },
             Fx::EachOpp { fx } => {
                 // the targets are chosen first, then all of it goes at once
@@ -6761,7 +6766,7 @@ impl Game {
                 if self.any.vren && d.cost.x > 0 && matches!(d.r.spell.first(), Some(Fx::Herd { .. })) && x > self.herd_max(p) { return false }
                 if d.types & CREATURE != 0 && self.golem(p) { return false }
                 let x = if d.cost.x > 0 || d.r.kicker.is_some() || d.r.alt.is_some() || d.r.life_x || d.r.has_choice() || x == SNEAK { x } else { 0 };
-                if (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast(p, card, match f { From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), From::Cmd | From::Partner => Some(Place::Command), From::Hand(_) => None }) { return false }
+                if (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast_for(p, card, match f { From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), From::Cmd | From::Partner => Some(Place::Command), From::Hand(_) => None }, if (0..=1000).contains(&x) { x } else { 0 }) { return false }
                 if d.r.life_x && self.pl[p as usize].life <= x { return false }
                 // --- named (a mode that counters needs a spell)
                 if d.r.counter_modes > 0 && x >= d.r.counter_modes && self.stack.is_empty() { return false }
@@ -6829,7 +6834,7 @@ impl Game {
             Action::Equip(e, t) => {
                 let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) else { return false };
                 self.bf[i].ctrl == p && self.bf[i].detained.is_none() && self.bf[j].ctrl == p && !(self.bf[i].used >> 31 == 1 && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|q| q.once)) && self.bf[i].attached != t && i != j && self.bf[j].kw & SHROUD == 0 && !self.guarded(j, self.def(self.bf[i].card).colors, ARTIFACT)
-                    && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && !q.bestow && (!q.nobles || self.is_legend(&self.bf[j]) || self.any.arms && self.equips_free(p)) && self.can_pay(p, &self.equip_cost(p, q, t), Some(&self.view(i)), alexios::spare(t)))
+                    && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && !q.bestow && q.cost.g < NO_EQUIP && (!q.nobles || self.is_legend(&self.bf[j]) || self.any.arms && self.equips_free(p)) && self.can_pay(p, &self.equip_cost(p, q, t), Some(&self.view(i)), alexios::spare(t)))
             }
             Action::Cycle(h) => self.pl[p as usize].hand.get(h).map_or(false, |&c| {
                 self.def(c).r.cycle.as_ref().map_or(false, |k| self.can_pay(p, k, None, 0))
@@ -7370,6 +7375,8 @@ impl Game {
                 let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) else { return self.settle() };
                 say!(self, "  equip {} to {}", self.def(self.bf[i].card).name, self.def(self.bf[j].card).name);
                 self.say_energy(p, had);
+                // --- named (it has become a target: an illusion is gone before that)
+                if self.any.named && self.shatters(j) { return self.settle() }
                 self.bf[i].attached = t;
             }
             Action::Cycle(h) => {

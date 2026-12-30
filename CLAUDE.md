@@ -1213,3 +1213,15 @@
     - A token with a rule that others are asked for (`Ev::ManaSpent`, Tecutlan) has to be in `leaders`: else it switches that rule on for every pod, and 6 of 720 games of the 31 decks were other games.
     - Checked: the 31 decks play the same 1,240 games in 31 pods as before (and 960 in 24 others before the last small changes); 1,584 games of 148 random pods with some 40 of the 120 new cards in each deck, no crash, the longest 19 seconds, and 150 more of the test deck, 50 of them from a seat with random answers; the converted ones against Forge (57 cards, 206 scenes: no difference but by chance and for who is attacked by a token that enters attacking; what max speed brings wasn't seen there, it takes four turns). The entries by hand can't be checked that way.
       Seldom cast by the pilot: Kozilek, the Great Distortion (one in ten games in which it is seen: {C}{C}), Orim's Chant (three in ten; it waits), Wedding Ring and Shatterskull Smashing (a third).
+  - A second look at all 158 (and the 68 converted ones besides) found ten that broke a rule, each mended at its cause:
+    - X belongs to the mana value of a spell: `banned` and `may_cast_for` get it (Void Winnower); the pilot's creature with X takes one less when the greatest X is forbidden. `Rules::multikicker` sits in `cost.x` but is no part of the mana value (`spell_view`): Everflowing Chalice kicked once was a spell for 2, and Spell Snare countered it.
+      `plays_free` (Omniscience) takes off the printed cost and leaves what strive and kicks cost; an X is free as 0.
+    - `cant_win` is the one place that knows who can't win (Platinum Angel, Abyssal Persecutor); every "wins the game" asks it first.
+    - Blood Moon: a printed Mountain has lost its own mana ability as well (`soil`: `own` is nothing for a reddened land), and nothing "enters with" counters under it (`red` in `enter`).
+    - `{99}` as an equip cost (`NO_EQUIP`) says there is no equip ability, whatever makes equipping free (The Aetherspark, Bloodthirsty Blade).
+    - What aims at a permanent without `targeted` has to ask `shatters` (Phantasmal Image): equip, an Aura that is cast, `Fx::Fix`.
+    - Whoever searches somebody else's library: `search_in(who, whose)` with `before_search_in` (Aven Mindcensor), also for `Fx::Move` out of a library.
+    - The world rule (`one_world`, `any.worlds`): the newest stays; two that enter at the same moment aren't told apart.
+    - The pilot: what exiles itself and comes back for cards from hand (`steps_out`, Nezahal) is for an answer only (`escape`), no play of its own; no commander is sacrificed to a land for one mana; Allosaurus Shepherd's ability before an attack; The Black Gate only if an opponent has the most life.
+      Never or hardly ever used, and said so at the card: Scheming Symmetry, Rebuff the Wicked, the abilities of Twinning Staff, Siren Stormtamer and The Water Crystal.
+    - Tests: the last part of `src/tests/names.rs`, with both test decks at one table (`mixed`). The 31 decks, 2,000 games in 100 pods against b19e8b2: two differ, both because Spell Snare can't counter a kicked Chalice any more.
