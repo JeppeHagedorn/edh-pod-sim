@@ -70,6 +70,8 @@ pub(crate) struct State {
     pub(super) called: Vec<u32>,
     // --- names3
     pub(super) more: names3::More,
+    // --- names4
+    pub(super) four: names4::Four,
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;

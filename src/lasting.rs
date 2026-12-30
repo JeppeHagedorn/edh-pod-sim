@@ -48,16 +48,16 @@ impl Game {
                     say!(self, "    {} has another ability", self.def(self.bf[i].card).name);
                 }
             }
-            Fx::CopyAs { of, n, types, sub, pt, colors, kw, tapped, common, haste, until, may, noble } => {
+            Fx::CopyAs { of, n, types, sub, pt, colors, kw, tapped, common, haste, until, may, noble, sole } => {
                 let n = self.num(n, c);
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
-                let shape = blocks::Shape { types: bits, subs: sub.split_whitespace().fold(0, |a, w| a | self.db.sub_bit(w)), kw: kw.0, pt: *pt, colors: (!colors.is_empty()).then(|| mask_of(colors) & 31), lasting: true, copied: true, noble: *noble, ..Default::default() };
+                let shape = blocks::Shape { types: bits, subs: sub.split_whitespace().fold(0, |a, w| a | self.db.sub_bit(w)), kw: kw.0, pt: *pt, colors: (!colors.is_empty()).then(|| mask_of(colors) & 31), lasting: true, copied: true, noble: *noble, sole: *sole, ..Default::default() };
                 // --- named (the size of a token and what a copy is besides are copied, too)
                 type Model = (CardId, bool, Option<[i32; 2]>, Vec<blocks::Shape>);
                 let go = |g: &mut Game, (card, plain, size, was): Model| g.as_one(|g| for _ in 0..n {
                     if g.swarms(me, card) { break }
                     // (its own colours stay: "in addition to its other colors")
-                    let shape = blocks::Shape { colors: shape.colors.map(|k| k | g.def(card).colors), ..shape.clone() };
+                    let shape = blocks::Shape { colors: shape.colors.map(|k| if *sole { k } else { k | g.def(card).colors }), ..shape.clone() };
                     (g.garb, g.token_copy) = (Some(Box::new(events::Garb { shapes: was.iter().cloned().chain([shape]).collect(), common: *common || plain, ..Default::default() })), Some(*until));
                     if pt.is_none() { g.token_pt = size }
                     g.enter(card, me, me, 0, *tapped, *haste, None);

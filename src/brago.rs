@@ -20,6 +20,8 @@ impl Game {
         let me = c.ctrl;
         match fx {
             Fx::Flicker { f, n, may, under_you, later, exact } => {
+                // --- names4 (all of them, not targets: Ghostway)
+                if *exact && *n > 90 { let all: Vec<u32> = (0..self.bf.len()).filter(|&i| self.fits_at(f, i, me, c.src.id)).map(|i| self.bf[i].id).collect(); self.flick_saves = None; return self.flicker(&all, me, *under_you, *later) }
                 // (Dualcaster Mage copying a flicker of itself never ends: a trial needn't see all of it)
                 if self.depth > 0 { self.flicks += 1; if self.flicks > 12 { return } }
                 if self.is_human(me) {

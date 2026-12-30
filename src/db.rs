@@ -1219,6 +1219,10 @@ pub enum Cond {
     // --- names3
     /// you activated a loyalty ability this turn
     UsedLoyalty,
+    // --- names4
+    /// this turn's combat damage hasn't been dealt yet / an opponent was dealt combat damage by a legendary creature this turn
+    BeforeDamage,
+    LegendHit,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -1313,7 +1317,7 @@ impl TryFrom<String> for Cond {
             // --- sets
             "from_exile" => Cond::FromExile,
             // --- staples
-            "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
+            "before_damage" => Cond::BeforeDamage, "legend_hit" => Cond::LegendHit, "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
             "a_commander" => Cond::ACommander, "first_noncreature" => Cond::FirstNoncreature,
             "new_name" => Cond::NewName, "opp_monarch" => Cond::OppMonarch, "their_turn" => Cond::TheirTurn, "first_loss" => Cond::FirstLoss, "from_elsewhere" => Cond::FromElsewhere, "no_twins" => Cond::NoTwins, "first_combat" => Cond::FirstCombat, "first_spell" => Cond::FirstSpell, "lone_attacker" => Cond::LoneAttacker, "src_attacking" => Cond::SrcAttacking,
             // --- end
@@ -2509,7 +2513,7 @@ pub enum Fx {
     Grant { name: String, #[serde(default)] to: Sel, #[serde(default)] ever: bool },
     /// n tokens that are copies of a permanent (or of what "it" was), but are something besides: card types, creature types, colours, keywords, another size, not legendary
     CopyAs { of: Sel, #[serde(default)] n: Num, #[serde(default)] types: String, #[serde(default)] sub: String, #[serde(default)] pt: Option<[i32; 2]>, #[serde(default)] colors: String, #[serde(default)] kw: Kw, #[serde(default)] tapped: bool, #[serde(default)] common: bool,
-             #[serde(default)] haste: bool, #[serde(default)] until: Option<How>, #[serde(default)] may: bool, /* --- named: it is legendary */ #[serde(default)] noble: bool },
+             #[serde(default)] haste: bool, #[serde(default)] until: Option<How>, #[serde(default)] may: bool, /* --- named: it is legendary */ #[serde(default)] noble: bool, /* --- names4: instead of its own colours and creature types */ #[serde(default)] sole: bool },
     /// a matching card in your graveyard gains flashback for its mana cost, until the end of the turn (`FlashAll`: all instants and sorceries)
     FlashOne { f: Filter },
     // --- permits
@@ -3878,6 +3882,12 @@ pub struct Equip {
     /// protection from spells that are these (Sword of Wealth and Power)
     #[serde(default)]
     pub wards: Option<Filter>,
+    // --- names4
+    /// life that equipping costs besides / (with `sub`) that creature type instead of its own
+    #[serde(default)]
+    pub life: i32,
+    #[serde(default)]
+    pub alone: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]

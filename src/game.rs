@@ -52,6 +52,8 @@ mod named;
 mod names2;
 #[path = "names3.rs"]
 mod names3;
+#[path = "names4.rs"]
+mod names4;
 pub use ivy::{Piece, MUTATE};
 #[path = "loki.rs"]
 mod loki;
@@ -2001,6 +2003,8 @@ impl Game {
             Cond::IntoYours => if c.it.token || self.deck(c.it.ctrl).leads(c.it.real) { c.it.ctrl == me } else { self.pl[me as usize].gy.contains(&c.it.real) },
             Cond::SecondSpell => self.pl[c.that as usize].cast_all == 2,
             Cond::ThatMoreLands => self.lands(c.that) > self.lands(me),
+            // --- names4
+            Cond::BeforeDamage | Cond::LegendHit => self.names4_cond(k, c),
             Cond::AfterCombat => self.active != me || self.phase == Phase::Main2 || self.pl[me as usize].attacked != 0 || !self.bf.iter().any(|m| self.can_attack(m)),
             // --- sets
             Cond::Cmp(..) | Cond::SrcIs(_) | Cond::FromExile => self.cond_sets(k, c),
@@ -2156,6 +2160,8 @@ impl Game {
                 if let Some(b) = e.base { base = b }
                 if e.blank { (blank, kw, subs) = (true, 0, 0) }
                 if e.blank && !e.sub.is_empty() && !e.still { types = CREATURE }
+                // --- names4
+                if e.alone { subs &= self.db.other_types }
                 if !e.sub.is_empty() { subs |= self.db.sub_bit(&e.sub) }
                 if e.artifact { types |= ARTIFACT }
                 if e.gild { (blank, kw, subs, types) = (true, 0, self.db.sub_bit(&e.sub), ARTIFACT) }
@@ -6882,7 +6888,8 @@ impl Game {
             Action::Equip(e, t) => {
                 let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) else { return false };
                 self.bf[i].ctrl == p && self.bf[i].detained.is_none() && self.bf[j].ctrl == p && !(self.bf[i].used >> 31 == 1 && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|q| q.once)) && self.bf[i].attached != t && i != j && self.bf[j].kw & SHROUD == 0 && !self.guarded(j, self.def(self.bf[i].card).colors, ARTIFACT)
-                    && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && !q.bestow && q.cost.g < NO_EQUIP && (!q.nobles || self.is_legend(&self.bf[j]) || self.any.arms && self.equips_free(p)) && self.can_pay(p, &self.equip_cost(p, q, t), Some(&self.view(i)), alexios::spare(t)))
+                    && (self.equip_life(self.bf[i].card) == 0 || self.pl[p as usize].life > self.equip_life(self.bf[i].card) && self.pl[p as usize].fixed.is_none())
+                    && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && !q.bestow && (q.cost.g < NO_EQUIP || q.kind.as_ref().is_some_and(|k| self.fits_at(&k.0, j, p, e))) && (!q.nobles || self.is_legend(&self.bf[j]) || self.any.arms && self.equips_free(p)) && self.can_pay(p, &self.equip_cost(p, q, t), Some(&self.view(i)), alexios::spare(t)))
             }
             Action::Cycle(h) => self.pl[p as usize].hand.get(h).map_or(false, |&c| {
                 self.def(c).r.cycle.as_ref().map_or(false, |k| self.can_pay(p, k, None, 0))
@@ -7435,6 +7442,8 @@ impl Game {
                 let had = self.pl[p as usize].energy;
                 self.pay(p, &cost, Some(&v), alexios::spare(t));
                 if let (true, Some(i)) = (q.once, self.idx(e)) { self.bf[i].used |= 1 << 31 }
+                // --- names4
+                if t != 0 && q.life > 0 { self.lose_life(p, q.life) }
                 // --- named
                 if t != 0 { self.named.equips[p as usize & 7] += 1 }
                 if t == 0 {
