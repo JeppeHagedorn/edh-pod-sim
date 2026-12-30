@@ -1112,7 +1112,7 @@ fn sunforger_and_other_gear() {
     assert_eq!((perm(&t, e).p, perm(&t, e).t), (34, 34));
 }
 #[test]
-fn morgul_and_the_way_back() {
+fn minas_morgul() {
     let mut t = start();
     let m = on(&mut t, 0, "Minas Morgul, Dark Fortress");
     let e = on(&mut t, 0, "Llanowar Elves");
@@ -1120,19 +1120,6 @@ fn morgul_and_the_way_back() {
     t.0.bf[i].tapped = false;
     use_it(&mut t, m, 0);
     assert!(has(&t, e, SHADOW) && perm(&t, e).subs & t.0.db.sub_bit("Elf") != 0, "{}", log(&t));
-    let mut t = start();
-    let b = on(&mut t, 1, "Conduit of Ruin");
-    let s = enters(&mut t, 0, "There and Back Again");
-    t.0.refresh();
-    assert!(has(&t, b, CANT_BLOCK) && said(&t, "Ring"), "{}", log(&t));
-    let i = at(&t, s);
-    t.0.bf.remove(i);
-    t.0.refresh();
-    t.0.refresh();
-    assert!(!has(&t, b, CANT_BLOCK));
-    let d = on(&mut t, 0, "Smaug");
-    kill(&mut t, d);
-    assert_eq!(there(&t, 0, "Treasure"), 14);
 }
 #[test]
 fn thrasher_and_airbender() {
@@ -1153,4 +1140,135 @@ fn thrasher_and_airbender() {
     assert_eq!(t.0.spell_cost(1, id(&t, "Avacyn, Angel of Horror"), From::Exile(0), 0).mv(), 2);
     for _ in 0..4 { enters(&mut t, 0, "Llanowar Elves"); }
     assert_eq!(perm(&t, s).charge, 4);
+}
+
+// ---- Rooms, and cards that the converter learned with them (data/library/works.json)
+/// A game with these cards of the library in the first two decks.
+fn library(names: &[&str]) -> T {
+    let read = |f: &str| -> serde_json::Value { serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap() };
+    let (lib, mut deck) = (read("data/library/works.json"), read("src/tests/names2.json"));
+    let (mut oracle, mut cards) = (serde_json::Map::new(), serde_json::Map::new());
+    for n in names {
+        let c = &lib["cards"][n];
+        assert!(c[6].is_object(), "{n} isn't in the library");
+        let mut o = serde_json::json!({ "cost": c[0], "type": c[1], "text": c[3] });
+        if let Some((p, t)) = c[2].as_str().unwrap().split_once('/') { o["power"] = p.into(); o["toughness"] = t.into() }
+        oracle.insert(n.to_string(), o);
+        cards.insert(n.to_string(), c[6].clone());
+        deck["cards"][n] = 1.into();
+    }
+    deck["with"] = serde_json::json!({ "oracle": oracle, "tokens": lib["tokens"], "cards": cards });
+    let db: &'static Db = Box::leak(Box::new(Db::load_with(".", &["sai".into(), "ghalta".into()], vec![("names2".into(), deck.to_string())]).unwrap()));
+    let k = |s: &str| db.decks.iter().position(|d| d.slug == s).unwrap();
+    let mut t = T(Game::new(db, set(), &[k("names2"), k("names2"), k("sai"), k("ghalta")], 7));
+    t.0.turn = 5;
+    for q in &mut t.0.pl { q.hand.clear(); q.cmd_zone = false }
+    t.0.log = Some(vec![]);
+    t
+}
+fn name(t: &T, x: u32) -> String { t.0.def(perm(t, x).card).name.clone() }
+#[test]
+fn rooms_open_one_door_after_the_other() {
+    let mut t = library(&["Funeral Room", "Dazzling Theater", "Unholy Annex"]);
+    let tracker = on(&mut t, 0, "Entity Tracker");
+    for n in ["Llanowar Elves", "Conduit of Ruin"] { bury(&mut t, 0, n) }
+    cast(&mut t, 0, "Funeral Room", 0);
+    let r = t.0.bf.last().unwrap().id;
+    assert_eq!((name(&t, r).as_str(), t.0.pl[0].hand.len(), in_gy(&t, 0, "Llanowar Elves")), ("Funeral Room", 1, 1), "{}", log(&t));
+    let was = life(&t);
+    let e = on(&mut t, 0, "Elvish Mystic");
+    kill(&mut t, e);
+    assert_eq!(life(&t)[1], was[1] - 1);
+    // only as a sorcery
+    assert!(t.0.act_at(at(&t, r), 0).unwrap().sorcery);
+    t.0.active = 0;
+    use_it(&mut t, r, 0);
+    assert_eq!(name(&t, r), "Funeral Room // Awakening Hall");
+    assert_eq!((there(&t, 0, "Conduit of Ruin"), there(&t, 0, "Llanowar Elves"), in_gy(&t, 0, "Llanowar Elves")), (1, 1, 0), "{}", log(&t));
+    assert_eq!(t.0.pl[0].hand.len(), 2, "fully unlocked");
+    assert!(!usable(&mut t, r, 0));
+    let was = life(&t);
+    kill(&mut t, tracker);
+    assert_eq!(life(&t)[1], was[1] - 1, "the left half goes on");
+    // it leaves as the card that it is
+    let i = at(&t, r);
+    t.0.leave(i, How::Bounce);
+    t.0.settle();
+    assert_eq!(in_hand(&t, 0, "Funeral Room"), 1);
+}
+#[test]
+fn a_room_cast_by_its_right_half_or_not_at_all() {
+    let mut t = library(&["Funeral Room", "Dazzling Theater", "Unholy Annex"]);
+    cast(&mut t, 0, "Dazzling Theater", 1);
+    let r = t.0.bf.last().unwrap().id;
+    assert_eq!(name(&t, r), "Prop Room");
+    let e = on(&mut t, 0, "Llanowar Elves");
+    let i = at(&t, e);
+    t.0.bf[i].tapped = true;
+    upkeep(&mut t, 1);
+    assert!(!perm(&t, e).tapped);
+    // put onto the battlefield: both doors are locked, and nothing happens
+    let x = enters(&mut t, 0, "Unholy Annex");
+    assert_eq!((name(&t, x).as_str(), perm(&t, x).ctrl), ("Unholy Annex (locked)", 0));
+    end(&mut t, 0);
+    let was = life(&t);
+    assert_eq!(was[1], 40);
+    use_it(&mut t, x, 1);
+    assert_eq!((name(&t, x).as_str(), there(&t, 0, "Demon 6/6 flying")), ("Ritual Chamber", 1), "{}", log(&t));
+    use_it(&mut t, x, 0);
+    assert_eq!((name(&t, x).as_str(), there(&t, 0, "Demon 6/6 flying")), ("Unholy Annex // Ritual Chamber", 1), "its door opens only once: {}", log(&t));
+    end(&mut t, 0);
+    assert_eq!(life(&t)[1], was[1] - 2);
+    // a copy of it is a Room that nobody cast
+    let c = id(&t, "Funeral Room");
+    t.0.cast_free(0, c, 0, After::Graveyard, false, false);
+    t.0.settle();
+    assert_eq!(there(&t, 0, "Funeral Room"), 1, "cast for nothing: the first door is open");
+}
+#[test]
+fn the_forgotten_cellar() {
+    let mut t = start();
+    for n in ["Forest", "Lightning Bolt", "Llanowar Elves"] { bury(&mut t, 0, n) }
+    cast(&mut t, 0, "Walk-In Closet", 0);
+    let r = t.0.bf.last().unwrap().id;
+    t.0.active = 0;
+    t.0.pl[0].pool = [9; 6];
+    assert!(t.0.legal(0, Action::Land(From::Gy(0))) && !t.0.legal(0, Action::Cast(From::Gy(1), 0)));
+    use_it(&mut t, r, 0);
+    t.0.pl[0].pool = [9; 6];
+    assert!(t.0.legal(0, Action::Cast(From::Gy(1), 0)) && t.0.legal(0, Action::Cast(From::Gy(2), 0)));
+    t.0.act(0, Action::Cast(From::Gy(1), 0));
+    t.0.settle();
+    let e = on(&mut t, 0, "Elvish Mystic");
+    let o = on(&mut t, 1, "Elvish Mystic");
+    for x in [e, o] { kill(&mut t, x) }
+    assert_eq!((gone(&t, 0, "Lightning Bolt"), gone(&t, 0, "Elvish Mystic"), in_gy(&t, 1, "Elvish Mystic")), (1, 1, 1), "{}", log(&t));
+    upkeep(&mut t, 1);
+    t.0.pl[0].pool = [9; 6];
+    t.0.active = 0;
+    assert!(!t.0.legal(0, Action::Cast(From::Gy(1), 0)));
+}
+#[test]
+fn what_lasts_until_the_next_turn_and_the_next_spell() {
+    let mut t = library(&["There and Back Again", "Galvanic Iteration", "Emeria's Call"]);
+    let b = on(&mut t, 1, "Conduit of Ruin");
+    let s = enters(&mut t, 0, "There and Back Again");
+    t.0.refresh();
+    assert!(has(&t, b, CANT_BLOCK) && said(&t, "Ring"), "{}", log(&t));
+    let i = at(&t, s);
+    t.0.bf[i].ctrl = 1;
+    t.0.refresh();
+    t.0.refresh();
+    assert!(!has(&t, b, CANT_BLOCK), "only as long as you control it");
+    let d = on(&mut t, 0, "Smaug 6/6");
+    kill(&mut t, d);
+    assert_eq!(there(&t, 0, "Treasure"), 14);
+    let was: i32 = life(&t)[1..].iter().sum();
+    cast(&mut t, 0, "Galvanic Iteration", 0);
+    cast(&mut t, 0, "Lightning Bolt", 0);
+    assert_eq!(life(&t)[1..].iter().sum::<i32>(), was - 6, "{}", log(&t));
+    let (e, a) = (on(&mut t, 0, "Llanowar Elves"), on(&mut t, 0, "Avacyn, Angel of Horror"));
+    cast(&mut t, 0, "Emeria's Call", 0);
+    t.0.refresh();
+    assert!(has(&t, e, INDESTRUCTIBLE) && !has(&t, a, INDESTRUCTIBLE) && there(&t, 0, "Angel Warrior 4/4 flying") == 2);
 }

@@ -9,14 +9,19 @@ use crate::say;
 pub(super) const LEFT: i32 = 1;
 pub(super) const RIGHT: i32 = 2;
 
+/// What a permanent has beyond the turn (`Fx::Lasts`): who gave it, how it ends, the turn it was made in, its source (0: none).
+#[derive(Clone, Copy)]
+pub(crate) struct Lent { pub id: u32, pub kw: u64, pub p: i32, pub t: i32, pub by: u8, pub till: Till, pub made: u32, pub src: u32 }
+fn kw_words(kw: u64) -> String { (0..64).filter(|k| kw >> k & 1 == 1).map(|k| crate::db::keyword_name(1 << k)).collect::<Vec<_>>().join(", ") }
+
 impl Game {
     // ---- what `refresh` does last
     pub(super) fn refresh_names2(&mut self) {
         for k in 0..self.named.lent.len() {
-            let (id, kw, _, till, _, src) = self.named.lent[k];
+            let Lent { id, kw, p, t, by, till, src, .. } = self.named.lent[k];
             // (as long as its controller controls what says so)
-            if till == Till::Ever && src != 0 && self.idx(src).is_none_or(|i| self.bf[i].ctrl != self.named.lent[k].2) { self.named.lent[k].1 = 0; continue }
-            if let Some(i) = self.idx(id) { self.bf[i].kw |= kw }
+            if till == Till::Ever && src != 0 && self.idx(src).is_none_or(|i| self.bf[i].ctrl != by) { self.named.lent[k].id = 0; continue }
+            if let Some(i) = self.idx(id) { self.bf[i].kw |= kw; if self.bf[i].types & CREATURE != 0 { self.bf[i].p += p; self.bf[i].t += t } }
         }
         self.named.drab = false;
         for k in 0..self.bf.len() {
@@ -41,19 +46,20 @@ impl Game {
     pub(super) fn names2_turn(&mut self, p: u8) {
         let turn = self.turn;
         let there: Vec<u32> = self.bf.iter().map(|m| m.id).collect();
-        self.named.lent.retain(|x| x.1 != 0 && there.contains(&x.0));
-        self.named.lent.retain(|&(_, _, q, till, made, _)| !(till == Till::Eot || q == p && till == Till::Next && made < turn));
+        self.named.lent.retain(|x| there.contains(&x.id));
+        self.named.lent.retain(|x| !(x.till == Till::Eot || x.by == p && x.till == Till::Next && x.made < turn));
         self.named.fought.clear();
         self.named.echoes.clear();
         self.named.offered.clear();
         self.named.lent_once.clear();
         self.named.mucks = 0;
+        self.named.cellar.clear();
         self.named.no_loss = false;
     }
     /// ... and ends.
     pub(super) fn names2_ends(&mut self, p: u8) {
         let turn = self.turn;
-        self.named.lent.retain(|&(_, _, q, till, made, _)| !(q == p && till == Till::MyEnd && made < turn));
+        self.named.lent.retain(|x| !(x.by == p && x.till == Till::MyEnd && x.made < turn));
     }
     /// Equipment that has become unattached from something takes it along (Grafted Exoskeleton).
     pub(super) fn torn_off(&mut self) {
@@ -95,8 +101,13 @@ impl Game {
     /// What waits for the next instant or sorcery is worth something to a player who holds one that can be paid for.
     pub(crate) fn echo_value(&self, p: u8) -> f32 {
         let n: i32 = self.named.echoes.iter().filter(|e| e.0 == p).map(|e| e.1.min(4)).sum();
-        if n == 0 { return 0.0 }
         let q = &self.pl[p as usize];
+        // (what the open cellar still lets it cast)
+        if self.named.cellar.contains(&p) {
+            let k = (0..q.gy.len()).filter(|&k| self.def(q.gy[k]).types & LAND == 0 && self.legal(p, Action::Cast(From::Gy(k), 0))).count().min(3);
+            if k > 0 { return 1.5 * k as f32 }
+        }
+        if n == 0 { return 0.0 }
         let ok = (0..q.hand.len()).any(|k| self.def(q.hand[k]).types & (INSTANT | SORCERY) != 0 && self.legal(p, Action::Cast(From::Hand(k), if self.def(q.hand[k]).cost.x > 0 { 1 } else { 0 })));
         if ok { 2.5 * n as f32 } else { 0.0 }
     }
@@ -139,13 +150,15 @@ impl Game {
     pub(super) fn apply_names2(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let (me, about) = (c.ctrl, Some(c.src.card));
         match fx {
-            Fx::Lasts { kw, to, until } => {
+            Fx::Lasts { kw, p, t, to, until } => {
+                let (p, t) = (self.num(p, c), self.num(t, c));
                 for id in self.sel_perms(None, to, c) {
                     let Some(i) = self.idx(id) else { continue };
-                    say!(self, "    {} has {} for a while", self.def(self.bf[i].card).name, crate::db::keyword_name(kw.0));
-                    self.named.lent.push((id, kw.0, me, *until, self.turn, c.src.id));
+                    say!(self, "    {} {} for a while", self.def(self.bf[i].card).name, if kw.0 == 0 { format!("gets {p:+}/{t:+}") } else { format!("has {}", kw_words(kw.0)) });
+                    self.named.lent.push(Lent { id, kw: kw.0, p, t, by: me, till: *until, made: self.turn, src: c.src.id });
                 }
             }
+            Fx::Cellar => { say!(self, "    {} may cast spells from the graveyard this turn", self.name(me)); self.named.cellar.push(me) }
             Fx::Muck => { say!(self, "    Swamps make {{B}} more until end of turn"); self.named.mucks += 1 }
             Fx::Perdition => {
                 let Some(i) = self.idx(c.src.id) else { return };
@@ -249,7 +262,7 @@ impl Game {
         if !self.call_out(me, card) { return }
         say!(self, "    {} comes for a turn", self.def(card).name);
         let id = self.enter(card, me, me, 0, false, true, None);
-        self.named.lent.push((id, HASTE, me, Till::Ever, self.turn, 0));
+        self.named.lent.push(Lent { id, kw: HASTE, p: 0, t: 0, by: me, till: Till::Ever, made: self.turn, src: 0 });
         self.named.called.push(id);
     }
     /// The next end step has begun: whoever was called goes home.

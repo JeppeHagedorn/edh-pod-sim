@@ -71,8 +71,10 @@
 "Rule of Single Combat": {"type": "Emblem", "bans": [{"f": "creature | planeswalker", "all": true}]},
 "Rule of Angel's Grace": {"type": "Emblem", "cant_lose": true, "floor": true},
 "Rule of Everybody Lives!": {"type": "Emblem", "cant_lose": true, "mercy": true},
-"Smaug": {"type": "Legendary Creature — Dragon", "pt": [6, 6], "colors": "R", "kw": "flying haste", "trig": [{"on": "die_self", "do": [{"do": "token", "name": "Treasure", "n": 14}]}]},
-"Otter 1/1": {"type": "Creature — Otter", "pt": [1, 1], "colors": "UR", "trig": [{"on": "cast", "f": "noncreature you", "do": [{"do": "pump", "p": 1, "t": 1}]}]}
+"Otter 1/1": {"type": "Creature — Otter", "pt": [1, 1], "colors": "UR", "trig": [{"on": "cast", "f": "noncreature you", "do": [{"do": "pump", "p": 1, "t": 1}]}]},
+"Forgotten Cellar": {"type": "Enchantment — Room", "cost": "{3}{G}{G}", "trig": [{"on": "opened", "f": "this", "if": "amount >= 2 and amount <= 2", "do": [{"do": "cellar"}]}], "value": 0, "act": [{"cost": "{2}{G}", "sorcery": true, "do": [{"do": "unlock", "name": "Walk-In Closet // Forgotten Cellar", "door": 1}]}]},
+"Walk-In Closet // Forgotten Cellar": {"type": "Enchantment — Room", "cost": "{5}{G}{G}{G}", "permits": [{"lands": true}], "value": 2.5, "trig": [{"on": "opened", "f": "this", "if": "amount >= 2 and amount <= 2", "do": [{"do": "cellar"}]}]},
+"Walk-In Closet (locked)": {"type": "Enchantment — Room", "act": [{"cost": "{2}{G}", "sorcery": true, "do": [{"do": "unlock", "name": "Walk-In Closet", "door": 1}]}, {"cost": "{3}{G}{G}", "sorcery": true, "do": [{"do": "unlock", "name": "Forgotten Cellar", "door": 2}]}]}
 },
 "cards": {
 "Boggart Trawler": {"back": "Boggart Bog", "trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard"}]}], "play": "the graveyard that is worth most among the opponents', never its controller's own; played as a land when there is no other land in hand and fewer than five on the battlefield"},
@@ -761,9 +763,9 @@
 "Grafted Exoskeleton": {"equip": {"cost": "{2}", "p": 2, "t": 2, "kw": "infect"}, "binds": true, "value": 1.5},
 "Aettir and Priwen": {"equip": {"cost": "{5}", "helps": true}, "vital": true, "value": 3},
 "Minas Morgul, Dark Fortress": {"tapped": true, "mana": [{"n": 1, "c": "B"}], "act": [{"cost": "{3}{B}", "tap": true, "if": "#creature >= 1", "before": true, "do": [{"do": "aim", "f": "creature", "own": true, "fx": [{"do": "keyword_counter", "kw": "shadow", "to": "it"}, {"do": "shape", "to": "it", "sub": "Wraith", "lasting": true}]}]}]},
-"There and Back Again": {"chapters": [[{"do": "aim", "f": "creature", "may": true, "fx": [{"do": "lasts", "kw": "cant_block", "to": "it", "until": "ever"}]}, {"do": "tempt"}], [{"do": "search", "f": "Mountain", "to": "battlefield"}], [{"do": "token", "name": "Smaug"}]], "value": 3},
 "Party Thrasher": {"lend_convoke": "you noncreature from:exile", "trig": [{"on": "main", "do": [{"do": "may_pitch", "then": [{"do": "sift", "n": 2, "now": true}]}]}], "value": 2},
-"Airbender Ascension": {"trig": [{"on": "enter_self", "do": [{"do": "airbend_one", "f": "creature"}]}, {"on": "enter", "f": "creature you", "do": [{"do": "charge"}]}, {"on": "end", "if": "charge >= 4", "do": [{"do": "flicker", "f": "creature you", "may": true}]}], "value": 2}
+"Airbender Ascension": {"trig": [{"on": "enter_self", "do": [{"do": "airbend_one", "f": "creature"}]}, {"on": "enter", "f": "creature you", "do": [{"do": "charge"}]}, {"on": "end", "if": "charge >= 4", "do": [{"do": "flicker", "f": "creature you", "may": true}]}], "value": 2},
+"Walk-In Closet": {"permits": [{"lands": true}], "value": 2.5, "act": [{"cost": "{3}{G}{G}", "sorcery": true, "do": [{"do": "unlock", "name": "Walk-In Closet // Forgotten Cellar", "door": 2}]}], "other": {"name": "Forgotten Cellar", "cost": "{3}{G}{G}"}, "room": ["Forgotten Cellar", "Walk-In Closet // Forgotten Cellar", "Walk-In Closet (locked)"], "note": "outside the battlefield its mana value and colours are those of the first half", "play": "the second door is opened late in the game, when several cards in the graveyard can be cast"}
 },
 "combos": [
 {"name": "Life lost is life gained is life lost", "need": ["Exquisite Blood / Bloodthirsty Conqueror", "Enduring Tenacity"], "triggered": true, "do": [], "worth": 14, "note": "played as it happens: whoever loses life first begins it, and it goes on until the opponents are out; this entry is what the pilot looks for"},

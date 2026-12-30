@@ -505,6 +505,17 @@ class Events:
         if on and who == "You": [p.take(x) for x in ("Phase", "PhaseCount", "ValidPlayer")]; return [{"on": x} for x in on]
         return super().t_Phase(p)
     def t_Always(self, p): return self.shut("state")
+    # ---- Rooms (`Rules::room`; the door of a half is `self.door`)
+    def t_UnlockDoor(self, p):
+        who, v, this = (p.get(k) for k in ("ValidPlayer", "ValidCard", "ThisDoor"))
+        if who != "You" or v != "Card.Self" or this != "True" or not hasattr(self, "door"): raise Refuse("trigger UnlockDoor", p.line)
+        for k in ("ValidPlayer", "ValidCard", "ThisDoor"): p.take(k)
+        return [{"on": "opened", "f": "this", "if": f"amount >= {self.door} and amount <= {self.door}"}]
+    def t_FullyUnlock(self, p):
+        who, v = p.get("ValidPlayer"), p.get("ValidCard")
+        if who != "You" or v not in (None, "Card", "Room"): raise Refuse("trigger FullyUnlock", p.line)
+        for k in ("ValidPlayer", "ValidCard"): p.take(k) if k in p else None
+        return [{"on": "opened", "f": "you", "if": "amount >= 3"}]
     def t_AbilityCast(self, p):
         v, who, sa = p.take("ValidCard"), p.take("ValidActivatingPlayer"), p.take("ValidSA")
         c = self.of_whom(who)

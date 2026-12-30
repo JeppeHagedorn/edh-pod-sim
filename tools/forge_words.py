@@ -8,6 +8,30 @@ from from_forge import P, Refuse, braces, payable
 
 class Words:
     preparing = None
+    # ---- what lasts beyond the turn (`Fx::Lasts`), copies of the next spell (`Fx::NextCopies`)
+    UNTIL = {"UntilYourNextTurn": "next", "AsLongAsControl": "ever"}
+    def beyond(self, p, c, plain):
+        if p.get("Duration") not in self.UNTIL or p.get("Defined") == "You" or "PumpZone" in p: return plain(p, c)
+        until = self.UNTIL[p.pop("Duration")]; got = plain(p, c); n = 0
+        def turn(fx):
+            nonlocal n
+            out = []
+            for e in fx:
+                if e["do"] == "pump" and not set(e) - {"do", "p", "t", "kw", "to"}: n += 1; out.append({**e, "do": "lasts", "to": e.get("to", "self"), "until": until})
+                elif e["do"] == "aim": out.append({**e, "fx": turn(e["fx"])})
+                else: out.append(e)
+            return out
+        # (exactly one: what comes after it in the script may be for this turn only)
+        many = str(got).count("'pump'"); got = turn(got)
+        if n != 1 or many != 1: raise Refuse("pump that lasts", p.line)
+        return got
+    def x_DelayedTrigger(self, p, c):
+        if p.get("Mode") == "SpellCast" and p.get("ValidCard") == "Instant,Sorcery" and p.get("ValidActivatingPlayer") == "You" and p.get("ThisTurn") == "True" and (x := self.svars.get(p.get("Execute"))):
+            m = re.fullmatch(r"DB\$ CopySpellAbility \| Defined\$ TriggeredSpellAbility(?: \| Amount\$ (\d+))?(?: \| MayChooseTarget\$ True)?(?: \| Amount\$ (\d+))?", x.split(" | SpellDescription")[0].strip())
+            if m:
+                for k in ("Mode", "ValidCard", "ValidActivatingPlayer", "ThisTurn", "Execute", "AILogic"): p.take(k)
+                return [{"do": "next_copies", "n": int(m[1] or m[2] or 1)}]
+        return super().x_DelayedTrigger(p, c)
     def proofread(self):
         # (after its own abilities, before the entry is put together)
         if self.preparing: self.prepares(self.preparing)
@@ -99,8 +123,8 @@ class Words:
         # (a spell: only if there is one; an ability says so in its own way)
         if p.get("SP"): self.e["needs"] = f"gy#{f} >= 1"
         return [{"do": "flash_one", "f": f}]
-    def x_Pump(self, p, c): return self.gains_flashback(p, c, False) if p.get("KW") == "Flashback" else super().x_Pump(p, c)
-    def x_PumpAll(self, p, c): return self.gains_flashback(p, c, True) if p.get("KW") == "Flashback" else super().x_PumpAll(p, c)
+    def x_Pump(self, p, c): return self.gains_flashback(p, c, False) if p.get("KW") == "Flashback" else self.beyond(p, c, super().x_Pump)
+    def x_PumpAll(self, p, c): return self.gains_flashback(p, c, True) if p.get("KW") == "Flashback" else self.beyond(p, c, super().x_PumpAll)
     def s_RaiseCost(self, p):
         """"Noncreature spells cost {1} more to cast"."""
         who = {None: "players", "Player": "players", "Opponent": "opps", "Player.Opponent": "opps", "Player.!Active": "waiting"}.get(p.get("Activator"))

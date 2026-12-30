@@ -13907,5 +13907,10 @@
   "cost": "{1}{W}",
   "type": "Enchantment",
   "text": "When this enchantment enters, airbend up to one target creature.\nWhenever a creature you control enters, put a quest counter on this enchantment.\nAt the beginning of your end step, if this enchantment has four or more quest counters on it, exile up to one target creature you control, then return it to the battlefield under its owner's control."
+ },
+ "Walk-In Closet": {
+  "cost": "{2}{G}",
+  "type": "Enchantment — Room",
+  "text": "You may play lands from your graveyard.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.) // Forgotten Cellar {3}{G}{G} (Enchantment — Room): When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"
  }
 }

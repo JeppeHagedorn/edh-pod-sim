@@ -719,6 +719,7 @@ class Forge:
     def two_faces(self, c, h, mode):
         """Cards that transform, cards with another card on the back, split cards."""
         mv = lambda x: sum(int(y) if y.isdigit() else y != "X" for y in re.findall(r"\{(\w+)(?:/\w)?\}", x))
+        if mode == "Split" and "Room" in c.head["Types"].split(): return self.a_room(c, h)
         if mode == "Split":
             after = "Aftermath" in h.k
             if after: h.k.remove("Aftermath")
@@ -768,6 +769,35 @@ class Forge:
         if dis: e["disturb"] = [h.name, c.mana_cost(dis.split(":")[1], dis)]
         elif mode != "Modal" and h.name not in str(e): raise Refuse("double-faced card", "nothing turns it")
         return e, c.facts()
+    def a_room(self, c, h):
+        """A Room: the card is its left half, and three entries among the tokens stand for the right half, for both and for neither (`Rules::room`)."""
+        c.door, h.door = 1, 2
+        costs = [payable(braces(x.head["ManaCost"])) for x in (c, h)]
+        if any("X" in x for x in costs): raise Refuse("two halves", "a Room with X")
+        a, b = c.convert(), h.convert()
+        # (what happens as its door opens has happened: afterwards the half does nothing)
+        for x in (a, b):
+            if set(x) <= {"trig", "value", "note", "play"} and all(t["on"] == "opened" for t in x.get("trig", [])): x["value"] = 0
+        facts = c.facts(); left, right = facts["name"] if "name" in facts else c.name, h.name
+        both, shut = f"{left} // {right}", f"{left} (locked)"
+        lists = {"trig", "act", "stat", "mana", "permits", "lend", "damage", "twice", "mints", "growth", "bans", "dues"}
+        two = {}
+        for k in dict.fromkeys([*a, *b]):
+            if k in a and k in b and k not in lists | {"value", "note", "play"}: raise Refuse("two halves", f"a Room with {k} twice")
+            two[k] = a[k] + b[k] if k in a and k in b and k in lists else a.get(k, 0) + b.get(k, 0) if k == "value" else "; ".join(x[k] for x in (a, b) if k in x) if k in ("note", "play") else a.get(k, b.get(k))
+        if set(a) & {"other", "kicker", "needs", "spell"} or set(b) & {"other", "kicker", "needs", "spell"}: raise Refuse("two halves", "a Room of another kind")
+        door = lambda n: {"cost": costs[n - 1], "sorcery": True, "do": [{"do": "unlock", "name": both, "door": n}]}
+        ty = {"type": facts["type"]}
+        n = [sum(int(x) for x in re.findall(r"\{(\d+)\}", y)) for y in costs]
+        full = (f"{{{sum(n)}}}" if sum(n) else "") + "".join("{%s}" % x for y in costs for x in re.findall(r"\{([WUBRG])\}", y))
+        said = lambda x: {k: v for k, v in x.items() if k not in ("play", "note")}
+        for name, d in ((right, ty | {"cost": costs[1]} | said(b) | {"act": b.get("act", []) + [door(1)]}), (both, ty | {"cost": full} | said(two)),
+                        (shut, ty | {"act": [{"cost": costs[0], "sorcery": True, "do": [{"do": "unlock", "name": left, "door": 1}]}, {"cost": costs[1], "sorcery": True, "do": [{"do": "unlock", "name": right, "door": 2}]}]})):
+            if name in self.have or name in self.new and self.new[name] != d: raise Refuse("double-faced card", f"another {name}")
+            self.new[name] = d
+        note = "; ".join(x for x in (two.get("note"), "outside the battlefield its mana value and colours are those of the first half") if x)
+        facts["text"] = facts["text"] + f"\n{right} {costs[1]}\n" + h.facts()["text"]
+        return a | {"act": a.get("act", []) + [door(2)], "other": {"name": right, "cost": costs[1]}, "room": [right, both, shut], "note": note} | ({"play": two["play"]} if "play" in two else {}), facts
     def add_half(self, name, d):
         d = {k: v for k, v in d.items() if k not in ("play", "value")}
         # (what isn't a card of its own has a size in two numbers)

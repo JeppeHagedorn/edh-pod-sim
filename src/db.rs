@@ -2795,8 +2795,8 @@ pub enum Fx {
     /// the top card is exiled face down, and goes to your hand when this new token leaves the battlefield
     Guarded { name: String },
     // --- names2
-    /// permanents have these keywords until then (`until`: eot, next, my_end; `ever`: as long as the source is there), those that match now
-    Lasts { kw: Kw, to: Sel, #[serde(default)] until: Till },
+    /// permanents have these keywords and +p/+t until then (`until`: eot, next, my_end; `ever`: as long as the source is there), those that match now
+    Lasts { #[serde(default)] kw: Kw, #[serde(default = "zero")] p: Num, #[serde(default = "zero")] t: Num, #[serde(default)] to: Sel, #[serde(default)] until: Till },
     /// until end of turn a Swamp that is tapped for mana makes {B} more, whoever's it is
     Muck,
     /// the source's toughness and the life total of a target opponent change places
@@ -2817,6 +2817,8 @@ pub enum Fx {
     Cling,
     /// nobody loses life this turn, and every player has hexproof
     AllLive,
+    /// this turn you may cast spells from your graveyard, and cards that would go there are exiled
+    Cellar,
     /// the other door of the source, a Room, is unlocked (1: the left one, 2: the right one): it is this entry from now on
     Unlock { name: String, door: i32 },
     // --- end
@@ -5297,7 +5299,7 @@ fn named(c: &Card) -> bool {
     let words = format!("{r:?}");
     let own = |f: &Fx| matches!(f, Fx::Rampage | Fx::ForCame { .. } | Fx::RaiseSunk { .. } | Fx::Quiet { .. } | Fx::LastTurn
         | Fx::Convoked { .. } | Fx::Gate | Fx::Brisk { .. } | Fx::Nab | Fx::Airbend | Fx::Chant | Fx::Guarded { .. } | Fx::Gild | Fx::Blitzed { .. } | Fx::Acres
-        | Fx::Lasts { .. } | Fx::NextCopies { .. } | Fx::AirbendOne { .. } | Fx::AllLive | Fx::CallOver | Fx::Unlock { .. });
+        | Fx::Lasts { .. } | Fx::NextCopies { .. } | Fx::AirbendOne { .. } | Fx::AllLive | Fx::CallOver | Fx::Unlock { .. } | Fx::Cellar);
 
     // --- names2
     r.mill_times > 0 || r.raw || r.sure_all || r.flashes || r.denies.is_some() || r.base_tough.is_some() || r.lattice || r.attack_toll > 0 || r.floor || r.typed || r.once_each || r.binds || r.vital || r.less_plot > 0 || r.copy_src.is_some() || r.room.is_some()

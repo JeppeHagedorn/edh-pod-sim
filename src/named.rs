@@ -44,8 +44,8 @@ pub(crate) struct State {
     pub(super) seized: bool,
     pub(super) aims: Option<Vec<u32>>,
     // --- names2
-    /// keywords for a while: the permanent, which, whose turn ends it, how, the turn it was made in
-    pub(super) lent: Vec<(u32, u64, u8, Till, u32, u32)>,
+    /// keywords and more for a while
+    pub(super) lent: Vec<names2::Lent>,
     /// (worked out by `refresh`) everything is colorless
     pub(super) drab: bool,
     /// what has attacked whom this turn (`once_each`) / who has had a free spell from what this turn / the copies promised for the next instant or sorcery
@@ -53,6 +53,8 @@ pub(crate) struct State {
     pub(super) offered: Vec<u32>,
     pub(super) echoes: Vec<(u8, i32)>,
     pub(super) mucks: i32,
+    /// who casts from the graveyard this turn, while what would go there is exiled (Forgotten Cellar)
+    pub(super) cellar: Vec<u8>,
     /// the combat damage that is being dealt to players: by whom, to whom, how much
     pub(super) volley: Vec<(View, u8, i32)>,
     /// lent triggers that happen only once each turn: whose, which

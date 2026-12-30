@@ -1014,7 +1014,8 @@ impl Game {
             Fx::Rampage => "until your next turn opponents' creatures attack somebody else than you each combat".into(),
             Fx::Mirage { .. } => "become a copy of another permanent".into(),
             // --- names2
-            Fx::Lasts { .. } => "for a while: ".to_string() + if let Fx::Lasts { kw, .. } = f { crate::db::keyword_name(kw.0) } else { "" },
+            Fx::Lasts { .. } => "make it stronger or weaker for a while".into(),
+            Fx::Cellar => "cast spells from your graveyard this turn".into(),
             Fx::Muck => "Swamps make {B} more this turn".into(),
             Fx::Perdition => "exchange its toughness with an opponent's life total".into(),
             Fx::NextCopies { .. } => "copy the next instant or sorcery you cast this turn".into(),
