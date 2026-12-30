@@ -647,7 +647,7 @@ impl Game {
         })
     }
     fn can_copy(&self, p: u8) -> Option<(u32, usize)> {
-        self.trigger_copier(p).filter(|&(id, k)| self.legal(p, Action::Ability(id, k as u8, 0)))
+        self.trigger_copier(p).filter(|&(id, k)| self.legal(p, Action::Ability(id, k as u8, self.idx(id).is_some_and(|i| self.def(self.bf[i].card).r.act[k].cost.x > 0) as i32)))
     }
     /// The flicker of any number of permanents among these effects.
     fn mass_flicker(fxs: &'static [Fx]) -> Option<(&'static Filter, bool)> {
@@ -686,7 +686,7 @@ impl Game {
             let w = s.weights(p);
             let mut g = s.probe();
             g.copying = true;
-            if twice { g.use_copier(p); let mut c = ctx(); g.run(fxs, &mut c); g.settle() }
+            if twice { g.use_copier(p); for _ in 0..std::mem::take(&mut g.named.third.copies).max(1) { let mut c = ctx(); g.run(fxs, &mut c); g.settle() } }
             let mut c = ctx();
             g.run(fxs, &mut c);
             g.settle();
@@ -697,9 +697,13 @@ impl Game {
         self.use_copier(p);
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
-        let mut c = ctx();
-        self.run(fxs, &mut c);
-        self.settle();
+        let times = std::mem::take(&mut self.named.third.copies).max(1);
+        for _ in 0..times {
+            let mut c = ctx();
+            self.run(fxs, &mut c);
+            self.settle();
+            if self.over { break }
+        }
         (self.copying, self.owing) = (false, 0);
         self.queue = rest;
     }
@@ -708,7 +712,10 @@ impl Game {
         let i = self.idx(id).unwrap();
         let v = self.view(i);
         let a = &self.def(v.card).r.act[k];
-        self.pay(p, &self.act_cost(p, a, v, 0), Some(&v), id);
+        // --- named3 (Gogo: X times)
+        let x = if a.cost.x > 0 { self.copies_paid(p, id, k as u8) } else { 0 };
+        self.named.third.copies = x;
+        self.pay(p, &self.act_cost(p, a, v, x), Some(&v), id);
         let i = self.idx(id).unwrap();
         self.bf[i].tapped = true;
         self.bf[i].charge -= a.charge;

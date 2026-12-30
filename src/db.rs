@@ -185,7 +185,10 @@ impl TryFrom<String> for Cost {
     fn try_from(s: String) -> Result<Cost, String> {
         let mut r = Cost::default();
         for t in s.split(['{', '}']).filter(|t| !t.is_empty()) {
-            if t == "X" {
+            if t.starts_with("2/") {
+                // (two generic mana or one of that colour: `Rules::twobrid`)
+                r.g += 2
+            } else if t == "X" {
                 r.x += 1
             } else if t == "S" {
                 // snow mana: any one mana (the only deck with it plays snow basics)
@@ -2370,7 +2373,7 @@ pub enum Fx {
     TakeOver { f: Filter },
     Flip { win: Vec<Fx>, #[serde(default)] lose: Vec<Fx> },
     /// a die with that many sides: the last entry whose number is reached happens ("amount": the result)
-    Roll { sides: i32, of: Vec<(i32, Vec<Fx>)> },
+    Roll { sides: i32, of: Vec<(i32, Vec<Fx>)>, /** (--- named3) so much is added to the result */ #[serde(default)] plus: Option<Num> },
     Experience { #[serde(default)] n: Num },
     /// the top n: up to `take` matching cards to hand or onto the battlefield, where the others go
     /// (`attacking`: and it attacks "that player")
@@ -4988,6 +4991,8 @@ pub struct Rules {
     pub land_cap: bool,
     /// these spells have flash while that holds
     pub give_flash_if: Option<(Filter, Cond)>,
+    /// so much of its cost may be paid with one mana of this colour in place of two
+    pub twobrid: Option<(char, u8)>,
     /// who has cast a spell that is no artifact this turn casts no other one
     pub one_nonartifact: bool,
     /// (an Aura on a player, `marks`) that player has another upkeep after the first one
@@ -5648,7 +5653,7 @@ fn named(c: &Card) -> bool {
         | Fx::Lasts { .. } | Fx::NextCopies { .. } | Fx::AirbendOne { .. } | Fx::AllLive | Fx::CallOver | Fx::Unlock { .. } | Fx::Cellar);
 
     // --- named3
-    r.floods || r.permits.iter().any(|k| k.gone) || r.no_max_all || r.one_block || r.crawl_if.is_some() || r.raw_own || r.raw_all || r.no_search || r.exposes || r.lapses || r.less_ninja > 0 || r.less_unlock > 0 || r.winter || r.land_cap || r.give_flash_if.is_some() || r.enter_sub.is_some() || r.one_nonartifact || r.haze || r.sent || r.act.iter().any(|a| a.anyone) || r.mana.iter().any(|a| a.c == "gates") || r.lets_with.is_some() || r.draw_two_if.is_some() || r.grudge || r.cleave
+    r.floods || r.permits.iter().any(|k| k.gone) || r.no_max_all || r.one_block || r.crawl_if.is_some() || r.raw_own || r.raw_all || r.no_search || r.exposes || r.lapses || r.less_ninja > 0 || r.less_unlock > 0 || r.winter || r.land_cap || r.give_flash_if.is_some() || r.enter_sub.is_some() || r.one_nonartifact || r.twobrid.is_some() || r.haze || r.sent || r.act.iter().any(|a| a.anyone) || r.mana.iter().any(|a| a.c == "gates") || r.lets_with.is_some() || r.draw_two_if.is_some() || r.grudge || r.cleave
         || r.stat.iter().any(|s| s.base_num.is_some()) || ["PlayedLand", "stung: true", "singular: true", "sunk: true"].iter().any(|w| words.contains(w)) || r.trig.iter().any(|t| matches!(t.on, Ev::Scried | Ev::Bloomed))
     ||
     // --- names3

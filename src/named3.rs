@@ -40,6 +40,8 @@ pub(crate) struct Third {
     pub(super) vanish: Option<(&'static str, i32)>,
     /// spells that aren't artifacts, by who cast them this turn
     pub(super) nonart: [i32; 8],
+    /// how often the trigger is copied
+    pub(super) copies: i32,
     /// where the spell that is being cast comes from (None: from hand)
     pub(super) from: Option<Place>,
     /// the counterspell puts what it counters on top of the library
@@ -253,6 +255,21 @@ impl Game {
             }
         }
         k & 31
+    }
+    /// Each of n parts of this cost is two mana or one of a colour: as many of these as can be paid.
+    pub(super) fn two_or_one(&self, p: u8, c: char, n: u8, cost: Cost, v: &View) -> Cost {
+        let Some(i) = crate::db::COLORS.iter().position(|&x| x == c) else { return cost };
+        let way = |k: u8| { let mut w = cost; w.g = w.g.saturating_sub(2 * k); w.c[i] += k; w };
+        (1..=n.min(cost.g.div_ceil(2))).rev().map(way).find(|w| self.can_pay(p, w, Some(v), 0)).unwrap_or(cost)
+    }
+    /// The ability k of a permanent copies an ability X times: how often p pays for (0: not at all).
+    pub(super) fn copies_paid(&mut self, p: u8, id: u32, k: u8) -> i32 {
+        let Some(i) = self.idx(id) else { return 0 };
+        if self.def(self.bf[i].card).r.act[k as usize].cost.x == 0 { return self.legal(p, Action::Ability(id, k, 0)) as i32 }
+        let most = (1..=if self.is_human(p) { 20 } else { 3 }).take_while(|&x| self.legal(p, Action::Ability(id, k, x))).last().unwrap_or(0);
+        if most < 2 || !self.is_human(p) { return most }
+        let of: Vec<i32> = (1..=most).collect();
+        1 + self.choose_number(p, "Copy it how many times?", Some(self.bf[i].card), &of, |_| of.len() - 1) as i32
     }
     /// Who controls it as it enters: an opponent that its player chooses.
     pub(super) fn sent_to(&mut self, card: CardId, p: u8) -> u8 {

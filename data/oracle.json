@@ -15463,5 +15463,27 @@
   "power": "2",
   "toughness": "3",
   "text": "Whenever this creature attacks, create two 1/1 red Human creature tokens that are tapped and attacking.\n(Melds with Hanweir Battlements.)"
+ },
+ "Gogo, Master of Mimicry": {
+  "cost": "{2}{U}",
+  "type": "Legendary Creature — Wizard",
+  "power": "2",
+  "toughness": "4",
+  "text": "{X}{X}, {T}: Copy target activated or triggered ability you control X times. You may choose new targets for the copies. This ability can't be copied and X can't be 0. (Mana abilities can't be targeted.)"
+ },
+ "Beseech the Queen": {
+  "cost": "{2/B}{2/B}{2/B}",
+  "type": "Sorcery",
+  "text": "({2/B} can be paid with any two mana or with {B}. This card's mana value is 6.)\nSearch your library for a card with mana value less than or equal to the number of lands you control, reveal it, put it into your hand, then shuffle."
+ },
+ "Repulsive Mutation": {
+  "cost": "{X}{G}{U}",
+  "type": "Instant",
+  "text": "Put X +1/+1 counters on target creature you control. Then counter up to one target spell unless its controller pays mana equal to the greatest power among creatures you control."
+ },
+ "Wyll's Reversal": {
+  "cost": "{2}{R}",
+  "type": "Instant",
+  "text": "Choose target spell or ability with one or more targets. Roll a d20 and add the greatest power among creatures you control.\n1—14 | You may choose new targets for that spell or ability.\n15+ | You may choose new targets for that spell or ability. Then copy it. You may choose new targets for the copy."
  }
 }

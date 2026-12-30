@@ -578,11 +578,13 @@ impl Game {
                 say!(self, "    {} the flip", if won { "wins" } else { "loses" });
                 self.run(if won { win } else { lose }, c);
             }
-            Fx::Roll { sides, of } => {
+            Fx::Roll { sides, of, plus } => {
                 let n = 1 + self.rng.below(*sides as usize) as i32;
                 say!(self, "    rolls {n} (d{sides})");
                 c.n = n;
                 if self.any.leaders { self.rolled(me, n) }
+                // --- named3
+                let n = n + plus.as_ref().map_or(0, |k| self.num(k, c));
                 if let Some((_, fx)) = of.iter().rev().find(|x| x.0 <= n) { self.run(fx, c) }
             }
             Fx::Experience { n } => { let n = self.num(n, c); let n = self.swells(me, me, n); self.pl[me as usize].experience += n; if self.any.puts { self.puts_on(me, n) } }

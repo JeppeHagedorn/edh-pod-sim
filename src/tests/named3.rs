@@ -2065,3 +2065,84 @@ fn two_vindicators_come_to_an_end() {
     t.0.settle();
     assert_eq!((0..4).map(|q| life(&t, q)).sum::<i32>(), 157, "{}", log(&t));
 }
+#[test]
+fn gogo() {
+    let mut t = start();
+    let g = on(&mut t, 0, "Gogo, Master of Mimicry");
+    let k = on(&mut t, 0, "Krenko, Mob Boss");
+    on(&mut t, 0, "Goblin 1/1");
+    lands(&mut t, 0, "Forest", 4);
+    t.0.active = 0;
+    t.0.pl[0].pool = [0; 6];
+    t.0.act(0, Action::Ability(k, 0, 0));
+    t.0.settle();
+    // two copies and the ability: 2, 4, 8, 16
+    assert_eq!((there(&t, 0, "Goblin 1/1"), awake(&t, g)), (15, false), "{}", log(&t));
+    let mut t = start();
+    let g = on(&mut t, 0, "Gogo, Master of Mimicry");
+    lands(&mut t, 0, "Forest", 1);
+    let k = on(&mut t, 0, "Krenko, Mob Boss");
+    t.0.active = 0;
+    t.0.act(0, Action::Ability(k, 0, 0));
+    assert!(awake(&t, g), "X can't be 0");
+    let mut t = start();
+    on(&mut t, 0, "Gogo, Master of Mimicry");
+    lands(&mut t, 0, "Forest", 4);
+    for _ in 0..4 { on_top(&mut t, 0, "Forest") }
+    let s = on(&mut t, 0, "Solemn Simulacrum");
+    kill(&mut t, s);
+    assert_eq!(hand(&t, 0), 3, "{}", log(&t));
+}
+#[test]
+fn beseech_the_queen() {
+    let mut t = start();
+    let c = id(&t, "Beseech the Queen");
+    lands(&mut t, 0, "Swamp", 1);
+    lands(&mut t, 0, "Forest", 3);
+    let f = hold(&mut t, 0, "Beseech the Queen");
+    assert!(!t.0.legal(0, Action::Cast(f, 0)));
+    on(&mut t, 0, "Forest");
+    let k = t.0.spell_cost(0, c, From::Hand(0), 0);
+    assert_eq!((k.mv(), k.c[2], t.0.db.cards[c as usize].mv), (5, 1, 6));
+    stock(&mut t, 0, &["Protean Hulk", "Krenko, Mob Boss", "Protean Hulk"]);
+    t.0.act(0, Action::Cast(f, 0));
+    assert_eq!((in_hand(&t, 0, "Krenko, Mob Boss"), in_hand(&t, 0, "Protean Hulk")), (1, 0), "{}", log(&t));
+    let mut t = start();
+    lands(&mut t, 0, "Swamp", 3);
+    let f = hold(&mut t, 0, "Beseech the Queen");
+    assert!(t.0.legal(0, Action::Cast(f, 0)) && t.0.spell_cost(0, c, f, 0).mv() == 3);
+}
+#[test]
+fn repulsive_mutation() {
+    let mut t = start();
+    let e = on(&mut t, 0, "Railway Brawler");
+    hold(&mut t, 0, "Repulsive Mutation");
+    for c in ["Forest", "Island"] { on(&mut t, 0, c); }
+    lands(&mut t, 1, "Forest", 4);
+    t.0.active = 1;
+    t.0.pl[1].pool = [0; 6];
+    let f = hold(&mut t, 1, "Radagast of Rhosgobel");
+    t.0.act(1, Action::Cast(f, 0));
+    t.0.settle();
+    assert_eq!((there(&t, 1, "Radagast of Rhosgobel"), in_gy(&t, 0, "Repulsive Mutation")), (0, 1), "{}", log(&t));
+    let _ = e;
+    let mut t = start();
+    hold(&mut t, 0, "Repulsive Mutation");
+    lands(&mut t, 0, "Command Tower", 2);
+    answered(&mut t, 1, "Radagast of Rhosgobel");
+    assert_eq!(there(&t, 1, "Radagast of Rhosgobel"), 1, "without a creature it can't be cast");
+}
+#[test]
+fn wylls_reversal() {
+    let mut t = start();
+    let (a, b) = (on(&mut t, 0, "Krenko, Mob Boss"), on(&mut t, 1, "Radagast of Rhosgobel"));
+    on(&mut t, 0, "Protean Hulk");
+    on(&mut t, 0, "Goblin 1/1");
+    hold(&mut t, 0, "Wyll's Reversal");
+    lands(&mut t, 0, "Mountain", 3);
+    let _ = b;
+    answered(&mut t, 1, "Swords to Plowshares");
+    assert_eq!(in_gy(&t, 0, "Wyll's Reversal"), 1, "{}", log(&t));
+    assert!(t.0.idx(a).is_some() || there(&t, 0, "Protean Hulk") == 1, "{}", log(&t));
+    assert!(said(&t, "rolls"));
+}

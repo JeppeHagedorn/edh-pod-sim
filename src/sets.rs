@@ -21,7 +21,7 @@ impl Game {
         let card = self.pl[q as usize].hand[h];
         let d = self.def(card);
         if d.cost.x == 0 { return vec![] }
-        let Some((f, soft)) = d.r.spell.iter().find_map(|x| match x { Fx::Counter { f, unless, .. } => Some((f, unless.is_some())), _ => None }) else { return vec![] };
+        let Some((f, soft)) = d.r.spell.iter().find_map(|x| match x { Fx::Counter { f, unless, .. } => Some((f, unless.as_ref().is_some_and(|n| format!("{n:?}").contains('X')))), _ => None }) else { return vec![] };
         // ("with mana value X": Spell Blast)
         let mut g = self.probe();
         let src = self.card_view(card, q);

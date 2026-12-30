@@ -3210,6 +3210,7 @@ impl Game {
         cost.x = 0;
         // --- named3
         if self.any.named { self.less_flood(p, card, &mut cost) }
+        if let Some((c, n)) = d.r.twobrid.filter(|_| self.any.named) { return self.two_or_one(p, c, n, cost, &v) }
         // --- named
         if self.any.named && !d.r.hybrids.is_empty() && cost.c[4] > 0 { return self.hybrids(p, &d.r.hybrids, cost, &v) }
         cost

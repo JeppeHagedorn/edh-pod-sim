@@ -987,11 +987,14 @@ impl Game {
         for (id, cost, act) in by {
             let Some(i) = self.idx(id) else { continue };
             let about = self.bf[i].card;
-            let way = act.map(|k| Action::Ability(id, k, 0));
+            // --- named3 (Gogo: X times)
+            let times = match act { Some(k) if self.bf[i].tapped || self.def(self.bf[i].card).r.act[k as usize].cost.x == 0 => 1, Some(k) => self.copies_paid(p, id, k), None => 1 };
+            if times == 0 { continue }
+            let way = act.map(|k| Action::Ability(id, k, if self.def(self.bf[i].card).r.act[k as usize].cost.x > 0 { times } else { 0 }));
             if cost.is_some_and(|k| !self.can_pay(p, &k, None, 0)) || way.is_some_and(|a| !self.legal(p, a)) { continue }
             let pay = |g: &mut Game| { if let Some(k) = cost { g.pay(p, &k, None, 0); } if let Some(a) = way { g.copying = true; g.act(p, a); g.copying = false } };
             let base = Game::again(c);
-            let go = |g: &mut Game| { let mut x = Game::again(&base); g.aims_anew(); g.run(&ab.fx, &mut x); g.settle() };
+            let go = |g: &mut Game| for _ in 0..times { let mut x = Game::again(&base); g.aims_anew(); g.run(&ab.fx, &mut x); g.settle(); if g.over { return } };
             if cost.is_some() || way.is_some() {
                 let title = self.titled(p, || format!("Copy the ability of {}?", self.def(v.card).name));
                 if self.ask_each(p, &title, Some(about), 2, |_, k| yes_no(k), |g, k| if k == 0 { pay(g); go(g) }) != 0 { continue }
