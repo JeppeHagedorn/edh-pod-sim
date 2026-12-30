@@ -318,10 +318,8 @@ fn mana_that_costs_mana_is_counted() {
 fn decayed_by_a_counter() {
     let mut t = at(&[("Swamp", 3)]);
     let (w, own) = (t.put(1, "Craw Wurm"), t.put(0, "Llanowar Elves"));
-    t.grave(0, "Rot-Curse Rakshasa");
     assert!(t.blocks(w, own));
-    let i = t.0.pl[0].gy.len() - 1;
-    let c = t.0.pl[0].gy[i];
+    let c = t.c("Craw Wurm");
     static P: OnceLock<Vec<Fx>> = OnceLock::new();
     let fx = P.get_or_init(|| serde_json::from_str(r#"[{"do": "times", "n": "x", "fx": [{"do": "aim", "f": "creature", "fx": [{"do": "put", "kind": "decayed", "to": "it"}]}]}]"#).unwrap());
     let mut x = t.0.ctx(0, t.0.card_view(c, 0));

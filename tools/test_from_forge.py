@@ -406,6 +406,14 @@ class Convert(unittest.TestCase):
         self.assertEqual((e["spell"][0]["fx"][0]["to"], e["spell"][0]["fx"][0]["may"]), ("bottom", True))
         e = of("Types:Sorcery\nA:SP$ PutCounter | ValidTgts$ Creature | CounterType$ P1P1 | CounterNum$ 4 | TargetMin$ 0 | TargetMax$ 4 | DividedAsYouChoose$ 4")
         self.assertEqual(e["spell"], [{"do": "portion", "n": 4, "f": "creature", "may": True}])
+    def test_harm_among_moves_and_counters(self):
+        """`foe` for what takes control or goads; a permanent of yours is not you."""
+        of = lambda s, text="q": self.forge.convert_text("Q", f"Name:Q\nManaCost:2 R\n{s}\nOracle:{text}\n")[0]
+        e = of("Types:Sorcery\nA:SP$ Untap | ValidTgts$ Creature | SubAbility$ G\nSVar:G:DB$ GainControl | Defined$ Targeted | LoseControl$ EOT | AddKWs$ Haste")
+        self.assertEqual(e["needs"], "#creature foe >= 1")
+        e = of("Types:Enchantment\nA:AB$ MoveCounter | Cost$ 4 W | ValidTgts$ Permanent.YouCtrl | TargetMin$ 2 | TargetMax$ 2 | CounterType$ Any | CounterNum$ Any",
+               "{4}{W}: Move any number of counters from target permanent you control to another target permanent you control.")
+        self.assertEqual((e["act"][0]["do"][0]["from"], e["act"][0]["do"][0]["to"]), ("permanent you", "permanent you"))
     def test_another_cost(self):
         self.assertEqual(self.entry("Test Free Bolt")["other"], {"name": "for 1 life and a red card from hand", "if": "not your_turn", "life": 1, "exile": {"f": "red", "n": 1}, "cost": ""})
         self.refused("Test Free Rider", "static AlternativeCost")

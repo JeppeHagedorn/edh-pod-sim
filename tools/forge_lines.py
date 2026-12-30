@@ -857,6 +857,8 @@ class Lines:
         if cost.pop("_discard_self", False):
             if zone != "Hand": raise Refuse("cost", p.line)
         elif zone == "Hand" and not cost.get("exile_self"): raise Refuse("ability in hand", p.line)
+        # (nobody is asked for X there)
+        if zone == "Graveyard" and "{X}" in cost.get("cost", ""): raise Refuse("cost", "X of an ability in the graveyard")
         if zone in ("Hand", "Graveyard"): a["zone"] = zone.lower()
         elif zone not in (None, "Battlefield"): raise Refuse("ability", f"ActivationZone$ {zone}")
         # (a card that isn't on the battlefield can't be sacrificed)

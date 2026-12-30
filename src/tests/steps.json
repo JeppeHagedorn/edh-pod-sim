@@ -47,8 +47,7 @@
   "Teferi's Protection": 1,
   "Wrath of God": 1,
   "Crypt of Agadeem": 1,
-  "Gravecrawler": 1,
-  "Rot-Curse Rakshasa": 1
+  "Gravecrawler": 1
  },
  "with": {
   "oracle": {
@@ -168,13 +167,6 @@
     "cost": "",
     "type": "Land",
     "text": "Crypt of Agadeem enters tapped.\n{T}: Add {B}.\n{2}, {T}: Add {B} for each black creature card in your graveyard."
-   },
-   "Rot-Curse Rakshasa": {
-    "cost": "{1}{B}",
-    "type": "Creature — Demon",
-    "text": "Trample\nDecayed (This creature can't block. When it attacks, sacrifice it at end of combat.)\nRenew — {X}{B}{B}, Exile this card from your graveyard: Put a decayed counter on each of X target creatures. Activate only as a sorcery.",
-    "power": "5",
-    "toughness": "5"
    }
   },
   "tokens": {},
@@ -571,36 +563,6 @@
       "c": "B",
       "count": "gy#creature black",
       "toll": 2
-     }
-    ]
-   },
-   "Rot-Curse Rakshasa": {
-    "kw": "decayed cant_block",
-    "act": [
-     {
-      "exile_self": true,
-      "cost": "{X}{B}{B}",
-      "sorcery": true,
-      "zone": "graveyard",
-      "do": [
-       {
-        "do": "times",
-        "n": "x",
-        "fx": [
-         {
-          "do": "aim",
-          "f": "creature",
-          "fx": [
-           {
-            "do": "put",
-            "kind": "decayed",
-            "to": "it"
-           }
-          ]
-         }
-        ]
-       }
-      ]
      }
     ]
    }

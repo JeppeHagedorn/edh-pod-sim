@@ -4856,10 +4856,10 @@ fn arms(c: &Card) -> bool {
 /// Commanders with rules of their own.
 fn leaders(c: &Card) -> bool {
     let r = &c.r;
-    let own = |f: &Fx| matches!(f, Fx::SecondLife { .. } | Fx::Shun { .. } | Fx::Dice | Fx::Rad { .. } | Fx::MoveOne | Fx::Fire { .. } | Fx::Exhume { .. } | Fx::Salvage { .. } | Fx::CopyCard { .. });
+    let own = |f: &Fx| matches!(f, Fx::SecondLife { .. } | Fx::Shun { .. } | Fx::Dice | Fx::Rad { .. } | Fx::MoveOne | Fx::Fire { .. } | Fx::Exhume { .. } | Fx::Salvage { .. } | Fx::CopyCard { .. }) || matches!(f, Fx::Put { kind: Counted("decayed"), .. });
     let copies = |f: &Fx| matches!(f, Fx::CopyCast);
     r.pips || r.home_ninja || r.offer.is_some() || r.ward_sac.is_some() || r.crews > 0 || r.pair_mana.is_some() || r.one_free.is_some() || r.permits.iter().any(|k| k.tossed)
-        || c.token && (c.kw & DECAYED != 0 || r.trig.iter().any(|t| t.on == Ev::LostLife)) || r.trig.iter().any(|t| matches!(t.on, Ev::Rolled | Ev::Tempted | Ev::ChapterDone | Ev::Bent) || t.fx.iter().any(copies) || matches!(t.cond, Some(Cond::LoneAttacker))) || r.act.iter().any(|a| a.sac_f.is_some()) && r.lend.iter().any(|l| l.act.iter().any(|a| a.to_string().contains("\"sac\":true")))
+        || c.kw & DECAYED != 0 || c.token && (r.trig.iter().any(|t| t.on == Ev::LostLife)) || r.trig.iter().any(|t| matches!(t.on, Ev::Rolled | Ev::Tempted | Ev::ChapterDone | Ev::Bent) || t.fx.iter().any(copies) || matches!(t.cond, Some(Cond::LoneAttacker))) || r.act.iter().any(|a| a.sac_f.is_some()) && r.lend.iter().any(|l| l.act.iter().any(|a| a.to_string().contains("\"sac\":true")))
         || c.token && r.trig.iter().any(|t| t.on == Ev::Die) && c.types & PERMANENT == ENCHANTMENT || every(r).into_iter().any(own)
 }
 fn mills(c: &Card) -> bool { c.r.trig.iter().any(|t| t.on == Ev::Milled) || every(&c.r).into_iter().any(|f| matches!(f, Fx::Salvage { .. })) }

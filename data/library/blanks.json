@@ -9734,6 +9734,7 @@
 "Rosnakht, Heir of Rohgahh":["{R}","Legendary Creature — Kobold Warrior","0/1",0,"R",{"c":1},{"blank":true},9],
 "Rot Farm Mortipede":["{3}{B}","Creature — Insect","3/4",0,"B",0,{"blank":true},9],
 "Rot Wolf":["{2}{G}","Creature — Phyrexian Wolf","2/2",0,"G",0,{"blank":true,"kw":"infect"},6],
+"Rot-Curse Rakshasa":["{1}{B}","Creature — Demon","3/3",0,"B",0,{"blank":true,"kw":"trample"},14],
 "Rot-Tide Gargantua":["{3}{B}{B}","Creature — Zombie Kraken","5/4",0,"B",0,{"blank":true},3],
 "Rotating Fireplace":["{3}","Artifact","",0,"",0,{"blank":true,"mana":[{"n":1,"c":"C"}],"tapped":true},23],
 "Roterothopter":["{1}","Artifact Creature — Thopter","0/2",0,"",0,{"blank":true,"kw":"flying"},46],
