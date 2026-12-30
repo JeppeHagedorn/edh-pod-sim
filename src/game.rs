@@ -1657,6 +1657,8 @@ impl Game {
         }
         // --- blocks (creature spells and cards that are every creature type)
         if self.any.nexus && v.types & CREATURE != 0 && self.has(p, |r| r.nexus) { v.subs |= !self.db.other_types }
+        // --- names4
+        if self.any.named && v.types & CREATURE != 0 && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.kindles) { v.subs |= self.deck(p).tribe }
         v
     }
     pub fn is_commander(&self, m: &Perm) -> bool {
@@ -2005,7 +2007,7 @@ impl Game {
             Cond::SecondSpell => self.pl[c.that as usize].cast_all == 2,
             Cond::ThatMoreLands => self.lands(c.that) > self.lands(me),
             // --- names4
-            Cond::BeforeDamage | Cond::LegendHit => self.names4_cond(k, c),
+            Cond::BeforeDamage | Cond::LegendHit | Cond::ItFree => self.names4_cond(k, c),
             Cond::AfterCombat => self.active != me || self.phase == Phase::Main2 || self.pl[me as usize].attacked != 0 || !self.bf.iter().any(|m| self.can_attack(m)),
             // --- sets
             Cond::Cmp(..) | Cond::SrcIs(_) | Cond::FromExile => self.cond_sets(k, c),
@@ -6734,7 +6736,8 @@ impl Game {
             | Fx::Mantle | Fx::FitOut | Fx::Gild | Fx::PoisonTo { .. } | Fx::Pawprints { .. } | Fx::OneEach | Fx::Chant | Fx::Guarded { .. } | Fx::Replay { .. } | Fx::Unbound | Fx::Stiffen | Fx::Bond { .. } | Fx::Blitzed { .. } | Fx::Split { .. } | Fx::Comet | Fx::Acres => self.apply_names(fx, c),
             // --- names4
             Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Shades { .. } | Fx::HueShield { .. } | Fx::Stutter { .. } | Fx::Obliterate | Fx::ExileByVote | Fx::Dilemma | Fx::JoinForces | Fx::OneOfEach { .. } | Fx::Transmute | Fx::Deluge { .. } | Fx::TwoDice { .. }
-            | Fx::Grind { .. } | Fx::Unspell | Fx::ReturnAuras | Fx::Voyage { .. } | Fx::Root { .. } | Fx::Scion { .. } | Fx::PassRight | Fx::HandOverSelf | Fx::Nemesis | Fx::Raid => self.apply_names4(fx, c),
+            | Fx::Grind { .. } | Fx::Unspell | Fx::ReturnAuras | Fx::Voyage { .. } | Fx::Root { .. } | Fx::Scion { .. } | Fx::PassRight | Fx::HandOverSelf | Fx::Nemesis | Fx::Raid
+            | Fx::Arise { .. } | Fx::CopyCommon | Fx::FreeIt | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::StealSpells { .. } | Fx::OpenTop { .. } | Fx::Poach { .. } | Fx::CourtTop | Fx::Hex | Fx::LoseCounters | Fx::Blooded | Fx::BloodPrep | Fx::CastCopyX { .. } | Fx::Mimic { .. } | Fx::Handy => self.apply_names4(fx, c),
             // --- names2
             Fx::NextGrown { .. } | Fx::VeilMore | Fx::DoubleOwn | Fx::Reap { .. } | Fx::Unhook | Fx::Elk { .. } | Fx::StripAll { .. } | Fx::Glimpse { .. } | Fx::Brand { .. } | Fx::TopsBut { .. } | Fx::EndAgain | Fx::KeepUnder { .. } | Fx::Vouch | Fx::Vault | Fx::OneMore | Fx::Bombard
             | Fx::Liken { .. } | Fx::Augury { .. } | Fx::ManifestHands { .. } | Fx::Vat | Fx::WithKept { .. } | Fx::AddFor { .. } | Fx::Council | Fx::Charms { .. } | Fx::Marshal | Fx::Wonder { .. } | Fx::Boneyard | Fx::PickGrave { .. } | Fx::Meld { .. } | Fx::LikeCard { .. } | Fx::LikeIt
@@ -6927,6 +6930,8 @@ impl Game {
         // --- xyris and ivy
         let less = if self.any.ivy { self.strong_backs(p, t) } else { 0 };
         if less > 0 { return Cost { g: (q.cost.g as i32 - less).max(0) as u8, ..q.cost } }
+        // --- names4
+        if self.any.named && self.handy(p, q) { return Cost { g: q.cost.g.saturating_sub(2), ..q.cost } }
         // --- tally (an ability of the Equipment)
         if let (true, Some(i)) = (self.any.tally && q.reconfigure.is_none(), self.bf.iter().position(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q)))) { return self.thrift(&self.view(i), q.cost) }
         q.reconfigure.filter(|_| !self.can_pay(p, &q.cost, None, 0)).unwrap_or(q.cost)
@@ -7144,6 +7149,8 @@ impl Game {
                 let offered = self.court.offered.take();
                 // --- names2
                 if let Some(o) = &offered { self.offer_used(o.0, p) }
+                // --- names4
+                if offered.is_some_and(|o| self.def(o.0).r.offer.as_ref().is_some_and(|x| x.life)) { say!(self, "    {} pays {} life", self.name(p), d.mv); self.lose_life(p, d.mv) }
                 if let Some(o) = &offered { cost = o.1; say!(self, "  {}:", self.def(o.0).r.offer.as_ref().map_or("", |x| &x.name)) }
                 (self.fizzled, self.sacked) = (false, None);
                 self.copies_paid = 0;
@@ -8065,6 +8072,8 @@ impl Game {
         if self.wake > 0 { self.wake_up() }
         loop {
             self.arms.combats += 1;
+            // --- names4
+            if self.any.named { self.land_combat(n > 0) }
             let att = match next.take() {
                 Some(a) => a,
                 None => {
@@ -8087,6 +8096,8 @@ impl Game {
             if n == 5 { self.mark(self.active, "five or more combats in a row") }
         }
         self.extra_combat = 0;
+        // --- names4
+        self.named.four.only_lands = false;
         self.empty_pools();
     }
     /// Unspent mana goes away between phases (but red with Leyline Tyrant).
@@ -8106,7 +8117,7 @@ impl Game {
     }
     pub fn can_attack(&self, m: &Perm) -> bool {
         m.types & CREATURE != 0 && m.ctrl == self.active && !m.tapped && (!m.sick || m.kw & HASTE != 0 || self.rushes(m, None))
-            && m.kw & CANT_ATTACK == 0 && (m.kw & NOT_ITS_OWNER == 0 || self.opps(m.ctrl).iter().any(|&q| self.may_attack(m, q)))
+            && !(self.named.four.only_lands && m.types & LAND == 0) && m.kw & CANT_ATTACK == 0 && (m.kw & NOT_ITS_OWNER == 0 || self.opps(m.ctrl).iter().any(|&q| self.may_attack(m, q)))
     }
     pub fn combat(&mut self, att: &[(u32, u8)]) {
         let p = self.active;

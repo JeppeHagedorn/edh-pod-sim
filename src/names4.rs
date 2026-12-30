@@ -16,7 +16,25 @@ pub(crate) struct Four {
     stutter: bool,
     /// a spell that goes back to its owner's hand instead of resolving
     pub(super) returned: bool,
+    /// only land creatures can attack in this combat / in so many of those to come
+    pub(super) only_lands: bool,
+    land_waits: i32,
+    /// this turn (bits: players): attacked with a token / sacrificed a nontoken permanent
+    tokens: u8,
+    gave: u8,
+    /// cards exiled with a Court: the Court, whose cards they are now
+    court: Vec<(u32, CardId, u8)>,
+    /// (Stensian Sanguinist) this creature, by that permanent
+    blooded: Vec<(u32, u32)>,
+    /// Equipment whose equip abilities cost {2} less
+    handy: Vec<u32>,
+    /// (worked out by `refresh`) stun counters that stay where they are
+    stuns: Vec<(u32, i32)>,
 }
+/// (`Playable::by`) playable in turns in which its player attacked with a token / it is exiled again once it has been cast / with the id of what exiled it: as long as that is there
+const VANGUARD: u32 = u32::MAX - 81;
+pub(super) const POACHED: u32 = u32::MAX - 82;
+const STRAYED: u32 = 1 << 23;
 const HUES: [&str; 5] = ["White", "Blue", "Black", "Red", "Green"];
 const KINDS: [(u8, &str); 7] = [(CREATURE, "Creature"), (INSTANT, "Instant"), (SORCERY, "Sorcery"), (ARTIFACT, "Artifact"), (ENCHANTMENT, "Enchantment"), (PLANESWALKER, "Planeswalker"), (LAND, "Land")];
 
@@ -27,6 +45,7 @@ impl Game {
             // (whoever controls the creature; one that has left counts only if it was c's own)
             Cond::LegendHit => self.pl[c.ctrl as usize].hits.iter().any(|v| v.legendary)
                 || (0..self.bf.len()).any(|i| { let m = &self.bf[i]; m.hit != 0 && self.is_legend(m) && self.opps(c.ctrl).iter().any(|&q| m.hit >> q & 1 == 1) }),
+            Cond::ItFree => self.idx(c.it.id).is_none_or(|i| !self.bf[i].was_cast || self.bf[i].paid <= 0),
             _ => false,
         }
     }
@@ -43,6 +62,8 @@ impl Game {
     pub(super) fn names4_turn(&mut self, p: u8) {
         let turn = self.turn;
         self.named.four.kinds.clear();
+        self.named.four.blooded.clear();
+        (self.named.four.tokens, self.named.four.gave, self.named.four.land_waits, self.named.four.returned) = (0, 0, 0, false);
         self.named.four.peace.retain(|x| !(x.1 == p && !x.2 && x.3 < turn));
     }
     pub(super) fn names4_ends(&mut self, p: u8) {
@@ -58,6 +79,53 @@ impl Game {
 
     /// Cards that would go to q's graveyard are exiled (an opponent's Leyline of the Void).
     pub(super) fn leylined(&self, q: u8) -> bool { self.any.named && self.bf.iter().any(|m| m.ctrl != q && !m.blank && self.def(m.card).r.leyline) }
+
+    // ---- combat, cards in exile
+    pub(super) fn land_combat(&mut self, more: bool) {
+        let f = &mut self.named.four;
+        f.only_lands = more && f.land_waits > 0;
+        if f.only_lands { f.land_waits -= 1 }
+        if !more { f.blooded.clear() }
+    }
+    /// May p play this card in exile now? (None: it isn't one of these.)
+    pub(super) fn may_play4(&self, p: u8, e: &Playable) -> Option<bool> {
+        match e.by {
+            VANGUARD => Some(self.named.four.tokens >> p & 1 == 1),
+            POACHED => Some(true),
+            x if x & !(STRAYED - 1) == STRAYED => Some(self.active == p && self.named.four.gave >> p & 1 == 1 && self.idx(x & (STRAYED - 1)).is_some_and(|i| self.bf[i].ctrl == p && !self.bf[i].blank)),
+            _ => None,
+        }
+    }
+    pub(super) fn arises(&self, card: CardId) -> bool { self.def(card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Arise { tapped: false, .. }))) }
+    pub(super) fn handy(&self, p: u8, q: &Equip) -> bool {
+        !self.named.four.handy.is_empty() && self.named.four.handy.iter().filter_map(|&id| self.idx(id)).any(|i| self.bf[i].ctrl == p && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q)))
+    }
+    /// They share a creature type.
+    pub(super) fn same_kind(&self, a: &View, b: &View) -> bool {
+        let all = |v: &View| v.kw & CHANGELING != 0;
+        let (x, y) = (self.def(a.card), self.def(b.card));
+        let some = |v: &View| v.types & CREATURE != 0 || !self.def(v.card).kinds.is_empty();
+        all(a) && some(b) || all(b) && some(a) || a.subs & b.subs & !self.db.other_types != 0 || x.kinds.iter().any(|t| y.kinds.contains(t))
+    }
+    pub(super) fn refresh_names4(&mut self) {
+        // stun counters that can't be removed: those there were a moment ago are there again
+        let of: Vec<u8> = self.bf.iter().filter(|m| !m.blank && self.def(m.card).r.no_wake).map(|m| m.ctrl).collect();
+        if !of.is_empty() || !self.named.four.stuns.is_empty() {
+            let was = std::mem::take(&mut self.named.four.stuns);
+            if !of.is_empty() {
+                for m in self.bf.iter_mut().filter(|m| of.iter().any(|&p| p != m.ctrl)) {
+                    if let Some(x) = was.iter().find(|x| x.0 == m.id) { if m.stun < x.1 { m.stun = x.1 } }
+                }
+                self.named.four.stuns = self.bf.iter().filter(|m| m.stun > 0 && of.iter().any(|&p| p != m.ctrl)).map(|m| (m.id, m.stun)).collect();
+            }
+        }
+        // creatures of the chosen type
+        for p in 0..self.pl.len() as u8 {
+            if !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.kindles) { continue }
+            let t = self.deck(p).tribe;
+            for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.types & CREATURE != 0) { m.subs |= t }
+        }
+    }
 
     // ---- costs
     /// The life that equipping with this costs.
@@ -457,6 +525,157 @@ impl Game {
                 let Some(i) = self.idx(c.src.id) else { return };
                 self.take_control(i, q);
                 self.done = 1;
+            }
+            Fx::Arise { name, tapped, charge } => {
+                // (a clone has no other side; what has gone elsewhere in the meantime isn't found)
+                if c.src.real != c.src.card || c.src.token { return }
+                let (card, o) = (c.src.card, c.src.owner);
+                let Some(k) = self.pl[o as usize].gy.iter().rposition(|&x| x == card) else { return };
+                self.pl[o as usize].gy.remove(k);
+                self.pl[o as usize].rests = false;
+                say!(self, "    {} returns as {name}", self.def(card).name);
+                self.place = Some(Place::Graveyard);
+                self.back_of = Some(card);
+                let id = self.enter(self.db.index[name], o, o, 0, *tapped, false, None);
+                self.back_of = None;
+                if let Some(i) = self.idx(id) { self.bf[i].charge += charge }
+            }
+            Fx::CopyCommon => {
+                let (card, x) = (c.it.card, c.n);
+                if self.def(card).types & PERMANENT == 0 { return self.copy_spell(me, card, x) }
+                if self.bf.iter().filter(|m| m.ctrl == me).count() >= 150 { return }
+                say!(self, "    {} copies {}: a token that isn't legendary", self.name(me), self.def(card).name);
+                (self.garb, self.token_copy) = (Some(Box::new(events::Garb { common: true, ..Default::default() })), Some(None));
+                self.enter(card, me, me, x, false, false, None);
+            }
+            Fx::FreeIt => {
+                let (card, o) = (c.it.real, c.it.owner);
+                let Some(k) = self.pl[o as usize].gone.iter().rposition(|&x| x == card) else { return };
+                if !self.takes_free(me, card) { return }
+                self.pl[o as usize].gone.remove(k);
+                self.cast_free(me, card, o, After::Graveyard, false, false);
+            }
+            Fx::LandCombat => {
+                say!(self, "    an additional combat phase, for land creatures");
+                if self.phase == Phase::Combat { self.extra_combat += 1 } else { self.more.insert(0, Phase::Combat) }
+                self.named.four.land_waits += 1;
+            }
+            Fx::Vanguard | Fx::Stray => {
+                let by = if matches!(fx, Fx::Vanguard) { self.named.four.tokens |= 1 << me; VANGUARD } else { self.named.four.gave |= 1 << me; STRAYED | c.src.id };
+                let Some(card) = self.pop_top(me) else { return };
+                say!(self, "    exiles {} (playable in turns like this)", self.def(card).name);
+                self.pl[m].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: me, any: false, by });
+                self.hoarded(me);
+            }
+            Fx::StealSpells { n } => {
+                let (n, q) = (self.num(n, c), c.that);
+                for _ in 0..n {
+                    let Some(card) = self.pop_top(q) else { break };
+                    let land = self.def(card).types & LAND != 0;
+                    say!(self, "    exiles {} of {}{}", self.def(card).name, self.name(q), if land { "" } else { " (castable)" });
+                    if land { self.pl[q as usize].gone.push(card); continue }
+                    self.pl[m].exile.push(Playable { card, until: self.turn, burn: 0, free: false, owner: q, any: true, by: 0 });
+                }
+                self.hoarded(q);
+            }
+            Fx::OpenTop { n, f } => {
+                for _ in 0..*n {
+                    let Some(card) = self.pop_top(me) else { break };
+                    let ok = self.fits(f, &self.card_view(card, me), me, 0);
+                    say!(self, "    exiles {}{}", self.def(card).name, if ok { " (castable for nothing)" } else { "" });
+                    if ok { self.pl[m].exile.push(Playable { card, until: self.turn, burn: 0, free: true, owner: me, any: false, by: 0 }) } else { self.pl[m].gone.push(card) }
+                }
+                self.hoarded(me);
+            }
+            Fx::Poach { f } => {
+                let ok = |g: &Game, q: u8, k: CardId| q != me && g.fits(f, &g.card_view(k, q), me, 0);
+                let mana = self.mana_available(me);
+                let best = |g: &Game| (0..g.pl.len() as u8).filter(|&q| q != me).flat_map(|q| g.pl[q as usize].gy.iter().enumerate().map(move |(k, &c)| (q, k, c))).filter(|x| ok(g, x.0, x.2)).max_by(|a, b| {
+                    let v = |x: &(u8, usize, CardId)| { let d = g.def(x.2); g.want(me, x.2) + 0.1 * d.mv as f32 - if d.mv > mana || d.hold { 20.0 } else { 0.0 } };
+                    v(a).total_cmp(&v(b)).then((b.0, b.1).cmp(&(a.0, a.1)))
+                }).map(|x| (x.0, x.1));
+                let Some((q, k)) = self.choose_grave(me, "Exile which card? (You may cast it this turn.)", about, false, ok, best) else { self.pl[m].no_target = true; return };
+                let card = self.pl[q as usize].gy.remove(k);
+                say!(self, "    exiles {} of {} (castable)", self.def(card).name, self.name(q));
+                self.hoarded(q);
+                self.pl[m].exile.push(Playable { card, until: self.turn, burn: 0, free: false, owner: q, any: true, by: POACHED });
+                self.crime(me);
+            }
+            Fx::CourtTop => {
+                let of: Vec<u8> = self.opps(me).into_iter().filter(|&q| !self.veiled(q) && !self.pl[q as usize].library.is_empty()).collect();
+                let w = self.weights(me);
+                if let Some(q) = self.choose_player(me, "Exile the top card of whose library?", about, &of, |_| of.iter().copied().max_by(|&a, &b| w[a as usize].total_cmp(&w[b as usize]))) {
+                    if let Some(card) = self.pop_top(q) {
+                        say!(self, "    exiles {} of {} (playable)", self.def(card).name, self.name(q));
+                        self.pl[m].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: q, any: true, by: 0 });
+                        self.named.four.court.push((c.src.id, card, q));
+                        self.hoarded(q);
+                    }
+                }
+                if self.monarch != Some(me) { return }
+                // (one of all that this has exiled and that is still there)
+                let mut mine: Vec<(CardId, u8)> = self.named.four.court.iter().filter(|x| x.0 == c.src.id && self.pl[m].exile.iter().any(|e| e.card == x.1 && e.owner == x.2)).map(|x| (x.1, x.2)).collect();
+                mine.sort();
+                mine.dedup();
+                mine.retain(|x| self.def(x.0).types & LAND == 0);
+                let was = mine.clone();
+                // (it leaves the list before it is cast, so that no trial sees it twice)
+                let had: Vec<Playable> = self.pl[m].exile.clone();
+                self.pl[m].exile.retain(|e| !was.iter().any(|x| x.0 == e.card && x.1 == e.owner));
+                let done = self.cast_one(me, &mut mine, 99, After::Graveyard);
+                let gone = was.iter().find(|x| !mine.contains(x)).copied().filter(|_| done);
+                let mut skip = gone;
+                for e in had {
+                    if !was.iter().any(|x| x.0 == e.card && x.1 == e.owner) { continue }
+                    if skip.is_some_and(|x| x.0 == e.card && x.1 == e.owner) { skip = None; continue }
+                    self.pl[m].exile.push(e);
+                }
+                if let Some(x) = gone { if let Some(k) = self.named.four.court.iter().position(|y| y.0 == c.src.id && y.1 == x.0 && y.2 == x.1) { self.named.four.court.remove(k); } }
+            }
+            Fx::Hex => {
+                let q = c.that;
+                let n = self.rng.below(6) as i32 + 1;
+                say!(self, "    rolls {n}");
+                let v = self.card_view(self.deck(me).commander, me);
+                self.emit_n(Ev::Rolled, v, me, n);
+                self.dmg_player(q, n, &c.src, false);
+                let of: Vec<u8> = self.opps(me).into_iter().filter(|&x| x != q).collect();
+                if of.is_empty() { return }
+                let new = of[self.rng.below(of.len())];
+                if let Some(i) = self.idx(c.src.id) { self.bf[i].mark = Some(new); say!(self, "    {} now curses {}", self.def(c.src.card).name, self.name(new)) }
+            }
+            Fx::LoseCounters => for q in self.opps(me) { let q = &mut self.pl[q as usize]; (q.poison, q.energy, q.experience, q.rad) = (0, 0, 0, 0) },
+            Fx::Blooded => self.named.four.blooded.push((c.it.id, c.src.id)),
+            Fx::BloodPrep => if self.phase == Phase::Combat && self.named.four.blooded.contains(&(c.it.id, c.src.id)) {
+                if let Some(i) = self.idx(c.src.id) { if !self.bf[i].ready { self.bf[i].ready = true; say!(self, "    {} is prepared", self.def(self.bf[i].card).name) } }
+            },
+            Fx::CastCopyX { name } => {
+                let Some(i) = self.idx(c.src.id).filter(|&i| self.bf[i].ready) else { return };
+                self.bf[i].ready = false;
+                let card = self.db.index[name];
+                self.copy_spell(me, card, c.x);
+            }
+            Fx::Mimic { name } => {
+                let (id, t) = (c.src.id, c.it.id);
+                if id == t || self.idx(id).is_none() { return }
+                let Some(j) = self.idx(t) else { return };
+                let (card, imprint, also) = (self.bf[j].card, self.bf[j].imprint, self.db.index[name]);
+                let go = |g: &mut Game| {
+                    g.becomes(id, card, true, imprint, false);
+                    if let Some(i) = g.idx(id) { g.bf[i].also = Some(also) }
+                    g.refresh();
+                };
+                let title = self.titled(me, || format!("Become a copy of {}?", self.def(card).name));
+                // (worth it if the copy is stronger than what it is now; it keeps this ability)
+                let better = |g: &Game| { let v = |x: u32| g.idx(x).map_or(0.0, |i| g.creature_value(i)); v(t) > v(id) + 0.5 };
+                if self.choose_may(me, &title, about, better) { go(self) }
+            }
+            Fx::Handy => {
+                let id = c.it.id;
+                if self.idx(id).is_none() { return }
+                self.named.four.handy.push(id);
+                static GOES: std::sync::LazyLock<Vec<Fx>> = std::sync::LazyLock::new(|| vec![Fx::Later { at: crate::db::Soon::Upkeep, fx: vec![Fx::Remove { how: How::Sacrifice, to: Sel::It }] }]);
+                self.run(&GOES, c);
             }
             Fx::Nemesis => {
                 // (any other target; a player who is dealt it never gains life again)

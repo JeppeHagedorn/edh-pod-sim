@@ -200,6 +200,8 @@ impl Game {
         // --- names2
         self.refresh_names2();
         self.refresh_names3();
+        // --- names4
+        self.refresh_names4();
     }
     /// What this costs somebody who may spend mana as though it were mana of any colour ({C} stays what it is).
     pub(super) fn dyed(&self, p: u8, cost: &Cost, spell: Option<&View>) -> Option<Cost> {

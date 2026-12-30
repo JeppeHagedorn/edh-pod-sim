@@ -295,10 +295,12 @@ impl Game {
         let mut g = 0;
         for (i, m) in self.bf.iter().enumerate().filter(|x| !x.1.blank) {
             for d in &self.def(m.card).r.dues {
-                let who = match d.who.as_str() { "opps" => p != m.ctrl, "waiting" => p != self.active, _ => true };
+                let who = match d.who.as_str() { /* --- names4 */ "you" => p == m.ctrl, "opps" => p != m.ctrl, "waiting" => p != self.active, _ => true };
                 if who && self.fits(&d.f, v, p, m.id) && d.cond.as_ref().is_none_or(|k| self.cond(k, &self.ctx(m.ctrl, self.view(i)))) { g += d.n }
             }
         }
+        // --- names4 (rules that belong to no permanent: what they say about their own player)
+        if self.any.lasting { for (q, k, _, _) in self.rulings() { for d in &self.def(k).r.dues { if d.who == "you" && q == p && self.fits(&d.f, v, p, 0) { g += d.n } } } }
         g
     }
 

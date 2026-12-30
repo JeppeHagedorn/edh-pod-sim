@@ -1471,3 +1471,525 @@ fn kefka_dances() {
     t.0.refresh();
     assert!(!has(&t, k, INDESTRUCTIBLE));
 }
+
+// ---- cards that turn over, cards in exile, copies
+fn chapter(t: &mut T, s: u32, k: i32) { let i = at(t, s); t.0.bf[i].charge = k; t.0.lore(s, k) }
+fn dies(t: &mut T, x: u32) { let i = at(t, x); t.0.leave(i, How::Destroy); t.0.settle(); t.0.refresh() }
+#[test]
+fn edgar_sleeps_in_his_coffin() {
+    let mut t = start();
+    let e = on(&mut t, 0, "Edgar, Charmed Groom");
+    let v = on(&mut t, 0, "Vampire Nighthawk");
+    assert_eq!(pt(&t, v), (3, 4));
+    dies(&mut t, e);
+    assert_eq!((there(&t, 0, "Edgar Markov's Coffin"), pt(&t, v)), (1, (2, 3)), "{}", log(&t));
+    for _ in 0..3 { upkeep(&mut t, 0) }
+    assert_eq!((there(&t, 0, "Edgar, Charmed Groom"), there(&t, 0, "Vampire 1/1 lifelink"), there(&t, 0, "Edgar Markov's Coffin")), (1, 3, 0), "{}", log(&t));
+    let e = named(&t, "Edgar, Charmed Groom")[0];
+    assert_eq!(perm(&t, e).charge, 0);
+    // a token copy has no other side to return as
+    let mut t = start();
+    let e = on(&mut t, 0, "Edgar, Charmed Groom");
+    t.0.copy_token(e, 0, 1, false, None, None);
+    let c = t.0.bf.iter().find(|m| m.copy).map(|m| m.id);
+    if let Some(c) = c { dies(&mut t, c); assert_eq!(there(&t, 0, "Edgar Markov's Coffin"), 0) }
+}
+#[test]
+fn pakpatiq_and_the_second_time() {
+    let mut t = start();
+    let o = on(&mut t, 0, "Ojer Pakpatiq, Deepest Epoch");
+    let e = on(&mut t, 1, "Serra Angel");
+    cast(&mut t, 0, "Murder", 0);
+    assert!(t.0.idx(e).is_none() && in_gy(&t, 0, "Murder") == 0 && t.0.pl[0].suspended.len() == 1, "{}", log(&t));
+    cast(&mut t, 0, "Divination", 0);
+    assert_eq!(in_gy(&t, 0, "Divination"), 1);
+    dies(&mut t, o);
+    let l = named(&t, "Temple of Cyclical Time")[0];
+    assert!(!awake(&t, l) && perm(&t, l).charge == 3 && !usable(&mut t, l, 0), "{}", log(&t));
+    let i = at(&t, l);
+    (t.0.bf[i].tapped, t.0.bf[i].charge) = (false, 1);
+    let f = hold(&mut t, 0, "Spellstutter Sprite");
+    let _ = f;
+    lands(&mut t, 0, "Island", 1);
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    assert_eq!(perm(&t, l).charge, 0, "{}", log(&t));
+    let i = at(&t, l);
+    t.0.bf[i].tapped = false;
+    t.0.active = 0;
+    use_it(&mut t, l, 0);
+    assert_eq!(there(&t, 0, "Ojer Pakpatiq, Deepest Epoch"), 1, "{}", log(&t));
+}
+#[test]
+fn sorin_turns_when_life_was_gained() {
+    let mut t = start();
+    on(&mut t, 0, "Sorin of House Markov");
+    let v = t.0.card_view(id(&t, "Swamp"), 0);
+    t.0.active = 0;
+    t.0.emit(Ev::Main2, v, 0);
+    t.0.settle();
+    assert_eq!(there(&t, 0, "Sorin, Ravenous Neonate"), 0);
+    t.0.gain(0, 3);
+    t.0.emit(Ev::Main2, v, 0);
+    t.0.settle();
+    let s = named(&t, "Sorin, Ravenous Neonate")[0];
+    assert_eq!(perm(&t, s).charge, 3, "{}", log(&t));
+    let l: i32 = (1..4).map(|q| life(&t, q)).sum();
+    use_it(&mut t, s, 1);
+    assert_eq!((1..4).map(|q| life(&t, q)).sum::<i32>(), l - 3, "{}", log(&t));
+    let i = at(&t, s);
+    (t.0.bf[i].used, t.0.bf[i].charge) = (0, 6);
+    let a = on(&mut t, 1, "Serra Angel");
+    use_it(&mut t, s, 2);
+    assert!(perm(&t, a).ctrl == 0 && perm(&t, a).subs & t.0.db.sub_bit("Vampire") != 0, "{}", log(&t));
+}
+#[test]
+fn ral_flips_a_coin() {
+    let mut won = 0;
+    for s in 0..8 {
+        let mut t = start();
+        t.0.rng = Rng(s * 31 + 3);
+        t.0.active = 0;
+        t.0.phase = Phase::Main1;
+        on(&mut t, 0, "Ral, Monsoon Mage");
+        let f = hold(&mut t, 0, "Divination");
+        assert_eq!(t.0.spell_cost(0, id(&t, "Divination"), f, 0).g, 1);
+        t.0.pl[0].hand.clear();
+        cast(&mut t, 0, "Divination", 0);
+        if let Some(&p) = named(&t, "Ral, Leyline Prodigy").first() {
+            won += 1;
+            assert_eq!(perm(&t, p).charge, 3, "{}", log(&t));
+            use_it(&mut t, p, 0);
+            let f = hold(&mut t, 0, "Divination");
+            assert_eq!(t.0.spell_cost(0, id(&t, "Divination"), f, 0).g, 1, "{}", log(&t));
+            let i = at(&t, p);
+            (t.0.bf[i].used, t.0.bf[i].charge) = (0, 8);
+            stock(&mut t, 0, &["Divination", "Swamp", "Murder", "Serra Angel", "Island", "Island", "Island", "Island", "Swamp"]);
+            t.0.pl[0].exile.clear();
+            use_it(&mut t, p, 2);
+            assert!(t.0.pl[0].exile.len() == 2 && t.0.pl[0].exile.iter().all(|e| e.free), "{}", log(&t));
+        } else { assert_eq!(life(&t, 0), 39, "{}", log(&t)) }
+    }
+    assert!((1..8).contains(&won), "{won}");
+}
+#[test]
+fn rona_and_what_hurts_her() {
+    let mut t = start();
+    let r = on(&mut t, 0, "Rona, Herald of Invasion");
+    use_it(&mut t, r, 0);
+    assert!(!awake(&t, r));
+    cast(&mut t, 0, "Sol Ring", 0);
+    assert!(!awake(&t, r));
+    cast(&mut t, 0, "Isamaru, Hound of Konda", 0);
+    assert!(awake(&t, r));
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    use_it(&mut t, r, 1);
+    assert_eq!((pt(&t, r), there(&t, 0, "Rona, Tolarian Obliterator")), ((5, 5), 1), "{}", log(&t));
+    hold(&mut t, 1, "Serra Angel");
+    let a = on(&mut t, 1, "Llanowar Elves");
+    let v = t.0.view(at(&t, a));
+    let i = at(&t, r);
+    t.0.dmg_perm(i, 1, &v);
+    t.0.settle();
+    assert_eq!((there(&t, 0, "Serra Angel"), t.0.pl[1].hand.len()), (1, 0), "{}", log(&t));
+    hold(&mut t, 1, "Swamp");
+    let i = at(&t, r);
+    t.0.dmg_perm(i, 1, &v);
+    t.0.settle();
+    assert_eq!(there(&t, 0, "Swamp"), 1, "{}", log(&t));
+}
+#[test]
+fn a_great_synthesis() {
+    let mut t = start();
+    let j = on(&mut t, 0, "Jin-Gitaxias");
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    for _ in 0..6 { hold(&mut t, 0, "Swamp"); }
+    assert!(!usable(&mut t, j, 0));
+    hold(&mut t, 0, "Serra Angel");
+    let (e, p) = (on(&mut t, 1, "Llanowar Elves"), on(&mut t, 1, "Sol Ring"));
+    use_it(&mut t, j, 0);
+    let s = named(&t, "The Great Synthesis")[0];
+    assert_eq!(t.0.pl[0].hand.len(), 14, "{}", log(&t));
+    chapter(&mut t, s, 2);
+    t.0.settle();
+    assert!(t.0.idx(e).is_none() && t.0.idx(p).is_some());
+    chapter(&mut t, s, 3);
+    t.0.settle();
+    assert!(there(&t, 0, "Serra Angel") >= 1 && there(&t, 0, "Jin-Gitaxias") == 1 && there(&t, 0, "The Great Synthesis") == 0, "{}", log(&t));
+}
+#[test]
+fn a_grand_evolution() {
+    let mut t = start();
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    let v = on(&mut t, 0, "Vorinclex");
+    let mut top = vec!["Swamp"; 12];
+    (top[2], top[5]) = ("Serra Angel", "Vampire Nighthawk");
+    stock(&mut t, 0, &top);
+    use_it(&mut t, v, 0);
+    assert_eq!((there(&t, 0, "Serra Angel"), there(&t, 0, "Vampire Nighthawk"), in_gy(&t, 0, "Swamp")), (1, 1, 8), "{}", log(&t));
+    let s = named(&t, "The Grand Evolution")[0];
+    chapter(&mut t, s, 2);
+    t.0.settle();
+    assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 0).map(|m| m.counters).sum::<i32>(), 7, "{}", log(&t));
+    let o = on(&mut t, 1, "Llanowar Elves");
+    chapter(&mut t, s, 3);
+    t.0.settle();
+    let a = named(&t, "Serra Angel")[0];
+    let k = (16..24).find(|&k| t.0.act_at(at(&t, a), k).is_some()).expect("it can fight");
+    t.0.pl[0].pool = [9; 6];
+    t.0.act(0, Action::Ability(a, k, 0));
+    t.0.settle();
+    assert!(t.0.idx(o).is_none() && there(&t, 0, "Vorinclex") == 1, "{}", log(&t));
+}
+#[test]
+fn vohar_loots_and_leaves() {
+    let mut t = start();
+    let v = on(&mut t, 0, "Vohar, Vodalian Desecrator");
+    stock(&mut t, 0, &["Divination", "Swamp"]);
+    use_it(&mut t, v, 0);
+    assert_eq!((life(&t, 1), life(&t, 0)), (39, 41), "{}", log(&t));
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    use_it(&mut t, v, 1);
+    t.0.pl[0].pool = [9; 6];
+    let k = t.0.pl[0].gy.iter().position(|&k| k == id(&t, "Divination")).unwrap();
+    assert!(t.0.legal(0, Action::Cast(From::Gy(k), 0)));
+    t.0.act(0, Action::Cast(From::Gy(k), 0));
+    t.0.settle();
+    assert_eq!(gone(&t, 0, "Divination"), 1, "{}", log(&t));
+}
+#[test]
+fn rikku_steals_a_counter() {
+    let mut t = start();
+    let r = on(&mut t, 0, "Rikku, Resourceful Guardian");
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    assert!(!usable(&mut t, r, 0));
+    let a = on(&mut t, 1, "Serra Angel");
+    let i = at(&t, a);
+    t.0.bf[i].counters = 1;
+    t.0.refresh();
+    use_it(&mut t, r, 0);
+    assert!(pt(&t, a) == (4, 4) && pt(&t, r) == (3, 4) && has(&t, r, UNBLOCKABLE), "{}", log(&t));
+}
+#[test]
+fn a_beacon_for_planeswalkers() {
+    let mut t = start();
+    on(&mut t, 0, "Interplanar Beacon");
+    lands(&mut t, 0, "Swamp", 2);
+    let f = hold(&mut t, 0, "Jace Beleren");
+    assert!(t.0.legal(0, Action::Cast(f, 0)), "{{1}}{{U}}{{U}} from a Swamp and what it feeds: the other Swamp pays the rest");
+    let g = hold(&mut t, 0, "Serra Angel");
+    assert!(!t.0.legal(0, Action::Cast(g, 0)));
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    assert_eq!(life(&t, 0), 41);
+}
+#[test]
+fn only_lands_attack_with_bumi() {
+    let mut t = start();
+    lands(&mut t, 0, "Forest", 3);
+    let b = enters(&mut t, 0, "Bumi, Unleashed");
+    let l = t.0.bf.iter().find(|m| m.types & LAND != 0 && m.types & CREATURE != 0).expect("earthbent").id;
+    let e = on(&mut t, 0, "Serra Angel");
+    sleeps(&mut t, l);
+    let i = at(&t, b);
+    t.0.bf[i].sick = false;
+    let was = life(&t, 1);
+    t.0.active = 0;
+    t.0.phase = Phase::Combat;
+    t.0.combats(Some(vec![(b, 1)]));
+    t.0.settle();
+    let total: i32 = (1..4).map(|q| 40 - life(&t, q)).sum();
+    assert!(was - life(&t, 1) >= 5 && total == 9 && awake(&t, e), "{total} {}", log(&t));
+}
+#[test]
+fn a_storm_copies_the_second() {
+    let mut t = start();
+    on(&mut t, 0, "Storm of Saruman");
+    cast(&mut t, 0, "Sol Ring", 0);
+    cast(&mut t, 0, "Isamaru, Hound of Konda", 0);
+    assert_eq!((there(&t, 0, "Sol Ring"), there(&t, 0, "Isamaru, Hound of Konda")), (1, 2), "{}", log(&t));
+    cast(&mut t, 0, "Llanowar Elves", 0);
+    assert_eq!(there(&t, 0, "Llanowar Elves"), 1);
+}
+#[test]
+fn a_vanguard_of_tokens() {
+    let mut t = start();
+    let n = on(&mut t, 0, "Neyali, Suns' Vanguard");
+    stock(&mut t, 0, &["Sol Ring", "Swamp", "Island"]);
+    attack(&mut t, 0, &[(n, 1)]);
+    assert!(t.0.pl[0].exile.is_empty());
+    let w = on(&mut t, 0, "Warrior 1/1");
+    let l = life(&t, 1);
+    attack(&mut t, 0, &[(w, 1)]);
+    assert_eq!((t.0.pl[0].exile.len(), life(&t, 1)), (1, l - 2), "{}", log(&t));
+    t.0.pl[0].pool = [9; 6];
+    assert!(t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+    upkeep(&mut t, 0);
+    t.0.phase = Phase::Main1;
+    t.0.pl[0].pool = [9; 6];
+    assert!(!t.0.legal(0, Action::Cast(From::Exile(0), 0)), "no token has attacked this turn");
+}
+#[test]
+fn a_brushrazer_and_its_scraps() {
+    let mut t = start();
+    let b = on(&mut t, 0, "Evendo Brushrazer");
+    lands(&mut t, 0, "Swamp", 1);
+    stock(&mut t, 0, &["Sol Ring", "Island"]);
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    use_it(&mut t, b, 0);
+    assert_eq!((t.0.pl[0].exile.len(), in_gy(&t, 0, "Swamp")), (1, 1), "{}", log(&t));
+    t.0.pl[0].pool = [9; 6];
+    assert!(t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+    dies(&mut t, b);
+    t.0.pl[0].pool = [9; 6];
+    assert!(!t.0.legal(0, Action::Cast(From::Exile(0), 0)), "it has to be there");
+}
+#[test]
+fn a_lizard_with_outlaws() {
+    let mut t = start();
+    on(&mut t, 0, "Laughing Jasper Flint");
+    on(&mut t, 0, "Dire Fleet Daredevil");
+    let s = on(&mut t, 0, "Serra Angel");
+    let i = at(&t, s);
+    t.0.bf[i].owner = 1;
+    t.0.refresh();
+    assert!(perm(&t, s).subs & t.0.db.sub_bit("Mercenary") != 0);
+    for q in 1..4 { stock(&mut t, q, &["Llanowar Elves", "Swamp", "Divination", "Island", "Island"]) }
+    upkeep(&mut t, 0);
+    assert!(t.0.pl[0].exile.len() == 2 && t.0.pl[0].exile.iter().all(|e| e.any), "three outlaws, one card a land: {}", log(&t));
+}
+#[test]
+fn a_design_of_fate() {
+    let mut t = start();
+    let d = on(&mut t, 0, "Demon of Fate's Design");
+    let f = hold(&mut t, 0, "Smothering Tithe");
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    assert!(!t.0.legal(0, Action::Cast(f, 0)) && t.0.legal(0, Action::Cast(f, crate::game::OFFERED)));
+    t.0.act(0, Action::Cast(f, crate::game::OFFERED));
+    t.0.settle();
+    assert_eq!((there(&t, 0, "Smothering Tithe"), life(&t, 0)), (1, 36), "{}", log(&t));
+    let f = hold(&mut t, 0, "Glorious Anthem");
+    assert!(!t.0.legal(0, Action::Cast(f, crate::game::OFFERED)), "once each turn");
+    use_it(&mut t, d, 0);
+    assert_eq!(pt(&t, d), (10, 6), "{}", log(&t));
+}
+#[test]
+fn a_daredevil_borrows_a_spell() {
+    let mut t = start();
+    bury(&mut t, 1, "Divination");
+    lands(&mut t, 0, "Mountain", 3);
+    enters(&mut t, 0, "Dire Fleet Daredevil");
+    assert!(t.0.pl[0].exile.len() == 1 && t.0.pl[1].gy.is_empty(), "{}", log(&t));
+    t.0.act(0, Action::Cast(From::Exile(0), 0));
+    t.0.settle();
+    assert_eq!((t.0.pl[0].hand.len(), gone(&t, 1, "Divination")), (2, 1), "{}", log(&t));
+}
+#[test]
+fn a_court_exiles() {
+    let mut t = start();
+    enters(&mut t, 0, "Court of Locthwain");
+    for q in 1..4 { stock(&mut t, q, &["Serra Angel", "Divination", "Island", "Island"]) }
+    upkeep(&mut t, 0);
+    assert_eq!((there(&t, 0, "Serra Angel"), t.0.pl[0].exile.len()), (1, 0), "{}", log(&t));
+    t.0.monarch = Some(1);
+    upkeep(&mut t, 0);
+    assert_eq!(t.0.pl[0].exile.len(), 1, "{}", log(&t));
+    t.0.pl[0].pool = [9; 6];
+    t.0.phase = Phase::Main1;
+    assert!(t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+}
+#[test]
+fn a_hex_moves_on() {
+    let mut t = start();
+    let h = enters(&mut t, 0, "Maddening Hex");
+    let q = perm(&t, h).mark.unwrap();
+    cast(&mut t, q, "Llanowar Elves", 0);
+    assert_eq!(perm(&t, h).mark, Some(q));
+    cast(&mut t, q, "Sol Ring", 0);
+    let l = life(&t, q as usize);
+    assert!((34..40).contains(&l) && perm(&t, h).mark != Some(q) && perm(&t, h).mark != Some(0), "{}", log(&t));
+}
+#[test]
+fn a_sunrise_has_four_ways() {
+    let mut t = start();
+    on(&mut t, 0, "Glorious Sunrise");
+    let l = on(&mut t, 0, "Forest");
+    let v = t.0.card_view(id(&t, "Swamp"), 0);
+    t.0.active = 0;
+    t.0.emit(Ev::Combat, v, 0);
+    t.0.settle();
+    assert!(said(&t, "Glorious Sunrise triggers"), "{}", log(&t));
+    static GIFT: std::sync::LazyLock<Vec<Fx>> = std::sync::LazyLock::new(|| serde_json::from_str(r#"[{"do":"grant","name":"Gift of Glorious Sunrise","to":"it"}]"#).unwrap());
+    let w = t.0.view(at(&t, l));
+    let mut c = t.0.ctx(0, w);
+    t.0.run(&GIFT, &mut c);
+    let k = (16..24).find(|&k| t.0.act_at(at(&t, l), k).is_some()).expect("an ability more");
+    t.0.act(0, Action::Ability(l, k, 0));
+    t.0.settle();
+    assert_eq!(t.0.pl[0].pool[4], 3, "{}", log(&t));
+}
+#[test]
+fn fire_in_three_tiers() {
+    let mut t = start();
+    let (e, a) = (on(&mut t, 1, "Llanowar Elves"), on(&mut t, 1, "Vampire Nighthawk"));
+    let f = hold(&mut t, 0, "Fire Magic");
+    let c = id(&t, "Fire Magic");
+    let costs: Vec<i32> = [1, 2, 4].iter().map(|&x| t.0.spell_cost(0, c, f, x).mv()).collect();
+    assert_eq!(costs, [1, 3, 6]);
+    t.0.pl[0].pool = [9; 6];
+    assert!(!t.0.legal(0, Action::Cast(f, 3)), "one tier only");
+    t.0.act(0, Action::Cast(f, 1));
+    t.0.settle();
+    assert!(t.0.idx(e).is_none() && t.0.idx(a).is_some(), "{}", log(&t));
+    cast(&mut t, 0, "Fire Magic", 4);
+    assert!(t.0.idx(a).is_none(), "{}", log(&t));
+}
+#[test]
+fn the_final_act() {
+    let mut t = start();
+    let a = on(&mut t, 1, "Serra Angel");
+    on(&mut t, 2, "Lathliss, Dragon Queen");
+    bury(&mut t, 3, "Serra Angel");
+    t.0.pl[1].poison = 3;
+    cast(&mut t, 0, "Final Act", 0);
+    assert!(t.0.idx(a).is_none(), "{}", log(&t));
+}
+#[test]
+fn a_bait_is_taken() {
+    let mut t = start();
+    let a = on(&mut t, 1, "Serra Angel");
+    assert!(!can(&mut t, 0, "Take the Bait", 0));
+    t.0.active = 1;
+    t.0.phase = Phase::Combat;
+    let i = at(&t, a);
+    (t.0.bf[i].attacking, t.0.bf[i].tapped) = (Some(0), true);
+    cast(&mut t, 0, "Take the Bait", 0);
+    let v = t.0.view(at(&t, a));
+    let l = life(&t, 0);
+    t.0.dmg_player(0, 4, &v, true);
+    assert!(life(&t, 0) == l && awake(&t, a) && perm(&t, a).goaded & 1 == 1, "{}", log(&t));
+    t.0.dmg_player(0, 4, &v, false);
+    assert_eq!(life(&t, 0), l - 4);
+}
+#[test]
+fn sleep_paralysis() {
+    let mut t = start();
+    let a = on(&mut t, 1, "Serra Angel");
+    let f = enters(&mut t, 0, "Fear of Sleep Paralysis");
+    assert!(!awake(&t, a) && perm(&t, a).stun == 1, "{}", log(&t));
+    upkeep(&mut t, 1);
+    upkeep(&mut t, 1);
+    assert!(!awake(&t, a) && perm(&t, a).stun == 1);
+    dies(&mut t, f);
+    upkeep(&mut t, 1);
+    upkeep(&mut t, 1);
+    assert!(awake(&t, a));
+}
+#[test]
+fn a_sanguinist_prepares() {
+    let mut t = start();
+    let s = on(&mut t, 0, "Stensian Sanguinist");
+    let a = on(&mut t, 0, "Serra Angel");
+    assert!(!usable(&mut t, s, 0));
+    attack(&mut t, 0, &[(a, 1), (s, 1)]);
+    assert!(perm(&t, s).ready, "{}", log(&t));
+    t.0.phase = Phase::Main2;
+    let l = life(&t, 2);
+    t.0.pl[0].pool = [9; 6];
+    t.0.act(0, Action::Ability(s, 0, 4));
+    t.0.settle();
+    assert_eq!((life(&t, 2), life(&t, 0), perm(&t, s).ready), (l - 4, 52, false), "{}", log(&t));
+}
+#[test]
+fn an_imitator_keeps_its_ability() {
+    let mut t = start();
+    let s = on(&mut t, 0, "Sunfrill Imitator");
+    on(&mut t, 0, "Ghalta, Primal Hunger");
+    attack(&mut t, 0, &[(s, 1)]);
+    assert!(pt(&t, s) == (12, 12), "{}", log(&t));
+    assert_eq!(there(&t, 0, "Ghalta, Primal Hunger"), 2, "it keeps its own name");
+    assert!(perm(&t, s).also.is_some());
+}
+#[test]
+fn firion_makes_another_one() {
+    let mut t = start();
+    let f = on(&mut t, 0, "Firion, Wild Rose Warrior");
+    enters(&mut t, 0, "Pariah's Shield");
+    let of = named(&t, "Pariah's Shield");
+    assert_eq!(of.len(), 2, "{}", log(&t));
+    let c = *of.iter().find(|&&x| perm(&t, x).copy).unwrap();
+    let r = *of.iter().find(|&&x| !perm(&t, x).copy).unwrap();
+    t.0.pl[0].pool = [0, 0, 0, 0, 0, 1];
+    assert!(t.0.legal(0, Action::Equip(c, f)) , "{}", log(&t));
+    let _ = r;
+    t.0.act(0, Action::Equip(c, f));
+    assert!(has(&t, f, HASTE));
+    upkeep(&mut t, 1);
+    assert_eq!(named(&t, "Pariah's Shield").len(), 1, "{}", log(&t));
+}
+#[test]
+fn zirda_makes_it_cheap() {
+    let mut t = start();
+    on(&mut t, 0, "Zirda, the Dawnwaker");
+    let c = on(&mut t, 0, "Charix, the Raging Isle");
+    let s = on(&mut t, 0, "Shadowheart, Dark Justiciar");
+    let cost = |t: &T, x: u32| { let i = at(t, x); t.0.act_cost(0, t.0.act_at(i, 0).unwrap(), t.0.view(i), 0) };
+    assert_eq!((cost(&t, c).mv(), cost(&t, s).mv()), (1, 1));
+}
+#[test]
+fn an_infiltrator_counts_what_was_free() {
+    let mut t = start();
+    enters(&mut t, 0, "Satoru, the Infiltrator");
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+    cast(&mut t, 0, "Serra Angel", 0);
+    assert_eq!(t.0.pl[0].hand.len(), 1, "{}", log(&t));
+    enters(&mut t, 0, "Serra Angel");
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+}
+#[test]
+fn a_folk_hero_and_kin() {
+    let mut t = start();
+    on(&mut t, 0, "Folk Hero");
+    let m = on(&mut t, 0, "MacCready, Lamplight Mayor");
+    let i = at(&t, m);
+    assert!(t.0.is_commander(&t.0.bf[i]));
+    cast(&mut t, 0, "Llanowar Elves", 0);
+    assert_eq!(t.0.pl[0].hand.len(), 0);
+    cast(&mut t, 0, "Killian, Ink Duelist", 0);
+    assert_eq!(t.0.pl[0].hand.len(), 1, "a Human: {}", log(&t));
+    cast(&mut t, 0, "Killian, Ink Duelist", 0);
+    assert_eq!(t.0.pl[0].hand.len(), 1, "once a turn");
+}
+#[test]
+fn everybody_is_of_the_type() {
+    let mut t = start();
+    let e = on(&mut t, 0, "Llanowar Elves");
+    let o = on(&mut t, 1, "Llanowar Elves");
+    let w = t.0.db.sub_bit("Warrior");
+    on(&mut t, 0, "Leyline of Transformation");
+    assert!(w != 0 && perm(&t, e).subs & w != 0 && perm(&t, o).subs & w == 0);
+    assert!(t.0.card_view(id(&t, "Serra Angel"), 0).subs & w != 0);
+}
+#[test]
+fn an_artillery_of_counters() {
+    let mut t = start();
+    on(&mut t, 0, "Lux Artillery");
+    lands(&mut t, 0, "Swamp", 2);
+    lands(&mut t, 0, "Island", 2);
+    let f = hold(&mut t, 0, "Solemn Simulacrum");
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    let s = named(&t, "Solemn Simulacrum")[0];
+    assert_eq!(pt(&t, s), (4, 4), "{}", log(&t));
+    let i = at(&t, s);
+    t.0.bf[i].counters = 30;
+    end(&mut t, 0);
+    assert_eq!(life(&t, 1), 30, "{}", log(&t));
+}

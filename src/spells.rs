@@ -188,8 +188,10 @@ impl Game {
             say!(self, "    {} stays in exile (paradigm)", d.name);
             return self.pl[p as usize].paradigm.push(card);
         }
+        // --- names4
+        let again = d.r.rebound || d.types & INSTANT != 0 && self.any.named && self.has(p, |r| r.lend_rebound);
         let o = &mut self.pl[owner as usize];
-        if d.r.rebound && from_hand && after == After::Graveyard {
+        if again && from_hand && after == After::Graveyard {
             o.suspended.push((card, 1));
             return;
         }

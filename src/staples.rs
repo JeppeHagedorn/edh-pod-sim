@@ -877,7 +877,7 @@ impl Game {
     }
     /// The name of the side as which a card returns when it dies.
     pub(super) fn other_side(&self, card: CardId) -> &'static str {
-        self.def(card).r.trig.iter().find_map(|t| match t.fx.first() { Some(Fx::Reborn { name }) => Some(name.as_str()), _ => None }).unwrap_or("land")
+        self.def(card).r.trig.iter().find_map(|t| match t.fx.first() { Some(Fx::Reborn { name } | Fx::Arise { name, .. }) => Some(name.as_str()), _ => None }).unwrap_or("land")
     }
     /// Coat of Arms: as many +1/+1 as there are others with a creature type in common, for each of them on the battlefield. Creatures that are alike in that are counted together.
     pub(super) fn coats(&mut self) {
@@ -2789,6 +2789,8 @@ impl Game {
         } else if matches!(f, From::Gy(_)) { return None }
         let plain = self.spell_cost(p, card, f, 0);
         self.via.set(was);
+        // --- names4
+        if o.life && (self.pl[p as usize].life <= d.mv + if self.is_human(p) { 0 } else { 5 } || self.pl[p as usize].fixed.is_some()) { return None }
         let less = o.less.as_ref().map_or(0, |n| self.num(n, &self.ctx(p, v)));
         let k = match o.cost {
             // (what makes the spell cheaper or dearer counts for this cost, too)

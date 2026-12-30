@@ -139,10 +139,10 @@ impl Game {
     // ---- the Temple of Power
     /// Ojer Axonil has died: does he stay in the graveyard, for his own trigger to return him as a land? (Else he goes to the command zone.)
     pub(super) fn as_temple(&mut self, m: &Perm, o: u8, card: CardId) -> bool {
-        if m.blank || m.copy || m.card != card || !self.def(card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Reborn { .. }))) { return false }
+        if m.blank || m.copy || m.card != card || !self.def(card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Reborn { .. } | Fx::Arise { .. }))) { return false }
         let title = self.titled(o, || format!("Let {} return as a land, the {}? (Else the command zone.)", self.def(card).name, self.other_side(card)));
         // --- staples (Ojer Taq: three creatures have to attack before it turns back)
-        let hint = |g: &Game| if g.def(card).r.amplify { g.temple_first(o) } else { g.pl[o as usize].tax >= TEMPLE_TAX && g.creatures_of(o).len() >= 4 };
+        let hint = |g: &Game| if /* --- names4 */ g.arises(card) { true } else if g.def(card).r.amplify { g.temple_first(o) } else { g.pl[o as usize].tax >= TEMPLE_TAX && g.creatures_of(o).len() >= 4 };
         let stays = self.choose_may(o, &title, Some(card), hint);
         if stays { (self.pl[o as usize].rests, self.astray) = (true, true) }
         stays

@@ -366,6 +366,9 @@ pub struct More {
     /// "unplayed": a land that enters without being played / "this_cast": a spell, or a permanent that was cast this turn
     pub unplayed: bool,
     pub this_cast: bool,
+    // --- names4
+    /// "kindred": it shares a creature type with what asks
+    pub kindred: bool,
     /// "power<={#Goblin~you}": power (0), toughness (1), mana value (2) or the number of +1/+1 counters (3) is at most (or at least) a number that varies
     pub by: Vec<(u8, bool, Num)>,
     // --- tally
@@ -523,6 +526,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             "unplayed" => f.more.get_or_insert_default().unplayed = true,
             "this_cast" => f.more.get_or_insert_default().this_cast = true,
             "hued" => f.more.get_or_insert_default().hued = true,
+            // --- names4
+            "kindred" => f.more.get_or_insert_default().kindred = true,
             // --- axonil
             "led_color" => f.led_color = true,
             _ => {
@@ -1230,6 +1235,8 @@ pub enum Cond {
     /// this turn's combat damage hasn't been dealt yet / an opponent was dealt combat damage by a legendary creature this turn
     BeforeDamage,
     LegendHit,
+    /// "it" wasn't cast, or no mana was spent on it
+    ItFree,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -1324,7 +1331,7 @@ impl TryFrom<String> for Cond {
             // --- sets
             "from_exile" => Cond::FromExile,
             // --- staples
-            "before_damage" => Cond::BeforeDamage, "legend_hit" => Cond::LegendHit, "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
+            "before_damage" => Cond::BeforeDamage, "legend_hit" => Cond::LegendHit, "it_free" => Cond::ItFree, "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
             "a_commander" => Cond::ACommander, "first_noncreature" => Cond::FirstNoncreature,
             "new_name" => Cond::NewName, "opp_monarch" => Cond::OppMonarch, "their_turn" => Cond::TheirTurn, "first_loss" => Cond::FirstLoss, "from_elsewhere" => Cond::FromElsewhere, "no_twins" => Cond::NoTwins, "first_combat" => Cond::FirstCombat, "first_spell" => Cond::FirstSpell, "lone_attacker" => Cond::LoneAttacker, "src_attacking" => Cond::SrcAttacking,
             // --- end
@@ -2976,6 +2983,39 @@ pub enum Fx {
     HandOverSelf,
     /// it deals the event's amount to any other target; a player who is dealt it can't gain life any more
     Nemesis,
+    /// the source, which has died, returns from the graveyard as its other face under its owner's control, with so many charge counters
+    Arise { name: String, #[serde(default)] tapped: bool, #[serde(default)] charge: i32 },
+    /// copy the spell just cast ("it"); a copy of a permanent spell isn't legendary
+    CopyCommon,
+    /// "it", a card in exile, may be cast without paying its mana cost
+    FreeIt,
+    /// another combat phase after this one, in which only land creatures can attack
+    LandCombat,
+    /// exile the top card: it may be played in any turn in which its player attacked with a token (which has just happened) / in its player's turns in which they have
+    /// sacrificed a nontoken permanent (as has just happened), as long as the source is there
+    Vanguard,
+    Stray,
+    /// exile the top n cards of "that player"'s library; spells among them may be cast this turn, with mana of any type
+    StealSpells { n: Num },
+    /// exile the top n cards of your library: those that match may be cast this turn for free
+    OpenTop { n: i32, f: Filter },
+    /// a matching card from an opponent's graveyard is exiled and may be cast this turn, with mana of any type; then it is exiled again
+    Poach { f: Filter },
+    /// exile the top card of a target opponent's library: it may be played as long as it stays there, with mana of any type; the monarch may cast one of the cards exiled so for free
+    CourtTop,
+    /// (an Aura on a player) a six-sided die: that much damage to "that player", then it moves to another opponent at random
+    Hex,
+    /// each opponent loses all counters
+    LoseCounters,
+    /// when "it" deals combat damage to a player in this combat, the source becomes prepared / it has happened
+    Blooded,
+    BloodPrep,
+    /// cast a copy of this card for X, which has been paid; the source is no longer prepared
+    CastCopyX { name: String },
+    /// the source may become a copy of "it" for good, but keeps its name and has the abilities of the entry `name`
+    Mimic { name: String },
+    /// "it", an Equipment, has equip abilities that cost {2} less, and is sacrificed at the beginning of the next upkeep
+    Handy,
     /// a card at random from each opponent's graveyard is exiled; you may cast these for free, and who owns what you cast loses life equal to its mana value
     Raid,
     // --- end
@@ -3692,6 +3732,10 @@ pub struct Offer {
     /// for one spell each turn / only during its controller's turns / not from the graveyard and exile
     #[serde(default)]
     pub once: bool,
+    // --- names4
+    /// and life equal to the spell's mana value
+    #[serde(default)]
+    pub life: bool,
     #[serde(default)]
     pub mine: bool,
     #[serde(default)]
@@ -4924,6 +4968,12 @@ pub struct Rules {
     pub stutters: bool,
     /// matching creatures have so much more toxic
     pub lend_toxic: Option<(Filter, i32)>,
+    /// instants that its controller casts from hand have rebound
+    pub lend_rebound: bool,
+    /// stun counters can't be removed from permanents of its controller's opponents
+    pub no_wake: bool,
+    /// creatures that its controller controls, casts or owns elsewhere are of the chosen type, too
+    pub kindles: bool,
     /// cards that would be put into an opponent's graveyard are exiled
     pub leyline: bool,
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
@@ -5558,8 +5608,8 @@ fn named(c: &Card) -> bool {
     let r = &c.r;
     let words = format!("{r:?}");
     // --- names4
-    let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell);
-    if r.no_gain_me || r.no_gain_marked || !r.pool_stays.is_empty() || r.pool_reddens || r.cheap_beasts > 0 || r.one_land || r.counter_toll || r.balances || r.stutters || r.lend_toxic.is_some() || r.leyline
+    let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::Poach { .. } | Fx::Handy | Fx::Blooded);
+    if r.no_gain_me || r.no_gain_marked || !r.pool_stays.is_empty() || r.pool_reddens || r.cheap_beasts > 0 || r.one_land || r.counter_toll || r.balances || r.stutters || r.lend_toxic.is_some() || r.lend_rebound || r.no_wake || r.kindles || words.contains("kindred: true") || r.offer.as_ref().is_some_and(|o| o.life) || r.leyline
         || r.mana.iter().any(|a| a.roots || a.c == "kept") || r.trig.iter().any(|t| t.on == Ev::Scried) || every(r).into_iter().any(four) { return true }
     let own = |f: &Fx| matches!(f, Fx::Rampage | Fx::ForCame { .. } | Fx::RaiseSunk { .. } | Fx::Quiet { .. } | Fx::LastTurn
         | Fx::Convoked { .. } | Fx::Gate | Fx::Brisk { .. } | Fx::Nab | Fx::Airbend | Fx::Chant | Fx::Guarded { .. } | Fx::Gild | Fx::Blitzed { .. } | Fx::Acres
@@ -5600,7 +5650,7 @@ fn staples(c: &Card) -> bool {
 fn watches(c: &Card) -> bool {
     let r = &c.r;
     r.agent || r.lands_ready || r.no_extra || r.riot.is_some() || r.less_type > 0 || r.sure_f.is_some() || r.coats || r.ward_blight > 0 || r.ward_if.is_some() || !r.springs.is_empty() || r.fed.is_some()
-        || r.growth.iter().any(|g| g.all) || r.trig.iter().any(|t| matches!(t.on, Ev::Pinged)) || every(r).into_iter().any(|f| matches!(f, Fx::Earthbend { .. } | Fx::Harvest { .. } | Fx::AddMix { .. }) || matches!(f, Fx::Reborn { .. }) && !r.amplify)
+        || r.growth.iter().any(|g| g.all) || r.trig.iter().any(|t| matches!(t.on, Ev::Pinged)) || every(r).into_iter().any(|f| matches!(f, Fx::Earthbend { .. } | Fx::Harvest { .. } | Fx::AddMix { .. }) || matches!(f, Fx::Reborn { .. } | Fx::Arise { .. }) && !r.amplify)
 }
 /// The same for what is played from the library and the graveyard.
 fn zones(c: &Card) -> bool {
@@ -6282,7 +6332,7 @@ fn inner(fx: &Fx) -> Vec<&Vec<Fx>> {
 /// The other faces of a card that its permanent turns into or returns as.
 fn faces<'a>(fxs: Vec<&'a Vec<Fx>>, out: &mut Vec<&'a str>) {
     for fx in fxs.into_iter().flatten() {
-        if let Fx::TurnInto { name, to: Sel::Src } | Fx::FlipOver { name } | Fx::Reborn { name } = fx { out.push(name) }
+        if let Fx::TurnInto { name, to: Sel::Src } | Fx::FlipOver { name } | Fx::Reborn { name } | Fx::Arise { name, .. } = fx { out.push(name) }
         faces(inner(fx), out);
     }
 }
@@ -6307,7 +6357,7 @@ fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Re
             Fx::Unlock { name, .. } if !has(name) => return Err(format!("{card}: no '{name}'")),
             Fx::Emblem { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
             // --- names4
-            Fx::Root { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
+            Fx::Root { name } | Fx::Arise { name, .. } | Fx::Mimic { name } | Fx::CastCopyX { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
             Fx::Reborn { name } | Fx::Inkshield { name } | Fx::Sprout { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             _ => {}
         }

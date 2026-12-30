@@ -179,12 +179,15 @@ impl Game {
             GLIMPSED => Some(true),
             STASH => Some(self.active == p && e.owner != p && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.stashes)),
             BURIED => Some(self.pl[e.owner as usize].gy.contains(&e.card)),
-            _ => None,
+            // --- names4
+            _ => self.may_play4(p, e),
         }
     }
     /// The card at i in p's exile is cast: it leaves the graveyard that it lies in. Is it exiled afterwards?
     pub(super) fn out_of_grave(&mut self, p: u8, i: usize) -> bool {
         let e = &self.pl[p as usize].exile[i];
+        // --- names4
+        if e.by == names4::POACHED { return true }
         if e.by != BURIED { return false }
         let (card, o) = (e.card, e.owner as usize);
         if let Some(k) = self.pl[o].gy.iter().rposition(|&x| x == card) { self.pl[o].gy.remove(k); }

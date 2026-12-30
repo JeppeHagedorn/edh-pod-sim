@@ -92,6 +92,8 @@ impl Game {
             // --- staples
             && (!k.hued || at(me_id).is_some_and(|m| m.chosen & v.colors != 0))
             && (!k.cheap || self.costs_little(v.card))
+            // --- names4
+            && (!k.kindred || self.idx(me_id).is_some_and(|i| self.same_kind(v, &self.view(i))))
             // --- names3
             && (!k.borrowed || v.owner != v.ctrl)
             && (!k.akin || v.kw & CHANGELING != 0 && self.bf.iter().any(|m| m.ctrl == me && m.types & CREATURE != 0) || self.shares_kind(v, me))
