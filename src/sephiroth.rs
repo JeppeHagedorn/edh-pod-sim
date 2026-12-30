@@ -220,7 +220,7 @@ impl Game {
     pub(super) fn palmed(&mut self, q: u8, n: i32, src: &View) -> bool {
         let Some(k) = self.pl[q as usize].palms.iter().position(|x| self.palm_for(x, src)) else { return false };
         let (_, _, by) = self.pl[q as usize].palms.remove(k);
-        let n = n * self.times(src, q) * self.opp_times(q);
+        let n = self.dealt_with(n, src, q, self.phase == Phase::Combat && src.attacking);
         say!(self, "    {} prevents {n} damage of {} to {}", self.def(by).name, self.def(src.card).name, self.name(q));
         let v = self.plain_view(by, q);
         self.dmg_player(src.ctrl, n, &v, false);

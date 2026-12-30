@@ -101,9 +101,8 @@ impl Game {
     }
     /// A token enters where others come with it, or several kinds instead of one (`k`: so many times as many).
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn enter_with_more(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>, k: i32) -> u32 {
-        let (copy, pt) = (self.token_copy.take(), self.token_pt.take());
-        let mut card = card;
+    pub(super) fn enter_with_more(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>, k: i32, look: &events::Look) -> u32 {
+        let (mut card, was) = (card, card);
         for i in 0..self.bf.len() {
             if self.bf[i].ctrl != ctrl || self.bf[i].blank { continue }
             for (a, b, n) in &self.def(self.bf[i].card).r.swaps { if self.bf[i].level + 1 >= *n && self.db.index[a] == card { card = self.db.index[b] } }
@@ -120,16 +119,18 @@ impl Game {
         let with = self.bf.iter().filter(|m| m.ctrl == ctrl && !m.blank).find_map(|m| self.def(m.card).r.token_with.as_ref()).map(|n| self.db.index[n]);
         let more = (1 << has(self, &|r| r.token_with.is_some()).min(5)) - 1;
         let mut first = None;
+        let plain = events::Look::default();
         for _ in 0..k {
             for &t in &all {
                 if first.is_some() && self.bf.iter().filter(|m| m.ctrl == ctrl).count() >= 150 { break }
-                (self.token_copy, self.token_pt) = if t == card { (copy, pt) } else { (None, None) };
+                let t = self.arrayed(t, ctrl, if t == was { look } else { &plain });
                 let id = self.enter_as(t, owner, ctrl, x, tapped, haste, attacking, false);
                 first.get_or_insert(id);
                 for _ in 0..if with.is_some() { more } else { 0 } {
                     if self.bf.iter().filter(|m| m.ctrl == ctrl).count() >= 150 { break }
-                    let id = self.enter_as(with.unwrap(), ctrl, ctrl, 0, tapped, haste, attacking, false);
-                    if let (Some(until), Some(i)) = (copy, self.idx(id)) { self.bf[i].until = until }
+                    let t = self.arrayed(with.unwrap(), ctrl, &plain);
+                    let id = self.enter_as(t, ctrl, ctrl, 0, tapped, haste, attacking, false);
+                    if let (Some(until), Some(i)) = (look.copy, self.idx(id)) { self.bf[i].until = until }
                 }
             }
         }

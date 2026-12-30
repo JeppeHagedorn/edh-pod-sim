@@ -165,7 +165,7 @@ def timing(t, e):
     if a > max(b, 0) + sum("your_turn" in str(x) for x in acts) and a > sum(bool(x.get("sorcery")) for x in acts): out.append(f"as a sorcery: {a} in the text, {max(b, 0)} in the entry")
     if b > a and not re.search(r"during your turn|turns you own|Junk|Transmute|Forecast|Class|Suspend|exhaust|Exhaust", q): out.append("as a sorcery in the entry only")
     # (parts of one ability share the limit: `same`)
-    a = len(re.findall(r"only once each turn", q)); b = sum(bool(x.get("once") and not x.get("same")) for k in ("act", "trig") for z in (e, *e.get("faces", [])) for x in z.get(k, []) if isinstance(x, dict) and x.get("on") != "blocked")
+    a = len(re.findall(r"only once each turn", q)); b = sum(bool(x.get("once") and not x.get("same")) for k in ("act", "trig") for z in (e, *e.get("faces", [])) for x in z.get(k, []) if isinstance(x, dict))
     if b > max(a, len(re.findall(r"once (?:each|per) turn|first time each turn", q))): out.append(f"once each turn: {a} in the text, {b} in the entry, each for itself")
     if a > b and '"once"' not in str(e.get("lend", "")).replace("'", '"'): out.append(f"once each turn: {a} in the text, {b} in the entry")
     return out

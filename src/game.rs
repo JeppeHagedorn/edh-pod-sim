@@ -1196,7 +1196,9 @@ pub struct Game {
     /// damage as it was dealt, until everything that comes at once has been
     blows: Vec<events::Blow>,
     /// what the token copy that enters now is besides, and whether it isn't legendary
-    garb: Option<Box<(blocks::Shape, bool)>>,
+    garb: Option<Box<events::Garb>>,
+    /// more than one permanent enters at the same time just now (`Game::as_one`)
+    arriving: bool,
     /// the copy that is cast now has been paid for
     prepaid: bool,
     shunning: Vec<u32>,
@@ -1505,7 +1507,7 @@ impl Game {
             // --- xyris and ivy
             piles: Default::default(), aim_at: Default::default(),
             // --- staples
-            blows: vec![], prepaid: false, garb: None, meanwhile: vec![], shunning: vec![], replacing: vec![], forbidden: vec![], tides: 0, minted: vec![], last_dead: 0, falling: None, reading: None, bleeding: 0, via: Default::default(), ghosts: vec![], struck: false, arms: Default::default(), court: Default::default(),
+            blows: vec![], prepaid: false, garb: None, arriving: false, meanwhile: vec![], shunning: vec![], replacing: vec![], forbidden: vec![], tides: 0, minted: vec![], last_dead: 0, falling: None, reading: None, bleeding: 0, via: Default::default(), ghosts: vec![], struck: false, arms: Default::default(), court: Default::default(),
             doomed: vec![], comeback: vec![], flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: false, sweeping: false, flicks: 0,
             end_step: false, fights: vec![], dying: vec![], palm_at: None, seated: None,
             holds: vec![], wounds: vec![], golden: false, gold_now: false, kid: None,
@@ -1564,7 +1566,7 @@ impl Game {
             // --- xyris and ivy
             piles: self.piles.clone(), aim_at: self.aim_at.clone(),
             // --- staples
-            blows: self.blows.clone(), prepaid: false, garb: None, meanwhile: self.meanwhile.clone(), shunning: vec![], replacing: self.replacing.clone(), forbidden: self.forbidden.clone(), tides: self.tides, minted: self.minted.clone(), last_dead: self.last_dead, falling: self.falling, reading: self.reading, bleeding: self.bleeding, via: Default::default(), ghosts: self.ghosts.clone(), struck: false, arms: self.arms.clone(), court: self.court.clone(),
+            blows: self.blows.clone(), prepaid: false, garb: None, arriving: false, meanwhile: self.meanwhile.clone(), shunning: vec![], replacing: self.replacing.clone(), forbidden: self.forbidden.clone(), tides: self.tides, minted: self.minted.clone(), last_dead: self.last_dead, falling: self.falling, reading: self.reading, bleeding: self.bleeding, via: Default::default(), ghosts: self.ghosts.clone(), struck: false, arms: self.arms.clone(), court: self.court.clone(),
             doomed: self.doomed.clone(), comeback: self.comeback.clone(), flick_only: None, flick_saves: None, send_home: None, fighting: None, awaits: None, awaits_use: None, prey: None, copying: self.copying, sweeping: false, flicks: 0,
             end_step: self.end_step, fights: self.fights.clone(), dying: self.dying.clone(), palm_at: self.palm_at, seated: self.human.as_ref().map(|h| h.seat).or(self.seated),
             // --- magar
@@ -2030,6 +2032,12 @@ impl Game {
         self.refresh_now()
     }
     fn refresh_now(&mut self) {
+        // --- lasting (what has left the graveyard is another object if it comes back)
+        for q in self.pl.iter_mut().filter(|q| !q.flashy.is_empty() || !q.jump.is_empty()) {
+            q.jump.retain(|k| q.gy.contains(k));
+            let l = std::mem::take(&mut q.flashy);
+            for k in l { if q.flashy.iter().filter(|&&x| x == k).count() < q.gy.iter().filter(|&&x| x == k).count() { q.flashy.push(k) } }
+        }
         let n = self.bf.len();
         crate::pilot::WORKED.with(|t| t.set(t.get() + n as u64));
         // --- sidisi
@@ -2167,9 +2175,11 @@ impl Game {
         }
         // --- lasting
         if self.any.lasting {
-            for (q, c, id) in self.rulings() {
+            for (q, c, id, emblem) in self.rulings() {
+                // (emblems are done)
+                if emblem && self.any.bloom { continue }
                 let x = self.ruling_ctx(q, c, id);
-                for s in &self.def(c).r.stat { if (id != 0 || !self.any.bloom) && s.cond.as_ref().is_none_or(|k| self.cond(k, &x)) { statics.push((q, id, s, self.num(&s.p, &x), self.num(&s.t, &x))) } }
+                for s in &self.def(c).r.stat { if s.cond.as_ref().is_none_or(|k| self.cond(k, &x)) { statics.push((q, id, s, self.num(&s.p, &x), self.num(&s.t, &x))) } }
             }
         }
         for q in 0..self.pl.len() {
@@ -3436,7 +3446,11 @@ impl Game {
     }
     pub fn enter(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>) -> u32 {
         // --- blocks
-        if self.any.grows && !self.twin && self.face_down.is_none() && (self.def(card).token || self.token_copy.is_some()) { return self.enter_more(card, owner, ctrl, x, tapped, haste, attacking) }
+        if self.any.grows && !self.twin && self.face_down.is_none() && (self.def(card).token || self.token_copy.is_some()) {
+            let mut id = 0;
+            self.as_one(|g| id = g.enter_more(card, owner, ctrl, x, tapped, haste, attacking));
+            return id
+        }
         self.enter_as(card, owner, ctrl, x, tapped, haste, attacking, false)
     }
     #[allow(clippy::too_many_arguments)]
@@ -3448,6 +3462,7 @@ impl Game {
         let mut card = card;
         if let (1, true, Some((name, _))) = (x, self.cast_now, &def.r.morph) { self.face_down = Some(card); card = self.db.index[name]; def = self.def(card) }
         let as_copy = self.token_copy.take();
+        let garb = self.garb.take().filter(|_| as_copy.is_some());
         // --- staples (a Mox Diamond without a land for it never enters)
         if self.any.staples && self.face_down.is_none() && !self.pitch_in(ctrl, card) {
             self.from_hand = false;
@@ -3529,8 +3544,8 @@ impl Game {
         };
         // --- staples (a copy that is something else, before anything sees it enter)
         // --- lasting
-        if as_copy.is_some() { if let Some(s) = self.garb.take() { m.common |= s.1; m.shapes.push(s.0) } }
-        if self.any.leaders { if let Some((s, k)) = self.court.garb.take() { (m.csub, m.csub_after) = (Some(s), Some(s)); m.shapes.push(blocks::Shape { colors: Some(k), lasting: true, copied: true, ..Default::default() }) } }
+        let also = garb.as_ref().and_then(|g| g.also);
+        if let Some(g) = garb { m.common |= g.common; m.shapes.extend(g.shapes); if g.sub.is_some() { (m.csub, m.csub_after) = (g.sub, g.sub) } }
         if def.r.copy_eot {
             let choice = self.copy_choice.take();
             if let Some(copy) = choice.or_else(|| self.aim_copy(ctrl, card)) {
@@ -3717,6 +3732,7 @@ impl Game {
         let (db, piles) = (self.db, self.piles.clone());
         self.queue[from..].sort_by_key(|q| !(q.ctrl == ctrl && matches!(q.trig(db, &piles).fx.first(), Some(Fx::Token { .. }))));
         if !def.r.chapters.is_empty() { self.chapters(id, if x > 1 { self.bf[i].charge } else { 1 }) }
+        if let (Some(_), Some(i)) = (also, self.idx(id)) { self.bf[i].also = also }
         id
     }
     /// Cursed Mirror entering as a copy of this card (the pilot tries it).
@@ -3737,17 +3753,14 @@ impl Game {
         // --- staples (nor what else a copy is)
         let besides: Vec<blocks::Shape> = if self.any.arms { self.bf[i].shapes.iter().filter(|s| s.copied).cloned().collect() } else { vec![] };
         let (also, pt) = (self.bf[i].also.filter(|&k| self.def(k).giver.is_none()), self.bf[i].imprint.filter(|_| self.def(card).token || self.bf[i].copy && self.bf[i].csub_after.is_some()).map(|x| x.0));
-        for _ in 0..n {
+        let garb = (also.is_some() || common || !besides.is_empty()).then(|| Box::new(events::Garb { shapes: besides, common, also, sub: None }));
+        self.as_one(|g| for _ in 0..n {
             // --- staples (what doubles again and again stops, as other tokens do: Scute Swarm with every land; one copy more on a large board is no such thing)
-            if self.swarms(p, card) { break }
-            say!(self, "    {} gets a copy of {}", self.name(p), self.def(card).name);
-            self.token_copy = Some(until);
-            self.token_pt = pt;
-            let id = self.enter(card, p, p, 0, attacking.is_some(), haste, attacking);
-            if let (Some(_), Some(i)) = (also, self.idx(id)) { self.bf[i].also = also }
-            if let (true, Some(i)) = (common, self.idx(id)) { self.bf[i].common = true }
-            if let (false, Some(i)) = (besides.is_empty(), self.idx(id)) { self.bf[i].shapes.extend(besides.iter().cloned()) }
-        }
+            if g.swarms(p, card) { break }
+            say!(g, "    {} gets a copy of {}", g.name(p), g.def(card).name);
+            (g.token_copy, g.token_pt, g.garb) = (Some(until), pt, garb.clone());
+            g.enter(card, p, p, 0, attacking.is_some(), haste, attacking);
+        })
     }
     /// The best matching card in the library; `kind`: only lands making one of these colours.
     fn search_choice(&self, p: u8, f: &Filter, kind: u8, there: bool) -> Option<usize> {
@@ -4081,6 +4094,13 @@ impl Game {
             for (k, t) in d.r.trig.iter().enumerate() {
                 if t.on != ev || t.zone != Zone::Battlefield || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
                 let src = self.view(i);
+                // --- sephiroth
+                // --- events ("one or more cards ... that many": what comes with the first of them isn't asked for its condition, "for the first time each turn" is over by then)
+                if t.batch {
+                    let mut there = false;
+                    for q in self.queue.iter_mut().filter(|q| q.src.id == id && q.idx == k as u8) { there = true; if ev == Ev::Discards { q.n += n } }
+                    if there { continue }
+                }
                 if t.once && self.bf[i].used >> sets::ability(&d.r.trig, k) & 1 == 1 { continue }
                 // "attacks for the first time" is only true now
                 if let Some(c) = &t.cond {
@@ -4089,12 +4109,6 @@ impl Game {
                     if !self.cond(c, &x) { continue }
                 }
                 if t.once { self.bf[i].used |= 1 << sets::ability(&d.r.trig, k) }
-                // --- sephiroth
-                if t.batch { if let Some(q) = self.queue.iter_mut().find(|q| q.src.id == id && q.idx == k as u8) {
-                    // --- events ("one or more cards ... that many")
-                    if ev == Ev::Discards { q.n += n }
-                    continue
-                } }
                 let x = self.bf[i].x;
                 for _ in 0..if ctrl == that { times } else { 1 } + more[ctrl as usize] as usize + if self.any.mock { self.mocked(i) } else { 0 } + self.again_by(ev, &it, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it, that, n, x }) }
             }
@@ -4404,21 +4418,20 @@ impl Game {
         // what kept others from losing may have left with them
         if freed || !gone.is_empty() { self.refresh(); self.state_based() }
     }
-    pub fn dmg_player(&mut self, q: u8, n: i32, src: &View, combat: bool) {
-        if n <= 0 || !self.pl[q as usize].alive || src.kw & MUTE != 0 || self.shielded(q) { return }
-        if self.any.wear { if let Some(i) = self.takes_for(q).and_then(|t| self.idx(t)) { return self.dmg_perm(i, n, src) } }
+    pub fn dmg_player(&mut self, q: u8, n: i32, src: &View, combat: bool) { self.hit_player(q, n, src, combat); }
+    /// The same; how much was dealt, after everything that makes it more or less ("that much damage").
+    pub(super) fn hit_player(&mut self, q: u8, n: i32, src: &View, combat: bool) -> i32 {
+        if n <= 0 || !self.pl[q as usize].alive || src.kw & MUTE != 0 || self.shielded(q) { return 0 }
+        if self.any.wear { if let Some(i) = self.takes_for(q).and_then(|t| self.idx(t)) { self.dmg_perm(i, n, src); return 0 } }
         // --- sephiroth
-        if self.any.cells && !combat && self.depth == 0 { self.palm_answer(q, n, src); if self.over { return } }
-        if !self.pl[q as usize].palms.is_empty() && self.palmed(q, n, src) { return }
+        if self.any.cells && !combat && self.depth == 0 { self.palm_answer(q, n, src); if self.over { return 0 } }
+        if !self.pl[q as usize].palms.is_empty() && self.palmed(q, n, src) { return 0 }
         // --- blocks
         // --- events
-        if self.any.events && self.averts(n, src, None, q, combat) { return }
-        let (n, more) = if self.any.harms { self.harmed(n, src, None, q, combat) } else { (n, 0) };
-        if n <= 0 { return }
+        if self.any.events && self.averts(n, src, None, q, combat) { return 0 }
+        let n = self.dealt_with(n, src, q, combat);
+        if n <= 0 { return 0 }
         if self.any.toxic && combat { self.pl[q as usize].poison += self.toxic(src) }
-        let n = n * self.times(src, q) * self.opp_times(q) + more + if self.any.vex && !combat && q != src.ctrl { self.vexed(src.ctrl) } else { 0 };
-        // --- axonil (the player who is dealt the damage would double it first, and so shall it be)
-        let n = if self.any.burn && !combat && q != src.ctrl { self.raise_for(src, n, q) } else { n };
         if src.kw & INFECT != 0 { self.poison(q, n) } else if self.pl[q as usize].fixed.is_none() { self.lose_life(q, n) }
         // --- staples
         if self.any.watches && n == 1 { self.pinged(src, None, q) }
@@ -4439,20 +4452,31 @@ impl Game {
         if self.any.burn && !combat { self.burnt(src, n, Some(q)) }
         // --- events
         if self.any.blows { self.dealt_to(src, None, q, n, combat) }
+        n
     }
-    pub fn dmg_perm(&mut self, i: usize, n: i32, src: &View) {
+    /// So much damage from this source is n to player q, with everything that makes it more or less.
+    pub(super) fn dealt_with(&self, n: i32, src: &View, q: u8, combat: bool) -> i32 {
+        let (n, more) = if self.any.harms { self.harmed(n, src, None, q, combat) } else { (n, 0) };
+        if n <= 0 { return 0 }
+        let n = n * self.times(src, q) * self.opp_times(q) + more + if self.any.vex && !combat && q != src.ctrl { self.vexed(src.ctrl) } else { 0 };
+        // --- axonil (the player who is dealt the damage would double it first, and so shall it be)
+        if self.any.burn && !combat && q != src.ctrl { self.raise_for(src, n, q) } else { n }
+    }
+    pub fn dmg_perm(&mut self, i: usize, n: i32, src: &View) { self.hit_perm(i, n, src); }
+    /// The same; how much was dealt.
+    pub(super) fn hit_perm(&mut self, i: usize, n: i32, src: &View) -> i32 {
         if self.any.wear {
-            if let Some(j) = self.pl[self.bf[i].ctrl as usize].grace.filter(|&g| g != self.bf[i].id).and_then(|g| self.idx(g)) { return self.dmg_perm(j, n, src) }
+            if let Some(j) = self.pl[self.bf[i].ctrl as usize].grace.filter(|&g| g != self.bf[i].id).and_then(|g| self.idx(g)) { self.dmg_perm(j, n, src); return 0 }
         }
-        if src.kw & MUTE != 0 || self.guarded(i, src.colors, src.types) || self.pl[self.bf[i].ctrl as usize].no_dmg & src.colors != 0 && self.bf[i].types & CREATURE != 0 { return }
-        if n <= 0 || self.bf[i].tprot & src.colors != 0 || (self.bf[i].kw & PROTECTION != 0 && src.colors != 0) || self.safe_from(i, src) { return }
+        if src.kw & MUTE != 0 || self.guarded(i, src.colors, src.types) || self.pl[self.bf[i].ctrl as usize].no_dmg & src.colors != 0 && self.bf[i].types & CREATURE != 0 { return 0 }
+        if n <= 0 || self.bf[i].tprot & src.colors != 0 || (self.bf[i].kw & PROTECTION != 0 && src.colors != 0) || self.safe_from(i, src) { return 0 }
         // --- events
-        if self.any.events && self.averts(n, src, Some(i), self.bf[i].ctrl, self.hitting) { return }
+        if self.any.events && self.averts(n, src, Some(i), self.bf[i].ctrl, self.hitting) { return 0 }
         let n = n * self.times(src, self.bf[i].ctrl) + if self.any.vex && !self.hitting && self.bf[i].ctrl != src.ctrl { self.vexed(src.ctrl) } else { 0 };
         // --- blocks
         let n = if self.any.harms { let (n, more) = self.harmed(n, src, Some(i), self.bf[i].ctrl, self.hitting); n + more } else { n };
-        if n <= 0 { return }
-        if self.any.alena && self.prevented(i, n) { return }
+        if n <= 0 { return 0 }
+        if self.any.alena && self.prevented(i, n) { return 0 }
         // --- axonil
         if self.any.burn && !self.hitting { self.burnt(src, n, None) }
         // --- sets
@@ -4465,7 +4489,7 @@ impl Game {
             self.bf[i].charge -= n;
             if self.bf[i].types & CREATURE == 0 {
                 if src.kw & LIFELINK != 0 { self.gain(src.ctrl, n) }
-                return;
+                return n;
             }
         }
         if src.kw & (WITHER | INFECT) != 0 { self.put_minus(i, n, src.ctrl) } else { self.bf[i].dmg += n }
@@ -4476,6 +4500,7 @@ impl Game {
         self.emit_n(Ev::Damaged, v, v.ctrl, n);
         if self.any.gifts { self.emit_n(Ev::Stung, *src, src.ctrl, n) }
         if src.kw & LIFELINK != 0 { self.gain(src.ctrl, n) }
+        n
     }
     pub fn set_monarch(&mut self, p: u8) {
         if self.monarch != Some(p) { say!(self, "    {} becomes the monarch", self.name(p)) }
@@ -5081,7 +5106,7 @@ impl Game {
                     // 150 permanents are as good as more, and doubling every turn (Utvara Hellkite against a player who can't
                     // lose) would never end
                     let room = 150 - self.bf.iter().filter(|m| m.ctrl == q).count() as i32;
-                    for _ in 0..n.min(room) { let id = self.enter(card, q, q, 0, *tapped, false, None); if *mark { if let Some(i) = self.idx(id) { c.it = self.view(i) } } }
+                    self.as_one(|g| for _ in 0..n.min(room) { let id = g.enter(card, q, q, 0, *tapped, false, None); if *mark { if let Some(i) = g.idx(id) { c.it = g.view(i) } } })
                 }
             }
             Fx::Counters { n, to } => {
@@ -5200,16 +5225,18 @@ impl Game {
                     }
                 }
             }
-            Fx::RegrowSelf { to, counters } => if let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.real) {
-                self.pl[me as usize].gy.remove(k);
+            // (from its owner's graveyard to its owner, if somebody else had it as it died)
+            Fx::RegrowSelf { to, counters } => if let Some((o, k)) = self.pl[c.src.owner as usize].gy.iter().position(|&x| x == c.src.real).map(|k| (c.src.owner, k)) {
+                self.pl[o as usize].gy.remove(k);
                 if *to == To::Battlefield {
                     self.place = Some(Place::Graveyard);
-                    let id = self.enter(c.src.real, me, me, 0, false, false, None);
+                    let q = if o != me && self.def(c.src.card).text.contains("under your control") { me } else { o };
+                    let id = self.enter(c.src.real, o, q, 0, false, false, None);
                     if let (true, Some(i)) = (*counters != 0, self.idx(id)) { self.add_counters(i, *counters) }
                     // --- moves (what follows is about the new object)
                     if let Some(i) = self.idx(id) { c.src = self.view(i) }
                 } else {
-                    self.pl[me as usize].hand.push(c.src.real);
+                    self.pl[o as usize].hand.push(c.src.real);
                 }
             },
             Fx::Monarch => self.set_monarch(me),
@@ -7006,6 +7033,8 @@ impl Game {
                 }
                 let emblem = self.pl[p as usize].emblem && d.types & (INSTANT | SORCERY) != 0;
                 let flash = matches!(f, From::Gy(_)) && ruled.is_none() && (d.r.flashback.is_some() || d.r.harmonize.is_some() || d.r.flashback_tap.is_some() || emblem || self.pl[p as usize].flashy.contains(&card)) || jump;
+                // --- lasting (one of its copies had it)
+                if let (true, None, Some(k)) = (flash, &d.r.flashback, self.pl[p as usize].flashy.iter().position(|&k| k == card)) { self.pl[p as usize].flashy.remove(k); }
                 if jump {
                     self.discard_worst(p);
                     self.pl[p as usize].jump.retain(|&k| k != card);
@@ -8038,15 +8067,15 @@ impl Game {
                     if self.bf[i].kw & NO_COMBAT_DAMAGE != 0 { continue }
                     let need = if v.kw & DEATHTOUCH != 0 { 1 } else { (self.bf[i].t - self.bf[i].dmg).max(0) };
                     self.hitting = true;
-                    self.dmg_perm(i, n, &v);
+                    let n = self.hit_perm(i, n, &v);
                     self.hitting = false;
                     if n > 0 && self.def(v.card).trig_mask & 1 << Ev::WoundSelf as u32 != 0 && self.bf[i].types & CREATURE != 0 { self.emit_n(Ev::WoundSelf, v, v.ctrl, id as i32) }
                     if n > need { self.emit_n(Ev::Excess, v, v.ctrl, n - need) }
                 }
             }
-            for (q, n, v) in &to_player {
-                self.dmg_player(*q, *n, v, true);
-                let n = n * self.times(v, *q) * self.opp_times(*q);
+            // (what was dealt, after all that doubles, adds, halves: that is the number that triggers ask for)
+            for (q, n, v) in &mut to_player {
+                *n = self.hit_player(*q, *n, v, true);
                 say!(self, "    {} deals {n} to {} (life {})", self.def(v.card).name, self.name(*q), self.pl[*q as usize].life);
             }
             // --- sephiroth
@@ -8054,7 +8083,7 @@ impl Game {
             if !hits.is_empty() { self.count_hits(&hits) }
             for ((v, q), (_, n, _)) in hits.iter().zip(&to_player) {
                 if let Some(i) = self.idx(v.id) { self.bf[i].hit |= 1 << *q }
-                let n = n * self.times(v, *q) * self.opp_times(*q);
+                let n = *n;
                 self.emit_n(Ev::HitSelf, *v, *q, n);
                 self.emit_n(Ev::Hit, *v, *q, n);
                 // --- vren

@@ -400,3 +400,102 @@ fn once_more() {
     t.kill(g);
     assert_eq!(t.0.pl[0].life - life, 1);
 }
+/// How much damage is what was dealt: doubled, tripled, raised or halved, to a player and beyond what a creature could take.
+#[test]
+fn as_much_as_was_dealt() {
+    let hit = |with: &str, p: u8| {
+        let mut t = B::new();
+        if !with.is_empty() { t.put(p, with); }
+        t.put(0, "Starwinder");
+        let (w, k) = (t.0.bf.last().unwrap().id, t.library(0));
+        let life = t.0.pl[1].life;
+        t.hit(&[(w, 1)]);
+        (life - t.0.pl[1].life, k - t.library(0))
+    };
+    for (w, p, n) in [("", 0, 7), ("Gisela, Blade of Goldnight", 0, 14), ("Gisela, Blade of Goldnight", 1, 3), ("Fiery Emancipation", 0, 21)] { assert_eq!(hit(w, p), (n as i32, n), "{w}") }
+    let mut t = B::new();
+    t.put(0, "Gisela, Blade of Goldnight");
+    let (w, z) = (t.put(0, "Wand of Orcus"), t.put(0, "Craw Wurm"));
+    let i = t.0.idx(w).unwrap();
+    t.0.bf[i].attached = z;
+    t.hit(&[(z, 1)]);
+    assert_eq!(t.tokens(0, "Zombie"), 12);
+}
+/// All that is discarded at once counts, "for the first time each turn" too; the second time nothing happens.
+#[test]
+fn many_discarded_for_the_first_time() {
+    let mut t = B::new();
+    t.put(0, "Rielle, the Everwise");
+    for _ in 0..6 { t.hand("Mountain") }
+    let k = t.library(0);
+    t.0.discard(0, 3);
+    t.0.settle();
+    assert_eq!(k - t.library(0), 3);
+    t.0.discard(0, 2);
+    t.0.settle();
+    assert_eq!(k - t.library(0), 3);
+}
+/// What is created instead of a copy is nothing that the copy would have been; and what would only be a creature as this copy is asked as one.
+#[test]
+fn other_tokens_instead_of_copies() {
+    let mut t = B::new();
+    t.put(0, "Draconic Visitor");
+    let u = t.put(0, "Urza, Prince of Kroog");
+    t.put(0, "Sol Ring");
+    t.lands(0, "Mountain", 6);
+    t.act(u, 0, 0);
+    let v = t.0.view(t.0.bf.len() - 1);
+    assert_eq!((v.p, v.t, t.tokens(0, "Dragon"), t.n(0, "Sol Ring")), (5, 5, 1, 1));
+    // (nor is one of them after the first something else)
+    let mut t = B::new();
+    t.put(0, "Parallel Lives");
+    let u = t.put(0, "Urza, Prince of Kroog");
+    t.put(0, "Sol Ring");
+    t.lands(0, "Mountain", 6);
+    t.act(u, 0, 0);
+    let all: Vec<(i32, i32, bool)> = t.0.bf.iter().filter(|m| m.copy).map(|m| (m.p, m.t, m.types & CREATURE != 0)).collect();
+    assert_eq!(all, [(3, 3, true); 2]);
+    let mut t = B::new();
+    t.put(0, "Divine Visitation");
+    let g = t.put(1, "Glorious Anthem");
+    let a = t.enters(0, "Astral Dragon");
+    assert!(t.there(g) && t.there(a));
+    assert_eq!((t.tokens(0, "Angel"), t.n(0, "Glorious Anthem")), (2, 0));
+    let v = t.0.view(t.0.bf.len() - 1);
+    assert_eq!((v.p, v.t), (4, 4));
+}
+/// Its controller orders what changes a token: first another one comes along, then both are something else.
+#[test]
+fn the_better_order() {
+    for names in [["Draconic Visitor", "Stridehangar Automaton"], ["Stridehangar Automaton", "Draconic Visitor"]] {
+        let mut t = B::new();
+        for n in names { t.put(0, n); }
+        let c = t.c("Food");
+        t.0.enter(c, 0, 0, 0, false, false, None);
+        t.0.settle();
+        assert_eq!((t.tokens(0, "Dragon"), t.tokens(0, "Thopter"), t.tokens(0, "Food")), (2, 0, 0));
+    }
+}
+/// Tokens that are created at the same time see each other enter.
+#[test]
+fn tokens_that_come_together() {
+    let mut t = B::new();
+    t.put(0, "Exalted Sunborn");
+    let v = t.put(0, "Vaultborn Tyrant");
+    let k = t.library(0);
+    t.kill(v);
+    assert_eq!((t.n(0, "Vaultborn Tyrant"), k - t.library(0)), (2, 4));
+}
+/// Blocked in each combat: each time.
+#[test]
+fn blocked_twice() {
+    let mut t = B::new();
+    let k = t.put(0, "Karn, Silver Golem");
+    let i = t.0.idx(k).unwrap();
+    for _ in 0..2 {
+        let v = t.0.view(i);
+        t.0.emit_n(Ev::Stopped, v, 1, 1);
+        t.0.settle();
+    }
+    assert_eq!(t.pt(k), (-4, 12));
+}

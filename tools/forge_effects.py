@@ -419,7 +419,7 @@ class Effects:
                   "draw": ("TriggeredPlayer", "TriggeredCardController"), "discards": ("TriggeredPlayer", "TriggeredCardController"), "gain_life": ("TriggeredPlayer",), "attack_group": ("TriggeredAttackingPlayer",),
                   "die": ("TriggeredCardController",), "enter": ("TriggeredCardController",), "leave": ("TriggeredCardController",), "grave": ("TriggeredCardController",)}.get(c.event, ())
             if d in ok: return "that_player"
-        if c.event == "blocked" and d in ("TriggeredDefendingPlayer", "DefendingPlayer"): return "that_player"
+        if c.event in ("blocked", "stopped") and d in ("TriggeredDefendingPlayer", "DefendingPlayer"): return "that_player"
         if d in ("TriggeredCardController", "TriggeredActivator", "TriggeredPlayer", "TriggeredAttackingPlayer") and c.event in ("play_land", "sacrificed", "buried", "attack_player") and c.that == "event" and (c.event != "attack_player" or "Attacking" in d): return "that_player" if c.event != "attack_player" else "its_controller"
         if d in ("TriggeredTarget", "TriggeredPlayer", "TriggeredAttackedTarget", "TriggeredDefendingPlayer") and c.event in ("hurt", "attack_player") and c.that == "event": return "that_player"
         raise Refuse("who", str(d))
@@ -612,6 +612,8 @@ class Effects:
             w = self.thing(src, c)
             if w == "it": by = {"by_it": True}
             elif w != "self": raise Refuse("damage source", src)
+        # (the script forgets it: Tormentor's Helm)
+        elif c.it == "event" and re.search(r"(equipped|enchanted) creature[^.\n]*, it deals", self.head.get("Oracle", ""), re.I): by = {"by_it": True}
         div = p.take("DividedAsYouChoose")
         if div:
             v, lo, hi = p.take("ValidTgts"), p.take("TargetMin"), p.take("TargetMax")

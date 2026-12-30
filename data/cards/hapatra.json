@@ -13,7 +13,7 @@
 },
 "cards": {
 "Hapatra, Vizier of Poisons": {"trig": [{"on": "hit_self", "do": [{"do": "wane", "f": "creature", "may": true}]}, {"on": "minus_put", "f": "creature", "if": "that_is_you", "do": [{"do": "token", "name": "Snake 1/1"}]}], "value": 4},
-"Ammit Eternal": {"trig": [{"on": "blocked", "f": "this", "once": true, "do": [{"do": "lose_life", "n": 3, "who": "that_player"}]}, {"on": "cast", "f": "opp", "do": [{"do": "counters", "n": -1}]}, {"on": "hit_self", "do": [{"do": "unwane"}]}], "value": -2, "note": "afflict only once each turn, also with several combat phases"},
+"Ammit Eternal": {"trig": [{"on": "stopped", "f": "this", "do": [{"do": "lose_life", "n": 3, "who": "that_player"}]}, {"on": "cast", "f": "opp", "do": [{"do": "counters", "n": -1}]}, {"on": "hit_self", "do": [{"do": "unwane"}]}], "value": -2},
 "Assassin's Trophy": {"needs": "#permanent opp >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "permanent opp"}, {"do": "as", "who": "its_controller", "fx": [{"do": "search", "f": "basic land", "to": "battlefield"}]}]},
 "Autumn's Veil": {"protect": "hexproof", "veil": "UB", "play": "only cast in response to a blue or black spell that counters one of its spells or targets a valuable creature"},
 "Bastion of Remembrance": {"trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Human Soldier 1/1"}]}, {"on": "die", "f": "creature you", "do": [{"do": "lose_life", "n": 1, "who": "opps"}, {"do": "life", "n": 1}]}], "value": 4},

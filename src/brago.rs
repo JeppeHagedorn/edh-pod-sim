@@ -170,10 +170,10 @@ impl Game {
                 let Some(k) = self.pl[me as usize].gy.iter().position(|&x| x == c.src.real) else { return };
                 let card = self.pl[me as usize].gy.remove(k);
                 self.pl[me as usize].gone.push(card);
-                for _ in self.opps(me) {
-                    self.token_copy = Some(Some(How::Sacrifice));
-                    self.enter(card, me, me, 0, false, true, None);
-                }
+                self.as_one(|g| for _ in g.opps(me) {
+                    g.token_copy = Some(Some(How::Sacrifice));
+                    g.enter(card, me, me, 0, false, true, None);
+                });
             }
             _ => unreachable!(),
         }
@@ -208,7 +208,7 @@ impl Game {
         if later && self.depth == 0 { self.comeback.extend(back); return }
         // --- staples
         self.arms.flicked.clear();
-        for (card, owner, ctrl) in back { let id = self.enter(card, owner, ctrl, 0, false, false, None); if self.any.arms { self.arms.flicked.push(id) } }
+        self.as_one(|g| for (card, owner, ctrl) in back { let id = g.enter(card, owner, ctrl, 0, false, false, None); if g.any.arms { g.arms.flicked.push(id) } });
     }
     /// Eerie Interlude's second half.
     pub(super) fn cards_come_back(&mut self) {

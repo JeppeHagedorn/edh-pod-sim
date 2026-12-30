@@ -189,20 +189,20 @@ impl Game {
     /// A token enters where something doubles tokens.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn enter_more(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>) -> u32 {
-        // --- events
-        let card = if self.any.events { self.swapped(card, ctrl) } else { card };
-        let k: i32 = self.bf.iter().filter(|m| m.ctrl == ctrl && !m.blank).map(|m| self.def(m.card).r.token_times.max(1)).fold(1, |a, b| (a * b).min(16));
+        // --- events (its controller chooses the order of all that changes this: first what adds to this one or multiplies it, then what puts another in its place, then what adds to that one)
+        let look = self.look();
+        let k: i32 = self.bf.iter().filter(|m| m.ctrl == ctrl && !m.blank).map(|m| self.def(m.card).r.token_times.max(1)).fold(1, |a, b| (a * b).min(staples::TIMES));
         // --- staples (what comes with it)
-        let k = if self.any.mints { self.mint(card, ctrl, tapped, k) } else { k };
-        if self.any.bloom_tokens() { return self.enter_with_more(card, owner, ctrl, x, tapped, haste, attacking, k) }
-        let (copy, pt) = (self.token_copy, self.token_pt);
-        let first = self.enter_as(card, owner, ctrl, x, tapped, haste, attacking, false);
-        for _ in 1..k {
-            if self.bf.iter().filter(|m| m.ctrl == ctrl).count() >= 150 { break }
-            (self.token_copy, self.token_pt) = (copy, pt);
-            self.enter_as(card, owner, ctrl, x, tapped, haste, attacking, false);
+        let k = if self.any.mints { self.mint(card, ctrl, tapped, k, &look) } else { k };
+        if self.any.bloom_tokens() { return self.enter_with_more(card, owner, ctrl, x, tapped, haste, attacking, k, &look) }
+        let mut first = None;
+        for _ in 0..k {
+            if first.is_some() && self.bf.iter().filter(|m| m.ctrl == ctrl).count() >= 150 { break }
+            let card = self.arrayed(card, ctrl, &look);
+            let id = self.enter_as(card, owner, ctrl, x, tapped, haste, attacking, false);
+            first.get_or_insert(id);
         }
-        first
+        first.unwrap_or(0)
     }
     /// The colour chosen as it enters, none of these.
     pub(super) fn choose_hue(&mut self, id: u32, not: &str) {
@@ -327,7 +327,7 @@ impl Game {
         }
         // --- lasting
         if self.any.lasting {
-            for (q, card, id) in self.rulings() {
+            for (q, card, id, _) in self.rulings() {
                 if ev == Ev::AttackWith && q != that { continue }
                 for (k, t) in self.def(card).r.trig.iter().enumerate().filter(|(_, t)| t.on == ev) {
                     let Some(&it) = of.iter().find(|v| self.fits(&t.f, v, q, id)) else { continue };

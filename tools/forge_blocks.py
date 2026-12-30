@@ -466,7 +466,7 @@ class Blocks:
         self.trigs.append({"on": "upkeep", "do": [{"do": "if", "c": "charge <= 0", "then": [{"do": "remove", "how": "sacrifice", "to": "self"}], "else": [{"do": "charge", "n": -1}]}]})
     def k_Bushido(self, a, l):
         n = int(a[0])
-        for on in ("block", "blocked"): self.trigs.append({"on": on, "f": "this", **({"once": True} if on == "blocked" else {}), "do": [{"do": "pump", "p": n, "t": n}]})
+        for on in ("block", "stopped"): self.trigs.append({"on": on, "f": "this", "do": [{"do": "pump", "p": n, "t": n}]})
     def k_Intimidate(self, a, l): self.evade("this", "nonartifact strange")
     def k_Landwalk(self, a, l):
         if a[0] in ("Swamp", "Island", "Land.nonBasic"): return super().keyword_of("Landwalk", a, l)

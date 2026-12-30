@@ -635,7 +635,7 @@ const BOTTOMLESS: i32 = -400;
 /// So many losses of life within one play are a circle.
 const RUNS: i32 = 100;
 /// No more tokens at once than this many times as many.
-const TIMES: i32 = 16;
+pub(super) const TIMES: i32 = 16;
 /// What each Treasure is worth on top while something waits for five of them.
 const HOARD: f32 = 0.3;
 /// The least that a creature with flash has to gain in answer to a search or a draw.
@@ -728,6 +728,7 @@ impl Game {
     pub(super) fn greet(&mut self, ids: &[u32]) {
         if ids.len() < 2 { return }
         for (n, &late) in ids.iter().enumerate() {
+            if self.idx(late).is_none_or(|i| self.hot(self.bf[i].card).trig_mask & 1 << Ev::Enter as u32 == 0) { continue }
             for &early in &ids[..n] {
                 let (Some(i), Some(j)) = (self.idx(late), self.idx(early)) else { continue };
                 if self.bf[i].blank || self.hot(self.bf[i].card).trig_mask & 1 << Ev::Enter as u32 == 0 { continue }
@@ -805,23 +806,25 @@ impl Game {
     // ---- tokens
     /// A token is created for p, `k` times as many by what doubles all tokens: how many times it is with what counts for this one only, and what comes along
     /// enters (once for all that is created together). First what adds, then what doubles.
-    pub(super) fn mint(&mut self, card: CardId, p: u8, tapped: bool, k: i32) -> i32 {
-        let of = |g: &Game, card: CardId| { let v = g.plain_view(card, p); let v = View { token: true, ..v }; g.bf.iter().filter(|m| !m.blank).flat_map(|m| g.def(m.card).r.mints.iter().filter(move |x| m.ctrl == p || x.all).map(move |x| (m, x))).filter(|(m, x)| g.fits(&x.f, &v, m.ctrl, m.id)).map(|(m, x)| (m.id, x)).collect::<Vec<_>>() };
-        let times = |g: &Game, card: CardId| of(g, card).into_iter().filter(|x| x.1.times > 1).fold(k, |a, x| (a * x.1.times).min(TIMES));
+    pub(super) fn mint(&mut self, card: CardId, p: u8, tapped: bool, k: i32, look: &events::Look) -> i32 {
+        // (what is created instead is asked, too: 616.1)
+        let of = |g: &Game, card: CardId, look: &events::Look| { let v = g.token_view(card, p, look); let new = if g.any.events { g.swapped(card, p, look) } else { None }.map(|k| g.token_view(k, p, &events::Look::default())); g.bf.iter().filter(|m| !m.blank).flat_map(|m| g.def(m.card).r.mints.iter().filter(move |x| m.ctrl == p || x.all).map(move |x| (m, x))).filter(|(m, x)| g.fits(&x.f, &v, m.ctrl, m.id) || new.as_ref().is_some_and(|v| g.fits(&x.f, v, m.ctrl, m.id))).map(|(m, x)| (m.id, x, g.fits(&x.f, &v, m.ctrl, m.id))).collect::<Vec<_>>() };
+        let times = |g: &Game, card: CardId, look: &events::Look| of(g, card, look).into_iter().filter(|x| x.1.times > 1).fold(k, |a, x| (a * x.1.times).min(TIMES));
         let kind = |x: &Mint| x.name.as_ref().map(|n| self.db.index[n]);
-        let more: Vec<(u32, CardId)> = of(self, card).into_iter().filter(|x| !self.minted.contains(&x.0)).filter_map(|(id, x)| Some((id, kind(x)?))).collect();
-        let (copy, pt) = (self.token_copy.take(), self.token_pt.take());
-        for (id, t) in more {
+        let more: Vec<(u32, CardId, bool)> = of(self, card, look).into_iter().filter(|x| !self.minted.contains(&x.0)).filter_map(|(id, x, own)| Some((id, kind(x)?, own))).collect();
+        let plain = events::Look::default();
+        for (id, t, own) in more {
             self.minted.push(id);
-            for _ in 0..times(self, t) {
+            for _ in 0..times(self, t, &plain) {
                 if self.bf.iter().filter(|m| m.ctrl == p).count() >= 150 { break }
                 say!(self, "    {} gets a {} as well", self.name(p), self.def(t).name);
+                // (what comes with the other one only comes after it)
+                let t = if own { self.arrayed(t, p, &plain) } else { t };
                 let new = self.enter_as(t, p, p, 0, tapped, false, None, false);
-                if let (Some(until), Some(i)) = (copy, self.idx(new)) { self.bf[i].until = until }
+                if let (Some(until), Some(i)) = (look.copy, self.idx(new)) { self.bf[i].until = until }
             }
         }
-        (self.token_copy, self.token_pt) = (copy, pt);
-        times(self, card)
+        times(self, card, look)
     }
 
     // ---- entering
@@ -2361,7 +2364,7 @@ impl Game {
     pub(super) fn inked(&mut self, to: &mut Vec<(u8, i32, View)>, hits: &mut Vec<(View, u8)>) {
         for q in 0..self.pl.len() as u8 {
             let Some(token) = self.pl[q as usize].ink else { continue };
-            let n: i32 = to.iter().filter(|x| x.0 == q).map(|x| x.1.max(0) * self.times(&x.2, q) * self.opp_times(q)).sum();
+            let n: i32 = to.iter().filter(|x| x.0 == q).map(|x| self.dealt_with(x.1, &x.2, q, true)).sum();
             to.retain(|x| x.0 != q);
             hits.retain(|x| x.1 != q);
             if n <= 0 || !self.pl[q as usize].alive { continue }
@@ -2716,8 +2719,6 @@ pub struct Court {
     pub(super) offered: Option<(CardId, Cost)>,
     /// while that is looked at: its price
     pub(super) price: std::cell::Cell<Option<Cost>>,
-    /// the copy that enters next has this creature type and these colours
-    pub(super) garb: Option<(u128, u8)>,
 }
 
 impl Game {
@@ -3046,9 +3047,9 @@ impl Game {
                 let k = COLORS.iter().enumerate().filter(|(_, c)| colors.contains(**c)).fold(0, |a, (i, _)| a | 1 << i);
                 if self.bf.iter().filter(|m| m.ctrl == me).count() >= 150 { return }
                 say!(self, "    {} gets a {}/{} copy of {}", self.name(me), pt[0], pt[1], self.def(c.it.card).name);
-                (self.token_copy, self.token_pt, self.court.garb) = (Some(None), Some(*pt), Some((self.db.sub_bit(sub), k)));
+                let garb = events::Garb { sub: Some(self.db.sub_bit(sub)), shapes: vec![blocks::Shape { colors: Some(k), lasting: true, copied: true, ..Default::default() }], ..Default::default() };
+                (self.token_copy, self.token_pt, self.garb) = (Some(None), Some(*pt), Some(Box::new(garb)));
                 self.enter(c.it.card, me, me, 0, true, false, None);
-                self.court.garb = None;
             }
             Fx::Exhume { f } | Fx::Salvage { f } => {
                 let own = matches!(fx, Fx::Exhume { .. });

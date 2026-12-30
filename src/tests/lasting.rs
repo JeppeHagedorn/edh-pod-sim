@@ -163,3 +163,51 @@ fn flashback_for_a_turn() {
     t.0.act(0, a);
     assert_eq!((t.0.pl[0].gy.len(), t.0.pl[0].gone.len()), (0, 1));
 }
+/// Flashback belongs to one card: not to another of the same name, nor to one that comes later.
+#[test]
+fn flashback_for_one_card() {
+    let ways = |t: &B| (0..t.0.pl[0].gy.len()).filter(|&i| t.0.legal(0, Action::Cast(From::Gy(i), 0))).count();
+    let mut t = B::new();
+    t.lands(0, "Mountain", 4);
+    t.grave(0, "Shock");
+    t.grave(0, "Shock");
+    t.enters(0, "Snapcaster Mage");
+    let i = (0..2).find(|&i| t.0.legal(0, Action::Cast(From::Gy(i), 0))).unwrap();
+    t.0.act(0, Action::Cast(From::Gy(i), 0));
+    assert_eq!((t.0.pl[0].gone.len(), ways(&t)), (1, 0));
+    let mut t = B::new();
+    t.lands(0, "Mountain", 9);
+    t.grave(0, "Shock");
+    t.cast("Past in Flames", 0);
+    let i = t.0.pl[0].gy.iter().position(|&c| c == t.c("Shock")).unwrap();
+    t.0.act(0, Action::Cast(From::Gy(i), 0));
+    t.grave(0, "Shock");
+    t.0.refresh();
+    assert_eq!((t.0.pl[0].gone.len(), (0..t.0.pl[0].gy.len()).filter(|&i| t.0.pl[0].gy[i] == t.c("Shock") && t.0.own_gy(0, t.c("Shock"))).count()), (1, 0));
+}
+/// To its owner's side of the table: whoever had it as it died.
+#[test]
+fn back_to_its_owner() {
+    for (spell, land) in [("Undying Malice", "Swamp"), ("Supernatural Stamina", "Swamp"), ("", "")] {
+        let mut t = B::new();
+        let what = if spell.is_empty() { "Kitchen Finks" } else { "Craw Wurm" };
+        let w = t.put(1, what);
+        let i = t.0.idx(w).unwrap();
+        (t.0.bf[i].ctrl, t.0.bf[i].stolen) = (0, true);
+        t.0.refresh();
+        if !spell.is_empty() { t.lands(0, land, 1); t.cast(spell, 0); }
+        t.kill(w);
+        assert_eq!((t.n(0, what), t.n(1, what)), (0, 1), "{spell}");
+    }
+}
+/// A rule for the turn is there also at a table that knows emblems; it goes with the turn.
+#[test]
+fn a_rule_beside_emblems() {
+    let mut t = B::new();
+    assert!(t.0.any.bloom);
+    let b = t.put(1, "Craw Wurm");
+    t.lands(0, "Forest", 5);
+    t.cast("Predatory Rampage", 0);
+    t.0.refresh();
+    assert_ne!(t.at(b).kw & MUST_BLOCK, 0);
+}

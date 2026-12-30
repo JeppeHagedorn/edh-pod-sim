@@ -53,6 +53,9 @@ WHY = [("double-faced", "it has two faces"), ("two halves", "it is two cards in 
        ("wrong", "a check found that it would do something else than it says"), ("engine", "the engine can't read it yet"), ("", "a part of its text isn't understood")]
 # what a mana rock or a mana creature costs besides its mana: it stays tapped, has to be paid for as it enters or later on, or needs something else on the table
 PRICE = re.compile(r"doesn't untap during|would enter|\bmana of any (one )?color among|^(At the beginning|When (?!you )|Whenever (?!you ))[^\n]*(\bsacrifice (it|this|[A-Z])|damage to you\b|you lose \d)", re.M)
+# what was watched in ten copies and lay in hand: a note for whoever builds with it
+SELDOM = {"Recoup": "the pilot hardly ever casts it", "Nightmares and Daydreams": "the pilot hardly ever casts it: cards out of an opponent's library are worth nothing to it", "Mystic Speculation": "the pilot hardly ever casts it",
+          "Divine Light": "the pilot hardly ever casts it", "Leyline of Sanctity": "the pilot hardly ever casts it from hand; in the opening hand it does begin on the battlefield"}
 ZONES = ("Library", "Hand", "Graveyard", "Battlefield", "Exile")
 
 
@@ -207,6 +210,7 @@ def make(root):
         except Exception as x: no[n] = Refuse("unexpected form", repr(x))
         else:
             pt = f'{o["power"]}/{o["toughness"]}' if "power" in o else ""
+            if n in SELDOM: e = e | {"play": "; ".join(x for x in (e.get("play"), SELDOM[n]) if x)}
             works[n] = [o["cost"], o["type"], pt, o["text"], col, ab, None if o["type"].startswith("Basic ") or not o["text"] and not set(e) & {"adventure_half", "back"} else e]
             continue
         blanks[n] = (f, col, ab)

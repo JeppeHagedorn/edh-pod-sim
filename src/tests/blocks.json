@@ -2012,6 +2012,89 @@
    "toughness": "5",
    "text": "Flash\nYou may cast legendary spells and artifact spells as though they had flash.\nIf a legendary permanent or an artifact entering or leaving the battlefield causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
   },
+  "Starwinder": {
+   "cost": "{5}{U}{U}",
+   "type": "Creature — Leviathan",
+   "power": "7",
+   "toughness": "7",
+   "text": "Whenever a creature you control deals combat damage to a player, you may draw that many cards.\nWarp {2}{U}{U} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)"
+  },
+  "Fiery Emancipation": {
+   "cost": "{3}{R}{R}{R}",
+   "type": "Enchantment",
+   "text": "If a source you control would deal damage to a permanent or player, it deals triple that damage to that permanent or player instead."
+  },
+  "Wand of Orcus": {
+   "cost": "{2}{B}",
+   "type": "Legendary Artifact — Equipment",
+   "text": "Whenever equipped creature attacks or blocks, it and Zombies you control gain deathtouch until end of turn.\nWhenever equipped creature deals combat damage to a player, create that many 2/2 black Zombie creature tokens.\nEquip {3}"
+  },
+  "Rielle, the Everwise": {
+   "cost": "{1}{U}{R}",
+   "type": "Legendary Creature — Human Wizard",
+   "power": "0",
+   "toughness": "3",
+   "text": "Rielle, the Everwise gets +1/+0 for each instant and sorcery card in your graveyard.\nWhenever you discard one or more cards for the first time each turn, draw that many cards."
+  },
+  "Draconic Visitor": {
+   "cost": "{3}{R}{R}",
+   "type": "Creature — Dragon",
+   "power": "5",
+   "toughness": "5",
+   "text": "Flying\nIf one or more artifact tokens would be created under your control, that many 5/5 red Dragon creature tokens with flying are created instead."
+  },
+  "Urza, Prince of Kroog": {
+   "cost": "{2}{W}{U}",
+   "type": "Legendary Creature — Human Artificer",
+   "power": "2",
+   "toughness": "3",
+   "text": "Artifact creatures you control get +2/+2.\n{6}: Create a token that's a copy of target artifact you control, except it's a 1/1 Soldier creature in addition to its other types."
+  },
+  "Parallel Lives": {
+   "cost": "{3}{G}",
+   "type": "Enchantment",
+   "text": "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead."
+  },
+  "Glorious Anthem": {
+   "cost": "{1}{W}{W}",
+   "type": "Enchantment",
+   "text": "Creatures you control get +1/+1."
+  },
+  "Astral Dragon": {
+   "cost": "{6}{U}{U}",
+   "type": "Creature — Dragon",
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying\nProject Image — When Astral Dragon enters, create two tokens that are copies of target noncreature permanent, except they're 3/3 Dragon creatures in addition to their other types, and they have flying."
+  },
+  "Stridehangar Automaton": {
+   "cost": "{3}",
+   "type": "Artifact Creature — Construct",
+   "power": "1",
+   "toughness": "4",
+   "text": "Thopters you control get +1/+1.\nIf one or more artifact tokens would be created under your control, those tokens plus an additional 1/1 colorless Thopter artifact creature token with flying are created instead."
+  },
+  "Exalted Sunborn": {
+   "cost": "{3}{W}{W}",
+   "type": "Creature — Angel Wizard",
+   "power": "4",
+   "toughness": "5",
+   "text": "Flying, lifelink\nIf one or more tokens would be created under your control, twice that many of those tokens are created instead.\nWarp {1}{W} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)"
+  },
+  "Vaultborn Tyrant": {
+   "cost": "{5}{G}{G}",
+   "type": "Creature — Dinosaur",
+   "power": "6",
+   "toughness": "6",
+   "text": "Trample\nWhenever Vaultborn Tyrant or another creature you control with power 4 or greater enters, you gain 3 life and draw a card.\nWhen Vaultborn Tyrant dies, if it's not a token, create a token that's a copy of it, except it's an artifact in addition to its other types."
+  },
+  "Karn, Silver Golem": {
+   "cost": "{5}",
+   "type": "Legendary Artifact Creature — Golem",
+   "power": "4",
+   "toughness": "4",
+   "text": "Whenever Karn, Silver Golem blocks or becomes blocked, it gets -4/+4 until end of turn.\n{1}: Target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value until end of turn."
+  },
   "Undying Malice": {
    "cost": "{B}",
    "type": "Instant",
@@ -2092,11 +2175,6 @@
    "toughness": "5",
    "text": "Indestructible\nAs long as your devotion to red and green is less than seven, Xenagos isn't a creature.\nAt the beginning of combat on your turn, another target creature you control gains haste and gets +X/+X until end of turn, where X is that creature's power."
   },
-  "Glorious Anthem": {
-   "cost": "{1}{W}{W}",
-   "type": "Enchantment",
-   "text": "Creatures you control get +1/+1."
-  },
   "Fervor": {
    "cost": "{2}{R}",
    "type": "Enchantment",
@@ -2113,6 +2191,28 @@
    "power": "2",
    "toughness": "1",
    "text": "Flash\nWhen Snapcaster Mage enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)"
+  },
+  "Past in Flames": {
+   "cost": "{3}{R}",
+   "type": "Sorcery",
+   "text": "Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.\nFlashback {4}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+  },
+  "Supernatural Stamina": {
+   "cost": "{B}",
+   "type": "Instant",
+   "text": "Until end of turn, target creature gets +2/+0 and gains \"When this creature dies, return it to the battlefield tapped under its owner's control.\""
+  },
+  "Kitchen Finks": {
+   "cost": "{1}{G/W}{G/W}",
+   "type": "Creature — Ouphe",
+   "power": "3",
+   "toughness": "2",
+   "text": "When Kitchen Finks enters, you gain 2 life.\nPersist (When this creature dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)"
+  },
+  "Predatory Rampage": {
+   "cost": "{3}{G}{G}",
+   "type": "Sorcery",
+   "text": "Creatures you control get +3/+3 until end of turn. Each creature your opponents control blocks this turn if able."
   }
  },
  "tokens": {
@@ -2705,6 +2805,7 @@
        "do": "move",
        "from": "graveyard",
        "card": "self",
+       "theirs": true,
        "to": "battlefield",
        "tapped": true,
        "counters": 1,
@@ -2797,6 +2898,35 @@
      "tapped": true
     }
    ]
+  },
+  "Gift of Supernatural Stamina": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "grave_self",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "card": "self",
+       "theirs": true,
+       "to": "battlefield",
+       "tapped": true,
+       "fx": []
+      }
+     ]
+    }
+   ]
+  },
+  "Rule of Predatory Rampage": {
+   "type": "Emblem",
+   "stat": [
+    {
+     "f": "creature opp",
+     "kw": "must_block"
+    }
+   ],
+   "value": 0.2
   }
  },
  "cards": {
@@ -9933,6 +10063,301 @@
    ],
    "value": 3.0
   },
+  "Starwinder": {
+   "trig": [
+    {
+     "on": "hit",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "draw",
+         "n": "amount"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "other": {
+    "name": "warp",
+    "cost": "{2}{U}{U}",
+    "warp": true
+   }
+  },
+  "Fiery Emancipation": {
+   "damage": [
+    {
+     "times": 3,
+     "who": "players",
+     "to": "permanent",
+     "by": "you"
+    }
+   ],
+   "value": 3.5
+  },
+  "Wand of Orcus": {
+   "trig": [
+    {
+     "on": "attack",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "pump",
+       "kw": "deathtouch",
+       "to": "it"
+      },
+      {
+       "do": "pump",
+       "kw": "deathtouch",
+       "to": "each Zombie you"
+      }
+     ]
+    },
+    {
+     "on": "block",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "pump",
+       "kw": "deathtouch",
+       "to": "it"
+      },
+      {
+       "do": "pump",
+       "kw": "deathtouch",
+       "to": "each Zombie you"
+      }
+     ]
+    },
+    {
+     "on": "hit",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "token",
+       "name": "Zombie 2/2",
+       "n": "amount"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "{3}"
+   }
+  },
+  "Rielle, the Everwise": {
+   "trig": [
+    {
+     "on": "discards",
+     "if": "that_is_you and then{discarded#you <= 1}",
+     "batch": true,
+     "do": [
+      {
+       "do": "draw",
+       "n": "amount"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "p": "gy#instant | sorcery"
+    }
+   ]
+  },
+  "Draconic Visitor": {
+   "mints": [
+    {
+     "f": "artifact",
+     "swap": "Dragon 5/5"
+    }
+   ],
+   "value": 3.5
+  },
+  "Urza, Prince of Kroog": {
+   "act": [
+    {
+     "cost": "{6}",
+     "if": "#artifact you >= 1",
+     "do": [
+      {
+       "do": "copy_as",
+       "of": "artifact you",
+       "types": "creature",
+       "sub": "Soldier",
+       "pt": [
+        1,
+        1
+       ]
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature artifact you",
+     "p": 2,
+     "t": 2
+    }
+   ]
+  },
+  "Parallel Lives": {
+   "token_times": 2,
+   "value": 4.0
+  },
+  "Glorious Anthem": {
+   "stat": [
+    {
+     "f": "creature you",
+     "p": 1,
+     "t": 1
+    }
+   ],
+   "value": 3.0
+  },
+  "Astral Dragon": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "copy_as",
+       "of": "noncreature",
+       "n": 2,
+       "types": "creature",
+       "sub": "Dragon",
+       "pt": [
+        3,
+        3
+       ],
+       "kw": "flying"
+      }
+     ]
+    }
+   ]
+  },
+  "Stridehangar Automaton": {
+   "stat": [
+    {
+     "f": "Thopter you",
+     "p": 1,
+     "t": 1
+    }
+   ],
+   "mints": [
+    {
+     "f": "artifact",
+     "name": "Thopter"
+    }
+   ],
+   "value": 5.0
+  },
+  "Exalted Sunborn": {
+   "mints": [
+    {
+     "f": "any",
+     "times": 2
+    }
+   ],
+   "other": {
+    "name": "warp",
+    "cost": "{1}{W}",
+    "warp": true
+   }
+  },
+  "Vaultborn Tyrant": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "life",
+       "n": 3
+      },
+      {
+       "do": "draw"
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "creature power>=4 other you",
+     "do": [
+      {
+       "do": "life",
+       "n": 3
+      },
+      {
+       "do": "draw"
+      }
+     ]
+    },
+    {
+     "on": "die_self",
+     "if": "src_is nontoken",
+     "do": [
+      {
+       "do": "copy_as",
+       "of": "self",
+       "types": "artifact"
+      }
+     ]
+    }
+   ]
+  },
+  "Karn, Silver Golem": {
+   "trig": [
+    {
+     "on": "stopped",
+     "f": "this",
+     "do": [
+      {
+       "do": "pump",
+       "p": -4,
+       "t": 4
+      }
+     ]
+    },
+    {
+     "on": "block",
+     "f": "this",
+     "do": [
+      {
+       "do": "pump",
+       "p": -4,
+       "t": 4
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{1}",
+     "if": "#artifact noncreature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "artifact noncreature",
+       "fx": [
+        {
+         "do": "shape",
+         "to": "it",
+         "pt": [
+          "it.mv",
+          "it.mv"
+         ],
+         "types": "artifact creature"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ]
+  },
   "Undying Malice": {
    "needs": "#creature >= 1",
    "spell": [
@@ -10159,16 +10584,6 @@
    ],
    "creature_if": "devotion:RG >= 7"
   },
-  "Glorious Anthem": {
-   "stat": [
-    {
-     "f": "creature you",
-     "p": 1,
-     "t": 1
-    }
-   ],
-   "value": 3.0
-  },
   "Fervor": {
    "stat": [
     {
@@ -10209,6 +10624,74 @@
        "f": "instant | sorcery"
       }
      ]
+    }
+   ]
+  },
+  "Past in Flames": {
+   "spell": [
+    {
+     "do": "flash_all"
+    }
+   ],
+   "flashback": "{4}{R}"
+  },
+  "Supernatural Stamina": {
+   "needs": "#creature >= 1",
+   "spell": [
+    {
+     "do": "aim_trick",
+     "f": "creature",
+     "fx": [
+      {
+       "do": "pump",
+       "p": 2,
+       "to": "it"
+      },
+      {
+       "do": "grant",
+       "name": "Gift of Supernatural Stamina",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "trick": true
+  },
+  "Kitchen Finks": {
+   "trig": [
+    {
+     "on": "die_self",
+     "if": "src.counters >= 0",
+     "do": [
+      {
+       "do": "regrow_self",
+       "to": "battlefield",
+       "counters": -1
+      }
+     ]
+    },
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "life",
+       "n": 2
+      }
+     ]
+    }
+   ]
+  },
+  "Predatory Rampage": {
+   "spell": [
+    {
+     "do": "pump",
+     "p": 3,
+     "t": 3,
+     "to": "each creature you"
+    },
+    {
+     "do": "rule",
+     "name": "Rule of Predatory Rampage"
     }
    ]
   }
@@ -10580,6 +11063,19 @@
    "Yarok, the Desecrated": 1,
    "Elvish Visionary": 1,
    "Gandalf the White": 1,
+   "Starwinder": 1,
+   "Fiery Emancipation": 1,
+   "Wand of Orcus": 1,
+   "Rielle, the Everwise": 1,
+   "Draconic Visitor": 1,
+   "Urza, Prince of Kroog": 1,
+   "Parallel Lives": 1,
+   "Glorious Anthem": 1,
+   "Astral Dragon": 1,
+   "Stridehangar Automaton": 1,
+   "Exalted Sunborn": 1,
+   "Vaultborn Tyrant": 1,
+   "Karn, Silver Golem": 1,
    "Undying Malice": 1,
    "Glimpse of Nature": 1,
    "Thwart the Enemy": 1,
@@ -10594,10 +11090,13 @@
    "Molten Duplication": 1,
    "Ratadrabik of Urborg": 1,
    "Xenagos, God of Revels": 1,
-   "Glorious Anthem": 1,
    "Fervor": 1,
    "Gods Willing": 1,
-   "Snapcaster Mage": 1
+   "Snapcaster Mage": 1,
+   "Past in Flames": 1,
+   "Supernatural Stamina": 1,
+   "Kitchen Finks": 1,
+   "Predatory Rampage": 1
   }
  }
 }

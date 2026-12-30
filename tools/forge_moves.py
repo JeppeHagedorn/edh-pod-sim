@@ -415,7 +415,8 @@ class Moves:
             who = "you" if e["card"] == "self" else "its"
             if opt: e["may"] = True
             if c.it not in ("target", "event") or e["card"] == "it": pass
-        if g["to"] == "battlefield" and not gain and who != "you": e["theirs"] = True
+        # (itself: to its owner where the text says so; whoever had it as it died isn't always the owner)
+        if g["to"] == "battlefield" and not gain and (who != "you" or re.search(r"under (its|their) owner", self.said())): e["theirs"] = True
         e |= g
         e["fx"] = fx
         self.single = not (set(e) & {"every", "each"}) and e.get("n", 1) == 1 and e.get("card") in (None, "it", "self")

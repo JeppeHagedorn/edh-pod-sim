@@ -26,6 +26,23 @@ pub(super) struct Blow {
     combat: bool,
 }
 
+/// What a token copy is besides what it copies: types, colours, size, a creature type for all others (`sub`), not legendary, another card's abilities.
+#[derive(Clone, Default)]
+pub(super) struct Garb {
+    pub(super) shapes: Vec<blocks::Shape>,
+    pub(super) common: bool,
+    pub(super) also: Option<CardId>,
+    pub(super) sub: Option<u128>,
+}
+
+/// How the token that is to be created will look: a copy (and what happens to it later), its size, `Garb`.
+#[derive(Clone, Default)]
+pub(super) struct Look {
+    pub(super) copy: Option<Option<How>>,
+    pub(super) pt: Option<[i32; 2]>,
+    garb: Option<Box<Garb>>,
+}
+
 impl Game {
     /// The mode that was chosen as this permanent entered.
     pub(super) fn mode_of(&self, v: &View) -> i32 { if v.id != 0 && self.def(v.card).r.modes > 0 { self.idx(v.id).map_or(0, |i| self.bf[i].x) } else { 0 } }
@@ -128,7 +145,7 @@ impl Game {
     /// Every rule about damage: whose, the permanent that has it (0: none), the entry it is written in. Those that last for a while, too.
     pub(super) fn harms(&self) -> impl Iterator<Item = (u8, u32, CardId, &'static Harm)> + '_ {
         let more = if self.any.lasting { self.rulings() } else { vec![] };
-        self.bf.iter().filter(|m| !m.blank).map(|m| (m.ctrl, m.card, m.id)).chain(more).flat_map(|(p, card, id)| self.def(card).r.damage.iter().map(move |h| (p, id, card, h)))
+        self.bf.iter().filter(|m| !m.blank).map(|m| (m.ctrl, m.card, m.id)).chain(more.into_iter().map(|x| (x.0, x.1, x.2))).flat_map(|(p, card, id)| self.def(card).r.damage.iter().map(move |h| (p, id, card, h)))
     }
     /// All of this damage is prevented, and something happens instead. (What is prevented at the same time counts together.)
     pub(super) fn averts(&mut self, n: i32, src: &View, i: Option<usize>, q: u8, combat: bool) -> bool {
@@ -173,18 +190,48 @@ impl Game {
         let n = of.iter().fold(n + of.iter().map(|g| g.plus).sum::<i32>(), |a, g| a.saturating_mul(g.times).min(HUGE));
         of.iter().filter(|g| g.half).fold(n, |a, _| a / 2)
     }
-    /// The token that p creates instead of this one.
-    pub(super) fn swapped(&mut self, card: CardId, p: u8) -> CardId {
-        let mut card = card;
-        for i in 0..self.bf.len() {
-            if self.bf[i].ctrl != p || self.bf[i].blank { continue }
-            for x in &self.def(self.bf[i].card).r.mints {
-                let Some(name) = &x.swap else { continue };
-                let v = View { token: true, ..self.plain_view(card, p) };
-                if self.fits(&x.f, &v, p, self.bf[i].id) { card = self.db.index[name]; self.token_pt = None }
+    /// What the next token was to look like: `enter_more` takes it for all that it creates.
+    pub(super) fn look(&mut self) -> Look { Look { copy: self.token_copy.take(), pt: self.token_pt.take(), garb: self.garb.take() } }
+    /// This token as it would enter.
+    pub(super) fn token_view(&self, card: CardId, p: u8, look: &Look) -> View {
+        let mut v = View { token: true, ..self.plain_view(card, p) };
+        if let Some(pt) = look.pt { (v.p, v.t) = (pt[0], pt[1]) }
+        if let Some(g) = &look.garb {
+            v.legendary &= !g.common;
+            if let Some(s) = g.sub { v.subs = s }
+            for s in &g.shapes {
+                (v.types, v.subs, v.kw) = (v.types | s.types, v.subs | s.subs, v.kw | s.kw);
+                if let Some(pt) = s.pt { (v.p, v.t) = (pt[0], pt[1]) }
+                if let Some(k) = s.colors { v.colors = k }
             }
         }
-        card
+        v
+    }
+    /// The token that p creates instead of this one.
+    pub(super) fn swapped(&self, card: CardId, p: u8, look: &Look) -> Option<CardId> {
+        let (mut v, mut new) = (self.token_view(card, p, look), None);
+        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) {
+            for x in &self.def(m.card).r.mints {
+                let Some(name) = &x.swap else { continue };
+                if self.fits(&x.f, &v, p, m.id) { let k = self.db.index[name]; new = Some(k); v = self.token_view(k, p, &Look::default()) }
+            }
+        }
+        new
+    }
+    /// This token, or the one that is created instead, enters next: it isn't a copy any more, and nothing that the copy would have been. (What was to happen to the token later happens to the other.)
+    pub(super) fn arrayed(&mut self, card: CardId, p: u8, look: &Look) -> CardId {
+        let new = if self.any.events { self.swapped(card, p, look) } else { None };
+        (self.token_copy, self.token_pt, self.garb) = if new.is_some() { (look.copy, None, None) } else { (look.copy, look.pt, look.garb.clone()) };
+        new.unwrap_or(card)
+    }
+    /// All that enters while this is done enters at the same time: each sees the others.
+    pub(super) fn as_one(&mut self, go: impl FnOnce(&mut Game)) {
+        if self.arriving { return go(self) }
+        let from = self.next_id;
+        self.arriving = true;
+        go(self);
+        self.arriving = false;
+        if self.next_id > from + 1 { let ids: Vec<u32> = self.bf.iter().map(|m| m.id).filter(|&x| x >= from).collect(); self.greet(&ids) }
     }
 
     // ---- damage that is dealt at once
@@ -214,7 +261,7 @@ impl Game {
             let bit = 1u128 << Ev::HitAll as u32;
             // --- lasting (rules for this turn that ask for it)
             if self.any.lasting {
-                for (p, card, id) in self.rulings() {
+                for (p, card, id, _) in self.rulings() {
                     for (k, t) in self.def(card).r.trig.iter().enumerate().filter(|t| t.1.on == Ev::HitAll) {
                         let hits: Vec<&&Blow> = all.iter().filter(|b| b.it.is_none() && b.q != p && self.fits(&t.f, &b.src, p, id)).collect();
                         let n = (0..self.pl.len() as u8).filter(|&q| hits.iter().any(|b| b.q == q)).count() as i32;

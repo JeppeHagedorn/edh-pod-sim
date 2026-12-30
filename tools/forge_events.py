@@ -466,7 +466,6 @@ class Events:
             for k in ("ValidCard", "ValidBlocker"): p.take(k)
         if b in ("Card.Self", "Creature.Self") and v in (None, "Creature", "Card"): take(); return self.shut("blocked", "creature", ["blocked_by_self"])
         if b in (None, "Creature"):
-            if v in ("Card.Self", "Creature.Self") and "DB$ AddPhase" not in self.rest_text(p.get("Execute") or ""): return super().t_AttackerBlocked(p)
             if v and ("Self" not in v or v in ("Card.Self", "Creature.Self")): take(); return self.shut("stopped", "this" if "Self" in v else self.bearer(self.filt(v)))
         return super().t_AttackerBlocked(p)
     def t_BecomesTarget(self, p):

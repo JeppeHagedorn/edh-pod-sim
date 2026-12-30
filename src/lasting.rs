@@ -20,12 +20,12 @@ impl Perm {
 }
 
 impl Game {
-    /// Every emblem and every rule: whose, its entry, the permanent it came from.
-    pub(super) fn rulings(&self) -> Vec<(u8, CardId, u32)> {
+    /// Every emblem and every rule: whose, its entry, the permanent it came from (0: none, a spell), is it an emblem?
+    pub(super) fn rulings(&self) -> Vec<(u8, CardId, u32, bool)> {
         let mut out = vec![];
         for (q, p) in self.pl.iter().enumerate().filter(|x| x.1.alive) {
-            out.extend(p.emblems.iter().map(|&k| (q as u8, k, 0)));
-            out.extend(p.rules.iter().map(|r| (q as u8, r.card, r.id)));
+            out.extend(p.emblems.iter().map(|&k| (q as u8, k, 0, true)));
+            out.extend(p.rules.iter().map(|r| (q as u8, r.card, r.id, false)));
         }
         out
     }
@@ -50,14 +50,13 @@ impl Game {
                 let n = self.num(n, c);
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
                 let shape = blocks::Shape { types: bits, subs: sub.split_whitespace().fold(0, |a, w| a | self.db.sub_bit(w)), kw: kw.0, pt: *pt, colors: (!colors.is_empty()).then(|| mask_of(colors) & 31), lasting: true, copied: true, ..Default::default() };
-                let go = |g: &mut Game, card: CardId, plain: bool| for _ in 0..n {
+                let go = |g: &mut Game, card: CardId, plain: bool| g.as_one(|g| for _ in 0..n {
                     if g.swarms(me, card) { break }
                     // (its own colours stay: "in addition to its other colors")
                     let shape = blocks::Shape { colors: shape.colors.map(|k| k | g.def(card).colors), ..shape.clone() };
-                    (g.garb, g.token_copy) = (Some(Box::new((shape, *common || plain))), Some(*until));
+                    (g.garb, g.token_copy) = (Some(Box::new(events::Garb { shapes: vec![shape], common: *common || plain, ..Default::default() })), Some(*until));
                     g.enter(card, me, me, 0, *tapped, *haste, None);
-                    g.garb = None;
-                };
+                });
                 let what = |g: &Game, id: u32| g.idx(id).map(|i| (g.bf[i].card, g.bf[i].common));
                 let of: Vec<(CardId, bool)> = match of {
                     Sel::Target(f) => {
@@ -89,7 +88,7 @@ impl Game {
                 self.prepaid = false;
             }
             Fx::FlashOne { f } => {
-                let mut all: Vec<CardId> = self.pl[me as usize].gy.iter().copied().filter(|&k| !self.pl[me as usize].flashy.contains(&k) && self.fits(f, &self.card_view(k, me), me, c.src.id)).collect();
+                let mut all: Vec<CardId> = self.pl[me as usize].gy.iter().copied().filter(|&k| { let q = &self.pl[me as usize]; q.flashy.iter().filter(|&&x| x == k).count() < q.gy.iter().filter(|&&x| x == k).count() } && self.fits(f, &self.card_view(k, me), me, c.src.id)).collect();
                 all.sort_by_key(|&k| (-self.def(k).mv, k));
                 all.dedup();
                 if all.is_empty() { self.pl[me as usize].no_target = true; return }

@@ -853,9 +853,7 @@ class Lines:
     def t_AttackerBlocked(self, p):
         v, b = p.take("ValidCard"), p.take("ValidBlocker")
         if b not in (None, "Creature") or v not in ("Card.Self", "Creature.Self"): raise Refuse("trigger AttackerBlocked", p.line)
-        # (it works once a turn here, which is wrong where the card makes more combats)
-        if "DB$ AddPhase" in self.rest_text(p.get("Execute") or ""): raise Refuse("trigger AttackerBlocked", p.line)
-        return [{"on": "blocked", "f": "this", "once": True}]
+        return [{"on": "stopped", "f": "this"}]
 
     # ---- A:
     def ability(self, p):

@@ -589,10 +589,9 @@ impl Game {
                 say!(self, "    {} makes a token copy of {}", self.name(me), self.def(card).name);
                 self.token_copy = Some(None);
                 if *big { self.token_pt = Some([4, 4]) }
-                let id = self.enter(card, me, me, 0, false, false, None);
-                let Some(i) = self.idx(id) else { return };
-                self.bf[i].shapes.push(blocks::Shape { subs: self.db.sub_bit("Zombie"), colors: Some(if *big { 4 } else { 1 }), lasting: true, ..Default::default() });
-                self.refresh();
+                let shape = blocks::Shape { subs: self.db.sub_bit("Zombie"), colors: Some(if *big { 4 } else { 1 }), lasting: true, ..Default::default() };
+                self.garb = Some(Box::new(events::Garb { shapes: vec![shape], ..Default::default() }));
+                self.enter(card, me, me, 0, false, false, None);
             }
             Fx::Monstrous { n } => {
                 let n = self.num(n, c);
