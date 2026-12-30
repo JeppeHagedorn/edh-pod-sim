@@ -3740,6 +3740,9 @@ pub struct Equip {
     /// (with `blank` and `sub`) it keeps its card types
     #[serde(default)]
     pub still: bool,
+    /// for the pilot: on no token (what dies comes back)
+    #[serde(default)]
+    pub real: bool,
     /// protection from spells that are these (Sword of Wealth and Power)
     #[serde(default)]
     pub wards: Option<Filter>,

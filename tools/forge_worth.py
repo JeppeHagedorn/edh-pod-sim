@@ -105,6 +105,8 @@ def worth(e, types):
     if "Creature" in types: return round(usual(e) + more, 1) if more >= 1 else None
     # (a planeswalker: the engine counts a point for each ability, and 0.4 for each loyalty counter)
     if "Planeswalker" in types: return 6.0
+    # (a Saga: its first chapter happens as it enters, the others may never come)
+    if "chapters" in e and "Creature" not in types and (v := 0.8 * sum(gain(x) for x in e["chapters"][1:])) > 1: return round(min(v, 5.0), 1)
     if "Land" in types or "chapters" in e or "crew" in e: return None
     q = e.get("equip")
     if q and (not more or q.get("harm")): return None

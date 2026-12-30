@@ -1142,6 +1142,138 @@ fn thrasher_and_airbender() {
     assert_eq!(perm(&t, s).charge, 4);
 }
 
+// ---- a person is asked
+fn decide(title: &str, want: &str, play: impl Fn(&mut T)) -> T {
+    use crate::human::{Ask, Human, Move};
+    let (mut moves, mut found, mut seen): (Vec<Move>, bool, Vec<String>) = (vec![], false, vec![]);
+    for _ in 0..40 {
+        let mut t = start();
+        t.0.human = Some(Box::new(Human::new(0, moves.clone())));
+        play(&mut t);
+        let Some(a) = t.0.human.as_ref().unwrap().ask.clone() else { assert!(found, "never asked: {title}; but {seen:?}"); return t };
+        let mut m = a.hint();
+        if let Ask::Pick { title: s, options, .. } = &a {
+            let l: Vec<String> = options.iter().map(|o| format!("{} {} {}", o.card.map_or("", |c| t.0.def(c).name.as_str()), o.text.as_deref().unwrap_or(""), o.player.map_or(String::new(), |q| t.0.name(q)))).collect();
+            seen.push(format!("{s} {l:?}"));
+            if !found && s.contains(title) { (m, found) = (if want == "Nothing" { Move::Pick(vec![]) } else { Move::Pick(vec![l.iter().position(|x| x.contains(want)).unwrap_or_else(|| panic!("no {want} in {seen:?}"))]) }, true) }
+        }
+        moves.push(m);
+    }
+    panic!("no end: {seen:?}")
+}
+#[test]
+fn a_person_chooses() {
+    let lent = |t: &mut T| { t.0.pl[0].cmd_zone = true; enters(t, 0, "Hellkite Courser"); };
+    assert!(decide("Put your commander", "Prosper", lent).0.pl[0].cmd_zone == false);
+    let t = decide("Put your commander", "None", lent);
+    assert!(t.0.pl[0].cmd_zone && t.0.bf.len() == 1);
+    let tree = |t: &mut T| { let r = on(t, 0, "Tree of Perdition"); t.0.pl[3].life = 60; use_it(t, r, 0) };
+    assert_eq!(life(&decide("Exchange life", "ghalta", tree))[3], 13);
+    assert_eq!(life(&decide("Exchange life", "sai", tree))[2..], [13, 60]);
+    // the search shows what fits, and may find nothing
+    let forge = |t: &mut T| { let (e, s) = (on(t, 0, "Llanowar Elves"), on(t, 0, "Sunforger")); let i = at(t, s); t.0.bf[i].attached = e; t.0.refresh(); on_top(t, 0, "Swords to Plowshares"); on(t, 1, "Avacyn, Angel of Horror"); use_it(t, s, 0) };
+    let t = decide("Search for which card", "None", forge);
+    assert!(there(&t, 1, "Avacyn, Angel of Horror") == 1 && t.0.bf.iter().all(|m| m.attached == 0));
+    let t = decide("Search for which card", "Swords", forge);
+    assert_eq!(in_gy(&t, 0, "Swords to Plowshares"), 1, "{}", log(&t));
+    let air = |t: &mut T| { on(t, 1, "Avacyn, Angel of Horror"); on(t, 0, "Solemn Simulacrum"); enters(t, 0, "Airbender Ascension"); };
+    assert_eq!(there(&decide("Airbend which", "Solemn", air), 1, "Avacyn, Angel of Horror"), 1);
+    assert_eq!(decide("Airbend which", "None", air).0.bf.len(), 3);
+    // each opponent decides about their own two counters; so does the person
+    let ant = |t: &mut T| { on(t, 1, "Agitator Ant"); on(t, 0, "Llanowar Elves"); end(t, 1) };
+    let t = decide("Choose which", "Nothing", ant);
+    assert!(t.0.bf.iter().filter(|m| m.ctrl == 0).all(|m| m.counters == 0 && m.goaded == 0), "{}", log(&t));
+}
+
+// ---- in company
+#[test]
+fn copies_stolen_ones_and_doublers() {
+    // the copy of a card that isn't a token's: a dead token doesn't come back, a stolen creature comes to Avacyn's player
+    let mut t = start();
+    on(&mut t, 0, "Avacyn, Angel of Horror");
+    let e = on(&mut t, 0, "Llanowar Elves");
+    t.0.copy_token(e, 0, 1, false, None, None);
+    t.0.settle();
+    let c = t.0.bf.last().unwrap().id;
+    kill(&mut t, c);
+    end(&mut t, 0);
+    assert_eq!(there(&t, 0, "Llanowar Elves"), 1, "{}", log(&t));
+    // two copies of a permanent with a free spell each turn: one each
+    let mut t = start();
+    t.0.active = 0;
+    let m = on(&mut t, 0, "Darksteel Monolith");
+    t.0.copy_token(m, 0, 1, false, None, None);
+    t.0.settle();
+    for k in 0..3 {
+        let f = hold(&mut t, 0, "Conduit of Ruin");
+        let ok = t.0.legal(0, Action::Cast(f, OFFERED));
+        assert_eq!(ok, k < 2);
+        if ok { t.0.act(0, Action::Cast(f, OFFERED)); t.0.settle() }
+        t.0.pl[0].hand.clear();
+    }
+    // a stolen creature with the Gift: back to its owner, and the Gift with it, still the caster's
+    let mut t = start();
+    let s = on(&mut t, 1, "Llanowar Elves");
+    let i = at(&t, s);
+    t.0.bf[i].ctrl = 0;
+    let g = on(&mut t, 0, "Gift of Immortality");
+    let i = at(&t, g);
+    t.0.bf[i].attached = s;
+    t.0.refresh();
+    kill(&mut t, s);
+    end(&mut t, 0);
+    assert_eq!((there(&t, 1, "Llanowar Elves"), there(&t, 0, "Gift of Immortality")), (1, 1), "{}", log(&t));
+    // Doubling Season: twice the counters, and never more than one free spell
+    let mut t = start();
+    on(&mut t, 0, "Doubling Season");
+    let b = on(&mut t, 0, "Breena, the Demagogue");
+    let a = on(&mut t, 0, "As Foretold");
+    t.0.pl[2].life = 20;
+    attack(&mut t, 0, &[(b, 3)]);
+    assert_eq!(perm(&t, b).counters, 4);
+    upkeep(&mut t, 0);
+    assert_eq!(perm(&t, a).charge, 2);
+    let l = enters(&mut t, 0, "Arixmethes, Slumbering Isle");
+    assert_eq!(perm(&t, l).charge, 10);
+}
+#[test]
+fn an_obliterator_and_its_double() {
+    // two of them deal damage to each other: each player sacrifices for it
+    let mut t = start();
+    let (a, b) = (on(&mut t, 0, "Phyrexian Obliterator"), on(&mut t, 1, "Phyrexian Obliterator"));
+    for q in 0..2 { lands(&mut t, q, "Swamp", 7) }
+    let (va, vb) = (t.0.view(at(&t, a)), t.0.view(at(&t, b)));
+    let i = at(&t, b);
+    t.0.dmg_perm(i, 2, &va);
+    let i = at(&t, a);
+    t.0.dmg_perm(i, 3, &vb);
+    t.0.settle();
+    assert_eq!((there(&t, 0, "Swamp"), there(&t, 1, "Swamp")), (5, 4), "{}", log(&t));
+}
+#[test]
+fn lattice_archetype_and_protection() {
+    // colorless spells get past protection from a colour; and a colorless source is no red one
+    let mut t = start();
+    on(&mut t, 0, "Mycosynth Lattice");
+    let e = on(&mut t, 0, "Llanowar Elves");
+    cast(&mut t, 0, "Eldritch Immunity", 0);
+    cast(&mut t, 1, "Swords to Plowshares", 0);
+    assert_eq!(t.0.idx(e), None, "{}", log(&t));
+    // two Archetypes on both sides: nobody flies
+    let mut t = start();
+    for q in 0..2 { on(&mut t, q, "Archetype of Imagination"); }
+    assert!(t.0.bf.iter().all(|m| m.kw & FLYING == 0));
+    // a changed base and a copy of the Equipment: one's own life counts
+    let mut t = start();
+    let e = on(&mut t, 1, "Llanowar Elves");
+    let x = on(&mut t, 1, "Aettir and Priwen");
+    let i = at(&t, x);
+    (t.0.bf[i].attached, t.0.bf[i].ctrl) = (e, 0);
+    t.0.pl[0].life = 7;
+    t.0.refresh();
+    assert_eq!(perm(&t, e).p, 7);
+}
+
 // ---- Rooms, and cards that the converter learned with them (data/library/works.json)
 /// A game with these cards of the library in the first two decks.
 fn library(names: &[&str]) -> T {

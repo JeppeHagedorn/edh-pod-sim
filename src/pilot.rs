@@ -1542,6 +1542,8 @@ impl Game {
         if !instant || self.any.named && self.active == p && self.has(p, |r| r.equip_fast) {
             best.sort_by(|a, b| b.0.total_cmp(&a.0));
             for m in self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.equip.is_some()) {
+                // --- names2 (what it is torn off would be sacrificed)
+                if !full && self.def(m.card).r.binds && m.attached != 0 { continue }
                 // --- sephiroth (and the best that aren't modified yet)
                 let plain: Vec<(f32, u32)> = if self.any.cells && !full && m.attached == 0 && self.arms(p, m.card) { best.iter().skip(3).filter(|b| self.idx(b.1).is_some_and(|i| self.bf[i].kw & MODIFIED == 0)).take(2).copied().collect() } else { vec![] };
                 for (_, t) in best.iter().take(if full { usize::MAX } else { 3 }).chain(&plain) {
@@ -3330,7 +3332,7 @@ impl Game {
             return best(all(&|i| self.bf[i].types & CREATURE != 0), &|i| { let less = self.creature_value(i) - b; if self.side(i) == p { -less } else { theirs(i) * less + if q.kw.0 & INDESTRUCTIBLE != 0 && self.bf.iter().any(|a| a.attached == self.bf[i].id && a.ctrl == p && self.def(a.card).r.equip.as_ref().is_some_and(|e| e.pariah)) { 9.0 } else { 0.0 } } });
         }
         let help = !q.harm && (q.helps || q.mine || q.kw.0 != 0 || q.guards != 0 || q.prot_choice || !matches!((&q.p, &q.t), (Num::Lit(n), Num::Lit(k)) if *n <= 0 && *k <= 0));
-        best(all(&|i| self.bf[i].types & CREATURE != 0 && (self.side(i) == p) == help), &|i| if help { self.aura_worth(i) } else { theirs(i) * self.creature_value(i) + if self.bf[i].attacking == Some(p) { hits_for(&self.bf[i]).max(0) as f32 } else { 0.0 } })
+        best(all(&|i| self.bf[i].types & CREATURE != 0 && (self.side(i) == p) == help), &|i| if help { self.aura_worth(i) - if q.real && self.view(i).token { 5.0 } else { 0.0 } } else { theirs(i) * self.creature_value(i) + if self.bf[i].attacking == Some(p) { hits_for(&self.bf[i]).max(0) as f32 } else { 0.0 } })
     }
     /// Protection from colours for creature i with power p: which opponents' creatures can't block it and which decks lack removal for it.
     fn guard_value(&self, i: usize, p: f32) -> f32 {
