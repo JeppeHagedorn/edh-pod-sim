@@ -201,6 +201,8 @@ impl Game {
     }
     /// A plotted card can't be cast in the same turn, and only when its player could cast a sorcery.
     pub(super) fn can_play(&self, p: u8, e: &Playable) -> bool {
+        // --- names3
+        if let Some(k) = self.may_stash(p, e) { return k }
         // --- staples
         if e.by & !staples::GLEANED_BY == staples::GLEANED { return self.may_glean(p, e) }
         // --- blocks
@@ -334,13 +336,15 @@ impl Game {
         if self.def(card).token || m.copy || m.myriad || self.def(card).types & CREATURE == 0 { return false }
         let Some(role) = m.rebound else { return false };
         let o = m.owner;
+        // --- names3
+        if role == Some(names3::HOMEWARD) { say!(self, "    {} returns to hand", self.def(card).name); self.pl[o as usize].hand.push(card); return true }
         say!(self, "    {} returns", self.def(card).name);
         self.place = Some(Place::Graveyard);
         let id = self.enter(card, o, o, 0, true, false, None);
         match role {
             None => if let Some(i) = self.idx(id) { self.add_counters(i, 1) },
             // --- staples (nothing comes with it)
-            Some(PLAIN) => {}
+            Some(PLAIN) | Some(names3::HOMEWARD) => {}
             Some(r) => {
                 let a = self.enter(r, m.ctrl, m.ctrl, 0, false, false, None);
                 if let (Some(k), true) = (self.idx(a), self.idx(id).is_some()) { self.bf[k].attached = id }
@@ -466,13 +470,13 @@ impl Game {
                 o.gone.extend(away);
                 say!(self, "    {} exiles {k} cards of the library, {n} are left", self.name(q));
             },
-            Fx::StealCards { n, who, keep, life } => {
+            Fx::StealCards { n, who, keep, life, free, spells } => {
                 let n = self.num(n, c);
                 for q in self.players(who, c) {
                     for _ in 0..n {
                         let Some(card) = self.pop_top(q) else { break };
                         say!(self, "    {} exiles {} of {} (playable)", self.name(me), self.def(card).name, self.name(q));
-                        self.pl[me as usize].exile.push(Playable { card, until: if *keep { u32::MAX } else { self.turn }, burn: 0, free: *life, owner: q, any: true, by: if *life { FOR_LIFE } else { 0 } });
+                        self.pl[me as usize].exile.push(Playable { card, until: if *keep { u32::MAX } else { self.turn }, burn: 0, free: *life || *free, owner: q, any: !*spells, by: if *life { FOR_LIFE } else { 0 } });
                     }
                 }
             }

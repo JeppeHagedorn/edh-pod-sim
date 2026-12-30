@@ -63,6 +63,8 @@ impl Game {
     }
     /// Equipment that has become unattached from something takes it along (Grafted Exoskeleton).
     pub(super) fn torn_off(&mut self) {
+        self.squees();
+        self.unmeld();
         let is: Vec<(u32, u32, u8, CardId)> = self.bf.iter().filter(|m| m.attached != 0 && !m.blank && self.def(m.card).r.binds).map(|m| (m.id, m.attached, m.ctrl, m.card)).collect();
         let was = std::mem::replace(&mut self.named.bound, is.clone());
         for (id, t, _, card) in was {
@@ -267,6 +269,7 @@ impl Game {
     }
     /// The next end step has begun: whoever was called goes home.
     pub(super) fn sent_home(&mut self) {
+        self.glimpses_end();
         for id in std::mem::take(&mut self.named.called) {
             let Some(i) = self.idx(id) else { continue };
             say!(self, "    {} returns to the command zone", self.def(self.bf[i].real()).name);

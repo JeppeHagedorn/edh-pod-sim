@@ -34,6 +34,11 @@ pub struct Shape {
     pub noble: bool,
     /// it is a Treasure and nothing else
     pub gild: bool,
+    // --- names3
+    /// it has lost its abilities / it is of no other creature type / it is of no other card type
+    pub stripped: bool,
+    pub sole: bool,
+    pub only: bool,
 }
 /// A delayed triggered ability.
 #[derive(Clone)]
@@ -87,6 +92,12 @@ impl Game {
             // --- staples
             && (!k.hued || at(me_id).is_some_and(|m| m.chosen & v.colors != 0))
             && (!k.cheap || self.costs_little(v.card))
+            // --- names3
+            && (!k.borrowed || v.owner != v.ctrl)
+            && (!k.akin || v.kw & CHANGELING != 0 && self.bf.iter().any(|m| m.ctrl == me && m.types & CREATURE != 0) || self.shares_kind(v, me))
+            && (!k.imprinted || self.idx(me_id).is_some_and(|i| self.bf[i].hidden.is_some_and(|c| self.def(c).types & v.types & !BASIC != 0)))
+            && (!k.unplayed || !self.named.more.playing)
+            && (!k.this_cast || v.id == 0 || self.idx(v.id).is_some_and(|i| self.bf[i].was_cast && self.bf[i].born == self.turn))
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             // --- sets
             && self.fits_sets(k, v, me, me_id)
@@ -131,7 +142,7 @@ impl Game {
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
             Num::Done => self.done,
             // --- named
-            Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
+            Num::BeastMana | Num::TopTo(_) | Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
             Num::Converge => self.hues,
             Num::LifeGained => self.pl[me].gained,
             Num::Experience => self.pl[me].experience,
@@ -163,6 +174,8 @@ impl Game {
     /// How much damage is dealt after what replaces it, and how much is added once everything else has been counted. Whoever is dealt it, or controls what is, puts
     /// that in order (616.1): first what makes it less, then what multiplies it, and last what adds to it.
     pub(super) fn harmed(&self, n: i32, src: &View, i: Option<usize>, q: u8, combat: bool) -> (i32, i32) {
+        // --- names3
+        if i.is_none() && self.shuns_kind(q, src.types) { return (0, 0) }
         let (mut n, mut less, mut times, mut more, mut most, mut half) = (n, 0, 1, 0, i32::MAX, false);
         for (p, id, card, h) in self.harms() {
             {
@@ -292,6 +305,8 @@ impl Game {
             let d = self.def(m.card);
             // (the activated abilities of the cards exiled with it)
             // --- named (the abilities of others with another name)
+            // --- names3 (what it has besides as a copy, or was given)
+            if m.id == self.bf[i].id { for k in m.also.into_iter().chain(m.gifts().iter().map(|g| g.0)) { out.extend(self.def(k).r.act.iter().map(|a| (k, a))) } }
             if m.id == self.bf[i].id && d.r.apes.is_some() { out.extend(self.aped(i)) }
             if d.r.lend_kept.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)) {
                 for &(k, _) in m.kept.iter().filter(|k| self.def(k.0).types & CREATURE != 0) { out.extend(self.def(k).r.act.iter().filter(|a| a.zone == Zone::Battlefield && a.loyalty.is_none()).map(|a| (k, a))) }

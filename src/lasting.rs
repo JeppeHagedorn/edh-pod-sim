@@ -9,6 +9,8 @@ use crate::say;
 #[derive(Clone)]
 pub struct Rule {
     pub(crate) card: CardId,
+    /// (--- names3) whose next turn ends it, if that isn't the one who has it
+    pub(crate) whose: Option<u8>,
     pub(super) id: u32,
     pub(super) until: Till,
     pub(super) made: u32,
@@ -37,7 +39,7 @@ impl Game {
     pub(super) fn apply_lasting(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
         match fx {
-            Fx::Rule { name, until } => self.pl[me as usize].rules.push(Rule { card: self.db.index[name], id: c.src.id, until: *until, made: self.turn }),
+            Fx::Rule { name, until } => self.pl[me as usize].rules.push(Rule { card: self.db.index[name], id: c.src.id, until: *until, made: self.turn, whose: None }),
             Fx::Grant { name, to, ever } => {
                 let card = self.db.index[name];
                 for id in self.sel_perms(None, to, c) {

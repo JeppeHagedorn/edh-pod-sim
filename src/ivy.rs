@@ -538,6 +538,8 @@ impl Game {
         if !self.aims_first(p, self.is_human(p)) || !self.may_cast(p, card, Some(Place::Exile)) { return None }
         let all = self.lone_targets(p, card, 0)?;
         if all.is_empty() { return None }
+        // (nothing that this rule would rather aim at: the spell finds its target as it resolves. The first of the list was the caster himself for a burn spell)
+        if !self.is_human(p) && self.ivy_options(p, card, 0, true, false).unwrap_or_default().is_empty() { return None }
         let k = self.ask_by(p, "Which target?", Some(card), all.len(), |_, k| if all[k] & PLAYER != 0 { Pick::Player((all[k] & !PLAYER) as u8) } else { Pick::Perm(all[k]) }, |g| {
             let few = g.ivy_options(p, card, 0, true, false).unwrap_or_default();
             let k = g.try_each(p, few.len(), |g, k| { g.stack.push(OnStack { card, ctrl: p, x: 0, mv: g.def(card).mv, target: Some(few[k]), warned: false }); let e = g.on_aim(p); g.settle(); if let Some(e) = e { g.echo(p, card, 0, e) } g.stack.pop(); g.resolve_at(p, card, 0, false, p, After::Nowhere, few[k]) });

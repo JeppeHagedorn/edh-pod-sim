@@ -68,6 +68,8 @@ pub(crate) struct State {
     /// what an Equipment that `binds` is attached to / commanders that go home at the next end step
     pub(super) bound: Vec<(u32, u32, u8, CardId)>,
     pub(super) called: Vec<u32>,
+    // --- names3
+    pub(super) more: names3::More,
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;
@@ -90,7 +92,7 @@ impl Game {
     // ---- what is looked for
     /// For the pilot: what these rules are worth to p (ice that is gone from Dark Depths).
     pub(crate) fn named_value(&self, p: u8) -> f32 {
-        let more = self.echo_value(p);
+        let more = self.echo_value(p) + self.veil_value(p) + self.meant_value(p);
         more + self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| { let r = &self.def(m.card).r; if r.thaw == 0.0 { 0.0 } else { let n = match &r.charges { Some(Num::Lit(n)) => *n, _ => 0 }; r.thaw * (n - m.charge).clamp(0, n) as f32 } }).sum::<f32>()
     }
     /// The condition of a rule of this permanent holds, or it has none.
@@ -100,6 +102,7 @@ impl Game {
     /// A turn of p's begins.
     pub(super) fn named_turn(&mut self, p: u8) {
         self.names2_turn(p);
+        self.names3_turn();
         self.named.log.clear();
         self.named.furies.retain(|&q| q != p);
         for m in &mut self.bf { if m.quiet { (m.quiet, m.stilled) = (false, false) } (m.past, m.brisk, m.foiled) = (0, false, false) }
@@ -190,6 +193,7 @@ impl Game {
         }
         // --- names2
         self.refresh_names2();
+        self.refresh_names3();
     }
     /// What this costs somebody who may spend mana as though it were mana of any colour ({C} stays what it is).
     pub(super) fn dyed(&self, p: u8, cost: &Cost, spell: Option<&View>) -> Option<Cost> {
@@ -273,6 +277,9 @@ impl Game {
     }
     pub(super) fn named_num(&self, n: &Num, c: &Ctx) -> i32 {
         match n {
+            // --- names3
+            Num::BeastMana => self.named.more.beasts,
+            Num::TopTo(n) => { let mut sum = 0; let mut k = 0; for &c in self.pl[c.ctrl as usize].library.iter().rev() { if sum >= *n { break } sum += self.def(c).mv; k += 1 } k }
             // --- names2
             Num::Stormed => { let end = self.past.iter().rposition(|(e, v)| *e == Ev::Cast && v.card == c.it.card && v.ctrl == c.it.ctrl).unwrap_or(self.past.len()); self.past[..end].iter().filter(|(e, _)| *e == Ev::Cast).count() as i32 }
             Num::OppExcess => self.opps(c.ctrl).into_iter().map(|q| self.named.over[q as usize & 7]).sum(),
@@ -963,10 +970,12 @@ impl Game {
     }
     /// p has activated an ability (it is paid for): the copies of it resolve first, each with targets of its own.
     pub(super) fn act_copies(&mut self, p: u8, v: View, ab: &'static Act, c: &Ctx) {
-        let mana = ab.loyalty.is_none() && ab.fx.iter().any(|f| matches!(f, Fx::AddMana { .. } | Fx::AddAny { .. } | Fx::AddMix { .. } | Fx::AddOf { .. }));
+        let mana = ab.loyalty.is_none() && ab.fx.iter().any(|f| matches!(f, Fx::AddMana { .. } | Fx::AddAny { .. } | Fx::AddMix { .. } | Fx::AddOf { .. } | Fx::AddFor { .. }));
         if mana || self.copying || matches!(ab.fx.first(), Some(Fx::CopyTrigger | Fx::CopySpell { .. } | Fx::Counter { .. } | Fx::CopyCast)) || ab.fx.is_empty() { return }
         let by: Vec<(u32, Option<Cost>, Option<u8>)> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| {
             let r = &self.def(m.card).r;
+            // --- names3
+            if r.flourish { return (ab.cost.x > 0).then_some((m.id, None, None)) }
             if let Some((f, k)) = &r.echo_acts { return self.fits(f, &v, p, m.id).then_some((m.id, *k, None)) }
             if !r.copies_acts || m.id == v.id || r.copy_src.as_ref().is_some_and(|f| !self.fits(f, &v, p, m.id)) { return None }
             r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::CopyTrigger))).map(|k| (m.id, None, Some(k as u8)))

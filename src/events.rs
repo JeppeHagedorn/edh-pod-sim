@@ -306,7 +306,7 @@ impl Game {
     /// p activates this ability of a permanent.
     pub(super) fn activated(&mut self, p: u8, v: View, ab: &Act) {
         // (605.1a: what could add mana, has no target and isn't a loyalty ability)
-        let mana = ab.loyalty.is_none() && !ab.fx.is_empty() && ab.fx.iter().any(|f| matches!(f, Fx::AddMana { .. } | Fx::AddAny { .. } | Fx::AddMix { .. } | Fx::AddOf { .. }));
+        let mana = ab.loyalty.is_none() && !ab.fx.is_empty() && ab.fx.iter().any(|f| matches!(f, Fx::AddMana { .. } | Fx::AddAny { .. } | Fx::AddMix { .. } | Fx::AddOf { .. } | Fx::AddFor { .. }));
         if !mana { self.emit_n(Ev::Activates, v, p, ab.loyalty.is_some() as i32) }
     }
     /// State triggers (603.8): each once, until something else has resolved.

@@ -18,7 +18,7 @@ impl Game {
         if self.only_sorcery_timing(p) { return vec![] }
         self.ways_to_pay(p, card)
     }
-    pub(super) fn ways_to_pay(&self, p: u8, card: CardId) -> Vec<i32> {
+    pub(crate) fn ways_to_pay(&self, p: u8, card: CardId) -> Vec<i32> {
         let r = &self.def(card).r;
         if let Some(f) = &r.sac_cost { return self.victims(p, f).into_iter().map(|id| id as i32).collect() }
         if !r.spree.is_empty() {
@@ -119,6 +119,8 @@ impl Game {
         // --- staples
         if self.any.leaders { self.pl[p as usize].pitched.push(card) }
         self.emit_n(Ev::Discards, self.plain_view(card, p), p, 1);
+        // --- names3
+        if self.any.named { self.maddened(p, card) }
     }
     /// An Equipment that hides only what is small (Thieves' Tools).
     pub(super) fn slip_by(&mut self) {

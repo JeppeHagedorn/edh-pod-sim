@@ -657,8 +657,11 @@ impl Game {
         let p = q.ctrl;
         // --- names2
         self.named.about = Some(q.src);
-        if self.copying || self.split_second() || self.trigger_copier(p).is_none() || self.can_copy(p).is_none() { return }
-        if let Some((f, under_you)) = Self::mass_flicker(fxs) {
+        let ready = self.trigger_copier(p).is_some() && self.can_copy(p).is_some();
+        // --- names3 (or a card in hand that does it once)
+        let half = !ready && self.any.named && self.depth == 0 && self.half_copier(p).is_some();
+        if self.copying || self.split_second() || !ready && !half { return }
+        if let Some((f, under_you)) = Self::mass_flicker(fxs).filter(|_| ready) {
             // the person starts the loop, then it runs by itself
             if self.is_human(p) && !self.choose_may(p, "Copy this trigger, again and again while it gains something?", Some(q.src.card), |_| true) { return }
             let was = self.runs_itself(p, true);
@@ -681,7 +684,7 @@ impl Game {
             g.score(p, &w) + if g.active == p && !g.over { g.prospects(p) } else { 0.0 }
         });
         let by = self.trigger_copier(p).and_then(|x| self.idx(x.0)).map(|i| self.bf[i].card);
-        if !self.choose_may(p, "Copy this trigger?", if self.is_human(p) { Some(q.src.card) } else { by }, |g| { let v = v(g); v[1] >= v[0] + 0.1 }) { return }
+        if !self.choose_may(p, "Copy this trigger?", if self.is_human(p) { Some(q.src.card) } else { by }, |g| { let v = v(g); v[1] >= v[0] + if half { 1.5 } else { 0.1 } }) { return }
         self.use_copier(p);
         let rest = std::mem::take(&mut self.queue);
         self.copying = true;
@@ -692,7 +695,7 @@ impl Game {
         self.queue = rest;
     }
     fn use_copier(&mut self, p: u8) {
-        let Some((id, k)) = self.can_copy(p) else { return };
+        let Some((id, k)) = self.can_copy(p) else { if let Some(a) = self.half_copier(p) { let was = std::mem::replace(&mut self.copying, true); self.act(p, a); self.copying = was } return };
         let i = self.idx(id).unwrap();
         let v = self.view(i);
         let a = &self.def(v.card).r.act[k];

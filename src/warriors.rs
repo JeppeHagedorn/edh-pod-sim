@@ -141,8 +141,9 @@ impl Game {
         if let Some(f) = &k.sac {
             let v = self.choose_perms(p, "Sacrifice which #?", Some(card), |g| g.victims(p, f), 1, 1, |g| g.victims(p, f).into_iter().take(1).collect());
             if let Some(i) = v.first().and_then(|&v| self.idx(v)) {
-                say!(self, "    sacrifices {}", self.def(self.bf[i].card).name);
-                self.leave(i, How::Sacrifice);
+                // --- names3
+                say!(self, "    {} {}", if k.home { "returns" } else { "sacrifices" }, self.def(self.bf[i].card).name);
+                self.leave(i, if k.home { How::Bounce } else { How::Sacrifice });
             }
         }
         if let Some(e) = &k.exile {

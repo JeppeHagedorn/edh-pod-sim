@@ -899,7 +899,7 @@ impl Game {
             Fx::HalveLife { who } => format!("{} half the life, rounded up", does(who, "lose")),
             Fx::Donate { .. } => "an opponent gains control of a creature".into(),
             Fx::Trade { .. } => "exchange control of two permanents".into(),
-            Fx::SwapText => "exchange the text boxes of two creatures".into(),
+            Fx::SwapText { .. } => "exchange the text boxes of two creatures".into(),
             Fx::Fasten { .. } => "attach it to a creature".into(),
             Fx::GoHome => "each player gains control of all creatures they own".into(),
             Fx::TakeBack => "gain control of a permanent you own".into(),
@@ -1180,7 +1180,7 @@ impl Game {
     }
     pub fn human_crew(&mut self, p: u8, id: u32) {
         let (Some((mut use_, _)), Some(i)) = (self.crew_plan(id), self.idx(id)) else { return };
-        let (card, n) = (self.bf[i].card, self.def(self.bf[i].card).r.crew.unwrap_or(0));
+        let (card, n) = (self.bf[i].card, self.crew_of_mech(&self.bf[i]).unwrap_or(0));
         let of: Vec<u32> = self.bf.iter().filter(|c| c.ctrl == p && c.id != id && !c.tapped && c.types & CREATURE != 0 && self.crew_power(c) > 0).map(|c| c.id).collect();
         let title = self.titled(p, || format!("Tap creatures with total power {n} or more to crew {}", self.def(card).name));
         if let Some(h) = self.human.as_mut().filter(|h| h.seat == p) { h.power = n }
@@ -1347,7 +1347,7 @@ impl Game {
     fn choice(&self, p: u8, a: Action) -> Choice {
         let new = |kind, card: Option<CardId>, on, cost, how| Choice { kind, card: card.map(|c| self.face(c)), on, to: 0, cost, how };
         match a {
-            Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("crew {}", self.idx(id).and_then(|i| self.def(self.bf[i].card).r.crew).unwrap_or(0))),
+            Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("crew {}", self.idx(id).and_then(|i| self.crew_of_mech(&self.bf[i])).unwrap_or(0))),
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
             Action::Cast(f, x) if x >= OMEN => {
                 let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();

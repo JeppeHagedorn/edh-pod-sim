@@ -66,7 +66,9 @@ impl Game {
     /// Copies that come with casting it: storm, demonstrate, Pyromancer's Goggles. `before`: spells cast earlier this turn.
     pub(super) fn on_cast_copies(&mut self, p: u8, card: CardId, x: i32, before: i32, paid: i32) {
         let r = &self.def(card).r;
-        let n = paid + if r.storm { before } else { 0 };
+        let n = paid + if r.storm { before } else { 0 }
+            // --- names3
+            + if self.def(card).cost.x > 0 && r.multikicker.is_none() && self.def(card).types & (INSTANT | SORCERY) != 0 { self.flourishes(p) } else { 0 };
         if n == 0 && !r.demonstrate { return }
         // --- named (the copies of a permanent spell are tokens; and one copy more: Twinning Staff)
         self.spell_copies(p, card, x, n);
@@ -127,6 +129,8 @@ impl Game {
         self.whence = place;
         let unpaid = self.unpaid;
         let v = self.spell_view(card, p, 0, from_hand);
+        // --- names3 (whose card it is)
+        let v = if self.any.named { View { owner, ..v } } else { v };
         self.whence = None;
         self.use_discounts(p, &v);
         let before = self.casts;
@@ -148,6 +152,8 @@ impl Game {
     }
     pub(super) fn resolve_to(&mut self, p: u8, card: CardId, x: i32, haste: bool, owner: u8, after: After) {
         let d = self.def(card);
+        // --- names3
+        let x = if d.types & PERMANENT != 0 && d.cost.x > 0 && d.r.multikicker.is_none() && x > 0 { x << self.flourishes(p) } else { x };
         if d.types & PERMANENT != 0 {
             let dash = x == 1 && d.r.other.as_ref().is_some_and(|k| k.dash);
             // --- named

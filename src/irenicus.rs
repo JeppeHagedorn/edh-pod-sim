@@ -228,7 +228,9 @@ impl Game {
                 if self.idx(id).is_some_and(|i| self.bf[i].ctrl != me) && !self.before_theft(id, q, false) { self.pl[me as usize].no_target = true; return }
                 go(self, id, q);
             }
-            Fx::Trade { f, itself, alike, then, neither } => {
+            Fx::Trade { f, itself, alike, then, neither, mine: own_f } => {
+                // --- names3
+                let first = |g: &Game, i: usize| g.fits_at(own_f.as_ref().unwrap_or(f), i, me, c.src.id) && g.targetable(i, me);
                 let fits = |g: &Game, i: usize| g.fits_at(f, i, me, c.src.id) && g.targetable(i, me);
                 let shares = |g: &Game, a: usize, b: usize| !*alike || g.bf[a].types & g.bf[b].types & PERMANENT != 0;
                 let go = |g: &mut Game, (a, b): (u32, u32)| {
@@ -240,7 +242,7 @@ impl Game {
                     g.trade(i, j);
                     true
                 };
-                let mut firsts: Vec<u32> = if *itself { self.idx(c.src.id).map(|i| self.bf[i].id).into_iter().collect() } else { (0..self.bf.len()).filter(|&i| fits(self, i)).map(|i| self.bf[i].id).collect() };
+                let mut firsts: Vec<u32> = if *itself { self.idx(c.src.id).map(|i| self.bf[i].id).into_iter().collect() } else { (0..self.bf.len()).filter(|&i| first(self, i)).map(|i| self.bf[i].id).collect() };
                 let second = |g: &Game, a: u32| { let Some(i) = g.idx(a) else { return vec![] }; (0..g.bf.len()).filter(|&j| g.bf[j].ctrl != g.bf[i].ctrl && fits(g, j) && shares(g, i, j)).map(|j| g.bf[j].id).collect::<Vec<_>>() };
                 firsts.retain(|&a| !second(self, a).is_empty());
                 let few = self.swaps(me, &firsts, |g, a| second(g, a), !neither.is_empty());
@@ -283,11 +285,11 @@ impl Game {
                 let k = if can { self.ask_each(me, &format!("Pay {mv} energy to keep it?"), Some(card), 2, |_, k| Pick::Text(["Pay", "Sacrifice it"][k].into()), go) } else { 1 };
                 go(self, k);
             }
-            Fx::SwapText => {
+            Fx::SwapText { itself } => {
                 let by = c.src.id;
-                let fits = |g: &Game, i: usize| g.bf[i].types & CREATURE != 0 && g.targetable(i, me) && g.bf[i].skin.is_none();
-                let firsts: Vec<u32> = (0..self.bf.len()).filter(|&i| fits(self, i)).map(|i| self.bf[i].id).collect();
-                if firsts.len() < 2 { return }
+                let fits = |g: &Game, i: usize| g.bf[i].types & CREATURE != 0 && (*itself || g.targetable(i, me)) && g.bf[i].skin.is_none();
+                let firsts: Vec<u32> = (0..self.bf.len()).filter(|&i| fits(self, i) && (!*itself || self.bf[i].id == by)).map(|i| self.bf[i].id).collect();
+                if firsts.len() < if *itself { 1 } else { 2 } { return }
                 let second = |g: &Game, a: u32| (0..g.bf.len()).filter(|&j| g.bf[j].id != a && fits(g, j)).map(|j| g.bf[j].id).collect::<Vec<_>>();
                 let mut few = self.swaps(me, &firsts, |g, a| second(g, a), true);
                 // what is a burden for one's own creature may be none for it with this text: every pair of the best few was listed

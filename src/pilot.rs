@@ -835,8 +835,8 @@ impl Game {
         // --- staples
         if self.any.watches && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_blight > 0 && !self.bf.iter().any(|m| m.ctrl == by && m.types & CREATURE != 0) { return false }
         if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).len() < self.def(self.bf[i].card).r.ward_sacs.max(1) as usize) { return false }
-        self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
-            && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0))
+        self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_MONO != 0 && self.bf[i].ctrl != by && src.is_some_and(|(k, _)| (k & 31).count_ones() == 1)) && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
+            && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0) || self.ward_bends(i, by, &w))
             && (!self.any.birds || self.aim_tax_ok(i, by, spell)))
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, dt: bool, c: &Ctx) -> Option<Target> {
@@ -1454,7 +1454,7 @@ impl Game {
                     // a shield: for a fight, or in answer to removal
                     Some(Fx::Regenerate { .. }) => full || !self.fights.is_empty(),
                     // --- staples (mana for nothing but what is cast right after it)
-                    Some(Fx::AddMix { .. }) => full || self.phase != Phase::Combat,
+                    Some(Fx::AddMix { .. } | Fx::AddFor { .. }) => full || self.phase != Phase::Combat && self.active == p,
                     // (what it costs is paid as the mana is needed: `ManaAb::wanes`)
                     _ if a.wither > 0 && self.def(m.card).r.mana.iter().any(|a| a.wanes) => full,
                     Some(Fx::NextImprovise) => full || self.tinkers(p, m.id),
@@ -2246,7 +2246,7 @@ impl Game {
     fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
         if v <= EPS || self.depth > 0 { return false }
         // --- staples (or an ability that makes mana without tapping: Vivi Ornitier)
-        let act = self.any.watches && matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|x| matches!(x.fx.first(), Some(Fx::AddMix { .. }))));
+        let act = self.any.watches && matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|x| matches!(x.fx.first(), Some(Fx::AddMix { .. } | Fx::AddFor { .. }))));
         let Some((f, _)) = a.cast().or(act.then_some((From::Top, 0))) else { return false };
         if !act && !self.from_card(p, f).is_some_and(|c| self.def(c).types & (INSTANT | SORCERY) != 0 && self.def(c).r.spell.iter().any(|f| matches!(f, Fx::AddMana { .. }))) { return false }
         let mut g = self.probe();
@@ -2872,6 +2872,8 @@ impl Game {
             }).min_by_key(|x| x.0);
             if let Some((_, b)) = best { b.2.push(m.id) }
         }
+        // --- names3
+        if self.any.named { self.compel(q, blocks) }
         if self.any.alena { self.lured(q, blocks) }
         // --- xyris
         self.lured_blocks(q, blocks);

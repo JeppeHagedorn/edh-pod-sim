@@ -842,9 +842,10 @@ impl Game {
     pub(super) fn enters(&mut self, id: u32) {
         let Some(i) = self.idx(id) else { return };
         let (p, card) = (self.bf[i].ctrl, self.bf[i].card);
-        if self.def(card).r.less_type > 0 {
+        if self.def(card).r.less_type > 0 || self.def(card).r.emissary {
             const OF: [(&str, u8); 5] = [("Artifact", ARTIFACT), ("Creature", CREATURE), ("Enchantment", ENCHANTMENT), ("Instant", INSTANT), ("Sorcery", SORCERY)];
             let most = |g: &Game| {
+                if g.def(card).r.emissary { return 1 }
                 // (what is still to be cast, and generic mana to save)
                 let n = |t: u8| { let q = &g.pl[p as usize]; let v = |c: &CardId| (g.def(*c).types & t != 0 && g.def(*c).cost.g + g.def(*c).cost.x > 0) as i32; q.library.iter().map(v).sum::<i32>() + 4 * q.hand.iter().map(v).sum::<i32>() };
                 (0..5).max_by_key(|&k| (n(OF[k].1), std::cmp::Reverse(k))).unwrap()
@@ -2254,7 +2255,7 @@ impl Game {
                 let i = g.idx(id).unwrap();
                 let m = &g.bf[i];
                 // (the legend rule: one of the two would go)
-                let ours = g.def(m.card).legendary && !b.common && g.bf.iter().any(|o| o.ctrl == p && o.card == m.card && !o.common);
+                let ours = g.def(m.card).legendary && !b.common && !g.def(card).r.own_name && g.bf.iter().any(|o| o.ctrl == p && o.card == m.card && !o.common);
                 // (a copy of a Mox Diamond wants a land card, too)
                 if ours || g.def(m.card).r.pitch_in.is_some() || m.blank && m.moon || kinds.iter().any(|x| g.bf[g.idx(ids[x.1]).unwrap()].card == m.card && g.bf[g.idx(ids[x.1]).unwrap()].imprint == m.imprint) { continue }
                 // (counters and Auras don't come along: a creature as its card says)
@@ -2281,7 +2282,9 @@ impl Game {
         let types = b.types.split_whitespace().filter_map(crate::db::type_bit).fold(0, |a, t| a | t);
         // (what that copy was besides is copied, too)
         m.shapes = o.shapes.iter().filter(|s| s.copied).cloned().collect();
-        if types != 0 || !b.sub.is_empty() || b.kw.0 != 0 || b.frail { m.shapes.push(blocks::Shape { types, subs: b.sub.split_whitespace().fold(0, |k, x| k | self.db.sub_bit(x)), kw: b.kw.0, lasting: true, copied: true, frail: b.frail, ..Default::default() }) }
+        if types != 0 || !b.sub.is_empty() || b.kw.0 != 0 || b.frail || b.noble || b.mech { m.shapes.push(blocks::Shape { noble: b.noble, only: b.mech, types, subs: b.sub.split_whitespace().fold(0, |k, x| k | self.db.sub_bit(x)), kw: b.kw.0, lasting: true, copied: true, frail: b.frail, ..Default::default() }) }
+        // --- names3
+        if !b.also.is_empty() { m.also = Some(self.db.index[&b.also]) }
         m.types = d.types | m.shapes.iter().fold(0, |a, s| a | s.types);
         m.tapped |= d.r.tapped;
         say!(self, "    {} copies {}", self.def(was).name, d.name);
