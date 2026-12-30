@@ -58,6 +58,8 @@ impl Game {
         // --- blocks
         if self.any.limits && self.bf.iter().any(|a| a.attached == m.id && a.ctrl == q && !a.blank && self.def(a.card).r.vow) { return false }
         if (m.vowed | m.shy) >> q & 1 == 1 { return false }
+        // --- names4
+        if self.at_peace(m.ctrl, q) { return false }
         // --- names2
         if self.any.named && self.named.fought.contains(&(m.id, q)) { return false }
         m.kw & NOT_ITS_OWNER == 0 || q != m.owner || self.bf.iter().any(|w| w.ctrl == q && w.types & PLANESWALKER != 0)

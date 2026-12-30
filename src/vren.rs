@@ -56,6 +56,8 @@ impl Game {
         if v.types & CREATURE != 0 && self.bf.iter().any(|m| m.ctrl != v.ctrl && !m.blank && self.def(m.card).r.exile_theirs) { return Some(NOBODY) }
         // --- named
         if !v.token && self.any.named && self.devourer(self.bf[i].owner, v.ctrl).is_some() { return Some(VOID) }
+        // --- names4
+        if !v.token && self.leylined(self.bf[i].owner) { return Some(NOBODY) }
         (!v.token && self.voids(self.bf[i].owner)).then_some(VOID)
     }
     /// `exiled_instead` for a permanent that is on its way: a creature that goes the way of Head of the Hunt leaves a Wolf.

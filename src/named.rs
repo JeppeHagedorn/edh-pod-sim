@@ -105,6 +105,8 @@ impl Game {
     pub(super) fn named_turn(&mut self, p: u8) {
         self.names2_turn(p);
         self.names3_turn();
+        // --- names4
+        self.names4_turn(p);
         self.named.log.clear();
         self.named.furies.retain(|&q| q != p);
         for m in &mut self.bf { if m.quiet { (m.quiet, m.stilled) = (false, false) } (m.past, m.brisk, m.foiled) = (0, false, false) }
@@ -114,6 +116,8 @@ impl Game {
     /// A turn of p's ends: what was taken until the end of it goes back.
     pub(super) fn named_ends(&mut self, p: u8) {
         self.names2_ends(p);
+        // --- names4
+        self.names4_ends(p);
         let turn = self.turn;
         let (over, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.named.nabbed).into_iter().partition(|x| x.1 == p && x.2 < turn);
         self.named.nabbed = rest;

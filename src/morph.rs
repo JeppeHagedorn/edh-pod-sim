@@ -441,6 +441,8 @@ impl Game {
         let h = &self.pl[q as usize].hand;
         (0..h.len()).filter(|&k| self.def(h[k]).hold && (self.legal(q, Action::Cast(From::Hand(k), 0)) || self.other_way(q, k))).filter_map(|k| {
             let d = self.def(h[k]);
+            // --- names4
+            if self.only_snatch && d.r.stutters { return None }
             if let Some(f) = &d.r.snatch { return self.fits(f, v, q, 0).then_some((0, 98, k)) }
             if self.only_snatch && !d.r.banishes { return None }
             // --- staples

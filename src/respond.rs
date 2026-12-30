@@ -79,7 +79,7 @@ impl Game {
             let d = self.def(c);
             // --- sets
             if d.cost.x > 0 && (!self.only_snatch || d.r.banishes) && !seen.contains(&c) && !(self.pl[p as usize].veiled && d.colors & 6 != 0) { seen.push(c); out.extend(self.counter_xs(q, v, k).into_iter().map(|x| Action::Cast(From::Hand(k), x))); continue }
-            if seen.contains(&c) || self.only_snatch && d.r.snatch.is_none() && !d.r.banishes || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
+            if seen.contains(&c) || self.only_snatch && (d.r.snatch.is_none() || d.r.stutters) && !d.r.banishes || self.pl[p as usize].veiled && d.colors & 6 != 0 || !d.r.spell.iter().any(|x| matches!(x, Fx::Counter { f, .. } if self.fits(f, v, q, 0))) && !d.r.snatch.as_ref().is_some_and(|f| self.fits(f, v, q, 0)) { continue }
             seen.push(c);
             if self.legal(q, Action::Cast(From::Hand(k), 0)) && (!d.r.gift_counter || self.first_counter(&d.r, q, v)) { out.push(Action::Cast(From::Hand(k), 0)) }
             // --- named

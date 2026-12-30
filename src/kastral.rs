@@ -176,6 +176,8 @@ impl Game {
     }
     /// The spell that would have been countered was exiled by a permanent instead: it waits there, or is plotted.
     pub(super) fn caught(&mut self, card: CardId, owner: u8) -> bool {
+        // --- names4
+        if self.any.named && self.stuttered(card, owner) { return true }
         let Some((id, plot)) = self.snatched.take() else { return false };
         let name = &self.def(card).name;
         if self.deck(owner).leads(card) {

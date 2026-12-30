@@ -68,6 +68,8 @@ impl Game {
     pub fn guarded(&self, i: usize, colors: u8, types: u8) -> bool {
         let m = &self.bf[i];
         types != 0 && m.types & CREATURE != 0 && self.shuns_kind(m.ctrl, types) ||
+        // --- names4
+        self.shut_to(i, types) ||
         self.any.named && types & (INSTANT | SORCERY) != 0 && self.bf.iter().any(|a| a.attached == m.id && !a.blank && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.wards.as_ref().is_some_and(|f| f.0.iter().any(|f| f.types & types != 0)))) ||
         (m.aprot | m.tprot) & seen_as(colors) != 0 || m.kw & PRO_CREATURES != 0 && types & CREATURE != 0
             // --- sephiroth (from multicolored: its controller's own sources as well)
@@ -194,6 +196,8 @@ impl Game {
         if self.named.cellar.contains(&q) { return self.pl[q as usize].gone.push(card) }
         // --- named
         if self.any.named && self.law & NO_GRAVEYARD == 0 { if let Some((p, id)) = self.devourer(q, q) { return self.devour_card(p, id, q, card) } }
+        // --- names4
+        if self.leylined(q) { return self.pl[q as usize].gone.push(card) }
         // --- vren
         if self.law & NO_GRAVEYARD == 0 && self.voids(q) {
             let veiling = self.veiling;
@@ -230,7 +234,7 @@ impl Game {
     }
     pub(crate) fn toxic(&self, v: &View) -> i32 {
         let own = |blank: bool| if blank { 0 } else { self.def(v.card).r.toxic };
-        self.idx(v.id).map_or(own(false), |i| own(self.bf[i].blank) + self.bf[i].ttoxic)
+        self.idx(v.id).map_or(own(false), |i| own(self.bf[i].blank) + self.bf[i].ttoxic + /* --- names4 */ self.lent_toxic(i))
     }
 
     // ---- saving a creature
