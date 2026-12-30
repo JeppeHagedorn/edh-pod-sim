@@ -165,8 +165,8 @@ test("a commander that doesn't work, or too many cards: no win rate; else how fa
 test("cards that work but for a line: told apart, a third of a missing card each, and no commander unless it was read", () => {
   const plain = Object.keys(lib.parts).filter((n) => !lib.parts[n][4] && !lib.parts[n][5]?.c), blank = Object.keys(lib.blanks).filter((n) => !lib.blanks[n][4] && !/Land/.test(lib.blanks[n][1]) && !lib.blanks[n][5]?.c), white = Object.keys(lib.parts).filter((n) => !lib.parts[n][5]?.c && !/Land/.test(lib.parts[n][1]));
   const d = (k, b = 0, fill, c = "Sai, Master Thopterist") => build(lib, `Commander\n1 ${c}\n\nDeck\n${[...white.slice(0, k), ...blank.slice(0, b)].map((n) => `1 ${n}`).join("\n")}\n${99 - k - b} Wastes`, { fill });
-  assert.ok(plain.length > 20 && plain.includes("Sword of Fire and Ice"));
-  const c = lib.card("Sword of Fire and Ice"); assert.deepEqual([c.state, c.missing, c.able], ["part", ["Protection from red and from blue"], false]); assert.deepEqual([lib.card("Sol Ring").missing, lib.card("Sol Ring").able], [[], true]);
+  assert.ok(plain.length > 20 && plain.includes("Vectis Gloves"));
+  const c = lib.card("Vectis Gloves"); assert.deepEqual([c.state, c.missing, c.able], ["part", ["Artifact landwalk"], false]); assert.deepEqual([lib.card("Sol Ring").missing, lib.card("Sol Ring").able], [[], true]);
   const x = d(4, 3); assert.deepEqual([x.part.n, x.blank.n, x.exact.n + x.near.n, x.size], [4, 3, 93, 100]); assert.deepEqual(x.part.cards.map((y) => y.missing.length > 0), [true, true, true, true]); assert.deepEqual(missing(x), { n: 3, lead: 0, rest: 3, of: 100, part: 4, much: 3 + 4 * PART });
   // they play: nothing stands in for them, and the words go along
   const f = file(lib, x); assert.equal(Object.keys(f.filled).length, 3); for (const n of white.slice(0, 4)) { assert.equal(f.cards[n], 1); assert.ok(f.with.cards[n].missing.length && !f.with.cards[n].blank && f.with.oracle[n]); }

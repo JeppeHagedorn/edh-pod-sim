@@ -117,6 +117,8 @@ KINDS["attacking"] = (KINDS["attacking"][0], r"\battacking\b|fighting|raise_tapp
 KINDS["planeswalker"] = (r"\btarget planeswalkers?\b|\bplaneswalkers? (spell|card|you)", r"\bplaneswalker\b"); KINDS["sorcery"] = (KINDS["sorcery"][0], r"\bsorcery\b|magecraft")
 KINDS["instant"] = (KINDS["instant"][0], r"\binstant\b|magecraft")
 COLOURS["red"] = (COLOURS["red"][0], r"\b(non)?red\b|from_red")
+# (Equipment that protects from colours: "prot": "UR")
+for c, l in zip(("white", "blue", "black", "red", "green"), "WUBRG"): COLOURS[c] = (COLOURS[c][0], COLOURS[c][1] + rf"|\"prot\": \"[WUBRG]*{l}")
 
 
 def questions(name, text, e, tokens, faces=()):

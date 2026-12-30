@@ -77,15 +77,40 @@ fn games_with_them_end() {
     use crate::human::{Auto, Human};
     let db = start().0.db;
     let k = |s: &str| db.decks.iter().position(|d| d.slug == s).unwrap();
-    for seed in 0..24u64 {
+    for seed in 0..std::env::var("COUNT").ok().and_then(|x| x.parse().ok()).unwrap_or(24u64) {
         let mut g = Game::new(db, set(), &[k("named"), k("named"), k(["sai", "named"][seed as usize % 2]), k("ghalta")], 900 + seed);
         if seed % 3 == 0 { g.human = Some(Box::new(Human { auto: Some((Auto::Random(Rng(seed + 1)), vec![])), ..Human::new((seed % 2) as u8, vec![]) })) }
         g.mulligans();
         g.play();
         assert!(g.over, "seed {seed}");
+        if let Some(h) = &g.human { for a in &h.auto.as_ref().unwrap().1 { super::seat::sound(a) } }
     }
 }
 
+/// What the pilot plays with this in hand and so many lands.
+fn pilot_plays(n: &str, lands_of: &[&str], k: usize, more: impl Fn(&mut T)) -> T {
+    let mut t = start();
+    for l in lands_of { lands(&mut t, 0, l, k) }
+    more(&mut t);
+    hold(&mut t, 0, n);
+    t.0.active = 0;
+    t.0.finish_turn();
+    if n != "Scheming Symmetry" { assert!(said(&t, &format!("cast {n}")), "{n}\n{}", log(&t)) }
+    t
+}
+#[test]
+fn the_pilot_has_a_use_for_them() {
+    let some = |t: &mut T| for q in 0..4u8 { for n in ["Llanowar Elves", "Solemn Simulacrum"] { on(t, q, n); } };
+    pilot_plays("Open the Way", &["Forest"], 7, some);
+    pilot_plays("Call the Coppercoats", &["Plains"], 7, some);
+    pilot_plays("Twinflame", &["Mountain"], 6, |t| { some(t); on(t, 0, "Krenko, Mob Boss"); });
+    pilot_plays("Scheming Symmetry", &["Swamp"], 6, some);
+    pilot_plays("Ad Nauseam", &["Swamp"], 6, some);
+    pilot_plays("Eerie Ultimatum", &["Plains", "Swamp", "Forest"], 3, |t| { some(t); for n in ["Krenko, Mob Boss", "Doubling Season", "Solemn Simulacrum"] { bury(t, 0, n) } });
+    pilot_plays("The Water Crystal", &["Island"], 6, some);
+    pilot_plays("Echoes of Eternity", &["Swamp"], 4, |t| { some(t); on(t, 0, "Sol Ring"); on(t, 0, "Sol Ring"); });
+    pilot_plays("Hedge Shredder", &["Forest"], 4, some);
+}
 // ---- batch 1: entries out of parts that were there
 #[test]
 fn tezzeret() {
@@ -760,6 +785,13 @@ fn kambal_copies_what_came_together() {
     assert_eq!((there(&t, 1, "Goblin 1/1") as i32, mine.len() as i32), (n, n), "{}", log(&t));
     assert!(mine.iter().all(|&x| x));
     assert_eq!((t.life(0), t.life(1)), (41, 39), "one or more: once");
+    // (a token has its size as a copy, too)
+    let mut v = start();
+    on(&mut v, 0, "Kambal, Profiteering Mayor");
+    on(&mut v, 1, "The Skullspore Nexus");
+    let k = on(&mut v, 1, "Krenko, Mob Boss");
+    kill(&mut v, k);
+    assert_eq!(v.0.bf.iter().filter(|m| m.ctrl == 0 && (m.p, m.t) == (3, 3) && m.card == id(&v, "Fungus Dinosaur X/X")).count(), 1, "{}", log(&v));
     // only once each turn
     enters(&mut t, 1, "Rosie Cotton of South Lane");
     assert_eq!(there(&t, 0, "Food"), 0);
@@ -1168,5 +1200,111 @@ fn the_lantern_takes_life_or_something_else() {
     assert!(!perm(&t, l).tapped && !usable(&mut t, l, 1));
     for q in 1..4 { on(&mut t, q, "Forest"); on(&mut t, q, "Llanowar Elves"); }
     use_it(&mut t, l, 0);
-    assert_eq!((1..4).map(|q| t.life(q)).sum::<i32>() + 3 * (3 - (1..4).map(|q| there(&t, q, "Llanowar Elves") as i32).sum::<i32>()), 117, "{}", log(&t));
+    let given = 6 - (1..4).map(|q| there(&t, q, "Llanowar Elves") + there(&t, q, "Forest")).sum::<usize>() as i32;
+    assert!((1..4).map(|q| t.life(q)).sum::<i32>() == 117 - 3 * (1 - given) && given <= 1, "life or a permanent\n{}", log(&t));
+}
+
+// ---- a person's choices
+/// Player 0 is a person: the question with this title is answered with the option that says `want`, all others as hinted.
+fn decide(title: &str, want: &str, play: impl Fn(&mut T)) -> T {
+    use crate::human::{Ask, Human, Move};
+    let (mut moves, mut found, mut seen): (Vec<Move>, bool, Vec<String>) = (vec![], false, vec![]);
+    for _ in 0..40 {
+        let mut t = start();
+        t.0.human = Some(Box::new(Human::new(0, moves.clone())));
+        play(&mut t);
+        let Some(a) = t.0.human.as_ref().unwrap().ask.clone() else { assert!(found, "never asked: {title}; but {seen:?}"); return t };
+        let mut m = a.hint();
+        if let Ask::Pick { title: s, options, .. } = &a {
+            let l: Vec<String> = options.iter().map(|o| format!("{} {}", o.card.map_or("", |c| t.0.def(c).name.as_str()), o.text.as_deref().unwrap_or(""))).collect();
+            seen.push(format!("{s} {l:?}"));
+            if !found && s.contains(title) { (m, found) = (Move::Pick(vec![l.iter().position(|x| x.contains(want)).unwrap_or_else(|| panic!("no {want} in {seen:?}"))]), true) }
+        }
+        moves.push(m);
+    }
+    panic!("no end: {seen:?}")
+}
+#[test]
+fn a_person_pays_and_repeats_as_they_like() {
+    let well = |t: &mut T| { on(t, 0, "Well of Lost Dreams"); lands(t, 0, "Island", 5); t.0.gain(0, 3); t.0.settle(); };
+    let t = decide("Pay how much", "2", well);
+    assert_eq!((t.0.pl[0].hand.len(), t.untapped(0)), (2, 4));
+    let t = decide("Pay how much", "0", well);
+    assert_eq!((t.0.pl[0].hand.len(), t.untapped(0)), (0, 6));
+    let t = decide("Reveal another card", "No", |t| cast(t, 0, "Ad Nauseam", 0));
+    assert_eq!((t.0.pl[0].hand.len(), t.life(0)), (0, 40));
+}
+#[test]
+fn a_person_answers_the_conqueror_and_picks_a_copy() {
+    let come = |t: &mut T| { on(t, 1, "Charismatic Conqueror"); enters(t, 0, "Solemn Simulacrum"); };
+    assert_eq!(there(&decide("Tap Solemn Simulacrum", "Yes", come), 1, "Vampire 1/1"), 0);
+    assert_eq!(there(&decide("Tap Solemn Simulacrum", "No", come), 1, "Vampire 1/1"), 1);
+    let mirror = |t: &mut T| { let m = on(t, 0, "Mirage Mirror"); on(t, 1, "Krenko, Mob Boss"); on(t, 2, "Forest"); use_it(t, m, 0) };
+    let t = decide("Become a copy of which", "Forest", mirror);
+    assert_eq!((there(&t, 0, "Forest"), there(&t, 0, "Mirage Mirror")), (1, 0));
+    // Chandra: not cast, so it burns
+    let play = |t: &mut T| { let c = on(t, 0, "Chandra, Torch of Defiance"); on_top(t, 0, "Llanowar Elves"); use_it(t, c, 0) };
+    let t = decide("Cast Llanowar Elves", "No", play);
+    assert_eq!((t.life(1), gone(&t, 0, "Llanowar Elves"), t.0.pl[0].exile.len()), (38, 1, 0));
+}
+// ---- in company
+#[test]
+fn copies_and_stolen_ones() {
+    // two Tekuthals, one of them a clone: four times
+    let mut t = start();
+    on(&mut t, 0, "Tekuthal, Inquiry Dominus");
+    cast(&mut t, 0, "Sakashima of a Thousand Faces", 0);
+    assert_eq!(there(&t, 0, "Tekuthal, Inquiry Dominus"), 2, "{}", log(&t));
+    let e = on(&mut t, 0, "Llanowar Elves");
+    let i = t.0.idx(e).unwrap();
+    t.0.bf[i].counters = 1;
+    t.0.proliferate_now(0);
+    assert_eq!(perm(&t, e).counters, 5);
+    // whoever has the Augustin has the discount and the tax
+    let mut t = start();
+    let g = on(&mut t, 0, "Grand Arbiter Augustin IV");
+    let i = t.0.idx(g).unwrap();
+    t.0.bf[i].ctrl = 1;
+    t.0.refresh();
+    let c = |t: &T, p: u8| t.0.spell_cost(p, id(t, "Counterspell"), From::Hand(0), 0).mv();
+    assert_eq!((c(&t, 0), c(&t, 1)), (3, 2));
+    // a token that is a copy of the Image is as frail
+    let mut t = start();
+    on(&mut t, 0, "Doubling Season");
+    on(&mut t, 1, "Solemn Simulacrum");
+    cast(&mut t, 0, "Phantasmal Image", 0);
+    let x = t.0.bf.iter().find(|m| m.ctrl == 0 && m.types & CREATURE != 0).unwrap().id;
+    let had = t.0.bf.len();
+    cast(&mut t, 0, "Twinflame", 0);
+    let k: Vec<bool> = t.0.bf.iter().filter(|m| m.ctrl == 0 && m.types & CREATURE != 0).map(|m| m.shapes.iter().any(|s| s.frail)).collect();
+    assert!(k.len() == 3 && k.iter().all(|&x| x) && t.0.bf.len() > had, "{}: {}", x, log(&t));
+    // what Tergrid takes from a player who has lost control of it lies with its owner
+    let mut t = start();
+    on(&mut t, 0, "Tergrid, God of Fright");
+    let s = on(&mut t, 1, "Solemn Simulacrum");
+    let i = t.0.idx(s).unwrap();
+    t.0.bf[i].ctrl = 2;
+    t.0.leave(i, How::Sacrifice);
+    t.0.settle();
+    assert_eq!((there(&t, 0, "Solemn Simulacrum"), in_gy(&t, 1, "Solemn Simulacrum")), (1, 0), "{}", log(&t));
+    // ... and a token is no card
+    let g = on(&mut t, 1, "Goblin 1/1");
+    let i = t.0.idx(g).unwrap();
+    t.0.leave(i, How::Sacrifice);
+    t.0.settle();
+    assert_eq!(there(&t, 0, "Goblin 1/1"), 0);
+}
+#[test]
+fn quiet_ends_and_mana_abilities_stop_with_it() {
+    let mut t = start();
+    let k = on(&mut t, 0, "Koma, Cosmos Serpent");
+    let s = on(&mut t, 0, "Koma, Cosmos Serpent");
+    let r = on(&mut t, 1, "Sol Ring");
+    t.0.act(0, Action::Ability(k, 0, s as i32));
+    t.0.settle();
+    let i = t.0.idx(r).unwrap();
+    assert!(t.0.bf[i].tapped);
+    t.0.bf[i].tapped = false;
+    t.0.refresh();
+    assert!(!t.0.can_pay(1, &cost("{1}"), None, 0), "nor its mana ability");
 }

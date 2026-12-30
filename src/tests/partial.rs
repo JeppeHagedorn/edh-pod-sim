@@ -21,34 +21,34 @@ fn load(names: &[&str]) -> &'static Db {
 
 #[test]
 fn a_partial_card_is_no_blank_and_keeps_the_words_of_what_is_missing() {
-    let names = ["Sword of Fire and Ice", "Daze", "Akroma's Memorial"];
+    let names = ["Vectis Gloves", "Daze", "Iridescent Angel"];
     let db = load(&names);
     assert!(db.unmapped.is_empty());
     for n in names { let c = &db.cards[db.index[n] as usize]; assert!(!c.r.blank && c.r.note.is_empty() && !c.r.missing.is_empty(), "{n}: {}", c.r.note) }
     let c = |n: &str| &db.cards[db.index[n] as usize];
-    assert_eq!(c("Sword of Fire and Ice").r.missing, ["Protection from red and from blue"]);
+    assert_eq!(c("Vectis Gloves").r.missing, ["Artifact landwalk"]);
     // a card of ours lacks nothing
     assert!(c("Sol Ring").r.missing.is_empty());
 }
 #[test]
 fn what_is_left_works_and_what_is_missing_does_not() {
-    let db = load(&["Sword of Fire and Ice", "Akroma's Memorial"]);
+    let db = load(&["Vectis Gloves", "Iridescent Angel"]);
     let deck = db.decks.iter().position(|d| d.slug == "part").unwrap();
     let mut g = Game::new(db, set(), &[deck, deck], 1);
     let put = |g: &mut Game, n: &str| { let c = db.index[n]; g.any |= crate::db::Any::of(&db.cards[c as usize]); g.enter(c, 0, 0, 1, false, false, None) };
-    let (bear, _) = (put(&mut g, "Goreclaw, Terror of Qal Sisma"), put(&mut g, "Akroma's Memorial"));
+    let (bear, angel) = (put(&mut g, "Goreclaw, Terror of Qal Sisma"), put(&mut g, "Iridescent Angel"));
     g.refresh();
-    let kw = g.bf.iter().find(|m| m.id == bear).unwrap().kw;
-    assert!(kw & FLYING != 0 && kw & TRAMPLE != 0 && kw & HASTE != 0 && kw & PRO_RED == 0);
-    // the Sword: +2/+2 and its trigger, no protection
+    let i = g.idx(angel).unwrap();
+    assert!(g.bf[i].kw & FLYING != 0 && g.bf[i].kw & PRO_RED == 0 && !g.guarded(i, 8, INSTANT));
+    // the Gloves: +2/+0, no landwalk
     let base = g.bf.iter().find(|m| m.id == bear).map(|m| (m.p, m.t)).unwrap();
-    let sword = put(&mut g, "Sword of Fire and Ice");
+    let sword = put(&mut g, "Vectis Gloves");
     let i = g.idx(sword).unwrap();
     g.bf[i].attached = bear;
     g.refresh();
     let m = g.bf.iter().find(|m| m.id == bear).unwrap();
-    assert_eq!((m.p, m.t), (base.0 + 2, base.1 + 2));
-    assert!(m.kw & PRO_RED == 0 && !db.cards[db.index["Sword of Fire and Ice"] as usize].r.trig.is_empty());
+    assert_eq!((m.p, m.t), (base.0 + 2, base.1));
+    assert!(m.kw == g.def(m.card).kw && db.cards[db.index["Vectis Gloves"] as usize].r.evade.is_empty());
 }
 #[test]
 fn games_with_partial_cards_end() {

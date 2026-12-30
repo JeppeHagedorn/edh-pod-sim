@@ -3768,7 +3768,7 @@ impl Game {
         // (that a token isn't legendary is copied as well)
         let common = self.bf[i].common;
         // --- staples (nor what else a copy is)
-        let besides: Vec<blocks::Shape> = if self.any.arms { self.bf[i].shapes.iter().filter(|s| s.copied).cloned().collect() } else { vec![] };
+        let besides: Vec<blocks::Shape> = if self.any.arms || self.any.named { self.bf[i].shapes.iter().filter(|s| s.copied).cloned().collect() } else { vec![] };
         let (also, pt) = (self.bf[i].also.filter(|&k| self.def(k).giver.is_none()), self.bf[i].imprint.filter(|_| self.def(card).token || self.bf[i].copy && self.bf[i].csub_after.is_some()).map(|x| x.0));
         let garb = (also.is_some() || common || !besides.is_empty()).then(|| Box::new(events::Garb { shapes: besides, common, also, ..Default::default() }));
         self.as_one(|g| for _ in 0..n {
@@ -4246,7 +4246,7 @@ impl Game {
                     if self.any.alena && self.queue.iter().any(|r| r.ctrl == q.ctrl && self.def(r.src.card).r.trig[r.idx as usize].fx.iter().any(|f| matches!(f, Fx::UntapLands { .. }))) { self.queue.push(q) }
                     continue
                 }
-                if t.on == Ev::Untaps && !self.is_human(q.ctrl) && !self.pays_at_upkeep(q.ctrl, cost) { continue }
+                if matches!(t.on, Ev::Untaps | Ev::Woke) && !self.is_human(q.ctrl) && !self.pays_at_upkeep(q.ctrl, cost) { continue }
                 if self.is_human(q.ctrl) && !self.choose_may(q.ctrl, &format!("Pay {} for: {}?", cost_text(cost), self.words_on(&t.fx, &q.src, &q.it)), Some(q.src.card), |_| true) { continue }
                 self.pay(q.ctrl, cost, None, 0);
             }

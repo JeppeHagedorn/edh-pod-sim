@@ -429,7 +429,11 @@ impl Game {
                 let n = all.len() + *may as usize;
                 let title = self.titled(me, || format!("{} fights which creature?", self.def(if *own { c.src.card } else { c.it.card }).name));
                 let go = |g: &mut Game, k: usize| if let Some(x) = all.get(k) { g.fight(it, x.1, 0, 0) };
-                let k = self.ask_by(me, &title, about, n, |_, k| or_none(all.get(k).map(|x| Pick::Perm(x.1))), |g| g.try_fight(me, n, go));
+                let k = self.ask_by(me, &title, about, n, |_, k| or_none(all.get(k).map(|x| Pick::Perm(x.1))), |g| {
+                    // --- named (two that fight whenever they are hurt: no trials within trials)
+                    if g.any.named && g.depth > 0 { let (p, t) = g.idx(it).map_or((0, 0), |i| (g.bf[i].p, g.bf[i].t - g.bf[i].dmg)); return all.iter().position(|x| g.idx(x.1).is_some_and(|i| g.bf[i].p < t && g.bf[i].t - g.bf[i].dmg <= p)).unwrap_or(if *may { all.len() } else { 0 }) }
+                    g.try_fight(me, n, go)
+                });
                 let Some(x) = all.get(k) else { return };
                 let Some(i) = self.targeted(self.idx(x.1).unwrap(), me) else { return };
                 say!(self, "    {} fights {} ({})", self.def(c.it.card).name, self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));

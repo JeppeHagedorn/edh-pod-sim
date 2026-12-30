@@ -51,7 +51,7 @@ class Rules(unittest.TestCase):
         w = "Strive — This spell costs {2} more to cast for each target beyond the first."; self.refused(beast("A:SP$ Draw | NumCards$ 2 | SpellDescription$ Draw two cards.\nK:Strive:2\n", f"{w}\\nDraw two cards.", "Sorcery", ""), "keyword|harm|a spell")
         # an instant or a sorcery: only one more way to cast it
         spell = "A:SP$ Draw | NumCards$ 2 | SpellDescription$ Draw two cards.\n"
-        self.assertEqual(self.half(beast(spell + "K:Spectacle:U\n", "Spectacle {U}\\nDraw two cards.", "Sorcery", ""))["missing"], ["Spectacle {U}"])
+        self.assertEqual(self.half(beast(spell + "K:Surge:U\n", "Surge {U}\\nDraw two cards.", "Sorcery", ""))["missing"], ["Surge {U}"])
         self.assertEqual(self.half(beast(spell + "S:Mode$ NoSuchRule | Description$ If you control a commander, you may cast this spell without paying its mana cost.\n", "If you control a commander, you may cast this spell without paying its mana cost.\\nDraw two cards.", "Instant", ""))["spell"], [{"do": "draw", "n": 2}])
         # (copies that nobody pays for are its effect: Bitter Ordeal)
         self.refused(beast(spell + "K:Gravestorm\n", "Draw two cards.\\nGravestorm", "Sorcery", ""), "a spell without a part")
@@ -99,10 +99,10 @@ class Library(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("FORGE"), "FORGE=DIR: a checkout of Forge")
     def test_known_cards(self):
         f = Forge(os.environ["FORGE"]); half = lambda n: partial(f, n, f.script(n))[0]
-        self.assertEqual(half("Sword of Fire and Ice")["missing"], ["Protection from red and from blue"])
+        self.assertEqual(half("Vectis Gloves")["missing"], ["Artifact landwalk"])
         for n in ("Nyxbloom Ancient", "Omniscience", "Mogis, God of Slaughter", "Grafted Exoskeleton", "Fury", "Cloudform", "Phyrexian Metamorph", "Quark, Humble Proprietor", "Harness by Force", "Ajani's Presence", "Spectra Ward", "Surge Mare", "Unwilling Vessel", "Domesticated Watercourse", "Shape of the Wiitigo"):
             with self.assertRaises(Refuse, msg=n): half(n)
-        h = Half(os.environ["FORGE"]); self.assertNotIn("rotection", h.script("Sword of Fire and Ice").split("Oracle:")[1]); self.assertEqual(h.convert("Sword of Fire and Ice")[0], {k: v for k, v in half("Sword of Fire and Ice").items() if k != "missing"})
+        h = Half(os.environ["FORGE"]); self.assertNotIn("landwalk", h.script("Vectis Gloves").split("Oracle:")[1]); self.assertEqual(h.convert("Vectis Gloves")[0], {k: v for k, v in half("Vectis Gloves").items() if k != "missing"})
         self.assertEqual(h.script("Sol Ring"), f.script("Sol Ring"))
 
 

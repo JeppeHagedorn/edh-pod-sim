@@ -436,6 +436,8 @@ impl Game {
         if self.any.tally { v += self.thrift_value(p) }
         // --- staples
         if self.any.staples { v += self.staples_value(p) }
+        // --- named
+        if self.any.named { v += self.named_value(p) }
         if self.any.watches { v += self.events_value(p) }
         if self.any.zones { v += self.zones_value(p) }
         if self.any.leaders { v += self.court_value(p) }

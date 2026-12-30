@@ -22,6 +22,9 @@ SCRIPTS = {
                  "SVar:S:DB$ ChangeZone | Optional$ True | Origin$ Library | Destination$ Battlefield | DefinedPlayer$ TargetedController | ChangeType$ Land.Basic | ChangeNum$ 1 | Tapped$ True\n"
                  "Oracle:Exile target creature. Its controller may search ...",
     "Test Lord": "ManaCost:2 R\nTypes:Creature Goblin\nPT:2/2\nS:Mode$ Continuous | Affected$ Creature.Goblin+Other+YouCtrl | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Haste\nOracle:Other Goblins you control get +1/+1 and have haste.",
+    "Test Guard Sword": "ManaCost:3\nTypes:Artifact Equipment\nK:Equip:2\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2 | AddToughness$ 2 | AddKeyword$ Trample & Protection from red & Protection from blue\nOracle:Equipped creature gets +2/+2 and has trample and protection from red and from blue.\\nEquip {2}",
+    "Test Stage": "ManaCost:2 R\nTypes:Sorcery\nK:Spectacle:R\nA:SP$ Draw | NumCards$ 2\nOracle:Spectacle {R}\\nDraw two cards.",
+    "Test Arbiter": "ManaCost:2 W U\nTypes:Creature Human\nPT:2/3\nS:Mode$ ReduceCost | ValidCard$ Card.White | Type$ Spell | Activator$ You | Amount$ 1\nS:Mode$ ReduceCost | ValidCard$ Card.Blue | Type$ Spell | Activator$ You | Amount$ 1\nOracle:White spells you cast cost {1} less to cast.\\nBlue spells you cast cost {1} less to cast.",
     "Test Sword": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:3\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip {3}",
     "Test Dies": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Draw | NumCards$ 1\nOracle:When this creature dies, draw a card.",
     "Test Kicker": "ManaCost:1 U\nTypes:Sorcery\nK:Kicker:2\nA:SP$ Draw | NumCards$ 1 | SubAbility$ S\nSVar:S:DB$ GainLife | LifeAmount$ 4 | Condition$ Kicked\nOracle:Kicker {2}\\nDraw a card. If this spell was kicked, you gain 4 life.",
@@ -459,6 +462,10 @@ class Convert(unittest.TestCase):
         self.assertEqual((e["trig"], e["sneak"], e["ninjutsu"], e["home_ninja"], e["ward_sac"]), ([{"on": "attack_self", "do": [{"do": "fire", "n": 2}]}], "{U}{B}", True, True, "artifact legendary | creature legendary"))
         self.assertEqual(self.entry("Test Fallout")["trig"], [{"on": "enter_self", "do": [{"do": "target_player", "fx": [{"do": "rad", "n": 2, "who": "that_player"}]}]}, {"on": "milled", "do": [{"do": "draw"}]}])
         self.refused("Test Pricey Ward", "keyword Ward")
+    def test_what_the_first_round_by_name_brought(self):
+        self.assertEqual(self.entry("Test Guard Sword")["equip"], {"cost": "{2}", "prot": "RU", "p": 2, "t": 2, "kw": "trample"})
+        self.assertEqual(self.entry("Test Stage")["other"], {"name": "spectacle", "cost": "{R}", "if": "opps_lost >= 1"})
+        e = self.entry("Test Arbiter"); self.assertEqual((e["less"], e["less_also"]), ({"f": "white", "n": 1}, [{"f": "blue", "n": 1}]))
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

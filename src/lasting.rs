@@ -50,30 +50,33 @@ impl Game {
                 let n = self.num(n, c);
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
                 let shape = blocks::Shape { types: bits, subs: sub.split_whitespace().fold(0, |a, w| a | self.db.sub_bit(w)), kw: kw.0, pt: *pt, colors: (!colors.is_empty()).then(|| mask_of(colors) & 31), lasting: true, copied: true, noble: *noble, ..Default::default() };
-                let go = |g: &mut Game, card: CardId, plain: bool| g.as_one(|g| for _ in 0..n {
+                // --- named (the size of a token and what a copy is besides are copied, too)
+                type Model = (CardId, bool, Option<[i32; 2]>, Vec<blocks::Shape>);
+                let go = |g: &mut Game, (card, plain, size, was): Model| g.as_one(|g| for _ in 0..n {
                     if g.swarms(me, card) { break }
                     // (its own colours stay: "in addition to its other colors")
                     let shape = blocks::Shape { colors: shape.colors.map(|k| k | g.def(card).colors), ..shape.clone() };
-                    (g.garb, g.token_copy) = (Some(Box::new(events::Garb { shapes: vec![shape], common: *common || plain, ..Default::default() })), Some(*until));
+                    (g.garb, g.token_copy) = (Some(Box::new(events::Garb { shapes: was.iter().cloned().chain([shape]).collect(), common: *common || plain, ..Default::default() })), Some(*until));
+                    if pt.is_none() { g.token_pt = size }
                     g.enter(card, me, me, 0, *tapped, *haste, None);
                 });
-                let what = |g: &Game, id: u32| g.idx(id).map(|i| (g.bf[i].card, g.bf[i].common));
-                let of: Vec<(CardId, bool)> = match of {
+                let what = |g: &Game, id: u32| -> Option<Model> { g.idx(id).map(|i| { let m = &g.bf[i]; (m.card, m.common, m.imprint.map(|x| x.0), m.shapes.iter().filter(|s| s.copied).cloned().collect()) }) };
+                let of: Vec<Model> = match of {
                     Sel::Target(f) => {
                         let mut all: Vec<(f32, CardId, u32)> = (0..self.bf.len()).filter(|&i| self.fits_at(f, i, me, c.src.id) && self.targetable(i, me)).map(|i| (-self.perm_value(i), self.bf[i].card, self.bf[i].id)).collect();
                         all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.2.cmp(&b.2)));
                         if !self.is_human(me) { let mut seen = vec![]; all.retain(|x| !seen.contains(&x.1) && { seen.push(x.1); true }); all.truncate(6) }
                         if all.is_empty() { self.pl[me as usize].no_target = true; return }
                         let m = all.len() + *may as usize;
-                        let k = self.ask_by(me, "Copy which #?", Some(c.src.card), m, |_, k| all.get(k).map_or(Pick::Text("None".into()), |x| Pick::Perm(x.2)), |g| g.try_fight(me, m, |g, k| if let Some(x) = all.get(k) { if let Some((card, plain)) = what(g, x.2) { go(g, card, plain) } }));
+                        let k = self.ask_by(me, "Copy which #?", Some(c.src.card), m, |_, k| all.get(k).map_or(Pick::Text("None".into()), |x| Pick::Perm(x.2)), |g| g.try_fight(me, m, |g, k| if let Some(x) = all.get(k) { if let Some(m) = what(g, x.2) { go(g, m) } }));
                         all.get(k).and_then(|x| what(self, x.2)).into_iter().collect()
                     }
                     // (what has died is copied as it was)
-                    Sel::It if self.idx(c.it.id).is_none() => if c.it.id == blocks::NOTHING { vec![] } else { vec![(c.it.card, false)] },
-                    Sel::Src if self.idx(c.src.id).is_none() => vec![(c.src.card, false)],
+                    Sel::It if self.idx(c.it.id).is_none() => if c.it.id == blocks::NOTHING { vec![] } else { vec![(c.it.card, false, None, vec![])] },
+                    Sel::Src if self.idx(c.src.id).is_none() => vec![(c.src.card, false, None, vec![])],
                     s => self.sel_perms(None, s, c).into_iter().filter_map(|id| what(self, id)).collect(),
                 };
-                for (card, plain) in of { go(self, card, plain) }
+                for m in of { go(self, m) }
             }
             Fx::Prepare { to } => for id in self.sel_perms(None, to, c) {
                 let Some(i) = self.idx(id) else { continue };

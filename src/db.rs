@@ -4432,6 +4432,8 @@ pub struct Rules {
     pub dyes: String,
     /// what this says about the legend rule holds also while it is a copy of something else
     pub keeps_many: bool,
+    /// for the pilot: what each of the counters that it entered with is worth once it is gone
+    pub thaw: f32,
     /// matching creatures get +1/+1 for each other creature of their controller with the same name
     pub twins_bonus: Option<Filter>,
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
@@ -5059,7 +5061,7 @@ impl Any {
 fn named(c: &Card) -> bool {
     let r = &c.r;
     let own = |f: &Fx| matches!(f, Fx::Rampage | Fx::ForCame { .. } | Fx::RaiseSunk { .. } | Fx::Quiet { .. } | Fx::LastTurn);
-    r.no_free_all || r.hand_less > 0 || !r.less_also.is_empty() || r.mill_more > 0 || r.bloom_twice || r.apes.is_some() || r.prot_all.is_some() || !r.dyes.is_empty() || r.keeps_many || r.twins_bonus.is_some()
+    r.thaw != 0.0 || r.no_free_all || r.hand_less > 0 || !r.less_also.is_empty() || r.mill_more > 0 || r.bloom_twice || r.apes.is_some() || r.prot_all.is_some() || !r.dyes.is_empty() || r.keeps_many || r.twins_bonus.is_some()
         || r.besides.as_ref().is_some_and(|b| b.frail) || r.trig.iter().any(|t| matches!(t.on, Ev::Woke | Ev::Foils)) || format!("{r:?}").contains("Came(") || format!("{r:?}").contains("Spent") || r.lend_kept.is_some() || every(r).into_iter().any(own)
 }
 // --- events

@@ -30,6 +30,10 @@ static LOSE: Fx = Fx::LoseGame;
 
 impl Game {
     // ---- what is looked for
+    /// For the pilot: what these rules are worth to p (ice that is gone from Dark Depths).
+    pub(crate) fn named_value(&self, p: u8) -> f32 {
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| { let r = &self.def(m.card).r; if r.thaw == 0.0 { 0.0 } else { let n = match &r.charges { Some(Num::Lit(n)) => *n, _ => 0 }; r.thaw * (n - m.charge).clamp(0, n) as f32 } }).sum()
+    }
     /// The condition of a rule of this permanent holds, or it has none.
     pub(super) fn holds_for(&self, m: &Perm, k: &Option<Cond>) -> bool {
         k.as_ref().is_none_or(|k| self.idx(m.id).is_some_and(|i| self.cond(k, &self.ctx(m.ctrl, self.view(i)))))
@@ -178,10 +182,14 @@ impl Game {
             Fx::TapOr { fx } => {
                 let q = c.that;
                 let Some(i) = self.idx(c.it.id).filter(|&i| !self.bf[i].tapped) else { return self.run(fx, c) };
-                let (id, title) = (c.it.id, format!("Tap {}?", self.def(self.bf[i].card).name));
-                let (that, it, src) = (c.that, c.it, c.src);
-                let k = self.ask_each(q, &title, about, 2, |_, k| yes_no(k), |g, k| if k == 0 { if let Some(i) = g.idx(id) { g.bf[i].tapped = true } } else { let mut c = Ctx { that, it, ..g.ctx(me, src) }; g.run(fx, &mut c) });
-                if k == 0 { say!(self, "    {} taps {}", self.name(q), self.def(c.it.card).name); if let Some(i) = self.idx(id) { self.bf[i].tapped = true } } else { self.run(fx, c) }
+                let title = format!("Tap {}?", self.def(self.bf[i].card).name);
+                // (what makes mana in its own turn and a big blocker stay untapped; no trial: whole crowds enter at once)
+                let (m, own) = (&self.bf[i], self.active == q);
+                let stays = own && self.def(m.card).makes_mana() && !(m.types & CREATURE != 0 && m.sick) || m.types & CREATURE != 0 && m.p + m.t >= 8 && !own;
+                if self.choose_may(q, &title, about, |_| !stays) {
+                    say!(self, "    {} taps {}", self.name(q), self.def(c.it.card).name);
+                    self.bf[i].tapped = true;
+                } else { self.run(fx, c) }
             }
             Fx::PayUpTo { most, fx } => {
                 let most = self.num(most, c).clamp(0, 99);

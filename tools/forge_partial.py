@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A card that lacks only one line or two works without them, and says so: for cards that tools/from_forge.py refuses, and for no others.
 
-  python3 tools/forge_partial.py --forge DIR "Sword of Fire and Ice" ...    the entry and what is missing, or why the card stays refused
+  python3 tools/forge_partial.py --forge DIR "Vectis Gloves" ...    the entry and what is missing, or why the card stays refused
   python3 tools/forge_partial.py --forge DIR --list [--rank FILE] [--n 500] the partial cards, the most played first ({card: rank} from Scryfall's edhrec_rank)
   python3 tools/forge_partial.py --forge DIR --list --not                   those that lack no more than that and stay refused all the same, with the reason
 

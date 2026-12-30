@@ -2223,15 +2223,6 @@
   }
  },
  "tokens": {
-  "Vampire 1/1": {
-   "type": "Creature — Vampire",
-   "pt": [
-    1,
-    1
-   ],
-   "colors": "W",
-   "kw": "lifelink"
-  },
   "Adanto, the First Fort": {
    "type": "Legendary Land",
    "cost": "{1}",

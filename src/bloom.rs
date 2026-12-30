@@ -189,12 +189,15 @@ impl Game {
     fn copies(&mut self, id: u32, me: u8, n: i32, pt: Option<[i32; 2]>, common: bool, haste: bool, attacking: Option<u8>, until: Option<How>) {
         let Some(i) = self.idx(id) else { return };
         let (card, also) = (self.bf[i].card, self.bf[i].also);
+        let besides: Vec<blocks::Shape> = if self.any.arms || self.any.named { self.bf[i].shapes.iter().filter(|s| s.copied).cloned().collect() } else { vec![] };
         let size = pt.or(self.bf[i].imprint.filter(|_| self.def(card).token || self.bf[i].copy).map(|x| x.0));
         for _ in 0..n.min(60) {
             // --- staples
             if self.swarms(me, card) { break }
             say!(self, "    {} gets a copy of {}", self.name(me), self.def(card).name);
             (self.token_copy, self.token_pt) = (Some(until), size);
+            // --- named (what that copy is besides is copied, too)
+            if !besides.is_empty() { self.garb = Some(Box::new(events::Garb { shapes: besides.clone(), ..Default::default() })) }
             let new = self.next_id;
             self.enter(card, me, me, 0, attacking.is_some(), haste, attacking);
             for m in self.bf.iter_mut().filter(|m| m.id >= new && m.card == card) { (m.common, m.also) = (common, also) }
