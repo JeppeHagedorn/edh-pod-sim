@@ -39,6 +39,12 @@ SCRIPTS = {
     "Test Chant": "ManaCost:1 G\nTypes:Sorcery\nK:Harmonize:X G G\nA:SP$ Draw | NumCards$ 1\nOracle:Draw a card.\\nHarmonize {X}{G}{G}",
     # wrong once: what two people who checked the converter found, and what was found while repairing it
     "Test Twice Paid": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nA:AB$ Draw | Cost$ Sac<1/Artifact> Sac<1/Creature> | NumCards$ 1\nOracle:Sacrifice an artifact and a creature: Draw a card.",
+    "Test Steel": "ManaCost:1 G\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ Continuous | Affected$ Creature.EnchantedBy+White | AddPower$ 1 | AddToughness$ 1\nS:Mode$ Continuous | Affected$ Creature.EnchantedBy+Blue | AddPower$ 1 | AddToughness$ 1\nOracle:Enchant creature\\nAs long as enchanted creature is white, it gets +1/+1.",
+    "Test Clutch": "ManaCost:1 G\nTypes:Enchantment Aura\nK:Enchant:Creature\nS:Mode$ Continuous | Affected$ Creature.EnchantedBy+White | AddPower$ 3 | AddToughness$ 3\nS:Mode$ Continuous | Affected$ Creature.EnchantedBy+nonWhite | AddPower$ -3 | AddToughness$ -3\nOracle:Enchant creature\\nIt gets +3/+3 as long as it's white. Otherwise, it gets -3/-3.",
+    "Test Mark": "ManaCost:1 G\nTypes:Enchantment Aura\nK:Enchant:Creature\nT:Mode$ DamageDone | ValidSource$ Card.EnchantedBy | ValidTarget$ Player | CombatDamage$ True | Execute$ D\nSVar:D:DB$ Draw | NumCards$ X\nSVar:X:TriggerCount$DamageAmount\nOracle:Enchant creature\\nWhenever enchanted creature deals combat damage to a player, draw that many cards.",
+    "Test Backfire": "ManaCost:1 G\nTypes:Enchantment Aura\nK:Enchant:Creature\nT:Mode$ DamageDone | ValidSource$ Creature.EnchantedBy | ValidTarget$ You | Execute$ D\nSVar:D:DB$ DealDamage | Defined$ TriggeredSourceController | NumDmg$ 2\nOracle:Enchant creature\\nWhenever enchanted creature deals damage to you, 2 damage to its controller.",
+    "Test Shelter": "ManaCost:1 G\nTypes:Enchantment Aura\nK:Enchant:Creature\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidTarget$ Creature.EnchantedBy | Prevent$ True\nOracle:Enchant creature\\nPrevent all damage that would be dealt to enchanted creature.",
+    "Test Muzzle": "ManaCost:1 G\nTypes:Enchantment Aura\nK:Enchant:Creature\nR:Event$ DamageDone | ActiveZones$ Battlefield | ValidSource$ Creature.EnchantedBy | Prevent$ True\nOracle:Enchant creature\\nPrevent all damage that would be dealt by enchanted creature.",
     "Test Rile": "ManaCost:R\nTypes:Sorcery\nA:SP$ DealDamage | ValidTgts$ Creature.YouCtrl | NumDmg$ 1\nOracle:1 damage to target creature you control.",
     "Test Saga": "ManaCost:1 G\nTypes:Enchantment Saga\nK:Chapter:2:A1,A2\nSVar:A1:DB$ Draw | NumCards$ 1\nSVar:A2:DB$ GainLife | LifeAmount$ 2\nOracle:I — Draw a card.\\nII — You gain 2 life.",
     "Test This Or Another": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self,Creature.YouCtrl | TriggerZones$ Battlefield | Execute$ D\n"
@@ -261,6 +267,10 @@ class Convert(unittest.TestCase):
     def test_the_result_of_a_die_counts_once(self): self.assertEqual(self.entry("Test Dice")["trig"][0]["do"], [{"do": "roll", "sides": 20, "of": [[1, [{"do": "life", "n": "amount"}]]]}])
     def test_a_card_in_the_graveyard_is_no_sacrifice(self): self.assertEqual([("sac" in a, "sac_f" in a) for a in self.entry("Test King")["act"]], [(False, True)])
     def test_an_aura_that_shrinks(self): self.assertTrue(self.entry("Test Rot")["equip"]["harm"])
+    def test_an_aura_that_helps_in_other_words(self):
+        """Steel of the Godhead, Mark of Sakiko and Inviolability went onto an opponent's creature."""
+        for n in ("Steel", "Mark", "Shelter"): self.assertTrue(self.entry(f"Test {n}")["equip"].get("mine"), n)
+        for n in ("Clutch", "Backfire", "Muzzle"): self.assertNotIn("mine", self.entry(f"Test {n}")["equip"], n)
     def test_a_class(self):
         e = self.entry("Test Class")
         self.assertEqual([(a["cost"], a["if"], len(a["do"])) for a in e["act"]], [("{2}{U}", "level <= 1", 2), ("{4}{U}", "level >= 2 and level <= 2", 1)])

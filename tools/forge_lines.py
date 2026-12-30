@@ -130,7 +130,16 @@ class Lines:
         elif not any(k in q for k in ("p", "t", "kw", "base")):
             good = lambda x: x.get("to", x.get("f")) == "bearer" and (x["do"] in ("regenerate", "untap", "phase_out") or x["do"] == "counters" and not str(x.get("n", 1)).startswith("-") or x["do"] == "pump" and not any(str(x.get(k, "")).startswith("-") for k in "pt"))
             mine = lambda x: x["do"] in ("draw", "life", "token", "return_dead", "recover", "may", "search") and x.get("who", "you") == "you"
-            if q.get("umbra") or "lend_any" in self.e or any(a in ("bearer", "creature bearer") for a, _ in self.e.get("evade", [])) or any("act" in x and x["f"] in ("bearer", "creature bearer", "land bearer") for x in self.e.get("lend", [])) or any(s.get("f") == "bearer" and (s.get("p", 0) not in (0,) and not str(s.get("p")).startswith("-") or "kw" in s and not set(s["kw"].split()) & {"cant_attack", "cant_block", "must_attack", "cant_untap"}) for s in self.stats) or any(good(x) for a in self.acts + self.trigs for x in a["do"]) or any(t.get("f") == "bearer" and mine(t["do"][0]) for t in self.trigs): q["helps"] = True
+            if q.get("umbra") or "lend_any" in self.e or any(a in ("bearer", "creature bearer") for a, _ in self.e.get("evade", [])) or any("act" in x and x["f"] in ("bearer", "creature bearer", "land bearer") for x in self.e.get("lend", [])) or any(s.get("f") == "bearer" and (s.get("p", 0) not in (0,) and not str(s.get("p")).startswith("-") or "kw" in s and not set(s["kw"].split()) & {"cant_attack", "cant_block", "must_attack", "cant_untap"}) for s in self.stats) or any(good(x) for a in self.acts + self.trigs for x in a["do"]) or any(t.get("f") == "bearer" and mine(t["do"][0]) for t in self.trigs) or self.on_ones_own(): q["helps"] = True
+    def on_ones_own(self):
+        """An Aura that says it another way: "as long as enchanted creature is white, it gets +1/+1", "whenever enchanted creature deals damage to a player, add that much {G}", no damage to it.
+        What is good for some creatures and bad for others (Clutch of Undeath) stays with the opponents: the pilot doesn't ask which one it goes to."""
+        worn = [s for s in self.stats if {"bearer", "enchanted"} & set(s.get("f", "").split())]; low = lambda s: any(str(s.get(k, "")).startswith("-") for k in "pt") or "base" in s or {"cant_attack", "cant_block", "must_attack", "cant_untap"} & set(s.get("kw", "").split())
+        if any(low(s) for s in worn) or any("bearer" in d.get("by", "") for d in self.e.get("damage", [])): return False
+        # (what it does for its creature or its owner; an opponent's creature would do it for that opponent, or never)
+        does = lambda t: t.get("f") == "bearer" and t["on"] in ("hit", "hurt", "attack") and t["do"][0].get("to", t["do"][0].get("who")) != "its_controller" and not any(str(t["do"][0].get(k, "")).startswith("-") for k in "pt")
+        dies = lambda t: t.get("f") == "bearer" and t["on"] == "die" and t["do"][0]["do"] == "draw" and t["do"][0].get("who") == "its_controller"
+        return bool(worn) or any(d.get("to") == "creature bearer" for d in self.e.get("damage", [])) or any(does(t) or dies(t) for t in self.trigs)
     def no(self, what, part=""): raise Refuse(what, str(part))
     def one(self, k, v):
         if k in self.e: raise Refuse("twice", k)

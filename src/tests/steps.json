@@ -50,7 +50,11 @@
   "Gravecrawler": 1,
   "Kozilek, Butcher of Truth": 1,
   "Blightsteel Colossus": 1,
-  "Syr Konrad, the Grim": 1
+  "Syr Konrad, the Grim": 1,
+  "Steel of the Godhead": 1,
+  "Inviolability": 1,
+  "Mark of Sakiko": 1,
+  "Command Tower": 1
  },
  "with": {
   "oracle": {
@@ -177,6 +181,21 @@
     "text": "When you cast this spell, draw four cards.\nAnnihilator 4 (Whenever this creature attacks, defending player sacrifices four permanents.)\nWhen Kozilek, Butcher of Truth is put into a graveyard from anywhere, its owner shuffles their graveyard into their library.",
     "power": "12",
     "toughness": "12"
+   },
+   "Steel of the Godhead": {
+    "cost": "{2}{W/U}",
+    "type": "Enchantment — Aura",
+    "text": "Enchant creature\nAs long as enchanted creature is white, it gets +1/+1 and has lifelink. (Damage dealt by the creature also causes its controller to gain that much life.)\nAs long as enchanted creature is blue, it gets +1/+1 and can't be blocked."
+   },
+   "Inviolability": {
+    "cost": "{1}{W}",
+    "type": "Enchantment — Aura",
+    "text": "Enchant creature\nPrevent all damage that would be dealt to enchanted creature."
+   },
+   "Mark of Sakiko": {
+    "cost": "{1}{G}",
+    "type": "Enchantment — Aura",
+    "text": "Enchant creature\nEnchanted creature has \"Whenever this creature deals combat damage to a player, add that much {G}. Until end of turn, you don't lose this mana as steps and phases end.\""
    }
   },
   "tokens": {},
@@ -600,6 +619,68 @@
      }
     ],
     "reshuffle_all": true
+   },
+   "Steel of the Godhead": {
+    "stat": [
+     {
+      "f": "creature white bearer",
+      "p": 1,
+      "t": 1,
+      "kw": "lifelink"
+     },
+     {
+      "f": "creature blue bearer",
+      "p": 1,
+      "t": 1
+     },
+     {
+      "f": "creature bearer blue",
+      "kw": "unblockable"
+     }
+    ],
+    "equip": {
+     "cost": "",
+     "aura": "creature",
+     "helps": true,
+     "mine": true
+    }
+   },
+   "Inviolability": {
+    "equip": {
+     "cost": "",
+     "aura": "creature",
+     "helps": true,
+     "mine": true
+    },
+    "damage": [
+     {
+      "times": 0,
+      "to": "creature bearer"
+     }
+    ],
+    "value": 3.0
+   },
+   "Mark of Sakiko": {
+    "trig": [
+     {
+      "on": "hit",
+      "f": "bearer",
+      "do": [
+       {
+        "do": "add_of",
+        "n": "amount",
+        "of": "G",
+        "stays": true
+       }
+      ]
+     }
+    ],
+    "equip": {
+     "cost": "",
+     "aura": "creature",
+     "helps": true,
+     "mine": true
+    }
    }
   }
  }

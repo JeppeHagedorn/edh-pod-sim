@@ -53,6 +53,8 @@ class Rules(unittest.TestCase):
         spell = "A:SP$ Draw | NumCards$ 2 | SpellDescription$ Draw two cards.\n"
         self.assertEqual(self.half(beast(spell + "K:Spectacle:U\n", "Spectacle {U}\\nDraw two cards.", "Sorcery", ""))["missing"], ["Spectacle {U}"])
         self.assertEqual(self.half(beast(spell + "S:Mode$ NoSuchRule | Description$ If you control a commander, you may cast this spell without paying its mana cost.\n", "If you control a commander, you may cast this spell without paying its mana cost.\\nDraw two cards.", "Instant", ""))["spell"], [{"do": "draw", "n": 2}])
+        # (copies that nobody pays for are its effect: Bitter Ordeal)
+        self.refused(beast(spell + "K:Gravestorm\n", "Draw two cards.\\nGravestorm", "Sorcery", ""), "a spell without a part")
         self.refused(beast(spell + odd("You gain 3 life.", "S"), "Draw two cards.\\nYou gain 3 life.", "Sorcery", ""), "a spell without a part"); self.refused(beast("A:SP$ NoSuchEffect | SpellDescription$ Sing.\n", "Sing.", "Sorcery", ""), "without an effect|a spell")
         # a land that makes one colour: for what it does besides
         self.refused(beast("A:AB$ Mana | Cost$ T | Produced$ G | SpellDescription$ Add {G}.\n" + odd("Sing.", "A").replace("Cost$ 2", "Cost$ 2 T"), "{T}: Add {G}.\\n{2}, {T}: Sing.", "Land", "", "no cost"), "a land")

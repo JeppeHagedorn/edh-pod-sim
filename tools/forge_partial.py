@@ -28,9 +28,9 @@ EXTRA = {"Protection", "Ward", "Bands with other", "Banding", "Landwalk", "Hexpr
          "Scavenge", "Reinforce", "Forecast", "Transfigure", "Transmute", "Outlast", "Recover", "Haunt", "Soulshift", "Bushido", "Flanking", "Rampage", "Provoke", "Frenzy", "Absorb", "Renown", "Training", "Mentor", "Riot", "Undying", "Persist", "Evolve", "Exploit", "Extort", "Exalted", "Boast", "Modular",
          "Morph", "Megamorph", "Disguise", "Mutate", "Suspend", "Phasing out", "Fortify", "More Than Meets the Eye", "Web-slinging", "Mayhem", "Harmonize", "Offspring", "Gift", "Impending", "Squad", "Adapt", "Hideaway", "Poisonous", "Toxic", "Ripple", "Gravestorm", "Storm", "Cascade", "Soulbond", "Myriad",
          "Afflict", "Afterlife", "Fabricate", "Ingest", "Skulk", "Horsemanship", "Intimidate", "Fear", "Support", "Offering", "Kicker", "Multikicker", "Delve", "Convoke", "Affinity", "Undaunted", "Prototype", "Partner", "Partner with", "Umbra armor", "Bloodthirst", "Sunburst", "Graft", "Amplify", "Living metal"}
-# one more way to cast a spell: all that an instant or a sorcery may lack
+# one more way to cast a spell: all that an instant or a sorcery may lack (copies that nobody pays for are its effect: storm and gravestorm aren't here)
 CASTS = {"Cycling", "TypeCycling", "Flashback", "Jump-start", "Aftermath", "Foretell", "Plot", "Madness", "Miracle", "Spectacle", "Surge", "Prowl", "Freerunning", "Escape", "Overload", "Awaken", "Splice", "Buyback", "Retrace", "Kicker", "Multikicker", "Conspire", "Casualty", "Replicate", "Improvise", "Assist", "Convoke",
-         "Delve", "Suspend", "Forecast", "Transmute", "Emerge", "Warp", "Mayhem", "Harmonize", "Sneak", "Web-slinging", "Affinity", "Undaunted", "Recover", "Reinforce", "Gravestorm", "Storm", "Ripple", "Offering", "Bargain", "Gift", "Entwine"}
+         "Delve", "Suspend", "Forecast", "Transmute", "Emerge", "Warp", "Mayhem", "Harmonize", "Sneak", "Web-slinging", "Affinity", "Undaunted", "Recover", "Reinforce", "Ripple", "Offering", "Bargain", "Gift", "Entwine"}
 def long(s): return re.compile(re.sub(r"\n\s*", "", s), re.I)
 
 

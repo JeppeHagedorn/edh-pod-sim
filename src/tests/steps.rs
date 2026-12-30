@@ -349,3 +349,15 @@ fn nobody_stays_buried() {
         assert!(t.0.pl[0].library.contains(&t.c(card)));
     }
 }
+/// Auras that say in other words that they are good for a creature went onto the best one of an opponent.
+#[test]
+fn an_aura_that_helps_stays_at_home() {
+    for n in ["Steel of the Godhead", "Inviolability", "Mark of Sakiko"] {
+        let mut t = at(&[("Command Tower", 5)]);
+        let (own, theirs) = (t.put(0, "Serra Angel"), t.put(1, "Craw Wurm"));
+        t.hand(n);
+        t.cast(n, 0);
+        let on = |id: u32| t.0.bf.iter().any(|m| m.attached == id && m.card == t.c(n));
+        assert!(on(own) && !on(theirs), "{n}: {:#?}", t.0.log);
+    }
+}
