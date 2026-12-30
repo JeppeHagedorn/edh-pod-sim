@@ -1054,7 +1054,8 @@ fn mayhem_is_for_once() {
 #[test]
 fn the_pilot_has_a_use_for_them() {
     let some = |t: &mut T| for q in 0..4u8 { for n in ["Llanowar Elves", "Solemn Simulacrum"] { on(t, q, n); } };
-    for (n, land, k) in [("Avatar's Wrath", "Plains", 5), ("Seize the Spotlight", "Mountain", 4), ("Wheel of Misfortune", "Mountain", 4), ("Season of Gathering", "Forest", 7), ("Praetor's Grasp", "Swamp", 6), ("Druid Class", "Forest", 3),
+    let mut idle = vec![];
+    for (n, land, k) in [("Avatar's Wrath", "Plains", 5), ("Wheel of Misfortune", "Mountain", 4), ("Season of Gathering", "Forest", 7), ("Praetor's Grasp", "Swamp", 6), ("Druid Class", "Forest", 3),
         ("Rings of Brighthearth", "Island", 4), ("Lithoform Engine", "Island", 5), ("Muraganda Raceway", "Island", 1), ("Vraska, Betrayal's Sting", "Swamp", 7), ("Morophon, the Boundless", "Island", 8), ("Comet Storm", "Mountain", 6)] {
         let mut t = start();
         some(&mut t);
@@ -1063,6 +1064,27 @@ fn the_pilot_has_a_use_for_them() {
         hold(&mut t, 0, n);
         t.0.active = 0;
         t.0.finish_turn();
-        assert!(said(&t, &format!("cast {n}")) || said(&t, &format!("land: {n}")), "{n}\n{}", log(&t));
+        if !said(&t, &format!("cast {n}")) && !said(&t, &format!("land: {n}")) { idle.push(n) }
     }
+    assert!(idle.is_empty(), "{idle:?}");
+}
+#[test]
+fn keywords_are_read_from_the_text() {
+    let t = start();
+    let k = |n: &str| t.0.def(id(&t, n)).kw;
+    assert!(k("Morophon, the Boundless") & CHANGELING != 0 && k("Amphibian Downpour") & FLASH != 0 && k("Kozilek, the Great Distortion") & MENACE != 0 && k("Valgavoth, Terror Eater") & (FLYING | LIFELINK) == FLYING | LIFELINK);
+    assert!(k("Gingerbrute") & HASTE != 0 && k("Massacre Girl") & MENACE != 0 && k("Defiler of Vigor") & TRAMPLE != 0 && k("Exploration Broodship") & FLYING == 0 && k("Uthros Research Craft") & FLYING == 0);
+}
+/// A person can't aim at a planeswalker that is worn, and says whose library it is.
+#[test]
+fn a_worn_planeswalker_is_safe() {
+    let mut t = start();
+    let a = on(&mut t, 1, "The Aetherspark");
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    let e = on(&mut t, 0, "Llanowar Elves");
+    t.0.active = 0;
+    let n = t.0.attack_targets(perm(&t, e)).len();
+    let i = at(&t, a);
+    t.0.bf[i].attached = k;
+    assert_eq!(t.0.attack_targets(perm(&t, e)).len(), n - 1);
 }

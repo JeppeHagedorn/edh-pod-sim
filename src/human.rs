@@ -1455,7 +1455,7 @@ impl Game {
         for &q in &opps {
             if kind && by >> q & 1 == 1 { continue }
             if whole(q) { out.push(q as u32) }
-            if !kind { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0 && w.court.shun != self.turn).map(|w| WALKER + w.id)) }
+            if !kind { out.extend(self.bf.iter().filter(|w| w.ctrl == q && w.types & PLANESWALKER != 0 && w.court.shun != self.turn && !self.sheathed(w)).map(|w| WALKER + w.id)) }
         }
         out
     }

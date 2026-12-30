@@ -77,6 +77,8 @@ mod blocks;
 mod bloom;
 pub use bloom::KID;
 pub use staples::{GLEANED, GLEANED_BY, OFFERED};
+// --- named
+pub use named::STASHED;
 pub use blocks::{Shape, FORETOLD, FORETOLD_TURN, LENT};
 // --- axonil
 #[path = "axonil.rs"]
@@ -7304,6 +7306,8 @@ impl Game {
                 let mut c = self.ctx(p, v);
                 self.pay_extra(p, ab, v, 0, &mut c);
                 // --- axonil
+                // --- named
+                if self.any.named { self.act_copies(p, v, ab, &c); if self.over || !self.pl[p as usize].alive { return } }
                 self.bendable = self.any.burn || self.any.staples;
                 self.run(&ab.fx, &mut c);
             }
@@ -7337,6 +7341,8 @@ impl Game {
                 }
                 let mut c = self.ctx(p, v);
                 // --- axonil
+                // --- named
+                if self.any.named && !matches!(ab.fx.first(), Some(Fx::Suspend { .. } | Fx::Foretell | Fx::Plot | Fx::PutSelf)) { self.act_copies(p, v, ab, &c); if self.over || !self.pl[p as usize].alive { return } }
                 self.bendable = self.any.burn || self.any.staples;
                 self.run(&ab.fx, &mut c);
             }

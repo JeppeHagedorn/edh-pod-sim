@@ -405,5 +405,8 @@
  "Wrenn and Seven": {"entry": "350ddea8", "use": "limit: who takes the lands may take none", "twice": "limit: who takes the lands may take none"},
  "Cadric, Soul Kindler": {"entry": "6d4f78c1", "ally:Black Widow, Natasha Romanoff": "the copy of what has gone meanwhile isn't summoning sick, without the word haste"},
  "Sanar, Unfinished Genius": {"entry": "3f55a284", "use": "Forge's position puts it there unprepared"},
- "All-Fates Stalker": {"entry": "872bdeb1", "leaves": "limit: the scene casts it for its warp price here, for both in Forge"}
+ "All-Fates Stalker": {"entry": "872bdeb1", "leaves": "limit: the scene casts it for its warp price here, for both in Forge"},
+ "Pugnacious Pugilist": {"entry": "6543738a", "attack": "limit: what enters attacking attacks the same player"},
+ "Overlord of the Boilerbilges": {"entry": "9521b559", "attack": "chance: one of 14 outcomes that Forge's samples didn't hit"},
+ "Scarlet Spider, Kaine": {"entry": "9da28081", "cast": "chance: another card of the same hand discarded"}
 }

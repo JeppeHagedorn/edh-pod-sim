@@ -46,6 +46,8 @@ pub(crate) struct State {
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;
+/// (`Playable::by`) a card that was searched for: like one in hand
+pub const STASHED: u32 = 1 << 24;
 /// (`Playable::by`) exiled with this permanent: playable for life in its controller's turn, as long as it is there
 const HOARD: u32 = 1 << 25;
 pub(super) fn hoarded_by(by: u32) -> Option<u32> { (by & !(HOARD - 1) == HOARD).then_some(by & (HOARD - 1)) }
@@ -625,7 +627,11 @@ impl Game {
                     if n < 15 || self.bf.len() > 150 || !self.choose_may(me, "Roll again?", about, |_| true) { return }
                 }
             }
-            Fx::Stash { whose } => for q in self.players(whose, c) {
+            Fx::Stash { whose } => for q in if matches!(whose, Sel::LowOpp) {
+                // (a target opponent: for the pilot whoever is the greatest threat)
+                let of = self.open_players(me, false);
+                self.choose_player(me, "Whose library?", about, &of, |_| of.iter().copied().max_by(|&a, &b| w[a as usize].total_cmp(&w[b as usize]))).into_iter().collect()
+            } else { self.players(whose, c) } {
                 self.before_search(me);
                 let own = q == me;
                 if own && self.any.seeks && self.searched(me, ANYTHING.get_or_init(Filter::default), 1, about) { continue }
@@ -646,7 +652,7 @@ impl Game {
                     let at = l.iter().rposition(|&x| x == card).unwrap();
                     l.remove(at);
                     say!(self, "    {} exiles a card of {} face down", self.name(me), self.name(q));
-                    self.pl[me as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: q, any: false, by: 0 });
+                    self.pl[me as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: q, any: false, by: STASHED });
                 }
                 self.shuffle_library(q);
             },
@@ -908,7 +914,7 @@ impl Game {
     /// p has activated an ability (it is paid for): the copies of it resolve first, each with targets of its own.
     pub(super) fn act_copies(&mut self, p: u8, v: View, ab: &'static Act, c: &Ctx) {
         let mana = ab.loyalty.is_none() && ab.fx.iter().any(|f| matches!(f, Fx::AddMana { .. } | Fx::AddAny { .. } | Fx::AddMix { .. } | Fx::AddOf { .. }));
-        if mana || ab.station || self.copying || matches!(ab.fx.first(), Some(Fx::CopyTrigger | Fx::CopySpell { .. } | Fx::Counter { .. } | Fx::CopyCast)) || ab.fx.is_empty() { return }
+        if mana || self.copying || matches!(ab.fx.first(), Some(Fx::CopyTrigger | Fx::CopySpell { .. } | Fx::Counter { .. } | Fx::CopyCast)) || ab.fx.is_empty() { return }
         let by: Vec<(u32, Option<Cost>, Option<u8>)> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| {
             let r = &self.def(m.card).r;
             if let Some((f, k)) = &r.echo_acts { return self.fits(f, &v, p, m.id).then_some((m.id, *k, None)) }

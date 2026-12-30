@@ -365,6 +365,8 @@ impl Game {
             let d = self.def(e.card);
             // --- staples (one of them a turn: `court_value`)
             if self.any.leaders && e.by & !crate::game::GLEANED_BY == crate::game::GLEANED { continue }
+            // --- named
+            if e.by == crate::game::STASHED { v += 0.7 + self.hand_value(p, e.card, seen, mana); continue }
             let now = if d.types & LAND != 0 { q.land_drops > 0 } else { !d.copier && d.mv <= pays() };
             if e.free && d.types & LAND == 0 && self.active == p { v += 1.5 + 0.2 * d.mv as f32 } else if e.until > self.turn && !self.smoulders(e) { v += 1.3 } else if now && self.active == p { v += 1.2 }
         }
