@@ -30,6 +30,22 @@ pub(crate) struct Four {
     handy: Vec<u32>,
     /// (worked out by `refresh`) stun counters that stay where they are
     stuns: Vec<(u32, i32)>,
+    // ---- src/dungeons.rs
+    /// who has the initiative; who has just taken it by damage and will venture
+    pub(super) initiative: Option<u8>,
+    pub(super) taken: Option<u8>,
+    /// where a player is: the dungeon, the room, how many rooms so far / the dungeons that have been completed
+    pub(super) dungeon: Vec<(u8, CardId, usize, i32)>,
+    pub(super) completed: Vec<(u8, CardId)>,
+    /// whose triggered ability is resolving
+    pub(super) trig_of: Option<u8>,
+    /// the card just exiled as a cost, until the permanent that asked for it enters
+    pub(super) beheld: Option<(CardId, u8)>,
+    /// permanents that can't be sacrificed this turn / that become their other face at the end of this combat
+    pub(super) spared: Vec<u32>,
+    pub(super) turning: Vec<u32>,
+    /// a spell that would go back to hand goes into the library, second from the top
+    pub(super) tucks: bool,
 }
 /// (`Playable::by`) playable in turns in which its player attacked with a token / it is exiled again once it has been cast / with the id of what exiled it: as long as that is there
 const VANGUARD: u32 = u32::MAX - 81;
@@ -46,8 +62,17 @@ impl Game {
             Cond::LegendHit => self.pl[c.ctrl as usize].hits.iter().any(|v| v.legendary)
                 || (0..self.bf.len()).any(|i| { let m = &self.bf[i]; m.hit != 0 && self.is_legend(m) && self.opps(c.ctrl).iter().any(|&q| m.hit >> q & 1 == 1) }),
             Cond::ItFree => self.idx(c.it.id).is_none_or(|i| !self.bf[i].was_cast || self.bf[i].paid <= 0),
+            Cond::Completed => self.named.four.completed.iter().any(|x| x.0 == c.ctrl),
+            Cond::Initiative => self.named.four.initiative == Some(c.ctrl),
             _ => false,
         }
+    }
+    /// A spell that isn't countered into the graveyard: to its owner's hand, or (`Rules::tucks`) into the library, second from the top.
+    pub(super) fn sent_back(&mut self, p: u8, card: CardId) {
+        let q = &mut self.pl[p as usize];
+        if !std::mem::take(&mut self.named.four.tucks) { q.hand.push(card); return }
+        let n = q.library.len();
+        q.library.insert(n.saturating_sub(1), card);
     }
     pub(super) fn names4_num(&self, n: &Num, c: &Ctx) -> i32 {
         let q = &self.pl[c.ctrl as usize];
@@ -62,6 +87,7 @@ impl Game {
     pub(super) fn names4_turn(&mut self, p: u8) {
         let turn = self.turn;
         self.named.four.kinds.clear();
+        self.named.four.spared.clear();
         self.named.four.blooded.clear();
         (self.named.four.tokens, self.named.four.gave, self.named.four.land_waits, self.named.four.returned) = (0, 0, 0, false);
         self.named.four.peace.retain(|x| !(x.1 == p && !x.2 && x.3 < turn));
@@ -224,7 +250,7 @@ impl Game {
     fn living(&self) -> Vec<u8> { self.by_turn((0..self.pl.len() as u8).filter(|&p| self.pl[p as usize].alive).collect()) }
     /// The players in turn order, me first.
     fn round_from(&self, me: u8) -> Vec<u8> { let n = self.pl.len() as u8; (0..n).map(|k| (me + k) % n).filter(|&p| self.pl[p as usize].alive).collect() }
-    fn list_names(&self, of: &[CardId]) -> String { of.iter().map(|&k| self.def(k).name.as_str()).collect::<Vec<_>>().join(", ") }
+    pub(super) fn list_names(&self, of: &[CardId]) -> String { of.iter().map(|&k| self.def(k).name.as_str()).collect::<Vec<_>>().join(", ") }
 
     pub(super) fn apply_names4(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let (me, about) = (c.ctrl, Some(c.src.card));

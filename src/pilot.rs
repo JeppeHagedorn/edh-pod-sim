@@ -394,6 +394,8 @@ impl Game {
         if q.topped && q.known_top { if let Some(&c) = q.library.last() { v += (0.2 * self.def(c).mv as f32).min(1.2) } }
         v += self.upcoming(p);
         if self.monarch == Some(p) { v += 4.0 }
+        // --- names4
+        if self.any.named { v += self.dungeon_value(p) }
         // --- satya
         if q.energy > 0 || !self.extra_turns.is_empty() { v += self.energy_value(p) + 10.0 * self.extra_turns.iter().filter(|&&x| x == p).count() as f32 }
         // --- wort
@@ -1457,13 +1459,15 @@ impl Game {
                     Some(Fx::AddMix { .. } | Fx::AddFor { .. }) => full || self.phase != Phase::Combat && self.active == p,
                     // (what it costs is paid as the mana is needed: `ManaAb::wanes`)
                     _ if a.wither > 0 && self.def(m.card).r.mana.iter().any(|a| a.wanes) => full,
+                    // --- names4
+                    Some(Fx::Cube) => full || self.cube_helps(p, m.id),
                     Some(Fx::NextImprovise) => full || self.tinkers(p, m.id),
                     // --- named (in answer to something, `escape`)
                     _ if a.discard > 0 && Game::steps_out(a) => full,
                     // (a copy for this turn: while there is something to do with it)
                     Some(Fx::EchoGrave | Fx::EchoMine { .. }) => full || self.active == p && self.phase != Phase::Combat, _ => true };
                 // (a person may use what is meant for combat at any time; not what costs nothing and then does nothing)
-                if (a.combat || a.before && !self.opens_way(p, i, a, instant)) && !(full && (a.sac || a.tap || a.cost.mv() > 0 || a.sac_f.is_some() || a.tap_f.is_some() || a.discard > 0 || a.pitch.is_some() || a.life > 0)) || !useful || (instant && a.sorcery) { continue }
+                if (a.combat || a.before && !self.opens_way(p, i, a, instant)) && !(full && (a.sac || a.tap || a.cost.mv() > 0 || a.sac_f.is_some() || a.tap_f.is_some() || a.discard > 0 || a.pitch.is_some() || a.life > 0)) || !useful || (instant && a.sorcery && !(a.loyalty.is_some() && self.any.named && self.has(p, |r| r.loyal_fast))) { continue }
                 // --- xyris and ivy
                 if self.any.feast && !full && self.wheel_waits(p, &a.fx) { continue }
                 let mut xs = vec![0];
@@ -2246,7 +2250,7 @@ impl Game {
     fn idle_ritual(&self, p: u8, v: f32, a: Action) -> bool {
         if v <= EPS || self.depth > 0 { return false }
         // --- staples (or an ability that makes mana without tapping: Vivi Ornitier)
-        let act = self.any.watches && matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|x| matches!(x.fx.first(), Some(Fx::AddMix { .. } | Fx::AddFor { .. }))));
+        let act = self.any.watches && matches!(a, Action::Ability(id, k, _) if self.idx(id).and_then(|i| self.act_at(i, k)).is_some_and(|x| matches!(x.fx.first(), Some(Fx::AddMix { .. } | Fx::AddFor { .. } | Fx::Cube))));
         let Some((f, _)) = a.cast().or(act.then_some((From::Top, 0))) else { return false };
         if !act && !self.from_card(p, f).is_some_and(|c| self.def(c).types & (INSTANT | SORCERY) != 0 && self.def(c).r.spell.iter().any(|f| matches!(f, Fx::AddMana { .. }))) { return false }
         let mut g = self.probe();

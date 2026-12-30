@@ -503,11 +503,12 @@ impl Game {
     /// Ninjutsu: an ability, so nothing that counters or forbids spells stops it.
     pub(super) fn ninja_legal(&self, p: u8, f: From, card: CardId) -> bool {
         // --- staples (commander ninjutsu)
-        (matches!(f, From::Hand(_)) || self.any.leaders && matches!(f, From::Cmd | From::Partner) && self.def(card).r.home_ninja) && self.returnable(p).is_some() && self.can_pay(p, self.def(card).r.sneak.as_ref().unwrap(), None, 0)
+        (matches!(f, From::Hand(_)) || self.any.leaders && matches!(f, From::Cmd | From::Partner) && self.def(card).r.home_ninja) && self.returnable(p).is_some() && self.ninja_cost(p, f, card).is_some_and(|k| self.can_pay(p, &k, None, 0))
     }
     pub(super) fn ninja(&mut self, p: u8, f: From) {
         let card = self.from_card(p, f).unwrap();
-        self.pay(p, self.def(card).r.sneak.as_ref().unwrap(), None, 0);
+        let cost = self.ninja_cost(p, f, card).unwrap();
+        self.pay(p, &cost, None, 0);
         let Some(i) = self.choose_perm(p, "Return which unblocked attacker to hand?", Some(card), false, |g| g.unblocked_of(p), |g| g.returnable(p)) else { return };
         if self.over { return }
         let (q, at) = (self.bf[i].attacking, self.bf[i].at);
@@ -519,12 +520,14 @@ impl Game {
         self.leave(i, How::Bounce);
         let id = self.enter(card, p, p, 0, true, false, q);
         if let Some(i) = self.idx(id) { self.bf[i].at = at; self.unblocked.push(id) }
+        // --- names4
+        if self.any.named { let v = self.plain_view(card, p); self.emit(Ev::Ninja, v, p) }
         self.settle();
     }
     /// The blocks with those attackers that came after them (ninjutsu): nobody blocks these.
     pub(super) fn with_ninjas(&self, blocks: &[(u32, u8, Vec<u32>)]) -> Vec<(u32, u8, Vec<u32>)> {
         let mut b = blocks.to_vec();
-        for m in self.bf.iter().filter(|m| self.unblocked.contains(&m.id) || m.ctrl == self.active && self.def(m.card).r.ninjutsu) {
+        for m in self.bf.iter().filter(|m| self.unblocked.contains(&m.id) || m.ctrl == self.active && (self.def(m.card).r.ninjutsu || self.any.named && self.bf.iter().any(|o| o.ctrl == m.ctrl && self.def(o.card).r.ninjas.is_some()))) {
             if let (Some(q), false) = (m.attacking, b.iter().any(|x| x.0 == m.id)) { if self.pl[q as usize].alive { b.push((m.id, q, vec![])) } }
         }
         b

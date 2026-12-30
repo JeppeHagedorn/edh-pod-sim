@@ -1237,6 +1237,9 @@ pub enum Cond {
     LegendHit,
     /// "it" wasn't cast, or no mana was spent on it
     ItFree,
+    /// you have completed a dungeon / have the initiative
+    Completed,
+    Initiative,
     // --- end
 }
 impl TryFrom<String> for Cond {
@@ -1331,7 +1334,7 @@ impl TryFrom<String> for Cond {
             // --- sets
             "from_exile" => Cond::FromExile,
             // --- staples
-            "before_damage" => Cond::BeforeDamage, "legend_hit" => Cond::LegendHit, "it_free" => Cond::ItFree, "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
+            "completed" => Cond::Completed, "initiative" => Cond::Initiative, "before_damage" => Cond::BeforeDamage, "legend_hit" => Cond::LegendHit, "it_free" => Cond::ItFree, "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
             "a_commander" => Cond::ACommander, "first_noncreature" => Cond::FirstNoncreature,
             "new_name" => Cond::NewName, "opp_monarch" => Cond::OppMonarch, "their_turn" => Cond::TheirTurn, "first_loss" => Cond::FirstLoss, "from_elsewhere" => Cond::FromElsewhere, "no_twins" => Cond::NoTwins, "first_combat" => Cond::FirstCombat, "first_spell" => Cond::FirstSpell, "lone_attacker" => Cond::LoneAttacker, "src_attacking" => Cond::SrcAttacking,
             // --- end
@@ -3018,6 +3021,33 @@ pub enum Fx {
     Handy,
     /// a card at random from each opponent's graveyard is exiled; you may cast these for free, and who owns what you cast loses life equal to its mana value
     Raid,
+    /// any number of untapped artifacts of yours become tapped: a creature gets +1/+0 for each until end of turn
+    Starforge,
+    /// (an enchantment) another artifact or enchantment: the monarch may create a copy of it, anybody else's source may become one and has the abilities of the entry `name` besides
+    CourtCopy { name: String },
+    /// "it" goes into its owner's library, second from the top
+    Second,
+    /// pay one mana of a kind of your choice: the source gets a charge counter and remembers the kind
+    Amulet,
+    /// twice as much unspent mana of each kind (the pilot taps the rest of its sources first)
+    Cube,
+    /// each opponent exiles a card from hand or a permanent they control
+    ExileToll,
+    /// for each opponent a tapped copy of the card exiled with the source, attacking that player; they are sacrificed at your next end step
+    SiegeCopies,
+    /// up to one other target creature of yours is exiled until the source leaves (for `SiegeCopies`)
+    SiegeTake,
+    /// "that player" may have the source until end of turn, untapped and goaded, and it can't be sacrificed; or else it becomes its other face
+    Slice { name: String },
+    /// the source becomes its other face at the end of this combat
+    AfterCombat,
+    /// (src/dungeons.rs) you take the initiative / venture into the dungeon (`undercity`: into Undercity)
+    Initiative,
+    Venture { #[serde(default)] undercity: bool },
+    /// (rooms) the top cards may be played as long as they stay exiled; one of three drawn cards may be cast free; the best creature of ten
+    Runestone,
+    Lair,
+    Throne,
     // --- end
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
@@ -3279,6 +3309,9 @@ pub enum Ev {
     // --- names4
     /// a player (`that`) has scried or surveilled
     Scried,
+    /// a player (`that`) has activated a ninjutsu ability / completed a dungeon
+    Ninja,
+    Completed,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -3457,6 +3490,15 @@ pub struct Act {
     pub untap: bool,
     #[serde(default)]
     pub untap_f: Option<FNum>,
+    // --- names4
+    /// its generic mana may be paid by tapping artifacts and creatures (waterbend) / sacrifice so many artifact tokens with different names
+    #[serde(default)]
+    pub bends: bool,
+    #[serde(default)]
+    pub unlike: i32,
+    /// (`Rules::price`) exile one of these that you control, or such a card from hand: it is exiled with the permanent
+    #[serde(default)]
+    pub behold: Option<Filter>,
     /// its generic mana has to be of the colour chosen for it
     pub hued: bool,
     #[serde(rename = "do")]
@@ -3545,6 +3587,8 @@ pub struct ManaAb {
     // --- names4 (`c` may also be "kept": the colours of the cards exiled with it)
     /// it costs a -0/-1 counter on it, once each turn
     pub roots: bool,
+    /// it can't pay generic mana
+    pub pure: bool,
 }
 /// What opponents of its controller can't do while this is on the battlefield.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -4127,6 +4171,16 @@ pub struct LoopPart {
     pub role: String,
 }
 
+/// A room of a dungeon: what it is called, what happens in it, and the rooms it leads to (by their place in the list).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Room {
+    pub name: String,
+    #[serde(rename = "do")]
+    pub fx: Vec<Fx>,
+    #[serde(default)]
+    pub to: Vec<usize>,
+}
 /// One entry of data/cards.json.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -4976,6 +5030,20 @@ pub struct Rules {
     pub kindles: bool,
     /// cards that would be put into an opponent's graveyard are exiled
     pub leyline: bool,
+    /// it has the loyalty abilities of all other planeswalkers
+    pub sages: bool,
+    /// creature cards in its controller's hand have ninjutsu for this
+    pub ninjas: Option<Cost>,
+    /// triggered abilities of its controller can't make them sacrifice or exile creature tokens they control
+    pub keeps_tokens: bool,
+    /// (an emblem) loyalty abilities can be activated at instant speed in any turn
+    pub loyal_fast: bool,
+    /// what a creature entering under an opponent's control triggers of its own may be copied by its controller
+    pub echoes_foes: bool,
+    /// (with `rebuffs`) the spell goes into its owner's library, second from the top, not to hand
+    pub tucks: bool,
+    /// a dungeon: its rooms, the first one is the entrance
+    pub rooms: Vec<Room>,
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
 }
@@ -5564,7 +5632,7 @@ impl Any {
                 || c.r.spell.iter().chain(c.r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Calm | Fx::Perch)),
             // --- vren
             ring: every(&c.r).into_iter().any(|f| matches!(f, Fx::Tempt { .. })),
-            vren: c.r.devours || c.r.exile_theirs || c.r.hunts || c.r.void || c.r.strips || c.r.rods_theirs || c.r.opening || c.r.flash_end || c.r.disturb.is_some() || c.r.ninjutsu || c.r.number > 0 || c.r.delays > 0 || c.r.or_hand
+            vren: c.r.devours || c.r.exile_theirs || c.r.hunts || c.r.void || c.r.strips || c.r.rods_theirs || c.r.opening || c.r.flash_end || c.r.disturb.is_some() || c.r.ninjutsu || c.r.ninjas.is_some() || c.r.number > 0 || c.r.delays > 0 || c.r.or_hand
                 || c.r.trig.iter().map(|t| &t.fx).chain(c.r.act.iter().map(|a| &a.fx)).any(|x| matches!(x.first(), Some(Fx::Strip { .. } | Fx::WakeArtifact | Fx::Silence))),
             // --- sephiroth
             cells: cells(c),
@@ -5573,7 +5641,7 @@ impl Any {
             // --- blocks
             past: c.asks.0, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty(), grows: !c.r.growth.is_empty() || !c.r.mints.is_empty() || c.r.token_times > 1 || c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
             bloom: c.blooms, golds: c.golden, kids: c.r.lend_kid.is_some(), wounds: c.r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WoundDraw))), nexus: c.r.nexus, others: c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
-            loans: !c.r.lend.is_empty() || c.r.lend_kept.is_some() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
+            loans: c.r.sages || !c.r.lend.is_empty() || c.r.lend_kept.is_some() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
             taps: c.r.trig.iter().any(|t| matches!(t.on, Ev::Tapped | Ev::AnyTapped)), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
             // --- axonil
             burn: burns(c), modified: c.r.asks_modified,
@@ -5608,7 +5676,9 @@ fn named(c: &Card) -> bool {
     let r = &c.r;
     let words = format!("{r:?}");
     // --- names4
-    let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::Poach { .. } | Fx::Handy | Fx::Blooded);
+    let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::Poach { .. } | Fx::Handy | Fx::Blooded | Fx::Initiative | Fx::Venture { .. } | Fx::Slice { .. } | Fx::AfterCombat | Fx::Second);
+    if r.sages || r.ninjas.is_some() || r.keeps_tokens || r.loyal_fast || r.echoes_foes || r.tucks || !r.rooms.is_empty() || r.act.iter().any(|a| a.bends || a.unlike > 0) || r.price.as_ref().is_some_and(|a| a.behold.is_some()) || r.mana.iter().any(|a| a.pure)
+        || r.trig.iter().any(|t| matches!(t.on, Ev::Ninja | Ev::Completed)) { return true }
     if r.no_gain_me || r.no_gain_marked || !r.pool_stays.is_empty() || r.pool_reddens || r.cheap_beasts > 0 || r.one_land || r.counter_toll || r.balances || r.stutters || r.lend_toxic.is_some() || r.lend_rebound || r.no_wake || r.kindles || words.contains("kindred: true") || r.offer.as_ref().is_some_and(|o| o.life) || r.leyline
         || r.mana.iter().any(|a| a.roots || a.c == "kept") || r.trig.iter().any(|t| t.on == Ev::Scried) || every(r).into_iter().any(four) { return true }
     let own = |f: &Fx| matches!(f, Fx::Rampage | Fx::ForCame { .. } | Fx::RaiseSunk { .. } | Fx::Quiet { .. } | Fx::LastTurn
@@ -6181,7 +6251,7 @@ impl Db {
         let raiser = effects(&r).into_iter().any(raises_beasts);
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), kind: None, tallies: words.contains("Heir {") || words.contains("tallied: [(") || words.contains("ItMark(") || words.contains("SrcMark(") || r.thrift.is_some() || r.lend_mana.is_some(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, nags: matches!(&r.spell[..], [Fx::TargetPlayer { fx, .. }, rest @ ..] if matches!(&fx[..], [Fx::Move { from: Zones(Zones::HAND), to: Goal::Discard | Goal::Exile | Goal::Top | Goal::Third, every: false, .. }]) && rest.iter().all(|f| matches!(f, Fx::LoseLife { .. }))), draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), world: left.split(' ').any(|w| w == "World"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, face: false, sows, reaps, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), looks_back: words.contains("old: true") || words.contains("to: Kept"), others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, odd, raiser, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), kind: None, tallies: words.contains("Heir {") || words.contains("tallied: [(") || words.contains("ItMark(") || words.contains("SrcMark(") || r.thrift.is_some() || r.lend_mana.is_some(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, nags: matches!(&r.spell[..], [Fx::TargetPlayer { fx, .. }, rest @ ..] if matches!(&fx[..], [Fx::Move { from: Zones(Zones::HAND), to: Goal::Discard | Goal::Exile | Goal::Top | Goal::Third, every: false, .. }]) && rest.iter().all(|f| matches!(f, Fx::LoseLife { .. }))), draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), world: left.split(' ').any(|w| w == "World"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, face: false, sows, reaps, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), looks_back: words.contains("old: true") || words.contains("to: Kept") || r.price.as_ref().is_some_and(|a| a.behold.is_some()), others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, odd, raiser, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
@@ -6280,6 +6350,8 @@ pub(crate) fn effects(r: &Rules) -> Vec<&Vec<Fx>> {
     fxs.extend(&r.pick_one);
     fxs.extend(&r.or_modes);
     fxs.extend([&r.turned_up, &r.protect_do]);
+    // --- names4
+    fxs.extend(r.rooms.iter().map(|x| &x.fx));
     // --- events
     fxs.extend(r.falls.iter().map(|x| &x.fx).chain(r.instead.iter().map(|x| &x.fx)).chain(r.damage.iter().map(|x| &x.fx)));
     fxs
@@ -6358,6 +6430,9 @@ fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Re
             Fx::Emblem { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
             // --- names4
             Fx::Root { name } | Fx::Arise { name, .. } | Fx::Mimic { name } | Fx::CastCopyX { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
+            Fx::CourtCopy { name } | Fx::Slice { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
+            Fx::Initiative | Fx::Venture { undercity: true } if !has("Undercity") => return Err(format!("{card}: no Undercity")),
+            Fx::Venture { undercity: false } if ["Lost Mine of Phandelver", "Dungeon of the Mad Mage", "Tomb of Annihilation"].iter().filter(|n| !has(n)).count() > 0 => return Err(format!("{card}: no dungeons")),
             Fx::Reborn { name } | Fx::Inkshield { name } | Fx::Sprout { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             _ => {}
         }

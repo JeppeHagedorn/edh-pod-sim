@@ -1,4 +1,11 @@
 {
+ "Aboleth Spawn": {
+  "cost": "{2}{U}",
+  "type": "Creature — Fish Horror",
+  "power": "2",
+  "toughness": "3",
+  "text": "Flash\nWard {2}\nProbing Telepathy — Whenever a creature entering under an opponent's control causes a triggered ability of that creature to trigger, you may copy that ability. You may choose new targets for the copy."
+ },
  "Abrade": {
   "cost": "{1}{R}",
   "type": "Instant",
@@ -2165,6 +2172,13 @@
   "type": "Artifact — Equipment",
   "text": "Equipped creature gets +2/+2.\nAs long as equipped creature is legendary, it has hexproof. (It can't be the target of spells or abilities your opponents control.)\nEquip {1}"
  },
+ "Champions of the Perfect": {
+  "cost": "{3}{G}",
+  "type": "Creature — Elf Warrior",
+  "power": "6",
+  "toughness": "6",
+  "text": "As an additional cost to cast this spell, behold an Elf and exile it. (Exile an Elf you control or an Elf card from your hand.)\nWhenever you cast a creature spell, draw a card.\nWhen this creature leaves the battlefield, return the exiled card to its owner's hand."
+ },
  "Chandra's Ignition": {
   "cost": "{3}{R}{R}",
   "type": "Sorcery",
@@ -2588,6 +2602,11 @@
   "type": "Artifact",
   "text": "{T}: Add one mana of any color in your commander's color identity.\nSacrifice this artifact: Draw a card."
  },
+ "Commit": {
+  "cost": "{3}{U}",
+  "type": "Instant",
+  "text": "Put target spell or nonland permanent into its owner's library second from the top."
+ },
  "Communal Brewing": {
   "cost": "{2}{G}",
   "type": "Enchantment",
@@ -2769,6 +2788,11 @@
   "cost": "{2}{B}{B}",
   "type": "Enchantment",
   "text": "When this enchantment enters, you become the monarch.\nAt the beginning of your upkeep, exile the top card of target opponent's library. You may play that card for as long as it remains exiled, and mana of any type can be spent to cast it. If you're the monarch, until end of turn, you may cast a spell from among cards exiled with this enchantment without paying its mana cost."
+ },
+ "Court of Vantress": {
+  "cost": "{2}{U}{U}",
+  "type": "Enchantment",
+  "text": "When this enchantment enters, you become the monarch.\nAt the beginning of your upkeep, choose up to one other target enchantment or artifact. If you're the monarch, you may create a token that's a copy of it. If you're not the monarch, you may have this enchantment become a copy of it, except it has this ability."
  },
  "Coveted Falcon": {
   "cost": "{1}{U}{U}",
@@ -2962,6 +2986,11 @@
   "cost": "{2}",
   "type": "Artifact",
   "text": "Activated abilities of creatures can't be activated."
+ },
+ "Cut Your Losses": {
+  "cost": "{4}{U}{U}",
+  "type": "Sorcery",
+  "text": "Casualty 2 (As you cast this spell, you may sacrifice a creature with power 2 or greater. When you do, copy this spell and you may choose a new target for the copy.)\nTarget player mills half their library, rounded down."
  },
  "Cut a Deal": {
   "cost": "{2}{W}",
@@ -3597,6 +3626,11 @@
   "toughness": "2",
   "text": "Players can cast spells only during their own turns."
  },
+ "Doubling Cube": {
+  "cost": "{2}",
+  "type": "Artifact",
+  "text": "{3}, {T}: Double the amount of each type of unspent mana you have."
+ },
  "Doubling Season": {
   "cost": "{4}{G}",
   "type": "Enchantment",
@@ -3896,6 +3930,13 @@
   "cost": "{W}{W}{B}{B}{B}{G}{G}",
   "type": "Sorcery",
   "text": "Return any number of permanent cards with different names from your graveyard to the battlefield."
+ },
+ "Eidolon of Countless Battles": {
+  "cost": "{1}{W}{W}",
+  "type": "Enchantment Creature — Spirit",
+  "power": "0",
+  "toughness": "0",
+  "text": "Bestow {2}{W}{W} (If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It becomes a creature again if it's not attached.)\nThis creature and enchanted creature each get +1/+1 for each creature you control and +1/+1 for each Aura you control."
  },
  "Eidolon of Rhetoric": {
   "cost": "{2}{W}",
@@ -6333,6 +6374,13 @@
   "toughness": "1",
   "text": "Trample\nWhen this creature enters, put a +1/+1 counter on it for each other Squirrel and/or Food you control.\nWhenever another Squirrel or Food you control enters, put a +1/+1 counter on this creature."
  },
+ "Hooded Hydra": {
+  "cost": "{X}{G}{G}",
+  "type": "Creature — Snake Hydra",
+  "power": "0",
+  "toughness": "0",
+  "text": "This creature enters with X +1/+1 counters on it.\nWhen this creature dies, create a 1/1 green Snake creature token for each +1/+1 counter on it.\nMorph {3}{G}{G}\nAs this creature is turned face up, put five +1/+1 counters on it."
+ },
  "Hoofprints of the Stag": {
   "cost": "{1}{W}",
   "type": "Kindred Enchantment — Elemental",
@@ -6856,6 +6904,13 @@
   "toughness": "4",
   "text": "First strike (This creature deals combat damage before creatures without first strike.)\n{3}{W}{W}: Attacking creatures you control get +X/+X until end of turn, where X is the number of attacking creatures."
  },
+ "Jegantha, the Wellspring": {
+  "cost": "{4}{R/G}",
+  "type": "Legendary Creature — Elemental Elk",
+  "power": "5",
+  "toughness": "5",
+  "text": "Companion — No card in your starting deck has more than one of the same mana symbol in its mana cost. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)\n{T}: Add {W}{U}{B}{R}{G}. This mana can't be spent to pay generic mana costs."
+ },
  "Jeska's Will": {
   "cost": "{2}{R}",
   "type": "Sorcery",
@@ -6870,6 +6925,11 @@
   "cost": "{2}",
   "type": "Artifact",
   "text": "Black spells you cast cost {1} less to cast."
+ },
+ "Jeweled Amulet": {
+  "cost": "{0}",
+  "type": "Artifact",
+  "text": "{1}, {T}: Put a charge counter on this artifact. Note the type of mana spent to pay this activation cost. Activate only if there are no charge counters on this artifact.\n{T}, Remove a charge counter from this artifact: Add one mana of this artifact's last noted type."
  },
  "Jin Sakai, Ghost of Tsushima": {
   "cost": "{1}{W}{U}{B}",
@@ -8096,6 +8156,13 @@
   "type": "Enchantment",
   "text": "When this enchantment enters, you become the monarch.\nWhenever a creature attacks you or a planeswalker you control, that creature's controller loses 1 life."
  },
+ "Mardu Siegebreaker": {
+  "cost": "{1}{R}{W}{B}",
+  "type": "Creature — Human Warrior",
+  "power": "4",
+  "toughness": "4",
+  "text": "Deathtouch, haste\nWhen this creature enters, exile up to one other target creature you control until this creature leaves the battlefield.\nWhenever this creature attacks, for each opponent, create a tapped token that's a copy of the exiled card attacking that opponent. At the beginning of your next end step, sacrifice those tokens."
+ },
  "Mark of Fury": {
   "cost": "{R}",
   "type": "Enchantment — Aura",
@@ -8950,6 +9017,11 @@
   "type": "Sorcery",
   "text": "Choose target creature you control. It deals damage equal to its power to each other creature. If this spell was cast from a graveyard, discard your hand and draw four cards.\nFlashback {5}{R}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
  },
+ "Nicol Bolas, Dragon-God": {
+  "cost": "{U}{B}{B}{B}{R}",
+  "type": "Legendary Planeswalker — Bolas",
+  "text": "Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield.\n+1: You draw a card. Each opponent exiles a card from their hand or a permanent they control.\n−3: Destroy target creature or planeswalker.\n−8: Each opponent who doesn't control a legendary creature or planeswalker loses the game."
+ },
  "Night's Whisper": {
   "cost": "{1}{B}",
   "type": "Sorcery",
@@ -9070,6 +9142,13 @@
   "cost": "{4}",
   "type": "Legendary Artifact",
   "text": "Nyx Lotus enters tapped.\n{T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)"
+ },
+ "Nyxborn Hydra": {
+  "cost": "{X}{G}",
+  "type": "Enchantment Creature — Hydra",
+  "power": "0",
+  "toughness": "1",
+  "text": "Bestow {X}{G}{G} (If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It becomes a creature again if it's not attached.)\nReach, trample\nThis permanent enters with X +1/+1 counters on it.\nEnchanted creature gets +1/+1 for each +1/+1 counter on this Aura and has reach and trample."
  },
  "Oath of Teferi": {
   "cost": "{3}{W}{U}",
@@ -10989,6 +11068,13 @@
   "toughness": "4",
   "text": "Dragon spells you cast cost {1} less to cast.\nWhenever a Dragon you control enters, you may have Sarkhan become a copy of it until end of turn, except its name is Sarkhan, Soul Aflame and it's legendary in addition to its other types."
  },
+ "Satoru Umezawa": {
+  "cost": "{1}{U}{B}",
+  "type": "Legendary Creature — Human Ninja",
+  "power": "2",
+  "toughness": "4",
+  "text": "Whenever you activate a ninjutsu ability, look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order. This ability triggers only once each turn.\nEach creature card in your hand has ninjutsu {2}{U}{B}."
+ },
  "Satoru, the Infiltrator": {
   "cost": "{U}{B}",
   "type": "Legendary Creature — Human Ninja Rogue",
@@ -11220,6 +11306,11 @@
   "type": "Sorcery",
   "text": "Choose up to five {P} worth of modes. You may choose the same mode more than once.\n{P} — Draw a card.\n{P}{P} — Choose an artifact or creature you control. Create a token that's a copy of it.\n{P}{P}{P} — Return each nonland, nontoken permanent to its owner's hand."
  },
+ "Secluded Starforge": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{2}, {T}, Tap X untapped artifacts you control: Target creature gets +X/+0 until end of turn. Activate only as a sorcery.\n{5}, {T}: Create a 2/2 colorless Robot artifact creature token."
+ },
  "Secluded Steppe": {
   "cost": "",
   "type": "Land",
@@ -11239,6 +11330,11 @@
   "cost": "",
   "type": "Land — Cave",
   "text": "This land can't be blocked.\n{T}: Add {C}.\n{4}, {T}: Two target creatures you control that share a creature type can't be blocked this turn."
+ },
+ "See Double": {
+  "cost": "{2}{U}{U}",
+  "type": "Instant",
+  "text": "This spell can't be copied.\nChoose one. If an opponent has eight or more cards in their graveyard, you may choose both instead.\n• Copy target spell. You may choose new targets for the copy. (A copy of a permanent spell becomes a token.)\n• Create a token that's a copy of target creature."
  },
  "Seething Song": {
   "cost": "{2}{R}",
@@ -11828,6 +11924,13 @@
   "cost": "{1}{W}{W}",
   "type": "Sorcery",
   "text": "Each player chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures they control."
+ },
+ "Slicer, Hired Muscle": {
+  "cost": "{4}{R}",
+  "type": "Legendary Artifact Creature — Robot",
+  "power": "3",
+  "toughness": "4",
+  "text": "More Than Meets the Eye {2}{R} (You may cast this card converted for {2}{R}.)\nDouble strike, haste\nAt the beginning of each opponent's upkeep, you may have that player gain control of Slicer until end of turn. If you do, untap Slicer, goad it, and it can't be sacrificed this turn. If you don't, convert it."
  },
  "Sling-Gang Lieutenant": {
   "cost": "{3}{B}",
@@ -13070,6 +13173,11 @@
   "type": "Legendary Planeswalker — Teferi",
   "text": "You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant.\n+1: Draw a card, then discard a card.\n−3: Target creature you don't control phases out. (Treat it and anything attached to it as though they don't exist until its controller's next turn.)\n−10: Take two extra turns after this one."
  },
+ "Teferi, Temporal Archmage": {
+  "cost": "{4}{U}{U}",
+  "type": "Legendary Planeswalker — Teferi",
+  "text": "+1: Look at the top two cards of your library. Put one of them into your hand and the other on the bottom of your library.\n−1: Untap up to four target permanents.\n−10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\"\nTeferi, Temporal Archmage can be your commander."
+ },
  "Teferi, Temporal Pilgrim": {
   "cost": "{3}{U}{U}",
   "type": "Legendary Planeswalker — Teferi",
@@ -13311,6 +13419,11 @@
   "type": "Legendary Land — Gate",
   "text": "As The Black Gate enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.\n{1}{B}, {T}: Choose a player with the most life or tied for most life. Target creature can't be blocked by creatures that player controls this turn."
  },
+ "The Book of Exalted Deeds": {
+  "cost": "{W}{W}{W}",
+  "type": "Legendary Artifact — Book",
+  "text": "At the beginning of your end step, if you gained 3 or more life this turn, create a 3/3 white Angel creature token with flying.\n{W}{W}{W}, {T}, Exile The Book of Exalted Deeds: Put an enlightened counter on target Angel. It gains \"You can't lose the game and your opponents can't win the game.\" Activate only as a sorcery."
+ },
  "The Borg Queen": {
   "cost": "{4}{W}{U}{B}",
   "type": "Legendary Artifact Creature — Borg Noble",
@@ -13403,6 +13516,13 @@
   "cost": "{3}",
   "type": "Legendary Artifact — Equipment",
   "text": "As long as equipped creature is attacking, it has first strike and must be blocked if able.\nEquipped creature has \"If a creature dying causes a triggered ability of this creature or an emblem you own to trigger, that ability triggers an additional time.\"\nEquip {2}"
+ },
+ "The Master, Multiplied": {
+  "cost": "{4}{B}{R}",
+  "type": "Legendary Creature — Time Lord Rogue",
+  "power": "4",
+  "toughness": "3",
+  "text": "Myriad\nThe \"legend rule\" doesn't apply to creature tokens you control.\nTriggered abilities you control can't cause you to sacrifice or exile creature tokens you control."
  },
  "The Mightstone and Weakstone": {
   "cost": "{5}",
@@ -13968,6 +14088,11 @@
   "cost": "",
   "type": "Land",
   "text": "This land enters tapped.\n{T}: Add {G}.\nCycling {G} ({G}, Discard this card: Draw a card.)"
+ },
+ "Transmutation Font": {
+  "cost": "{5}",
+  "type": "Artifact",
+  "text": "{T}: Create your choice of a Blood token, a Clue token, or a Food token.\n{3}, {T}, Sacrifice three artifact tokens with different names: Search your library for an artifact card, put it onto the battlefield, then shuffle. Activate only as a sorcery."
  },
  "Transmute Artifact": {
   "cost": "{U}{U}",
@@ -14818,6 +14943,11 @@
   "toughness": "2",
   "text": "Flying\nCreature spells with flying you cast cost {1} less to cast.\nWhenever another creature you control with flying enters, this creature gets +1/+1 until end of turn."
  },
+ "Waterbender Ascension": {
+  "cost": "{1}{U}",
+  "type": "Enchantment",
+  "text": "Whenever a creature you control deals combat damage to a player, put a quest counter on this enchantment. Then if it has four or more quest counters on it, draw a card.\nWaterbend {4}: Target creature can't be blocked this turn. (While paying a waterbend cost, you can tap your artifacts and creatures to help. Each one pays for {1}.)"
+ },
  "Watery Grave": {
   "cost": "",
   "type": "Land — Island Swamp",
@@ -14921,6 +15051,13 @@
   "cost": "{3}",
   "type": "Artifact — Equipment",
   "text": "Equipped creature can't be blocked and has shroud. (It can't be the target of spells or abilities.)\nEquip {2}"
+ },
+ "White Plume Adventurer": {
+  "cost": "{2}{W}",
+  "type": "Creature — Orc Cleric",
+  "power": "3",
+  "toughness": "3",
+  "text": "When this creature enters, you take the initiative.\nAt the beginning of each opponent's upkeep, untap a creature you control. If you've completed a dungeon, untap all creatures you control instead."
  },
  "Wickerbough Elder": {
   "cost": "{3}{G}",

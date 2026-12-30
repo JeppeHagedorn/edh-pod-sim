@@ -110,7 +110,7 @@ impl Game {
         if self.over || !self.pl[p as usize].alive { return true }
         if countered {
             let (q, exile) = by.unwrap_or((p, false));
-            if self.caught(card, p) {} else if self.has(q, |r| r.steal_countered) { self.steal_spell(q, card, p) } else if home { self.pl[p as usize].hand.push(card) } else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
+            if self.caught(card, p) {} else if self.has(q, |r| r.steal_countered) { self.steal_spell(q, card, p) } else if home { self.sent_back(p, card) } else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
         } else {
             self.force = top.and_then(|s| s.target);
             let aura = self.force.is_some() && self.def(card).r.equip.as_ref().is_some_and(|q| q.aura.is_some());

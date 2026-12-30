@@ -328,8 +328,22 @@ impl Game {
         if self.def(h).types & PERMANENT != 0 {
             self.back_of = Some(card);
             self.from_hand = matches!(f, From::Hand(_));
+            let new = self.next_id;
             after(self);
             self.back_of = None;
+            // --- names4 (a card with {X} that is cast face down: the permanent is like any other of the kind)
+            if let Some((name, _)) = self.def(card).r.morph.as_ref().filter(|_| self.def(card).cost.x > 0) {
+                if let Some(i) = self.bf.iter().position(|m| m.id >= new && m.card == h && m.orig == Some(card)) { self.bf[i].card = self.db.index[name]; self.refresh() }
+            }
+            // --- names4 (a bestowed card with {X}: from here on it is the card itself, attached or not)
+            if self.def(card).r.equip.as_ref().is_some_and(|q| q.bestow) {
+                if let Some(i) = self.bf.iter().position(|m| m.id >= new && m.card == h && m.orig == Some(card)) {
+                    (self.bf[i].card, self.bf[i].orig, self.bf[i].turned) = (card, None, false);
+                    let id = self.bf[i].id;
+                    self.bestow(id);
+                    self.refresh();
+                }
+            }
             return self.settle();
         }
         after(self);

@@ -672,13 +672,13 @@ impl Game {
     /// Somebody gains what q loses and makes q lose what they gain, and nothing keeps q from losing.
     fn drained_by_itself(&self, q: u8) -> bool {
         let has = |p: u8, on: Ev, ok: &dyn Fn(&Fx) -> bool| self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| t.on == on && t.fx.first().is_some_and(ok)));
-        !self.unlosing(q) && !self.rare(CANT_LOSE).any(|m| m.ctrl == q)
+        !self.unlosing(q) && !self.rare(CANT_LOSE).any(|m| m.ctrl == q) && !(self.any.lasting && self.has(q, |r| r.cant_lose))
             && self.opps(q).into_iter().any(|p| has(p, Ev::LostLife, &|f| matches!(f, Fx::Life { n: Num::Amount, .. })) && has(p, Ev::GainLife, &|f| matches!(f, Fx::LoseLife { n: Num::Amount, .. })))
     }
     /// Whom a loss of n life with one target is for: somebody it kills, else the biggest threat; nobody who can't lose while there are others.
     pub(super) fn bleeds_best(&self, p: u8, n: i32) -> Option<u8> {
         let mut of = self.open_players(p, false);
-        let safe = |q: u8| self.unlosing(q) || self.rare(CANT_LOSE).any(|m| m.ctrl == q);
+        let safe = |q: u8| self.unlosing(q) || self.rare(CANT_LOSE).any(|m| m.ctrl == q) || self.any.lasting && self.has(q, |r| r.cant_lose);
         if of.iter().any(|&q| !safe(q)) { of.retain(|&q| !safe(q)) }
         let dead: Vec<u8> = of.iter().copied().filter(|&q| self.pl[q as usize].life <= n).collect();
         // (once it runs by itself, one after the other)
@@ -2716,6 +2716,7 @@ pub const GLEANED: u32 = 1 << 27;
 pub const GLEANED_BY: u32 = GLEANED - 1;
 pub(super) const FIRE_BENT: u8 = 1;
 pub(super) const EARTH_BENT: u8 = 2;
+pub(super) const WATER_BENT: u8 = 4;
 
 /// What a permanent has to do with these rules.
 #[derive(Clone, Default)]

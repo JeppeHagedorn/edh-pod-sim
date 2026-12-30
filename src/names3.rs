@@ -148,8 +148,8 @@ impl Game {
     }
 
     /// Untapped artifacts and creatures of p's that make no mana: each may pay {1} of a ward that is paid by waterbending.
-    fn benders(&self, p: u8) -> Vec<u32> { let mut v: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && m.types & (ARTIFACT | CREATURE) != 0 && self.def(m.card).r.mana.is_empty()).map(|m| (m.p, m.id)).collect(); v.sort(); v.into_iter().map(|x| x.1).collect() }
-    fn bent(&self, by: u8, w: &Cost) -> Option<i32> { let n = self.benders(by).len() as i32; (0..=n.min(w.g as i32)).find(|&k| self.can_pay(by, &Cost { g: (w.g as i32 - k) as u8, ..*w }, None, 0)) }
+    pub(super) fn benders(&self, p: u8) -> Vec<u32> { let mut v: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && m.types & (ARTIFACT | CREATURE) != 0 && self.def(m.card).r.mana.is_empty()).map(|m| (m.p, m.id)).collect(); v.sort(); v.into_iter().map(|x| x.1).collect() }
+    pub(super) fn bent(&self, by: u8, w: &Cost) -> Option<i32> { let n = self.benders(by).len() as i32; (0..=n.min(w.g as i32)).find(|&k| self.can_pay(by, &Cost { g: (w.g as i32 - k) as u8, ..*w }, None, 0)) }
     pub(crate) fn ward_bends(&self, i: usize, by: u8, w: &Cost) -> bool { self.any.named && self.def(self.bf[i].card).r.ward_bend && self.bent(by, w).is_some() }
     /// What is left to pay of this ward once the others are tapped.
     pub(super) fn bend(&mut self, i: usize, by: u8, w: Cost) -> Cost {
