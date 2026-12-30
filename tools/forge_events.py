@@ -11,11 +11,11 @@ from from_forge import P, Ctx, Refuse, TYPES, join
 NOW = (("ReplacedCardLKI", "TriggeredCard"), ("ReplacedCard", "TriggeredCard"), ("ReplacedTarget", "TriggeredTarget"), ("ReplacedPlayer", "TriggeredPlayer"), ("ReplacedSource", "TriggeredSource"), ("ReplaceCount$DamageAmount", "TriggerCount$DamageAmount"))
 # (what a replaced event may say without changing anything)
 # (a trigger's own words for a condition)
-FLAGS = {"FirstCombat": "first_combat", "FirstAttack": "first_attack", "Threshold": "gy#any >= 7", "Metalcraft": "#artifact you >= 3", "Delirium": "delirium", "Hellbent": "hand <= 0", "Ferocious": "#creature you power>=4 >= 1", "Revolt": "left#you >= 1",
+FLAGS = {"FirstCombat": "first_combat", "FirstAttack": "then{not src_is attacked}", "Threshold": "gy#any >= 7", "Metalcraft": "#artifact you >= 3", "Delirium": "delirium", "Hellbent": "hand <= 0", "Ferocious": "#creature you power>=4 >= 1", "Revolt": "left#you >= 1",
          "OpponentTurn": "not your_turn", "Blessing": "blessed", "FatefulHour": "life <= 5"}
 CHECKED = {"You.isMonarch": "monarch", "You.withMostLife": "most_life"}
 # (what the engine asks only as it triggers)
-ONCE = {"first_combat", "first_attack", "most_life", "first_spell", "second_spell", "first_gain", "first_loss", "that_is_you", "not that_is_you", "combat_damage", "not combat_damage", "you_put", "second_card"}
+ONCE = {"first_combat", "most_life", "first_spell", "second_spell", "first_gain", "first_loss", "that_is_you", "not that_is_you", "combat_damage", "not combat_damage", "you_put", "second_card"}
 
 
 def ands(s):

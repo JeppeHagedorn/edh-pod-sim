@@ -72,6 +72,7 @@ def lent(e):
     # (tools/forge_events.py: what enters tapped, dies otherwise, is drawn otherwise)
     v += 2.5 * bool(e.get("arrivals")) + sum(1.5 + 2.0 * gain(x.get("do", [])) for x in e.get("falls", []) if x["f"] != "this") + sum(4.0 if x["who"] == "opps" else 3.0 if x["who"] == "you" else 1.0 for x in e.get("instead", [])) + sum(3.5 if m.get("swap") else 3.0 if m.get("name") else 0.5 for m in e.get("mints", []))
     v += 2.5 * bool({"opp_creatures_tapped", "opp_lands_tapped", "opp_tapped"} & set(e.get("laws", "").split())) + 1.5 * bool(e.get("lands_ready"))
+    for x in e.get("dues", []): v += x["n"] * (1.5 if x["who"] == "opps" else 0.8) * (1 if "f" in x or x["who"] == "waiting" else 1.3)
     if "tap_all" in e: v += 1.5
     if "tap_times" in e: v += 3.0 + e["tap_times"][1]
     v += 1.0 * bool(e.get("no_gain_opps")) + 1.0 * bool(e.get("many"))

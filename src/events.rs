@@ -241,6 +241,18 @@ impl Game {
         self.hitting = was;
     }
 
+    // ---- what makes spells dearer
+    pub(super) fn dues(&self, p: u8, v: &View) -> i32 {
+        let mut g = 0;
+        for (i, m) in self.bf.iter().enumerate().filter(|x| !x.1.blank) {
+            for d in &self.def(m.card).r.dues {
+                let who = match d.who.as_str() { "opps" => p != m.ctrl, "waiting" => p != self.active, _ => true };
+                if who && self.fits(&d.f, v, p, m.id) && d.cond.as_ref().is_none_or(|k| self.cond(k, &self.ctx(m.ctrl, self.view(i)))) { g += d.n }
+            }
+        }
+        g
+    }
+
     // ---- other events
     /// p activates this ability of a permanent.
     pub(super) fn activated(&mut self, p: u8, v: View, ab: &Act) {

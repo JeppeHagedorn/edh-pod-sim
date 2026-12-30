@@ -1912,6 +1912,66 @@
    "type": "Enchantment",
    "text": "Whenever a player taps a land for mana, that player adds one mana of any type that land produced."
   },
+  "Druid of Horns": {
+   "cost": "{3}{G}",
+   "type": "Creature — Human Druid",
+   "power": "2",
+   "toughness": "3",
+   "text": "Whenever you cast an Aura spell that targets Druid of Horns, create a 3/3 green Beast creature token."
+  },
+  "Holy Strength": {
+   "cost": "{W}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature gets +1/+2."
+  },
+  "Cadric, Soul Kindler": {
+   "cost": "{2}{R}{W}",
+   "type": "Legendary Creature — Dwarf Wizard",
+   "power": "4",
+   "toughness": "3",
+   "text": "The \"legend rule\" doesn't apply to tokens you control.\nWhenever another nontoken legendary permanent you control enters, you may pay {1}. If you do, create a token that's a copy of it. That token gains haste. Sacrifice it at the beginning of the next end step."
+  },
+  "Godo, Bandit Warlord": {
+   "cost": "{5}{R}",
+   "type": "Legendary Creature — Human Barbarian",
+   "power": "3",
+   "toughness": "3",
+   "text": "When Godo, Bandit Warlord enters, you may search your library for an Equipment card, put it onto the battlefield, then shuffle.\nWhenever Godo attacks for the first time each turn, untap it and all Samurai you control. After this phase, there is an additional combat phase."
+  },
+  "Ajani Unrelenting": {
+   "cost": "{4}{R}{R}",
+   "type": "Legendary Planeswalker — Ajani",
+   "text": "Whenever you activate a loyalty ability, create a 2/2 colorless Wizard Soldier creature token named Cadet.\n[+1]: Creatures you control get +1/+0 and gain haste until end of turn.\n[-2]: Discard your hand, then draw a card for each creature you control.\n[-3]: Ajani deals 4 damage to each creature except for tokens you control."
+  },
+  "Earth Kingdom General": {
+   "cost": "{3}{G}",
+   "type": "Creature — Human Soldier Ally",
+   "power": "2",
+   "toughness": "2",
+   "text": "When this creature enters, earthbend 2. (Target land you control becomes a 0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)\nWhenever you put one or more +1/+1 counters on a creature, you may gain that much life. Do this only once each turn."
+  },
+  "Thalia, Guardian of Thraben": {
+   "cost": "{1}{W}",
+   "type": "Legendary Creature — Human Soldier",
+   "power": "2",
+   "toughness": "1",
+   "text": "First strike\nNoncreature spells cost {1} more to cast."
+  },
+  "Aura of Silence": {
+   "cost": "{1}{W}{W}",
+   "type": "Enchantment",
+   "text": "Artifact and enchantment spells your opponents cast cost {2} more to cast.\nSacrifice Aura of Silence: Destroy target artifact or enchantment."
+  },
+  "Defense Grid": {
+   "cost": "{2}",
+   "type": "Artifact",
+   "text": "Each spell costs {3} more to cast except during its controller's turn."
+  },
+  "Paladin Class": {
+   "cost": "{W}",
+   "type": "Enchantment — Class",
+   "text": "(Gain the next level as a sorcery to add its ability.)\nSpells your opponents cast during your turn cost {1} more to cast.\n{2}{W}: Level 2\nCreatures you control get +1/+1.\n{4}{W}: Level 3\nWhenever you attack, until end of turn, target attacking creature gets +1/+1 for each other attacking creature and gains double strike."
+  },
   "Yarok, the Desecrated": {
    "cost": "{2}{B}{G}{U}",
    "type": "Legendary Creature — Elemental Horror",
@@ -2005,6 +2065,35 @@
    "power": "3",
    "toughness": "3",
    "text": "Vigilance, ward {2}\nOther Zombies you control have vigilance.\nWhenever another legendary creature you control dies, create a token that's a copy of that creature, except it's not legendary and it's a 2/2 black Zombie in addition to its other colors and types."
+  },
+  "Xenagos, God of Revels": {
+   "cost": "{3}{R}{G}",
+   "type": "Legendary Enchantment Creature — God",
+   "power": "6",
+   "toughness": "5",
+   "text": "Indestructible\nAs long as your devotion to red and green is less than seven, Xenagos isn't a creature.\nAt the beginning of combat on your turn, another target creature you control gains haste and gets +X/+X until end of turn, where X is that creature's power."
+  },
+  "Glorious Anthem": {
+   "cost": "{1}{W}{W}",
+   "type": "Enchantment",
+   "text": "Creatures you control get +1/+1."
+  },
+  "Fervor": {
+   "cost": "{2}{R}",
+   "type": "Enchantment",
+   "text": "Creatures you control have haste. (They can attack and {T} as soon as they come under your control.)"
+  },
+  "Gods Willing": {
+   "cost": "{W}",
+   "type": "Instant",
+   "text": "Target creature you control gains protection from the color of your choice until end of turn. (It can't be blocked, targeted, dealt damage, enchanted, or equipped by anything of that color.)\nScry 1."
+  },
+  "Snapcaster Mage": {
+   "cost": "{1}{U}",
+   "type": "Creature — Human Wizard",
+   "power": "2",
+   "toughness": "1",
+   "text": "Flash\nWhen Snapcaster Mage enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)"
   }
  },
  "tokens": {
@@ -2533,6 +2622,13 @@
     1
    ],
    "colors": "B"
+  },
+  "Cadet 2/2": {
+   "type": "Creature — Wizard Soldier",
+   "pt": [
+    2,
+    2
+   ]
   },
   "Gift of Undying Malice": {
    "type": "Emblem",
@@ -9441,6 +9537,266 @@
    ],
    "value": 3.0
   },
+  "Druid of Horns": {
+   "note": "of a spell with several targets only the first is looked at",
+   "trig": [
+    {
+     "on": "aimed",
+     "f": "this",
+     "if": "that_is_you and spell_is Aura",
+     "do": [
+      {
+       "do": "token",
+       "name": "Beast 3/3"
+      }
+     ]
+    }
+   ]
+  },
+  "Holy Strength": {
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "p": 1,
+    "t": 2
+   }
+  },
+  "Cadric, Soul Kindler": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "nontoken legendary other you",
+     "pay": "{1}",
+     "do": [
+      {
+       "do": "copy_token",
+       "of": "it",
+       "haste": true,
+       "until": "sacrifice"
+      }
+     ]
+    }
+   ],
+   "many": "token you",
+   "value": 3.0
+  },
+  "Godo, Bandit Warlord": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "fetch",
+         "f": "Equipment"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "untap",
+       "to": "each this | Samurai you"
+      },
+      {
+       "do": "more_combats"
+      }
+     ],
+     "if": "then{not src_is attacked}"
+    }
+   ]
+  },
+  "Ajani Unrelenting": {
+   "trig": [
+    {
+     "on": "activates",
+     "if": "that_is_you and amount >= 1",
+     "do": [
+      {
+       "do": "token",
+       "name": "Cadet 2/2"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "loyalty": 1,
+     "do": [
+      {
+       "do": "pump",
+       "p": 1,
+       "kw": "haste",
+       "to": "each creature you"
+      }
+     ]
+    },
+    {
+     "loyalty": -2,
+     "do": [
+      {
+       "do": "discard",
+       "n": "hand"
+      },
+      {
+       "do": "draw",
+       "n": "#creature you"
+      }
+     ]
+    },
+    {
+     "loyalty": -3,
+     "do": [
+      {
+       "do": "damage",
+       "n": 4,
+       "to": "each creature you nontoken | creature opp"
+      }
+     ]
+    }
+   ],
+   "loyalty": 5,
+   "value": 6.0
+  },
+  "Earth Kingdom General": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "earthbend",
+       "n": 2
+      }
+     ]
+    },
+    {
+     "on": "counters_put",
+     "f": "creature",
+     "if": "you_put",
+     "once": true,
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "life",
+         "n": "amount"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "play": "does what it may do once each turn the first time"
+  },
+  "Thalia, Guardian of Thraben": {
+   "dues": [
+    {
+     "n": 1,
+     "f": "noncreature",
+     "who": "players"
+    }
+   ]
+  },
+  "Aura of Silence": {
+   "act": [
+    {
+     "sac": true,
+     "if": "#enchantment | artifact >= 1",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "enchantment | artifact"
+      }
+     ]
+    }
+   ],
+   "dues": [
+    {
+     "n": 2,
+     "f": "artifact | enchantment",
+     "who": "opps"
+    }
+   ],
+   "value": 3.0
+  },
+  "Defense Grid": {
+   "dues": [
+    {
+     "n": 3,
+     "who": "waiting"
+    }
+   ],
+   "value": 3.0
+  },
+  "Paladin Class": {
+   "trig": [
+    {
+     "on": "attack_with",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature attacking",
+       "fx": [
+        {
+         "do": "pump",
+         "p": "-1 + #creature attacking",
+         "t": "-1 + #creature attacking",
+         "kw": "double_strike",
+         "to": "it"
+        }
+       ]
+      }
+     ],
+     "if": "level >= 3"
+    }
+   ],
+   "act": [
+    {
+     "cost": "{2}{W}",
+     "sorcery": true,
+     "if": "level <= 1",
+     "do": [
+      {
+       "do": "level_up"
+      }
+     ]
+    },
+    {
+     "cost": "{4}{W}",
+     "sorcery": true,
+     "if": "level >= 2 and level <= 2",
+     "do": [
+      {
+       "do": "level_up"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature you",
+     "p": 1,
+     "t": 1,
+     "if": "level >= 2"
+    }
+   ],
+   "dues": [
+    {
+     "n": 1,
+     "who": "opps",
+     "if": "your_turn"
+    }
+   ],
+   "value": 7.0
+  },
   "Yarok, the Desecrated": {
    "enter_double": "permanent",
    "value": 3.0
@@ -9668,6 +10024,84 @@
     }
    ],
    "ward": "{2}"
+  },
+  "Xenagos, God of Revels": {
+   "trig": [
+    {
+     "on": "combat",
+     "if": "your_turn",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature other you",
+       "fx": [
+        {
+         "do": "pump",
+         "p": "it.power",
+         "t": "it.power",
+         "kw": "haste",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ],
+   "creature_if": "devotion:RG >= 7"
+  },
+  "Glorious Anthem": {
+   "stat": [
+    {
+     "f": "creature you",
+     "p": 1,
+     "t": 1
+    }
+   ],
+   "value": 3.0
+  },
+  "Fervor": {
+   "stat": [
+    {
+     "f": "creature you",
+     "kw": "haste"
+    }
+   ],
+   "value": 3.4
+  },
+  "Gods Willing": {
+   "needs": "#creature you >= 1",
+   "spell": [
+    {
+     "do": "aim_trick",
+     "f": "creature you",
+     "fx": [
+      {
+       "do": "protection",
+       "to": "it"
+      }
+     ]
+    },
+    {
+     "do": "scry",
+     "n": 1
+    }
+   ],
+   "trick": true,
+   "play": "not used in response to removal"
+  },
+  "Snapcaster Mage": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "flash_one",
+       "f": "instant | sorcery"
+      }
+     ]
+    }
+   ]
   }
  },
  "deck": {
@@ -10021,6 +10455,16 @@
    "Seal of Fire": 1,
    "Forsaken Miner": 1,
    "Mana Flare": 1,
+   "Druid of Horns": 1,
+   "Holy Strength": 1,
+   "Cadric, Soul Kindler": 1,
+   "Godo, Bandit Warlord": 1,
+   "Ajani Unrelenting": 1,
+   "Earth Kingdom General": 1,
+   "Thalia, Guardian of Thraben": 1,
+   "Aura of Silence": 1,
+   "Defense Grid": 1,
+   "Paladin Class": 1,
    "Yarok, the Desecrated": 1,
    "Elvish Visionary": 1,
    "Gandalf the White": 1,
@@ -10036,7 +10480,12 @@
    "Capsize": 1,
    "Repay in Kind": 1,
    "Molten Duplication": 1,
-   "Ratadrabik of Urborg": 1
+   "Ratadrabik of Urborg": 1,
+   "Xenagos, God of Revels": 1,
+   "Glorious Anthem": 1,
+   "Fervor": 1,
+   "Gods Willing": 1,
+   "Snapcaster Mage": 1
   }
  }
 }

@@ -63,6 +63,51 @@ class Words:
         m = re.fullmatch(r"([\dWUBRG ]+) PayLife<(\d+)>", a[0]) if w == "Ward" and len(a) == 1 else None
         if not m: return super().keyword_of(w, a, l)
         self.one("ward", self.mana_cost(m[1], l)); self.one("ward_life", int(m[2]))
+    def x_Protection(self, p, c):
+        """Protection from the colour of your choice until end of turn."""
+        p.need("Gains", "Choice"); p.need("Choices", "AnyColor"); t = p.get("ValidTgts")
+        if set(p) & {"Radiance", "Choser", "Activator", "Duration"} or (p.get("TargetMax") or "1") != "1": raise Refuse("effect Protection", p.line)
+        p.take("AILogic")
+        # (what is chosen for: a fight. The pilot answers removal only with what makes hexproof or indestructible)
+        self.one("play", "not used in response to removal")
+        if t: return self.on_thing(p, c, lambda w: [{"do": "protection", "to": w}], False)
+        return [{"do": "protection", "to": self.thing(p.take("Defined") or "Self", c)}]
+    def expr(self, n, c=None):
+        """"Your devotion to red and green"."""
+        v = self.svars.get(n) or ""
+        if (m := re.fullmatch(r"Count\$DevotionDual\.(\w+)\.(\w+)", v)): self.svars[n] = f"Count$Devotion.{m[1]}.{m[2]}"
+        return super().expr(n, c) if c is not None else super().expr(n)
+    def s_Continuous(self, p):
+        """"As long as your devotion to red is less than five, it isn't a creature"."""
+        if p.get("AffectedDefined") == "Self" and p.get("RemoveType") == "Creature" and set(p) - {"Description"} == {"Mode", "AffectedDefined", "RemoveType", "CheckSVar", "SVarCompare"} and (m := re.fullmatch(r"LT(\d+)", p["SVarCompare"])):
+            self.one("creature_if", self.compare(self.expr(p["CheckSVar"]), "GE" + m[1]))
+            for k in list(p): p.take(k)
+            return
+        return super().s_Continuous(p)
+    def gains_flashback(self, p, c, every):
+        want = {"AB", "SP", "DB", "Cost", "KW", "PumpZone", "ValidCards" if every else "ValidTgts", "TgtZone", "AILogic", "SpellDescription", "StackDescription", "TgtPrompt", "ValidTgtsDesc", "SubAbility"}
+        if p.get("PumpZone") != "Graveyard" or p.get("KW") != "Flashback" or set(p) - want: raise Refuse("keyword Flashback", p.line)
+        v = p.take("ValidCards" if every else "ValidTgts")
+        if not all(re.search("You(Ctrl|Own)", x) for x in v.split(",")): raise Refuse("keyword Flashback", p.line)
+        for k in ("PumpZone", "KW", "TgtZone", "AILogic", "TgtPrompt", "ValidTgtsDesc"): p.take(k)
+        f = " | ".join(" ".join(y for y in x.split() if y != "you") for x in self.filt(re.sub("YouOwn", "YouCtrl", v)).split(" | "))
+        if every:
+            if f != "instant | sorcery": raise Refuse("keyword Flashback", p.line)
+            return [{"do": "flash_all"}]
+        # (a spell: only if there is one; an ability says so in its own way)
+        if p.get("SP"): self.e["needs"] = f"gy#{f} >= 1"
+        return [{"do": "flash_one", "f": f}]
+    def x_Pump(self, p, c): return self.gains_flashback(p, c, False) if p.get("KW") == "Flashback" else super().x_Pump(p, c)
+    def x_PumpAll(self, p, c): return self.gains_flashback(p, c, True) if p.get("KW") == "Flashback" else super().x_PumpAll(p, c)
+    def s_RaiseCost(self, p):
+        """"Noncreature spells cost {1} more to cast"."""
+        who = {None: "players", "Player": "players", "Opponent": "opps", "Player.Opponent": "opps", "Player.!Active": "waiting"}.get(p.get("Activator"))
+        if who and set(p) <= {"Mode", "ValidCard", "Type", "ValidSpell", "Activator", "Amount", "Condition", "Description"} and (p.get("Type") or p.get("ValidSpell")) == "Spell" and p.get("Amount", "").isdigit() and p.get("Condition") in (None, "PlayerTurn") and "Self" not in p.get("ValidCard", "") and "Named" not in p.get("ValidCard", "") and "Chosen" not in p.get("ValidCard", ""):
+            f = self.filt(p["ValidCard"]) if p.get("ValidCard") not in (None, "Card") else "any"
+            self.e.setdefault("dues", []).append({"n": int(p["Amount"]), **({"f": f} if f != "any" else {}), "who": who, **({"if": "your_turn"} if p.get("Condition") else {})})
+            for k in list(p): p.take(k)
+            return True
+        return super().s_RaiseCost(p) if hasattr(super(), "s_RaiseCost") else self.no_static(p)
     def x_SetLife(self, p, c):
         n = self.num(p.take("LifeAmount"), c)
         if "'it" in str(n) and "ValidTgts" in p: raise Refuse("effect SetLife", p.line)

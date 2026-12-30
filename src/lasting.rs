@@ -83,6 +83,16 @@ impl Game {
                 self.cast_free(me, self.db.index[name], me, After::Nowhere, false, false);
                 self.prepaid = false;
             }
+            Fx::FlashOne { f } => {
+                let mut all: Vec<CardId> = self.pl[me as usize].gy.iter().copied().filter(|&k| !self.pl[me as usize].flashy.contains(&k) && self.fits(f, &self.card_view(k, me), me, c.src.id)).collect();
+                all.sort_by_key(|&k| (-self.def(k).mv, k));
+                all.dedup();
+                if all.is_empty() { self.pl[me as usize].no_target = true; return }
+                // (the dearest one that can be paid for)
+                let k = self.ask_by(me, "Which card gains flashback?", Some(c.src.card), all.len(), |_, k| Pick::Card(all[k]), |g| all.iter().position(|&k| g.time_for(me, k, false) && g.can_pay(me, &g.def(k).cost, Some(&g.card_view(k, me)), 0)).unwrap_or(0));
+                say!(self, "    {} gains flashback", self.def(all[k]).name);
+                self.pl[me as usize].flashy.push(all[k]);
+            }
             Fx::LifeIs { n, who } => {
                 let n = self.num(n, c);
                 for q in self.players(who, c) {

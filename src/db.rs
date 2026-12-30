@@ -2456,6 +2456,8 @@ pub enum Fx {
     /// n tokens that are copies of a permanent (or of what "it" was), but are something besides: card types, creature types, colours, keywords, another size, not legendary
     CopyAs { of: Sel, #[serde(default)] n: Num, #[serde(default)] types: String, #[serde(default)] sub: String, #[serde(default)] pt: Option<[i32; 2]>, #[serde(default)] colors: String, #[serde(default)] kw: Kw, #[serde(default)] tapped: bool, #[serde(default)] common: bool,
              #[serde(default)] haste: bool, #[serde(default)] until: Option<How>, #[serde(default)] may: bool },
+    /// a matching card in your graveyard gains flashback for its mana cost, until the end of the turn (`FlashAll`: all instants and sorceries)
+    FlashOne { f: Filter },
     // --- permits
     /// a creature becomes prepared: a copy of its spell may be cast (`CastCopy`, by an ability of it that costs what the spell costs), and then it is no longer
     Prepare { #[serde(default)] to: Sel },
@@ -3366,6 +3368,16 @@ pub struct Fall {
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
+/// Matching spells of "opps", "players" or "waiting" (whoever's turn it isn't) cost {n} more, if ...
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Dues {
+    pub f: Filter,
+    pub n: i32,
+    pub who: String,
+    #[serde(rename = "if")]
+    pub cond: Option<Cond>,
+}
 /// A card that "you", "opps" or "players" would draw: this happens instead. `extra`: not the first one of their own draw step; `may`: as its controller likes.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -4226,6 +4238,8 @@ pub struct Rules {
     pub tap_times: Option<(Filter, i32)>,
     /// whoever taps a matching permanent for mana gets one more: of this colour, or of a type that it made ('=')
     pub tap_all: Option<(Filter, char)>,
+    /// matching spells cost more
+    pub dues: Vec<Dues>,
     // --- permits
     /// it enters prepared (`Fx::Prepare`) / a spell that returns to its owner's hand as it resolves if it was kicked
     pub prepared: bool,
@@ -4951,7 +4965,7 @@ impl Any {
 /// Some rule of it is in src/events.rs.
 fn eventful(c: &Card) -> bool {
     let r = &c.r;
-    !r.arrivals.is_empty() || r.no_gain_opps || r.many.is_some() || r.tap_times.is_some() || r.tap_all.is_some() || r.trig.iter().any(|t| matches!(t.on, Ev::Stopped | Ev::Sunk | Ev::Activates | Ev::State | Ev::TapsForMana | Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll) || t.on == Ev::Discards && t.batch) || !r.falls.is_empty() || !r.instead.is_empty() || r.shuns.is_some() || r.damage.iter().any(|h| !h.fx.is_empty()) || r.growth.iter().any(|g| g.wide || g.by != "" || g.half || g.who != "") || r.mints.iter().any(|m| m.swap.is_some())
+    !r.arrivals.is_empty() || r.no_gain_opps || r.many.is_some() || !r.dues.is_empty() || r.tap_times.is_some() || r.tap_all.is_some() || r.trig.iter().any(|t| matches!(t.on, Ev::Stopped | Ev::Sunk | Ev::Activates | Ev::State | Ev::TapsForMana | Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll) || t.on == Ev::Discards && t.batch) || !r.falls.is_empty() || !r.instead.is_empty() || r.shuns.is_some() || r.damage.iter().any(|h| !h.fx.is_empty()) || r.growth.iter().any(|g| g.wide || g.by != "" || g.half || g.who != "") || r.mints.iter().any(|m| m.swap.is_some())
         || r.modes > 0 && (r.stat.iter().any(|s| s.cond.is_some()) || r.twice.iter().any(|t| t.cond.is_some()) || r.growth.iter().any(|g| g.cond.is_some()) || r.damage.iter().any(|h| h.cond.is_some()))
 }
 // --- staples

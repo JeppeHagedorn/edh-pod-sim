@@ -1,5 +1,6 @@
 //! Tests of src/events.rs, on cards as the converter writes them: `B` of blocks.rs sets up the table.
 use super::blocks::B;
+use crate::game::*;
 use crate::db::*;
 
 impl B {
@@ -132,6 +133,7 @@ fn drawn_otherwise() {
     assert_eq!(t.draws(0, 1), 4);
     let mut t = B::new();
     t.put(0, "Underrealm Lich");
+    for _ in 0..6 { t.top("Forest") }
     let n = t.library(0);
     assert_eq!((t.draws(0, 2), n - t.library(0), t.0.pl[0].gy.len()), (2, 6, 4));
 }
@@ -306,6 +308,57 @@ fn from_the_graveyard_and_for_all() {
     t.put(1, "Mana Flare");
     t.lands(0, "Swamp", 1);
     assert!(t.pays("{B}{B}") && !t.pays("{B}{B}{B}"));
+}
+/// An Aura is aimed as it is cast; a legend and its token where tokens don't count; attacks for the first time; what triggers on a loyalty ability comes before it.
+#[test]
+fn small_things() {
+    let mut t = B::new();
+    let d = t.put(0, "Druid of Horns");
+    t.lands(0, "Plains", 1);
+    t.hand("Holy Strength");
+    let k = t.0.pl[0].hand.len() - 1;
+    let a = Action::At(From::Hand(k), 0, d);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert_eq!((t.tokens(0, "Beast"), t.at(d).p), (1, 3));
+    let mut t = B::new();
+    t.put(0, "Cadric, Soul Kindler");
+    t.lands(0, "Mountain", 1);
+    t.enters(0, "Godo, Bandit Warlord");
+    assert_eq!(t.n(0, "Godo, Bandit Warlord"), 2);
+    let mut t = B::new();
+    let g = t.put(0, "Godo, Bandit Warlord");
+    let life = |t: &B| t.0.pl.iter().map(|q| q.life).sum::<i32>();
+    let was = life(&t);
+    t.hit(&[(g, 1)]);
+    assert_eq!(was - life(&t), 6);
+    let mut t = B::new();
+    let a = t.put(0, "Ajani Unrelenting");
+    t.act(a, 0, 0);
+    assert_eq!((t.tokens(0, "Wizard"), t.0.bf.last().unwrap().p), (1, 3));
+    let mut t = B::new();
+    t.put(0, "Earth Kingdom General");
+    t.lands(0, "Forest", 1);
+    let life = t.0.pl[0].life;
+    t.enters(0, "Earth Kingdom General");
+    assert_eq!(t.0.pl[0].life - life, 4);
+}
+/// Spells that cost more: for opponents, for whoever's turn it isn't; and on one's own turn only.
+#[test]
+fn dearer_spells() {
+    let price = |t: &mut B, p: u8, n: &str| { let c = t.c(n); t.0.pl[p as usize].hand.push(c); let k = t.0.pl[p as usize].hand.len() - 1; t.0.spell_cost(p, c, From::Hand(k), 0).mv() };
+    let mut t = B::new();
+    t.put(0, "Thalia, Guardian of Thraben");
+    t.put(0, "Aura of Silence");
+    assert_eq!((price(&mut t, 0, "Shock"), price(&mut t, 0, "Grizzly Bears"), price(&mut t, 1, "Holy Strength")), (2, 2, 4));
+    let mut t = B::new();
+    t.put(1, "Defense Grid");
+    assert_eq!((price(&mut t, 0, "Shock"), price(&mut t, 1, "Shock"), price(&mut t, 2, "Shock")), (1, 4, 4));
+    let mut t = B::new();
+    t.put(0, "Paladin Class");
+    assert_eq!((price(&mut t, 1, "Shock"), price(&mut t, 0, "Shock")), (2, 1));
+    t.0.active = 1;
+    assert_eq!(price(&mut t, 1, "Shock"), 1);
 }
 /// Triggers that happen once more: whatever enters or leaves, and combat damage; not for those of others.
 #[test]

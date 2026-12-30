@@ -2627,6 +2627,8 @@ impl Game {
         let r = self.plan_from(src, pool, cost);
         // Prismatic Lens: {1} for a colour, only if there is no other way
         if r.is_none() && (gated || tolls) { return self.plan_colors(p, self.sources(p, spell, skip), pool, cost, best) }
+        // (what should go first may be needed for a colour that nothing else makes)
+        if r.is_none() && best && spell.is_some() { return self.plan_rest(p, cost, spell, skip, false) }
         r
     }
     fn plan_from(&self, mut src: Vec<Source>, mut pool: [i32; 6], cost: &Cost) -> Option<Paid> {
@@ -2909,7 +2911,7 @@ impl Game {
     }
     /// Pays (panics if it can't); true if the spell gains haste from the mana.
     pub(crate) fn pay(&mut self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
-        let Paid { used, mut pool, haste, life, energy, worn, gave, due, tied } = self.plan(p, cost, spell, skip, true).expect("pay: checked by can_pay");
+        let Paid { used, mut pool, haste, life, energy, worn, gave, due, tied } = self.plan(p, cost, spell, skip, true).unwrap_or_else(|| panic!("pay: checked by can_pay: {cost:?} for {:?}, skip {skip}, turn {}", spell.map(|v| &self.def(v.card).name), self.turn));
         self.stats.mana_spent[p as usize] += cost.mv();
         let had = self.pl[p as usize].pool[3];
         // --- tally
@@ -3007,7 +3009,7 @@ impl Game {
         if self.any.leaders { if let Some(k) = self.court.price.get() { return k } if x == OFFERED { return self.offer_for(p, card, from).map_or(d.cost, |o| o.1) } }
         // --- blocks
         if x <= KID { let k = self.spell_cost(p, card, from, KID - x); return self.kid_of(p).map_or(k, |b| bloom::both(k, b.1)) }
-        if let From::Exile(i) = from { if self.pl[p as usize].exile.get(i).is_some_and(|e| e.free) { return Cost { g: self.far_tax(p, from) as u8, ..Cost::default() } } }
+        if let From::Exile(i) = from { if self.pl[p as usize].exile.get(i).is_some_and(|e| e.free) { return Cost { g: (self.far_tax(p, from) + if self.any.events { self.dues(p, &self.view_from(card, p, from)) } else { 0 }) as u8, ..Cost::default() } } }
         let v = self.view_from(card, p, from);
         let mut cost = d.cost;
         // --- blocks
@@ -3076,6 +3078,8 @@ impl Game {
         // --- sidisi
         // --- brago
         g += self.pl.iter().enumerate().filter(|(q, o)| *q != p as usize && o.alive).map(|(_, o)| o.levy).sum::<i32>();
+        // --- events
+        if self.any.events { g += self.dues(p, &v) }
         // --- hapatra
         // --- alexios
         // --- lightpaws
@@ -4273,7 +4277,7 @@ impl Game {
             if self.hot(m.card).legendary && !(self.any.events && self.no_legend_rule(i)) && !(self.any.ivy && self.pl[m.ctrl as usize].many_legends) && (!m.common || m.ring.is_some()) && m.skin.is_none() && !m.myriad && !m.robot && !self.renamed(m) {
                 // first a token that goes away at the end of turn, then another copy, then the older one
                 let rank = |m: &Perm| 2 * m.until.is_some() as u8 + (m.copy || m.stays) as u8;
-                let later = (i + 1..self.bf.len()).filter(|&j| { let o = &self.bf[j]; (o.card == m.card || self.any.ivy && self.same_name(o.card, m.card)) && o.ctrl == m.ctrl && (!o.common || o.ring.is_some()) && o.skin.is_none() && !o.myriad && !o.robot && !self.renamed(o) }).max_by_key(|&j| rank(&self.bf[j]));
+                let later = (i + 1..self.bf.len()).filter(|&j| { let o = &self.bf[j]; (o.card == m.card || self.any.ivy && self.same_name(o.card, m.card)) && o.ctrl == m.ctrl && (!o.common || o.ring.is_some()) && o.skin.is_none() && !o.myriad && !o.robot && !self.renamed(o) && !(self.any.events && self.no_legend_rule(j)) }).max_by_key(|&j| rank(&self.bf[j]));
                 let Some(j) = later else { continue };
                 let goes = if rank(&self.bf[j]) > rank(m) { j } else { i };
                 let kept = self.choose_perm(m.ctrl, "Two legends of the same name: which one stays?", Some(m.card), false, |_| vec![i, j], |_| Some(i + j - goes)).unwrap();
@@ -6562,7 +6566,7 @@ impl Game {
             Fx::Put { .. } | Fx::Heir { .. } | Fx::Uncount { .. } | Fx::Carry { .. } | Fx::Earthbend { .. } | Fx::Monstrous { .. } | Fx::Bolster { .. } | Fx::Mummy { .. } | Fx::TurnToken { .. } | Fx::Incubate { .. } | Fx::Pays { .. } | Fx::Unless { .. } | Fx::AddOf { .. } => self.apply_tally(fx, c),
             // --- events
             // --- lasting
-            Fx::Rule { .. } | Fx::Grant { .. } | Fx::Prepare { .. } | Fx::CastCopy { .. } | Fx::LifeIs { .. } | Fx::CopyAs { .. } => self.apply_lasting(fx, c),
+            Fx::Rule { .. } | Fx::Grant { .. } | Fx::Prepare { .. } | Fx::CastCopy { .. } | Fx::LifeIs { .. } | Fx::CopyAs { .. } | Fx::FlashOne { .. } => self.apply_lasting(fx, c),
             // --- permits
             // --- end
         }
@@ -7149,10 +7153,14 @@ impl Game {
                 if self.any.watches && self.depth == 0 { self.spring(p, ab.fx.iter().collect()) }
                 // --- xyris and ivy
                 if self.any.ivy && self.quashed(p, &ab.fx, &c) { return self.settle() }
+                // --- events (what triggers on that resolves first)
+                if self.any.events {
+                    let n = self.queue.len();
+                    self.activated(p, v, ab);
+                    if self.queue.len() > n { let aim = self.force.take(); self.settle(); self.force = aim; if self.over || !self.pl[p as usize].alive { return } }
+                }
                 // --- axonil
                 self.bendable = self.any.burn || self.any.staples;
-                // --- events
-                if self.any.events { self.activated(p, v, ab) }
                 self.run(&ab.fx, &mut c);
             }
             Action::GyAbility(g, k) => {

@@ -573,7 +573,7 @@ impl Game {
                 let all = self.or_all(me, v, |i| lands(self).contains(&i));
                 if all.is_empty() { self.pl[me as usize].no_target = true; return }
                 let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(all[k]) {
-                    if g.bf[i].rooted.is_none() { g.bf[i].shapes.push(blocks::Shape { types: CREATURE, kw: HASTE, pt: Some([0, 0]), lasting: true, ..Default::default() }); }
+                    if g.bf[i].rooted.is_none() { g.bf[i].shapes.push(blocks::Shape { types: CREATURE, kw: HASTE, pt: Some([0, 0]), lasting: true, ..Default::default() }); g.refresh() }
                     g.bf[i].rooted = Some(me);
                     g.add_counters(i, n);
                     g.refresh();

@@ -133,3 +133,33 @@ fn copies_that_differ() {
     let v = t.0.view(t.0.bf.len() - 1);
     assert_eq!((m.card, m.p, m.t, m.common, v.colors >> 2 & 1, t.tokens(0, "Zombie")), (t.c("Endrek Sahr, Master Breeder"), 2, 2, true, 1, 0));
 }
+/// A God is a creature only with enough devotion, to two colours together; protection from a colour until the end of the turn.
+#[test]
+fn gods_and_protection() {
+    let mut t = B::new();
+    let x = t.put(0, "Xenagos, God of Revels");
+    assert_eq!(t.at(x).types & CREATURE, 0);
+    t.lands(0, "Glorious Anthem", 3);
+    assert_eq!(t.at(x).types & CREATURE, 0);
+    t.lands(0, "Fervor", 5);
+    assert_ne!(t.at(x).types & CREATURE, 0);
+    let mut t = B::new();
+    let b = t.put(0, "Grizzly Bears");
+    t.lands(0, "Plains", 1);
+    t.put(1, "Lathliss, Dragon Queen");
+    t.cast("Gods Willing", 0);
+    assert_eq!(t.at(b).tprot, 1 << 3);
+}
+/// Flashback for a card in the graveyard: once, for its mana cost, and then it is exiled.
+#[test]
+fn flashback_for_a_turn() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 1);
+    t.grave(0, "Shock");
+    assert!(!t.0.legal(0, Action::Cast(From::Gy(0), 0)));
+    t.enters(0, "Snapcaster Mage");
+    let a = Action::Cast(From::Gy(0), 0);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert_eq!((t.0.pl[0].gy.len(), t.0.pl[0].gone.len()), (0, 1));
+}
