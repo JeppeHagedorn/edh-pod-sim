@@ -27,6 +27,10 @@ SCRIPTS = {
     "Test Pair": "ManaCost:2 U\nTypes:Creature Spirit\nPT:2/2\nK:Soulbond\nS:Mode$ Continuous | Affected$ Creature.PairedWith,Creature.Self+Paired | AddKeyword$ Flying\nOracle:Soulbond\\nAs long as this creature is paired with another creature, both creatures have flying.",
     "Test Racer": "ManaCost:1 R\nTypes:Creature Goblin\nPT:2/1\nK:Start your engines\nK:Blitz:R\nS:Mode$ Continuous | AffectedDefined$ Self | Condition$ MaxSpeed | AddStaticAbility$ M\nSVar:M:Mode$ Continuous | Secondary$ True | AffectedDefined$ Self | AddPower$ 2\nOracle:Start your engines!\\nMax speed — This creature gets +2/+0.\\nBlitz {R}",
     "Test Overlord": "ManaCost:3 G G\nTypes:Enchantment Creature Avatar\nPT:6/6\nK:Impending:4:1 G\nOracle:Impending 4—{1}{G}",
+    "Test Raver": "ManaCost:2 R\nTypes:Creature Goblin\nPT:2/1\nK:Madness:1 R\nOracle:Madness {1}{R}",
+    "Test Raver X": "ManaCost:X R\nTypes:Creature Goblin\nPT:2/1\nK:Madness:X R\nOracle:Madness {X}{R}",
+    "Test Swinger": "ManaCost:2 W\nTypes:Creature Spider\nPT:2/2\nK:Web-slinging:W\nOracle:Web-slinging {W}",
+    "Test Lance": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:1:Goblin.YouCtrl:Goblin you control\nK:Equip:3\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip Goblin {1}\\nEquip {3}",
     "Test Arbiter": "ManaCost:2 W U\nTypes:Creature Human\nPT:2/3\nS:Mode$ ReduceCost | ValidCard$ Card.White | Type$ Spell | Activator$ You | Amount$ 1\nS:Mode$ ReduceCost | ValidCard$ Card.Blue | Type$ Spell | Activator$ You | Amount$ 1\nOracle:White spells you cast cost {1} less to cast.\\nBlue spells you cast cost {1} less to cast.",
     "Test Sword": "ManaCost:2\nTypes:Artifact Equipment\nK:Equip:3\nS:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2\nOracle:Equipped creature gets +2/+0.\\nEquip {3}",
     "Test Dies": "ManaCost:1 B\nTypes:Creature Rat\nPT:1/1\nT:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Draw | NumCards$ 1\nOracle:When this creature dies, draw a card.",
@@ -473,6 +477,10 @@ class Convert(unittest.TestCase):
         e = self.entry("Test Pair"); self.assertEqual((e["soulbond"], e["stat"]), (True, [{"f": "creature paired", "kw": "flying"}])); self.assertEqual([t["do"] for t in e["trig"]], [[{"do": "bond"}], [{"do": "bond", "it": True}]])
         e = self.entry("Test Racer"); self.assertEqual((e["engines"], e["stat"], e["other"]), (True, [{"p": 2, "if": "speed >= 4"}], {"name": "blitz", "cost": "{R}", "blitz": True}))
         e = self.entry("Test Overlord"); self.assertEqual((e["enters"], e["creature_if"], e["other"]), ([["time", "4 if x >= 1"]], "src.mark:time <= 0", {"name": "impending", "cost": "{1}{G}"})); self.assertEqual(e["trig"][0]["on"], "end")
+    def test_what_the_second_round_brought(self):
+        self.assertEqual(self.entry("Test Raver"), {"madness": "{1}{R}"}); self.refused("Test Raver X", "keyword Madness")
+        self.assertEqual(self.entry("Test Swinger"), {"other": {"name": "web-slinging", "cost": "{W}", "sac": "creature tapped", "home": True}})
+        self.assertEqual(self.entry("Test Lance")["equip"], {"cost": "{3}", "kind": ["Goblin", "{1}"], "p": 2})
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 

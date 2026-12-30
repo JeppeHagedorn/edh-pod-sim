@@ -454,6 +454,13 @@ class Blocks:
         self.one("soulbond", True)
         self.trigs += [{"on": "enter_self", "do": [{"do": "bond"}]}, {"on": "enter", "f": "creature you other", "do": [{"do": "bond", "it": True}]}]
     def k_Mayhem(self, a, l): self.one("mayhem", self.mana_cost(a[0], l))
+    # --- names3
+    def k_Madness(self, a, l):
+        if "X" in a[0] or len(a) > 1: raise Refuse("keyword Madness", l)
+        self.one("madness", self.mana_cost(a[0], l))
+    def k_Web_slinging(self, a, l):
+        if len(a) > 1: raise Refuse("keyword Web-slinging", l)
+        self.way("web-slinging", self.mana_cost(a[0], l), l); self.e["other"] |= {"sac": "creature tapped", "home": True}
     def k_Start_your_engines(self, a, l): self.one("engines", True)
     def max_speed(self, p):
         """What it has while its controller has max speed."""

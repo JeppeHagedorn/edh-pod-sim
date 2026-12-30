@@ -39,6 +39,8 @@ pub(crate) struct More {
     pub(super) beasts: i32,
     /// a land is being played (not put onto the battlefield)
     pub(super) playing: bool,
+    /// (for the pilot) who knows and has ordered the next cards of the library (Lim-Dûl's Vault), until his next turn
+    vaulted: u8,
     /// cards that are melded with a permanent: that one, the card, its owner
     melded: Vec<(u32, CardId, u8)>,
 }
@@ -47,7 +49,7 @@ impl Game {
     // ---- turns
     pub(super) fn names3_turn(&mut self) {
         let old = std::mem::take(&mut self.named.more);
-        self.named.more = More { glimpsed: old.glimpsed, melded: old.melded, ..Default::default() };
+        self.named.more = More { glimpsed: old.glimpsed, melded: old.melded, vaulted: old.vaulted & !(1 << (self.active & 7)), ..Default::default() };
     }
     /// The next end step has begun: what was glimpsed and not played.
     pub(super) fn glimpses_end(&mut self) {
@@ -163,8 +165,9 @@ impl Game {
     /// For the pilot: mana that is only for creature spells (Food Chain) is worth something with such a card at hand.
     pub(crate) fn meant_value(&self, p: u8) -> f32 {
         let q = &self.pl[p as usize];
-        if self.active != p || !q.tied.iter().any(|t| t.2.n == 0) { return 0.0 }
-        (0..q.hand.len()).map(|k| (From::Hand(k), q.hand[k])).chain(q.cmd_zone.then_some((From::Cmd, self.deck(p).commander)))
+        let top = if self.named.more.vaulted >> (p & 7) & 1 == 1 { 3.5 } else { 0.0 };
+        if self.active != p || !q.tied.iter().any(|t| t.2.n == 0) { return top }
+        top + (0..q.hand.len()).map(|k| (From::Hand(k), q.hand[k])).chain(q.cmd_zone.then_some((From::Cmd, self.deck(p).commander)))
             .filter(|&(f, c)| self.def(c).types & CREATURE != 0 && self.legal(p, Action::Cast(f, if self.def(c).cost.x > 0 { 1 } else { 0 }))).map(|(_, c)| 0.5 * self.field_worth(c)).fold(0.0, f32::max)
     }
 
@@ -259,6 +262,16 @@ impl Game {
     }
 
     // ---- for tests
+    /// The attack trigger of this permanent, aimed at t.
+    #[cfg(test)]
+    pub fn queue_aim(&mut self, t: u32, v: View) {
+        let (Fx::Aim { fx, .. }, mut c) = (&self.def(v.card).r.trig[0].fx[0], self.ctx(v.ctrl, v)) else { return };
+        c.it = self.view(self.idx(t).unwrap());
+        self.run(fx, &mut c);
+        self.settle();
+    }
+    #[cfg(test)]
+    pub fn safe_there(&self, i: usize, src: &View) -> bool { self.safe_from(i, src) }
     #[cfg(test)]
     pub fn lore(&mut self, id: u32, n: i32) { self.chapters(id, n) }
     #[cfg(test)]
@@ -417,6 +430,7 @@ impl Game {
                 self.pl[me as usize].library.extend(seen.iter().rev());
                 static ORDER: Fx = Fx::Rearrange { n: 5 };
                 if !seen.is_empty() { self.apply(&ORDER, c) }
+                self.named.more.vaulted |= 1 << (me & 7);
             }
             Fx::OneMore => {
                 // (what kinds there are: +1/+1, -1/-1, loyalty, lore, its own, others)

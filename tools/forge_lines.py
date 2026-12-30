@@ -241,6 +241,8 @@ class Lines:
     def equip(self, a):
         if len(a) > 1 and a[1] and not a[1].startswith("Flavor"):
             if a[1] == "Creature.Legendary+YouCtrl" or a[1] == "Creature.YouCtrl+Legendary": self.eq["legend"] = self.mana_cost(a[0], a[0]); return
+            # --- names3 (one creature type)
+            if (m := re.fullmatch(r"([A-Z][a-z]+)\.YouCtrl", a[1])) and self.lib.kinds.get(m[1]) in ("CreatureTypes", "Creature") and "kind" not in self.eq: self.eq["kind"] = [m[1], self.mana_cost(a[0], a[0])]; return
             raise Refuse("keyword Equip", ":".join(a))
         if len(a) > 3: raise Refuse("keyword Equip", ":".join(a))
         if "cost" in self.eq: raise Refuse("keyword Equip", "two costs")

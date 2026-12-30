@@ -270,7 +270,16 @@ pub fn run(file: &str, position: &str) -> Result<(), String> {
     use std::io::{BufRead, Write};
     let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
     let v: serde_json::Value = serde_json::from_str(&read(file)?).map_err(|e| e.to_string())?;
-    let maps = maps_of(".")?;
+    let mut maps = maps_of(".")?;
+    // (a card made by hand comes with its entry like any other, perhaps with a part taken out: that one counts, not the one in data/cards)
+    let own: Vec<String> = v["cards"].as_object().into_iter().flatten().filter_map(|(_, d)| d["with"]["cards"].as_object()).flat_map(|c| c.keys().cloned()).collect();
+    for (_, text) in &mut maps {
+        let mut m: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let Some(c) = m["cards"].as_object_mut() else { continue };
+        let had = c.len();
+        c.retain(|k, _| !own.contains(k));
+        if c.len() < had { *text = m.to_string() }
+    }
     let decks: Vec<(String, String)> = std::iter::once(("(props)".to_string(), v["props"].to_string())).chain(v["cards"].as_object().ok_or("cards")?.iter().map(|(k, d)| (k.clone(), d.to_string()))).collect();
     let db: &'static Db = Box::leak(Box::new(Db::build(&read("data/oracle.json")?, &maps, &decks)?));
     let mut places: HashMap<String, Vec<Vec<String>>> = HashMap::new();

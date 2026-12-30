@@ -1108,3 +1108,26 @@ fn powerbalance_and_spider_sense() {
     t.0.settle();
     assert_eq!((in_gy(&t, 0, "Expropriate"), there(&t, 1, "Goblin 1/1")), (1, 0), "{}", log(&t));
 }
+/// Alone in a deck each of these has to switch the rules on that it needs (in a pod with others somebody else had done it).
+#[test]
+fn each_card_switches_its_rules_on() {
+    let db = start().0.db;
+    for n in ["Virtue of Knowledge", "Lim-Dûl's Vault", "Food Chain", "Klauth, Unrivaled Ancient", "Gonti, Night Minister", "Deep Gnome Terramancer", "Teferi, Master of Time", "Oath of Teferi", "The Chain Veil", "Ichormoon Gauntlet", "Drana and Linvala", "Squee, the Immortal", "Emrakul, the World Anew",
+        "Sakashima the Impostor", "Imposter Mech", "Likeness Looter", "Echoing Deeps", "Halo Fountain", "Inga and Esika", "Selfless Squire", "Tinybones, Bauble Burglar", "Unbound Flourishing", "Firebender Ascension", "The Unagi of Kyoshi Island", "Spider-Sense", "Dragonfire Blade", "Wizard's Staff"] {
+        assert!(crate::db::Any::of(&db.cards[db.index[n] as usize]).named, "{n}");
+    }
+}
+#[test]
+fn teferi_and_emrakul_near_misses() {
+    // her protection: a spell can't have her as its target, and what was cast this turn can't block her
+    let mut t = start();
+    let e = on(&mut t, 0, "Emrakul, the World Anew");
+    let c = id(&t, "Lightning Bolt");
+    let v = t.0.card_view(c, 1);
+    assert!(t.0.safe_there(at(&t, e), &v));
+    let old = on(&mut t, 1, "Krenko, Mob Boss");
+    let i = at(&t, old);
+    t.0.bf[i].born = 1;
+    let v = t.0.view(i);
+    assert!(!t.0.safe_there(at(&t, e), &v), "it was there before");
+}

@@ -342,6 +342,14 @@ fn phelia_takes_for_a_turn() {
     strike(&mut t, 0, &[(p, 2)]);
     end(&mut t, 0);
     assert_eq!((there(&t, 0, "Solemn Simulacrum"), perm(&t, p).counters), (1, 1), "{}", log(&t));
+    // a token doesn't come back: none (found against Forge)
+    let mut t = start();
+    let p = on(&mut t, 0, "Phelia, Exuberant Shepherd");
+    let o = on(&mut t, 0, "Goblin 1/1");
+    let v = t.0.view(t.0.idx(p).unwrap());
+    t.0.queue_aim(o, v);
+    end(&mut t, 0);
+    assert_eq!((t.0.idx(o), perm(&t, p).counters), (None, 0), "{}", log(&t));
 }
 #[test]
 fn ultimatum_wants_different_names() {

@@ -6,6 +6,8 @@
   python3 tools/forge_check/run.py --forge DIR --work DIR --names FILE       one name a line
   python3 tools/forge_check/run.py --forge DIR --work DIR --new [COMMIT] --each 10   new cards, or with another entry, since a commit (HEAD): up to 10 for each
                                                                              effect, number, condition, trigger, key that the library didn't have then, and --sample N of the others
+  python3 tools/forge_check/run.py --forge DIR --work DIR --by-hand FILE     entries made by hand (data/cards), all that FILE names: the scene is chosen by Forge's script as ever;
+                                                                             a card named otherwise is taken from there, too, if the converter leaves it to a person
   python3 tools/forge_check/run.py --forge DIR --work DIR --cover 1          one card at least for every such word that there is, over the whole library
   ... --show         every difference in full, with the text and the entry   ... --redo podsim|forge   forgets what is known about these cards
   ... --deep         what only podsim had: Forge again with 400 samples (half a minute a scene), before it counts
@@ -36,6 +38,13 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import forge_cards   # noqa: E402
 from from_forge import Forge, Refuse, ROOT, by_hand   # noqa: E402
+
+
+def made_by_hand():
+    """({card: entry}, {token: entry}) of data/cards: what a person wrote, which the converter leaves alone."""
+    cards, tokens = {}, {}
+    for p in sorted((ROOT / "data/cards").glob("*.json")): d = json.loads(p.read_text(encoding="utf-8")); cards |= {n: e[-1] if isinstance(e, list) else e for n, e in d.get("cards", {}).items() if isinstance(e, (dict, list))}; tokens |= d.get("tokens", {})
+    return cards, tokens
 
 PROPS = ["Isamaru, Hound of Konda", "Hill Giant", "Divination", "Angel's Mercy", "Forest"]
 KINDS = ("spell", "enter trigger", "other trigger", "activated ability", "static")
@@ -162,6 +171,7 @@ class Work:
         self.forge, self.most, self.many = forge_cards.half(a), a.most, a.jobs
         self.lib = json.loads(pathlib.Path(a.entries).read_text(encoding="utf-8")) if a.entries else None
         self.deck, self.entry, self.facts, self.no, self.jobs, self.with_ = {}, {}, {}, {}, [], {}
+        self.own, self.own_tokens = made_by_hand(); self.oracle = json.loads((ROOT / "data/oracle.json").read_text(encoding="utf-8"))
         self.fit = not a.plain; self.pool = Pool(self.forge) if self.fit else None; self.wrong = forge_cards.refused()
         self.exe = max((p for p in (ROOT / "target/release/podsim", ROOT / "target/quick/podsim") if p.exists()), key=lambda p: p.stat().st_mtime, default=None) if not a.podsim else pathlib.Path(a.podsim)
         self.position = (HERE / "position.txt").read_text()
@@ -178,9 +188,11 @@ class Work:
     def add(self, n):
         k = n.split(" // ")[0]; s = self.forge.script(n)
         if s is None: self.no[k] = "no script"; return
-        if k in self.wrong and not self.lib: self.no[k] = self.wrong[k]; return
+        if k in self.wrong and k not in self.own and not self.lib: self.no[k] = self.wrong[k]; return
         try:
-            if not self.lib: e, o = self.forge.convert(n)
+            # (made by hand: the entry and the card's facts as the engine reads them)
+            if not self.lib and k in self.own and k in self.oracle: e, o = {x: y for x, y in self.own[k].items() if x not in ("note", "play")}, dict(self.oracle[k])
+            elif not self.lib: e, o = self.forge.convert(n)
             else:
                 if not (v := self.lib["cards"].get(k)) or v[6] == 0: raise Refuse("not in the library")
                 e, o = v[6] or {}, dict(cost=v[0], type=v[1], text=v[3], **(dict(zip(("power", "toughness"), v[2].split("/"))) if v[2] else {}))
@@ -198,7 +210,7 @@ class Work:
     def props_of(self, n): return self.forge.convert(n)
     def brings(self, cards, facts):
         """A deck with these cards and the tokens they need."""
-        tokens, every = {}, {**self.forge.new, **(self.lib["tokens"] if self.lib else {})}
+        tokens, every = {}, {**self.own_tokens, **self.forge.new, **(self.lib["tokens"] if self.lib else {})}
         def walk(x):
             if isinstance(x, dict): [walk(v) for v in x.values()]
             elif isinstance(x, list): [walk(v) for v in x]
@@ -363,11 +375,11 @@ def compare(p, f, searches=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cards", nargs="*"); ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--work", required=True); ap.add_argument("--names"); ap.add_argument("--sample", type=int); ap.add_argument("--podsim"); ap.add_argument("--entries"); ap.add_argument("--jobs", type=int, default=1); ap.add_argument("--deep", action="store_true"); ap.add_argument("--only", choices=("podsim", "forge"))
+    ap.add_argument("cards", nargs="*"); ap.add_argument("--forge", default=os.environ.get("FORGE", "")); ap.add_argument("--work", required=True); ap.add_argument("--names"); ap.add_argument("--by-hand"); ap.add_argument("--sample", type=int); ap.add_argument("--podsim"); ap.add_argument("--entries"); ap.add_argument("--jobs", type=int, default=1); ap.add_argument("--deep", action="store_true"); ap.add_argument("--only", choices=("podsim", "forge"))
     ap.add_argument("--seed", type=int, default=1); ap.add_argument("--most", type=int, default=50); ap.add_argument("--redo", choices=("podsim", "forge")); ap.add_argument("--show", action="store_true"); ap.add_argument("--report", action="store_true"); ap.add_argument("--json"); ap.add_argument("--plain", action="store_true", help="nothing added to the position"); ap.add_argument("--each", type=int, default=10); ap.add_argument("--cover", type=int, metavar="N", help="of all converted cards N for every effect, selector, event, key and word"); ap.add_argument("--fast", action="store_true", help="doesn't look for parts that were never seen"); ap.add_argument("--accept", metavar="WHY", help="settles what differs now, with this reason, for these cards and scenes"); ap.add_argument("--scene"); forge_cards.options(ap)
     a = ap.parse_args()
     w = Work(a); w.base = w.props_deck()
-    names = list(a.cards) + (pathlib.Path(a.names).read_text(encoding="utf-8").split("\n") if a.names else [])
+    names = list(a.cards) + [n for f in (a.names, a.by_hand) if f for n in pathlib.Path(f).read_text(encoding="utf-8").split("\n")]
     if a.partial: r = random.Random(a.seed); names += r.sample(forge_cards.parts(), a.sample) if a.sample else []
     elif a.cover: names += fresh(w.forge, "", a.cover, a.sample or 0, a.seed)
     elif a.new is not None: names += fresh(w.forge, a.new, a.each, a.sample or 0, a.seed)

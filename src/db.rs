@@ -4836,6 +4836,8 @@ pub struct Rules {
     pub stokes: bool,
     /// cards that `Fx::Boneyard` has exiled may be played
     pub stashes: bool,
+    /// its instant half (`adventure_half`) copies an ability and waits for one
+    pub half_copies: bool,
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
 }
@@ -5469,11 +5471,11 @@ fn named(c: &Card) -> bool {
     let words = format!("{r:?}");
     let own = |f: &Fx| matches!(f, Fx::Rampage | Fx::ForCame { .. } | Fx::RaiseSunk { .. } | Fx::Quiet { .. } | Fx::LastTurn
         | Fx::Convoked { .. } | Fx::Gate | Fx::Brisk { .. } | Fx::Nab | Fx::Airbend | Fx::Chant | Fx::Guarded { .. } | Fx::Gild | Fx::Blitzed { .. } | Fx::Acres
-        | Fx::NextGrown { .. } | Fx::VeilMore | Fx::Elk { .. } | Fx::StripAll { .. } | Fx::Glimpse { .. } | Fx::EndAgain | Fx::Marshal | Fx::Boneyard | Fx::Meld { .. } | Fx::LikeCard { .. } | Fx::LikeIt | Fx::GraveTurn | Fx::Compel | Fx::WalkOut | Fx::Liken { .. } | Fx::Vouch
+        | Fx::Vault | Fx::AddFor { .. } | Fx::NextGrown { .. } | Fx::VeilMore | Fx::Elk { .. } | Fx::StripAll { .. } | Fx::Glimpse { .. } | Fx::EndAgain | Fx::Marshal | Fx::Boneyard | Fx::Meld { .. } | Fx::LikeCard { .. } | Fx::LikeIt | Fx::GraveTurn | Fx::Compel | Fx::WalkOut | Fx::Liken { .. } | Fx::Vouch
         | Fx::Lasts { .. } | Fx::NextCopies { .. } | Fx::AirbendOne { .. } | Fx::AllLive | Fx::CallOver | Fx::Unlock { .. } | Fx::Cellar);
 
     // --- names3
-    r.totem_theirs || r.emissary || r.arms_bonus.is_some() || r.loyal_twice || r.loyal_any || r.less_equip.is_some() || r.flips || r.returns || r.gy_price.is_some() || r.flourish || r.grave_land.is_some() || r.madness.is_some() || r.ward_bend || r.stokes || r.stashes
+    r.totem_theirs || r.emissary || r.arms_bonus.is_some() || r.loyal_twice || r.loyal_any || r.less_equip.is_some() || r.flips || r.returns || r.gy_price.is_some() || r.flourish || r.grave_land.is_some() || r.madness.is_some() || r.ward_bend || r.stokes || r.stashes || r.half_copies || r.trig.iter().any(|t| t.sum)
         || r.equip.as_ref().is_some_and(|q| q.kind.is_some() || q.per_hue) || r.besides.as_ref().is_some_and(|b| !b.also.is_empty() || b.noble || b.mech) || words.contains("BeastMana") || words.contains("UsedLoyalty") || r.other.as_ref().is_some_and(|k| k.home) || r.act.iter().any(|a| a.untap || a.untap_f.is_some()) || r.trig.iter().any(|t| t.on == Ev::Averted)
         || ["borrowed: true", "akin: true", "imprinted: true", "unplayed: true", "this_cast: true"].iter().any(|w| words.contains(w)) || format!("{:?}", r.lend).contains("loyalty")
     ||
