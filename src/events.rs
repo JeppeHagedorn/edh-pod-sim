@@ -33,6 +33,8 @@ pub(super) struct Garb {
     pub(super) common: bool,
     pub(super) also: Option<CardId>,
     pub(super) sub: Option<u128>,
+    /// no copy at all, but what is created instead of one
+    pub(super) other: bool,
 }
 
 /// How the token that is to be created will look: a copy (and what happens to it later), its size, `Garb`.
@@ -221,7 +223,7 @@ impl Game {
     /// This token, or the one that is created instead, enters next: it isn't a copy any more, and nothing that the copy would have been. (What was to happen to the token later happens to the other.)
     pub(super) fn arrayed(&mut self, card: CardId, p: u8, look: &Look) -> CardId {
         let new = if self.any.events { self.swapped(card, p, look) } else { None };
-        (self.token_copy, self.token_pt, self.garb) = if new.is_some() { (look.copy, None, None) } else { (look.copy, look.pt, look.garb.clone()) };
+        (self.token_copy, self.token_pt, self.garb) = if new.is_some() { (look.copy, None, Some(Box::new(Garb { other: true, ..Default::default() }))) } else { (look.copy, look.pt, look.garb.clone()) };
         new.unwrap_or(card)
     }
     /// All that enters while this is done enters at the same time: each sees the others.

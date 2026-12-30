@@ -3545,7 +3545,7 @@ impl Game {
         // --- staples (a copy that is something else, before anything sees it enter)
         // --- lasting
         let also = garb.as_ref().and_then(|g| g.also);
-        if let Some(g) = garb { m.common |= g.common; m.shapes.extend(g.shapes); if g.sub.is_some() { (m.csub, m.csub_after) = (g.sub, g.sub) } }
+        if let Some(g) = garb { m.copy &= !g.other; m.common |= g.common; m.shapes.extend(g.shapes); if g.sub.is_some() { (m.csub, m.csub_after) = (g.sub, g.sub) } }
         if def.r.copy_eot {
             let choice = self.copy_choice.take();
             if let Some(copy) = choice.or_else(|| self.aim_copy(ctrl, card)) {
@@ -3753,7 +3753,7 @@ impl Game {
         // --- staples (nor what else a copy is)
         let besides: Vec<blocks::Shape> = if self.any.arms { self.bf[i].shapes.iter().filter(|s| s.copied).cloned().collect() } else { vec![] };
         let (also, pt) = (self.bf[i].also.filter(|&k| self.def(k).giver.is_none()), self.bf[i].imprint.filter(|_| self.def(card).token || self.bf[i].copy && self.bf[i].csub_after.is_some()).map(|x| x.0));
-        let garb = (also.is_some() || common || !besides.is_empty()).then(|| Box::new(events::Garb { shapes: besides, common, also, sub: None }));
+        let garb = (also.is_some() || common || !besides.is_empty()).then(|| Box::new(events::Garb { shapes: besides, common, also, ..Default::default() }));
         self.as_one(|g| for _ in 0..n {
             // --- staples (what doubles again and again stops, as other tokens do: Scute Swarm with every land; one copy more on a large board is no such thing)
             if g.swarms(p, card) { break }
@@ -5537,10 +5537,10 @@ impl Game {
                 // --- sets (what has died is copied as it last was, too)
                 let gone = match of { Sel::It => Some(c.it), Sel::Src => Some(c.src), _ => None }.filter(|v| v.id != 0 && self.idx(v.id).is_none());
                 if let Some(v) = gone {
-                    self.copy_gone(&v, me, n);
-                    for m in self.bf.iter_mut().filter(|m| m.id >= new && m.copy && m.ctrl == me) { m.until = *until; if *haste { m.sick = false } }
+                    self.copy_gone(&v, me, n, *until);
+                    if *haste { for m in self.bf.iter_mut().filter(|m| m.id >= new && m.copy && m.ctrl == me) { m.sick = false } }
                 }
-                for id in ids { self.copy_token(id, me, n, *haste, if *attacking { to } else { None }, *until) }
+                self.as_one(|g| for id in ids { g.copy_token(id, me, n, *haste, if *attacking { to } else { None }, *until) });
                 if *common { for m in self.bf.iter_mut().filter(|m| m.id >= new && m.copy && m.ctrl == me) { m.common = true } }
                 if *ransom { for m in self.bf.iter_mut().filter(|m| m.id >= new && m.until.is_some()) { m.ransom = true } }
             }
@@ -8055,6 +8055,9 @@ impl Game {
             }
             if self.fog { (to_perm, to_player, hits) = (vec![], vec![], vec![]) }
             if self.any.shigeki || self.any.birds { to_player.retain(|x| !self.shielded(x.0)); hits.retain(|x| !self.shielded(x.1)) }
+            // (the first strike was the end of that player: nobody is there any more to be dealt damage)
+            to_player.retain(|x| self.pl[x.0 as usize].alive);
+            hits.retain(|x| self.pl[x.1 as usize].alive);
             // --- staples
             if self.any.arms { self.inked(&mut to_player, &mut hits); if self.over { return } }
             // --- sephiroth
@@ -8078,6 +8081,10 @@ impl Game {
                 *n = self.hit_player(*q, *n, v, true);
                 say!(self, "    {} deals {n} to {} (life {})", self.def(v.card).name, self.name(*q), self.pl[*q as usize].life);
             }
+            // (no damage, no trigger for it)
+            let mut some = to_player.iter().map(|x| x.1 > 0);
+            hits.retain(|_| some.next().unwrap());
+            to_player.retain(|x| x.1 > 0);
             // --- sephiroth
             for (q, n, v) in &sent_back { self.dmg_player(*q, *n, v, true) }
             if !hits.is_empty() { self.count_hits(&hits) }

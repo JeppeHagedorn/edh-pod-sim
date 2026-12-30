@@ -2095,6 +2095,13 @@
    "toughness": "4",
    "text": "Whenever Karn, Silver Golem blocks or becomes blocked, it gets -4/+4 until end of turn.\n{1}: Target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value until end of turn."
   },
+  "Securitron Squadron": {
+   "cost": "{1}{W}",
+   "type": "Artifact Creature — Robot",
+   "power": "2",
+   "toughness": "2",
+   "text": "Squad {3} (As an additional cost to cast this spell, you may pay {3} any number of times. When this creature enters, create that many tokens that are copies of it.)\nVigilance\nWhenever a creature token you control enters, put a +1/+1 counter on it."
+  },
   "Undying Malice": {
    "cost": "{B}",
    "type": "Instant",
@@ -10358,6 +10365,32 @@
     }
    ]
   },
+  "Securitron Squadron": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "x >= 1",
+     "do": [
+      {
+       "do": "copy_token",
+       "of": "it",
+       "n": "x"
+      }
+     ]
+    },
+    {
+     "on": "enter",
+     "f": "creature token you",
+     "do": [
+      {
+       "do": "counters",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "multikicker": "{3}"
+  },
   "Undying Malice": {
    "needs": "#creature >= 1",
    "spell": [
@@ -11076,6 +11109,7 @@
    "Exalted Sunborn": 1,
    "Vaultborn Tyrant": 1,
    "Karn, Silver Golem": 1,
+   "Securitron Squadron": 1,
    "Undying Malice": 1,
    "Glimpse of Nature": 1,
    "Thwart the Enemy": 1,

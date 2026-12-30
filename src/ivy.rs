@@ -847,13 +847,13 @@ impl Game {
         if k > 0 { say!(self, "    {} draws {}", self.name(v.ctrl), n * k); self.draw(v.ctrl, n * k) }
     }
     /// Copies of what has left the battlefield, as it last was.
-    pub(super) fn copy_gone(&mut self, v: &View, p: u8, n: i32) {
+    pub(super) fn copy_gone(&mut self, v: &View, p: u8, n: i32, until: Option<How>) {
         if self.def(v.card).types & PERMANENT == 0 { return }
-        for _ in 0..n {
-            say!(self, "    {} gets a copy of {}", self.name(p), self.def(v.card).name);
-            self.token_copy = Some(None);
-            self.enter(v.card, p, p, 0, false, false, None);
-        }
+        self.as_one(|g| for _ in 0..n {
+            say!(g, "    {} gets a copy of {}", g.name(p), g.def(v.card).name);
+            g.token_copy = Some(until);
+            g.enter(v.card, p, p, 0, false, false, None);
+        });
     }
     /// It goes at the end of the turn, with another legend of the same name there and the "legend rule" in force again.
     pub(crate) fn spare_legend(&self, i: usize) -> bool {

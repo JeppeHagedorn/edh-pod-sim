@@ -499,3 +499,28 @@ fn blocked_twice() {
     }
     assert_eq!(t.pt(k), (-4, 12));
 }
+/// Double strike: nothing is dealt, and nothing triggers, once the first strike was the end of that player.
+#[test]
+fn nobody_there_for_the_second_strike() {
+    for (life, n) in [(40, 14), (5, 7)] {
+        let mut t = B::new();
+        let w = t.put(0, "Starwinder");
+        let i = t.0.idx(w).unwrap();
+        t.0.bf[i].tkw |= DOUBLE;
+        t.0.pl[1].life = life;
+        t.0.refresh();
+        let k = t.library(0);
+        t.hit(&[(w, 1)]);
+        assert_eq!(k - t.library(0), n);
+    }
+}
+/// Squad: each of the tokens sees the other and itself.
+#[test]
+fn a_squad_comes_together() {
+    let mut t = B::new();
+    t.lands(0, "Plains", 8);
+    t.cast("Securitron Squadron", 2);
+    let c = t.c("Securitron Squadron");
+    let all: Vec<i32> = t.0.bf.iter().filter(|m| m.card == c).map(|m| m.counters).collect();
+    assert_eq!(all, [0, 3, 3]);
+}

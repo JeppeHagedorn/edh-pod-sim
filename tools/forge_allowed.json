@@ -228,6 +228,8 @@
  "DamageDoneOnce ValidTarget$ ~Player>Opponent": "a creature of yours never deals combat damage to its controller, and \"to a player\" of all sources is told apart",
  "DealDamage ConditionZone$ Stack": ["where it is looked for is said by the rest of the line, or a spell's own card is on the stack", "Blooming Blast"],
  "DealDamage DamageSource$ ParentTarget": "the card that the ability is about already",
+ "DealDamage DamageSource$ TriggeredTarget": ["the text says \"equipped/enchanted creature ..., it deals\": read from there as well (forge_effects.py)", "Spiteful Shadows"],
+ "DealDamage DamageSource$ TriggeredTargetLKICopy": ["the text says \"equipped/enchanted creature ..., it deals\": read from there as well (forge_effects.py)", "Blazing Sunsteel"],
  "DealDamage Defined$ ~-TriggeredDefender": ["read on these cards: the card, or the player, is known from the part before", "Cavalcade of Calamity", "Fathom Fleet Swordjack", "Hellrider", "Raid Bombardment", "Rakdos Roustabout", "Scorch Spitter"],
  "DealDamage DividedAsYouChoose$ ~+1": ["the number that is divided is said once more", "Amethyst Dragon", "Arc Lightning", "Arc Mage", "Bogardan Hellkite", "Boulderfall", "Chandra's Pyrohelix", "Electrolyze", "Fiery Justice", "Fire", "Flames of the Firebrand", "Forked Bolt", "Gandalf, Spark Starter", "Gang of Devils", "Iron Fist, Hero for Hire", "Kuldotha Flamefiend", "Magic Missile", "Magma Opus", "Mogg Mob", "Pyrotechnics", "Ral, Caller of Storms", "Samut, the Tested", "Twin Bolt", "Violent Eruption", "Volley of Boulders"],
  "DealDamage ExcessSVarCondition$ Card.targetedBy": ["it is about the one target in any case", "Archaic's Agony", "Goblin Negotiation", "Hell to Pay", "Lacerate Flesh", "Torch the Witness"],
