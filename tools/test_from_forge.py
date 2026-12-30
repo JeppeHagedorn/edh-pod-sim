@@ -443,7 +443,9 @@ class Convert(unittest.TestCase):
         self.assertEqual(self.entry("Test Trail")["permits"], [{"lands": True}])
         self.assertEqual(self.entry("Test Seer")["permits"], [{"top": True, "lands": True, "f": "nonland | creature nonland"}, {"f": "creature nonland", "mine": True, "once": True}])
         self.refused("Test Onlooker", "static Continuous")
-        self.refused("Test Forester", "static Continuous"); self.refused("Test Nomad", "static Continuous"); self.refused("Test Quaker", "AttackerBlocked")
+        self.refused("Test Forester", "static Continuous"); self.refused("Test Nomad", "static Continuous")
+        # (it becomes blocked: tools/forge_events.py)
+        self.assertEqual(self.forge.convert("Test Quaker")[0]["trig"], [{"on": "stopped", "f": "this", "do": [{"do": "untap", "to": "each creature you"}, {"do": "more_combats"}]}])
         self.assertEqual((self.entry("Test Digger")["dredge"], self.entry("Test Chant")["harmonize"]), (3, "{X}{G}{G}"))
     def test_copies_combats_and_walls(self):
         e = self.entry("Test Double")
