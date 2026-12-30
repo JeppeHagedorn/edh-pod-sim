@@ -6764,6 +6764,111 @@
   "type": "Enchantment",
   "text": "Creatures don't untap during their controllers' untap steps.\nWhenever a creature enters, untap all creatures."
  },
+ "Invasion of Alara": {
+  "cost": "{W}{U}{B}{R}{G}",
+  "type": "Battle — Siege",
+  "text": "When this Siege enters, exile cards from the top of your library until you exile two nonland cards with mana value 4 or less. You may cast one of those two cards without paying its mana cost. Put one of them into your hand. Then put the other cards exiled this way on the bottom of your library in a random order."
+ },
+ "Invasion of Amonkhet": {
+  "cost": "{1}{U}{B}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, each player mills three cards, then each opponent discards a card and you draw a card. (To mill three cards, a player puts the top three cards of their library into their graveyard.)"
+ },
+ "Invasion of Arcavios": {
+  "cost": "{3}{U}{U}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, search your library, graveyard, and/or outside the game for an instant or sorcery card you own, reveal it, and put it into your hand. If you search your library this way, shuffle."
+ },
+ "Invasion of Fiora": {
+  "cost": "{4}{B}{B}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, choose one or both —\n• Destroy all legendary creatures.\n• Destroy all nonlegendary creatures."
+ },
+ "Invasion of Gobakhan": {
+  "cost": "{1}{W}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, look at target opponent's hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {2} more to cast."
+ },
+ "Invasion of Ikoria": {
+  "cost": "{X}{G}{G}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle."
+ },
+ "Invasion of Kaldheim": {
+  "cost": "{3}{R}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, exile all cards from your hand, then draw that many cards. Until the end of your next turn, you may play cards exiled this way."
+ },
+ "Invasion of Kamigawa": {
+  "cost": "{3}{U}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, tap target artifact or creature an opponent controls and put a stun counter on it. (If a permanent with a stun counter would become untapped, remove one from it instead.)"
+ },
+ "Invasion of Lorwyn": {
+  "cost": "{4}{B}{G}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, destroy target non-Elf creature an opponent controls with power X or less, where X is the number of lands you control."
+ },
+ "Invasion of Muraganda": {
+  "cost": "{4}{G}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, put a +1/+1 counter on target creature you control. Then that creature fights up to one target creature you don't control."
+ },
+ "Invasion of New Capenna": {
+  "cost": "{W}{B}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, you may sacrifice an artifact or creature. When you do, exile target artifact or creature an opponent controls."
+ },
+ "Invasion of New Phyrexia": {
+  "cost": "{X}{W}{U}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, create X 2/2 white and blue Knight creature tokens with vigilance."
+ },
+ "Invasion of Pyrulea": {
+  "cost": "{G}{U}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, scry 3, then reveal the top card of your library. If it's a land or double-faced card, draw a card."
+ },
+ "Invasion of Ravnica": {
+  "cost": "{5}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, exile target nonland permanent an opponent controls that isn't exactly two colors."
+ },
+ "Invasion of Regatha": {
+  "cost": "{2}{R}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, it deals 4 damage to another target battle or opponent and 1 damage to up to one target creature."
+ },
+ "Invasion of Tarkir": {
+  "cost": "{1}{R}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, reveal any number of Dragon cards from your hand. When you do, this Siege deals X plus 2 damage to any other target, where X is the number of cards revealed this way. (X can be 0.)"
+ },
+ "Invasion of Tolvada": {
+  "cost": "{3}{W}{B}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, return target nonbattle permanent card from your graveyard to the battlefield."
+ },
+ "Invasion of Ulgrotha": {
+  "cost": "{4}{B}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, it deals 3 damage to any other target and you gain 3 life."
+ },
+ "Invasion of Vryn": {
+  "cost": "{3}{U}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, draw three cards, then discard a card."
+ },
+ "Invasion of Xerex": {
+  "cost": "{2}{W}{U}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, return up to one target creature to its owner's hand."
+ },
+ "Invasion of Zendikar": {
+  "cost": "{3}{G}",
+  "type": "Battle — Siege",
+  "text": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle."
+ },
  "Invert Polarity": {
   "cost": "{U}{U}{R}",
   "type": "Instant",
@@ -11340,6 +11445,13 @@
   "cost": "{2}{R}",
   "type": "Instant",
   "text": "Add {R}{R}{R}{R}{R}."
+ },
+ "Sefris of the Hidden Ways": {
+  "cost": "{W}{U}{B}",
+  "type": "Legendary Creature — Human Wizard",
+  "power": "2",
+  "toughness": "3",
+  "text": "Whenever one or more creature cards are put into your graveyard from anywhere, venture into the dungeon. This ability triggers only once each turn. (To venture into the dungeon, enter the first room or advance to the next room.)\nCreate Undead — Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield."
  },
  "Segovian Angel": {
   "cost": "{W}",

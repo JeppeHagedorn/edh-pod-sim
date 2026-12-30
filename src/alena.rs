@@ -255,7 +255,7 @@ impl Game {
     /// Does the blocked attacker at i assign its damage as though it weren't blocked? `by`: its blockers that are still there.
     pub(super) fn goes_past(&mut self, i: usize, q: u8, by: &[usize]) -> bool {
         let p = self.bf[i].ctrl;
-        if !self.bf.iter().any(|m| m.ctrl == p && m.attacking.is_some() && !m.blank && self.def(m.card).r.ram) && self.bf[i].kw & PASSES == 0 { return false }
+        if !self.bf.iter().any(|m| m.ctrl == p && m.attacking.is_some() && !m.blank && self.def(m.card).r.ram) && self.bf[i].kw & PASSES == 0 && !self.rammed(i) { return false }
         let (n, kw) = (hits_for(&self.bf[i]).max(0), self.bf[i].kw);
         let title = if self.is_human(p) { format!("{} is blocked: assign its damage as though it weren't?", self.def(self.bf[i].card).name) } else { String::new() };
         let card = self.bf[i].card;

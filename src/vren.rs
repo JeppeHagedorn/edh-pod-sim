@@ -911,7 +911,7 @@ impl Game {
                 let mut gone: Vec<u32> = vec![];
                 let mut empty: Vec<u8> = vec![];
                 for q in self.by_turn((0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect()) {
-                    let ok = |g: &Game| { let mut v: Vec<u32> = (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & (CREATURE | PLANESWALKER) != 0 && g.sacrificable(i)).map(|i| g.bf[i].id).collect();
+                    let ok = |g: &Game| { let mut v: Vec<u32> = (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & (CREATURE | PLANESWALKER) != 0 && !is_battle(g.bf[i].types) && g.sacrificable(i)).map(|i| g.bf[i].id).collect();
                         v.sort_by(|&a, &b| { let v = |x: u32| { let i = g.idx(x).unwrap(); g.perm_value(i) + g.kin_loss(i) }; v(a).total_cmp(&v(b)) }); v };
                     let all = ok(self);
                     if all.is_empty() { empty.push(q); continue }

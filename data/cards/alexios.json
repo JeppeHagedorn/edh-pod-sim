@@ -9,7 +9,7 @@
 "Aether Membrane": {"kw": "cant_attack reach", "trig": [{"on": "blocked", "f": "creature", "if": "blocked_by_self", "do": [{"do": "bounce_after_combat"}]}], "value": 2},
 "Alexios, Deimos of Kosmos": {"kw": "must_attack cant_attack_owner", "no_sacrifice": true, "trig": [{"on": "any_upkeep", "do": [{"do": "pass_around"}]}], "value": 10},
 "Arena of Glory": {"tapped_unless": "#Mountain you >= 1", "mana": [{"n": 1, "c": "R"}, {"n": 2, "c": "R", "haste": "creature", "exert": true}], "play": "exerted only for a creature with power 3 or more, before combat, and always then"},
-"Beamtown Beatstick": {"equip": {"cost": "{2}", "p": 1, "kw": "menace"}, "trig": [{"on": "hit", "f": "bearer", "do": [{"do": "token", "name": "Treasure"}]}], "value": 2.3},
+"Beamtown Beatstick": {"equip": {"cost": "{2}", "p": 1, "kw": "menace"}, "trig": [{"on": "hit", "f": "bearer", "do": [{"do": "token", "name": "Treasure"}]}, {"on": "razes", "f": "bearer", "do": [{"do": "token", "name": "Treasure"}]}], "value": 2.3},
 "Bedlam": {"stat": [{"f": "creature", "kw": "cant_block"}], "overrun": true, "value": 2},
 "Brotherhood Regalia": {"equip": {"cost": "{3}", "kw": "unblockable", "sub": "Assassin", "legend": "{1}"}, "grant_ward": ["bearer", "{2}"], "value": 3},
 "Cliffhaven Kitesail": {"equip": {"cost": "{2}", "kw": "flying"}, "trig": [{"on": "enter_self", "do": [{"do": "attach_new"}]}], "value": 1.9},

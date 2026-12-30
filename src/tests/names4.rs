@@ -2025,7 +2025,7 @@ fn the_undercity_from_end_to_end() {
     assert!(room_of(&t, 0).as_deref() == Some("Secret Entrance") && t.0.pl[0].hand.len() == 1, "{}", log(&t));
     // each upkeep of whoever has it: one room further
     let mut rooms = vec![];
-    for _ in 0..4 { upkeep(&mut t, 0); t.0.phase = Phase::Main1; rooms.push(room_of(&t, 0)); }
+    for k in 0..4 { if k == 3 { stock(&mut t, 0, &["Swamp", "Serra Angel", "Grizzly Bears", "Swamp", "Swamp"]) } upkeep(&mut t, 0); t.0.phase = Phase::Main1; rooms.push(room_of(&t, 0)); }
     assert!(rooms[2].as_deref().is_some_and(|r| r == "Archives" || r == "Catacombs") && rooms[3].is_none(), "{rooms:?}");
     let a = named(&t, "Serra Angel");
     assert!(a.len() == 1 && perm(&t, a[0]).counters == 3 && has(&t, a[0], crate::db::HEXPROOF), "{}", log(&t));
@@ -2483,4 +2483,31 @@ fn a_spell_seen_double() {
     hold(&mut t, 1, "See Double");
     cast(&mut t, 0, "Serra Angel", 0);
     assert_eq!([0, 1].map(|q| there(&t, q, "Serra Angel")), [1, 1], "{}", log(&t));
+}
+#[test]
+fn sefris_goes_where_creatures_fall() {
+    let mut t = start();
+    on(&mut t, 0, "Sefris of the Hidden Ways");
+    lands(&mut t, 0, "Swamp", 6);
+    let (a, b, c) = (on(&mut t, 0, "Serra Angel"), on(&mut t, 0, "Grizzly Bears"), on(&mut t, 1, "Grizzly Bears"));
+    kill(&mut t, c);
+    assert!(room_of(&t, 0).is_none(), "somebody else's");
+    kill(&mut t, a);
+    let first = room_of(&t, 0);
+    assert!(first.is_some(), "{}", log(&t));
+    kill(&mut t, b);
+    assert_eq!(room_of(&t, 0), first, "once each turn");
+    for _ in 0..12 { if t.0.dungeons_done(0) > 0 { break } upkeep(&mut t, 0); let e = on(&mut t, 0, "Llanowar Elves"); kill(&mut t, e); }
+    assert!(there(&t, 0, "Serra Angel") == 1, "{:?} {}", t.0.pl[0].gy.iter().map(|&k| t.0.def(k).name.clone()).collect::<Vec<_>>(), log(&t));
+}
+#[test]
+fn what_lies_under_a_mutating_creature_still_counts() {
+    let mut t = start();
+    let s = on(&mut t, 0, "Satoru Umezawa");
+    let _ = s;
+    let m = on(&mut t, 0, "The Master, Multiplied");
+    t.0.merge_for_test(m, "Grizzly Bears");
+    attack(&mut t, 0, &[(m, 1)]);
+    let n = t.0.bf.iter().filter(|x| x.ctrl == 0 && t.0.def(x.card).r.keeps_tokens).count();
+    assert_eq!(n, 3, "the copies stay: {}", log(&t));
 }

@@ -242,6 +242,8 @@ impl Game {
         mana + self.station_worth(i) + if self.bf[i].types & CREATURE != 0 { self.creature_value(i) } else if self.can_unattach(i) { self.creature_value(i) - 1.5 } else if d.token || d.face { 1.0 } else { d.engine + self.loyalty(i) + if self.any.watches { self.fed(i) } else { 0.0 } }
     }
     fn loyalty(&self, i: usize) -> f32 {
+        // --- names4
+        if is_battle(self.bf[i].types) { return self.siege_worth(&self.bf[i], self.bf[i].charge) }
         if self.bf[i].types & PLANESWALKER != 0 { 0.4 * self.bf[i].charge as f32 } else { 0.0 }
     }
     /// What a card in hand is worth.

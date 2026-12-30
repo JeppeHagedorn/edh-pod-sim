@@ -63,8 +63,9 @@ class Lines:
         head = {k for k in self.head if k not in ("Name", "ManaCost", "Types", "PT", "Oracle", "Loyalty", "Colors", "AlternateMode", "DeckHas", "DeckHints", "DeckNeeds", "AI", "Text", "MeldPair", "Draft", "Variant", "SetInfo", "Defense")}
         if head: raise Refuse("script", sorted(head)[0])
         # (conspiracies, schemes, planes: nothing that is in a deck)
-        if not token and not any(t in TYPES for t in self.types): raise Refuse("card type", self.head["Types"])
-        if self.is_("Battle") or self.is_("World"): raise Refuse("card type", self.head["Types"])
+        siege = self.is_("Battle") and self.subs == ["Siege"] and hasattr(self, "other_face")
+        if not token and not siege and not any(t in TYPES for t in self.types): raise Refuse("card type", self.head["Types"])
+        if self.is_("Battle") and not siege or self.is_("World"): raise Refuse("card type", self.head["Types"])
         if "Colors" in self.head and not token and self.head.get("ManaCost", "no cost") != "no cost": raise Refuse("colour indicator")
         if "Colors" in self.head and not token: e["colors"] = hues(self.head["Colors"])
         if not token: payable(braces(self.head.get("ManaCost", ""))); self.free_x(braces(self.head.get("ManaCost", "")), "the card's cost")

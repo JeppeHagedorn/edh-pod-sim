@@ -420,7 +420,7 @@ impl Game {
         if self.is_human(self.active) {
             for (a, w) in self.human.as_mut().map(|h| std::mem::take(&mut h.walkers)).unwrap_or_default() {
                 let (Some(i), Some(k)) = (self.idx(a), self.idx(w)) else { continue };
-                if self.bf[i].attacking != Some(self.bf[k].ctrl) { continue }
+                if self.bf[i].attacking != Some(self.guard_of(&self.bf[k])) { continue }
                 // --- named
                 if self.def(self.bf[k].card).r.alone_at && !self.bf[k].blank && self.bf.iter().any(|m| m.at == w) { continue }
                 say!(self, "  {} attacked by {}", self.def(self.bf[k].card).name, self.def(self.bf[i].card).name);
@@ -430,10 +430,10 @@ impl Game {
         }
         if !self.bf.iter().any(|m| m.types & PLANESWALKER != 0) { return }
         let w = self.weights(self.active);
-        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && m.ctrl != self.active && m.court.shun != self.turn && !self.sheathed(m)).map(|m| m.id).collect();
+        let walkers: Vec<u32> = self.bf.iter().filter(|m| m.types & PLANESWALKER != 0 && self.guard_of(m) != self.active && m.court.shun != self.turn && !self.sheathed(m)).map(|m| m.id).collect();
         for id in walkers {
             let i = self.idx(id).unwrap();
-            let (q, need) = (self.bf[i].ctrl, self.bf[i].charge);
+            let (q, need) = (self.guard_of(&self.bf[i]), self.bf[i].charge);
             let mut att: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.attacking == Some(q) && m.at == 0 && m.p > 0).map(|m| (m.p, m.id)).collect();
             att.sort();
             let all: i32 = att.iter().map(|a| a.0).sum();
@@ -448,7 +448,7 @@ impl Game {
             let l = self.pl[q as usize].life;
             if go.is_empty() || all >= l { continue }
             let root = |l: i32| 3.0 * (l.max(0) as f32).sqrt();
-            let gain = w[q as usize] * self.perm_value(i) * (n.min(need) as f32 / need.max(1) as f32);
+            let gain = if is_battle(self.bf[i].types) { self.siege_gain(i, n) } else { w[q as usize] * self.perm_value(i) * (n.min(need) as f32 / need.max(1) as f32) };
             if gain <= w[q as usize] * (root(l) - root(l - n)) { continue }
             say!(self, "  {} attacked by {}", self.def(self.bf[i].card).name, go.iter().map(|a| self.def(self.bf[self.idx(a.1).unwrap()].card).name.as_str()).collect::<Vec<_>>().join(", "));
             for a in go { let k = self.idx(a.1).unwrap(); self.bf[k].at = id }

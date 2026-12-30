@@ -25,7 +25,7 @@ impl Game {
     /// What the counters are called that `charge` counts on this permanent.
     fn own_kind(&self, m: &Perm) -> Counted {
         let d = self.def(m.card);
-        if m.types & PLANESWALKER != 0 { Counted("loyalty") } else if !d.r.chapters.is_empty() { Counted("lore") } else { d.kind.unwrap_or(Counted("charge")) }
+        if is_battle(m.types) { Counted("defense") } else if m.types & PLANESWALKER != 0 { Counted("loyalty") } else if !d.r.chapters.is_empty() { Counted("lore") } else { d.kind.unwrap_or(Counted("charge")) }
     }
     /// All counters on it, kind by kind.
     pub(crate) fn kinds_on(&self, m: &Perm) -> Vec<(Counted, i32)> {
@@ -70,7 +70,8 @@ impl Game {
             "finality" => self.bf[i].finality = true,
             "age" => self.bf[i].age += n,
             "cell" => self.bf[i].cells += n,
-            "loyalty" if self.bf[i].types & PLANESWALKER != 0 => self.bf[i].charge += n,
+            "defense" if is_battle(self.bf[i].types) => self.bf[i].charge += n,
+            "loyalty" if self.bf[i].types & PLANESWALKER != 0 && !is_battle(self.bf[i].types) => self.bf[i].charge += n,
             "lore" if !self.def(self.bf[i].card).r.chapters.is_empty() => {
                 let id = self.bf[i].id;
                 let from = self.bf[i].charge + 1;

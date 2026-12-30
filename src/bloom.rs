@@ -96,6 +96,12 @@ impl Game {
         let Some(i) = self.idx(id) else { return };
         let (p, card) = (self.bf[i].ctrl, self.bf[i].card);
         let of = self.opps(p);
+        // --- names4 (a Siege)
+        if is_battle(self.bf[i].types) {
+            let q = self.choose_player(p, "Which opponent protects it?", Some(card), &of, |g| g.pick_protector(p));
+            if let (Some(q), Some(i)) = (q, self.idx(id)) { say!(self, "    {} protects it", self.name(q)); self.bf[i].mark = Some(q) }
+            return;
+        }
         let weak = |g: &Game| { let c = g.ctx(p, g.card_view(card, p)); g.players(&Sel::WeakOpp, &c).first().copied() };
         let q = self.choose_player(p, "Enchant which opponent?", Some(card), &of, weak);
         if let (Some(q), Some(i)) = (q, self.idx(id)) { say!(self, "    chooses {}", self.name(q)); self.bf[i].mark = Some(q) }

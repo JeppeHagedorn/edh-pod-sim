@@ -93,6 +93,7 @@ impl Game {
             && (!k.hued || at(me_id).is_some_and(|m| m.chosen & v.colors != 0))
             && (!k.cheap || self.costs_little(v.card))
             // --- names4
+            && k.two_hues.is_none_or(|w| w == (v.colors & 31).count_ones().eq(&2)) && (!k.two_faces || self.two_faced(v.card)) && (!k.transformed || at(me_id).is_some() && self.idx(v.id).is_some_and(|i| self.bf[i].turned && !self.def(self.bf[i].card).token))
             && (!k.kindred || self.idx(me_id).is_some_and(|i| self.same_kind(v, &self.view(i))))
             // --- names3
             && (!k.borrowed || v.owner != v.ctrl)

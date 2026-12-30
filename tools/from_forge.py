@@ -190,8 +190,8 @@ class Card:
         if s in ("Creature.PairedWith,Creature.Self+Paired", "Creature.PairedWith,Card.Self+Paired"): return "creature paired"
         out = []
         for a in s.split(","):
-            # (there are no battles among the cards that this converts)
-            if a.split(".")[0] == "Battle": out.append("battle"); continue
+            # (battles: said as planeswalkers are)
+            if re.search(r"\b(non)?Battle\b", a): out.append(re.sub(r"\bplaneswalker\b", "battle", self.alt(re.sub(r"Battle\b", "Planeswalker", a), zone, stack)).replace("nonplaneswalker", "nonbattle")); continue
             # words for several kinds of cards
             m = re.search(r"\b(Historic|Outlaw)\b", a)
             if m:
@@ -199,7 +199,7 @@ class Card:
                 kinds = ["Legendary", "Artifact", "Saga"] if m[1] == "Historic" else ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"]
                 out += [self.alt("+".join([h if h != m[1] else k] + [x if x != m[1] else k for x in rest.split("+") if x]).replace("+", ".", 1), zone, stack) for k in kinds]
             else: out.append(self.alt(a, zone, stack))
-        out = list(dict.fromkeys(x for x in out if x != "battle")) or self.no("card type", s)
+        out = list(dict.fromkeys(out)) or self.no("card type", s)
         if len(out) == 2 and {re.sub(r"\b(attacking|blocking)\b", "*", x) for x in out} == {out[0].replace("attacking", "*")}: out = [out[0].replace("attacking", "fighting")]
         # (the engine looks at these for all alternatives at once, unless it is told otherwise)
         if len(out) > 1 and any(0 < sum(w in x.split() for x in out) < len(out) for w in ("bearer", "snow", "fighting", "blocking", "at_you", "fresh")): out[0] = join(out[0], "apart")
@@ -561,13 +561,14 @@ from forge_costs import Costs       # noqa: E402
 from forge_events import Events     # noqa: E402
 from forge_lasting import Lasting   # noqa: E402
 from forge_words import Words       # noqa: E402
+from forge_dungeons import Dungeons # noqa: E402
 
 
 class Converter(Staples, Blocks, Lines, Effects, Card):
     pass
 
 
-class General(Words, Lasting, Events, Costs, Moves, Sets, Converter):
+class General(Dungeons, Words, Lasting, Events, Costs, Moves, Sets, Converter):
     """The second try, for cards that `Converter` refuses. Empty as long as none of the six has anything in it."""
     teaches = any(not n.startswith("__") for c in (Words, Lasting, Events, Costs, Moves, Sets) for n in vars(c))
 
@@ -766,6 +767,10 @@ class Forge:
             # (its mana value is that of the front)
             if mv(c.facts()["cost"]): d["cost"] = "{%d}" % mv(c.facts()["cost"])
         self.add_half(h.name, d | b)
+        # (a Siege: an opponent protects it, and its other face is cast when it is defeated: src/battles.rs)
+        if c.is_("Battle"):
+            e |= {"siege": h.name, "charges": int(c.head["Defense"]), "marks": True, "value": 0}
+            return e, c.facts()
         if dis: e["disturb"] = [h.name, c.mana_cost(dis.split(":")[1], dis)]
         elif mode != "Modal" and h.name not in str(e): raise Refuse("double-faced card", "nothing turns it")
         return e, c.facts()

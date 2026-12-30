@@ -72,6 +72,12 @@ impl Game {
         self.take_initiative(p);
         true
     }
+    /// What the page says about it.
+    pub(crate) fn quest_of(&self, p: u8) -> String {
+        let f = &self.named.four;
+        let room = f.dungeon.iter().find(|x| x.0 == p).map(|x| self.def(x.1).r.rooms[x.2].name.clone());
+        match (f.initiative == Some(p), room) { (true, Some(r)) => format!("initiative, {r}"), (true, None) => "initiative".into(), (false, r) => r.unwrap_or_default() }
+    }
     pub(crate) fn dungeon_value(&self, p: u8) -> f32 {
         let f = &self.named.four;
         (if f.initiative == Some(p) { HELD } else { 0.0 }) + STEP * f.dungeon.iter().filter(|x| x.0 == p).map(|x| x.3 as f32).sum::<f32>() + 5.0 * STEP * f.completed.iter().filter(|x| x.0 == p).count() as f32
@@ -393,6 +399,7 @@ impl Game {
                 self.named.four.spared.push(c.src.id);
                 self.refresh();
             }
+            Fx::HandAway | Fx::Impound | Fx::TwoOf { .. } | Fx::TapTuck => self.apply_battles(fx, c),
             Fx::AfterCombat => self.named.four.turning.push(c.src.id),
             _ => {}
         }
@@ -405,5 +412,6 @@ impl Game {
     pub fn dungeon_of(&self, p: u8) -> Option<String> { self.named.four.dungeon.iter().find(|x| x.0 == p).map(|x| self.def(x.1).r.rooms[x.2].name.clone()) }
     pub fn holds_initiative(&self, p: u8) -> bool { self.named.four.initiative == Some(p) }
     pub fn dungeons_done(&self, p: u8) -> usize { self.named.four.completed.iter().filter(|x| x.0 == p).count() }
+    pub fn merge_for_test(&mut self, t: u32, n: &str) { let k = self.db.index[n]; let p = self.bf[self.idx(t).unwrap()].ctrl; self.mutate_onto(p, k, true, t); self.settle() }
     pub fn cannot_win(&self, p: u8) -> bool { self.cant_win(p) }
 }

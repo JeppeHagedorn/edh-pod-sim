@@ -56,6 +56,9 @@ mod names3;
 mod names4;
 #[path = "dungeons.rs"]
 mod dungeons;
+#[path = "battles.rs"]
+mod battles;
+pub(crate) use battles::is_battle;
 pub use ivy::{Piece, MUTATE};
 #[path = "loki.rs"]
 mod loki;
@@ -1273,9 +1276,9 @@ pub fn matches(f: &Filter, v: &View, me: u8, me_id: u32, tribe: u128) -> bool {
 }
 #[inline]
 pub(crate) fn matches_one(f: &F, v: &View, me: u8, me_id: u32, tribe: u128) -> bool {
-        (f.types == 0 || f.types & v.types == f.types)
+        // --- names4 (a battle is no planeswalker)
+        battles::kinds_fit(f.types, f.not_types, v.types)
             // --- sets
-            && f.not_types & v.types == 0
             && (f.sub == 0 || f.sub & v.subs != 0)
             && f.not_sub & v.subs == 0
             && f.kw & v.kw == f.kw
@@ -1698,7 +1701,7 @@ impl Game {
     /// `fits` for the permanent at i; most are ruled out without making a view.
     pub fn fits_at(&self, f: &Filter, i: usize, me: u8, me_id: u32) -> bool {
         let m = &self.bf[i];
-        let near = |f: &F| f.types & m.types == f.types && f.not_types & m.types == 0 && (f.sub == 0 || f.sub & m.subs != 0)
+        let near = |f: &F| battles::kinds_fit(f.types, f.not_types, m.types) && (f.sub == 0 || f.sub & m.subs != 0)
             && match f.who { Who::Any => true, Who::You => m.ctrl == me, Who::Opp => m.ctrl != me } && !(f.other && m.id == me_id);
         if !f.0.is_empty() && !f.0.iter().any(near) { return false }
         // (nothing else is asked)
@@ -1830,7 +1833,7 @@ impl Game {
             // --- sephiroth
             Num::Raiders => self.pl[c.ctrl as usize].raiders,
             // --- blocks
-            Num::HandPower(_) | Num::Pool(_) => self.names4_num(n, c),
+            Num::HandPower(_) | Num::Pool(_) | Num::Dungeons(_) => self.names4_num(n, c),
             Num::BeastMana | Num::TopTo(_) | Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::CommanderMvHere | Num::Done | Num::Converge | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.num_blocks(n, c),
             Num::Level | Num::Ticks | Num::Golds | Num::ThatHand | Num::Attacked => self.num_bloom(n, c),
             // --- axonil
@@ -2015,7 +2018,7 @@ impl Game {
             Cond::SecondSpell => self.pl[c.that as usize].cast_all == 2,
             Cond::ThatMoreLands => self.lands(c.that) > self.lands(me),
             // --- names4
-            Cond::BeforeDamage | Cond::LegendHit | Cond::ItFree | Cond::Completed | Cond::Initiative => self.names4_cond(k, c),
+            Cond::BeforeDamage | Cond::LegendHit | Cond::ItFree | Cond::Completed | Cond::Initiative | Cond::Unstruck => self.names4_cond(k, c),
             Cond::AfterCombat => self.active != me || self.phase == Phase::Main2 || self.pl[me as usize].attacked != 0 || !self.bf.iter().any(|m| self.can_attack(m)),
             // --- sets
             Cond::Cmp(..) | Cond::SrcIs(_) | Cond::FromExile => self.cond_sets(k, c),
@@ -3112,6 +3115,8 @@ impl Game {
         let mut cost = d.cost;
         // --- named
         if let From::Exile(i) = from { if self.any.named && self.pl[p as usize].exile.get(i).is_some_and(|e| e.by == named::AIRBENT) { cost = Cost { g: 2, ..Cost::default() } } }
+        // --- names4
+        if let From::Exile(i) = from { if self.any.named && self.pl[p as usize].exile.get(i).is_some_and(|e| e.by == names4::IMPOUNDED) { cost.g += 2 } }
         // --- blocks
         if let From::Hand(_) = from { if self.any.bloom && self.plays_free(p, card, x) { cost = Cost { x: if d.r.multikicker.is_some() { cost.x } else { 0 }, ..Cost::default() } } }
         // --- staples (an effect lets p play it from there: not for the card's own price)
@@ -3537,6 +3542,8 @@ impl Game {
             .filter(|(id, _)| !self.any.watches || self.idx(*id).is_some_and(|k| self.def(self.bf[k].card).r.ward_if.as_ref().is_none_or(|c| self.cond(c, &self.ctx(self.bf[k].ctrl, self.view(k))))))
             // --- sephiroth
             .filter(|(id, _)| !self.any.cells || self.pl[q as usize].story || !self.idx(*id).is_some_and(|k| self.def(self.bf[k].card).r.storied))
+            // --- names4 (an emblem)
+            .chain(self.rulings_for(q).into_iter().filter_map(|k| self.def(k).r.grant_ward.as_ref().map(|g| (0, g))))
             .filter(|(id, g)| self.fits(&g.0, &self.view(i), q, *id)).map(|(_, g)| g.1)
             .chain(self.bf.iter().filter(|m| self.any.wear && m.attached == self.bf[i].id && !m.blank).filter_map(|m| self.def(m.card).r.equip.as_ref().and_then(|e| e.ward))).fold(own, |a, b| Some(match a {
                 Some(mut k) => { for c in 0..5 { k.c[c] += b.c[c] } k.g += b.g; k }
@@ -3582,6 +3589,8 @@ impl Game {
         let borg = std::mem::take(&mut self.assimilating);
         let face_down = self.face_down.take();
         // --- blocks
+        // --- names4 (the other face of a Siege)
+        if let Some((back, front)) = self.named.four.siege.filter(|x| x.0 == card && as_copy.is_none() && !myriad) { let _ = back; self.back_of = Some(front); self.named.four.siege = None }
         let back_of = self.back_of.take();
         let (place, cast) = (self.place.take(), std::mem::take(&mut self.casting));
         if self.law & (CAGED | JAILED | PRIEST) != 0 && as_copy.is_none() && !myriad && self.barred(card, face_down, back_of, owner, place, cast) { self.from_hand = false; return id }
@@ -3669,9 +3678,11 @@ impl Game {
             }
         }
         // --- sidisi
-        let as_land = if def.r.copy_land { self.aim_land_copy(ctrl, &m) } else if def.r.grave_land.is_some() { self.buried_land(ctrl, card) } else { None };
+        let as_land = if def.r.copy_land { self.aim_land_copy(ctrl, &m) } else if def.r.grave_land.is_some() { self.buried_land(ctrl, card) } else if def.r.embalmed { self.buried_body(ctrl) } else { None };
         // --- names3
         if let (Some(_), Some(f)) = (as_land, &def.r.grave_land) { m.shapes.push(blocks::Shape { subs: f.0[0].sub, lasting: true, copied: true, ..Default::default() }) }
+        // --- names4 (Lazotep Convert)
+        if let (Some(k), true) = (as_land, def.r.embalmed) { m.shapes.push(blocks::Shape { pt: Some([4, 4]), colors: Some(self.def(k).colors | 4), subs: self.db.sub_bit("Zombie"), lasting: true, copied: true, ..Default::default() }) }
         if let Some(copy) = as_land {
             say!(self, "    {} copies {}", def.name, self.def(copy).name);
             (m.card, def) = (copy, self.def(copy));
@@ -3810,6 +3821,8 @@ impl Game {
         // --- hermes
         // --- wort
         // --- sidisi
+        // --- names4 (it isn't tapped, and may be the other face of another card)
+        if as_land && self.def(card).r.embalmed { self.bf[i].orig = self.bf[i].orig.or(Some(card)); self.bf[i].stays = true } else
         if as_land { (self.bf[i].orig, self.bf[i].stays, self.bf[i].tapped) = (Some(card), true, true) }
         // --- brago
         // --- hapatra
@@ -4528,7 +4541,9 @@ impl Game {
         for i in (0..self.bf.len()).rev() {
             if self.bf[i].attached == 0 && self.hot(self.bf[i].card).aura && !(self.any.zones && self.still_haunts(i)) { self.leave(i, How::Destroy) }
         }
-        while let Some(i) = self.bf.iter().position(|m| m.types & PLANESWALKER != 0 && m.charge <= 0) { self.leave(i, How::Destroy) }
+        while let Some(i) = self.bf.iter().position(|m| m.types & PLANESWALKER != 0 && m.charge <= 0) { if is_battle(self.bf[i].types) { self.defeated(i); if self.over { return } continue } self.leave(i, How::Destroy) }
+        // --- names4
+        if self.any.named && self.bf.iter().any(|m| is_battle(m.types)) { self.new_protectors() }
         // --- staples (a Curse goes with its player)
         if self.any.bloom { while let Some(i) = self.bf.iter().position(|m| m.mark.is_some_and(|q| !self.pl[q as usize].alive) && self.def(m.card).r.marks && self.def(m.card).kind_of("Aura")) { self.leave(i, How::Destroy) } }
         let mut freed = false;
@@ -4597,7 +4612,7 @@ impl Game {
         if src.kw & LIFELINK != 0 { self.gain(src.ctrl, n) }
         if combat && self.monarch == Some(q) { self.set_monarch(src.ctrl) }
         // --- names4
-        if combat && self.any.named { self.initiative_hit(src, q) }
+        if combat && self.any.named { self.initiative_hit(src, q); self.named.four.struck |= 1 << q }
         if self.any.gifts {
             // ("noncombat damage" is asked as it triggers)
             let was = std::mem::replace(&mut self.hitting, combat);
@@ -4644,6 +4659,8 @@ impl Game {
         if self.any.blows { self.dealt_to(src, Some(i), self.bf[i].ctrl, n, self.hitting) }
         if self.bf[i].types & PLANESWALKER != 0 {
             self.bf[i].charge -= n;
+            // --- names4
+            if self.hitting && is_battle(self.bf[i].types) { let v = self.view(i); self.emit(Ev::Razes, *src, src.ctrl); let _ = v; }
             if self.bf[i].types & CREATURE == 0 {
                 if src.kw & LIFELINK != 0 { self.gain(src.ctrl, n) }
                 return n;
@@ -6766,7 +6783,7 @@ impl Game {
             Fx::Connives { .. } | Fx::Convoked { .. } | Fx::Gate | Fx::Brisk { .. } | Fx::Nab | Fx::Weld | Fx::Genesis { .. } | Fx::Part | Fx::Bidding | Fx::Misfortune | Fx::Spotlight | Fx::Wild | Fx::Stash { .. } | Fx::Airbend
             | Fx::Mantle | Fx::FitOut | Fx::Gild | Fx::PoisonTo { .. } | Fx::Pawprints { .. } | Fx::OneEach | Fx::Chant | Fx::Guarded { .. } | Fx::Replay { .. } | Fx::Unbound | Fx::Stiffen | Fx::Bond { .. } | Fx::Blitzed { .. } | Fx::Split { .. } | Fx::Comet | Fx::Acres => self.apply_names(fx, c),
             // --- names4
-            Fx::Starforge | Fx::CourtCopy { .. } | Fx::Second | Fx::Amulet | Fx::Cube | Fx::ExileToll | Fx::SiegeCopies | Fx::SiegeTake | Fx::Slice { .. } | Fx::AfterCombat | Fx::Initiative | Fx::Venture { .. } | Fx::Runestone | Fx::Lair | Fx::Throne => self.apply_dungeons(fx, c),
+            Fx::Starforge | Fx::CourtCopy { .. } | Fx::Second | Fx::Amulet | Fx::Cube | Fx::ExileToll | Fx::SiegeCopies | Fx::SiegeTake | Fx::Slice { .. } | Fx::AfterCombat | Fx::Initiative | Fx::Venture { .. } | Fx::Runestone | Fx::HandAway | Fx::Impound | Fx::TwoOf { .. } | Fx::TapTuck | Fx::Lair | Fx::Throne => self.apply_dungeons(fx, c),
             Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Shades { .. } | Fx::HueShield { .. } | Fx::Stutter { .. } | Fx::Obliterate | Fx::ExileByVote | Fx::Dilemma | Fx::JoinForces | Fx::OneOfEach { .. } | Fx::Transmute | Fx::Deluge { .. } | Fx::TwoDice { .. }
             | Fx::Grind { .. } | Fx::Unspell | Fx::ReturnAuras | Fx::Voyage { .. } | Fx::Root { .. } | Fx::Scion { .. } | Fx::PassRight | Fx::HandOverSelf | Fx::Nemesis | Fx::Raid
             | Fx::Arise { .. } | Fx::CopyCommon | Fx::FreeIt | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::StealSpells { .. } | Fx::OpenTop { .. } | Fx::Poach { .. } | Fx::CourtTop | Fx::Hex | Fx::LoseCounters | Fx::Blooded | Fx::BloodPrep | Fx::CastCopyX { .. } | Fx::Mimic { .. } | Fx::Handy => self.apply_names4(fx, c),
@@ -8345,7 +8362,7 @@ impl Game {
                 let v = self.view(i);
                 // (a blocker that somebody else controls now has left combat; the attacker stays blocked)
                 let alive: Vec<usize> = b.iter().filter_map(|&k| self.idx(k)).filter(|&j| self.bf[j].ctrl == *q).collect();
-                let past = !b.is_empty() && (self.any.alena || self.any.ivy) && v.attacking && deals(&self.bf[i], &struck) && self.goes_past(i, *q, &alive);
+                let past = !b.is_empty() && (self.any.alena || self.any.ivy || self.any.named) && v.attacking && deals(&self.bf[i], &struck) && self.goes_past(i, *q, &alive);
                 // Goblin Snowman: no combat damage to it or by it
                 let calm = |m: &Perm| self.def(m.card).r.safe_block && !m.blank && !self.raw();
                 if v.attacking && deals(&self.bf[i], &struck) {

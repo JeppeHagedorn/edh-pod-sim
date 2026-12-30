@@ -95,14 +95,17 @@ impl Card {
             r.no_draw_step |= o.no_draw_step;
             macro_rules! first { ($($f:ident)*) => { $(if r.$f.is_none() { r.$f = o.$f.clone() })* } }
             first!(taps_for less enter_with counters cast_top ward mana_grant mana_lend grant_ward untap_others enter_double lend_any prot_from give_flash lend_ward_life tap_extra takes_aim aim_tax no_attack level_grant dearer
-                   vex tap_bonus heavy_stay charges lend_convoke lend_improvise from_top lend_kid token_with lend_kept barbs thrift lend_mana);
+                   vex tap_bonus heavy_stay charges lend_convoke lend_improvise from_top lend_kid token_with lend_kept barbs thrift lend_mana
+                   rams ninjas lend_toxic);
+            if r.pool_stays.is_empty() { r.pool_stays = o.pool_stays.clone() }
             macro_rules! any { ($($f:ident)*) => { $(r.$f |= o.$f;)* } }
             any!(guard no_free keep_red no_max_hand cant_lose player_hexproof extra_c exile_dying echo energy_double treasure_two rush double_damage totem grounded second_beginning steal_countered sure_spells safe_block enter_mute
                  sorcery_timing null_rod no_sacrifice one_fighter one_untap quiet_entries activation_haste own_turn_spells shield arbor keeper mercy no_creatures pierce mock cast_tapped copies_solo draw_twice opp_double
                  strike_bonus ram vigor moat exile_theirs hunts void strips rods_theirs flash_end sure_noncreature voltron echoes golems gorges
-                 ascend token_trio nexus amplify no_gain asks_modified);
+                 ascend token_trio nexus amplify no_gain asks_modified
+                 no_gain_me no_gain_marked pool_reddens one_land counter_toll balances lend_rebound no_wake kindles leyline sages keeps_tokens echoes_foes);
             macro_rules! sum { ($($f:ident)*) => { $(r.$f += o.$f;)* } }
-            sum!(ward_life attack_tax life_bonus extra_lands energy_plus extra_charge ward_discard ward_poison toxic shields crawl far_tax cheap_aim all_lands);
+            sum!(ward_life attack_tax life_bonus extra_lands energy_plus extra_charge ward_discard ward_poison toxic shields crawl far_tax cheap_aim all_lands cheap_beasts);
             r.laws.0 |= o.laws.0;
             c.kw |= u.kw;
             c.engine += u.engine;
@@ -170,7 +173,7 @@ impl Game {
             && m.skin.is_none() && m.noted.is_none() && !m.robot && !m.echoing && !(m.turned && m.pile.is_empty())
     }
     /// A mutating creature spell, or the copy of one, resolves: over or under creature `id`.
-    fn mutate_onto(&mut self, p: u8, card: CardId, real: bool, id: u32) {
+    pub(super) fn mutate_onto(&mut self, p: u8, card: CardId, real: bool, id: u32) {
         let Some(i) = self.idx(id) else { return };
         let on = self.def(self.bf[i].card).name.as_str();
         let words = [format!("On top: it is {}", self.def(card).name), format!("Under it: it stays {on}")];

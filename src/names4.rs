@@ -44,6 +44,10 @@ pub(crate) struct Four {
     /// permanents that can't be sacrificed this turn / that become their other face at the end of this combat
     pub(super) spared: Vec<u32>,
     pub(super) turning: Vec<u32>,
+    /// (src/battles.rs) the other face that is being cast, and the card it belongs to
+    pub(super) siege: Option<(CardId, CardId)>,
+    /// (bits: players) dealt combat damage since their last turn
+    pub(super) struck: u8,
     /// a spell that would go back to hand goes into the library, second from the top
     pub(super) tucks: bool,
 }
@@ -51,6 +55,8 @@ pub(crate) struct Four {
 const VANGUARD: u32 = u32::MAX - 81;
 pub(super) const POACHED: u32 = u32::MAX - 82;
 const STRAYED: u32 = 1 << 23;
+/// ... for {2} more
+pub(super) const IMPOUNDED: u32 = u32::MAX - 83;
 const HUES: [&str; 5] = ["White", "Blue", "Black", "Red", "Green"];
 const KINDS: [(u8, &str); 7] = [(CREATURE, "Creature"), (INSTANT, "Instant"), (SORCERY, "Sorcery"), (ARTIFACT, "Artifact"), (ENCHANTMENT, "Enchantment"), (PLANESWALKER, "Planeswalker"), (LAND, "Land")];
 
@@ -62,6 +68,7 @@ impl Game {
             Cond::LegendHit => self.pl[c.ctrl as usize].hits.iter().any(|v| v.legendary)
                 || (0..self.bf.len()).any(|i| { let m = &self.bf[i]; m.hit != 0 && self.is_legend(m) && self.opps(c.ctrl).iter().any(|&q| m.hit >> q & 1 == 1) }),
             Cond::ItFree => self.idx(c.it.id).is_none_or(|i| !self.bf[i].was_cast || self.bf[i].paid <= 0),
+            Cond::Unstruck => self.named.four.struck >> c.ctrl & 1 == 0,
             Cond::Completed => self.named.four.completed.iter().any(|x| x.0 == c.ctrl),
             Cond::Initiative => self.named.four.initiative == Some(c.ctrl),
             _ => false,
@@ -80,6 +87,11 @@ impl Game {
             // (nobody else knows that hand)
             Num::HandPower(f) => q.hand.iter().filter(|&&k| self.fits(f, &self.card_view(k, c.ctrl), c.ctrl, u32::MAX)).map(|&k| self.def(k).p).max().unwrap_or(-1),
             Num::Pool(w) => COLORS.iter().enumerate().filter(|(_, h)| w.is_empty() || w.contains(**h)).map(|(k, _)| q.pool[k]).sum::<i32>() + if w.is_empty() { q.pool[5] } else { 0 },
+            Num::Dungeons(w) => {
+                let mut of: Vec<CardId> = self.named.four.completed.iter().filter(|x| x.0 == c.ctrl).map(|x| x.1).collect();
+                if w == "unlike" { of.sort(); of.dedup() } else if !w.is_empty() { of.retain(|&k| self.def(k).name == *w) }
+                of.len() as i32
+            }
             _ => 0,
         }
     }
@@ -93,6 +105,7 @@ impl Game {
         self.named.four.peace.retain(|x| !(x.1 == p && !x.2 && x.3 < turn));
     }
     pub(super) fn names4_ends(&mut self, p: u8) {
+        self.named.four.struck &= !(1 << p);
         let turn = self.turn;
         self.named.four.peace.retain(|x| !(x.0 == p && x.2 && x.3 < turn));
     }
@@ -117,7 +130,7 @@ impl Game {
     pub(super) fn may_play4(&self, p: u8, e: &Playable) -> Option<bool> {
         match e.by {
             VANGUARD => Some(self.named.four.tokens >> p & 1 == 1),
-            POACHED => Some(true),
+            POACHED | IMPOUNDED => Some(true),
             x if x & !(STRAYED - 1) == STRAYED => Some(self.active == p && self.named.four.gave >> p & 1 == 1 && self.idx(x & (STRAYED - 1)).is_some_and(|i| self.bf[i].ctrl == p && !self.bf[i].blank)),
             _ => None,
         }

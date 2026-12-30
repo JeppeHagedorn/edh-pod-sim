@@ -13,6 +13,8 @@ pub const INSTANT: u8 = 16;
 pub const SORCERY: u8 = 32;
 pub const PLANESWALKER: u8 = 64;
 pub const BASIC: u8 = 128;
+// --- names4 (no planeswalker is basic, and every other basic permanent is a land: src/battles.rs)
+pub const BATTLE: u8 = PLANESWALKER | BASIC;
 pub const PERMANENT: u8 = LAND | CREATURE | ARTIFACT | ENCHANTMENT | PLANESWALKER;
 
 macro_rules! keywords { ($($n:ident $s:literal $i:expr),* $(,)?) => {
@@ -369,6 +371,11 @@ pub struct More {
     // --- names4
     /// "kindred": it shares a creature type with what asks
     pub kindred: bool,
+    /// "bicolored" / "nonbicolored": it has exactly two colours, or any other number
+    pub two_hues: Option<bool>,
+    /// "twofaced": a double-faced card / "transformed": a permanent with its other face up
+    pub two_faces: bool,
+    pub transformed: bool,
     /// "power<={#Goblin~you}": power (0), toughness (1), mana value (2) or the number of +1/+1 counters (3) is at most (or at least) a number that varies
     pub by: Vec<(u8, bool, Num)>,
     // --- tally
@@ -413,7 +420,7 @@ impl Filter {
 pub(crate) fn type_bit(s: &str) -> Option<u8> {
     Some(match s {
         "land" => LAND, "creature" => CREATURE, "artifact" => ARTIFACT, "enchantment" => ENCHANTMENT,
-        "instant" => INSTANT, "sorcery" => SORCERY, "planeswalker" => PLANESWALKER, "basic" => BASIC, _ => return None,
+        "instant" => INSTANT, "sorcery" => SORCERY, "planeswalker" => PLANESWALKER, "basic" => BASIC, "battle" => BATTLE, _ => return None,
     })
 }
 fn color_bit(s: &str) -> Option<u8> {
@@ -528,6 +535,8 @@ fn parse_f(s: &str) -> Result<F, String> {
             "hued" => f.more.get_or_insert_default().hued = true,
             // --- names4
             "kindred" => f.more.get_or_insert_default().kindred = true,
+            "bicolored" => f.more.get_or_insert_default().two_hues = Some(true), "nonbicolored" => f.more.get_or_insert_default().two_hues = Some(false),
+            "twofaced" => f.more.get_or_insert_default().two_faces = true, "transformed" => f.more.get_or_insert_default().transformed = true,
             // --- axonil
             "led_color" => f.led_color = true,
             _ => {
@@ -845,6 +854,8 @@ pub enum Num {
     /// the greatest power among matching cards in your hand (-1: none) / unspent mana that you have: of these colours ("pool:G") or any ("pool")
     HandPower(Filter),
     Pool(String),
+    /// how many dungeons you have completed ("dungeons"), with different names ("dungeons:unlike"), or this one ("dungeons:Tomb of Annihilation")
+    Dungeons(String),
     // --- end
 }
 impl Default for Num {
@@ -893,6 +904,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
     if let Some(r) = s.strip_prefix("top_mv:") { return r.parse().map(Num::TopTo).map_err(|_| format!("number in {s}")) }
     // --- names4
     if let Some(r) = s.strip_prefix("handpower#") { return Ok(Num::HandPower(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("dungeons") { return Ok(Num::Dungeons(r.trim_start_matches(':').to_string())) }
     if let Some(r) = s.strip_prefix("pool") { return Ok(Num::Pool(r.trim_start_matches(':').to_string())) }
     if let Some(r) = s.strip_prefix("devotion:") { return Ok(Num::Devotion(r.to_string())) }
     if let Some(r) = s.strip_prefix("maxtoughness#") { return Ok(Num::MaxTough(r.to_string().try_into()?)) }
@@ -1237,6 +1249,8 @@ pub enum Cond {
     LegendHit,
     /// "it" wasn't cast, or no mana was spent on it
     ItFree,
+    /// you haven't been dealt combat damage since your last turn
+    Unstruck,
     /// you have completed a dungeon / have the initiative
     Completed,
     Initiative,
@@ -1334,7 +1348,7 @@ impl TryFrom<String> for Cond {
             // --- sets
             "from_exile" => Cond::FromExile,
             // --- staples
-            "completed" => Cond::Completed, "initiative" => Cond::Initiative, "before_damage" => Cond::BeforeDamage, "legend_hit" => Cond::LegendHit, "it_free" => Cond::ItFree, "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
+            "unstruck" => Cond::Unstruck, "completed" => Cond::Completed, "initiative" => Cond::Initiative, "before_damage" => Cond::BeforeDamage, "legend_hit" => Cond::LegendHit, "it_free" => Cond::ItFree, "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
             "a_commander" => Cond::ACommander, "first_noncreature" => Cond::FirstNoncreature,
             "new_name" => Cond::NewName, "opp_monarch" => Cond::OppMonarch, "their_turn" => Cond::TheirTurn, "first_loss" => Cond::FirstLoss, "from_elsewhere" => Cond::FromElsewhere, "no_twins" => Cond::NoTwins, "first_combat" => Cond::FirstCombat, "first_spell" => Cond::FirstSpell, "lone_attacker" => Cond::LoneAttacker, "src_attacking" => Cond::SrcAttacking,
             // --- end
@@ -3046,6 +3060,14 @@ pub enum Fx {
     Venture { #[serde(default)] undercity: bool },
     /// (rooms) the top cards may be played as long as they stay exiled; one of three drawn cards may be cast free; the best creature of ten
     Runestone,
+    /// (src/battles.rs) your hand is exiled and you draw as many cards; you may play those until the end of your next turn
+    HandAway,
+    /// a nonland card from the hand of "that player" is exiled: its owner may play it, for {2} more
+    Impound,
+    /// cards from the top until two match: one of them may be cast for nothing, one goes to hand, the rest to the bottom
+    TwoOf { f: Filter },
+    /// tap any number of untapped creatures of yours: a nonland permanent of an opponent's with at most as much mana value is shuffled into its owner's library
+    TapTuck,
     Lair,
     Throne,
     // --- end
@@ -3312,6 +3334,8 @@ pub enum Ev {
     /// a player (`that`) has activated a ninjutsu ability / completed a dungeon
     Ninja,
     Completed,
+    /// the source has dealt combat damage to a battle
+    Razes,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -5042,6 +5066,12 @@ pub struct Rules {
     pub echoes_foes: bool,
     /// (with `rebuffs`) the spell goes into its owner's library, second from the top, not to hand
     pub tucks: bool,
+    /// a Siege: its other face, cast when it is defeated (`charges`: its defense)
+    pub siege: Option<String>,
+    /// matching creatures of its controller's may assign their combat damage as though they weren't blocked
+    pub rams: Option<Filter>,
+    /// it may enter as a copy of a creature card in a graveyard, but a 4/4 black Zombie as well
+    pub embalmed: bool,
     /// a dungeon: its rooms, the first one is the entrance
     pub rooms: Vec<Room>,
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
@@ -5677,7 +5707,7 @@ fn named(c: &Card) -> bool {
     let words = format!("{r:?}");
     // --- names4
     let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::Poach { .. } | Fx::Handy | Fx::Blooded | Fx::Initiative | Fx::Venture { .. } | Fx::Slice { .. } | Fx::AfterCombat | Fx::Second);
-    if r.sages || r.ninjas.is_some() || r.keeps_tokens || r.loyal_fast || r.echoes_foes || r.tucks || !r.rooms.is_empty() || r.act.iter().any(|a| a.bends || a.unlike > 0) || r.price.as_ref().is_some_and(|a| a.behold.is_some()) || r.mana.iter().any(|a| a.pure)
+    if r.embalmed || r.trig.iter().any(|t| t.on == Ev::Razes) || words.contains("Unstruck") || words.contains("Dungeons(") || r.siege.is_some() || r.rams.is_some() || r.sages || r.ninjas.is_some() || r.keeps_tokens || r.loyal_fast || r.echoes_foes || r.tucks || !r.rooms.is_empty() || r.act.iter().any(|a| a.bends || a.unlike > 0) || r.price.as_ref().is_some_and(|a| a.behold.is_some()) || r.mana.iter().any(|a| a.pure)
         || r.trig.iter().any(|t| matches!(t.on, Ev::Ninja | Ev::Completed)) { return true }
     if r.no_gain_me || r.no_gain_marked || !r.pool_stays.is_empty() || r.pool_reddens || r.cheap_beasts > 0 || r.one_land || r.counter_toll || r.balances || r.stutters || r.lend_toxic.is_some() || r.lend_rebound || r.no_wake || r.kindles || words.contains("kindred: true") || r.offer.as_ref().is_some_and(|o| o.life) || r.leyline
         || r.mana.iter().any(|a| a.roots || a.c == "kept") || r.trig.iter().any(|t| t.on == Ev::Scried) || every(r).into_iter().any(four) { return true }
@@ -5841,7 +5871,7 @@ impl Act {
 impl Card {
     /// It has a mana ability.
     pub fn makes_mana(&self) -> bool {
-        !self.r.mana.is_empty() || self.types & BASIC != 0 || self.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::AddMana { .. } | Fx::AddAny { .. })))
+        !self.r.mana.is_empty() || self.types & (BASIC | LAND) == BASIC | LAND || self.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::AddMana { .. } | Fx::AddAny { .. })))
     }
     pub fn kind_of(&self, s: &str) -> bool { self.others.iter().any(|x| x == s) }
     /// Its name in the game: ours for a token goes on with its size ("Squirrel 1/1").
@@ -6102,11 +6132,14 @@ impl Db {
             let mv = db.cards[k].mv;
             let mut of = vec![];
             faces(effects(&db.cards[k].r), &mut of);
+            // --- names4 (a Siege)
             let of: Vec<CardId> = of.iter().filter_map(|n| db.index.get(*n).copied()).collect();
-            for b in of {
-                let c = &mut db.cards[b as usize];
+            // --- names4 (a Siege: its other face is a card like any other to the pilot)
+            let turned = db.cards[k].r.siege.as_ref().and_then(|n| db.index.get(n).copied());
+            for b in of.into_iter().map(|b| (b, true)).chain(turned.map(|b| (b, false))) {
+                let c = &mut db.cards[b.0 as usize];
                 if c.mv == 0 { c.mv = mv }
-                (c.token, c.face) = (false, true);
+                (c.token, c.face) = (false, b.1);
             }
         }
         db.hot = db.cards.iter().map(Hot::of).collect();
@@ -6120,7 +6153,7 @@ impl Db {
         let names = RefCell::new(vec![]);
         let r = &self.cards[c as usize].r;
         let _ = check_names(&|n| { names.borrow_mut().push(n.to_string()); true }, "", effects(r));
-        names.into_inner().into_iter().chain(r.adventure_half.iter().map(|h| h.0.clone())).chain(r.room.iter().flatten().cloned()).filter_map(|n| self.index.get(&n).copied()).collect()
+        names.into_inner().into_iter().chain(r.adventure_half.iter().map(|h| h.0.clone())).chain(r.siege.clone()).chain(r.room.iter().flatten().cloned()).filter_map(|n| self.index.get(&n).copied()).collect()
     }
     /// What the permanents that do nothing by themselves are worth in deck k: by how many of its cards they work with. The commander, always at hand, counts for eight.
     fn fed_by(&self, k: usize) -> Vec<f32> {
@@ -6333,7 +6366,7 @@ fn lent_rules(l: &Loan) -> Result<Rules, String> {
 /// A token or another face that this entry names and that isn't there.
 fn lacks(r: &Rules, has: &dyn Fn(&str) -> bool) -> Option<String> {
     let two = |x: &Option<(String, Cost)>| x.as_ref().map(|x| x.0.clone());
-    let faces = r.back.iter().chain(&r.omen).cloned().chain(two(&r.disturb)).chain(two(&r.adventure_half)).chain(two(&r.morph));
+    let faces = r.back.iter().chain(&r.siege).chain(&r.omen).cloned().chain(two(&r.disturb)).chain(two(&r.adventure_half)).chain(two(&r.morph));
     for n in faces { if !has(&n) { return Some(format!("no other face '{n}'")) } }
     for n in r.token_with.iter().chain(r.swaps.iter().flat_map(|x| [&x.0, &x.1])) { if !has(n) { return Some(format!("no token '{n}'")) } }
     for n in r.mints.iter().filter_map(|m| m.name.as_ref()) { if !has(n) { return Some(format!("no token '{n}'")) } }
@@ -6408,6 +6441,7 @@ fn faces<'a>(fxs: Vec<&'a Vec<Fx>>, out: &mut Vec<&'a str>) {
         faces(inner(fx), out);
     }
 }
+pub(crate) fn other_faces(r: &Rules) -> Vec<&str> { let mut v = vec![]; faces(effects(r), &mut v); v }
 fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Result<(), String> {
     for fx in fxs.into_iter().flatten() {
         check_names(has, card, inner(fx))?;
