@@ -570,6 +570,11 @@ class General(Words, Lasting, Events, Costs, Moves, Sets, Converter):
     teaches = any(not n.startswith("__") for c in (Words, Lasting, Events, Costs, Moves, Sets) for n in vars(c))
 
 
+# what was watched in ten copies and lay in hand: a note for whoever builds with it
+SELDOM = {"Recoup": "the pilot hardly ever casts it", "Nightmares and Daydreams": "the pilot hardly ever casts it: cards out of an opponent's library are worth nothing to it", "Mystic Speculation": "the pilot hardly ever casts it",
+          "Divine Light": "the pilot hardly ever casts it", "Leyline of Sanctity": "the pilot hardly ever casts it from hand; in the opening hand it does begin on the battlefield"}
+
+
 class Forge:
     """A checkout of Forge: scripts by card name."""
     def __init__(self, root):
@@ -672,7 +677,10 @@ class Forge:
             finally: self.cls = None
     def attempt(self, name, s):
         before = dict(self.new)
-        try: return self._convert(name, s)
+        try:
+            e, facts = self._convert(name, s)
+            if name in SELDOM: e = e | {"play": "; ".join(x for x in (e.get("play"), SELDOM[name]) if x)}
+            return e, facts
         except Refuse:
             self.new = before
             raise
