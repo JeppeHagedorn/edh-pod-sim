@@ -810,6 +810,9 @@ pub enum Num {
     Speed,
     Equips,
     ExileMv,
+    /// spells that anybody cast before this one this turn / card types among cards in opponents' graveyards
+    Stormed,
+    OppGyTypes,
     // --- end
 }
 impl Default for Num {
@@ -959,7 +962,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- xyris and ivy
         "auras_on" => Num::AurasOn, "gear_on" => Num::GearOn, "bearer.counters" => Num::BearerCounters,
         // --- staples
-        "tempted" => Num::Tempted, "spent" => Num::Spent, "speed" => Num::Speed, "equips" => Num::Equips, "exile_mv" => Num::ExileMv,
+        "tempted" => Num::Tempted, "spent" => Num::Spent, "speed" => Num::Speed, "equips" => Num::Equips, "exile_mv" => Num::ExileMv, "stormed" => Num::Stormed, "oppgytypes" => Num::OppGyTypes,
         "my_turns" => Num::MyTurns, "opp_casts" => Num::OppCasts,
         "devotion_white" => Num::Devotion("W".into()), "devotion_green" => Num::Devotion("G".into()), "opp_lost" => Num::OppLost, "most_lost" => Num::MostLost, "rock_mana" => Num::RockMana, "devotion_u" => Num::Devotion("U".into()),
         // --- end
@@ -2394,7 +2397,7 @@ pub enum Fx {
     Stoke,
     Erupt,
     /// Exile the top n cards, one of them can be played until the end of your next turn.
-    Sift { n: i32 },
+    Sift { n: i32, #[serde(default)] now: bool },
     /// Target enchantment deals damage equal to its mana value to its controller, unless they sacrifice it.
     Bane,
     /// Exile the top card, playable this turn; your commander gets +X/+0 until end of turn, X its mana value.
@@ -2791,6 +2794,31 @@ pub enum Fx {
     Blitzed { to: Sel },
     /// the top card is exiled face down, and goes to your hand when this new token leaves the battlefield
     Guarded { name: String },
+    // --- names2
+    /// permanents have these keywords until then (`until`: eot, next, my_end; `ever`: as long as the source is there), those that match now
+    Lasts { kw: Kw, to: Sel, #[serde(default)] until: Till },
+    /// until end of turn a Swamp that is tapped for mana makes {B} more, whoever's it is
+    Muck,
+    /// the source's toughness and the life total of a target opponent change places
+    Perdition,
+    /// the active player does it ("that player" stays who it was)
+    Active { fx: Vec<Fx> },
+    /// the next instant or sorcery spell you cast this turn is copied n times
+    NextCopies { #[serde(default)] n: Num },
+    /// protection from each colour until end of turn
+    EachColor { to: Sel },
+    /// a commander you own goes from the command zone onto the battlefield with haste, and back at the beginning of the next end step
+    CallOver,
+    /// search for a matching card and cast it without paying its mana cost
+    SearchCast { f: Filter },
+    /// up to one matching target is airbent: exiled, and its owner may cast it for {2}
+    AirbendOne { f: Filter },
+    /// the source returns from the graveyard to the battlefield, attached to "it"
+    Cling,
+    /// nobody loses life this turn, and every player has hexproof
+    AllLive,
+    /// the other door of the source, a Room, is unlocked (1: the left one, 2: the right one): it is this entry from now on
+    Unlock { name: String, door: i32 },
     // --- end
 }
 /// When a delayed ability triggers: the next end step, one's own next end step, the next upkeep of the next turn, one's own next upkeep.
@@ -3042,6 +3070,11 @@ pub enum Ev {
     /// a permanent becomes untapped, whenever and by whatever / a spell or an ability of a player (`that`) counters a spell
     Woke,
     Foils,
+    // --- names2
+    /// this permanent is dealt damage (`that`: who controls the source, `amount`)
+    Smitten,
+    /// a door of a Room is unlocked (`amount`: 1 the left one, 2 the right one, 3: and now both are)
+    Opened,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -3070,6 +3103,10 @@ pub struct Trig {
     /// only once each turn
     #[serde(default)]
     pub once: bool,
+    // --- names2
+    /// ("hit_any") X is the damage that the matching creatures dealt to that player
+    #[serde(default)]
+    pub sum: bool,
     // --- sets
     /// it is the same ability as the trigger before it in the list ("this or another"): both together only once each turn
     #[serde(default)]
@@ -3206,6 +3243,10 @@ pub struct Act {
     // --- staples
     /// discard the whole hand
     pub discard_hand: bool,
+    // --- names2
+    /// (an Equipment) it becomes unattached
+    #[serde(default)]
+    pub unattach: bool,
     /// its generic mana has to be of the colour chosen for it
     pub hued: bool,
     #[serde(rename = "do")]
@@ -3292,6 +3333,10 @@ pub struct ManaAb {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Ban {
+    // --- names2
+    /// it binds its controller, too
+    #[serde(default)]
+    pub all: bool,
     /// only during its controller's turn
     pub mine: bool,
     /// the spells (none named: all of them) / only those that aren't cast from hand
@@ -3441,6 +3486,10 @@ pub struct Permit {
     #[serde(rename = "if")]
     pub cond: Option<Cond>,
     pub shut: bool,
+    // --- names2
+    /// only these lands
+    #[serde(default)]
+    pub only_lands: Option<Filter>,
 }
 /// Another cost that matching spells may be cast for (`OFFERED`): what it costs (None: the card's own mana cost), what that costs less.
 #[derive(Clone, Debug, Deserialize)]
@@ -3458,6 +3507,14 @@ pub struct Offer {
     /// blitz: haste, sacrificed at the next end step, and it has the triggers of the first `lend`. Else (evoke) those are "kid" triggers
     #[serde(default)]
     pub blitz: bool,
+    // --- names2
+    /// for one spell each turn / only during its controller's turns / not from the graveyard and exile
+    #[serde(default)]
+    pub once: bool,
+    #[serde(default)]
+    pub mine: bool,
+    #[serde(default)]
+    pub near: bool,
 }
 /// What a copy is besides (`Rules::clone`): these card types, this creature type, keywords, so many counters more, not legendary. `spent`: only of what
 /// has at most the mana spent on it as its mana value.
@@ -3677,6 +3734,13 @@ pub struct Equip {
     /// bestow: cast for its other cost it is an Aura and no creature, as long as it is attached
     #[serde(default)]
     pub bestow: bool,
+    // --- names2
+    /// (with `blank` and `sub`) it keeps its card types
+    #[serde(default)]
+    pub still: bool,
+    /// protection from spells that are these (Sword of Wealth and Power)
+    #[serde(default)]
+    pub wards: Option<Filter>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -4570,6 +4634,36 @@ pub struct Rules {
     pub tills: Option<(i32, Cond)>,
     /// equip abilities can be activated at instant speed in its controller's turn
     pub equip_fast: bool,
+    // --- names2
+    /// opponents who would mill cards mill so many times as many
+    pub mill_times: i32,
+    /// combat damage can't be prevented / no spell can be countered / instants and sorceries in its controller's graveyard have flashback for their mana cost
+    pub raw: bool,
+    pub sure_all: bool,
+    pub flashes: bool,
+    /// matching permanents lose these keywords and can't have them / matching creatures have this base toughness
+    pub denies: Option<(Filter, Kw)>,
+    pub base_tough: Option<(Filter, i32)>,
+    /// all permanents, spells and cards are colorless, and everybody may spend mana as though it were of any colour
+    pub lattice: bool,
+    /// creatures can't attack its controller unless {W/P} is paid for each, so many times
+    pub attack_toll: i32,
+    /// damage leaves its controller at least 1 life
+    pub floor: bool,
+    /// (with `hue`) a basic land type is chosen as it enters, not a colour: it is of that type
+    pub typed: bool,
+    /// it can't attack a player that it has attacked this turn
+    pub once_each: bool,
+    /// (an Equipment) what it becomes unattached from is sacrificed
+    pub binds: bool,
+    /// (an Equipment) the base power and toughness of what it is attached to are its controller's life total
+    pub vital: bool,
+    /// plotting costs so much less
+    pub less_plot: i32,
+    /// which triggers `copy_trigger` copies: those of matching permanents
+    pub copy_src: Option<Filter>,
+    /// a Room: the entries of its right half, of both together and of neither (it entered without having been cast)
+    pub room: Option<[String; 3]>,
     /// the pilot's value of having it on the battlefield, on top of its P/T and mana (default: from its abilities)
     pub value: Option<f32>,
 }
@@ -5191,7 +5285,7 @@ impl Any {
             // --- staples
             staples: staples(c), soils: soils(c), sows: c.sows, reaps: c.reaps,
             bleeds: c.r.lose_times > 1 || c.r.trig.iter().any(|t| t.on == Ev::LostLife), draws: c.r.draw_times > 1 || c.r.wins_empty || c.r.draw_cap, mints: !c.r.mints.is_empty(),
-            seeks: c.r.agent || c.r.trig.iter().any(|t| t.on == Ev::Searched), pours: c.r.tap_more.is_some() || c.r.tap_times.is_some() || c.r.tap_all.is_some() || c.r.spell.iter().any(|f| matches!(f, Fx::Tide)),
+            seeks: c.r.agent || c.r.trig.iter().any(|t| t.on == Ev::Searched), pours: c.r.tap_more.is_some() || c.r.tap_times.is_some() || c.r.tap_all.is_some() || c.r.spell.iter().any(|f| matches!(f, Fx::Tide | Fx::Muck)),
             exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), watches: watches(c), zones: zones(c), leaders: leaders(c), mills: mills(c), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
         }
     }
@@ -5202,8 +5296,13 @@ fn named(c: &Card) -> bool {
     let r = &c.r;
     let words = format!("{r:?}");
     let own = |f: &Fx| matches!(f, Fx::Rampage | Fx::ForCame { .. } | Fx::RaiseSunk { .. } | Fx::Quiet { .. } | Fx::LastTurn
-        | Fx::Convoked { .. } | Fx::Gate | Fx::Brisk { .. } | Fx::Nab | Fx::Airbend | Fx::Chant | Fx::Guarded { .. } | Fx::Gild | Fx::Blitzed { .. } | Fx::Acres);
+        | Fx::Convoked { .. } | Fx::Gate | Fx::Brisk { .. } | Fx::Nab | Fx::Airbend | Fx::Chant | Fx::Guarded { .. } | Fx::Gild | Fx::Blitzed { .. } | Fx::Acres
+        | Fx::Lasts { .. } | Fx::NextCopies { .. } | Fx::AirbendOne { .. } | Fx::AllLive | Fx::CallOver | Fx::Unlock { .. });
 
+    // --- names2
+    r.mill_times > 0 || r.raw || r.sure_all || r.flashes || r.denies.is_some() || r.base_tough.is_some() || r.lattice || r.attack_toll > 0 || r.floor || r.typed || r.once_each || r.binds || r.vital || r.less_plot > 0 || r.copy_src.is_some() || r.room.is_some()
+        || r.bans.iter().any(|b| b.all) || r.offer.as_ref().is_some_and(|o| o.once) || r.permits.iter().any(|k| k.only_lands.is_some()) || ["Stormed", "OppGyTypes"].iter().any(|w| words.contains(w)) || r.trig.iter().any(|t| matches!(t.on, Ev::Opened | Ev::Smitten)) || r.equip.as_ref().is_some_and(|q| q.wards.is_some()) || r.act.iter().any(|a| a.unattach)
+    ||
     r.thaw != 0.0 || r.no_free_all || r.hand_less > 0 || !r.less_also.is_empty() || r.mill_more > 0 || r.bloom_twice || r.apes.is_some() || r.prot_all.is_some() || !r.dyes.is_empty() || r.keeps_many || r.twins_bonus.is_some()
         || r.besides.as_ref().is_some_and(|b| b.frail) || r.trig.iter().any(|t| matches!(t.on, Ev::Woke | Ev::Foils)) || words.contains("Came(") || r.counter_modes > 0 || !r.tints.is_empty() || r.wards_acts || r.stings.is_some() || r.commandeers || r.devours || r.marches.is_some() || r.blocks_more.is_some() || r.sheathed || r.trig.iter().any(|t| t.on == Ev::Puts) || r.echo_acts.is_some() || r.copies_acts || r.more_copies || r.foils.is_some() || r.less_hues.is_some() || r.defiles.is_some() || r.reddens.is_some() || r.guildpact || !r.hybrids.is_empty() || r.compleated || r.soulbond
         || r.other.as_ref().is_some_and(|k| k.blitz) || r.engines || r.tills.is_some() || r.equip_fast || ["Speed", "Equips", "ExileMv"].iter().any(|w| words.contains(w)) || words.replace("ManaSpent", "").contains("Spent") || r.mana_too || every(r).into_iter().any(own)
@@ -5605,6 +5704,8 @@ impl Db {
         for k in 0..db.cards.len() {
             // (an Incubator token has a token on its other side)
             if db.cards[k].token { continue }
+            // --- names2 (a Room is what its open doors say)
+            for n in db.cards[k].r.room.clone().into_iter().flatten() { if let Some(&b) = db.index.get(&n) { let c = &mut db.cards[b as usize]; (c.token, c.face) = (false, true) } }
             let mv = db.cards[k].mv;
             let mut of = vec![];
             faces(effects(&db.cards[k].r), &mut of);
@@ -5626,7 +5727,7 @@ impl Db {
         let names = RefCell::new(vec![]);
         let r = &self.cards[c as usize].r;
         let _ = check_names(&|n| { names.borrow_mut().push(n.to_string()); true }, "", effects(r));
-        names.into_inner().into_iter().chain(r.adventure_half.iter().map(|h| h.0.clone())).filter_map(|n| self.index.get(&n).copied()).collect()
+        names.into_inner().into_iter().chain(r.adventure_half.iter().map(|h| h.0.clone())).chain(r.room.iter().flatten().cloned()).filter_map(|n| self.index.get(&n).copied()).collect()
     }
     /// What the permanents that do nothing by themselves are worth in deck k: by how many of its cards they work with. The commander, always at hand, counts for eight.
     fn fed_by(&self, k: usize) -> Vec<f32> {
@@ -5893,7 +5994,7 @@ fn inner(fx: &Fx) -> Vec<&Vec<Fx>> {
         // --- staples
         Fx::Tax { fx, .. } | Fx::ToWeak { fx } | Fx::OnceMay { fx } | Fx::MaySac { then: fx, .. } => vec![fx],
         // --- named
-        Fx::TapOr { fx } | Fx::PayUpTo { fx, .. } | Fx::ForCame { fx, .. } | Fx::Repeat { fx } | Fx::Convoked { fx } => vec![fx],
+        Fx::TapOr { fx } | Fx::PayUpTo { fx, .. } | Fx::ForCame { fx, .. } | Fx::Repeat { fx } | Fx::Convoked { fx } | Fx::Active { fx } => vec![fx],
         Fx::Pawprints { of, .. } => of.iter().map(|m| &m.1).collect(),
         Fx::If { then, other, .. } | Fx::Trade { then, neither: other, .. } => vec![then, other],
         _ => vec![],
@@ -5922,6 +6023,8 @@ fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Re
             Fx::Dress { name, .. } | Fx::TurnToken { name } | Fx::Incubate { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             // --- lasting
             Fx::Rule { name, .. } | Fx::Grant { name, .. } | Fx::CastCopy { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
+            // --- names2
+            Fx::Unlock { name, .. } if !has(name) => return Err(format!("{card}: no '{name}'")),
             Fx::Emblem { name } if !has(name) => return Err(format!("{card}: no '{name}'")),
             Fx::Reborn { name } | Fx::Inkshield { name } | Fx::Sprout { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             _ => {}

@@ -58,6 +58,8 @@ impl Game {
         // --- blocks
         if self.any.limits && self.bf.iter().any(|a| a.attached == m.id && a.ctrl == q && !a.blank && self.def(a.card).r.vow) { return false }
         if (m.vowed | m.shy) >> q & 1 == 1 { return false }
+        // --- names2
+        if self.any.named && self.named.fought.contains(&(m.id, q)) { return false }
         m.kw & NOT_ITS_OWNER == 0 || q != m.owner || self.bf.iter().any(|w| w.ctrl == q && w.types & PLANESWALKER != 0)
     }
     /// Silent Arbiter.
@@ -120,7 +122,10 @@ impl Game {
     }
     /// Mana that each creature attacking q costs.
     pub(crate) fn attack_tax(&self, q: u8) -> i32 {
-        self.rare(ATTACK_TAX).filter(|m| m.ctrl == q).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(m, r)| r.attack_tax + r.attack_tax_by.as_ref().map_or(0, |n| self.num(n, &self.ctx(q, self.view(self.idx(m.id).unwrap()))))).sum()
+        // --- names2
+        let ruled: i32 = if self.any.lasting { self.rulings().iter().filter(|x| x.0 == q).map(|x| self.def(x.1).r.attack_tax).sum() } else { 0 };
+        let plain: i32 = self.rare(ATTACK_TAX).filter(|m| m.ctrl == q).map(|m| (m, &self.def(m.card).r)).filter(|(m, r)| !(r.attack_tax_untapped && m.tapped)).map(|(m, r)| r.attack_tax + r.attack_tax_by.as_ref().map_or(0, |n| self.num(n, &self.ctx(q, self.view(self.idx(m.id).unwrap()))))).sum();
+        ruled + plain
     }
     /// The ways to attack when only one creature may, each creature with each player.
     pub(crate) fn single_attacks(&self) -> Vec<Vec<(u32, u8)>> {

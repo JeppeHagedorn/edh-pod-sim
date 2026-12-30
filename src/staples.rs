@@ -48,6 +48,8 @@ impl Game {
         self.forbidden.iter().any(|&(q, f)| q != p && fits(f, q))
             // --- named
             || from.is_some() && self.named.barred.iter().any(|&q| q != p)
+            // --- names2 (a rule for a while; one that binds everybody)
+            || self.any.named && self.any.lasting && self.rulings().iter().any(|x| self.def(x.1).r.bans.iter().any(|b| (b.all || x.0 != p) && fits(&b.f, x.0)))
             || self.rare(BANS).any(|m| m.ctrl != p && self.def(m.card).r.bans.iter().any(|b| (!b.mine || self.active == m.ctrl) && (!b.far || from.is_some()) && fits(&b.f, m.ctrl) && self.holds_for(m, &b.cond)))
     }
     /// Is there somebody whose permanent counters what p casts for nothing?
@@ -649,6 +651,8 @@ impl Game {
     // ---- life
     /// q loses n life: by damage, as a price or by an effect.
     pub(crate) fn lose_life(&mut self, q: u8, n: i32) {
+        // --- names2
+        if self.named.no_loss && n > 0 { return }
         // --- named
         if self.any.named && n > 0 { self.rev_up(q) }
         if !self.any.bleeds || n <= 0 { self.pl[q as usize].life -= n; return }
@@ -897,6 +901,8 @@ impl Game {
     pub(super) fn pour(&self, p: u8, i: usize, mask: &mut u8, n: &mut i32, same: &mut bool, each: bool, due: Due, other: &mut Option<Other>, adds: &mut [u8; 8]) {
         let m = &self.bf[i];
         if self.tides > 0 && m.types & LAND != 0 && m.subs & self.db.island != 0 { adds[1] += self.tides.min(100) as u8 }
+        // --- names2
+        if self.named.mucks > 0 && m.types & LAND != 0 && m.subs & self.db.swamp != 0 { adds[2] += self.named.mucks.min(100) as u8 }
         // --- events (what multiplies it comes first: the rest is more mana, not more of this)
         for a in self.bf.iter().filter(|a| self.any.events && a.ctrl == p && !a.blank) {
             let Some((f, t)) = self.def(a.card).r.tap_times.as_ref().filter(|x| self.fits_at(&x.0, i, p, a.id)) else { continue };
@@ -927,7 +933,7 @@ impl Game {
         }
     }
     /// Does p get more mana for tapping something?
-    pub(super) fn poured(&self, p: u8) -> bool { self.tides > 0 || self.bf.iter().any(|m| m.ctrl == p && !m.blank && { let r = &self.def(m.card).r; r.tap_more.is_some() || r.tap_times.is_some() }) || self.any.events && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.tap_all.is_some()) }
+    pub(super) fn poured(&self, p: u8) -> bool { self.tides > 0 || self.named.mucks > 0 || self.bf.iter().any(|m| m.ctrl == p && !m.blank && { let r = &self.def(m.card).r; r.tap_more.is_some() || r.tap_times.is_some() }) || self.any.events && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.tap_all.is_some()) }
     /// How much more mana the permanent at i makes every turn because of that.
     pub(crate) fn pours_at(&self, i: usize) -> i32 {
         let p = self.bf[i].ctrl;
@@ -1174,7 +1180,7 @@ pub(crate) struct Way {
     pub(super) rule: Option<&'static Permit>,
 }
 /// An effect allows it for this turn, at its usual cost.
-static OPEN: Permit = Permit { top: false, lands: false, f: None, life: false, exile: 0, land: false, sac: None, each: false, once: false, mine: false, tossed: false, cond: None, shut: false };
+static OPEN: Permit = Permit { top: false, lands: false, f: None, life: false, exile: 0, land: false, sac: None, each: false, once: false, mine: false, tossed: false, cond: None, shut: false, only_lands: None };
 static WIN: Fx = Fx::WinGame;
 /// So many cards have to stay in the library for whoever mills or lays cards aside without need.
 const RESERVE: usize = 15;
@@ -1261,7 +1267,7 @@ impl Game {
     pub(crate) fn land_way(&self, p: u8, card: CardId, f: From) -> Option<Way> {
         let top = f == From::Top;
         if top && self.old_top(p, card) { return Some(Way { by: 0, rule: None }) }
-        self.permits(p, top).filter(|(m, r)| r.lands && !(r.each && m.zoned.spent & LAND != 0)).min_by_key(|x| x.1.each as u8 + 2 * x.1.once as u8).map(|(m, r)| Way { by: m.id, rule: Some(r) })
+        self.permits(p, top).filter(|(m, r)| r.lands && r.only_lands.as_ref().is_none_or(|g| self.fits(g, &self.card_view(card, p), p, m.id)) && !(r.each && m.zoned.spent & LAND != 0)).min_by_key(|x| x.1.each as u8 + 2 * x.1.once as u8).map(|(m, r)| Way { by: m.id, rule: Some(r) })
     }
     pub(super) fn land_used(&mut self, p: u8, f: From) {
         let Some(w) = self.from_card(p, f).and_then(|c| self.land_way(p, c, f)) else { return };
@@ -2771,7 +2777,7 @@ impl Game {
         if d.types & LAND != 0 || d.cost.x > 0 || !(d.r.sac_cost.is_none() && d.r.spree.is_empty() && d.r.pick_one.is_empty() && d.r.or_modes.is_empty() && !d.r.sac_x && d.r.blight_cost == 0) { return None }
         if let From::Exile(i) = f { if self.pl[p as usize].exile.get(i).is_none_or(|e| e.free || e.by >= GLEANED) { return None } }
         let v = self.view_from(card, p, f);
-        let (o, giver) = self.rare(OFFERS).filter(|m| m.ctrl == p).find_map(|m| { let o = self.def(m.card).r.offer.as_ref()?; (matches!(f, From::Hand(_)) || !o.hand).then_some(())?; self.fits(&o.f, &v, p, m.id).then_some((o, m.card)) })?;
+        let (o, giver) = self.rare(OFFERS).filter(|m| m.ctrl == p).find_map(|m| { let o = self.def(m.card).r.offer.as_ref()?; ((matches!(f, From::Hand(_)) || !o.hand) && self.offer_open(p, o, m.id, f)).then_some(())?; self.fits(&o.f, &v, p, m.id).then_some((o, m.card)) })?;
         // (from the graveyard or the library only where that has no other price of its own)
         let was = self.via.get();
         if self.any.zones && matches!(f, From::Gy(_) | From::Top) {
@@ -2982,6 +2988,8 @@ impl Game {
         if !instant && self.active == p && self.casts_abroad(p) { v.retain(|&a| !spell(a).is_some_and(quick)) }
         // evoked only for what entering or dying does: a body is worth more than one attack
         v.retain(|&a| !matches!(a, Action::Cast(f, OFFERED) if self.from_card(p, f).is_some_and(|c| self.offer_for(p, c, f).is_some_and(|o| self.def(o.0).r.offer.as_ref().is_some_and(|x| !x.blitz))
+            // --- names2 (a spell for nothing isn't evoked)
+            && self.offer_for(p, c, f).is_some_and(|o| !self.def(o.0).loans.is_empty())
             && !self.def(c).r.trig.iter().any(|t| matches!(t.on, Ev::EnterSelf | Ev::DieSelf | Ev::GraveSelf | Ev::CastSelf)))));
         // a Ninja in the command zone waits for the attack, and its mana with it, if somebody can't block an attacker
         if !instant && self.active == p && self.phase == Phase::Main1 {

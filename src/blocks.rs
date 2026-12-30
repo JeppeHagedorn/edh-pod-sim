@@ -131,7 +131,7 @@ impl Game {
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
             Num::Done => self.done,
             // --- named
-            Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
+            Num::Stormed | Num::OppGyTypes | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
             Num::Converge => self.hues,
             Num::LifeGained => self.pl[me].gained,
             Num::Experience => self.pl[me].experience,
@@ -276,6 +276,8 @@ impl Game {
                         if t.on != ev || !(own || self.fits(&t.f, &it, ctrl, id)) { continue }
                         let c = Ctx { it, that, n, ..self.ctx(ctrl, src) };
                         if t.cond.as_ref().is_some_and(|x| !self.cond(x, &c)) { continue }
+                        // --- names2
+                        if t.once { if self.named.lent_once.contains(&(id, card, k as u8)) { continue } self.named.lent_once.push((id, card, k as u8)) }
                         for _ in 0..1 + self.again_by(ev, &it, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it, that, n, x: 0 }) }
                     }
                 }

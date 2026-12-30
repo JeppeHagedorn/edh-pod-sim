@@ -103,6 +103,7 @@ impl Game {
     /// Has permanent i protection from this source?
     pub(super) fn safe_from(&self, i: usize, src: &View) -> bool {
         let m = &self.bf[i];
+        self.warded_off(m, src) ||
         !m.blank && self.def(m.card).r.prot_from.as_ref().is_some_and(|f| self.fits(f, src, m.ctrl, m.id))
     }
     /// a has protection from b: b can't block it.

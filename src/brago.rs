@@ -634,7 +634,7 @@ impl Game {
     fn trigger_copier(&self, p: u8) -> Option<(u32, usize)> {
         self.bf.iter().filter(|m| m.ctrl == p && !m.tapped && !m.blank && m.detained.is_none()).find_map(|m| {
             let (k, a) = self.def(m.card).r.act.iter().enumerate().find(|(_, a)| matches!(a.fx.first(), Some(Fx::CopyTrigger)))?;
-            (m.charge >= a.charge).then_some((m.id, k))
+            (m.charge >= a.charge && self.copies_it(m)).then_some((m.id, k))
         })
     }
     fn can_copy(&self, p: u8) -> Option<(u32, usize)> {
@@ -655,6 +655,8 @@ impl Game {
     /// p's trigger is about to resolve: copy it?
     pub(super) fn copy_trigger_window(&mut self, q: &Pending, fxs: &'static [Fx]) {
         let p = q.ctrl;
+        // --- names2
+        self.named.about = Some(q.src);
         if self.copying || self.split_second() || self.trigger_copier(p).is_none() || self.can_copy(p).is_none() { return }
         if let Some((f, under_you)) = Self::mass_flicker(fxs) {
             // the person starts the loop, then it runs by itself

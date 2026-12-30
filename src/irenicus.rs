@@ -25,7 +25,9 @@ impl Game {
     // ---- rules
     /// An opponent of p has something that says "your opponents can't lose the game".
     pub fn unlosing(&self, p: u8) -> bool {
-        self.any.gifts && self.bf.iter().any(|m| m.ctrl != p && !m.blank && self.def(m.card).r.mercy)
+        self.any.gifts && (self.bf.iter().any(|m| m.ctrl != p && !m.blank && self.def(m.card).r.mercy)
+            // --- names2
+            || self.any.lasting && self.rulings().iter().any(|x| x.0 != p && self.def(x.1).r.mercy))
     }
     /// It was given to its controller for good, or wears something that says so.
     pub(crate) fn bound(&self, i: usize) -> bool {

@@ -53,6 +53,8 @@ impl Game {
         // --- staples (it was the next one)
         (self.pl[p as usize].sure_next, self.pl[p as usize].tinker) = (false, false);
         self.emit_n(Ev::Cast, v, p, x);
+        // --- names2
+        if !self.named.echoes.is_empty() { self.echoed(p, v.card, x) }
         self.pl[p as usize].cast_peak = self.pl[p as usize].cast_peak.max(v.mv);
         if self.any.loans { self.lent_as_cast(v, p, x) }
         if self.def(v.card).trig_mask & 1 << Ev::CastSelf as u32 != 0 { self.cast_self(v, p, x) }

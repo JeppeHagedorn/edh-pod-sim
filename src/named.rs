@@ -43,6 +43,27 @@ pub(crate) struct State {
     /// the spell that was just taken off the stack belongs to who took it / (a trial) what an ability has aimed at
     pub(super) seized: bool,
     pub(super) aims: Option<Vec<u32>>,
+    // --- names2
+    /// keywords for a while: the permanent, which, whose turn ends it, how, the turn it was made in
+    pub(super) lent: Vec<(u32, u64, u8, Till, u32, u32)>,
+    /// (worked out by `refresh`) everything is colorless
+    pub(super) drab: bool,
+    /// what has attacked whom this turn (`once_each`) / who has had a free spell from what this turn / the copies promised for the next instant or sorcery
+    pub(super) fought: Vec<(u32, u8)>,
+    pub(super) offered: Vec<u32>,
+    pub(super) echoes: Vec<(u8, i32)>,
+    pub(super) mucks: i32,
+    /// the combat damage that is being dealt to players: by whom, to whom, how much
+    pub(super) volley: Vec<(View, u8, i32)>,
+    /// lent triggers that happen only once each turn: whose, which
+    pub(super) lent_once: Vec<(u32, CardId, u8)>,
+    /// the source of the trigger that may be copied now
+    pub(super) about: Option<View>,
+    /// nobody loses life this turn
+    pub(super) no_loss: bool,
+    /// what an Equipment that `binds` is attached to / commanders that go home at the next end step
+    pub(super) bound: Vec<(u32, u32, u8, CardId)>,
+    pub(super) called: Vec<u32>,
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;
@@ -52,6 +73,8 @@ pub const STASHED: u32 = 1 << 24;
 const HOARD: u32 = 1 << 25;
 pub(super) fn hoarded_by(by: u32) -> Option<u32> { (by & !(HOARD - 1) == HOARD).then_some(by & (HOARD - 1)) }
 impl State {
+    // --- names2
+    pub(super) fn lattice_dyes(&mut self) { for d in &mut self.dyes { *d |= 1 } }
     pub(super) fn last_begins(&mut self, p: u8) { if let Some(x) = self.last.iter_mut().rev().find(|x| x.0 == p && !x.1) { x.1 = true } }
     pub(super) fn last_skipped(&mut self, p: u8) { if let Some(k) = self.last.iter().rposition(|x| x.0 == p && !x.1) { self.last.remove(k); } }
 }
@@ -63,7 +86,8 @@ impl Game {
     // ---- what is looked for
     /// For the pilot: what these rules are worth to p (ice that is gone from Dark Depths).
     pub(crate) fn named_value(&self, p: u8) -> f32 {
-        self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| { let r = &self.def(m.card).r; if r.thaw == 0.0 { 0.0 } else { let n = match &r.charges { Some(Num::Lit(n)) => *n, _ => 0 }; r.thaw * (n - m.charge).clamp(0, n) as f32 } }).sum()
+        let more = self.echo_value(p);
+        more + self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| { let r = &self.def(m.card).r; if r.thaw == 0.0 { 0.0 } else { let n = match &r.charges { Some(Num::Lit(n)) => *n, _ => 0 }; r.thaw * (n - m.charge).clamp(0, n) as f32 } }).sum::<f32>()
     }
     /// The condition of a rule of this permanent holds, or it has none.
     pub(super) fn holds_for(&self, m: &Perm, k: &Option<Cond>) -> bool {
@@ -71,6 +95,7 @@ impl Game {
     }
     /// A turn of p's begins.
     pub(super) fn named_turn(&mut self, p: u8) {
+        self.names2_turn(p);
         self.named.log.clear();
         self.named.furies.retain(|&q| q != p);
         for m in &mut self.bf { if m.quiet { (m.quiet, m.stilled) = (false, false) } (m.past, m.brisk, m.foiled) = (0, false, false) }
@@ -79,6 +104,7 @@ impl Game {
     }
     /// A turn of p's ends: what was taken until the end of it goes back.
     pub(super) fn named_ends(&mut self, p: u8) {
+        self.names2_ends(p);
         let turn = self.turn;
         let (over, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.named.nabbed).into_iter().partition(|x| x.1 == p && x.2 < turn);
         self.named.nabbed = rest;
@@ -158,6 +184,8 @@ impl Game {
                 }
             }
         }
+        // --- names2
+        self.refresh_names2();
     }
     /// What this costs somebody who may spend mana as though it were mana of any colour ({C} stays what it is).
     pub(super) fn dyed(&self, p: u8, cost: &Cost, spell: Option<&View>) -> Option<Cost> {
@@ -177,6 +205,9 @@ impl Game {
         self.bf.iter().filter(|m| m.ctrl != p && !m.blank).map(|m| self.def(m.card).r.hand_less.max(0) as usize).sum()
     }
     pub(super) fn mills_more(&self, p: u8) -> i32 { self.bf.iter().filter(|m| m.ctrl != p && !m.blank).map(|m| self.def(m.card).r.mill_more).sum() }
+    // --- names2
+    /// ... and so many times as many.
+    pub(super) fn mills_times(&self, p: u8) -> i32 { self.bf.iter().filter(|m| m.ctrl != p && !m.blank).map(|m| self.def(m.card).r.mill_times).filter(|&n| n > 1).fold(1, |a, n| (a * n).min(1000)) }
     /// A spell of p's was countered by something of `by`'s.
     pub(super) fn foiled(&mut self, by: u8, p: u8) {
         if by == p { return }
@@ -238,6 +269,9 @@ impl Game {
     }
     pub(super) fn named_num(&self, n: &Num, c: &Ctx) -> i32 {
         match n {
+            // --- names2
+            Num::Stormed => { let end = self.past.iter().rposition(|(e, v)| *e == Ev::Cast && v.card == c.it.card && v.ctrl == c.it.ctrl).unwrap_or(self.past.len()); self.past[..end].iter().filter(|(e, _)| *e == Ev::Cast).count() as i32 }
+            Num::OppGyTypes => self.opps(c.ctrl).into_iter().flat_map(|q| self.pl[q as usize].gy.iter()).fold(0u8, |a, &k| a | self.def(k).types & !BASIC).count_ones() as i32,
             Num::Came(ev, power, f) => { let v = self.together(*ev, f, c); if *power { v.iter().map(|v| v.p).sum::<i32>().max(0) } else { v.len() as i32 } }
             Num::BeforePast(f) => {
                 let casts: Vec<&View> = self.past.iter().filter(|(e, v)| *e == Ev::Cast && v.ctrl == c.ctrl).map(|x| &x.1).collect();
@@ -798,6 +832,14 @@ impl Game {
                         if a.2 > best.0 { best = (a.2, vec![g.bf[a.0].id]) }
                         if most > 1 { for b in &all[k + 1..] { if a.1 + b.1 <= n && a.2 + b.2 > best.0 { best = (a.2 + b.2, vec![g.bf[a.0].id, g.bf[b.0].id]) } } }
                     }
+                    // --- names2 (more than two: the most for each point first)
+                    if most > 2 {
+                        let mut v: Vec<&(usize, i32, f32)> = all.iter().filter(|a| a.1 <= n).collect();
+                        v.sort_by(|a, b| (b.2 / b.1 as f32).total_cmp(&(a.2 / a.1 as f32)).then(a.0.cmp(&b.0)));
+                        let (mut sum, mut left, mut of) = (0.0, n, vec![]);
+                        for a in v { if a.1 <= left && of.len() < most { left -= a.1; sum += a.2; of.push(g.bf[a.0].id) } }
+                        if sum > best.0 { best.1 = of }
+                    }
                     best.1
                 };
                 let ids = self.choose_perms(me, "Damage to which targets?", about, |g| ok(g).into_iter().map(|i| g.bf[i].id).collect(), 0, most.min(n as usize), hint);
@@ -809,7 +851,8 @@ impl Game {
                     let d = if rest == 0 { left } else {
                         let of: Vec<i32> = (1..=left - rest).collect();
                         let want = need(self, i).min(left - rest);
-                        self.choose_number(me, "How much damage to the first of them?", about, &of, |_| (want - 1).max(0) as usize) as i32 + if self.is_human(me) { 0 } else { 0 }
+                        let j = self.choose_number(me, "How much damage to the first of them?", about, &of, |_| (want - 1).max(0) as usize);
+                        of.get(j).copied().unwrap_or(1)
                     };
                     plan.push((id, d));
                     left -= d;
@@ -920,7 +963,7 @@ impl Game {
         let by: Vec<(u32, Option<Cost>, Option<u8>)> = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| {
             let r = &self.def(m.card).r;
             if let Some((f, k)) = &r.echo_acts { return self.fits(f, &v, p, m.id).then_some((m.id, *k, None)) }
-            if !r.copies_acts || m.id == v.id { return None }
+            if !r.copies_acts || m.id == v.id || r.copy_src.as_ref().is_some_and(|f| !self.fits(f, &v, p, m.id)) { return None }
             r.act.iter().position(|a| matches!(a.fx.first(), Some(Fx::CopyTrigger))).map(|k| (m.id, None, Some(k as u8)))
         }).collect();
         for (id, cost, act) in by {

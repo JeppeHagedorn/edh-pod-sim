@@ -230,7 +230,7 @@ impl Game {
                 say!(self, "    {n} card{} to the graveyard", if n == 1 { "" } else { "s" });
                 for q in self.opps(me) { self.dmg_player(q, n, &c.src, false) }
             }
-            Fx::Sift { n } => {
+            Fx::Sift { n, now } => {
                 let mut top = vec![];
                 for _ in 0..*n { if let Some(k) = self.pop_top(me) { top.push(k) } }
                 if top.is_empty() { return }
@@ -239,7 +239,7 @@ impl Game {
                 say!(self, "    exiles {} (playable)", self.def(card).name);
                 self.pl[me as usize].gone.extend(top);
                 let n = self.pl.len() as u8;
-                let until = self.turn + 1 + (1..n).map(|k| (self.active + k) % n).take_while(|&q| q != me).filter(|&q| self.pl[q as usize].alive).count() as u32;
+                let until = if *now { self.turn } else { self.turn + 1 } + if *now { 0 } else { 1 } * (1..n).map(|k| (self.active + k) % n).take_while(|&q| q != me).filter(|&q| self.pl[q as usize].alive).count() as u32;
                 self.pl[me as usize].exile.push(Playable { card, until, burn: 0, free: false, owner: me, any: false, by: 0 });
             }
             Fx::Bane => {
