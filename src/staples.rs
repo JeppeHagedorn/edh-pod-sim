@@ -1215,7 +1215,7 @@ impl Game {
             if !self.fits(g, &v, p, m.id) && !(more > 0 && !r.life && self.fits(g, &View { mv: v.mv + more, ..v }, p, m.id)) { continue }
             if r.each && d.types & PERMANENT & !LAND & !m.zoned.spent == 0 { continue }
             // (another cost than the mana cost: no other one besides)
-            if (r.life || r.exile > 0) && other || r.life && (q.life < d.mv || d.mv > 0 && (q.fixed.is_some() || q.aegis.is_some())) { continue }
+            if (r.life || r.exile > 0) && other || r.life && (q.life < d.mv || d.mv > 0 && (q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss)) { continue }
             if r.exile > 0 && q.gy.len() as i32 <= r.exile || r.land && (q.hand.len() as i32 <= d.r.discard_cost || !q.hand.iter().any(|&h| self.def(h).types & LAND != 0)) { continue }
             // --- named
             if r.sac.as_ref().is_some_and(|f| self.many(p, f, m.id).is_empty()) { continue }
@@ -2746,7 +2746,7 @@ impl Game {
     pub(super) fn plan_pips(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32, best: bool) -> Option<Paid> {
         if let Some(r) = self.plan_mana(p, cost, spell, skip, best) { return Some(r) }
         let q = &self.pl[p as usize];
-        if q.fixed.is_some() || q.aegis.is_some() { return None }
+        if q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss { return None }
         let hybrid = if cost.h.0 & 4 != 0 { cost.h.1 } else { 0 };
         for l in 1..=cost.c[2] + hybrid {
             if q.life <= 2 * l as i32 { break }

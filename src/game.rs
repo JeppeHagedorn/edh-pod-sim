@@ -1816,7 +1816,7 @@ impl Game {
             // --- sephiroth
             Num::Raiders => self.pl[c.ctrl as usize].raiders,
             // --- blocks
-            Num::Stormed | Num::OppGyTypes | Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::CommanderMvHere | Num::Done | Num::Converge | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.num_blocks(n, c),
+            Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::CommanderMvHere | Num::Done | Num::Converge | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.num_blocks(n, c),
             Num::Level | Num::Ticks | Num::Golds | Num::ThatHand | Num::Attacked => self.num_bloom(n, c),
             // --- axonil
             Num::Scorched => (0..self.pl.len()).filter(|&q| q != c.ctrl as usize).map(|q| self.pl[q].scorched).sum(),
@@ -4570,7 +4570,8 @@ impl Game {
         // --- axonil
         if self.any.burn && !self.hitting { self.burnt(src, n, None) }
         // --- sets
-        if self.any.sets { let m = &self.bf[i]; self.excess += (n - if m.types & PLANESWALKER != 0 { m.charge.max(0) } else if m.deathtouched { 0 } else { (m.t - m.dmg).clamp(0, if src.kw & DEATHTOUCH != 0 { 1 } else { i32::MAX }) }).max(0) }
+        // --- names2 (`Num::OppExcess`: by whose creature it was)
+        if self.any.sets { let m = &self.bf[i]; let was = self.excess; self.excess += (n - if m.types & PLANESWALKER != 0 { m.charge.max(0) } else if m.deathtouched { 0 } else { (m.t - m.dmg).clamp(0, if src.kw & DEATHTOUCH != 0 { 1 } else { i32::MAX }) }).max(0); let q = self.bf[i].ctrl as usize & 7; self.named.over[q] += self.excess - was }
         // --- staples
         if self.any.watches && n == 1 { self.pinged(src, Some(i), self.bf[i].ctrl) }
         // --- events

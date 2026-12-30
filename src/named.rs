@@ -53,6 +53,8 @@ pub(crate) struct State {
     pub(super) offered: Vec<u32>,
     pub(super) echoes: Vec<(u8, i32)>,
     pub(super) mucks: i32,
+    /// what the creatures of each player have been dealt beyond lethal damage since the last `Track` of that
+    pub(super) over: [i32; 8],
     /// who casts from the graveyard this turn, while what would go there is exiled (Forgotten Cellar)
     pub(super) cellar: Vec<u8>,
     /// the combat damage that is being dealt to players: by whom, to whom, how much
@@ -273,6 +275,7 @@ impl Game {
         match n {
             // --- names2
             Num::Stormed => { let end = self.past.iter().rposition(|(e, v)| *e == Ev::Cast && v.card == c.it.card && v.ctrl == c.it.ctrl).unwrap_or(self.past.len()); self.past[..end].iter().filter(|(e, _)| *e == Ev::Cast).count() as i32 }
+            Num::OppExcess => self.opps(c.ctrl).into_iter().map(|q| self.named.over[q as usize & 7]).sum(),
             Num::OppGyTypes => self.opps(c.ctrl).into_iter().flat_map(|q| self.pl[q as usize].gy.iter()).fold(0u8, |a, &k| a | self.def(k).types & !BASIC).count_ones() as i32,
             Num::Came(ev, power, f) => { let v = self.together(*ev, f, c); if *power { v.iter().map(|v| v.p).sum::<i32>().max(0) } else { v.len() as i32 } }
             Num::BeforePast(f) => {
@@ -1137,7 +1140,7 @@ impl Game {
         if of.is_empty() { return None }
         if let Some(r) = self.plan_mana(p, cost, spell, skip, best) { return Some(Some(r)) }
         let q = &self.pl[p as usize];
-        if q.fixed.is_some() || q.aegis.is_some() { return Some(None) }
+        if q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss { return Some(None) }
         let mut k = *cost;
         for (n, c) in of.into_iter().enumerate() {
             let l = 2 * (n as i32 + 1);

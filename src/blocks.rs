@@ -131,7 +131,7 @@ impl Game {
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
             Num::Done => self.done,
             // --- named
-            Num::Stormed | Num::OppGyTypes | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
+            Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
             Num::Converge => self.hues,
             Num::LifeGained => self.pl[me].gained,
             Num::Experience => self.pl[me].experience,

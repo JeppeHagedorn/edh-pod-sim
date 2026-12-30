@@ -147,7 +147,7 @@ impl Game {
         let me = c.ctrl;
         match fx {
             Fx::Track { to: Way::Excess, fx } => {
-                self.excess = 0;
+                (self.excess, self.named.over) = (0, [0; 8]);
                 self.run(fx, c);
             }
             Fx::Track { to, fx } => {

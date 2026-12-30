@@ -1022,6 +1022,15 @@ fn wrathful_dragon_and_the_agni_kai() {
     t.0.act(0, Action::Cast(f, 0));
     t.0.settle();
     assert!(t.0.idx(e).is_none() && t.0.can_pay(0, &cost("{R}{R}{R}{R}"), None, 0) && !t.0.can_pay(0, &cost("{5}"), None, 0), "{}", log(&t));
+    // what one's own creature is dealt beyond its toughness brings nothing
+    let mut t = start();
+    on(&mut t, 0, "Llanowar Elves");
+    on(&mut t, 1, "Conduit of Ruin");
+    let f = hold(&mut t, 0, "The Last Agni Kai");
+    t.0.pl[0].pool = [0, 0, 0, 2, 0, 0];
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    assert!(!t.0.can_pay(0, &cost("{1}"), None, 0), "{:?} {}", t.0.pl[0].pool, log(&t));
 }
 #[test]
 fn weaver_of_harmony() {

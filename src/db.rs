@@ -813,6 +813,8 @@ pub enum Num {
     /// spells that anybody cast before this one this turn / card types among cards in opponents' graveyards
     Stormed,
     OppGyTypes,
+    /// excess damage dealt to creatures of opponents (`Fx::Track`)
+    OppExcess,
     // --- end
 }
 impl Default for Num {
@@ -962,7 +964,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- xyris and ivy
         "auras_on" => Num::AurasOn, "gear_on" => Num::GearOn, "bearer.counters" => Num::BearerCounters,
         // --- staples
-        "tempted" => Num::Tempted, "spent" => Num::Spent, "speed" => Num::Speed, "equips" => Num::Equips, "exile_mv" => Num::ExileMv, "stormed" => Num::Stormed, "oppgytypes" => Num::OppGyTypes,
+        "tempted" => Num::Tempted, "spent" => Num::Spent, "speed" => Num::Speed, "equips" => Num::Equips, "exile_mv" => Num::ExileMv, "stormed" => Num::Stormed, "oppgytypes" => Num::OppGyTypes, "oppexcess" => Num::OppExcess,
         "my_turns" => Num::MyTurns, "opp_casts" => Num::OppCasts,
         "devotion_white" => Num::Devotion("W".into()), "devotion_green" => Num::Devotion("G".into()), "opp_lost" => Num::OppLost, "most_lost" => Num::MostLost, "rock_mana" => Num::RockMana, "devotion_u" => Num::Devotion("U".into()),
         // --- end
@@ -5306,7 +5308,7 @@ fn named(c: &Card) -> bool {
 
     // --- names2
     r.mill_times > 0 || r.raw || r.sure_all || r.flashes || r.denies.is_some() || r.base_tough.is_some() || r.lattice || r.attack_toll > 0 || r.floor || r.typed || r.once_each || r.binds || r.vital || r.less_plot > 0 || r.copy_src.is_some() || r.room.is_some()
-        || r.bans.iter().any(|b| b.all) || r.offer.as_ref().is_some_and(|o| o.once) || r.permits.iter().any(|k| k.only_lands.is_some()) || ["Stormed", "OppGyTypes"].iter().any(|w| words.contains(w)) || r.trig.iter().any(|t| matches!(t.on, Ev::Opened | Ev::Smitten)) || r.equip.as_ref().is_some_and(|q| q.wards.is_some()) || r.act.iter().any(|a| a.unattach)
+        || r.bans.iter().any(|b| b.all) || r.offer.as_ref().is_some_and(|o| o.once) || r.permits.iter().any(|k| k.only_lands.is_some()) || ["Stormed", "OppGyTypes", "OppExcess"].iter().any(|w| words.contains(w)) || r.trig.iter().any(|t| matches!(t.on, Ev::Opened | Ev::Smitten)) || r.equip.as_ref().is_some_and(|q| q.wards.is_some()) || r.act.iter().any(|a| a.unattach)
     ||
     r.thaw != 0.0 || r.no_free_all || r.hand_less > 0 || !r.less_also.is_empty() || r.mill_more > 0 || r.bloom_twice || r.apes.is_some() || r.prot_all.is_some() || !r.dyes.is_empty() || r.keeps_many || r.twins_bonus.is_some()
         || r.besides.as_ref().is_some_and(|b| b.frail) || r.trig.iter().any(|t| matches!(t.on, Ev::Woke | Ev::Foils)) || words.contains("Came(") || r.counter_modes > 0 || !r.tints.is_empty() || r.wards_acts || r.stings.is_some() || r.commandeers || r.devours || r.marches.is_some() || r.blocks_more.is_some() || r.sheathed || r.trig.iter().any(|t| t.on == Ev::Puts) || r.echo_acts.is_some() || r.copies_acts || r.more_copies || r.foils.is_some() || r.less_hues.is_some() || r.defiles.is_some() || r.reddens.is_some() || r.guildpact || !r.hybrids.is_empty() || r.compleated || r.soulbond
@@ -5677,7 +5679,7 @@ impl Db {
             open.dedup();
             let mut done = open.clone();
             while let Some(c) = open.pop() {
-                for h in db.named(c) { if !done.contains(&h) { done.push(h); open.push(h); let x = &db.cards[h as usize]; let own = Any::of(x); if x.token && (leaders(x) || own.events || own.blows || own.states || own.lasting || x.kinds.is_empty() && Any::of(&db.cards[c as usize]).lasting) { any |= own } } }
+                for h in db.named(c) { if !done.contains(&h) { done.push(h); open.push(h); let x = &db.cards[h as usize]; let own = Any::of(x); if x.token && (leaders(x) || named(x) || own.events || own.blows || own.states || own.lasting || x.kinds.is_empty() && Any::of(&db.cards[c as usize]).lasting) { any |= own } } }
             }
             db.decks[k].any = any;
             // --- staples
@@ -5686,7 +5688,8 @@ impl Db {
         // (a spell among the tokens is the other half of some deck's card, which may not be loaded)
         for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1 && x.0.types & PERMANENT != 0) {
             // --- staples (whoever makes such a token has the card with these rules in the deck: Fanatic of Rhonas)
-            if c.token && leaders(c) { continue }
+            // --- names2 (what is behind the doors of a Room is that card's business)
+            if c.token && (leaders(c) || named(c)) { continue }
             db.any |= Any { staples: false, arms: false, ..Any::of(c) }
         }
         let known: Vec<String> = map.cards.keys().chain(tokens.keys()).cloned().collect();
