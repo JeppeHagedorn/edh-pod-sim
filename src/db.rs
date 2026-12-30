@@ -136,6 +136,12 @@ fn an_army<'d, D: serde::Deserializer<'d>>(d: D) -> Result<String, D::Error> {
     sub_bit("Army");
     <String as serde::Deserialize>::deserialize(d)
 }
+/// (a type that something enters as has a bit)
+fn as_type<'d, D: serde::Deserializer<'d>>(d: D) -> Result<Option<(Filter, String)>, D::Error> {
+    let x = <Option<(Filter, String)> as serde::Deserialize>::deserialize(d)?;
+    if let Some(x) = &x { sub_bit(&x.1); }
+    Ok(x)
+}
 /// The cards mapped by hand: common.json and one file per deck.
 pub fn maps_of(root: &str) -> Result<Vec<(String, String)>, String> {
     let dir = std::fs::read_dir(format!("{root}/data/cards")).map_err(|e| format!("data/cards: {e}"))?;
@@ -4962,6 +4968,7 @@ pub struct Rules {
     /// these spells have flash while that holds
     pub give_flash_if: Option<(Filter, Cond)>,
     /// matching permanents enter as this creature type as well
+    #[serde(deserialize_with = "as_type")]
     pub enter_sub: Option<(Filter, String)>,
     /// what is cast from the graveyard with its leave has this entry's abilities
     pub lets_with: Option<String>,
@@ -5541,7 +5548,7 @@ impl Any {
         let wear = c.r.prot_all.is_some() || c.r.equip.as_ref().is_some_and(|e| e.guards != 0 || e.alien || e.prot_choice || e.umbra || e.pariah || e.fresh_kw.0 != 0 || e.gild || e.artifact || e.land || e.ward.is_some() || e.needs_aura || e.tough_if_vigilant || e.yours || e.harm)
             || c.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::TakesDamage))) || c.r.spell.iter().any(|f| matches!(f, Fx::Shelter { .. }));
         Any {
-            rare: rare(&c.r), rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })),
+            rare: rare(&c.r), rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })) || c.r.trig.iter().any(|t| matches!(t.cond, Some(Cond::HitWith(_)))),
             law: c.r.laws.0 != 0, wear, voltron: c.r.voltron, toxic: c.r.toxic > 0,
             limits: c.walls_off || c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || c.r.crawl_if.is_some() || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
             combat_times: c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))),
@@ -5549,7 +5556,7 @@ impl Any {
             land_mana: c.r.keeper || c.r.land_mana > 0,
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some(),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
-            alena: c.r.tap_bonus.is_some() || c.r.opp_double || c.r.shields > 0 || c.shielding || c.r.strike_bonus || c.r.ram || c.r.vigor || c.r.foe || c.kw & LURES != 0
+            alena: c.r.tap_bonus.is_some() || c.r.opp_double || c.r.shields > 0 || c.shielding || c.r.strike_bonus || c.r.ram || c.r.vigor || c.r.foe || c.kw & LURES != 0 || every(&c.r).into_iter().any(|f| matches!(f, Fx::Pump { kw, .. } if kw.0 & LURES != 0))
                 || c.r.trig.iter().any(|t| t.on == Ev::ManaSpent || matches!(t.fx.first(), Some(Fx::AttackingTop { .. } | Fx::Follow | Fx::WakeCombat))),
             // --- xyris
             solo: c.r.copies_solo, draw_twice: c.r.draw_twice, takes_aim: c.r.takes_aim.is_some(), feast: c.r.feeds != 0, forests: c.r.stat.iter().any(|s| s.sub == "Forest"),

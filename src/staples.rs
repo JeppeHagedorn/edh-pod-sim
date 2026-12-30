@@ -858,7 +858,7 @@ impl Game {
         }
         // (riot: "they enter with your choice", once for each such permanent)
         let v = self.view(self.idx(id).unwrap());
-        let n = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && m.id != id && self.def(m.card).r.riot.as_ref().is_some_and(|f| self.fits(f, &v, p, m.id))).count();
+        let n = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.riot.as_ref().is_some_and(|f| self.fits(f, &v, p, m.id))).count();
         for _ in 0..n {
             let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(id) { if k == 0 { g.bf[i].counters += g.grown(i, 1) } else { g.bf[i].ckw |= HASTE } g.refresh() };
             let strike = self.active == p && self.phase == Phase::Main1 && self.attack_ahead() && v.kw & HASTE == 0;
@@ -2074,7 +2074,7 @@ impl Game {
             Fx::OnceMay { fx } => {
                 if self.idx(c.src.id).is_some_and(|i| self.bf[i].ticks > 0) { return }
                 let title = self.titled(me, || format!("{}? (Only once each turn.)", self.words(fx)));
-                if !self.choose_may(me, &title, about, |g| g.pl[q].library.len() > 10) { return }
+                if !self.choose_may(me, &title, about, |g| g.pl[q].library.len() > 10 || matches!(fx.first(), Some(Fx::TopFree))) { return }
                 if let Some(i) = self.idx(c.src.id) { self.bf[i].ticks = 1 }
                 self.run(fx, c);
             }

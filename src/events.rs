@@ -299,6 +299,15 @@ impl Game {
                 if who && self.fits(&d.f, v, p, m.id) && d.cond.as_ref().is_none_or(|k| self.cond(k, &self.ctx(m.ctrl, self.view(i)))) { g += d.n }
             }
         }
+        // --- named3 (a rule for a while says so)
+        if self.any.lasting {
+            for (q, card, id, _) in self.rulings() {
+                for d in &self.def(card).r.dues {
+                    let who = match d.who.as_str() { "opps" => p != q, "waiting" => p != self.active, _ => true };
+                    if who && self.fits(&d.f, v, p, id) { g += d.n }
+                }
+            }
+        }
         g
     }
 

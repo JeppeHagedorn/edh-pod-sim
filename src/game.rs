@@ -4304,6 +4304,8 @@ impl Game {
             if self.any.taps { self.watch_taps() }
             // --- named
             if self.any.wakes { self.woken() }
+            // --- named3
+            if !self.named.third.codes.is_empty() { self.encoded() }
             // --- names2
             if self.any.named { self.torn_off() }
             if self.any.named { self.guards_gone() }
@@ -8340,8 +8342,8 @@ impl Game {
             }
             if self.fog && !self.raw() { (to_perm, to_player, hits) = (vec![], vec![], vec![]) }
             // --- names3
-            if self.any.named && (self.any.shigeki || self.any.birds) && !self.raw() { let mut lost = [0; 8]; for x in &to_player { if self.shielded(x.0) { lost[x.0 as usize & 7] += x.1 } } for q in 0..self.pl.len() { self.averted(q as u8, lost[q]) } }
-            if (self.any.shigeki || self.any.birds) && !self.raw() { to_player.retain(|x| !self.shielded(x.0)); hits.retain(|x| !self.shielded(x.1)) }
+            if self.any.named && (self.any.shigeki || self.any.birds) && !self.raw() { let mut lost = [0; 8]; for x in &to_player { if self.shielded(x.0) && !self.raw_from(&x.2, true) { lost[x.0 as usize & 7] += x.1 } } for q in 0..self.pl.len() { self.averted(q as u8, lost[q]) } }
+            if (self.any.shigeki || self.any.birds) && !self.raw() { to_player.retain(|x| !self.shielded(x.0) || self.raw_from(&x.2, true)); hits.retain(|x| !self.shielded(x.1) || self.raw_from(&x.0, true)) }
             // (the first strike was the end of that player: nobody is there any more to be dealt damage)
             to_player.retain(|x| self.pl[x.0 as usize].alive);
             hits.retain(|x| self.pl[x.1 as usize].alive);

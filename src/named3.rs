@@ -25,7 +25,7 @@ pub(crate) struct Third {
     /// damage to these permanents that will be prevented this turn
     shelters: Vec<(u32, i32)>,
     /// spells that are to be encoded: the creature, the card, its owner, the entry
-    codes: Vec<(u32, CardId, u8, CardId)>,
+    pub(super) codes: Vec<(u32, CardId, u8, CardId)>,
     /// tokens that block what this one blocks
     blockers: Vec<(u32, u32)>,
     /// combats still to come after the second main phase
