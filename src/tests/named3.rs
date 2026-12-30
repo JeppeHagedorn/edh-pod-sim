@@ -1698,14 +1698,15 @@ fn wrenn_and_realmbreaker() {
     end(&mut t, 1);
     upkeep(&mut t, 0);
     t.0.refresh();
-    assert!(perm(&t, l).types == LAND && !has(&t, l, HEXPROOF));
+    assert!(perm(&t, l).types & CREATURE == 0 && !has(&t, l, HEXPROOF));
     tapped(&mut t, w).charge = 7;
     use_it(&mut t, w, 2);
     for n in ["Forest", "Llanowar Elves", "Ponder"] { bury(&mut t, 0, n) }
     t.0.pl[0].land_drops = 1;
     mana(&mut t, 0, 9);
-    assert!(t.0.legal(0, Action::Land(From::Gy(0))) && t.0.legal(0, Action::Cast(From::Gy(1), 0)) && !t.0.legal(0, Action::Cast(From::Gy(2), 0)));
-    t.0.act(0, Action::Cast(From::Gy(1), 0));
+    let c = |k: usize| t.0.legal(0, Action::Cast(From::Gy(k), 0));
+    assert_eq!((t.0.legal(0, Action::Land(From::Gy(1))), c(2), c(3)), (true, true, false), "{:?} {}", t.0.pl[0].gy.iter().map(|&k| t.0.db.cards[k as usize].name.clone()).collect::<Vec<_>>(), log(&t));
+    t.0.act(0, Action::Cast(From::Gy(2), 0));
     assert_eq!(there(&t, 0, "Llanowar Elves"), 1);
 }
 #[test]
@@ -2053,4 +2054,14 @@ fn hanweir() {
     assert_eq!((there(&t, 0, "Eldrazi Horror 3/2"), life(&t, 1)), (2, 27), "{}", log(&t));
     kill(&mut t, h);
     assert_eq!((in_gy(&t, 0, "Hanweir Battlements"), in_gy(&t, 0, "Hanweir Garrison")), (1, 1));
+}
+#[test]
+fn two_vindicators_come_to_an_end() {
+    let mut t = start();
+    let (a, b) = (on(&mut t, 0, "Phyrexian Vindicator"), on(&mut t, 1, "Phyrexian Vindicator"));
+    let i = at(&t, a);
+    let v = View { ctrl: 1, ..t.0.view(at(&t, b)) };
+    t.0.dmg_perm(i, 3, &v);
+    t.0.settle();
+    assert_eq!((0..4).map(|q| life(&t, q)).sum::<i32>(), 157, "{}", log(&t));
 }

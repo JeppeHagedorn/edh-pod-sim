@@ -281,7 +281,9 @@ impl Game {
                     let m = &self.bf[i];
                     if m.types & (CREATURE | PLANESWALKER) == 0 || !self.targetable(i, me) || !self.fits_at(f, i, me, c.src.id) || m.tprot & v.colors != 0 { continue }
                     let kills = if m.types & CREATURE != 0 { m.kw & INDESTRUCTIBLE == 0 && m.dmg + n >= m.t } else { m.charge <= n };
-                    of.push((if self.side(i) == me { -50.0 } else if kills { self.perm_value(i) } else { 0.0 }, m.id));
+                    // (what sends damage back never ends it)
+                    let back = !m.blank && self.def(m.card).r.damage.iter().any(|h| !h.fx.is_empty());
+                    of.push((if self.side(i) == me || back { -50.0 } else if kills { self.perm_value(i) } else { 0.0 }, m.id));
                 }
                 of.sort_by(|a, b| b.0.total_cmp(&a.0));
                 if !self.is_human(me) { of.retain(|x| x.0 > -50.0); of.truncate(4) }
@@ -291,7 +293,7 @@ impl Game {
                     if t & PLAYER != 0 { g.dmg_player((t & 7) as u8, n, &v, false) } else if let Some(i) = g.idx(t).and_then(|i| g.targeted(i, me)) { g.dmg_perm(i, n, &v) }
                 };
                 let title = format!("{} deals {n} damage to which target?", self.def(v.card).name);
-                let k = self.ask_each(me, &title, about, of.len(), |_, k| if of[k].1 & PLAYER != 0 { Pick::Player((of[k].1 & 7) as u8) } else { Pick::Perm(of[k].1) }, go);
+                let k = if self.depth > 0 { 0 } else { self.ask_each(me, &title, about, of.len(), |_, k| if of[k].1 & PLAYER != 0 { Pick::Player((of[k].1 & 7) as u8) } else { Pick::Perm(of[k].1) }, go) };
                 say!(self, "    {} deals {n} damage to {}", self.def(v.card).name, if of[k].1 & PLAYER != 0 { self.name((of[k].1 & 7) as u8) } else { self.idx(of[k].1).map_or(String::new(), |i| self.def(self.bf[i].card).name.clone()) });
                 go(self, k);
             }
@@ -475,7 +477,7 @@ impl Game {
                     // (each looks only at what comes of its own choice)
                     let base = Ctx { that: q, used: vec![], ..Game::again(c) };
                     let go = |g: &mut Game, k: usize| { let mut c = Game::again(&base); g.run(&of[k], &mut c) };
-                    let k = self.ask_each(q, "Choose one", about, of.len(), |g, k| Pick::Text(g.words_on(&of[k], &base.src, &base.it)), go);
+                    let k = if self.depth > 1 { 0 } else { self.ask_each(q, "Choose one", about, of.len(), |g, k| Pick::Text(g.words_on(&of[k], &base.src, &base.it)), go) };
                     picks.push((q, k));
                 }
                 for (q, k) in picks { if self.over { return } say!(self, "    {} has chosen", self.name(q)); c.that = q; self.run(&of[k], c) }
@@ -566,7 +568,7 @@ impl Game {
                     if let Some(i) = g.idx(id) { g.add_counters(i, 1) }
                     g.refresh();
                 };
-                let k = self.ask_each(me, "Become a copy of which #?", about, all.len() + 1, |_, k| or_none(all.get(k).map(|x| Pick::Perm(x.1))), |g, k| { go(g, k); if g.active == me && g.attack_ahead() { g.attack_now() } });
+                let k = if self.depth > 1 { 0 } else { self.ask_each(me, "Become a copy of which #?", about, all.len() + 1, |_, k| or_none(all.get(k).map(|x| Pick::Perm(x.1))), |g, k| { go(g, k); if g.active == me && g.attack_ahead() { g.attack_now() } }) };
                 go(self, k);
             }
             Fx::BlockingToken { name } => {
@@ -612,6 +614,7 @@ impl Game {
             }
             Fx::CastOld => {
                 if self.idx(c.src.id).is_none_or(|i| self.bf[i].ticks > 0) { return }
+                // (no trials within trials)
                 // (as if each had flashback for its mana cost, right now)
                 let was = (self.pl[me as usize].flash, self.pl[me as usize].flashy.clone());
                 let q = &mut self.pl[me as usize];
@@ -621,7 +624,7 @@ impl Game {
                 let full = self.is_human(me);
                 let all: Vec<Action> = self.actions_of(me, true, full).into_iter().filter(|a| a.cast().is_some_and(|(f, _)| matches!(f, From::Gy(_)) && self.from_card(me, f).is_some_and(|k| of.contains(&k)))).collect();
                 let title = self.titled(me, || "Cast which card from the graveyard?".to_string());
-                let k = if all.is_empty() { 0 } else { self.ask_each(me, &title, about, all.len() + 1, |g, k| match all.get(k) { Some(a) => Pick::Text({ let (f, x) = a.cast().unwrap(); let n = &g.def(g.from_card(me, f).unwrap()).name; if x == 0 { n.clone() } else { format!("{n} (X or mode {x})") } }), None => Pick::Text("None".into()) }, |g, k| if let Some(&a) = all.get(k) { g.act(me, a) }) };
+                let k = if all.is_empty() || self.depth > 1 { all.len() } else { self.ask_each(me, &title, about, all.len() + 1, |g, k| match all.get(k) { Some(a) => Pick::Text({ let (f, x) = a.cast().unwrap(); let n = &g.def(g.from_card(me, f).unwrap()).name; if x == 0 { n.clone() } else { format!("{n} (X or mode {x})") } }), None => Pick::Text("None".into()) }, |g, k| if let Some(&a) = all.get(k) { g.act(me, a) }) };
                 if let Some(&a) = all.get(k) {
                     let card = a.cast().and_then(|(f, _)| self.from_card(me, f)).unwrap();
                     self.pl[me as usize].flashy = vec![card];
