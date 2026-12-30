@@ -46,6 +46,8 @@ impl Game {
     pub(crate) fn banned(&self, p: u8, card: CardId, from: Option<Place>, x: i32) -> bool {
         let fits = |f: &Filter, q: u8| f.0.is_empty() || self.fits(f, &self.spell_view(card, p, x, false), q, 0);
         self.forbidden.iter().any(|&(q, f)| q != p && fits(f, q))
+            // --- named3
+            || self.any.named && self.capped(p, card, x)
             // --- named
             || from.is_some() && self.named.barred.iter().any(|&q| q != p)
             // --- names2 (a rule for a while; one that binds everybody)
@@ -919,10 +921,10 @@ impl Game {
                 // one more of what it made: a second one of the same colour, or any of those that it makes together
                 '=' => if each || *n > 1 && !*same && mask.count_ones() > 1 { adds[5] += 1 } else { *n += 1; *same |= mask.count_ones() > 1 },
                 // only if it makes the chosen colour; a land with others may also make one of those, and no more
-                'H' => {
-                    let k = a.chosen;
+                'H' | 'c' => {
+                    let k = if *c == 'c' { 32 } else { a.chosen };
                     if *mask & k == 0 { continue }
-                    if each { adds[k.trailing_zeros().min(4) as usize] += 1; continue }
+                    if each { adds[k.trailing_zeros().min(if *c == 'c' { 5 } else { 4 }) as usize] += 1; continue }
                     if *mask & !k != 0 {
                         if other.is_none() { *other = Some(Other { mask: *mask & !k, n: *n, each: false, energy: 0, due }) }
                         *mask = k;
@@ -939,7 +941,7 @@ impl Game {
     pub(crate) fn pours_at(&self, i: usize) -> i32 {
         let p = self.bf[i].ctrl;
         let colors = self.def(self.bf[i].card).r.mana.iter().fold(0, |k, a| k | self.makes(p, a));
-        self.bf.iter().filter(|a| a.ctrl == p && !a.blank && self.def(a.card).r.tap_more.as_ref().is_some_and(|(f, c)| self.fits_at(f, i, p, a.id) && (*c != 'H' || a.chosen & colors != 0))).count() as i32
+        self.bf.iter().filter(|a| a.ctrl == p && !a.blank && self.def(a.card).r.tap_more.as_ref().is_some_and(|(f, c)| self.fits_at(f, i, p, a.id) && (*c != 'H' || a.chosen & colors != 0) && (*c != 'c' || colors & 32 != 0))).count() as i32
             // --- events
             + if self.any.events { (self.bf.iter().filter(|a| a.ctrl == p && !a.blank).filter_map(|a| self.def(a.card).r.tap_times.as_ref().filter(|x| self.fits_at(&x.0, i, p, a.id))).fold(1, |k, x| (k * x.1).min(99)) - 1) * self.mana_alone(i) + self.bf.iter().filter(|a| !a.blank && self.def(a.card).r.tap_all.as_ref().is_some_and(|x| self.fits_at(&x.0, i, a.ctrl, a.id))).count() as i32 } else { 0 }
     }
@@ -981,6 +983,8 @@ impl Game {
             Fx::Parcel { f, n, .. } => (f.at(c.x).into_owned(), self.num(n, c)),
             _ => return false,
         };
+        // --- named3 (Ashiok; what somebody else's spell lets p search isn't meant)
+        if self.cant_search(p) && c.src.ctrl == p { return true }
         // (what a filter can't say: the cards that this search could find)
         let only: Option<Vec<CardId>> = match fx {
             Fx::PairUp => { let n = self.idx(c.it.id).map_or(c.it.p + c.it.t, |i| self.bf[i].p + self.bf[i].t); Some(self.pl[p as usize].library.iter().copied().filter(|&k| { let v = self.card_view(k, p); v.types & CREATURE != 0 && v.p + v.t == n }).collect()) }
@@ -990,7 +994,7 @@ impl Game {
         // (a basic of each kind that is found after the first: they share a land type)
         self.search_by(p, &f, only, n, matches!(fx, Fx::Search { alike: true, .. }), Some(c.src.card))
     }
-    pub(super) fn searched(&mut self, p: u8, f: &Filter, n: i32, about: Option<CardId>) -> bool { self.search_by(p, f, None, n, false, about) }
+    pub(super) fn searched(&mut self, p: u8, f: &Filter, n: i32, about: Option<CardId>) -> bool { self.cant_search(p) || self.search_by(p, f, None, n, false, about) }
     fn search_by(&mut self, p: u8, f: &Filter, only: Option<Vec<CardId>>, n: i32, alike: bool, about: Option<CardId>) -> bool {
         if n <= 0 || !self.pl[p as usize].alive { return false }
         let v = self.card_view(self.deck(p).commander, p);
@@ -1177,11 +1181,11 @@ pub struct Zoned {
 /// allows, or an older rule (flashback, `cast_top`...).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Way {
-    by: u32,
+    pub(super) by: u32,
     pub(super) rule: Option<&'static Permit>,
 }
 /// An effect allows it for this turn, at its usual cost.
-static OPEN: Permit = Permit { top: false, lands: false, f: None, life: false, exile: 0, land: false, sac: None, each: false, once: false, mine: false, tossed: false, cond: None, shut: false, only_lands: None };
+static OPEN: Permit = Permit { top: false, gone: false, lands: false, f: None, life: false, exile: 0, land: false, sac: None, each: false, once: false, mine: false, tossed: false, cond: None, shut: false, only_lands: None };
 static WIN: Fx = Fx::WinGame;
 /// So many cards have to stay in the library for whoever mills or lays cards aside without need.
 const RESERVE: usize = 15;
@@ -1268,6 +1272,8 @@ impl Game {
     pub(crate) fn land_way(&self, p: u8, card: CardId, f: From) -> Option<Way> {
         let top = f == From::Top;
         if top && self.old_top(p, card) { return Some(Way { by: 0, rule: None }) }
+        // --- named3
+        if !top && self.any.named && self.lands_out(p) { return Some(Way { by: 0, rule: None }) }
         self.permits(p, top).filter(|(m, r)| r.lands && r.only_lands.as_ref().is_none_or(|g| self.fits(g, &self.card_view(card, p), p, m.id)) && !(r.each && m.zoned.spent & LAND != 0)).min_by_key(|x| x.1.each as u8 + 2 * x.1.once as u8).map(|(m, r)| Way { by: m.id, rule: Some(r) })
     }
     pub(super) fn land_used(&mut self, p: u8, f: From) {
@@ -2996,7 +3002,7 @@ impl Game {
             && !self.def(c).r.trig.iter().any(|t| matches!(t.on, Ev::EnterSelf | Ev::DieSelf | Ev::GraveSelf | Ev::CastSelf)))));
         // a Ninja in the command zone waits for the attack, and its mana with it, if somebody can't block an attacker
         if !instant && self.active == p && self.phase == Phase::Main1 {
-            let ninja = self.at_home(p).find(|x| self.def(x.1).r.home_ninja).and_then(|x| self.def(x.1).r.sneak.map(|k| (x.0, k)));
+            let ninja = self.at_home(p).find(|x| self.def(x.1).r.home_ninja).and_then(|x| self.def(x.1).r.sneak.map(|_| (x.0, self.ninja_cost(p, x.1))));
             if let Some((f, k)) = ninja.filter(|x| self.can_pay(p, &x.1, None, 0)) {
                 let o = self.opps(p);
                 let open = self.bf.iter().any(|m| m.ctrl == p && self.can_attack(m) && o.iter().any(|&q| self.may_attack(m, q) && !self.bf.iter().any(|b| b.ctrl == q && self.may_block(b, m))));

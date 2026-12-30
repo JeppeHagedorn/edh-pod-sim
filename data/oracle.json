@@ -14405,5 +14405,876 @@
   "power": "5",
   "toughness": "7",
   "text": "When you cast this spell, you may return target Angel or Human creature card from your graveyard to the battlefield.\nFlying, vigilance\n(Melds with Gisela, the Broken Blade.)"
+ },
+ "Siege-Gang Lieutenant": {
+  "cost": "{3}{R}",
+  "type": "Creature — Goblin",
+  "power": "2",
+  "toughness": "2",
+  "text": "Lieutenant — At the beginning of combat on your turn, if you control your commander, create two 1/1 red Goblin creature tokens. Those tokens gain haste until end of turn.\n{2}, Sacrifice a Goblin: This creature deals 1 damage to any target."
+ },
+ "Railway Brawler": {
+  "cost": "{3}{G}{G}",
+  "type": "Creature — Rhino Warrior",
+  "power": "5",
+  "toughness": "5",
+  "text": "Reach, trample\nWhenever another creature you control enters, put X +1/+1 counters on it, where X is its power.\nPlot {3}{G} (You may pay {3}{G} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)"
+ },
+ "Thornbite Staff": {
+  "cost": "{2}",
+  "type": "Kindred Artifact — Shaman Equipment",
+  "text": "Equipped creature has \"{2}, {T}: This creature deals 1 damage to any target\" and \"Whenever a creature dies, untap this creature.\"\nWhenever a Shaman creature enters, you may attach this Equipment to it.\nEquip {4}"
+ },
+ "Protean Hulk": {
+  "cost": "{5}{G}{G}",
+  "type": "Creature — Beast",
+  "power": "6",
+  "toughness": "6",
+  "text": "When this creature dies, search your library for any number of creature cards with total mana value 6 or less, put them onto the battlefield, then shuffle."
+ },
+ "Unquestioned Authority": {
+  "cost": "{2}{W}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature has protection from creatures."
+ },
+ "Andúril, Narsil Reforged": {
+  "cost": "{2}",
+  "type": "Legendary Artifact — Equipment",
+  "text": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\nWhenever equipped creature attacks, put a +1/+1 counter on each creature you control. If you have the city's blessing, put two +1/+1 counters on each creature you control instead.\nEquip {3}"
+ },
+ "Aclazotz, Deepest Betrayal": {
+  "cost": "{3}{B}{B}",
+  "type": "Legendary Creature — Bat God",
+  "power": "4",
+  "toughness": "4",
+  "text": "Flying, lifelink\nWhenever Aclazotz attacks, each opponent discards a card. For each opponent who can't, you draw a card.\nWhenever an opponent discards a land card, create a 1/1 black Bat creature token with flying.\nWhen Aclazotz dies, return it to the battlefield tapped and transformed under its owner's control."
+ },
+ "Linvala, Keeper of Silence": {
+  "cost": "{2}{W}{W}",
+  "type": "Legendary Creature — Angel",
+  "power": "3",
+  "toughness": "4",
+  "text": "Flying\nActivated abilities of creatures your opponents control can't be activated."
+ },
+ "Emiel the Blessed": {
+  "cost": "{2}{W}{W}",
+  "type": "Legendary Creature — Unicorn",
+  "power": "4",
+  "toughness": "4",
+  "text": "{3}: Exile another target creature you control, then return it to the battlefield under its owner's control.\nWhenever another creature you control enters, you may pay {G/W}. If you do, put a +1/+1 counter on it. If it's a Unicorn, put two +1/+1 counters on it instead. ({G/W} can be paid with either {G} or {W}.)"
+ },
+ "Bloodthirster": {
+  "cost": "{5}{R}",
+  "type": "Creature — Demon",
+  "power": "6",
+  "toughness": "6",
+  "text": "Flying, trample\nWhenever this creature deals combat damage to a player, untap it. After this phase, there is an additional combat phase.\nThis creature can't attack a player it has already attacked this turn."
+ },
+ "Danny Pink": {
+  "cost": "{3}{U}",
+  "type": "Legendary Creature — Human Soldier Advisor",
+  "power": "4",
+  "toughness": "3",
+  "text": "Mentor (Whenever this creature attacks, put a +1/+1 counter on target attacking creature with lesser power.)\nCreatures you control have \"Whenever one or more counters are put on this creature for the first time each turn, draw a card.\""
+ },
+ "Germination Practicum": {
+  "cost": "{3}{G}{G}",
+  "type": "Sorcery — Lesson",
+  "text": "Put two +1/+1 counters on each creature you control.\nParadigm (Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile without paying its mana cost at the beginning of each of your first main phases.)"
+ },
+ "Fangs of Kalonia": {
+  "cost": "{1}{G}",
+  "type": "Sorcery",
+  "text": "Put a +1/+1 counter on target creature you control, then double the number of +1/+1 counters on each creature that had a +1/+1 counter put on it this way.\nOverload {4}{G}{G} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")"
+ },
+ "Rakdos, Lord of Riots": {
+  "cost": "{B}{B}{R}{R}",
+  "type": "Legendary Creature — Demon",
+  "power": "6",
+  "toughness": "6",
+  "text": "You can't cast Rakdos unless an opponent lost life this turn.\nFlying, trample\nCreature spells you cast cost {1} less to cast for each 1 life your opponents have lost this turn."
+ },
+ "Ancient Bronze Dragon": {
+  "cost": "{5}{G}{G}",
+  "type": "Creature — Elder Dragon",
+  "power": "7",
+  "toughness": "7",
+  "text": "Flying\nWhenever this creature deals combat damage to a player, roll a d20. When you do, put X +1/+1 counters on each of up to two target creatures, where X is the result."
+ },
+ "Anzrag, the Quake-Mole": {
+  "cost": "{2}{R}{G}",
+  "type": "Legendary Creature — Mole God",
+  "power": "8",
+  "toughness": "4",
+  "text": "Whenever Anzrag becomes blocked, untap each creature you control. After this phase, there is an additional combat phase.\n{3}{R}{R}{G}{G}: Anzrag must be blocked each combat this turn if able."
+ },
+ "Toph, Hardheaded Teacher": {
+  "cost": "{2}{R}{G}",
+  "type": "Legendary Creature — Human Warrior Ally",
+  "power": "3",
+  "toughness": "4",
+  "text": "When Toph enters, you may discard a card. If you do, return target instant or sorcery card from your graveyard to your hand.\nWhenever you cast a spell, earthbend 1. If that spell is a Lesson, put an additional +1/+1 counter on that land. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)"
+ },
+ "Cyberman Patrol": {
+  "cost": "{2}",
+  "type": "Artifact Creature — Cyberman",
+  "power": "2",
+  "toughness": "2",
+  "text": "Artifact creatures you control have afflict 3. (Whenever a creature with afflict 3 becomes blocked, defending player loses 3 life.)"
+ },
+ "Urza's Bauble": {
+  "cost": "{0}",
+  "type": "Artifact",
+  "text": "{T}, Sacrifice this artifact: Look at a card at random in target player's hand. You draw a card at the beginning of the next turn's upkeep."
+ },
+ "Estrid's Invocation": {
+  "cost": "{2}{U}",
+  "type": "Enchantment",
+  "text": "You may have this enchantment enter as a copy of an enchantment you control, except it has \"At the beginning of your upkeep, you may exile this enchantment. If you do, return it to the battlefield under its owner's control.\""
+ },
+ "Camellia, the Seedmiser": {
+  "cost": "{1}{B}{G}",
+  "type": "Legendary Creature — Squirrel Warlock",
+  "power": "3",
+  "toughness": "3",
+  "text": "Menace\nOther Squirrels you control have menace.\nWhenever you sacrifice one or more Foods, create a 1/1 green Squirrel creature token.\n{2}, Forage: Put a +1/+1 counter on each other Squirrel you control. (To forage, exile three cards from your graveyard or sacrifice a Food.)"
+ },
+ "The Legend of Kyoshi": {
+  "cost": "{4}{G}{G}",
+  "type": "Enchantment — Saga",
+  "text": "(As this Saga enters and after your draw step, add a lore counter.)\nI — Draw cards equal to the greatest power among creatures you control.\nII — Earthbend X, where X is the number of cards in your hand. That land becomes an Island in addition to its other types.\nIII — Exile this Saga, then return it to the battlefield transformed under your control."
+ },
+ "Master of Dark Rites": {
+  "cost": "{B}",
+  "type": "Creature — Vampire Cleric",
+  "power": "1",
+  "toughness": "1",
+  "text": "{T}, Sacrifice another creature: Add {B}{B}{B}. Spend this mana only to cast Vampire, Cleric, and/or Demon spells."
+ },
+ "Howlsquad Heavy": {
+  "cost": "{2}{R}",
+  "type": "Creature — Goblin Mercenary",
+  "power": "2",
+  "toughness": "3",
+  "text": "Start your engines!\nOther Goblins you control have haste.\nAt the beginning of combat on your turn, create a 1/1 red Goblin creature token. That token attacks this combat if able.\nMax speed — {T}: Add {R} for each Goblin you control."
+ },
+ "Expel the Interlopers": {
+  "cost": "{3}{W}{W}",
+  "type": "Sorcery",
+  "text": "Choose a number between 0 and 10. Destroy all creatures with power greater than or equal to the chosen number."
+ },
+ "Daze": {
+  "cost": "{1}{U}",
+  "type": "Instant",
+  "text": "You may return an Island you control to its owner's hand rather than pay this spell's mana cost.\nCounter target spell unless its controller pays {1}."
+ },
+ "Outcaster Trailblazer": {
+  "cost": "{2}{G}",
+  "type": "Creature — Human Druid",
+  "power": "4",
+  "toughness": "2",
+  "text": "When this creature enters, add one mana of any color.\nWhenever another creature you control with power 4 or greater enters, draw a card.\nPlot {2}{G} (You may pay {2}{G} and exile this card from your hand. Cast it as a sorcery on a later turn without paying its mana cost. Plot only as a sorcery.)"
+ },
+ "Eclipsed Realms": {
+  "cost": "",
+  "type": "Land",
+  "text": "As this land enters, choose Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Merfolk, or Treefolk.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a spell of the chosen type or activate an ability of a source of the chosen type."
+ },
+ "Lazotep Plating": {
+  "cost": "{1}{U}",
+  "type": "Instant",
+  "text": "Amass Zombies 1. (Put a +1/+1 counter on an Army you control. It's also a Zombie. If you don't control an Army, create a 0/0 black Zombie Army creature token first.)\nYou and permanents you control gain hexproof until end of turn. (You and they can't be the targets of spells or abilities your opponents control.)"
+ },
+ "Lurrus of the Dream-Den": {
+  "cost": "{1}{W/B}{W/B}",
+  "type": "Legendary Creature — Cat Nightmare",
+  "power": "3",
+  "toughness": "2",
+  "text": "Companion — Each permanent card in your starting deck has mana value 2 or less. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)\nLifelink\nOnce during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard."
+ },
+ "Archetype of Aggression": {
+  "cost": "{1}{R}{R}",
+  "type": "Enchantment Creature — Human Warrior",
+  "power": "3",
+  "toughness": "2",
+  "text": "Creatures you control have trample.\nCreatures your opponents control lose trample and can't have or gain trample."
+ },
+ "Archetype of Endurance": {
+  "cost": "{6}{G}{G}",
+  "type": "Enchantment Creature — Boar",
+  "power": "6",
+  "toughness": "5",
+  "text": "Creatures you control have hexproof.\nCreatures your opponents control lose hexproof and can't have or gain hexproof."
+ },
+ "Geode Rager": {
+  "cost": "{4}{R}{R}",
+  "type": "Creature — Elemental",
+  "power": "4",
+  "toughness": "3",
+  "text": "First strike\nLandfall — Whenever a land you control enters, goad each creature target player controls. (Until your next turn, those creatures attack each combat if able and attack a player other than you if able.)"
+ },
+ "Struggle for Project Purity": {
+  "cost": "{3}{U}",
+  "type": "Enchantment",
+  "text": "As this enchantment enters, choose Brotherhood or Enclave.\n• Brotherhood — At the beginning of your upkeep, each opponent draws a card. You draw a card for each card drawn this way.\n• Enclave — Whenever a player attacks you with one or more creatures, that player gets twice that many rad counters."
+ },
+ "Fatal Push": {
+  "cost": "{B}",
+  "type": "Instant",
+  "text": "Destroy target creature if it has mana value 2 or less.\nRevolt — Destroy that creature if it has mana value 4 or less instead if a permanent left the battlefield under your control this turn."
+ },
+ "Vorpal Sword": {
+  "cost": "{B}",
+  "type": "Artifact — Equipment",
+  "text": "Equipped creature gets +2/+0 and has deathtouch.\n{5}{B}{B}{B}: Until end of turn, this Equipment gains \"Whenever equipped creature deals combat damage to a player, that player loses the game.\"\nEquip {B}{B}"
+ },
+ "Cemetery Tampering": {
+  "cost": "{2}{B}",
+  "type": "Enchantment",
+  "text": "Hideaway 5 (When this enchantment enters, look at the top five cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nAt the beginning of your upkeep, you may mill three cards. Then if there are twenty or more cards in your graveyard, you may play the exiled card without paying its mana cost."
+ },
+ "Gisa, Glorious Resurrector": {
+  "cost": "{2}{B}{B}",
+  "type": "Legendary Creature — Human Wizard",
+  "power": "4",
+  "toughness": "4",
+  "text": "If a creature an opponent controls would die, exile it instead.\nAt the beginning of your upkeep, put all creature cards exiled with Gisa onto the battlefield under your control. They gain decayed. (A creature with decayed can't block. When it attacks, sacrifice it at end of combat.)"
+ },
+ "Lost Monarch of Ifnir": {
+  "cost": "{3}{B}",
+  "type": "Creature — Zombie Noble",
+  "power": "4",
+  "toughness": "4",
+  "text": "Afflict 3 (Whenever this creature becomes blocked, defending player loses 3 life.)\nOther Zombies you control have afflict 3.\nAt the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand."
+ },
+ "Nazgûl": {
+  "cost": "{2}{B}",
+  "type": "Creature — Wraith Knight",
+  "power": "1",
+  "toughness": "2",
+  "text": "Deathtouch\nWhen this creature enters, the Ring tempts you.\nWhenever the Ring tempts you, put a +1/+1 counter on each Wraith you control.\nA deck can have up to nine cards named Nazgûl."
+ },
+ "Hollowmurk Siege": {
+  "cost": "{B}{G}",
+  "type": "Enchantment",
+  "text": "As this enchantment enters, choose Sultai or Abzan.\n• Sultai — Whenever a counter is put on a creature you control, draw a card. This ability triggers only once each turn.\n• Abzan — Whenever you attack, put a +1/+1 counter on target attacking creature. It gains menace until end of turn."
+ },
+ "Dance of the Manse": {
+  "cost": "{X}{W}{U}",
+  "type": "Sorcery",
+  "text": "Return up to X target artifact and/or non-Aura enchantment cards each with mana value X or less from your graveyard to the battlefield. If X is 6 or more, those permanents are 4/4 creatures in addition to their other types."
+ },
+ "Tasha's Hideous Laughter": {
+  "cost": "{1}{U}{U}",
+  "type": "Sorcery",
+  "text": "Each opponent exiles cards from the top of their library until that player has exiled cards with total mana value 20 or greater."
+ },
+ "The Warring Triad": {
+  "cost": "{3}",
+  "type": "Legendary Artifact Creature — God",
+  "power": "5",
+  "toughness": "5",
+  "text": "Flying, trample, haste\nAs long as there are fewer than eight cards in your graveyard, The Warring Triad isn't a creature.\n{T}, Mill a card: Target player adds one mana of any color. (Activate only as an instant.)"
+ },
+ "The Endstone": {
+  "cost": "{7}",
+  "type": "Legendary Artifact",
+  "text": "Whenever you play a land or cast a spell, draw a card.\nAt the beginning of your end step, your life total becomes half your starting life total, rounded up."
+ },
+ "Ardyn, the Usurper": {
+  "cost": "{5}{B}{B}{B}",
+  "type": "Legendary Creature — Elder Human Noble",
+  "power": "4",
+  "toughness": "4",
+  "text": "Demons you control have menace, lifelink, and haste.\nStarscourge — At the beginning of combat on your turn, exile up to one target creature card from a graveyard. If you exiled a card this way, create a token that's a copy of that card, except it's a 5/5 black Demon."
+ },
+ "Case of the Ransacked Lab": {
+  "cost": "{2}{U}",
+  "type": "Enchantment — Case",
+  "text": "Instant and sorcery spells you cast cost {1} less to cast.\nTo solve — You've cast four or more instant and sorcery spells this turn. (If unsolved, solve at the beginning of your end step.)\nSolved — Whenever you cast an instant or sorcery spell, draw a card."
+ },
+ "Marang River Regent": {
+  "cost": "{4}{U}{U}",
+  "type": "Creature — Dragon",
+  "power": "6",
+  "toughness": "7",
+  "text": "Flying\nWhen this creature enters, return up to two other target nonland permanents to their owners' hands."
+ },
+ "Inspiring Leader": {
+  "cost": "{2}{W}",
+  "type": "Legendary Enchantment — Background",
+  "text": "Commander creatures you own have \"Creature tokens you control get +2/+2.\""
+ },
+ "Doppelgang": {
+  "cost": "{X}{X}{X}{G}{U}",
+  "type": "Sorcery",
+  "text": "For each of X target permanents, create X tokens that are copies of that permanent."
+ },
+ "Defend the Rider": {
+  "cost": "{G}",
+  "type": "Instant",
+  "text": "Choose one —\n• Target permanent you control gains hexproof and indestructible until end of turn.\n• Create a 1/1 colorless Pilot creature token with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\""
+ },
+ "Fandaniel, Telophoroi Ascian": {
+  "cost": "{4}{B}",
+  "type": "Legendary Creature — Elder Wizard",
+  "power": "4",
+  "toughness": "5",
+  "text": "Whenever you cast an instant or sorcery spell, surveil 1.\nAt the beginning of your end step, each opponent may sacrifice a nontoken creature of their choice. Each opponent who doesn't loses 2 life for each instant and sorcery card in your graveyard."
+ },
+ "Redoubled Stormsinger": {
+  "cost": "{2}{R}",
+  "type": "Creature — Orc Wizard",
+  "power": "3",
+  "toughness": "3",
+  "text": "First strike\nWhenever this creature attacks, for each creature token you control that entered this turn, create a tapped and attacking token that's a copy of that token. At the beginning of the next end step, sacrifice those tokens."
+ },
+ "Uncivil Unrest": {
+  "cost": "{4}{R}",
+  "type": "Enchantment",
+  "text": "Nontoken creatures you control have riot. (They enter with your choice of a +1/+1 counter or haste.)\nIf a creature you control with a +1/+1 counter on it would deal damage to a permanent or player, it deals double that damage instead."
+ },
+ "Inspirit, Flagship Vessel": {
+  "cost": "{U}{R}{W}",
+  "type": "Legendary Artifact — Spacecraft",
+  "power": "5",
+  "toughness": "5",
+  "text": "Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 8+.)\n1+ | At the beginning of combat on your turn, put your choice of a +1/+1 counter or two charge counters on up to one other target artifact.\n8+ | Flying\nOther artifacts you control have hexproof and indestructible."
+ },
+ "Time Stretch": {
+  "cost": "{8}{U}{U}",
+  "type": "Sorcery",
+  "text": "Target player takes two extra turns after this one."
+ },
+ "Athreos, God of Passage": {
+  "cost": "{1}{W}{B}",
+  "type": "Legendary Enchantment Creature — God",
+  "power": "5",
+  "toughness": "4",
+  "text": "Indestructible\nAs long as your devotion to white and black is less than seven, Athreos isn't a creature.\nWhenever another creature you own dies, return it to your hand unless target opponent pays 3 life."
+ },
+ "Zellix, Sanity Flayer": {
+  "cost": "{2}{U}",
+  "type": "Legendary Creature — Horror",
+  "power": "2",
+  "toughness": "3",
+  "text": "Hive Mind — Whenever a player mills one or more creature cards, you create a 1/1 black Horror creature token.\n{1}, {T}: Target player mills three cards.\nChoose a Background (You can have a Background as a second commander.)"
+ },
+ "Mendicant Core, Guidelight": {
+  "cost": "{W}{U}",
+  "type": "Legendary Artifact Creature — Robot",
+  "power": "*",
+  "toughness": "3",
+  "text": "Mendicant Core's power is equal to the number of artifacts you control.\nStart your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\nMax speed — Whenever you cast an artifact spell, you may pay {1}. If you do, copy it. (The copy becomes a token.)"
+ },
+ "Increasing Vengeance": {
+  "cost": "{R}{R}",
+  "type": "Instant",
+  "text": "Copy target instant or sorcery spell you control. If this spell was cast from a graveyard, copy that spell twice instead. You may choose new targets for the copies.\nFlashback {3}{R}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+ },
+ "Phyrexian Vindicator": {
+  "cost": "{W}{W}{W}{W}",
+  "type": "Creature — Phyrexian Horror",
+  "power": "5",
+  "toughness": "5",
+  "text": "Flying\nIf damage would be dealt to this creature, prevent that damage. When damage is prevented this way, this creature deals that much damage to any other target."
+ },
+ "Tezzeret, Master of the Bridge": {
+  "cost": "{4}{U}{B}",
+  "type": "Legendary Planeswalker — Tezzeret",
+  "text": "Creature and planeswalker spells you cast have affinity for artifacts. (They cost {1} less to cast for each artifact you control.)\n+2: Tezzeret deals X damage to each opponent, where X is the number of artifacts you control. You gain X life.\n−3: Return target artifact card from your graveyard to your hand.\n−8: Exile the top ten cards of your library. Put all artifact cards from among them onto the battlefield."
+ },
+ "Test of Endurance": {
+  "cost": "{2}{W}{W}",
+  "type": "Enchantment",
+  "text": "At the beginning of your upkeep, if you have 50 or more life, you win the game."
+ },
+ "Elspeth Conquers Death": {
+  "cost": "{3}{W}{W}",
+  "type": "Enchantment — Saga",
+  "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Exile target permanent an opponent controls with mana value 3 or greater.\nII — Noncreature spells your opponents cast cost {2} more to cast until your next turn.\nIII — Return target creature or planeswalker card from your graveyard to the battlefield. Put a +1/+1 counter or a loyalty counter on it."
+ },
+ "Gríma, Saruman's Footman": {
+  "cost": "{2}{U}{B}",
+  "type": "Legendary Creature — Human Advisor",
+  "power": "1",
+  "toughness": "4",
+  "text": "Gríma can't be blocked.\nWhenever Gríma deals combat damage to a player, that player exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren't cast this way on the bottom of their library in a random order."
+ },
+ "Mycosynth Golem": {
+  "cost": "{11}",
+  "type": "Artifact Creature — Golem",
+  "power": "4",
+  "toughness": "5",
+  "text": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)\nArtifact creature spells you cast have affinity for artifacts. (They cost {1} less to cast for each artifact you control.)"
+ },
+ "Crawling Sensation": {
+  "cost": "{2}{G}",
+  "type": "Enchantment",
+  "text": "At the beginning of your upkeep, you may mill two cards. (You may put the top two cards of your library into your graveyard.)\nWhenever one or more land cards are put into your graveyard from anywhere for the first time each turn, create a 1/1 green Insect creature token."
+ },
+ "The Ten Rings": {
+  "cost": "{8}",
+  "type": "Legendary Artifact",
+  "text": "Your maximum hand size is ten.\nAt the beginning of your end step, if you have fewer than ten cards in hand, draw cards equal to the difference."
+ },
+ "Champions from Beyond": {
+  "cost": "{X}{W}{W}",
+  "type": "Enchantment",
+  "text": "When this enchantment enters, create X 1/1 colorless Hero creature tokens.\nLight Party — Whenever you attack with four or more creatures, scry 2, then draw a card.\nFull Party — Whenever you attack with eight or more creatures, those creatures get +4/+4 until end of turn."
+ },
+ "Riverchurn Monument": {
+  "cost": "{1}{U}",
+  "type": "Artifact",
+  "text": "{1}, {T}: Any number of target players each mill two cards. (Each of them puts the top two cards of their library into their graveyard.)\nExhaust — {2}{U}{U}, {T}: Any number of target players each mill cards equal to the number of cards in their graveyard. (Activate each exhaust ability only once.)"
+ },
+ "Flayer of Loyalties": {
+  "cost": "{8}{C}{C}",
+  "type": "Creature — Eldrazi",
+  "power": "10",
+  "toughness": "10",
+  "text": "When you cast this spell, gain control of target creature until end of turn. Untap that creature. Until end of turn, it has base power and toughness 10/10 and gains trample, annihilator 2, and haste.\nAnnihilator 2 (Whenever this creature attacks, defending player sacrifices two permanents of their choice.)\nTrample"
+ },
+ "Kess, Dissident Mage": {
+  "cost": "{1}{U}{B}{R}",
+  "type": "Legendary Creature — Human Wizard",
+  "power": "3",
+  "toughness": "4",
+  "text": "Flying\nOnce during each of your turns, you may cast an instant or sorcery spell from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead."
+ },
+ "Overmaster": {
+  "cost": "{R}",
+  "type": "Sorcery",
+  "text": "The next instant or sorcery spell you cast this turn can't be countered.\nDraw a card."
+ },
+ "Lunar Convocation": {
+  "cost": "{W}{B}",
+  "type": "Enchantment",
+  "text": "At the beginning of your end step, if you gained life this turn, each opponent loses 1 life.\nAt the beginning of your end step, if you gained and lost life this turn, create a 1/1 black Bat creature token with flying.\n{1}{B}, Pay 2 life: Draw a card."
+ },
+ "Dalkovan Encampment": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you control a Swamp or a Mountain.\n{T}: Add {W}.\n{2}{W}, {T}: Whenever you attack this turn, create two 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step."
+ },
+ "One Ring to Rule Them All": {
+  "cost": "{2}{B}{B}",
+  "type": "Enchantment — Saga",
+  "text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power.\nII — Destroy all nonlegendary creatures.\nIII — Each opponent loses 1 life for each creature card in that player's graveyard."
+ },
+ "Ovika, Enigma Goliath": {
+  "cost": "{5}{U}{R}",
+  "type": "Legendary Creature — Phyrexian Nightmare",
+  "power": "6",
+  "toughness": "6",
+  "text": "Flying\nWard—{3}, Pay 3 life.\nWhenever you cast a noncreature spell, create X 1/1 red Phyrexian Goblin creature tokens, where X is the mana value of that spell. They gain haste until end of turn."
+ },
+ "Parhelion II": {
+  "cost": "{6}{W}{W}",
+  "type": "Legendary Artifact — Vehicle",
+  "power": "5",
+  "toughness": "5",
+  "text": "Flying, first strike, vigilance\nWhenever Parhelion II attacks, create two 4/4 white Angel creature tokens with flying and vigilance that are attacking.\nCrew 4 (Tap any number of creatures you control with total power 4 or more: This Vehicle becomes an artifact creature until end of turn.)"
+ },
+ "Sunspine Lynx": {
+  "cost": "{2}{R}{R}",
+  "type": "Creature — Elemental Cat",
+  "power": "5",
+  "toughness": "4",
+  "text": "Players can't gain life.\nDamage can't be prevented.\nWhen this creature enters, it deals damage to each player equal to the number of nonbasic lands that player controls."
+ },
+ "Angel of Destiny": {
+  "cost": "{3}{W}{W}",
+  "type": "Creature — Angel Cleric",
+  "power": "2",
+  "toughness": "6",
+  "text": "Flying, double strike\nWhenever a creature you control deals combat damage to a player, you and that player each gain that much life.\nAt the beginning of your end step, if you have at least 15 life more than your starting life total, each player this creature attacked this turn loses the game."
+ },
+ "Derevi, Empyrial Tactician": {
+  "cost": "{G}{W}{U}",
+  "type": "Legendary Creature — Bird Wizard",
+  "power": "2",
+  "toughness": "3",
+  "text": "Flying\nWhen Derevi enters and whenever a creature you control deals combat damage to a player, you may tap or untap target permanent.\n{1}{G}{W}{U}: Put Derevi onto the battlefield from the command zone."
+ },
+ "Gilded Drake": {
+  "cost": "{1}{U}",
+  "type": "Creature — Drake",
+  "power": "3",
+  "toughness": "3",
+  "text": "Flying\nWhen this creature enters, exchange control of this creature and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice this creature. This ability still resolves if its target becomes illegal."
+ },
+ "Dollmaker's Shop": {
+  "cost": "{1}{W}",
+  "type": "Enchantment — Room",
+  "text": "Whenever one or more non-Toy creatures you control attack a player, create a 1/1 white Toy artifact creature token.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"
+ },
+ "Mnemonic Betrayal": {
+  "cost": "{1}{U}{B}",
+  "type": "Sorcery",
+  "text": "Exile all opponents' graveyards. You may cast spells from among those cards this turn, and mana of any type can be spent to cast them. At the beginning of the next end step, if any of those cards remain exiled, return them to their owners' graveyards.\nExile Mnemonic Betrayal."
+ },
+ "Planar Nexus": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land is every nonbasic land type. (Nonbasic land types include Cave, Desert, Gate, Lair, Locus, Mine, Power-Plant, Sphere, Tower, and Urza's.)\n{T}: Add {C}.\n{1}, {T}: Add one mana of any color."
+ },
+ "Yawgmoth's Will": {
+  "cost": "{2}{B}",
+  "type": "Sorcery",
+  "text": "Until end of turn, you may play lands and cast spells from your graveyard.\nIf a card would be put into your graveyard from anywhere this turn, exile that card instead."
+ },
+ "The Lord of Pain": {
+  "cost": "{3}{B}{R}",
+  "type": "Legendary Creature — Human Assassin",
+  "power": "5",
+  "toughness": "5",
+  "text": "Menace\nYour opponents can't gain life.\nWhenever a player casts their first spell each turn, choose another target player. The Lord of Pain deals damage equal to that spell's mana value to the chosen player."
+ },
+ "Wrathful Raptors": {
+  "cost": "{4}{R}",
+  "type": "Creature — Dinosaur",
+  "power": "5",
+  "toughness": "5",
+  "text": "Trample\nWhenever a Dinosaur you control is dealt damage, it deals that much damage to any target that isn't a Dinosaur."
+ },
+ "Ultima, Origin of Oblivion": {
+  "cost": "{5}",
+  "type": "Legendary Creature — God",
+  "power": "4",
+  "toughness": "4",
+  "text": "Flying\nWhenever Ultima attacks, put a blight counter on target land. For as long as that land has a blight counter on it, it loses all land types and abilities and has \"{T}: Add {C}.\"\nWhenever you tap a land for {C}, add an additional {C}."
+ },
+ "Ugin's Labyrinth": {
+  "cost": "",
+  "type": "Land",
+  "text": "Imprint — When this land enters, you may exile a colorless card with mana value 7 or greater from your hand.\n{T}: Add {C}. If a card is exiled with this land, add {C}{C} instead.\n{T}: Return the exiled card to its owner's hand."
+ },
+ "Mind's Dilation": {
+  "cost": "{5}{U}{U}",
+  "type": "Enchantment",
+  "text": "Whenever an opponent casts their first spell each turn, that player exiles the top card of their library. If it's a nonland card, you may cast it without paying its mana cost."
+ },
+ "Mirri, Weatherlight Duelist": {
+  "cost": "{1}{G}{W}",
+  "type": "Legendary Creature — Cat Warrior",
+  "power": "3",
+  "toughness": "2",
+  "text": "First strike\nWhenever Mirri attacks, each opponent can't block with more than one creature this combat.\nAs long as Mirri is tapped, no more than one creature can attack you each combat."
+ },
+ "Questing Beast": {
+  "cost": "{2}{G}{G}",
+  "type": "Legendary Creature — Beast",
+  "power": "4",
+  "toughness": "4",
+  "text": "Vigilance, deathtouch, haste\nQuesting Beast can't be blocked by creatures with power 2 or less.\nCombat damage that would be dealt by creatures you control can't be prevented.\nWhenever Questing Beast deals combat damage to an opponent, it deals that much damage to target planeswalker that player controls."
+ },
+ "Ashiok, Dream Render": {
+  "cost": "{1}{U/B}{U/B}",
+  "type": "Legendary Planeswalker — Ashiok",
+  "text": "Spells and abilities your opponents control can't cause their controller to search their library.\n−1: Target player mills four cards. Then exile each opponent's graveyard."
+ },
+ "Zenith Chronicler": {
+  "cost": "{2}",
+  "type": "Artifact Creature — Phyrexian Construct",
+  "power": "3",
+  "toughness": "1",
+  "text": "Whenever a player casts their first multicolored spell each turn, each other player draws a card."
+ },
+ "Mari, the Killing Quill": {
+  "cost": "{1}{B}{B}",
+  "type": "Legendary Creature — Vampire Assassin",
+  "power": "3",
+  "toughness": "2",
+  "text": "Whenever a creature an opponent controls dies, exile it with a hit counter on it.\nAssassins, Mercenaries, and Rogues you control have deathtouch and \"Whenever this creature deals combat damage to a player, you may remove a hit counter from a card that player owns in exile. If you do, draw a card and create two Treasure tokens.\""
+ },
+ "Folio of Fancies": {
+  "cost": "{1}{U}",
+  "type": "Artifact — Book",
+  "text": "Players have no maximum hand size.\n{X}{X}, {T}: Each player draws X cards.\n{2}{U}, {T}: Each opponent mills cards equal to the number of cards in their hand."
+ },
+ "Nalfeshnee": {
+  "cost": "{5}{R}",
+  "type": "Creature — Beast Demon",
+  "power": "4",
+  "toughness": "6",
+  "text": "Flying\nWhenever you cast a spell from exile, copy it. You may choose new targets for the copy. If it's a permanent spell, the copy gains haste and \"At the beginning of the end step, sacrifice this permanent.\" (A copy of a permanent spell becomes a token.)"
+ },
+ "River of Tears": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {U}. If you played a land this turn, add {B} instead."
+ },
+ "Appa, Steadfast Guardian": {
+  "cost": "{2}{W}{W}",
+  "type": "Legendary Creature — Bison Ally",
+  "power": "3",
+  "toughness": "4",
+  "text": "Flash\nFlying\nWhen Appa enters, airbend any number of other target nonland permanents you control. (Exile them. While each one is exiled, its owner may cast it for {2} rather than its mana cost.)\nWhenever you cast a spell from exile, create a 1/1 white Ally creature token."
+ },
+ "Aerial Extortionist": {
+  "cost": "{3}{W}{W}",
+  "type": "Creature — Bird Soldier",
+  "power": "4",
+  "toughness": "3",
+  "text": "Flying\nWhenever this creature enters or deals combat damage to a player, exile up to one target nonland permanent. For as long as that card remains exiled, its owner may cast it.\nWhenever another player casts a spell from anywhere other than their hand, draw a card."
+ },
+ "Weathered Sentinels": {
+  "cost": "{3}",
+  "type": "Artifact Creature — Wall",
+  "power": "2",
+  "toughness": "5",
+  "text": "Defender, reach, vigilance, trample\nThis creature can attack players who attacked you during their last turn as though it didn't have defender.\nWhenever this creature attacks, it gets +3/+3 and gains indestructible until end of turn."
+ },
+ "Nowhere to Run": {
+  "cost": "{1}{B}",
+  "type": "Enchantment",
+  "text": "Flash\nWhen this enchantment enters, target creature an opponent controls gets -3/-3 until end of turn.\nCreatures your opponents control can be the targets of spells and abilities as though they didn't have hexproof. Ward abilities of those creatures don't trigger."
+ },
+ "Inquisitive Glimmer": {
+  "cost": "{W}{U}",
+  "type": "Enchantment Creature — Fox Glimmer",
+  "power": "2",
+  "toughness": "3",
+  "text": "Enchantment spells you cast cost {1} less to cast.\nUnlock costs you pay cost {1} less."
+ },
+ "Charred Foyer": {
+  "cost": "{3}{R}",
+  "type": "Enchantment — Room",
+  "text": "At the beginning of your upkeep, exile the top card of your library. You may play it this turn.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)"
+ },
+ "Fraying Sanity": {
+  "cost": "{2}{U}",
+  "type": "Enchantment — Aura Curse",
+  "text": "Enchant player\nAt the beginning of each end step, enchanted player mills X cards, where X is the number of cards put into their graveyard from anywhere this turn."
+ },
+ "Irma, Part-Time Mutant": {
+  "cost": "{2}{U}",
+  "type": "Legendary Creature — Human Mutant Shapeshifter",
+  "power": "1",
+  "toughness": "1",
+  "text": "At the beginning of combat on your turn, Irma becomes a copy of up to one other target creature you control, except her name is Irma, Part-Time Mutant and she has this ability. Then put a +1/+1 counter on her."
+ },
+ "Sovereign Okinec Ahau": {
+  "cost": "{2}{G}{W}",
+  "type": "Legendary Creature — Cat Noble",
+  "power": "3",
+  "toughness": "4",
+  "text": "Ward {2}\nWhenever Sovereign Okinec Ahau attacks, for each creature you control with power greater than that creature's base power, put a number of +1/+1 counters on that creature equal to the difference."
+ },
+ "Rampaging Yao Guai": {
+  "cost": "{X}{G}{G}{G}",
+  "type": "Creature — Bear Mutant",
+  "power": "2",
+  "toughness": "2",
+  "text": "Vigilance, trample\nThis creature enters with X +1/+1 counters on it.\nWhen this creature enters, destroy any number of target artifacts and/or enchantments with total mana value X or less."
+ },
+ "Firebending Student": {
+  "cost": "{1}{R}",
+  "type": "Creature — Human Monk",
+  "power": "1",
+  "toughness": "2",
+  "text": "Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\nFirebending X, where X is this creature's power. (Whenever this creature attacks, add X {R}. This mana lasts until end of combat.)"
+ },
+ "Planetarium of Wan Shi Tong": {
+  "cost": "{6}",
+  "type": "Legendary Artifact",
+  "text": "{1}, {T}: Scry 2.\nWhenever you scry or surveil, look at the top card of your library. You may cast that card without paying its mana cost. Do this only once each turn. (Look at the card after you scry or surveil.)"
+ },
+ "Brimaz, King of Oreskos": {
+  "cost": "{1}{W}{W}",
+  "type": "Legendary Creature — Cat Soldier",
+  "power": "3",
+  "toughness": "4",
+  "text": "Vigilance\nWhenever Brimaz attacks, create a 1/1 white Cat Soldier creature token with vigilance that's attacking.\nWhenever Brimaz blocks a creature, create a 1/1 white Cat Soldier creature token with vigilance that's blocking that creature."
+ },
+ "Silent-Blade Oni": {
+  "cost": "{3}{U}{U}{B}{B}",
+  "type": "Creature — Demon Ninja",
+  "power": "6",
+  "toughness": "5",
+  "text": "Ninjutsu {4}{U}{B} ({4}{U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, look at that player's hand. You may cast a spell from among those cards without paying its mana cost."
+ },
+ "Silver-Fur Master": {
+  "cost": "{U}{B}",
+  "type": "Creature — Rat Ninja",
+  "power": "2",
+  "toughness": "2",
+  "text": "Ninjutsu {U}{B} ({U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nNinjutsu abilities you activate cost {1} less to activate.\nOther Ninja and Rogue creatures you control get +1/+1."
+ },
+ "Liliana of the Veil": {
+  "cost": "{1}{B}{B}",
+  "type": "Legendary Planeswalker — Liliana",
+  "text": "+1: Each player discards a card.\n−2: Target player sacrifices a creature.\n−6: Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of their choice."
+ },
+ "Radagast of Rhosgobel": {
+  "cost": "{2}{G}{G}",
+  "type": "Legendary Creature — Avatar Wizard",
+  "power": "2",
+  "toughness": "5",
+  "text": "The first creature spell you cast each turn costs {2} less to cast and can be cast as though it had flash."
+ },
+ "Rivaz of the Claw": {
+  "cost": "{1}{B}{R}",
+  "type": "Legendary Creature — Lizard Warlock",
+  "power": "3",
+  "toughness": "3",
+  "text": "Menace\n{T}: Add two mana in any combination of colors. Spend this mana only to cast Dragon creature spells.\nOnce during each of your turns, you may cast a Dragon creature spell from your graveyard.\nWhenever you cast a Dragon creature spell from your graveyard, it gains \"When this creature dies, exile it.\""
+ },
+ "Vnwxt, Verbose Host": {
+  "cost": "{1}{U}",
+  "type": "Legendary Creature — Homunculus",
+  "power": "0",
+  "toughness": "4",
+  "text": "Start your engines! (If you have no speed, it starts at 1. It increases once on each of your turns when an opponent loses life. Max speed is 4.)\nYou have no maximum hand size.\nMax speed — If you would draw a card, draw two cards instead."
+ },
+ "Gluntch, the Bestower": {
+  "cost": "{1}{G}{W}",
+  "type": "Legendary Creature — Jellyfish",
+  "power": "0",
+  "toughness": "5",
+  "text": "Flying\nAt the beginning of your end step, choose a player. They put two +1/+1 counters on a creature they control. Choose a second player to draw a card. Then choose a third player to create two Treasure tokens."
+ },
+ "World at War": {
+  "cost": "{3}{R}{R}",
+  "type": "Sorcery",
+  "text": "After the second main phase this turn, there's an additional combat phase followed by an additional main phase. At the beginning of that combat, untap all creatures that attacked this turn.\nRebound (If you cast this spell from your hand, exile it as it resolves. At the beginning of your next upkeep, you may cast this card from exile without paying its mana cost.)"
+ },
+ "Abdel Adrian, Gorion's Ward": {
+  "cost": "{4}{W}",
+  "type": "Legendary Creature — Human Warrior",
+  "power": "4",
+  "toughness": "4",
+  "text": "When Abdel Adrian enters, exile any number of other nonland permanents you control until Abdel Adrian leaves the battlefield. Create a 1/1 white Soldier creature token for each permanent exiled this way.\nChoose a Background (You can have a Background as a second commander.)"
+ },
+ "Winter Moon": {
+  "cost": "{2}",
+  "type": "Artifact",
+  "text": "Players can't untap more than one nonbasic land during their untap steps."
+ },
+ "Master of Ceremonies": {
+  "cost": "{3}{W}",
+  "type": "Creature — Rhino Druid",
+  "power": "3",
+  "toughness": "4",
+  "text": "At the beginning of your upkeep, each opponent chooses money, friends, or secrets. For each player who chose money, you and that player each create a Treasure token. For each player who chose friends, you and that player each create a 1/1 green and white Citizen creature token. For each player who chose secrets, you and that player each draw a card."
+ },
+ "Yenna, Redtooth Regent": {
+  "cost": "{2}{G}{W}",
+  "type": "Legendary Creature — Elf Noble",
+  "power": "4",
+  "toughness": "4",
+  "text": "{2}, {T}: Choose target enchantment you control that doesn't have the same name as another permanent you control. Create a token that's a copy of it, except it isn't legendary. If the token is an Aura, untap Yenna, then scry 2. Activate only as a sorcery."
+ },
+ "Keen Duelist": {
+  "cost": "{1}{B}",
+  "type": "Creature — Human Wizard",
+  "power": "2",
+  "toughness": "2",
+  "text": "At the beginning of your upkeep, you and target opponent each reveal the top card of your library. You each lose life equal to the mana value of the card revealed by the other player. You each put the card you revealed into your hand."
+ },
+ "Tiamat": {
+  "cost": "{2}{W}{U}{B}{R}{G}",
+  "type": "Legendary Creature — Dragon God",
+  "power": "7",
+  "toughness": "7",
+  "text": "Flying\nWhen Tiamat enters, if you cast it, search your library for up to five Dragon cards not named Tiamat that each have different names, reveal them, put them into your hand, then shuffle."
+ },
+ "Lavinia, Azorius Renegade": {
+  "cost": "{W}{U}",
+  "type": "Legendary Creature — Human Soldier",
+  "power": "2",
+  "toughness": "2",
+  "text": "Each opponent can't cast noncreature spells with mana value greater than the number of lands that player controls.\nWhenever an opponent casts a spell, if no mana was spent to cast it, counter that spell."
+ },
+ "Thief of Sanity": {
+  "cost": "{1}{U}{B}",
+  "type": "Creature — Specter",
+  "power": "2",
+  "toughness": "2",
+  "text": "Flying\nWhenever this creature deals combat damage to a player, look at the top three cards of that player's library, exile one of them face down, then put the rest into their graveyard. You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell."
+ },
+ "Mutable Explorer": {
+  "cost": "{2}{G}",
+  "type": "Creature — Shapeshifter",
+  "power": "1",
+  "toughness": "1",
+  "text": "Changeling (This card is every creature type.)\nWhen this creature enters, create a tapped Mutavault token. (It's a land with \"{T}: Add {C}\" and \"{1}: This token becomes a 2/2 creature with all creature types until end of turn. It's still a land.\")"
+ },
+ "Whispering Madness": {
+  "cost": "{2}{U}{B}",
+  "type": "Sorcery",
+  "text": "Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way.\nCipher (Then you may exile this spell card encoded on a creature you control. Whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost.)"
+ },
+ "Memory Lapse": {
+  "cost": "{1}{U}",
+  "type": "Instant",
+  "text": "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard."
+ },
+ "Eluge, the Shoreless Sea": {
+  "cost": "{1}{U}{U}{U}",
+  "type": "Legendary Creature — Elemental Fish",
+  "power": "*",
+  "toughness": "*",
+  "text": "Eluge's power and toughness are each equal to the number of Islands you control.\nWhenever Eluge enters or attacks, put a flood counter on target land. It's an Island in addition to its other types for as long as it has a flood counter on it.\nThe first instant or sorcery spell you cast each turn costs {U} (or {1}) less to cast for each land you control with a flood counter on it."
+ },
+ "Abyssal Harvester": {
+  "cost": "{1}{B}{B}",
+  "type": "Creature — Demon Warlock",
+  "power": "3",
+  "toughness": "2",
+  "text": "{T}: Exile target creature card from a graveyard that was put there this turn. Create a token that's a copy of it, except it's a Nightmare in addition to its other types. Then exile all other Nightmare tokens you control."
+ },
+ "Tree of Redemption": {
+  "cost": "{3}{G}",
+  "type": "Creature — Plant",
+  "power": "0",
+  "toughness": "13",
+  "text": "Defender\n{T}: Exchange your life total with this creature's toughness."
+ },
+ "Eiganjo Castle": {
+  "cost": "",
+  "type": "Legendary Land",
+  "text": "{T}: Add {W}.\n{W}, {T}: Prevent the next 2 damage that would be dealt to target legendary creature this turn."
+ },
+ "Serra Paragon": {
+  "cost": "{2}{W}{W}",
+  "type": "Creature — Angel",
+  "power": "3",
+  "toughness": "4",
+  "text": "Flying\nOnce during each of your turns, you may play a land from your graveyard or cast a permanent spell with mana value 3 or less from your graveyard. If you do, it gains \"When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 life.\""
+ },
+ "Ezuri, Stalker of Spheres": {
+  "cost": "{2}{G}{U}",
+  "type": "Legendary Creature — Phyrexian Elf Warrior",
+  "power": "3",
+  "toughness": "3",
+  "text": "When Ezuri enters, you may pay {3}. If you do, proliferate twice.\nWhenever you proliferate, draw a card."
+ },
+ "Chain of Smog": {
+  "cost": "{1}{B}",
+  "type": "Sorcery",
+  "text": "Target player discards two cards. That player may copy this spell and may choose a new target for that copy."
+ },
+ "Spider-Punk": {
+  "cost": "{1}{R}",
+  "type": "Legendary Creature — Spider Human Hero",
+  "power": "2",
+  "toughness": "1",
+  "text": "Riot (This creature enters with your choice of a +1/+1 counter or haste.)\nOther Spiders you control have riot.\nSpells and abilities can't be countered.\nDamage can't be prevented."
+ },
+ "Master Biomancer": {
+  "cost": "{2}{G}{U}",
+  "type": "Creature — Elf Wizard",
+  "power": "2",
+  "toughness": "4",
+  "text": "Each other creature you control enters with a number of additional +1/+1 counters on it equal to this creature's power and as a Mutant in addition to its other types."
+ },
+ "Rottenmouth Viper": {
+  "cost": "{5}{B}",
+  "type": "Creature — Elemental Snake",
+  "power": "6",
+  "toughness": "6",
+  "text": "As an additional cost to cast this spell, you may sacrifice any number of nonland permanents. This spell costs {1} less to cast for each permanent sacrificed this way.\nWhenever this creature enters or attacks, put a blight counter on it. Then for each blight counter on it, each opponent loses 4 life unless that player sacrifices a nonland permanent of their choice or discards a card."
  }
 }

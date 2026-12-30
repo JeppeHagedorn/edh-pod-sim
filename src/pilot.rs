@@ -834,8 +834,8 @@ impl Game {
         if self.no_aim { return true }
         // --- staples
         if self.any.watches && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_blight > 0 && !self.bf.iter().any(|m| m.ctrl == by && m.types & CREATURE != 0) { return false }
-        if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).len() < self.def(self.bf[i].card).r.ward_sacs.max(1) as usize) { return false }
-        self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_MONO != 0 && self.bf[i].ctrl != by && src.is_some_and(|(k, _)| (k & 31).count_ones() == 1)) && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
+        if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && !self.unwarded(i) && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).len() < self.def(self.bf[i].card).r.ward_sacs.max(1) as usize) { return false }
+        self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_MONO != 0 && self.bf[i].ctrl != by && src.is_some_and(|(k, _)| (k & 31).count_ones() == 1)) && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && (self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() || self.unwarded(i)) && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0) || self.ward_bends(i, by, &w))
             && (!self.any.birds || self.aim_tax_ok(i, by, spell)))
     }
@@ -1361,7 +1361,7 @@ impl Game {
             let d = self.def(c);
             // --- sets (a land with an adventure: its other half is a spell)
             if d.types & LAND != 0 && d.half.is_none() || seen.contains(&c) { continue }
-            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p)
+            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p) && !self.flashes_by(p, c)
                 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) {
                 if self.legal(p, Action::Cast(f, HALF)) {
@@ -1393,6 +1393,12 @@ impl Game {
                 if full { xs = (1..=xs.iter().copied().max().unwrap_or(0).min(MOST)).collect() }
                 xs.sort();
                 xs.dedup();
+            // --- named3 (what is worth next to nothing)
+            } else if let Some(f) = &d.r.sac_less {
+                let of = self.many(p, f, 0);
+                let n = of.len() as i32;
+                let k = of.iter().filter_map(|&x| self.idx(x)).filter(|&i| self.perm_value(i) + self.kin_loss(i) < 1.0).count() as i32;
+                xs = if full { (0..=n).collect() } else if k > 0 { vec![0, k] } else { vec![0] };
             } else if d.r.sac_x {
                 let n = self.givable(p).len() as i32;
                 xs = [0, 1, 2, 3, 4, 6, 9, 14, n].into_iter().filter(|&k| k <= n).collect();
@@ -2037,7 +2043,7 @@ impl Game {
         // (an Equipment to and fro between two creatures, each time a little better: enough is enough)
         let mut worn: Vec<u32> = vec![];
         for _ in 0..80 {
-            if self.over || !self.pl[p as usize].alive { return }
+            if self.over || !self.pl[p as usize].alive || self.named.third.ended { return }
             // --- vren
             if let Some(a) = self.silence_first(p) { self.act(p, a); continue }
             // --- staples

@@ -250,7 +250,7 @@ impl Game {
         }
     }
     /// The permanent at i is airbent.
-    fn airbent(&mut self, i: usize) {
+    pub(super) fn airbent(&mut self, i: usize) {
         let (id, card, q, token) = (self.bf[i].id, self.bf[i].real(), self.bf[i].owner, self.view(i).token);
         say!(self, "    {} is airbent", self.def(self.bf[i].card).name);
         self.leave(i, How::Exile);
@@ -270,6 +270,7 @@ impl Game {
     /// The next end step has begun: whoever was called goes home.
     pub(super) fn sent_home(&mut self) {
         self.glimpses_end();
+        self.betrayal_ends();
         for id in std::mem::take(&mut self.named.called) {
             let Some(i) = self.idx(id) else { continue };
             say!(self, "    {} returns to the command zone", self.def(self.bf[i].real()).name);

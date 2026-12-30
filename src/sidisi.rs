@@ -538,7 +538,7 @@ impl Game {
               }
               self.go_together(&gone, How::Sacrifice, true);
             },
-            Fx::LookAndSteal { n } => {
+            Fx::LookAndSteal { n, grave } => {
                 let q = c.that;
                 let mut seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(q)).collect();
                 let best = |g: &Game| {
@@ -552,7 +552,8 @@ impl Game {
                         self.pl[me as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner: q, any: true, by: 0 });
                     }
                 }
-                self.to_bottom(q, seen);
+                // --- named3
+                if *grave { for k in seen { self.to_gy(q, k) } } else { self.to_bottom(q, seen) }
             }
             Fx::Plot => {} // done as the ability is used
             Fx::TakeLand => {

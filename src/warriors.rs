@@ -15,7 +15,11 @@ impl Game {
             if self.any.burn && self.phase == Phase::Main2 { self.after_combat() }
             return true;
         }
-        self.phase = match self.back.take().unwrap_or(self.phase) { Phase::Main1 => Phase::Combat, Phase::Combat => Phase::Main2, Phase::Main2 => return false };
+        self.phase = match self.back.take().unwrap_or(self.phase) { Phase::Main1 => Phase::Combat, Phase::Combat => Phase::Main2, Phase::Main2 => {
+            // --- named3
+            if self.late_combat() { self.back = Some(Phase::Main2); self.phase = self.more.remove(0); return true }
+            return false
+        } };
         if self.phase == Phase::Main2 { self.sculpted(self.active) }
         // --- axonil
         if self.any.burn && self.phase == Phase::Main2 { self.after_combat() }
@@ -99,6 +103,8 @@ impl Game {
         }) }
         if let (1, Some(f)) = (x, &r.counter_or) { return (0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, 0) && (self.is_human(p) || !f.wide() || self.unwanted(i, p))) }
         if x == 0 && r.blight_cost > 0 && !self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0) { return false }
+        // --- named3
+        if let Some(f) = &r.sac_less { return x >= 0 && self.many(p, f, 0).len() >= x as usize }
         if r.sac_x { return x >= 0 && self.givable(p).len() >= x as usize }
         let (1, Some(k)) = (x, &r.other) else { return true };
         let v = self.card_view(card, p);
@@ -127,6 +133,8 @@ impl Game {
         if !r.spree.is_empty() { say!(self, "    modes {}", (0..r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| (k + 1).to_string()).collect::<Vec<_>>().join(", ")) }
         if r.escalate_tap && x.count_ones() > 1 { self.tap_for(p, &self.any_creature().clone(), x.count_ones() as usize - 1, card) }
         if r.blight_cost > 0 && x == 0 { self.blight(p, r.blight_cost) }
+        // --- named3
+        if let Some(f) = &r.sac_less { if x > 0 { let v = self.card_view(card, p); self.sac_many(p, f, View { id: 0, ..v }, x) } return 0 }
         if r.sac_x {
             let n = x as usize;
             for id in self.choose_perms(p, "Sacrifice which creatures?", Some(card), |g| g.givable(p), n, n, |g| g.givable(p).into_iter().take(n).collect()) {

@@ -39,6 +39,10 @@ pub struct Shape {
     pub stripped: bool,
     pub sole: bool,
     pub only: bool,
+    // --- named3
+    /// it lasts as long as a counter of this kind lies on it / the land has no types and abilities and makes {C}
+    pub scar: Option<Counted>,
+    pub waste: bool,
 }
 /// A delayed triggered ability.
 #[derive(Clone)]
@@ -97,6 +101,8 @@ impl Game {
             && (!k.akin || v.kw & CHANGELING != 0 && self.bf.iter().any(|m| m.ctrl == me && m.types & CREATURE != 0) || self.shares_kind(v, me))
             && (!k.imprinted || self.idx(me_id).is_some_and(|i| self.bf[i].hidden.is_some_and(|c| self.def(c).types & v.types & !BASIC != 0)))
             && (!k.unplayed || !self.named.more.playing)
+            // --- named3
+            && self.fits_third(k, v, me)
             && (!k.this_cast || v.id == 0 || self.idx(v.id).is_some_and(|i| self.bf[i].was_cast && self.bf[i].born == self.turn))
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             // --- sets
@@ -184,6 +190,8 @@ impl Game {
                     Some(i) => h.to.as_ref().is_some_and(|f| self.fits_at(f, i, p, id)),
                     None => match h.who.as_str() { "you" => q == p, "opps" => q != p, "players" => true, _ => false },
                 };
+                // --- named3
+                if (h.times == 0 || h.plus < 0 || h.half || h.most.is_some()) && self.raw_from(src, combat) { continue }
                 if !hits || h.by.as_ref().is_some_and(|f| !self.fits(f, src, p, id)) { continue }
                 if h.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ruling_ctx(p, card, id))) { continue }
                 // --- events

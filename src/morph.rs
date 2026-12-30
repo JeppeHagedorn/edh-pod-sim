@@ -469,6 +469,8 @@ impl Game {
             // --- named
             self.named.seized = self.def(k).r.commandeers || self.def(k).r.flips && { let won = self.rng.below(2) == 0; say!(self, "    {} {} the flip", self.name(q), if won { "wins" } else { "loses" }); won };
             self.rebuffed = self.def(k).r.rebuffs;
+            // --- named3
+            self.named.third.lapsed = self.def(k).r.lapses;
             // --- vren
             self.delayed = self.def(k).r.delays;
             if self.def(k).r.or_hand && self.hand_for_it(p, k) { (self.countered_by, self.rebuffed, self.delayed) = (None, false, 0); return true }

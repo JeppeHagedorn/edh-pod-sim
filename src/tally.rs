@@ -241,6 +241,8 @@ impl Game {
     /// What the additional cost of a spell needs (`set_apart`).
     pub(super) fn priced(&self, p: u8, card: CardId, from: From, x: i32) -> Option<Vec<(u32, bool)>> {
         let r = &self.def(card).r;
+        // --- named3
+        if let (Some(f), true) = (&r.sac_less, x > 0) { let of = self.many(p, f, 0); return (of.len() >= x as usize).then(|| of.into_iter().take(x as usize).map(|id| (id, false)).collect()) }
         match &r.price { Some(a) if !(r.or_kick && x == 1) => self.set_apart(p, a, &View { id: 0, ..self.view_from(card, p, from) }, 0), _ => Some(vec![]) }
     }
     /// What f says with these permanents set apart; false if there aren't enough.

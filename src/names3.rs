@@ -76,6 +76,7 @@ impl Game {
 
     // ---- what `refresh` does
     pub(super) fn refresh_names3(&mut self) {
+        self.refresh_named3();
         self.named.more.shunned = [0; 8];
         for k in 0..self.bf.len() {
             if self.bf[k].blank { continue }
@@ -178,6 +179,8 @@ impl Game {
         match e.by {
             GLIMPSED => Some(true),
             STASH => Some(self.active == p && e.owner != p && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.stashes)),
+            // --- named3
+            _ if self.may_betray(e).is_some() => self.may_betray(e),
             BURIED => Some(self.pl[e.owner as usize].gy.contains(&e.card)),
             _ => None,
         }

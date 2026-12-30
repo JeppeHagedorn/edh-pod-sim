@@ -70,6 +70,8 @@ pub(crate) struct State {
     pub(super) called: Vec<u32>,
     // --- names3
     pub(super) more: names3::More,
+    // --- named3
+    pub(crate) third: named3::Third,
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;
@@ -103,6 +105,7 @@ impl Game {
     pub(super) fn named_turn(&mut self, p: u8) {
         self.names2_turn(p);
         self.names3_turn();
+        self.named3_turn();
         self.named.log.clear();
         self.named.furies.retain(|&q| q != p);
         for m in &mut self.bf { if m.quiet { (m.quiet, m.stilled) = (false, false) } (m.past, m.brisk, m.foiled) = (0, false, false) }
@@ -112,6 +115,7 @@ impl Game {
     /// A turn of p's ends: what was taken until the end of it goes back.
     pub(super) fn named_ends(&mut self, p: u8) {
         self.names2_ends(p);
+        self.named3_ends(p);
         let turn = self.turn;
         let (over, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.named.nabbed).into_iter().partition(|x| x.1 == p && x.2 < turn);
         self.named.nabbed = rest;
