@@ -6275,7 +6275,7 @@ fn only_draws(fx: &[Fx]) -> bool {
 }
 fn adds_combat(fx: &[Fx]) -> bool {
     fx.iter().any(|f| match f {
-        Fx::MoreCombats { .. } | Fx::Onslaught => true,
+        Fx::MoreCombats { .. } | Fx::Onslaught | Fx::LateCombat => true,
         Fx::If { then, other, .. } => adds_combat(then) || adds_combat(other),
         _ => false,
     })

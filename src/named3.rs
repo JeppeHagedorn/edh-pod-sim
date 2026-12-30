@@ -120,7 +120,7 @@ impl Game {
         }
     }
     /// Another combat and main phase after the second main phase.
-    pub(super) fn late_combat(&mut self) -> bool {
+    pub(crate) fn late_combat(&mut self) -> bool {
         if self.named.third.late == 0 { return false }
         self.named.third.late -= 1;
         for m in &mut self.bf { if m.attacked && m.types & CREATURE != 0 { m.wake() } }

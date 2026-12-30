@@ -1864,6 +1864,8 @@ impl Game {
             self.extra_combat -= 1;
             self.combats(None);
         }
+        // --- named3 (one after the second main phase)
+        if self.any.named && from == Phase::Main2 && self.more.is_empty() { self.late_combat(); }
         while ok(self) && self.more.first() == Some(&Phase::Combat) {
             self.more.remove(0);
             self.phase = Phase::Combat;

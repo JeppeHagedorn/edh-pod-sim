@@ -2146,3 +2146,16 @@ fn wylls_reversal() {
     assert!(t.0.idx(a).is_some() || there(&t, 0, "Protean Hulk") == 1, "{}", log(&t));
     assert!(said(&t, "rolls"));
 }
+#[test]
+fn the_pilot_casts_world_at_war() {
+    let mut t = start();
+    for _ in 0..2 { on(&mut t, 0, "Protean Hulk"); }
+    lands(&mut t, 0, "Mountain", 5);
+    hold(&mut t, 0, "World at War");
+    t.0.active = 0;
+    t.0.phase = Phase::Main1;
+    t.0.finish_turn();
+    assert!(said(&t, "cast World at War"), "{}", log(&t));
+    let n = t.0.log.as_ref().unwrap().iter().filter(|l| l.contains("attack ") && l.contains("Protean Hulk")).count();
+    assert!(n >= 2, "{}", log(&t));
+}
