@@ -1103,8 +1103,8 @@
     7: a colour that a land got from elsewhere costs no life. 7: "counters on it" are also -1/-1, shield and keyword counters (Angelic Sleuth, Ghalta's deck). 4: a clone, or a creature with an exchanged text box, is looked for as the card it is. 3: Grasp of Fate gives back no card for a token copy.
     3: Altar of Bhaal exiles Alexios after his attack. 2: proliferate counts all kinds. One each: a creature tapped for Collective Effort, a land's life paid once for all its mana, a -1/-1 counter as "a counter" for Reconnaissance Partition.
     The win rates and brackets are those of the release, not measured again.
-  - Random pods (some 22 hand-made staples, 30 cards of steps 3 and 4 and 11 other converted ones in each deck): 800 games of 100 pods from the command line and 300 from a person's seat with random answers in 75 more, each played again from its answers: no crash, none endless.
-@@TIME@@
+  - Random pods (some 22 hand-made staples, 30 cards of steps 3 and 4 and 11 other converted ones in each deck): 1,600 games of 200 pods from the command line and 300 from a person's seat with random answers in 75 more, each played again from its answers: no crash, none endless.
+  - Computing time: +2% (24 pods, 720 games on a quiet machine; single pods -22 to +42%, most of it other games).
   - Against Forge: 274 cards (every entry that the merge changed, and 160 of the new ones at random, seed 505): 15 differed, 14 of them by chance, by a known limit or by a script narrower than its card (settled in known.json); the last was Rot-Curse Rakshasa: a converted card with decayed, or a decayed counter, wasn't sacrificed
     after its attack unless some card switched `any.leaders` on. In 17 nothing but the card itself was seen.
   - Tests: src/tests/steps.rs, deck steps.json: hand-made cards beside the converted ones of these steps (Moxen, Ancient Tomb with Urborg and K'rrik, Dismember, Bloodletter, Metamorph and Eldrazi Displacer, The Ozolith with Doubling Season, Opposition Agent, N'ghathrod, Teferi's Protection), and a dozen positions with a borrowed Alexios.
