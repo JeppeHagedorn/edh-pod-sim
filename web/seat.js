@@ -52,6 +52,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
   }
   function close() { A = null; tiles = new Map(); mats = new Map(); sheet.hidden = true; sheet.html = ""; delete dock.dataset.ask; document.body.classList.remove("asking", "start"); }
   // ---- an attack goes for a player, or for a planeswalker (256 + its id)
+  const isBattle = (id) => /^protected by/.test(perm(id)[14]);
   const PW = 256, at0 = (t) => t < PW ? label(t) : cname(perm(t - PW)[1]), goals = () => [...A.opps, ...A.walkers.map((w) => PW + w[0])];
   const may = (i, t) => (A.only.find((o) => o[0] === i)?.[1] ?? goals()).includes(t);
   /** What attacks in any case, where the suggestion has it. */
@@ -259,7 +260,7 @@ export function makeSeat({ $, $$, esc, img, art, face, cname, say, plain, rules,
       const n = U.to.size, tax = (q) => A.tax.find((x) => x[0] === whom(q)), hit = (q) => A.can.filter((i) => U.to.get(i) === q).reduce((a, i) => a + Math.max(0, perm(i)[4]), 0), free = A.can.length - n;
       const total = goals().filter(hit).map((q) => `${hit(q)} at ${esc(at0(q))}`).join(", ");
       return panel({ title: "Who attacks?", sub: U.note ? `<b>${esc(U.note)}</b>` : [esc(limits()), n ? `Damage if nothing blocks: ${total || 0}.` : `Choose a player${A.walkers.length ? " or planeswalker" : ""}, then click your creatures.`].filter(Boolean).join(" "),
-        list: goals().map((q) => `<button class="opt ${q === U.aim ? "on" : ""}" data-aim="${q}" aria-pressed="${q === U.aim}"><i style="${q < PW ? deckArt(q) : art(at0(q))}"></i><span>${esc(at0(q))}<small>${q < PW ? `${S.pl[q].life} life` : `${esc(whose(whom(q)))}, loyalty ${perm(q - PW)[9]}`}${tax(q) ? `, ${tax(q)[1]} mana an attacker` : ""}${hit(q) ? `, ${hit(q)} coming` : ""}</small></span></button>`).join(""),
+        list: goals().map((q) => `<button class="opt ${q === U.aim ? "on" : ""}" data-aim="${q}" aria-pressed="${q === U.aim}"><i style="${q < PW ? deckArt(q) : art(at0(q))}"></i><span>${esc(at0(q))}<small>${q < PW ? `${S.pl[q].life} life` : isBattle(q - PW) ? `${esc(label(whom(q)))} protects it, defense ${perm(q - PW)[9]}` : `${esc(whose(whom(q)))}, loyalty ${perm(q - PW)[9]}`}${tax(q) ? `, ${tax(q)[1]} mana an attacker` : ""}${hit(q) ? `, ${hit(q)} coming` : ""}</small></span></button>`).join(""),
         main: btn("main", n ? `Attack with ${n}` : "No attack", `main${!n && !A.hint.length ? " hinted" : ""}`, "Space"),
         more: (n && free === 0 && [...U.to.values()].every((q) => q === U.aim) ? "" : btn("all", `All at ${esc(at0(U.aim))}`, "", "A")) + (n > A.must.length ? btn("clear", "Clear", "low", "Esc") : ""), sug: A.hint.length > A.must.length || A.hint.some(([i, q]) => U.to.get(i) !== q) });
     },

@@ -191,7 +191,8 @@ class Card:
         out = []
         for a in s.split(","):
             # (battles: said as planeswalkers are)
-            if re.search(r"\b(non)?Battle\b", a): out.append(re.sub(r"\bplaneswalker\b", "battle", self.alt(re.sub(r"Battle\b", "Planeswalker", a), zone, stack)).replace("nonplaneswalker", "nonbattle")); continue
+            a = re.sub(r"^Card\.Battle(?=$|\+)", "Battle", a)
+            if re.search(r"^Battle(?=$|\.)|[.+]nonBattle(?=$|\+)", a): out.append(re.sub(r"\bplaneswalker\b", "battle", self.alt(re.sub(r"^Battle|(?<=non)Battle", "Planeswalker", a), zone, stack)).replace("nonplaneswalker", "nonbattle")); continue
             # words for several kinds of cards
             m = re.search(r"\b(Historic|Outlaw)\b", a)
             if m:
