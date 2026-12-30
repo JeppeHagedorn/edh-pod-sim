@@ -16,7 +16,7 @@ impl Game {
     pub fn put_minus(&mut self, i: usize, n: i32, by: u8) {
         if n <= 0 { return }
         // --- staples (damage in combat isn't an effect)
-        let n = if self.any.watches { n * self.swelled(i, self.hitting) * if self.bf[i].ctrl != by { self.swells(by) } else { 1 } } else { n };
+        let n = self.swollen(i, n, self.hitting, by);
         let m = &mut self.bf[i];
         if m.counters > 0 { m.pairs += n.min(m.counters) }
         m.counters -= n;
@@ -54,6 +54,8 @@ impl Game {
         }).sum()
     }
     pub(super) fn poison(&mut self, q: u8, n: i32) {
+        // --- events
+        let n = if self.any.events { self.swells(self.putter(q), q, n) } else { n };
         self.pl[q as usize].poison += n;
         say!(self, "    {} has {} poison counters", self.name(q), self.pl[q as usize].poison);
     }

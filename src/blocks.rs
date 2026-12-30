@@ -153,16 +153,20 @@ impl Game {
     /// How much damage is dealt after what replaces it, and how much is added once everything else has been counted. Whoever is dealt it, or controls what is, puts
     /// that in order (616.1): first what makes it less, then what multiplies it, and last what adds to it.
     pub(super) fn harmed(&self, n: i32, src: &View, i: Option<usize>, q: u8, combat: bool) -> (i32, i32) {
-        let (mut n, mut less, mut times, mut more, mut most) = (n, 0, 1, 0, i32::MAX);
-        for m in self.bf.iter().filter(|m| !m.blank) {
-            for h in &self.def(m.card).r.damage {
+        let (mut n, mut less, mut times, mut more, mut most, mut half) = (n, 0, 1, 0, i32::MAX, false);
+        for (p, id, card, h) in self.harms() {
+            {
                 if h.combat.is_some_and(|c| c != combat) || n <= 0 { continue }
                 let hits = match i {
-                    Some(i) => h.to.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)),
-                    None => match h.who.as_str() { "you" => q == m.ctrl, "opps" => q != m.ctrl, "players" => true, _ => false },
+                    Some(i) => h.to.as_ref().is_some_and(|f| self.fits_at(f, i, p, id)),
+                    None => match h.who.as_str() { "you" => q == p, "opps" => q != p, "players" => true, _ => false },
                 };
-                if !hits || h.by.as_ref().is_some_and(|f| !self.fits(f, src, m.ctrl, m.id)) { continue }
-                if h.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(m.ctrl, self.view(self.idx(m.id).unwrap())))) { continue }
+                if !hits || h.by.as_ref().is_some_and(|f| !self.fits(f, src, p, id)) { continue }
+                if h.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ruling_ctx(p, card, id))) { continue }
+                // --- events
+                if !h.fx.is_empty() { continue }
+                half |= h.half;
+                if let Some(k) = &h.more { more += self.num(k, &self.ruling_ctx(p, card, id)) }
                 times *= h.times;
                 if h.plus < 0 { less += h.plus } else { more += h.plus }
                 if let Some(k) = h.most { most = most.min(k) }
@@ -171,19 +175,22 @@ impl Game {
         n = (n + less).max(0) * times;
         if n == 0 { more = 0 }
         if most < i32::MAX { (n, more) = ((n + more).min(most), 0) }
+        // --- events (what doubles it comes after this)
+        if half { (n, more) = ((n + more) / 2, 0) }
         (n, more)
     }
     /// n +1/+1 counters are put on the permanent at i: how many it gets.
     pub(super) fn grown(&self, i: usize, n: i32) -> i32 {
         if n <= 0 { return n }
-        let of = || self.bf.iter().filter(|m| m.ctrl == self.bf[i].ctrl && !m.blank).flat_map(|m| self.def(m.card).r.growth.iter().filter(move |g| self.fits_at(&g.f, i, m.ctrl, m.id) && self.grows_now(g, m)));
+        let p = self.bf[i].ctrl;
         // (their controller chooses the order: first what adds)
-        let sum = n + of().map(|g| g.plus).sum::<i32>();
-        of().map(|g| g.times).fold(sum, |a, b| a.saturating_mul(b).min(HUGE))
+        self.more_of(n, self.growths().filter(|(m, g)| self.reaches(g, m, p, None) && self.fits_at(&g.f, i, m.ctrl, m.id)))
     }
     /// A token enters where something doubles tokens.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn enter_more(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>) -> u32 {
+        // --- events
+        let card = if self.any.events { self.swapped(card, ctrl) } else { card };
         let k: i32 = self.bf.iter().filter(|m| m.ctrl == ctrl && !m.blank).map(|m| self.def(m.card).r.token_times.max(1)).fold(1, |a, b| (a * b).min(16));
         // --- staples (what comes with it)
         let k = if self.any.mints { self.mint(card, ctrl, tapped, k) } else { k };
@@ -315,6 +322,17 @@ impl Game {
                     let src = self.card_view(c, q);
                     if t.cond.as_ref().is_some_and(|k| !self.cond(k, &Ctx { it, that, n, ..self.ctx(q, src) })) { continue }
                     self.queue.push(Pending { src, ctrl: q, idx: k as u8, it, that, n, x: 0 });
+                }
+            }
+        }
+        // --- lasting
+        if self.any.lasting {
+            for (q, card, id) in self.rulings() {
+                if ev == Ev::AttackWith && q != that { continue }
+                for (k, t) in self.def(card).r.trig.iter().enumerate().filter(|(_, t)| t.on == ev) {
+                    let Some(&it) = of.iter().find(|v| self.fits(&t.f, v, q, id)) else { continue };
+                    let c = Ctx { it, that, n, ..self.ruling_ctx(q, card, id) };
+                    if t.cond.as_ref().is_none_or(|k| self.cond(k, &c)) { self.queue.push(Pending { src: c.src, ctrl: q, idx: k as u8, it, that, n, x: 0 }) }
                 }
             }
         }
@@ -526,7 +544,7 @@ impl Game {
                 if self.any.leaders { self.rolled(me, n) }
                 if let Some((_, fx)) = of.iter().rev().find(|x| x.0 <= n) { self.run(fx, c) }
             }
-            Fx::Experience { n } => { let n = self.num(n, c); self.pl[me as usize].experience += n * self.swells(me) }
+            Fx::Experience { n } => { let n = self.num(n, c); self.pl[me as usize].experience += self.swells(me, me, n) }
             Fx::Sight { n, f, take, to, tapped, rest, attacking } => {
                 let n = self.num(n, c);
                 let mut seen: Vec<CardId> = (0..n).filter_map(|_| self.pop_top(me)).collect();

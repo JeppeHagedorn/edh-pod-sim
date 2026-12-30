@@ -110,7 +110,8 @@ impl Game {
         if (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast(p, card, place) || self.def(card).types & CREATURE != 0 && self.golem(p) { return self.not_cast(p, card, owner, after, place) }
         // (additional costs are paid all the same: x is the way to do it)
         // --- axonil
-        self.unpaid = true;
+        // --- permits
+        self.unpaid = !std::mem::take(&mut self.prepaid);
         // (Aven Interrupter's price first: what is left says which ways there are)
         if self.any.birds && (self.ways(p, card).is_empty() || !self.pay_far_tax(p, place)) { return self.not_cast(p, card, owner, after, place) }
         let Some(x) = self.pick_way(p, card) else { return self.not_cast(p, card, owner, after, place) };
@@ -182,6 +183,8 @@ impl Game {
                 say!(self, "    {} is exiled with {n} time counters", d.name);
             }
             (After::Exile, _) | (_, Some(_)) => o.gone.push(card),
+            // --- permits
+            (After::Graveyard, None) if d.r.buyback && x == 1 => { say!(self, "    {} returns to hand", d.name); self.pl[owner as usize].hand.push(card) }
             // --- staples
             (After::Graveyard, None) if d.r.seventh => { let k = o.library.len().saturating_sub(6); o.library.insert(k, card) }
             (After::Graveyard, None) if d_back => { o.library.push(card); self.shuffle_library(owner) }

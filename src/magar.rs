@@ -115,7 +115,7 @@ impl Game {
         self.tossed = Some(card);
         // --- staples
         if self.any.leaders { self.pl[p as usize].pitched.push(card) }
-        self.emit(Ev::Discards, self.plain_view(card, p), p);
+        self.emit_n(Ev::Discards, self.plain_view(card, p), p, 1);
     }
     /// An Equipment that hides only what is small (Thieves' Tools).
     pub(super) fn slip_by(&mut self) {

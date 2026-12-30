@@ -182,6 +182,8 @@ impl Game {
     /// To a player's graveyard, or into exile.
     pub(super) fn to_gy(&mut self, q: u8, card: CardId) {
         let owner = q;
+        // --- events
+        if self.any.events && self.kept_out(q, card) { return }
         // --- staples
         if self.any.mills { self.sinks(q, card) }
         // --- vren

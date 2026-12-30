@@ -280,7 +280,8 @@ class Card:
         m = re.fullmatch(r"(.*?)((?:/(?:Times|Plus|Minus|Twice|Thrice|HalfDown|HalfUp|NMinus|LimitMax)[.\w]*)*)", v)
         v, mods = m[1], [x for x in m[2].split("/") if x]
         def base():
-            if v == "Count$xPaid": return "x"
+            # (X of the spell that somebody has cast is what the event brings)
+            if v == "Count$xPaid": return "amount" if c and c.event == "cast" else "x"
             # (what a spell's additional cost sacrificed)
             if v in ("Sacrificed$CardPower", "Sacrificed$CardManaCost") and c and c.spell and "sac_cost" in self.e and "X" not in self.head.get("ManaCost", "") and self.e.get("sac_mv", v[-1] == "t") == (v[-1] == "t"):
                 if v[-1] == "t": self.e["sac_mv"] = True
@@ -698,6 +699,9 @@ class Forge:
             self.add_half(h.name, {"type": h.facts()["type"]} | h.convert())
             e["back"] = h.name
             return e, c.facts()
+        if mode == "Prepare" and len(sides) == 2 and hasattr(c, "prepares"):
+            c.preparing = sides[1]
+            return c.convert(), c.facts()
         raise Refuse("double-faced card" if mode in ("DoubleFaced", "Modal") else "two halves", str(mode))
     def two_faces(self, c, h, mode):
         """Cards that transform, cards with another card on the back, split cards."""

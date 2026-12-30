@@ -84,7 +84,7 @@ RULES = {
     "library": (r"\blibrary\b", r"\"take|sight|rearrange|recall|bury|tutor|fetch|search|look|mill|top|library|scry|surveil|dig|reveal|impulse|exile|shuffle|cascade|discover|cycle_to|draw|tuck|hideaway|explore|find|under|learn|bottom|connive|manifest|sift|gather|turn_over|until|foretell|deck|goes|flip|miracle", ""),
     "discard": (r"\bdiscards?\b", r"discard|pitch|loot|rummage|wheel|connive|hand", ""),
     "hand": (r"\bto (its|their) owner's hands?\b|\bto your hand\b", r"bounce|regrow|recall|hand|return|recover|buyback", ""),
-    "exile": (r"\bexiles?\b(?! it instead)", r"exil|flicker|blink|remove|cast_freely|impulse|hide|void|foretell|unearth|suspend|encore|escape|disturb|flashback|embalm|cascade|discover|adventure|delve|banish|play|gy|scavenge|tax", ""),
+    "exile": (r"\bexiles?\b(?! it instead)", r"exil|falls|shuns|flicker|blink|remove|cast_freely|impulse|hide|void|foretell|unearth|suspend|encore|escape|disturb|flashback|embalm|cascade|discover|adventure|delve|banish|play|gy|scavenge|tax", ""),
     "destroy": (r"\bdestroys?\b", r"destroy|remove|wrath|sweep|fight", ""),
     "sacrifice": (r"\bsacrifices?\b", r"sac|remove|edict|token|leave|exploit|devour|cumulative|echo|keep_for", ""),
     "untap": (r"\buntap\b", r"borrow|untap|arbor|wake|seedborn", ""),
@@ -99,13 +99,13 @@ RULES = {
     "opponent only": (r"opponent|player", r"\b(target_opponent|each_opponent|opponents|each_opp|target_opp)\b", "only back"),
     "any target": (r"\bany target\b", r"any_target|divide|split|any", ""),
     "may": (r"\byou may (?!cast|play|pay|look|choose|spend|activate|put a land card|have a |have up|only)|\bup to one\b", r"may|\"pay\"|opt|rummage|pitch|copy_spell|clone|draw|sight|dig|mill_take|_unless|pay_untapped|exert|token|counters|sac_self_then|enter_with|unless|cycle_do|life|choose|search|tutor|put_from_hand|\"other\": \{", ""),
-    "if": (r"(?!if it's black)(?<!only )\bif (you|a|an|it|that|there|no|the|~)\b", r"\"if\"|\"c\"|needs|did|unless|may|pay|if |kicker|less|instead|watch|x >=|evoke|other|until|then|clash|flashback|escape|return_dead|die|impulse|it_is|_unless|discover|cascade|damage|times|exile|sorcery|once|replace|trick|flash|\"rest\"|life_bonus|gain_times|twice", ""),
+    "if": (r"(?!if it's black)(?<!only )\bif (you|a|an|it|that|there|no|the|~)\b", r"\"if\"|\"c\"|falls|growth|twice|_double|needs|did|unless|may|pay|if |kicker|less|instead|watch|x >=|evoke|other|until|then|clash|flashback|escape|return_dead|die|impulse|it_is|_unless|discover|cascade|damage|times|exile|sorcery|once|replace|trick|flash|\"rest\"|life_bonus|gain_times|twice", ""),
     "unless": (r"\bunless\b", r"unless|pay|tax|counter|if|less|cumulative|keep_for|ward|echo", ""),
     "counter target": (r"\bcounter target\b", r"counter", ""),
     "copy": (r"\bcop(y|ies)\b", r"cop|clone|mirror|storm|replicate|populate|demonstrate|token|magecraft|embalm|eternal|myriad|squad|offspring|encore|conspire|twin|casualty|double", ""),
     "for each": (r"\bfor each\b|\bequal to\b|where X is|\bX is\b", r"attack_tax|drain|ticks|same_type|bite|fight|#|\bx\b|per|count|half|amount|life|hand|each|\.|charge|devotion|domain|deaths|_mv|drawn|opps|energy|experience|less|landed|raiders|counters|converge|party|remove|damage|cast|done|did|commander|draw|sac|spells|mana_spent|grown|newcomers|double|kicked", ""),
     "protection": (r"\bprotection from\b", r"prot", ""),
-    "draw": (r"\bdraws? (a|two|three|four|five|six|seven|that many|X|cards)\b", r"draw|wheel|loot|connive|explore|investigate|cycle|learn|rummage|keep|clue", ""),
+    "draw": (r"\bdraws? (a|two|three|four|five|six|seven|that many|X|cards)\b", r"draw|instead|wheel|loot|connive|explore|investigate|cycle|learn|rummage|keep|clue", ""),
     "gain life": (r"\bgains? (\d+|X|that much|life|half) ?(life)?\b", r"life|drain|gain|extort|lifelink", ""),
     "lose life": (r"\bloses? (\d+|X|that much|half) ?(life)?\b", r"life|drain|lose|extort", ""),
 }
@@ -174,6 +174,7 @@ def facts(forge, c, tokens=None):
     """(entry with its faces, facts, the whole text, {rule: what}) of a card as the converter has it now."""
     script = forge.script(c); e, o = forge.convert(c); tokens = tokens or forge.new | {k: v for k, v in forge.have.items() if "Card" not in v}
     text = o["text"] + "".join("\n" + v.split(":", 1)[1].replace("\\n", "\n") for v in re.findall(r"^Oracle:.*$", script, re.M)[1:])
+    if (m := re.search(r"^CopyFaceFrom:(.*)$", script, re.M)): text += "\n" + forge.convert(m[1].strip())[1]["text"].replace(m[1].strip(), c)
     return e, o, text, ask(c, text, e, tokens, script)
 
 
@@ -221,6 +222,10 @@ def told(x, start):
 def ask(c, text, e, tokens, script):
     """Both kinds of rules: words that have to be on both sides, and the exact ones of tools/forge_exact.py."""
     if not text: return {}
+    # (a spell that is cast as a copy: its text without its cost and its type)
+    if any(x["do"][0]["do"] == "cast_copy" for x in e.get("act", [])):
+        copied = [tokens[x["do"][0]["name"]] for x in e["act"] if x["do"][0]["do"] == "cast_copy"]
+        e = {**e, "act": [x for x in e["act"] if x["do"][0]["do"] != "cast_copy"], "copied": [{k: v for k, v in x.items() if k not in ("cost", "type", "colors", "needs")} for x in copied]}
     e = told(e, "starting life total" in text)
     faces = re.findall(r"^Name:(.*)$", script, re.M)[1:]; used, seen = [], set()
     def walk(x):

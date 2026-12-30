@@ -100,7 +100,7 @@ def rounding(t, e):
 def tapped(t, e):
     """What enters tapped."""
     said = re.search(r"battlefield (under your control )?tapped|\btapped\b[^.]*\b(tokens?|Treasure|Clue|Food|Powerstones?|Map|Lander|Blood)|tokens? [^.]*tapped|enters? tapped|enters? [^.]*tapped|tapped and attacking", t)
-    have = [1 for k, v, _ in every(e) if k.startswith("tapped") and v] or re.search(r"raise_tapped|attacking_token|cheat_attacking|encore|pay_untapped|enter_tapped|'myriad'|rise", str(e))
+    have = [1 for k, v, _ in every(e) if k.startswith("tapped") and v] or re.search(r"raise_tapped|_tapped|lands_ready|arrivals|attacking_token|cheat_attacking|encore|pay_untapped|enter_tapped|'myriad'|rise", str(e))
     if said and re.search(r"becomes tapped|was tapped|a tapped|number of [^.]*tapped|is untapped|is tapped", t): said = None
     if said and not have: return [f"nothing enters tapped: {said[0]}"]
     if have and not re.search(r"\btapped\b|untapped|encore|myriad|mobilize|ninjutsu|unearth|flashback|squad|Lander|Reach", t, re.I): return ["something enters tapped"]

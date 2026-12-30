@@ -689,9 +689,12 @@ impl Game {
             "attack" | "attack_own" => matches!(ev, Ev::Attack | Ev::AttackSelf | Ev::AttackGroup | Ev::AttackPlayer | Ev::AttackWith) && (on == "attack" || it.ctrl == p),
             "die" => matches!(ev, Ev::Die | Ev::DieSelf | Ev::DieWaned) || matches!(ev, Ev::Leave | Ev::Grave | Ev::GraveSelf) && it.types & CREATURE != 0 && it.id == self.last_dead || ev == Ev::Buried && self.falling == Some(true),
             "land" => matches!(ev, Ev::Enter | Ev::EnterSelf) && it.types & LAND != 0,
+            // --- events
+            "leave" => matches!(ev, Ev::Leave | Ev::Grave | Ev::GraveSelf | Ev::Die | Ev::DieSelf | Ev::DieWaned | Ev::LeftAlive | Ev::ExiledFromField),
+            "hit" => matches!(ev, Ev::Hit | Ev::HitSelf | Ev::HitAny) && it.ctrl == p && it.types & CREATURE != 0,
             _ => true,
         };
-        self.rare(TWICE).filter(|m| m.ctrl == p).map(|m| self.def(m.card).r.twice.iter().filter(|t| cause(&t.on) && self.fits(&t.f, src, p, m.id)).count()).sum()
+        self.rare(TWICE).filter(|m| m.ctrl == p).map(|m| self.def(m.card).r.twice.iter().filter(|t| cause(&t.on) && self.fits(&t.f, src, p, m.id) && t.by.as_ref().is_none_or(|f| self.fits(f, it, p, m.id)) && t.cond.as_ref().is_none_or(|k| self.cond(k, &self.ctx(p, self.view(self.idx(m.id).unwrap()))))).count()).sum()
     }
     /// A source has dealt exactly 1 damage: to the permanent at i, or to player q.
     pub(super) fn pinged(&mut self, src: &View, i: Option<usize>, q: u8) {
@@ -770,18 +773,24 @@ impl Game {
 
     // ---- counters
     pub(super) fn grows_now(&self, g: &Growth, m: &Perm) -> bool { g.cond.as_ref().is_none_or(|k| self.cond(k, &self.ctx(m.ctrl, self.view(self.idx(m.id).unwrap())))) }
-    /// Counters of other kinds than +1/+1 are put on the permanent at i: so many times as many. `rule`: as a cost, or because the rules say so.
-    pub(super) fn swelled(&self, i: usize, rule: bool) -> i32 {
-        if !self.any.watches { return 1 }
+    /// n counters of other kinds than +1/+1 are put on the permanent at i: how many it gets. `rule`: as a cost, or because the rules say so.
+    pub(super) fn swelled(&self, i: usize, n: i32, rule: bool) -> i32 {
+        if n <= 0 || !self.any.watches && !self.any.events { return n }
         let p = self.bf[i].ctrl;
-        self.bf.iter().filter(|m| m.ctrl == p && !m.blank).flat_map(|m| self.def(m.card).r.growth.iter().map(move |g| (m, g)))
-            .filter(|(m, g)| g.all && (g.costs || !rule) && self.grows_now(g, m) && self.fits_at(&g.f, i, p, m.id)).fold(1, |a, (_, g)| (a * g.times).min(TIMES))
+        self.more_of(n, self.growths().filter(|(m, g)| g.all && (g.costs || !rule) && self.reaches(g, m, p, None) && self.fits_at(&g.f, i, m.ctrl, m.id)))
     }
-    /// The same for what p puts on players and on what others control.
-    pub(super) fn swells(&self, p: u8) -> i32 {
-        if !self.any.watches { return 1 }
-        self.bf.iter().filter(|m| m.ctrl == p && !m.blank).flat_map(|m| self.def(m.card).r.growth.iter().map(move |g| (m, g))).filter(|(m, g)| g.costs && self.grows_now(g, m)).fold(1, |a, (_, g)| (a * g.times).min(TIMES))
+    /// The same for what p puts on players (q) and on what others control.
+    pub(super) fn swells(&self, p: u8, q: u8, n: i32) -> i32 {
+        if n <= 0 || !self.any.watches && !self.any.events { return n }
+        self.more_of(n, self.growths().filter(|(m, g)| if g.who == "none" { false } else if g.who.is_empty() { g.costs && m.ctrl == p && self.grows_now(g, m) } else { (g.who == "any" || q == m.ctrl) && (g.by.is_empty() || (g.by == "you") == (p == m.ctrl)) && self.grows_now(g, m) }))
     }
+    /// n counters that `by` puts on the permanent at i.
+    pub(super) fn swollen(&self, i: usize, n: i32, rule: bool, by: u8) -> i32 {
+        let n = self.swelled(i, n, rule);
+        // (what doubles all counters its player puts anywhere, but looks only at that player's own permanents)
+        if self.any.watches && self.bf[i].ctrl != by { self.growths().filter(|(m, g)| g.who.is_empty() && g.costs && m.ctrl == by && self.grows_now(g, m)).fold(n, |a, (_, g)| a.saturating_mul(g.times).min(HUGE)) } else { n }
+    }
+    pub(super) fn growths(&self) -> impl Iterator<Item = (&Perm, &'static Growth)> { self.bf.iter().filter(|m| !m.blank).flat_map(|m| self.def(m.card).r.growth.iter().map(move |g| (m, g))) }
     /// The chapters of a Saga from this one on, up to its lore counters.
     pub(super) fn chapters(&mut self, id: u32, from: i32) {
         let Some(to) = self.idx(id).map(|i| self.bf[i].charge) else { return };
@@ -797,7 +806,7 @@ impl Game {
     /// A token is created for p, `k` times as many by what doubles all tokens: how many times it is with what counts for this one only, and what comes along
     /// enters (once for all that is created together). First what adds, then what doubles.
     pub(super) fn mint(&mut self, card: CardId, p: u8, tapped: bool, k: i32) -> i32 {
-        let of = |g: &Game, card: CardId| { let v = g.plain_view(card, p); let v = View { token: true, ..v }; g.bf.iter().filter(|m| m.ctrl == p && !m.blank).flat_map(|m| g.def(m.card).r.mints.iter().map(move |x| (m.id, x))).filter(|(id, x)| g.fits(&x.f, &v, p, *id)).collect::<Vec<_>>() };
+        let of = |g: &Game, card: CardId| { let v = g.plain_view(card, p); let v = View { token: true, ..v }; g.bf.iter().filter(|m| !m.blank).flat_map(|m| g.def(m.card).r.mints.iter().filter(move |x| m.ctrl == p || x.all).map(move |x| (m, x))).filter(|(m, x)| g.fits(&x.f, &v, m.ctrl, m.id)).map(|(m, x)| (m.id, x)).collect::<Vec<_>>() };
         let times = |g: &Game, card: CardId| of(g, card).into_iter().filter(|x| x.1.times > 1).fold(k, |a, x| (a * x.1.times).min(TIMES));
         let kind = |x: &Mint| x.name.as_ref().map(|n| self.db.index[n]);
         let more: Vec<(u32, CardId)> = of(self, card).into_iter().filter(|x| !self.minted.contains(&x.0)).filter_map(|(id, x)| Some((id, kind(x)?))).collect();
@@ -879,8 +888,16 @@ impl Game {
     pub(super) fn pour(&self, p: u8, i: usize, mask: &mut u8, n: &mut i32, same: &mut bool, each: bool, due: Due, other: &mut Option<Other>, adds: &mut [u8; 8]) {
         let m = &self.bf[i];
         if self.tides > 0 && m.types & LAND != 0 && m.subs & self.db.island != 0 { adds[1] += self.tides.min(100) as u8 }
-        for a in self.bf.iter().filter(|a| a.ctrl == p && !a.blank) {
-            let Some((f, c)) = &self.def(a.card).r.tap_more else { continue };
+        // --- events (what multiplies it comes first: the rest is more mana, not more of this)
+        for a in self.bf.iter().filter(|a| self.any.events && a.ctrl == p && !a.blank) {
+            let Some((f, t)) = self.def(a.card).r.tap_times.as_ref().filter(|x| self.fits_at(&x.0, i, p, a.id)) else { continue };
+            if each { for k in 0..6 { if *mask >> k & 1 == 1 { adds[k] = adds[k].saturating_add((*t - 1) as u8) } } } else { *same |= *n == 1 && mask.count_ones() > 1; *n = (*n * t).min(HUGE) }
+            let _ = f;
+        }
+        for a in self.bf.iter().filter(|a| (a.ctrl == p || self.any.events) && !a.blank) {
+            // --- events (what gives it to everybody)
+            let r = &self.def(a.card).r;
+            let Some((f, c)) = r.tap_more.as_ref().filter(|_| a.ctrl == p).or(r.tap_all.as_ref()) else { continue };
             if !self.fits_at(f, i, p, a.id) { continue }
             match c {
                 // one more of what it made: a second one of the same colour, or any of those that it makes together
@@ -901,12 +918,14 @@ impl Game {
         }
     }
     /// Does p get more mana for tapping something?
-    pub(super) fn poured(&self, p: u8) -> bool { self.tides > 0 || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.tap_more.is_some()) }
+    pub(super) fn poured(&self, p: u8) -> bool { self.tides > 0 || self.bf.iter().any(|m| m.ctrl == p && !m.blank && { let r = &self.def(m.card).r; r.tap_more.is_some() || r.tap_times.is_some() }) || self.any.events && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.tap_all.is_some()) }
     /// How much more mana the permanent at i makes every turn because of that.
     pub(crate) fn pours_at(&self, i: usize) -> i32 {
         let p = self.bf[i].ctrl;
         let colors = self.def(self.bf[i].card).r.mana.iter().fold(0, |k, a| k | self.makes(p, a));
         self.bf.iter().filter(|a| a.ctrl == p && !a.blank && self.def(a.card).r.tap_more.as_ref().is_some_and(|(f, c)| self.fits_at(f, i, p, a.id) && (*c != 'H' || a.chosen & colors != 0))).count() as i32
+            // --- events
+            + if self.any.events { (self.bf.iter().filter(|a| a.ctrl == p && !a.blank).filter_map(|a| self.def(a.card).r.tap_times.as_ref().filter(|x| self.fits_at(&x.0, i, p, a.id))).fold(1, |k, x| (k * x.1).min(99)) - 1) * self.mana_alone(i) + self.bf.iter().filter(|a| !a.blank && self.def(a.card).r.tap_all.as_ref().is_some_and(|x| self.fits_at(&x.0, i, a.ctrl, a.id))).count() as i32 } else { 0 }
     }
 
     // ---- searches
@@ -2832,12 +2851,13 @@ impl Game {
     pub(super) fn emit_emblems(&mut self, ev: Ev, it: View, that: u8, n: i32) {
         for q in 0..self.pl.len() as u8 {
             if !self.pl[q as usize].alive { continue }
-            for e in 0..self.pl[q as usize].emblems.len() {
-                let card = self.pl[q as usize].emblems[e];
-                if self.hot(card).trig_mask & 1 << ev as u32 == 0 { continue }
-                let src = View { id: 0, ..self.plain_view(card, q) };
+            // --- lasting (and rules for a while)
+            let all: Vec<(CardId, u32)> = self.pl[q as usize].emblems.iter().map(|&k| (k, 0)).chain(self.pl[q as usize].rules.iter().map(|r| (r.card, r.id))).collect();
+            for (card, id) in all {
+                if self.hot(card).trig_mask & 1 << ev as u32 == 0 || matches!(ev, Ev::Upkeep | Ev::End | Ev::Main | Ev::Main2) && q != that { continue }
+                let src = if id == 0 { View { id: 0, ..self.plain_view(card, q) } } else { self.ruling_ctx(q, card, id).src };
                 for (k, t) in self.def(card).r.trig.iter().enumerate() {
-                    if t.on != ev || !self.fits(&t.f, &it, q, 0) || t.cond.as_ref().is_some_and(|c| !self.cond(c, &Ctx { it, that, n, ..self.ctx(q, src) })) { continue }
+                    if t.on != ev || !self.fits(&t.f, &it, q, id) || t.cond.as_ref().is_some_and(|c| !self.cond(c, &Ctx { it, that, n, ..self.ctx(q, src) })) { continue }
                     self.queue.push(Pending { src, ctrl: q, idx: k as u8, it, that, n, x: 0 });
                 }
             }
@@ -2849,6 +2869,8 @@ impl Game {
         self.court.popped.remove(k);
         self.pl[q as usize].sunk.push(card);
         self.court.milled += (self.court.milling && self.def(card).types & LAND == 0) as i32;
+        // --- events
+        if self.any.events { let v = self.plain_view(card, q); self.emit(Ev::Sunk, v, q) }
     }
     /// This effect mills. Its wording says so where the engine has one effect for "mill" and for "reveal ... the rest into your graveyard".
     pub(super) fn begin_mill(&mut self, fx: &Fx, card: CardId) -> bool {
@@ -2884,7 +2906,7 @@ impl Game {
             let v = self.choose_some(p, "Proliferate: another rad counter for which players?", None, &show, 0, of.len(), |_| (0..of.len()).filter(|&k| of[k] != p).collect());
             of = v.into_iter().map(|k| of[k]).collect();
         }
-        for q in of { self.pl[q as usize].rad += self.swells(p) }
+        for q in of { self.pl[q as usize].rad += self.swells(p, q, 1) }
     }
     /// Tokens that have entered since then: a Saga among them gets up to n lore counters.
     pub(super) fn more_lore(&mut self, from: u32, n: i32) {
@@ -2997,7 +3019,7 @@ impl Game {
         match fx {
             Fx::Rad { n, who } => {
                 let n = self.num(n, c);
-                for q in self.players(who, c) { self.pl[q as usize].rad += n * self.swells(q); say!(self, "    {} has {} rad counters", self.name(q), self.pl[q as usize].rad) }
+                for q in self.players(who, c) { self.pl[q as usize].rad += self.swells(q, q, n); say!(self, "    {} has {} rad counters", self.name(q), self.pl[q as usize].rad) }
             }
             Fx::GrowSome { n } => {
                 let n = self.num(n, c).max(0) as usize;

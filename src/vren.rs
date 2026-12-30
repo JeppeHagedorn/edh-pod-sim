@@ -58,6 +58,8 @@ impl Game {
     }
     /// `exiled_instead` for a permanent that is on its way: a creature that goes the way of Head of the Hunt leaves a Wolf.
     pub(super) fn fate(&mut self, v: &View) -> Option<u8> {
+        // --- events
+        if self.any.events && self.falls_aside(v) { return Some(NOBODY) }
         let way = self.exiled_instead(v);
         if self.any.vren && self.goes_to_head(v, way) { Some(NOBODY) } else { way }
     }

@@ -1631,6 +1631,380 @@
    "cost": "{4}",
    "type": "Artifact",
    "text": "Instant and sorcery spells you cast cost {1} less to cast.\nWhenever you cast an instant or sorcery spell, put a charge counter on Primal Amulet. Then if there are four or more charge counters on it, you may remove those counters and transform it."
+  },
+  "The Darkness Crystal": {
+   "cost": "{2}{B}{B}",
+   "type": "Legendary Artifact",
+   "text": "Black spells you cast cost {1} less to cast.\nIf a nontoken creature an opponent controls would die, instead exile it and you gain 2 life.\n{4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it."
+  },
+  "Nemata, Primeval Warden": {
+   "cost": "{2}{B}{G}",
+   "type": "Legendary Creature — Treefolk",
+   "power": "3",
+   "toughness": "4",
+   "text": "Reach\nIf a creature an opponent controls would die, exile it instead. When you do, create a 1/1 green Saproling creature token.\n{G}, Sacrifice a Saproling: Nemata, Primeval Warden gets +2/+2 until end of turn.\n{1}{B}, Sacrifice two Saprolings: Draw a card."
+  },
+  "Darksteel Colossus": {
+   "cost": "{11}",
+   "type": "Artifact Creature — Golem",
+   "power": "11",
+   "toughness": "11",
+   "text": "Trample, indestructible\nIf Darksteel Colossus would be put into a graveyard from anywhere, reveal Darksteel Colossus and shuffle it into its owner's library instead."
+  },
+  "Nexus of Fate": {
+   "cost": "{5}{U}{U}",
+   "type": "Instant",
+   "text": "Take an extra turn after this one.\nIf Nexus of Fate would be put into a graveyard from anywhere, reveal Nexus of Fate and shuffle it into its owner's library instead."
+  },
+  "Manglehorn": {
+   "cost": "{2}{G}",
+   "type": "Creature — Beast",
+   "power": "2",
+   "toughness": "2",
+   "text": "When Manglehorn enters, you may destroy target artifact.\nArtifacts your opponents control enter tapped."
+  },
+  "Archelos, Lagoon Mystic": {
+   "cost": "{1}{B}{G}{U}",
+   "type": "Legendary Creature — Turtle Shaman",
+   "power": "2",
+   "toughness": "4",
+   "text": "As long as Archelos, Lagoon Mystic is tapped, other permanents enter tapped.\nAs long as Archelos is untapped, other permanents enter untapped."
+  },
+  "Horizon Explorer": {
+   "cost": "{2}{G}",
+   "type": "Creature — Insect Scout",
+   "power": "2",
+   "toughness": "4",
+   "text": "Lands you control enter untapped.\nWhenever you attack a player, create a Lander token. (It's an artifact with \"{2}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.\")"
+  },
+  "Vorinclex, Monstrous Raider": {
+   "cost": "{4}{G}{G}",
+   "type": "Legendary Creature — Phyrexian Praetor",
+   "power": "6",
+   "toughness": "6",
+   "text": "Trample, haste\nIf you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead.\nIf an opponent would put one or more counters on a permanent or player, they put half that many of each of those kinds of counters on that permanent or player instead, rounded down."
+  },
+  "Winding Constrictor": {
+   "cost": "{B}{G}",
+   "type": "Creature — Snake",
+   "power": "2",
+   "toughness": "3",
+   "text": "If one or more counters would be put on an artifact or creature you control, that many plus one of each of those kinds of counters are put on that permanent instead.\nIf you would get one or more counters, you get that many plus one of each of those kinds of counters instead."
+  },
+  "Primal Vigor": {
+   "cost": "{4}{G}",
+   "type": "Enchantment",
+   "text": "If one or more tokens would be created, twice that many of those tokens are created instead.\nIf one or more +1/+1 counters would be put on a creature, twice that many +1/+1 counters are put on that creature instead."
+  },
+  "Divine Visitation": {
+   "cost": "{3}{W}{W}",
+   "type": "Enchantment",
+   "text": "If one or more creature tokens would be created under your control, that many 4/4 white Angel creature tokens with flying and vigilance are created instead."
+  },
+  "Raise the Alarm": {
+   "cost": "{1}{W}",
+   "type": "Instant",
+   "text": "Create two 1/1 white Soldier creature tokens."
+  },
+  "Queen Allenal of Ruadach": {
+   "cost": "{G}{W}{W}",
+   "type": "Legendary Creature — Elf Noble",
+   "power": "*",
+   "toughness": "*",
+   "text": "Queen Allenal of Ruadach's power and toughness are each equal to the number of creatures you control.\nIf one or more creature tokens would be created under your control, those tokens plus a 1/1 white Soldier creature token are created instead."
+  },
+  "Notion Thief": {
+   "cost": "{2}{U}{B}",
+   "type": "Creature — Human Rogue",
+   "power": "3",
+   "toughness": "1",
+   "text": "Flash\nIf an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card."
+  },
+  "Thought Reflection": {
+   "cost": "{4}{U}{U}{U}",
+   "type": "Enchantment",
+   "text": "If you would draw a card, draw two cards instead."
+  },
+  "Underrealm Lich": {
+   "cost": "{3}{B}{G}",
+   "type": "Creature — Zombie Elf Shaman",
+   "power": "4",
+   "toughness": "3",
+   "text": "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard.\nPay 4 life: Underrealm Lich gains indestructible until end of turn. Tap it."
+  },
+  "The Mindskinner": {
+   "cost": "{U}{U}{U}",
+   "type": "Legendary Enchantment Creature — Nightmare",
+   "power": "10",
+   "toughness": "1",
+   "text": "The Mindskinner can't be blocked.\nIf a source you control would deal damage to an opponent, prevent that damage and each opponent mills that many cards."
+  },
+  "Anti-Venom, Horrifying Healer": {
+   "cost": "{W}{W}{W}{W}{W}",
+   "type": "Legendary Creature — Symbiote Hero",
+   "power": "5",
+   "toughness": "5",
+   "text": "When Anti-Venom enters, if he was cast, return target creature card from your graveyard to the battlefield.\nIf damage would be dealt to Anti-Venom, prevent that damage and put that many +1/+1 counters on him."
+  },
+  "Gisela, Blade of Goldnight": {
+   "cost": "{4}{R}{W}{W}",
+   "type": "Legendary Creature — Angel",
+   "power": "5",
+   "toughness": "5",
+   "text": "Flying, first strike\nIf a source would deal damage to an opponent or a permanent an opponent controls, that source deals double that damage to that player or permanent instead.\nIf a source would deal damage to you or a permanent you control, prevent half that damage, rounded up."
+  },
+  "Fated Firepower": {
+   "cost": "{X}{R}{R}{R}",
+   "type": "Enchantment",
+   "text": "Flash\nThis enchantment enters with X fire counters on it.\nIf a source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus an amount of damage equal to the number of fire counters on this enchantment instead."
+  },
+  "Frostcliff Siege": {
+   "cost": "{1}{U}{R}",
+   "type": "Enchantment",
+   "text": "As this enchantment enters, choose Jeskai or Temur.\n• Jeskai — Whenever one or more creatures you control deal combat damage to a player, draw a card.\n• Temur — Creatures you control get +1/+0 and have trample and haste."
+  },
+  "Tuvasa the Sunlit": {
+   "cost": "{G}{W}{U}",
+   "type": "Legendary Creature — Merfolk Shaman",
+   "power": "1",
+   "toughness": "1",
+   "text": "Tuvasa the Sunlit gets +1/+1 for each enchantment you control.\nWhenever you cast your first enchantment spell each turn, draw a card."
+  },
+  "Valeria Richards, Precocious": {
+   "cost": "{3}{U}",
+   "type": "Legendary Creature — Human Scientist Hero",
+   "power": "3",
+   "toughness": "3",
+   "text": "Noncreature spells you cast cost {1} less to cast.\nWhenever you cast your first noncreature spell each turn, draw a card."
+  },
+  "Intangible Virtue": {
+   "cost": "{1}{W}",
+   "type": "Enchantment",
+   "text": "Creature tokens you control get +1/+1 and have vigilance."
+  },
+  "Nev, the Practical Dean": {
+   "cost": "{2}{G}",
+   "type": "Legendary Creature — Merfolk Wizard",
+   "power": "2",
+   "toughness": "2",
+   "text": "Creatures you control with counters on them have trample.\nWhenever you cast your first spell with {X} in its mana cost each turn, put X +1/+1 counters on Nev."
+  },
+  "Zaxara, the Exemplary": {
+   "cost": "{1}{B}{G}{U}",
+   "type": "Legendary Creature — Nightmare Hydra",
+   "power": "2",
+   "toughness": "3",
+   "text": "Deathtouch\n{T}: Add two mana of any one color.\nWhenever you cast a spell with {X} in its mana cost, create a 0/0 green Hydra creature token, then put X +1/+1 counters on it."
+  },
+  "Blaze": {
+   "cost": "{X}{R}",
+   "type": "Sorcery",
+   "text": "Blaze deals X damage to any target."
+  },
+  "Spirit Link": {
+   "cost": "{W}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature (Target a creature as you cast this. This card enters attached to that creature.)\nWhenever enchanted creature deals damage, you gain that much life."
+  },
+  "Rite of Passage": {
+   "cost": "{2}{G}",
+   "type": "Enchantment",
+   "text": "Whenever a creature you control is dealt damage, put a +1/+1 counter on it. (It must survive the damage to get the counter.)"
+  },
+  "Darien, King of Kjeldor": {
+   "cost": "{4}{W}{W}",
+   "type": "Legendary Creature — Human Soldier",
+   "power": "3",
+   "toughness": "3",
+   "text": "Whenever you're dealt damage, you may create that many 1/1 white Soldier creature tokens."
+  },
+  "Malcolm, Keen-Eyed Navigator": {
+   "cost": "{2}{U}",
+   "type": "Legendary Creature — Siren Pirate",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nWhenever one or more Pirates you control deal damage to your opponents, you create a Treasure token for each opponent dealt damage. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nPartner (You can have two commanders if both have partner.)"
+  },
+  "Daring Saboteur": {
+   "cost": "{1}{U}",
+   "type": "Creature — Human Pirate",
+   "power": "2",
+   "toughness": "1",
+   "text": "{2}{U}: Daring Saboteur can't be blocked this turn.\nWhenever Daring Saboteur deals combat damage to a player, you may draw a card. If you do, discard a card."
+  },
+  "Perimeter Captain": {
+   "cost": "{W}",
+   "type": "Creature — Human Soldier",
+   "power": "0",
+   "toughness": "4",
+   "text": "Defender\nWhenever a creature you control with defender blocks, you may gain 2 life."
+  },
+  "Savvy Hunter": {
+   "cost": "{1}{B}{G}",
+   "type": "Creature — Human Warrior",
+   "power": "3",
+   "toughness": "3",
+   "text": "Whenever Savvy Hunter attacks or blocks, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nSacrifice two Foods: Draw a card."
+  },
+  "Endrek Sahr, Master Breeder": {
+   "cost": "{4}{B}",
+   "type": "Legendary Creature — Human Wizard",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever you cast a creature spell, create X 1/1 black Thrull creature tokens, where X is that spell's mana value.\nWhen you control seven or more Thrulls, sacrifice Endrek Sahr, Master Breeder."
+  },
+  "Council of Reeds": {
+   "cost": "{2}{U}",
+   "type": "Legendary Creature — Human Scientist Hero",
+   "power": "2",
+   "toughness": "2",
+   "text": "The \"legend rule\" doesn't apply to creatures you control.\nAt the beginning of combat on your turn, if you've cast a noncreature spell this turn, create a token that's a copy of Council of Reeds."
+  },
+  "Archfiend of Despair": {
+   "cost": "{6}{B}{B}",
+   "type": "Creature — Demon",
+   "power": "6",
+   "toughness": "6",
+   "text": "Flying\nYour opponents can't gain life.\nAt the beginning of each end step, each opponent loses life equal to the life that player lost this turn. (Damage causes loss of life.)"
+  },
+  "Nirkana Revenant": {
+   "cost": "{4}{B}{B}",
+   "type": "Creature — Vampire Shade",
+   "power": "4",
+   "toughness": "4",
+   "text": "Whenever you tap a Swamp for mana, add an additional {B}.\n{B}: Nirkana Revenant gets +1/+1 until end of turn."
+  },
+  "Nyxbloom Ancient": {
+   "cost": "{4}{G}{G}{G}",
+   "type": "Enchantment Creature — Elemental",
+   "power": "5",
+   "toughness": "5",
+   "text": "Trample\nIf you tap a permanent for mana, it produces three times as much of that mana instead."
+  },
+  "Harsh Mentor": {
+   "cost": "{1}{R}",
+   "type": "Creature — Human Cleric",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever an opponent activates an ability of an artifact, creature, or land on the battlefield, if it isn't a mana ability, Harsh Mentor deals 2 damage to that player."
+  },
+  "Zhur-Taa Druid": {
+   "cost": "{R}{G}",
+   "type": "Creature — Human Druid",
+   "power": "1",
+   "toughness": "1",
+   "text": "{T}: Add {G}.\nWhenever you tap Zhur-Taa Druid for mana, it deals 1 damage to each opponent."
+  },
+  "Seal of Fire": {
+   "cost": "{R}",
+   "type": "Enchantment",
+   "text": "Sacrifice Seal of Fire: It deals 2 damage to any target."
+  },
+  "Forsaken Miner": {
+   "cost": "{B}",
+   "type": "Creature — Skeleton Rogue",
+   "power": "2",
+   "toughness": "2",
+   "text": "Forsaken Miner can't block.\nWhenever you commit a crime, you may pay {B}. If you do, return Forsaken Miner from your graveyard to the battlefield. (Targeting opponents, anything they control, and/or cards in their graveyards is a crime.)"
+  },
+  "Mana Flare": {
+   "cost": "{2}{R}",
+   "type": "Enchantment",
+   "text": "Whenever a player taps a land for mana, that player adds one mana of any type that land produced."
+  },
+  "Yarok, the Desecrated": {
+   "cost": "{2}{B}{G}{U}",
+   "type": "Legendary Creature — Elemental Horror",
+   "power": "3",
+   "toughness": "5",
+   "text": "Deathtouch, lifelink\nIf a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+  },
+  "Elvish Visionary": {
+   "cost": "{1}{G}",
+   "type": "Creature — Elf Shaman",
+   "power": "1",
+   "toughness": "1",
+   "text": "When Elvish Visionary enters, draw a card."
+  },
+  "Gandalf the White": {
+   "cost": "{3}{W}{W}",
+   "type": "Legendary Creature — Avatar Wizard",
+   "power": "4",
+   "toughness": "5",
+   "text": "Flash\nYou may cast legendary spells and artifact spells as though they had flash.\nIf a legendary permanent or an artifact entering or leaving the battlefield causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time."
+  },
+  "Undying Malice": {
+   "cost": "{B}",
+   "type": "Instant",
+   "text": "Until end of turn, target creature gains \"When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it.\""
+  },
+  "Glimpse of Nature": {
+   "cost": "{G}",
+   "type": "Sorcery",
+   "text": "Whenever you cast a creature spell this turn, draw a card."
+  },
+  "Thwart the Enemy": {
+   "cost": "{2}{G}",
+   "type": "Instant",
+   "text": "Prevent all damage that would be dealt this turn by creatures your opponents control."
+  },
+  "Forth Eorlingas!": {
+   "cost": "{X}{R}{W}",
+   "type": "Sorcery",
+   "text": "Create X 2/2 red Human Knight creature tokens with trample and haste.\nWhenever one or more creatures you control deal combat damage to one or more players this turn, you become the monarch."
+  },
+  "Huatli, Radiant Champion": {
+   "cost": "{2}{G}{W}",
+   "type": "Legendary Planeswalker — Huatli",
+   "text": "[+1]: Put a loyalty counter on Huatli, Radiant Champion for each creature you control.\n[-1]: Target creature gets +X/+X until end of turn, where X is the number of creatures you control.\n[-8]: You get an emblem with \"Whenever a creature you control enters, you may draw a card.\""
+  },
+  "Bygone Colossus": {
+   "cost": "{9}",
+   "type": "Artifact Creature — Robot Giant",
+   "power": "9",
+   "toughness": "9",
+   "text": "Warp {3} (You may cast this card from your hand for its warp cost. Exile this creature at the beginning of the next end step, then you may cast it from exile on a later turn.)"
+  },
+  "Birthday Escape": {
+   "cost": "{U}",
+   "type": "Sorcery",
+   "text": "Draw a card. The Ring tempts you."
+  },
+  "Studious First-Year": {
+   "cost": "{G}",
+   "type": "Creature — Bear Wizard",
+   "power": "1",
+   "toughness": "1",
+   "text": "This creature enters prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)"
+  },
+  "Guttersnipe": {
+   "cost": "{2}{R}",
+   "type": "Creature — Goblin Shaman",
+   "power": "2",
+   "toughness": "2",
+   "text": "Whenever you cast an instant or sorcery spell, Guttersnipe deals 2 damage to each opponent."
+  },
+  "Capsize": {
+   "cost": "{1}{U}{U}",
+   "type": "Instant",
+   "text": "Buyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.)\nReturn target permanent to its owner's hand."
+  },
+  "Repay in Kind": {
+   "cost": "{5}{B}{B}",
+   "type": "Sorcery",
+   "text": "Each player's life total becomes the lowest life total among all players."
+  },
+  "Molten Duplication": {
+   "cost": "{1}{R}",
+   "type": "Sorcery",
+   "text": "Create a token that's a copy of target artifact or creature you control, except it's an artifact in addition to its other types. It gains haste until end of turn. Sacrifice it at the beginning of the next end step."
+  },
+  "Ratadrabik of Urborg": {
+   "cost": "{2}{W}{B}",
+   "type": "Legendary Creature — Zombie Wizard",
+   "power": "3",
+   "toughness": "3",
+   "text": "Vigilance, ward {2}\nOther Zombies you control have vigilance.\nWhenever another legendary creature you control dies, create a token that's a copy of that creature, except it's not legendary and it's a 2/2 black Zombie in addition to its other colors and types."
   }
  },
  "tokens": {
@@ -2114,6 +2488,152 @@
     {
      "n": 1,
      "c": "any"
+    }
+   ]
+  },
+  "Lander colorless": {
+   "type": "Artifact — Lander",
+   "act": [
+    {
+     "tap": true,
+     "sac": true,
+     "cost": "{2}",
+     "do": [
+      {
+       "do": "search",
+       "f": "land basic",
+       "to": "battlefield",
+       "tapped": true
+      }
+     ]
+    }
+   ]
+  },
+  "Angel 4/4 flying vigilance": {
+   "type": "Creature — Angel",
+   "pt": [
+    4,
+    4
+   ],
+   "colors": "W",
+   "kw": "flying vigilance"
+  },
+  "Hydra 0/0": {
+   "type": "Creature — Hydra",
+   "pt": [
+    0,
+    0
+   ],
+   "colors": "G"
+  },
+  "Thrull 1/1": {
+   "type": "Creature — Thrull",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "B"
+  },
+  "Gift of Undying Malice": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "grave_self",
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "card": "self",
+       "to": "battlefield",
+       "tapped": true,
+       "counters": 1,
+       "fx": []
+      }
+     ]
+    }
+   ]
+  },
+  "Rule of Glimpse of Nature": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "cast",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "value": 2.2
+  },
+  "Rule of Thwart the Enemy": {
+   "type": "Emblem",
+   "damage": [
+    {
+     "times": 0,
+     "who": "players",
+     "to": "permanent",
+     "by": "creature opp"
+    }
+   ],
+   "value": 0.2
+  },
+  "Human Knight 2/2": {
+   "type": "Creature — Human Knight",
+   "pt": [
+    2,
+    2
+   ],
+   "colors": "R",
+   "kw": "trample haste"
+  },
+  "Rule of Forth Eorlingas!": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "hit_all",
+     "f": "creature you",
+     "if": "combat_damage",
+     "do": [
+      {
+       "do": "monarch"
+      }
+     ]
+    }
+   ],
+   "value": 2.2
+  },
+  "Emblem of Huatli, Radiant Champion": {
+   "type": "Emblem",
+   "trig": [
+    {
+     "on": "enter",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "draw"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Rampant Growth (copy)": {
+   "type": "Sorcery",
+   "colors": "G",
+   "cost": "{1}{G}",
+   "spell": [
+    {
+     "do": "search",
+     "f": "land basic",
+     "to": "battlefield",
+     "tapped": true
     }
    ]
   }
@@ -8104,6 +8624,1050 @@
     "f": "instant | sorcery",
     "n": 1
    }
+  },
+  "The Darkness Crystal": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{4}{B}{B}",
+     "do": [
+      {
+       "do": "move",
+       "from": "kept",
+       "f": "creature",
+       "aim": true,
+       "whose": "players",
+       "to": "battlefield",
+       "tapped": true,
+       "counters": 2
+      }
+     ]
+    }
+   ],
+   "falls": [
+    {
+     "f": "creature nontoken opp",
+     "keep": true,
+     "do": [
+      {
+       "do": "life",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "less": {
+    "f": "black",
+    "n": 1
+   },
+   "value": 5.7
+  },
+  "Nemata, Primeval Warden": {
+   "act": [
+    {
+     "sac_f": {
+      "f": "Saproling"
+     },
+     "cost": "{G}",
+     "combat": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": 2,
+       "t": 2
+      }
+     ]
+    },
+    {
+     "sac_f": {
+      "f": "Saproling",
+      "n": 2
+     },
+     "cost": "{1}{B}",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "falls": [
+    {
+     "f": "creature opp",
+     "do": [
+      {
+       "do": "token",
+       "name": "Saproling 1/1"
+      }
+     ]
+    }
+   ],
+   "value": 5.3
+  },
+  "Darksteel Colossus": {
+   "shuns": "tuck"
+  },
+  "Nexus of Fate": {
+   "spell": [
+    {
+     "do": "extra_turn"
+    }
+   ],
+   "shuns": "tuck"
+  },
+  "Manglehorn": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "destroy",
+         "to": "artifact"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "arrivals": [
+    {
+     "f": "artifact opp",
+     "tapped": true
+    }
+   ],
+   "value": 2.5
+  },
+  "Archelos, Lagoon Mystic": {
+   "arrivals": [
+    {
+     "f": "permanent",
+     "tapped": true,
+     "if": "not src_untapped"
+    },
+    {
+     "f": "permanent",
+     "if": "src_untapped"
+    }
+   ],
+   "value": 2.5
+  },
+  "Horizon Explorer": {
+   "trig": [
+    {
+     "on": "attack_player",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Lander colorless"
+      }
+     ]
+    }
+   ],
+   "lands_ready": true,
+   "value": 3.5
+  },
+  "Vorinclex, Monstrous Raider": {
+   "growth": [
+    {
+     "by": "you",
+     "times": 2,
+     "all": true,
+     "costs": true,
+     "who": "any",
+     "f": "permanent",
+     "wide": true
+    },
+    {
+     "by": "opps",
+     "half": true,
+     "all": true,
+     "costs": true,
+     "who": "any",
+     "f": "permanent",
+     "wide": true
+    }
+   ],
+   "value": 6.0
+  },
+  "Winding Constrictor": {
+   "growth": [
+    {
+     "plus": 1,
+     "all": true,
+     "costs": true,
+     "who": "none",
+     "f": "artifact you | creature you"
+    },
+    {
+     "plus": 1,
+     "all": true,
+     "costs": true,
+     "who": "you",
+     "f": "any",
+     "only_who": true
+    }
+   ],
+   "value": 6.0
+  },
+  "Primal Vigor": {
+   "growth": [
+    {
+     "times": 2,
+     "who": "none",
+     "f": "creature",
+     "wide": true
+    }
+   ],
+   "mints": [
+    {
+     "f": "any",
+     "times": 2,
+     "all": true
+    }
+   ],
+   "value": 3.5
+  },
+  "Divine Visitation": {
+   "mints": [
+    {
+     "f": "creature",
+     "swap": "Angel 4/4 flying vigilance"
+    }
+   ],
+   "value": 3.5
+  },
+  "Raise the Alarm": {
+   "spell": [
+    {
+     "do": "token",
+     "name": "Soldier 1/1",
+     "n": 2
+    }
+   ]
+  },
+  "Queen Allenal of Ruadach": {
+   "mints": [
+    {
+     "f": "creature",
+     "name": "Soldier 1/1"
+    }
+   ],
+   "pt": "#creature you",
+   "value": 3.0
+  },
+  "Notion Thief": {
+   "instead": [
+    {
+     "who": "opps",
+     "extra": true,
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "value": 4.0
+  },
+  "Thought Reflection": {
+   "instead": [
+    {
+     "who": "you",
+     "do": [
+      {
+       "do": "draw",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Underrealm Lich": {
+   "act": [
+    {
+     "life": 4,
+     "do": [
+      {
+       "do": "pump",
+       "kw": "indestructible"
+      },
+      {
+       "do": "tap",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "instead": [
+    {
+     "who": "you",
+     "do": [
+      {
+       "do": "look_keep",
+       "n": 3
+      }
+     ]
+    }
+   ],
+   "value": 4.0
+  },
+  "The Mindskinner": {
+   "kw": "unblockable",
+   "damage": [
+    {
+     "who": "opps",
+     "by": "you",
+     "do": [
+      {
+       "do": "mill",
+       "n": "amount",
+       "who": "opps"
+      }
+     ]
+    }
+   ],
+   "value": 2.5
+  },
+  "Anti-Venom, Horrifying Healer": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "if": "was_cast",
+     "do": [
+      {
+       "do": "raise",
+       "f": "creature",
+       "to": "battlefield"
+      }
+     ]
+    }
+   ],
+   "damage": [
+    {
+     "to": "this",
+     "do": [
+      {
+       "do": "counters",
+       "n": "amount"
+      }
+     ]
+    }
+   ]
+  },
+  "Gisela, Blade of Goldnight": {
+   "damage": [
+    {
+     "times": 2,
+     "who": "opps",
+     "to": "opp"
+    },
+    {
+     "who": "you",
+     "to": "you",
+     "half": true
+    }
+   ],
+   "value": 6.0
+  },
+  "Fated Firepower": {
+   "charges": "x",
+   "damage": [
+    {
+     "who": "opps",
+     "to": "opp",
+     "by": "you",
+     "more": "charge"
+    }
+   ],
+   "value": 3.0
+  },
+  "Frostcliff Siege": {
+   "trig": [
+    {
+     "on": "hit_any",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ],
+     "if": "x <= 1"
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature you",
+     "p": 1,
+     "kw": "trample haste",
+     "if": "x >= 2"
+    }
+   ],
+   "modes": 2,
+   "value": 5.8
+  },
+  "Tuvasa the Sunlit": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "enchantment",
+     "if": "that_is_you and then{that{cast#enchantment you} <= 1}",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "p": "#enchantment you",
+     "t": "#enchantment you"
+    }
+   ]
+  },
+  "Valeria Richards, Precocious": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "noncreature",
+     "if": "that_is_you and then{that{cast#noncreature you} <= 1}",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ],
+   "less": {
+    "f": "noncreature",
+    "n": 1
+   }
+  },
+  "Intangible Virtue": {
+   "stat": [
+    {
+     "f": "creature token you",
+     "p": 1,
+     "t": 1,
+     "kw": "vigilance"
+    }
+   ],
+   "value": 3.4
+  },
+  "Nev, the Practical Dean": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "has_x",
+     "if": "that_is_you and then{that{cast#has_x you} <= 1}",
+     "do": [
+      {
+       "do": "counters",
+       "n": "amount"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature you counters",
+     "kw": "trample"
+    }
+   ]
+  },
+  "Zaxara, the Exemplary": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "has_x you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Hydra 0/0",
+       "mark": true
+      },
+      {
+       "do": "counters",
+       "n": "amount",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 2,
+     "c": "any",
+     "same": true
+    }
+   ]
+  },
+  "Blaze": {
+   "spell": [
+    {
+     "do": "damage",
+     "n": "x",
+     "to": "any_target"
+    }
+   ]
+  },
+  "Spirit Link": {
+   "trig": [
+    {
+     "on": "deals",
+     "f": "bearer",
+     "do": [
+      {
+       "do": "life",
+       "n": "amount"
+      }
+     ]
+    }
+   ],
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "helps": true,
+    "mine": true
+   }
+  },
+  "Rite of Passage": {
+   "trig": [
+    {
+     "on": "struck",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "counters",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Darien, King of Kjeldor": {
+   "trig": [
+    {
+     "on": "hurt_once",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "token",
+         "name": "Soldier 1/1",
+         "n": "amount"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Malcolm, Keen-Eyed Navigator": {
+   "trig": [
+    {
+     "on": "hit_all",
+     "f": "Pirate you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Treasure",
+       "n": "amount"
+      }
+     ]
+    }
+   ]
+  },
+  "Daring Saboteur": {
+   "trig": [
+    {
+     "on": "hit_self",
+     "do": [
+      {
+       "do": "pays",
+       "price": {
+        "draw": 1
+       },
+       "fx": [
+        {
+         "do": "discard"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "cost": "{2}{U}",
+     "before": true,
+     "do": [
+      {
+       "do": "pump",
+       "kw": "unblockable",
+       "brief": true
+      }
+     ]
+    }
+   ]
+  },
+  "Perimeter Captain": {
+   "kw": "cant_attack",
+   "trig": [
+    {
+     "on": "block",
+     "f": "creature you defender",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "life",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Savvy Hunter": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "token",
+       "name": "Food"
+      }
+     ]
+    },
+    {
+     "on": "block",
+     "f": "this",
+     "do": [
+      {
+       "do": "token",
+       "name": "Food"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "sac_f": {
+      "f": "Food",
+      "n": 2
+     },
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Endrek Sahr, Master Breeder": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "token",
+       "name": "Thrull 1/1",
+       "n": "it.mv"
+      }
+     ]
+    },
+    {
+     "on": "state",
+     "if": "#Thrull you >= 7",
+     "do": [
+      {
+       "do": "remove",
+       "how": "sacrifice",
+       "to": "self"
+      }
+     ]
+    }
+   ]
+  },
+  "Council of Reeds": {
+   "trig": [
+    {
+     "on": "combat",
+     "if": "your_turn and cast#noncreature you >= 1",
+     "do": [
+      {
+       "do": "copy_token",
+       "of": "self"
+      }
+     ]
+    }
+   ],
+   "many": "creature you",
+   "value": 3.0
+  },
+  "Archfiend of Despair": {
+   "trig": [
+    {
+     "on": "any_end",
+     "do": [
+      {
+       "do": "each_opp",
+       "fx": [
+        {
+         "do": "lose_life",
+         "n": "that{life_lost}",
+         "who": "that_player"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "no_gain_opps": true,
+   "value": 3.0
+  },
+  "Nirkana Revenant": {
+   "act": [
+    {
+     "cost": "{B}",
+     "combat": true,
+     "do": [
+      {
+       "do": "pump",
+       "p": 1,
+       "t": 1
+      }
+     ]
+    }
+   ],
+   "tap_more": [
+    "Swamp you",
+    "B"
+   ]
+  },
+  "Nyxbloom Ancient": {
+   "tap_times": [
+    "you",
+    3
+   ],
+   "value": 6.0
+  },
+  "Harsh Mentor": {
+   "trig": [
+    {
+     "on": "activates",
+     "f": "artifact | creature | land",
+     "if": "not that_is_you",
+     "do": [
+      {
+       "do": "damage",
+       "n": 2,
+       "to": "that_player"
+      }
+     ]
+    }
+   ]
+  },
+  "Zhur-Taa Druid": {
+   "trig": [
+    {
+     "on": "taps_for_mana",
+     "f": "this",
+     "if": "that_is_you",
+     "do": [
+      {
+       "do": "damage",
+       "n": 1,
+       "to": "opps"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "G"
+    }
+   ]
+  },
+  "Seal of Fire": {
+   "act": [
+    {
+     "sac": true,
+     "do": [
+      {
+       "do": "damage",
+       "n": 2,
+       "to": "any_target"
+      }
+     ]
+    }
+   ]
+  },
+  "Forsaken Miner": {
+   "kw": "cant_block",
+   "trig": [
+    {
+     "on": "crime",
+     "if": "that_is_you",
+     "pay": "{B}",
+     "do": [
+      {
+       "do": "regrow_self",
+       "to": "battlefield"
+      }
+     ],
+     "zone": "graveyard"
+    }
+   ]
+  },
+  "Mana Flare": {
+   "tap_all": [
+    "land",
+    "="
+   ],
+   "value": 3.0
+  },
+  "Yarok, the Desecrated": {
+   "enter_double": "permanent",
+   "value": 3.0
+  },
+  "Elvish Visionary": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "draw"
+      }
+     ]
+    }
+   ]
+  },
+  "Gandalf the White": {
+   "enter_double": "legendary | artifact",
+   "give_flash": "artifact | legendary",
+   "twice": [
+    {
+     "on": "leave",
+     "by": "legendary | artifact"
+    }
+   ],
+   "value": 3.0
+  },
+  "Undying Malice": {
+   "needs": "#creature >= 1",
+   "spell": [
+    {
+     "do": "aim_trick",
+     "f": "creature",
+     "fx": [
+      {
+       "do": "grant",
+       "name": "Gift of Undying Malice",
+       "to": "it"
+      }
+     ]
+    }
+   ],
+   "trick": true
+  },
+  "Glimpse of Nature": {
+   "spell": [
+    {
+     "do": "rule",
+     "name": "Rule of Glimpse of Nature"
+    }
+   ]
+  },
+  "Thwart the Enemy": {
+   "spell": [
+    {
+     "do": "rule",
+     "name": "Rule of Thwart the Enemy"
+    }
+   ],
+   "trick": true
+  },
+  "Forth Eorlingas!": {
+   "spell": [
+    {
+     "do": "token",
+     "name": "Human Knight 2/2",
+     "n": "x"
+    },
+    {
+     "do": "rule",
+     "name": "Rule of Forth Eorlingas!"
+    }
+   ]
+  },
+  "Huatli, Radiant Champion": {
+   "act": [
+    {
+     "loyalty": 1,
+     "do": [
+      {
+       "do": "put",
+       "kind": "loyalty",
+       "n": "#creature you"
+      }
+     ]
+    },
+    {
+     "loyalty": -1,
+     "if": "#creature >= 1",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature",
+       "fx": [
+        {
+         "do": "pump",
+         "p": "#creature you",
+         "t": "#creature you",
+         "to": "it"
+        }
+       ],
+       "own": true
+      }
+     ]
+    },
+    {
+     "loyalty": -8,
+     "do": [
+      {
+       "do": "emblem",
+       "name": "Emblem of Huatli, Radiant Champion"
+      }
+     ]
+    }
+   ],
+   "loyalty": 3,
+   "value": 6.0
+  },
+  "Bygone Colossus": {
+   "other": {
+    "name": "warp",
+    "cost": "{3}",
+    "warp": true
+   }
+  },
+  "Birthday Escape": {
+   "spell": [
+    {
+     "do": "draw"
+    },
+    {
+     "do": "tempt"
+    }
+   ]
+  },
+  "Studious First-Year": {
+   "act": [
+    {
+     "cost": "{1}{G}",
+     "sorcery": true,
+     "if": "prepared",
+     "do": [
+      {
+       "do": "cast_copy",
+       "name": "Rampant Growth (copy)"
+      }
+     ]
+    }
+   ],
+   "prepared": true
+  },
+  "Guttersnipe": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "instant you | sorcery you",
+     "do": [
+      {
+       "do": "damage",
+       "n": 2,
+       "to": "opps"
+      }
+     ]
+    }
+   ]
+  },
+  "Capsize": {
+   "needs": "#permanent foe >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "bounce",
+     "to": "permanent"
+    }
+   ],
+   "buyback": true,
+   "kicker": "{3}"
+  },
+  "Repay in Kind": {
+   "spell": [
+    {
+     "do": "life_is",
+     "n": "players_min{life}",
+     "who": "players"
+    }
+   ]
+  },
+  "Molten Duplication": {
+   "needs": "#creature you | artifact you >= 1",
+   "spell": [
+    {
+     "do": "copy_as",
+     "of": "creature you | artifact you",
+     "types": "artifact",
+     "haste": true,
+     "until": "sacrifice"
+    }
+   ]
+  },
+  "Ratadrabik of Urborg": {
+   "kw": "vigilance",
+   "trig": [
+    {
+     "on": "die",
+     "f": "creature legendary other you",
+     "do": [
+      {
+       "do": "copy_as",
+       "of": "it",
+       "sub": "Zombie",
+       "pt": [
+        2,
+        2
+       ],
+       "colors": "B",
+       "common": true
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "Zombie you other",
+     "kw": "vigilance"
+    }
+   ],
+   "ward": "{2}"
   }
  },
  "deck": {
@@ -8143,6 +9707,8 @@
    "Grim Hireling": 1,
    "Karn's Bastion": 1,
    "Cloudshift": 1,
+   "Blood Artist": 1,
+   "Breeding Pool": 1,
    "Vivid Grove": 1,
    "Legion's Landing": 1,
    "Mulldrifter": 1,
@@ -8410,7 +9976,67 @@
    "Twitching Doll": 1,
    "Badgermole": 1,
    "Banisher Priest": 1,
-   "Primal Amulet": 1
+   "Primal Amulet": 1,
+   "The Darkness Crystal": 1,
+   "Nemata, Primeval Warden": 1,
+   "Darksteel Colossus": 1,
+   "Nexus of Fate": 1,
+   "Manglehorn": 1,
+   "Archelos, Lagoon Mystic": 1,
+   "Horizon Explorer": 1,
+   "Vorinclex, Monstrous Raider": 1,
+   "Winding Constrictor": 1,
+   "Primal Vigor": 1,
+   "Divine Visitation": 1,
+   "Raise the Alarm": 1,
+   "Queen Allenal of Ruadach": 1,
+   "Notion Thief": 1,
+   "Thought Reflection": 1,
+   "Underrealm Lich": 1,
+   "The Mindskinner": 1,
+   "Anti-Venom, Horrifying Healer": 1,
+   "Gisela, Blade of Goldnight": 1,
+   "Fated Firepower": 1,
+   "Frostcliff Siege": 1,
+   "Tuvasa the Sunlit": 1,
+   "Valeria Richards, Precocious": 1,
+   "Intangible Virtue": 1,
+   "Nev, the Practical Dean": 1,
+   "Zaxara, the Exemplary": 1,
+   "Blaze": 1,
+   "Spirit Link": 1,
+   "Rite of Passage": 1,
+   "Darien, King of Kjeldor": 1,
+   "Malcolm, Keen-Eyed Navigator": 1,
+   "Daring Saboteur": 1,
+   "Perimeter Captain": 1,
+   "Savvy Hunter": 1,
+   "Endrek Sahr, Master Breeder": 1,
+   "Council of Reeds": 1,
+   "Archfiend of Despair": 1,
+   "Nirkana Revenant": 1,
+   "Nyxbloom Ancient": 1,
+   "Harsh Mentor": 1,
+   "Zhur-Taa Druid": 1,
+   "Seal of Fire": 1,
+   "Forsaken Miner": 1,
+   "Mana Flare": 1,
+   "Yarok, the Desecrated": 1,
+   "Elvish Visionary": 1,
+   "Gandalf the White": 1,
+   "Undying Malice": 1,
+   "Glimpse of Nature": 1,
+   "Thwart the Enemy": 1,
+   "Forth Eorlingas!": 1,
+   "Huatli, Radiant Champion": 1,
+   "Bygone Colossus": 1,
+   "Birthday Escape": 1,
+   "Studious First-Year": 1,
+   "Guttersnipe": 1,
+   "Capsize": 1,
+   "Repay in Kind": 1,
+   "Molten Duplication": 1,
+   "Ratadrabik of Urborg": 1
   }
  }
 }

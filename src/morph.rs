@@ -518,7 +518,7 @@ impl Game {
     pub(super) fn emit_attack_with(&mut self, att: &[(u32, u8)]) {
         let p = self.active;
         // --- blocks
-        if self.any.eminent || self.any.loans { let of: Vec<View> = att.iter().filter_map(|a| self.idx(a.0)).map(|i| self.view(i)).collect(); self.emit_once(Ev::AttackWith, &of, p) }
+        if self.any.eminent || self.any.loans || self.any.lasting { let of: Vec<View> = att.iter().filter_map(|a| self.idx(a.0)).map(|i| self.view(i)).collect(); self.emit_once(Ev::AttackWith, &of, p) }
         for i in 0..self.bf.len() {
             let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);
             let d = self.def(self.bf[i].card);
@@ -531,7 +531,10 @@ impl Game {
                 if t.once && self.bf[i].used >> sets::ability(&d.r.trig, k) & 1 == 1 { continue }
                 if let Some(v) = att.iter().filter_map(|a| self.idx(a.0)).map(|j| self.view(j)).find(|v| self.fits(&t.f, v, ctrl, id)) {
                     let src = self.view(i);
-                    for _ in 0..1 + self.again_by(Ev::AttackWith, &v, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it: v, that: p, n: att.len() as i32, x: 0 }) }
+                    // --- events (what it asks has to be true now as well)
+                    let (n, x) = (att.len() as i32, self.bf[i].x);
+                    if t.cond.as_ref().is_some_and(|c| !self.cond(c, &Ctx { it: v, that: p, n, x, ..self.ctx(ctrl, src) })) { continue }
+                    for _ in 0..1 + self.again_by(Ev::AttackWith, &v, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it: v, that: p, n, x }) }
                     if t.once { self.bf[i].used |= 1 << sets::ability(&d.r.trig, k) }
                 }
             }

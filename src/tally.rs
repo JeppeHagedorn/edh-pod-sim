@@ -58,7 +58,7 @@ impl Game {
         if n <= 0 { return }
         // --- staples (what doubles counters: the other three ask for it themselves)
         let n = if !self.any.watches || matches!(k.0, "+1/+1" | "-1/-1") || k == self.own_kind(&self.bf[i]) && !matches!(k.0, "loyalty" | "lore") { n } else {
-            n.saturating_mul(self.swelled(i, false) * if self.bf[i].ctrl != by { self.swells(by) } else { 1 }).min(HUGE)
+            self.swollen(i, n, false, by)
         };
         match k.0 {
             "+1/+1" => self.add_counters(i, n),

@@ -163,7 +163,7 @@ impl Game {
                 let best = self.choose_perm(me, "Put a stun counter on which #?", Some(c.src.card), may, of, |g| of(g).into_iter().filter(|&i| g.bf[i].ctrl != me).max_by(|&a, &b| g.perm_value(a).total_cmp(&g.perm_value(b))));
                 if let Some(i) = best.and_then(|i| self.targeted(i, me)) {
                     say!(self, "    a stun counter on {} ({})", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
-                    self.bf[i].stun += self.swelled(i, false);
+                    self.bf[i].stun += self.swelled(i, 1, false);
                 }
             }
             Fx::Encore => {

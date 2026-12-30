@@ -165,7 +165,7 @@ impl Game {
         // --- staples
         if self.any.pours && n > 0 { n + self.pours_at(i) } else { n }
     }
-    fn mana_alone(&self, i: usize) -> i32 {
+    pub(crate) fn mana_alone(&self, i: usize) -> i32 {
         let m = &self.bf[i];
         // --- xyris and ivy (Hall of Echoes: a land again after this turn)
         if m.echoing { return 1 }
@@ -430,6 +430,8 @@ impl Game {
         // --- kastral
         // --- blocks
         if self.any.bloom { v += self.bloom_value(p) }
+        // --- lasting (what is only for a while)
+        if self.any.lasting { v += self.pl[p as usize].rules.iter().map(|r| self.def(r.card).r.value.unwrap_or(0.3)).sum::<f32>() }
         // --- tally
         if self.any.tally { v += self.thrift_value(p) }
         // --- staples
