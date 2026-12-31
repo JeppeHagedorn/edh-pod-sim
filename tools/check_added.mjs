@@ -186,7 +186,7 @@ await a.click('[data-do="remove"]'); await a.waitForFunction(() => JSON.parse(lo
 }
 // cards that work but for a line: told apart from both, and the line is named in the form, on the deck's page and at the table
 {
-  const x = await visitor(), LINE = "Artifact landwalk", HALF = { "Absorb": "Daze", "Aetherize": "Vectis Gloves", "Angler Turtle": "Iridescent Angel", "Condemn": "Thwart" }; await x.goto(base); await ready(x); await x.click("#roster [data-add]");
+  const x = await visitor(), LINE = "Artifact landwalk", HALF = { "Absorb": "Daze", "Aetherize": "Vectis Gloves", "Angler Turtle": "Avatar of Hope", "Condemn": "Thwart" }; await x.goto(base); await ready(x); await x.click("#roster [data-add]");
   await x.fill("#list", FEW.split("\n").map((l) => HALF[l.slice(2)] ? `1 ${HALF[l.slice(2)]}` : l).join("\n").replace("Name = Flock", "Name = Half and half")); await says(x, /94 of 100 cards work, 4 more but for a line/);
   { const t = await report(x); assert.match(t, /4 but for a line/); assert.match(t, /2 don’t work yet/); assert.match(t, /Which line is missing/); assert.match(t, /Vectis Gloves works without: Artifact landwalk/i); assert.match(t, /You may return an Island you control to its owner’?.?s hand/); assert.match(t, /What is missing can put its win rate off by about \d points?/); assert.doesNotMatch(t, /No win rate/); assert.match(t, /In place of the 2 missing cards/); }
   await shot(x, "but-for-a-line", true); await x.click("#save"); await x.waitForFunction(() => /Half and half/.test(document.querySelector("#decklist h1")?.textContent ?? "") && !document.querySelector("#decks").hidden, null, { timeout: 120000 });
