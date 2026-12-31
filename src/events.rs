@@ -301,6 +301,8 @@ impl Game {
                 if who && self.fits(&d.f, v, p, m.id) && d.cond.as_ref().is_none_or(|k| self.cond(k, &self.ctx(m.ctrl, self.view(i)))) { g += d.n }
             }
         }
+        // --- named6
+        if self.any.named { g += self.damped(p) }
         // --- named3, names4 (rules that belong to no permanent: one for a while, an emblem)
         if self.any.lasting {
             for (q, card, id, _) in self.rulings() {

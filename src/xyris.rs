@@ -15,7 +15,7 @@ impl Game {
     pub(super) fn wonder(&mut self, p: u8, c: CardId) {
         // --- sephiroth (there it is something else)
         if self.def(c).r.hoards { return }
-        let Some(k) = self.def(c).r.trig.iter().position(|t| t.on == Ev::Miracle) else { return };
+        let Some(k) = self.def(c).r.trig.iter().position(|t| t.on == Ev::Miracle) else { return /* --- named6 */ self.lent_wonder(p, c) };
         let v = self.card_view(c, p);
         self.queue.push(Pending { src: v, ctrl: p, idx: k as u8, it: v, that: p, n: 0, x: 0 });
     }

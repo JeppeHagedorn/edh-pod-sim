@@ -244,7 +244,7 @@ impl Game {
         let r = &self.def(card).r;
         // --- named3
         if let (Some(f), true) = (&r.sac_less, x > 0) { let of = self.many(p, f, 0); return (of.len() >= x as usize).then(|| of.into_iter().take(x as usize).map(|id| (id, false)).collect()) }
-        match &r.price { Some(a) if !(r.or_kick && x == 1) => self.set_apart(p, a, &View { id: 0, ..self.view_from(card, p, from) }, 0), _ => Some(vec![]) }
+        match &r.price { Some(a) if r.asks_price(x) => self.set_apart(p, a, &View { id: 0, ..self.view_from(card, p, from) }, 0), _ => Some(vec![]) }
     }
     /// What f says with these permanents set apart; false if there aren't enough.
     pub(super) fn saving_for(&self, of: Option<Vec<(u32, bool)>>, f: impl FnOnce() -> bool) -> bool {

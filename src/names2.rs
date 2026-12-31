@@ -72,6 +72,8 @@ impl Game {
     /// Equipment that has become unattached from something takes it along (Grafted Exoskeleton).
     pub(super) fn torn_off(&mut self) {
         self.squees();
+        // --- named6
+        self.six_settles();
         self.unmeld();
         let is: Vec<(u32, u32, u8, CardId)> = self.bf.iter().filter(|m| m.attached != 0 && !m.blank && self.def(m.card).r.binds).map(|m| (m.id, m.attached, m.ctrl, m.card)).collect();
         let was = std::mem::replace(&mut self.named.bound, is.clone());

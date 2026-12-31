@@ -138,7 +138,8 @@ impl Game {
             VANGUARD => Some(self.named.four.tokens >> p & 1 == 1),
             POACHED | IMPOUNDED => Some(true),
             x if x & !(STRAYED - 1) == STRAYED => Some(self.active == p && self.named.four.gave >> p & 1 == 1 && self.idx(x & (STRAYED - 1)).is_some_and(|i| self.bf[i].ctrl == p && !self.bf[i].blank)),
-            _ => None,
+            // --- named6
+            _ => self.may_play6(p, e),
         }
     }
     pub(super) fn arises(&self, card: CardId) -> bool { self.def(card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Arise { tapped: false, .. }))) }
@@ -184,6 +185,8 @@ impl Game {
         if !self.any.named { return now }
         let (mut keep, mut red) = (0u8, false);
         for m in self.bf.iter().filter(|m| m.ctrl == p as u8 && !m.blank) { let r = &self.def(m.card).r; if !r.pool_stays.is_empty() { keep |= mask_of(&r.pool_stays) } red |= r.pool_reddens }
+        // --- named6
+        if !red && self.has(p as u8, |r| r.pool_fades) { let all: i32 = (0..5).filter(|k| keep >> k & 1 == 0).map(|k| was[k]).sum(); for k in 0..5 { now[k] = if keep >> k & 1 == 1 { was[k] } else { 0 } } now[5] = was[5] + all; return now }
         if red { let all: i32 = was.iter().sum(); let mut k = [0; 6]; k[3] = all; return k }
         for k in 0..5 { if keep >> k & 1 == 1 { now[k] = was[k] } }
         now
@@ -192,15 +195,16 @@ impl Game {
     pub(super) fn bank(&mut self, p: u8) {
         if !self.any.named { return }
         let mut keep = 0u8;
-        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) { let r = &self.def(m.card).r; if !r.pool_stays.is_empty() { keep |= mask_of(&r.pool_stays) } if r.pool_reddens { keep |= 63 } }
-        let keep = keep & if self.has(p, |r| r.pool_reddens) { 63 } else { 31 };
+        for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank) { let r = &self.def(m.card).r; if !r.pool_stays.is_empty() { keep |= mask_of(&r.pool_stays) } if r.pool_reddens || r.pool_fades { keep |= 63 } }
+        let fades = self.has(p, |r| r.pool_fades);
+        let keep = keep & if fades || self.has(p, |r| r.pool_reddens) { 63 } else { 31 };
         if keep == 0 { return }
         let red = self.has(p, |r| r.pool_reddens);
         let of: Vec<(usize, u8, i32)> = self.sources(p, None, 0).iter().filter(|s| s.mask & keep != 0 && !s.sac && s.filter.is_none() && self.bf[s.i].types & LAND != 0).map(|s| (s.i, s.mask, s.n)).collect();
         if of.is_empty() { return }
         for (i, mask, n) in of {
             self.bf[i].tapped = true;
-            let k = if red { 3 } else { (mask & keep).trailing_zeros() as usize };
+            let k = if red { 3 } else if fades { 5 } else { (mask & keep).trailing_zeros() as usize };
             self.pl[p as usize].pool[k] += n;
             self.prick(p, i);
         }
@@ -250,7 +254,7 @@ impl Game {
         true
     }
 
-    fn living(&self) -> Vec<u8> { self.by_turn((0..self.pl.len() as u8).filter(|&p| self.pl[p as usize].alive).collect()) }
+    pub(super) fn living(&self) -> Vec<u8> { self.by_turn((0..self.pl.len() as u8).filter(|&p| self.pl[p as usize].alive).collect()) }
     /// The players in turn order, me first.
     fn round_from(&self, me: u8) -> Vec<u8> { let n = self.pl.len() as u8; (0..n).map(|k| (me + k) % n).filter(|&p| self.pl[p as usize].alive).collect() }
     pub(super) fn list_names(&self, of: &[CardId]) -> String { of.iter().map(|&k| self.def(k).name.as_str()).collect::<Vec<_>>().join(", ") }
@@ -751,7 +755,7 @@ impl Game {
         let _ = (or_none, yes_no);
     }
     /// What this card is worth to a pilot once it is on the battlefield.
-    fn field_worth4(&self, k: CardId) -> f32 { let d = self.def(k); d.engine + if d.types & CREATURE != 0 { d.p as f32 + 0.4 * d.t as f32 } else { 0.0 } + 0.1 * d.mv as f32 }
+    pub(super) fn field_worth4(&self, k: CardId) -> f32 { let d = self.def(k); d.engine + if d.types & CREATURE != 0 { d.p as f32 + 0.4 * d.t as f32 } else { 0.0 } + 0.1 * d.mv as f32 }
     /// The toxic that other permanents give it.
     pub(super) fn lent_toxic(&self, i: usize) -> i32 {
         if !self.any.named { return 0 }

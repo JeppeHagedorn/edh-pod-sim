@@ -74,6 +74,8 @@ pub(crate) struct State {
     pub(crate) third: named3::Third,
     // --- names4
     pub(super) four: names4::Four,
+    // --- named6
+    pub(super) six: named6::Six,
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;
@@ -110,6 +112,7 @@ impl Game {
         self.named3_turn();
         // --- names4
         self.names4_turn(p);
+        self.named6_turn();
         self.named.log.clear();
         self.named.furies.retain(|&q| q != p);
         for m in &mut self.bf { if m.quiet { (m.quiet, m.stilled) = (false, false) } (m.past, m.brisk, m.foiled) = (0, false, false) }
@@ -206,11 +209,15 @@ impl Game {
         self.refresh_names3();
         // --- names4
         self.refresh_names4();
+        // --- named6
+        self.bridged();
     }
     /// What this costs somebody who may spend mana as though it were mana of any colour ({C} stays what it is).
     pub(super) fn dyed(&self, p: u8, cost: &Cost, spell: Option<&View>) -> Option<Cost> {
         if !self.any.named { return None }
         let k = self.named.dyes[p as usize & 7];
+        // --- named6
+        let k = if k & 1 == 0 && spell.is_some_and(|v| self.dyed_for(p, v)) { 1 } else { k };
         if k == 0 || k & 1 == 0 && !spell.is_some_and(|v| v.id != 0 && v.ctrl == p && v.types & CREATURE != 0) { return None }
         let n: u8 = cost.c.iter().sum();
         if n == 0 && (cost.h.1 == 0 || cost.h.0 == 32) { return None }
@@ -1193,11 +1200,11 @@ impl Game {
     /// A land of this type is a Mountain and nothing else (Blood Moon).
     pub(super) fn reddened(&self, i: usize, types: u8) -> bool {
         let v = View { types, ..self.view(i) };
-        self.bf.iter().any(|m| self.def(m.card).r.reddens.as_ref().is_some_and(|f| self.fits(f, &v, m.ctrl, m.id)))
+        self.bf.iter().any(|m| { let r = &self.def(m.card).r; r.reddens.as_ref().or(r.soaks.as_ref()).is_some_and(|f| self.fits(f, &v, m.ctrl, m.id)) })
     }
     pub(super) fn reddens(&self, p: u8, card: CardId) -> bool {
         let v = self.card_view(card, p);
-        self.bf.iter().any(|m| self.def(m.card).r.reddens.as_ref().is_some_and(|f| self.fits(f, &v, m.ctrl, m.id)))
+        self.bf.iter().any(|m| { let r = &self.def(m.card).r; r.reddens.as_ref().or(r.soaks.as_ref()).is_some_and(|f| self.fits(f, &v, m.ctrl, m.id)) })
     }
     /// Tokens that guarded a card have left (Ugin, the Ineffable): it goes to hand. And cards for creatures that died after a blitz.
     pub(super) fn guards_gone(&mut self) {

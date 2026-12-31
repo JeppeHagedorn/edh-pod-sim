@@ -778,7 +778,7 @@ impl Game {
         first + (n - first) * k
     }
     /// Somebody keeps p from drawing another card this turn (Narset).
-    pub(super) fn no_more(&self, p: u8) -> bool { self.pl[p as usize].drawn >= 1 && self.bf.iter().any(|m| m.ctrl != p && !m.blank && self.def(m.card).r.draw_cap) }
+    pub(super) fn no_more(&self, p: u8) -> bool { self.pl[p as usize].drawn >= 1 && self.bf.iter().any(|m| !m.blank && (m.ctrl != p && self.def(m.card).r.draw_cap || self.def(m.card).r.draw_cap_all)) }
     /// p would draw from an empty library, and wins instead (Laboratory Maniac).
     pub(super) fn wins_by_drawing(&mut self, p: u8) {
         if self.cant_win(p) { say!(self, "    {} can't win the game", self.name(p)); return }

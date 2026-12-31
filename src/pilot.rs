@@ -556,7 +556,7 @@ impl Game {
     }
     pub fn can_block(&self, b: &Perm, a_kw: u64) -> bool {
         // --- events
-        b.types & CREATURE != 0 && !b.tapped && a_kw & PRO_CREATURES == 0 && (a_kw ^ b.kw) & SHADOW == 0 && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0 && !(a_kw & PROTECTION != 0 && self.def(b.card).colors != 0)
+        b.types & CREATURE != 0 && !b.tapped && a_kw & PRO_CREATURES == 0 && (a_kw ^ b.kw) & SHADOW == 0 && !(a_kw & HORSE != 0 && b.kw & HORSE == 0) && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0 && !(a_kw & PROTECTION != 0 && self.def(b.card).colors != 0)
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && !(a_kw & EVADE_SMALL != 0 && b.p <= 2) && !(a_kw & EVADE_BIG != 0 && b.p >= 2)
             && (a_kw & ONLY_WALLS == 0 || b.subs & self.db.wall != 0)
             && (a_kw & SCARES == 0 || b.subs & self.db.coward == 0)
@@ -1598,7 +1598,7 @@ impl Game {
                 }
             }
             for (i, &c) in q.hand.iter().enumerate().filter(|_| !instant) {
-                if self.def(c).r.cycle.is_some() && (full || !self.def(c).r.filler || self.trades(p)) && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
+                if self.cycles(p, c).is_some() && (full || !self.def(c).r.filler || self.trades(p)) && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
             }
         }
         out

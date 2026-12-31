@@ -196,7 +196,7 @@ impl Game {
     pub(super) fn out_of_grave(&mut self, p: u8, i: usize) -> bool {
         let e = &self.pl[p as usize].exile[i];
         // --- names4
-        if e.by == names4::POACHED { return true }
+        if e.by == names4::POACHED || self.exiled_after(p, i) { return true }
         if e.by != BURIED { return false }
         let (card, o) = (e.card, e.owner as usize);
         if let Some(k) = self.pl[o].gy.iter().rposition(|&x| x == card) { self.pl[o].gy.remove(k); }
@@ -285,7 +285,7 @@ impl Game {
 
     // ---- choices
     /// What a card would be worth on the battlefield, roughly.
-    fn field_worth(&self, k: CardId) -> f32 { let d = self.def(k); d.engine + if d.types & CREATURE != 0 { d.p as f32 + 0.4 * d.t as f32 } else { 0.0 } + 0.1 * d.mv as f32 }
+    pub(super) fn field_worth(&self, k: CardId) -> f32 { let d = self.def(k); d.engine + if d.types & CREATURE != 0 { d.p as f32 + 0.4 * d.t as f32 } else { 0.0 } + 0.1 * d.mv as f32 }
     /// (a vote) q would rather have one of its permanents taken than let an extra turn happen.
     fn sells(&self, q: u8) -> bool {
         let best = (0..self.bf.len()).filter(|&i| self.bf[i].owner == q).map(|i| self.perm_value(i)).fold(0.0, f32::max);

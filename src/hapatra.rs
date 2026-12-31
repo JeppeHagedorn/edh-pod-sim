@@ -15,6 +15,8 @@ impl Game {
     /// `by` puts n -1/-1 counters on permanent i.
     pub fn put_minus(&mut self, i: usize, n: i32, by: u8) {
         if n <= 0 { return }
+        // --- named6
+        if self.any.named && self.cant_wane(i) { return }
         // --- staples (damage in combat isn't an effect)
         let n = self.swollen(i, n, self.hitting, by);
         let m = &mut self.bf[i];
