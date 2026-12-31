@@ -6,8 +6,9 @@ use crate::human::{or_none, Pick};
 use crate::say;
 
 /// (`Playable::by`) exiled with this permanent, which says when it may be played (`Rules::kept_play`)
-const CLASSED: u32 = 1 << 26;
-pub(super) fn classed_by(by: u32) -> Option<u32> { (by & !(CLASSED - 1) == CLASSED).then_some(by & (CLASSED - 1)) }
+const CLASSED: u32 = 3 << 25;
+const CLASSES: u32 = (1 << 25) - 1;
+pub(super) fn classed_by(by: u32) -> Option<u32> { (by & !CLASSES == CLASSED).then_some(by & CLASSES) }
 
 impl Game {
     /// For the pilot: what this card is worth on the battlefield.
@@ -46,7 +47,7 @@ impl Game {
     fn exile_under(&mut self, me: u8, id: u32, card: CardId, owner: u8) {
         let r = self.idx(id).and_then(|i| self.def(self.bf[i].card).r.kept_play.as_ref());
         match r {
-            Some(r) if !(r.own && owner != me) => self.pl[me as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner, any: r.any, by: CLASSED | id & (CLASSED - 1) }),
+            Some(r) if !(r.own && owner != me) => self.pl[me as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner, any: r.any, by: CLASSED | id & CLASSES }),
             _ => self.pl[owner as usize].gone.push(card),
         }
     }
@@ -552,6 +553,7 @@ impl Game {
                 self.cast_free(me, card, me, After::Graveyard, false, false);
                 self.from_hand = false;
             }
+            Fx::NoWalkers => c.used.extend(self.bf.iter().filter(|m| m.types & (PLANESWALKER | CREATURE) == PLANESWALKER).map(|m| m.id)),
             Fx::NotIt => c.used.push(c.it.id),
             Fx::ShuffleTheirs => { self.shuffle_library(c.that); let o = &mut self.pl[c.that as usize]; (o.known_top, o.topped, o.plan) = (false, false, None); say!(self, "    {} shuffles", self.name(c.that)) }
             Fx::Yield => {

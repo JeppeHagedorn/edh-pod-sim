@@ -633,7 +633,7 @@ impl Game {
                 let src = c.src;
                 let weak = |g: &Game| { let w = g.weights(me); of.iter().copied().min_by(|&a, &b| w[a as usize].total_cmp(&w[b as usize])) };
                 let Some(q) = self.choose_player(me, "Which opponent?", about, &of, weak) else { return };
-                self.run(fx, &mut Ctx { that: q, ..self.ctx(me, src) });
+                self.run(fx, &mut Ctx { that: q, /* --- named5 */ x: c.x, ..self.ctx(me, src) });
             }
             _ => unreachable!(),
         }

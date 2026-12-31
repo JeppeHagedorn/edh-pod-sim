@@ -1169,6 +1169,24 @@ fn wars_toll() {
     assert!(l.iter().any(|x| x.0 == b), "{l:?}");
 }
 #[test]
+fn master_warcraft() {
+    let mut t = start();
+    let k = on(&mut t, 0, "Krenko, Mob Boss");
+    on(&mut t, 1, "Blast-Furnace Hellkite");
+    let l = life(&t, 1);
+    t.0.active = 0;
+    cast(&mut t, 0, "Master Warcraft", 0);
+    attack(&mut t, 0, &[(k, 1)]);
+    assert_eq!(life(&t, 1), l - pt(&t, k).0, "nobody blocks: {}", log(&t));
+    let mut t = start();
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    let l = life(&t, 0);
+    t.0.active = 1;
+    cast(&mut t, 0, "Master Warcraft", 0);
+    attack(&mut t, 1, &[(k, 0)]);
+    assert_eq!((life(&t, 0), awake(&t, k)), (l, true), "nobody attacks: {}", log(&t));
+}
+#[test]
 fn leyline_of_resonance_and_feather() {
     let mut t = start();
     on(&mut t, 0, "Leyline of Resonance");

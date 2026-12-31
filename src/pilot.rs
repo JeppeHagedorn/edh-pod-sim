@@ -1523,6 +1523,8 @@ impl Game {
                 if a.charge_x { xs = counters_to_pay(1, m.charge) }
                 // --- tally
                 if a.loyalty_x { xs = counters_to_pay(0, m.charge) }
+                // --- named5 (as many counters as there are)
+                if let Some(n) = self.marks_for(p, a, m.id) { xs = counters_to_pay(1, n) }
                 if a.some_x { xs.retain(|&x| x > 0) }
                 if let Some(f) = a.sac_f.as_ref().filter(|f| matches!(f.n, Num::Lit(1)) && !a.cost.ex) {
                     // each different creature that could be sacrificed, up to six

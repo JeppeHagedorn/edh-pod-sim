@@ -1164,7 +1164,7 @@ impl Game {
             Fx::Theorize => "a discarded card may be cast this turn".into(),
             Fx::Fling { .. } => "it deals damage and returns to hand".into(),
             Fx::Cocoon { .. } => "a copy of it that is a Food".into(),
-            Fx::NotIt => String::new(),
+            Fx::NotIt | Fx::NoWalkers => String::new(),
             Fx::HandFree { .. } => "cast a card from your hand for nothing".into(),
             Fx::Yield => "each opponent exiles a creature of theirs".into(),
             Fx::ShuffleTheirs => "shuffle that library".into(),

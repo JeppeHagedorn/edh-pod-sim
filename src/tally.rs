@@ -171,13 +171,18 @@ impl Game {
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.into_iter().map(|x| x.1).collect()
     }
+    /// How many counters there are for an ability that takes X of them off.
+    pub(crate) fn marks_for(&self, p: u8, a: &Act, id: u32) -> Option<i32> {
+        let u = a.unmark.as_ref().filter(|u| matches!(u.n, Num::X))?;
+        Some(self.unmarkable(p, u, id).into_iter().filter_map(|id| self.idx(id)).map(|i| { let m = &self.bf[i]; match u.kind { Some(k) => self.kind_on(m, k), None => self.kinds_on(m).iter().map(|x| x.1).sum() } }).sum())
+    }
     /// Can the parts of this cost that only this file knows be paid? (`Game::can_use` asks.)
     pub(super) fn can_tally(&self, p: u8, a: &Act, v: &View, x: i32) -> bool {
         (!a.some_x || x >= 1) && self.pl[p as usize].library.len() as i32 >= a.mill
             && (a.blight == 0 || self.bf.iter().any(|m| m.ctrl == p && m.types & CREATURE != 0))
             && a.unmark.as_ref().is_none_or(|u| {
                 let all: i32 = self.unmarkable(p, u, v.id).into_iter().filter_map(|id| self.idx(id)).map(|i| { let m = &self.bf[i]; match u.kind { Some(k) => self.kind_on(m, k), None => self.kinds_on(m).iter().map(|x| x.1).sum() } }).sum();
-                all >= self.num(&u.n, &self.ctx(p, *v))
+                all >= self.num(&u.n, &Ctx { /* --- named5 */ x, ..self.ctx(p, *v) })
             })
             && a.also.as_ref().is_none_or(|b| self.can_meet(p, b, v) && self.set_apart(p, a, v, x).is_some())
     }

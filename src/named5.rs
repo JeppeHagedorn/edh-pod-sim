@@ -84,8 +84,8 @@ pub(crate) struct Fifth {
 }
 
 /// (`Playable::by`) one of several cards, of which only one may be cast: in a graveyard this turn (`MUGGED`), or in exile (`PACK`)
-const MUGGED: u32 = 1 << 23;
-const PACK: u32 = 1 << 22;
+const MUGGED: u32 = 5 << 24;
+const PACK: u32 = 9 << 23;
 pub(super) fn one_of(by: u32) -> bool { (MUGGED..MUGGED + 4096).contains(&by) || (PACK..PACK + 4096).contains(&by) }
 pub(super) fn muggable(by: u32) -> bool { (MUGGED..MUGGED + 4096).contains(&by) }
 
@@ -220,7 +220,6 @@ impl Game {
         let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.fits_at(&k.f, i, p, 0) && g.bf[i].ctrl == p && g.sacrificable(i)).map(|i| g.bf[i].id).collect::<Vec<_>>();
         let all = of(self);
         if all.len() < n { say!(self, "    {} goes to the graveyard: nothing to sacrifice for it", self.def(card).name); return false }
-        if self.is_human(p) && !self.choose_may(p, &format!("Sacrifice {n} for {}? (Else it goes to the graveyard.)", self.def(card).name), Some(card), |_| true) { return false }
         let mut order: Vec<(f32, u32)> = all.iter().map(|&x| { let i = self.idx(x).unwrap(); (self.perm_value(i) + self.def(self.bf[i].card).r.mana.iter().map(|a| a.n as f32).fold(0.0, f32::max), x) }).collect();
         order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         let ids = self.choose_perms(p, "Sacrifice which #?", Some(card), |_| all.clone(), n, n, |_| order[..n].iter().map(|x| x.1).collect());

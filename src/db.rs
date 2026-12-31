@@ -1346,8 +1346,9 @@ pub enum Cond {
     /// you control a commander, whoever owns it
     ACommander,
     // --- named5
-    /// some player controls no creature
+    /// some player controls no creature / no combat phase has begun this turn
     Creatureless,
+    Unfought,
     /// (as it triggers only) it is that player's first noncreature spell this turn
     FirstNoncreature,
     /// "it" has another name than your other creatures and the creature cards in your graveyard
@@ -1507,7 +1508,7 @@ impl TryFrom<String> for Cond {
             "from_exile" => Cond::FromExile, "from_library" => Cond::FromLibrary,
             // --- staples
             "unstruck" => Cond::Unstruck, "completed" => Cond::Completed, "initiative" => Cond::Initiative, "before_damage" => Cond::BeforeDamage, "legend_hit" => Cond::LegendHit, "it_free" => Cond::ItFree, "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
-            "a_commander" => Cond::ACommander, /* --- named5 */ "creatureless" => Cond::Creatureless, "first_noncreature" => Cond::FirstNoncreature,
+            "a_commander" => Cond::ACommander, /* --- named5 */ "creatureless" => Cond::Creatureless, "unfought" => Cond::Unfought, "first_noncreature" => Cond::FirstNoncreature,
             "new_name" => Cond::NewName, "opp_monarch" => Cond::OppMonarch, "their_turn" => Cond::TheirTurn, "first_loss" => Cond::FirstLoss, "from_elsewhere" => Cond::FromElsewhere, "no_twins" => Cond::NoTwins, "first_combat" => Cond::FirstCombat, "first_spell" => Cond::FirstSpell, "lone_attacker" => Cond::LoneAttacker, "src_attacking" => Cond::SrcAttacking,
             // --- late
             // --- named5
@@ -3414,8 +3415,9 @@ pub enum Fx {
     HandFree { f: Filter },
     /// "that player" shuffles
     ShuffleTheirs,
-    /// "it" isn't a target of what follows ("any other target")
+    /// "it" isn't a target of what follows ("any other target") / no planeswalker or battle is ("a creature or player")
     NotIt,
+    NoWalkers,
     /// a token copy of "it" that is only a Food artifact, with this entry's ability besides
     Cocoon { name: String },
     /// (given by an Equipment to its creature) it comes off, deals n damage to any target and returns to hand
@@ -6389,7 +6391,7 @@ impl Any {
         Any {
             rare: rare(&c.r), rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })) || c.r.trig.iter().any(|t| matches!(t.cond, Some(Cond::HitWith(_)))),
             law: c.r.laws.0 != 0, wear, voltron: c.r.voltron, toxic: c.r.toxic > 0 || c.r.lend_toxic.is_some(),
-            limits: /* --- names4 */ every(&c.r).into_iter().any(|f| matches!(f, Fx::Truce { .. })) || c.r.once_each || c.r.emissary || c.walls_off || c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || c.r.crawl_if.is_some() || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
+            limits: /* --- names4 */ every(&c.r).into_iter().any(|f| matches!(f, Fx::Truce { .. } | /* --- named5 */ Fx::RollOff | Fx::Heading)) || c.r.no_solo || c.r.arbiter || c.r.tolls || c.r.once_each || c.r.emissary || c.walls_off || c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || c.r.crawl_if.is_some() || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
             combat_times: c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))),
             stay: c.r.one_untap || c.r.heavy_stay.is_some() || c.r.one_land, rod: c.r.null_rod, lend: c.r.lend_any.is_some(), notes: c.notes(), sly: c.r.equip.as_ref().is_some_and(|q| q.sly.is_some()),
             land_mana: c.r.keeper || c.r.land_mana > 0,
@@ -6409,7 +6411,7 @@ impl Any {
                 || c.r.spell.iter().chain(c.r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Calm | Fx::Perch)),
             // --- vren
             ring: every(&c.r).into_iter().any(|f| matches!(f, Fx::Tempt { .. })),
-            vren: c.r.devours || c.r.exile_theirs || c.r.hunts || c.r.void || c.r.strips || c.r.rods_theirs || c.r.opening || c.r.flash_end || c.r.disturb.is_some() || c.r.ninjutsu || c.r.ninjas.is_some() || c.r.number > 0 || c.r.delays > 0 || c.r.or_hand
+            vren: c.r.voids_own || c.r.devours || c.r.exile_theirs || c.r.hunts || c.r.void || c.r.strips || c.r.rods_theirs || c.r.opening || c.r.flash_end || c.r.disturb.is_some() || c.r.ninjutsu || c.r.ninjas.is_some() || c.r.number > 0 || c.r.delays > 0 || c.r.or_hand
                 || c.r.trig.iter().map(|t| &t.fx).chain(c.r.act.iter().map(|a| &a.fx)).any(|x| matches!(x.first(), Some(Fx::Strip { .. } | Fx::WakeArtifact | Fx::Silence))),
             // --- sephiroth
             cells: cells(c),
@@ -6478,7 +6480,7 @@ fn named_by(c: &Card, words: &str) -> bool {
         // (one that copies permanent spells: `seers`)
         || r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(f), .. } if r.flashback.is_some() || f.0.iter().any(|x| x.not_types & (INSTANT | SORCERY) != 0 || x.types & PERMANENT != 0)))
         // (named3: a creature that counters abilities; a counterspell that asks where the spell comes from; an emblem that lets cards be played from the graveyard)
-        || r.quash && c.types & CREATURE != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { f, .. } if f.0.iter().any(|x| x.more.as_ref().is_some_and(|m| m.elsewhere)))) || c.types == 0 && !r.permits.is_empty() { return true }
+        || r.quash && c.types & CREATURE != 0 || r.spell.iter().any(|f| matches!(f, Fx::Counter { f, .. } if f.0.iter().any(|x| x.more.as_ref().is_some_and(|m| m.elsewhere)))) || c.types == 0 && (!r.permits.is_empty() || !r.instead.is_empty()) { return true }
     // --- named5
     if fifth(r, words) { return true }
     if r.no_gain_me || !r.pool_stays.is_empty() || r.pool_reddens || r.cheap_beasts > 0 || r.one_land || r.counter_toll || r.balances || r.stutters || r.lend_toxic.is_some() || r.lend_rebound || r.no_wake || r.kindles || r.offer.as_ref().is_some_and(|o| o.life) || r.leyline
@@ -6511,11 +6513,13 @@ fn named_by(c: &Card, words: &str) -> bool {
 /// Some rule of it is in src/named5.rs and has to be looked for.
 fn fifth(r: &Rules, words: &str) -> bool {
     let own = |f: &Fx| matches!(f, Fx::WalkIt | Fx::NextGuise | Fx::RollSome { .. } | Fx::RollOff | Fx::Suspect { .. } | Fx::Unspoken | Fx::HoldDown | Fx::NextFlash { .. } | Fx::NextConvoke | Fx::NextFree { .. } | Fx::TurnLess { .. } | Fx::Untouched | Fx::Plunderers | Fx::LetOne { .. } | Fx::Silver | Fx::SilverBack | Fx::Dust | Fx::GrowsByDamage | Fx::HitExiled
-        | Fx::Mirrored { .. } | Fx::Relegate { .. } | Fx::Heading | Fx::Warcraft | Fx::Deadly | Fx::Plume | Fx::LichCall | Fx::OnceAgain { .. } | Fx::Theorize);
+        | Fx::Mirrored { .. } | Fx::Relegate { .. } | Fx::Heading | Fx::Warcraft | Fx::Deadly | Fx::Plume | Fx::LichCall | Fx::OnceAgain { .. } | Fx::Theorize | Fx::Wraith | Fx::Empower { .. } | Fx::Supernova);
     r.kept_play.is_some() || r.first_twin || r.first_worn || r.tolls || r.shushes.is_some() || r.annals || r.first_equip || !r.twobrids.is_empty() || r.bites.is_some() || r.loyal_self || words.contains("Freerunning") || r.offering || r.uncopied || r.permits.iter().any(|k| k.forage) || r.besides.as_ref().is_some_and(|b| b.asleep) || every(r).into_iter().any(own) || r.casts_as.is_some() || r.one_kind || r.umbras || r.fixed_life || r.extra_die || r.floor_if.is_some() || r.enter_shape.is_some() || r.sac_in.is_some() || r.min_three || r.no_pay.is_some() || r.no_edict || r.loyal_plus != 0 || r.surveil_more > 0
         || r.retraces || r.crew_to.is_some() || r.dice_counters > 0 || r.lend_mana_if.is_some() || r.first_act_less.is_some() || r.arbiter || r.keeps_off || r.no_solo || r.leads_grow || r.equips_less > 0 || r.mischief || r.voids_own || r.shares_less || r.stays_loyal || r.trig.iter().any(|t| matches!(t.on, Ev::Overspill | Ev::AnyMain))
-        || ["Suspected", "Milled", "OppsStruck", "GrownTurn", "GoldPaid", "SnowPaid", "WokeTurn", "FirstTap", "UntapStep", "MarkedGy", "Hits"].iter().any(|w| words.contains(w))
+        || ["Suspected", "Milled", "OppsStruck", "GrownTurn", "GoldPaid", "SnowPaid", "WokeTurn", "FirstTap", "UntapStep", "MarkedGy", "Hits"].iter().any(|w| says(words, w))
 }
+/// (`words`) This word is there as a whole, not as the end of another ("Hits" in "TripleHits").
+fn says(words: &str, w: &str) -> bool { words.match_indices(w).any(|(i, _)| !words[..i].ends_with(|c: char| c.is_alphanumeric()) && !words[i + w.len()..].starts_with(|c: char| c.is_alphanumeric())) }
 // --- events
 /// Some rule of it is in src/events.rs.
 fn eventful(c: &Card) -> bool {

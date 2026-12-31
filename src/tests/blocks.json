@@ -3641,17 +3641,6 @@
    ],
    "value": 2.0
   },
-  "Powerstone": {
-   "type": "Artifact — Powerstone",
-   "mana": [
-    {
-     "n": 1,
-     "c": "C",
-     "only": "artifact",
-     "any_abil": true
-    }
-   ]
-  },
   "Spider 2/2": {
    "type": "Creature — Spider",
    "pt": [
@@ -10970,7 +10959,7 @@
      "do": [
       {
        "do": "token",
-       "name": "Beast 3/3"
+       "name": "Beast 3/3 (counter)"
       }
      ]
     }

@@ -2054,6 +2054,7 @@ impl Game {
             Cond::IsMonstrous => self.idx(c.src.id).is_some_and(|i| self.bf[i].worn_out >> 63 == 1),
             Cond::FromTheGrave => self.late.place == Some(Place::Graveyard),
             Cond::OppLifeAt(n) => self.opps(c.ctrl).into_iter().any(|q| self.pl[q as usize].life <= *n),
+            Cond::Unfought => self.arms.combats == 0,
             Cond::FirstCombat => self.arms.combats <= 1,
             Cond::SrcAttacking => self.idx(c.src.id).is_some_and(|i| self.bf[i].attacking.is_some()),
             Cond::FirstSpell => self.pl[c.that as usize].cast_all == 1,
@@ -7020,7 +7021,7 @@ impl Game {
             | Fx::EndTurn | Fx::Scar { .. } => self.apply_named3(fx, c),
             // --- named5
             Fx::Mirrored { .. } | Fx::Relegate { .. } | Fx::Clockspin | Fx::Distinct { .. } | Fx::Supernova | Fx::DoomPile { .. } | Fx::Martyr | Fx::Deadly | Fx::Versed { .. } | Fx::Heading | Fx::Warcraft | Fx::Resound | Fx::Plume | Fx::Interred
-            | Fx::Pilfer | Fx::LichCall | Fx::Encores { .. } | Fx::OnceAgain { .. } | Fx::Empower { .. } | Fx::Dominion | Fx::Expunge { .. } | Fx::Recite | Fx::Theorize | Fx::Fling { .. } | Fx::NotIt | Fx::Cocoon { .. } | Fx::Yield | Fx::ShuffleTheirs | Fx::HandFree { .. } => self.apply_names5(fx, c),
+            | Fx::Pilfer | Fx::LichCall | Fx::Encores { .. } | Fx::OnceAgain { .. } | Fx::Empower { .. } | Fx::Dominion | Fx::Expunge { .. } | Fx::Recite | Fx::Theorize | Fx::Fling { .. } | Fx::NotIt | Fx::NoWalkers | Fx::Cocoon { .. } | Fx::Yield | Fx::ShuffleTheirs | Fx::HandFree { .. } => self.apply_names5(fx, c),
             Fx::WalkIt | Fx::NextGuise | Fx::OwnerDoes { .. } | Fx::BurstFrom { .. } | Fx::DoublePowerIt | Fx::AnyFree { .. } | Fx::RollSome { .. } | Fx::RollOff | Fx::Reins | Fx::Attire { .. } | Fx::Rehang { .. } | Fx::Streak { .. } | Fx::Portent { .. } | Fx::Unlore | Fx::Suspect { .. }
             | Fx::ManifestTop | Fx::AtRandom { .. } | Fx::Unspoken | Fx::HoldDown | Fx::NextFlash { .. } | Fx::NextConvoke | Fx::NextFree { .. } | Fx::TurnLess { .. } | Fx::RuleEnds | Fx::Untouched | Fx::Rehost { .. } | Fx::Scorch | Fx::FreeGrave { .. } | Fx::EachLand
             | Fx::Plunderers | Fx::FiveDragons | Fx::SwapLives { .. } | Fx::LetOne { .. } | Fx::Embers | Fx::Shakedown | Fx::AllLeaders | Fx::Silver | Fx::SilverBack
