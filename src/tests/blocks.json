@@ -2714,6 +2714,285 @@
    "cost": "{G}",
    "type": "Sorcery",
    "text": "Target creature must be blocked this turn if able.\nDraw a card."
+  },
+  "Elegy Acolyte": {
+   "cost": "{2}{B}{B}",
+   "type": "Creature — Human Cleric",
+   "power": "4",
+   "toughness": "4",
+   "text": "Lifelink\nWhenever one or more creatures you control deal combat damage to a player, you draw a card and lose 1 life.\nVoid — At the beginning of your end step, if a nonland permanent left the battlefield this turn or a spell was warped this turn, create a 2/2 colorless Robot artifact creature token."
+  },
+  "Continue?": {
+   "cost": "{1}{W}",
+   "type": "Instant",
+   "text": "Choose up to four target creature cards in your graveyard that were put there from the battlefield this turn. Return them to the battlefield."
+  },
+  "Predator Ooze": {
+   "cost": "{G}{G}{G}",
+   "type": "Creature — Ooze",
+   "power": "1",
+   "toughness": "1",
+   "text": "Indestructible\nWhenever Predator Ooze attacks, put a +1/+1 counter on it.\nWhenever a creature dealt damage by Predator Ooze this turn dies, put a +1/+1 counter on Predator Ooze."
+  },
+  "Vampiric Sliver": {
+   "cost": "{3}{B}",
+   "type": "Creature — Sliver",
+   "power": "3",
+   "toughness": "3",
+   "text": "All Sliver creatures have \"Whenever a creature dealt damage by this creature this turn dies, put a +1/+1 counter on this creature.\""
+  },
+  "Metallic Sliver": {
+   "cost": "{1}",
+   "type": "Artifact Creature — Sliver",
+   "power": "1",
+   "toughness": "1",
+   "text": ""
+  },
+  "General Marhault Elsdragon": {
+   "cost": "{2}{R}{G}",
+   "type": "Legendary Creature — Elf Warrior",
+   "power": "4",
+   "toughness": "4",
+   "text": "Whenever a creature you control becomes blocked, it gets +3/+3 until end of turn for each creature blocking it."
+  },
+  "Abu Ja'far": {
+   "cost": "{W}",
+   "type": "Creature — Human",
+   "power": "0",
+   "toughness": "1",
+   "text": "When Abu Ja'far dies, destroy all creatures blocking or blocked by it. They can't be regenerated."
+  },
+  "Throatseeker": {
+   "cost": "{2}{B}",
+   "type": "Creature — Vampire Ninja",
+   "power": "3",
+   "toughness": "2",
+   "text": "Unblocked attacking Ninjas you control have lifelink."
+  },
+  "Knight of Dusk": {
+   "cost": "{1}{B}{B}",
+   "type": "Creature — Human Knight",
+   "power": "2",
+   "toughness": "2",
+   "text": "{B}{B}: Destroy target creature blocking Knight of Dusk."
+  },
+  "Imperious Perfect": {
+   "cost": "{2}{G}",
+   "type": "Creature — Elf Warrior",
+   "power": "2",
+   "toughness": "2",
+   "text": "Other Elves you control get +1/+1.\n{G}, {T}: Create a 1/1 green Elf Warrior creature token."
+  },
+  "Mana Echoes": {
+   "cost": "{2}{R}{R}",
+   "type": "Enchantment",
+   "text": "Whenever a creature enters, you may add an amount of {C} equal to the number of creatures you control that share a creature type with it."
+  },
+  "Prophesied End": {
+   "cost": "{1}{W}",
+   "type": "Instant",
+   "text": "Destroy target creature. If it wasn't attacking, its controller draws a card."
+  },
+  "Case of the Crimson Pulse": {
+   "cost": "{2}{R}",
+   "type": "Enchantment — Case",
+   "text": "When this Case enters, discard a card, then draw two cards.\nTo solve — You have no cards in hand. (If unsolved, solve at the beginning of your end step.)\nSolved — At the beginning of your upkeep, discard your hand, then draw two cards."
+  },
+  "Hall of Triumph": {
+   "cost": "{3}",
+   "type": "Legendary Artifact",
+   "text": "As Hall of Triumph enters, choose a color.\nCreatures you control of the chosen color get +1/+1."
+  },
+  "Curse of Wizardry": {
+   "cost": "{2}{B}{B}",
+   "type": "Enchantment",
+   "text": "As Curse of Wizardry enters, choose a color.\nWhenever a player casts a spell of the chosen color, that player loses 1 life."
+  },
+  "Anowon, the Ruin Thief": {
+   "cost": "{2}{U}{B}",
+   "type": "Legendary Creature — Vampire Rogue",
+   "power": "2",
+   "toughness": "4",
+   "text": "Other Rogues you control get +1/+1.\nWhenever one or more Rogues you control deal combat damage to a player, that player mills a card for each 1 damage dealt to them. If the player mills at least one creature card this way, you draw a card. (To mill a card, a player puts the top card of their library into their graveyard.)"
+  },
+  "Tenured Oilcaster": {
+   "cost": "{3}{B}",
+   "type": "Creature — Phyrexian Wizard",
+   "power": "2",
+   "toughness": "4",
+   "text": "Menace (This creature can't be blocked except by two or more creatures.)\nTenured Oilcaster gets +3/+0 as long as an opponent has eight or more cards in their graveyard.\nWhenever Tenured Oilcaster attacks or blocks, each player mills a card."
+  },
+  "Ulamog, the Ceaseless Hunger": {
+   "cost": "{10}",
+   "type": "Legendary Creature — Eldrazi",
+   "power": "10",
+   "toughness": "10",
+   "text": "When you cast this spell, exile two target permanents.\nIndestructible\nWhenever Ulamog, the Ceaseless Hunger attacks, defending player exiles the top twenty cards of their library."
+  },
+  "Ugin's Labyrinth": {
+   "cost": "",
+   "type": "Land",
+   "text": "Imprint — When Ugin's Labyrinth enters, you may exile a colorless card with mana value 7 or greater from your hand.\n{T}: Add {C}. If a card is exiled with Ugin's Labyrinth, add {C}{C} instead.\n{T}: Return the exiled card to its owner's hand."
+  },
+  "Bristlebane Battler": {
+   "cost": "{1}{G}",
+   "type": "Creature — Kithkin Soldier",
+   "power": "6",
+   "toughness": "6",
+   "text": "Trample, ward {2}\nThis creature enters with five -1/-1 counters on it.\nWhenever another creature you control enters while this creature has a -1/-1 counter on it, remove a -1/-1 counter from this creature."
+  },
+  "Turtle Van": {
+   "cost": "{3}",
+   "type": "Artifact — Vehicle",
+   "power": "4",
+   "toughness": "4",
+   "text": "Whenever this Vehicle attacks, put a +1/+1 counter on target creature that crewed it this turn. Then if that creature is a Mutant, Ninja, or Turtle, double the number of +1/+1 counters on it.\nCrew 1 (Tap any number of creatures you control with total power 1 or more: This Vehicle becomes an artifact creature until end of turn.)"
+  },
+  "Control Magic": {
+   "cost": "{2}{U}{U}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nYou control enchanted creature."
+  },
+  "Kasmina's Transmutation": {
+   "cost": "{1}{U}",
+   "type": "Enchantment — Aura",
+   "text": "Enchant creature\nEnchanted creature loses all abilities and has base power and toughness 1/1."
+  },
+  "Shadow in the Warp": {
+   "cost": "{1}{R}{G}",
+   "type": "Enchantment",
+   "text": "The first creature spell you cast each turn costs {2} less to cast.\nWhenever an opponent casts their first noncreature spell each turn, Shadow in the Warp deals 2 damage to that player."
+  },
+  "Leyline of Punishment": {
+   "cost": "{2}{R}{R}",
+   "type": "Enchantment",
+   "text": "If Leyline of Punishment is in your opening hand, you may begin the game with it on the battlefield.\nPlayers can't gain life.\nDamage can't be prevented."
+  },
+  "Edgar, Charmed Groom": {
+   "cost": "{2}{W}{B}",
+   "type": "Legendary Creature — Vampire Noble",
+   "power": "4",
+   "toughness": "4",
+   "text": "Other Vampires you control get +1/+1.\nWhen Edgar, Charmed Groom dies, return it to the battlefield transformed under its owner's control."
+  },
+  "Parhelion II": {
+   "cost": "{6}{W}{W}",
+   "type": "Legendary Artifact — Vehicle",
+   "power": "5",
+   "toughness": "5",
+   "text": "Flying, first strike, vigilance\nWhenever Parhelion II attacks, create two 4/4 white Angel creature tokens with flying and vigilance that are attacking.\nCrew 4 (Tap any number of creatures you control with total power 4 or more: This Vehicle becomes an artifact creature until end of turn.)"
+  },
+  "Submerge": {
+   "cost": "{4}{U}",
+   "type": "Instant",
+   "text": "If an opponent controls a Forest and you control an Island, you may cast this spell without paying its mana cost.\nPut target creature on top of its owner's library."
+  },
+  "Unlicensed Hearse": {
+   "cost": "{2}",
+   "type": "Artifact — Vehicle",
+   "power": "*",
+   "toughness": "*",
+   "text": "{T}: Exile up to two target cards from a single graveyard.\nUnlicensed Hearse's power and toughness are each equal to the number of cards exiled with it.\nCrew 2"
+  },
+  "Thief of Sanity": {
+   "cost": "{1}{U}{B}",
+   "type": "Creature — Specter",
+   "power": "2",
+   "toughness": "2",
+   "text": "Flying\nWhenever Thief of Sanity deals combat damage to a player, look at the top three cards of that player's library, exile one of them face down, then put the rest into their graveyard. You may look at and cast that card for as long as it remains exiled, and you may spend mana as though it were mana of any type to cast that spell."
+  },
+  "Hex Magic": {
+   "cost": "{2}{R}",
+   "type": "Sorcery — Arcane",
+   "text": "Exile all the cards from your hand, then draw that many cards. Until the end of your next turn, you may play cards exiled this way."
+  },
+  "Ignite the Future": {
+   "cost": "{3}{R}",
+   "type": "Sorcery",
+   "text": "Exile the top three cards of your library. Until the end of your next turn, you may play those cards. If this spell was cast from a graveyard, you may play cards this way without paying their mana costs.\nFlashback {7}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+  },
+  "Frost Lynx": {
+   "cost": "{2}{U}",
+   "type": "Creature — Elemental Cat",
+   "power": "2",
+   "toughness": "2",
+   "text": "When Frost Lynx enters, tap target creature an opponent controls. That creature doesn't untap during its controller's next untap step."
+  },
+  "Magma Spray": {
+   "cost": "{R}",
+   "type": "Instant",
+   "text": "Magma Spray deals 2 damage to target creature. If that creature would die this turn, exile it instead."
+  },
+  "Lumen-Class Frigate": {
+   "cost": "{1}{W}",
+   "type": "Artifact — Spacecraft",
+   "power": "3",
+   "toughness": "5",
+   "text": "Station (Tap another creature you control: Put charge counters equal to its power on this Spacecraft. Station only as a sorcery. It's an artifact creature at 12+.)\nSTATION 2+\nOther creatures you control get +1/+1.\nSTATION 12+\nFlying, lifelink"
+  },
+  "Rabbit Battery": {
+   "cost": "{R}",
+   "type": "Artifact Creature — Equipment Rabbit",
+   "power": "1",
+   "toughness": "1",
+   "text": "Haste\nEquipped creature gets +1/+1 and has haste.\nReconfigure {R} ({R}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.)"
+  },
+  "Explosive Derailment": {
+   "cost": "{R}",
+   "type": "Instant",
+   "text": "Spree (Choose one or more additional costs.)\n+ {2} — Explosive Derailment deals 4 damage to target creature.\n+ {2} — Destroy target artifact."
+  },
+  "Vulturous Aven": {
+   "cost": "{3}{B}",
+   "type": "Creature — Bird Shaman",
+   "power": "2",
+   "toughness": "3",
+   "text": "Flying\nExploit (When this creature enters, you may sacrifice a creature.)\nWhen Vulturous Aven exploits a creature, you draw two cards and you lose 2 life."
+  },
+  "Mazzy, Truesword Paladin": {
+   "cost": "{1}{R}{G}{W}",
+   "type": "Legendary Creature — Halfling Knight",
+   "power": "3",
+   "toughness": "4",
+   "text": "Whenever an enchanted creature attacks one of your opponents, it gets +2/+0 and gains trample until end of turn.\nWhenever an Aura you control is put into your graveyard from the battlefield, exile it. Until the end of your next turn, you may cast that card."
+  },
+  "Living Plane": {
+   "cost": "{2}{G}{G}",
+   "type": "World Enchantment",
+   "text": "All lands are 1/1 creatures that are still lands."
+  },
+  "Koskun Falls": {
+   "cost": "{2}{B}{B}",
+   "type": "World Enchantment",
+   "text": "At the beginning of your upkeep, sacrifice Koskun Falls unless you tap an untapped creature you control.\nCreatures can't attack you unless their controller pays {2} for each creature they control that's attacking you."
+  },
+  "Village Watch": {
+   "cost": "{4}{R}",
+   "type": "Creature — Human Werewolf",
+   "power": "4",
+   "toughness": "3",
+   "text": "Haste\nDaybound (If a player casts no spells during their own turn, it becomes night next turn.)"
+  },
+  "Scorned Villager": {
+   "cost": "{1}{G}",
+   "type": "Creature — Human Werewolf",
+   "power": "1",
+   "toughness": "1",
+   "text": "{T}: Add {G}.\nAt the beginning of each upkeep, if no spells were cast last turn, transform Scorned Villager."
+  },
+  "Seraphic Steed": {
+   "cost": "{G}{W}",
+   "type": "Creature — Unicorn Mount",
+   "power": "2",
+   "toughness": "2",
+   "text": "First strike, lifelink\nWhenever Seraphic Steed attacks while saddled, create a 3/3 white Angel creature token with flying.\nSaddle 4 (Tap any number of other creatures you control with total power 4 or more: This Mount becomes saddled until end of turn. Saddle only as a sorcery.)"
+  },
+  "Cloudspire Captain": {
+   "cost": "{2}{W}",
+   "type": "Creature — Human Pilot",
+   "power": "2",
+   "toughness": "3",
+   "text": "Mounts and Vehicles you control get +1/+1.\nThis creature saddles Mounts and crews Vehicles as though its power were 2 greater."
   }
  },
  "tokens": {
@@ -3576,6 +3855,113 @@
      ]
     }
    ]
+  },
+  "Robot 2/2": {
+   "type": "Artifact Creature — Robot",
+   "pt": [
+    2,
+    2
+   ]
+  },
+  "Vampire 1/1 lifelink": {
+   "type": "Creature — Vampire",
+   "pt": [
+    1,
+    1
+   ],
+   "colors": "WB",
+   "kw": "lifelink"
+  },
+  "Edgar Markov's Coffin": {
+   "type": "Legendary Artifact",
+   "cost": "{4}",
+   "trig": [
+    {
+     "on": "upkeep",
+     "do": [
+      {
+       "do": "token",
+       "name": "Vampire 1/1 lifelink"
+      },
+      {
+       "do": "charge"
+      },
+      {
+       "do": "uncount",
+       "n": 0
+      },
+      {
+       "do": "if",
+       "c": "charge >= 3",
+       "then": [
+        {
+         "do": "uncount",
+         "kind": "bloodline",
+         "all": true
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "amount >= 3",
+       "then": [
+        {
+         "do": "turn_into",
+         "name": "Edgar, Charmed Groom"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "colors": "WB"
+  },
+  "Village Reavers": {
+   "type": "Creature — Werewolf",
+   "pt": [
+    5,
+    4
+   ],
+   "cost": "{5}",
+   "stat": [
+    {
+     "f": "Wolf you | Werewolf you",
+     "kw": "haste"
+    }
+   ],
+   "bound": [
+    "Village Watch",
+    true
+   ],
+   "colors": "R"
+  },
+  "Moonscarred Werewolf": {
+   "type": "Creature — Werewolf",
+   "pt": [
+    2,
+    2
+   ],
+   "cost": "{2}",
+   "trig": [
+    {
+     "on": "any_upkeep",
+     "if": "busy_turn",
+     "do": [
+      {
+       "do": "turn_into",
+       "name": "Scorned Villager"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 2,
+     "c": "G"
+    }
+   ],
+   "colors": "G",
+   "kw": "vigilance"
   }
  },
  "cards": {
@@ -13147,6 +13533,906 @@
      "do": "draw"
     }
    ]
+  },
+  "Elegy Acolyte": {
+   "trig": [
+    {
+     "on": "hit_any",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "draw"
+      },
+      {
+       "do": "lose_life",
+       "n": 1,
+       "who": "you"
+      }
+     ]
+    },
+    {
+     "on": "end",
+     "if": "left#nonland + warps >= 1",
+     "do": [
+      {
+       "do": "token",
+       "name": "Robot 2/2"
+      }
+     ]
+    }
+   ]
+  },
+  "Continue?": {
+   "spell": [
+    {
+     "do": "revive",
+     "f": "creature recent",
+     "n": 4,
+     "may": true
+    }
+   ]
+  },
+  "Predator Ooze": {
+   "trig": [
+    {
+     "on": "die",
+     "f": "creature wounded_by_src",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "counters"
+      }
+     ]
+    }
+   ]
+  },
+  "Vampiric Sliver": {
+   "lend": [
+    {
+     "f": "creature Sliver",
+     "trig": [
+      {
+       "on": "die",
+       "f": "creature wounded_by_src",
+       "do": [
+        {
+         "do": "counters"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.1
+  },
+  "Metallic Sliver": {},
+  "General Marhault Elsdragon": {
+   "trig": [
+    {
+     "on": "stopped",
+     "f": "creature you",
+     "do": [
+      {
+       "do": "pump",
+       "p": "3 * #creature blocks_it",
+       "t": "3 * #creature blocks_it",
+       "to": "it"
+      }
+     ]
+    }
+   ]
+  },
+  "Abu Ja'far": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "each creature blocks_src | creature blocked_by_src"
+      }
+     ]
+    }
+   ],
+   "buries": true
+  },
+  "Throatseeker": {
+   "stat": [
+    {
+     "f": "Ninja attacking you unblocked",
+     "kw": "lifelink"
+    }
+   ]
+  },
+  "Knight of Dusk": {
+   "act": [
+    {
+     "cost": "{B}{B}",
+     "if": "#creature blocks_src >= 1",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "creature blocks_src"
+      }
+     ],
+     "combat": true
+    }
+   ]
+  },
+  "Imperious Perfect": {
+   "act": [
+    {
+     "tap": true,
+     "cost": "{G}",
+     "do": [
+      {
+       "do": "token",
+       "name": "Elf Warrior 1/1"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature Elf other you",
+     "p": 1,
+     "t": 1
+    }
+   ]
+  },
+  "Mana Echoes": {
+   "trig": [
+    {
+     "on": "enter",
+     "f": "creature",
+     "do": [
+      {
+       "do": "may",
+       "fx": [
+        {
+         "do": "add_mana",
+         "n": "#creature you kin_it",
+         "c": "C"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "value": 3.8
+  },
+  "Prophesied End": {
+   "needs": "#creature foe >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "destroy",
+     "to": "creature"
+    },
+    {
+     "do": "if",
+     "c": "it_is unattacking",
+     "then": [
+      {
+       "do": "draw",
+       "who": "its_controller"
+      }
+     ]
+    }
+   ]
+  },
+  "Case of the Crimson Pulse": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "discard"
+      },
+      {
+       "do": "draw",
+       "n": 2
+      }
+     ]
+    },
+    {
+     "on": "end",
+     "if": "not solved and hand <= 0",
+     "do": [
+      {
+       "do": "solve"
+      }
+     ]
+    },
+    {
+     "on": "upkeep",
+     "if": "solved",
+     "do": [
+      {
+       "do": "discard",
+       "n": "hand"
+      },
+      {
+       "do": "draw",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "value": 7.0
+  },
+  "Hall of Triumph": {
+   "stat": [
+    {
+     "f": "creature you hued",
+     "p": 1,
+     "t": 1
+    }
+   ],
+   "value": 3.0,
+   "hue": "",
+   "hue_for": false
+  },
+  "Curse of Wizardry": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "hued",
+     "do": [
+      {
+       "do": "lose_life",
+       "n": 1,
+       "who": "that_player"
+      }
+     ]
+    }
+   ],
+   "hue": "",
+   "hue_for": true
+  },
+  "Anowon, the Ruin Thief": {
+   "trig": [
+    {
+     "on": "hit_any",
+     "f": "Rogue you",
+     "do": [
+      {
+       "do": "track",
+       "to": "graveyard",
+       "fx": [
+        {
+         "do": "mill",
+         "n": "x",
+         "who": "that_player"
+        }
+       ]
+      },
+      {
+       "do": "if",
+       "c": "moved#creature >= 1",
+       "then": [
+        {
+         "do": "draw"
+        }
+       ]
+      }
+     ],
+     "sum": true
+    }
+   ],
+   "stat": [
+    {
+     "f": "Rogue other you",
+     "p": 1,
+     "t": 1
+    }
+   ]
+  },
+  "Tenured Oilcaster": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "mill",
+       "n": 1,
+       "who": "players"
+      }
+     ]
+    },
+    {
+     "on": "block",
+     "f": "this",
+     "do": [
+      {
+       "do": "mill",
+       "n": 1,
+       "who": "players"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "if": "opps_max{gy#any} >= 8",
+     "p": 3
+    }
+   ]
+  },
+  "Ulamog, the Ceaseless Hunger": {
+   "trig": [
+    {
+     "on": "cast_self",
+     "do": [
+      {
+       "do": "if",
+       "c": "#any >= 2",
+       "then": [
+        {
+         "do": "remove",
+         "how": "exile",
+         "to": "permanent"
+        },
+        {
+         "do": "remove",
+         "how": "exile",
+         "to": "permanent"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "move",
+       "from": "library",
+       "top": 20,
+       "to": "exile",
+       "whose": "that_player",
+       "every": true
+      }
+     ]
+    }
+   ]
+  },
+  "Ugin's Labyrinth": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "move",
+       "from": "hand",
+       "f": "colorless mv>=7",
+       "may": true,
+       "to": "kept"
+      }
+     ]
+    }
+   ],
+   "act": [
+    {
+     "tap": true,
+     "do": [
+      {
+       "do": "move",
+       "from": "kept",
+       "every": true,
+       "whose": "players",
+       "to": "hand"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "C",
+     "count": "1 + 1 if kept#any >= 1"
+    }
+   ]
+  },
+  "Bristlebane Battler": {
+   "kw": "trample",
+   "counters": -5,
+   "trig": [
+    {
+     "on": "enter",
+     "f": "creature other you",
+     "if": "then{src.mark:-1/-1 >= 1}",
+     "do": [
+      {
+       "do": "uncount",
+       "kind": "-1/-1"
+      }
+     ]
+    }
+   ],
+   "ward": "{2}"
+  },
+  "Turtle Van": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature crewed_src",
+       "fx": [
+        {
+         "do": "counters",
+         "to": "it"
+        },
+        {
+         "do": "if",
+         "c": "it_is Mutant | Ninja | Turtle",
+         "then": [
+          {
+           "do": "double_counters",
+           "to": "it"
+          }
+         ]
+        }
+       ],
+       "own": true
+      }
+     ]
+    }
+   ],
+   "crew": 1
+  },
+  "Control Magic": {
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "takes": true
+   }
+  },
+  "Kasmina's Transmutation": {
+   "equip": {
+    "cost": "",
+    "aura": "creature",
+    "blank": true,
+    "base": [
+     1,
+     1
+    ]
+   },
+   "value": 0
+  },
+  "Shadow in the Warp": {
+   "trig": [
+    {
+     "on": "cast",
+     "f": "noncreature",
+     "if": "not that_is_you and then{that{cast#noncreature you} <= 1}",
+     "do": [
+      {
+       "do": "damage",
+       "n": 2,
+       "to": "that_player"
+      }
+     ]
+    }
+   ],
+   "less_first": [
+    {
+     "f": "creature",
+     "n": 2
+    }
+   ],
+   "value": 3.0
+  },
+  "Leyline of Punishment": {
+   "no_gain": true,
+   "opening": true,
+   "sure_hits": true
+  },
+  "Edgar, Charmed Groom": {
+   "trig": [
+    {
+     "on": "die_self",
+     "do": [
+      {
+       "do": "back_as",
+       "name": "Edgar Markov's Coffin"
+      }
+     ]
+    }
+   ],
+   "stat": [
+    {
+     "f": "creature Vampire other you",
+     "p": 1,
+     "t": 1
+    }
+   ]
+  },
+  "Parhelion II": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "do": [
+      {
+       "do": "attacking_token",
+       "name": "Angel 4/4 flying vigilance",
+       "n": 2,
+       "awake": true
+      }
+     ]
+    }
+   ],
+   "crew": 4
+  },
+  "Submerge": {
+   "needs": "#creature foe >= 1",
+   "spell": [
+    {
+     "do": "remove",
+     "how": "top",
+     "to": "creature"
+    }
+   ],
+   "other": {
+    "name": "without paying its mana cost",
+    "if": "#Island you >= 1 and #Forest opp >= 1",
+    "cost": ""
+   }
+  },
+  "Unlicensed Hearse": {
+   "act": [
+    {
+     "tap": true,
+     "do": [
+      {
+       "do": "move",
+       "from": "graveyard",
+       "n": 2,
+       "may": true,
+       "aim": true,
+       "whose": "players",
+       "single": true,
+       "to": "kept"
+      }
+     ]
+    }
+   ],
+   "crew": 2,
+   "pt": "kept#any"
+  },
+  "Thief of Sanity": {
+   "trig": [
+    {
+     "on": "hit_self",
+     "do": [
+      {
+       "do": "track",
+       "to": "exile",
+       "fx": [
+        {
+         "do": "move",
+         "from": "library",
+         "top": 3,
+         "to": "exile",
+         "rest": "graveyard",
+         "whose": "that_player"
+        }
+       ]
+      },
+      {
+       "do": "let_play",
+       "until": "ever",
+       "any": true,
+       "f": "nonland"
+      }
+     ]
+    }
+   ],
+   "play": "exiled face down: nobody forgets here what it is"
+  },
+  "Hex Magic": {
+   "spell": [
+    {
+     "do": "track",
+     "to": "exile",
+     "fx": [
+      {
+       "do": "move",
+       "from": "hand",
+       "every": true,
+       "to": "exile"
+      }
+     ]
+    },
+    {
+     "do": "draw",
+     "n": "moved#any"
+    },
+    {
+     "do": "let_play",
+     "until": "next_turn"
+    }
+   ]
+  },
+  "Ignite the Future": {
+   "spell": [
+    {
+     "do": "track",
+     "to": "exile",
+     "fx": [
+      {
+       "do": "impulse",
+       "n": 3,
+       "until": "next_turn"
+      }
+     ]
+    },
+    {
+     "do": "if",
+     "c": "src_is from:graveyard",
+     "then": [
+      {
+       "do": "let_play",
+       "until": "next_turn",
+       "free": true
+      }
+     ]
+    }
+   ],
+   "flashback": "{7}{R}"
+  },
+  "Frost Lynx": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "aim",
+       "f": "creature opp",
+       "fx": [
+        {
+         "do": "tap",
+         "to": "it"
+        },
+        {
+         "do": "stiffen"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Magma Spray": {
+   "needs": "#creature foe >= 1",
+   "spell": [
+    {
+     "do": "damage",
+     "n": 2,
+     "to": "creature"
+    },
+    {
+     "do": "singe"
+    }
+   ]
+  },
+  "Lumen-Class Frigate": {
+   "stat": [
+    {
+     "f": "creature you other",
+     "p": 1,
+     "t": 1,
+     "if": "charge >= 2"
+    },
+    {
+     "if": "charge >= 12",
+     "kw": "flying lifelink"
+    }
+   ],
+   "value": 3.0,
+   "station": {
+    "n": 12,
+    "worth": 3.0
+   }
+  },
+  "Rabbit Battery": {
+   "equip": {
+    "cost": "{R}",
+    "p": 1,
+    "t": 1,
+    "kw": "haste",
+    "reconfigure": "{R}"
+   }
+  },
+  "Explosive Derailment": {
+   "spree": [
+    {
+     "cost": "{2}",
+     "do": [
+      {
+       "do": "damage",
+       "n": 4,
+       "to": "creature"
+      }
+     ]
+    },
+    {
+     "cost": "{2}",
+     "do": [
+      {
+       "do": "remove",
+       "how": "destroy",
+       "to": "artifact"
+      }
+     ]
+    }
+   ]
+  },
+  "Vulturous Aven": {
+   "trig": [
+    {
+     "on": "enter_self",
+     "do": [
+      {
+       "do": "exploit",
+       "then": [
+        {
+         "do": "draw",
+         "n": 2
+        },
+        {
+         "do": "lose_life",
+         "n": 2,
+         "who": "you"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "Mazzy, Truesword Paladin": {
+   "trig": [
+    {
+     "on": "attack",
+     "f": "creature enchanted",
+     "if": "not that_is_you",
+     "do": [
+      {
+       "do": "pump",
+       "p": 2,
+       "kw": "trample",
+       "to": "it"
+      }
+     ]
+    },
+    {
+     "on": "grave",
+     "f": "Aura you",
+     "do": [
+      {
+       "do": "track",
+       "to": "exile",
+       "fx": [
+        {
+         "do": "move",
+         "from": "graveyard",
+         "card": "it",
+         "to": "exile"
+        }
+       ]
+      },
+      {
+       "do": "let_play",
+       "until": "next_turn",
+       "f": "nonland"
+      }
+     ]
+    }
+   ]
+  },
+  "Living Plane": {
+   "stat": [
+    {
+     "f": "land",
+     "types": "creature",
+     "base": [
+      1,
+      1
+     ]
+    }
+   ],
+   "value": 3.0
+  },
+  "Koskun Falls": {
+   "trig": [
+    {
+     "on": "upkeep",
+     "do": [
+      {
+       "do": "unless",
+       "price": {
+        "tap_f": {
+         "f": "creature",
+         "n": 1
+        }
+       },
+       "who": "you",
+       "fx": [
+        {
+         "do": "remove",
+         "how": "sacrifice",
+         "to": "self"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "attack_tax": 2
+  },
+  "Village Watch": {
+   "bound": [
+    "Village Reavers",
+    false
+   ]
+  },
+  "Scorned Villager": {
+   "trig": [
+    {
+     "on": "any_upkeep",
+     "if": "quiet_turn",
+     "do": [
+      {
+       "do": "turn_into",
+       "name": "Moonscarred Werewolf"
+      }
+     ]
+    }
+   ],
+   "mana": [
+    {
+     "n": 1,
+     "c": "G"
+    }
+   ]
+  },
+  "Seraphic Steed": {
+   "trig": [
+    {
+     "on": "attack_self",
+     "if": "src_is saddled",
+     "do": [
+      {
+       "do": "token",
+       "name": "Angel 3/3"
+      }
+     ]
+    }
+   ],
+   "crew": 4,
+   "saddle": true
+  },
+  "Cloudspire Captain": {
+   "stat": [
+    {
+     "f": "Mount you | Vehicle you",
+     "p": 1,
+     "t": 1
+    }
+   ],
+   "crews": 2
   }
  },
  "deck": {
@@ -13190,6 +14476,7 @@
    "Breeding Pool": 1,
    "Rhythm of the Wild": 1,
    "Opt": 1,
+   "Ghalta, Primal Hunger": 1,
    "Vivid Grove": 1,
    "Legion's Landing": 1,
    "Mulldrifter": 1,
@@ -13628,7 +14915,52 @@
    "Promised Kannushi": 1,
    "Benalish Cavalry": 1,
    "Mtenda Herder": 1,
-   "Irresistible Prey": 1
+   "Irresistible Prey": 1,
+   "Elegy Acolyte": 1,
+   "Continue?": 1,
+   "Predator Ooze": 1,
+   "Vampiric Sliver": 1,
+   "Metallic Sliver": 1,
+   "General Marhault Elsdragon": 1,
+   "Abu Ja'far": 1,
+   "Throatseeker": 1,
+   "Knight of Dusk": 1,
+   "Imperious Perfect": 1,
+   "Mana Echoes": 1,
+   "Prophesied End": 1,
+   "Case of the Crimson Pulse": 1,
+   "Hall of Triumph": 1,
+   "Curse of Wizardry": 1,
+   "Anowon, the Ruin Thief": 1,
+   "Tenured Oilcaster": 1,
+   "Ulamog, the Ceaseless Hunger": 1,
+   "Ugin's Labyrinth": 1,
+   "Bristlebane Battler": 1,
+   "Turtle Van": 1,
+   "Control Magic": 1,
+   "Kasmina's Transmutation": 1,
+   "Shadow in the Warp": 1,
+   "Leyline of Punishment": 1,
+   "Edgar, Charmed Groom": 1,
+   "Parhelion II": 1,
+   "Submerge": 1,
+   "Unlicensed Hearse": 1,
+   "Thief of Sanity": 1,
+   "Hex Magic": 1,
+   "Ignite the Future": 1,
+   "Frost Lynx": 1,
+   "Magma Spray": 1,
+   "Lumen-Class Frigate": 1,
+   "Rabbit Battery": 1,
+   "Explosive Derailment": 1,
+   "Vulturous Aven": 1,
+   "Mazzy, Truesword Paladin": 1,
+   "Living Plane": 1,
+   "Koskun Falls": 1,
+   "Village Watch": 1,
+   "Scorned Villager": 1,
+   "Seraphic Steed": 1,
+   "Cloudspire Captain": 1
   }
  }
 }

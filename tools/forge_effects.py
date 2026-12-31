@@ -247,9 +247,10 @@ class Effects:
         elif t["max"] > 1: e["exact"] = True
         if gain: e["under_you"] = True
         return [e] + self.after(nxt, c)
+    anyones = ("Creature", "Creature.Other")
     def duel(self, p, q, c):
         """Your creature fights another one, or deals damage equal to its power to it."""
-        own = q.get("ValidTgts") in ("Creature", "Creature.Other") and q.get("TargetUnique") == "True"
+        own = q.get("ValidTgts") in self.anyones and q.get("TargetUnique") == "True"
         if own: q.take("TargetUnique")
         elif q.get("ValidTgts") not in ("Creature.YouDontCtrl", "Creature.OppCtrl", "Creature.YouDontCtrl,Planeswalker.YouDontCtrl", "Creature.OppCtrl,Planeswalker.OppCtrl"): return None
         api = q.take("DB")

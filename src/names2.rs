@@ -75,7 +75,7 @@ impl Game {
         }
     }
     /// Combat damage can't be prevented.
-    pub(super) fn raw(&self) -> bool { self.any.named && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.raw) }
+    pub(super) fn raw(&self) -> bool { /* --- late */ self.any.late && self.sure_hits() || self.any.named && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.raw) }
     /// No spell can be countered.
     pub(super) fn all_sure(&self) -> bool { self.any.named && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.sure_all) }
     /// p's instants and sorceries in the graveyard have flashback for their mana cost.

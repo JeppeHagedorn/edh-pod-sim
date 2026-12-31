@@ -693,3 +693,491 @@ fn must_be_blocked() {
     t.hit(&[(b, 1)]);
     assert_eq!((t.0.pl[1].life, t.there(d)), (life, false));
 }
+/// The attacker must be blocked by everybody who can.
+fn lured(t: &mut B, id: u32) { let i = t.0.idx(id).unwrap(); t.0.bf[i].ckw |= LURE; t.0.refresh() }
+/// Void: a nonland permanent that left this turn, or a spell cast for its warp cost; a land that left isn't one.
+#[test]
+fn void_looks_back() {
+    let robots = |f: &dyn Fn(&mut B)| { let mut t = B::new(); t.put(0, "Elegy Acolyte"); f(&mut t); t.my_end(); t.tokens(0, "Robot") };
+    assert_eq!(robots(&|_| {}), 0);
+    assert_eq!(robots(&|t| { let l = t.put(1, "Forest"); t.sac(l) }), 0);
+    assert_eq!(robots(&|t| { let b = t.put(2, "Grizzly Bears"); t.kill(b) }), 1);
+    assert_eq!(robots(&|t| t.0.warp_now()), 1);
+}
+/// Only what came from the battlefield this turn; a token of that name doesn't make the card in the graveyard one of these.
+#[test]
+fn put_there_this_turn() {
+    let mut t = B::new();
+    t.lands(0, "Plains", 4);
+    t.grave(0, "Craw Wurm");
+    let (a, b) = (t.put(0, "Grizzly Bears"), t.put(0, "Hill Giant"));
+    t.kill(a);
+    t.kill(b);
+    t.cast("Continue?", 0);
+    assert_eq!((t.n(0, "Grizzly Bears"), t.n(0, "Hill Giant"), t.n(0, "Craw Wurm")), (1, 1, 0));
+}
+/// A creature that it has hurt this turn dies: also later in the turn, also by something else; not one that somebody else hurt; and what a Sliver gives counts for each Sliver by itself.
+#[test]
+fn what_it_wounded_dies() {
+    let mut t = B::new();
+    let (o, a, b) = (t.put(0, "Predator Ooze"), t.put(1, "Craw Wurm"), t.put(1, "Hill Giant"));
+    lured(&mut t, o);
+    let i = t.0.idx(b).unwrap();
+    t.0.bf[i].tapped = true;
+    t.hit(&[(o, 1)]);
+    let n = t.at(o).counters;
+    assert_eq!((n, t.at(a).dmg > 0), (1, true));
+    t.kill(b);
+    assert_eq!(t.at(o).counters, 1);
+    t.kill(a);
+    assert_eq!(t.at(o).counters, 2);
+    let mut t = B::new();
+    t.put(0, "Vampiric Sliver");
+    let (s, z, a) = (t.put(0, "Metallic Sliver"), t.put(0, "Metallic Sliver"), t.put(1, "Craw Wurm"));
+    lured(&mut t, s);
+    let i = t.0.idx(s).unwrap();
+    t.0.bf[i].counters = 9;
+    t.0.refresh();
+    t.hit(&[(s, 1), (z, 2)]);
+    assert!(!t.there(a));
+    assert_eq!((t.at(s).counters, t.at(z).counters), (10, 0));
+}
+/// Who blocks it: each of them counts, and only for this combat.
+#[test]
+fn for_each_blocker() {
+    let mut t = B::new();
+    t.put(0, "General Marhault Elsdragon");
+    let a = t.put(0, "Craw Wurm");
+    let v: Vec<u32> = (0..2).map(|_| t.put(1, "Hill Giant")).collect();
+    lured(&mut t, a);
+    t.hit(&[(a, 1)]);
+    assert_eq!((t.pt(a), v.iter().filter(|&&x| t.there(x)).count()), ((12, 10), 0));
+    // dying in that combat it takes them along
+    let mut t = B::new();
+    let a = t.put(0, "Abu Ja'far");
+    let v: Vec<u32> = (0..2).map(|_| t.put(1, "Hill Giant")).collect();
+    let w = t.put(2, "Hill Giant");
+    lured(&mut t, a);
+    t.hit(&[(a, 1)]);
+    assert_eq!((t.there(a), v.iter().filter(|&&x| t.there(x)).count(), t.there(w)), (false, 0, true));
+    let mut t = B::new();
+    let a = t.put(0, "Abu Ja'far");
+    let g = t.put(1, "Hill Giant");
+    t.kill(a);
+    assert!(t.there(g), "nobody blocks it now");
+}
+/// Unblocked ones only, through the damage; the shot at a blocker is there in combat alone.
+#[test]
+fn unblocked_and_blocked() {
+    let mut t = B::new();
+    let (n, m) = (t.put(0, "Throatseeker"), t.put(0, "Throatseeker"));
+    t.put(1, "Craw Wurm");
+    lured(&mut t, m);
+    let life = t.0.pl[0].life;
+    t.hit(&[(n, 1), (m, 1)]);
+    assert_eq!(t.0.pl[0].life, life + 3);
+    let mut t = B::new();
+    t.lands(0, "Swamp", 2);
+    let (k, w) = (t.put(0, "Knight of Dusk"), t.put(1, "Craw Wurm"));
+    assert!(!t.0.legal(0, Action::Ability(k, 0, 0)));
+    lured(&mut t, k);
+    t.hit(&[(k, 1)]);
+    assert_eq!((t.there(w), t.there(k)), (false, true), "the pilot uses it");
+}
+/// It shares a type with each creature that has one of its types, a changeling with all; the one that gives the ability isn't asked.
+#[test]
+fn of_its_own_kind() {
+    let mut t = B::new();
+    let (c, g, h) = (t.put(0, "Ghalta, Primal Hunger"), t.put(0, "Imperious Perfect"), t.put(0, "Grizzly Bears"));
+    let e = t.put(0, "Llanowar Elves");
+    t.put(0, "Mana Echoes");
+    t.enters(0, "Llanowar Elves");
+    // (Perfect, Elves and the one that has entered)
+    assert_eq!(t.0.pl[0].pool.iter().sum::<i32>(), 3);
+    let _ = (c, g, h, e);
+}
+/// It was attacking when it died: no card.
+#[test]
+fn as_it_was() {
+    let mut t = B::new();
+    t.lands(0, "Plains", 4);
+    let a = t.put(1, "Craw Wurm");
+    let n = t.cards();
+    t.cast("Prophesied End", 0);
+    assert_eq!((t.there(a), t.0.pl[1].hand.len(), t.cards()), (false, 1, n));
+    let mut t = B::new();
+    t.lands(0, "Plains", 4);
+    let a = t.put(1, "Craw Wurm");
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].attacking = Some(2);
+    t.cast("Prophesied End", 0);
+    assert_eq!((t.there(a), t.0.pl[1].hand.len()), (false, 0));
+}
+/// Solved at the end step, once, and from then on the last line holds.
+#[test]
+fn a_case_is_solved() {
+    let mut t = B::new();
+    t.lands(0, "Swamp", 1);
+    let c = t.put(0, "Case of the Crimson Pulse");
+    t.hand("Craw Wurm");
+    t.my_end();
+    let open = |t: &B| t.at(c).worn_out >> 63 == 0;
+    assert!(open(&t));
+    t.0.pl[0].hand.clear();
+    t.my_end();
+    assert!(!open(&t));
+    t.hand("Craw Wurm");
+    t.my_upkeep();
+    // (two cards, and the one of the draw step)
+    assert!(t.cards() >= 2 && !t.0.pl[0].hand.contains(&t.c("Craw Wurm")));
+}
+/// A colour chosen as it enters: that of the own cards for a bonus, of the others' for a harm. A copy chooses anew.
+#[test]
+fn of_the_chosen_colour() {
+    let mut t = B::new();
+    let id = t.enters(0, "Hall of Triumph");
+    let m = t.at(id).chosen;
+    assert!(m.count_ones() == 1 && m & t.0.deck(0).colors != 0);
+    let c = t.enters(0, "Curse of Wizardry");
+    let m = t.at(c).chosen;
+    assert!(m.count_ones() == 1 && (1..4).any(|q| m & t.0.deck(q).colors != 0));
+}
+/// That much damage: of all that hit this player, not of the others.
+#[test]
+fn all_that_they_dealt() {
+    let mut t = B::new();
+    let a = t.put(0, "Anowon, the Ruin Thief");
+    let (r, s) = (t.put(0, "Tenured Oilcaster"), t.put(0, "Craw Wurm"));
+    let i = t.0.idx(a).unwrap();
+    let n = t.at(a).p;
+    let i2 = t.0.idx(r).unwrap();
+    let before = t.0.pl[1].gy.len();
+    t.0.bf[i].kw |= 0;
+    let _ = i2;
+    t.hit(&[(a, 1), (s, 1)]);
+    assert_eq!(t.0.pl[1].gy.len() - before, n as usize);
+}
+/// The land gives {C}{C} once a card lies under it; that comes back to hand.
+#[test]
+fn counts_what_it_holds() {
+    let mut t = B::new();
+    t.hand("Ulamog, the Ceaseless Hunger");
+    let l = t.enters(0, "Ugin's Labyrinth");
+    assert_eq!((t.cards(), t.at(l).kept.len()), (0, 1));
+    assert!(t.pays("{C}{C}"));
+    let i = t.0.idx(l).unwrap();
+    t.0.bf[i].tapped = false;
+    t.act(l, 0, 0);
+    assert_eq!((t.cards(), t.at(l).kept.len()), (1, 0));
+}
+/// While it has a -1/-1 counter, and one at a time.
+#[test]
+fn sheds_its_counters() {
+    let mut t = B::new();
+    let c = t.enters(0, "Bristlebane Battler");
+    assert_eq!(t.at(c).counters, -5);
+    for k in 1..7 { t.enters(0, "Grizzly Bears"); assert_eq!(t.at(c).counters, (-5 + k).min(0)) }
+}
+/// Who crewed it, and nobody else.
+#[test]
+fn its_crew() {
+    let mut t = B::new();
+    let (v, a, b) = (t.put(0, "Turtle Van"), t.put(0, "Llanowar Elves"), t.put(0, "Craw Wurm"));
+    t.0.late_crew(v, a);
+    let i = t.0.idx(v).unwrap();
+    t.0.bf[i].crewed = true;
+    t.0.refresh();
+    t.hit(&[(v, 1)]);
+    assert_eq!((t.at(a).counters, t.at(b).counters), (1, 0));
+}
+// ---- part 5
+/// The enchanted creature is its player's as long as the Aura is there; it comes from an opponent and goes back.
+#[test]
+fn takes_control() {
+    let mut t = B::new();
+    t.lands(0, "Island", 4);
+    let (a, b) = (t.put(1, "Craw Wurm"), t.put(0, "Grizzly Bears"));
+    t.cast("Control Magic", 0);
+    assert_eq!((t.at(a).ctrl, t.at(b).ctrl), (0, 0));
+    let m = t.0.bf.iter().find(|m| m.attached == a).unwrap().id;
+    t.kill(m);
+    assert_eq!(t.at(a).ctrl, 1);
+}
+/// Nothing is left but what the Aura says; it keeps its other card types, and the counters count.
+#[test]
+fn loses_everything() {
+    let mut t = B::new();
+    t.lands(0, "Island", 3);
+    let a = t.put(1, "Shivan Dragon");
+    t.cast("Kasmina's Transmutation", 0);
+    assert_eq!((t.pt(a), t.at(a).kw & FLYING, t.at(a).blank), ((1, 1), 0, true));
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].counters = 2;
+    t.0.refresh();
+    assert_eq!(t.pt(a), (3, 3));
+}
+/// Only the first creature spell of the turn, of each turn anew; not that of an opponent; two of them add up.
+#[test]
+fn the_first_one_is_cheaper() {
+    let mut t = B::new();
+    t.put(0, "Shadow in the Warp");
+    let cost = |t: &mut B| { t.hand("Craw Wurm"); let c = t.c("Craw Wurm"); let k = t.0.spell_cost(0, c, From::Hand(0), 0).mv(); t.0.pl[0].hand.pop(); k };
+    assert_eq!(cost(&mut t), 4);
+    t.lands(0, "Forest", 2);
+    t.cast("Grizzly Bears", 0);
+    assert_eq!(cost(&mut t), 6);
+    t.my_upkeep();
+    t.0.pl[0].hand.clear();
+    assert_eq!(cost(&mut t), 4);
+    t.put(0, "Shadow in the Warp");
+    assert_eq!(cost(&mut t), 2);
+}
+/// Protection and shields stop nothing.
+#[test]
+fn sure_damage() {
+    let hit = |lynx: bool| {
+        let mut t = B::new();
+        if lynx { t.put(2, "Leyline of Punishment"); }
+        let (k, r) = (t.put(1, "White Knight"), t.put(0, "Typhoid Rats"));
+        let v = t.0.view(t.0.idx(r).unwrap());
+        let i = t.0.idx(k).unwrap();
+        t.0.dmg_perm(i, 1, &v);
+        t.at(k).dmg
+    };
+    assert_eq!((hit(false), hit(true)), (0, 1));
+}
+/// It comes back as its other face, from the owner's graveyard; a token copy doesn't, and what is exiled instead stays away.
+#[test]
+fn returns_as_its_back() {
+    let mut t = B::new();
+    let e = t.put(0, "Edgar, Charmed Groom");
+    t.kill(e);
+    let m = t.0.bf.iter().find(|m| m.card == t.c("Edgar Markov's Coffin")).expect("back").id;
+    assert_eq!((t.at(m).real(), t.0.pl[0].gy.len()), (t.c("Edgar, Charmed Groom"), 0));
+    for _ in 0..3 { t.my_upkeep() }
+    assert_eq!((t.n(0, "Edgar, Charmed Groom"), t.tokens(0, "Vampire")), (1, 3));
+    let mut t = B::new();
+    let e = t.put(0, "Edgar, Charmed Groom");
+    let i = t.0.idx(e).unwrap();
+    t.0.bf[i].copy = true;
+    t.kill(e);
+    assert!(t.0.bf.is_empty());
+    let mut t = B::new();
+    let e = t.put(0, "Edgar, Charmed Groom");
+    let i = t.0.idx(e).unwrap();
+    t.0.leave(i, How::Exile);
+    t.0.settle();
+    assert!(t.0.bf.is_empty());
+}
+/// They attack and aren't tapped.
+#[test]
+fn attack_untapped() {
+    let mut t = B::new();
+    let p = t.put(0, "Parhelion II");
+    let i = t.0.idx(p).unwrap();
+    t.0.bf[i].crewed = true;
+    t.0.refresh();
+    let life = t.0.pl[1].life;
+    t.hit(&[(p, 1)]);
+    assert_eq!((t.tokens(0, "Angel"), life - t.0.pl[1].life), (2, 13));
+    assert!(t.0.bf.iter().filter(|m| m.id != p).all(|m| !m.tapped));
+}
+/// Both have to be there: an opponent's land and one's own.
+#[test]
+fn free_against_that_land() {
+    let mut t = B::new();
+    t.put(1, "Craw Wurm");
+    t.hand("Submerge");
+    let ok = |t: &B| t.0.actions(0, true).iter().any(|a| matches!(a, Action::Cast(..) | Action::At(..)));
+    t.put(1, "Forest");
+    assert!(!ok(&t));
+    t.put(0, "Island");
+    assert!(ok(&t));
+}
+/// All of them out of one graveyard.
+#[test]
+fn from_a_single_graveyard() {
+    let mut t = B::new();
+    let h = t.put(0, "Unlicensed Hearse");
+    t.grave(1, "Craw Wurm");
+    t.grave(2, "Hill Giant");
+    t.act(h, 0, 0);
+    assert_eq!((t.at(h).kept.len(), t.pt(h)), (1, (1, 1)));
+}
+// ---- part 6
+/// Exiled this way they may be played: for the turn, until the end of the next one, for ever; by nobody else, and lands only where the card says "play".
+#[test]
+fn played_from_exile() {
+    let mut t = B::new();
+    let s = t.put(0, "Thief of Sanity");
+    let g = t.0.pl[1].gy.len();
+    t.hit(&[(s, 1)]);
+    let e = &t.0.pl[0].exile;
+    assert_eq!((e.len(), e[0].owner, e[0].any, e[0].until, t.0.pl[1].gy.len() - g), (1, 1, true, u32::MAX, 2));
+    assert!(t.0.pl[1].exile.is_empty() && t.0.pl[1].gone.is_empty());
+    // the owner gets it back in the end
+    let mut t = B::new();
+    t.lands(0, "Mountain", 4);
+    t.hand("Grizzly Bears");
+    t.hand("Forest");
+    t.cast("Hex Magic", 0);
+    assert_eq!((t.cards(), t.0.pl[0].exile.len()), (2, 2));
+    let turn = t.0.turn;
+    let n = t.0.alive().len() as u32;
+    assert!(t.0.pl[0].exile.iter().all(|e| e.until == turn + n && !e.any));
+    // from a graveyard: the same cards, now for nothing
+    let mut t = B::new();
+    t.lands(0, "Mountain", 8);
+    t.grave(0, "Ignite the Future");
+    for _ in 0..3 { t.top("Craw Wurm") }
+    let a = t.0.actions(0, false).into_iter().find(|a| matches!(a, Action::Cast(From::Gy(_), _))).expect("flashback");
+    t.0.act(0, a);
+    assert_eq!((t.0.pl[0].exile.len(), t.0.pl[0].exile.iter().all(|e| e.free)), (3, true));
+}
+/// Tapped, and it stays so in its controller's next untap step, not in the one after.
+#[test]
+fn stays_tapped_once() {
+    let mut t = B::new();
+    let c = t.put(1, "Craw Wurm");
+    t.enters(0, "Frost Lynx");
+    assert!(t.at(c).tapped);
+    let turn = |t: &mut B, p: u8| { t.0.active = p; t.0.begin_turn() };
+    turn(&mut t, 0);
+    turn(&mut t, 1);
+    assert!(t.at(c).tapped);
+    turn(&mut t, 1);
+    assert!(!t.at(c).tapped);
+}
+/// Dealt that damage and dying this turn, also later and by something else, it is exiled.
+#[test]
+fn exiled_instead_this_turn() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 1);
+    let c = t.put(1, "Craw Wurm");
+    t.cast("Magma Spray", 0);
+    assert_eq!(t.at(c).dmg, 2);
+    t.kill(c);
+    assert_eq!((t.0.pl[1].gy.len(), t.0.pl[1].gone.len()), (0, 1));
+}
+/// Charge counters by the power of a creature that is tapped for it; a creature from the threshold on, with what it says there.
+#[test]
+fn a_spacecraft_is_stationed() {
+    let mut t = B::new();
+    let (s, c, g) = (t.put(0, "Lumen-Class Frigate"), t.put(0, "Craw Wurm"), t.put(0, "Grizzly Bears"));
+    assert_eq!((t.at(s).types & CREATURE, t.pt(g)), (0, (2, 2)));
+    let k = t.0.def(t.at(s).card).r.act.iter().position(|a| a.station).unwrap() as u8;
+    t.act(s, k, 0);
+    assert!(t.at(s).charge >= 2 && t.pt(g) == (3, 3));
+    let i = t.0.idx(s).unwrap();
+    t.0.bf[i].charge = 12;
+    t.0.refresh();
+    assert_eq!((t.at(s).types & CREATURE != 0, t.at(s).kw & FLYING != 0, t.pt(s)), (true, true, (3, 5)));
+    let _ = c;
+}
+/// Attached it is no creature, and what it says about itself or its bearer holds for both.
+#[test]
+fn reconfigured() {
+    let mut t = B::new();
+    let (b, c) = (t.put(0, "Rabbit Battery"), t.put(0, "Grizzly Bears"));
+    assert!(t.at(b).types & CREATURE != 0);
+    let i = t.0.idx(b).unwrap();
+    t.0.bf[i].attached = c;
+    t.0.refresh();
+    assert_eq!((t.at(b).types & CREATURE, t.pt(c), t.at(c).kw & HASTE != 0), (0, (3, 3), true));
+}
+/// Each mode costs more, one at least.
+#[test]
+fn a_spree() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 3);
+    let (a, r) = (t.put(1, "Hill Giant"), t.put(2, "Ornithopter"));
+    t.hand("Explosive Derailment");
+    let ok = |t: &B, x: i32| t.0.legal(0, Action::Cast(From::Hand(0), x));
+    assert_eq!([1, 2, 3].map(|x| ok(&t, x)), [true, true, false]);
+    t.lands(0, "Mountain", 2);
+    t.0.act(0, Action::Cast(From::Hand(0), 3));
+    assert_eq!((t.there(a), t.there(r)), (false, false));
+}
+/// What it exploits pays for it: nothing else to give, and it goes itself or not at all.
+#[test]
+fn exploits() {
+    let mut t = B::new();
+    let w = t.put(0, "Llanowar Elves");
+    let n = t.cards();
+    let v = t.enters(0, "Vulturous Aven");
+    assert_eq!((t.there(w), t.there(v), t.cards() - n), (false, true, 2));
+}
+/// An Aura that is put into a graveyard, no creature.
+#[test]
+fn an_aura_goes_to_the_graveyard() {
+    let mut t = B::new();
+    let (_, b) = (t.put(0, "Mazzy, Truesword Paladin"), t.put(0, "Grizzly Bears"));
+    let a = t.put(0, "Holy Strength");
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].attached = b;
+    t.kill(a);
+    assert_eq!((t.0.pl[0].exile.len(), t.0.pl[0].gy.len()), (1, 0));
+}
+/// A world enchantment leaves for the next one.
+#[test]
+fn one_world_only() {
+    let mut t = B::new();
+    let a = t.enters(0, "Living Plane");
+    let f = t.put(1, "Forest");
+    assert_eq!(t.pt(f), (1, 1));
+    let b = t.enters(1, "Koskun Falls");
+    assert_eq!((t.there(a), t.there(b)), (false, true));
+}
+/// Neither at first; day with the first card that asks; night after a turn in which its player cast nothing, day again after two spells. What is bound turns with it, and enters as its other face at night.
+#[test]
+fn day_and_night() {
+    let mut t = B::new();
+    let turn = |t: &mut B, p: u8, spells: i32| { let a = t.0.active; t.0.pl[a as usize].spells = spells; t.0.active = p; t.0.begin_turn() };
+    assert_eq!(t.0.sky(), 0);
+    let r = t.enters(0, "Village Watch");
+    assert_eq!(t.0.sky(), 1);
+    turn(&mut t, 1, 1);
+    assert_eq!((t.0.sky(), t.at(r).card), (1, t.c("Village Watch")));
+    // (what others cast in that turn doesn't count)
+    t.0.pl[2].spells = 3;
+    turn(&mut t, 2, 0);
+    assert_eq!((t.0.sky(), t.pt(r)), (2, (5, 4)));
+    let s = t.enters(1, "Village Watch");
+    assert_eq!(t.at(s).card, t.c("Village Reavers"));
+    turn(&mut t, 0, 2);
+    assert_eq!((t.0.sky(), t.at(r).card, t.at(s).card), (1, t.c("Village Watch"), t.c("Village Watch")));
+}
+/// The older werewolves: any player's spells of the last turn.
+#[test]
+fn quiet_and_busy_turns() {
+    let mut t = B::new();
+    let r = t.put(0, "Scorned Villager");
+    let turn = |t: &mut B, p: u8, by: usize, spells: i32| { for q in &mut t.0.pl { q.spells = 0 } t.0.pl[by].spells = spells; t.0.active = p; t.0.begin_turn() };
+    turn(&mut t, 1, 2, 1);
+    assert_eq!(t.at(r).card, t.c("Scorned Villager"));
+    turn(&mut t, 2, 2, 0);
+    assert_eq!(t.at(r).card, t.c("Moonscarred Werewolf"));
+    turn(&mut t, 0, 3, 2);
+    assert_eq!(t.at(r).card, t.c("Scorned Villager"));
+}
+/// Saddled by creatures with that much power, for the turn; not by itself, and only then does it do what it says.
+#[test]
+fn a_mount_is_saddled() {
+    let mut t = B::new();
+    let m = t.put(0, "Seraphic Steed");
+    t.0.phase = Phase::Main1;
+    assert!(!t.0.can_crew(0, m));
+    t.hit(&[(m, 1)]);
+    assert_eq!(t.tokens(0, "Angel"), 0);
+    let mut t = B::new();
+    let (m, a, b) = (t.put(0, "Seraphic Steed"), t.put(0, "Grizzly Bears"), t.put(0, "Llanowar Elves"));
+    let p = t.put(0, "Cloudspire Captain");
+    t.0.phase = Phase::Main1;
+    assert!(t.0.can_crew(0, m));
+    t.0.act(0, Action::Crew(m));
+    assert!(t.at(m).crewed && [a, b, p].iter().filter(|&&x| t.at(x).tapped).count() >= 1 && !t.at(m).tapped);
+    t.hit(&[(m, 1)]);
+    assert_eq!(t.tokens(0, "Angel"), 1);
+    t.my_end();
+    assert!(!t.at(m).crewed);
+}

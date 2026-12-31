@@ -253,7 +253,7 @@ impl Game {
                 say!(self, "    {} ({}) can't block", self.def(self.bf[i].card).name, self.name(self.bf[i].ctrl));
                 if let Some(i) = self.targeted(i, me) { self.bf[i].tkw |= CANT_BLOCK }
             }
-            Fx::AttackingToken { name, n, until } => {
+            Fx::AttackingToken { name, n, until, awake } => {
                 let n = self.num(n, c).min(150 - self.bf.iter().filter(|m| m.ctrl == me).count() as i32);
                 if n <= 0 { return }
                 say!(self, "    {} makes {n} {name}, attacking", self.name(me));
@@ -261,7 +261,7 @@ impl Game {
                 // (a trigger for the whole attack doesn't say whom: the player "it" attacks)
                 let whom = Some(c.that).filter(|&q| q != me).or_else(|| self.idx(c.it.id).and_then(|i| self.bf[i].attacking)).filter(|&q| q != me && self.pl[q as usize].alive);
                 for _ in 0..n {
-                    let id = self.enter(self.db.index[name], me, me, 0, true, false, whom);
+                    let id = self.enter(self.db.index[name], me, me, 0, !*awake, false, whom);
                     if let Some(i) = self.idx(id) { (self.bf[i].until, self.bf[i].at) = (*until, at) }
                 }
             }

@@ -104,6 +104,8 @@ impl Game {
             // --- moves
             && self.fits_moves(k, f, v)
             // --- tally
+            // --- late
+            && k.late.iter().all(|w| self.fits_late(w, v, me, me_id))
             && (k.tallied.is_empty() || self.fits_tally(&k.tallied, v))
             && k.by.iter().all(|(what, most, n)| {
                 let a = [v.p, v.t, v.mv, v.counters.max(0) + v.pairs][*what as usize];
@@ -142,6 +144,8 @@ impl Game {
             Num::OppsMoreLands => self.opps(c.ctrl).iter().filter(|&&q| self.lands(q) > self.lands(c.ctrl)).count() as i32,
             Num::Done => self.done,
             // --- named
+            // --- late
+            Num::Kept(_) | Num::Warps | Num::ExiledOpp(_) => self.num_late(n, c),
             Num::BeastMana | Num::TopTo(_) | Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
             Num::Converge => self.hues,
             Num::LifeGained => self.pl[me].gained,
@@ -188,6 +192,8 @@ impl Game {
                 if h.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ruling_ctx(p, card, id))) { continue }
                 // --- events
                 if !h.fx.is_empty() { continue }
+                // --- late (what prevents doesn't)
+                if self.any.late && (h.times == 0 || h.plus < 0) && self.sure_hits() { continue }
                 half |= h.half;
                 if let Some(k) = &h.more { more += self.num(k, &self.ruling_ctx(p, card, id)) }
                 times *= h.times;
@@ -237,6 +243,8 @@ impl Game {
             // --- staples (Caged Sun: the colour of most creatures and lands)
             let sun = g.def(card).r.tap_more.is_some();
             let much = |c: usize| g.deck(p).cards.iter().filter(|&&x| { let d = g.def(x); d.types & CREATURE != 0 && d.colors >> c & 1 == 1 || d.types & LAND != 0 && d.r.mana.iter().any(|a| mask_of(&a.c) >> c & 1 == 1) }).count() as f32;
+            // --- late (what is said about the others' colour, or about the cards of one's own deck)
+            if let Some(foe) = g.def(card).r.hue_for { let v = |k: usize| g.hue_worth(p, of[k], foe); return (0..of.len()).max_by(|&a, &b| v(a).total_cmp(&v(b)).then(b.cmp(&a))).unwrap_or(0) }
             let v = |k: usize| g.color_gain(p, 1 << of[k] | have) + (g.deck(p).colors >> of[k] & 1) as f32 + if sun { much(of[k]) } else { 0.0 };
             (0..of.len()).max_by(|&a, &b| v(a).total_cmp(&v(b)).then(b.cmp(&a))).unwrap_or(0)
         });

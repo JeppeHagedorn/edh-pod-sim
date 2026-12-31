@@ -1203,20 +1203,25 @@ impl Game {
         let m = &self.bf[i];
         // --- staples
         if self.any.staples && self.acts_banned(p) & m.types != 0 { return false }
+        // --- late (a Mount: as a sorcery, whatever forbids abilities of artifacts)
+        if self.def(m.card).r.saddle { return m.ctrl == p && !m.blank && m.types & CREATURE != 0 && m.detained.is_none() && self.active == p && !self.aside && matches!(self.phase, Phase::Main1 | Phase::Main2) && self.stack.is_empty() && self.crew_plan(id).is_some() }
         m.ctrl == p && !m.blank && m.types & CREATURE == 0 && m.detained.is_none() && self.law & STONY == 0 && (self.active != p || !m.sick || m.kw & HASTE != 0) && self.crew_plan(id).is_some()
     }
     pub fn human_crew(&mut self, p: u8, id: u32) {
         let (Some((mut use_, _)), Some(i)) = (self.crew_plan(id), self.idx(id)) else { return };
         let (card, n) = (self.bf[i].card, self.crew_of_mech(&self.bf[i]).unwrap_or(0));
         let of: Vec<u32> = self.bf.iter().filter(|c| c.ctrl == p && c.id != id && !c.tapped && c.types & CREATURE != 0 && self.crew_power(c) > 0).map(|c| c.id).collect();
-        let title = self.titled(p, || format!("Tap creatures with total power {n} or more to crew {}", self.def(card).name));
+        let verb = if self.def(card).r.saddle { "saddle" } else { "crew" };
+        let title = self.titled(p, || format!("Tap creatures with total power {n} or more to {verb} {}", self.def(card).name));
         if let Some(h) = self.human.as_mut().filter(|h| h.seat == p) { h.power = n }
         let mut v = self.choose_perms(p, &title, Some(card), |_| of.clone(), 1, of.len(), |_| use_.clone());
         if self.over { return }
         // (not enough: the cheapest others as well)
         let power = |g: &Game, v: &[u32]| v.iter().filter_map(|&x| g.idx(x)).map(|i| g.crew_power(&g.bf[i])).sum::<i32>();
         while power(self, &v) < n { match use_.iter().position(|x| !v.contains(x)) { Some(k) => v.push(use_.remove(k)), None => break } }
-        say!(self, "  crew {} with {}", self.def(card).name, v.iter().filter_map(|&x| self.idx(x)).map(|i| self.def(self.bf[i].card).name.as_str()).collect::<Vec<_>>().join(", "));
+        say!(self, "  {verb} {} with {}", self.def(card).name, v.iter().filter_map(|&x| self.idx(x)).map(|i| self.def(self.bf[i].card).name.as_str()).collect::<Vec<_>>().join(", "));
+        // --- late
+        if self.any.jots { self.late.crews.extend(v.iter().map(|&x| (id, x))) }
         for x in v { if let Some(k) = self.idx(x) { self.bf[k].tapped = true } }
         if let Some(i) = self.idx(id) { self.bf[i].crewed = true }
         self.refresh();
@@ -1374,7 +1379,7 @@ impl Game {
     fn choice(&self, p: u8, a: Action) -> Choice {
         let new = |kind, card: Option<CardId>, on, cost, how| Choice { kind, card: card.map(|c| self.face(c)), on, to: 0, cost, how };
         match a {
-            Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("crew {}", self.idx(id).and_then(|i| self.crew_of_mech(&self.bf[i])).unwrap_or(0))),
+            Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("{} {}", if self.idx(id).is_some_and(|i| self.def(self.bf[i].card).r.saddle) { "saddle" } else { "crew" }, self.idx(id).and_then(|i| self.crew_of_mech(&self.bf[i])).unwrap_or(0))),
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
             Action::Cast(f, x) if x >= OMEN => {
                 let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();

@@ -166,6 +166,7 @@ impl Game {
             if let (true, Some(i)) = (dash, self.idx(id)) { self.bf[i].until = Some(How::Bounce) }
             if let (true, Some(i)) = (blitz, self.idx(id)) { (self.bf[i].until, self.bf[i].blitzed) = (Some(How::Sacrifice), true) }
             let warp = x == 1 && d.r.other.as_ref().is_some_and(|k| k.warp);
+            if warp { self.late.warped = true }
             if let (true, Some(i)) = (warp, self.idx(id)) { (self.bf[i].until, self.bf[i].warped) = (Some(How::Exile), 1) }
             return;
         }

@@ -1823,6 +1823,8 @@ impl Game {
             // --- sephiroth
             Num::Raiders => self.pl[c.ctrl as usize].raiders,
             // --- blocks
+            // --- late
+            Num::Kept(_) | Num::Warps | Num::ExiledOpp(_) => self.num_late(n, c),
             Num::BeastMana | Num::TopTo(_) | Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::CommanderMvHere | Num::Done | Num::Converge | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.num_blocks(n, c),
             Num::Level | Num::Ticks | Num::Golds | Num::ThatHand | Num::Attacked => self.num_bloom(n, c),
             // --- axonil
@@ -1996,6 +1998,7 @@ impl Game {
             Cond::FromElsewhere => c.n == 0,
             // --- late
             Cond::Renowned => self.idx(c.src.id).is_some_and(|i| self.bf[i].worn_out >> 62 & 1 == 1),
+            Cond::QuietTurn | Cond::BusyTurn | Cond::Night => self.late_cond(k),
             Cond::IsMonstrous => self.idx(c.src.id).is_some_and(|i| self.bf[i].worn_out >> 63 == 1),
             Cond::FromTheGrave => self.late.place == Some(Place::Graveyard),
             Cond::OppLifeAt(n) => self.opps(c.ctrl).into_iter().any(|q| self.pl[q as usize].life <= *n),
@@ -3131,6 +3134,8 @@ impl Game {
             }
         }
         if let Some(n) = &d.r.less_self { g -= self.num(n, &self.ctx(p, v)) }
+        // --- late
+        if self.any.late { g -= self.less_for_first(p, &v) }
         // --- named
         if self.any.named { g -= self.less_also(p, &v) }
         // --- blocks
@@ -3811,6 +3816,8 @@ impl Game {
         if def.r.foe { self.choose_foe(id) }
         // --- kastral
         if def.r.seal { self.choose_seal(id) }
+        // --- late
+        if self.any.late && (def.r.bound.is_some() || def.r.dawn) { self.under_the_sky(id) }
         // --- blocks
         if let Some(not) = &def.r.hue { self.choose_hue(id, not) }
         if let Some(i) = self.idx(id) { self.bf[i].was_tapped = self.bf[i].tapped; self.bf[i].paid = if self.bf[i].was_cast { self.spent_now } else { 0 } }
@@ -4547,7 +4554,7 @@ impl Game {
     /// The same; how much was dealt, after everything that makes it more or less ("that much damage").
     pub(super) fn hit_player(&mut self, q: u8, n: i32, src: &View, combat: bool) -> i32 {
         // --- names2 (combat damage can't be prevented)
-        let raw = combat && self.raw();
+        let raw = combat && self.raw() || /* --- late */ self.any.late && self.sure_hits();
         if n <= 0 || !self.pl[q as usize].alive || src.kw & MUTE != 0 || self.shielded(q) && !raw { if self.any.named && n > 0 && self.shielded(q) { self.averted(q, n) } return 0 }
         if self.any.wear { if let Some(i) = self.takes_for(q).and_then(|t| self.idx(t)) { self.dmg_perm(i, n, src); return 0 } }
         // --- sephiroth
@@ -4595,15 +4602,17 @@ impl Game {
         if self.any.wear {
             if let Some(j) = self.pl[self.bf[i].ctrl as usize].grace.filter(|&g| g != self.bf[i].id).and_then(|g| self.idx(g)) { self.dmg_perm(j, n, src); return 0 }
         }
-        if src.kw & MUTE != 0 || self.guarded(i, src.colors, src.types) || self.pl[self.bf[i].ctrl as usize].no_dmg & src.colors != 0 && self.bf[i].types & CREATURE != 0 { return 0 }
-        if n <= 0 || self.bf[i].tprot & src.colors != 0 || (self.bf[i].kw & PROTECTION != 0 && src.colors != 0) || self.safe_from(i, src) { return 0 }
+        // --- late
+        let sure = self.any.late && self.sure_hits();
+        if src.kw & MUTE != 0 || !sure && (self.guarded(i, src.colors, src.types) || self.pl[self.bf[i].ctrl as usize].no_dmg & src.colors != 0 && self.bf[i].types & CREATURE != 0) { return 0 }
+        if n <= 0 || !sure && (self.bf[i].tprot & src.colors != 0 || (self.bf[i].kw & PROTECTION != 0 && src.colors != 0) || self.safe_from(i, src)) { return 0 }
         // --- events
-        if self.any.events && self.averts(n, src, Some(i), self.bf[i].ctrl, self.hitting) { return 0 }
+        if !sure && self.any.events && self.averts(n, src, Some(i), self.bf[i].ctrl, self.hitting) { return 0 }
         let n = n * self.times(src, self.bf[i].ctrl) + if self.any.vex && !self.hitting && self.bf[i].ctrl != src.ctrl { self.vexed(src.ctrl) } else { 0 };
         // --- blocks
         let n = if self.any.harms { let (n, more) = self.harmed(n, src, Some(i), self.bf[i].ctrl, self.hitting); n + more } else { n };
         if n <= 0 { return 0 }
-        if self.any.alena && self.prevented(i, n) { return 0 }
+        if !sure && self.any.alena && self.prevented(i, n) { return 0 }
         // --- axonil
         if self.any.burn && !self.hitting { self.burnt(src, n, None) }
         // --- sets
@@ -4625,6 +4634,8 @@ impl Game {
         let v = self.view(i);
         // --- blocks
         if self.any.wounds { self.wounded(v.id, src.ctrl, n) }
+        // --- late
+        if self.any.jots { self.late.wounds.push((src.id, v.id)) }
         self.emit_n(Ev::Damaged, v, v.ctrl, n);
         // --- names2
         if self.any.named { self.emit_n(Ev::Smitten, v, src.ctrl, n) }
@@ -6702,7 +6713,7 @@ impl Game {
             // --- xyris
             Fx::WheelAll { .. } | Fx::HandUnder { .. } | Fx::Miracle | Fx::AimTrick { .. } | Fx::Freeze { .. } | Fx::BreakStandstill { .. } | Fx::TwoSlip | Fx::ReturnHusk | Fx::Fuel { .. } => self.apply_xyris(fx, c),
             // --- late
-            Fx::Flank | Fx::Renown { .. } | Fx::Encode { .. } | Fx::CastCipher { .. } => self.apply_late(fx, c),
+            Fx::Flank | Fx::Renown { .. } | Fx::Encode { .. } | Fx::CastCipher { .. } | Fx::Solve | Fx::Sky { .. } | Fx::Mounted { .. } | Fx::BackAs { .. } | Fx::LetPlay { .. } => self.apply_late(fx, c),
             // --- xyris and ivy
             Fx::Churn { .. } | Fx::TheyDrawLater => self.apply_xyris(fx, c),
             Fx::Twist | Fx::Insight | Fx::Fist | Fx::PayDraw | Fx::EchoHall | Fx::CopyUncast => self.apply_ivy(fx, c),
@@ -7594,16 +7605,20 @@ impl Game {
     fn crew_vehicles(&mut self) {
         let p = self.active;
         // (a person does it in the first main phase)
-        if self.law & STONY != 0 || self.is_human(p) { return }
-        for id in self.bf.iter().filter(|m| m.ctrl == p).map(|m| m.id).collect::<Vec<_>>() {
+        if self.is_human(p) { return }
+        let stony = self.law & STONY != 0;
+        for id in self.bf.iter().filter(|m| m.ctrl == p && (!stony || self.def(m.card).r.saddle)).map(|m| m.id).collect::<Vec<_>>() {
             let Some(use_) = self.crew_plan(id).filter(|c| c.1).map(|c| c.0) else { continue };
             let i = self.idx(id).unwrap();
-            say!(self, "  crew {}", self.def(self.bf[i].card).name);
+            say!(self, "  {} {}", if self.def(self.bf[i].card).r.saddle { "saddle" } else { "crew" }, self.def(self.bf[i].card).name);
+            let crew = use_.clone();
             for c in use_ {
                 let k = self.idx(c).unwrap();
                 self.bf[k].tapped = true;
             }
             self.bf[i].crewed = true;
+            // --- late
+            if self.any.jots { self.late.crews.extend(crew.iter().map(|&x| (id, x))) }
         }
         self.refresh();
     }
@@ -7622,7 +7637,8 @@ impl Game {
             lost += l;
             use_.push(c);
         }
-        let worth = m.p + if m.kw & FLYING != 0 { 2 } else { 0 };
+        // --- late (what a Mount gains by it)
+        let worth = if self.def(m.card).r.saddle { 3 } else { m.p + if m.kw & FLYING != 0 { 2 } else { 0 } };
         (got >= n).then_some((use_, lost < worth && !(m.sick && m.kw & HASTE == 0)))
     }
 
@@ -7903,7 +7919,7 @@ impl Game {
         let p = self.active;
         self.end_step = false;
         if self.pl[p as usize].alive && !self.over {
-            let free = self.pl[p as usize].boundless || self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.no_max_hand) || self.any.lasting && self.has(p, |r| r.no_max_hand);
+            let free = self.pl[p as usize].boundless || /* --- late */ self.any.late && self.bf.iter().any(|m| self.def(m.card).r.no_max_all) || self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.no_max_hand) || self.any.lasting && self.has(p, |r| r.no_max_hand);
             let most = if self.any.bloom { self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| self.def(m.card).r.max_hand).max().unwrap_or(0).max(7) as usize } else { 7 };
             // --- named
             let most = most.saturating_sub(self.hand_less(p));
@@ -8238,6 +8254,7 @@ impl Game {
             // --- events
             if self.any.events { for (a, q, b) in &blocks { if let (false, Some(i)) = (b.is_empty(), self.idx(*a)) { let v = self.view(i); self.emit_n(Ev::Stopped, v, *q, b.len() as i32) } } }
             // --- late
+            if self.any.jots { (self.late.fights, self.late.declared) = (blocks.iter().filter(|b| !b.2.is_empty()).map(|b| (b.0, b.2.clone())).collect(), true) }
             if self.any.tells { for (a, q, b) in &blocks { if let (true, Some(i)) = (b.is_empty(), self.idx(*a)) { self.tell_it(Ev::Slips, i, *q, 0) } } }
             if self.any.vren { self.fights = blocks.iter().filter(|b| !b.2.is_empty()).map(|b| (b.0, b.2.clone())).collect() }
             for (_, _, b) in &blocks { for &k in b { if let Some(i) = self.idx(k) { self.bf[i].blocking = true } } }
@@ -8259,6 +8276,7 @@ impl Game {
     pub fn end_combat(&mut self) {
         // --- late
         if self.any.tells { self.tell_of(Ev::CombatEnd, self.active, 0); self.settle() }
+        if self.any.jots { self.late.fights.clear(); self.late.declared = false }
         while let Some(i) = self.bf.iter().position(|m| m.myriad) { self.leave(i, How::Exile) }
         while let Some(i) = self.bf.iter().position(|m| m.bounced) {
             self.bf[i].bounced = false;
