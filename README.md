@@ -281,6 +281,10 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 {"do": "elk", "to": "it", "sub": "Elk", "pt": [3, 3], "colors": "G"}   it loses all abilities and is that for good
 "madness": "{1}{R}"                                          discarded, it may be cast for this; "returns": castable from exile, whoever put it there
 "equip": {"cost": "{3}", "kind": ["Wizard", "{1}"]}          a cheaper equip cost for one kind of creature; "per_hue": less for each of its colours; "less_equip": all your equip costs
+"siege": "Awakened Skyclave", "charges": 3, "marks": true    a battle: an opponent protects it, and once its counters are gone it is cast as this (src/battles.rs)
+{"do": "venture"}, {"do": "initiative"}, "if": "completed"   the next room of a dungeon ("rooms" of its entry), taking the initiative, having completed a dungeon (src/dungeons.rs)
+"act": [{"cost": "{4}", "bends": true, ...}]                 waterbend: artifacts and creatures may be tapped for it; "unlike": 3: sacrifice three artifact tokens with different names
+"price": {"behold": "Elf"}, "ninjas": "{2}{U}{B}"            an Elf is exiled as a cost and kept; creature cards in hand have ninjutsu for this
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
 Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 85% of the nonbasic cards of the
@@ -335,10 +339,10 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 2,484 |
-| converted whole | 19,035 |
-| converted but for a line or two: they play without it, and say so | 727 |
-| not yet: **blanks** | 11,609 |
+| made by hand (they always go first) | 2,688 |
+| converted whole | 19,099 |
+| converted but for a line or two: they play without it, and say so | 717 |
+| not yet: **blanks** | 11,352 |
 
 **But for a line.** A card that the converter refuses only for a line or two works without them: Vectis Gloves without their landwalk, Daze at its full price only (`tools/forge_partial.py`, `data/library/parts.json`). It never counts as one that works whole. In the form, on the
 deck's page and at the table it is marked (✂), with the missing line in the card's own words; opened, the card has that line crossed out. It stays refused when what is missing is a price, a drawback or a restriction (it would be better than the card), when the card is played for that line, when another line needs

@@ -115,6 +115,11 @@ SCRIPTS = {
     "Test If You Do": "ManaCost:no cost\nTypes:Land\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ A\nSVar:A:DB$ Sacrifice | RememberSacrificed$ True | SubAbility$ B\n"
                       "SVar:B:DB$ ImmediateTrigger | ConditionDefined$ Remembered | ConditionPresent$ Card | Execute$ C | SubAbility$ D\nSVar:C:DB$ GainLife | Defined$ You | LifeAmount$ 1\nSVar:D:DB$ Cleanup | ClearRemembered$ True\nA:AB$ Mana | Cost$ T | Produced$ C\nOracle:When this land enters, sacrifice it. When you do, you gain 1 life.\\n{T}: Add {C}.",
     "Test Front": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nA:AB$ SetState | Cost$ 5 G | Defined$ Self | Mode$ Transform\nAlternateMode:DoubleFaced\nOracle:{5}{G}: Transform this creature.\n\nALTERNATE\n\nName:Test Back\nManaCost:no cost\nColors:green\nTypes:Creature Bear\nPT:4/4\nOracle:",
+    # (src/battles.rs, src/dungeons.rs)
+    "Test Siege": "ManaCost:1 G\nTypes:Battle Siege\nDefense:4\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ D\nSVar:D:DB$ Draw | Defined$ You\nAlternateMode:DoubleFaced\nOracle:When this Siege enters, draw a card.\n\nALTERNATE\n\nName:Test Won\nManaCost:no cost\nColors:green\nTypes:Creature Bear\nPT:3/3\nOracle:",
+    "Test Other Battle": "ManaCost:1 G\nTypes:Battle\nDefense:4\nOracle:",
+    "Test Cave": "ManaCost:1 G\nTypes:Sorcery\nA:SP$ Destroy | ValidTgts$ Permanent.nonBattle+nonLand,Battle | SubAbility$ V\nSVar:V:DB$ Venture | Defined$ You\nOracle:Destroy it. Venture into the dungeon.",
+    "Test Initiate": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nT:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ I\nSVar:I:DB$ TakeInitiative\nT:Mode$ DungeonCompleted | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ D\nSVar:D:DB$ Draw | Defined$ You | NumCards$ X\nSVar:X:DungeonsCompleted$Amount\nOracle:When this creature enters, you take the initiative.\\nWhenever you complete a dungeon, draw a card for each dungeon you've completed.",
     "Test Grower": "ManaCost:1 G\nTypes:Creature Bear\nPT:2/2\nA:AB$ SetState | Cost$ 5 G | Defined$ Self | Mode$ Transform\nAlternateMode:DoubleFaced\nOracle:{5}{G}: Transform this creature.\n\nALTERNATE\n\nName:Test Grown\nManaCost:no cost\nColors:green\nTypes:Creature Bear\nPT:*/*\nS:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X\nSVar:X:Count$Valid Creature.YouCtrl\nOracle:Power and toughness each equal to the number of creatures you control.",
     "Test Birds": "ManaCost:2 U\nTypes:Creature Bear\nPT:1/2\nA:AB$ Draw | Cost$ T tapXType<2/Bear>\nOracle:{T}, Tap two untapped Bears you control: Draw a card.",
     "Test Codex": "ManaCost:2\nTypes:Artifact\nT:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ P\nSVar:P:DB$ PutCounter | Defined$ Self | CounterType$ PAGE | CounterNum$ 1\nA:AB$ Draw | Cost$ 4 T Sac<1/CARDNAME> | NumCards$ X\nSVar:X:Count$CardCounters.PAGE\nOracle:At the beginning of your upkeep, put a page counter on this artifact.\\n{4}, {T}, Sacrifice this artifact: Draw a card for each page counter on this artifact.",
@@ -481,6 +486,12 @@ class Convert(unittest.TestCase):
         self.assertEqual(self.entry("Test Raver"), {"madness": "{1}{R}"}); self.refused("Test Raver X", "keyword Madness")
         self.assertEqual(self.entry("Test Swinger"), {"other": {"name": "web-slinging", "cost": "{W}", "sac": "creature tapped", "home": True}})
         self.assertEqual(self.entry("Test Lance")["equip"], {"cost": "{3}", "kind": ["Goblin", "{1}"], "p": 2})
+    def test_battles_and_dungeons(self):
+        self.assertEqual(self.entry("Test Siege"), {"trig": [{"on": "enter_self", "do": [{"do": "draw"}]}], "siege": "Test Won", "charges": 4, "marks": True, "value": 0})
+        self.assertEqual(self.forge.new["Test Won"], {"type": "Creature — Bear", "pt": [3, 3], "cost": "{2}", "colors": "G"})
+        self.refused("Test Other Battle", "card type")
+        self.assertEqual(self.entry("Test Cave")["spell"], [{"do": "remove", "how": "destroy", "to": "nonbattle nonland | battle"}, {"do": "venture"}])
+        self.assertEqual(self.entry("Test Initiate")["trig"], [{"on": "enter_self", "do": [{"do": "initiative"}]}, {"on": "completed", "if": "that_is_you", "do": [{"do": "draw", "n": "dungeons"}]}])
     def test_facts(self): self.assertEqual(self.forge.convert("Test Bear")[1], {"cost": "{1}{G}", "type": "Creature — Bear", "power": "2", "toughness": "2", "text": "Trample"})
     def test_deck_list(self): self.assertEqual(deck_list("Deck\n1 Sol Ring\n2x Test Bear (ABC) 12\nSideboard\n1 Test Bolt"), {"Sol Ring": 1, "Test Bear": 2})
 
