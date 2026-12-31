@@ -1175,6 +1175,8 @@ impl Game {
         for (id, k) in self.crafts(p) {
             for (_, _, _, t) in self.crew_of(p, id).into_iter().rev() {
                 if !self.crafts(p).iter().any(|c| c.0 == id) { break }
+                // --- late (Suppression Field: it costs mana)
+                if self.any.tally && !self.legal(p, Action::Ability(id, k, t as i32)) { break }
                 let mut g = self.probe();
                 g.act(p, Action::Ability(id, k, t as i32));
                 let v = g.score(p, &w);
@@ -1361,6 +1363,8 @@ impl Game {
         if q.gy_cards || !q.jump.is_empty() || !q.flashy.is_empty() || self.any.zones || self.any.named { from.extend((0..q.gy.len()).map(|i| (From::Gy(i), q.gy[i])).filter(|&(f, _)| self.from_card(p, f).is_some())) }
         for (f, c) in from {
             let d = self.def(c);
+            // --- late
+            let cheaper = cheaper || !d.r.aim_less.is_empty();
             // --- sets (a land with an adventure: its other half is a spell)
             if d.types & LAND != 0 && d.half.is_none() || seen.contains(&c) { continue }
             if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p)

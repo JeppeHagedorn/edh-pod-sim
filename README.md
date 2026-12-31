@@ -281,6 +281,12 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 {"do": "elk", "to": "it", "sub": "Elk", "pt": [3, 3], "colors": "G"}   it loses all abilities and is that for good
 "madness": "{1}{R}"                                          discarded, it may be cast for this; "returns": castable from exile, whoever put it there
 "equip": {"cost": "{3}", "kind": ["Wizard", "{1}"]}          a cheaper equip cost for one kind of creature; "per_hue": less for each of its colours; "less_equip": all your equip costs
+"marks": true, "cursed": "foe"                               enchant player: {"do": "damage", "to": "marked_player"}, "creature of_marked", "that_is_marked"; "self": the pilot takes itself, "opp": only an opponent
+"aim_less": [{"f": "creature tapped", "n": 3}]               {3} less if it targets one ("of": for matching spells you cast; below 0: more); "hue_less": ["UU", "1 if ..."]: colours off
+"thrift": {"f": "Equipment you", "equips": true, "all": true}   equip abilities cost {1} less; "cycles": cycling
+{"do": "let_play", "until": "next_turn", "any": true}        you may play what was exiled just now ("free", "ever", "turn")
+{"do": "shape", "to": "it", "strip": true, "pt": [1, 1]}     it loses all abilities and is 1/1 until end of turn
+"station": {"n": 8}, "saddle": true, "bound": ["Other Face", false], {"do": "solve"}   Spacecraft, Mounts, day and night, Cases
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
 Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 85% of the nonbasic cards of the

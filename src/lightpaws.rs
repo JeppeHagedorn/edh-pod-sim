@@ -19,7 +19,7 @@ impl Game {
     }
     /// The colours this Aura protects from.
     fn guards(&self, i: usize) -> u8 {
-        self.wear(i).map_or(0, |e| e.guards | self.bf[i].chosen | if e.alien { !self.deck(self.bf[i].ctrl).colors & 31 } else { 0 })
+        self.wear(i).map_or(0, |e| e.guards | if e.prot_choice { self.bf[i].chosen } else { 0 } | if e.alien { !self.deck(self.bf[i].ctrl).colors & 31 } else { 0 })
     }
     /// Does the protection that Aura s gives let Aura or Equipment a stay?
     fn keeps(&self, s: usize, a: usize) -> bool {

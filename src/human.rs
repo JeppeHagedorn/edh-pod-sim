@@ -818,7 +818,7 @@ impl Game {
         let n = |n: &Num| if let Num::Lit(n) = n { n.to_string() } else { "some".into() };
         // "draw 2", "each player draws 2"
         let does = |s: &Sel, verb: &str| match s {
-            Sel::Players => "each player ", Sel::Opps => "each opponent ", Sel::OtherOpps => "each other opponent ", Sel::ThatPlayer => "that player ", Sel::ItsController => "its controller ", Sel::ItsOwner => "its owner ",
+            Sel::Players => "each player ", Sel::Opps => "each opponent ", Sel::OtherOpps => "each other opponent ", Sel::ThatPlayer | Sel::Marked | Sel::Assailant => "that player ", Sel::ItsController => "its controller ", Sel::ItsOwner => "its owner ",
             Sel::LowOpp | Sel::WeakOpp | Sel::RandomOpp => "an opponent ", _ => return verb.to_string(),
         }.to_string() + verb + "s";
         let cards = |n: String| if n == "1" { "a card".into() } else { n + " cards" };

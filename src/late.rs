@@ -234,6 +234,27 @@ impl Game {
             .filter(|(m, l)| self.fits(&l.f, v, p, m.id) && !self.past.iter().any(|(e, x)| *e == Ev::Cast && x.ctrl == p && self.fits(&l.f, x, p, m.id)))
             .map(|(m, l)| self.num(&l.n, &Ctx { src: View { id: m.id, ..*v }, ..self.ctx(p, *v) })).sum()
     }
+    /// What spells of p's cost less, or more, for being aimed at permanent i.
+    pub(super) fn late_aim(&self, p: u8, card: CardId, i: usize) -> i32 {
+        let c = |src: View| Ctx { it: self.view(i), ..self.ctx(p, src) };
+        let v = self.card_view(card, p);
+        let own: i32 = self.def(card).r.aim_less.iter().filter(|a| a.of.is_none() && self.fits_at(&a.f, i, p, 0)).map(|a| self.num(&a.n, &c(v))).sum();
+        own + self.bf.iter().enumerate().filter(|(_, m)| m.ctrl == p && !m.blank).flat_map(|(k, m)| self.def(m.card).r.aim_less.iter().map(move |a| (k, m, a)))
+            .filter(|(_, m, a)| a.of.as_ref().is_some_and(|f| self.fits(f, &v, p, m.id)) && self.fits_at(&a.f, i, p, m.id)).map(|(k, _, a)| self.num(&a.n, &c(self.view(k)))).sum::<i32>()
+    }
+    /// The price of cycling this card of p's.
+    pub(super) fn cycle_cost(&self, p: u8, card: CardId, mut k: Cost) -> Cost {
+        if !self.any.late { return k }
+        let v = self.card_view(card, p);
+        for (m, t) in self.bf.iter().filter(|m| !m.blank).filter_map(|m| self.def(m.card).r.thrift.as_ref().filter(|t| t.cycles.is_some()).map(|t| (m, t))) {
+            let n = self.num(&t.n, &self.ctx(m.ctrl, v));
+            // (what makes it dearer does so for everybody)
+            if n > 0 && m.ctrl != p { continue }
+            let least = (!t.all && k.g > 0 && k.mv() == k.g as i32) as i32;
+            k.g = (k.g as i32 - n).max(least).max(0) as u8;
+        }
+        k
+    }
     /// "Damage can't be prevented."
     pub(super) fn sure_hits(&self) -> bool {
         self.bf.iter().any(|m| !m.blank && self.def(m.card).r.sure_hits) || self.any.lasting && self.rulings().iter().any(|r| self.def(r.1).r.sure_hits)
@@ -280,6 +301,9 @@ impl Game {
             L::Sum(n) => v.p + v.t <= *n,
             L::AuraYours => aura(None, Some(me)),
             L::AuraOther => aura(Some(me_id), None),
+            L::OfMarked => at(me_id).is_some_and(|m| m.mark == Some(v.ctrl)),
+            L::OwnMarked => at(me_id).is_some_and(|m| m.mark == Some(v.owner)),
+            L::AtMarked => at(me_id).is_some_and(|m| m.mark.is_some() && at(v.id).is_some_and(|a| a.attacking == m.mark && a.at == 0)),
             L::Unworn => at(me_id).is_none_or(|m| m.attached != v.id),
             L::AtPlayer => at(v.id).is_some_and(|m| m.attacking.is_some() && m.at == 0),
             L::Saddled => at(v.id).is_some_and(|m| m.crewed),
@@ -297,4 +321,14 @@ impl Game {
     pub fn does_for(&mut self, p: u8, fx: &'static Fx) { let mut c = self.ctx(p, self.plain_view(self.deck(p).commander, p)); self.apply(fx, &mut c); self.settle() }
     /// ... of permanent `id`, with this number.
     pub fn does_with(&mut self, fx: &'static Fx, id: u32, n: i32) { let v = self.view(self.idx(id).unwrap()); let mut c = Ctx { n, ..self.ctx(v.ctrl, v) }; self.apply(fx, &mut c); self.settle() }
+}
+/// Takes these symbols off a cost; what is left of them is generic mana (118.7c), and so are digits.
+pub(super) fn hues_off(cost: &mut Cost, hues: &str) -> i32 {
+    let mut g = 0;
+    for h in hues.chars() {
+        if let Some(d) = h.to_digit(10) { g += d as i32; continue }
+        let Some(k) = COLORS.iter().position(|&c| c == h) else { continue };
+        if cost.c[k] > 0 { cost.c[k] -= 1 } else if cost.h.1 > 0 && cost.h.0 >> k & 1 == 1 { cost.h.1 -= 1; if cost.h.1 == 0 { cost.h.0 = 0 } } else { g += 1 }
+    }
+    g
 }

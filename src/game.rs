@@ -2156,7 +2156,7 @@ impl Game {
             // --- blocks
             for s in &self.bf[i].shapes {
                 // --- names3
-                if s.stripped { (blank, kw) = (true, 0) }
+                if s.stripped { (blank, kw) = (true, /* --- late: what it was given afterwards */ s.lost.map_or(0, |l| m.tkw | m.ckw & !l)) }
                 if s.sole { subs &= self.db.other_types }
                 if s.only { types = if m.crewed { CREATURE } else { 0 } }
                 (types, subs, kw) = (types | s.types, subs | s.subs, kw | s.kw);
@@ -3136,6 +3136,7 @@ impl Game {
         if let Some(n) = &d.r.less_self { g -= self.num(n, &self.ctx(p, v)) }
         // --- late
         if self.any.late { g -= self.less_for_first(p, &v) }
+        if let Some((hues, n)) = &d.r.hue_less { for _ in 0..self.num(n, &self.ctx(p, v)).clamp(0, 20) { g -= late::hues_off(&mut cost, hues) } }
         // --- named
         if self.any.named { g -= self.less_also(p, &v) }
         // --- blocks
@@ -3869,7 +3870,7 @@ impl Game {
         let common = self.bf[i].common;
         // --- staples (nor what else a copy is)
         let besides: Vec<blocks::Shape> = if self.any.arms || self.any.named { self.bf[i].shapes.iter().filter(|s| s.copied).cloned().collect() } else { vec![] };
-        let (also, pt) = (self.bf[i].also.filter(|&k| self.def(k).giver.is_none()), self.bf[i].imprint.filter(|_| self.def(card).token || self.bf[i].copy && self.bf[i].csub_after.is_some()).map(|x| x.0));
+        let (also, pt) = (self.bf[i].also.filter(|&k| self.def(k).giver.is_none()), self.bf[i].imprint.filter(|x| self.def(card).r.prototype == Some(x.0) || self.def(card).token || self.bf[i].copy && self.bf[i].csub_after.is_some()).map(|x| x.0));
         let garb = (also.is_some() || common || !besides.is_empty()).then(|| Box::new(events::Garb { shapes: besides, common, also, ..Default::default() }));
         self.as_one(|g| for _ in 0..n {
             // --- staples (what doubles again and again stops, as other tokens do: Scute Swarm with every land; one copy more on a large board is no such thing)
@@ -4663,6 +4664,9 @@ impl Game {
             Sel::Opps => self.opps(c.ctrl),
             Sel::Players => (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect(),
             Sel::ThatPlayer => vec![c.that],
+            // --- late
+            Sel::Marked => self.idx(c.src.id).and_then(|i| self.bf[i].mark).into_iter().filter(|&q| self.pl[q as usize].alive).collect(),
+            Sel::Assailant => Some(self.active).into_iter().filter(|&q| q != c.ctrl).collect(),
             // (nothing was removed: nobody controlled it)
             Sel::ItsController if c.used.last() == Some(&MISSED) => vec![],
             Sel::ItsController => vec![c.it.ctrl],
@@ -5074,7 +5078,7 @@ impl Game {
                 let n = self.num(n, c);
                 let from = if *by_it { self.idx(c.it.id).map_or(c.it, |i| self.view(i)) } else { c.src };
                 match to {
-                    Sel::Opps | Sel::Players | Sel::You | Sel::ThatPlayer | Sel::OtherOpps | Sel::ItsController => {
+                    Sel::Opps | Sel::Players | Sel::You | Sel::ThatPlayer | Sel::OtherOpps | Sel::ItsController | Sel::Marked | Sel::Assailant => {
                         for q in self.players(to, c) { self.dmg_player(q, n, &from, false) }
                     }
                     Sel::Each(f) => {
@@ -6930,7 +6934,7 @@ impl Game {
                     && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && !q.bestow && q.cost.g < NO_EQUIP && (!q.nobles || self.is_legend(&self.bf[j]) || self.any.arms && self.equips_free(p)) && self.can_pay(p, &self.equip_cost(p, q, t), Some(&self.view(i)), alexios::spare(t)))
             }
             Action::Cycle(h) => self.pl[p as usize].hand.get(h).map_or(false, |&c| {
-                self.def(c).r.cycle.as_ref().map_or(false, |k| self.can_pay(p, k, None, 0))
+                self.def(c).r.cycle.as_ref().map_or(false, |k| self.can_pay(p, &self.cycle_cost(p, c, *k), None, 0))
             }),
         }
     }
@@ -6940,6 +6944,12 @@ impl Game {
     }
     /// Reconfigure: with mana, or with energy if the mana isn't there.
     fn equip_cost(&self, p: u8, q: &Equip, t: u32) -> Cost {
+        // --- late
+        if let (Some(n), Some(i), Some(j)) = (&q.less, self.bf.iter().position(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q))), self.idx(t)) {
+            let n = self.num(n, &Ctx { it: self.view(j), ..self.ctx(p, self.view(i)) });
+            let k = Cost { g: (q.cost.g as i32 - n.max(0)).max(0) as u8, ..q.cost };
+            return if self.any.tally { self.thrift_of(&self.view(i), k, true) } else { k };
+        }
         // --- names3
         if self.any.named && t != 0 && !(self.any.arms && self.equips_free(p)) { if let Some(k) = self.equip_named(p, q, t) { return k } }
         // --- staples
@@ -6952,7 +6962,7 @@ impl Game {
         let less = if self.any.ivy { self.strong_backs(p, t) } else { 0 };
         if less > 0 { return Cost { g: (q.cost.g as i32 - less).max(0) as u8, ..q.cost } }
         // --- tally (an ability of the Equipment)
-        if let (true, Some(i)) = (self.any.tally && q.reconfigure.is_none(), self.bf.iter().position(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q)))) { return self.thrift(&self.view(i), q.cost) }
+        if let (true, Some(i)) = (self.any.tally && q.reconfigure.is_none(), self.bf.iter().position(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q)))) { return self.thrift_of(&self.view(i), q.cost, true) }
         q.reconfigure.filter(|_| !self.can_pay(p, &q.cost, None, 0)).unwrap_or(q.cost)
     }
     pub fn act_cost(&self, p: u8, a: &Act, v: View, x: i32) -> Cost {
@@ -7508,7 +7518,7 @@ impl Game {
             }
             Action::Cycle(h) => {
                 let card = self.pl[p as usize].hand.remove(h);
-                self.pay(p, self.def(card).r.cycle.as_ref().unwrap(), None, 0);
+                self.pay(p, &self.cycle_cost(p, card, *self.def(card).r.cycle.as_ref().unwrap()), None, 0);
                 say!(self, "  cycle {}", self.def(card).name);
                 self.to_gy(p, card);
                 self.discarded(p, card);
@@ -7823,6 +7833,19 @@ impl Game {
         self.draw_later();
         // --- blocks
         self.ripen(&[Soon::Upkeep, Soon::MyUpkeep]);
+        // --- late (Paradox Haze)
+        if self.any.late {
+            for _ in 0..self.bf.iter().filter(|m| m.mark == Some(p) && !m.blank && self.def(m.card).r.haze).count().min(8) {
+                if self.over || !self.pl[p as usize].alive { return }
+                say!(self, "  another upkeep");
+                self.before_draws(p, Ev::Upkeep);
+                self.emit(Ev::Upkeep, v, p);
+                self.emit(Ev::AnyUpkeep, v, p);
+                self.settle();
+                if self.any.shigeki || self.any.staples { self.upkeep_costs(p) }
+                self.tick_suspended();
+            }
+        }
         if self.over || !self.pl[p as usize].alive { return }
         // --- staples
         if !(self.any.zones && self.no_draw_step(p)) {
@@ -8053,7 +8076,7 @@ impl Game {
             self.combats(None);
             self.phase = Phase::Main2;
         }
-        let again = if ok(self) { self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.second_beginning).count() } else { 0 };
+        let again = if ok(self) { self.bf.iter().filter(|m| (m.ctrl == p || m.mark == Some(p)) && !m.blank && { let r = &self.def(m.card).r; r.second_beginning && (if r.cursed.is_empty() { m.ctrl == p } else { m.mark == Some(p) }) }).count() } else { 0 };
         if ok(self) && !self.passed && !person { self.main_phase() }
         for _ in 0..again { if ok(self) { self.beginning_again(p) } }
         self.passed = false;

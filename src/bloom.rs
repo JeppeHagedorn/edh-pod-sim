@@ -95,6 +95,15 @@ impl Game {
     pub(super) fn choose_mark(&mut self, id: u32) {
         let Some(i) = self.idx(id) else { return };
         let (p, card) = (self.bf[i].ctrl, self.bf[i].card);
+        // --- late
+        let how = self.def(card).r.cursed.as_str();
+        if !how.is_empty() {
+            let of: Vec<u8> = (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive && (q == p && how != "opp" || q != p && !self.veiled(q))).collect();
+            if of.is_empty() { return }
+            let q = self.choose_player(p, "Enchant which player?", Some(card), &of, |g| if how == "self" { Some(p) } else { g.biggest_threat(p).filter(|q| of.contains(q)).or(of.iter().copied().find(|&q| q != p)) });
+            if let (Some(q), Some(i)) = (q, self.idx(id)) { say!(self, "    chooses {}", self.name(q)); self.bf[i].mark = Some(q) }
+            return;
+        }
         let of = self.opps(p);
         let weak = |g: &Game| { let c = g.ctx(p, g.card_view(card, p)); g.players(&Sel::WeakOpp, &c).first().copied() };
         let q = self.choose_player(p, "Enchant which opponent?", Some(card), &of, weak);

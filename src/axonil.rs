@@ -34,7 +34,7 @@ impl Game {
     }
     /// p can't gain life.
     pub(crate) fn no_gain(&self, p: u8) -> bool {
-        self.pl[p as usize].parched || self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.no_gain || r.no_gain_opps && m.ctrl != p })
+        self.pl[p as usize].parched || self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.no_gain || r.no_gain_opps && m.ctrl != p || r.no_gain_marked && m.mark == Some(p) })
     }
     /// A main phase after combat begins.
     pub(super) fn after_combat(&mut self) {

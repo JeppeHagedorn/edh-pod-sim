@@ -403,14 +403,16 @@ impl Game {
         k
     }
     /// (mana) So much less do abilities of this permanent cost.
-    pub(super) fn thrift(&self, v: &View, mut k: Cost) -> Cost {
+    pub(super) fn thrift(&self, v: &View, k: Cost) -> Cost { self.thrift_of(v, k, false) }
+    pub(super) fn thrift_of(&self, v: &View, mut k: Cost, equip: bool) -> Cost {
         let Some(i) = self.idx(v.id) else { return k };
         let (mut less, mut all) = (0, 0);
         for (m, t) in self.bf.iter().filter(|m| !m.blank).filter_map(|m| self.def(m.card).r.thrift.as_ref().map(|t| (m, t))) {
-            if self.fits_at(&t.f, i, m.ctrl, m.id) { *if t.all { &mut all } else { &mut less } += self.num(&t.n, &self.ctx(m.ctrl, *v)) }
+            if (equip || !t.equips) && t.cycles != Some(true) && self.fits_at(&t.f, i, m.ctrl, m.id) { *if t.all { &mut all } else { &mut less } += self.num(&t.n, &self.ctx(m.ctrl, *v)) }
         }
         // ("this effect can't reduce the mana in that cost to less than one mana")
         let rest = k.mv() - k.g as i32;
+        if less < 0 { k.g = (k.g as i32 - less).min(200) as u8 }
         if less > 0 && k.g > 0 { k.g = (k.g as i32 - less).max((rest == 0) as i32) as u8 }
         k.g = (k.g as i32 - all).max(0) as u8;
         k
@@ -418,7 +420,10 @@ impl Game {
     /// (for the pilot) What it is worth that abilities cost less: by how many permanents have one with generic mana in its cost.
     pub(crate) fn thrift_value(&self, p: u8) -> f32 {
         self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.thrift.as_ref().map(|t| (m.id, t))).map(|(id, t)| {
-            let k = (0..self.bf.len()).filter(|&i| self.fits_at(&t.f, i, p, id) && { let m = &self.bf[i]; !m.blank && self.acts(m).iter().any(|a| a.zone == Zone::Battlefield && (a.cost.g > 0 || a.cost.x > 0)) || self.def(m.card).r.equip.as_ref().is_some_and(|q| q.cost.g > 0) }).count();
+            let t: &crate::db::Thrift = t;
+            if matches!(t.n, Num::Lit(x) if x < 0) { return 0.0 }
+            if t.cycles == Some(true) { return 0.5 * self.pl[p as usize].hand.iter().filter(|&&c| self.def(c).r.cycle.is_some()).count().min(4) as f32 }
+            let k = (0..self.bf.len()).filter(|&i| self.fits_at(&t.f, i, p, id) && { let m = &self.bf[i]; !m.blank && !t.equips && self.acts(m).iter().any(|a| a.zone == Zone::Battlefield && (a.cost.g > 0 || a.cost.x > 0)) || self.def(m.card).r.equip.as_ref().is_some_and(|q| q.cost.g > 0) }).count();
             1.6 * k.min(3) as f32
         }).sum()
     }

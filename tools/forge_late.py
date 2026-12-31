@@ -18,10 +18,16 @@ class Late:
         # ("each permanent of these that is the target": the target)
         text = re.sub(r"DB\$ PutCounterAll \| ValidCards\$ (Card|Creature|Permanent|Land)\.targetedBy \|", "DB$ PutCounter | Defined$ Targeted |", text)
         super().__init__(lib, text, name)
+        # (a Curse: the player that it enchants is `Perm::mark`)
+        self.curse = next((k[8:].split(":")[0] for k in self.k if re.match(r"Enchant:(Player|Opponent)\b", k)), None)
     entwined = None
     def convert(self, token=False):
         e = super().convert(token)
         if self.ciphers: self.encode(e)
+        # (the price has to know the target: `clause` in src/loki.rs)
+        if any("of" not in x for x in e.get("aim_less", [])) and "aura" not in e.get("equip", {}):
+            f = (e.get("spell") or [{"do": ""}])[0]
+            if f["do"] not in ("damage", "remove", "pump", "aim", "aim_trick", "counters", "tap") or f.get("may"): raise Refuse("static ReduceCost", "a target that isn't told")
         if self.stationed is not None:
             if not self.stationed: raise Refuse("keyword Station", "nothing at a threshold")
             e["station"] = {"n": self.stationed, "worth": 3.0, **({} if self.crafts else {"never_creature": True})}
@@ -72,7 +78,12 @@ class Late:
         self.kicked = self.late_way = True
 
     # ---- keywords
+    MARKED = ("Player.EnchantedBy", "Opponent.EnchantedBy", "EnchantedPlayer")
     def keyword_of(self, w, a, l):
+        if w == "Enchant" and self.curse:
+            if a[0] not in ("Player", "Opponent"): raise Refuse("Aura on something else", a[0])
+            self.one("marks", True); self.e["cursed"] = "opp" if a[0] == "Opponent" else "foe" if "Curse" in self.svars.get("AttachAILogic", "") else "self"
+            return
         if w == "Storm" and not a and self.permanent: return self.permanent_storm()
         super().keyword_of(w, a, l)
         # (without it a Saga begins with its first chapter)
@@ -395,7 +406,9 @@ class Late:
             a, b, ty, kw, hue = q.take("SetPower"), q.take("SetToughness"), q.take("AddType"), q.take("AddKeyword"), q.take("SetColor")
             types = [x.strip() for x in ty.split("&")] if ty else []
             subs = [x for x in types if x in self.lib.kinds]
-            if q.take("RemoveCardTypes") or set(types) - set(subs) or len(subs) > 1 or (a is None) != (b is None) or a and not (a + b).isdigit(): raise Refuse("static Continuous: RemoveAllAbilities$", p.line)
+            # ("it's a 1/1 creature": a creature it is anyway)
+            if q.take("RemoveCardTypes"): types = [x for x in types if x != "Creature"]; self.e["note"] = join2(self.e.get("note", ""), "it stays an artifact or a land besides, if it is one")
+            if set(types) - set(subs) or len(subs) > 1 or (a is None) != (b is None) or a and not (a + b).isdigit(): raise Refuse("static Continuous: RemoveAllAbilities$", p.line)
             drop = q.take("RemoveCreatureTypes")
             if bool(drop) != bool(subs): raise Refuse("static Continuous: RemoveAllAbilities$", p.line)
             q.done("static Continuous")
@@ -436,6 +449,50 @@ class Late:
     def s_CantPreventDamage(self, p):
         if set(p) - {"Mode", "Description"}: raise Refuse("static CantPreventDamage", p.line)
         self.one("sure_hits", True)
+    def x_TapOrUntap(self, p, c):
+        if p.get("TargetingPlayer") not in (None, "You") or p.get("Tapper") not in (None, "You"): raise Refuse("effect TapOrUntap", p.line)
+        return super().x_TapOrUntap(p, c)
+    def hurts_(self, q): return super().hurts_(q) or q.get("DB") == "Animate" and q.get("RemoveAllAbilities") == "True"
+    def r_BeginPhase(self, p):
+        if p.get("Phase") == "Draw" and p.get("Skip") == "True" and p.get("ValidPlayer") == "You" and not set(p) - {"Event", "ActiveZones", "ValidPlayer", "Phase", "Skip", "Description"}:
+            [p.take(k) for k in list(p)]; self.one("no_draw_step", True); return True
+        up = getattr(super(), "r_BeginPhase", None)
+        return up(p) if up else False
+    def x_Animate(self, p, c):
+        if p.get("RemoveAllAbilities") != "True": return super().x_Animate(p, c)
+        p.pop("RemoveAllAbilities")
+        return self.stripped(p, c)
+    def x_AnimateAll(self, p, c):
+        if p.get("RemoveAllAbilities") != "True": return super().x_AnimateAll(p, c)
+        p.pop("RemoveAllAbilities")
+        return self.stripped(p, c, "each " + self.all(self.filt(p.take("ValidCards"))))
+    def stripped(self, p, c, to=None):
+        """It loses all abilities, and is another creature besides."""
+        what = "Animate: RemoveAllAbilities$"
+        dur, a, b = p.take("Duration"), p.take("Power"), p.take("Toughness")
+        types, col, over, sole, kw = [t for t in (p.take("Types") or "").split(",") if t], p.take("Colors"), p.take("OverwriteColors"), p.take("RemoveCreatureTypes"), p.take("Keywords")
+        if dur not in (None, "EndOfTurn", "Permanent") or (a is None) != (b is None) or any(self.lib.kinds.get(t) not in ("CreatureTypes", "Creature") for t in types) or col and not over or c.event == "cast_self": raise Refuse(what, p.line)
+        def make(w):
+            e = {"do": "shape", **({"to": w} if w != "self" else {}), "strip": True}
+            if a is not None: e["pt"] = [self.num(a, c), self.num(b, c)]
+            if types: e["sub"] = " ".join(types)
+            if sole: e["sole"] = True
+            if col: e["colors"] = "".join({"White": "W", "Blue": "U", "Black": "B", "Red": "R", "Green": "G"}.get(x.strip()) or self.no(what, col) for x in col.split(",") if x.strip() != "Colorless")
+            if kw: e["kw"] = self.keywords(kw)
+            if dur == "Permanent": e["lasting"] = True
+            return [e]
+        return make(to) if to else self.on_thing(p, c, make, not all("YouCtrl" in x for x in p.get("ValidTgts", "?").split(",")))
+    def r_DamageDone(self, p):
+        if not (self.curse and p.get("ValidTarget") in self.MARKED): return super().r_DamageDone(p)
+        p["ValidTarget"] = "Player"; n = len(self.e.get("damage", []))
+        r = super().r_DamageDone(p)
+        if len(self.e.get("damage", [])) != n + 1: raise Refuse("replacement DamageDone", p.line)
+        self.e["damage"][n]["who"] = "marked"
+        return r
+    def s_CantGainLife(self, p):
+        if self.curse and p.get("ValidPlayer") in self.MARKED and not set(p) - {"Mode", "ValidPlayer", "Description"}:
+            p.take("ValidPlayer"); self.one("no_gain_marked", True); return
+        return super().s_CantGainLife(p)
     def s_ReduceCost(self, p):
         if p.get("OnlyFirstSpell") == "True" and p.get("Activator") == "You" and "Color" not in p and p.get("ValidCard") and not re.search("kicked|faceDown", p["ValidCard"]):
             p.take("OnlyFirstSpell")
@@ -444,7 +501,87 @@ class Late:
             if set(self.e) & {"less_also", "less_self"}: raise Refuse("static ReduceCost", p.line)
             self.e.setdefault("less_first", []).append(self.e.pop("less")); self.e |= was
             return
+        if self.prices(p): return
         return super().s_ReduceCost(p)
+    AT_WHAT = r"(?:^|,)(?:Spell|Player|You|Opponent)\b|\bX\b"
+    def prices(self, p):
+        """Colours off a cost, less for a target, all players' spells, cheaper abilities."""
+        what = "static ReduceCost"
+        t, v, own = p.get("Type"), p.get("ValidCard"), p.get("ValidCard") == "Card.Self"
+        def amount():
+            x = self.num(p.take("Amount") or "1", Ctx("static", itself=True)); k = self.conds(p)
+            if k and not isinstance(x, int): raise Refuse(what, p.line)
+            return f"{x} if {k}" if k else x
+        if p.get("Color") and t == "Spell" and "ValidTarget" not in p:
+            hues = p.take("Color").replace(" ", "")
+            if not re.fullmatch("[0-9WUBRG]+", hues): raise Refuse(what, p.line)
+            p.take("Type"); p.take("ValidCard")
+            if own:
+                p.need("EffectZone", "All"); p.need("Activator", "You"); self.one("hue_less", [hues, amount()]); p.done(what); return True
+            if p.take("IgnoreGeneric") != "True" or p.take("Activator") != "You" or p.take("Amount") not in (None, "1") or not v or re.search("[0-9]", hues): raise Refuse(what, p.line)
+            p.done(what); self.one("less_hues", [self.filt(v, stack=True), hues]); return True
+        if p.get("ValidTarget") and t == "Spell" and "Color" not in p:
+            at = p.take("ValidTarget")
+            if re.search(self.AT_WHAT, at): raise Refuse(what, p.line)
+            p.take("Type"); p.take("ValidCard")
+            f = {"f": self.filt(re.sub(r"\+?inZoneBattlefield", "", at).replace(".,", ",").rstrip("."))}
+            if own:
+                p.need("EffectZone", "All"); p.need("Activator", "You")
+                if self.many_targets(): raise Refuse(what, "more than one target")
+            else:
+                if p.take("Activator") != "You": raise Refuse(what, p.line)
+                f["of"] = self.filt(v or "Card", stack=True); self.e["note"] = "only for spells with one target"
+            self.e.setdefault("aim_less", []).append(f | {"n": amount()}); p.done(what); return True
+        if t == "Spell" and v and not own and p.get("Activator") in (None, "Player") and p.get("Amount", "").isdigit() and not set(p) - {"Mode", "ValidCard", "Type", "Activator", "Amount", "Description"}:
+            f = self.filt(v, stack=True)
+            self.e.setdefault("dues", []).append({"n": -int(p["Amount"]), **({"f": f} if f != "any" else {}), "who": "players"})
+            for k in list(p): p.take(k)
+            return True
+        s = p.get("ValidSpell")
+        if s in ("Activated.Equip", "Activated.Cycling", "Activated.!ManaAbility") or t == "Ability" and not s and v:
+            if p.get("ValidTarget"):
+                if not own or s != "Activated.Equip" or not p.get("Amount", "").isdigit() or set(p) - {"Mode", "ValidTarget", "ValidSpell", "Amount", "ValidCard", "Description", "Type"}: raise Refuse(what, p.line)
+                self.eq["less"] = f"{p['Amount']} if it_is {self.filt(p['ValidTarget'])}"
+                for k in list(p): p.take(k)
+                return True
+            if own or s and p.get("Activator") != "You" or v and re.search("inZone(?!Battlefield)|Self", v): raise Refuse(what, p.line)
+            p.need("AffectedZone", "Battlefield"); p.need("Activator", "You"); p.need("EffectZone", "Battlefield")
+            for k in ("Type", "ValidSpell", "ValidCard"): p.take(k)
+            least = p.take("MinMana")
+            if least not in (None, "1"): raise Refuse(what, p.line)
+            f = self.all(self.filt(v.replace("+inZoneBattlefield", ""))) if v and v != "Card" else ("Equipment you" if s == "Activated.Equip" else "you")
+            n = amount(); p.done(what)
+            self.one("thrift", {"f": f, **({"n": n} if n != 1 else {}), **({} if least else {"all": True}), **({"equips": True} if s == "Activated.Equip" else {}), **({"cycles": s == "Activated.Cycling"} if s in ("Activated.Cycling", "Activated.!ManaAbility") else {})})
+            if s != "Activated.Cycling" and s != "Activated.Equip": self.says("mana that a mana ability of theirs costs stays as it is")
+            return True
+        return False
+    def many_targets(self):
+        """A spell whose price depends on its target must have exactly one."""
+        s = self.text
+        if re.search(r"Origin\$ (?!Library|Battlefield)\w+ .*ValidTgts|ValidTgts.*Origin\$ (?!Library|Battlefield)\w+|TgtZone\$", s): return True
+        return len(re.findall(r"ValidTgts\$", s)) + sum(k.startswith("Enchant") for k in self.k) != 1 or re.search(r"TargetMax\$ (?!1\b)|TargetMin\$ 0", s)
+    def s_RaiseCost(self, p):
+        what, n, t, v = "static RaiseCost", p.get("Amount") or "", p.get("Type"), p.get("ValidCard")
+        rest = set(p) - {"Mode", "Description", "Type", "Amount", "Secondary"}
+        def did():
+            for k in list(p): p.take(k)
+        opp = p.get("Activator") in ("Opponent", "Player.Opponent")
+        if t == "Spell" and n.isdigit() and p.get("ValidTarget") and opp and rest == {"ValidTarget", "Activator"} and not re.search(self.AT_WHAT, p["ValidTarget"]):
+            f = self.all(self.filt(re.sub(r"\+?inZoneBattlefield", "", p["ValidTarget"]).replace(".,", ",").rstrip(".")))
+            self.one("aim_tax", ["this" if f == "this" else f, int(n)]); self.e["aim_tax_once"] = True; did(); return
+        if t == "Spell" and n.isdigit() and v == "Card.Self" and p.get("EffectZone") == "All":
+            if rest == {"ValidCard", "EffectZone", "ValidTarget"} and not re.search(self.AT_WHAT, p["ValidTarget"]) and not self.many_targets():
+                self.e.setdefault("aim_less", []).append({"f": self.filt(p["ValidTarget"]), "n": -int(n)}); did(); return
+            if rest == {"ValidCard", "EffectZone", "Condition"} and p["Condition"] == "NotPlayerTurn": self.one("less_self", f"-{n} if not your_turn"); did(); return
+        if t == "Spell" and v and "Self" not in v and p.get("Activator") == "You":
+            if rest == {"ValidCard", "Activator", "Cost"} and re.fullmatch("[WUBRG]", p["Cost"]): self.one("dearer", [self.filt(v, stack=True), p["Cost"]]); did(); return
+            if rest == {"ValidCard", "Activator"} and n.isdigit(): self.e.setdefault("dues", []).append({"n": int(n), "f": self.filt(v, stack=True), "who": "you"}); did(); return
+        if p.get("ValidSpell") == "Activated.!ManaAbility" and v == "Card" and n.isdigit() and rest == {"ValidSpell", "ValidCard"}:
+            self.one("thrift", {"f": "any", "n": -int(n), "cycles": False}); did(); return
+        if v or p.get("ValidTarget"): 
+            up = getattr(super(), "s_RaiseCost", None)
+            if up and "ValidTarget" not in p and "Cost" not in p and v and "Self" not in v: return up(p)
+        raise Refuse(what, p.line)
     SPANS = {None: "turn", "Permanent": "ever", "UntilTheEndOfYourNextTurn": "next_turn"}
     def x_Effect(self, p, c):
         # what has been exiled may be played
@@ -467,18 +604,24 @@ class Late:
                 if k != "SubAbility": p.take(k)
             return [{"do": "let_play", "until": until, **({"free": True} if free else {}), **({"any": True} if any_ else {}), **({"f": f} if f != "any" else {})}]
         return super().x_Effect(p, c)
+    THEIRS = ("Player.Opponent", "TriggeredTarget", "TriggeredPlayer", "TriggeredDefendingPlayer", "Player", "Opponent")
+    def known_chain(self, api, p, sub, c):
+        # (that is about one's own library)
+        if api == "Dig" and ("ValidTgts" in p or p.get("Defined") in self.THEIRS): return None
+        return super().known_chain(api, p, sub, c)
     def x_Dig(self, p, c):
         # (all of the top cards of somebody else's library, exiled)
-        if "ValidTgts" in p and p["ValidTgts"] in ("Opponent", "Player", "Player.Opponent") or p.get("Defined") in ("Player.Opponent", "TriggeredTarget", "TriggeredPlayer", "TriggeredDefendingPlayer", "Player", "Opponent"):
+        if "ValidTgts" in p and p["ValidTgts"] in ("Opponent", "Player", "Player.Opponent") or p.get("Defined") in self.THEIRS:
             n = p.get("DigNum")
-            if p.get("DestinationZone") == "Exile" and "DestinationZone2" not in p and p.get("RememberChanged") == "True" and (p.get("ChangeNum") == "All" or n == "1" or p.get("ChangeNum") == n) and not p.get("Optional") and p.get("ChangeValid") in (None, "Card") and "ExileFaceDown" not in p:
+            if p.get("DestinationZone") == "Exile" and "DestinationZone2" not in p and (p.get("ChangeNum") == "All" or n == "1" or p.get("ChangeNum") == n) and not p.get("Optional") and p.get("ChangeValid") in (None, "Card") and ("ExileFaceDown" not in p or p.get("WithMayLook") == "True"):
+                if p.take("ExileFaceDown"): p.take("WithMayLook"); self.says("exiled face down: nobody forgets here what it is")
                 for k in ("DigNum", "DestinationZone", "RememberChanged", "ChangeNum", "ChangeValid", "Reveal", "Mandatory"): p.take(k)
                 m = self.num(n, c)
                 return self.on_player(p, c, lambda w: [{"do": "move", "from": "library", "top": m, "every": True, "whose": w, "to": "exile"}])
         return super().x_Dig(p, c)
     anyones = ("Creature", "Creature.Other", "Creature.YouDontCtrl+Other", "Creature.OppCtrl+Other")
     def duel(self, p, q, c):
-        if q.get("TargetUnique") == "True" and q.get("ValidTgts") in ("Creature.YouDontCtrl", "Creature.OppCtrl", "Creature.YouDontCtrl,Planeswalker.YouDontCtrl", "Creature.OppCtrl,Planeswalker.OppCtrl"): q.pop("TargetUnique")
+        if q.get("TargetUnique") == "True" and q.get("ValidTgts") in ("Creature.YouDontCtrl", "Creature.OppCtrl", "Creature.YouDontCtrl,Planeswalker.YouDontCtrl", "Creature.OppCtrl,Planeswalker.OppCtrl", "Creature", "Creature,Planeswalker,Battle", "Creature,Planeswalker"): q.pop("TargetUnique")
         return super().duel(p, q, c)
     def x_ManifestDread(self, p, c):
         n = self.num(p.take("Amount") or "1", c)
@@ -543,6 +686,10 @@ class Late:
             if "kind" in self.eq: raise Refuse("keyword Equip", ":".join(a))
             f = " | ".join(" ".join(w for w in x.split() if w not in ("you", "creature")) or "creature" for x in self.filt(a[1]).split(" | "))
             self.eq["kind"] = [f, c]; return
+        if len(a) > 3 and not a[1] and not a[2] and (m := re.fullmatch(r"ReduceCost\$ (\w+)", a[3])) and "less" not in self.eq:
+            x = self.svars.get(m[1], "")
+            self.eq["less"] = {"Targeted$CardPower": "it.power", "Targeted$CardCounters.P1P1": "it.plus"}.get(x) or ("" if "Targeted" in x else self.num(m[1], Ctx("static", itself=True))) or self.no("keyword Equip", ":".join(a))
+            a[0:]; a = [a[0]]
         return super().equip(a)
     def for_whom(self):
         super().for_whom()
@@ -558,8 +705,9 @@ class Late:
     # ---- effects
     # words of filters (src/late.rs, `Late`): wherever a card is / for permanents only
     def wants(self, p, t, low, fx):
-        """A card of one's own in exile."""
+        """A card of one's own in exile; and "choose one. If ..., you may choose both"."""
         m = fx[0] if fx else {}
+        if (p.get("SP") or p.get("AB")) == "Charm" and m.get("do") == "if" and m.get("else") and m["else"][0]["do"] == "choose" and m["then"][0].get("of") == m["else"][0].get("of"): return self.wants_modes(p, m["else"][0])
         while m.get("do") == "track": m = m["fx"][0]
         if m.get("do") == "move" and m.get("aim") and not m.get("may") and m["from"] == "exile" and m.get("whose", "you") == "you" and isinstance(m.get("n", 1), int) and (p.get("SP") or p.get("AB")) != "Charm":
             return f"exile#{m.get('f', 'any')} >= {m.get('n', 1)}" + self.wants_more(p)
@@ -572,6 +720,9 @@ class Late:
     def one_word(self, w, words, zone, stack, s):
         c = self.about; here = zone == "battlefield" and not stack
         if re.fullmatch("(White|Blue|Black|Red|Green)Source", w): return w[:-6].lower()
+        if self.curse and zone == "graveyard" and w == "EnchantedPlayerOwn": return "own_marked"
+        if self.curse and here and w in ("EnchantedPlayerCtr", "EnchantedPlayerCtrl"): return "of_marked"
+        if self.curse and here and w in ("EnchantedPlayerCtrl", "attacking EnchantedPlayer", "EnchantedPlayerOwn"): return {"EnchantedPlayerCtrl": "of_marked", "EnchantedPlayerOwn": "own_marked"}.get(w, "at_marked")
         # (a spell is its controller's: who owns it is another matter)
         if stack and w in ("YouDontOwn", "OppOwn"): return "borrowed"
         if here and w == "!EnchantedBy" and not (c and c.granted): return "unworn"
@@ -610,6 +761,7 @@ class Late:
         if v == "Count$ResolvedThisTurn" and c and not c.spell: self.ticking = True; return "ticks"
         if v == "TriggerCount$ScryNum" and ev == "scried": return "amount"
         if v == "Count$YourSpeed": return "speed"
+        if self.curse and (m := re.fullmatch(r"Count\$ThisTurnEntered_Graveyard_Card\.EnchantedPlayerOwn\+!token", v or "")): return "buried#own_marked"
         if v == "Count$YouDescendedThisTurn": return "buried#noninstant nonsorcery you"
         if (m := re.fullmatch(r"Count\$Void\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "left#nonland + warps >= 1")
         if (m := re.fullmatch(r"Count\$Revolt\.(\d+)\.(\d+)", v)): return self.either(int(m[1]), int(m[2]), "left#you >= 1")
@@ -708,6 +860,8 @@ class Late:
         return super().thing(d, c)
     def players(self, d, c):
         ev = c.event
+        if self.curse and d in self.MARKED: return "marked_player"
+        if self.curse and d in ("Player.Opponent+controlsCreature.attacking Player.EnchantedBy", "Opponent.controlsCreature.attacking Player.EnchantedBy"): return "attacker"
         if ev == "slips" and d in ("TriggeredDefendingPlayer", "TriggeredDefender", "DefendingPlayer"): return "that_player"
         if ev == "touched" and d in ("TriggeredSourceSAController", "TriggeredSourceController", "TriggeredActivator"): return "that_player"
         if ev in ("cycled", "scried", "surveiled", "spread") and d in ("TriggeredPlayer", "TriggeredCardController", "TriggeredCardOwner"): return "that_player"
@@ -722,8 +876,23 @@ class Late:
         if p.get("Static") == "True" and p.get("Mode") in ("Phase", "Drawn", "Attacks", "DamageDone", "ChangesZone", "SpellCast", "Untaps"): p.pop("Static")
         # (it lies there, or it wouldn't trigger)
         if p.get("PresentZone") == "Graveyard" == p.get("TriggerZones") and p.get("IsPresent") in ("Card.StrictlySelf", "Card.Self") and not p.get("PresentCompare"): [p.pop(k) for k in ("PresentZone", "IsPresent")]
-        n = len(self.trigs); self.sums = False
+        n = len(self.trigs); self.sums = False; about = False
+        if self.curse:
+            q = self.svars.get(p.get("Execute") or "", "")
+            if p.get("Mode") == "Phase" and p.get("ValidPlayer") in self.MARKED:
+                for ph, more, key in (("Main2", "DB$ AddPhase | ExtraPhase$ Beginning", "second_beginning"), (None, "DB$ AddPhase | ExtraPhase$ Upkeep", "haze")):
+                    if p.get("Phase") == ph and (ph or p.get("FirstUpkeep") == "True") and q.startswith(more) and not set(P(q)) - {"DB", "ExtraPhase", "ExtraPhaseDelayedTrigger", "FollowedBy", "SpellDescription", "AfterPhase"}:
+                        [p.take(k) for k in list(p)]; self.one(key, True); self.e["value"] = {"haze": 1.5, "second_beginning": 6.0}[key]; return []
+            for k in ("ValidPlayer", "ValidActivatingPlayer", "AttackedTarget", "ValidTarget", "Attacked"):
+                if p.get(k) in self.MARKED: p[k] = "Player"; about = True
+            if about and p.get("Mode") == "AttackersDeclared": p["Mode"] = "AttackersDeclaredOneTarget"
+            if p.get("Mode") == "Drawn" and p.get("ValidCard") == "Card.OwnedBy Player.EnchantedBy" and "Number" not in p: p["ValidCard"] = "Card.YouOwn"; about = "drawn"
         r = self.trigger_of(p, granted)
+        if about:
+            if len(self.trigs) == n: raise Refuse("trigger", "about the enchanted player")
+            for t in self.trigs[n:]:
+                if about == "drawn": t["if"] = t["if"].replace("that_is_you", "that_is_marked")
+                else: t["if"] = "that_is_marked" + (" and " + t["if"] if "if" in t else "")
         if self.sums:
             for t in self.trigs[n:] + ([x for x in r if isinstance(x, dict)] if isinstance(r, list) else []):
                 if t.get("on") == "hit_any": t["sum"] = True
@@ -768,10 +937,10 @@ class Late:
         if p.take("ValidDefender") not in (None, "Player"): raise Refuse("trigger AttackerUnblocked", p.line)
         return self.shut("slips", self.self_or(p.take("ValidCard")))
     def t_Untaps(self, p): return self.shut("woke", self.self_or(p.take("ValidCard")))
-    def of_player(self, on, p): return self.shut(on, c=self.of_whom(p.take("ValidPlayer")))
-    def t_Scry(self, p): return self.of_player("scried", p)
-    def t_Surveil(self, p): return self.of_player("surveiled", p)
-    def t_Proliferate(self, p): return self.of_player("spread", p)
+    def by_whom(self, on, p): return self.shut(on, c=self.of_whom(p.take("ValidPlayer")))
+    def t_Scry(self, p): return self.by_whom("scried", p)
+    def t_Surveil(self, p): return self.by_whom("surveiled", p)
+    def t_Proliferate(self, p): return self.by_whom("spread", p)
     def t_BecomeMonstrous(self, p): return self.shut("swollen", self.self_or(p.take("ValidCard")))
     def t_Transformed(self, p): return self.shut("transformed", self.self_or(p.take("ValidCard")))
     def t_TurnFaceUp(self, p):

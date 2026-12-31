@@ -311,13 +311,13 @@ impl Game {
         let Some(i) = self.idx(t).filter(|_| t != 0) else { return 0 };
         let aura = self.def(card).r.equip.as_ref().is_some_and(|q| q.aura.is_some());
         let own = if self.bf[i].blank { 0 } else { self.def(self.bf[i].card).r.cheap_aim };
-        own + if aura { self.strong_backs(p, t) } else { 0 }
+        own + self.late_aim(p, card, i) + if aura { self.strong_backs(p, t) } else { 0 }
     }
     pub(super) fn strong_backs(&self, p: u8, t: u32) -> i32 {
         self.bf.iter().filter(|m| t != 0 && m.attached == t && m.ctrl == p && !m.blank).map(|m| self.def(m.card).r.cheap_auras).sum()
     }
     /// One of these on the battlefield makes a target cheaper.
-    pub(crate) fn cheaper_aims(&self) -> bool { self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.cheap_aim > 0 || r.cheap_auras > 0 }) }
+    pub(crate) fn cheaper_aims(&self) -> bool { self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.cheap_aim > 0 || r.cheap_auras > 0 || !r.aim_less.is_empty() }) }
     pub(crate) fn is_echo(&self, i: usize) -> bool { !self.bf[i].blank && self.def(self.bf[i].card).r.echoes }
     /// Somebody copies spells that have one target.
     pub(crate) fn mirrored(&self) -> bool { self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.echoes || r.golems }) }
@@ -434,7 +434,7 @@ impl Game {
                 // --- blocks
                 Fx::Watch { fx } | Fx::Track { fx, .. } => fx.iter().any(bad),
                 Fx::If { then, other, .. } => then.iter().chain(other).any(bad),
-                Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::AtEnd { .. } => true,
+                Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::AtEnd { .. } | Fx::Shape { strip: true, .. } => true,
                 // --- moves and tally
                 Fx::Control { .. } | Fx::Goads { .. } | Fx::Uncount { .. } | Fx::Carry { from: Sel::Target(_), .. } => true,
                 Fx::Put { kind, .. } => tally::burden(*kind),

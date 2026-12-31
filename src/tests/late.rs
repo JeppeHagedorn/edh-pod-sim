@@ -1184,3 +1184,271 @@ fn a_mount_is_saddled() {
     t.my_end();
     assert!(!t.at(m).crewed);
 }
+/// What it costs depends on what it is aimed at: the near miss costs all of it.
+#[test]
+fn cheaper_for_a_target() {
+    let mut t = B::new();
+    let (_, l) = (t.put(1, "Grizzly Bears"), t.put(1, "Grizzly Bears"));
+    t.lands(0, "Plains", 2);
+    t.hand("Luminous Rebuke");
+    t.0.phase = Phase::Main1;
+    let at = |t: &B| -> Vec<u32> { t.0.actions(0, false).into_iter().filter_map(|a| if let Action::At(_, _, x) = a { Some(x) } else { None }).collect() };
+    assert!(at(&t).is_empty());
+    let i = t.0.idx(l).unwrap();
+    t.0.bf[i].tapped = true;
+    assert_eq!(at(&t), vec![l]);
+    let a = t.0.actions(0, false).into_iter().find(|a| matches!(a, Action::At(..))).unwrap();
+    t.0.act(0, a);
+    assert!(!t.there(l) && t.0.bf.iter().filter(|m| m.ctrl == 0).all(|m| m.tapped));
+    // and dearer for one
+    let mut t = B::new();
+    let (b, e) = (t.put(1, "Grizzly Bears"), t.put(1, "Sol Ring"));
+    t.lands(0, "Plains", 3);
+    t.hand("Vanish into Eternity");
+    t.0.phase = Phase::Main1;
+    assert!(at(&t).contains(&e) && !at(&t).contains(&b));
+    t.lands(0, "Plains", 3);
+    assert!(at(&t).contains(&b));
+}
+/// Whoever is there makes it cheaper, for its own controller and only for creatures.
+#[test]
+fn killian_aims_cheaply() {
+    for (who, n) in [(0, 1), (1, 0)] {
+        let mut t = B::new();
+        t.put(who, "Killian, Ink Duelist");
+        let b = t.put(1, "Grizzly Bears");
+        t.lands(0, "Plains", 3);
+        t.hand("Seized from Slumber");
+        t.0.phase = Phase::Main1;
+        assert_eq!(t.0.actions(0, false).iter().filter(|a| matches!(a, Action::At(_, _, x) if *x == b)).count(), n);
+    }
+}
+/// Opponents pay more to aim at it, its controller doesn't.
+#[test]
+fn dearer_to_aim_at() {
+    for (lands, dies) in [(5, false), (7, true)] {
+        let mut t = B::new();
+        let b = t.put(1, "Boreal Elemental");
+        t.lands(0, "Plains", lands);
+        t.cast("Seized from Slumber", 0);
+        assert_eq!(t.there(b), !dies);
+    }
+}
+/// Colours that come off a cost, and what is dearer or cheaper for everybody.
+#[test]
+fn colours_come_off() {
+    let mut t = B::new();
+    let cost = |t: &B, p: u8, n: &str| { let c = t.c(n); t.0.spell_cost(p, c, From::Hand(0), 0) };
+    assert_eq!(cost(&t, 0, "Khalni Hydra").c[4], 8);
+    for _ in 0..3 { t.put(0, "Grizzly Bears"); }
+    t.put(1, "Grizzly Bears");
+    assert_eq!((cost(&t, 0, "Khalni Hydra").c[4], cost(&t, 0, "Khalni Hydra").g), (5, 0));
+    let was = cost(&t, 0, "Stormwing Entity");
+    assert_eq!((was.g, was.c[1]), (3, 2));
+    t.0.phase = Phase::Main1;
+    t.lands(0, "Mountain", 1);
+    t.cast("Lightning Bolt", 0);
+    let now = cost(&t, 0, "Stormwing Entity");
+    assert_eq!((now.g, now.c[1]), (1, 1));
+    t.put(1, "Arcane Melee");
+    assert_eq!((cost(&t, 0, "Seized from Slumber").g, cost(&t, 1, "Seized from Slumber").g, cost(&t, 0, "Stormwing Entity").g), (2, 2, 1));
+    t.put(0, "Geist-Fueled Scarecrow");
+    t.put(0, "Jade Leech");
+    assert_eq!((cost(&t, 0, "Grizzly Bears").g, cost(&t, 0, "Grizzly Bears").c[4], cost(&t, 1, "Grizzly Bears").g, cost(&t, 1, "Grizzly Bears").c[4]), (2, 2, 1, 1));
+}
+/// Equip, cycling and abilities at another price.
+#[test]
+fn abilities_at_another_price() {
+    let mut t = B::new();
+    let (e, big, small) = (t.put(0, "Belt of Giant Strength"), t.put(0, "Craw Wurm"), t.put(0, "Grizzly Bears"));
+    t.lands(0, "Plains", 4);
+    t.0.phase = Phase::Main1;
+    assert!(t.0.legal(0, Action::Equip(e, big)) && !t.0.legal(0, Action::Equip(e, small)));
+    t.put(0, "Bureau Headmaster");
+    t.lands(0, "Plains", 3);
+    assert!(t.0.legal(0, Action::Equip(e, small)));
+    let mut t = B::new();
+    t.lands(0, "Plains", 1);
+    let c = t.c("Frostveil Ambush");
+    t.0.pl[0].hand.push(c);
+    let h = t.0.pl[0].hand.iter().position(|&x| x == c).unwrap();
+    assert!(t.0.legal(0, Action::Cycle(h)));
+    let f = t.put(1, "Suppression Field");
+    assert!(!t.0.legal(0, Action::Cycle(h)));
+    t.0.leave(t.0.idx(f).unwrap(), How::Destroy);
+    t.put(1, "Fluctuator");
+    let l = t.0.idx(t.0.bf.iter().find(|m| m.ctrl == 0).unwrap().id).unwrap();
+    t.0.bf[l].tapped = true;
+    assert!(!t.0.legal(0, Action::Cycle(h)));
+    t.put(0, "Fluctuator");
+    assert!(t.0.legal(0, Action::Cycle(h)));
+}
+/// An Aura on a player: the one it enchants and nobody else, also when somebody else takes the Aura; it goes with that player.
+#[test]
+fn a_curse_on_a_player() {
+    let mut t = B::new();
+    for _ in 0..3 { t.put(2, "Craw Wurm"); }
+    let a = t.enters(0, "Curse of Death's Hold");
+    let q = t.at(a).mark.unwrap();
+    assert_eq!(q, 2);
+    let (x, y, z) = (t.put(2, "Grizzly Bears"), t.put(1, "Grizzly Bears"), t.put(0, "Grizzly Bears"));
+    assert_eq!((t.pt(x), t.pt(y), t.pt(z)), ((1, 1), (2, 2), (2, 2)));
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].ctrl = 1;
+    t.0.refresh();
+    assert_eq!((t.pt(x), t.pt(z)), ((1, 1), (2, 2)));
+    t.0.pl[2].life = 0;
+    t.0.settle();
+    assert!(!t.there(a));
+}
+#[test]
+fn who_a_curse_is_about() {
+    let mark = |t: &mut B, a: u32, q: u8| { let i = t.0.idx(a).unwrap(); t.0.bf[i].mark = Some(q); t.0.refresh() };
+    // damage doubled, no life gained, half of it lost
+    let mut t = B::new();
+    let a = t.enters(0, "Curse of Bloodletting");
+    mark(&mut t, a, 1);
+    let b = t.put(0, "Grizzly Bears");
+    t.hit(&[(b, 1)]);
+    assert_eq!(t.0.pl[1].life, 36);
+    t.hit(&[(b, 2)]);
+    assert_eq!(t.0.pl[2].life, 38);
+    let a = t.enters(0, "Grievous Wound");
+    mark(&mut t, a, 2);
+    t.hit(&[(b, 2)]);
+    assert_eq!(t.0.pl[2].life, 18);
+    // creatures of that player only, and the drain goes to the Aura's controller
+    let mut t = B::new();
+    let a = t.enters(0, "Trespasser's Curse");
+    mark(&mut t, a, 1);
+    t.enters(1, "Grizzly Bears");
+    t.enters(2, "Grizzly Bears");
+    assert_eq!((t.0.pl[0].life, t.0.pl[1].life, t.0.pl[2].life), (41, 39, 40));
+    // an attack on that player: a card, and one for whoever attacks, if that is an opponent
+    for who in [0u8, 2] {
+        let mut t = B::new();
+        let a = t.enters(0, "Curse of Verbosity");
+        mark(&mut t, a, 1);
+        let b = t.put(who, "Grizzly Bears");
+        t.0.active = who;
+        let (n, m) = (t.0.pl[0].hand.len(), t.0.pl[2].hand.len());
+        t.hit(&[(b, 1)]);
+        assert_eq!((t.0.pl[0].hand.len() - n, t.0.pl[2].hand.len() - m), (1, (who == 2) as usize));
+    }
+}
+/// One more upkeep for whoever is enchanted, and for nobody else.
+#[test]
+fn another_upkeep() {
+    for (q, n) in [(0u8, 2), (1, 1)] {
+        let mut t = B::new();
+        let a = t.enters(0, "Paradox Haze");
+        assert_eq!(t.at(a).mark, Some(0));
+        let i = t.0.idx(a).unwrap();
+        t.0.bf[i].mark = Some(q);
+        t.put(0, "Bitterblossom");
+        t.my_upkeep();
+        assert_eq!(t.tokens(0, "Faerie"), n);
+    }
+}
+/// The copies of what was cast as a prototype are as small as it.
+#[test]
+fn copies_of_a_prototype() {
+    for (x, size) in [(0, 4), (1, 2)] {
+        let mut t = B::new();
+        t.lands(0, "Mountain", 9);
+        t.cast("Skitterbeam Battalion", x);
+        let v: Vec<(i32, i32)> = t.0.bf.iter().filter(|m| m.types & CREATURE != 0).map(|m| (m.p, m.t)).collect();
+        assert_eq!(v, vec![(size, size); 3]);
+    }
+}
+/// A spell that is discovered comes from exile.
+#[test]
+fn discovered_from_exile() {
+    let mut t = B::new();
+    let k = t.put(0, "Quintorius Kand");
+    t.0.phase = Phase::Main1;
+    let i = t.0.idx(k).unwrap();
+    t.0.bf[i].charge = 4;
+    t.top("Grizzly Bears");
+    t.act(k, 1, 0);
+    assert_eq!((t.n(0, "Grizzly Bears"), t.0.pl[0].life, t.0.pl[1].life), (1, 42, 38));
+}
+/// A colour that an Aura has chosen for something else is no protection from it: the white Aura stays on.
+#[test]
+fn a_chosen_colour_is_no_protection() {
+    let mut t = B::new();
+    let (b, a) = (t.put(0, "Grizzly Bears"), t.put(0, "Prismatic Ward"));
+    let i = t.0.idx(a).unwrap();
+    (t.0.bf[i].attached, t.0.bf[i].chosen) = (b, 1);
+    t.0.refresh();
+    t.0.settle();
+    assert!(t.there(a));
+}
+/// Until end of turn a small Frog without abilities.
+#[test]
+fn turned_into_a_frog() {
+    let mut t = B::new();
+    let a = t.put(1, "Serra Angel");
+    t.put(0, "Grizzly Bears");
+    t.lands(0, "Island", 2);
+    t.cast("Turn to Frog", 0);
+    assert_eq!((t.pt(a), t.at(a).kw & (FLYING | VIGILANCE)), ((1, 1), 0));
+    t.my_end();
+    assert_eq!((t.pt(a), t.at(a).kw & FLYING != 0), ((4, 4), true));
+}
+/// For good, and the counters that come with it still count.
+#[test]
+fn an_eloquent_one() {
+    let mut t = B::new();
+    let (a, b) = (t.put(1, "Craw Wurm"), t.put(0, "Grizzly Bears"));
+    t.enters(0, "Abigale, Eloquent First-Year");
+    let hit = *[a, b].iter().find(|&&x| t.at(x).ckw & FLYING != 0).expect("counters");
+    t.my_end();
+    assert!(t.at(hit).kw & FLYING != 0 && t.at(hit).blank);
+}
+/// It loses all abilities and flies from then on: a gift of the same effect isn't lost.
+#[test]
+fn a_dragon_for_a_turn() {
+    let mut t = B::new();
+    let a = t.put(0, "Llanowar Elves");
+    t.lands(0, "Island", 2);
+    t.cast("Dance of the Skywise", 0);
+    assert_eq!((t.pt(a), t.at(a).kw & FLYING != 0, t.at(a).blank), ((4, 4), true, true));
+    t.my_end();
+    assert_eq!((t.pt(a), t.at(a).kw & FLYING != 0, t.at(a).blank), ((1, 1), false, false));
+}
+/// Skipped, and only by its controller.
+#[test]
+fn no_draw_step() {
+    for (who, n) in [(0u8, 0), (1, 1)] {
+        let mut t = B::new();
+        t.put(who, "Dragon Appeasement");
+        for _ in 0..3 { t.top("Forest") }
+        let k = t.cards();
+        t.my_upkeep();
+        assert_eq!(t.cards() - k, n);
+    }
+}
+/// The top cards of an opponent's library, playable from exile this turn, for their price.
+#[test]
+fn from_an_opponents_library() {
+    let mut t = B::new();
+    t.lands(0, "Mountain", 4);
+    t.lands(0, "Swamp", 4);
+    t.cast("Lidless Gaze", 0);
+    let e = &t.0.pl[0].exile;
+    assert_eq!((e.len(), e.iter().filter(|x| x.owner == 0).count()), (4, 1));
+    assert!(e.iter().all(|x| x.any && !x.free && x.until > t.0.turn));
+}
+/// Every spell whose price depends on its target is one whose target is known as it is cast.
+#[test]
+fn the_price_knows_the_target() {
+    for n in ["Ajani's Response", "Banish from Edoras", "Bitter Downfall", "Bouncer's Beatdown", "Dark Endurance", "Depower", "Dragon's Prey",
+        "Ephara's Dispersal", "Fantastic Bounce", "Fate of the Sun-Cryst", "Grounded for Life", "Grow Extra Arms", "Hawkeye's Shot", "Knockout Blow",
+        "Luminous Rebuke", "Magnificent End", "Out of the Way", "Price of Fame", "Quicksand Whirlpool", "Ride's End", "Seized from Slumber",
+        "Swampsnare Trap", "Torch Breath", "Vanish into Eternity", "Whack"] {
+        let mut t = B::new();
+        for p in 0..2 { for c in ["Grizzly Bears", "Sol Ring", "Serra Angel"] { let k = t.put(p, c); let i = t.0.idx(k).unwrap(); (t.0.bf[i].attacking, t.0.bf[i].tapped) = (Some(1 - p), true); } }
+        assert!(t.0.lone_targets(0, t.c(n), if t.0.def(t.c(n)).cost.x > 0 { 1 } else { 0 }).is_some_and(|v| !v.is_empty()), "{n}");
+    }
+}

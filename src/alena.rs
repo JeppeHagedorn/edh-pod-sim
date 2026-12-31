@@ -95,7 +95,9 @@ impl Game {
         let x = self.pay_way(p, card, x);
         let unpaid = self.unpaid;
         let below = std::mem::take(&mut self.queue);
+        self.whence = Some(from);
         let v = self.spell_view(card, p, 0, false);
+        self.whence = None;
         self.use_discounts(p, &v);
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: None, warned: false });

@@ -37,6 +37,8 @@ pub struct Shape {
     // --- names3
     /// it has lost its abilities / it is of no other creature type / it is of no other card type
     pub stripped: bool,
+    /// --- late: with `stripped`, the keyword counters that lay on it then; those of later on count
+    pub lost: Option<u64>,
     pub sole: bool,
     pub only: bool,
 }
@@ -186,7 +188,7 @@ impl Game {
                 if h.combat.is_some_and(|c| c != combat) || n <= 0 { continue }
                 let hits = match i {
                     Some(i) => h.to.as_ref().is_some_and(|f| self.fits_at(f, i, p, id)),
-                    None => match h.who.as_str() { "you" => q == p, "opps" => q != p, "players" => true, _ => false },
+                    None => match h.who.as_str() { "you" => q == p, "opps" => q != p, "players" => true, "marked" => self.idx(id).is_some_and(|k| self.bf[k].mark == Some(q)), _ => false },
                 };
                 if !hits || h.by.as_ref().is_some_and(|f| !self.fits(f, src, p, id)) { continue }
                 if h.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ruling_ctx(p, card, id))) { continue }
@@ -539,14 +541,16 @@ impl Game {
                 // (a pilot's trial sees what it is for: a land in hand that would have to wait)
                 if self.depth > 0 && self.active == me && !self.is_human(me) && self.pl[me as usize].land_drops <= n { if let Some(f) = self.pick_land(me) { self.act(me, Action::Land(f)) } }
             }
-            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting } => {
+            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting, strip, sole } => {
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
                 let subs = if *every { !self.db.other_types } else { sub.split_whitespace().fold(0, |a, s| a | self.db.sub_bit(s)) };
                 let colors = colors.as_ref().map(|k| mask_of(k) & 31);
                 let pt = pt.as_ref().map(|p| [self.num(&p[0], c), self.num(&p[1], c)]);
                 for id in self.aim_perms(None, "Which # changes?", to, c) {
                     let Some(i) = self.idx(id) else { continue };
-                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, ..Default::default() };
+                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, stripped: *strip, lost: strip.then_some(self.bf[i].ckw), sole: *sole, ..Default::default() };
+                    // --- late (what it had been given is gone as well)
+                    if *strip { self.bf[i].tkw = 0 }
                     if !*lasting {
                         // (what a turn gives is no lasting value to the pilot)
                         self.bf[i].lend(kw.0, false);

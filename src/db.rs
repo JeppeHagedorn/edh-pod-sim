@@ -311,6 +311,10 @@ pub enum Late {
     AuraYours, AuraOther,
     /// "crewed_src": it crewed what asks this turn
     CrewedSrc,
+    /// "of_marked": whoever the source enchants controls it / "at_marked": it attacks that player / "owned_by_marked"
+    OfMarked,
+    AtMarked,
+    OwnMarked,
     /// "unworn": what asks isn't attached to it
     Unworn,
     /// "at_player": it attacks a player, no planeswalker
@@ -563,10 +567,10 @@ fn parse_f(s: &str) -> Result<F, String> {
             "hued" => f.more.get_or_insert_default().hued = true,
             // --- late
             "recent" | "unblocked" | "unattacking" | "unblocking" | "nonsnow" | "renowned" | "monstrous" | "mightiest" | "kin_it" | "kin_src" | "with_flashback" | "adventure" | "basic_type" | "wounded_by_src" | "wounded_by_bearer"
-                | "blocks_src" | "blocks_it" | "blocked_by_src" | "aura_yours" | "aura_other" | "crewed_src" | "unworn" | "at_player" | "saddled" => f.more.get_or_insert_default().late.push(match t {
+                | "blocks_src" | "blocks_it" | "blocked_by_src" | "aura_yours" | "aura_other" | "crewed_src" | "unworn" | "at_player" | "saddled" | "of_marked" | "at_marked" | "own_marked" => f.more.get_or_insert_default().late.push(match t {
                 "recent" => Late::Recent, "unblocked" => Late::Unblocked, "unattacking" => Late::Unattacking, "unblocking" => Late::Unblocking, "nonsnow" => Late::NonSnow, "renowned" => Late::Renowned, "monstrous" => Late::Monstrous,
                 "mightiest" => Late::Mightiest, "kin_it" => Late::KinIt, "kin_src" => Late::KinSrc, "with_flashback" => Late::Flashback, "adventure" => Late::Adventure, "basic_type" => Late::BasicType, "wounded_by_src" => Late::WoundedBySrc,
-                "wounded_by_bearer" => Late::WoundedByBearer, "blocks_src" => Late::BlocksSrc, "blocks_it" => Late::BlocksIt, "blocked_by_src" => Late::BlockedBySrc, "aura_yours" => Late::AuraYours, "aura_other" => Late::AuraOther, "unworn" => Late::Unworn, "at_player" => Late::AtPlayer, "saddled" => Late::Saddled, _ => Late::CrewedSrc,
+                "wounded_by_bearer" => Late::WoundedByBearer, "blocks_src" => Late::BlocksSrc, "blocks_it" => Late::BlocksIt, "blocked_by_src" => Late::BlockedBySrc, "aura_yours" => Late::AuraYours, "aura_other" => Late::AuraOther, "unworn" => Late::Unworn, "at_player" => Late::AtPlayer, "of_marked" => Late::OfMarked, "at_marked" => Late::AtMarked, "own_marked" => Late::OwnMarked, "saddled" => Late::Saddled, _ => Late::CrewedSrc,
             }),
             // --- axonil
             "led_color" => f.led_color = true,
@@ -1423,6 +1427,10 @@ pub enum Sel {
     Bearer,
     // --- sets
     // --- moves
+    // --- late
+    /// the player that the source enchants / whoever's turn it is, if that isn't "you" (each opponent attacking somebody)
+    Marked,
+    Assailant,
 }
 impl Default for Sel {
     fn default() -> Self {
@@ -1439,7 +1447,7 @@ impl TryFrom<String> for Sel {
 
         Ok(match s.as_str() {
             "any_target" => Sel::AnyTarget, "self" => Sel::Src, "it" => Sel::It, "opps" => Sel::Opps,
-            "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer,
+            "players" => Sel::Players, "you" => Sel::You, "that_player" => Sel::ThatPlayer, "marked_player" => Sel::Marked, "attacker" => Sel::Assailant,
             "its_controller" => Sel::ItsController, "its_owner" => Sel::ItsOwner, "weak_opp" => Sel::WeakOpp, "low_opp" => Sel::LowOpp, "other_opps" => Sel::OtherOpps, "random_opp" => Sel::RandomOpp, "blocker" => Sel::Blocker, "bearer" => Sel::Bearer,
             _ => Sel::Target(s.try_into()?),
         })
@@ -2399,7 +2407,7 @@ pub enum Fx {
     MoreLands { #[serde(default)] n: Num },
     /// it is this as well: card types, a creature type (`every`: all of them), base P/T, colours ("BR"), keywords, until end of turn or (`lasting`) for good
     Shape { #[serde(default)] to: Sel, #[serde(default)] pt: Option<[Num; 2]>, #[serde(default)] types: String, #[serde(default)] sub: String, #[serde(default)] every: bool, #[serde(default)] colors: Option<String>,
-            #[serde(default)] kw: Kw, #[serde(default)] lasting: bool },
+            #[serde(default)] kw: Kw, #[serde(default)] lasting: bool, /* --- late: it loses its abilities / its other creature types */ #[serde(default)] strip: bool, #[serde(default)] sole: bool },
     /// gain control of a target for good
     TakeOver { f: Filter },
     Flip { win: Vec<Fx>, #[serde(default)] lose: Vec<Fx> },
@@ -3845,6 +3853,20 @@ pub struct Thrift {
     pub n: Num,
     #[serde(default)]
     pub all: bool,
+    /// --- late: only equip abilities; cycling (of cards in its controller's hand) and no other, or as well
+    #[serde(default)]
+    pub equips: bool,
+    #[serde(default)]
+    pub cycles: Option<bool>,
+}
+/// --- late
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AimLess {
+    pub f: Filter,
+    pub n: Num,
+    #[serde(default)]
+    pub of: Option<Filter>,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -3858,6 +3880,9 @@ pub const NO_EQUIP: u8 = 99;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Equip {
+    /// --- late: its equip ability costs that much less ("it" is the creature that it goes to)
+    #[serde(default)]
+    pub less: Option<Num>,
     /// ({99}: it has no equip ability and is attached in other ways only, `NO_EQUIP`)
     pub cost: Cost,
     #[serde(default = "zero")]
@@ -4621,6 +4646,10 @@ pub struct Rules {
     pub hue_for: Option<bool>,
     /// the first matching spell that you cast each turn costs this much less
     pub less_first: Vec<FNum>,
+    /// spells that target a matching permanent cost that much less (below 0: more): this one, or with `of` those that its controller casts
+    pub aim_less: Vec<AimLess>,
+    /// this spell costs these symbols less, that many times ("U", "1 if ...")
+    pub hue_less: Option<(String, Num)>,
     /// damage can't be prevented
     pub sure_hits: bool,
     /// nobody has a maximum hand size
@@ -4673,6 +4702,11 @@ pub struct Rules {
     pub nexus: bool,
     /// a player is chosen as it enters: an opponent ("enchant opponent")
     pub marks: bool,
+    /// --- late: "self" / "foe": any player may be enchanted, and the pilot takes its own / the worst of the others ("" with `marks`: only an opponent, the least)
+    pub cursed: String,
+    pub no_gain_marked: bool,
+    /// the enchanted player has one more upkeep each turn
+    pub haze: bool,
     /// cast with X = 1 it gives a gift (where that is no `Fx::Give`)
     pub gift: bool,
     /// (a counterspell) what its first `counter` doesn't fit is countered with the gift promised
@@ -5630,7 +5664,7 @@ impl Any {
 /// Some rule of it is in src/late.rs and has to be looked for.
 fn late(c: &Card) -> bool {
     let r = &c.r;
-    r.first_aim.is_some() || r.hex_from.is_some() || !r.prot_lend.is_empty() || !r.less_first.is_empty() || r.sure_hits || r.no_max_all || r.saddle || suns(r) || c.legendary && r.sneak.is_some() && !r.ninjutsu
+    r.first_aim.is_some() || r.haze || r.hue_less.is_some() || r.thrift.as_ref().is_some_and(|t| t.cycles.is_some()) || r.equip.as_ref().is_some_and(|q| q.less.is_some()) || r.hex_from.is_some() || !r.prot_lend.is_empty() || !r.less_first.is_empty() || r.sure_hits || r.no_max_all || r.saddle || suns(r) || c.legendary && r.sneak.is_some() && !r.ninjutsu
 }
 /// It asks what was cast last turn, or whether it is day.
 fn suns(r: &Rules) -> bool { r.bound.is_some() || r.dawn || r.trig.iter().any(|t| t.on == Ev::Sky || matches!(t.cond, Some(Cond::QuietTurn | Cond::BusyTurn))) || every(r).into_iter().any(|f| matches!(f, Fx::Sky { .. })) }
@@ -5720,7 +5754,7 @@ fn soils(c: &Card) -> bool {
 // --- axonil
 fn burns(c: &Card) -> bool {
     let r = &c.r;
-    r.amplify || r.barbs.is_some() || r.no_gain || r.no_gain_opps || r.palace || matches!(r.less_self, Some(Num::Scorched)) || r.equip.as_ref().is_some_and(|e| e.legend_kw.0 != 0)
+    r.amplify || r.barbs.is_some() || r.no_gain || r.no_gain_marked || r.no_gain_opps || r.palace || matches!(r.less_self, Some(Num::Scorched)) || r.equip.as_ref().is_some_and(|e| e.legend_kw.0 != 0)
         || r.trig.iter().any(|t| matches!(t.on, Ev::Burnt | Ev::Main2) || matches!(t.cond, Some(Cond::Unpaid)) || t.fx.iter().any(|f| matches!(f, Fx::Stoke | Fx::Bane | Fx::Imprison | Fx::Brawl)))
         || r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Parch)))
 }
@@ -5733,7 +5767,7 @@ fn ivy(c: &Card) -> bool {
         Fx::AimTrick { fx, .. } => fx.iter().any(|f| matches!(f, Fx::Twist | Fx::Insight)),
         _ => false,
     });
-    r.mutate.is_some() || r.echoes || r.golems || r.cheap_aim > 0 || r.cheap_auras > 0 || r.two_targets || r.quash || r.wards_acts || !r.or_modes.is_empty() || c.kw & PASSES != 0
+    r.mutate.is_some() || r.echoes || !r.aim_less.is_empty() || r.golems || r.cheap_aim > 0 || r.cheap_auras > 0 || r.two_targets || r.quash || r.wards_acts || !r.or_modes.is_empty() || c.kw & PASSES != 0
         || r.equip.as_ref().is_some_and(|q| q.takes || q.walk || q.mutes || q.kw.0 & PASSES != 0) || r.trig.iter().any(|t| matches!(t.on, Ev::Aimed | Ev::Marked | Ev::Mutates) || own(&t.fx))
         || own(&r.spell) || r.act.iter().any(|a| own(&a.fx))
 }
