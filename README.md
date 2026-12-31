@@ -248,7 +248,7 @@ python3 tools/forge_gaps.py --forge ../forge               # what is missing, by
 python3 tools/forge_decks.py --forge ../forge --out DIR    # the precons as decks to play (what is refused is a blank card)
 python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
 ```
-Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src/names3.rs`, `src/named3.rs`, `src/names4.rs`, `src/dungeons.rs`, `src/battles.rs`), and the general parts of `src/late.rs`:
+Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src/names3.rs`, `src/named3.rs`, `src/names4.rs`, `src/dungeons.rs`, `src/battles.rs`, `src/named6.rs`, `src/deeds.rs`), and the general parts of `src/late.rs`:
 ```json
 {"on": "woke", "do": [...]}                                  a permanent becomes untapped, whenever and by whatever; "foils": something of a player's (`that_is_you`) counters a spell
 "came#artifact you", "fellpower#creature you"                what entered, or the power of what died, together with what this triggered for (a trigger with "batch": true)
@@ -305,13 +305,16 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 "thrift": {"f": "Equipment you", "equips": true, "all": true}   equip abilities cost {1} less; "cycles": cycling
 {"do": "let_play", "until": "next_turn", "any": true}        you may play what was exiled just now ("free", "ever", "turn")
 {"do": "shape", "to": "it", "strip": true, "pt": [1, 1]}     it loses all abilities and is 1/1 until end of turn
+{"do": "cast_from", "f": "instant", "from": "graveyard", "mv": 3, "pay": "mana", "gone": true}   you may cast one of these for its cost; without "pay" for nothing; exiled afterwards
+{"do": "vote", "of": [{"name": "time", "do": [...]}, ...]}   each player votes; "more": true: only what has most votes happens
+{"do": "deed", "what": "akroma"}                             what a single card does (`enum Deed`)
 "station": {"n": 8}, "saddle": true, "bound": ["Other Face", false], {"do": "solve"}   Spacecraft, Mounts, day and night, Cases
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
-Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 88% of the nonbasic cards of the
-median deck work (61% before the building blocks of `src/blocks.rs`), 10 of its cards are left to map, and the commander is ready in 122 of the 183 (34
-before). With the commander ready and at most ten cards left there are 79 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 70% work.
-Another 1.3% of the printed cards work but for a line (71.0% whole); counted by how much they are played some 0.4% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, about 91.6% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
+Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 89% of the nonbasic cards of the
+median deck work (61% before the building blocks of `src/blocks.rs`), 10 of its cards are left to map, and the commander is ready in 129 of the 183 (34
+before). With the commander ready and at most ten cards left there are 90 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 70% work.
+Another 1.3% of the printed cards work but for a line (71.9% whole); counted by how much they are played some 0.4% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, about 91.6% of the cards in decks work before the last 299 names, which aren't counted yet (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
 here that the entry says what the card does and the engine does it, not that the pilot makes good use of it: it sees no use in milling opponents, for one (Maddening Cacophony).
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
 (some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what
@@ -360,10 +363,10 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 2,866 |
+| made by hand (they always go first) | 3,165 |
 | converted whole | 20,622 |
-| converted but for a line or two: they play without it, and say so | 481 |
-| not yet: **blanks** | 9,886 |
+| converted but for a line or two: they play without it, and say so | 465 |
+| not yet: **blanks** | 9,603 |
 
 **But for a line.** A card that the converter refuses only for a line or two works without them: Vectis Gloves without their landwalk, Abolish at its full price only (`tools/forge_partial.py`, `data/library/parts.json`). It never counts as one that works whole. In the form, on the
 deck's page and at the table it is marked (✂), with the missing line in the card's own words; opened, the card has that line crossed out. It stays refused when what is missing is a price, a drawback or a restriction (it would be better than the card), when the card is played for that line, when another line needs

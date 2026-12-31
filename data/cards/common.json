@@ -230,17 +230,17 @@
 "Insect 1/1 black and green": {"type": "Creature — Insect", "pt": [1, 1], "colors": "BG"},
 "Gift of Mighty Servant of Leuk-o": {"type": "Emblem", "trig": [{"on": "hit_self", "do": [{"do": "draw", "n": 2}]}]},
 "Arcane Heist (copy)": {"type": "Sorcery", "colors": "U", "cost": "{2}{U}{U}", "needs": "oppgy#instant | sorcery >= 1", "spell": [{"do": "cast_from", "f": "instant | sorcery", "from": "graveyard", "whose": "opps", "aim": true, "gone": true}]},
-"Gift of undying": {"type": "Emblem", "trig": [{"on": "die_self", "if": "it.plus <= 0", "do": [{"do": "return_dead", "counters": 1}]}]},
 "Samurai 2/2": {"type": "Creature — Samurai", "pt": [2, 2], "colors": "W", "kw": "vigilance"},
 "Map": {"type": "Artifact — Map", "act": [{"tap": true, "sac": true, "cost": "{1}", "sorcery": true, "if": "#creature you >= 1", "do": [{"do": "aim", "f": "creature you", "fx": [{"do": "explore", "to": "it"}], "own": true}]}]},
-"Gift of annihilator 1": {"type": "Emblem", "trig": [{"on": "attack_self", "do": [{"do": "sacrifice", "n": 1, "f": "permanent", "who": "that_player"}]}]},
 "Shinryu, Transcendent Rival": {"type": "Legendary Creature — Dragon", "pt": [8, 8], "colors": "B", "kw": "flying", "nemesis": true, "value": 6},
 "Mechtitan 10/10": {"type": "Legendary Artifact Creature — Construct", "pt": [10, 10], "colors": "WUBRG", "kw": "flying vigilance trample lifelink haste"},
 "Summon: Esper Maduin": {"type": "Enchantment Creature — Saga Elemental", "pt": [4, 4], "colors": "G", "in_order": true, "chapters": [[{"do": "move", "from": "library", "top": 1, "f": "noninstant nonsorcery", "every": true, "to": "hand"}], [{"do": "add_mana", "n": 2, "c": "G"}], [{"do": "pump", "p": 2, "t": 2, "kw": "trample", "to": "each creature you other"}]], "value": 3},
 "Emblem of Karn, Living Legacy": {"type": "Emblem", "lend": [{"f": "artifact you", "act": [{"tap": true, "do": [{"do": "damage", "n": 1, "to": "any_target"}]}]}]},
 "Powerstone": {"type": "Artifact — Powerstone", "mana": [{"n": 1, "c": "C", "only": "artifact", "any_abil": true}]},
 "Rat 1/1 cant_block": {"type": "Creature — Rat", "pt": [1, 1], "colors": "B", "kw": "cant_block"},
-"Retrieve Prey": {"type": "Sorcery", "colors": "G", "cost": "{1}{G}", "needs": "gy#creature >= 1", "spell": [{"do": "track", "to": "exile", "fx": [{"do": "move", "from": "graveyard", "f": "creature", "aim": true, "to": "exile"}]}, {"do": "let_play", "until": "next_turn"}]}
+"Retrieve Prey": {"type": "Sorcery", "colors": "G", "cost": "{1}{G}", "needs": "gy#creature >= 1", "spell": [{"do": "track", "to": "exile", "fx": [{"do": "move", "from": "graveyard", "f": "creature", "aim": true, "to": "exile"}]}, {"do": "let_play", "until": "next_turn"}]},
+"Gift of Haunted One": {"type": "Emblem", "trig": [{"on": "die_self", "if": "it.plus <= 0", "do": [{"do": "return_dead", "counters": 1}]}]},
+"Gift of Hideous Taskmaster": {"type": "Emblem", "trig": [{"on": "attack_self", "do": [{"do": "sacrifice", "n": 1, "f": "permanent", "who": "that_player"}]}]}
 },
 "cards": {
 "Boggart Trawler": {"back": "Boggart Bog", "trig": [{"on": "enter_self", "do": [{"do": "exile_graveyard"}]}], "play": "the graveyard that is worth most among the opponents', never its controller's own; played as a land when there is no other land in hand and fewer than five on the battlefield"},
@@ -1586,7 +1586,7 @@
 "Bilbo's Ring": {"equip": {"cost": "{4}", "kind": ["Halfling", "{1}"], "prize": 2}, "stat": [{"f": "bearer", "if": "your_turn", "kw": "hexproof unblockable"}], "trig": [{"on": "attack", "f": "bearer", "if": "attacks_alone", "do": [{"do": "draw"}, {"do": "lose_life", "n": 1, "who": "you"}]}], "value": 2.5},
 "Vexing Radgull": {"kw": "flying", "trig": [{"on": "hit_self", "do": [{"do": "if", "c": "that{rad} <= 0", "then": [{"do": "rad", "n": 2, "who": "that_player"}], "else": [{"do": "proliferate"}]}]}], "value": 2},
 "Star Compass": {"tapped": true, "mana": [{"n": 1, "c": "basics"}]},
-"Haunted One": {"lend": [{"f": "creature commander yours", "trig": [{"on": "tapped", "do": [{"do": "pump", "p": 2, "to": "each creature you kin_src"}, {"do": "grant", "name": "Gift of undying", "to": "each creature you kin_src"}]}]}], "value": 2.5},
+"Haunted One": {"lend": [{"f": "creature commander yours", "trig": [{"on": "tapped", "do": [{"do": "pump", "p": 2, "to": "each creature you kin_src"}, {"do": "grant", "name": "Gift of Haunted One", "to": "each creature you kin_src"}]}]}], "value": 2.5},
 "Hateful Eidolon": {"kw": "lifelink", "trig": [{"on": "die", "f": "creature enchanted", "do": [{"do": "draw", "n": "its_auras"}]}], "value": 2},
 "Filigree Vector": {"trig": [{"on": "enter_self", "do": [{"do": "deed", "what": "any_many", "f": "creature", "fx": [{"do": "counters", "to": "it"}]}, {"do": "deed", "what": "any_many", "f": "artifact", "fx": [{"do": "put", "kind": "charge", "to": "it"}]}]}], "act": [{"cost": "{1}", "tap": true, "sac_f": {"f": "artifact other"}, "do": [{"do": "proliferate"}]}], "value": 2.5},
 "Wondrous Crucible": {"grant_ward": ["permanent", "{2}"], "trig": [{"on": "end", "do": [{"do": "mill", "n": 2}, {"do": "deed", "what": "crucible"}]}], "value": 5},
@@ -1665,7 +1665,7 @@
 "Combat Calligrapher": {"kw": "flying", "no_attack": "Inkling", "trig": [{"on": "attack_player", "f": "creature", "if": "not that_is_you", "do": [{"do": "as", "who": "its_controller", "fx": [{"do": "attacking_token", "name": "Inkling 2/1 flying"}]}]}], "value": 3.5},
 "Rocco, Street Chef": {"trig": [{"on": "end", "do": [{"do": "deed", "what": "rocco"}]}, {"on": "cast", "f": "from:exile", "do": [{"do": "aim", "f": "creature", "own": true, "fx": [{"do": "counters", "to": "it"}]}, {"do": "token", "name": "Food"}]}, {"on": "play_land", "if": "from_exile", "do": [{"do": "aim", "f": "creature", "own": true, "fx": [{"do": "counters", "to": "it"}]}, {"do": "token", "name": "Food"}]}], "value": 3.5},
 "Sorceress's Schemes": {"flashback": "{4}{R}", "needs": "gy#instant | sorcery >= 1", "spell": [{"do": "move", "from": "graveyard", "f": "instant | sorcery", "aim": true, "to": "hand"}, {"do": "add_mana", "n": 1, "c": "R"}], "value": 2, "note": "no exiled card with flashback can be its target"},
-"Hideous Taskmaster": {"kw": "trample haste", "colors": "C", "trig": [{"on": "cast_self", "do": [{"do": "each_opp", "fx": [{"do": "control", "to": "defending creature", "may": true, "until": "eot", "untap": true, "kw": "trample haste", "fx": [{"do": "grant", "name": "Gift of annihilator 1", "to": "it"}]}]}]}, {"on": "attack_self", "do": [{"do": "sacrifice", "n": 1, "f": "permanent", "who": "that_player"}]}], "value": 4},
+"Hideous Taskmaster": {"kw": "trample haste", "colors": "C", "trig": [{"on": "cast_self", "do": [{"do": "each_opp", "fx": [{"do": "control", "to": "defending creature", "may": true, "until": "eot", "untap": true, "kw": "trample haste", "fx": [{"do": "grant", "name": "Gift of Hideous Taskmaster", "to": "it"}]}]}]}, {"on": "attack_self", "do": [{"do": "sacrifice", "n": 1, "f": "permanent", "who": "that_player"}]}], "value": 4},
 "Bronzebeak Foragers": {"trig": [{"on": "enter_self", "do": [{"do": "for_each", "who": "opps", "fx": [{"do": "may", "fx": [{"do": "remove", "how": "exile_until", "to": "nonland theirs"}]}]}]}], "act": [{"cost": "{X}{W}", "do": [{"do": "deed", "what": "digest"}]}], "value": 3, "play": "X is chosen before the card"},
 "Shay Cormac": {"trig": [{"on": "touched", "f": "creature opp", "if": "that_is_you", "do": [{"do": "put", "kind": "bounty", "to": "it"}]}, {"on": "die", "f": "creature", "if": "it.mark:bounty >= 1", "do": [{"do": "counters", "n": 2, "to": "self"}]}], "act": [{"cost": "{1}", "do": [{"do": "strip_keywords", "kw": "hexproof indestructible shroud"}, {"do": "deed", "what": "expose"}]}], "value": 2.5},
 "Solar Array": {"mana": [{"n": 1, "c": "any"}], "suns": true, "value": 2.5, "note": "an artifact spell that is countered doesn't use up its sunburst"},
@@ -1692,7 +1692,10 @@
 "Mighty Servant of Leuk-o": {"kw": "trample", "ward_discard": 1, "crew": 4, "trig": [{"on": "crewed", "once": true, "if": "#creature crewed_src >= 2 and #creature crewed_src <= 2", "do": [{"do": "grant", "name": "Gift of Mighty Servant of Leuk-o", "to": "self"}]}], "value": 3},
 "Tlincalli Hunter": {"kw": "trample", "adventure_half": ["Retrieve Prey", "{1}{G}"], "offer": {"name": "nothing", "f": "creature from:exile", "cost": "", "once": true}, "value": 3},
 "Hofri Ghostforge": {"stat": [{"f": "Spirit you", "p": 1, "t": 1, "kw": "trample haste"}], "trig": [{"on": "die", "f": "creature nontoken other you", "do": [{"do": "track", "to": "exile", "fx": [{"do": "move", "from": "graveyard", "card": "it", "whose": "players", "to": "exile"}]}, {"do": "if", "c": "moved#any >= 1", "then": [{"do": "copy_as", "of": "it", "sub": "Spirit"}, {"do": "deed", "what": "laid_back"}]}]}], "value": 4.5},
-"Elvish Guidance": {"land_mana_by": "#Elf", "equip": {"cost": "{0}", "aura": "land"}, "value": 2, "play": "always on one of its own Forests"}
+"Elvish Guidance": {"land_mana_by": "#Elf", "equip": {"cost": "{0}", "aura": "land"}, "value": 2, "play": "always on one of its own Forests"},
+"Squandered Resources": {"act": [{"sac_f": {"f": "land"}, "do": [{"do": "deed", "what": "squander"}]}], "value": 1.5, "play": "the pilot hardly ever gives its lands for this; the mana is made before a spell is cast, not while one is paid for"},
+"Lifecraft Engine": {"crew": 3, "crafts": true, "stat": [{"f": "creature tribe you other non-Vehicle | Vehicle creature you other", "p": 1, "t": 1}], "value": 3.5, "play": "the creature type is always the deck's own"},
+"Cybership": {"kw": "flying", "crew": 4, "trig": [{"on": "hit_self", "do": [{"do": "deed", "what": "convert", "n": 2, "name": "Cyberman 2/2"}]}], "value": 4.5}
 },
 "combos": [
 {"name": "Life lost is life gained is life lost", "need": ["Exquisite Blood / Bloodthirsty Conqueror", "Enduring Tenacity"], "triggered": true, "do": [], "worth": 14, "note": "played as it happens: whoever loses life first begins it, and it goes on until the opponents are out; this entry is what the pilot looks for"},

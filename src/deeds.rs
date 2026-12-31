@@ -640,6 +640,25 @@ impl Game {
                 self.refresh();
             }
             Deed::LaidBack => if let Some(id) = self.bf.iter().filter(|m| m.ctrl == me && m.card == c.it.card && m.copy).map(|m| m.id).max() { self.named.six.deeds.ghosts.push((id, c.it.card)) },
+            Deed::Squander => {
+                let d = self.def(c.it.card);
+                let mut mask = d.r.mana.iter().fold(0, |k, a| k | if a.c == "C" { 32 } else { self.makes(me, a) & 31 });
+                for (k, t) in [self.db.plains, self.db.island, self.db.swamp, self.db.mountain, self.db.forest].into_iter().enumerate() { if c.it.subs & t != 0 { mask |= 1 << k } }
+                let of: Vec<usize> = (0..6).filter(|k| mask >> k & 1 == 1).collect();
+                if of.is_empty() { return }
+                const NAMES: [&str; 6] = ["White", "Blue", "Black", "Red", "Green", "Colorless"];
+                let k = self.ask_each(me, "Add which mana?", about, of.len(), |_, k| Pick::Text(NAMES[of[k]].into()), |g, k| g.add_mana(me, 1, ['W', 'U', 'B', 'R', 'G', 'C'][of[k]], false, false));
+                self.add_mana(me, 1, ['W', 'U', 'B', 'R', 'G', 'C'][of[k]], false, false);
+            }
+            Deed::Convert => {
+                let (q, n) = (c.that, self.num(n, c));
+                for _ in 0..n {
+                    let Some(card) = self.pop_top(q) else { break };
+                    say!(self, "    a card of {}'s library enters face down", self.name(q));
+                    self.face_down = Some(card);
+                    self.enter(self.db.index[name], q, me, 0, false, false, None);
+                }
+            }
             Deed::Mayhem => for q in self.opps(me) {
                 if self.over { return }
                 let (from, that) = (c.src, c.that);
@@ -701,6 +720,8 @@ impl Game {
             Deed::Origins => "it returns transformed".into(),
             Deed::RevealDraw => "draw a card, +X/+X and lose X life".into(),
             Deed::LaidBack => "the exiled card goes to the graveyard".into(),
+            Deed::Squander => "one mana of a type it could make".into(),
+            Deed::Convert => format!("the top cards of their library become {name}"),
             Deed::Mayhem => "a tempting offer".into(),
             Deed::Expose => "their permanents have no ward and no protection".into(),
         }

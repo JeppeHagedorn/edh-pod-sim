@@ -1711,6 +1711,10 @@ pub enum Deed {
     RevealDraw,
     /// when "it", a token, leaves, the card in exile that it copies goes to its owner's graveyard
     LaidBack,
+    /// one mana of a type that "it", a land just sacrificed, could make
+    Squander,
+    /// the top n cards of "that player"'s library enter face down under your control, as `name`
+    Convert,
     /// each opponent may do `fx` as well: then you do it once more
     Mayhem,
     /// what your opponents control can be aimed at this turn by whatever you have: no ward, no protection
@@ -5638,6 +5642,8 @@ pub struct Rules {
     pub flash_own: Option<Cost>,
     /// whenever the opponent chosen for it loses, its controller wins
     pub nemesis: bool,
+    /// its controller's Vehicle creatures are of the deck's creature type as well
+    pub crafts: bool,
     /// matching lands are Islands and nothing else
     pub soaks: Option<Filter>,
     /// matching creatures lose all abilities and have this base power and toughness
@@ -6409,7 +6415,7 @@ fn named_by(c: &Card, words: &str) -> bool {
 // --- named6
 /// Some rule of it is in src/named6.rs and has to be looked for.
 fn six(r: &Rules) -> bool {
-    r.ward_by.is_some() || r.explores_twice || r.connives_more || r.devout || r.loyal_more > 0 || r.suns || r.forsaken > 0 || r.soaks_all || r.keeps_wounds || r.warps_back || r.land_mana_by.is_some() || r.flash_own.is_some() || r.nemesis || r.loyal_new || r.rad_heals || r.ramses || r.trig.iter().any(|t| t.on == Ev::Crewed)
+    r.ward_by.is_some() || r.explores_twice || r.connives_more || r.devout || r.loyal_more > 0 || r.suns || r.forsaken > 0 || r.soaks_all || r.keeps_wounds || r.warps_back || r.land_mana_by.is_some() || r.flash_own.is_some() || r.nemesis || r.crafts || r.loyal_new || r.rad_heals || r.ramses || r.trig.iter().any(|t| t.on == Ev::Crewed)
         || r.dyes_for.is_some() || r.walker_bane || r.votes_more || r.pool_fades || r.soaks.is_some() || r.fades.is_some() || r.quiet_deaths || r.splits_draws || r.no_wane.is_some() || r.lives_on.is_some() || r.throne || r.lend_cycle.is_some() || r.lend_miracle.is_some()
         || r.damps || r.damps_spells || r.needles.is_some() || r.bridge.is_some()
         || every(r).into_iter().any(|f| matches!(f, Fx::CastFrom { pay, .. } if pay == "mana") || matches!(f, Fx::Deed { .. } | Fx::AirbendIt | Fx::Partition | Fx::Jail { .. } | Fx::Tether { .. } | Fx::Seal6 { .. } | Fx::Upkeeps { .. } | Fx::WonderAt | Fx::WonderX { .. }))

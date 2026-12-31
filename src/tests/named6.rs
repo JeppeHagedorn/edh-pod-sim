@@ -1740,3 +1740,42 @@ fn mayhem_waits_for_a_spell() {
     cast(&mut t, 0, "Lightning Bolt", 0);
     assert!(in_gy(&t, 0, "Tempt with Mayhem") == 0 || said(&t, "copies") || said(&t, "copy"), "{}", log(&t));
 }
+#[test]
+fn resources_are_squandered() {
+    let mut t = table(&["Squandered Resources", "Ancient Tomb"]);
+    main1(&mut t, 0);
+    let s = on(&mut t, 0, "Squandered Resources");
+    assert!(!usable(&mut t, s, 0), "no land");
+    for (n, k) in [("Forest", 4), ("Ancient Tomb", 5)] {
+        let l = on(&mut t, 0, n);
+        let i = at(&t, l);
+        t.0.bf[i].tapped = true;
+        t.0.act(0, Action::Ability(s, 0, l as i32));
+        assert!(t.0.pl[0].pool[k] == 1 && t.0.idx(l).is_none(), "{:?} {}", t.0.pl[0].pool, log(&t));
+        t.0.pl[0].pool = [0; 6];
+    }
+}
+#[test]
+fn an_engine_makes_vehicles_kin() {
+    let mut t = table(&["Lifecraft Engine", "Golden Argosy", "Universal Automaton"]);
+    let e = on(&mut t, 0, "Lifecraft Engine");
+    let (a, u) = (on(&mut t, 0, "Golden Argosy"), on(&mut t, 0, "Universal Automaton"));
+    assert_eq!(pt(&t, u), (2, 2), "a changeling is of every type");
+    for x in [e, a] { let i = at(&t, x); t.0.bf[i].crewed = true }
+    t.0.refresh();
+    assert_eq!((pt(&t, a), pt(&t, e)), ((4, 7), (4, 4)));
+}
+#[test]
+fn a_cybership_takes_two_cards() {
+    let mut t = table(&["Cybership"]);
+    let s = on(&mut t, 0, "Cybership");
+    let i = at(&t, s);
+    t.0.bf[i].crewed = true;
+    t.0.refresh();
+    stock(&mut t, 1, &["Serra Angel", "Forest", "Island"]);
+    strike(&mut t, 0, &[(s, 1)]);
+    let of: Vec<(u32, u8, i32)> = t.0.bf.iter().filter(|m| m.ctrl == 0 && m.id != s).map(|m| (m.id, m.owner, m.p)).collect();
+    assert_eq!((of.len(), of[0].1, of[0].2, t.0.pl[1].library.len()), (2, 1, 2, 1), "{}", log(&t));
+    for x in &of { kill(&mut t, x.0) }
+    assert_eq!((in_gy(&t, 1, "Serra Angel"), in_gy(&t, 1, "Forest")), (1, 1), "their owner's cards again");
+}

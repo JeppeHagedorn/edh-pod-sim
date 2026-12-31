@@ -69,7 +69,7 @@ fn no_target_is_narrower_than_the_card() {
     let facts = read("data/oracle.json".as_ref());
     let mut n = 0;
     for f in std::fs::read_dir("data/cards").unwrap() {
-        for (name, e) in read(&f.unwrap().path())["cards"].as_object().unwrap() { n += check(name, facts[name]["text"].as_str().unwrap_or("").split(" // ").next().unwrap(), e) }
+        for (name, e) in read(&f.unwrap().path())["cards"].as_object().unwrap() { let text = facts[name]["text"].as_str().unwrap_or(""); /* (the entry of a split card has both halves) */ n += check(name, if e["split"] == true { text } else { text.split(" // ").next().unwrap() }, e) }
     }
     assert!(n > 300, "{n}");
     // (converted cards that only tests know)

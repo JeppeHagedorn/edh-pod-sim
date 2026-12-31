@@ -2706,6 +2706,13 @@
   "type": "Instant",
   "text": "Turn target creature face down. It's a 2/2 Cyberman artifact creature."
  },
+ "Cybership": {
+  "cost": "{6}",
+  "type": "Artifact — Vehicle",
+  "power": "8",
+  "toughness": "8",
+  "text": "Flying\nWhenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control. They're 2/2 Cyberman artifact creatures.\nCrew 4"
+ },
  "Cyclops of Eternal Fury": {
   "cost": "{4}{R}{R}",
   "type": "Enchantment Creature — Cyclops",
@@ -6959,6 +6966,13 @@
   "cost": "{1}{G}",
   "type": "Sorcery",
   "text": "Return up to three target land cards from your graveyard to your hand.\nDredge 3 (If you would draw a card, you may mill three cards instead. If you do, return this card from your graveyard to your hand.)"
+ },
+ "Lifecraft Engine": {
+  "cost": "{3}",
+  "type": "Artifact — Vehicle",
+  "power": "4",
+  "toughness": "4",
+  "text": "As this Vehicle enters, choose a creature type.\nVehicle creatures you control are the chosen creature type in addition to their other types.\nEach creature you control of the chosen type other than this Vehicle gets +1/+1.\nCrew 3"
  },
  "Light of Promise": {
   "cost": "{2}{W}",
@@ -11363,6 +11377,11 @@
   "cost": "{1}",
   "type": "Artifact",
   "text": "{T}, Tap an untapped creature you control: Add one mana of any color."
+ },
+ "Squandered Resources": {
+  "cost": "{B}{G}",
+  "type": "Enchantment",
+  "text": "Sacrifice a land: Add one mana of any type the sacrificed land could produce."
  },
  "Squirrel Nest": {
   "cost": "{1}{G}{G}",

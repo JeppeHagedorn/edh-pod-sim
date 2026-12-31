@@ -160,6 +160,8 @@ impl Game {
         }
         // creatures of the chosen type
         for p in 0..self.pl.len() as u8 {
+            // --- named6 (Lifecraft Engine)
+            if self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.crafts) { let (t, v) = (self.deck(p).tribe, self.db.sub_bit("Vehicle")); for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.types & CREATURE != 0 && m.subs & v != 0) { m.subs |= t } }
             if !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.kindles) { continue }
             let t = self.deck(p).tribe;
             for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.types & CREATURE != 0) { m.subs |= t }
