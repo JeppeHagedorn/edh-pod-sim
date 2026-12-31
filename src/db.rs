@@ -1711,6 +1711,8 @@ pub enum Deed {
     RevealDraw,
     /// when "it", a token, leaves, the card in exile that it copies goes to its owner's graveyard
     LaidBack,
+    /// each opponent may do `fx` as well: then you do it once more
+    Mayhem,
     /// what your opponents control can be aimed at this turn by whatever you have: no ward, no protection
     Expose,
 }

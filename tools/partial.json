@@ -1,13 +1,11 @@
 {
  "no": {
-  "Aang, the Last Airbender": "played for the airbend",
   "Ambush Commander": "played for the Forests that become Elves",
   "Avatar Kyoshi, Earthbender": "played for earthbend 8",
   "Baeloth Barrityl, Entertainer": "played for the goad",
   "Barrenton Medic": "the two abilities need each other",
   "Behind the Scenes": "played for skulk",
   "Breath of Dreams": "only its price is left",
-  "Burakos, Party Leader": "X is counted from the missing types",
   "Captain America, First Avenger": "played for the throw",
   "Carrion Grub": "played for its size",
   "Champion of Stray Souls": "played for the first ability",
@@ -51,7 +49,6 @@
   "Meatsqueak, Hoard Lord": "played for what the Foods give",
   "Nurturing Presence": "played for the ability it gives",
   "Oracle of the Alpha": "played for the cards it brings",
-  "Palace Jailer": "played for the exile",
   "Paladin of Atonement": "it grows by the missing line",
   "Perrie, the Pulverizer": "played for the attack",
   "Phantom Blade": "played for the creature it destroys",
@@ -62,8 +59,6 @@
   "Soothsaying": "played for looking at the library",
   "Spinnerette, Arachnobat": "the Attractions come from the missing line",
   "Spreading Seas": "played for what the land becomes",
-  "Tannuk, Steadfast Second": "played for the warp he gives",
-  "The Tarrasque": "played for the fight and the ward",
   "Tide Shaper": "played for the Island",
   "Vexing Shusher": "played for the missing ability",
   "Way of the Mentor": "the planeswalker comes from the missing line",
@@ -71,17 +66,13 @@
   "Way of the Paradox": "played for Jace",
   "Within Range": "played for the attack",
   "Xenosquirrels": "played for changing the dice",
-  "Xolatoyac, the Smiling Flood": "without the first line there is little to untap",
   "Zombie Trailblazer": "the two abilities need each other"
  },
  "yes": {
  },
  "lead": {
-  "Alela, Artful Provocateur": "the Faeries are there, only one power smaller",
   "Commander Mustard": "the missing ability is one more use for mana",
-  "Doctor Octopus, Master Planner": "a hand of eight instead of seven",
   "Gandalf, White Rider": "as a commander it goes to the command zone instead of the graveyard or the library",
-  "Raubahn, Bull of Ala Mhigo": "a part of its own protection is missing, not what it does",
   "The Fire Nation Drill": "an ability against hexproof, hardly ever needed",
   "Thrun, Breaker of Silence": "a part of its own protection is missing, not what it does"
  },

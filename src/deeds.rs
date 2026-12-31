@@ -640,6 +640,14 @@ impl Game {
                 self.refresh();
             }
             Deed::LaidBack => if let Some(id) = self.bf.iter().filter(|m| m.ctrl == me && m.card == c.it.card && m.copy).map(|m| m.id).max() { self.named.six.deeds.ghosts.push((id, c.it.card)) },
+            Deed::Mayhem => for q in self.opps(me) {
+                if self.over { return }
+                let (from, that) = (c.src, c.that);
+                let go = |g: &mut Game, k: usize| if k == 0 { for p in [q, me] { let mut x = Ctx { that, ..g.ctx(p, from) }; g.run(then, &mut x) } };
+                let k = self.ask_each(q, "Accept the tempting offer?", about, 2, |_, k| yes_no(k), go);
+                say!(self, "    {} {}", self.name(q), if k == 0 { "accepts" } else { "declines" });
+                go(self, k);
+            },
             Deed::Expose => for q in self.opps(me) { self.named.six.deeds.open |= 1 << q },
             Deed::Stalk => self.named.six.deeds.stalked |= 1 << (c.that & 7),
             Deed::Stalked => { let n = self.num(&Num::LifeGained, c); for q in self.opps(me) { if self.named.six.deeds.stalked >> (q & 7) & 1 == 1 { self.lose_life(q, n) } } }
@@ -693,6 +701,7 @@ impl Game {
             Deed::Origins => "it returns transformed".into(),
             Deed::RevealDraw => "draw a card, +X/+X and lose X life".into(),
             Deed::LaidBack => "the exiled card goes to the graveyard".into(),
+            Deed::Mayhem => "a tempting offer".into(),
             Deed::Expose => "their permanents have no ward and no protection".into(),
         }
     }

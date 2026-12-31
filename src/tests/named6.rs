@@ -1730,3 +1730,13 @@ fn elvish_guidance_counts_elves() {
     t.0.refresh();
     assert!(c(&t, "{G}{G}{G}") && !c(&t, "{4}"));
 }
+#[test]
+fn mayhem_waits_for_a_spell() {
+    let mut t = table(&["Tempt with Mayhem"]);
+    main1(&mut t, 0);
+    lands(&mut t, 0, "Mountain", 3);
+    hold(&mut t, 0, "Tempt with Mayhem");
+    for q in 1..4 { on(&mut t, q, "Grizzly Bears"); }
+    cast(&mut t, 0, "Lightning Bolt", 0);
+    assert!(in_gy(&t, 0, "Tempt with Mayhem") == 0 || said(&t, "copies") || said(&t, "copy"), "{}", log(&t));
+}
