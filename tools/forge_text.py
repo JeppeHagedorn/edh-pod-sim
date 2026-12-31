@@ -48,7 +48,7 @@ def flat(x):
     """The strings and numbers of an entry that are rules; the engine's own hints aside."""
     if isinstance(x, dict):
         for k, v in x.items():
-            if k in ("value", "note", "play", "helps", "harm", "own", "plain", "colors", "cost"): continue
+            if k in ("value", "note", "play", "prize", "helps", "harm", "own", "plain", "colors", "cost"): continue
             yield k; yield from flat(v)
     elif isinstance(x, list):
         for v in x: yield from flat(v)

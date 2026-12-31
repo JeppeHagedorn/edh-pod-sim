@@ -3152,6 +3152,13 @@
    "type": "Instant",
    "text": "Until end of turn, target creature you control becomes a blue Dragon Illusion with base power and toughness 4/4, loses all abilities, and gains flying."
   },
+  "Chromium, the Mutable": {
+   "cost": "{4}{W}{U}{B}",
+   "type": "Legendary Creature — Elder Dragon",
+   "power": "7",
+   "toughness": "7",
+   "text": "Flash\nThis spell can't be countered.\nFlying\nDiscard a card: Until end of turn, Chromium, the Mutable becomes a Human with base power and toughness 1/1, loses all abilities, and gains hexproof. It can't be blocked this turn."
+  },
   "Dragon Appeasement": {
    "cost": "{3}{B}{R}{G}",
    "type": "Enchantment",
@@ -3335,6 +3342,13 @@
    "power": "4",
    "toughness": "4",
    "text": "Flying\nOther Dragons you control get +1/+1.\nStorm (When you cast this spell, copy it for each spell cast before it this turn. Copies become tokens.)"
+  },
+  "Guardian of the Guildpact": {
+   "cost": "{3}{W}",
+   "type": "Creature — Spirit",
+   "power": "2",
+   "toughness": "3",
+   "text": "Protection from monocolored"
   }
  },
  "tokens": {
@@ -5164,7 +5178,8 @@
      "do": [
       {
        "do": "flip_over",
-       "name": "Nissa, Sage Animist"
+       "name": "Nissa, Sage Animist",
+       "owners": true
       }
      ]
     }
@@ -11601,7 +11616,8 @@
     }
    ],
    "equip": {
-    "cost": "{3}"
+    "cost": "{3}",
+    "prize": 3.0
    }
   },
   "Rielle, the Everwise": {
@@ -15358,6 +15374,31 @@
    ],
    "trick": true
   },
+  "Chromium, the Mutable": {
+   "kw": "uncounterable",
+   "act": [
+    {
+     "discard": 1,
+     "do": [
+      {
+       "do": "shape",
+       "strip": true,
+       "pt": [
+        1,
+        1
+       ],
+       "sub": "Human",
+       "sole": true,
+       "kw": "hexproof"
+      },
+      {
+       "do": "pump",
+       "kw": "unblockable"
+      }
+     ]
+    }
+   ]
+  },
   "Dragon Appeasement": {
    "trig": [
     {
@@ -15986,6 +16027,9 @@
      "t": 1
     }
    ]
+  },
+  "Guardian of the Guildpact": {
+   "prot_from": "mono"
   }
  },
  "deck": {
@@ -16546,6 +16590,7 @@
    "Turn to Frog": 1,
    "Abigale, Eloquent First-Year": 1,
    "Dance of the Skywise": 1,
+   "Chromium, the Mutable": 1,
    "Dragon Appeasement": 1,
    "Lidless Gaze": 1,
    "Ajani's Response": 1,
@@ -16579,7 +16624,8 @@
    "Decadent Dragon": 1,
    "Mysterious Pathlighter": 1,
    "Blackblade Reforged": 1,
-   "Stormscale Scion": 1
+   "Stormscale Scion": 1,
+   "Guardian of the Guildpact": 1
   }
  }
 }

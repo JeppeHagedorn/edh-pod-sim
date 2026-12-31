@@ -93,7 +93,7 @@ impl Game {
         let life = self.pl[p as usize].life;
         // (most of the time it isn't even close)
         if life > 60 || self.is_human(p) || self.seated == Some(p) || self.shielded(p) { return false }
-        life <= self.toll(p, cost, spell, skip) && !(self.any.gifts && self.unlosing(p))
+        life <= self.toll(p, cost, spell, skip) && !self.cant_be_out(p)
     }
     /// A creature that is tapped to help cast this spell, not for mana.
     pub(super) fn convokes(&self, i: usize, spell: Option<&View>) -> bool {
@@ -564,7 +564,7 @@ impl Game {
         let mut g = None;
         for q in self.opps(p) {
             let life = self.pl[q as usize].life;
-            if q == self.active || life > 24 || self.shielded(q) || self.any.gifts && self.unlosing(q) { continue }
+            if q == self.active || life > 24 || self.shielded(q) || self.cant_be_out(q) { continue }
             let n: i32 = (0..self.bf.len()).filter(|&i| mine(&&self.bf[i])).map(|i| {
                 let c = self.ctx(p, self.view(i));
                 self.def(self.bf[i].card).r.trig.iter().filter(|t| matches!(t.on, Ev::AnyUpkeep | Ev::Draw)).flat_map(|t| &t.fx).map(|f| match f {

@@ -1419,6 +1419,17 @@ fn a_dragon_for_a_turn() {
     t.my_end();
     assert_eq!((t.pt(a), t.at(a).kw & FLYING != 0, t.at(a).blank), ((1, 1), false, false));
 }
+/// It loses all abilities and has what the same effect gives: hexproof (which is lent in another way) and no way to block it.
+#[test]
+fn chromium_as_a_human() {
+    let mut t = B::new();
+    let a = t.put(0, "Chromium, the Mutable");
+    t.put(0, "Lightning Greaves");
+    t.hand("Forest");
+    t.act(a, 0, 0);
+    let kw = t.at(a).kw;
+    assert_eq!((t.pt(a), kw & FLYING != 0, kw & HEXPROOF != 0, kw & UNBLOCKABLE != 0), ((1, 1), false, true, true));
+}
 /// Skipped, and only by its controller.
 #[test]
 fn no_draw_step() {
@@ -1555,4 +1566,15 @@ fn a_creature_is_a_spell() {
     t.0.active = 1;
     t.0.begin_turn();
     assert_eq!(t.0.sky(), 1);
+}
+/// Protection from multicoloured (a filter that looks the card up) against an Aura of which only colours and types are asked: no crash, and it is told right.
+#[test]
+fn protected_from_what_looks_the_card_up() {
+    let mut t = B::new();
+    let (g, b) = (t.put(1, "Guardian of the Guildpact"), t.put(1, "Grizzly Bears"));
+    for (i, colors, hit) in [(g, 1u8, true), (g, 3, false), (b, 1, false)] {
+        let i = t.0.idx(i).unwrap();
+        let hits = t.0.def(t.0.bf[i].card).r.prot_from.iter().any(|f| t.0.kind_of_source(i, f, colors, ENCHANTMENT));
+        assert_eq!(hits, hit);
+    }
 }

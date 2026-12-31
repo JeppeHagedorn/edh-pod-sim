@@ -11,25 +11,26 @@ pub(super) const RIGHT: i32 = 2;
 
 /// What a permanent has beyond the turn (`Fx::Lasts`): who gave it, how it ends, the turn it was made in, its source (0: none).
 #[derive(Clone, Copy)]
-pub(crate) struct Lent { pub id: u32, pub kw: u64, pub p: i32, pub t: i32, pub by: u8, pub till: Till, pub made: u32, pub src: u32 }
+pub(crate) struct Lent { pub id: u32, pub kw: u64, pub p: i32, pub t: i32, pub by: u8, pub till: Till, pub made: u32, pub src: u32, pub at: Moment }
 fn kw_words(kw: u64) -> String { (0..64).filter(|k| kw >> k & 1 == 1).map(|k| crate::db::keyword_name(1 << k)).collect::<Vec<_>>().join(", ") }
 
 impl Game {
     // ---- what `refresh` does last
     pub(super) fn refresh_names2(&mut self) {
         for k in 0..self.named.lent.len() {
-            let Lent { id, kw, p, t, by, till, src, .. } = self.named.lent[k];
+            let Lent { id, kw, p, t, by, till, src, at, .. } = self.named.lent[k];
             // (as long as its controller controls what says so)
             if till == Till::Ever && src != 0 && self.idx(src).is_none_or(|i| self.bf[i].ctrl != by) { self.named.lent[k].id = 0; continue }
-            if let Some(i) = self.idx(id) { self.bf[i].kw |= kw; if self.bf[i].types & CREATURE != 0 { self.bf[i].p += p; self.bf[i].t += t } }
+            if let Some(i) = self.idx(id) { let kw = if self.cuts.iter().any(|c| c.0 == i && at < c.1) { 0 } else { kw }; self.bf[i].kw |= kw; if self.bf[i].types & CREATURE != 0 { self.bf[i].p += p; self.bf[i].t += t } }
         }
         self.named.drab = false;
+        for i in 0..self.bf.len() { if self.bf[i].tbase.is_none() { self.bf[i].tbase_at = (0, 0) } else if self.bf[i].tbase_at == (0, 0) { self.bf[i].tbase_at = self.moment() } }
         for k in 0..self.bf.len() {
             if self.bf[k].blank { continue }
             let (r, p, id) = (&self.def(self.bf[k].card).r, self.bf[k].ctrl, self.bf[k].id);
             if r.lattice { self.named.drab = true; self.named.lattice_dyes() }
             if let Some((f, n)) = &r.base_tough {
-                for i in 0..self.bf.len() { if self.bf[i].types & CREATURE != 0 && self.fits_at(f, i, p, id) { let m = &mut self.bf[i]; m.t += n - m.base[1]; m.base[1] = *n } }
+                for i in 0..self.bf.len() { if self.bf[i].types & CREATURE != 0 && self.fits_at(f, i, p, id) && self.based_since(i) < self.since(id) { let m = &mut self.bf[i]; m.t += n - m.base[1]; m.base[1] = *n } }
             }
             // (its life total: worked out again whenever the board is, and that is after every loss of life that matters to it)
             if r.typed { let all = [self.db.plains, self.db.island, self.db.swamp, self.db.mountain, self.db.forest]; let m = &mut self.bf[k]; if m.chosen != 0 { m.subs |= all[m.chosen.trailing_zeros().min(4) as usize] } }
@@ -41,6 +42,13 @@ impl Game {
             let (r, p, id) = (&self.def(self.bf[k].card).r, self.bf[k].ctrl, self.bf[k].id);
             if let Some((f, kw)) = &r.denies { for i in 0..self.bf.len() { if self.fits_at(f, i, p, id) { self.bf[i].kw &= !kw.0 } } }
         }
+    }
+    /// Since when the permanent at i has the base power and toughness that it has now (0: they are printed).
+    fn based_since(&self, i: usize) -> Moment {
+        let m = &self.bf[i];
+        let worn = self.bf.iter().filter(|a| a.attached == m.id && self.def(a.card).r.equip.as_ref().is_some_and(|e| e.base.is_some())).map(|a| a.hung.1);
+        let all = self.bf.iter().filter(|o| !o.blank).filter(|o| self.def(o.card).r.stat.iter().any(|s| s.f.as_ref().is_some_and(|f| (s.base.is_some() || s.base_mv) && self.fits_at(f, i, o.ctrl, o.id)))).map(|o| self.since(o.id));
+        worn.chain(all).chain(m.shapes.iter().filter(|s| s.pt.is_some()).map(|s| s.at)).chain([m.tbase_at]).max().unwrap_or((0, 0))
     }
     /// A turn of p's begins: what lasted until then is over.
     pub(super) fn names2_turn(&mut self, p: u8) {
@@ -154,10 +162,11 @@ impl Game {
         match fx {
             Fx::Lasts { kw, p, t, to, until } => {
                 let (p, t) = (self.num(p, c), self.num(t, c));
+                let at = self.moment();
                 for id in self.sel_perms(None, to, c) {
                     let Some(i) = self.idx(id) else { continue };
                     say!(self, "    {} {} for a while", self.def(self.bf[i].card).name, if kw.0 == 0 { format!("gets {p:+}/{t:+}") } else { format!("has {}", kw_words(kw.0)) });
-                    self.named.lent.push(Lent { id, kw: kw.0, p, t, by: me, till: *until, made: self.turn, src: c.src.id });
+                    self.named.lent.push(Lent { id, kw: kw.0, p, t, by: me, till: *until, made: self.turn, src: c.src.id, at });
                 }
             }
             Fx::Cellar => { say!(self, "    {} may cast spells from the graveyard this turn", self.name(me)); self.named.cellar.push(me) }
@@ -264,7 +273,8 @@ impl Game {
         if !self.call_out(me, card) { return }
         say!(self, "    {} comes for a turn", self.def(card).name);
         let id = self.enter(card, me, me, 0, false, true, None);
-        self.named.lent.push(Lent { id, kw: HASTE, p: 0, t: 0, by: me, till: Till::Ever, made: self.turn, src: 0 });
+        let at = self.moment();
+        self.named.lent.push(Lent { id, kw: HASTE, p: 0, t: 0, by: me, till: Till::Ever, made: self.turn, src: 0, at });
         self.named.called.push(id);
     }
     /// The next end step has begun: whoever was called goes home.

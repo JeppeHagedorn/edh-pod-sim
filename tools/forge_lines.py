@@ -3,7 +3,7 @@ See tools/from_forge.py; what an ability does is in tools/forge_effects.py."""
 import re
 
 from from_forge import P, Num, Refuse, Ctx, KEYWORDS, TYPES, PLAIN, payable, braces, hues, join, COLORS
-from forge_worth import worth
+from forge_worth import prize, worth
 
 BASICS = dict(Plains="W", Island="U", Swamp="B", Mountain="R", Forest="G")
 # keywords that only matter while a deck is built, or that the engine doesn't miss
@@ -114,6 +114,7 @@ class Lines:
         if self.charge and self.is_("Planeswalker"): raise Refuse("counters on a planeswalker")
         if self.play: e["play"] = "; ".join(self.play)
         if not token and "value" not in e and (v := worth(e, self.types)) is not None: e["value"] = v
+        if not token and (v := prize(e)) is not None: e["equip"]["prize"] = v
         order = ["type", "note", "kw", "tapped", "tapped_unless", "pay_untapped", "counters", "charges", "needs", "spell", "trig", "act", "mana", "stat", "equip"]
         return {k: e[k] for k in sorted(e, key=lambda k: (order.index(k) if k in order else 20 if k != "play" else 99, k))}
     def for_whom(self):

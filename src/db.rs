@@ -2432,7 +2432,7 @@ pub enum Fx {
     /// `fx`, and whether that moved any card or permanent, and how many (`Cond::Did`, `Num::Done`)
     Watch { fx: Vec<Fx> },
     /// the source is exiled and returns as its other face, under your control
-    FlipOver { name: String },
+    FlipOver { name: String, #[serde(default)] owners: bool },
     /// may cast a matching card from there ("graveyard": exiled afterwards; "command": the commander) without paying its mana cost
     CastFreely { f: Filter, from: String, #[serde(default)] mv: Option<Num> },
     /// (ability in hand) exile it face down; it may be cast for its `foretell` cost on a later turn
@@ -3982,6 +3982,10 @@ pub struct Equip {
     /// it can enchant any permanent
     #[serde(default)]
     pub any: bool,
+    // --- names3
+    /// what wearing it is worth to the pilot, where it isn't plain from power, toughness and keywords (`Game::worn_prizes`)
+    #[serde(default)]
+    pub prize: f32,
     // --- magar
     /// what it is attached to can't be blocked as long as its power is this or less
     #[serde(default)]
@@ -5470,6 +5474,8 @@ pub struct Any {
     pub named: bool,
     /// there are world enchantments
     pub worlds: bool,
+    /// some Equipment has a `prize`
+    pub prized: bool,
     pub wakes: bool,
     pub puts: bool,
     /// cards played from the graveyard or the library, dredge, Auras that bring creatures back and the like
@@ -5579,6 +5585,7 @@ impl std::ops::BitOrAssign for Any {
         // --- named
         self.named |= o.named;
         self.worlds |= o.worlds;
+        self.prized |= o.prized;
         self.wakes |= o.wakes;
         self.puts |= o.puts;
         self.leaders |= o.leaders;
@@ -5643,7 +5650,7 @@ impl Any {
             // --- events
             events: eventful(c), blows: c.r.trig.iter().any(|t| matches!(t.on, Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll)), states: c.r.trig.iter().any(|t| t.on == Ev::State),
             // --- named
-            named: named(c), worlds: c.world, wakes: c.r.trig.iter().any(|t| t.on == Ev::Woke), puts: c.r.trig.iter().any(|t| t.on == Ev::Puts),
+            named: named(c), prized: c.r.equip.as_ref().is_some_and(|q| q.prize > 0.0), worlds: c.world, wakes: c.r.trig.iter().any(|t| t.on == Ev::Woke), puts: c.r.trig.iter().any(|t| t.on == Ev::Puts),
             // --- lasting
             lasting: every(&c.r).into_iter().any(|f| matches!(f, Fx::Rule { .. } | Fx::Brand { .. } | Fx::Grant { .. } | Fx::Emblem { .. } | Fx::Prepare { .. } | Fx::CastCopy { .. } | Fx::CopyAs { .. } | Fx::Encode { .. })) || c.r.prepared,
             // --- permits
@@ -5811,6 +5818,8 @@ fn basic(ty: &str) -> bool { ty.starts_with("Basic ") && ty.split(' ').any(|w| w
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
 fn text_keywords(text: &str) -> u64 {
     let mut out = 0;
+    // (what the other face says isn't true of this one: Terra flew because Esper Terra does)
+    let text = text.split(" // ").next().unwrap();
     for line in text.lines() {
         let line = line.split(" (").next().unwrap().trim();
         let ks: Vec<_> = line.split(", ").map(|w| keyword(&w.to_lowercase().replace(' ', "_"))).collect();
@@ -6403,7 +6412,7 @@ fn inner(fx: &Fx) -> Vec<&Vec<Fx>> {
 /// The other faces of a card that its permanent turns into or returns as.
 fn faces<'a>(fxs: Vec<&'a Vec<Fx>>, out: &mut Vec<&'a str>) {
     for fx in fxs.into_iter().flatten() {
-        if let Fx::TurnInto { name, to: Sel::Src } | Fx::FlipOver { name } | Fx::Reborn { name } | Fx::BackAs { name, .. } = fx { out.push(name) }
+        if let Fx::TurnInto { name, to: Sel::Src } | Fx::FlipOver { name, .. } | Fx::Reborn { name } | Fx::BackAs { name, .. } = fx { out.push(name) }
         faces(inner(fx), out);
     }
 }
@@ -6418,7 +6427,7 @@ fn check_names(has: &dyn Fn(&str) -> bool, card: &str, fxs: Vec<&Vec<Fx>>) -> Re
             Fx::Swarm { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Rebound { role: Some(name), .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             Fx::Amass { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
-            Fx::FlipOver { name } | Fx::BackAs { name, .. } if !has(name) => return Err(format!("{card}: no '{name}'")),
+            Fx::FlipOver { name, .. } | Fx::BackAs { name, .. } if !has(name) => return Err(format!("{card}: no '{name}'")),
             // --- moves and tally (what is inside others: `inner`)
             Fx::Dress { name, .. } | Fx::TurnToken { name } | Fx::Incubate { name, .. } if !has(name) => return Err(format!("{card}: no token '{name}'")),
             // --- lasting

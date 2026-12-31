@@ -126,9 +126,9 @@ impl Game {
             .filter(move |(f, _)| self.idx(m.id).is_some_and(|i| self.fits_at(f, i, a.ctrl, a.id))).map(|(_, q)| q))
     }
     /// Does a source of these colours and types, about which no more is known, fit what permanent i is protected from?
-    pub(super) fn kind_of_source(&self, i: usize, f: &Filter, colors: u8, types: u8) -> bool {
-        // (what asks for more, a creature type or a size, isn't told by these)
-        let v = View { id: 0, card: NO_CARD, colors: colors & 31, types, subs: 0, kw: 0, mv: 1000, counters: 0, charge: 0, token: false, legendary: false, commander: false, ..self.view(i) };
+    pub(crate) fn kind_of_source(&self, i: usize, f: &Filter, colors: u8, types: u8) -> bool {
+        // (what asks for more, a creature type or a size, isn't told by these; a filter may look the card up, so it is a plain one)
+        let v = View { id: 0, card: self.db.treasure, colors: colors & 31, types, subs: 0, kw: 0, mv: 1000, counters: 0, charge: 0, token: false, legendary: false, commander: false, ..self.view(i) };
         types != 0 && self.fits(f, &v, self.bf[i].ctrl, self.bf[i].id)
     }
     /// Hexproof from sources of these colours or types.
