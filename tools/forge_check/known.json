@@ -529,5 +529,10 @@
  "Turn": {"entry": "bf1ec844", "cast": "limit: the halves are paid as modes; an overloaded spell needs a creature here", "cast@bare": "limit: the halves are paid as modes; an overloaded spell needs a creature here"},
  "Dragonshift": {"entry": "c2fcdb35", "cast@bare": "limit: the halves are paid as modes; an overloaded spell needs a creature here"},
  "Nahiri, Storm of Stone": {"entry": "414888f8", "use": "limit: a loyalty X is chosen up to what is there", "twice": "limit: a loyalty X is chosen up to what is there"},
- "Rustler Rampage": {"entry": "208804fc", "cast@bare": "limit: a spree mode without a creature is paid for all the same"}
+ "Rustler Rampage": {"entry": "208804fc", "cast@bare": "limit: a spree mode without a creature is paid for all the same"},
+ "Pyromatics": {"entry": "73cc14b8", "cast": "chance: a rare one of many results, and targets are chosen as the spell resolves"},
+ "Vacuumelt": {"entry": "f011b2f7", "cast": "chance: a rare one of many results, and targets are chosen as the spell resolves"},
+ "Venerated Stormsinger": {"entry": "87ae54be", "attack": "limit: a token that enters attacking attacks the same player as its maker"},
+ "Corpses of the Lost": {"entry": "14c3e212", "cast": "limit: what the position has laid into the graveyard counts in Forge as put there this turn", "attack": "limit: what the position has laid into the graveyard counts in Forge as put there this turn", "ally": "limit: what the position has laid into the graveyard counts in Forge as put there this turn", "sorcery": "limit: what the position has laid into the graveyard counts in Forge as put there this turn"},
+ "Stalactite Stalker": {"entry": "16071642", "cast": "limit: what the position has laid into the graveyard counts in Forge as put there this turn", "use": "limit: what the position has laid into the graveyard counts in Forge as put there this turn", "attack": "limit: what the position has laid into the graveyard counts in Forge as put there this turn"}
 }
