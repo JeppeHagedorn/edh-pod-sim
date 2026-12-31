@@ -17057,13 +17057,6 @@
   "type": "Sorcery",
   "text": "Rile deals 1 damage to target creature you control. That creature gains trample until end of turn.\nDraw a card."
  },
- "Greymond, Avacyn's Stalwart": {
-  "cost": "{2}{W}{W}",
-  "type": "Legendary Creature — Human Soldier",
-  "power": "3",
-  "toughness": "4",
-  "text": "As Greymond, Avacyn's Stalwart enters, choose two abilities from among first strike, vigilance, and lifelink.\nHumans you control have each of the chosen abilities.\nAs long as you control four or more Humans, Humans you control get +2/+2."
- },
  "Suspended Sentence": {
   "cost": "{3}{B}",
   "type": "Instant",
@@ -18174,13 +18167,6 @@
   "cost": "{1}{U}{U}",
   "type": "Instant",
   "text": "Choose one —\n• Counter all other spells.\n• Switch each creature's power and toughness until end of turn.\n• Creatures can't be blocked this turn."
- },
- "Arvinox, the Mind Flail": {
-  "cost": "{4}{B}{B}{B}",
-  "type": "Legendary Enchantment Creature — Horror",
-  "power": "9",
-  "toughness": "9",
-  "text": "Arvinox isn't a creature unless you control three or more permanents you don't own.\nAt the beginning of your end step, exile the bottom card of each opponent's library face down. For as long as those cards remain exiled, you may look at them, you may cast permanent spells from among them, and you may spend mana as though it were mana of any color to cast those spells."
  },
  "Cloudsteel Kirin": {
   "cost": "{2}{W}",

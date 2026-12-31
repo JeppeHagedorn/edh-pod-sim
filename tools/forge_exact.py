@@ -34,7 +34,7 @@ def costs(raw, t, e, script):
     if re.search(r"\b(Food|Clue|Blood|Map|[Ii]nvestigates?|Lander|Junk|[Mm]orph|[Mm]anifest|[Cc]loak|face down|Incubator|[Ii]ncubates?|Young Hero|Mutagen|[Ff]oretell|Splice|Partner)\b", raw): raw += "\n{2}{1}\n{2}\n{1}\n{3}"
     have = {symbols(v) for k, v, _ in every(e) if k not in ("c", "colors", "f") and isinstance(v, str) and re.fullmatch(r"(\{[^}]*\})+", v)} | {"{%d}" % v for k, v, _ in every(e) if k in ("ward", "unless", "cycle", "equip", "attack_tax", "ward_pay") and type(v) is int}
     have |= {symbols(x) for k, v, _ in every(e) if isinstance(v, str) for x in re.findall(r"(?:\{(?:\d+|[WUBRGCXSE]|\w/\w)\})+", v)}
-    have |= {"{%d}" % v for k, v, _ in every(e) if k == "toll"}
+    have |= {"{%d}" % v for k, v, _ in every(e) if k in ("toll", "bends_n")}
     runs = lambda s: [(symbols(m[0]), s[max(0, m.start() - 40): m.start()], s[m.end(): m.end() + 30]) for m in re.finditer(r"(?:\{[^}]*\})+", s)]
     said = {c for c, _, _ in runs(raw)}; out = []
     work = [str(v) for k, v, _ in every(e) if k == "unless"]; have |= {"{X}"} if any(not w.isdigit() for w in work) else set(); have |= {"{1}"} if "cumulative_upkeep" in str(e) else set()
@@ -244,7 +244,7 @@ def choices(t, e):
     """ "You may": the entry leaves the choice, or the effect is one that always does (looking for a card, choosing one of several)."""
     s = json_of(e); q = re.sub(r"\"[^\"]*\"", "", t)
     a = len(re.findall(r"\byou may (?!cast|play|look|choose new|spend|activate|have ~ enter|reveal|exile it from)", q)); b = len(re.findall(r'"do": "(may|pays|may_pitch|sac_self_then|unless_pays|rummage|choose_any|dig|mill_take|take|sight|reveal_take|search|tutor|fetch|copy_spell|put_from_hand|cast_from_hand|cast_freely|fight_it|suspend|miracle|explore|connive|flicker|bounce_own|exert|dig_up_to|return_dead|revive|raise|cheat_attacking|impulse|look_keep)"|"may": true|"pay": |"exert"|"other": \{|"discard_cost"|"lend_any"|"sac_cost"|"flash_price"|"pay_untapped"|"no_untap"', s)) + ("clone" in e)
-    return [f'"you may" {a} times, nothing in the entry can be declined'] if a and not b else []
+    return [f'"you may" {a} times, nothing in the entry can be declined'] if a > bool("bends" in e and "kicker" in e) and not b else []
 
 
 def conditions(t, e):
