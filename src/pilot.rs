@@ -1548,7 +1548,7 @@ impl Game {
                 for k in 0..self.def(c).r.act.len() {
                     let a = Action::GyAbility(i, k as u8);
                     // --- staples
-                    if instant && self.any.arms && self.def(c).r.act[k].sorcery { continue }
+                    if instant && self.def(c).r.act[k].sorcery { continue }
                     if self.legal(p, a) { out.push(a) }
                 }
             }

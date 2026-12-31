@@ -14051,7 +14051,7 @@
     {
      "on": "attack",
      "f": "creature enchanted",
-     "if": "not that_is_you",
+     "if": "not that_is_you and at_player",
      "do": [
       {
        "do": "pump",

@@ -1483,6 +1483,9 @@ impl Game {
         let mut rng = Rng(seed.wrapping_mul(0x2545F4914F6CDD1D) ^ 0xA5A5);
         let mut any = db.any;
         for &d in decks { any |= db.decks[d].any }
+        // --- names4
+        #[cfg(test)]
+        let any = crate::tests::alone::narrow(db, any);
         let pl = decks.iter().map(|&d| {
             let dk = &db.decks[d];
             let mut library = dk.cards.clone();
@@ -1881,7 +1884,7 @@ impl Game {
     }
     /// A trigger's condition as it resolves. What it asked about the event itself (the second card this turn) isn't asked again.
     fn still(&self, k: &Cond, c: &Ctx) -> bool {
-        let once = |k: &Cond| matches!(k, Cond::FirstAttack | Cond::MostLife | Cond::ItIsYours | Cond::SecondCard | Cond::IntoYours | Cond::SecondSpell | Cond::ThatMoreLands | Cond::CombatDamage | Cond::Golden | Cond::FirstGain | Cond::Unpaid | Cond::FirstNoncreature | Cond::FirstLoss | Cond::FromElsewhere | Cond::FirstCombat | Cond::FirstSpell | Cond::SrcAttacking);
+        let once = |k: &Cond| matches!(k, Cond::FirstAttack | Cond::AtPlayer | Cond::AtBattle | Cond::MostLife | Cond::ItIsYours | Cond::SecondCard | Cond::IntoYours | Cond::SecondSpell | Cond::ThatMoreLands | Cond::CombatDamage | Cond::Golden | Cond::FirstGain | Cond::Unpaid | Cond::FirstNoncreature | Cond::FirstLoss | Cond::FromElsewhere | Cond::FirstCombat | Cond::FirstSpell | Cond::SrcAttacking);
         match k {
             Cond::And(a, b) => self.still(a, c) && self.still(b, c),
             Cond::Not(a) if once(a) => true,
@@ -1913,6 +1916,7 @@ impl Game {
             Cond::ThatIsYou => c.that == me,
             // --- names4
             Cond::AtPlayer => self.idx(if c.it.id != 0 { c.it.id } else { c.src.id }).is_some_and(|i| self.bf[i].at == 0),
+            Cond::AtBattle => self.idx(if c.it.id != 0 { c.it.id } else { c.src.id }).and_then(|i| self.idx(self.bf[i].at)).is_some_and(|k| is_battle(self.bf[k].types)),
             Cond::YourTurn => self.active == me,
             // --- giada
             Cond::ItIs(f) => c.it.id != crate::game::blocks::NOTHING && self.fits(f, &self.idx(c.it.id).map_or(c.it, |i| self.view(i)), me, c.src.id),
@@ -2110,6 +2114,9 @@ impl Game {
     }
     // ---- derived characteristics
     pub fn refresh(&mut self) {
+        // --- names4
+        #[cfg(test)]
+        crate::tests::alone::note(self);
         // --- staples (what counts lands has to know which creatures are lands)
         if self.any.grounds { self.clear_grounds() }
         let sows = self.any.sows && self.any.reaps && self.bf.iter().any(|m| self.def(m.card).sows);
@@ -2470,7 +2477,7 @@ impl Game {
             if m.types & stopped != 0 { continue }
             if m.ctrl != p || self.skipped(m, skip) || m.detained.is_some() || m.stilled { continue }
             let d = self.def(m.card);
-            let idle = self.any.shigeki && !m.blank && d.r.mana.iter().any(|a| a.no_tap) || self.any.named && !m.blank && d.r.mana.iter().any(|a| a.roots);
+            let idle = !m.blank && d.r.mana.iter().any(|a| a.no_tap) || self.any.named && !m.blank && d.r.mana.iter().any(|a| a.roots);
             if m.tapped && !idle { continue }
             if improvise && m.types & ARTIFACT != 0 && d.r.mana.iter().all(|a| a.only.is_some()) {
                 out.push(Source { creature: m.types & CREATURE != 0, ..Source::plain(i, 32) });
@@ -3230,7 +3237,7 @@ impl Game {
             if m.ctrl != p { continue }
             if let Some(l) = &self.def(m.card).r.less {
                 // --- names4 (X counts for the mana value of the spell)
-                let v = if self.any.named && d.cost.x > 0 && d.r.multikicker.is_none() && (1..100).contains(&x) { View { mv: v.mv + d.cost.x as i32 * x, ..v } } else { v };
+                let v = if d.cost.x > 0 && d.r.multikicker.is_none() && (1..100).contains(&x) { View { mv: v.mv + d.cost.x as i32 * x, ..v } } else { v };
                 if !m.blank && self.fits(&l.f, &v, p, m.id) { g -= self.num(&l.n, &Ctx { src: View { id: m.id, counters: m.counters, ..v }, ..self.ctx(p, v) }) }
             }
         }
@@ -3921,7 +3928,7 @@ impl Game {
         // --- staples
         let ready = self.any.watches && self.bf[i].types & LAND != 0 && self.has(ctrl, |r| r.lands_ready);
         // --- events
-        let ready = if self.any.events { self.arrives(i, ready) } else { ready };
+        let ready = if self.any.events || self.def(self.bf[i].card).r.modes > 1 { self.arrives(i, ready) } else { ready };
         if ready { self.bf[i].tapped = false }
         if def.r.pay_untapped > 0 && !self.bf[i].tapped && !ready && !red { self.pay_or_tapped(i, def.r.pay_untapped) }
         // --- hermes
@@ -4429,6 +4436,9 @@ impl Game {
         let mut n = 0;
         // --- named
         self.named.wave += 1;
+        // --- names4
+        #[cfg(test)]
+        crate::tests::alone::note(self);
         if self.depth == 0 { self.mays = 0 }
         let (own, mut last, mut asked) = (self.between.take(), None, 0);
         // --- events
@@ -4680,7 +4690,8 @@ impl Game {
                 for i in (0..self.bf.len()).rev() {
                     if self.bf[i].owner == p as u8 || self.bf[i].ctrl == p as u8 { gone.push(self.bf.remove(i)) }
                 }
-                if self.any.gifts { freed = true }
+                // --- names4 (or something was put on this player: Curses, Sieges)
+                if self.any.gifts || self.bf.iter().any(|m| m.mark == Some(p as u8)) { freed = true }
                 for q in &mut self.pl { q.exile.retain(|e| e.owner != p as u8) }
                 if self.monarch == Some(p as u8) {
                     self.monarch = if self.active != p as u8 { Some(self.active) } else { self.opps(p as u8).first().copied() };
@@ -8510,7 +8521,8 @@ impl Game {
                 // (once for them all; --- names4: by the one that asks for itself)
                 let asks = |a: u32| self.idx(a).is_some_and(|i| self.def(self.bf[i].card).r.trig.iter().any(|t| t.on == Ev::Unblocked));
                 let alone = |x: &&(u32, u8, Vec<u32>)| x.1 == q && x.2.is_empty();
-                let open = blocks.iter().filter(alone).find(|x| asks(x.0)).or_else(|| blocks.iter().find(alone)).and_then(|x| self.idx(x.0));
+                let direct = |x: &&(u32, u8, Vec<u32>)| self.idx(x.0).is_some_and(|i| self.bf[i].at == 0);
+                let open = blocks.iter().filter(alone).find(|x| asks(x.0)).or_else(|| blocks.iter().filter(alone).find(direct)).or_else(|| blocks.iter().find(alone)).and_then(|x| self.idx(x.0));
                 if let Some(i) = open {
                     let v = self.view(i);
                     self.emit(Ev::Unblocked, v, q);

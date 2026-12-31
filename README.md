@@ -248,7 +248,7 @@ python3 tools/forge_gaps.py --forge ../forge               # what is missing, by
 python3 tools/forge_decks.py --forge ../forge --out DIR    # the precons as decks to play (what is refused is a blank card)
 python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
 ```
-Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src/names3.rs`, `src/named3.rs`):
+Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src/names3.rs`, `src/named3.rs`, `src/names4.rs`, `src/dungeons.rs`, `src/battles.rs`), and the general parts of `src/late.rs`:
 ```json
 {"on": "woke", "do": [...]}                                  a permanent becomes untapped, whenever and by whatever; "foils": something of a player's (`that_is_you`) counters a spell
 "came#artifact you", "fellpower#creature you"                what entered, or the power of what died, together with what this triggered for (a trigger with "batch": true)
@@ -288,10 +288,10 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 {"cost": "{3}", "anyone": true, "do": [...]}                 any player may activate it; "sent": true: it enters under the control of an opponent
 "twobrid": ["B", 3]                                          {2/B}{2/B}{2/B}; "mana": [{"n": 1, "c": "gates"}]: any colour that a Gate of yours could make
 "from_home": "{1}{G}{W}{U}"                                  an ability of the commander in the command zone: onto the battlefield; "leads_tokens": 2: your commanders' controllers' creature tokens get +2/+2
-"haze": true (with "marks": true)                            the enchanted player has another upkeep after the first one of a turn
-"raw_own": true, "raw_all": true                             combat damage by your creatures, or any damage, can't be prevented
+"haze": true (with "marks": true, "cursed": "self")          the enchanted player has another upkeep after the first one of a turn
+"raw_own": true, "sure_hits": true                           combat damage by your creatures, or any damage, can't be prevented
 "one_block": true, "land_cap": true, "one_nonartifact": true rules for blocks and casting (Mirri; Lavinia; Ethersworn Canonist); "no_search": opponents can't search their libraries
-{"do": "encode", "name": "..."}                              cipher; {"do": "decode", "card": "..."}: a copy of that card is cast for nothing
+{"do": "encode", "name": "..."}                              cipher: the creature has this entry's abilities; {"do": "cast_cipher", "name": "... (copy)"}: such a copy is cast for nothing
 {"do": "late_combat"}, {"do": "end_turn"}                    another combat after the second main phase; the turn ends
 {"do": "roll", "sides": 20, "plus": "maxpower", "of": [...]} a die with something added
 "stung_you", "singular", "sunk", "unnamed:Tiamat"            (filters) dealt you combat damage this turn; no other permanent of its player has its name; put into that graveyard this turn; not of this name
@@ -299,6 +299,7 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 {"do": "venture"}, {"do": "initiative"}, "if": "completed"   the next room of a dungeon ("rooms" of its entry), taking the initiative, having completed a dungeon (src/dungeons.rs)
 "act": [{"cost": "{4}", "bends": true, ...}]                 waterbend: artifacts and creatures may be tapped for it; "unlike": 3: sacrifice three artifact tokens with different names
 "price": {"behold": "Elf"}, "ninjas": "{2}{U}{B}"            an Elf is exiled as a cost and kept; creature cards in hand have ninjutsu for this
+{"on": "scried"}, "surveiled", "foreseen" (either), "spread"    a player scries, surveils, proliferates (`amount`); "cycled", "touched" (becomes a target), "explored", "swollen" (monstrous), "gone"
 "marks": true, "cursed": "foe"                               enchant player: {"do": "damage", "to": "marked_player"}, "creature of_marked", "that_is_marked"; "self": the pilot takes itself, "opp": only an opponent
 "aim_less": [{"f": "creature tapped", "n": 3}]               {3} less if it targets one ("of": for matching spells you cast; below 0: more); "hue_less": ["UU", "1 if ..."]: colours off
 "thrift": {"f": "Equipment you", "equips": true, "all": true}   equip abilities cost {1} less; "cycles": cycling
@@ -359,12 +360,12 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 2,688 |
-| converted whole | 19,099 |
-| converted but for a line or two: they play without it, and say so | 717 |
-| not yet: **blanks** | 11,352 |
+| made by hand (they always go first) | 2,866 |
+| converted whole | 20,622 |
+| converted but for a line or two: they play without it, and say so | 481 |
+| not yet: **blanks** | 9,886 |
 
-**But for a line.** A card that the converter refuses only for a line or two works without them: Vectis Gloves without their landwalk, Daze at its full price only (`tools/forge_partial.py`, `data/library/parts.json`). It never counts as one that works whole. In the form, on the
+**But for a line.** A card that the converter refuses only for a line or two works without them: Vectis Gloves without their landwalk, Abolish at its full price only (`tools/forge_partial.py`, `data/library/parts.json`). It never counts as one that works whole. In the form, on the
 deck's page and at the table it is marked (✂), with the missing line in the card's own words; opened, the card has that line crossed out. It stays refused when what is missing is a price, a drawback or a restriction (it would be better than the card), when the card is played for that line, when another line needs
 it, and an instant or a sorcery may lack only one more way to cast it (not the copies of storm or gravestorm: they are its effect). The 500 most played of them were read by eye, and the verdicts are in `tools/partial.json`. As a commander such a card counts as one that doesn't work, but for the 30 that somebody has read and found fine there.
 What a missing line costs: cards that work whole lost one line that this rule would let go. Three such cards, four copies each, went into decks of the page in the place of twelve of their nonland cards; same shuffles, same opponents, 600 games a deck and way. Points of win rate against the whole cards, 95% over the decks:

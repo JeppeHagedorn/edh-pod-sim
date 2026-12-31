@@ -40,6 +40,9 @@ impl Game {
     }
     /// `unpaid`: no mana was spent to cast it (`pay` says so if `Game::unpaid` was set before the first payment).
     pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32, unpaid: bool) {
+        // --- names4
+        #[cfg(test)]
+        crate::tests::alone::note(self);
         // --- permits
         self.unpaid = unpaid;
         self.casts += 1;
@@ -141,7 +144,7 @@ impl Game {
         let before = self.casts;
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: aim, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
-        let countered = (self.any.notes || self.any.vren || self.any.staples || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
+        let countered = (self.any.notes || self.any.vren || self.any.staples || self.any.named || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
         // --- names4 (Krark's coin is flipped before the spell resolves; what waited before goes on afterwards)
         let coin = self.unspells(p).then(|| (std::mem::take(&mut self.queue), std::mem::take(&mut self.named.four.returned)));
         self.on_cast(v, p, 0, unpaid);

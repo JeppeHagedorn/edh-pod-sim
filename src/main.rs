@@ -40,6 +40,8 @@ fn real_main() -> Result<(), String> {
     let opt = |k: &str, d: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()).unwrap_or(d.to_string());
     let num = |k: &str, d: &str| opt(k, d).parse::<f64>().map_err(|_| format!("{k}: number expected"));
     if cmd == "differ" || cmd == "split" { return lab::run(cmd, list, &opt, &|k| args.iter().any(|a| a == k)) }
+    // --- names4
+    if cmd == "alone" { let f = opt("--names", ""); return podsim::alone::run((!f.is_empty()).then_some(&f[..]), opt("--converted", "0").parse().map_err(|_| "--converted")?, opt("--seed", "1").parse().map_err(|_| "--seed")?, opt("--seeds", "4").parse().map_err(|_| "--seeds")?) }
     if cmd == "trial" { return podsim::trial::run(list, &opt("--position", "tools/forge_check/position.txt")) }
     // (a deck may be a file of its own from anywhere, "x/mydeck.json", as tools/deck.mjs writes it)
     let names: Vec<String> = list.split(',').map(String::from).collect();

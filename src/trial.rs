@@ -268,6 +268,40 @@ impl Table<'_> {
     }
 }
 
+/// The positions of the file by name.
+pub fn places(position: &str) -> Result<HashMap<String, Vec<Vec<String>>>, String> {
+    let mut places: HashMap<String, Vec<Vec<String>>> = HashMap::new();
+    let mut now = String::new();
+    for l in std::fs::read_to_string(position).map_err(|e| format!("{position}: {e}"))?.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+        if let Some(n) = l.strip_prefix("= ") { now = n.into(); continue }
+        places.entry(now.clone()).or_default().push(l.split('|').map(String::from).collect());
+    }
+    Ok(places)
+}
+/// What each other face belongs to.
+fn fronts(db: &Db) -> HashMap<CardId, CardId> {
+    let mut front = HashMap::new();
+    for (i, c) in db.cards.iter().enumerate() { for b in [c.back, c.half, c.night].into_iter().flatten() { front.entry(b).or_insert(i as CardId); } }
+    front
+}
+/// One scene, once, with these rules switched on and no others (src/alone.rs).
+pub fn once(db: &'static Db, any: Any, name: &str, scene: &str, worn: bool, seed: u64, place: &[Vec<String>]) -> String {
+    let front = fronts(db);
+    let deck = db.decks.iter().position(|d| d.slug == name).unwrap_or(0);
+    let mut g = Game::new(db, &SET, &[deck, 0, 0], 1000 + seed);
+    g.any = any;
+    let mut h = Human::new(0, vec![]);
+    h.auto = Some((Auto::Picks(Rng(0x9E37_79B9 ^ (seed + 1).wrapping_mul(0x2545F4914F6CDD1D)), vec![]), vec![]));
+    g.human = Some(Box::new(h));
+    let mut t = Table { g, raid: vec![], had: vec![vec![]; 3], place, front: &front };
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| t.scene(name, scene, worn))) {
+        Ok(Ok(Some(s))) => s,
+        Ok(Ok(None)) => "nothing to do".into(),
+        Ok(Err(e)) => format!("error: {e}"),
+        Err(e) => format!("crash: {}", e.downcast_ref::<String>().cloned().or(e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default()),
+    }
+}
+
 pub fn run(file: &str, position: &str) -> Result<(), String> {
     use std::io::{BufRead, Write};
     let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
@@ -284,15 +318,9 @@ pub fn run(file: &str, position: &str) -> Result<(), String> {
     }
     let decks: Vec<(String, String)> = std::iter::once(("(props)".to_string(), v["props"].to_string())).chain(v["cards"].as_object().ok_or("cards")?.iter().map(|(k, d)| (k.clone(), d.to_string()))).collect();
     let db: &'static Db = Box::leak(Box::new(Db::build(&read("data/oracle.json")?, &maps, &decks)?));
-    let mut places: HashMap<String, Vec<Vec<String>>> = HashMap::new();
+    let places = places(position)?;
     let cut = |l: &str| l.split('|').map(String::from).collect::<Vec<_>>();
-    let mut now = String::new();
-    for l in read(position)?.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
-        if let Some(n) = l.strip_prefix("= ") { now = n.into(); continue }
-        places.entry(now.clone()).or_default().push(cut(l));
-    }
-    let mut front = HashMap::new();
-    for (i, c) in db.cards.iter().enumerate() { for b in [c.back, c.half, c.night].into_iter().flatten() { front.entry(b).or_insert(i as CardId); } }
+    let front = fronts(db);
     let out = std::io::stdout();
     std::panic::set_hook(Box::new(|_| {}));
     for l in std::io::stdin().lock().lines() {

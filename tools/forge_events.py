@@ -15,7 +15,7 @@ FLAGS = {"FirstCombat": "first_combat", "FirstAttack": "then{not src_is attacked
          "OpponentTurn": "not your_turn", "Blessing": "blessed", "FatefulHour": "life <= 5"}
 CHECKED = {"You.hasInitiative": "initiative", "You.isMonarch": "monarch", "You.withMostLife": "most_life"}
 # (what the engine asks only as it triggers)
-ONCE = {"first_combat", "most_life", "first_spell", "second_spell", "first_gain", "first_loss", "that_is_you", "not that_is_you", "combat_damage", "not combat_damage", "you_put", "second_card"}
+ONCE = {"at_player", "at_battle", "not at_battle", "first_combat", "most_life", "first_spell", "second_spell", "first_gain", "first_loss", "that_is_you", "not that_is_you", "combat_damage", "not combat_damage", "you_put", "second_card"}
 
 
 def ands(s):

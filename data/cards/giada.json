@@ -44,7 +44,7 @@
 "Reya Dawnbringer": {"trig": [{"on": "upkeep", "do": [{"do": "regrow", "f": "creature", "to": "battlefield"}]}], "value": 5},
 "Righteous Valkyrie": {"trig": [{"on": "enter", "f": "Angel creature you other | Cleric creature you other", "do": [{"do": "life", "n": "it.toughness"}]}],
  "stat": [{"if": "life >= 47", "f": "creature you", "p": 2, "t": 2}]},
-"Search the Premises": {"trig": [{"on": "attack", "f": "opp", "if": "that_is_you", "do": [{"do": "token", "name": "Clue"}]}], "value": 4.0},
+"Search the Premises": {"trig": [{"on": "attack", "f": "opp", "if": "that_is_you and not at_battle", "do": [{"do": "token", "name": "Clue"}]}], "value": 4.0},
 "Sephara, Sky's Blade": {"alt": {"cost": "{W}", "tap": {"f": "creature you flying untapped", "n": 4}}, "stat": [{"f": "creature you other flying", "kw": "indestructible"}]},
 "Seraph of the Sword": {"kw": "no_combat_damage", "value": 1.5},
 "Serra Avenger": {"from_round": 4},

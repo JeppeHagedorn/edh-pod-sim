@@ -2828,3 +2828,34 @@ fn what_each_card_needs_it_switches_on() {
     let db = lone("Grizzly Bears").0.db;
     assert!(!db.any.harms && !db.any.limits && !db.any.lasting && !db.any.grounds && !db.any.events && !db.any.named);
 }
+/// The same for what others gave their creatures, and once the attacker is gone the trigger still happens.
+#[test]
+fn an_attack_on_a_planeswalker_or_a_battle_is_none_on_the_player() {
+    for walker in [true, false] {
+        let mut t = start();
+        let j = on(&mut t, 1, "Jace Beleren");
+        let i = at(&t, j);
+        t.0.bf[i].charge = 20;
+        let k = on(&mut t, 0, "Kaalia of the Vast");
+        hold(&mut t, 0, "Lathliss, Dragon Queen");
+        let mut h = crate::human::Human::new(0, vec![]);
+        if walker { h.walkers.push((k, j)) }
+        t.0.human = Some(Box::new(h));
+        t.0.human.as_mut().unwrap().auto = Some((crate::human::Auto::Hints, vec![]));
+        attack(&mut t, 0, &[(k, 1)]);
+        assert_eq!(there(&t, 0, "Lathliss, Dragon Queen"), !walker as usize, "{}", log(&t));
+    }
+    // it attacks a battle that this player protects
+    let mut t = start();
+    let s = on(&mut t, 0, "Invasion of Zendikar");
+    let i = at(&t, s);
+    (t.0.bf[i].charge, t.0.bf[i].mark) = (20, Some(1));
+    let a = on(&mut t, 0, "Serra Angel");
+    let i = at(&t, a);
+    (t.0.bf[i].attacking, t.0.bf[i].at) = (Some(1), s);
+    let mut c = t.0.ctx(1, t.0.view(i));
+    c.it = t.0.view(i);
+    assert!(t.0.cond(&crate::db::Cond::AtBattle, &c) && !t.0.cond(&crate::db::Cond::AtPlayer, &c));
+    t.0.bf[i].at = 0;
+    assert!(!t.0.cond(&crate::db::Cond::AtBattle, &c) && t.0.cond(&crate::db::Cond::AtPlayer, &c));
+}

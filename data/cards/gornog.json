@@ -25,7 +25,7 @@
 "Flare of Duplication": {"other": {"name": "for a creature", "cost": "", "sac": "red creature nontoken"}, "spell": [{"do": "copy_spell", "f": "instant | sorcery"}]},
 "Fling": {"value": 2.8, "sac_cost": "creature", "spell": [{"do": "damage", "n": "x", "to": "any_target"}]},
 "Frenzied Saddlebrute": {"rush": true, "value": 1.5},
-"Frontier Warmonger": {"trig": [{"on": "attack", "f": "creature", "if": "not that_is_you", "do": [{"do": "pump", "kw": "menace", "to": "it"}]}], "value": 2.5},
+"Frontier Warmonger": {"trig": [{"on": "attack", "f": "creature", "if": "not that_is_you and not at_battle", "do": [{"do": "pump", "kw": "menace", "to": "it"}]}], "value": 2.5},
 "Full Throttle": {"spell": [{"do": "more_combats", "n": 2}, {"do": "untap_each_combat"}], "later": 6, "play": "only cast after the first attack"},
 "Fury of the Horde": {"other": {"name": "for two red cards", "cost": "", "exile": {"f": "red", "n": 2}}, "spell": [{"do": "untap", "to": "each creature attacked"}, {"do": "more_combats", "main": true}], "later": 4, "play": "only cast after the first attack"},
 "Ghitu Encampment": {"overrun": true, "tapped": true, "mana": [{"n": 1, "c": "R"}], "act": [{"cost": "{1}{R}", "sorcery": true, "do": [{"do": "animate", "pt": [2, 1], "sub": "Warrior", "kw": "first_strike"}]}], "value": 0, "play": "only becomes a creature to attack"},
