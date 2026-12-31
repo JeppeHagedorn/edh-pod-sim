@@ -6,7 +6,7 @@ use crate::human::When;
 use crate::say;
 
 /// Keywords that matter only while blockers are chosen.
-const EVASION: u64 = UNBLOCKABLE | ONLY_WALLS | FLYING | REACH | MENACE | EVADE_SMALL | EVADE_BIG | ONE_BLOCKER | THREE_BLOCKERS | ISLANDWALK | SWAMPWALK | PLAINSWALK | MOUNTAINWALK | FORESTWALK | PASSES | NONBASICWALK | FEAR | SCARES | SHADOW | HASTE | VIGILANCE;
+const EVASION: u64 = UNBLOCKABLE | ONLY_WALLS | FLYING | REACH | MENACE | EVADE_SMALL | EVADE_BIG | SKULK | ONE_BLOCKER | THREE_BLOCKERS | ISLANDWALK | SWAMPWALK | PLAINSWALK | MOUNTAINWALK | FORESTWALK | PASSES | NONBASICWALK | FEAR | SCARES | SHADOW | HASTE | VIGILANCE;
 
 /// A spell that is the same with x = 1 as with 0: no other cost, kicker or modes.
 fn plain(g: &Game, q: u8, f: From) -> bool {
@@ -151,7 +151,7 @@ impl Game {
 
     // ---- one's own spell
     /// A spell with split second is on the stack: no spells, and no abilities but for mana.
-    pub(super) fn split_second(&self) -> bool { self.stack.iter().any(|s| self.def(s.card).r.split_second) }
+    pub(super) fn split_second(&self) -> bool { self.stack.iter().any(|s| self.def(s.card).r.split_second || /* --- named7 */ self.any.named && self.splits(s)) }
     /// p's spell is on top of the stack. `waits`: so are the triggers of its cast (in `queue`), above it; else they are done and the spell
     /// itself is next. `goes`: it will resolve (it wasn't countered). `aimed`: its target was chosen as it was cast.
     /// A person may respond to it; a pilot whose creature its own Loki is about to untap uses it first.

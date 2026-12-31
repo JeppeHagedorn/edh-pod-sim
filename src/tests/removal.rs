@@ -61,7 +61,7 @@ fn no_target_is_narrower_than_the_card() {
         for f in v.iter().flat_map(|f| f.split(" | ")) {
             let has = |w: &str| f.split(' ').any(|x| x == w);
             assert!(!has("opp") || says(&text, &["opponent", "don't control", "defending player", "that player", "attacking you", "they control", "neither own nor control"]), "{name}: opponents' only ({f})");
-            assert!(!has("you") || says(&text, &["you control", "you own", "you both own and control"]), "{name}: its own only ({f})");
+            assert!(!has("you") || says(&text, &["you control", "you own", "you both own and control"]) || text.contains("Equip\u{2014}") && f == "creature you", "{name}: its own only ({f})");
             assert!(!has("foe"), "{name}: what the pilot wants is no target");
         }
         v.len()

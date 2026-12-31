@@ -113,7 +113,7 @@ impl Game {
             && (!k.imprinted || self.idx(me_id).is_some_and(|i| self.bf[i].hidden.is_some_and(|c| self.def(c).types & v.types & !BASIC != 0)))
             && (!k.unplayed || !self.named.more.playing)
             // --- named3
-            && self.fits_third(k, v, me)
+            && self.fits_third(k, v, me) && self.fits7(k, v)
             && (!k.this_cast || v.id == 0 || self.idx(v.id).is_some_and(|i| self.bf[i].was_cast && self.bf[i].born == self.turn))
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             // --- sets
@@ -610,7 +610,7 @@ impl Game {
                 c.it = self.view(i);
             }
             Fx::Flip { win, lose } => {
-                let won = self.rng.below(2) == 0;
+                let won = if self.any.named { self.toss(me, Some(c.src.card), true) } else { self.rng.below(2) == 0 };
                 say!(self, "    {} the flip", if won { "wins" } else { "loses" });
                 self.run(if won { win } else { lose }, c);
             }

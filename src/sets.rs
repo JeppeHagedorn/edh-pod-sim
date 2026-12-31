@@ -92,6 +92,8 @@ impl Game {
                 for k in of { for s in (0..16u16).rev() { if can >> s & 1 == 1 { for r in 0..4 { if k >> r & 1 == 1 && s >> r & 1 == 0 { can |= 1 << (s | 1 << r) } } } } }
                 (0..16u16).filter(|s| can >> s & 1 == 1).map(|s| s.count_ones() as i32).max().unwrap_or(0)
             }
+            // --- named7
+            Num::Moved(7, f) => self.moved.iter().filter(|v| self.fits(f, v, c.ctrl, c.src.id)).fold(0u8, |k, v| k | if is_battle(v.types) { 0 } else { v.types & !BASIC }).count_ones() as i32,
             Num::Moved(what, f) => {
                 let of = self.moved.iter().filter(|v| self.fits(f, v, c.ctrl, c.src.id)).map(|v| [1, v.p.max(0), v.t.max(0), v.mv, v.p.max(0), v.t.max(0), v.mv][*what as usize]);
                 if *what < 4 { of.sum() } else { of.max().unwrap_or(0) }

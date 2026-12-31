@@ -74,6 +74,8 @@ pub(crate) struct State {
     pub(crate) third: named3::Third,
     // --- names4
     pub(super) four: names4::Four,
+    // --- named7
+    pub(super) seven: named7::Seven,
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;
@@ -108,6 +110,8 @@ impl Game {
         self.names2_turn(p);
         self.names3_turn();
         self.named3_turn();
+        // --- named7
+        self.named7_turn(p);
         // --- names4
         self.names4_turn(p);
         self.named.log.clear();
@@ -1034,6 +1038,8 @@ impl Game {
         if n <= 0 { return }
         let v = self.view(i);
         let by = by.unwrap_or_else(|| self.putter(v.ctrl));
+        // --- named7
+        self.named.seven.counted.push((v.id, by, v.types & CREATURE != 0));
         self.emit_n(Ev::Puts, v, by, n);
     }
     pub(super) fn puts_on(&mut self, q: u8, n: i32) {

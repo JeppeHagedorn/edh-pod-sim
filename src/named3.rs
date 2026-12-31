@@ -108,6 +108,8 @@ impl Game {
     }
     /// No damage of this source can be prevented (`combat`: it is combat damage).
     pub(super) fn raw_from(&self, src: &View, combat: bool) -> bool {
+        // --- named7
+        if self.any.named && src.id == 0 && self.named.seven.baned == Some(src.card) { return true }
         self.any.late && self.sure_hits() || self.any.named && combat && src.types & CREATURE != 0 && self.bf.iter().any(|m| !m.blank && m.ctrl == src.ctrl && self.def(m.card).r.raw_own)
     }
     /// Damage to the permanent at i, less what is prevented by `Fx::PreventNext`.
@@ -197,7 +199,7 @@ impl Game {
     }
     /// Something lets p cast this card as though it had flash, for now.
     pub(crate) fn flashes_by(&self, p: u8, card: CardId) -> bool {
-        self.any.named && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash_if.as_ref().is_some_and(|(f, k)| self.fits(f, &self.card_view(card, p), p, 0) && self.cond(k, &self.ctx(p, self.view(self.idx(m.id).unwrap())))))
+        self.any.named && self.flash_for_all(p, card) || self.any.named && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash_if.as_ref().is_some_and(|(f, k)| self.fits(f, &self.card_view(card, p), p, 0) && self.cond(k, &self.ctx(p, self.view(self.idx(m.id).unwrap())))))
     }
     /// What makes ninjutsu abilities cheaper (Silver-Fur Master).
     pub(super) fn less_ninja(&self, p: u8, k: Cost) -> Cost {

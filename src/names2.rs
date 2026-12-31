@@ -220,7 +220,7 @@ impl Game {
                 go(self, of[k]);
             }
             Fx::AirbendOne { f } => {
-                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.fits_at(f, i, me, 0) && g.targetable(i, me)).collect::<Vec<_>>();
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.fits_at(f, i, me, c.src.id) && g.targetable(i, me)).collect::<Vec<_>>();
                 let w = self.weights(me);
                 let worth = |g: &Game, i: usize| g.perm_value(i) * w[g.side(i) as usize] - 2.0;
                 let Some(i) = self.choose_perm(me, "Airbend which #?", about, true, of, |g| of(g).into_iter().filter(|&i| g.side(i) != me && worth(g, i) > 0.0).max_by(|&a, &b| worth(g, a).total_cmp(&worth(g, b)))) else { return };

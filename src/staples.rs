@@ -1097,18 +1097,21 @@ impl Game {
                 let ids = self.aim_perms(None, "Which # gets it until your next turn?", to, c);
                 for id in ids { if let Some(i) = self.idx(id) { let had = if self.bf[i].guise.1 == me { self.bf[i].guise.0 } else { 0 }; self.bf[i].guise = (had | kw.0, me) } }
             }
-            Fx::KeepKinds => {
+            Fx::KeepKinds { all, nonland } => {
                 let mut gone = vec![];
-                for q in self.by_turn(self.opps(me)) {
+                let of: Vec<u8> = if *all { (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive).collect() } else { self.opps(me) };
+                let land = |g: &Game, i: usize| *nonland && g.bf[i].types & LAND != 0;
+                for q in self.by_turn(of) {
                     let mut kept: Vec<u32> = vec![];
                     for (t, word) in [(ARTIFACT, "artifact"), (CREATURE, "creature"), (ENCHANTMENT, "enchantment"), (LAND, "land"), (PLANESWALKER, "planeswalker")] {
-                        let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & t != 0).collect::<Vec<_>>();
+                        if *nonland && t == LAND { continue }
+                        let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == q && g.bf[i].types & t != 0 && !land(g, i)).collect::<Vec<_>>();
                         let best = |g: &Game| of(g).into_iter().max_by(|&a, &b| { let v = |i: usize| if kept.contains(&g.bf[i].id) { -1.0 } else if g.side(i) != q { 0.0 } else { g.perm_value(i) }; v(a).total_cmp(&v(b)) });
                         let title = self.titled(q, || format!("Keep which {word}?"));
                         if let Some(i) = self.choose_perm(q, &title, about, false, of, best) { kept.push(self.bf[i].id) }
                         if self.over { return }
                     }
-                    let mine: Vec<u32> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && !kept.contains(&self.bf[i].id) && self.sacrificable(i)).map(|i| self.bf[i].id).collect();
+                    let mine: Vec<u32> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == q && !kept.contains(&self.bf[i].id) && !land(self, i) && self.sacrificable(i)).map(|i| self.bf[i].id).collect();
                     say!(self, "    {} sacrifices {} permanents", self.name(q), mine.len());
                     gone.extend(mine);
                 }
@@ -1893,8 +1896,10 @@ impl Game {
                 self.pl[q].topped |= some;
                 if let Some(i) = self.idx(c.src.id) { self.bf[i].zoned.looked = true }
             }
-            Fx::OpenGrave { f } => {
+            Fx::OpenGrave { f, every, gone } => {
                 let gy = self.pl[q].gy.clone();
+                // --- named7
+                if *every { return self.open_all(me, f) }
                 let ok = |g: &Game, k: CardId| g.fits(f, &g.card_view(k, me), me, 0);
                 let best = |g: &Game| (0..gy.len()).filter(|&k| ok(g, gy[k])).map(|k| {
                     let mut h = g.probe();
@@ -1905,6 +1910,7 @@ impl Game {
                 let Some(k) = self.choose_seen(me, "You may cast which card from your graveyard this turn?", about, false, &gy, ok, best) else { self.pl[q].no_target = true; return };
                 say!(self, "    {} may be cast from the graveyard", self.def(gy[k]).name);
                 self.pl[q].opened.push(gy[k]);
+                if *gone { self.burns7(me, gy[k]) }
             }
             Fx::Boundless => self.pl[q].boundless = true,
             Fx::Piles { n } => {

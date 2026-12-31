@@ -588,7 +588,7 @@ impl Game {
         // --- vren
         let ring = if self.any.ring { self.bf.iter().find(|m| m.ring == Some(q)).map_or(0, |m| m.p) } else { 0 };
         for (pw, kw) in att {
-            match blk.iter().position(|b| self.can_block(b, kw) && (kw & BEARER == 0 || b.p <= ring)) {
+            match blk.iter().position(|b| self.can_block(b, kw) && (kw & SKULK == 0 || b.p <= pw) && (kw & BEARER == 0 || b.p <= ring)) {
                 Some(k) => {
                     let b = blk.remove(k);
                     if kw & TRAMPLE != 0 { d += (pw - b.t).max(0) }
@@ -1106,7 +1106,7 @@ impl Game {
     /// Can b block a (evasion, and protection from b's colours)?
     pub fn may_block(&self, b: &Perm, a: &Perm) -> bool {
         let k = self.def(b.card).colors;
-        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b) && !self.too_big(b, a) && !(self.any.slips && self.slips(a, b))
+        self.can_block(b, a.kw) && a.tprot & k == 0 && (a.aprot | a.tprot) & if k == 0 { 32 } else { k } == 0 && a.tshun & k == 0 && !self.shuns(a, b) && !self.too_big(b, a) && !(/* --- named7 */ a.kw & SKULK != 0 && b.p > a.p) && !(self.any.slips && self.slips(a, b))
             // --- named
             && a.past >> (b.ctrl & 7) & 1 == 0 && !(a.brisk && b.kw & HASTE == 0)
     }

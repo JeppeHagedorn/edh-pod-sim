@@ -183,6 +183,10 @@ impl Game {
         if self.deck(owner).leads(card) {
             say!(self, "    {name} goes to the command zone");
             self.go_home(owner, card);
+        // --- named7
+        } else if std::mem::take(&mut self.named.seven.airs) {
+            say!(self, "    {name} is airbent");
+            self.pl[owner as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: false, owner, any: false, by: named::AIRBENT });
         } else if plot {
             say!(self, "    {name} is exiled and plotted");
             self.pl[owner as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: true, owner, any: false, by: PLOTTED | self.turn });

@@ -603,7 +603,7 @@ impl Game {
     }
     /// Players that p can target.
     pub fn open_players(&self, p: u8, me: bool) -> Vec<u8> {
-        self.opps(p).into_iter().filter(|&q| self.open_to(q, p)).chain(me.then_some(p)).collect()
+        self.opps(p).into_iter().filter(|&q| self.open_to(q, p)).chain((me && !(/* --- named7 */ self.any.named && self.has(p, |r| r.player_shroud))).then_some(p)).collect()
     }
     /// What the pilot discards when it may discard up to n cards and draws `draw` for each: their places.
     pub fn rummaged(&self, p: u8, n: usize, draw: i32) -> Vec<usize> {
@@ -984,7 +984,7 @@ impl Game {
             Fx::Peek => "look at a hand".into(),
             Fx::Earthbend { n: k } => format!("a land becomes a creature with {} +1/+1 counters", n(k)),
             Fx::Guise { kw, to } => format!("{} to {} until your next turn", boost(&Num::Lit(0), &Num::Lit(0), kw), sel_words(to)),
-            Fx::KeepKinds => "each opponent keeps one permanent of each type and sacrifices the rest".into(),
+            Fx::KeepKinds { .. } => "each opponent keeps one permanent of each type and sacrifices the rest".into(),
             Fx::Forfeit { f } => format!("sacrifice it unless you sacrifice a {}", filter_words(f)),
             Fx::Ping { n: k } => format!("{} damage to it", n(k)),
             Fx::Harvest { .. } => "draw that many cards".into(),

@@ -124,6 +124,8 @@ impl Game {
     }
     /// The crew number, also of a copy that is a Vehicle only because of its own card.
     pub(crate) fn crew_of_mech(&self, m: &Perm) -> Option<i32> {
+        // --- named7
+        if let Some(n) = self.def(m.card).r.crew.filter(|_| self.any.named).and_then(|n| self.crew_down(m.ctrl).map(|k| k.min(n))) { return Some(n) }
         self.def(m.card).r.crew.or_else(|| m.orig.filter(|_| self.any.named && !m.blank).and_then(|o| { let r = &self.def(o).r; r.crew.filter(|_| r.besides.as_ref().is_some_and(|b| b.mech)) }))
     }
 
@@ -524,7 +526,8 @@ impl Game {
                 let mut cards = self.bf[i].kept.clone();
                 while !self.over && self.pl[q].alive && self.cast_one(me, &mut cards, 99, After::Nowhere) { self.settle() }
             }
-            Fx::Liken { f, of } => {
+            Fx::Liken { f, of, common: alike } => {
+                let alike = *alike;
                 let src = c.src.id;
                 let ok = |g: &Game, f: &Filter, i: usize| g.fits_at(f, i, me, src) && g.targetable(i, me);
                 let firsts: Vec<u32> = (0..self.bf.len()).filter(|&i| ok(self, f, i)).map(|i| self.bf[i].id).collect();
@@ -539,7 +542,7 @@ impl Game {
                     let Some(j) = g.idx(b) else { return };
                     let m = &g.bf[j];
                     let (card, common, imprint) = (m.card, m.common, m.imprint);
-                    g.becomes(a, card, common, imprint, true);
+                    g.becomes(a, card, common || alike, imprint, true);
                     if let Some(i) = g.idx(a) { g.bf[i].shapes.push(blocks::Shape { types: ARTIFACT, ..Default::default() }) }
                     g.refresh();
                 };

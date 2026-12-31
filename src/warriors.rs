@@ -110,6 +110,8 @@ impl Game {
         let v = self.card_view(card, p);
         k.cond.as_ref().map_or(true, |c| self.cond(c, &self.ctx(p, v))) && (k.life == 0 || self.pl[p as usize].life > k.life)
             && k.sac.as_ref().map_or(true, |f| !self.victims(p, f).is_empty())
+            // --- named7
+            && k.homes.as_ref().is_none_or(|e| self.homing(p, &e.f, !k.home).len() as i32 >= self.num(&e.n, &self.ctx(p, v))) && self.pitchable(p, &k.pitches, from)
             && k.exile.as_ref().map_or(true, |e| {
                 let have = self.pl[p as usize].hand.iter().enumerate().filter(|&(i, &h)| from != From::Hand(i) && self.fits(&e.f, &self.card_view(h, p), p, 0)).count();
                 have as i32 >= self.num(&e.n, &self.ctx(p, v))
@@ -154,6 +156,9 @@ impl Game {
                 self.leave(i, if k.home { How::Bounce } else { How::Sacrifice });
             }
         }
+        // --- named7
+        if let Some(e) = &k.homes { self.send_homes(p, card, e, !k.home) }
+        if !k.pitches.is_empty() { self.pitch_all(p, card, &k.pitches) }
         if let Some(e) = &k.exile {
             for _ in 0..self.num(&e.n, &self.ctx(p, self.card_view(card, p))) {
                 let ok = |g: &Game, k: CardId| g.fits(&e.f, &g.card_view(k, p), p, 0);
