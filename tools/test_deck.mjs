@@ -186,9 +186,9 @@ test("a list may name its bracket", () => { const b = (t) => build(lib, `Name = 
 test("asking for missing cards: their names, nothing else, and an address that GitHub takes", () => {
   const of = (deck, name = "My secret deck") => build(lib, `Name = ${name}\n\nCommander\n1 ${SAI.commander}\n\nDeck\n${deck}`), read = (u) => { const q = new URL(u); return [q.searchParams.get("title"), q.searchParams.get("body")]; };
   assert.equal(wish(of("99 Island")), "");
-  const u = wish(of("1 Ghost Town\n1 Squandered Resources\n1 Sol Ring\n1 Xqzzt the Unprinted\n95 Island")), [t, b] = read(u);
-  assert.ok(u.startsWith("https://github.com/JeppeHagedorn/edh-pod-sim/issues/new?title=")); assert.match(t, /^Cards wanted: (Squandered Resources, Ghost Town|Ghost Town, Squandered Resources)$/);
-  assert.match(b, /^These cards don’t work yet:\n\n- (Ghost Town\n- Squandered Resources|Squandered Resources\n- Ghost Town)\n$/); assert.doesNotMatch(t + b, /secret|Sai|Sol Ring|Island|Xqzzt/);
+  const u = wish(of("1 Ghost Town\n1 Tromokratis\n1 Sol Ring\n1 Xqzzt the Unprinted\n95 Island")), [t, b] = read(u);
+  assert.ok(u.startsWith("https://github.com/JeppeHagedorn/edh-pod-sim/issues/new?title=")); assert.match(t, /^Cards wanted: (Tromokratis, Ghost Town|Ghost Town, Tromokratis)$/);
+  assert.match(b, /^These cards don’t work yet:\n\n- (Ghost Town\n- Tromokratis|Tromokratis\n- Ghost Town)\n$/); assert.doesNotMatch(t + b, /secret|Sai|Sol Ring|Island|Xqzzt/);
   const gloves = read(wish(build(lib, "Commander\n1 Krenko, Mob Boss\n\nDeck\n1 Vectis Gloves\n98 Mountain"))); assert.deepEqual(gloves, ["Cards wanted: Vectis Gloves", "These work but for a line:\n\n- Vectis Gloves\n"]);
   // more of the longest names than an address holds: as many as fit, the others are counted
   const long = Object.keys(lib.blanks).sort((a, c) => c.length - a.length).slice(0, 180).map((name) => ({ name })), v = wish({ blank: { cards: long }, part: { cards: [] } }), [vt, vb] = read(v), k = vb.match(/^- /gm).length;
