@@ -10,7 +10,7 @@ pub(crate) struct Six {
     /// what the spell that is being cast costs, by the effect that lets it be cast
     pub(super) price: std::cell::Cell<Option<Cost>>,
     /// cards in exile that come back: card, owner, what ends it
-    held: Vec<(CardId, u8, Until6)>,
+    pub(super) held: Vec<(CardId, u8, Until6)>,
     /// permanents that are phased out until a permanent leaves: that one, the first of those
     sealed: Vec<(u32, u32)>,
     /// who was the monarch at the last look
@@ -22,10 +22,12 @@ pub(crate) struct Six {
     pub(super) deeds: deeds::Deeds,
     /// the spell that is countered next goes into exile, and this player may cast it
     pub(super) takes: Option<u8>,
+    /// the copy of this card that is being cast becomes a token
+    pub(super) mint: Option<CardId>,
 }
 /// An opponent of this player becomes the monarch / this permanent leaves.
 #[derive(Clone, Copy, PartialEq)]
-enum Until6 { Crown(u8), Leaves(u32) }
+pub(super) enum Until6 { Crown(u8), Leaves(u32), /** ... and it comes back tapped */ Tapped(u32) }
 /// (`Phased::ctrl`) nobody's untap step brings it back.
 const SEALED: u8 = 250;
 
@@ -37,13 +39,14 @@ impl Game {
     pub(super) fn named6_turn(&mut self) { self.deeds_turn(); self.named.six.upkeeps = (0, 0) }
     /// Whatever these rules wait for, looked at whenever triggers are settled.
     pub(super) fn six_settles(&mut self) {
+        self.deeds_settle();
         if self.named.six.crown != self.monarch {
             self.named.six.crown = self.monarch;
             if let Some(q) = self.monarch { self.unlock(|u| matches!(u, Until6::Crown(p) if *p != q)) }
         }
         if !self.named.six.held.is_empty() {
             let there: Vec<u32> = self.bf.iter().map(|m| m.id).chain(self.phased.iter().flat_map(|x| x.perms.iter().map(|m| m.id))).collect();
-            self.unlock(|u| matches!(u, Until6::Leaves(id) if !there.contains(id)));
+            self.unlock(|u| matches!(u, Until6::Leaves(id) | Until6::Tapped(id) if !there.contains(id)));
         }
         if !self.named.six.sealed.is_empty() {
             let there: Vec<u32> = self.bf.iter().map(|m| m.id).chain(self.phased.iter().flat_map(|x| x.perms.iter().map(|m| m.id))).collect();
@@ -55,14 +58,14 @@ impl Game {
     fn unlock(&mut self, over: impl Fn(&Until6) -> bool) {
         let (go, stay): (Vec<_>, Vec<_>) = std::mem::take(&mut self.named.six.held).into_iter().partition(|x| over(&x.2));
         self.named.six.held = stay;
-        for (card, q, _) in go {
+        for (card, q, u) in go {
             if !self.pl[q as usize].alive { continue }
             // (a commander may have gone to the command zone, and stays there)
             let Some(k) = self.pl[q as usize].gone.iter().rposition(|&x| x == card) else { continue };
             self.pl[q as usize].gone.remove(k);
             say!(self, "    {} returns", self.def(card).name);
             self.place = Some(Place::Exile);
-            self.enter(card, q, q, 0, false, false, None);
+            self.enter(card, q, q, 0, matches!(u, Until6::Tapped(_)), false, None);
         }
     }
     /// It phases in, tapped.
@@ -100,6 +103,7 @@ impl Game {
             Cond::Tossed(f) => self.tossed.is_some_and(|k| self.fits(f, &self.card_view(k, c.ctrl), c.ctrl, 0)),
             Cond::InCombat => self.phase == Phase::Combat,
             Cond::ExtraNow => self.named.six.deeds.extra,
+            Cond::TopPlots => self.pl[c.ctrl as usize].library.last().is_some_and(|&k| self.def(k).types & LAND == 0 && self.def(k).cost.x == 0 && self.can_pay(c.ctrl, &self.def(k).cost, None, 0)),
             Cond::Forced => self.idx(c.it.id).is_some_and(|i| self.bf[i].goaded != 0 || self.bf[i].kw & MUST_ATTACK != 0),
             _ => unreachable!(),
         }
@@ -235,19 +239,25 @@ impl Game {
 
     // ---- casting from somewhere
     /// The cards that `Fx::CastFrom` could cast now: card, owner, zone.
-    fn castables(&self, me: u8, f: &Filter, from: Zones, whose: &[u8], most: i32) -> Vec<Lying> {
+    fn castables(&self, me: u8, src: u32, f: &Filter, from: Zones, whose: &[u8], most: i32) -> Vec<Lying> {
         let mut all = vec![];
         for &q in whose {
             let z = &self.pl[q as usize];
             if from.0 & Zones::HAND != 0 { all.extend(z.hand.iter().map(|&k| (k, q, None))) }
             if from.0 & Zones::GRAVEYARD != 0 { all.extend(z.gy.iter().map(|&k| (k, q, Some(Place::Graveyard)))) }
         }
+        if from.0 & Zones::KEPT != 0 { if let Some(i) = self.idx(src) { all.extend(self.bf[i].kept.iter().map(|x| (x.0, x.1, Some(Place::Exile)))) } }
         all.retain(|&(k, q, z)| { let d = self.def(k); d.types & LAND == 0 && d.mv <= most && self.fits(f, &self.card_view(k, q), me, 0) && (z.is_none() || self.may_cast(me, k, z)) });
         all.sort_by_key(|&(k, q, z)| (-self.def(k).mv, k, q, z.is_some()));
         all.dedup_by_key(|x| (x.0, x.1, x.2.is_some()));
         all
     }
     fn take_card(&mut self, x: Lying) -> bool {
+        if x.2 == Some(Place::Exile) {
+            let Some((i, k)) = self.bf.iter().enumerate().find_map(|(i, m)| Some((i, m.kept.iter().position(|e| (e.0, e.1) == (x.0, x.1))?))) else { return false };
+            self.bf[i].kept.remove(k);
+            return true;
+        }
         let z = &mut self.pl[x.1 as usize];
         let l = if x.2.is_none() { &mut z.hand } else { &mut z.gy };
         let Some(k) = l.iter().rposition(|&c| c == x.0) else { return false };
@@ -273,6 +283,7 @@ impl Game {
     /// The card goes to where it can be cast for its cost, and how that is done; None: it can't be, and it stays where it is.
     fn paid_way(&mut self, me: u8, x: Lying, any: bool, gone: bool) -> Option<Action> {
         let (card, q, _) = x;
+        let from = self.bf.iter().position(|m| x.2 == Some(Place::Exile) && m.kept.contains(&(card, q)));
         if !self.take_card(x) { return None }
         let until = self.turn;
         self.pl[me as usize].exile.push(Playable { card, until, burn: 0, free: false, owner: q, any, by: if gone { EXILED_AFTER } else { FROM_GRAVE } });
@@ -280,7 +291,7 @@ impl Game {
         let d = self.def(card);
         let xs: Vec<i32> = if d.cost.x > 0 { (0..=12).rev().collect() } else { vec![d.plain_x(), 0, 1] };
         let best = xs.into_iter().map(|x| Action::Cast(From::Exile(i), x)).find(|&a| self.legal(me, a));
-        if best.is_none() { self.pl[me as usize].exile.pop(); let z = &mut self.pl[q as usize]; if x.2.is_none() { z.hand.push(card) } else { z.gy.push(card) } }
+        if best.is_none() { self.pl[me as usize].exile.pop(); if let Some(i) = from { self.bf[i].kept.push((card, q)); return best } let z = &mut self.pl[q as usize]; if x.2.is_none() { z.hand.push(card) } else { z.gy.push(card) } }
         best
     }
     fn cast_from(&mut self, fx: &'static Fx, c: &mut Ctx) {
@@ -290,7 +301,7 @@ impl Game {
         for _ in 0..if *all { 40 } else { 1 } {
             let most = mv.as_ref().map_or(999, |n| self.num(n, c));
             let who = self.players(whose, c);
-            let mut of = self.castables(me, f, *from, &who, most);
+            let mut of = self.castables(me, c.src.id, f, *from, &who, most);
             let life = self.pl[me as usize].life;
             of.retain(|&x| match &pay[..] {
                 "mana" => self.probe().paid_way(me, x, *any, *gone).is_some(),

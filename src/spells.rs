@@ -179,6 +179,8 @@ impl Game {
             let haste = haste || blitz;
             self.casting = true;
             self.cast_now = self.token_copy.is_none();
+            // --- named6 (a copy of a card in exile)
+            if after == After::Nowhere && self.named.six.mint == Some(card) { self.token_copy = Some(None) }
             let id = self.enter(card, owner, p, x, false, haste || dash, None);
             self.cast_now = false;
             if let (true, Some(i)) = (dash, self.idx(id)) { self.bf[i].until = Some(How::Bounce) }

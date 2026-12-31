@@ -16,8 +16,11 @@ impl Game {
         m.claims.retain(|c| *c != (p, eot));
         m.claims.push((p, eot));
         if m.ctrl == p { return }
+        let was = m.ctrl;
         (m.ctrl, m.sick, m.attacking, m.blocking, m.stolen) = (p, true, None, false, m.owner != p);
         let id = m.id;
+        // --- named6
+        if self.any.named { self.control_lost(i, was) }
         for f in &mut self.fights { f.1.retain(|&x| x != id) }
     }
     /// Control effects end (their player has left the game, or the turn is over): the newest of the others counts again.
@@ -29,7 +32,9 @@ impl Game {
             m.claims.retain(|c| !over(c));
             let q = m.claims.last().map_or(m.owner, |c| c.0);
             if q == m.ctrl { continue }
+            let was = m.ctrl;
             (m.ctrl, m.stolen, m.sick, m.attacking, m.blocking) = (q, q != m.owner, true, None, false);
+            if self.any.named { self.control_lost(i, was) }
             say!(self, "    {} controls {} again", self.name(q), self.def(self.bf[i].card).name);
         }
     }
@@ -40,7 +45,9 @@ impl Game {
         m.claims.retain(|c| *c != (q, false));
         let p = m.claims.last().map_or(m.owner, |c| c.0);
         if p == m.ctrl { return }
+        let was = m.ctrl;
         (m.ctrl, m.stolen, m.sick, m.attacking, m.blocking) = (p, p != m.owner, true, None, false);
+        if self.any.named { self.control_lost(i, was) }
         say!(self, "    {} controls {} again", self.name(p), self.def(self.bf[i].card).name);
     }
     /// Whom permanent i works for in the long run: its owner if it goes round the table, not who has it for a turn.

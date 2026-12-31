@@ -2830,6 +2830,8 @@ impl Game {
     }
     /// The spell that was cast for the offer of `giver` has entered.
     pub(super) fn offer_comes(&mut self, giver: CardId, id: u32, p: u8) {
+        // --- named6
+        if self.def(giver).r.offer.as_ref().is_some_and(|o| o.warp) { if let Some(i) = self.idx(id) { (self.bf[i].until, self.bf[i].warped) = (Some(How::Exile), 1) } return }
         let (Some(o), Some(&loan)) = (&self.def(giver).r.offer, self.def(giver).loans.first()) else { return };
         if !o.blitz { return self.kid_comes(loan, id, p) }
         if let Some(i) = self.idx(id) { (self.bf[i].until, self.bf[i].also) = (Some(How::Sacrifice), Some(loan)) }

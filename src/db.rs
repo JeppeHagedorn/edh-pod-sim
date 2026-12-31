@@ -943,6 +943,9 @@ pub enum Num {
     TossedMv,
     /// rad counters / 1 if the source has an odd number of counters / the Auras of yours that were on "it"
     Rads,
+    /// the damage that "it" had taken when it left / how many cards have page counters
+    ItsWounds,
+    Pages,
     SrcOdd,
     ItsAuras,
     // --- end
@@ -1108,7 +1111,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- late
         "warps" => Num::Warps,
         // --- named6
-        "tossed_mv" => Num::TossedMv, "rad" => Num::Rads, "src.odd" => Num::SrcOdd, "its_auras" => Num::ItsAuras,
+        "tossed_mv" => Num::TossedMv, "rad" => Num::Rads, "its_wounds" => Num::ItsWounds, "pages" => Num::Pages, "src.odd" => Num::SrcOdd, "its_auras" => Num::ItsAuras,
         "my_turns" => Num::MyTurns, "opp_casts" => Num::OppCasts,
         "devotion_white" => Num::Devotion("W".into()), "devotion_green" => Num::Devotion("G".into()), "opp_lost" => Num::OppLost, "most_lost" => Num::MostLost, "rock_mana" => Num::RockMana, "devotion_u" => Num::Devotion("U".into()),
         // --- end
@@ -1377,6 +1380,8 @@ pub enum Cond {
     /// it is some combat phase / a turn that an effect has added
     InCombat,
     ExtraNow,
+    /// the top card of the library is no land, and its cost can be paid
+    TopPlots,
     Tossed(Filter),
     // --- end
 }
@@ -1481,7 +1486,7 @@ impl TryFrom<String> for Cond {
             // --- late
             "from_the_grave" => Cond::FromTheGrave, "renowned" => Cond::Renowned, "monstrous" | "solved" => Cond::IsMonstrous, "quiet_turn" => Cond::QuietTurn, "busy_turn" => Cond::BusyTurn, "night" => Cond::Night,
             // --- named6
-            "forced" => Cond::Forced, "in_combat" => Cond::InCombat, "extra_turn" => Cond::ExtraNow,
+            "forced" => Cond::Forced, "in_combat" => Cond::InCombat, "extra_turn" => Cond::ExtraNow, "top_plots" => Cond::TopPlots,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1685,6 +1690,29 @@ pub enum Deed {
     Stalked,
     /// surveil n
     SurveilN,
+    /// a card exiled with the source that has mana value X goes to its owner's graveyard, and you gain X life
+    Digest,
+    /// the source and four other artifact creatures or Vehicles of yours are exiled: a token `name`; when it leaves, all but the source return tapped
+    Assemble,
+    /// a creature of yours that has just dealt combat damage to "that player" may be sacrificed: `fx` about it as "it"
+    Descend,
+    /// up to one instant or sorcery card in "that player"'s graveyard is exiled with a page counter / a card with one may be cast for nothing
+    Page,
+    ReadPage,
+    /// X + 1 cards from the top: a creature card and a land card of them to hand (X of 5 and more: or onto the battlefield)
+    Twilight,
+    /// when "it" leaves the battlefield the source becomes `name`, for which an opponent is chosen
+    Befriend,
+    /// the top card of your library is plotted for its mana cost
+    PlotTop,
+    /// the spell's card, exiled as it was cast from the graveyard, enters as `name` with a finality counter
+    Origins,
+    /// draw a card: "it" gets +X/+X this turn and you lose X life, its mana value
+    RevealDraw,
+    /// when "it", a token, leaves, the card in exile that it copies goes to its owner's graveyard
+    LaidBack,
+    /// what your opponents control can be aimed at this turn by whatever you have: no ward, no protection
+    Expose,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -4176,6 +4204,9 @@ pub struct Offer {
     /// only from hand
     #[serde(default)]
     pub hand: bool,
+    /// --- named6: warp: exiled at the next end step, and castable from there later
+    #[serde(default)]
+    pub warp: bool,
     /// blitz: haste, sacrificed at the next end step, and it has the triggers of the first `lend`. Else (evoke) those are "kid" triggers
     #[serde(default)]
     pub blitz: bool,
@@ -4318,6 +4349,9 @@ pub const NO_EQUIP: u8 = 99;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Equip {
+    /// --- named6: it costs a card from hand as well
+    #[serde(default)]
+    pub pitch: bool,
     /// --- late: its equip ability costs that much less ("it" is the creature that it goes to)
     #[serde(default)]
     pub less: Option<Num>,
@@ -5591,6 +5625,17 @@ pub struct Rules {
     pub loyal_new: bool,
     pub rad_heals: bool,
     pub ramses: bool,
+    /// mana of it that is spent gives the next artifact spell sunburst / so many cards for whoever loses control of it / all damage to its controller and their other permanents is dealt to it / damage stays on it
+    pub suns: bool,
+    pub forsaken: i32,
+    pub soaks_all: bool,
+    pub keeps_wounds: bool,
+    /// its warp cost works from the graveyard, too / the enchanted land makes so much more {G} / instants and sorceries in its controller's graveyard have flashback in their own turn, Lessons for this cost
+    pub warps_back: bool,
+    pub land_mana_by: Option<Num>,
+    pub flash_own: Option<Cost>,
+    /// whenever the opponent chosen for it loses, its controller wins
+    pub nemesis: bool,
     /// matching lands are Islands and nothing else
     pub soaks: Option<Filter>,
     /// matching creatures lose all abilities and have this base power and toughness
@@ -6244,7 +6289,7 @@ impl Any {
             limits: /* --- names4 */ every(&c.r).into_iter().any(|f| matches!(f, Fx::Truce { .. })) || c.r.once_each || c.r.emissary || c.walls_off || c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || c.r.crawl_if.is_some() || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
             combat_times: c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))),
             stay: c.r.one_untap || c.r.heavy_stay.is_some() || c.r.one_land, rod: c.r.null_rod, lend: c.r.lend_any.is_some(), notes: c.notes(), sly: c.r.equip.as_ref().is_some_and(|q| q.sly.is_some()),
-            land_mana: c.r.keeper || c.r.land_mana > 0,
+            land_mana: c.r.keeper || c.r.land_mana > 0 || c.r.land_mana_by.is_some(),
             shigeki: c.r.free_commander || c.r.activation_haste || c.r.shield || c.r.own_turn_spells || c.r.no_attack.is_some() || c.r.cumulative.is_some() || /* --- names4 */ c.r.level_grant.is_some() || every(&c.r).into_iter().any(|f| matches!(f, Fx::Owe { .. })),
             short: c.r.short_library, fee: c.r.mana.iter().any(|a| a.fee > 0), extra: c.r.tap_extra.is_some(),
             alena: c.r.tap_bonus.is_some() || c.r.opp_double || c.r.shields > 0 || c.shielding || c.r.strike_bonus || c.r.ram || c.r.vigor || c.r.foe || c.kw & LURES != 0 || /* late */ lures(c)
@@ -6362,7 +6407,7 @@ fn named_by(c: &Card, words: &str) -> bool {
 // --- named6
 /// Some rule of it is in src/named6.rs and has to be looked for.
 fn six(r: &Rules) -> bool {
-    r.ward_by.is_some() || r.explores_twice || r.connives_more || r.devout || r.loyal_more > 0 || r.loyal_new || r.rad_heals || r.ramses || r.trig.iter().any(|t| t.on == Ev::Crewed)
+    r.ward_by.is_some() || r.explores_twice || r.connives_more || r.devout || r.loyal_more > 0 || r.suns || r.forsaken > 0 || r.soaks_all || r.keeps_wounds || r.warps_back || r.land_mana_by.is_some() || r.flash_own.is_some() || r.nemesis || r.loyal_new || r.rad_heals || r.ramses || r.trig.iter().any(|t| t.on == Ev::Crewed)
         || r.dyes_for.is_some() || r.walker_bane || r.votes_more || r.pool_fades || r.soaks.is_some() || r.fades.is_some() || r.quiet_deaths || r.splits_draws || r.no_wane.is_some() || r.lives_on.is_some() || r.throne || r.lend_cycle.is_some() || r.lend_miracle.is_some()
         || r.damps || r.damps_spells || r.needles.is_some() || r.bridge.is_some()
         || every(r).into_iter().any(|f| matches!(f, Fx::CastFrom { pay, .. } if pay == "mana") || matches!(f, Fx::Deed { .. } | Fx::AirbendIt | Fx::Partition | Fx::Jail { .. } | Fx::Tether { .. } | Fx::Seal6 { .. } | Fx::Upkeeps { .. } | Fx::WonderAt | Fx::WonderX { .. }))

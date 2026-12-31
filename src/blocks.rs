@@ -344,6 +344,8 @@ impl Game {
                 out.extend(self.def(card).r.act.iter().map(|a| (card, a)));
             }
         }
+        // --- named6 (an emblem of Karn's)
+        if self.any.named { let p = self.bf[i].ctrl; for &k in &self.pl[p as usize].emblems { let d = self.def(k); for (l, &card) in d.r.lend.iter().zip(&d.loans) { if self.fits_at(&l.f, i, p, 0) { out.extend(self.def(card).r.act.iter().map(|a| (card, a))) } } } }
         out.truncate((STAGE - LENT) as usize);
         out
     }

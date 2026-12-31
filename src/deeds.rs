@@ -19,16 +19,99 @@ pub(crate) struct Deeds {
     hunted: [u8; 8],
     /// Auras that have left: what they were on, which, whose
     worn: Vec<(u32, u32, u8)>,
+    /// by player: artifact spells to come that have sunburst
+    pub(super) suns: [i32; 8],
+    /// creatures that have dealt combat damage to a player in this combat
+    pub(super) hitters: Vec<(u32, u8)>,
+    /// cards in exile with page counters, and whose they are
+    pub(super) pages: Vec<(CardId, u8)>,
+    /// when the second one leaves, the first becomes this
+    friends: Vec<(u32, u32, CardId)>,
+    /// (`Rules::nemesis`) the player chosen for it
+    rivals: Vec<(u32, u8)>,
+    /// cards that enter from exile as something else: owner, who controls it, the face
+    origins: Vec<(CardId, u8, u8, CardId)>,
+    /// cards that players still draw, because they have lost control of something
+    owed: Vec<(u8, i32)>,
+    /// tokens, and the cards in exile that go to the graveyard when these leave
+    ghosts: Vec<(u32, CardId)>,
+    /// the damage on what has left
+    wounds: Vec<(u32, i32)>,
+    /// (bits) whose permanents have neither ward nor protection this turn
+    pub(super) open: u8,
+    /// damage is being dealt to what takes all of it
+    taking: bool,
     /// this turn was added by an effect
     pub(super) extra: bool,
 }
 
+impl Deeds { pub(super) fn wounds_of(&self, id: u32) -> i32 { self.wounds.iter().rev().find(|x| x.0 == id && id != 0).map_or(0, |x| x.1) } }
+
 impl Game {
     // ---- when
-    pub(super) fn deeds_turn(&mut self) { self.named.six.deeds.hunted = [0; 8] }
+    pub(super) fn deeds_turn(&mut self) { let d = &mut self.named.six.deeds; (d.hunted, d.suns, d.open) = ([0; 8], [0; 8], 0); d.hitters.clear() }
+    /// Before anybody acts again.
+    pub(super) fn deeds_settle(&mut self) {
+        for (q, n) in std::mem::take(&mut self.named.six.deeds.owed) { if self.pl[q as usize].alive { self.draw(q, n) } }
+        for (card, owner, p, face) in std::mem::take(&mut self.named.six.deeds.origins) {
+            let Some(k) = self.pl[owner as usize].gone.iter().rposition(|&x| x == card) else { continue };
+            self.pl[owner as usize].gone.remove(k);
+            say!(self, "    {} enters as {}", self.def(card).name, self.def(face).name);
+            (self.place, self.back_of) = (Some(Place::Exile), Some(card));
+            let id = self.enter(face, owner, p, 0, false, false, None);
+            if let Some(i) = self.idx(id) { self.bf[i].finality = true }
+        }
+        if !self.named.six.deeds.ghosts.is_empty() {
+            let there: Vec<u32> = self.bf.iter().map(|m| m.id).chain(self.phased.iter().flat_map(|x| x.perms.iter().map(|m| m.id))).collect();
+            let (stay, go): (Vec<_>, Vec<_>) = std::mem::take(&mut self.named.six.deeds.ghosts).into_iter().partition(|x| there.contains(&x.0));
+            self.named.six.deeds.ghosts = stay;
+            for (_, card) in go { for q in 0..self.pl.len() { if let Some(k) = self.pl[q].gone.iter().rposition(|&x| x == card) { self.pl[q].gone.remove(k); self.to_gy(q as u8, card); break } } }
+        }
+        if !self.named.six.deeds.friends.is_empty() {
+            let there: Vec<u32> = self.bf.iter().map(|m| m.id).chain(self.phased.iter().flat_map(|x| x.perms.iter().map(|m| m.id))).collect();
+            let (go, stay): (Vec<_>, Vec<_>) = std::mem::take(&mut self.named.six.deeds.friends).into_iter().filter(|x| there.contains(&x.0)).partition(|x| !there.contains(&x.1));
+            self.named.six.deeds.friends = stay;
+            for (id, _, face) in go {
+                let Some(i) = self.idx(id) else { continue };
+                let p = self.bf[i].ctrl;
+                say!(self, "    {} becomes {}", self.def(self.bf[i].card).name, self.def(face).name);
+                self.turn_into(i, face);
+                self.refresh();
+                if self.def(face).r.nemesis {
+                    let of = self.opps(p);
+                    if let Some(q) = self.choose_player(p, "Which opponent? When that player loses the game, you win.", Some(face), &of, |g| of.iter().copied().min_by_key(|&q| g.pl[q as usize].life)) { say!(self, "    {} chooses {}", self.name(p), self.name(q)); self.named.six.deeds.rivals.push((id, q)) }
+                }
+            }
+        }
+    }
+    /// The Lesson's price, or none of its own, if this card has flashback by a permanent in its player's own turn.
+    pub(super) fn lesson(&self, p: u8, card: CardId) -> Option<Option<Cost>> {
+        if self.active != p || self.def(card).types & (INSTANT | SORCERY) == 0 { return None }
+        let k = self.bf.iter().find(|m| m.ctrl == p && !m.blank && self.def(m.card).r.flash_own.is_some()).and_then(|m| self.def(m.card).r.flash_own)?;
+        Some(self.def(card).kind_of("Lesson").then_some(k))
+    }
+    /// What takes all damage to p and p's other permanents (`but`: one of them).
+    pub(super) fn takes_all(&self, p: u8, but: u32) -> Option<usize> {
+        if self.named.six.deeds.taking { return None }
+        self.bf.iter().position(|m| m.ctrl == p && m.id != but && !m.blank && self.def(m.card).r.soaks_all)
+    }
+    pub(super) fn taken(&mut self, i: usize, n: i32, src: &View) {
+        self.named.six.deeds.taking = true;
+        say!(self, "    {} takes {n} damage", self.def(self.bf[i].card).name);
+        self.hit_perm(i, n, src);
+        self.named.six.deeds.taking = false;
+    }
+    /// `was` has lost control of the permanent at i.
+    pub(super) fn control_lost(&mut self, i: usize, was: u8) { let n = self.def(self.bf[i].card).r.forsaken; if n > 0 && !self.bf[i].blank { self.named.six.deeds.owed.push((was, n)) } }
+    pub(super) fn wounded_left(&mut self, m: &Perm) {
+        let n = self.def(m.card).r.forsaken;
+        if n > 0 && !m.blank { self.named.six.deeds.owed.push((m.ctrl, n)) }
+        if m.dmg > 0 && m.types & CREATURE != 0 { let l = &mut self.named.six.deeds.wounds; if l.len() > 60 { l.drain(..30); } l.push((m.id, m.dmg)) }
+    }
     /// After the triggers of the upkeep.
     pub(super) fn upkeep_ends(&mut self) { if std::mem::take(&mut self.named.six.deeds.burns) { self.empty_pools() } }
     pub(super) fn combat_ends(&mut self) {
+        self.named.six.deeds.hitters.clear();
         for (id, how) in std::mem::take(&mut self.named.six.deeds.fleeting) {
             let Some(i) = self.idx(id) else { continue };
             if how != How::Sacrifice { self.leave(i, how) } else if self.sacrificable(i) { self.sacrificed(i); }
@@ -57,9 +140,10 @@ impl Game {
     }
     /// q is out: has somebody won by that (Ramses)?
     pub(super) fn hunted_down(&mut self, q: u8) {
+        let rival = self.named.six.deeds.rivals.iter().filter(|x| x.1 == q).find_map(|x| self.idx(x.0).filter(|&i| !self.bf[i].blank && self.def(self.bf[i].card).r.nemesis)).map(|i| self.bf[i].ctrl);
         for p in self.alive() {
-            if self.named.six.deeds.hunted[p as usize & 7] >> q & 1 == 1 && self.has(p, |r| r.ramses) && !self.cant_win(p) {
-                say!(self, "    {} wins the game (Ramses)", self.name(p));
+            if rival == Some(p) && !self.cant_win(p) || self.named.six.deeds.hunted[p as usize & 7] >> q & 1 == 1 && self.has(p, |r| r.ramses) && !self.cant_win(p) {
+                say!(self, "    {} wins the game by that", self.name(p));
                 for o in self.opps(p) { self.pl[o as usize].life = self.pl[o as usize].life.min(0) }
                 return;
             }
@@ -125,6 +209,7 @@ impl Game {
     /// A copy of a card in exile may be cast: for nothing, or for its cost and `pay` life.
     fn cast_the_copy(&mut self, me: u8, card: CardId, pay: Option<i32>, about: Option<CardId>) {
         if !self.castable_free(me, card) { return }
+        self.named.six.mint = Some(card);
         match pay {
             None => { self.cast_one(me, &mut vec![(card, me)], 99, After::Nowhere); }
             Some(life) => {
@@ -137,6 +222,7 @@ impl Game {
                 go(self, k);
             }
         }
+        self.named.six.mint = None;
         self.settle();
     }
     /// A countered spell is exiled and may be cast for nothing.
@@ -444,17 +530,128 @@ impl Game {
                 let by: Vec<View> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.fits_at(f, i, me, src)).map(|i| self.view(i)).collect();
                 for v in by { if let Some(i) = self.idx(c.it.id) { self.dmg_perm(i, 1, &v) } }
             }
+            Deed::Digest => {
+                let Some(i) = self.idx(src) else { return };
+                let x = c.x;
+                let of: Vec<usize> = (0..self.bf[i].exiled.len()).filter(|&k| self.def(self.bf[i].exiled[k].0).mv == x).collect();
+                if of.is_empty() { return }
+                let k = self.ask_by(me, "Put which card into its owner's graveyard?", about, of.len(), |g, k| Pick::Card(g.bf[i].exiled[of[k]].0), |_| 0);
+                let (card, q) = self.bf[i].exiled.remove(of[k]);
+                say!(self, "    {} goes to {}'s graveyard", self.def(card).name, self.name(q));
+                self.to_gy(q, card);
+                self.gain(me, x);
+            }
+            Deed::Assemble => {
+                let Some(i) = self.idx(src) else { return };
+                let mut ids: Vec<u32> = (0..self.bf.len()).filter(|&j| j != i && self.bf[j].ctrl == me && self.fits_at(f, j, me, src)).map(|j| self.bf[j].id).collect();
+                if ids.len() < 4 { return }
+                ids.sort_by(|&a, &b| self.perm_value(self.idx(a).unwrap()).total_cmp(&self.perm_value(self.idx(b).unwrap())).then(a.cmp(&b)));
+                let of: Vec<Pick> = ids.iter().map(|&x| Pick::Perm(x)).collect();
+                let v = self.choose_some(me, "Exile which four?", about, &of, 4, 4, |_| vec![0, 1, 2, 3]);
+                let mut cards = vec![];
+                for id in v.into_iter().map(|k| ids[k]) {
+                    let Some(j) = self.idx(id) else { continue };
+                    if !self.is_a_token(j) { let (k, q) = (self.bf[j].real(), self.bf[j].owner); for k in self.parts(k) { cards.push((k, q)) } }
+                    self.leave(j, How::Exile);
+                }
+                if let Some(i) = self.idx(src) { self.leave(i, How::Exile) }
+                let id = self.enter(self.db.index[name], me, me, 0, false, false, None);
+                for (k, q) in cards { self.named.six.held.push((k, q, named6::Until6::Tapped(id))) }
+            }
+            Deed::Descend => {
+                let q = c.that;
+                let mut ids: Vec<u32> = self.named.six.deeds.hitters.iter().filter(|x| x.1 == q).map(|x| x.0).filter(|&x| self.idx(x).is_some_and(|i| self.bf[i].ctrl == me && self.sacrificable(i))).collect();
+                ids.sort(); ids.dedup();
+                if ids.is_empty() { return }
+                if !self.is_human(me) { ids.sort_by(|&a, &b| self.perm_value(self.idx(a).unwrap()).total_cmp(&self.perm_value(self.idx(b).unwrap())).then(a.cmp(&b))); ids.truncate(3) }
+                let c1 = Ctx { used: vec![], ..Game::again(c) };
+                let go = |g: &mut Game, k: usize| if let Some(i) = ids.get(k).and_then(|&x| g.idx(x)) { let it = g.view(i); if g.sacrificed(i) { g.run(then, &mut Ctx { it, ..Game::again(&c1) }) } };
+                let k = self.ask_each(me, "Sacrifice which one, for a creature of a type of its own?", about, ids.len() + 1, |_, k| or_none(ids.get(k).map(|&x| Pick::Perm(x))), go);
+                go(self, k);
+            }
+            Deed::Page => {
+                let q = c.that;
+                let gy = self.pl[q as usize].gy.clone();
+                let of: Vec<CardId> = gy.iter().copied().filter(|&k| self.def(k).types & (INSTANT | SORCERY) != 0).collect();
+                if of.is_empty() { return }
+                let Some(k) = self.choose_card(me, &format!("Exile which card from {}'s graveyard?", self.name(q)), about, true, &of, |g| (0..of.len()).max_by_key(|&k| (g.castable_free(me, of[k]), g.def(of[k]).mv, std::cmp::Reverse(k)))) else { return };
+                let l = &mut self.pl[q as usize].gy;
+                let at = l.iter().rposition(|&x| x == of[k]).unwrap();
+                l.remove(at);
+                self.crime(me);
+                say!(self, "    exiles {} with a page counter", self.def(of[k]).name);
+                self.pl[q as usize].gone.push(of[k]);
+                self.named.six.deeds.pages.push((of[k], q));
+            }
+            Deed::ReadPage => {
+                let mut of: Vec<(CardId, u8)> = self.named.six.deeds.pages.iter().copied().filter(|x| self.pl[x.1 as usize].gone.contains(&x.0) && self.castable_free(me, x.0)).collect();
+                of.sort_by_key(|x| (-self.def(x.0).mv, x.0)); of.dedup();
+                if !self.is_human(me) { of.truncate(5) }
+                let go = |g: &mut Game, k: usize| if let Some(&(card, q)) = of.get(k) {
+                    let Some(at) = g.pl[q as usize].gone.iter().rposition(|&x| x == card) else { return };
+                    g.pl[q as usize].gone.remove(at);
+                    if let Some(j) = g.named.six.deeds.pages.iter().position(|&x| x == (card, q)) { g.named.six.deeds.pages.remove(j); }
+                    g.place = Some(Place::Exile);
+                    g.cast_free(me, card, q, After::Graveyard, false, false);
+                    g.place = None;
+                };
+                if of.is_empty() { return }
+                let k = self.ask_each(me, "Cast which card without paying its mana cost?", about, of.len() + 1, |_, k| or_none(of.get(k).map(|x| Pick::Card(x.0))), go);
+                go(self, k);
+            }
+            Deed::Twilight => {
+                let x = c.x;
+                let mut seen: Vec<CardId> = (0..=x).map_while(|_| self.pop_top(me)).collect();
+                if seen.is_empty() { return }
+                say!(self, "    reveals {}", self.list_names(&seen));
+                // ("a creature card and/or a land card": one of them at least)
+                let mut one = false;
+                for kind in [CREATURE, LAND] {
+                    let of: Vec<CardId> = seen.iter().copied().filter(|&k| self.def(k).types & kind != 0).collect();
+                    if of.is_empty() { continue }
+                    let may = one || kind == CREATURE && seen.iter().any(|&k| self.def(k).types & LAND != 0);
+                    let best = |g: &Game| (0..of.len()).max_by(|&a, &b| g.field_worth(of[a]).total_cmp(&g.field_worth(of[b])).then(b.cmp(&a)));
+                    let Some(k) = self.choose_card(me, if kind == LAND { "Which land card?" } else { "Which creature card?" }, about, may, &of, best) else { continue };
+                    one = true;
+                    seen.remove(seen.iter().position(|&s| s == of[k]).unwrap());
+                    if x >= 5 && self.choose_may(me, &format!("Put {} onto the battlefield? (Else into your hand.)", self.def(of[k]).name), about, |_| true) { self.place = Some(Place::Library); self.enter(of[k], me, me, 0, false, false, None); } else { self.pl[me as usize].hand.push(of[k]) }
+                }
+                self.to_bottom(me, seen);
+            }
+            Deed::Befriend => self.named.six.deeds.friends.push((src, c.it.id, self.db.index[name])),
+            Deed::PlotTop => {
+                let Some(&card) = self.pl[me as usize].library.last() else { return };
+                if self.def(card).types & LAND != 0 || !self.settles(me, &self.def(card).cost, None) { return }
+                self.pl[me as usize].library.pop();
+                say!(self, "    plots {}", self.def(card).name);
+                let by = sidisi::PLOTTED | self.turn;
+                self.pl[me as usize].exile.push(Playable { card, until: u32::MAX, burn: 0, free: true, owner: me, any: false, by });
+            }
+            Deed::Origins => if c.src.real != NO_CARD { self.named.six.deeds.origins.push((c.src.card, c.src.owner, me, self.db.index[name])) },
+            Deed::RevealDraw => {
+                let had = self.pl[me as usize].hand.len();
+                self.draw(me, 1);
+                if self.pl[me as usize].hand.len() <= had { return }
+                let card = *self.pl[me as usize].hand.last().unwrap();
+                let x = self.def(card).mv;
+                say!(self, "    reveals {}", self.def(card).name);
+                if let Some(i) = self.idx(c.it.id) { (self.bf[i].tp, self.bf[i].tt) = (self.bf[i].tp + x, self.bf[i].tt + x) }
+                self.lose_life(me, x);
+                self.refresh();
+            }
+            Deed::LaidBack => if let Some(id) = self.bf.iter().filter(|m| m.ctrl == me && m.card == c.it.card && m.copy).map(|m| m.id).max() { self.named.six.deeds.ghosts.push((id, c.it.card)) },
+            Deed::Expose => for q in self.opps(me) { self.named.six.deeds.open |= 1 << q },
             Deed::Stalk => self.named.six.deeds.stalked |= 1 << (c.that & 7),
             Deed::Stalked => { let n = self.num(&Num::LifeGained, c); for q in self.opps(me) { if self.named.six.deeds.stalked >> (q & 7) & 1 == 1 { self.lose_life(q, n) } } }
             Deed::SurveilN => { let n = self.num(n, c).clamp(0, 30); if n > 0 { self.surveils(me, n, about) } }
         }
     }
+    fn is_a_token(&self, i: usize) -> bool { self.view(i).token || self.bf[i].copy }
     /// A keyword of protection (from colours, creatures ...): one for all of them.
     fn shielded_by_colour(&self, i: usize) -> bool { self.bf[i].kw & (PRO_RED | PRO_CREATURES) != 0 || (0..5).any(|k| self.guarded(i, 1 << k, 0)) }
     fn has_partner(&self, i: usize) -> bool { !self.bf[i].blank && self.def(self.bf[i].card).text.lines().any(|l| l == "Partner" || l.starts_with("Partner (") || l.starts_with("Partner with")) }
     pub(crate) fn deed_words(&self, fx: &Fx) -> String {
-        let Fx::Deed { what, fx: then, n, .. } = fx else { return String::new() };
-        let _ = n;
+        let Fx::Deed { what, fx: then, name, .. } = fx else { return String::new() };
         match what {
             Deed::AnyMany => format!("for each of any number: {}", self.words(then)),
             Deed::Akroma => "+1/+1 for each keyword".into(),
@@ -485,6 +682,18 @@ impl Game {
             Deed::Stalk => "they have been hurt by Gollum".into(),
             Deed::Stalked => "each of them loses as much life as you have gained".into(),
             Deed::SurveilN => "surveil".into(),
+            Deed::Digest => "a card exiled with it goes to the graveyard, you gain that much life".into(),
+            Deed::Assemble => format!("exile it and four more: {name}"),
+            Deed::Descend => "sacrifice one of them for a creature that shares a type".into(),
+            Deed::Page => "exile an instant or sorcery with a page counter".into(),
+            Deed::ReadPage => "cast a card with a page counter".into(),
+            Deed::Twilight => "a creature and a land from the top of your library".into(),
+            Deed::Befriend => "when it leaves, transform".into(),
+            Deed::PlotTop => "plot the top card of your library".into(),
+            Deed::Origins => "it returns transformed".into(),
+            Deed::RevealDraw => "draw a card, +X/+X and lose X life".into(),
+            Deed::LaidBack => "the exiled card goes to the graveyard".into(),
+            Deed::Expose => "their permanents have no ward and no protection".into(),
         }
     }
 }

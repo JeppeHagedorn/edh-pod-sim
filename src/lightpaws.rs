@@ -67,6 +67,8 @@ impl Game {
     /// Has permanent i protection from a source like this?
     pub fn guarded(&self, i: usize, colors: u8, types: u8) -> bool {
         let m = &self.bf[i];
+        // --- named6
+        if self.any.named && self.named.six.deeds.open >> m.ctrl & 1 == 1 { return false }
         types != 0 && m.types & CREATURE != 0 && self.shuns_kind(m.ctrl, types) ||
         // --- names4
         self.shut_to(i, types) ||

@@ -960,6 +960,8 @@ impl Game {
             swift |= (r.activation_haste as u8) << m.ctrl;
             levels |= (r.level_grant.is_some() as u8) << m.ctrl;
             if m.attached != 0 && r.land_mana > 0 { auras.push((m.attached, r.land_mana)) }
+            // --- named6
+            if let (true, Some(n)) = (m.attached != 0, &r.land_mana_by) { auras.push((m.attached, self.num(n, &self.ctx(m.ctrl, self.view(self.idx(m.id).unwrap()))))) }
         }
         let keepable = self.db.keepable;
         for m in &mut self.bf {
