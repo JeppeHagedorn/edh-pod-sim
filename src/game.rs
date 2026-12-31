@@ -1889,6 +1889,8 @@ impl Game {
             Cond::Both(k) => self.cond(&k[0], c) && self.cond(&k[1], c),
             Cond::And(a, b) => self.cond(a, c) && self.cond(b, c),
             Cond::ThatIsYou => c.that == me,
+            // --- names4
+            Cond::AtPlayer => self.idx(if c.it.id != 0 { c.it.id } else { c.src.id }).is_some_and(|i| self.bf[i].at == 0),
             Cond::YourTurn => self.active == me,
             // --- giada
             Cond::ItIs(f) => c.it.id != crate::game::blocks::NOTHING && self.fits(f, &self.idx(c.it.id).map_or(c.it, |i| self.view(i)), me, c.src.id),
@@ -3152,6 +3154,8 @@ impl Game {
         for m in &self.bf {
             if m.ctrl != p { continue }
             if let Some(l) = &self.def(m.card).r.less {
+                // --- names4 (X counts for the mana value of the spell)
+                let v = if self.any.named && d.cost.x > 0 && d.r.multikicker.is_none() && (1..100).contains(&x) { View { mv: v.mv + d.cost.x as i32 * x, ..v } } else { v };
                 if !m.blank && self.fits(&l.f, &v, p, m.id) { g -= self.num(&l.n, &Ctx { src: View { id: m.id, counters: m.counters, ..v }, ..self.ctx(p, v) }) }
             }
         }
@@ -6950,24 +6954,38 @@ impl Game {
             Action::Equip(e, _) if self.rodded(p) && self.idx(e).is_some_and(|i| self.bf[i].types & ARTIFACT != 0) => false,
             Action::Equip(e, _) if self.idx(e).is_some_and(|i| self.bf[i].blank || self.bf[i].detained.is_some()) => false,
             Action::Equip(e, 0) => self.idx(e).map_or(false, |i| self.bf[i].ctrl == p && self.bf[i].attached != 0
-                && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some() && self.can_pay(p, &self.equip_cost(p, q, 0), Some(&self.view(i)), 0))),
+                && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.reconfigure.is_some() && self.can_pay(p, &self.equip_cost(p, self.bf[i].id, q, 0), Some(&self.view(i)), 0))),
             Action::Equip(e, t) => {
                 let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) else { return false };
                 self.bf[i].ctrl == p && self.bf[i].detained.is_none() && self.bf[j].ctrl == p && !(self.bf[i].used >> 31 == 1 && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|q| q.once)) && self.bf[i].attached != t && i != j && self.bf[j].kw & SHROUD == 0 && !self.guarded(j, self.def(self.bf[i].card).colors, ARTIFACT)
                     && (self.equip_life(self.bf[i].card) == 0 || self.pl[p as usize].life > self.equip_life(self.bf[i].card) && self.pl[p as usize].fixed.is_none())
-                    && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && !q.bestow && (q.cost.g < NO_EQUIP || q.kind.as_ref().is_some_and(|k| self.fits_at(&k.0, j, p, e))) && (!q.nobles || self.is_legend(&self.bf[j]) || self.any.arms && self.equips_free(p)) && self.can_pay(p, &self.equip_cost(p, q, t), Some(&self.view(i)), alexios::spare(t)))
+                    && self.def(self.bf[i].card).r.equip.as_ref().map_or(false, |q| q.aura.is_none() && !q.bestow && (q.cost.g < NO_EQUIP || q.kind.as_ref().is_some_and(|k| self.fits_at(&k.0, j, p, e))) && (!q.nobles || self.is_legend(&self.bf[j]) || self.any.arms && self.equips_free(p)) && self.can_pay(p, &self.equip_cost(p, e, q, t), Some(&self.view(i)), alexios::spare(t)))
             }
             Action::Cycle(h) => self.pl[p as usize].hand.get(h).map_or(false, |&c| {
-                self.def(c).r.cycle.as_ref().map_or(false, |k| self.can_pay(p, k, None, 0))
+                self.def(c).r.cycle.as_ref().map_or(false, |k| self.can_pay(p, &self.cycle_cost(p, c, *k), None, 0))
             }),
         }
     }
     /// Equipping this creature is legal and costs no mana.
     pub(crate) fn free_equip(&self, p: u8, e: u32, t: u32) -> bool {
-        self.idx(e).and_then(|i| self.def(self.bf[i].card).r.equip.as_ref()).is_some_and(|q| self.equip_cost(p, q, t).mv() == 0) && self.legal(p, Action::Equip(e, t))
+        self.idx(e).and_then(|i| self.def(self.bf[i].card).r.equip.as_ref()).is_some_and(|q| self.equip_cost(p, e, q, t).mv() == 0) && self.legal(p, Action::Equip(e, t))
     }
     /// Reconfigure: with mana, or with energy if the mana isn't there.
-    fn equip_cost(&self, p: u8, q: &Equip, t: u32) -> Cost {
+    fn equip_cost(&self, p: u8, e: u32, q: &Equip, t: u32) -> Cost {
+        // --- names4 (what makes it cheaper comes after what it costs otherwise)
+        let mut k = self.equip_price(p, q, t);
+        if self.any.named && self.handy(p, e) { k.g = k.g.saturating_sub(2) }
+        // --- tally (an ability of the Equipment)
+        if let (true, Some(i)) = (self.any.tally, self.idx(e)) {
+            let v = self.view(i);
+            if q.reconfigure.is_none() { k = self.thrift(&v, k, false) } else if k == q.cost || self.thrifty(p) {
+                let less = self.thrift(&v, q.cost, false);
+                k = if self.can_pay(p, &less, None, 0) { less } else { k };
+            }
+        }
+        k
+    }
+    fn equip_price(&self, p: u8, q: &Equip, t: u32) -> Cost {
         // --- names3
         if self.any.named && t != 0 && !(self.any.arms && self.equips_free(p)) { if let Some(k) = self.equip_named(p, q, t) { return k } }
         // --- staples
@@ -6979,10 +6997,6 @@ impl Game {
         // --- xyris and ivy
         let less = if self.any.ivy { self.strong_backs(p, t) } else { 0 };
         if less > 0 { return Cost { g: (q.cost.g as i32 - less).max(0) as u8, ..q.cost } }
-        // --- names4
-        if self.any.named && self.handy(p, q) { return Cost { g: q.cost.g.saturating_sub(2), ..q.cost } }
-        // --- tally (an ability of the Equipment)
-        if let (true, Some(i)) = (self.any.tally && q.reconfigure.is_none(), self.bf.iter().position(|m| m.ctrl == p && self.def(m.card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q)))) { return self.thrift(&self.view(i), q.cost) }
         q.reconfigure.filter(|_| !self.can_pay(p, &q.cost, None, 0)).unwrap_or(q.cost)
     }
     pub fn act_cost(&self, p: u8, a: &Act, v: View, x: i32) -> Cost {
@@ -7003,7 +7017,7 @@ impl Game {
         if a.bends { k = self.bend_cost(p, k) }
         // --- names2
         if self.any.named && matches!(a.fx.first(), Some(Fx::Plot)) { let n: i32 = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| self.def(m.card).r.less_plot).sum(); k.g = (k.g as i32 - n).max(0) as u8 }
-        if self.any.tally { k = self.thrift(&v, k) }
+        if self.any.tally { k = self.thrift(&v, k, matches!(a.fx.first(), Some(Fx::Cube | Fx::AddMana { .. } | Fx::AddAny { .. } | Fx::AddFor { .. }))) }
         k
     }
     fn life_cost(&self, p: u8, a: &Act) -> i32 {
@@ -7178,7 +7192,7 @@ impl Game {
                 self.twin = false;
                 self.named.more.playing = false;
                 if let (true, Some(i)) = (back.is_some(), self.idx(id)) { self.bf[i].orig = Some(card) }
-                if let Some(i) = self.idx(id) { let v = View { whence: if matches!(f, From::Exile(_)) { Some(Place::Exile) } else { None }, ..self.view(i) }; self.emit(Ev::PlayLand, v, p) }
+                if let Some(i) = self.idx(id) { let v = View { whence: Game::whence(f), ..self.view(i) }; self.emit(Ev::PlayLand, v, p) }
             }
             Action::Cast(f, HALF) => self.cast_half(p, f),
             // --- vren
@@ -7253,6 +7267,8 @@ impl Game {
                     }
                 }
                 if self.any.leaders { self.gleaned_now(p, f) }
+                // --- names4
+                let foretold = if let From::Exile(i) = f { self.pl[p as usize].exile[i].by & !FORETOLD_TURN == FORETOLD } else { false };
                 self.take(p, f);
                 // --- named (mayhem: once it has been cast it isn't the card that was discarded any more)
                 if let From::Gy(_) = f { if let Some(k) = self.pl[p as usize].pitched.iter().position(|&k| k == card) { self.pl[p as usize].pitched.remove(k); } }
@@ -7303,6 +7319,8 @@ impl Game {
                 // --- named
                 self.named.spent = cost.mv();
                 self.whence = None;
+                // --- names4 (foretold: Haunting Voyage)
+                if self.any.named { if foretold { self.named.four.foretold = Some(card) } else if self.named.four.foretold == Some(card) { self.named.four.foretold = None } }
                 self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: self.aim.take(), warned: false });
                 // --- xyris
                 if self.any.solo && self.stack.last().is_some_and(|s| s.target.is_none()) { let t = self.solo_aim(p, card, x); if let Some(s) = self.stack.last_mut() { s.target = t } }
@@ -7329,6 +7347,8 @@ impl Game {
                     if self.any.solo { self.solo_copies(p, card, x) }
                     if let Some(e) = echo { self.echo(p, card, x, e) }
                     self.stack.pop();
+                    // --- names4
+                    self.ungrown(p, card);
                     // --- staples
                     if self.arms.reverted.is_some() { self.copy_reverted() }
                     if seized { self.fizzled = false; self.aims_anew(); self.resolve_to(by, card, x, false, owner, After::Graveyard); self.settle() } else
@@ -7522,7 +7542,7 @@ impl Game {
                 let i = self.idx(e).unwrap();
                 let q = self.def(self.bf[i].card).r.equip.as_ref().unwrap();
                 let v = self.view(i);
-                let cost = self.equip_cost(p, q, t);
+                let cost = self.equip_cost(p, e, q, t);
                 // --- events
                 if self.any.events { self.emit(Ev::Activates, v, p) }
                 let had = self.pl[p as usize].energy;
@@ -7550,7 +7570,8 @@ impl Game {
             }
             Action::Cycle(h) => {
                 let card = self.pl[p as usize].hand.remove(h);
-                self.pay(p, self.def(card).r.cycle.as_ref().unwrap(), None, 0);
+                let k = self.cycle_cost(p, card, *self.def(card).r.cycle.as_ref().unwrap());
+                self.pay(p, &k, None, 0);
                 say!(self, "  cycle {}", self.def(card).name);
                 self.to_gy(p, card);
                 self.discarded(p, card);
@@ -8289,7 +8310,10 @@ impl Game {
                 }
             }
             for q in self.opps(p) {
-                let open = blocks.iter().find(|x| x.1 == q && x.2.is_empty()).and_then(|x| self.idx(x.0));
+                // (once for them all; --- names4: by the one that asks for itself)
+                let asks = |a: u32| self.idx(a).is_some_and(|i| self.def(self.bf[i].card).r.trig.iter().any(|t| t.on == Ev::Unblocked));
+                let alone = |x: &&(u32, u8, Vec<u32>)| x.1 == q && x.2.is_empty();
+                let open = blocks.iter().filter(alone).find(|x| asks(x.0)).or_else(|| blocks.iter().find(alone)).and_then(|x| self.idx(x.0));
                 if let Some(i) = open {
                     let v = self.view(i);
                     self.emit(Ev::Unblocked, v, q);

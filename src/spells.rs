@@ -137,15 +137,25 @@ impl Game {
         self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: aim, warned: false });
         // (a suspended card without a mana cost: this is how it is always cast)
         let countered = (self.any.notes || self.any.vren || self.any.staples || matches!(self.def(card).r.needs, Some(Cond::NoCost))) && { self.declare(); self.countered(p, card, x) };
+        // --- names4 (Krark's coin is flipped before the spell resolves; what waited before goes on afterwards)
+        let coin = self.unspells(p).then(|| (std::mem::take(&mut self.queue), std::mem::take(&mut self.named.four.returned)));
         self.on_cast(v, p, 0, unpaid);
         // --- xyris and ivy
         let echo = if self.any.ivy { self.on_aim(p) } else { None };
-        if echo.is_some() { self.settle() }
+        if echo.is_some() || coin.is_some() { self.settle() }
+        let mut back = false;
+        if let Some((below, was)) = coin { back = std::mem::replace(&mut self.named.four.returned, was); if !self.over { self.queue.extend(below) } }
         self.on_cast_copies(p, card, x, before, 0);
         if let Some(e) = echo { self.echo(p, card, x, e) }
         self.stack.pop();
         if self.over { return }
         if countered { return self.free_countered(p, card, owner, after) }
+        // --- names4
+        if back {
+            say!(self, "    {} returns to its owner's hand", self.def(card).name);
+            if after != After::Nowhere { self.pl[owner as usize].hand.push(card) }
+            return;
+        }
         self.from_hand = from_hand;
         if let Some(t) = aim { return self.resolve_at(p, card, x, haste, owner, after, t) }
         self.resolve_to(p, card, x, haste, owner, after);

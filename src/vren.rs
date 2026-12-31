@@ -550,9 +550,15 @@ impl Game {
         }
     }
     /// p's spells of this kind can't be countered (Benevolent Geist).
-    pub(super) fn kept_safe(&self, p: u8, card: CardId) -> bool {
+    pub(crate) fn kept_safe(&self, p: u8, card: CardId) -> bool {
         self.any.vren && self.def(card).types & CREATURE == 0 && self.has(p, |r| r.sure_noncreature)
-            || self.any.watches && self.has(p, |r| r.sure_f.as_ref().is_some_and(|f| self.fits(f, &self.card_view(card, p), p, 0)))
+            || self.any.watches && self.has(p, |r| r.sure_f.as_ref().is_some_and(|f| self.fits(f, &self.on_stack_view(card, p), p, 0)))
+    }
+    // --- names4
+    /// A spell with the mana value it has on the stack (X counts).
+    fn on_stack_view(&self, card: CardId, p: u8) -> View {
+        let v = self.card_view(card, p);
+        self.stack.last().filter(|s| s.card == card && s.ctrl == p).map_or(v, |s| View { mv: s.mv, ..v })
     }
     /// Perplex: does p discard their hand so that the spell on the stack isn't countered?
     pub(super) fn hand_for_it(&mut self, p: u8, by: CardId) -> bool {

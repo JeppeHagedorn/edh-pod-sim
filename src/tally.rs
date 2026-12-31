@@ -404,11 +404,13 @@ impl Game {
         k
     }
     /// (mana) So much less do abilities of this permanent cost.
-    pub(super) fn thrift(&self, v: &View, mut k: Cost) -> Cost {
-        let Some(i) = self.idx(v.id) else { return k };
+    pub(super) fn thrift(&self, v: &View, mut k: Cost, mana: bool) -> Cost {
+        let at = self.idx(v.id);
         let (mut less, mut all) = (0, 0);
         for (m, t) in self.bf.iter().filter(|m| !m.blank).filter_map(|m| self.def(m.card).r.thrift.as_ref().map(|t| (m, t))) {
-            if self.fits_at(&t.f, i, m.ctrl, m.id) { *if t.all { &mut all } else { &mut less } += self.num(&t.n, &self.ctx(m.ctrl, *v)) }
+            // --- names4 (`wide`: wherever the card is)
+            if t.wide && (mana || v.ctrl != m.ctrl) { continue }
+            if t.wide || at.is_some_and(|i| self.fits_at(&t.f, i, m.ctrl, m.id)) { *if t.all { &mut all } else { &mut less } += self.num(&t.n, &self.ctx(m.ctrl, *v)) }
         }
         // ("this effect can't reduce the mana in that cost to less than one mana")
         let rest = k.mv() - k.g as i32;
@@ -416,6 +418,10 @@ impl Game {
         k.g = (k.g as i32 - all).max(0) as u8;
         k
     }
+    // --- names4
+    /// Abilities of p's cost less, also those of cards in hand (Zirda).
+    pub(super) fn thrifty(&self, p: u8) -> bool { self.any.tally && self.has(p, |r| r.thrift.as_ref().is_some_and(|t| t.wide)) }
+    pub(crate) fn cycle_cost(&self, p: u8, card: CardId, k: Cost) -> Cost { if self.thrifty(p) { self.thrift(&self.card_view(card, p), k, false) } else { k } }
     /// (for the pilot) What it is worth that abilities cost less: by how many permanents have one with generic mana in its cost.
     pub(crate) fn thrift_value(&self, p: u8) -> f32 {
         self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.thrift.as_ref().map(|t| (m.id, t))).map(|(id, t)| {

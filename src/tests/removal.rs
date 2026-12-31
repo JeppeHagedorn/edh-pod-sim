@@ -50,7 +50,7 @@ fn no_target_is_narrower_than_the_card() {
     }
     // (in one sentence: something is chosen, and then whose it is)
     let says = |text: &str, whose: &[&str]| text.to_lowercase().split(['.', '\n']).any(|s| {
-        let at = ["target", "choose", "another", "attach", "copy", "copies", "return", "exile", "populate", " on a ", " from a ", " among ", "put ", " on up to one "].iter().filter_map(|w| s.find(w)).min();
+        let at = ["target", "choose", "another", "attach", "copy", "copies", "return", "exile", "populate", " on a ", " from a ", " among ", "put ", " on up to one ", "untap a "].iter().filter_map(|w| s.find(w)).min();
         s.contains("populate") || at.is_some_and(|k| whose.iter().any(|w| s[k..].contains(w)))
     });
     let plain = |t: &str| { let mut deep = 0; t.chars().filter(|&k| { deep += (k == '(') as i32; let out = deep == 0; deep -= (k == ')') as i32; out }).collect::<String>() };

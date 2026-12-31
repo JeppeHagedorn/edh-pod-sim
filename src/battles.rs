@@ -76,9 +76,9 @@ impl Game {
 
     // ---- what single Sieges do
     /// A card with another face (or another card) on its back.
-    pub(super) fn two_faced(&self, c: CardId) -> bool {
+    pub(crate) fn two_faced(&self, c: CardId) -> bool {
         let d = self.def(c);
-        d.back.is_some() || d.r.siege.is_some() || d.night.is_some_and(|n| self.def(n).types & (INSTANT | SORCERY) == 0) || d.half.is_some_and(|h| self.def(h).types & PERMANENT != 0) || !crate::db::other_faces(&d.r).is_empty()
+        d.back.is_some() || d.r.siege.is_some() || d.night.is_some_and(|n| self.def(n).types & (INSTANT | SORCERY) == 0) || d.half.is_some_and(|h| !d.r.half_mode && self.def(h).types & PERMANENT != 0) || !crate::db::other_faces(&d.r).is_empty()
     }
     /// Lazotep Convert: a creature card in any graveyard.
     pub(super) fn buried_body(&mut self, p: u8) -> Option<CardId> {

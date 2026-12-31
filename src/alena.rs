@@ -103,14 +103,20 @@ impl Game {
         let countered = self.countered(p, card, x);
         let by = self.countered_by.take();
         let home = std::mem::take(&mut self.rebuffed);
+        // --- names4
+        let was = std::mem::take(&mut self.named.four.returned);
         self.on_cast(v, p, 0, unpaid);
         self.settle();
+        let back = std::mem::replace(&mut self.named.four.returned, was);
         if !self.over && self.pl[p as usize].alive { self.on_cast_copies(p, card, x, before, 0) }
         let top = self.stack.pop();
         if self.over || !self.pl[p as usize].alive { return true }
         if countered {
             let (q, exile) = by.unwrap_or((p, false));
             if self.caught(card, p) {} else if self.has(q, |r| r.steal_countered) { self.steal_spell(q, card, p) } else if home { self.sent_back(p, card) } else if exile { self.pl[p as usize].gone.push(card) } else { self.to_gy(p, card) }
+        } else if back {
+            say!(self, "    {} returns to its owner's hand", self.def(card).name);
+            self.pl[p as usize].hand.push(card);
         } else {
             self.force = top.and_then(|s| s.target);
             let aura = self.force.is_some() && self.def(card).r.equip.as_ref().is_some_and(|q| q.aura.is_some());

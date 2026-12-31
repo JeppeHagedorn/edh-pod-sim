@@ -16,6 +16,8 @@ pub(crate) struct Four {
     stutter: bool,
     /// a spell that goes back to its owner's hand instead of resolving
     pub(super) returned: bool,
+    /// the card that is being cast was foretold
+    pub(super) foretold: Option<CardId>,
     /// only land creatures can attack in this combat / in so many of those to come
     pub(super) only_lands: bool,
     land_waits: i32,
@@ -58,7 +60,7 @@ const STRAYED: u32 = 1 << 23;
 /// ... for {2} more
 pub(super) const IMPOUNDED: u32 = u32::MAX - 83;
 const HUES: [&str; 5] = ["White", "Blue", "Black", "Red", "Green"];
-const KINDS: [(u8, &str); 7] = [(CREATURE, "Creature"), (INSTANT, "Instant"), (SORCERY, "Sorcery"), (ARTIFACT, "Artifact"), (ENCHANTMENT, "Enchantment"), (PLANESWALKER, "Planeswalker"), (LAND, "Land")];
+const KINDS: [(u8, &str); 8] = [(CREATURE, "Creature"), (INSTANT, "Instant"), (SORCERY, "Sorcery"), (ARTIFACT, "Artifact"), (ENCHANTMENT, "Enchantment"), (PLANESWALKER, "Planeswalker"), (LAND, "Land"), (BATTLE, "Battle")];
 
 impl Game {
     pub(super) fn names4_cond(&self, k: &Cond, c: &Ctx) -> bool {
@@ -109,6 +111,10 @@ impl Game {
         let turn = self.turn;
         self.named.four.peace.retain(|x| !(x.0 == p && x.2 && x.3 < turn));
     }
+    /// A creature spell of p's was countered: what the next one was to enter with is gone with it.
+    pub(super) fn ungrown(&mut self, p: u8, card: CardId) { if self.any.named && self.def(card).types & CREATURE != 0 { self.named.more.grown[p as usize & 7] = 0 } }
+    /// Some trigger of p's returns spells that are being cast (Krark): it has to resolve before the spell does.
+    pub(super) fn unspells(&self, p: u8) -> bool { self.any.named && self.has(p, |r| r.trig.iter().any(|t| format!("{:?}", t.fx).contains("Unspell"))) }
     /// q's creatures can't attack p now.
     pub(super) fn at_peace(&self, q: u8, p: u8) -> bool { self.any.named && self.named.four.peace.iter().any(|x| x.0 == q && x.1 == p) }
     /// p can't gain life.
@@ -136,9 +142,7 @@ impl Game {
         }
     }
     pub(super) fn arises(&self, card: CardId) -> bool { self.def(card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Arise { tapped: false, .. }))) }
-    pub(super) fn handy(&self, p: u8, q: &Equip) -> bool {
-        !self.named.four.handy.is_empty() && self.named.four.handy.iter().filter_map(|&id| self.idx(id)).any(|i| self.bf[i].ctrl == p && self.def(self.bf[i].card).r.equip.as_ref().is_some_and(|x| std::ptr::eq(x, q)))
-    }
+    pub(super) fn handy(&self, p: u8, e: u32) -> bool { self.named.four.handy.contains(&e) && self.idx(e).is_some_and(|i| self.bf[i].ctrl == p) }
     /// They share a creature type.
     pub(super) fn same_kind(&self, a: &View, b: &View) -> bool {
         let all = |v: &View| v.kw & CHANGELING != 0;
@@ -295,7 +299,7 @@ impl Game {
                     v(a).total_cmp(&v(b))
                 }));
                 let Some(i) = i.and_then(|i| self.targeted(i, me)) else { self.pl[m].no_target = true; return };
-                let k = self.ask_by(me, "Protection from which card type?", about, KINDS.len(), |_, k| Pick::Text(KINDS[k].1.into()), |_| 0);
+                let k = self.ask_by(me, "Protection from which card type?", about, KINDS.len() - 1, |_, k| Pick::Text(KINDS[k].1.into()), |_| 0);
                 let id = self.bf[i].id;
                 say!(self, "    {} has protection from {}s this turn", self.def(self.bf[i].card).name, KINDS[k].1.to_lowercase());
                 self.named.four.kinds.push((id, KINDS[k].0));
@@ -382,7 +386,7 @@ impl Game {
                 if seen.is_empty() { return }
                 say!(self, "    reveals {}", self.list_names(&seen));
                 for (kind, word) in KINDS {
-                    let of: Vec<CardId> = seen.iter().copied().filter(|&k| self.def(k).types & kind != 0).collect();
+                    let of: Vec<CardId> = seen.iter().copied().filter(|&k| if kind == BATTLE || kind == PLANESWALKER { let t = self.def(k).types; t & PLANESWALKER != 0 && is_battle(t) == (kind == BATTLE) } else { self.def(k).types & kind != 0 }).collect();
                     if of.is_empty() { continue }
                     // (a card of two types waits for the type that has nothing else)
                     let v = |g: &Game, k: CardId| g.want(me, k) + 0.01 * g.def(k).mv as f32 - 0.5 * ((g.def(k).types & PERMANENT).count_ones() as f32 - 1.0);
@@ -507,7 +511,7 @@ impl Game {
                 types.sort();
                 types.dedup();
                 if types.is_empty() { return }
-                let most = if c.x == 1 || c.src.whence == Some(Place::Exile) { usize::MAX } else { *n as usize };
+                let most = if c.x == 1 || self.named.four.foretold.take() == Some(c.src.card) { usize::MAX } else { *n as usize };
                 let of = |g: &Game, t: &String| { let mut v: Vec<CardId> = gy.iter().copied().filter(|&k| g.def(k).kinds.contains(t) || g.def(k).kw & CHANGELING != 0).collect(); v.sort_by(|&a, &b| g.field_worth4(b).total_cmp(&g.field_worth4(a)).then(a.cmp(&b))); v };
                 let worth = |g: &Game, t: &String| of(g, t).into_iter().take(most).map(|k| g.field_worth4(k)).sum::<f32>();
                 let k = self.ask_by(me, "Choose a creature type", about, types.len(), |_, k| Pick::Text(types[k].clone()), |g| (0..types.len()).max_by(|&a, &b| worth(g, types[a]).total_cmp(&worth(g, types[b])).then(b.cmp(&a))).unwrap());
@@ -774,3 +778,5 @@ impl Game {
     pub fn aim_for_test(&mut self, id: u32) { self.aim_at.set(id) }
     pub fn untapped_lands_of(&self, p: u8) -> usize { self.bf.iter().filter(|m| m.ctrl == p && m.types & LAND != 0 && !m.tapped).count() }
 }
+#[cfg(test)]
+impl Game { pub fn peace_for_test(&mut self, q: u8, p: u8) { let until = self.turn + 1; self.named.four.peace.push((q, p, true, until)) } }

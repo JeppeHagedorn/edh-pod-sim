@@ -2729,7 +2729,6 @@
 "Dáin Ironfoot":["{2}{R}","Legendary Creature — Dwarf Warrior","1/4",0,"R",{"c":1},{"blank":true},12],
 "Dáin, Lord of the Iron Hills":["{1}{W}","Legendary Creature — Dwarf Noble","2/2",0,"W",{"c":1},{"blank":true,"kw":"vigilance"},3],
 "Dúnedain Rangers":["{3}{G}","Creature — Human Ranger","4/4",0,"G",0,{"blank":true},6],
-"E. Honda, Sumo Champion":["{4}{W}{W}","Legendary Creature — Human Warrior","0/7",0,"W",{"c":1},{"blank":true},10],
 "Eager Construct":["{2}","Artifact Creature — Construct","2/2",0,"",0,{"blank":true},46],
 "Eager Flameguide":["{2}{R}","Enchantment Creature — Raccoon Glimmer","3/3",0,"R",0,{"blank":true},46],
 "Eagle's Rescue":["{2}{W/U}{W/U}","Enchantment — Aura","",0,"WU",0,{"blank":true},31],

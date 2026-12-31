@@ -1157,7 +1157,7 @@ impl Game {
         let mut of: Vec<Target> = if !any { vec![] } else {
             self.opps(c.ctrl).into_iter().filter(|&q| self.open_to(q, c.ctrl)).chain([c.ctrl]).filter(|&q| !c.used.contains(&(PLAYER | q as u32))).map(Target::Player).collect()
         };
-        let ok = |g: &Game, i: usize| { let m = &g.bf[i]; m.types & (CREATURE | PLANESWALKER) != 0 && !c.used.contains(&m.id) && m.tprot & c.src.colors == 0 && (!matches!(to, Sel::Defending(_)) || m.ctrl == c.that) };
+        let ok = |g: &Game, i: usize| { let m = &g.bf[i]; m.types & (CREATURE | PLANESWALKER) != 0 && !(m.id == c.src.id && is_battle(m.types)) && !c.used.contains(&m.id) && m.tprot & c.src.colors == 0 && (!matches!(to, Sel::Defending(_)) || m.ctrl == c.that) };
         of.extend(match to {
             Sel::AnyTarget => (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && ok(self, i)).collect(),
             Sel::Target(f) | Sel::Defending(f) => self.all_targets(f, c, ok),

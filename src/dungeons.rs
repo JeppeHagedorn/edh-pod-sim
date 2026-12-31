@@ -17,6 +17,8 @@ impl Game {
     /// p ventures: the next room of the dungeon p is in, or the first one of another.
     pub(super) fn venture(&mut self, p: u8, undercity: bool) {
         if self.over || !self.pl[p as usize].alive { return }
+        // (still in the last room, whose ability set this off: that dungeon is completed, and another one begins)
+        if let Some(&(_, d, r, _)) = self.named.four.dungeon.iter().find(|x| x.0 == p) { if self.def(d).r.rooms[r].to.is_empty() { self.completes(p, d) } }
         let (d, rooms) = match self.named.four.dungeon.iter().find(|x| x.0 == p) {
             Some(&(_, d, r, _)) => (d, self.def(d).r.rooms[r].to.clone()),
             None => {
@@ -38,13 +40,16 @@ impl Game {
         let mut c = self.ctx(p, self.plain_view(d, p));
         self.run(&r.fx, &mut c);
         self.settle();
-        if !r.to.is_empty() || self.over { return }
+        if !r.to.is_empty() || self.over || !self.named.four.dungeon.iter().any(|x| (x.0, x.1, x.2) == (p, d, k)) { return }
+        self.completes(p, d);
+        self.settle();
+    }
+    fn completes(&mut self, p: u8, d: CardId) {
         self.named.four.dungeon.retain(|x| x.0 != p);
         self.named.four.completed.push((p, d));
         say!(self, "    {} has completed {}", self.name(p), self.def(d).name);
         let v = self.plain_view(self.deck(p).commander, p);
         self.emit(Ev::Completed, v, p);
-        self.settle();
     }
     pub(super) fn take_initiative(&mut self, p: u8) {
         if !self.pl[p as usize].alive { return }

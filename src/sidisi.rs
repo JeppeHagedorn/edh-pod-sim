@@ -470,13 +470,13 @@ impl Game {
                 o.gone.extend(away);
                 say!(self, "    {} exiles {k} cards of the library, {n} are left", self.name(q));
             },
-            Fx::StealCards { n, who, keep, life, free, spells } => {
+            Fx::StealCards { n, who, keep, life, free, spells, own_mana } => {
                 let n = self.num(n, c);
                 for q in self.players(who, c) {
                     for _ in 0..n {
                         let Some(card) = self.pop_top(q) else { break };
                         say!(self, "    {} exiles {} of {} (playable)", self.name(me), self.def(card).name, self.name(q));
-                        self.pl[me as usize].exile.push(Playable { card, until: if *keep { u32::MAX } else { self.turn }, burn: 0, free: *life || *free, owner: q, any: !*spells, by: if *life { FOR_LIFE } else { 0 } });
+                        self.pl[me as usize].exile.push(Playable { card, until: if *keep { u32::MAX } else { self.turn }, burn: 0, free: *life || *free, owner: q, any: !*spells && !*own_mana, by: if *life { FOR_LIFE } else { 0 } });
                     }
                 }
             }

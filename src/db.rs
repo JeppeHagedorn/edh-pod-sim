@@ -1048,6 +1048,9 @@ pub enum Cond {
     And(Box<Cond>, Box<Cond>),
     /// the event's player is you ("attacks you", "you draw")
     ThatIsYou,
+    // --- names4
+    /// "at_player": what attacks ("it") attacks the player, no planeswalker or battle
+    AtPlayer,
     YourTurn,
     // --- giada
     ItIs(Filter),
@@ -1291,6 +1294,7 @@ impl TryFrom<String> for Cond {
         Ok(match s.as_str() {
             "monarch" => Cond::Monarch, "commander" => Cond::Commander, "celebration" => Cond::Celebration,
             "most_life" => Cond::MostLife, "first_attack" => Cond::FirstAttack,
+            /* --- names4 */ "at_player" => Cond::AtPlayer,
             "that_is_you" => Cond::ThatIsYou, "your_turn" => Cond::YourTurn,
             // --- giada
             "it_is_self" => Cond::ItIsSelf, "opp_more_life" => Cond::OppMoreLife,
@@ -1902,7 +1906,7 @@ pub enum Fx {
     KeepBottom { n: usize },
     /// exile the top n cards of this player's library; you may play them with mana of any colour (`life`: for life equal to their mana
     /// value instead) this turn or (`keep`) as long as they stay exiled. `free`: without paying / `spells`: no lands, and with mana of their own colours
-    StealCards { #[serde(default)] n: Num, #[serde(default = "that_player")] who: Sel, #[serde(default)] keep: bool, #[serde(default)] life: bool, #[serde(default)] free: bool, #[serde(default)] spells: bool },
+    StealCards { #[serde(default)] n: Num, #[serde(default = "that_player")] who: Sel, #[serde(default)] keep: bool, #[serde(default)] life: bool, #[serde(default)] free: bool, #[serde(default)] spells: bool, /** the mana has to have their colours */ #[serde(default)] own_mana: bool },
     /// a target creature of yours: when it dies this turn it returns tapped under its owner's control, with a +1/+1 counter or with this Role
     /// (`plain`: with neither)
     Rebound { #[serde(default)] role: Option<String>, #[serde(default)] plain: bool },
@@ -3900,6 +3904,10 @@ pub struct Thrift {
     pub n: Num,
     #[serde(default)]
     pub all: bool,
+    // --- names4
+    /// "abilities you activate that aren't mana abilities": from hand and graveyard, too, and reconfigure; no mana abilities
+    #[serde(default)]
+    pub wide: bool,
 }
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -5642,7 +5650,7 @@ impl Any {
         Any {
             rare: rare(&c.r), rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })),
             law: c.r.laws.0 != 0, wear, voltron: c.r.voltron, toxic: c.r.toxic > 0 || c.r.lend_toxic.is_some(),
-            limits: c.walls_off || c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
+            limits: /* --- names4 */ every(&c.r).into_iter().any(|f| matches!(f, Fx::Truce { .. })) || c.walls_off || c.roams || c.r.one_fighter || c.r.goads || gives(c) || c.r.suit || c.r.crawl > 0 || (c.kw | c.r.equip.as_ref().map_or(0, |q| q.kw.0)) & (NOT_ITS_OWNER | ALONE) != 0,
             combat_times: c.r.twice_combat || c.r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::Aim { fx, .. }) if matches!(fx.first(), Some(Fx::TripleHits)))),
             stay: c.r.one_untap || c.r.heavy_stay.is_some() || c.r.one_land, rod: c.r.null_rod, lend: c.r.lend_any.is_some(), notes: c.notes(), sly: c.r.equip.as_ref().is_some_and(|q| q.sly.is_some()),
             land_mana: c.r.keeper || c.r.land_mana > 0,
@@ -5706,9 +5714,11 @@ fn named(c: &Card) -> bool {
     let r = &c.r;
     let words = format!("{r:?}");
     // --- names4
-    let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::Poach { .. } | Fx::Handy | Fx::Blooded | Fx::Initiative | Fx::Venture { .. } | Fx::Slice { .. } | Fx::AfterCombat | Fx::Second);
+    let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell | Fx::Nemesis | Fx::Voyage { .. } | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::Poach { .. } | Fx::Handy | Fx::Blooded | Fx::Initiative | Fx::Venture { .. } | Fx::Slice { .. } | Fx::AfterCombat | Fx::Second);
     if r.embalmed || r.trig.iter().any(|t| t.on == Ev::Razes) || words.contains("Unstruck") || words.contains("Dungeons(") || r.siege.is_some() || r.rams.is_some() || r.sages || r.ninjas.is_some() || r.keeps_tokens || r.loyal_fast || r.echoes_foes || r.tucks || !r.rooms.is_empty() || r.act.iter().any(|a| a.bends || a.unlike > 0) || r.price.as_ref().is_some_and(|a| a.behold.is_some()) || r.mana.iter().any(|a| a.pure)
-        || r.trig.iter().any(|t| matches!(t.on, Ev::Ninja | Ev::Completed)) { return true }
+        || r.trig.iter().any(|t| matches!(t.on, Ev::Ninja | Ev::Completed) || matches!(t.on, Ev::Enter | Ev::EnterSelf) && format!("{t:?}").contains("whence: Some"))
+        // (one that copies permanent spells: `seers`)
+        || r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(f) } if f.0.iter().any(|x| x.not_types & (INSTANT | SORCERY) != 0))) || c.token && !r.damage.is_empty() { return true }
     if r.no_gain_me || r.no_gain_marked || !r.pool_stays.is_empty() || r.pool_reddens || r.cheap_beasts > 0 || r.one_land || r.counter_toll || r.balances || r.stutters || r.lend_toxic.is_some() || r.lend_rebound || r.no_wake || r.kindles || words.contains("kindred: true") || r.offer.as_ref().is_some_and(|o| o.life) || r.leyline
         || r.mana.iter().any(|a| a.roots || a.c == "kept") || r.trig.iter().any(|t| t.on == Ev::Scried) || every(r).into_iter().any(four) { return true }
     let own = |f: &Fx| matches!(f, Fx::Rampage | Fx::ForCame { .. } | Fx::RaiseSunk { .. } | Fx::Quiet { .. } | Fx::LastTurn
@@ -6074,6 +6084,8 @@ impl Db {
             db.decks.push(Deck { any: Any::default(), hands: d.mulligan, recursion: (back as f32 / 12.0).min(1.0), combos: vec![], pieces: vec![], stash: d.stash, stash_max: d.stash_max.unwrap_or(99), seek: d.seek.as_ref().map(|n| db.index.get(n).copied().ok_or(format!("{slug}: seek: no card {n}"))).transpose()?, mirror: cards.iter().copied().find(|&c| d.stash > 0 && Any::of(&db.cards[c as usize]).mirror), spare_blockers: d.spare_blockers, duel: d.duel, looper: db.cards[commander as usize].r.free_commander, fed: vec![], slug, commander, partner, colors, cards, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         let mut nowhere = vec![true; db.cards.len()];
+        // --- names4 (what the cards of the decks name)
+        let mut reached = vec![false; db.cards.len()];
         for k in 0..db.decks.len() {
             let mut any = Any::default();
             for &c in db.decks[k].cards.iter().chain([&db.decks[k].commander]).chain(&db.decks[k].partner) {
@@ -6094,14 +6106,18 @@ impl Db {
             open.dedup();
             let mut done = open.clone();
             while let Some(c) = open.pop() {
-                for h in db.named(c) { if !done.contains(&h) { done.push(h); open.push(h); let x = &db.cards[h as usize]; let own = Any::of(x); if x.token && (leaders(x) || named(x) || own.events || own.blows || own.states || own.lasting || x.kinds.is_empty() && Any::of(&db.cards[c as usize]).lasting) { any |= own } } }
+                for h in db.named(c) { if !done.contains(&h) { done.push(h); open.push(h); let x = &db.cards[h as usize]; let own = Any::of(x); if x.token && (leaders(x) || named(x) || own.events || own.blows || own.states || own.lasting || x.kinds.is_empty() && Any::of(&db.cards[c as usize]).lasting) { any |= own } else if x.token { any |= Any { staples: false, arms: false, ..own } } } }
             }
+            for c in done { reached[c as usize] = true }
             db.decks[k].any = any;
             // --- staples
             if any.watches { let v = db.fed_by(k); db.decks[k].fed = v }
         }
         // (a spell among the tokens is the other half of some deck's card, which may not be loaded)
-        for (c, _) in db.cards.iter().zip(nowhere).filter(|x| x.1 && x.0.types & PERMANENT != 0) {
+        // --- names4 (a token that only cards name which nobody here plays changes nothing for these decks: its rules count for those that do)
+        let texts: std::cell::OnceCell<String> = Default::default();
+        let foreign = |c: &Card| texts.get_or_init(|| map.cards.values().map(|v| v.to_string()).chain(tokens.values().map(|t| serde_json::Value::Object(t.0.r.clone()).to_string())).collect()).contains(&serde_json::Value::String(c.name.clone()).to_string());
+        for ((c, _), _) in db.cards.iter().zip(nowhere).zip(&reached).filter(|x| x.0.1 && x.0.0.types & PERMANENT != 0 && !(x.0.0.token && !*x.1 && Any::of(x.0.0) != Any::default() && foreign(x.0.0))) {
             // --- staples (whoever makes such a token has the card with these rules in the deck: Fanatic of Rhonas)
             // --- names2 (what is behind the doors of a Room is that card's business)
             if c.token && (leaders(c) || named(c)) { continue }
@@ -6230,7 +6246,7 @@ impl Db {
         // --- blocks
         for s in &mut r.stat { s.type_bits = s.types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b) }
         let words = format!("{r:?}");
-        let asks = (words.contains("Past(") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("at_that: true") || words.contains("notit: true") || words.contains("namesake: true") || words.contains("YouPut") || r.growth.iter().any(|g| g.by != ""));
+        let asks = (words.contains("Past(") || /* --- names4 */ words.contains("Stormed") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("at_that: true") || words.contains("notit: true") || words.contains("namesake: true") || words.contains("YouPut") || r.growth.iter().any(|g| g.by != ""));
         let blooms = r.from_top.is_some() || r.gold_level > 0 || r.free_hand || r.ascend || r.max_hand > 0 || r.lend_kept.is_some() || r.marks || ["LevelUp", "Emblem {", "Hold {", "Prize", "SureBeasts", "VowAll", "Gambit", "Tick"].iter().any(|w| words.contains(w));
         // (`shield` of `Fx::Hold`, not that of the rules: Shigeki's deck played by Alena's rules for it)
         let (golden, shielding, walls_off) = (r.gold_level > 0 || words.contains("Golden") || words.contains("Golds"), format!("{:?}", effects(&r)).contains("shield: true") || words.contains("Counted(\"shield\")"), words.contains("VowAll") || words.contains("Gambit"));

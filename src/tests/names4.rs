@@ -870,7 +870,7 @@ fn a_goblins_shadow() {
 #[test]
 fn baldins_toughness() {
     let mut t = start();
-    let b = on(&mut t, 0, "Baldin, Century Herdmaster");
+    let b = on(&mut t, 0, "E. Honda, Sumo Champion");
     for _ in 0..2 { hold(&mut t, 0, "Swamp"); }
     let l = life(&t, 1);
     attack(&mut t, 0, &[(b, 1)]);
@@ -2510,4 +2510,308 @@ fn what_lies_under_a_mutating_creature_still_counts() {
     attack(&mut t, 0, &[(m, 1)]);
     let n = t.0.bf.iter().filter(|x| x.ctrl == 0 && t.0.def(x.card).r.keeps_tokens).count();
     assert_eq!(n, 3, "the copies stay: {}", log(&t));
+}
+/// What playing the cards against Forge found: each alone in its deck there.
+#[test]
+fn what_the_scenes_found() {
+    let mut t = start();
+    let db = t.0.db;
+    for n in ["River Kelpie"] { assert!(crate::db::Any::of(&db.cards[db.index[n] as usize]).named, "{n}") }
+    let (o, p) = (on(&mut t, 0, "Ozai, the Phoenix King"), on(&mut t, 0, "Pippin, Guard of the Citadel"));
+    assert_eq!(perm(&t, o).kw & (TRAMPLE | HASTE), TRAMPLE | HASTE);
+    assert!(perm(&t, p).kw & VIGILANCE != 0);
+    // a land out of the hand is played from the hand
+    on(&mut t, 0, "Shadow of the Goblin");
+    let l = life(&t, 1);
+    hold(&mut t, 0, "Swamp");
+    let k = t.0.pl[0].hand.len() - 1;
+    t.0.act(0, Action::Land(From::Hand(k)));
+    t.0.settle();
+    assert_eq!(life(&t, 1), l);
+    // no sorcery is put onto the battlefield
+    let mut t = start();
+    let b = on(&mut t, 0, "Broodcaller Scourge");
+    t.0.pl[0].hand.clear();
+    hold(&mut t, 0, "Divination");
+    for k in 1..4 { t.0.pl[k].life = 40 }
+    attack(&mut t, 0, &[(b, 1)]);
+    assert_eq!((t.0.pl[0].hand.len(), life(&t, 1)), (1, 35), "{}", log(&t));
+}
+
+// ---- what a fresh reader found
+/// A table of its own: only this card has rules in it, so whatever it needs has to be switched on by itself.
+fn lone(n: &str) -> T {
+    let with: serde_json::Value = serde_json::from_str::<serde_json::Value>(include_str!("names4.json")).unwrap()["with"].clone();
+    let deck = |name: &str, of: &[&str]| {
+        let mut m = serde_json::Map::new();
+        for c in of { m.insert(c.to_string(), 1.into()); }
+        for c in ["Forest", "Island", "Swamp", "Mountain", "Plains"] { m.insert(c.into(), 15.into()); }
+        serde_json::json!({ "name": name, "commander": "Isamaru, Hound of Konda", "identity": "WUBRG", "cards": m, "with": with }).to_string()
+    };
+    let plain = ["Serra Angel", "Grizzly Bears", "Llanowar Elves", "Sol Ring", "Divination", "Lightning Bolt", "Counterspell"];
+    let db: &'static Db = Box::leak(Box::new(Db::load_with(".", &[], vec![("lone".into(), deck("lone", &[n])), ("plain".into(), deck("plain", &plain))]).unwrap()));
+    let k = |s: &str| db.decks.iter().position(|d| d.slug == s).unwrap();
+    let mut t = T(Game::new(db, set(), &[k("lone"), k("plain"), k("plain"), k("plain")], 7));
+    (t.0.turn, t.0.pl[0].land_drops) = (5, 1);
+    for q in &mut t.0.pl { q.hand.clear(); q.cmd_zone = false }
+    t.0.log = Some(vec![]);
+    t
+}
+fn main1(t: &mut T, p: u8) { t.0.active = p; t.0.phase = Phase::Main1 }
+#[test]
+fn alone_at_the_table_a_kelpie_draws_and_a_nemesis_hurts() {
+    let mut t = lone("River Kelpie");
+    let k = on(&mut t, 0, "River Kelpie");
+    kill(&mut t, k);
+    assert_eq!((there(&t, 0, "River Kelpie"), t.0.pl[0].hand.len()), (1, 1));
+    let mut t = lone("Screaming Nemesis");
+    let k = on(&mut t, 0, "Screaming Nemesis");
+    let i = at(&t, k);
+    let v = t.0.view(i);
+    let had: i32 = (1..4).map(|q| life(&t, q)).sum();
+    t.0.dmg_perm(i, 2, &v);
+    t.0.settle();
+    let hit = (1..4).find(|&q| life(&t, q) == 38).expect("somebody was dealt 2");
+    assert_eq!((1..4).map(|q| life(&t, q)).sum::<i32>(), had - 2);
+    t.0.gain(hit as u8, 5);
+    assert_eq!(life(&t, hit), 38, "{}", log(&t));
+}
+#[test]
+fn alone_at_the_table_storm_copies_and_a_double_sees_creatures() {
+    let mut t = lone("Prismari, the Inspiration");
+    on(&mut t, 0, "Prismari, the Inspiration");
+    main1(&mut t, 0);
+    cast(&mut t, 1, "Sol Ring", 0);
+    cast(&mut t, 0, "Sol Ring", 0);
+    let l: i32 = (0..4).map(|p| life(&t, p)).sum();
+    cast(&mut t, 0, "Lightning Bolt", 0);
+    assert_eq!(l - (0..4).map(|p| life(&t, p)).sum::<i32>(), 9, "{}", log(&t));
+    let mut t = lone("See Double");
+    lands(&mut t, 0, "Island", 4);
+    hold(&mut t, 0, "See Double");
+    cast(&mut t, 1, "Serra Angel", 0);
+    assert_eq!((there(&t, 0, "Serra Angel"), there(&t, 1, "Serra Angel")), (1, 1), "{}", log(&t));
+}
+#[test]
+fn alone_at_the_table_nobody_attacks_whom_they_owe() {
+    for n in ["The Second Doctor", "Orzhov Advokist"] {
+        let mut t = lone(n);
+        let d = on(&mut t, 0, n);
+        assert!(t.0.any.limits, "{n}");
+        let e = on(&mut t, 1, "Serra Angel");
+        t.0.pl[0].life = 3;
+        t.0.peace_for_test(1, 0);
+        sleeps(&mut t, d);
+        (t.0.active, t.0.turn, t.0.phase) = (1, t.0.turn + 1, Phase::Combat);
+        let a = t.0.choose_attacks();
+        assert!(a.iter().all(|x| x.1 != 0), "{n}: {a:?}");
+        t.0.combat(&[(e, 0)]);
+        assert_eq!(life(&t, 0), 3);
+    }
+}
+#[test]
+fn neither_clan_nor_hunter_can_be_countered() {
+    for n in ["Surrak Dragonclaw", "Prowling Serpopard", "Hullbreaker Horror"] {
+        let mut t = if n == "Hullbreaker Horror" { lone(n) } else { start() };
+        lands(&mut t, 1, "Island", 2);
+        hold(&mut t, 1, "Counterspell");
+        main1(&mut t, 0);
+        cast(&mut t, 0, n, 0);
+        assert_eq!(there(&t, 0, n), 1, "{n}: {}", log(&t));
+    }
+}
+/// The coin for a spell that was cast for nothing sends back that spell, never the one around it or the next one.
+#[test]
+fn krark_sends_back_the_right_spell() {
+    let (mut lost, mut won) = (0, 0);
+    for seed in 0..12 {
+        let mut t = start();
+        t.0.rng = Rng(seed * 7919 + 3);
+        on(&mut t, 0, "Krark, the Thumbless");
+        on(&mut t, 0, "Rashmi, Eternities Crafter");
+        main1(&mut t, 0);
+        stock(&mut t, 0, &["Lightning Bolt", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp"]);
+        cast(&mut t, 0, "Serra Angel", 0);
+        cast(&mut t, 0, "Sol Ring", 0);
+        assert_eq!((there(&t, 0, "Serra Angel"), there(&t, 0, "Sol Ring")), (1, 1), "{}", log(&t));
+        let (hand, gy) = (in_hand(&t, 0, "Lightning Bolt"), in_gy(&t, 0, "Lightning Bolt"));
+        assert_eq!(hand + gy, 1, "{}", log(&t));
+        if hand > 0 { lost += 1 } else { won += 1 }
+    }
+    assert!(lost > 1 && won > 1, "{lost} {won}");
+}
+#[test]
+fn a_double_does_both_only_for_one_full_graveyard() {
+    for (a, b) in [(8, 0), (4, 4)] {
+        let mut t = start();
+        for _ in 0..a { bury(&mut t, 0, "Swamp") }
+        for _ in 0..b { bury(&mut t, 2, "Swamp") }
+        lands(&mut t, 1, "Island", 4);
+        hold(&mut t, 1, "See Double");
+        on(&mut t, 2, "Lathliss, Dragon Queen");
+        cast(&mut t, 0, "Serra Angel", 0);
+        let n = t.0.bf.iter().filter(|m| m.ctrl == 1 && m.types & CREATURE != 0 && t.0.def(m.card).name != "Dragon 5/5").count();
+        assert_eq!(n, 1 + (a == 8) as usize, "{}", log(&t));
+    }
+}
+#[test]
+fn stolen_cards_need_their_own_colours() {
+    let mut t = start();
+    stock(&mut t, 1, &["Llanowar Elves", "Sol Ring", "Forest"]);
+    let f = hold(&mut t, 0, "Decadent Dragon");
+    t.0.pl[0].pool = [9; 6];
+    main1(&mut t, 0);
+    t.0.act(0, Action::Cast(f, HALF));
+    t.0.settle();
+    t.0.pl[0].pool = [0; 6];
+    lands(&mut t, 0, "Swamp", 3);
+    let can = |t: &T, n: &str| (0..t.0.pl[0].exile.len()).any(|k| t.0.def(t.0.pl[0].exile[k].card).name == n && t.0.legal(0, Action::Cast(From::Exile(k), 0)));
+    assert!(can(&t, "Sol Ring") && !can(&t, "Llanowar Elves"), "{}", log(&t));
+    lands(&mut t, 0, "Forest", 1);
+    assert!(can(&t, "Llanowar Elves"));
+}
+#[test]
+fn thryx_counts_x() {
+    let mut t = start();
+    on(&mut t, 0, "Thryx, the Sudden Storm");
+    let f = hold(&mut t, 0, "Invasion of Ikoria");
+    let c = id(&t, "Invasion of Ikoria");
+    assert_eq!([2, 3].map(|x| t.0.spell_cost(0, c, f, x).mv()), [4, 4]);
+    // (what is on the stack has the X, too)
+    t.0.stack.push(crate::game::OnStack { card: c, ctrl: 0, x: 3, mv: 5, target: None, warned: false });
+    assert!(t.0.kept_safe(0, c));
+    t.0.stack.last_mut().unwrap().mv = 4;
+    assert!(!t.0.kept_safe(0, c));
+}
+#[test]
+fn deathmantle_makes_a_zombie_and_nothing_else() {
+    let mut t = start();
+    let (e, a) = (on(&mut t, 0, "Nim Deathmantle"), on(&mut t, 0, "Serra Angel"));
+    let i = at(&t, e);
+    t.0.bf[i].attached = a;
+    t.0.refresh();
+    let db = t.0.db;
+    assert!(perm(&t, a).subs & db.sub_bit("Zombie") != 0 && perm(&t, a).subs & db.sub_bit("Angel") == 0);
+}
+#[test]
+fn zirda_makes_abilities_cheaper_wherever_the_card_is() {
+    let mut t = start();
+    on(&mut t, 0, "Zirda, the Dawnwaker");
+    main1(&mut t, 0);
+    let h = hold(&mut t, 0, "Mjölnir, Hammer of Thor");
+    lands(&mut t, 0, "Mountain", 1);
+    let c = id(&t, "Mjölnir, Hammer of Thor");
+    let a = t.0.def(c).r.act.iter().find(|a| a.zone == Zone::Hand).unwrap();
+    assert_eq!((t.0.act_cost(0, a, t.0.card_view(c, 0), 0).mv(), t.0.act_cost(1, a, t.0.card_view(c, 1), 0).mv()), (1, 3), "{h:?}");
+    // no mana ability
+    let d = on(&mut t, 0, "Doubling Cube");
+    let i = at(&t, d);
+    assert_eq!(t.0.act_cost(0, t.0.act_at(i, 0).unwrap(), t.0.view(i), 0).mv(), 3);
+    // equip {4}, {1} less by Bureau Headmaster and {2} by Zirda; reconfigure {4} less {2}
+    on(&mut t, 0, "Bureau Headmaster");
+    let (e, c) = (on(&mut t, 0, "Mjölnir, Storm Hammer"), on(&mut t, 0, "Serra Angel"));
+    for i in 0..t.0.bf.len() { t.0.bf[i].tapped = true }
+    let least = |t: &mut T, e: u32| (0..9u8).find(|&n| { t.0.pl[0].pool = [0, 0, 0, 0, 0, n as _]; t.0.legal(0, Action::Equip(e, c)) });
+    assert_eq!(least(&mut t, e), Some(1));
+    // Firion's copy: {4} less {2}, less {1}
+    let mut t = start();
+    on(&mut t, 0, "Firion, Wild Rose Warrior");
+    on(&mut t, 0, "Bureau Headmaster");
+    enters(&mut t, 0, "Nim Deathmantle");
+    let c = on(&mut t, 0, "Serra Angel");
+    main1(&mut t, 0);
+    let mut costs: Vec<Option<u8>> = named(&t, "Nim Deathmantle").into_iter().map(|x| (0..9u8).find(|&n| { t.0.pl[0].pool = [0, 0, 0, 0, 0, n as _]; t.0.legal(0, Action::Equip(x, c)) })).collect();
+    costs.sort();
+    assert_eq!(costs, vec![Some(1), Some(3)], "{}", log(&t));
+}
+/// "Attacks a player" isn't said of an attack on a planeswalker.
+#[test]
+fn who_goes_for_a_planeswalker_attacks_no_player() {
+    for n in ["Master of Cruelties", "Guild Artisan", "MacCready, Lamplight Mayor"] { for walker in [true, false] {
+        let mut t = start();
+        let j = on(&mut t, 1, "Jace Beleren");
+        let i = at(&t, j);
+        t.0.bf[i].charge = 20;
+        let a = match n {
+            "Guild Artisan" => { on(&mut t, 0, n); on(&mut t, 0, "MacCready, Lamplight Mayor") }
+            "Master of Cruelties" => on(&mut t, 0, n),
+            _ => { let m = on(&mut t, 1, n); sleeps(&mut t, m); on(&mut t, 0, "Serra Angel") }
+        };
+        let mut h = crate::human::Human::new(0, vec![]);
+        if walker { h.walkers.push((a, j)) }
+        t.0.human = Some(Box::new(h));
+        let l = [life(&t, 0), life(&t, 1)];
+        attack(&mut t, 0, &[(a, 1)]);
+        let now = [life(&t, 0), life(&t, 1)];
+        let p = perm(&t, a).p;
+        match (n, walker) {
+            ("Guild Artisan", w) => assert_eq!(there(&t, 0, "Treasure"), if w { 0 } else { 2 }, "{}", log(&t)),
+            ("Master of Cruelties", w) => assert_eq!(now[1], if w { l[1] } else { 1 }, "{}", log(&t)),
+            (_, w) => assert_eq!(now, if w { l } else { [l[0] - 2, l[1] - p + 2] }, "{}", log(&t)),
+        }
+    } }
+}
+#[test]
+fn what_was_countered_takes_its_counters_along() {
+    let mut t = start();
+    on(&mut t, 0, "Lux Artillery");
+    main1(&mut t, 0);
+    lands(&mut t, 0, "Swamp", 2);
+    lands(&mut t, 0, "Island", 2);
+    lands(&mut t, 1, "Island", 2);
+    hold(&mut t, 1, "Counterspell");
+    let f = hold(&mut t, 0, "Solemn Simulacrum");
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    if there(&t, 0, "Solemn Simulacrum") == 0 {
+        cast(&mut t, 0, "Grizzly Bears", 0);
+        let b = named(&t, "Grizzly Bears")[0];
+        assert_eq!(pt(&t, b), (2, 2), "{}", log(&t));
+    } else { panic!("not countered: {}", log(&t)) }
+}
+#[test]
+fn a_voyage_from_exile_was_not_always_foretold() {
+    for by in [0, crate::game::FORETOLD | 1] {
+        let mut t = start();
+        for _ in 0..5 { bury(&mut t, 0, "Llanowar Elves") }
+        main1(&mut t, 0);
+        t.0.pl[0].pool = [9; 6];
+        let card = id(&t, "Haunting Voyage");
+        t.0.pl[0].exile.push(crate::game::Playable { card, until: 99, burn: 0, free: false, owner: 0, any: false, by });
+        t.0.act(0, Action::Cast(From::Exile(0), 0));
+        t.0.settle();
+        assert_eq!(there(&t, 0, "Llanowar Elves"), if by == 0 { 2 } else { 5 }, "{}", log(&t));
+    }
+}
+#[test]
+fn no_curse_on_whom_virtue_protects_and_nothing_back_without_a_target() {
+    let mut t = start();
+    on(&mut t, 1, "Absolute Virtue");
+    on(&mut t, 2, "Sol Ring");
+    let g = enters(&mut t, 0, "Grievous Wound");
+    assert!(perm(&t, g).mark.is_some_and(|q| q != 1));
+    let mut t = start();
+    bury(&mut t, 1, "Serra Angel");
+    enters(&mut t, 0, "Skullwinder");
+    assert_eq!(t.0.pl[1].hand.len(), 0, "{}", log(&t));
+    // a card with a morph cost or bestow has no other face
+    let c = |n: &str| id(&t, n);
+    assert!(!t.0.two_faced(c("Hooded Hydra")) && !t.0.two_faced(c("Nyxborn Hydra")) && t.0.two_faced(c("Invasion of Pyrulea")));
+}
+#[test]
+fn atraxa_takes_a_battle_and_a_planeswalker() {
+    let mut t = start();
+    stock(&mut t, 0, &["Invasion of Zendikar", "Jace Beleren", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp", "Swamp"]);
+    enters(&mut t, 0, "Atraxa, Grand Unifier");
+    assert_eq!((in_hand(&t, 0, "Invasion of Zendikar"), in_hand(&t, 0, "Jace Beleren"), in_hand(&t, 0, "Swamp")), (1, 1, 1), "{}", log(&t));
+}
+/// The last room brings somebody who takes the initiative: the Undercity is completed, and the next step is a new one.
+#[test]
+fn the_throne_of_a_dungeon_opens_the_next() {
+    let mut t = start();
+    stock(&mut t, 0, &["Forest", "Island", "White Plume Adventurer", "Swamp", "Island", "Swamp", "White Plume Adventurer", "Island", "Swamp", "Island", "White Plume Adventurer", "Swamp", "Island", "Swamp"]);
+    enters(&mut t, 0, "White Plume Adventurer");
+    for _ in 0..12 { if t.0.dungeons_done(0) > 0 { break } upkeep(&mut t, 0) }
+    assert_eq!(t.0.dungeons_done(0), 1, "{}", log(&t));
+    assert_eq!(room_of(&t, 0).as_deref(), Some("Secret Entrance"), "{}", log(&t));
 }
