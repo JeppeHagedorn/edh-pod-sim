@@ -1210,6 +1210,7 @@ pub enum Cond {
     SrcIs(Filter),
     /// the spell was cast from exile
     FromExile,
+    FromLibrary,
     // --- events
     // --- permits
     // --- staples
@@ -1342,7 +1343,7 @@ impl TryFrom<String> for Cond {
             // --- axonil
             "unpaid" => Cond::Unpaid,
             // --- sets
-            "from_exile" => Cond::FromExile,
+            "from_exile" => Cond::FromExile, "from_library" => Cond::FromLibrary,
             // --- staples
             "you_put" => Cond::YouPut, "prepared" => Cond::Prepared,
             "a_commander" => Cond::ACommander, "first_noncreature" => Cond::FirstNoncreature,
@@ -1931,8 +1932,8 @@ pub enum Fx {
     /// exile up to n matching permanents of yours (99: any number), then return them. `under_you`: under your control, else under their
     /// owner's; `later`: at the beginning of the next end step; `exact`: n targets, no fewer
     Flicker { f: Filter, #[serde(default = "one")] n: i32, #[serde(default)] may: bool, #[serde(default)] under_you: bool, #[serde(default)] later: bool, #[serde(default)] exact: bool,
-              /// (--- named3) what comes back has a +1/+1 counter more if it is a creature, a loyalty counter if it is a planeswalker / all of them, nobody chooses
-              #[serde(default)] plus: bool, #[serde(default)] every: bool },
+              /// (--- named3) what comes back has a +1/+1 counter more if it is a creature, (`loyal`) a loyalty counter if it is a planeswalker / all of them, nobody chooses
+              #[serde(default)] plus: bool, #[serde(default)] loyal: bool, #[serde(default)] every: bool },
     /// (ability) copy a triggered ability of yours that waits to resolve, with new targets
     CopyTrigger,
     /// exile a target and everything with its name until the source leaves
@@ -2587,7 +2588,8 @@ pub enum Fx {
     /// your opponents can't cast matching spells this turn
     Forbid { #[serde(default)] f: Filter },
     /// the next spell you cast this turn can't be countered
-    NextSure,
+    /// (`spells`: --- named3, the next instant or sorcery)
+    NextSure { #[serde(default)] spells: bool },
     /// you may exile a matching card from your hand: the source makes mana of its colours
     Etch { f: Filter },
     /// {C} equal to the mana value of the countered spell at your next main phase
@@ -4993,6 +4995,10 @@ pub struct Rules {
     pub give_flash_if: Option<(Filter, Cond)>,
     /// so much of its cost may be paid with one mana of this colour in place of two
     pub twobrid: Option<(char, u8)>,
+    /// an ability in the command zone that puts it onto the battlefield, for this
+    pub from_home: Option<Cost>,
+    /// your commander creatures give creature tokens of whoever controls them so much
+    pub leads_tokens: i32,
     /// who has cast a spell that is no artifact this turn casts no other one
     pub one_nonartifact: bool,
     /// (an Aura on a player, `marks`) that player has another upkeep after the first one
@@ -5330,7 +5336,7 @@ fn rare(r: &Rules) -> u32 {
      (PIPS, r.pips), (OFFERS, r.offer.is_some()), (PAIRS, r.pair_mana.is_some()),
      (EQUIP_FREE, r.equip_free.is_some()), (ATTACK_TAX, r.attack_tax != 0 || r.attack_tax_by.is_some()), (CAST_TOP, r.cast_top.is_some()), (ECHO, r.echo),
      (BANS, !r.bans.is_empty()), (TAPS_FOR, r.taps_for.is_some()), (NO_FREE, r.no_free || r.no_free_all), (LENDS_IF, r.lend_any_if.is_some()),
-     (HUSHES, r.act.iter().any(|a| a.fx.iter().any(|f| matches!(f, Fx::Forbid { .. } | Fx::NextSure))))].iter().filter(|x| x.1).fold(0, |a, x| a | x.0)
+     (HUSHES, r.act.iter().any(|a| a.fx.iter().any(|f| matches!(f, Fx::Forbid { .. } | Fx::NextSure { .. }))))].iter().filter(|x| x.1).fold(0, |a, x| a | x.0)
 }
 /// Some card of the pod has the rule, so it is worth looking for. It goes by the decks at the table, not by all that are loaded: a game must be
 /// the same whatever other decks there are (`DeckInfo::any`, `Game::any`).
@@ -5653,7 +5659,7 @@ fn named(c: &Card) -> bool {
         | Fx::Lasts { .. } | Fx::NextCopies { .. } | Fx::AirbendOne { .. } | Fx::AllLive | Fx::CallOver | Fx::Unlock { .. } | Fx::Cellar);
 
     // --- named3
-    r.floods || r.permits.iter().any(|k| k.gone) || r.no_max_all || r.one_block || r.crawl_if.is_some() || r.raw_own || r.raw_all || r.no_search || r.exposes || r.lapses || r.less_ninja > 0 || r.less_unlock > 0 || r.winter || r.land_cap || r.give_flash_if.is_some() || r.enter_sub.is_some() || r.one_nonartifact || r.twobrid.is_some() || r.haze || r.sent || r.act.iter().any(|a| a.anyone) || r.mana.iter().any(|a| a.c == "gates") || r.lets_with.is_some() || r.draw_two_if.is_some() || r.grudge || r.cleave
+    r.floods || r.permits.iter().any(|k| k.gone) || r.no_max_all || r.one_block || r.crawl_if.is_some() || r.raw_own || r.raw_all || r.no_search || r.exposes || r.lapses || r.less_ninja > 0 || r.less_unlock > 0 || r.winter || r.land_cap || r.give_flash_if.is_some() || r.enter_sub.is_some() || r.one_nonartifact || r.from_home.is_some() || r.leads_tokens > 0 || r.twobrid.is_some() || r.haze || r.sent || r.act.iter().any(|a| a.anyone) || r.mana.iter().any(|a| a.c == "gates") || r.lets_with.is_some() || r.draw_two_if.is_some() || r.grudge || r.cleave
         || r.stat.iter().any(|s| s.base_num.is_some()) || ["PlayedLand", "stung: true", "singular: true", "sunk: true"].iter().any(|w| words.contains(w)) || r.trig.iter().any(|t| matches!(t.on, Ev::Scried | Ev::Bloomed))
     ||
     // --- names3
@@ -5680,7 +5686,7 @@ fn eventful(c: &Card) -> bool {
 /// Some rule of it is in src/staples.rs.
 fn staples(c: &Card) -> bool {
     let r = &c.r;
-    let own = |f: &Fx| matches!(f, Fx::Tax { .. } | Fx::Haven | Fx::Fade | Fx::Steady | Fx::HexYou | Fx::Forbid { .. } | Fx::NextSure | Fx::Etch { .. } | Fx::Siphon | Fx::OnTop | Fx::Chant);
+    let own = |f: &Fx| matches!(f, Fx::Tax { .. } | Fx::Haven | Fx::Fade | Fx::Steady | Fx::HexYou | Fx::Forbid { .. } | Fx::NextSure { .. } | Fx::Etch { .. } | Fx::Siphon | Fx::OnTop | Fx::Chant);
     let counters = r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
     c.odd || arms(c) || !r.bans.is_empty() || r.guard || r.banishes || r.no_free || r.no_free_all || r.pitch_in.is_some() || r.luck || r.taps_for.is_some() || r.lend_any_if.is_some() || soils(c)
         || r.trig.iter().any(|t| t.on == Ev::TapMana) || matches!(r.other, Some(Other { cond: Some(Cond::ACommander), .. })) || counters && r.spell.iter().any(|f| matches!(f, Fx::Owe { .. }))

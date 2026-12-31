@@ -34,12 +34,15 @@ pub(crate) struct Third {
     pub(super) landed: u8,
     pub(crate) ended: bool,
     /// what the next flicker brings back is bigger / the cards for which that waits until the end step
-    pub(super) plus: bool,
-    pub(super) grown: Vec<CardId>,
+    pub(super) plus: u8,
+    pub(super) grown: Vec<(CardId, u8)>,
     /// the counters with which the copy that is about to enter does
     pub(super) vanish: Option<(&'static str, i32)>,
     /// spells that aren't artifacts, by who cast them this turn
     pub(super) nonart: [i32; 8],
+    /// whose next instant or sorcery can't be countered / whose attackers let nobody block with more than one creature this combat, by bit
+    pub(super) sure: u8,
+    pub(super) tight: u8,
     /// how often the trigger is copied
     pub(super) copies: i32,
     /// where the spell that is being cast comes from (None: from hand)
@@ -48,7 +51,26 @@ pub(crate) struct Third {
     pub(super) lapsed: bool,
 }
 
+/// X of `Action::Cast` from the command zone that means the commander's own ability: put it onto the battlefield (`Rules::from_home`).
+pub const SUMMON: i32 = -901;
+
 impl Game {
+    /// Is there such an ability that p can pay for? At any time: it isn't a spell.
+    pub(super) fn can_summon(&self, p: u8, f: From) -> bool {
+        matches!(f, From::Cmd | From::Partner) && self.any.named && !self.split_second() && self.at_home(p).find(|x| x.0 == f).and_then(|x| self.def(x.1).r.from_home.as_ref()).is_some_and(|k| self.can_pay(p, k, None, 0))
+    }
+    pub(super) fn summon(&mut self, p: u8, f: From) {
+        let Some(card) = self.from_card(p, f) else { return };
+        let Some(k) = self.def(card).r.from_home else { return };
+        self.pay(p, &k, None, 0);
+        say!(self, "  puts {} onto the battlefield from the command zone for {}", self.def(card).name, k.mv());
+        self.take(p, f);
+        // (it isn't cast: no tax for this)
+        if f == From::Cmd { self.pl[p as usize].tax -= 2 } else { self.pl[p as usize].partner_tax -= 2 }
+        self.place = Some(Place::Command);
+        self.enter(card, p, p, 0, false, false, None);
+        self.settle();
+    }
     // ---- turns
     pub(super) fn named3_turn(&mut self) {
         let old = std::mem::take(&mut self.named.third);
@@ -58,7 +80,7 @@ impl Game {
     }
     /// A turn of p's ends.
     pub(super) fn named3_ends(&mut self, p: u8) {
-        self.named.third.raids[p as usize & 7] = self.pl[p as usize].attacked;
+        self.named.third.raids[p as usize & 7] = self.named.third.struck.iter().fold(0, |k, x| k | 1 << (x.1 & 7));
         self.named.third.shelters.clear();
         self.named.third.wills.clear();
     }
@@ -101,11 +123,14 @@ impl Game {
         !m.blank && self.def(m.card).r.grudge && (0..self.pl.len() as u8).any(|o| q.is_none_or(|q| q == o) && o != m.ctrl && self.named.third.raids[o as usize & 7] >> m.ctrl & 1 == 1)
     }
     /// The attackers are declared.
-    pub(super) fn third_attack(&mut self, id: u32, q: u8) { self.named.third.struck.push((id, q)) }
+    pub(super) fn third_attack(&mut self, id: u32, q: u8) {
+        self.named.third.struck.push((id, q));
+        if self.idx(id).is_some_and(|i| !self.bf[i].blank && self.def(self.bf[i].card).r.one_block) { self.named.third.tight |= 1 << (self.active & 7) }
+    }
     pub(super) fn third_hit(&mut self, src: &View, q: u8) { if !self.named.third.stings.contains(&(src.id, q)) { self.named.third.stings.push((src.id, q)) } }
     /// Somebody attacks whose creature lets nobody block with more than one creature: of these blocks only the best one stands.
     pub(super) fn one_block_each(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)]) {
-        if !self.bf.iter().any(|m| m.attacking.is_some() && m.ctrl != q && !m.blank && self.def(m.card).r.one_block) { return }
+        if self.named.third.tight == 0 || q == self.active { return }
         let worth = |b: &(u32, u8, Vec<u32>)| self.idx(b.0).map_or(0, |i| self.bf[i].p);
         // (menace: it can't be blocked at all)
         for b in blocks.iter_mut().filter(|b| b.1 == q) { if self.idx(b.0).is_some_and(|i| self.bf[i].kw & (MENACE | THREE_BLOCKERS) != 0) { b.2.clear() } b.2.truncate(1) }
@@ -128,10 +153,16 @@ impl Game {
         true
     }
     /// The nonbasic lands of p that stay tapped, as only one of them untaps.
-    pub(super) fn wintry(&self, p: u8) -> Vec<u32> {
+    pub(super) fn wintry(&mut self, p: u8) -> Vec<u32> {
         if !self.any.named || !self.bf.iter().any(|m| !m.blank && self.def(m.card).r.winter) { return vec![] }
         let mut of: Vec<(i32, u32)> = self.bf.iter().filter(|m| m.ctrl == p && m.tapped && m.types & LAND != 0 && self.def(m.card).types & BASIC == 0).map(|m| { let r = &self.def(m.card).r; (-r.mana.iter().map(|a| 10 * a.n + a.c.len() as i32).max().unwrap_or(0), m.id) }).collect();
         of.sort();
+        if of.len() > 1 && self.is_human(p) {
+            let ids: Vec<u32> = of.iter().map(|x| x.1).collect();
+            let k = self.ask_by(p, "Untap which nonbasic land?", None, ids.len(), |_, k| Pick::Perm(ids[k]), |_| 0);
+            let one = of.remove(k);
+            of.insert(0, one);
+        }
         of.into_iter().skip(1).map(|x| x.1).collect()
     }
     /// A permanent enters: what it is besides because of others (Master Biomancer).
@@ -161,6 +192,13 @@ impl Game {
 
     /// The last part of `refresh` for these rules.
     pub(super) fn refresh_named3(&mut self) {
+        for k in 0..self.bf.len() {
+            let n = if self.bf[k].blank { 0 } else { self.def(self.bf[k].card).r.leads_tokens };
+            if n == 0 { continue }
+            let p = self.bf[k].ctrl;
+            let of: Vec<u8> = self.bf.iter().filter(|m| m.owner == p && m.types & CREATURE != 0 && self.is_commander(m)).map(|m| m.ctrl).collect();
+            for q in of { for i in 0..self.bf.len() { if self.bf[i].ctrl == q && self.bf[i].types & CREATURE != 0 && self.view(i).token { self.bf[i].p += n; self.bf[i].t += n } } }
+        }
         for k in 0..self.bf.len() {
             if self.bf[k].blank || !self.def(self.bf[k].card).r.exposes { continue }
             let p = self.bf[k].ctrl;
@@ -206,17 +244,23 @@ impl Game {
 
     // ---- for tests
     #[cfg(test)]
+    pub fn tight_after(&mut self, id: u32, q: u8) { self.third_attack(id, q); let i = self.idx(id).unwrap(); self.leave(i, How::Exile) }
+    #[cfg(test)]
+    pub fn one_block_for(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)]) { self.one_block_each(q, blocks) }
+    #[cfg(test)]
     pub fn lose_life_now(&mut self, q: u8, n: i32) { self.lose_life(q, n) }
 
     /// The same as `flicker`, and what comes back may be bigger.
-    pub(super) fn flick(&mut self, ids: &[u32], by: u8, under_you: bool, later: bool, plus: bool) { self.named.third.plus = plus; self.flicker(ids, by, under_you, later) }
+    pub(super) fn flick(&mut self, ids: &[u32], by: u8, under_you: bool, later: bool, plus: u8) { self.named.third.plus = plus; self.flicker(ids, by, under_you, later) }
     /// It enters with one counter more.
-    pub(super) fn plussed(&mut self, id: u32) {
+    pub(super) fn plussed(&mut self, id: u32, plus: u8) {
         let Some(i) = self.idx(id) else { return };
-        if self.bf[i].types & CREATURE != 0 { self.bf[i].counters += if self.any.grows { self.grown(i, 1) } else { 1 } }
-        if self.bf[i].types & PLANESWALKER != 0 { let p = self.bf[i].ctrl; self.put_kind(i, crate::db::Counted::of("loyalty"), 1, p); }
+        if plus & 1 != 0 && self.bf[i].types & CREATURE != 0 { self.bf[i].counters += if self.any.grows { self.grown(i, 1) } else { 1 } }
+        if plus & 2 != 0 && self.bf[i].types & PLANESWALKER != 0 { let p = self.bf[i].ctrl; self.put_kind(i, crate::db::Counted::of("loyalty"), 1, p); }
         self.refresh();
     }
+    /// The counterspell said so: the card goes on top of its owner's library.
+    pub(super) fn lapse(&mut self, owner: u8, card: CardId) { self.pl[owner as usize].library.push(card); self.pl[owner as usize].known_top = true }
     /// Ethersworn Canonist: p has cast a spell that is no artifact.
     pub(super) fn one_more_no(&self, p: u8, card: CardId) -> bool {
         self.named.third.nonart[p as usize & 7] > 0 && self.def(card).types & ARTIFACT == 0 && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.one_nonartifact)
@@ -239,6 +283,8 @@ impl Game {
             self.emit(Ev::Upkeep, v, p);
             self.emit(Ev::AnyUpkeep, v, p);
             self.settle();
+            self.upkeep_costs(p);
+            self.tick_suspended();
         }
     }
     /// The colours of mana that Gates of p's could make.
@@ -518,7 +564,7 @@ impl Game {
             Fx::ExchangeLife => {
                 let Some(i) = self.idx(c.src.id) else { return };
                 let (t, l) = (self.bf[i].t, self.pl[me as usize].life);
-                if self.pl[me as usize].fixed.is_some() || self.pl[me as usize].aegis.is_some() || self.named.no_loss && t < l { return }
+                if self.pl[me as usize].fixed.is_some() || self.pl[me as usize].aegis.is_some() || self.named.no_loss && t < l || t > l && self.any.burn && self.no_gain(me) { return }
                 say!(self, "    {} has {t} life now, the toughness of {} is {l}", self.name(me), self.def(self.bf[i].card).name);
                 if t < l { self.lose_life(me, l - t) } else { self.gain(me, t - l) }
                 if let Some(i) = self.idx(c.src.id) { let p = self.bf[i].base[0]; self.bf[i].shapes.push(blocks::Shape { pt: Some([p, l]), lasting: true, ..Default::default() }) }

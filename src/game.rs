@@ -84,6 +84,7 @@ mod blocks;
 mod bloom;
 pub use bloom::KID;
 pub use staples::{GLEANED, GLEANED_BY, OFFERED};
+pub use named3::SUMMON;
 // --- named
 pub use named::STASHED;
 pub use blocks::{Shape, FORETOLD, FORETOLD_TURN, LENT};
@@ -2009,7 +2010,7 @@ impl Game {
             Cond::ThatMoreLands => self.lands(c.that) > self.lands(me),
             Cond::AfterCombat => self.active != me || self.phase == Phase::Main2 || self.pl[me as usize].attacked != 0 || !self.bf.iter().any(|m| self.can_attack(m)),
             // --- sets
-            Cond::Cmp(..) | Cond::SrcIs(_) | Cond::FromExile => self.cond_sets(k, c),
+            Cond::Cmp(..) | Cond::SrcIs(_) | Cond::FromExile | Cond::FromLibrary => self.cond_sets(k, c),
             // --- events
             Cond::AsItWas(_) | Cond::SpellIs(_) | Cond::YouPut => self.cond_events(k, c),
             // --- permits
@@ -6733,7 +6734,7 @@ impl Game {
             Fx::LevelUp | Fx::Emblem { .. } | Fx::Offer { .. } | Fx::Hold { .. } | Fx::HideMore { .. } | Fx::PlayKept | Fx::FightGiver | Fx::WoundDraw | Fx::CopyOf { .. } | Fx::Halves | Fx::VowAll | Fx::Namesakes | Fx::Refeed { .. }
             | Fx::PayBolt | Fx::Prize | Fx::Gambit | Fx::Parley | Fx::Loyal { .. } | Fx::KeepCard | Fx::TokenMana { .. } | Fx::ExileSelfGy | Fx::TopIs { .. } | Fx::SureBeasts | Fx::Give { .. } | Fx::Tick | Fx::Anew => self.apply_bloom(fx, c),
             // --- staples
-            Fx::Tax { .. } | Fx::Haven | Fx::Fade | Fx::Steady | Fx::HexYou | Fx::Forbid { .. } | Fx::NextSure | Fx::Etch { .. } | Fx::Siphon | Fx::OnTop | Fx::Peek | Fx::ToWeak { .. } => self.apply_staples(fx, c),
+            Fx::Tax { .. } | Fx::Haven | Fx::Fade | Fx::Steady | Fx::HexYou | Fx::Forbid { .. } | Fx::NextSure { .. } | Fx::Etch { .. } | Fx::Siphon | Fx::OnTop | Fx::Peek | Fx::ToWeak { .. } => self.apply_staples(fx, c),
             Fx::RaiseSome { .. } | Fx::LivingDeath | Fx::Haunt { .. } | Fx::Summon { .. } | Fx::CopySelf | Fx::BuryMany { .. } | Fx::TopOff | Fx::TwoMore | Fx::ExileTop | Fx::Devout | Fx::Lay | Fx::ExileTossed | Fx::Refresh | Fx::Ripple { .. } | Fx::Seal
             | Fx::LookOver { .. } | Fx::OpenGrave { .. } | Fx::Boundless | Fx::Piles { .. } | Fx::Harness | Fx::Engrave { .. } | Fx::CastEngraved | Fx::CastAllTops | Fx::CastCopies { .. } | Fx::SeekCast { .. } | Fx::TaintedPact | Fx::Consult | Fx::Approach
             | Fx::Unload { .. } | Fx::ExperiencedReturn | Fx::Venom | Fx::OnceMay { .. } | Fx::RevealFor { .. } | Fx::Unify | Fx::Ransack { .. } | Fx::Flock { .. } | Fx::MaySac { .. } => self.apply_zones(fx, c),
@@ -6832,6 +6833,8 @@ impl Game {
             Action::At(f, MUTATE, t) => self.can_mutate(p, f, t),
             Action::At(f, x, t) => self.can_aim(p, f, x, t),
             Action::Hasten(k, id) => self.can_hasten(p, k, id),
+            // --- named3
+            Action::Cast(f, named3::SUMMON) => self.can_summon(p, f),
             Action::Cast(f, x) if x >= OMEN => self.omen_legal(p, f, x - OMEN),
             // --- blocks
             Action::Cast(f, x) if x <= bloom::KID => self.kid_legal(p, f, bloom::KID - x),
@@ -7121,6 +7124,8 @@ impl Game {
             Action::At(f, MUTATE, t) => return self.cast_mutate(p, f, t),
             Action::At(f, x, t) => { (self.aim, self.aimed) = (Some(t), true); return self.act(p, Action::Cast(f, x)) }
             Action::Hasten(k, id) => self.hasten(p, k, id),
+            // --- named3
+            Action::Cast(f, named3::SUMMON) => return self.summon(p, f),
             Action::Cast(f, x) if x >= OMEN => return self.cast_omen(p, f, x - OMEN),
             // --- blocks
             Action::Cast(f, x) if x <= bloom::KID => { self.kid = self.kid_of(p).map(|k| k.0); return self.act(p, Action::Cast(f, bloom::KID - x)) }
@@ -7296,8 +7301,10 @@ impl Game {
                     let steals = seized || self.has(by, |r| r.steal_countered);
                     let home = std::mem::take(&mut self.rebuffed);
                     let late = std::mem::take(&mut self.delayed);
+                    // --- named3
+                    let lapsed = std::mem::take(&mut self.named.third.lapsed);
                     if late > 0 && !steals && !caught && !flash && !matches!(f, From::Cmd | From::Partner) { say!(self, "    {} is exiled with {late} time counters", self.def(card).name); self.pl[owner as usize].suspended.push((card, late)) } else
-                    if steals || caught {} else if matches!(f, From::Cmd | From::Partner) { self.go_home(p, card) } else if home && !flash { self.pl[owner as usize].hand.push(card) } else if std::mem::take(&mut self.named.third.lapsed) && !flash { self.pl[owner as usize].library.push(card); self.pl[owner as usize].known_top = true } else if exile { self.pl[owner as usize].gone.push(card) } else if !flash { self.to_gy(owner, card) } else { self.pl[owner as usize].gone.push(card) }
+                    if steals || caught {} else if matches!(f, From::Cmd | From::Partner) { self.go_home(p, card) } else if home && !flash { self.pl[owner as usize].hand.push(card) } else if lapsed && !flash { self.lapse(owner, card) } else if exile { self.pl[owner as usize].gone.push(card) } else if !flash { self.to_gy(owner, card) } else { self.pl[owner as usize].gone.push(card) }
                     self.on_cast(v, p, x, unpaid);
                     let echo = if self.any.ivy { self.on_aim(p) } else { None };
                     self.own_window(p, true, false, aimed);
@@ -7323,7 +7330,7 @@ impl Game {
                     if self.any.solo { self.solo_copies(p, card, x) }
                     if let Some(e) = echo { self.echo(p, card, x, e) }
                     self.own_window(p, false, true, aimed);
-                    if d.types & (INSTANT | SORCERY) != 0 || self.any.named && self.bf.iter().any(|m| self.def(m.card).r.copies_acts) || self.any.named && d.types & CREATURE != 0 && self.pl[p as usize].hand.iter().any(|&k| self.def(k).copier && self.def(k).types & (INSTANT | SORCERY) != 0) { self.copy_window() }
+                    if d.types & (INSTANT | SORCERY) != 0 || self.any.named && self.bf.iter().any(|m| self.def(m.card).r.copies_acts) || self.any.named && d.types & CREATURE != 0 && self.pl[p as usize].hand.iter().chain(&self.pl[p as usize].gy).any(|&k| self.def(k).copier && self.def(k).types & (INSTANT | SORCERY) != 0) { self.copy_window() }
                     if self.depth == 0 && !self.deck(p).combos.is_empty() { self.break_chain(p, card, x) }
                     // --- staples
                     if self.any.watches && self.depth == 0 { self.spring(p, Game::on_arrival(d)) }
@@ -7575,7 +7582,7 @@ impl Game {
         let sure = std::mem::take(&mut self.sure) || self.all_sure();
         // --- staples
         if self.any.staples {
-            let sure = sure || self.pl[p as usize].sure_next;
+            let sure = sure || self.pl[p as usize].sure_next || self.named.third.sure >> (p & 7) & 1 == 1 && self.def(card).types & (INSTANT | SORCERY) != 0;
             let safe = self.def(card).kw & UNCOUNTERABLE != 0 || sure || self.pl[p as usize].veil || self.has(p, |r| r.sure_spells) || self.kept_safe(p, card) || self.any.bloom && self.beast_safe(p, card);
             if !safe && self.unpaid && self.freeloads(p, card) { return true }
             // --- named
@@ -8138,6 +8145,8 @@ impl Game {
     }
     pub fn combat(&mut self, att: &[(u32, u8)]) {
         let p = self.active;
+        // --- named3
+        self.named.third.tight = 0;
         let mut list = vec![];
         let allowed;
         let att = if self.any.limits { allowed = self.within_limits(att); &allowed[..] } else { att };

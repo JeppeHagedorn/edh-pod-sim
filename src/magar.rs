@@ -101,12 +101,15 @@ impl Game {
         if self.any.named { self.foiled(by, p) }
         let home = std::mem::take(&mut self.rebuffed);
         let late = std::mem::take(&mut self.delayed);
+        // --- named3
+        let lapsed = std::mem::take(&mut self.named.third.lapsed);
         // (exiled from the stack: a copy is just gone)
         if after == After::Nowhere { self.snatched = None }
         if after != After::Nowhere && !self.caught(card, owner) {
             if self.has(by, |r| r.steal_countered) { self.steal_spell(by, card, owner) }
             else if late > 0 && after != After::Exile { self.pl[owner as usize].suspended.push((card, late)) }
             else if home && after != After::Exile { self.pl[owner as usize].hand.push(card) }
+            else if lapsed && after != After::Exile { self.lapse(owner, card) }
             else if exile || after == After::Exile { self.pl[owner as usize].gone.push(card) } else { self.to_gy(owner, card) }
         }
         // --- staples

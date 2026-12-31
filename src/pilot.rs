@@ -1357,6 +1357,8 @@ impl Game {
             }
         }
         if q.gy_cards || !q.jump.is_empty() || !q.flashy.is_empty() || self.any.zones || self.any.named { from.extend((0..q.gy.len()).map(|i| (From::Gy(i), q.gy[i])).filter(|&(f, _)| self.from_card(p, f).is_some())) }
+        // --- named3
+        if self.any.named { out.extend([From::Cmd, From::Partner].map(|f| Action::Cast(f, crate::game::SUMMON)).into_iter().filter(|&a| self.legal(p, a))) }
         for (f, c) in from {
             let d = self.def(c);
             // --- sets (a land with an adventure: its other half is a spell)

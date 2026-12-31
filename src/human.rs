@@ -973,7 +973,7 @@ impl Game {
             Fx::Steady => "your life total can't change this turn".into(),
             Fx::HexYou => "you have hexproof this turn".into(),
             Fx::Forbid { .. } => "your opponents can't cast these spells this turn".into(),
-            Fx::NextSure => "the next spell you cast this turn can't be countered".into(),
+            Fx::NextSure { spells } => format!("the next {}spell you cast this turn can't be countered", if *spells { "instant or sorcery " } else { "" }),
             Fx::Etch { .. } => "exile a card from your hand for its colours".into(),
             Fx::OnTop => "a card from a graveyard on top of its owner's library".into(),
             Fx::Peek => "look at a hand".into(),
@@ -1409,6 +1409,11 @@ impl Game {
         match a {
             Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("crew {}", self.idx(id).and_then(|i| self.crew_of_mech(&self.bf[i])).unwrap_or(0))),
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
+            // --- named3
+            Action::Cast(f, crate::game::SUMMON) => {
+                let c = self.from_card(p, f).unwrap();
+                new("cast", Some(c), 0, self.def(c).r.from_home.map_or(0, |k| k.mv()), "put onto the battlefield, not cast".into())
+            }
             Action::Cast(f, x) if x >= OMEN => {
                 let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();
                 new("cast", Some(c), 0, self.spell_cost(p, c, f, x - OMEN).mv(), format!("X = {}", x - OMEN))

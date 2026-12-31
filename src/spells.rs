@@ -54,6 +54,8 @@ impl Game {
         self.pl[p as usize].cast_colors |= v.colors;
         // --- staples (it was the next one)
         (self.pl[p as usize].sure_next, self.pl[p as usize].tinker) = (false, false);
+        // --- named3
+        if v.types & SPELL != 0 { self.named.third.sure &= !(1 << (p & 7)) }
         self.emit_n(Ev::Cast, v, p, x);
         // --- names2
         if !self.named.echoes.is_empty() { self.echoed(p, v.card, x) }
@@ -251,6 +253,11 @@ impl Game {
             let r = &self.def(h[k]).r;
             if r.spell.iter().any(ok) { out.extend([0, 1].map(|x| Action::Cast(From::Hand(k), x))) }
             for (j, m) in r.spree.iter().enumerate() { if m.fx.iter().any(ok) { out.push(Action::Cast(From::Hand(k), 1 << j)) } }
+        }
+        // --- named3 (flashback, or somebody lets q cast it from there)
+        if self.any.named {
+            let g = &self.pl[q as usize].gy;
+            for k in (0..g.len()).filter(|&k| self.def(g[k]).copier && self.def(g[k]).types & SPELL != 0 && self.def(g[k]).r.spell.iter().any(ok)) { out.extend([0, 1].map(|x| Action::Cast(From::Gy(k), x))) }
         }
         for m in self.bf.iter().filter(|m| m.ctrl == q && !m.blank) {
             for (k, a) in self.def(m.card).r.act.iter().enumerate() { if a.fx.iter().any(ok) { out.push(Action::Ability(m.id, k as u8, 0)) } }

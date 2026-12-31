@@ -2198,3 +2198,123 @@ fn elspeth_chooses_the_counter_and_sentinels_keep_their_words() {
     let has = |v: Vec<Action>| v.iter().any(|a| matches!(a, Action::Cast(g, _) if *g == f));
     assert!(has(t.0.actions_of(0, false, true)) && has(t.0.actions_of(0, true, true)));
 }
+
+// ---- what a second reader found
+#[test]
+fn derevi_comes_from_home() {
+    let mut d: serde_json::Value = serde_json::from_str(include_str!("named3.json")).unwrap();
+    d["commander"] = "Derevi, Empyrial Tactician".into();
+    d["cards"].as_object_mut().unwrap().remove("Derevi, Empyrial Tactician");
+    let db: &'static Db = Box::leak(Box::new(Db::load_with(".", &["sai".into(), "ghalta".into()], vec![("named3".into(), d.to_string())]).unwrap()));
+    let k = |s: &str| db.decks.iter().position(|d| d.slug == s).unwrap();
+    let mut t = T(Game::new(db, set(), &[k("named3"), k("sai"), k("ghalta"), k("sai")], 7));
+    t.0.log = Some(vec![]);
+    for q in &mut t.0.pl { q.hand.clear() }
+    for l in ["Forest", "Island", "Plains"] { on(&mut t, 0, l); }
+    let go = Action::Cast(From::Cmd, crate::game::SUMMON);
+    assert!(!t.0.legal(0, go), "three lands");
+    on(&mut t, 0, "Forest");
+    t.0.active = 1;
+    assert!(t.0.actions(0, true).contains(&go), "at any time");
+    let tax = t.0.pl[0].tax;
+    t.0.act(0, go);
+    assert_eq!((there(&t, 0, "Derevi, Empyrial Tactician"), t.0.pl[0].tax, t.0.pl[0].cmd_zone), (1, tax, false), "{}", log(&t));
+}
+#[test]
+fn vengeance_from_the_graveyard() {
+    let mut t = start();
+    bury(&mut t, 0, "Increasing Vengeance");
+    lands(&mut t, 0, "Mountain", 5);
+    for _ in 0..20 { on_top(&mut t, 0, "Forest") }
+    let f = hold(&mut t, 0, "Time Stretch");
+    t.0.pl[0].pool = [0, 2, 0, 0, 0, 8];
+    t.0.active = 0;
+    t.0.act(0, Action::Cast(f, 0));
+    t.0.settle();
+    assert_eq!((gone(&t, 0, "Increasing Vengeance"), in_gy(&t, 0, "Increasing Vengeance")), (1, 0), "{}", log(&t));
+    assert_eq!(t.0.log.as_ref().unwrap().iter().filter(|l| l.contains("copies Time Stretch")).count(), 2, "{}", log(&t));
+}
+#[test]
+fn overmaster_is_for_instants_and_sorceries() {
+    let mut t = start();
+    cast(&mut t, 0, "Overmaster", 0);
+    hold(&mut t, 1, "Counterspell");
+    hold(&mut t, 1, "Counterspell");
+    lands(&mut t, 1, "Island", 4);
+    answered(&mut t, 0, "Protean Hulk");
+    assert_eq!(there(&t, 0, "Protean Hulk"), 0, "a creature isn't protected: {}", log(&t));
+    answered(&mut t, 0, "Time Stretch");
+    assert_eq!(hand(&t, 1), 1, "{}", log(&t));
+    answered(&mut t, 0, "Time Stretch");
+    assert_eq!(hand(&t, 1), 0, "only the next one: {}", log(&t));
+}
+#[test]
+fn memory_lapse_and_free_spells() {
+    let mut t = start();
+    let k = id(&t, "Krenko, Mob Boss");
+    hold(&mut t, 1, "Memory Lapse");
+    lands(&mut t, 1, "Island", 2);
+    let n = t.0.pl[0].library.len();
+    t.0.active = 0;
+    t.0.cast_free(0, k, 0, crate::game::After::Graveyard, false, false);
+    assert_eq!((t.0.pl[0].library.last(), t.0.pl[0].library.len(), in_gy(&t, 0, "Krenko, Mob Boss")), (Some(&k), n + 1, 0), "{}", log(&t));
+}
+#[test]
+fn only_semesters_end_gives_loyalty() {
+    for (n, l) in [("Teferi's Time Twist", 3), ("Semester's End", 4)] {
+        let mut t = start();
+        let w = on(&mut t, 0, "Liliana of the Veil");
+        tapped(&mut t, w).charge = 1;
+        cast(&mut t, 0, n, 0);
+        end(&mut t, 0);
+        let m = t.0.bf.iter().find(|m| m.card == id(&t, "Liliana of the Veil") && m.id != w).expect("back");
+        assert_eq!(m.charge, l, "{n} {}", log(&t));
+    }
+}
+#[test]
+fn no_exchange_without_gaining() {
+    let mut t = start();
+    on(&mut t, 1, "The Lord of Pain");
+    let r = on(&mut t, 0, "Tree of Redemption");
+    t.0.pl[0].life = 5;
+    use_it(&mut t, r, 0);
+    t.0.refresh();
+    assert_eq!((life(&t, 0), pt(&t, r)), (5, (0, 13)));
+}
+#[test]
+fn what_is_only_a_wish_of_the_pilot() {
+    let mut t = start();
+    assert!(can(&mut t, 0, "Nowhere to Run", 0) && !can(&mut t, 0, "Doppelgang", 1));
+    on(&mut t, 1, "Forest");
+    assert!(can(&mut t, 0, "Doppelgang", 1) && can(&mut t, 0, "Rain of Filth", 0));
+}
+#[test]
+fn the_leaders_tokens_follow_who_has_it() {
+    let mut t = start();
+    on(&mut t, 0, "Inspiring Leader");
+    let (a, b) = (on(&mut t, 0, "Goblin 1/1"), on(&mut t, 1, "Goblin 1/1"));
+    let c = on(&mut t, 0, "Camellia, the Seedmiser");
+    t.0.refresh();
+    assert_eq!((pt(&t, a), pt(&t, b)), ((3, 3), (1, 1)));
+    tapped(&mut t, c).ctrl = 1;
+    t.0.refresh();
+    assert_eq!((pt(&t, a), pt(&t, b)), ((1, 1), (3, 3)));
+}
+#[test]
+fn mirris_rule_lasts_the_combat_and_a_second_upkeep_is_a_whole_one() {
+    let mut t = start();
+    let m = on(&mut t, 0, "Mirri, Weatherlight Duelist");
+    let (a, b) = (on(&mut t, 0, "Llanowar Elves"), on(&mut t, 0, "Elvish Mystic"));
+    let (x, y) = (on(&mut t, 1, "Protean Hulk"), on(&mut t, 1, "Railway Brawler"));
+    t.0.active = 0;
+    t.0.tight_after(m, 1);
+    let mut blocks = vec![(a, 1, vec![x]), (b, 1, vec![y])];
+    t.0.one_block_for(1, &mut blocks);
+    assert_eq!(blocks.iter().filter(|b| !b.2.is_empty()).count(), 1, "she has left: {}", log(&t));
+    let mut t = start();
+    enters(&mut t, 0, "Paradox Haze");
+    let k = id(&t, "Protean Hulk");
+    t.0.pl[0].suspended.push((k, 3));
+    upkeep(&mut t, 0);
+    assert_eq!(t.0.pl[0].suspended[0].1, 1, "{}", log(&t));
+}

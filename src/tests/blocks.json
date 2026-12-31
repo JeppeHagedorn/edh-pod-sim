@@ -2274,14 +2274,6 @@
    ],
    "colors": "B"
   },
-  "Zombie Army 0/0": {
-   "type": "Creature — Zombie Army",
-   "pt": [
-    0,
-    0
-   ],
-   "colors": "B"
-  },
   "Insect 1/1 flying haste": {
    "type": "Creature — Insect",
    "pt": [
@@ -2714,15 +2706,6 @@
      ]
     }
    ]
-  },
-  "Angel 4/4 flying vigilance": {
-   "type": "Creature — Angel",
-   "pt": [
-    4,
-    4
-   ],
-   "colors": "W",
-   "kw": "flying vigilance"
   },
   "Hydra 0/0": {
    "type": "Creature — Hydra",
@@ -4715,7 +4698,8 @@
      }
     ]
    ],
-   "in_order": true
+   "in_order": true,
+   "value": 4.6
   },
   "Phantom Wings": {
    "act": [

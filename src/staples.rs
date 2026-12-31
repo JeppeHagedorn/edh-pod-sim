@@ -473,7 +473,7 @@ impl Game {
         for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.hot(m.card).rare & HUSHES != 0) {
             for (k, a) in self.def(m.card).r.act.iter().enumerate() {
                 if forbids(&a.fx) { acts.push(Action::Ability(m.id, k as u8, 0)) }
-                if matches!(a.fx.first(), Some(Fx::NextSure)) && !self.pl[p as usize].sure_next { sure = sure.or(Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(p, a))) }
+                if matches!(a.fx.first(), Some(Fx::NextSure { .. })) && !self.pl[p as usize].sure_next { sure = sure.or(Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(p, a))) }
             }
         }
         acts.retain(|&a| self.legal(p, a));
@@ -580,7 +580,9 @@ impl Game {
                 say!(self, "    the opponents of {} can't cast {}spells this turn", self.name(me), if f.0.is_empty() { "" } else { "noncreature " });
                 self.forbidden.push((me, f));
             }
-            Fx::NextSure => self.pl[me as usize].sure_next = true,
+            // --- named3
+            Fx::NextSure { spells: true } => self.named.third.sure |= 1 << (me & 7),
+            Fx::NextSure { .. } => self.pl[me as usize].sure_next = true,
             Fx::Etch { f } => {
                 let mut of: Vec<CardId> = self.pl[me as usize].hand.clone();
                 of.retain(|&k| self.fits(f, &self.card_view(k, me), me, 0));

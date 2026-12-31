@@ -19,7 +19,8 @@ impl Game {
     pub(super) fn apply_brago(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
         match fx {
-            Fx::Flicker { f, n, may, under_you, later, exact, plus, every } => {
+            Fx::Flicker { f, n, may, under_you, later, exact, plus, loyal, every } => {
+                let plus = &(*plus as u8 | (*loyal as u8) << 1);
                 // --- named3
                 if *every {
                     let ids: Vec<u32> = (0..self.bf.len()).filter(|&i| self.fits_at(f, i, me, c.src.id)).map(|i| self.bf[i].id).collect();
@@ -212,10 +213,10 @@ impl Game {
         // together: what counts the others entering is there first, Auras last
         back.sort_by_key(|b| { let r = &self.def(b.0).r; (r.equip.as_ref().is_some_and(|q| q.aura.is_some()), !(r.enter_double.is_some() || r.enter_mute), !r.trig.iter().any(|t| t.on == Ev::Enter), r.clone.is_some()) });
         // (a pilot's trial looks at once at what comes back)
-        if later && self.depth == 0 { if plus { self.named.third.grown.extend(back.iter().map(|b| b.0)) } self.comeback.extend(back); return }
+        if later && self.depth == 0 { if plus > 0 { self.named.third.grown.extend(back.iter().map(|b| (b.0, plus))) } self.comeback.extend(back); return }
         // --- staples
         self.arms.flicked.clear();
-        self.as_one(|g| for (card, owner, ctrl) in back { let id = g.enter(card, owner, ctrl, 0, false, false, None); if plus { g.plussed(id) } if g.any.arms { g.arms.flicked.push(id) } });
+        self.as_one(|g| for (card, owner, ctrl) in back { let id = g.enter(card, owner, ctrl, 0, false, false, None); if plus > 0 { g.plussed(id, plus) } if g.any.arms { g.arms.flicked.push(id) } });
     }
     /// Eerie Interlude's second half.
     pub(super) fn cards_come_back(&mut self) {
@@ -224,7 +225,7 @@ impl Game {
             say!(self, "    {} returns", self.def(card).name);
             let id = self.enter(card, owner, ctrl, 0, false, false, None);
             // --- named3
-            if let Some(k) = self.named.third.grown.iter().position(|&k| k == card) { self.named.third.grown.remove(k); self.plussed(id) }
+            if let Some(k) = self.named.third.grown.iter().position(|k| k.0 == card) { let (_, plus) = self.named.third.grown.remove(k); self.plussed(id, plus) }
         }
     }
     /// The same if the flicker is cast to save a permanent: that one goes in any case (no trial of the flicker sees what is aimed at it).
