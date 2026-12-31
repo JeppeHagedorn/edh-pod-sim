@@ -135,6 +135,8 @@ mod events;
 mod lasting;
 // --- permits
 mod permits;
+// --- late
+mod late;
 mod bloom;
 mod combos;
 mod seat;
@@ -208,3 +210,5 @@ mod battles;
 mod repaired;
 // --- named3
 mod named3;
+// (rounds 2 to 4 and the general parts at one table)
+mod covered;

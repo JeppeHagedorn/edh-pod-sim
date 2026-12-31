@@ -103,7 +103,10 @@ def silent(forge, name, ok=None):
     if s is None: return None
     cls = X.Converter
     if (was := entry(forge, name, s, cls)) is None:
-        if not X.General.teaches or (was := entry(forge, name, s, cls := X.General)) is None: return None
+        # --- late
+        for cls in (X.General, X.Latest):
+            if (was := entry(forge, name, s, cls)) is not None: break
+        else: return None
     out, n = [], 0
     for what, m in mutants(s):
         n += 1

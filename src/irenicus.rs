@@ -368,6 +368,8 @@ impl Game {
                 self.refresh();
                 let i = self.idx(c.src.id).unwrap();
                 let mut c = self.ctx(me, self.view(i));
+                // --- late
+                self.tell_it(Ev::Unmasked, i, me, 0);
                 self.run(&self.def(o).r.turned_up, &mut c);
             },
             Fx::LendBearer => {

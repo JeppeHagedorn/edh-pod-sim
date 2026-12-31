@@ -65,7 +65,7 @@ class Lines:
         # (conspiracies, schemes, planes: nothing that is in a deck)
         siege = self.is_("Battle") and self.subs == ["Siege"] and hasattr(self, "other_face")
         if not token and not siege and not any(t in TYPES for t in self.types): raise Refuse("card type", self.head["Types"])
-        if self.is_("Battle") and not siege or self.is_("World"): raise Refuse("card type", self.head["Types"])
+        if self.is_("Battle") and not siege or self.is_("World") and not getattr(self, "knows_worlds", False): raise Refuse("card type", self.head["Types"])
         if "Colors" in self.head and not token and self.head.get("ManaCost", "no cost") != "no cost": raise Refuse("colour indicator")
         if "Colors" in self.head and not token: e["colors"] = hues(self.head["Colors"])
         if not token: payable(braces(self.head.get("ManaCost", ""))); self.free_x(braces(self.head.get("ManaCost", "")), "the card's cost")

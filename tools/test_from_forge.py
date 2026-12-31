@@ -397,13 +397,13 @@ class Convert(unittest.TestCase):
         # too few games in Forge to have seen all of it: no part of the result is new
         self.assertEqual(compare(pod(a, b, c), forge(a, c, n=9))[0], "thin"); self.assertEqual(compare(pod(a), forge())[0], "differs"); self.assertEqual(compare(pod(), forge())[0], "none")
     def test_a_number_about_something_else_than_the_target(self):
-        """"Whenever you cast a spell, target creature gets +X/+0, X its mana value": inside `aim` "it" is the creature, so the card is refused rather than counted wrong. And storm copies no permanents."""
+        """"Whenever you cast a spell, target creature gets +X/+0, X its mana value": inside `aim` "it" is the creature, so the card is refused rather than counted wrong. Storm on a permanent is a trigger that makes tokens."""
         head = "Name:Q\nManaCost:2 R\n%s\nOracle:q\n"
         no = lambda s: self.assertRaises(Refuse, self.forge.convert_text, "Q", head % s)
         cast = "Types:Enchantment\nT:Mode$ SpellCast | ValidCard$ Card | ValidActivatingPlayer$ You | Execute$ E | TriggerZones$ Battlefield\nSVar:E:DB$ Pump | ValidTgts$ Creature | NumAtt$ +X\nSVar:X:"
         no(cast + "TriggeredSpellAbility$CardManaCostLKI"); self.forge.convert_text("Q", head % (cast + "Count$YourLifeTotal"))
         no("Types:Sorcery\nA:SP$ ChangeZone | ValidTgts$ Creature | Origin$ Battlefield | Destination$ Exile | SubAbility$ C\nSVar:C:DB$ PutCounter | Choices$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ X\nSVar:X:Targeted$CardPower")
-        no("Types:Creature Dragon\nPT:4/4\nK:Storm"); self.assertTrue(self.forge.convert_text("Q", head % "Types:Sorcery\nK:Storm\nA:SP$ Draw")[0]["storm"])
+        self.assertEqual(self.forge.convert_text("Q", head % "Types:Creature Dragon\nPT:4/4\nK:Storm")[0]["trig"][0]["on"], "cast_self"); self.assertTrue(self.forge.convert_text("Q", head % "Types:Sorcery\nK:Storm\nA:SP$ Draw")[0]["storm"])
     def test_parts_of_one_ability_share_its_limit(self):
         """"This or another ... only once each turn" is one ability, and so is one with two events or two prices."""
         head = "Name:Q\nManaCost:2 R\nTypes:Creature Goblin\nPT:1/1\n%s\nSVar:D:DB$ Draw\nOracle:q\n"

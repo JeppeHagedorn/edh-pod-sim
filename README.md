@@ -299,12 +299,18 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 {"do": "venture"}, {"do": "initiative"}, "if": "completed"   the next room of a dungeon ("rooms" of its entry), taking the initiative, having completed a dungeon (src/dungeons.rs)
 "act": [{"cost": "{4}", "bends": true, ...}]                 waterbend: artifacts and creatures may be tapped for it; "unlike": 3: sacrifice three artifact tokens with different names
 "price": {"behold": "Elf"}, "ninjas": "{2}{U}{B}"            an Elf is exiled as a cost and kept; creature cards in hand have ninjutsu for this
+"marks": true, "cursed": "foe"                               enchant player: {"do": "damage", "to": "marked_player"}, "creature of_marked", "that_is_marked"; "self": the pilot takes itself, "opp": only an opponent
+"aim_less": [{"f": "creature tapped", "n": 3}]               {3} less if it targets one ("of": for matching spells you cast; below 0: more); "hue_less": ["UU", "1 if ..."]: colours off
+"thrift": {"f": "Equipment you", "equips": true, "all": true}   equip abilities cost {1} less; "cycles": cycling
+{"do": "let_play", "until": "next_turn", "any": true}        you may play what was exiled just now ("free", "ever", "turn")
+{"do": "shape", "to": "it", "strip": true, "pt": [1, 1]}     it loses all abilities and is 1/1 until end of turn
+"station": {"n": 8}, "saddle": true, "bound": ["Other Face", false], {"do": "solve"}   Spacecraft, Mounts, day and night, Cases
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
 Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 86% of the nonbasic cards of the
-median deck work (61% before the building blocks of `src/blocks.rs`), 12 of its cards are left to map, and the commander is ready in 114 of the 183 (34
-before). With the commander ready and at most ten cards left there are 60 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 65% work.
-Another 2.1% of the printed cards work but for a line (65.8% whole); counted by how much they are played 0.7% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, 87.9% of the cards in decks work (before the fourth round by name, battles and dungeons; not estimated again since; basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
+median deck work (61% before the building blocks of `src/blocks.rs`), 11 of its cards are left to map, and the commander is ready in 114 of the 183 (34
+before). With the commander ready and at most ten cards left there are 65 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 68% work.
+Another 1.5% of the printed cards work but for a line (68.7% whole); counted by how much they are played some 0.5% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, about 88.8% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
 here that the entry says what the card does and the engine does it, not that the pilot makes good use of it: it sees no use in milling opponents, for one (Maddening Cacophony).
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
 (some 5%), which were repaired or refused together with everything of their kind; the last 40, and 40 of the cards that the latest parts opened, had none (95% interval: up to 5% wrong), but critics who looked for a kind of mistake instead of at random still found some, last eight kinds. So read what

@@ -19,7 +19,7 @@ impl Game {
     }
     /// The colours this Aura protects from.
     fn guards(&self, i: usize) -> u8 {
-        self.wear(i).map_or(0, |e| e.guards | self.bf[i].chosen | if e.alien { !self.deck(self.bf[i].ctrl).colors & 31 } else { 0 })
+        self.wear(i).map_or(0, |e| e.guards | if e.prot_choice { self.bf[i].chosen } else { 0 } | if e.alien { !self.deck(self.bf[i].ctrl).colors & 31 } else { 0 })
     }
     /// Does the protection that Aura s gives let Aura or Equipment a stay?
     fn keeps(&self, s: usize, a: usize) -> bool {
@@ -73,6 +73,9 @@ impl Game {
         self.any.named && types & (INSTANT | SORCERY) != 0 && self.bf.iter().any(|a| a.attached == m.id && !a.blank && self.def(a.card).r.equip.as_ref().is_some_and(|q| q.wards.as_ref().is_some_and(|f| f.0.iter().any(|f| f.types & types != 0)))) ||
         (m.aprot | m.tprot) & seen_as(colors) != 0 || m.kw & PRO_CREATURES != 0 && types & CREATURE != 0
             // --- sephiroth (from multicolored: its controller's own sources as well)
+            // --- late (what the card itself says, and what others give it)
+            || !m.blank && self.def(m.card).r.prot_from.as_ref().is_some_and(|f| self.kind_of_source(i, f, colors, types))
+            || self.any.late && self.lent_prot(m).any(|f| self.kind_of_source(i, f, colors, types))
             || colors.count_ones() > 1 && self.any.cells && !m.blank && self.def(m.card).r.prot_from.as_ref().is_some_and(|f| f.0.iter().any(|f| f.multi))
     }
     /// May this Aura be attached to permanent j (targeting aside)?

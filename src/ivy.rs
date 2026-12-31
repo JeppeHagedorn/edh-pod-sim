@@ -96,16 +96,21 @@ impl Card {
             macro_rules! first { ($($f:ident)*) => { $(if r.$f.is_none() { r.$f = o.$f.clone() })* } }
             first!(taps_for less enter_with counters cast_top ward mana_grant mana_lend grant_ward untap_others enter_double lend_any prot_from give_flash lend_ward_life tap_extra takes_aim aim_tax no_attack level_grant dearer
                    vex tap_bonus heavy_stay charges lend_convoke lend_improvise from_top lend_kid token_with lend_kept barbs thrift lend_mana
-                   rams ninjas lend_toxic);
+                   rams ninjas lend_toxic
+                   crawl_if give_flash_if enter_sub lets_with draw_two_if first_aim hex_from hue_for);
+            r.less_first.extend(o.less_first.iter().cloned());
+            r.aim_less.extend(o.aim_less.iter().filter(|a| a.of.is_some()).cloned());
+            r.prot_lend.extend(o.prot_lend.iter().cloned());
             if r.pool_stays.is_empty() { r.pool_stays = o.pool_stays.clone() }
             macro_rules! any { ($($f:ident)*) => { $(r.$f |= o.$f;)* } }
             any!(guard no_free keep_red no_max_hand cant_lose player_hexproof extra_c exile_dying echo energy_double treasure_two rush double_damage totem grounded second_beginning steal_countered sure_spells safe_block enter_mute
                  sorcery_timing null_rod no_sacrifice one_fighter one_untap quiet_entries activation_haste own_turn_spells shield arbor keeper mercy no_creatures pierce mock cast_tapped copies_solo draw_twice opp_double
                  strike_bonus ram vigor moat exile_theirs hunts void strips rods_theirs flash_end sure_noncreature voltron echoes golems gorges
                  ascend token_trio nexus amplify no_gain asks_modified
-                 no_gain_me no_gain_marked pool_reddens one_land counter_toll balances lend_rebound no_wake kindles leyline sages keeps_tokens echoes_foes);
+                 no_gain_me no_gain_marked pool_reddens one_land counter_toll balances lend_rebound no_wake kindles leyline sages keeps_tokens echoes_foes
+                 one_block raw_own no_search exposes winter land_cap one_nonartifact grudge floods sure_hits no_max_all);
             macro_rules! sum { ($($f:ident)*) => { $(r.$f += o.$f;)* } }
-            sum!(ward_life attack_tax life_bonus extra_lands energy_plus extra_charge ward_discard ward_poison toxic shields crawl far_tax cheap_aim all_lands cheap_beasts);
+            sum!(ward_life attack_tax life_bonus extra_lands energy_plus extra_charge ward_discard ward_poison toxic shields crawl far_tax cheap_aim all_lands cheap_beasts less_ninja less_unlock leads_tokens);
             r.laws.0 |= o.laws.0;
             c.kw |= u.kw;
             c.engine += u.engine;
@@ -317,13 +322,13 @@ impl Game {
         let Some(i) = self.idx(t).filter(|_| t != 0) else { return 0 };
         let aura = self.def(card).r.equip.as_ref().is_some_and(|q| q.aura.is_some());
         let own = if self.bf[i].blank { 0 } else { self.def(self.bf[i].card).r.cheap_aim };
-        own + if aura { self.strong_backs(p, t) } else { 0 } + /* --- names4 */ self.less_on_creatures(p, i)
+        own + self.late_aim(p, card, i) + /* --- names4 */ self.less_on_creatures(p, i) + if aura { self.strong_backs(p, t) } else { 0 }
     }
     pub(super) fn strong_backs(&self, p: u8, t: u32) -> i32 {
         self.bf.iter().filter(|m| t != 0 && m.attached == t && m.ctrl == p && !m.blank).map(|m| self.def(m.card).r.cheap_auras).sum()
     }
     /// One of these on the battlefield makes a target cheaper.
-    pub(crate) fn cheaper_aims(&self) -> bool { self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.cheap_aim > 0 || r.cheap_auras > 0 || r.cheap_beasts > 0 }) }
+    pub(crate) fn cheaper_aims(&self) -> bool { self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.cheap_aim > 0 || r.cheap_auras > 0 || r.cheap_beasts > 0 || !r.aim_less.is_empty() }) }
     pub(crate) fn is_echo(&self, i: usize) -> bool { !self.bf[i].blank && self.def(self.bf[i].card).r.echoes }
     /// Somebody copies spells that have one target.
     pub(crate) fn mirrored(&self) -> bool { self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.echoes || r.golems }) }
@@ -440,7 +445,7 @@ impl Game {
                 // --- blocks
                 Fx::Watch { fx } | Fx::Track { fx, .. } => fx.iter().any(bad),
                 Fx::If { then, other, .. } => then.iter().chain(other).any(bad),
-                Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::AtEnd { .. } => true,
+                Fx::TakeOver { .. } | Fx::Hold { .. } | Fx::AtEnd { .. } | Fx::Shape { strip: true, .. } => true,
                 // --- moves and tally
                 Fx::Control { .. } | Fx::Goads { .. } | Fx::Uncount { .. } | Fx::Carry { from: Sel::Target(_), .. } => true,
                 Fx::Put { kind, .. } => tally::burden(*kind),
@@ -813,7 +818,7 @@ impl Game {
     /// Auras (and Equipment) on what this is attached to.
     pub(super) fn worn_by(&self, id: u32, gear: bool) -> i32 {
         let Some(t) = self.idx(id).map(|i| self.bf[i].attached).filter(|&t| t != 0) else { return 0 };
-        self.bf.iter().filter(|m| m.attached == t && (gear || self.hot(m.card).aura)).count() as i32
+        self.bf.iter().filter(|m| m.attached == t && (gear || self.hot(m.card).aura || /* --- late */ self.def(m.card).r.equip.as_ref().is_some_and(|q| q.bestow))).count() as i32
     }
     /// The part of `refresh` for these rules; switching power and toughness comes after everything else (613.4d).
     pub(super) fn refresh_ivy(&mut self) {

@@ -89,11 +89,15 @@ impl Game {
                 self.turn_into(i, new);
                 // an Equipment that is a land now
                 if self.db.cards[new as usize].r.equip.is_none() { self.bf[i].attached = 0 }
+                // --- late
+                if self.any.tells { self.refresh(); if let Some(i) = self.idx(id) { self.tell_it(Ev::Transformed, i, me, 0) } }
             },
             Fx::TurnUp => if let Some(i) = self.idx(c.src.id) {
                 if let Some(o) = self.bf[i].orig.take() {
                     (self.bf[i].card, self.bf[i].turned) = (o, false);
                     say!(self, "    {} is turned face up", self.def(o).name);
+                    // --- late
+                    if self.any.tells { self.refresh(); if let Some(i) = self.idx(c.src.id) { self.tell_it(Ev::Unmasked, i, me, 0) } }
                 }
             },
             Fx::PhaseOut { to } => for id in self.aim_perms(None, "Which # phases out?", to, c) {

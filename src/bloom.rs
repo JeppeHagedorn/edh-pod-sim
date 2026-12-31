@@ -102,12 +102,18 @@ impl Game {
             if let (Some(q), Some(i)) = (q, self.idx(id)) { say!(self, "    {} protects it", self.name(q)); self.bf[i].mark = Some(q) }
             return;
         }
-        // --- named3 (one that is good for the player)
-        let haze = self.def(card).r.haze;
-        if haze { of.insert(0, p) }
+        // --- late
+        let how = self.def(card).r.cursed.as_str();
+        if !how.is_empty() {
+            let of: Vec<u8> = (0..self.pl.len() as u8).filter(|&q| self.pl[q as usize].alive && (q == p && how != "opp" || q != p && self.open_to(q, p))).collect();
+            if of.is_empty() { return }
+            let q = self.choose_player(p, "Enchant which player?", Some(card), &of, |g| if how == "self" { Some(p) } else { g.biggest_threat(p).filter(|q| of.contains(q)).or(of.iter().copied().find(|&q| q != p)) });
+            if let (Some(q), Some(i)) = (q, self.idx(id)) { say!(self, "    chooses {}", self.name(q)); self.bf[i].mark = Some(q) }
+            return;
+        }
         if self.def(card).text.starts_with("Enchant ") { of.retain(|&q| self.open_to(q, p)) }
         let weak = |g: &Game| { let c = g.ctx(p, g.card_view(card, p)); let v = g.players(&Sel::WeakOpp, &c); v.iter().find(|q| of.contains(q)).or(of.first()).copied() };
-        let q = self.choose_player(p, if haze { "Enchant which player?" } else { "Enchant which opponent?" }, Some(card), &of, |g| if haze { Some(p) } else { weak(g) });
+        let q = self.choose_player(p, "Enchant which opponent?", Some(card), &of, weak);
         if let (Some(q), Some(i)) = (q, self.idx(id)) { say!(self, "    chooses {}", self.name(q)); self.bf[i].mark = Some(q) }
     }
     /// A token enters where others come with it, or several kinds instead of one (`k`: so many times as many).

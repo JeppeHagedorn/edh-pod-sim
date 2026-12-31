@@ -16,6 +16,12 @@ const LATE: f32 = -400.0;
 const LAST: f32 = -700.0;
 
 impl Game {
+    /// --- late: these have become targets (not what exiles itself)
+    fn aimed_flick(&mut self, v: Vec<u32>, me: u8, src: u32) -> Vec<u32> {
+        if !(self.any.tells || self.any.late) { return v }
+        let n = self.by_spell as i32;
+        v.into_iter().filter(|&id| id == src || self.idx(id).is_some_and(|i| self.touched(i, me, n).is_some())).collect()
+    }
     pub(super) fn apply_brago(&mut self, fx: &'static Fx, c: &mut Ctx) {
         let me = c.ctrl;
         match fx {
@@ -41,6 +47,7 @@ impl Game {
                         if sets.is_empty() { return vec![] }
                         sets[g.try_each(me, sets.len(), |g, k| { g.flick(&sets[k], me, *under_you, *later, *plus); })].clone()
                     });
+                    let v = self.aimed_flick(v, me, c.src.id);
                     return self.flick(&v, me, *under_you, *later, *plus);
                 }
                 let saves = self.flick_saves.take();
@@ -62,7 +69,8 @@ impl Game {
                     let v = |k: usize| { let mut g = self.probe(); go(&mut g, k); g.settle(); g.score(me, &w) + if g.over { 0.0 } else { g.prospects(me) } };
                     if sets.len() < 2 { 0 } else { (0..sets.len()).map(|k| (k, v(k))).fold((0, f32::MIN), |a, b| if b.1 > a.1 + 0.01 { b } else { a }).0 }
                 };
-                self.flick(&sets[k], me, *under_you, *later, *plus);
+                let v = self.aimed_flick(sets[k].clone(), me, c.src.id);
+                self.flick(&v, me, *under_you, *later, *plus);
             }
             // only while a trigger waits to resolve (`copy_trigger_window`)
             Fx::CopyTrigger => {}
@@ -605,6 +613,8 @@ impl Game {
     pub(super) fn emit_left(&mut self, gone: &[View], how: How) {
         if matches!(how, How::Destroy | How::Sacrifice) || gone.is_empty() { return }
         if matches!(how, How::Exile | How::ExileUntil) { for v in gone { if v.types & CREATURE != 0 { self.emit(Ev::ExiledFromField, *v, v.ctrl) } } }
+        // --- late
+        if self.any.tells { for v in gone { self.emit_n(Ev::Gone, *v, v.ctrl, match how { How::Exile | How::ExileUntil => 1, How::Bounce => 2, _ => 3 }) } }
         let bit = 1u128 << Ev::LeftAlive as u32;
         for i in 0..self.bf.len() {
             let (id, ctrl) = (self.bf[i].id, self.bf[i].ctrl);

@@ -360,12 +360,15 @@ impl Game {
                 say!(self, "    {} loses all abilities and is a {}/{} {sub}", self.def(self.bf[i].card).name, pt[0], pt[1]);
                 let subs = self.db.sub_bit(sub);
                 (self.bf[i].tkw, self.bf[i].tsafe, self.bf[i].guise) = (0, 0, (0, 0));
-                self.bf[i].shapes.push(blocks::Shape { types: CREATURE, subs, pt: Some(*pt), colors: Some(mask_of(colors) & 31), lasting: true, stripped: true, sole: true, ..Default::default() });
+                // (what comes later counts)
+                let lost = Some(self.bf[i].ckw);
+                self.bf[i].shapes.push(blocks::Shape { types: CREATURE, subs, pt: Some(*pt), colors: Some(mask_of(colors) & 31), lasting: true, stripped: true, lost, sole: true, ..Default::default() });
             },
             Fx::StripAll { to } => for id in self.sel_perms(None, to, c) {
                 let Some(i) = self.idx(id) else { continue };
-                self.bf[i].tkw = 0;
-                self.bf[i].shapes.push(blocks::Shape { stripped: true, ..Default::default() });
+                (self.bf[i].tkw, self.bf[i].tsafe, self.bf[i].guise) = (0, 0, (0, 0));
+                let lost = Some(self.bf[i].ckw);
+                self.bf[i].shapes.push(blocks::Shape { stripped: true, lost, ..Default::default() });
             },
             Fx::Glimpse { n, name } => {
                 for _ in 0..*n {

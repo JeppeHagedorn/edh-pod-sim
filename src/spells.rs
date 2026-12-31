@@ -181,6 +181,7 @@ impl Game {
             if let (true, Some(i)) = (dash, self.idx(id)) { self.bf[i].until = Some(How::Bounce) }
             if let (true, Some(i)) = (blitz, self.idx(id)) { (self.bf[i].until, self.bf[i].blitzed) = (Some(How::Sacrifice), true) }
             let warp = x == 1 && d.r.other.as_ref().is_some_and(|k| k.warp);
+            if warp { self.late.warped = true }
             if let (true, Some(i)) = (warp, self.idx(id)) { (self.bf[i].until, self.bf[i].warped) = (Some(How::Exile), 1) }
             return;
         }
@@ -203,6 +204,8 @@ impl Game {
             say!(self, "    {} stays in exile (paradigm)", d.name);
             return self.pl[p as usize].paradigm.push(card);
         }
+        // --- late (encoded on a creature)
+        if self.late.encoded.take().is_some_and(|k| k == card) && after != After::Nowhere { return self.pl[owner as usize].gone.push(card) }
         // --- names4
         let again = d.r.rebound || d.types & INSTANT != 0 && self.any.named && self.has(p, |r| r.lend_rebound);
         let o = &mut self.pl[owner as usize];

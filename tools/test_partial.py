@@ -51,7 +51,7 @@ class Rules(unittest.TestCase):
         w = "Strive — This spell costs {2} more to cast for each target beyond the first."; self.refused(beast("A:SP$ Draw | NumCards$ 2 | SpellDescription$ Draw two cards.\nK:Strive:2\n", f"{w}\\nDraw two cards.", "Sorcery", ""), "keyword|harm|a spell")
         # an instant or a sorcery: only one more way to cast it
         spell = "A:SP$ Draw | NumCards$ 2 | SpellDescription$ Draw two cards.\n"
-        self.assertEqual(self.half(beast(spell + "K:Surge:U\n", "Surge {U}\\nDraw two cards.", "Sorcery", ""))["missing"], ["Surge {U}"])
+        self.assertEqual(self.half(beast(spell + "K:Conspire\n", "Conspire\\nDraw two cards.", "Sorcery", ""))["missing"], ["Conspire"])
         self.assertEqual(self.half(beast(spell + "S:Mode$ NoSuchRule | Description$ If you control a commander, you may cast this spell without paying its mana cost.\n", "If you control a commander, you may cast this spell without paying its mana cost.\\nDraw two cards.", "Instant", ""))["spell"], [{"do": "draw", "n": 2}])
         # (copies that nobody pays for are its effect: Bitter Ordeal)
         self.refused(beast(spell + "K:Gravestorm\n", "Draw two cards.\\nGravestorm", "Sorcery", ""), "a spell without a part")
@@ -66,7 +66,7 @@ class Rules(unittest.TestCase):
         a = "A:AB$ Draw | Cost$ SubCounter<1/CHARGE> | NumCards$ 1 | SpellDescription$ Draw a card.\n"; w = "Whenever Test Beast sings, put a charge counter on it."
         self.refused(beast(a + odd(w, "T", "").replace("DB$ Draw | NumCards$ 1", "DB$ PutCounter | CounterType$ CHARGE"), f"Remove a charge counter from Test Beast: Draw a card.\\n{w}", "Artifact", ""), "tied")
         s = "S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddPower$ 2 | Description$ Enchanted creature gets +2/+0.\n"
-        e = self.half(beast(DRAWS + "K:Bestow:3 G\n" + s, f"Bestow {{3}}{{G}}\\n{ENTERS}\\nEnchanted creature gets +2/+0.", "Enchantment Creature Beast")); self.assertEqual(e["missing"], ["Bestow {3}{G}", "Enchanted creature gets +2/+0."]); self.assertNotIn("equip", e)
+        e = self.half(beast(DRAWS + "K:Bestow:Discard<2/Card>\n" + s, f"Bestow—Discard two cards.\\n{ENTERS}\\nEnchanted creature gets +2/+0.", "Enchantment Creature Beast")); self.assertEqual(e["missing"], ["Bestow—Discard two cards.", "Enchanted creature gets +2/+0."]); self.assertNotIn("equip", e)
         w = "Whenever Test Beast sings, the Ring tempts you."; self.refused(beast(DRAWS + "T:Mode$ RingTemptsYou | ValidPlayer$ You | Execute$ D | TriggerDescription$ Whenever the Ring tempts you, draw a card.\n" + odd(w), f"{ENTERS}\\nWhenever the Ring tempts you, draw a card.\\n{w}"), "tied: the Ring")
         # a printed line that stays has something behind it: haunt lies in one keyword with what it does
         self.refused(beast(DRAWS + "K:Haunt:H\nSVar:H:DB$ Draw | NumCards$ 2\n", f"Haunt\\n{ENTERS}\\nWhen Test Beast enters or the creature it haunts dies, draw two cards."), "tied")
@@ -81,7 +81,7 @@ class Library(unittest.TestCase):
     @classmethod
     def setUpClass(cls): cls.lib = {k: json.loads((ROOT / f"data/library/{k}.json").read_text(encoding="utf-8")) for k in ("works", "parts", "blanks")}; cls.parts = cls.lib["parts"]["cards"]
     def test_a_partial_card_is_counted_once_and_never_as_whole(self):
-        self.assertGreater(len(self.parts), 600); self.assertFalse(set(self.parts) & (set(self.lib["works"]["cards"]) | set(self.lib["blanks"]["cards"]))); self.assertEqual(self.lib["parts"]["forge"], self.lib["works"]["forge"])
+        self.assertGreater(len(self.parts), 400); self.assertFalse(set(self.parts) & (set(self.lib["works"]["cards"]) | set(self.lib["blanks"]["cards"]))); self.assertEqual(self.lib["parts"]["forge"], self.lib["works"]["forge"])
         ours = {n for p in (ROOT / "data/cards").glob("*.json") for n in json.loads(p.read_text(encoding="utf-8"))["cards"]}; self.assertFalse(ours & set(self.parts))
         self.assertFalse([n for n, c in self.lib["works"]["cards"].items() if c[6] and "missing" in c[6]]); self.assertFalse(set(self.lib["parts"]["tokens"]) & set(self.lib["works"]["tokens"]))
     def test_the_missing_lines_stand_on_the_card_and_none_is_a_drawback(self):

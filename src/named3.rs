@@ -24,8 +24,6 @@ pub(crate) struct Third {
     stings: Vec<(u32, u8)>,
     /// damage to these permanents that will be prevented this turn
     shelters: Vec<(u32, i32)>,
-    /// spells that are to be encoded: the creature, the card, its owner, the entry
-    pub(super) codes: Vec<(u32, CardId, u8, CardId)>,
     /// tokens that block what this one blocks
     blockers: Vec<(u32, u32)>,
     /// combats still to come after the second main phase
@@ -98,7 +96,6 @@ impl Game {
     // ---- what is looked for
     pub(super) fn third_num(&self, n: &Num, c: &Ctx) -> i32 {
         match n {
-            Num::Kept => self.idx(c.src.id).map_or(0, |i| self.bf[i].kept.len() as i32),
             _ => self.idx(c.it.id).map_or(0, |i| { let m = &self.bf[i]; (m.p - m.base[0]).max(0) }),
         }
     }
@@ -111,7 +108,7 @@ impl Game {
     }
     /// No damage of this source can be prevented (`combat`: it is combat damage).
     pub(super) fn raw_from(&self, src: &View, combat: bool) -> bool {
-        self.any.named && self.bf.iter().any(|m| !m.blank && { let r = &self.def(m.card).r; r.raw_all || r.raw_own && combat && m.ctrl == src.ctrl && src.types & CREATURE != 0 })
+        self.any.late && self.sure_hits() || self.any.named && combat && src.types & CREATURE != 0 && self.bf.iter().any(|m| !m.blank && m.ctrl == src.ctrl && self.def(m.card).r.raw_own)
     }
     /// Damage to the permanent at i, less what is prevented by `Fx::PreventNext`.
     pub(super) fn sheltered_from(&mut self, i: usize, n: i32) -> i32 {
@@ -179,18 +176,6 @@ impl Game {
         let k = self.db.index[name];
         if let Some(i) = self.idx(id) { self.bf[i].given.get_or_insert_default().push((k, true)) }
     }
-    /// The spell has resolved: the card of one that was encoded goes from the graveyard into exile.
-    pub(super) fn encoded(&mut self) {
-        for (id, card, q, name) in std::mem::take(&mut self.named.third.codes) {
-            let Some(k) = self.pl[q as usize].gy.iter().rposition(|&x| x == card) else { continue };
-            self.pl[q as usize].gy.remove(k);
-            self.pl[q as usize].gone.push(card);
-            if let Some(i) = self.idx(id) { self.bf[i].given.get_or_insert_default().push((name, true)); say!(self, "    {} is encoded on {}", self.def(card).name, self.def(self.bf[i].card).name) }
-        }
-    }
-    /// p has proliferated.
-    pub(super) fn bloomed(&mut self, p: u8) { if self.any.named { let v = self.plain_view(self.deck(p).commander, p); self.emit(Ev::Bloomed, v, p) } }
-
     /// The last part of `refresh` for these rules.
     pub(super) fn refresh_named3(&mut self) {
         for k in 0..self.bf.len() {
@@ -252,7 +237,7 @@ impl Game {
     pub fn lose_life_now(&mut self, q: u8, n: i32) { self.lose_life(q, n) }
 
     /// The same as `flicker`, and what comes back may be bigger.
-    pub(super) fn flick(&mut self, ids: &[u32], by: u8, under_you: bool, later: bool, plus: u8) { self.named.third.plus = plus; self.flicker(ids, by, under_you, later) }
+    pub(crate) fn flick(&mut self, ids: &[u32], by: u8, under_you: bool, later: bool, plus: u8) { self.named.third.plus = plus; self.flicker(ids, by, under_you, later) }
     /// It enters with one counter more.
     pub(super) fn plussed(&mut self, id: u32, plus: u8) {
         let Some(i) = self.idx(id) else { return };
@@ -275,12 +260,14 @@ impl Game {
         let Some(id) = self.bf.iter().rev().find(|m| m.card == by && m.ctrl == q).map(|m| m.id) else { return };
         let Some(i) = self.idx(it).filter(|&i| self.bf[i].types & (ARTIFACT | CREATURE | PLANESWALKER) != 0 && !is_battle(self.bf[i].types)) else { return };
         say!(self, "    {} loses all abilities", self.def(self.bf[i].card).name);
-        self.bf[i].shapes.push(blocks::Shape { stripped: true, lasting: true, tie: Some(id), ..Default::default() });
+        let lost = Some(self.bf[i].ckw);
+        (self.bf[i].tkw, self.bf[i].tsafe, self.bf[i].guise) = (0, 0, (0, 0));
+        self.bf[i].shapes.push(blocks::Shape { stripped: true, lost, lasting: true, tie: Some(id), ..Default::default() });
         self.refresh();
     }
     /// Another upkeep after the first one for whoever is enchanted so.
     pub(super) fn more_upkeeps(&mut self, p: u8) {
-        for _ in 0..self.bf.iter().filter(|m| m.mark == Some(p) && !m.blank && self.def(m.card).r.haze).count() {
+        for _ in 0..self.bf.iter().filter(|m| m.mark == Some(p) && !m.blank && self.def(m.card).r.haze).count().min(8) {
             if self.over || !self.pl[p as usize].alive { return }
             say!(self, "  another upkeep");
             self.before_draws(p, Ev::Upkeep);
@@ -596,23 +583,6 @@ impl Game {
                 let worth = |g: &Game| g.opps(q).into_iter().any(|o| !g.pl[o as usize].hand.is_empty() && !g.veiled(o));
                 let card = c.src.card;
                 if self.choose_may(q, &format!("Copy {}?", self.def(card).name), about, worth) { self.copy_spell(q, card, 0) }
-            }
-            Fx::Encode { name } => {
-                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].ctrl == me && g.bf[i].types & CREATURE != 0).collect::<Vec<_>>();
-                // (one that gets through)
-                let worth = |g: &Game, i: usize| { let m = &g.bf[i]; (if m.kw & UNBLOCKABLE != 0 { 9.0 } else if m.kw & (FLYING | SHADOW) != 0 { 5.0 } else if m.kw & MENACE != 0 { 2.0 } else { 0.0 }) + 0.1 * g.perm_value(i) - if m.p <= 0 { 20.0 } else { 0.0 } };
-                let Some(i) = self.choose_perm(me, "Encode it on which creature?", about, true, of, |g| of(g).into_iter().max_by(|&a, &b| worth(g, a).total_cmp(&worth(g, b)))) else { return };
-                let k = self.db.index[name];
-                self.named.third.codes.push((self.bf[i].id, c.src.card, me, k));
-            }
-            Fx::Decode { card } => {
-                let k = self.db.index[card];
-                let there = self.pl.iter().any(|q| q.gone.contains(&k)) || self.depth > 0;
-                if !there || self.over || !self.castable_free(me, k) { return }
-                let go = |g: &mut Game| g.cast_free(me, k, me, After::Nowhere, false, false);
-                if self.ask_each(me, &format!("Cast a copy of {card}?"), Some(k), 2, |_, k| yes_no(k), |g, k| if k == 0 { go(g) }) == 0 { go(self) }
-                // (a copy is no card: it isn't encoded anew)
-                self.named.third.codes.retain(|x| x.1 != k);
             }
             Fx::FireBy { n } => {
                 let n = self.num(n, c);

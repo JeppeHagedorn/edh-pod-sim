@@ -37,6 +37,8 @@ pub struct Shape {
     // --- names3
     /// it has lost its abilities / it is of no other creature type / it is of no other card type
     pub stripped: bool,
+    /// --- late: with `stripped`, the keyword counters that lay on it then; those of later on count
+    pub lost: Option<u64>,
     pub sole: bool,
     pub only: bool,
     /// (noted by `refresh`) since when it is so
@@ -84,7 +86,7 @@ impl Game {
             || f.led_color && v.colors & self.deck(me).colors == 0 || f.ours && v.ctrl != me && !self.is_human(me)
             || f.foe && !self.is_human(me) && self.aim.is_none() && !self.idx(v.id).is_some_and(|i| self.unwanted(i, me)) { return false }
         let Some(k) = &f.more else { return true };
-        let worn = |aura: bool| v.id != 0 && self.bf.iter().any(|a| a.attached == v.id && self.hot(a.card).aura == aura);
+        let worn = |aura: bool| v.id != 0 && self.bf.iter().any(|a| a.attached == v.id && (self.hot(a.card).aura || /* --- late */ self.def(a.card).r.equip.as_ref().is_some_and(|q| q.bestow)) == aura);
         v.colors & k.not_colors == 0 && (k.named.is_empty() || self.def(v.card).called() == k.named)
             && k.equipped.is_none_or(|x| x == worn(false)) && k.enchanted.is_none_or(|x| x == worn(true))
             // --- named
@@ -96,7 +98,7 @@ impl Game {
             && k.parity.is_none_or(|p| v.mv.rem_euclid(2) == p)
             && (!k.facedown || at(v.id).is_some_and(|m| m.turned && self.def(m.card).token))
             && (!k.strange || at(me_id).is_none_or(|_| v.colors & self.view(self.idx(me_id).unwrap()).colors == 0))
-            && (!k.at_that || self.now.is_some_and(|n| at(v.id).is_some_and(|m| m.attacking == Some(n.3)))) && (!k.at_opp || at(v.id).is_some_and(|m| m.attacking.is_some_and(|q| q != me)))
+            && (!k.at_that || self.now.is_some_and(|n| at(v.id).is_some_and(|m| m.attacking == Some(n.3)))) && (!k.at_opp || at(v.id).is_some_and(|m| m.attacking.is_some_and(|q| q != me) && m.at == 0))
             && k.cast.is_none_or(|x| at(v.id).is_some_and(|m| m.was_cast) == x) && (!k.common || !v.commander)
             && (!k.theirs || self.now.is_some_and(|n| n.3 == v.ctrl)) && (!k.notit || self.now.is_none_or(|n| n.2.id != v.id))
             && k.base.is_none_or(|b| { let s = at(v.id).map_or([v.p, v.t], |m| [m.base[0] + m.tset[0], m.base[1] + m.tset[1]]); (b[0].0..=b[0].1).contains(&s[0]) && (b[1].0..=b[1].1).contains(&s[1]) })
@@ -105,7 +107,6 @@ impl Game {
             && (!k.cheap || self.costs_little(v.card))
             // --- names4
             && k.two_hues.is_none_or(|w| w == (v.colors & 31).count_ones().eq(&2)) && (!k.two_faces || self.two_faced(v.card)) && (!k.transformed || at(me_id).is_some() && self.idx(v.id).is_some_and(|i| self.bf[i].turned && !self.def(self.bf[i].card).token))
-            && (!k.kindred || self.idx(me_id).is_some_and(|i| self.same_kind(v, &self.view(i))))
             // --- names3
             && (!k.borrowed || v.owner != v.ctrl)
             && (!k.akin || v.kw & CHANGELING != 0 && self.bf.iter().any(|m| m.ctrl == me && m.types & CREATURE != 0) || self.shares_kind(v, me))
@@ -120,6 +121,8 @@ impl Game {
             // --- moves
             && self.fits_moves(k, f, v)
             // --- tally
+            // --- late
+            && k.late.iter().all(|w| self.fits_late(w, v, me, me_id))
             && (k.tallied.is_empty() || self.fits_tally(&k.tallied, v))
             && k.by.iter().all(|(what, most, n)| {
                 let a = [v.p, v.t, v.mv, v.counters.max(0) + v.pairs][*what as usize];
@@ -159,6 +162,8 @@ impl Game {
             Num::Done => self.done,
             // --- named
             Num::HandPower(_) | Num::Pool(_) => self.names4_num(n, c),
+            // --- late
+            Num::Kept(_) | Num::Warps | Num::ExiledOpp(_) => self.num_late(n, c),
             Num::BeastMana | Num::TopTo(_) | Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.named_num(n, c),
             Num::Converge => self.hues,
             Num::LifeGained => self.pl[me].gained,
@@ -199,7 +204,7 @@ impl Game {
                 if h.combat.is_some_and(|c| c != combat) || n <= 0 { continue }
                 let hits = match i {
                     Some(i) => h.to.as_ref().is_some_and(|f| self.fits_at(f, i, p, id)),
-                    None => match h.who.as_str() { "you" => q == p, "opps" => q != p, "players" => true, _ => false },
+                    None => match h.who.as_str() { "you" => q == p, "opps" => q != p, "players" => true, "marked" => self.idx(id).is_some_and(|k| self.bf[k].mark == Some(q)), _ => false },
                 };
                 // --- named3
                 if (h.times == 0 || h.plus < 0 || h.half || h.most.is_some()) && self.raw_from(src, combat) { continue }
@@ -256,6 +261,8 @@ impl Game {
             // --- staples (Caged Sun: the colour of most creatures and lands)
             let sun = g.def(card).r.tap_more.is_some();
             let much = |c: usize| g.deck(p).cards.iter().filter(|&&x| { let d = g.def(x); d.types & CREATURE != 0 && d.colors >> c & 1 == 1 || d.types & LAND != 0 && d.r.mana.iter().any(|a| mask_of(&a.c) >> c & 1 == 1) }).count() as f32;
+            // --- late (what is said about the others' colour, or about the cards of one's own deck)
+            if let Some(foe) = g.def(card).r.hue_for { let v = |k: usize| g.hue_worth(p, of[k], foe); return (0..of.len()).max_by(|&a, &b| v(a).total_cmp(&v(b)).then(b.cmp(&a))).unwrap_or(0) }
             let v = |k: usize| g.color_gain(p, 1 << of[k] | have) + (g.deck(p).colors >> of[k] & 1) as f32 + if sun { much(of[k]) } else { 0.0 };
             (0..of.len()).max_by(|&a, &b| v(a).total_cmp(&v(b)).then(b.cmp(&a))).unwrap_or(0)
         });
@@ -266,7 +273,7 @@ impl Game {
         for i in 0..self.bf.len() {
             if self.bf[i].tapped == self.bf[i].was_tapped { continue }
             self.bf[i].was_tapped = self.bf[i].tapped;
-            if self.bf[i].tapped { let v = self.view(i); self.emit(Ev::Tapped, v, v.ctrl); self.emit(Ev::AnyTapped, v, v.ctrl) }
+            if self.bf[i].tapped { let v = self.view(i); self.emit(Ev::Tapped, v, v.ctrl); self.emit(Ev::AnyTapped, v, v.ctrl); /* late */ if self.any.tells { self.tapped_by(v) } }
         }
     }
     /// A card was put into q's graveyard.
@@ -511,12 +518,16 @@ impl Game {
                         if self.def(card).types & LAND != 0 {
                             say!(self, "    explores: {} to hand", self.def(card).name);
                             self.pl[q as usize].hand.push(card);
+                            // --- late
+                            if let Some(i) = self.idx(id) { self.tell_it(Ev::Explored, i, q, 1) }
                             continue;
                         }
                         say!(self, "    explores: {}", self.def(card).name);
                         if let Some(i) = self.idx(id) { self.add_counters(i, 1) }
                         let k = self.ask_by(q, "Where does it go?", Some(card), 2, |_, k| Pick::Text(["Back on top", "Into your graveyard"][k].into()), |g| !g.wants_on_top(q, card) as usize);
                         if k == 0 { self.pl[q as usize].library.push(card); self.pl[q as usize].known_top = true } else { self.to_gy(q, card) }
+                        // --- late
+                        if let Some(i) = self.idx(id) { self.tell_it(Ev::Explored, i, q, 0) }
                     }
                 }
             }
@@ -561,7 +572,7 @@ impl Game {
                 // (a pilot's trial sees what it is for: a land in hand that would have to wait)
                 if self.depth > 0 && self.active == me && !self.is_human(me) && self.pl[me as usize].land_drops <= n { if let Some(f) = self.pick_land(me) { self.act(me, Action::Land(f)) } }
             }
-            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting, next } => {
+            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting, next, strip, sole } => {
                 let lasting = &(*lasting || *next);
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
                 let subs = if *every { !self.db.other_types } else { sub.split_whitespace().fold(0, |a, s| a | self.db.sub_bit(s)) };
@@ -569,7 +580,9 @@ impl Game {
                 let pt = pt.as_ref().map(|p| [self.num(&p[0], c), self.num(&p[1], c)]);
                 for id in self.aim_perms(None, "Which # changes?", to, c) {
                     let Some(i) = self.idx(id) else { continue };
-                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, till: next.then_some(me), ..Default::default() };
+                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, till: next.then_some(me), stripped: *strip, lost: strip.then_some(self.bf[i].ckw), sole: *sole, ..Default::default() };
+                    // --- late (what it had been given is gone as well)
+                    if *strip { (self.bf[i].tkw, self.bf[i].tsafe, self.bf[i].guise) = (0, 0, (0, 0)) }
                     if !*lasting {
                         // (what a turn gives is no lasting value to the pilot)
                         self.bf[i].lend(kw.0, false);

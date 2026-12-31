@@ -843,6 +843,8 @@ impl Game {
         // --- staples
         if self.any.watches && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_blight > 0 && !self.bf.iter().any(|m| m.ctrl == by && m.types & CREATURE != 0) { return false }
         if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && !self.unwarded(i) && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).len() < self.def(self.bf[i].card).r.ward_sacs.max(1) as usize) { return false }
+        // --- late
+        if self.any.late && self.bf[i].ctrl != by && src.is_some_and(|(k, t)| self.hidden_from(i, k, t)) { return false }
         self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_MONO != 0 && self.bf[i].ctrl != by && src.is_some_and(|(k, _)| (k & 31).count_ones() == 1)) && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && (self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() || self.unwarded(i)) && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0) || self.ward_bends(i, by, &w))
             && (!self.any.birds || self.aim_tax_ok(i, by, spell)))
@@ -1183,6 +1185,8 @@ impl Game {
         for (id, k) in self.crafts(p) {
             for (_, _, _, t) in self.crew_of(p, id).into_iter().rev() {
                 if !self.crafts(p).iter().any(|c| c.0 == id) { break }
+                // --- late (Suppression Field: it costs mana)
+                if self.any.tally && !self.legal(p, Action::Ability(id, k, t as i32)) { break }
                 let mut g = self.probe();
                 g.act(p, Action::Ability(id, k, t as i32));
                 let v = g.score(p, &w);
@@ -1377,6 +1381,8 @@ impl Game {
         if self.any.named { out.extend([From::Cmd, From::Partner].map(|f| Action::Cast(f, crate::game::SUMMON)).into_iter().filter(|&a| self.legal(p, a))) }
         for (f, c) in from {
             let d = self.def(c);
+            // --- late
+            let cheaper = cheaper || !d.r.aim_less.is_empty();
             // --- sets (a land with an adventure: its other half is a spell)
             if d.types & LAND != 0 && d.half.is_none() || seen.contains(&c) { continue }
             // --- named3 (the other half is an instant)
@@ -3021,7 +3027,7 @@ impl Game {
         if q == p && blocks.is_some() {
             v.extend((0..self.pl[q as usize].hand.len()).map(|k| Action::Cast(From::Hand(k), SNEAK)).filter(|&a| self.legal(q, a)));
             // --- staples
-            if self.any.leaders { v.extend([From::Cmd, From::Partner].map(|f| Action::Cast(f, SNEAK)).into_iter().filter(|&a| a.cast().is_some_and(|(f, _)| self.from_card(q, f).is_some()) && self.legal(q, a))) }
+            if self.any.leaders || self.any.late { v.extend([From::Cmd, From::Partner].map(|f| Action::Cast(f, SNEAK)).into_iter().filter(|&a| a.cast().is_some_and(|(f, _)| self.from_card(q, f).is_some()) && self.legal(q, a))) }
         }
         if let Some(b) = blocks {
             // a creature in the fight that is worth saving
@@ -3362,6 +3368,8 @@ impl Game {
         let all = |ok: &dyn Fn(usize) -> bool| -> Vec<usize> { (0..self.bf.len()).filter(|&i| ok(i) && self.wearable(q, i, p) && self.targetable_as(i, p, None)).collect() };
         let theirs = |i: usize| w[self.side(i) as usize] + 0.15;
         let best = |v: Vec<usize>, f: &dyn Fn(usize) -> f32| v.into_iter().map(|i| (i, f(i))).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        // --- late
+        if q.land && q.harm { return best(all(&|i| self.side(i) != p), &|i| theirs(i) * self.perm_value(i)) }
         if q.land { return all(&|i| self.bf[i].ctrl == p).into_iter().next() }
         if q.moon || q.gild { return best(all(&|i| self.side(i) != p), &|i| theirs(i) * (self.perm_value(i) - if q.moon { 2.0 } else { 1.0 })) }
         if q.pariah {

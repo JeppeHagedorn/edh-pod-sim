@@ -860,7 +860,13 @@ impl Game {
         }
         // (riot: "they enter with your choice", once for each such permanent)
         let v = self.view(self.idx(id).unwrap());
-        let n = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.riot.as_ref().is_some_and(|f| self.fits(f, &v, p, m.id))).count();
+        let n = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.riot.as_ref().is_some_and(|f| self.fits(f, &v, p, m.id))).count()
+            // --- late
+            + self.def(card).r.riots as usize;
+        // --- late (unleash: no blocks as long as the counter is there)
+        if self.def(card).r.unleash && self.choose_may(p, "Unleash: with a +1/+1 counter?", Some(card), |g| g.danger(p) < 8.0) {
+            if let Some(i) = self.idx(id) { self.bf[i].counters += self.grown(i, 1); self.refresh() }
+        }
         for _ in 0..n {
             let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(id) { if k == 0 { g.bf[i].counters += g.grown(i, 1) } else { g.bf[i].ckw |= HASTE } g.refresh() };
             let strike = self.active == p && self.phase == Phase::Main1 && self.attack_ahead() && v.kw & HASTE == 0;
@@ -2650,7 +2656,8 @@ impl Game {
                 if self.any.named && !self.named.several && self.copies_more(me) > 0 { return self.spell_copies(me, card, x, 1) }
                 say!(self, "    {} copies {}: a token", self.name(me), self.def(card).name);
                 self.token_copy = Some(None);
-                self.enter(card, me, me, x, false, false, None);
+                // (608.3f: it becomes a token and isn't created: nothing doubles it)
+                self.enter_as(card, me, me, x, false, false, None, false);
             }
             Fx::NextImprovise => self.pl[me as usize].tinker = true,
             Fx::Shuffle => self.shuffle_library(me),
@@ -2907,10 +2914,12 @@ impl Game {
     pub(super) fn sinks(&mut self, q: u8, card: CardId) {
         let Some(k) = self.court.popped.iter().rposition(|&x| x == (q, card)) else { return };
         self.court.popped.remove(k);
-        self.pl[q as usize].sunk.push(card);
+        // (not what goes into exile instead)
+        let lies = self.law & NO_GRAVEYARD == 0 && !self.named.cellar.contains(&q) && !self.voids(q) && !self.leylined(q) && !(self.any.named && self.devourer(q, q).is_some());
+        if lies { self.pl[q as usize].sunk.push(card) }
         self.court.milled += (self.court.milling && self.def(card).types & LAND == 0) as i32;
         // --- events
-        if self.any.events { let v = self.plain_view(card, q); self.emit(Ev::Sunk, v, q) }
+        if self.any.events && lies { let v = self.plain_view(card, q); self.emit(Ev::Sunk, v, q) }
     }
     /// This effect mills. Its wording says so where the engine has one effect for "mill" and for "reveal ... the rest into your graveyard".
     pub(super) fn begin_mill(&mut self, fx: &Fx, card: CardId) -> bool {

@@ -563,6 +563,8 @@ from forge_events import Events     # noqa: E402
 from forge_lasting import Lasting   # noqa: E402
 from forge_words import Words       # noqa: E402
 from forge_dungeons import Dungeons # noqa: E402
+# --- late
+from forge_late import Late         # noqa: E402  (the third try)
 
 
 class Converter(Staples, Blocks, Lines, Effects, Card):
@@ -572,6 +574,11 @@ class Converter(Staples, Blocks, Lines, Effects, Card):
 class General(Dungeons, Words, Lasting, Events, Costs, Moves, Sets, Converter):
     """The second try, for cards that `Converter` refuses. Empty as long as none of the six has anything in it."""
     teaches = any(not n.startswith("__") for c in (Words, Lasting, Events, Costs, Moves, Sets) for n in vars(c))
+
+
+# --- late
+class Latest(Late, General):
+    """The third try, for cards that `General` refuses as well: whatever it takes, the entries of all others stay as they are."""
 
 
 # what was watched in ten copies and lay in hand: a note for whoever builds with it
@@ -674,11 +681,14 @@ class Forge:
         try: return self.attempt(name, s)
         except Refuse as x:
             if not General.teaches or self.cls: raise
-            self.cls = General
-            try: return self.attempt(name, s)
+            # --- late
+            for cls in (General, Latest):
+                self.cls = cls
+                try: return self.attempt(name, s)
+                except Refuse as why: self.why = why   # (what the last try stumbled over)
+                finally: self.cls = None
             # (the first reason is the one that is told: the part that is missing)
-            except Refuse: raise x from None
-            finally: self.cls = None
+            raise x from None
     def attempt(self, name, s):
         before = dict(self.new)
         try:
@@ -717,6 +727,8 @@ class Forge:
         if mode == "Prepare" and len(sides) == 2 and hasattr(c, "prepares"):
             c.preparing = sides[1]
             return c.convert(), c.facts()
+        # --- late
+        if mode == "Omen" and len(sides) == 2 and hasattr(c, "omens"): return c.omens(self.make(sides[1])), c.facts()
         raise Refuse("double-faced card" if mode in ("DoubleFaced", "Modal") else "two halves", str(mode))
     def two_faces(self, c, h, mode):
         """Cards that transform, cards with another card on the back, split cards."""

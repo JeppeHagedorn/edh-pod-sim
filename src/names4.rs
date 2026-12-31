@@ -119,7 +119,7 @@ impl Game {
     pub(super) fn at_peace(&self, q: u8, p: u8) -> bool { self.any.named && self.named.four.peace.iter().any(|x| x.0 == q && x.1 == p) }
     /// p can't gain life.
     pub(super) fn never_heals(&self, p: u8) -> bool {
-        self.any.named && (self.has(p, |r| r.no_gain_me) || self.bf.iter().any(|m| !m.blank && m.mark == Some(p) && self.def(m.card).r.no_gain_marked))
+        self.any.named && self.has(p, |r| r.no_gain_me)
     }
 
     /// Cards that would go to q's graveyard are exiled (an opponent's Leyline of the Void).
@@ -143,13 +143,6 @@ impl Game {
     }
     pub(super) fn arises(&self, card: CardId) -> bool { self.def(card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::Arise { tapped: false, .. }))) }
     pub(super) fn handy(&self, p: u8, e: u32) -> bool { self.named.four.handy.contains(&e) && self.idx(e).is_some_and(|i| self.bf[i].ctrl == p) }
-    /// They share a creature type.
-    pub(super) fn same_kind(&self, a: &View, b: &View) -> bool {
-        let all = |v: &View| v.kw & CHANGELING != 0;
-        let (x, y) = (self.def(a.card), self.def(b.card));
-        let some = |v: &View| v.types & CREATURE != 0 || !self.def(v.card).kinds.is_empty();
-        all(a) && some(b) || all(b) && some(a) || a.subs & b.subs & !self.db.other_types != 0 || x.kinds.iter().any(|t| y.kinds.contains(t))
-    }
     pub(super) fn refresh_names4(&mut self) {
         // stun counters that can't be removed: those there were a moment ago are there again
         let of: Vec<u8> = self.bf.iter().filter(|m| !m.blank && self.def(m.card).r.no_wake).map(|m| m.ctrl).collect();
@@ -257,13 +250,6 @@ impl Game {
         true
     }
 
-    /// What follows once an effect has happened: scrying and surveilling are seen.
-    pub(super) fn names4_after(&mut self, fx: &Fx, c: &Ctx) {
-        if matches!(fx, Fx::Scry { .. } | Fx::Surveil { .. } | Fx::ScryBy { .. }) && self.bf.iter().any(|m| self.hot(m.card).trig_mask & 1 << Ev::Foreseen as u32 != 0) {
-            let v = self.card_view(self.deck(c.ctrl).commander, c.ctrl);
-            self.emit(Ev::Foreseen, v, c.ctrl);
-        }
-    }
     fn living(&self) -> Vec<u8> { self.by_turn((0..self.pl.len() as u8).filter(|&p| self.pl[p as usize].alive).collect()) }
     /// The players in turn order, me first.
     fn round_from(&self, me: u8) -> Vec<u8> { let n = self.pl.len() as u8; (0..n).map(|k| (me + k) % n).filter(|&p| self.pl[p as usize].alive).collect() }

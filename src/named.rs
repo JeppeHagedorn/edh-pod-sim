@@ -1227,6 +1227,8 @@ impl Game {
             if self.wants_on_top(me, k) { keep.push(k) } else { self.to_bottom(me, vec![k]) }
         }
         self.pl[me as usize].library.extend(keep);
+        // --- late
+        if n > 0 { self.tell_of(Ev::Scried, me, n) }
     }
     fn scorch(&mut self, me: u8, n: i32, c: &Ctx) {
         say!(self, "    {n} damage to each opponent");

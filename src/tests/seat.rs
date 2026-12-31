@@ -208,3 +208,41 @@ fn many_seats() {
         assert!(bad.is_empty(), "{bad:?}");
     }
 }
+// --- late
+/// Decks from anywhere, a person's seat with random answers, each game played again from its moves:
+/// `PODS=DIR FROM=0 COUNT=75 GAMES=4 cargo test --profile quick seats_with_files -- --ignored --nocapture`, with four deck files for each pod, DIR/0-0.json to DIR/0-3.json and so on.
+#[test]
+#[ignore]
+fn seats_with_files() {
+    let env = |k: &str, n: u64| std::env::var(k).ok().and_then(|x| x.parse().ok()).unwrap_or(n);
+    let dir = std::env::var("PODS").expect("PODS");
+    let (mut bad, mut n) = (vec![], 0);
+    for p in env("FROM", 0)..env("FROM", 0) + env("COUNT", 75) {
+        let files: Vec<String> = (0..4).map(|k| format!("{dir}/{p}-{k}.json")).collect();
+        let db: &'static Db = Box::leak(Box::new(Db::load_with(".", &files, vec![]).unwrap()));
+        for seed in 0..env("GAMES", 4) {
+            let play = |moves: Vec<Move>, auto: Option<Auto>| {
+                let mut g = Game::new(db, set(), &[0, 1, 2, 3], p * 1000 + seed);
+                g.log = Some(vec![]);
+                let mut h = Human::new((seed % 4) as u8, moves);
+                h.auto = auto.map(|a| (a, vec![]));
+                g.human = Some(Box::new(h));
+                g.mulligans();
+                g.play();
+                g
+            };
+            let t = std::time::Instant::now();
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut g = play(vec![], Some(Auto::Random(Rng(p * 1000 + seed + 1))));
+                let h = g.human.take().unwrap();
+                h.auto.unwrap().1.iter().for_each(sound);
+                assert!(play(h.moves, None).log == g.log, "another game");
+            }));
+            n += 1;
+            if r.is_err() { bad.push((p, seed)) }
+            if t.elapsed().as_secs() > 20 { println!("pod {p} seed {seed}: {:.0?}", t.elapsed()) }
+        }
+    }
+    println!("{n} games, bad: {bad:?}");
+    assert!(bad.is_empty());
+}

@@ -21,7 +21,7 @@ fn load(names: &[&str]) -> &'static Db {
 
 #[test]
 fn a_partial_card_is_no_blank_and_keeps_the_words_of_what_is_missing() {
-    let names = ["Vectis Gloves", "Abolish", "Iridescent Angel"];
+    let names = ["Vectis Gloves", "Abolish", "Aven Heartstabber"];
     let db = load(&names);
     assert!(db.unmapped.is_empty());
     for n in names { let c = &db.cards[db.index[n] as usize]; assert!(!c.r.blank && c.r.note.is_empty() && !c.r.missing.is_empty(), "{n}: {}", c.r.note) }
@@ -32,11 +32,11 @@ fn a_partial_card_is_no_blank_and_keeps_the_words_of_what_is_missing() {
 }
 #[test]
 fn what_is_left_works_and_what_is_missing_does_not() {
-    let db = load(&["Vectis Gloves", "Iridescent Angel"]);
+    let db = load(&["Vectis Gloves", "Aven Heartstabber"]);
     let deck = db.decks.iter().position(|d| d.slug == "part").unwrap();
     let mut g = Game::new(db, set(), &[deck, deck], 1);
     let put = |g: &mut Game, n: &str| { let c = db.index[n]; g.any |= crate::db::Any::of(&db.cards[c as usize]); g.enter(c, 0, 0, 1, false, false, None) };
-    let (bear, angel) = (put(&mut g, "Goreclaw, Terror of Qal Sisma"), put(&mut g, "Iridescent Angel"));
+    let (bear, angel) = (put(&mut g, "Goreclaw, Terror of Qal Sisma"), put(&mut g, "Aven Heartstabber"));
     g.refresh();
     let i = g.idx(angel).unwrap();
     assert!(g.bf[i].kw & FLYING != 0 && g.bf[i].kw & PRO_RED == 0 && !g.guarded(i, 8, INSTANT));

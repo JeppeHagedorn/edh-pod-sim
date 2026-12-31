@@ -213,7 +213,8 @@ impl Game {
     }
     pub(super) fn omen_legal(&self, p: u8, f: From, x: i32) -> bool {
         let Some(c) = self.from_card(p, f).and_then(|c| self.def(c).omen) else { return false };
-        x > 0 && !(self.any.vren && self.no_spell(p, c)) && !(self.any.staples && self.banned(p, c, None, x)) && matches!(f, From::Hand(_)) && self.can_pay(p, &self.spell_cost(p, c, f, x), Some(&self.card_view(c, p)), 0)
+        // --- late
+        x > 0 && self.omen_fits(p, c, x) && !(self.any.vren && self.no_spell(p, c)) && !(self.any.staples && self.banned(p, c, None, x)) && matches!(f, From::Hand(_)) && self.can_pay(p, &self.spell_cost(p, c, f, x), Some(&self.card_view(c, p)), 0)
     }
     /// Casts the Omen: for as long as it takes the card is that spell.
     pub(super) fn cast_omen(&mut self, p: u8, f: From, x: i32) {
@@ -236,6 +237,8 @@ impl Game {
     pub(super) fn paradigms(&mut self, p: u8) {
         for card in self.pl[p as usize].paradigm.clone() {
             if self.over || !self.pl[p as usize].alive { return }
+            // --- late (without a target it can't be cast)
+            if self.def(card).r.needs.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(p, self.card_view(card, p)))) { continue }
             let go = |g: &mut Game, k: usize| if k == 0 {
                 say!(g, "  casts a copy of {}", g.def(card).name);
                 g.cast_free(p, card, p, After::Nowhere, false, false)

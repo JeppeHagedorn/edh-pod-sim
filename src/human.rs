@@ -773,17 +773,19 @@ impl Game {
     /// is asked about every mode as before: one that does nothing is seldom its best.
     pub(crate) fn dead_modes(&self, p: u8, of: &[Vec<Fx>], c: &Ctx) -> u32 {
         if !self.is_human(p) { return 0 }
+        let out = of.iter().enumerate().filter(|x| self.dead_mode(p, x.1, c)).fold(0, |a, (k, _)| a | 1 << k);
+        if out + 1 == 1 << of.len() { 0 } else { out }
+    }
+    pub(crate) fn dead_mode(&self, p: u8, fx: &[Fx], c: &Ctx) -> bool {
         // (a number that is only known as it happens decides: not looked at)
         let told = |f: &Filter| f.0.iter().all(|f| f.more.as_ref().is_none_or(|m| m.by.is_empty()));
-        let dead = |fx: &Vec<Fx>| match fx.first() {
+        match fx.first() {
             Some(Fx::Remove { to: Sel::Target(f), .. } | Fx::Damage { to: Sel::Target(f), .. } | Fx::Aim { f, may: false, .. } | Fx::AimTrick { f, may: false, .. } | Fx::FightIt { f, may: false, .. }) => told(f) && self.targets_of(f, p, c).is_empty(),
             // --- moves
             Some(Fx::Portion { f, may: false, .. } | Fx::Control { to: Sel::Target(f), may: false, .. }) => told(f) && !(0..self.bf.len()).any(|i| self.targetable(i, p) && self.fits_at(f, i, p, c.src.id)),
             _ if self.nothing_lies(fx, p) => true,
             _ => false,
-        };
-        let out = of.iter().enumerate().filter(|x| dead(x.1)).fold(0, |a, (k, _)| a | 1 << k);
-        if out + 1 == 1 << of.len() { 0 } else { out }
+        }
     }
     /// `try_each` for whoever decides: the pilot tries every option on a copy, a person is asked (`show`: option k in the
     /// words of the page) and has what the pilot would do as the hint.
@@ -821,7 +823,7 @@ impl Game {
         let n = |n: &Num| if let Num::Lit(n) = n { n.to_string() } else { "some".into() };
         // "draw 2", "each player draws 2"
         let does = |s: &Sel, verb: &str| match s {
-            Sel::Players => "each player ", Sel::Opps => "each opponent ", Sel::OtherOpps => "each other opponent ", Sel::ThatPlayer => "that player ", Sel::ItsController => "its controller ", Sel::ItsOwner => "its owner ",
+            Sel::Players => "each player ", Sel::Opps => "each opponent ", Sel::OtherOpps => "each other opponent ", Sel::ThatPlayer | Sel::Marked | Sel::Assailant => "that player ", Sel::ItsController => "its controller ", Sel::ItsOwner => "its owner ",
             Sel::LowOpp | Sel::WeakOpp | Sel::RandomOpp => "an opponent ", _ => return verb.to_string(),
         }.to_string() + verb + "s";
         let cards = |n: String| if n == "1" { "a card".into() } else { n + " cards" };
@@ -1124,7 +1126,7 @@ impl Game {
             Fx::Comeuppance => "that much damage to its source instead".into(),
             Fx::CastOld => "cast an instant or sorcery card from your graveyard".into(),
             Fx::Encode { .. } => "encode it on a creature".into(),
-            Fx::Decode { card } => format!("cast a copy of {card}"),
+            Fx::CastCipher { name } => format!("cast a copy of {}", name.trim_end_matches(" (copy)")),
             Fx::FireBy { .. } => "add red mana".into(),
             Fx::Reflect { .. } => "become a copy of another creature".into(),
             Fx::BlockingToken { .. } => "create a blocking token".into(),
@@ -1297,20 +1299,25 @@ impl Game {
         let m = &self.bf[i];
         // --- staples
         if self.any.staples && self.acts_banned(p) & m.types != 0 { return false }
+        // --- late (a Mount: as a sorcery, whatever forbids abilities of artifacts)
+        if self.def(m.card).r.saddle { return m.ctrl == p && !m.blank && m.types & CREATURE != 0 && m.detained.is_none() && self.active == p && !self.aside && matches!(self.phase, Phase::Main1 | Phase::Main2) && self.stack.is_empty() && self.crew_plan(id).is_some() }
         m.ctrl == p && !m.blank && m.types & CREATURE == 0 && m.detained.is_none() && self.law & STONY == 0 && (self.active != p || !m.sick || m.kw & HASTE != 0) && self.crew_plan(id).is_some()
     }
     pub fn human_crew(&mut self, p: u8, id: u32) {
         let (Some((mut use_, _)), Some(i)) = (self.crew_plan(id), self.idx(id)) else { return };
         let (card, n) = (self.bf[i].card, self.crew_of_mech(&self.bf[i]).unwrap_or(0));
         let of: Vec<u32> = self.bf.iter().filter(|c| c.ctrl == p && c.id != id && !c.tapped && c.types & CREATURE != 0 && self.crew_power(c) > 0).map(|c| c.id).collect();
-        let title = self.titled(p, || format!("Tap creatures with total power {n} or more to crew {}", self.def(card).name));
+        let verb = if self.def(card).r.saddle { "saddle" } else { "crew" };
+        let title = self.titled(p, || format!("Tap creatures with total power {n} or more to {verb} {}", self.def(card).name));
         if let Some(h) = self.human.as_mut().filter(|h| h.seat == p) { h.power = n }
         let mut v = self.choose_perms(p, &title, Some(card), |_| of.clone(), 1, of.len(), |_| use_.clone());
         if self.over { return }
         // (not enough: the cheapest others as well)
         let power = |g: &Game, v: &[u32]| v.iter().filter_map(|&x| g.idx(x)).map(|i| g.crew_power(&g.bf[i])).sum::<i32>();
         while power(self, &v) < n { match use_.iter().position(|x| !v.contains(x)) { Some(k) => v.push(use_.remove(k)), None => break } }
-        say!(self, "  crew {} with {}", self.def(card).name, v.iter().filter_map(|&x| self.idx(x)).map(|i| self.def(self.bf[i].card).name.as_str()).collect::<Vec<_>>().join(", "));
+        say!(self, "  {verb} {} with {}", self.def(card).name, v.iter().filter_map(|&x| self.idx(x)).map(|i| self.def(self.bf[i].card).name.as_str()).collect::<Vec<_>>().join(", "));
+        // --- late
+        if self.any.jots { self.late.crews.extend(v.iter().map(|&x| (id, x))) }
         for x in v { if let Some(k) = self.idx(x) { self.bf[k].tapped = true } }
         if let Some(i) = self.idx(id) { self.bf[i].crewed = true }
         self.refresh();
@@ -1468,7 +1475,7 @@ impl Game {
     fn choice(&self, p: u8, a: Action) -> Choice {
         let new = |kind, card: Option<CardId>, on, cost, how| Choice { kind, card: card.map(|c| self.face(c)), on, to: 0, cost, how };
         match a {
-            Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("crew {}", self.idx(id).and_then(|i| self.crew_of_mech(&self.bf[i])).unwrap_or(0))),
+            Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("{} {}", if self.idx(id).is_some_and(|i| self.def(self.bf[i].card).r.saddle) { "saddle" } else { "crew" }, self.idx(id).and_then(|i| self.crew_of_mech(&self.bf[i])).unwrap_or(0))),
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
             // --- named3
             Action::Cast(f, crate::game::SUMMON) => {
@@ -1477,7 +1484,7 @@ impl Game {
             }
             Action::Cast(f, x) if x >= OMEN => {
                 let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();
-                new("cast", Some(c), 0, self.spell_cost(p, c, f, x - OMEN).mv(), format!("X = {}", x - OMEN))
+                new("cast", Some(c), 0, self.spell_cost(p, c, f, x - OMEN).mv(), /* --- late */ if self.def(c).cost.x > 0 { format!("X = {}", x - OMEN) } else { String::new() })
             }
             // --- blocks
             Action::Cast(f, x) if x <= KID => {

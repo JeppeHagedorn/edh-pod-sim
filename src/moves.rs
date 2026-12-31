@@ -113,6 +113,8 @@ impl Game {
         let near = matches!(to, Goal::Hand | Goal::Top | Goal::Third);
         match to {
             Goal::Stay => here,
+            // --- late (out of one's own library into exile: to be played from there)
+            Goal::Exile | Goal::Kept if q == p && z & (LIBRARY | SEEN) != 0 => here,
             Goal::Battlefield => if own || q == p { here } else { -here * w[q as usize].max(0.1) },
             _ if q == p => if near { self.want(p, k) + 0.01 * d.mv as f32 - if z == HAND { 0.0 } else { there } } else if to == Goal::Graveyard && z & (LIBRARY | SEEN) != 0 { if d.gy { 2.0 * here } else { here } } else { -there - 0.01 * d.mv as f32 },
             _ if near => (there - self.want(q, k)) * w[q as usize],
@@ -486,6 +488,8 @@ impl Game {
                 let Some(&(e, t)) = all.get(k) else { return };
                 // --- named (an illusion that becomes a target is gone)
                 if self.any.named && !*free { for (s, x) in [(what, e), (to, t)] { if matches!(s, Sel::Target(_)) && self.idx(x).is_some_and(|i| self.shatters(i)) { return } } }
+                // --- late
+                if (self.any.tells || self.any.late) && !*free { for (s, x) in [(what, e), (to, t)] { if matches!(s, Sel::Target(_)) && self.idx(x).is_some_and(|i| self.bf[i].ctrl == me) && self.idx(x).and_then(|i| self.touched(i, me, self.by_spell as i32)).is_none() { return } } }
                 if let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) { say!(self, "    {} on {}", self.def(self.bf[i].card).name, self.def(self.bf[j].card).name); }
                 go(self, k);
             }
@@ -610,9 +614,9 @@ impl Game {
                 // (a second Role of the same player's on it: the older one goes)
                 let role = |g: &Game, k: CardId| g.def(k).others.iter().any(|x| x == "Role");
                 let old: Vec<u32> = if role(self, card) { self.bf.iter().filter(|m| m.attached == id && m.ctrl == me && role(self, m.card)).map(|m| m.id).collect() } else { vec![] };
-                self.aura_to = Some(id);
+                self.late.dressing = Some(id);
                 let new = self.enter(card, me, me, 0, false, false, None);
-                self.aura_to = None;
+                self.late.dressing = None;
                 if self.idx(new).is_some() { for x in old { if let Some(i) = self.idx(x) { self.leave(i, How::Destroy) } } }
             },
             Fx::Modes { of, least, most, ever } => {

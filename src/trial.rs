@@ -219,7 +219,7 @@ impl Table<'_> {
         // ("Soldier 1/1 white" is a Soldier, "Lander colorless" a Lander)
         let w: Vec<&str> = d.name.split(' ').collect();
         let n = w.iter().position(|x| x.split_once('/').is_some_and(|(a, b)| a.parse::<i32>().is_ok() && b.parse::<i32>().is_ok() || a == "X" && b.starts_with('X'))).unwrap_or(w.len());
-        if w[0] == "Morphed" { return "face-down".into() }
+        if matches!(w[0], "Morphed" | "Disguised" | "Manifest" | "Manifested" | "Cloaked") { return "face-down".into() }
         let n = w[..n].iter().position(|x| x.contains('_') || ["colorless", "white", "blue", "black", "red", "green"].contains(x)).unwrap_or(n);
         w[..n].join(" ")
     }
@@ -260,6 +260,8 @@ impl Table<'_> {
         if m.counters != 0 { s += &format!(" +{}", m.counters) }
         let other = m.charge + m.stun + m.shields + m.cells + m.age + m.finality as i32 + m.marks.iter().map(|x| x.1).sum::<i32>();
         if other != 0 { s += &format!(" #{other}") }
+        // (a Curse, on a player)
+        if m.attached == 0 && m.mark.is_some() && self.g.def(m.card).r.marks && !crate::game::is_battle(m.types) { s += " on player" }
         if m.attached != 0 { s += &self.g.idx(m.attached).map_or(" on player".into(), |i| format!(" on {}/{}", self.perm_name(&self.g.bf[i]), self.g.bf[i].ctrl)) }
         if m.owner != m.ctrl { s += &format!(" of {}", m.owner) }
         s
