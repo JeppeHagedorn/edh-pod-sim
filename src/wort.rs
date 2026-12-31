@@ -94,8 +94,8 @@ impl Game {
     /// Life for the ward that other permanents give this one.
     pub(super) fn lent_ward(&self, i: usize) -> i32 {
         let (id, p) = (self.bf[i].id, self.bf[i].ctrl);
-        self.bf.iter().filter(|m| m.ctrl == p && m.id != id && !m.blank).filter_map(|m| self.def(m.card).r.lend_ward_life.as_ref().map(|w| (m, w)))
-            .filter(|(m, w)| self.fits_at(&w.f, i, p, m.id)).map(|(m, w)| self.num(&w.n, &self.ctx(p, self.view(self.idx(m.id).unwrap())))).sum()
+        self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.lend_ward_life.as_ref().map(|w| (m, w)))
+            .filter(|(m, w)| (m.id != id || w.f.0.iter().any(|f| f.this)) && self.fits_at(&w.f, i, p, m.id)).map(|(m, w)| self.num(&w.n, &self.ctx(p, self.view(self.idx(m.id).unwrap())))).sum()
     }
 
     // ---- for the pilot

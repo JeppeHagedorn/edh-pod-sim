@@ -2240,16 +2240,28 @@ impl Game {
     pub(super) fn equips_free(&self, p: u8) -> bool {
         self.rare(EQUIP_FREE).filter(|m| m.ctrl == p).any(|m| self.def(m.card).r.equip_free.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.view(self.idx(m.id).unwrap())))))
     }
+    /// (named6) Is there a creature that this card could be cast on for its bestow cost?
+    pub(super) fn can_bestow(&self, p: u8, card: CardId) -> bool { (0..self.bf.len()).any(|j| self.bf[j].types & CREATURE != 0 && self.targetable(j, p) && !self.guarded(j, self.def(card).colors, ENCHANTMENT)) }
     /// Cast for its bestow cost: it enters attached to a creature, or as a creature if there is none.
     pub(super) fn bestow(&mut self, id: u32) {
         let Some(i) = self.idx(id) else { return };
         let (p, card) = (self.bf[i].ctrl, self.bf[i].card);
         let of = |g: &Game| (0..g.bf.len()).filter(|&j| g.bf[j].id != id && g.bf[j].types & CREATURE != 0 && g.targetable(j, p) && !g.guarded(j, g.def(card).colors, ENCHANTMENT)).collect::<Vec<_>>();
         // the creature worth copying; one that would come twice under the legend rule isn't
-        let best = |g: &Game| of(g).into_iter().filter(|&j| g.bf[j].ctrl == p && g.side(j) == p).max_by(|&a, &b| {
+        // --- named6 (one that takes everything from its creature: on the worst of somebody else's)
+        let bad = self.def(card).r.equip.as_ref().is_some_and(|q| q.harm);
+        let w = self.weights(p);
+        if bad && !self.is_human(p) {
+            let t = of(self).into_iter().max_by(|&a, &b| self.riddance(a, p, &w).total_cmp(&self.riddance(b, p, &w)).then(b.cmp(&a)));
+            let Some(j) = t else { return };
+            self.bf[i].attached = self.bf[j].id;
+            say!(self, "    {} enchants {} ({})", self.def(card).name, self.def(self.bf[j].card).name, self.name(self.bf[j].ctrl));
+            return self.refresh();
+        }
+        let best = |g: &Game| if bad { of(g).into_iter().max_by(|&a, &b| g.riddance(a, p, &w).total_cmp(&g.riddance(b, p, &w)).then(b.cmp(&a))) } else { of(g).into_iter().filter(|&j| g.bf[j].ctrl == p && g.side(j) == p).max_by(|&a, &b| {
             let v = |j: usize| g.creature_value(j) - if g.def(g.bf[j].card).legendary && !g.bf[j].common { 6.0 } else { 0.0 } - if g.bf[j].until.is_some() { 6.0 } else { 0.0 };
             v(a).total_cmp(&v(b)).then(b.cmp(&a))
-        });
+        }) };
         let Some(j) = self.choose_perm(p, "Enchant which creature?", Some(card), false, of, best) else { return };
         say!(self, "    {} enchants {} ({})", self.def(card).name, self.def(self.bf[j].card).name, self.name(self.bf[j].ctrl));
         let t = self.bf[j].id;

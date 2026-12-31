@@ -1273,12 +1273,20 @@ fn shredder_goes_for_everybody() {
 #[test]
 fn faramir_waits_for_what_they_do() {
     for hit in [true, false] {
-        let mut t = table(&["Faramir, Prince of Ithilien"]);
+        let mut t = table(&["Faramir, Prince of Ithilien", "Jace, the Mind Sculptor"]);
         on(&mut t, 0, "Faramir, Prince of Ithilien");
         end(&mut t, 0);
         for q in 1..4u8 {
             t.0.turn += 1;
-            t.0.pl[q as usize].attacked = if hit { 1 } else { 0 };
+            // (an attack on his planeswalker is none on him)
+            let b = on(&mut t, q, "Grizzly Bears");
+            if hit { fight(&mut t, q, &[(b, 0)]) } else if q == 1 {
+                let w = on(&mut t, 0, "Jace, the Mind Sculptor");
+                person(&mut t, q);
+                t.0.human.as_mut().unwrap().walkers = vec![(b, w)];
+                fight(&mut t, q, &[(b, 0)]);
+                t.0.human = None;
+            }
             end(&mut t, q);
         }
         assert_eq!((there(&t, 0, "Human Soldier 1/1"), hand(&t, 0)), if hit { (3, 0) } else { (0, 1) }, "{}", log(&t));
@@ -1778,4 +1786,240 @@ fn a_cybership_takes_two_cards() {
     assert_eq!((of.len(), of[0].1, of[0].2, t.0.pl[1].library.len()), (2, 1, 2, 1), "{}", log(&t));
     for x in &of { kill(&mut t, x.0) }
     assert_eq!((in_gy(&t, 1, "Serra Angel"), in_gy(&t, 1, "Forest")), (1, 1), "their owner's cards again");
+}
+
+// ---- what a fresh reader found
+fn fight(t: &mut T, p: u8, att: &[(u32, u8)]) { t.0.active = p; t.0.phase = Phase::Combat; t.0.combats(Some(att.to_vec())); t.0.settle() }
+fn away(t: &mut T, x: u32, how: How) { let i = at(t, x); t.0.leave(i, how); t.0.settle(); t.0.refresh() }
+fn which(t: &T, p: u8, n: &str) -> u32 { t.0.bf.iter().rev().find(|m| m.ctrl == p && m.card == id(t, n)).unwrap_or_else(|| panic!("no {n}\n{}", log(t))).id }
+fn many(t: &T, p: u8, n: &str) -> usize { t.0.bf.iter().filter(|m| m.ctrl == p && m.card == id(t, n)).count() }
+/// Cast from hand with all the mana it may need.
+fn play(t: &mut T, p: u8, n: &str, x: i32) { t.0.pl[p as usize].pool = [20; 6]; hold(t, p, n); let k = t.0.pl[p as usize].hand.len() - 1; t.0.act(p, Action::Cast(From::Hand(k), x)); t.0.settle(); t.0.refresh() }
+
+#[test]
+fn liliana_pays_for_x_and_brings_her_zombie() {
+    let mut t = table(&["Liliana, Heretical Healer"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "Liliana, Heretical Healer");
+    let b = on(&mut t, 0, "Grizzly Bears");
+    away(&mut t, b, How::Destroy);
+    assert_eq!(many(&t, 0, "Zombie 2/2"), 1, "{}", log(&t));
+    let w = which(&t, 0, "Liliana, Defiant Necromancer");
+    bury(&mut t, 0, "Serra Angel");
+    bury(&mut t, 0, "Grizzly Bears");
+    assert!(!t.0.legal(0, Action::Ability(w, 1, 5)) && t.0.legal(0, Action::Ability(w, 1, 2)));
+    t.0.act(0, Action::Ability(w, 1, 2)); t.0.settle();
+    assert_eq!((perm(&t, w).charge, many(&t, 0, "Grizzly Bears")), (1, 1));
+    assert!(!t.0.legal(0, Action::Ability(w, 0, 0)), "once a turn");
+}
+#[test]
+fn raubahn_has_a_ward_of_his_own() {
+    let mut t = table(&["Raubahn, Bull of Ala Mhigo", "Murder"]);
+    let r = on(&mut t, 0, "Raubahn, Bull of Ala Mhigo");
+    let p = pt(&t, r).0;
+    main1(&mut t, 1);
+    play(&mut t, 1, "Murder", 0);
+    assert_eq!((life(&t, 1), many(&t, 0, "Raubahn, Bull of Ala Mhigo")), (40 - p, 0), "{}", log(&t));
+}
+#[test]
+fn the_elk_is_bestowed_on_somebody_elses() {
+    let mut t = table(&["Trickster's Elk"]);
+    main1(&mut t, 0);
+    hold(&mut t, 0, "Trickster's Elk");
+    t.0.pl[0].pool = [20; 6];
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 1)) && t.0.legal(0, Action::Cast(From::Hand(0), 0)), "nothing to enchant");
+    t.0.pl[0].hand.clear();
+    let (own, a) = (on(&mut t, 0, "Serra Angel"), on(&mut t, 1, "Serra Angel"));
+    play(&mut t, 0, "Trickster's Elk", 1);
+    assert_eq!((pt(&t, a), pt(&t, own)), ((3, 3), (4, 4)), "{}", log(&t));
+    assert_eq!(perm(&t, a).kw & FLYING, 0);
+    away(&mut t, a, How::Exile);
+    let e = which(&t, 0, "Trickster's Elk");
+    assert!(perm(&t, e).types & CREATURE != 0 && perm(&t, e).attached == 0, "a creature again");
+}
+#[test]
+fn kayas_tokens_come_twice_this_turn() {
+    let mut t = table(&["Kaya, Geist Hunter", "Raise the Alarm"]);
+    main1(&mut t, 0);
+    let k = on(&mut t, 0, "Kaya, Geist Hunter");
+    t.0.act(0, Action::Ability(k, 1, 0)); t.0.settle();
+    play(&mut t, 0, "Raise the Alarm", 0);
+    play(&mut t, 1, "Raise the Alarm", 0);
+    assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 0).count(), 5, "{}", log(&t));
+    assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 1).count(), 2);
+}
+#[test]
+fn arcane_heist_goes_on_as_a_cipher() {
+    let mut t = table(&["Arcane Heist"]);
+    main1(&mut t, 0);
+    let b = on(&mut t, 0, "Grizzly Bears");
+    bury(&mut t, 1, "Divination");
+    bury(&mut t, 2, "Divination");
+    play(&mut t, 0, "Arcane Heist", 0);
+    assert_eq!(hand(&t, 0), 2);
+    fight(&mut t, 0, &[(b, 3)]);
+    assert_eq!(hand(&t, 0), 4, "{}", log(&t));
+}
+#[test]
+fn kujata_burns_for_what_was_discarded() {
+    let mut t = table(&["Summon: Kujata"]);
+    main1(&mut t, 0);
+    let k = on(&mut t, 0, "Summon: Kujata");
+    let i = at(&t, k);
+    t.0.bf[i].charge = 2;
+    hold(&mut t, 0, "Serra Angel");
+    t.0.bf[i].charge = 3; t.0.lore(k, 3); t.0.settle();
+    assert_eq!((life(&t, 1), life(&t, 3), hand(&t, 0)), (35, 35, 2), "{}", log(&t));
+}
+#[test]
+fn what_rakdos_took_is_gone_after_the_end_step() {
+    let mut t = table(&["Rakdos, the Muscle"]);
+    main1(&mut t, 0);
+    let r = on(&mut t, 0, "Rakdos, the Muscle");
+    on(&mut t, 0, "Grizzly Bears");
+    t.0.act(0, Action::Ability(r, 0, 0)); t.0.settle();
+    let turn = t.0.turn;
+    assert!(t.0.pl[0].exile.len() == 2 && t.0.pl[0].exile.iter().all(|e| e.until == turn), "{}", log(&t));
+    // in somebody else's turn: until his own next one ends
+    t.0.pl[0].exile.clear();
+    (t.0.active, t.0.turn) = (1, turn + 1);
+    let b = on(&mut t, 0, "Grizzly Bears");
+    away(&mut t, b, How::Sacrifice);
+    assert!(t.0.pl[0].exile.len() == 2 && t.0.pl[0].exile.iter().all(|e| e.until == turn + 4), "{}", log(&t));
+}
+#[test]
+fn shadow_of_mortality_is_never_dearer() {
+    let mut t = table(&["Shadow of Mortality"]);
+    hold(&mut t, 0, "Shadow of Mortality");
+    let cost = |t: &T| t.0.spell_cost(0, id(t, "Shadow of Mortality"), From::Hand(0), 0).mv();
+    t.0.pl[0].life = 60;
+    assert_eq!(cost(&t), 15);
+    t.0.pl[0].life = 33;
+    assert_eq!(cost(&t), 8);
+}
+#[test]
+fn lozhan_sees_the_adventure_and_not_its_creature() {
+    let mut t = table(&["Lozhan, Dragons' Legacy", "Tlincalli Hunter"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "Lozhan, Dragons' Legacy");
+    let all = |t: &T| (1..4).map(|q| life(t, q)).sum::<i32>();
+    play(&mut t, 0, "Tlincalli Hunter", 0);
+    assert_eq!(all(&t), 120, "{}", log(&t));
+    bury(&mut t, 0, "Grizzly Bears");
+    play(&mut t, 0, "Tlincalli Hunter", HALF);
+    assert!(all(&t) < 120, "{}", log(&t));
+}
+#[test]
+fn a_food_for_each_player_attacked() {
+    let mut t = table(&["Apothecary White"]);
+    let a = on(&mut t, 0, "Apothecary White");
+    let (b, c) = (on(&mut t, 0, "Grizzly Bears"), on(&mut t, 0, "Grizzly Bears"));
+    fight(&mut t, 0, &[(a, 1), (b, 1), (c, 2)]);
+    assert_eq!(many(&t, 0, "Food"), 2, "{}", log(&t));
+}
+#[test]
+fn rocco_sees_lands_from_exile() {
+    let mut t = table(&["Rocco, Street Chef"]);
+    let r = on(&mut t, 0, "Rocco, Street Chef");
+    main1(&mut t, 1);
+    let f = id(&t, "Forest");
+    t.0.pl[1].land_drops = 2;
+    t.0.pl[1].exile.push(Playable { card: f, until: 99, burn: 0, free: false, owner: 1, any: false, by: 0 });
+    t.0.act(1, Action::Land(From::Exile(0))); t.0.settle();
+    assert_eq!((many(&t, 0, "Food"), perm(&t, r).counters), (1, 1), "{}", log(&t));
+    hold(&mut t, 1, "Forest");
+    t.0.act(1, Action::Land(From::Hand(0))); t.0.settle();
+    assert_eq!(many(&t, 0, "Food"), 1, "from hand: nothing");
+}
+#[test]
+fn what_carnage_raises_has_to_attack() {
+    let mut t = table(&["Carnage, Crimson Chaos"]);
+    main1(&mut t, 0);
+    bury(&mut t, 0, "Grizzly Bears");
+    play(&mut t, 0, "Carnage, Crimson Chaos", 0);
+    let b = which(&t, 0, "Grizzly Bears");
+    assert!(perm(&t, b).kw & MUST_ATTACK != 0);
+    t.0.end_turn();
+    let i = at(&t, b);
+    t.0.bf[i].sick = false;
+    t.0.refresh();
+    assert!(perm(&t, b).kw & MUST_ATTACK != 0, "for good");
+    fight(&mut t, 0, &[(b, 1)]);
+    assert_eq!(many(&t, 0, "Grizzly Bears"), 0, "{}", log(&t));
+}
+#[test]
+fn the_idol_annihilates_once_it_is_a_creature() {
+    let mut t = table(&["Idol of False Gods"]);
+    let x = on(&mut t, 0, "Idol of False Gods");
+    for _ in 0..3 { on(&mut t, 1, "Forest"); }
+    let i = at(&t, x);
+    t.0.bf[i].counters = 8;
+    t.0.refresh();
+    assert_eq!(pt(&t, x), (8, 8));
+    fight(&mut t, 0, &[(x, 1)]);
+    assert_eq!((many(&t, 1, "Forest"), life(&t, 1)), (1, 32), "{}", log(&t));
+}
+#[test]
+fn airbending_another_means_another() {
+    let mut t = table(&["Aang, Airbending Master", "Aang, the Last Airbender"]);
+    main1(&mut t, 0);
+    let a = on(&mut t, 0, "Serra Angel");
+    play(&mut t, 0, "Aang, Airbending Master", 0);
+    assert!(t.0.idx(a).is_none(), "the only other creature\n{}", log(&t));
+    assert_eq!((many(&t, 0, "Aang, Airbending Master"), t.0.pl[0].exile.len()), (1, 1));
+    // "up to one": its own stays; alone it finds nothing
+    play(&mut t, 0, "Aang, the Last Airbender", 0);
+    assert_eq!((many(&t, 0, "Aang, Airbending Master"), many(&t, 0, "Aang, the Last Airbender")), (1, 1), "{}", log(&t));
+    for seed in 0..12 {
+        let mut t = table(&["Aang, Airbending Master"]);
+        main1(&mut t, 0);
+        t.0.human = Some(Box::new(crate::human::Human { auto: Some((crate::human::Auto::Random(Rng(seed + 1)), vec![])), ..crate::human::Human::new(0, vec![]) }));
+        play(&mut t, 0, "Aang, Airbending Master", 0);
+        assert_eq!(many(&t, 0, "Aang, Airbending Master"), 1);
+    }
+}
+#[test]
+fn reyhan_sees_a_commander_go_home() {
+    let mut t = table(&["Reyhan, Last of the Abzan"]);
+    let r = on(&mut t, 0, "Reyhan, Last of the Abzan");
+    let had = perm(&t, r).counters;
+    let c = on(&mut t, 0, "Isamaru, Hound of Konda");
+    let b = on(&mut t, 0, "Grizzly Bears");
+    for x in [c, b] { let i = at(&t, x); t.0.bf[i].counters += 2; }
+    t.0.refresh();
+    away(&mut t, b, How::Exile);
+    assert_eq!(t.0.bf.iter().filter(|m| m.id == r).map(|m| m.counters).sum::<i32>(), had, "exiled: nothing");
+    away(&mut t, c, How::Exile);
+    assert!(t.0.pl[0].cmd_zone, "{}", log(&t));
+    assert_eq!(t.0.bf.iter().map(|m| m.counters).sum::<i32>(), had + 2, "{}", log(&t));
+}
+#[test]
+fn tapping_a_creature_aims_at_it() {
+    let mut t = table(&["Hylda's Crown of Winter", "Diffusion Sliver"]);
+    let s = on(&mut t, 0, "Diffusion Sliver");
+    let h = on(&mut t, 1, "Hylda's Crown of Winter");
+    for _ in 0..5 { on(&mut t, 1, "Forest"); }
+    main1(&mut t, 1);
+    t.0.act(1, Action::Ability(h, 0, 0)); t.0.settle();
+    let used = t.0.bf.iter().filter(|m| m.ctrl == 1 && m.types & LAND != 0 && m.tapped).count();
+    assert_eq!((used, perm(&t, s).tapped), (2, true), "{}", log(&t));
+}
+#[test]
+fn zenos_weakens_without_a_friend() {
+    let mut t = table(&["Zenos yae Galvus"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "Grizzly Bears");
+    play(&mut t, 0, "Zenos yae Galvus", 0);
+    assert_eq!((many(&t, 0, "Grizzly Bears"), many(&t, 0, "Zenos yae Galvus")), (0, 1), "{}", log(&t));
+}
+#[test]
+fn grave_betrayal_adds_black() {
+    let mut t = table(&["Grave Betrayal"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "Grave Betrayal");
+    let a = on(&mut t, 1, "Serra Angel");
+    away(&mut t, a, How::Destroy);
+    t.0.end_turn();
+    let a = which(&t, 0, "Serra Angel");
+    assert_eq!(t.0.view(at(&t, a)).colors & 31, 5, "white and black\n{}", log(&t));
 }

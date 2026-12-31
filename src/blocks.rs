@@ -238,7 +238,7 @@ impl Game {
     pub(super) fn enter_more(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>) -> u32 {
         // --- events (its controller chooses the order of all that changes this: first what adds to this one or multiplies it, then what puts another in its place, then what adds to that one)
         let look = self.look();
-        let k: i32 = self.bf.iter().filter(|m| m.ctrl == ctrl && !m.blank).map(|m| self.def(m.card).r.token_times.max(1)).fold(1, |a, b| (a * b).min(staples::TIMES));
+        let k: i32 = self.bf.iter().filter(|m| m.ctrl == ctrl && !m.blank).map(|m| self.def(m.card).r.token_times.max(1)).chain(/* named6 */ self.rulings_for(ctrl).into_iter().map(|k| self.def(k).r.token_times.max(1))).fold(1, |a, b| (a * b).min(staples::TIMES));
         // --- staples (what comes with it)
         let k = if self.any.mints { self.mint(card, ctrl, tapped, k, &look) } else { k };
         if self.any.bloom_tokens() { return self.enter_with_more(card, owner, ctrl, x, tapped, haste, attacking, k, &look) }
@@ -578,10 +578,13 @@ impl Game {
                 let lasting = &(*lasting || *next);
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
                 let subs = if *every { !self.db.other_types } else { sub.split_whitespace().fold(0, |a, s| a | self.db.sub_bit(s)) };
+                let plus = colors.as_ref().is_some_and(|k| k.starts_with('+'));
                 let colors = colors.as_ref().map(|k| mask_of(k) & 31);
                 let pt = pt.as_ref().map(|p| [self.num(&p[0], c), self.num(&p[1], c)]);
                 for id in self.aim_perms(None, "Which # changes?", to, c) {
                     let Some(i) = self.idx(id) else { continue };
+                    // --- named6 ("+B": in addition to its other colours)
+                    let colors = colors.map(|k| if plus { k | self.view(i).colors & 31 } else { k });
                     let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, till: next.then_some(me), stripped: *strip, lost: strip.then_some(self.bf[i].ckw), sole: *sole, only: *only, ..Default::default() };
                     // --- late (what it had been given is gone as well)
                     if *strip { (self.bf[i].tkw, self.bf[i].tsafe, self.bf[i].guise) = (0, 0, (0, 0)) }
@@ -707,11 +710,12 @@ impl Game {
             },
             Fx::Watch { fx } => {
                 let count = |g: &Game| [g.bf.len() as i32, g.pl.iter().map(|q| q.hand.len() as i32).sum(), g.pl.iter().map(|q| q.gy.len() as i32).sum(), g.pl.iter().map(|q| q.library.len() as i32).sum()];
-                let (was, dead) = (count(self), self.deaths);
+                let (was, dead, flips) = (count(self), self.deaths, self.named.six.flips);
                 self.run(fx, c);
                 let is = count(self);
                 self.slain = self.deaths - dead;
-                self.done = (0..4).map(|k| (is[k] - was[k]).abs()).max().unwrap_or(0);
+                // --- named6 (one that left and came back turned over moved, too)
+                self.done = (0..4).map(|k| (is[k] - was[k]).abs()).max().unwrap_or(0).max(self.named.six.flips - flips);
             }
             Fx::FlipOver { name, owners } => {
                 let Some(i) = self.idx(c.src.id) else { return };
@@ -728,6 +732,7 @@ impl Game {
                 let new = self.db.index[name];
                 if new != card { self.back_of = Some(card) }
                 self.enter(new, owner, if *owners { owner } else { me }, 0, false, false, None);
+                self.named.six.flips += 1;
             }
             Fx::Foretell => {} // in `act`
             Fx::CastFreely { f, from, mv } => {

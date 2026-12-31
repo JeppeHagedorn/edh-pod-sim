@@ -297,7 +297,10 @@ impl Game {
             all[self.choose_number(p, "X for the adventure?", Some(card), &all, |_| all.len() - 1)]
         };
         let cost = self.spell_cost(p, h, f, x);
-        let v = self.spell_view(h, p, x, true);
+        let mut v = self.spell_view(h, p, x, true);
+        // --- named6 (an Adventure spell, as long as a card asks for one)
+        let r = &self.def(card).r;
+        if self.any.named && !r.half_mode && r.morph.is_none() && !r.equip.as_ref().is_some_and(|q| q.bestow) { v.subs |= self.db.sub_bit("Adventure") }
         self.fizzled = false;
         let before = self.casts;
         // --- axonil

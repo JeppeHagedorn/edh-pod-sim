@@ -17,6 +17,8 @@ pub(crate) struct Deeds {
     stalked: u8,
     /// by player: whom their Assassins have attacked this turn (bits)
     hunted: [u8; 8],
+    /// the same for all creatures: whom they have attacked, no planeswalker
+    struck: [u8; 8],
     /// Auras that have left: what they were on, which, whose
     worn: Vec<(u32, u32, u8)>,
     /// by player: artifact spells to come that have sunburst
@@ -49,7 +51,7 @@ impl Deeds { pub(super) fn wounds_of(&self, id: u32) -> i32 { self.wounds.iter()
 
 impl Game {
     // ---- when
-    pub(super) fn deeds_turn(&mut self) { let d = &mut self.named.six.deeds; (d.hunted, d.suns, d.open) = ([0; 8], [0; 8], 0); d.hitters.clear() }
+    pub(super) fn deeds_turn(&mut self) { let d = &mut self.named.six.deeds; (d.hunted, d.struck, d.suns, d.open) = ([0; 8], [0; 8], [0; 8], 0); d.hitters.clear() }
     /// Before anybody acts again.
     pub(super) fn deeds_settle(&mut self) {
         for (q, n) in std::mem::take(&mut self.named.six.deeds.owed) { if self.pl[q as usize].alive { self.draw(q, n) } }
@@ -131,12 +133,12 @@ impl Game {
         self.named.six.deeds.promises = wait;
         for (p, q, _, v, calm, fought) in due {
             let mut c = self.ctx(p, v);
-            self.run(if self.pl[q as usize].attacked >> p & 1 == 1 { fought } else { calm }, &mut c);
+            self.run(if self.named.six.deeds.struck[q as usize & 7] >> p & 1 == 1 { fought } else { calm }, &mut c);
         }
     }
     /// Creatures attack: whom an Assassin goes for.
     pub(super) fn hunts_now(&mut self, att: &[(u32, u8)]) {
-        for &(id, q) in att { if let Some(i) = self.idx(id) { let m = &self.bf[i]; if q < 8 && m.at == 0 && m.subs & self.db.sub_bit("Assassin") != 0 { self.named.six.deeds.hunted[m.ctrl as usize & 7] |= 1 << q } } }
+        for &(id, q) in att { if let Some(i) = self.idx(id) { let m = &self.bf[i]; if q < 8 && m.at == 0 { self.named.six.deeds.struck[m.ctrl as usize & 7] |= 1 << q } if q < 8 && m.at == 0 && m.subs & self.db.sub_bit("Assassin") != 0 { self.named.six.deeds.hunted[m.ctrl as usize & 7] |= 1 << q } } }
     }
     /// q is out: has somebody won by that (Ramses)?
     pub(super) fn hunted_down(&mut self, q: u8) {
@@ -209,13 +211,14 @@ impl Game {
     /// A copy of a card in exile may be cast: for nothing, or for its cost and `pay` life.
     fn cast_the_copy(&mut self, me: u8, card: CardId, pay: Option<i32>, about: Option<CardId>) {
         if !self.castable_free(me, card) { return }
+        if pay.is_some() && self.def(card).cost.x > 0 { return }
         self.named.six.mint = Some(card);
         match pay {
             None => { self.cast_one(me, &mut vec![(card, me)], 99, After::Nowhere); }
             Some(life) => {
                 let v = self.card_view(card, me);
                 let cost = self.def(card).cost;
-                if cost.x > 0 || !self.can_pay(me, &cost, Some(&v), 0) { return }
+                if !self.can_pay(me, &cost, Some(&v), 0) { self.named.six.mint = None; return }
                 let go = |g: &mut Game, k: usize| if k == 0 && g.settles(me, &cost, Some(&v)) { g.cast_free(me, card, me, After::Nowhere, false, false); g.lose_life(me, life) };
                 let title = format!("Cast the copy of {}? (You lose {life} life.)", self.def(card).name);
                 let k = self.ask_each(me, &title, about, 2, |_, k| yes_no(k), go);
@@ -276,7 +279,7 @@ impl Game {
                 let who: Vec<u8> = if *own { vec![me] } else { self.open_players(me, true) };
                 let free = *pay == 0;
                 let mut of: Vec<(CardId, u8)> = vec![];
-                for q in who { for &k in &self.pl[q as usize].gy { if !of.contains(&(k, q)) && self.def(k).mv <= most.max(if *own { 99 } else { 0 }) && self.fits(f, &self.card_view(k, q), me, 0) { of.push((k, q)) } } }
+                for q in who { for &k in &self.pl[q as usize].gy { if !of.contains(&(k, q)) && (*own || self.def(k).mv <= most) && self.fits(f, &self.card_view(k, q), me, 0) { of.push((k, q)) } } }
                 of.sort_by_key(|&(k, q)| (-self.def(k).mv, k, q));
                 if !self.is_human(me) { of.retain(|x| self.castable_free(me, x.0) && (free || self.can_pay(me, &self.def(x.0).cost, None, 0))); of.truncate(5) }
                 if of.is_empty() { return }

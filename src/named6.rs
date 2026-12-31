@@ -7,6 +7,8 @@ use crate::say;
 /// What these rules remember.
 #[derive(Clone, Default)]
 pub(crate) struct Six {
+    /// permanents that have come back as their other face in this game ("if you do")
+    pub(super) flips: i32,
     /// what the spell that is being cast costs, by the effect that lets it be cast
     pub(super) price: std::cell::Cell<Option<Cost>>,
     /// cards in exile that come back: card, owner, what ends it
@@ -102,6 +104,7 @@ impl Game {
         match k {
             Cond::Tossed(f) => self.tossed.is_some_and(|k| self.fits(f, &self.card_view(k, c.ctrl), c.ctrl, 0)),
             Cond::InCombat => self.phase == Phase::Combat,
+            Cond::ItIsHome => c.it.commander && self.at_home(c.it.owner).any(|x| x.1 == c.it.real),
             Cond::ExtraNow => self.named.six.deeds.extra,
             Cond::TopPlots => self.pl[c.ctrl as usize].library.last().is_some_and(|&k| self.def(k).types & LAND == 0 && self.def(k).cost.x == 0 && self.can_pay(c.ctrl, &self.def(k).cost, None, 0)),
             Cond::Forced => self.idx(c.it.id).is_some_and(|i| self.bf[i].goaded != 0 || self.bf[i].kw & MUST_ATTACK != 0),

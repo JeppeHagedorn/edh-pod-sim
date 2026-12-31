@@ -221,11 +221,12 @@ impl Game {
                 let k = self.ask_each(me, "Search for which card and cast it?", about, of.len(), |_, k| or_none(of[k].map(Pick::Card)), |g, k| go(g, of[k]));
                 go(self, of[k]);
             }
-            Fx::AirbendOne { f } => {
-                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.fits_at(f, i, me, 0) && g.targetable(i, me)).collect::<Vec<_>>();
+            Fx::AirbendOne { f, may } => {
+                let of = |g: &Game| (0..g.bf.len()).filter(|&i| g.fits_at(f, i, me, c.src.id) && g.targetable(i, me)).collect::<Vec<_>>();
                 let w = self.weights(me);
-                let worth = |g: &Game, i: usize| g.perm_value(i) * w[g.side(i) as usize] - 2.0;
-                let Some(i) = self.choose_perm(me, "Airbend which #?", about, true, of, |g| of(g).into_iter().filter(|&i| g.side(i) != me && worth(g, i) > 0.0).max_by(|&a, &b| worth(g, a).total_cmp(&worth(g, b)))) else { return };
+                // (one of its own can be cast again for {2}: half of it is lost)
+                let worth = |g: &Game, i: usize| if g.side(i) == me { -0.5 * g.perm_value(i) } else { g.perm_value(i) * w[g.side(i) as usize] - 2.0 };
+                let Some(i) = self.choose_perm(me, "Airbend which #?", about, *may, of, |g| of(g).into_iter().filter(|&i| !may || worth(g, i) > 0.0).max_by(|&a, &b| worth(g, a).total_cmp(&worth(g, b)))) else { return };
                 let Some(i) = self.targeted(i, me) else { return };
                 self.airbent(i);
             }

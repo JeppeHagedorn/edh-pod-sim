@@ -941,6 +941,8 @@ pub enum Num {
     // --- named6
     /// the mana value of the card last discarded
     TossedMv,
+    /// (named6) players your creatures are attacking
+    Besieged,
     /// rad counters / 1 if the source has an odd number of counters / the Auras of yours that were on "it"
     Rads,
     /// the damage that "it" had taken when it left / how many cards have page counters
@@ -1111,7 +1113,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- late
         "warps" => Num::Warps,
         // --- named6
-        "tossed_mv" => Num::TossedMv, "rad" => Num::Rads, "its_wounds" => Num::ItsWounds, "pages" => Num::Pages, "src.odd" => Num::SrcOdd, "its_auras" => Num::ItsAuras,
+        "tossed_mv" => Num::TossedMv, "rad" => Num::Rads, "its_wounds" => Num::ItsWounds, "pages" => Num::Pages, "besieged" => Num::Besieged, "src.odd" => Num::SrcOdd, "its_auras" => Num::ItsAuras,
         "my_turns" => Num::MyTurns, "opp_casts" => Num::OppCasts,
         "devotion_white" => Num::Devotion("W".into()), "devotion_green" => Num::Devotion("G".into()), "opp_lost" => Num::OppLost, "most_lost" => Num::MostLost, "rock_mana" => Num::RockMana, "devotion_u" => Num::Devotion("U".into()),
         // --- end
@@ -1377,6 +1379,8 @@ pub enum Cond {
     // --- named6
     /// "it" had to attack this combat / the card last discarded matches
     Forced,
+    /// "it" is a commander in the command zone
+    ItIsHome,
     /// it is some combat phase / a turn that an effect has added
     InCombat,
     ExtraNow,
@@ -1486,7 +1490,7 @@ impl TryFrom<String> for Cond {
             // --- late
             "from_the_grave" => Cond::FromTheGrave, "renowned" => Cond::Renowned, "monstrous" | "solved" => Cond::IsMonstrous, "quiet_turn" => Cond::QuietTurn, "busy_turn" => Cond::BusyTurn, "night" => Cond::Night,
             // --- named6
-            "forced" => Cond::Forced, "in_combat" => Cond::InCombat, "extra_turn" => Cond::ExtraNow, "top_plots" => Cond::TopPlots,
+            "forced" => Cond::Forced, "it_is_home" => Cond::ItIsHome, "in_combat" => Cond::InCombat, "extra_turn" => Cond::ExtraNow, "top_plots" => Cond::TopPlots,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -2136,6 +2140,8 @@ pub enum Fx {
     StealCards { #[serde(default)] n: Num, #[serde(default = "that_player")] who: Sel, #[serde(default)] keep: bool, #[serde(default)] life: bool, #[serde(default)] free: bool, #[serde(default)] spells: bool,
                  /// (--- named3) until the end of your next turn
                  #[serde(default)] next: bool,
+                 /// (--- named6) until your next end step
+                 #[serde(default)] my_end: bool,
                  /// (--- names4) the mana has to have their colours
                  #[serde(default)] own_mana: bool },
     /// a target creature of yours: when it dies this turn it returns tapped under its owner's control, with a +1/+1 counter or with this Role
@@ -3118,7 +3124,8 @@ pub enum Fx {
     /// search for a matching card and cast it without paying its mana cost
     SearchCast { f: Filter },
     /// up to one matching target is airbent: exiled, and its owner may cast it for {2}
-    AirbendOne { f: Filter },
+    AirbendOne { f: Filter, /// "up to one"
+                 #[serde(default)] may: bool },
     /// the source returns from the graveyard to the battlefield, attached to "it"
     Cling,
     /// nobody loses life this turn, and every player has hexproof

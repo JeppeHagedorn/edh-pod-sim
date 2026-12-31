@@ -473,8 +473,8 @@ impl Game {
                 o.gone.extend(away);
                 say!(self, "    {} exiles {k} cards of the library, {n} are left", self.name(q));
             },
-            Fx::StealCards { n, who, keep, life, free, spells, next, own_mana } => {
-                let mine = if *next { (1..=self.pl.len() as u8).map(|k| (self.active + k) % self.pl.len() as u8).take_while(|&q| q != me).filter(|&q| self.pl[q as usize].alive).count() as u32 + 1 } else { 0 };
+            Fx::StealCards { n, who, keep, life, free, spells, next, own_mana, my_end } => {
+                let mine = if *next || *my_end && self.active != me { (1..=self.pl.len() as u8).map(|k| (self.active + k) % self.pl.len() as u8).take_while(|&q| q != me).filter(|&q| self.pl[q as usize].alive).count() as u32 + 1 } else { 0 };
                 let n = self.num(n, c);
                 for q in self.players(who, c) {
                     for _ in 0..n {

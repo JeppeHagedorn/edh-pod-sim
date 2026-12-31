@@ -1891,6 +1891,7 @@ impl Game {
             // --- named6
             Num::TossedMv => self.tossed.map_or(0, |k| self.def(k).mv),
             Num::ItsWounds => self.named.six.deeds.wounds_of(c.it.id),
+            Num::Besieged => (0..self.pl.len() as u8).filter(|&q| self.bf.iter().any(|m| m.ctrl == c.ctrl && m.attacking == Some(q) && m.at == 0)).count() as i32,
             Num::Pages => self.named.six.deeds.pages.len() as i32,
             Num::Rads => self.pl[c.ctrl as usize].rad,
             Num::SrcOdd => self.num(&Num::SrcMarks, c).rem_euclid(2),
@@ -2081,7 +2082,7 @@ impl Game {
             Cond::UsedLoyalty => self.named.more.used >> (c.ctrl & 7) & 1 == 1,
             Cond::Prepared => self.idx(c.src.id).is_some_and(|i| self.bf[i].ready),
             // --- named6
-            Cond::Forced | Cond::Tossed(_) | Cond::InCombat | Cond::ExtraNow | Cond::TopPlots => self.six_cond(k, c),
+            Cond::Forced | Cond::ItIsHome | Cond::Tossed(_) | Cond::InCombat | Cond::ExtraNow | Cond::TopPlots => self.six_cond(k, c),
             // --- end
         }
     }
@@ -3285,7 +3286,7 @@ impl Game {
                 if !m.blank && self.fits(&l.f, &v, p, m.id) { g -= self.num(&l.n, &Ctx { src: View { id: m.id, counters: m.counters, ..v }, ..self.ctx(p, v) }) }
             }
         }
-        if let Some(n) = &d.r.less_self { g -= self.num(n, &self.ctx(p, v)) }
+        if let Some(n) = &d.r.less_self { g -= self.num(n, &self.ctx(p, v)).max(0) }
         // --- named3
         if d.r.sac_less.is_some() { g -= x.max(0) }
         // --- late
@@ -5795,6 +5796,8 @@ impl Game {
             }
             Fx::Tap { to } => for id in self.aim_perms(Some(0), "Tap which #?", to, c) {
                 // --- late
+                // --- named6 (a target is one)
+                if matches!(to, Sel::Target(_)) { if let Some(i) = self.idx(id) { if self.targeted(i, me).is_none() { continue } } }
                 if self.any.tells && self.idx(id).is_some_and(|i| !self.bf[i].tapped) { self.late.tapped.push((id, me)) }
                 if let Some(i) = self.idx(id) { self.bf[i].tapped = true }
             },
@@ -7122,6 +7125,8 @@ impl Game {
                 let d = self.def(card);
                 // --- names3 (an instant that copies abilities waits for one: `half_copier`)
                 if x == HALF && self.any.named && self.def(card).half.is_some_and(|h| matches!(self.def(h).r.spell.first(), Some(Fx::CopyTrigger))) { return false }
+                // --- named6 (bestow needs a creature)
+                if (x == HALF || x == 1 && d.r.other.is_some()) && d.r.equip.as_ref().is_some_and(|q| q.bestow) && !self.can_bestow(p, card) { return false }
                 if x == HALF { return self.can_cast_half(p, f, card) }
                 // --- vren
                 if x == SNEAK && (d.r.ninjutsu || self.any.named && d.r.sneak.is_none() && self.ninja_cost(p, f, card).is_some()) { return self.ninja_legal(p, f, card) }
@@ -8546,8 +8551,6 @@ impl Game {
             list.push((id, q));
         }
         let att = &list[..];
-        // --- named6
-        if self.any.named { self.hunts_now(att) }
         for &(id, q) in att {
             let Some(i) = self.idx(id) else { continue };
             self.bf[i].attacking = Some(q);
@@ -8557,6 +8560,8 @@ impl Game {
         }
         self.aim_at_walkers();
         if self.any.limits { self.walkers_only() }
+        // --- named6
+        if self.any.named { self.hunts_now(att) }
         for &(id, q) in att {
             let Some(i) = self.idx(id) else { continue };
             let v = self.view(i);
