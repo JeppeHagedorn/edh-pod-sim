@@ -60,6 +60,8 @@ impl Game {
         if (m.vowed | m.shy) >> q & 1 == 1 { return false }
         // --- names2
         if self.any.named && self.named.fought.contains(&(m.id, q)) { return false }
+        // --- named3
+        if self.any.named && m.kw & CANT_ATTACK != 0 && m.kw & DEFENDER != 0 && !self.grudges(m, Some(q)) { return false }
         m.kw & NOT_ITS_OWNER == 0 || q != m.owner || self.bf.iter().any(|w| w.ctrl == q && w.types & PLANESWALKER != 0)
     }
     /// Silent Arbiter.

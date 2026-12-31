@@ -973,7 +973,7 @@ impl Game {
             Fx::Steady => "your life total can't change this turn".into(),
             Fx::HexYou => "you have hexproof this turn".into(),
             Fx::Forbid { .. } => "your opponents can't cast these spells this turn".into(),
-            Fx::NextSure => "the next spell you cast this turn can't be countered".into(),
+            Fx::NextSure { spells } => format!("the next {}spell you cast this turn can't be countered", if *spells { "instant or sorcery " } else { "" }),
             Fx::Etch { .. } => "exile a card from your hand for its colours".into(),
             Fx::OnTop => "a card from a graveyard on top of its owner's library".into(),
             Fx::Peek => "look at a hand".into(),
@@ -1040,6 +1040,39 @@ impl Game {
             Fx::WalkOut => "a creature with defender can attack this turn".into(),
             Fx::RegenAll { .. } => "regenerate them".into(),
             Fx::WithKept { fx } => self.raw_words(fx),
+            // --- named3
+            Fx::Riposte { .. } => "it deals that much damage".into(),
+            Fx::TargetOther { fx } | Fx::Collect { fx } | Fx::LetX { fx, .. } => self.raw_words(fx),
+            Fx::Pry => "exile the top card of their library, you may cast it for nothing".into(),
+            Fx::Betrayal => "exile the graveyards of the others and cast from among them this turn".into(),
+            Fx::Will => "play lands from your graveyard this turn".into(),
+            Fx::HitMark => "exile it with a hit counter".into(),
+            Fx::AirbendMany { .. } => "airbend any number of your permanents".into(),
+            Fx::Levitate { .. } => "exile it, its owner may cast it".into(),
+            Fx::CopyBrief => "copy that spell".into(),
+            Fx::Shatter { .. } => "destroy any number of them".into(),
+            Fx::PickHand => "cast a spell from their hand for nothing".into(),
+            Fx::Sunder => "separate their permanents into two piles".into(),
+            Fx::Bestow => "counters, a card and Treasures for three players".into(),
+            Fx::EachPicks { .. } => "each opponent chooses".into(),
+            Fx::Compare => "reveal the top cards".into(),
+            Fx::Destiny => "whoever it attacked loses the game".into(),
+            Fx::ExchangeLife => "exchange your life total with its toughness".into(),
+            Fx::PreventNext { n, .. } => format!("prevent the next {n} damage to it"),
+            Fx::Smog { n } => format!("a player discards {n} cards"),
+            Fx::Comeuppance => "that much damage to its source instead".into(),
+            Fx::CastOld => "cast an instant or sorcery card from your graveyard".into(),
+            Fx::Encode { .. } => "encode it on a creature".into(),
+            Fx::Decode { card } => format!("cast a copy of {card}"),
+            Fx::FireBy { .. } => "add red mana".into(),
+            Fx::Reflect { .. } => "become a copy of another creature".into(),
+            Fx::BlockingToken { .. } => "create a blocking token".into(),
+            Fx::LateCombat => "another combat after your second main phase".into(),
+            Fx::Shelve { .. } => "exile your other permanents for tokens".into(),
+            Fx::TopFree => "cast the top card of your library for nothing".into(),
+            Fx::Muzzle { .. } => "no spells this turn".into(),
+            Fx::EndTurn => "end the turn".into(),
+            Fx::Scar { kind, .. } => format!("a {} counter on a land", kind.0),
             // --- names2
             Fx::Lasts { .. } => "make it stronger or weaker for a while".into(),
             Fx::Cellar => "cast spells from your graveyard this turn".into(),
@@ -1376,6 +1409,11 @@ impl Game {
         match a {
             Action::Crew(id) => new("ability", self.idx(id).map(|i| self.bf[i].card), id, 0, format!("crew {}", self.idx(id).and_then(|i| self.crew_of_mech(&self.bf[i])).unwrap_or(0))),
             Action::Land(f) => new("land", self.from_card(p, f), 0, 0, String::new()),
+            // --- named3
+            Action::Cast(f, crate::game::SUMMON) => {
+                let c = self.from_card(p, f).unwrap();
+                new("cast", Some(c), 0, self.def(c).r.from_home.map_or(0, |k| k.mv()), "put onto the battlefield, not cast".into())
+            }
             Action::Cast(f, x) if x >= OMEN => {
                 let c = self.from_card(p, f).and_then(|c| self.def(c).omen).unwrap();
                 new("cast", Some(c), 0, self.spell_cost(p, c, f, x - OMEN).mv(), format!("X = {}", x - OMEN))

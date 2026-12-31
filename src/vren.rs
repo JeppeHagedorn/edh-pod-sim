@@ -307,7 +307,7 @@ impl Game {
     /// Can p cast this in another player's turn (in the end step at the latest)?
     pub(crate) fn casts_late(&self, p: u8, c: CardId) -> bool {
         let d = self.def(c);
-        !self.only_sorcery_timing(p) && (d.types & INSTANT != 0 || d.kw & FLASH != 0 || self.has(p, |r| r.flash_end)
+        !self.only_sorcery_timing(p) && (d.types & INSTANT != 0 || d.kw & FLASH != 0 || self.flashes_by(p, c) || self.has(p, |r| r.flash_end)
             || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))
     }
     /// A creature with flash that has nothing to do before its controller's next turn ("lurks" in the data): it waits in hand, for a fight or for the last end step.
@@ -501,11 +501,11 @@ impl Game {
     /// Ninjutsu: an ability, so nothing that counters or forbids spells stops it.
     pub(super) fn ninja_legal(&self, p: u8, f: From, card: CardId) -> bool {
         // --- staples (commander ninjutsu)
-        (matches!(f, From::Hand(_)) || self.any.leaders && matches!(f, From::Cmd | From::Partner) && self.def(card).r.home_ninja) && self.returnable(p).is_some() && self.can_pay(p, self.def(card).r.sneak.as_ref().unwrap(), None, 0)
+        (matches!(f, From::Hand(_)) || self.any.leaders && matches!(f, From::Cmd | From::Partner) && self.def(card).r.home_ninja) && self.returnable(p).is_some() && self.can_pay(p, &self.ninja_cost(p, card), None, 0)
     }
     pub(super) fn ninja(&mut self, p: u8, f: From) {
         let card = self.from_card(p, f).unwrap();
-        self.pay(p, self.def(card).r.sneak.as_ref().unwrap(), None, 0);
+        self.pay(p, &self.ninja_cost(p, card), None, 0);
         let Some(i) = self.choose_perm(p, "Return which unblocked attacker to hand?", Some(card), false, |g| g.unblocked_of(p), |g| g.returnable(p)) else { return };
         if self.over { return }
         let (q, at) = (self.bf[i].attacking, self.bf[i].at);

@@ -241,6 +241,8 @@ impl Game {
     /// What the additional cost of a spell needs (`set_apart`).
     pub(super) fn priced(&self, p: u8, card: CardId, from: From, x: i32) -> Option<Vec<(u32, bool)>> {
         let r = &self.def(card).r;
+        // --- named3
+        if let (Some(f), true) = (&r.sac_less, x > 0) { let of = self.many(p, f, 0); return (of.len() >= x as usize).then(|| of.into_iter().take(x as usize).map(|id| (id, false)).collect()) }
         match &r.price { Some(a) if !(r.or_kick && x == 1) => self.set_apart(p, a, &View { id: 0, ..self.view_from(card, p, from) }, 0), _ => Some(vec![]) }
     }
     /// What f says with these permanents set apart; false if there aren't enough.
@@ -271,7 +273,7 @@ impl Game {
     pub(crate) fn lent_mana(&self, i: usize) -> i32 {
         let p = self.bf[i].ctrl;
         self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.lend_mana.as_ref().map(|l| (m.id, l)))
-            .chain(self.pl[p as usize].emblems.iter().filter_map(|&k| self.def(k).r.lend_mana.as_ref().map(|l| (0, l))))
+            .chain(self.pl[p as usize].emblems.iter().filter_map(|&k| self.def(k).r.lend_mana.as_ref().map(|l| (0, l)))).chain(self.lenders(p))
             .filter(|(id, l)| l.1.only.is_none() && self.fits_at(&l.0, i, p, *id)).map(|(_, l)| l.1.n).max().unwrap_or(0)
     }
     /// Life that is paid for mana has to be there, for all of it together. (Damage from a land is taken for the same: nobody dies of his own land.)

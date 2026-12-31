@@ -21,7 +21,7 @@ fn load(names: &[&str]) -> &'static Db {
 
 #[test]
 fn a_partial_card_is_no_blank_and_keeps_the_words_of_what_is_missing() {
-    let names = ["Vectis Gloves", "Daze", "Iridescent Angel"];
+    let names = ["Vectis Gloves", "Abolish", "Iridescent Angel"];
     let db = load(&names);
     assert!(db.unmapped.is_empty());
     for n in names { let c = &db.cards[db.index[n] as usize]; assert!(!c.r.blank && c.r.note.is_empty() && !c.r.missing.is_empty(), "{n}: {}", c.r.note) }

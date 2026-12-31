@@ -159,6 +159,8 @@ impl Game {
                 && h.by.as_ref().is_none_or(|f| self.fits(f, src, p, id)) && h.cond.as_ref().is_none_or(|k| self.cond(k, &self.ruling_ctx(p, card, id)))
         });
         let Some((p, id, card, h)) = hit else { return false };
+        // --- named3
+        let it = if h.back { *src } else { it };
         match self.meanwhile.iter_mut().find(|e| e.src.id == id && std::ptr::eq(e.fx, &h.fx[..]) && e.it.id == it.id && e.that == q) {
             Some(e) => e.n += n,
             None => { let src = self.ruling_ctx(p, card, id).src; self.meanwhile.push(Meant { src, it, that: q, n, fx: &h.fx, keep: None }) }
@@ -297,6 +299,15 @@ impl Game {
             for d in &self.def(m.card).r.dues {
                 let who = match d.who.as_str() { "opps" => p != m.ctrl, "waiting" => p != self.active, _ => true };
                 if who && self.fits(&d.f, v, p, m.id) && d.cond.as_ref().is_none_or(|k| self.cond(k, &self.ctx(m.ctrl, self.view(i)))) { g += d.n }
+            }
+        }
+        // --- named3 (a rule for a while says so)
+        if self.any.lasting {
+            for (q, card, id, _) in self.rulings() {
+                for d in &self.def(card).r.dues {
+                    let who = match d.who.as_str() { "opps" => p != q, "waiting" => p != self.active, _ => true };
+                    if who && self.fits(&d.f, v, p, id) { g += d.n }
+                }
             }
         }
         g

@@ -41,6 +41,13 @@ pub struct Shape {
     pub only: bool,
     /// (noted by `refresh`) since when it is so
     pub at: Moment,
+    // --- named3
+    /// it lasts as long as a counter of this kind lies on it / the land has no types and abilities and makes {C}
+    pub scar: Option<Counted>,
+    pub waste: bool,
+    /// until this player's next turn / as long as this permanent is there
+    pub till: Option<u8>,
+    pub tie: Option<u32>,
 }
 /// A point in time: the number of the permanent that entered last, and a count of what was noted since.
 pub type Moment = (u32, u32);
@@ -101,6 +108,8 @@ impl Game {
             && (!k.akin || v.kw & CHANGELING != 0 && self.bf.iter().any(|m| m.ctrl == me && m.types & CREATURE != 0) || self.shares_kind(v, me))
             && (!k.imprinted || self.idx(me_id).is_some_and(|i| self.bf[i].hidden.is_some_and(|c| self.def(c).types & v.types & !BASIC != 0)))
             && (!k.unplayed || !self.named.more.playing)
+            // --- named3
+            && self.fits_third(k, v, me)
             && (!k.this_cast || v.id == 0 || self.idx(v.id).is_some_and(|i| self.bf[i].was_cast && self.bf[i].born == self.turn))
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             // --- sets
@@ -188,6 +197,8 @@ impl Game {
                     Some(i) => h.to.as_ref().is_some_and(|f| self.fits_at(f, i, p, id)),
                     None => match h.who.as_str() { "you" => q == p, "opps" => q != p, "players" => true, _ => false },
                 };
+                // --- named3
+                if (h.times == 0 || h.plus < 0 || h.half || h.most.is_some()) && self.raw_from(src, combat) { continue }
                 if !hits || h.by.as_ref().is_some_and(|f| !self.fits(f, src, p, id)) { continue }
                 if h.cond.as_ref().is_some_and(|k| !self.cond(k, &self.ruling_ctx(p, card, id))) { continue }
                 // --- events
@@ -544,14 +555,15 @@ impl Game {
                 // (a pilot's trial sees what it is for: a land in hand that would have to wait)
                 if self.depth > 0 && self.active == me && !self.is_human(me) && self.pl[me as usize].land_drops <= n { if let Some(f) = self.pick_land(me) { self.act(me, Action::Land(f)) } }
             }
-            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting } => {
+            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting, next } => {
+                let lasting = &(*lasting || *next);
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
                 let subs = if *every { !self.db.other_types } else { sub.split_whitespace().fold(0, |a, s| a | self.db.sub_bit(s)) };
                 let colors = colors.as_ref().map(|k| mask_of(k) & 31);
                 let pt = pt.as_ref().map(|p| [self.num(&p[0], c), self.num(&p[1], c)]);
                 for id in self.aim_perms(None, "Which # changes?", to, c) {
                     let Some(i) = self.idx(id) else { continue };
-                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, ..Default::default() };
+                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, till: next.then_some(me), ..Default::default() };
                     if !*lasting {
                         // (what a turn gives is no lasting value to the pilot)
                         self.bf[i].lend(kw.0, false);
@@ -583,11 +595,13 @@ impl Game {
                 say!(self, "    {} the flip", if won { "wins" } else { "loses" });
                 self.run(if won { win } else { lose }, c);
             }
-            Fx::Roll { sides, of } => {
+            Fx::Roll { sides, of, plus } => {
                 let n = 1 + self.rng.below(*sides as usize) as i32;
                 say!(self, "    rolls {n} (d{sides})");
                 c.n = n;
                 if self.any.leaders { self.rolled(me, n) }
+                // --- named3
+                let n = n + plus.as_ref().map_or(0, |k| self.num(k, c));
                 if let Some((_, fx)) = of.iter().rev().find(|x| x.0 <= n) { self.run(fx, c) }
             }
             Fx::Experience { n } => { let n = self.num(n, c); let n = self.swells(me, me, n); self.pl[me as usize].experience += n; if self.any.puts { self.puts_on(me, n) } }

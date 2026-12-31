@@ -21,7 +21,7 @@ impl Game {
         let card = self.pl[q as usize].hand[h];
         let d = self.def(card);
         if d.cost.x == 0 { return vec![] }
-        let Some((f, soft)) = d.r.spell.iter().find_map(|x| match x { Fx::Counter { f, unless, .. } => Some((f, unless.is_some())), _ => None }) else { return vec![] };
+        let Some((f, soft)) = d.r.spell.iter().find_map(|x| match x { Fx::Counter { f, unless, .. } => Some((f, unless.as_ref().is_some_and(|n| format!("{n:?}").contains('X')))), _ => None }) else { return vec![] };
         // ("with mana value X": Spell Blast)
         let mut g = self.probe();
         let src = self.card_view(card, q);
@@ -113,7 +113,8 @@ impl Game {
                 match op { 0 => a >= b, 1 => a <= b, 2 => a != b, 3 => a > b, _ => a < b }
             }
             Cond::SrcIs(f) => self.fits(f, &self.idx(c.src.id).map_or(c.src, |i| View { whence: c.src.whence.or(self.bf[i].cast_from), from_hand: c.src.from_hand, ..self.view(i) }), c.ctrl, c.src.id),
-            Cond::FromExile => c.src.whence == Some(Place::Exile),
+            Cond::FromExile => c.src.whence == Some(Place::Exile) || self.any.named && c.it.id == c.src.id && c.it.whence == Some(Place::Exile),
+            Cond::FromLibrary => c.src.whence == Some(Place::Library) || c.it.id == c.src.id && c.it.whence == Some(Place::Library),
             _ => unreachable!(),
         }
     }

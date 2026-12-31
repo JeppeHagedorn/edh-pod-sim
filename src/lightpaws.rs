@@ -146,6 +146,8 @@ impl Game {
             || l & CAGED != 0 && matches!(from, Some(Place::Graveyard | Place::Library)) || l & JAILED != 0 && !creature && matches!(from, Some(Place::Graveyard | Place::Exile))
             // --- vren
             || q.hushed != 0 && !creature
+            // --- named3
+            || self.any.named && self.one_more_no(p, card)
             // --- staples
             || self.any.staples && self.banned(p, card, from, x) || q.sealed)
     }
@@ -323,7 +325,7 @@ impl Game {
     /// Has this Aura flash, or does something give it flash?
     pub(crate) fn quick(&self, q: u8, c: CardId) -> bool {
         let d = self.def(c);
-        d.kw & FLASH != 0 || self.late_flash(q) || self.bf.iter().any(|m| m.ctrl == q && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, q), q, 0)))
+        d.kw & FLASH != 0 || self.flashes_by(q, c) || self.late_flash(q) || self.bf.iter().any(|m| m.ctrl == q && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, q), q, 0)))
     }
     /// Does what is on permanent i already stop what is happening to it?
     pub(super) fn is_safe(&self, i: usize) -> bool {

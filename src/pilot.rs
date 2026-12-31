@@ -202,7 +202,7 @@ impl Game {
     }
     /// The colours a mana ability gives p.
     pub fn makes(&self, p: u8, a: &ManaAb) -> u8 {
-        match a.c.as_str() { "any" => self.deck(p).colors, "opp" | "own" | "lands" | "among" | "devotion" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c if c.contains('H') => self.deck(p).colors, c => mask_of(c) }
+        match a.c.as_str() { "any" => self.deck(p).colors, "opp" | "own" | "lands" | "gates" | "among" | "devotion" => self.deck(p).colors, "fallen" => self.fallen_colors(p), c if c.contains('H') => self.deck(p).colors, c => mask_of(c) }
     }
     /// How much p's hand and commander gain from one more source of these colours.
     pub fn color_gain(&self, p: u8, mask: u8) -> f32 {
@@ -838,8 +838,8 @@ impl Game {
         if self.no_aim { return true }
         // --- staples
         if self.any.watches && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_blight > 0 && !self.bf.iter().any(|m| m.ctrl == by && m.types & CREATURE != 0) { return false }
-        if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).len() < self.def(self.bf[i].card).r.ward_sacs.max(1) as usize) { return false }
-        self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_MONO != 0 && self.bf[i].ctrl != by && src.is_some_and(|(k, _)| (k & 31).count_ones() == 1)) && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
+        if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && !self.unwarded(i) && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).len() < self.def(self.bf[i].card).r.ward_sacs.max(1) as usize) { return false }
+        self.bf[i].kw & SHROUD == 0 && !(self.bf[i].kw & HEXPROOF_MONO != 0 && self.bf[i].ctrl != by && src.is_some_and(|(k, _)| (k & 31).count_ones() == 1)) && !(self.bf[i].kw & HEXPROOF_ABILITIES != 0 && src.is_some() && !spell && self.bf[i].ctrl != by) && src.map_or(true, |(k, t)| !self.guarded(i, k, t) && (self.bf[i].ctrl == by || self.bf[i].tshun & k == 0)) && (self.bf[i].ctrl == by || (self.def(self.bf[i].card).r.ward_poison == 0 || self.pl[by as usize].poison + self.def(self.bf[i].card).r.ward_poison < 10) && (self.def(self.bf[i].card).r.ward_discard as usize <= self.pl[by as usize].hand.len() || self.unwarded(i)) && self.bf[i].kw & (if self.any.guile && self.pierces(by) { PROTECTION } else { HEXPROOF | PROTECTION }) == 0
             && self.ward_of(i).map_or(true, |w| self.can_pay(by, &w, None, 0) || self.ward_bends(i, by, &w))
             && (!self.any.birds || self.aim_tax_ok(i, by, spell)))
     }
@@ -1367,11 +1367,15 @@ impl Game {
             }
         }
         if q.gy_cards || !q.jump.is_empty() || !q.flashy.is_empty() || self.any.zones || self.any.named { from.extend((0..q.gy.len()).map(|i| (From::Gy(i), q.gy[i])).filter(|&(f, _)| self.from_card(p, f).is_some())) }
+        // --- named3
+        if self.any.named { out.extend([From::Cmd, From::Partner].map(|f| Action::Cast(f, crate::game::SUMMON)).into_iter().filter(|&a| self.legal(p, a))) }
         for (f, c) in from {
             let d = self.def(c);
             // --- sets (a land with an adventure: its other half is a spell)
             if d.types & LAND != 0 && d.half.is_none() || seen.contains(&c) { continue }
-            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p)
+            // --- named3 (the other half is an instant)
+            if instant && self.any.named && d.omen.is_some_and(|o| self.def(o).types & INSTANT != 0 && self.def(o).cost.x == 0) && self.legal(p, Action::Cast(f, OMEN + 1)) { seen.push(c); out.push(Action::Cast(f, OMEN + 1)) }
+            if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 && !d.r.flash_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(p, self.card_view(c, p)))) && d.half.is_none() && !q.flash && !self.late_flash(p) && !self.flashes_by(p, c)
                 && !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().map_or(false, |g| self.fits(g, &self.card_view(c, p), p, 0))) { continue }
             if let Some(h) = d.half.filter(|&h| !instant || self.def(h).types & INSTANT != 0) {
                 if self.legal(p, Action::Cast(f, HALF)) {
@@ -1385,7 +1389,7 @@ impl Game {
             if instant && d.half.is_some() && d.types & INSTANT == 0 && !(self.any.vren && (q.flash || self.late_flash(p) || self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash.as_ref().is_some_and(|g| self.fits(g, &self.card_view(c, p), p, 0))))) { continue }
             if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) && d.r.counter_or.is_none() && d.r.or_modes.is_empty() || d.copier && !(full && d.types & CREATURE != 0) { continue }
             // --- xyris and ivy (only in answer to an ability)
-            if d.r.quash { continue }
+            if d.r.quash && d.types & CREATURE == 0 { continue }
             seen.push(c);
             if !self.time_for(p, c, instant) { continue }
             let mut xs = vec![1];
@@ -1403,6 +1407,12 @@ impl Game {
                 if full { xs = (1..=xs.iter().copied().max().unwrap_or(0).min(MOST)).collect() }
                 xs.sort();
                 xs.dedup();
+            // --- named3 (what is worth next to nothing)
+            } else if let Some(f) = &d.r.sac_less {
+                let of = self.many(p, f, 0);
+                let n = of.len() as i32;
+                let k = of.iter().filter_map(|&x| self.idx(x)).filter(|&i| self.perm_value(i) + self.kin_loss(i) < 1.0).count() as i32;
+                xs = if full { (0..=n).collect() } else if k > 0 { vec![0, k] } else { vec![0] };
             } else if d.r.sac_x {
                 let n = self.givable(p).len() as i32;
                 xs = [0, 1, 2, 3, 4, 6, 9, 14, n].into_iter().filter(|&k| k <= n).collect();
@@ -1449,15 +1459,18 @@ impl Game {
             // --- staples
             if self.any.leaders { let a = Action::Cast(f, crate::game::OFFERED); if self.legal(p, a) { out.push(a) } }
             if d.r.mutate.is_some() { out.extend(self.mutate_options(p, c, full).into_iter().map(|t| Action::At(f, MUTATE, t)).filter(|&a| self.legal(p, a))) }
-            if d.omen.is_some() && !instant { out.extend((1..=if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
+            // --- named3 (an instant; and without X there is one way)
+            if let Some(o) = d.omen.filter(|_| !instant) { out.extend((1..=if self.any.named && self.def(o).cost.x == 0 { 1 } else if full { MOST } else { 8 }).map(|x| Action::Cast(f, OMEN + x)).filter(|&a| self.legal(p, a))) }
         }
         let mut best: Vec<(f32, u32)> = vec![];
         for (i, m) in self.bf.iter().enumerate() {
-            if m.ctrl != p { continue }
+            // --- named3 (what any player may activate)
+            if m.ctrl != p && !(self.any.named && !m.blank && self.def(m.card).r.act.iter().any(|a| a.anyone)) { continue }
             let d = self.def(m.card);
             // equal copies of a permanent with borrowed abilities: one of them will do
             if d.r.top_acts && self.bf[..i].iter().any(|o| o.ctrl == p && o.card == m.card && self.fresh(o) == self.fresh(m)) { continue }
             for (k, a) in self.acts(m).iter().enumerate() {
+                if m.ctrl != p && !a.anyone { continue }
                 let useful = match a.fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), Some(Fx::FromVoid) => full || !instant, Some(Fx::CopySpell { .. } | Fx::CopyTrigger | Fx::CopyUncast | Fx::Counter { .. }) => false,
                     // a token for one turn: rather at the last end step, so that it stays for this player's turn
                     Some(Fx::Mirror) => full || !self.end_step || self.opps(self.active).first() == Some(&p),
@@ -1853,6 +1866,8 @@ impl Game {
         if self.loan_waits(p, a) { return true }
         // --- staples (another combat: once the creatures have attacked)
         if self.any.arms && self.phase == Phase::Main1 && self.battles(a) { return true }
+        // --- named3 (Aggravated Assault with creatures that make Treasures: what two dozen combats don't win, more won't either)
+        if self.any.arms && self.fought_enough() && self.battles(a) { return true }
         if self.any.notes && self.law & ONE_SPELL != 0 && a.cast().is_some() && self.copy_first(p) { return true }
         let taken = matches!(a, Action::At(_, _, t) if self.seizes(p) && self.is_loan_target(p, t));
         a.cast().is_some_and(|(f, _)| self.from_card(p, f).is_some_and(|c| {
@@ -1869,6 +1884,8 @@ impl Game {
             self.extra_combat -= 1;
             self.combats(None);
         }
+        // --- named3 (one after the second main phase)
+        if self.any.named && from == Phase::Main2 && self.more.is_empty() { self.late_combat(); }
         while ok(self) && self.more.first() == Some(&Phase::Combat) {
             self.more.remove(0);
             self.phase = Phase::Combat;
@@ -2050,7 +2067,7 @@ impl Game {
         // (an Equipment to and fro between two creatures, each time a little better: enough is enough)
         let mut worn: Vec<u32> = vec![];
         for _ in 0..80 {
-            if self.over || !self.pl[p as usize].alive { return }
+            if self.over || !self.pl[p as usize].alive || self.named.third.ended { return }
             // --- vren
             if let Some(a) = self.silence_first(p) { self.act(p, a); continue }
             // --- staples

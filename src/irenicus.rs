@@ -46,6 +46,8 @@ impl Game {
     pub(super) fn crowd_limit(&self, q: u8) -> usize {
         if !self.any.limits { return usize::MAX }
         self.bf.iter().filter(|m| m.ctrl == q && !m.blank).map(|m| self.def(m.card).r.crawl).filter(|&n| n > 0).min().map_or(usize::MAX, |n| n as usize)
+            // --- named3
+            .min(if self.any.named && self.bf.iter().any(|m| m.ctrl == q && !m.blank && m.tapped && self.def(m.card).r.crawl_if.as_ref().is_some_and(|k| self.cond(k, &self.ctx(q, self.view(self.idx(m.id).unwrap()))))) { 1 } else { usize::MAX })
     }
     /// Only so many creatures attack a player with Crawlspace: those that have to first, then the biggest.
     pub(super) fn crowd_out(&self, mut a: Vec<(u32, u8)>) -> Vec<(u32, u8)> {

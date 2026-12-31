@@ -76,6 +76,7 @@ impl Game {
 
     // ---- what `refresh` does
     pub(super) fn refresh_names3(&mut self) {
+        self.refresh_named3();
         self.named.more.shunned = [0; 8];
         for k in 0..self.bf.len() {
             if self.bf[k].blank { continue }
@@ -184,6 +185,8 @@ impl Game {
         match e.by {
             GLIMPSED => Some(true),
             STASH => Some(self.active == p && e.owner != p && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.stashes)),
+            // --- named3
+            _ if self.may_betray(e).is_some() => self.may_betray(e),
             BURIED => Some(self.pl[e.owner as usize].gy.contains(&e.card)),
             _ => None,
         }
@@ -271,7 +274,7 @@ impl Game {
         for (_, card, q) in gone {
             // (both were hers: where Gisela lies now)
             let first = q as usize;
-            let up = |k: &CardId| self.def(*k).r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::Meld { .. })));
+            let up = |k: &CardId| self.def(*k).r.trig.iter().flat_map(|t| &t.fx).chain(self.def(*k).r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Meld { .. }));
             let l = &self.pl[first];
             if l.gy.iter().any(up) { self.to_gy(q, card) } else if l.hand.iter().any(up) { self.pl[q as usize].hand.push(card) } else if l.gone.iter().any(up) { self.pl[q as usize].gone.push(card) } else { self.to_bottom(q, vec![card]) }
         }

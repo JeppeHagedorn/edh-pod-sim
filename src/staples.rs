@@ -46,6 +46,8 @@ impl Game {
     pub(crate) fn banned(&self, p: u8, card: CardId, from: Option<Place>, x: i32) -> bool {
         let fits = |f: &Filter, q: u8| f.0.is_empty() || self.fits(f, &self.spell_view(card, p, x, false), q, 0);
         self.forbidden.iter().any(|&(q, f)| q != p && fits(f, q))
+            // --- named3
+            || self.any.named && self.capped(p, card, x)
             // --- named
             || from.is_some() && self.named.barred.iter().any(|&q| q != p)
             // --- names2 (a rule for a while; one that binds everybody)
@@ -101,7 +103,7 @@ impl Game {
                 if a.cond.as_ref().is_some_and(|c| !self.cond(c, &self.ctx(p, self.view(i)))) { continue }
                 k |= match a.c.as_str() {
                     "any" => self.deck(p).colors,
-                    "lands" => 0,
+                    "lands" | "gates" => 0,
                     "opp" => if orchards { self.opp_colors(p) } else { 0 },
                     "own" => self.hues_here(p),
                     "fallen" => self.fallen_colors(p),
@@ -471,7 +473,7 @@ impl Game {
         for m in self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.hot(m.card).rare & HUSHES != 0) {
             for (k, a) in self.def(m.card).r.act.iter().enumerate() {
                 if forbids(&a.fx) { acts.push(Action::Ability(m.id, k as u8, 0)) }
-                if matches!(a.fx.first(), Some(Fx::NextSure)) && !self.pl[p as usize].sure_next { sure = sure.or(Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(p, a))) }
+                if matches!(a.fx.first(), Some(Fx::NextSure { .. })) && !self.pl[p as usize].sure_next { sure = sure.or(Some(Action::Ability(m.id, k as u8, 0)).filter(|&a| self.legal(p, a))) }
             }
         }
         acts.retain(|&a| self.legal(p, a));
@@ -578,7 +580,9 @@ impl Game {
                 say!(self, "    the opponents of {} can't cast {}spells this turn", self.name(me), if f.0.is_empty() { "" } else { "noncreature " });
                 self.forbidden.push((me, f));
             }
-            Fx::NextSure => self.pl[me as usize].sure_next = true,
+            // --- named3
+            Fx::NextSure { spells: true } => self.named.third.sure |= 1 << (me & 7),
+            Fx::NextSure { .. } => self.pl[me as usize].sure_next = true,
             Fx::Etch { f } => {
                 let mut of: Vec<CardId> = self.pl[me as usize].hand.clone();
                 of.retain(|&k| self.fits(f, &self.card_view(k, me), me, 0));
@@ -856,7 +860,7 @@ impl Game {
         }
         // (riot: "they enter with your choice", once for each such permanent)
         let v = self.view(self.idx(id).unwrap());
-        let n = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && m.id != id && self.def(m.card).r.riot.as_ref().is_some_and(|f| self.fits(f, &v, p, m.id))).count();
+        let n = self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.riot.as_ref().is_some_and(|f| self.fits(f, &v, p, m.id))).count();
         for _ in 0..n {
             let go = |g: &mut Game, k: usize| if let Some(i) = g.idx(id) { if k == 0 { g.bf[i].counters += g.grown(i, 1) } else { g.bf[i].ckw |= HASTE } g.refresh() };
             let strike = self.active == p && self.phase == Phase::Main1 && self.attack_ahead() && v.kw & HASTE == 0;
@@ -919,10 +923,10 @@ impl Game {
                 // one more of what it made: a second one of the same colour, or any of those that it makes together
                 '=' => if each || *n > 1 && !*same && mask.count_ones() > 1 { adds[5] += 1 } else { *n += 1; *same |= mask.count_ones() > 1 },
                 // only if it makes the chosen colour; a land with others may also make one of those, and no more
-                'H' => {
-                    let k = a.chosen;
+                'H' | 'c' => {
+                    let k = if *c == 'c' { 32 } else { a.chosen };
                     if *mask & k == 0 { continue }
-                    if each { adds[k.trailing_zeros().min(4) as usize] += 1; continue }
+                    if each { adds[k.trailing_zeros().min(if *c == 'c' { 5 } else { 4 }) as usize] += 1; continue }
                     if *mask & !k != 0 {
                         if other.is_none() { *other = Some(Other { mask: *mask & !k, n: *n, each: false, energy: 0, due }) }
                         *mask = k;
@@ -939,7 +943,7 @@ impl Game {
     pub(crate) fn pours_at(&self, i: usize) -> i32 {
         let p = self.bf[i].ctrl;
         let colors = self.def(self.bf[i].card).r.mana.iter().fold(0, |k, a| k | self.makes(p, a));
-        self.bf.iter().filter(|a| a.ctrl == p && !a.blank && self.def(a.card).r.tap_more.as_ref().is_some_and(|(f, c)| self.fits_at(f, i, p, a.id) && (*c != 'H' || a.chosen & colors != 0))).count() as i32
+        self.bf.iter().filter(|a| a.ctrl == p && !a.blank && self.def(a.card).r.tap_more.as_ref().is_some_and(|(f, c)| self.fits_at(f, i, p, a.id) && (*c != 'H' || a.chosen & colors != 0) && (*c != 'c' || colors & 32 != 0))).count() as i32
             // --- events
             + if self.any.events { (self.bf.iter().filter(|a| a.ctrl == p && !a.blank).filter_map(|a| self.def(a.card).r.tap_times.as_ref().filter(|x| self.fits_at(&x.0, i, p, a.id))).fold(1, |k, x| (k * x.1).min(99)) - 1) * self.mana_alone(i) + self.bf.iter().filter(|a| !a.blank && self.def(a.card).r.tap_all.as_ref().is_some_and(|x| self.fits_at(&x.0, i, a.ctrl, a.id))).count() as i32 } else { 0 }
     }
@@ -981,6 +985,8 @@ impl Game {
             Fx::Parcel { f, n, .. } => (f.at(c.x).into_owned(), self.num(n, c)),
             _ => return false,
         };
+        // --- named3 (Ashiok; what somebody else's spell lets p search isn't meant)
+        if self.cant_search(p) && c.src.ctrl == p { return true }
         // (what a filter can't say: the cards that this search could find)
         let only: Option<Vec<CardId>> = match fx {
             Fx::PairUp => { let n = self.idx(c.it.id).map_or(c.it.p + c.it.t, |i| self.bf[i].p + self.bf[i].t); Some(self.pl[p as usize].library.iter().copied().filter(|&k| { let v = self.card_view(k, p); v.types & CREATURE != 0 && v.p + v.t == n }).collect()) }
@@ -990,7 +996,7 @@ impl Game {
         // (a basic of each kind that is found after the first: they share a land type)
         self.search_by(p, &f, only, n, matches!(fx, Fx::Search { alike: true, .. }), Some(c.src.card))
     }
-    pub(super) fn searched(&mut self, p: u8, f: &Filter, n: i32, about: Option<CardId>) -> bool { self.search_by(p, f, None, n, false, about) }
+    pub(super) fn searched(&mut self, p: u8, f: &Filter, n: i32, about: Option<CardId>) -> bool { self.cant_search(p) || self.search_by(p, f, None, n, false, about) }
     fn search_by(&mut self, p: u8, f: &Filter, only: Option<Vec<CardId>>, n: i32, alike: bool, about: Option<CardId>) -> bool {
         if n <= 0 || !self.pl[p as usize].alive { return false }
         let v = self.card_view(self.deck(p).commander, p);
@@ -1177,11 +1183,11 @@ pub struct Zoned {
 /// allows, or an older rule (flashback, `cast_top`...).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Way {
-    by: u32,
+    pub(super) by: u32,
     pub(super) rule: Option<&'static Permit>,
 }
 /// An effect allows it for this turn, at its usual cost.
-static OPEN: Permit = Permit { top: false, lands: false, f: None, life: false, exile: 0, land: false, sac: None, each: false, once: false, mine: false, tossed: false, cond: None, shut: false, only_lands: None };
+static OPEN: Permit = Permit { top: false, gone: false, lands: false, f: None, life: false, exile: 0, land: false, sac: None, each: false, once: false, mine: false, tossed: false, cond: None, shut: false, only_lands: None };
 static WIN: Fx = Fx::WinGame;
 /// So many cards have to stay in the library for whoever mills or lays cards aside without need.
 const RESERVE: usize = 15;
@@ -1222,6 +1228,8 @@ impl Game {
             if r.sac.as_ref().is_some_and(|f| self.many(p, f, m.id).is_empty()) { continue }
             out.push(Way { by: m.id, rule: Some(r) });
         }
+        // --- named3 (an emblem says so)
+        if !top && self.any.named { for &k in &q.emblems { for r in &self.def(k).r.permits { if r.f.as_ref().is_some_and(|g| self.fits(g, &v, p, 0)) { out.push(Way { by: 0, rule: Some(r) }) } } } }
         // what costs nothing special first, life last
         if out.len() > 1 { out.sort_by_key(|w| w.rule.map_or(2 * d.r.flashback.is_some() as i32, |r| r.each as i32 + 2 * r.once as i32 + 3 * r.land as i32 + 4 * (r.exile > 0) as i32 + 8 * r.life as i32)) }
         out
@@ -1268,6 +1276,9 @@ impl Game {
     pub(crate) fn land_way(&self, p: u8, card: CardId, f: From) -> Option<Way> {
         let top = f == From::Top;
         if top && self.old_top(p, card) { return Some(Way { by: 0, rule: None }) }
+        // --- named3
+        if !top && self.any.named && self.def(card).r.mayhem.is_some() && self.pl[p as usize].pitched.contains(&card) { return Some(Way { by: 0, rule: None }) }
+        if !top && self.any.named && self.lands_out(p) { return Some(Way { by: 0, rule: None }) }
         self.permits(p, top).filter(|(m, r)| r.lands && r.only_lands.as_ref().is_none_or(|g| self.fits(g, &self.card_view(card, p), p, m.id)) && !(r.each && m.zoned.spent & LAND != 0)).min_by_key(|x| x.1.each as u8 + 2 * x.1.once as u8).map(|(m, r)| Way { by: m.id, rule: Some(r) })
     }
     pub(super) fn land_used(&mut self, p: u8, f: From) {
@@ -2068,7 +2079,7 @@ impl Game {
             Fx::OnceMay { fx } => {
                 if self.idx(c.src.id).is_some_and(|i| self.bf[i].ticks > 0) { return }
                 let title = self.titled(me, || format!("{}? (Only once each turn.)", self.words(fx)));
-                if !self.choose_may(me, &title, about, |g| g.pl[q].library.len() > 10) { return }
+                if !self.choose_may(me, &title, about, |g| g.pl[q].library.len() > 10 || matches!(fx.first(), Some(Fx::TopFree))) { return }
                 if let Some(i) = self.idx(c.src.id) { self.bf[i].ticks = 1 }
                 self.run(fx, c);
             }
@@ -2282,9 +2293,12 @@ impl Game {
         let types = b.types.split_whitespace().filter_map(crate::db::type_bit).fold(0, |a, t| a | t);
         // (what that copy was besides is copied, too)
         m.shapes = o.shapes.iter().filter(|s| s.copied).cloned().collect();
-        if types != 0 || !b.sub.is_empty() || b.kw.0 != 0 || b.frail || b.noble || b.mech { m.shapes.push(blocks::Shape { noble: b.noble, only: b.mech, types, subs: b.sub.split_whitespace().fold(0, |k, x| k | self.db.sub_bit(x)), kw: b.kw.0, lasting: true, copied: true, frail: b.frail, ..Default::default() }) }
+        if types != 0 || !b.sub.is_empty() || b.kw.0 != 0 || b.frail || b.noble || b.mech || b.lone { m.shapes.push(blocks::Shape { noble: b.noble, only: b.mech || b.lone, types, subs: b.sub.split_whitespace().fold(0, |k, x| k | self.db.sub_bit(x)), kw: b.kw.0, lasting: true, copied: true, frail: b.frail, ..Default::default() }) }
         // --- names3
-        if !b.also.is_empty() { m.also = Some(self.db.index[&b.also]) }
+        // --- named3
+        let fades = b.vanish > 0 && d.text.contains("Vanishing");
+        if b.vanish > 0 && !fades { self.named.third.vanish = Some(("time", b.vanish)) }
+        if !b.also.is_empty() && !fades { m.also = Some(self.db.index[&b.also]) }
         m.types = d.types | m.shapes.iter().fold(0, |a, s| a | s.types);
         m.tapped |= d.r.tapped;
         say!(self, "    {} copies {}", self.def(was).name, d.name);
@@ -2315,7 +2329,7 @@ impl Game {
         let r = &self.def(card).r;
         if r.snatch.is_some() { return self.fits(r.snatch.as_ref().unwrap(), v, q, 0) || self.def(card).types & PERMANENT != 0 }
         if let Some(Fx::Counter { f, .. }) = r.spell.iter().find(|f| matches!(f, Fx::Counter { .. })) { return self.fits(f, v, q, 0) }
-        if r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(_) } | Fx::CopyForOthers)) { return self.copiers(q).contains(&a) }
+        if r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(_), .. } | Fx::CopyForOthers)) { return self.copiers(q).contains(&a) }
         self.lone_targets(q, card, x).is_none_or(|t| !t.is_empty())
     }
     /// Teferi's Protection, Silence and the like: too good to be cast only for a trigger.
@@ -2996,7 +3010,7 @@ impl Game {
             && !self.def(c).r.trig.iter().any(|t| matches!(t.on, Ev::EnterSelf | Ev::DieSelf | Ev::GraveSelf | Ev::CastSelf)))));
         // a Ninja in the command zone waits for the attack, and its mana with it, if somebody can't block an attacker
         if !instant && self.active == p && self.phase == Phase::Main1 {
-            let ninja = self.at_home(p).find(|x| self.def(x.1).r.home_ninja).and_then(|x| self.def(x.1).r.sneak.map(|k| (x.0, k)));
+            let ninja = self.at_home(p).find(|x| self.def(x.1).r.home_ninja).and_then(|x| self.def(x.1).r.sneak.map(|_| (x.0, self.ninja_cost(p, x.1))));
             if let Some((f, k)) = ninja.filter(|x| self.can_pay(p, &x.1, None, 0)) {
                 let o = self.opps(p);
                 let open = self.bf.iter().any(|m| m.ctrl == p && self.can_attack(m) && o.iter().any(|&q| self.may_attack(m, q) && !self.bf.iter().any(|b| b.ctrl == q && self.may_block(b, m))));

@@ -70,6 +70,8 @@ pub(crate) struct State {
     pub(super) called: Vec<u32>,
     // --- names3
     pub(super) more: names3::More,
+    // --- named3
+    pub(crate) third: named3::Third,
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;
@@ -103,6 +105,7 @@ impl Game {
     pub(super) fn named_turn(&mut self, p: u8) {
         self.names2_turn(p);
         self.names3_turn();
+        self.named3_turn();
         self.named.log.clear();
         self.named.furies.retain(|&q| q != p);
         for m in &mut self.bf { if m.quiet { (m.quiet, m.stilled) = (false, false) } (m.past, m.brisk, m.foiled) = (0, false, false) }
@@ -112,6 +115,7 @@ impl Game {
     /// A turn of p's ends: what was taken until the end of it goes back.
     pub(super) fn named_ends(&mut self, p: u8) {
         self.names2_ends(p);
+        self.named3_ends(p);
         let turn = self.turn;
         let (over, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.named.nabbed).into_iter().partition(|x| x.1 == p && x.2 < turn);
         self.named.nabbed = rest;
@@ -262,7 +266,7 @@ impl Game {
             if r.mana_too && r.lend_kept.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)) { of.extend(m.kept.iter().map(|k| k.0).filter(|&k| self.def(k).types & CREATURE != 0)) }
         }
         let plain = |a: &&ManaAb| !(a.sac || a.feed || a.exert || a.abil_only || a.taps_creature || a.per_charge || a.wears || a.wanes || a.minus || a.each) && a.filter.is_none() && a.burst.is_none() && a.count.is_none() && a.per.is_none() && a.cond.is_none() && a.among.is_none()
-            && a.toll == 0 && a.energy == 0 && a.charge == 0 && a.fee == 0 && a.life == 0 && a.mill == 0 && a.only.is_none() && !["opp", "own", "lands", "fallen", "devotion", "H"].contains(&a.c.as_str());
+            && a.toll == 0 && a.energy == 0 && a.charge == 0 && a.fee == 0 && a.life == 0 && a.mill == 0 && a.only.is_none() && !["opp", "own", "lands", "gates", "fallen", "devotion", "H"].contains(&a.c.as_str());
         of.into_iter().flat_map(|k| self.def(k).r.mana.iter()).filter(plain).max_by_key(|a| (a.n, a.c == "any", a.c.len()))
     }
 
@@ -830,10 +834,10 @@ impl Game {
                 self.shuffle_library(me);
             }
             Fx::Stiffen => if let Some(i) = self.idx(c.it.id) { self.bf[i].exerted = true },
-            Fx::Split { n, most } => {
+            Fx::Split { n, most, f } => {
                 let (n, most) = (self.num(n, c), self.num(most, c).max(1) as usize);
                 if n <= 0 { return }
-                let ok = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].types & (CREATURE | PLANESWALKER) != 0 && g.targetable(i, me)).collect::<Vec<_>>();
+                let ok = |g: &Game| (0..g.bf.len()).filter(|&i| g.bf[i].types & (CREATURE | PLANESWALKER) != 0 && g.targetable(i, me) && f.as_ref().is_none_or(|f| g.fits_at(f, i, me, c.src.id))).collect::<Vec<_>>();
                 let need = |g: &Game, i: usize| if g.bf[i].types & CREATURE != 0 { (g.bf[i].t - g.bf[i].dmg).max(1) } else { g.bf[i].charge.max(1) };
                 let hint = |g: &Game| -> Vec<u32> {
                     // (the best that die of it together)
@@ -983,11 +987,14 @@ impl Game {
         for (id, cost, act) in by {
             let Some(i) = self.idx(id) else { continue };
             let about = self.bf[i].card;
-            let way = act.map(|k| Action::Ability(id, k, 0));
+            // --- named3 (Gogo: X times)
+            let times = match act { Some(k) if self.bf[i].tapped || self.def(self.bf[i].card).r.act[k as usize].cost.x == 0 => 1, Some(k) => self.copies_paid(p, id, k), None => 1 };
+            if times == 0 { continue }
+            let way = act.map(|k| Action::Ability(id, k, if self.def(self.bf[i].card).r.act[k as usize].cost.x > 0 { times } else { 0 }));
             if cost.is_some_and(|k| !self.can_pay(p, &k, None, 0)) || way.is_some_and(|a| !self.legal(p, a)) { continue }
             let pay = |g: &mut Game| { if let Some(k) = cost { g.pay(p, &k, None, 0); } if let Some(a) = way { g.copying = true; g.act(p, a); g.copying = false } };
             let base = Game::again(c);
-            let go = |g: &mut Game| { let mut x = Game::again(&base); g.aims_anew(); g.run(&ab.fx, &mut x); g.settle() };
+            let go = |g: &mut Game| for _ in 0..times { let mut x = Game::again(&base); g.aims_anew(); g.run(&ab.fx, &mut x); g.settle(); if g.over { return } };
             if cost.is_some() || way.is_some() {
                 let title = self.titled(p, || format!("Copy the ability of {}?", self.def(v.card).name));
                 if self.ask_each(p, &title, Some(about), 2, |_, k| yes_no(k), |g, k| if k == 0 { pay(g); go(g) }) != 0 { continue }

@@ -95,9 +95,12 @@ impl Game {
     pub(super) fn choose_mark(&mut self, id: u32) {
         let Some(i) = self.idx(id) else { return };
         let (p, card) = (self.bf[i].ctrl, self.bf[i].card);
-        let of = self.opps(p);
+        let mut of = self.opps(p);
+        // --- named3 (one that is good for the player)
+        let haze = self.def(card).r.haze;
+        if haze { of.insert(0, p) }
         let weak = |g: &Game| { let c = g.ctx(p, g.card_view(card, p)); g.players(&Sel::WeakOpp, &c).first().copied() };
-        let q = self.choose_player(p, "Enchant which opponent?", Some(card), &of, weak);
+        let q = self.choose_player(p, if haze { "Enchant which player?" } else { "Enchant which opponent?" }, Some(card), &of, |g| if haze { Some(p) } else { weak(g) });
         if let (Some(q), Some(i)) = (q, self.idx(id)) { say!(self, "    chooses {}", self.name(q)); self.bf[i].mark = Some(q) }
     }
     /// A token enters where others come with it, or several kinds instead of one (`k`: so many times as many).
@@ -277,6 +280,8 @@ impl Game {
                 for q in all { if w[q as usize] > 0 { say!(self, "    {} draws {}", self.name(q), w[q as usize]); self.draw(q, w[q as usize]) } }
             }
             Fx::CopyOf { lore, of, n, pt, common, haste, attacking, until, twice, may } => {
+                // --- named3 (an Esper Terra that isn't legendary copies itself without end)
+                if *lore > 0 && self.saga_echo() { return }
                 let n = self.num(n, c);
                 let to = attacking.then_some(c.that);
                 let go = |g: &mut Game, id: u32| {
