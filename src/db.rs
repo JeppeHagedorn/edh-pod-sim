@@ -5819,6 +5819,8 @@ pub struct Card {
     pub colors: u8,
     pub legendary: bool,
     pub world: bool,
+    /// --- named5: it asks for cards that were milled
+    pub mills: bool,
     pub token: bool,
     pub p: i32,
     pub t: i32,
@@ -6415,10 +6417,10 @@ impl Any {
             // --- irenicus
             gifts: gifts(c),
             // --- kastral
-            birds: c.r.aim_tax.is_some() || c.r.far_tax > 0 || c.r.snatch.is_some() || c.r.moat || c.r.seal || c.r.outrider
+            birds: /* named5 */ c.r.min_three || c.r.aim_tax.is_some() || c.r.far_tax > 0 || c.r.snatch.is_some() || c.r.moat || c.r.seal || c.r.outrider
                 || c.r.spell.iter().chain(c.r.act.iter().flat_map(|a| &a.fx)).any(|f| matches!(f, Fx::Calm | Fx::Perch)),
             // --- vren
-            ring: every(&c.r).into_iter().any(|f| matches!(f, Fx::Tempt { .. })),
+            ring: every(&c.r).into_iter().any(|f| matches!(f, Fx::Tempt { .. })) || /* named5 */ c.r.trig.iter().any(|t| t.on == Ev::Tempted && t.cond.is_some()),
             vren: c.r.voids_own || c.r.devours || c.r.exile_theirs || c.r.hunts || c.r.void || c.r.strips || c.r.rods_theirs || c.r.opening || c.r.flash_end || c.r.disturb.is_some() || c.r.ninjutsu || c.r.ninjas.is_some() || c.r.number > 0 || c.r.delays > 0 || c.r.or_hand
                 || c.r.trig.iter().map(|t| &t.fx).chain(c.r.act.iter().map(|a| &a.fx)).any(|x| matches!(x.first(), Some(Fx::Strip { .. } | Fx::WakeArtifact | Fx::Silence))),
             // --- sephiroth
@@ -6426,9 +6428,9 @@ impl Any {
             // --- hermes
             mirror: matches!(c.r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::AllBecome])),
             // --- blocks
-            past: c.asks.0, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty() || c.r.emissary, grows: !c.r.growth.is_empty() || !c.r.mints.is_empty() || c.r.token_times > 1 || c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
+            past: c.asks.0, varies: c.asks.1 || /* named5 */ c.r.no_edict, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty() || c.r.emissary, grows: /* named5 */ c.r.first_twin || c.r.first_worn || !c.r.growth.is_empty() || !c.r.mints.is_empty() || c.r.token_times > 1 || c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
             bloom: c.blooms, golds: c.golden, kids: c.r.lend_kid.is_some(), wounds: c.r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WoundDraw))), nexus: c.r.nexus, others: c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
-            loans: c.r.sages || !c.r.lend.is_empty() || c.r.lend_kept.is_some() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
+            loans: /* named5 */ every(&c.r).into_iter().any(|f| matches!(f, Fx::Cocoon { .. })) || c.r.sages || !c.r.lend.is_empty() || c.r.lend_kept.is_some() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
             taps: c.r.trig.iter().any(|t| matches!(t.on, Ev::Tapped | Ev::AnyTapped | Ev::TapBy)), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
             // --- axonil
             burn: burns(c), modified: c.r.asks_modified,
@@ -6437,12 +6439,12 @@ impl Any {
             // --- moves
             moves: c.looks_back,
             // --- tally
-            tally: c.tallies,
+            tally: c.tallies || /* named5 */ c.r.first_act_less.is_some(),
             lends: c.r.lend_mana.is_some(),
             // --- events
             events: eventful(c), blows: c.r.trig.iter().any(|t| matches!(t.on, Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll)), states: c.r.trig.iter().any(|t| t.on == Ev::State),
             // --- named
-            named: named_by(c, &said), prized: c.r.equip.as_ref().is_some_and(|q| q.prize > 0.0), worlds: c.world, wakes: c.r.trig.iter().any(|t| t.on == Ev::Woke), puts: c.r.trig.iter().any(|t| t.on == Ev::Puts),
+            named: named_by(c, &said) || /* named5: an emblem */ c.token && c.r.untap_others.is_some(), prized: c.r.equip.as_ref().is_some_and(|q| q.prize > 0.0), worlds: c.world, wakes: c.r.trig.iter().any(|t| t.on == Ev::Woke), puts: c.r.trig.iter().any(|t| t.on == Ev::Puts),
             // --- lasting
             lasting: every(&c.r).into_iter().any(|f| matches!(f, Fx::Rule { .. } | Fx::Brand { .. } | Fx::Grant { .. } | Fx::Emblem { .. } | Fx::Prepare { .. } | Fx::CastCopy { .. } | Fx::CopyAs { .. } | /* --- names4 */ Fx::Nemesis | Fx::Slice { .. } | Fx::Mimic { .. } | Fx::CourtCopy { .. } | Fx::CastCopyX { .. } | Fx::Encode { .. })) || c.r.prepared,
             // --- permits
@@ -6523,6 +6525,7 @@ fn fifth(r: &Rules, words: &str) -> bool {
     let own = |f: &Fx| matches!(f, Fx::WalkIt | Fx::NextGuise | Fx::RollSome { .. } | Fx::RollOff | Fx::Suspect { .. } | Fx::Unspoken | Fx::HoldDown | Fx::NextFlash { .. } | Fx::NextConvoke | Fx::NextFree { .. } | Fx::TurnLess { .. } | Fx::Untouched | Fx::Plunderers | Fx::LetOne { .. } | Fx::Silver | Fx::SilverBack | Fx::Dust | Fx::GrowsByDamage | Fx::HitExiled
         | Fx::Mirrored { .. } | Fx::Relegate { .. } | Fx::Heading | Fx::Warcraft | Fx::Deadly | Fx::HasteSpell | Fx::Plume | Fx::LichCall | Fx::OnceAgain { .. } | Fx::Theorize | Fx::Wraith | Fx::Empower { .. } | Fx::Supernova);
     r.kept_play.is_some() || r.first_twin || r.first_worn || r.tolls || r.shushes.is_some() || r.annals || r.first_equip || !r.twobrids.is_empty() || r.bites.is_some() || r.loyal_self || r.trig.iter().any(|t| t.on == Ev::EnterSelf && matches!(t.cond, Some(Cond::FromGraveyard))) || words.contains("Freerunning") || r.offering || r.uncopied || r.trig.iter().any(|t| t.zone == Zone::Graveyard && t.on == Ev::AttackWith) || r.permits.iter().any(|k| k.forage) || r.besides.as_ref().is_some_and(|b| b.asleep) || every(r).into_iter().any(own) || r.casts_as.is_some() || r.one_kind || r.umbras || r.fixed_life || r.extra_die || r.floor_if.is_some() || r.enter_shape.is_some() || r.sac_in.is_some() || r.min_three || r.no_pay.is_some() || r.no_edict || r.loyal_plus != 0 || r.surveil_more > 0
+        || r.bares_hands || r.lend_mana.is_some() && says(words, "has_x") || r.act.iter().any(|a| a.fx.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(f), .. } if f.0.iter().any(|x| x.types & PERMANENT != 0))))
         || r.retraces || r.crew_to.is_some() || r.dice_counters > 0 || r.lend_mana_if.is_some() || r.first_act_less.is_some() || r.arbiter || r.keeps_off || r.no_solo || r.leads_grow || r.equips_less > 0 || r.mischief || r.voids_own || r.shares_less || r.stays_loyal || r.trig.iter().any(|t| matches!(t.on, Ev::Overspill | Ev::AnyMain))
         || ["Suspected", "Milled", "OppsStruck", "GrownTurn", "GoldPaid", "SnowPaid", "WokeTurn", "FirstTap", "UntapStep", "MarkedGy", "Hits"].iter().any(|w| says(words, w))
 }
@@ -6532,8 +6535,8 @@ fn says(words: &str, w: &str) -> bool { words.match_indices(w).any(|(i, _)| !wor
 /// Some rule of it is in src/events.rs.
 fn eventful(c: &Card) -> bool {
     let r = &c.r;
-    !r.arrivals.is_empty() || r.no_gain_opps || r.many.is_some() || !r.dues.is_empty() || r.tap_times.is_some() || r.tap_all.is_some() || r.trig.iter().any(|t| matches!(t.on, Ev::Stopped | Ev::Sunk | Ev::Activates | Ev::State | Ev::TapsForMana | Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll) || t.on == Ev::Discards && t.batch) || !r.falls.is_empty() || !r.instead.is_empty() || r.shuns.is_some() || r.damage.iter().any(|h| !h.fx.is_empty()) || r.growth.iter().any(|g| g.wide || g.by != "" || g.half || g.who != "") || r.mints.iter().any(|m| m.swap.is_some())
-        || r.modes > 0 && (r.stat.iter().any(|s| s.cond.is_some()) || r.twice.iter().any(|t| t.cond.is_some()) || r.growth.iter().any(|g| g.cond.is_some()) || r.damage.iter().any(|h| h.cond.is_some()))
+    /* named5 */ c.mills || r.first_act_less.is_some() || !r.arrivals.is_empty() || r.no_gain_opps || r.many.is_some() || !r.dues.is_empty() || r.tap_times.is_some() || r.tap_all.is_some() || r.trig.iter().any(|t| matches!(t.on, Ev::Stopped | Ev::Sunk | Ev::Activates | Ev::State | Ev::TapsForMana | Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll) || t.on == Ev::Discards && t.batch) || !r.falls.is_empty() || !r.instead.is_empty() || r.shuns.is_some() || r.damage.iter().any(|h| !h.fx.is_empty()) || r.growth.iter().any(|g| g.wide || g.by != "" || g.half || g.who != "") || r.mints.iter().any(|m| m.swap.is_some())
+        || r.modes > 0 && (/* named5 */ r.permits.iter().any(|k| k.cond.is_some()) || r.stat.iter().any(|s| s.cond.is_some()) || r.twice.iter().any(|t| t.cond.is_some()) || r.growth.iter().any(|g| g.cond.is_some()) || r.damage.iter().any(|h| h.cond.is_some()))
 }
 // --- staples
 /// Some rule of it is in src/staples.rs.
@@ -6541,7 +6544,7 @@ fn staples(c: &Card) -> bool {
     let r = &c.r;
     let own = |f: &Fx| matches!(f, Fx::Tax { .. } | Fx::Haven | Fx::Fade | Fx::Steady | Fx::HexYou | Fx::Forbid { .. } | Fx::NextSure { .. } | Fx::Etch { .. } | Fx::Siphon | Fx::OnTop | Fx::Chant | /* --- names4 */ Fx::Airbend | Fx::AirbendOne { .. } | Fx::Seal | Fx::StealCast);
     let counters = r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
-    c.odd || r.foils.is_some() || /* --- named3 */ r.one_nonartifact || r.land_cap || arms(c) || !r.bans.is_empty() || r.guard || r.banishes || r.no_free || r.no_free_all || r.pitch_in.is_some() || r.luck || r.taps_for.is_some() || r.lend_any_if.is_some() || soils(c)
+    c.odd || /* --- named5 */ r.arbiter || every(r).into_iter().any(|f| matches!(f, Fx::Unspoken)) || r.foils.is_some() || /* --- named3 */ r.one_nonartifact || r.land_cap || arms(c) || !r.bans.is_empty() || r.guard || r.banishes || r.no_free || r.no_free_all || r.pitch_in.is_some() || r.luck || r.taps_for.is_some() || r.lend_any_if.is_some() || soils(c)
         || r.trig.iter().any(|t| t.on == Ev::TapMana) || matches!(r.other, Some(Other { cond: Some(Cond::ACommander), .. })) || counters && r.spell.iter().any(|f| matches!(f, Fx::Owe { .. }))
         || every(r).into_iter().any(own)
 }
@@ -6576,7 +6579,7 @@ fn leaders(c: &Card) -> bool {
         || c.kw & DECAYED != 0 || c.token && r.trig.iter().any(|t| matches!(t.on, Ev::LostLife | Ev::ManaSpent)) || r.trig.iter().any(|t| matches!(t.on, Ev::Rolled | Ev::Tempted | Ev::ChapterDone | Ev::Bent) || t.fx.iter().any(copies) || matches!(t.cond, Some(Cond::LoneAttacker))) || r.act.iter().any(|a| a.sac_f.is_some()) && r.lend.iter().any(|l| l.act.iter().any(|a| a.to_string().contains("\"sac\":true")))
         || c.token && r.trig.iter().any(|t| t.on == Ev::Die) && c.types & PERMANENT == ENCHANTMENT || every(r).into_iter().any(own)
 }
-fn mills(c: &Card) -> bool { c.r.trig.iter().any(|t| matches!(t.on, Ev::Milled | Ev::Sunk)) || every(&c.r).into_iter().any(|f| matches!(f, Fx::Salvage { .. })) }
+fn mills(c: &Card) -> bool { c.r.trig.iter().any(|t| matches!(t.on, Ev::Milled | Ev::Sunk)) || every(&c.r).into_iter().any(|f| matches!(f, Fx::Salvage { .. })) || /* named5 */ c.mills }
 /// It gives lands a basic land type (Island and Forest had their rules before).
 fn soils(c: &Card) -> bool {
     /* --- named5 */ every(&c.r).into_iter().any(|f| matches!(f, Fx::Shape { sub, .. } if ["Plains", "Swamp", "Mountain"].contains(&sub.as_str()))) || c.r.reddens.is_some() || c.r.guildpact || c.r.stat.iter().any(|s| ["Plains", "Swamp", "Mountain"].contains(&s.sub.as_str()) || s.types.contains("land"))
@@ -7148,7 +7151,7 @@ impl Db {
         let raiser = effects(&r).into_iter().any(raises_beasts);
         let roams = r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::PassAround)));
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), kind: own_by_entry(&words), tallies: words.contains("Heir {") || words.contains("tallied: [(") || words.contains("ItMark(") || words.contains("SrcMark(") || r.thrift.is_some() || r.lend_mana.is_some(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, nags: matches!(&r.spell[..], [Fx::TargetPlayer { fx, .. }, rest @ ..] if matches!(&fx[..], [Fx::Move { from: Zones(Zones::HAND), to: Goal::Discard | Goal::Exile | Goal::Top | Goal::Third, every: false, .. }]) && rest.iter().all(|f| matches!(f, Fx::LoseLife { .. }))), draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), world: left.split(' ').any(|w| w == "World"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, face: false, sows, reaps, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), looks_back: words.contains("old: true") || words.contains("to: Kept") || r.price.as_ref().is_some_and(|a| a.behold.is_some()), others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, odd, raiser, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
+        self.cards.push(Card { name: name.to_string(), text: String::new(), kind: own_by_entry(&words), tallies: words.contains("Heir {") || words.contains("tallied: [(") || words.contains("ItMark(") || words.contains("SrcMark(") || r.thrift.is_some() || r.lend_mana.is_some(), mv: cost.mv(), cost, types, subs, colors, p, t, kw, trig_mask, sized, gy, engine, fetches, simple, nags: matches!(&r.spell[..], [Fx::TargetPlayer { fx, .. }, rest @ ..] if matches!(&fx[..], [Fx::Move { from: Zones(Zones::HAND), to: Goal::Discard | Goal::Exile | Goal::Top | Goal::Third, every: false, .. }]) && rest.iter().all(|f| matches!(f, Fx::LoseLife { .. }))), draws, once, hold, ambush, copier, plain, extra, back: None, snow: left.contains("Snow"), world: left.split(' ').any(|w| w == "World"), mills: says(&words, "Milled"), half: None, night: None, roams, omen: None, omen_of: None, loans: vec![], giver: None, face: false, sows, reaps, asks, asks_moved: words.contains("Moved(") || words.contains("Excess") || words.contains("moved: Some"), looks_back: words.contains("old: true") || words.contains("to: Kept") || r.price.as_ref().is_some_and(|a| a.behold.is_some()), others: if types & CREATURE == 0 { right.split(' ').map(String::from).collect() } else { vec![] }, blooms, golden, shielding, walls_off, odd, raiser, kinds: if types & CREATURE != 0 { right.split(' ').filter(|w| !w.is_empty()).map(String::from).collect() } else { vec![] },
                                legendary: left.contains("Legendary"), token, r });
     }
 }
