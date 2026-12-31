@@ -1295,6 +1295,10 @@ impl Game {
         self.once_used(w);
     }
     fn once_used(&mut self, w: Way) {
+        // --- named5 (a rule for this turn that is over with one card)
+        if let (0, Some(r)) = (w.by, w.rule.filter(|r| r.once)) {
+            for q in 0..self.pl.len() { if let Some(k) = self.pl[q].rules.iter().position(|x| self.def(x.card).r.permits.iter().any(|y| std::ptr::eq(y, r))) { self.pl[q].rules.remove(k); return } }
+        }
         let (Some(i), Some(r)) = (self.idx(w.by), w.rule.filter(|r| r.once)) else { return };
         if let Some(k) = self.def(self.bf[i].card).r.permits.iter().position(|x| std::ptr::eq(x, r)) { self.bf[i].zoned.done |= 1 << k }
     }

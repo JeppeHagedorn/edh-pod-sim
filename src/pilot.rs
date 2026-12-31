@@ -1516,7 +1516,7 @@ impl Game {
                 if self.any.feast && !full && self.wheel_waits(p, &a.fx) { continue }
                 let mut xs = vec![0];
                 if a.cost.x > 0 { xs = (0..=if full { MOST } else { 8 }).collect() }
-                if a.cost.ex { xs = (1..=q.energy.min(if full { 60 } else { 12 })).collect() }
+                if a.cost.ex { xs = (/* --- named5 */ !full as i32..=q.energy.min(if full { 60 } else { 12 })).collect() }
                 // --- vren
                 if let Some(f) = &a.sac_many { xs = (1..=(self.many(p, f, m.id).len() as i32).min(if full { MOST } else { 8 })).collect() }
                 if a.discard_x { xs = (1..=q.hand.len() as i32).collect() }

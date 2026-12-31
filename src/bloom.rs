@@ -449,11 +449,11 @@ impl Game {
                 self.pl[c.src.ctrl as usize].gone.push(card);
                 self.hoarded(c.src.ctrl);
             },
-            Fx::TopIs { f, fx } => {
+            Fx::TopIs { f, fx, other } => {
                 let Some(card) = self.pop_top(me) else { return };
                 self.pl[me as usize].library.push(card);
                 self.pl[me as usize].known_top = true;
-                if self.fits(f, &self.card_view(card, me), me, 0) { say!(self, "    reveals {}", self.def(card).name); self.run(fx, c) }
+                if self.fits(f, &self.card_view(card, me), me, 0) { say!(self, "    reveals {}", self.def(card).name); self.run(fx, c) } else { self.run(other, c) }
             }
             Fx::SureBeasts => self.pl[me as usize].sure_beasts = true,
             Fx::Give { fx } => {

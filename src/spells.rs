@@ -180,7 +180,7 @@ impl Game {
             let dash = x == 1 && d.r.other.as_ref().is_some_and(|k| k.dash);
             // --- named
             let blitz = x == 1 && d.r.other.as_ref().is_some_and(|k| k.blitz);
-            let haste = haste || blitz;
+            let haste = haste || blitz || /* --- named5 */ self.any.named && self.named.fifth.hasty.contains(&(p, card));
             self.casting = true;
             self.cast_now = self.token_copy.is_none();
             let id = self.enter(card, owner, p, x, false, haste || dash, None);

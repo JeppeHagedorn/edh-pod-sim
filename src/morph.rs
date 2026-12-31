@@ -533,6 +533,8 @@ impl Game {
     }
     pub(super) fn emit_attack_with(&mut self, att: &[(u32, u8)]) {
         let p = self.active;
+        // --- named5
+        if self.any.named { self.attack_from_below(att) }
         // --- blocks
         if self.any.eminent || self.any.loans || self.any.lasting { let of: Vec<View> = att.iter().filter_map(|a| self.idx(a.0)).map(|i| self.view(i)).collect(); self.emit_once(Ev::AttackWith, &of, p) }
         for i in 0..self.bf.len() {
@@ -552,6 +554,25 @@ impl Game {
                     if t.cond.as_ref().is_some_and(|c| !self.cond(c, &Ctx { it: v, that: p, n, x, ..self.ctx(ctrl, src) })) { continue }
                     for _ in 0..1 + self.again_by(Ev::AttackWith, &v, &src, ctrl) { self.queue.push(Pending { src, ctrl, idx: k as u8, it: v, that: p, n, x }) }
                     if t.once { self.bf[i].used |= 1 << sets::ability(&d.r.trig, k) }
+                }
+            }
+        }
+    }
+    /// ... and what waits for that in a graveyard (Persistent Marshstalker).
+    pub(super) fn attack_from_below(&mut self, att: &[(u32, u8)]) {
+        let p = self.active;
+        for q in 0..self.pl.len() as u8 {
+            if !self.pl[q as usize].gy_cards || !self.pl[q as usize].alive { continue }
+            for j in 0..self.pl[q as usize].gy.len() {
+                let c = self.pl[q as usize].gy[j];
+                if !self.hot(c).gy_trig { continue }
+                for (k, t) in self.def(c).r.trig.iter().enumerate() {
+                    if t.zone != Zone::Graveyard || t.on != Ev::AttackWith { continue }
+                    let src = self.card_view(c, q);
+                    let Some(v) = att.iter().filter_map(|a| self.idx(a.0)).map(|i| self.view(i)).find(|v| self.fits(&t.f, v, q, 0)) else { continue };
+                    let n = att.len() as i32;
+                    if t.cond.as_ref().is_some_and(|k| !self.cond(k, &Ctx { it: v, that: p, n, ..self.ctx(q, src) })) { continue }
+                    self.queue.push(Pending { src, ctrl: q, idx: k as u8, it: v, that: p, n, x: 0 });
                 }
             }
         }

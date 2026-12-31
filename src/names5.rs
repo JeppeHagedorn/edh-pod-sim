@@ -554,6 +554,8 @@ impl Game {
                 self.from_hand = false;
             }
             Fx::NoWalkers => c.used.extend(self.bf.iter().filter(|m| m.types & (PLANESWALKER | CREATURE) == PLANESWALKER).map(|m| m.id)),
+            Fx::HasteSpell => if let Some(s) = self.stack.last().filter(|s| s.ctrl == me) { let k = s.card; self.named.fifth.hasty.push((me, k)) },
+            Fx::NoCreatures => c.used.extend(self.bf.iter().filter(|m| m.types & CREATURE != 0).map(|m| m.id)),
             Fx::NotIt => c.used.push(c.it.id),
             Fx::ShuffleTheirs => { self.shuffle_library(c.that); let o = &mut self.pl[c.that as usize]; (o.known_top, o.topped, o.plan) = (false, false, None); say!(self, "    {} shuffles", self.name(c.that)) }
             Fx::Yield => {

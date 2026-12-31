@@ -2669,11 +2669,20 @@ impl Game {
             if let (Some(k), true) = (lend, mask == 0) { (mask, n) = (mask_of(k.encode_utf8(&mut [0; 4])), 1) }
             if island && filter.is_none() && n <= 1 { (mask, n) = (mask | 2, 1) }
             if forest && filter.is_none() && n <= 1 { (mask, n) = (mask | 16, 1) }
+            // --- named5 (Nexos: two colourless for some spells, or what it makes by itself)
+            let (gift_of, twain) = match gift_of { Some(a) if self.any.named && a.c == "C" && a.only.is_some() && a.n > n && mask & 31 != 0 && alt.is_none() && filter.is_none() && !sac => { alt = Some(Other { mask: 32, n: a.n, each: false, energy: 0, due: Due::default() }); (None, true) } _ => (gift_of, false) };
             if let Some(a) = gift_of.filter(|a| a.n > n || mask == 0 || sac || a.n == n && (due.charge < 0 || life > a.life) && a.c == "any") { 
                 // (its own abilities and what they cost are not used)
                 (mask, n, each, filter, gate, same, sac) = (if a.c == "any" { id_mask } else if /* --- named5 */ a.c == "own" { self.view(i).colors & 31 } else { mask_of(&a.c) }, a.n, a.each, None, None, a.same, a.sac);
                 (life, gift, toll, alt, wear, due, tied) = (a.life, a.gift, 0, None, 0, Due::of(a), a.only.is_some().then_some(a));
                 soft = if a.life == 0 && a.gift == 0 { mask } else { 0 };
+            // --- named5 (Tyvar Kell: a Llanowar Elves makes either)
+            } else if let Some(a) = gift_of.filter(|a| self.any.named && mask != 0 && a.n == 1 && a.life == 0 && a.gift == 0 && a.only.is_none() && !a.sac && !a.each && a.charge == 0 && filter.is_none()) {
+                let k = if a.c == "any" { id_mask } else { mask_of(&a.c) };
+                if k & !mask != 0 {
+                    soft |= k;
+                    if n <= 1 && life == 0 && !sac && due == Due::default() { mask |= k } else if alt.is_none() { alt = Some(Other { mask: k, n: 1, each: false, energy: 0, due: Due::default() }) }
+                }
             }
             // --- staples (what makes mana by itself may be tapped for something else's ability instead: that costs nothing of its own)
             if relic != 0 && mask != 0 && mask & relic == 0 && filter.is_none() && !sac {
@@ -2706,7 +2715,7 @@ impl Game {
                 alt = alt.filter(|w| !w.due.sac);
             }
             // (nothing but what its own abilities say costs life)
-            if life == 0 && gift == 0 { soft = 63 } else { soft |= mask & !d.r.mana.iter().fold(0, |k, a| k | if a.c == "any" { id_mask } else { mask_of(&a.c) }) & if gift_of.is_some() { 0 } else { 63 } }
+            if life == 0 && gift == 0 { soft = 63 } else { soft |= mask & !d.r.mana.iter().fold(0, |k, a| k | if a.c == "any" { id_mask } else { mask_of(&a.c) }) & if gift_of.is_some() || twain { 0 } else { 63 } }
             // --- staples (Mana Vault stays tapped; Forbidden Orchard makes a creature for somebody)
             if self.any.staples { sac |= d.odd && m.kw & CANT_UNTAP != 0 && !creature; keep |= d.trig_mask & 1 << Ev::TapMana as u32 != 0 }
             let mut adds = [0; 8];
@@ -7021,7 +7030,7 @@ impl Game {
             | Fx::EndTurn | Fx::Scar { .. } => self.apply_named3(fx, c),
             // --- named5
             Fx::Mirrored { .. } | Fx::Relegate { .. } | Fx::Clockspin | Fx::Distinct { .. } | Fx::Supernova | Fx::DoomPile { .. } | Fx::Martyr | Fx::Deadly | Fx::Versed { .. } | Fx::Heading | Fx::Warcraft | Fx::Resound | Fx::Plume | Fx::Interred
-            | Fx::Pilfer | Fx::LichCall | Fx::Encores { .. } | Fx::OnceAgain { .. } | Fx::Empower { .. } | Fx::Dominion | Fx::Expunge { .. } | Fx::Recite | Fx::Theorize | Fx::Fling { .. } | Fx::NotIt | Fx::NoWalkers | Fx::Cocoon { .. } | Fx::Yield | Fx::ShuffleTheirs | Fx::HandFree { .. } => self.apply_names5(fx, c),
+            | Fx::Pilfer | Fx::LichCall | Fx::Encores { .. } | Fx::OnceAgain { .. } | Fx::Empower { .. } | Fx::Dominion | Fx::Expunge { .. } | Fx::Recite | Fx::Theorize | Fx::Fling { .. } | Fx::NotIt | Fx::NoWalkers | Fx::NoCreatures | Fx::Cocoon { .. } | Fx::Yield | Fx::ShuffleTheirs | Fx::HasteSpell | Fx::HandFree { .. } => self.apply_names5(fx, c),
             Fx::WalkIt | Fx::NextGuise | Fx::OwnerDoes { .. } | Fx::BurstFrom { .. } | Fx::DoublePowerIt | Fx::AnyFree { .. } | Fx::RollSome { .. } | Fx::RollOff | Fx::Reins | Fx::Attire { .. } | Fx::Rehang { .. } | Fx::Streak { .. } | Fx::Portent { .. } | Fx::Unlore | Fx::Suspect { .. }
             | Fx::ManifestTop | Fx::AtRandom { .. } | Fx::Unspoken | Fx::HoldDown | Fx::NextFlash { .. } | Fx::NextConvoke | Fx::NextFree { .. } | Fx::TurnLess { .. } | Fx::RuleEnds | Fx::Untouched | Fx::Rehost { .. } | Fx::Scorch | Fx::FreeGrave { .. } | Fx::EachLand
             | Fx::Plunderers | Fx::FiveDragons | Fx::SwapLives { .. } | Fx::LetOne { .. } | Fx::Embers | Fx::Shakedown | Fx::AllLeaders | Fx::Silver | Fx::SilverBack
@@ -7121,6 +7130,8 @@ impl Game {
                 let x = if d.cost.x > 0 || d.r.kicker.is_some() || d.r.alt.is_some() || d.r.life_x || d.r.has_choice() || x == SNEAK { x } else { 0 };
                 if (self.law != 0 || self.any.vren || self.any.staples) && !self.may_cast_for(p, card, match f { From::Top => Some(Place::Library), From::Gy(_) => Some(Place::Graveyard), From::Exile(_) => Some(Place::Exile), From::Cmd | From::Partner => Some(Place::Command), From::Hand(_) => None }, if (0..=1000).contains(&x) { x } else { 0 }) { return false }
                 if d.r.life_x && self.pl[p as usize].life <= x { return false }
+                // --- named5
+                if d.r.no_zero && x <= 0 { return false }
                 // --- named (a mode that counters needs a spell)
                 if d.r.counter_modes > 0 && x >= d.r.counter_modes && self.stack.is_empty() { return false }
                 // --- staples
@@ -7288,7 +7299,8 @@ impl Game {
         // --- staples
         if (self.any.staples || self.any.named) && self.life_cost(p, a) > 0 && (self.named.no_loss || self.pays_no_life() || self.pl[p as usize].fixed.or(self.pl[p as usize].aegis).is_some()) { return false }
         self.pl[p as usize].life > self.life_cost(p, a) && self.pl[p as usize].hand.len() as i32 >= a.discard
-            && a.cond.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, v)))
+            && a.cond.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, v)) || /* --- named5 (for the X that is chosen) */ a.asks_x)
+            && (!a.asks_x || { let mut g = self.probe(); g.now = Some((x0, 0, v, p, v)); a.cond.as_ref().is_none_or(|k| g.cond(k, &Ctx { x: x0, ..g.ctx(p, v) })) })
             && a.sac_f.as_ref().map_or(true, |f| { let c = self.fodder_of(p, a, f, v.id); c.len() >= n(f) && (x_id == 0 || c.contains(&(x_id as u32))) } || a.sac_bounce && x as u32 == v.id && self.idx(v.id).is_some_and(|i| self.fits_at(&f.f, i, p, 0)))
             && a.tap_f.as_ref().map_or(true, |f| self.tappers(p, f, v.id).len() >= n(f))
             // --- names3
@@ -7726,7 +7738,7 @@ impl Game {
                 // --- blocks (paid for with the permanent itself, a Treasure with an ability from elsewhere: only what doesn't need it any more)
                 } else if ab.charge > 0 || ab.minus != 0 || ab.plus != 0 || ab.loyalty.is_some() || ab.bounce || ab.charge_x { return self.settle() }
                 let mut c = self.ctx(p, v);
-                c.x = if ab.cost.x > 0 || ab.cost.ex || ab.charge_x || ab.loyalty_x || ab.discard_x || ab.sac_many.is_some() { x } else { 0 };
+                c.x = if ab.cost.x > 0 || ab.cost.ex || ab.charge_x || ab.loyalty_x || ab.discard_x || ab.some_x || ab.sac_many.is_some() { x } else { 0 };
                 if let Some(n) = dice { c.x = 1 + n + self.court.golds }
                 if let (true, Some(i)) = (ab.charge_x, self.idx(id)) { self.bf[i].charge -= x }
                 if !self.pay_extra(p, ab, v, if (ab.sac_f.is_some() || ab.station) && !ab.cost.ex { x } else { 0 }, &mut c) { return self.settle() }

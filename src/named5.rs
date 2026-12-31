@@ -64,6 +64,8 @@ pub(crate) struct Fifth {
     pub(super) twinning: Option<(u8, Option<u32>)>,
     pub(super) twinning_now: bool,
     pub(super) created: u8,
+    /// creature spells that will have haste
+    pub(super) hasty: Vec<(u8, CardId)>,
     /// the spell with deathtouch and lifelink / spells that come back at the end step, and those that wait for it: whose, which
     pub(super) deadly: Option<CardId>,
     pub(super) plumes: Vec<(u8, CardId)>,
@@ -301,6 +303,7 @@ impl Game {
         }
         self.named.fifth.convoke &= !(1 << (p & 7));
         // (an earlier one of the same name was countered)
+        self.named.fifth.hasty.retain(|x| *x != (p, v.card));
         self.named.fifth.plumes.retain(|x| *x != (p, v.card));
         if !self.named.fifth.havens.is_empty() && v.types & CREATURE != 0 { self.lich_learns(v) }
     }

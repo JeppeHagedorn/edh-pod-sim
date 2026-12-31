@@ -2617,7 +2617,7 @@ pub enum Fx {
     /// the source goes from the graveyard into exile
     ExileSelfGy,
     /// looks at the top card of your library: `fx` if it matches
-    TopIs { f: Filter, fx: Vec<Fx> },
+    TopIs { f: Filter, fx: Vec<Fx>, /* --- named5: if it doesn't match */ #[serde(default)] other: Vec<Fx> },
     /// your creature spells can't be countered this turn
     SureBeasts,
     /// a gift for an opponent of your choice ("that player")
@@ -3413,11 +3413,15 @@ pub enum Fx {
     Yield,
     /// a matching card from your hand may be cast without paying its mana cost
     HandFree { f: Filter },
+    /// (as it is cast) that creature enters with haste
+    HasteSpell,
     /// "that player" shuffles
     ShuffleTheirs,
     /// "it" isn't a target of what follows ("any other target") / no planeswalker or battle is ("a creature or player")
     NotIt,
     NoWalkers,
+    /// ... no creature is ("a player or planeswalker")
+    NoCreatures,
     /// a token copy of "it" that is only a Food artifact, with this entry's ability besides
     Cocoon { name: String },
     /// (given by an Equipment to its creature) it comes off, deals n damage to any target and returns to hand
@@ -3911,6 +3915,9 @@ pub struct Act {
     /// it goes to the bottom of its owner's library
     #[serde(default)]
     pub sinks_self: bool,
+    /// a filter in its condition ("if") asks for {x}
+    #[serde(default)]
+    pub asks_x: bool,
     /// -1/-1 counters removed from it
     pub minus: i32,
     // --- alena
@@ -5768,8 +5775,9 @@ pub struct Rules {
     /// opponents play with their hands revealed / everybody plays with the top card revealed
     pub bares_hands: bool,
     pub bares_tops: bool,
-    /// it can't be copied
+    /// it can't be copied / X can't be 0
     pub uncopied: bool,
+    pub no_zero: bool,
     // --- late
     /// riot of its own (`riot`: of others)
     pub riots: bool,
@@ -6513,8 +6521,8 @@ fn named_by(c: &Card, words: &str) -> bool {
 /// Some rule of it is in src/named5.rs and has to be looked for.
 fn fifth(r: &Rules, words: &str) -> bool {
     let own = |f: &Fx| matches!(f, Fx::WalkIt | Fx::NextGuise | Fx::RollSome { .. } | Fx::RollOff | Fx::Suspect { .. } | Fx::Unspoken | Fx::HoldDown | Fx::NextFlash { .. } | Fx::NextConvoke | Fx::NextFree { .. } | Fx::TurnLess { .. } | Fx::Untouched | Fx::Plunderers | Fx::LetOne { .. } | Fx::Silver | Fx::SilverBack | Fx::Dust | Fx::GrowsByDamage | Fx::HitExiled
-        | Fx::Mirrored { .. } | Fx::Relegate { .. } | Fx::Heading | Fx::Warcraft | Fx::Deadly | Fx::Plume | Fx::LichCall | Fx::OnceAgain { .. } | Fx::Theorize | Fx::Wraith | Fx::Empower { .. } | Fx::Supernova);
-    r.kept_play.is_some() || r.first_twin || r.first_worn || r.tolls || r.shushes.is_some() || r.annals || r.first_equip || !r.twobrids.is_empty() || r.bites.is_some() || r.loyal_self || words.contains("Freerunning") || r.offering || r.uncopied || r.permits.iter().any(|k| k.forage) || r.besides.as_ref().is_some_and(|b| b.asleep) || every(r).into_iter().any(own) || r.casts_as.is_some() || r.one_kind || r.umbras || r.fixed_life || r.extra_die || r.floor_if.is_some() || r.enter_shape.is_some() || r.sac_in.is_some() || r.min_three || r.no_pay.is_some() || r.no_edict || r.loyal_plus != 0 || r.surveil_more > 0
+        | Fx::Mirrored { .. } | Fx::Relegate { .. } | Fx::Heading | Fx::Warcraft | Fx::Deadly | Fx::HasteSpell | Fx::Plume | Fx::LichCall | Fx::OnceAgain { .. } | Fx::Theorize | Fx::Wraith | Fx::Empower { .. } | Fx::Supernova);
+    r.kept_play.is_some() || r.first_twin || r.first_worn || r.tolls || r.shushes.is_some() || r.annals || r.first_equip || !r.twobrids.is_empty() || r.bites.is_some() || r.loyal_self || r.trig.iter().any(|t| t.on == Ev::EnterSelf && matches!(t.cond, Some(Cond::FromGraveyard))) || words.contains("Freerunning") || r.offering || r.uncopied || r.trig.iter().any(|t| t.zone == Zone::Graveyard && t.on == Ev::AttackWith) || r.permits.iter().any(|k| k.forage) || r.besides.as_ref().is_some_and(|b| b.asleep) || every(r).into_iter().any(own) || r.casts_as.is_some() || r.one_kind || r.umbras || r.fixed_life || r.extra_die || r.floor_if.is_some() || r.enter_shape.is_some() || r.sac_in.is_some() || r.min_three || r.no_pay.is_some() || r.no_edict || r.loyal_plus != 0 || r.surveil_more > 0
         || r.retraces || r.crew_to.is_some() || r.dice_counters > 0 || r.lend_mana_if.is_some() || r.first_act_less.is_some() || r.arbiter || r.keeps_off || r.no_solo || r.leads_grow || r.equips_less > 0 || r.mischief || r.voids_own || r.shares_less || r.stays_loyal || r.trig.iter().any(|t| matches!(t.on, Ev::Overspill | Ev::AnyMain))
         || ["Suspected", "Milled", "OppsStruck", "GrownTurn", "GoldPaid", "SnowPaid", "WokeTurn", "FirstTap", "UntapStep", "MarkedGy", "Hits"].iter().any(|w| says(words, w))
 }
@@ -7291,7 +7299,8 @@ fn inner(fx: &Fx) -> Vec<&Vec<Fx>> {
         Fx::HomeThen { then } => vec![then],
         Fx::Mark { fx, .. } | Fx::MayPitch { then: fx } => vec![fx],
         Fx::Later { fx, .. } | Fx::Times { fx, .. } | Fx::Watch { fx } => vec![fx],
-        Fx::Tempt { then: fx } | Fx::Tribute { fx, .. } | Fx::Offer { fx } | Fx::Refeed { fx, .. } | Fx::TopIs { fx, .. } | Fx::Give { fx } => vec![fx],
+        Fx::Tempt { then: fx } | Fx::Tribute { fx, .. } | Fx::Offer { fx } | Fx::Refeed { fx, .. } | Fx::Give { fx } => vec![fx],
+        Fx::TopIs { fx, other, .. } => vec![fx, other],
         Fx::Flip { win, lose } => vec![win, lose],
         Fx::Roll { of, .. } => of.iter().map(|x| &x.1).collect(),
         // --- sets

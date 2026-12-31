@@ -314,9 +314,9 @@ fn types_everywhere() {
     assert!(types(&t, e) & ARTIFACT != 0 && types(&t, o) & ARTIFACT == 0);
     let l = life(&t, 0);
     cast(&mut t, 0, "Elvish Mystic", 0);
-    assert_eq!((there(&t, 0, "Spawned Necron Warrior"), life(&t, 0)), (1, l - 1), "a creature spell is an artifact spell: {}", log(&t));
+    assert_eq!((there(&t, 0, "Necron Warrior 2/2"), life(&t, 0)), (1, l - 1), "a creature spell is an artifact spell: {}", log(&t));
     cast(&mut t, 0, "Ponder", 0);
-    assert_eq!(there(&t, 0, "Spawned Necron Warrior"), 1);
+    assert_eq!(there(&t, 0, "Necron Warrior 2/2"), 1);
     let v = t.0.card_view(id(&t, "Krenko, Mob Boss"), 0);
     assert!(v.types & ARTIFACT != 0 && t.0.card_view(id(&t, "Krenko, Mob Boss"), 1).types & ARTIFACT == 0);
     on(&mut t, 0, "Encroaching Mycosynth");
@@ -1296,8 +1296,10 @@ fn rogue_class() {
     let c = on(&mut t, 0, "Rogue Class");
     let e = on(&mut t, 0, "Llanowar Elves");
     on_top(&mut t, 1, "Krenko, Mob Boss");
-    attack(&mut t, 0, &[(e, 1)]);
-    assert_eq!(t.0.pl[0].exile.len(), 1, "{}", log(&t));
+    let m = on(&mut t, 0, "Elvish Mystic");
+    on_top(&mut t, 1, "Krenko, Mob Boss");
+    attack(&mut t, 0, &[(e, 1), (m, 1)]);
+    assert_eq!(t.0.pl[0].exile.len(), 2, "one for each: {}", log(&t));
     t.0.pl[0].pool = [9; 6];
     assert!(!t.0.legal(0, Action::Cast(From::Exile(0), 0)), "level 1");
     use_it(&mut t, c, 0);
@@ -1399,7 +1401,7 @@ fn glen_elendras_answer() {
     lands(&mut t, 1, "Island", 4);
     hold(&mut t, 1, "Glen Elendra's Answer");
     cast(&mut t, 0, "Blast-Furnace Hellkite", 0);
-    assert_eq!((there(&t, 0, "Blast-Furnace Hellkite"), there(&t, 1, "Faerie 1/1 blue and black")), (0, 1), "{}", log(&t));
+    assert_eq!((there(&t, 0, "Blast-Furnace Hellkite"), there(&t, 1, "Faerie 1/1 flying")), (0, 1), "{}", log(&t));
 }
 #[test]
 fn comet() {
@@ -1439,4 +1441,103 @@ fn lurker_drafna_trilobite() {
     use_it(&mut t, c, 0);
     assert_eq!((pt(&t, c), t.0.pl[0].tied.iter().map(|x| x.1).sum::<i32>()), ((1, 1), 2), "{}", log(&t));
     on(&mut t, 0, "Sunken Citadel");
+}
+#[test]
+fn what_forge_showed() {
+    // X counters come off, and as much goes off a creature
+    let mut t = start();
+    let r = on(&mut t, 0, "Retribution of the Ancients");
+    let e = on(&mut t, 0, "Llanowar Elves");
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    t.0.pl[0].pool = [9; 6];
+    assert!(!t.0.legal(0, Action::Ability(r, 0, 1)), "no counter");
+    let i = at(&t, e);
+    t.0.bf[i].counters = 3;
+    t.0.refresh();
+    assert!(t.0.legal(0, Action::Ability(r, 0, 3)) && !t.0.legal(0, Action::Ability(r, 0, 4)));
+    t.0.act(0, Action::Ability(r, 0, 3));
+    assert!(t.0.idx(k).is_none() && pt(&t, e) == (1, 1), "{}", log(&t));
+    // what costs as much as the energy that is paid, nothing for a token
+    let mut t = start();
+    let h = on(&mut t, 0, "HELIOS One");
+    let k = on(&mut t, 1, "Krenko, Mob Boss");
+    t.0.active = 0;
+    t.0.pl[0].energy = 5;
+    t.0.pl[0].pool = [9; 6];
+    assert!(t.0.legal(0, Action::Ability(h, 1, 4)) && !t.0.legal(0, Action::Ability(h, 1, 3)));
+    t.0.act(0, Action::Ability(h, 1, 4));
+    assert!(t.0.idx(k).is_none() && t.0.pl[0].energy == 1, "{}", log(&t));
+    // from the graveyard: a hand for three cards
+    let mut t = start();
+    person(&mut t, 0);
+    bury(&mut t, 0, "Phyrexian Dragon Engine");
+    hold(&mut t, 0, "Forest");
+    t.0.active = 0;
+    t.0.pl[0].pool = [9; 6];
+    let a = t.0.actions(0, false).into_iter().find(|a| matches!(a, Action::GyAbility(..))).unwrap();
+    t.0.act(0, a);
+    assert_eq!((there(&t, 0, "Phyrexian Dragon Engine"), hand(&t, 0)), (1, 3), "{}", log(&t));
+    let h = hand(&t, 0);
+    enters(&mut t, 0, "Phyrexian Dragon Engine");
+    assert_eq!(hand(&t, 0), h, "not from anywhere else");
+    // snow, a legend or a Saga
+    let mut t = start();
+    stock(&mut t, 0, &["Forest", "Krenko, Mob Boss", "Llanowar Elves"]);
+    cast(&mut t, 0, "Search for Glory", 0);
+    assert_eq!(in_hand(&t, 0, "Krenko, Mob Boss"), 1, "{}", log(&t));
+}
+#[test]
+fn what_a_reader_found() {
+    // damage by one's own sources is doubled, whoever is dealt it
+    let mut t = start();
+    on(&mut t, 0, "Llanowar Elves");
+    t.0.active = 0;
+    cast(&mut t, 0, "Insult", 0);
+    let v = t.0.card_view(id(&t, "Lightning Bolt"), 0);
+    let l = life(&t, 1);
+    t.0.dmg_player(1, 3, &v, false);
+    let w = t.0.card_view(id(&t, "Lightning Bolt"), 1);
+    let m = life(&t, 0);
+    t.0.dmg_player(0, 3, &w, false);
+    assert_eq!((life(&t, 1), life(&t, 0)), (l - 6, m - 3), "{}", log(&t));
+    // Elves with mana of their own make black mana as well
+    let mut t = start();
+    on(&mut t, 0, "Llanowar Elves");
+    on(&mut t, 0, "Llanowar Elves");
+    let two = crate::db::Cost::try_from("{B}{B}".to_string()).unwrap();
+    assert!(!t.0.can_pay(0, &two, None, 0));
+    on(&mut t, 0, "Tyvar Kell");
+    assert!(t.0.can_pay(0, &two, None, 0));
+    // from the graveyard, tapped and attacking
+    let mut t = start();
+    for _ in 0..7 { bury(&mut t, 0, "Forest") }
+    bury(&mut t, 0, "Persistent Marshstalker");
+    lands(&mut t, 0, "Swamp", 3);
+    let e = on(&mut t, 0, "Llanowar Elves");
+    attack(&mut t, 0, &[(e, 1)]);
+    assert_eq!(there(&t, 0, "Persistent Marshstalker"), 0, "no Rat: {}", log(&t));
+    let r = on(&mut t, 0, "Persistent Marshstalker");
+    attack(&mut t, 0, &[(r, 1)]);
+    assert_eq!(there(&t, 0, "Persistent Marshstalker"), 2, "{}", log(&t));
+    // one creature for each use of the Tomb
+    let mut t = start();
+    let b = on(&mut t, 0, "The Tomb of Aclazotz");
+    for n in ["Krenko, Mob Boss", "Llanowar Elves"] { bury(&mut t, 0, n) }
+    use_it(&mut t, b, 0);
+    t.0.pl[0].pool = [9; 6];
+    t.0.act(0, Action::Cast(From::Gy(0), 0));
+    let k = find(&t, 0, "Krenko, Mob Boss");
+    assert!(perm(&t, k).finality && !t.0.legal(0, Action::Cast(From::Gy(0), 0)), "{}", log(&t));
+    // Nexos: a Mountain is still red for a spell with X
+    let mut t = start();
+    on(&mut t, 0, "Nexos");
+    lands(&mut t, 0, "Mountain", 3);
+    let v = t.0.card_view(id(&t, "Explosion"), 0);
+    let cost = |s: &str| crate::db::Cost::try_from(s.to_string()).unwrap();
+    assert!(t.0.can_pay(0, &cost("{4}{R}"), Some(&v), 0) && !t.0.can_pay(0, &cost("{4}{R}{R}"), Some(&v), 0));
+    let v = t.0.card_view(id(&t, "Krenko, Mob Boss"), 0);
+    assert!(!t.0.can_pay(0, &cost("{3}{R}"), Some(&v), 0));
+    // X can't be 0
+    let mut t = start();
+    assert!(!can(&mut t, 0, "Mind Grind", 0) && can(&mut t, 0, "Mind Grind", 1));
 }
