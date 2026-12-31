@@ -315,11 +315,12 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 {"do": "suspend_card", "n": 4}, {"do": "time_travel", "n": 3}   a card from hand gets time counters; "ticking": what happens whenever a suspended card loses one
 "milled", "strewn", "vanilla", "with:Hero"                   (filters) milled this turn; put into a graveyard from elsewhere than the battlefield this turn; without abilities; and a Hero as well
 "paid:C", "paid:rock", "paid_all:BR", "dealt", "fallen"      (numbers) mana spent: colorless, from artifacts, of both colours; damage dealt to your opponents this turn; players who have lost
+"birthing" n: look at the top n cards, then a creature for one of them, of a mana value at most one greater; "at_foes" (a filter): attacks an opponent or a planeswalker of theirs; "track" to "discarded": wherever it went
 ```
 What a permanent is worth to the pilot while it stays (`value`) is worked out from what it does (`tools/forge_worth.py`): a guess, to be tried out for the cards a deck lives by.
-Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 88% of the nonbasic cards of the
-median deck work (61% before the building blocks of `src/blocks.rs`), 10 of its cards are left to map, and the commander is ready in 122 of the 183 (34
-before). With the commander ready and at most ten cards left there are 79 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 70% work.
+Measured on Forge's 183 Commander precons, whose cards are mostly new to the project: with the cards mapped already 89% of the nonbasic cards of the
+median deck work (61% before the building blocks of `src/blocks.rs`), 8 of its cards are left to map, and the commander is ready in 124 of the 183 (34
+before). With the commander ready and at most ten cards left there are 85 (9 before), and the complete ones among them are decks finished by hand. Of all cards in Forge 70% work.
 Another 1.3% of the printed cards work but for a line (71.0% whole); counted by how much they are played some 0.4% (an estimate, too), and that is not in the numbers here. Counted by how much they are played, about 91.6% of the cards in decks work (basic lands left out; an estimate: the number of decks comes from each card's EDHREC rank through 24 points where both are known). "Works" means everywhere
 here that the entry says what the card does and the engine does it, not that the pilot makes good use of it: it sees no use in milling opponents, for one (Maddening Cacophony).
 Newly converted cards were read against their printed text at random, about 45 at a time: each reading but the last found one to four wrong conversions
@@ -369,10 +370,10 @@ The cards come from the **library**, `data/library/`: every card of a checkout o
 
 | 33,855 cards of Forge (2026-12-27) | |
 |---|---|
-| made by hand (they always go first) | 2,866 |
-| converted whole | 20,622 |
-| converted but for a line or two: they play without it, and say so | 481 |
-| not yet: **blanks** | 9,886 |
+| made by hand (they always go first) | 3,167 |
+| converted whole | 20,635 |
+| converted but for a line or two: they play without it, and say so | 469 |
+| not yet: **blanks** | 9,584 |
 
 **But for a line.** A card that the converter refuses only for a line or two works without them: Vectis Gloves without their landwalk, Abolish at its full price only (`tools/forge_partial.py`, `data/library/parts.json`). It never counts as one that works whole. In the form, on the
 deck's page and at the table it is marked (✂), with the missing line in the card's own words; opened, the card has that line crossed out. It stays refused when what is missing is a price, a drawback or a restriction (it would be better than the card), when the card is played for that line, when another line needs
