@@ -1853,7 +1853,7 @@ impl Game {
         if self.loan_waits(p, a) { return true }
         // --- staples (another combat: once the creatures have attacked)
         if self.any.arms && self.phase == Phase::Main1 && self.battles(a) { return true }
-        // --- named3 (Aggravated Assault with creatures that make Treasures: what a dozen combats don't win, more won't either)
+        // --- named3 (Aggravated Assault with creatures that make Treasures: what two dozen combats don't win, more won't either)
         if self.any.arms && self.fought_enough() && self.battles(a) { return true }
         if self.any.notes && self.law & ONE_SPELL != 0 && a.cast().is_some() && self.copy_first(p) { return true }
         let taken = matches!(a, Action::At(_, _, t) if self.seizes(p) && self.is_loan_target(p, t));

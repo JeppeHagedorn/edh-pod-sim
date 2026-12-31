@@ -1265,6 +1265,7 @@
     Cast in most games in which they are seen, but for The Chain Veil and Emrakul (a quarter to a third), Thrumming Stone, Semblance Anvil and Thieving Skydiver's kicker (a sixth). What the cards win isn't measured; the values are guesses.
   Round 3, 188 names further down the list (`src/named3.rs`, a fourth child module; what it remembers is `Third`, `named.third`; entries in common.json, tests in `src/tests/named3.rs`, deck `named3.json`). 178 by hand, 6 worked already.
   Left: Emrakul, the Promised End and Mindslaver (a player who is controlled by another: every decision asks who `p` is), Spirit Water Revival and Aang, Swift Savior (waterbend: a cost that artifacts and creatures help to pay, a part for the converter's side).
+  Of the printed cards 65.3% work whole, 85.7% of the median precon, the commanders of 112 precons, 58 precons with a working commander and at most ten cards left. By play not counted again (87.9% before).
   - What is asked of a spell as it is countered now knows where it was cast from (`third.from`, set wherever `whence` is cleared): "wasn't cast from its owner's hand" (Wash Away). A new way to cast sets it, too.
   - `flick` is `flicker` with a counter more for what comes back (`plus`); until the end step the cards wait in `third.grown`, which outlives the turn.
   - `Shape::till` ends with a player's next turn, `Shape::tie` when a permanent leaves (Tishana's Tidebinder, through `quashed`: the ability is countered, then the creature is there).
@@ -1273,3 +1274,12 @@
   - Rules of a turn count for `dues` as well. Triggers of upkeep, main phase and end step that a permanent has besides or was given trigger in its own controller's turn only.
   - No choice of `Fx::Riposte` is tried out within a trial, and nothing is aimed at what sends damage back (two Phyrexian Vindicators never ended).
   - Mended: `lend_any` (Chromatic Lantern, Joiner Adept) did nothing for a land that makes mana by itself; `waiting` didn't see creature spells for a filter that names card types; riot counts the permanent's own "Spiders you control have riot".
+  - `Action::Cast(From::Cmd, SUMMON)` is no cast: a commander's own ability in the command zone (Derevi, `from_home`), at any time, no tax. `copiers` looks into the graveyard too, at tables with these cards.
+  - `needs` binds a person as well; what only the pilot should wait for is `wait` (Nowhere to Run, Doppelgang).
+  - A token that is mapped by hand must not stand in `src/tests/blocks.json` or the library as well: run `tools/forge_decks.py --test` and `tools/library.py` after adding one. `tools/library.py --images` drops the pictures of tokens that went over to common.json: put them back.
+  - No end: a Saga that makes Sagas (`saga_echo`), combats that pay for themselves (`fought_enough`: 24 a turn, 3 in a trial), Emet-Selch's spell isn't tried within a trial.
+  - Forge (178 cards, 666 scenes) found nine mistakes: an Omen without cost, keywords beside "Defender", a token that attacks untapped, Tishana's Tidebinder that nobody could cast, conditions that the card doesn't have. What is left is settled in known.json. A second reader of all 178 against their text
+    (some 85 played) found ten wrong ones (6%), each mended at the cause with a test at the end of `named3.rs`: Derevi's missing line, flashback of Increasing Vengeance, Overmaster for any spell, Memory Lapse on free spells, Teferi's Time Twist on planeswalkers, Mirri after she has left,
+    Tree of Redemption without gaining life, half an upkeep of Paradox Haze, and the two of `needs` above.
+  - Checked: the full tests; 2,660 games of the 31 decks in pods on the same seeds as at 95bc106, none different; 1,800 games of 340 random pods with some 46 of the new cards in each deck (four that never ended, all mended; the last 100 pods clean), 900 of the test deck, 300 of them from a seat with random answers.
+    Seldom cast by the pilot when seen: Wyll's Reversal, Xantcha, Increasing Vengeance, Yawgmoth's Will, Rakdos, World at War, Tasha's Hideous Laughter, Inspirit. What the cards win isn't measured; the values are guesses.

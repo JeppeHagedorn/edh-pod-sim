@@ -266,7 +266,7 @@ impl Game {
     /// A Saga makes a copy of an enchantment with lore counters on it: as many a turn as win any fight, a few in a trial.
     pub(super) fn saga_echo(&mut self) -> bool { self.named.third.echoes += 1; self.named.third.echoes > if self.depth > 0 { 3 } else { 20 } }
     /// So many combats this turn that the pilot pays for no more.
-    pub(crate) fn fought_enough(&self) -> bool { self.arms.combats >= if self.depth > 0 { 3 } else { 12 } }
+    pub(crate) fn fought_enough(&self) -> bool { self.arms.combats >= if self.depth > 0 { 3 } else { 24 } }
     /// Ethersworn Canonist: p has cast a spell that is no artifact.
     pub(super) fn one_more_no(&self, p: u8, card: CardId) -> bool {
         self.named.third.nonart[p as usize & 7] > 0 && self.def(card).types & ARTIFACT == 0 && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.one_nonartifact)
