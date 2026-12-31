@@ -5715,10 +5715,10 @@ fn named(c: &Card) -> bool {
     let words = format!("{r:?}");
     // --- names4
     let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell | Fx::Nemesis | Fx::Voyage { .. } | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::Poach { .. } | Fx::Handy | Fx::Blooded | Fx::Initiative | Fx::Venture { .. } | Fx::Slice { .. } | Fx::AfterCombat | Fx::Second);
-    if r.embalmed || r.trig.iter().any(|t| t.on == Ev::Razes) || words.contains("Unstruck") || words.contains("Dungeons(") || r.siege.is_some() || r.rams.is_some() || r.sages || r.ninjas.is_some() || r.keeps_tokens || r.loyal_fast || r.echoes_foes || r.tucks || !r.rooms.is_empty() || r.act.iter().any(|a| a.bends || a.unlike > 0) || r.price.as_ref().is_some_and(|a| a.behold.is_some()) || r.mana.iter().any(|a| a.pure)
+    if r.embalmed || words.contains("Unstruck") || words.contains("Dungeons(") || r.siege.is_some() || r.rams.is_some() || r.sages || r.ninjas.is_some() || r.keeps_tokens || r.loyal_fast || r.echoes_foes || r.tucks || !r.rooms.is_empty() || r.act.iter().any(|a| a.bends || a.unlike > 0) || r.price.as_ref().is_some_and(|a| a.behold.is_some()) || r.mana.iter().any(|a| a.pure)
         || r.trig.iter().any(|t| matches!(t.on, Ev::Ninja | Ev::Completed) || matches!(t.on, Ev::Enter | Ev::EnterSelf) && format!("{t:?}").contains("whence: Some"))
         // (one that copies permanent spells: `seers`)
-        || r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(f) } if f.0.iter().any(|x| x.not_types & (INSTANT | SORCERY) != 0))) || c.token && !r.damage.is_empty() { return true }
+        || r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(f) } if f.0.iter().any(|x| x.not_types & (INSTANT | SORCERY) != 0))) { return true }
     if r.no_gain_me || r.no_gain_marked || !r.pool_stays.is_empty() || r.pool_reddens || r.cheap_beasts > 0 || r.one_land || r.counter_toll || r.balances || r.stutters || r.lend_toxic.is_some() || r.lend_rebound || r.no_wake || r.kindles || words.contains("kindred: true") || r.offer.as_ref().is_some_and(|o| o.life) || r.leyline
         || r.mana.iter().any(|a| a.roots || a.c == "kept") || r.trig.iter().any(|t| t.on == Ev::Scried) || every(r).into_iter().any(four) { return true }
     let own = |f: &Fx| matches!(f, Fx::Rampage | Fx::ForCame { .. } | Fx::RaiseSunk { .. } | Fx::Quiet { .. } | Fx::LastTurn
@@ -6086,6 +6086,9 @@ impl Db {
         let mut nowhere = vec![true; db.cards.len()];
         // --- names4 (tokens and other faces; then what the cards of the decks name)
         let ours = |c: &Card| tokens.contains_key(&c.name);
+        // (the other face of a Siege: cast like any card, by nobody but whoever plays that Siege)
+        let backs: Vec<CardId> = db.cards.iter().filter_map(|c| c.r.siege.as_ref().and_then(|n| db.index.get(n).copied())).collect();
+        let turned = |c: &Card| db.index.get(&c.name).is_some_and(|k| backs.contains(k));
         let mut reached = vec![false; db.cards.len()];
         for k in 0..db.decks.len() {
             let mut any = Any::default();
@@ -6107,7 +6110,7 @@ impl Db {
             open.dedup();
             let mut done = open.clone();
             while let Some(c) = open.pop() {
-                for h in db.named(c) { if !done.contains(&h) { done.push(h); open.push(h); let x = &db.cards[h as usize]; let own = Any::of(x); if ours(x) && (leaders(x) || named(x) || own.events || own.blows || own.states || own.lasting || x.kinds.is_empty() && Any::of(&db.cards[c as usize]).lasting) { any |= own } else if ours(x) { any |= Any { staples: false, arms: false, ..own } } } }
+                for h in db.named(c) { if !done.contains(&h) { done.push(h); open.push(h); let x = &db.cards[h as usize]; let own = Any::of(x); if turned(x) || x.token && (leaders(x) || named(x) || own.events || own.blows || own.states || own.lasting || x.kinds.is_empty() && Any::of(&db.cards[c as usize]).lasting) { any |= own } } }
             }
             for c in done { reached[c as usize] = true }
             db.decks[k].any = any;
@@ -6118,10 +6121,12 @@ impl Db {
         // --- names4 (a token that only cards name which nobody here plays changes nothing for these decks: its rules count for those that do)
         let texts: std::cell::OnceCell<String> = Default::default();
         let foreign = |c: &Card| texts.get_or_init(|| map.cards.values().map(|v| v.to_string()).chain(tokens.values().map(|t| serde_json::Value::Object(t.0.r.clone()).to_string())).collect()).contains(&serde_json::Value::String(c.name.clone()).to_string());
-        for ((c, _), _) in db.cards.iter().zip(nowhere).zip(&reached).filter(|x| x.0.1 && x.0.0.types & PERMANENT != 0 && !(ours(x.0.0) && !*x.1 && Any::of(x.0.0) != Any::default() && foreign(x.0.0))) {
+        for ((c, _), there) in db.cards.iter().zip(nowhere).zip(&reached).filter(|x| x.0.1 && x.0.0.types & PERMANENT != 0) {
+            // (`wear` has always been on because of such tokens, and Skrelv's player counts on it)
+            if ours(c) && !*there && Any::of(c) != Any::default() && foreign(c) { db.any.wear |= Any::of(c).wear; continue }
             // --- staples (whoever makes such a token has the card with these rules in the deck: Fanatic of Rhonas)
             // --- names2 (what is behind the doors of a Room is that card's business)
-            if c.token && (leaders(c) || named(c)) { continue }
+            if turned(c) || c.token && (leaders(c) || named(c)) { continue }
             db.any |= Any { staples: false, arms: false, ..Any::of(c) }
         }
         let known: Vec<String> = map.cards.keys().chain(tokens.keys()).cloned().collect();
