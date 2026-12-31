@@ -251,6 +251,9 @@ pub struct PlayerSnap {
     pub pool: [i32; 6],
     /// the top card of the library, if everybody sees it, or its owner may look at it and is the one who watches
     pub top: Option<CardId>,
+    /// --- named5: the hand lies open (an opponent's Telepathy)
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub open: bool,
 }
 #[derive(Clone, Serialize)]
 pub struct Snap {
@@ -265,7 +268,7 @@ impl Game {
     pub fn snap(&self) -> Snap {
         Snap {
             turn: self.turn, active: self.active, monarch: self.monarch,
-            pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { quest: self.quest_of(p as u8), pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
+            pl: self.pl.iter().enumerate().map(|(p, q)| PlayerSnap { open: self.any.named && self.bf.iter().any(|m| m.ctrl != p as u8 && !m.blank && self.def(m.card).r.bares_hands), quest: self.quest_of(p as u8), pool: q.pool, top: self.top_seen(p as u8), life: q.life, alive: q.alive, hand: q.hand.clone(), lib: q.library.len(), gy: q.gy.clone(), cmd: q.cmd_zone, partner: q.partner_zone, energy: q.energy,
                 exile: q.exile.iter().filter(|e| e.until >= self.turn).map(|e| e.card).collect() }).collect(),
             // (a noted card is shown by its name: everybody knows it)
             bf: self.bf.iter().map(|m| (m.id, self.face(m.noted.unwrap_or(m.card)), m.ctrl, m.tapped as u8, m.p, m.t, m.attacking.map_or(-1, |q| q as i32), m.attached, m.counters, if m.number > 0 { m.number } else { m.charge },

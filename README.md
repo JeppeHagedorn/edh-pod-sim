@@ -248,7 +248,7 @@ python3 tools/forge_gaps.py --forge ../forge               # what is missing, by
 python3 tools/forge_decks.py --forge ../forge --out DIR    # the precons as decks to play (what is refused is a blank card)
 python3 tools/test_from_forge.py                           # tests (no checkout of Forge needed)
 ```
-Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src/names3.rs`, `src/named3.rs`, `src/names4.rs`, `src/dungeons.rs`, `src/battles.rs`), and the general parts of `src/late.rs`:
+Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src/names3.rs`, `src/named3.rs`, `src/names4.rs`, `src/dungeons.rs`, `src/battles.rs`, `src/named5.rs`, `src/names5.rs`), and the general parts of `src/late.rs`:
 ```json
 {"on": "woke", "do": [...]}                                  a permanent becomes untapped, whenever and by whatever; "foils": something of a player's (`that_is_you`) counters a spell
 "came#artifact you", "fellpower#creature you"                what entered, or the power of what died, together with what this triggered for (a trigger with "batch": true)
@@ -297,6 +297,12 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 "stung_you", "singular", "sunk", "unnamed:Tiamat"            (filters) dealt you combat damage this turn; no other permanent of its player has its name; put into that graveyard this turn; not of this name
 "siege": "Awakened Skyclave", "charges": 3, "marks": true    a battle: an opponent protects it, and once its counters are gone it is cast as this (src/battles.rs)
 {"do": "venture"}, {"do": "initiative"}, "if": "completed"   the next room of a dungeon ("rooms" of its entry), taking the initiative, having completed a dungeon (src/dungeons.rs)
+"kept_play": {"f": "creature Dinosaur", "own": true}        cards exiled with this permanent may be played from there ("lands", "any" mana, "if")
+{"do": "mirrored", "f": "creature nonlegendary"}             what enters next this turn is a copy of it; "first_twin": the first tokens of a turn may be copies of the bearer
+"offering": true (with "other")                              the other cost, less that of the artifact sacrificed for it; "asks_x": the player names X of an ability
+"tolls": true, "annals": true, "shushes": "{R/G}"            opponents tap all lands or none; instants and sorceries are kept with it; pay, and a spell can't be countered
+"twobrids": "BRG", "blight_x": true, "sinks_self": true      {2/B}{2/R}{2/G}; X -1/-1 counters as a cost; "put this on the bottom of its owner's library" as a cost
+"permits": [{"forage": true, "finality": true, ...}]         castable from the graveyard by foraging, and it enters with a finality counter
 "act": [{"cost": "{4}", "bends": true, ...}]                 waterbend: artifacts and creatures may be tapped for it; "unlike": 3: sacrifice three artifact tokens with different names
 "price": {"behold": "Elf"}, "ninjas": "{2}{U}{B}"            an Elf is exiled as a cost and kept; creature cards in hand have ninjutsu for this
 {"on": "scried"}, "surveiled", "foreseen" (either), "spread"    a player scries, surveils, proliferates (`amount`); "cycled" (`amount`: how many by that player this turn), "touched" (becomes a target), "explored", "swollen" (monstrous), "gone"

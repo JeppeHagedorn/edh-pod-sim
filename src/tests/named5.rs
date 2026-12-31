@@ -1541,3 +1541,14 @@ fn what_a_reader_found() {
     let mut t = start();
     assert!(!can(&mut t, 0, "Mind Grind", 0) && can(&mut t, 0, "Mind Grind", 1));
 }
+#[test]
+fn telepathy_shows_the_hands_of_the_others() {
+    let mut t = start();
+    person(&mut t, 0);
+    assert!(t.0.snap().pl.iter().all(|q| !q.open));
+    let x = on(&mut t, 0, "Telepathy");
+    assert_eq!(t.0.snap().pl.iter().map(|q| q.open).collect::<Vec<_>>(), [false, true, true, true]);
+    // somebody else's shows this player's hand to that one, not the others' to this one: but it lies open to all
+    stolen(&mut t, x, 1);
+    assert_eq!(t.0.snap().pl.iter().map(|q| q.open).collect::<Vec<_>>(), [true, false, true, true]);
+}

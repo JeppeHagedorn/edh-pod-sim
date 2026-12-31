@@ -171,6 +171,8 @@ impl Game {
     /// Somebody holds a card that copies any spell, a permanent spell, too (See Double).
     pub(super) fn seers(&self) -> bool {
         self.pl.iter().any(|q| q.hand.iter().any(|&k| self.def(k).copier && self.def(k).r.spell.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(f), .. } if f.0.iter().any(|x| x.not_types & (INSTANT | SORCERY) != 0)))))
+        // --- named5 (an ability that copies other spells than instants and sorceries: Drafna)
+            || self.bf.iter().any(|m| !m.blank && self.def(m.card).r.act.iter().any(|a| a.fx.iter().any(|f| matches!(f, Fx::CopySpell { f: Some(f), .. } if f.0.iter().any(|x| x.types & PERMANENT != 0)))))
     }
 
     // ---- triggers and tokens

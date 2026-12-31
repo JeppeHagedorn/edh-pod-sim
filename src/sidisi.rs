@@ -453,6 +453,8 @@ impl Game {
                 let go = |g: &mut Game, k: usize| if let Some(&q) = all.get(k) {
                     say!(g, "    target: {}", g.name(q));
                     if q != me { g.crime(me) }
+                    // --- named5
+                    if g.any.named && src.id != 0 { g.mischief(me) }
                     let mut c = Ctx { ctrl: me, src, it, that: q, x, n, used: vec![], counting: false };
                     g.run(fx, &mut c);
                 };

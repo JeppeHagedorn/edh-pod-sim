@@ -216,6 +216,8 @@ impl Game {
                 for q in self.by_turn(of) {
                     say!(self, "    target: {}", self.name(q));
                     if q != me { self.crime(me) }
+                    // --- named5
+                    if self.any.named && src.id != 0 { self.mischief(me) }
                     let mut c = Ctx { ctrl: me, src, it, that: q, x, n, used: vec![], counting: false };
                     self.run(fx, &mut c);
                     if self.over { return }

@@ -32,7 +32,7 @@ impl Game {
         out
     }
     /// The entries of q's emblems and rules.
-    pub(super) fn rulings_for(&self, q: u8) -> Vec<CardId> { if self.any.lasting || self.any.named { self.pl[q as usize].emblems.iter().copied().chain(self.pl[q as usize].rules.iter().map(|r| r.card)).collect() } else { vec![] } }
+    pub(crate) fn rulings_for(&self, q: u8) -> Vec<CardId> { if self.any.lasting || self.any.named { self.pl[q as usize].emblems.iter().copied().chain(self.pl[q as usize].rules.iter().map(|r| r.card)).collect() } else { vec![] } }
     /// Who asks for a rule of q's: the permanent that made it ("each other creature"), or the rule itself.
     pub(super) fn ruling_ctx(&self, q: u8, card: CardId, id: u32) -> Ctx {
         let v = match self.idx(id) { Some(i) if id != 0 => View { card, ..self.view(i) }, _ => View { id, ..self.plain_view(card, q) } };

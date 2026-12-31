@@ -5087,7 +5087,10 @@ impl Game {
             let Some(a) = self.last_use(q, doomed, kill, acts) else { return };
             say!(self, "  {} responds:", self.name(q));
             self.dying = doomed.to_vec();
+            // (what is resolving is still a spell, or an ability, afterwards)
+            let was = (self.by_spell, self.by_colors);
             self.act(q, a);
+            (self.by_spell, self.by_colors) = was;
             self.dying.clear();
         }
     }
@@ -5313,6 +5316,8 @@ impl Game {
         if self.any.seeks && self.searches_now(fx, c) { return }
         if self.any.aims || self.any.ivy {
             self.crimes(fx, me);
+            // --- named5
+            if self.any.named && c.src.id != 0 && matches!(fx, Fx::HitPlayer { .. } | Fx::DrainOne { .. }) && !self.opps(me).is_empty() { self.mischief(me) }
             if self.at_lone(fx, c) { return }
             if self.each_of_pile(fx, c) { return }
         }
@@ -5356,6 +5361,8 @@ impl Game {
                             say!(self, "    {n} damage to {}", self.name(q));
                             c.used.push(PLAYER | q as u32);
                             if q != me { self.crime(me) }
+                            // --- named5
+                            if self.any.named && c.src.id != 0 { self.mischief(me) }
                             self.dmg_player(q, n, &from, false)
                         }
                         Some(crate::pilot::Target::Perm(i)) => {
@@ -8156,7 +8163,9 @@ impl Game {
             let m = &self.bf[i];
             if m.ctrl == p || !m.tapped { continue }
             let q = m.ctrl;
-            let free = self.bf.iter().any(|k| k.ctrl == q && !k.blank && self.def(k.card).r.untap_others.as_ref().map_or(false, |f| self.fits(f, &self.view(i), q, k.id)));
+            let free = self.bf.iter().any(|k| k.ctrl == q && !k.blank && self.def(k.card).r.untap_others.as_ref().map_or(false, |f| self.fits(f, &self.view(i), q, k.id)))
+                // --- named5 (an emblem: Teferi, Who Slows the Sunset)
+                || self.any.named && self.rulings_for(q).iter().any(|&k| self.def(k).r.untap_others.as_ref().is_some_and(|f| self.fits(f, &self.view(i), q, 0)));
             if free { self.bf[i].wake() }
         }
         let v = self.card_view(self.deck(p).commander, p);

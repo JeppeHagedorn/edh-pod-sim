@@ -417,7 +417,7 @@ function mat(s, p) {
   const q = s.pl[p], was = G.prev?.pl[p].life ?? q.life, d = q.life - was, mine = s.bf.filter((m) => m[2] === p);
   const land = (m) => cards[m[1]][1] === "land" && !m[10];
   const c = mine.filter((m) => m[10]), o = mine.filter((m) => !m[10] && !land(m)), l = mine.filter(land);
-  const hide = G.me != null && p !== G.me && !G.done;
+  const hide = G.me != null && p !== G.me && !G.done && !q.open;
   return `<section class="mat${s.active === p ? " active" : ""}${q.alive ? "" : " dead"} ${Seat.mat(p)}${c.length + o.length > 12 ? " full" : ""}" style="${col(G.slug[p])}" data-p="${p}">
     <div class="who">${face(G.slug[p])}<div><b>${esc(G.label[p])}</b><span>${[!q.alive ? "out" : p === G.me ? "you" : s.monarch === p ? "monarch" : q.cmd && q.partner ? "commanders ready" : q.cmd || q.partner ? "commander ready" : "", ...(q.alive && q.quest ? q.quest.split(", ") : []).map((x) => x === "initiative" ? `<em class="quest" title="Has the initiative: ventures into the Undercity each upkeep, until a creature deals this player combat damage">initiative</em>` : `<em class="quest" title="The room of the dungeon this player is in">dungeon: ${esc(x)}</em>`)].filter(Boolean).join(" · ")}${q.energy && q.alive ? ` ⚡${q.energy}` : ""}${q.alive && q.pool.some((n) => n > 0) ? ` <em class="pool" title="Mana in the pool">${pool6(q.pool)}</em>` : ""}${q.top != null && q.alive ? ` <em class="top" data-card="${esc(cname(q.top))}">Top: ${esc(cname(q.top))}</em>` : ""}</span></div>
     <div class="zones"><button data-zone="hand"${hide ? " disabled" : ""}>Hand ${q.hand.length}</button><button data-zone="gy">Grave ${q.gy.length}</button></div>

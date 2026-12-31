@@ -572,7 +572,9 @@ impl Game {
                     let Some(v) = att.iter().filter_map(|a| self.idx(a.0)).map(|i| self.view(i)).find(|v| self.fits(&t.f, v, q, 0)) else { continue };
                     let n = att.len() as i32;
                     if t.cond.as_ref().is_some_and(|k| !self.cond(k, &Ctx { it: v, that: p, n, ..self.ctx(q, src) })) { continue }
-                    self.queue.push(Pending { src, ctrl: q, idx: k as u8, it: v, that: p, n, x: 0 });
+                    // (what comes back attacking attacks whom that one attacks)
+                    let to = att.iter().find(|a| a.0 == v.id).map_or(p, |a| a.1);
+                    self.queue.push(Pending { src, ctrl: q, idx: k as u8, it: v, that: to, n, x: 0 });
                 }
             }
         }

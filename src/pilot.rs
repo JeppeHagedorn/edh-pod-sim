@@ -666,7 +666,8 @@ impl Game {
         // --- borg
         // what is tapped now but untaps before anyone attacks
         let mut again: Vec<Perm> = vec![];
-        for (id, f) in self.bf.iter().filter(|m| m.ctrl == p && !m.blank).filter_map(|m| self.def(m.card).r.untap_others.as_ref().map(|f| (m.id, f))) {
+        let ruled = if self.any.named { self.rulings_for(p) } else { vec![] };
+        for (id, f) in self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| (m.id, m.card)).chain(ruled.into_iter().map(|k| (0, k))).filter_map(|(id, k)| self.def(k).r.untap_others.as_ref().map(|f| (id, f))) {
             for i in 0..self.bf.len() {
                 let m = &self.bf[i];
                 if m.ctrl != p || !m.tapped || m.stun > 0 || again.iter().any(|a| a.id == m.id) || !self.fits(f, &self.view(i), p, id) { continue }

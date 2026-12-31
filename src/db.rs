@@ -3457,7 +3457,7 @@ pub enum Fx {
     /// two target players exchange their life totals; then this token, as big as the difference
     SwapLives { name: String },
     /// like `let_play`, for cards that lie in a graveyard (this turn) or in exile, and only one of them (`until`)
-    LetOne { until: Span2, #[serde(default)] f: Filter },
+    LetOne { until: Span2, #[serde(default)] f: Filter, /** the cards went to a graveyard, not into exile */ #[serde(default)] grave: bool },
     /// remove a loyalty counter from each of any number of your permanents, and exile that many cards from the top of your library: they may be played this turn
     Embers,
     /// "that player" may have you draw a card; if so the source untaps and leaves combat
@@ -6455,7 +6455,7 @@ impl Any {
             seeks: c.r.agent || c.r.no_search || c.r.trig.iter().any(|t| t.on == Ev::Searched), pours: c.r.tap_more.is_some() || c.r.tap_times.is_some() || c.r.tap_all.is_some() || c.r.spell.iter().any(|f| matches!(f, Fx::Tide | Fx::Muck)),
             exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), watches: watches(c) || /* late */ c.r.riots || c.r.unleash, zones: zones(c), leaders: leaders(c), mills: mills(c), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
             // --- late
-            late: late(c), jots: ["WoundedBy", "CrewedSrc", "BlocksSrc", "BlocksIt", "BlockedBySrc", "Unblocked", "Unblocking"].iter().any(|x| said.contains(x)), tells: c.r.trig.iter().any(|t| tells(t.on)), buried: c.r.trig.iter().any(|t| t.zone == Zone::Graveyard && t.cond.is_some() && t.on != Ev::Upkeep && t.on != Ev::End),
+            late: late(c), jots: ["WoundedBy", "CrewedSrc", "BlocksSrc", "BlocksIt", "BlockedBySrc", "Unblocked", "Unblocking"].iter().any(|x| said.contains(x)), tells: c.r.mischief || c.r.trig.iter().any(|t| tells(t.on)), buried: c.r.trig.iter().any(|t| t.zone == Zone::Graveyard && t.cond.is_some() && t.on != Ev::Upkeep && t.on != Ev::End),
         }
     }
 }

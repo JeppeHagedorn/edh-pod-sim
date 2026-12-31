@@ -692,14 +692,14 @@ impl Game {
                 self.enter(t, me, me, 0, false, false, None);
                 self.token_pt = None;
             }
-            Fx::LetOne { until, f } => {
+            Fx::LetOne { until, f, grave } => {
                 self.named.fifth.packs = (self.named.fifth.packs & 4095) + 1 & 4095;
                 let pack = self.named.fifth.packs;
                 let last = match until { crate::db::Span2::Turn => self.turn, crate::db::Span2::Ever => u32::MAX, crate::db::Span2::NextTurn => self.my_next_end(me) };
                 for v in self.moved.clone() {
                     let (card, o) = (v.real, v.owner);
                     if card == NO_CARD || !self.fits(f, &self.plain_view(card, o), me, c.src.id) || self.def(card).types & LAND != 0 && self.def(card).back.is_none() && self.def(card).types & !(LAND | BASIC) == 0 { continue }
-                    if self.pl[o as usize].gy.contains(&card) {
+                    if *grave && self.pl[o as usize].gy.contains(&card) {
                         self.pl[me as usize].exile.push(Playable { card, until: self.turn, burn: 0, free: false, owner: o, any: false, by: MUGGED + pack });
                     } else if let Some(k) = self.pl[o as usize].gone.iter().rposition(|&x| x == card) {
                         self.pl[o as usize].gone.remove(k);
