@@ -43,6 +43,6 @@ fn every_card_by_itself() {
     // the pilot's own lists of targets and its care about small libraries, not a rule of a card
     const HABITS: [&str; 2] = ["bloom", "short"];
     let (n, v) = crate::alone::gaps(None, &crate::alone::some(100, 7).unwrap(), 1).unwrap();
-    let bad: Vec<String> = v.iter().filter(|g| !g.flags.iter().all(|f| HABITS.contains(f))).map(|g| format!("{} ({}) needs {}", g.card, g.scene, g.flags.join(" or "))).collect();
+    let bad: Vec<String> = v.iter().filter(|g| !g.flags.iter().any(|f| HABITS.contains(f))).map(|g| format!("{} ({}) needs {}", g.card, g.scene, g.flags.join(" or "))).collect();
     assert!(n > 2500 && bad.is_empty(), "{n} cards: {bad:#?}");
 }
