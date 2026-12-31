@@ -399,11 +399,22 @@ def fighter(t, e):
     return ["it fights"] if any('"fight_it"' in json_of(x.get("do")) and '"self": true' not in json_of(x.get("do")) and '"aim' not in json_of(x.get("do")) and not x["on"].endswith("_self") for x in e.get("trig", [])) else []
 
 
+def attacked(t, e):
+    """ "Attacks a player" (or you) isn't said of an attack on a planeswalker or a battle, "attacks you or a planeswalker you control" not of a battle. (`attack_player` counts only the first kind by itself.)"""
+    js = [json_of(x) for x in e.get("trig", []) + [y for l in e.get("lend", []) for y in l.get("trig", [])] if x["on"] in ("attack", "attack_self", "unblocked")]
+    s = re.sub(r"\([^)]*\)", "", t); out = []
+    for m in re.finditer(r"[Ww]henever [^.,]*?\battacks? (?:a player|you|one of your opponents|an opponent)\b([^.,]*)", s):
+        if not js: continue
+        want = "not at_battle" if "planeswalker" in m[1] and "battle" not in m[1] else "at_player" if "planeswalker" not in m[1] else ""
+        if not any(want in x for x in js): out.append(want)
+    return out
+
+
 def exact(name, raw, t, e, given, script=None):
     """`raw`: the text as it is; `t`: without reminders and with ~ for the name; `given`: the definitions of its tokens."""
     whole = {**e, "tokens": given}; own = str(e)
     out = {"mana cost": costs(raw, t, whole, script), "mana exactly": mana(raw.replace(name, "~"), e), "verb": verbs(t, whole), "sign of counters": counters(t, e), "rounding": rounding(t, e), "tapped": tapped(t, whole), "amount": amounts(raw, t, whole), "size": sizes(raw, t, whole),
            "whose turn": turns(t, e), "timing": timing(t, e), "keyword": keywords(t, whole, ()), "price": costs_other(t, e),
-           "whom": whom(t, whole), "event": events(t, whole), "choice": choices(t, e), "condition": conditions(t, whole), "zone": zones(t, whole), "word count": times(t, whole), "whose": owners(t, whole), "it": known(e), "fighter": fighter(t, e), "phrase": phrases(t, whole), "shape": bare(t, whole), "your turn": on_your_turn(t, whole), "duration": lasts(t, whole)}
+           "whom": whom(t, whole), "event": events(t, whole), "choice": choices(t, e), "condition": conditions(t, whole), "zone": zones(t, whole), "word count": times(t, whole), "whose": owners(t, whole), "it": known(e), "fighter": fighter(t, e), "attacked": attacked(t, e), "phrase": phrases(t, whole), "shape": bare(t, whole), "your turn": on_your_turn(t, whole), "duration": lasts(t, whole)}
     if script: out["target"] = aims(script, e)
     return {k: "; ".join(v) for k, v in out.items() if v}

@@ -40,6 +40,9 @@ impl Game {
     }
     /// `unpaid`: no mana was spent to cast it (`pay` says so if `Game::unpaid` was set before the first payment).
     pub(super) fn on_cast(&mut self, v: View, p: u8, x: i32, unpaid: bool) {
+        // --- names4
+        #[cfg(test)]
+        crate::tests::alone::note(self);
         // --- permits
         self.unpaid = unpaid;
         self.casts += 1;

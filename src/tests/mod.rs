@@ -205,4 +205,5 @@ mod names3;
 // --- names4
 mod names4;
 mod battles;
+pub(crate) mod alone;
 mod repaired;

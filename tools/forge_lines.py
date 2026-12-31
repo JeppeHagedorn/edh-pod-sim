@@ -764,9 +764,11 @@ class Lines:
         v, who, alone = p.take("ValidCard"), p.take("Attacked"), p.take("Alone")
         out = self.selfish("attack_self", "attack", v)
         c = []
+        # ("attacks a player" isn't said of an attack on a planeswalker or a battle, "a player or a planeswalker they control" not of a battle)
         if who in ("You", "You,Planeswalker.YouCtrl"): c.append("that_is_you")
         elif who in ("Player.Opponent", "Opponent", "Player.Opponent,Planeswalker.OppCtrl"): c.append("not that_is_you")
         elif who not in (None, "Player,Planeswalker", "Player,Planeswalker,Battle"): raise Refuse("trigger Attacks", f"Attacked$ {who}")
+        if who and "Battle" not in who: c.append("not at_battle" if "Planeswalker" in who else "at_player")
         if alone: c.append("attackers <= 1")
         for t in out:
             if c: t["if"] = " and ".join(([t["if"]] if "if" in t else []) + c)

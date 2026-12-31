@@ -47,7 +47,7 @@
 "Go for the Throat": {"needs": "#creature foe nonartifact >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "creature nonartifact"}]},
 "Gray Merchant of Asphodel": {"trig": [{"on": "enter_self", "do": [{"do": "drain", "n": "devotion_black"}]}]},
 "Lord of the Accursed": {"stat": [{"f": "Zombie creature you other", "p": 1, "t": 1}], "act": [{"cost": "{1}{B}", "tap": true, "do": [{"do": "pump", "kw": "menace", "to": "each Zombie creature"}]}]},
-"Marchesa's Decree": {"trig": [{"on": "enter_self", "do": [{"do": "monarch"}]}, {"on": "attack", "f": "creature opp", "if": "that_is_you", "do": [{"do": "lose_life", "n": 1, "who": "its_controller"}]}]},
+"Marchesa's Decree": {"trig": [{"on": "enter_self", "do": [{"do": "monarch"}]}, {"on": "attack", "f": "creature opp", "if": "that_is_you and not at_battle", "do": [{"do": "lose_life", "n": 1, "who": "its_controller"}]}]},
 "Mire Triton": {"trig": [{"on": "enter_self", "do": [{"do": "mill", "n": 2}, {"do": "life", "n": 2}]}]},
 "Moan of the Unhallowed": {"spell": [{"do": "token", "name": "Zombie 2/2", "n": 2}], "flashback": "{5}{B}{B}"},
 "Night's Whisper": {"spell": [{"do": "draw", "n": 2}, {"do": "lose_life", "n": 2, "who": "you"}]},
