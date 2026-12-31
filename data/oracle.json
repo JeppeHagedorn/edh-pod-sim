@@ -18296,5 +18296,329 @@
   "cost": "{2}{W}",
   "type": "Snow Sorcery",
   "text": "Search your library for a snow permanent card, a legendary card, or a Saga card, reveal it, put it into your hand, then shuffle. You gain 1 life for each {S} spent to cast this spell. ({S} is mana from a snow source.)"
+ },
+ "Mystic Reflection": {
+  "cost": "{1}{U}",
+  "type": "Instant",
+  "text": "Choose target nonlegendary creature. The next time one or more creatures or planeswalkers enter this turn, they enter as copies of the chosen creature.\nForetell {U} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)"
+ },
+ "Subtlety": {
+  "cost": "{2}{U}{U}",
+  "type": "Creature — Elemental Incarnation",
+  "power": "3",
+  "toughness": "3",
+  "text": "Flash\nFlying\nWhen this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library.\nEvoke—Exile a blue card from your hand."
+ },
+ "Wild Ricochet": {
+  "cost": "{2}{R}{R}",
+  "type": "Instant",
+  "text": "You may choose new targets for target instant or sorcery spell. Then copy that spell. You may choose new targets for the copy."
+ },
+ "Mirrormind Crown": {
+  "cost": "{4}",
+  "type": "Artifact — Equipment",
+  "text": "As long as this Equipment is attached to a creature, the first time you would create one or more tokens each turn, you may instead create that many tokens that are copies of equipped creature.\nEquip {2}"
+ },
+ "Blast-Furnace Hellkite": {
+  "cost": "{7}{R}{R}",
+  "type": "Creature — Dragon",
+  "power": "5",
+  "toughness": "5",
+  "text": "Artifact offering (You may cast this spell as though it had flash by sacrificing an artifact and paying the difference in mana costs between this and the sacrificed artifact. Mana cost includes color.)\nFlying, double strike\nCreatures attacking your opponents have double strike."
+ },
+ "Conspiracy Theorist": {
+  "cost": "{1}{R}",
+  "type": "Creature — Human Shaman",
+  "power": "2",
+  "toughness": "2",
+  "text": "Whenever this creature attacks, you may pay {1} and discard a card. If you do, draw a card.\nWhenever you discard one or more nonland cards, you may exile one of them from your graveyard. If you do, you may cast it this turn."
+ },
+ "Clockspinning": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Buyback {3} (You may pay an additional {3} as you cast this spell. If you do, put this card into your hand as it resolves.)\nChoose a counter on target permanent or suspended card. Remove that counter from that permanent or card or put another of those counters on it."
+ },
+ "Balor": {
+  "cost": "{3}{R}{R}",
+  "type": "Creature — Demon",
+  "power": "5",
+  "toughness": "5",
+  "text": "Flying\nWhenever this creature attacks or dies, choose one or more. Each mode must target a different player.\n• Target opponent draws three cards, then discards three cards at random.\n• Target opponent sacrifices a nontoken artifact of their choice.\n• This creature deals damage to target opponent equal to the number of cards in their hand."
+ },
+ "Sothera, the Supervoid": {
+  "cost": "{2}{B}{B}",
+  "type": "Legendary Enchantment",
+  "text": "Whenever a creature you control dies, each opponent chooses a creature they control and exiles it.\nAt the beginning of your end step, if a player controls no creatures, sacrifice Sothera, then put a creature card exiled with it onto the battlefield under your control with two additional +1/+1 counters on it."
+ },
+ "Ashling, Rekindled": {
+  "cost": "{1}{R}",
+  "type": "Legendary Creature — Elemental Sorcerer",
+  "power": "1",
+  "toughness": "3",
+  "text": "Whenever this creature enters or transforms into Ashling, Rekindled, you may discard a card. If you do, draw a card.\nAt the beginning of your first main phase, you may pay {U}. If you do, transform Ashling."
+ },
+ "Cloud's Limit Break": {
+  "cost": "{1}{W}",
+  "type": "Instant",
+  "text": "Tiered (Choose one additional cost.)\n• Cross-Slash — {0} — Destroy target tapped creature.\n• Blade Beam — {1} — Destroy any number of target tapped creatures with different controllers.\n• Omnislash — {3}{W} — Destroy all tapped creatures."
+ },
+ "Toralf, God of Fury": {
+  "cost": "{2}{R}{R}",
+  "type": "Legendary Creature — God",
+  "power": "5",
+  "toughness": "4",
+  "text": "Trample\nWhenever a creature or planeswalker an opponent controls is dealt excess noncombat damage, Toralf deals damage equal to the excess to any target other than that permanent."
+ },
+ "Kíli the Resourceful": {
+  "cost": "{1}{W}",
+  "type": "Legendary Creature — Dwarf Scout",
+  "power": "1",
+  "toughness": "2",
+  "text": "Storied (If you control three or more artifacts, legendaries, and/or Sagas, you have an enduring story for the rest of the game.)\nAs long as you have an enduring story, you may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.\nWhenever another Dwarf or Equipment you control enters, draw a card. This ability triggers only once each turn."
+ },
+ "Doomsday": {
+  "cost": "{B}{B}{B}",
+  "type": "Sorcery",
+  "text": "Search your library and graveyard for five cards and exile the rest. Put the chosen cards on top of your library in any order. You lose half your life, rounded up."
+ },
+ "Gideon's Sacrifice": {
+  "cost": "{W}",
+  "type": "Instant",
+  "text": "Choose a creature or planeswalker you control. All damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead (if it's still on the battlefield)."
+ },
+ "Shelob, Child of Ungoliant": {
+  "cost": "{4}{B}{G}",
+  "type": "Legendary Creature — Spider Demon",
+  "power": "8",
+  "toughness": "8",
+  "text": "Deathtouch, ward {2}\nOther Spiders you control have deathtouch and ward {2}.\nWhenever another creature dealt damage this turn by a Spider you controlled dies, create a token that's a copy of that creature, except it's a Food artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life,\" and it loses all other card types."
+ },
+ "Judith, Carnage Connoisseur": {
+  "cost": "{3}{B}{R}",
+  "type": "Legendary Creature — Human Shaman",
+  "power": "3",
+  "toughness": "4",
+  "text": "Whenever you cast an instant or sorcery spell, choose one —\n• That spell gains deathtouch and lifelink.\n• Create a 2/2 red Imp creature token with \"When this token dies, it deals 2 damage to each opponent.\""
+ },
+ "Teyo, Geometric Tactician": {
+  "cost": "{2}{W}",
+  "type": "Legendary Planeswalker — Teyo",
+  "text": "When Teyo enters, create a 0/4 white Wall creature token with defender and flying.\n+1: You and target opponent each draw a card.\n−2: Choose left or right. Until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent."
+ },
+ "Unsubstantiate": {
+  "cost": "{1}{U}",
+  "type": "Instant",
+  "text": "Return target spell or creature to its owner's hand."
+ },
+ "Telepathy": {
+  "cost": "{U}",
+  "type": "Enchantment",
+  "text": "Your opponents play with their hands revealed."
+ },
+ "Soul Immolation": {
+  "cost": "{3}{R}{R}",
+  "type": "Sorcery",
+  "text": "As an additional cost to cast this spell, blight X. X can't be greater than the greatest toughness among creatures you control. (Put X -1/-1 counters on a creature you control.)\nSoul Immolation deals X damage to each opponent and each creature they control."
+ },
+ "The Reaper, King No More": {
+  "cost": "{2/B}{2/R}{2/G}",
+  "type": "Legendary Artifact Creature — Scarecrow",
+  "power": "3",
+  "toughness": "3",
+  "text": "When The Reaper enters, put a -1/-1 counter on each of up to two target creatures.\nWhenever a creature an opponent controls with a -1/-1 counter on it dies, you may put that card onto the battlefield under your control. Do this only once each turn."
+ },
+ "Press the Enemy": {
+  "cost": "{2}{U}{U}",
+  "type": "Instant",
+  "text": "Return target spell or nonland permanent an opponent controls to its owner's hand. You may cast an instant or sorcery spell with equal or lesser mana value from your hand without paying its mana cost."
+ },
+ "Timestream Navigator": {
+  "cost": "{1}{U}",
+  "type": "Creature — Human Pirate Wizard",
+  "power": "1",
+  "toughness": "1",
+  "text": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{2}{U}{U}, {T}, Put this creature on the bottom of its owner's library: Take an extra turn after this one. Activate only if you have the city's blessing."
+ },
+ "War's Toll": {
+  "cost": "{3}{R}",
+  "type": "Enchantment",
+  "text": "Whenever an opponent taps a land for mana, tap all lands that player controls.\nIf a creature an opponent controls attacks, all creatures that opponent controls attack if able."
+ },
+ "Leyline of Resonance": {
+  "cost": "{2}{R}{R}",
+  "type": "Enchantment",
+  "text": "If this card is in your opening hand, you may begin the game with it on the battlefield.\nWhenever you cast an instant or sorcery spell that targets only a single creature you control, copy that spell. You may choose new targets for the copy."
+ },
+ "Najeela, the Blade-Blossom": {
+  "cost": "{2}{R}",
+  "type": "Legendary Creature — Human Warrior",
+  "power": "3",
+  "toughness": "2",
+  "text": "Whenever a Warrior attacks, you may have its controller create a 1/1 white Warrior creature token that's tapped and attacking.\n{W}{U}{B}{R}{G}: Untap all attacking creatures. They gain trample, lifelink, and haste until end of turn. After this phase, there is an additional combat phase. Activate only during combat."
+ },
+ "Lantern of Insight": {
+  "cost": "{1}",
+  "type": "Artifact",
+  "text": "Players play with the top card of their libraries revealed.\n{T}, Sacrifice this artifact: Target player shuffles."
+ },
+ "Feather, the Redeemed": {
+  "cost": "{R}{W}{W}",
+  "type": "Legendary Creature — Angel",
+  "power": "3",
+  "toughness": "4",
+  "text": "Flying\nWhenever you cast an instant or sorcery spell that targets a creature you control, exile that card instead of putting it into your graveyard as it resolves. If you do, return it to your hand at the beginning of the next end step."
+ },
+ "Titania, Voice of Gaea": {
+  "cost": "{1}{G}{G}",
+  "type": "Legendary Creature — Elemental",
+  "power": "3",
+  "toughness": "4",
+  "text": "Reach\nWhenever one or more land cards are put into your graveyard from anywhere, you gain 2 life.\nAt the beginning of your upkeep, if there are four or more land cards in your graveyard and you both own and control Titania, Voice of Gaea and a land named Argoth, Sanctum of Nature, exile them, then meld them into Titania, Gaea Incarnate."
+ },
+ "Argoth, Sanctum of Nature": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped unless you control a legendary green creature.\n{T}: Add {G}.\n{2}{G}{G}, {T}: Create a 2/2 green Bear creature token, then mill three cards. Activate only as a sorcery.\n(Melds with Titania, Voice of Gaea.)"
+ },
+ "Display of Power": {
+  "cost": "{1}{R}{R}",
+  "type": "Instant",
+  "text": "This spell can't be copied.\nCopy any number of target instant and/or sorcery spells. You may choose new targets for the copies."
+ },
+ "Intrepid Paleontologist": {
+  "cost": "{1}{G}",
+  "type": "Creature — Human Druid",
+  "power": "2",
+  "toughness": "2",
+  "text": "{T}: Add one mana of any color.\n{2}: Exile target card from a graveyard.\nYou may cast Dinosaur creature spells from among cards you own exiled with this creature. If you cast a spell this way, that creature enters with a finality counter on it. (If a creature with a finality counter on it would die, exile it instead.)"
+ },
+ "Brotherhood Headquarters": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast an Assassin spell or a spell that has freerunning, or to activate an ability of an Assassin source."
+ },
+ "Rogue Class": {
+  "cost": "{U}{B}",
+  "type": "Enchantment — Class",
+  "text": "(Gain the next level as a sorcery to add its ability.)\nWhenever a creature you control deals combat damage to a player, exile the top card of that player's library face down. You may look at it for as long as it remains exiled.\n{1}{U}{B}: Level 2\nCreatures you control have menace.\n{2}{U}{B}: Level 3\nYou may play cards exiled with this Class, and you may spend mana as though it were mana of any color to cast those spells."
+ },
+ "Urza, Lord Protector": {
+  "cost": "{1}{W}{U}",
+  "type": "Legendary Creature — Human Artificer",
+  "power": "2",
+  "toughness": "4",
+  "text": "Artifact, instant, and sorcery spells you cast cost {1} less to cast.\n{7}: If you both own and control Urza, Lord Protector and an artifact named The Mightstone and Weakstone, exile them, then meld them into Urza, Planeswalker. Activate only as a sorcery."
+ },
+ "Vexing Shusher": {
+  "cost": "{R/G}{R/G}",
+  "type": "Creature — Goblin Shaman",
+  "power": "2",
+  "toughness": "2",
+  "text": "This spell can't be countered.\n{R/G}: Target spell can't be countered."
+ },
+ "Esix, Fractal Bloom": {
+  "cost": "{4}{G}{U}",
+  "type": "Legendary Creature — Fractal",
+  "power": "4",
+  "toughness": "4",
+  "text": "Flying\nThe first time you would create one or more tokens during each of your turns, you may instead choose a creature other than Esix and create that many tokens that are copies of that creature."
+ },
+ "Havengul Lich": {
+  "cost": "{3}{U}{B}",
+  "type": "Creature — Zombie Wizard",
+  "power": "4",
+  "toughness": "4",
+  "text": "{1}: You may cast target creature card in a graveyard this turn. When you cast it this turn, this creature gains all activated abilities of that card until end of turn."
+ },
+ "The Rise of Sozin": {
+  "cost": "{4}{B}{B}",
+  "type": "Enchantment — Saga",
+  "text": "(As this Saga enters and after your draw step, add a lore counter.)\nI — Destroy all creatures.\nII — Choose a card name. Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them. Then that player shuffles.\nIII — Exile this Saga, then return it to the battlefield transformed under your control."
+ },
+ "River Song's Diary": {
+  "cost": "{3}",
+  "type": "Artifact — Book",
+  "text": "Imprint — Whenever a player casts an instant or sorcery spell from their hand, exile it instead of putting it into a graveyard as it resolves.\nAt the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. You may cast it without paying its mana cost."
+ },
+ "Sunken Citadel": {
+  "cost": "",
+  "type": "Land — Cave",
+  "text": "This land enters tapped. As it enters, choose a color.\n{T}: Add one mana of the chosen color.\n{T}: Add two mana of the chosen color. Spend this mana only to activate abilities of land sources."
+ },
+ "Dawnhand Dissident": {
+  "cost": "{B}",
+  "type": "Creature — Elf Warlock",
+  "power": "1",
+  "toughness": "2",
+  "text": "{T}, Blight 1: Surveil 1.\n{T}, Blight 2: Exile target card from a graveyard.\nDuring your turn, you may cast creature spells from among cards you own exiled with this creature by removing three counters from among creatures you control in addition to paying their other costs."
+ },
+ "Sliver Gravemother": {
+  "cost": "{W}{U}{B}{R}{G}",
+  "type": "Legendary Creature — Sliver",
+  "power": "6",
+  "toughness": "6",
+  "text": "The \"legend rule\" doesn't apply to Slivers you control.\nEach Sliver creature card in your graveyard has encore {X}, where X is its mana value.\nEncore {5} ({5}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)"
+ },
+ "Osteomancer Adept": {
+  "cost": "{1}{B}",
+  "type": "Creature — Squirrel Warlock",
+  "power": "2",
+  "toughness": "2",
+  "text": "Deathtouch\n{T}: Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs. If you cast a spell this way, that creature enters with a finality counter on it. (To forage, exile three cards from your graveyard or sacrifice a Food. If a creature with a finality counter on it would die, exile it instead.)"
+ },
+ "Glen Elendra's Answer": {
+  "cost": "{2}{U}{U}",
+  "type": "Instant",
+  "text": "This spell can't be countered.\nCounter all spells your opponents control and all abilities your opponents control. Create a 1/1 blue and black Faerie creature token with flying for each spell and ability countered this way."
+ },
+ "Corrupted Crossroads": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}. ({C} represents colorless mana.)\n{T}, Pay 1 life: Add one mana of any color. Spend this mana only to cast a spell with devoid."
+ },
+ "Comet, Stellar Pup": {
+  "cost": "{2}{R}{W}",
+  "type": "Legendary Planeswalker — Comet",
+  "text": "0: Roll a six-sided die.\n1 or 2 — [+2], then create two 1/1 green Squirrel creature tokens. They gain haste until end of turn.\n3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.\n4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].\n6 — [+1], and you may activate Comet's loyalty ability two more times this turn."
+ },
+ "Psychic Paper": {
+  "cost": "{2}",
+  "type": "Artifact — Equipment",
+  "text": "As this Equipment becomes attached to a creature, choose a creature card name and a creature type.\nEquipped creature has ward {1}, it can't be blocked, and its name and creature type are the last chosen name and creature type.\nEquip {2}"
+ },
+ "Sanctum Lurker": {
+  "cost": "{2}{B}",
+  "type": "Creature — Horror",
+  "power": "3",
+  "toughness": "2",
+  "text": "When this creature enters, empower Jace 1.\nPlaneswalkers you control aren't put into their owners' graveyards for having 0 loyalty.\nPlaneswalkers you control have \"[+2]: This planeswalker deals 1 damage to each opponent and you gain 1 life.\""
+ },
+ "Drafna, Founder of Lat-Nam": {
+  "cost": "{1}{U}",
+  "type": "Legendary Creature — Human Artificer Advisor",
+  "power": "2",
+  "toughness": "1",
+  "text": "{1}{U}: Return target artifact you control to its owner's hand.\n{3}, {T}: Copy target artifact spell you control. (The copy becomes a token.)"
+ },
+ "Mishra, Claimed by Gix": {
+  "cost": "{2}{B}{R}",
+  "type": "Legendary Creature — Phyrexian Human Artificer",
+  "power": "3",
+  "toughness": "5",
+  "text": "Whenever you attack, each opponent loses X life and you gain X life, where X is the number of attacking creatures. If Mishra, Claimed by Gix and a creature named Phyrexian Dragon Engine are attacking, and you both own and control them, exile them, then meld them into Mishra, Lost to Phyrexia. It enters tapped and attacking."
+ },
+ "Phyrexian Dragon Engine": {
+  "cost": "{3}",
+  "type": "Artifact Creature — Phyrexian Dragon",
+  "power": "2",
+  "toughness": "2",
+  "text": "Double strike\nWhen this creature enters from your graveyard, you may discard your hand. If you do, draw three cards.\nUnearth {3}{R}{R}\n(Melds with Mishra, Claimed by Gix.)"
+ },
+ "Cryptic Trilobite": {
+  "cost": "{X}{X}",
+  "type": "Creature — Trilobite",
+  "power": "0",
+  "toughness": "0",
+  "text": "This creature enters with X +1/+1 counters on it.\nRemove a +1/+1 counter from this creature: Add {C}{C}. Spend this mana only to activate abilities.\n{1}, {T}: Put a +1/+1 counter on this creature."
  }
 }

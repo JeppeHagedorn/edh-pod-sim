@@ -1193,7 +1193,7 @@ pub(crate) struct Way {
     pub(super) rule: Option<&'static Permit>,
 }
 /// An effect allows it for this turn, at its usual cost.
-static OPEN: Permit = Permit { top: false, gone: false, lands: false, f: None, life: false, exile: 0, land: false, sac: None, each: false, once: false, mine: false, tossed: false, cond: None, shut: false, only_lands: None };
+static OPEN: Permit = Permit { top: false, gone: false, lands: false, f: None, life: false, exile: 0, land: false, sac: None, each: false, once: false, mine: false, tossed: false, cond: None, shut: false, only_lands: None, forage: false, finality: false };
 static WIN: Fx = Fx::WinGame;
 /// So many cards have to stay in the library for whoever mills or lays cards aside without need.
 const RESERVE: usize = 15;
@@ -1236,6 +1236,8 @@ impl Game {
         }
         // --- named3 (an emblem says so)
         if !top && self.any.named { for &k in &q.emblems { for r in &self.def(k).r.permits { if r.f.as_ref().is_some_and(|g| self.fits(g, &v, p, 0)) { out.push(Way { by: 0, rule: Some(r) }) } } } }
+        // --- named5 (a rule for this turn does; Osteomancer Adept)
+        if !top && self.any.named && !q.rules.is_empty() { for k in &q.rules { for r in &self.def(k.card).r.permits { if r.f.as_ref().is_some_and(|g| self.fits(g, &v, p, 0)) && !(r.forage && !self.can_forage(p, card)) { out.push(Way { by: 0, rule: Some(r) }) } } } }
         // what costs nothing special first, life last
         if out.len() > 1 { out.sort_by_key(|w| w.rule.map_or(2 * d.r.flashback.is_some() as i32, |r| r.each as i32 + 2 * r.once as i32 + 3 * r.land as i32 + 4 * (r.exile > 0) as i32 + 8 * r.life as i32)) }
         out
@@ -1326,6 +1328,9 @@ impl Game {
         }
         // --- named
         if let Some(f) = &r.sac { let v = self.view_from(card, p, From::Hand(0)); self.sac_many(p, f, v, 1) }
+        // --- named5
+        if r.forage { self.forages(p, card) }
+        if r.finality { self.named.fifth.finals = Some(card) }
         if r.exile > 0 { self.exile_from_gy(p, &FNum { f: Filter::default(), n: Num::Lit(r.exile) }, r.exile as usize, card) }
     }
     /// Harmonize: the creature that is tapped, and how much less the spell costs. `g`: its generic mana.

@@ -123,6 +123,8 @@ impl Game {
         self.tossed = Some(card);
         // --- staples
         if self.any.leaders { self.pl[p as usize].pitched.push(card) }
+        // --- named5
+        if self.any.named { self.toss_noted(p, card) }
         self.emit_n(Ev::Discards, self.plain_view(card, p), p, 1);
         // --- names3
         if self.any.named { self.maddened(p, card) }

@@ -240,6 +240,19 @@ impl Game {
     /// A token enters where something doubles tokens.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn enter_more(&mut self, card: CardId, owner: u8, ctrl: u8, x: i32, tapped: bool, haste: bool, attacking: Option<u8>) -> u32 {
+        // --- named5 (a copy of a creature instead)
+        if self.any.named {
+            if let Some(t) = self.token_instead(card, ctrl) {
+                let until = self.token_copy.take().flatten();
+                (self.token_pt, self.garb) = (None, None);
+                let new = self.next_id;
+                self.named.fifth.twinning_now = true;
+                self.copy_token(t, ctrl, 1, haste, attacking, until);
+                self.named.fifth.twinning_now = false;
+                if let Some(i) = self.idx(new) { self.bf[i].tapped |= tapped }
+                return new
+            }
+        }
         // --- events (its controller chooses the order of all that changes this: first what adds to this one or multiplies it, then what puts another in its place, then what adds to that one)
         let look = self.look();
         let k: i32 = self.bf.iter().filter(|m| m.ctrl == ctrl && !m.blank).map(|m| self.def(m.card).r.token_times.max(1)).fold(1, |a, b| (a * b).min(staples::TIMES));
@@ -342,6 +355,8 @@ impl Game {
             if m.id == self.bf[i].id && d.r.apes.is_some() { out.extend(self.aped(i)) }
             // --- names4
             if m.id == self.bf[i].id && d.r.sages { out.extend(self.sage_acts(i)) }
+            // --- named5
+            if m.id == self.bf[i].id && !self.named.fifth.skills.is_empty() { for &(_, k) in self.named.fifth.skills.iter().filter(|x| x.0 == m.id) { out.extend(self.def(k).r.act.iter().filter(|a| a.zone == Zone::Battlefield && a.loyalty.is_none()).map(|a| (k, a))) } }
             if d.r.lend_kept.as_ref().is_some_and(|f| self.fits_at(f, i, m.ctrl, m.id)) {
                 for &(k, _) in m.kept.iter().filter(|k| self.def(k.0).types & CREATURE != 0) { out.extend(self.def(k).r.act.iter().filter(|a| a.zone == Zone::Battlefield && a.loyalty.is_none()).map(|a| (k, a))) }
             }

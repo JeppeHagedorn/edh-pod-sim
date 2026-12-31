@@ -106,6 +106,8 @@ impl Game {
         // --- named3
         if let Some(f) = &r.sac_less { return x >= 0 && self.many(p, f, 0).len() >= x as usize }
         if r.sac_x { return x >= 0 && self.givable(p).len() >= x as usize }
+        // --- named5
+        if r.blight_x { return x >= 0 && (x == 0 || self.tallest(p) >= x) }
         let (1, Some(k)) = (x, &r.other) else { return true };
         let v = self.card_view(card, p);
         k.cond.as_ref().map_or(true, |c| self.cond(c, &self.ctx(p, v))) && (k.life == 0 || self.pl[p as usize].life > k.life)
@@ -133,6 +135,14 @@ impl Game {
         if !r.spree.is_empty() { say!(self, "    modes {}", (0..r.spree.len()).filter(|k| x >> k & 1 == 1).map(|k| (k + 1).to_string()).collect::<Vec<_>>().join(", ")) }
         if r.escalate_tap && x.count_ones() > 1 { self.tap_for(p, &self.any_creature().clone(), x.count_ones() as usize - 1, card) }
         if r.blight_cost > 0 && x == 0 { self.blight(p, r.blight_cost) }
+        // --- named5
+        if r.blight_x { if x > 0 { self.blight(p, x) } return x }
+        if r.offering && x == 1 {
+            let Some(i) = self.named.fifth.offered.take().and_then(|id| self.idx(id)) else { return x };
+            say!(self, "    offering: sacrifices {}", self.def(self.bf[i].card).name);
+            self.leave(i, How::Sacrifice);
+            return x;
+        }
         // --- named3
         if let Some(f) = &r.sac_less { if x > 0 { let v = self.card_view(card, p); self.sac_many(p, f, View { id: 0, ..v }, x) } return 0 }
         if r.sac_x {

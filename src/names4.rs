@@ -245,7 +245,9 @@ impl Game {
     }
     /// The spell that a creature with `Fx::Stutter` has caught is countered: it goes where countered spells go.
     pub(super) fn stuttered(&mut self, card: CardId, owner: u8) -> bool {
-        if !std::mem::take(&mut self.named.four.stutter) { return false }
+        if !std::mem::take(&mut self.named.four.stutter) && !self.named.fifth.relegated { return false }
+        // --- named5
+        if std::mem::take(&mut self.named.fifth.relegated) { self.relegated(card, owner); return true }
         self.snatched = None;
         say!(self, "    {} is countered", self.def(card).name);
         if self.deck(owner).leads(card) { self.go_home(owner, card) } else { self.to_gy(owner, card) }

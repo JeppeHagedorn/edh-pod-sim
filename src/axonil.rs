@@ -66,6 +66,8 @@ impl Game {
     }
     /// The same for one that was tapped otherwise than by `pay`.
     pub(super) fn prick(&mut self, p: u8, i: usize) {
+        // --- named5
+        if self.any.named && self.bf[i].types & LAND != 0 { self.toll_lands(p) }
         if self.barbed == 0 { return }
         for v in self.pricks_of(&[i]) { self.dmg_player(p, 1, &v, false) }
     }

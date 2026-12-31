@@ -98,7 +98,7 @@ impl Game {
     // ---- what is looked for
     /// For the pilot: what these rules are worth to p (ice that is gone from Dark Depths).
     pub(crate) fn named_value(&self, p: u8) -> f32 {
-        let more = self.echo_value(p) + self.veil_value(p) + self.meant_value(p);
+        let more = self.echo_value(p) + self.veil_value(p) + self.meant_value(p) + /* --- named5 */ self.fifth_value(p);
         more + self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| { let r = &self.def(m.card).r; if r.thaw == 0.0 { 0.0 } else { let n = match &r.charges { Some(Num::Lit(n)) => *n, _ => 0 }; r.thaw * (n - m.charge).clamp(0, n) as f32 } }).sum::<f32>()
     }
     /// The condition of a rule of this permanent holds, or it has none.

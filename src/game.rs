@@ -60,6 +60,8 @@ mod names4;
 // --- named5
 #[path = "named5.rs"]
 mod named5;
+#[path = "names5.rs"]
+mod names5;
 #[path = "dungeons.rs"]
 mod dungeons;
 #[path = "battles.rs"]
@@ -1868,7 +1870,7 @@ impl Game {
             // --- named3, names4, late
             Num::ItGrowth => self.third_num(n, c),
             // --- named5
-            Num::ThirdUp(_) | Num::Pow2(_) | Num::ItGap | Num::SrcKinds | Num::Rad | Num::AllRad | Num::Hits | Num::OppsStruck | Num::HurtTurn | Num::Mutated | Num::GrownTurn | Num::GoldPaid | Num::SnowPaid | Num::WokeTurn | Num::MarkedGy | Num::Silvers => self.fifth_num(n, c),
+            Num::ThirdUp(_) | Num::Pow2(_) | Num::ItGap | Num::SrcKinds | Num::Rad | Num::AllRad | Num::Hits | Num::OppsStruck | Num::HurtTurn | Num::Mutated | Num::GrownTurn | Num::GoldPaid | Num::SnowPaid | Num::WokeTurn | Num::MarkedGy | Num::UnderMv | Num::Silvers => self.fifth_num(n, c),
             Num::HandPower(_) | Num::Pool(_) | Num::Dungeons(_) => self.names4_num(n, c),
             Num::Kept(_) | Num::Warps | Num::ExiledOpp(_) => self.num_late(n, c),
             Num::BeastMana | Num::TopTo(_) | Num::Stormed | Num::OppGyTypes | Num::OppExcess | Num::MaxMv(_) | Num::MvSum(_) | Num::Past(..) | Num::LifeGained | Num::Experience | Num::ManaSpent | Num::ThatLife | Num::OppsWith(_) | Num::HalfUp(_) | Num::Most(..) | Num::Names(_) | Num::ColorsOf(_) | Num::Domain | Num::OppsMoreLands | Num::CommanderMvHere | Num::Done | Num::Converge | Num::Came(..) | Num::BeforePast(_) | Num::Spent | Num::Speed | Num::Equips | Num::ExileMv => self.num_blocks(n, c),
@@ -2073,7 +2075,7 @@ impl Game {
             // --- permits
             // --- named3
             // --- named5
-            Cond::FirstTap | Cond::UntapStep | Cond::InCombat | Cond::PoisonedAttacked => self.fifth_cond(k),
+            Cond::FirstTap | Cond::UntapStep | Cond::InCombat | Cond::PoisonedAttacked | Cond::Creatureless => self.fifth_cond(k),
             Cond::PlayedLand => self.named.third.landed >> (c.ctrl & 7) & 1 == 1,
             Cond::UsedLoyalty => self.named.more.used >> (c.ctrl & 7) & 1 == 1,
             Cond::Prepared => self.idx(c.src.id).is_some_and(|i| self.bf[i].ready),
@@ -3148,6 +3150,8 @@ impl Game {
         let (gain, mill) = due.iter().fold((0, 0), |s, d| (s.0 + d.gain, s.1 + d.mill));
         // --- axonil
         let pricks = if self.barbed > 0 { self.pricks_of(&used) } else { vec![] };
+        // --- named5
+        let tolled = self.any.named && used.iter().any(|&i| self.bf[i].types & LAND != 0);
         // --- staples
         // --- events
         let all: Vec<View> = if self.any.events && self.bf.iter().any(|m| self.hot(m.card).trig_mask & 1 << Ev::TapsForMana as u32 != 0) { used.iter().map(|&i| self.view(i)).collect() } else { vec![] };
@@ -3182,6 +3186,8 @@ impl Game {
         for _ in 0..drums { if let Some(&i) = self.drummers(p).first() { self.bf[i].tapped = true } }
         // (like any other sacrifice: what isn't a token lies in the graveyard then)
         if !gone.is_empty() { self.go_together(&gone, How::Sacrifice, true) }
+        // --- named5
+        if tolled { self.toll_lands(p) }
         // --- axonil
         for v in pricks { self.dmg_player(p, 1, &v, false) }
         // --- tally
@@ -3349,6 +3355,8 @@ impl Game {
         // --- named3
         if self.any.named { self.less_flood(p, card, &mut cost) }
         if let Some((c, n)) = d.r.twobrid.filter(|_| self.any.named) { return self.two_or_one(p, c, n, cost, &v) }
+        // --- named5
+        if self.any.named && !d.r.twobrids.is_empty() { return self.twos_or_ones(p, &d.r.twobrids, cost, &v) }
         // --- named
         if self.any.named && !d.r.hybrids.is_empty() && cost.c[4] > 0 { return self.hybrids(p, &d.r.hybrids, cost, &v) }
         cost
@@ -3809,6 +3817,9 @@ impl Game {
         // --- lasting
         let also = garb.as_ref().and_then(|g| g.also);
         if let Some(g) = garb { m.copy &= !g.other; m.common |= g.common; m.shapes.extend(g.shapes); if g.sub.is_some() { (m.csub, m.csub_after) = (g.sub, g.sub) } }
+        // --- named5
+        if self.any.named && self.enters_mirrored(&mut m) { def = self.def(m.card) }
+        if self.any.named && self.final_card(card) { m.finality = true }
         if def.r.copy_eot {
             let choice = self.copy_choice.take();
             if let Some(copy) = choice.or_else(|| self.aim_copy(ctrl, card)) {
@@ -4515,6 +4526,8 @@ impl Game {
             if self.any.exhumes { self.watch_piles() }
             if !self.ghosts.is_empty() { self.ghosts_return(); continue }
             if !self.minted.is_empty() { self.minted.clear() }
+            // --- named5
+            if self.named.fifth.twinning.is_some() { self.named.fifth.twinning = None }
             if !self.freed.is_empty() { self.release(); continue }
             if self.queue.is_empty() && self.any.gifts && self.wake() { continue }
             // --- events
@@ -4857,6 +4870,8 @@ impl Game {
         if self.any.wounds { self.wounded(v.id, src.ctrl, n) }
         // --- late
         if self.any.jots { self.late.wounds.push((src.id, v.id)) }
+        // --- named5
+        if self.any.named { self.bitten_by(src, v.id) }
         self.emit_n(Ev::Damaged, v, v.ctrl, n);
         // --- names2
         if self.any.named { self.emit_n(Ev::Smitten, v, src.ctrl, n) }
@@ -5283,6 +5298,8 @@ impl Game {
         let me = c.ctrl;
         // --- staples
         if !self.minted.is_empty() { self.minted.clear() }
+        // --- named5
+        if self.named.fifth.twinning.is_some() && !self.named.fifth.twinning_now { self.named.fifth.twinning = None }
         if self.any.seeks && self.searches_now(fx, c) { return }
         if self.any.aims || self.any.ivy {
             self.crimes(fx, me);
@@ -7002,6 +7019,8 @@ impl Game {
             | Fx::Compare | Fx::Destiny | Fx::ExchangeLife | Fx::PreventNext { .. } | Fx::Smog { .. } | Fx::Comeuppance | Fx::CastOld | Fx::FireBy { .. } | Fx::Reflect { .. } | Fx::BlockingToken { .. } | Fx::LateCombat | Fx::Shelve { .. } | Fx::TopFree | Fx::LetX { .. } | Fx::Muzzle { .. }
             | Fx::EndTurn | Fx::Scar { .. } => self.apply_named3(fx, c),
             // --- named5
+            Fx::Mirrored { .. } | Fx::Relegate { .. } | Fx::Clockspin | Fx::Distinct { .. } | Fx::Supernova | Fx::DoomPile { .. } | Fx::Martyr | Fx::Deadly | Fx::Versed { .. } | Fx::Heading | Fx::Warcraft | Fx::Resound | Fx::Plume | Fx::Interred
+            | Fx::Pilfer | Fx::LichCall | Fx::Encores { .. } | Fx::OnceAgain { .. } | Fx::Empower { .. } | Fx::Dominion | Fx::Expunge { .. } | Fx::Recite | Fx::Theorize | Fx::Fling { .. } | Fx::NotIt | Fx::Cocoon { .. } | Fx::Yield | Fx::ShuffleTheirs | Fx::HandFree { .. } => self.apply_names5(fx, c),
             Fx::WalkIt | Fx::NextGuise | Fx::OwnerDoes { .. } | Fx::BurstFrom { .. } | Fx::DoublePowerIt | Fx::AnyFree { .. } | Fx::RollSome { .. } | Fx::RollOff | Fx::Reins | Fx::Attire { .. } | Fx::Rehang { .. } | Fx::Streak { .. } | Fx::Portent { .. } | Fx::Unlore | Fx::Suspect { .. }
             | Fx::ManifestTop | Fx::AtRandom { .. } | Fx::Unspoken | Fx::HoldDown | Fx::NextFlash { .. } | Fx::NextConvoke | Fx::NextFree { .. } | Fx::TurnLess { .. } | Fx::RuleEnds | Fx::Untouched | Fx::Rehost { .. } | Fx::Scorch | Fx::FreeGrave { .. } | Fx::EachLand
             | Fx::Plunderers | Fx::FiveDragons | Fx::SwapLives { .. } | Fx::LetOne { .. } | Fx::Embers | Fx::Shakedown | Fx::AllLeaders | Fx::Silver | Fx::SilverBack
@@ -7188,6 +7207,8 @@ impl Game {
     /// Reconfigure: with mana, or with energy if the mana isn't there.
     fn equip_cost(&self, p: u8, e: u32, q: &Equip, t: u32) -> Cost {
         // --- names4 (what makes it cheaper comes after what it costs otherwise)
+        // --- named5
+        if self.any.named && self.equips_for_story(p) { return Cost::default() }
         let mut k = self.equip_price(p, q, t);
         // --- late (its own ability says by how much, with regard to the creature)
         if let (Some(n), Some(i), Some(j)) = (&q.less, self.idx(e), self.idx(t)) {
@@ -7466,6 +7487,8 @@ impl Game {
                 let had = self.pl[p as usize].energy;
                 self.keep.set(if d.r.sac_cost.is_some() { x.max(0) as u32 } else { 0 });
                 let spared = self.spared(p, card, x);
+                // --- named5
+                if d.r.offering && x == 1 { self.named.fifth.offered = Some(spared) }
                 // --- axonil
                 let palace = if self.any.burn && matches!(f, From::Cmd | From::Partner) { self.palace_for(p, &cost, &v) } else { None };
                 self.unpaid = true;
@@ -7717,6 +7740,8 @@ impl Game {
                 if ab.sac { if let Some(i) = self.idx(id) { self.leave(i, How::Sacrifice) } }
                 // --- blocks
                 if ab.exile_self { if let Some(i) = self.idx(id) { self.leave(i, How::Exile) } }
+                // --- named5
+                if ab.sinks_self { if let Some(i) = self.idx(id) { self.leave(i, How::Bottom) } }
                 // --- staples
                 if self.any.watches && self.depth == 0 { self.spring(p, ab.fx.iter().collect()) }
                 // --- xyris and ivy
@@ -8483,6 +8508,9 @@ impl Game {
         self.named.third.tight = 0;
         let mut list = vec![];
         let allowed;
+        // --- named5
+        let led = if self.any.named { self.led_attack(att) } else { None };
+        let att = led.as_deref().unwrap_or(att);
         let att = if self.any.limits { allowed = self.within_limits(att); &allowed[..] } else { att };
         for &(id, q) in att {
             let Some(i) = self.idx(id) else { continue };
@@ -8570,7 +8598,7 @@ impl Game {
             let mut blocks: Vec<(u32, u8, Vec<u32>)> =
                 self.bf.iter().filter_map(|m| m.attacking.filter(|&q| self.pl[q as usize].alive).map(|q| (m.id, q, vec![]))).collect();
             // --- names3
-            let marshal = self.named.more.marshal.take().is_some();
+            let marshal = self.named.more.marshal.take().is_some() || /* --- named5 */ self.named.fifth.warcraft.is_some();
             for q in self.opps(p) { if marshal { continue } if self.is_human(q) { self.human_blocks(q, &mut blocks) } else { self.choose_blocks(q, &mut blocks); self.second_blocks(q, &mut blocks) } }
             // --- named
             if self.any.named { for q in self.opps(p) { self.blocks_again(q, &mut blocks); self.one_block_each(q, &mut blocks); /* --- named5 */ self.no_lone_block(q, &mut blocks) } }

@@ -105,7 +105,7 @@ impl Game {
         let n = |l: &[(u32, u8)]| l.iter().filter(|x| x.0 == m.id).map(|x| x.1).sum::<u8>();
         let twice = self.bf.iter().any(|o| o.ctrl == m.ctrl && !o.blank && self.def(o.card).r.loyal_twice) as u8;
         // (`used` says whether there was one at all: what comes under somebody else's control is new)
-        (if m.used >> 16 == 0 { 0 } else { n(&self.named.more.loyal).max(1) }) < 1 + twice + n(&self.named.more.veil)
+        (if m.used >> 16 == 0 { 0 } else { n(&self.named.more.loyal).max(1) }) < 1 + twice.max(/* --- named5 */ (!m.blank && self.def(m.card).r.loyal_self) as u8) + n(&self.named.more.veil)
     }
     pub(super) fn was_loyal(&mut self, p: u8, id: u32) {
         self.named.more.used |= 1 << (p & 7);
@@ -192,6 +192,7 @@ impl Game {
             BURIED => Some(self.pl[e.owner as usize].gy.contains(&e.card)),
             // --- named5
             by if named5::one_of(by) => Some(self.one_open(e)),
+            by if names5::classed_by(by).is_some() => Some(self.class_open(p, e)),
             // --- names4
             _ => self.may_play4(p, e),
         }
@@ -203,6 +204,7 @@ impl Game {
         if e.by == names4::POACHED { return true }
         // --- named5
         if named5::one_of(e.by) { return self.one_taken(p, i) }
+        if names5::classed_by(e.by).is_some() { self.class_taken(p, i); return false }
         if e.by != BURIED { return false }
         let (card, o) = (e.card, e.owner as usize);
         if let Some(k) = self.pl[o].gy.iter().rposition(|&x| x == card) { self.pl[o].gy.remove(k); }
@@ -738,7 +740,7 @@ impl Game {
                 let k = self.ask_each(me, "Cast which card from that graveyard?", about, of.len() + 1, |_, k| or_none(of.get(k).map(|&k| Pick::Card(k))), go);
                 go(self, k);
             }
-            Fx::Meld { with, name } => {
+            Fx::Meld { with, name, attacking } => {
                 let me_id = c.src.id;
                 let Some(i) = self.idx(me_id).filter(|&i| self.bf[i].owner == me && self.bf[i].ctrl == me && !self.def(self.bf[i].real()).token) else { return };
                 let Some(j) = self.bf.iter().position(|m| m.id != me_id && m.ctrl == me && m.owner == me && !m.copy && self.def(m.real()).name == *with) else { return };
@@ -746,13 +748,15 @@ impl Game {
                 say!(self, "    {} and {with} meld into {name}", self.def(self.bf[i].card).name);
                 let front = self.bf[i].real();
                 // (both leave, and one new permanent enters)
+                // --- named5
+                let to = if *attacking { self.bf[i].attacking } else { None };
                 let bosses = [self.is_commander(&self.bf[i]), self.is_commander(&self.bf[j])];
                 self.leave_together(&[me_id, self.bf[j].id], How::Exile);
                 let out = |g: &mut Game, k: CardId, boss: bool| if boss { g.call_out(me, k) } else { let l = &mut g.pl[me as usize].gone; l.iter().rposition(|&x| x == k).map(|n| l.remove(n)).is_some() };
                 if !out(self, front, bosses[0]) { return }
                 if !out(self, other, bosses[1]) { self.pl[me as usize].gone.push(front); return }
                 self.back_of = Some(front);
-                let id = self.enter(new, me, me, 0, false, false, None);
+                let id = self.enter(new, me, me, 0, to.is_some(), false, to);
                 self.named.more.melded.push((id, other, me));
                 self.refresh();
             }

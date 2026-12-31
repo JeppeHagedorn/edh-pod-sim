@@ -279,6 +279,8 @@ impl Game {
     fn top_seen(&self, p: u8) -> Option<CardId> {
         let watches = self.human.as_ref().is_none_or(|h| h.seat == p);
         let seen = self.bf.iter().filter(|m| m.ctrl == p && !m.blank).map(|m| &self.def(m.card).r).any(|r| r.cast_top.is_some() && (r.top_acts || watches) || r.from_top.is_some() && watches || r.permits.iter().any(|k| k.top));
+        // --- named5 (Lantern of Insight)
+        let seen = seen || self.any.named && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.bares_tops);
         if seen { self.pl[p as usize].library.last().copied() } else { None }
     }
     pub fn is_human(&self, p: u8) -> bool {
@@ -1137,6 +1139,35 @@ impl Game {
             Fx::EndTurn => "end the turn".into(),
             Fx::Scar { kind, .. } => format!("a {} counter on a land", kind.0),
             // --- named5
+            Fx::Mirrored { .. } => "the next creatures or planeswalkers this turn enter as copies of a creature".into(),
+            Fx::Relegate { .. } => "a spell goes to the top or the bottom of its owner's library".into(),
+            Fx::Clockspin => "one counter more or one less".into(),
+            Fx::Distinct { .. } => "one or more of these, each for another opponent".into(),
+            Fx::Supernova => "sacrifice it for a creature that was exiled with it".into(),
+            Fx::DoomPile { n } => format!("{n} cards are your library, the rest is exiled"),
+            Fx::Martyr => "all damage goes to one of your creatures".into(),
+            Fx::Deadly => "that spell has deathtouch and lifelink".into(),
+            Fx::Versed { .. } => "choose one".into(),
+            Fx::Heading => "everybody attacks only the next opponent in one direction".into(),
+            Fx::Warcraft => "you choose how creatures attack and block this turn".into(),
+            Fx::Resound => "copy that spell".into(),
+            Fx::Plume => "that spell comes back to hand at the end step".into(),
+            Fx::Interred => "exile a card from a graveyard".into(),
+            Fx::Pilfer => "exile the top card of that library".into(),
+            Fx::LichCall => "a creature card in a graveyard may be cast this turn".into(),
+            Fx::Encores { .. } => "encore for a card in your graveyard".into(),
+            Fx::OnceAgain { n } => format!("{n} more loyalty abilities this turn"),
+            Fx::Empower { .. } => "loyalty counters on a Jace token".into(),
+            Fx::Dominion => "creatures from that graveyard come under your control".into(),
+            Fx::Expunge { n } => format!("name a card: up to {n} of them are exiled"),
+            Fx::Recite => "cast a card exiled with it for nothing".into(),
+            Fx::Theorize => "a discarded card may be cast this turn".into(),
+            Fx::Fling { .. } => "it deals damage and returns to hand".into(),
+            Fx::Cocoon { .. } => "a copy of it that is a Food".into(),
+            Fx::NotIt => String::new(),
+            Fx::HandFree { .. } => "cast a card from your hand for nothing".into(),
+            Fx::Yield => "each opponent exiles a creature of theirs".into(),
+            Fx::ShuffleTheirs => "shuffle that library".into(),
             Fx::WalkIt => "it can attack this turn".into(),
             Fx::NextGuise => "your next creature this turn has hexproof until your next turn".into(),
             Fx::OwnerDoes { fx } => self.raw_words(fx),
@@ -1539,6 +1570,7 @@ impl Game {
                     else if let Some(s) = d.r.mode_words.get((x - 1).max(0) as usize) { s.clone() }
                     else if !d.r.or_modes.is_empty() { bullets(&d.text).get(x.max(0) as usize).cloned().unwrap_or(format!("mode {x}")) }
                     else if !d.r.pick_one.is_empty() { Some(bullets(&d.text)).filter(|b| b.len() == d.r.pick_one.len()).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).filter(|_| x > 0).unwrap_or(format!("mode {x}")) }
+                    else if d.r.blight_x { format!("X = {x}, blight {x}") }
                     else if d.r.sac_x { format!("sacrificing {x}") }
                     else if d.r.sac_cost.is_some() { format!("sacrificing {}", self.which(x as u32)) }
                     else if d.r.modes > 1 { Some(bullets(&d.text)).filter(|b| b.len() == d.r.modes as usize).and_then(|b| b.get((x - 1).max(0) as usize).cloned()).unwrap_or(format!("mode {x}")) }

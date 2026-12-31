@@ -126,7 +126,8 @@ impl Game {
         }
         a.extend(more);
         // --- named5
-        self.not_alone(self.crowd_out(a))
+        let a = self.not_alone(self.crowd_out(a));
+        if self.any.named { self.dragged(a) } else { a }
     }
     /// Mana that each creature attacking q costs.
     pub(crate) fn attack_tax(&self, q: u8) -> i32 {
@@ -255,6 +256,8 @@ impl Game {
     pub(super) fn spared(&self, p: u8, card: CardId, x: i32) -> u32 {
         let r = &self.def(card).r;
         if r.sac_cost.is_some() { return x as u32 | SPARE }
+        // --- named5
+        if r.offering && x == 1 { return self.offered(p, card).map_or(0, |id| id) }
         match &r.other { Some(k) if x == 1 => k.sac.as_ref().and_then(|f| self.victims(p, f).first().copied()).map_or(0, |id| id | SPARE), _ => 0 }
     }
     /// Arena of Glory: {R}{R} for {R} and an exert, for haste. Worth it for a big creature that can still attack.

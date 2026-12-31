@@ -55,6 +55,32 @@ pub(crate) struct Fifth {
     growers: Vec<u32>,
     /// milled this turn: whose graveyard, which card
     milled: Vec<(u8, CardId)>,
+    // ---- src/names5.rs
+    /// what the next creatures or planeswalkers enter as, and when the first of them did (`State::wave`)
+    pub(super) mirrored: Option<(Box<Perm>, Option<u32>)>,
+    /// the spell that is being caught goes into its owner's library
+    pub(super) relegated: bool,
+    /// (tokens) what the present effect creates for this player instead / while those are created / who has created tokens this turn, by bit
+    pub(super) twinning: Option<(u8, Option<u32>)>,
+    pub(super) twinning_now: bool,
+    pub(super) created: u8,
+    /// the spell with deathtouch and lifelink / spells that come back at the end step, and those that wait for it: whose, which
+    pub(super) deadly: Option<CardId>,
+    pub(super) plumes: Vec<(u8, CardId)>,
+    pub(super) feathers: Vec<(u8, CardId)>,
+    /// everybody attacks to the left (or right), until the next turn of this player / who chooses how creatures attack and block this turn
+    pub(super) heading: Option<(bool, u8)>,
+    pub(super) warcraft: Option<u8>,
+    /// Havengul Lich: which permanent, which card it has made castable this turn / whose activated abilities it has
+    pub(super) havens: Vec<(u32, CardId)>,
+    pub(super) skills: Vec<(u32, CardId)>,
+    /// discarded this turn, and at once with what (`State::wave`)
+    pub(super) tossed: Vec<(u8, CardId, u32)>,
+    /// the next card that enters with a finality counter / what is sacrificed for the spell that is being cast
+    pub(super) finals: Option<CardId>,
+    pub(super) offered: Option<u32>,
+    /// creatures that were dealt damage this turn by what this permanent notes: which permanent, which creature
+    pub(super) bitten: Vec<(u32, u32)>,
 }
 
 /// (`Playable::by`) one of several cards, of which only one may be cast: in a graveyard this turn (`MUGGED`), or in exile (`PACK`)
@@ -67,7 +93,7 @@ impl Game {
     // ---- turns
     pub(super) fn named5_turn(&mut self, p: u8) {
         let old = std::mem::take(&mut self.named.fifth);
-        self.named.fifth = Fifth { suspects: old.suspects, unspoken: old.unspoken.into_iter().filter(|x| x.2 != p).collect(), held: old.held, pinned: old.pinned, silver: old.silver, packs: old.packs, wraiths: old.wraiths, ..Default::default() };
+        self.named.fifth = Fifth { suspects: old.suspects, unspoken: old.unspoken.into_iter().filter(|x| x.2 != p).collect(), held: old.held, pinned: old.pinned, silver: old.silver, packs: old.packs, wraiths: old.wraiths, heading: old.heading.filter(|x| x.1 != p), feathers: old.feathers, ..Default::default() };
         let ids: Vec<u32> = self.bf.iter().map(|m| m.id).collect();
         self.named.fifth.suspects.retain(|x| ids.contains(x));
     }
@@ -102,6 +128,7 @@ impl Game {
             Num::SnowPaid => self.named.fifth.snow,
             Num::WokeTurn => self.named.fifth.woke,
             Num::Silvers => self.named.fifth.silver.iter().filter(|x| x.0 == c.ctrl).count() as i32,
+            Num::UnderMv => self.stack.last().map_or(0, |s| self.def(s.card).mv + s.x.max(0) * self.def(s.card).cost.x as i32),
             Num::MarkedGy => self.idx(c.src.id).and_then(|i| self.bf[i].mark).map_or(0, |q| self.pl[q as usize].gy.len() as i32),
             _ => 0,
         }
@@ -111,6 +138,7 @@ impl Game {
             Cond::FirstTap => self.named.fifth.first,
             Cond::UntapStep => self.named.fifth.waking,
             Cond::InCombat => self.phase == Phase::Combat,
+            Cond::Creatureless => (0..self.pl.len() as u8).any(|q| self.pl[q as usize].alive && !self.bf.iter().any(|m| m.ctrl == q && m.types & CREATURE != 0)),
             Cond::PoisonedAttacked => self.bf.iter().any(|m| m.attacking.is_some_and(|q| self.pl[q as usize].poison > 0) && m.at == 0),
             _ => false,
         }
@@ -119,6 +147,8 @@ impl Game {
         use crate::db::Fifth as W;
         let on = || self.idx(me_id).map_or(0, |i| self.bf[i].attached);
         match w {
+            W::Freerunning => self.def(v.card).r.other.as_ref().is_some_and(|k| k.name == "freerunning"),
+            W::Bitten => self.named.fifth.bitten.contains(&(me_id, v.id)),
             W::Suspected => self.named.fifth.suspects.contains(&v.id),
             W::OnBearer => { let t = on(); t != 0 && self.idx(v.id).is_some_and(|i| self.bf[i].attached == t) }
             W::UnderBearer => { let t = on(); t != 0 && self.idx(t).is_some_and(|i| self.bf[i].attached == v.id) }
@@ -222,6 +252,8 @@ impl Game {
             }
             k.g = (k.g as i32 - less).max(0) as u8;
         }
+        // (src/names5.rs)
+        if x == 1 && self.def(card).r.offering { if let Some(id) = self.offered(p, card) { k = self.offering(k, id) } }
         if k.mv() < 3 && self.least_three() { k.g += (3 - k.mv()) as u8 }
         k
     }
@@ -269,10 +301,13 @@ impl Game {
             if let Some(n) = l.iter().position(|x| x.0 == p && self.fits(x.1, v, p, 0)) { if k == 0 { self.named.fifth.flash.remove(n); } else { self.named.fifth.free.remove(n); } }
         }
         self.named.fifth.convoke &= !(1 << (p & 7));
+        // (an earlier one of the same name was countered)
+        self.named.fifth.plumes.retain(|x| *x != (p, v.card));
+        if !self.named.fifth.havens.is_empty() && v.types & CREATURE != 0 { self.lich_learns(v) }
     }
     /// It can't attack q now.
     pub(super) fn held_back(&self, m: &Perm, q: u8) -> bool {
-        self.named.fifth.kept_from.contains(&(m.id, q)) || self.pl[m.ctrl as usize].cast_all > 0 && self.bf.iter().any(|o| o.ctrl != m.ctrl && !o.blank && self.def(o.card).r.arbiter)
+        self.named.fifth.kept_from.contains(&(m.id, q)) || self.named.fifth.heading.is_some() && self.wrong_way(m.ctrl, q) || self.pl[m.ctrl as usize].cast_all > 0 && self.bf.iter().any(|o| o.ctrl != m.ctrl && !o.blank && self.def(o.card).r.arbiter)
     }
     pub(crate) fn out_of_reach(&self, i: usize, by: u8) -> bool {
         let id = self.bf[i].id;
@@ -450,7 +485,10 @@ impl Game {
                 for (q, x) in r { if x == top && q != me { say!(self, "    it can't attack {} this combat", self.name(q)); self.named.fifth.kept_from.push((c.src.id, q)) } }
             }
             Fx::Reins => {
-                let q = c.that;
+                let of: Vec<u8> = self.opps(me).into_iter().filter(|&q| !self.has(q, |r| r.player_hexproof)).collect();
+                let force = |g: &Game, q: u8| g.bf.iter().filter(|m| m.ctrl == q && m.types & CREATURE != 0).map(|m| m.p.max(0) + 1).sum::<i32>();
+                let Some(q) = self.choose_player(me, "Exchange your creatures for this turn: with whom?", Some(c.src.card), &of, |g| of.iter().copied().max_by_key(|&q| force(g, q))) else { return };
+                self.crime(me);
                 let of: Vec<(u32, u8)> = self.bf.iter().filter(|m| m.types & CREATURE != 0 && (m.ctrl == me || m.ctrl == q)).map(|m| (m.id, m.ctrl)).collect();
                 for &(id, _) in &of { if let Some(i) = self.idx(id) { self.bf[i].wake() } }
                 if q == me { return }
@@ -828,5 +866,6 @@ impl Game {
 }
 #[cfg(test)]
 impl Game {
+    pub fn named_heading(&self) -> (bool, u8) { self.named.fifth.heading.unwrap() }
     pub fn leave_together_now(&mut self, ids: &[u32]) { self.leave_together(ids, How::Destroy); self.settle(); }
 }

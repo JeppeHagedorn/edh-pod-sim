@@ -100,6 +100,8 @@ impl Game {
     pub fn copy_spell(&mut self, p: u8, card: CardId, x: i32) {
         // --- named
         if self.any.named && !self.named.several && (self.copies_more(p) > 0 || self.def(card).types & PERMANENT != 0) { return self.spell_copies(p, card, x, 1) }
+        // --- named5
+        if self.any.named && self.def(card).r.uncopied { return }
         if self.over || !self.pl[p as usize].alive { return }
         // Naru Meha copies Irenicus's Vile Duplication, which makes another Naru Meha, and so on without end: as many as win any fight will do
         let again = |m: &&Perm| m.ctrl == p && m.copy && m.born == self.turn && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::EnterSelf && matches!(t.fx.first(), Some(Fx::CopySpell { .. })));
@@ -196,6 +198,8 @@ impl Game {
         let mut c = self.ctx(p, View { from_hand, whence, ..self.card_view(card, p) });
         c.x = x;
         self.buries = d.r.buries;
+        // --- named5
+        if self.any.named && self.named.fifth.deadly == Some(card) && after != After::Nowhere { c.src.kw |= DEATHTOUCH | LIFELINK }
         // --- blocks
         if d.r.gift && x == 1 { let v = c.src; self.emit(Ev::Gift, v, p) }
         // --- axonil (a target that `copy_window` hasn't seen)
@@ -213,6 +217,8 @@ impl Game {
         if self.late.encoded.take().is_some_and(|k| k == card) && after != After::Nowhere { return self.pl[owner as usize].gone.push(card) }
         // --- names4
         let again = d.r.rebound || d.types & INSTANT != 0 && self.any.named && self.has(p, |r| r.lend_rebound);
+        // --- named5 (it is exiled, for a while or for good)
+        let held = self.any.named && after == After::Graveyard && d.r.exile_after.is_none() && !(again && from_hand) && !(d.r.buyback && x == 1) && self.after_it(p, card, owner, from_hand);
         let o = &mut self.pl[owner as usize];
         if again && from_hand && after == After::Graveyard {
             o.suspended.push((card, 1));
@@ -229,6 +235,8 @@ impl Game {
             (After::Graveyard, None) if d.r.buyback && x == 1 => { say!(self, "    {} returns to hand", d.name); self.pl[owner as usize].hand.push(card) }
             // --- staples
             (After::Graveyard, None) if d.r.seventh => { let k = o.library.len().saturating_sub(6); o.library.insert(k, card) }
+            // --- named5
+            (After::Graveyard, None) if held => {}
             (After::Graveyard, None) if d_back => { o.library.push(card); self.shuffle_library(owner) }
             (After::Graveyard, None) => self.to_gy(owner, card),
         }

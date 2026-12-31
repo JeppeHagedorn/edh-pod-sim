@@ -283,6 +283,7 @@ impl Game {
         self.betrayal_ends();
         // --- named5
         self.wraiths_go();
+        self.feathers_fall();
         for id in std::mem::take(&mut self.named.called) {
             let Some(i) = self.idx(id) else { continue };
             say!(self, "    {} returns to the command zone", self.def(self.bf[i].real()).name);

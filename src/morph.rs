@@ -471,6 +471,8 @@ impl Game {
     }
     /// q's counterspell `k`, cast for x, resolved against a spell of p's: does p pay for it?
     pub(super) fn pays_off(&mut self, q: u8, k: CardId, p: u8, x: i32) -> bool {
+        // --- named5
+        if self.any.named && !self.def(k).r.banishes && self.shushes(p) { (self.countered_by, self.rebuffed, self.delayed) = (None, false, 0); return true }
         for fx in &self.def(k).r.spell {
             let Fx::Counter { unless, exile, paid, .. } = fx else { continue };
             self.countered_by = Some((q, *exile));
