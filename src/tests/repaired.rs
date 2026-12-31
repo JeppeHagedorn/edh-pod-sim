@@ -169,6 +169,12 @@ fn whose_the_great_work_is() {
     }
 }
 #[test]
+fn the_other_face_flies() {
+    let mut t = start();
+    let x = on(&mut t, 0, "Terra, Magical Adept");
+    assert!(!has(&t, x, FLYING), "that is Esper Terra");
+}
+#[test]
 fn a_copy_is_no_card() {
     let mut t = start();
     on(&mut t, 0, "Prosper, Tome-Bound");
@@ -258,6 +264,22 @@ fn avacyn_before_liesa() {
         end(t, 0);
     });
     assert_eq!((there(&t, 0, "Grizzly Bears"), t.0.pl[0].hand.iter().filter(|&&c| t.0.def(c).name == "Grizzly Bears").count()), (0, 1), "{}", log(&t));
+}
+#[test]
+fn a_ward_paid_by_waterbending_leaves_what_makes_mana() {
+    let mut t = start();
+    let u = on(&mut t, 1, "The Unagi of Kyoshi Island");
+    lands(&mut t, 0, "Forest", 1);
+    let b = on(&mut t, 0, "Grizzly Bears");
+    let a = on(&mut t, 0, "Serra Angel");
+    wear(&mut t, 0, "Paradise Mantle", b);
+    let i = at(&t, b);
+    t.0.bf[i].sick = false;
+    // {4}: the Forest, the Bears for mana, the Mantle and the Angel by being tapped
+    let i = at(&t, u);
+    assert!(t.0.aims_at(i, 0) && perm(&t, b).tapped && perm(&t, a).tapped);
+    let i = at(&t, u);
+    assert!(!t.0.aims_at(i, 0), "nothing is left to pay with");
 }
 
 // ---- the pilot

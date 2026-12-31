@@ -5607,6 +5607,8 @@ fn basic(ty: &str) -> bool { ty.starts_with("Basic ") && ty.split(' ').any(|w| w
 /// Keyword-only lines of the oracle text ("Flying, haste"), so the mapping needn't repeat them.
 fn text_keywords(text: &str) -> u64 {
     let mut out = 0;
+    // (what the other face says isn't true of this one: Terra flew because Esper Terra does)
+    let text = text.split(" // ").next().unwrap();
     for line in text.lines() {
         let line = line.split(" (").next().unwrap().trim();
         let ks: Vec<_> = line.split(", ").map(|w| keyword(&w.to_lowercase().replace(' ', "_"))).collect();

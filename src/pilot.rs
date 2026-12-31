@@ -1309,6 +1309,10 @@ impl Game {
         if self.bf.len() > HEAP && !self.is_human(p) { self.one_of_each(&mut v) }
         // --- staples
         if self.any.staples && !self.is_human(p) { v.retain(|&a| !self.idles(p, a)) }
+        // --- names3 (all abilities gone until end of turn, and nothing else: only in a fight of its own)
+        if self.any.named && !self.is_human(p) && !(self.phase == Phase::Combat && (self.active == p || self.bf.iter().any(|m| m.attacking == Some(p)))) {
+            v.retain(|&a| !matches!(a, Action::Cast(f, x) if self.from_card(p, f).is_some_and(|c| { let s = &self.def(c).r.spree; !s.is_empty() && s.iter().enumerate().filter(|(k, _)| x >> k & 1 == 1).all(|(_, m)| m.fx.iter().all(|f| matches!(f, Fx::StripAll { .. }))) })))
+        }
         // --- names3 (The Chain Veil without a planeswalker only costs life)
         if self.any.named && !self.is_human(p) && !self.bf.iter().any(|m| m.ctrl == p && m.types & PLANESWALKER != 0) { v.retain(|&a| !a.cast().and_then(|(f, _)| self.from_card(p, f)).is_some_and(|c| self.def(c).r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::VeilMore))))) }
         if self.any.zones && !self.is_human(p) { v.retain(|&a| !self.zones_waits(p, a)) }
