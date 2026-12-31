@@ -258,3 +258,111 @@ fn a_kindred_spell_shares_a_type() {
     let k = f("kindred");
     assert!(t.0.fits(&k, &v, 0, g) && !t.0.fits(&k, &b, 0, g));
 }
+
+// ---- what a last reader found, and cards of all sides together
+#[test]
+fn enchanted_by_an_aura_of_yours_whoever_attacks_with_it() {
+    let mut t = table(&["Killian, Decisive Mentor", "Cryoshatter", "Pacifism"]);
+    on(&mut t, 0, "Killian, Decisive Mentor");
+    let (a, b) = (on(&mut t, 1, "Craw Wurm"), on(&mut t, 2, "Craw Wurm"));
+    wear(&mut t, 0, "Pacifism", a);
+    wear(&mut t, 1, "Pacifism", b);
+    for (p, x, n) in [(2, b, 0), (1, a, 1)] {
+        attack(&mut t, p, &[(x, 3)]);
+        assert_eq!(t.0.pl[0].hand.len(), n, "{}", log(&t));
+    }
+}
+#[test]
+fn the_first_card_cycled_in_a_turn() {
+    for before in [false, true] {
+        let mut t = table(&["Valiant Rescuer", "Tranquil Thicket"]);
+        if !before { on(&mut t, 0, "Valiant Rescuer"); }
+        lands(&mut t, 0, "Forest", 2);
+        (t.0.active, t.0.phase) = (0, Phase::Main1);
+        for k in 0..2 {
+            hold(&mut t, 0, "Tranquil Thicket");
+            let k0 = t.0.pl[0].hand.len() - 1;
+            t.0.act(0, Action::Cycle(k0));
+            t.0.settle();
+            if k == 0 && before { on(&mut t, 0, "Valiant Rescuer"); }
+        }
+        assert_eq!(there(&t, 0, "Human Soldier 1/1"), !before as usize, "{}", log(&t));
+    }
+}
+#[test]
+fn two_upkeeps_under_a_curse() {
+    let mut t = table(&["Curse of Unbinding", "Paradox Haze"]);
+    for n in ["Curse of Unbinding", "Paradox Haze"] { let c = on(&mut t, 0, n); let i = at(&t, c); t.0.bf[i].mark = Some(1) }
+    for n in ["Forest", "Serra Angel", "Forest", "Forest", "Craw Wurm", "Forest"] { on_top(&mut t, 1, n) }
+    upkeep(&mut t, 1);
+    assert_eq!((there(&t, 0, "Craw Wurm"), there(&t, 0, "Serra Angel"), t.0.pl[1].gy.len()), (1, 1, 3), "{}", log(&t));
+}
+#[test]
+fn counters_of_renown_and_what_they_set_off() {
+    let mut t = table(&["Constable of the Realm", "Hardened Scales"]);
+    let c = on(&mut t, 0, "Constable of the Realm");
+    on(&mut t, 0, "Hardened Scales");
+    let s = on(&mut t, 1, "Serra Angel");
+    let i = at(&t, s);
+    t.0.bf[i].tapped = true;
+    attack(&mut t, 0, &[(c, 1)]);
+    assert_eq!((perm(&t, c).counters, there(&t, 1, "Serra Angel")), (3, 0), "{}", log(&t));
+    kill(&mut t, c);
+    assert_eq!(there(&t, 1, "Serra Angel"), 1, "{}", log(&t));
+}
+#[test]
+fn unearthed_and_lent_abilities() {
+    let mut t = table(&["Canoptek Tomb Sentinel", "Guardian Scalelord"]);
+    let s = enters(&mut t, 0, "Canoptek Tomb Sentinel");
+    on(&mut t, 1, "Serra Angel");
+    kill(&mut t, s);
+    lands(&mut t, 0, "Forest", 7);
+    (t.0.active, t.0.phase) = (0, Phase::Main1);
+    let a = t.0.actions(0, false).into_iter().find(|x| matches!(x, Action::GyAbility(..))).expect("unearth");
+    t.0.act(0, a);
+    t.0.settle();
+    assert_eq!(there(&t, 1, "Serra Angel"), 0, "{}", log(&t));
+    // (a Wurm with the Dragon's abilities: seven power bring back a Wurm)
+    let w = on(&mut t, 0, "Craw Wurm");
+    bury(&mut t, 0, "Craw Wurm");
+    let g = enters(&mut t, 0, "Guardian Scalelord");
+    let to = if perm(&t, w).counters == 1 { w } else { g };
+    attack(&mut t, 0, &[(to, 1)]);
+    assert_eq!((there(&t, 0, "Craw Wurm"), has(&t, w, FLYING) || to == g), (2, true), "{}", log(&t));
+}
+#[test]
+fn a_copied_prototype_at_full_speed() {
+    let mut t = table(&["Mendicant Core, Guidelight", "Rust Goliath"]);
+    let m = on(&mut t, 0, "Mendicant Core, Guidelight");
+    lands(&mut t, 0, "Forest", 6);
+    for _ in 0..4 {
+        t.0.turn += 4;
+        upkeep(&mut t, 0);
+        attack(&mut t, 0, &[(m, 1)]);
+    }
+    t.0.pl[0].hand.clear();
+    t.0.bf.iter_mut().for_each(|m| m.tapped = false);
+    cast(&mut t, 0, "Rust Goliath", 1);
+    let c = id(&t, "Rust Goliath");
+    let mut of: Vec<_> = t.0.bf.iter().filter(|m| m.card == c).map(|m| (m.p, m.t)).collect();
+    of.sort();
+    assert_eq!(of, [(3, 5), (3, 5)], "{}", log(&t));
+}
+/// `words` leaves out what is empty and nothing else.
+#[test]
+fn brief_words_say_it_all() {
+    let mut n = 0;
+    for f in std::fs::read_dir("data/cards").unwrap().map(|f| f.unwrap().path()).chain([std::path::PathBuf::from("data/library/works.json")]) {
+        let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
+        for v in ["cards", "tokens"].iter().filter_map(|s| j[s].as_object()).flat_map(|o| o.values()).map(|v| if v.is_array() { &v[6] } else { v }) {
+            let Ok(r) = serde_json::from_value::<Rules>(v.clone()) else { continue };
+            let said = |w: &str| -> std::collections::BTreeSet<String> {
+                let id = w.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|x| x.starts_with(|c: char| c.is_uppercase()) && !["None", "Rules"].contains(x)).map(String::from);
+                id.chain(w.match_indices(": true").map(|(k, _)| w[..k].rsplit(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap().to_string())).collect()
+            };
+            assert_eq!(said(&format!("{r:?}")), said(&crate::db::words(&r)));
+            n += 1;
+        }
+    }
+    assert!(n > 20_000);
+}

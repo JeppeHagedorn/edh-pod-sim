@@ -189,8 +189,8 @@ impl Game {
         self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WakeCombat))))
     }
     pub(super) fn refresh_alena(&mut self) {
-        let n: Vec<i32> = (0..self.pl.len() as u8).map(|p| self.bf.iter().filter(|m| m.ctrl == p && !m.blank && self.def(m.card).r.strike_bonus).count() as i32).collect();
-        if n.iter().all(|&n| n == 0) { return }
+        if self.rare(STRIKES).next().is_none() { return }
+        let n: Vec<i32> = (0..self.pl.len() as u8).map(|p| self.rare(STRIKES).filter(|m| m.ctrl == p).count() as i32).collect();
         for m in &mut self.bf { if m.types & CREATURE != 0 { m.p += n[m.ctrl as usize] * m.strikes } }
     }
     /// What each land tapped for mana adds for p: green, any colour.

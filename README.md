@@ -299,7 +299,7 @@ Cards mapped by name, one after the other (`src/named.rs`, `src/names2.rs`, `src
 {"do": "venture"}, {"do": "initiative"}, "if": "completed"   the next room of a dungeon ("rooms" of its entry), taking the initiative, having completed a dungeon (src/dungeons.rs)
 "act": [{"cost": "{4}", "bends": true, ...}]                 waterbend: artifacts and creatures may be tapped for it; "unlike": 3: sacrifice three artifact tokens with different names
 "price": {"behold": "Elf"}, "ninjas": "{2}{U}{B}"            an Elf is exiled as a cost and kept; creature cards in hand have ninjutsu for this
-{"on": "scried"}, "surveiled", "foreseen" (either), "spread"    a player scries, surveils, proliferates (`amount`); "cycled", "touched" (becomes a target), "explored", "swollen" (monstrous), "gone"
+{"on": "scried"}, "surveiled", "foreseen" (either), "spread"    a player scries, surveils, proliferates (`amount`); "cycled" (`amount`: how many by that player this turn), "touched" (becomes a target), "explored", "swollen" (monstrous), "gone"
 "marks": true, "cursed": "foe"                               enchant player: {"do": "damage", "to": "marked_player"}, "creature of_marked", "that_is_marked"; "self": the pilot takes itself, "opp": only an opponent
 "aim_less": [{"f": "creature tapped", "n": 3}]               {3} less if it targets one ("of": for matching spells you cast; below 0: more); "hue_less": ["UU", "1 if ..."]: colours off
 "thrift": {"f": "Equipment you", "equips": true, "all": true}   equip abilities cost {1} less; "cycles": cycling

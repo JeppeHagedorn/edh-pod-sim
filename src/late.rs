@@ -21,6 +21,8 @@ pub(crate) struct State {
     pub(super) wounds: Vec<(u32, u32)>,
     pub(crate) crews: Vec<(u32, u32)>,
     pub(super) warped: bool,
+    /// how many cards each player has cycled this turn
+    pub(super) cycled: Vec<u8>,
     /// this combat, once blocks are declared: what blocks each attacker (`Any::jots`)
     pub(super) fights: Vec<(u32, Vec<u32>)>,
     pub(super) declared: bool,
@@ -176,10 +178,12 @@ impl Game {
         }
         self.idx(id)
     }
-    /// p has cycled this card.
+    /// p has cycled this card ("amount": how many this turn, with it).
     pub(super) fn cycled(&mut self, p: u8, card: CardId) {
         let v = self.card_view(card, p);
-        self.emit_n(Ev::Cycled, v, p, 0)
+        self.late.cycled.push(p);
+        let n = self.late.cycled.iter().filter(|&&q| q == p).count() as i32;
+        self.emit_n(Ev::Cycled, v, p, n)
     }
     /// It has become tapped: by whom, where an effect did it.
     pub(super) fn tapped_by(&mut self, v: View) {
@@ -220,7 +224,7 @@ impl Game {
         let last = self.late.last;
         self.late.casts = (self.pl[last as usize].cast_all, self.pl.iter().map(|q| q.cast_all).max().unwrap_or(0));
         self.late.last = self.active;
-        if self.late.sky != 0 { self.dusk_or_dawn() } self.late.aimed.clear(); self.late.tapped.clear(); self.late.wounds.clear(); self.late.crews.clear(); self.late.warped = false }
+        if self.late.sky != 0 { self.dusk_or_dawn() } self.late.aimed.clear(); self.late.tapped.clear(); self.late.wounds.clear(); self.late.crews.clear(); self.late.warped = false; self.late.cycled.clear() }
     // ---- numbers and filters
     pub(super) fn num_late(&self, n: &Num, c: &Ctx) -> i32 {
         match n {

@@ -5753,9 +5753,12 @@ pub const EQUIP_FREE: u32 = 1 << 16;
 pub const PIPS: u32 = 1 << 17;
 pub const OFFERS: u32 = 1 << 18;
 pub const PAIRS: u32 = 1 << 19;
+pub const ASCENDS: u32 = 1 << 20;
+pub const DRAWS_TWICE: u32 = 1 << 21;
+pub const STRIKES: u32 = 1 << 22;
 fn rare(r: &Rules) -> u32 {
     [(PERMITS, !r.permits.is_empty()), (TWICE, !r.twice.is_empty()), (CANT_LOSE, r.cant_lose), (KEEP_RED, r.keep_red), (MANA_GRANT, r.mana_grant.is_some()), (EXTRA_C, r.extra_c), (MANA_LEND, r.mana_lend.is_some()), (ENTERS, r.enter_double.is_some() || r.enter_mute),
-     (PIPS, r.pips), (OFFERS, r.offer.is_some()), (PAIRS, r.pair_mana.is_some()),
+     (PIPS, r.pips), (OFFERS, r.offer.is_some()), (PAIRS, r.pair_mana.is_some()), (ASCENDS, r.ascend), (DRAWS_TWICE, r.draw_twice), (STRIKES, r.strike_bonus),
      (EQUIP_FREE, r.equip_free.is_some()), (ATTACK_TAX, r.attack_tax != 0 || r.attack_tax_by.is_some()), (CAST_TOP, r.cast_top.is_some()), (ECHO, r.echo),
      (BANS, !r.bans.is_empty()), (TAPS_FOR, r.taps_for.is_some()), (NO_FREE, r.no_free || r.no_free_all), (LENDS_IF, r.lend_any_if.is_some()),
      (HUSHES, r.act.iter().any(|a| a.fx.iter().any(|f| matches!(f, Fx::Forbid { .. } | Fx::NextSure { .. }))))].iter().filter(|x| x.1).fold(0, |a, x| a | x.0)
@@ -6038,6 +6041,7 @@ impl Any {
     /// (some token is replaced by others, not only doubled)
     pub fn bloom_tokens(&self) -> bool { self.others }
     pub fn of(c: &Card) -> Any {
+        let said = words(&c.r);
         // --- named
         let wear = c.r.prot_all.is_some() || c.r.equip.as_ref().is_some_and(|e| e.guards != 0 || e.alien || e.prot_choice || e.umbra || e.pariah || e.fresh_kw.0 != 0 || e.gild || e.artifact || e.land || e.ward.is_some() || e.needs_aura || e.tough_if_vigilant || e.yours || e.harm)
             || c.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::TakesDamage))) || c.r.spell.iter().any(|f| matches!(f, Fx::Shelter { .. }));
@@ -6087,7 +6091,7 @@ impl Any {
             // --- events
             events: eventful(c), blows: c.r.trig.iter().any(|t| matches!(t.on, Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll)), states: c.r.trig.iter().any(|t| t.on == Ev::State),
             // --- named
-            named: named(c), prized: c.r.equip.as_ref().is_some_and(|q| q.prize > 0.0), worlds: c.world, wakes: c.r.trig.iter().any(|t| t.on == Ev::Woke), puts: c.r.trig.iter().any(|t| t.on == Ev::Puts),
+            named: named_by(c, &said), prized: c.r.equip.as_ref().is_some_and(|q| q.prize > 0.0), worlds: c.world, wakes: c.r.trig.iter().any(|t| t.on == Ev::Woke), puts: c.r.trig.iter().any(|t| t.on == Ev::Puts),
             // --- lasting
             lasting: every(&c.r).into_iter().any(|f| matches!(f, Fx::Rule { .. } | Fx::Brand { .. } | Fx::Grant { .. } | Fx::Emblem { .. } | Fx::Prepare { .. } | Fx::CastCopy { .. } | Fx::CopyAs { .. } | /* --- names4 */ Fx::Nemesis | Fx::Slice { .. } | Fx::Mimic { .. } | Fx::CourtCopy { .. } | Fx::CastCopyX { .. } | Fx::Encode { .. })) || c.r.prepared,
             // --- permits
@@ -6100,7 +6104,7 @@ impl Any {
             seeks: c.r.agent || c.r.no_search || c.r.trig.iter().any(|t| t.on == Ev::Searched), pours: c.r.tap_more.is_some() || c.r.tap_times.is_some() || c.r.tap_all.is_some() || c.r.spell.iter().any(|f| matches!(f, Fx::Tide | Fx::Muck)),
             exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), watches: watches(c) || /* late */ c.r.riots || c.r.unleash, zones: zones(c), leaders: leaders(c), mills: mills(c), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
             // --- late
-            late: late(c), jots: { let w = format!("{:?}", c.r); ["WoundedBy", "CrewedSrc", "BlocksSrc", "BlocksIt", "BlockedBySrc", "Unblocked", "Unblocking"].iter().any(|x| w.contains(x)) }, tells: c.r.trig.iter().any(|t| tells(t.on)), buried: c.r.trig.iter().any(|t| t.zone == Zone::Graveyard && t.cond.is_some() && t.on != Ev::Upkeep && t.on != Ev::End),
+            late: late(c), jots: ["WoundedBy", "CrewedSrc", "BlocksSrc", "BlocksIt", "BlockedBySrc", "Unblocked", "Unblocking"].iter().any(|x| said.contains(x)), tells: c.r.trig.iter().any(|t| tells(t.on)), buried: c.r.trig.iter().any(|t| t.zone == Zone::Graveyard && t.cond.is_some() && t.on != Ev::Upkeep && t.on != Ev::End),
         }
     }
 }
@@ -6121,9 +6125,10 @@ fn tells(e: Ev) -> bool {
 }
 // --- named
 /// Some rule of it is in src/named.rs and has to be looked for.
-fn named(c: &Card) -> bool {
+fn named(c: &Card) -> bool { named_by(c, &words(&c.r)) }
+/// (`words`: what `words` makes of its rules)
+fn named_by(c: &Card, words: &str) -> bool {
     let r = &c.r;
-    let words = format!("{r:?}");
     // --- names4
     let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell | Fx::Amulet | Fx::Nemesis | Fx::Voyage { .. } | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::Poach { .. } | Fx::Handy | Fx::Blooded | Fx::Initiative | Fx::Venture { .. } | Fx::Slice { .. } | Fx::AfterCombat | Fx::Second);
     if r.embalmed || words.contains("Unstruck") || words.contains("Dungeons(") || r.siege.is_some() || r.rams.is_some() || r.sages || r.ninjas.is_some() || r.keeps_tokens || r.loyal_fast || r.echoes_foes || r.tucks || !r.rooms.is_empty() || r.act.iter().any(|a| a.bends || a.unlike > 0) || r.price.as_ref().is_some_and(|a| a.behold.is_some()) || r.mana.iter().any(|a| a.pure)
@@ -6716,11 +6721,11 @@ impl Db {
         if r.wastes { for w in ["Cave", "Desert", "Gate", "Lair", "Locus", "Mine", "Power-Plant", "Planet", "Sphere", "Tower", "Town", "Urza's"] { if let Some(i) = known.iter().position(|x| x == w) { subs |= 1u128 << i } } }
         // --- blocks
         for s in &mut r.stat { s.type_bits = s.types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b) }
-        let words = format!("{r:?}");
+        let words = words(&r);
         let asks = (words.contains("Past(") || /* --- late, named3 */ words.contains("Recent") || words.contains("sunk: true") || !r.less_first.is_empty() || words.contains("Stormed") || words.contains("Converge") || r.trig.iter().any(|t| t.on == Ev::Buried || t.on == Ev::Sacrificed), words.contains("by: [(") || words.contains("theirs: true") || words.contains("at_that: true") || words.contains("notit: true") || words.contains("namesake: true") || /* --- late */ words.contains("KinIt") || words.contains("BlocksIt") || words.contains("YouPut") || r.growth.iter().any(|g| g.by != ""));
         let blooms = r.from_top.is_some() || r.gold_level > 0 || r.free_hand || r.ascend || r.max_hand > 0 || r.lend_kept.is_some() || r.marks || ["LevelUp", "Emblem {", "Hold {", "Control {", "Prize", "SureBeasts", "VowAll", "Gambit", "Tick"].iter().any(|w| words.contains(w));
         // (`shield` of `Fx::Hold`, not that of the rules: Shigeki's deck played by Alena's rules for it)
-        let (golden, shielding, walls_off) = (r.gold_level > 0 || words.contains("Golden") || words.contains("Golds"), format!("{:?}", effects(&r)).contains("shield: true") || words.contains("Counted(\"shield\")"), words.contains("VowAll") || words.contains("Gambit"));
+        let (golden, shielding, walls_off) = (r.gold_level > 0 || words.contains("Golden") || words.contains("Golds"), self::words(&effects(&r)).contains("shield: true") || words.contains("Counted(\"shield\")"), words.contains("VowAll") || words.contains("Gambit"));
         let sized = r.trig.iter().enumerate().filter(|(_, t)| format!("{:?}", t.fx).contains("SrcPower")).fold(0, |a, (k, _)| a | 1 << k);
         let trig_mask = r.trig.iter().filter(|t| t.zone == Zone::Battlefield).fold(0, |a, t| a | 1u128 << t.on as u32);
         let gy = r.mayhem.is_some() || r.retrace || r.harmonize.is_some() || r.flashback.is_some() || r.flashback_tap.is_some() || r.gy_cast.is_some() || r.escape.is_some() || r.disturb.is_some() || r.act.iter().any(|a| a.zone == Zone::Graveyard) || r.trig.iter().any(|t| t.zone == Zone::Graveyard) || r.stat.iter().any(|s| s.zone == Zone::Graveyard);
@@ -6861,6 +6866,31 @@ fn lacks(r: &Rules, has: &dyn Fn(&str) -> bool) -> Option<String> {
     for n in r.mints.iter().filter_map(|m| m.name.as_ref()) { if !has(n) { return Some(format!("no token '{n}'")) } }
     for l in &r.lend { if let Some(e) = lent_rules(l).map_or_else(Some, |r| lacks(&r, has)) { return Some(e) } }
     check_names(has, "", effects(r)).err().map(|e| e.trim_start_matches(": ").to_string())
+}
+/// What `{:?}` writes, without the fields that say nothing (None, false, 0, an empty list or text): there are hundreds, and every card is searched for some sixty words.
+pub(crate) fn words(r: &impl std::fmt::Debug) -> String {
+    struct Brief { text: String, piece: usize, field: usize, value: usize }
+    impl std::fmt::Write for Brief {
+        fn write_str(&mut self, s: &str) -> std::fmt::Result {
+            let at = self.text.len();
+            if s.len() == 2 { match s {
+                // (the piece before it was the name of the field)
+                ": " => (self.field, self.value) = (self.piece, at + 2),
+                ", " | " }" if self.value > 0 => {
+                    let empty = matches!(&self.text[self.value..], "None" | "false" | "0" | "[]" | "\"\"");
+                    self.value = 0;
+                    if empty { self.text.truncate(self.field); if s == ", " { return Ok(()) } }
+                }
+                _ => {}
+            } }
+            self.piece = at.min(self.text.len());
+            self.text += s;
+            Ok(())
+        }
+    }
+    let mut b = Brief { text: String::new(), piece: 0, field: 0, value: 0 };
+    std::fmt::Write::write_fmt(&mut b, format_args!("{r:?}")).unwrap();
+    b.text
 }
 pub(crate) fn effects(r: &Rules) -> Vec<&Vec<Fx>> {
     let mut fxs: Vec<&Vec<Fx>> = vec![&r.spell];

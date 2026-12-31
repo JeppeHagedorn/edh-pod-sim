@@ -735,10 +735,10 @@ impl Game {
             }
             Fx::PayFor { cost, then } => {
                 if !self.can_pay(me, cost, None, 0) { return }
-                let (src, it, that) = (c.src, c.it, c.that);
+                let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
                 let go = |g: &mut Game, k: usize| if k == 1 {
                     g.pay(me, cost, None, 0);
-                    let mut c = Ctx { it, that, ..g.ctx(me, src) };
+                    let mut c = Ctx { it, that, x, n, ..g.ctx(me, src) };
                     g.run(then, &mut c);
                 };
                 let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words(then)));

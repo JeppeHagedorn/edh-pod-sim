@@ -678,10 +678,12 @@ impl Game {
         let p = q.ctrl;
         // --- names2
         self.named.about = Some(q.src);
+        // (a loop resolves hundreds of triggers: whether the copy could be paid for isn't asked for each)
+        if self.copying || self.split_second() { return }
         let ready = self.trigger_copier(p).is_some() && self.can_copy(p).is_some();
         // --- names3 (or a card in hand that does it once)
         let half = !ready && self.any.named && self.depth == 0 && self.half_copier(p).is_some();
-        if self.copying || self.split_second() || !ready && !half { return }
+        if !ready && !half { return }
         if let Some((f, under_you)) = Self::mass_flicker(fxs).filter(|_| ready) {
             // the person starts the loop, then it runs by itself
             if self.is_human(p) && !self.choose_may(p, "Copy this trigger, again and again while it gains something?", Some(q.src.card), |_| true) { return }

@@ -160,7 +160,7 @@ impl Game {
     /// The city's blessing, and control that lasts as long as something else does. True: something changed.
     pub(super) fn bloom_state(&mut self) -> bool {
         for p in 0..self.pl.len() as u8 {
-            if !self.pl[p as usize].blessed && self.has(p, |r| r.ascend) && self.bf.iter().filter(|m| m.ctrl == p).count() >= 10 {
+            if !self.pl[p as usize].blessed && self.rare(ASCENDS).any(|m| m.ctrl == p) && self.bf.iter().filter(|m| m.ctrl == p).count() >= 10 {
                 self.pl[p as usize].blessed = true;
                 say!(self, "    {} has the city's blessing", self.name(p));
                 return true;

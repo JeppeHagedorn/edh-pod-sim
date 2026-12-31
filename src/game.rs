@@ -1704,8 +1704,10 @@ impl Game {
     pub fn fits(&self, f: &Filter, v: &View, me: u8, me_id: u32) -> bool {
         // --- blocks
         if f.0.iter().any(|x| x.more.is_some()) { return f.0.iter().any(|x| self.fits_more(x, v, me, me_id)) }
-        matches(f, v, me, me_id, self.deck(me).tribe)
-            && (!f.0.iter().any(|x| x.bearer) || self.bearer_of(me_id) == Some(v.id))
+        if !matches(f, v, me, me_id, self.deck(me).tribe) { return false }
+        // (each line below asks for one of these)
+        if !f.0.iter().any(|x| x.bearer | x.fighting | x.snow | x.ours | x.foe | x.blocking | x.at_you | x.fresh | x.drowns | x.kin | x.led_color) { return true }
+        (!f.0.iter().any(|x| x.bearer) || self.bearer_of(me_id) == Some(v.id))
             && (!f.0.iter().any(|x| x.fighting) || self.idx(v.id).is_some_and(|i| self.bf[i].attacking.is_some() || self.bf[i].blocking))
             && (!f.0.iter().any(|x| x.snow) || self.def(v.card).snow)
             // --- kastral
@@ -1725,7 +1727,10 @@ impl Game {
         let m = &self.bf[i];
         let near = |f: &F| battles::kinds_fit(f.types, f.not_types, m.types) && (f.sub == 0 || f.sub & m.subs != 0)
             && match f.who { Who::Any => true, Who::You => m.ctrl == me, Who::Opp => m.ctrl != me } && !(f.other && m.id == me_id);
-        if !f.0.is_empty() && !f.0.iter().any(near) { return false }
+        // (a loop: `any` isn't inlined here, and this is asked more often than anything else)
+        let mut fits = f.0.is_empty();
+        for x in &f.0 { if near(x) { fits = true; break } }
+        if !fits { return false }
         // (nothing else is asked)
         if f.0.iter().all(|f| f.plain) {
             // (more than a million power, or less than minus a million, is out of the range that stands for "any")
@@ -2143,9 +2148,16 @@ impl Game {
         if self.any.vren { self.bare = self.bf.iter().any(|m| self.def(m.card).r.strips && !m.blank) }
         // what is attached to what
         let mut worn: Vec<(usize, usize, &'static Equip)> = vec![];
+        let (mut goaded, mut odd, mut shaped, mut hung) = (false, false, false, false);
         if self.any.wear { self.loosen() }
         for i in 0..n {
-            if self.bf[i].attached == 0 { continue }
+            // (in one look, what few permanents are: the passes below that ask for it are left out otherwise)
+            let m = &self.bf[i];
+            goaded |= m.goad.is_some();
+            odd |= m.lost != 0 || m.god || m.husk || m.numb.is_some();
+            shaped |= !m.shapes.is_empty();
+            if m.attached == 0 { continue }
+            hung = true;
             if self.bf[i].hung.0 != self.bf[i].attached { self.bf[i].hung = (self.bf[i].attached, self.moment()) }
             let Some(e) = &self.def(self.bf[i].card).r.equip else { continue };
             match self.idx(self.bf[i].attached) {
@@ -2154,12 +2166,12 @@ impl Game {
             }
         }
         // --- named3 (what took the abilities of something has left)
-        if self.any.named && self.bf.iter().any(|m| m.shapes.iter().any(|s| s.tie.is_some())) { let ids: Vec<u32> = self.bf.iter().map(|m| m.id).collect(); for m in &mut self.bf { m.shapes.retain(|s| s.tie.is_none_or(|t| ids.contains(&t))) } }
+        if shaped && self.any.named && self.bf.iter().any(|m| m.shapes.iter().any(|s| s.tie.is_some())) { let ids: Vec<u32> = self.bf.iter().map(|m| m.id).collect(); for m in &mut self.bf { m.shapes.retain(|s| s.tie.is_none_or(|t| ids.contains(&t))) } }
         // --- names3
         self.cuts.clear();
         self.ageless.clear();
         for &(i, j, e) in &worn { if e.blank || e.gild || e.moon { self.cuts.push((j, self.bf[i].hung.1, self.bf[i].id)) } }
-        for i in 0..n {
+        for i in 0..if shaped { n } else { 0 } {
             for k in 0..self.bf[i].shapes.len() {
                 let s = &self.bf[i].shapes[k];
                 if s.ground || s.copied || !(s.stripped || s.gild || s.waste || s.pt.is_some()) { continue }
@@ -2375,11 +2387,11 @@ impl Game {
             if self.any.burn && e.legend_kw.0 != 0 && self.def(self.bf[j].card).legendary { self.bf[j].kw |= e.legend_kw.0 }
         }
         // --- vren
-        if self.any.vren && (self.bare || self.bf.iter().any(|m| m.numb.is_some())) { self.strip_kws() }
+        if self.any.vren && (self.bare || odd && self.bf.iter().any(|m| m.numb.is_some())) { self.strip_kws() }
         if self.any.ring { self.show_bearer() }
         // --- giada
         // --- sai
-        for i in 0..n {
+        for i in 0..if hung { n } else { 0 } {
             let q = self.bf[i].attached;
             if q == 0 || self.bf[i].blank || !self.def(self.bf[i].card).r.frozen { continue }
             if let Some(j) = self.idx(q) {
@@ -2391,7 +2403,7 @@ impl Game {
         // --- gisa
         // --- ghalta
         // --- zaffai
-        for m in &mut self.bf { if m.goad.is_some() { m.kw |= UNBLOCKABLE } }
+        if goaded { for m in &mut self.bf { if m.goad.is_some() { m.kw |= UNBLOCKABLE } } }
         // --- borg
         // --- satya
         // --- gornog
@@ -2401,9 +2413,11 @@ impl Game {
         // --- sidisi
         // --- brago
         for i in 0..n {
-            if self.bf[i].kw & PRO_RED != 0 { self.bf[i].tprot |= 1 << 3 }
-            if self.bf[i].detained.is_some() { self.bf[i].kw |= CANT_ATTACK | CANT_BLOCK }
-            if !self.hot(self.bf[i].card).creature_if { continue }
+            let m = &mut self.bf[i];
+            if m.kw & PRO_RED != 0 { m.tprot |= 1 << 3 }
+            if m.detained.is_some() { m.kw |= CANT_ATTACK | CANT_BLOCK }
+            let card = m.card;
+            if !self.hot(card).creature_if { continue }
             if let Some(k) = self.def(self.bf[i].card).r.creature_if.as_ref() {
                 if !self.cond(k, &self.ctx(self.bf[i].ctrl, self.view(i))) { self.bf[i].types &= !CREATURE }
             }
@@ -2412,7 +2426,7 @@ impl Game {
         // --- alexios
         if self.any.limits { self.urge() }
         if self.any.gifts { self.prod() }
-        for m in self.bf.iter_mut().filter(|m| m.lost != 0) { m.kw &= !m.lost }
+        if odd { for m in self.bf.iter_mut().filter(|m| m.lost != 0) { m.kw &= !m.lost } }
         // --- staples
         if self.any.arms { self.take_keywords() }
         // --- lightpaws
@@ -2423,11 +2437,11 @@ impl Game {
         // --- irenicus
         
         // --- loki
-        if self.bf.iter().any(|m| m.god) { let g = self.db.sub_bit("God"); for m in self.bf.iter_mut().filter(|m| m.god) { m.subs |= g } }
+        if odd && self.bf.iter().any(|m| m.god) { let g = self.db.sub_bit("God"); for m in self.bf.iter_mut().filter(|m| m.god) { m.subs |= g } }
         // --- magar
         if self.any.sly { self.slip_by() }
         // --- xyris
-        for m in self.bf.iter_mut().filter(|m| m.husk) { m.types &= !CREATURE }
+        if odd { for m in self.bf.iter_mut().filter(|m| m.husk) { m.types &= !CREATURE } }
         // --- alena
         if self.any.alena { self.refresh_alena() }
         // --- kastral
@@ -4350,9 +4364,12 @@ impl Game {
         #[allow(unused_mut)]
         let (mut more, mute) = if matches!(ev, Ev::Enter | Ev::EnterSelf) { self.enter_rules(&it) } else { ([0; 4], 0) };
         // --- xyris
-        if self.any.draw_twice && ev == Ev::Draw { for m in self.bf.iter().filter(|m| !m.blank && self.def(m.card).r.draw_twice) { more[m.ctrl as usize] += 1 } }
+        if self.any.draw_twice && ev == Ev::Draw { for m in self.rare(DRAWS_TWICE) { more[m.ctrl as usize] += 1 } }
+        let mut given = false;
         for i in 0..self.bf.len() {
-            let (card, id, ctrl) = (self.bf[i].card, self.bf[i].id, self.bf[i].ctrl);
+            let m = &self.bf[i];
+            let (card, id, ctrl) = (m.card, m.id, m.ctrl);
+            given |= m.also.is_some() || m.given.is_some();
             if self.hot(card).trig_mask & bit == 0 { continue }
             let d = self.def(card);
             if mute >> ctrl & 1 == 1 { continue }
@@ -4381,7 +4398,7 @@ impl Game {
             }
         }
         // --- satya
-        for i in 0..self.bf.len() {
+        for i in 0..if given { self.bf.len() } else { 0 } {
             // --- lasting (and what was given to it)
             if self.bf[i].also.is_none() && self.bf[i].given.is_none() { continue }
             for card in self.bf[i].also.into_iter().chain(self.bf[i].gifts().iter().map(|g| g.0).collect::<Vec<_>>()) {

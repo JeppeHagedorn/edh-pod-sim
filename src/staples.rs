@@ -2131,7 +2131,7 @@ impl Game {
                 }
             }
             Fx::MaySac { f, then } => {
-                let src = c.src;
+                let (src, x, n) = (c.src, c.x, c.n);
                 let mut of: Vec<(f32, u32)> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == me && self.sacrificable(i) && self.fits_at(f, i, me, src.id)).map(|i| (self.perm_value(i), self.bf[i].id)).collect();
                 of.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
                 if !person { let mut seen = vec![]; of.retain(|x| { let m = &self.bf[self.idx(x.1).unwrap()]; let k = (m.card, m.p); !seen.contains(&k) && { seen.push(k); true } }); of.truncate(8) }
@@ -2140,7 +2140,7 @@ impl Game {
                     let Some(i) = of.get(k).and_then(|x| g.idx(x.1)) else { return };
                     let v = g.view(i);
                     if !g.sacrificed(i) { return }
-                    let mut c = Ctx { it: v, ..g.ctx(me, src) };
+                    let mut c = Ctx { it: v, x, n, ..g.ctx(me, src) };
                     g.run(then, &mut c);
                 };
                 let k = self.ask_each(me, "Sacrifice which #?", about, of.len() + 1, |_, k| or_none(of.get(k).map(|x| Pick::Perm(x.1))), go);

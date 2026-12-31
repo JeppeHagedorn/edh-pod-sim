@@ -1,7 +1,7 @@
-// node tools/play_page.mjs [--pod a,b,c,d] [--seed 1] [--seat 0] [--phone] [--moves 2000] [--shots DIR] [--dir site] [--wild] [--add LIST.txt]
+// node tools/play_page.mjs [--pod a,b,c,d] [--seed 1] [--seat 0] [--phone] [--moves 2000] [--shots DIR] [--dir site] [--wild] [--add LIST.txt,LIST2.txt]
 // Plays a whole game on the built page by clicking what is suggested, and checks on the way that nothing is wider than the screen,
 // that the panel's buttons can be hit, and that undo leads back to the same question. Needs Playwright with Chromium.
-// --add LIST.txt: adds this deck first, as a person does; "added" in --pod is that deck.
+// --add LIST.txt: adds this deck first, as a person does; "added" in --pod is that deck, "added2" that of a second list after a comma.
 // --wild: every other time it clicks on anything that can be chosen (table, hand, sheet, panel) instead of the suggestion.
 import http from "node:http"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -15,10 +15,10 @@ const bad = [], asked = {}, shots = arg("shots", null), shot = new Set(); page.o
 if (!shots) await page.route(/scryfall|fonts\.g/, (r) => r.abort());
 await page.addInitScript(() => { if (location.protocol !== "about:") localStorage.setItem("podsim.speed", "4"); });
 let pod = arg("pod", "wort,giada,gisa,lathliss");
-if (arg("add", null)) {
-  await page.goto(`http://localhost:${server.address().port}/`); await page.locator("#roster [data-add]").click({ timeout: 120000 }); await page.fill("#list", fs.readFileSync(arg("add"), "utf8"));
-  await page.locator("#save:not(:disabled)").click({ timeout: 60000 }); await page.waitForFunction(() => localStorage.getItem("podsim.decks") && !document.querySelector("#decks").hidden, null, { timeout: 120000 });
-  const slug = await page.evaluate(() => document.querySelector("#deckpick [aria-pressed=true]").dataset.s); pod = pod.split(",").map((s) => s === "added" ? slug : s).join(); await page.goto("about:blank");
+for (const [k, list] of (arg("add", null)?.split(",") ?? []).entries()) {
+  await page.goto(`http://localhost:${server.address().port}/`); await page.locator("#roster [data-add]").click({ timeout: 120000 }); await page.fill("#list", fs.readFileSync(list, "utf8"));
+  await page.locator("#save:not(:disabled)").click({ timeout: 60000 }); await page.waitForFunction((n) => (JSON.parse(localStorage.getItem("podsim.decks") ?? "null")?.length ?? Object.keys(JSON.parse(localStorage.getItem("podsim.decks") ?? "{}")).length) > n && !document.querySelector("#decks").hidden, k, { timeout: 120000 });
+  const slug = await page.evaluate(() => document.querySelector("#deckpick [aria-pressed=true]").dataset.s); pod = pod.split(",").map((s) => s === (k ? `added${k + 1}` : "added") ? slug : s).join(); await page.goto("about:blank");
 }
 const seed = arg("seed", "1");
 await page.goto(`http://localhost:${server.address().port}/#pod=${pod}&seed=${seed}&seat=${arg("seat", "0")}`);

@@ -961,7 +961,7 @@ class Late:
         if "Opp" in v or who not in (None, "You") or first and not mine: raise Refuse("trigger Cycled", p.line)
         # (another one: this permanent isn't a card that is cycled)
         f = self.filt(re.sub(r"\+?\b(You(Ctrl|Own)|Other)\b", "", v).replace(".+", ".").replace(".,", ",").rstrip("."), "graveyard")
-        return self.shut("cycled", f, ["that_is_you"] if mine else [], **({"once": True} if first else {}))
+        return self.shut("cycled", f, ["that_is_you"] * mine + ["amount <= 1"] * bool(first))
     def t_BecomesTarget(self, p):
         v, by, kind, first, valiant = (p.get(k) for k in ("ValidTarget", "ValidSource", "SourceType", "FirstTime", "Valiant"))
         if not first and not valiant:

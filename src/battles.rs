@@ -12,9 +12,14 @@ const PROGRESS: f32 = 0.7;
 
 pub(crate) fn is_battle(types: u8) -> bool { types & (BASIC | LAND) == BASIC }
 /// Do a filter's card types (all of `want`, none of `not`) fit these?
-#[inline]
+/// (Asked more often than anything else.)
+#[inline(always)]
 pub(crate) fn kinds_fit(want: u8, not: u8, types: u8) -> bool {
-    if !is_battle(types) { return want & types == want && if not & BATTLE == BATTLE { not & !BATTLE & types == 0 } else { not & types == 0 } }
+    if is_battle(types) { return kinds_fit_long(want, not, types) }
+    want & types == want && (not & types == 0 || not & BATTLE == BATTLE && not & !BATTLE & types == 0)
+}
+/// A battle.
+fn kinds_fit_long(want: u8, not: u8, types: u8) -> bool {
     let rest = types & !BATTLE;
     (want & BATTLE == 0 || want & BATTLE == BATTLE) && want & rest == want & !BATTLE && not & !BATTLE & rest == 0 && not & BATTLE != BATTLE
 }

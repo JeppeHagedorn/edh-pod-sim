@@ -29,9 +29,10 @@ impl Game {
             // --- names2
             || self.any.lasting && self.rulings().iter().any(|x| x.0 != p && self.def(x.1).r.mercy))
     }
-    /// Nothing can make q lose: a permanent of its own (Platinum Angel), a rule for the turn (Angel's Grace), or something of an opponent's. (`has` alone sees the rules, `rare` only the permanents.)
+    /// Nothing can make q lose: a permanent of its own (Platinum Angel), a rule for the turn (Angel's Grace), or something of an opponent's. (`rare` sees only the permanents, not what they were given nor the rules.)
     pub(crate) fn cant_be_out(&self, q: u8) -> bool {
-        self.any.rare & CANT_LOSE != 0 && self.rare(CANT_LOSE).any(|m| m.ctrl == q) || self.any.lasting && self.has(q, |r| r.cant_lose) || self.unlosing(q)
+        self.any.rare & CANT_LOSE != 0 && self.rare(CANT_LOSE).any(|m| m.ctrl == q) || self.any.lasting && (self.bf.iter().any(|m| m.given.is_some() && m.ctrl == q && !m.blank && m.gifts().iter().any(|g| self.def(g.0).r.cant_lose))
+            || { let l = &self.pl[q as usize]; l.alive && l.emblems.iter().copied().chain(l.rules.iter().map(|r| r.card)).any(|c| self.def(c).r.cant_lose) }) || self.unlosing(q)
     }
     /// It was given to its controller for good, or wears something that says so.
     pub(crate) fn bound(&self, i: usize) -> bool {

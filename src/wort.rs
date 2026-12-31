@@ -692,10 +692,11 @@ impl Game {
             }
             Fx::MayPay { cost, fx } => {
                 if !self.can_pay(me, cost, None, 0) { return }
-                let (src, it, that) = (c.src, c.it, c.that);
+                // (X and the amount, too: a spell that is copied has them)
+                let (src, it, that, x, n) = (c.src, c.it, c.that, c.x, c.n);
                 let go = |g: &mut Game, k: usize| if k == 1 {
                     g.pay(me, cost, None, 0);
-                    g.run(fx, &mut Ctx { it, that, ..g.ctx(me, src) });
+                    g.run(fx, &mut Ctx { it, that, x, n, ..g.ctx(me, src) });
                 };
                 let title = self.titled(me, || format!("Pay {} for: {}?", cost_text(cost), self.words_on(fx, &src, &it)));
                 let k = self.ask_each(me, &title, Some(src.card), 2, |_, k| no_yes(k), go);

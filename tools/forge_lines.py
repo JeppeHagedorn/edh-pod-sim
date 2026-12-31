@@ -778,7 +778,8 @@ class Lines:
         if at or "Self" in (v or ""): raise Refuse("trigger AttackersDeclared", p.line)
         if who not in ("You", None) or (who is None and "YouCtrl" not in (v or "")): raise Refuse("trigger AttackersDeclared", f"AttackingPlayer$ {who}")
         f = self.filt(v) if v else "creature you"
-        if "you" not in f.split(): f += " you"
+        # ("enchanted by an Aura you control" says nothing about whose creatures attack)
+        if who and "you" not in f.split(): f += " you"
         t = {"on": "attack_with", "f": f}
         if n:
             if f not in ("creature you",) or not re.fullmatch(r"GE\d+", n): raise Refuse("trigger AttackersDeclared", p.line)
