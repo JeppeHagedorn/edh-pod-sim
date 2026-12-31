@@ -2815,3 +2815,16 @@ fn the_throne_of_a_dungeon_opens_the_next() {
     assert_eq!(t.0.dungeons_done(0), 1, "{}", log(&t));
     assert_eq!(room_of(&t, 0).as_deref(), Some("Secret Entrance"), "{}", log(&t));
 }
+/// Rules that another card at the table used to switch on (found by giving each test only the flags of the cards that it names).
+#[test]
+fn what_each_card_needs_it_switches_on() {
+    let has = |n: &str, f: fn(&crate::db::Any) -> bool| { let t = lone(n); assert!(f(&t.0.any), "{n}") };
+    has("Port Razer", |a| a.limits);
+    has("Serra's Emissary", |a| a.limits && a.harms && a.named);
+    has("Screaming Nemesis", |a| a.lasting && a.named);
+    has("Sunfrill Imitator", |a| a.lasting);
+    has("Invasion of Regatha", |a| a.harms);
+    // ... and nobody else has them for it
+    let db = lone("Grizzly Bears").0.db;
+    assert!(!db.any.harms && !db.any.limits && !db.any.lasting && !db.any.grounds && !db.any.events && !db.any.named);
+}

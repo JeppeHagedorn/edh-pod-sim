@@ -4187,7 +4187,7 @@ impl Game {
             How::Destroy | How::Sacrifice => {
                 // --- staples
                 self.falling = Some(m.types & CREATURE != 0);
-                if self.any.vren || self.any.past || self.any.events { self.to_gy(m.owner, card) } else { self.pl[o].gy.push(card) }
+                if self.any.vren || self.any.named || self.any.past || self.any.events { self.to_gy(m.owner, card) } else { self.pl[o].gy.push(card) }
                 self.falling = None;
                 if self.def(card).types & CREATURE != 0 { self.pl[o].fallen.push(card) }
             }

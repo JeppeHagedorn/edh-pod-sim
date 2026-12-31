@@ -54,7 +54,11 @@ for n, t in tokens.items():
     pt = f' pow={t["pt"][0]} tou={t["pt"][1]}' if "pt" in t else ""
     col = " c=" + (t.get("colors") or "c").lower() if "Creature" in t["type"] else ""
     if n in DOWN: q = f"is:token name:{DOWN[n]}"
-    for query in (q + pt + col, q + pt, q + col, q):
+    # (emblems and dungeons have names of their own, no kind that tells them apart)
+    first, last = [], (q + pt + col, q + pt, q + col, q)
+    if n.startswith("Emblem of "): first, last = [f'is:token t:emblem name:"{n[10:]}"', f't:emblem name:"{n[10:].split(",")[0]}"'], ()
+    if t["type"].startswith("Dungeon"): first, last = [f'!"{n}"'], ()
+    for query in (*first, *last):
         r = call("https://api.scryfall.com/cards/search?" + urllib.parse.urlencode({"q": query, "order": "released"}))
         if r["data"]:
             out[n] = [r["data"][0]["id"], r["data"][0].get("artist", "")]
