@@ -43,6 +43,8 @@ pub(crate) struct Third {
     /// whose next instant or sorcery can't be countered / whose attackers let nobody block with more than one creature this combat, by bit
     pub(super) sure: u8,
     pub(super) tight: u8,
+    /// Sagas that were copied by a Saga this turn
+    echoes: i32,
     /// how often the trigger is copied
     pub(super) copies: i32,
     /// where the spell that is being cast comes from (None: from hand)
@@ -261,6 +263,10 @@ impl Game {
     }
     /// The counterspell said so: the card goes on top of its owner's library.
     pub(super) fn lapse(&mut self, owner: u8, card: CardId) { self.pl[owner as usize].library.push(card); self.pl[owner as usize].known_top = true }
+    /// A Saga makes a copy of an enchantment with lore counters on it: as many a turn as win any fight, a few in a trial.
+    pub(super) fn saga_echo(&mut self) -> bool { self.named.third.echoes += 1; self.named.third.echoes > if self.depth > 0 { 3 } else { 20 } }
+    /// So many combats this turn that the pilot pays for no more.
+    pub(crate) fn fought_enough(&self) -> bool { self.arms.combats >= if self.depth > 0 { 3 } else { 12 } }
     /// Ethersworn Canonist: p has cast a spell that is no artifact.
     pub(super) fn one_more_no(&self, p: u8, card: CardId) -> bool {
         self.named.third.nonart[p as usize & 7] > 0 && self.def(card).types & ARTIFACT == 0 && self.bf.iter().any(|m| !m.blank && self.def(m.card).r.one_nonartifact)
@@ -676,7 +682,7 @@ impl Game {
                 }
             }
             Fx::CastOld => {
-                if self.idx(c.src.id).is_none_or(|i| self.bf[i].ticks > 0) { return }
+                if self.idx(c.src.id).is_none_or(|i| self.bf[i].ticks > 0) || self.depth > 0 { return }
                 // (no trials within trials)
                 // (as if each had flashback for its mana cost, right now)
                 let was = (self.pl[me as usize].flash, self.pl[me as usize].flashy.clone());
@@ -687,7 +693,7 @@ impl Game {
                 let full = self.is_human(me);
                 let all: Vec<Action> = self.actions_of(me, true, full).into_iter().filter(|a| a.cast().is_some_and(|(f, _)| matches!(f, From::Gy(_)) && self.from_card(me, f).is_some_and(|k| of.contains(&k)))).collect();
                 let title = self.titled(me, || "Cast which card from the graveyard?".to_string());
-                let k = if all.is_empty() || self.depth > 1 { all.len() } else { self.ask_each(me, &title, about, all.len() + 1, |g, k| match all.get(k) { Some(a) => Pick::Text({ let (f, x) = a.cast().unwrap(); let n = &g.def(g.from_card(me, f).unwrap()).name; if x == 0 { n.clone() } else { format!("{n} (X or mode {x})") } }), None => Pick::Text("None".into()) }, |g, k| if let Some(&a) = all.get(k) { g.act(me, a) }) };
+                let k = if all.is_empty() || self.depth > 0 { all.len() } else { self.ask_each(me, &title, about, all.len() + 1, |g, k| match all.get(k) { Some(a) => Pick::Text({ let (f, x) = a.cast().unwrap(); let n = &g.def(g.from_card(me, f).unwrap()).name; if x == 0 { n.clone() } else { format!("{n} (X or mode {x})") } }), None => Pick::Text("None".into()) }, |g, k| if let Some(&a) = all.get(k) { g.act(me, a) }) };
                 if let Some(&a) = all.get(k) {
                     let card = a.cast().and_then(|(f, _)| self.from_card(me, f)).unwrap();
                     self.pl[me as usize].flashy = vec![card];

@@ -280,6 +280,8 @@ impl Game {
                 for q in all { if w[q as usize] > 0 { say!(self, "    {} draws {}", self.name(q), w[q as usize]); self.draw(q, w[q as usize]) } }
             }
             Fx::CopyOf { lore, of, n, pt, common, haste, attacking, until, twice, may } => {
+                // --- named3 (an Esper Terra that isn't legendary copies itself without end)
+                if *lore > 0 && self.saga_echo() { return }
                 let n = self.num(n, c);
                 let to = attacking.then_some(c.that);
                 let go = |g: &mut Game, id: u32| {
