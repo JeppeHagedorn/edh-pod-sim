@@ -114,6 +114,8 @@ impl Game {
             && (!k.unplayed || !self.named.more.playing)
             // --- named3
             && self.fits_third(k, v, me)
+            // --- named5
+            && k.fifth.iter().all(|w| self.fits_fifth(*w, v, me_id))
             && (!k.this_cast || v.id == 0 || self.idx(v.id).is_some_and(|i| self.bf[i].was_cast && self.bf[i].born == self.turn))
             && k.beside.as_ref().is_none_or(|f| (0..self.bf.len()).any(|i| self.bf[i].ctrl == v.ctrl && self.fits_at(f, i, me, me_id)))
             // --- sets
@@ -192,6 +194,8 @@ impl Game {
             let by = if g.0.iter().any(|x| x.more.as_ref().is_some_and(|k| k.strange)) { a.id } else { m.id };
             self.fits(g, &self.view(j), m.ctrl, by)
         }))
+            // --- named5 (a rule for the turn)
+            || self.any.lasting && self.rulings().iter().any(|x| self.def(x.1).r.evade.iter().any(|(f, g)| self.fits_at(f, i, x.0, x.2) && self.fits(g, &self.view(j), x.0, x.2)))
     }
     /// How much damage is dealt after what replaces it, and how much is added once everything else has been counted. Whoever is dealt it, or controls what is, puts
     /// that in order (616.1): first what makes it less, then what multiplies it, and last what adds to it.
@@ -273,6 +277,8 @@ impl Game {
         for i in 0..self.bf.len() {
             if self.bf[i].tapped == self.bf[i].was_tapped { continue }
             self.bf[i].was_tapped = self.bf[i].tapped;
+            // --- named5
+            if self.any.named && self.bf[i].tapped { self.first_tap(self.bf[i].id) }
             if self.bf[i].tapped { let v = self.view(i); self.emit(Ev::Tapped, v, v.ctrl); self.emit(Ev::AnyTapped, v, v.ctrl); /* late */ if self.any.tells { self.tapped_by(v) } }
         }
     }
@@ -615,7 +621,7 @@ impl Game {
                 self.run(if won { win } else { lose }, c);
             }
             Fx::Roll { sides, of, plus } => {
-                let n = 1 + self.rng.below(*sides as usize) as i32;
+                let n = self.die(me, *sides);
                 say!(self, "    rolls {n} (d{sides})");
                 c.n = n;
                 if self.any.leaders { self.rolled(me, n) }

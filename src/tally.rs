@@ -280,6 +280,8 @@ impl Game {
     /// Life that is paid for mana has to be there, for all of it together. (Damage from a land is taken for the same: nobody dies of his own land.)
     pub(super) fn outlives(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32) -> bool {
         let life = self.pl[p as usize].life;
+        // --- named5
+        if self.any.named && self.pays_no_life() { return self.plan(p, cost, spell, skip, true).is_none_or(|x| x.life == 0) }
         if life > 12 || cost.h.0 & 64 == 0 && !self.bf.iter().any(|m| m.ctrl == p && !m.tapped && self.def(m.card).r.mana.iter().any(|a| a.life > 0)) { return true }
         self.plan(p, cost, spell, skip, true).is_none_or(|x| x.life == 0 || x.life < life)
     }
@@ -421,6 +423,8 @@ impl Game {
         if less < 0 { k.g = (k.g as i32 - less).min(200) as u8 }
         if less > 0 && k.g > 0 { k.g = (k.g as i32 - less).max((rest == 0) as i32) as u8 }
         k.g = (k.g as i32 - all).max(0) as u8;
+        // --- named5
+        if self.any.named && !equip && !mana { if let Some(i) = at { k.g = (k.g as i32 - self.first_act(i)).max(0) as u8 } }
         k
     }
     // --- names4

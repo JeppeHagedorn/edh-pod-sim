@@ -54,6 +54,11 @@ pub(crate) struct Third {
 /// X of `Action::Cast` from the command zone that means the commander's own ability: put it onto the battlefield (`Rules::from_home`).
 pub const SUMMON: i32 = -901;
 
+impl Third {
+    // --- named5
+    pub(super) fn hit_one(&mut self, q: u8) { self.hits[q as usize & 7] += 1 }
+    pub(super) fn hits_of(&self, q: u8) -> i32 { self.hits[q as usize & 7] }
+}
 impl Game {
     /// Is there such an ability that p can pay for? At any time: it isn't a spell.
     pub(super) fn can_summon(&self, p: u8, f: From) -> bool {
@@ -113,6 +118,8 @@ impl Game {
     /// Damage to the permanent at i, less what is prevented by `Fx::PreventNext`.
     pub(super) fn sheltered_from(&mut self, i: usize, n: i32) -> i32 {
         let id = self.bf[i].id;
+        // --- named5
+        if n > 0 && self.any.named && self.grows_by(id) { self.add_counters(i, n); return 0 }
         let mut n = n;
         for s in self.named.third.shelters.iter_mut().filter(|s| s.0 == id) { let k = s.1.min(n); s.1 -= k; n -= k }
         n
@@ -124,9 +131,11 @@ impl Game {
     /// The attackers are declared.
     pub(super) fn third_attack(&mut self, id: u32, q: u8) {
         self.named.third.struck.push((id, q));
+        // --- named5
+        self.fifth_attack();
         if self.idx(id).is_some_and(|i| !self.bf[i].blank && self.def(self.bf[i].card).r.one_block) { self.named.third.tight |= 1 << (self.active & 7) }
     }
-    pub(super) fn third_hit(&mut self, src: &View, q: u8) { if !self.named.third.stings.contains(&(src.id, q)) { self.named.third.stings.push((src.id, q)) } }
+    pub(super) fn third_hit(&mut self, src: &View, q: u8) { self.fifth_hit(src, q); if !self.named.third.stings.contains(&(src.id, q)) { self.named.third.stings.push((src.id, q)) } }
     /// Somebody attacks whose creature lets nobody block with more than one creature: of these blocks only the best one stands.
     pub(super) fn one_block_each(&self, q: u8, blocks: &mut [(u32, u8, Vec<u32>)]) {
         if self.named.third.tight == 0 || q == self.active { return }
@@ -197,6 +206,8 @@ impl Game {
     }
     /// Something lets p cast this card as though it had flash, for now.
     pub(crate) fn flashes_by(&self, p: u8, card: CardId) -> bool {
+        // --- named5
+        self.any.named && self.flash_next(p, card) ||
         self.any.named && self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.give_flash_if.as_ref().is_some_and(|(f, k)| self.fits(f, &self.card_view(card, p), p, 0) && self.cond(k, &self.ctx(p, self.view(self.idx(m.id).unwrap())))))
     }
     /// What makes ninjutsu abilities cheaper (Silver-Fur Master).

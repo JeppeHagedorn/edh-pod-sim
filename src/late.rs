@@ -159,6 +159,8 @@ impl Game {
     pub(super) fn touched(&mut self, i: usize, by: u8, n: i32) -> Option<usize> {
         let id = self.bf[i].id;
         let v = self.view(i);
+        // --- named5
+        if self.any.named && n == 0 { self.mischief(by) }
         if self.any.tells {
             let before = std::mem::take(&mut self.queue);
             self.emit_n(Ev::Touched, v, by, n);

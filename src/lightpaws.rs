@@ -89,7 +89,7 @@ impl Game {
     /// Umbra armor: the Aura is destroyed instead of the creature at i.
     pub(super) fn umbra_saves(&mut self, i: usize) -> bool {
         let id = self.bf[i].id;
-        let Some(k) = (0..self.bf.len()).find(|&k| self.bf[k].attached == id && self.wear(k).is_some_and(|e| e.umbra)) else { return false };
+        let Some(k) = (0..self.bf.len()).find(|&k| self.bf[k].attached == id && self.wear(k).is_some_and(|e| e.umbra || e.aura.is_some() && self.umbra_mystic(i))) else { return false };
         say!(self, "    {} saves {}", self.def(self.bf[k].card).name, self.def(self.bf[i].card).name);
         (self.bf[i].dmg, self.bf[i].deathtouched) = (0, false);
         if self.bf[k].kw & INDESTRUCTIBLE == 0 { self.leave(k, How::Destroy) }
@@ -100,7 +100,7 @@ impl Game {
     pub(super) fn umbras(&mut self) {
         while let Some(i) = (0..self.bf.len()).find(|&i| {
             let m = &self.bf[i];
-            m.types & CREATURE != 0 && m.t > 0 && m.kw & INDESTRUCTIBLE == 0 && (m.deathtouched || m.dmg >= m.t) && self.bf.iter().any(|a| a.attached == m.id && !a.blank && self.def(a.card).r.equip.as_ref().is_some_and(|e| e.umbra))
+            m.types & CREATURE != 0 && m.t > 0 && m.kw & INDESTRUCTIBLE == 0 && (m.deathtouched || m.dmg >= m.t) && self.bf.iter().any(|a| a.attached == m.id && !a.blank && self.def(a.card).r.equip.as_ref().is_some_and(|e| e.umbra || e.aura.is_some() && self.umbra_mystic(i)))
         }) { self.umbra_saves(i); }
     }
     /// Who takes damage that would be dealt to this player?
@@ -153,6 +153,8 @@ impl Game {
             || q.hushed != 0 && !creature
             // --- named3
             || self.any.named && self.one_more_no(p, card)
+            // --- named5
+            || self.any.named && self.unspoken(p, card)
             // --- staples
             || self.any.staples && self.banned(p, card, from, x) || q.sealed)
     }

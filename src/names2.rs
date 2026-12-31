@@ -97,7 +97,7 @@ impl Game {
     }
     /// So much of n damage makes q lose life (Angel's Grace: down to 1).
     pub(super) fn floored(&self, q: u8, n: i32) -> i32 {
-        if self.any.named && self.pl[q as usize].life >= 1 && self.has(q, |r| r.floor) { n.min(self.pl[q as usize].life - 1) } else { n }
+        if self.any.named && self.pl[q as usize].life >= 1 && (self.has(q, |r| r.floor) || self.floored_while(q)) { n.min(self.pl[q as usize].life - 1) } else { n }
     }
 
     /// The Equipment on it, or it itself, keeps such a spell off (`Equip::wards`).
@@ -281,6 +281,8 @@ impl Game {
     pub(super) fn sent_home(&mut self) {
         self.glimpses_end();
         self.betrayal_ends();
+        // --- named5
+        self.wraiths_go();
         for id in std::mem::take(&mut self.named.called) {
             let Some(i) = self.idx(id) else { continue };
             say!(self, "    {} returns to the command zone", self.def(self.bf[i].real()).name);

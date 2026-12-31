@@ -54,6 +54,8 @@ impl Game {
         self.pl[p as usize].cast_non += (v.types & CREATURE == 0) as i32;
         // --- named3
         self.named.third.nonart[p as usize & 7] += (v.types & ARTIFACT == 0) as i32;
+        // --- named5
+        if self.any.named { self.cast_fifth(p, &v) }
         self.pl[p as usize].cast_colors |= v.colors;
         // --- staples (it was the next one)
         (self.pl[p as usize].sure_next, self.pl[p as usize].tinker) = (false, false);

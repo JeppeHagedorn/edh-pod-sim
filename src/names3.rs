@@ -124,6 +124,8 @@ impl Game {
     }
     /// The crew number, also of a copy that is a Vehicle only because of its own card.
     pub(crate) fn crew_of_mech(&self, m: &Perm) -> Option<i32> {
+        // --- named5
+        if self.any.named && self.def(m.card).r.crew.is_some() { if let Some(n) = self.crew_to(m.ctrl) { return Some(n) } }
         self.def(m.card).r.crew.or_else(|| m.orig.filter(|_| self.any.named && !m.blank).and_then(|o| { let r = &self.def(o).r; r.crew.filter(|_| r.besides.as_ref().is_some_and(|b| b.mech)) }))
     }
 
@@ -188,6 +190,8 @@ impl Game {
             // --- named3
             _ if self.may_betray(e).is_some() => self.may_betray(e),
             BURIED => Some(self.pl[e.owner as usize].gy.contains(&e.card)),
+            // --- named5
+            by if named5::one_of(by) => Some(self.one_open(e)),
             // --- names4
             _ => self.may_play4(p, e),
         }
@@ -197,6 +201,8 @@ impl Game {
         let e = &self.pl[p as usize].exile[i];
         // --- names4
         if e.by == names4::POACHED { return true }
+        // --- named5
+        if named5::one_of(e.by) { return self.one_taken(p, i) }
         if e.by != BURIED { return false }
         let (card, o) = (e.card, e.owner as usize);
         if let Some(k) = self.pl[o].gy.iter().rposition(|&x| x == card) { self.pl[o].gy.remove(k); }

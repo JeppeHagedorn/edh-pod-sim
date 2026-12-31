@@ -60,6 +60,8 @@ impl Game {
         if (m.vowed | m.shy) >> q & 1 == 1 { return false }
         // --- names4
         if self.at_peace(m.ctrl, q) { return false }
+        // --- named5
+        if self.any.named && self.held_back(m, q) { return false }
         // --- names2
         if self.any.named && self.named.fought.contains(&(m.id, q)) { return false }
         // --- named3
@@ -75,14 +77,15 @@ impl Game {
     pub(super) fn within_limits(&self, att: &[(u32, u8)]) -> Vec<(u32, u8)> {
         let at = |id: u32| self.idx(id).map(|i| &self.bf[i]);
         let mut a: Vec<(u32, u8)> = att.iter().copied().filter(|&(id, q)| at(id).is_some_and(|m| self.may_attack(m, q))).collect();
-        if a.len() < 2 { return a }
+        // --- named5
+        if a.len() < 2 { return self.not_alone(a) }
         let pick = |x: &(u32, u8)| { let m = at(x.0).unwrap(); (Game::urgent(m), m.p) };
-        if self.one_fighter() { return a.iter().max_by_key(|x| pick(x)).copied().into_iter().collect() }
+        if self.one_fighter() { return self.not_alone(a.iter().max_by_key(|x| pick(x)).copied().into_iter().collect()) }
         if let Some(&x) = a.iter().find(|x| at(x.0).unwrap().kw & ALONE != 0) {
             if Game::urgent(at(x.0).unwrap()) { return vec![x] }
             a.retain(|x| at(x.0).unwrap().kw & ALONE == 0);
         }
-        self.crowd_out(a)
+        self.not_alone(self.crowd_out(a))
     }
     /// The attack closest to this one that follows the rules: whatever has to attack does (if it can without paying), a goaded creature
     /// somebody else than who goaded it, and where not everything can attack, what fulfils the most of these requirements.
@@ -122,7 +125,8 @@ impl Game {
             return if score(x.0) > sum || score(x.0) == sum && asked { vec![x] } else { rest };
         }
         a.extend(more);
-        self.crowd_out(a)
+        // --- named5
+        self.not_alone(self.crowd_out(a))
     }
     /// Mana that each creature attacking q costs.
     pub(crate) fn attack_tax(&self, q: u8) -> i32 {

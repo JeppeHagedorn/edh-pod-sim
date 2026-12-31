@@ -211,5 +211,7 @@ pub(crate) mod alone;
 mod repaired;
 // --- named3
 mod named3;
+// --- named5
+mod named5;
 // (rounds 2 to 4 and the general parts at one table)
 mod covered;

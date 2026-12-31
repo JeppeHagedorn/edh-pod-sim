@@ -123,7 +123,7 @@ impl Game {
     }
 
     /// Cards that would go to q's graveyard are exiled (an opponent's Leyline of the Void).
-    pub(super) fn leylined(&self, q: u8) -> bool { self.any.named && self.bf.iter().any(|m| m.ctrl != q && !m.blank && self.def(m.card).r.leyline) }
+    pub(super) fn leylined(&self, q: u8) -> bool { self.any.named && self.bf.iter().any(|m| !m.blank && if m.ctrl != q { self.def(m.card).r.leyline } else { /* --- named5 */ self.def(m.card).r.voids_own }) }
 
     // ---- combat, cards in exile
     pub(super) fn land_combat(&mut self, more: bool) {
@@ -159,7 +159,9 @@ impl Game {
         for p in 0..self.pl.len() as u8 {
             if !self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.kindles) { continue }
             let t = self.deck(p).tribe;
-            for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.types & CREATURE != 0) { m.subs |= t }
+            // --- named5
+            let (one, rest) = (self.bf.iter().any(|m| m.ctrl == p && !m.blank && self.def(m.card).r.one_kind), self.db.other_types);
+            for m in self.bf.iter_mut().filter(|m| m.ctrl == p && m.types & CREATURE != 0) { if one { m.subs &= rest; m.kw &= !CHANGELING } m.subs |= t }
         }
     }
 
@@ -437,7 +439,7 @@ impl Game {
             }
             Fx::TwoDice { sides } => {
                 let mut r = [0; 2];
-                for x in &mut r { *x = self.rng.below(*sides as usize) as i32 + 1 }
+                r.copy_from_slice(&self.dice(me, 2, *sides)[..2]);
                 say!(self, "    rolls {} and {}", r[0], r[1]);
                 let v = self.card_view(self.deck(me).commander, me);
                 for x in r { self.emit_n(Ev::Rolled, v, me, x) }
@@ -663,7 +665,7 @@ impl Game {
             }
             Fx::Hex => {
                 let q = c.that;
-                let n = self.rng.below(6) as i32 + 1;
+                let n = self.die(me, 6);
                 say!(self, "    rolls {n}");
                 let v = self.card_view(self.deck(me).commander, me);
                 self.emit_n(Ev::Rolled, v, me, n);

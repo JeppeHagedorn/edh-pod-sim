@@ -1228,7 +1228,7 @@ impl Game {
             if !self.fits(g, &v, p, m.id) && !(more > 0 && !r.life && self.fits(g, &View { mv: v.mv + more, ..v }, p, m.id)) { continue }
             if r.each && d.types & PERMANENT & !LAND & !m.zoned.spent == 0 { continue }
             // (another cost than the mana cost: no other one besides)
-            if (r.life || r.exile > 0) && other || r.life && (q.life < d.mv || d.mv > 0 && (q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss)) { continue }
+            if (r.life || r.exile > 0) && other || r.life && (q.life < d.mv || d.mv > 0 && (q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss || self.any.named && self.pays_no_life())) { continue }
             if r.exile > 0 && q.gy.len() as i32 <= r.exile || r.land && (q.hand.len() as i32 <= d.r.discard_cost || !q.hand.iter().any(|&h| self.def(h).types & LAND != 0)) { continue }
             // --- named
             if r.sac.as_ref().is_some_and(|f| self.many(p, f, m.id).is_empty()) { continue }
@@ -2306,7 +2306,8 @@ impl Game {
         if b.vanish > 0 && !fades { self.named.third.vanish = Some(("time", b.vanish)) }
         if !b.also.is_empty() && !fades { m.also = Some(self.db.index[&b.also]) }
         m.types = d.types | m.shapes.iter().fold(0, |a, s| a | s.types);
-        m.tapped |= d.r.tapped;
+        // --- named5
+        m.tapped |= d.r.tapped || b.asleep;
         say!(self, "    {} copies {}", self.def(was).name, d.name);
     }
     /// The source becomes a copy of a card or permanent: until end of turn (`eot`), or for good.
@@ -2771,7 +2772,7 @@ impl Game {
     pub(super) fn plan_pips(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32, best: bool) -> Option<Paid> {
         if let Some(r) = self.plan_mana(p, cost, spell, skip, best) { return Some(r) }
         let q = &self.pl[p as usize];
-        if q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss { return None }
+        if q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss || self.any.named && self.pays_no_life() { return None }
         let hybrid = if cost.h.0 & 4 != 0 { cost.h.1 } else { 0 };
         for l in 1..=cost.c[2] + hybrid {
             if q.life <= 2 * l as i32 { break }
@@ -3180,8 +3181,7 @@ impl Game {
                 for m in self.bf.iter_mut().filter(|m| ids.contains(&m.id)) { m.court.shun = turn }
                 say!(self, "    creatures of {} can't attack {} this turn", self.name(q), self.def(c.src.card).name);
             }
-            Fx::Dice => for _ in 0..c.x.max(1) {
-                let n = 1 + self.rng.below(6) as i32;
+            Fx::Dice => for n in self.dice(me, c.x.max(1), 6) {
                 say!(self, "    rolls {n}");
                 self.rolled(me, n);
             },

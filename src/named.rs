@@ -74,6 +74,8 @@ pub(crate) struct State {
     pub(crate) third: named3::Third,
     // --- names4
     pub(super) four: names4::Four,
+    // --- named5
+    pub(crate) fifth: named5::Fifth,
 }
 /// (`Playable::by`) an airbent card: castable for {2}
 pub(super) const AIRBENT: u32 = 1 << 26;
@@ -110,6 +112,8 @@ impl Game {
         self.named3_turn();
         // --- names4
         self.names4_turn(p);
+        // --- named5
+        self.named5_turn(p);
         self.named.log.clear();
         self.named.furies.retain(|&q| q != p);
         for m in &mut self.bf { if m.quiet { (m.quiet, m.stilled) = (false, false) } (m.past, m.brisk, m.foiled) = (0, false, false) }
@@ -122,6 +126,8 @@ impl Game {
         self.named3_ends(p);
         // --- names4
         self.names4_ends(p);
+        // --- named5
+        self.named5_ends(p);
         let turn = self.turn;
         let (over, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.named.nabbed).into_iter().partition(|x| x.1 == p && x.2 < turn);
         self.named.nabbed = rest;
@@ -206,6 +212,8 @@ impl Game {
         self.refresh_names3();
         // --- names4
         self.refresh_names4();
+        // --- named5
+        self.refresh_named5();
     }
     /// What this costs somebody who may spend mana as though it were mana of any colour ({C} stays what it is).
     pub(super) fn dyed(&self, p: u8, cost: &Cost, spell: Option<&View>) -> Option<Cost> {
@@ -250,6 +258,8 @@ impl Game {
         let up: Vec<(View, u8, u8)> = (0..self.bf.len()).filter(|&i| self.bf[i].woke > 0).map(|i| (self.view(i), self.bf[i].ctrl, self.bf[i].woke)).collect();
         for m in &mut self.bf { m.woke = 0 }
         for (v, q, n) in up { for _ in 0..n { self.emit(Ev::Woke, v, q) } }
+        // --- named5
+        self.woken_up();
     }
 
     // ---- borrowed abilities
@@ -674,7 +684,7 @@ impl Game {
                 let Some(i) = self.choose_perm(me, "Copy which creature?", about, false, ok, |g| ok(g).into_iter().max_by(|&a, &b| worth(g, a).total_cmp(&worth(g, b)))) else { return };
                 let id = self.bf[i].id;
                 for _ in 0..20 {
-                    let n = 1 + self.rng.below(20) as i32;
+                    let n = self.die(me, 20);
                     say!(self, "    rolls {n} (d20)");
                     if self.any.leaders { self.rolled(me, n) }
                     let Some(i) = self.idx(id) else { return };
@@ -1017,7 +1027,7 @@ impl Game {
     /// An opponent's permanent counters the first spell of its kind each turn. (Its trigger is used up by a spell that can't be countered, too.)
     pub(super) fn foiled_first(&mut self, p: u8, card: CardId, x: i32) -> bool {
         let v = self.spell_view(card, p, x, false);
-        let Some(i) = (0..self.bf.len()).find(|&i| { let m = &self.bf[i]; m.ctrl != p && !m.blank && !m.foiled && self.def(m.card).r.foils.as_ref().is_some_and(|f| self.fits(f, &v, m.ctrl, m.id)) }) else { return false };
+        let Some(i) = (0..self.bf.len()).find(|&i| { let m = &self.bf[i]; m.ctrl != p && !m.blank && !m.foiled && self.def(m.card).r.foils.as_ref().is_some_and(|f| self.fits(f, &v, m.ctrl, m.id)) }) else { return self.foiled_by_rule(p, &v) };
         self.bf[i].foiled = true;
         say!(self, "    {} counters {}", self.def(self.bf[i].card).name, self.def(card).name);
         (self.countered_by, self.rebuffed, self.delayed) = (Some((self.bf[i].ctrl, false)), false, 0);
@@ -1164,7 +1174,7 @@ impl Game {
         if of.is_empty() { return None }
         if let Some(r) = self.plan_mana(p, cost, spell, skip, best) { return Some(Some(r)) }
         let q = &self.pl[p as usize];
-        if q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss { return Some(None) }
+        if q.fixed.is_some() || q.aegis.is_some() || self.named.no_loss || self.pays_no_life() { return Some(None) }
         let mut k = *cost;
         for (n, c) in of.into_iter().enumerate() {
             let l = 2 * (n as i32 + 1);

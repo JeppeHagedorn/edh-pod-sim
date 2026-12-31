@@ -99,8 +99,10 @@ impl Game {
     pub(super) fn convokes(&self, i: usize, spell: Option<&View>) -> bool {
         let m = &self.bf[i];
         let lent = |v: &View, of: fn(&Rules) -> &Option<Filter>| self.any.loans && self.lent_way(m.ctrl, v, of);
+        // --- named5
+        let next = self.any.named && self.named.fifth.convoke >> (m.ctrl & 7) & 1 == 1;
         (self.def(m.card).r.mana.is_empty() || m.types & CREATURE != 0 && m.sick) && spell.is_some_and(|v| v.id == 0
-            && (m.types & CREATURE != 0 && (self.def(v.card).r.convoke || lent(v, |r| &r.lend_convoke)) || m.types & ARTIFACT != 0 && (self.def(v.card).r.improvise || lent(v, |r| &r.lend_improvise))))
+            && (m.types & CREATURE != 0 && (self.def(v.card).r.convoke || next || lent(v, |r| &r.lend_convoke)) || m.types & ARTIFACT != 0 && (self.def(v.card).r.improvise || lent(v, |r| &r.lend_improvise))))
     }
     /// p has died of the lands it tapped: what it paid for never happens.
     pub(super) fn dead_of_barbs(&mut self, p: u8) -> bool {

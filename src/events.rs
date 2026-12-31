@@ -67,6 +67,14 @@ impl Game {
                 if a.tapped { tapped = true } else { ready = true }
             }
         }
+        // --- named5 (rules for a turn)
+        if self.any.lasting {
+            for (q, card, id, _) in self.rulings() {
+                for a in &self.def(card).r.arrivals {
+                    if self.fits(&a.f, &v, q, id) && a.cond.as_ref().is_none_or(|k| self.cond(k, &self.ruling_ctx(q, card, id))) { if a.tapped { tapped = true } else { ready = true } }
+                }
+            }
+        }
         // (if both hold, its controller chooses the order)
         if ready { self.bf[i].tapped = false } else if tapped { self.bf[i].tapped = true }
         ready
@@ -81,6 +89,12 @@ impl Game {
             return true
         }
         let hit = self.bf.iter().filter(|m| !m.blank).find_map(|m| self.def(m.card).r.falls.iter().find(|x| self.fits(&x.f, v, m.ctrl, m.id)).map(|x| (m.id, x)));
+        // --- named5 (a rule for the turn)
+        if hit.is_none() && self.any.lasting {
+            let Some((q, card, rid, x)) = self.rulings().into_iter().find_map(|(q, card, rid, _)| self.def(card).r.falls.iter().find(|x| self.fits(&x.f, v, q, rid)).map(|x| (q, card, rid, x))) else { return false };
+            if !x.fx.is_empty() { let src = self.ruling_ctx(q, card, rid).src; self.meanwhile.push(Meant { src, it: *v, that: v.ctrl, n: 0, fx: &x.fx, keep: None }) }
+            return true
+        }
         let Some((id, x)) = hit else { return false };
         let keep = (x.keep && !v.token).then(|| (self.bf[i].real(), self.bf[i].owner));
         if !x.fx.is_empty() || keep.is_some() { self.meanwhile.push(Meant { src: self.view(self.idx(id).unwrap()), it: *v, that: v.ctrl, n: 0, fx: &x.fx, keep }) }
@@ -125,6 +139,30 @@ impl Game {
                 let whose = match x.who.as_str() { "opps" => m.ctrl != p, "players" => true, _ => m.ctrl == p };
                 if whose && !(x.extra && first) && x.cond.as_ref().is_none_or(|k| self.cond(k, &self.ctx(m.ctrl, self.view(self.idx(m.id).unwrap())))) { all.push((m.id, x)) }
             }
+        }
+        // --- named5 (rules for a while: `replacing` has them by their card)
+        let ruled = |k: CardId| u32::MAX - k as u32;
+        let mut rules: Vec<(u8, CardId, u32, &'static Instead)> = vec![];
+        if self.any.named {
+            for (q, k, id, _) in self.rulings() {
+                if self.replacing.contains(&ruled(k)) { continue }
+                for x in &self.def(k).r.instead {
+                    let whose = match x.who.as_str() { "opps" => q != p, "players" => true, _ => q == p };
+                    if whose && !(x.extra && first) && x.cond.as_ref().is_none_or(|y| self.cond(y, &self.ruling_ctx(q, k, id))) { rules.push((q, k, id, x)) }
+                }
+            }
+        }
+        for (q, k, id, x) in rules {
+            let mut c = Ctx { that: p, ..self.ruling_ctx(q, k, id) };
+            if x.may && !self.choose_may(q, &format!("{}: replace the card?", self.def(k).name), Some(k), |_| true) { continue }
+            say!(self, "    {} instead of a card for {}", self.def(k).name, self.name(p));
+            if first { self.step_draw = None }
+            self.replacing.push(ruled(k));
+            let kept = self.kept();
+            self.run(&x.fx, &mut c);
+            self.keep_on(kept);
+            self.replacing.pop();
+            return true
         }
         for (id, x) in all {
             let Some(i) = self.idx(id) else { continue };
@@ -316,6 +354,8 @@ impl Game {
     // ---- other events
     /// p activates this ability of a permanent.
     pub(super) fn activated(&mut self, p: u8, v: View, ab: &Act) {
+        // --- named5
+        if self.any.named { self.acted(p, &v) }
         // (605.1a: what could add mana, has no target and isn't a loyalty ability)
         let mana = ab.loyalty.is_none() && !ab.fx.is_empty() && ab.fx.iter().any(|f| matches!(f, Fx::AddMana { .. } | Fx::AddAny { .. } | Fx::AddMix { .. } | Fx::AddOf { .. } | Fx::AddFor { .. }));
         if !mana { self.emit_n(Ev::Activates, v, p, ab.loyalty.is_some() as i32) }

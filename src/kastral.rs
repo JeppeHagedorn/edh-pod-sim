@@ -35,8 +35,10 @@ impl Game {
     }
     /// The same for a spell that an effect lets p cast for free. False: p can't pay.
     pub(super) fn pay_far_tax(&mut self, p: u8, place: Option<Place>) -> bool {
-        if !matches!(place, Some(Place::Graveyard | Place::Exile)) { return true }
-        let n = self.far_tax(p, From::Gy(0));
+        // --- named5
+        let least = if self.any.named && self.least_three() { 3 } else { 0 };
+        if least == 0 && !matches!(place, Some(Place::Graveyard | Place::Exile)) { return true }
+        let n = if matches!(place, Some(Place::Graveyard | Place::Exile)) { self.far_tax(p, From::Gy(0)) } else { 0 }.max(least);
         if n == 0 { return true }
         let k = Cost { g: n as u8, ..Cost::default() };
         if !self.can_pay(p, &k, None, 0) { return false }

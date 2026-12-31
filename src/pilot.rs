@@ -840,6 +840,8 @@ impl Game {
     /// ... and as said, for a spell or an ability.
     pub(crate) fn targetable_by(&self, i: usize, by: u8, src: Option<(u8, u8)>, spell: bool) -> bool {
         if self.no_aim { return true }
+        // --- named5
+        if self.any.named && self.out_of_reach(i, by) { return false }
         // --- staples
         if self.any.watches && self.bf[i].ctrl != by && !self.bf[i].blank && self.def(self.bf[i].card).r.ward_blight > 0 && !self.bf.iter().any(|m| m.ctrl == by && m.types & CREATURE != 0) { return false }
         if self.any.leaders && self.bf[i].ctrl != by && !self.bf[i].blank && !self.unwarded(i) && self.def(self.bf[i].card).r.ward_sac.as_ref().is_some_and(|f| self.victims(by, f).len() < self.def(self.bf[i].card).r.ward_sacs.max(1) as usize) { return false }
@@ -1282,6 +1284,8 @@ impl Game {
             let d = self.def(c);
             let col = d.r.mana.iter().any(|a| a.c != "C" && a.only.is_none());
             let mut v = 0.0;
+            // --- named5
+            if self.dear_land(p, c) { v -= 30.0 }
             if d.r.tapped { v += if need { -3.0 } else { 3.0 } }
             // one that would enter tapped now
             if !d.r.land_later && d.r.tapped_unless.as_ref().is_some_and(|k| !self.cond(k, &self.ctx(p, self.card_view(c, p)))) { v += if need { -3.0 } else { 1.5 } }
