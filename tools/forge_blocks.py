@@ -269,11 +269,12 @@ class Blocks:
         if api == "ChangeZone" and p.get("Origin") == "Battlefield" and p.get("Destination") == "Exile" and "Transformed$ True" in s and self.other_face and p.get("Defined", "Self") == "Self" and "ValidTgts" not in p:
             q = P(s)
             for k in ("Origin", "Destination", "Defined"): p.take(k)
-            q.take("DB"); q.need("Origin", "Exile"); q.need("Destination", "Battlefield"); q.need("Defined", "Remembered", "Self", "RememberedLKI", "CorrectedSelf"); q.take("Transformed"); q.take("GainControl"); self.tidy(q.take("SubAbility"))
+            q.take("DB"); q.need("Origin", "Exile"); q.need("Destination", "Battlefield"); q.need("Defined", "Remembered", "Self", "RememberedLKI", "CorrectedSelf"); q.take("Transformed"); yours = q.take("GainControl"); self.tidy(q.take("SubAbility"))
             for k in ("ForgetOtherRemembered", "ForgetRemembered", "RememberChanged"): p.take(k); q.take(k)
             cond, may = self.conds(p, "Condition", c), p.take("Optional") or p.take("OptionalDecider")
             p.done("ChangeZone"); q.done("ChangeZone")
-            fx = [{"do": "flip_over", "name": self.other_face}]
+            # ("under its owner's control": somebody who has only borrowed it loses it)
+            fx = [{"do": "flip_over", "name": self.other_face, **({} if yours else {"owners": True})}]
             if may: fx = [{"do": "may", "fx": fx}]
             return [{"do": "if", "c": cond, "then": fx}] if cond else fx
         return super().known_chain(api, p, sub, c)

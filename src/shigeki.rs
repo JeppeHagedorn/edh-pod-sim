@@ -885,7 +885,7 @@ impl Game {
                 say!(self, "    {} with a gift, again and again: each opponent draws a whole library", self.def(card).name);
                 for o in self.opps(p) {
                     let n = self.pl[o as usize].library.len() as i32 + 1;
-                    if self.depth == 0 { self.draw(o, n) } else if !self.has(o, |r| r.cant_lose) { self.pl[o as usize].life = -999 }
+                    if self.depth == 0 { self.draw(o, n) } else if !self.cant_be_out(o) { self.pl[o as usize].life = -999 }
                 }
             }
             2 => {
@@ -1070,7 +1070,7 @@ impl Game {
     pub(super) fn upkeep_debts(&mut self, p: u8) {
         for k in std::mem::take(&mut self.pl[p as usize].owes) {
             if self.can_pay(p, &k, None, 0) { self.pay(p, &k, None, 0); say!(self, "  pays {} it owes", k.mv()) }
-            else if !self.has(p, |r| r.cant_lose) {
+            else if !self.cant_be_out(p) {
                 say!(self, "  can't pay {} it owes", k.mv());
                 self.pl[p as usize].life = -999;
                 self.settle();

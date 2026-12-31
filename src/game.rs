@@ -83,7 +83,7 @@ pub use bloom::KID;
 pub use staples::{GLEANED, GLEANED_BY, OFFERED};
 // --- named
 pub use named::STASHED;
-pub use blocks::{Shape, FORETOLD, FORETOLD_TURN, LENT};
+pub use blocks::{Moment, Shape, FORETOLD, FORETOLD_TURN, LENT};
 // --- axonil
 #[path = "axonil.rs"]
 pub(crate) mod axonil;
@@ -419,6 +419,9 @@ pub struct Perm {
     pub motley: u8,
     /// its size is the number of lands of its controller
     pub acres: bool,
+    /// what it was last seen attached to, and since when (`Game::moment`) / since when its base power and toughness are those of `tbase`
+    pub hung: (u32, Moment),
+    pub tbase_at: Moment,
     // --- staples
     /// what the rules for playing from the graveyard, and Auras that bring creatures back, note about it
     pub zoned: staples::Zoned,
@@ -976,6 +979,13 @@ pub struct Game {
     land_choice: Option<CardId>,
     /// somebody has a permanent that gives more mana for lands (Crypt Ghast)
     more_mana: bool,
+    /// how many moments were noted; (worked out by `refresh`) what has lost its abilities, since when, and by what permanent (`cut_off`)
+    moments: u32,
+    /// how much of the last spell's cost was paid by tapping creatures or artifacts, not with mana
+    pub(super) helped: i32,
+    cuts: Vec<(usize, Moment, u32)>,
+    /// (with `cuts`) what rules without a permanent say, of which it isn't known how old they are
+    ageless: Vec<usize>,
     // --- brago
     /// permanents that their controllers are about to sacrifice (Reality Acid left)
     dying: Vec<u32>,
@@ -1521,7 +1531,7 @@ impl Game {
             stack: vec![], casts: 0, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: None, breaking: false, aim: None, keep: Default::default(), apart: Default::default(), flicked: false, lean: false,
             token_pt: None, before_blocks: false, by_spell: false, extra_turns: vec![], resume: None,
             more: vec![], back: None, throttle: false, no_block: vec![], died: false,
-            cast_now: false, sacked: None, land_choice: None, more_mana: false,
+            cast_now: false, sacked: None, land_choice: None, more_mana: false, moments: 0, helped: 0, cuts: vec![], ageless: vec![],
             face_down: None, phased: vec![], returns: vec![], draws: vec![], countered_by: None, unblocked: vec![], ending: false,
             // --- lightpaws
             law: 0, place: None, casting: false, aura_to: None, aura_color: None, src_of: None, doom: None, sweep: false, hurt: 0, peril: None,
@@ -1580,7 +1590,7 @@ impl Game {
             stack: self.stack.clone(), casts: self.casts, copies_paid: 0, from_hand: false, force: None, volley_at: None, hunt: self.hunt, breaking: self.breaking, aim: None, keep: Default::default(), apart: Default::default(), flicked: false, lean: false,
             token_pt: None, before_blocks: self.before_blocks, by_spell: self.by_spell, extra_turns: self.extra_turns.clone(), resume: self.resume,
             more: self.more.clone(), back: self.back, throttle: self.throttle, no_block: self.no_block.clone(), died: self.died,
-            cast_now: false, sacked: self.sacked, land_choice: None, more_mana: self.more_mana,
+            cast_now: false, sacked: self.sacked, land_choice: None, more_mana: self.more_mana, moments: self.moments, helped: self.helped, cuts: self.cuts.clone(), ageless: self.ageless.clone(),
             face_down: None, phased: self.phased.clone(), returns: self.returns.clone(), draws: self.draws.clone(), countered_by: None, unblocked: self.unblocked.clone(), ending: false,
             // --- lightpaws
             law: self.law, place: None, casting: false, aura_to: self.aura_to, aura_color: self.aura_color, src_of: self.src_of, doom: self.doom, sweep: self.sweep, hurt: self.hurt, peril: self.peril,
@@ -2037,16 +2047,26 @@ impl Game {
                 }
                 // --- tally
                 let (p, t) = s.by_mark.map_or((p, t), |k| { let n = self.kind_on(&self.bf[i], k); (p * n, t * n) });
+                let kw = if self.cut_off(i, id) && !self.ageless.contains(&(s as *const Static as usize)) { 0 } else { s.kw.0 };
                 let m = &mut self.bf[i];
                 m.p += p;
                 m.t += t;
-                m.kw |= s.kw.0;
+                m.kw |= kw;
                 if !s.sub.is_empty() { m.subs |= sub }
                 // --- blocks
                 m.types |= s.type_bits;
                 if s.every { m.subs |= !self.db.other_types }
             }
         }
+    }
+    // ---- the order in time (613.7), as far as something asks for it
+    /// Now, among the moments at which permanents entered: (the last number that was given, how many moments were noted before).
+    pub(super) fn moment(&mut self) -> Moment { self.moments += 1; (self.next_id - 1, self.moments) }
+    /// Since when this permanent does what it does: since it entered, or was attached.
+    pub(super) fn since(&self, id: u32) -> Moment { match self.idx(id) { Some(i) if self.bf[i].attached != 0 => self.bf[i].hung.1, _ => (id, 0) } }
+    /// What this permanent gives to the one at i is older than what has taken all abilities away from that. (Of an emblem nobody knows how old it is: it is never cut off.)
+    pub(super) fn cut_off(&self, i: usize, by: u32) -> bool {
+        by != 0 && !self.cuts.is_empty() && self.cuts.iter().any(|c| c.0 == i && c.2 != by && self.since(by) < c.1)
     }
     // ---- derived characteristics
     pub fn refresh(&mut self) {
@@ -2079,10 +2099,24 @@ impl Game {
         if self.any.wear { self.loosen() }
         for i in 0..n {
             if self.bf[i].attached == 0 { continue }
+            if self.bf[i].hung.0 != self.bf[i].attached { self.bf[i].hung = (self.bf[i].attached, self.moment()) }
             let Some(e) = &self.def(self.bf[i].card).r.equip else { continue };
             match self.idx(self.bf[i].attached) {
                 Some(j) if (self.bf[j].types & CREATURE != 0 || e.moon || e.land || e.gild || e.doom || e.any || self.def(self.bf[i].card).r.land_mana > 0 && self.bf[j].types & LAND != 0) && self.bf[j].tprot & self.def(self.bf[i].card).colors == 0 => worn.push((i, j, e)),
                 _ => self.bf[i].attached = 0,
+            }
+        }
+        // --- names3
+        self.cuts.clear();
+        self.ageless.clear();
+        for &(i, j, e) in &worn { if e.blank || e.gild || e.moon { self.cuts.push((j, self.bf[i].hung.1, self.bf[i].id)) } }
+        for i in 0..n {
+            for k in 0..self.bf[i].shapes.len() {
+                let s = &self.bf[i].shapes[k];
+                if s.ground || s.copied || !(s.stripped || s.gild || s.pt.is_some()) { continue }
+                let cuts = s.stripped || s.gild;
+                if s.at == (0, 0) { let now = self.moment(); self.bf[i].shapes[k].at = now }
+                if cuts { let at = self.bf[i].shapes[k].at; self.cuts.push((i, at, 0)) }
             }
         }
         // --- named
@@ -2190,7 +2224,7 @@ impl Game {
             if d.r.station.as_ref().is_some_and(|s| !s.never_creature && self.bf[i].charge >= s.n) { types |= CREATURE }
             if self.bf[i].robot { (types, subs) = (types | ARTIFACT, subs | self.db.robot) }
             if self.bf[i].borg { (types, subs) = (types | ARTIFACT | CREATURE, self.db.borg) }
-            kw |= self.bf[i].tsafe | self.bf[i].guise.0;
+            if !self.bf[i].dulled() { kw |= self.bf[i].tsafe | self.bf[i].guise.0 }
             let m = &mut self.bf[i];
             m.base = base;
             m.p = base[0] + p;
@@ -2221,6 +2255,7 @@ impl Game {
                 // (emblems are done)
                 if emblem && self.any.bloom { continue }
                 let x = self.ruling_ctx(q, c, id);
+                if !self.cuts.is_empty() { self.ageless.extend(self.def(c).r.stat.iter().map(|s| s as *const Static as usize)) }
                 for s in &self.def(c).r.stat { if s.cond.as_ref().is_none_or(|k| self.cond(k, &x)) { statics.push((q, id, s, self.num(&s.p, &x), self.num(&s.t, &x))) } }
             }
         }
@@ -2266,10 +2301,11 @@ impl Game {
                 let id = self.bf[i].id;
                 if k > 0 && ids.contains(&id) && !self.fits_at(f, i, ctrl, id) { k -= 1 }
                 if k > 0 {
+                    let kw = if s.kw.0 != 0 && ids.iter().all(|&x| self.cut_off(i, x)) && !self.ageless.contains(&(s as *const Static as usize)) { 0 } else { s.kw.0 };
                     let m = &mut self.bf[i];
                     m.p += k * p;
                     m.t += k * t;
-                    m.kw |= s.kw.0;
+                    m.kw |= kw;
                 }
             }
         }
@@ -2279,6 +2315,7 @@ impl Game {
             let (p, t) = (self.num(&e.p, &c), self.num(&e.t, &c));
             self.bf[j].p += p;
             self.bf[j].t += t;
+            if self.cut_off(j, self.bf[i].id) { continue }
             self.bf[j].kw |= e.kw.0;
             // --- axonil
             if self.any.burn && e.legend_kw.0 != 0 && self.def(self.bf[j].card).legendary { self.bf[j].kw |= e.legend_kw.0 }
@@ -2982,6 +3019,8 @@ impl Game {
         // --- axonil
         // --- names3
         if self.any.named && spell.is_some_and(|v| v.id == 0) { self.named.more.beasts = used.iter().filter(|&&i| self.bf[i].types & CREATURE != 0).map(|&i| self.def(self.bf[i].card).r.mana.iter().map(|a| a.n).max().unwrap_or(1).max(1)).sum() }
+        // (a creature tapped for convoke, or an artifact for improvise, is no mana)
+        self.helped = if spell.is_some_and(|v| v.id == 0) { used.iter().filter(|&&i| self.convokes(i, spell)).count() as i32 } else { 0 };
         if self.unpaid && (cost.mv() > 0 && (pool != self.pl[p as usize].pool || used.iter().any(|&i| !self.convokes(i, spell)))) { self.unpaid = false }
         // --- named
         if self.any.named { if let Some(v) = spell.filter(|v| v.id == 0) { self.named.convoked = (v.card, used.iter().filter(|&&i| self.bf[i].types & CREATURE != 0 && self.convokes(i, spell)).map(|&i| self.bf[i].id).collect()) } }
@@ -3270,7 +3309,7 @@ impl Game {
                     if k == 1 { self.wonder(p, c) }
                 }
                 None if self.any.draws && self.has(p, |r| r.wins_empty) => return self.wins_by_drawing(p),
-                None if self.has(p, |r| r.cant_lose) || self.unlosing(p) => return,
+                None if self.cant_be_out(p) => return,
                 None => {
                     say!(self, "{} draws from an empty library", self.name(p));
                     self.pl[p as usize].life = -999;
@@ -3615,7 +3654,7 @@ impl Game {
             // --- tally
             marks: vec![], rooted: None, worn_out: 0,
             // --- xyris and ivy
-            pile: vec![], leashes: vec![], fist: false, twist: false, insight: 0, walk: 0, echoing: false, stilled: false, woke: 0, quiet: false, past: 0, brisk: false, tilled: false, mate: 0, foiled: false, blitzed: false, motley: 0, acres: false,
+            pile: vec![], leashes: vec![], fist: false, twist: false, insight: 0, walk: 0, echoing: false, stilled: false, woke: 0, quiet: false, past: 0, brisk: false, tilled: false, mate: 0, foiled: false, blitzed: false, motley: 0, acres: false, hung: (0, (0, 0)), tbase_at: (0, 0),
             // --- staples
             zoned: Default::default(), court: Default::default(),
             // --- end
@@ -4492,7 +4531,7 @@ impl Game {
         if self.over { return }
         let mut gone = vec![];
         // (all at the same time: who was kept from losing isn't lost because the one who kept them is)
-        let safe: Vec<bool> = (0..self.pl.len()).map(|p| self.pl[p].alive && (self.rare(CANT_LOSE).any(|m| m.ctrl == p as u8) || self.unlosing(p as u8))).collect();
+        let safe: Vec<bool> = (0..self.pl.len()).map(|p| self.pl[p].alive && self.cant_be_out(p as u8)).collect();
         for p in 0..self.pl.len() {
             if safe[p] { self.pl[p].beaten = false; continue }
             if self.pl[p].alive && (self.pl[p].life <= 0 || self.pl[p].beaten || self.pl[p].poison >= 10 || self.pl[p].cmd_dmg.iter().chain(&self.pl[p].partner_dmg).any(|&d| d >= 21)) {
@@ -7144,6 +7183,7 @@ impl Game {
                 if let Some(i) = singer.and_then(|h| self.idx(h)) { self.bf[i].tapped = true; say!(self, "    taps {}", self.def(self.bf[i].card).name) }
                 self.keep.set(0);
                 if let Some(id) = palace { self.tap_palace(p, id) }
+                let spent = cost.mv() - self.helped;
                 if self.dead_of_barbs(p) { return }
                 let unpaid = self.unpaid;
                 // --- sephiroth
@@ -7218,12 +7258,12 @@ impl Game {
                 // --- names3 (whose card it is)
                 let v = if self.any.named { View { owner, ..v } } else { v };
                 // --- named
-                self.named.spent = cost.mv();
+                self.named.spent = spent;
                 self.whence = None;
                 self.stack.push(OnStack { card, ctrl: p, x, mv: v.mv, target: self.aim.take(), warned: false });
                 // --- xyris
                 if self.any.solo && self.stack.last().is_some_and(|s| s.target.is_none()) { let t = self.solo_aim(p, card, x); if let Some(s) = self.stack.last_mut() { s.target = t } }
-                if self.any.gifts { self.spent.push((card, p, cost.mv())) }
+                if self.any.gifts { self.spent.push((card, p, spent)) }
                 self.declare();
                 let lost = aimed && !self.aim_paid(p);
                 if lost || self.countered(p, card, x) {
@@ -7253,7 +7293,7 @@ impl Game {
                     self.fizzled = true;
                     return;
                 } else {
-                    self.spent_now = cost.mv();
+                    self.spent_now = spent;
                     self.on_cast(v, p, x, unpaid);
                     let echo = if self.any.ivy { self.on_aim(p) } else { None };
                     self.own_window(p, true, true, aimed);
@@ -7275,7 +7315,7 @@ impl Game {
                     self.aims_anew();
                     let aura = self.force.is_some() && (aimed || self.any.vren || self.any.ivy || self.seated()) && d.r.equip.as_ref().is_some_and(|q| q.aura.is_some());
                     if aura { self.aura_to = self.force.take() }
-                    (self.came, self.spent_now) = (v.whence, cost.mv());
+                    (self.came, self.spent_now) = (v.whence, spent);
                     let id = self.next_id;
                     // --- axonil
                     if palace.is_some() { self.crowned(p, card) }

@@ -120,6 +120,8 @@ impl Card {
     }
 }
 impl Perm {
+    /// It has lost its abilities until end of turn.
+    pub(crate) fn dulled(&self) -> bool { self.shapes.iter().any(|s| s.stripped && !s.lasting) }
     /// Every card that goes somewhere when it leaves (what it is itself, unless it is merged).
     pub(super) fn cards(&self) -> Vec<CardId> {
         if self.pile.is_empty() { vec![self.real()] } else { self.pile.iter().filter_map(|x| x.real).collect() }

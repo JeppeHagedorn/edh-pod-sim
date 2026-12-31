@@ -352,7 +352,7 @@ impl Game {
                 say!(self, "    reveals {}: {n} life", self.def(k).name);
                 self.pl[me as usize].hand.push(k);
                 self.lose_life(me, n);
-                if self.pl[me as usize].life <= 0 && !self.has(me, |r| r.cant_lose) { return }
+                if self.pl[me as usize].life <= 0 && !self.cant_be_out(me) { return }
             },
             Fx::Mirage { f, stays } => {
                 let id = c.src.id;

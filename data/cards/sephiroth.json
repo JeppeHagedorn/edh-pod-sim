@@ -24,7 +24,7 @@
 "Eagles of the North": {"overrun": true, "cycle": "{1}", "cycle_to": "Plains", "trig": [{"on": "enter_self", "do": [{"do": "pump", "p": 1, "kw": "first_strike", "to": "each creature you"}]}]},
 "Enduring Innocence": {"trig": [{"on": "enter", "f": "creature you other power<=2", "once": true, "do": [{"do": "draw"}]}, {"on": "die_self", "do": [{"do": "return_husk"}]}], "value": 3},
 "Erode": {"needs": "#creature foe + #planeswalker foe >= 1", "spell": [{"do": "remove", "how": "destroy", "to": "creature | planeswalker"}, {"do": "as", "who": "its_controller", "fx": [{"do": "search", "f": "basic land", "to": "battlefield", "tapped": true}]}]},
-"Explorer's Scope": {"equip": {"cost": "{1}"}, "trig": [{"on": "attack", "f": "bearer", "do": [{"do": "top_land"}]}], "value": 1.5},
+"Explorer's Scope": {"equip": {"cost": "{1}", "prize": 1.5}, "trig": [{"on": "attack", "f": "bearer", "do": [{"do": "top_land"}]}], "value": 1.5},
 "Generous Gift": {"spell": [{"do": "remove", "how": "destroy", "to": "permanent"}, {"do": "token", "name": "Elephant 3/3", "who": "its_controller"}]},
 "Glimmer Lens": {"equip": {"cost": "{1}{W}"}, "trig": [{"on": "enter_self", "do": [{"do": "living_weapon", "token": "Rebel 2/2"}]}, {"on": "attack", "f": "bearer", "if": "attackers >= 2", "do": [{"do": "draw"}]}], "value": 2.2},
 "Guide of Souls": {"trig": [{"on": "enter", "f": "creature you other", "do": [{"do": "life", "n": 1}, {"do": "energy", "n": 1}]}, {"on": "attack_group", "f": "you", "do": [{"do": "pay_energy", "n": 3, "then": [{"do": "mark", "f": "creature attacking", "fx": [{"do": "counters", "n": 2, "to": "it"}, {"do": "keyword_counter", "kw": "flying", "to": "it"}]}]}]}], "value": 2.5, "note": "the creature doesn't become an Angel"},

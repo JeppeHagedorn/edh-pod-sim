@@ -29,6 +29,10 @@ impl Game {
             // --- names2
             || self.any.lasting && self.rulings().iter().any(|x| x.0 != p && self.def(x.1).r.mercy))
     }
+    /// Nothing can make q lose: a permanent of its own (Platinum Angel), a rule for the turn (Angel's Grace), or something of an opponent's. (`has` alone sees the rules, `rare` only the permanents.)
+    pub(crate) fn cant_be_out(&self, q: u8) -> bool {
+        self.any.rare & CANT_LOSE != 0 && (self.rare(CANT_LOSE).any(|m| m.ctrl == q) || self.any.lasting && self.rulings().iter().any(|x| x.0 == q && self.def(x.1).r.cant_lose)) || self.unlosing(q)
+    }
     /// It was given to its controller for good, or wears something that says so.
     pub(crate) fn bound(&self, i: usize) -> bool {
         let m = &self.bf[i];
@@ -198,7 +202,7 @@ impl Game {
         let about = Some(c.src.card);
         match fx {
             Fx::LoseGame => {
-                if self.has(me, |r| r.cant_lose) || self.unlosing(me) { say!(self, "    {} can't lose the game", self.name(me)); return }
+                if self.cant_be_out(me) { say!(self, "    {} can't lose the game", self.name(me)); return }
                 say!(self, "    {} loses the game", self.name(me));
                 self.pl[me as usize].beaten = true;
             }

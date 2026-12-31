@@ -583,7 +583,7 @@ impl Game {
             Fx::InfestTools { n } => if let Some(i) = self.bf.iter().position(|m| m.ctrl == me && self.def(m.card).r.trig.iter().any(|t| t.on == Ev::MinusPut && matches!(t.fx.first(), Some(Fx::Charge { .. })))) { let n = self.enough(me, 2, *n); self.add_charge(i, n) }
             Fx::OakGrows { n } => if let Some(i) = self.idx(c.src.id) { self.bf[i].counters += n }
             Fx::Bleed => for q in self.opps(me) {
-                if self.has(q, |r| r.cant_lose) { continue }
+                if self.cant_be_out(q) { continue }
                 self.pl[q as usize].life = self.pl[q as usize].life.min(0);
             }
             Fx::YawgmothChain => {

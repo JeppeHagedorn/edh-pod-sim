@@ -83,7 +83,9 @@ impl Game {
     /// (without what it does to its controller)
     pub(crate) fn creature_worth(&self, i: usize) -> f32 {
         let m = &self.bf[i];
-        let k = (m.kw | m.lost) & !m.brief;
+        // --- names3 (abilities that are back when the turn ends)
+        let dulled = m.dulled();
+        let k = (m.kw | m.lost | if dulled { self.hot(m.card).kw | m.ckw } else { 0 }) & !m.brief;
         // tokens that go at the end of turn, a land that is a creature this turn, a card that returns to hand
         if m.until.is_some() && !m.copy { return if m.until == Some(How::Bounce) { 1.7 } else { 0.0 } }
         if m.crewed && m.types & LAND != 0 {
@@ -112,7 +114,7 @@ impl Game {
         if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
         if k & LIFELINK != 0 { p *= 1.3 }
         if self.any.combat_times && m.p > 0 { p *= 1.0 + 0.6 * (self.combat_times(m.id, Some(m.owner)).max(self.combat_times(m.id, Some((m.owner + 1) % 4))) - 1) as f32 }
-        let mut v = p + 0.4 * tough + if m.blank { 0.0 } else { self.def(m.card).engine + if self.any.watches { self.fed(i) } else { 0.0 } };
+        let mut v = p + 0.4 * tough + if m.blank && !dulled { 0.0 } else { self.def(m.card).engine + if self.any.watches { self.fed(i) } else { 0.0 } };
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
         if k & (HEXPROOF | SHROUD) != 0 { v += 0.8 }
@@ -413,6 +415,8 @@ impl Game {
         v += self.minus_worth(p);
         // --- alexios
         if self.any.limits { v += self.worn_value(p) }
+        // --- names3
+        if self.any.prized { v += self.worn_prizes(p) }
         // --- lightpaws
         // --- shigeki
         // --- irenicus
@@ -1305,6 +1309,8 @@ impl Game {
         if self.bf.len() > HEAP && !self.is_human(p) { self.one_of_each(&mut v) }
         // --- staples
         if self.any.staples && !self.is_human(p) { v.retain(|&a| !self.idles(p, a)) }
+        // --- names3 (The Chain Veil without a planeswalker only costs life)
+        if self.any.named && !self.is_human(p) && !self.bf.iter().any(|m| m.ctrl == p && m.types & PLANESWALKER != 0) { v.retain(|&a| !a.cast().and_then(|(f, _)| self.from_card(p, f)).is_some_and(|c| self.def(c).r.act.iter().any(|a| matches!(a.fx.first(), Some(Fx::VeilMore))))) }
         if self.any.zones && !self.is_human(p) { v.retain(|&a| !self.zones_waits(p, a)) }
         if self.any.leaders && !self.is_human(p) { self.court_picks(p, instant, &mut v) }
         if !self.is_human(p) { self.no_idle_gift(p, &mut v); self.sash_stays_free(p, &mut v) }
@@ -1784,6 +1790,9 @@ impl Game {
         // (what makes a crowd greater: with somebody to attack)
         if matches!(a.fx.first(), Some(Fx::Shape { pt: Some(_), to: Sel::Each(_), .. })) { return !instant && self.active == p && self.attack_ahead() && self.bf.iter().any(|m| m.ctrl == p && self.can_attack(m)) }
         if matches!(a.fx.first(), Some(Fx::Gate)) { return !instant && self.active == p && self.attack_ahead() && self.opps(p).into_iter().any(|q| self.alive().into_iter().all(|r| self.pl[r as usize].life <= self.pl[q as usize].life)) && self.bf.iter().any(|m| m.ctrl == p && m.p > 0 && m.past == 0 && self.can_attack(m)) }
+        // --- names3 (a counter with evasion for any creature that attacks: Minas Morgul; its own size: PuPu UFO)
+        if let Some(Fx::Aim { fx, .. }) = a.fx.first() { if let Some(Fx::KeywordCounter { kw, .. }) = fx.first() { return !instant && self.active == p && self.attack_ahead() && self.bf.iter().any(|m| m.ctrl == p && m.p > 0 && m.kw & kw.0 == 0 && self.can_attack(m)) } }
+        let new = new || matches!(a.fx.first(), Some(Fx::Shape { pt: Some(_), to: Sel::Src, .. }));
         new && !instant && self.active == p && self.attack_ahead() && (self.can_attack(m) || hastens)
     }
     fn pays_in_combat(&self, p: u8, a: Action) -> bool {

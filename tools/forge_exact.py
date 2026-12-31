@@ -12,7 +12,7 @@ def every(x, key="", up=()):
     """(key, value, the dicts around it) of everything in an entry."""
     if isinstance(x, dict):
         for k, v in x.items():
-            if k in ("value", "note", "play"): continue
+            if k in ("value", "note", "play", "prize"): continue
             yield k, v, (x, *up); yield from every(v, k, (x, *up))
     elif isinstance(x, list):
         for v in x: yield key, v, up; yield from every(v, key, up)

@@ -130,7 +130,7 @@ impl Game {
         let unpaid = self.unpaid;
         let v = self.spell_view(card, p, 0, from_hand);
         // --- names3 (whose card it is)
-        let v = if self.any.named { View { owner, ..v } } else { v };
+        let v = if self.any.named { View { owner, token: after == After::Nowhere, ..v } } else { v };
         self.whence = None;
         self.use_discounts(p, &v);
         let before = self.casts;
