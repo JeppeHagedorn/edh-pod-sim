@@ -1137,6 +1137,7 @@ impl Game {
             Fx::EndTurn => "end the turn".into(),
             Fx::Scar { kind, .. } => format!("a {} counter on a land", kind.0),
             // --- named6
+            Fx::Deed { .. } => self.deed_words(f),
             Fx::CastFrom { .. } | Fx::BiteWith { .. } | Fx::Loses { .. } | Fx::Magicite | Fx::AirbendIt | Fx::Needle { .. } | Fx::EnergyOr { .. } | Fx::SacItOr { .. } | Fx::Partition | Fx::CoinEach { .. } | Fx::Vote { .. }
             | Fx::Jail { .. } | Fx::Tether { .. } | Fx::Seal6 { .. } | Fx::Upkeeps { .. } | Fx::WonderAt | Fx::WonderX { .. } | Fx::Swirl | Fx::Craft { .. } | Fx::Twain | Fx::ManifestHand => self.words6(f),
             // --- names2
@@ -1325,6 +1326,8 @@ impl Game {
         if self.any.jots { self.late.crews.extend(v.iter().map(|&x| (id, x))) }
         for x in v { if let Some(k) = self.idx(x) { self.bf[k].tapped = true } }
         if let Some(i) = self.idx(id) { self.bf[i].crewed = true }
+        // --- named6
+        self.crew_told(id);
         self.refresh();
     }
     pub fn human_main(&mut self, p: u8) {

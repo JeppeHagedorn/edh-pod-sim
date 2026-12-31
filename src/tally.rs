@@ -663,8 +663,10 @@ impl Game {
                 let of: Vec<u8> = self.by_turn(self.players(who, c)).into_iter().filter(|&q| self.pl[q as usize].alive).collect();
                 for q in of {
                 let at = Ctx { used: vec![], ..Game::again(c) };
-                let go = |g: &mut Game, k: usize| { let mut c = Game::again(&at); if k == 0 { g.meet(q, price, View { ctrl: q, ..c.src }, &mut c); } else { g.run(fx, &mut c) } };
-                if !self.can_meet(q, price, &View { ctrl: q, ..c.src }) { continue }
+                // --- named6 (life by a number of whoever pays: "half their life")
+                let life = price.life_by.as_ref().map_or(0, |n| self.num(n, &Ctx { ctrl: q, ..Game::again(c) }).max(0));
+                let go = |g: &mut Game, k: usize| { let mut c = Game::again(&at); if k == 0 { g.meet(q, price, View { ctrl: q, ..c.src }, &mut c); if life > 0 { g.lose_life(q, life) } } else { g.run(fx, &mut c) } };
+                if !self.can_meet(q, price, &View { ctrl: q, ..c.src }) || life > self.pl[q as usize].life || life > 0 && (self.named.no_loss || self.pl[q as usize].fixed.is_some()) { continue }
                 let title = self.titled(q, || format!("{}? If not: {}", self.price_words(price), self.words_on(fx, &c.src, &c.it)));
                 let k = self.ask_each(q, &title, about, 2, |_, k| yes_no(k), go);
                 if k == 0 { say!(self, "    {}: {}", self.name(q), self.price_words(price)); go(self, 0); return }

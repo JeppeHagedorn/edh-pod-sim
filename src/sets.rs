@@ -65,7 +65,7 @@ impl Game {
             Num::Devotion(s) => {
                 let of: Vec<usize> = (0..5).filter(|&i| s.contains(COLORS[i])).collect();
                 let bits = of.iter().fold(0u8, |a, &i| a | 1 << i);
-                self.bf.iter().filter(|m| m.ctrl == c.ctrl).map(|m| { let k = &self.def(m.card).cost; of.iter().map(|&i| k.c[i] as i32).sum::<i32>() + if k.h.0 & bits != 0 { k.h.1 as i32 } else { 0 } }).sum()
+                self.bf.iter().filter(|m| m.ctrl == c.ctrl).map(|m| { let k = &self.def(m.card).cost; of.iter().map(|&i| k.c[i] as i32).sum::<i32>() + if k.h.0 & bits != 0 { k.h.1 as i32 } else { 0 } }).sum::<i32>() + self.devout_more(c.ctrl)
             }
             Num::Library => self.pl[me].library.len() as i32,
             Num::Poison => self.pl[me].poison,

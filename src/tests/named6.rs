@@ -672,3 +672,671 @@ fn stifle_and_the_snake_answer() {
     cast(&mut t, 1, "Serra Angel", 0);
     assert_eq!((there(&t, 1, "Serra Angel"), there(&t, 0, "Mystic Snake")), (0, 1), "{}", log(&t));
 }
+
+// ---- what only a card or two do (src/deeds.rs)
+#[test]
+fn what_enters_from_the_graveyard_turns_grist() {
+    let mut t = table(&["Grist, Voracious Larva"]);
+    main1(&mut t, 0);
+    lands(&mut t, 0, "Forest", 1);
+    let g = on(&mut t, 0, "Grist, Voracious Larva");
+    enters(&mut t, 0, "Grizzly Bears");
+    assert_eq!(there(&t, 0, "Grist, the Plague Swarm"), 0, "it came from nowhere");
+    t.0.place = Some(crate::game::Place::Graveyard);
+    enters(&mut t, 0, "Grizzly Bears");
+    assert_eq!(there(&t, 0, "Grist, the Plague Swarm"), 1, "{}", log(&t));
+    let w = t.0.bf.iter().find(|m| m.card == id(&t, "Grist, the Plague Swarm")).unwrap().id;
+    assert!(w != g && perm(&t, w).charge == 3);
+    bury(&mut t, 0, "Serra Angel");
+    let i = at(&t, w);
+    t.0.bf[i].charge = 6;
+    use_it(&mut t, w, 2);
+    let a = t.0.bf.iter().find(|m| m.card == id(&t, "Serra Angel")).unwrap_or_else(|| panic!("{}", log(&t)));
+    assert!((a.p, a.t) == (1, 1) && a.kw & FLYING != 0 && in_gy(&t, 0, "Serra Angel") == 1);
+}
+#[test]
+fn braids_fire_burns_out_in_the_upkeep() {
+    let mut t = table(&["Braid of Fire"]);
+    let b = on(&mut t, 0, "Braid of Fire");
+    upkeep(&mut t, 0);
+    upkeep(&mut t, 0);
+    assert_eq!((perm(&t, b).age, t.0.pl[0].pool), (2, [0; 6]), "{}", log(&t));
+}
+#[test]
+fn marisi_silences_combat_and_goads() {
+    let mut t = table(&["Marisi, Breaker of the Coil"]);
+    let m = on(&mut t, 0, "Marisi, Breaker of the Coil");
+    let (a, b) = (on(&mut t, 1, "Serra Angel"), on(&mut t, 2, "Serra Angel"));
+    hold(&mut t, 1, "Lightning Bolt");
+    lands(&mut t, 1, "Mountain", 1);
+    t.0.active = 0;
+    for (ph, ok) in [(Phase::Main1, true), (Phase::Combat, false)] { t.0.phase = ph; assert_eq!(t.0.legal(1, Action::Cast(From::Hand(0), 0)), ok) }
+    let i = at(&t, a);
+    t.0.bf[i].tapped = true;
+    strike(&mut t, 0, &[(m, 1)]);
+    assert!(perm(&t, a).goaded != 0 && perm(&t, b).goaded == 0, "{}", log(&t));
+}
+#[test]
+fn bilbos_ring_works_in_ones_own_turn() {
+    let mut t = table(&["Bilbo's Ring"]);
+    let (r, b) = (on(&mut t, 0, "Bilbo's Ring"), on(&mut t, 0, "Grizzly Bears"));
+    let i = at(&t, r);
+    t.0.bf[i].attached = b;
+    for (p, own) in [(0, true), (1, false)] { t.0.active = p; t.0.refresh(); assert_eq!(has(&t, b, UNBLOCKABLE) && has(&t, b, HEXPROOF), own) }
+    t.0.active = 0;
+    t.0.phase = Phase::Combat;
+    t.0.combat(&[(b, 1)]);
+    t.0.settle();
+    assert_eq!((hand(&t, 0), life(&t, 0)), (1, 39), "{}", log(&t));
+}
+#[test]
+fn a_radgull_gives_two_then_more() {
+    let mut t = table(&["Vexing Radgull"]);
+    let g = on(&mut t, 0, "Vexing Radgull");
+    strike(&mut t, 0, &[(g, 1)]);
+    assert_eq!(t.0.pl[1].rad, 2);
+    strike(&mut t, 0, &[(g, 1)]);
+    assert_eq!((t.0.pl[1].rad, t.0.pl[2].rad), (3, 0), "{}", log(&t));
+}
+#[test]
+fn star_compass_follows_basic_lands() {
+    let mut t = table(&["Star Compass", "Ancient Tomb"]);
+    on(&mut t, 0, "Star Compass");
+    let c = |t: &T, s: &str| t.0.can_pay(0, &Cost::try_from(s.to_string()).unwrap(), None, 0);
+    assert!(!c(&t, "{1}"));
+    let f = on(&mut t, 0, "Forest");
+    let i = at(&t, f);
+    t.0.bf[i].tapped = true;
+    t.0.refresh();
+    assert!(c(&t, "{G}") && !c(&t, "{U}"));
+}
+#[test]
+fn hateful_eidolon_counts_the_auras() {
+    let mut t = table(&["Hateful Eidolon", "Pacifism"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "Hateful Eidolon");
+    let a = on(&mut t, 1, "Serra Angel");
+    for p in [0, 0, 1] { let x = on(&mut t, 0, "Pacifism"); let i = at(&t, x); (t.0.bf[i].attached, t.0.bf[i].ctrl, t.0.bf[i].owner) = (a, p, p) }
+    t.0.refresh();
+    let i = at(&t, a);
+    t.0.leave(i, How::Destroy);
+    t.0.state_based();
+    t.0.settle();
+    assert_eq!(hand(&t, 0), 2, "{}", log(&t));
+    let b = on(&mut t, 1, "Serra Angel");
+    kill(&mut t, b);
+    assert_eq!(hand(&t, 0), 2);
+}
+#[test]
+fn gollum_remembers_whom_he_hurt() {
+    let mut t = table(&["Gollum, Obsessed Stalker"]);
+    let g = on(&mut t, 0, "Gollum, Obsessed Stalker");
+    strike(&mut t, 0, &[(g, 2)]);
+    end(&mut t, 0);
+    assert_eq!(life(&t, 2), 39, "nothing gained");
+    t.0.gain(0, 4);
+    end(&mut t, 0);
+    assert_eq!((life(&t, 1), life(&t, 2)), (40, 35), "{}", log(&t));
+}
+#[test]
+fn akroma_counts_keywords_of_the_others() {
+    let mut t = table(&["Akroma, Vision of Ixidor"]);
+    let (a, s, b) = (on(&mut t, 0, "Akroma, Vision of Ixidor"), on(&mut t, 0, "Serra Angel"), on(&mut t, 0, "Grizzly Bears"));
+    t.0.active = 0;
+    let v = t.0.card_view(id(&t, "Forest"), 0);
+    t.0.emit(Ev::Combat, v, 0);
+    t.0.settle();
+    assert_eq!((pt(&t, a), pt(&t, s), pt(&t, b)), ((6, 6), (6, 6), (2, 2)), "{}", log(&t));
+}
+#[test]
+fn sab_sunen_waits_for_an_even_number() {
+    let mut t = table(&["Sab-Sunen, Luxa Embodied"]);
+    let s = on(&mut t, 0, "Sab-Sunen, Luxa Embodied");
+    t.0.active = 0;
+    assert!(t.0.can_attack(perm(&t, s)), "zero is even");
+    let go = |t: &mut T| { let v = t.0.card_view(id(t, "Forest"), 0); t.0.emit(Ev::Main, v, 0); t.0.settle(); t.0.refresh() };
+    go(&mut t);
+    assert!(!t.0.can_attack(perm(&t, s)) && hand(&t, 0) == 2, "{}", log(&t));
+    go(&mut t);
+    assert!(t.0.can_attack(perm(&t, s)) && hand(&t, 0) == 2);
+}
+#[test]
+fn champions_of_minas_tirith_ask_for_a_price() {
+    let mut t = table(&["Champions of Minas Tirith"]);
+    on(&mut t, 0, "Champions of Minas Tirith");
+    let a = on(&mut t, 1, "Serra Angel");
+    for _ in 0..4 { hold(&mut t, 1, "Forest"); }
+    t.0.monarch = Some(0);
+    t.0.active = 1;
+    let v = t.0.card_view(id(&t, "Forest"), 1);
+    t.0.emit(Ev::Combat, v, 1);
+    t.0.settle();
+    let to = |t: &T| t.0.attack_targets(perm(t, a));
+    assert!(!to(&t).contains(&0) && to(&t).contains(&2), "{:?} {}", to(&t), log(&t));
+    end(&mut t, 1);
+    assert!(to(&t).contains(&0), "only for that turn");
+}
+#[test]
+fn omo_makes_a_land_every_type() {
+    let mut t = table(&["Omo, Queen of Vesuva"]);
+    main1(&mut t, 0);
+    let f = on(&mut t, 0, "Forest");
+    let b = on(&mut t, 0, "Grizzly Bears");
+    enters(&mut t, 0, "Omo, Queen of Vesuva");
+    assert!(!perm(&t, f).marks.is_empty(), "{}", log(&t));
+    assert!(t.0.can_pay(0, &Cost::try_from("{W}".to_string()).unwrap(), None, 0));
+    let _ = b;
+}
+#[test]
+fn aetherflux_conduit_adds_up_what_was_spent() {
+    let mut t = table(&["Aetherflux Conduit"]);
+    main1(&mut t, 0);
+    let c = on(&mut t, 0, "Aetherflux Conduit");
+    cast(&mut t, 0, "Divination", 0);
+    assert_eq!(t.0.pl[0].energy, 3, "{}", log(&t));
+    assert!(!usable(&mut t, c, 0));
+    t.0.pl[0].energy = 50;
+    t.0.pl[0].hand.clear();
+    stock(&mut t, 0, &["Grizzly Bears", "Serra Angel", "Sol Ring", "Forest", "Forest", "Forest", "Forest", "Forest"]);
+    use_it(&mut t, c, 0);
+    assert_eq!((there(&t, 0, "Grizzly Bears"), there(&t, 0, "Serra Angel"), there(&t, 0, "Sol Ring"), hand(&t, 0)), (1, 1, 1, 4), "{}", log(&t));
+}
+#[test]
+fn mintharas_ward_grows_with_her_experience() {
+    let mut t = table(&["Minthara, Merciless Soul"]);
+    let m = on(&mut t, 0, "Minthara, Merciless Soul");
+    assert!(t.0.ward_of(at(&t, m)).is_none());
+    end(&mut t, 0);
+    assert_eq!(t.0.pl[0].experience, 0, "nothing has left");
+    let b = on(&mut t, 0, "Grizzly Bears");
+    kill(&mut t, b);
+    end(&mut t, 0);
+    t.0.refresh();
+    assert_eq!((t.0.pl[0].experience, t.0.ward_of(at(&t, m)).map(|c| c.mv()), pt(&t, m)), (1, Some(1), (3, 2)));
+}
+#[test]
+fn dream_harvest_stops_at_five() {
+    let mut t = table(&["Dream Harvest"]);
+    main1(&mut t, 0);
+    for q in 1..4 { stock(&mut t, q, &["Forest", "Serra Angel", "Grizzly Bears", "Sol Ring"]) }
+    cast(&mut t, 0, "Dream Harvest", 0);
+    assert_eq!((t.0.pl[0].exile.len(), t.0.pl[1].library.len(), gone(&t, 1, "Forest")), (3, 2, 1), "{}", log(&t));
+    assert!(t.0.pl[0].exile.iter().all(|e| e.free) && t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+    end(&mut t, 0);
+    assert_eq!(t.0.pl[0].exile.len(), 0);
+}
+#[test]
+fn the_wandering_emperor_acts_at_once_in_the_turn_she_comes() {
+    let mut t = table(&["The Wandering Emperor"]);
+    main1(&mut t, 1);
+    let e = enters(&mut t, 0, "The Wandering Emperor");
+    let a = on(&mut t, 1, "Serra Angel");
+    assert!(usable(&mut t, e, 1) && !usable(&mut t, e, 2), "nobody is tapped");
+    let i = at(&t, a);
+    t.0.bf[i].tapped = true;
+    use_it(&mut t, e, 2);
+    assert_eq!((there(&t, 1, "Serra Angel"), life(&t, 0)), (0, 42));
+    t.0.turn += 1;
+    for m in &mut t.0.bf { m.used = 0 }
+    main1(&mut t, 2);
+    assert!(!usable(&mut t, e, 1), "a turn later only as a sorcery");
+}
+#[test]
+fn kaervek_pays_for_a_black_card() {
+    let mut t = table(&["Kaervek, the Punisher", "Blood Tribute", "Vampire Nighthawk"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "Kaervek, the Punisher");
+    bury(&mut t, 0, "Vampire Nighthawk");
+    bury(&mut t, 0, "Serra Angel");
+    on(&mut t, 1, "Grizzly Bears");
+    cast(&mut t, 0, "Lightning Bolt", 0);
+    assert_eq!((there(&t, 0, "Vampire Nighthawk"), gone(&t, 0, "Vampire Nighthawk"), in_gy(&t, 0, "Serra Angel"), life(&t, 0)), (1, 1, 1, 38), "{}", log(&t));
+    let v = t.0.bf.iter().position(|m| m.card == id(&t, "Vampire Nighthawk")).unwrap();
+    assert!(t.0.bf[v].copy);
+}
+#[test]
+fn a_mech_that_is_crewed_wakes_another() {
+    let mut t = table(&["Mobilizer Mech", "Golden Argosy"]);
+    main1(&mut t, 0);
+    let (m, o) = (on(&mut t, 0, "Mobilizer Mech"), on(&mut t, 0, "Golden Argosy"));
+    let s = on(&mut t, 0, "Serra Angel");
+    person(&mut t, 0);
+    t.0.act(0, Action::Crew(m));
+    t.0.settle();
+    assert!(perm(&t, m).crewed && perm(&t, s).tapped && perm(&t, o).types & CREATURE != 0, "{}", log(&t));
+}
+#[test]
+fn the_argosy_takes_its_crew_out_of_the_way() {
+    let mut t = table(&["Golden Argosy"]);
+    main1(&mut t, 0);
+    let o = on(&mut t, 0, "Golden Argosy");
+    on(&mut t, 0, "Grizzly Bears");
+    person(&mut t, 0);
+    t.0.act(0, Action::Crew(o));
+    t.0.phase = Phase::Combat;
+    t.0.combat(&[(o, 1)]);
+    t.0.settle();
+    assert_eq!(there(&t, 0, "Grizzly Bears"), 0, "{}", log(&t));
+    t.0.phase = Phase::Main2;
+    end(&mut t, 0);
+    assert_eq!(there(&t, 0, "Grizzly Bears"), 1);
+    assert!(t.0.bf.iter().any(|m| m.card == id(&t, "Grizzly Bears") && m.tapped));
+}
+#[test]
+fn make_an_example_leaves_one_pile() {
+    let mut t = table(&["Make an Example"]);
+    main1(&mut t, 0);
+    for n in ["Serra Angel", "Grizzly Bears", "Llanowar Elves"] { on(&mut t, 1, n); }
+    on(&mut t, 2, "Serra Angel");
+    cast(&mut t, 0, "Make an Example", 0);
+    assert_eq!((there(&t, 1, "Serra Angel"), there(&t, 1, "Grizzly Bears") + there(&t, 1, "Llanowar Elves"), there(&t, 2, "Serra Angel")), (0, 2, 0), "{}", log(&t));
+}
+#[test]
+fn cruelclaw_casts_for_a_discarded_card() {
+    let mut t = table(&["The Infamous Cruelclaw"]);
+    let c = on(&mut t, 0, "The Infamous Cruelclaw");
+    stock(&mut t, 0, &["Forest", "Serra Angel", "Sol Ring"]);
+    strike(&mut t, 0, &[(c, 1)]);
+    assert_eq!((there(&t, 0, "Serra Angel"), gone(&t, 0, "Serra Angel")), (0, 1), "no card to discard");
+    stock(&mut t, 0, &["Forest", "Serra Angel", "Sol Ring"]);
+    hold(&mut t, 0, "Forest");
+    strike(&mut t, 0, &[(c, 1)]);
+    assert_eq!((there(&t, 0, "Serra Angel"), in_gy(&t, 0, "Forest")), (1, 1), "{}", log(&t));
+}
+#[test]
+fn keys_open_the_graveyard_for_enchantments() {
+    let mut t = table(&["The Master of Keys", "Phyrexian Arena"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "The Master of Keys");
+    for n in ["Phyrexian Arena", "Serra Angel", "Forest"] { bury(&mut t, 0, n) }
+    t.0.pl[0].pool = [9; 6];
+    assert!(!t.0.legal(0, Action::Cast(From::Gy(0), 0)), "only two others");
+    bury(&mut t, 0, "Forest");
+    assert!(t.0.legal(0, Action::Cast(From::Gy(0), 0)) && !t.0.legal(0, Action::Cast(From::Gy(1), 0)));
+    t.0.act(0, Action::Cast(From::Gy(0), 0));
+    t.0.settle();
+    assert_eq!((there(&t, 0, "Phyrexian Arena"), t.0.pl[0].gy.len()), (1, 0));
+}
+#[test]
+fn the_tarrasque_only_if_it_was_cast() {
+    let mut t = table(&["The Tarrasque"]);
+    main1(&mut t, 0);
+    let a = enters(&mut t, 0, "The Tarrasque");
+    assert!(!has(&t, a, HASTE) && t.0.ward_of(at(&t, a)).is_none());
+    let i = at(&t, a);
+    t.0.leave(i, How::Exile);
+    cast(&mut t, 0, "The Tarrasque", 0);
+    let a = t.0.bf.iter().find(|m| m.card == id(&t, "The Tarrasque")).unwrap().id;
+    assert!(has(&t, a, HASTE) && t.0.ward_of(at(&t, a)).is_some_and(|c| c.mv() == 10));
+    on(&mut t, 1, "Serra Angel");
+    t.0.phase = Phase::Combat;
+    t.0.combat(&[(a, 1)]);
+    t.0.settle();
+    assert_eq!((there(&t, 1, "Serra Angel"), perm(&t, a).dmg), (0, 4), "{}", log(&t));
+}
+#[test]
+fn ixhel_reads_the_corrupted() {
+    let mut t = table(&["Ixhel, Scion of Atraxa"]);
+    on(&mut t, 0, "Ixhel, Scion of Atraxa");
+    (t.0.pl[1].poison, t.0.pl[2].poison) = (3, 2);
+    end(&mut t, 0);
+    assert_eq!((t.0.pl[0].exile.len(), t.0.pl[0].exile[0].owner, t.0.pl[0].exile[0].any), (1, 1, true), "{}", log(&t));
+}
+#[test]
+fn a_campfire_calls_everybody_home() {
+    let mut t = table(&["Campfire"]);
+    main1(&mut t, 0);
+    let c = on(&mut t, 0, "Campfire");
+    t.0.pl[0].cmd_zone = true;
+    bury(&mut t, 0, "Serra Angel");
+    let n = t.0.pl[0].library.len();
+    use_it(&mut t, c, 1);
+    assert_eq!((in_hand(&t, 0, "Isamaru, Hound of Konda"), t.0.pl[0].cmd_zone, t.0.pl[0].gy.len(), t.0.pl[0].library.len()), (1, false, 0, n + 1), "{}", log(&t));
+}
+#[test]
+fn heartless_conscription_lets_all_of_them_be_cast() {
+    let mut t = table(&["Heartless Conscription"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "Grizzly Bears");
+    on(&mut t, 1, "Serra Angel");
+    on(&mut t, 1, "Sol Ring");
+    cast(&mut t, 0, "Heartless Conscription", 0);
+    assert_eq!((t.0.pl[0].exile.len(), there(&t, 1, "Sol Ring"), in_gy(&t, 0, "Heartless Conscription")), (2, 1, 0), "{}", log(&t));
+}
+#[test]
+fn ragavan_comes_for_one_combat() {
+    let mut t = table(&["Kari Zev, Skyship Raider"]);
+    let k = on(&mut t, 0, "Kari Zev, Skyship Raider");
+    t.0.active = 0;
+    t.0.phase = Phase::Combat;
+    t.0.combat(&[(k, 1)]);
+    let was = said(&t, "Ragavan") || life(&t, 1) == 37;
+    t.0.end_combat();
+    t.0.settle();
+    assert!(was && there(&t, 0, "Ragavan 2/1") == 0 && life(&t, 1) == 37, "{}", log(&t));
+}
+#[test]
+fn medomai_rests_in_the_turn_he_wins() {
+    let mut t = table(&["Medomai the Ageless"]);
+    let m = on(&mut t, 0, "Medomai the Ageless");
+    strike(&mut t, 0, &[(m, 1)]);
+    assert_eq!(t.0.extra_turns, vec![0]);
+    t.0.active = 0;
+    t.0.end_turn();
+    let i = at(&t, m);
+    (t.0.bf[i].tapped, t.0.active) = (false, 0);
+    t.0.refresh();
+    assert!(!t.0.can_attack(perm(&t, m)));
+}
+#[test]
+fn an_altar_adds_to_devotion() {
+    let mut t = table(&["Altar of the Pantheon", "Kruphix, God of Horizons"]);
+    let k = on(&mut t, 0, "Kruphix, God of Horizons");
+    let n = |t: &T| t.0.num(&serde_json::from_str::<Num>("\"devotion:GU\"").unwrap(), &t.0.ctx(0, t.0.view(at(t, k))));
+    assert_eq!(n(&t), 2);
+    on(&mut t, 0, "Altar of the Pantheon");
+    assert_eq!(n(&t), 3);
+}
+#[test]
+fn temporal_extortion_has_a_price() {
+    let mut t = table(&["Temporal Extortion"]);
+    main1(&mut t, 0);
+    cast(&mut t, 0, "Temporal Extortion", 0);
+    let paid = (1..4).filter(|&q| life(&t, q) == 20).count();
+    assert!(paid == 1 && t.0.extra_turns.is_empty() || paid == 0 && t.0.extra_turns == vec![0], "{}", log(&t));
+}
+#[test]
+fn strong_lives_on_radiation() {
+    let mut t = table(&["Strong, the Brutish Thespian"]);
+    let s = on(&mut t, 0, "Strong, the Brutish Thespian");
+    let v = t.0.view(at(&t, s));
+    let i = at(&t, s);
+    t.0.dmg_perm(i, 1, &v);
+    t.0.settle();
+    assert_eq!((t.0.pl[0].rad, perm(&t, s).counters), (3, 3), "{}", log(&t));
+    stock(&mut t, 0, &["Sol Ring", "Forest", "Sol Ring", "Forest", "Forest"]);
+    t.0.rads(0);
+    assert_eq!((life(&t, 0), t.0.pl[0].rad), (42, 1));
+}
+#[test]
+fn an_oath_makes_planeswalkers_loyal() {
+    let mut t = table(&["Oath of Gideon", "Chandra, Acolyte of Flame"]);
+    on(&mut t, 0, "Oath of Gideon");
+    let (a, b) = (on(&mut t, 0, "Chandra, Acolyte of Flame"), on(&mut t, 1, "Chandra, Acolyte of Flame"));
+    assert_eq!((perm(&t, a).charge, perm(&t, b).charge), (5, 4));
+}
+#[test]
+fn a_tracker_explores_twice() {
+    let mut t = table(&["Topography Tracker"]);
+    main1(&mut t, 0);
+    enters(&mut t, 0, "Topography Tracker");
+    stock(&mut t, 0, &["Forest", "Forest", "Forest"]);
+    let m = t.0.bf.iter().find(|m| m.card == id(&t, "Map")).unwrap().id;
+    use_it(&mut t, m, 0);
+    assert_eq!(in_hand(&t, 0, "Forest"), 2, "{}", log(&t));
+}
+#[test]
+fn a_radstag_that_evolves_is_two() {
+    let mut t = table(&["Watchful Radstag"]);
+    main1(&mut t, 0);
+    let r = on(&mut t, 0, "Watchful Radstag");
+    enters(&mut t, 0, "Grizzly Bears");
+    assert_eq!(there(&t, 0, "Watchful Radstag"), 1);
+    enters(&mut t, 0, "Serra Angel");
+    assert_eq!((there(&t, 0, "Watchful Radstag"), perm(&t, r).counters), (2, 1), "{}", log(&t));
+}
+#[test]
+fn reyhan_passes_counters_on() {
+    let mut t = table(&["Reyhan, Last of the Abzan"]);
+    let r = enters(&mut t, 0, "Reyhan, Last of the Abzan");
+    assert_eq!(pt(&t, r), (3, 3));
+    let b = on(&mut t, 0, "Grizzly Bears");
+    kill(&mut t, r);
+    assert_eq!(perm(&t, b).counters, 3, "{}", log(&t));
+}
+#[test]
+fn pirs_whim_helps_a_friend() {
+    let mut t = table(&["Pir's Whim"]);
+    main1(&mut t, 0);
+    for q in 0..4 { on(&mut t, q, "Sol Ring"); }
+    cast(&mut t, 0, "Pir's Whim", 0);
+    assert_eq!((0..4).map(|q| there(&t, q, "Sol Ring")).collect::<Vec<_>>(), [1, 0, 0, 0], "{}", log(&t));
+    assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 0 && m.types & LAND != 0 && m.tapped).count(), 1);
+}
+#[test]
+fn a_frillback_pays_for_each() {
+    let mut t = table(&["Tranquil Frillback"]);
+    main1(&mut t, 0);
+    lands(&mut t, 0, "Forest", 2);
+    on(&mut t, 1, "Sol Ring");
+    enters(&mut t, 0, "Tranquil Frillback");
+    assert_eq!((there(&t, 1, "Sol Ring"), life(&t, 0)), (0, 44), "{}", log(&t));
+}
+#[test]
+fn a_memory_jar_gives_the_hands_back() {
+    let mut t = table(&["Memory Jar"]);
+    main1(&mut t, 0);
+    let j = on(&mut t, 0, "Memory Jar");
+    for q in 0..2 { hold(&mut t, q, "Serra Angel"); }
+    use_it(&mut t, j, 0);
+    assert_eq!((0..4).map(|q| (hand(&t, q), in_hand(&t, q as u8, "Serra Angel"))).collect::<Vec<_>>().iter().map(|x| x.0).collect::<Vec<_>>(), [7; 4]);
+    end(&mut t, 0);
+    assert_eq!((hand(&t, 0), hand(&t, 1), hand(&t, 2), in_hand(&t, 1, "Serra Angel"), t.0.pl[2].gy.len()), (1, 1, 0, 1, 7), "{}", log(&t));
+}
+#[test]
+fn the_sixth_doctor_copies_one_historic_spell() {
+    let mut t = table(&["The Sixth Doctor"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "The Sixth Doctor");
+    cast(&mut t, 0, "Divination", 0);
+    assert_eq!(hand(&t, 0), 2);
+    cast(&mut t, 0, "Sol Ring", 0);
+    cast(&mut t, 0, "Sol Ring", 0);
+    assert_eq!(there(&t, 0, "Sol Ring"), 3, "{}", log(&t));
+}
+#[test]
+fn vaan_takes_their_top_card_or_a_treasure() {
+    for (m, bears, gold) in [(2, 1, 0), (0, 0, 1)] {
+        let mut t = table(&["Vaan, Street Thief"]);
+        let v = on(&mut t, 0, "Vaan, Street Thief");
+        lands(&mut t, 0, "Forest", m);
+        stock(&mut t, 1, &["Grizzly Bears", "Forest"]);
+        strike(&mut t, 0, &[(v, 1)]);
+        assert_eq!((there(&t, 0, "Grizzly Bears"), there(&t, 0, "Treasure")), (bears, gold), "{}", log(&t));
+        assert_eq!(perm(&t, v).counters, bears as i32, "a spell that isn't its own");
+        assert!(t.0.pl[0].exile.is_empty());
+    }
+}
+#[test]
+fn a_transcendent_dragon_takes_the_spell() {
+    let mut t = table(&["Transcendent Dragon", "Fear of Impostors"]);
+    lands(&mut t, 0, "Island", 6);
+    hold(&mut t, 0, "Transcendent Dragon");
+    main1(&mut t, 1);
+    cast(&mut t, 1, "Serra Angel", 0);
+    assert_eq!((there(&t, 0, "Serra Angel"), there(&t, 1, "Serra Angel"), there(&t, 0, "Transcendent Dragon")), (1, 0, 1), "{}", log(&t));
+    let mut t = table(&["Fear of Impostors"]);
+    lands(&mut t, 0, "Island", 3);
+    hold(&mut t, 0, "Fear of Impostors");
+    main1(&mut t, 1);
+    cast(&mut t, 1, "Serra Angel", 0);
+    assert_eq!((there(&t, 1, "Serra Angel"), t.0.bf.iter().filter(|m| m.ctrl == 1 && m.types & CREATURE != 0).count()), (0, 1), "{}", log(&t));
+}
+#[test]
+fn a_duplicator_brings_artifacts_back() {
+    let mut t = table(&["Esoteric Duplicator"]);
+    main1(&mut t, 0);
+    let d = on(&mut t, 0, "Esoteric Duplicator");
+    lands(&mut t, 0, "Island", 2);
+    use_it(&mut t, d, 0);
+    assert_eq!(there(&t, 0, "Esoteric Duplicator"), 0);
+    end(&mut t, 0);
+    assert_eq!(there(&t, 0, "Esoteric Duplicator"), 1, "{}", log(&t));
+}
+#[test]
+fn a_leader_draws_before_the_team_connives() {
+    let mut t = table(&["Leader, Super-Genius"]);
+    let l = on(&mut t, 0, "Leader, Super-Genius");
+    stock(&mut t, 0, &["Serra Angel", "Grizzly Bears", "Forest", "Forest"]);
+    t.0.active = 0;
+    let v = t.0.card_view(id(&t, "Forest"), 0);
+    t.0.emit(Ev::Combat, v, 0);
+    t.0.settle();
+    assert_eq!((hand(&t, 0), t.0.pl[0].gy.len()), (1, 1), "{}", log(&t));
+    let _ = l;
+}
+#[test]
+fn grandeur_is_for_those_who_gain_by_it() {
+    let mut t = table(&["Imposing Grandeur"]);
+    main1(&mut t, 0);
+    t.0.pl[0].cmd_zone = true;
+    for _ in 0..4 { hold(&mut t, 1, "Forest"); }
+    cast(&mut t, 0, "Imposing Grandeur", 0);
+    assert_eq!((hand(&t, 0), hand(&t, 1)), (1, 4), "a commander for {{W}}: one card, and nothing for who has a hand: {}", log(&t));
+}
+#[test]
+fn five_bloods_turn_the_bloodcaster() {
+    let mut t = table(&["Voldaren Bloodcaster"]);
+    let b = on(&mut t, 0, "Voldaren Bloodcaster");
+    for _ in 0..3 { on(&mut t, 0, "Blood"); }
+    let v = on(&mut t, 0, "Grizzly Bears");
+    kill(&mut t, v);
+    assert_eq!((there(&t, 0, "Blood"), perm(&t, b).card == id(&t, "Voldaren Bloodcaster")), (4, true), "{}", log(&t));
+    let v = on(&mut t, 0, "Grizzly Bears");
+    kill(&mut t, v);
+    assert_eq!((there(&t, 0, "Blood"), perm(&t, b).card == id(&t, "Bloodbat Summoner")), (5, true));
+}
+#[test]
+fn sarkhans_dragons_burn_who_attacks() {
+    let mut t = table(&["Sarkhan the Masterless"]);
+    main1(&mut t, 0);
+    let s = on(&mut t, 0, "Sarkhan the Masterless");
+    use_it(&mut t, s, 1);
+    use_it_again(&mut t, s, 0);
+    assert!(perm(&t, s).types & CREATURE != 0 && perm(&t, s).types & PLANESWALKER == 0 && pt(&t, s) == (4, 4), "{}", log(&t));
+    end(&mut t, 0);
+    let b = on(&mut t, 1, "Grizzly Bears");
+    t.0.active = 1;
+    t.0.phase = Phase::Combat;
+    t.0.combat(&[(b, 0)]);
+    t.0.settle();
+    assert!(said(&t, "Grizzly Bears"), "{}", log(&t));
+}
+fn use_it_again(t: &mut T, x: u32, k: usize) { t.0.turn += 1; let i = at(t, x); t.0.bf[i].used = 0; use_it(t, x, k) }
+#[test]
+fn fireball_is_divided() {
+    let mut t = table(&["Fireball"]);
+    main1(&mut t, 0);
+    for q in 1..4 { on(&mut t, q, "Grizzly Bears"); }
+    cast(&mut t, 0, "Fireball", 7);
+    assert_eq!((1..4).map(|q| there(&t, q, "Grizzly Bears")).sum::<usize>(), 0, "2 for each of three: {}", log(&t));
+    let mut t = table(&["Fireball"]);
+    main1(&mut t, 0);
+    t.0.pl[2].life = 7;
+    on(&mut t, 1, "Grizzly Bears");
+    cast(&mut t, 0, "Fireball", 7);
+    assert!(!t.0.pl[2].alive, "{}", log(&t));
+}
+#[test]
+fn boo_is_thrown() {
+    let mut t = table(&["Minsc & Boo, Timeless Heroes"]);
+    main1(&mut t, 0);
+    let m = enters(&mut t, 0, "Minsc & Boo, Timeless Heroes");
+    assert_eq!(there(&t, 0, "Boo"), 1, "{}", log(&t));
+    use_it(&mut t, m, 0);
+    let b = t.0.bf.iter().find(|m| m.card == id(&t, "Boo")).unwrap().id;
+    assert_eq!(pt(&t, b), (4, 4));
+    use_it_again(&mut t, m, 1);
+    assert_eq!((there(&t, 0, "Boo"), hand(&t, 0)), (0, 4), "{}", log(&t));
+}
+#[test]
+fn ramses_hunts_a_player_down() {
+    for with in [true, false] {
+        let mut t = table(&["Ramses, Assassin Lord", "Desmond Miles"]);
+        on(&mut t, 0, "Ramses, Assassin Lord");
+        let d = on(&mut t, 0, if with { "Desmond Miles" } else { "Serra Angel" });
+        t.0.pl[1].life = 1;
+        strike(&mut t, 0, &[(d, 1)]);
+        t.0.state_based();
+        assert_eq!((t.0.pl[1].alive, t.0.over), (false, with), "{}", log(&t));
+    }
+}
+#[test]
+fn shredder_goes_for_everybody() {
+    let mut t = table(&["Shredder, Shadow Master"]);
+    let s = on(&mut t, 0, "Shredder, Shadow Master");
+    strike(&mut t, 0, &[(s, 1)]);
+    assert_eq!((1..4).map(|q| life(&t, q)).collect::<Vec<_>>(), [17; 3], "{}", log(&t));
+    t.0.end_combat();
+    assert_eq!(there(&t, 0, "Shredder, Shadow Master"), 1);
+}
+#[test]
+fn faramir_waits_for_what_they_do() {
+    for hit in [true, false] {
+        let mut t = table(&["Faramir, Prince of Ithilien"]);
+        on(&mut t, 0, "Faramir, Prince of Ithilien");
+        end(&mut t, 0);
+        for q in 1..4u8 {
+            t.0.turn += 1;
+            t.0.pl[q as usize].attacked = if hit { 1 } else { 0 };
+            end(&mut t, q);
+        }
+        assert_eq!((there(&t, 0, "Human Soldier 1/1"), hand(&t, 0)), if hit { (3, 0) } else { (0, 1) }, "{}", log(&t));
+    }
+}
+#[test]
+fn roccos_guests_may_eat() {
+    let mut t = table(&["Rocco, Street Chef"]);
+    main1(&mut t, 0);
+    let r = on(&mut t, 0, "Rocco, Street Chef");
+    for q in 0..4 { stock(&mut t, q, &["Grizzly Bears", "Forest"]) }
+    end(&mut t, 0);
+    assert!(t.0.pl.iter().all(|q| q.exile.len() == 1), "{}", log(&t));
+    main1(&mut t, 1);
+    t.0.turn += 1;
+    t.0.pl[1].pool = [9; 6];
+    t.0.act(1, Action::Cast(From::Exile(0), 0));
+    t.0.settle();
+    assert_eq!((there(&t, 0, "Food"), there(&t, 1, "Grizzly Bears"), perm(&t, r).counters), (1, 1, 1), "{}", log(&t));
+}
+#[test]
+fn combat_calligraphy() {
+    let mut t = table(&["Combat Calligrapher"]);
+    on(&mut t, 0, "Combat Calligrapher");
+    let b = on(&mut t, 1, "Grizzly Bears");
+    t.0.active = 1;
+    t.0.phase = Phase::Combat;
+    t.0.combat(&[(b, 2)]);
+    t.0.settle();
+    assert_eq!((there(&t, 1, "Inkling 2/1 flying"), life(&t, 2)), (1, 36), "{}", log(&t));
+    let i = t.0.bf.iter().find(|m| m.card == id(&t, "Inkling 2/1 flying")).unwrap().id;
+    assert!(t.0.kept_off(at(&t, i), 0) && !t.0.kept_off(at(&t, i), 2));
+}
+#[test]
+fn an_illuminator_finds_one_clue_more() {
+    let mut t = table(&["Erdwal Illuminator"]);
+    main1(&mut t, 0);
+    on(&mut t, 0, "Erdwal Illuminator");
+    enters(&mut t, 0, "Clue");
+    enters(&mut t, 0, "Clue");
+    assert_eq!(there(&t, 0, "Clue"), 3, "{}", log(&t));
+}
+#[test]
+fn haunted_ones_step_out_together() {
+    let mut t = table(&["Haunted One"]);
+    on(&mut t, 0, "Haunted One");
+    let (c, b) = (on(&mut t, 0, "Isamaru, Hound of Konda"), on(&mut t, 0, "Grizzly Bears"));
+    let i = at(&t, c);
+    assert!(t.0.view(i).commander);
+    strike(&mut t, 0, &[(c, 1)]);
+    assert_eq!((pt(&t, c), pt(&t, b)), ((4, 2), (2, 2)), "{}", log(&t));
+    // (and the kin: another Hound, or a creature that is everything)
+    let mut t = table(&["Haunted One", "Universal Automaton"]);
+    on(&mut t, 0, "Haunted One");
+    let (c, b) = (on(&mut t, 0, "Isamaru, Hound of Konda"), on(&mut t, 0, "Universal Automaton"));
+    strike(&mut t, 0, &[(c, 1)]);
+    assert_eq!(pt(&t, b), (3, 1));
+    kill(&mut t, b);
+    let b = t.0.bf.iter().find(|m| m.card == id(&t, "Universal Automaton")).unwrap_or_else(|| panic!("{}", log(&t)));
+    assert_eq!(b.counters, 1);
+}

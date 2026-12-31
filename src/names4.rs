@@ -116,6 +116,8 @@ impl Game {
     /// Some trigger of p's returns spells that are being cast (Krark): it has to resolve before the spell does.
     pub(super) fn unspells(&self, p: u8) -> bool { self.any.named && self.has(p, |r| r.trig.iter().any(|t| format!("{:?}", t.fx).contains("Unspell"))) }
     /// q's creatures can't attack p now.
+    /// (--- named6) q's creatures can't attack p until this turn of q's ends.
+    pub(super) fn leave_in_peace(&mut self, q: u8, p: u8) { say!(self, "    {}'s creatures can't attack {}", self.name(q), self.name(p)); let t = self.turn; self.named.four.peace.push((q, p, true, t.saturating_sub(1))) }
     pub(super) fn at_peace(&self, q: u8, p: u8) -> bool { self.any.named && self.named.four.peace.iter().any(|x| x.0 == q && x.1 == p) }
     /// p can't gain life.
     pub(super) fn never_heals(&self, p: u8) -> bool {
@@ -250,6 +252,8 @@ impl Game {
         if !std::mem::take(&mut self.named.four.stutter) { return false }
         self.snatched = None;
         say!(self, "    {} is countered", self.def(card).name);
+        // --- named6 (Transcendent Dragon)
+        if let Some(me) = self.named.six.takes.take() { self.taken_over(me, card, owner); return true }
         if self.deck(owner).leads(card) { self.go_home(owner, card) } else { self.to_gy(owner, card) }
         true
     }
@@ -311,12 +315,15 @@ impl Game {
                 let k = self.ask_by(me, "Protection from which color?", about, 5, |_, k| Pick::Text(HUES[k].into()), |g| (0..5).max_by_key(|&k| (many(g, k), std::cmp::Reverse(k))).unwrap());
                 go(self, k);
             }
-            Fx::Stutter { f, draw, other } => {
+            Fx::Stutter { f, draw, other, then, take } => {
                 let s = self.stack.last().copied().filter(|s| !self.only_snatch && s.ctrl != me && self.fits(f, &self.spell_view(s.card, s.ctrl, s.x, false), me, c.src.id));
                 let Some(s) = s else { return self.run(other, c) };
                 self.snatched = Some((c.src.id, false));
                 self.named.four.stutter = true;
                 if *draw { self.draw(s.ctrl, 1) }
+                // --- named6
+                self.named.six.takes = take.then_some(me);
+                if !then.is_empty() { self.run(then, &mut Ctx { that: s.ctrl, ..Game::again(c) }) }
             }
             Fx::Obliterate => {
                 let mut hue = [0u8; 8];

@@ -941,6 +941,10 @@ pub enum Num {
     // --- named6
     /// the mana value of the card last discarded
     TossedMv,
+    /// rad counters / 1 if the source has an odd number of counters / the Auras of yours that were on "it"
+    Rads,
+    SrcOdd,
+    ItsAuras,
     // --- end
 }
 impl Default for Num {
@@ -1104,7 +1108,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
         // --- late
         "warps" => Num::Warps,
         // --- named6
-        "tossed_mv" => Num::TossedMv,
+        "tossed_mv" => Num::TossedMv, "rad" => Num::Rads, "src.odd" => Num::SrcOdd, "its_auras" => Num::ItsAuras,
         "my_turns" => Num::MyTurns, "opp_casts" => Num::OppCasts,
         "devotion_white" => Num::Devotion("W".into()), "devotion_green" => Num::Devotion("G".into()), "opp_lost" => Num::OppLost, "most_lost" => Num::MostLost, "rock_mana" => Num::RockMana, "devotion_u" => Num::Devotion("U".into()),
         // --- end
@@ -1370,6 +1374,9 @@ pub enum Cond {
     // --- named6
     /// "it" had to attack this combat / the card last discarded matches
     Forced,
+    /// it is some combat phase / a turn that an effect has added
+    InCombat,
+    ExtraNow,
     Tossed(Filter),
     // --- end
 }
@@ -1474,7 +1481,7 @@ impl TryFrom<String> for Cond {
             // --- late
             "from_the_grave" => Cond::FromTheGrave, "renowned" => Cond::Renowned, "monstrous" | "solved" => Cond::IsMonstrous, "quiet_turn" => Cond::QuietTurn, "busy_turn" => Cond::BusyTurn, "night" => Cond::Night,
             // --- named6
-            "forced" => Cond::Forced,
+            "forced" => Cond::Forced, "in_combat" => Cond::InCombat, "extra_turn" => Cond::ExtraNow,
             // --- end
             _ => return Err(format!("unknown condition '{s}'")),
         })
@@ -1617,6 +1624,68 @@ pub enum Till { #[default] Eot, Next, MyEnd, Ever }
 #[serde(rename_all = "snake_case")]
 pub enum Span { Eot, Gone }
 /// Where `Fx::Move` puts a card (`Discard`: from hand to the graveyard, as a discard; `Stay`: it is only chosen; `Kept`: into exile, and the source knows it).
+/// (`Fx::Deed`, src/deeds.rs)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Deed {
+    /// `fx` for each of any number of targets like `f`
+    AnyMany,
+    /// each other creature of yours gets +1/+1 for each keyword of Akroma's list
+    Akroma,
+    /// an age counter on the source, then {R} for each: it is gone when the upkeep ends
+    Braid,
+    /// "it" is exiled and returns under its owner's control
+    BackAgain,
+    /// a target card like `f` with mana value up to n in a graveyard (`own`: yours) is exiled and copied: you may cast the copy, for nothing or for its cost and `pay` life
+    CopyGrave,
+    /// the same with a nonland card at random from your graveyard, for nothing
+    Crucible,
+    /// exile cards from your library down to a nonland card: you may cast it by discarding a card
+    Cruelclaw,
+    /// the top card of "that player"'s library is exiled: you may cast it, else you get a Treasure
+    Vaan,
+    /// each opponent exiles cards until their mana values add up to n: you may cast them this turn for nothing
+    DreamHarvest,
+    /// shuffle, exile the top card as often as you like: cast any of them for nothing if their mana values add up to 13 at most
+    Dance,
+    /// an opponent of your choice: at their next end step a card, or three Soldiers if they attacked you
+    Faramir,
+    /// X damage divided evenly among any number of targets, {1} for each beyond the first
+    Fireball,
+    /// each player may discard their hand and draw as many cards as the greatest mana value of a commander of theirs says
+    Grandeur,
+    /// a token that is tapped and attacks "that player", exiled at end of combat
+    Ragavan,
+    /// for each opponent but "that player" a copy of the source, not legendary, that attacks them; sacrificed at end of combat
+    Shredder,
+    /// sacrifice a creature, then `fx` about it as "it"
+    Throw,
+    /// choose a colour, "that player" exiles X cards: a Faerie Rogue for each of that colour
+    Oona,
+    /// each player is a friend (`fx`) or a foe (`other`)
+    Friends,
+    /// each player exiles their top card and may play it until your next end step
+    Rocco,
+    /// each player puts their hand aside and draws seven; at the next end step they discard and take it back
+    MemoryJar,
+    /// {G} up to three times, for a different one of three modes each time
+    Frillback,
+    /// tap any number of untapped permanents like `f`: a token `name` for each
+    TapFor,
+    /// your commanders go from the command zone and the graveyard to your hand, then the graveyard is shuffled into the library
+    Campfire,
+    /// "that player" pays {1} for each card in their hand, or can't attack you this turn
+    Champions,
+    /// each opponent divides their creatures into two piles: you say which of them is sacrificed
+    TwoPiles,
+    /// each Dragon of yours deals 1 damage to "it"
+    Sarkhan,
+    /// "that player" was hit by a Gollum / each of those loses the life that you have gained this turn
+    Stalk,
+    Stalked,
+    /// surveil n
+    SurveilN,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Goal { Battlefield, Hand, Exile, Graveyard, Discard, Top, Bottom, Third, Shuffle, Stay, Kept }
@@ -2504,7 +2573,7 @@ pub enum Fx {
             /// (--- named3) until your next turn
             #[serde(default)] next: bool,
             /// (--- late) it loses its abilities / its other creature types
-            #[serde(default)] strip: bool, #[serde(default)] sole: bool },
+            #[serde(default)] strip: bool, #[serde(default)] sole: bool, /** --- named6: and no other card type */ #[serde(default)] only: bool },
     /// gain control of a target for good
     TakeOver { f: Filter },
     Flip { win: Vec<Fx>, #[serde(default)] lose: Vec<Fx> },
@@ -3169,7 +3238,8 @@ pub enum Fx {
     Shades { to: Sel },
     HueShield { to: Sel },
     /// (a creature with `Rules::snatch` enters) counter the spell that waits to resolve, if it matches; else `other`
-    Stutter { f: Filter, #[serde(default)] draw: bool, #[serde(default)] other: Vec<Fx> },
+    Stutter { f: Filter, #[serde(default)] draw: bool, #[serde(default)] other: Vec<Fx>,
+              /** (--- named6) what the countered player ("that player") does / exiled instead, and you may cast it for nothing */ #[serde(default)] then: Vec<Fx>, #[serde(default)] take: bool },
     /// each player chooses a colour: exile each permanent that has a colour, unless it is only the one its controller chose
     Obliterate,
     /// each player votes for a nonland permanent that you don't control: those with the most votes are exiled
@@ -3314,6 +3384,8 @@ pub enum Fx {
     Twain,
     /// manifest a card from hand
     ManifestHand,
+    /// what only a card or two do
+    Deed { what: Deed, #[serde(default)] n: Num, #[serde(default)] f: Filter, #[serde(default)] own: bool, #[serde(default)] pay: i32, #[serde(default)] name: String, #[serde(default)] fx: Vec<Fx>, #[serde(default, rename = "else")] other: Vec<Fx> },
     // --- end
     // --- late
     /// flanking: what blocks this creature ("blocker") gets -1/-1, unless it has flanking itself
@@ -3620,6 +3692,9 @@ pub enum Ev {
     Gone,
     /// a permanent has become tapped, by a spell or an ability of a player (`that`)
     TapBy,
+    // --- named6
+    /// the source, a Vehicle, becomes crewed
+    Crewed,
     // --- end
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
@@ -5506,6 +5581,16 @@ pub struct Rules {
     pub kick_price: bool,
     /// unspent mana of its controller becomes colorless as steps and phases end
     pub pool_fades: bool,
+    /// ward {X} / creatures of its controller's explore once more each time / draw a card before they connive / devotion counts one more / planeswalkers enter with so many loyalty counters more
+    pub ward_by: Option<Num>,
+    pub explores_twice: bool,
+    pub connives_more: bool,
+    pub devout: bool,
+    pub loyal_more: i32,
+    /// its loyalty abilities can be activated at instant speed in the turn it entered / rad counters give its controller life / whenever a player loses whom an Assassin of its controller's has attacked this turn, they win
+    pub loyal_new: bool,
+    pub rad_heals: bool,
+    pub ramses: bool,
     /// matching lands are Islands and nothing else
     pub soaks: Option<Filter>,
     /// matching creatures lose all abilities and have this base power and toughness
@@ -6277,9 +6362,10 @@ fn named_by(c: &Card, words: &str) -> bool {
 // --- named6
 /// Some rule of it is in src/named6.rs and has to be looked for.
 fn six(r: &Rules) -> bool {
-    r.dyes_for.is_some() || r.walker_bane || r.votes_more || r.pool_fades || r.soaks.is_some() || r.fades.is_some() || r.quiet_deaths || r.splits_draws || r.no_wane.is_some() || r.lives_on.is_some() || r.throne || r.lend_cycle.is_some() || r.lend_miracle.is_some()
+    r.ward_by.is_some() || r.explores_twice || r.connives_more || r.devout || r.loyal_more > 0 || r.loyal_new || r.rad_heals || r.ramses || r.trig.iter().any(|t| t.on == Ev::Crewed)
+        || r.dyes_for.is_some() || r.walker_bane || r.votes_more || r.pool_fades || r.soaks.is_some() || r.fades.is_some() || r.quiet_deaths || r.splits_draws || r.no_wane.is_some() || r.lives_on.is_some() || r.throne || r.lend_cycle.is_some() || r.lend_miracle.is_some()
         || r.damps || r.damps_spells || r.needles.is_some() || r.bridge.is_some()
-        || every(r).into_iter().any(|f| matches!(f, Fx::CastFrom { pay, .. } if pay == "mana") || matches!(f, Fx::AirbendIt | Fx::Partition | Fx::Jail { .. } | Fx::Tether { .. } | Fx::Seal6 { .. } | Fx::Upkeeps { .. } | Fx::WonderAt | Fx::WonderX { .. }))
+        || every(r).into_iter().any(|f| matches!(f, Fx::CastFrom { pay, .. } if pay == "mana") || matches!(f, Fx::Deed { .. } | Fx::AirbendIt | Fx::Partition | Fx::Jail { .. } | Fx::Tether { .. } | Fx::Seal6 { .. } | Fx::Upkeeps { .. } | Fx::WonderAt | Fx::WonderX { .. }))
 }
 // --- events
 /// Some rule of it is in src/events.rs.
@@ -6820,7 +6906,7 @@ impl Db {
         let (mut cost, mut r) = (cost, r);
         if r.station.is_some() { r.act.push(Act { station: true, sorcery: true, fx: vec![Fx::Charge { n: Num::ItPower }], ..Act::default() }) }
         // loyalty abilities: only when their controller could cast a sorcery (606.3)
-        let any = r.loyal_any;
+        let any = r.loyal_any || r.loyal_new;
         for a in r.act.iter_mut().filter(|a| a.loyalty.is_some()) { a.sorcery = !any }
         // (one that has only colours: `spell_cost` takes the generic mana off again)
         if let Some(k) = &r.multikicker { cost.x += k.g.max(1) }
@@ -7064,12 +7150,12 @@ fn inner(fx: &Fx) -> Vec<&Vec<Fx>> {
         // --- staples
         Fx::Tax { fx, .. } | Fx::ToWeak { fx } | Fx::OnceMay { fx } | Fx::MaySac { then: fx, .. } => vec![fx],
         // --- names4
-        Fx::Stutter { other, .. } => vec![other],
+        Fx::Stutter { other, then, .. } => vec![other, then],
         // --- named
         Fx::TapOr { fx } | Fx::PayUpTo { fx, .. } | Fx::ForCame { fx, .. } | Fx::Repeat { fx } | Fx::Convoked { fx } | Fx::Active { fx } | Fx::WithKept { fx } => vec![fx],
         // --- named6
         Fx::EnergyOr { fx, .. } | Fx::SacItOr { fx } => vec![fx],
-        Fx::CastFrom { fx, other, .. } => vec![fx, other],
+        Fx::CastFrom { fx, other, .. } | Fx::Deed { fx, other, .. } => vec![fx, other],
         Fx::Vote { of, .. } => of.iter().map(|b| &b.fx).collect(),
         // --- named3
         Fx::TargetOther { fx } | Fx::Collect { fx } | Fx::LetX { fx, .. } => vec![fx],

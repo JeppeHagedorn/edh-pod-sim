@@ -122,7 +122,7 @@ impl Game {
     }
     /// Mana symbols of colour c among the mana costs of p's permanents; hybrid ones count (700.5).
     pub(super) fn devotion(&self, p: u8, c: usize) -> i32 {
-        self.bf.iter().filter(|m| m.ctrl == p).map(|m| { let k = &self.def(m.card).cost; k.c[c] as i32 + if k.h.0 >> c & 1 == 1 { k.h.1 as i32 } else { 0 } }).sum()
+        self.bf.iter().filter(|m| m.ctrl == p).map(|m| { let k = &self.def(m.card).cost; k.c[c] as i32 + if k.h.0 >> c & 1 == 1 { k.h.1 as i32 } else { 0 } }).sum::<i32>() + self.devout_more(p)
     }
     /// What the mana ability `a` of the permanent at i makes, if it costs mana: a colour and how much, for each colour.
     fn burst_outs(&self, p: u8, i: usize, a: &ManaAb) -> Vec<(usize, i32)> {
@@ -2936,14 +2936,15 @@ impl Game {
         self.emit_n(Ev::Milled, v, p, n);
     }
     /// The first main phase of a player with rad counters: mills that many; a life and a counter for each nonland card (728).
-    pub(super) fn rads(&mut self, p: u8) {
+    pub(crate) fn rads(&mut self, p: u8) {
         let n = self.pl[p as usize].rad;
         let was = std::mem::replace(&mut self.court.milling, true);
         let mut lost = 0;
         for _ in 0..n { if let Some(c) = self.pop_top(p) { lost += (self.def(c).types & LAND == 0) as i32; self.to_gy(p, c) } }
         say!(self, "  {} mills {n} for rad counters: {lost} life, {} left", self.name(p), n - lost);
         self.pl[p as usize].rad -= lost;
-        self.lose_life(p, lost);
+        // --- named6 (Strong, the Brutish Thespian)
+        if self.any.named && self.has(p, |r| r.rad_heals) { self.gain(p, lost) } else { self.lose_life(p, lost) }
         self.end_mill(was, p);
         self.settle();
     }

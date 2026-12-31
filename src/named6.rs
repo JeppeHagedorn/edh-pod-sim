@@ -19,6 +19,9 @@ pub(crate) struct Six {
     upkeeps: (u8, i32),
     /// the card names chosen for permanents
     names: Vec<(u32, CardId)>,
+    pub(super) deeds: deeds::Deeds,
+    /// the spell that is countered next goes into exile, and this player may cast it
+    pub(super) takes: Option<u8>,
 }
 /// An opponent of this player becomes the monarch / this permanent leaves.
 #[derive(Clone, Copy, PartialEq)]
@@ -31,7 +34,7 @@ type Lying = (CardId, u8, Option<Place>);
 
 impl Game {
     // ---- turns
-    pub(super) fn named6_turn(&mut self) { self.named.six.upkeeps = (0, 0) }
+    pub(super) fn named6_turn(&mut self) { self.deeds_turn(); self.named.six.upkeeps = (0, 0) }
     /// Whatever these rules wait for, looked at whenever triggers are settled.
     pub(super) fn six_settles(&mut self) {
         if self.named.six.crown != self.monarch {
@@ -95,6 +98,8 @@ impl Game {
     pub(super) fn six_cond(&self, k: &Cond, c: &Ctx) -> bool {
         match k {
             Cond::Tossed(f) => self.tossed.is_some_and(|k| self.fits(f, &self.card_view(k, c.ctrl), c.ctrl, 0)),
+            Cond::InCombat => self.phase == Phase::Combat,
+            Cond::ExtraNow => self.named.six.deeds.extra,
             Cond::Forced => self.idx(c.it.id).is_some_and(|i| self.bf[i].goaded != 0 || self.bf[i].kw & MUST_ATTACK != 0),
             _ => unreachable!(),
         }

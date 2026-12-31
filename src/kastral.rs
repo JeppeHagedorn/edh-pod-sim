@@ -376,6 +376,8 @@ impl Game {
                 c.ctrl = me;
             }
             Fx::Connive => {
+                // --- named6
+                self.sharp_mind(me);
                 self.draw(me, 1);
                 let Some(k) = self.discard_worst(me) else { return };
                 if self.def(k).types & LAND == 0 { if let Some(i) = self.idx(c.src.id) { self.add_counters(i, 1) } }

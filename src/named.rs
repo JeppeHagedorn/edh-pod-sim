@@ -500,6 +500,8 @@ impl Game {
                     let Some(i) = self.idx(id) else { continue };
                     let q = self.bf[i].ctrl;
                     say!(self, "    {} connives {n}", self.def(self.bf[i].card).name);
+                    // --- named6
+                    self.sharp_mind(q);
                     self.draw(q, n);
                     let k = (n as usize).min(self.pl[q as usize].hand.len());
                     let v = if self.is_human(q) {

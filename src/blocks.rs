@@ -513,7 +513,7 @@ impl Game {
                 let n = self.num(n, c);
                 for id in self.sel_perms(None, to, c) {
                     let q = self.idx(id).map_or(me, |i| self.bf[i].ctrl);
-                    for _ in 0..n {
+                    for _ in 0..n * self.explores(q) {
                         let Some(card) = self.pop_top(q) else { break };
                         if self.def(card).types & LAND != 0 {
                             say!(self, "    explores: {} to hand", self.def(card).name);
@@ -572,7 +572,7 @@ impl Game {
                 // (a pilot's trial sees what it is for: a land in hand that would have to wait)
                 if self.depth > 0 && self.active == me && !self.is_human(me) && self.pl[me as usize].land_drops <= n { if let Some(f) = self.pick_land(me) { self.act(me, Action::Land(f)) } }
             }
-            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting, next, strip, sole } => {
+            Fx::Shape { to, pt, types, sub, every, colors, kw, lasting, next, strip, sole, only } => {
                 let lasting = &(*lasting || *next);
                 let bits = types.split_whitespace().filter_map(type_bit).fold(0, |a, b| a | b);
                 let subs = if *every { !self.db.other_types } else { sub.split_whitespace().fold(0, |a, s| a | self.db.sub_bit(s)) };
@@ -580,7 +580,7 @@ impl Game {
                 let pt = pt.as_ref().map(|p| [self.num(&p[0], c), self.num(&p[1], c)]);
                 for id in self.aim_perms(None, "Which # changes?", to, c) {
                     let Some(i) = self.idx(id) else { continue };
-                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, till: next.then_some(me), stripped: *strip, lost: strip.then_some(self.bf[i].ckw), sole: *sole, ..Default::default() };
+                    let mut s = Shape { types: bits, subs, kw: if *lasting { kw.0 } else { 0 }, pt, colors, lasting: *lasting, till: next.then_some(me), stripped: *strip, lost: strip.then_some(self.bf[i].ckw), sole: *sole, only: *only, ..Default::default() };
                     // --- late (what it had been given is gone as well)
                     if *strip { (self.bf[i].tkw, self.bf[i].tsafe, self.bf[i].guise) = (0, 0, (0, 0)) }
                     if !*lasting {
