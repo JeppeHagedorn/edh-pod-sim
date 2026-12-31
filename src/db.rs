@@ -6328,7 +6328,7 @@ impl Any {
             // --- hermes
             mirror: matches!(c.r.spell.first(), Some(Fx::Aim { fx, .. }) if matches!(fx[..], [Fx::AllBecome])),
             // --- blocks
-            past: c.asks.0, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty() || c.r.emissary, grows: !c.r.growth.is_empty() || !c.r.mints.is_empty() || c.r.token_times > 1 || c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
+            past: c.asks.0 || /* named6 */ c.r.suns, varies: c.asks.1, slips: !c.r.evade.is_empty(), harms: !c.r.damage.is_empty() || c.r.emissary, grows: !c.r.growth.is_empty() || !c.r.mints.is_empty() || c.r.token_times > 1 || c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
             bloom: c.blooms, golds: c.golden, kids: c.r.lend_kid.is_some(), wounds: c.r.trig.iter().any(|t| matches!(t.fx.first(), Some(Fx::WoundDraw))), nexus: c.r.nexus, others: c.r.token_with.is_some() || c.r.token_trio || !c.r.swaps.is_empty(),
             loans: c.r.sages || !c.r.lend.is_empty() || c.r.lend_kept.is_some() || c.r.lend_convoke.is_some() || c.r.lend_improvise.is_some(), eminent: c.r.trig.iter().any(|t| t.zone == Zone::Command) || c.r.less_home,
             taps: c.r.trig.iter().any(|t| matches!(t.on, Ev::Tapped | Ev::AnyTapped | Ev::TapBy)), expends: c.r.trig.iter().any(|t| t.on == Ev::Expend),
@@ -6383,7 +6383,8 @@ fn named(c: &Card) -> bool { named_by(c, &words(&c.r)) }
 fn named_by(c: &Card, words: &str) -> bool {
     let r = &c.r;
     // --- named6
-    if six(r) { return true }
+    // (an emblem whose artifacts have an ability, a gift of ward)
+    if six(r) || ["ItsAuras", "ItsWounds"].iter().any(|w| words.contains(w)) || r.spell.iter().chain(r.trig.iter().flat_map(|t| &t.fx)).any(|f| matches!(f, Fx::CopySpell { common: true, .. })) || c.types == 0 && (r.lend.iter().any(|l| !l.act.is_empty()) || r.ward.is_some()) { return true }
     // --- names4
     let four = |f: &Fx| matches!(f, Fx::Truce { .. } | Fx::KindShield { .. } | Fx::Stutter { .. } | Fx::Unspell | Fx::Amulet | Fx::Nemesis | Fx::Voyage { .. } | Fx::LandCombat | Fx::Vanguard | Fx::Stray | Fx::Poach { .. } | Fx::Handy | Fx::Blooded | Fx::Initiative | Fx::Venture { .. } | Fx::Slice { .. } | Fx::AfterCombat | Fx::Second);
     if r.embalmed || words.contains("Unstruck") || words.contains("Dungeons(") || r.siege.is_some() || r.rams.is_some() || r.sages || r.ninjas.is_some() || r.keeps_tokens || r.loyal_fast || r.echoes_foes || r.tucks || !r.rooms.is_empty() || r.act.iter().any(|a| a.bends || a.unlike > 0) || r.price.as_ref().is_some_and(|a| a.behold.is_some()) || r.mana.iter().any(|a| a.pure)
@@ -6431,7 +6432,7 @@ fn six(r: &Rules) -> bool {
 /// Some rule of it is in src/events.rs.
 fn eventful(c: &Card) -> bool {
     let r = &c.r;
-    !r.arrivals.is_empty() || r.no_gain_opps || r.many.is_some() || !r.dues.is_empty() || r.tap_times.is_some() || r.tap_all.is_some() || r.trig.iter().any(|t| matches!(t.on, Ev::Stopped | Ev::Sunk | Ev::Activates | Ev::State | Ev::TapsForMana | Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll) || t.on == Ev::Discards && t.batch) || !r.falls.is_empty() || !r.instead.is_empty() || r.shuns.is_some() || r.damage.iter().any(|h| !h.fx.is_empty()) || r.growth.iter().any(|g| g.wide || g.by != "" || g.half || g.who != "") || r.mints.iter().any(|m| m.swap.is_some())
+    !r.arrivals.is_empty() || /* named6 */ r.damps_spells || r.no_gain_opps || r.many.is_some() || !r.dues.is_empty() || r.tap_times.is_some() || r.tap_all.is_some() || r.trig.iter().any(|t| matches!(t.on, Ev::Stopped | Ev::Sunk | Ev::Activates | Ev::State | Ev::TapsForMana | Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll) || t.on == Ev::Discards && t.batch) || !r.falls.is_empty() || !r.instead.is_empty() || r.shuns.is_some() || r.damage.iter().any(|h| !h.fx.is_empty()) || r.growth.iter().any(|g| g.wide || g.by != "" || g.half || g.who != "") || r.mints.iter().any(|m| m.swap.is_some())
         || r.modes > 0 && (r.stat.iter().any(|s| s.cond.is_some()) || r.twice.iter().any(|t| t.cond.is_some()) || r.growth.iter().any(|g| g.cond.is_some()) || r.damage.iter().any(|h| h.cond.is_some()))
 }
 // --- staples
