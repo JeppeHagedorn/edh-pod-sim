@@ -2438,7 +2438,8 @@ impl Game {
         if self.any.limits { self.urge() }
         // --- named7
         if self.any.limits && self.any.named { self.urge_all() }
-        if self.any.gifts { self.prod() }
+        // --- named7 (`GoadEver` too)
+        if self.any.gifts || self.any.named { self.prod() }
         if odd { for m in self.bf.iter_mut().filter(|m| m.lost != 0) { m.kw &= !m.lost } }
         // --- staples
         if self.any.arms { self.take_keywords() }
@@ -3156,7 +3157,7 @@ impl Game {
         let pricks = if self.barbed > 0 { self.pricks_of(&used) } else { vec![] };
         // --- staples
         // --- events
-        let all: Vec<View> = if self.any.events && self.bf.iter().any(|m| self.hot(m.card).trig_mask & 1 << Ev::TapsForMana as u32 != 0 || /* --- named7 (a trigger that it gives to others) */ self.any.named && self.def(m.card).loans.iter().any(|&k| self.hot(k).trig_mask & 1 << Ev::TapsForMana as u32 != 0)) { used.iter().map(|&i| self.view(i)).collect() } else { vec![] };
+        let all: Vec<View> = if self.any.events && self.bf.iter().any(|m| self.hot(m.card).trig_mask & 1 << Ev::TapsForMana as u32 != 0 || /* --- named7 (a trigger that it gives to others) */ self.any.loans && self.def(m.card).loans.iter().any(|&k| self.hot(k).trig_mask & 1 << Ev::TapsForMana as u32 != 0)) { used.iter().map(|&i| self.view(i)).collect() } else { vec![] };
         let made: Vec<i32> = if all.is_empty() { vec![] } else { used.iter().map(|&i| self.mana_at(i).max(1)).collect() };
         let tapped: Vec<View> = if self.any.staples { used.iter().filter(|&&i| self.hot(self.bf[i].card).trig_mask & 1 << Ev::TapMana as u32 != 0).map(|&i| self.view(i)).collect() } else { vec![] };
         self.pl[p as usize].energy -= cost.e as i32 + energy;

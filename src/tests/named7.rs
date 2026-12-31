@@ -905,6 +905,7 @@ fn scion_and_dino() {
     end(&mut t, 0);
     assert_eq!(perm(&t, s).card, id(&t, "Scion of the Ur-Dragon"));
     let d = on(&mut t, 0, "Dino DNA");
+    t.0.pl[0].gy.clear();
     bury(&mut t, 1, "Krenko, Mob Boss");
     t.0.phase = Phase::Main1;
     assert!(!usable(&mut t, d, 1));

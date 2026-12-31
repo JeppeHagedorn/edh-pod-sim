@@ -6251,7 +6251,7 @@ impl Any {
     pub fn of(c: &Card) -> Any {
         let said = words(&c.r);
         // --- named
-        let wear = c.r.prot_all.is_some() || c.r.equip.as_ref().is_some_and(|e| e.guards != 0 || e.alien || e.prot_choice || e.umbra || e.pariah || e.fresh_kw.0 != 0 || e.gild || e.artifact || e.land || e.ward.is_some() || e.needs_aura || e.tough_if_vigilant || e.yours || e.harm)
+        let wear = c.r.prot_all.is_some() || c.r.equip.as_ref().is_some_and(|e| e.guards != 0 || e.alien || e.prot_choice || e.umbra || e.pariah || e.fresh_kw.0 != 0 || e.gild || e.artifact || e.land || e.ward.is_some() || e.needs_aura || e.tough_if_vigilant || e.yours || e.harm || e.helps)
             || c.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::TakesDamage))) || c.r.spell.iter().any(|f| matches!(f, Fx::Shelter { .. }));
         Any {
             rare: rare(&c.r), rush: c.r.rush, double: c.r.double_damage, totem: c.r.totem, hits: matches!(c.r.other, Some(Other { cond: Some(Cond::HitWith(_)), .. })) || c.r.trig.iter().any(|t| matches!(t.cond, Some(Cond::HitWith(_)))),
@@ -6297,7 +6297,7 @@ impl Any {
             tally: c.tallies,
             lends: c.r.lend_mana.is_some(),
             // --- events
-            events: eventful(c), blows: c.r.trig.iter().any(|t| matches!(t.on, Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll)), states: c.r.trig.iter().any(|t| t.on == Ev::State),
+            events: eventful(c) || /* --- named7 */ said.contains("milled: true"), blows: c.r.trig.iter().any(|t| matches!(t.on, Ev::Deals | Ev::Struck | Ev::HurtOnce | Ev::HitAll)), states: c.r.trig.iter().any(|t| t.on == Ev::State),
             // --- named
             named: named_by(c, &said), prized: c.r.equip.as_ref().is_some_and(|q| q.prize > 0.0), worlds: c.world, wakes: c.r.trig.iter().any(|t| t.on == Ev::Woke), puts: c.r.trig.iter().any(|t| t.on == Ev::Puts) || /* --- named7 */ said.contains("YouCounted") || said.contains("SrcCounted"),
             // --- lasting
@@ -6305,12 +6305,12 @@ impl Any {
             // --- permits
             permits: false,
             // --- xyris and ivy
-            ivy: ivy(c),
+            ivy: ivy(c) || /* --- named7 */ said.contains("it: true }") && every(&c.r).into_iter().any(|f| matches!(f, Fx::BasePt { it: true, .. })),
             // --- staples
             staples: staples(c), soils: soils(c), sows: c.sows, reaps: c.reaps,
             bleeds: c.r.lose_times > 1 || c.r.trig.iter().any(|t| t.on == Ev::LostLife), draws: c.r.draw_times > 1 || c.r.wins_empty || c.r.draw_cap, mints: !c.r.mints.is_empty(),
             seeks: c.r.agent || c.r.no_search || /* --- named7 */ said.contains("OppSearched") || c.r.trig.iter().any(|t| t.on == Ev::Searched), pours: c.r.tap_more.is_some() || c.r.tap_times.is_some() || c.r.tap_all.is_some() || c.r.spell.iter().any(|f| matches!(f, Fx::Tide | Fx::Muck)),
-            exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), watches: watches(c) || /* late */ c.r.riots || c.r.unleash, zones: zones(c), leaders: leaders(c), mills: mills(c), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
+            exhumes: c.r.trig.iter().any(|t| matches!(t.on, Ev::CardsLeft | Ev::CardLeft)), watches: watches(c) || /* late */ c.r.riots || c.r.unleash, zones: zones(c), leaders: leaders(c), mills: mills(c) || /* --- named7 */ said.contains("milled: true"), arms: arms(c), grounds: c.r.stat.iter().any(|s| s.types.contains("land")),
             // --- late
             late: late(c), jots: ["WoundedBy", "CrewedSrc", "BlocksSrc", "BlocksIt", "BlockedBySrc", "Unblocked", "Unblocking"].iter().any(|x| said.contains(x)), tells: c.r.trig.iter().any(|t| tells(t.on)), buried: c.r.trig.iter().any(|t| t.zone == Zone::Graveyard && t.cond.is_some() && t.on != Ev::Upkeep && t.on != Ev::End),
         }
@@ -6357,7 +6357,7 @@ fn named_by(c: &Card, words: &str) -> bool {
 
     // --- named7
     if r.thumb || r.goads_all.is_some() || r.splits.is_some() || r.flash_all.is_some() || r.sours || r.stoic.is_some() || r.gain_times_if.is_some() || r.withers || r.banes.is_some() || r.untaps > 0 || r.hush_walkers || r.clings.is_some() || r.equip_for.is_some() || r.crew_for.is_some() || r.tax_life
-        || r.player_shroud || r.body.is_some() || r.one_kind.is_some() || r.safe_worn || r.veils || r.ooze || !r.ticking.is_empty() || r.pool_darkens || r.blesses || r.one_way || r.spurs || r.heads || r.madness_life > 0 || r.aim_tax_if.is_some() || r.offer.as_ref().is_some_and(|o| o.prowl) || r.equip.as_ref().is_some_and(|q| q.noble) || r.trig.iter().any(|t| matches!(t.on, Ev::Shed | Ev::Fights)) || r.bends || r.besides.as_ref().is_some_and(|b| b.shielded || b.grow.is_some()) || r.other.as_ref().is_some_and(|k| k.homes.is_some() || k.flash || !k.pitches.is_empty()) || r.trig.iter().any(|t| t.on == Ev::Won) || every(r).into_iter().any(|f| matches!(f, Fx::Unfight { .. } | Fx::Flips { .. } | Fx::FaceUp { .. } | Fx::AirbendAny | Fx::BeLike | Fx::AllLike { .. } | Fx::OpenGrave { gone: true, .. } | Fx::GoadEver { .. }
+        || r.player_shroud || r.body.is_some() || r.one_kind.is_some() || r.safe_worn || r.veils || r.ooze || !r.ticking.is_empty() || r.pool_darkens || r.blesses || r.one_way || r.spurs || r.heads || r.madness_life > 0 || r.equip.is_some() && words.contains("BlockedBySelf") || r.aim_tax_if.is_some() || r.offer.as_ref().is_some_and(|o| o.prowl) || r.equip.as_ref().is_some_and(|q| q.noble) || r.trig.iter().any(|t| matches!(t.on, Ev::Shed | Ev::Fights)) || r.bends || r.besides.as_ref().is_some_and(|b| b.shielded || b.grow.is_some()) || r.other.as_ref().is_some_and(|k| k.homes.is_some() || k.flash || !k.pitches.is_empty()) || r.trig.iter().any(|t| t.on == Ev::Won) || every(r).into_iter().any(|f| matches!(f, Fx::Unfight { .. } | Fx::Flips { .. } | Fx::FaceUp { .. } | Fx::AirbendAny | Fx::BeLike | Fx::AllLike { .. } | Fx::OpenGrave { gone: true, .. } | Fx::GoadEver { .. }
             | Fx::ChainBolt { .. } | Fx::Promise | Fx::River { .. } | Fx::Plunderers | Fx::Abduct | Fx::SuspendCard { .. } | Fx::Allons { .. } | Fx::TimeTravel { .. } | Fx::GiantKind | Fx::Cannon | Fx::Quandary | Fx::Larceny | Fx::Amalgam | Fx::Negotiate | Fx::Artisan | Fx::ReplicateOwn | Fx::OmnathTop | Fx::Cloak { .. } | Fx::Calamity { .. } | Fx::Birthing { .. } | Fx::Track { to: Way::Discarded, .. } | Fx::LetPlay { cond: Some(_), .. }))
         || ["Paid('", "PaidAll(", "Escaped", "Prowled(", "FoesHurt", "vanilla: true", "Of(Attacked", "YouCounted", "SrcCounted", "OppSearched", "OppExceeded", "CameLast", "milled: true", "strewn: true"].iter().any(|w| words.contains(w)) { return true }
     // --- named3
@@ -6390,7 +6390,7 @@ fn staples(c: &Card) -> bool {
     let r = &c.r;
     let own = |f: &Fx| matches!(f, Fx::Tax { .. } | Fx::Haven | Fx::Fade | Fx::Steady | Fx::HexYou | Fx::Forbid { .. } | Fx::NextSure { .. } | Fx::Etch { .. } | Fx::Siphon | Fx::OnTop | Fx::Chant | /* --- names4 */ Fx::Airbend | Fx::AirbendOne { .. } | Fx::Seal | Fx::StealCast);
     let counters = r.spell.iter().any(|f| matches!(f, Fx::Counter { .. }));
-    c.odd || r.foils.is_some() || /* --- named3 */ r.one_nonartifact || r.land_cap || arms(c) || !r.bans.is_empty() || r.guard || r.banishes || r.no_free || r.no_free_all || r.pitch_in.is_some() || r.luck || r.taps_for.is_some() || r.lend_any_if.is_some() || soils(c)
+    c.odd || r.foils.is_some() || /* --- named3 */ r.one_nonartifact || r.land_cap || /* --- named7 */ r.one_kind.is_some() || arms(c) || !r.bans.is_empty() || r.guard || r.banishes || r.no_free || r.no_free_all || r.pitch_in.is_some() || r.luck || r.taps_for.is_some() || r.lend_any_if.is_some() || soils(c)
         || r.trig.iter().any(|t| t.on == Ev::TapMana) || matches!(r.other, Some(Other { cond: Some(Cond::ACommander), .. })) || counters && r.spell.iter().any(|f| matches!(f, Fx::Owe { .. }))
         || every(r).into_iter().any(own)
 }
